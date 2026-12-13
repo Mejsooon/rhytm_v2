@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { zasiejBlok } from "./kalendarz";
 import { adminClient, createConfirmedUser, logInViaForm, randomPassword, uniqueEmail } from "./konto";
 
 const MIESIACE = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
@@ -43,6 +44,9 @@ export async function zasiejProjekt(
     resumed?: string;
     repo?: string;
     description?: string;
+    // Plan godzin w tygodniu (domyślnie 3) i zapamiętany stały blok; sam blok zasiewa zasiejBlokProjektu
+    hours?: number;
+    series?: { days: number[]; startMin: number };
     milestones?: { name: string; from: string; to: string }[];
     tasks?: { title: string; status?: "todo" | "doing"; doneOn?: string; due?: string; priority?: "hi" | "mid" | "lo"; milestone?: number }[];
   },
@@ -69,6 +73,8 @@ export async function zasiejProjekt(
       resumed_on: p.resumed ?? null,
       repo: p.repo ?? "",
       description: p.description ?? "",
+      plan_hours: p.hours ?? 3,
+      block_plan: p.series ?? null,
     })
     .select("id")
     .single();
@@ -94,6 +100,40 @@ export async function zasiejProjekt(
     if (blad) throw new Error(`Nie udało się zasiać zadań: ${blad.message}`);
   }
   return { id: projekt.id, zadania: Object.fromEntries(zadania.map((z) => [z.title, z.id])) };
+}
+
+// Blok przypięty do projektu i, gdy podane, zadanie projektu na jego liście
+export async function zasiejBlokProjektu(
+  userId: string,
+  projekt: string,
+  origin: "series" | "project" | "calendar",
+  blok: Parameters<typeof zasiejBlok>[1],
+  zadanie?: { id: string; title: string },
+): Promise<string> {
+  const admin = adminClient();
+  const id = await zasiejBlok(userId, blok);
+  const { error } = await admin.from("project_blocks").insert({ block_id: id, user_id: userId, project_id: projekt, origin });
+  if (error) throw new Error(`Nie udało się przypiąć bloku: ${error.message}`);
+  if (zadanie) {
+    const { error: blad } = await admin
+      .from("tasks")
+      .insert({ user_id: userId, title: zadanie.title, block_id: id, occurrence_date: blok.date, due_date: blok.date, project_task_id: zadanie.id });
+    if (blad) throw new Error(`Nie udało się zasiać zadania bloku: ${blad.message}`);
+  }
+  return id;
+}
+
+// Całe wiersze wszystkiego, co rusza zapis projektu: „Cofnij” ma oddać dokładnie to samo, razem z wersjami
+const TABELE = ["project_areas", "projects", "project_milestones", "project_tasks", "project_log", "project_blocks", "blocks", "block_exceptions", "block_statuses", "tasks"];
+export async function stanProjektow(userId: string): Promise<Record<string, string[]>> {
+  const wiersze = await Promise.all(
+    TABELE.map(async (tabela) => {
+      const { data, error } = await adminClient().from(tabela).select("*").eq("user_id", userId);
+      if (error) throw new Error(`${tabela}: ${error.message}`);
+      return [tabela, data.map((w) => JSON.stringify(w)).sort()] as const;
+    }),
+  );
+  return Object.fromEntries(wiersze);
 }
 
 // Data w polu z kalendarzykiem (DateField z pełną datą). Miesiąc otwarcia wynika z napisu pola, a bez daty to bieżący.

@@ -1,14 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { kliknijSlot, poZapisie, zasiejBlok } from "./helpers/kalendarz";
+import { kliknijSlot, poZapisie, zasiejBlok, zasiejZadanie } from "./helpers/kalendarz";
 import { adminClient, createConfirmedUser, logInViaForm, randomPassword, uniqueEmail } from "./helpers/konto";
 import { przesunDate } from "./helpers/nawyki";
-import { kontoWPoludnie, wybierzDate, zasiejProjekt } from "./helpers/projekty";
+import { kontoWPoludnie, stanProjektow, wybierzDate, zasiejBlokProjektu, zasiejProjekt } from "./helpers/projekty";
 import { zasiejStrone, zasiejTabele, zasiejWiersze } from "./helpers/strony";
 
 // Konta mają w profilu strefę, w której jest teraz 12:00–12:59 (kontoWPoludnie), więc 9:00 zawsze minęła, 15:00 jest
 // zawsze przed nami, a północ nigdy nie wypada w trakcie testu.
 const DNI = ["niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"];
+// 1 = poniedziałek … 7 = niedziela, jak w bazie
+const nrDnia = (data: string) => new Date(data).getUTCDay() || 7;
 const dzienTygodnia = (data: string) => DNI[new Date(data).getUTCDay()];
 
 const odczyt = (page: Page, nazwa: string) => page.getByRole("group", { name: nazwa, exact: true });
@@ -23,6 +25,48 @@ async function przypiecia(userId: string) {
   if (error) throw error;
   // Klucz powiązania to id bloku, więc PostgREST zwraca jeden obiekt albo null
   return Object.fromEntries(data.map((b) => [b.title, (b.project_blocks as unknown as { origin: string } | null)?.origin ?? null]));
+}
+
+type Blok = {
+  id: string;
+  title: string;
+  start_local: string;
+  duration_min: number;
+  recurrence: { byWeekday?: number[]; until?: string } | null;
+  project_blocks: { project_id: string; origin: string } | null;
+  tasks: { title: string; occurrence_date: string; project_task_id: string | null }[];
+};
+// Bloki z przypięciem i zadaniami, od najwcześniejszego
+async function bloki(userId: string): Promise<Blok[]> {
+  const { data, error } = await adminClient()
+    .from("blocks")
+    .select("id, title, start_local, duration_min, recurrence, project_blocks(project_id, origin), tasks(title, occurrence_date, project_task_id)")
+    .eq("user_id", userId)
+    .order("start_local");
+  if (error) throw error;
+  return data as unknown as Blok[];
+}
+const skrot = (b: Blok) => `${b.title} ${b.start_local} ${b.project_blocks?.origin ?? "bez projektu"}`;
+
+// Projekt w toku ze wszystkimi rodzajami bloków: stały, blok zadania, dodany w Kalendarzu i wczorajszy, który ma zostać
+async function projektZBlokami(userId: string, title: string, dzis: string) {
+  const jutro = przesunDate(dzis, 1);
+  const due = przesunDate(dzis, 30);
+  const projekt = await zasiejProjekt(userId, {
+    title,
+    start: przesunDate(dzis, -10),
+    due,
+    resumed: przesunDate(dzis, -10),
+    series: { days: [nrDnia(jutro)], startMin: 600 },
+    tasks: [{ title: "Rozdział pierwszy" }, { title: "Rozdział drugi" }],
+  });
+  await zasiejBlokProjektu(userId, projekt.id, "project", { title, date: przesunDate(dzis, -1), startMin: 600 });
+  await zasiejBlokProjektu(userId, projekt.id, "series", { title, date: jutro, startMin: 600, durationMin: 180, recurrence: { freq: "custom", byWeekday: [nrDnia(jutro)], until: due } });
+  await zasiejBlokProjektu(userId, projekt.id, "project", { title, date: jutro, startMin: 900 }, { id: projekt.zadania["Rozdział pierwszy"], title: "Rozdział pierwszy" });
+  await zasiejBlokProjektu(userId, projekt.id, "calendar", { title: "Promotor", date: przesunDate(dzis, 2), startMin: 720 });
+  // Po wyjściu z „W toku” zostają miniony i ten z Kalendarza
+  const zostaja = [`${title} ${przesunDate(dzis, -1)}T10:00:00 project`, `Promotor ${przesunDate(dzis, 2)}T12:00:00 calendar`];
+  return { ...projekt, jutro, due, zostaja };
 }
 
 test.describe("Projekty", () => {
@@ -386,5 +430,296 @@ test.describe("Projekty", () => {
     await opcje.filter({ hasText: "Wstęp teoretyczny" }).filter({ hasText: "zadanie · Inżynierka" }).click();
     await expect(page).toHaveURL(new RegExp(`/projekty/${id}\\?zadanie=`));
     await expect(page.getByRole("dialog", { name: "Zadanie" }).getByLabel("Nazwa zadania")).toHaveValue("Wstęp teoretyczny");
+  });
+
+  test("wstrzymanie zwalnia stały blok i blok zadania, zostawia blok z Kalendarza; „Cofnij” oddaje wszystko, „Wznów” zakłada jedną serię", async ({ page }, info) => {
+    test.slow();
+    const { userId, dzis } = await kontoWPoludnie(page, info.project.name);
+    const { jutro, due, zostaja } = await projektZBlokami(userId, "Magisterka", dzis);
+    const przed = await stanProjektow(userId);
+    await page.goto("/projekty");
+    const wstrzymano = toast(page, "Wstrzymano „Magisterka” · usunięto 1 blok i stały blok · został 1 blok");
+    const wstrzymaj = async () => {
+      await page.getByRole("button", { name: "Akcje: Magisterka", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Wstrzymaj" }).click();
+      const okno = page.getByRole("dialog", { name: "Wstrzymać „Magisterka”?" });
+      await expect(okno.getByRole("radiogroup", { name: "1 blok dodany w Kalendarzu" }).getByRole("radio", { name: /^Zostaw/ })).toBeChecked();
+      await okno.getByRole("button", { name: "Wstrzymaj projekt" }).click();
+      await expect(wstrzymano).toBeVisible();
+      expect((await bloki(userId)).map(skrot)).toEqual(zostaja);
+    };
+
+    await wstrzymaj();
+    const cofniecie = poZapisie(page);
+    await wstrzymano.getByRole("button", { name: "Cofnij", exact: true }).click();
+    await cofniecie;
+    expect(await stanProjektow(userId)).toEqual(przed);
+    await expect(wstrzymano).toHaveCount(0);
+
+    await expect(wiersz(page, "Magisterka")).toHaveCount(1);
+    await wstrzymaj();
+    await page.getByRole("tab", { name: /^Wstrzymane\s*1$/ }).click();
+    await page.getByRole("button", { name: "Akcje: Magisterka", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Wznów" }).click();
+    await expect(toast(page, "Wznowiono „Magisterka” · bloki: ")).toBeVisible();
+    const po = await bloki(userId);
+    expect(po.map(skrot)).toEqual([zostaja[0], `Magisterka ${jutro}T10:00:00 series`, zostaja[1]]);
+    expect(po[1]).toMatchObject({ duration_min: 180, recurrence: { byWeekday: [nrDnia(jutro)], until: due } });
+    await page.goto(`/kalendarz?widok=dzien&data=${jutro}`);
+    await expect(page.getByRole("button", { name: /^Magisterka, .* 10:00–13:00.*cykliczny$/ })).toHaveCount(1);
+  });
+
+  test("usunięcie projektu: „Cofnij” oddaje bloki z powiązaniami, Kosz oddaje projekt bez nich, a „Usuń na zawsze” zostawia blok bez projektu", async ({ page }, info) => {
+    test.slow();
+    const { userId, dzis } = await kontoWPoludnie(page, info.project.name);
+    const blog = await projektZBlokami(userId, "Blog", dzis);
+    const sklep = await zasiejProjekt(userId, { title: "Sklep", tasks: [{ title: "Regulamin" }] });
+    await zasiejBlokProjektu(userId, sklep.id, "calendar", { title: "Dostawa", date: przesunDate(dzis, 3), startMin: 600 }, { id: sklep.zadania.Regulamin, title: "Regulamin" });
+    const dostawa = (origin: string) => `Dostawa ${przesunDate(dzis, 3)}T10:00:00 ${origin}`;
+    const przed = await stanProjektow(userId);
+
+    await page.goto("/projekty");
+    const usun = async (nazwa: string) => {
+      await page.getByRole("button", { name: `Akcje: ${nazwa}`, exact: true }).click();
+      await page.getByRole("menuitem", { name: "Usuń projekt" }).click();
+      const okno = page.getByRole("dialog", { name: `Usunąć „${nazwa}”?` });
+      await expect(okno.getByRole("radio", { name: /^Zostaw/ })).toBeChecked();
+      await okno.getByRole("button", { name: "Usuń projekt" }).click();
+      await expect(toast(page, `Usunięto „${nazwa}”`)).toBeVisible();
+    };
+    await usun("Blog");
+    const usunieto = toast(page, "Usunięto „Blog” · usunięto 1 blok i stały blok · został 1 blok bez projektu");
+    await expect(usunieto).toBeVisible();
+    const cofniecie = poZapisie(page);
+    await usunieto.getByRole("button", { name: "Cofnij", exact: true }).click();
+    await cofniecie;
+    expect(await stanProjektow(userId)).toEqual(przed);
+    await expect(usunieto).toHaveCount(0);
+    await expect(wiersz(page, "Blog")).toHaveCount(1);
+
+    await usun("Blog");
+    await usun("Sklep");
+    await expect(page.getByRole("button", { name: /^Akcje: / })).toHaveCount(0);
+    // Zostawiony blok nie pokazuje projektu z Kosza
+    await page.goto(`/kalendarz?widok=dzien&data=${przesunDate(dzis, 2)}`);
+    await page.getByRole("button", { name: /^Promotor, / }).click();
+    const dymek = page.getByRole("dialog", { name: "Szczegóły bloku" });
+    await expect(dymek.getByRole("heading", { name: "Promotor" })).toBeVisible();
+    await expect(dymek.getByRole("link", { name: /^Projekt: / })).toHaveCount(0);
+
+    await page.goto("/ustawienia/kosz");
+    const pozycja = (nazwa: string) => page.getByRole("main").getByRole("listitem", { name: nazwa, exact: true }).filter({ visible: true });
+    await pozycja("Blog").getByRole("button", { name: "Przywróć" }).click();
+    await expect(toast(page, "Przywrócono „Blog”.")).toBeVisible();
+    await pozycja("Sklep").getByRole("button", { name: "Usuń na zawsze" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Usuń na zawsze" }).click();
+    await expect(toast(page, "Usunięto na zawsze „Sklep”.")).toBeVisible();
+
+    const po = await bloki(userId);
+    expect(po.map(skrot)).toEqual([...blog.zostaja, dostawa("bez projektu")]);
+    expect(po[2].tasks).toEqual([{ title: "Regulamin", occurrence_date: przesunDate(dzis, 3), project_task_id: null }]);
+    const { data: projekty } = await adminClient().from("projects").select("title, status, resumed_on, deleted_at, project_tasks(title)").eq("user_id", userId);
+    expect(projekty).toEqual([{ title: "Blog", status: "wip", resumed_on: dzis, deleted_at: null, project_tasks: expect.arrayContaining([{ title: "Rozdział pierwszy" }, { title: "Rozdział drugi" }]) }]);
+    await page.goto("/projekty");
+    await expect(wiersz(page, "Blog")).toContainText("0/2");
+  });
+
+  test("„Wymaga uwagi”: wolne terminy z Kalendarza, „Dodaj 2 bloki” i bloki z zadaniami na liście", async ({ page }, info) => {
+    const { userId, dzis } = await kontoWPoludnie(page, info.project.name);
+    const jutro = przesunDate(dzis, 1);
+    const pojutrze = przesunDate(dzis, 2);
+    // Jedno zadanie w 14 dni i dwa otwarte na 5 dni: zagrożony
+    const { id, zadania } = await zasiejProjekt(userId, {
+      title: "Raport",
+      start: przesunDate(dzis, -20),
+      due: przesunDate(dzis, 5),
+      resumed: przesunDate(dzis, -20),
+      tasks: [{ title: "Plan", doneOn: przesunDate(dzis, -10) }, { title: "Wnioski", due: przesunDate(dzis, 4) }, { title: "Analiza", due: przesunDate(dzis, 2) }],
+    });
+    // Jutro 17:00–19:00 zajęte, więc pierwsza wolna pora to 10:00
+    await zasiejBlok(userId, { title: "Angielski", date: jutro, startMin: 1020, durationMin: 120 });
+
+    await page.goto("/projekty");
+    const uwaga = page.getByRole("region", { name: /Wymaga uwagi/ });
+    await expect(uwaga).toContainText("Brakuje 2 zadań");
+    await uwaga.getByRole("button", { name: "Zaplanuj w Kalendarzu" }).click();
+    const propozycje = uwaga.getByRole("list", { name: "Proponowane wolne terminy" }).getByRole("listitem");
+    await expect(propozycje).toHaveCount(2);
+    await expect(propozycje.nth(0)).toContainText("10:00–12:00");
+    await expect(propozycje.nth(1)).toContainText("17:00–19:00");
+    await uwaga.getByRole("button", { name: "Dodaj 2 bloki" }).click();
+    await expect(toast(page, "Dodano 2 bloki „Raport”: ")).toBeVisible();
+    await expect(uwaga).toContainText("2 bloki w Kalendarzu");
+
+    // Najpierw zadanie z bliższym terminem
+    const wKalendarzu = (await bloki(userId)).filter((b) => b.project_blocks);
+    expect(wKalendarzu.map((b) => ({ start: b.start_local, min: b.duration_min, ...b.project_blocks, tasks: b.tasks }))).toEqual([
+      { start: `${jutro}T10:00:00`, min: 120, project_id: id, origin: "project", tasks: [{ title: "Analiza", occurrence_date: jutro, project_task_id: zadania.Analiza }] },
+      { start: `${pojutrze}T17:00:00`, min: 120, project_id: id, origin: "project", tasks: [{ title: "Wnioski", occurrence_date: pojutrze, project_task_id: zadania.Wnioski }] },
+    ]);
+    await page.goto(`/kalendarz?widok=dzien&data=${jutro}`);
+    await page.getByRole("button", { name: /^Raport, .* 10:00–12:00/ }).click();
+    await expect(page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("checkbox", { name: "Analiza" })).toBeVisible();
+  });
+
+  test("okno zadania: blok dodany, przesunięty bez zakładania drugiego, nietknięty przy samej notatce i zdjęty", async ({ page }, info) => {
+    test.slow();
+    const { userId, dzis } = await kontoWPoludnie(page, info.project.name);
+    const { id, zadania } = await zasiejProjekt(userId, { title: "Kurs SQL", tasks: [{ title: "Lekcja o indeksach" }] });
+    const dzien = przesunDate(dzis, 3);
+    const okno = page.getByRole("dialog", { name: "Zadanie", exact: true });
+    const przelacznik = okno.getByRole("switch", { name: "Zaplanuj blok w Kalendarzu" });
+    const otworz = async () => {
+      await page.goto(`/projekty/${id}`);
+      await page.getByRole("article").getByRole("button", { name: "Lekcja o indeksach", exact: true }).click();
+      await expect(okno).toBeVisible();
+    };
+    const zapisz = async (komunikat: string | RegExp) => {
+      await okno.getByRole("button", { name: "Zapisz", exact: true }).click();
+      await expect(toast(page, komunikat)).toBeVisible();
+      await expect(okno).toBeHidden();
+    };
+
+    await otworz();
+    await przelacznik.click();
+    await okno.getByLabel("Początek bloku").fill("08:00");
+    await okno.getByLabel("Koniec bloku").fill("09:00");
+    await zapisz(/Zapisano „Lekcja o indeksach” · blok /);
+    const [dodany, ...inne] = await bloki(userId);
+    expect(inne).toEqual([]);
+    const oczekiwany = (data: string, start: string, duration_min: number) => ({
+      ...dodany,
+      start_local: `${data}T${start}`,
+      duration_min,
+      project_blocks: { project_id: id, origin: "project" },
+      tasks: [{ title: "Lekcja o indeksach", occurrence_date: data, project_task_id: zadania["Lekcja o indeksach"] }],
+    });
+    expect(dodany).toEqual(oczekiwany(przesunDate(dzis, 2), "08:00:00", 60));
+
+    // Inny dzień i godziny: ten sam blok
+    await otworz();
+    await expect(przelacznik).toBeChecked();
+    await wybierzDate(page, okno.getByRole("button", { name: /^Dzień bloku: / }), dzien, dzis);
+    await okno.getByLabel("Początek bloku").fill("10:00");
+    await okno.getByLabel("Koniec bloku").fill("11:30");
+    await zapisz(/Zapisano „Lekcja o indeksach” · blok /);
+    expect(await bloki(userId)).toEqual([oczekiwany(dzien, "10:00:00", 90)]);
+
+    // Okno otwarte, a blok przesuwa się w Kalendarzu: zapis samej notatki go nie rusza
+    await otworz();
+    const kalendarz = await page.context().newPage();
+    await kalendarz.goto(`/kalendarz?widok=dzien&data=${dzien}`);
+    await kalendarz.getByRole("button", { name: /^Kurs SQL, .* 10:00–11:30/ }).click();
+    await kalendarz.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Edytuj" }).click();
+    const blok = kalendarz.getByRole("dialog", { name: "Edytuj blok" });
+    await blok.getByRole("button", { name: "Od", exact: true }).click();
+    const wybor = kalendarz.getByRole("dialog").filter({ hasText: "Minuty" });
+    await wybor.getByRole("button", { name: "14", exact: true }).click();
+    await wybor.getByRole("button", { name: ":00", exact: true }).click();
+    await blok.getByRole("button", { name: "Zapisz zmiany" }).click();
+    await expect(blok).toBeHidden();
+    const przesuniety = [oczekiwany(dzien, "14:00:00", 90)];
+    await expect.poll(() => bloki(userId)).toEqual(przesuniety);
+    await okno.getByLabel("Notatka").fill("B-drzewa i EXPLAIN");
+    await zapisz(/Zapisano „Lekcja o indeksach”/);
+    expect(await bloki(userId)).toEqual(przesuniety);
+    const zadanie = async () => (await adminClient().from("project_tasks").select("note, status, deleted_at").eq("user_id", userId)).data;
+    expect(await zadanie()).toEqual([{ note: "B-drzewa i EXPLAIN", status: "todo", deleted_at: null }]);
+
+    await otworz();
+    await expect(okno.getByLabel("Początek bloku")).toHaveValue("14:00");
+    await przelacznik.click();
+    await zapisz("Zapisano „Lekcja o indeksach” · blok zdjęty z Kalendarza");
+    expect(await bloki(userId)).toEqual([]);
+    expect((await stanProjektow(userId)).tasks).toEqual([]);
+    expect(await zadanie()).toEqual([{ note: "B-drzewa i EXPLAIN", status: "todo", deleted_at: null }]);
+  });
+
+  test("obszar dodany w oknie projektu, usunięty z przeniesieniem projektu, a „Cofnij” oddaje obszar i projekt", async ({ page }, info) => {
+    const { userId } = await kontoWPoludnie(page, info.project.name);
+    await page.goto("/projekty");
+    await page.getByRole("button", { name: "Dodaj projekt", exact: true }).first().click();
+    const okno = page.getByRole("dialog", { name: "Dodaj projekt" });
+    await okno.getByLabel("Nazwa projektu").fill("Zbiórka");
+    await okno.getByRole("button", { name: "+ Nowy" }).click();
+    await okno.getByRole("textbox", { name: "Nowy obszar" }).fill("Wolontariat");
+    await okno.getByRole("button", { name: "Dodaj", exact: true }).click();
+    await expect(okno.getByRole("radio", { name: "Wolontariat" })).toBeChecked();
+    await okno.getByRole("button", { name: "Dodaj projekt", exact: true }).click();
+    await expect(toast(page, "Dodano „Zbiórka”")).toBeVisible();
+    await expect(wiersz(page, "Zbiórka")).toContainText("Wolontariat");
+    const przed = await stanProjektow(userId);
+
+    await page.getByRole("button", { name: "Edytuj obszary" }).click();
+    await page.getByRole("dialog", { name: "Obszary" }).getByRole("button", { name: "Usuń obszar: Wolontariat" }).click();
+    const pytanie = page.getByRole("dialog", { name: "Usunąć „Wolontariat”?" });
+    await expect(pytanie).toContainText("Ma 1 projekt.");
+    await pytanie.getByRole("radio", { name: "Studia" }).click();
+    await pytanie.getByRole("button", { name: "Przenieś i usuń" }).click();
+    const usunieto = toast(page, "Usunięto obszar „Wolontariat” · 1 projekt w „Studia”");
+    await expect(usunieto).toBeVisible();
+    await page.getByRole("dialog", { name: "Obszary" }).getByRole("button", { name: "Gotowe" }).click();
+    await usunieto.hover();
+    await expect(wiersz(page, "Zbiórka")).toContainText("Studia");
+    const admin = adminClient();
+    const { data: projekty } = await admin.from("projects").select("title, project_areas(name)").eq("user_id", userId);
+    expect(projekty).toEqual([{ title: "Zbiórka", project_areas: { name: "Studia" } }]);
+    const { data: obszary } = await admin.from("project_areas").select("name").eq("user_id", userId).order("position");
+    expect(obszary?.map((o) => o.name)).toEqual(["Studia", "Własne", "Klient", "Praca"]);
+
+    const cofniecie = poZapisie(page);
+    await usunieto.getByRole("button", { name: "Cofnij", exact: true }).click();
+    await cofniecie;
+    expect(await stanProjektow(userId)).toEqual(przed);
+    await expect(wiersz(page, "Zbiórka")).toContainText("Wolontariat");
+  });
+
+  test("zmiana dni stałego bloku: zadanie z dnia, który zostaje, przechodzi, a z wypadającego pyta; „Zaplanuj blok” otwiera Kalendarz z projektem", async ({ page }, info) => {
+    test.slow();
+    const { userId, dzis } = await kontoWPoludnie(page, info.project.name);
+    const [zostaje, wypada, nowy] = [1, 3, 5].map((n) => przesunDate(dzis, n));
+    const zaTydzien = przesunDate(zostaje, 7);
+    const due = przesunDate(dzis, 30);
+    const dni = [nrDnia(zostaje), nrDnia(wypada)];
+    const { id } = await zasiejProjekt(userId, { title: "Warsztat", start: dzis, due, resumed: dzis, hours: 4, series: { days: [...dni].sort(), startMin: 600 } });
+    const stary = await zasiejBlokProjektu(userId, id, "series", { title: "Warsztat", date: zostaje, startMin: 600, durationMin: 120, recurrence: { freq: "custom", byWeekday: [...dni].sort(), until: due } });
+    await zasiejZadanie(userId, stary, zaTydzien, "Kupić klej");
+    await zasiejZadanie(userId, stary, wypada, "Oddać wiertarkę");
+    const przed = await stanProjektow(userId);
+
+    await page.goto(`/projekty/${id}`);
+    await page.getByRole("button", { name: "Edytuj", exact: true }).click();
+    const edycja = page.getByRole("dialog", { name: "Edytuj projekt" });
+    await expect(edycja.getByText(/termin wolny/)).toBeVisible();
+    const dniTygodnia = edycja.getByRole("toolbar", { name: "Dni tygodnia" });
+    await dniTygodnia.getByRole("button", { name: dzienTygodnia(wypada), exact: true }).click();
+    await dniTygodnia.getByRole("button", { name: dzienTygodnia(nowy), exact: true }).click();
+    await edycja.getByRole("button", { name: "Zapisz projekt" }).click();
+    const pytanie = page.getByRole("alertdialog", { name: "Zmienić stały blok?" });
+    await expect(pytanie).toContainText("1 zadanie wpisane do tych bloków zniknie z Kalendarza.");
+    await pytanie.getByRole("button", { name: "Wróć" }).click();
+    expect(await stanProjektow(userId)).toEqual(przed);
+    await edycja.getByRole("button", { name: "Zapisz projekt" }).click();
+    await pytanie.getByRole("button", { name: "Zmień mimo to" }).click();
+    await expect(toast(page, "Zapisano projekt")).toBeVisible();
+    await expect(edycja).toBeHidden();
+    const poZmianie = await bloki(userId);
+    expect(poZmianie).toHaveLength(1);
+    expect(poZmianie[0]).toMatchObject({
+      start_local: `${zostaje}T10:00:00`,
+      duration_min: 120,
+      recurrence: { byWeekday: [nrDnia(zostaje), nrDnia(nowy)].sort(), until: due },
+      project_blocks: { project_id: id, origin: "series" },
+      tasks: [{ title: "Kupić klej", occurrence_date: zaTydzien }],
+    });
+
+    await page.getByRole("link", { name: "Zaplanuj blok" }).click();
+    const okno = page.getByRole("dialog", { name: "Nowy blok" });
+    await expect(okno.getByLabel("Tytuł")).toHaveValue("Warsztat");
+    await expect(okno.getByRole("combobox", { name: "Projekt: Warsztat" })).toBeVisible();
+    await okno.getByRole("button", { name: "Dodaj blok" }).click();
+    await expect(okno).toBeHidden();
+    // Godzina bloku to najbliższa pełna, więc o 12:59 bywa różna
+    await expect.poll(async () => (await bloki(userId)).map((b) => `${b.start_local.slice(0, 10)} ${b.project_blocks?.origin}`)).toEqual([`${zostaje} series`, `${zostaje} project`]);
   });
 });
