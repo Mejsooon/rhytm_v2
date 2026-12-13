@@ -32,6 +32,7 @@ import {
   type CalendarData,
   type RenewalItem,
   type RenewalsData,
+  type TermItem,
 } from "./load-calendar";
 import { MonthGrid } from "./month-grid";
 import { NewEntryPopover } from "./new-entry-popover";
@@ -51,6 +52,7 @@ import {
 import { expandOccurrences, type Occurrence } from "./occurrences";
 import { repeatsText } from "./recurrence-text";
 import { RenewalPopover } from "./renewal-popover";
+import { TermPopover } from "./term-popover";
 import { TrainingPopover } from "./training-popover";
 import { ScopeDialog } from "./scope-dialog";
 import {
@@ -97,6 +99,7 @@ export function CalendarView({
   data: daneSerwera,
   newBlock = null,
   renewals: odnowieniaSerwera = BEZ_ODNOWIEN,
+  terms: terminy = [],
   settings = DOMYSLNE_USTAWIENIA,
   agenda = false,
 }: {
@@ -110,6 +113,8 @@ export function CalendarView({
   newBlock?: { date: IsoDate; startMin: number; title: string } | null;
   // Odnowienia subskrypcji z loadRenewals (dzień, tydzień, miesiąc)
   renewals?: RenewalsData;
+  // Terminy kursów z loadTerms: zawsze widoczne, niezależnie od warstwy „Odnowienia”
+  terms?: TermItem[];
   // Ustawienia i warstwy z profilu
   settings?: CalendarSettings;
   // ?widok=agenda (zakładka „Agenda”); `view` daje wtedy zakres danych i krok strzałek
@@ -177,7 +182,7 @@ export function CalendarView({
 
   // Wybrany blok: klucz wystąpienia i element, przy którym otwiera się dymek
   const [wybrany, setWybrany] = useState<string | null>(null);
-  // Otwarte odnowienie: klucz wystąpienia i kliknięty wpis (kotwica dymku)
+  // Otwarte odnowienie albo termin kursu (klucze się nie krzyżują): klucz i kliknięty wpis (kotwica dymku)
   const [odnowienie, setOdnowienie] = useState<{
     key: string;
     anchor: HTMLElement;
@@ -271,10 +276,13 @@ export function CalendarView({
     ? odnowienia.find((i) => i.key === odnowienie.key)
     : undefined;
   // Odnowienie zniknęło (ukryte źródło, nowe dane): dymek się zamyka i nie wraca po ponownym pokazaniu
-  if (odnowienie && !otwarteOdnowienie) setOdnowienie(null);
+  const otwartyTermin = odnowienie
+    ? terminy.find((t) => t.key === odnowienie.key)
+    : undefined;
+  if (odnowienie && !otwarteOdnowienie && !otwartyTermin) setOdnowienie(null);
 
   // Klik w odnowienie: zamyka dymek bloku i „Nowy wpis”; ponowny klik w ten sam wpis zamyka dymek
-  function kliknieteOdnowienie(item: RenewalItem, anchor: HTMLElement) {
+  function kliknieteOdnowienie(item: RenewalItem | TermItem, anchor: HTMLElement) {
     setWybrany(null);
     setOkno((o) => (o?.typ === "wpis" ? null : o));
     setOdnowienie((w) =>
@@ -624,8 +632,10 @@ export function CalendarView({
         setWybrany((w) => (w === key ? null : key));
       }}
       renewals={odnowienia}
+      terms={terminy}
       openRenewalKey={odnowienie?.key ?? null}
       onRenewalClick={kliknieteOdnowienie}
+      onTermClick={kliknieteOdnowienie}
       openSportKey={wybranyTrening?.key ?? null}
       onSportClick={kliknietyTrening}
       activeSlot={okno?.typ === "wpis" ? okno : null}
@@ -812,6 +822,7 @@ export function CalendarView({
             occurrences={widoczne}
             sport={treningi}
             renewals={odnowienia}
+            terms={terminy}
             categories={data.categories}
             tasks={data.tasks}
             statuses={statusy}
@@ -828,6 +839,7 @@ export function CalendarView({
               setWybrany((w) => (w === key ? null : key));
             }}
             onRenewalClick={kliknieteOdnowienie}
+            onTermClick={kliknieteOdnowienie}
           />
         )}
         {!agenda && view !== "miesiac" && (
@@ -865,8 +877,10 @@ export function CalendarView({
                   setOkno((o) => (o?.typ === "wpis" ? null : o));
                 }}
                 renewals={odnowienia}
+                terms={terminy}
                 openRenewalKey={odnowienie?.key ?? null}
                 onRenewalClick={kliknieteOdnowienie}
+                onTermClick={kliknieteOdnowienie}
                 openSportKey={wybranyTrening?.key ?? null}
                 onSportClick={kliknietyTrening}
                 // Klik w komórkę: „Nowy wpis” z tym dniem i 09:00; ponowny klik zamyka
@@ -1006,6 +1020,18 @@ export function CalendarView({
               },
             });
           }}
+        />
+      )}
+      {odnowienie && otwartyTermin && (
+        <TermPopover
+          key={otwartyTermin.key}
+          item={otwartyTermin}
+          anchor={odnowienie.anchor}
+          clock={data.profile.clock}
+          side={view === "miesiac" ? "right" : "bottom"}
+          align={view === "miesiac" ? wyrownanie(otwartyTermin.date) : "center"}
+          // Zamknięcie spóźnione (klik w inny termin już otworzył następny dymek) nie zamyka nowego
+          onClose={() => setOdnowienie((w) => (w?.key === otwartyTermin.key ? null : w))}
         />
       )}
       {okno?.typ === "wpis" && (

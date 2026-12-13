@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 import { buildTodayBlocks } from "@/features/today/status-model";
 import { expandOccurrences, type BlockRow } from "./occurrences";
 import {
   loadCalendar,
   loadRenewals,
+  loadTerms,
   minutesNow,
   pickBlocksForRange,
 } from "./load-calendar";
@@ -890,5 +891,41 @@ describe("loadRenewals", () => {
         { from: "2026-11-16", to: "2026-11-22" },
       ),
     ).rejects.toThrow("boom");
+  });
+});
+
+describe("loadTerms", () => {
+  const wiersz = (id: string, kurs: unknown) => ({
+    id,
+    course_id: "c1",
+    name: "Test modułu 7",
+    date: "2026-11-19",
+    start_min: 1020,
+    done_at: null,
+    learn_courses: kurs,
+  });
+
+  it("mapuje terminy na wpisy z tytułem kursu", async () => {
+    const wynik = await loadTerms(
+      klient({ learn_terms: fakeTable({ data: [wiersz("t1", { title: "CCNA 1", deleted_at: null }), { ...wiersz("t2", { title: "CCNA 1" }), start_min: null, done_at: "2026-11-20T10:00:00Z" }] }) }),
+      "u1",
+      { from: "2026-11-16", to: "2026-11-22" },
+    );
+    expect(wynik).toEqual([
+      { key: "term:t1", id: "t1", courseId: "c1", courseTitle: "CCNA 1", name: "Test modułu 7", date: "2026-11-19", startMin: 1020, done: false },
+      { key: "term:t2", id: "t2", courseId: "c1", courseTitle: "CCNA 1", name: "Test modułu 7", date: "2026-11-19", startMin: null, done: true },
+    ]);
+  });
+
+  it("błąd odczytu daje pustą listę i log, nie wyjątek", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const wynik = await loadTerms(
+      klient({ learn_terms: fakeTable({ data: null, error: { message: "boom" } }) }),
+      "u1",
+      { from: "2026-11-16", to: "2026-11-22" },
+    );
+    expect(wynik).toEqual([]);
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 });

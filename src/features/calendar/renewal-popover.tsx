@@ -21,7 +21,7 @@ import type { RenewalItem } from "./load-calendar";
 import { addDays, weekdayOf } from "./view-range";
 
 // Termin jak w makiecie: „sobota, 21 listopada”, a jutro „jutro, śr. 18 listopada”
-const DNI = [
+export const DNI = [
   "",
   "poniedziałek",
   "wtorek",
@@ -32,7 +32,7 @@ const DNI = [
   "niedziela",
 ];
 const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
-const MIESIACE = [
+export const MIESIACE = [
   "",
   "stycznia",
   "lutego",

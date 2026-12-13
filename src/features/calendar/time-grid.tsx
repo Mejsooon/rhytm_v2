@@ -8,7 +8,7 @@
 // Pozycje bloków to czas ścienny (startMin), więc nie zależą od stref.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Activity, Check, CreditCard, X } from "lucide-react";
+import { Activity, Check, CreditCard, Flag, X } from "lucide-react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { formatMoney } from "@/features/pages/fields";
@@ -23,7 +23,7 @@ import type { OccStatus, TodayBlock } from "@/features/today/status-model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { layoutDay, nowLine } from "./day-layout";
 import type { DragResult } from "./drag";
-import type { CategoryRow, RenewalItem } from "./load-calendar";
+import type { CategoryRow, RenewalItem, TermItem } from "./load-calendar";
 import type { Occurrence } from "./occurrences";
 import { useGridDrag } from "./use-grid-drag";
 import { weekdayOf } from "./view-range";
@@ -92,8 +92,10 @@ export function TimeGrid({
   onRangeDrag,
   onBlockDrag,
   renewals = [],
+  terms = [],
   openRenewalKey = null,
   onRenewalClick,
+  onTermClick,
   openSportKey = null,
   onSportClick,
   timeZone,
@@ -125,8 +127,11 @@ export function TimeGrid({
   onBlockDrag?: (occurrence: Occurrence, result: DragResult) => void;
   // Odnowienia subskrypcji (tylko podgląd) w wierszu „cały dzień”; otwarte ma pierścień
   renewals?: RenewalItem[];
+  // Terminy kursów z Nauki: przed odnowieniami, niezależnie od warstwy; otwarty ma ten sam klucz co odnowienie
+  terms?: TermItem[];
   openRenewalKey?: string | null;
   onRenewalClick?: (item: RenewalItem, anchorEl: HTMLElement) => void;
+  onTermClick?: (item: TermItem, anchorEl: HTMLElement) => void;
   // Klik w trening otwiera jego dymek (rodzic); bez tego wpis jest zwykłym linkiem na /sport
   openSportKey?: string | null;
   onSportClick?: (item: SportItem, e: React.MouseEvent) => void;
@@ -255,7 +260,7 @@ export function TimeGrid({
               );
             })}
           </div>
-          {/* Wiersz „cały dzień” (.ad): odnowienia subskrypcji tego dnia */}
+          {/* Wiersz „cały dzień” (.ad): terminy kursów i odnowienia subskrypcji tego dnia */}
           <div className="grid" style={{ gridTemplateColumns: kolumny }}>
             <div className="flex items-center justify-end border-b border-black/[.07] px-2 text-right font-mono text-[10.5px] leading-[1.2] tracking-[.06em] text-muted-foreground uppercase">
               cały
@@ -268,6 +273,28 @@ export function TimeGrid({
                 data-testid={`caly-dzien-${dzien}`}
                 className="flex min-h-[34px] min-w-0 flex-col gap-[3px] border-b border-l border-b-black/[.07] border-l-[#f0f0f2] p-1"
               >
+                {terms
+                  .filter((t) => t.date === dzien)
+                  .map((t) => {
+                    const otwarte = openRenewalKey === t.key;
+                    return (
+                      // Znacznik terminu (.chip TMS): żółty, ikona flagi 12 px; odhaczony przekreślony
+                      <button
+                        key={t.key}
+                        type="button"
+                        data-term-key={t.key}
+                        aria-expanded={otwarte}
+                        aria-haspopup="dialog"
+                        title={`Termin kursu ${t.courseTitle} — tylko podgląd`}
+                        onClick={(e) => onTermClick?.(t, e.currentTarget)}
+                        className="box-border flex h-6 w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-[4px] border-0 bg-[#fdf6dc] px-2 text-left text-xs font-medium whitespace-nowrap text-[#7a5a06] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        style={{ boxShadow: otwarte ? "0 0 0 2px rgba(122,90,6,.3)" : undefined }}
+                      >
+                        <Flag size={12} aria-hidden="true" className="flex-none" />
+                        <span className={`min-w-0 truncate ${t.done ? "line-through" : ""}`}>{t.name}</span>
+                      </button>
+                    );
+                  })}
                 {renewals
                   .filter((r) => r.date === dzien)
                   .map((r) => {

@@ -2,8 +2,8 @@
 
 // Siatka miesiąca (web) wg CMCalendar.dc.html (view="month"): karta 6 × 7, w komórce numer dnia (dziś
 // w czarnym kółku, link do widoku dnia), odnowienia na górze, do 3 wpisów z godziną (2, gdy dzień ma
-// odnowienie), reszta jako „+N więcej” do widoku dnia.
-import { CreditCard, Plus } from "lucide-react";
+// odnowienie albo termin kursu), reszta jako „+N więcej” do widoku dnia.
+import { CreditCard, Flag, Plus } from "lucide-react";
 import Link from "next/link";
 import { Fragment } from "react";
 
@@ -18,7 +18,7 @@ import {
 } from "@/features/sport/model";
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
 import { formatClockTime } from "@/lib/time/timezones";
-import type { CategoryRow, RenewalItem } from "./load-calendar";
+import type { CategoryRow, RenewalItem, TermItem } from "./load-calendar";
 import { monthSummary } from "./month-summary";
 import { DNI_PELNE, MIESIACE_DOP } from "./pl";
 import type { Occurrence } from "./occurrences";
@@ -54,8 +54,10 @@ export function MonthGrid({
   onEntryClick,
   onMoreClick,
   renewals = [],
+  terms = [],
   openRenewalKey = null,
   onRenewalClick,
+  onTermClick,
   openSportKey = null,
   onSportClick,
   weekNumbers = false,
@@ -85,8 +87,11 @@ export function MonthGrid({
   weekNumbers?: boolean;
   // Odnowienia subskrypcji (tylko podgląd): na górze komórki, przed blokami i treningami
   renewals?: RenewalItem[];
+  // Terminy kursów z Nauki: nad odnowieniami, liczą się do limitu wpisów jak odnowienia
+  terms?: TermItem[];
   openRenewalKey?: string | null;
   onRenewalClick?: (item: RenewalItem, anchorEl: HTMLElement) => void;
+  onTermClick?: (item: TermItem, anchorEl: HTMLElement) => void;
   // Klik w trening otwiera jego dymek (rodzic); bez tego wpis jest zwykłym linkiem na /sport
   openSportKey?: string | null;
   onSportClick?: (item: SportItem, e: React.MouseEvent) => void;
@@ -141,7 +146,8 @@ export function MonthGrid({
             const wpisy = poDniach.get(dzien) ?? [];
             const odnowieniaDnia = renewals.filter((r) => r.date === dzien);
             // Do 3 wpisów; przy odnowieniu w tym dniu 2. Reszta trafia do „+N więcej”
-            const ile = odnowieniaDnia.length ? 2 : 3;
+            const terminyDnia = terms.filter((t) => t.date === dzien);
+            const ile = odnowieniaDnia.length || terminyDnia.length ? 2 : 3;
             const kiedy = `${String(d).padStart(2, "0")}.${String(m).padStart(2, "0")}`;
             const dataSlownie = `${d} ${MIESIACE_DOP[m - 1]}`;
             const podsumowanie = monthSummary(
@@ -211,6 +217,26 @@ export function MonthGrid({
                     {`${podsumowanie.done}/${podsumowanie.total}`}
                   </span>
                 )}
+                {terminyDnia.map((t) => {
+                  const otwarte = openRenewalKey === t.key;
+                  // Znacznik terminu jak w tygodniu: żółty, ikona flagi; odhaczony przekreślony
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      data-term-key={t.key}
+                      aria-expanded={otwarte}
+                      aria-haspopup="dialog"
+                      title={`Termin kursu ${t.courseTitle} — tylko podgląd`}
+                      onClick={(e) => onTermClick?.(t, e.currentTarget)}
+                      className="box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 overflow-hidden rounded-[4px] border-0 bg-[#fdf6dc] px-2 text-left text-xs font-medium whitespace-nowrap text-[#7a5a06] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      style={{ boxShadow: otwarte ? "0 0 0 2px rgba(122,90,6,.3)" : undefined }}
+                    >
+                      <Flag size={12} aria-hidden="true" className="flex-none" />
+                      <span className={`min-w-0 truncate ${t.done ? "line-through" : ""}`}>{t.name}</span>
+                    </button>
+                  );
+                })}
                 {odnowieniaDnia.map((r) => {
                   const otwarte = openRenewalKey === r.key;
                   // Chip odnowienia jak w tygodniu: szare, ikona karty, „Netflix · 43,00 zł”

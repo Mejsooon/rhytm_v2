@@ -18,7 +18,7 @@ import {
 import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
 import { formatClockTime } from "@/lib/time/timezones";
-import type { CategoryRow, RenewalItem } from "./load-calendar";
+import type { CategoryRow, RenewalItem, TermItem } from "./load-calendar";
 import { DNI_PELNE, MIESIACE_DOP } from "./pl";
 import type { Occurrence } from "./occurrences";
 import { weekdayOf } from "./view-range";
@@ -52,6 +52,7 @@ export function AgendaView({
   occurrences,
   sport,
   renewals,
+  terms = [],
   categories,
   tasks,
   statuses,
@@ -62,6 +63,7 @@ export function AgendaView({
   openRenewalKey,
   onBlockClick,
   onRenewalClick,
+  onTermClick,
   openSportKey = null,
   onSportClick,
 }: {
@@ -71,6 +73,8 @@ export function AgendaView({
   occurrences: Occurrence[];
   sport: SportItem[];
   renewals: RenewalItem[];
+  // Terminy kursów z Nauki (zawsze widoczne, przed odnowieniami)
+  terms?: TermItem[];
   categories: CategoryRow[];
   tasks: TaskRow[];
   // Status wystąpienia po kluczu (z buildTodayBlocks)
@@ -84,6 +88,7 @@ export function AgendaView({
   openRenewalKey: string | null;
   onBlockClick: (key: string, anchor: HTMLElement) => void;
   onRenewalClick: (item: RenewalItem, anchor: HTMLElement) => void;
+  onTermClick?: (item: TermItem, anchor: HTMLElement) => void;
   // Klik w trening otwiera jego dymek (rodzic); bez tego wiersz jest zwykłym linkiem na /sport
   openSportKey?: string | null;
   onSportClick?: (item: SportItem, e: React.MouseEvent) => void;
@@ -93,6 +98,7 @@ export function AgendaView({
   const sekcje = days
     .map((dzien) => ({
       dzien,
+      terminy: terms.filter((t) => t.date === dzien),
       odnowienia: renewals.filter((r) => r.date === dzien),
       // Bloki i treningi dnia, godzina rosnąco
       wpisy: [
@@ -100,7 +106,7 @@ export function AgendaView({
         ...sport.filter((i) => i.date === dzien).map((i) => ({ typ: "sport" as const, i, startMin: i.startMin })),
       ].sort((a, b) => a.startMin - b.startMin),
     }));
-  const pusty = sekcje.every((s) => s.odnowienia.length === 0 && s.wpisy.length === 0);
+  const pusty = sekcje.every((s) => s.terminy.length === 0 && s.odnowienia.length === 0 && s.wpisy.length === 0);
 
   return (
     // Karta .cal.ag: ramka czarna 7%, promień 12 px, przewija się tylko wnętrze
@@ -110,7 +116,7 @@ export function AgendaView({
           Brak bloków w tym tygodniu. Kliknij „Dodaj blok”, żeby coś zaplanować.
         </p>
       )}
-      {sekcje.map(({ dzien, odnowienia, wpisy }) => {
+      {sekcje.map(({ dzien, terminy, odnowienia, wpisy }) => {
         const [r, m, d] = dzien.split("-").map(Number);
         const dzis = dzien === today;
         const dataSlownie = `${d} ${MIESIACE_DOP[m - 1]}`;
@@ -130,6 +136,24 @@ export function AgendaView({
               </span>
             </div>
             <div>
+              {terminy.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  data-term-key={t.key}
+                  aria-haspopup="dialog"
+                  aria-expanded={openRenewalKey === t.key}
+                  onClick={(e) => onTermClick?.(t, e.currentTarget)}
+                  className={WIERSZ}
+                >
+                  <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">
+                    {t.startMin === null ? "cały dzień" : godzina(t.startMin)}
+                  </span>
+                  <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-[#7a5a06]" />
+                  <b className={`min-w-0 flex-1 truncate font-medium ${t.done ? "line-through" : ""}`}>{t.name}</b>
+                  <Badge className="h-[22px] bg-[#fdf6dc] px-2 text-[#7a5a06]">Termin kursu</Badge>
+                </button>
+              ))}
               {odnowienia.map((o) => (
                 <button
                   key={o.key}

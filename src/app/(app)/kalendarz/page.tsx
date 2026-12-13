@@ -9,6 +9,7 @@ import {
   loadCalendar,
   loadCalendarProfile,
   loadRenewals,
+  loadTerms,
   minutesNow,
 } from "@/features/calendar/load-calendar";
 import { loadCalendarSettings } from "@/features/calendar/settings";
@@ -59,9 +60,10 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
   );
   const zakres = tydzienLubWidok;
   // Odnowienia subskrypcji i nawyki z bloków dokłada tylko ta strona; równolegle z kalendarzem
-  const [dane, odnowienia, nawyki] = await Promise.all([
+  const [dane, odnowienia, terminy, nawyki] = await Promise.all([
     loadCalendar(supabase, user.id, zakres, profil, undefined, { zeStatusami: true }),
     loadRenewals(supabase, user.id, zakres),
+    loadTerms(supabase, user.id, zakres),
     loadBlockHabits(supabase, user.id, zakres),
   ]);
 
@@ -90,6 +92,7 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
       nowMinutes={teraz}
       data={{ ...dane, habits: nawyki }}
       renewals={odnowienia}
+      terms={terminy}
       newBlock={nowyBlok}
       settings={ustawienia}
       agenda={agenda}
