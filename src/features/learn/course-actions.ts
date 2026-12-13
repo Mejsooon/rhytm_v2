@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
-import { loadCalendar, loadCalendarProfile, minutesNow } from "@/features/calendar/load-calendar";
+import { loadCalendar, minutesNow } from "@/features/calendar/load-calendar";
 import { expandOccurrences } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
 import { BLAD_ZAPISU } from "@/features/pages/messages";
@@ -43,9 +43,10 @@ export type CourseInput = {
   status: "plan" | "active";
   plan: BlockPlan | null;
 };
-// logIds: wpisy dodane przez zmianę (do „Nie licz czasu”). grew: o ile minut urósł dzisiejszy czas kursu,
+// updatedAt: wersja kursu po zapisie (surowy tekst), do następnej zmiany z tego samego ekranu.
+// Bez `undo` nic się nie zmieniło. logIds: wpisy dodane przez zmianę (do „Nie licz czasu”). grew: o ile minut urósł dzisiejszy czas kursu,
 // tylko przy kilku lekcjach naraz; puste także wtedy, gdy kurs się zapisał, a Kalendarza nie dało się odczytać.
-export type CourseResult = ActionResult & { undo?: Json; logIds?: string[]; grew?: number };
+export type CourseResult = ActionResult & { undo?: Json; updatedAt?: string; logIds?: string[]; grew?: number };
 
 type Klient = SupabaseClient<Database>;
 type Teraz = { timezone: string; today: IsoDate; nowMin: number };
@@ -104,7 +105,8 @@ export async function addCourse(i: CourseInput): Promise<CourseResult & { id?: s
   });
   if (error) return { ok: false, message: bladKursu(error) };
   odswiez();
-  return { ok: true, id: (data as { id: string }).id, undo: data };
+  const zapisany = data as { id: string; saved_at: string };
+  return { ok: true, id: zapisany.id, undo: data, updatedAt: zapisany.saved_at };
 }
 
 // Świeży kurs z terminem z Kalendarza; rzuca przy błędzie odczytu
@@ -147,7 +149,8 @@ async function ileUroslo(
 }
 
 // Odczyt → courseChange → zapis. Gdy kurs zmienił się między odczytem a zapisem, jedna próba od nowa.
-async function zapiszKurs(id: string, zmiana: (kurs: Course) => CourseChange): Promise<CourseResult> {
+// `widziany` to wersja z ekranu: wartości policzone na starszej nie mogą nadpisać nowszego kursu.
+async function zapiszKurs(id: string, zmiana: (kurs: Course) => CourseChange, widziany?: string): Promise<CourseResult> {
   const { supabase, userId } = await zaloguj();
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_KURSU };
   for (let proba = 1; ; proba++) {
@@ -155,6 +158,7 @@ async function zapiszKurs(id: string, zmiana: (kurs: Course) => CourseChange): P
     if (wczytany === "blad") return { ok: false, message: BLAD_ZAPISU };
     if (!wczytany) return { ok: false, message: BRAK_KURSU };
     const { kurs, teraz } = wczytany;
+    if (widziany !== undefined && widziany !== kurs.updatedAt) return { ok: false, message: KURS_ZMIENIONY };
     const ch = zmiana(kurs);
     if (ch.kind === "details" && ch.due !== null && ch.due < teraz.today && ch.due !== kurs.due) return { ok: false, message: DATA_OD_DZIS };
     if (ch.kind === "plan" && ch.plan && !BLOCK_MINUTES.includes(ch.plan.durationMin) && ch.plan.durationMin !== kurs.plan?.durationMin)
@@ -162,7 +166,7 @@ async function zapiszKurs(id: string, zmiana: (kurs: Course) => CourseChange): P
 
     const { course, log, blocks } = courseChange(kurs, ch, teraz.today);
     // Np. „Ukończ lekcję” na ukończonym kursie
-    if (Object.keys(course).length === 0 && !log && !blocks) return { ok: true };
+    if (Object.keys(course).length === 0 && !log && !blocks) return { ok: true, updatedAt: kurs.updatedAt };
     const plan = course.plan ?? kurs.plan;
     const { data, error } = await supabase.rpc("save_learn_course", {
       p_id: id,
@@ -191,8 +195,8 @@ async function zapiszKurs(id: string, zmiana: (kurs: Course) => CourseChange): P
     if (error) return { ok: false, message: bladKursu(error) };
     odswiez();
 
-    const undo = data as { log: { date: string; minutes: number }[]; log_ids: string[] };
-    const wynik: CourseResult = { ok: true, undo: data };
+    const undo = data as { saved_at: string; log: { date: string; minutes: number }[]; log_ids: string[] };
+    const wynik: CourseResult = { ok: true, undo: data, updatedAt: undo.saved_at };
     if (undo.log_ids.length > 0) wynik.logIds = undo.log_ids;
     if (log?.op === "add" && log.to > log.from)
       wynik.grew = await ileUroslo(supabase, userId, id, teraz.today, teraz.nowMin, undo.log, undo.log_ids.length * kurs.lessonMin);
@@ -200,11 +204,12 @@ async function zapiszKurs(id: string, zmiana: (kurs: Course) => CourseChange): P
   }
 }
 
-// „Cofnij” każdej zmiany, także nowego kursu i usunięcia = undoCourse
-export async function changeCourse(id: string, ch: CourseChange): Promise<CourseResult> {
+// „Cofnij” każdej zmiany, także nowego kursu i usunięcia = undoCourse.
+// seenUpdatedAt: wersja kursu, którą widać na ekranie (updatedAt z danych albo z poprzedniego wyniku)
+export async function changeCourse(id: string, ch: CourseChange, seenUpdatedAt?: string): Promise<CourseResult> {
   const parsed = courseChangeSchema.safeParse(ch);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
-  return zapiszKurs(id, () => parsed.data);
+  return zapiszKurs(id, () => parsed.data, seenUpdatedAt);
 }
 
 // Postęp + 1 liczony z bazy, więc każde kliknięcie to jedna lekcja
@@ -212,13 +217,15 @@ export async function completeNext(id: string): Promise<CourseResult> {
   return zapiszKurs(id, (kurs) => ({ kind: "progress", to: kurs.done + 1 }));
 }
 
-export async function undoCourse(undo: Json): Promise<ActionResult> {
+// updatedAt: przywrócona wersja; brak, gdy cofnięcie usunęło nowy kurs
+export async function undoCourse(undo: Json): Promise<ActionResult & { updatedAt?: string }> {
   const { supabase } = await zaloguj();
-  if (!courseUndoSchema.safeParse(undo).success) return { ok: false, message: BLAD_ZAPISU };
+  const parsed = courseUndoSchema.safeParse(undo);
+  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
   const { error } = await supabase.rpc("undo_learn_course", { p_undo: undo });
   if (error) return { ok: false, message: bladKursu(error) };
   odswiez();
-  return { ok: true };
+  return { ok: true, updatedAt: parsed.data.before?.updated_at };
 }
 
 // „Nie licz czasu”: kasuje te wpisy, postęp zostaje. „Cofnij” zmiany kursu dalej działa.
@@ -268,8 +275,8 @@ export async function setLearnGoal(hours: number): Promise<ActionResult> {
   const { supabase, userId } = await zaloguj();
   const cel = learnGoalSchema.safeParse(hours);
   if (!cel.success) return { ok: false, message: cel.error.issues[0]?.message ?? BLAD_ZAPISU };
-  const { error } = await supabase.from("profiles").update({ learn_goal_hours: cel.data }).eq("user_id", userId);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  const { data, error } = await supabase.from("profiles").update({ learn_goal_hours: cel.data }).eq("user_id", userId).select("user_id").maybeSingle();
+  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
   odswiez();
   return { ok: true };
 }
@@ -280,13 +287,13 @@ export async function loadStudyBusy(excludeCourseId?: string): Promise<{ ok: tru
   const { supabase, userId } = await zaloguj();
   if (excludeCourseId !== undefined && !idSchema.safeParse(excludeCourseId).success) return { ok: false };
   try {
-    const profil = await loadCalendarProfile(supabase, userId);
-    const today = todayIso(profil.timezone);
-    const nowMin = minutesNow(profil.timezone);
+    const teraz = await wczytajTeraz(supabase, userId);
+    if (!teraz) return { ok: false };
+    const { today, nowMin } = teraz;
     const od = addDays(today, -1);
     const koniec = addDays(today, 13);
     const [dane, wlasne] = await Promise.all([
-      loadCalendar(supabase, userId, { from: od, to: koniec }, profil, today, { wszystkieTreningi: true }),
+      loadCalendar(supabase, userId, { from: od, to: koniec }, undefined, today, { wszystkieTreningi: true }),
       excludeCourseId ? supabase.from("learn_course_blocks").select("block_id").eq("user_id", userId).eq("course_id", excludeCourseId) : null,
     ]);
     if (wlasne?.error) return { ok: false };
@@ -358,6 +365,7 @@ export async function saveTerm(i: {
   return { ok: true, id: data.id };
 }
 
+// Usunięty termin zmienia tylko przywrócenie
 async function zmienTermin(
   supabase: Klient,
   userId: string,
@@ -365,7 +373,10 @@ async function zmienTermin(
   kolumny: Database["public"]["Tables"]["learn_terms"]["Update"],
 ): Promise<ActionResult> {
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_TERMINU };
-  const { data, error } = await supabase.from("learn_terms").update(kolumny).eq("id", id).eq("user_id", userId).select("id").maybeSingle();
+  const zapytanie = supabase.from("learn_terms").update(kolumny).eq("id", id).eq("user_id", userId);
+  const { data, error } = await (kolumny.deleted_at === null ? zapytanie.not("deleted_at", "is", null) : zapytanie.is("deleted_at", null))
+    .select("id")
+    .maybeSingle();
   if (error) return { ok: false, message: BLAD_ZAPISU };
   if (!data) return { ok: false, message: BRAK_TERMINU };
   odswiez();

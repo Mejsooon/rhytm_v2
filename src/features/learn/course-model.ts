@@ -96,9 +96,13 @@ export function courseChange(c: Course, ch: CourseChange, today: IsoDate): Zmian
     }
     case "details":
       return { ...nic, course: { title: ch.title, platform: ch.platform, lessonMin: ch.lessonMin, due: ch.due } };
-    case "plan":
+    case "plan": {
+      // Ten sam termin nie zakłada serii od nowa. Brak terminu to nie to samo co brak bloków, więc null idzie dalej.
+      const dni = (p: BlockPlan) => [...p.days].sort().join();
+      if (ch.plan && c.plan && dni(ch.plan) === dni(c.plan) && ch.plan.startMin === c.plan.startMin && ch.plan.durationMin === c.plan.durationMin) return nic;
       // Usunięte bloki nie zostawiają terminu, inaczej wróciłyby przy następnym starcie kursu
       return { ...nic, course: { plan: ch.plan }, blocks: c.status !== "active" ? null : ch.plan ? "replace" : "end" };
+    }
     case "delete":
       return { ...nic, course: { deleted: true }, blocks: "end" };
   }

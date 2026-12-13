@@ -144,6 +144,18 @@ describe("szczegóły, termin bloków, usunięcie", () => {
     expect(courseChange(k({ status: "plan" }), { kind: "plan", plan: nowy }, DZIS)).toEqual({ course: { plan: nowy }, log: null, blocks: null });
   });
 
+  it("ten sam termin, także w innej kolejności dni, nie zakłada serii od nowa; brak terminu dalej kończy bloki", () => {
+    const nic = { course: {}, log: null, blocks: null };
+    const ten = { ...PLAN, days: [...PLAN.days].reverse() };
+    expect(courseChange(k({}), { kind: "plan", plan: ten }, DZIS)).toEqual(nic);
+    expect(courseChange(k({ status: "plan" }), { kind: "plan", plan: ten }, DZIS)).toEqual(nic);
+    for (const z of [{ days: PLAN.days.slice(1) }, { startMin: PLAN.startMin + 5 }, { durationMin: PLAN.durationMin + 15 }]) {
+      expect(courseChange(k({}), { kind: "plan", plan: { ...PLAN, ...z } }, DZIS).blocks).toBe("replace");
+    }
+    // Bez serii może zostać pojedynczy przyszły blok
+    expect(courseChange(k({ plan: null }), { kind: "plan", plan: null }, DZIS).blocks).toBe("end");
+  });
+
   it("usunięcie i ukończenie kończą bloki także poza „W trakcie” (seria mogła wrócić ręcznie w Kalendarzu)", () => {
     expect(courseChange(k({}), { kind: "delete" }, DZIS)).toEqual({ course: { deleted: true }, log: null, blocks: "end" });
     expect(courseChange(k({ status: "plan" }), { kind: "status", to: "fin" }, DZIS)).toMatchObject({ course: { plan: PLAN }, blocks: "end" });

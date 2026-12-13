@@ -113,7 +113,7 @@ describe("nowy kurs", () => {
 
   it("planowany zapamiętuje termin bez bloków i odświeża ekrany", async () => {
     const w = await addCourse({ ...nowy, plan: PLAN });
-    expect(w).toMatchObject({ ok: true, id: KURS, undo: { id: KURS, created: true } });
+    expect(w).toMatchObject({ ok: true, id: KURS, updatedAt: wersja(1), undo: { id: KURS, created: true } });
     expect(zapis()).toEqual({
       p_id: null,
       p_expected: null,
@@ -159,7 +159,7 @@ describe("zmiana kursu", () => {
       p_log: { op: "add", from: 4, to: 4, date: DZIS, minutes: 30 },
       p_blocks: null,
     });
-    expect(w).toMatchObject({ ok: true, logIds: [uuid(100)], undo: { saved_at: wersja(1) } });
+    expect(w).toMatchObject({ ok: true, updatedAt: wersja(1), logIds: [uuid(100)], undo: { saved_at: wersja(1) } });
     expect(w.grew).toBeUndefined();
   });
 
@@ -180,6 +180,42 @@ describe("zmiana kursu", () => {
     expect(rpc).toHaveBeenCalledTimes(3);
   });
 
+  it("stara karta nie cofa nowszego postępu, własne zmiany po kolei przechodzą", async () => {
+    await completeNext(KURS);
+    expect(await changeCourse(KURS, { kind: "progress", to: 2 }, wersja(0))).toEqual({ ok: false, message: ZMIENIONY });
+    expect([rpc.mock.calls.length, kurs.done]).toEqual([1, 4]);
+    const w = await changeCourse(KURS, { kind: "progress", to: 6 }, wersja(1));
+    expect(w).toMatchObject({ ok: true, updatedAt: wersja(2) });
+    expect((await changeCourse(KURS, { kind: "progress", to: 5 }, w.updatedAt)).ok).toBe(true);
+    expect(kurs.done).toBe(5);
+  });
+
+  it("zmiana w innym oknie między odczytem a zapisem: ponowny odczyt też sprawdza wersję z ekranu", async () => {
+    rpc.mockImplementationOnce(async () => {
+      kurs = { ...kurs, done: 7, updated_at: wersja(9) };
+      return { data: null, error: { code: "P0001", message: "course_changed" } };
+    });
+    expect(await changeCourse(KURS, { kind: "progress", to: 4 }, wersja(0))).toEqual({ ok: false, message: ZMIENIONY });
+    expect([rpc.mock.calls.length, kurs.done]).toEqual([1, 7]);
+  });
+
+  it("z dwóch żywych serii zapamiętuje tę, która zaczęła się później", async () => {
+    const pozniejsza = blok({ id: INNY_BLOK, start_local: "2026-11-09T10:00:00", duration_min: 60, recurrence: { freq: "weekly" } });
+    for (const serie of [[blok(), pozniejsza], [pozniejsza, blok()]]) {
+      kurs = wBazie();
+      powiaz(...serie);
+      rpc.mockClear();
+      expect((await changeCourse(KURS, { kind: "status", to: "fin" })).ok).toBe(true);
+      expect(zapis()).toMatchObject({ p_course: { block_plan: { days: [1], startMin: 600, durationMin: 60 } }, p_blocks: { op: "end" } });
+    }
+  });
+
+  it("ten sam termin nie zakłada serii od nowa", async () => {
+    powiaz(blok());
+    expect(await changeCourse(KURS, { kind: "plan", plan: { ...PLAN, days: [4, 2] } })).toEqual({ ok: true, updatedAt: wersja(0) });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("ostatnia lekcja kończy kurs, zapamiętuje termin z Kalendarza i kończy bloki; bez bloków też", async () => {
     kurs = wBazie({ done: 9, block_plan: { days: [1], startMin: 600, durationMin: 60 } });
     powiaz(blok());
@@ -193,7 +229,7 @@ describe("zmiana kursu", () => {
     expect((await completeNext(KURS)).ok).toBe(true);
     expect(zapis(1).p_course.block_plan).toBeNull();
     // Ukończony nie ma następnej lekcji
-    expect(await completeNext(KURS)).toEqual({ ok: true });
+    expect(await completeNext(KURS)).toEqual({ ok: true, updatedAt: kurs.updated_at });
     expect(rpc).toHaveBeenCalledTimes(2);
   });
 
@@ -287,9 +323,11 @@ describe("cofanie i czas lekcji", () => {
   it("oddaje wynik zapisu bez utraty nieznanych pól", async () => {
     const { undo } = await completeNext(KURS);
     const zDodatkiem = { ...(undo as object), nowe: 1 };
-    expect(await undoCourse(zDodatkiem)).toEqual({ ok: true });
+    expect(await undoCourse(zDodatkiem)).toEqual({ ok: true, updatedAt: wersja(0) });
     expect(rpc).toHaveBeenLastCalledWith("undo_learn_course", { p_undo: zDodatkiem });
     expect(zapis(1).p_undo.saved_at).toBe(wersja(1));
+    // Cofnięty nowy kurs znika, więc nie ma wersji
+    expect((await undoCourse((await addCourse(nowy)).undo!)).updatedAt).toBeUndefined();
   });
 
   it("zły kształt nie dochodzi do bazy, nowsza zmiana daje komunikat bez ponowienia", async () => {
@@ -330,6 +368,8 @@ describe("kosz i cel", () => {
     expect(tabele.profiles.update).not.toHaveBeenCalled();
     expect(await setLearnGoal(20)).toEqual({ ok: true });
     expect(tabele.profiles.update).toHaveBeenCalledWith({ learn_goal_hours: 20 });
+    tabele.profiles = fakeTable({ single: null });
+    expect(await setLearnGoal(20)).toEqual({ ok: false, message: BLAD });
   });
 });
 
@@ -361,7 +401,10 @@ describe("terminy", () => {
     await setTermDone(TERMIN, true);
     await setTermDone(TERMIN, false);
     await deleteTerm(TERMIN);
+    expect(tabele.learn_terms.is.mock.calls).toEqual([["deleted_at", null], ["deleted_at", null], ["deleted_at", null]]);
     await restoreTerm(TERMIN);
+    expect(tabele.learn_terms.is).toHaveBeenCalledTimes(3);
+    expect(tabele.learn_terms.not).toHaveBeenCalledExactlyOnceWith("deleted_at", "is", null);
     const teraz = "2026-11-17T12:00:00.000Z";
     expect(tabele.learn_terms.update.mock.calls.map((c: unknown[]) => c[0])).toEqual([{ done_at: teraz }, { done_at: null }, { deleted_at: teraz }, { deleted_at: null }]);
     tabele.learn_terms = fakeTable({ single: null });
@@ -388,5 +431,7 @@ describe("loadStudyBusy", () => {
     expect(await loadStudyBusy("x")).toEqual({ ok: false });
     tabele.learn_course_blocks = fakeTable({ error: { message: "x" } });
     expect(await loadStudyBusy(KURS)).toEqual({ ok: false });
+    tabele.profiles = fakeTable({ error: { message: "x" } });
+    expect(await loadStudyBusy()).toEqual({ ok: false });
   });
 });
