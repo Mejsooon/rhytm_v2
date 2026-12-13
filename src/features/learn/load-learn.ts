@@ -65,6 +65,24 @@ export async function loadCoursePlans(
         .range(pierwszy, ostatni),
     ),
   ]);
+  // Decyzja przeniesionego wystąpienia leży pod jego oryginalną, minioną datą
+  const przeniesione = wyjatki.filter((w) => w.occurrence_date < today && powiazania.some((p) => p.blocks.id === w.block_id));
+  if (przeniesione.length > 0) {
+    decyzje.push(
+      ...(await stronami((pierwszy, ostatni) =>
+        supabase
+          .from("block_statuses")
+          .select("block_id, occurrence_date")
+          .eq("user_id", userId)
+          .in("block_id", [...new Set(przeniesione.map((w) => w.block_id))])
+          .in("occurrence_date", [...new Set(przeniesione.map((w) => w.occurrence_date))])
+          .not("status", "is", null)
+          .order("occurrence_date", { ascending: true })
+          .order("block_id", { ascending: true })
+          .range(pierwszy, ostatni),
+      )),
+    );
+  }
   const zDecyzja = new Set(decyzje.map((s) => `${s.block_id}:${s.occurrence_date}`));
 
   const bloki = new Map<string, BlockRow[]>();

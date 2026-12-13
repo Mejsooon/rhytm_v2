@@ -210,4 +210,17 @@ describe("loadCoursePlans", () => {
     tabele.block_exceptions = fakeTable({ data: [{ ...wyjatek, kind: "modified", new_start_local: "2026-11-18T09:00:00" }] });
     expect((await plan())?.nextBlock).toEqual({ date: "2026-11-18", startMin: 540 });
   });
+
+  it("blok z minionego dnia przeniesiony na później i już rozliczony nie jest najbliższym", async () => {
+    powiaz(blok("b1"));
+    tabele.block_exceptions = fakeTable({
+      data: [{ block_id: "b1", occurrence_date: "2026-11-12", kind: "modified", new_start_local: "2026-11-18T09:00:00", new_duration_min: null, new_title: null }],
+    });
+    // Pierwszy odczyt: decyzje od dziś; drugi: pod oryginalną datą przeniesionego wystąpienia
+    const przeniesione = fakeTable({ data: [{ block_id: "b1", occurrence_date: "2026-11-12" }] });
+    const odczyty = [fakeTable({ data: [{ block_id: "b1", occurrence_date: DZIS }] }), przeniesione];
+    Object.defineProperty(tabele, "block_statuses", { get: () => odczyty.shift() });
+    expect((await plan())?.nextBlock).toEqual({ date: "2026-11-19", startMin: 1140 });
+    expect(przeniesione.in).toHaveBeenCalledWith("occurrence_date", ["2026-11-12"]);
+  });
 });

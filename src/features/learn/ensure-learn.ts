@@ -1,4 +1,5 @@
 // Zakłada Naukę przy pierwszym wejściu do aplikacji: ustawienia, gatunki i książki z dawnej tabeli (tylko czyta stare strony).
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { cache } from "react";
 
 import type { FieldConfig, FieldType } from "@/features/pages/fields";
@@ -11,8 +12,12 @@ export const ensureLearn = cache(async (): Promise<boolean> => {
   const supabase = await createClient();
   const {
     data: { user },
+    error: bladLogowania,
   } = await supabase.auth.getUser();
-  if (!user) return false;
+  if (!user) {
+    if (bladLogowania && !isAuthSessionMissingError(bladLogowania)) console.error("Nauka: nie udało się sprawdzić użytkownika", bladLogowania);
+    return false;
+  }
 
   try {
     // Next zapamiętuje identyczne GET-y w jednym renderze, więc loadLearn czyta learn_settings innymi kolumnami niż user_id
@@ -32,10 +37,11 @@ export const ensureLearn = cache(async (): Promise<boolean> => {
     let cel: number | null = null;
     const ksiazki: NewBook[] = [];
     for (const strona of strony ?? []) {
-      for (const blok of strona.page_blocks) {
+      for (const blok of strona.page_blocks.sort((a, b) => a.position - b.position)) {
         const usunieto = blok.deleted_at ?? strona.deleted_at;
         const zTabeli = (blok.content as { settings?: { year_goal?: unknown } } | null)?.settings?.year_goal;
-        if (usunieto === null && typeof zTabeli === "number" && Number.isInteger(zTabeli) && zTabeli >= 1 && zTabeli <= 1000) cel = zTabeli;
+        // Pierwszy poprawny cel wygrywa
+        if (cel === null && usunieto === null && typeof zTabeli === "number" && Number.isInteger(zTabeli) && zTabeli >= 1 && zTabeli <= 1000) cel = zTabeli;
 
         const wiersze: Parameters<typeof booksFromTable>[1] = [];
         // PostgREST obcina odpowiedź do 1000 wierszy: czytamy stronami

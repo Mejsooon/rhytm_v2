@@ -1,3 +1,4 @@
+import { AuthError, AuthSessionMissingError } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTable } from "@/test-utils/fake-supabase";
@@ -70,6 +71,39 @@ describe("ensureLearn", () => {
     tabele.page_rows = fakeTable({ error: { message: "x" } });
     expect(await ensureLearn()).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+
+  it("cel z żywej tabeli najwyżej na stronie, pierwszy poprawny", async () => {
+    const zCelem = (id: string, position: number, year_goal: unknown, o = {}) => blok(id, { position, content: { settings: { year_goal } }, ...o });
+    tabele.pages = fakeTable({
+      data: [{
+        id: "p1",
+        deleted_at: null,
+        page_blocks: [zCelem("b2", 2, 20), zCelem("b3", 3, 30), zCelem("b1", 1, "x"), zCelem("b0", 0, 10, { deleted_at: "2026-12-01T10:00:00+00:00" })],
+      }],
+    });
+    tabele.page_rows = fakeTable({ data: [] });
+    await ensureLearn();
+    expect(rpc.mock.calls[0][1].p_goal).toBe(20);
+  });
+
+  it("czyta też strony i wiersze z Kosza, wiersze w kolejności id", async () => {
+    await ensureLearn();
+    for (const t of [tabele.pages, tabele.page_rows]) {
+      for (const filtr of [t.is, t.not, t.eq, t.or]) expect(filtr.mock.calls.flat().join(" ")).not.toContain("deleted_at");
+    }
+    expect(tabele.page_rows.order).toHaveBeenCalledWith("id", { ascending: true });
+  });
+
+  it("błąd logowania trafia do logu, sam brak sesji nie", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    getUser.mockResolvedValue({ data: { user: null }, error: new AuthSessionMissingError() });
+    expect(await ensureLearn()).toBe(false);
+    expect(log).not.toHaveBeenCalled();
+    getUser.mockResolvedValue({ data: { user: null }, error: new AuthError("sieć") });
+    expect(await ensureLearn()).toBe(false);
     expect(log).toHaveBeenCalledOnce();
     log.mockRestore();
   });
