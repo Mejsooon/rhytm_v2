@@ -119,8 +119,8 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
                         </span>
                       </span>
                     ) : (
+                      // Puste miejsce nie jest przystankiem Tab: dymek tylko po najechaniu
                       <span
-                        tabIndex={0}
                         role="img"
                         aria-label={`Miejsce na książkę ${i + 1} z ${miejsca}. ${opis}`}
                         className={cn(

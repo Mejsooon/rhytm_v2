@@ -61,6 +61,20 @@ describe("Czytam teraz", () => {
     expect(toast.error).toHaveBeenCalledWith("Brak sieci");
   });
 
+  it("nowe dane z serwera w trakcie zapisu nie cofają wybranej strony", async () => {
+    const user = userEvent.setup();
+    const zapis = odroczony();
+    akcje.patchBook.mockReturnValueOnce(zapis.obietnica);
+    const { rerender } = render(<BooksView data={learnData()} />);
+    await user.click(karta().getByRole("button", { name: "Dodaj 10 stron" }));
+    rerender(<BooksView data={learnData({ bookGoal: 20 })} />);
+    expect(strona()).toHaveValue("152");
+    expect(screen.getByText(/^6 z 20 książek/)).toBeInTheDocument();
+
+    await act(async () => zapis.koniec({ ok: true }));
+    expect(strona()).toHaveValue("152");
+  });
+
   it("wpisana strona nie przekracza liczby stron, a pusta nic nie zapisuje", async () => {
     const user = userEvent.setup();
     render(<BooksView data={learnData()} />);
@@ -101,6 +115,18 @@ describe("Wyzwanie", () => {
     await act(async () => zapis.koniec({ ok: false, message: "Brak sieci" }));
     expect(screen.getByText(/^6 z 7 książek w 2026/)).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith("Brak sieci");
+  });
+
+  it("kilka szybkich kliknięć celu: każde się liczy, zapisuje się pierwsze i ostatnie", async () => {
+    const user = userEvent.setup();
+    const pierwszy = odroczony();
+    akcje.setBookGoal.mockReturnValueOnce(pierwszy.obietnica);
+    render(<BooksView data={learnData()} />);
+    for (let i = 0; i < 4; i++) await user.click(screen.getByRole("button", { name: "Zwiększ cel" }));
+    expect(screen.getByText(/^6 z 16 książek/)).toBeInTheDocument();
+    await act(async () => pierwszy.koniec({ ok: true }));
+    expect(akcje.setBookGoal.mock.calls).toEqual([[13], [16]]);
+    expect(screen.getByText(/^6 z 16 książek/)).toBeInTheDocument();
   });
 
   it("cel z przycisków kończy się na 1 i 60", () => {

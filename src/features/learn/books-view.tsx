@@ -1,7 +1,7 @@
 "use client";
 
-// Ekran „Nauka / książki” (CMLearnBooks): nagłówek, odczyt, wyzwanie, „Czytam teraz” i prawa kolumna.
-// Strony książek i cel roku zmieniają się od razu, a zapisy każdej z tych liczb idą po kolei.
+// Ekran „Nauka / książki” (CMLearnBooks): nagłówek, odczyt, wyzwanie, „Czytam teraz”, biblioteka, prawa kolumna i okna.
+// Strony i oceny książek oraz cel roku zmieniają się od razu, a zapisy każdej z tych liczb idą po kolei.
 import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -9,23 +9,27 @@ import { toast } from "sonner";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { plPlural } from "@/features/sport/model";
-import { BLAD_ZAPISU } from "@/features/sport/sport-dialog";
+import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
-import { patchBook, setBookGoal } from "./book-actions";
+import { patchBook, setBookGoal, undoBook, type BookUndo } from "./book-actions";
+import { BookDialog } from "./book-dialog";
 import { BooksSide } from "./books-side";
 import { Challenge } from "./challenge";
+import { FillGenresDialog, GenresDialog } from "./genres-dialog";
+import { Library } from "./library";
 import { booksReadout, challenge, hmLong, weekLabel, type Book, type LearnData } from "./model";
 import { ReadingNow } from "./reading-now";
 import { LearnReadouts, LearnSwitch } from "./readouts";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const CEL = "cel";
+const OCENA = "ocena:";
 
 export type BooksDialog = { kind: "add" } | { kind: "edit" | "finish"; book: Book } | { kind: "genres" } | { kind: "fill" };
 
 export function BooksView({ data: zSerwera }: { data: LearnData }) {
-  // Klucz: id książki albo CEL. `chce` = wybór w trakcie zapisu, `zapisane` = potwierdzone, zanim przyjdą nowe dane
+  // Klucz: id książki (strona), OCENA + id albo CEL. `chce` = wybór w trakcie zapisu, `zapisane` = potwierdzone, zanim przyjdą nowe dane
   const [liczby, setLiczby] = useState<{ zrodlo: LearnData; chce: Record<string, number>; zapisane: Record<string, number> }>({
     zrodlo: zSerwera,
     chce: {},
@@ -40,24 +44,38 @@ export function BooksView({ data: zSerwera }: { data: LearnData }) {
   const data: LearnData = {
     ...zSerwera,
     bookGoal: widoczne[CEL] ?? zSerwera.bookGoal,
-    books: zSerwera.books.map((b) => (b.status === "now" && b.id in widoczne ? { ...b, page: widoczne[b.id] } : b)),
+    books: zSerwera.books.map((b) =>
+      b.status === "now" && b.id in widoczne
+        ? { ...b, page: widoczne[b.id] }
+        : b.status === "read" && OCENA + b.id in widoczne
+          ? { ...b, rating: widoczne[OCENA + b.id] }
+          : b,
+    ),
   };
 
   // Obecność klucza = zapis trwa, wartość = najnowszy wybór, który na niego czeka
   const kolejka = useRef(new Map<string, number | null>());
 
   // Zapisy jednej liczby idą po kolei, a z czekających wysyła się tylko najnowszy; błąd oddaje ostatnią potwierdzoną wartość
-  async function zapisz(klucz: string, n: number, akcja: (n: number) => Promise<ActionResult>) {
+  // `poZapisie` raz na serię: wartość końcowa i stan sprzed pierwszego zapisu
+  async function zapisz(
+    klucz: string,
+    n: number,
+    akcja: (n: number) => Promise<ActionResult & { undo?: BookUndo }>,
+    poZapisie?: (n: number, undo: BookUndo | undefined) => void,
+  ) {
     setLiczby((s) => ({ ...s, chce: { ...s.chce, [klucz]: n } }));
     if (kolejka.current.has(klucz)) {
       kolejka.current.set(klucz, n);
       return;
     }
     let nastepna: number | null = n;
+    let undo: BookUndo | undefined;
     while (nastepna !== null) {
       const wysylana: number = nastepna;
       kolejka.current.set(klucz, null);
       const w = await akcja(wysylana).catch(() => null);
+      if (w?.ok) undo ??= w.undo;
       nastepna = kolejka.current.get(klucz) ?? null;
       const ostatnia = nastepna === null;
       if (ostatnia) kolejka.current.delete(klucz);
@@ -67,6 +85,7 @@ export function BooksView({ data: zSerwera }: { data: LearnData }) {
         zapisane: w?.ok ? { ...s.zapisane, [klucz]: wysylana } : s.zapisane,
       }));
       if (ostatnia && !w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+      if (ostatnia && w?.ok) poZapisie?.(wysylana, undo);
     }
   }
 
@@ -75,7 +94,19 @@ export function BooksView({ data: zSerwera }: { data: LearnData }) {
     if (strona !== b.page) void zapisz(b.id, strona, (n) => patchBook(b.id, { page: n }));
   }
 
-  const [, setOkno] = useState<BooksDialog | null>(null);
+  const undoToast = useUndoToast();
+  const ocen = (b: Book, n: number) =>
+    void zapisz(
+      OCENA + b.id,
+      n,
+      (rating) => patchBook(b.id, { rating }),
+      (rating, undo) => undoToast(`„${b.title}”: ${rating} z 5`, undo && (() => undoBook(undo))),
+    );
+
+  const [okno, setOkno] = useState<BooksDialog | null>(null);
+  const zamknij = () => setOkno(null);
+  // Książka dodana przed chwilą, do podświetlenia w bibliotece
+  const [dodana, setDodana] = useState<string | null>(null);
 
   const rok = data.today.slice(0, 4);
   const { read, goal } = challenge(data);
@@ -127,12 +158,28 @@ export function BooksView({ data: zSerwera }: { data: LearnData }) {
                 onAdd={() => setOkno({ kind: "add" })}
               />
             </div>
-            {/* 04 · Biblioteka: zadanie 8 */}
+            <div className={cn("[animation-delay:160ms]", WEJSCIE)}>
+              <Library
+                data={data}
+                addedId={dodana}
+                onHighlighted={() => setDodana(null)}
+                onAdd={() => setOkno({ kind: "add" })}
+                onEdit={(book) => setOkno({ kind: "edit", book })}
+                onFinish={(book) => setOkno({ kind: "finish", book })}
+                onRate={ocen}
+              />
+            </div>
           </div>
           <BooksSide data={data} onEditGenres={() => setOkno({ kind: "genres" })} onFillGenres={() => setOkno({ kind: "fill" })} />
         </div>
       </div>
-      {/* Okna książki i gatunków według `BooksDialog`: zadanie 8 */}
+      {okno?.kind === "genres" ? (
+        <GenresDialog data={data} onClose={zamknij} />
+      ) : okno?.kind === "fill" ? (
+        <FillGenresDialog data={data} onClose={zamknij} />
+      ) : (
+        okno && <BookDialog data={data} mode={okno} onClose={zamknij} onAdded={setDodana} />
+      )}
     </div>
   );
 }

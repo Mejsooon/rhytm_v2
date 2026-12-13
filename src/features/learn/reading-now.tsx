@@ -16,6 +16,8 @@ import { bookPct, type Book, type LearnData } from "./model";
 
 // Stała z makiety, nie zmierzone tempo (decyzja 4 w specu)
 const STR_DZIENNIE = 25;
+// Stałe funkcje: nowa przy każdym renderze uruchamiałaby efekty licznika
+const PROCENT = (v: number) => `${v}%`;
 const KROK_STRON = cn(KROK, "w-auto min-w-8 rounded-md border-black/10 px-2 font-mono text-[12.5px] shadow-xs");
 const PRZYCISK = "border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6]";
 
@@ -99,7 +101,7 @@ function NowCard({ book: b, onPage, onEdit, onFinish }: { book: Book; onPage: (p
                 {` / ${b.pages} str.`}
               </span>
               <span className="text-[#52525b]">
-                <NumberTicker value={pct} format={(v) => `${v}%`} />
+                <NumberTicker value={pct} format={PROCENT} />
               </span>
             </>
           ) : (

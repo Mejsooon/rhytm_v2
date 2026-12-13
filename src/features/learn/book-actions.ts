@@ -99,7 +99,8 @@ async function sprawdzKsiazke(supabase: SupabaseClient<Database>, userId: string
   if (k.title.length > MAKS_TYTUL && k.title !== stara?.title) return { ok: false as const, message: `Tytuł może mieć maksymalnie ${MAKS_TYTUL} znaków.` };
   if (author.length > MAKS_AUTOR && author !== stara?.author) return { ok: false as const, message: `Autor może mieć maksymalnie ${MAKS_AUTOR} znaków.` };
   if (k.pages === null ? stara?.pages !== null : k.pages > 4999 && k.pages !== stara?.pages) return { ok: false as const, message: ZLE_STRONY };
-  if (k.status === "read" && k.finishedOn === null) return { ok: false as const, message: "Podaj datę skończenia." };
+  // Przeczytana przejęta bez daty może jej dalej nie mieć, inaczej nie dałoby się jej ocenić
+  if (k.status === "read" && k.finishedOn === null && !(stara?.status === "read" && stara.finished_on === null)) return { ok: false as const, message: "Podaj datę skończenia." };
   // Bez liczby stron strona zostaje taka, jaka była (przejęte książki mają 0)
   if (k.pages === null && k.page > 0 && k.page !== stara?.page) return { ok: false as const, message: "Najpierw podaj liczbę stron." };
 

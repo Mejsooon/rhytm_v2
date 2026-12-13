@@ -19,6 +19,13 @@ export const PLATFORM_ICON: Record<Platform, { short: string; color: string }> =
 };
 
 export type BookStatus = "now" | "want" | "read" | "drop";
+// ST z makiety CMLearnBooks: nazwa, kropka w menu „Przenieś do” i kolory etykiety
+export const BOOK_STATUS: Record<BookStatus, { label: string; dot: string; bg: string; fg: string }> = {
+  now: { label: "Czytam", dot: "#2643a8", bg: "#eef2fd", fg: "#2643a8" },
+  want: { label: "Do przeczytania", dot: "#a1a1aa", bg: "#f4f4f5", fg: "#52525b" },
+  read: { label: "Przeczytane", dot: "#3f7350", bg: "#ecf5ee", fg: "#2f5239" },
+  drop: { label: "Porzucone", dot: "#b45309", bg: "#fdf4d7", fg: "#7a5a06" },
+};
 export type Book = {
   id: string;
   title: string;
@@ -93,7 +100,7 @@ const suma = (n: number[]) => n.reduce((a, b) => a + b, 0);
 const dniDo = (date: IsoDate, today: IsoDate) => Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
 // Sama odmieniona nazwa, bo liczba stoi w karcie osobno
 const slowo = (n: number, one: string, few: string, many: string) => plPlural(n, one, few, many).slice(String(n).length + 1);
-const tysiace = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+export const tysiace = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 const dzienMies = (date: IsoDate) => formatDatePl(date).slice(0, 5);
 const przecinek = (n: number) => n.toFixed(1).replace(".", ",");
 

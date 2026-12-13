@@ -1,34 +1,39 @@
 "use client";
 
 // Ocena 1–5 gwiazdkami (.stars w CMLearnBooks): najechanie pokazuje wybór, strzałki zmieniają ocenę z klawiatury.
-import { RadioGroup } from "radix-ui";
+// Zwykłe pola radio zamiast Radix: tam szybkie naciśnięcie strzałki przesuwa sam fokus, a na półce mogą być setki ocen.
+import { useId } from "react";
 
 import { cn } from "@/lib/utils";
 
-export function Stars({ value, onChange, label, big = false }: { value: number; onChange: (n: number) => void; label: string; big?: boolean }) {
+const POLE = { sm: "size-4", md: "size-[18px]", lg: "size-8" };
+
+export function Stars({ value, onChange, label, size }: { value: number; onChange: (n: number) => void; label: string; size: keyof typeof POLE }) {
+  const nazwa = useId();
   return (
-    <RadioGroup.Root
-      aria-label={label}
-      orientation="horizontal"
-      value={value ? String(value) : ""}
-      onValueChange={(v) => onChange(Number(v))}
-      className="group/oceny inline-flex items-center gap-px"
-    >
+    <span role="radiogroup" aria-label={label} className="group/oceny inline-flex items-center gap-px">
       {[1, 2, 3, 4, 5].map((n) => (
-        <RadioGroup.Item
+        <label
           key={n}
-          value={String(n)}
-          aria-label={`${n} z 5`}
           className={cn(
-            "grid cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 transition-[color,scale] duration-100 outline-none group-hover/oceny:text-[#e2b53c] hover:scale-115 focus-visible:shadow-focus [button:hover~&]:text-[#e4e4e7]!",
-            big ? "size-8" : "size-[18px]",
+            "relative grid cursor-pointer place-items-center rounded-sm transition-[color,scale] duration-100 group-hover/oceny:text-[#e2b53c] hover:scale-115 has-focus-visible:shadow-focus [label:hover~&]:text-[#e4e4e7]!",
+            POLE[size],
             n <= value ? "text-[#e2b53c]" : "text-[#e4e4e7]",
           )}
         >
-          <Gwiazdka className={big ? "size-[26px]" : "size-[13px]"} />
-        </RadioGroup.Item>
+          <input
+            type="radio"
+            name={nazwa}
+            value={n}
+            checked={n === value}
+            onChange={() => onChange(n)}
+            aria-label={`${n} z 5`}
+            className="absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+          />
+          <Gwiazdka className={size === "lg" ? "size-[26px]" : "size-[13px]"} />
+        </label>
       ))}
-    </RadioGroup.Root>
+    </span>
   );
 }
 

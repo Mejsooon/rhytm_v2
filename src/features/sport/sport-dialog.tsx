@@ -83,6 +83,7 @@ export function SportDialog({
   actions,
   onClose,
   onCancel = onClose,
+  onEscapeKeyDown,
   children,
 }: {
   title: string;
@@ -95,7 +96,8 @@ export function SportDialog({
   // Krótkie pytanie o potwierdzenie (.dlg.sm2): bez treści, × tylko na życzenie
   alert?: boolean;
   closable?: boolean;
-  cancelLabel?: string;
+  // null = bez lewego przycisku (okno z samym „Gotowe”)
+  cancelLabel?: string | null;
   // Trwa zapis: Esc, ×, klik w tło i „Anuluj” nie zamykają okna, żeby błąd miał gdzie się pokazać
   pending: boolean;
   // Stopka: lewa strona i przyciski po „Anuluj”
@@ -104,6 +106,8 @@ export function SportDialog({
   onClose: () => void;
   // Lewy przycisk stopki, gdy ma tylko wrócić do poprzedniego kroku
   onCancel?: () => void;
+  // preventDefault zatrzymuje zamknięcie, np. gdy Escape ma najpierw zamknąć formularz w oknie
+  onEscapeKeyDown?: (e: KeyboardEvent) => void;
   children?: ReactNode;
 }) {
   // Okno nie ma własnego przycisku otwierającego, więc fokus wraca do elementu sprzed otwarcia
@@ -113,6 +117,7 @@ export function SportDialog({
       <DialogContent
         {...(alert && { role: "alertdialog" })}
         showCloseButton={closable}
+        onEscapeKeyDown={onEscapeKeyDown}
         onOpenAutoFocus={() => {
           // Okno otwarte z menu: pozycja menu zaraz znika, więc fokus wraca do przycisku tego menu
           const menu = document.activeElement?.closest("[role=menu]");
@@ -136,9 +141,11 @@ export function SportDialog({
         {children && <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-5 py-3.5">{children}</div>}
         <div className={cn("flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5", alert && "mt-3")}>
           {info}
-          <Button variant="outline" className={BTN} disabled={pending} onClick={onCancel}>
-            {cancelLabel}
-          </Button>
+          {cancelLabel !== null && (
+            <Button variant="outline" className={BTN} disabled={pending} onClick={onCancel}>
+              {cancelLabel}
+            </Button>
+          )}
           {actions}
         </div>
       </DialogContent>

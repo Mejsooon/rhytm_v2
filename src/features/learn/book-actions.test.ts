@@ -134,6 +134,14 @@ describe("książki: edycja", () => {
     expect((await updateBook(KSIAZKA, { ...nowa, pages: null, page: 0 })).ok).toBe(false);
   });
 
+  it("przeczytana przejęta bez daty: ocena i gatunek się zapisują, nowa przeczytana datę musi mieć", async () => {
+    tabele.learn_books = fakeTable({ single: { ...wBazie, status: "read", page: 600, finished_on: null } });
+    expect((await patchBook(KSIAZKA, { rating: 4 })).ok).toBe(true);
+    expect(nastepnaZmiana()).toEqual(expect.objectContaining({ status: "read", rating: 4, finished_on: null }));
+    tabele.learn_books = fakeTable({ single: wBazie });
+    expect((await updateBook(KSIAZKA, { ...nowa, status: "read", finishedOn: null })).ok).toBe(false);
+  });
+
   it("wpisanie stron przy procencie zamienia procent na numer strony", async () => {
     tabele.learn_books = fakeTable({ single: { ...wBazie, pages: null, page: 0, progress_pct: 40 } });
     await updateBook(KSIAZKA, { ...nowa, pages: 250, page: 0 });
