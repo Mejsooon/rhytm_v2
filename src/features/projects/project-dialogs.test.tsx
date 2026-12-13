@@ -135,7 +135,7 @@ describe("Dodaj projekt", () => {
     await user.click(screen.getByRole("switch"));
     await user.type(pole("Nazwa projektu"), "{Enter}");
     expect(akcje.addProject).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ start: null, due: null, milestones: [], status: "plan" }));
-    expect(teksty()).toEqual(["Dodano „Pomysł” · do terminu nie ma już miejsca, bloków nie dodano"]);
+    expect(teksty()).toEqual(["Dodano „Pomysł” · do terminu nie ma już miejsca na stałe bloki"]);
     expect(document.body).not.toHaveTextContent(/NaN|undefined|null/);
   });
 

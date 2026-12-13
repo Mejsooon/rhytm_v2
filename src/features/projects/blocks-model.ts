@@ -16,7 +16,7 @@ const dniTekst = (days: number[]) => {
 };
 
 // Dopisek komunikatu przy `notice`: termin minął albo jest za blisko
-export const BEZ_MIEJSCA = " · do terminu nie ma już miejsca, bloków nie dodano";
+export const BEZ_MIEJSCA = " · do terminu nie ma już miejsca na stałe bloki";
 // „wt i czw, 19:00”
 export const seriesLabel = (plan: SeriesPlan) => `${dniTekst(plan.days)}, ${godzina(plan.startMin)}`;
 

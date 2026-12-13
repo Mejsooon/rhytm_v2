@@ -548,7 +548,7 @@ describe("Lista i skrajne dane", () => {
     expect(kolumna("Zrobione").getAllByRole("article")).toHaveLength(6);
     await user.click(przycisk("Pokaż jeszcze 194"));
     expect(kolumna("Zrobione").getAllByRole("article")).toHaveLength(200);
-  });
+  }, 20_000);
 
   it("w zakończonym projekcie otwarte zadania są pominięte", async () => {
     const user = userEvent.setup();

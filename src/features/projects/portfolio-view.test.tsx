@@ -175,7 +175,7 @@ describe("Menu projektu", () => {
     await user.click(screen.getByRole("tab", { name: /Planowane/ }));
     await user.click(przycisk("Akcje: Sieci"));
     await user.click(screen.getByRole("menuitem", { name: "Zacznij teraz" }));
-    await waitFor(() => expect(teksty()).toEqual(["Zaczynasz „Sieci” · do terminu nie ma już miejsca, bloków nie dodano"]));
+    await waitFor(() => expect(teksty()).toEqual(["Zaczynasz „Sieci” · do terminu nie ma już miejsca na stałe bloki"]));
   });
 });
 
