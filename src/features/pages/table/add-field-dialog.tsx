@@ -42,15 +42,6 @@ const TYPY_INTELIGENTNE: TypPola[] = [
   },
 ];
 
-// Grupa „Bezpieczne” z AddField.dc.html: Sekret (szyfrowany w przeglądarce), tylko na stronie Hasła
-const TYP_SEKRET: TypPola = {
-  type: "secret",
-  Icon: FIELD_TYPE_META.secret.Icon,
-  name: "Sekret",
-  desc: "Zamaskowana wartość, np. hasło.",
-  defName: "Hasło",
-};
-
 // Wybrany typ: biała pigułka z cieniem; fokus zostawia cień i dodaje obrys
 const WYBRANY_TYP =
   "bg-white shadow-[0_0_0_1px_rgba(0,0,0,.1),0_1px_2px_rgba(0,0,0,.05)] hover:bg-white focus-visible:shadow-[0_0_0_1px_rgba(0,0,0,.1),0_1px_2px_rgba(0,0,0,.05)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid";
@@ -66,14 +57,11 @@ const OPCJE_STATUSU = [
 // po lewej, po prawej nazwa pola (domyślna z typu), opis i ustawienia typu.
 // iconTrigger: wyzwalaczem jest sam „+” w ostatnim nagłówku tabeli (.addcol z S2Books.dc.html).
 export function AddFieldDialog({
-  allowSecret = false,
   iconTrigger = false,
   openRef,
   fields,
   onAdd,
 }: {
-  // Typ Sekret tylko na stronie z szablonu (nie na „Pustej stronie”)
-  allowSecret?: boolean;
   iconTrigger?: boolean;
   // Otwarcie z zewnątrz (np. „Nowa kolumna” w menu „⋯” tabeli): okno wpisuje tu funkcję otwierającą
   openRef?: React.RefObject<(() => void) | null>;
@@ -102,13 +90,12 @@ export function AddFieldDialog({
   const polaKwot = fields.filter((f) => f.type === "recurring");
   const polaCheckbox = fields.filter((f) => f.type === "checkbox");
 
-  const wybrany = [...TYPY, ...TYPY_INTELIGENTNE, TYP_SEKRET].find((t) => t.type === typ) ?? TYPY[0];
+  const wybrany = [...TYPY, ...TYPY_INTELIGENTNE].find((t) => t.type === typ) ?? TYPY[0];
   const fraza = szukaj.trim().toLowerCase();
   const grupy = [
     { nazwa: "Podstawowe", typy: TYPY.filter((t) => t.name.toLowerCase().includes(fraza)) },
     { nazwa: "Inteligentne", typy: TYPY_INTELIGENTNE.filter((t) => t.name.toLowerCase().includes(fraza)) },
   ];
-  const sekretWidoczny = allowSecret && TYP_SEKRET.name.toLowerCase().includes(fraza);
 
   function otworz(o: boolean) {
     if (o) {
@@ -245,27 +232,6 @@ export function AddFieldDialog({
                   ))}
                 </React.Fragment>
               ),
-          )}
-          {sekretWidoczny && (
-            <>
-              <div className={MENU_LABEL}>Bezpieczne</div>
-              <button
-                type="button"
-                aria-pressed={typ === "secret"}
-                onClick={() => wybierzTyp(TYP_SEKRET)}
-                className={cn(
-                  "flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-sm border-0 px-2 text-left text-sm text-foreground outline-none hover:bg-accent focus-visible:shadow-focus",
-                  typ === "secret" ? WYBRANY_TYP : "bg-transparent",
-                )}
-              >
-                <span className="flex items-center gap-2">
-                  <TYP_SEKRET.Icon size={16} aria-hidden="true" className="flex-none text-muted-foreground" />
-                  {TYP_SEKRET.name}
-                </span>
-                {/* .bdg.ok z makiety: odznaka „szyfr.” */}
-                <StatusBadge tone="green">szyfr.</StatusBadge>
-              </button>
-            </>
           )}
         </div>
 

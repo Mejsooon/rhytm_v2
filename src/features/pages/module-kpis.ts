@@ -16,41 +16,14 @@ const odmiana = (n: number, [jeden, kilka, wiele]: [string, string, string]) => 
 const procent = (a: number, b: number) => `${b ? Math.round((a / b) * 100) : 0}%`;
 
 export function moduleKpis(
-  key: TemplateKey | "passwords" | null,
+  key: TemplateKey | null,
   fields: PageField[],
   rows: PageRow[],
   today: string,
-  opts: { yearGoal?: number | null; plain?: (string | null)[] } = {},
+  opts: { yearGoal?: number | null } = {},
 ): ModuleKpi[] {
   const R = rows.filter((r) => r.deletedAt === null);
 
-  if (key === "passwords") {
-    if (!opts.plain) return [];
-    const sekrety = fields.filter((f) => f.type === "secret");
-    const pola = R.reduce((n, r) => n + sekrety.filter((f) => normalizeValue(f, r.values[f.id]) !== null).length, 0);
-    const hasla = opts.plain.map((p) => p ?? "");
-    const slabe = hasla.filter((p) => p.length < 12 || !/[^A-Za-z0-9]/.test(p) || !/[0-9]/.test(p)).length;
-    const ile = new Map<string, number>();
-    for (const p of hasla) if (p) ile.set(p, (ile.get(p) ?? 0) + 1);
-    const powtorzone = hasla.filter((p) => p && (ile.get(p) ?? 0) > 1).length;
-    const kondycja = R.length ? Math.max(0, Math.round(((R.length - slabe - powtorzone) / R.length) * 100)) : 100;
-    return [
-      { label: "Hasła", value: String(R.length), delta: `${pola} ${odmiana(pola, ["zaszyfrowane pole", "zaszyfrowane pola", "zaszyfrowanych pól"])}`, tone: "eq" },
-      {
-        label: "Kondycja sejfu",
-        value: `${kondycja}%`,
-        delta: kondycja >= 80 ? "dobra" : kondycja >= 60 ? "do poprawy" : "słaba",
-        tone: kondycja >= 80 ? "up" : "dn",
-      },
-      { label: "Słabe hasła", value: String(slabe), delta: slabe ? "do zmiany" : "brak", tone: slabe ? "dn" : "up" },
-      {
-        label: "Powtórzone",
-        value: String(powtorzone),
-        delta: powtorzone ? "to samo hasło w kilku miejscach" : "każde inne",
-        tone: powtorzone ? "dn" : "up",
-      },
-    ];
-  }
   if (key !== "books" && key !== "projects" && key !== "websites") return [];
 
   const tpl = TEMPLATES[key];

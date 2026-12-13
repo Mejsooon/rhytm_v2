@@ -35,7 +35,7 @@ import {
   type PageField,
 } from "../fields";
 import type { LoadedBlock } from "../load-page";
-import { BLAD_ZAPISU, SEJF_ZMIENIL_SIE, ZAPIS_W_TOKU } from "../messages";
+import { BLAD_ZAPISU, ZAPIS_W_TOKU } from "../messages";
 import { rowsLabel } from "../rows-label";
 import type { FilterCond, PageRow, TableSettings, TableView } from "../table-model";
 import { effectiveView, type EffectiveView } from "../table-views";
@@ -54,13 +54,11 @@ export type RowEditing = {
   original: Record<string, unknown>;
 };
 
-// onStaleGeneration: wołane, gdy serwer odrzuci zapis Sekretu z powodu innej generacji sejfu
 // templateKey: szablon strony bloku; tabela szablonu bez klucza `views` w zapisanych ustawieniach dostaje
 // jednorazowo gotowe widoki (pusta lista `views: []` = użytkownik je usunął, więc nic nie dopisujemy)
 export function useTableStore(
   block: LoadedBlock,
-  onStaleGeneration?: () => void,
-  templateKey: TemplateKey | "passwords" | null = null,
+  templateKey: TemplateKey | null = null,
 ) {
   // Ustawienia z content.settings; brakujące klucze dostają puste wartości
   const surowe = (block.content.settings ?? {}) as Partial<TableSettings>;
@@ -190,7 +188,7 @@ export function useTableStore(
   async function zapiszSzkic(): Promise<boolean> {
     const e = editing;
     const udane = await saveRow();
-    // Szkic przywrócony już przez zapiszWiersz (z szyfrogramem nowego hasła) zostaje bez zmian
+    // Szkic przywrócony już przez zapiszWiersz zostaje bez zmian
     if (!udane) setEditing((cur) => cur ?? e);
     return udane;
   }
@@ -221,15 +219,14 @@ export function useTableStore(
   // „Zapisz”: wartości przez normalizeValue, pusty tytuł → empty_label (jak na serwerze).
   // Istniejący wiersz wysyła tylko zmienione komórki — nietknięte (także „brudne” z bazy) zostają.
   // Zwraca false, gdy zapis się nie udał (zmiana cofnięta, toast pokazany).
-  // `secrets`: pola Sekret zmienione w arkuszu, już zaszyfrowane przez arkusz (SecretValue albo null) —
-  // tekst jawny nigdy nie trafia do store. Drugi zapis w trakcie pierwszego nie rusza, ale pokazuje toast.
-  async function saveRow(secrets?: Record<string, unknown>): Promise<boolean> {
+  // Drugi zapis w trakcie pierwszego nie rusza, ale pokazuje toast.
+  async function saveRow(): Promise<boolean> {
     if (zapisujeRef.current) {
       toast(ZAPIS_W_TOKU);
       return false;
     }
     zapisujeRef.current = true;
-    const zapis = zapiszWiersz(secrets);
+    const zapis = zapiszWiersz();
     zapisWTokuRef.current = zapis;
     try {
       return await zapis;
@@ -239,17 +236,15 @@ export function useTableStore(
     }
   }
 
-  // nadpisane: zaszyfrowane wartości pól Sekret (SecretValue albo null) — tekst jawny nigdy tu nie trafia.
-  async function zapiszWiersz(nadpisane?: Record<string, unknown>): Promise<boolean> {
+  async function zapiszWiersz(): Promise<boolean> {
     const e = editing;
     if (!e) return true;
     const nowe: Record<string, CellValue> = {};
-    const wartosci = nadpisane ? { ...e.values, ...nadpisane } : e.values;
     for (const f of posortowanePola) {
       if (f.id.startsWith(PREFIKS_TYMCZASOWY)) continue;
-      const zmieniona = !Object.is(wartosci[f.id], e.original[f.id]);
+      const zmieniona = !Object.is(e.values[f.id], e.original[f.id]);
       if (e.rowId !== null && !zmieniona) continue;
-      let v = normalizeValue(f, wartosci[f.id]);
+      let v = normalizeValue(f, e.values[f.id]);
       if (f.isTitle && v === null) v = f.config.empty_label ?? "Bez tytułu";
       nowe[f.id] = v;
     }
@@ -269,18 +264,9 @@ export function useTableStore(
       if (!wynik || !wynik.ok) {
         if (edycjaPoZapisie.current === tymczasoweId) edycjaPoZapisie.current = null;
         setRows((l) => l.filter((r) => r.id !== tymczasoweId));
-        // Inna generacja sejfu: blokujemy go i pokazujemy komunikat z serwera
-        if (wynik && !wynik.ok && wynik.code === "stale_generation") {
-          onStaleGeneration?.();
-          toast.error(SEJF_ZMIENIL_SIE);
-          // Edycja zostaje otwarta z dotychczasowymi wartościami (sejf i tak się blokuje)
-          setEditing((cur) => cur ?? e);
-        } else {
-          toast.error(BLAD_ZAPISU);
-          // Edycja zostaje otwarta z szyfrogramem nowego hasła (nigdy z tekstem jawnym): pole pokaże
-          // NOWE hasło, a ponowne „Zapisz” je wyśle
-          setEditing((cur) => cur ?? { ...e, values: wartosci });
-        }
+        toast.error(BLAD_ZAPISU);
+        // Edycja zostaje otwarta z wpisanymi wartościami
+        setEditing((cur) => cur ?? e);
         return false;
       }
       const prawdziwy = wynik.row;
@@ -313,11 +299,9 @@ export function useTableStore(
     Object.assign(wToku.zmiany, nowe);
     wierszeWToku.current.set(rowId, wToku);
     let udane = false;
-    let nieAktualnySejf = false;
     try {
       const wynik = await updateRow(rowId, nowe);
       udane = wynik.ok;
-      nieAktualnySejf = !wynik.ok && wynik.code === "stale_generation";
     } catch {
       udane = false;
     }
@@ -328,18 +312,9 @@ export function useTableStore(
       setRows((l) =>
         l.map((r) => (r.id === rowId ? { ...r, values: { ...r.values, ...poprzednie } } : r)),
       );
-      if (nieAktualnySejf) {
-        // Inna generacja sejfu: blokujemy go i pokazujemy komunikat z serwera
-        onStaleGeneration?.();
-        toast.error(SEJF_ZMIENIL_SIE);
-        // Edycja zostaje otwarta z dotychczasowymi wartościami (o ile nie otwarto już innego wiersza)
-        setEditing((cur) => cur ?? e);
-      } else {
-        toast.error(BLAD_ZAPISU);
-        // Edycja zostaje otwarta z szyfrogramem nowego hasła (o ile nie otwarto już innego wiersza):
-        // pole pokaże NOWE hasło, a ponowne „Zapisz” wyśle je jeszcze raz (różni się od original)
-        setEditing((cur) => cur ?? { ...e, values: wartosci });
-      }
+      toast.error(BLAD_ZAPISU);
+      // Edycja zostaje otwarta z wpisanymi wartościami (o ile nie otwarto już innego wiersza)
+      setEditing((cur) => cur ?? e);
     }
     return udane;
   }
@@ -373,11 +348,9 @@ export function useTableStore(
     wToku.zmiany[field.id] = v;
     wierszeWToku.current.set(row.id, wToku);
     let udane = false;
-    let nieAktualnySejf = false;
     try {
       const wynik = await updateRow(row.id, { [field.id]: v });
       udane = wynik.ok;
-      nieAktualnySejf = !wynik.ok && wynik.code === "stale_generation";
     } catch {
       udane = false;
     }
@@ -386,9 +359,6 @@ export function useTableStore(
     const zatwierdzona = wToku.zatwierdzone[field.id];
     if (udane) {
       wToku.zatwierdzone[field.id] = v;
-      // „Zmienione” (np. w szczegółach hasła) odświeża się od razu, bez czekania na dane z serwera
-      const teraz = new Date().toISOString();
-      setRows((l) => l.map((r) => (r.id === row.id ? { ...r, updatedAt: teraz } : r)));
     }
     if (!udane) {
       // Inne zapisy tego wiersza w toku nie przywrócą odrzuconej wartości z danych serwera
@@ -402,13 +372,7 @@ export function useTableStore(
             : r,
         ),
       );
-      if (nieAktualnySejf) {
-        // Inna generacja sejfu: blokujemy go i pokazujemy komunikat z serwera
-        onStaleGeneration?.();
-        toast.error(SEJF_ZMIENIL_SIE);
-      } else {
-        toast.error(BLAD_ZAPISU);
-      }
+      toast.error(BLAD_ZAPISU);
     }
     return udane;
   }
@@ -565,7 +529,7 @@ export function useTableStore(
   }
 
   // „Zmień: pole” z paska zaznaczonych: jedna wartość (id opcji albo true / false) w wielu wierszach, od razu lokalnie.
-  // Sekretów nie zapisuje się hurtowo (szyfrogram powstaje tylko w komórce). Błąd cofa komórki, które nadal mają
+  // Sekretów nie zapisuje się hurtowo (szyfrogram powstaje tylko na ekranie Hasła). Błąd cofa komórki, które nadal mają
   // nową wartość. Toast „Ustawiono „X” dla N wierszy” z „Cofnij” (poprzednie wartości, jeden zapis na wartość).
   async function setRowsValue(ids: string[], field: PageField, value: unknown, label: string): Promise<boolean> {
     if (field.type === "secret") return false;

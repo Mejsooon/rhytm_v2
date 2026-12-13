@@ -1,7 +1,7 @@
 // Okno hasła na prawdziwym sejfie i prawdziwym szyfrowaniu; podstawione są tylko akcje serwera
 import { Activity } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { router, toast, akcje, sejf, kategorie } = vi.hoisted(() => ({
   router: { refresh: vi.fn() },
@@ -204,6 +204,70 @@ describe("nowy wpis", () => {
     expect(screen.getByRole("radio", { name: "Bankowość" })).toBeChecked();
     await klik("Dodaj do sejfu");
     await waitFor(() => expect(akcje.addRow.mock.lastCall?.[1]).toMatchObject({ "f-k": "bank" }));
+  });
+});
+
+describe("jawny tekst w polu i w DOM", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("przed „Pokaż” i po blokadzie odsłoniętych pól nie ma w DOM hasła ani notatki, także po odblokowaniu", async () => {
+    await pokaz();
+    await screen.findByText(/^siła: \S+ · 13 zn\.$/);
+    const jawny = new RegExp(`${STARE}|Kanapa2024!|tajna notatka`);
+    expect(document.body.innerHTML).not.toMatch(jawny);
+    await klik("Pokaż hasło");
+    await klik("Pokaż notatkę");
+    await waitFor(() => expect(document.body).toHaveTextContent(STARE));
+    await waitFor(() => expect(document.body).toHaveTextContent("tajna notatka"));
+    await zablokuj();
+    expect(document.body.textContent).not.toMatch(jawny);
+    await odblokuj();
+    await screen.findByText(/^siła: \S+ · 13 zn\.$/);
+    expect(screen.getByRole("button", { name: "Pokaż hasło" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(jawny);
+  });
+
+  it("menedżery haseł nie przechwytują pól okna, a zamaskowanego hasła nie da się skopiować ani wyciąć", async () => {
+    vi.stubGlobal("CSS", { supports: () => true });
+    await pokaz();
+    await edycja();
+    for (const p of [pole("Login"), pole("Hasło"), pole("Notatka · szyfrowana, opcjonalnie")]) {
+      expect(p).toHaveAttribute("autocomplete", "off");
+      expect(p).toHaveAttribute("data-1p-ignore");
+      expect(p).toHaveAttribute("data-lpignore", "true");
+      expect(p).toHaveAttribute("data-bwignore");
+      expect(p).not.toHaveAttribute("name");
+    }
+    // Maskę daje tylko ta klasa, więc sprawdzamy ją mimo zasady „bez klas CSS”
+    expect(pole("Hasło")).toHaveAttribute("type", "text");
+    expect(pole("Hasło").className).toContain("text-security:disc");
+    expect(fireEvent.copy(pole("Hasło"))).toBe(false);
+    expect(fireEvent.cut(pole("Hasło"))).toBe(false);
+    await act(async () => void fireEvent.click(within(await okno()).getByRole("button", { name: "Pokaż hasło" })));
+    expect(pole("Hasło").className).not.toContain("text-security");
+    expect(fireEvent.copy(pole("Hasło"))).toBe(true);
+    expect(fireEvent.cut(pole("Hasło"))).toBe(true);
+  });
+
+  it("przeglądarka bez maskowania CSS: zwykłe pole hasła bez autouzupełniania", async () => {
+    vi.stubGlobal("CSS", { supports: () => false });
+    await pokaz();
+    await edycja();
+    expect(pole("Hasło")).toHaveAttribute("type", "password");
+    expect(pole("Hasło")).toHaveAttribute("autocomplete", "new-password");
+  });
+
+  it("błąd szyfrowania: nic nie wychodzi, komunikat nie zdradza treści, a hasło zostaje w oknie", async () => {
+    await pokaz();
+    await edycja();
+    await wpisz("Hasło", NOWE);
+    const spy = vi.spyOn(crypto.subtle, "encrypt").mockRejectedValue(new Error(NOWE));
+    await klik("Zapisz");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się zapisać");
+    expect(document.body.textContent).not.toContain(NOWE.trim());
+    expect(akcje.updateRow).not.toHaveBeenCalled();
+    expect(pole("Hasło")).toHaveValue(NOWE);
+    spy.mockRestore();
   });
 });
 

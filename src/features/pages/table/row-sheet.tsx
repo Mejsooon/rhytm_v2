@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronLeft, ChevronRight, Copy, Eye, EyeOff, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 
 import {
   Button,
@@ -15,8 +14,6 @@ import {
   type IsoDate,
 } from "@/components/controls";
 import { buildMonthGrid, MIESIACE } from "@/components/controls/calendar-math";
-import { isSecretValue, type SecretValue } from "@/features/vault/crypto";
-import { useVault } from "@/features/vault/vault-provider";
 import { cn } from "@/lib/utils";
 import {
   formatMoney,
@@ -28,17 +25,11 @@ import {
   type Cycle,
   type PageField,
 } from "../fields";
-import { SEJF_ZABLOKOWANY } from "../messages";
 
 // Arkusz wiersza (CMRowEdit.dc.html; FormDialog): pola według typu (tekst, liczba i link jako pole 44 px, Wybór jako chipy,
 // Data jako kalendarz miesiąca z podpisem, Ocena jako gwiazdki 44 px, Checkboxy zebrane w jednej karcie
 // z przełącznikami), „Usuń wiersz” (tylko istniejący wiersz).
-// Sekret: pole zamaskowane z oczkiem i kopiowaniem, bez autouzupełniania menedżerów haseł. Po otwarciu arkusza
-// sekrety NIE są odszyfrowane (pole mówi „zaszyfrowane”); odszyfrowanie dopiero przy fokusie w polu, „Pokaż”
-// albo „Kopiuj” (kopiowanie nie zostawia tekstu w stanie). Tekst jawny żyje tylko w stanie arkusza (nigdy
-// w onChange / store); „Zapisz” szyfruje zmienione sekrety i oddaje szyfrogramy w onSave, a sekret, którego
-// nie odszyfrowano ani nie wpisano, w ogóle nie jest wysyłany. Zamknięcie arkusza albo blokada sejfu czyści
-// tekst jawny. W trakcie szyfrowania i zapisu „Zapisz” jest wyłączony (aria-busy), a arkusz nie daje się zamknąć.
+// W trakcie zapisu „Zapisz” jest wyłączony (aria-busy), a arkusz nie daje się zamknąć.
 export function RowSheet({
   open,
   title,
@@ -48,7 +39,6 @@ export function RowSheet({
   today,
   onChange,
   onSave,
-  planClipboardClear,
   onCancel,
   onDelete,
 }: {
@@ -60,227 +50,62 @@ export function RowSheet({
   values: Record<string, unknown>;
   today: IsoDate;
   onChange: (fieldId: string, value: unknown) => void;
-  // Zaszyfrowane sekrety zmienione w arkuszu (id pola → SecretValue albo null). Obietnica kończy się razem
-  // z zapisem; do tego czasu „Zapisz” jest zajęty
-  onSave: (secrets: Record<string, SecretValue | null>) => Promise<unknown> | void;
-  // Plan czyszczenia schowka po skopiowaniu sekretu; false, gdy sejf zablokował się w trakcie (schowek czyszczony od razu)
-  planClipboardClear: () => boolean;
+  // Obietnica kończy się razem z zapisem; do tego czasu „Zapisz” jest zajęty
+  onSave: () => Promise<unknown> | void;
   onCancel: () => void;
   // Brak dla nowego wiersza
   onDelete?: () => void;
 }) {
-  const vault = useVault();
-  const decrypt = vault.decrypt;
-  const odblokowany = vault.status === "odblokowany";
-  // Tekst jawny sekretów w arkuszu i ten sam tekst z chwili otwarcia (do sprawdzenia zmian); oczko na pole
-  const [teksty, setTeksty] = React.useState<Record<string, string>>({});
-  const [oryginaly, setOryginaly] = React.useState<Record<string, string>>({});
-  const [pokazane, setPokazane] = React.useState<string[]>([]);
   // Kwota cykliczna: tekst kwoty w trakcie pisania i cykl wybrany przy pustej kwocie (id pola → wartość)
   const [kwoty, setKwoty] = React.useState<Record<string, string>>({});
   const [cykle, setCykle] = React.useState<Record<string, Cycle>>({});
   // Miesiąc pokazany w kalendarzu pola daty (id pola → rok i miesiąc 0–11); bez wpisu miesiąc wartości albo dzisiejszy
   const [miesiace, setMiesiace] = React.useState<Record<string, { rok: number; miesiac: number }>>({});
-  // „Zapisz” w trakcie szyfrowania i zapisu nie zapisuje drugi raz
-  const [szyfrowanie, setSzyfrowanie] = React.useState(false);
-  const [poprzednie, setPoprzednie] = React.useState({ open, status: vault.status });
-  if (poprzednie.open !== open || poprzednie.status !== vault.status) {
-    setPoprzednie({ open, status: vault.status });
+  // „Zapisz” w trakcie zapisu nie zapisuje drugi raz
+  const [zapisywanie, setZapisywanie] = React.useState(false);
+  const [poprzednieOpen, setPoprzednieOpen] = React.useState(open);
+  if (poprzednieOpen !== open) {
+    setPoprzednieOpen(open);
     // Zamknięcie arkusza: szkice kwot znikają (następny wiersz zaczyna od swoich wartości)
     if (!open) {
       setKwoty({});
       setCykle({});
       setMiesiace({});
     }
-    // Zamknięcie arkusza albo blokada sejfu: tekst jawny znika
-    if (!open || vault.status !== "odblokowany") {
-      setTeksty({});
-      setOryginaly({});
-      setPokazane([]);
-    }
   }
 
-  // Epoka rośnie przy zamknięciu arkusza i blokadzie sejfu: wolne odszyfrowanie ze starą epoką niczego nie ustawia
-  const epokaRef = React.useRef(0);
-  React.useEffect(() => {
-    epokaRef.current += 1;
-  }, [open, odblokowany]);
-
-  // Gdzie przeglądarka umie maskować pole tekstowe, używamy type="text" (menedżery haseł go nie przechwytują)
-  const maskaCss =
-    typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("-webkit-text-security", "disc");
-
-  // „Zapisz”: zmienione sekrety szyfrujemy tutaj; do store idą tylko szyfrogramy (pusty tekst → null).
-  // Sekret bez wpisu w `teksty` (nie odszyfrowany ani nie wpisany) nie jest ruszany.
   async function zapisz() {
-    const zaszyfrowane: Record<string, SecretValue | null> = {};
-    setSzyfrowanie(true);
+    setZapisywanie(true);
     try {
-      for (const f of fields) {
-        if (f.type !== "secret" || !(f.id in teksty)) continue;
-        const t = teksty[f.id];
-        if (t === (oryginaly[f.id] ?? "")) continue;
-        zaszyfrowane[f.id] = t === "" ? null : await vault.encrypt(t);
-      }
-    } catch {
-      // Sejf zablokował się przed szyfrowaniem: nic nie zapisujemy, arkusz zostaje
-      toast.error(SEJF_ZABLOKOWANY);
-      setSzyfrowanie(false);
-      return;
-    }
-    // Tekst jawny znika z zamknięciem arkusza po udanym zapisie; po błędzie arkusz zostaje z tekstem.
-    // „Zapisz” czeka na koniec zapisu (nowe otwarcie wiersza też czeka w magazynie)
-    try {
-      await onSave(zaszyfrowane);
+      await onSave();
     } finally {
-      setSzyfrowanie(false);
+      setZapisywanie(false);
     }
   }
 
   // Checkboxy idą na koniec, razem w jednej karcie (m-row z przełącznikiem)
-  const pola = fields.filter((f) => f.type !== "checkbox");
+  // Sekret ma tylko ekran Hasła; zwykłe pole tekstowe nadpisałoby szyfrogram
+  const pola = fields.filter((f) => f.type !== "checkbox" && f.type !== "secret");
   const checkboxy = fields.filter((f) => f.type === "checkbox");
 
   return (
     <FormDialog
       open={open}
       onOpenChange={(o) => {
-        // W trakcie szyfrowania i zapisu arkusz się nie zamyka (zapis nie zgubi się ani nie dostanie starych wartości)
-        if (!o && !szyfrowanie) onCancel();
+        // W trakcie zapisu arkusz się nie zamyka (zapis nie zgubi się ani nie dostanie starych wartości)
+        if (!o && !zapisywanie) onCancel();
       }}
       title={title}
       phoneHeader="actions"
-      phoneCancel={{ label: "Anuluj", onClick: onCancel, disabled: szyfrowanie }}
+      phoneCancel={{ label: "Anuluj", onClick: onCancel, disabled: zapisywanie }}
       phoneSubmit={
-        <Button variant="primary" disabled={szyfrowanie} aria-busy={szyfrowanie} onClick={() => void zapisz()}>
+        <Button variant="primary" disabled={zapisywanie} aria-busy={zapisywanie} onClick={() => void zapisz()}>
           Zapisz
         </Button>
       }
     >
       {pola.map((f) => {
         const surowa = values[f.id];
-
-        // Sekret: pole zamaskowane (.igroup z oczkiem i kopiowaniem); tekst tylko w stanie arkusza
-        if (f.type === "secret") {
-          const pokazany = pokazane.includes(f.id);
-          const tekst = teksty[f.id] ?? "";
-          // Zaszyfrowany sekret, którego jeszcze nie odszyfrowano (odszyfrowanie dopiero po fokusie, „Pokaż” lub „Kopiuj”)
-          const zaszyfrowany = isSecretValue(surowa) && !(f.id in teksty);
-          return (
-            <div key={f.id} className="flex flex-col gap-1.5 text-[13px] font-medium">
-              <span>{f.name}</span>
-              <div className="flex h-11 items-center rounded-md border border-field-border bg-white shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
-                {/* Bez atrybutu name; atrybuty data-* wyłączają 1Password, LastPass, Bitwarden i inne menedżery */}
-                <input
-                  type={maskaCss || pokazany ? "text" : "password"}
-                  disabled={!odblokowany}
-                  autoComplete={maskaCss ? "off" : "new-password"}
-                  spellCheck={false}
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  data-1p-ignore=""
-                  data-lpignore="true"
-                  data-bwignore=""
-                  data-form-type="other"
-                  translate="no"
-                  aria-label={f.name}
-                  placeholder={odblokowany ? (zaszyfrowany ? "zaszyfrowane" : "—") : isSecretValue(surowa) ? "zablokowane" : "—"}
-                  value={odblokowany ? tekst : ""}
-                  // Fokus odszyfrowuje lokalnie do stanu arkusza; wpisany już tekst wygrywa z wartością początkową
-                  onFocus={async () => {
-                    if (!odblokowany || !zaszyfrowany || !isSecretValue(surowa)) return;
-                    const epoka = epokaRef.current;
-                    const t = await decrypt(surowa);
-                    if (t === null || epoka !== epokaRef.current) return;
-                    setTeksty((m) => (f.id in m ? m : { ...m, [f.id]: t }));
-                    setOryginaly((m) => ({ ...m, [f.id]: t }));
-                  }}
-                  onChange={(e) => {
-                    const t = e.target.value;
-                    setTeksty((m) => ({ ...m, [f.id]: t }));
-                  }}
-                  // Zamaskowanego tekstu nie da się skopiować ani wyciąć (jak w zwykłym polu hasła)
-                  onCopy={(e) => {
-                    if (!pokazany) e.preventDefault();
-                  }}
-                  onCut={(e) => {
-                    if (!pokazany) e.preventDefault();
-                  }}
-                  className={cn(
-                    "notranslate h-full min-w-0 flex-1 border-0 bg-transparent px-[11px] text-base font-normal text-foreground tabular-nums outline-none placeholder:text-faint-foreground disabled:opacity-[.64]",
-                    !pokazany && "[-webkit-text-security:disc]",
-                  )}
-                />
-                {odblokowany && (
-                  <>
-                    <Button
-                      variant="ghost"
-                      icon
-                      aria-label={pokazany ? `Ukryj: ${f.name}` : `Pokaż: ${f.name}`}
-                      aria-pressed={pokazany}
-                      onClick={async () => {
-                        if (pokazany) {
-                          setPokazane((l) => l.filter((id) => id !== f.id));
-                          return;
-                        }
-                        // „Pokaż” odszyfrowuje dopiero teraz (jeśli fokus tego jeszcze nie zrobił)
-                        if (isSecretValue(surowa) && !(await vault.confirmReveal())) return;
-                        if (zaszyfrowany && isSecretValue(surowa)) {
-                          const epoka = epokaRef.current;
-                          const t = await decrypt(surowa);
-                          if (epoka !== epokaRef.current) return;
-                          if (t !== null) {
-                            setTeksty((m) => (f.id in m ? m : { ...m, [f.id]: t }));
-                            setOryginaly((m) => ({ ...m, [f.id]: t }));
-                          }
-                        }
-                        setPokazane((l) => (l.includes(f.id) ? l : [...l, f.id]));
-                      }}
-                      className="size-11"
-                    >
-                      {pokazany ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      icon
-                      aria-label={`Kopiuj: ${f.name}`}
-                      disabled={zaszyfrowany ? false : tekst === ""}
-                      onClick={async () => {
-                        // Zaszyfrowany sekret: odszyfrowanie na potrzeby kopiowania, tekst nie zostaje w stanie
-                        let doSchowka = tekst;
-                        if (isSecretValue(surowa) && !(await vault.confirmReveal())) return;
-                        if (zaszyfrowany && isSecretValue(surowa)) {
-                          const epoka = epokaRef.current;
-                          const t = await decrypt(surowa);
-                          if (epoka !== epokaRef.current) return;
-                          if (t === null) {
-                            toast.error("Nie udało się skopiować.");
-                            return;
-                          }
-                          doSchowka = t;
-                        }
-                        try {
-                          await navigator.clipboard.writeText(doSchowka);
-                        } catch {
-                          toast.error("Nie udało się skopiować.");
-                          return;
-                        }
-                        // Czyszczenie schowka planuje PageTable (ten sam plan co lista); false = sejf zablokowany w trakcie
-                        if (!planClipboardClear()) return;
-                        toast(`Skopiowano: ${f.name}`, {
-                          description: vault.settings?.clearClipboard === false ? undefined : "Schowek wyczyści się za 30 s.",
-                        });
-                      }}
-                      className="size-11"
-                    >
-                      <Copy aria-hidden="true" className="size-4" />
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
-          );
-        }
 
         // Wybór / Status: .lbl i chipy z aria-pressed; stuknięcie zaznaczonej opcji czyści wartość
         if (f.type === "status" || f.type === "select") {

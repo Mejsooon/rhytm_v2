@@ -39,7 +39,6 @@ export function TableToolbar({
   onHiddenChange,
   filter,
   menu,
-  showSearch = true,
 }: {
   fields: PageField[];
   view: EffectiveView;
@@ -51,8 +50,6 @@ export function TableToolbar({
   onHiddenChange: (ids: string[]) => void;
   filter: React.ReactNode;
   menu: React.ReactNode;
-  // Moduł Hasła ma własną wyszukiwarkę nad tabelą
-  showSearch?: boolean;
 }) {
   const [otwarte, setOtwarte] = React.useState<"grupuj" | "sortuj" | "pola" | null>(null);
 
@@ -237,19 +234,17 @@ export function TableToolbar({
         })}
       </ActionPopover>
 
-      {showSearch && (
-        <label className="relative inline-flex items-center">
-          <span className="sr-only">Szukaj</span>
-          <Search aria-hidden="true" className="absolute left-2.5 size-3.5 text-[#a3a3a3]" />
-          <input
-            type="search"
-            placeholder="Szukaj…"
-            value={query}
-            onChange={(e) => onQuery(e.target.value)}
-            className="h-[30px] w-[170px] min-w-0 rounded-md border border-field-border bg-white bg-clip-padding pr-2 pl-[30px] text-[13px] text-foreground shadow-xs outline-none placeholder:text-faint-foreground focus:border-ring focus:shadow-halo"
-          />
-        </label>
-      )}
+      <label className="relative inline-flex items-center">
+        <span className="sr-only">Szukaj</span>
+        <Search aria-hidden="true" className="absolute left-2.5 size-3.5 text-[#a3a3a3]" />
+        <input
+          type="search"
+          placeholder="Szukaj…"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          className="h-[30px] w-[170px] min-w-0 rounded-md border border-field-border bg-white bg-clip-padding pr-2 pl-[30px] text-[13px] text-foreground shadow-xs outline-none placeholder:text-faint-foreground focus:border-ring focus:shadow-halo"
+        />
+      </label>
 
       {menu}
     </div>

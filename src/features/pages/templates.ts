@@ -305,39 +305,17 @@ export const LEGACY_TEMPLATE_TITLES: Record<"books" | "projects" | "websites" | 
   subscriptions: "Subscriptions",
 };
 
-// Widoki Haseł (S2Passwords: zakładki po Kategorii); strona systemowa nie ma szablonu w TEMPLATES
-const WIDOKI_HASEL = ["Praca", "Studia", "Prywatne"];
-
 // Gotowe widoki, grupowanie i zwinięte grupy „Wszystkich” z prawdziwymi id pól i opcji tabeli.
 // Pola i opcje wskazuje nazwa i etykieta (id nadaje baza); widok, którego pole lub opcja zniknęły, jest pomijany.
 // year trafia do nazwy „Przeczytane w {year}”
 export function templateDefaults(
-  key: TemplateKey | "passwords",
+  key: TemplateKey,
   fields: PageField[],
   year: number = new Date().getFullYear(),
 ): { views: TableView[]; group_by: string | null; collapsed_groups: Record<string, string[]> } {
   const views: TableView[] = [];
   let groupBy: string | null = null;
   let zwiniete: string[] = [];
-
-  if (key === "passwords") {
-    const kategoria = fields.find((f) => f.name === "Kategoria" && f.type === "select");
-    if (!kategoria) return { views, group_by: null, collapsed_groups: {} };
-    for (const nazwa of WIDOKI_HASEL) {
-      const opcja = (kategoria.config.options ?? []).find((o) => o.label === nazwa);
-      if (!opcja) continue;
-      views.push({
-        id: crypto.randomUUID(),
-        name: nazwa,
-        filters: [{ field_id: kategoria.id, op: "in", value: [opcja.id] }],
-        sort: [],
-        group_by: null,
-        layout: "table",
-        hidden_field_ids: [],
-      });
-    }
-    return { views, group_by: kategoria.id, collapsed_groups: {} };
-  }
 
   const tpl = TEMPLATES[key];
   const polaSzablonu: Record<string, PageField | undefined> = {};
@@ -392,15 +370,15 @@ export function templateDefaults(
 }
 
 // Opis pod tabelą i podsumowanie grupy szablonu z prawdziwymi id pól i opcji (pole po nazwie i typie, opcja po
-// etykiecie — jak w templateDefaults). Brak szablonu, Hasła, brakujące pole albo opcja → null (ogólne podsumowanie)
+// etykiecie — jak w templateDefaults). Brak szablonu, brakujące pole albo opcja → null (ogólne podsumowanie)
 export function templateSummaries(
-  key: TemplateKey | "passwords" | null,
+  key: TemplateKey | null,
   fields: PageField[],
 ): {
   footer: { field_id: string; summary: ColumnSummary } | null;
   group: { field_id: string; kind: "avg" | "sum_month" | "nearest"; label?: string; skip_option_id?: string } | null;
 } {
-  if (key === null || key === "passwords") return { footer: null, group: null };
+  if (key === null) return { footer: null, group: null };
   const tpl = TEMPLATES[key];
   // Pole szablonu po kluczu i id opcji po kluczu (przez etykietę z szablonu)
   const pole = (k: string) => {
@@ -438,7 +416,7 @@ export function templateSummaries(
 }
 
 // Same widoki szablonu (kontrakt z planu)
-export function templateViews(key: TemplateKey | "passwords", fields: PageField[], year?: number): TableView[] {
+export function templateViews(key: TemplateKey, fields: PageField[], year?: number): TableView[] {
   return templateDefaults(key, fields, year).views;
 }
 

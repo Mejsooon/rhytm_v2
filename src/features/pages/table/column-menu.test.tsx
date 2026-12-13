@@ -22,12 +22,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("sonner", () => ({ toast }));
-// Strony bez pola Sekret nie czytają stanu sejfu
-vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => ({ status: "ladowanie" }) }));
 vi.mock("../actions", () => actions);
 
-import type { PageField } from "../fields";
-import { ColumnMenu } from "./column-menu";
 import { PageTable } from "./page-table";
 import { DZIS, stronaTestowa, SUBSKRYPCJE } from "./test-page";
 
@@ -570,54 +566,5 @@ describe("menu kolumny: typy inteligentne (Subscriptions)", () => {
     const menu = await otworzMenu(user, "Nazwa");
     expect(within(menu).queryByRole("menuitem", { name: /^Cykl z pola/ })).not.toBeInTheDocument();
     expect(within(menu).queryByRole("menuitem", { name: /^Domyślny cykl/ })).not.toBeInTheDocument();
-  });
-});
-
-describe("menu kolumny zablokowanej (moduł Hasła)", () => {
-  function menu(field: PageField) {
-    const wywolania = { onHide: vi.fn(), onSort: vi.fn(), onRename: vi.fn(), onDelete: vi.fn() };
-    render(
-      <ColumnMenu
-        field={field}
-        fields={[field]}
-        open
-        onOpenChange={() => {}}
-        canHide
-        summary={undefined}
-        locked
-        onRename={wywolania.onRename}
-        onPickType={() => {}}
-        onSort={wywolania.onSort}
-        onFilter={() => {}}
-        onSummary={() => {}}
-        onToggleCalendar={() => {}}
-        onConfig={() => {}}
-        onHide={wywolania.onHide}
-        onDelete={wywolania.onDelete}
-        onMoveLeft={() => {}}
-        onMoveRight={() => {}}
-      />,
-    );
-    return wywolania;
-  }
-
-  it("bez zmiany nazwy, typu, przesuwania i usuwania; ukrywanie, sort, filtr i podsumowanie zostają", async () => {
-    const user = userEvent.setup();
-    const { onHide } = menu({ id: "f-login", name: "Login", type: "text", config: {}, position: 1, isTitle: false });
-    const m = screen.getByRole("menu", { name: "Kolumna Login" });
-    expect(within(m).queryByRole("textbox", { name: "Nazwa kolumny" })).not.toBeInTheDocument();
-    expect(within(m).queryByRole("menuitem", { name: /Typ:/ })).not.toBeInTheDocument();
-    expect(within(m).queryByRole("menuitem", { name: /Przesuń/ })).not.toBeInTheDocument();
-    expect(within(m).queryByRole("menuitem", { name: /Usuń pole/ })).not.toBeInTheDocument();
-    expect(within(m).getByRole("menuitem", { name: /Sortuj rosnąco/ })).toBeInTheDocument();
-    expect(within(m).queryByRole("menuitem", { name: /Filtruj po tym polu/ })).not.toBeInTheDocument();
-    expect(within(m).getByRole("menuitem", { name: /Podsumowanie/ })).toBeInTheDocument();
-    await user.click(within(m).getByRole("menuitem", { name: /Ukryj kolumnę/ }));
-    expect(onHide).toHaveBeenCalled();
-  });
-
-  it("kolumna Sekret ma plakietkę „szyfr.” w nagłówku", () => {
-    menu({ id: "f-haslo", name: "Hasło", type: "secret", config: {}, position: 2, isTitle: false });
-    expect(screen.getByRole("button", { name: /Hasło/, expanded: true })).toHaveTextContent("szyfr.");
   });
 });
