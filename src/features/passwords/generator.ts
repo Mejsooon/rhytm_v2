@@ -9,7 +9,8 @@ function randomBelow(n: number): number {
   return bajt[0] % n;
 }
 
-// Długość 8–32; co najmniej jeden znak z każdego włączonego zestawu
+// Długość 8–32. Każdy znak z całego alfabetu, a hasło bez któregoś włączonego zestawu losujemy od nowa:
+// wymuszone miejsca dawałyby przewagę cyfrom i symbolom.
 export function generatePassword(o: GeneratorOptions): string {
   const zestawy = [
     "abcdefghijkmnopqrstuvwxyz",
@@ -18,14 +19,8 @@ export function generatePassword(o: GeneratorOptions): string {
     ...(o.symbols ? ["!#%&*+-_?"] : []),
   ];
   const alfabet = zestawy.join("");
-  const znaki = Array.from({ length: o.length }, (_, i) => {
-    const z = zestawy[i] ?? alfabet;
-    return z[randomBelow(z.length)];
-  });
-  // Tasowanie Fishera-Yatesa, żeby obowiązkowe znaki nie stały na początku
-  for (let i = znaki.length - 1; i > 0; i--) {
-    const j = randomBelow(i + 1);
-    [znaki[i], znaki[j]] = [znaki[j], znaki[i]];
-  }
+  let znaki: string[];
+  do znaki = Array.from({ length: o.length }, () => alfabet[randomBelow(alfabet.length)]);
+  while (!zestawy.every((z) => znaki.some((c) => z.includes(c))));
   return znaki.join("");
 }

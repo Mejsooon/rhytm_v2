@@ -189,7 +189,7 @@ describe("safeHref", () => {
     ["http://localhost:3000", "http://localhost:3000/"],
   ])("%s → %s", (url, href) => expect(safeHref(url)).toBe(href));
 
-  it.each(["javascript:alert(1)", "JavaScript:alert(1)//a.pl", "java\tscript:alert(1)", "javascript:1", "data:text/html,<b>a.pl</b>", "file:///x", "file:///x.pl", "ftp://a.pl", "mailto:a@b.pl", "a@b.pl", "tel:123", "", "—", "to nie adres"])(
+  it.each(["javascript:alert(1)", "JavaScript:alert(1)//a.pl", "java\tscript:alert(1)", "javascript:1", "data:text/html,<b>a.pl</b>", "file:///x", "file:///x.pl", "ftp://a.pl", "https://github.com@evil.com", "http://:haslo@evil.com", "mailto:a@b.pl", "a@b.pl", "tel:123", "", "—", "to nie adres"])(
     "%s → null",
     (url) => expect(safeHref(url)).toBeNull(),
   );

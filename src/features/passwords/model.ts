@@ -201,14 +201,14 @@ export function newEntryCategory(data: PasswordsData, tab: string | null): strin
   return data.categories.find((c) => c.id === data.lastAddedCategoryId)?.id ?? data.defaultCategoryId;
 }
 
-// Adres do otwarcia albo null (zwykły tekst). Bez http(s):// zawsze dostaje https://, a kropka w nazwie hosta
-// i brak loginu odsiewają „mailto:a@b.pl” czy „file:///x”, które po doklejeniu przedrostka też są poprawnym adresem.
+// Adres do otwarcia albo null (zwykły tekst). Bez http(s):// zawsze dostaje https://, a kropka w nazwie hosta odsiewa
+// „file:///x”, które po doklejeniu przedrostka też jest poprawne. Login w adresie odpada zawsze: „https://github.com@evil.com”.
 export function safeHref(url: string): string | null {
   const tekst = url.trim();
   const pelny = /^https?:\/\//i.test(tekst);
   try {
     const u = new URL(pelny ? tekst : `https://${tekst}`);
-    return pelny || (u.hostname.includes(".") && !u.username) ? u.href : null;
+    return !u.username && !u.password && (pelny || u.hostname.includes(".")) ? u.href : null;
   } catch {
     return null;
   }

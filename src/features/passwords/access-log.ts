@@ -37,7 +37,8 @@ export function readAccessLog(userId: string, entryId: string): AccessEvent[] {
 export function logAccess(userId: string, entryId: string, kind: AccessEvent["kind"], at = Date.now()): void {
   const log = readLog(userId);
   log.set(entryId, [{ kind, at }, ...(log.get(entryId) ?? [])].sort((a, b) => b.at - a.at).slice(0, NA_WPIS));
-  const zapis: Record<string, [AccessEvent["kind"], number][]> = {};
+  // Bez prototypu, żeby podrobiony klucz „__proto__” był zwykłym kluczem
+  const zapis: Record<string, [AccessEvent["kind"], number][]> = Object.create(null);
   [...log]
     .flatMap(([id, lista]) => lista.map((z) => ({ id, ...z })))
     .sort((a, b) => b.at - a.at)

@@ -41,6 +41,13 @@ describe("historia dostępu", () => {
     expect(readAccessLog("u", "w")).toEqual([{ kind: "copied", at: 1 }]);
   });
 
+  it("podrobiony wpis „__proto__” niczego nie psuje", () => {
+    pamiec.set("rhytm-vault-log:u", '{"__proto__":[["copied",1]]}');
+    logAccess("u", "w", "revealed", 2);
+    expect(readAccessLog("u", "w")).toEqual([{ kind: "revealed", at: 2 }]);
+    expect(readAccessLog("u", "toString")).toEqual([]);
+  });
+
   it("rzucająca pamięć przeglądarki nie daje błędu", () => {
     const rzuca = () => {
       throw new Error("SecurityError");
