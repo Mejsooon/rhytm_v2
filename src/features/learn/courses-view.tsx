@@ -2,7 +2,7 @@
 
 // Ekran „Nauka / kursy” (CMLearnCourses): nagłówek, odczyt, „Kontynuuj naukę”, tabela kursów i prawa kolumna.
 // Postęp i status kursu zmieniają się od razu, a zapisy każdego kursu idą po kolei, każdy z wersją z poprzedniego.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -17,10 +17,12 @@ import { changeCourse, completeNext, dropLessonTime, setLearnGoal, undoCourse, t
 import { CourseDialog } from "./course-dialog";
 import { CourseFeature } from "./course-feature";
 import { courseChange, firstPlanDay, lessonName, planLabel, type CourseChange } from "./course-model";
+import { CourseSheet } from "./course-sheet";
 import { CoursesSide } from "./courses-side";
 import { CoursesTable } from "./courses-table";
 import { coursesReadout, COURSE_STATUS, featuredCourse, hmLong, type Course, type LearnData } from "./model";
 import { LearnReadouts, LearnSwitch } from "./readouts";
+import { TermDialog, useTermActions } from "./term-form";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 
@@ -43,7 +45,8 @@ function opisZmiany(c: Course, krok: Krok, d: LearnData, w: CourseResult): strin
   const nowy = poZmianie(c, krok, d);
   if (!nowy) return `Usunięto kurs „${c.title}”${c.status === "active" && c.nextBlock ? " i przyszłe bloki" : ""}`;
   const ile = nowy.done - c.done;
-  const dzis = w.grew === undefined ? "" : ` · +${hmLong(w.grew)} dziś`;
+  // O czasie mówi tylko skok o kilka lekcji
+  const dzis = w.grew === undefined || ile <= 1 ? "" : ` · +${hmLong(w.grew)} dziś`;
   if (nowy.status === "fin" && c.status !== "fin")
     return `Ukończono kurs „${c.title}” — certyfikat dodany${c.nextBlock ? ", przyszłe bloki usunięte" : ""}${dzis}`;
   if (krok.kind === "status") return `„${c.title}” → ${COURSE_STATUS[nowy.status]}`;
@@ -82,7 +85,8 @@ export function useCourseActions(data: LearnData) {
     const widziana = courses.find((c) => c.id === id)?.updatedAt;
     const zapis = (kolejka.current.get(id)?.wersja ?? Promise.resolve(widziana)).then(async (wersja) => {
       const w = await akcja(wersja).catch(() => null);
-      return { w, wersja: w?.updatedAt ?? wersja };
+      // Po nieudanym następny z kolejki liczył się na stanie, którego nie ma: pusta wersja każe serwerowi odmówić
+      return { w, wersja: w?.ok ? (w.updatedAt ?? wersja) : "" };
     });
     const wpis = { klucz, wersja: zapis.then((z) => z.wersja) };
     kolejka.current.set(id, wpis);
@@ -92,6 +96,7 @@ export function useCourseActions(data: LearnData) {
     });
   }
 
+  // null = powtórzone kliknięcie, bez zapisu
   async function zapisz(c: Course, krok: Krok, tekst?: string): Promise<CourseResult | null> {
     const klucz = JSON.stringify(krok);
     // Drugie kliknięcie w to samo (np. w zamykające się menu); lekcje liczą się za każdym razem
@@ -111,10 +116,14 @@ export function useCourseActions(data: LearnData) {
       toast.error(w?.message ?? BLAD_ZAPISU);
       // Serwer odmówił, więc ekran może pokazywać nieaktualny kurs
       if (w) router.refresh();
-      return w;
+      return w ?? { ok: false, message: BLAD_ZAPISU };
     }
     const { undo, logIds } = w;
-    if (!undo) return w;
+    if (!undo) {
+      // Nic do zmiany: w bazie jest już inaczej niż na ekranie
+      router.refresh();
+      return w;
+    }
 
     const cofnij = async (): Promise<ActionResult> => {
       const u = await wKolejce(c.id, "", () => undoCourse(undo));
@@ -122,20 +131,23 @@ export function useCourseActions(data: LearnData) {
       return u ?? { ok: false, message: BLAD_ZAPISU };
     };
     const kilka = krok.kind === "progress" && krok.to - c.done > 1;
-    undoToast(
-      tekst ?? opisZmiany(c, krok, data, w),
-      cofnij,
-      kilka && logIds
-        ? {
-            label: "Nie licz czasu",
-            onClick: async () => {
-              const u = await wKolejce(c.id, "", () => dropLessonTime(logIds));
-              if (u?.ok) undoToast("Czas tych lekcji nie jest liczony", cofnij);
-              else toast.error(u?.message ?? BLAD_ZAPISU);
-            },
-          }
-        : undefined,
-    );
+    const powiedz = () =>
+      undoToast(
+        tekst ?? opisZmiany(c, krok, data, w),
+        cofnij,
+        kilka && logIds
+          ? {
+              label: "Nie licz czasu",
+              onClick: async () => {
+                const u = await wKolejce(c.id, "", () => dropLessonTime(logIds));
+                if (u?.ok) return undoToast("Czas tych lekcji nie jest liczony", cofnij);
+                toast.error(u?.message ?? BLAD_ZAPISU);
+                powiedz();
+              },
+            }
+          : undefined,
+      );
+    powiedz();
     return w;
   }
 
@@ -175,13 +187,18 @@ function useGoal(data: LearnData) {
   return [cel.godziny ?? data.goalHours, zmien] as const;
 }
 
-// Id kursu w panelu. `?kurs=<id>` otwiera go, także na otwartym już ekranie; zamknięcie czyści adres.
-export function useCoursePanel(openCourse: string | null) {
+// Kurs w panelu. `?kurs=<id>` otwiera go, także na otwartym już ekranie; zamknięcie i nieznany kurs czyszczą adres,
+// a „Wstecz” do adresu bez kursu zamyka panel, który ten adres otworzył.
+export function useCoursePanel(openCourse: string | null, courses: Course[]) {
   const { replace } = useRouter();
   const [stan, setStan] = useState({ adres: openCourse, panel: openCourse });
-  if (stan.adres !== openCourse) setStan({ adres: openCourse, panel: openCourse ?? stan.panel });
+  if (stan.adres !== openCourse) setStan({ adres: openCourse, panel: openCourse ?? (stan.panel === stan.adres ? null : stan.panel) });
+  const nieznany = openCourse !== null && courses.every((c) => c.id !== openCourse);
+  useEffect(() => {
+    if (nieznany) replace("/nauka/kursy", { scroll: false });
+  }, [nieznany, replace]);
   return {
-    panel: stan.panel,
+    panel: courses.find((c) => c.id === stan.panel),
     openPanel: (id: string) => setStan((s) => ({ ...s, panel: id })),
     closePanel: () => {
       setStan((s) => ({ ...s, panel: null }));
@@ -191,11 +208,13 @@ export function useCoursePanel(openCourse: string | null) {
 }
 
 export function CoursesView({ data: zSerwera, openCourse }: { data: LearnData; openCourse: string | null }) {
-  const { courses, next, change } = useCourseActions(zSerwera);
+  const { courses: zapisane, next, change } = useCourseActions(zSerwera);
+  const terminy = useTermActions(zSerwera);
+  const courses = terminy.apply(zapisane);
   const [goalHours, zmienCel] = useGoal(zSerwera);
   const data: LearnData = { ...zSerwera, courses, goalHours };
 
-  const { openPanel } = useCoursePanel(openCourse);
+  const { panel, openPanel, closePanel } = useCoursePanel(openCourse, courses);
   const [okno, setOkno] = useState<CoursesDialog | null>(null);
   const dodaj = () => setOkno({ kind: "add" });
   const otworz = (c: Course) => openPanel(c.id);
@@ -207,10 +226,14 @@ export function CoursesView({ data: zSerwera, openCourse }: { data: LearnData; o
   const [dodany, setDodany] = useState<string | null>(null);
   const kurs = featuredCourse(courses, wybrany);
 
-  function zacznij(c: Course) {
+  async function zacznij(c: Course) {
     setWybrany(c.id);
     setZakladka("active");
-    void change(c, { kind: "status", to: "active" }, `Zaczynasz „${c.title}”${c.plan ? ` · bloki: ${planLabel(c.plan, data.clock)}` : ""}`);
+    const w = await change(c, { kind: "status", to: "active" }, `Zaczynasz „${c.title}”${c.plan ? ` · bloki: ${planLabel(c.plan, data.clock)}` : ""}`);
+    if (!w || w.ok) return;
+    // Nie zaczął się: wraca poprzedni wybór, chyba że użytkownik zmienił go w międzyczasie
+    setWybrany((id) => (id === c.id ? wybrany : id));
+    setZakladka((z) => (z === "active" ? zakladka : z));
   }
 
   const wTrakcie = courses.filter((c) => c.status === "active").length;
@@ -261,7 +284,7 @@ export function CoursesView({ data: zSerwera, openCourse }: { data: LearnData; o
                 onHighlighted={() => setDodany(null)}
                 onTab={setZakladka}
                 onNext={(c) => void next(c)}
-                onStart={zacznij}
+                onStart={(c) => void zacznij(c)}
                 onChange={(c, ch) => void change(c, ch)}
                 onOpen={otworz}
                 onEdit={(course) => setOkno({ kind: "edit", course })}
@@ -272,6 +295,18 @@ export function CoursesView({ data: zSerwera, openCourse }: { data: LearnData; o
           <CoursesSide data={data} onGoal={(n) => void zmienCel(n)} onOpen={otworz} onAddTerm={() => setOkno({ kind: "term" })} />
         </div>
       </div>
+      {panel && (
+        <CourseSheet
+          key={panel.id}
+          data={data}
+          course={panel}
+          terms={terminy}
+          onNext={(c) => void next(c)}
+          onChange={change}
+          onEdit={(course) => setOkno({ kind: "edit", course })}
+          onClose={closePanel}
+        />
+      )}
       {(okno?.kind === "add" || okno?.kind === "edit") && (
         <CourseDialog
           data={data}
@@ -285,7 +320,7 @@ export function CoursesView({ data: zSerwera, openCourse }: { data: LearnData; o
           }}
         />
       )}
-      {/* Tu okno „term” (TermDialog) i panel kursu `panel` z closePanel (CourseSheet) */}
+      {okno?.kind === "term" && <TermDialog data={data} courseId={kurs?.id} onSave={terminy.save} onClose={() => setOkno(null)} />}
     </div>
   );
 }

@@ -69,6 +69,22 @@ export function useSave(flush?: () => Promise<boolean>) {
   return { pending, zapisz };
 }
 
+// Okno bez własnego przycisku otwierającego: po zamknięciu fokus wraca do elementu sprzed otwarcia
+export function useReturnFocus() {
+  const przed = useRef<Element | null>(null);
+  return {
+    onOpenAutoFocus: () => {
+      // Okno otwarte z menu: pozycja menu zaraz znika, więc fokus wraca do przycisku tego menu
+      const menu = document.activeElement?.closest("[role=menu]");
+      przed.current = menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : document.activeElement;
+    },
+    onCloseAutoFocus: (e: Event) => {
+      e.preventDefault();
+      if (przed.current instanceof HTMLElement) przed.current.focus();
+    },
+  };
+}
+
 export function SportDialog({
   title,
   description,
@@ -110,23 +126,14 @@ export function SportDialog({
   onEscapeKeyDown?: (e: KeyboardEvent) => void;
   children?: ReactNode;
 }) {
-  // Okno nie ma własnego przycisku otwierającego, więc fokus wraca do elementu sprzed otwarcia
-  const przed = useRef<Element | null>(null);
+  const fokus = useReturnFocus();
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent
         {...(alert && { role: "alertdialog" })}
         showCloseButton={closable}
         onEscapeKeyDown={onEscapeKeyDown}
-        onOpenAutoFocus={() => {
-          // Okno otwarte z menu: pozycja menu zaraz znika, więc fokus wraca do przycisku tego menu
-          const menu = document.activeElement?.closest("[role=menu]");
-          przed.current = menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : document.activeElement;
-        }}
-        onCloseAutoFocus={(e) => {
-          e.preventDefault();
-          if (przed.current instanceof HTMLElement) przed.current.focus();
-        }}
+        {...fokus}
         className={cn(
           "flex max-h-[calc(100vh-48px)] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none",
           alert || narrow ? "w-[min(440px,calc(100vw-32px))]" : wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]",

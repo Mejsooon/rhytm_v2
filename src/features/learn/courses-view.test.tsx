@@ -110,6 +110,8 @@ describe("Ukończ lekcję", () => {
     const { result } = renderHook(() => useCourseActions(DANE));
     await act(async () => void (await result.current.next(KURSY[0])));
     expect(toast).not.toHaveBeenCalled();
+    // Ekran pokazywał nieaktualny kurs
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -126,6 +128,41 @@ describe("useCourseActions", () => {
     expect(opcje().action.label).toBe("Cofnij");
     await act(() => opcje().action.onClick());
     expect(akcje.undoCourse).toHaveBeenCalledExactlyOnceWith(UNDO);
+  });
+
+  it("nieudane „Nie licz czasu” pokazuje błąd i znów daje „Cofnij”", async () => {
+    akcje.changeCourse.mockResolvedValueOnce({ ok: true, undo: UNDO, updatedAt: "v2", logIds: ["l1", "l2"], grew: 90 });
+    akcje.dropLessonTime.mockResolvedValueOnce({ ok: false, message: "Brak sieci" });
+    const { result } = renderHook(() => useCourseActions(DANE));
+    await act(async () => void (await result.current.change(KURSY[0], { kind: "progress", to: 16 })));
+    const ostatnie = opcje();
+    toast.mockClear();
+    await act(() => ostatnie.action.onClick());
+    expect(toast.error).toHaveBeenCalledWith("Brak sieci");
+    expect([opcje().action.label, opcje().cancel?.label]).toEqual(["Nie licz czasu", "Cofnij"]);
+  });
+
+  it("jedna lekcja i ukończenie jedną lekcją nie mówią o czasie, nawet gdy serwer go policzył", async () => {
+    akcje.changeCourse.mockResolvedValue({ ok: true, undo: UNDO, updatedAt: "v2", grew: 45 });
+    const dane = learnData({ courses: [KURSY[0], kurs({ title: "Git", done: 9 })] });
+    const { result } = renderHook(() => useCourseActions(dane));
+    await act(async () => void (await result.current.change(KURSY[0], { kind: "progress", to: 15 })));
+    expect(toast.mock.lastCall![0]).toBe("Ukończono: Burp Suite — podstawy");
+    await act(async () => void (await result.current.change(result.current.courses[1], { kind: "progress", to: 10 })));
+    expect(toast.mock.lastCall![0]).toBe("Ukończono kurs „Git” — certyfikat dodany");
+  });
+
+  it("po nieudanym zapisie następny z kolejki nie rusza kursu, którego nie widać", async () => {
+    const pierwszy = odroczony();
+    akcje.changeCourse.mockReturnValueOnce(pierwszy.obietnica);
+    const { result } = renderHook(() => useCourseActions(DANE));
+    await act(async () => {
+      void result.current.change(KURSY[0], { kind: "removeLesson", index: 2 });
+      void result.current.change(KURSY[0], { kind: "removeLesson", index: 2 });
+      pierwszy.koniec({ ok: false, message: "Brak sieci" });
+    });
+    // Wersja, której serwer nie zna, więc odmówi
+    expect(akcje.changeCourse.mock.calls[1]).toEqual(["jpt", { kind: "removeLesson", index: 2 }, ""]);
   });
 
   it("kolejne zmiany niosą wersję z poprzedniego zapisu, powtórzona w toku nie idzie drugi raz", async () => {
@@ -159,6 +196,18 @@ describe("Moje kursy", () => {
     expect(screen.getByRole("tab", { name: /W trakcie/ })).toHaveAttribute("aria-selected", "true");
     expect(karta(/Kontynuuj naukę/).getByRole("heading", { name: "Framer dla projektantów" })).toBeInTheDocument();
     expect(toast.mock.lastCall![0]).toBe("Zaczynasz „Framer dla projektantów”");
+  });
+
+  it("nieudane „Zacznij” wraca do poprzedniej zakładki i kursu", async () => {
+    akcje.changeCourse.mockRejectedValueOnce(new Error("sieć"));
+    const user = userEvent.setup();
+    pokaz();
+    await user.click(screen.getByRole("radio", { name: "Python od podstaw" }));
+    await user.click(screen.getByRole("tab", { name: /Planowane/ }));
+    await user.click(przycisk("Zacznij: Framer dla projektantów"));
+    expect(toast.error).toHaveBeenCalled();
+    expect(screen.getByRole("tab", { name: /Planowane/ })).toHaveAttribute("aria-selected", "true");
+    expect(karta(/Kontynuuj naukę/).getByRole("heading", { name: "Python od podstaw" })).toBeInTheDocument();
   });
 
   it("menu: usunięty kurs znika od razu, „Cofnij” go oddaje", async () => {
@@ -229,15 +278,25 @@ it("pusty moduł: teksty pustych kart zamiast list", () => {
 });
 
 it("?kurs= otwiera panel, zamknięcie czyści adres, a ten sam adres otwiera go drugi raz", () => {
-  const { result, rerender } = renderHook(({ adres }) => useCoursePanel(adres), { initialProps: { adres: "net" as string | null } });
-  expect(result.current.panel).toBe("net");
+  const { result, rerender } = renderHook(({ adres }) => useCoursePanel(adres, KURSY), { initialProps: { adres: "net" as string | null } });
+  expect(result.current.panel?.id).toBe("net");
   act(() => result.current.closePanel());
-  expect(result.current.panel).toBeNull();
+  expect(result.current.panel).toBeUndefined();
   expect(router.replace).toHaveBeenCalledExactlyOnceWith("/nauka/kursy", { scroll: false });
   rerender({ adres: null });
   act(() => result.current.openPanel("py"));
   act(() => result.current.closePanel());
   expect(router.replace).toHaveBeenCalledTimes(1);
   rerender({ adres: "net" });
-  expect(result.current.panel).toBe("net");
+  expect(result.current.panel?.id).toBe("net");
+});
+
+it("„Wstecz” do adresu bez ?kurs zamyka panel z adresu, a nieznany kurs czyści adres", () => {
+  const { result, rerender } = renderHook(({ adres }) => useCoursePanel(adres, KURSY), { initialProps: { adres: "net" as string | null } });
+  rerender({ adres: null });
+  expect(result.current.panel).toBeUndefined();
+  expect(router.replace).not.toHaveBeenCalled();
+  rerender({ adres: "nie-ma" });
+  expect(result.current.panel).toBeUndefined();
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/nauka/kursy", { scroll: false });
 });
