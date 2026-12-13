@@ -197,7 +197,7 @@ export function inProgress(d: Pick<LearnData, "books" | "courses">): number {
 }
 
 // „11–17.11”, a przez granicę miesiąca „28.11–04.12”
-export function weekLabel(week: StudyDay[]): string {
+export function weekLabel(week: Pick<StudyDay, "date">[]): string {
   const [od, doDnia] = [week[0].date, week[6].date];
   return `${od.slice(0, 7) === doDnia.slice(0, 7) ? Number(od.slice(8)) : dzienMies(od)}–${dzienMies(doDnia)}`;
 }
