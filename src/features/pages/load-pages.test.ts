@@ -22,8 +22,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   tables = {
-    // Nauka już założona
+    // Nauka i Projekty już założone
     learn_settings: fakeTable({ single: { user_id: "u1" } }),
+    project_settings: fakeTable({ single: { user_id: "u1" } }),
     pages: fakeTable({
       data: [
         {
@@ -57,6 +58,18 @@ describe("loadPages", () => {
     rpc.mockResolvedValue({ data: [], error: null });
     await loadPages();
     expect(tables.pages.eq).toHaveBeenCalledWith("is_system", false);
+  });
+
+  it("zakłada Projekty przy wejściu, a ich błąd nie zabiera listy stron", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    tables.project_settings = fakeTable({ single: null });
+    tables.profiles = fakeTable({ single: { timezone: "Europe/Warsaw" } });
+    tables.page_rows = fakeTable({ data: [] });
+    tables.pages = fakeTable({ data: [{ id: STRONA, template_key: "projects", page_blocks: [{ position: 0, page_fields: [], page_rows: [{ count: 3 }] }] }] });
+    rpc.mockImplementation(async (nazwa: string) => (nazwa === "ensure_projects" ? { data: null, error: { message: "boom" } } : { data: [], error: null }));
+    expect(await loadPages()).toHaveLength(1);
+    expect(rpc).toHaveBeenCalledWith("ensure_projects", expect.anything());
+    log.mockRestore();
   });
 
   it("claim_pending_pages → ['Projects'] tworzy jedną stronę z szablonu projects", async () => {

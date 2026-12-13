@@ -12,6 +12,7 @@ import {
 } from "./templates";
 import { ensureLearn } from "@/features/learn/ensure-learn";
 import { ensureSubscriptionsPage } from "@/features/money/subscriptions";
+import { ensureProjects } from "@/features/projects/ensure-projects";
 
 export type PageSummary = {
   id: string;
@@ -36,12 +37,13 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
   if (!user) return [];
 
   // RPC atomowo zdejmuje nazwy z pending_pages, więc dwa równoległe rendery nie zdublują stron
-  // Nauka zakłada się przy pierwszym wejściu do aplikacji, żeby pasek i Ctrl K działały od razu (nie rzuca)
+  // Nauka i Projekty zakładają się przy pierwszym wejściu do aplikacji, żeby pasek i Ctrl K działały od razu (nie rzucają)
   const [{ data: zajete }] = await Promise.all([
     supabase.rpc("claim_pending_pages", {
       p_available: Object.keys(PENDING_TO_TEMPLATE),
     }),
     ensureLearn(),
+    ensureProjects(),
   ]);
   for (const nazwa of zajete ?? []) {
     const klucz = PENDING_TO_TEMPLATE[nazwa];

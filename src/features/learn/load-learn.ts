@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { loadCalendar, minutesNow, type CalendarData, type CalendarProfile } from "@/features/calendar/load-calendar";
-import { expandOccurrences, minutyZStartu, type BlockRow, type Recurrence } from "@/features/calendar/occurrences";
-import { addDays, weekdayOf } from "@/features/calendar/view-range";
+import { expandOccurrences, isUpcoming, minutyZStartu, recurrenceDays, type BlockRow, type Recurrence } from "@/features/calendar/occurrences";
+import { addDays } from "@/features/calendar/view-range";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince } from "@/features/habits/model";
 import { SYMBOLE } from "@/features/money/model";
@@ -15,7 +15,7 @@ import { ensureLearn } from "./ensure-learn";
 import { studyWeek, type BlockPlan, type Book, type Course, type LearnData } from "./model";
 
 // PostgREST obcina odpowiedź do 1000 wierszy: czytamy stronami, zawsze w ustalonej kolejności
-async function stronami<T>(strona: (pierwszy: number, ostatni: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
+export async function stronami<T>(strona: (pierwszy: number, ostatni: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) {
   const wiersze: T[] = [];
   for (let od = 0; ; od += 1000) {
     const { data, error } = await strona(od, od + 999);
@@ -24,8 +24,6 @@ async function stronami<T>(strona: (pierwszy: number, ostatni: number) => Promis
     if ((data ?? []).length < 1000) return wiersze;
   }
 }
-
-const DNI: Partial<Record<Recurrence["freq"], number[]>> = { daily: [1, 2, 3, 4, 5, 6, 7], weekdays: [1, 2, 3, 4, 5] };
 
 // Żywy termin bloków i najbliższy blok kursów, prosto z Kalendarza (razem ze zmianami zrobionymi tam).
 // Kursu bez żadnego powiązanego bloku nie ma w wyniku; bez courseIds wszystkie kursy.
@@ -90,10 +88,7 @@ export async function loadCoursePlans(
 
   return new Map(
     [...bloki].map(([courseId, kursu]) => {
-      // „Przyszłe bloki” jak w end_learn_blocks: jeszcze się nie zaczęły i nie mają decyzji
-      const przyszle = expandOccurrences(kursu, wyjatki, today, koniec).filter(
-        (o) => (o.date > today || o.startMin > nowMin) && !zDecyzja.has(o.key),
-      );
+      const przyszle = expandOccurrences(kursu, wyjatki, today, koniec).filter((o) => isUpcoming(o, today, nowMin, zDecyzja));
       // Sama data until nie wystarcza: zakończona dziś seria ma until = dziś, choć jej ostatni blok już był
       const seria = kursu
         .filter((b) => {
@@ -110,7 +105,7 @@ export async function loadCoursePlans(
           plan:
             seria && rec
               ? {
-                  days: DNI[rec.freq] ?? (rec.freq === "weekly" ? [weekdayOf(seria.start_local.slice(0, 10))] : [...(rec.byWeekday ?? [])].sort((a, b) => a - b)),
+                  days: recurrenceDays(rec, seria.start_local),
                   startMin: minutyZStartu(seria.start_local),
                   durationMin: seria.duration_min,
                 }

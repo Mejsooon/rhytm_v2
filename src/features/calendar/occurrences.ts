@@ -36,6 +36,18 @@ export function minutyZStartu(startLocal: string): number {
   return h * 60 + m;
 }
 
+const DNI_FREQ: Partial<Record<Recurrence["freq"], number[]>> = { daily: [1, 2, 3, 4, 5, 6, 7], weekdays: [1, 2, 3, 4, 5] };
+
+// Dni tygodnia serii rosnąco, 1 = pn … 7 = nd
+export function recurrenceDays(rec: Recurrence, startLocal: string): number[] {
+  return DNI_FREQ[rec.freq] ?? (rec.freq === "weekly" ? [weekdayOf(startLocal.slice(0, 10))] : [...(rec.byWeekday ?? [])].sort((a, b) => a - b));
+}
+
+// „Przyszłe bloki” jak w end_future_blocks: jeszcze się nie zaczęły i nie mają decyzji (zDecyzja: klucze wystąpień)
+export function isUpcoming(o: Occurrence, today: IsoDate, nowMin: number, zDecyzja: Set<string>): boolean {
+  return (o.date > today || (o.date === today && o.startMin > nowMin)) && !zDecyzja.has(o.key);
+}
+
 // Wystąpienia od `from` do `to` włącznie, posortowane po dacie i godzinie
 export function expandOccurrences(
   blocks: BlockRow[],
