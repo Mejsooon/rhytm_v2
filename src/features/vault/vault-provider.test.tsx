@@ -560,6 +560,26 @@ describe("licznik prób hasła głównego", () => {
     expect(readAttempts("u1").left).toBe(5);
   });
 
+  it("uszkodzony materiał z serwera: błąd sejfu bez PBKDF2 i bez zabranej próby; po naprawie odblokowuje", async () => {
+    const dobry = await getVault();
+    const zly = { ...dobry, vault: { ...dobry.vault, kdf: { ...material.kdf, iterations: 1 } } };
+    getVault.mockResolvedValue(zly);
+    const widok = await zamontuj();
+    await act(async () => {
+      expect(await widok.result.current.unlock(HASLO)).toEqual(BLAD);
+      expect(await widok.result.current.changePassword(HASLO, "nowe-haslo-glowne")).toEqual(BLAD);
+    });
+    expect(unwrapDataKey).not.toHaveBeenCalled();
+    getVault.mockResolvedValue(dobry);
+    await act(async () => {
+      expect(await widok.result.current.unlock(HASLO)).toEqual({ ok: true });
+    });
+    // Uszkodzony dopiero przy doczytaniu po nieudanej próbie
+    getVault.mockResolvedValue(zly);
+    expect(await pomyl(widok, 1)).toEqual(BLAD);
+    expect(readAttempts("u1").left).toBe(5);
+  });
+
   it("wynik z inną kartą jest wspólny: zapis drugiej karty odświeża stan", async () => {
     const widok = await zamontuj();
     localStorage.setItem("rhytm-vault-tries:u1", JSON.stringify({ left: 2, until: null }));
@@ -637,6 +657,19 @@ describe("licznik prób hasła głównego", () => {
       await potwierdz(HASLO2);
       expect(wynik).toHaveBeenCalledWith(true);
       expect(readAttempts("u1").left).toBe(5);
+    });
+
+    it("drugie pytanie przy otwartym oknie zaczyna z pustym polem i bez starego błędu", async () => {
+      const widok = await odblokowanyZPytaniem();
+      const pierwsze = vi.fn();
+      await act(async () => void widok.result.current.confirmReveal().then(pierwsze));
+      vi.mocked(unwrapDataKey).mockResolvedValueOnce(null);
+      await potwierdz("zle");
+      fireEvent.change(screen.getByLabelText("Hasło główne"), { target: { value: "wpisane" } });
+      await act(async () => void widok.result.current.confirmReveal());
+      expect(pierwsze).toHaveBeenCalledWith(false);
+      expect(screen.getByLabelText("Hasło główne")).toHaveValue("");
+      expect(screen.queryByText(/Nieprawidłowe hasło główne/)).not.toBeInTheDocument();
     });
 
     it("sprawdzenie z anulowanego pytania nie odpowiada na następne", async () => {

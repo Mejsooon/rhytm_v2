@@ -280,7 +280,7 @@ describe("VaultCard", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText(/^Nieprawidłowe hasło główne\. Zostały 4 próby\.$/),
+      screen.queryByText(/Nieprawidłowe hasło główne/),
     ).not.toBeInTheDocument();
     expect(screen.getByLabelText("Obecne hasło główne")).toHaveValue("");
     expect(rewrapVaultAction).toHaveBeenCalledTimes(1);
@@ -441,7 +441,7 @@ describe("VaultCard", () => {
 
     await user.type(screen.getByLabelText("Obecne hasło główne"), "a");
     expect(
-      screen.queryByText(/^Nieprawidłowe hasło główne\. Zostały 4 próby\.$/),
+      screen.queryByText(/Nieprawidłowe hasło główne/),
     ).not.toBeInTheDocument();
   }, 60000);
 

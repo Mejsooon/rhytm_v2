@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { createVault, getVault, resetVault, rewrapVault as rewrapVaultAction, saveVaultSettings } from "./actions";
 import { addFailure, clearAttempts, MAX_TRIES, readAttempts, type Attempts } from "./attempts";
+import { vaultMaterialSchema } from "./schemas";
 import { DOMYSLNE_USTAWIENIA, type VaultSettings } from "./settings";
 import { masterPasswordStrength, MASTER_MIN_STRENGTH } from "./strength";
 import { VaultConfirmDialog } from "./vault-confirm-dialog";
@@ -77,10 +78,11 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   // Czas blokady w ref, bo czytają go callbacki i nasłuch aktywności
   const blokadaMsRef = React.useRef(DOMYSLNE_USTAWIENIA.lockMin * 60_000);
   // Trwające pytanie o hasło przy podglądzie (null = okno zamknięte)
-  const [pytanie, setPytanie] = React.useState<((ok: boolean) => void) | null>(null);
-  const pytanieRef = React.useRef<((ok: boolean) => void) | null>(null);
+  const [pytanie, setPytanie] = React.useState<{ nr: number; resolve: (ok: boolean) => void } | null>(null);
+  const pytanieRef = React.useRef<typeof pytanie>(null);
+  const nrPytaniaRef = React.useRef(0);
   const odpowiedz = React.useCallback((ok: boolean) => {
-    pytanieRef.current?.(ok);
+    pytanieRef.current?.resolve(ok);
     pytanieRef.current = null;
     setPytanie(null);
   }, []);
@@ -257,11 +259,13 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   // Jedna próba hasła głównego dla odblokowania, zmiany hasła i pytania przy podglądzie. `proba` zwraca null przy złym haśle.
   // Błąd liczy się dopiero po sprawdzeniu z aktualnym materiałem z serwera, więc hasło zmienione na innym
   // urządzeniu ani błąd sieci nie zabierają prób.
+  // Uszkodzony materiał to błąd sejfu: crypto.ts zwraca dla niego null tak samo jak dla złego hasła.
   const sprobuj = React.useCallback(
     async <T,>(proba: (m: VaultMaterial) => Promise<T | null>): Promise<{ ok: true; wynik: T; updatedAt: string } | Porazka> => {
       const epoka = epokaRef.current;
       try {
-        if (!zaladowanoRef.current || !materialRef.current) {
+        // Brak materiału albo uszkodzony: serwer mógł go już naprawić, więc doczytujemy
+        if (!zaladowanoRef.current || !vaultMaterialSchema.safeParse(materialRef.current).success) {
           const zaladowano = await odswiez();
           if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
           if (!zaladowano) return { ok: false, message: BLAD_SEJFU };
@@ -269,7 +273,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
         let material = materialRef.current;
         let generacja = generationRef.current;
         const konto = userIdRef.current;
-        if (!material || !konto) return { ok: false, message: BLAD_SEJFU };
+        if (!material || !konto || !vaultMaterialSchema.safeParse(material).success) return { ok: false, message: BLAD_SEJFU };
 
         const { until } = readAttempts(konto);
         odswiezProby();
@@ -288,7 +292,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
           const doczytano = await odswiez();
           if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
           const swiezy = materialRef.current;
-          if (!doczytano || !swiezy) return { ok: false, message: BLAD_SEJFU };
+          if (!doczytano || !swiezy || !vaultMaterialSchema.safeParse(swiezy).success) return { ok: false, message: BLAD_SEJFU };
           if (swiezy.updated_at !== material.updated_at) {
             material = swiezy;
             generacja = generationRef.current;
@@ -423,8 +427,8 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     if (!settings.askOnReveal) return Promise.resolve(true);
     odpowiedz(false);
     return new Promise((resolve) => {
-      pytanieRef.current = resolve;
-      setPytanie(() => resolve);
+      pytanieRef.current = { nr: ++nrPytaniaRef.current, resolve };
+      setPytanie(pytanieRef.current);
     });
   }, [settings.askOnReveal, odpowiedz]);
 
@@ -467,6 +471,8 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       {children}
       {pytanie && (
         <VaultConfirmDialog
+          // Każde pytanie to nowe okno: bez wpisanego hasła i błędu z poprzedniego
+          key={pytanie.nr}
           verify={sprawdzHaslo}
           // Spóźnione sprawdzenie z anulowanego pytania nie może odpowiedzieć na następne
           onDone={(ok) => {
