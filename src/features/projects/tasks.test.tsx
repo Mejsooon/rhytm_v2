@@ -234,9 +234,12 @@ describe("Fokus po zmianie kolumny", () => {
     expect(wNowej("Zrobione", "Wykresy")).toHaveFocus();
     await act(async () => status.koniec(OK));
 
+    const zMenu = odroczony();
+    akcje.setTaskStatus.mockReturnValueOnce(zMenu.obietnica);
     await user.click(przycisk("Akcje: Testy e2e"));
     await user.click(screen.getByRole("menuitem", { name: "W toku" }));
     await waitFor(() => expect(wNowej("W toku", "Testy e2e")).toHaveFocus());
+    await act(async () => zMenu.koniec(OK));
 
     const zapis = odroczony();
     akcje.saveTask.mockReturnValueOnce(zapis.obietnica);
