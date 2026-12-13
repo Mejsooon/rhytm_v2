@@ -1,0 +1,38 @@
+// Projekty dla Kalendarza i Dziś. Osobno od load-calendar, bo tamten plik trafia do przeglądarki (minutesNow).
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type { BlockProject, CalendarData } from "@/features/calendar/load-calendar";
+import { stronami } from "@/features/learn/load-learn";
+import type { Database } from "@/types/database";
+import { loadProjectOptions } from "./load-projects";
+
+// Projekty do wyboru w oknie bloku i projekt każdego przypiętego bloku (także wstrzymany i zakończony, bez Kosza).
+// Błąd odczytu nie psuje ekranu: puste dane i log.
+export async function loadCalendarProjects(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<Pick<CalendarData, "projects" | "blockProjects">> {
+  const [projects, przypiete] = await Promise.all([
+    loadProjectOptions(supabase, userId).catch((e) => {
+      console.error("loadCalendarProjects: lista", e);
+      return [];
+    }),
+    stronami((pierwszy, ostatni) =>
+      supabase
+        .from("project_blocks")
+        .select("block_id, origin, projects!inner(id, title, color)")
+        .eq("user_id", userId)
+        .is("projects.deleted_at", null)
+        .order("block_id", { ascending: true })
+        .range(pierwszy, ostatni),
+    ).catch((e) => {
+      console.error("loadCalendarProjects: bloki", e);
+      return [];
+    }),
+  ]);
+  return {
+    projects,
+    // Wartości origin pilnuje check w bazie
+    blockProjects: new Map(przypiete.map((p) => [p.block_id, { ...p.projects, origin: p.origin as BlockProject["origin"] }])),
+  };
+}

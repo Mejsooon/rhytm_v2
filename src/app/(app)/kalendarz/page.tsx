@@ -13,6 +13,7 @@ import {
   minutesNow,
 } from "@/features/calendar/load-calendar";
 import { loadCalendarSettings } from "@/features/calendar/settings";
+import { loadCalendarProjects } from "@/features/projects/load-calendar-projects";
 import { loadBlockHabits } from "@/features/habits/load-habits";
 import { parseCalendarParams, viewRange } from "@/features/calendar/view-range";
 import { createClient } from "@/lib/supabase/server";
@@ -59,12 +60,13 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
     profil.weekStart,
   );
   const zakres = tydzienLubWidok;
-  // Odnowienia subskrypcji i nawyki z bloków dokłada tylko ta strona; równolegle z kalendarzem
-  const [dane, odnowienia, terminy, nawyki] = await Promise.all([
+  // Odnowienia subskrypcji, nawyki z bloków i projekty dokłada tylko ta strona; równolegle z kalendarzem
+  const [dane, odnowienia, terminy, nawyki, projekty] = await Promise.all([
     loadCalendar(supabase, user.id, zakres, profil, undefined, { zeStatusami: true }),
     loadRenewals(supabase, user.id, zakres),
     loadTerms(supabase, user.id, zakres),
     loadBlockHabits(supabase, user.id, zakres),
+    loadCalendarProjects(supabase, user.id),
   ]);
 
   // ?nowy=blok&data&godzina&tytul (np. z szybkiego dodawania na Dziś) → okno nowego bloku.
@@ -90,7 +92,7 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
       date={date}
       today={dzis}
       nowMinutes={teraz}
-      data={{ ...dane, habits: nawyki }}
+      data={{ ...dane, ...projekty, habits: nawyki }}
       renewals={odnowienia}
       terms={terminy}
       newBlock={nowyBlok}

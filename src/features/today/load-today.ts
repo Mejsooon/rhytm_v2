@@ -4,6 +4,7 @@ import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import {
   loadCalendar,
   minutesNow,
+  type CalendarData,
   type CategoryRow,
 } from "@/features/calendar/load-calendar";
 import {
@@ -24,6 +25,7 @@ import type { Checks, Habit } from "@/features/habits/model";
 import type { SleepLog } from "@/features/habits/sleep";
 import { SYMBOLE } from "@/features/money/model";
 import { loadSubscriptions, subsTotals, type Subscription } from "@/features/money/subscriptions";
+import { loadCalendarProjects } from "@/features/projects/load-calendar-projects";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { SportItem } from "@/features/sport/model";
 import type { TaskRow } from "@/features/tasks/model";
@@ -83,6 +85,9 @@ export type TodayData = {
   blocks: BlockRow[];
   occurrencesToday: Occurrence[];
   categories: CategoryRow[];
+  // Projekty do wyboru w oknie bloku i projekt każdego przypiętego bloku (po id bloku), bez Kosza
+  projects: CalendarData["projects"];
+  blockProjects: CalendarData["blockProjects"];
   // Zadania okna danych (poprzedni i bieżący miesiąc oraz tydzień)
   tasks: TaskRow[];
   // Wystąpienia bloków okna danych; postęp zadań dokłada dayBlocksFrom z (optymistycznych) zadań
@@ -162,6 +167,7 @@ export async function loadToday(
     statusyRes,
     potwierdzanie,
     subskrypcje,
+    projekty,
   ] = await Promise.all([
     // Bloki, wyjątki, zadania tygodnia, kategorie i treningi tygodnia (wszystkie)
     loadCalendar(
@@ -225,6 +231,7 @@ export async function loadToday(
     loadCalendarSettings(supabase, userId),
     // Błąd odczytu chowa tylko kartkę, nie cały ekran
     p?.today_show_renewals === false ? null : loadSubscriptions(supabase, userId, today, timezone).catch(() => null),
+    loadCalendarProjects(supabase, userId),
   ]);
 
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty ekran
@@ -301,6 +308,7 @@ export async function loadToday(
       today,
     ),
     categories: kalendarz.categories,
+    ...projekty,
     tasks,
     occurrences: expandOccurrences(
       kalendarz.blocks,

@@ -21,6 +21,8 @@ export type BlockPatch = {
   startMin?: number;
   durationMin?: number;
   recurrence?: Recurrence | null;
+  // null odpina; bez pola projekt i jego pochodzenie zostają. Przy „Tylko to” w serii pomijany, jak kategoria.
+  project?: { id: string; origin: "series" | "project" | "calendar" } | null;
 };
 
 export type ScopePlan =
@@ -198,6 +200,7 @@ export function planScopeChange(input: {
   if (patch.durationMin !== undefined)
     patchSql.duration_min = patch.durationMin;
   if (patch.recurrence !== undefined) patchSql.recurrence = patch.recurrence;
+  if (patch.project !== undefined) patchSql.project = patch.project;
 
   return { kind: "split", from: dataOryginalna, patch: patchSql, delete: usun };
 }

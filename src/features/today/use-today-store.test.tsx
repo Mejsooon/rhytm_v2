@@ -27,6 +27,8 @@ function zadanie(id: string, done: boolean): TaskRow {
 
 function dane(tasks: TaskRow[]): TodayData {
   return {
+    projects: [],
+    blockProjects: new Map(),
     templates: [],
     firstSteps: { hidden: true, done: { profil: true, blok: true, nawyk: true, trening: true, push: true, strona: true } },
     hasStats: true,

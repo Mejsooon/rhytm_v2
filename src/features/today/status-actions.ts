@@ -110,6 +110,8 @@ export async function setBlockStatus(input: {
   revalidatePath("/kalendarz");
   revalidatePath("/nauka");
   revalidatePath("/nauka/kursy");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return fallback ? { ok: true, fallback: true } : { ok: true };
 }
 
@@ -200,6 +202,8 @@ export async function moveOccurrence(input: {
     revalidatePath("/kalendarz");
     revalidatePath("/nauka");
     revalidatePath("/nauka/kursy");
+    revalidatePath("/projekty");
+    revalidatePath("/projekty/[id]", "page");
     return { ok: true };
   }
 
@@ -217,6 +221,14 @@ export async function moveOccurrence(input: {
   if (dane.to.startMin + occurrence.durationMin > 1440) {
     return { ok: false, message: "Blok nie może przechodzić przez północ." };
   }
+
+  // Nowy blok należy do projektu oryginału, także z Kosza (po przywróceniu wracają oba)
+  const { data: powiazanie, error: bladPowiazania } = await supabase
+    .from("project_blocks")
+    .select("project_id, origin")
+    .eq("block_id", dane.blockId)
+    .maybeSingle();
+  if (bladPowiazania) return { ok: false, message: BLAD_ZAPISU };
 
   const hh = String(Math.floor(dane.to.startMin / 60)).padStart(2, "0");
   const mm = String(dane.to.startMin % 60).padStart(2, "0");
@@ -236,6 +248,19 @@ export async function moveOccurrence(input: {
     .select("id")
     .single();
   if (bladBloku || !nowy) return { ok: false, message: BLAD_ZAPISU };
+
+  // Przed zadaniami: zadanie projektu samo przypięłoby nowy blok jako „calendar”. Stały blok jest jeden, stąd „project”.
+  if (powiazanie) {
+    const { error: bladProjektu } = await supabase.rpc("set_block_project", {
+      p_block: nowy.id,
+      p_project: powiazanie.project_id,
+      p_origin: powiazanie.origin === "series" ? "project" : powiazanie.origin,
+    });
+    if (bladProjektu) {
+      await supabase.from("blocks").delete().eq("id", nowy.id);
+      return { ok: false, message: BLAD_ZAPISU };
+    }
+  }
 
   const { error: bladPrzeniesienia } = await supabase
     .from("tasks")
@@ -266,6 +291,8 @@ export async function moveOccurrence(input: {
   revalidatePath("/kalendarz");
   revalidatePath("/nauka");
   revalidatePath("/nauka/kursy");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return { ok: true, id: nowy.id };
 }
 
@@ -322,6 +349,8 @@ export async function saveDaySummary(input: {
   revalidatePath("/kalendarz");
   revalidatePath("/nauka");
   revalidatePath("/nauka/kursy");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return { ok: true };
 }
 
@@ -367,6 +396,8 @@ const usunieteZadanie = z.object({
   done_at: z.string().max(40).nullable(),
   position: z.number().int(),
   due_date: isoDateSchema.nullable(),
+  // Brak w danych z karty sprzed wdrożenia Projektów (tak samo `pinned`)
+  project_task_id: idSchema.nullish(),
 });
 
 const undoFinishSchema = kluczWystapienia.extend({
@@ -375,6 +406,8 @@ const undoFinishSchema = kluczWystapienia.extend({
     movedIds: z.array(idSchema).max(200),
     dueDate: isoDateSchema,
     deleted: z.array(usunieteZadanie).max(200),
+    // Blok bez projektu, który przypięło przeniesione zadanie projektu
+    pinned: idSchema.nullish(),
   }),
 });
 
@@ -442,19 +475,31 @@ export async function finishBlock(input: {
 
   const { data: zadania, error: bladZadan } = await supabase
     .from("tasks")
-    .select("id, title, done, done_at, position, due_date")
+    .select("id, title, done, done_at, position, due_date, project_task_id")
     .eq("block_id", dane.blockId)
     .eq("occurrence_date", dane.date);
   if (bladZadan || !zadania) return { ok: false, message: BLAD_ZAPISU };
   const niezrobione = zadania.filter((t) => !t.done);
   const idy = niezrobione.map((t) => t.id);
 
+  // Zadanie projektu przypina blok bez projektu (wyzwalacz w bazie): „Cofnij” musi go odpiąć
+  let pinned: string | null = null;
+  if (cel && niezrobione.some((t) => t.project_task_id)) {
+    const { data: powiazanie, error } = await supabase
+      .from("project_blocks")
+      .select("block_id")
+      .eq("block_id", cel.blockId)
+      .maybeSingle();
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (!powiazanie) pinned = cel.blockId;
+  }
+
   const status = await poprzedniStatus(supabase, dane.blockId, dane.date);
   // Status najpierw: tu jest sprawdzenie „blok jeszcze się nie zaczął”
   const zapis = await setBlockStatus({ blockId: dane.blockId, date: dane.date, status: dane.status });
   if (!zapis.ok) return zapis;
 
-  const undo: FinishUndo = { status, movedIds: [], dueDate: wczytane.occurrence.date, deleted: [] };
+  const undo: FinishUndo = { status, movedIds: [], dueDate: wczytane.occurrence.date, deleted: [], pinned };
   if (idy.length > 0 && dane.rest) {
     const { error } = cel
       ? await supabase
@@ -485,6 +530,8 @@ export async function finishBlock(input: {
   revalidatePath("/kalendarz");
   revalidatePath("/nauka");
   revalidatePath("/nauka/kursy");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return { ok: true, ...(zapis.fallback ? { fallback: true as const } : {}), undo, moved: undo.movedIds.length };
 }
 
@@ -513,6 +560,18 @@ export async function undoFinishBlock(input: { blockId: string; date: IsoDate; u
   );
   if (error) return { ok: false, message: BLAD_ZAPISU };
 
+  // Wracające zadania projektu przypięłyby blok, który był bez projektu
+  const doOdpiecia = undo.pinned ? [undo.pinned] : [];
+  if (undo.movedIds.length + undo.deleted.length > 0) {
+    const { data: powiazanie, error: blad } = await supabase
+      .from("project_blocks")
+      .select("block_id")
+      .eq("block_id", blockId)
+      .maybeSingle();
+    if (blad) return { ok: false, message: BLAD_ZAPISU };
+    if (!powiazanie) doOdpiecia.push(blockId);
+  }
+
   if (undo.movedIds.length > 0) {
     const { error: blad } = await supabase
       .from("tasks")
@@ -527,11 +586,18 @@ export async function undoFinishBlock(input: { blockId: string; date: IsoDate; u
       .insert(undo.deleted.map((t) => ({ ...t, done: false, done_at: null, user_id: user.id, block_id: blockId, occurrence_date: date })));
     if (blad) return { ok: false, message: BLAD_ZAPISU };
   }
+  if (doOdpiecia.length > 0) {
+    // Wyzwalacz przypina jako „calendar”
+    const { error: blad } = await supabase.from("project_blocks").delete().in("block_id", doOdpiecia).eq("origin", "calendar");
+    if (blad) return { ok: false, message: BLAD_ZAPISU };
+  }
 
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
   revalidatePath("/nauka");
   revalidatePath("/nauka/kursy");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return { ok: true };
 }
 
@@ -632,11 +698,13 @@ export async function restoreOccurrence(input: {
   revalidatePath("/kalendarz");
   revalidatePath("/nauka");
   revalidatePath("/nauka/kursy");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return { ok: true };
 }
 
-// „Z szablonu dnia”: bloki jednorazowe dziś z wybranych wystąpień (te same godziny, nazwy i kategorie,
-// bez zadań). „Cofnij” = changeOccurrence({ blockId: id, date: dziś, scope: "this", delete: true }) dla każdego id.
+// „Z szablonu dnia”: bloki jednorazowe dziś z wybranych wystąpień (te same godziny, nazwy, kategorie
+// i projekty, bez zadań). „Cofnij” = changeOccurrence({ blockId: id, date: dziś, scope: "this", delete: true }) dla każdego id.
 export async function insertFromTemplate(input: {
   items: { blockId: string; date: IsoDate }[];
 }): Promise<{ ok: true; ids: string[] } | { ok: false; message: string }> {
@@ -657,14 +725,28 @@ export async function insertFromTemplate(input: {
   const strefa = safeTimezone(profil?.timezone);
   const dzis = todayIso(strefa);
 
+  const { data: powiazania, error: bladPowiazan } = await supabase
+    .from("project_blocks")
+    .select("block_id, project_id, projects!inner(id)")
+    .in("block_id", parsed.data.items.map((k) => k.blockId))
+    .is("projects.deleted_at", null)
+    .in("projects.status", ["wip", "plan"]);
+  if (bladPowiazan || !powiazania) return { ok: false, message: BLAD_ZAPISU };
+
   const wiersze = [];
+  const przypiecia: { block_id: string; user_id: string; project_id: string; origin: string }[] = [];
   for (const k of parsed.data.items) {
     const wczytane = await loadOccurrence(supabase, k.blockId, k.date);
     if (!wczytane) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
     const o = wczytane.occurrence;
     const hh = String(Math.floor(o.startMin / 60)).padStart(2, "0");
     const mm = String(o.startMin % 60).padStart(2, "0");
+    // Id nadajemy tutaj, żeby projekt trafił do właściwego bloku
+    const id = crypto.randomUUID();
+    const projekt = powiazania.find((p) => p.block_id === k.blockId);
+    if (projekt) przypiecia.push({ block_id: id, user_id: user.id, project_id: projekt.project_id, origin: "calendar" });
     wiersze.push({
+      id,
       user_id: user.id,
       title: o.title,
       category_id: o.categoryId,
@@ -680,9 +762,19 @@ export async function insertFromTemplate(input: {
   const { data, error } = await supabase.from("blocks").insert(wiersze).select("id");
   if (error || !data) return { ok: false, message: BLAD_ZAPISU };
 
+  if (przypiecia.length > 0) {
+    const { error: bladProjektow } = await supabase.from("project_blocks").insert(przypiecia);
+    if (bladProjektow) {
+      await supabase.from("blocks").delete().in("id", wiersze.map((w) => w.id));
+      return { ok: false, message: BLAD_ZAPISU };
+    }
+  }
+
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
   revalidatePath("/nauka");
   revalidatePath("/nauka/kursy");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return { ok: true, ids: data.map((b) => b.id) };
 }

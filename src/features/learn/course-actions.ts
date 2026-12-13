@@ -66,7 +66,8 @@ async function wczytajTeraz(supabase: Klient, userId: string): Promise<Teraz | n
 }
 
 function odswiez() {
-  for (const adres of ["/nauka", "/nauka/kursy", "/kalendarz", "/dzis", "/ustawienia/kosz"]) revalidatePath(adres);
+  for (const adres of ["/nauka", "/nauka/kursy", "/kalendarz", "/dzis", "/projekty", "/ustawienia/kosz"]) revalidatePath(adres);
+  revalidatePath("/projekty/[id]", "page");
 }
 
 const bladKursu = (error: { message: string }) =>

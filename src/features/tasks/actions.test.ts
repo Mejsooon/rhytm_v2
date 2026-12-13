@@ -91,6 +91,21 @@ describe("akcje zadań", () => {
       expect(revalidatePath).toHaveBeenCalledWith(trasa);
   });
 
+  it("każda zmiana zadania odświeża też Projekty", async () => {
+    const id = "f1000000-0000-4000-8000-000000000001";
+    for (const akcja of [
+      () => addTask({ blockId: blok.id, date: "2026-11-10", title: "A" }),
+      () => toggleTask({ id, done: true }),
+      () => renameTask({ id, title: "B" }),
+      () => deleteTask({ id }),
+    ]) {
+      revalidatePath.mockClear();
+      expect((await akcja()).ok).toBe(true);
+      expect(revalidatePath).toHaveBeenCalledWith("/projekty");
+      expect(revalidatePath).toHaveBeenCalledWith("/projekty/[id]", "page");
+    }
+  });
+
   it("addTask przypina do wystąpienia (occurrence_date = oryginalna data)", async () => {
     const w = await addTask({
       blockId: "b1000000-0000-4000-8000-000000000001",

@@ -81,6 +81,8 @@ import { TodayView } from "./today-view";
 // Wtorek 17.11.2026, 10:20, tydzień od poniedziałku 16.11
 function dane(): TodayData {
   return {
+    projects: [],
+    blockProjects: new Map(),
     templates: [],
     firstSteps: { hidden: true, done: { profil: true, blok: true, nawyk: true, trening: true, push: true, strona: true } },
     hasStats: true,

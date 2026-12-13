@@ -60,6 +60,8 @@ export async function addTask(input: {
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
   revalidatePath("/nawyki");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return { ok: true, id: data.id };
 }
 
@@ -91,6 +93,8 @@ export async function toggleTask(input: {
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
   revalidatePath("/nawyki");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return { ok: true };
 }
 
@@ -125,6 +129,8 @@ export async function renameTask(input: {
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
   revalidatePath("/nawyki");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return { ok: true };
 }
 
@@ -149,5 +155,7 @@ export async function deleteTask(input: { id: string }): Promise<ActionResult> {
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
   revalidatePath("/nawyki");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return { ok: true };
 }
