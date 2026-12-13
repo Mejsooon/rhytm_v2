@@ -1,8 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
-
-vi.mock("@/features/projects/ensure-projects", () => ({ ensureProjects: async () => true }));
-
 import { loadToday } from "./load-today";
 
 type Wynik = Parameters<typeof fakeTable>[0] & { count?: number };
@@ -131,32 +128,6 @@ describe("loadToday", () => {
       eveningSummaryMin: 1260,
       autoRoutines: true,
     });
-  });
-
-  it("dokłada projekty do wyboru i projekt bloku; błąd ich odczytu nie psuje ekranu", async () => {
-    const projekt = { id: "p1", title: "rhytm", color: 2 };
-    const dobre = await loadToday(
-      klient({
-        profiles: [PROFIL],
-        projects: [{ data: [{ ...projekt, status: "wip" }] }],
-        project_blocks: [{ data: [{ block_id: "bx", origin: "calendar", projects: projekt }] }],
-      }).supabase,
-      "u1",
-      TERAZ,
-    );
-    expect(dobre.projects).toEqual([{ ...projekt, status: "wip" }]);
-    expect(dobre.blockProjects.get("bx")).toEqual({ ...projekt, origin: "calendar" });
-
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const zle = await loadToday(
-      klient({ profiles: [PROFIL], projects: [{ error: { message: "x" } }], project_blocks: [{ error: { message: "x" } }] }).supabase,
-      "u1",
-      TERAZ,
-    );
-    expect(zle.today).toBe("2026-11-19");
-    expect(zle.projects).toEqual([]);
-    expect(zle.blockProjects.size).toBe(0);
-    log.mockRestore();
   });
 
   it("domyślny cel km to 25, gdy profil go nie ma", async () => {

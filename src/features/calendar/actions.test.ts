@@ -212,7 +212,6 @@ describe("createBlock", () => {
 });
 
 describe("changeOccurrence: projekt", () => {
-  const jednorazowy = { ...blok, recurrence: null, start_local: "2026-11-10T08:00:00" };
   const zmien = (scope: "this" | "following" | "all", project: { id: string; origin: "series" | "project" | "calendar" } | null | undefined) =>
     changeOccurrence({ blockId: ID_BLOKU, date: "2026-11-10", scope, patch: { title: "Inny", ...(project === undefined ? {} : { project }) } });
 
@@ -220,10 +219,10 @@ describe("changeOccurrence: projekt", () => {
     tables.blocks = fakeTable({ data: [{ id: blok.id }], single: blok });
   });
 
-  it("wszystkie → zmiana bloku, potem przypięcie z pochodzeniem", async () => {
+  it("wszystkie → przypięcie z pochodzeniem, potem zmiana bloku", async () => {
     expect((await zmien("all", { id: PROJEKT, origin: "series" })).ok).toBe(true);
     expect(rpc).toHaveBeenCalledWith("set_block_project", { p_block: ID_BLOKU, p_project: PROJEKT, p_origin: "series" });
-    expect(tables.blocks.update.mock.invocationCallOrder[0]).toBeLessThan(rpc.mock.invocationCallOrder[0]);
+    expect(rpc.mock.invocationCallOrder[0]).toBeLessThan(tables.blocks.update.mock.invocationCallOrder[0]);
     expect(tables.blocks.update.mock.calls[0][0]).not.toHaveProperty("project");
   });
 
@@ -237,31 +236,38 @@ describe("changeOccurrence: projekt", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("błąd zapisu bloku → projekt nietknięty", async () => {
-    tables.blocks.update = vi.fn(() => fakeTable({ error: { message: "x" } }));
-    expect(await zmien("all", { id: PROJEKT, origin: "calendar" })).toEqual({ ok: false, message: BLAD });
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("błąd przypięcia → mówi, że blok jest zapisany, i odświeża widoki", async () => {
+  it("błąd przypięcia → blok i zadania nietknięte, więc ponowienie nie przesunie serii drugi raz", async () => {
+    tables.blocks = fakeTable({ data: [{ id: blok.id }], single: { ...blok, recurrence: { freq: "weekly" }, start_local: "2026-12-07T08:00:00" } });
     rpc.mockResolvedValue({ data: null, error: { message: "x" } });
-    expect(await zmien("all", { id: PROJEKT, origin: "calendar" })).toEqual({
-      ok: false,
-      message: "Blok zapisany, ale projekt się nie zmienił. Spróbuj ponownie.",
+    const w = await changeOccurrence({
+      blockId: ID_BLOKU,
+      date: "2026-12-14",
+      scope: "all",
+      patch: { date: "2026-12-21", project: { id: PROJEKT, origin: "calendar" } },
     });
-    expect(revalidatePath).toHaveBeenCalledWith("/kalendarz");
+    expect(w).toEqual({ ok: false, message: BLAD });
+    expect(rpc).toHaveBeenCalledOnce();
+    expect(tables.blocks.update).not.toHaveBeenCalled();
+    expect(tables.tasks.delete).not.toHaveBeenCalled();
   });
 
-  it("ponowienie po błędzie przypięcia znajduje blok jednorazowy pod nową datą", async () => {
-    tables.blocks = fakeTable({ data: [{ id: blok.id }], single: { ...jednorazowy, start_local: "2026-11-12T08:00:00" } });
+  it("koniec powtarzania przed początkiem → projekt nietknięty", async () => {
     const w = await changeOccurrence({
       blockId: ID_BLOKU,
       date: "2026-11-10",
       scope: "all",
-      patch: { date: "2026-11-12", project: { id: PROJEKT, origin: "calendar" } },
+      patch: { recurrence: { freq: "daily", until: "2026-10-01" }, project: { id: PROJEKT, origin: "calendar" } },
     });
-    expect(w).toEqual({ ok: true });
-    expect(rpc).toHaveBeenCalledWith("set_block_project", expect.objectContaining({ p_project: PROJEKT }));
+    expect(w.ok).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("błąd odczytu projektu → zwykły błąd zapisu, bez zmian (także przy tworzeniu)", async () => {
+    tables.projects = fakeTable({ error: { message: "x" } });
+    expect(await zmien("all", { id: PROJEKT, origin: "calendar" })).toEqual({ ok: false, message: BLAD });
+    expect(await createBlock({ ...wejscie, project: { id: PROJEKT, origin: "calendar" } })).toEqual({ ok: false, message: BLAD });
+    expect(tables.blocks.update).not.toHaveBeenCalled();
+    expect(tables.blocks.insert).not.toHaveBeenCalled();
   });
 
   it("to i następne → projekt idzie do podziału serii, bez osobnego zapisu", async () => {

@@ -61,7 +61,7 @@ export type CalendarData = {
   // Nawyki powiązane z blokami (tylko strona /kalendarz; dokłada je loadBlockHabits)
   habits?: BlockHabits;
   // Projekty do wyboru w oknie bloku i projekt każdego przypiętego bloku (po id bloku), oba bez Kosza.
-  // Nie ma ich w loadCalendar: dokłada je loadCalendarProjects (/kalendarz i Dziś)
+  // Nie ma ich w loadCalendar: dokładają je strony /kalendarz i /dzis (loadCalendarProjects)
   projects: ProjectOption[];
   blockProjects: Map<string, BlockProject>;
 };

@@ -25,6 +25,12 @@ describe("loadCalendarProjects", () => {
     expect(w.blockProjects.size).toBe(1001);
     expect(w.blockProjects.get("ostatni")).toEqual({ id: P, title: "rhytm", color: 2, origin: "series" });
     expect(tabele.project_blocks.is).toHaveBeenCalledWith("projects.deleted_at", null);
+    expect(tabele.project_blocks.or).not.toHaveBeenCalled();
+  });
+
+  it("z początkiem zakresu: serie i bloki jednorazowe od tego dnia", async () => {
+    await loadCalendarProjects(supabase, "u1", "2026-11-16");
+    expect(tabele.project_blocks.or).toHaveBeenCalledWith("recurrence.not.is.null,start_local.gte.2026-11-16T00:00:00", { referencedTable: "blocks" });
   });
 
   it("błąd odczytu daje log i puste dane, nie wyjątek; druga połowa zostaje", async () => {
