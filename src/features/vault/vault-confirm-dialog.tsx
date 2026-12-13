@@ -5,12 +5,13 @@
 import * as React from "react";
 
 import { Button, FormDialog, TextField } from "@/components/controls";
+import type { Wynik } from "./vault-provider";
 
 export function VaultConfirmDialog({
   verify,
   onDone,
 }: {
-  verify: (password: string) => Promise<boolean>;
+  verify: (password: string) => Promise<Wynik>;
   onDone: (ok: boolean) => void;
 }) {
   const [haslo, setHaslo] = React.useState("");
@@ -43,13 +44,11 @@ export function VaultConfirmDialog({
           setHaslo("");
           setBlad(null);
           setTrwa(true);
-          void verify(wpisane)
-            .catch(() => false)
-            .then((ok) => {
-              setTrwa(false);
-              if (ok) onDone(true);
-              else setBlad("Nieprawidłowe hasło główne.");
-            });
+          void verify(wpisane).then((wynik) => {
+            setTrwa(false);
+            if (wynik.ok) onDone(true);
+            else setBlad(wynik.message);
+          });
         }}
       >
         <input type="text" autoComplete="username" value="Sejf rhytm (hasło główne)" readOnly hidden />

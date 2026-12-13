@@ -21,6 +21,7 @@ const INNA_KARTA = "Sejf zmienił się w innej karcie. Odblokuj go ponownie.";
 export async function getVault(): Promise<
   | {
       ok: true;
+      userId: string;
       settings: VaultSettings;
       vault:
         | (VaultMaterial & { generation: number; created_at: string; updated_at: string })
@@ -51,9 +52,10 @@ export async function getVault(): Promise<
     clearClipboard: profil?.vault_clear_clipboard ?? DOMYSLNE_USTAWIENIA.clearClipboard,
     askOnReveal: profil?.vault_ask_on_reveal ?? DOMYSLNE_USTAWIENIA.askOnReveal,
   };
-  if (!data || data.status !== "active") return { ok: true, settings, vault: null };
+  if (!data || data.status !== "active") return { ok: true, userId: user.id, settings, vault: null };
   return {
     ok: true,
+    userId: user.id,
     settings,
     vault: {
       kdf: data.kdf as unknown as VaultMaterial["kdf"],

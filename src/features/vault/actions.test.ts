@@ -63,6 +63,7 @@ describe("getVault", () => {
     const w = await getVault();
     expect(w).toEqual({
       ok: true,
+      userId: "u1",
       settings: { lockMin: 5, clearClipboard: true, askOnReveal: false },
       vault: {
         kdf: MATERIAL.kdf,
@@ -78,9 +79,9 @@ describe("getVault", () => {
 
   it("brak wiersza albo status reset → vault: null", async () => {
     vaults = fakeTable({ single: null });
-    expect(await getVault()).toMatchObject({ ok: true, vault: null });
+    expect(await getVault()).toMatchObject({ ok: true, userId: "u1", vault: null });
     vaults = fakeTable({ single: { ...AKTYWNY, status: "reset" } });
-    expect(await getVault()).toMatchObject({ ok: true, vault: null });
+    expect(await getVault()).toMatchObject({ ok: true, userId: "u1", vault: null });
   });
 
   it("błąd bazy → ok:false", async () => {

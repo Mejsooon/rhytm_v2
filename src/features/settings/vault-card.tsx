@@ -22,7 +22,7 @@ import {
   MASTER_MIN_STRENGTH,
 } from "@/features/vault/strength";
 import { czasBlokady, DOMYSLNE_USTAWIENIA, type VaultSettings } from "@/features/vault/settings";
-import { useVault } from "@/features/vault/vault-provider";
+import { useVault, type Wynik } from "@/features/vault/vault-provider";
 import { VaultResetDialog } from "@/features/vault/vault-reset-dialog";
 import { VaultSetup } from "@/features/vault/vault-setup";
 import { cn } from "@/lib/utils";
@@ -34,7 +34,6 @@ const ETYKIETY = [
   "Mocne",
   "Bardzo mocne",
 ] as const;
-const ZLE_HASLO = "Nieprawidłowe hasło główne.";
 
 // Zakładka Ustawienia → Sejf (S2SettingsVault): stan sejfu, blokada i schowek, zmiana hasła głównego,
 // reset. Hasła istnieją tylko w stanie pól i są czyszczone zaraz po wysłaniu.
@@ -235,7 +234,7 @@ function ZmianaHasla() {
   const [nowe, setNowe] = React.useState("");
   const [powtorz, setPowtorz] = React.useState("");
   const [trwa, setTrwa] = React.useState(false);
-  const [blad, setBlad] = React.useState<string | null>(null);
+  const [blad, setBlad] = React.useState<Extract<Wynik, { ok: false }> | null>(null);
   const [zmieniono, setZmieniono] = React.useState(false);
   const id = React.useId();
 
@@ -253,10 +252,11 @@ function ZmianaHasla() {
         ? "text-warning-foreground"
         : "text-success";
 
-  const bladStopki = blad !== null && blad !== ZLE_HASLO;
+  const zleHaslo = blad?.reason === "wrong";
+  const bladStopki = blad !== null && !zleHaslo;
   // Próg „Min. „Mocne”” odpowiada MASTER_MIN_STRENGTH = 3; zaktualizuj tekst przy zmianie progu
   let komunikat = "Nie da się go odzyskać. Zapisz go w bezpiecznym miejscu. Wymagane „Mocne”, 12+ znaków.";
-  if (bladStopki) komunikat = blad;
+  if (bladStopki) komunikat = blad.message;
   else if (zmieniono)
     komunikat =
       status === "zablokowany"
@@ -281,7 +281,7 @@ function ZmianaHasla() {
         void changePassword(stare, nowyWpis).then((wynik) => {
           setTrwa(false);
           if (wynik.ok) setZmieniono(true);
-          else setBlad(wynik.message);
+          else setBlad(wynik);
         });
       }}
     >
@@ -318,7 +318,7 @@ function ZmianaHasla() {
                 setBlad(null);
                 setZmieniono(false);
               }}
-              error={blad === ZLE_HASLO ? blad : undefined}
+              error={zleHaslo ? blad?.message : undefined}
             />
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
