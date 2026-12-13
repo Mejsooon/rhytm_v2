@@ -122,7 +122,7 @@ export type Condition = {
   total: number;
   forecast: IsoDate | null;
   slack: number | null;
-  // od kiedy da się ocenić tempo; null, gdy już się da albo termin minął
+  // od kiedy ocenimy tempo; tylko przy „Za wcześnie”
   evalOn: IsoDate | null;
 };
 
@@ -139,14 +139,13 @@ export function condition(p: Project, today: IsoDate): Condition {
   const okno = windowStart({ from, span }, today);
   const closed = p.tasks.filter((t) => t.doneOn !== null && t.doneOn >= okno).length;
   const tempo = (closed * 7) / span;
-  const evalOn = from && age < 7 ? addDays(from, 7) : null;
-  const wynik = { tempo, closed, span, from, open, done, total, forecast: null, slack: null, evalOn };
+  const wynik = { tempo, closed, span, from, open, done, total, forecast: null, slack: null, evalOn: null };
 
   if (p.status === "done") return { ...wynik, key: "done", label: open > 0 ? `Oddany · ${done}/${total}` : "Oddany" };
   if (p.status !== "wip" || !p.due || total === 0) return { ...wynik, key: "none", label: "—" };
   if (open === 0) return { ...wynik, key: "all", label: "Gotowy" };
   const late = today > p.due;
-  if (evalOn && !late) return { ...wynik, key: "new", label: "Za wcześnie" };
+  if (from && age < 7 && !late) return { ...wynik, key: "new", label: "Za wcześnie", evalOn: addDays(from, 7) };
 
   const forecast = tempo > 0 ? addDays(today, Math.round((open / tempo) * 7)) : null;
   const slack = forecast ? dniOd(forecast, p.due) : null;
@@ -155,7 +154,7 @@ export function condition(p: Project, today: IsoDate): Condition {
     : slack !== null && slack >= 3
       ? { key: "ok" as const, label: "Na czas" }
       : { key: "risk" as const, label: "Zagrożony" };
-  return { ...wynik, ...ocena, forecast, slack, evalOn: null };
+  return { ...wynik, ...ocena, forecast, slack };
 }
 
 export function conditionTip(c: Condition, p: Project, today: IsoDate): string {
@@ -190,7 +189,12 @@ export function weekTasks(p: Project, today: IsoDate, weekStart: "mon" | "sun"):
 }
 
 export function currentMilestone(p: Project, today: IsoDate): Milestone | null {
-  return p.milestones.find((m) => m.to >= today || p.tasks.some((t) => t.milestoneId === m.id && t.status !== "done")) ?? null;
+  return (
+    p.milestones.find((m) => {
+      const zadania = p.tasks.filter((t) => t.milestoneId === m.id);
+      return zadania.length > 0 ? zadania.some((t) => t.status !== "done") : m.to >= today;
+    }) ?? null
+  );
 }
 
 export function milestoneState(
@@ -276,9 +280,11 @@ export const timelineMonths = (today: IsoDate): { label: string; left: number }[
     return { label: MIESIACE[mies - 1].slice(0, 3) + (mies === 1 ? ` ${rok}` : ""), left: axisPct(timelineAxis(today), dzien) };
   });
 
-// Oś strony projektu: do terminu albo do końca ostatniego kamienia, jeśli wypada później
+// Oś strony projektu: do terminu albo do końca ostatniego kamienia, jeśli wypada później; nie ma jej, gdy wszystko jest przed startem
 export function projectAxis(p: Project): Axis | null {
-  return p.start && p.due ? { from: p.start, to: p.milestones.reduce((a, m) => (m.to > a ? m.to : a), p.due) } : null;
+  if (!p.start || !p.due) return null;
+  const to = p.milestones.reduce((a, m) => (m.to > a ? m.to : a), p.due);
+  return to >= p.start ? { from: p.start, to } : null;
 }
 
 // Położenia i szerokości w % osi portfela
@@ -338,18 +344,25 @@ export function timeline(d: ProjectsData, areaId: string | null): TimelineRow[] 
     });
 }
 
-// Ile zadań zostało na koniec każdego dnia od startu do dziś (w oddanym projekcie: do dnia oddania)
+// Ile zadań zostało na koniec dnia: start, dni, w których liczba się zmienia, i dziś (w oddanym projekcie: dzień oddania)
 export function burndown(p: Project, today: IsoDate): { actual: [IsoDate, number][]; forecastEnd: IsoDate | null } | null {
   if (!p.start || !p.due) return null;
-  const start = p.start;
   const koniec = p.finishedOn ?? today;
-  return {
-    actual: Array.from({ length: Math.max(0, dniOd(start, koniec) + 1) }, (_, i) => {
-      const dzien = addDays(start, i);
-      return [dzien, p.tasks.filter((t) => t.doneOn === null || t.doneOn > dzien).length];
-    }),
-    forecastEnd: condition(p, today).forecast,
-  };
+  const actual: [IsoDate, number][] = [];
+  if (p.start <= koniec) {
+    let zostaje = p.tasks.length;
+    actual.push([p.start, zostaje]);
+    for (const doneOn of p.tasks.flatMap((t) => t.doneOn ?? []).sort()) {
+      if (doneOn > koniec) break;
+      zostaje -= 1;
+      const ostatni = actual[actual.length - 1];
+      // kilka jednego dnia i zrobione przed startem to jeden punkt
+      if (doneOn <= ostatni[0]) ostatni[1] = zostaje;
+      else actual.push([doneOn, zostaje]);
+    }
+    if (actual[actual.length - 1][0] < koniec) actual.push([koniec, zostaje]);
+  }
+  return { actual, forecastEnd: condition(p, today).forecast };
 }
 
 // Sześć liczb portfela (CMProjects, tablica ro)
@@ -522,7 +535,7 @@ export function projectReadout(p: Project, d: ProjectsData): Readout[] {
           : oddanyPrzed < 0
             ? `${dni(-oddanyPrzed)} po terminie`
             : "oddany w terminie";
-  const dzien = p.start && p.due && p.start <= d.today && c.key !== "done" ? { nr: dniOd(p.start, d.today) + 1, z: dniOd(p.start, p.due) + 1 } : null;
+  const dzien = p.start && p.due && p.due >= p.start && p.start <= d.today && c.key !== "done" ? { nr: dniOd(p.start, d.today) + 1, z: dniOd(p.start, p.due) + 1 } : null;
 
   // Tempo
   const okno = windowStart(c, d.today);
@@ -580,9 +593,10 @@ export function projectReadout(p: Project, d: ProjectsData): Readout[] {
       ],
       note: p.due ? "" : "Start i termin dodasz w „Edytuj”.",
     },
-    !c.total
-      ? { k: "Tempo", v: "—", u: "", bar: null, d: "brak zadań", tone: null, sub: "", rows: [], note: "Tempo to zadania zamknięte w ostatnich 14 dniach, przeliczone na tydzień." }
-      : c.evalOn
+    // Poniżej 7 dni tempo nic nie mówi; przy „Po terminie” jest, bo z niego liczy się prognoza
+    !c.total || (c.span < 7 && c.key !== "new" && c.key !== "late")
+      ? { k: "Tempo", v: "—", u: "", bar: null, d: c.total ? "bez oceny" : "brak zadań", tone: null, sub: potrzeba, rows: [], note: "Tempo to zadania zamknięte w ostatnich 14 dniach, przeliczone na tydzień." }
+      : c.key === "new"
         ? {
             k: "Tempo",
             v: "—",
@@ -593,7 +607,7 @@ export function projectReadout(p: Project, d: ProjectsData): Readout[] {
             sub: potrzeba,
             rows: [
               { k: `Zamknięte od ${dm(okno)}`, v: String(c.closed) },
-              { k: "Ocena od", v: dm(c.evalOn) },
+              { k: "Ocena od", v: dm(c.evalOn!) },
             ],
             note: "Tempo policzymy 7 dni po starcie albo wznowieniu.",
           }

@@ -139,6 +139,9 @@ describe("kamienie", () => {
     expect(currentMilestone(x, DZIS)?.id).toBe("teraz");
     // zaległy z otwartym zadaniem dalej jest bieżący
     expect(currentMilestone({ ...x, tasks: [zadanie({ milestoneId: "pusty" })] }, DZIS)?.id).toBe("pusty");
+    // zrobiony przed swoim końcem też jest pomijany, pusty i nieskończony nie
+    const przed = { ...x, milestones: [kamien("zrobiony", "2026-11-01", "2026-11-30"), kamien("nastepny", "2026-12-01", "2026-12-10")], tasks: [zadanie({ milestoneId: "zrobiony", doneOn: DZIS })] };
+    expect(currentMilestone(przed, DZIS)?.id).toBe("nastepny");
     expect(currentMilestone(pusty, DZIS)).toBeNull();
   });
 
@@ -156,6 +159,13 @@ describe("kamienie", () => {
     expect(projectAxis(p("v3"))).toEqual({ from: "2026-11-01", to: "2026-12-15" });
     expect(projectAxis({ ...p("v3"), due: "2026-12-01" })).toEqual({ from: "2026-11-01", to: "2026-12-15" });
     expect([projectAxis(pusty), projectAxis(projekt({ start: DZIS })), projectAxis(projekt({ due: DZIS }))]).toEqual([null, null, null]);
+    // termin przed startem: osi nie ma, chyba że sięga do późniejszego kamienia
+    const odwrotny = projekt({ start: "2026-11-10", due: "2026-11-09", tasks: zadania(1) });
+    expect(projectAxis(odwrotny)).toBeNull();
+    expect(projectAxis({ ...odwrotny, milestones: [kamien("a", "2026-11-01", "2026-11-05")] })).toBeNull();
+    expect(projectAxis({ ...odwrotny, milestones: [kamien("a", "2026-11-11", "2026-11-12")] })).toEqual({ from: "2026-11-10", to: "2026-11-12" });
+    expect(projectReadout(odwrotny, projectsData())[2].sub).toBe("start 10.11");
+    expect(JSON.stringify(projectReadout(odwrotny, projectsData()))).not.toMatch(/NaN|Infinity|null dni/);
     const os = { from: "2026-11-01", to: "2026-11-10" };
     expect([axisPct(os, "2026-10-01"), axisPct(os, "2026-11-01"), axisPct(os, "2026-11-05", 1), axisPct(os, "2026-11-10", 1), axisPct(os, "2026-12-01")]).toEqual([0, 0, 50, 100, 100]);
   });
@@ -228,10 +238,12 @@ describe("oś czasu", () => {
 });
 
 describe("spalanie", () => {
-  it("zostało na koniec każdego dnia, do dziś", () => {
+  it("początek, dni ze zmianą i dziś", () => {
     const b = burndown(p("v3"), DZIS)!;
-    expect(b.actual).toHaveLength(17);
-    expect([b.actual[0], b.actual[1], b.actual[5], b.actual[16]]).toEqual([["2026-11-01", 24], ["2026-11-02", 23], ["2026-11-06", 18], [DZIS, 10]]);
+    expect(b.actual.slice(0, 6)).toEqual([["2026-11-01", 24], ["2026-11-02", 23], ["2026-11-03", 22], ["2026-11-04", 21], ["2026-11-05", 20], ["2026-11-06", 18]]);
+    expect(b.actual.slice(-2)).toEqual([["2026-11-16", 10], [DZIS, 10]]);
+    const x = projekt({ start: "2026-11-01", due: "2026-12-01", tasks: [...zadania(1), ...["2026-10-01", "2026-11-01", DZIS].map((doneOn) => zadanie({ doneOn }))] });
+    expect(burndown(x, DZIS)!.actual).toEqual([["2026-11-01", 2], [DZIS, 1]]);
     expect(b.forecastEnd).toBe("2026-11-28");
   });
 
@@ -320,6 +332,15 @@ describe("odczyt projektu", () => {
       expect([r[0], r[2], r[3], r[5]].map((x) => x.v)).toEqual(["—", "—", "—", "—"]);
     }
     expect(karty(odczyt(pusty))[1]).toBe("Kondycja: — | bez oceny | bez terminu");
+  });
+
+  it("poniżej 7 dni ocenę obiecuje tylko „Za wcześnie”", () => {
+    const tempo = (o: Partial<Project>) => odczyt({ ...p("cl"), ...o })[3];
+    expect(wiersze(tempo({}))).toContain("Ocena od: 21.11");
+    for (const o of [{ status: "hold" }, { status: "plan" }, { status: "done" }, { tasks: zadania(2, { doneOn: DZIS }) }] as Partial<Project>[]) {
+      expect(tempo(o)).toMatchObject({ v: "—", d: "bez oceny", rows: [] });
+    }
+    expect(tempo({ due: "2026-11-16" })).toMatchObject({ v: "2,3", d: "1 zadanie w 3 dni" });
   });
 
   it("terminy względne i plan osiągnięty", () => {
