@@ -35,23 +35,23 @@ Poza zakresem: telefon, powiadomienie „Zagrożony projekt” i limit 8 projekt
 Tylko dokłada; stary kod działa po niej bez zmian. Tabele mają `user_id`, RLS „własne wiersze, własne powiązania”, granty i wchodzą do eksportu.
 
 - **`project_settings`** (jeden wiersz): kategoria „Projekty” w Kalendarzu; wiersz oznacza też, że przejęcie już było.
-- **`project_areas`**: nazwa do 30 znaków, bez powtórzeń (bez względu na wielkość liter), pozycja. Klucz w projekcie to `restrict`, więc obszaru z projektami, także z Kosza, baza nie usunie bez przeniesienia.
-- **`projects`**: nazwa, obszar, stan (`plan`/`wip`/`hold`/`done`), start, termin, data oddania, `resumed_on` (dzień ostatniego wejścia w „W toku”), repo, opis, plan godzin (1–40), `plan_history` (od kiedy jaki plan), `block_plan` (dni i godzina stałego bloku), kolor, `source_row_id` (bez klucza obcego, jak w Nauce), `created_at`, `updated_at`, `deleted_at`. Data oddania tylko przy `done`; może być pusta (projekty przejęte).
+- **`project_areas`**: nazwa do 30 znaków, bez powtórzeń (bez względu na wielkość liter), pozycja. Baza nie usunie obszaru, który ma projekty (także w Koszu), dopóki się ich nie przeniesie; usunięcie całego konta działa.
+- **`projects`**: nazwa (do 120 znaków, jak tytuł bloku), obszar, stan (`plan`/`wip`/`hold`/`done`), start, termin, data oddania, `resumed_on` (dzień ostatniego wejścia w „W toku”), repo, opis, plan godzin (1–40), `plan_history` (od kiedy jaki plan), `block_plan` (zapamiętane dni i godzina stałego bloku), kolor, `source_row_id` (bez klucza obcego, jak w Nauce), `created_at`, `updated_at`, `deleted_at`. Data oddania tylko przy `done`; może być pusta (projekty przejęte).
 - **`project_milestones`**: nazwa, od, do, pozycja.
-- **`project_tasks`**: tytuł, kamień (może być pusty), status, priorytet, termin, dzień zrobienia, notatka, `deleted_at`.
-- **`project_blocks`**: blok Kalendarza → projekt, opcjonalnie zadanie, **skąd blok pochodzi** (`project` albo `calendar`). Blok ma najwyżej jeden projekt.
+- **`project_tasks`**: tytuł (do 200 znaków, jak zadanie w Kalendarzu), kamień (może być pusty), status, priorytet, termin, dzień zrobienia, notatka, `created_at`, `updated_at`, `deleted_at`. Wersja zadania (`updated_at`) zmienia się przy każdym zapisie, także z Kalendarza; wersji projektu to nie rusza.
+- **`project_blocks`**: blok Kalendarza → projekt i **skąd blok pochodzi**: `series` (stały blok), `project` (inny dodany z projektu) albo `calendar` (przypięty w Kalendarzu). Blok ma najwyżej jeden projekt.
 - **`project_log`**: dzień i tekst zdarzenia.
-- **`tasks.project_task_id`**: zadanie na liście bloku, które jest zadaniem projektu (`on delete set null`).
-- **Zmieniane funkcje:** `split_block_series` (nowa seria dostaje też projekt), `check_plan_limit` i `pages_plan_limit` (dawna strona Projektów nie zajmuje miejsca w limicie 5 stron), `purge_trash` (projekty i zadania po 30 dniach).
-- **Wspólne funkcje bloków:** ciało `end_learn_blocks` i odtwarzanie bloków z `undo_learn_course` wychodzą do funkcji działających na liście bloków; Nauka woła je z tym samym wynikiem. Pilnują tego dotychczasowe testy pgTAP Nauki, bez zmian w ich treści.
+- **`tasks.project_task_id`**: zadanie na liście bloku, które jest zadaniem projektu (`on delete set null`). To jedyne powiązanie zadania z blokiem.
+- **Zmieniane funkcje:** `split_block_series` (nowa seria dostaje też projekt i pochodzenie), `check_plan_limit` i `pages_plan_limit` (dawna strona Projektów nie zajmuje miejsca w limicie 5 stron), `purge_trash` (projekty i zadania po 30 dniach).
+- **Wspólne funkcje bloków:** kończenie przyszłych bloków i ich odtwarzanie wychodzą z funkcji Nauki do wspólnych, działających na liście bloków. Migawka obejmuje teraz **powiązania z kursem i z projektem**, więc „Cofnij” w jednym module nie gubi drugiego, a nowa seria kursu przejmuje projekt starej. Przy odtwarzaniu zadania projektu wygrywa jego obecny stan, a powiązanie ze skasowanym zadaniem jest pomijane. Dotychczasowe testy pgTAP Nauki zostają bez zmian; dochodzą testy powiązań w obie strony.
 
 ## Przejęcie dotychczasowych projektów
 
-1. Tak jak w Nauce: raz, przy pierwszym wejściu do aplikacji, pod blokadą, każda wartość czyszczona osobno, błąd nie blokuje aplikacji i próba się powtarza. `source_row_id` pilnuje, żeby nic nie weszło dwa razy.
+1. Tak jak w Nauce: raz, przy pierwszym wejściu do aplikacji, pod blokadą, każda wartość czyszczona osobno (nazwa dłuższa niż limit zostaje cała, skraca się tylko tytuł bloku), błąd nie blokuje aplikacji i próba się powtarza. `source_row_id` pilnuje, żeby nic nie weszło dwa razy.
 2. Statusy: „W toku” → W toku, „Do zrobienia” → Planowany, „Wstrzymane” → Wstrzymany, „Zrobione” → Zrobiony. Nieznany status → Planowany. Zmienioną nazwę kolumny statusu i obszaru rozpoznajemy po jedynej kolumnie tego typu.
-3. **Obszary:** na start Studia, Własne, Klient, Praca, a do tego każda inna opcja użyta w starej tabeli (nazwa skrócona do 30 znaków, powtórzenia scalone). Brak obszaru → „Własne”.
+3. **Obszary:** na start Studia, Własne, Klient, Praca, a do tego każda inna opcja użyta w starej tabeli (nazwa skrócona do 30 znaków, powtórzenia scalone, „Wszystkie” zmienione na „Wszystkie (obszar)”). Brak obszaru → „Własne”.
 4. Termin i repo przechodzą bez zmian; repo, które nie pasuje do walidacji okna, zostaje zapisane i nie blokuje późniejszej edycji innych pól.
-5. Projekt „W toku” dostaje `resumed_on` = dzień przejęcia, więc przez tydzień jest „Za wcześnie”, a nie od razu „Zagrożony”. Zrobione nie mają daty oddania, więc nie wchodzą do „Oddane w roku”.
+5. Projekt „W toku” dostaje `resumed_on` = dzień przejęcia, więc po dopisaniu zadań jest przez tydzień „Za wcześnie”, a nie od razu „Zagrożony”; do tego czasu ma „—”. Zrobione nie mają daty oddania, więc nie wchodzą do „Oddane w roku”.
 6. **Kosz:** usunięte wiersze przechodzą jako usunięte, z tą samą datą. Gdy w Koszu leży cała strona Projektów, jej wiersze trafiają tam pojedynczo.
 7. Kod przestaje pokazywać starą stronę w pasku, katalogu, Ctrl K i Koszu; jej adres prowadzi do `/projekty`. Onboarding jej nie zakłada, a zaległe „Projects” w kolejce jest pomijane.
 
@@ -67,38 +67,55 @@ Tylko dokłada; stary kod działa po niej bez zmian. Tabele mają `user_id`, RLS
 
 ### Projekt i zadania
 
-6. Start, termin i kamienie są opcjonalne w obu oknach. Bez dat projekt nie ma osi ani wykresu spalania; w ich miejscu jest krótki tekst i „Edytuj”. Zadania bez kamienia mają w liście grupę „Bez kamienia”.
+6. Start, termin i kamienie są opcjonalne w obu oknach. „Zacznij teraz” przy starcie w przyszłości przestawia start na dziś. Bez dat projekt nie ma osi ani wykresu spalania; w ich miejscu jest krótki tekst i „Edytuj”. Zadania bez kamienia mają w liście grupę „Bez kamienia”.
 7. W „Dodaj projekt” kamień ma tylko koniec; początek to dzień po poprzednim albo start projektu. W „Edytuj” są obie daty.
 8. Kamień z zadaniami w Koszu traci je przy usunięciu: po przywróceniu zadanie jest bez kamienia.
 9. Szybkie dodanie Enterem wpisuje zadanie do wybranego filtrem kamienia, inaczej do bieżącego.
 10. Każde wejście w „W toku” (nowy projekt, „Zacznij teraz”, „Wznów”, „Przywróć”, przeciągnięcie, edycja) ustawia `resumed_on` na dziś.
 11. Stan zmienia się tylko ręcznie. Dzień startu nie zaczyna projektu sam.
-12. Dziennik zapisuje zdarzenia z makiety; karta pokazuje 6 ostatnich i liczbę wszystkich. „Cofnij” usuwa wpisy cofniętej zmiany.
+12. Dzień zrobienia i wpisy dziennika liczą się w strefie z profilu, także przy odhaczaniu w Kalendarzu; zła strefa nie blokuje odhaczenia.
+13. Dziennik zapisuje zdarzenia z makiety; karta pokazuje 6 ostatnich i liczbę wszystkich. „Cofnij” usuwa wpisy cofniętej zmiany.
+
+### Obszary
+
+14. Licznik i pytanie „dokąd przenieść” widzą tylko żywe projekty. Projekty z Kosza przechodzą po cichu razem z nimi, a przy obszarze bez żywych projektów do „Własne” (gdy go nie ma: do pierwszego). „Cofnij” oddaje wszystko. Nazwa „Wszystkie” jest zajęta.
 
 ### Bloki
 
-13. **Czas projektu** = zrobione i częściowo zrobione wystąpienia przypiętych bloków, pełną długością, jak „Czas w blokach” na Dziś i czas nauki. Zaplanowane są osobno. Czas ze wszystkich bloków projektu, także po jego zakończeniu.
-14. Plan godzin z wcześniejszych tygodni to ten, który wtedy obowiązywał.
-15. **Stały blok** to jedna seria w kategorii „Projekty” (istniejąca o tej nazwie, najpierw widoczna; ukryta zostaje odkryta; inaczej nowa), z nazwą projektu, do terminu projektu. Zmiana dni, godziny, planu albo terminu kończy starą serię i zakłada nową tylko wtedy, gdy coś się w niej naprawdę zmienia. Zmiana nazwy projektu zmienia tytuły bloków, które wciąż mają starą.
-16. **„Przyszłe bloki”** mają tę samą definicję co w Nauce: jeszcze się nie zaczęły i nie mają decyzji. Minione, trwające i rozliczone zostają.
-17. **Wstrzymanie, zakończenie, usunięcie:** przyszłe bloki `project` znikają bez pytania; o `calendar` pyta okno. Blok `project`, na którego liście są zadania spoza projektu, liczy się jak `calendar`. Przy usunięciu projektu zostawione bloki tracą przypięcie dopiero po trwałym usunięciu z Kosza, a Kalendarz od razu pokazuje je jako „Bez projektu”. Dzięki temu „Cofnij” i przywrócenie z Kosza oddają powiązania.
-18. Wznowienie zakłada stały blok od najbliższego dnia. Przywrócenie zakończonego i przywrócenie z Kosza nie odtwarzają bloków.
-19. **Blok zadania:** jednorazowy, z nazwą projektu, z zadaniem na liście. Zapis okna zmienia przyszły blok zadania, a nie dokłada drugiego. Wyłączenie przełącznika usuwa go, chyba że ma inne zadania; wtedy znika tylko to zadanie z listy.
-20. **Wspólne odhaczanie** robi wyzwalacz w bazie, w obie strony, więc działa z każdego miejsca. Odznaczenie daje „Do zrobienia”. Zmiana nazwy też idzie w obie strony. Usunięcie zadania z bloku albo całego bloku w Kalendarzu nie usuwa zadania z projektu. Odhaczenie w Kalendarzu dopisuje zdarzenie do dziennika.
-21. **„Wymaga uwagi”** proponuje wolne 2 h, po jednym dziennie, od jutra do terminu, na podstawie prawdziwego Kalendarza i treningów. Każdy blok dostaje kolejne otwarte zadanie bez bloku, według terminu. Najwyżej 14 bloków naraz. Po terminie albo bez wolnych miejsc karta zamiast przycisku mówi, że trzeba przesunąć termin.
+15. **Czas projektu** = zrobione i częściowo zrobione wystąpienia przypiętych bloków, pełną długością, jak „Czas w blokach” na Dziś i czas nauki. Zaplanowane są osobno. Liczą się też po zakończeniu projektu.
+16. Plan godzin z wcześniejszych tygodni to ten, który wtedy obowiązywał.
+17. **Kategoria:** wszystkie bloki dodane z projektu trafiają do „Projekty” (istniejąca o tej nazwie, najpierw widoczna; ukryta zostaje odkryta; inaczej nowa).
+18. **Stały blok** (`series`) ma nazwę projektu i trwa do terminu. Istnieje tylko przy „W toku”; w innych stanach projekt pamięta dni i godzinę. **Okno edycji przy „W toku” pokazuje to, co naprawdę jest w Kalendarzu,** razem ze zmianami zrobionymi tam; seria usunięta w Kalendarzu to wyłączony przełącznik.
+19. **Zmiana stałego bloku nie kasuje Twoich zadań:**
+    - sam termin tylko wydłuża albo skraca serię; znikają wystąpienia po nowym terminie;
+    - zmiana dni, godziny albo długości działa od najbliższego wystąpienia; zadania z dni, które zostają w serii, przechodzą do nowej;
+    - gdy przepadłyby zadania spoza projektu, okno najpierw o tym mówi i czeka na potwierdzenie. Zadania projektu tracą wtedy tylko blok.
+20. Zmiana nazwy projektu zmienia tytuły bloków, które wciąż mają starą.
+21. **„Przyszłe bloki”** mają tę samą definicję co w Nauce: jeszcze się nie zaczęły i nie mają decyzji. Minione, trwające i rozliczone zostają.
+22. **Wyjście z „W toku”, zakończenie i usunięcie** (także zmiana na „Planowany”): przyszłe bloki `series` i `project` znikają bez pytania; o `calendar` pyta okno. Przyszłe wystąpienie `series` albo `project`, na którego liście są zadania spoza projektu, liczy się jak `calendar`: zostaje samo to wystąpienie, a reszta serii znika.
+23. **Pamięć stałego bloku:** wstrzymanie i powrót do „Planowany” zapamiętują termin z żywej serii. Zakończenie go czyści. Wejście w „W toku” zakłada serię od najbliższego dnia i omija dni, w których zostało wystąpienie starej. Gdy termin projektu już minął, serii nie ma, a komunikat o tym mówi.
+24. Przy usunięciu projektu zostawione bloki Kalendarz od razu pokazuje jako „Bez projektu”, ale powiązanie znika dopiero z trwałym usunięciem. Dzięki temu „Cofnij” i przywrócenie z Kosza je oddają. Przywrócenie z Kosza i przywrócenie zakończonego nie odtwarzają usuniętych bloków.
+25. **Blok zadania:** jednorazowy `project`, z nazwą projektu, z zadaniem na liście. „Blok zadania” to najbliższe przyszłe wystąpienie, które ma je na liście.
+    - Gdy to jednorazowy blok `project` tylko z tym zadaniem, okno zadania zmienia jego termin albo go usuwa.
+    - Gdy to inny blok (seria, blok z Kalendarza, blok z innymi zadaniami), wyłączenie zdejmuje z niego samo zadanie, a nowy termin przenosi je do nowego bloku. Cudzego bloku okno nigdy nie usuwa.
+    - Zadanie może być też na liście minionych bloków; zostaje tam.
+26. **Wspólne odhaczanie** robi wyzwalacz w bazie, w obie strony i na wszystkich blokach z tym zadaniem, więc działa z każdego miejsca. Odznaczenie daje „Do zrobienia”. Zmiana nazwy też idzie w obie strony. Usunięcie zadania z bloku albo całego bloku w Kalendarzu nie usuwa zadania z projektu. Odhaczenie w Kalendarzu dopisuje jedno zdarzenie do dziennika.
+27. **Usunięcie zadania projektu:** jego przyszły jednorazowy blok `project` bez innych zadań znika, inne tracą tylko to zadanie. Minione bloki zostają i liczą czas (makieta usuwa też minione, ale to kłóci się z notatką „minione zawsze zostają”). „Cofnij” oddaje blok, przywrócenie z Kosza nie.
+28. **„Wymaga uwagi”** proponuje wolne 2 h, po jednym dziennie, od jutra do terminu, na podstawie prawdziwego Kalendarza i treningów. Każdy blok dostaje kolejne otwarte zadanie bez bloku, według terminu. Najwyżej 14 bloków naraz. Gdy wszystkie otwarte zadania mają już bloki, karta pokazuje „N bloków w Kalendarzu”. Po terminie albo bez wolnych miejsc mówi, że trzeba przesunąć termin.
 
-### Okno bloku w Kalendarzu i na Dziś
+### Okno bloku i przenoszenie na Dziś
 
-22. Lista zawiera projekty w toku i planowane oraz ten, który blok już ma. Nowe przypięcie to `calendar`; zmiana innych pól nie rusza pochodzenia.
-23. Blok cykliczny: „To i następne” i „Wszystkie wystąpienia” działają, „Tylko to” jest niedostępne, gdy zmienia się projekt. Tak samo jest dziś z kategorią.
-24. „Zaplanuj blok” prowadzi do `/kalendarz?projekt=<id>`: okno otwiera się wypełnione, a blok ma pochodzenie `project`.
-25. Blok kursu może mieć też projekt. Liczy się wtedy w obu miejscach.
+29. Lista zawiera projekty w toku i planowane oraz ten, który blok już ma. Nowe przypięcie to `calendar`; zmiana innych pól nie rusza pochodzenia.
+30. Blok cykliczny: „To i następne” i „Wszystkie wystąpienia” działają, „Tylko to” jest niedostępne, gdy zmienia się projekt. Tak samo jest dziś z kategorią.
+31. „Zaplanuj blok” prowadzi do `/kalendarz?projekt=<id>`: okno otwiera się wypełnione, a blok ma pochodzenie `project`.
+32. Blok kursu może mieć też projekt. Liczy się wtedy w obu miejscach.
+33. **Dziś zachowuje powiązania:** przeniesienie reszty bloku i „Z szablonu dnia” kopiują projekt (z szablonu jako `calendar`, reszta z pochodzeniem oryginału, ale nigdy `series`, tylko `project`). Zadanie projektu przeniesione do bloku bez projektu przypina go jako `calendar`; blok, który ma inny projekt, zostaje przy swoim. „Cofnij” po usunięciu niezrobionych zadań oddaje je z powiązaniem.
 
 ### Zapis i „Cofnij”
 
-26. Zmiana projektu z kamieniami, zadaniami, blokami i dziennikiem to jedna funkcja SQL: całość albo nic. Karta otwarta przed zmianą w innym oknie nie nadpisuje nowszych danych.
-27. „Cofnij” przywraca dokładny stan sprzed zmiany, razem z blokami, ich zadaniami, wyjątkami i decyzjami. Działa, dopóki nie zmieniono tego samego projektu albo zadania.
-28. Projekty i zadania usuwamy miękko. Zadanie usunięte osobno jest w Koszu osobno; usunięte razem z projektem wraca razem z nim.
+34. Zmiana projektu z kamieniami, zadaniami, blokami i dziennikiem to jedna funkcja SQL: całość albo nic. Okno projektu otwarte przed zmianą w innym oknie nie nadpisuje nowszych danych. Odhaczenie zadania na Dziś nie odrzuca otwartego okna projektu.
+35. „Cofnij” przywraca dokładny stan sprzed zmiany, razem z blokami, ich zadaniami, wyjątkami, decyzjami i powiązaniami. Działa, dopóki nie zmieniono tego projektu ani żadnego z zadań, których dotyczy; inaczej mówi, że dane są nowsze.
+36. Projekty i zadania usuwamy miękko. Zadanie usunięte osobno jest w Koszu osobno, ale nie widać go tam, dopóki w Koszu jest jego projekt. Usunięte razem z projektem wraca razem z nim.
 
 ## Zachowania, których makieta nie rozstrzyga (decyzje Claude)
 
@@ -118,8 +135,12 @@ Tylko dokłada; stary kod działa po niej bez zmian. Tabele mają `user_id`, RLS
 14. **Cała szerokość okna** mimo `max-width` w makiecie. Koszt: jedna klasa.
 15. **Zaznaczony przycisk wyboru w Nauce** zostaje czarny po najechaniu, bo tak zmieniła się makieta Nauki z 13.12. Koszt: jedna klasa.
 
+16. **Usunięcie zadania** zostawia jego minione bloki i ich czas (reguła 27); makieta je kasuje. Koszt: jeden warunek.
+17. **Zmiana dni albo godziny stałego bloku ostrzega**, gdy przepadłyby Twoje własne zadania wpisane do tych bloków. Makieta o tym nie mówi. Koszt: jedno okno.
+
 ## Pułapki w obecnym kodzie
 
+- Trzy ścieżki na Dziś (`status-actions.ts`: reszta bloku, szablon dnia, usunięcie niezrobionych z „Cofnij”) wstawiają bloki i zadania własnym zapisem, bez nowych powiązań.
 - `changeOccurrence` zmienia blok osobnymi zapisami. Projekt musi wejść tak, żeby błąd nie zostawił bloku bez zmiany, a z przypięciem.
 - Zmiana serii kasuje zadania z dni spoza serii. Zadanie projektu traci wtedy tylko blok.
 - Toasty Kalendarza i Dziś cofają zmiany bloku własną drogą; muszą oddać też projekt i jego pochodzenie.
@@ -135,7 +156,7 @@ Z makiet: wejście paneli, rosnące paski, słupki i oś, przeliczanie liczb, �
 ## Testy i sprawdzenie
 
 - **Logika:** kondycja (wszystkie oceny i ich kolejność, granice 7 i 14 dni, dziś dolicza, ale nie obniża), prognoza, tydzień od poniedziałku i od niedzieli, historia planu, spalanie, długość i podpowiedź bloków, wolne terminy, początki kamieni, przejęcie (zmienione kolumny, nieznany status, własne obszary, Kosz, śmieciowe wartości).
-- **pgTAP:** RLS i cudze powiązania, przejęcie dwa razy, odhaczanie w obie strony bez pętli, zakończenie z dwoma wariantami zadań i dwoma wariantami bloków, blok z obcym zadaniem, wstrzymanie i wznowienie, „Cofnij” każdej z tych zmian, podział serii, usunięcie obszaru z projektami, limit stron, Kosz, brak dostępu dla `anon`; niezmienione testy Nauki.
+- **pgTAP:** RLS i cudze powiązania, przejęcie dwa razy, odhaczanie w obie strony bez pętli, zakończenie z dwoma wariantami zadań i dwoma wariantami bloków, blok z obcym zadaniem, wstrzymanie i wznowienie (także po terminie), zmiana terminu i dni stałego bloku z zadaniami w przyszłych wystąpieniach, „Cofnij” każdej z tych zmian i odmowa po nowszej zmianie, blok z kursem i projektem naraz, podział serii, usunięcie konta, usunięcie obszaru z projektami, limit stron, Kosz, brak dostępu dla `anon`; niezmienione testy Nauki.
 - **Ekrany:** kilka testów zachowania („Cofnij”, walidacja okien, pytanie przy zakończeniu, pole „Projekt” w bloku).
 - **e2e:** projekt z kamieniami i zadaniami, zadanie z blokiem odhaczone na Dziś widoczne w projekcie; blok z Kalendarza przypięty i zrobiony podnosi czas; zakończenie z otwartymi zadaniami i „Cofnij”; stara tabela widoczna w Projektach.
 - **Wygląd:** zrzuty 1440 i 1920 px obok 11 makiet, `CMBlockProject` i dymku bloku, na tymczasowej stronie `src/app/dev/…`, usuwanej przed commitem.
