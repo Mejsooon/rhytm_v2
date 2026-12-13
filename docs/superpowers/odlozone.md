@@ -581,3 +581,4 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - Edycja książki w chwili, gdy jej gatunek jest usunięty, zapisuje „Bez gatunku”; „Cofnij” usunięcia gatunku już jej nie przypisze.
 - W logu serwera w CI powtarza się błąd `loadBlockInsight: cookies was called outside a request scope`. Był już na `main` przed tą gałęzią.
 - `e2e/pages.spec.ts:86` przeszedł w CI dopiero przy ponowieniu.
+- Test Pieniędzy „włączenie odnowień w kalendarzu włącza też pole ukryte dawnym menu” (`src/features/money/subs-view.test.tsx:189`) czasem pada w pełnym przebiegu: sprawdza przełącznik od razu, a ten wraca chwilę później. Wystarczy `waitFor`, jak w teście obok.
