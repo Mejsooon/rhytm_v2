@@ -582,3 +582,26 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - W logu serwera w CI powtarza się błąd `loadBlockInsight: cookies was called outside a request scope`. Był już na `main` przed tą gałęzią.
 - `e2e/pages.spec.ts:86` przeszedł w CI dopiero przy ponowieniu.
 - Test Pieniędzy „włączenie odnowień w kalendarzu włącza też pole ukryte dawnym menu” (`src/features/money/subs-view.test.tsx:189`) czasem pada w pełnym przebiegu: sprawdza przełącznik od razu, a ten wraca chwilę później. Wystarczy `waitFor`, jak w teście obok.
+
+## Projekty (13.12, `feat/projekty-data-design`)
+
+Stałe bloki (rzadkie, nic nie ginie bez ostrzeżenia, chyba że napisano inaczej):
+- Seria podzielona w Kalendarzu („To i następne”) ma dwa odcinki, a aplikacja zna jeden. Skrócenie terminu obetnie tylko późniejszy, a przy zmianie dni zadania projektu z pierwszego odcinka tracą blok bez komunikatu.
+- Termin skrócony, gdy któreś z dalszych wystąpień było rozliczone z góry: dni między nowym terminem a tym wystąpieniem zostają odwołane, a późniejsze przedłużenie terminu nie wydłuża serii.
+- Pytanie o bloki przy zakończeniu nie widzi przypiętej serii z Kalendarza, która zaczyna się za ponad 28 dni. Seria wtedy zostaje.
+- Po wstrzymaniu z zostawionym wystąpieniem i wznowieniu, gdy nową serię usunięto w Kalendarzu, okno edycji pokaże to jedno wystąpienie jako włączony stały blok.
+- „Cofnij” zmiany dni albo godziny kasuje zadania dopisane w międzyczasie do nowej serii. W Nauce jest tak samo.
+- Dziennik nie ma wpisu o stałych blokach, gdy seria wraca po przedłużeniu minionego terminu albo gdy zabrakło na nią miejsca.
+- „Termin wolny” może być na wyrost, gdy projekt zaczyna się za ponad 60 dni.
+
+Reszta:
+- Kalendarz: gdy zapis bloku się uda, a padnie poprawka jego zadań albo wyjątków, „Spróbuj ponownie” może przesunąć serię drugi raz. Istniało przed tą gałęzią.
+- Wersję zadania sprawdza akcja, nie baza: zmiana z drugiej karty w ułamku sekundy między odczytem a zapisem może zostać nadpisana.
+- Po cofnięciu odznaczenia zadania `tasks.done_at` to południe UTC dnia zrobienia. Aplikacja czyta dziś tylko `done`.
+- „Przywróć” projektu i zadania w Koszu nie ma „Cofnij” (książki i kursy mają).
+- Push o odnowieniu (SQL) czyta też ukryte dawne strony Projektów i Książek, jeśli ktoś dodał w nich kolumnę „Data odnowienia”.
+- Podpisy na osi kamieni nachodzą na siebie, gdy kilka kamieni zaczyna się tego samego dnia. Kamienie wpisane nie po kolei nie są sortowane.
+- Tablica zadań: po nieudanym zapisie karta wraca, ale fokus ginie.
+- Nieznane id w `/kalendarz?projekt=` zostaje w adresie.
+- `stronami` (odczyt po 1000 wierszy) leży w `learn/load-learn.ts`, a używają go też Projekty.
+- Niestabilne e2e, które przechodzą przy ponowieniu: `pages.spec.ts` (trzy testy) i `shell.spec.ts:78`.
