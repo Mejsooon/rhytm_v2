@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
-import { loadCalendar, minutesNow, type CalendarProfile } from "@/features/calendar/load-calendar";
+import { loadCalendar, minutesNow, type CalendarData, type CalendarProfile } from "@/features/calendar/load-calendar";
 import { expandOccurrences, minutyZStartu, type BlockRow, type Recurrence } from "@/features/calendar/occurrences";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { mapHabits } from "@/features/habits/load-habits";
@@ -136,6 +136,55 @@ export async function loadLearnCount(supabase: SupabaseClient<Database>, userId:
   }, 0);
 }
 
+// Zrobione bloki kursów, a bez powiązania tylko te z kategorii „Kursy”; pełną długością, jak „Czas w blokach” na Dziś
+export function doneStudyBlocks(
+  kalendarz: Pick<CalendarData, "blocks" | "exceptions" | "tasks" | "statuses" | "statusSince">,
+  powiazania: { block_id: string; course_id: string }[],
+  kategoria: string | null,
+  od: IsoDate,
+  today: IsoDate,
+  nowMin: number,
+): { courseId: string | null; date: IsoDate; minutes: number }[] {
+  const kursBloku = new Map(powiazania.map((x) => [x.block_id, x.course_id]));
+  return buildTodayBlocks({
+    occurrences: expandOccurrences(kalendarz.blocks, kalendarz.exceptions, od, today),
+    tasks: kalendarz.tasks,
+    statuses: kalendarz.statuses,
+    today,
+    nowMin,
+    since: kalendarz.statusSince,
+  })
+    .filter((b) => b.status === "done" || b.status === "partial")
+    .filter((b) => kursBloku.has(b.blockId) || (kategoria !== null && b.categoryId === kategoria))
+    .map((b) => ({ courseId: kursBloku.get(b.blockId) ?? null, date: b.day, minutes: b.durationMin }));
+}
+
+type Tabele = Database["public"]["Tables"];
+// zKalendarza z loadCoursePlans; liczy się tylko kurs W trakcie, inne mają termin czekający na start
+export function courseFromRow(
+  k: Omit<Tabele["learn_courses"]["Row"], "user_id" | "created_at" | "deleted_at"> & {
+    learn_terms: Pick<Tabele["learn_terms"]["Row"], "id" | "name" | "date" | "start_min" | "done_at">[];
+  },
+  zKalendarza: Pick<Course, "plan" | "nextBlock"> | undefined,
+): Course {
+  return {
+    id: k.id,
+    title: k.title,
+    platform: k.platform as Course["platform"],
+    lessons: k.lessons,
+    done: k.done,
+    lessonMin: k.lesson_min,
+    due: k.due,
+    status: k.status as Course["status"],
+    finishedOn: k.finished_on,
+    plan: k.status === "active" ? (zKalendarza?.plan ?? null) : (k.block_plan as BlockPlan | null),
+    nextBlock: zKalendarza?.nextBlock ?? null,
+    terms: k.learn_terms.map((t) => ({ id: t.id, courseId: k.id, name: t.name, date: t.date, startMin: t.start_min, done: t.done_at !== null })),
+    // Surowy tekst z bazy: save_learn_course porównuje mikrosekundy, a Date by je uciął
+    updatedAt: k.updated_at,
+  };
+}
+
 // Błąd odczytu rzuca, zamiast pokazać puste półki
 export async function loadLearn(supabase: SupabaseClient<Database>, userId: string): Promise<LearnData> {
   if (!(await ensureLearn())) throw new Error("Nauka nie jest założona");
@@ -219,21 +268,6 @@ export async function loadLearn(supabase: SupabaseClient<Database>, userId: stri
     if (wynik.error) throw new Error(wynik.error.message);
   }
 
-  // Zrobione bloki kursów, a bez powiązania tylko te z kategorii „Kursy”; pełną długością, jak „Czas w blokach” na Dziś
-  const kursBloku = new Map(powiazania.map((x) => [x.block_id, x.course_id]));
-  const kategoria = ustawienia.data?.category_id ?? null;
-  const blocks = buildTodayBlocks({
-    occurrences: expandOccurrences(kalendarz.blocks, kalendarz.exceptions, od, today),
-    tasks: kalendarz.tasks,
-    statuses: kalendarz.statuses,
-    today,
-    nowMin,
-    since: kalendarz.statusSince,
-  })
-    .filter((b) => b.status === "done" || b.status === "partial")
-    .filter((b) => kursBloku.has(b.blockId) || (kategoria !== null && b.categoryId === kategoria))
-    .map((b) => ({ courseId: kursBloku.get(b.blockId) ?? null, date: b.day, minutes: b.durationMin }));
-
   const czytania = nawyki.data ?? [];
   const lekcje = new Map<IsoDate, number>();
   for (const l of dziennik) lekcje.set(l.date, (lekcje.get(l.date) ?? 0) + 1);
@@ -263,29 +297,11 @@ export async function loadLearn(supabase: SupabaseClient<Database>, userId: stri
       createdAt: k.created_at,
     })),
     genres,
-    courses: (kursy.data ?? []).map((k) => {
-      const zKalendarza = plany.get(k.id);
-      return {
-        id: k.id,
-        title: k.title,
-        platform: k.platform as Course["platform"],
-        lessons: k.lessons,
-        done: k.done,
-        lessonMin: k.lesson_min,
-        due: k.due,
-        status: k.status as Course["status"],
-        finishedOn: k.finished_on,
-        plan: k.status === "active" ? (zKalendarza?.plan ?? null) : (k.block_plan as BlockPlan | null),
-        nextBlock: zKalendarza?.nextBlock ?? null,
-        terms: k.learn_terms.map((t) => ({ id: t.id, courseId: k.id, name: t.name, date: t.date, startMin: t.start_min, done: t.done_at !== null })),
-        // Surowy tekst z bazy: save_learn_course porównuje mikrosekundy, a Date by je uciął
-        updatedAt: k.updated_at,
-      };
-    }),
+    courses: (kursy.data ?? []).map((k) => courseFromRow(k, plany.get(k.id))),
     week: studyWeek({
       today,
       log: dziennik.map((l) => ({ courseId: l.course_id, date: l.date, minutes: l.minutes })),
-      blocks,
+      blocks: doneStudyBlocks(kalendarz, powiazania, ustawienia.data?.category_id ?? null, od, today, nowMin),
       reading: czytania.flatMap((h) => [
         // Odhaczenie sprzed zapisywania minut liczy się jako bieżący cel
         ...h.habit_checks.map((c) => ({ date: c.date, minutes: Number(c.minutes ?? h.goal_qty ?? 0) })),
