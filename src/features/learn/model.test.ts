@@ -237,6 +237,11 @@ describe("odczyt kursów", () => {
     expect(JSON.stringify(r)).not.toContain("przesuwa");
   });
 
+  it("„Następna lekcja” idzie za wybranym kursem, a po jego ukończeniu wraca do pierwszego aktywnego", () => {
+    expect(karty(coursesReadout(learnData(), "py"))[1]).toBe("Następna lekcja: Słowniki i zbiory | pt. 19:00 | lekcja 42 z 64 · 20 min");
+    expect(karty(coursesReadout(learnData(), "lin"))[1]).toContain("Burp Suite");
+  });
+
   it("pusty moduł: bez NaN, „—” zamiast liczb, których nie ma", () => {
     const r = coursesReadout(pusty);
     expect(karty(r)).toEqual([

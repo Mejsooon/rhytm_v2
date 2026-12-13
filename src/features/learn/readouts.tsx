@@ -13,6 +13,8 @@ export function LearnReadouts({ items, label }: { items: Readout[]; label: strin
           k: r.k,
           v: r.v,
           u: r.u,
+          nazwa: r.nazwa,
+          czas: /^\d+:\d\d$/.test(r.v),
           bar: r.bar ?? undefined,
           note: r.d,
           noteTone: r.tone === "dn" ? "down" : (r.tone ?? undefined),

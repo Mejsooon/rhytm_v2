@@ -3,8 +3,10 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { normalizeSeriesStart } from "@/features/calendar/series-start";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
+import { DNI_SKROT } from "@/features/calendar/pl";
 import type { Busy } from "@/features/today/slots-model";
-import type { BlockPlan, Course, Platform } from "./model";
+import { formatClockTime } from "@/lib/time/timezones";
+import type { BlockPlan, Course, LearnData, Platform } from "./model";
 
 // Dziennik lekcji, numery od 1. map: stary numer → nowy, null = wpis zostaje bez lekcji (czas się nie zmienia)
 export type LogOp = { op: "add"; from: number; to: number } | { op: "cut"; above: number } | { op: "map"; map: Record<string, number | null> } | null;
@@ -140,4 +142,10 @@ export function suggestPlan(busy: BusySlot[], today: IsoDate): BlockPlan {
 // Pierwszy dzień bloków; dziś tylko, gdy godzina jest jeszcze przed nami
 export function firstPlanDay(plan: BlockPlan, today: IsoDate, nowMin: number): IsoDate {
   return normalizeSeriesStart(plan.startMin > nowMin ? today : addDays(today, 1), { freq: "custom", byWeekday: plan.days });
+}
+
+// „wt i cz, 19:00” (blT z makiety)
+export function planLabel(plan: BlockPlan, clock: LearnData["clock"]): string {
+  const dni = [...plan.days].sort((a, b) => a - b).map((d) => DNI_SKROT[d]);
+  return `${[dni.slice(0, -1).join(", "), dni.at(-1)].filter(Boolean).join(" i ")}, ${formatClockTime(Math.floor(plan.startMin / 60), plan.startMin % 60, clock)}`;
 }

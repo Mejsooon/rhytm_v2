@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanLessons, courseChange, firstPlanDay, lessonName, planHits, suggestPlan, type BusySlot } from "./course-model";
+import { cleanLessons, courseChange, firstPlanDay, lessonName, planHits, planLabel, suggestPlan, type BusySlot } from "./course-model";
 import type { BlockPlan } from "./model";
 import { DZIS, kurs } from "./test-data";
 
@@ -228,4 +228,9 @@ describe("termin bloków", () => {
     expect(firstPlanDay(PLAN, DZIS, 1140)).toBe("2026-11-19");
     expect(firstPlanDay({ ...PLAN, days: [2] }, DZIS, 1200)).toBe(WT);
   });
+});
+
+it("planLabel: dni po kolei i godzina z zegara", () => {
+  expect(planLabel({ days: [5, 2, 4], startMin: 1140, durationMin: 45 }, "24")).toBe("wt, cz i pt, 19:00");
+  expect(planLabel({ days: [3], startMin: 1200, durationMin: 45 }, "12")).toBe("śr, 8:00 PM");
 });

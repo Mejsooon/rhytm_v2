@@ -62,6 +62,7 @@ export type Course = {
   terms: Term[];
   updatedAt: string;
 };
+export const COURSE_STATUS: Record<Course["status"], string> = { active: "W trakcie", plan: "Planowane", fin: "Ukończone" };
 export type StudyDay = { date: IsoDate; courses: number; reading: number };
 export type LearnData = {
   today: IsoDate;
@@ -84,6 +85,8 @@ export type Readout = {
   k: string;
   v: string;
   u: string;
+  // v to nazwa, nie liczba
+  nazwa?: true;
   bar: number | null;
   d: string;
   tone: "up" | "dn" | null;
@@ -319,8 +322,21 @@ export function booksReadout(d: LearnData): Readout[] {
   ];
 }
 
-// Sześć liczb ekranu kursów (CMLearnCourses, tablica ro). „Następna lekcja” dotyczy pierwszego kursu W trakcie.
-export function coursesReadout(d: LearnData): Readout[] {
+// „środa 20:00”, krótko „śr. 20:00”. Od siódmego dnia sam dzień tygodnia znaczyłby najbliższy, więc jest data
+export function blockLabel(b: { date: IsoDate; startMin: number }, d: Pick<LearnData, "today" | "clock">, krotko = false): string {
+  const godzina = formatClockTime(Math.floor(b.startMin / 60), b.startMin % 60, d.clock);
+  if (dniDo(b.date, d.today) >= 7) return `${dzienMies(b.date)}, ${godzina}`;
+  return `${krotko ? `${DNI_SKROT[weekdayOf(b.date)]}.` : DNI_PELNE[weekdayOf(b.date)].toLowerCase()} ${godzina}`;
+}
+
+// Kurs w „Kontynuuj naukę”: ostatnio wybrany, a gdy nie jest już w trakcie, pierwszy aktywny
+export function featuredCourse(courses: Course[], id?: string | null): Course | undefined {
+  const wTrakcie = courses.filter((c) => c.status === "active");
+  return wTrakcie.find((c) => c.id === id) ?? wTrakcie[0];
+}
+
+// Sześć liczb ekranu kursów (CMLearnCourses, tablica ro). „Następna lekcja” dotyczy kursu z „Kontynuuj naukę”.
+export function coursesReadout(d: LearnData, featuredId?: string | null): Readout[] {
   const wTrakcie = d.courses.filter((c) => c.status === "active");
   const plan = d.courses.filter((c) => c.status === "plan").length;
   const ukonczone = d.courses.filter((c) => c.status === "fin");
@@ -329,13 +345,11 @@ export function coursesReadout(d: LearnData): Readout[] {
   const godzina = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, d.clock);
 
   // Nazwa przed „ — ” idzie do wyniku, reszta do opisu
-  const kurs = wTrakcie.at(0);
+  const kurs = featuredCourse(d.courses, featuredId);
   const nazwa = kurs?.lessons[kurs.done];
   const [glowna, ...reszta] = kurs ? (nazwa || `Lekcja ${kurs.done + 1}`).split(" — ") : ["—"];
   const blok = kurs?.nextBlock;
-  // Od siódmego dnia sam dzień tygodnia znaczyłby najbliższy
-  const daleko = blok && dniDo(blok.date, d.today) >= 7 ? `${dzienMies(blok.date)}, ${godzina(blok.startMin)}` : null;
-  const kiedyBlok = blok ? (daleko ?? `${DNI_SKROT[weekdayOf(blok.date)]}. ${godzina(blok.startMin)}`) : "bez bloku";
+  const kiedyBlok = blok ? blockLabel(blok, d, true) : "bez bloku";
 
   const lekcje = suma(d.weekLessons.map((x) => x.n));
   const dlugosci = wTrakcie.map((c) => c.lessonMin);
@@ -383,13 +397,14 @@ export function coursesReadout(d: LearnData): Readout[] {
       k: "Następna lekcja",
       v: glowna,
       u: "",
+      nazwa: kurs && true,
       bar: null,
       d: kurs ? (reszta.length > 0 ? `${reszta.join(" — ")} · ${kiedyBlok}` : kiedyBlok) : "brak kursu w trakcie",
       tone: kurs ? "up" : null,
       sub: kurs ? `${nazwa ? `lekcja ${kurs.done + 1} ` : ""}z ${kurs.lessons.length} · ${kurs.lessonMin} min` : "",
       rows: blok
         ? [
-            { k: "Najbliższy blok", v: daleko ?? `${DNI_PELNE[weekdayOf(blok.date)].toLowerCase()} ${godzina(blok.startMin)}` },
+            { k: "Najbliższy blok", v: blockLabel(blok, d) },
             { k: "Kategoria", v: "Kursy" },
           ]
         : [],
