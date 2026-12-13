@@ -8,6 +8,15 @@ import { formatClockTime } from "@/lib/time/timezones";
 
 export const PLATFORMS = ["Udemy", "TryHackMe", "Coursera", "Cisco NetAcad", "YouTube", "Inna"] as const;
 export type Platform = (typeof PLATFORMS)[number];
+// PL z makiety CMLearnCourses: skrót i kolor kafelka kursu
+export const PLATFORM_ICON: Record<Platform, { short: string; color: string }> = {
+  Udemy: { short: "UD", color: "#a435f0" },
+  TryHackMe: { short: "TH", color: "#b91c1c" },
+  Coursera: { short: "CO", color: "#1d4ed8" },
+  "Cisco NetAcad": { short: "CC", color: "#0e7490" },
+  YouTube: { short: "YT", color: "#dc2626" },
+  Inna: { short: "KU", color: "#52525b" },
+};
 
 export type BookStatus = "now" | "want" | "read" | "drop";
 export type Book = {

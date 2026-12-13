@@ -296,6 +296,13 @@
   }
 }
 
+/* Paski postępu Nauki (CMLearnBooks): wypełnienie wjeżdża od zera do swojej wartości */
+@keyframes rh-fill {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
 /* Transakcja dopisana przed chwilą (CMMoney hl): bursztynowy błysk wiersza */
 @keyframes rh-hl {
   from {
