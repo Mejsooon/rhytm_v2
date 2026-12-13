@@ -530,10 +530,11 @@ test.describe("plan Free", () => {
 
   test("przywrócenie 6. strony z Kosza pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
-    // Pięć stron: katalog pozwala na jeden moduł danego rodzaju, więc trzy to zwykłe strony z szablonu Subskrypcji.
+    // Pięć stron: katalog pozwala na jeden moduł danego rodzaju, więc większość to zwykłe strony z szablonu Subskrypcji.
     // Systemowa strona Subskrypcji powstaje wcześniej, żeby żadna z nich nie została przejęta jako moduł.
     await utworzSubscriptions(page);
-    await zasiejStrone(userId, "projects", "s1");
+    // Nie „projects”: dawna strona Projektów nie liczy się do limitu
+    await zasiejStrone(userId, "websites", "s1");
     await zasiejStrone(userId, "websites", "s2");
     for (let nr = 3; nr <= 5; nr++) await zasiejStrone(userId, "subscriptions", `s${nr}`);
     // Szósta leży w Koszu: katalog ma tylko dwa rodzaje i oba już są, więc „+” limitu nie pokaże
