@@ -57,7 +57,7 @@ export function effectiveCategory(value: unknown, categories: Category[], defaul
 }
 
 // Odciski, które ma więcej niż jeden wpis
-function repeatedPrints(checks: Record<string, Check>): Set<string> {
+export function repeatedPrints(checks: Record<string, Check>): Set<string> {
   const raz = new Set<string>();
   const wiecej = new Set<string>();
   for (const c of Object.values(checks)) {

@@ -1,31 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpc, loadPage, getUser, from } = vi.hoisted(() => ({ rpc: vi.fn(), loadPage: vi.fn(), getUser: vi.fn(), from: vi.fn() }));
+const { rpc, getUser, from } = vi.hoisted(() => ({ rpc: vi.fn(), getUser: vi.fn(), from: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({ rpc, auth: { getUser }, from })) }));
-vi.mock("@/features/pages/load-page", () => ({ loadPage }));
 
 import { fakeTable } from "@/test-utils/fake-supabase";
-import { loadPasswords, loadPasswordsModule } from "./load-passwords";
-
-describe("loadPasswordsModule", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("woła ensure_passwords_page i wczytuje stronę o zwróconym id", async () => {
-    rpc.mockResolvedValue({ data: "id-strony", error: null });
-    loadPage.mockResolvedValue({ page: { id: "id-strony" } });
-    await expect(loadPasswordsModule()).resolves.toEqual({ page: { id: "id-strony" } });
-    expect(rpc).toHaveBeenCalledWith("ensure_passwords_page");
-    expect(loadPage).toHaveBeenCalledWith("id-strony");
-  });
-
-  it("błąd RPC albo brak id: null, bez wczytywania strony", async () => {
-    rpc.mockResolvedValue({ data: null, error: { message: "x" } });
-    await expect(loadPasswordsModule()).resolves.toBeNull();
-    rpc.mockResolvedValue({ data: null, error: null });
-    await expect(loadPasswordsModule()).resolves.toBeNull();
-    expect(loadPage).not.toHaveBeenCalled();
-  });
-});
+import { loadPasswords } from "./load-passwords";
 
 const SEKRET = { v: 1, g: 1, iv: "AAAAAAAAAAAAAAAA", ct: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" };
 const F = { service: "f1", login: "f2", password: "f3", url: "f4", category: "f5", note: "f6", changed: "f7", tfa: "f8" };

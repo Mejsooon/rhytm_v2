@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import type { HabitReadout } from "./overview-model";
 
 // Ta sama karta służy Pieniądzom: opisy są tam opcjonalne, a kolor linijki pod wynikiem podaje noteTone
-type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip"> & {
+export type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip"> & {
   // v to nazwa, nie liczba; wielkość zależy od szerokości karty, więc karta musi być kontenerem (MoneyReadouts)
   nazwa?: boolean;
   // v to „3:20”, a zmiana ma się przeliczyć
@@ -20,10 +20,15 @@ type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip"> & {
   note?: string;
   // końcówka linijki, która się nie ucina
   noteEnd?: string;
-  noteTone?: "up" | "down";
+  noteTone?: "up" | "down" | "warn";
+  // Pasek w kolorze linijki pod wynikiem zamiast zielonego
+  barTone?: boolean;
   sub?: string;
   tri?: Readout["tri"];
   tip: { rows: { k: string; v: string }[]; note?: string };
+  // Karta jest przyciskiem (Hasła: filtr tabeli)
+  onClick?: () => void;
+  pressed?: boolean;
 };
 
 const OPIS = "truncate text-[13px] leading-5 text-[#52525b]";
@@ -32,14 +37,17 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
   // Nad znaczkiem zmiany dymek karty milknie (makieta: .sx-roc:has(.cmp-tri:hover) .ro-tip)
   const [otwarta, setOtwarta] = useState(false);
   const [nadZnaczkiem, setNadZnaczkiem] = useState(false);
+  const Karta = r.onClick ? "button" : "div";
   return (
     <Tooltip open={otwarta && !nadZnaczkiem} onOpenChange={setOtwarta}>
       <TooltipTrigger asChild>
-        <div
-          tabIndex={0}
-          role="group"
-          aria-label={r.k}
-          className="flex min-w-0 cursor-default flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 outline-none first:rounded-l-[11px] first:border-l-0 last:rounded-r-[11px] hover:bg-[#fafaf8] focus-visible:bg-[#fafaf8] focus-visible:shadow-[inset_0_0_0_2px_#1f3a2b]"
+        <Karta
+          {...(r.onClick ? { type: "button" as const, onClick: r.onClick, "aria-pressed": r.pressed } : { tabIndex: 0, role: "group", "aria-label": r.k })}
+          className={cn(
+            "flex min-w-0 cursor-default flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 outline-none first:rounded-l-[11px] first:border-l-0 last:rounded-r-[11px] hover:bg-[#fafaf8] focus-visible:bg-[#fafaf8] focus-visible:shadow-[inset_0_0_0_2px_#1f3a2b]",
+            r.onClick &&
+              "cursor-pointer text-left aria-pressed:bg-[#f4f4f3] aria-pressed:shadow-[inset_0_-2px_0_#18181b] aria-pressed:hover:bg-[#efefed] aria-pressed:focus-visible:shadow-[inset_0_0_0_2px_#1f3a2b]",
+          )}
         >
           <span className="kk truncate">{r.k}</span>
           {r.nazwa ? (
@@ -69,7 +77,11 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
             <Progress
               value={r.bar}
               aria-label={r.k}
-              className="bg-black/[.06] *:data-[slot=progress-indicator]:bg-[#3f7350] *:data-[slot=progress-indicator]:duration-700"
+              className={cn(
+                "bg-black/[.06] *:data-[slot=progress-indicator]:bg-[#3f7350] *:data-[slot=progress-indicator]:duration-700",
+                r.barTone && r.noteTone === "down" && "*:data-[slot=progress-indicator]:bg-[#b42318]",
+                r.barTone && r.noteTone === "warn" && "*:data-[slot=progress-indicator]:bg-[#c2410c]",
+              )}
             />
           )}
           {r.note && (
@@ -78,7 +90,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
                 OPIS,
                 r.noteEnd && "flex",
                 r.k === "Ostatnia noc" && (r.note.startsWith("−") ? "text-[#b42318]" : "text-[#2f5239]"),
-                r.noteTone && (r.noteTone === "down" ? "text-[#b42318]" : "text-[#2f5239]"),
+                r.noteTone && { up: "text-[#2f5239]", down: "text-[#b42318]", warn: "text-[#c2410c]" }[r.noteTone],
               )}
             >
               {r.noteEnd ? <span className="truncate">{r.note}</span> : r.note}
@@ -87,12 +99,12 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
           )}
           {/* Sam podpis bez drugiej linijki jest ciemniejszy, jak w makiecie */}
           {r.sub && (
-            <span className={cn("flex min-w-0", r.note || r.tri ? "text-xs leading-5 text-[#8a8a86]" : OPIS)}>
+            <span className={cn("flex min-w-0", r.note || r.tri ? "text-xs leading-5 text-[#8a8a86]" : OPIS, r.pressed && "text-[#18181b]")}>
               <span className="truncate">{r.sub}</span>
               {r.subEnd && <span className="flex-none whitespace-pre">{r.subEnd}</span>}
             </span>
           )}
-        </div>
+        </Karta>
       </TooltipTrigger>
       <TooltipContent
         side="bottom"

@@ -1,162 +1,233 @@
 "use client";
 
-import * as React from "react";
-import { Lock, LockOpen, Plus } from "lucide-react";
+// Ekran „Hasła / sejf” (CMPasswords): raport bezpieczeństwa, tabela wpisów i szczegóły wybranego.
+// Korzeń i stan ekranu przeżywają blokadę, ale serwisy, loginy i adresy są w DOM tylko przy otwartym sejfie.
+import { startTransition, useEffect, useOptimistic, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
 
-import { Button, StatusBadge } from "@/components/controls";
-import { EmptyModule, ModuleHeader } from "@/components/shell/module-header";
-import type { LoadedPage } from "@/features/pages/load-page";
-import { PageTable } from "@/features/pages/table/page-table";
-import { czasBlokady, DOMYSLNE_USTAWIENIA } from "@/features/vault/settings";
+import { ModuleHeader } from "@/components/shell/module-header";
+import { Button } from "@/components/ui/button";
+import { MoneyReadouts } from "@/features/money/readouts";
+import { deleteRow, restoreRow } from "@/features/pages/actions";
+import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { useSecretClipboard } from "@/features/vault/use-secret-clipboard";
 import { VaultBanner } from "@/features/vault/vault-banner";
 import { useVault } from "@/features/vault/vault-provider";
 import { VaultSetup } from "@/features/vault/vault-setup";
 import { VaultUnlockCard } from "@/features/vault/vault-unlock-card";
 import { cn } from "@/lib/utils";
+import { logAccess } from "./access-log";
+import { analyze, createFingerprint, type Fingerprint } from "./analysis";
+import { EntriesTable, type Filter } from "./entries-table";
+import { EntryDetails } from "./entry-details";
+import { filterEntries, readouts, type Check, type Entry, type PasswordsData } from "./model";
+import { VaultBar } from "./vault-bar";
 
-// Ekran modułu Hasła (S2Passwords / S2Vault / S2VaultSetup.dc.html — warianty S2Table kind="passwords"):
-// nagłówek z okruszkami „Moduły / Hasła”, „Zablokuj teraz” (tylko odblokowany) i „Dodaj hasło”; pod nim tytuł
-// „Hasła” z plakietką „Odblokowany · blokada po 5 min” i opis. Dalej zwykła tabela strony (zakładki widoków
-// Praca / Studia / Prywatne, pasek z szukajką, grupowanie po Kategorii) w trybie modułu: stałe kolumny,
-// w menu „⋯” „Zresetuj sejf…”, stopka „N haseł · sekrety nie są przeszukiwane”. Stan sejfu:
-// - brak: tabela tylko do odczytu, a nad nią przyciemnienie i okno ustawiania hasła głównego (treść pod nim `inert`,
-//   fokus w „Hasło główne”, Esc z dowolnego miejsca zamyka; po „Anuluj” przycisk „Ustaw hasło główne”),
-// - ladowanie: sama głowa strony, bez tabeli i bez nakładki (nie mignie tabela przed sprawdzeniem sejfu),
-// - zablokowany (S2Vault): tabela tylko do odczytu (sekrety jako „zablokowane”) pod rozmyciem, a na środku okno
-//   „Odblokuj sejf”; treść pod nakładką jest `inert` i `aria-hidden`, a wiersza tytułu nie ma (decyzja C1),
-// - odblokowany: tabela edytowalna,
-// - nieobslugiwany: baner z komunikatem i tabela tylko do odczytu.
-export function PasswordsView({ data }: { data: LoadedPage }) {
+const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
+const BEZ_FILTRA: Filter = { tab: null, issue: null, q: "" };
+const BEZ_WYNIKOW: Record<string, Check> = {};
+
+type Okno = { kind: "password"; entry: Entry | null; generate: boolean } | { kind: "categories" };
+
+export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
+  const router = useRouter();
+  const undoToast = useUndoToast();
+  const copy = useSecretClipboard();
   const vault = useVault();
-  const blok = data.blocks.find((b) => b.type === "table");
-  // „Anuluj” w ustawianiu hasła głównego chowa okno; po resecie (status wraca do „brak”) wraca ono samo
-  const [anulowano, setAnulowano] = React.useState(false);
-  const [poprzedniStatus, setPoprzedniStatus] = React.useState(vault.status);
-  if (poprzedniStatus !== vault.status) {
-    setPoprzedniStatus(vault.status);
-    if (vault.status !== "brak") setAnulowano(false);
+  const { status, decrypt, userId } = vault;
+  const odblokowany = status === "odblokowany";
+
+  // Usuwany wpis znika od razu i wraca, gdy zapis się nie uda
+  const [entries, usun] = useOptimistic(zSerwera.entries, (lista, id: string) => lista.filter((e) => e.id !== id));
+  const data: PasswordsData = { ...zSerwera, entries };
+
+  const [filtr, setFiltr] = useState(BEZ_FILTRA);
+  const [wybrany, setWybrany] = useState<string | null>(() => filterEntries(zSerwera.entries, BEZ_WYNIKOW, zSerwera.today, BEZ_FILTRA)[0]?.id ?? null);
+  const [, setOkno] = useState<Okno | null>(null);
+  const [wersjaHistorii, setWersjaHistorii] = useState(0);
+  // Wyniki pasują tylko do tych wpisów, z których powstały; odciski porównuje się funkcją `print` z tej samej analizy
+  const [analiza, setAnaliza] = useState<{ entries: Entry[]; checks: Record<string, Check>; print: Fingerprint } | null>(null);
+  // „Anuluj” w ustawianiu hasła głównego chowa okno
+  const [anulowano, setAnulowano] = useState(false);
+
+  // Blokada kasuje wyniki; odblokowanie też, bo analiza przerwana blokadą mogła jeszcze zdążyć zapisać swoje
+  const [poprzedni, setPoprzedni] = useState(status);
+  if (poprzedni !== status) {
+    setPoprzedni(status);
+    setAnaliza(null);
+    if (status !== "brak") setAnulowano(false);
   }
 
-  // „Dodaj hasło” w nagłówku webu dodaje wiersz tą samą drogą co „Nowy wiersz” tabeli
-  const nowyWierszRef = React.useRef<(() => void) | null>(null);
-
-  const odblokowany = vault.status === "odblokowany";
-  const ustawianie = vault.status === "brak" && !anulowano;
-  const zablokowany = vault.status === "zablokowany";
-  // Jeszcze nieznany stan sejfu: tabela ukryta (`hidden`), ale zamontowana, żeby po sprawdzeniu nie mignęła;
-  // przy zamkniętym sejfie tabela jest widoczna (tylko do odczytu), a sekrety czyści sama tabela
-  const bezTabeli = vault.status === "ladowanie";
-  // Treść pod oknem (zamknięty sejf albo ustawianie hasła głównego) jest `inert` i `aria-hidden`
-  const podOknem = zablokowany || ustawianie;
-
-  // Esc zamyka okno ustawiania z dowolnego miejsca (treść pod spodem jest inert, więc fokus bywa na body)
-  React.useEffect(() => {
-    if (!ustawianie) return;
-    const naKlawisz = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setAnulowano(true);
+  useEffect(() => {
+    if (!odblokowany) return;
+    let aktualna = true;
+    void (async () => {
+      const print = await createFingerprint();
+      const checks = await analyze(zSerwera.entries, decrypt, print);
+      if (aktualna) setAnaliza({ entries: zSerwera.entries, checks, print });
+    })().catch(() => {
+      // Bez treści błędu, bo mogłaby zawierać dane wpisu
+      if (aktualna) toast.error("Nie udało się sprawdzić haseł. Odśwież stronę.");
+    });
+    return () => {
+      aktualna = false;
     };
+  }, [odblokowany, zSerwera.entries, decrypt]);
+  const checks = analiza?.entries === zSerwera.entries ? analiza.checks : BEZ_WYNIKOW;
+
+  // Wybór i wpisy widziane po await
+  const teraz = useRef({ wybrany, entries });
+  useEffect(() => {
+    teraz.current = { wybrany, entries };
+  });
+
+  // Esc zamyka okno ustawiania także wtedy, gdy fokus jest poza nim (treść pod spodem jest inert)
+  const ustawianie = status === "brak" && !anulowano;
+  useEffect(() => {
+    if (!ustawianie) return;
+    const naKlawisz = (e: KeyboardEvent) => e.key === "Escape" && setAnulowano(true);
     document.addEventListener("keydown", naKlawisz);
     return () => document.removeEventListener("keydown", naKlawisz);
   }, [ustawianie]);
-  const poIlu = czasBlokady((vault.settings ?? DOMYSLNE_USTAWIENIA).lockMin);
+
+  function zapiszZdarzenie(e: Entry, kind: "revealed" | "copied") {
+    if (!userId) return;
+    logAccess(userId, e.id, kind);
+    setWersjaHistorii((n) => n + 1);
+  }
+
+  async function kopiujHaslo(e: Entry) {
+    const { password } = e;
+    if (!password || password === "broken") return;
+    // Wpis z chwili kliknięcia: gdy w trakcie zmieni się wybór albo sam wpis, nic nie trafia do schowka
+    const przy = teraz.current.wybrany;
+    const tenSam = () => teraz.current.wybrany === przy && teraz.current.entries.some((x) => x.id === e.id && x.version === e.version);
+    if (!(await vault.confirmReveal())) return;
+    const skopiowano = await copy(
+      async () => {
+        const tekst = await decrypt(password);
+        if (!tenSam()) return null;
+        if (tekst === null) throw new Error("nieczytelne");
+        return tekst;
+      },
+      e.service ? `hasło do ${e.service}` : "hasło",
+    );
+    if (skopiowano) zapiszZdarzenie(e, "copied");
+  }
+
+  function usunWpis(e: Entry) {
+    startTransition(async () => {
+      usun(e.id);
+      const w = await deleteRow(e.id, e.version).catch(() => null);
+      if (w?.ok) {
+        setWybrany((id) => (id === e.id ? null : id));
+        undoToast(`Usunięto „${e.service || "Bez nazwy"}” z sejfu`, () => restoreRow(e.id, w.updatedAt));
+      } else {
+        toast.error(w?.message ?? BLAD_ZAPISU);
+      }
+      // Jeszcze w trakcie przejścia, więc nowe dane wchodzą razem ze zdjęciem zmiany optymistycznej
+      router.refresh();
+    });
+  }
+
+  const dodaj = () => setOkno({ kind: "password", entry: null, generate: true });
 
   return (
     <div className="relative flex min-w-0 flex-1 flex-col">
-      {/* Opakowanie zawsze to samo (tabela się nie przemontowuje po odblokowaniu); pod oknem (zamknięty sejf,
-          ustawianie hasła głównego) `inert` */}
-      <div
-        inert={podOknem}
-        aria-hidden={podOknem ? "true" : undefined}
-        className="flex min-w-0 flex-1 flex-col"
-      >
-        {/* S2Passwords .topbar: „Zablokuj teraz” i główny „Dodaj hasło” */}
+      <div inert={ustawianie} className="flex min-w-0 flex-col">
         <ModuleHeader
           title="Hasła"
-          webParent="Moduły"
           webAction={
-            <>
-              {odblokowany && (
-                <Button onClick={vault.lock}>
-                  <Lock aria-hidden="true" className="size-4" />
-                  Zablokuj teraz
-                </Button>
-              )}
-              <Button variant="primary" disabled={!odblokowany} onClick={() => nowyWierszRef.current?.()}>
-                <Plus aria-hidden="true" className="size-4" />
+            odblokowany && (
+              <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={dodaj}>
+                <Plus aria-hidden="true" className="size-[15px]" />
                 Dodaj hasło
               </Button>
-            </>
+            )
           }
         />
-        {/* Treść na całą szerokość jak S2Table: 24 px dookoła, 16 px między sekcjami */}
-        <div className="flex min-w-0 flex-1 flex-col">
+        {status === "nieobslugiwany" && (
+          <div className="px-7 pt-6">
+            <VaultBanner />
+          </div>
+        )}
+        {status === "brak" && anulowano && (
+          <div className="px-7 pt-6">
+            <Button onClick={() => setAnulowano(false)}>Ustaw hasło główne</Button>
+          </div>
+        )}
+      </div>
+
+      {odblokowany && (
+        <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
+          <div className={WEJSCIE}>
+            <span className="kk">:: 01 · Hasła · sejf zero-knowledge</span>
+            <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
+              Hasła<span className="text-[#b4b4b0]"> / sejf</span>
+            </h2>
+            <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">Szyfrowane end-to-end. Odszyfrowujemy tylko w tej przeglądarce, po wpisaniu hasła głównego.</p>
+          </div>
+
+          <VaultBar className={cn("[animation-delay:30ms]", WEJSCIE)} />
+
+          {/* Liczby krojem tekstowym i odstępy paska jak w makiecie tego ekranu */}
           <div
             className={cn(
-              "flex w-full min-w-0 flex-col gap-4 px-6 pt-6 pb-10",
+              "[animation-delay:60ms] [&_[data-slot=progress]]:mt-[7px] [&_[data-slot=progress]]:mb-[3px] [&_[data-slot=progress-indicator]]:animate-[rh-fill_.8s_cubic-bezier(.16,1,.3,1)_backwards] [&_b]:font-sans! [&_b]:text-[32px]!",
+              WEJSCIE,
             )}
           >
-            {/* Tytuł i opis; przy zamkniętym sejfie bez tytułu (C1, S2Vault) */}
-            {!zablokowany && (
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <p className="m-0 text-2xl font-semibold tracking-[-0.02em]">Hasła</p>
-                  {odblokowany && (
-                    <StatusBadge tone="green">
-                      <LockOpen aria-hidden="true" className="size-3" />
-                      Odblokowany · blokada po {poIlu}
-                    </StatusBadge>
-                  )}
-                </div>
-                <p className="mt-1 mb-0 text-sm text-muted-foreground">
-                  Zaszyfrowane w przeglądarce Twoim hasłem głównym.
-                </p>
-              </div>
-            )}
+            <MoneyReadouts
+              label="Raport bezpieczeństwa"
+              items={readouts(data, checks, filtr.issue).map((r) => ({
+                k: r.k,
+                v: r.v,
+                u: r.u,
+                bar: r.bar ?? undefined,
+                barTone: true,
+                note: r.d,
+                noteEnd: r.dEnd,
+                noteTone: r.tone ? ({ up: "up", dn: "down", rk: "warn" } as const)[r.tone] : undefined,
+                sub: r.sub,
+                tip: { rows: r.rows, note: r.note },
+                pressed: r.issue !== null && r.issue === filtr.issue,
+                onClick: () => setFiltr((f) => ({ ...f, tab: null, issue: r.issue === f.issue ? null : r.issue })),
+              }))}
+            />
+          </div>
 
-            {vault.status === "nieobslugiwany" && <VaultBanner />}
-
-            {!blok && (
-              <EmptyModule>
-                Nie udało się wczytać tabeli haseł. Odśwież stronę.
-              </EmptyModule>
-            )}
-
-            {blok && (
-              <div
-                hidden={bezTabeli}
-                className={cn("flex min-w-0 flex-col gap-4", bezTabeli && "hidden")}
-              >
-                {vault.status === "brak" && !ustawianie && (
-                  <div>
-                    <Button variant="primary" onClick={() => setAnulowano(false)}>
-                      Ustaw hasło główne
-                    </Button>
-                  </div>
-                )}
-                <PageTable
-                  block={blok}
-                  today={data.today}
-                  module="passwords"
-                  templateKey="passwords"
-                  title="Hasła"
-                  newRowRef={nowyWierszRef}
-                />
-              </div>
-            )}
+          <div className="grid grid-cols-[minmax(0,1fr)_380px] items-start gap-4 max-[1340px]:grid-cols-1">
+            <section aria-labelledby="pl-t" className={cn("@container/wpisy min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs [animation-delay:90ms]", WEJSCIE)}>
+              <EntriesTable
+                data={data}
+                checks={checks}
+                filter={filtr}
+                selectedId={wybrany}
+                onFilter={(f) => setFiltr((stary) => ({ ...stary, ...f }))}
+                onSelect={setWybrany}
+                onCopy={(e) => void kopiujHaslo(e)}
+                onAdd={dodaj}
+                onCategories={() => setOkno({ kind: "categories" })}
+              />
+            </section>
+            <EntryDetails
+              data={data}
+              entry={entries.find((e) => e.id === wybrany) ?? null}
+              checks={checks}
+              logVersion={wersjaHistorii}
+              className={WEJSCIE}
+              onCopyLogin={(e) => void copy(async () => e.login, "login")}
+              onCopyPassword={(e) => void kopiujHaslo(e)}
+              onRevealed={(e) => zapiszZdarzenie(e, "revealed")}
+              onEdit={(entry, generate) => setOkno({ kind: "password", entry, generate })}
+              onDelete={usunWpis}
+            />
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Ustawianie hasła głównego na webie                />
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Ustawianie hasła głównego na webie (S2VaultSetup): przyciemnienie na całym oknie i okno 460 px, 96 px od góry
-          modułu, nad tabelą tylko do odczytu */}
       {ustawianie && (
         <>
           <div aria-hidden="true" className="fixed inset-0 z-40 bg-black/[.32]" />
@@ -171,18 +242,10 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
         </>
       )}
 
-      {zablokowany && (
-        <>
-          {/* Rozmycie jak S2Vault: biała zasłona 60% i blur 3 px na całym ekranie modułu */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 z-10 bg-white/60 backdrop-blur-[3px]"
-          />
-          {/* Okno „Odblokuj sejf”: poza `inert`, pozycję nadaje rodzic */}
-          <div className="absolute top-[160px] left-1/2 z-20 w-[min(400px,calc(100%-32px))] -translate-x-1/2">
-            <VaultUnlockCard />
-          </div>
-        </>
+      {status === "zablokowany" && (
+        <div className="absolute top-[160px] left-1/2 w-[min(400px,calc(100%-32px))] -translate-x-1/2">
+          <VaultUnlockCard />
+        </div>
       )}
     </div>
   );

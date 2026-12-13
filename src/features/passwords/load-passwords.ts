@@ -1,20 +1,10 @@
 // Dane modułu Hasła: strona systemowa użytkownika (tworzona przy pierwszym wejściu) z blokiem tabeli.
 import { todayIso } from "@/components/controls/calendar-math";
 import { normalizeValue, type FieldConfig, type PageField } from "@/features/pages/fields";
-import { loadPage, type LoadedPage } from "@/features/pages/load-page";
 import { isSecretValue, type SecretValue } from "@/features/vault/crypto";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { effectiveCategory, type Category, type Entry, type FieldIds, type PasswordsData } from "./model";
-
-// null, gdy nie ma sesji albo nie udało się utworzyć lub wczytać strony
-export async function loadPasswordsModule(): Promise<LoadedPage | null> {
-  const supabase = await createClient();
-  // Funkcja zwraca id strony systemowej (tworzy ją i jej kolumny, jeśli jeszcze nie istnieje)
-  const { data: id, error } = await supabase.rpc("ensure_passwords_page");
-  if (error || !id) return null;
-  return loadPage(id);
-}
 
 const ROZMIAR_STRONY = 1000;
 // Osiem stałych kolumn: nazwa i typ, jak w ensure_passwords_page
