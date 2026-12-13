@@ -1,10 +1,11 @@
 import type { ReactElement } from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-const { loadPasswords } = vi.hoisted(() => ({ loadPasswords: vi.fn() }));
+const { loadPasswords, router } = vi.hoisted(() => ({ loadPasswords: vi.fn(), router: { refresh: vi.fn() } }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
-vi.mock("@/components/shell/module-header", () => ({ ModuleHeader: () => null, EmptyModule: "p" }));
+vi.mock("@/components/shell/module-header", () => ({ ModuleHeader: () => null }));
 vi.mock("@/features/passwords/load-passwords", () => ({ loadPasswords }));
 vi.mock("@/features/passwords/passwords-view", () => ({ PasswordsView: () => null }));
 
@@ -26,8 +27,11 @@ it("/hasla: ekran dostaje dane sejfu", async () => {
   expect(el.props).toEqual({ data: dane });
 });
 
-it("/hasla: bez danych (błąd albo brak stałej kolumny) komunikat zamiast ekranu", async () => {
+it("/hasla: bez danych (błąd albo brak stałej kolumny) komunikat i ponowienie bez przeładowania strony", async () => {
   loadPasswords.mockResolvedValue(null);
   render(await wyrenderujWewnetrzny());
-  expect(screen.getByText("Nie udało się wczytać haseł. Odśwież stronę.")).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się wczytać haseł.");
+  expect(screen.queryByText(/odśwież/i)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
+  expect(router.refresh).toHaveBeenCalledOnce();
 });

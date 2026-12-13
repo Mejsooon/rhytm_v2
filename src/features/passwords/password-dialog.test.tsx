@@ -22,6 +22,7 @@ import { createVaultMaterial, encryptSecret, isSecretValue, unwrapDataKey, type 
 import { DOMYSLNE_USTAWIENIA } from "@/features/vault/settings";
 import { useVault, VaultProvider, type VaultState } from "@/features/vault/vault-provider";
 import { readAccessLog } from "./access-log";
+import { LoadFailed } from "./load-failed";
 import type { Entry, PasswordsData } from "./model";
 import { PasswordsView } from "./passwords-view";
 
@@ -154,7 +155,9 @@ describe("nowy wpis", () => {
     await wpisz("Hasło", "inne");
     expect(pole("Hasło")).toHaveValue(NOWE);
     await act(async () => koniec({ ok: false, message: ZMIENIONY }));
-    expect(screen.getByRole("alert")).toHaveTextContent(`${ZMIENIONY} Najpierw skopiuj nowe hasło z tego okna.`);
+    // Nowy wpis nie ma wersji, więc chodzi o kategorię usuniętą w innej karcie
+    expect(screen.getByRole("alert").textContent).toBe("Wybrana kategoria już nie istnieje. Wybierz inną.");
+    expect(router.refresh).toHaveBeenCalledOnce();
     expect(pole("Hasło")).toHaveValue(NOWE);
     await klik("Dodaj do sejfu");
     await waitFor(() => expect(akcje.addRow).toHaveBeenCalledTimes(2));
@@ -431,10 +434,10 @@ describe("edycja", () => {
     await edycja();
     await act(async () => void fireEvent.click(screen.getByRole("radio", { name: "Prywatne" })));
     await klik("Zapisz");
-    expect(screen.getByRole("alert").textContent).toBe(ZMIENIONY);
+    expect(screen.getByRole("alert").textContent).toBe("Ten wpis zmienił się albo zniknął w innej karcie. Zamknij okno i otwórz wpis jeszcze raz.");
     await wpisz("Notatka · szyfrowana, opcjonalnie", "nowa");
     await klik("Zapisz");
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(`${ZMIENIONY} Najpierw skopiuj notatkę z tego okna.`));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Ten wpis zmienił się albo zniknął w innej karcie. Skopiuj notatkę, zamknij okno i otwórz wpis jeszcze raz."));
   });
 
   it("konflikt wersji zostawia okno i treść, a ponowny zapis idzie ze starą wersją", async () => {
@@ -443,7 +446,7 @@ describe("edycja", () => {
     await edycja();
     await wpisz("Hasło", NOWE);
     await klik("Zapisz");
-    expect(await screen.findByRole("alert")).toHaveTextContent(ZMIENIONY);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ten wpis zmienił się albo zniknął w innej karcie. Skopiuj nowe hasło, zamknij okno i otwórz wpis jeszcze raz.");
     await odswiez(dane([{ ...wpis, version: "v-obca", service: "Obcy" }]));
     expect(pole("Hasło")).toHaveValue(NOWE);
     expect(pole("Serwis")).toHaveValue("GitHub");
@@ -611,7 +614,7 @@ describe("szkic", () => {
 
   it.each([
     ["conflict", "Nie zapisano wpisu, bo zmienił się w innej karcie. Okno wróci po odblokowaniu sejfu na ekranie Hasła."],
-    ["stale_generation", "Nie zapisano wpisu, bo sejf zmienił się w innej karcie. Okno wróci po odblokowaniu sejfu na ekranie Hasła."],
+    ["stale_generation", "Nie zapisano wpisu, bo sejf zmienił się w innej karcie."],
   ])("%s po zniknięciu okna nie każe z niego kopiować, a okno wraca", async (code, komunikat) => {
     let koniec!: (w: unknown) => void;
     akcje.updateRow.mockReturnValueOnce(new Promise((r) => (koniec = r)));
@@ -659,6 +662,29 @@ describe("szkic", () => {
     await przelacz("visible");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain(STARE);
+  });
+
+  it("nieudane odświeżenie danych zdejmuje ekran, a po ponowieniu okno wraca ze szkicu", async () => {
+    const ekran = (dziala: boolean) => (
+      <VaultProvider>
+        <Uchwyt />
+        {dziala ? <PasswordsView data={dane()} /> : <LoadFailed />}
+      </VaultProvider>
+    );
+    const { rerender } = render(ekran(true));
+    await waitFor(() => expect(vault.status).toBe("zablokowany"));
+    await odblokuj();
+    await edycja();
+    await wpisz("Hasło", NOWE);
+    await act(async () => rerender(ekran(false)));
+    expect(document.body.innerHTML).not.toContain("zażółć");
+    await klik("Spróbuj ponownie");
+    expect(router.refresh).toHaveBeenCalledOnce();
+    await act(async () => rerender(ekran(true)));
+    await okno();
+    expect(pole("Hasło")).toHaveValue(NOWE);
+    await klik("Zapisz");
+    await waitFor(() => expect(akcje.updateRow.mock.lastCall?.[2]).toEqual({ expected: "v-gh", strict: true }));
   });
 
   it("powrót na ekran bez „Pytaj o hasło” od razu otwiera okno", async () => {

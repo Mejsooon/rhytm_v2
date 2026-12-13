@@ -240,6 +240,15 @@ function ZmianaHasla() {
   const [blad, setBlad] = React.useState<Extract<Wynik, { ok: false }> | null>(null);
   const [zmieniono, setZmieniono] = React.useState(false);
   const id = React.useId();
+  // Next chowa opuszczoną trasę w <Activity> razem ze stanem, więc wpisane hasła kasujemy sami
+  React.useLayoutEffect(
+    () => () => {
+      setObecne("");
+      setNowe("");
+      setPowtorz("");
+    },
+    [],
+  );
 
   const sila = masterPasswordStrength(nowe);
   const roznia = powtorz.length > 0 && powtorz !== nowe;

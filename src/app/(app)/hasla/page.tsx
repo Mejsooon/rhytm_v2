@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 
-import { EmptyModule, ModuleHeader } from "@/components/shell/module-header";
+import { ModuleHeader } from "@/components/shell/module-header";
+import { LoadFailed } from "@/features/passwords/load-failed";
 import { loadPasswords } from "@/features/passwords/load-passwords";
 import { PasswordsView } from "@/features/passwords/passwords-view";
 
@@ -14,7 +15,7 @@ async function Hasla() {
     return (
       <>
         <ModuleHeader title="Hasła" />
-        <EmptyModule>Nie udało się wczytać haseł. Odśwież stronę.</EmptyModule>
+        <LoadFailed />
       </>
     );
   return <PasswordsView data={dane} />;

@@ -611,8 +611,6 @@ Reszta:
 - Sesja wygasła w trakcie zapisu hasła: akcja przenosi na logowanie, a pełne przeładowanie strony kasuje szkic okna.
 - Gdy sieć padnie po zapisie na serwerze, a przed odpowiedzią, ponowne „Dodaj do sejfu” utworzy drugi wpis. Tak samo w innych oknach.
 - Próby hasła głównego bez sieci nie są liczone (decyzja 15 w dzienniku), więc offline można zgadywać bez limitu.
-- Po zapisie odrzuconym, bo sejf założono od nowa w innej karcie, komunikat „Okno wróci po odblokowaniu” może obiecywać za dużo: szkic ze starego sejfu jest wtedy nieczytelny.
-- Nowy wpis z kategorią usuniętą w innej karcie dostaje tekst o zmienionym wpisie, a chodzi o kategorię. Wystarczy wybrać inną i zapisać.
 - Gdy szkicu nie da się odczytać, a „Pytaj o hasło przy podglądzie” jest włączone, okno z hasłem głównym może pojawić się dwa razy.
 - Po zapisie wpisu raport liczy się dwa razy (raz od razu, raz po odświeżeniu z serwera).
 - Pasek siły na karcie tworzenia sejfu liczy polskie litery jako symbole, a lista wymagań obok traktuje je jak litery. O przyjęciu hasła decyduje lista.

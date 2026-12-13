@@ -24,12 +24,14 @@ import { logAccess } from "./access-log";
 import type { Fingerprint } from "./analysis";
 import { CategoryField, focusUnsavedCategory, ID_NOWA_KATEGORIA } from "./category-field";
 import { generatePassword } from "./generator";
-import { score, SCORE_COLORS, SCORE_LABELS, type Check, type Entry, type PasswordsData } from "./model";
+import { score, SCORE_COLORS, SCORE_LABELS, type Check, type Entry, type FieldIds, type PasswordsData } from "./model";
 import type { useEntryToast } from "./use-entry-toast";
 
 export type PasswordForm = { service: string; login: string; url: string; password: string; note: string; categoryId: string; tfa: boolean };
 // Odszyfrowane wartości wpisu z chwili otwarcia: "" = brak, null = nie da się odczytać
 export type Stored = { password: string | null; note: string | null };
+// Wpis po zapisie albo „Cofnij”, zanim przyjdzie z serwera; `stara` to wersja, którą zastąpił
+export type Zapisany = { stara: string; entry: Entry };
 
 export const GENERATOR = { length: 18, upper: true, digits: true, symbols: true };
 const ZESTAWY = [
@@ -50,6 +52,20 @@ const BEZ_MENEDZERA = {
   "data-bwignore": "",
   "data-form-type": "other",
 } as const;
+
+function zWartosciami(e: Entry, f: FieldIds, v: Record<string, unknown>, version: string): Entry {
+  const zmienione = (Object.keys(f) as (keyof FieldIds)[]).filter((k) => f[k] in v).map((k) => [k === "category" ? "categoryId" : k, v[f[k]]]);
+  return { ...e, ...Object.fromEntries(zmienione), version };
+}
+
+// „Cofnij” powstaje poza komponentem, bo biblioteka komunikatów trzyma je długo po zamknięciu okna i po blokadzie,
+// a funkcja z wnętrza zapisz() trzymałaby razem z nimi jawne hasło i notatkę. Wolno tu przekazać tylko szyfrogramy.
+const cofnijDodanie = (id: string, version?: string) => () => deleteRow(id, version);
+const cofnijEdycje = (entry: Entry, f: FieldIds, poprzednie: Record<string, unknown>, onEntry: (z: Zapisany) => void) => async () => {
+  const w = await updateRow(entry.id, poprzednie, { expected: entry.version, strict: true });
+  if (w.ok) onEntry({ stara: entry.version, entry: zWartosciami(entry, f, poprzednie, w.updatedAt) });
+  return w;
+};
 
 export function PasswordDialog({
   data,
@@ -88,8 +104,8 @@ export function PasswordDialog({
   onSaving: (zapis: Promise<unknown>) => void;
   onClose: () => void;
   onSaved: (id: string) => void;
-  // Wpis po zapisie albo „Cofnij”, zanim przyjdzie z serwera; `stara` to wersja, którą zastąpił
-  onEntry: (stara: string, entry: Entry) => void;
+  // Zostaje w „Cofnij” po zamknięciu okna, więc nie może trzymać jawnego tekstu
+  onEntry: (z: Zapisany) => void;
 }) {
   const router = useRouter();
   const { encrypt, draft, saveDraft, onStaleGeneration, userId } = useVault();
@@ -199,11 +215,6 @@ export function PasswordDialog({
       values[f.tfa] = form.tfa;
       poprzednie[f.tfa] = entry?.tfa;
     }
-    const zWartosciami = (e: Entry, v: Record<string, unknown>, nowaWersja: string): Entry => ({
-      ...e,
-      ...Object.fromEntries((Object.keys(f) as (keyof typeof f)[]).filter((k) => f[k] in v).map((k) => [k === "category" ? "categoryId" : k, v[f[k]]])),
-      version: nowaWersja,
-    });
     const nowaNotatka = !entry || form.note !== (stored.note ?? "");
     if (entry && Object.keys(values).length === 0 && !noweHaslo && !nowaNotatka) return zamknij();
 
@@ -239,18 +250,28 @@ export function PasswordDialog({
     if (!w.ok) {
       const kod = "code" in w ? w.code : undefined;
       const gdzieIndziej = kod !== undefined || w.message === WPIS_ZMIENIONY;
+      // Kolumny są stałe, więc bez konfliktu wersji serwer mógł odrzucić tylko kategorię
+      const bezKategorii = kod === undefined && w.message === WPIS_ZMIENIONY && f.category in values;
       // Nowe dane, np. lista kategorii; okno zostaje przy swojej wersji
       if (gdzieIndziej && kod !== "stale_generation") router.refresh();
       if (!otwarte.current) {
         // Okna już nie ma, więc nie ma z czego kopiować, a odświeżenie strony skasowałoby szkic
-        const powod = gdzieIndziej ? `Nie zapisano wpisu, bo ${kod === "stale_generation" ? "sejf " : ""}zmienił się w innej karcie.` : w.message;
-        if (powod) toast.error(draft.current ? `${powod} Okno wróci po odblokowaniu sejfu na ekranie Hasła.` : powod);
+        const powod = bezKategorii
+          ? "Nie zapisano wpisu, bo wybrana kategoria już nie istnieje."
+          : gdzieIndziej
+            ? `Nie zapisano wpisu, bo ${kod === "stale_generation" ? "sejf " : ""}zmienił się w innej karcie.`
+            : w.message;
+        // Szkicu ze starego sejfu nowy klucz nie odczyta, więc powrotu okna nie obiecujemy
+        if (powod) toast.error(draft.current && kod !== "stale_generation" ? `${powod} Okno wróci po odblokowaniu sejfu na ekranie Hasła.` : powod);
         return;
       }
       if (kod === "stale_generation") setNieaktualny(true);
-      // Te komunikaty każą odświeżyć stronę albo odblokować sejf, a wtedy treść okna przepada
+      if (bezKategorii) return setBlad("Wybrana kategoria już nie istnieje. Wybierz inną.");
+      // Dane już się odświeżyły; przeładowanie strony skasowałoby szkic, więc go nie radzimy
       const doSkopiowania = [noweHaslo && haslo !== "" && "nowe hasło", nowaNotatka && form.note !== "" && "notatkę"].filter(Boolean).join(" i ");
-      return setBlad(gdzieIndziej && doSkopiowania ? `${w.message} Najpierw skopiuj ${doSkopiowania} z tego okna.` : w.message);
+      if (kod === "stale_generation") return setBlad(doSkopiowania ? `${w.message} Najpierw skopiuj ${doSkopiowania} z tego okna.` : w.message);
+      setBlad(gdzieIndziej ? `Ten wpis zmienił się albo zniknął w innej karcie. ${doSkopiowania ? `Skopiuj ${doSkopiowania}, zamknij` : "Zamknij"} okno i otwórz wpis jeszcze raz.` : w.message);
+      return;
     }
 
     void saveDraft(null);
@@ -258,21 +279,11 @@ export function PasswordDialog({
     if (entry) {
       if (noweHaslo && userId) logAccess(userId, entry.id, "changed");
       const stara = version ?? entry.version;
-      const poZapisie = zWartosciami(entry, values, w.version ?? stara);
-      onEntry(stara, poZapisie);
-      notify(
-        `Zapisano „${nazwa}”`,
-        "Zapisano wpis",
-        Object.keys(poprzednie).length === 0
-          ? undefined
-          : async () => {
-              const c = await updateRow(w.id, poprzednie, { expected: poZapisie.version, strict: true });
-              if (c.ok) onEntry(poZapisie.version, zWartosciami(poZapisie, poprzednie, c.updatedAt));
-              return c;
-            },
-      );
+      const poZapisie = zWartosciami(entry, f, values, w.version ?? stara);
+      onEntry({ stara, entry: poZapisie });
+      notify(`Zapisano „${nazwa}”`, "Zapisano wpis", Object.keys(poprzednie).length === 0 ? undefined : cofnijEdycje(poZapisie, f, poprzednie, onEntry));
     } else {
-      notify(`Dodano „${nazwa}” do sejfu`, "Dodano wpis do sejfu", () => deleteRow(w.id, w.version));
+      notify(`Dodano „${nazwa}” do sejfu`, "Dodano wpis do sejfu", cofnijDodanie(w.id, w.version));
     }
     onSaved(w.id);
   }

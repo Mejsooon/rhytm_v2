@@ -2,7 +2,7 @@
 
 // Ekran „Hasła / sejf” (CMPasswords): raport bezpieczeństwa, tabela wpisów i szczegóły wybranego.
 // Korzeń i stan ekranu przeżywają blokadę, ale serwisy, loginy i adresy są w DOM tylko przy otwartym sejfie.
-import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useMemo, useOptimistic, useRef, useState } from "react";
+import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useMemo, useOptimistic, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -26,7 +26,7 @@ import { EntriesTable, type Filter } from "./entries-table";
 import { EntryDetails } from "./entry-details";
 import { generatePassword } from "./generator";
 import { filterEntries, newEntryCategory, readouts, type Check, type Entry, type PasswordsData } from "./model";
-import { GENERATOR, PasswordDialog, type PasswordForm, type Stored } from "./password-dialog";
+import { GENERATOR, PasswordDialog, type PasswordForm, type Stored, type Zapisany } from "./password-dialog";
 import { useEntryToast } from "./use-entry-toast";
 import { VaultBackdrop } from "./vault-backdrop";
 import { VaultBar } from "./vault-bar";
@@ -49,7 +49,8 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
 
   // Wpisy zapisane w tym oknie, zanim przyjdą z serwera: bez nich „Edytuj” tuż po zapisie brałby starą wersję.
   // Kolejne zapisy tego samego wpisu łączą się po wersjach, a inna wersja z serwera wygrywa.
-  const [zapisane, setZapisane] = useState<{ stara: string; entry: Entry }[]>([]);
+  // Reducer, bo `dopiszZapisany` trafia do „Cofnij” w komunikacie: to stała funkcja Reacta, a nie strzałka z renderu z jawnym `okno`.
+  const [zapisane, dopiszZapisany] = useReducer((l: Zapisany[], z: Zapisany) => [...l, z], []);
   const aktualne = useMemo(
     () => (zapisane.length === 0 ? zSerwera.entries : zSerwera.entries.map((e) => zapisane.reduce((w, z) => (z.entry.id === w.id && z.stara === w.version ? z.entry : w), e))),
     [zapisane, zSerwera.entries],
@@ -395,7 +396,7 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
           onSaving={(p) => {
             zapisy.current = Promise.all([zapisy.current, p]);
           }}
-          onEntry={(stara, entry) => setZapisane((l) => [...l, { stara, entry }])}
+          onEntry={dopiszZapisany}
           onClose={() => setOkno(null)}
           onSaved={(id) => {
             setOkno(null);

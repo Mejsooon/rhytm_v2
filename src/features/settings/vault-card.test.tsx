@@ -171,6 +171,27 @@ describe("VaultCard", () => {
     await waitFor(() => expect(screen.getByTestId("podglad")).toHaveTextContent("tak"), { timeout: 5000 });
   }, 30000);
 
+  it("wyjście z Ustawień czyści wpisane hasła główne", async () => {
+    const user = userEvent.setup();
+    zSejfem();
+    const ekran = (mode: "visible" | "hidden") => (
+      <VaultProvider>
+        <React.Activity mode={mode}>
+          <VaultCard />
+        </React.Activity>
+      </VaultProvider>
+    );
+    const { rerender } = render(ekran("visible"));
+    const pola = ["Obecne hasło główne", "Nowe hasło główne", "Powtórz nowe hasło"];
+    await screen.findByLabelText(pola[0]);
+    for (const p of pola) await user.type(screen.getByLabelText(p), NOWE);
+    await act(async () => rerender(ekran("hidden")));
+    expect(document.body.innerHTML).not.toContain(NOWE);
+    for (const p of pola) expect(screen.getByLabelText(p)).toHaveValue("");
+    await act(async () => rerender(ekran("visible")));
+    for (const p of pola) expect(screen.getByLabelText(p)).toHaveValue("");
+  });
+
   it("wyjście z Ustawień zamyka pytanie o hasło główne", async () => {
     const user = userEvent.setup();
     zSejfem();
