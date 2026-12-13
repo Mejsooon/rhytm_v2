@@ -200,9 +200,13 @@ describe("Fokus po zmianie kolumny", () => {
     const user = userEvent.setup();
     const otwarte = { ...V3, tasks: V3.tasks.filter((t) => t.status !== "done") };
     const { rerender } = render(ekran(otwarte));
+    // Zapis w toku: po nim karta wróciłaby na miejsce, bo dane testu się nie zmieniają
+    const status = odroczony();
+    akcje.setTaskStatus.mockReturnValueOnce(status.obietnica);
     ptaszek("Wykresy").focus();
     await user.keyboard(" ");
     expect(wNowej("Zrobione", "Wykresy")).toHaveFocus();
+    await act(async () => status.koniec(OK));
 
     await user.click(przycisk("Akcje: Testy e2e"));
     await user.click(screen.getByRole("menuitem", { name: "W toku" }));
@@ -225,9 +229,13 @@ describe("Fokus po zmianie kolumny", () => {
   it("gdy karta trafia pod „Pokaż jeszcze”, idzie na ten przycisk", async () => {
     const user = userEvent.setup();
     render(ekran(projekt({ tasks: [...zadania(6, { doneOn: "2026-11-17" }), zadanie({ id: "s", title: "Siódme" })] })));
+    const zapis = odroczony();
+    akcje.setTaskStatus.mockReturnValueOnce(zapis.obietnica);
     ptaszek("Siódme").focus();
     await user.keyboard(" ");
     expect(przycisk("Pokaż jeszcze 1")).toHaveFocus();
+    // Niedokończone przejście wstrzymałoby też następne testy
+    await act(async () => zapis.koniec(OK));
   });
 
   it("przeciąganie myszą go nie rusza", async () => {
