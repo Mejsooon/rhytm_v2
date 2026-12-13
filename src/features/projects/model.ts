@@ -59,8 +59,8 @@ export type Project = {
   planHours: number;
   // od kiedy jaki plan, rosnąco
   planHistory: { from: IsoDate; h: number }[];
-  // żywy stały blok z Kalendarza, tylko przy „wip”
-  series: (SeriesPlan & { blockId: string; durationMin: number; until: IsoDate | null }) | null;
+  // stały blok z Kalendarza, tylko przy „wip”; ended: dobiegł do terminu projektu i nie ma już przyszłych wystąpień
+  series: (SeriesPlan & { blockId: string; durationMin: number; until: IsoDate | null; ended: boolean }) | null;
   // zapamiętany stały blok
   plan: SeriesPlan | null;
   color: number;

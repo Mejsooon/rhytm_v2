@@ -6,7 +6,7 @@ import { DZIS, projekt, zadania } from "./test-data";
 
 const TERAZ = { today: DZIS, nowMin: 980, timezone: "Europe/Warsaw", weekStart: "mon" as const };
 const TERMIN = "2026-12-15";
-const SERIA = { blockId: "s1", days: [2, 4], startMin: 1140, durationMin: 90, until: TERMIN };
+const SERIA = { blockId: "s1", days: [2, 4], startMin: 1140, durationMin: 90, until: TERMIN, ended: false };
 const PLAN = { days: [2, 4], startMin: 1140 };
 const KAMIENIE = [
   { id: "m1", name: "Makiety Data Design", from: "2026-11-01", to: "2026-11-24" },
@@ -60,7 +60,7 @@ describe("wejście w „W toku”", () => {
     expect(stan(wstrzymany({ due: "2026-11-16", plan: null }), "wip").notice).toBeNull();
     expect(stan(wstrzymany({ due: DZIS }), "wip")).toMatchObject({ change: { blocks: [{ until: DZIS }] }, notice: null });
     // dzisiejsza godzina minęła, a jutro jest już po terminie
-    expect(stan(wstrzymany({ due: DZIS, plan: { days: [2], startMin: 600 } }), "wip")).toMatchObject({ change: { blocks: [] }, notice: null });
+    expect(stan(wstrzymany({ due: DZIS, plan: { days: [2], startMin: 600 } }), "wip")).toMatchObject({ change: { blocks: [] }, notice: "termin-minal" });
   });
 
   it("bez terminu seria nie ma końca", () => {
@@ -128,6 +128,17 @@ describe("edycja stałego bloku", () => {
     expect(edycja(wToku({ series: { ...SERIA, until: "2026-12-01" } }), { due: "2027-01-10" }).change.blocks).toEqual([]);
   });
 
+  it("krótszy termin ucina też serię, która w Kalendarzu trwa dłużej albo bez końca", () => {
+    for (const until of ["2027-03-01", null]) {
+      const p = wToku({ series: { ...SERIA, until }, seriesDays: [dzien({ day: "2026-12-01", foreign: 2 }), dzien({ foreign: 1 })] });
+      expect(edycja(p, { due: "2026-11-30" })).toMatchObject({ lostTasks: 2, change: { blocks: [{ op: "until", block: "s1", until: "2026-11-30" }] } });
+      // sam opis nie skraca jej do terminu
+      expect(edycja(p, { description: "x" }).change.blocks).toEqual([]);
+    }
+    // kończy się wcześniej niż nowy termin: zostaje
+    expect(edycja(wToku({ series: { ...SERIA, until: "2026-11-26" } }), { due: "2026-11-30" }).change.blocks).toEqual([]);
+  });
+
   it("krótszy termin liczy cudze zadania, które przepadną", () => {
     const p = wToku({
       seriesDays: [
@@ -184,6 +195,35 @@ describe("edycja stałego bloku", () => {
   it("wyłączenie zostawia wystąpienia z cudzymi zadaniami i nie pyta", () => {
     const p = wToku({ seriesDays: [dzien({ foreign: 3 })] });
     expect(edycja(p, { series: null })).toMatchObject({ lostTasks: 0, change: { blocks: [{ ...KONIEC_SERII, keep_foreign: true }], log: ["stałe bloki wyłączone"] } });
+  });
+
+  it("seria, która dobiegła końca, rusza od nowa po przesunięciu terminu, bez dni wstecz", () => {
+    const zakonczona = (due: string, o: Partial<Project> = {}) => wToku({ due, series: { ...SERIA, until: due, ended: true }, ...o });
+    // ostatni blok był dziś, termin jutro
+    const dzis = zakonczona("2026-11-18", { seriesDays: [dzien({ day: DZIS, settled: true })] });
+    expect(edycja(dzis, { due: "2027-01-10" })).toEqual({
+      change: expect.objectContaining({ blocks: [{ ...NOWA, start_local: "2026-11-19T19:00", until: "2027-01-10", skip: [DZIS] }], log: ["termin projektu → 10.01"] }),
+      lostTasks: 0,
+      notice: null,
+    });
+    const dawno = zakonczona("2026-11-03");
+    expect(edycja(dawno, { due: null }).change.blocks).toEqual([{ ...NOWA, until: null }]);
+    expect(edycja(dawno, { due: "2027-01-10", series: { days: [3], startMin: 1140 } }).change.blocks).toMatchObject([{ op: "series", days: [3], from: null }]);
+    // bez zmiany terminu i serii, po wyłączeniu i po skróceniu nie ma czego ruszać
+    expect(edycja(dawno, { description: "Nowy opis" })).toMatchObject({ change: { blocks: [], log: ["zapisano dane projektu"] }, notice: null });
+    expect(edycja(dawno, { series: null, due: "2027-01-10" }).change.blocks).toEqual([]);
+    expect(edycja(dzis, { due: DZIS })).toMatchObject({ change: { blocks: [] }, notice: null });
+  });
+
+  it("wstrzymanie po terminie pamięta plan", () => {
+    const p = wToku({ due: "2026-11-03", series: { ...SERIA, until: "2026-11-03", ended: true }, future: [{ blockId: "b", title: "B", taskTitle: null, date: "2026-11-20", startMin: 540, endMin: 600, origin: "calendar", foreign: false }] });
+    expect(stan(p, "hold").change.project).toMatchObject({ block_plan: PLAN });
+    expect(leaveQuestion(p, "hold")).toMatchObject({ series: false });
+  });
+
+  it("seria bez miejsca przed terminem nie trafia do dziennika", () => {
+    const p = wToku({ due: "2026-11-18", series: null });
+    expect(edycja(p, { series: { days: [5], startMin: 1140 } })).toMatchObject({ change: { blocks: [], log: ["zapisano dane projektu"] }, notice: "termin-minal" });
   });
 
   it("włączenie w trakcie omija zostawione dni", () => {
@@ -285,17 +325,18 @@ describe("nowy projekt", () => {
   const nowy = (o: Partial<ProjectInput> = {}) => newProjectChange({ ...wartosci(wToku()), milestones: [{ ...KAMIENIE[0], id: null, name: "Start" }], ...o }, TERAZ);
 
   it("„W toku” dostaje serię od razu, a planowany ją pamięta", () => {
-    expect(nowy()).toEqual({
+    expect(nowy()).toEqual({ notice: null, change: {
       project: {
         title: "rhytm v3", area_id: "Własne", start_on: "2026-11-01", due_on: TERMIN, repo: "", description: "", plan_hours: 3,
         status: "wip", plan_history: [{ from: "2026-11-16", h: 3 }], resumed_on: DZIS,
       },
       milestones: [{ id: null, name: "Start", start_on: "2026-11-01", end_on: "2026-11-24", position: 0 }],
       blocks: [NOWA],
-    });
-    expect(nowy({ start: "2026-11-24" }).blocks).toEqual([{ ...NOWA, start_local: "2026-11-24T19:00" }]);
-    expect(nowy({ status: "plan" })).toMatchObject({ project: { status: "plan", block_plan: PLAN }, blocks: [] });
-    expect(nowy({ series: null }).blocks).toEqual([]);
+    } });
+    expect(nowy({ start: "2026-11-24" }).change.blocks).toEqual([{ ...NOWA, start_local: "2026-11-24T19:00" }]);
+    expect(nowy({ status: "plan", due: DZIS, series: { days: [3], startMin: 1140 } })).toMatchObject({ change: { project: { block_plan: { days: [3] } }, blocks: [] }, notice: null });
+    expect(nowy({ series: null })).toMatchObject({ change: { blocks: [] }, notice: null });
+    expect(nowy({ due: DZIS, series: { days: [3], startMin: 1140 } })).toMatchObject({ change: { blocks: [] }, notice: "termin-minal" });
   });
 });
 

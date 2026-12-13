@@ -94,10 +94,10 @@ export function leaveQuestion(p: Project, to: "done" | "hold" | "plan" | "delete
   const open = to === "done" ? p.tasks.filter((t) => t.status !== "done").length : 0;
   const calendar = p.future.filter((b) => b.origin === "calendar" || b.foreign).length;
   if (open === 0 && calendar === 0) return null;
-  return { open, calendar, own: p.future.filter((b) => b.origin === "project" && !b.foreign).length, series: p.series !== null };
+  return { open, calendar, own: p.future.filter((b) => b.origin === "project" && !b.foreign).length, series: p.series !== null && !p.series.ended };
 }
 
-// lostTasks: zadania spoza projektu, które przepadną; notice: termin minął, więc stałego bloku nie ma
+// lostTasks: zadania spoza projektu, które przepadną; notice: przed terminem nie ma już miejsca na stały blok
 export function projectChange(p: Project, ch: ProjectChange, t: ChangeTime): { change: SaveChange; lostTasks: number; notice: "termin-minal" | null } {
   // "now" Postgres zamienia na chwilę zapisu
   if (ch.kind === "delete") return { change: { project: { deleted_at: "now" }, blocks: [wyjscie(t, ch.leave)] }, lostTasks: 0, notice: null };
@@ -117,15 +117,20 @@ export function projectChange(p: Project, ch: ProjectChange, t: ChangeTime): { c
   const blocks: BlockOp[] = [];
   let lostTasks = 0;
   let notice: "termin-minal" | null = null;
-  const zywa = p.series;
+  const zywa = p.series?.ended ? null : p.series;
   if (zwalnia(p, to)) {
     blocks.push(wyjscie(t, ch.leave));
   } else if (to === "wip") {
     // Długość porównujemy z planu, nie z Kalendarza: tam mogła zostać zmieniona ręcznie
     const bezZmian =
-      zywa && series && seriesLabel(zywa) === seriesLabel(series) && seriesLength(p.planHours, zywa.days.length) === seriesLength(planHours, series.days.length);
-    if (bezZmian) {
-      if (due !== p.due && zywa.until === p.due) {
+      p.series !== null &&
+      series !== null &&
+      seriesLabel(p.series) === seriesLabel(series) &&
+      seriesLength(p.planHours, p.series.days.length) === seriesLength(planHours, series.days.length);
+    const dluzej = p.due !== null && (due === null || due > p.due);
+    // Samo `until` dopisałoby zakończonej serii niewykonane bloki wstecz, więc dłuższy termin zakłada nową
+    if (bezZmian && !(p.series?.ended && dluzej)) {
+      if (zywa && due !== p.due && (zywa.until === p.due || (due !== null && (zywa.until === null || zywa.until > due)))) {
         blocks.push({ op: "until", block: zywa.blockId, until: due });
         for (const d of p.seriesDays) if (d.blockId === zywa.blockId && !d.settled && due !== null && d.day > due) lostTasks += d.foreign;
       }
@@ -137,7 +142,7 @@ export function projectChange(p: Project, ch: ProjectChange, t: ChangeTime): { c
         const skip = [...new Set(zostaja.flatMap((d) => [d.day, d.date]))].sort();
         const nowa = nowaSeria(series, { start, due, planHours }, skip, zywa?.blockId ?? null, t);
         if (nowa) blocks.push(nowa);
-        if (due !== null && due < t.today) notice = "termin-minal";
+        else notice = "termin-minal";
         for (const d of p.seriesDays) {
           const przechodzi =
             nowa &&
@@ -158,7 +163,7 @@ export function projectChange(p: Project, ch: ProjectChange, t: ChangeTime): { c
   if (v && v.title !== p.title) log.push(`nazwa → ${v.title}`);
   if (to !== p.status && !konczy) log.push(`stan → ${PROJECT_STATUS[to].toLowerCase()}`);
   if (planHours !== p.planHours) log.push(`plan czasu → ${planHours} h/tydz.`);
-  if ((series && seriesLabel(series)) !== (stara && seriesLabel(stara))) log.push(series ? `stałe bloki → ${seriesLabel(series)}` : "stałe bloki wyłączone");
+  if (!notice && (series && seriesLabel(series)) !== (stara && seriesLabel(stara))) log.push(series ? `stałe bloki → ${seriesLabel(series)}` : "stałe bloki wyłączone");
   if (v) {
     const dawne = new Map(p.milestones.map((m) => [m.id as string | null, m]));
     log.push(...v.milestones.filter((m) => !dawne.has(m.id)).map((m) => `nowy kamień: ${m.name}`));
@@ -197,17 +202,21 @@ export function projectChange(p: Project, ch: ProjectChange, t: ChangeTime): { c
   };
 }
 
-export function newProjectChange(i: ProjectInput, t: ChangeTime): SaveChange {
-  const seria = i.status === "wip" && i.series ? nowaSeria(i.series, i, [], null, t) : null;
+export function newProjectChange(i: ProjectInput, t: ChangeTime): { change: SaveChange; notice: "termin-minal" | null } {
+  const zSeria = i.status === "wip" && i.series !== null;
+  const seria = zSeria ? nowaSeria(i.series!, i, [], null, t) : null;
   return {
-    project: {
-      ...kolumny(i),
-      status: i.status,
-      plan_history: [{ from: viewRange("tydzien", t.today, t.weekStart).from, h: i.planHours }],
-      ...(i.status === "wip" ? { resumed_on: t.today } : i.status === "done" ? { finished_on: t.today } : { block_plan: pamiec(i.series) }),
+    change: {
+      project: {
+        ...kolumny(i),
+        status: i.status,
+        plan_history: [{ from: viewRange("tydzien", t.today, t.weekStart).from, h: i.planHours }],
+        ...(i.status === "wip" ? { resumed_on: t.today } : i.status === "done" ? { finished_on: t.today } : { block_plan: pamiec(i.series) }),
+      },
+      milestones: kamienie(i),
+      blocks: seria ? [seria] : [],
     },
-    milestones: kamienie(i),
-    blocks: seria ? [seria] : [],
+    notice: zSeria && !seria ? "termin-minal" : null,
   };
 }
 
