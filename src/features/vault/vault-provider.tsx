@@ -48,6 +48,10 @@ export type VaultState = {
   retry(): void;
   // Szkic okna hasła, tylko zaszyfrowany kluczem sejfu; przeżywa blokadę, znika po resecie i zmianie konta
   draft: React.RefObject<SecretValue | null>;
+  // Szyfruje i zapamiętuje szkic, zostaje najnowszy; null = szkic niepotrzebny (zapis albo odrzucenie)
+  saveDraft(text: string | null): Promise<void>;
+  // Jawny szkic; null = nie ma go, sejf jest zamknięty albo szkic był nieczytelny i właśnie zniknął
+  readDraft(): Promise<string | null>;
 };
 
 const AKTYWNOSC = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"] as const;
@@ -74,6 +78,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   const [attempts, setAttempts] = React.useState<Attempts>({ left: MAX_TRIES, until: null });
   const [loadFailed, setLoadFailed] = React.useState(false);
   const draft = React.useRef<SecretValue | null>(null);
+  const nrSzkicuRef = React.useRef(0);
   const [settings, setSettings] = React.useState<VaultSettings>(DOMYSLNE_USTAWIENIA);
   // Czas blokady w ref, bo czytają go callbacki i nasłuch aktywności
   const blokadaMsRef = React.useRef(DOMYSLNE_USTAWIENIA.lockMin * 60_000);
@@ -348,6 +353,34 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     return decryptSecret(key, v);
   }, []);
 
+  const saveDraft = React.useCallback(
+    async (text: string | null): Promise<void> => {
+      // Bez klucza nie ruszamy numeru, bo szyfrowanie zaczęte tuż przed blokadą ma jeszcze zapisać swój szkic
+      if (text !== null && !keyRef.current) return;
+      const nr = ++nrSzkicuRef.current;
+      if (text === null) {
+        draft.current = null;
+        return;
+      }
+      const konto = userIdRef.current;
+      const generacja = generationRef.current;
+      const v = await encrypt(text).catch(() => null);
+      if (v && nr === nrSzkicuRef.current && konto === userIdRef.current && generacja === generationRef.current) draft.current = v;
+    },
+    [encrypt],
+  );
+
+  const readDraft = React.useCallback(async (): Promise<string | null> => {
+    const key = keyRef.current;
+    const v = draft.current;
+    if (!key || !v) return null;
+    const tekst = await decryptSecret(key, v);
+    // W międzyczasie nowszy szkic, zapis albo reset
+    if (draft.current !== v) return null;
+    if (tekst === null) draft.current = null;
+    return tekst;
+  }, []);
+
   const changePassword = React.useCallback(
     async (oldPw: string, newPw: string): Promise<Wynik> => {
       if (masterPasswordStrength(newPw) < MASTER_MIN_STRENGTH) return { ok: false, message: ZA_SLABE };
@@ -462,8 +495,10 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       loadFailed,
       retry,
       draft,
+      saveDraft,
+      readDraft,
     }),
-    [status, generation, createdAt, remainingMs, setup, unlock, lock, encrypt, decrypt, changePassword, reset, onStaleGeneration, settings, saveSettings, confirmReveal, userId, attempts, loadFailed, retry],
+    [status, generation, createdAt, remainingMs, setup, unlock, lock, encrypt, decrypt, changePassword, reset, onStaleGeneration, settings, saveSettings, confirmReveal, userId, attempts, loadFailed, retry, saveDraft, readDraft],
   );
 
   return (

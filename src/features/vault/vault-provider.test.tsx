@@ -739,6 +739,70 @@ describe("wczytanie, szkic i zmiana konta", () => {
     expect(szkic.current).toBeNull();
   });
 
+  it("saveDraft i readDraft: szkic zaszyfrowany, najnowszy wygrywa, null go kasuje także w trakcie szyfrowania", async () => {
+    const widok = await zamontuj();
+    const v = () => widok.result.current;
+    await act(async () => void (await v().unlock(HASLO)));
+    // Pierwsze szyfrowanie kończy się ostatnie
+    const szyfruj = crypto.subtle.encrypt.bind(crypto.subtle);
+    let pusc!: () => void;
+    const czekaj = new Promise<void>((r) => (pusc = r));
+    vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...a) => {
+      await czekaj;
+      return szyfruj(...a);
+    });
+    const stary = v().saveDraft("stary");
+    await v().saveDraft("nowy-tekst");
+    pusc();
+    await stary;
+    expect(JSON.stringify(v().draft.current)).not.toContain("nowy-tekst");
+    expect(v().draft.current).toMatchObject({ v: 1, g: 3 });
+    expect(await v().readDraft()).toBe("nowy-tekst");
+
+    const wToku = v().saveDraft("po-zapisie");
+    await v().saveDraft(null);
+    await wToku;
+    expect(v().draft.current).toBeNull();
+
+    v().draft.current = SZKIC;
+    expect(await v().readDraft()).toBeNull();
+    expect(v().draft.current).toBeNull();
+  });
+
+  it("blokada w trakcie szyfrowania szkicu zostawia najnowszy, a późniejszy bez klucza go nie unieważnia", async () => {
+    const widok = await zamontuj();
+    const v = () => widok.result.current;
+    await act(async () => void (await v().unlock(HASLO)));
+    const wToku = v().saveDraft("ostatni");
+    await act(async () => {
+      v().lock();
+      await Promise.all([wToku, v().saveDraft("za późno")]);
+    });
+    expect(v().draft.current).not.toBeNull();
+    expect(await v().readDraft()).toBeNull();
+    expect(v().draft.current).not.toBeNull();
+    await act(async () => void (await v().unlock(HASLO)));
+    expect(await v().readDraft()).toBe("ostatni");
+  });
+
+  it("reset w trakcie szyfrowania: szkic poprzedniego sejfu nie zostaje", async () => {
+    resetVault.mockResolvedValue({ ok: true, cleared: 0 });
+    const widok = await zamontuj();
+    await act(async () => void (await widok.result.current.unlock(HASLO)));
+    let pusc!: () => void;
+    const czekaj = new Promise<void>((r) => (pusc = r));
+    const szyfruj = crypto.subtle.encrypt.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...a) => {
+      await czekaj;
+      return szyfruj(...a);
+    });
+    const wToku = widok.result.current.saveDraft("stary sejf");
+    await act(async () => void (await widok.result.current.reset()));
+    pusc();
+    await act(async () => wToku);
+    expect(widok.result.current.draft.current).toBeNull();
+  });
+
   it("inne konto z tą samą generacją: klucz i szkic poprzedniego znikają, licznik nowego konta", async () => {
     const widok = await zamontuj();
     await act(async () => {

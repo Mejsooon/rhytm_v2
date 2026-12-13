@@ -2,7 +2,7 @@
 
 // Ekran „Hasła / sejf” (CMPasswords): raport bezpieczeństwa, tabela wpisów i szczegóły wybranego.
 // Korzeń i stan ekranu przeżywają blokadę, ale serwisy, loginy i adresy są w DOM tylko przy otwartym sejfie.
-import { startTransition, useEffect, useLayoutEffect, useOptimistic, useRef, useState } from "react";
+import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useOptimistic, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -22,7 +22,9 @@ import { logAccess } from "./access-log";
 import { analyze, createFingerprint, type Fingerprint } from "./analysis";
 import { EntriesTable, type Filter } from "./entries-table";
 import { EntryDetails } from "./entry-details";
-import { filterEntries, readouts, type Check, type Entry, type PasswordsData } from "./model";
+import { generatePassword } from "./generator";
+import { filterEntries, newEntryCategory, readouts, type Check, type Entry, type PasswordsData } from "./model";
+import { GENERATOR, PasswordDialog, type PasswordForm, type Stored } from "./password-dialog";
 import { useEntryToast } from "./use-entry-toast";
 import { VaultBar } from "./vault-bar";
 
@@ -30,7 +32,9 @@ const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const BEZ_FILTRA: Filter = { tab: null, issue: null, q: "" };
 const BEZ_WYNIKOW: Record<string, Check> = {};
 
-type Okno = { kind: "password"; entry: Entry | null; generate: boolean } | { kind: "categories" };
+type Okno =
+  | { kind: "password"; entry: Entry | null; stored: Stored; initial: PasswordForm; version: string | null; reveal: boolean; asks: boolean; notice?: string }
+  | { kind: "categories" };
 
 export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
   const router = useRouter();
@@ -46,7 +50,7 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
 
   const [filtr, setFiltr] = useState(BEZ_FILTRA);
   const [wybrany, setWybrany] = useState<string | null>(() => filterEntries(zSerwera.entries, BEZ_WYNIKOW, zSerwera.today, BEZ_FILTRA)[0]?.id ?? null);
-  const [, setOkno] = useState<Okno | null>(null);
+  const [okno, setOkno] = useState<Okno | null>(null);
   const [wersjaHistorii, setWersjaHistorii] = useState(0);
   // Wyniki pasują tylko do tych wpisów, z których powstały; odciski porównuje się funkcją `print` z tej samej analizy
   // wynik null = analiza się nie udała
@@ -63,8 +67,26 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
     setOkno(null);
     if (status !== "brak") setAnulowano(false);
   }
+  // Sejf zamknięty na oczach: po odblokowaniu szkic wraca bez drugiego pytania o hasło główne
+  const zamkniety = useRef(false);
   // Opuszczona trasa zostaje w <Activity> ze stanem, więc okno zamykamy sami
-  useLayoutEffect(() => () => setOkno(null), []);
+  useLayoutEffect(
+    () => () => {
+      setOkno(null);
+      zamkniety.current = false;
+    },
+    [],
+  );
+  // Nowy numer porzuca otwieranie okna w toku: blokada, wyjście z ekranu albo kolejne kliknięcie
+  const otwarcie = useRef(0);
+  useLayoutEffect(
+    () => () => {
+      otwarcie.current += 1;
+    },
+    [status],
+  );
+  // Zapisy okna hasła w toku, także gdy okno już zniknęło
+  const zapisy = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     if (!odblokowany) return;
@@ -85,10 +107,22 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
   const checks = aktualna?.wynik?.checks ?? BEZ_WYNIKOW;
   const nieudana = aktualna !== null && aktualna.wynik === null;
 
-  // Wybór i wpisy widziane po await
-  const teraz = useRef({ wybrany, entries });
+  // Wybór i wpisy widziane po await, okno sprzed blokady
+  const teraz = useRef({ wybrany, entries, okno });
+  // Przed odświeżeniem `teraz`, bo blokada zdążyła już zamknąć okno
+  const poZmianieStanu = useEffectEvent(() => {
+    if (status === "odblokowany") {
+      const pytaj = !zamkniety.current;
+      zamkniety.current = false;
+      if (vault.draft.current) void przywroc(pytaj);
+      return;
+    }
+    zamkniety.current = true;
+    if (status === "zablokowany" && teraz.current.okno?.kind === "password" && vault.draft.current) toast("Sejf się zablokował. Okno wróci po odblokowaniu.");
+  });
+  useEffect(() => poZmianieStanu(), [status]);
   useEffect(() => {
-    teraz.current = { wybrany, entries };
+    teraz.current = { wybrany, entries, okno };
   });
 
   // Esc zamyka okno ustawiania także wtedy, gdy fokus jest poza nim (treść pod spodem jest inert)
@@ -140,7 +174,69 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
     });
   }
 
-  const dodaj = () => setOkno({ kind: "password", entry: null, generate: true });
+  async function odczytaj(e: Entry): Promise<Stored> {
+    const tekst = async (v: Entry["password"]) => (v === null ? "" : v === "broken" ? null : await decrypt(v).catch(() => null));
+    const [password, note] = await Promise.all([tekst(e.password), tekst(e.note)]);
+    return { password, note };
+  }
+
+  // Niezapisane okno po blokadzie albo powrocie na ekran. Anulowane pytanie o hasło główne zostawia szkic. true = okno otwarte.
+  async function przywroc(pytaj: boolean): Promise<boolean> {
+    const nr = ++otwarcie.current;
+    // Zapis wysłany przed blokadą może się jeszcze udać, a wtedy szkicu już nie ma
+    await zapisy.current;
+    if (nr !== otwarcie.current || !vault.draft.current) return false;
+    if (pytaj && !(await vault.confirmReveal())) return false;
+    const tekst = await vault.readDraft();
+    if (tekst === null || nr !== otwarcie.current) return false;
+    const szkic = JSON.parse(tekst) as { entryId: string | null; version: string | null; form: PasswordForm };
+    const entry = teraz.current.entries.find((e) => e.id === szkic.entryId) ?? null;
+    const stored = entry ? await odczytaj(entry) : { password: "", note: "" };
+    if (nr !== otwarcie.current) return false;
+    setOkno({
+      kind: "password",
+      entry,
+      stored,
+      initial: szkic.form,
+      version: entry && szkic.version,
+      reveal: false,
+      asks: true,
+      notice: szkic.entryId !== null && !entry ? "Tego wpisu nie ma już w sejfie. Zapis doda nowy." : undefined,
+    });
+    return true;
+  }
+
+  // entry null = nowy wpis
+  async function otworz(wybranyWpis: Entry | null, generate: boolean) {
+    // Nowe okno zastąpiłoby niezapisany szkic, np. po anulowanym pytaniu o hasło główne
+    if (vault.draft.current) {
+      if (await przywroc(true)) toast("Najpierw zapisz albo odrzuć to hasło.");
+      return;
+    }
+    const nr = ++otwarcie.current;
+    if (wybranyWpis === null) {
+      const initial = { service: "", login: "", url: "", password: generatePassword(GENERATOR), note: "", categoryId: newEntryCategory(data, filtr.tab), tfa: false };
+      return setOkno({ kind: "password", entry: null, stored: { password: "", note: "" }, initial, version: null, reveal: false, asks: false });
+    }
+    if (!(await vault.confirmReveal())) return;
+    // Wpis mógł się odświeżyć, gdy okno z pytaniem było otwarte
+    const entry = teraz.current.entries.find((e) => e.id === wybranyWpis.id);
+    if (!entry || nr !== otwarcie.current) return;
+    const stored = await odczytaj(entry);
+    if (nr !== otwarcie.current) return;
+    const { service, login, url, categoryId, tfa } = entry;
+    const password = generate ? generatePassword(GENERATOR) : (stored.password ?? "");
+    setOkno({
+      kind: "password",
+      entry,
+      stored,
+      initial: { service, login, url, password, note: stored.note ?? "", categoryId, tfa },
+      version: entry.version,
+      reveal: generate,
+      asks: false,
+    });
+  }
+  const dodaj = () => void otworz(null, true);
 
   return (
     <div className="relative flex min-w-0 flex-1 flex-col">
@@ -234,11 +330,37 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
               onCopyLogin={(e) => void copy(async () => e.login, "login")}
               onCopyPassword={(e) => void kopiujHaslo(e)}
               onRevealed={(e) => zapiszZdarzenie(e, "revealed")}
-              onEdit={(entry, generate) => setOkno({ kind: "password", entry, generate })}
+              onEdit={(e, generate) => void otworz(e, generate)}
               onDelete={usunWpis}
             />
           </div>
         </div>
+      )}
+
+      {odblokowany && okno?.kind === "password" && (
+        <PasswordDialog
+          data={data}
+          entry={okno.entry}
+          stored={okno.stored}
+          initial={okno.initial}
+          version={okno.version}
+          reveal={okno.reveal}
+          asks={okno.asks}
+          notice={okno.notice}
+          print={aktualna?.wynik?.print ?? null}
+          checks={checks}
+          notify={komunikat}
+          onSaving={(p) => {
+            zapisy.current = Promise.all([zapisy.current, p]);
+          }}
+          onClose={() => setOkno(null)}
+          onSaved={(id) => {
+            setOkno(null);
+            setWybrany(id);
+            setWersjaHistorii((n) => n + 1);
+            router.refresh();
+          }}
+        />
       )}
 
       {ustawianie && (

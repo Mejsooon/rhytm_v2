@@ -88,6 +88,7 @@ export function useReturnFocus() {
 }
 
 export function SportDialog({
+  kk,
   title,
   description,
   mono = false,
@@ -105,6 +106,8 @@ export function SportDialog({
   className,
   children,
 }: {
+  // .sx-kk nad tytułem
+  kk?: string;
   title: string;
   description: string;
   // Opis z datą i godziną cyframi mono
@@ -146,6 +149,7 @@ export function SportDialog({
         )}
       >
         <div className="flex-none px-5 pt-5 pb-1">
+          {kk && <span className="kk mt-1 block">{kk}</span>}
           <DialogTitle className="m-0 mb-0.5 pr-9 font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-medium tracking-[-.01em]">{title}</DialogTitle>
           <DialogPrimitive.Description className={cn("m-0 text-[13px] leading-5 text-[#52525b]", mono && "font-mono tabular-nums")}>
             {description}
@@ -303,7 +307,7 @@ export function SwitchRow({
   onChange,
 }: {
   label: string;
-  hint: string;
+  hint?: string;
   checked: boolean;
   // Zablokowany zostaje w kolejności Tab, żeby czytnik ekranu odczytał z `hint`, dlaczego
   disabled?: boolean;
@@ -322,14 +326,14 @@ export function SwitchRow({
       <Switch
         checked={checked}
         aria-disabled={disabled || undefined}
-        aria-describedby={opis}
+        aria-describedby={hint ? opis : undefined}
         onCheckedChange={disabled ? undefined : onChange}
         aria-label={label}
         className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
       />
       <span>
         <b className="block text-[13px] leading-5 font-medium">{label}</b>
-        <span id={opis} className="block text-xs leading-4 text-[#71717a]">{hint}</span>
+        {hint && <span id={opis} className="block text-xs leading-4 text-[#71717a]">{hint}</span>}
       </span>
     </label>
   );
