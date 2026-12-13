@@ -157,6 +157,10 @@ export function projectChange(p: Project, ch: ProjectChange, t: ChangeTime): { c
     }
   }
 
+  // Przy „W toku” zapamiętany plan znaczy „włączony”, także gdy zabrakło miejsca przed terminem. Serii usuniętej
+  // w Kalendarzu zapis innych pól nie wyłącza.
+  const zmienPlan = (zaczyna || series !== null || p.series !== null) && (series && seriesLabel(series)) !== (p.plan && seriesLabel(p.plan));
+
   const log: string[] = [];
   if (due !== p.due) log.push(`termin projektu → ${due ? dm(due) : "brak"}`);
   if (start !== p.start) log.push(`start projektu → ${start ? dm(start) : "brak"}`);
@@ -190,7 +194,7 @@ export function projectChange(p: Project, ch: ProjectChange, t: ChangeTime): { c
         ...(planHours !== p.planHours && { plan_history: [...p.planHistory.filter((x) => x.from < tydzien), { from: tydzien, h: planHours }] }),
         ...(to !== p.status && { status: to, finished_on: konczy ? t.today : null }),
         ...(zaczyna && { resumed_on: t.today }),
-        ...(to !== "wip" && { block_plan: to === "done" ? null : pamiec(series) }),
+        ...((to !== "wip" || zmienPlan) && { block_plan: to === "done" ? null : pamiec(series) }),
       },
       ...(v && { milestones: kamienie(v) }),
       ...(zamknij && { close_open: true as const }),
@@ -211,7 +215,8 @@ export function newProjectChange(i: ProjectInput, t: ChangeTime): { change: Save
         ...kolumny(i),
         status: i.status,
         plan_history: [{ from: viewRange("tydzien", t.today, t.weekStart).from, h: i.planHours }],
-        ...(i.status === "wip" ? { resumed_on: t.today } : i.status === "done" ? { finished_on: t.today } : { block_plan: pamiec(i.series) }),
+        ...(i.status === "wip" && { resumed_on: t.today }),
+        ...(i.status === "done" ? { finished_on: t.today } : { block_plan: pamiec(i.series) }),
       },
       milestones: kamienie(i),
       blocks: seria ? [seria] : [],

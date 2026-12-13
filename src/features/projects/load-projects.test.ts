@@ -6,16 +6,19 @@ const { ensureProjects } = vi.hoisted(() => ({ ensureProjects: vi.fn() }));
 vi.mock("./ensure-projects", () => ({ ensureProjects }));
 
 import { loadProjectCount, loadProjectOptions, loadProjects } from "./load-projects";
+import { projectChange } from "./project-change";
 
 // Wtorek, 13:00 w Warszawie; tydzień od poniedziałku 16.11
 const DZIS = "2026-11-17";
 const P = "a1000000-0000-4000-8000-000000000001";
+const PLAN = { days: [2, 4], startMin: 1140 };
 const INNY = "a1000000-0000-4000-8000-000000000002";
 
-const wiersz = (o = {}) => ({
+const wierszProjektu = (o = {}) => ({
   id: P, title: "rhytm", area_id: "wlasne", status: "wip", start_on: null, due_on: "2026-12-15", finished_on: null, resumed_on: null, repo: "", description: "",
   plan_hours: 8, plan_history: [{ from: "2026-11-02", h: 8 }], block_plan: null, color: 2, updated_at: "2026-11-16T10:00:00.123456+00:00", project_milestones: [], ...o,
 });
+const wiersz = wierszProjektu;
 const zadanie = (id: string, o = {}) => ({
   id, project_id: P, milestone_id: null, title: `Zadanie ${id}`, status: "todo", priority: "mid", due_on: null, done_on: null, note: "", updated_at: "2026-11-16T10:00:00+00:00", ...o,
 });
@@ -114,6 +117,18 @@ describe("loadProjects: czas", () => {
     dwaOdczyty("block_statuses", [], [decyzja("s", "2026-11-05")]);
     expect((await projekt()).doneWeek).toEqual([{ title: "rhytm", date: "2026-11-16", startMin: 600, endMin: 720 }]);
   });
+
+  it.each([
+    ["mon", "2026-10-26", 60, "2026-11-02", 120],
+    ["sun", "2026-10-25", 0, "2026-11-01", 180],
+  ])("niedziela i poniedziałek starszego tygodnia, tydzień od %s", async (week_start, t1, min1, t2, min2) => {
+    tabele.profiles = fakeTable({ single: { timezone: "Europe/Warsaw", week_start, clock: "24", block_status_since: "2026-10-01" } });
+    bloki(["project", raz("nd", "2026-11-01T10:00", { duration_min: 60 })], ["project", raz("pn", "2026-11-02T10:00")]);
+    dane("block_statuses", decyzja("nd", "2026-11-01"), decyzja("pn", "2026-11-02"));
+    const { weeks } = await projekt(P);
+    expect(weeks.filter((w) => w.from === t1 || w.from === t2)).toEqual([{ from: t1, done: min1 }, { from: t2, done: min2 }]);
+    expect(weeks.reduce((suma, w) => suma + w.done, 0)).toBe(180);
+  });
 });
 
 describe("loadProjects: przyszłe bloki", () => {
@@ -166,6 +181,9 @@ describe("loadProjects: blok zadania", () => {
 
 describe("loadProjects: stały blok", () => {
   const stala = async () => (await projekt()).series;
+  // Przy „W toku” zapamiętany plan znaczy „włączony”
+  const wiersz = (o = {}) => wierszProjektu({ block_plan: PLAN, ...o });
+  beforeEach(() => void dane("projects", wiersz()));
   const obce = (...dni: string[]) => dane("tasks", ...dni.map((d) => naLiscie(`obce-${d}`, "s", d)));
 
   it("z Kalendarza, razem ze zmianami zrobionymi tam; usunięta tam albo poza „W toku” → null", async () => {
@@ -200,31 +218,32 @@ describe("loadProjects: stały blok", () => {
     expect((await stala())?.ended).toBe(true);
   });
 
-  it("resztka po wstrzymaniu nie jest żywą serią, także gdy cudze zadanie leży dalej niż 28 dni albo w dniu terminu", async () => {
-    bloki(["series", seria("s", { until: "2026-11-24" })]);
-    obce("2026-11-24");
-    dane("block_exceptions", odwolane("s", DZIS), odwolane("s", "2026-11-19"));
-    expect(await stala()).toBeNull();
-
-    const dni = ["2026-11-17", "2026-11-19", "2026-11-24", "2026-11-26", "2026-12-01", "2026-12-03", "2026-12-08", "2026-12-10"];
-    bloki(["series", seria("s", { until: "2026-12-15" })]);
-    obce("2026-12-15");
-    dane("block_exceptions", ...dni.map((d) => odwolane("s", d)));
-    expect(await stala()).toBeNull();
-
-    dane("projects", wiersz({ due_on: "2027-03-01" }));
-    bloki(["series", seria("s", { until: "2026-12-22" })]);
-    obce("2026-12-22");
-    dane("block_exceptions", ...[...dni, "2026-12-15", "2026-12-17"].map((d) => odwolane("s", d)));
+  it("wyłączony przełącznik zostaje wyłączony, choć wisi wystąpienie z cudzym zadaniem, a dłuższy termin nie przywraca serii", async () => {
+    // Po wyłączeniu kilka dni temu: ostatni dzień zostaje przez cudze zadanie, resztę odwołano
+    dane("projects", wiersz({ due_on: "2026-11-19", block_plan: null }));
+    bloki(["series", seria("s", { until: "2026-11-19" })]);
+    dane("block_exceptions", odwolane("s", DZIS));
+    obce("2026-11-19");
+    const { projects: [p], ...t } = await loadProjects(supabase, "u1");
+    expect(p.series).toBeNull();
+    expect(projectChange(p, { kind: "edit", values: { ...p, series: null, due: "2027-01-10" } }, t).change.blocks).toEqual([]);
+    // To samo, gdy cudze zadanie usunięto w Kalendarzu
+    dane("tasks");
     expect(await stala()).toBeNull();
   });
 
-  it("żywa seria z cudzymi zadaniami zostaje żywa, także przed samym terminem", async () => {
-    bloki(["series", seria("s", { until: undefined })]);
-    obce(DZIS, "2026-11-19", "2026-11-24");
-    expect((await stala())?.ended).toBe(false);
-    dane("projects", wiersz({ due_on: "2026-11-19" }));
+  it("seria do terminu, której zostały tylko odwołane dni, jest żywa, a dłuższy termin ją przedłuża", async () => {
+    dane("projects", wiersz({ due_on: "2026-11-19", block_plan: PLAN }));
     bloki(["series", seria("s", { until: "2026-11-19" })]);
+    dane("block_exceptions", odwolane("s", DZIS), odwolane("s", "2026-11-19"));
+    const { projects: [p], ...t } = await loadProjects(supabase, "u1");
+    expect(p.series).toMatchObject({ blockId: "s", ended: false });
+    expect(projectChange(p, { kind: "edit", values: { ...p, due: "2027-01-10" } }, t).change.blocks).toEqual([{ op: "until", block: "s", until: "2027-01-10" }]);
+  });
+
+  it("żywa seria z samymi cudzymi zadaniami zostaje żywa, także skrócona w Kalendarzu", async () => {
+    bloki(["series", seria("s", { until: "2026-11-19" })]);
+    obce(DZIS, "2026-11-19");
     expect(await stala()).toMatchObject({ blockId: "s", ended: false });
   });
 });

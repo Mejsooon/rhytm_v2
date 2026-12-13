@@ -12,12 +12,12 @@ const KAMIENIE = [
   { id: "m1", name: "Makiety Data Design", from: "2026-11-01", to: "2026-11-24" },
   { id: "m2", name: "Komponenty w kodzie", from: "2026-11-25", to: "2026-12-05" },
 ];
-const wToku = (o: Partial<Project> = {}) => projekt({ title: "rhytm v3", start: "2026-11-01", due: TERMIN, series: SERIA, milestones: KAMIENIE, ...o });
+const wToku = (o: Partial<Project> = {}) => projekt({ title: "rhytm v3", start: "2026-11-01", due: TERMIN, series: SERIA, plan: PLAN, milestones: KAMIENIE, ...o });
 const wstrzymany = (o: Partial<Project> = {}) => wToku({ status: "hold", series: null, plan: PLAN, ...o });
 const dzien = (o: Partial<SeriesDay>): SeriesDay => ({ blockId: "s1", day: "2026-11-24", date: o.day ?? "2026-11-24", settled: false, foreign: 0, ...o });
 const wartosci = (p: Project, o: Partial<ProjectInput> = {}): ProjectInput => ({
   title: p.title, areaId: p.areaId, status: p.status, start: p.start, due: p.due, repo: p.repo, description: p.description, planHours: p.planHours,
-  series: p.series ? { days: p.series.days, startMin: p.series.startMin } : p.plan, milestones: p.milestones, ...o,
+  series: p.series ? { days: p.series.days, startMin: p.series.startMin } : p.status === "wip" ? null : p.plan, milestones: p.milestones, ...o,
 });
 const edycja = (p: Project, o: Partial<ProjectInput> = {}, leave?: { closeOpen: boolean; removeCalendar: boolean }) =>
   projectChange(p, { kind: "edit", values: wartosci(p, o), leave }, TERAZ);
@@ -68,7 +68,7 @@ describe("wejście w „W toku”", () => {
   });
 
   it("przywrócenie zakończonego czyści datę oddania i nie zakłada bloków", () => {
-    const oddany = wToku({ status: "done", series: null, finishedOn: "2026-11-10" });
+    const oddany = wToku({ status: "done", series: null, plan: null, finishedOn: "2026-11-10" });
     expect(stan(oddany, "wip").change).toEqual({ project: { status: "wip", finished_on: null, resumed_on: DZIS }, blocks: [], log: ["stan → w toku"] });
   });
 
@@ -221,6 +221,30 @@ describe("edycja stałego bloku", () => {
     expect(leaveQuestion(p, "hold")).toMatchObject({ series: false });
   });
 
+  it("przy „W toku” zapamiętany plan znaczy „włączony”: zapisuje się włączenie, zmiana i wyłączenie", () => {
+    const plan = (p: Project, o: Partial<ProjectInput>) => edycja(p, o).change.project!.block_plan;
+    const wylaczony = wToku({ series: null, plan: null });
+    expect(plan(wylaczony, { series: PLAN })).toEqual(PLAN);
+    expect(plan(wToku(), { series: { days: [5, 1], startMin: 600 } })).toEqual({ days: [1, 5], startMin: 600 });
+    expect(plan(wToku(), { series: null })).toBeNull();
+    // także gdy seria dobiegła końca i w Kalendarzu nie ma czego ruszać
+    const po = wToku({ due: "2026-11-03", series: { ...SERIA, until: "2026-11-03", ended: true } });
+    expect(edycja(po, { series: null }).change).toMatchObject({ project: { block_plan: null }, blocks: [], log: ["stałe bloki wyłączone"] });
+    // wznowienie z wyłączonym przełącznikiem
+    expect(plan(wstrzymany(), { status: "wip", series: null })).toBeNull();
+    for (const p of [wToku(), wylaczony, wToku({ series: null })]) {
+      expect(edycja(p, { description: "x", due: "2027-01-10" }).change.project).not.toHaveProperty("block_plan");
+    }
+  });
+
+  it("brak miejsca przed terminem nie kasuje zapamiętanego planu", () => {
+    const p = wToku({ due: "2026-11-18" });
+    const inny = { days: [5], startMin: 1140 };
+    expect(edycja(p, { series: inny })).toMatchObject({ notice: "termin-minal", change: { project: { block_plan: inny } } });
+    expect(stan(wstrzymany({ due: "2026-11-16" }), "wip").change.project).not.toHaveProperty("block_plan");
+    expect(newProjectChange({ ...wartosci(p), series: inny }, TERAZ)).toMatchObject({ notice: "termin-minal", change: { project: { block_plan: inny } } });
+  });
+
   it("seria bez miejsca przed terminem nie trafia do dziennika", () => {
     const p = wToku({ due: "2026-11-18", series: null });
     expect(edycja(p, { series: { days: [5], startMin: 1140 } })).toMatchObject({ change: { blocks: [], log: ["zapisano dane projektu"] }, notice: "termin-minal" });
@@ -328,7 +352,7 @@ describe("nowy projekt", () => {
     expect(nowy()).toEqual({ notice: null, change: {
       project: {
         title: "rhytm v3", area_id: "Własne", start_on: "2026-11-01", due_on: TERMIN, repo: "", description: "", plan_hours: 3,
-        status: "wip", plan_history: [{ from: "2026-11-16", h: 3 }], resumed_on: DZIS,
+        status: "wip", plan_history: [{ from: "2026-11-16", h: 3 }], resumed_on: DZIS, block_plan: PLAN,
       },
       milestones: [{ id: null, name: "Start", start_on: "2026-11-01", end_on: "2026-11-24", position: 0 }],
       blocks: [NOWA],

@@ -281,8 +281,9 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
       }),
     );
 
-    // Stały blok: najnowsza żywa seria, a bez niej najnowsza, która dobiegła do terminu projektu
-    const serie = (r.status === "wip" ? stale.filter((b) => b.recurrence !== null) : [])
+    // Stały blok: najnowsza żywa seria, a bez niej najnowsza, która dobiegła do terminu projektu. Bez zapamiętanego planu
+    // jest wyłączony, choćby w Kalendarzu zostały wystąpienia z cudzymi zadaniami.
+    const serie = (r.status === "wip" && r.block_plan !== null ? stale.filter((b) => b.recurrence !== null) : [])
       .sort((a, b) => b.start_local.localeCompare(a.start_local))
       .map((b) => {
         const until = (b.recurrence as Recurrence).until ?? null;
@@ -291,15 +292,9 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
         const ostatni = [today, b.start_local, ...(zapisane.get(b.id) ?? []), ...swoje.map((w) => w.new_start_local ?? "")].sort().at(-1)!.slice(0, 10);
         const reszta = expandOccurrences([b], swoje, today, addDays(ostatni, 7)).filter(przyszle);
         const minela = until !== null && until < today;
-        // Resztka po wstrzymaniu albo wyłączeniu ma przed sobą tylko wystąpienia z cudzym zadaniem. Tak samo może wyglądać
-        // końcówka żywej serii, ale ta sięga terminu projektu i nie ma odwołanych dni.
-        const pelna = until === r.due_on && !swoje.some((w) => w.kind === "cancelled" && w.occurrence_date >= today);
-        return {
-          b,
-          until,
-          zywa: !minela && (reszta.some((o) => obce(o) === 0) || (reszta.length > 0 && pelna)),
-          ended: until !== null && until === r.due_on && (minela || reszta.length === 0),
-        };
+        // Odwołane dni też są przed serią: po przedłużeniu mają zostać odwołane
+        const zywa = !minela && (reszta.length > 0 || swoje.some((w) => w.kind === "cancelled" && w.occurrence_date >= today));
+        return { b, until, zywa, ended: !zywa && until !== null && until === r.due_on };
       });
     const stala = serie.find((s) => s.zywa) ?? serie.find((s) => s.ended);
 
