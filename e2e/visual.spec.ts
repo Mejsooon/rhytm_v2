@@ -16,6 +16,7 @@ import {
   zasiejNawyk,
   zasiejSen,
 } from "./helpers/nawyki";
+import { kontoWPoludnie, zasiejProjekt } from "./helpers/projekty";
 import {
   dzienTygodnia,
   zasiejBieg,
@@ -23,7 +24,6 @@ import {
   zasiejTrening,
 } from "./helpers/sport";
 import {
-  utworzProjekty,
   utworzTabele,
   utworzWebsites,
   idSubskrypcji,
@@ -787,29 +787,58 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "ustawienia-kosz", projekt);
   });
 
-  // Strony z szablonów z danymi: Projekty (S2Projects, także Tablica) i Strony WWW
-  test("zrzuty /strony Projekty i Strony WWW z wierszami (makieta S2Projects)", async ({
+  // Projekty: portfel (tabela i tablica) i strona projektu (tablica i lista zadań)
+  test("zrzuty /projekty i strony projektu (makiety CMProjects, CMProjectsBoard, CMProject, CMProjectList)", async ({ page }, info) => {
+    const projekt = info.project.name;
+    const { userId, dzis } = await kontoWPoludnie(page, projekt);
+    const dzien = (n: number) => przesunDate(dzis, n);
+    const { id } = await zasiejProjekt(userId, {
+      title: "rhytm v3",
+      start: dzien(-30),
+      due: dzien(25),
+      resumed: dzien(-30),
+      repo: "mejson/rhytm",
+      description: "Przebudowa aplikacji na nowy układ i własny system projektów.",
+      milestones: [
+        { name: "Fundament", from: dzien(-30), to: dzien(-12) },
+        { name: "Moduły", from: dzien(-11), to: dzien(8) },
+        { name: "Wydanie", from: dzien(9), to: dzien(25) },
+      ],
+      tasks: [
+        { title: "Model danych", doneOn: dzien(-20), milestone: 0 },
+        { title: "Logowanie", doneOn: dzien(-13), milestone: 0 },
+        { title: "Kalendarz", doneOn: dzien(-6), milestone: 1 },
+        { title: "Przegląd tygodnia", doneOn: dzien(-1), milestone: 1 },
+        { title: "Ustawienia i kosz", status: "doing", due: dzien(2), priority: "hi", milestone: 1 },
+        { title: "Eksport danych", due: dzien(6), milestone: 1 },
+        { title: "Testy z użytkownikami", due: dzien(15), priority: "lo", milestone: 2 },
+      ],
+    });
+    await zasiejProjekt(userId, { title: "Projekt z baz danych", area: "Studia", start: dzien(-20), due: dzien(5), resumed: dzien(-20), tasks: [{ title: "Schemat", doneOn: dzien(-9) }, { title: "Zapytania" }, { title: "Raport" }] });
+    await zasiejProjekt(userId, { title: "Portfolio", status: "plan", area: "Klient", start: dzien(12), due: dzien(60) });
+    await zasiejProjekt(userId, { title: "Strona Fanaberii", status: "done", area: "Klient", start: dzien(-60), due: dzien(-10), finished: dzien(-12), tasks: [{ title: "Wdrożenie", doneOn: dzien(-12) }] });
+
+    await page.goto("/projekty");
+    await expect(page.getByRole("tabpanel").getByRole("row").filter({ hasText: "rhytm v3" })).toHaveCount(1);
+    await zrzut(page, "projekty", projekt);
+    await page.getByRole("radio", { name: "Tablica" }).click();
+    await expect(page.getByRole("article", { name: "Portfolio", exact: true })).toBeVisible();
+    await zrzut(page, "projekty-tablica", projekt);
+
+    await page.goto(`/projekty/${id}`);
+    await expect(page.getByRole("article", { name: "Ustawienia i kosz", exact: true })).toBeVisible();
+    await zrzut(page, "projekt", projekt);
+    await page.getByRole("radio", { name: "Lista" }).click();
+    await expect(page.getByText("Testy z użytkownikami")).toBeVisible();
+    await zrzut(page, "projekt-lista", projekt);
+  });
+
+  // Strona z szablonu z danymi: Strony WWW
+  test("zrzuty /strony Strony WWW z wierszami", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
     const userId = await zalozKontoStron(page, projekt);
-
-    await utworzProjekty(page);
-    const idProjektow = page.url().split("/").at(-1)!;
-    await zasiejWiersze(userId, idProjektow, [
-      { Nazwa: "rhytm", Status: "W toku", Obszar: "Własne", Termin: "2026-12-15", Repo: "github.com/mejson/rhytm" },
-      { Nazwa: "Projekt z baz danych", Status: "Do zrobienia", Obszar: "Studia", Termin: "2026-12-05" },
-      { Nazwa: "Strona Fanaberii", Status: "Zrobione", Obszar: "Klient", Termin: "2026-11-07" },
-    ]);
-    await page.reload();
-    // Grupa „Zrobione” jest zwinięta (szablon), więc widać dwa wiersze
-    await expect(page.locator("tbody tr:has(input)")).toHaveCount(2);
-    await zrzut(page, "strony-projekty", projekt);
-    await page.getByRole("button", { name: "Tablica", exact: true }).click();
-    await expect(
-      page.getByRole("article", { name: "Projekt z baz danych" }),
-    ).toBeVisible();
-    await zrzut(page, "strony-projekty-tablica", projekt);
 
     await utworzWebsites(page);
     const idStron = page.url().split("/").at(-1)!;

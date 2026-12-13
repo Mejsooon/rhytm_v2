@@ -7,7 +7,7 @@ import { adminClient } from "./helpers/konto";
 
 import {
   utworzTabele,
-  utworzProjekty,
+  utworzZlecenia,
   zalozKontoStron,
   zasiejStroneSubskrypcji,
   zasiejWiersze,
@@ -158,11 +158,11 @@ test.describe("strony", () => {
     await expect(wiersze).toHaveCount(4);
   });
 
-  test("tablica: Projekty, przeciągnięcie karty do „Zrobione” zmienia Status i zostaje po odświeżeniu", async ({
+  test("tablica: przeciągnięcie karty do „Zrobione” zmienia Status i zostaje po odświeżeniu", async ({
     page,
   }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
-    await utworzProjekty(page);
+    await utworzZlecenia(page, userId);
     await zasiejWiersze(userId, page.url().split("/").at(-1)!, [
       { Nazwa: "rhytm", Status: "W toku", Obszar: "Własne" },
       { Nazwa: "Projekt z baz danych", Status: "Do zrobienia", Obszar: "Studia" },
@@ -505,22 +505,19 @@ test.describe("strony", () => {
     const plus = pasek.getByRole("button", { name: "Dodaj moduł" });
     const menu = page.getByRole("menu", { name: "Dostępne moduły" });
     await plus.click();
-    // Katalog: dwa rodzaje (książki są w Nauce), pozycja ma nazwę i opis
-    await expect(menu.getByRole("menuitem")).toHaveCount(2);
-    for (const nazwa of [/^Projekty/, /^Strony WWW/])
-      await expect(menu.getByRole("menuitem", { name: nazwa })).toBeVisible();
-
-    await menu.getByRole("menuitem", { name: /^Projekty/ }).click();
+    // Katalog: jeden rodzaj (książki są w Nauce, projekty mają własny moduł), pozycja ma nazwę i opis
+    await expect(menu.getByRole("menuitem")).toHaveCount(1);
+    await menu.getByRole("menuitem", { name: /^Strony WWW/ }).click();
     await expect(menu).toHaveCount(0);
-    const projekty = pasek.getByRole("link", { name: "Projekty", exact: true });
-    await expect(projekty).toBeVisible();
+    const strony = pasek.getByRole("link", { name: "Strony WWW", exact: true });
+    await expect(strony).toBeVisible();
 
     // Dodany moduł znika z katalogu i zostaje po odświeżeniu
     await page.reload();
-    await expect(projekty).toBeVisible();
+    await expect(strony).toBeVisible();
     await plus.click();
-    await expect(menu.getByRole("menuitem")).toHaveCount(1);
-    await expect(menu.getByRole("menuitem", { name: /^Projekty/ })).toHaveCount(0);
+    await expect(menu).toContainText("Masz już wszystkie dostępne moduły.");
+    await expect(menu.getByRole("menuitem")).toHaveCount(0);
   });
 
   test("tabela modułu: zmiana typu kolumny Autor Tekst → Liczba, stopka sumy", async ({

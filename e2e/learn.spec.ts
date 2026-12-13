@@ -37,13 +37,13 @@ test.describe("Nauka", () => {
     const haslo = randomPassword();
     const userId = await createConfirmedUser(email, haslo);
 
-    // Przed pierwszym wejściem: usunięty wiersz Projektów oraz strona Książek z trzema wierszami, trzeci w Koszu
-    const projekty = await zasiejStrone(userId, "projects", "Projekty");
-    await zasiejTabele(userId, projekty, "projects");
-    await zasiejWiersze(userId, projekty, [{ Nazwa: "Stary projekt" }]);
+    // Przed pierwszym wejściem: usunięty wiersz Stron WWW oraz strona Książek z trzema wierszami, trzeci w Koszu
+    const strony = await zasiejStrone(userId, "websites", "Strony WWW");
+    await zasiejTabele(userId, strony, "websites");
+    await zasiejWiersze(userId, strony, [{ Nazwa: "Stary blog" }]);
     const usunieto = new Date().toISOString();
-    const { error: bladProjektu } = await admin.from("page_rows").update({ deleted_at: usunieto }).eq("user_id", userId);
-    expect(bladProjektu).toBeNull();
+    const { error: bladStrony } = await admin.from("page_rows").update({ deleted_at: usunieto }).eq("user_id", userId);
+    expect(bladStrony).toBeNull();
     const dawne = await zasiejStrone(userId, "books", "Książki");
     await zasiejTabele(userId, dawne, "books");
     await zasiejWiersze(userId, dawne, [
@@ -82,7 +82,7 @@ test.describe("Nauka", () => {
     const ksiazka = wKoszu.filter({ hasText: "Clean Code" });
     await expect(ksiazka).toHaveCount(1);
     await expect(ksiazka).toContainText("Książka · Robert C. Martin");
-    await expect(wKoszu.filter({ hasText: "Stary projekt" })).toContainText("wiersz w Projekty");
+    await expect(wKoszu.filter({ hasText: "Stary blog" })).toContainText("wiersz w Strony WWW");
     await expect(wKoszu.filter({ hasText: "wiersz w Książki" })).toHaveCount(0);
 
     const zapis = poZapisie(page);

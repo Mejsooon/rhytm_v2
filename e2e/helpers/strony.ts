@@ -30,8 +30,9 @@ export async function zalozKontoStron(
   return userId;
 }
 
-// Moduł z katalogu dodany jak przez użytkownika i otwarty: „+” przy „Moduły” w pasku bocznym
-async function dodajModul(page: Page, nazwa: "Projekty" | "Strony WWW"): Promise<void> {
+// Moduł Strony WWW dodany z katalogu jak przez użytkownika i otwarty: „+” przy „Moduły” w pasku bocznym
+export async function utworzWebsites(page: Page): Promise<void> {
+  const nazwa = "Strony WWW";
   await page.goto("/dzis");
   const pasek = page.getByRole("navigation", { name: "Główna nawigacja", exact: true });
   await pasek.getByRole("button", { name: "Dodaj moduł" }).click();
@@ -92,7 +93,7 @@ export async function zasiejStrone(
 }
 
 // Tabela szablonu jak z create_page, z zapisanymi widokami i grupowaniem (przy innym rodzaju strony aplikacja by ich nie dopisała)
-export async function zasiejTabele(userId: string, idStrony: string, szablon: "books" | "projects" | "subscriptions"): Promise<void> {
+export async function zasiejTabele(userId: string, idStrony: string, szablon: "books" | "projects" | "websites" | "subscriptions"): Promise<void> {
   const admin = adminClient();
   for (const blok of buildTemplateBlocks(szablon, () => crypto.randomUUID())) {
     const pola: PageField[] = blok.fields.map(({ is_title, ...f }, i) => ({ ...f, position: i, isTitle: is_title }));
@@ -116,14 +117,13 @@ export async function zasiejStroneSubskrypcji(userId: string): Promise<string> {
   return idStrony;
 }
 
-// Moduł Projekty dodany z katalogu i otwarty
-export async function utworzProjekty(page: Page): Promise<void> {
-  await dodajModul(page, "Projekty");
-}
-
-// Moduł Strony WWW dodany z katalogu i otwarty
-export async function utworzWebsites(page: Page): Promise<void> {
-  await dodajModul(page, "Strony WWW");
+// Strona „Zlecenia” z tabelą, polami i widokami szablonu Projektów (Status dla Tablicy), otwarta pod swoim adresem.
+// Rodzaj to „websites”, bo strony „projects” aplikacja już nie pokazuje (projekty mają własny moduł)
+export async function utworzZlecenia(page: Page, userId: string): Promise<void> {
+  const id = await zasiejStrone(userId, "websites", "Zlecenia", "lucide:rocket");
+  await zasiejTabele(userId, id, "projects");
+  await page.goto(`/strony/${id}`);
+  await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue("Zlecenia");
 }
 
 // Pola i opcje bloku tabeli strony (po nazwie) i zasiew wierszy przez API administratora:
