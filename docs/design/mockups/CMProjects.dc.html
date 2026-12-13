@@ -1012,6 +1012,8 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .pf-kd.ok{background:#ecf5ee;color:#3f7350}
 .pf-kd.risk{background:#fff7ed;color:#c2410c}
 .pf-kd.late{background:#fdecec;color:#b42318}
+.pf-kd.new{background:#eef2fd;color:#2643a8}
+.pf-tb .pf-kd.done{padding:0 5px;gap:4px;letter-spacing:-.01em}
 .pf-kd.none{background:#f4f4f5;color:#71717a}
 .pf-kd.done{background:#f4f4f5;color:#2f5239}
 .pf-kd:focus-visible{box-shadow:0 0 0 2px #1f3a2b}
@@ -1053,7 +1055,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .pf-gn b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pf-gn:hover b{text-decoration:underline;text-underline-offset:3px}
 .sq{width:8px;height:8px;border-radius:2px;flex:none;background:#d4d4d8}
-.sq.ok{background:#3f7350}.sq.risk{background:#c2410c}.sq.late{background:#b42318}
+.sq.ok{background:#3f7350}.sq.risk{background:#c2410c}.sq.late{background:#b42318}.sq.new{background:#2643a8}
 .pf-gt{position:relative;height:100%}
 .pf-gbar{position:absolute;top:50%;height:12px;margin-top:-6px;border-radius:999px;background:#d5e4d9;overflow:hidden;animation:sx .7s cubic-bezier(.16,1,.3,1) both;transform-origin:left}
 .pf-gbar i{position:absolute;top:0;bottom:0;left:0;height:auto;border-radius:999px;background:#3f7350}
@@ -1112,6 +1114,37 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .pf-msi{display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--bd);border-radius:4px;font-size:11px;color:#71717a}
 .pf-msl .btn.ic{width:32px;height:32px;padding:0;justify-content:center}
 .pf-msa{align-self:flex-start}
+.chipb[aria-pressed="true"]:hover,.chipb[aria-checked="true"]:hover{background:#18181b;color:#fff}
+/* obszary: formularz nazwy i lista (jak gatunki w Książkach) */
+.chipb.nw{border-style:dashed;color:#52525b;box-shadow:none}
+.gf{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--bd);border-radius:8px;background:#fafaf8}
+.gf .inp{background:#fff}
+.gf-f{display:flex;justify-content:flex-end;gap:8px}
+.ar-f{display:flex;align-items:center;gap:6px}
+.ar-f .anc .menu{width:200px}
+.sx-mh:has(.ar-f .menu){position:relative;z-index:45}
+.ar-f .anc>.btn{height:34px}
+.gn-i{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:#71717a;cursor:pointer}
+.gn-i:hover{background:#f4f4f5;color:#18181b}.gn-i.x:hover{color:#b42318}
+.gn-i:focus-visible{outline:2px solid #18181b;outline-offset:-2px}
+.gl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.gl>li+li{border-top:1px solid var(--bd)}
+.gl-r{display:flex;align-items:center;gap:10px;min-height:44px}
+.gl-r b{flex:1;min-width:0;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gl .gf{margin:8px 0}
+.toast{z-index:70}
+/* termin bloków projektu: dni i godzina, długość wynika z planu */
+.bt{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--bd);border-radius:8px}
+.bt-r{display:flex;flex-wrap:wrap;gap:16px}
+.bt .dy{display:flex;gap:6px}
+.bt .dy .chipb{width:40px;justify-content:center;padding:0}
+.bt .tm{width:84px}
+.bt-s{margin:0;font-size:13px;line-height:20px;font-weight:500}
+.bt-w{margin:0;font-size:12px;line-height:18px;color:#7a5a06}
+.pf-sl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.pf-sl li{display:flex;justify-content:space-between;gap:12px}
+.pf-sl .num{font-family:var(--mono)}
+.pf-at-f{display:flex;gap:8px}
 .pf-pc{display:flex;align-items:center;gap:12px;padding-right:8px;border:1px solid var(--bd);border-radius:8px}
 .pf-pc .swrow{flex:1;border:0}
 .pf-pc .stp{margin-left:0}
@@ -1124,6 +1157,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .pf-pvf{font-family:var(--mono);font-size:11px;color:#71717a}
 .pf-kf .pf-kd{font-family:'Inter',system-ui,sans-serif;height:22px;padding:0 7px}
 .pf-kf .pf-kd.none{display:none}
+.pf-kf{gap:4px}.pf-kf .pf-kd.new{padding:0 5px;gap:4px}.pf-kf>span:last-child{flex:none}
 .pf-kf>span:last-child{margin-left:auto;overflow:hidden;text-overflow:ellipsis}
 
 /* branding: nagłówki DM Sans 500 */
@@ -1177,7 +1211,9 @@ a{color:#2f5239}a:hover{color:#1f3a28}
       <div class="sx-mh rise">
         <div><span class="sx-kk">:: 01 · Projekty · portfel · tydz. 16–22.11</span><h1>Projekty<span> / portfel</span></h1><p class="sx-lead">{{lead}}</p></div>
         <!-- ToggleGroup obszaru: filtruje tabelę, tablicę i oś czasu -->
-        <div class="seg" role="radiogroup" aria-label="Obszar"><sc-for list="{{areas}}" as="a" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{a.on}}" aria-pressed="{{a.on}}" onClick="{{a.pick}}">{{a.t}}<span class="tcn num">{{a.n}}</span></button></sc-for></div>
+        <div class="ar-f"><div class="seg" role="radiogroup" aria-label="Obszar"><sc-for list="{{areas}}" as="a" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{a.on}}" aria-pressed="{{a.on}}" onClick="{{a.pick}}">{{a.t}}<span class="tcn num">{{a.n}}</span></button></sc-for></div>
+          <sc-if value="{{arMore}}" hint-placeholder-val="{{false}}"><span class="anc"><button type="button" class="btn" aria-haspopup="menu" aria-expanded="{{arME}}" onClick="{{arTog}}">Więcej<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><sc-if value="{{arMOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu"><sc-for list="{{arRest}}" as="a" hint-placeholder-count="2"><button type="button" role="menuitem" class="mit sm1" onClick="{{a.pick}}"><span class="mt"><b>{{a.t}}</b></span><span class="xs mut num">{{a.n}}</span></button></sc-for></div></sc-if></span></sc-if>
+          <button type="button" class="gn-i" aria-label="Edytuj obszary" title="Edytuj obszary" onClick="{{openAr}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button></div>
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami (kondycja i sumy liczone w skrypcie) -->
@@ -1209,7 +1245,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
               </div>
               <sc-if value="{{hasRows}}" hint-placeholder-val="{{true}}">
                 <table class="sx-tt pf-t">
-                  <thead><tr><th>Projekt</th><th style="width: 106px" aria-sort="{{sortKA}}"><button type="button" class="pf-sb" aria-pressed="{{sortKP}}" onClick="{{sortK}}">Kondycja<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></th><th style="width: 90px">Postęp</th><th style="width: 120px">Bieżący kamień</th><th style="width: 76px" aria-sort="{{sortTA}}"><button type="button" class="pf-sb" aria-pressed="{{sortTP}}" onClick="{{sortTm}}">Termin<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></th><th style="width: 82px">Prognoza</th><th class="r" style="width: 94px">Czas tydz.</th><th class="r" style="width: 42px"><span class="sr">Akcje</span></th></tr></thead>
+                  <thead><tr><th>Projekt</th><th style="width: 116px" aria-sort="{{sortKA}}"><button type="button" class="pf-sb" aria-pressed="{{sortKP}}" onClick="{{sortK}}">Kondycja<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></th><th style="width: 90px">Postęp</th><th style="width: 120px">Bieżący kamień</th><th style="width: 76px" aria-sort="{{sortTA}}"><button type="button" class="pf-sb" aria-pressed="{{sortTP}}" onClick="{{sortTm}}">Termin<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></th><th style="width: 96px">Prognoza</th><th class="r" style="width: 94px">Czas tydz.</th><th class="r" style="width: 42px"><span class="sr">Akcje</span></th></tr></thead>
                   <tbody><sc-for list="{{rows}}" as="p" hint-placeholder-count="3"><tr class="{{p.rc}}">
                     <td><a class="pf-nm" href="CMProject.dc.html" title="{{p.name}}"><b>{{p.name}}</b><span>{{p.area}}<sc-if value="{{p.hasRepo}}" hint-placeholder-val="{{true}}"> · <em>{{p.repo}}</em></sc-if></span></a></td>
                     <td><span class="pf-kd {{p.kc}}" tabindex="0" aria-describedby="{{p.tid}}"><i></i>{{p.kt}}<span class="pf-tip" role="tooltip" id="{{p.tid}}"><b>{{p.ktH}}</b>{{p.ktip}}</span></span></td>
@@ -1234,7 +1270,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
                     <div class="pf-kt"><span class="pf-ar">{{p.area}}</span><span class="anc"><button type="button" class="btn g ic s" aria-label="Akcje: {{p.name}}" aria-haspopup="menu" aria-expanded="{{p.mE}}" onClick="{{p.menu}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
                       <sc-if value="{{p.mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 200px"><a role="menuitem" class="mit sm1" href="CMProject.dc.html" style="text-decoration: none"><span class="mt"><b>Otwórz projekt</b></span></a><sc-for list="{{p.acts}}" as="m" hint-placeholder-count="2"><button type="button" role="menuitem" class="mit sm1" onClick="{{m.go}}"><span class="mt"><b>{{m.t}}</b></span></button></sc-for><div class="msep"></div><button type="button" role="menuitem" class="mit sm1" style="color: #b42318" onClick="{{p.del}}"><span class="mt"><b>Usuń projekt</b></span></button></div></sc-if></span></div>
                     <a class="pf-kn" href="CMProject.dc.html" title="{{p.name}}">{{p.name}}</a>
-                    <div class="pf-kf"><span class="pf-kd {{p.kc}}" title="{{p.ktip}}"><i></i>{{p.kt}}</span><span>{{p.dueK}}</span></div>
+                    <div class="pf-kf"><span class="pf-kd {{p.kc}}" title="{{p.ktip}}"><i></i>{{p.ktb}}</span><span>{{p.dueK}}</span></div>
                     <div class="pf-pr"><span class="sx-pg2" aria-hidden="true"><i style="{{p.bar}}"></i></span><span class="num">{{p.prog}}</span></div>
                   </article></sc-for>
                   <sc-if value="{{c.empty}}" hint-placeholder-val="{{false}}"><div class="pf-ke xs">Przeciągnij tutaj</div></sc-if>
@@ -1280,6 +1316,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
               <p class="sm mut">{{a.txt}}</p>
               <div class="pf-at-m"><span>prognoza<b class="rk">{{a.fc}}</b></span><span>zostało<b>{{a.open}}</b></span><span>tempo<b>{{a.tempo}}</b></span></div>
               <sc-if value="{{a.can}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{a.plan}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Zaplanuj w Kalendarzu</button></sc-if>
+              <sc-if value="{{a.prop}}" hint-placeholder-val="{{false}}"><ul class="pf-sl" aria-label="Proponowane wolne terminy"><sc-for list="{{a.slots}}" as="s" hint-placeholder-count="2"><li><span>{{s.d}}</span><span class="num">{{s.h}}</span></li></sc-for></ul><div class="pf-at-f"><button type="button" class="btn s p" onClick="{{a.add}}">{{a.addT}}</button><button type="button" class="btn s" onClick="{{a.stop}}">Anuluj</button></div></sc-if>
               <sc-if value="{{a.done}}" hint-placeholder-val="{{false}}"><span class="pill ok"><i></i>{{a.doneT}}</span></sc-if>
             </div></sc-for>
             <sc-if value="{{noAtt}}" hint-placeholder-val="{{false}}"><div class="pf-okm"><b class="sm">Wszystko idzie na czas</b><span class="xs mut">Żaden projekt w toku nie ma prognozy później niż 3 dni przed terminem.</span></div></sc-if>
@@ -1310,7 +1347,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
       <div class="dlg-b">
         <label class="fld"><span class="lbl">Nazwa</span><input class="inp" aria-label="Nazwa projektu" placeholder="np. Projekt z sieci komputerowych" value="{{D.name}}" aria-invalid="{{D.nameInv}}" onInput="{{D.onName}}" onChange="{{D.onName}}"><sc-if value="{{D.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj nazwę projektu.</span></sc-if></label>
         <div class="frow2">
-          <div class="fld"><span class="lbl">Obszar</span><div class="chips" role="radiogroup" aria-label="Obszar projektu"><sc-for list="{{D.areas}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
+          <div class="fld"><span class="lbl">Obszar</span><div class="chips" role="radiogroup" aria-label="Obszar projektu"><sc-for list="{{D.areas}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for><button type="button" class="chipb nw" onClick="{{D.newAr}}">+ Nowy</button></div><sc-if value="{{afAdd}}" hint-placeholder-val="{{false}}"><div class="gf"><label class="fld"><span class="lbl">{{A.title}}</span><input class="inp" id="ar-n" maxlength="30" placeholder="np. Wolontariat" value="{{A.n}}" aria-invalid="{{A.inv}}" onInput="{{A.onN}}" onChange="{{A.onN}}" onKeyDown="{{A.key}}"><sc-if value="{{A.err}}" hint-placeholder-val="{{false}}"><span class="ferr">{{A.err}}</span></sc-if></label><div class="gf-f"><button type="button" class="btn s" onClick="{{A.stop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{A.save}}">{{A.saveT}}</button></div></div></sc-if></div>
           <div class="fld"><span class="lbl">Stan</span><div class="seg" role="radiogroup" aria-label="Stan projektu" style="align-self: flex-start"><sc-for list="{{D.sts}}" as="s" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{s.on}}" aria-pressed="{{s.on}}" onClick="{{s.pick}}">{{s.t}}</button></sc-for></div></div>
         </div>
         <div class="frow2">
@@ -1328,6 +1365,15 @@ a{color:#2f5239}a:hover{color:#1f3a28}
         <div class="fld"><span class="lbl">Plan czasu</span>
           <div class="pf-pc"><button type="button" class="swrow" role="switch" aria-checked="{{D.blk}}" onClick="{{D.togBlk}}"><span class="sw2" aria-hidden="true"></span><span><b>Zaplanuj bloki w Kalendarzu</b><span class="xs mut">{{D.blkT}}</span></span></button>
             <span class="stp" role="group" aria-label="Godzin w tygodniu"><button type="button" aria-label="Mniej godzin w tygodniu" onClick="{{D.hDn}}">−</button><span>{{D.h}} h</span><button type="button" aria-label="Więcej godzin w tygodniu" onClick="{{D.hUp}}">+</button></span></div>
+          <sc-if value="{{D.bOn}}" hint-placeholder-val="{{false}}"><div class="bt">
+            <div class="bt-r"><div class="fld"><span class="lbl">Dni</span><div class="dy" role="group" aria-label="Dni tygodnia"><sc-for list="{{D.B.days}}" as="d" hint-placeholder-count="7"><button type="button" class="chipb" aria-pressed="{{d.on}}" aria-label="{{d.l}}" onClick="{{d.pick}}">{{d.t}}</button></sc-for></div></div>
+            <label class="fld"><span class="lbl">Godzina</span><input class="inp num tm" placeholder="gg:mm" maxlength="5" aria-label="Godzina bloków" value="{{D.B.h}}" aria-invalid="{{D.B.hInv}}" onInput="{{D.B.onH}}" onChange="{{D.B.onH}}"></label></div>
+            <sc-if value="{{D.B.dErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wybierz przynajmniej jeden dzień.</span></sc-if>
+            <sc-if value="{{D.B.hErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.</span></sc-if>
+            <sc-if value="{{D.B.sum}}" hint-placeholder-val="{{true}}"><p class="bt-s" aria-live="polite">{{D.B.sum}}</p></sc-if>
+            <sc-if value="{{D.B.when}}" hint-placeholder-val="{{true}}"><p class="xs mut" style="margin: -8px 0 0">{{D.B.when}}</p></sc-if>
+            <sc-if value="{{D.B.warn}}" hint-placeholder-val="{{false}}"><p class="bt-w" role="status">{{D.B.warn}}</p></sc-if>
+          </div></sc-if>
         </div>
         <div class="fld"><span class="lbl">Podgląd na osi czasu</span>
           <div class="pf-pv">
@@ -1341,18 +1387,47 @@ a{color:#2f5239}a:hover{color:#1f3a28}
     </div>
   </sc-if>
 
+  <!-- Obszary: lista z edycją w wierszu; usunięcie obszaru z projektami pyta, dokąd je przenieść -->
+  <sc-if value="{{arOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeDlg}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ar-t" onKeyDown="{{dlgKey}}" style="width: 440px">
+      <div class="dlg-h"><div><h2 id="ar-t">{{AD.title}}</h2><p class="sm mut">{{AD.desc}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{AD.isL}}" hint-placeholder-val="{{true}}"><div class="dlg-b">
+        <ul class="gl"><sc-for list="{{AD.rows}}" as="r" hint-placeholder-count="4"><li><sc-if value="{{r.ro}}" hint-placeholder-val="{{true}}"><div class="gl-r"><b>{{r.t}}</b><span class="xs mut num">{{r.n}}</span><button type="button" class="gn-i" aria-label="{{r.edL}}" onClick="{{r.edit}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button><sc-if value="{{r.canDel}}" hint-placeholder-val="{{true}}"><button type="button" class="gn-i x" aria-label="{{r.delL}}" onClick="{{r.del}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></sc-if></div></sc-if><sc-if value="{{r.ed}}" hint-placeholder-val="{{false}}"><div class="gf"><label class="fld"><span class="lbl">{{A.title}}</span><input class="inp" id="ar-n" maxlength="30" placeholder="np. Wolontariat" value="{{A.n}}" aria-invalid="{{A.inv}}" onInput="{{A.onN}}" onChange="{{A.onN}}" onKeyDown="{{A.key}}"><sc-if value="{{A.err}}" hint-placeholder-val="{{false}}"><span class="ferr">{{A.err}}</span></sc-if></label><div class="gf-f"><button type="button" class="btn s" onClick="{{A.stop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{A.save}}">{{A.saveT}}</button></div></div></sc-if></li></sc-for></ul>
+        <sc-if value="{{AD.isNew}}" hint-placeholder-val="{{false}}"><div class="gf"><label class="fld"><span class="lbl">{{A.title}}</span><input class="inp" id="ar-n" maxlength="30" placeholder="np. Wolontariat" value="{{A.n}}" aria-invalid="{{A.inv}}" onInput="{{A.onN}}" onChange="{{A.onN}}" onKeyDown="{{A.key}}"><sc-if value="{{A.err}}" hint-placeholder-val="{{false}}"><span class="ferr">{{A.err}}</span></sc-if></label><div class="gf-f"><button type="button" class="btn s" onClick="{{A.stop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{A.save}}">{{A.saveT}}</button></div></div></sc-if>
+        <sc-if value="{{AD.can}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" style="align-self: flex-start" onClick="{{AD.add}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nowy obszar</button></sc-if>
+      </div><div class="dlg-f"><button type="button" class="btn p" onClick="{{closeDlg}}">Gotowe</button></div></sc-if>
+      <sc-if value="{{AD.isM}}" hint-placeholder-val="{{false}}"><div class="dlg-b"><div class="fld"><span class="lbl">Przenieś do</span><div class="chips" role="radiogroup" aria-label="Przenieś do"><sc-for list="{{AD.to}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div></div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{AD.back}}">Wróć</button><button type="button" class="btn danger" onClick="{{AD.go}}">Przenieś i usuń</button></div></sc-if>
+    </div>
+  </sc-if>
+
+  <!-- Zakończ / wstrzymaj / usuń projekt: shadcn Dialog + RadioGroup (karty); pyta tylko o otwarte zadania i bloki dodane w Kalendarzu -->
+  <sc-if value="{{fnOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{Z.stop}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="fn-t" onKeyDown="{{Z.key}}" style="width: 460px">
+      <div class="dlg-h"><div><h2 id="fn-t">{{Z.title}}</h2><p class="sm mut">{{Z.desc}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{Z.stop}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b">
+        <sc-if value="{{Z.hasT}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">{{Z.T.lbl}}</span><div class="opts" role="radiogroup" aria-label="{{Z.T.lbl}}"><sc-for list="{{Z.T.opts}}" as="o" hint-placeholder-count="2"><button type="button" role="radio" class="opt" aria-checked="{{o.on}}" onClick="{{o.pick}}"><span class="rd" aria-hidden="true"></span><span><b>{{o.t}}</b><span class="sub">{{o.d}}</span></span></button></sc-for></div></div></sc-if>
+        <sc-if value="{{Z.hasC}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">{{Z.C.lbl}}</span><div class="opts" role="radiogroup" aria-label="{{Z.C.lbl}}"><sc-for list="{{Z.C.opts}}" as="o" hint-placeholder-count="2"><button type="button" role="radio" class="opt" aria-checked="{{o.on}}" onClick="{{o.pick}}"><span class="rd" aria-hidden="true"></span><span><b>{{o.t}}</b><span class="sub">{{o.d}}</span></span></button></sc-for></div></div></sc-if>
+        <p class="xs mut" style="margin: 0">{{Z.blk}}</p>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{Z.stop}}">Anuluj</button><button type="button" class="{{Z.goC}}" onClick="{{Z.go}}">{{Z.goT}}</button></div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
     <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if></div>
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["table","board"],"default":"table"},"open":{"editor":"select","options":["","add"],"default":""},"$preview":{"width":1440,"height":1800}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["table","board"],"default":"table"},"open":{"editor":"select","options":["","add","blocks","finish","hold","areas"],"default":""},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
     const P = this.props || {};
     const anim = P.anim !== false && P.anim !== 'false';
-    const dlg0 = st.inited ? st.dlg : (P.open === 'add' ? 'add' : null);
+    const dlg0 = st.inited ? st.dlg : (P.open === 'add' || P.open === 'blocks' ? 'add' : P.open === 'areas' ? 'areas' : null);
     const set = (o) => this.setState(Object.assign({ inited: true, dlg: dlg0 }, o));
     // dziś: wtorek 17.11.2026; tydzień 16–22.11
     const DAY = 86400000, TODAY = Date.UTC(2026, 10, 17);
@@ -1367,61 +1442,115 @@ class Component extends DCLogic {
     const f1 = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
     const hm = (m) => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
     const SL = { wip: 'W toku', plan: 'Planowany', hold: 'Wstrzymany', done: 'Zrobiony' };
-    const AREAS = ['Studia', 'Własne', 'Klient'];
-    // c14 = zadania zamknięte w ostatnich 14 dniach; tm/tmPlan = minuty z bloków w Kalendarzu w tym tygodniu; wk = [zamknięte, zaplanowane] w tygodniu
+    // obszary użytkownika: [id, nazwa]; projekt trzyma id, więc zmiana nazwy nie rusza projektów
+    const AR = st.ar || ['Studia', 'Własne', 'Klient', 'Praca'].map((x) => [x, x]);
+    const arN = (id) => (AR.find((a) => a[0] === id) || AR[0])[1];
+    const arErr = (af) => { const x = af.n.trim(), low = x.toLowerCase(); return !x ? 'Wpisz nazwę obszaru.' : low === 'wszystkie' || AR.some((a) => a[0] !== af.id && a[1].toLowerCase() === low) ? 'Taki obszar już jest.' : ''; }, arFocus = () => setTimeout(() => { const el = document.getElementById('ar-n'); if (el) el.focus(); }, 60);
+    // c14 = zadania zamknięte w 14 pełnych dniach przed dzisiejszym i dziś (od startu albo wznowienia, gdy krócej); tm/tmPlan = minuty z bloków w Kalendarzu w tym tygodniu; wk = [zamknięte, zaplanowane] w tygodniu
     const BASE = [
-      { id: 'v3', name: 'rhytm v3', area: 'Własne', st: 'wip', done: 14, tot: 24, c14: 6, start: '01.11.2026', due: '15.12.2026', repo: 'rhytm-v3', col: '#3f7350', tint: '#d5e4d9', tm: 390, tmPlan: 480, wk: [1, 3],
+      { id: 'v3', name: 'rhytm v3', area: 'Własne', st: 'wip', done: 14, tot: 24, c14: 13, start: '01.11.2026', due: '15.12.2026', repo: 'rhytm-v3', col: '#3f7350', tint: '#d5e4d9', tm: 150, tmPlan: 480, wk: [1, 3],
         cur: ['Makiety Data Design', 6, 8, '24.11.2026'], ms: [['Makiety Data Design', '24.11.2026', 'cur'], ['Komponenty w kodzie', '05.12.2026', ''], ['Telefon i wydanie', '15.12.2026', '']] },
-      { id: 'dr', name: 'Projekt z baz danych — drony', short: 'drony', area: 'Studia', st: 'wip', done: 3, tot: 5, c14: 2, start: '20.10.2026', due: '20.11.2026', repo: '', col: '#2643a8', tint: '#d9e0f7', tm: 180, tmPlan: 240, wk: [1, 3], cur: ['Implementacja', 1, 3, '20.11.2026'] },
-      { id: 'fb', name: 'Strona Fanaberia', short: 'Fanaberia', area: 'Klient', st: 'wip', done: 2, tot: 4, c14: 3, start: '03.11.2026', due: '30.11.2026', repo: 'framer.com/fanaberia', col: '#a16207', tint: '#f1e2c4', tm: 120, tmPlan: 180, wk: [2, 3], cur: ['Podstrony', 0, 2, '30.11.2026'] },
+      { id: 'dr', name: 'Projekt z baz danych — drony', short: 'drony', area: 'Studia', st: 'wip', done: 3, tot: 5, c14: 2, start: '20.10.2026', due: '20.11.2026', repo: '', col: '#2643a8', tint: '#d9e0f7', tm: 90, tmPlan: 240, wk: [1, 3], cur: ['Implementacja', 1, 3, '20.11.2026'] },
+      { id: 'fb', name: 'Strona Fanaberia', short: 'Fanaberia', area: 'Klient', st: 'wip', done: 2, tot: 4, c14: 3, start: '03.11.2026', due: '30.11.2026', repo: 'framer.com/fanaberia', col: '#a16207', tint: '#f1e2c4', tm: 0, tmPlan: 180, wk: [2, 3], cur: ['Podstrony', 0, 2, '30.11.2026'] },
       { id: 'lr', name: 'LeetRepeat', area: 'Własne', st: 'hold', done: 2, tot: 3, start: '01.09.2026', repo: 'leetrepeat' },
       { id: 'pm', name: 'Password Manager', area: 'Własne', st: 'hold', done: 1, tot: 2, start: '15.08.2026', repo: 'password_manager_dev' },
       { id: 'ns', name: 'NetScope', area: 'Własne', st: 'plan', done: 0, tot: 2, start: '05.01.2027', due: '15.02.2027', repo: 'netscope' },
-      { id: 'cl', name: 'Chainlock', area: 'Własne', st: 'plan', done: 0, tot: 2 },
+      { id: 'cl', name: 'Chainlock', area: 'Własne', st: 'wip', done: 1, tot: 6, c14: 1, start: '14.11.2026', due: '10.01.2027', repo: 'chainlock', col: '#0e7490', tint: '#cfe4ea', cur: ['Model zagrożeń', 1, 6, '10.01.2027'] },
       { id: 'v2', name: 'rhytm v2', area: 'Własne', st: 'done', done: 2, tot: 2, start: '01.10.2026', due: '13.11.2026', fin: '13.11.2026', repo: 'rhytm' }
     ];
     const ed = st.ed || {}, gone = st.gone || {}, pl = st.pl || {}, added = st.added || [];
-    const snap = { ed, gone, pl, added };
+    const snap = { ed, gone, pl, added, ar: st.ar };
     const L = BASE.concat(added).filter((p) => !gone[p.id]).map((p) => Object.assign({ c14: 0, start: '', due: '', fin: '', repo: '', col: '#71717a', tint: '#e4e4e7', tm: 0, tmPlan: 0, wk: [0, 0], cur: null, ms: [] }, p, ed[p.id] || {}, { short: p.short || p.name }));
 
-    // Reguła kondycji (ta sama na stronie projektu): tempo = zamknięte w ostatnich 2 tygodniach (od pn 09.11) / 2; prognoza = dziś + otwarte / tempo tygodni
+    // Reguła kondycji (ta sama na stronie projektu): tempo = c14 przeliczone na tydzień, młody projekt dzielimy przez faktyczne dni, przez 7 dni bez oceny; prognoza = dziś + otwarte / tempo
     const kond = (p) => {
-      const open = p.tot - p.done, tempo = p.c14 / 2, due = parse(p.due);
-      if (p.st === 'done') return { k: 'done', t: 'Oddany', tip: 'Oddany ' + (p.fin || '').slice(0, 5) + ' · ' + p.done + '/' + p.tot + ' zadań zamkniętych.' };
+      const open = p.tot - p.done, due = parse(p.due), from = Math.max(parse(p.start) || 0, parse(p.re) || 0), age = from ? Math.max(0, Math.round((TODAY - from) / DAY)) : 14, span = Math.max(1, Math.min(14, age)), tempo = p.c14 * 7 / span;
+      if (p.st === 'done') return { k: 'done', t: 'Oddany' + (p.done < p.tot ? ' · ' + p.done + '/' + p.tot : ''), tip: 'Oddany ' + (p.fin || '').slice(0, 5) + ' · ' + p.done + '/' + p.tot + ' zadań zamkniętych' + (p.done < p.tot ? ', pominięte: ' + (p.tot - p.done) : '') + '.' };
       if (p.st === 'hold') return { k: 'none', t: '—', tip: 'Wstrzymany — kondycji nie liczymy, bloki w Kalendarzu są zwolnione.' };
       if (p.st === 'plan') return { k: 'none', t: '—', tip: p.start ? 'Planowany — kondycję policzymy od startu ' + p.start.slice(0, 5) + '.' : 'Planowany, bez dat — dodaj start i termin.' };
       if (!due) return { k: 'none', t: '—', tip: 'Bez terminu — dodaj termin, żeby rhytm policzył kondycję.' };
       if (!p.tot) return { k: 'none', t: '—', tip: 'Brak zadań — dodaj je na stronie projektu, żeby policzyć tempo.' };
+      if (open === 0) return { k: 'ok', t: 'Gotowy', tip: 'Wszystkie zadania zrobione. Zakończ projekt z menu albo dopisz kolejne.', fc: null, slack: null, open, tempo };
+      if (age < 7 && open > 0 && TODAY <= due) return { k: 'new', t: 'Za wcześnie', tip: 'Za mało dni, żeby ocenić tempo. Kondycję policzymy ' + dm(from + 7 * DAY) + ', 7 dni po ' + (parse(p.re) === from ? 'wznowieniu' : 'starcie') + '. Zostało ' + open + ' · termin ' + dm(due) + '.', fc: null, slack: null, open, tempo };
       const fc = open === 0 ? TODAY : tempo > 0 ? TODAY + Math.round(open / tempo * 7) * DAY : null;
       const k = TODAY > due && open > 0 ? 'late' : fc !== null && fc <= due - 3 * DAY ? 'ok' : 'risk';
       const slack = fc === null ? null : Math.round((due - fc) / DAY);
-      const tip = 'Tempo z 2 tygodni (od 09.11): ' + f1(tempo) + ' zad./tydz. · zostało ' + open + ' · prognoza ' + (fc === null ? 'brak (tempo 0)' : dm(fc)) + ' · termin ' + dm(due) + ' · ' + (slack === null ? 'bez prognozy' : slack >= 0 ? 'zapas ' + dni(slack) : 'brakuje ' + dni(-slack));
+      const tip = 'Tempo z ostatnich ' + span + ' dni: ' + f1(tempo) + ' zad./tydz. · zostało ' + open + ' · prognoza ' + (fc === null ? 'brak (tempo 0)' : dm(fc)) + ' · termin ' + dm(due) + ' · ' + (slack === null ? 'bez prognozy' : slack >= 0 ? 'zapas ' + dni(slack) : 'brakuje ' + dni(-slack));
       return { k, t: k === 'ok' ? 'Na czas' : k === 'risk' ? 'Zagrożony' : 'Po terminie', tip, fc, slack, open, tempo };
     };
     const K = {}; L.forEach((p) => { K[p.id] = kond(p); });
 
+    // bloki projektu co tydzień: { wd: dni 0–6, h: 'gg:mm', auto: podpowiedź nietknięta }; długość = plan / liczba dni, do 15 min
+    const WK = ['pn', 'wt', 'śr', 'czw', 'pt', 'sob', 'niedz'], WF = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'], cap = (s) => s[0].toUpperCase() + s.slice(1);
+    // zajęte terminy jak w makiecie Kalendarza: [dzień, od, do, tytuł]
+    const BUSY = [[0, 8, 10, 'Matematyka — ćwiczenia'], [0, 13, 15, 'Systemy operacyjne'], [0, 17, 18.5, 'Siłownia — plecy'], [0, 19, 20.5, 'Bazy danych — projekt'], [1, 7, 7.5, 'Poranna rutyna'], [1, 10, 12.5, 'rhytm — kod'], [1, 13, 14.5, 'Wykład — Systemy operacyjne'], [1, 16, 17, 'Bieg 10 km'], [1, 18.5, 20, 'Nauka do kolokwium'], [1, 21.5, 22, 'Czytanie'], [2, 7, 7.5, 'Poranna rutyna'], [2, 9, 11, 'rhytm — kod'], [2, 12, 13.5, 'Bazy danych — wykład'], [2, 15, 17, 'Framer — strona klienta'], [2, 18.5, 20, 'Siłownia — nogi'], [3, 7, 7.75, 'Bieg regeneracyjny 6 km'], [3, 10, 12, 'Wykład — Matematyka'], [3, 14, 16, 'Nauka C#'], [3, 19, 20, 'Sprzątanie'], [4, 9, 12, 'rhytm — kod'], [4, 13, 15, 'Framer — strona klienta'], [4, 17, 18.5, 'Siłownia — klatka'], [5, 9, 10.5, 'Długi bieg 15 km'], [5, 12, 13, 'Zakupy'], [5, 14, 16, 'rhytm — landing'], [6, 19, 19.5, 'Planowanie tygodnia'], [6, 20, 21, 'Czytanie']];
+    const hOf = (h) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(h || '').trim()); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] + +m[2] / 60 : null; };
+    const hT = (x) => { const m = Math.round(x * 60); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+    const mT = (m) => [Math.floor(m / 60) ? Math.floor(m / 60) + ' h' : '', m % 60 ? m % 60 + ' min' : ''].filter(Boolean).join(' ');
+    const lenOf = (h, n) => Math.max(15, Math.round(h * 60 / Math.max(1, n) / 15) * 15);
+    const hits = (d, a, len) => BUSY.filter((x) => x[0] === d && x[1] < a + len / 60 - 1e-6 && x[2] > a + 1e-6);
+    const blOk = (b, h) => b.wd.length > 0 && hOf(b.h) !== null && hOf(b.h) + lenOf(h, b.wd.length) / 60 <= 24;
+    const daysT = (wd) => { const l = wd.slice().sort().map((d) => WK[d]); return l.length > 1 ? l.slice(0, -1).join(', ') + ' i ' + l[l.length - 1] : l[0]; };
+    const blT = (b) => daysT(b.wd) + ', ' + hT(hOf(b.h));
+    // podpowiedź: tyle dni, żeby blok miał najwyżej 2 h; pierwsza godzina wolna we wszystkich, najpierw dni robocze
+    const suggest = (h) => { const n = Math.min(7, Math.ceil(h / 2)), len = lenOf(h, n), pick = (l) => Array.from({ length: n }, (_, i) => l[n === 1 ? 0 : Math.round(i * (l.length - 1) / (n - 1))]);
+      let best = null;
+      const HR = [19, 20, 18, 17, 16, 8], W5 = [0, 1, 2, 3, 4], W7 = W5.concat([5, 6]);
+      for (const [pool, hs] of [[W5, HR], [W7, HR], [W7, [21]]]) for (const a of hs) { const free = pool.filter((d) => !hits(d, a, len).length); if (free.length >= n) return { wd: pick(free), h: hT(a), auto: true }; if (!best || free.length > best[0]) best = [free.length, a]; }
+      return { wd: Array.from({ length: n }, (_, i) => Math.round(i * 6 / Math.max(1, n - 1))), h: hT(best[1]), auto: true }; };
+    // najbliższy blok od dnia „from” (dziś wtorek 17.11, 16:20)
+    const firstOf = (b, from) => { for (let o = 0; o < 8; o++) { const x = Math.max(TODAY, from || TODAY) + o * DAY, d = (new Date(x).getUTCDay() + 6) % 7; if (b.wd.includes(d) && (x > TODAY || hOf(b.h) > 16.34)) return x; } return TODAY; };
+    const blV = (b, h, o, put) => { const ok = blOk(b, h), n = b.wd.length, len = lenOf(h, n), a = hOf(b.h), hBad = a === null || a + len / 60 > 24, hit = ok ? b.wd.slice().sort().reduce((r, d) => r.concat(hits(d, a, len)), []) : []; return {
+      days: ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'].map((x, i) => ({ t: x, l: WF[i], on: b.wd.includes(i) ? 'true' : 'false', pick: () => put({ wd: b.wd.includes(i) ? b.wd.filter((y) => y !== i) : b.wd.concat([i]).sort(), h: b.h }) })),
+      h: b.h, onH: (e) => put({ wd: b.wd, h: e.target.value }), hErr: o.tried && hBad, hInv: o.tried && hBad ? 'true' : 'false', dErr: o.tried && !n,
+      sum: ok ? cap(daysT(b.wd)) + ', ' + hT(a) + '–' + hT(a + len / 60) + ' · ' + n + ' × ' + mT(len) + ' = ' + mT(n * len) + (n * len < h * 60 ? ' z ' + h + ' h planu' : n * len > h * 60 ? ' (plan ' + h + ' h)' : '') : '',
+      when: ok ? (o.act ? 'Co tydzień od ' + dm(firstOf(b, o.from)) : 'Co tydzień od startu projektu') + (o.to ? ' do ' + dm(o.to) : '') + (hit.length ? '' : ' · termin wolny') : '',
+      warn: hit.length ? hit.map((x) => cap(WK[x[0]]) + ' ' + hT(a) + ' zajmuje „' + x[3] + '”.').join(' ') + ' Możesz zapisać mimo to.' : '' }; };
+
+    const bkT = (n) => n + ' ' + plural(n, ['blok', 'bloki', 'bloków']);
+    const askV = (mode, name, q, f, pick, stop, go) => ({ title: { end: 'Zakończyć', hold: 'Wstrzymać', del: 'Usunąć' }[mode] + ' „' + name + '”?', stop, go, key: (e) => { if (e && e.key === 'Escape') stop(); },
+      desc: mode === 'end' ? (q.n ? 'Zostało ' + q.n + ' ' + plural(q.n, ['otwarte zadanie', 'otwarte zadania', 'otwartych zadań']) + ' z ' + q.tot + '.' : 'Wszystkie zadania są zrobione.') : mode === 'hold' ? 'Zadania zostają, a kondycja przestaje się liczyć.' : 'Projekt zniknie razem z zadaniami i kamieniami.',
+      goT: { end: 'Zakończ projekt', hold: 'Wstrzymaj projekt', del: 'Usuń projekt' }[mode], goC: mode === 'del' ? 'btn danger' : 'btn p', hasT: mode === 'end' && q.n > 0, hasC: q.cal > 0,
+      T: { lbl: 'Otwarte zadania', opts: [[false, 'Zostaw jako niezrobione', 'Postęp zostaje ' + q.done + '/' + q.tot + ', ' + (q.n === 1 ? 'zadanie będzie oznaczone' : 'zadania będą oznaczone') + ' jako pominięte.'], [true, 'Oznacz wszystkie jako zrobione', 'Postęp ' + q.tot + '/' + q.tot + ', z dzisiejszą datą.']].map(([k, t, d]) => ({ t, d, on: !!f.all === k ? 'true' : 'false', pick: () => pick({ all: k }) })) },
+      C: { lbl: bkT(q.cal) + ' ' + plural(q.cal, ['dodany', 'dodane', 'dodanych']) + ' w Kalendarzu', opts: [[false, 'Zostaw', mode === 'del' ? (q.cal === 1 ? 'Zostanie' : 'Zostaną') + ' w Kalendarzu jako „Bez projektu”.' : 'Nadal ' + (q.cal === 1 ? 'przypięty' : 'przypięte') + ', po zrobieniu ' + (q.cal === 1 ? 'liczy' : 'liczą') + ' się do czasu projektu.'], [true, 'Usuń', 'W Kalendarzu zostaną tylko minione.']].map(([k, t, d]) => ({ t, d, on: !!f.rm === k ? 'true' : 'false', pick: () => pick({ rm: k }) })) },
+      blk: (q.pr || q.ser ? (q.pr ? cap(plural(q.pr, ['zniknie ', 'znikną ', 'zniknie '])) + q.pr + ' ' + plural(q.pr, ['przyszły blok', 'przyszłe bloki', 'przyszłych bloków']) + ' z projektu' + (q.ser ? ' i stały blok co tydzień. ' : '. ') : 'Zniknie stały blok co tydzień. ') : 'Projekt nie ma własnych przyszłych bloków. ') + 'Minione i trwające zostają.' + (mode === 'hold' && q.ser ? ' Stały blok wróci po wznowieniu.' : '') });
+    // ile zniknęło, ile zostało: do komunikatu
+    const goneT = (q, f, del) => { const x = q.pr + (f.rm ? q.cal : 0), k = f.rm ? 0 : q.cal; return (x ? ' · ' + plural(x, ['usunięto ', 'usunięto ', 'usunięto ']) + bkT(x) : '') + (q.ser ? (x ? ' i stały blok' : ' · usunięto stały blok') : '') + (k ? ' · ' + plural(k, ['został ', 'zostały ', 'zostało ']) + bkT(k) + (del ? ' bez projektu' : '') : ''); };
+    const fn = st.inited ? st.fn : P.open === 'finish' || P.open === 'hold' ? { id: 'v3', mode: P.open === 'hold' ? 'hold' : 'end' } : null;
+    // przyszłe bloki przypięte do projektów (jak w makiecie Kalendarza): pr = utworzone w projekcie, cal = dodane w Kalendarzu
+    // (blok z projektu, do którego dopisano inne zadania, liczy się jak cal); p.fut = stan po wstrzymaniu albo zakończeniu
+    const FUT = { v3: { pr: 2, cal: 1 }, fb: { pr: 0, cal: 2 } };
+    const qOf = (p, mode) => { const b = p.fut || FUT[p.id] || { pr: 0, cal: 0 }; return { n: p.tot - p.done, done: p.done, tot: p.tot, cal: b.cal, pr: b.pr + (!p.fut && pl[p.id] ? Math.max(1, p.tot - p.done) : 0), ser: p.st === 'wip' && !!p.bl }; };
+    const fnP = fn ? L.find((p) => p.id === fn.id) : null;
     // działania z Cofnij
     const act = (p, o, msg) => set({ ed: Object.assign({}, ed, { [p.id]: Object.assign({}, ed[p.id] || {}, o) }), menu: null, toast: msg, canUndo: true, last: snap });
+    // zakończenie: przy otwartych zadaniach pyta, co z nimi; bez nich kończy od razu
+    const leave = (p, mode, f, to) => { const q = qOf(p, mode), n = mode === 'end' && !f.all ? q.n : 0, dn = q.tot - n, nx = { fn: null, menu: null, drag: null, over: null, canUndo: true, last: snap }, put = (o) => ({ ed: Object.assign({}, ed, { [p.id]: Object.assign({}, ed[p.id] || {}, { fut: { pr: 0, cal: f.rm ? 0 : q.cal } }, o) }) });
+      if (mode === 'del') return set(Object.assign(nx, { gone: Object.assign({}, gone, { [p.id]: true }), toast: 'Usunięto „' + p.name + '”' + goneT(q, f, true) }));
+      if (mode === 'hold') return set(Object.assign(nx, put({ st: to || 'hold', fin: '' }), { toast: (to === 'plan' ? '„' + p.name + '” → Planowane' : 'Wstrzymano „' + p.name + '”') + goneT(q, f) }));
+      set(Object.assign(nx, put({ st: 'done', done: dn, fin: '17.11.2026', bl: null }), { toast: 'Zakończono „' + p.name + '”' + (q.tot ? ' · ' + dn + '/' + q.tot : '') + (n ? ' · pominięto ' + n : '') + goneT(q, f) })); };
+    // pyta tylko, gdy jest o co: otwarte zadania (przy zakończeniu) albo przyszłe bloki z Kalendarza
+    const ask = (p, mode, to) => { const q = qOf(p, mode); return (mode === 'end' && q.n > 0) || q.cal > 0 ? set({ fn: { id: p.id, mode, to }, menu: null, drag: null, over: null }) : leave(p, mode, {}, to); };
     const actsOf = (p) => {
       const a = [];
-      if (p.st === 'wip') a.push(['Wstrzymaj', () => act(p, { st: 'hold' }, 'Wstrzymano „' + p.name + '” · bloki w Kalendarzu zwolnione')]);
-      if (p.st === 'hold') a.push(['Wznów', () => act(p, { st: 'wip' }, 'Wznowiono „' + p.name + '”')]);
-      if (p.st === 'plan') a.push(['Zacznij teraz', () => act(p, { st: 'wip', start: p.start && parse(p.start) <= TODAY ? p.start : '17.11.2026' }, 'Zaczynasz „' + p.name + '”')]);
-      if (p.st === 'done') a.push(['Przywróć do W toku', () => act(p, { st: 'wip', fin: '' }, '„' + p.name + '” wraca do W toku')]);
-      else a.push(['Oznacz jako zrobiony', () => act(p, { st: 'done', done: p.tot, fin: '17.11.2026' }, 'Oznaczono jako zrobiony: „' + p.name + '”')]);
+      if (p.st === 'wip') a.push(['Wstrzymaj', () => ask(p, 'hold')]);
+      if (p.st === 'hold') a.push(['Wznów', () => act(p, { st: 'wip', re: '17.11.2026', c14: 0 }, 'Wznowiono „' + p.name + '”' + (p.bl ? ' · bloki: ' + blT(p.bl) : ''))]);
+      if (p.st === 'plan') a.push(['Zacznij teraz', () => act(p, { st: 'wip', re: '17.11.2026', c14: 0, start: p.start && parse(p.start) <= TODAY ? p.start : '17.11.2026' }, 'Zaczynasz „' + p.name + '”' + (p.bl ? ' · bloki: ' + blT(p.bl) : ''))]);
+      if (p.st === 'done') a.push(['Przywróć do W toku', () => act(p, { st: 'wip', fin: '', re: '17.11.2026', c14: 0 }, '„' + p.name + '” wraca do W toku' + (p.tot - p.done ? ' · ' + (p.tot - p.done) + ' ' + plural(p.tot - p.done, ['zadanie znów otwarte', 'zadania znów otwarte', 'zadań znów otwartych']) : ''))]);
+      else a.push(['Zakończ projekt', () => ask(p, 'end')]);
       return a.map(([t, go]) => ({ t, go }));
     };
-    const del = (p) => () => set({ gone: Object.assign({}, gone, { [p.id]: true }), menu: null, toast: 'Usunięto „' + p.name + '”', canUndo: true, last: snap });
+    const del = (p) => () => ask(p, 'del');
 
     // filtry: obszar (masthead), wyszukiwarka, zakładka stanu, sortowanie
-    const area = st.area || 'all';
+    const area = AR.some((a) => a[0] === st.area) && L.some((p) => p.area === st.area) ? st.area : 'all';
     const inArea = L.filter((p) => area === 'all' || p.area === area);
     const q = (st.q || '').trim().toLowerCase();
-    const hit = (p) => !q || [p.name, p.short, p.repo, p.area].some((x) => (x || '').toLowerCase().includes(q));
+    const hit = (p) => !q || [p.name, p.short, p.repo, arN(p.area)].some((x) => (x || '').toLowerCase().includes(q));
     const tab = st.tab || 'wip';
     const TABS = [['wip', 'Aktywne'], ['plan', 'Planowane'], ['hold', 'Wstrzymane'], ['done', 'Zrobione']];
     const sort = st.sort || 'kond';
-    const RANK = { late: 0, risk: 1, ok: 2, none: 3, done: 4 };
+    const RANK = { late: 0, risk: 1, ok: 2, new: 3, none: 4, done: 5 };
     const byDue = (a, b) => (parse(a.due) || 9e15) - (parse(b.due) || 9e15);
     const cmp = (a, b) => sort === 'kond' ? (RANK[K[a.id].k] - RANK[K[b.id].k]) || byDue(a, b) : byDue(a, b) || (RANK[K[a.id].k] - RANK[K[b.id].k]);
     const vis = inArea.filter((p) => p.st === tab && hit(p)).sort(cmp);
@@ -1431,11 +1560,11 @@ class Component extends DCLogic {
       const k = K[p.id], mOn = st.menu === p.id, pct = p.tot ? Math.round(p.done / p.tot * 100) : 0;
       const msF = p.cur ? p.cur : p.ms[0] ? [p.ms[0][0], 0, 0, p.ms[0][1]] : null;
       return {
-        name: p.name, area: p.area, repo: p.repo, hasRepo: !!p.repo, kc: k.k, kt: k.t, ktH: k.t === '—' ? SL[p.st] : k.t, ktip: k.tip, tid: 'kd-' + p.id,
+        name: p.name, area: arN(p.area), repo: p.repo, hasRepo: !!p.repo, kc: k.k, kt: k.t, ktb: k.t.split(' · ')[0], ktH: k.t === '—' ? SL[p.st] : k.t, ktip: k.tip, tid: 'kd-' + p.id,
         rc: p.st + (mOn ? ' mo' : ''), cc: (p.st === 'done' ? 'done' : '') + (st.drag === p.id ? ' drg' : '') + (mOn ? ' mo' : ''),
         pct: String(pct), bar: 'width:' + pct + '%', prog: p.done + '/' + p.tot,
         ms: msF ? msF[0] : '—', msS: msF ? (msF[2] ? msF[1] + '/' + msF[2] + ' · ' : '') + 'do ' + msF[3].slice(0, 5) : '',
-        due: p.due ? p.due.slice(0, 5) : '—', dueS: p.st === 'done' ? 'oddany' : p.due ? rel(days(p.due)) : 'bez terminu', dueC: k.k === 'late' ? 'late' : p.due ? '' : 'mu',
+        due: p.st === 'done' && p.fin ? p.fin.slice(0, 5) : p.due ? p.due.slice(0, 5) : '—', dueS: p.st === 'done' ? 'oddany' : p.due ? rel(days(p.due)) : 'bez terminu', dueC: k.k === 'late' ? 'late' : p.due ? '' : 'mu',
         dueK: p.st === 'done' ? (p.fin || p.due).slice(0, 5) : p.due ? p.due.slice(0, 5) : 'bez terminu',
         fc: k.fc ? dm(k.fc) : '—', fcS: k.fc ? (k.slack >= 0 ? 'zapas ' + dni(k.slack) : '+' + dni(-k.slack)) : '', fcC: k.k === 'ok' ? 'ok' : k.k === 'risk' ? 'risk' : k.k === 'late' ? 'late' : '',
         tm: p.tmPlan && p.st === 'wip' ? hm(p.tm) + ' / ' + hm(p.tmPlan) : '—', tmC: p.tmPlan && p.st === 'wip' ? 'num' : 'num mu', tmBar: 'width:' + (p.tmPlan && p.st === 'wip' ? Math.min(100, Math.round(p.tm / p.tmPlan * 100)) : 0) + '%',
@@ -1449,7 +1578,7 @@ class Component extends DCLogic {
       return { t, d: 'background:' + c, n: String(items.length), items: items.map(card), empty: !items.length, cc: 'pf-kcol' + (st.over === s ? ' ov' : ''),
         over: (e) => { e.preventDefault(); if (st.over !== s) this.setState({ over: s }); },
         drop: (e) => { e.preventDefault(); let id = st.drag; try { id = e.dataTransfer.getData('text/plain') || id; } catch (x) {} const p = L.find((x) => String(x.id) === String(id));
-          if (p && p.st !== s) { const o = { st: s }; if (s === 'done') { o.done = p.tot; o.fin = '17.11.2026'; } if (p.st === 'done') o.fin = ''; set({ ed: Object.assign({}, ed, { [p.id]: Object.assign({}, ed[p.id] || {}, o) }), drag: null, over: null, toast: '„' + p.name + '” → ' + t, canUndo: true, last: snap }); }
+          if (p && p.st !== s && s === 'done') ask(p, 'end'); else if (p && p.st === 'wip' && s !== 'wip') ask(p, 'hold', s); else if (p && p.st !== s) { const o = { st: s }; if (p.st === 'done') o.fin = ''; if (s === 'wip') { o.re = '17.11.2026'; o.c14 = 0; } set({ ed: Object.assign({}, ed, { [p.id]: Object.assign({}, ed[p.id] || {}, o) }), drag: null, over: null, toast: '„' + p.name + '” → ' + t, canUndo: true, last: snap }); }
           else this.setState({ drag: null, over: null }); } };
     });
 
@@ -1466,11 +1595,11 @@ class Component extends DCLogic {
     const lastDone = doneY.slice().sort((a, b) => parse(b.fin) - parse(a.fin))[0];
     const r0 = risky[0];
     const ro = [
-      ['W toku', String(wip.length), 'z ' + L.length, okN + ' na czas', 'sx-rod', L.filter((p) => p.st === 'plan').length + ' planowane · ' + L.filter((p) => p.st === 'hold').length + ' wstrz.', { rows: [{ k: 'Kondycja z', v: 'tempa i dni do terminu' }, { k: 'Tempo z', v: '2 ost. tyg. · od pn 09.11' }], note: 'Projekty w stanie W toku. Tylko dla nich rhytm liczy kondycję.' }],
-      ['Zagrożone', String(risky.length), '', r0 ? r0.short + ' · prognoza ' + dm(K[r0.id].fc || TODAY) : 'wszystko na czas', r0 ? 'sx-rod dn' : 'sx-rod up', r0 ? 'termin ' + r0.due.slice(0, 5) + ' · +' + dni(-K[r0.id].slack) : '', { rows: [], note: 'Zagrożony: prognoza końca wypada później niż 3 dni przed terminem. Po terminie: termin minął, a zadania są otwarte.' }, r0 ? 'rk' : ''],
+      ['W toku', String(wip.length), 'z ' + L.length, okN + ' na czas', 'sx-rod', L.filter((p) => p.st === 'plan').length + ' planowane · ' + L.filter((p) => p.st === 'hold').length + ' wstrz.', { rows: [{ k: 'Kondycja z', v: 'tempa i dni do terminu' }, { k: 'Tempo z', v: 'ostatnich 14 dni' }], note: 'Projekty w stanie W toku. Przez pierwszy tydzień po starcie albo wznowieniu kondycja to „Za wcześnie”.' }],
+      ['Zagrożone', String(risky.length), '', r0 ? r0.short + (K[r0.id].fc ? ' · prognoza ' + dm(K[r0.id].fc) : ' · bez prognozy') : 'wszystko na czas', r0 ? 'sx-rod dn' : 'sx-rod up', r0 ? 'termin ' + r0.due.slice(0, 5) + ' · ' + (K[r0.id].slack === null ? 'brak tempa' : '+' + dni(-K[r0.id].slack)) : '', { rows: [], note: 'Zagrożony: prognoza końca wypada później niż 3 dni przed terminem. Po terminie: termin minął, a zadania są otwarte.' }, r0 ? 'rk' : ''],
       ['Najbliższy termin', next ? String(days(next.due)) : '—', next ? plural(days(next.due), ['dzień', 'dni', 'dni']) : '', next ? next.short + ' · ' + next.due.slice(0, 5) : 'brak terminów', 'sx-rod', next ? 'zostały ' + (next.tot - next.done) + ' · ' + K[next.id].t.toLowerCase() : '', next ? { rows: [{ k: 'Projekt', v: next.name }, { k: 'Termin', v: next.due }, { k: 'Kiedy', v: rel(days(next.due)) }], note: '' } : { rows: [], note: 'Żaden projekt w toku nie ma terminu.' }],
       ['Zadania w tygodniu', String(wkD), '/ ' + wkP, (wkP ? Math.round(wkD / wkP * 100) : 0) + '% planu tygodnia', 'sx-rod', 'zostało ' + (wkP - wkD) + ' do niedzieli', { rows: wip.map((p) => ({ k: p.short, v: p.wk[0] + '/' + p.wk[1] })), note: 'Zamknięte od poniedziałku z zaplanowanych na tydzień.' }],
-      ['Czas w tygodniu', hm(tmD), '/ ' + hP + ' h', tmPct + '% · zostało ' + hm(Math.max(0, tmPl - tmD)), 'sx-rod', '', { rows: wip.filter((p) => p.tmPlan).map((p) => ({ k: p.short, v: hm(p.tm) + '/' + hm(p.tmPlan) })), note: 'Z bloków w Kalendarzu przypiętych do projektów.' }, '', true],
+      ['Czas w tygodniu', hm(tmD), '/ ' + hP + ' h', tmPct + '% · zostało ' + hm(Math.max(0, tmPl - tmD)), 'sx-rod', '', { rows: wip.filter((p) => p.tmPlan).map((p) => ({ k: p.short, v: hm(p.tm) + '/' + hm(p.tmPlan) })), note: 'Ze zrobionych bloków w Kalendarzu przypiętych do projektów.' }, '', true],
       ['Oddane w 2026', String(doneY.length), '', lastDone ? lastDone.short + ' · ' + lastDone.fin.slice(0, 5) : 'jeszcze żaden', 'sx-rod', lastDone ? lastDone.done + '/' + lastDone.tot + ' zadań' : '', { rows: [], note: 'Projekty oznaczone jako zrobione w 2026 roku.' }]
     ].map(([k, v, u, d, dC, sub, tip, vc, bar], i) => ({ id: 'ro' + (i + 1), k, v, u, d, dC, sub, rows: tip.rows, note: tip.note, vc: vc || '', bar: !!bar, barS: 'width:' + Math.min(100, tmPct) + '%' }));
 
@@ -1492,25 +1621,29 @@ class Component extends DCLogic {
         hasFc: p.st === 'wip' && !!k.fc, fcS: 'left:' + fcP.toFixed(2) + '%',
         over: p.st === 'wip' && !!k.fc && k.fc > d0, ovS: 'left:' + b.toFixed(2) + '%;width:' + Math.max(0, fcP - b).toFixed(2) + '%',
         tipS: 'left:' + Math.min(a, 52).toFixed(2) + '%',
-        tip: has ? p.start.slice(0, 5) + ' → ' + p.due.slice(0, 5) + ' · ' + p.done + '/' + p.tot + ' zadań' + (p.st === 'wip' && k.fc ? ' · prognoza ' + dm(k.fc) + ' · ' + k.t.toLowerCase() : p.st === 'plan' ? ' · planowany' : '') + ((p.ms || []).length ? ' · kamienie: ' + p.ms.map((m) => m[1].slice(0, 5)).join(', ') : '') : 'Brak dat — nie ma paska na osi.' };
+        tip: has ? p.start.slice(0, 5) + ' → ' + p.due.slice(0, 5) + ' · ' + p.done + '/' + p.tot + ' zadań' + (p.st === 'wip' && k.fc ? ' · prognoza ' + dm(k.fc) + ' · ' + k.t.toLowerCase() : k.k === 'new' ? ' · za wcześnie na ocenę' : p.st === 'plan' ? ' · planowany' : '') + ((p.ms || []).length ? ' · kamienie: ' + p.ms.map((m) => m[1].slice(0, 5)).join(', ') : '') : 'Brak dat — nie ma paska na osi.' };
     });
     const noDates = gl.filter((p) => !(parse(p.start) && parse(p.due))).map((p) => p.short);
 
     // wymaga uwagi: zagrożone i po terminie
     const att = risky.map((p) => {
       const k = K[p.id], n = Math.max(1, k.open), done = !!pl[p.id];
-      const blocks = Array.from({ length: n }, (_, i) => TODAY + (i + 1) * DAY);
-      const bl = blocks.map((t) => WD[new Date(t).getUTCDay()] + ' ' + dm(t));
+      // wolne 2 h przed terminem, po jednym bloku dziennie, najchętniej po południu
+      const slots = []; for (let x = TODAY + DAY; x <= parse(p.due) && slots.length < n; x += DAY) { const wd = (new Date(x).getUTCDay() + 6) % 7, a = [17, 16, 18, 10, 12, 14, 8, 20, 19].find((h) => !hits(wd, h, 120).length); if (a !== undefined) slots.push([x, a]); }
+      const m = slots.length, bw = m + ' ' + plural(m, ['blok', 'bloki', 'bloków']), prop = st.pp === p.id && !done;
+      const bl = slots.map(([x, a]) => WD[new Date(x).getUTCDay()] + ' ' + dm(x) + ' ' + hT(a));
       return { name: p.name, kc: k.k, kt: k.t, due: p.due.slice(0, 5), fc: k.fc ? dm(k.fc) : '—', open: String(k.open), tempo: f1(k.tempo) + '/tydz.',
         txt: 'Brakuje ' + k.open + ' ' + plural(k.open, ['zadania', 'zadań', 'zadań']) + ', tempo ' + f1(k.tempo) + '/tydz.; dodaj ' + n + ' ' + plural(n, ['blok', 'bloki', 'bloków']) + ' przed ' + p.due.slice(0, 5) + ', żeby zdążyć.',
-        can: !done, done, doneT: n + ' ' + plural(n, ['blok', 'bloki', 'bloków']) + ' w Kalendarzu · ' + blocks.map(dm).join(' i '),
-        plan: () => set({ pl: Object.assign({}, pl, { [p.id]: true }), toast: 'Dodano ' + n + ' ' + plural(n, ['blok', 'bloki', 'bloków']) + ' „' + p.short + '” w Kalendarzu: ' + bl.join(' i ') + ', 18:00–20:00', canUndo: true, last: snap }) };
+        can: !done && !prop && m > 0, done, prop, doneT: bw + ' w Kalendarzu · ' + slots.map((x) => dm(x[0])).join(' i '),
+        slots: slots.map(([x, a]) => ({ d: cap(WF[(new Date(x).getUTCDay() + 6) % 7]) + ', ' + dm(x), h: hT(a) + '–' + hT(a + 2) })), addT: 'Dodaj ' + bw,
+        plan: () => set({ pp: p.id }), stop: () => set({ pp: null }),
+        add: () => set({ pp: null, pl: Object.assign({}, pl, { [p.id]: true }), toast: 'Dodano ' + bw + ' „' + p.short + '”: ' + bl.join(', '), canUndo: true, last: snap }) };
     });
 
     // najbliższe terminy: terminy projektów w toku + zadania i kamień rhytm v3
     const v3 = wip.find((p) => p.id === 'v3');
     const dls = wip.filter((p) => p.due && days(p.due) >= 0).map((p) => [p.due, p.name, 'termin projektu · ' + (p.tot - p.done ? 'zostały ' + (p.tot - p.done) + ' ' + plural(p.tot - p.done, ['zadanie', 'zadania', 'zadań']) : 'wszystko zamknięte')])
-      .concat(v3 ? [['18.11.2026', 'Projekty', 'zadanie · rhytm v3 · blok dziś 19:00'], ['22.11.2026', 'Ustawienia i kosz', 'zadanie · rhytm v3'], ['24.11.2026', 'Makiety Data Design', 'kamień · rhytm v3 · 6/8']] : [])
+      .concat(v3 ? [['18.11.2026', 'Projekty', 'zadanie · rhytm v3 · blok jutro 9:00'], ['22.11.2026', 'Ustawienia i kosz', 'zadanie · rhytm v3'], ['24.11.2026', 'Makiety Data Design', 'kamień · rhytm v3 · 6/8']] : [])
       .sort((a, b) => parse(a[0]) - parse(b[0])).slice(0, 5)
       .map(([d, t, s]) => { const dd = days(d); return { dd: d.slice(0, 2), mm: MON[+d.slice(3, 5) - 1], t, s, w: rel(dd), pc: dd <= 3 ? 'pill warn' : 'pill gr', c: dd <= 3 ? 'hot' : '' }; });
 
@@ -1520,7 +1653,8 @@ class Component extends DCLogic {
     const tmRows = tmL.map((p) => ({ t: p.short, d: 'background:' + p.col, bar: 'width:' + Math.min(100, Math.round(p.tm / p.tmPlan * 100)) + '%;background:' + p.col, v: hm(p.tm) + ' / ' + hm(p.tmPlan) }));
 
     // okno „Dodaj projekt”
-    const fx = st.f || (dlg0 === 'add' && !st.inited ? { name: 'Projekt z sieci komputerowych', area: 'Studia', st: 'plan', start: '24.11.2026', due: '12.01.2027', repo: 'sieci-lab', desc: 'Konfiguracja VLAN i 802.1X w Packet Tracerze, z raportem.', ms: [['Topologia i VLAN', '08.12.2026'], ['802.1X i raport', '12.01.2027']], blk: true, h: 3, tried: false } : null);
+    const fx = st.f || (dlg0 === 'add' && !st.inited ? { name: 'Projekt z sieci komputerowych', area: 'Studia', st: 'plan', start: '24.11.2026', due: '12.01.2027', repo: 'sieci-lab', desc: 'Konfiguracja VLAN i 802.1X w Packet Tracerze, z raportem.', ms: [['Topologia i VLAN', '08.12.2026'], ['802.1X i raport', '12.01.2027']], blk: false, h: 3, tried: false } : null);
+    if (fx && !st.inited && P.open === 'blocks') Object.assign(fx, { st: 'wip', start: '17.11.2026', blk: true, b: suggest(3) });
     let D = {};
     if (fx) {
       // scalanie z bieżącym stanem: kilka zmian pól przed odświeżeniem nie nadpisuje się nawzajem
@@ -1536,11 +1670,12 @@ class Component extends DCLogic {
       const ok = !!name && sOk && dOk && orderOk && pastOk && rOk && msOk;
       const tr = !!fx.tried;
       const msGood = msAll.filter(([n, d], i) => (n || '').trim() && !msBad[i]);
-      const h = fx.h || 3;
+      const h = fx.h || 3, fb = fx.b || suggest(h);
       const pvOn = !!(sV && dV && orderOk);
       D = {
         name: fx.name || '', onName: (e) => setF({ name: e.target.value }), nameErr: tr && !name, nameInv: tr && !name ? 'true' : 'false',
-        areas: AREAS.map((a) => ({ t: a, on: fx.area === a ? 'true' : 'false', pick: () => setF({ area: a }) })),
+        areas: AR.map((a) => ({ t: a[1], on: fx.area === a[0] ? 'true' : 'false', pick: () => setF({ area: a[0] }) })),
+        newAr: () => { set({ af: { id: null, n: '' }, f: fx }); arFocus(); },
         sts: [['plan', 'Planowany'], ['wip', 'W toku']].map(([k, t]) => ({ t, on: fx.st === k ? 'true' : 'false', pick: () => setF({ st: k }) })),
         start: fx.start || '', due: fx.due || '', onStart: (e) => setF({ start: e.target.value }), onDue: (e) => setF({ due: e.target.value }),
         startInv: tr && !sOk ? 'true' : 'false', dueInv: tr && (!dOk || !orderOk || !pastOk) ? 'true' : 'false',
@@ -1554,19 +1689,21 @@ class Component extends DCLogic {
           del: () => setF((c) => ({ ms: (c.ms || []).filter((_, j) => j !== i) })) })),
         msErr: tr && !msOk, msErrT: msBad.includes('n') ? 'Każdy kamień z datą potrzebuje nazwy.' : msBad.includes('d') ? 'Daty kamieni wpisz jako dd.mm.rrrr.' : 'Kamienie muszą mieścić się między startem a terminem.',
         addMs: () => setF((c) => ({ ms: (c.ms || []).concat([['', '']]) })),
-        blk: fx.blk ? 'true' : 'false', togBlk: () => setF({ blk: !fx.blk }), h: String(h),
-        blkT: fx.blk ? h + ' h w tygodniu → ' + Math.ceil(h / 2) + ' ' + plural(Math.ceil(h / 2), ['blok', 'bloki', 'bloków']) + ' w Kalendarzu, liczą się do „Czas w tygodniu”' : 'Bez bloków — czas policzysz, gdy przypniesz blok w Kalendarzu',
-        hUp: () => setF({ h: Math.min(20, h + 1) }), hDn: () => setF({ h: Math.max(1, h - 1) }),
+        blk: fx.blk ? 'true' : 'false', togBlk: () => setF({ blk: !fx.blk, b: fb }), h: String(h), bOn: !!fx.blk,
+        B: fx.blk ? blV(fb, h, { tried: tr, act: fx.st === 'wip', from: sV, to: dV }, (b) => setF({ b })) : {},
+        blkT: fx.blk ? 'Blok cykliczny przypięty do projektu' : 'Bez stałych bloków. Plan ' + h + ' h zostaje, bloki dodasz ręcznie.',
+        // nietknięta podpowiedź idzie za planem, wybrane dni zostają i zmienia się tylko długość
+        hUp: () => setF({ h: Math.min(20, h + 1), b: fb.auto ? suggest(Math.min(20, h + 1)) : fb }), hDn: () => setF({ h: Math.max(1, h - 1), b: fb.auto ? suggest(Math.max(1, h - 1)) : fb }),
         pvOn, pvC: fx.st === 'plan' ? 'pl' : '', pvS: pvOn ? 'left:' + pos(sV).toFixed(2) + '%;width:' + Math.max(1, pos(dV + DAY) - pos(sV)).toFixed(2) + '%' : '',
         pvMs: pvOn ? msAll.filter((m, i) => !msBad[i] && parse(m[1])).map((m) => ({ s: 'left:' + pos(parse(m[1]) + DAY / 2).toFixed(2) + '%' })) : [],
         pvT: pvOn ? (name || 'Nowy projekt') + ' · ' + sT.slice(0, 5) + ' → ' + dT.slice(0, 5) + ' · ' + dni(Math.round((dV - sV) / DAY) + 1) + (msGood.length ? ' · ' + msGood.length + ' ' + plural(msGood.length, ['kamień', 'kamienie', 'kamieni']) : '') : 'Wpisz start i termin, żeby zobaczyć pasek na osi czasu.',
         save: () => {
-          if (!ok) return setF({ tried: true });
+          if (!ok || (fx.blk && !blOk(fb, h))) return setF({ tried: true });
           const id = 'n' + added.length + '_' + (st.seq || 0);
-          const rec = { id, name, area: fx.area || 'Własne', st: fx.st || 'plan', done: 0, tot: 0, c14: 0, start: sT, due: dT, repo: rT, desc: (fx.desc || '').trim(),
-            ms: msGood.map(([n, d]) => [n.trim(), d.trim(), '']), tm: 0, tmPlan: fx.blk && fx.st === 'wip' ? h * 60 : 0, wk: [0, 0] };
+          const rec = { id, name, area: fx.area || AR[0][0], st: fx.st || 'plan', done: 0, tot: 0, c14: 0, start: sT, due: dT, repo: rT, desc: (fx.desc || '').trim(),
+            ms: msGood.map(([n, d]) => [n.trim(), d.trim(), '']), tm: 0, tmPlan: h * 60, bl: fx.blk ? fb : null, wk: [0, 0] };
           set({ added: added.concat([rec]), seq: (st.seq || 0) + 1, dlg: null, f: null, tab: rec.st, q: '', area: area === 'all' || area === rec.area ? area : 'all',
-            toast: 'Dodano „' + name + '”' + (rec.ms.length ? ' · ' + rec.ms.length + ' ' + plural(rec.ms.length, ['kamień', 'kamienie', 'kamieni']) : '') + (fx.blk ? ' · bloki ' + h + ' h/tydz. w Kalendarzu' : ''), canUndo: true, last: snap });
+            toast: 'Dodano „' + name + '”' + (rec.ms.length ? ' · ' + rec.ms.length + ' ' + plural(rec.ms.length, ['kamień', 'kamienie', 'kamieni']) : '') + (fx.blk ? ' · bloki: ' + blT(fb) + (fx.st === 'plan' ? ', od startu' : '') : ''), canUndo: true, last: snap });
         }
       };
     }
@@ -1574,7 +1711,19 @@ class Component extends DCLogic {
     return {
       animC: anim ? '' : 'noanim',
       lead: wip.length + ' w toku · ' + risky.length + ' ' + plural(risky.length, ['zagrożony', 'zagrożone', 'zagrożonych']) + ' · ' + hm(tmD) + ' z ' + hP + ' h w tym tygodniu',
-      areas: [['all', 'Wszystkie']].concat(AREAS.map((a) => [a, a])).map(([k, t]) => ({ t, n: String(k === 'all' ? L.length : L.filter((p) => p.area === k).length), on: area === k ? 'true' : 'false', pick: () => set({ area: k, menu: null }) })),
+      // filtr pokazuje tylko obszary z projektami; od piątego reszta jest pod „Więcej”, wybrany zawsze na wierzchu
+      ...(() => { const cnt = (k) => L.filter((p) => p.area === k).length, full = AR.filter((a) => cnt(a[0])), top = full.slice(0, 4), sel = full.find((a) => a[0] === area); if (sel && !top.includes(sel)) top[3] = sel;
+        const it = ([k, t]) => ({ t, n: String(k === 'all' ? L.length : cnt(k)), on: area === k ? 'true' : 'false', pick: () => set({ area: k, menu: null }) }), rest = full.filter((a) => !top.includes(a));
+        return { areas: [['all', 'Wszystkie']].concat(top).map(it), arRest: rest.map(it), arMore: rest.length > 0, arMOn: st.menu === 'ar', arME: st.menu === 'ar' ? 'true' : 'false', arTog: () => set({ menu: st.menu === 'ar' ? null : 'ar' }) }; })(),
+      ...(() => { const af = st.af || null, am = st.am || null, inAdd = dlg0 === 'add', put = (o) => set({ af: Object.assign({}, af, o) }), err = af ? arErr(af) : '', cnt = (k) => L.filter((p) => p.area === k).length, pj = (n) => n + ' ' + plural(n, ['projekt', 'projekty', 'projektów']);
+        const save = () => { if (err) return put({ tried: true }); const x = af.n.trim(), id = af.id || 'a' + Date.now(); set(Object.assign({ ar: af.id ? AR.map((a) => a[0] === id ? [id, x] : a) : AR.concat([[id, x]]), af: null }, inAdd ? { f: Object.assign({}, fx, { area: id }) } : { toast: (af.id ? 'Zapisano obszar „' : 'Dodano obszar „') + x + '”', canUndo: true, last: snap })); };
+        const others = am ? AR.filter((a) => a[0] !== am.id) : [], to = am ? am.to || (others.find((a) => a[0] === 'Własne') || others[0])[0] : '';
+        return { arOn: dlg0 === 'areas', afAdd: !!af && inAdd, openAr: () => set({ dlg: 'areas', f: null, af: null, am: null, menu: null, toast: null }),
+          A: af ? { title: af.id ? 'Nazwa obszaru' : 'Nowy obszar', n: af.n, onN: (e) => put({ n: e.target.value }), err: af.tried ? err : '', inv: af.tried && err ? 'true' : 'false', saveT: af.id ? 'Zapisz' : 'Dodaj', stop: () => set({ af: null }), save, key: (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } } } : {},
+          AD: { title: am ? 'Usunąć „' + arN(am.id) + '”?' : 'Obszary', desc: am ? 'Ma ' + pj(cnt(am.id)) + '. Wybierz, dokąd ' + (cnt(am.id) === 1 ? 'go' : 'je') + ' przenieść.' : 'Każdy projekt ma jeden obszar. Puste nie pokazują się w filtrze.', isL: !am, isM: !!am, isNew: !!af && !af.id, can: !af, add: () => { set({ af: { id: null, n: '' } }); arFocus(); },
+            rows: AR.map((a) => { const c = cnt(a[0]), ed1 = !!af && af.id === a[0]; return { t: a[1], n: c ? pj(c) : '', ed: ed1, ro: !ed1, canDel: AR.length > 1, edL: 'Edytuj obszar: ' + a[1], delL: 'Usuń obszar: ' + a[1], edit: () => { set({ af: { id: a[0], n: a[1] } }); arFocus(); }, del: () => c ? set({ am: { id: a[0] }, af: null }) : set({ ar: AR.filter((x) => x[0] !== a[0]), af: null, toast: 'Usunięto obszar „' + a[1] + '”', canUndo: true, last: snap }) }; }),
+            to: others.map((a) => ({ t: a[1], on: to === a[0] ? 'true' : 'false', pick: () => set({ am: { id: am.id, to: a[0] } }) })), back: () => set({ am: null }),
+            go: () => { const mv = L.filter((p) => p.area === am.id), e2 = Object.assign({}, ed); mv.forEach((p) => { e2[p.id] = Object.assign({}, e2[p.id] || {}, { area: to }); }); set({ ed: e2, ar: others, am: null, toast: 'Usunięto obszar „' + arN(am.id) + '” · ' + pj(mv.length) + ' w „' + arN(to) + '”', canUndo: true, last: snap }); } } }; })(),
       ro,
       allN: String(inArea.length),
       q: st.q || '', onQ: (e) => set({ q: e.target.value, menu: null }),
@@ -1594,14 +1743,15 @@ class Component extends DCLogic {
       dls, dlN: String(dls.length), noDl: !dls.length,
       tmT: hm(tmD), tmP: hP, tmPct: tmPct + '%', tmPill: tmPct >= 100 ? 'pill ok' : 'pill gr', tmSegs, tmRows,
       tmAria: 'Czas w tygodniu: ' + hm(tmD) + ' z ' + hP + ' h. ' + tmL.map((p) => p.short + ' ' + hm(p.tm) + ' z ' + hm(p.tmPlan)).join(', '),
+      fnOn: !!fnP, Z: fnP ? askV(fn.mode, fnP.name, qOf(fnP, fn.mode), fn, (o) => set({ fn: Object.assign({}, fn, o) }), () => set({ fn: null }), () => leave(fnP, fn.mode, fn, fn.to)) : {},
       dOn: !!fx && dlg0 === 'add', D,
-      openAdd: () => set({ dlg: 'add', menu: null, f: { name: '', area: 'Własne', st: 'plan', start: '17.11.2026', due: '', repo: '', desc: '', ms: [['', '']], blk: true, h: 3, tried: false } }),
-      closeDlg: () => set({ dlg: null, f: null }),
-      dlgKey: (e) => { if (e && e.key === 'Escape') set({ dlg: null, f: null }); },
-      escKey: (e) => { if (e && e.key === 'Escape') set({ menu: null, dlg: null, f: null }); },
+      openAdd: () => set({ dlg: 'add', menu: null, af: null, toast: null, f: { name: '', area: area !== 'all' ? area : (added.length && AR.some((a) => a[0] === added[added.length - 1].area) ? added[added.length - 1].area : (AR.find((a) => a[0] === 'Własne') || AR[0])[0]), st: 'plan', start: '17.11.2026', due: '', repo: '', desc: '', ms: [['', '']], blk: false, h: 3, tried: false } }),
+      closeDlg: () => set({ dlg: null, f: null, af: null, am: null }),
+      dlgKey: (e) => { if (e && e.key === 'Escape') set(st.af || st.am ? { af: null, am: null } : { dlg: null, f: null }); },
+      escKey: (e) => { if (e && e.key === 'Escape') set(st.af || st.am ? { af: null, am: null } : { menu: null, dlg: null, f: null, fn: null }); },
       popOn: !!st.menu, closePop: () => set({ menu: null }),
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
-      undo: () => { const l = st.last || {}; set({ ed: l.ed || {}, gone: l.gone || {}, pl: l.pl || {}, added: l.added || [], toast: null, canUndo: false, last: null }); }
+      undo: () => { const l = st.last || {}; set({ ed: l.ed || {}, gone: l.gone || {}, pl: l.pl || {}, added: l.added || [], ar: l.ar, af: null, am: null, toast: null, canUndo: false, last: null }); }
     };
   }
 }

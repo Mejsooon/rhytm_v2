@@ -1,6 +1,6 @@
 # Makiety rhytm (wzorzec wyglądu)
 
-**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 126 ekranów na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
+**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 136 ekranów na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
 
 - Implementacja ma wyglądać i zachowywać się jak te ekrany: czytaj też skrypt na końcu pliku (klasa `Component`), nie tylko zrzut.
 - Pod każdą makietą na kanwie jest notatka „… — z czego się składa” (bloki shadcn / ReUI / Kibo / Magic UI). Notatki są tylko na kanwie (`project/canvas.json`).
@@ -12,15 +12,15 @@
 ## Ekrany według sekcji kanwy
 
 - **Dziś** (18): `CMTodayFlow`, `CMEmptyToday`, `CMTodayEnded`, `CMDaySummary`, `CMMoveBlock`, `CMTodayFree`, `CMTodayPole`, `CMNotifications`, `CMNotificationsEmpty`, `CMHelp`, `CMQuickAdd`, `CMCommandK`, `CMFeedback`, `CMServerError`, `CMPanelNotif`, `CMPanelHelp`, `CMPanelQuick`, `CMPanelCmd`
-- **Kalendarz** (8): `CMCalendar`, `CMCalendarDay`, `CMCalendarMonth`, `CMBlockDialog`, `CMScopeDialog`, `CMCategoryDialog`, `CMCalendarRenewal`, `CMDeleteBlockDialog`
-- **Sport** (14): `CMSport`, `CMSportCalendar`, `CMRunDialog`, `CMGymLog`, `CMExerciseDetail`, `CMWorkoutTemplates`, `CMActivityDialog`, `CMGymSummary`, `CMSportEmpty`, `CMGymPlan`, `CMGymPlanEdit`, `CMSportPole`, `CMRunResult`, `CMRunStats`
-- **Nawyki i sen** (7): `CMHabits`, `CMHabitDetail`, `CMHabitDialog`, `CMHabitReading`, `CMSleepDialog`, `CMHabitsEmpty`, `CMHabitsArchive`
-- **Pieniądze** (9): `CMMoney`, `CMMoneyPrev`, `CMMoneySubs`, `CMMoneyAdd`, `CMMoneyTransfer`, `CMMoneyAccount`, `CMMoneyCategory`, `CMMoneySubsAdd`, `CMMoneySubsCards`
-- **Nauka** (12): `CMLearnBooks`, `CMLearnCourses`, `CMLearnBooksTable`, `CMLearnBooksAdd`, `CMLearnBooksFinish`, `CMLearnBooksGenres`, `CMLearnCourseSheet`, `CMLearnCourseTerm`, `CMLearnCoursesAdd`, `CMLearnCoursesBlocks`, `CMLearnCoursesList`, `CMLearnCoursesNoRead`
-- **Projekty** (7): `CMProjects`, `CMProject`, `CMProjectsBoard`, `CMProjectsAdd`, `CMProjectList`, `CMProjectTask`, `CMProjectEdit`
+- **Kalendarz** (9): `CMBlockDialog`, `CMCalendar`, `CMCalendarDay`, `CMCalendarMonth`, `CMCalendarRenewal`, `CMCategoryDialog`, `CMDeleteBlockDialog`, `CMScopeDialog`, `CMBlockProject`
+- **Sport** (14): `CMActivityDialog`, `CMExerciseDetail`, `CMGymLog`, `CMGymPlan`, `CMGymPlanEdit`, `CMGymSummary`, `CMRunDialog`, `CMRunResult`, `CMSport`, `CMSportCalendar`, `CMSportEmpty`, `CMSportPole`, `CMWorkoutTemplates`, `CMRunStats`
+- **Nawyki i sen** (7): `CMHabits`, `CMHabitDetail`, `CMHabitDialog`, `CMSleepDialog`, `CMHabitsEmpty`, `CMHabitsArchive`, `CMHabitReading`
+- **Pieniądze** (9): `CMMoney`, `CMMoneySubs`, `CMMoneyAdd`, `CMMoneySubsAdd`, `CMMoneySubsCards`, `CMMoneyAccount`, `CMMoneyTransfer`, `CMMoneyCategory`, `CMMoneyPrev`
+- **Nauka** (12): `CMLearnBooks`, `CMLearnCourses`, `CMLearnBooksTable`, `CMLearnBooksAdd`, `CMLearnBooksFinish`, `CMLearnCourseSheet`, `CMLearnCoursesAdd`, `CMLearnCoursesList`, `CMLearnCoursesBlocks`, `CMLearnCoursesNoRead`, `CMLearnCourseTerm`, `CMLearnBooksGenres`
+- **Projekty** (11): `CMProjects`, `CMProject`, `CMProjectsBoard`, `CMProjectsAdd`, `CMProjectList`, `CMProjectTask`, `CMProjectEdit`, `CMProjectsBlocks`, `CMProjectsFinish`, `CMProjectsKeep`, `CMProjectsAreas`
 - **Hasła** (5): `CMPasswords`, `CMVaultLocked`, `CMVaultSetup`, `CMVaultReset`, `CMPasswordAdd`
 - **Odżywianie** (7): `CMNutrition`, `CMNutritionPlan`, `CMNutritionRecipes`, `CMNutritionAdd`, `CMNutritionRecipe`, `CMNutritionRecipeAdd`, `CMNutritionProduct`
 - **Podróże** (6): `CMTravel`, `CMTrip`, `CMTravelAdd`, `CMTripBooking`, `CMTripPacking`, `CMTripEdit`
 - **Strony** (7): `CMPage`, `CMPageCards`, `CMPageBoard`, `CMPageFilms`, `CMPageEmpty`, `CMPageNew`, `CMPageColumn`
 - **Ustawienia i Kosz** (9): `CMSettings`, `CMSettingsAccount`, `CMSettingsPlan`, `CMSettingsPlanPro`, `CMSettingsNotifications`, `CMSettingsCalendar`, `CMSettingsVault`, `CMTrash`, `CMTrashEmpty`
-- **Logowanie i Onboarding** (17): `CMOnboarding`, `CMOnboardingModules`, `CMOnboardingCalendar`, `CMOnboardingToday`, `CMOnboardingNotify`, `CMOnboardingDone`, `CMLoginBoard`, `CMLoginBoardError`, `CMLoginBoardLocked`, `CMLoginRunner`, `CMRegisterRunner`, `CMRegisterBoard`, `CMRegisterCodeBoard`, `CMRegisterCodeExpiredBoard`, `CMForgotBoard`, `CMEmailConfirmedBoard`, `CMAccountDeletionBoard`
+- **Logowanie i Onboarding** (22): `CMOnboarding`, `CMOnboardingModules`, `CMOnboardingCalendar`, `CMOnboardingToday`, `CMOnboardingNotify`, `CMOnboardingDone`, `CMLoginBoard`, `CMLoginBoardError`, `CMLoginBoardLocked`, `CMRegisterBoard`, `CMRegisterCodeBoard`, `CMRegisterCodeExpiredBoard`, `CMForgotBoard`, `CMEmailConfirmedBoard`, `CMAccountDeletionBoard`, `CMLoginRunner`, `CMRegisterRunner`, `CMRegisterCodeRunner`, `CMRegisterCodeExpiredRunner`, `CMForgotRunner`, `CMEmailConfirmedRunner`, `CMAccountDeletionRunner`
