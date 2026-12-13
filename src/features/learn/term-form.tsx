@@ -1,7 +1,7 @@
 "use client";
 
 // Terminy kursu (CMLearnCourses, tf): formularz w panelu kursu, okno „Dodaj termin” z karty 05 i zapisy z „Cofnij”.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -73,7 +73,7 @@ export function useTermActions(data: LearnData) {
           .toSorted((a, b) => a.date.localeCompare(b.date) || (a.startMin ?? 1440) - (b.startMin ?? 1440)),
       })),
 
-    // Błąd pokazuje formularz. `stary` null = nowy
+    // Błąd pokazuje formularz (zamknięty: toastem). `stary` null = nowy
     save: async (courseId: string, stary: Term | null, t: TermFields): Promise<ActionResult> => {
       if (!stary) {
         const w = await saveTerm({ id: null, courseId, ...t }).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
@@ -125,6 +125,13 @@ export function TermForm({
   const [proba, setProba] = useState(false);
   const [bladSerwera, setBladSerwera] = useState("");
   const { pending, zapisz: wyslij } = useSave();
+  const otwarty = useRef(false);
+  useEffect(() => {
+    otwarty.current = true;
+    return () => {
+      otwarty.current = false;
+    };
+  }, []);
 
   const name = nazwa.trim();
   const startMin = parseHour(godzina);
@@ -140,7 +147,9 @@ export function TermForm({
     if (zlaGodzina) return document.getElementById("tf-godzina")?.focus();
     setBladSerwera("");
     const w = await wyslij(() => onSave({ name, date: data_, startMin }));
-    if (w && !w.ok) setBladSerwera(w.message);
+    if (!w || w.ok) return;
+    if (otwarty.current) setBladSerwera(w.message);
+    else toast.error(w.message);
   }
 
   return (

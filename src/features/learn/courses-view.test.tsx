@@ -165,6 +165,26 @@ describe("useCourseActions", () => {
     expect(akcje.changeCourse.mock.calls[1]).toEqual(["jpt", { kind: "removeLesson", index: 2 }, ""]);
   });
 
+  it("zmiana zrobiona w trakcie „Cofnij” jest odrzucana, a po nim liczy się znów wersja z ekranu", async () => {
+    const { result } = renderHook(() => useCourseActions(DANE));
+    await act(async () => void (await result.current.change(KURSY[0], { kind: "removeLesson", index: 0 })));
+    const cofniecie = odroczony();
+    akcje.undoCourse.mockReturnValueOnce(cofniecie.obietnica);
+    await act(async () => {
+      void opcje().action.onClick();
+      void result.current.change(result.current.courses[0], { kind: "removeLesson", index: 2 });
+      void result.current.change(result.current.courses[0], { kind: "status", to: "plan" });
+      // Serwer oddaje wersję sprzed zmiany, którą drugi zapis by przeszedł
+      cofniecie.koniec({ ok: true, updatedAt: wersja("jpt") });
+    });
+    expect(akcje.changeCourse.mock.calls[1]).toEqual(["jpt", { kind: "removeLesson", index: 2 }, ""]);
+
+    akcje.changeCourse.mockClear();
+    await act(() => opcje().action.onClick());
+    await act(async () => void (await result.current.change(result.current.courses[0], { kind: "progress", to: 3 })));
+    expect(akcje.changeCourse).toHaveBeenCalledExactlyOnceWith("jpt", { kind: "progress", to: 3 }, wersja("jpt"));
+  });
+
   it("kolejne zmiany niosą wersję z poprzedniego zapisu, powtórzona w toku nie idzie drugi raz", async () => {
     const { result } = renderHook(() => useCourseActions(DANE));
     await act(async () => {

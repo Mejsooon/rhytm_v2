@@ -96,14 +96,14 @@ export function useCourseActions(data: LearnData) {
     });
   }
 
-  // null = powtórzone kliknięcie, bez zapisu
-  async function zapisz(c: Course, krok: Krok, tekst?: string): Promise<CourseResult | null> {
+  // null = powtórzone kliknięcie, bez zapisu. `widziana`: wersja, na której zmiana powstała, gdy jest starsza niż ekran
+  async function zapisz(c: Course, krok: Krok, tekst?: string, widziana?: string): Promise<CourseResult | null> {
     const klucz = JSON.stringify(krok);
     // Drugie kliknięcie w to samo (np. w zamykające się menu); lekcje liczą się za każdym razem
     if (krok.kind !== "next" && krok.kind !== "removeLesson" && kolejka.current.get(c.id)?.klucz === klucz) return null;
     const nr = ++numer.current;
     setStan((s) => ({ ...s, chce: [...s.chce, { nr, id: c.id, krok }] }));
-    const w = await wKolejce(c.id, klucz, (wersja) => (krok.kind === "next" ? completeNext(c.id) : changeCourse(c.id, krok, wersja)));
+    const w = await wKolejce(c.id, klucz, (wersja) => (krok.kind === "next" ? completeNext(c.id) : changeCourse(c.id, krok, widziana ?? wersja)));
     setStan((s) => {
       const chce = s.chce.filter((x) => x.nr !== nr);
       const baza = c.id in s.zapisane ? s.zapisane[c.id] : s.zrodlo.courses.find((x) => x.id === c.id);
@@ -126,7 +126,8 @@ export function useCourseActions(data: LearnData) {
     }
 
     const cofnij = async (): Promise<ActionResult> => {
-      const u = await wKolejce(c.id, "", () => undoCourse(undo));
+      // Zmiany zlecone w trakcie cofania liczyły się na liście sprzed niego: pusta wersja każe serwerowi je odrzucić
+      const u = await wKolejce(c.id, "", async () => ({ ...(await undoCourse(undo)), updatedAt: "" }));
       if (u?.ok) setStan((s) => ({ ...s, zapisane: Object.fromEntries(Object.entries(s.zapisane).filter(([id]) => id !== c.id)) }));
       return u ?? { ok: false, message: BLAD_ZAPISU };
     };
@@ -156,7 +157,7 @@ export function useCourseActions(data: LearnData) {
     // Każde kliknięcie to jedna lekcja
     next: (c: Course) => zapisz(c, { kind: "next" }),
     // `tekst` dla zmian, których opisZmiany nie zna: lista lekcji, dane kursu, termin bloków
-    change: (c: Course, ch: CourseChange, tekst?: string) => zapisz(c, ch, tekst),
+    change: (c: Course, ch: CourseChange, tekst?: string, widziana?: string) => zapisz(c, ch, tekst, widziana),
   };
 }
 

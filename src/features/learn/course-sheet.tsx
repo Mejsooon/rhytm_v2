@@ -26,9 +26,11 @@ import { ID_LISTY, LessonListField, LIMIT_LEKCJI } from "./lesson-list-field";
 import { blockLabel, COURSE_STATUS, courseInitials, PLATFORM_ICON, type Course, type LearnData, type Term } from "./model";
 import { TermForm, type TermActions } from "./term-form";
 
-type Edycja = { kind: "lekcja"; index: number } | { kind: "lista" } | { kind: "bloki" } | { kind: "termin"; term: Term | null };
+// `nazwa` i `ile` z chwili otwarcia pola: po nich widać, że lista przesunęła się pod nim
+type EdycjaNazwy = { kind: "lekcja"; index: number; nazwa: string; ile: number };
+type Edycja = EdycjaNazwy | { kind: "lista" } | { kind: "bloki" } | { kind: "termin"; term: Term | null };
 // Zmiana kursu z tekstem toastu; wynik po zapisie
-type Zmien = (ch: CourseChange, tekst: string) => Promise<CourseResult | null>;
+type Zmien = (ch: CourseChange, tekst: string, widziana?: string) => Promise<CourseResult | null>;
 
 const KARTA = "flex flex-none flex-col gap-2 rounded-[8px] border border-black/[.07] p-3.5";
 const MALY = "border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6]";
@@ -58,7 +60,7 @@ export function CourseSheet({
   terms: TermActions;
   onNext: (c: Course) => void;
   // Zapis przez useCourseActions: kolejka kursu, toast z „Cofnij” i komunikat o błędzie
-  onChange: (c: Course, ch: CourseChange, tekst?: string) => Promise<CourseResult | null>;
+  onChange: (c: Course, ch: CourseChange, tekst?: string, widziana?: string) => Promise<CourseResult | null>;
   onEdit: (c: Course) => void;
   onClose: () => void;
 }) {
@@ -67,12 +69,13 @@ export function CourseSheet({
   const n = course.lessons.length;
   // Lekcja mogła zniknąć razem z nieudanym zapisem, który ją dodał
   const edycja = otwarta?.kind === "lekcja" && otwarta.index >= n ? null : otwarta;
-  const zamknij = (kind: Edycja["kind"]) => setEdycja((e) => (e?.kind === kind ? null : e));
+  // Tylko ten formularz: po zapisie może być już otwarty następny
+  const zamknij = () => setEdycja((e) => (e === edycja ? null : e));
 
-  const zmien: Zmien = (ch, tekst) => {
+  const zmien: Zmien = (ch, tekst, widziana) => {
     const { status } = courseChange(course, ch, data.today).course;
     const skutek = status === "fin" ? " · kurs ukończony" : status === "active" ? " · kurs wraca do „W trakcie”" : "";
-    return onChange(course, ch, tekst + skutek);
+    return onChange(course, ch, tekst + skutek, widziana);
   };
 
   const pct = Math.round((course.done / n) * 100);
@@ -166,7 +169,7 @@ export function CourseSheet({
           </div>
 
           {edycja?.kind === "bloki" && course.status !== "fin" ? (
-            <BlocksEdit data={data} course={course} zmien={zmien} onClose={() => zamknij("bloki")} />
+            <BlocksEdit data={data} course={course} zmien={zmien} onClose={zamknij} />
           ) : (
             <div className="flex flex-none items-center justify-between gap-3">
               <div className="min-w-0">
@@ -196,7 +199,8 @@ export function CourseSheet({
                       aria-label={`Edytuj termin: ${t.name}`}
                       title={t.name}
                       className={NAZWA}
-                      onClick={() => setEdycja({ kind: "termin", term: t })}
+                      // Ponowny klik w edytowany termin zostawia ten sam formularz
+                      onClick={() => (edycja?.kind === "termin" && edycja.term?.id === t.id) || setEdycja({ kind: "termin", term: t })}
                     >
                       {`${t.name}${t.startMin === null ? "" : ` · ${formatClockTime(Math.floor(t.startMin / 60), t.startMin % 60, data.clock)}`}`}
                     </button>
@@ -223,10 +227,10 @@ export function CourseSheet({
                 data={data}
                 onSave={async (t) => {
                   const w = await terms.save(course.id, edycja.term, t);
-                  if (w.ok) zamknij("termin");
+                  if (w.ok) zamknij();
                   return w;
                 }}
-                onCancel={() => zamknij("termin")}
+                onCancel={zamknij}
               />
             ) : (
               course.status !== "fin" && (
@@ -248,7 +252,7 @@ export function CourseSheet({
               className="bg-black/[.06] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-[#3f7350] *:data-[slot=progress-indicator]:duration-500 *:data-[slot=progress-indicator]:ease-[cubic-bezier(.16,1,.3,1)]"
             />
             {edycja?.kind === "lista" ? (
-              <ListEdit course={course} zmien={zmien} onClose={() => zamknij("lista")} />
+              <ListEdit course={course} zmien={zmien} onClose={zamknij} />
             ) : (
               <>
                 <button type="button" className={cn(LINK, "mt-0.5 self-start text-sm font-normal")} onClick={() => setEdycja({ kind: "lista" })}>
@@ -259,8 +263,8 @@ export function CourseSheet({
                 </p>
                 <Lekcje
                   course={course}
-                  edytowana={edycja?.kind === "lekcja" ? edycja.index : null}
-                  onEdit={(i) => setEdycja(i === null ? null : { kind: "lekcja", index: i })}
+                  edytowana={edycja?.kind === "lekcja" ? edycja : null}
+                  onEdit={setEdycja}
                   onProgress={(to) => void onChange(course, { kind: "progress", to })}
                   zmien={zmien}
                 />
@@ -332,8 +336,8 @@ function Lekcje({
   zmien,
 }: {
   course: Course;
-  edytowana: number | null;
-  onEdit: (i: number | null) => void;
+  edytowana: EdycjaNazwy | null;
+  onEdit: (e: EdycjaNazwy | null) => void;
   onProgress: (to: number) => void;
   zmien: Zmien;
 }) {
@@ -341,11 +345,12 @@ function Lekcje({
 
   function wykonaj(akcja: Akcja, i: number, nazwa = "") {
     if (akcja === "zaznacz") return onProgress(i < done ? i : i + 1);
-    if (akcja === "edytuj") return onEdit(i);
+    if (akcja === "edytuj") return onEdit({ kind: "lekcja", index: i, nazwa: lessons[i], ile: lessons.length });
     if (akcja === "usun") return void zmien({ kind: "removeLesson", index: i }, `Usunięto lekcję „${lessonName(course, i)}”`);
     onEdit(null);
     const nowa = nazwa.trim();
-    if (akcja === "anuluj" || nowa === lessons[i]) return;
+    if (akcja === "anuluj" || !edytowana || nowa === edytowana.nazwa) return;
+    if (lessons[i] !== edytowana.nazwa || lessons.length !== edytowana.ile) return void toast.error("Lista lekcji się zmieniła. Spróbuj ponownie.");
     void zmien(
       { kind: "lessons", lessons: lessons.map((x, j) => (j === i ? nowa : x)) },
       nowa ? `Zmieniono nazwę lekcji ${i + 1}` : `Lekcja ${i + 1} jest bez nazwy`,
@@ -369,7 +374,7 @@ function Lekcje({
             gotowa={i < done}
             nastepna={i === done}
             jedyna={lessons.length === 1}
-            edytowana={i === edytowana}
+            edytowana={i === edytowana?.index}
             onAction={onAction}
           />
         ))}
@@ -381,7 +386,7 @@ function Lekcje({
         onClick={() => {
           if (lessons.length >= LIMIT_LEKCJI) return void toast(`Kurs może mieć najwyżej ${LIMIT_LEKCJI} lekcji.`);
           void zmien({ kind: "lessons", lessons: [...lessons, ""] }, `Dodano lekcję ${lessons.length + 1}`);
-          onEdit(lessons.length);
+          onEdit({ kind: "lekcja", index: lessons.length, nazwa: "", ile: lessons.length + 1 });
         }}
       >
         <Plus aria-hidden="true" className="size-[13px]" />
@@ -498,6 +503,8 @@ function PoleNazwy({
 function ListEdit({ course, zmien, onClose }: { course: Course; zmien: Zmien; onClose: () => void }) {
   // Puste linie wypadają z listy, więc lekcje bez nazwy mają numer
   const [tekst, setTekst] = useState(() => (course.lessons.some(Boolean) ? course.lessons.map((_, i) => lessonName(course, i)).join("\n") : ""));
+  // Lista powstaje z tej wersji kursu, więc nie może nadpisać nowszej
+  const [wersja] = useState(course.updatedAt);
   const [proba, setProba] = useState(false);
   const { pending, zapisz: wyslij } = useSave();
   const lekcje = cleanLessons(tekst);
@@ -517,7 +524,7 @@ function ListEdit({ course, zmien, onClose }: { course: Course; zmien: Zmien; on
     setProba(true);
     if (n === 0 || n > LIMIT_LEKCJI) return document.getElementById(ID_LISTY)?.focus();
     const w = await wyslij(
-      async () => (await zmien({ kind: "lessons", lessons: lekcje }, `Zapisano listę: ${plPlural(n, "lekcja", "lekcje", "lekcji")}`)) ?? { ok: false as const },
+      async () => (await zmien({ kind: "lessons", lessons: lekcje }, `Zapisano listę: ${plPlural(n, "lekcja", "lekcje", "lekcji")}`, wersja)) ?? { ok: false as const },
     );
     if (w?.ok) onClose();
   }

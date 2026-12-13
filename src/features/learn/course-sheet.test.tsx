@@ -109,6 +109,34 @@ describe("nazwy i lista lekcji", () => {
     expect(zmiany()).toEqual([{ kind: "lessons", lessons: ["Ax", "B"] }]);
   });
 
+  it("lista przesunięta pod otwartym polem: nietknięte nic nie robi, zmienione się nie zapisuje", async () => {
+    const user = userEvent.setup();
+    const widok = (lessons: string[]) => <CoursesView data={learnData({ courses: [kurs({ lessons })] })} openCourse="k" />;
+    for (const dopisek of ["", "x"]) {
+      const { rerender, unmount } = render(widok(["A", "B", "C"]));
+      await user.click(przycisk("Zmień nazwę lekcji 2: B"));
+      if (dopisek) await user.type(pole("Zmień nazwę lekcji 2"), dopisek);
+      rerender(widok(["B", "C"]));
+      await user.click(wPanelu().getByText("Status"));
+      expect(wPanelu().queryByRole("textbox")).toBeNull();
+      expect(akcje.changeCourse).not.toHaveBeenCalled();
+      expect(toast.error.mock.calls).toEqual(dopisek ? [["Lista lekcji się zmieniła. Spróbuj ponownie."]] : []);
+      unmount();
+    }
+  });
+
+  it("przesunięcie wśród lekcji bez nazw też nie zapisuje nazwy w złym miejscu", async () => {
+    const user = userEvent.setup();
+    const widok = (n: number) => <CoursesView data={learnData({ courses: [kurs({ lessons: Array(n).fill("") })] })} openCourse="k" />;
+    const { rerender } = render(widok(4));
+    await user.click(przycisk("Zmień nazwę lekcji 2"));
+    await user.type(pole("Zmień nazwę lekcji 2"), "B");
+    rerender(widok(3));
+    await user.keyboard("{Enter}");
+    expect(akcje.changeCourse).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
   it("dodana lekcja ma od razu pole nazwy, a ukończony kurs wraca do „W trakcie”", async () => {
     const user = otworz("k", kurs({ lessons: ["A"], done: 1, status: "fin", finishedOn: "2026-11-03" }));
     await user.click(przycisk("Dodaj lekcję"));
@@ -157,6 +185,20 @@ describe("nazwy i lista lekcji", () => {
     expect(pole("Lista lekcji")).toHaveValue("Wstęp");
     expect(przycisk("Zapisz listę")).toBeEnabled();
   });
+});
+
+it("kurs zmieniony po otwarciu całej listy: zapis niesie wersję z otwarcia, a odmowa zostawia tekst", async () => {
+  akcje.changeCourse.mockResolvedValue({ ok: false, message: "Kurs zmienił się w innym oknie. Odśwież stronę." });
+  const user = userEvent.setup();
+  const widok = (lessons: string[], updatedAt: string) => <CoursesView data={learnData({ courses: [kurs({ lessons, updatedAt })] })} openCourse="k" />;
+  const { rerender } = render(widok(["A", "B"], "v1"));
+  await user.click(przycisk("Edytuj całą listę"));
+  await user.type(pole("Lista lekcji"), "1");
+  rerender(widok(["A", "B", "C"], "v2"));
+  await user.click(przycisk("Zapisz listę"));
+  expect(akcje.changeCourse).toHaveBeenCalledExactlyOnceWith("k", { kind: "lessons", lessons: ["A", "B1"] }, "v1");
+  expect(toast.error).toHaveBeenCalledWith("Kurs zmienił się w innym oknie. Odśwież stronę.");
+  expect(pole("Lista lekcji")).toHaveValue("A\nB1");
 });
 
 describe("bloki nauki", () => {
@@ -237,6 +279,32 @@ describe("terminy", () => {
     expect(przycisk("Edytuj termin: Kolokwium")).toBeInTheDocument();
     expect(przycisk("Zapisz termin")).toBeEnabled();
     await user.keyboard("{Escape}");
+    expect(wPanelu().queryByRole("textbox")).toBeNull();
+  });
+
+  it("zapis kończący się po zamknięciu formularza: błąd w toaście, a sukces nie zamyka następnego", async () => {
+    const user = otworz("net");
+    for (const wynik of [{ ok: false, message: "Brak sieci" }, { ok: true, id: "m7" }]) {
+      let koniec!: (w: unknown) => void;
+      akcje.saveTerm.mockReturnValueOnce(new Promise((r) => (koniec = r)));
+      await user.click(przycisk("Edytuj termin: Test modułu 7"));
+      await user.type(pole("Nazwa"), "a{Enter}");
+      await user.click(przycisk("Edytuj termin: Test modułu 8"));
+      await act(async () => koniec(wynik));
+      expect(pole("Nazwa")).toHaveValue("Test modułu 8");
+      expect(wPanelu().queryByRole("alert")).toBeNull();
+    }
+    expect(toast.error.mock.calls).toEqual([["Brak sieci"]]);
+  });
+
+  it("ponowny klik w edytowany termin nie przeszkadza zamknąć formularza po zapisie", async () => {
+    let koniec!: (w: unknown) => void;
+    akcje.saveTerm.mockReturnValueOnce(new Promise((r) => (koniec = r)));
+    const user = otworz("net");
+    await user.click(przycisk("Edytuj termin: Test modułu 8"));
+    await user.type(pole("Nazwa"), "a{Enter}");
+    await user.click(przycisk("Edytuj termin: Test modułu 8a"));
+    await act(async () => koniec({ ok: true, id: "m8" }));
     expect(wPanelu().queryByRole("textbox")).toBeNull();
   });
 
