@@ -1,7 +1,7 @@
 "use client";
 
 // Kopiowanie sekretu do schowka z czyszczeniem po 30 s, przy blokadzie sejfu i przy wyjściu z ekranu
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import { SCHOWEK_MS } from "./clipboard-timeout";
@@ -11,36 +11,34 @@ const NIE_SKOPIOWANO = "Nie udało się skopiować.";
 
 // `read` daje tekst dopiero na żądanie: null = porzucono po cichu, wyjątek = nie da się odczytać.
 // `done` to dopełnienie „Skopiowano …”. Wynik true = tekst jest w schowku.
-export function useSecretClipboard(): (read: () => Promise<string | null>, done: string) => Promise<boolean> {
+// `komunikat` pokazuje ekran, bo tekst może mieć nazwę wpisu, która po blokadzie musi zniknąć.
+export function useSecretClipboard(komunikat: (tekst: string) => void): (read: () => Promise<string | null>, done: string) => Promise<boolean> {
   const { status, settings } = useVault();
-  // Status widziany po await
-  const statusRef = useRef(status);
+  // Sejf odblokowany i ekran widoczny; czytane po await
+  const otwarty = useRef(false);
   // Plan czyszczenia nie trzyma skopiowanego tekstu
   const schowekRef = useRef<{ timer: ReturnType<typeof setTimeout>; wyczysc: (poCzasie?: boolean) => void } | null>(null);
-  const zamontowany = useRef(true);
   const ostatnie = useRef(0);
 
-  useEffect(() => {
-    statusRef.current = status;
-    if (status !== "odblokowany") schowekRef.current?.wyczysc();
-  }, [status]);
-  useEffect(() => {
-    const plan = schowekRef;
-    zamontowany.current = true;
+  // Sprzątanie działa przy blokadzie, odmontowaniu i schowaniu ekranu w <Activity>. Nowy numer porzuca też kopiowanie
+  // w toku, żeby nie skończyło się po powrocie na ekran.
+  useLayoutEffect(() => {
+    if (status !== "odblokowany") return;
+    otwarty.current = true;
     return () => {
-      zamontowany.current = false;
-      plan.current?.wyczysc();
+      otwarty.current = false;
+      ostatnie.current += 1;
+      schowekRef.current?.wyczysc();
     };
-  }, []);
+  }, [status]);
 
   // Schowek da się zapisać tylko z fokusem, więc bez fokusu czekamy jednorazowo na powrót do karty.
   // Nie sprawdzamy, co w nim jest (readText wymaga uprawnienia), więc czyszczenie nadpisuje go bezwarunkowo.
   // false = sejf zablokował się albo ekran zniknął w trakcie zapisu do schowka (czyścimy od razu).
   function zaplanujSchowek(): boolean {
     if (schowekRef.current) clearTimeout(schowekRef.current.timer);
-    const otwarty = statusRef.current === "odblokowany" && zamontowany.current;
     // „Czyść schowek” wyłączone: nic nie planujemy (po blokadzie w trakcie kopiowania czyścimy mimo to)
-    if (!settings.clearClipboard && otwarty) {
+    if (!settings.clearClipboard && otwarty.current) {
       schowekRef.current = null;
       return true;
     }
@@ -62,14 +60,14 @@ export function useSecretClipboard(): (read: () => Promise<string | null>, done:
       },
     };
     schowekRef.current = plan;
-    if (!otwarty) plan.wyczysc();
-    return otwarty;
+    if (!otwarty.current) plan.wyczysc();
+    return otwarty.current;
   }
 
   return async (read, done) => {
     const nr = ++ostatnie.current;
     // Nowsze kopiowanie wygrywa, także gdy starsze odszyfrowuje się dłużej
-    const aktualne = () => nr === ostatnie.current && statusRef.current === "odblokowany" && zamontowany.current;
+    const aktualne = () => nr === ostatnie.current && otwarty.current;
     try {
       const tekst = await read();
       if (tekst === null || !aktualne()) return false;
@@ -79,7 +77,7 @@ export function useSecretClipboard(): (read: () => Promise<string | null>, done:
       return false;
     }
     if (!zaplanujSchowek()) return false;
-    toast(`Skopiowano ${done}${settings.clearClipboard ? " · schowek wyczyścimy za 30 s" : ""}`);
+    komunikat(`Skopiowano ${done}${settings.clearClipboard ? " · schowek wyczyścimy za 30 s" : ""}`);
     return true;
   };
 }

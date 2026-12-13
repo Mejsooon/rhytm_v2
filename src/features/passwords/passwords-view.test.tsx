@@ -1,10 +1,11 @@
+import { Activity } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { router, toast, akcje, vault } = vi.hoisted(() => ({
   router: { refresh: vi.fn() },
-  toast: Object.assign(vi.fn(), { error: vi.fn() }),
+  toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn(), getToasts: () => [] }),
   akcje: { deleteRow: vi.fn(), restoreRow: vi.fn() },
   vault: {
     status: "",
@@ -115,12 +116,27 @@ describe("raport i tabela", () => {
     expect(raport("Słabe")).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("nieudana analiza: liczby zostają nieznane, a treść błędu nigdzie nie trafia", async () => {
+  it("filtr po haśle przed końcem analizy: „Sprawdzamy hasła”, a nie „Brak haseł”", async () => {
+    vault.decrypt.mockReturnValue(new Promise(() => {}));
+    render(<PasswordsView data={dane()} />);
+    await klik(raport("Stare"));
+    expect(screen.getByText("Sprawdzamy hasła")).toBeInTheDocument();
+    expect(screen.queryByText("Brak haseł")).not.toBeInTheDocument();
+  });
+
+  it("nieudana analiza: komunikat bez treści błędu, a „Spróbuj ponownie” liczy raport", async () => {
     vault.decrypt.mockRejectedValue(new Error("spotify123"));
     render(<PasswordsView data={dane()} />);
-    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith("Nie udało się sprawdzić haseł. Odśwież stronę."));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się sprawdzić haseł.");
     expect(raport("Słabe")).toHaveTextContent("—");
     expect(tresc()).not.toContain("spotify123");
+    await klik(raport("Słabe"));
+    expect(screen.queryByText("Brak haseł")).not.toBeInTheDocument();
+
+    vault.decrypt.mockImplementation(async (v) => v.ct.replace("szyfr:", ""));
+    await klik(screen.getByRole("button", { name: "Spróbuj ponownie" }));
+    await waitFor(() => expect(serwisy()).toEqual(["Spotify"]));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("analiza przerwana blokadą nie zostawia wyników po ponownym odblokowaniu", async () => {
@@ -173,7 +189,7 @@ describe("podgląd i kopiowanie", () => {
     await klik(szczegoly().getByRole("button", { name: "Kopiuj hasło" }));
     expect(tresc()).toContain("Drugie#Konto22");
     expect(schowek).toHaveBeenCalledExactlyOnceWith("Drugie#Konto22");
-    expect(toast).toHaveBeenCalledExactlyOnceWith("Skopiowano hasło do Google · schowek wyczyścimy za 30 s");
+    expect(toast).toHaveBeenCalledExactlyOnceWith("Skopiowano hasło do Google · schowek wyczyścimy za 30 s", expect.anything());
     expect(readAccessLog("u1", "gh")).toEqual([]);
     expect(readAccessLog("u1", "g2").map((z) => z.kind)).toEqual(["copied", "revealed"]);
   });
@@ -230,6 +246,63 @@ describe("podgląd i kopiowanie", () => {
   });
 });
 
+// Next (cacheComponents) chowa opuszczoną trasę w <Activity>: stan i DOM zostają
+describe("wyjście z ekranu i powrót", () => {
+  async function pokazWActivity() {
+    const ekran = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <PasswordsView data={DANE} />
+      </Activity>
+    );
+    const DANE = dane();
+    const { rerender } = render(ekran("visible"));
+    await waitFor(() => expect(raport("Słabe")).not.toHaveTextContent("—"));
+    return (mode: "visible" | "hidden") => act(async () => rerender(ekran(mode)));
+  }
+
+  it("odsłonięte hasło i notatka znikają z DOM, po powrocie jest maska, a podgląd i kopiowanie działają", async () => {
+    const przelacz = await pokazWActivity();
+    await klik(szczegoly().getByRole("button", { name: "Pokaż hasło" }));
+    await klik(szczegoly().getByRole("button", { name: "Pokaż notatkę" }));
+    expect(tresc()).toContain("Gh_42!xTr8w-Lp");
+    await przelacz("hidden");
+    expect(document.body.innerHTML).toContain("login-gh");
+    expect(tresc()).not.toContain("Gh_42!xTr8w-Lp");
+    expect(tresc()).not.toContain("tajna notatka");
+    await przelacz("visible");
+    expect(tresc()).not.toContain("Gh_42!xTr8w-Lp");
+
+    await klik(szczegoly().getByRole("button", { name: "Pokaż hasło" }));
+    await klik(szczegoly().getByRole("button", { name: "Kopiuj hasło" }));
+    expect(tresc()).toContain("Gh_42!xTr8w-Lp");
+    expect(schowek).toHaveBeenLastCalledWith("Gh_42!xTr8w-Lp");
+  });
+
+  it("odszyfrowanie skończone po powrocie niczego nie odsłania ani nie kopiuje", async () => {
+    const przelacz = await pokazWActivity();
+    const pokazane = wolneOdszyfrowanie();
+    await klik(szczegoly().getByRole("button", { name: "Pokaż hasło" }));
+    const skopiowane = wolneOdszyfrowanie();
+    await klik(szczegoly().getByRole("button", { name: "Kopiuj hasło" }));
+    await przelacz("hidden");
+    await przelacz("visible");
+    await pokazane("Gh_42!xTr8w-Lp");
+    await skopiowane("Gh_42!xTr8w-Lp");
+    expect(tresc()).not.toContain("Gh_42!xTr8w-Lp");
+    expect(schowek).not.toHaveBeenCalled();
+  });
+
+  it("analiza przerwana wyjściem kończy się po powrocie", async () => {
+    vault.decrypt.mockReturnValue(new Promise(() => {}));
+    const DANE = dane();
+    const { rerender } = render(<Activity mode="visible"><PasswordsView data={DANE} /></Activity>);
+    rerender(<Activity mode="hidden"><PasswordsView data={DANE} /></Activity>);
+    vault.decrypt.mockImplementation(async (v) => v.ct.replace("szyfr:", ""));
+    rerender(<Activity mode="visible"><PasswordsView data={DANE} /></Activity>);
+    await waitFor(() => expect(raport("Słabe")).toHaveTextContent("Spotify"));
+  });
+});
+
 describe("zamknięty sejf", () => {
   it.each(["zablokowany", "brak", "ladowanie", "nieobslugiwany"])("%s: żadnego serwisu, loginu ani adresu w DOM", async (status) => {
     const { odswiez } = await pokaz();
@@ -279,6 +352,16 @@ describe("usuwanie", () => {
     await waitFor(() => expect(toast).toHaveBeenCalled());
     await act(() => toast.mock.lastCall![1].action.onClick());
     expect(toast.error).toHaveBeenCalledExactlyOnceWith("Ten wpis zmienił się w innej karcie.");
+  });
+
+  it("usunięcie skończone po blokadzie nie podaje nazwy serwisu", async () => {
+    let koniec!: (w: { ok: true; updatedAt: string }) => void;
+    akcje.deleteRow.mockReturnValue(new Promise((r) => (koniec = r)));
+    const { odswiez } = await pokaz();
+    await usun();
+    zablokuj(odswiez);
+    await act(async () => koniec({ ok: true, updatedAt: "v-po-usunieciu" }));
+    expect(toast.mock.calls.map((c) => c[0])).toEqual(["Usunięto wpis z sejfu"]);
   });
 
   it("nieudane usunięcie: wpis wraca i zostaje wybrany, bez komunikatu o sukcesie", async () => {

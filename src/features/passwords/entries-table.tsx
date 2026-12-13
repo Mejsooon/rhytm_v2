@@ -47,21 +47,26 @@ const TD =
 export function EntriesTable({
   data,
   checks,
+  failed,
   filter,
   selectedId,
   onFilter,
   onSelect,
   onCopy,
+  onRetry,
   onAdd,
   onCategories,
 }: {
   data: PasswordsData;
   checks: Record<string, Check>;
+  // Analiza haseł się nie udała
+  failed: boolean;
   filter: Filter;
   selectedId: string | null;
   onFilter: (f: Partial<Filter>) => void;
   onSelect: (id: string) => void;
   onCopy: (e: Entry) => void;
+  onRetry: () => void;
   onAdd: () => void;
   onCategories: () => void;
 }) {
@@ -72,6 +77,8 @@ export function EntriesTable({
   const nazwy = new Map(data.categories.map((c) => [c.id, c.name]));
   // Kategoria, która straciła ostatni wpis, nie ma zakładki
   const zakladka = top.find((c) => c.id === filter.tab);
+  // Filtr, który zależy od haseł, a ich wyników jeszcze nie ma
+  const sprawdzamy = filter.issue !== null && filter.issue !== "notfa" && entries.some((e) => !checks[e.id]);
 
   return (
     <>
@@ -151,6 +158,15 @@ export function EntriesTable({
           </span>
         )}
       </div>
+
+      {failed && (
+        <div role="alert" className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5 text-[13px] text-[#b42318]">
+          Nie udało się sprawdzić haseł.
+          <Button size="sm" variant="outline" className="border-black/10 bg-white text-[13.5px] text-[#18181b] hover:bg-[#f6f6f6]" onClick={onRetry}>
+            Spróbuj ponownie
+          </Button>
+        </div>
+      )}
 
       <div id="pl-lista" role="tabpanel" aria-label={zakladka?.name ?? "Wszystkie"}>
         {wiersze.length > 0 ? (
@@ -244,6 +260,8 @@ export function EntriesTable({
               </tbody>
             </table>
           </div>
+        ) : sprawdzamy ? (
+          !failed && <p className="m-0 px-6 py-7 text-center text-sm font-medium">Sprawdzamy hasła</p>
         ) : (
           <div className="flex flex-col items-center gap-1.5 px-6 py-7 text-center">
             <b>Brak haseł</b>

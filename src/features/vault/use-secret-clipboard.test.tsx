@@ -1,4 +1,5 @@
-import { act, renderHook } from "@testing-library/react";
+import { Activity, useEffect } from "react";
+import { act, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { toast, vault } = vi.hoisted(() => ({
@@ -45,7 +46,7 @@ describe("useSecretClipboard", () => {
   it("kopiuje, mówi o czyszczeniu i czyści schowek po 30 s; jawnego tekstu nie ma w komunikacie", async () => {
     const writeText = schowek();
     vi.useFakeTimers();
-    const { result } = renderHook(() => useSecretClipboard());
+    const { result } = renderHook(() => useSecretClipboard(toast));
     await act(async () => expect(await result.current(haslo, "hasło do GitHub")).toBe(true));
     expect(writeText).toHaveBeenCalledWith(HASLO);
     expect(toast).toHaveBeenCalledExactlyOnceWith("Skopiowano hasło do GitHub · schowek wyczyścimy za 30 s");
@@ -60,7 +61,7 @@ describe("useSecretClipboard", () => {
     vault.settings = { clearClipboard: false };
     const writeText = schowek();
     vi.useFakeTimers();
-    const { result, rerender } = renderHook(() => useSecretClipboard());
+    const { result, rerender } = renderHook(() => useSecretClipboard(toast));
     await act(async () => void (await result.current(haslo, "login")));
     expect(toast).toHaveBeenCalledExactlyOnceWith("Skopiowano login");
     act(() => vi.advanceTimersByTime(60_000));
@@ -71,7 +72,7 @@ describe("useSecretClipboard", () => {
   it("blokada w trakcie odszyfrowania: nic nie trafia do schowka", async () => {
     const writeText = schowek();
     const { obietnica, koniec } = odroczony<string | null>();
-    const { result, rerender } = renderHook(() => useSecretClipboard());
+    const { result, rerender } = renderHook(() => useSecretClipboard(toast));
     const wynik = result.current(() => obietnica, "hasło");
     zablokuj(rerender);
     await act(async () => koniec(HASLO));
@@ -85,7 +86,7 @@ describe("useSecretClipboard", () => {
     const writeText = schowek();
     const { obietnica, koniec } = odroczony<void>();
     writeText.mockReturnValueOnce(obietnica);
-    const { result, rerender } = renderHook(() => useSecretClipboard());
+    const { result, rerender } = renderHook(() => useSecretClipboard(toast));
     let wynik!: Promise<boolean>;
     await act(async () => void (wynik = result.current(haslo, "hasło")));
     expect(writeText).toHaveBeenCalledWith(HASLO);
@@ -98,22 +99,57 @@ describe("useSecretClipboard", () => {
 
   it("blokada i odmontowanie przed upływem 30 s czyszczą schowek od razu", async () => {
     const writeText = schowek();
-    const { result, rerender } = renderHook(() => useSecretClipboard());
+    const { result, rerender } = renderHook(() => useSecretClipboard(toast));
     await act(async () => void (await result.current(haslo, "hasło")));
     zablokuj(rerender);
     expect(writeText.mock.calls).toEqual([[HASLO], [""]]);
 
     vault.status = "odblokowany";
-    const drugi = renderHook(() => useSecretClipboard());
+    const drugi = renderHook(() => useSecretClipboard(toast));
     await act(async () => void (await drugi.result.current(haslo, "hasło")));
     drugi.unmount();
     expect(writeText.mock.calls).toEqual([[HASLO], [""], [HASLO], [""]]);
   });
 
+  // Next chowa opuszczoną trasę w <Activity>: ten sam hook znika i wraca
+  it("wyjście z ekranu i powrót: schowek czyści się, kopiowanie w toku przepada, a następne działa", async () => {
+    const writeText = schowek();
+    let mode: "visible" | "hidden" = "visible";
+    const wynik = { kopiuj: (() => {}) as unknown as ReturnType<typeof useSecretClipboard> };
+    const Ekran = () => {
+      const kopiuj = useSecretClipboard(toast);
+      useEffect(() => {
+        wynik.kopiuj = kopiuj;
+      });
+      return null;
+    };
+    const drzewo = () => (
+      <Activity mode={mode}>
+        <Ekran />
+      </Activity>
+    );
+    const { rerender } = render(drzewo());
+    const przelacz = (m: typeof mode) => {
+      mode = m;
+      rerender(drzewo());
+    };
+    await act(async () => void (await wynik.kopiuj(haslo, "hasło")));
+    const { obietnica, koniec } = odroczony<string | null>();
+    const wToku = wynik.kopiuj(() => obietnica, "hasło");
+    przelacz("hidden");
+    expect(writeText.mock.calls).toEqual([[HASLO], [""]]);
+    przelacz("visible");
+    await act(async () => koniec(HASLO));
+    expect(await wToku).toBe(false);
+    expect(writeText).toHaveBeenCalledTimes(2);
+    await act(async () => expect(await wynik.kopiuj(haslo, "hasło")).toBe(true));
+    expect(writeText).toHaveBeenLastCalledWith(HASLO);
+  });
+
   it("bez fokusu okna czyszczenie czeka na powrót do karty", async () => {
     const writeText = schowek(false);
     vi.useFakeTimers();
-    const { result } = renderHook(() => useSecretClipboard());
+    const { result } = renderHook(() => useSecretClipboard(toast));
     await act(async () => void (await result.current(haslo, "hasło")));
     act(() => vi.advanceTimersByTime(30_000));
     expect(writeText).toHaveBeenCalledTimes(1);
@@ -124,7 +160,7 @@ describe("useSecretClipboard", () => {
   it("wolniejsze wcześniejsze kopiowanie nie nadpisuje nowszego", async () => {
     const writeText = schowek();
     const { obietnica, koniec } = odroczony<string | null>();
-    const { result } = renderHook(() => useSecretClipboard());
+    const { result } = renderHook(() => useSecretClipboard(toast));
     const pierwsze = result.current(() => obietnica, "hasło do A");
     await act(async () => void (await result.current(async () => "hasło-B", "hasło do B")));
     await act(async () => koniec(HASLO));
@@ -134,7 +170,7 @@ describe("useSecretClipboard", () => {
 
   it("błąd odszyfrowania albo schowka: komunikat bez treści błędu", async () => {
     const writeText = schowek();
-    const { result } = renderHook(() => useSecretClipboard());
+    const { result } = renderHook(() => useSecretClipboard(toast));
     await act(async () => expect(await result.current(() => Promise.reject(new Error(HASLO)), "hasło")).toBe(false));
     expect(writeText).not.toHaveBeenCalled();
     writeText.mockRejectedValueOnce(new Error(HASLO));

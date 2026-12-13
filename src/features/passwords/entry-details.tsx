@@ -1,8 +1,8 @@
 "use client";
 
 // Prawa kolumna sejfu (CMPasswords .pw-dl): szczegóły wybranego wpisu i historia dostępu na tym urządzeniu.
-// Odsłonięty tekst żyje tylko w stanie pola. Pola mają klucz z wpisu i wersji, więc kasuje go zmiana wyboru, danych i blokada.
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+// Odsłonięty tekst żyje tylko w stanie pola. Pola mają klucz z wpisu i wersji, więc kasuje go zmiana wyboru, danych i blokada, a schowanie ekranu osobno.
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Copy, Dice3, Ellipsis, ExternalLink, Eye, EyeOff, Lock } from "lucide-react";
 
 import { formatDatePl } from "@/components/controls/calendar-math";
@@ -166,7 +166,7 @@ function Pola({
   const zepsute = entry.password === "broken" || c?.state === "broken";
   const takieSame = data.entries.filter((e) => e.id !== entry.id && checks[e.id]?.state === "ok" && checks[e.id].print === c?.print);
   const OSTRZEZENIA: Record<Problem, [tytul: string, opis: string]> = {
-    missing: ["Brak hasła", "Sejf był zresetowany — ustaw nowe hasło."],
+    missing: ["Brak hasła", "Ten wpis nie ma hasła. Ustaw nowe."],
     broken: ["Nieczytelne hasło", "Nie da się go odczytać — ustaw nowe hasło."],
     weak: ["Słabe hasło", "Jest za krótkie albo za proste."],
     reuse: ["Powtórzone hasło", `To samo hasło masz w: ${takieSame.map((e) => e.service || "Bez nazwy").join(", ")}.`],
@@ -283,23 +283,27 @@ function Sekret({
   const { confirmReveal, decrypt } = useVault();
   // false = nie da się odczytać
   const [jawny, setJawny] = useState<string | false | null>(null);
-  const zamontowany = useRef(true);
-  useEffect(() => {
-    zamontowany.current = true;
-    return () => {
-      zamontowany.current = false;
-    };
-  }, []);
+  // Next chowa opuszczoną trasę w <Activity> razem ze stanem i DOM, więc odsłonięty tekst kasujemy sami.
+  // Nowy numer porzuca też odszyfrowanie w toku.
+  const widok = useRef(0);
+  useLayoutEffect(
+    () => () => {
+      widok.current += 1;
+      setJawny(null);
+    },
+    [],
+  );
   const widac = typeof jawny === "string";
   const nieczytelne = wartosc === "broken" || jawny === false;
   const KROJ = mono && "font-mono text-[13.5px] tracking-[.03em]";
 
   async function przelacz() {
     if (widac) return setJawny(null);
+    const nr = widok.current;
     if (wartosc === null || wartosc === "broken" || !(await confirmReveal())) return;
     const tekst = await decrypt(wartosc).catch(() => null);
-    // Inny wpis, nowe dane albo blokada w trakcie: tego pola już nie ma
-    if (!zamontowany.current) return;
+    // Inny wpis, nowe dane, blokada albo wyjście z ekranu w trakcie
+    if (nr !== widok.current) return;
     setJawny(tekst ?? false);
     if (tekst !== null) onRevealed?.();
   }

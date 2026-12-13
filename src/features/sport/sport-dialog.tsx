@@ -35,10 +35,10 @@ export const KROK = "size-8 rounded-[8px] border-[#e4e4e7] p-0 text-base font-no
 export const BTN = "h-9 border-black/10 bg-white px-4 hover:bg-[#f4f4f5] hover:text-foreground";
 
 // „Cofnij” woła serwer i odświeża ekran; bez `cofnij` sam komunikat
-// `inny`: dodatkowy przycisk obok „Cofnij”
+// `inny`: dodatkowy przycisk obok „Cofnij”; `id`: kolejne wywołanie podmienia ten sam komunikat
 export function useUndoToast() {
   const router = useRouter();
-  return (tekst: string, cofnij?: () => Promise<ActionResult>, inny?: { label: string; onClick: () => void }) => {
+  return (tekst: string, cofnij?: () => Promise<ActionResult>, inny?: { label: string; onClick: () => void }, id?: string) => {
     const przycisk = cofnij && {
       label: "Cofnij",
       onClick: async () => {
@@ -47,7 +47,8 @@ export function useUndoToast() {
         router.refresh();
       },
     };
-    toast(tekst, inny ? { action: inny, cancel: przycisk } : przycisk && { action: przycisk });
+    const opcje = inny ? { action: inny, cancel: przycisk } : przycisk && { action: przycisk };
+    toast(tekst, id === undefined ? opcje : { ...opcje, id });
   };
 }
 

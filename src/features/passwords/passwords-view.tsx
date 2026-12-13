@@ -2,7 +2,7 @@
 
 // Ekran „Hasła / sejf” (CMPasswords): raport bezpieczeństwa, tabela wpisów i szczegóły wybranego.
 // Korzeń i stan ekranu przeżywają blokadę, ale serwisy, loginy i adresy są w DOM tylko przy otwartym sejfie.
-import { startTransition, useEffect, useOptimistic, useRef, useState } from "react";
+import { startTransition, useEffect, useLayoutEffect, useOptimistic, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -11,7 +11,7 @@ import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { MoneyReadouts } from "@/features/money/readouts";
 import { deleteRow, restoreRow } from "@/features/pages/actions";
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { BLAD_ZAPISU } from "@/features/sport/sport-dialog";
 import { useSecretClipboard } from "@/features/vault/use-secret-clipboard";
 import { VaultBanner } from "@/features/vault/vault-banner";
 import { useVault } from "@/features/vault/vault-provider";
@@ -23,6 +23,7 @@ import { analyze, createFingerprint, type Fingerprint } from "./analysis";
 import { EntriesTable, type Filter } from "./entries-table";
 import { EntryDetails } from "./entry-details";
 import { filterEntries, readouts, type Check, type Entry, type PasswordsData } from "./model";
+import { useEntryToast } from "./use-entry-toast";
 import { VaultBar } from "./vault-bar";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
@@ -33,8 +34,8 @@ type Okno = { kind: "password"; entry: Entry | null; generate: boolean } | { kin
 
 export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
   const router = useRouter();
-  const undoToast = useUndoToast();
-  const copy = useSecretClipboard();
+  const komunikat = useEntryToast();
+  const copy = useSecretClipboard((tekst) => komunikat(tekst, "Skopiowano"));
   const vault = useVault();
   const { status, decrypt, userId } = vault;
   const odblokowany = status === "odblokowany";
@@ -48,7 +49,9 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
   const [, setOkno] = useState<Okno | null>(null);
   const [wersjaHistorii, setWersjaHistorii] = useState(0);
   // Wyniki pasują tylko do tych wpisów, z których powstały; odciski porównuje się funkcją `print` z tej samej analizy
-  const [analiza, setAnaliza] = useState<{ entries: Entry[]; checks: Record<string, Check>; print: Fingerprint } | null>(null);
+  // wynik null = analiza się nie udała
+  const [analiza, setAnaliza] = useState<{ entries: Entry[]; wynik: { checks: Record<string, Check>; print: Fingerprint } | null } | null>(null);
+  const [podejscie, setPodejscie] = useState(0);
   // „Anuluj” w ustawianiu hasła głównego chowa okno
   const [anulowano, setAnulowano] = useState(false);
 
@@ -57,8 +60,11 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
   if (poprzedni !== status) {
     setPoprzedni(status);
     setAnaliza(null);
+    setOkno(null);
     if (status !== "brak") setAnulowano(false);
   }
+  // Opuszczona trasa zostaje w <Activity> ze stanem, więc okno zamykamy sami
+  useLayoutEffect(() => () => setOkno(null), []);
 
   useEffect(() => {
     if (!odblokowany) return;
@@ -66,16 +72,18 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
     void (async () => {
       const print = await createFingerprint();
       const checks = await analyze(zSerwera.entries, decrypt, print);
-      if (aktualna) setAnaliza({ entries: zSerwera.entries, checks, print });
+      if (aktualna) setAnaliza({ entries: zSerwera.entries, wynik: { checks, print } });
     })().catch(() => {
       // Bez treści błędu, bo mogłaby zawierać dane wpisu
-      if (aktualna) toast.error("Nie udało się sprawdzić haseł. Odśwież stronę.");
+      if (aktualna) setAnaliza({ entries: zSerwera.entries, wynik: null });
     });
     return () => {
       aktualna = false;
     };
-  }, [odblokowany, zSerwera.entries, decrypt]);
-  const checks = analiza?.entries === zSerwera.entries ? analiza.checks : BEZ_WYNIKOW;
+  }, [odblokowany, zSerwera.entries, decrypt, podejscie]);
+  const aktualna = analiza?.entries === zSerwera.entries ? analiza : null;
+  const checks = aktualna?.wynik?.checks ?? BEZ_WYNIKOW;
+  const nieudana = aktualna !== null && aktualna.wynik === null;
 
   // Wybór i wpisy widziane po await
   const teraz = useRef({ wybrany, entries });
@@ -123,7 +131,7 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
       const w = await deleteRow(e.id, e.version).catch(() => null);
       if (w?.ok) {
         setWybrany((id) => (id === e.id ? null : id));
-        undoToast(`Usunięto „${e.service || "Bez nazwy"}” z sejfu`, () => restoreRow(e.id, w.updatedAt));
+        komunikat(`Usunięto „${e.service || "Bez nazwy"}” z sejfu`, "Usunięto wpis z sejfu", () => restoreRow(e.id, w.updatedAt));
       } else {
         toast.error(w?.message ?? BLAD_ZAPISU);
       }
@@ -187,7 +195,7 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
                 u: r.u,
                 bar: r.bar ?? undefined,
                 barTone: true,
-                note: r.d,
+                note: nieudana && r.v === "—" ? "nie sprawdzono" : r.d,
                 noteEnd: r.dEnd,
                 noteTone: r.tone ? ({ up: "up", dn: "down", rk: "warn" } as const)[r.tone] : undefined,
                 sub: r.sub,
@@ -203,11 +211,16 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
               <EntriesTable
                 data={data}
                 checks={checks}
+                failed={nieudana}
                 filter={filtr}
                 selectedId={wybrany}
                 onFilter={(f) => setFiltr((stary) => ({ ...stary, ...f }))}
                 onSelect={setWybrany}
                 onCopy={(e) => void kopiujHaslo(e)}
+                onRetry={() => {
+                  setAnaliza(null);
+                  setPodejscie((n) => n + 1);
+                }}
                 onAdd={dodaj}
                 onCategories={() => setOkno({ kind: "categories" })}
               />
