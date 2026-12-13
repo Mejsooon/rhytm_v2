@@ -39,6 +39,9 @@ type Okno =
   | { kind: "password"; entry: Entry | null; stored: Stored; initial: PasswordForm; version: string | null; reveal: boolean; asks: boolean; notice?: string }
   | { kind: "categories" };
 
+// Poza komponentem: React pamięta ostatni reducer, a strzałka z renderu trzymałaby jawne hasło z `okno`
+const dopisz = (l: Zapisany[], z: Zapisany) => [...l, z];
+
 export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
   const router = useRouter();
   const komunikat = useEntryToast();
@@ -50,7 +53,7 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
   // Wpisy zapisane w tym oknie, zanim przyjdą z serwera: bez nich „Edytuj” tuż po zapisie brałby starą wersję.
   // Kolejne zapisy tego samego wpisu łączą się po wersjach, a inna wersja z serwera wygrywa.
   // Reducer, bo `dopiszZapisany` trafia do „Cofnij” w komunikacie: to stała funkcja Reacta, a nie strzałka z renderu z jawnym `okno`.
-  const [zapisane, dopiszZapisany] = useReducer((l: Zapisany[], z: Zapisany) => [...l, z], []);
+  const [zapisane, dopiszZapisany] = useReducer(dopisz, []);
   const aktualne = useMemo(
     () => (zapisane.length === 0 ? zSerwera.entries : zSerwera.entries.map((e) => zapisane.reduce((w, z) => (z.entry.id === w.id && z.stara === w.version ? z.entry : w), e))),
     [zapisane, zSerwera.entries],

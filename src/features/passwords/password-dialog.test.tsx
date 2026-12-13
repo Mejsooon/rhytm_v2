@@ -28,7 +28,7 @@ import { PasswordsView } from "./passwords-view";
 
 const STARE = "Stare#Haslo42";
 const NOWE = " zażółć 🐢 ";
-const ZMIENIONY = "Ten wpis zmienił się w innej karcie. Odśwież stronę.";
+const ZMIENIONY = "Ten wpis zmienił się w innej karcie. Sprawdź go i spróbuj ponownie.";
 const UTRATA = "Sejf założono od nowa w innej karcie. Niezapisanego hasła nie da się odzyskać.";
 const POLA = { service: "f-s", login: "f-l", password: "f-p", url: "f-u", category: "f-k", note: "f-n", changed: "f-z", tfa: "f-2" };
 

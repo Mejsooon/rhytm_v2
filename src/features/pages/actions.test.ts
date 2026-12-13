@@ -325,7 +325,7 @@ describe("wiersze", () => {
 
 describe("wiersze: wersja i strict", () => {
   const WERSJA = "2026-12-13T10:00:00.123456+00:00";
-  const KONFLIKT = { ok: false, code: "conflict", message: "Ten wpis zmienił się w innej karcie. Odśwież stronę." };
+  const KONFLIKT = { ok: false, code: "conflict", message: "Ten wpis zmienił się w innej karcie. Sprawdź go i spróbuj ponownie." };
   const POLE_OPCJA = "a3000000-0000-4000-8000-000000000008";
   const POLE_SEKRET = "a3000000-0000-4000-8000-000000000009";
   const polaStrict = [
@@ -387,7 +387,7 @@ describe("wiersze: wersja i strict", () => {
 
   it("strict: nieznane pole i nieznana opcja odrzucone bez zapisu; bez strict jak dotąd", async () => {
     tables.page_fields = fakeTable({ data: polaStrict });
-    const blad = { ok: false, message: "Ten wpis zmienił się w innej karcie. Odśwież stronę." };
+    const blad = { ok: false, message: "Ten wpis zmienił się w innej karcie. Sprawdź go i spróbuj ponownie." };
     expect(await updateRow(WIERSZ, { nieznane: "x" }, { strict: true })).toEqual(blad);
     expect(await updateRow(WIERSZ, { [POLE_OPCJA]: "skasowana" }, { strict: true })).toEqual(blad);
     expect(await addRow(BLOK, { nieznane: "x" }, { strict: true })).toEqual(blad);

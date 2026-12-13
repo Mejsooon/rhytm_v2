@@ -14,7 +14,7 @@ export const SEKRET_ZA_DLUGI = "Nie zapisano. Tekst jest za długi.";
 export const ZAPIS_W_TOKU = "Poczekaj, zapisuję poprzednią zmianę.";
 
 // Zapis wiersza z nieaktualną wersją (zmieniony lub usunięty w innej karcie)
-export const WPIS_ZMIENIONY = "Ten wpis zmienił się w innej karcie. Odśwież stronę.";
+export const WPIS_ZMIENIONY = "Ten wpis zmienił się w innej karcie. Sprawdź go i spróbuj ponownie.";
 
 // Akcje na wielu wierszach naraz (limit 500) i import CSV (limit 5000 wierszy)
 export const ZA_DUZO_WIERSZY = "Zaznacz najwyżej 500 wierszy naraz.";
