@@ -619,3 +619,16 @@ Reszta:
 - „Cofnij” zmiany nazwy kategorii bierze starą nazwę osobnym odczytem przed zapisem. Zmiana z drugiej karty w tym ułamku sekundy da przy cofnięciu starszą nazwę.
 - Konto, które założy stronę Haseł dokładnie w trakcie migracji, może zostać bez dwóch nowych kolumn. Naprawia to `select public.hasla_nowe_kolumny();`.
 - Brakujące testy: cofnięcie usunięcia kategorii z cudzymi danymi i przy 100 kategoriach (pgTAP), pusty tekst przy zapisie ze sprawdzaniem (`strict`), reset sejfu w trakcie zmiany hasła głównego.
+
+## Podróże (14.12, `feat/podroze-data-design`)
+
+- Zmiana celu wyjazdu przy niedostępnej mapie zostawia stare współrzędne; kolejna edycja sama tego nie naprawi, dopóki nie zmieni się nazwa albo kraj.
+- Wydatek dodany na Dziś u celu, gdy jest tam już jutro, ma datę ze strefy profilu i nie wchodzi do „dziś”.
+- Limit wyszukiwania miejsc (30 na minutę) jest w pamięci procesu i nie obejmuje pytań przy zapisie wyjazdu.
+- Dwa wyjazdy w to samo miejsce mają na mapie znaczniki jeden na drugim.
+- „Pokaż na mapie” na karcie Dziś otwiera wyjazd bez zaznaczenia punktu.
+- Rzeczy z listy do spakowania nie da się usunąć pojedynczo.
+- Usunięcie trwającego wyjazdu i „Cofnij”: minione pominięte dni zostają zwykłymi odwołaniami.
+- Po trwałym usunięciu rezerwacji jej zostawiona zapłata traci dopisek „(odwołane)”.
+- Zmiana samych ćwiczeń szablonu (długości treningu) nie przelicza pominięć w dniu wylotu do następnego zapisu.
+- Gdy Photon i Nominatim nie odpowiadają, zapis kliknięty zaraz po szukaniu czeka do ok. 8 s.
