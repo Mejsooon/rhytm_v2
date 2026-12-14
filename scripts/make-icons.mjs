@@ -53,7 +53,7 @@ for (const { nazwa, rozmiar, udzial } of PLIKI) {
   console.log(`Zapisano ${nazwa} (${rozmiar}px)`);
 }
 
-// Ikonka karty przeglądarki: kolorowa siatka na całą powierzchnię, bez tła, jak na stronie rhytm.
+// Ikonka karty przeglądarki: kolorowa siatka na 7/8 pola (1 px luzu przy 16 px), bez tła, jak na stronie rhytm.
 // Ciemny pasek ma własne kolory, bo ciemnozielone pola by na nim zniknęły.
 const KARTA = {
   jasna: ["#B9CFC1", "#B9CFC1", "#F3A06F", "#B9CFC1", "#1D3527", "#3F7350", "#1D3527", "#3F7350", "#86CFA0"],
@@ -64,7 +64,7 @@ function pngKarty(kolory, rozmiar) {
   const pola = kolory
     .map((kolor, i) => `<rect x="${(i % 3) * 180}" y="${Math.floor(i / 3) * 180}" width="152" height="152" rx="40" fill="${kolor}"/>`)
     .join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${rozmiar}" height="${rozmiar}" viewBox="0 0 512 512">${pola}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${rozmiar}" height="${rozmiar}" viewBox="-36.57 -36.57 585.14 585.14">${pola}</svg>`;
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
