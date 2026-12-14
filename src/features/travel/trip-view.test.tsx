@@ -305,3 +305,16 @@ it("sposób dojazdu zmienia się przy odcinku i dla całego dnia naraz", async (
   await user.click(within(screen.getByRole("radiogroup", { name: "Jak się poruszasz: dzień 2" })).getByRole("radio", { name: "Pieszo" }));
   expect(akcje.setTravel).toHaveBeenLastCalledWith("lis", ["lis-p4", "lis-p5", "lis-p6"], "walk");
 });
+
+it("ostatni krok zrobiony na ekranie nie chowa karty „Od czego zacząć”, więc strona nie skacze", () => {
+  const przed = lizbona();
+  przed.items = przed.items.map((i) => ({ ...i, done: false }));
+  const { rerender, unmount } = pokaz(przed);
+  const karta = () => screen.queryByRole("region", { name: /Od czego zacząć/ });
+  expect(karta()).toHaveTextContent("2 z 3");
+  rerender(<TripView page={tripPage(lizbona())} />);
+  expect(karta()).toHaveTextContent("3 z 3");
+  unmount();
+  pokaz(lizbona());
+  expect(karta()).not.toBeInTheDocument();
+});
