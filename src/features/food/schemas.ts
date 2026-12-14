@@ -72,7 +72,8 @@ export const goalInputSchema = z.object({
   baseKcal: z.number().int().min(1200, "Zapotrzebowanie od 1200 do 5000 kcal.").max(5000, "Zapotrzebowanie od 1200 do 5000 kcal."),
   goal: z.enum(["cut", "keep", "bulk"]),
   own: z.boolean(),
-  proteinG: z.number().int().min(0).max(400),
-  fatG: z.number().int().min(0).max(250),
+  // Granice z bazy: automatyczne białko przy 250 kg i redukcji to 550 g
+  proteinG: z.number().int().min(0).max(600, "Białko najwyżej 600 g."),
+  fatG: z.number().int().min(0).max(400, "Tłuszcz najwyżej 400 g."),
 });
 export type GoalInput = z.infer<typeof goalInputSchema>;

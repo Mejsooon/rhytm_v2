@@ -150,8 +150,9 @@ export function recipeMacro(r: Pick<Recipe, "items" | "servings">, products: Map
   return { ...times(suma, 1 / porcje), grams: grams / porcje };
 }
 
-// Ilość produktu w g/ml: wpisana w mierze przelicza się obecną wagą miary
-export function entryGrams(e: Pick<Entry, "productId" | "qty" | "measureQty">, d: FoodIndex): number {
+// Ilość produktu w g/ml: wpisana w mierze przelicza się obecną wagą miary, a zjedzona zostaje przy swojej
+export function entryGrams(e: Pick<Entry, "productId" | "qty" | "measureQty" | "status">, d: FoodIndex): number {
+  if (e.status === "eaten") return e.qty;
   const waga = e.productId ? d.products.get(e.productId)?.weight : null;
   return e.measureQty !== null && waga ? e.measureQty * waga : e.qty;
 }
@@ -286,10 +287,10 @@ export function applyOps(
   const wolno = (date: IsoDate) => canEdit(date, ctx.today, ctx.weekStart);
   const nakoncu = (date: IsoDate, meal: Meal) =>
     Math.max(-1, ...[...stan.values()].filter((e) => e.date === date && e.meal === meal).map((e) => e.position)) + 1;
-  // Posiłek potwierdzony po fakcie zjedzono tamtego dnia, więc nie zużywa późniejszych zakupów
+  // Posiłek potwierdzony po fakcie zjedzono do końca tamtego dnia: zużywa zakupy z tego dnia, ale nie późniejsze
   const zjedz = (e: Entry): Entry => {
     const { name, kcal, p, f, c } = entryValue({ ...e, status: "plan" }, ctx.index);
-    return { ...e, qty: entryGrams(e, ctx.index), status: "eaten", eatenAt: e.date < ctx.today ? `${e.date}T12:00:00.000Z` : ctx.now, snap: { name, kcal, p, f, c } };
+    return { ...e, qty: entryGrams(e, ctx.index), status: "eaten", eatenAt: e.date < ctx.today ? `${e.date}T23:00:00.000Z` : ctx.now, snap: { name, kcal, p, f, c } };
   };
   const wstaw = (e: Entry) => {
     stan.set(e.id, e);
@@ -330,7 +331,7 @@ export function applyOps(
     } else if (op.op === "qty") {
       const nowa = { ...e, qty: op.qty, measureQty: op.measureQty ?? null };
       // Zjedzona sztuka waży tyle, ile w chwili zjedzenia, choć waga miary mogła się zmienić
-      nowa.qty = e.snap && e.measureQty && nowa.measureQty ? (e.qty * nowa.measureQty) / e.measureQty : entryGrams(nowa, ctx.index);
+      nowa.qty = e.snap && e.measureQty && nowa.measureQty ? (e.qty * nowa.measureQty) / e.measureQty : entryGrams({ ...nowa, status: "plan" }, ctx.index);
       if (!dobraIlosc(nowa, nowa.qty)) return { ok: false, message: ZLA_ILOSC };
       // Zjedzona zachowuje swoje makro, zmienia się tylko ilość
       if (e.snap) {

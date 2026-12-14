@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  applyOps, canEdit, copyGaps, dayTarget, dayTotals, entryValue, foodIndex, goalKcal, NOWY_DZIEN, recipeMacro, restCarbs, suggestions, weekDays, ZAMKNIETY_DZIEN, ZLA_ILOSC,
+  applyOps, canEdit, copyGaps, dayTarget, dayTotals, entryGrams, entryValue, foodIndex, goalKcal, NOWY_DZIEN, recipeMacro, restCarbs, suggestions, weekDays, ZAMKNIETY_DZIEN, ZLA_ILOSC,
   autoMacro, type EntryOp, type FoodData,
 } from "./model";
 import { entry, foodData, recipes } from "./test-data";
@@ -52,6 +52,7 @@ describe("makro i dzień", () => {
     expect(entryValue(d.entries.find((e) => e.date === DZIS && e.productId === "p-ban")!, index).kcal).toBe(107);
     expect(entryValue(entry("2026-11-18", "sn", "p-ban", 120, "plan", 1), index).kcal).toBe(200);
     expect(entryValue(entry("2026-11-18", "sn", "p-ban", 120), index).kcal).toBe(120);
+    expect([entryGrams(entry(DZIS, "sn", "p-ban", 120, "eaten", 1), index), entryGrams(entry(DZIS, "sn", "p-ban", 120, "plan", 1), index)]).toEqual([120, 200]);
   });
 
   it("puste konto nie daje NaN", () => {
@@ -117,7 +118,7 @@ describe("zmiany talerza", () => {
     const dodaj = { op: "add", date: DZIS, meal: "di", recipeId: "sal", qty: 1 } as const;
     expect(zmien(d, [dodaj], "2026-11-18")).toEqual({ ok: false, message: NOWY_DZIEN });
     // Chwila zjedzenia należy do tamtego dnia, żeby nie zużyć dzisiejszych zakupów
-    expect(udane(zmien(d, [{ ...dodaj, eaten: true }], "2026-11-18")).upsert[0]).toMatchObject({ status: "eaten", eatenAt: "2026-11-17T12:00:00.000Z" });
+    expect(udane(zmien(d, [{ ...dodaj, eaten: true }], "2026-11-18")).upsert[0]).toMatchObject({ status: "eaten", eatenAt: "2026-11-17T23:00:00.000Z" });
   });
 
   it("granice: 7 dni wstecz i koniec czwartego tygodnia", () => {

@@ -15,7 +15,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("./load-food", async (oryginal) => ({ ...(await oryginal<object>()), loadCatalog, loadEntries, loadFoodProfile }));
 
 import { changeEntries } from "./entry-actions";
-import { saveFoodGoal } from "./goal-actions";
+import { refreshGoalAfterWeight, saveFoodGoal } from "./goal-actions";
 import { NOWY_DZIEN, type Entry, type Product, type Recipe } from "./model";
 import { saveProduct } from "./product-actions";
 import { saveRecipe } from "./recipe-actions";
@@ -92,7 +92,8 @@ describe("przepis, produkt i cele", () => {
     expect((await saveProduct(null, { ...produkt, measure: "szt." })).ok).toBe(false);
     const tabele: Record<string, unknown> = {
       food_products: fakeTable({ single: { id: BANAN, name: "Banan", unit: "g", kcal: 90, protein: 1, fat: 0, carbs: 22, measure: "szt.", measure_weight: 120, aisle: "warzywa", library_key: null, created_at: "" } }),
-      food_recipe_items: fakeTable({ data: [{ in_measure: true, food_recipes: { id: OBIAD } }] }),
+      // Przepis leży w Koszu, ale po przywróceniu nadal potrzebuje wagi miary
+      food_recipe_items: fakeTable({ data: [{ in_measure: true, food_recipes: { deleted_at: "2026-11-16T10:00:00Z" } }] }),
     };
     from.mockImplementation((t: string) => tabele[t]);
     expect(await saveProduct(BANAN, { ...produkt, name: "Banan" })).toEqual({ ok: false, message: "Tej miary używają przepisy (1). Możesz ją zmienić na inną, ale nie usunąć." });
@@ -110,5 +111,16 @@ describe("przepis, produkt i cele", () => {
       ["2026-11-17", 160, 60], ["2026-11-17", 140, 65], ["2026-11-17", null, null],
     ]);
     expect((await saveFoodGoal({ ...cel, baseKcal: 900 })).ok).toBe(false);
+  });
+
+  it("zmiana wagi bez zapisanych celów zostawia minionym dniom stare", async () => {
+    const upsert = vi.fn(async () => ({ error: null }));
+    from.mockReturnValue({ ...fakeTable({ data: null }), upsert });
+    loadFoodProfile.mockResolvedValue({ today: "2026-11-17", weightKg: 80 });
+    expect(await refreshGoalAfterWeight(72)).toEqual({ ok: true });
+    expect(upsert.mock.calls.map(([w]: unknown[]) => w)).toEqual([
+      { valid_from: "2000-01-01", protein_g: 130, fat_g: 70 },
+      { valid_from: "2026-11-17", base_kcal: 2400, goal: "keep", own: false, protein_g: 145, fat_g: 80 },
+    ]);
   });
 });

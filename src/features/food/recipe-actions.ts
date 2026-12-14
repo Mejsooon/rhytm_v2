@@ -57,7 +57,9 @@ export async function undoSaveRecipe(u: RecipeSaveUndo): Promise<ActionResult> {
     const w = await saveRecipe(u.id, u.before);
     return w.ok ? { ok: true } : w;
   }
-  return deleteRecipeForever(u.id);
+  // Do Kosza, bo przepis mógł już trafić do planu
+  const w = await deleteRecipe(u.id);
+  return w.ok ? { ok: true } : w;
 }
 
 export async function toggleFavorite(id: string, on: boolean): Promise<ActionResult> {

@@ -78,7 +78,7 @@ export function ProductDialog({
 
   const gramy = numer(waga);
   const zlaWaga = miara !== null && (gramy === null || gramy < 1 || gramy > 2000);
-  const wMierze = product ? data.recipes.filter((r) => r.items.some((i) => i.productId === product.id && i.inMeasure)).length : 0;
+  const wMierze = product ? [...data.recipes, ...data.gone.recipes].filter((r) => r.items.some((i) => i.productId === product.id && i.inMeasure)).length : 0;
   const bladMiary =
     wMierze > 0 && miara === null
       ? `Tej miary używają przepisy (${wMierze}). Możesz ją zmienić na inną, ale nie usunąć.`
@@ -89,7 +89,7 @@ export function ProductDialog({
   // Gdzie jest używany, więc czemu nie da się go usunąć. Dalszego planu tu nie widać, tam odmówi serwer.
   const wlasny = product !== null && !product.id.startsWith("lib:");
   const wPrzepisach = wlasny ? [...data.recipes, ...data.gone.recipes.map((r) => ({ ...r, name: `${r.name} (w Koszu)` }))].filter((r) => r.items.some((i) => i.productId === product.id)) : [];
-  const wPlanie = wlasny && data.entries.some((e) => e.productId === product.id && e.status !== "eaten");
+  const wPlanie = wlasny && data.entries.some((e) => e.productId === product.id && e.status === "plan");
   const uzywany = [...wPrzepisach.map((r) => r.name), ...(wPlanie ? ["plan posiłków"] : [])];
 
   async function zapisz() {

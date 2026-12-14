@@ -131,7 +131,7 @@ function TodayShopping({ data, shop }: { data: FoodData; shop: Zakup }) {
                     checked={jest}
                     aria-label={w.product.name}
                     className="border-black/10 bg-white data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
-                    onCheckedChange={() => void shop(w.product.id, jest ? { ...(w.atHome && { atHome: false }), ...(w.done && { boughtQty: 0 }) } : { boughtQty: Math.max(w.have, w.need) }, null)}
+                    onCheckedChange={() => void shop(w.product.id, jest ? { ...(w.atHome && { atHome: false }), ...(w.done && { boughtQty: 0 }) } : { boughtQty: Math.max(w.have, w.need) }, jest ? `Wraca na listę: ${w.product.name}` : null)}
                   />
                   <span title={w.product.name} className={cn("min-w-0 flex-1 truncate", jest && "text-[#a1a1aa] line-through")}>
                     {w.product.name}

@@ -184,7 +184,7 @@ function Naglowek({ day: x, today, kolumna }: { day: PlanDay; today: IsoDate; ko
   const opisTreningu = x.trainings
     .map((t) =>
       t.missing
-        ? `${t.title} · ${t.missing === "time" ? "uzupełnij czas w Sporcie" : "podaj wagę w Profilu"}`
+        ? `${t.title} · ${t.missing === "time" ? `uzupełnij ${t.kind === "run" ? "dystans" : "czas"} w Sporcie` : "podaj wagę w Profilu"}`
         : `${t.title}${t.durationMin ? ` ${t.durationMin} min` : ""} · +${fmt(t.kcal)} kcal ${t.status === "done" ? "(zrobiony)" : "(z planu w Sporcie)"}`,
     )
     .join(", ");

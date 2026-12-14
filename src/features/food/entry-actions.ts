@@ -54,10 +54,12 @@ export async function undoEntries(undo: EntriesUndo): Promise<ActionResult> {
 }
 
 // „Mam w domu” i „Kupione”. boughtQty: ile potrzeba w chwili zakupu; 0 = odznaczone.
-export async function setShopping(productId: string, change: { atHome?: boolean; boughtQty?: number }): Promise<Saved<ShoppingState>> {
+export async function setShopping(wybrany: string, change: { atHome?: boolean; boughtQty?: number }): Promise<Saved<ShoppingState>> {
   const { supabase, userId } = await zaloguj();
   const parsed = shoppingSchema.safeParse(change);
-  if (!parsed.success || !idSchema.safeParse(productId).success) return { ok: false, message: BLAD_ZAPISU };
+  const mapa = await ensureProducts(supabase, userId, [wybrany]);
+  const productId = mapa?.get(wybrany) ?? wybrany;
+  if (!parsed.success || !mapa || !idSchema.safeParse(productId).success) return { ok: false, message: BLAD_ZAPISU };
   const { data: stary, error } = await supabase.from("food_shopping").select("*").eq("user_id", userId).eq("product_id", productId).maybeSingle();
   if (error) return { ok: false, message: BLAD_ZAPISU };
   const undo = { productId, atHome: stary?.at_home ?? false, boughtQty: stary?.bought_qty ?? 0, boughtAt: stary?.bought_at ?? null };

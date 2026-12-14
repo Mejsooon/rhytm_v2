@@ -53,7 +53,8 @@ export function useFoodSave(zSerwera: FoodData) {
           const u = kolejka.current.then(() => cofnij(w.undo));
           kolejka.current = u.catch(() => null);
           return u;
-        });
+          // Jeden komunikat naraz: „Cofnij” ze starszego nadpisałoby nowszą zmianę
+        }, undefined, "odzywianie");
       }
       router.refresh();
     });

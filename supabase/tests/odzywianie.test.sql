@@ -1,5 +1,5 @@
 begin;
-select plan(43);
+select plan(46);
 
 -- Odżywianie: uprawnienia, RLS, zapis talerza i przepisu, Kosz oraz jednorazowe przeliczenie kcal w Sporcie.
 insert into auth.users (id, email) values
@@ -124,6 +124,14 @@ select is((select count(*) from public.food_entries), 2::bigint, 'pozycje A niet
 select throws_ok($$select public.delete_food_product('a0000000-0000-0000-0000-000000000002')$$, '23503', 'food_product_used', 'produkt z przepisu');
 select throws_ok($$select public.delete_food_product('a0000000-0000-0000-0000-000000000003')$$, '23503', 'food_product_used', 'produkt z planu');
 select lives_ok($$select public.delete_food_product('a0000000-0000-0000-0000-000000000001')$$, 'nieużywany do Kosza');
+
+-- Produkt z samą pominiętą pozycją: do Kosza i na zawsze, pozycja znika razem z nim
+insert into public.food_products (id, name, kcal, protein, fat, carbs) values ('a0000000-0000-0000-0000-000000000009', 'Pominięty', 1, 1, 1, 1);
+insert into public.food_entries (id, date, meal, product_id, qty, status)
+values ('a1000000-0000-0000-0000-000000000009', '2026-12-13', 'sn', 'a0000000-0000-0000-0000-000000000009', 10, 'skipped');
+select lives_ok($$select public.delete_food_product('a0000000-0000-0000-0000-000000000009')$$, 'pominięty do Kosza');
+select lives_ok($$delete from public.food_products as p where p.id = 'a0000000-0000-0000-0000-000000000009'$$, 'i usunięty na zawsze');
+select is((select count(*) from public.food_entries as e where e.id = 'a1000000-0000-0000-0000-000000000009'), 0::bigint, 'bez osieroconej pozycji');
 
 -- Usunięcie przepisu zabiera niezjedzone pozycje od podanego dnia
 select lives_ok(

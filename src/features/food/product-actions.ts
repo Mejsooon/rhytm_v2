@@ -13,13 +13,20 @@ const ZAJETA_NAZWA = "Ten produkt już jest w bazie.";
 export type ProductSaveUndo = { id: string; before: ProductInput | null };
 
 // id: null = nowy, „lib:<klucz>” = poprawiony produkt z biblioteki, uuid = własny. `recipes`: ile przepisów się przeliczyło.
-export async function saveProduct(id: string | null, input: ProductInput): Promise<Saved<ProductSaveUndo> & { id?: string; recipes?: number }> {
+export async function saveProduct(wybrany: string | null, input: ProductInput): Promise<Saved<ProductSaveUndo> & { id?: string; recipes?: number }> {
   const { supabase, userId } = await zaloguj();
   const parsed = productInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const p = parsed.data;
   const wiersz = { name: p.name, unit: p.unit, kcal: p.kcal, protein: p.p, fat: p.f, carbs: p.c, measure: p.measure, measure_weight: p.weight };
+  let id = wybrany;
   const wzor = id?.startsWith("lib:") ? FOOD_LIBRARY.find((l) => `lib:${l.key}` === id) : undefined;
+  if (wzor) {
+    // Produkt mógł już trafić do bazy (np. „do dziś” przed chwilą), a okno zna jeszcze klucz z biblioteki
+    const { data, error } = await supabase.from("food_products").select("id").eq("user_id", userId).eq("library_key", wzor.key).is("deleted_at", null).maybeSingle();
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (data) id = data.id;
+  }
 
   if (id === null || id.startsWith("lib:")) {
     if (id !== null && !wzor) return { ok: false, message: BRAK_PRODUKTU };
@@ -38,7 +45,8 @@ export async function saveProduct(id: string | null, input: ProductInput): Promi
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_PRODUKTU };
   const [staryRes, uzycieRes] = await Promise.all([
     supabase.from("food_products").select("*").eq("id", id).eq("user_id", userId).is("deleted_at", null).maybeSingle(),
-    supabase.from("food_recipe_items").select("in_measure, food_recipes!inner(id)").eq("product_id", id).eq("user_id", userId).is("food_recipes.deleted_at", null).range(0, 999),
+    // Także przepisy z Kosza: po przywróceniu składnik w mierze musi mieć swoją wagę
+    supabase.from("food_recipe_items").select("in_measure, food_recipes!inner(deleted_at)").eq("product_id", id).eq("user_id", userId).range(0, 999),
   ]);
   if (staryRes.error || uzycieRes.error) return { ok: false, message: BLAD_ZAPISU };
   if (!staryRes.data) return { ok: false, message: BRAK_PRODUKTU };
@@ -55,7 +63,7 @@ export async function saveProduct(id: string | null, input: ProductInput): Promi
   return {
     ok: true,
     id,
-    recipes: uzycieRes.data.length,
+    recipes: uzycieRes.data.filter((u) => !u.food_recipes.deleted_at).length,
     undo: { id, before: { name: stary.name, unit: stary.unit, ...stary.per100, measure: stary.measure, weight: stary.weight } },
   };
 }

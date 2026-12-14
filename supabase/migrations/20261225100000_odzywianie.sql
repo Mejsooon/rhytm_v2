@@ -205,6 +205,22 @@ create trigger food_recipe_gone before delete on public.food_recipes
   for each row execute function public.food_recipe_gone();
 revoke execute on function public.food_recipe_gone() from public, anon, authenticated;
 
+-- To samo dla produktu: do Kosza trafia bez planu, ale mogła zostać pominięta pozycja
+create function public.food_product_gone()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  delete from public.food_entries as e where e.product_id = old.id and e.status <> 'eaten';
+  return old;
+end;
+$$;
+create trigger food_product_gone before delete on public.food_products
+  for each row execute function public.food_product_gone();
+revoke execute on function public.food_product_gone() from public, anon, authenticated;
+
 -- Jedyny zapis talerza: usuwa p_delete i wpisuje pełne wiersze p_upsert, całość albo nic.
 -- Zwraca wiersze sprzed zmiany i id dodanych; „Cofnij” to to samo wywołanie z odwrotnymi danymi.
 create function public.food_apply_entries(p_upsert jsonb, p_delete uuid[])
@@ -450,6 +466,6 @@ as $$
   delete from public.food_products as p
   where p.deleted_at < now() - interval '30 days'
     and not exists (select 1 from public.food_recipe_items as i where i.product_id = p.id)
-    and not exists (select 1 from public.food_entries as e where e.product_id = p.id and e.status <> 'eaten');
+    and not exists (select 1 from public.food_entries as e where e.product_id = p.id and e.status = 'plan');
 $$;
 revoke execute on function public.purge_trash() from public, anon, authenticated;

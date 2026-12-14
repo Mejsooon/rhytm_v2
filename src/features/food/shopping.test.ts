@@ -44,6 +44,27 @@ describe("zakupy", () => {
     expect(losos(d([wczesniej, entry("2026-11-19", "di", "bow", 1)]))).toMatchObject({ have: 120, done: true });
   });
 
+  it("zakup na ten tydzień nie odhacza następnego", () => {
+    const bow = [entry("2026-11-19", "di", "bow", 1), entry("2026-11-26", "di", "bow", 1)];
+    const losos = (boughtQty: number, okres: "week" | "next") => {
+      const d = foodData({ entries: bow, shopping: [{ productId: "p-los", atHome: false, boughtQty, boughtAt: "2026-11-17T09:00:00Z" }] });
+      return shoppingRows(d, periodDays(okres, d)).find((r) => r.product.id === "p-los")!;
+    };
+    expect(losos(120, "week")).toMatchObject({ have: 120, reserved: 0, done: true });
+    expect(losos(120, "next")).toMatchObject({ have: 0, reserved: 120, need: 120, done: false });
+    expect(losos(240, "next")).toMatchObject({ have: 120, done: true });
+  });
+
+  it("zakup starszy niż 30 dni jest zużyty, a posiłek potwierdzony nazajutrz zużywa zakup z tamtego dnia", () => {
+    const losos = (boughtAt: string, inne: ReturnType<typeof entry>[] = []) => {
+      const d = foodData({ entries: [entry("2026-11-19", "di", "bow", 1), ...inne], shopping: [{ productId: "p-los", atHome: false, boughtQty: 120, boughtAt }] });
+      return shoppingRows(d, periodDays("week", d)).find((r) => r.product.id === "p-los")!.done;
+    };
+    expect([losos("2026-10-05T10:00:00Z"), losos("2026-11-10T10:00:00Z")]).toEqual([false, true]);
+    const wczoraj = { ...entry("2026-11-16", "di", "bow", 1, "eaten"), eatenAt: "2026-11-16T23:00:00.000Z" };
+    expect([losos("2026-11-16T16:00:00Z", [wczoraj]), losos("2026-11-17T09:00:00Z", [wczoraj])]).toEqual([false, true]);
+  });
+
   it("pominięte i minione nie wchodzą na listę", () => {
     const d = foodData({ entries: [entry(DZIS, "di", "bow", 1, "skipped"), entry("2026-11-16", "di", "bow", 1)] });
     expect(shoppingRows(d, weekDays(DZIS, "mon", 0))).toEqual([]);

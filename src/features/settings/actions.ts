@@ -57,7 +57,7 @@ export async function saveProfile(input: {
 
   // Nowa waga zmienia automatyczne cele makro od dziś. Gdy się nie uda, wraca stara waga, żeby „Zapisz” spróbował jeszcze raz.
   const stara = stary?.weight_kg ?? null;
-  if (stara !== parsed.data.weight_kg && !(await refreshGoalAfterWeight().catch(() => null))?.ok) {
+  if (stara !== parsed.data.weight_kg && !(await refreshGoalAfterWeight(stara).catch(() => null))?.ok) {
     await supabase.from("profiles").update({ weight_kg: stara }).eq("user_id", user.id);
     return { ok: false, errors: { form: BLAD_ZAPISU } };
   }

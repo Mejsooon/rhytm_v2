@@ -133,8 +133,9 @@ function Wiersz({ r, onShop }: { r: ShoppingRow; onShop: Shop }) {
         checked={r.done}
         aria-label={`Kupione: ${p.name}`}
         aria-describedby={dymek}
-        // Zapisujemy tyle, ile trzeba teraz; gdy plan urośnie, lista pokaże „jeszcze …”
-        onCheckedChange={(v) => onShop(p.id, { boughtQty: v ? r.need : 0 }, null)}
+        // Zapisujemy tyle, ile trzeba teraz (razem z posiłkami przed tym okresem); gdy plan urośnie, lista pokaże „jeszcze …”.
+        // Odznaczenie zostawia zakup na wcześniejsze dni.
+        onCheckedChange={(v) => onShop(p.id, { boughtQty: v ? r.reserved + r.need : r.reserved }, v ? null : `Niekupione: ${p.name}`)}
         className="cursor-pointer data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
       />
       <span className={cn("min-w-0 flex-1 truncate text-sm", r.done && "text-[#a1a1aa] line-through")}>{p.name}</span>

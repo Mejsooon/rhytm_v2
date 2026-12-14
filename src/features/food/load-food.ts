@@ -7,7 +7,7 @@ import { addDays } from "@/features/calendar/view-range";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import { sessionBurn } from "@/features/sport/kcal";
 import { loadActivities } from "@/features/sport/load-sport";
-import { estimateMinutes, sessionItems, sportItemHref, sportStatus, templateOccurrences, type RunRow, type SessionRow, type TemplateRow } from "@/features/sport/model";
+import { sessionItems, sportItemHref, sportStatus, templateOccurrences, type RunRow, type SessionRow, type TemplateRow } from "@/features/sport/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import type { Aisle } from "./library";
@@ -28,6 +28,7 @@ import {
   type Training,
 } from "./model";
 import type { EntryRow } from "./schemas";
+import { ZAKUP_DNI } from "./shopping";
 
 type Baza = SupabaseClient<Database>;
 const STRONA = 1000;
@@ -173,11 +174,7 @@ async function loadTrainings(
   const szablony = (szablonyRes.data ?? []) as TemplateRow[];
   const items = [
     ...sessionItems(sesje, (biegiRes.data ?? []) as RunRow[], aktywnosci, rodzaje),
-    // Wystąpienie szablonu ma w kalendarzu stałe 90 minut; kcal liczymy z długości jego serii
-    ...templateOccurrences(szablony, pominieciaRes.data ?? [], sesje, from, to).map((i) => ({
-      ...i,
-      durationMin: estimateMinutes((pozycjeRes.data ?? []).filter((p) => p.template_id === i.templateId)),
-    })),
+    ...templateOccurrences(szablony, pozycjeRes.data ?? [], pominieciaRes.data ?? [], sesje, from, to),
   ];
   const wynik: Record<IsoDate, Training[]> = {};
   for (const i of items.filter((x) => x.date >= from && x.date <= to).sort((a, b) => a.startMin - b.startMin)) {
@@ -198,24 +195,27 @@ async function loadTrainings(
 }
 
 // Wszystkie trzy ekrany. Zakres: bieżący miesiąc (liczniki), 31 dni wstecz (zużycie zakupów), oglądany tydzień
-// z poprzednim i następnym oraz 7 dni od dziś.
+// z poprzednim i następnym oraz 7 dni od dziś. Dawny tydzień czyta się osobno, bez wszystkiego, co było po nim.
 export async function loadFood(supabase: Baza, userId: string, { week = 0, now = new Date() }: { week?: number; now?: Date } = {}): Promise<FoodData> {
   const profil = await loadFoodProfile(supabase, userId, now);
   const { today, weekStart } = profil;
   const tydzien = Number.isInteger(week) ? Math.min(MAKS_TYGODNI_W_PRZOD, Math.max(-520, week)) : 0;
   const miesiac = `${today.slice(0, 7)}-01`;
-  const from = [miesiac, addDays(today, -31), weekDays(today, weekStart, tydzien - 1)[0]].sort()[0];
-  const to = [addDays(today, 6), weekDays(today, weekStart, 1)[6], weekDays(today, weekStart, tydzien + 1)[6]].sort()[2];
+  const biezace = [[miesiac, addDays(today, -ZAKUP_DNI - 1)].sort()[0], [addDays(today, 6), weekDays(today, weekStart, 1)[6]].sort()[1]];
+  const ogladane = [weekDays(today, weekStart, tydzien - 1)[0], weekDays(today, weekStart, tydzien + 1)[6]];
+  const zakresy = ogladane[1] < biezace[0] ? [biezace, ogladane] : [[[biezace[0], ogladane[0]].sort()[0], [biezace[1], ogladane[1]].sort()[1]]];
 
-  const [katalog, entries, trainings, celeRes, zakupy] = await Promise.all([
+  const [katalog, pozycje, treningi, celeRes, zakupy] = await Promise.all([
     loadCatalog(supabase, userId),
-    loadEntries(supabase, userId, from, to),
-    loadTrainings(supabase, userId, from, to, profil),
+    Promise.all(zakresy.map(([from, to]) => loadEntries(supabase, userId, from, to))),
+    Promise.all(zakresy.map(([from, to]) => loadTrainings(supabase, userId, from, to, profil))),
     supabase.from("food_goals").select("*").eq("user_id", userId).order("valid_from", { ascending: false }).limit(STRONA),
     wszystkie((od, doo) => supabase.from("food_shopping").select("*").eq("user_id", userId).order("product_id").range(od, doo)),
   ]);
   if (celeRes.error) throw new Error(celeRes.error.message);
 
+  const entries = pozycje.flat();
+  const trainings: FoodData["trainings"] = Object.assign({}, ...treningi);
   const zjedzone = new Map<string, number>();
   for (const e of entries) if (e.recipeId && e.status === "eaten" && e.date >= miesiac && e.date <= today) zjedzone.set(e.recipeId, (zjedzone.get(e.recipeId) ?? 0) + 1);
 

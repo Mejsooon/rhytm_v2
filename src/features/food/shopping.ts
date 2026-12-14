@@ -10,13 +10,18 @@ export type ShoppingState = { productId: string; atHome: boolean; boughtQty: num
 export type ShoppingRow = {
   product: Product;
   need: number;
-  // ile zostało z kupionego po tym, co zjedzono od zakupu
+  // ile z kupionego zostało na ten okres: bez tego, co od zakupu zjedzono i co zaplanowano przed okresem
   have: number;
+  // ile idzie na niezjedzone posiłki od dziś do początku okresu; „kupione” zapisuje reserved + need
+  reserved: number;
   done: boolean;
   atHome: boolean;
   // „Kurczak teriyaki ×2,5”, „produkt 120 g”
   sources: { name: string; qty: number; product: boolean }[];
 };
+
+// Najdłużej tyle dni liczy się zakup; loadFood wczytuje pozycje z tego okresu
+export const ZAKUP_DNI = 30;
 
 export const AISLES: { key: Aisle; label: string }[] = [
   { key: "nabial", label: "Nabiał" },
@@ -40,6 +45,11 @@ export function shoppingRows(d: FoodData, days: IsoDate[]): ShoppingRow[] {
   const okres = new Set(days);
   const stan = new Map(d.shopping.map((s) => [s.productId, s]));
   const zuzyte = new Map<string, number>();
+  const wczesniej = new Map<string, number>();
+  const poczatek = [...days].sort()[0] ?? d.today;
+  // Starszych zjedzonych posiłków loadFood nie wczytuje, więc dawniejszy zakup uznajemy za zużyty
+  const najstarszy = addDays(d.today, -ZAKUP_DNI);
+  const zakup = (s: ShoppingState | undefined) => (s?.boughtAt && s.boughtAt.slice(0, 10) >= najstarszy ? s.boughtQty : 0);
   const wynik = new Map<string, ShoppingRow>();
 
   for (const e of d.entries) {
@@ -50,11 +60,13 @@ export function shoppingRows(d: FoodData, days: IsoDate[]): ShoppingRow[] {
       }
       continue;
     }
-    if (e.status === "skipped" || !okres.has(e.date) || e.date < d.today) continue;
+    if (e.status === "skipped" || e.date < d.today) continue;
+    if (e.date < poczatek) for (const i of ingredients(e, index)) wczesniej.set(i.productId, (wczesniej.get(i.productId) ?? 0) + i.grams);
+    if (!okres.has(e.date)) continue;
     for (const i of ingredients(e, index)) {
       const product = index.products.get(i.productId);
       if (!product || i.grams <= 0) continue;
-      const w = wynik.get(i.productId) ?? { product, need: 0, have: 0, done: false, atHome: stan.get(i.productId)?.atHome ?? false, sources: [] };
+      const w = wynik.get(i.productId) ?? { product, need: 0, have: 0, reserved: 0, done: false, atHome: stan.get(i.productId)?.atHome ?? false, sources: [] };
       w.need += i.grams;
       const zrodlo = w.sources.find((s) => s.name === i.source && s.product === i.product);
       if (zrodlo) zrodlo.qty += i.qty;
@@ -64,8 +76,9 @@ export function shoppingRows(d: FoodData, days: IsoDate[]): ShoppingRow[] {
   }
   return [...wynik.values()]
     .map((w) => {
-      const have = Math.max(0, (stan.get(w.product.id)?.boughtQty ?? 0) - (zuzyte.get(w.product.id) ?? 0));
-      return { ...w, have, done: have >= w.need - 0.5 };
+      const reserved = wczesniej.get(w.product.id) ?? 0;
+      const have = Math.max(0, zakup(stan.get(w.product.id)) - (zuzyte.get(w.product.id) ?? 0) - reserved);
+      return { ...w, reserved, have, done: have >= w.need - 0.5 };
     })
     .sort((a, b) => a.product.name.localeCompare(b.product.name, "pl"));
 }
