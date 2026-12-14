@@ -3,7 +3,7 @@
 // Klientowy korzeń kalendarza: nagłówek z warstwami i wybrany widok.
 // Web: tydzień i dzień to siatka godzin, miesiąc to MonthGrid, ?widok=agenda to AgendaView (7 dni tygodnia).
 // Kalendarz wypełnia całe okno: strona się nie przewija, przewija się tylko siatka.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -16,7 +16,11 @@ import {
 import { isMinutes } from "@/features/habits/model";
 import { nalozZmiane, zapiszDzien, type KolejkaDni } from "@/features/habits/use-habits-store";
 import { sportStatus, type SportItem } from "@/features/sport/model";
+import { useUndoToast } from "@/features/sport/sport-dialog";
+import { movePoint, restoreSkipped, setBookingCalendar, setPointCalendar, undoTrip, type TripResult } from "@/features/travel/actions";
+import { tripDays, tripEvents, type TripData, type TripEvent } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
+import type { Json } from "@/types/database";
 import { changeOccurrence, loadMoveBusy } from "./actions";
 import { AgendaView } from "./agenda-view";
 import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
@@ -31,7 +35,6 @@ import {
   minutesNow,
   type BlockProject,
   type CalendarData,
-  type RenewalItem,
   type RenewalsData,
   type TermItem,
 } from "./load-calendar";
@@ -55,6 +58,8 @@ import { repeatsText } from "./recurrence-text";
 import { RenewalPopover } from "./renewal-popover";
 import { TermPopover } from "./term-popover";
 import { TrainingPopover } from "./training-popover";
+import { bezDrugiejCzesci, terminDlugo, tripBars, tripBlocks, type SkippedItem, type TripBlock } from "./trip-model";
+import { TripPopover } from "./trip-popover";
 import { ScopeDialog } from "./scope-dialog";
 import {
   planScopeChange,
@@ -183,11 +188,19 @@ export function CalendarView({
 
   // Wybrany blok: klucz wystąpienia i element, przy którym otwiera się dymek
   const [wybrany, setWybrany] = useState<string | null>(null);
-  // Otwarte odnowienie albo termin kursu (klucze się nie krzyżują): klucz i kliknięty wpis (kotwica dymku)
+  // Otwarte odnowienie, termin kursu albo wpis wyjazdu (klucze się nie krzyżują): klucz i kliknięty wpis (kotwica dymku)
   const [odnowienie, setOdnowienie] = useState<{
     key: string;
     anchor: HTMLElement;
   } | null>(null);
+  // Przejście na inną stronę (np. „Otwórz wyjazd”) zamyka dymki: <Activity> trzyma opuszczony ekran razem ze stanem
+  useLayoutEffect(
+    () => () => {
+      setWybrany(null);
+      setOdnowienie(null);
+    },
+    [],
+  );
   // Okno nowego wpisu / bloku / kategorii / usuwania (naraz tylko jedno) i kotwica dymku „Nowy wpis”
   const [okno, setOkno] = useState<Okno | null>(null);
   const [kotwicaWpisu, setKotwicaWpisu] = useState<HTMLElement | null>(null);
@@ -276,18 +289,141 @@ export function CalendarView({
   const otwarteOdnowienie = odnowienie
     ? odnowienia.find((i) => i.key === odnowienie.key)
     : undefined;
+  // Wyjazdy: wpisy w zakresie i zajęcia, które pomijają (bez ukrytych kategorii i wyłączonej warstwy „Treningi”)
+  const wyjazdy = data.trips;
+  const wpisyWyjazdow = useMemo(
+    () => wyjazdy?.trips.flatMap((t) => tripEvents(t, zakres.from, zakres.to, wyjazdy.context)) ?? [],
+    [wyjazdy, zakres.from, zakres.to],
+  );
+  const paskiWyjazdow = wpisyWyjazdow.filter((e) => e.kind === "bar");
+  const zaplac = wpisyWyjazdow.filter((e) => e.kind === "due");
+  const blokiWyjazdow = tripBlocks(wpisyWyjazdow);
+  const pominiete = Object.entries(wyjazdy?.skips ?? {}).flatMap(([tripId, lista]) =>
+    lista.flatMap((s): SkippedItem[] => {
+      const [rodzaj, id] = s.key.split(":");
+      const training = rodzaj === "t";
+      const kategoria = data.blocks.find((b) => b.id === id)?.category_id;
+      if (training ? !warstwy.showSport : kategoria && ukryte.has(kategoria)) return [];
+      return [{ ...s, tripId, training, durationMin: s.endMin - s.startMin, categoryName: data.categories.find((k) => k.id === kategoria)?.name ?? null }];
+    }),
+  );
+  // Wyjazdy z odsłoniętymi pominiętymi zajęciami („Pokaż pominięte” w dymku paska)
+  const [odsloniete, setOdsloniete] = useState<string[]>([]);
+  const pokazanePominiete = pominiete.filter((s) => odsloniete.includes(s.tripId) && s.date >= zakres.from && s.date <= zakres.to);
+  // W agendzie klucz paska ma dopisany dzień („trip:<id>|<data>”)
+  const kluczWyjazdu = odnowienie?.key.split("|")[0];
+  const otwartyWpis = wpisyWyjazdow.find((e) => e.key === kluczWyjazdu);
+  const otwartyPominiety = pokazanePominiete.find((s) => s.key === kluczWyjazdu);
+  const wyjazdDymku = wyjazdy?.trips.find((t) => t.trip.id === (otwartyWpis ?? otwartyPominiety)?.tripId);
   // Odnowienie zniknęło (ukryte źródło, nowe dane): dymek się zamyka i nie wraca po ponownym pokazaniu
   const otwartyTermin = odnowienie
     ? terminy.find((t) => t.key === odnowienie.key)
     : undefined;
-  if (odnowienie && !otwarteOdnowienie && !otwartyTermin) setOdnowienie(null);
+  if (odnowienie && !otwarteOdnowienie && !otwartyTermin && !wyjazdDymku) setOdnowienie(null);
 
   // Klik w odnowienie: zamyka dymek bloku i „Nowy wpis”; ponowny klik w ten sam wpis zamyka dymek
-  function kliknieteOdnowienie(item: RenewalItem | TermItem, anchor: HTMLElement) {
+  function kliknieteOdnowienie(item: { key: string }, anchor: HTMLElement) {
     setWybrany(null);
     setOkno((o) => (o?.typ === "wpis" ? null : o));
     setOdnowienie((w) =>
       w?.key === item.key ? null : { key: item.key, anchor },
+    );
+  }
+
+  // Wpis wyjazdu kliknięty w miesiącu: link prowadzi do tygodnia i tam otwiera się jego dymek (jak w makiecie)
+  const poPrzejsciu = useRef<string | null>(null);
+  useEffect(() => {
+    const klucz = poPrzejsciu.current;
+    if (klucz === null || view === "miesiac") return;
+    poPrzejsciu.current = null;
+    const wpis = document.querySelector<HTMLElement>(`[data-trip-key="${klucz}"]`);
+    if (!wpis) return;
+    wpis.scrollIntoView?.({ block: "center" });
+    setOdnowienie({ key: klucz, anchor: wpis });
+  }, [view, date]);
+
+  // Zapisy wyjazdów idą po kolei, a toast jest jeden: „Cofnij” oddaje cały wyjazd sprzed ostatniej zmiany
+  const undoToast = useUndoToast();
+  const kolejkaWyjazdow = useRef<Promise<unknown>>(Promise.resolve());
+  async function zapiszWyjazd(tekst: string, zmiana: CalendarChange, akcja: () => Promise<TripResult>) {
+    const wKolejce = <T,>(zapis: () => Promise<T>): Promise<T> => {
+      const wynik = kolejkaWyjazdow.current.then(zapis);
+      kolejkaWyjazdow.current = wynik.catch(() => null);
+      return wynik;
+    };
+    setOdnowienie(null);
+    toast.dismiss("podroze");
+    let undo: Json | undefined;
+    const udane = await applyOptimistic(
+      zmiana,
+      () =>
+        wKolejce(async () => {
+          const w = await akcja();
+          if (w.ok) undo = w.undo;
+          return w;
+        }),
+      true,
+    );
+    if (udane) undoToast(tekst, undo === undefined ? undefined : () => wKolejce(() => undoTrip(undo!)), undefined, "podroze");
+  }
+  const zmienWyjazd =
+    (tripId: string, zmiana: (t: TripData) => TripData): CalendarChange =>
+    (d) =>
+      d.trips ? { ...d, trips: { ...d.trips, trips: d.trips.trips.map((t) => (t.trip.id === tripId ? zmiana(t) : t)) } } : d;
+
+  // Przeciągnięty punkt planu zapisuje się w planie (r. 22); godziny lotu i biletu zmienia się w rezerwacji
+  function przeciagnietyWyjazd(e: TripBlock, wynik: DragResult) {
+    setOdnowienie(null);
+    const { pointId } = e;
+    if (!pointId) {
+      toast(e.kind === "flight" ? "Godziny lotu zmienisz w rezerwacji." : "Godziny zmienisz w rezerwacji.");
+      return;
+    }
+    if (wynik.date === e.date && wynik.startMin === e.startMin && wynik.durationMin === e.durationMin) return;
+    const wyjazd = wyjazdy?.trips.find((t) => t.trip.id === e.tripId);
+    if (!wyjazd) return;
+    const { trip } = wyjazd;
+    const dzien = tripDays(trip).find((d) => d.date === wynik.date);
+    if (!dzien) {
+      toast(`Punkt planu musi zostać w dniach wyjazdu, ${terminDlugo({ date: trip.start, endDate: trip.end })}.`);
+      return;
+    }
+    const to = { day: dzien.day, startMin: wynik.startMin, endMin: wynik.startMin + wynik.durationMin };
+    const zegarowo = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, data.profile.clock);
+    const przesuniety = wynik.date !== e.date || wynik.startMin !== e.startMin;
+    void zapiszWyjazd(
+      `„${e.title}” · ${przesuniety ? `${DNI_KROTKO[weekdayOf(wynik.date)]} ` : ""}${zegarowo(to.startMin)}–${zegarowo(to.endMin)} · w planie wyjazdu też`,
+      zmienWyjazd(trip.id, (t) => ({ ...t, points: t.points.map((p) => (p.id === pointId ? { ...p, ...to } : p)) })),
+      () => movePoint(trip.id, pointId, to),
+    );
+  }
+
+  // „Usuń z Kalendarza”: punkt zostaje w planie, rezerwacja w wyjeździe
+  function usunZKalendarza(e: TripEvent) {
+    const { tripId, pointId, bookingId } = e;
+    if (pointId) {
+      void zapiszWyjazd(
+        "Usunięto z Kalendarza. Punkt zostaje w planie wyjazdu.",
+        zmienWyjazd(tripId, (t) => ({ ...t, points: t.points.map((p) => (p.id === pointId ? { ...p, inCalendar: false } : p)) })),
+        () => setPointCalendar(tripId, pointId, false),
+      );
+    } else if (bookingId) {
+      const lot = wyjazdy?.trips.flatMap((t) => t.bookings).find((b) => b.id === bookingId);
+      void zapiszWyjazd(
+        // Rezerwacja w dwie strony ma jeden przełącznik, więc znikają oba loty
+        `Usunięto z Kalendarza. ${e.kind !== "flight" ? "Rezerwacja zostaje w wyjeździe." : lot?.date2 ? "Oba loty zostają w rezerwacjach." : "Lot zostaje w rezerwacjach."}`,
+        zmienWyjazd(tripId, (t) => ({ ...t, bookings: t.bookings.map((b) => (b.id === bookingId ? { ...b, inCalendar: false } : b)) })),
+        () => setBookingCalendar(tripId, bookingId, false),
+      );
+    }
+  }
+
+  // Wystąpienie wraca z danymi serwera (zdejmuje je baza), więc na ekranie nic nie zgadujemy
+  function przywrocPominiety(s: SkippedItem) {
+    void zapiszWyjazd(
+      `„${s.title}” wraca do planu · ${DNI_KROTKO[weekdayOf(s.date)]} ${s.date.slice(8)}.${s.date.slice(5, 7)}`,
+      (d) => d,
+      () => restoreSkipped(s.tripId, s.key),
     );
   }
 
@@ -643,6 +779,12 @@ export function CalendarView({
       onSportClick={kliknietyTrening}
       activeSlot={okno?.typ === "wpis" ? okno : null}
       onSlotAnchor={setKotwicaWpisu}
+      tripBars={tripBars(paskiWyjazdow, wyjazdy?.trips ?? [], zakres.days, data.profile.timezone)}
+      tripBlocks={blokiWyjazdow}
+      tripDues={zaplac}
+      skipped={pokazanePominiete}
+      onTripClick={kliknieteOdnowienie}
+      onTripDrag={przeciagnietyWyjazd}
       onRangeDrag={przeciagnietyZakres}
       onBlockDrag={przeciagnietyBlok}
       // Klik w ten sam slot zamyka dymek, w inny przenosi go
@@ -843,6 +985,11 @@ export function CalendarView({
             }}
             onRenewalClick={kliknieteOdnowienie}
             onTermClick={kliknieteOdnowienie}
+            tripBars={paskiWyjazdow}
+            tripBlocks={bezDrugiejCzesci(blokiWyjazdow, zakres.from)}
+            tripDues={zaplac}
+            skipped={pokazanePominiete}
+            onTripClick={kliknieteOdnowienie}
           />
         )}
         {!agenda && view !== "miesiac" && (
@@ -884,6 +1031,13 @@ export function CalendarView({
                 openRenewalKey={odnowienie?.key ?? null}
                 onRenewalClick={kliknieteOdnowienie}
                 onTermClick={kliknieteOdnowienie}
+                tripBars={paskiWyjazdow}
+                tripBlocks={bezDrugiejCzesci(blokiWyjazdow, zakres.from)}
+                tripDues={zaplac}
+                skipped={pokazanePominiete}
+                onTripClick={(key) => {
+                  poPrzejsciu.current = key;
+                }}
                 openSportKey={wybranyTrening?.key ?? null}
                 onSportClick={kliknietyTrening}
                 // Klik w komórkę: „Nowy wpis” z tym dniem i 09:00; ponowny klik zamyka
@@ -906,7 +1060,9 @@ export function CalendarView({
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {!agenda && (
             <p className="m-0">
-              Przeciągnij blok, żeby zmienić dzień lub godzinę (blok cykliczny zapyta o zakres). Kliknij puste pole, żeby dodać blok.
+              {paskiWyjazdow.length > 0 && view !== "miesiac"
+                ? "Bloki z wyjazdu: przeciągnij, żeby zmienić godzinę, albo złap dolną krawędź, żeby zmienić długość. Plan wyjazdu zmieni się razem z nimi."
+                : "Przeciągnij blok, żeby zmienić dzień lub godzinę (blok cykliczny zapyta o zakres). Kliknij puste pole, żeby dodać blok."}
             </p>
           )}
           {ukryte.size > 0 && (
@@ -1037,6 +1193,27 @@ export function CalendarView({
           align={view === "miesiac" ? wyrownanie(otwartyTermin.date) : "center"}
           // Zamknięcie spóźnione (klik w inny termin już otworzył następny dymek) nie zamyka nowego
           onClose={() => setOdnowienie((w) => (w?.key === otwartyTermin.key ? null : w))}
+        />
+      )}
+      {odnowienie && wyjazdy && wyjazdDymku && (otwartyWpis || otwartyPominiety) && (
+        <TripPopover
+          key={odnowienie.key}
+          item={otwartyWpis ? { typ: "wpis", event: otwartyWpis } : { typ: "pominiety", skip: otwartyPominiety! }}
+          data={wyjazdDymku}
+          context={wyjazdy.context}
+          skippedCount={pominiete.filter((s) => s.tripId === wyjazdDymku.trip.id).length}
+          skippedShown={odsloniete.includes(wyjazdDymku.trip.id)}
+          onToggleSkipped={() => {
+            const { id } = wyjazdDymku.trip;
+            setOdnowienie(null);
+            setOdsloniete((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id]));
+          }}
+          onRemove={usunZKalendarza}
+          onRestore={przywrocPominiety}
+          anchor={odnowienie.anchor}
+          // Pasek, „Zapłać” i wiersze agendy: pod wpisem; wpisy w siatce: obok
+          side={agenda || otwartyWpis?.startMin === null ? "bottom" : "right"}
+          onClose={() => setOdnowienie((w) => (w?.key === odnowienie.key ? null : w))}
         />
       )}
       {okno?.typ === "wpis" && (

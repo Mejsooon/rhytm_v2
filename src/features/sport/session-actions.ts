@@ -381,9 +381,11 @@ export async function deleteItems(input: {
   }
   // Cudzy szablon odrzuca RLS
   if (pominiecia.length > 0) {
+    // trip_id null: dzień pominięty przez wyjazd staje się decyzją użytkownika i nie wraca po usunięciu wyjazdu.
+    // Bez powtórek, bo jeden upsert nie może zmienić tego samego wiersza dwa razy.
     const { error } = await supabase
       .from("template_skips")
-      .upsert(pominiecia, { onConflict: "template_id,date", ignoreDuplicates: true });
+      .upsert([...new Map(pominiecia.map((p) => [`${p.template_id}:${p.date}`, { ...p, trip_id: null }])).values()], { onConflict: "template_id,date" });
     if (error) return { ok: false, message: BLAD_ZAPISU };
   }
 

@@ -16,6 +16,7 @@ import { loadCalendarSettings } from "@/features/calendar/settings";
 import { loadCalendarProjects } from "@/features/projects/load-calendar-projects";
 import { loadBlockHabits } from "@/features/habits/load-habits";
 import { addDays, parseCalendarParams, viewRange } from "@/features/calendar/view-range";
+import { loadTripEvents } from "@/features/travel/load-travel";
 import { createClient } from "@/lib/supabase/server";
 
 type Parametry = Promise<{
@@ -68,12 +69,17 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
   const kategoria = projekt ? await supabase.rpc("project_category") : null;
   if (kategoria?.error) console.error("Kalendarz: kategoria projektów", kategoria.error);
   // Odnowienia subskrypcji, nawyki z bloków i projekty dokłada tylko ta strona; równolegle z kalendarzem
-  const [dane, odnowienia, terminy, nawyki, projekty, zapamietana] = await Promise.all([
+  const [dane, odnowienia, terminy, nawyki, projekty, wyjazdy, zapamietana] = await Promise.all([
     loadCalendar(supabase, user.id, zakres, profil, undefined, { zeStatusami: true }),
     loadRenewals(supabase, user.id, zakres),
     loadTerms(supabase, user.id, zakres),
     loadBlockHabits(supabase, user.id, zakres),
     wczytaneProjekty,
+    // Błąd odczytu wyjazdów nie psuje Kalendarza: bez wpisów i log
+    loadTripEvents(supabase, user.id, zakres, profil).catch((e: unknown) => {
+      console.error("Kalendarz: wyjazdy", e);
+      return undefined;
+    }),
     kategoria?.error
       ? supabase.from("project_settings").select("category_id").eq("user_id", user.id).maybeSingle()
       : null,
@@ -119,7 +125,7 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
       date={date}
       today={dzis}
       nowMinutes={teraz}
-      data={{ ...dane, ...projekty, habits: nawyki }}
+      data={{ ...dane, ...projekty, habits: nawyki, trips: wyjazdy }}
       renewals={odnowienia}
       terms={terminy}
       newBlock={nowyBlok}

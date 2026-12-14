@@ -346,8 +346,9 @@ async function zmienTrening(
     const { error: bladPominiecia } = await supabase
       .from("template_skips")
       .upsert(
-        { template_id: sesja.template_id, user_id: userId, date: sesja.template_date },
-        { onConflict: "template_id,date", ignoreDuplicates: true },
+        // trip_id null: dzień pominięty przez wyjazd staje się decyzją użytkownika i nie wraca po usunięciu wyjazdu
+        { template_id: sesja.template_id, user_id: userId, date: sesja.template_date, trip_id: null },
+        { onConflict: "template_id,date" },
       );
     nieudane = Boolean(bladPominiecia);
   }

@@ -1020,7 +1020,7 @@ describe("planGymSession — zmiana treningu", () => {
     tables.gym_sets = fakeTable({ data: [{ weight_kg: null, reps: null, done: false }] });
     expect(await planGymSession({ ...plan, newTemplateId: null })).toMatchObject({ ok: true, id: SESJA });
     expect((tables.template_skips as Fake).upsert).toHaveBeenCalledWith(
-      { template_id: SZABLON, user_id: "u1", date: "2026-11-19" },
+      { template_id: SZABLON, user_id: "u1", date: "2026-11-19", trip_id: null },
       expect.anything(),
     );
     expect((tables.sport_sessions as Fake).update).toHaveBeenCalledWith({

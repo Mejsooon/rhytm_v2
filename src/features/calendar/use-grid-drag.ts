@@ -25,9 +25,12 @@ import type { Occurrence } from "./occurrences";
 // Ruch krótszy niż tyle pikseli to zwykły klik, nie przeciąganie
 const PROG_PX = 4;
 
+// Przeciągać da się wszystko, co ma klucz, start i długość: blok i punkt planu wyjazdu
+type Przeciagany = Pick<Occurrence, "key" | "startMin" | "durationMin">;
+
 export type DragPreview = DragResult & { kind: DragKind; key: string | null };
 
-export function useGridDrag({
+export function useGridDrag<T extends Przeciagany>({
   korzen,
   wysokoscGodziny,
   onRange,
@@ -37,7 +40,7 @@ export function useGridDrag({
   korzen: RefObject<HTMLElement | null>;
   wysokoscGodziny: number;
   onRange?: (range: DragResult) => void;
-  onBlock?: (occurrence: Occurrence, result: DragResult) => void;
+  onBlock?: (item: T, result: DragResult) => void;
 }) {
   const [podglad, setPodglad] = useState<DragPreview | null>(null);
   // Najnowsze callbacki (słuchacze okna żyją dłużej niż jeden render)
@@ -62,7 +65,7 @@ export function useGridDrag({
   function zacznij(
     e: PointerEvent<HTMLElement>,
     kind: DragKind,
-    opis: { occurrence?: Occurrence } = {},
+    opis: { occurrence?: T } = {},
   ) {
     // Tylko główny przycisk; drugi gest w trakcie pierwszego ignorujemy
     // Dotyk zostaje przewijaniem siatki; przeciągamy myszą i piórem

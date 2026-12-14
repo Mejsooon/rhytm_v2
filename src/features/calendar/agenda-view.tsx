@@ -17,10 +17,12 @@ import {
 } from "@/features/sport/model";
 import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
+import type { TripEvent } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { CategoryRow, RenewalItem, TermItem } from "./load-calendar";
 import { DNI_PELNE, MIESIACE_DOP } from "./pl";
 import type { Occurrence } from "./occurrences";
+import { KOLOR_WYJAZDU, type SkippedItem, type TripBlock } from "./trip-model";
 import { weekdayOf } from "./view-range";
 
 // Kolor bloku bez kategorii — ten sam co w time-grid i month-grid
@@ -34,6 +36,8 @@ const PLAKIETKA = {
   szara: "bg-[#f4f4f5] text-[#52525b]",
   trening: "bg-[#fff1e8] text-[#9a3412]",
   odnowienie: "bg-[#f4f4f5] text-[#3f3f46]",
+  wyjazd: "bg-[#e7f1f4] text-[#155e75]",
+  pominiety: "bg-[#f4f4f5] text-[#71717a]",
 };
 const STAN: Record<OccStatus, { nazwa: string; klasa: string }> = {
   done: { nazwa: "Zrobione", klasa: PLAKIETKA.zielona },
@@ -66,6 +70,11 @@ export function AgendaView({
   onTermClick,
   openSportKey = null,
   onSportClick,
+  tripBars = [],
+  tripBlocks = [],
+  tripDues = [],
+  skipped = [],
+  onTripClick,
 }: {
   // Dni agendy (7 dni widocznego tygodnia)
   days: IsoDate[];
@@ -92,21 +101,33 @@ export function AgendaView({
   // Klik w trening otwiera jego dymek (rodzic); bez tego wiersz jest zwykłym linkiem na /sport
   openSportKey?: string | null;
   onSportClick?: (item: SportItem, e: React.MouseEvent) => void;
+  // Wyjazdy: wiersz „cały dzień” w każdym dniu, „Zapłać”, wpisy z godziną i odsłonięte pominięte zajęcia
+  tripBars?: TripEvent[];
+  tripBlocks?: TripBlock[];
+  tripDues?: TripEvent[];
+  skipped?: SkippedItem[];
+  onTripClick?: (item: { key: string }, anchor: HTMLElement) => void;
 }) {
   const godzina = (min: number) =>
     formatClockTime(Math.floor(min / 60), min % 60, clock);
   const sekcje = days
     .map((dzien) => ({
       dzien,
+      // Klucz paska z dniem: jeden wyjazd ma tu kilka wierszy, a otwarty jest jeden
+      wyjazdy: [
+        ...tripBars.filter((e) => e.date <= dzien && e.endDate >= dzien).map((e) => ({ key: `${e.key}|${dzien}`, title: e.title, stan: "Wyjazd" })),
+        ...tripDues.filter((e) => e.date === dzien).map((e) => ({ key: e.key, title: e.title, stan: "Płatność" })),
+      ],
       terminy: terms.filter((t) => t.date === dzien),
       odnowienia: renewals.filter((r) => r.date === dzien),
       // Bloki i treningi dnia, godzina rosnąco
       wpisy: [
         ...occurrences.filter((o) => o.date === dzien).map((o) => ({ typ: "blok" as const, o, startMin: o.startMin })),
         ...sport.filter((i) => i.date === dzien).map((i) => ({ typ: "sport" as const, i, startMin: i.startMin })),
+        ...[...tripBlocks, ...skipped].filter((w) => w.date === dzien).map((w) => ({ typ: "wyjazd" as const, w, startMin: w.startMin })),
       ].sort((a, b) => a.startMin - b.startMin),
     }));
-  const pusty = sekcje.every((s) => s.terminy.length === 0 && s.odnowienia.length === 0 && s.wpisy.length === 0);
+  const pusty = sekcje.every((s) => s.wyjazdy.length === 0 && s.terminy.length === 0 && s.odnowienia.length === 0 && s.wpisy.length === 0);
 
   return (
     // Karta .cal.ag: ramka czarna 7%, promień 12 px, przewija się tylko wnętrze
@@ -116,7 +137,7 @@ export function AgendaView({
           Brak bloków w tym tygodniu. Kliknij „Dodaj blok”, żeby coś zaplanować.
         </p>
       )}
-      {sekcje.map(({ dzien, terminy, odnowienia, wpisy }) => {
+      {sekcje.map(({ dzien, wyjazdy, terminy, odnowienia, wpisy }) => {
         const [r, m, d] = dzien.split("-").map(Number);
         const dzis = dzien === today;
         const dataSlownie = `${d} ${MIESIACE_DOP[m - 1]}`;
@@ -136,6 +157,22 @@ export function AgendaView({
               </span>
             </div>
             <div>
+              {wyjazdy.map((w) => (
+                <button
+                  key={w.key}
+                  type="button"
+                  data-trip-key={w.key}
+                  aria-haspopup="dialog"
+                  aria-expanded={openRenewalKey === w.key}
+                  onClick={(e) => onTripClick?.(w, e.currentTarget)}
+                  className={WIERSZ}
+                >
+                  <span className="w-24 flex-none font-mono text-xs text-[#52525b]">cały dzień</span>
+                  <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: KOLOR_WYJAZDU }} />
+                  <b className="min-w-0 flex-1 truncate font-medium">{w.title}</b>
+                  <Badge className={`h-[22px] px-2 ${PLAKIETKA.wyjazd}`}>{w.stan}</Badge>
+                </button>
+              ))}
               {terminy.map((t) => (
                 <button
                   key={t.key}
@@ -173,6 +210,28 @@ export function AgendaView({
                 </button>
               ))}
               {wpisy.map((wpis) => {
+                if (wpis.typ === "wyjazd") {
+                  const w = wpis.w;
+                  const pominiety = "training" in w;
+                  const godziny = pominiety ? `${godzina(w.startMin)}–${godzina(w.endMin)}` : w.time;
+                  return (
+                    <button
+                      key={w.key}
+                      type="button"
+                      data-trip-key={w.key}
+                      aria-haspopup="dialog"
+                      aria-expanded={openRenewalKey === w.key}
+                      aria-label={`${w.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${pominiety ? "Pominięty" : "Wyjazd"}`}
+                      onClick={(e) => onTripClick?.(w, e.currentTarget)}
+                      className={WIERSZ}
+                    >
+                      <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">{godziny}</span>
+                      <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: pominiety ? (w.color ?? KOLOR_BRAK) : KOLOR_WYJAZDU }} />
+                      <b className={`min-w-0 flex-1 truncate font-medium${pominiety ? " line-through" : ""}`}>{w.title}</b>
+                      <Badge className={`h-[22px] px-2 ${pominiety ? PLAKIETKA.pominiety : PLAKIETKA.wyjazd}`}>{pominiety ? "Pominięty" : "Wyjazd"}</Badge>
+                    </button>
+                  );
+                }
                 if (wpis.typ === "sport") {
                   const i = wpis.i;
                   const statusTreningu = sportStatus(i, { today, nowMin: nowMinutes });
