@@ -19,12 +19,8 @@ export type SkippedItem = SkipItem & { tripId: string; durationMin: number; trai
 export const bezDrugiejCzesci = <T extends TripEvent>(events: T[], pierwszyDzien: IsoDate): T[] =>
   events.filter((e) => e.part !== "second" || e.date === pierwszyDzien);
 
-// „12–16.02” i „12–16 lutego”; jednodniowy bez zakresu
-export const terminKrotko = (e: Pick<TripEvent, "date" | "endDate">) => (e.date === e.endDate ? dm(e.date) : rangeText(e.date, e.endDate));
-export const terminDlugo = (e: Pick<TripEvent, "date" | "endDate">) => {
-  const zakres = rangeLong(e.date, e.endDate).replace(/ \d{4}$/, "");
-  return e.date === e.endDate ? zakres.slice(zakres.indexOf("–") + 1) : zakres;
-};
+// „12–16 lutego”, bez roku
+export const terminDlugo = (e: Pick<TripEvent, "date" | "endDate">) => rangeLong(e.date, e.endDate).replace(/ \d{4}$/, "");
 
 export type TripBar = {
   event: TripEvent;
@@ -66,7 +62,7 @@ export function tripBars(events: TripEvent[], trips: TripData[], days: IsoDate[]
         row,
         cutStart,
         cutEnd,
-        text: teksty.join(" · ") || terminKrotko(event),
+        text: teksty.join(" · ") || rangeText(event.date, event.endDate),
       };
     });
 }

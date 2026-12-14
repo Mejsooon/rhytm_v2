@@ -90,6 +90,20 @@ export const kopenhaga = (): TripData => ({
   payments: [],
 });
 
+// Lot na zachód: lądowanie (14:00 czasu celu) to 20:00 w Warszawie
+export const nowyJork = (): TripData => {
+  const punkt = (id: string, start: string, title: string, zl: number): TripPoint => ({
+    id, day: 1, startMin: g(start), endMin: null, title, cost: zl * 100, inCalendar: true, place: "", address: "", at: null, kind: "see", atStay: false, createdAt: "2026-11-14T10:00:00Z",
+  });
+  return {
+    trip: wyjazd({ id: "jfk", title: "Nowy Jork", country: "USA", route: "WAW → JFK", at: { lat: 40.7128, lon: -74.006 }, tz: "America/New_York", start: "2027-02-12", end: "2027-02-16", budget: 900000 }),
+    points: [punkt("ny-1", "08:00", "Taksówka na lotnisko", 5), punkt("ny-2", "14:30", "Meldunek", 40), punkt("ny-3", "16:00", "Broadway", 90)],
+    bookings: [rezerwacja({ id: "ny-lot", kind: "flight", title: "Lot WAW → JFK", date: "2027-02-12", startMin: g("10:00"), endMin: g("14:00"), inCalendar: true })],
+    items: [],
+    payments: [],
+  };
+};
+
 // Plan tygodnia z makiety: [dni 1–7, godzina, minuty, nazwa, kategoria]
 const TYDZIEN: [number[], string, number, string, string][] = [
   [[1], "08:00", 90, "Matematyka — ćwiczenia", "studia"], [[1], "13:00", 90, "Systemy operacyjne", "studia"], [[1], "19:00", 90, "Bazy danych — projekt", "projekty"],

@@ -10,7 +10,7 @@ import type { Checks, Habit } from "@/features/habits/model";
 import { dueToday } from "@/features/habits/overview-model";
 import { sleepMinutes, type SleepLog } from "@/features/habits/sleep";
 import type { TodayTripData } from "@/features/travel/load-travel";
-import { flightLegs } from "@/features/travel/model";
+import { clockInstant, flightLegs, legInstants, planInstant } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { POWODY, type TodayBlock } from "./status-model";
 
@@ -277,24 +277,27 @@ export function flowRows(input: {
   // 6. Bloki wyjazdu z Kalendarza (Podróże, r. 33): bez potwierdzania i poza liczbami dnia
   const { trip } = input;
   const loty = trip ? flightLegs(trip.trip.data, trip.context.timezone) : [];
+  // Zegar i wpis bywają w różnych strefach (przed lądowaniem, po wylocie do domu), więc porównujemy chwile
+  const teraz = trip ? clockInstant({ today, nowMin, timezone: input.timezone }) : 0;
   for (const e of trip?.events ?? []) {
-    if (e.startMin === null || e.endMin === null) continue;
-    const lot = e.part === "second" ? undefined : loty.find((l) => l.bookingId === e.bookingId && l.leg === e.leg);
-    // W powietrzu zegar stoi jeszcze w strefie wylotu, a godzina lądowania jest w strefie celu
-    const koniec = lot?.durationMin && !lot.back && !trip?.trip.away ? e.startMin + lot.durationMin : e.endMin;
+    if (!trip || e.startMin === null || e.endMin === null) continue;
+    const lot = loty.find((l) => l.bookingId === e.bookingId && l.leg === e.leg);
+    const start = planInstant(trip.trip.data, e.date, e.startMin, trip.context.timezone);
+    const chwile = lot ? legInstants(lot) : { start, end: start + e.endMin - e.startMin };
+    const [za, koniec] = [chwile.start - teraz, chwile.end - teraz];
     wiersze.push({
       ...pusty,
       key: e.key,
       kind: "trip",
-      state: koniec <= nowMin ? "tripPast" : "trip",
+      state: koniec <= 0 ? "tripPast" : "trip",
       startMin: e.startMin,
       endMin: e.endMin,
       time: e.time,
       title: e.title,
       sub: TRIP_CATEGORY.name,
       categoryId: TRIP_CATEGORY.id,
-      dur: lot?.durationMin ? `${hm(lot.durationMin)} h` : godziny(e.endMin - e.startMin),
-      next: e.startMin > nowMin ? `za ${hm(e.startMin - nowMin)}` : koniec <= nowMin ? "za Tobą" : "teraz",
+      dur: lot?.durationMin && e.part !== "second" ? `${hm(lot.durationMin)} h` : godziny(e.endMin - e.startMin),
+      next: za > 0 ? `za ${hm(za)}` : koniec <= 0 ? "za Tobą" : "teraz",
     });
   }
 
@@ -305,7 +308,7 @@ export function flowRows(input: {
 
   // „następny” tylko, gdy nic nie trwa (skrypt makiety); wiersze po trwającym są szarzejsze
   const trwa = wiersze.some((r) => r.state === "running");
-  const pierwszy = trwa ? undefined : wiersze.find((r) => r.state === "planned" || (r.state === "trip" && r.startMin > nowMin));
+  const pierwszy = trwa ? undefined : wiersze.find((r) => r.state === "planned" || (r.state === "trip" && r.next !== "teraz"));
   if (pierwszy) {
     pierwszy.isNext = true;
     pierwszy.next = `następny · ${pierwszy.next}`;

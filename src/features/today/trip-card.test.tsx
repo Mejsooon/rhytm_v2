@@ -45,7 +45,10 @@ it("przed wyjazdem: płatność z karty i „Cofnij”, reszta prowadzi do wyjaz
   await userEvent.click(screen.getByRole("button", { name: "Oznacz jako opłacone: Casa Alfama" }));
   expect(akcje.payBooking).toHaveBeenCalledWith("lis", "lis-casa");
   expect(screen.getByText(/^620\szł opłacone, w Pieniądzach$/)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Opłacone: Casa Alfama" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Opłacone: Casa Alfama" })).toHaveFocus();
+  // Drugie kliknięcie nic nie robi: zapłatę cofa tylko „Cofnij”
+  await userEvent.click(screen.getByRole("button", { name: "Opłacone: Casa Alfama" }));
+  expect(akcje.payBooking).toHaveBeenCalledTimes(1);
 
   zapisz();
   await vi.waitFor(() => expect(toast).toHaveBeenCalled());

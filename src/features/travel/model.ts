@@ -155,12 +155,12 @@ export const timeText = (min: number, clock: "12" | "24" = "24") => formatClockT
 export const hoursText = (min: number) => [min >= 60 && `${Math.floor(min / 60)} h`, (min % 60 || !min) && `${min % 60} min`].filter(Boolean).join(" ");
 // „pt 12.02”
 export const dayText = (d: IsoDate) => `${DNI_SKROT[weekdayOf(d)]} ${dm(d)}`;
-// „12–16.02” albo „30.04–02.05”; withYear dopisuje „.2027”
+// „12–16.02” albo „30.04–02.05”, jeden dzień „12.02”; withYear dopisuje „.2027”
 export const rangeText = (from: IsoDate, to: IsoDate, withYear = false) =>
-  `${from.slice(0, 7) === to.slice(0, 7) ? cyfra(from) : dm(from)}–${dm(to)}${withYear ? `.${to.slice(0, 4)}` : ""}`;
-// „12–16 lutego 2027” albo „30 kwietnia – 2 maja 2027”
+  `${from === to ? "" : from.slice(0, 7) === to.slice(0, 7) ? `${cyfra(from)}–` : `${dm(from)}–`}${dm(to)}${withYear ? `.${to.slice(0, 4)}` : ""}`;
+// „12–16 lutego 2027” albo „30 kwietnia – 2 maja 2027”, jeden dzień „12 lutego 2027”
 export const rangeLong = (from: IsoDate, to: IsoDate) =>
-  `${cyfra(from)}${from.slice(0, 7) === to.slice(0, 7) ? "–" : ` ${miesiac(from)} – `}${cyfra(to)} ${miesiac(to)} ${to.slice(0, 4)}`;
+  `${from === to ? "" : from.slice(0, 7) === to.slice(0, 7) ? `${cyfra(from)}–` : `${cyfra(from)} ${miesiac(from)} – `}${cyfra(to)} ${miesiac(to)} ${to.slice(0, 4)}`;
 // Godzina wpisana ręcznie („930”, „9:30”, „9”); puste = null, zły zapis = undefined
 export function parseTime(text: string): number | null | undefined {
   const t = text.trim();
@@ -189,10 +189,14 @@ const klucz = (nazwa: string) => nazwa.trim().toLowerCase();
 
 // ---------- Czas lokalny (r. 28–30) ----------
 
+// Tworzenie formatu jest drogie, a strona wyjazdu liczy loty przy każdej literze wpisanej w planie
+const formaty = new Map<string, Intl.DateTimeFormat>();
 // Ile minut strefa wyprzedza UTC w danej chwili (minuty od 1970)
 function przesuniecie(tz: string, utc: number): number {
+  const format = formaty.get(tz) ?? new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+  formaty.set(tz, format);
   const cz = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" })
+    format
       .formatToParts(new Date(utc * 60000))
       .map((c) => [c.type, Number(c.value)]),
   );
@@ -431,6 +435,20 @@ export function flightLegs({ trip, bookings }: Pick<TripData, "trip" | "bookings
   return wynik.sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
 }
 
+// Wylot i lądowanie jako chwile (minuty od 1970), każde w strefie swojego lotniska
+export const legInstants = (l: FlightLeg) => ({
+  start: naUtc(l.date, l.startMin, l.from.timezone),
+  end: naUtc(l.endDate, l.endMin ?? blockEnd(l.startMin, null), l.to.timezone),
+});
+// Chwila punktu planu albo biletu: w czasie celu, a sprzed pierwszego wylotu (np. dojazd na lotnisko) w domowym
+export function planInstant(d: Pick<TripData, "trip" | "bookings">, date: IsoDate, min: number, timezone: string): number {
+  const tam = flightLegs(d, timezone).find((l) => !l.back);
+  const wDomu = tam && (date < tam.date || (date === tam.date && min < tam.startMin));
+  return naUtc(date, min, wDomu ? timezone : (d.trip.tz ?? timezone));
+}
+// Chwila, którą pokazuje zegar ekranu Dziś
+export const clockInstant = (t: Pick<TodayTrip, "today" | "nowMin" | "timezone">) => naUtc(t.today, t.nowMin, t.timezone);
+
 // Strefa ekranu Dziś: cel od lądowania pierwszego lotu do wylotu ostatniego, poza tym profil (r. 30)
 export function awayTimezone(d: Pick<TripData, "trip" | "bookings">, now: Date, timezone: string): string {
   const { trip } = d;
@@ -438,8 +456,8 @@ export function awayTimezone(d: Pick<TripData, "trip" | "bookings">, now: Date, 
   const loty = flightLegs(d, timezone);
   const tam = loty.find((l) => !l.back);
   const powrot = loty.findLast((l) => l.back);
-  const od = tam ? naUtc(tam.endDate, tam.endMin ?? blockEnd(tam.startMin, null), tam.to.timezone) : naUtc(trip.start, 0, trip.tz);
-  const doo = powrot ? naUtc(powrot.date, powrot.startMin, powrot.from.timezone) : naUtc(addDays(trip.end, 1), 0, trip.tz);
+  const od = tam ? legInstants(tam).end : naUtc(trip.start, 0, trip.tz);
+  const doo = powrot ? legInstants(powrot).start : naUtc(addDays(trip.end, 1), 0, trip.tz);
   const teraz = now.getTime() / 60000;
   return teraz >= od && teraz < doo ? trip.tz : timezone;
 }
@@ -772,14 +790,21 @@ export type TripCard = {
   // plan na dziś, także punkty spoza Kalendarza
   rows: (PlanRow & { past: boolean })[];
   next: PlanRow | null;
+  // ile minut zostało do `next`, także gdy zegar i punkt są w różnych strefach
+  nextIn: number;
   todo: TripTodo[];
   spentToday: number;
   money: TripBudget;
 };
 // Treść karty wyjazdu na Dziś. Dzisiejsze wydatki: zapłacone dziś i koszty punktów planu, które już się zaczęły
-export function tripCard({ data: d, mode, today, nowMin }: TodayTrip, timezone: string): TripCard {
+export function tripCard(t: TodayTrip, timezone: string): TripCard {
+  const { data: d, mode, today } = t;
   const day = mode === "on" ? dniMiedzy(d.trip.start, today) + 1 : null;
-  const rows = day === null ? [] : dayPoints(d, day, timezone).map((r) => ({ ...r, past: r.startMin !== null && r.startMin <= nowMin }));
+  // Przed lądowaniem zegar stoi jeszcze w strefie domu, a plan jest w czasie celu
+  const teraz = clockInstant(t);
+  const za = (r: PlanRow) => (r.flight ? legInstants(r.flight).start : planInstant(d, today, r.startMin ?? 0, timezone)) - teraz;
+  const rows = day === null ? [] : dayPoints(d, day, timezone).map((r) => ({ ...r, past: r.startMin !== null && za(r) <= 0 }));
+  const next = rows.find((r) => r.startMin !== null && !r.past) ?? null;
   const wylot = rows.find((r) => r.flight);
   const phase = mode === "soon" ? "soon" : day === 1 && (!wylot || !wylot.past) ? "fly" : "on";
   const naDzis = unpaid(d).filter((x) => x.booking.dueDate !== null && x.booking.dueDate <= today);
@@ -789,7 +814,8 @@ export function tripCard({ data: d, mode, today, nowMin }: TodayTrip, timezone: 
     days: nights(d.trip) + 1,
     daysTo: daysTo(d.trip, today),
     rows,
-    next: rows.find((r) => r.startMin !== null && !r.past) ?? null,
+    next,
+    nextIn: next ? za(next) : 0,
     todo: phase === "soon" ? tripTodo(d, timezone) : phase === "fly" ? [...naDzis, ...d.items.filter((i) => !i.done).map((item) => ({ kind: "item" as const, item }))] : [],
     spentToday: d.payments.filter((p) => p.date === today).reduce((a, p) => a + p.amount, 0) + rows.filter((r) => r.past).reduce((a, r) => a + (r.point?.cost ?? 0), 0),
     money: tripBudget(d),

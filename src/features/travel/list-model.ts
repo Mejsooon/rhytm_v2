@@ -10,6 +10,8 @@ import { TEMPLATES } from "./packing";
 export const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 export const monthOf = (d: IsoDate) => MIESIACE[Number(d.slice(5, 7)) - 1];
 const dm = (d: IsoDate) => dayText(d).split(" ")[1];
+// „12.02–16.02” z miesiącem po obu stronach; jeden dzień „12.02”
+const zakresDat = (t: { start: IsoDate; end: IsoDate }) => (t.start === t.end ? dm(t.start) : `${dm(t.start)}–${dm(t.end)}`);
 const rok = (d: IsoDate) => Number(d.slice(0, 4));
 // Sama odmieniona nazwa, bo liczba stoi obok większym drukiem
 const slowo = (n: number, one: string, few: string, many: string) => plPlural(n, one, few, many).slice(String(n).length + 1);
@@ -59,7 +61,7 @@ export function travelReadout(s: SplitTrips, { today, currency }: Pick<TravelDat
       sub: `${plPlural(bylo, "miniony", "minione", "minionych")} w ${rok(today)}`, rows: [], note: "Wyjazdy, które jeszcze się nie skończyły. Minione zostają w zakładce „Minione”.",
     },
     {
-      k: "Najbliższy", ...(nx ? countdown(nx) : { v: "—", u: "", sub: "" }), d: nx ? `${nx.trip.title} · ${dm(nx.trip.start)}–${dm(nx.trip.end)}` : "nic w planie",
+      k: "Najbliższy", ...(nx ? countdown(nx) : { v: "—", u: "", sub: "" }), d: nx ? `${nx.trip.title} · ${zakresDat(nx.trip)}` : "nic w planie",
       rows: [{ k: "Dziś", v: `${dayText(today).replace(" ", ". ")}.${rok(today)}` }], note: "Liczone od dziś do dnia wyjazdu.",
     },
     {
@@ -170,8 +172,10 @@ export function moneyPanel(s: SplitTrips) {
   };
 }
 
-// „pt–wt · lut” albo „pt–nd · kwi–maj”
+// „pt–wt · lut” albo „pt–nd · kwi–maj”, jeden dzień „pt · lut”
 export const weekdaysText = (start: IsoDate, end: IsoDate) =>
-  `${DNI_SKROT[weekdayOf(start)]}–${DNI_SKROT[weekdayOf(end)]} · ${monthOf(start)}${start.slice(0, 7) === end.slice(0, 7) ? "" : `–${monthOf(end)}`}`;
-export const laneText = (t: TripSummary) => `${t.trip.title} · ${dm(t.trip.start)}–${dm(t.trip.end)} · ${nocy(t.nights)}`;
+  `${DNI_SKROT[weekdayOf(start)]}${start === end ? "" : `–${DNI_SKROT[weekdayOf(end)]}`} · ${monthOf(start)}${start.slice(0, 7) === end.slice(0, 7) ? "" : `–${monthOf(end)}`}`;
+export const laneText = (t: TripSummary) => `${t.trip.title} · ${zakresDat(t.trip)} · ${nocy(t.nights)}`;
 export const termText = (t: TripSummary) => rangeText(t.trip.start, t.trip.end, true);
+// W wąskich miejscach: zakres przez dwa miesiące nie mieści się z rokiem, pełny jest wtedy w `title`
+export const shortTerm = (t: TripSummary) => rangeText(t.trip.start, t.trip.end, t.trip.start.slice(0, 7) === t.trip.end.slice(0, 7));

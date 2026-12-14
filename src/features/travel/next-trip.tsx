@@ -9,7 +9,7 @@ import { STOPKA } from "@/features/food/plate";
 import { LINK } from "@/features/learn/courses-side";
 import { NAGLOWEK, PANEL, PRZYCISK } from "@/features/projects/portfolio-side";
 import { cn } from "@/lib/utils";
-import { countdown, kwota, nearestTodo, nocy, termText } from "./list-model";
+import { countdown, kwota, nearestTodo, nocy, shortTerm, termText } from "./list-model";
 import { tripZl, type TravelData, type TripSummary } from "./model";
 
 export function NextTrip({ trip: t, data, onAdd }: { trip: TripSummary | null; data: Pick<TravelData, "timezone" | "currency">; onAdd: () => void }) {
@@ -19,7 +19,7 @@ export function NextTrip({ trip: t, data, onAdd }: { trip: TripSummary | null; d
         {":: 04 · "}
         <b>Najbliższy wyjazd</b>
       </span>
-      <span className="kk whitespace-nowrap">{t ? termText(t) : "—"}</span>
+      <span title={t ? termText(t) : undefined} className="kk whitespace-nowrap">{t ? shortTerm(t) : "—"}</span>
     </div>
   );
   if (!t)

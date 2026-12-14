@@ -6,7 +6,7 @@ import {
   rangeText, skipPreview, todayTrip, tripBudget, tripCard, tripEvents, tripHome, tripMode, tripSkips, tripSummary, tzShift, whenText, type PayForm, type TripBooking, type TripData, type TripPayment,
 } from "./model";
 import { itemNote, TEMPLATES, templateItems } from "./packing";
-import { gdansk, kopenhaga, lizbona, schedule, tatry, TODAY, travelBase, travelData } from "./test-data";
+import { gdansk, kopenhaga, lizbona, nowyJork, schedule, tatry, TODAY, travelBase, travelData } from "./test-data";
 
 const WAW = "Europe/Warsaw";
 const ctx = travelBase();
@@ -44,6 +44,8 @@ describe("wyjazd", () => {
     expect(rangeText("2027-02-12", "2027-02-16", true)).toBe("12–16.02.2027");
     expect(rangeText("2027-04-30", "2027-05-02")).toBe("30.04–02.05");
     expect(rangeLong("2026-12-30", "2027-01-02")).toBe("30 grudnia – 2 stycznia 2027");
+    // Wyjazd bez noclegu to jeden dzień
+    expect([rangeText("2027-02-09", "2027-02-09"), rangeText("2027-02-09", "2027-02-09", true), rangeLong("2027-02-09", "2027-02-09")]).toEqual(["09.02", "09.02.2027", "9 lutego 2027"]);
     expect(["930", "9:30", "9", "", "24:00", "9:7"].map(parseTime)).toEqual([570, 570, 540, null, undefined, undefined]);
     expect([0.84, 9.96, 2757.3].map(kmText)).toEqual(["0,8 km", "10 km", "2\u00a0757 km"]);
   });
@@ -334,6 +336,16 @@ describe("karta na Dziś", () => {
     expect(k).toMatchObject({ phase: "fly", day: 1, days: 5, nowMin: h("05:10"), next: { title: "Lot WAW → LIS" } });
     expect(k?.todo.map((t) => t.kind)).toEqual(["pay", "pay", ...Array(6).fill("item")]);
     expect(karta("2027-02-12T08:00:00Z")).toMatchObject({ phase: "on", todo: [], next: { title: "Przylot, transfer metrem do Baixa" } });
+  });
+
+  it("przed lądowaniem punkty celu liczą się w czasie celu, a punkt sprzed wylotu w domowym", () => {
+    const d = nowyJork();
+    // 15:00 w Warszawie to 09:00 w Nowym Jorku
+    expect(karta("2027-02-12T14:00:00Z", d)).toMatchObject({ away: false, nowMin: h("15:00"), next: { title: "Meldunek" }, nextIn: 330, spentToday: zl(5) });
+    expect(karta("2027-02-12T14:00:00Z", d)?.rows.map((r) => r.past)).toEqual([true, true, false, false]);
+    expect(karta("2027-02-12T06:30:00Z", d)).toMatchObject({ phase: "fly", next: { title: "Taksówka na lotnisko" }, nextIn: 30 });
+    // 14:40 w Nowym Jorku, po lądowaniu
+    expect(karta("2027-02-12T19:40:00Z", d)).toMatchObject({ away: true, next: { title: "Broadway" }, nextIn: 80, spentToday: zl(45) });
   });
 
   it("w trakcie: czas celu i wydatki", () => {

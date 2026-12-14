@@ -17,14 +17,14 @@ import {
   type SportItem,
 } from "@/features/sport/model";
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
-import type { TripEvent } from "@/features/travel/model";
+import { rangeText, type TripEvent } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { CategoryRow, RenewalItem, TermItem } from "./load-calendar";
 import { monthSummary } from "./month-summary";
 import { DNI_PELNE, MIESIACE_DOP } from "./pl";
 import type { Occurrence } from "./occurrences";
 import { odcien } from "./time-grid";
-import { KOLOR_WYJAZDU, terminKrotko, type SkippedItem, type TripBlock } from "./trip-model";
+import { KOLOR_WYJAZDU, type SkippedItem, type TripBlock } from "./trip-model";
 import { isoWeekNumber, weekdayOf } from "./view-range";
 
 const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
@@ -259,7 +259,7 @@ export function MonthGrid({
                       style={pasek ? { background: KOLOR_WYJAZDU, color: "#fff" } : { background: kolor.tlo, color: kolor.tekst }}
                     >
                       <span className="min-w-0 truncate">
-                        {!pasek ? `Zapłać ${e.rows[0].v}` : dzien === e.date || i === 0 ? `${e.title}, ${terminKrotko(e)}` : e.title}
+                        {!pasek ? `Zapłać ${e.rows[0].v}` : dzien === e.date || i === 0 ? `${e.title}, ${rangeText(e.date, e.endDate)}` : e.title}
                       </span>
                     </Link>
                   );

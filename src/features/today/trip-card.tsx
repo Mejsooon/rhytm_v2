@@ -117,7 +117,8 @@ function Wiersz({ t, s, done = false, label, onToggle, go }: { t: string; s?: st
       {go ? (
         <i aria-hidden="true" className="mx-[5px] size-1.5 flex-none rounded-full bg-[#d08a2a]" />
       ) : (
-        <button type="button" className={cn(CK, "disabled:cursor-default")} aria-pressed={done} aria-label={label} disabled={!onToggle} onClick={onToggle}>
+        // aria-disabled zamiast disabled: fokus zostaje na odhaczonej pozycji
+        <button type="button" className={cn(CK, "aria-disabled:cursor-default")} aria-pressed={done} aria-label={label} aria-disabled={!onToggle} onClick={onToggle}>
           <Check size={14} aria-hidden="true" />
         </button>
       )}
@@ -220,7 +221,7 @@ export function TripDayCard({ trip, nowMin }: { trip: TodayTripData; nowMin: num
           <>
             <div className={cn(KOLUMNA, "flex flex-col items-start")}>
               <span className="kk">
-                Następne{next && next.startMin !== null && <> · <b>za {hoursText(next.startMin - nowMin)}</b></>}
+                Następne{next && next.startMin !== null && <> · <b>za {hoursText(card.nextIn)}</b></>}
               </span>
               {next && next.startMin !== null ? (
                 <>
@@ -228,8 +229,8 @@ export function TripDayCard({ trip, nowMin }: { trip: TodayTripData; nowMin: num
                   <b className="text-base leading-[22px] font-semibold">{next.title}</b>
                   <p className="m-0 mt-0.5 text-[13.5px] text-[#52525b]">{opis.filter(Boolean).join(" · ")}</p>
                   {lot?.code ? (
-                    <Button variant="outline" size="sm" className={cn(BTN, "mt-3")} aria-label={`Kopiuj kod rezerwacji ${lot.code}`} onClick={() => void kopiuj(lot.code)}>
-                      Kod <span className="font-mono font-normal">{lot.code}</span>
+                    <Button variant="outline" size="sm" title={lot.code} className={cn(BTN, "mt-3 max-w-full")} aria-label={`Kopiuj kod rezerwacji ${lot.code}`} onClick={() => void kopiuj(lot.code)}>
+                      Kod <span className="truncate font-mono font-normal">{lot.code}</span>
                     </Button>
                   ) : (
                     punkt &&

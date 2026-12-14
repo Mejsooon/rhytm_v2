@@ -67,13 +67,6 @@ export function TravelMap({ split, today, selected, onPick, onAdd }: { split: Sp
           label="Mapa wyjazdów: klik w znacznik wybiera wyjazd w tabeli"
           className={cn("h-[480px] w-[520px] flex-none rounded-bl-[11px] border-r border-black/[.07]", all.length ? "min-[1600px]:w-auto min-[1600px]:flex-1" : "min-[1600px]:w-1/2")}
         >
-          {starty.map((s) => (
-            <MapMarker key={s.code} at={s}>
-              <span className="pointer-events-none relative z-2 size-2.5 rounded-[2px] bg-[#18181b] shadow-[0_0_0_2px_#fff]">
-                <b className="absolute top-1/2 left-full ml-[5px] -translate-y-1/2 font-mono text-[10px] leading-3 font-medium tracking-[.06em] text-[#18181b]">{s.code}</b>
-              </span>
-            </MapMarker>
-          ))}
           <Znaczniki items={naMapie} starty={starty} bounds={granice} today={today} selected={selected} onPick={onPick} />
         </BaseMap>
 
@@ -149,7 +142,11 @@ export function TravelMap({ split, today, selected, onPick, onAdd }: { split: Sp
   );
 }
 
-// Opis stoi po prawej, a przy prawej krawędzi mapy albo tuż obok miasta startu po lewej
+// Miejsce na podpis miasta startu (trzy litery) i najdłuższy opis wyjazdu
+const PODPIS_STARTU = 36;
+const OPIS_MAKS = 200;
+
+// Miasta startu i wyjazdy. Opis stoi po prawej, a przy prawej krawędzi mapy albo tuż obok miasta startu po lewej
 function Znaczniki({
   items,
   starty,
@@ -168,16 +165,33 @@ function Znaczniki({
   const size = useMapSize();
   // Strony liczymy dla docelowego kadru, żeby opisy nie skakały w trakcie przesuwania
   const cel = fitView(bounds, size, 0);
-  return items.map(({ t, at }) => {
+  const miasta = starty.map((s) => (
+    <MapMarker key={s.code} at={s}>
+      <span className="pointer-events-none relative z-2 size-2.5 rounded-[2px] bg-[#18181b] shadow-[0_0_0_2px_#fff]">
+        <b
+          className={cn(
+            "absolute top-1/2 -translate-y-1/2 font-mono text-[10px] leading-3 font-medium tracking-[.06em] text-[#18181b]",
+            project(cel, size, s).x > size.w - PODPIS_STARTU ? "right-full mr-[5px]" : "left-full ml-[5px]",
+          )}
+        >
+          {s.code}
+        </b>
+      </span>
+    </MapMarker>
+  ));
+  const wyjazdy = items.map(({ t, at }) => {
     const p = project(cel, size, at);
     const przyStarcie = starty.map((s) => project(cel, size, s)).some((s) => Math.abs(s.x - p.x) < 130 && Math.abs(s.y - p.y) < 120);
-    const lewa = p.x > 100 && (p.x > size.w - 130 || przyStarcie);
+    // Szerokość z liczby liter; krótkie nazwy mają progi z makiety
+    const szer = Math.min(OPIS_MAKS, t.trip.title.length * 7 + 60);
+    const lewa = p.x > Math.max(100, szer) && (p.x > size.w - Math.max(130, szer) || przyStarcie);
     return (
       <MapMarker key={t.trip.id} at={at}>
         <button
           type="button"
           aria-pressed={selected === t.trip.id}
           aria-label={`Wybierz wyjazd: ${t.trip.title}, ${whenText(t.trip, today)}`}
+          title={`${t.trip.title} · ${za(t)}`}
           onClick={() => onPick(t)}
           style={{ "--tc": t.trip.color } as CSSProperties}
           className={cn(
@@ -187,15 +201,21 @@ function Znaczniki({
         >
           <span
             className={cn(
-              "absolute top-1/2 h-[22px] -translate-y-1/2 rounded-[5px] border border-black/[.07] bg-white px-[7px] text-xs leading-5 font-medium whitespace-nowrap text-[#18181b] shadow-[0_1px_2px_rgba(0,0,0,.06)] group-hover/z:border-black/20 group-aria-pressed/z:border-[#18181b] group-aria-pressed/z:bg-[#18181b] group-aria-pressed/z:text-white",
+              "absolute top-1/2 flex h-[22px] w-max max-w-[185px] -translate-y-1/2 rounded-[5px] border border-black/[.07] bg-white px-[7px] text-xs leading-5 font-medium whitespace-nowrap text-[#18181b] shadow-[0_1px_2px_rgba(0,0,0,.06)] group-hover/z:border-black/20 group-aria-pressed/z:border-[#18181b] group-aria-pressed/z:bg-[#18181b] group-aria-pressed/z:text-white",
               lewa ? "right-full mr-1.5" : "left-full ml-1.5",
             )}
           >
-            {t.trip.title}
-            <small className="ml-[5px] font-mono text-[10.5px] font-normal text-[#71717a] group-aria-pressed/z:text-[#a1a1aa]">{za(t)}</small>
+            <span className="truncate">{t.trip.title}</span>
+            <small className="ml-[5px] flex-none font-mono text-[10.5px] font-normal text-[#71717a] group-aria-pressed/z:text-[#a1a1aa]">{za(t)}</small>
           </span>
         </button>
       </MapMarker>
     );
   });
+  return (
+    <>
+      {miasta}
+      {wyjazdy}
+    </>
+  );
 }

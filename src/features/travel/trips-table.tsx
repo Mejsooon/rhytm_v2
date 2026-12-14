@@ -15,7 +15,7 @@ import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
 import { MENU, POZYCJA } from "@/features/projects/projects-table";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { kwota, laneText, nocy, onAxis, termText, weekdaysText, yearAxis, type SplitTrips } from "./list-model";
+import { kwota, laneText, nocy, onAxis, shortTerm, termText, weekdaysText, yearAxis, type SplitTrips } from "./list-model";
 import { dayText, tripZl, whenText, type TripSummary } from "./model";
 
 // Kwadrat z kodem miasta w kolorze wyjazdu (--tc)
@@ -113,6 +113,7 @@ export function TripsTable({
               type="button"
               aria-pressed={selected === t.trip.id}
               aria-label={`Wybierz wyjazd: ${t.trip.title}, ${termText(t)}`}
+              title={laneText(t)}
               onClick={() => onPick(t)}
               className={cn(
                 "relative block h-6 w-full cursor-pointer rounded-[4px] border-0 bg-white p-0 text-left outline-none hover:bg-[#fafaf8] focus-visible:shadow-focus aria-pressed:bg-[#f4f4f3]",
@@ -121,8 +122,8 @@ export function TripsTable({
             >
               <i className={cn("absolute top-[7px] h-2.5 rounded-[2px]", t.state === "past" && "opacity-45")} style={{ left: `${od}%`, width: `max(8px, ${doo - od}%)`, background: t.trip.color }} />
               <span
-                className="absolute top-0.5 z-2 rounded-[3px] bg-inherit px-1 text-[12.5px] leading-5 whitespace-nowrap"
-                style={doo > 70 ? { right: `calc(${100 - od}% + 8px)` } : { left: `calc(${doo}% + 14px)` }}
+                className="absolute top-0.5 z-2 truncate rounded-[3px] bg-inherit px-1 text-[12.5px] leading-5"
+                style={doo > 70 ? { right: `calc(${100 - od}% + 8px)`, maxWidth: `calc(${od}% - 8px)` } : { left: `calc(${doo}% + 14px)`, maxWidth: `calc(${100 - doo}% - 14px)` }}
               >
                 {laneText(t)}
               </span>
@@ -191,7 +192,7 @@ export function TripsTable({
                       </div>
                     </td>
                     <td className={TD}>
-                      <b className={LICZBA}>{termText(t)}</b>
+                      <b title={termText(t)} className={LICZBA}>{shortTerm(t)}</b>
                       <small className={PODPIS}>{weekdaysText(trip.start, trip.end)}</small>
                     </td>
                     <td className={TD}>
@@ -224,7 +225,7 @@ export function TripsTable({
                         {/* modal={false}: menu modalne blokowałoby okno usuwania, które się z niego otwiera */}
                         <DropdownMenu modal={false}>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon-sm" aria-label={`Więcej: ${trip.title}`} className="rounded-md text-[#18181b]">
+                            <Button data-usun={trip.id} variant="ghost" size="icon-sm" aria-label={`Więcej: ${trip.title}`} className="rounded-md text-[#18181b]">
                               <Ellipsis aria-hidden="true" />
                             </Button>
                           </DropdownMenuTrigger>

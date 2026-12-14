@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { moneyPanel, nearestTodo, onAxis, splitTrips, travelLead, travelReadout, yearAxis } from "./list-model";
+import { laneText, moneyPanel, nearestTodo, onAxis, splitTrips, travelLead, travelReadout, weekdaysText, yearAxis } from "./list-model";
 import { gdansk, lizbona, tatry, TODAY, travelData } from "./test-data";
 
 const data = travelData();
@@ -44,6 +44,13 @@ describe("oś roku", () => {
     const os = yearAxis(TODAY);
     expect(os.months.map((m) => m.label).join(" ")).toBe("paź lis gru sty 27 lut mar kwi maj cze lip sie wrz");
     expect(yearAxis("2027-01-05").months[0].label).toBe("gru");
+  });
+
+  it("wyjazd bez noclegu ma jeden dzień zamiast zakresu", () => {
+    const d = tatry();
+    d.trip.end = d.trip.start;
+    const [t] = travelData([d]).trips;
+    expect([laneText(t), weekdaysText(t.trip.start, t.trip.end), travelReadout(splitTrips(travelData([d])), data)[1].d]).toEqual(["Tatry · 21.03 · 0 nocy", "nd · mar", "Tatry · 21.03"]);
   });
 
   it("wyjazd spoza okna nie ma paska", () => {

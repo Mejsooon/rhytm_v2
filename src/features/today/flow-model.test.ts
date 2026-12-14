@@ -3,6 +3,8 @@ import type { CategoryRow } from "@/features/calendar/load-calendar";
 import type { Occurrence } from "@/features/calendar/occurrences";
 import type { HabitBlockItem } from "@/features/habits/block-items";
 import type { Checks, Habit } from "@/features/habits/model";
+import type { TripData } from "@/features/travel/model";
+import { nowyJork } from "@/features/travel/test-data";
 import type { OccStatus, TodayBlock } from "./status-model";
 import { todayTripData } from "./test-trip";
 import { dayCounts, finishTargets, flowBar, flowMode, flowRows, lgSum, templateBlocks } from "./flow-model";
@@ -323,8 +325,8 @@ describe("templateBlocks", () => {
 });
 
 describe("bloki wyjazdu", () => {
-  const dzien = (now: string, blocks: TodayBlock[] = []) => {
-    const trip = todayTripData(now)!;
+  const dzien = (now: string, blocks: TodayBlock[] = [], data?: TripData) => {
+    const trip = todayTripData(now, data)!;
     const { today, nowMin, timezone } = trip.trip;
     return flowRows({ blocks, categories: [], habits: [], checks: new Map(), weekStart: "mon", sleepLogs: [], sleepGoalMin: 480, sleepBedtime: "23:30", today, nowMin, timezone, clock: "24", mode: "day", endedKey: null, trip });
   };
@@ -342,6 +344,16 @@ describe("bloki wyjazdu", () => {
     // Wcześniejszy zwykły blok wyprzedza blok wyjazdu
     expect(dzien("2027-02-14T11:20:00Z", [blok("2027-02-14", "planned", { startMin: 690 })]).find((x) => x.isNext)?.kind).toBe("block");
     expect(flowBar(r, 680).segments.filter((s) => s.kind === "trip")).toHaveLength(2);
+  });
+
+  it("przed lądowaniem punkty celu odliczają się w czasie celu", () => {
+    // 15:00 w Warszawie to 09:00 w Nowym Jorku
+    expect(dzien("2027-02-12T14:00:00Z", [], nowyJork()).filter((r) => r.kind === "trip").map((r) => [r.title, r.state, r.next])).toEqual([
+      ["Taksówka na lotnisko", "tripPast", "za Tobą"],
+      ["Lot WAW → JFK", "trip", "teraz"],
+      ["Meldunek", "trip", "następny · za 5:30"],
+      ["Broadway", "trip", "za 7:00"],
+    ]);
   });
 
   it("lot ma prawdziwy czas trwania i trwa do lądowania, choć u celu jest wcześniej", () => {
