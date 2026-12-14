@@ -10,7 +10,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CHIP, RGI } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
-import { saveExercise, type ExerciseInput } from "./exercise-actions";
+import { saveExercise, type ExerciseInput, type ExerciseTargets } from "./exercise-actions";
 import { fromLibrary, PARTIE, SPRZET, type CatalogItem } from "./library";
 import { DOMYSLNA_PRZERWA_S, EXERCISE_KINDS, formatRest, parseRest, type ExerciseKind } from "./model";
 import { FERR, FLD, LBL, POLE, SportDialog, useSave } from "./sport-dialog";
@@ -51,8 +51,8 @@ export function ExerciseDialog({
   saveLabel?: string;
   // Niewysłane wpisy idą przed zapisem; false = nie udały się (komunikat już był)
   flush?: () => Promise<boolean>;
-  // `przed`: stan sprzed edycji, null = nowe ćwiczenie. Okno zamyka wołający.
-  onSaved: (zapisane: CatalogItem, przed: CatalogItem | null) => void;
+  // `przed`: stan sprzed edycji, null = nowe ćwiczenie; `targets`: cele serii do „Cofnij”. Okno zamyka wołający.
+  onSaved: (zapisane: CatalogItem, przed: CatalogItem | null, targets?: ExerciseTargets) => void;
   onClose: () => void;
 }) {
   // „Utwórz nowe” z zablokowanej edycji zamienia okno w nowe ćwiczenie
@@ -77,7 +77,7 @@ export function ExerciseDialog({
       ? "Wpisz nazwę ćwiczenia."
       : taSama?.hidden
         ? "Takie ćwiczenie jest ukryte. Przywrócisz je w „Ćwiczeniach”."
-        : taSama || (!gotowe && fromLibrary(nazwa))
+        : taSama || (!gotowe && nazwa.toLowerCase() !== edytowane?.name.toLowerCase() && fromLibrary(nazwa))
           ? "Takie ćwiczenie już jest."
           : "";
   const przerwa = parseRest(f.rest);
@@ -105,7 +105,7 @@ export function ExerciseDialog({
     const w = await wyslij(() => saveExercise(exerciseInput(nowe)));
     if (!w) return;
     if (!w.ok) return setZSerwera(w);
-    onSaved({ ...nowe, id: w.id }, edytowane);
+    onSaved({ ...nowe, id: w.id }, edytowane, w.targets);
   }
   const enter = (e: KeyboardEvent) => {
     if (e.key !== "Enter") return;
@@ -196,7 +196,7 @@ export function ExerciseDialog({
                   onClick={() => {
                     setEdytowane(null);
                     setProba(false);
-                    zmien({ name: "" });
+                    zmien({ name: "", note: "" });
                   }}
                 >
                   Utwórz nowe

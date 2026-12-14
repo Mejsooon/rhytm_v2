@@ -23,7 +23,7 @@ const moje = (id: string, name: string, o: Partial<ExerciseRow> = {}): ExerciseR
 
 function dane(zmiany: Partial<ExercisesData> = {}): ExercisesData {
   const s = daneSportu();
-  return { today: s.today, profile: s.profile, templates: s.templates, setsHistory: s.setsHistory, exercises: [...s.exercises, moje("m1", "Rozciąganie bioder")], ...zmiany };
+  return { today: s.today, profile: s.profile, templates: s.templates, setsHistory: s.setsHistory, draftSets: [], exercises: [...s.exercises, moje("m1", "Rozciąganie bioder")], ...zmiany };
 }
 const wiersz = (nazwa: string) => screen.getByRole("row", { name: nazwa });
 const opcje = async (nazwa: string) => userEvent.click(screen.getByRole("button", { name: `Opcje: ${nazwa}` }));
@@ -108,5 +108,28 @@ describe("ExercisesView", () => {
     expect(m.saveExercise).toHaveBeenCalledWith(expect.objectContaining({ id: "m1", equipment: "Guma", restS: 120 }));
     await cofnij();
     expect(m.saveExercise).toHaveBeenLastCalledWith({ id: "m1", name: "Rozciąganie bioder", group: "Nogi", equipment: "", kind: "dur", restS: null, note: "" });
+  });
+
+  it("ćwiczenie z niedokończonego wpisu jest użyte: bez „Usuń” i bez zmiany pomiaru; „Utwórz nowe” zaczyna bez notatki", async () => {
+    render(<ExercisesView data={dane({ exercises: [moje("m1", "Rozciąganie bioder", { note: "mata" })], draftSets: [{ exercise_id: "m1", done: true }] })} />);
+    await opcje("Rozciąganie bioder");
+    expect(screen.queryByRole("menuitem", { name: "Usuń" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Edytuj: Rozciąganie bioder" }));
+    await userEvent.click(screen.getByRole("button", { name: "Utwórz nowe" }));
+    const okno = within(screen.getByRole("dialog", { name: "Nowe ćwiczenie" }));
+    await userEvent.type(okno.getByRole("textbox", { name: "Nazwa" }), "Mostek{Enter}");
+    expect(m.saveExercise).toHaveBeenCalledWith(expect.objectContaining({ name: "Mostek", group: "Nogi", note: "" }));
+  });
+
+  it("Cofnij zmiany pomiaru oddaje serwerowi dawne cele serii", async () => {
+    const targets = [{ id: "p1", repsText: "8–12" }];
+    m.saveExercise.mockResolvedValue({ ok: true, id: "m1", targets });
+    render(<ExercisesView data={dane()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Edytuj: Rozciąganie bioder" }));
+    await userEvent.click(screen.getByRole("radio", { name: /^Masa ciała np\. pompki/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await cofnij();
+    expect(m.saveExercise).toHaveBeenLastCalledWith(expect.objectContaining({ id: "m1", kind: "dur", targets }));
   });
 });

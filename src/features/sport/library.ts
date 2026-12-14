@@ -1,4 +1,4 @@
-// Biblioteka ćwiczeń i katalog: „gotowe” to nazwa z EXERCISE_LIBRARY, „moje” to każde inne ćwiczenie użytkownika.
+// Biblioteka ćwiczeń i katalog: „gotowe” to ćwiczenie z EXERCISE_LIBRARY, „moje” to każde inne ćwiczenie użytkownika.
 import { isBodyweightKind, kindOf, type ExerciseKind, type ExerciseRow } from "./model";
 
 export const PARTIE = ["Klatka", "Plecy", "Barki", "Biceps", "Triceps", "Nogi", "Brzuch", "Inne"] as const;
@@ -42,6 +42,14 @@ export const EXERCISE_LIBRARY = GOTOWE.map(([name, group, equipment, kind]) => (
 
 export const fromLibrary = (name: string) => EXERCISE_LIBRARY.find((l) => l.name.toLowerCase() === name.trim().toLowerCase());
 
+// Gotowe jest ćwiczenie o nazwie i pomiarze z biblioteki. Własne, którego nazwa trafiła do niej później („Deska” z ciężarem),
+// zostaje „moje”. Masa ciała z obciążeniem pasuje: tak liczą się starsze wiersze bez pomiaru i przełącznik „Z masą ciała”.
+export function isLibrary(e: { name: string; kind: string | null; bodyweight: boolean }): boolean {
+  const gotowe = fromLibrary(e.name);
+  const kind = kindOf(e);
+  return gotowe !== undefined && (kind === gotowe.kind || (kind === "wbw" && (gotowe.kind === "wr" || gotowe.kind === "bw")));
+}
+
 // Partia z bazy („triceps”, „pośladki”…) → lista z makiety
 function partia(group: string | null): string {
   const g = (group ?? "").toLowerCase();
@@ -74,7 +82,7 @@ export function exerciseCatalog(rows: ExerciseRow[]): CatalogItem[] {
         group: partia(e.muscle_group ?? gotowe?.group ?? null),
         equipment: SPRZET.find((s) => s === e.equipment) ?? gotowe?.equipment ?? "",
         kind: kindOf(e),
-        own: !gotowe,
+        own: !isLibrary(e),
         hidden: e.hidden,
         restS: e.rest_s,
         note: e.note ?? "",

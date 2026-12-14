@@ -95,6 +95,16 @@ describe("saveActivity", () => {
     expect(tables.sport_sessions.update).toHaveBeenLastCalledWith(expect.objectContaining({ skipped_at: null, skip_reason: null }));
   });
 
+  it("edycja zrobionego: ten sam sport i czas zostawia dawne kcal, inny czas liczy od nowa", async () => {
+    tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: { start_local: "2026-11-17T16:00:00", end_local: "2026-11-17T17:15:00", completed: true } });
+    tables.activities = fakeTable({ single: { kind: "Tenis", distance_km: null, duration_s: 4500, kcal: 640 } });
+    const edycja = { ...wejscie, id: "a1000000-0000-4000-8000-000000000001", note: "korty" };
+    await saveActivity(edycja);
+    expect(tables.activities.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ kcal: 640 }), expect.anything());
+    await saveActivity({ ...edycja, durationS: 3600 });
+    expect(tables.activities.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ kcal: 450 }), expect.anything());
+  });
+
   it("edycja: gdy zapis danych padnie, sesja wraca do stanu sprzed edycji", async () => {
     const stara = { title: "Tenis", start_local: "2026-11-10T16:00:00", end_local: null, note: null, completed: false, show_in_calendar: true, skipped_at: null, skip_reason: null };
     tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: stara });

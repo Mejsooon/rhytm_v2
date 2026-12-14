@@ -92,7 +92,9 @@ export function ActivityDialog({
   const wybranyKolor = (powtorzony ? null : kolor) ?? znany?.color ?? (wlasny ? undefined : item?.color) ?? ACTIVITY_COLORS[0];
   const sekundy = czas === czas0 ? sekundy0 : parseActivityTime(czas);
   const dystans = zDystansem ? parseKm(km) : null;
-  const kcal = metKcal(znany?.met ?? 5, sekundy, profile.weightKg);
+  // Zrobiony trening trzyma zapisane kcal, dopóki nie zmieni się sport albo czas
+  const zapisaneKcal = item && !item.planned && nazwa === item.title && sekundy === item.durationS ? item.kcal : null;
+  const kcal = zapisaneKcal ?? metKcal(znany?.met ?? 5, sekundy, profile.weightKg);
   const pasujace = rodzaje.filter((k) => k.name.toLowerCase().includes(szukaj.trim().toLowerCase()));
   const napisWlasnego = szukaj.trim() ? `Dodaj „${szukaj.trim()}”` : "Własny sport";
   const wTygodniu = week !== null && dzien >= week.from && dzien <= addDays(week.from, 6);

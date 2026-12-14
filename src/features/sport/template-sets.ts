@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/types/database";
 import { fromLibrary } from "./library";
-import type { TemplateItemRow } from "./model";
+import { estimateMinutes, type TemplateItemRow } from "./model";
 
 // Id ćwiczeń użytkownika po nazwie bez wielkości liter (klucz: lower(nazwa)).
 // Brakujące są tworzone (grupa mięśni i flaga masy ciała z biblioteki); null przy błędzie.
@@ -57,7 +57,13 @@ export async function exerciseIdsByName(
   return wynik;
 }
 
-// Puste serie z pozycji szablonu (poprzednie wyniki pokazuje kolumna „Poprzednio”) i przerwy ćwiczeń.
+// Szacowany czas treningu z szablonu, jak w templateOccurrences; null = błąd odczytu
+export async function dlugoscSzablonu(supabase: SupabaseClient<Database>, userId: string, templateId: string): Promise<number | null> {
+  const { data, error } = await supabase.from("workout_template_items").select("sets_count, rest_s").eq("template_id", templateId).eq("user_id", userId);
+  return error ? null : estimateMinutes(data ?? []);
+}
+
+// Puste serie z pozycji szablonu (poprzednie wyniki pokazuje kolumna „Poprzednio”) i przerwa ćwiczeń, które swojej nie mają.
 // Ćwiczenie powtórzone w szablonie bierzemy raz (numer serii jest unikalny w sesji). false = nie udało się.
 export async function serieZSzablonu(
   supabase: SupabaseClient<Database>,
@@ -92,9 +98,9 @@ export async function serieZSzablonu(
     );
     if (error) return false;
   }
-  // Przerwa należy do ćwiczenia — przepisujemy ją z szablonu (błąd nie cofa treningu)
+  // Przerwę ustawioną przez użytkownika zostawiamy (błąd nie cofa treningu)
   for (const p of pierwsze) {
-    await supabase.from("exercises").update({ rest_s: p.rest_s }).eq("id", p.exercise_id).eq("user_id", userId);
+    await supabase.from("exercises").update({ rest_s: p.rest_s }).eq("id", p.exercise_id).eq("user_id", userId).is("rest_s", null);
   }
   return true;
 }

@@ -531,6 +531,11 @@ describe("okna planu i wyniku", () => {
     expect(screen.getByRole("button", { name: "Data: wt. 17.11" })).toBeInTheDocument();
   });
 
+  it("powrót z edytora przez Anuluj zostawia wybrany „Pusty”", async () => {
+    widok(tydzien(), { planBack: { date: "2026-11-20", start: "18:00", end: "19:15", templateId: "pusty", showInCalendar: true, itemKey: null } });
+    expect(within(await screen.findByRole("dialog", { name: "Zaplanuj trening" })).getByRole("radio", { name: /^Pusty/ })).toBeChecked();
+  });
+
   it("Edytuj i Usuń trening usuwa wystąpienie z Cofnij", async () => {
     widok();
     await userEvent.click(within(screen.getByRole("region", { name: /Nadchodzące/ })).getByRole("button", { name: /^Edytuj: Push/ }));

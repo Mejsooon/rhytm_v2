@@ -191,7 +191,10 @@ export function TemplateEditor({
       });
       if (wynik.ok) {
         toast(`${template ? "Zapisano" : "Dodano"} szablon „${nazwa}”`);
-        router.push(plan && wynik.id ? `${lista}&szablon=${wynik.id}` : lista);
+        // Nowy szablon zastępuje w adresie ten wybrany wcześniej w oknie planu
+        const powrot = new URLSearchParams(plan ?? "");
+        if (wynik.id) powrot.set("szablon", wynik.id);
+        router.push(plan ? `/sport?${powrot}` : lista);
         return;
       }
       setBlad(wynik.message);

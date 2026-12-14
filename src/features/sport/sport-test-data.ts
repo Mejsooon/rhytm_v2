@@ -132,7 +132,8 @@ export function daneSportu(
       templateId: SZABLON_PUSH,
       date: "2026-11-19",
       startMin: 15 * 60,
-      durationMin: 90,
+      // Szacowany czas szablonu: 5 + 4 × 2,75 + 3 × 2,25
+      durationMin: 23,
       title: "Push",
       planned: true,
     },

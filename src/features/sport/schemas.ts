@@ -232,6 +232,8 @@ export const exerciseInputSchema = z.object({
   equipment: z.enum(["", ...SPRZET]),
   restS: z.number().int().min(0).max(1800).nullable().optional(),
   note: z.string().max(500, "Notatka może mieć maksymalnie 500 znaków.").optional(),
+  // „Cofnij” zmiany pomiaru: dawne cele serii pozycji szablonów
+  targets: z.array(z.object({ id: idSchema, repsText: z.string().max(20) })).max(1000).optional(),
 });
 
 // Ukrycie: wiersz użytkownika albo gotowe ćwiczenie, którego jeszcze nie ma w tabeli

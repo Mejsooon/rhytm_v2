@@ -312,7 +312,7 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
     if (szablonRes.error || pominieciaRes.error || inneRes.error) return { ok: false, message: BLAD_ZAPISU };
     // Inny szkic tego dnia też go zajmuje (unikalna para szablon–dzień), a templateOccurrences szkice pomija
     const inne = (inneRes.data ?? []).map((s) => ({ ...s, draft: false }));
-    if (szablonRes.data && templateOccurrences([szablonRes.data], pominieciaRes.data ?? [], inne, dane.date, dane.date).length > 0)
+    if (szablonRes.data && templateOccurrences([szablonRes.data], [], pominieciaRes.data ?? [], inne, dane.date, dane.date).length > 0)
       dzienPlanu = dane.date;
   }
 

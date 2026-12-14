@@ -17,7 +17,7 @@ import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
 import { CHIP } from "@/features/today/move-dialog";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
-import { deleteExercise, saveExercise, setExerciseHidden } from "./exercise-actions";
+import { deleteExercise, saveExercise, setExerciseHidden, type ExerciseTargets } from "./exercise-actions";
 import { ExerciseDialog, exerciseInput } from "./exercise-dialog";
 import { bestSet, exerciseSessions } from "./exercise-stats";
 import { ExerciseIcon } from "./gym-dialogs";
@@ -41,7 +41,7 @@ type Zakladka = "wszystkie" | "moje" | "ukryte";
 export function ExercisesView({ data }: { data: ExercisesData }) {
   const router = useRouter();
   const undoToast = useUndoToast();
-  const { today, profile, templates, setsHistory } = data;
+  const { today, profile, templates, setsHistory, draftSets } = data;
 
   const [zakladka, setZakladka] = useState<Zakladka>("wszystkie");
   const [partia, setPartia] = useState("Wszystkie");
@@ -74,11 +74,11 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
         ostatnio: ostatnia ? dzien(ostatnia) : "—",
         rekord: bestSet(sesje, c.kind) ?? "—",
         szablony: templates.filter((t) => c.id !== null && t.items.some((i) => i.exercise_id === c.id)).map((t) => t.name),
-        zablokowane: jego.some((h) => h.sets.some((s) => s.exercise_id === c.id && s.done)),
-        uzyte: jego.length > 0,
+        zablokowane: [...jego.flatMap((h) => h.sets), ...draftSets].some((s) => s.exercise_id === c.id && s.done),
+        uzyte: jego.length > 0 || draftSets.some((s) => s.exercise_id === c.id),
       };
     });
-  }, [data.exercises, setsHistory, templates, profile.weightKg, today]);
+  }, [data.exercises, setsHistory, draftSets, templates, profile.weightKg, today]);
 
   const usuwane = new Set(odroczone.hidden.map((j) => j.id));
   const wszystkie = wiersze.filter((w) => w.c.id === null || !usuwane.has(w.c.id));
@@ -127,10 +127,10 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
     router.refresh();
   }
 
-  function poZapisie(z: CatalogItem, przed: CatalogItem | null) {
+  function poZapisie(z: CatalogItem, przed: CatalogItem | null, targets?: ExerciseTargets) {
     setOkno(null);
     const id = z.id as string;
-    const cofnij: () => Promise<ActionResult> = przed ? () => saveExercise({ ...exerciseInput(przed), id }) : () => deleteExercise(id);
+    const cofnij: () => Promise<ActionResult> = przed ? () => saveExercise({ ...exerciseInput(przed), id, ...(targets && { targets }) }) : () => deleteExercise(id);
     undoToast(przed ? `Zapisano „${z.name}”` : `Dodano „${z.name}” do Ćwiczeń`, cofnij);
     if (!przed) {
       setQ("");

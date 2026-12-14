@@ -233,7 +233,7 @@ describe("Edytuj trening", () => {
     await klik("75 min");
     const link = screen.getByRole("link", { name: /^Utwórz szablon/ });
     const plan = new URLSearchParams(new URL(link.getAttribute("href")!, "http://x").searchParams.get("plan")!);
-    expect(Object.fromEntries(plan)).toEqual({ miesiac: "2026-11", plan: "2026-11-20", od: "18:00", do: "19:15" });
+    expect(Object.fromEntries(plan)).toEqual({ miesiac: "2026-11", plan: "2026-11-20", od: "18:00", do: "19:15", szablon: SZABLON_PUSH });
     await userEvent.click(link);
     expect(onClose).toHaveBeenCalled();
     cleanup();

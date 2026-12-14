@@ -12,7 +12,6 @@ import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { sessionBurn } from "./kcal";
 import {
-  estimateMinutes,
   FEELINGS,
   formatDuration,
   formatKm,
@@ -105,14 +104,8 @@ export function ItemPopover({
 
   // Zrobiony bez końca i bez czasu ma tylko domyślną długość bloku, więc nie ma czasu do pokazania
   const czas = zrobiony && (item.durationS !== null || item.endLocal !== null) ? formatDuration(item.durationS ?? item.durationMin * 60) : "—";
-  const szablon = dane.templates.find((t) => t.id === item.templateId);
-  // Wystąpienie szablonu trzyma w kalendarzu stałe 90 min: plan liczymy z czasu ćwiczeń. Własne sporty mają średnie MET, jak nieznane.
-  const spalone = sessionBurn(
-    item.sessionId === null && szablon ? { ...item, durationMin: estimateMinutes(szablon.items) } : item,
-    clock,
-    dane.profile.weightKg,
-    [],
-  );
+  // Własne sporty mają średnie MET, jak nieznane
+  const spalone = sessionBurn(item, clock, dane.profile.weightKg, []);
   const kcal =
     !zrobiony && (status !== "planned" || (item.kind === "run" && item.distanceKm === null))
       ? "—"

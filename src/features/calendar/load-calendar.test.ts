@@ -544,10 +544,11 @@ describe("loadCalendar", () => {
       expect(sesje.eq).toHaveBeenCalledWith("draft", false);
     });
 
-    it("wystąpienie szablonu w przyszłym czwartku jest planem z godziną szablonu", async () => {
+    it("wystąpienie szablonu w przyszłym czwartku jest planem z godziną i szacowanym czasem szablonu", async () => {
       const wynik = await loadCalendar(
         klient({
           workout_templates: fakeTable({ data: [szablon] }),
+          workout_template_items: fakeTable({ data: [{ template_id: "t1", sets_count: 4, rest_s: 120 }] }),
         }),
         "u1",
         { from: "2026-11-16", to: "2026-11-22" },
@@ -559,6 +560,7 @@ describe("loadCalendar", () => {
           key: "t:t1:2026-11-19",
           date: "2026-11-19",
           startMin: 18 * 60 + 30,
+          durationMin: 16,
           planned: true,
         }),
       ]);

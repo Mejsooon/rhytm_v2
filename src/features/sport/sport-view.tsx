@@ -266,7 +266,7 @@ export function SportView({
     obsluzonyPlan.current = true;
     const { itemKey, templateId, ...termin } = planBack;
     const item = data.items.find((i) => i.key === itemKey && i.planned);
-    const znany = data.templates.some((t) => t.id === templateId) ? templateId : undefined;
+    const znany = templateId === "pusty" ? null : data.templates.some((t) => t.id === templateId) ? templateId : undefined;
     setPlan({ mode: item ? "edit" : "new", prefill: { kind: "gym", ...termin, templateId: znany, item } });
     router.replace(`/sport?miesiac=${month}`, { scroll: false });
   }, [planBack, data.items, data.templates, month, router]);

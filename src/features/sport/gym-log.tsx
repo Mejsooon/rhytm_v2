@@ -195,7 +195,11 @@ export function GymLog({
   const slupki = [...poprzednie, { id: session.id, dzien: ten, kg: objetosc }];
   const maks = Math.max(1, ...slupki.map((s) => s.kg)) * 1.1;
 
-  const kcal = metKcal(gymMet(trudnosc), minuty === null ? null : minuty * 60, profile.weightKg);
+  // Zrobiony trening trzyma zapisane kcal, dopóki nie zmieni się czas albo trudność (tak samo liczy zapis)
+  const kcal =
+    session.completed && session.kcal !== null && session.end_local !== null && minuty === minutySesji && trudnosc === session.difficulty
+      ? session.kcal
+      : metKcal(gymMet(trudnosc), minuty === null ? null : minuty * 60, profile.weightKg);
   const czasNapis = minuty === null ? "—" : gmm(minuty);
   const startNapis = startMin === null ? "—" : hhmm(startMin);
   const odczyt: Readout[] = [
@@ -608,7 +612,7 @@ export function GymLog({
             ["Serie", `${sklep.doneCount}/${sklep.totalCount}`],
             ["Ćwiczenia", String(exercises.filter((e) => e.sets.some((s) => s.done)).length)],
             ["Czas", `${czasNapis} h`],
-            ["Kcal", kcal === null ? "—" : `≈ ${kcal}`],
+            ["Kcal", minuty === null ? "podaj czas" : kcal === null ? "—" : `≈ ${kcal}`],
           ]}
           records={rekordy.map((r) => r.tekst)}
           empty={puste}

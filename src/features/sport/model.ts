@@ -66,6 +66,8 @@ export type SportItem = {
   title: string;
   planned: boolean;
   showInCalendar: boolean;
+  // Waga z chwili zrobionego biegu: z niej liczą się jego kcal
+  weightKg?: number | null;
   // Dokładne czasy sesji; null dla wystąpień szablonu i sesji bez końca
   startLocal: string | null;
   endLocal: string | null;
@@ -401,8 +403,10 @@ const minutyZGodziny = (godzina: string) =>
 
 // Wystąpienia szablonów od plan_since (także minione), w dni z weekdays, bez template_skips
 // i bez dat, na które istnieje już sesja z tego szablonu. Szkic wpisu nie zastępuje wystąpienia.
+// Długość to szacowany czas z pozycji szablonu (`items` wszystkich podanych szablonów).
 export function templateOccurrences(
   templates: TemplateRow[],
+  items: Pick<TemplateItemRow, "template_id" | "sets_count" | "rest_s">[],
   skips: SkipRow[],
   sessions: SessionRow[],
   from: IsoDate,
@@ -413,6 +417,8 @@ export function templateOccurrences(
     ...skips.map((s) => `${s.template_id}:${s.date}`),
     ...sessions.filter((s) => !s.draft).map((s) => `${s.template_id}:${s.template_date}`),
   ]);
+
+  const dlugosci = new Map(templates.map((t) => [t.id, estimateMinutes(items.filter((i) => i.template_id === t.id))]));
 
   for (let data = from; data <= to; data = addDays(data, 1)) {
     const dzien = weekdayOf(data);
@@ -426,7 +432,7 @@ export function templateOccurrences(
         templateId: t.id,
         date: data,
         startMin: minutyZGodziny(t.start_time),
-        durationMin: 90,
+        durationMin: dlugosci.get(t.id) ?? 0,
         title: t.name,
         planned: true,
         showInCalendar: true,
@@ -510,6 +516,7 @@ export function sessionItems(
       kcal: kind === "gym" ? s.kcal : ((bieg ?? inna)?.kcal ?? null),
       difficulty: kind === "gym" ? s.difficulty : ((bieg ?? inna)?.difficulty ?? null),
       ...(kind === "other" && { color: kolory.get(s.title.toLowerCase()) ?? ACTIVITY_COLORS[0] }),
+      ...(bieg && { weightKg: bieg.weight_kg_snapshot }),
       runKind: bieg ? (bieg.kind as RunKind) : null,
       note: s.note,
       skipReason: s.skip_reason as SkipReason | null,

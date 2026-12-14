@@ -448,32 +448,38 @@ describe("templateOccurrences", () => {
   const od = "2026-11-16";
   const doo = "2026-11-22";
   it("miniony dzień od plan_since jest wystąpieniem, dzień przed nim nie", () => {
-    const w = templateOccurrences([szablon({ plan_since: "2026-11-12" })], [], [], "2026-11-01", doo);
+    const w = templateOccurrences([szablon({ plan_since: "2026-11-12" })], [], [], [], "2026-11-01", doo);
     // pn 9.11 wypada przed plan_since
     expect(w.map((i) => i.key)).toEqual(["t:t1:2026-11-12", "t:t1:2026-11-16", "t:t1:2026-11-19"]);
     expect(w[0]).toMatchObject({ startMin: 18 * 60 + 30, planned: true, kind: "gym", title: "Push", sessionId: null });
   });
-  it("każdy szablon ma własne plan_since", () => {
+  it("każdy szablon ma własne plan_since i własną długość", () => {
     const w = templateOccurrences(
       [szablon(), szablon({ id: "t2", plan_since: "2026-11-19" })],
+      [
+        { template_id: "t1", sets_count: 4, rest_s: 120 },
+        { template_id: "t1", sets_count: 3, rest_s: 90 },
+      ],
       [],
       [],
       od,
       doo,
     );
     expect(w.map((i) => i.key)).toEqual(["t:t1:2026-11-16", "t:t1:2026-11-19", "t:t2:2026-11-19"]);
+    // Długość z pozycji swojego szablonu, bez pozycji 60 min
+    expect(w.map((i) => i.durationMin)).toEqual([23, 23, 60]);
   });
   it("dzień z template_skips nie wraca", () => {
     const skip: SkipRow = { template_id: "t1", date: "2026-11-16", user_id: "u" };
-    expect(templateOccurrences([szablon()], [skip], [], od, doo).map((i) => i.date)).toEqual(["2026-11-19"]);
+    expect(templateOccurrences([szablon()], [], [skip], [], od, doo).map((i) => i.date)).toEqual(["2026-11-19"]);
   });
   it("sesja z tym template_date zastępuje wystąpienie", () => {
     const sesja = { id: "s1", template_id: "t1", template_date: "2026-11-19", draft: false } as SessionRow;
-    expect(templateOccurrences([szablon()], [], [sesja], od, doo).map((i) => i.date)).toEqual(["2026-11-16"]);
+    expect(templateOccurrences([szablon()], [], [], [sesja], od, doo).map((i) => i.date)).toEqual(["2026-11-16"]);
   });
   it("szkic nie zastępuje wystąpienia", () => {
     const szkic = { id: "s1", template_id: "t1", template_date: "2026-11-19", draft: true } as SessionRow;
-    expect(templateOccurrences([szablon()], [], [szkic], od, doo).map((i) => i.date)).toEqual(["2026-11-16", "2026-11-19"]);
+    expect(templateOccurrences([szablon()], [], [], [szkic], od, doo).map((i) => i.date)).toEqual(["2026-11-16", "2026-11-19"]);
   });
 });
 
@@ -751,6 +757,9 @@ describe("biblioteka ćwiczeń", () => {
     // Biblioteka nie dubluje ćwiczenia, które użytkownik już ma
     expect(k.filter((c) => c.name.toLowerCase() === "hip thrust")).toHaveLength(1);
     expect(k.find((c) => c.name === "Deska")).toMatchObject({ id: null, kind: "dur" });
+    // Własna „Deska” z ciężarem zostaje „moje”, a starsze „Pompki” bez pomiaru i „Przysiad” z masą ciała są gotowe
+    const stare = exerciseCatalog([wiersz("Deska", "brzuch"), wiersz("Pompki", "klatka", { bodyweight: true }), wiersz("Przysiad", "nogi", { kind: "wbw" })]);
+    expect(["Deska", "Pompki", "Przysiad"].map((n) => stare.find((c) => c.name === n)?.own)).toEqual([true, false, false]);
   });
   it("biblioteka nie ma duplikatów", () => {
     const n = EXERCISE_LIBRARY.map((e) => e.name.toLowerCase());

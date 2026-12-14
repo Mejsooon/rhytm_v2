@@ -544,7 +544,7 @@ describe("loadTemplate i loadExercise", () => {
 
   it("loadUsedExercises pyta tylko o własne ćwiczenia, a gotowe pomija", async () => {
     const serie = fakeTable({ data: [{ exercise_id: "moje" }, { exercise_id: "moje" }] });
-    const cwiczenia = [{ id: "moje", name: "Wioślarz" }, { id: "gotowe", name: "deska" }] as ExerciseRow[];
+    const cwiczenia = [{ id: "moje", name: "Wioślarz" }, { id: "gotowe", name: "deska", kind: "dur" }] as ExerciseRow[];
     expect(await loadUsedExercises(klient({ gym_sets: serie }), "u1", cwiczenia)).toEqual(["moje"]);
     expect(serie.in).toHaveBeenCalledWith("exercise_id", ["moje"]);
     expect(await loadUsedExercises(klient({}), "u1", cwiczenia.slice(1))).toEqual([]);

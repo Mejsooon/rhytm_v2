@@ -19,7 +19,7 @@ import {
   skipReasonSchema,
   sportTargetSchema,
 } from "./schemas";
-import { serieDoPlanu, sesjeZWpisanymi } from "./template-sets";
+import { dlugoscSzablonu, serieDoPlanu, sesjeZWpisanymi } from "./template-sets";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const BRAK_TRENINGU = "Nie znaleziono treningu.";
@@ -142,6 +142,8 @@ export async function markMissed(target: SportTarget, reason: SkipReason | null)
     .maybeSingle();
   if (bladSzablonu) return { ok: false, message: BLAD_ZAPISU };
   if (!szablon) return { ok: false, message: BRAK_TRENINGU };
+  const dlugosc = await dlugoscSzablonu(supabase, userId, templateId);
+  if (dlugosc === null) return { ok: false, message: BLAD_ZAPISU };
 
   if (sesja) {
     const wpisane = await sesjeZWpisanymi(supabase, userId, [sesja.id]);
@@ -165,7 +167,7 @@ export async function markMissed(target: SportTarget, reason: SkipReason | null)
       type: "gym",
       title: szablon.name,
       start_local: start,
-      end_local: plusMinuty(start, 90),
+      end_local: plusMinuty(start, dlugosc),
       template_id: templateId,
       template_date: dzien,
       ...niezrobiony,
@@ -208,7 +210,7 @@ export async function moveSession(
 
   let godzinaStartu = sesja?.start_local.slice(11, 16);
   let dlugosc = sesja?.end_local ? ileMinut(sesja.start_local, sesja.end_local) : null;
-  // Wystąpienie ma w planie godzinę szablonu i 90 min, choćby otwarty szkic miał inne
+  // Wystąpienie ma w planie godzinę i szacowany czas szablonu, choćby otwarty szkic miał inne
   if ("templateId" in cel.data && (!sesja || sesja.draft)) {
     const { data: szablon, error: bladSzablonu } = await supabase
       .from("workout_templates")
@@ -218,7 +220,8 @@ export async function moveSession(
       .maybeSingle();
     if (bladSzablonu) return { ok: false, message: BLAD_ZAPISU };
     godzinaStartu = szablon?.start_time.slice(0, 5);
-    dlugosc = 90;
+    dlugosc = await dlugoscSzablonu(supabase, userId, cel.data.templateId);
+    if (dlugosc === null) return { ok: false, message: BLAD_ZAPISU };
   }
   if (!godzinaStartu) return { ok: false, message: BRAK_TRENINGU };
 

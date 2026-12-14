@@ -86,7 +86,7 @@ export function PlanDialog({
   const dlugoscSzablonu = (id: string | null) => estimateMinutes(templates.find((t) => t.id === id)?.items ?? []);
 
   const [rodzaj, setRodzaj] = useState(item?.kind ?? prefill.kind);
-  const [szablon, setSzablon] = useState<string | null>(prefill.templateId ?? (item ? item.templateId : (templates[0]?.id ?? null)));
+  const [szablon, setSzablon] = useState<string | null>(prefill.templateId !== undefined ? prefill.templateId : item ? item.templateId : (templates[0]?.id ?? null));
   const [rodzajBiegu, setRodzajBiegu] = useState<RunKind>(item?.runKind ?? "easy");
   const [dystans, setDystans] = useState(item?.kind === "run" ? (item.distanceKm === null ? "" : String(item.distanceKm).replace(".", ",")) : "8");
   const [tempo, setTempo] = useState(item?.distanceKm && item.endLocal !== null ? formatPace((item.durationMin * 60) / item.distanceKm) : "5:45");
@@ -263,6 +263,7 @@ export function PlanDialog({
     ...(start !== null && { od: hhmm(start) }),
     ...(terminOk && { do: hhmm((start + dlugosc) % 1440) }),
     ...(!wKalendarzu && { blok: "0" }),
+    szablon: szablon ?? "pusty",
     ...(item && { trening: item.key }),
   }).toString();
 

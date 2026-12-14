@@ -576,7 +576,7 @@ describe("saveTemplate", () => {
           type: "gym",
           title: "Push",
           start_local: "2026-11-16T17:00:00",
-          end_local: "2026-11-16T18:30:00",
+          end_local: "2026-11-16T18:00:00",
           template_id: SZABLON,
           template_date: "2026-11-16",
           skipped_at: "2026-11-18T10:00:00.000Z",
@@ -926,7 +926,7 @@ describe("moveSession na wystąpieniu (przez prawdziwe planGymSession)", () => {
       expect.objectContaining({
         title: "Push",
         start_local: "2026-11-20T17:00:00",
-        end_local: "2026-11-20T18:30:00",
+        end_local: "2026-11-20T18:00:00",
         template_id: SZABLON,
         template_date: "2026-11-16",
         draft: false,
@@ -939,7 +939,8 @@ describe("moveSession na wystąpieniu (przez prawdziwe planGymSession)", () => {
   it("gdy serie nowego planu się nie zapiszą, świeżo utworzona sesja znika", async () => {
     const kasowanie = fakeTable();
     tables.sport_sessions = [brak(), fakeTable({ single: { id: SESJA } }), kasowanie];
-    tables.workout_template_items = fakeTable({ error: { message: "x" } });
+    // Długość wczytana, dopiero odczyt serii pada
+    tables.workout_template_items = [fakeTable({ data: [] }), fakeTable({ error: { message: "x" } })];
     expect(await moveSession(cel, "2026-11-20")).toMatchObject({ ok: false });
     expect(kasowanie.delete).toHaveBeenCalled();
     expect(kasowanie.eq).toHaveBeenCalledWith("id", SESJA);

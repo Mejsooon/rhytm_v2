@@ -13,6 +13,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { deleteExercise, saveExercise, setExerciseHidden } from "./exercise-actions";
 
 const ID = "d1000000-0000-4000-8000-000000000001";
+const POZ = "f1000000-0000-4000-8000-000000000001";
 const nowe = { name: "Rozciąganie bioder", group: "Nogi", equipment: "", kind: "dur" } as const;
 
 type Fake = ReturnType<typeof fakeTable>;
@@ -67,10 +68,39 @@ describe("saveExercise", () => {
   });
 
   it("zmiana pomiaru czyści niedokończone serie i podmienia cel w szablonach", async () => {
-    expect(await saveExercise({ ...nowe, id: ID })).toEqual({ ok: true, id: ID });
+    tables.workout_template_items = fakeTable({ data: [{ id: POZ, reps_text: "8–12" }] });
+    const kolejnosc: string[] = [];
+    for (const t of ["exercises", "workout_template_items"]) tables[t].update.mockImplementation(() => (kolejnosc.push(t), tables[t]));
+    // Dawne cele wracają do „Cofnij”, a ćwiczenie zapisuje się na końcu
+    expect(await saveExercise({ ...nowe, id: ID })).toEqual({ ok: true, id: ID, targets: [{ id: POZ, repsText: "8–12" }] });
+    expect(kolejnosc).toEqual(["workout_template_items", "exercises"]);
     expect(tables.gym_sets.update).toHaveBeenCalledWith({ weight_kg: null, reps: null, duration_s: null, distance_km: null });
     expect(tables.gym_sets.eq).toHaveBeenCalledWith("done", false);
     expect(tables.workout_template_items.update).toHaveBeenCalledWith({ reps_text: "45 s" });
+  });
+
+  it("gdy ćwiczenie się nie zapisze, szablony odzyskują cele, a ponowny zapis robi całość", async () => {
+    tables.workout_template_items = fakeTable({ data: [{ id: POZ, reps_text: "8–12" }] });
+    let pada = true;
+    tables.exercises.update = vi.fn(() => fakeTable({ error: pada ? { code: "x" } : null }));
+    expect(await saveExercise({ ...nowe, id: ID })).toMatchObject({ ok: false });
+    expect(tables.workout_template_items.update.mock.calls).toEqual([[{ reps_text: "45 s" }], [{ reps_text: "8–12" }]]);
+    pada = false;
+    expect(await saveExercise({ ...nowe, id: ID })).toMatchObject({ ok: true, targets: [{ id: POZ, repsText: "8–12" }] });
+  });
+
+  it("Cofnij zmiany pomiaru oddaje cele, także gdy po zmianie ćwiczenie stało się gotowe", async () => {
+    tables.exercises = fakeTable({ data: [], single: { name: "Deska", kind: "dur", bodyweight: false } });
+    tables.workout_template_items = fakeTable({ data: [{ id: POZ, reps_text: "45 s" }] });
+    expect(await saveExercise({ ...nowe, id: ID, name: "Deska", kind: "wr", targets: [{ id: POZ, repsText: "8–12" }] })).toMatchObject({ ok: true });
+    expect(tables.workout_template_items.update).toHaveBeenCalledWith({ reps_text: "8–12" });
+    expect(tables.exercises.update).toHaveBeenCalledWith(expect.objectContaining({ name: "Deska", kind: "wr" }));
+  });
+
+  it("własne ćwiczenie o nazwie z biblioteki, ale z innym pomiarem, ma pełną edycję", async () => {
+    tables.exercises = fakeTable({ data: [], single: { name: "Deska", kind: null, bodyweight: false } });
+    expect(await saveExercise({ ...nowe, id: ID, name: "Deska", group: "Brzuch", kind: "wr" })).toEqual({ ok: true, id: ID });
+    expect(tables.exercises.update).toHaveBeenCalledWith(expect.objectContaining({ muscle_group: "Brzuch" }));
   });
 });
 
@@ -95,7 +125,7 @@ describe("ukrywanie i usuwanie", () => {
     expect(await deleteExercise(ID)).toEqual({ ok: true });
     expect(tables.exercises.delete).toHaveBeenCalledTimes(1);
 
-    tables.exercises = fakeTable({ single: { name: "Deska" } });
+    tables.exercises = fakeTable({ single: { name: "Deska", kind: "dur", bodyweight: false } });
     expect(await deleteExercise(ID)).toMatchObject({ ok: false });
     expect(tables.exercises.delete).not.toHaveBeenCalled();
   });

@@ -246,8 +246,12 @@ describe("zapis i wyjście", () => {
     await userEvent.click(o.getByRole("switch", { name: "Zaktualizuj szablon Push" }));
     await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
     // Odświeżone dane mówią już, że trening jest zrobiony, a okno zostaje
-    rerender(<GymView data={{ ...d, session: { ...d.session, draft: false, completed: true } }} />);
+    rerender(<GymView data={{ ...d, session: { ...d.session, draft: false, completed: true, kcal: 999 } }} />);
     expect(await o.findByRole("alert")).toHaveTextContent("Trening jest zapisany");
+    // Zapisane kcal zostają, dopóki nie zmieni się czas albo trudność
+    expect(o.getByText("≈ 999")).toBeInTheDocument();
+    await userEvent.click(o.getByRole("radio", { name: "9" }));
+    expect(o.getByText("≈ 390")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Anuluj", hidden: true })).toBeNull();
     await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
     await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalledTimes(2));

@@ -15,8 +15,8 @@ import type { Dane } from "./overview-model";
 import { SportIcon, sportColor } from "./sport-icon";
 import { dataKrotko, DNI, liczba, type ExtendableRun, type weekModel } from "./week-model";
 
-// Wartości startowe okna planu: nowy trening danego rodzaju albo `item` do zmiany
-export type PlanPrefill = { kind: "gym" | "run" | "other"; date?: IsoDate; start?: string; end?: string; templateId?: string; showInCalendar?: boolean; item?: SportItem };
+// Wartości startowe okna planu: nowy trening danego rodzaju albo `item` do zmiany; templateId null = „Pusty”
+export type PlanPrefill = { kind: "gym" | "run" | "other"; date?: IsoDate; start?: string; end?: string; templateId?: string | null; showInCalendar?: boolean; item?: SportItem };
 
 export type WeekActions = {
   onMissed: (item: SportItem) => void;

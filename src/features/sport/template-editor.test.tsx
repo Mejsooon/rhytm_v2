@@ -104,8 +104,8 @@ describe("TemplateEditor", () => {
   });
 
   it("otwarty z okna planu wraca do niego z nowym szablonem", async () => {
-    render(<TemplateEditor data={dane(true)} plan="plan=2026-11-20&od=18%3A00" />);
-    expect(screen.getByRole("link", { name: "Anuluj" })).toHaveAttribute("href", "/sport?plan=2026-11-20&od=18%3A00");
+    render(<TemplateEditor data={dane(true)} plan="plan=2026-11-20&od=18%3A00&szablon=pusty" />);
+    expect(screen.getByRole("link", { name: "Anuluj" })).toHaveAttribute("href", "/sport?plan=2026-11-20&od=18%3A00&szablon=pusty");
     await userEvent.type(screen.getByRole("textbox", { name: "Nazwa szablonu" }), "Nogi");
     await userEvent.type(szukaj(), "wykro{Enter}");
     await userEvent.click(zapisz());

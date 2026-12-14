@@ -820,7 +820,7 @@ async function zapiszNiezrobione(
   dzis: IsoDate,
 ): Promise<boolean> {
   // shortcut: PostgREST oddaje do 1000 wierszy, czyli ok. 3 lata codziennego szablonu; potem czytać stronami
-  const [pominieciaRes, sesjeRes] = await Promise.all([
+  const [pominieciaRes, sesjeRes, pozycjeRes] = await Promise.all([
     supabase
       .from("template_skips")
       .select("*")
@@ -835,8 +835,9 @@ async function zapiszNiezrobione(
       .eq("template_id", szablon.id)
       .gte("template_date", szablon.plan_since)
       .lt("template_date", dzis),
+    supabase.from("workout_template_items").select("template_id, sets_count, rest_s").eq("user_id", userId).eq("template_id", szablon.id),
   ]);
-  if (pominieciaRes.error || sesjeRes.error) return false;
+  if (pominieciaRes.error || sesjeRes.error || pozycjeRes.error) return false;
   const sesje = (sesjeRes.data ?? []) as SessionRow[];
 
   // Szkic z wpisanymi seriami zostaje i trzyma swój dzień; pusty ustępuje niezrobionemu
@@ -844,6 +845,7 @@ async function zapiszNiezrobione(
   if (!wpisane) return false;
   const niezrobione = templateOccurrences(
     [szablon],
+    pozycjeRes.data ?? [],
     (pominieciaRes.data ?? []) as SkipRow[],
     sesje.filter((s) => !s.draft || wpisane.has(s.id)).map((s) => ({ ...s, draft: false })),
     szablon.plan_since,
