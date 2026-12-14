@@ -152,7 +152,7 @@ describe("AccountDialog", () => {
 describe("CategoryDialog", () => {
   it("nowa: pierwszy wolny kolor, limit w pełnych złotych, powtórzona nazwa to błąd", async () => {
     const { user } = otworzKategorie();
-    expect(screen.getByRole("radio", { name: "Kolor morski" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Kolor malinowy" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Kolor zielony (już używany)" })).not.toBeChecked();
     await user.type(nazwa(), "TRANSPORT{Enter}");
     expect(screen.getByRole("alert")).toHaveTextContent("Taka kategoria już jest.");
@@ -163,7 +163,7 @@ describe("CategoryDialog", () => {
     expect(akcje.saveCategory).not.toHaveBeenCalled();
     await user.clear(limit());
     await user.type(limit(), "120,60{Enter}");
-    expect(akcje.saveCategory).toHaveBeenCalledWith({ id: undefined, name: "Zwierzęta", color: "#0e7490", limit: 12100 });
+    expect(akcje.saveCategory).toHaveBeenCalledWith({ id: undefined, name: "Zwierzęta", color: "#be185d", limit: 12100 });
     expect(komunikat()).toBe("Dodano kategorię „Zwierzęta”");
     await cofnij();
     expect(akcje.undoCategory).toHaveBeenCalledWith(UNDO);
@@ -249,6 +249,25 @@ describe("CategoryDialog", () => {
     // Cofnięta kategoria znika z danych: wraca domyślna
     rerender(okno(moneyData()));
     expect(screen.getByRole("radio", { name: "Jedzenie i zakupy" })).toBeChecked();
+  });
+
+  it("Podróże: bez limitu, usuwania i zmiany nazwy; nie można do nich przenieść innej kategorii", async () => {
+    const kategoria = (id: string) => moneyData().categories.find((c) => c.id === id);
+    // Limit z czasów, gdy była to zwykła kategoria, nie wraca przy zmianie koloru
+    const limits = [{ categoryId: "trip", month: "2026-10", amount: 50000 }];
+    const { user } = otworzKategorie({ data: moneyData("2026-11", { limits }), category: kategoria("trip") });
+    expect(nazwa()).toBeDisabled();
+    expect(screen.queryByRole("textbox", { name: /Limit/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Usuń" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(akcje.saveCategory).toHaveBeenCalledWith({ id: "trip", name: "Podróże", color: "#0e7490", limit: null });
+  });
+
+  it("przy usuwaniu kategorii „Podróże” nie są celem", async () => {
+    const { user } = otworzKategorie({ category: moneyData().categories.find((c) => c.id === "fun") });
+    await user.click(screen.getByRole("button", { name: "Usuń" }));
+    expect(screen.getByRole("radio", { name: "Inne" })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: "Podróże" })).toBeNull();
   });
 });
 

@@ -2,7 +2,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { todayIso } from "@/components/controls/calendar-math";
+import { addDays } from "@/features/calendar/view-range";
 import { monthBounds } from "@/features/today/model";
+import { bookingMoney, bookingName, type TripBooking, type TripPayment } from "@/features/travel/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { SYMBOLE, toGrosze, type Account, type Category, type MoneyData, type Tx } from "./model";
@@ -46,7 +48,77 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
     }
   };
 
-  const [ustawienia, konta, saldaDzis, saldaKoniec, kategorie, limity, miesiace, uzycie, transakcje] = await Promise.all([
+  // Wyjazdy liczone w Pieniądzach z sumą zapłat i ich nieopłacone rezerwacje z terminem w 30 dni
+  const wczytajWyjazdy = async (): Promise<Pick<MoneyData, "trips" | "due">> => {
+    const wyjazdy = await stronami((pierwszy, ostatni) =>
+      supabase
+        .from("trips")
+        .select("id, title, start_date, end_date, budget, people")
+        .eq("user_id", userId)
+        .eq("in_money", true)
+        .is("deleted_at", null)
+        .order("start_date", { ascending: true })
+        .order("id", { ascending: true })
+        .range(pierwszy, ostatni),
+    );
+    if (wyjazdy.length === 0) return { trips: [], due: [] };
+    const [rezerwacje, zaplacone] = await Promise.all([
+      stronami((pierwszy, ostatni) =>
+        supabase
+          .from("trip_bookings")
+          .select("id, trip_id, title, price, per, due_date")
+          .eq("user_id", userId)
+          .is("deleted_at", null)
+          .gte("due_date", today)
+          .lte("due_date", addDays(today, 30))
+          .order("due_date", { ascending: true })
+          .order("id", { ascending: true })
+          .range(pierwszy, ostatni),
+      ),
+      stronami((pierwszy, ostatni) =>
+        supabase
+          .from("money_transactions")
+          .select("id, trip_id, booking_id, amount, date, account_id, description, created_at")
+          .eq("user_id", userId)
+          .eq("kind", "expense")
+          .eq("outside", false)
+          .is("deleted_at", null)
+          .not("trip_id", "is", null)
+          .order("id", { ascending: true })
+          .range(pierwszy, ostatni),
+      ),
+    ]);
+    const wplaty = zaplacone.map((p): TripPayment & { tripId: string | null } => ({
+      id: p.id,
+      tripId: p.trip_id,
+      bookingId: p.booking_id,
+      amount: toGrosze(p.amount),
+      date: p.date,
+      accountId: p.account_id,
+      description: p.description,
+      createdAt: p.created_at,
+    }));
+    return {
+      trips: wyjazdy.map((w) => ({
+        id: w.id,
+        title: w.title,
+        start: w.start_date,
+        end: w.end_date,
+        budget: toGrosze(w.budget),
+        paid: wplaty.filter((p) => p.tripId === w.id).reduce((a, p) => a + p.amount, 0),
+      })),
+      due: rezerwacje.flatMap((r) => {
+        const wyjazd = wyjazdy.find((w) => w.id === r.trip_id);
+        if (!wyjazd || r.due_date === null) return [];
+        // bookingMoney czyta z rezerwacji tylko te pola
+        const { left, paidIn } = bookingMoney({ id: r.id, price: toGrosze(r.price), per: r.per } as TripBooking, wyjazd.people, wplaty);
+        if (left === 0) return [];
+        return [{ id: r.id, tripId: wyjazd.id, tripTitle: wyjazd.title, name: `${bookingName(r.title)}${paidIn > 0 ? ", reszta" : ""}`, date: r.due_date, amount: left }];
+      }),
+    };
+  };
+
+  const [ustawienia, konta, saldaDzis, saldaKoniec, kategorie, limity, miesiace, uzycie, transakcje, wyjazdy] = await Promise.all([
     supabase.from("money_settings").select("default_account_id").eq("user_id", userId).maybeSingle(),
     supabase
       .from("money_accounts")
@@ -85,8 +157,9 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
     stronami((pierwszy, ostatni) =>
       supabase
         .from("money_transactions")
-        .select("id, kind, date, description, amount, category_id, income_other, account_id, to_account_id, renewal_date, import_id, created_at")
+        .select("id, kind, date, description, amount, category_id, income_other, account_id, to_account_id, trip_id, booking_id, renewal_date, import_id, created_at")
         .eq("user_id", userId)
+        .eq("outside", false)
         .is("deleted_at", null)
         .gte("date", from)
         .lte("date", to)
@@ -95,6 +168,7 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
         .order("id", { ascending: true })
         .range(pierwszy, ostatni),
     ),
+    wczytajWyjazdy(),
   ]);
   for (const wynik of [ustawienia, konta, saldaDzis, saldaKoniec, kategorie, uzycie]) {
     if (wynik?.error) throw new Error(wynik.error.message);
@@ -154,10 +228,13 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
       incomeOther: t.income_other,
       accountId: t.account_id,
       toAccountId: t.to_account_id,
+      tripId: t.trip_id,
+      bookingId: t.booking_id,
       renewal: t.renewal_date !== null,
       imported: t.import_id !== null,
       createdAt: t.created_at,
     })),
+    ...wyjazdy,
     subs,
   };
 }

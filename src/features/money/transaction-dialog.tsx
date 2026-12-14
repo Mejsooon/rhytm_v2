@@ -55,9 +55,13 @@ export function TransactionDialog({
   const pierwszyNastepnego = addDays(monthBounds(biezacy).to, 1);
 
   const [rodzaj, setRodzaj] = useState<Rodzaj>(edit && edit.kind !== "correction" ? edit.kind : "expense");
-  const [kwota, setKwota] = useState(edit ? (edit.amount / 100).toFixed(2).replace(".", ",") : "");
+  // Zwrot z wyjazdu to ujemny wydatek: okno pokazuje kwotę bez znaku, a zapis oddaje minus
+  const zwrot = edit?.kind === "expense" && edit.amount < 0;
+  // Płatność rezerwacji i zwrot zostają w swoim wyjeździe: bez zmiany rodzaju, kategorii i wyjazdu
+  const zRezerwacji = zwrot || (edit !== undefined && edit.bookingId !== null);
+  const [kwota, setKwota] = useState(edit ? (Math.abs(edit.amount) / 100).toFixed(2).replace(".", ",") : "");
   const [opis, setOpis] = useState(edit?.description ?? "");
-  const domyslna = edit?.categoryId ?? categoryId ?? data.categories.find((c) => c.system !== "fixed")?.id ?? null;
+  const domyslna = edit?.categoryId ?? categoryId ?? data.categories.find((c) => c.system !== "fixed" && c.system !== "trip")?.id ?? null;
   const [kategoriaId, setKategoriaId] = useState(domyslna);
   // Okno „+ Nowa” nad tym oknem i dodana w nim kategoria, zanim ekran się odświeży
   const [noweOkno, setNoweOkno] = useState(false);
@@ -66,6 +70,13 @@ export function TransactionDialog({
   const kategorie = data.categories.flatMap((c) => (dodana && c.system === "other" ? [dodana, c] : [c]));
   // Wybrana kategoria zniknęła („Cofnij” po „+ Nowa”): wraca domyślna
   if (kategoriaId !== domyslna && !kategorie.some((c) => c.id === kategoriaId)) setKategoriaId(domyslna);
+  const podrozeId = data.categories.find((c) => c.system === "trip")?.id;
+  const podroz = rodzaj === "expense" && kategoriaId !== null && kategoriaId === podrozeId;
+  // Nadchodzące i trwające od najbliższego, potem minione z ostatniego roku od najnowszego; edytowany wpis zachowuje swój
+  const przyszle = data.trips.filter((w) => w.end >= data.today);
+  const wyjazdy = [...przyszle, ...data.trips.filter((w) => w.end < data.today && (w.end >= addDays(data.today, -365) || w.id === edit?.tripId)).reverse()];
+  const [wyjazdId, setWyjazdId] = useState(edit && edit.categoryId === podrozeId ? edit.tripId : (przyszle[0]?.id ?? null));
+  const wyjazd = wyjazdy.find((w) => w.id === wyjazdId);
   const [inny, setInny] = useState(edit?.incomeOther ?? false);
   const [kontoId, setKontoId] = useState(edit?.accountId ?? data.defaultAccountId);
   const [wybraneNa, setWybraneNa] = useState(edit?.toAccountId ?? null);
@@ -82,6 +93,7 @@ export function TransactionDialog({
   const stala = rodzaj === "sub";
   const wpisana = parseAmount(kwota);
   const gr = wpisana !== null && wpisana > 0 ? wpisana : null;
+  const zeZnakiem = (gr ?? 0) * (zwrot ? -1 : 1);
   const bezKwoty = proba && gr === null;
   const bezOpisu = proba && !przelew && opis.trim() === "";
 
@@ -99,14 +111,16 @@ export function TransactionDialog({
   const zamkniety = miesiac < biezacy;
   const rok = miesiac.slice(0, 4) === biezacy.slice(0, 4) ? "" : ` ${miesiac.slice(0, 4)}`;
   const kategoria = kategorie.find((c) => c.id === kategoriaId);
-  const przed =
-    data.totals.filter((t) => t.month === miesiac && t.kind === "expense" && t.categoryId === kategoriaId).reduce((a, t) => a + t.total, 0) -
-    (edit?.kind === "expense" && edit.categoryId === kategoriaId && edit.date.startsWith(miesiac) ? edit.amount : 0);
-  const po = przed + (gr ?? 0);
+  // Podróże: zamiast tego budżet całego wyjazdu, niezależnie od miesiąca
+  const przed = podroz
+    ? (wyjazd?.paid ?? 0) - (edit && wyjazd && edit.tripId === wyjazd.id ? edit.amount : 0)
+    : data.totals.filter((t) => t.month === miesiac && t.kind === "expense" && t.categoryId === kategoriaId).reduce((a, t) => a + t.total, 0) -
+      (edit?.kind === "expense" && edit.categoryId === kategoriaId && edit.date.startsWith(miesiac) ? edit.amount : 0);
+  const po = przed + zeZnakiem;
   const budzet = rodzaj === "expense" && kategoria ? categoryLimit(data, kategoria, miesiac, po) : null;
   // Automatyczny limit zamkniętego miesiąca to same wydatki, więc nic nie mówi
-  const limit = budzet === null || (budzet.auto && zamkniety) ? null : budzet.limit;
-  const doLimitu = (v: number) => Math.min(100, (v / (limit ?? 1)) * 100);
+  const limit = podroz ? (wyjazd?.budget ?? null) : budzet === null || (budzet.auto && zamkniety) ? null : budzet.limit;
+  const doLimitu = (v: number) => Math.max(0, Math.min(100, (v / (limit ?? 1)) * 100));
 
   // Stałe koszty miesięcznie po dodaniu subskrypcji
   const stale = subsTotals(data.subs.subs).monthly;
@@ -166,7 +180,7 @@ export function TransactionDialog({
 
     const wpis: TxInput = {
       kind: rodzaj,
-      amount: gr,
+      amount: zeZnakiem,
       date: dzien,
       // Okno nie pokazuje opisu przelewu, więc wpisany wcześniej w innym rodzaju się nie zapisuje
       description: przelew ? (edit?.description ?? "") : nazwa,
@@ -174,6 +188,7 @@ export function TransactionDialog({
       incomeOther: rodzaj === "income" && inny,
       accountId: kontoId,
       toAccountId: przelew ? naId : null,
+      tripId: podroz ? wyjazdId : null,
     };
     const gdzie = miesiac === data.month ? "" : ` · zapisano ${wMiesiacu(miesiac)}${rok}`;
     const opisPrzelewu = `Przelew ${zl(gr)} · ${konto?.name} → ${naKonto?.name}${gdzie}`;
@@ -253,7 +268,7 @@ export function TransactionDialog({
         </Button>
       }
     >
-      {!(edit && przelew) && (
+      {!(edit && przelew) && !zRezerwacji && (
         <ToggleGroup
           type="single"
           variant="outline"
@@ -274,8 +289,8 @@ export function TransactionDialog({
         <span className={ETYKIETA}>{stala ? "Cena za cykl" : "Kwota"}</span>
         <span className="flex h-[52px] items-center gap-2 rounded-[12px] border border-black/10 bg-white px-3.5 focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)] has-aria-invalid:border-[#d92d20] has-aria-invalid:shadow-[0_0_0_3px_rgba(217,45,32,.12)]">
           {!przelew && (
-            <span aria-hidden="true" className={cn("w-3.5 text-[22px] font-semibold", rodzaj === "income" ? "text-[#15803d]" : "text-[#18181b]")}>
-              {rodzaj === "income" ? "+" : "−"}
+            <span aria-hidden="true" className={cn("w-3.5 text-[22px] font-semibold", rodzaj === "income" || zwrot ? "text-[#15803d]" : "text-[#18181b]")}>
+              {rodzaj === "income" || zwrot ? "+" : "−"}
             </span>
           )}
           <Input
@@ -338,7 +353,7 @@ export function TransactionDialog({
               className="contents"
             >
               {(rodzaj === "expense"
-                ? kategorie
+                ? kategorie.filter((c) => !zRezerwacji || c.id === edit?.categoryId)
                 : [
                     { id: "przychod", name: "Przychód", color: "#15803d" },
                     { id: "inne", name: "Inne", color: "#71717a" },
@@ -350,12 +365,35 @@ export function TransactionDialog({
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            {rodzaj === "expense" && (
+            {rodzaj === "expense" && !zRezerwacji && (
               <Button type="button" variant="outline" className={cn(CHIP_OKNA, "border-dashed text-[#52525b]")} onClick={() => setNoweOkno(true)}>
                 + Nowa
               </Button>
             )}
           </div>
+        </div>
+      )}
+
+      {podroz && (wyjazdy.length > 0 || zRezerwacji) && (
+        <div className={cn(FLD, "flex-none")}>
+          <span className={ETYKIETA}>Wyjazd</span>
+          <ToggleGroup
+            type="single"
+            aria-label="Wyjazd"
+            value={wyjazd?.id ?? "brak"}
+            onValueChange={(v) => v && setWyjazdId(v === "brak" ? null : v)}
+            spacing={1.5}
+            className="w-full flex-wrap"
+          >
+            {[...wyjazdy, { id: "brak", title: "bez wyjazdu" }]
+              .filter((w) => !zRezerwacji || w.id === (wyjazd?.id ?? "brak"))
+              .map((w) => (
+                <ToggleGroupItem key={w.id} value={w.id} className={cn(CHIP_OKNA, "max-w-full")}>
+                  <span className="truncate">{w.title}</span>
+                </ToggleGroupItem>
+              ))}
+          </ToggleGroup>
+          {zRezerwacji && <span className={UWAGA}>{zwrot ? "Zwrot zostaje" : "Płatność rezerwacji zostaje"} w swoim wyjeździe.</span>}
         </div>
       )}
 
@@ -458,8 +496,8 @@ export function TransactionDialog({
         <div role="group" aria-label={stala ? "Stałe koszty po dodaniu" : "Budżet po zapisie"} className={PODGLAD}>
           <div className="flex items-baseline justify-between gap-3 text-[13px] leading-[18px]">
             <span className="min-w-0 truncate">
-              {stala ? "Stałe koszty:" : zamkniety ? `Budżet, ${nazwaMiesiaca(miesiac)}${rok}: ` : "Budżet: "}
-              {!stala && <b>{kategoria?.name}</b>}
+              {stala ? "Stałe koszty:" : podroz ? "Budżet wyjazdu: " : zamkniety ? `Budżet, ${nazwaMiesiaca(miesiac)}${rok}: ` : "Budżet: "}
+              {!stala && <b>{podroz ? wyjazd?.title : kategoria?.name}</b>}
             </span>
             <span className="flex-none font-mono tabular-nums">
               <b className={cn(!stala && limit !== null && po > limit && "text-[#b42318]")}>{stala ? zl(stale + doStalych) : zl(po, 0)}</b>{" "}
@@ -469,11 +507,11 @@ export function TransactionDialog({
           <div aria-hidden="true" className="flex h-2 overflow-hidden rounded-full bg-black/[.06]">
             <i
               className={cn(PASEK, "rounded-full", stala ? "bg-[#a16207]" : limit !== null && po > limit ? "bg-[#d1453b]" : "bg-[#3f7350]")}
-              style={{ width: `${stala ? udzialStalych : doLimitu(przed)}%` }}
+              style={{ width: `${stala ? udzialStalych : doLimitu(Math.min(przed, po))}%` }}
             />
             <i
               className={cn(PASEK, "rounded-r-full bg-[repeating-linear-gradient(45deg,#3f7350_0_3px,#93bb9e_3px_6px)]")}
-              style={{ width: `${stala ? (doStalych > 0 ? 100 - udzialStalych : 0) : doLimitu(po) - doLimitu(przed)}%` }}
+              style={{ width: `${stala ? (doStalych > 0 ? 100 - udzialStalych : 0) : Math.max(0, doLimitu(po) - doLimitu(przed))}%` }}
             />
           </div>
           <span className={UWAGA}>
@@ -483,9 +521,13 @@ export function TransactionDialog({
                 : "Wpisz kwotę, żeby zobaczyć wpływ na budżet."
               : stala
                 ? `Teraz ${zl(stale)} miesięcznie, po dodaniu +${zl(doStalych)}. Przypomnienie dzień wcześniej.`
-                : limit !== null && po > limit
-                  ? `${zamkniety ? "Limit przekroczony o" : "Przekroczysz limit o"} ${zl(po - limit)}.`
-                  : `Zostanie ${zl((limit ?? 0) - po)} ${zamkniety ? "poniżej limitu" : "do końca miesiąca"}.`}
+                : podroz
+                  ? po > (limit ?? 0)
+                    ? `Ponad budżet wyjazdu o ${zl(po - (limit ?? 0))}.`
+                    : `W budżecie wyjazdu zostanie ${zl((limit ?? 0) - po)}. Bez wpływu na limity miesiąca.`
+                  : limit !== null && po > limit
+                    ? `${zamkniety ? "Limit przekroczony o" : "Przekroczysz limit o"} ${zl(po - limit)}.`
+                    : `Zostanie ${zl((limit ?? 0) - po)} ${zamkniety ? "poniżej limitu" : "do końca miesiąca"}.`}
           </span>
         </div>
       )}

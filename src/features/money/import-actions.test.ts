@@ -130,6 +130,12 @@ describe("importStatement", () => {
 });
 
 describe("loadKnown", () => {
+  it("płatności wyjazdów „poza Pieniędzmi” zna tylko, gdy przyszły z wyciągu", async () => {
+    tabele.money_transactions = fakeTable({ pages: [[]] });
+    await loadKnown("2026-11-01", "2026-11-17");
+    expect(tabele.money_transactions.or).toHaveBeenCalledWith("outside.eq.false,import_key.not.is.null");
+  });
+
   it("czyta stronami: zakres z zapasem 3 dni, dane z banku z tego zakresu i ostatnie kategorie", async () => {
     const strona = Array.from({ length: 1000 }, (_, i) => wBazie({ date: "2026-12-01", description: `Późniejsza ${i}`, category_id: null, kind: "income" }));
     tabele.money_transactions = fakeTable({

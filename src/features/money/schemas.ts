@@ -12,18 +12,21 @@ const MAKS = 999_999_999;
 
 // Górną granicę „dziś” (strefa profilu) sprawdza akcja
 export const ZLA_DATA = "Data od 01.01.2000 do dziś.";
+export const ZLA_KWOTA = "Wpisz kwotę większą od zera, np. 24,50.";
 const data = isoDateSchema.refine((d) => d >= "2000-01-01", ZLA_DATA);
 
 export const txInputSchema = z
   .object({
     kind: z.enum(["expense", "income", "transfer"]),
-    amount: z.number().int().min(1, "Wpisz kwotę większą od zera, np. 24,50.").max(MAKS, "Za duża kwota."),
+    // Ujemna tylko przy zwrocie z wyjazdu; że edytowany wpis nim jest, sprawdza akcja
+    amount: z.number().int().min(-MAKS, "Za duża kwota.").max(MAKS, "Za duża kwota.").refine((a) => a !== 0, ZLA_KWOTA),
     date: data,
     description: z.string().trim().max(200, "Opis może mieć maksymalnie 200 znaków."),
     categoryId: idSchema.nullable(),
     incomeOther: z.boolean(),
     accountId: idSchema,
     toAccountId: idSchema.nullable(),
+    tripId: idSchema.nullable(),
   })
   .superRefine((t, ctx) => {
     if (t.kind !== "transfer" && t.description === "") {
@@ -40,6 +43,7 @@ export const txInputSchema = z
     categoryId: t.kind === "expense" ? t.categoryId : null,
     incomeOther: t.kind === "income" && t.incomeOther,
     toAccountId: t.kind === "transfer" ? t.toAccountId : null,
+    tripId: t.kind === "expense" ? t.tripId : null,
   }));
 
 export const limitSchema = z.number().int().min(1000, "Podaj kwotę od 10 zł.").max(MAKS, "Za duża kwota.").nullable();

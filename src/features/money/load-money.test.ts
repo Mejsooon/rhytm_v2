@@ -24,6 +24,8 @@ const wBazie = (id: string, o = {}) => ({
   income_other: false,
   account_id: "karta",
   to_account_id: null,
+  trip_id: null,
+  booking_id: null,
   renewal_date: null,
   import_id: null,
   created_at: "2026-11-05T10:00:00+00:00",
@@ -58,6 +60,8 @@ beforeEach(() => {
     money_categories: fakeTable({ data: [{ id: "food", name: "Jedzenie", color: "#3f7350", system_key: null }] }),
     money_limits: fakeTable({ data: [{ category_id: "food", month: "2026-10-01", amount: 950.5 }] }),
     money_transactions: fakeTable({ pages: [[wBazie("t1", { renewal_date: "2026-11-05", import_id: "i1" })]] }),
+    trips: fakeTable({ data: [] }),
+    trip_bookings: fakeTable({ data: [] }),
   };
 });
 afterEach(() => vi.useRealTimers());
@@ -86,12 +90,15 @@ describe("loadMoney", () => {
       txs: [
         {
           id: "t1", kind: "expense", date: "2026-11-05", description: "Lidl", amount: 1999, categoryId: "food", incomeOther: false,
-          accountId: "karta", toAccountId: null, renewal: true, imported: true, createdAt: "2026-11-05T10:00:00+00:00",
+          accountId: "karta", toAccountId: null, tripId: null, bookingId: null, renewal: true, imported: true, createdAt: "2026-11-05T10:00:00+00:00",
         },
       ],
+      trips: [],
+      due: [],
       subs: SUBS,
     });
     expect(tabele.money_transactions.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(tabele.money_transactions.eq).toHaveBeenCalledWith("outside", false);
     expect(tabele.money_categories.is).toHaveBeenCalledWith("deleted_at", null);
     expect(syncRenewals).toHaveBeenCalledWith(expect.anything(), "u1", "2026-11-17", SUBS);
   });
@@ -156,5 +163,28 @@ describe("loadMoney", () => {
   it("błąd odczytu rzuca, zamiast pokazać zera", async () => {
     tabele.money_limits = fakeTable({ error: { message: "x" } });
     await expect(wczytaj()).rejects.toThrow("x");
+  });
+
+  it("wyjazdy: suma zapłat ze wszystkich miesięcy i reszta do zapłaty za rezerwacje", async () => {
+    tabele.trips = fakeTable({ data: [{ id: "lis", title: "Lizbona", start_date: "2027-02-12", end_date: "2027-02-16", budget: 3000, people: 2 }] });
+    const rezerwacja = { trip_id: "lis", per: "group", due_date: "2026-12-10" };
+    tabele.trip_bookings = fakeTable({
+      data: [
+        { ...rezerwacja, id: "casa", title: "Casa Alfama · 4 noce", price: 920 },
+        { ...rezerwacja, id: "card", title: "Lisboa Card 72 h", price: 100, per: "person" },
+        { ...rezerwacja, id: "lot", title: "Lot", price: 300 },
+        // wyjazd poza Pieniędzmi albo w Koszu
+        { ...rezerwacja, id: "obca", trip_id: "inny", title: "Obca", price: 50 },
+      ],
+    });
+    const wplata = (booking_id: string | null, amount: number) => wBazie("p", { trip_id: "lis", booking_id, amount });
+    tabele.money_transactions = fakeTable({ data: [wplata("casa", 300), wplata("lot", 300), wplata("lot", -100), wplata(null, 39.5)] });
+    const d = await wczytaj();
+    expect(d.trips).toEqual([{ id: "lis", title: "Lizbona", start: "2027-02-12", end: "2027-02-16", budget: 300000, paid: 53950 }]);
+    expect(d.due.map((x) => [x.name, x.tripTitle, x.amount])).toEqual([["Casa Alfama, reszta", "Lizbona", 62000], ["Lisboa Card 72 h", "Lizbona", 20000]]);
+    expect(tabele.trips.eq).toHaveBeenCalledWith("in_money", true);
+    expect(tabele.trips.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(tabele.trip_bookings.gte).toHaveBeenCalledWith("due_date", "2026-11-17");
+    expect(tabele.trip_bookings.lte).toHaveBeenCalledWith("due_date", "2026-12-17");
   });
 });

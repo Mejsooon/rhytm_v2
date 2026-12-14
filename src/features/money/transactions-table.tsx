@@ -2,6 +2,7 @@
 
 // Panel „04 · Transakcje” (CMMoney .lst): zakładki, szukanie, tabela z menu wiersza i suma widocznych.
 import { useRef } from "react";
+import Link from "next/link";
 import { Ellipsis, Search } from "lucide-react";
 import { toast } from "sonner";
 
@@ -52,7 +53,7 @@ export function TransactionsTable({
   const zl = (gr: number) => formatZl(gr, data.currency);
   const konto = (id: string | null) => data.accounts.find((a) => a.id === id)?.name ?? "—";
   const opis = (t: Tx) => (t.kind === "transfer" ? `${konto(t.accountId)} → ${konto(t.toAccountId)}` : t.description);
-  // Przelew nie ma znaku, korekta ma własny
+  // Przelew nie ma znaku, korekta ma własny, a zwrot z wyjazdu (ujemny wydatek) wychodzi na plusie
   const kwota = (t: Tx) => (t.kind === "expense" ? -t.amount : t.amount);
 
   const kategoria = data.categories.find((c) => c.id === filter.categoryId);
@@ -85,7 +86,8 @@ export function TransactionsTable({
     const w = await deleteTransactions([t.id]).catch(() => null);
     wToku.current.delete(t.id);
     if (!w?.ok) return void toast.error(w?.message ?? BLAD_ZAPISU);
-    undoToast(`Usunięto „${opis(t)}” (${zl(kwota(t))})`, () => restoreTransactions([t.id]));
+    const doOplacenia = t.bookingId !== null && t.amount > 0 && data.trips.some((x) => x.id === t.tripId);
+    undoToast(`Usunięto „${opis(t)}” (${zl(kwota(t))})${doOplacenia ? " · w wyjeździe znów do opłacenia" : ""}`, () => restoreTransactions([t.id]));
   }
 
   return (
@@ -145,6 +147,7 @@ export function TransactionsTable({
             </thead>
             <tbody>
               {(filter.all ? pasujace : pasujace.slice(0, ILE)).map((t) => {
+                const wyjazd = t.tripId === null ? undefined : data.trips.find((x) => x.id === t.tripId);
                 const jej = data.categories.find((c) => c.id === t.categoryId);
                 const [nazwa, kolor] = {
                   expense: [jej?.name ?? "—", jej?.color ?? "#a1a1aa"],
@@ -170,6 +173,15 @@ export function TransactionsTable({
                             subskrypcja
                           </span>
                         )}
+                        {wyjazd && (
+                          <Link
+                            href={`/podroze/${wyjazd.id}`}
+                            title="Otwórz wyjazd"
+                            className="inline-flex h-5 max-w-[45%] flex-none items-center rounded-[4px] bg-[#e6f4f7] px-1.5 font-mono text-[10.5px] tracking-[.04em] text-[#155e75] no-underline outline-none hover:underline focus-visible:shadow-focus-inset max-[1400px]:h-4 max-[1400px]:max-w-full"
+                          >
+                            <span className="truncate">{wyjazd.title}</span>
+                          </Link>
+                        )}
                       </span>
                     </td>
                     <td className={TD}>
@@ -183,7 +195,7 @@ export function TransactionsTable({
                       className={cn(
                         TD,
                         "pl-0 text-right font-mono text-[12.5px] font-bold",
-                        t.kind === "income" && "text-[#2f5239]",
+                        (t.kind === "income" || (t.kind === "expense" && k > 0)) && "text-[#2f5239]",
                         (t.kind === "transfer" || t.kind === "correction") && "font-medium text-[#71717a]",
                       )}
                     >
@@ -210,9 +222,12 @@ export function TransactionsTable({
                                   Edytuj
                                 </DropdownMenuItem>
                               )}
-                              <DropdownMenuItem className={POZYCJA} onSelect={() => void duplikuj(t)}>
-                                Duplikuj na dziś
-                              </DropdownMenuItem>
+                              {/* Drugi taki sam zwrot mógłby przekroczyć wpłaty */}
+                              {t.amount > 0 && (
+                                <DropdownMenuItem className={POZYCJA} onSelect={() => void duplikuj(t)}>
+                                  Duplikuj na dziś
+                                </DropdownMenuItem>
+                              )}
                               <DropdownMenuSeparator className="-mx-1.5 my-1 bg-[#f0f0f2]" />
                             </>
                           )}

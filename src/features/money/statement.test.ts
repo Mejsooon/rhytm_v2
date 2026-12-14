@@ -248,4 +248,9 @@ describe("odnowienia, przelewy i kategorie", () => {
     expect(kategorie).toEqual(["misc", "trans", "trans", null]);
     expect(matchRows([wiersz("2026-11-10", 777, "Lidl")], znane, "karta")[0].categoryId).toBeNull();
   });
+
+  it("zwrot z wyjazdu (ujemny wydatek) to ten sam wpis co wpływ na wyciągu", () => {
+    const zwrot = znany({ amount: -30000, description: "Casa Alfama, zwrot" });
+    expect(stany([wiersz("2026-11-11", 30000, "BOOKING REFUND"), wiersz("2026-11-11", -30000, "BOOKING")], [zwrot])).toEqual(["similar", "new"]);
+  });
 });

@@ -90,6 +90,8 @@ const transakcje = (month: string): Tx[] =>
       incomeOther: false,
       accountId,
       toAccountId: to ?? null,
+      tripId: null,
+      bookingId: null,
       renewal: kategoria === "fixed",
       imported: false,
       createdAt: `${date}T12:00:00+00:00`,
@@ -154,12 +156,59 @@ export function moneyData(month: "2026-11" | "2026-10" = "2026-11", o: Partial<M
       { id: "fun", name: "Rozrywka", color: "#b45309", system: null },
       { id: "sport", name: "Sport i zdrowie", color: "#c2410c", system: null },
       { id: "uni", name: "Studia", color: "#6366f1", system: null },
+      { id: "trip", name: "Podróże", color: "#0e7490", system: "trip" },
       { id: "misc", name: "Inne", color: "#71717a", system: "other" },
     ],
     limits: LIMITY,
     totals: [...WRZESIEN, ...sumy([...transakcje("2026-10"), ...transakcje("2026-11")])],
     txs: transakcje(month),
+    trips: [],
+    due: [],
     subs: { pageId: "strona", blockId: "blok", hidden: false, fields: POLA, rows: SUBS0, subs: readSubscriptions(POLA, SUBS0, DZIS, STREFA) },
+    ...o,
+  };
+}
+
+// Listopad i październik z wyjazdami z makiety CMMoney (14.12): Lizbona, Tatry i Gdańsk, zapłaty z karty i z oszczędności
+const zaplata = (date: string, description: string, amount: number, accountId: string, tripId: string, bookingId: string | null): Tx => ({
+  id: `${tripId}-${description}`,
+  kind: "expense",
+  date,
+  description,
+  amount,
+  categoryId: "trip",
+  incomeOther: false,
+  accountId,
+  toAccountId: null,
+  tripId,
+  bookingId,
+  renewal: false,
+  imported: false,
+  createdAt: `${date}T13:00:00+00:00`,
+});
+const ZAPLATY: Tx[] = [
+  zaplata("2026-11-16", "Karta SIM", 3900, "karta", "lis", null),
+  zaplata("2026-11-14", "Lot WAW ⇄ LIS · TAP", 138000, "oszczednosci", "lis", "lot"),
+  zaplata("2026-11-14", "Casa Alfama, zaliczka", 30000, "oszczednosci", "lis", "casa"),
+  zaplata("2026-11-14", "Ubezpieczenie podróżne", 5000, "karta", "lis", null),
+  zaplata("2026-10-11", "Gdańsk, jedzenie i wstępy", 24000, "oszczednosci", "gdn", null),
+  zaplata("2026-10-05", "Pociąg i hostel, Gdańsk", 62000, "oszczednosci", "gdn", "hostel"),
+];
+export function tripMoneyData(month: "2026-11" | "2026-10" = "2026-11", o: Partial<MoneyData> = {}): MoneyData {
+  const d = moneyData(month);
+  return {
+    ...d,
+    accounts: d.accounts.map((a) =>
+      a.id === "karta" ? { ...a, balance: month === "2026-11" ? 32365 : a.balance, balanceToday: 32365 } : a.id === "oszczednosci" ? { ...a, balance: month === "2026-11" ? 452000 : a.balance, balanceToday: 452000 } : a,
+    ),
+    totals: [...d.totals, ...sumy(ZAPLATY)],
+    txs: [...d.txs, ...ZAPLATY.filter((t) => t.date.startsWith(month))].sort((a, b) => b.date.localeCompare(a.date)),
+    trips: [
+      { id: "gdn", title: "Gdańsk", start: "2026-10-10", end: "2026-10-12", budget: 90000, paid: 86000 },
+      { id: "lis", title: "Lizbona", start: "2027-02-12", end: "2027-02-16", budget: 300000, paid: 176900 },
+      { id: "tat", title: "Tatry", start: "2027-03-21", end: "2027-03-23", budget: 120000, paid: 0 },
+    ],
+    due: [{ id: "card", tripId: "lis", tripTitle: "Lizbona", name: "Lisboa Card", date: "2026-12-10", amount: 20000 }],
     ...o,
   };
 }

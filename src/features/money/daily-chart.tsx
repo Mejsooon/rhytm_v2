@@ -18,8 +18,9 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
   const [wskazany, setWskazany] = useState<number | null>(null);
   const zl = (gr: number, dec?: 0 | 2) => formatZl(gr, data.currency, dec);
   const limit = s.dayLimit;
+  const podrozeId = data.categories.find((c) => c.system === "trip")?.id;
   const miesiaca = MIESIACE_DOP[Number(data.month.slice(5)) - 1];
-  const zPrzychodow = s.income > 0 ? Math.round((s.spent / s.income) * 100) : null;
+  const zPrzychodow = s.income > 0 ? Math.max(0, Math.round(((s.spent - s.fromSavings) / s.income) * 100)) : null;
 
   // Tempo: w zamkniętym miesiącu wobec sumy limitów, w bieżącym wobec planu na dziś
   const tempo = (s.pace ?? 0) >= 0 ? (s.past ? "poniżej limitów" : "mniej niż zakłada plan") : s.past ? "ponad limity" : "szybciej niż plan";
@@ -27,15 +28,17 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
   // Skala: najwyższy dzień (co najmniej 200 zł) albo limit, żeby linia nie wyszła nad wykres
   const skala = Math.max(20000, limit ?? 0, ...s.perDay.map((d) => d.free + d.fixed)) * 1.1;
   const dzien = wskazany === null ? undefined : s.perDay[wskazany - 1];
+  // Z podróżami dymek jest szerszy, a ich wiersze się zawijają, żeby dopisek „poza limitem” się nie uciął
+  const szerokoscDymka = dzien?.txs.some((t) => t.categoryId === podrozeId) ? 280 : 210;
   const dni = s.perDay
-    .filter((d) => d.txs.length > 0)
+    .filter((d) => d.free + d.fixed > 0)
     .map((d) => `${d.day} ${miesiaca} ${zl(d.free + d.fixed)}`)
     .join(", ");
 
   return (
     <section aria-labelledby="dz-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="dz-t" className="kk whitespace-nowrap">
+        <span id="dz-t" title="Limit i słupki nie obejmują podróży, bo mają własny budżet" className="kk whitespace-nowrap">
           {":: 02 · "}
           <b>Wydatki dziennie</b>
           {limit !== null && (
@@ -83,8 +86,9 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
             <div className={WIERSZ}>
               <dt className="text-[#52525b]">Wydane</dt>
               <dd className={KWOTA}>
-                {"− "}
-                <NumberTicker value={s.spent} format={(v) => zl(v)} />
+                {/* Plus, gdy zwroty przewyższyły wydatki */}
+                {s.spent < 0 ? "+ " : "− "}
+                <NumberTicker value={s.spent} format={(v) => zl(Math.abs(v))} />
               </dd>
             </div>
             <div className={WIERSZ}>
@@ -93,6 +97,25 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
                 <NumberTicker value={s.fixedPaid} format={(v) => zl(v)} />
               </dd>
             </div>
+            {s.trips !== 0 && (
+              <div className={WIERSZ}>
+                <dt className="text-[#52525b]">w tym podróże</dt>
+                <dd className={KWOTA}>
+                  <NumberTicker value={s.trips} format={(v) => zl(v)} />
+                </dd>
+              </div>
+            )}
+            {s.fromSavings !== 0 && (
+              <div className={WIERSZ}>
+                <dt className="text-[#52525b]" title="Pieniądze odłożone wcześniej, więc nie zmniejszają kwoty do wydania">
+                  Z oszczędności
+                </dt>
+                <dd className={KWOTA}>
+                  {s.fromSavings < 0 ? "− " : "+ "}
+                  <NumberTicker value={s.fromSavings} format={(v) => zl(Math.abs(v), 0)} />
+                </dd>
+              </div>
+            )}
             <div className="mt-1 flex flex-col items-start gap-0.5 border-t border-[#18181b] pt-2.5 pb-1.5">
               <dt className="text-[13px] leading-[18px] font-semibold">{s.past ? "Zostało" : "Zostało do wydania"}</dt>
               <dd className="m-0 text-[28px] leading-[34px] font-semibold tracking-[-.02em] whitespace-nowrap">
@@ -175,15 +198,15 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
             })}
             {dzien && (
               <div
-                className="pointer-events-none absolute -top-1.5 z-3 w-[210px] -translate-x-1/2 rounded-md bg-[#18181b] px-3 py-2 text-xs leading-5 text-[#fafafa] shadow-[0_10px_15px_-3px_rgba(0,0,0,.1)]"
-                style={{ left: `clamp(105px, ${((dzien.day - 0.5) / s.days) * 100}%, calc(100% - 105px))` }}
+                className="pointer-events-none absolute -top-1.5 z-3 -translate-x-1/2 rounded-md bg-[#18181b] px-3 py-2 text-xs leading-5 text-[#fafafa] shadow-[0_10px_15px_-3px_rgba(0,0,0,.1)]"
+                style={{ width: szerokoscDymka, left: `clamp(${szerokoscDymka / 2}px, ${((dzien.day - 0.5) / s.days) * 100}%, calc(100% - ${szerokoscDymka / 2}px))` }}
               >
                 <b className="mb-1.5 block font-mono text-[11px] font-medium">
                   {`${dzien.day} ${miesiaca} · ${dzien.day > s.day ? "przed Tobą" : zl(dzien.free + dzien.fixed)}`}
                 </b>
                 {dzien.txs.map((t) => (
                   <div key={t.id} className="mt-[3px] flex justify-between gap-2.5">
-                    <span className="truncate text-[#d4d4d8]">{`${t.description}${t.renewal ? " (subskrypcja)" : ""}`}</span>
+                    <span className={cn("text-[#d4d4d8]", t.categoryId === podrozeId ? "min-w-0 break-words" : "truncate")}>{`${t.description}${t.renewal ? " (subskrypcja)" : t.categoryId === podrozeId ? " (podróż, poza limitem)" : ""}`}</span>
                     <b className="font-mono font-medium whitespace-nowrap">{zl(-t.amount)}</b>
                   </div>
                 ))}

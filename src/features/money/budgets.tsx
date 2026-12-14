@@ -15,7 +15,7 @@ import { FERR, FLD, LBL, POLE, useSave, useUndoToast } from "@/features/sport/sp
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { saveLimit, undoLimit } from "./actions";
-import { dzienMies, formatZl, parseAmount, type Category, type MoneyData, type MonthStats } from "./model";
+import { dzienMies, formatZl, liczba, parseAmount, type Category, type MoneyData, type MonthStats } from "./model";
 
 type Wiersz = MonthStats["byCategory"][number];
 
@@ -27,6 +27,7 @@ const TLA: Record<string, string> = {
   "#b45309": "#fff4e5",
   "#c2410c": "#fff1e8",
   "#6366f1": "#eef0fe",
+  "#0e7490": "#e6f4f7",
   "#71717a": "#f4f4f5",
 };
 const NAZWA =
@@ -53,7 +54,7 @@ export function Budgets({
   const zl = (gr: number, dec?: 0 | 2) => formatZl(gr, data.currency, dec);
   const zLimitem = s.byCategory.filter((c) => c.limit !== null).length;
   // W zamkniętym miesiącu kategoria bez limitu i wydatków nic nie mówi
-  const wiersze = s.byCategory.filter((c) => !s.past || c.limit !== null || c.spent > 0);
+  const wiersze = s.byCategory.filter((c) => !s.past || c.limit !== null || c.n > 0);
 
   return (
     <section aria-labelledby="bc-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
@@ -81,6 +82,8 @@ export function Budgets({
         {wiersze.map((w) => {
           const { category: c, spent, limit, auto } = w;
           const stala = c.system === "fixed";
+          const podroze = c.system === "trip";
+          const wyjazd = podroze && s.trip && s.trip.paid > 0 ? s.trip : null;
           const miejsca = stala ? 2 : 0;
           const udzial = limit === null ? 0 : spent / limit;
           const ponad = limit !== null && spent > limit;
@@ -136,7 +139,11 @@ export function Budgets({
                     <NumberTicker value={spent} format={(v) => zl(v, miejsca)} />
                   </b>
                   {limit !== null && <span className="text-xs leading-4 text-[#52525b]">/</span>}
-                  {s.past ? (
+                  {podroze ? (
+                    <span title="Podróże mają budżet wyjazdu zamiast limitu miesiąca" className="whitespace-nowrap text-[#71717a]">
+                      bez limitu
+                    </span>
+                  ) : s.past ? (
                     <span title={`Limit ${MIESIACE_DOP[Number(data.month.slice(5)) - 1]}`} className="whitespace-nowrap text-[#71717a]">
                       {limit === null ? "bez limitu" : zl(limit, miejsca)}
                     </span>
@@ -153,7 +160,25 @@ export function Budgets({
                           : `${zl(limit - spent, miejsca)} ${auto ? "do odnowień" : "zostało"}`}
                     </span>
                   )}
+                  {wyjazd && (
+                    <Link
+                      href={`/podroze/${wyjazd.id}`}
+                      title="Otwórz wyjazd"
+                      className={cn(ODZNAKA, "min-w-0 rounded-md bg-[#f4f4f5] text-[#52525b] no-underline outline-none hover:underline focus-visible:shadow-focus")}
+                    >
+                      <span className="truncate">{wyjazd.title}</span>{" "}
+                      <span className="ml-[1ch] flex-none">{`${liczba(wyjazd.paid, 0)} z ${zl(wyjazd.budget, 0)}`}</span>
+                    </Link>
+                  )}
                 </div>
+                {wyjazd && (
+                  <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-black/[.06]">
+                    <i
+                      className="block h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(.16,1,.3,1)]"
+                      style={{ width: `${Math.min(100, (wyjazd.paid / wyjazd.budget) * 100)}%`, background: wyjazd.paid > wyjazd.budget ? "#d1453b" : c.color }}
+                    />
+                  </div>
+                )}
                 {limit !== null && (
                   <div aria-hidden="true" className="relative h-2 overflow-hidden rounded-full bg-black/[.06]">
                     <i

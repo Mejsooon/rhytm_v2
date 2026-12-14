@@ -31,7 +31,7 @@ import {
 
 const BLAD = "Nie udało się zapisać. Spróbuj ponownie.";
 const uuid = (n: number) => `a1000000-0000-4000-8000-00000000000${n}`;
-const [TX, KARTA, OSOBISTE, JEDZENIE, TRANSPORT] = [1, 2, 3, 4, 5].map(uuid);
+const [TX, KARTA, OSOBISTE, JEDZENIE, TRANSPORT, PODROZE, LIZBONA, TATRY, CASA] = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(uuid);
 
 const wydatek: TxInput = {
   kind: "expense",
@@ -42,6 +42,7 @@ const wydatek: TxInput = {
   incomeOther: false,
   accountId: KARTA,
   toAccountId: null,
+  tripId: null,
 };
 const wBazie = {
   kind: "expense",
@@ -52,6 +53,8 @@ const wBazie = {
   income_other: false,
   account_id: KARTA,
   to_account_id: null,
+  trip_id: null,
+  booking_id: null,
   renewal_date: "2026-11-05",
 };
 const konto = {
@@ -90,7 +93,7 @@ describe("transakcje", () => {
     expect(await addTransaction(wydatek)).toEqual({ ok: true, id: TX });
     expect(tabele.money_transactions.insert).toHaveBeenCalledWith({
       user_id: "u1", kind: "expense", date: "2026-11-16", description: "Lidl", amount: 19.99,
-      category_id: JEDZENIE, income_other: false, account_id: KARTA, to_account_id: null,
+      category_id: JEDZENIE, income_other: false, account_id: KARTA, to_account_id: null, trip_id: null,
     });
     expect(revalidatePath).toHaveBeenCalledWith("/pieniadze");
     expect(revalidatePath).toHaveBeenCalledWith("/pieniadze/subskrypcje");
@@ -130,10 +133,10 @@ describe("transakcje", () => {
   it("edycja oddaje poprzednie wartości i nie rusza daty utworzenia ani powiązań", async () => {
     expect(await updateTransaction(TX, wydatek)).toEqual({
       ok: true,
-      before: { kind: "expense", amount: 4399, date: "2026-11-05", description: "Netflix", categoryId: TRANSPORT, incomeOther: false, accountId: KARTA, toAccountId: null },
+      before: { kind: "expense", amount: 4399, date: "2026-11-05", description: "Netflix", categoryId: TRANSPORT, incomeOther: false, accountId: KARTA, toAccountId: null, tripId: null },
     });
     expect(Object.keys(tabele.money_transactions.update.mock.calls[0][0]).sort()).toEqual([
-      "account_id", "amount", "category_id", "date", "description", "income_other", "kind", "to_account_id",
+      "account_id", "amount", "category_id", "date", "description", "income_other", "kind", "to_account_id", "trip_id",
     ]);
   });
 
@@ -149,7 +152,7 @@ describe("transakcje", () => {
     expect(await duplicateTransaction(TX)).toEqual({ ok: true, id: TX });
     expect(tabele.money_transactions.insert).toHaveBeenCalledWith({
       user_id: "u1", kind: "expense", date: "2026-11-17", description: "Netflix", amount: 43.99,
-      category_id: TRANSPORT, income_other: false, account_id: KARTA, to_account_id: null,
+      category_id: TRANSPORT, income_other: false, account_id: KARTA, to_account_id: null, trip_id: null,
     });
   });
 
@@ -160,6 +163,80 @@ describe("transakcje", () => {
     expect(tabele.money_transactions.update).toHaveBeenLastCalledWith({ deleted_at: null });
     expect(tabele.money_transactions.in).toHaveBeenLastCalledWith("id", [TX]);
     expect(tabele.money_transactions.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("transakcje wyjazdów", () => {
+  const zaplata: TxInput = { ...wydatek, description: "Karta SIM", categoryId: PODROZE, tripId: LIZBONA };
+  const wWyjezdzie = { ...wBazie, id: TX, description: "Casa Alfama", amount: 300, category_id: PODROZE, trip_id: LIZBONA, renewal_date: null };
+  const zRezerwacji: TxInput = { ...zaplata, description: "Casa Alfama", amount: 30000 };
+  beforeEach(() => {
+    tabele.money_categories = fakeTable({ single: { id: PODROZE, system_key: "trip" } });
+    tabele.trips = fakeTable({ single: { in_money: true } });
+  });
+
+  it("zapisuje własny wyjazd tylko przy kategorii Podróże", async () => {
+    expect((await addTransaction(zaplata)).ok).toBe(true);
+    expect(tabele.money_transactions.insert).toHaveBeenLastCalledWith(expect.objectContaining({ category_id: PODROZE, trip_id: LIZBONA }));
+    expect(tabele.trips.eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(tabele.trips.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(revalidatePath).toHaveBeenCalledWith("/podroze", "layout");
+    tabele.money_categories = fakeTable({ single: { id: JEDZENIE, system_key: null } });
+    expect((await addTransaction({ ...zaplata, categoryId: JEDZENIE })).ok).toBe(true);
+    expect(tabele.money_transactions.insert).toHaveBeenLastCalledWith(expect.objectContaining({ category_id: JEDZENIE, trip_id: null }));
+  });
+
+  it("cudzy wyjazd, wyjazd w Koszu i poza Pieniędzmi odrzucone", async () => {
+    tabele.trips = fakeTable({ data: null });
+    expect(await addTransaction(zaplata)).toEqual({ ok: false, message: "Nie znaleziono wyjazdu." });
+    tabele.trips = fakeTable({ single: { in_money: false } });
+    expect(await addTransaction(zaplata)).toEqual({ ok: false, message: "Ten wyjazd jest poza Pieniędzmi." });
+    expect((await addTransaction({ ...zaplata, tripId: "x" })).ok).toBe(false);
+    expect(tabele.money_transactions.insert).not.toHaveBeenCalled();
+  });
+
+  it("wpis z wyjazdu w Koszu da się edytować bez zmiany wyjazdu", async () => {
+    tabele.money_transactions = fakeTable({ single: wWyjezdzie });
+    tabele.trips = fakeTable({ data: null });
+    expect((await updateTransaction(TX, { ...zaplata, amount: 35000 })).ok).toBe(true);
+    expect(tabele.money_transactions.update).toHaveBeenLastCalledWith(expect.objectContaining({ amount: 350, trip_id: LIZBONA }));
+    expect((await updateTransaction(TX, { ...zaplata, tripId: TATRY })).ok).toBe(false);
+  });
+
+  it("płatność rezerwacji: kwota do zmiany, kategoria, rodzaj i wyjazd nie", async () => {
+    tabele.money_transactions = fakeTable({ single: { ...wWyjezdzie, booking_id: CASA } });
+    expect((await updateTransaction(TX, { ...zRezerwacji, amount: 25000 })).ok).toBe(true);
+    tabele.money_transactions.update.mockClear();
+    for (const z of [{ tripId: null }, { tripId: TATRY }, { kind: "income" as const }]) expect([z, (await updateTransaction(TX, { ...zRezerwacji, ...z })).ok]).toEqual([z, false]);
+    tabele.money_categories = fakeTable({ single: { id: JEDZENIE, system_key: null } });
+    expect((await updateTransaction(TX, { ...zRezerwacji, categoryId: JEDZENIE })).ok).toBe(false);
+    expect(tabele.money_transactions.update).not.toHaveBeenCalled();
+  });
+
+  it("zwrot zachowuje minus i nie przekracza wpłat; nowego zwrotu tu nie ma", async () => {
+    tabele.money_transactions = fakeTable({ single: { ...wWyjezdzie, amount: -100, booking_id: CASA }, data: [{ amount: 300 }, { amount: -50 }] });
+    expect((await updateTransaction(TX, { ...zRezerwacji, amount: -25000 })).ok).toBe(true);
+    expect(tabele.money_transactions.update).toHaveBeenLastCalledWith(expect.objectContaining({ amount: -250 }));
+    expect(await updateTransaction(TX, { ...zRezerwacji, amount: -25001 })).toEqual({ ok: false, message: "Zwrot nie może być większy niż wpłaty." });
+    expect((await updateTransaction(TX, { ...zRezerwacji, amount: 25000 })).ok).toBe(false);
+    expect((await addTransaction({ ...zRezerwacji, amount: -25000 })).ok).toBe(false);
+    expect((await duplicateTransaction(TX)).ok).toBe(false);
+    expect(tabele.money_transactions.insert).not.toHaveBeenCalled();
+  });
+
+  it("duplikat zostaje w wyjeździe, ale bez rezerwacji", async () => {
+    tabele.money_transactions = fakeTable({ single: { ...wWyjezdzie, booking_id: CASA } });
+    expect((await duplicateTransaction(TX)).ok).toBe(true);
+    const wpis = tabele.money_transactions.insert.mock.calls[0][0];
+    expect(wpis).toMatchObject({ trip_id: LIZBONA, amount: 300, date: "2026-11-17" });
+    expect(wpis).not.toHaveProperty("booking_id");
+  });
+
+  it("Podróże nie przyjmują limitu", async () => {
+    expect((await saveLimit(PODROZE, 10000)).ok).toBe(false);
+    expect((await saveCategory({ id: PODROZE, name: "Podróże", color: "#0e7490", limit: 10000 })).ok).toBe(false);
+    expect(tabele.money_limits.upsert).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });
 

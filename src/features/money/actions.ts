@@ -23,16 +23,19 @@ import {
   rowIdsSchema,
   txInputSchema,
   ZLA_DATA,
+  ZLA_KWOTA,
 } from "./schemas";
 
 const BRAK_TRANSAKCJI = "Nie znaleziono transakcji.";
 const BRAK_KONTA = "Nie znaleziono konta.";
 const ZAJETE_KONTO = "Masz już konto o tej nazwie.";
 const ZAJETA_KATEGORIA = "Taka kategoria już jest.";
+const LIMIT_PODROZY = "Podróże mają budżet wyjazdu zamiast limitu miesiąca.";
 const OSTATNIE_KONTO = "To ostatnie konto, musi zostać.";
 
 export type TxInput = {
   kind: "expense" | "income" | "transfer";
+  // ujemna tylko przy edycji zwrotu z wyjazdu
   amount: number;
   date: IsoDate;
   description: string;
@@ -40,6 +43,8 @@ export type TxInput = {
   incomeOther: boolean;
   accountId: string;
   toAccountId: string | null;
+  // liczy się tylko przy kategorii „Podróże”
+  tripId: string | null;
 };
 
 // Wpis limitu sprzed zmiany; entry null = w tym miesiącu go nie było, amount null = bez limitu
@@ -63,30 +68,41 @@ async function todayFor(supabase: SupabaseClient<Database>, userId: string): Pro
 function odswiez() {
   revalidatePath("/pieniadze");
   revalidatePath("/pieniadze/subskrypcje");
+  // Zapłaty wyjazdów są transakcjami
+  revalidatePath("/podroze", "layout");
+  revalidatePath("/dzis");
 }
 
 // ---------- Transakcje ----------
 
-// Wspólne dla dodania i edycji: walidacja, data do dziś, żywe konta i kategoria. Zwraca kolumny do zapisu.
-async function sprawdzTransakcje(supabase: SupabaseClient<Database>, userId: string, input: TxInput, nowa: boolean) {
+// Wspólne dla dodania i edycji: walidacja, data do dziś, żywe konta, kategoria i wyjazd. Zwraca kolumny do zapisu.
+// obecnyWyjazd: wyjazd, który wpis już ma; może zostać, także gdy leży w Koszu
+async function sprawdzTransakcje(supabase: SupabaseClient<Database>, userId: string, input: TxInput, nowa: boolean, obecnyWyjazd: string | null) {
   const parsed = txInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const t = parsed.data;
   const idKont = t.toAccountId === null ? [t.accountId] : [t.accountId, t.toAccountId];
-  const [dzis, konta, kategoria] = await Promise.all([
+  const [dzis, konta, kategoria, wyjazd] = await Promise.all([
     todayFor(supabase, userId),
     supabase.from("money_accounts").select("id, archived_at").eq("user_id", userId).in("id", idKont).is("deleted_at", null),
     t.categoryId === null
       ? null
-      : supabase.from("money_categories").select("id").eq("user_id", userId).eq("id", t.categoryId).is("deleted_at", null).maybeSingle(),
+      : supabase.from("money_categories").select("id, system_key").eq("user_id", userId).eq("id", t.categoryId).is("deleted_at", null).maybeSingle(),
+    t.tripId === null || t.tripId === obecnyWyjazd
+      ? null
+      : supabase.from("trips").select("in_money").eq("user_id", userId).eq("id", t.tripId).is("deleted_at", null).maybeSingle(),
   ]);
-  if (dzis === null || konta.error || kategoria?.error) return { ok: false as const, message: BLAD_ZAPISU };
+  if (dzis === null || konta.error || kategoria?.error || wyjazd?.error) return { ok: false as const, message: BLAD_ZAPISU };
   if (t.date > dzis) return { ok: false as const, message: ZLA_DATA };
   // Edycja przyjmuje też konto z archiwum: wpis może na nim zostać, a „Cofnij” może do niego wrócić
   if (konta.data.length < idKont.length || (nowa && konta.data.some((k) => k.archived_at !== null))) {
     return { ok: false as const, message: "Wybierz aktywne konto." };
   }
   if (kategoria && !kategoria.data) return { ok: false as const, message: "Wybierz kategorię." };
+  const podroz = kategoria?.data?.system_key === "trip";
+  if (podroz && wyjazd && !wyjazd.data) return { ok: false as const, message: "Nie znaleziono wyjazdu." };
+  // Płatności takiego wyjazdu Pieniądze nie pokazują, więc wpis zniknąłby zaraz po zapisie
+  if (podroz && wyjazd?.data?.in_money === false) return { ok: false as const, message: "Ten wyjazd jest poza Pieniędzmi." };
   return {
     ok: true as const,
     kolumny: {
@@ -98,6 +114,7 @@ async function sprawdzTransakcje(supabase: SupabaseClient<Database>, userId: str
       income_other: t.incomeOther,
       account_id: t.accountId,
       to_account_id: t.toAccountId,
+      trip_id: podroz ? t.tripId : null,
     },
   };
 }
@@ -107,13 +124,14 @@ async function wczytajTransakcje(
   supabase: SupabaseClient<Database>,
   userId: string,
   id: string,
-): Promise<{ ok: true; tx: TxInput } | { ok: false; message: string }> {
+): Promise<{ ok: true; tx: TxInput; bookingId: string | null } | { ok: false; message: string }> {
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_TRANSAKCJI };
   const { data, error } = await supabase
     .from("money_transactions")
-    .select("kind, date, description, amount, category_id, income_other, account_id, to_account_id")
+    .select("kind, date, description, amount, category_id, income_other, account_id, to_account_id, trip_id, booking_id")
     .eq("id", id)
     .eq("user_id", userId)
+    .eq("outside", false)
     .is("deleted_at", null)
     .maybeSingle();
   if (error) return { ok: false, message: BLAD_ZAPISU };
@@ -121,6 +139,7 @@ async function wczytajTransakcje(
   if (data.kind === "correction") return { ok: false, message: "Korekty salda nie można zmienić." };
   return {
     ok: true,
+    bookingId: data.booking_id,
     tx: {
       kind: data.kind as TxInput["kind"],
       amount: toGrosze(data.amount),
@@ -130,14 +149,16 @@ async function wczytajTransakcje(
       incomeOther: data.income_other,
       accountId: data.account_id,
       toAccountId: data.to_account_id,
+      tripId: data.trip_id,
     },
   };
 }
 
-export async function addTransaction(input: TxInput): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
-  const dane = await sprawdzTransakcje(supabase, userId, input, true);
+async function dodaj(supabase: SupabaseClient<Database>, userId: string, input: TxInput, obecnyWyjazd: string | null): Promise<ActionResult> {
+  const dane = await sprawdzTransakcje(supabase, userId, input, true, obecnyWyjazd);
   if (!dane.ok) return dane;
+  // Zwrot powstaje tylko w Podróżach, gdzie pilnuje go suma wpłat
+  if (dane.kolumny.amount < 0) return { ok: false, message: ZLA_KWOTA };
 
   const { data, error } = await supabase
     .from("money_transactions")
@@ -149,18 +170,38 @@ export async function addTransaction(input: TxInput): Promise<ActionResult> {
   return { ok: true, id: data.id };
 }
 
-// Nie rusza daty utworzenia (zależy od niej saldo), odnowienia ani importu. „Cofnij” = zapis `before`.
+export async function addTransaction(input: TxInput): Promise<ActionResult> {
+  const { supabase, userId } = await zaloguj();
+  return dodaj(supabase, userId, input, null);
+}
+
+// Nie rusza daty utworzenia (zależy od niej saldo), odnowienia, rezerwacji ani importu. „Cofnij” = zapis `before`.
 export async function updateTransaction(id: string, input: TxInput): Promise<ActionResult & { before?: TxInput }> {
   const { supabase, userId } = await zaloguj();
   const zapisana = await wczytajTransakcje(supabase, userId, id);
   if (!zapisana.ok) return zapisana;
-  const dane = await sprawdzTransakcje(supabase, userId, input, false);
+  const stara = zapisana.tx;
+  const dane = await sprawdzTransakcje(supabase, userId, input, false, stara.tripId);
   if (!dane.ok) return dane;
+  const nowa = dane.kolumny;
+  if (nowa.amount < 0 !== stara.amount < 0) return { ok: false, message: ZLA_KWOTA };
+  if (
+    (zapisana.bookingId !== null || stara.amount < 0) &&
+    (nowa.kind !== "expense" || nowa.category_id !== stara.categoryId || nowa.trip_id !== stara.tripId)
+  ) {
+    return { ok: false, message: "Płatność rezerwacji i zwrot zostają w swoim wyjeździe i kategorii." };
+  }
+  // Zwrot najwyżej do sumy wpłat minus inne zwroty tej rezerwacji, jak w Podróżach
+  if (zapisana.bookingId !== null && nowa.amount < 0) {
+    const inne = await supabase.from("money_transactions").select("amount").eq("user_id", userId).eq("booking_id", zapisana.bookingId).neq("id", id).is("deleted_at", null);
+    if (inne.error) return { ok: false, message: BLAD_ZAPISU };
+    if (toGrosze(inne.data.reduce((a, t) => a + t.amount, nowa.amount)) < 0) return { ok: false, message: "Zwrot nie może być większy niż wpłaty." };
+  }
 
-  const { error } = await supabase.from("money_transactions").update(dane.kolumny).eq("id", id).eq("user_id", userId);
+  const { error } = await supabase.from("money_transactions").update(nowa).eq("id", id).eq("user_id", userId);
   if (error) return { ok: false, message: BLAD_ZAPISU };
   odswiez();
-  return { ok: true, before: zapisana.tx };
+  return { ok: true, before: stara };
 }
 
 async function ustawUsuniecie(ids: string[], deletedAt: string | null): Promise<ActionResult> {
@@ -185,17 +226,23 @@ export async function restoreTransactions(ids: string[]): Promise<ActionResult> 
   return ustawUsuniecie(ids, null);
 }
 
-// Kopia z dzisiejszą datą: zwykły wpis, bez powiązania z subskrypcją i importem
+// Kopia z dzisiejszą datą: zwykły wpis w tym samym wyjeździe, bez powiązania z subskrypcją, rezerwacją i importem
 export async function duplicateTransaction(id: string): Promise<ActionResult> {
   const { supabase, userId } = await zaloguj();
   const zapisana = await wczytajTransakcje(supabase, userId, id);
   if (!zapisana.ok) return zapisana;
   const dzis = await todayFor(supabase, userId);
   if (dzis === null) return { ok: false, message: BLAD_ZAPISU };
-  return addTransaction({ ...zapisana.tx, date: dzis });
+  return dodaj(supabase, userId, { ...zapisana.tx, date: dzis }, zapisana.tx.tripId);
 }
 
 // ---------- Limity ----------
+
+// „Podróże” nie mają limitu; null przy błędzie odczytu
+async function bezLimitu(supabase: SupabaseClient<Database>, userId: string, categoryId: string): Promise<boolean | null> {
+  const { data, error } = await supabase.from("money_categories").select("system_key").eq("user_id", userId).eq("id", categoryId).maybeSingle();
+  return error ? null : data?.system_key === "trip";
+}
 
 // Limit od bieżącego miesiąca; null = bez limitu
 export async function saveLimit(
@@ -207,6 +254,8 @@ export async function saveLimit(
   if (!kwota.success) return { ok: false, message: kwota.error.issues[0]?.message ?? BLAD_ZAPISU };
   const dzis = await todayFor(supabase, userId);
   if (!idSchema.safeParse(categoryId).success || dzis === null) return { ok: false, message: BLAD_ZAPISU };
+  const podroze = await bezLimitu(supabase, userId, categoryId);
+  if (podroze !== false) return { ok: false, message: podroze ? LIMIT_PODROZY : BLAD_ZAPISU };
   const month = dzis.slice(0, 7);
 
   const { data: wpis, error: bladOdczytu } = await supabase
@@ -345,6 +394,10 @@ export async function saveCategory(i: {
   const k = parsed.data;
   const dzis = await todayFor(supabase, userId);
   if (dzis === null) return { ok: false, message: BLAD_ZAPISU };
+  if (k.id !== undefined && k.limit !== null) {
+    const podroze = await bezLimitu(supabase, userId, k.id);
+    if (podroze !== false) return { ok: false, message: podroze ? LIMIT_PODROZY : BLAD_ZAPISU };
+  }
 
   const { data, error } = await supabase.rpc("save_money_category", {
     p_id: k.id ?? null,
