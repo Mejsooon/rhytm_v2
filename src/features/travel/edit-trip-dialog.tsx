@@ -24,7 +24,7 @@ import { applyTrip, type useTripSave } from "./use-trip-save";
 export type EditTripDialogProps = { page: TripPage; save: ReturnType<typeof useTripSave>; onClose: () => void };
 
 const SZABLONY: [Template | "none", string][] = [...(Object.keys(TEMPLATES) as Template[]).map((k): [Template, string] => [k, TEMPLATES[k].label]), ["none", "Bez listy"]];
-const TRZY = "grid grid-cols-3 gap-3";
+const TRZY = "mt-1.5 grid grid-cols-3 gap-3";
 const KROK = "size-9 border-black/10 bg-white p-0 hover:bg-[#f4f4f5] aria-disabled:opacity-50";
 const OSOB = 20;
 const noce = (n: number) => plPlural(n, "noc", "noce", "nocy");
@@ -180,7 +180,7 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
         )}
         {stracone.length > 0 && (
           <div role="alert" className="flex flex-col items-start gap-2 rounded-[6px] border border-[#fbd9bd] bg-[#fff7ed] px-3 py-2.5 text-[13px] leading-5 text-[#7c2d12]">
-            <b className="font-medium">{ostrzezenie} Skrócenie wyjazdu je usunie.</b>
+            <b className="font-medium">{ostrzezenie} Skrócenie wyjazdu {stracone.length === 1 ? "go" : "je"} usunie.</b>
             <label className="flex cursor-pointer items-center gap-2.5">
               <Checkbox
                 checked={f.dropPoints}

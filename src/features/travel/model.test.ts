@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { cityCode } from "./airports";
 import {
-  awayTimezone, blockEnd, bookingMoney, calendarCount, dayPoints, dayRoute, emptyDays, flightLegs, hasMap, kmText, lostPoints, mapMarks, nearestTrip, nextPayments, parseTime, pointNumbers, rangeLong,
+  awayTimezone, blockEnd, bookingMoney, calendarCount, dayPoints, dayRoute, emptyDays, flightLegs, hasMap, kmText, lostPoints, mapMarks, nearestTrip, nextPayments, parseDay, parseTime, placeKey, pointNumbers, rangeLong,
   rangeText, skipPreview, todayTrip, tripBudget, tripCard, tripEvents, tripHome, tripMode, tripSkips, tripSummary, tzShift, whenText, type PayForm, type TripBooking, type TripData, type TripPayment,
 } from "./model";
 import { itemNote, TEMPLATES, templateItems } from "./packing";
@@ -13,6 +13,12 @@ const ctx = travelBase();
 const h = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 const zl = (n: number) => n * 100;
 const chwila = (iso: string) => new Date(iso);
+
+it("data wpisana ręcznie: bez roku liczy się termin wyjazdu, także na przełomie roku", () => {
+  const sylwester = { start: "2026-12-30", end: "2027-01-02" };
+  expect(["30.12", "1.1", "01.01.2028", " ", "31.02", "1.1.27", "jutro"].map((t) => parseDay(t, sylwester))).toEqual(["2026-12-30", "2027-01-01", "2028-01-01", null, undefined, undefined, undefined]);
+  expect([parseDay("12.02"), parseDay("12.02.2027"), parseDay("12.02.0027")]).toEqual([undefined, "2027-02-12", undefined]);
+});
 
 describe("wyjazd", () => {
   it("odliczanie, trasa i środek transportu", () => {
@@ -144,6 +150,15 @@ describe("plan dni i mapa", () => {
     const d = lizbona();
     expect([...pointNumbers(d, 1).values()]).toEqual([1, 2]);
     expect([...pointNumbers(d, 3).values()]).toEqual([1, 2, 1]);
+  });
+
+  it("punkty w tym samym miejscu mają wspólny klucz, bez adresu własny", () => {
+    const { trip, points } = lizbona();
+    const klucze = points.map((p) => placeKey(trip, p));
+    expect([klucze[1], klucze[9]]).toEqual(["bed", "bed"]);
+    expect(klucze[6]).toBe(klucze[8]);
+    expect(placeKey(trip, { ...points[0], at: { ...trip.stayAt! } })).toBe("bed");
+    expect(placeKey(trip, { ...points[0], at: null })).toBe("lis-p1");
   });
 
   it("trasa zaczyna się przy noclegu od dnia 2 i pomija punkty bez miejsca", () => {

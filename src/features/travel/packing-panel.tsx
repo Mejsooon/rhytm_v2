@@ -98,7 +98,8 @@ export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSidePro
         ))}
         <form
           noValidate
-          className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-1.5"
+          // Z czwartą grupą pole nazwy dostaje własny wiersz
+          className={cn("mt-3 grid gap-1.5", doWyboru.length > 3 ? "grid-cols-[minmax(0,1fr)_auto] *:data-[slot=input]:col-span-2" : "grid-cols-[minmax(0,1fr)_auto_auto]")}
           onSubmit={(e) => {
             e.preventDefault();
             void dodaj();
