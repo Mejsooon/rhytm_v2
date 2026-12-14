@@ -127,6 +127,8 @@ export const nameKey = (s: string) => s.trim().toLowerCase().normalize("NFD").re
 
 const PO_NAZWIE = new Map(Object.entries(LOTNISKA).flatMap(([kod, nazwy]) => nazwy.split(", ").map((n) => [nameKey(n), kod])));
 
+export const isKnownCity = (name: string) => PO_NAZWIE.has(nameKey(name));
+
 // Kod celu: znane lotnisko albo trzy pierwsze litery („Tatry” → TAT)
 export const cityCode = (name: string): string => PO_NAZWIE.get(nameKey(name)) ?? (nameKey(name).replace(/[^a-z]/g, "").slice(0, 3).toUpperCase() || "CEL");
 

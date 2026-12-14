@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayIso } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { monthBounds } from "@/features/today/model";
-import { bookingMoney, bookingName, type TripBooking, type TripPayment } from "@/features/travel/model";
+import { bookingMoney, bookingName, paymentBooking, type TripBooking, type TripPayment } from "@/features/travel/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { SYMBOLE, toGrosze, type Account, type Category, type MoneyData, type Tx } from "./model";
@@ -157,7 +157,7 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
     stronami((pierwszy, ostatni) =>
       supabase
         .from("money_transactions")
-        .select("id, kind, date, description, amount, category_id, income_other, account_id, to_account_id, trip_id, booking_id, renewal_date, import_id, created_at")
+        .select("id, kind, date, description, amount, category_id, income_other, account_id, to_account_id, trip_id, booking_id, trip_bookings(deleted_at), renewal_date, import_id, created_at")
         .eq("user_id", userId)
         .eq("outside", false)
         .is("deleted_at", null)
@@ -229,7 +229,7 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
       accountId: t.account_id,
       toAccountId: t.to_account_id,
       tripId: t.trip_id,
-      bookingId: t.booking_id,
+      ...paymentBooking(t.booking_id, t.trip_bookings?.deleted_at === null),
       renewal: t.renewal_date !== null,
       imported: t.import_id !== null,
       createdAt: t.created_at,

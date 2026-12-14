@@ -291,11 +291,11 @@ export function TripDayCard({ trip, nowMin }: { trip: TodayTripData; nowMin: num
             budget={data.trip.budget}
             zl={zl}
             currency={trip.context.currency}
-            onAdd={(description, amount) => {
+            onAdd={(id, description, amount) => {
               // U celu bywa jeszcze wczoraj: wydatek idzie wtedy na dzień z ekranu. Na jutro profilu zapisać nie można
               const { today } = trip.trip;
               return save.addExpense(
-                { description, amount, ...(today < localClock(timezone, new Date()).today && { date: today }) },
+                { id, description, amount, ...(today < localClock(timezone, new Date()).today && { date: today }) },
                 `${description} · ${zl(amount)}${data.trip.inMoney ? " w Pieniądzach, kategoria Podróże" : " w wydatkach wyjazdu"}`,
               );
             }}
@@ -319,9 +319,9 @@ function Wydatki({
   budget: number;
   zl: (gr: number) => string;
   currency: string;
-  onAdd: (description: string, amount: number) => Promise<boolean>;
+  onAdd: (id: string, description: string, amount: number) => Promise<boolean>;
 }) {
-  const [pola, setPola] = useState({ nazwa: "", kwota: "" });
+  const [pola, setPola] = useState({ id: "", nazwa: "", kwota: "" });
   const [proba, setProba] = useState(false);
   const nazwa = pola.nazwa.trim();
   const kwota = parseAmount(pola.kwota) ?? 0;
@@ -335,11 +335,13 @@ function Wydatki({
       (nazwa ? poleKwoty : poleNazwy).focus();
       return;
     }
+    // Nieudany wpis wraca do pól ze swoim id: ponowienie po zerwanej odpowiedzi nie doda go drugi raz
+    const wpis = { ...pola, id: pola.id || crypto.randomUUID() };
     setProba(false);
-    setPola({ nazwa: "", kwota: "" });
+    setPola({ id: "", nazwa: "", kwota: "" });
     poleNazwy.focus();
-    // Nieudany wpis wraca do pól, chyba że jest w nich już następny
-    if (!(await onAdd(nazwa, kwota))) setPola((p) => (p.nazwa || p.kwota ? p : pola));
+    // Chyba że jest w nich już następny
+    if (!(await onAdd(wpis.id, nazwa, kwota))) setPola((p) => (p.nazwa || p.kwota ? p : wpis));
   }
 
   return (

@@ -18,6 +18,7 @@ import { nalozZmiane, zapiszDzien, type KolejkaDni } from "@/features/habits/use
 import { sportStatus, type SportItem } from "@/features/sport/model";
 import { useUndoToast } from "@/features/sport/sport-dialog";
 import { movePoint, restoreSkipped, setBookingCalendar, setPointCalendar, undoTrip, type TripResult } from "@/features/travel/actions";
+import { isLastTripToast, nextTripToast } from "@/features/travel/use-trip-save";
 import { tripDays, tripEvents, type TripData, type TripEvent } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { Json } from "@/types/database";
@@ -352,7 +353,7 @@ export function CalendarView({
       return wynik;
     };
     setOdnowienie(null);
-    toast.dismiss("podroze");
+    const idToastu = nextTripToast();
     let undo: Json | undefined;
     const udane = await applyOptimistic(
       zmiana,
@@ -364,7 +365,7 @@ export function CalendarView({
         }),
       true,
     );
-    if (udane) undoToast(tekst, undo === undefined ? undefined : () => wKolejce(() => undoTrip(undo!)), undefined, "podroze");
+    if (udane && isLastTripToast(idToastu)) undoToast(tekst, undo === undefined ? undefined : async () => (isLastTripToast(idToastu) ? wKolejce(() => undoTrip(undo!)) : { ok: true }), undefined, idToastu);
   }
   const zmienWyjazd =
     (tripId: string, zmiana: (t: TripData) => TripData): CalendarChange =>

@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("./geo", () => ({ findCity, findAddress, searchPlaces }));
 
-import { addItem, addTripExpense, createTrip, deleteBooking, deleteTripForever, findPlaces, lookupCity, movePoint, payBooking, refundBooking, restoreBooking, restorePoint, restoreSkipped, saveBooking, savePoint, undoTrip, updateTrip } from "./actions";
+import { addItem, addTripExpense, createTrip, deleteBooking, deleteTripExpense, deleteTripForever, findPlaces, lookupCity, movePoint, payBooking, refundBooking, restoreBooking, restorePoint, restoreSkipped, saveBooking, savePoint, undoTrip, updateTrip } from "./actions";
 import type { BookingInput, EditTripInput, NewTripInput, PointInput } from "./schemas";
 
 const uuid = (n: number) => `d1000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -110,6 +110,29 @@ describe("wyjazd", () => {
     expect(argumenty("update_trip").p_items).toHaveLength(10);
   });
 
+  it("edycja nie gubi miejsca, gdy mapa nie odpowiada albo nie zna dopisku", async () => {
+    const zmiana = async (z: Partial<EditTripInput>) => {
+      rpc.mockClear();
+      expect((await updateTrip(WYJAZD, { ...edycja, ...z })).ok).toBe(true);
+      return argumenty("update_trip").p;
+    };
+    findCity.mockResolvedValue(undefined);
+    findAddress.mockResolvedValue(undefined);
+    for (const z of [{ country: "Hiszpania" }, { title: "Porto" }, { stayAddress: "Rua Nova 1" }]) {
+      const p = await zmiana(z);
+      expect([z, "lat" in p, "tz" in p, p.stay_lat]).toEqual([z, false, false, 38.71]);
+    }
+    findCity.mockResolvedValue(null);
+    findAddress.mockResolvedValue(null);
+    for (const z of [{ country: "Hiszpania" }, { title: "Lizbona z Olą" }, { stayAddress: "Rua de São Miguel 5" }]) {
+      const p = await zmiana(z);
+      expect([z, "lat" in p, p.stay_lat, p.route]).toEqual([z, false, 38.71, "WAW → LIS"]);
+    }
+    expect(await zmiana({ title: "Chatka" })).toMatchObject({ lat: null, lon: null, tz: null, stay_lat: null, route: "WAW → CHA" });
+    expect(await zmiana({ stayAddress: "Inna 7" })).toMatchObject({ stay_lat: null, stay_lon: null });
+    expect(await zmiana({ stayAddress: "" })).toMatchObject({ stay_lat: null });
+  });
+
   it("wyjazd z Kosza albo cudzy nie przyjmuje zmian", async () => {
     stan.trip.deleted_at = "2026-11-16T10:00:00Z";
     expect(await updateTrip(WYJAZD, edycja)).toEqual({ ok: false, message: "Nie ma już takiego wyjazdu." });
@@ -124,8 +147,11 @@ describe("wyjazd", () => {
 
   it("przywrócenie zajęcia dopisuje klucz, a „Cofnij” przyjmuje tylko migawkę", async () => {
     const klucz = `b:${uuid(9)}:2027-02-13`;
+    // Nakładający się wyjazd też przestaje pomijać to zajęcie
+    tabele.trips = fakeTable({ data: [{ id: WYJAZD, restored: ["b:stary"] }, { id: uuid(8), restored: [] }, { id: uuid(7), restored: [klucz] }] });
     expect((await restoreSkipped(WYJAZD, klucz)).ok).toBe(true);
-    expect(tabele.trips.update).toHaveBeenCalledWith({ restored: ["b:stary", klucz] });
+    expect(tabele.trips.update.mock.calls).toEqual([[{ restored: ["b:stary", klucz] }], [{ restored: [klucz] }]]);
+    expect([tabele.trips.lte.mock.calls, tabele.trips.gte.mock.calls]).toEqual([[["start_date", "2027-02-13"]], [["end_date", "2027-02-13"]]]);
     expect((await restoreSkipped(WYJAZD, "cokolwiek")).ok).toBe(false);
     expect(await undoTrip(stan as unknown as Json)).toEqual({ ok: true });
     expect(argumenty("trip_restore")).toEqual({ p_snapshot: stan });
@@ -173,8 +199,27 @@ describe("rezerwacje i pieniądze", () => {
     expect(await zle({ date: "2027-02-17" })).toBe(false);
     expect(await zle({ startMin: 600, endMin: 600 })).toBe(false);
     expect(await zle({ kind: "flight", date: "2027-02-12", startMin: 600, date2: "2027-02-16" })).toBe(false);
-    expect(await zle({ id: uuid(99) })).toBe(false);
     expect(argumenty("save_trip_booking")).toBeUndefined();
+  });
+
+  it("nowa idzie z id z przeglądarki, a ponowiona po zerwanej odpowiedzi nie płaci drugi raz", async () => {
+    const nowa = { ...rezerwacja, id: NOWY };
+    expect((await saveBooking(WYJAZD, nowa)).ok).toBe(true);
+    expect(argumenty("save_trip_booking").p).toMatchObject({ id: NOWY, trip_id: WYJAZD });
+    expect(wplaty()).toMatchObject([{ amount: 920 }]);
+    rpc.mockClear();
+    // Pierwszy zapis jednak doszedł
+    stan.bookings.push({ ...stan.bookings[0], id: NOWY });
+    stan.payments.push({ ...stan.payments[0], id: uuid(60), booking_id: NOWY, amount: 920 });
+    expect((await saveBooking(WYJAZD, nowa)).ok).toBe(true);
+    expect(wplaty()).toMatchObject([{ id: uuid(60), amount: 920 }]);
+  });
+
+  it("zaliczka nie mniejsza niż zapisane zwroty", async () => {
+    stan.payments.push({ ...stan.payments[0], id: uuid(61), amount: -200 });
+    const zaliczka = (deposit: number) => saveBooking(WYJAZD, { ...rezerwacja, pay: { ...rezerwacja.pay, mode: "deposit", deposit } });
+    expect(await zaliczka(19900)).toEqual({ ok: false, message: "Zaliczka nie może być mniejsza niż zapisane zwroty." });
+    expect((await zaliczka(20000)).ok).toBe(true);
   });
 
   it("obce albo zarchiwizowane konto nie przyjmie zapłaty", async () => {
@@ -184,24 +229,36 @@ describe("rezerwacje i pieniądze", () => {
 
   it("oznacz jako opłacone: reszta dziś z konta domyślnego, drugi raz nic", async () => {
     expect((await payBooking(WYJAZD, NOCLEG)).ok).toBe(true);
-    expect(wplaty()[1]).toEqual({ amount: 620, date: "2026-11-17", account_id: KARTA, description: "Casa Alfama, reszta" });
+    // Bez listy wpłat: wpłata z drugiej karty zostaje, a resztę do pełnej ceny liczy baza
+    expect(argumenty("save_trip_booking").p).toEqual({ id: NOCLEG, add: [{ up_to: 920, date: "2026-11-17", account_id: KARTA, description: "Casa Alfama, reszta" }] });
     rpc.mockClear();
     stan.payments[0].amount = 920;
     expect((await payBooking(WYJAZD, NOCLEG)).ok).toBe(true);
     expect(argumenty("save_trip_booking")).toBeUndefined();
   });
 
-  it("zwrot najwyżej do zapłaconej kwoty", async () => {
-    expect((await refundBooking(WYJAZD, NOCLEG, 30001, KARTA)).ok).toBe(false);
-    expect((await refundBooking(WYJAZD, NOCLEG, 30000, KARTA)).ok).toBe(true);
-    expect(wplaty()[1]).toEqual({ amount: -300, date: "2026-11-17", account_id: KARTA, description: "Casa Alfama, zwrot" });
+  it("zwrot tylko się dopisuje, a za duży odrzuca baza", async () => {
+    const zwrot = { id: NOWY, amount: 30000, accountId: KARTA };
+    expect((await refundBooking(WYJAZD, NOCLEG, zwrot)).ok).toBe(true);
+    expect(argumenty("save_trip_booking").p).toEqual({ id: NOCLEG, add: [{ id: NOWY, amount: -300, date: "2026-11-17", account_id: KARTA, description: "Casa Alfama, zwrot" }] });
+    expect((await refundBooking(WYJAZD, NOCLEG, { ...zwrot, amount: 0 })).ok).toBe(false);
+    rpc.mockImplementation(async (n: string) => (n === "trip_snapshot" ? { data: stan, error: null } : { data: null, error: { message: "refund_too_big" } }));
+    expect(await refundBooking(WYJAZD, NOCLEG, zwrot)).toEqual({ ok: false, message: "Zwroty nie mogą być większe niż zapłacona kwota." });
   });
 
-  it("wydatek wyjazdu poza Pieniędzmi ma outside", async () => {
+  it("wydatek wyjazdu poza Pieniędzmi ma outside, a powtórzony zapis poprawia ten sam wiersz", async () => {
     stan.trip.in_money = false;
-    expect((await addTripExpense(WYJAZD, { description: "Kawa", amount: 1250 })).ok).toBe(true);
-    expect(tabele.money_transactions.insert).toHaveBeenCalledWith(expect.objectContaining({ kind: "expense", amount: 12.5, date: "2026-11-17", category_id: "kat", account_id: KARTA, trip_id: WYJAZD, outside: true }));
-    expect((await addTripExpense(WYJAZD, { description: "Kawa", amount: 1250, date: "2026-11-18" })).ok).toBe(false);
+    const kawa = { id: NOWY, description: "Kawa", amount: 1250 };
+    expect((await addTripExpense(WYJAZD, kawa)).ok).toBe(true);
+    expect(tabele.money_transactions.upsert).toHaveBeenCalledWith(expect.objectContaining({ id: NOWY, kind: "expense", amount: 12.5, date: "2026-11-17", category_id: "kat", account_id: KARTA, trip_id: WYJAZD, outside: true }));
+    expect((await addTripExpense(WYJAZD, { ...kawa, date: "2026-11-18" })).ok).toBe(false);
+  });
+
+  it("zapłatę po usuniętej rezerwacji usuwa się jak inny wydatek, a żywej nie", async () => {
+    expect((await deleteTripExpense(WYJAZD, WPLATA)).ok).toBe(false);
+    Object.assign(stan.bookings[0], { deleted_at: "2026-11-16T10:00:00Z" });
+    expect((await deleteTripExpense(WYJAZD, WPLATA)).ok).toBe(true);
+    expect(tabele.money_transactions.update).toHaveBeenCalledTimes(1);
   });
 
   it("usuwa tylko rezerwację tego wyjazdu", async () => {
@@ -222,7 +279,24 @@ it("szukanie miejsc przyjmuje tylko krótkie zapytania", async () => {
   await lookupCity("a");
   expect([searchPlaces.mock.calls.length, findCity.mock.calls.length]).toEqual([0, 0]);
   await findPlaces(" fado ", { lat: 38.7, lon: -9.1 });
-  expect(searchPlaces).toHaveBeenCalledWith("fado", { lat: 38.7, lon: -9.1 });
+  expect(searchPlaces).toHaveBeenCalledWith("fado", { lat: 38.7, lon: -9.1 }, false);
+});
+
+it("szukanie miejsc ma limit na minutę, osobny dla każdego konta", async () => {
+  searchPlaces.mockResolvedValue([]);
+  getUser.mockResolvedValue({ data: { user: { id: "pilny" } } });
+  for (let i = 0; i < 29; i++) await findPlaces("fado", null);
+  await lookupCity("Lizbona");
+  await findPlaces("fado", null, true);
+  await lookupCity("Porto");
+  expect([searchPlaces.mock.calls.length, findCity.mock.calls.length]).toEqual([29, 1]);
+  getUser.mockResolvedValue({ data: { user: { id: "inny" } } });
+  await findPlaces("fado", null, true);
+  expect(searchPlaces).toHaveBeenLastCalledWith("fado", null, true);
+  getUser.mockResolvedValue({ data: { user: { id: "pilny" } } });
+  vi.setSystemTime(Date.now() + 60_001);
+  await lookupCity("Porto");
+  expect([searchPlaces.mock.calls.length, findCity.mock.calls.length]).toEqual([30, 2]);
 });
 
 describe("Kosz", () => {

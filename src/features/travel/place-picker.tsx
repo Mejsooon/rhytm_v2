@@ -28,6 +28,12 @@ const EUROPA: MapBounds = [
   [30, 60],
 ];
 
+async function szukaj(fraza: string, near: LatLon | null, exact: boolean): Promise<PickedPlace[]> {
+  const znalezione = await findPlaces(fraza, near, exact).catch(() => []);
+  const lista = near ? [...znalezione].sort((a, b) => distanceKm(near, a) - distanceKm(near, b)) : znalezione;
+  return lista.map((m) => ({ place: m.title, address: m.address, at: { lat: m.lat, lon: m.lon }, kind: m.kind, atStay: false }));
+}
+
 export function PlacePicker({
   data,
   pointTitle,
@@ -48,7 +54,9 @@ export function PlacePicker({
   const { trip, points } = data;
   const [q, setQ] = useState(query);
   // Odpowiedź na ostatnie zapytanie; null = jeszcze nie przyszła
-  const [wyniki, setWyniki] = useState<{ q: string; list: PickedPlace[] } | null>(null);
+  const [wyniki, setWyniki] = useState<{ q: string; list: PickedPlace[]; exact: boolean } | null>(null);
+  // Tekst, dla którego trwa dokładniejsze szukanie (Enter)
+  const [dokladnie, setDokladnie] = useState<string | null>(null);
   const [kadr, setKadr] = useState<MapBounds>(() => {
     const at = (value && polozenie(trip, value)) ?? trip.stayAt;
     return at ? okolica(at, 0) : trip.at ? okolica(trip.at, 0.03) : EUROPA;
@@ -66,14 +74,11 @@ export function PlacePicker({
   const [lat, lon] = [blisko?.lat, blisko?.lon];
   useEffect(() => {
     if (fraza.length < 2) return;
-    const near = lat === undefined || lon === undefined ? null : { lat, lon };
     // Odpowiedź na wcześniejszy tekst przepada
     let aktualne = true;
     const t = setTimeout(async () => {
-      const znalezione = await findPlaces(fraza, near).catch(() => []);
-      if (!aktualne) return;
-      const lista = near ? [...znalezione].sort((a, b) => distanceKm(near, a) - distanceKm(near, b)) : znalezione;
-      setWyniki({ q: fraza, list: lista.map((m) => ({ place: m.title, address: m.address, at: { lat: m.lat, lon: m.lon }, kind: m.kind, atStay: false })) });
+      const list = await szukaj(fraza, lat === undefined || lon === undefined ? null : { lat, lon }, false);
+      if (aktualne) setWyniki({ q: fraza, list, exact: false });
     }, CZEKAJ_MS);
     return () => {
       aktualne = false;
@@ -81,13 +86,23 @@ export function PlacePicker({
     };
   }, [fraza, lat, lon]);
 
+  async function szukajDokladniej() {
+    if (dokladnie === fraza) return;
+    setDokladnie(fraza);
+    const list = await szukaj(fraza, blisko, true);
+    setDokladnie((d) => (d === fraza ? null : d));
+    // Wpisano już coś innego i przyszła na to odpowiedź
+    setWyniki((w) => (w?.q === fraza ? { q: fraza, list, exact: true } : w));
+  }
+
   // Bez wpisanego tekstu: nocleg i miejsca, które już są w planie
   const uzyte = new Map<string, PickedPlace>();
   if (trip.stayAt) uzyte.set("bed", { place: "", address: "", at: null, kind: "bed", atStay: true });
   for (const p of points) if (p.at && !uzyte.has(placeKey(trip, p))) uzyte.set(placeKey(trip, p), { place: p.place, address: p.address, at: p.at, kind: p.kind, atStay: false });
 
   const lista = szuka ? (wyniki?.list ?? []) : [...uzyte.values()];
-  const nic = szuka && wyniki?.q === fraza && !lista.length;
+  const trwa = szuka && dokladnie === fraza;
+  const nic = szuka && !trwa && wyniki?.q === fraza && !lista.length;
   const toSamo = (m: PickedPlace) => !!value && (m.atStay ? value.atStay : !value.atStay && m.at?.lat === value.at?.lat && m.at?.lon === value.at?.lon);
   const wybrany = lista.findIndex(toSamo);
 
@@ -105,7 +120,8 @@ export function PlacePicker({
       if (lista.length) wybierz(wybrany < 0 ? (e.key === "ArrowDown" ? 0 : lista.length - 1) : (wybrany + (e.key === "ArrowDown" ? 1 : -1) + lista.length) % lista.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (value) onConfirm(value);
+      if (nic && !wyniki.exact) void szukajDokladniej();
+      else if (value) onConfirm(value);
       else wybierz(0);
     }
   }
@@ -139,9 +155,17 @@ export function PlacePicker({
         </label>
         <div role="status" className="contents">
           {nic ? (
-            <p className="m-0 px-2 py-3 text-[13.5px] leading-5 text-[#71717a]">Nic nie znaleźliśmy. Zmień nazwę albo kliknij miejsce na mapie.</p>
+            <p className="m-0 px-2 py-3 text-[13.5px] leading-5 text-[#71717a]">
+              Nic nie znaleźliśmy.{" "}
+              {!wyniki.exact && (
+                <button type="button" onClick={() => void szukajDokladniej()} className="cursor-pointer border-0 bg-transparent p-0 text-[#18181b] underline outline-none focus-visible:shadow-focus">
+                  Enter: szukaj dokładniej
+                </button>
+              )}{" "}
+              Zmień nazwę albo kliknij miejsce na mapie.
+            </p>
           ) : (
-            (szuka || lista.length > 0) && <span className="kk mx-2 mt-1 mb-1.5">{!szuka ? "W tym wyjeździe" : wyniki ? "Wyniki" : "Szukam…"}</span>
+            (szuka || lista.length > 0) && <span className="kk mx-2 mt-1 mb-1.5">{!szuka ? "W tym wyjeździe" : wyniki && !trwa ? "Wyniki" : "Szukam…"}</span>
           )}
         </div>
         <div id="pp-lista" role="listbox" aria-label="Miejsca" className="min-h-0 overflow-y-auto">

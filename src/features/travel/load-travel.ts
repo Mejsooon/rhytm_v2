@@ -12,6 +12,7 @@ import type { Database, Json } from "@/types/database";
 import {
   HOME,
   localClock,
+  paymentBooking,
   todayTrip,
   tripCard,
   tripEvents,
@@ -110,9 +111,9 @@ const toBooking = (b: Wiersz<"trip_bookings">): TripBooking => ({
   createdAt: b.created_at,
 });
 const toItem = (i: Wiersz<"trip_items">): TripItem => ({ id: i.id, grp: i.grp as TripItem["grp"], title: i.title, done: i.done, fromTemplate: i.from_template, position: i.position });
-const toPayment = (m: Wiersz<"money_transactions">): TripPayment => ({
+const toPayment = (m: Wiersz<"money_transactions">, zywaRezerwacja: boolean): TripPayment => ({
   id: m.id,
-  bookingId: m.booking_id,
+  ...paymentBooking(m.booking_id, zywaRezerwacja),
   amount: toGrosze(m.amount),
   date: m.date,
   accountId: m.account_id,
@@ -127,7 +128,7 @@ const toData = (w: Wiersze): TripData => ({
   points: zywe(w.points).map(toPoint),
   bookings: zywe(w.bookings).map(toBooking),
   items: w.items.map(toItem),
-  payments: zywe(w.payments).filter((m) => m.kind === "expense").map(toPayment),
+  payments: zywe(w.payments).filter((m) => m.kind === "expense").map((m) => toPayment(m, zywe(w.bookings).some((b) => b.id === m.booking_id))),
 });
 
 // Wyjazd ze wszystkim i migawka do „Cofnij”; null = nie ma go albo jest w Koszu
@@ -206,7 +207,7 @@ const toTemplates = (szablony: Wiersz<"workout_templates">[], pozycje: { templat
 
 // Serie, treningi i wyjątki od podanego dnia: z tego skipPreview liczy „Zabierz na wyjazd”
 async function loadSchedule(supabase: Baza, userId: string, from: IsoDate): Promise<Schedule> {
-  const [bloki, wyjatki, kategorie, szablony, pozycje, pominiete, statusy, sesje] = await Promise.all([
+  const [bloki, wyjatki, kategorie, szablony, pozycje, pominiete, statusy, sesje, zadania] = await Promise.all([
     wszystkie((od, doo) => supabase.from("blocks").select("*").eq("user_id", userId).or(`recurrence.not.is.null,start_local.gte.${from}T00:00:00`).order("id").range(od, doo)),
     wszystkie((od, doo) => supabase.from("block_exceptions").select("*").eq("user_id", userId).gte("occurrence_date", from).order("occurrence_date").order("block_id").range(od, doo)),
     wszystkie((od, doo) => supabase.from("categories").select("id, color").eq("user_id", userId).order("id").range(od, doo)),
@@ -217,7 +218,10 @@ async function loadSchedule(supabase: Baza, userId: string, from: IsoDate): Prom
       supabase.from("block_statuses").select("block_id, occurrence_date").eq("user_id", userId).gte("occurrence_date", from).not("status", "is", null).order("occurrence_date").order("block_id").range(od, doo),
     ),
     wszystkie((od, doo) => supabase.from("sport_sessions").select("template_id, template_date").eq("user_id", userId).gte("template_date", from).order("id").range(od, doo)),
+    wszystkie((od, doo) => supabase.from("tasks").select("block_id, occurrence_date").eq("user_id", userId).eq("done", false).gte("occurrence_date", from).order("id").range(od, doo)),
   ]);
+  const todo: Record<string, number> = {};
+  for (const z of zadania) todo[`${z.block_id}:${z.occurrence_date}`] = (todo[`${z.block_id}:${z.occurrence_date}`] ?? 0) + 1;
   return {
     blocks: bloki as BlockRow[],
     exceptions: wyjatki as ExceptionRow[],
@@ -226,6 +230,7 @@ async function loadSchedule(supabase: Baza, userId: string, from: IsoDate): Prom
     skips: pominiete.map((p) => ({ templateId: p.template_id, date: p.date, tripId: p.trip_id })),
     settled: statusy.map((s) => `${s.block_id}:${s.occurrence_date}`),
     trained: sesje.map((s) => `${s.template_id}:${s.template_date}`),
+    todo,
   };
 }
 

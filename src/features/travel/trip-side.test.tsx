@@ -87,7 +87,7 @@ describe("rezerwacja", () => {
     await klik(u, "button", "Dodaj rezerwację");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(akcje.saveBooking).toHaveBeenCalledWith("lis", {
-      id: null, kind: "ticket", title: "Oceanarium", details: "", code: "OC-5521", price: 4000, per: "person", date: "2027-02-15", startMin: 1050, endMin: 1170, date2: null, start2: null, end2: null,
+      id: expect.any(String), kind: "ticket", title: "Oceanarium", details: "", code: "OC-5521", price: 4000, per: "person", date: "2027-02-15", startMin: 1050, endMin: 1170, date2: null, start2: null, end2: null,
       inCalendar: true, dueDate: "2027-02-12", pay: { mode: "paid", date: "2026-11-17", accountId: "acc-karta", deposit: 0 },
     });
   });
@@ -184,6 +184,10 @@ describe("rezerwacja", () => {
     await klik(u, "button", "Dodaj rezerwację");
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Błąd"));
     expect(pole("Nazwa")).toHaveValue("Auto");
+    // Ponowienie idzie z tym samym id
+    await klik(u, "button", "Dodaj rezerwację");
+    await waitFor(() => expect(akcje.saveBooking).toHaveBeenCalledTimes(2));
+    expect(akcje.saveBooking.mock.calls[1][1].id).toBe(akcje.saveBooking.mock.calls[0][1].id);
   });
 
   it("zwrot tylko w granicach wpłat", async () => {
@@ -195,7 +199,7 @@ describe("rezerwacja", () => {
     expect(alerty()).toEqual(["Zwrot od 0,01 do 300 zł."]);
     wpisz("Kwota zwrotu", "120,50");
     await klik(u, "button", "Zapisz zwrot");
-    await waitFor(() => expect(akcje.refundBooking).toHaveBeenCalledWith("lis", "lis-casa", 12050, "acc-oszcz"));
+    await waitFor(() => expect(akcje.refundBooking).toHaveBeenCalledWith("lis", "lis-casa", { id: expect.any(String), amount: 12050, accountId: "acc-oszcz" }));
   });
 
   it("usunięcie opłaconej pyta o zapłatę, nieopłaconej nie", async () => {
@@ -223,8 +227,23 @@ describe("budżet i pakowanie", () => {
     expect(alerty()).toEqual(["Wpisz nazwę i kwotę, np. 25 albo 12,50."]);
     expect(akcje.addTripExpense).not.toHaveBeenCalled();
     await u.type(pole("Nowy wydatek: kwota"), "12,50{Enter}");
-    await waitFor(() => expect(akcje.addTripExpense).toHaveBeenCalledWith("lis", { description: "Metro", amount: 1250 }));
+    await waitFor(() => expect(akcje.addTripExpense).toHaveBeenCalledWith("lis", { id: expect.any(String), description: "Metro", amount: 1250 }));
     expect(pole("Nowy wydatek: nazwa")).toHaveValue("");
+  });
+
+  it("nieudany wydatek wraca do pól i ponawia się z tym samym id, następny ma nowe", async () => {
+    akcje.addTripExpense.mockResolvedValueOnce({ ok: false, message: "Błąd" });
+    const u = pokaz();
+    await u.type(pole("Nowy wydatek: nazwa"), "Metro");
+    await u.type(pole("Nowy wydatek: kwota"), "12{Enter}");
+    await waitFor(() => expect(pole("Nowy wydatek: nazwa")).toHaveValue("Metro"));
+    await klik(u, "button", "Dodaj");
+    await waitFor(() => expect(akcje.addTripExpense).toHaveBeenCalledTimes(2));
+    await u.type(pole("Nowy wydatek: nazwa"), "Metro");
+    await u.type(pole("Nowy wydatek: kwota"), "12{Enter}");
+    await waitFor(() => expect(akcje.addTripExpense).toHaveBeenCalledTimes(3));
+    const [a, b, c] = akcje.addTripExpense.mock.calls.map((x) => x[1].id);
+    expect([b === a, c === a]).toEqual([true, false]);
   });
 
   it("rzecz dodaje się do wybranej grupy, powtórzona nie", async () => {

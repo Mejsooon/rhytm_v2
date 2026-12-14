@@ -103,6 +103,12 @@ describe("loadMoney", () => {
     expect(syncRenewals).toHaveBeenCalledWith(expect.anything(), "u1", "2026-11-17", SUBS);
   });
 
+  it("zapłata po rezerwacji w Koszu nie jest już jej płatnością", async () => {
+    const zaplata = (id: string, deleted_at: string | null) => wBazie(id, { trip_id: "lis", booking_id: "casa", trip_bookings: { deleted_at } });
+    tabele.money_transactions = fakeTable({ data: [zaplata("zywa", null), zaplata("po", "2026-11-16T10:00:00Z")] });
+    expect((await wczytaj()).txs.map((t) => [t.bookingId, t.cancelled ?? false])).toEqual([["casa", false], [null, true]]);
+  });
+
   it("odnowienia w kalendarzu: włączone tylko, gdy włączone są i profil, i pole", async () => {
     const pole = (show_in_calendar?: boolean) => ({ ...SUBS, fields: [{ id: "r", name: "Data", type: "renewal", position: 0, isTitle: false, config: { system: true, show_in_calendar } }] });
     tabele.profiles = fakeTable({ single: { timezone: "Europe/Warsaw", calendar_show_renewals: true } });

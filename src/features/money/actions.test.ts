@@ -169,6 +169,7 @@ describe("transakcje", () => {
 describe("transakcje wyjazdów", () => {
   const zaplata: TxInput = { ...wydatek, description: "Karta SIM", categoryId: PODROZE, tripId: LIZBONA };
   const wWyjezdzie = { ...wBazie, id: TX, description: "Casa Alfama", amount: 300, category_id: PODROZE, trip_id: LIZBONA, renewal_date: null };
+  const zywa = { booking_id: CASA, trip_bookings: { deleted_at: null } };
   const zRezerwacji: TxInput = { ...zaplata, description: "Casa Alfama", amount: 30000 };
   beforeEach(() => {
     tabele.money_categories = fakeTable({ single: { id: PODROZE, system_key: "trip" } });
@@ -204,7 +205,7 @@ describe("transakcje wyjazdów", () => {
   });
 
   it("płatność rezerwacji: kwota do zmiany, kategoria, rodzaj i wyjazd nie", async () => {
-    tabele.money_transactions = fakeTable({ single: { ...wWyjezdzie, booking_id: CASA } });
+    tabele.money_transactions = fakeTable({ single: { ...wWyjezdzie, ...zywa } });
     expect((await updateTransaction(TX, { ...zRezerwacji, amount: 25000 })).ok).toBe(true);
     tabele.money_transactions.update.mockClear();
     for (const z of [{ tripId: null }, { tripId: TATRY }, { kind: "income" as const }]) expect([z, (await updateTransaction(TX, { ...zRezerwacji, ...z })).ok]).toEqual([z, false]);
@@ -214,18 +215,36 @@ describe("transakcje wyjazdów", () => {
   });
 
   it("zwrot zachowuje minus i nie przekracza wpłat; nowego zwrotu tu nie ma", async () => {
-    tabele.money_transactions = fakeTable({ single: { ...wWyjezdzie, amount: -100, booking_id: CASA }, data: [{ amount: 300 }, { amount: -50 }] });
+    tabele.money_transactions = fakeTable({ single: { ...wWyjezdzie, amount: -100, ...zywa } });
     expect((await updateTransaction(TX, { ...zRezerwacji, amount: -25000 })).ok).toBe(true);
     expect(tabele.money_transactions.update).toHaveBeenLastCalledWith(expect.objectContaining({ amount: -250 }));
-    expect(await updateTransaction(TX, { ...zRezerwacji, amount: -25001 })).toEqual({ ok: false, message: "Zwrot nie może być większy niż wpłaty." });
     expect((await updateTransaction(TX, { ...zRezerwacji, amount: 25000 })).ok).toBe(false);
     expect((await addTransaction({ ...zRezerwacji, amount: -25000 })).ok).toBe(false);
     expect((await duplicateTransaction(TX)).ok).toBe(false);
     expect(tabele.money_transactions.insert).not.toHaveBeenCalled();
   });
 
+  it("zapłata po usuniętej rezerwacji to zwykły wydatek; przeniesiona traci powiązanie, poprawiona nie", async () => {
+    tabele.money_transactions = fakeTable({ single: { ...wWyjezdzie, booking_id: CASA, trip_bookings: { deleted_at: "2026-11-16T10:00:00Z" } } });
+    expect((await updateTransaction(TX, { ...zRezerwacji, amount: 25000 })).ok).toBe(true);
+    expect(tabele.money_transactions.update.mock.lastCall?.[0]).not.toHaveProperty("booking_id");
+    expect((await updateTransaction(TX, { ...zRezerwacji, tripId: TATRY })).ok).toBe(true);
+    expect(tabele.money_transactions.update).toHaveBeenLastCalledWith(expect.objectContaining({ trip_id: TATRY, booking_id: null }));
+  });
+
+  it("suma płatności rezerwacji poniżej zera: wyjaśnienie zamiast ogólnego błędu", async () => {
+    const zaMalo = { ok: false, message: "Zwroty tej rezerwacji byłyby większe niż jej wpłaty. Najpierw usuń albo zmniejsz zwrot." };
+    tabele.money_transactions = fakeTable({ error: { message: "refund_too_big" } });
+    expect(await deleteTransactions([TX])).toEqual(zaMalo);
+    // Odczyt się udaje, zapis odrzuca baza
+    const zapis = fakeTable({ error: { message: "refund_too_big" } });
+    tabele.money_transactions = fakeTable({ single: { ...wWyjezdzie, ...zywa } });
+    tabele.money_transactions.update = zapis.update;
+    expect(await updateTransaction(TX, { ...zRezerwacji, amount: 100 })).toEqual(zaMalo);
+  });
+
   it("duplikat zostaje w wyjeździe, ale bez rezerwacji", async () => {
-    tabele.money_transactions = fakeTable({ single: { ...wWyjezdzie, booking_id: CASA } });
+    tabele.money_transactions = fakeTable({ single: { ...wWyjezdzie, ...zywa } });
     expect((await duplicateTransaction(TX)).ok).toBe(true);
     const wpis = tabele.money_transactions.insert.mock.calls[0][0];
     expect(wpis).toMatchObject({ trip_id: LIZBONA, amount: 300, date: "2026-11-17" });

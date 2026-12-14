@@ -28,10 +28,16 @@ import {
 } from "./actions";
 import { bookingMoney, bookingName, lostPoints, nextPayments, nights, type TripData, type TripPage, type TripPayment, type TripPoint } from "./model";
 import { templateItems, type PackGroup } from "./packing";
-import type { BookingInput, EditTripInput, ExpenseInput, MoveInput, PointInput } from "./schemas";
+import type { BookingInput, EditTripInput, ExpenseInput, MoveInput, PointInput, RefundInput } from "./schemas";
 
-// Jeden komunikat naraz: „Cofnij” ze starszego nadpisałoby nowszą zmianę
-const TOAST = "podroze";
+// „Cofnij” oddaje cały wyjazd sprzed zmiany, więc starsze skasowałoby nowszy zapis. Każdy zapis (tu i w Kalendarzu) chowa
+// więc poprzedni komunikat. Id jest za każdym razem inne, bo sonner gubi komunikat pokazany pod właśnie chowanym.
+let nrToastu = 0;
+export function nextTripToast(): string {
+  toast.dismiss(`podroze-${nrToastu}`);
+  return `podroze-${++nrToastu}`;
+}
+export const isLastTripToast = (id: string) => id === `podroze-${nrToastu}`;
 
 // Wyjazd po zapisie okna edycji i okna rezerwacji: zmiana na ekranie i podgląd w oknie
 export function applyTrip(d: TripData, input: EditTripInput): TripData {
@@ -52,10 +58,10 @@ export function applyTrip(d: TripData, input: EditTripInput): TripData {
   };
 }
 export function applyBooking(d: TripData, input: BookingInput): TripData {
-  const { pay, id: stareId, ...pola } = input;
-  const bookingId = stareId ?? crypto.randomUUID();
+  const { pay, ...pola } = input;
+  const bookingId = input.id;
   const stara = d.bookings.find((b) => b.id === bookingId);
-  const nowa = { ...pola, id: bookingId, dueDate: pay.mode === "paid" ? (stara?.dueDate ?? null) : input.dueDate, createdAt: stara?.createdAt ?? new Date().toISOString() };
+  const nowa = { ...pola, dueDate: pay.mode === "paid" ? (stara?.dueDate ?? null) : input.dueDate, createdAt: stara?.createdAt ?? new Date().toISOString() };
   const jej = d.payments.filter((p) => p.bookingId === bookingId);
   const cena = input.price * (input.per === "person" ? d.trip.people : 1);
   return {
@@ -80,6 +86,7 @@ export function useTripSave(page: Pick<TripPage, "data" | "today" | "defaultAcco
     const k = JSON.stringify(klucz);
     if (ostatnia.current === k) return Promise.resolve(false);
     ostatnia.current = k;
+    const idToastu = nextTripToast();
     const zapis = kolejka.current.then(() => akcja().catch(() => null));
     kolejka.current = zapis;
     let koniec!: (ok: boolean) => void;
@@ -90,15 +97,16 @@ export function useTripSave(page: Pick<TripPage, "data" | "today" | "defaultAcco
       if (ostatnia.current === k) ostatnia.current = "";
       koniec(w?.ok === true);
       if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
-      else if (tekst === null) toast.dismiss(TOAST);
-      else {
+      // Gdy ruszył już następny zapis, komunikat pokaże on
+      else if (tekst !== null && isLastTripToast(idToastu)) {
         const { undo } = w;
-        const cofnij = undo === undefined ? undefined : () => {
+        const cofnij = undo === undefined ? undefined : async () => {
+          if (!isLastTripToast(idToastu)) return { ok: true as const };
           const u = kolejka.current.then(() => undoTrip(undo));
           kolejka.current = u.catch(() => null);
           return u;
         };
-        undoToast(tekst, cofnij, undefined, TOAST);
+        undoToast(tekst, cofnij, undefined, idToastu);
       }
       router.refresh();
     });
@@ -106,8 +114,7 @@ export function useTripSave(page: Pick<TripPage, "data" | "today" | "defaultAcco
   }
 
   const punkt = (pointId: string, z: Partial<TripPoint>) => (d: TripData): TripData => ({ ...d, points: d.points.map((p) => (p.id === pointId ? { ...p, ...z } : p)) });
-  // Nowa wpłata na ekranie; serwer liczy ją sam
-  const wplata = (p: Omit<TripPayment, "id" | "createdAt">): TripPayment => ({ ...p, id: crypto.randomUUID(), createdAt: new Date().toISOString() });
+  const wplata = (p: Omit<TripPayment, "createdAt">): TripPayment => ({ ...p, createdAt: new Date().toISOString() });
   const konto = page.defaultAccountId ?? "";
 
   return {
@@ -130,7 +137,7 @@ export function useTripSave(page: Pick<TripPage, "data" | "today" | "defaultAcco
       zapisz(["booking-", bookingId, keep], (d) => ({
         ...d,
         bookings: d.bookings.filter((b) => b.id !== bookingId),
-        payments: d.payments.flatMap((p) => (p.bookingId !== bookingId ? p : keep ? { ...p, bookingId: null, description: `${p.description} (odwołane)` } : [])),
+        payments: d.payments.flatMap((p) => (p.bookingId !== bookingId ? p : keep ? { ...p, bookingId: null, cancelled: true } : [])),
       }), () => deleteBooking(id, bookingId, keep), tekst),
     payBooking: (bookingId: string, tekst: string | null) =>
       zapisz(["pay", bookingId], (d) => {
@@ -142,18 +149,18 @@ export function useTripSave(page: Pick<TripPage, "data" | "today" | "defaultAcco
         const pay = { mode: "paid" as const, date: page.today, accountId: konto, deposit: 0 };
         return { ...d, payments: [...d.payments.filter((p) => p.bookingId !== bookingId), ...nextPayments(b, jej, gross, pay, () => crypto.randomUUID(), new Date().toISOString())] };
       }, () => payBooking(id, bookingId), tekst),
-    refundBooking: (bookingId: string, amount: number, accountId: string, tekst: string | null) =>
-      zapisz(["refund", bookingId, amount, accountId], (d) => {
+    refundBooking: (bookingId: string, input: RefundInput, tekst: string | null) =>
+      zapisz(["refund", bookingId, input], (d) => {
         const b = d.bookings.find((x) => x.id === bookingId);
-        return b ? { ...d, payments: [...d.payments, wplata({ bookingId, amount: -amount, date: page.today, accountId, description: `${bookingName(b.title)}, zwrot` })] } : d;
-      }, () => refundBooking(id, bookingId, amount, accountId), tekst),
+        return b ? { ...d, payments: [...d.payments, wplata({ id: input.id, bookingId, amount: -input.amount, date: page.today, accountId: input.accountId, description: `${bookingName(b.title)}, zwrot` })] } : d;
+      }, () => refundBooking(id, bookingId, input), tekst),
     setBookingCalendar: (bookingId: string, on: boolean, tekst: string | null) =>
       zapisz(["bcal", bookingId, on], (d) => ({ ...d, bookings: d.bookings.map((b) => (b.id === bookingId ? { ...b, inCalendar: on } : b)) }), () => setBookingCalendar(id, bookingId, on), tekst),
 
     addExpense: (input: ExpenseInput, tekst: string | null) =>
       zapisz(["expense", input], (d) => ({
         ...d,
-        payments: [...d.payments, wplata({ bookingId: null, amount: input.amount, date: input.date ?? page.today, accountId: input.accountId ?? konto, description: input.description })],
+        payments: [...d.payments, wplata({ id: input.id, bookingId: null, amount: input.amount, date: input.date ?? page.today, accountId: input.accountId ?? konto, description: input.description })],
       }), () => addTripExpense(id, input), tekst),
     deleteExpense: (paymentId: string, tekst: string | null) =>
       zapisz(["expense-", paymentId], (d) => ({ ...d, payments: d.payments.filter((p) => p.id !== paymentId) }), () => deleteTripExpense(id, paymentId), tekst),

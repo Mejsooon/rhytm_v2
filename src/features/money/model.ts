@@ -36,8 +36,10 @@ export type Tx = {
   accountId: string;
   toAccountId: string | null;
   tripId: string | null;
-  // płatność albo zwrot rezerwacji z Podróży
+  // płatność albo zwrot żywej rezerwacji z Podróży
   bookingId: string | null;
+  // zapłata zostawiona po usuniętej rezerwacji: zwykły wydatek wyjazdu z dopiskiem
+  cancelled?: boolean;
   renewal: boolean;
   // z wyciągu banku
   imported: boolean;

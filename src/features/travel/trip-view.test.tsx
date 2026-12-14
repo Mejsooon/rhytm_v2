@@ -105,6 +105,18 @@ it("miejsce z listy: spóźniona odpowiedź przepada, najbliższe noclegu jest p
   expect(punkt()).toMatchObject({ id: "fado", place: "Clube de Fado", address: "Ulica 1", at: { lat: 38.7099, lon: -9.13 }, kind: "food", atStay: false });
 });
 
+it("dokładniejsze szukanie rusza dopiero po Enterze, a nie w trakcie pisania", async () => {
+  akcje.findPlaces.mockImplementation(async (_q: string, _near: unknown, exact: boolean) => (exact ? [{ title: "Ukryty bar", address: "", lat: 38.71, lon: -9.13, kind: "food" }] : []));
+  const { user } = pokaz(fado());
+  await user.click(przycisk("Dodaj miejsce: Fado w Alfamie"));
+  expect(await okno().findByText("Enter: szukaj dokładniej")).toBeInTheDocument();
+  expect(akcje.findPlaces.mock.calls.map((c) => c[2])).toEqual([false]);
+  await user.click(okno().getByRole("combobox", { name: "Szukaj miejsca" }));
+  await user.keyboard("{Enter}");
+  expect(await okno().findByRole("option", { name: /Ukryty bar/ })).toBeInTheDocument();
+  expect(akcje.findPlaces.mock.calls.map((c) => [c[0], c[2]])).toEqual([["Fado w Alfamie", false], ["Fado w Alfamie", true]]);
+});
+
 it("bez wyników można wskazać miejsce na mapie, a „Wróć” niczego nie zmienia", async () => {
   akcje.findPlaces.mockRejectedValue(new Error("brak sieci"));
   const { user } = pokaz(fado());

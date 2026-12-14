@@ -60,8 +60,8 @@ Funkcje (wszystkie `security invoker`, `search_path = ''`):
 11. Budżet wyjazdu = rezerwacje + plan dni + inne wydatki. Koszty planu dni to szacunek i nie trafiają do Pieniędzy.
 12. Wpłata to wydatek w kategorii „Podróże” w dniu zapłaty, z wybranego konta. Zaliczka ma opis „<nazwa>, zaliczka”. „Oznacz jako opłacone” dopisuje brakującą resztę dziś z konta domyślnego.
 13. Edycja rezerwacji zachowuje wcześniejsze wpłaty. „Opłacona” dopisuje tylko resztę. „Do opłacenia” na opłaconej usuwa wpłaty (z „Cofnij”). Gdy cena spadnie poniżej wpłat, wpłaty zostają, a pod kwotą widać „nadpłata X zł” i można zapisać zwrot.
-14. Zwrot: od 0,01 do sumy wpłat minus zwroty; ujemny wydatek tej rezerwacji.
-15. Usunięcie opłaconej rezerwacji pyta: zostawić zapłatę (przechodzi do „Innych wydatków” z dopiskiem „(odwołane)”) albo usunąć też ją.
+14. Zwrot: od 0,01 do sumy wpłat minus zwroty; ujemny wydatek tej rezerwacji. Suma płatności rezerwacji nigdy nie spada poniżej zera, także przy edycji i usuwaniu w Pieniądzach (pilnuje baza).
+15. Usunięcie opłaconej rezerwacji pyta: zostawić zapłatę (jest wtedy w „Innych wydatkach” z dopiskiem „(odwołane)”) albo usunąć też ją. Zostawiona pamięta rezerwację: przywrócenie z Kosza znów czyni ją jej wpłatą, więc nic nie liczy się dwa razy.
 16. „Inny wydatek” = transakcja z `trip_id` bez rezerwacji, też ta dodana w Pieniądzach albo na karcie Dziś.
 17. Wyjazd „poza Pieniędzmi”: te same płatności, ale `outside = true`. Przełączenie w edycji przestawia wszystkie transakcje wyjazdu.
 18. Usunięcie albo zmiana kwoty transakcji w Pieniądzach działa od razu na wyjazd (rezerwacja wraca do opłacenia).
@@ -75,7 +75,7 @@ Funkcje (wszystkie `security invoker`, `search_path = ''`):
 24. Punkt bez miejsca nie wchodzi do odległości; na mapie stoi przy noclegu z dopiskiem „bez adresu”, a gdy noclegu nie ma, nie ma go na mapie.
 25. Mapa pojawia się, gdy jest nocleg ze współrzędnymi albo pierwszy punkt z miejscem.
 26. Mapa trasy i mapa wyjazdów: prawdziwy zarys lądu i wody, bez ulic i nazw, w kolorach makiety. Ulice są tylko w oknie „Wybierz miejsce”. Gdy kafelki nie dojdą, zostają siatka, znaczniki i trasy.
-27. Szukanie miejsca: najpierw Photon (blisko noclegu albo celu), przy braku wyników Nominatim. Cel wyjazdu i adres noclegu: Nominatim, dopiero po wyjściu z pola. Zapytania idą przez nasz serwer, bez danych użytkownika. Podpis „© OpenStreetMap” na każdej mapie.
+27. Szukanie miejsca: Photon w trakcie pisania (blisko noclegu albo celu), a przy braku wyników Nominatim, dopiero po Enterze. Najwyżej 30 pytań na minutę z konta. Gdy mapa nie odpowiada, edycja wyjazdu zostawia poprzednie położenie. Cel wyjazdu i adres noclegu: Nominatim, dopiero po wyjściu z pola. Zapytania idą przez nasz serwer, bez danych użytkownika. Podpis „OpenFreeMap © OpenMapTiles © OpenStreetMap” na każdej mapie.
 
 **Czas lokalny**
 28. Strefę celu liczymy ze współrzędnych. Godziny lotu są lokalne dla lotnisk, plan w czasie celu. Różnica do strefy profilu liczona na dzień wyjazdu („−1 h”), zero = bez dopisku.

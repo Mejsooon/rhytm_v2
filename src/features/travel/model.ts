@@ -76,8 +76,9 @@ export type TripBooking = {
   createdAt: string;
 };
 export type TripItem = { id: string; grp: PackGroup; title: string; done: boolean; fromTemplate: boolean; position: number };
-// Wydatek z Pieniędzy przypisany do wyjazdu; ujemny = zwrot, bookingId null = „inny wydatek” (r. 16)
-export type TripPayment = { id: string; bookingId: string | null; amount: number; date: IsoDate; accountId: string; description: string; createdAt: string };
+// Wydatek z Pieniędzy przypisany do wyjazdu; ujemny = zwrot, bookingId null = „inny wydatek” (r. 16).
+// cancelled: zapłata zostawiona po rezerwacji, która leży w Koszu; wraca do niej po przywróceniu (r. 15)
+export type TripPayment = { id: string; bookingId: string | null; cancelled?: boolean; amount: number; date: IsoDate; accountId: string; description: string; createdAt: string };
 export type TripData = { trip: Trip; points: TripPoint[]; bookings: TripBooking[]; items: TripItem[]; payments: TripPayment[] };
 
 // Plan tygodnia do okna „Zabierz na wyjazd” i listy pominiętych
@@ -91,6 +92,8 @@ export type Schedule = {
   // rozliczone wystąpienia „<blok>:<data>” i dni szablonów z treningiem „<szablon>:<data>”
   settled: string[];
   trained: string[];
+  // niezrobione zadania wystąpień „<blok>:<data>”
+  todo?: Record<string, number>;
 };
 // Profil potrzebny do tekstów i godzin
 export type TripContext = { timezone: string; currency: string; clock: "12" | "24" };
@@ -321,8 +324,12 @@ export function bookingMoney(b: TripBooking, people: number, payments: TripPayme
 }
 export const bookingCost = (b: TripBooking, people: number, payments: TripPayment[]) => bookingMoney(b, people, payments).cost;
 export const bookingLeft = (b: TripBooking, people: number, payments: TripPayment[]) => bookingMoney(b, people, payments).left;
-// „Inne wydatki” wyjazdu: transakcje bez rezerwacji
+// „Inne wydatki” wyjazdu: transakcje bez żywej rezerwacji
 export const otherExpenses = (payments: TripPayment[]) => payments.filter((p) => p.bookingId === null);
+// Rezerwacja zapłaty z bazy, o ile żyje; inaczej to inny wydatek, po usuniętej rezerwacji z dopiskiem (r. 15)
+export const paymentBooking = (bookingId: string | null, live: boolean): Pick<TripPayment, "bookingId" | "cancelled"> =>
+  bookingId !== null && !live ? { bookingId: null, cancelled: true } : { bookingId };
+export const paymentText = (p: { description: string; cancelled?: boolean }) => (p.cancelled ? `${p.description} (odwołane)` : p.description);
 
 export type TripBudget = { bookings: number; plan: number; other: number; total: number; left: number; paidBookings: number; paid: number; due: number };
 // Budżet wyjazdu: rezerwacje + plan dni + inne; paid = zapłacone razem z innymi, left ujemne = ponad budżet (r. 11)
@@ -343,7 +350,8 @@ export function nextPayments(b: Pick<TripBooking, "id" | "title">, old: TripPaym
   if (gross === 0) return old;
   const wplaty = old.filter((p) => p.amount > 0).sort(poKolei);
   const mam = wplaty.reduce((a, p) => a + p.amount, 0);
-  const cel = pay.mode === "paid" ? gross : pay.deposit;
+  // Wpłat nie może być mniej niż zwrotów; okno pilnuje tego wcześniej komunikatem (bookingProblem)
+  const cel = pay.mode === "paid" ? gross : Math.max(pay.deposit, old.reduce((a, p) => a - Math.min(0, p.amount), 0));
   const nowa = (amount: number, dopisek: string): TripPayment => ({
     id: newId(), bookingId: b.id, amount, date: pay.date, accountId: pay.accountId, description: dopisek ? `${bookingName(b.title)}, ${dopisek}` : b.title, createdAt: now,
   });
@@ -385,7 +393,9 @@ export function flightLegs({ trip, bookings }: Pick<TripData, "trip" | "bookings
   const dom = tripHome(trip);
   const start = { code: dom.code, city: dom.city, timezone };
   const cel = { code: tripCode(trip), city: trip.title, timezone: trip.tz ?? timezone };
-  const miasto = (code: string) => (code === start.code ? start : code === cel.code ? cel : { city: cityOfCode(code) ?? code, timezone: cel.timezone });
+  // Także start z innego miasta niż w polu „Trasa” jest w domu: ma strefę profilu
+  const zDomu = (code: string) => code === start.code || (code !== cel.code && code in STARTY);
+  const miasto = (code: string) => (code === start.code ? start : code === cel.code ? cel : { city: cityOfCode(code) ?? code, timezone: zDomu(code) ? timezone : cel.timezone });
   const wynik: FlightLeg[] = [];
   for (const b of bookings) {
     if (b.kind !== "flight") continue;
@@ -396,7 +406,7 @@ export function flightLegs({ trip, bookings }: Pick<TripData, "trip" | "bookings
       if (date === null || startMin === null) continue;
       const trasa = kody && (leg === 1 ? kody : [kody[1], kody[0]]);
       // Bez kodów: drugi odcinek albo osobny lot bliżej końca wyjazdu wraca do domu
-      const back = trasa ? trasa[1] === start.code : leg === 2 || (b.date2 === null && dniMiedzy(trip.start, date) > dniMiedzy(date, trip.end));
+      const back = leg === 2 || (trasa ? zDomu(trasa[1]) : b.date2 === null && dniMiedzy(trip.start, date) > dniMiedzy(date, trip.end));
       const [from, to] = trasa ? trasa.map(miasto) : back ? [cel, start] : [start, cel];
       const endDate = endMin !== null && endMin < startMin ? addDays(date, 1) : date;
       const trwa = endMin === null ? 0 : naUtc(endDate, endMin, to.timezone) - naUtc(date, startMin, from.timezone);
@@ -634,9 +644,9 @@ export type SkipQuery = { from: IsoDate; to: IsoDate; today: IsoDate; keep: stri
 export type SkipPreview = {
   // pomijane wystąpienia po wyborze `keep`
   items: SkipItem[];
-  // nazwy do zaznaczania, zabrane na początku; when np. „pn 08:00, wt 10:00” albo „4 razy”
-  names: { name: string; color: string | null; when: string; kept: boolean }[];
-  // „zostaje Czytanie · pomijamy 12 stałych bloków”
+  // nazwy do zaznaczania, zabrane na początku; when np. „pn 08:00, wt 10:00” albo „4 razy”, todo = niezrobione zadania
+  names: { name: string; color: string | null; when: string; kept: boolean; todo: number }[];
+  // „zostaje Czytanie · pomijamy 12 stałych bloków, w tym 2 zadania do zrobienia”
   text: string;
   // bloki jednorazowe w dniach wyjazdu, o które pytamy osobno (r. 9)
   oneOff: { id: string; date: IsoDate; startMin: number; title: string }[];
@@ -675,6 +685,7 @@ export function skipPreview(s: Schedule, q: SkipQuery): SkipPreview {
     .filter((i) => !q.restored?.includes(i.key) && !zostaje(i))
     .sort(poDacie);
 
+  const zadania = (w: SkipItem[]) => w.reduce((a, i) => a + (s.todo?.[i.key.slice(2)] ?? 0), 0);
   const zabrane = new Set(q.keep.map(klucz));
   const grupy = new Map<string, SkipItem[]>();
   for (const i of wszystkie) grupy.set(klucz(i.title), [...(grupy.get(klucz(i.title)) ?? []), i]);
@@ -684,15 +695,18 @@ export function skipPreview(s: Schedule, q: SkipQuery): SkipPreview {
       color: w[0].color,
       when: w.length > 2 ? `${w.length} razy` : w.map((i) => `${DNI_SKROT[weekdayOf(i.date)]} ${timeText(i.startMin)}`).join(", "),
       kept: zabrane.has(k),
+      todo: zadania(w),
     }))
     .sort((a, b) => Number(b.kept) - Number(a.kept));
   const items = wszystkie.filter((i) => !zabrane.has(klucz(i.title)));
   const zostaja = names.filter((n) => n.kept).map((n) => n.name);
+  const doZrobienia = zadania(items);
+  const wTym = doZrobienia ? `, w tym ${plPlural(doZrobienia, "zadanie", "zadania", "zadań")} do zrobienia` : "";
   const wybor = zostaja.length > 2 ? `zabierasz ${zostaja.length} · ` : zostaja.length ? `zostaje ${zostaja.join(", ")} · ` : "";
   return {
     items,
     names,
-    text: names.length ? `${wybor}pomijamy ${plPlural(items.length, "stały blok", "stałe bloki", "stałych bloków")}` : "brak stałych bloków w tych dniach",
+    text: names.length ? `${wybor}pomijamy ${plPlural(items.length, "stały blok", "stałe bloki", "stałych bloków")}${wTym}` : "brak stałych bloków w tych dniach",
     oneOff: wystapienia.filter((o) => !o.recurring).map((o) => ({ id: o.blockId, date: o.date, startMin: o.startMin, title: o.title })),
   };
 }

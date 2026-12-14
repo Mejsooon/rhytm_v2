@@ -2,13 +2,13 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const { akcje, toast } = vi.hoisted(() => ({
-  akcje: { toggleItem: vi.fn(), payBooking: vi.fn(), deletePoint: vi.fn(), updateTrip: vi.fn(), undoTrip: vi.fn() },
+  akcje: { toggleItem: vi.fn(), payBooking: vi.fn(), deletePoint: vi.fn(), updateTrip: vi.fn(), saveBooking: vi.fn(), undoTrip: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./actions", () => ({
-  addItem: vi.fn(), addTripExpense: vi.fn(), deleteBooking: vi.fn(), deleteTripExpense: vi.fn(), markPackingSeen: vi.fn(), movePoint: vi.fn(), refundBooking: vi.fn(), saveBooking: vi.fn(), savePoint: vi.fn(),
+  addItem: vi.fn(), addTripExpense: vi.fn(), deleteBooking: vi.fn(), deleteTripExpense: vi.fn(), markPackingSeen: vi.fn(), movePoint: vi.fn(), refundBooking: vi.fn(), savePoint: vi.fn(),
   setBookingCalendar: vi.fn(), setPointCalendar: vi.fn(), uncheckItems: vi.fn(), ...akcje,
 }));
 
@@ -69,4 +69,35 @@ it("zmiana szablonu zostawia odhaczone, a skrócenie zabiera punkty z wyciętych
   expect(tytuly.filter((t) => t === "Paszport")).toHaveLength(1);
   expect([tytuly.includes("Wygodne buty"), tytuly.includes("Sweter"), tytuly.includes("Klapki")]).toEqual([true, false, true]);
   expect(Math.max(...result.current.data.points.map((p) => p.day))).toBe(3);
+});
+
+it("nowy zapis chowa poprzedni komunikat, a jego „Cofnij” nie skasuje nowszej zmiany", async () => {
+  const zwolnij = wstrzymaj(akcje.payBooking);
+  const { result } = renderHook(() => useTripSave(tripPage()));
+  await act(async () => void result.current.payBooking("lis-casa", "Pierwsza"));
+  await act(async () => zwolnij[0]());
+  const [, pierwszy] = toast.mock.calls[0];
+  toast.dismiss.mockClear();
+  await act(async () => void result.current.payBooking("lis-card", "Druga"));
+  expect(toast.dismiss).toHaveBeenCalledWith(pierwszy.id);
+  // Kliknięte w ostatniej chwili, zanim komunikat zniknął
+  await act(async () => pierwszy.action.onClick());
+  await act(async () => zwolnij[1]());
+  expect(akcje.undoTrip).not.toHaveBeenCalled();
+  const [tekst, drugi] = toast.mock.calls[1];
+  expect([tekst, drugi.id === pierwszy.id]).toEqual(["Druga", false]);
+  akcje.undoTrip.mockResolvedValue({ ok: true });
+  await act(async () => drugi.action.onClick());
+  expect(akcje.undoTrip).toHaveBeenCalledTimes(1);
+});
+
+it("nowa rezerwacja ma od razu id, pod którym zapisze ją baza", async () => {
+  wstrzymaj(akcje.saveBooking);
+  const { result } = renderHook(() => useTripSave(tripPage()));
+  const pola = lizbona().bookings[1];
+  const nowa = { ...pola, id: "z-przegladarki", pay: { mode: "paid" as const, date: "2026-11-17", accountId: "acc-karta", deposit: 0 } };
+  await act(async () => void result.current.saveBooking(nowa, null));
+  expect(result.current.data.bookings.at(-1)?.id).toBe("z-przegladarki");
+  expect(result.current.data.payments.at(-1)?.bookingId).toBe("z-przegladarki");
+  expect(akcje.saveBooking).toHaveBeenCalledWith("lis", nowa);
 });

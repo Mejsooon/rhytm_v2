@@ -27,6 +27,7 @@ import {
 } from "./schemas";
 
 const BRAK_TRANSAKCJI = "Nie znaleziono transakcji.";
+const ZWROT = "Zwroty tej rezerwacji byłyby większe niż jej wpłaty. Najpierw usuń albo zmniejsz zwrot.";
 const BRAK_KONTA = "Nie znaleziono konta.";
 const ZAJETE_KONTO = "Masz już konto o tej nazwie.";
 const ZAJETA_KATEGORIA = "Taka kategoria już jest.";
@@ -128,7 +129,7 @@ async function wczytajTransakcje(
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_TRANSAKCJI };
   const { data, error } = await supabase
     .from("money_transactions")
-    .select("kind, date, description, amount, category_id, income_other, account_id, to_account_id, trip_id, booking_id")
+    .select("kind, date, description, amount, category_id, income_other, account_id, to_account_id, trip_id, booking_id, trip_bookings(deleted_at)")
     .eq("id", id)
     .eq("user_id", userId)
     .eq("outside", false)
@@ -139,7 +140,8 @@ async function wczytajTransakcje(
   if (data.kind === "correction") return { ok: false, message: "Korekty salda nie można zmienić." };
   return {
     ok: true,
-    bookingId: data.booking_id,
+    // Zapłata po usuniętej rezerwacji to zwykły wydatek wyjazdu
+    bookingId: data.trip_bookings?.deleted_at === null ? data.booking_id : null,
     tx: {
       kind: data.kind as TxInput["kind"],
       amount: toGrosze(data.amount),
@@ -191,15 +193,16 @@ export async function updateTransaction(id: string, input: TxInput): Promise<Act
   ) {
     return { ok: false, message: "Płatność rezerwacji i zwrot zostają w swoim wyjeździe i kategorii." };
   }
-  // Zwrot najwyżej do sumy wpłat minus inne zwroty tej rezerwacji, jak w Podróżach
-  if (zapisana.bookingId !== null && nowa.amount < 0) {
-    const inne = await supabase.from("money_transactions").select("amount").eq("user_id", userId).eq("booking_id", zapisana.bookingId).neq("id", id).is("deleted_at", null);
-    if (inne.error) return { ok: false, message: BLAD_ZAPISU };
-    if (toGrosze(inne.data.reduce((a, t) => a + t.amount, nowa.amount)) < 0) return { ok: false, message: "Zwrot nie może być większy niż wpłaty." };
-  }
 
-  const { error } = await supabase.from("money_transactions").update(nowa).eq("id", id).eq("user_id", userId);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  // Wydatek przeniesiony gdzie indziej nie wróci już do usuniętej rezerwacji po jej przywróceniu
+  const przeniesiona = nowa.trip_id !== stara.tripId;
+  const { error } = await supabase
+    .from("money_transactions")
+    .update({ ...nowa, ...(przeniesiona && { booking_id: null }) })
+    .eq("id", id)
+    .eq("user_id", userId);
+  // Że zwroty rezerwacji nie przekroczą wpłat, pilnuje baza
+  if (error) return { ok: false, message: error.message === "refund_too_big" ? ZWROT : BLAD_ZAPISU };
   odswiez();
   return { ok: true, before: stara };
 }
@@ -213,7 +216,7 @@ async function ustawUsuniecie(ids: string[], deletedAt: string | null): Promise<
     .update({ deleted_at: deletedAt })
     .eq("user_id", userId)
     .in("id", parsed.data);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: error.message === "refund_too_big" ? ZWROT : BLAD_ZAPISU };
   odswiez();
   return { ok: true };
 }

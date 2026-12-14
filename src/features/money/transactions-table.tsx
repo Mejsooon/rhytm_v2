@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { paymentText } from "@/features/travel/model";
 import { cn } from "@/lib/utils";
 import { deleteTransactions, duplicateTransaction, restoreTransactions } from "./actions";
 import { dzienMies, formatZl, type MoneyData, type Tx } from "./model";
@@ -52,7 +53,7 @@ export function TransactionsTable({
   const undoToast = useUndoToast();
   const zl = (gr: number) => formatZl(gr, data.currency);
   const konto = (id: string | null) => data.accounts.find((a) => a.id === id)?.name ?? "—";
-  const opis = (t: Tx) => (t.kind === "transfer" ? `${konto(t.accountId)} → ${konto(t.toAccountId)}` : t.description);
+  const opis = (t: Tx) => (t.kind === "transfer" ? `${konto(t.accountId)} → ${konto(t.toAccountId)}` : paymentText(t));
   // Przelew nie ma znaku, korekta ma własny, a zwrot z wyjazdu (ujemny wydatek) wychodzi na plusie
   const kwota = (t: Tx) => (t.kind === "expense" ? -t.amount : t.amount);
 

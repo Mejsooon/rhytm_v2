@@ -29,6 +29,8 @@ const godzina = (min: number | null) => (min === null ? "" : timeText(min));
 export function BookingDialog({ page, save, bookingId, preset, onClose }: BookingDialogProps) {
   // Wyjazd z chwili otwarcia: w trakcie zapisu ekran ma już tę rezerwację, a podgląd policzyłby ją drugi raz
   const [d] = useState(page.data);
+  // Ponowiony zapis nowej rezerwacji ma to samo id, więc po zerwanej odpowiedzi nic się nie dubluje
+  const [id] = useState(() => bookingId ?? crypto.randomUUID());
   const { trip } = d;
   const { today } = page;
   const zl = (gr: number) => tripZl(gr, page.currency);
@@ -94,7 +96,7 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
   const zlyPowrot = data2 === undefined || od2 === undefined;
 
   const input: BookingInput = {
-    id: bookingId,
+    id,
     kind: f.kind,
     title: f.title.trim(),
     details: f.details.trim(),
@@ -113,7 +115,7 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
     // Przy cenie zero nie pytamy o płatność, więc wcześniejsze wpłaty zostają (nadpłata)
     pay: gross === 0 ? { mode: "paid", date: today, accountId: kontoId, deposit: 0 } : { mode: f.mode, date: f.mode === "due" ? today : (dzienZaplaty ?? "9999-12-31"), accountId: kontoId, deposit: f.mode === "deposit" ? zaliczka : 0 },
   };
-  const problem = bookingProblem(input, trip, today, stara?.dueDate);
+  const problem = bookingProblem(input, trip, today, stara?.dueDate, dotad?.refunded);
   const blad = (pole: "when" | "back" | "pay") => (proba && problem?.field === pole ? problem.message : "");
   const [bladDat, bladPowrotu, bladPlatnosci] = [blad("when"), blad("back"), blad("pay")];
   const pozaWyjazdem = (x: IsoDate | null | undefined) => x === undefined || (x !== null && (x < trip.start || x > trip.end));
@@ -124,7 +126,7 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
     "nb-dt2": !!bladPowrotu && (!data2 || pozaWyjazdem(data2) || (!!data && data2 < data)),
     "nb-tm2": !!bladPowrotu && (typeof od2 !== "number" || (data2 === data && typeof od === "number" && od2 <= od)),
     "nb-te2": !!bladPowrotu && (do2 === undefined || (do2 !== null && do2 === od2)),
-    "nb-dep": !!bladPlatnosci && f.mode === "deposit" && (zaliczka <= 0 || zaliczka >= gross),
+    "nb-dep": !!bladPlatnosci && f.mode === "deposit" && (zaliczka <= 0 || zaliczka >= gross || zaliczka < (dotad?.refunded ?? 0)),
     "nb-pd": !!bladPlatnosci && f.mode !== "due" && (!dzienZaplaty || dzienZaplaty > today),
     "nb-du": !!bladPlatnosci && f.mode !== "paid" && (!termin || (termin < today && termin !== stara?.dueDate)),
   };

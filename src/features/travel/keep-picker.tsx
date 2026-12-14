@@ -5,8 +5,12 @@ import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import type { SkipPreview } from "./model";
+
+// Zadania, które znikną razem z pominiętym zajęciem
+const zadania = (n: number) => (n ? `${plPlural(n, "zadanie", "zadania", "zadań")} do zrobienia` : "");
 
 export function KeepPicker({
   preview,
@@ -55,7 +59,7 @@ export function KeepPicker({
               <label key={n.name} className="flex min-h-[34px] min-w-0 cursor-pointer items-center gap-2.5 text-[13.5px]">
                 <Checkbox
                   checked={n.kept}
-                  aria-label={`${n.name}, ${n.when}`}
+                  aria-label={[n.name, n.when, !n.kept && zadania(n.todo)].filter(Boolean).join(", ")}
                   onCheckedChange={() => onChange(n.kept ? bez(n.name) : [...bez(n.name), n.name])}
                   className="border-black/10 data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
                 />
@@ -63,6 +67,7 @@ export function KeepPicker({
                   <i aria-hidden="true" className="size-[7px] flex-none rounded-[2px]" style={{ background: n.color ?? "#a1a1aa" }} />
                   <b title={n.name} className={cn("truncate leading-5", n.kept ? "font-medium" : "font-normal")}>{n.name}</b>
                   <small className="ml-auto font-mono text-[11px] whitespace-nowrap text-[#8a8a86]">{n.when}</small>
+                  {n.todo > 0 && !n.kept && <small className="font-mono text-[11px] whitespace-nowrap text-[#b45309]">{zadania(n.todo)}</small>}
                 </span>
               </label>
             ))}

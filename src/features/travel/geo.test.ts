@@ -26,7 +26,7 @@ it("miejsca z Photona w pobliżu noclegu, bez dokładnego położenia i bez dany
       ],
     }),
   );
-  expect(await searchPlaces("fado", LIZBONA)).toEqual([
+  expect(await searchPlaces("fado", LIZBONA, true)).toEqual([
     { title: "Clube de Fado", address: "Rua de São João da Praça 92, Lisboa", lat: 38.7099, lon: -9.1316, kind: "food" },
     { title: "Rossio", address: "", lat: 38.7139, lon: -9.1411, kind: "transit" },
   ]);
@@ -36,25 +36,31 @@ it("miejsca z Photona w pobliżu noclegu, bez dokładnego położenia i bez dany
   expect(pobierz.mock.calls[0][1].headers).toEqual({ "User-Agent": "trip-planner/1.0" });
 });
 
-it("bez wyników z Photona pyta Nominatim", async () => {
+it("bez wyników z Photona pyta Nominatim tylko przy dokładnym szukaniu", async () => {
+  pobierz.mockResolvedValueOnce(json({ features: [] }));
+  expect(await searchPlaces("Lizbona", null, false)).toEqual([]);
+  expect(pobierz).toHaveBeenCalledTimes(1);
+  pobierz.mockClear();
   pobierz.mockResolvedValueOnce(json({ features: [] })).mockResolvedValueOnce(json([lizbonaZNominatim]));
-  expect(await searchPlaces("Lizbona", null)).toMatchObject([{ title: "Lizbona", address: "Lizbona", kind: "see" }]);
+  expect(await searchPlaces("Lizbona", null, true)).toMatchObject([{ title: "Lizbona", address: "Lizbona", kind: "see" }]);
   expect(adres(1).host).toBe("nominatim.openstreetmap.org");
 });
 
 it("GEO_DISABLED=1 (testy e2e): żadnego zapytania na zewnątrz", async () => {
   vi.stubEnv("GEO_DISABLED", "1");
-  expect([await searchPlaces("x", null), await findCity("x"), await findAddress("x", null)]).toEqual([[], null, null]);
+  expect([await searchPlaces("x", null, true), await findCity("x"), await findAddress("x", null)]).toEqual([[], undefined, undefined]);
   expect(pobierz).not.toHaveBeenCalled();
 });
 
-it("awaria, przekroczony czas i zła odpowiedź dają brak wyniku", async () => {
+it("awaria, przekroczony czas i zła odpowiedź to nie to samo co nieznane miejsce", async () => {
   pobierz.mockRejectedValue(new DOMException("za długo", "TimeoutError"));
-  expect([await searchPlaces("x", null), await findCity("x"), await findAddress("x", null)]).toEqual([[], null, null]);
+  expect([await searchPlaces("x", null, true), await findCity("x"), await findAddress("x", null)]).toEqual([[], undefined, undefined]);
   pobierz.mockResolvedValue(json({}, false));
-  expect(await searchPlaces("x", null)).toEqual([]);
+  expect(await searchPlaces("x", null, true)).toEqual([]);
   pobierz.mockResolvedValue(json([{ lat: "999", lon: "0", display_name: "x" }]));
-  expect(await findCity("x")).toBeNull();
+  expect(await findCity("x")).toBeUndefined();
+  pobierz.mockResolvedValue(json([]));
+  expect([await findCity("x"), await findAddress("x", null)]).toEqual([null, null]);
   expect(pobierz.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
 });
 

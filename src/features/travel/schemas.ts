@@ -72,11 +72,11 @@ export const moveSchema = z
   .object({ day: z.number().int().min(1).max(MAX_NIGHTS + 1), startMin: z.number().int().min(0).max(1439), endMin: koniec })
   .refine((p) => p.endMin === null || p.endMin > p.startMin, ZLE_GODZINY_PUNKTU);
 
-// Rezerwacja z okna; id null = nowa. Przy cenie zero `pay` się nie liczy.
-export type BookingInput = Omit<TripBooking, "id" | "createdAt"> & { id: string | null; pay: PayForm };
+// Rezerwacja z okna; nowa dostaje id z przeglądarki. Przy cenie zero `pay` się nie liczy.
+export type BookingInput = Omit<TripBooking, "createdAt"> & { pay: PayForm };
 export const bookingSchema = z
   .object({
-    id: idSchema.nullable(),
+    id: idSchema,
     kind: z.enum(["flight", "stay", "ticket", "other"]),
     title: z.string().trim().min(1, "Wpisz nazwę rezerwacji.").max(120, "Nazwa może mieć maksymalnie 120 znaków."),
     details: tekst(200),
@@ -99,8 +99,8 @@ export const bookingSchema = z
     ...(b.kind !== "flight" && { date2: null, start2: null, end2: null }),
   })) satisfies z.ZodType<BookingInput>;
 
-// Pierwszy błąd dat, godzin albo płatności rezerwacji; null = można zapisać. oldDue: termin sprzed edycji, może już minąć
-export function bookingProblem(b: BookingInput, trip: Pick<Trip, "start" | "end" | "people">, today: IsoDate, oldDue: IsoDate | null = null): { field: "when" | "back" | "pay"; message: string } | null {
+// Pierwszy błąd dat, godzin albo płatności rezerwacji; null = można zapisać. oldDue: termin sprzed edycji, może już minąć; refunded: suma jej zwrotów
+export function bookingProblem(b: BookingInput, trip: Pick<Trip, "start" | "end" | "people">, today: IsoDate, oldDue: IsoDate | null = null, refunded = 0): { field: "when" | "back" | "pay"; message: string } | null {
   const wTerminie = (d: IsoDate) => d >= trip.start && d <= trip.end;
   const lot = b.kind === "flight";
   if (b.date !== null && !wTerminie(b.date)) return { field: "when", message: `Data w terminie wyjazdu (${rangeText(trip.start, trip.end)}), godzina 00:00–23:59.` };
@@ -114,14 +114,18 @@ export function bookingProblem(b: BookingInput, trip: Pick<Trip, "start" | "end"
   const cena = b.price * (b.per === "person" ? trip.people : 1);
   if (cena === 0) return null;
   if (b.pay.mode === "deposit" && (b.pay.deposit <= 0 || b.pay.deposit >= cena)) return { field: "pay", message: "Zaliczka musi być większa od zera i mniejsza niż cena." };
+  if (b.pay.mode === "deposit" && b.pay.deposit < refunded) return { field: "pay", message: "Zaliczka nie może być mniejsza niż zapisane zwroty." };
   if (b.pay.mode !== "due" && (b.pay.date > today || b.pay.date < "2000-01-01")) return { field: "pay", message: "Data zapłaty: dd.mm.rrrr, najpóźniej dziś." };
   if (b.pay.mode !== "paid" && (b.dueDate === null || (b.dueDate < today && b.dueDate !== oldDue))) return { field: "pay", message: "Termin: dd.mm.rrrr, od dziś." };
   return null;
 }
 
-export const refundSchema = z.number().int().min(1).max(MAKS);
-export type ExpenseInput = { description: string; amount: number; accountId?: string; date?: IsoDate };
+// Zwrot i wydatek dostają id z przeglądarki: powtórzony zapis poprawia ten sam wpis
+export const refundSchema = z.object({ id: idSchema, amount: z.number().int().min(1).max(MAKS), accountId: idSchema });
+export type RefundInput = z.infer<typeof refundSchema>;
+export type ExpenseInput = { id: string; description: string; amount: number; accountId?: string; date?: IsoDate };
 export const expenseSchema = z.object({
+  id: idSchema,
   description: z.string().trim().min(1, ZLY_WYDATEK).max(200, "Opis może mieć maksymalnie 200 znaków."),
   amount: z.number(ZLY_WYDATEK).int(ZLY_WYDATEK).min(1, ZLY_WYDATEK).max(MAKS, "Za duża kwota."),
   accountId: idSchema.optional(),

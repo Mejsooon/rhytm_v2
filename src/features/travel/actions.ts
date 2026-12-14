@@ -11,10 +11,10 @@ import { plPlural } from "@/features/sport/model";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import type { Database, Json } from "@/types/database";
-import { cityCode } from "./airports";
+import { cityCode, isKnownCity, nameKey } from "./airports";
 import { findAddress, findCity, searchPlaces, type FoundCity, type Place } from "./geo";
 import { loadSnapshot, loadTripProfile } from "./load-travel";
-import { bookingMoney, bookingName, HOME, nextPayments, nights, tripHome, type LatLon, type TripData, type TripPayment } from "./model";
+import { bookingMoney, bookingName, HOME, nextPayments, nights, otherExpenses, tripHome, type LatLon, type TripData, type TripPayment } from "./model";
 import { templateItems } from "./packing";
 import {
   bookingProblem,
@@ -38,6 +38,7 @@ import {
   type MoveInput,
   type NewTripInput,
   type PointInput,
+  type RefundInput,
 } from "./schemas";
 
 // undo: stan wyjazdu sprzed zapisu, do undoTrip (po createTrip do undoCreateTrip)
@@ -53,7 +54,7 @@ const KOMUNIKATY: Record<string, string> = {
   booking_not_found: BRAK_REZERWACJI,
   payment_not_found: "Zapłata zmieniła się w międzyczasie. Odśwież stronę.",
   points_out_of_range: "Skrócenie wyjazdu usunie punkty planu. Zaznacz zgodę.",
-  refund_too_big: "Zwrot jest większy niż zapłacona kwota.",
+  refund_too_big: "Zwroty nie mogą być większe niż zapłacona kwota.",
 };
 const zBazy = (error: { message: string }): Blad => ({ ok: false, message: KOMUNIKATY[error.message] ?? BLAD_ZAPISU });
 
@@ -120,7 +121,12 @@ const kolumnyWyjazdu = (t: Omit<NewTripInput, "oneOff">) => ({
   keep: t.keep,
 });
 // „Tatry, Polska”: kraj odróżnia miejsca o tej samej nazwie; gdy nie pasuje do celu, liczy się sama nazwa
-const znajdzCel = async (title: string, country: string) => (country ? await findCity(`${title}, ${country}`) : null) ?? (await findCity(title));
+async function znajdzCel(title: string, country: string) {
+  const miasto = country ? await findCity(`${title}, ${country}`) : null;
+  return miasto === null ? findCity(title) : miasto;
+}
+// „Lizbona” i „Lizbona 2027” to dalej to samo miejsce
+const toSamo = (a: string, b: string) => nameKey(a).includes(nameKey(b)) || nameKey(b).includes(nameKey(a));
 
 // ---------- Wyjazd ----------
 
@@ -166,18 +172,24 @@ export async function undoCreateTrip(undo: Json): Promise<ActionResult> {
   return { ok: true };
 }
 
-// Nowy cel albo adres noclegu szuka położenia od nowa; nieznalezione zostaje puste
+// Nowy cel albo adres noclegu szuka położenia od nowa. Gdy mapa nie odpowiada, zostaje stare; gdy nie zna miejsca, stare
+// znika tylko wtedy, gdy nazwa naprawdę jest inna (nie sam kraj ani dopisek).
 export async function updateTrip(tripId: string, input: EditTripInput): Promise<TripResult> {
   return zmien(tripId, editTripSchema, input, async ({ supabase, dane: t, stan }) => {
     const stary = stan.trip;
-    const innyCel = t.title !== stary.title || t.country !== stary.country || stary.at === null;
-    const miasto = innyCel ? await znajdzCel(t.title, t.country) : null;
-    const at: LatLon | null = innyCel ? miasto : stary.at;
-    const innyNocleg = t.stayAddress !== stary.stayAddress || t.title !== stary.title || (t.stayAddress !== "" && stary.stayAt === null);
-    const stayAt = innyNocleg ? (t.stayAddress ? await findAddress(`${t.stayAddress}, ${t.title}`, at) : null) : stary.stayAt;
-    // Trasa wpisana przez nas idzie za nowym celem, zmieniona ręcznie zostaje
+    const tenSamCel = toSamo(t.title, stary.title);
+    const szukajCelu = t.title !== stary.title || t.country !== stary.country || stary.at === null;
+    const miasto = szukajCelu ? await znajdzCel(t.title, t.country) : undefined;
+    const nowyCel = miasto || (miasto === null && !tenSamCel) ? { at: miasto, tz: miasto?.tz ?? null } : null;
+    const at: LatLon | null = nowyCel ? nowyCel.at : stary.at;
+
+    const szukajNoclegu = t.stayAddress !== "" && (t.stayAddress !== stary.stayAddress || t.title !== stary.title || stary.stayAt === null);
+    const adres = szukajNoclegu ? await findAddress(`${t.stayAddress}, ${t.title}`, at) : undefined;
+    const zmienNocleg = t.stayAddress === "" || adres || (adres === null && !(tenSamCel && toSamo(t.stayAddress, stary.stayAddress)));
+    const stayAt = zmienNocleg ? (adres ?? null) : stary.stayAt;
+    // Trasa wpisana przez nas idzie za nowym celem, zmieniona ręcznie zostaje. „Lizbona z Olą” to dalej LIS, nie LIZ.
     const zNazwy = (title: string) => `${tripHome(stary).code} → ${cityCode(title)}`;
-    const route = t.route === stary.route && t.route === zNazwy(stary.title) ? zNazwy(t.title) : t.route;
+    const route = t.route === stary.route && t.route === zNazwy(stary.title) && (isKnownCity(t.title) || !tenSamCel) ? zNazwy(t.title) : t.route;
     const { error } = await supabase.rpc("update_trip", {
       p_id: tripId,
       p: {
@@ -187,7 +199,7 @@ export async function updateTrip(tripId: string, input: EditTripInput): Promise<
         stay_address: t.stayAddress,
         stay_lat: stayAt?.lat ?? null,
         stay_lon: stayAt?.lon ?? null,
-        ...(innyCel && { lat: at?.lat ?? null, lon: at?.lon ?? null, tz: miasto?.tz ?? null }),
+        ...(nowyCel && { lat: at?.lat ?? null, lon: at?.lon ?? null, tz: nowyCel.tz }),
         drop_points: t.dropPoints,
       },
       p_items: t.template === stary.template ? null : templateItems(t.template),
@@ -286,11 +298,20 @@ export async function undoTrip(snapshot: Json): Promise<ActionResult> {
   return { ok: true };
 }
 
-// Przywraca jedno pominięte zajęcie; key ze SkipItem
+// Przywraca jedno pominięte zajęcie; key ze SkipItem. Klucz dostaje każdy wyjazd z tym dniem, bo nakładający się pominąłby
+// zajęcie dalej.
 export async function restoreSkipped(tripId: string, key: string): Promise<TripResult> {
-  return zmien(tripId, skipKeySchema, key, async ({ supabase, dane, stan }) =>
-    stan.trip.restored.includes(dane) ? null : sprawdz(supabase.from("trips").update({ restored: [...stan.trip.restored, dane] }).eq("id", tripId).select("id"), BRAK_WYJAZDU),
-  );
+  return zmien(tripId, skipKeySchema, key, async ({ supabase, userId, dane }) => {
+    const dzien = dane.slice(-10);
+    const { data, error } = await supabase.from("trips").select("id, restored").eq("user_id", userId).is("deleted_at", null).lte("start_date", dzien).gte("end_date", dzien);
+    if (error) return zBazy(error);
+    for (const w of data) {
+      if (w.restored.includes(dane)) continue;
+      const blad = await sprawdz(supabase.from("trips").update({ restored: [...w.restored, dane] }).eq("id", w.id).select("id"), BRAK_WYJAZDU);
+      if (blad) return blad;
+    }
+    return null;
+  });
 }
 
 // ---------- Plan dni ----------
@@ -379,20 +400,20 @@ async function kontoIKategoria(supabase: Baza, userId: string, today: IsoDate) {
 // Rezerwacja z okna razem z płatnością; wcześniejsze wpłaty zostają (r. 13)
 export async function saveBooking(tripId: string, input: BookingInput): Promise<TripResult> {
   return zmien(tripId, bookingSchema, input, async ({ supabase, userId, dane: b, stan, dzis }) => {
-    const stara = b.id === null ? null : stan.bookings.find((x) => x.id === b.id);
-    if (stara === undefined) return { ok: false, message: BRAK_REZERWACJI };
-    const problem = bookingProblem(b, stan.trip, await dzis(), stara?.dueDate);
+    // Nieznane id = nowa; usuniętej w innej karcie baza nie zapisze
+    const stara = stan.bookings.find((x) => x.id === b.id);
+    const wplaty = stan.payments.filter((p) => p.bookingId === b.id);
+    const problem = bookingProblem(b, stan.trip, await dzis(), stara?.dueDate, stara && bookingMoney(stara, stan.trip.people, wplaty).refunded);
     if (problem) return { ok: false, message: problem.message };
 
-    const wplaty = stan.payments.filter((p) => b.id !== null && p.bookingId === b.id);
     const cena = b.price * (b.per === "person" ? stan.trip.people : 1);
     if (cena > 0 && b.pay.mode !== "due" && !wplaty.some((p) => p.accountId === b.pay.accountId) && !(await kontoAktywne(supabase, userId, b.pay.accountId)))
       return { ok: false, message: "Wybierz aktywne konto." };
     const teraz = new Date().toISOString();
-    const nowe = nextPayments({ id: b.id ?? "", title: b.title }, wplaty, cena, b.pay, () => "", teraz);
+    const nowe = nextPayments(b, wplaty, cena, b.pay, () => "", teraz);
     const { error } = await supabase.rpc("save_trip_booking", {
       p: {
-        ...(b.id !== null && { id: b.id }),
+        id: b.id,
         trip_id: tripId,
         kind: b.kind,
         title: b.title,
@@ -425,34 +446,32 @@ export async function deleteBooking(tripId: string, bookingId: string, keep: boo
   });
 }
 
-// „Oznacz jako opłacone”: brakująca reszta dziś z konta domyślnego (r. 12)
+// „Oznacz jako opłacone”: brakująca reszta dziś z konta domyślnego (r. 12). Tylko dopisuje, a resztę liczy baza, więc
+// wpłata z drugiej karty zostaje i nic nie opłaci się dwa razy.
 export async function payBooking(tripId: string, bookingId: string): Promise<TripResult> {
   return zmien(tripId, idSchema, bookingId, async ({ supabase, userId, dane, stan, dzis }) => {
     const b = stan.bookings.find((x) => x.id === dane);
     if (!b) return { ok: false, message: BRAK_REZERWACJI };
-    const { gross, left } = bookingMoney(b, stan.trip.people, stan.payments);
+    const { gross, left, paidIn } = bookingMoney(b, stan.trip.people, stan.payments);
     // Druga karta już to opłaciła
     if (left === 0) return null;
     const today = await dzis();
     const { konto } = await kontoIKategoria(supabase, userId, today);
     if (!konto) return { ok: false, message: BLAD_ZAPISU };
-    const wplaty = stan.payments.filter((p) => p.bookingId === dane);
-    const nowe = nextPayments(b, wplaty, gross, { mode: "paid", date: today, accountId: konto, deposit: 0 }, () => "", new Date().toISOString());
-    const { error } = await supabase.rpc("save_trip_booking", { p: { id: dane, payments: nowe.map((p) => doBazy(p, wplaty)) } });
+    const reszta = { up_to: gross / 100, date: today, account_id: konto, description: paidIn ? `${bookingName(b.title)}, reszta` : b.title };
+    const { error } = await supabase.rpc("save_trip_booking", { p: { id: dane, add: [reszta] } });
     return error && zBazy(error);
   });
 }
 
-// Zwrot dziś na wybrane konto, najwyżej tyle, ile zapłacono (r. 14)
-export async function refundBooking(tripId: string, bookingId: string, amount: number, accountId: string): Promise<TripResult> {
-  return zmien(tripId, refundSchema, amount, async ({ supabase, userId, dane: kwota, stan, dzis }) => {
+// Zwrot dziś na wybrane konto; że nie przekracza wpłat, pilnuje baza (r. 14)
+export async function refundBooking(tripId: string, bookingId: string, input: RefundInput): Promise<TripResult> {
+  return zmien(tripId, refundSchema, input, async ({ supabase, userId, dane: z, stan, dzis }) => {
     const b = stan.bookings.find((x) => x.id === bookingId);
     if (!b) return { ok: false, message: BRAK_REZERWACJI };
-    if (kwota > bookingMoney(b, stan.trip.people, stan.payments).net) return { ok: false, message: KOMUNIKATY.refund_too_big };
-    if (!idSchema.safeParse(accountId).success || !(await kontoAktywne(supabase, userId, accountId))) return { ok: false, message: "Wybierz aktywne konto." };
-    const wplaty = stan.payments.filter((p) => p.bookingId === b.id);
-    const zwrot = { amount: -kwota / 100, date: await dzis(), account_id: accountId, description: `${bookingName(b.title)}, zwrot` };
-    const { error } = await supabase.rpc("save_trip_booking", { p: { id: b.id, payments: [...wplaty.map((p) => doBazy(p, wplaty)), zwrot] } });
+    if (!(await kontoAktywne(supabase, userId, z.accountId))) return { ok: false, message: "Wybierz aktywne konto." };
+    const zwrot = { id: z.id, amount: -z.amount / 100, date: await dzis(), account_id: z.accountId, description: `${bookingName(b.title)}, zwrot` };
+    const { error } = await supabase.rpc("save_trip_booking", { p: { id: b.id, add: [zwrot] } });
     return error && zBazy(error);
   });
 }
@@ -464,7 +483,7 @@ export async function setBookingCalendar(tripId: string, bookingId: string, on: 
   );
 }
 
-// „Inny wydatek”: bez konta z domyślnego, bez daty dziś (r. 16)
+// „Inny wydatek”: bez konta z domyślnego, bez daty dziś (r. 16). Powtórzone id poprawia ten sam wpis.
 export async function addTripExpense(tripId: string, input: ExpenseInput): Promise<TripResult> {
   return zmien(tripId, expenseSchema, input, async ({ supabase, userId, dane: w, stan, dzis }) => {
     const today = await dzis();
@@ -473,8 +492,8 @@ export async function addTripExpense(tripId: string, input: ExpenseInput): Promi
     if (w.accountId !== undefined && !(await kontoAktywne(supabase, userId, w.accountId))) return { ok: false, message: "Wybierz aktywne konto." };
     const account_id = w.accountId ?? konto;
     if (!account_id || !kategoria) return { ok: false, message: BLAD_ZAPISU };
-    const { error } = await supabase.from("money_transactions").insert({
-      user_id: userId, kind: "expense", date: w.date ?? today, description: w.description, amount: w.amount / 100, category_id: kategoria, account_id, trip_id: tripId, outside: !stan.trip.inMoney,
+    const { error } = await supabase.from("money_transactions").upsert({
+      id: w.id, user_id: userId, kind: "expense", date: w.date ?? today, description: w.description, amount: w.amount / 100, category_id: kategoria, account_id, trip_id: tripId, outside: !stan.trip.inMoney,
     });
     return error && zBazy(error);
   });
@@ -482,12 +501,11 @@ export async function addTripExpense(tripId: string, input: ExpenseInput): Promi
 
 // Usuwa „inny wydatek”, także w Pieniądzach
 export async function deleteTripExpense(tripId: string, paymentId: string): Promise<TripResult> {
-  return zmien(tripId, idSchema, paymentId, ({ supabase, dane }) =>
-    sprawdz(
-      supabase.from("money_transactions").update({ deleted_at: new Date().toISOString() }).eq("id", dane).eq("trip_id", tripId).is("booking_id", null).is("deleted_at", null).select("id"),
-      "Nie ma już takiego wydatku.",
-    ),
-  );
+  return zmien(tripId, idSchema, paymentId, async ({ supabase, dane, stan }) => {
+    const brak = "Nie ma już takiego wydatku.";
+    if (!otherExpenses(stan.payments).some((p) => p.id === dane)) return { ok: false, message: brak };
+    return sprawdz(supabase.from("money_transactions").update({ deleted_at: new Date().toISOString() }).eq("id", dane).eq("trip_id", tripId).is("deleted_at", null).select("id"), brak);
+  });
 }
 
 // ---------- Do spakowania ----------
@@ -521,16 +539,31 @@ export async function markPackingSeen(tripId: string): Promise<TripResult> {
 
 // ---------- Miejsca ----------
 
-// Miejsca do wyboru, najbliższe `near` pierwsze; pusta lista, gdy nic nie ma albo mapa nie odpowiada
-export async function findPlaces(q: string, near: LatLon | null): Promise<Place[]> {
-  await zaloguj();
+// Publiczne serwery map odcinają za zbyt częste pytania cały nasz serwer, więc jedno konto ma limit.
+// shortcut: licznik w pamięci jednego procesu, na Vercel każda instancja liczy osobno; wspólny (tabela albo Redis), gdy limit zacznie przeszkadzać mapom
+const NA_MINUTE = 30;
+const pytania = new Map<string, number[]>();
+function zaCzesto(userId: string): boolean {
+  const minuteTemu = Date.now() - 60_000;
+  // Konta bez pytań z ostatniej minuty znikają, żeby lista nie rosła
+  for (const [id, czasy] of pytania) if (czasy[czasy.length - 1] <= minuteTemu) pytania.delete(id);
+  const moje = (pytania.get(userId) ?? []).filter((t) => t > minuteTemu);
+  if (moje.length >= NA_MINUTE) return true;
+  pytania.set(userId, [...moje, Date.now()]);
+  return false;
+}
+
+// Miejsca do wyboru, najbliższe `near` pierwsze; pusta lista, gdy nic nie ma, mapa nie odpowiada albo pytań jest za dużo.
+// exact: Enter w wyszukiwarce, pyta też dokładniejszy serwer
+export async function findPlaces(q: string, near: LatLon | null, exact = false): Promise<Place[]> {
+  const { userId } = await zaloguj();
   const [pytanie, blisko] = [querySchema.safeParse(q), nearSchema.safeParse(near)];
-  return pytanie.success && blisko.success ? searchPlaces(pytanie.data, blisko.data) : [];
+  return pytanie.success && blisko.success && !zaCzesto(userId) ? searchPlaces(pytanie.data, blisko.data, exact === true) : [];
 }
 
 // Cel wyjazdu do podglądu w oknie „Nowy wyjazd”; wołać po wyjściu z pola
 export async function lookupCity(q: string): Promise<FoundCity | null> {
-  await zaloguj();
+  const { userId } = await zaloguj();
   const pytanie = querySchema.safeParse(q);
-  return pytanie.success ? findCity(pytanie.data) : null;
+  return pytanie.success && !zaCzesto(userId) ? ((await findCity(pytanie.data)) ?? null) : null;
 }

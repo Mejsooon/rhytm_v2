@@ -1,4 +1,5 @@
-// Wyszukiwanie miejsc (OpenStreetMap: Photon i Nominatim). Tylko z serwera i bez danych użytkownika; błąd albo brak odpowiedzi = brak wyniku.
+// Wyszukiwanie miejsc (OpenStreetMap: Photon i Nominatim). Tylko z serwera i bez danych użytkownika; błąd albo brak odpowiedzi to undefined,
+// a null = serwer odpowiedział, że takiego miejsca nie zna.
 import "server-only";
 
 import tzlookup from "@photostructure/tz-lookup";
@@ -76,11 +77,12 @@ async function nominatim(q: string, limit: number, near: LatLon | null) {
     limit: String(limit),
     ...(near && { viewbox: [near.lon - 0.5, near.lat + 0.5, near.lon + 0.5, near.lat - 0.5].map(okolica).join(",") }),
   }).toString();
-  return (await pobierz(url, nominatimSchema)) ?? [];
+  return pobierz(url, nominatimSchema);
 }
 
-// Miejsca po nazwie albo adresie, najpierw te w pobliżu `near`; pusta lista, gdy nic nie ma albo serwer nie odpowiada (r. 27)
-export async function searchPlaces(q: string, near: LatLon | null): Promise<Place[]> {
+// Miejsca po nazwie albo adresie, najpierw te w pobliżu `near`; pusta lista, gdy nic nie ma albo serwer nie odpowiada (r. 27).
+// exact: pyta też Nominatim. Jego zasady zabraniają podpowiedzi w trakcie pisania, więc tylko na wyraźne życzenie.
+export async function searchPlaces(q: string, near: LatLon | null, exact: boolean): Promise<Place[]> {
   const url = new URL("https://photon.komoot.io/api/");
   url.search = new URLSearchParams({ q, limit: "8", ...(near && { lat: okolica(near.lat), lon: okolica(near.lon) }) }).toString();
   const photon = await pobierz(url, photonSchema);
@@ -88,8 +90,8 @@ export async function searchPlaces(q: string, near: LatLon | null): Promise<Plac
     const ulica = [p.street, p.housenumber].filter(Boolean).join(" ");
     return { title: krotko(p.name || ulica || q, 120), address: krotko([ulica, p.city].filter(Boolean).join(", "), 200), lat: c[1], lon: c[0], kind: rodzaj(p.osm_key, p.osm_value) };
   });
-  if (znalezione.length) return znalezione;
-  return (await nominatim(q, 8, near)).map((m): Place => {
+  if (znalezione.length || !exact) return znalezione;
+  return ((await nominatim(q, 8, near)) ?? []).map((m): Place => {
     const ulica = [m.address?.road, m.address?.house_number].filter(Boolean).join(" ");
     const miasto = m.address?.city ?? m.address?.town ?? m.address?.village;
     return {
@@ -111,17 +113,19 @@ export function timezoneAt({ lat, lon }: LatLon): string | null {
   }
 }
 
-// Cel wyjazdu z polską nazwą kraju i strefą; null = nie znaleziono
-export async function findCity(q: string): Promise<FoundCity | null> {
-  const m = (await nominatim(q, 1, null))[0];
-  if (!m) return null;
+// Cel wyjazdu z polską nazwą kraju i strefą; null = nie znaleziono, undefined = mapa nie odpowiada
+export async function findCity(q: string): Promise<FoundCity | null | undefined> {
+  const wynik = await nominatim(q, 1, null);
+  const m = wynik?.[0];
+  if (!m) return wynik === null ? undefined : null;
   const kod = m.address?.country_code?.toUpperCase() ?? "";
   const kraj = /^[A-Z]{2}$/.test(kod) ? new Intl.DisplayNames("pl", { type: "region" }).of(kod) : undefined;
   return { lat: m.lat, lon: m.lon, country: krotko(kraj ?? m.address?.country ?? "", 60), tz: timezoneAt(m) };
 }
 
-// Położenie adresu (z nazwą miasta w zapytaniu); null = nie znaleziono
-export async function findAddress(q: string, near: LatLon | null): Promise<LatLon | null> {
-  const m = (await nominatim(q, 1, near))[0];
-  return m ? { lat: m.lat, lon: m.lon } : null;
+// Położenie adresu (z nazwą miasta w zapytaniu); null = nie znaleziono, undefined = mapa nie odpowiada
+export async function findAddress(q: string, near: LatLon | null): Promise<LatLon | null | undefined> {
+  const wynik = await nominatim(q, 1, near);
+  const m = wynik?.[0];
+  return m ? { lat: m.lat, lon: m.lon } : wynik === null ? undefined : null;
 }

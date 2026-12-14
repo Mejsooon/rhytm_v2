@@ -10,12 +10,12 @@ import { Input } from "@/components/ui/input";
 import { parseAmount } from "@/features/money/model";
 import { FERR } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
-import { dm, otherExpenses, tripBudget, tripZl } from "./model";
+import { dm, otherExpenses, paymentText, tripBudget, tripZl } from "./model";
 import { ZLY_WYDATEK } from "./schemas";
 import type { TripSideProps } from "./trip-side";
 import { LINK, POLE_PANELU, SidePanel } from "./trip-ui";
 
-const PUSTE = { nazwa: "", kwota: "" };
+const PUSTE = { id: "", nazwa: "", kwota: "" };
 
 export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">) {
   const { trip, payments } = page.data;
@@ -41,12 +41,14 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
       setProba(true);
       return document.getElementById(nazwa ? "bd-v" : "bd-n")?.focus();
     }
+    // Nieudany wpis wraca do pól ze swoim id: ponowienie po zerwanej odpowiedzi nie doda go drugi raz
+    const wpis = { ...pola, id: pola.id || crypto.randomUUID() };
     setProba(false);
     setPola(PUSTE);
     document.getElementById("bd-n")?.focus();
-    const ok = await save.addExpense({ description: nazwa, amount: kwota }, `Dodano wydatek ${zl(kwota)}${trip.inMoney ? " · jest w Pieniądzach" : ""}`);
-    // Nieudany wpis wraca do pól, chyba że jest w nich już następny
-    if (!ok) setPola((p) => (p.nazwa || p.kwota ? p : pola));
+    const ok = await save.addExpense({ id: wpis.id, description: nazwa, amount: kwota }, `Dodano wydatek ${zl(kwota)}${trip.inMoney ? " · jest w Pieniądzach" : ""}`);
+    // Chyba że jest w nich już następny
+    if (!ok) setPola((p) => (p.nazwa || p.kwota ? p : wpis));
   }
 
   return (
@@ -92,18 +94,19 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
         </div>
         <span className="kk mt-1.5">Inne wydatki</span>
         {wydatki.map((e) => {
+          const opis = paymentText(e);
           const skad = [dm(e.date), page.accounts.find((a) => a.id === e.accountId)?.name].filter(Boolean).join(" · ");
           return (
             <div key={e.id} className="grid h-8 grid-cols-[minmax(0,1fr)_auto_24px] items-center gap-2.5 border-t border-black/[.07] text-[13.5px]">
-              <span className="truncate" title={`${e.description} · ${skad}`}>
-                {e.description} <small className="text-[11.5px] text-[#8a8a86]">{skad}</small>
+              <span className="truncate" title={`${opis} · ${skad}`}>
+                {opis} <small className="text-[11.5px] text-[#8a8a86]">{skad}</small>
               </span>
               <span className="font-mono text-[12.5px]">{zl(e.amount)}</span>
               <button
                 type="button"
-                aria-label={`Usuń wydatek: ${e.description}`}
+                aria-label={`Usuń wydatek: ${opis}`}
                 title="Usuń"
-                onClick={() => void save.deleteExpense(e.id, `Usunięto wydatek „${e.description}”`)}
+                onClick={() => void save.deleteExpense(e.id, `Usunięto wydatek „${opis}”`)}
                 className="grid size-6 cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-[#a1a1aa] outline-none hover:bg-black/[.04] hover:text-[#b42318] focus-visible:shadow-focus"
               >
                 <X aria-hidden="true" className="size-3.5" />

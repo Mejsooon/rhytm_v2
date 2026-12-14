@@ -86,7 +86,7 @@ it("w trakcie: wydatek z Entera od razu w sumie, a bez kwoty jest błąd zamiast
   expect(akcje.addTripExpense).not.toHaveBeenCalled();
 
   await user.type(screen.getByRole("textbox", { name: "Nowy wydatek: kwota" }), "12,50{Enter}");
-  expect(akcje.addTripExpense).toHaveBeenCalledWith("lis", { description: "Kawa", amount: 1250 });
+  expect(akcje.addTripExpense).toHaveBeenCalledWith("lis", { id: expect.any(String), description: "Kawa", amount: 1250 });
   // 18 zł za pociąg z planu i kawa
   expect(screen.getByText(new RegExp(`^${zl("30,50 zł")}$`))).toBeInTheDocument();
 });
@@ -99,6 +99,11 @@ it("nieudany wydatek wraca do pól", async () => {
   await user.type(screen.getByRole("textbox", { name: "Nowy wydatek: kwota" }), "12{Enter}");
   await vi.waitFor(() => expect(screen.getByRole("textbox", { name: "Nowy wydatek: nazwa" })).toHaveValue("Kawa"));
   expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać.");
+  // Ponowienie po zerwanej odpowiedzi ma to samo id
+  await user.click(screen.getByRole("button", { name: "Dodaj" }));
+  await vi.waitFor(() => expect(akcje.addTripExpense).toHaveBeenCalledTimes(2));
+  const [a, b] = akcje.addTripExpense.mock.calls.map((x) => x[1].id);
+  expect(b).toBe(a);
 });
 
 it("dzień bez planu prowadzi do dodania punktu tego dnia", () => {

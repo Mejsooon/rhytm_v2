@@ -15,6 +15,8 @@ export function RefundDialog({ page, save, booking, onClose }: { page: TripPage;
   const zl = (gr: number) => tripZl(gr, page.currency);
   // Stan z chwili otwarcia: w trakcie zapisu zwrot jest już odjęty
   const [m] = useState(() => bookingMoney(booking, trip.people, payments));
+  // Ponowiony zapis po zerwanej odpowiedzi poprawia ten sam zwrot
+  const [id] = useState(() => crypto.randomUUID());
   const [kwota, setKwota] = useState(tripZl(m.over || m.net, "").replace(/\s/g, ""));
   // Pieniądze zwykle wracają tam, skąd wyszły; konto z archiwum nie przyjmie zwrotu
   const [konto, setKonto] = useState(page.accounts.find((a) => a.id === m.last?.accountId)?.id ?? page.defaultAccountId ?? page.accounts[0]?.id ?? "");
@@ -29,7 +31,7 @@ export function RefundDialog({ page, save, booking, onClose }: { page: TripPage;
     setProba(true);
     if (zla) return document.getElementById("rf-v")?.focus();
     setPending(true);
-    if (await save.refundBooking(booking.id, gr, konto, `Zwrot ${zl(gr)} · ${samaNadplata ? "nadpłata niższa" : "koszt wyjazdu niższy"}`)) onClose();
+    if (await save.refundBooking(booking.id, { id, amount: gr, accountId: konto }, `Zwrot ${zl(gr)} · ${samaNadplata ? "nadpłata niższa" : "koszt wyjazdu niższy"}`)) onClose();
     else setPending(false);
   }
 

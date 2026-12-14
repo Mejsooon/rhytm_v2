@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 import type { Database } from "@/types/database";
 import { loadTodayTrip, loadTrip, loadTripEvents } from "./load-travel";
+import { paymentText, tripBudget } from "./model";
 
 const WYJAZD = "d1000000-0000-4000-8000-000000000001";
 const wyjazd = {
@@ -40,6 +41,23 @@ it("strona wyjazdu: grosze, bez Kosza i bez transakcji innych niż wydatki", asy
   expect(strona).toMatchObject({ today: "2026-11-17", nowMin: 780, currency: "zł", defaultAccountId: "k", data: { trip: { budget: 300050, stayAt: null, at: { lat: 38.72 } }, points: [{ id: "p1", cost: 3650 }], payments: [{ id: "t1", amount: 1250 }] } });
   expect(await loadTrip(baza({}, { ...migawka, trip: { ...wyjazd, deleted_at: "2026-11-16T10:00:00Z" } }), "u1", WYJAZD)).toBeNull();
   expect(await loadTrip(baza({}, migawka), "u1", "nie-uuid")).toBeNull();
+});
+
+it("zapłata po rezerwacji z Kosza jest innym wydatkiem, po przywróceniu znów jej wpłatą; zadania liczone na wystąpienie", async () => {
+  const rezerwacja = (deleted_at: string | null) => ({ id: "r1", trip_id: WYJAZD, kind: "stay", title: "Casa", details: "", code: "", price: 10, per: "group", deleted_at });
+  const strona = async (deleted_at: string | null) => {
+    const migawka = { trip: wyjazd, points: [], bookings: [rezerwacja(deleted_at)], items: [], payments: [{ ...transakcja, booking_id: "r1" }] };
+    const zadania = [1, 2].map(() => ({ block_id: "b1", occurrence_date: "2027-02-13" }));
+    return (await loadTrip(baza({ tasks: zadania }, migawka), "u1", WYJAZD, new Date("2026-11-17T12:00:00Z")))!;
+  };
+  const wKoszu = await strona("2026-11-16T10:00:00Z");
+  expect(wKoszu.data.payments).toMatchObject([{ bookingId: null, cancelled: true, description: "SIM" }]);
+  expect(paymentText(wKoszu.data.payments[0])).toBe("SIM (odwołane)");
+  expect(tripBudget(wKoszu.data)).toMatchObject({ bookings: 0, other: 1250, total: 1250 });
+  const zywa = await strona(null);
+  expect(zywa.data.payments).toMatchObject([{ bookingId: "r1" }]);
+  expect(tripBudget(zywa.data)).toMatchObject({ bookings: 1000, other: 0 });
+  expect(zywa.schedule.todo).toEqual({ "b1:2027-02-13": 2 });
 });
 
 it("Kalendarz dostaje wpisy z zakresu i pominięte całego wyjazdu", async () => {

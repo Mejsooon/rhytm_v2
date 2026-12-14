@@ -100,6 +100,10 @@ describe("pieniądze", () => {
     expect(licz([stara], zl(200), {})).toEqual([stara]);
     expect(licz([stara], 0, {})).toEqual([stara]);
     expect(licz([stara], zl(920), { mode: "due" })).toEqual([]);
+    // Zaliczka poniżej zwrotów nie daje ujemnej sumy, także z kilku wpłat
+    const zwrot = wplata("z", -zl(200));
+    expect(licz([stara, zwrot], zl(920), { mode: "deposit", deposit: zl(100) }).map((p) => p.amount)).toEqual([zl(200), -zl(200)]);
+    expect(licz([stara, wplata("2", zl(50)), zwrot], zl(920), { mode: "deposit", deposit: zl(100) }).map((p) => p.amount)).toEqual([-zl(200), zl(200)]);
   });
 });
 
@@ -116,6 +120,26 @@ describe("loty i czas lokalny", () => {
     expect(flightLegs(d, WAW).map((l) => [l.title, l.back])).toEqual([["TAP", false], ["TAP · powrót", true]]);
     d.bookings[0] = { ...d.bookings[0], date: "2027-02-16", startMin: h("19:40"), endMin: null, date2: null, start2: null, end2: null };
     expect(flightLegs(d, WAW)).toMatchObject([{ back: true, endMin: null, durationMin: null, to: { city: "Warszawa" } }]);
+  });
+
+  it("start z innego miasta niż w polu „Trasa” ma strefę profilu, a drugi odcinek wraca do domu", () => {
+    const d = lizbona();
+    d.bookings[0].title = "Lot KRK ⇄ LIS";
+    expect(flightLegs(d, WAW)).toMatchObject([
+      { back: false, from: { city: "Kraków", timezone: WAW }, to: { timezone: "Europe/Lisbon" }, durationMin: h("04:45") },
+      { back: true, from: { timezone: "Europe/Lisbon" }, to: { city: "Kraków", timezone: WAW }, durationMin: h("03:55") },
+    ]);
+    expect(awayTimezone(d, chwila("2027-02-16T21:30:00Z"), WAW)).toBe(WAW);
+    // Osobny lot powrotny do innego polskiego miasta
+    d.bookings[0] = { ...d.bookings[0], title: "Lot LIS → GDN", date: "2027-02-16", date2: null };
+    expect(flightLegs(d, WAW)).toMatchObject([{ back: true, to: { timezone: WAW } }]);
+    // Drugi odcinek wraca także do miasta, którego nie znamy
+    d.bookings[0] = { ...d.bookings[0], title: "Lot VIE ⇄ LIS", date: "2027-02-12", date2: "2027-02-16" };
+    expect(flightLegs(d, WAW).map((l) => l.back)).toEqual([false, true]);
+    // Kraków jako cel to nie dom
+    Object.assign(d.trip, { title: "Kraków", route: "WAW → KRK" });
+    d.bookings[0].title = "Lot WAW ⇄ KRK";
+    expect(flightLegs(d, WAW).map((l) => l.back)).toEqual([false, true]);
   });
 
   it("różnica strefy na dzień wyjazdu", () => {
@@ -222,8 +246,17 @@ describe("stałe zajęcia", () => {
   it("pomija serie i treningi poza zabranymi", () => {
     const w = skipPreview(schedule(), pytanie);
     expect(w.text).toBe("zostaje Czytanie · pomijamy 15 stałych bloków");
-    expect(w.names[0]).toEqual({ name: "Czytanie", color: "#b7860b", when: "nd 20:00, wt 21:30", kept: true });
+    expect(w.names[0]).toEqual({ name: "Czytanie", color: "#b7860b", when: "nd 20:00, wt 21:30", kept: true, todo: 0 });
     expect(w.items.some((i) => i.key === "t:t-klatka:2027-02-12")).toBe(true);
+  });
+
+  it("mówi o niezrobionych zadaniach w pomijanych blokach", () => {
+    // Zakupy w sobotę (b18), Czytanie w niedzielę (b21) zostaje
+    const s = { ...schedule(), todo: { "b18:2027-02-13": 2, "b21:2027-02-14": 1, "b18:2027-02-20": 5 } };
+    const w = skipPreview(s, pytanie);
+    expect(w.text).toBe("zostaje Czytanie · pomijamy 15 stałych bloków, w tym 2 zadania do zrobienia");
+    expect(w.names.filter((n) => n.todo).map((n) => [n.name, n.todo])).toEqual([["Czytanie", 1], ["Zakupy", 2]]);
+    expect(skipPreview(s, { ...pytanie, keep: ["Czytanie", "Zakupy"] }).text).not.toContain("zada");
   });
 
   it("dzień wylotu i powrotu według godzin lotu", () => {
