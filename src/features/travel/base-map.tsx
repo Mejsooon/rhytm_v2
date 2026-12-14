@@ -14,6 +14,12 @@ import type { LatLon } from "./model";
 export type { MapBounds };
 export type MapLine = { id: string; coords: [lon: number, lat: number][]; color: string; dashed: boolean; dim?: boolean };
 
+const PODPIS = [
+  ["OpenFreeMap", "https://openfreemap.org"],
+  ["© OpenMapTiles", "https://www.openmaptiles.org/"],
+  ["© OpenStreetMap", "https://www.openstreetmap.org/copyright"],
+] as const;
+
 const Widok = createContext<{ view: MapView; size: MapSize } | null>(null);
 // Rozmiar, dopóki przeglądarka go nie zna (jsdom)
 const ZASTEPCZY: MapSize = { w: 600, h: 400 };
@@ -181,7 +187,7 @@ export function BaseMap({
                 {siatka.lat.map((l) => l.px > 30 && l.px < size.h - 24 && (
                   <text key={l.at} x={size.w - 6} y={l.px - 4} textAnchor="end">{l.label}</text>
                 ))}
-                {siatka.lon.filter((_, i) => i % 2 === 0).map((l) => l.px > 150 && l.px < size.w - 130 && (
+                {siatka.lon.filter((_, i) => i % 2 === 0).map((l) => l.px > 150 && l.px < size.w - 280 && (
                   <text key={l.at} x={l.px + 4} y={size.h - 6}>{l.label}</text>
                 ))}
               </g>
@@ -215,16 +221,14 @@ export function BaseMap({
           ))}
         </span>
       )}
-      <a
-        data-nad-mapa=""
-        href="https://www.openstreetmap.org/copyright"
-        target="_blank"
-        rel="noreferrer"
-        title="Dane: OpenStreetMap. Kafelki: OpenFreeMap © OpenMapTiles"
-        className="absolute right-0 bottom-0 z-10 bg-white/80 px-1.5 py-px text-[10px] leading-4 text-[#71717a] no-underline outline-none hover:underline focus-visible:shadow-focus-inset"
-      >
-        © OpenStreetMap
-      </a>
+      {/* Pełny podpis to warunek OpenFreeMap; na wąskiej mapie mniejszy, ale w całości */}
+      <span data-nad-mapa="" className={cn("absolute right-0 bottom-0 z-10 flex gap-[.5ch] bg-white/80 px-1.5 py-px leading-4 whitespace-nowrap text-[#71717a]", size.w < 480 ? "text-[8.5px]" : "text-[10px]")}>
+        {PODPIS.map(([nazwa, href]) => (
+          <a key={href} href={href} target="_blank" rel="noreferrer" className="text-inherit no-underline outline-none hover:underline focus-visible:shadow-focus-inset">
+            {nazwa}
+          </a>
+        ))}
+      </span>
     </div>
   );
 }

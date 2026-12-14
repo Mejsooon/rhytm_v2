@@ -52,3 +52,8 @@ describe("KeepPicker", () => {
     expect(zmiana).toHaveBeenLastCalledWith([...keep, "Zakupy"]);
   });
 });
+
+it("podpis mapy wymienia wszystkich autorów, każdego z linkiem", () => {
+  render(mapa(() => {}));
+  expect(["OpenFreeMap", "© OpenMapTiles", "© OpenStreetMap"].map((name) => screen.getByRole("link", { name }).getAttribute("href"))).toEqual(["https://openfreemap.org", "https://www.openmaptiles.org/", "https://www.openstreetmap.org/copyright"]);
+});
