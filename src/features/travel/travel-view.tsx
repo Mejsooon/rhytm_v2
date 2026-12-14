@@ -1,7 +1,7 @@
 "use client";
 
 // Ekran „Podróże / wyjazdy” (CMTravel): odczyt, mapa, oś roku z tabelą i prawa kolumna; puste konto ma samą mapę
-import { startTransition, useLayoutEffect, useOptimistic, useState } from "react";
+import { startTransition, useEffect, useLayoutEffect, useOptimistic, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarIcon, Plus } from "lucide-react";
@@ -25,7 +25,7 @@ import { useRowFocus } from "./use-row-focus";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 
-export function TravelView({ data: zSerwera }: { data: TravelData }) {
+export function TravelView({ data: zSerwera, openNew = false }: { data: TravelData; openNew?: boolean }) {
   const router = useRouter();
   const undoToast = useUndoToast();
   const fokusPoUsunieciu = useRowFocus();
@@ -45,6 +45,15 @@ export function TravelView({ data: zSerwera }: { data: TravelData }) {
     },
     [],
   );
+  // Wejście z ?nowy=1 działa raz: adres wraca od razu, żeby nie ścigał się z przejściem na nowy wyjazd
+  useEffect(() => {
+    if (!openNew) return;
+    const t = setTimeout(() => {
+      setNowy(true);
+      router.replace("/podroze", { scroll: false });
+    });
+    return () => clearTimeout(t);
+  }, [openNew, router]);
 
   const split = splitTrips(data);
   const { nearest, up } = split;

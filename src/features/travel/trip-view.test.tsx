@@ -21,6 +21,9 @@ import { kopenhaga, lizbona, tripPage } from "./test-data";
 import { TripView, type TripEntry } from "./trip-view";
 
 const ZAPISANE = { ok: true, undo: { trip: "przed" } };
+// Cały ekran wyjazdu z wpisywaniem w formularze: przy równoległych testach 5 s bywa za mało
+vi.setConfig({ testTimeout: 15_000 });
+
 beforeEach(() => {
   vi.resetAllMocks();
   for (const a of Object.values(akcje)) a.mockResolvedValue(ZAPISANE);

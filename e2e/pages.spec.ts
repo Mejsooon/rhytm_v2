@@ -598,6 +598,8 @@ test.describe("strony", () => {
     await potwierdzenie
       .getByRole("button", { name: "Usuń", exact: true })
       .click();
+    // Okno zamyka się dopiero po zapisie. Dopóki jest otwarte, zasłania pasek przed getByRole, więc sam brak linku nic nie mówi
+    await expect(potwierdzenie).toHaveCount(0);
     await expect(wSidebarze).toHaveCount(0);
 
     await page.goto("/ustawienia/ogolne");
@@ -615,6 +617,7 @@ test.describe("strony", () => {
     await page.getByRole("button", { name: "Menu strony Książki", exact: true }).click();
     await page.getByRole("menuitem", { name: "Usuń stronę" }).click();
     await potwierdzenie.getByRole("button", { name: "Usuń", exact: true }).click();
+    await expect(potwierdzenie).toHaveCount(0);
     await expect(wSidebarze).toHaveCount(0);
     await page.goto("/ustawienia/kosz");
     await pozycja.getByRole("button", { name: "Usuń na zawsze" }).click();
