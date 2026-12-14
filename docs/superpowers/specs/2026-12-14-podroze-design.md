@@ -88,7 +88,7 @@ Funkcje (wszystkie `security invoker`, `search_path = ''`):
 33. Bloki wyjazdu w „Przebiegu dnia” nie mają potwierdzania i nie wchodzą do liczb dnia. Pod tabelą „Pominięte na czas wyjazdu: …”.
 
 **Pieniądze**
-34. „Podróże”: bez limitu miesiąca, zamiast niego pasek budżetu wyjazdu, którego transakcje są w tym miesiącu (najpóźniejszy). Poza słupkami dnia, limitem dziennym i tempem. Liczą się w „Wydane” i saldach.
+34. „Podróże”: bez limitu miesiąca, zamiast niego pasek budżetu wyjazdu, którego transakcje są w tym miesiącu (najpóźniejszy). Poza limitem dziennym i tempem. Liczą się w „Wydane” i saldach, a w słupkach dnia są osobnym, morskim kawałkiem (zmiana 15.12 po uwadze Mejsona: miesiąc z samymi podróżami miał pusty wykres).
 35. Wydatek z konta oszczędności (każda kategoria) nie zmniejsza „Zostało do wydania”: wiersz „Z oszczędności”.
 36. „Najbliższe płatności” (30 dni) pokazują też nieopłacone rezerwacje z Podróży.
 37. Porównania „/dz.”, „% więcej” i udział stałych liczone bez podróży.

@@ -64,6 +64,15 @@ describe("MonthView", () => {
     expect(panel).not.toHaveTextContent("0 dni");
   });
 
+  it("miesiąc z samymi podróżami ma słupki, a limit dzienny się od nich nie zmienia", () => {
+    const d = tripMoneyData();
+    const podroze = d.categories.find((c) => c.system === "trip")!.id;
+    render(<MonthView data={{ ...d, txs: d.txs.filter((t) => t.kind === "income" || t.categoryId === podroze) }} />);
+    const wykres = screen.getByRole("img", { name: /^Wydatki dziennie/ });
+    expect(wykres).toHaveAccessibleName(/14 listopada 1\s730,00\szł, 16 listopada 39,00\szł\./);
+    expect(wykres).toHaveAccessibleName(/Limit dzienny bez stałych: 57\s/);
+  });
+
   it("bez limitów nie ma linii limitu ani tempa", () => {
     const { rerender } = render(<MonthView data={moneyData()} />);
     expect(screen.getByRole("img", { name: /^Wydatki dziennie/ })).toHaveAccessibleName(/Limit dzienny bez stałych: 57\s/);

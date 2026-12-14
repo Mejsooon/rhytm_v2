@@ -25,20 +25,23 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
   // Tempo: w zamkniętym miesiącu wobec sumy limitów, w bieżącym wobec planu na dziś
   const tempo = (s.pace ?? 0) >= 0 ? (s.past ? "poniżej limitów" : "mniej niż zakłada plan") : s.past ? "ponad limity" : "szybciej niż plan";
 
-  // Skala: najwyższy dzień (co najmniej 200 zł) albo limit, żeby linia nie wyszła nad wykres
-  const skala = Math.max(20000, limit ?? 0, ...s.perDay.map((d) => d.free + d.fixed)) * 1.1;
+  // Skala: najwyższy dzień (co najmniej 200 zł) albo limit, żeby linia nie wyszła nad wykres. Podróż podnosi ją najwyżej
+  // trzykrotnie, bo jeden lot spłaszczyłby wszystkie pozostałe dni; wyższy słupek jest przecięty, a kwota jest w dymku
+  const razem = (d: MonthStats["perDay"][number]) => d.free + d.fixed + d.trips;
+  const zwykle = Math.max(20000, limit ?? 0, ...s.perDay.map((d) => d.free + d.fixed));
+  const skala = Math.max(zwykle, Math.min(zwykle * 3, Math.max(...s.perDay.map(razem)))) * 1.1;
   const dzien = wskazany === null ? undefined : s.perDay[wskazany - 1];
   // Z podróżami dymek jest szerszy, a ich wiersze się zawijają, żeby dopisek „poza limitem” się nie uciął
   const szerokoscDymka = dzien?.txs.some((t) => t.categoryId === podrozeId) ? 280 : 210;
   const dni = s.perDay
-    .filter((d) => d.free + d.fixed > 0)
-    .map((d) => `${d.day} ${miesiaca} ${zl(d.free + d.fixed)}`)
+    .filter((d) => razem(d) > 0)
+    .map((d) => `${d.day} ${miesiaca} ${zl(razem(d))}`)
     .join(", ");
 
   return (
     <section aria-labelledby="dz-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="dz-t" title="Limit i słupki nie obejmują podróży, bo mają własny budżet" className="kk whitespace-nowrap">
+        <span id="dz-t" title="Limit nie obejmuje podróży, bo mają własny budżet" className="kk whitespace-nowrap">
           {":: 02 · "}
           <b>Wydatki dziennie</b>
           {limit !== null && (
@@ -64,6 +67,12 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
             <i className="size-2 rounded-[2px] bg-[#e3c77a]" />
             stałe
           </span>
+          {s.perDay.some((d) => d.trips > 0) && (
+            <span>
+              <i className="size-2 rounded-[2px] bg-[#0e7490]" />
+              podróże
+            </span>
+          )}
           {limit !== null && (
             <span>
               <i className="w-3.5 border-t-[1.5px] border-dashed border-[#71717a]" />
@@ -143,7 +152,9 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
             {s.pace !== null && (
               <span
                 className={cn(
-                  "mt-3.5 flex items-center gap-1.5 rounded-md border px-2 py-[5px] text-xs leading-5 font-medium whitespace-nowrap",
+                  "flex items-center gap-1.5 rounded-md border px-2 py-[5px] text-xs leading-[18px] font-medium",
+                  // Miejsce na „dziś” pod paskiem; zamknięty miesiąc go nie ma
+                  s.past ? "mt-3.5" : "mt-7",
                   s.pace >= 0 ? "border-[#d5e6da] bg-[#eef5f0] text-[#2f5239]" : "border-[#f3d6bd] bg-[#fdf1e7] text-[#9a4b12]",
                 )}
               >
@@ -154,39 +165,51 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
           </div>
         </div>
 
-        <div className="min-w-0 px-6 py-4">
+        <div className="flex min-w-0 flex-col px-6 py-4">
           <div
             role="img"
             aria-label={`Wydatki dziennie: ${dni || "brak"}.${limit === null ? "" : ` Limit dzienny bez stałych: ${zl(limit, 0)}.`}`}
-            className="relative mt-2 grid h-[200px] gap-[3px]"
+            className="relative mt-2 grid min-h-[200px] flex-1 gap-[3px]"
             style={{ gridTemplateColumns: `repeat(${s.days}, minmax(0, 1fr))` }}
             onMouseLeave={() => setWskazany(null)}
           >
             {limit !== null && (
               <span
                 className={cn("pointer-events-none absolute inset-x-0 z-1 border-t-[1.5px] border-dashed border-[#a1a1aa] transition-[bottom] duration-400", KRZYWA)}
-                // Słupek ma 182 z 200 px, pod nim jest 18 px na numer dnia
-                style={{ bottom: `calc(${((limit / skala) * 100).toFixed(2)}% * 182 / 200 + 18px)` }}
+                // Pod słupkiem jest 18 px na numer dnia
+                style={{ bottom: `calc((100% - 18px) * ${(limit / skala).toFixed(4)} + 18px)` }}
               />
             )}
             {s.perDay.map((d) => {
               const przyszly = d.day > s.day;
               const dzis = !s.past && d.day === s.day;
               const ponad = limit !== null && d.free - d.noLimit > limit;
+              const podroz = Math.max(0, d.trips);
+              const nizej = Math.max(0, d.free) + d.fixed;
+              const przeciety = podroz > 0 && nizej + podroz > skala;
               const animationDelay = `${150 + (d.day - 1) * 15}ms`;
               return (
                 <div key={d.day} className="flex h-full min-w-0 cursor-crosshair flex-col items-center gap-1.5" onMouseEnter={() => setWskazany(d.day)}>
-                  <span className="flex w-full flex-1 flex-col justify-end rounded-[3px] bg-black/[.03]">
+                  <span className="flex w-full flex-1 flex-col justify-end overflow-hidden rounded-[3px] bg-black/[.03]">
+                    {podroz > 0 && (
+                      <i
+                        className={cn(SLUPEK, "relative rounded-t-[3px] bg-[#0e7490]", nizej <= 0 && "rounded-b-[3px]")}
+                        style={{ animationDelay, height: `${Math.max(2, (Math.min(podroz, skala - nizej) / skala) * 100)}%` }}
+                      >
+                        {/* Przecięcie: słupek jest wyższy, niż mieści wykres */}
+                        {przeciety && <b aria-hidden="true" className="absolute inset-x-0 top-2.5 h-[3px] -skew-y-12 bg-white" />}
+                      </i>
+                    )}
                     <i
                       className={cn(
                         SLUPEK,
-                        d.fixed > 0 ? "rounded-t-[3px]" : "rounded-[3px]",
+                        podroz > 0 ? d.fixed <= 0 && "rounded-b-[3px]" : d.fixed > 0 ? "rounded-t-[3px]" : "rounded-[3px]",
                         przyszly ? "bg-black/[.06]" : dzis ? "bg-[#1d3527]" : ponad ? "bg-[#e9a46b]" : "bg-[#3f7350]",
                       )}
-                      style={{ animationDelay, height: `${przyszly ? 4 : d.fixed > 0 && d.free <= 0 ? 0 : Math.max(2, (d.free / skala) * 100)}%` }}
+                      style={{ animationDelay, height: `${przyszly ? 4 : (d.fixed > 0 || podroz > 0) && d.free <= 0 ? 0 : Math.max(2, (d.free / skala) * 100)}%` }}
                     />
                     <i
-                      className={cn(SLUPEK, "bg-[#e3c77a]", d.free > 0 ? "rounded-b-[3px]" : "rounded-[3px]")}
+                      className={cn(SLUPEK, "bg-[#e3c77a]", d.free > 0 || podroz > 0 ? "rounded-b-[3px]" : "rounded-[3px]")}
                       style={{ animationDelay, height: `${(d.fixed / skala) * 100}%` }}
                     />
                   </span>
@@ -202,7 +225,7 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
                 style={{ width: szerokoscDymka, left: `clamp(${szerokoscDymka / 2}px, ${((dzien.day - 0.5) / s.days) * 100}%, calc(100% - ${szerokoscDymka / 2}px))` }}
               >
                 <b className="mb-1.5 block font-mono text-[11px] font-medium">
-                  {`${dzien.day} ${miesiaca} · ${dzien.day > s.day ? "przed Tobą" : zl(dzien.free + dzien.fixed)}`}
+                  {`${dzien.day} ${miesiaca} · ${dzien.day > s.day ? "przed Tobą" : zl(razem(dzien))}`}
                 </b>
                 {dzien.txs.map((t) => (
                   <div key={t.id} className="mt-[3px] flex justify-between gap-2.5">

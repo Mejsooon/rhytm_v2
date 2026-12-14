@@ -206,12 +206,12 @@ describe("odczyt miesiąca", () => {
 });
 
 describe("podróże", () => {
-  it("listopad z makiety: podróże w „Wydane”, poza słupkami, limitem dziennym i tempem; oszczędności wracają do „Zostało”", () => {
+  it("listopad z makiety: podróże w „Wydane” i osobno w słupkach, poza limitem dziennym i tempem; oszczędności wracają do „Zostało”", () => {
     const { d, s } = z(tripMoneyData());
     expect(s).toMatchObject({ spent: 289687, trips: 176900, fromSavings: 168000, left: 88313, paced: 112787, dayLimit: 5733, limitSum: 213696 });
     expect(Math.round((s.pace ?? 0) / 100)).toBe(83);
     expect(s.trip).toMatchObject({ title: "Lizbona", paid: 176900, budget: 300000 });
-    expect(s.perDay[13]).toMatchObject({ free: 14270, fixed: 0, noLimit: 0 });
+    expect(s.perDay[13]).toMatchObject({ free: 14270, fixed: 0, trips: 173000, noLimit: 0 });
     expect(s.perDay[13].txs).toHaveLength(4);
     const r = monthReadout(d, s);
     expect(karty(r)).toEqual([
