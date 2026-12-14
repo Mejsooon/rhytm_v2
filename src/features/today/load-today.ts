@@ -14,6 +14,7 @@ import {
 } from "@/features/calendar/occurrences";
 import { loadCalendarSettings } from "@/features/calendar/settings";
 import { addDays } from "@/features/calendar/view-range";
+import { loadMealsToConfirm, type MealToConfirm } from "@/features/food/load-food";
 import {
   loadChecks,
   loadProgress,
@@ -107,6 +108,8 @@ export type TodayData = {
   sportItems: SportItem[];
   // Kartka odnowienia: płatność dziś albo jutro z włączonym przypomnieniem
   renewal: Subscription | null;
+  // Posiłki z dziś bez odhaczenia, do „Podsumuj dzień”; ekran pokazuje je dopiero wieczorem
+  meals: MealToConfirm[];
 };
 
 export async function loadToday(
@@ -167,6 +170,7 @@ export async function loadToday(
     statusyRes,
     potwierdzanie,
     subskrypcje,
+    meals,
   ] = await Promise.all([
     // Bloki, wyjątki, zadania tygodnia, kategorie i treningi tygodnia (wszystkie)
     loadCalendar(
@@ -230,6 +234,11 @@ export async function loadToday(
     loadCalendarSettings(supabase, userId),
     // Błąd odczytu chowa tylko kartkę, nie cały ekran
     p?.today_show_renewals === false ? null : loadSubscriptions(supabase, userId, today, timezone).catch(() => null),
+    // Błąd Odżywiania chowa tylko posiłki
+    loadMealsToConfirm(supabase, userId, today).catch((e) => {
+      console.error("Dziś: nie udało się wczytać posiłków", e);
+      return [];
+    }),
   ]);
 
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty ekran
@@ -323,6 +332,7 @@ export async function loadToday(
     checks,
     sleepLogs: mapSleepLogs((senRes.data ?? []) as SleepRow[]),
     sportItems: kalendarz.sport,
+    meals,
     renewal: najblizsza && najblizsza.days !== null && najblizsza.days <= 1 ? najblizsza : null,
     statuses: (statusyRes.data ?? []).map((w) => ({
       blockId: w.block_id,

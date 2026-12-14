@@ -27,6 +27,7 @@ function zadanie(id: string, done: boolean): TaskRow {
 
 function dane(tasks: TaskRow[]): TodayData {
   return {
+    meals: [],
     projects: [],
     blockProjects: new Map(),
     templates: [],

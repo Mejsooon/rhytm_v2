@@ -13,11 +13,10 @@ import { changeOccurrence, createBlock } from "@/features/calendar/actions";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import type { Occurrence } from "@/features/calendar/occurrences";
 import type { Checks, Habit } from "@/features/habits/model";
-import { rowsForm } from "@/features/pages/rows-label";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { blocksCountLabel } from "./model";
+import { pendingLabel } from "./model";
 import { todaySuggestions } from "./slots-model";
 import { moveOccurrence, restoreOccurrence } from "./status-actions";
 import type { TodayBlock } from "./status-model";
@@ -32,18 +31,22 @@ const BTN = "h-9 rounded-md px-4";
 export function EveningBanner({
   clock,
   pending,
+  meals,
   tomorrow,
   onSummary,
 }: {
   // „22:05”
   clock: string;
   pending: number;
+  // Posiłki z dziś bez odhaczenia
+  meals: number;
   // Pierwszy jutrzejszy blok („Jutro o 07:00: Poranna rutyna.”)
   tomorrow: { time: string; title: string } | null;
   onSummary: () => void;
 }) {
-  const gotowe = pending === 0;
-  const czeka = `${blocksCountLabel(pending)} ${rowsForm(pending) === "few" ? "czekają" : "czeka"} na decyzję. Zajmie to minutę.`;
+  const gotowe = pending + meals === 0;
+  const ile = pendingLabel(pending, meals);
+  const czeka = `${ile[0].toLocaleUpperCase("pl")}${ile.slice(1)}. Zajmie to minutę.`;
   return (
     <div
       className={cn(

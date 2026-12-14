@@ -135,6 +135,7 @@ describe("AppSidebar", () => {
       within(nav).getByRole("link", { name: "Hasła" }),
       within(nav).getByRole("link", { name: "Nauka" }),
       within(nav).getByRole("link", { name: "Projekty" }),
+      within(nav).getByRole("link", { name: "Odżywianie" }),
       within(nav).getByRole("link", { name: "Książki" }),
       within(nav).getByRole("button", { name: "Pomoc i opinie" }),
       within(nav).getByRole("link", { name: "Ustawienia" }),
@@ -154,6 +155,7 @@ describe("AppSidebar", () => {
     expect(within(nav).getByRole("link", { name: "Hasła" })).toHaveAttribute("href", "/hasla");
     expect(within(nav).getByRole("link", { name: "Nauka" })).toHaveAttribute("href", "/nauka");
     expect(within(nav).getByRole("link", { name: "Projekty" })).toHaveAttribute("href", "/projekty");
+    expect(within(nav).getByRole("link", { name: "Odżywianie" })).toHaveAttribute("href", "/odzywianie");
     expect(within(nav).getByRole("link", { name: "Ustawienia" })).toHaveAttribute("href", "/ustawienia/ogolne");
     expect(within(nav).getByRole("link", { name: "Kosz" })).toHaveAttribute("href", "/ustawienia/kosz");
   });
@@ -167,12 +169,13 @@ describe("AppSidebar", () => {
   });
 
   it("liczniki przy modułach; brak licznika, gdy go nie podano", () => {
-    render(<AppSidebar user={uzytkownik} counts={{ kalendarz: 4, nawyki: "3/5", hasla: 10, nauka: 5, projekty: 8 }} />);
+    render(<AppSidebar user={uzytkownik} counts={{ kalendarz: 4, nawyki: "3/5", hasla: 10, nauka: 5, projekty: 8, odzywianie: 6 }} />);
     expect(screen.getByRole("link", { name: "Kalendarz 4" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nawyki i sen 3/5" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Hasła 10" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nauka 5" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Projekty 8" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Odżywianie 6" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sport" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Pieniądze" })).toBeInTheDocument();
   });
@@ -792,6 +795,7 @@ describe("AppSidebar", () => {
       ["Hasła", "/hasla"],
       ["Nauka", "/nauka"],
       ["Projekty", "/projekty"],
+      ["Odżywianie", "/odzywianie"],
       ["Pieniądze", "/pieniadze"],
     ]) {
       const link = within(szyna).getByRole("link", { name: nazwa });
@@ -804,6 +808,7 @@ describe("AppSidebar", () => {
       within(szyna).getByRole("link", { name: "Hasła" }),
       within(szyna).getByRole("link", { name: "Nauka" }),
       within(szyna).getByRole("link", { name: "Projekty" }),
+      within(szyna).getByRole("link", { name: "Odżywianie" }),
       within(szyna).getByRole("link", { name: "Pieniądze" }),
     );
     // Moduły w kolejności paska: ulubione najpierw; ukryte pominięte; pusty tytuł → „Bez tytułu”

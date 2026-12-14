@@ -96,7 +96,31 @@ describe("DaySummaryDialog", () => {
       { blockId: "r", date: DZIS, status: "done" },
       { blockId: "n", date: DZIS, status: "move", to: { date: "2026-11-18", startMin: h(15) } },
       { blockId: "c", date: DZIS, status: "missed", reason: "tired" },
-    ]);
+    ], []);
+  });
+
+  it("posiłki bez domyślnego wyboru; nietknięty nie trafia do zapisu, „Resztę oznacz…” zaznacza resztę", async () => {
+    const meals = [
+      { id: "m1", meal: "Przekąska", name: "Skyr", kcal: 310 },
+      { id: "m2", meal: "Kolacja", name: "Sałatka", kcal: 378 },
+    ];
+    const p = okno({ blocks: [JUTRO], meals });
+    expect(screen.getByText(/posiłki do potwierdzenia: 2$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Zapisz (0)" })).toBeDisabled();
+    const wybierz = (posilek: string, co: string) => fireEvent.click(within(screen.getByRole("radiogroup", { name: `Posiłek: ${posilek}` })).getByRole("radio", { name: co }));
+    wybierz("Skyr", "Pominięte");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Zapisz (1)" }));
+    });
+    expect(p.onSave).toHaveBeenLastCalledWith([], [{ id: "m1", status: "skipped" }]);
+    wybierz("Sałatka", "Zjedzone");
+    wybierz("Sałatka", "Zjedzone");
+    expect(screen.getByRole("button", { name: "Zapisz (1)" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Resztę oznacz jako zrobione" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Zapisz (2)" }));
+    });
+    expect(p.onSave).toHaveBeenLastCalledWith([], [{ id: "m1", status: "skipped" }, { id: "m2", status: "eaten" }]);
   });
 
   it("zapis zablokowany w trakcie; dwa kliki w jednej klatce → jeden zapis", () => {

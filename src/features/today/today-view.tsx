@@ -17,6 +17,7 @@ import type { BlockDialogInitial } from "@/features/calendar/block-dialog";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import { DNI_PELNE } from "@/features/calendar/pl";
 import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-range";
+import { changeEntries, undoEntries } from "@/features/food/entry-actions";
 import { habitItemsByOccurrence, type HabitBlockItem } from "@/features/habits/block-items";
 import { isMinutes } from "@/features/habits/model";
 import { openGymLog } from "@/features/sport/gym-actions";
@@ -24,7 +25,7 @@ import { sportStatus } from "@/features/sport/model";
 import { toggleTask } from "@/features/tasks/actions";
 import { formatClockTime, timezoneOptions } from "@/lib/time/timezones";
 import { DayFlow, przedCzasem } from "./day-flow";
-import { DaySummaryDialog } from "./day-summary-dialog";
+import { DaySummaryDialog, type MealChoice } from "./day-summary-dialog";
 import { FinishDialog, type FinishChoice } from "./finish-dialog";
 import { FirstSteps } from "./first-steps";
 import { dayCounts, finishTargets, flowBar, flowMode, flowRows, lgSum, templateBlocks } from "./flow-model";
@@ -112,7 +113,8 @@ export function TodayView({
   const [nowyNawyk, setNowyNawyk] = useState(false);
   // Okno „Zostaw albo przenieś” (blok i ewentualny własny termin z „Zaproponuj termin”) i okno „Podsumuj dzień”
   const [przenoszony, setPrzenoszony] = useState<{ block: TodayBlock; own?: { date: IsoDate; startMin: number } } | null>(null);
-  const [podsumowanie, setPodsumowanie] = useState(false);
+  // (po częściowym zapisie okno zostaje z samą częścią do ponowienia)
+  const [podsumowanie, setPodsumowanie] = useState<"all" | "blocks" | "meals" | null>(null);
   // Okno „Zakończyć „{blok}”?”: blok, niezrobione zadania i nawyki z chwili otwarcia, sekundy do końca
   const [konczony, setKonczony] = useState<{
     block: TodayBlock;
@@ -244,7 +246,11 @@ export function TodayView({
     confirmAsk: profile.confirmAsk,
     eveningSummary: profile.eveningSummary,
     eveningSummaryMin: profile.eveningSummaryMin,
+    meals: data.meals.length,
   });
+  // Posiłki potwierdza się dopiero wieczorem
+  const posilki = tryb.mode === "evening" ? data.meals : [];
+  const doDecyzji = liczby.pending + posilki.length;
   const wiersze = flowRows({
     blocks: bloki,
     categories: data.categories,
@@ -627,20 +633,32 @@ export function TodayView({
     router.refresh();
   }
 
-  // „Podsumuj dzień”: zapis, toast z „Cofnij” (statusy i przeniesienia), odświeżenie
-  async function zapiszPodsumowanie(items: Parameters<typeof saveDaySummary>[0]["items"]) {
-    const wynik = await saveDaySummary({ items }).catch(() => null);
-    if (!wynik?.ok) {
-      toast.error(wynik?.message ?? BLAD_ZAPISU);
+  // „Podsumuj dzień”: bloki i posiłki osobnymi zapisami, toast z „Cofnij” (statusy, przeniesienia i posiłki), odświeżenie.
+  // Gdy jeden się nie uda, udany zostaje, a okno czeka na ponowienie reszty.
+  async function zapiszPodsumowanie(wszystkie: Parameters<typeof saveDaySummary>[0]["items"], wybrane: MealChoice[]) {
+    const [zapisBlokow, zapisPosilkow] = await Promise.all([
+      wszystkie.length ? saveDaySummary({ items: wszystkie }).catch(() => null) : null,
+      wybrane.length ? changeEntries(wybrane.map((m) => ({ op: "status", ...m }))).catch(() => null) : null,
+    ]);
+    const bladBlokow = wszystkie.length > 0 && !zapisBlokow?.ok ? (zapisBlokow?.message ?? BLAD_ZAPISU) : null;
+    const bladPosilkow = wybrane.length > 0 && !zapisPosilkow?.ok ? (zapisPosilkow?.message ?? BLAD_ZAPISU) : null;
+    const items = bladBlokow ? [] : wszystkie;
+    const zapisanePosilki = zapisPosilkow?.ok ? wybrane : [];
+    if (items.length + zapisanePosilki.length === 0) {
+      toast.error(bladBlokow ?? bladPosilkow);
       return;
     }
-    setPodsumowanie(false);
+    setPodsumowanie(bladBlokow ? "blocks" : bladPosilkow ? "meals" : null);
     const ile = (s: string) => items.filter((i) => i.status === s).length;
     const czesci = ([["done", "zrobione"], ["move", "przeniesione"], ["missed", "niezrobione"]] as const)
       .filter(([s]) => ile(s) > 0)
       .map(([s, t]) => `${ile(s)} ${t}`);
+    for (const [s, t] of [["eaten", "posiłki zjedzone"], ["skipped", "pominięte"]] as const) {
+      const n = zapisanePosilki.filter((m) => m.status === s).length;
+      if (n > 0) czesci.push(`${t}: ${n}`);
+    }
     // „Cofnij” cofa pełny stan: statusy na „do potwierdzenia”, przeniesione bloki na stary termin
-    const cofniecia = items.map((i) => {
+    const cofniecia: (() => Promise<{ ok: boolean }>)[] = items.map((i) => {
       if (i.status !== "move" || !i.to) return () => setBlockStatus({ blockId: i.blockId, date: i.date, status: null, reason: null });
       const b = bloki.find((x) => x.blockId === i.blockId && x.origDate === i.date);
       const seria = data.occurrences.find((o) => o.key === b?.key)?.recurring ?? false;
@@ -656,6 +674,9 @@ export function TodayView({
             })
           : Promise.resolve({ ok: true as const });
     });
+    if (zapisPosilkow?.ok) cofniecia.push(() => undoEntries(zapisPosilkow.undo));
+    if (bladBlokow) toast.error(`Posiłki zapisane. Bloki: ${bladBlokow}`);
+    if (bladPosilkow) toast.error(`Bloki zapisane. Posiłki: ${bladPosilkow}`);
     oglos(`Zapisano podsumowanie: ${czesci.join(", ")}`, () =>
       void Promise.all(cofniecia.map((c) => c().catch(() => null))).then((wyniki) => {
         if (wyniki.some((w) => !w?.ok)) toast.error(BLAD_ZAPISU);
@@ -718,13 +739,13 @@ export function TodayView({
             </div>
             {!noweKonto && (
               <Button
-                variant={tryb.mode === "evening" && liczby.pending > 0 ? "default" : "outline"}
-                className={tryb.mode === "evening" && liczby.pending > 0 ? BTN_P : BTN_OBW}
+                variant={tryb.mode === "evening" && doDecyzji > 0 ? "default" : "outline"}
+                className={tryb.mode === "evening" && doDecyzji > 0 ? BTN_P : BTN_OBW}
                 aria-haspopup="dialog"
-                onClick={() => setPodsumowanie(true)}
+                onClick={() => setPodsumowanie("all")}
               >
                 Podsumuj dzień
-                <span className="kk ml-1">{liczby.pending}</span>
+                <span className="kk ml-1">{doDecyzji}</span>
               </Button>
             )}
           </div>
@@ -763,8 +784,9 @@ export function TodayView({
                   <EveningBanner
                     clock={zegar}
                     pending={liczby.pending}
+                    meals={posilki.length}
                     tomorrow={jutro ? { time: godz(jutro.startMin), title: jutro.title } : null}
-                    onSummary={() => setPodsumowanie(true)}
+                    onSummary={() => setPodsumowanie("all")}
                   />
                 ) : tryb.mode === "free" ? (
                   // Belka tylko w dniu bez bloków: po dodaniu bloku znika, cofnięcie jest w toaście
@@ -848,7 +870,8 @@ export function TodayView({
       )}
       {podsumowanie && (
         <DaySummaryDialog
-          blocks={bloki}
+          blocks={podsumowanie === "meals" ? [] : bloki}
+          meals={podsumowanie === "blocks" ? [] : posilki}
           busy={zajete}
           today={today}
           nowMin={teraz}
@@ -856,7 +879,7 @@ export function TodayView({
           evening={tryb.mode === "evening"}
           categories={data.categories}
           onSave={zapiszPodsumowanie}
-          onClose={() => setPodsumowanie(false)}
+          onClose={() => setPodsumowanie(null)}
         />
       )}
       <AddDialogs

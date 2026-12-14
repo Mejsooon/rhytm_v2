@@ -87,7 +87,7 @@ export function lgSum(c: ReturnType<typeof dayCounts>): string {
 // Tryb ekranu z danych i zegara (spec, Decyzja 10). `isNew` = brak bloków, nawyków i snu w ogóle.
 // endedKey: blok, który skończył się < 2 h temu i czeka na decyzję (wiersz „ask”).
 // Ustawienia potwierdzania (Ustawienia → Kalendarz): bez pytania nie ma trybu „ended”,
-// tryb wieczorny od eveningSummaryMin albo wcale.
+// tryb wieczorny od eveningSummaryMin albo wcale. Posiłki do potwierdzenia włączają go także bez bloków do decyzji.
 export function flowMode(input: {
   blocks: TodayBlock[];
   today: IsoDate;
@@ -96,8 +96,9 @@ export function flowMode(input: {
   confirmAsk?: boolean;
   eveningSummary?: boolean;
   eveningSummaryMin?: number;
+  meals?: number;
 }): { mode: FlowMode; endedKey: string | null; summarized: boolean } {
-  const { blocks, today, nowMin, confirmAsk = true, eveningSummary = true, eveningSummaryMin = 1260 } = input;
+  const { blocks, today, nowMin, confirmAsk = true, eveningSummary = true, eveningSummaryMin = 1260, meals = 0 } = input;
   const c = dayCounts(blocks, today);
   const skonczony = blocks
     .filter((b) => b.day === today && b.status === "pending")
@@ -106,9 +107,10 @@ export function flowMode(input: {
   // Wszystkie dzisiejsze bloki rozstrzygnięte, nic z wczoraj nie czeka
   const podsumowany = c.total > 0 && c.running + c.planned + c.pending === 0;
   if (input.isNew && c.total === 0) return { mode: "new", endedKey: null, summarized: false };
-  if (c.total === 0) return { mode: "free", endedKey: null, summarized: false };
-  if (eveningSummary && nowMin >= eveningSummaryMin && (c.pending > 0 || podsumowany)) {
-    return { mode: "evening", endedKey: null, summarized: c.pending === 0 };
+  const wieczor = eveningSummary && nowMin >= eveningSummaryMin;
+  if (c.total === 0 && !(wieczor && meals > 0)) return { mode: "free", endedKey: null, summarized: false };
+  if (wieczor && (c.pending + meals > 0 || podsumowany)) {
+    return { mode: "evening", endedKey: null, summarized: c.pending + meals === 0 };
   }
   // „Koniec bloku” tylko, gdy nic nie trwa (makieta: tryb ended to chwila między blokami)
   if (confirmAsk && skonczony && c.running === 0) return { mode: "ended", endedKey: skonczony.key, summarized: false };

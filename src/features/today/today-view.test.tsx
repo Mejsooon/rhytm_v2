@@ -21,7 +21,11 @@ const {
   restoreOccurrence,
   insertFromTemplate,
   toast,
+  changeEntries,
+  undoEntries,
 } = vi.hoisted(() => ({
+  changeEntries: vi.fn(),
+  undoEntries: vi.fn(),
   restoreOccurrence: vi.fn(),
   insertFromTemplate: vi.fn(),
   finishBlock: vi.fn(),
@@ -46,6 +50,7 @@ vi.mock("@/features/calendar/actions", () => ({
   changeOccurrence,
 }));
 vi.mock("@/features/categories/actions", () => ({ createCategory }));
+vi.mock("@/features/food/entry-actions", () => ({ changeEntries, undoEntries }));
 vi.mock("@/features/tasks/actions", () => ({
   toggleTask,
   addTask: vi.fn(),
@@ -81,6 +86,7 @@ import { TodayView } from "./today-view";
 // Wtorek 17.11.2026, 10:20, tydzień od poniedziałku 16.11
 function dane(): TodayData {
   return {
+    meals: [],
     projects: [],
     blockProjects: new Map(),
     templates: [],
@@ -595,6 +601,59 @@ describe("TodayView — tryby", () => {
       date: przeniesienie.to.date,
       to: { date: "2026-11-16", startMin: 9 * 60, durationMin: 90 },
       status: { status: null, reason: null, decidedAt: null, moves: 1, movedAt: "2026-11-15T10:00:00Z" },
+    });
+  });
+
+  describe("posiłki w „Podsumuj dzień”", () => {
+    // 22:00, bloki z pelne() czekają na decyzję, jeden posiłek bez odhaczenia
+    function wieczor() {
+      saveDaySummary.mockResolvedValue({ ok: true });
+      setBlockStatus.mockResolvedValue({ ok: true });
+      changeEntries.mockResolvedValue({ ok: true, undo: { upsert: [], remove: [] } });
+      undoEntries.mockResolvedValue({ ok: true });
+      const d = pelne();
+      d.nowMin = 22 * 60;
+      d.meals = [{ id: "m1", meal: "Kolacja", name: "Sałatka", kcal: 378 }];
+      return d;
+    }
+    async function zapisz() {
+      await userEvent.click(screen.getAllByRole("button", { name: /^Podsumuj dzień/ })[0]);
+      await userEvent.click(screen.getByRole("radio", { name: "Zjedzone" }));
+      await userEvent.click(screen.getByRole("button", { name: "Resztę oznacz jako zrobione" }));
+      await userEvent.click(screen.getByRole("button", { name: /^Zapisz \(/ }));
+    }
+
+    it("zapis jednym wywołaniem obok bloków; „Cofnij” cofa oba", async () => {
+      render(<TodayView data={wieczor()} name="Mejson" />);
+      await zapisz();
+      expect(changeEntries).toHaveBeenCalledExactlyOnceWith([{ op: "status", id: "m1", status: "eaten" }]);
+      expect(saveDaySummary).toHaveBeenCalledOnce();
+      expect(toast.mock.calls.at(-1)![0]).toMatch(/zrobione, posiłki zjedzone: 1$/);
+      await act(async () => cofnijOstatni());
+      expect(undoEntries).toHaveBeenCalledWith({ upsert: [], remove: [] });
+      expect(setBlockStatus).toHaveBeenCalled();
+    });
+
+    it("nieudane bloki: posiłki zostają, komunikat mówi co, okno czeka z samymi blokami", async () => {
+      const d = wieczor();
+      saveDaySummary.mockResolvedValue({ ok: false, message: "Zapisano 1 z 2. Spróbuj ponownie." });
+      render(<TodayView data={d} name="Mejson" />);
+      await zapisz();
+      expect(toast.error).toHaveBeenCalledWith("Posiłki zapisane. Bloki: Zapisano 1 z 2. Spróbuj ponownie.");
+      const okno = within(screen.getByRole("dialog", { name: "Podsumuj dzień" }));
+      expect(okno.queryByText("Posiłki do potwierdzenia")).not.toBeInTheDocument();
+      setBlockStatus.mockClear();
+      await act(async () => cofnijOstatni());
+      expect(undoEntries).toHaveBeenCalled();
+      expect(setBlockStatus).not.toHaveBeenCalled();
+    });
+
+    it("przed wieczorem posiłków nie ma ani w oknie, ani w liczniku", async () => {
+      const d = wieczor();
+      d.nowMin = 20 * 60;
+      render(<TodayView data={d} name="Mejson" />);
+      await userEvent.click(screen.getByRole("button", { name: /^Podsumuj dzień/ }));
+      expect(screen.queryByText("Posiłki do potwierdzenia")).not.toBeInTheDocument();
     });
   });
 

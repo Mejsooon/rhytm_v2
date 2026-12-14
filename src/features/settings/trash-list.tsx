@@ -6,6 +6,8 @@ import { Layers } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button, Card, ConfirmDialog } from "@/components/controls";
+import { deleteProductForever, restoreProduct } from "@/features/food/product-actions";
+import { deleteRecipeForever, restoreRecipe } from "@/features/food/recipe-actions";
 import { deleteBook, deleteBookForever, restoreBook } from "@/features/learn/book-actions";
 import { changeCourse, deleteCourseForever, restoreCourse } from "@/features/learn/course-actions";
 import {
@@ -24,7 +26,7 @@ import { deleteTaskForever, restoreTask } from "@/features/projects/task-actions
 const DZIEN_MS = 24 * 60 * 60 * 1000;
 
 type Wynik = { ok: boolean; message?: string };
-type Rodzaj = "page" | "row" | "book" | "course" | "project" | "task";
+type Rodzaj = "page" | "row" | "book" | "course" | "project" | "task" | "recipe" | "product";
 type Pozycja = { id: string; nazwa: string; rodzaj: Rodzaj; opis: string };
 
 // cofnij: ponowne usunięcie zaraz po przywróceniu (30 dni liczy się wtedy od nowa)
@@ -47,6 +49,8 @@ const AKCJE: Record<
     skutek: "Projekt zniknie razem z kamieniami, zadaniami i dziennikiem, a jego bloki zostaną w Kalendarzu.",
   },
   task: { przywroc: restoreTask, usun: deleteTaskForever, skutek: "Zadanie zniknie z projektu na stałe." },
+  recipe: { przywroc: restoreRecipe, usun: deleteRecipeForever, skutek: "Przepis zniknie na stałe, a zjedzone posiłki zostaną." },
+  product: { przywroc: restoreProduct, usun: deleteProductForever, skutek: "Produkt zniknie na stałe, a zjedzone posiłki zostaną." },
 };
 
 export function TrashList({
@@ -54,6 +58,7 @@ export function TrashList({
   rows,
   learn,
   projects,
+  food,
   timeZone = "Europe/Warsaw",
   loadError = false,
 }: TrashData & {
@@ -65,9 +70,9 @@ export function TrashList({
   // Pozycje przywrócone albo usunięte w tej wizycie (znikają od razu, przy błędzie wracają)
   const [zdjete, setZdjete] = React.useState<ReadonlySet<string>>(new Set());
   // Next 16 zachowuje stan trasy (Activity): po nowych danych z serwera ta sama pozycja może wrócić do kosza
-  const [dla, setDla] = React.useState({ pages, rows, learn, projects });
-  if (dla.pages !== pages || dla.rows !== rows || dla.learn !== learn || dla.projects !== projects) {
-    setDla({ pages, rows, learn, projects });
+  const [dla, setDla] = React.useState({ pages, rows, learn, projects, food });
+  if (dla.pages !== pages || dla.rows !== rows || dla.learn !== learn || dla.projects !== projects || dla.food !== food) {
+    setDla({ pages, rows, learn, projects, food });
     setZdjete(new Set());
   }
   const [usuwana, setUsuwana] = React.useState<Pozycja | null>(null);
@@ -110,6 +115,13 @@ export function TrashList({
       kiedy: p.deletedAt,
       opis: `${p.detail} · ${kiedy(p.deletedAt, p.kind === "project" ? "usunięty" : "usunięte")}`,
     })),
+    ...food.map((p) => ({
+      id: p.id,
+      nazwa: p.title,
+      rodzaj: p.kind,
+      kiedy: p.deletedAt,
+      opis: `${p.detail} · ${kiedy(p.deletedAt, "usunięty")}`,
+    })),
   ]
     .sort((a, b) => b.kiedy.localeCompare(a.kiedy))
     .filter((p) => !zdjete.has(p.id));
@@ -127,7 +139,9 @@ export function TrashList({
       return;
     }
     setZdjete((z) => new Set([...z].filter((id) => id !== p.id)));
-    if (!showLimit(wynik)) toast.error(wynik?.message === MODUL_JUZ_JEST ? MODUL_JUZ_JEST : BLAD_ZAPISU);
+    // Przepis i produkt: powód z serwera, np. zajęta nazwa
+    const zPowodem = wynik?.message === MODUL_JUZ_JEST || p.rodzaj === "recipe" || p.rodzaj === "product";
+    if (!showLimit(wynik)) toast.error((zPowodem && wynik?.message) || BLAD_ZAPISU);
   }
 
   if (loadError) {

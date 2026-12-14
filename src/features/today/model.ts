@@ -9,6 +9,7 @@ import {
   type Habit,
 } from "@/features/habits/model";
 import { dueToday } from "@/features/habits/overview-model";
+import { rowsForm } from "@/features/pages/rows-label";
 import type { RunKind } from "@/features/sport/model";
 import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
 
@@ -98,6 +99,16 @@ export function todayHabits(input: {
     });
   }
   return wynik;
+}
+
+// „4 bloki czekają na decyzję, posiłki do potwierdzenia: 2”; same posiłki bez części o blokach
+export function pendingLabel(blocks: number, meals: number): string {
+  return [
+    (blocks > 0 || meals === 0) && `${blocksCountLabel(blocks)} ${rowsForm(blocks) === "few" ? "czekają" : "czeka"} na decyzję`,
+    meals > 0 && `posiłki do potwierdzenia: ${meals}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 // „0 bloków”, „1 blok”, „2 bloki”, „5 bloków”, „12 bloków”, „22 bloki”

@@ -7,6 +7,8 @@ import { todayIso } from "@/components/controls/calendar-math";
 import { expandOccurrences } from "@/features/calendar/occurrences";
 import type { BlockRow, ExceptionRow } from "@/features/calendar/occurrences";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
+import { loadRecipeCount } from "@/features/food/load-food";
+import { mealOf, type Meal } from "@/features/food/model";
 import { currentStreak } from "@/features/habits/model";
 import type { Checks } from "@/features/habits/model";
 import { mapHabits } from "@/features/habits/load-habits";
@@ -21,13 +23,13 @@ import { formatKm, plPlural } from "@/features/sport/model";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime, safeTimezone } from "@/lib/time/timezones";
 
-// Wyszukiwanie globalne (ekran /szukaj): strony i wiersze tabel, bloki kalendarza, nawyki, sport, książki, kursy, projekty i ich zadania.
+// Wyszukiwanie globalne (ekran /szukaj): strony i wiersze tabel, bloki kalendarza, nawyki, sport, książki, kursy, projekty i ich zadania, przepisy.
 // Tylko dane zalogowanego użytkownika (RLS + jawny filtr user_id). Sejf: nigdy pola Sekret
 // ani wiersze modułu Hasła — te wiersze nie są nawet pobierane.
 
 export type SearchItem = { title: string; meta: string; href: string };
 export type SearchGroup = {
-  title: "Moduły" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen" | "Nauka" | "Projekty";
+  title: "Moduły" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen" | "Nauka" | "Projekty" | "Odżywianie";
   items: SearchItem[];
 };
 export type SearchResult =
@@ -67,11 +69,12 @@ export async function searchAll(q: string): Promise<SearchResult> {
   const wCudzyslowie = `"${wzorzec.replace(/[\\"]/g, (znak) => `\\${znak}`)}"`;
   const pasujeNauka = ["nauka", "ksiazki", "kursy"].some((nazwa) => nazwa.includes(bezOgonkow(fraza)));
   const pasujaProjekty = "projekty".includes(bezOgonkow(fraza));
+  const pasujeOdzywianie = ["odzywianie", "przepisy"].some((nazwa) => nazwa.includes(bezOgonkow(fraza)));
 
   // Krok 1: równolegle, każde zapytanie z user_id i limitem
   const [
     profilWynik, stronyWynik, polaWynik, blokiWynik, nawykiWynik, sportWynik, szablonyWynik, cwiczeniaWynik, ksiazkiWynik, kursyWynik, wToku,
-    projektyWynik, zadaniaWynik, ileProjektow,
+    projektyWynik, zadaniaWynik, ileProjektow, przepisyWynik, ilePrzepisow,
   ] =
     await Promise.all([
       supabase
@@ -183,6 +186,20 @@ export async function searchAll(q: string): Promise<SearchResult> {
             return 0;
           })
         : 0,
+      supabase
+        .from("food_recipes")
+        .select("id, name, meal, time_min")
+        .eq("user_id", user.id)
+        .is("deleted_at", null)
+        .ilike("name", wzorzec)
+        .order("name", { ascending: true })
+        .limit(LIMIT),
+      pasujeOdzywianie
+        ? loadRecipeCount(supabase, user.id).catch((e) => {
+            console.error("Szukaj: nie udało się policzyć przepisów", e);
+            return 0;
+          })
+        : 0,
     ]);
 
   if (
@@ -192,6 +209,8 @@ export async function searchAll(q: string): Promise<SearchResult> {
   }
   // Błąd Projektów chowa tylko ich wyniki
   for (const w of [projektyWynik, zadaniaWynik]) if (w.error) console.error("Szukaj: nie udało się przeszukać Projektów", w.error);
+  // Tak samo błąd Odżywiania
+  if (przepisyWynik.error) console.error("Szukaj: nie udało się przeszukać przepisów", przepisyWynik.error);
 
   const timezone = safeTimezone(profilWynik.data?.timezone);
   const weekStart = profilWynik.data?.week_start === "sun" ? "sun" : "mon";
@@ -257,6 +276,12 @@ export async function searchAll(q: string): Promise<SearchResult> {
       title: "Projekty",
       meta: ileProjektow > 0 ? plPlural(ileProjektow, "projekt", "projekty", "projektów") : "moduł",
       href: "/projekty",
+    });
+  if (pasujeOdzywianie)
+    elementyModulow.push({
+      title: "Odżywianie",
+      meta: ilePrzepisow > 0 ? plPlural(ilePrzepisow, "przepis", "przepisy", "przepisów") : "moduł",
+      href: "/odzywianie",
     });
   for (const s of stronyWynik.data ?? []) {
     if (s.is_system) {
@@ -413,6 +438,14 @@ export async function searchAll(q: string): Promise<SearchResult> {
     })),
   ];
   if (elementyProjektow.length > 0) grupy.push({ title: "Projekty", items: elementyProjektow });
+
+  // ---------- Odżywianie: przepisy ----------
+  const elementyOdzywiania: SearchItem[] = (przepisyWynik.data ?? []).map((p) => ({
+    title: p.name,
+    meta: `${mealOf(p.meal as Meal).label} · ${p.time_min} min`,
+    href: `/odzywianie/przepisy?przepis=${p.id}`,
+  }));
+  if (elementyOdzywiania.length > 0) grupy.push({ title: "Odżywianie", items: elementyOdzywiania });
 
   return { ok: true, groups: grupy };
 }

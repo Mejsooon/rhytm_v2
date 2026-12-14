@@ -6,6 +6,7 @@ import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { loadCalendar, minutesNow } from "@/features/calendar/load-calendar";
 import { expandOccurrences } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
+import { loadRecipeCount } from "@/features/food/load-food";
 import { dueToday } from "@/features/habits/overview-model";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince, canCheck, currentStreak, type Checks } from "@/features/habits/model";
@@ -19,7 +20,7 @@ import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 
 export type SidebarData = {
-  counts: { kalendarz?: number; sport?: number; nawyki?: string; pieniadze?: number; hasla?: number; nauka?: number; projekty?: number };
+  counts: { kalendarz?: number; sport?: number; nawyki?: string; pieniadze?: number; hasla?: number; nauka?: number; projekty?: number; odzywianie?: number };
   // seria: wartość z currentStreak (dni albo tygodnie); scheduledToday = można dziś odhaczyć
   pinned: { id: string; name: string; streak: number; doneToday: boolean; scheduledToday: boolean }[];
   // wszystkie aktywne (niezarchiwizowane) nawyki: lista „Przypnij nawyk” (pusta = nie ma nawyków);
@@ -52,7 +53,7 @@ export async function loadSidebar(
   const today = todayIso(profil.timezone, now);
   const koniecTygodnia = addDays(weekStart(today, profil.weekStart), 6);
 
-  const [kalendarz, nawykiRes, wersjeRes, odhaczeniaRes, subskrypcje, haslaRes, nauka, projekty] = await Promise.all([
+  const [kalendarz, nawykiRes, wersjeRes, odhaczeniaRes, subskrypcje, haslaRes, nauka, projekty, przepisy] = await Promise.all([
     loadCalendar(supabase, userId, { from: today, to: koniecTygodnia }, profil, today, { wszystkieTreningi: true }).catch(
       () => null,
     ),
@@ -79,6 +80,10 @@ export async function loadSidebar(
     loadLearnCount(supabase, userId).catch(() => 0),
     loadProjectCount(supabase, userId).catch((e) => {
       console.error("Pasek: nie udało się policzyć projektów", e);
+      return 0;
+    }),
+    loadRecipeCount(supabase, userId).catch((e) => {
+      console.error("Pasek: nie udało się policzyć przepisów", e);
       return 0;
     }),
   ]);
@@ -166,6 +171,7 @@ export async function loadSidebar(
   if (hasla > 0) counts.hasla = hasla;
   if (nauka > 0) counts.nauka = nauka;
   if (projekty > 0) counts.projekty = projekty;
+  if (przepisy > 0) counts.odzywianie = przepisy;
 
   return { counts, pinned, habits, today };
 }

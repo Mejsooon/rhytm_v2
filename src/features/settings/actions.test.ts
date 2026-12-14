@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getUser, from, revalidatePath, remove } = vi.hoisted(() => ({
+const { getUser, from, revalidatePath, remove, refreshGoalAfterWeight } = vi.hoisted(() => ({
+  refreshGoalAfterWeight: vi.fn(),
   getUser: vi.fn(),
   from: vi.fn(),
   revalidatePath: vi.fn(),
@@ -14,6 +15,7 @@ vi.mock("@/lib/supabase/server", () => ({
     storage: { from: () => ({ remove }) },
   }),
 }));
+vi.mock("@/features/food/goal-actions", () => ({ refreshGoalAfterWeight }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -21,6 +23,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { fakeTable } from "@/test-utils/fake-supabase";
 import { removeAvatar, saveAvatar, saveClock, saveGoals, saveProfile, saveTrackedSports } from "./actions";
 
 const profil = {
@@ -46,7 +49,7 @@ describe("ustawienia: akcje", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
-    from.mockReturnValue({ update });
+    from.mockReturnValue(Object.assign(fakeTable({ data: null, single: { weight_kg: 72.5 } }), { update }));
     update.mockReturnValue({ eq });
     eq.mockResolvedValue({ error: null });
   });
@@ -92,6 +95,19 @@ describe("ustawienia: akcje", () => {
     eq.mockResolvedValue({ error: { message: "x" } });
     expect(await saveClock("24")).toEqual({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("saveProfile: zmieniona waga przelicza cele makro, ta sama nie; nieudane przeliczenie oddaje starą wagę", async () => {
+    refreshGoalAfterWeight.mockResolvedValue({ ok: true });
+    from.mockReturnValue(Object.assign(fakeTable({ data: null, single: { weight_kg: 72.5 } }), { update }));
+    expect(await saveProfile(profil)).toEqual({ ok: true });
+    expect(refreshGoalAfterWeight).not.toHaveBeenCalled();
+    expect(await saveProfile({ ...profil, weight_kg: 80 })).toEqual({ ok: true });
+    expect(refreshGoalAfterWeight).toHaveBeenCalledOnce();
+
+    refreshGoalAfterWeight.mockResolvedValue({ ok: false, message: "x" });
+    expect((await saveProfile({ ...profil, weight_kg: 80 })).ok).toBe(false);
+    expect(update).toHaveBeenLastCalledWith({ weight_kg: 72.5 });
   });
 
   it("saveProfile bez sesji → przekierowanie do logowania", async () => {

@@ -2,8 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { saveGoals } = vi.hoisted(() => ({ saveGoals: vi.fn() }));
+const { saveGoals, saveFoodGoal } = vi.hoisted(() => ({ saveGoals: vi.fn(), saveFoodGoal: vi.fn() }));
 vi.mock("./actions", () => ({ saveGoals }));
+vi.mock("@/features/food/goal-actions", () => ({ saveFoodGoal }));
 
 import { GoalsCard } from "./goals-card";
 
@@ -16,6 +17,11 @@ const zapisane = {
   cur: "PLN" as const,
   week: "mon" as const,
   learn: 5,
+  kcal: 2400,
+  goal: "keep" as const,
+  ownMacro: false,
+  protein: 130,
+  fat: 70,
 };
 
 function zapisz() {
@@ -26,12 +32,13 @@ describe("GoalsCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     saveGoals.mockResolvedValue({ ok: true });
+    saveFoodGoal.mockResolvedValue({ ok: true });
   });
 
   it("pokazuje opis, cel snu 8:00 i stopkę o walucie", () => {
-    render(<GoalsCard saved={zapisane} />);
+    render(<GoalsCard weightKg={72} saved={zapisane} />);
     expect(
-      screen.getByText("Pokazywane na ekranie Dziś, w Sporcie i przy śnie."),
+      screen.getByText("Pokazywane na ekranie Dziś, w Sporcie, Nauce, Odżywianiu i przy śnie."),
     ).toBeInTheDocument();
     expect(screen.getByText("8:00")).toBeInTheDocument();
     expect(
@@ -41,7 +48,7 @@ describe("GoalsCard", () => {
   });
 
   it("„Cele treningowe”: dwa pola wyboru, włączony ma pole liczby, wyłączony „wył.”", () => {
-    render(<GoalsCard saved={zapisane} />);
+    render(<GoalsCard weightKg={72} saved={zapisane} />);
     expect(screen.getByText("Cele treningowe")).toBeInTheDocument();
     expect(
       screen.getByRole("checkbox", { name: "Treningi w tygodniu" }),
@@ -59,7 +66,7 @@ describe("GoalsCard", () => {
   });
 
   it("włączenie km pokazuje pole z zapisaną liczbą; oba cele naraz da się zapisać", async () => {
-    render(<GoalsCard saved={zapisane} />);
+    render(<GoalsCard weightKg={72} saved={zapisane} />);
     await userEvent.click(
       screen.getByRole("checkbox", { name: "Kilometry biegu w tygodniu" }),
     );
@@ -88,7 +95,7 @@ describe("GoalsCard", () => {
   });
 
   it("oba cele wyłączone → „Włącz co najmniej jeden cel.” i Zapisz nieaktywne", async () => {
-    render(<GoalsCard saved={zapisane} />);
+    render(<GoalsCard weightKg={72} saved={zapisane} />);
     await userEvent.click(
       screen.getByRole("checkbox", { name: "Treningi w tygodniu" }),
     );
@@ -99,7 +106,7 @@ describe("GoalsCard", () => {
   });
 
   it("treningi „15” i „2,5” → błąd i Zapisz nieaktywne", async () => {
-    render(<GoalsCard saved={zapisane} />);
+    render(<GoalsCard weightKg={72} saved={zapisane} />);
     const pole = screen.getByRole("textbox", { name: "Treningi w tygodniu" });
     await userEvent.clear(pole);
     await userEvent.type(pole, "15");
@@ -122,7 +129,7 @@ describe("GoalsCard", () => {
   });
 
   it("wyłączenie celu ze złą liczbą przywraca zapisaną (bez ukrytego błędu)", async () => {
-    render(<GoalsCard saved={{ ...zapisane, kmOn: true }} />);
+    render(<GoalsCard weightKg={72} saved={{ ...zapisane, kmOn: true }} />);
     const pole = screen.getByRole("textbox", { name: "Treningi w tygodniu" });
     await userEvent.clear(pole);
     await userEvent.type(pole, "20");
@@ -139,7 +146,7 @@ describe("GoalsCard", () => {
   });
 
   it("km „0” → błąd i Zapisz nieaktywne", async () => {
-    render(<GoalsCard saved={{ ...zapisane, kmOn: true }} />);
+    render(<GoalsCard weightKg={72} saved={{ ...zapisane, kmOn: true }} />);
     const pole = screen.getByRole("textbox", {
       name: "Kilometry biegu w tygodniu",
     });
@@ -153,20 +160,20 @@ describe("GoalsCard", () => {
 
   it("„−” przy 5:00 jest nieaktywne, „+” przy 11:00 też", () => {
     const { unmount } = render(
-      <GoalsCard saved={{ ...zapisane, sleep: 300 }} />,
+      <GoalsCard weightKg={72} saved={{ ...zapisane, sleep: 300 }} />,
     );
     expect(
       screen.getByRole("button", { name: /Zmniejsz Cel snu/ }),
     ).toBeDisabled();
     unmount();
-    render(<GoalsCard saved={{ ...zapisane, sleep: 660 }} />);
+    render(<GoalsCard weightKg={72} saved={{ ...zapisane, sleep: 660 }} />);
     expect(
       screen.getByRole("button", { name: /Zwiększ Cel snu/ }),
     ).toBeDisabled();
   });
 
   it("zmiana snu i zapis → saveGoals i komunikat o Dziś; Cofnij działa przed zapisem", async () => {
-    render(<GoalsCard saved={zapisane} />);
+    render(<GoalsCard weightKg={72} saved={zapisane} />);
     await userEvent.click(
       screen.getByRole("button", { name: /Zwiększ Cel snu/ }),
     );
@@ -195,38 +202,38 @@ describe("GoalsCard", () => {
   });
 
   it("cel snu: szeroki stepper, granice 5:00 i 11:00 wyłączają przyciski", () => {
-    const { unmount } = render(<GoalsCard saved={{ ...zapisane, sleep: 300 }} />);
+    const { unmount } = render(<GoalsCard weightKg={72} saved={{ ...zapisane, sleep: 300 }} />);
     expect(screen.getByRole("group", { name: "Cel snu" })).toHaveClass("w-full");
     expect(screen.getByText("5:00")).not.toHaveClass("font-mono");
     expect(screen.getByRole("button", { name: "Zmniejsz Cel snu" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Zwiększ Cel snu" })).toBeEnabled();
     unmount();
-    render(<GoalsCard saved={{ ...zapisane, sleep: 660 }} />);
+    render(<GoalsCard weightKg={72} saved={{ ...zapisane, sleep: 660 }} />);
     expect(screen.getByRole("button", { name: "Zwiększ Cel snu" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Zmniejsz Cel snu" })).toBeEnabled();
   });
 
   it("cel nauki zapisuje się razem z resztą; granice 1 i 20 h", async () => {
-    const { unmount } = render(<GoalsCard saved={{ ...zapisane, learn: 19 }} />);
+    const { unmount } = render(<GoalsCard weightKg={72} saved={{ ...zapisane, learn: 19 }} />);
     const wiecej = screen.getByRole("button", { name: "Zwiększ Cel nauki w tygodniu" });
     await userEvent.click(wiecej);
     expect(wiecej).toBeDisabled();
     await userEvent.click(zapisz());
     expect(saveGoals).toHaveBeenCalledWith(expect.objectContaining({ learn_goal_hours: 20, sleep_goal_min: 480 }));
     unmount();
-    render(<GoalsCard saved={{ ...zapisane, learn: 1 }} />);
+    render(<GoalsCard weightKg={72} saved={{ ...zapisane, learn: 1 }} />);
     expect(screen.getByRole("button", { name: "Zmniejsz Cel nauki w tygodniu" })).toBeDisabled();
   });
 
   it("waluta: wyzwalacz PLN zł", () => {
-    render(<GoalsCard saved={zapisane} />);
+    render(<GoalsCard weightKg={72} saved={zapisane} />);
     const wyzwalacz = screen.getByRole("button", { name: "Waluta stron" });
     expect(wyzwalacz).toHaveTextContent("PLN");
     expect(wyzwalacz).toHaveTextContent("zł");
   });
 
   it("liczby celów bez font-mono", () => {
-    render(<GoalsCard saved={zapisane} />);
+    render(<GoalsCard weightKg={72} saved={zapisane} />);
     const pole = screen.getByRole("textbox", { name: "Treningi w tygodniu" });
     expect(pole).toHaveClass("tabular-nums", "text-right");
     expect(pole).not.toHaveClass("font-mono");
@@ -234,8 +241,48 @@ describe("GoalsCard", () => {
   });
 
   it("checkboxy celów treningowych: wspólna kontrolka z polem dotyku 44 px na telefonie", () => {
-    render(<GoalsCard saved={zapisane} />);
+    render(<GoalsCard weightKg={72} saved={zapisane} />);
     const pole = screen.getByRole("checkbox", { name: "Treningi w tygodniu" });
     expect(pole).toHaveClass("size-4");
+  });
+
+  it("cele makro liczą się z wagi, kcal i celu; zapis tylko, gdy się zmieniły", async () => {
+    render(<GoalsCard weightKg={72} saved={zapisane} />);
+    expect(screen.getByText("130 g")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Zwiększ Cel snu" }));
+    await userEvent.click(zapisz());
+    expect(saveGoals).toHaveBeenCalledOnce();
+    expect(saveFoodGoal).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Zwiększ Zapotrzebowanie podstawowe" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Redukcja" }));
+    // 2450 × 0,85 = 2080; 72 kg × 2,2 g = 160 g białka
+    expect(screen.getByText("2 080")).toBeInTheDocument();
+    expect(screen.getByText("160 g")).toBeInTheDocument();
+    await userEvent.click(zapisz());
+    expect(saveFoodGoal).toHaveBeenCalledWith(expect.objectContaining({ baseKcal: 2450, goal: "cut", own: false }));
+  });
+
+  it("„Własne” zaczyna od policzonych liczb, węgle zostają resztą, a za mało węgli ostrzega", async () => {
+    render(<GoalsCard weightKg={72} saved={{ ...zapisane, kcal: 1200, protein: 90, fat: 40 }} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Własne" }));
+    expect(screen.getByRole("group", { name: "Białko" })).toHaveTextContent("130 g");
+    expect(screen.getByRole("alert")).toHaveTextContent("Na węgle zostaje tylko 10 g.");
+    await userEvent.dblClick(screen.getByRole("button", { name: "Zwiększ Tłuszcz" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("więcej kcal niż cel dnia");
+    await userEvent.click(zapisz());
+    expect(saveFoodGoal).toHaveBeenCalledWith({ baseKcal: 1200, goal: "keep", own: true, proteinG: 130, fatG: 80 });
+  });
+
+  it("bez wagi prosi o wagę; błąd celów odżywiania nie zapisuje reszty", async () => {
+    saveFoodGoal.mockResolvedValue({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." });
+    render(<GoalsCard weightKg={null} saved={zapisane} />);
+    expect(screen.getByText("Podaj wagę w Profilu, a policzymy cele")).toBeInTheDocument();
+    expect(screen.queryByText("Kcal na dzień")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Masa" }));
+    await userEvent.click(zapisz());
+    expect(await screen.findByText("Nie udało się zapisać. Spróbuj ponownie.")).toBeInTheDocument();
+    expect(saveGoals).not.toHaveBeenCalled();
+    expect(zapisz()).toBeEnabled();
   });
 });
