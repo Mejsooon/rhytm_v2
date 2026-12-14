@@ -286,9 +286,10 @@ export function applyOps(
   const wolno = (date: IsoDate) => canEdit(date, ctx.today, ctx.weekStart);
   const nakoncu = (date: IsoDate, meal: Meal) =>
     Math.max(-1, ...[...stan.values()].filter((e) => e.date === date && e.meal === meal).map((e) => e.position)) + 1;
+  // Posiłek potwierdzony po fakcie zjedzono tamtego dnia, więc nie zużywa późniejszych zakupów
   const zjedz = (e: Entry): Entry => {
     const { name, kcal, p, f, c } = entryValue({ ...e, status: "plan" }, ctx.index);
-    return { ...e, qty: entryGrams(e, ctx.index), status: "eaten", eatenAt: ctx.now, snap: { name, kcal, p, f, c } };
+    return { ...e, qty: entryGrams(e, ctx.index), status: "eaten", eatenAt: e.date < ctx.today ? `${e.date}T12:00:00.000Z` : ctx.now, snap: { name, kcal, p, f, c } };
   };
   const wstaw = (e: Entry) => {
     stan.set(e.id, e);

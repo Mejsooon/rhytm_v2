@@ -116,7 +116,8 @@ describe("zmiany talerza", () => {
     const d = foodData();
     const dodaj = { op: "add", date: DZIS, meal: "di", recipeId: "sal", qty: 1 } as const;
     expect(zmien(d, [dodaj], "2026-11-18")).toEqual({ ok: false, message: NOWY_DZIEN });
-    expect(udane(zmien(d, [{ ...dodaj, eaten: true }], "2026-11-18")).upsert[0].status).toBe("eaten");
+    // Chwila zjedzenia należy do tamtego dnia, żeby nie zużyć dzisiejszych zakupów
+    expect(udane(zmien(d, [{ ...dodaj, eaten: true }], "2026-11-18")).upsert[0]).toMatchObject({ status: "eaten", eatenAt: "2026-11-17T12:00:00.000Z" });
   });
 
   it("granice: 7 dni wstecz i koniec czwartego tygodnia", () => {
