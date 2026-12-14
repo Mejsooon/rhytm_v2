@@ -24,6 +24,7 @@ vi.mock("@/features/calendar/load-calendar", () => ({
 vi.mock("@/features/calendar/settings", () => ({ loadCalendarSettings: async () => ({ view: "tydzien" }) }));
 vi.mock("@/features/habits/load-habits", () => ({ loadBlockHabits: async () => ({}) }));
 vi.mock("@/features/projects/load-calendar-projects", () => ({ loadCalendarProjects }));
+vi.mock("@/features/travel/load-travel", () => ({ loadTripEvents: async () => ({ context: {}, trips: [], events: [], skips: {} }) }));
 vi.mock("@/features/calendar/calendar-view", () => ({ CalendarView: () => null }));
 
 import KalendarzPage from "./page";
