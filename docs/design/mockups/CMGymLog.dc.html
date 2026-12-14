@@ -749,6 +749,14 @@ table th{font-weight:500}
 .sx-rod.d.up{color:#2f5239;background:none}
 .sx-rod.d.eq{color:#52525b;background:none}
 
+/* okno ćwiczenia (wspólne) */
+.xk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.xk .opt{padding:9px 12px}
+.xk .opt:last-child{grid-column:1/-1}
+.sx-pn:has(.menu){position:relative;z-index:37}
+.xf-g{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.chipb[aria-checked="true"],.chipb[aria-checked="true"]:hover{background:#18181b;border-color:#18181b;color:#fff}
+
 /* branding: nagłówki DM Sans 500 */
 :where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
 </style>
@@ -823,20 +831,20 @@ table th{font-weight:500}
                   <sc-if value="{{e.pr}}" hint-placeholder-val="{{false}}"><span class="pill warn">nowy rekord</span></sc-if><sc-if value="{{e.allDone}}" hint-placeholder-val="{{false}}"><span class="pill ok"><i></i>wpisane</span></sc-if>
                   <span class="sx-kk num">{{e.pctTxt}}</span>
                   <span class="anc"><button type="button" class="btn g ic s" aria-label="Opcje ćwiczenia {{e.name}}" aria-haspopup="menu" aria-expanded="{{e.mE}}" onClick="{{e.menu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
-                    <sc-if value="{{e.mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 210px"><a href="CMExerciseDetail.dc.html" role="menuitem" class="mit sm1"><span class="mt"><b>Historia i rekordy</b></span></a><button type="button" role="menuitem" class="mit sm1" onClick="{{e.up}}"><span class="mt"><b>Przesuń wyżej</b></span></button><div class="msep"></div><button type="button" role="menuitem" class="mit sm1" onClick="{{e.remove}}" style="color: #b42318"><span class="mt"><b>Usuń z treningu</b></span></button></div></sc-if>
+                    <sc-if value="{{e.mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 210px"><a href="CMExerciseDetail.dc.html" role="menuitem" class="mit sm1"><span class="mt"><b>Historia i rekordy</b></span></a><button type="button" role="menuitem" class="mit sm1" onClick="{{e.edit}}"><span class="mt"><b>Edytuj ćwiczenie</b></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{e.up}}"><span class="mt"><b>Przesuń wyżej</b></span></button><div class="msep"></div><button type="button" role="menuitem" class="mit sm1" onClick="{{e.remove}}" style="color: #b42318"><span class="mt"><b>Usuń z treningu</b></span></button></div></sc-if>
                   </span>
                 </span>
               </div>
               <div class="sx-pb sx-exb">
                 <input class="inp sx-note" placeholder="Dodaj notatkę do ćwiczenia…" value="{{e.note}}" onInput="{{e.onNote}}" onChange="{{e.onNote}}" aria-label="Notatka: {{e.name}}">
                 <table class="sx-sets">
-                  <thead><tr><th>Seria</th><th>Poprzednio</th><th class="r">{{e.colA}}</th><th class="r">Powt.</th><th class="c"><span class="sr">Usuń</span></th></tr></thead>
+                  <thead><tr><th>Seria</th><th>Poprzednio</th><th class="r">{{e.colA}}</th><th class="r">{{e.colB}}</th><th class="c"><span class="sr">Usuń</span></th></tr></thead>
                   <tbody>
                     <sc-for list="{{e.sets}}" as="s" hint-placeholder-count="3"><tr class="{{s.cls}}">
                       <td><button type="button" class="{{s.tyC}}" title="Typ serii: kliknij, żeby zmienić" aria-label="{{s.tyL}}" onClick="{{s.cycle}}">{{s.lbl}}</button></td>
                       <td><button type="button" class="prevb num" title="Skopiuj poprzednią serię" onClick="{{s.usePrev}}">{{s.prev}}</button></td>
-                      <td class="r"><sc-if value="{{s.hasA}}" hint-placeholder-val="{{true}}"><input class="inp sn num" inputMode="decimal" value="{{s.kg}}" placeholder="{{s.kgP}}" aria-label="Ciężar, seria {{s.lbl}}" onInput="{{s.onKg}}" onChange="{{s.onKg}}"></sc-if><sc-if value="{{s.noA}}" hint-placeholder-val="{{false}}"><span class="sx-bw">masa ciała</span></sc-if></td>
-                      <td class="r"><input class="inp sn num" inputMode="numeric" value="{{s.reps}}" placeholder="{{s.repsP}}" aria-label="Powtórzenia, seria {{s.lbl}}" onInput="{{s.onReps}}" onChange="{{s.onReps}}"></td>
+                      <td class="r"><sc-if value="{{s.hasA}}" hint-placeholder-val="{{true}}"><input class="inp sn num" inputMode="decimal" value="{{s.kg}}" placeholder="{{s.kgP}}" aria-label="{{s.aL}}, seria {{s.lbl}}" onInput="{{s.onKg}}" onChange="{{s.onKg}}"></sc-if><sc-if value="{{s.noA}}" hint-placeholder-val="{{false}}"><span class="sx-bw">{{s.noAT}}</span></sc-if></td>
+                      <td class="r"><input class="inp sn num" inputMode="numeric" value="{{s.reps}}" placeholder="{{s.repsP}}" aria-label="{{s.bL}}, seria {{s.lbl}}" onInput="{{s.onReps}}" onChange="{{s.onReps}}"></td>
                       <td class="c"><button type="button" class="btn g ic s" aria-label="Usuń serię {{s.lbl}}" onClick="{{s.del}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td>
                     </tr></sc-for>
                   </tbody>
@@ -883,7 +891,8 @@ table th{font-weight:500}
         <div class="chips"><sc-for list="{{musc}}" as="m" hint-placeholder-count="6"><button type="button" class="chipb" aria-pressed="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div>
         <div class="lib" role="listbox" aria-multiselectable="true" aria-label="Ćwiczenia">
           <sc-for list="{{lib}}" as="l" hint-placeholder-count="8"><button type="button" class="libi" role="option" aria-selected="{{l.on}}" aria-disabled="{{l.inW}}" onClick="{{l.tog}}"><span class="exi sm" style="{{l.icS}}">{{l.ini}}</span><span class="tl-n"><b>{{l.n}}</b><span class="xs mut">{{l.sub}}</span></span><sc-if value="{{l.inWb}}" hint-placeholder-val="{{false}}"><span class="pill gr">w treningu</span></sc-if><sc-if value="{{l.canCk}}" hint-placeholder-val="{{true}}"><span class="cbx" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></sc-if></button></sc-for>
-          <sc-if value="{{noRes}}" hint-placeholder-val="{{false}}"><div class="emp" style="padding: 18px 0"><span class="sm mut">Nie ma „{{q}}” w bibliotece.</span><button type="button" class="btn s" onClick="{{createQ}}">Utwórz „{{q}}”</button></div></sc-if>
+          <sc-if value="{{noRes}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 0; padding: 14px 8px">Nie ma „{{q}}” na liście.</p></sc-if>
+          <button type="button" class="libi" onClick="{{createQ}}"><span class="exi sm" style="background: #f4f4f5; color: #52525b">+</span><span class="tl-n"><b>{{createT}}</b><span class="xs mut">podasz partię, sprzęt i sposób mierzenia</span></span></button>
         </div>
       </div>
       <div class="dlg-f"><span class="xs mut" style="margin-right: auto; align-self: center">{{selTxt}}</span><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{addSel}}">{{addTxt}}</button></div>
@@ -894,7 +903,7 @@ table th{font-weight:500}
     <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="fin-t">
       <div class="dlg-h"><div><h2 id="fin-t">Zapisać trening?</h2><p class="sm mut num">{{finD}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="dlg-b">
-        <div class="calc" style="grid-template-columns: repeat(4, 1fr)"><sc-for list="{{finStats}}" as="f" hint-placeholder-count="4"><div><span class="xs mut">{{f.k}}</span><b class="num">{{f.v}}</b></div></sc-for></div>
+        <div class="calc" style="grid-template-columns: repeat(5, auto)"><sc-for list="{{finStats}}" as="f" hint-placeholder-count="5"><div><span class="xs mut">{{f.k}}</span><b class="num">{{f.v}}</b></div></sc-for></div>
         <sc-if value="{{finPr}}" hint-placeholder-val="{{true}}"><div class="sug" style="background: #fdf6dc"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span><b>Nowy rekord</b> · Wyciskanie na ławce 72,5 kg × 5</span></div></sc-if>
         <sc-if value="{{finLeft}}" hint-placeholder-val="{{false}}"><p class="xs mut" style="margin: 0">{{finLeftT}}</p></sc-if>
         <span class="lbl" style="margin-top: 6px">Jak było? <span class="mut" style="font-weight: 400">trudność 1–10</span></span>
@@ -910,6 +919,30 @@ table th{font-weight:500}
     <div class="dlg sm2" role="alertdialog" aria-modal="true" aria-labelledby="dc-t">
       <div class="dlg-h"><div><h2 id="dc-t">Odrzucić trening?</h2><p class="sm mut">{{discD}}</p></div></div>
       <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Wróć</button><a href="CMSport.dc.html" class="btn p danger">Odrzuć trening</a></div>
+    </div>
+  </sc-if>
+
+  <!-- Nowe / edytuj ćwiczenie: Dialog + RadioGroup; to samo okno w szablonie, treningu i na stronie „Ćwiczenia” -->
+  <sc-if value="{{xOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{X.close}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="xf-t" onKeyDown="{{X.key}}">
+      <div class="dlg-h"><div><h2 id="xf-t">{{X.title}}</h2><p class="sm mut">{{X.desc}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{X.close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b">
+        <sc-if value="{{X.full}}" hint-placeholder-val="{{true}}">
+        <label class="fld"><span class="lbl">Nazwa</span><input class="inp" id="xf-n" maxlength="60" placeholder="np. Rozciąganie bioder" value="{{X.name}}" aria-invalid="{{X.nInv}}" onInput="{{X.onName}}" onChange="{{X.onName}}"><sc-if value="{{X.nErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{X.nErr}}</span></sc-if></label>
+        <div class="xf-g"><span class="lbl">Partia mięśni</span><div class="chips" role="radiogroup" aria-label="Partia mięśni"><sc-for list="{{X.mus}}" as="c" hint-placeholder-count="7"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div><sc-if value="{{X.mErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wybierz partię mięśni.</span></sc-if></div>
+        <div class="xf-g"><span class="lbl">Sprzęt · opcjonalnie</span><div class="chips" role="radiogroup" aria-label="Sprzęt"><sc-for list="{{X.eqs}}" as="c" hint-placeholder-count="7"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div></div>
+        <div class="xf-g"><span class="lbl">Jak mierzysz serię</span>
+          <sc-if value="{{X.free}}" hint-placeholder-val="{{true}}"><div class="xk" role="radiogroup" aria-label="Jak mierzysz serię"><sc-for list="{{X.kinds}}" as="k" hint-placeholder-count="5"><button type="button" class="opt" role="radio" aria-checked="{{k.on}}" onClick="{{k.pick}}"><span class="rd" aria-hidden="true"></span><span><b>{{k.t}}</b><span class="sub">{{k.s}}</span></span></button></sc-for></div></sc-if>
+          <sc-if value="{{X.locked}}" hint-placeholder-val="{{false}}"><div class="sug" style="margin: 0; align-items: center"><span style="flex: 1"><b>{{X.kindT}}</b>. Masz już zapisane serie tego ćwiczenia, więc sposobu mierzenia nie zmienisz.</span><button type="button" class="btn s" style="flex: none" onClick="{{X.asNew}}">Utwórz nowe</button></div></sc-if>
+        </div>
+        </sc-if>
+        <sc-if value="{{X.more}}" hint-placeholder-val="{{false}}"><div class="frow3" style="grid-template-columns: 130px 1fr; align-items: start">
+          <label class="fld"><span class="lbl">Przerwa po serii</span><input class="inp num" value="{{X.rest}}" placeholder="m:ss" aria-invalid="{{X.rInv}}" onInput="{{X.onRest}}" onChange="{{X.onRest}}"></label>
+          <label class="fld"><span class="lbl">Notatka · opcjonalnie</span><input class="inp" maxlength="500" placeholder="np. ławka na 3. otworze" value="{{X.note}}" onInput="{{X.onNote}}" onChange="{{X.onNote}}"></label>
+        </div><sc-if value="{{X.rErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Przerwę wpisz jako m:ss, np. 1:30.</span></sc-if></sc-if>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{X.close}}">Anuluj</button><button type="button" class="btn p" onClick="{{X.save}}">{{X.saveT}}</button></div>
     </div>
   </sc-if>
 
@@ -954,6 +987,26 @@ class Component extends DCLogic {
       }
     });
   }
+  // okno ćwiczenia: wspólne dla szablonu, treningu, strony „Ćwiczenia” i strony ćwiczenia
+  _xOpen(f, o) { this.setState(Object.assign({ xf: Object.assign({ old: null, name: '', mus: '', eq: '', kind: 'wr', rest: '1:30', note: '' }, f), toast: null, menu: null, pop: null }, o || {})); setTimeout(() => { const el = document.getElementById('xf-n'); if (el) el.focus(); }, 60); }
+  _xDlg(f, names, save) {
+    if (!f) return { xOn: false, X: {} };
+    const K = { wr: ['Ciężar i powtórzenia', 'np. wyciskanie, przysiad'], bw: ['Masa ciała', 'np. pompki, podciąganie'], wbw: ['Masa ciała z obciążeniem', 'np. podciąganie z talerzem'], dur: ['Czas', 'np. deska, rozciąganie'], dist: ['Dystans i czas', 'np. wioślarz, spacer farmera'] };
+    const put = (o) => this.setState({ xf: Object.assign({}, f, o) }), close = () => this.setState({ xf: null, dlg: f.back || null });
+    const nm = f.name.trim(), bad = !nm ? 'Wpisz nazwę ćwiczenia.' : names.some((n) => n !== f.old && n.toLowerCase() === nm.toLowerCase()) ? 'Takie ćwiczenie już jest.' : '', rBad = !/^\d{1,2}:[0-5]\d$/.test(String(f.rest).trim());
+    const pick = (k, v, t) => ({ t: t || v, on: f[k] === v ? 'true' : 'false', pick: () => put({ [k]: k === 'eq' && f.eq === v ? '' : v }) });
+    const go = () => bad || !f.mus || rBad ? put({ tried: true }) : save(Object.assign({}, f, { name: nm, rest: String(f.rest).trim(), note: f.note.trim() }));
+    return { xOn: true, X: {
+      title: f.lib ? f.name : f.old ? 'Edytuj ćwiczenie' : 'Nowe ćwiczenie', desc: f.lib ? [f.mus, f.eq.toLowerCase()].filter(Boolean).join(' · ') + '. W gotowym ćwiczeniu zmienisz przerwę i notatkę.' : f.old ? 'Zmiana obejmie wszystkie szablony i treningi, także stare.' : 'Zapiszemy je w „Ćwiczeniach”. Użyjesz go w każdym szablonie i treningu.',
+      full: !f.lib, more: !!f.old, free: !f.used, locked: !!f.used, kindT: K[f.kind][0],
+      name: f.name, onName: (e) => put({ name: e.target.value }), nErr: f.tried ? bad : '', nInv: f.tried && bad ? 'true' : 'false', mErr: !!f.tried && !f.mus,
+      mus: ['Klatka', 'Plecy', 'Barki', 'Biceps', 'Triceps', 'Nogi', 'Brzuch', 'Inne'].map((m) => pick('mus', m)), eqs: ['Sztanga', 'Hantle', 'Kettlebell', 'Wyciąg', 'Maszyna', 'Masa ciała', 'Guma'].map((m) => pick('eq', m)),
+      kinds: Object.keys(K).map((k) => Object.assign(pick('kind', k, K[k][0]), { s: K[k][1] })),
+      asNew: () => this._xOpen({ mus: f.mus, eq: f.eq, kind: f.kind }),
+      rest: f.rest, onRest: (e) => put({ rest: e.target.value }), rErr: !!f.tried && rBad, rInv: f.tried && rBad ? 'true' : 'false', note: f.note, onNote: (e) => put({ note: e.target.value }),
+      close, key: (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); go(); } },
+      saveT: f.old ? 'Zapisz zmiany' : f.saveT || 'Dodaj ćwiczenie', save: go } };
+  }
   _cuStop() { if (this._cuRuns) { this._cuRuns.forEach((r) => cancelAnimationFrame(r.id)); this._cuRuns.clear(); } }
   componentWillUnmount() { this._cuStop(); }
   componentDidUpdate() { this._cuRun(); }
@@ -978,9 +1031,12 @@ class Component extends DCLogic {
       ['lat', 'Wznosy bokiem', 'Barki', 'hantle', 'kg'], ['ohp', 'Wyciskanie żołnierskie', 'Barki', 'sztanga', 'kg'], ['tri', 'Prostowanie ramion na wyciągu', 'Triceps', 'wyciąg', 'kg'],
       ['row', 'Wiosłowanie sztangą', 'Plecy', 'sztanga', 'kg'], ['pull', 'Podciąganie', 'Plecy', 'masa ciała', 'bw'], ['sq', 'Przysiad ze sztangą', 'Nogi', 'sztanga', 'kg'],
       ['rdl', 'Martwy ciąg rumuński', 'Nogi', 'sztanga', 'kg'], ['curl', 'Uginanie ramion z hantlami', 'Biceps', 'hantle', 'kg'], ['plank', 'Deska', 'Brzuch', 'masa ciała', 'time']
-    ].concat(st.own || []);
-    const MC = { Klatka: ['#fff1e8', '#9a3412'], Barki: ['#eef2fd', '#1d3b8f'], Triceps: ['#f3effe', '#5b21b6'], Plecy: ['#ecf5ee', '#2f5239'], Nogi: ['#fdf6dc', '#713f12'], Biceps: ['#fdecf3', '#9d174d'], Brzuch: ['#f1f5f9', '#334155'] };
-    const ini = (n) => n.split(' ').filter((w) => w.length > 2).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+    ];
+    // własne: [id, nazwa, partia, sprzęt, pomiar, notatka, przerwa]
+    const OWN = st.own || [], LX = st.lx || {}; LIB.push(...OWN);
+    const KC = { wr: 'kg', bw: 'bw', wbw: 'wbw', dur: 'time', dist: 'dist' }, KR = { kg: 'wr', bw: 'bw', wbw: 'wbw', time: 'dur', dist: 'dist' };
+    const MC = { Klatka: ['#fff1e8', '#9a3412'], Barki: ['#eef2fd', '#1d3b8f'], Triceps: ['#f3effe', '#5b21b6'], Plecy: ['#ecf5ee', '#2f5239'], Nogi: ['#fdf6dc', '#713f12'], Biceps: ['#fdecf3', '#9d174d'], Brzuch: ['#f1f5f9', '#334155'], Inne: ['#f4f4f5', '#52525b'] };
+    const ini = (n) => n.split(' ').filter((w) => w.length > 2).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || n[0].toUpperCase();
     const libOf = (id) => LIB.find((l) => l[0] === id) || [id, id, 'Brzuch', '', 'kg'];
     // [typ, poprzednio kg, poprzednio powt.]
     const PREV = { bench: [['R', 40, 10], ['1', 70, 6], ['2', 72.5, 5], ['3', 72.5, 4]], incl: [['1', 26, 10], ['2', 26, 9], ['3', 24, 10]], dips: [['1', 0, 10], ['2', 0, 9], ['3', 0, 8]], lat: [['1', 10, 15], ['2', 10, 14], ['D', 6, 20]],
@@ -993,12 +1049,12 @@ class Component extends DCLogic {
     const setEx = (n) => set({ ex: n });
     const upd = (ei, si, o) => setEx(EX.map((e, a) => a !== ei ? e : Object.assign({}, e, { sets: e.sets.map((s, b) => b !== si ? s : Object.assign({}, s, o)) })));
     const kgN = (s) => parseFloat(String(s.kg).replace(',', '.')) || 0;
-    const repN = (s) => parseInt(s.reps, 10) || 0;
+    const repN = (s) => { const m = /^(\d+):(\d{2})$/.exec(String(s.reps).trim()); return m ? +m[1] * 60 + +m[2] : parseInt(s.reps, 10) || 0; };
     let vol = 0, doneN = 0, totN = 0;
     const TY = ['1', 'R', 'D', 'F'];
     const TYL = { R: 'rozgrzewka', D: 'drop set', F: 'do upadku' };
     const ex = EX.map((e, ei) => {
-      const L = libOf(e.id), bw = L[4] === 'bw', tm = L[4] === 'time';
+      const L = libOf(e.id), bw = L[4] === 'bw', tm = L[4] === 'time', ds = L[4] === 'dist', wb = L[4] === 'wbw', noA = bw || tm;
       const [bg, ink] = MC[L[2]] || MC.Brzuch;
       let n = 0, wk = 0;
       const sets = e.sets.map((s, si) => {
@@ -1007,13 +1063,13 @@ class Component extends DCLogic {
         if (!isW) wk += 1;
         const lbl = isW ? 'R' : s.ty === 'D' ? 'D' : s.ty === 'F' ? 'F' : String(wk);
         totN += 1;
-        if (repN(s) > 0) { doneN += 1; n += 1; vol += bw ? 0 : kgN(s) * repN(s); }
+        if (repN(s) > 0) { doneN += 1; n += 1; vol += noA || ds ? 0 : kgN(s) * repN(s); }
         return {
           lbl, tyC: 'sty' + (isW ? ' w' : s.ty === 'D' ? ' d' : s.ty === 'F' ? ' f' : ''), tyL: 'Seria ' + lbl + (TYL[s.ty] ? ', ' + TYL[s.ty] : '') + '. Kliknij, żeby zmienić typ',
           cycle: () => upd(ei, si, { ty: TY[(TY.indexOf(s.ty === 'R' || s.ty === 'D' || s.ty === 'F' ? s.ty : '1') + 1) % 4] }),
           prev: p ? (bw ? 'mc × ' + p[2] : tm ? p[2] + ' s' : num(p[1]) + ' × ' + p[2]) : '—',
           usePrev: () => p && upd(ei, si, { kg: bw ? '' : String(num(p[1])), reps: String(p[2]) }),
-          hasA: !bw, noA: bw, kg: s.kg, kgP: p && !bw ? String(num(p[1])) : 'kg', reps: s.reps, repsP: p ? String(p[2]) : tm ? 's' : 'powt.',
+          hasA: !noA, noA, noAT: bw ? 'masa ciała' : '—', kg: s.kg, kgP: p && !bw ? String(num(p[1])) : ds ? 'km' : wb ? '+kg' : 'kg', reps: s.reps, repsP: p ? String(p[2]) : tm || ds ? 'm:ss' : 'powt.', aL: ds ? 'Dystans' : 'Ciężar', bL: tm || ds ? 'Czas' : 'Powtórzenia',
           onKg: (ev) => upd(ei, si, { kg: ev.target.value }), onReps: (ev) => upd(ei, si, { reps: ev.target.value }),
           dn: s.dn ? 'true' : 'false', cls: '',
           tog: () => { const fill = !s.dn && !s.reps && p ? { kg: bw ? '' : String(num(p[1])), reps: String(p[2]) } : {}; setEx(EX.map((x, a) => a !== ei ? x : Object.assign({}, x, { sets: x.sets.map((y, b) => b !== si ? y : Object.assign({}, y, fill, { dn: !s.dn })) }))); if (!s.dn) set({ rest: 120, restFor: L[1] + ' · seria ' + lbl }); },
@@ -1023,10 +1079,11 @@ class Component extends DCLogic {
       const tot = e.sets.length;
       return {
         name: L[1], ini: ini(L[1]), icS: 'background:' + bg + ';color:' + ink,
-        meta: L[2] + ' · ' + L[3] + (e.id === 'bench' ? ' · plan 4 × 5–6 · 72,5 kg' : e.id === 'incl' ? ' · plan 3 × 8–10' : e.id === 'dips' ? ' · plan 3 × 10–12' : e.id === 'lat' ? ' · plan 3 × 12–15' : ''),
+        meta: [L[2], L[3].toLowerCase()].filter(Boolean).join(' · ') + (e.id === 'bench' ? ' · plan 4 × 5–6 · 72,5 kg' : e.id === 'incl' ? ' · plan 3 × 8–10' : e.id === 'dips' ? ' · plan 3 × 10–12' : e.id === 'lat' ? ' · plan 3 × 12–15' : ''),
         pr: e.id === 'bench' && e.sets.some((s) => repN(s) > 0 && kgN(s) >= 72.5 && repN(s) >= 5),
         allDone: tot > 0 && n === tot,
-        colA: bw ? 'Ciężar' : tm ? 'Czas' : 'kg',
+        colA: noA ? 'Ciężar' : ds ? 'km' : wb ? '+kg' : 'kg', colB: tm || ds ? 'Czas' : 'Powt.',
+        edit: () => { const own = OWN.includes(L), m = LX[L[0]] || [L[5] || '', L[6] || '1:30']; this._xOpen({ old: L[1], name: L[1], mus: L[2], eq: L[3], kind: KR[L[4]], note: m[0], rest: m[1], lib: !own, used: own && e.sets.some((s) => s.kg || s.reps) }); },
         note: e.note, onNote: (ev) => setEx(EX.map((x, a) => a !== ei ? x : Object.assign({}, x, { note: ev.target.value }))),
         sets, foot: n + ' z ' + tot + ' serii', pctTxt: n + '/' + tot, pctS: 'width:' + (tot ? n / tot * 100 : 0) + '%',
         dl: 'animation-delay:' + (120 + ei * 50) + 'ms',
@@ -1043,7 +1100,7 @@ class Component extends DCLogic {
     const sel = st.sel || {};
     const inW = (id) => EX.some((e) => e.id === id);
     const lib = LIB.filter((l) => (mf === 'Wszystkie' || l[2] === mf) && (!q || l[1].toLowerCase().indexOf(q) >= 0)).map((l) => ({
-      n: l[1], ini: ini(l[1]), icS: 'background:' + (MC[l[2]] || MC.Brzuch)[0] + ';color:' + (MC[l[2]] || MC.Brzuch)[1], sub: l[2] + ' · ' + l[3],
+      n: l[1], ini: ini(l[1]), icS: 'background:' + (MC[l[2]] || MC.Brzuch)[0] + ';color:' + (MC[l[2]] || MC.Brzuch)[1], sub: [l[2], l[3].toLowerCase(), OWN.includes(l) ? 'moje' : ''].filter(Boolean).join(' · '),
       on: sel[l[0]] ? 'true' : 'false', inW: inW(l[0]) ? 'true' : 'false', inWb: inW(l[0]), canCk: !inW(l[0]),
       tog: () => !inW(l[0]) && set({ sel: Object.assign({}, sel, { [l[0]]: !sel[l[0]] }) })
     }));
@@ -1054,6 +1111,8 @@ class Component extends DCLogic {
     const mmss = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
     const pd = st.diff || 8;
     const left = totN - doneN;
+    // kcal ponad spoczynek: (MET z trudności − 1) × 72 kg × godziny, do 10
+    const dM = /^(\d+):([0-5]\d)$/.exec(String(st.dur !== undefined ? st.dur : '1:05').trim()), finKc = dM ? '≈ ' + Math.round(((pd <= 4 ? 3.5 : pd <= 7 ? 5 : 6) - 1) * 72 * (+dM[1] + dM[2] / 60) / 10) * 10 : 'podaj czas';
     const HIST = [['15.10', 3980], ['22.10', 4040], ['29.10', 4150], ['5.11', 4040], ['12.11', 4322.5]];
     const vmax = Math.max(vol, 4322.5) * 1.1;
     const fmtV = (v) => Math.round(v).toLocaleString('pl-PL').replace(/,/g, ' ');
@@ -1079,18 +1138,26 @@ class Component extends DCLogic {
       hist: HIST.concat([['dziś', vol]]).map((h, i) => ({ d: h[0], v: h[1] ? (h[1] / 1000).toFixed(1).replace('.', ',') + ' t' : '—', c: i === 5 ? 'cur' : '', s: 'height:' + Math.max(4, h[1] / vmax * 100) + '%;animation-delay:' + (200 + i * 60) + 'ms' })),
       histAria: 'Objętość ostatnich treningów Push: ' + HIST.map((h) => h[0] + ' ' + fmtV(h[1]) + ' kg').join(', ') + ', dziś ' + fmtV(vol) + ' kg',
       histTxt: vol >= 4322.5 ? 'Najwyższa objętość z ostatnich 6 treningów.' : 'Do poprzedniego wyniku brakuje ' + fmtV(4322.5 - vol) + ' kg.',
+      ...this._xDlg(st.xf || null, LIB.map((l) => l[1]), (r) => {
+        const rec = (id) => [id, r.name, r.mus, r.eq, KC[r.kind], r.note, r.rest], old = r.old && LIB.find((l) => l[1] === r.old);
+        if (r.lib) return set({ xf: null, lx: Object.assign({}, LX, { [old[0]]: [r.note, r.rest] }), toast: 'Zapisano „' + r.name + '”', canUndo: false });
+        if (old) return set({ xf: null, own: OWN.map((l) => l === old ? rec(l[0]) : l), toast: 'Zapisano „' + r.name + '”', canUndo: false });
+        // nowe ćwiczenie idzie do treningu razem z tym, co było zaznaczone na liście
+        const id = 'own' + Date.now(), ids = Object.keys(sel).filter((k) => sel[k]).concat([id]);
+        set({ xf: null, dlg: null, sel: {}, q: '', own: OWN.concat([rec(id)]), ex: EX.concat(ids.map((k) => ({ id: k, note: '', sets: [1, 2, 3].map((n) => ({ ty: String(n), kg: '', reps: '', dn: false })) }))), toast: 'Dodano „' + r.name + '” do treningu i do Ćwiczeń', canUndo: false });
+      }),
       openPick: () => set({ dlg: 'pick', pop: null }),
       dlgOn: !!dlg, pickOn: dlg === 'pick', finOn: dlg === 'fin', discOn: dlg === 'disc', closeDlg,
       q: st.q || '', onQ: (e) => set({ q: e.target.value }),
       musc: ['Wszystkie', 'Klatka', 'Barki', 'Plecy', 'Nogi', 'Biceps', 'Triceps', 'Brzuch'].map((m) => ({ t: m, on: mf === m ? 'true' : 'false', pick: () => set({ mf: m }) })),
       lib, noRes: lib.length === 0 && !!q,
-      createQ: () => { const id = 'own' + Date.now(); set({ own: (st.own || []).concat([[id, st.q.trim(), 'Brzuch', 'własne', 'kg']]), sel: Object.assign({}, sel, { [id]: true }), q: '' }); },
+      createQ: () => this._xOpen({ name: LIB.some((l) => l[1].toLowerCase() === q) ? '' : (st.q || '').trim(), mus: mf === 'Wszystkie' ? '' : mf, back: 'pick', saveT: 'Dodaj do treningu' }, { dlg: null }), createT: q && !LIB.some((l) => l[1].toLowerCase() === q) ? 'Utwórz „' + st.q.trim() + '”' : 'Nowe ćwiczenie',
       selTxt: nSel ? 'Zaznaczone: ' + nSel : 'Nic nie zaznaczono',
       addTxt: nSel ? 'Dodaj ' + nSel : 'Dodaj',
       addSel: () => { const ids = Object.keys(sel).filter((k) => sel[k]); if (!ids.length) return; set({ ex: EX.concat(ids.map((id) => ({ id, note: '', sets: [1, 2, 3].map((n) => ({ ty: String(n), kg: '', reps: '', dn: false })) }))), dlg: null, sel: {}, q: '', toast: 'Dodano ' + ids.length + (ids.length === 1 ? ' ćwiczenie' : ' ćwiczenia'), canUndo: false }); },
       askFin: () => set({ dlg: 'fin' }), askDisc: () => set({ dlg: 'disc' }),
       finD: (tpl === 'empty' ? 'Nowy trening' : tpl) + ' · wt. 17.11 · ' + (st.start || '16:00') + ' · ' + (st.dur || '1:05') + ' h',
-      finStats: [['Objętość', fmtV(vol) + ' kg'], ['Serie', doneN + '/' + totN], ['Ćwiczenia', String(EX.length)], ['Czas', (st.dur || '1:05') + ' h']].map((f) => ({ k: f[0], v: f[1] })),
+      finStats: [['Objętość', fmtV(vol) + ' kg'], ['Serie', doneN + '/' + totN], ['Ćwiczenia', String(EX.length)], ['Czas', (st.dur || '1:05') + ' h'], ['Kcal', finKc]].map((f) => ({ k: f[0], v: f[1] })),
       finPr: ex.some((e) => e.pr), finLeft: left > 0, finLeftT: 'Puste serie (' + left + ') nie zostaną zapisane.',
       finDots: Array.from({ length: 10 }, (_, i) => ({ n: String(i + 1), on: pd === i + 1 ? 'true' : 'false', cls: 'r10' + (i + 1 >= 8 ? ' hi' : i + 1 >= 5 ? ' md' : ' lo'), pick: () => set({ diff: i + 1 }) })),
       saveTpl: st.saveTpl === false ? 'false' : 'true', togTpl: () => set({ saveTpl: st.saveTpl === false }),

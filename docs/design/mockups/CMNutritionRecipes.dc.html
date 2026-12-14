@@ -1048,7 +1048,7 @@ tr:hover .nr-nm b{text-decoration:underline;text-underline-offset:3px}
 .nr-stp button[aria-disabled="true"]{color:#d4d4d8;cursor:not-allowed;background:#fff}
 .nr-stp output{min-width:84px;height:32px;display:grid;place-items:center;padding:0 8px;border-left:1px solid var(--inp);border-right:1px solid var(--inp);font-size:13.5px;font-weight:500;white-space:nowrap}
 .nr-ing{list-style:none;margin:0;padding:0;border:1px solid var(--bd);border-radius:8px}
-.nr-ing li{display:grid;grid-template-columns:16px minmax(0,1fr) 64px 64px;align-items:center;gap:10px;height:40px;padding:0 12px;border-top:1px solid var(--bd)}
+.nr-ing li{display:grid;grid-template-columns:16px minmax(0,1fr) auto 48px;align-items:center;gap:10px;height:40px;padding:0 12px;border-top:1px solid var(--bd)}
 .nr-ing li:first-child{border-top:0}
 .nr-ing li.hd{height:32px;background:#fafafa;border-radius:8px 8px 0 0}
 .nr-ing li.hd span{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
@@ -1086,7 +1086,7 @@ tr:hover .nr-nm b{text-decoration:underline;text-underline-offset:3px}
 .nr-sug button small{font-family:var(--mono);font-size:11.5px;color:#71717a}
 .nr-sug button.new{grid-template-columns:16px minmax(0,1fr);color:#2f5239;font-weight:500}
 .nr-it{border:1px solid var(--bd);border-radius:8px}
-.nr-it li{display:grid;grid-template-columns:minmax(0,1fr) 112px 64px 150px 28px;align-items:center;gap:10px;height:44px;padding:0 8px 0 12px;border-top:1px solid var(--bd)}
+.nr-it li{display:grid;grid-template-columns:minmax(0,1fr) 212px 48px 132px 28px;align-items:center;gap:10px;height:48px;padding:0 8px 0 12px;border-top:1px solid var(--bd)}
 .nr-it{list-style:none;margin:0;padding:0}
 .nr-it li:first-child{border-top:0}
 .nr-it li.hd{height:30px;background:#fafafa;border-radius:8px 8px 0 0}
@@ -1125,6 +1125,15 @@ tr:hover .nr-nm b{text-decoration:underline;text-underline-offset:3px}
 .nr-left.bad{background:#fdecec;color:#7a271a}
 .nr-sp{flex:1}
 .dlg-f .nr-sp{order:0}
+
+/* miary produktów */
+.nr-q{display:flex;align-items:center;gap:6px;min-width:0}.nr-q>.inp-u{flex:1;min-width:64px}
+.nr-us{flex:none}.nr-us button{height:30px;padding:0 8px;font-size:12.5px}
+.nr-us+.nr-hint{white-space:nowrap}
+.dlg .nr-q .inp-u:not(:has(i)) .inp{padding-right:10px}
+.nr-n2{display:flex;flex-direction:column;min-width:0}.nr-n2 small{font-family:var(--mono);font-size:11px;line-height:14px;color:#71717a;white-space:nowrap}
+.nr-mw{display:flex;align-items:center;gap:10px;font-size:13.5px}.nr-mw .inp-u{width:120px}
+.nr-pa{display:inline-flex;align-items:center;gap:4px}
 
 /* branding: nagłówki DM Sans 500 */
 :where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
@@ -1237,16 +1246,16 @@ tr:hover .nr-nm b{text-decoration:underline;text-underline-offset:3px}
             </div>
             <sc-if value="{{pHas}}" hint-placeholder-val="{{true}}">
             <table class="sx-tt nr-t p44">
-              <colgroup><col></col><col style="width: 84px"></col><col style="width: 60px"></col><col style="width: 60px"></col><col style="width: 60px"></col><col style="width: 120px"></col><col style="width: 104px"></col></colgroup>
+              <colgroup><col></col><col style="width: 84px"></col><col style="width: 60px"></col><col style="width: 60px"></col><col style="width: 60px"></col><col style="width: 120px"></col><col style="width: 142px"></col></colgroup>
               <thead><tr><th>Produkt</th><th class="r">kcal</th><th class="r">B</th><th class="r">T</th><th class="r">W</th><th class="r">W przepisach</th><th></th></tr></thead>
               <tbody><sc-for list="{{prods}}" as="p" hint-placeholder-count="10"><tr class="{{p.rc}}" onClick="{{p.today}}">
-                <td><span class="nr-nm"><i class="nr-dom" style="{{p.domS}}" title="{{p.domT}}"></i><b>{{p.t}}</b><span class="nr-un">/ 100 {{p.u}}</span></span></td>
+                <td><span class="nr-nm"><i class="nr-dom" style="{{p.domS}}" title="{{p.domT}}"></i><b>{{p.t}}</b><span class="nr-un">/ 100 {{p.u}}{{p.mh}}</span></span></td>
                 <td class="r"><b>{{p.k}}</b></td>
                 <td class="r">{{p.b}}</td>
                 <td class="r">{{p.f}}</td>
                 <td class="r">{{p.c}}</td>
                 <td class="{{p.useC}}" title="{{p.useT}}">{{p.use}}</td>
-                <td class="r"><button type="button" class="btn s nr-add" aria-label="{{p.addL}}" onClick="{{p.today}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>do dziś</button></td>
+                <td class="r"><span class="nr-pa"><button type="button" class="btn g ic s" aria-label="{{p.edL}}" title="Edytuj produkt" onClick="{{p.edit}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button><button type="button" class="btn s nr-add" aria-label="{{p.addL}}" onClick="{{p.today}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>do dziś</button></span></td>
               </tr></sc-for></tbody>
             </table>
             </sc-if>
@@ -1324,7 +1333,7 @@ tr:hover .nr-nm b{text-decoration:underline;text-underline-offset:3px}
   <sc-if value="{{addOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeDlg}}"></div>
     <div class="dlg nr-w" role="dialog" aria-modal="true" aria-labelledby="ad-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><span class="sx-kk">:: przepisy · nowy</span><h2 id="ad-t">Nowy przepis</h2><p class="sm mut">Wybierz składniki z bazy i wpisz gramy — kcal i makro policzymy sami.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-h"><div><span class="sx-kk">:: przepisy · nowy</span><h2 id="ad-t">Nowy przepis</h2><p class="sm mut">Wybierz składniki z bazy i wpisz ilość. Kcal i makro policzymy sami.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="dlg-b" style="gap: 14px">
         <div class="nr-g3">
           <label class="fld"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Omlet z twarożkiem" aria-label="Nazwa przepisu" value="{{D.t}}" aria-invalid="{{D.tInv}}" onInput="{{D.onT}}" onChange="{{D.onT}}"><sc-if value="{{D.tErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.tErrT}}</span></sc-if></label>
@@ -1342,13 +1351,13 @@ tr:hover .nr-nm b{text-decoration:underline;text-underline-offset:3px}
           <ul class="nr-it" aria-invalid="{{D.ingInv}}">
             <li class="hd"><span>produkt</span><span style="text-align: right">ilość</span><span style="text-align: right">kcal</span><span style="text-align: right">B · T · W</span><span></span></li>
             <sc-for list="{{D.ings}}" as="i" hint-placeholder-count="3"><li>
-              <span class="nm"><i class="nr-dom" style="{{i.domS}}"></i><b>{{i.t}}</b></span>
-              <span class="inp-u"><input class="inp" inputmode="decimal" aria-label="{{i.al}}" value="{{i.g}}" aria-invalid="{{i.inv}}" onInput="{{i.on}}" onChange="{{i.on}}"><i>{{i.u}}</i></span>
+              <span class="nm"><i class="nr-dom" style="{{i.domS}}"></i><span class="nr-n2"><b>{{i.t}}</b><sc-if value="{{i.has}}" hint-placeholder-val="{{false}}"><small>{{i.mh}}</small></sc-if></span></span>
+              <span class="nr-q"><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="{{i.al}}" value="{{i.g}}" aria-invalid="{{i.inv}}" onInput="{{i.on}}" onChange="{{i.on}}"><sc-if value="{{i.no}}" hint-placeholder-val="{{true}}"><i>{{i.u}}</i></sc-if></span><sc-if value="{{i.has}}" hint-placeholder-val="{{false}}"><span class="seg nr-us" role="radiogroup" aria-label="Jednostka: {{i.t}}"><sc-for list="{{i.us}}" as="u" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{u.on}}" aria-pressed="{{u.on}}" onClick="{{u.pick}}">{{u.t}}</button></sc-for></span></sc-if></span>
               <span class="k">{{i.k}}</span>
               <span class="m">{{i.m}}</span>
               <button type="button" class="xb" aria-label="{{i.rmL}}" onClick="{{i.rm}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             </li></sc-for>
-            <sc-if value="{{D.noIng}}" hint-placeholder-val="{{false}}"><li style="height: 52px; grid-template-columns: minmax(0,1fr)"><span class="sm mut">Brak składników. Wyszukaj produkt powyżej — dodamy go ze 100 g.</span></li></sc-if>
+            <sc-if value="{{D.noIng}}" hint-placeholder-val="{{false}}"><li style="height: 52px; grid-template-columns: minmax(0,1fr)"><span class="sm mut">Brak składników. Wyszukaj produkt powyżej — dodamy go z 1 miarą albo 100 g.</span></li></sc-if>
           </ul>
           <sc-if value="{{D.ingErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{D.ingErrT}}</span></sc-if>
         </div>
@@ -1377,16 +1386,19 @@ tr:hover .nr-nm b{text-decoration:underline;text-underline-offset:3px}
   <sc-if value="{{prodOn}}" hint-placeholder-val="{{false}}">
     <div class="scrim" onClick="{{closeProd}}"></div>
     <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="np-t" onKeyDown="{{dlgKey}}">
-      <div class="dlg-h"><div><span class="sx-kk">:: baza · nowy produkt</span><h2 id="np-t">Nowy produkt</h2><p class="sm mut">{{E.lead}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeProd}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-h"><div><span class="sx-kk">:: baza · {{E.kk}}</span><h2 id="np-t">{{E.h}}</h2><p class="sm mut">{{E.lead}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeProd}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="dlg-b" style="gap: 14px">
         <div class="nr-g2">
           <label class="fld"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Twaróg półtłusty" aria-label="Nazwa produktu" value="{{E.t}}" aria-invalid="{{E.tInv}}" onInput="{{E.onT}}" onChange="{{E.onT}}"><sc-if value="{{E.tErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{E.tErrT}}</span></sc-if></label>
-          <div class="fld"><span class="lbl">Jednostka domyślna</span><div class="seg" role="radiogroup" aria-label="Jednostka"><sc-for list="{{E.units}}" as="u" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{u.on}}" aria-pressed="{{u.on}}" onClick="{{u.pick}}">{{u.t}}</button></sc-for></div></div>
+          <div class="fld"><span class="lbl">Wartości na 100</span><div class="seg" role="radiogroup" aria-label="Jednostka"><sc-for list="{{E.units}}" as="u" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{u.on}}" aria-pressed="{{u.on}}" onClick="{{u.pick}}">{{u.t}}</button></sc-for></div></div>
         </div>
         <div class="nr-g4"><sc-for list="{{E.fs}}" as="x" hint-placeholder-count="4"><label class="fld"><span class="lbl">{{x.l}}</span><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="{{x.al}}" value="{{x.v}}" aria-invalid="{{x.inv}}" onInput="{{x.on}}" onChange="{{x.on}}"><i>{{x.u}}</i></span></label></sc-for></div>
         <sc-if value="{{E.numErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{E.numErrT}}</span></sc-if>
         <sc-if value="{{E.warn}}" hint-placeholder-val="{{false}}"><div class="nr-warn" role="alert" data-warn="1"><b>Kcal nie pasują do makro</b><span>Z makro wychodzi {{E.est}} kcal (4·B + 9·T + 4·W), a wpisano {{E.k}} — różnica {{E.diff}}. Sprawdź etykietę.</span></div></sc-if>
         <sc-if value="{{E.okOn}}" hint-placeholder-val="{{true}}"><span class="{{E.okC}}"><i></i>{{E.okT}}</span></sc-if>
+        <div class="fld"><span class="lbl">Miara · opcjonalnie</span><div class="chips" role="radiogroup" aria-label="Miara produktu"><sc-for list="{{E.ms}}" as="m" hint-placeholder-count="11"><button type="button" class="chipb" role="radio" aria-checked="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div>
+          <sc-if value="{{E.mOn}}" hint-placeholder-val="{{false}}"><div class="nr-mw"><span>{{E.m1}}</span><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="Waga miary" value="{{E.mw}}" aria-invalid="{{E.mInv}}" onInput="{{E.onMw}}" onChange="{{E.onMw}}"><i>{{E.u}}</i></span></div></sc-if>
+          <sc-if value="{{E.mErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{E.mErr}}</span></sc-if></div>
         <span class="nr-hint">{{E.hint}}</span>
       </div>
       <div class="dlg-f"><button type="button" class="btn" onClick="{{closeProd}}">Anuluj</button><button type="button" class="btn p" onClick="{{E.save}}">{{E.saveT}}</button></div>
@@ -1401,9 +1413,9 @@ tr:hover .nr-nm b{text-decoration:underline;text-underline-offset:3px}
       <div class="dlg-b" style="gap: 14px">
         <div class="fld"><span class="lbl">Posiłek</span><div class="seg" role="radiogroup" aria-label="Posiłek dla dziś"><sc-for list="{{T.meals}}" as="m" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div></div>
         <sc-if value="{{T.isR}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Porcje · 0,5–10</span><span class="nr-stp" role="group" aria-label="Porcje dziś"><button type="button" aria-label="Pół porcji mniej" aria-disabled="{{T.minA}}" onClick="{{T.dn}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output>{{T.srvT}}</output><button type="button" aria-label="Pół porcji więcej" aria-disabled="{{T.maxA}}" onClick="{{T.up}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span></div></sc-if>
-        <sc-if value="{{T.isP}}" hint-placeholder-val="{{false}}"><label class="fld"><span class="lbl">Ilość · 1–2000 {{T.u}}</span><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="Ilość produktu" value="{{T.g}}" aria-invalid="{{T.gInv}}" onInput="{{T.onG}}" onChange="{{T.onG}}"><i>{{T.u}}</i></span><sc-if value="{{T.gErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz ilość od 1 do 2000 {{T.u}}.</span></sc-if></label></sc-if>
+        <sc-if value="{{T.isP}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Ilość</span><span class="nr-q"><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="Ilość produktu" value="{{T.g}}" aria-invalid="{{T.gInv}}" onInput="{{T.onG}}" onChange="{{T.onG}}"><sc-if value="{{T.no}}" hint-placeholder-val="{{true}}"><i>{{T.u}}</i></sc-if></span><sc-if value="{{T.has}}" hint-placeholder-val="{{false}}"><span class="seg nr-us" role="radiogroup" aria-label="Jednostka"><sc-for list="{{T.us}}" as="u" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{u.on}}" aria-pressed="{{u.on}}" onClick="{{u.pick}}">{{u.t}}</button></sc-for></span><span class="nr-hint">{{T.mh}}</span></sc-if></span><sc-if value="{{T.gErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz ilość od 1 do 2000 {{T.u}}.</span></sc-if></div></sc-if>
         <div class="nr-live" style="grid-template-columns: repeat(4,minmax(0,1fr))"><span><em>kcal</em><b>{{T.kcal}}</b></span><span><em><i class="mB"></i>białko</em><b>{{T.b}}<small>g</small></b></span><span><em><i class="mT"></i>tłuszcz</em><b>{{T.f}}<small>g</small></b></span><span><em><i class="mW"></i>węgle</em><b>{{T.c}}<small>g</small></b></span></div>
-        <div class="{{T.leftC}}"><span>Po dodaniu zostanie do zapotrzebowania (3 040 kcal z biegiem)</span><b>{{T.left}} kcal</b></div>
+        <div class="{{T.leftC}}"><span>Po dodaniu zostanie do zapotrzebowania (3 120 kcal z biegiem)</span><b>{{T.left}} kcal</b></div>
       </div>
       <div class="dlg-f"><button type="button" class="btn" onClick="{{closeTd}}">Anuluj</button><button type="button" class="btn p" onClick="{{T.save}}">Dodaj do dziś</button></div>
     </div>
@@ -1462,14 +1474,20 @@ class Component extends DCLogic {
     // stan początkowy z propsa open: '' | sheet | add | product
     const D0 = st.inited ? { sh: st.sh, dlg: st.dlg, f: st.f, pf: st.pf } : {
       sh: O === 'sheet' ? 'kur' : null, dlg: O === 'add' || O === 'product' ? O : null,
-      f: O === 'add' ? { t: 'Omlet z twarożkiem', meal: 'Śniadanie', time: '12', srv: 1, ings: [{ id: 'jaj', g: '150' }, { id: 'sky', g: '100' }, { id: 'chl', g: '40' }], q: '', st: 'Roztrzep jajka ze skyrem.\nSmaż pod przykryciem 5 minut.' } : null,
-      pf: O === 'product' ? { t: 'Twaróg półtłusty', u: 'g', k: '313', b: '18', f: '4,7', c: '3,7' } : null };
+      f: O === 'add' ? { t: 'Omlet z twarożkiem', meal: 'Śniadanie', time: '12', srv: 1, ings: [{ id: 'jaj', g: '3', m: 'm' }, { id: 'sky', g: '100' }, { id: 'chl', g: '1', m: 'm' }], q: '', st: 'Roztrzep jajka ze skyrem.\nSmaż pod przykryciem 5 minut.' } : null,
+      pf: O === 'product' ? { t: 'Twaróg półtłusty', u: 'g', k: '313', b: '18', f: '4,7', c: '3,7', mu: 'opakowanie', mw: '250' } : null };
     const set = (o) => this.setState(Object.assign({ inited: true, sh: D0.sh, dlg: D0.dlg, f: D0.f, pf: D0.pf }, o));
     const fmt = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     const d1 = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+    const d2 = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
     const nv = (v) => { const s = String(v == null ? '' : v).trim().replace(',', '.'); return s === '' ? NaN : /^\d+(\.\d+)?$/.test(s) ? +s : NaN; };
     const plural = (n, a, b, c) => n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? b : c;
+    // odmiana miar: 1, 2–4, 5 i więcej, ułamek
+    const MF = { 'szt.': ['szt.', 'szt.', 'szt.', 'szt.'], puszka: ['puszka', 'puszki', 'puszek', 'puszki'], kromka: ['kromka', 'kromki', 'kromek', 'kromki'], 'ząbek': ['ząbek', 'ząbki', 'ząbków', 'ząbka'], 'łyżka': ['łyżka', 'łyżki', 'łyżek', 'łyżki'], 'łyżeczka': ['łyżeczka', 'łyżeczki', 'łyżeczek', 'łyżeczki'], szczypta: ['szczypta', 'szczypty', 'szczypt', 'szczypty'], szklanka: ['szklanka', 'szklanki', 'szklanek', 'szklanki'], opakowanie: ['opakowanie', 'opakowania', 'opakowań', 'opakowania'], plaster: ['plaster', 'plastry', 'plastrów', 'plastra'] };
+    const mT = (n, m) => { const v = Math.round(n * 100) / 100; return String(v).replace('.', ',') + ' ' + MF[m][v % 1 ? 3 : v === 1 ? 0 : v % 10 >= 2 && v % 10 <= 4 && (v % 100 < 12 || v % 100 > 14) ? 1 : 2]; };
     // ---------- baza produktów: na 100 g / 100 ml [id, nazwa, jednostka, kcal, B, T, W] ----------
+    // miara produktu (opcjonalna, jedna): nazwa i waga
+    const MW0 = { ban: ['szt.', 120], jaj: ['szt.', 60], awo: ['szt.', 125], tun: ['puszka', 120], czo: ['ząbek', 3], chl: ['kromka', 35], ogo: ['szt.', 200], cyn: ['szczypta', 1] };
     const PB = [
       ['ban', 'Banan', 'g', 89, 1.1, 0.3, 22.8], ['kur', 'Pierś z kurczaka', 'g', 110, 23, 1.5, 0], ['ryz', 'Ryż jaśminowy', 'g', 352, 7, 0.6, 79],
       ['sky', 'Skyr naturalny', 'g', 63, 11, 0.2, 4], ['owi', 'Płatki owsiane', 'g', 372, 13, 7, 60], ['jaj', 'Jajko', 'g', 143, 12.6, 9.9, 0.7],
@@ -1482,24 +1500,25 @@ class Component extends DCLogic {
       ['rsu', 'Ryż do sushi', 'g', 360, 6.5, 0.6, 80], ['eda', 'Edamame', 'g', 125, 11, 5, 9], ['ogo', 'Ogórek', 'g', 15, 0.7, 0.1, 3],
       ['soj', 'Sos sojowy', 'ml', 60, 8, 0.5, 6], ['sal', 'Mix sałat', 'g', 20, 1.5, 0.2, 3.5], ['fet', 'Feta light', 'g', 160, 17, 9, 2],
       ['pmk', 'Pomidorki koktajlowe', 'g', 18, 0.9, 0.2, 3.9], ['mor', 'Masło orzechowe', 'g', 600, 25, 50, 16]
-    ].map(([id, t, u, k, b, f, c]) => ({ id, t, u, k, b, f, c }));
-    const PR = PB.concat(st.addedP || []);
+    ].map(([id, t, u, k, b, f, c]) => ({ id, t, u, k, b, f, c, mu: (MW0[id] || [])[0] || null, mw: (MW0[id] || [])[1] || 0 }));
+    const edP = st.edP || {}, PR = PB.concat(st.addedP || []).map((p) => edP[p.id] ? Object.assign({}, p, edP[p.id]) : p);
     const pById = (id) => PR.find((p) => p.id === id);
-    // ---------- przepisy: składniki z bazy w gramach na 1 porcję ----------
+    // ---------- przepisy: składniki na 1 porcję w g/ml, a z 'm' w mierze produktu ----------
     const BASE = [
-      { id: 'ow', t: 'Owsianka proteinowa z bananem', tag: 'Śniadanie', time: 10, n: 14, ic: 'soup', ing: [['owi', 58], ['mle', 284], ['odz', 27], ['ban', 62], ['cyn', 1]], st: ['Zagotuj mleko i wsyp płatki, gotuj 3 minuty, mieszając.', 'Zdejmij z ognia, wmieszaj odżywkę białkową.', 'Dodaj pokrojonego banana i posyp cynamonem.'] },
+      { id: 'ow', t: 'Owsianka proteinowa z bananem', tag: 'Śniadanie', time: 10, n: 14, ic: 'soup', ing: [['owi', 58], ['mle', 287], ['odz', 27], ['ban', 0.5, 'm'], ['cyn', 1, 'm']], st: ['Zagotuj mleko i wsyp płatki, gotuj 3 minuty, mieszając.', 'Zdejmij z ognia, wmieszaj odżywkę białkową.', 'Dodaj pokrojonego banana i posyp cynamonem.'] },
       { id: 'skyr', t: 'Skyr z owocami i granolą', tag: 'Przekąska', time: 5, n: 11, ic: 'cherry', ing: [['sky', 187], ['bor', 50], ['gra', 33], ['mio', 5]], st: ['Przełóż skyr do miseczki.', 'Dodaj borówki i granolę, polej miodem.'] },
       { id: 'kur', t: 'Kurczak teriyaki z ryżem', tag: 'Obiad', time: 30, n: 9, ic: 'drum', ing: [['kur', 150], ['ryz', 79], ['ter', 22], ['bro', 179], ['sez', 10], ['oli', 6]], st: ['Pokrój kurczaka w kostkę i podsmaż na oliwie 6–7 minut.', 'Ugotuj ryż, brokuł gotuj na parze 5 minut.', 'Wlej sos teriyaki do kurczaka, duś 2 minuty i posyp sezamem.'] },
-      { id: 'shk', t: 'Shake potreningowy', tag: 'Przekąska', time: 3, n: 8, ic: 'cup', ing: [['mle', 120], ['odz', 35], ['ban', 145], ['mor', 4]], st: ['Wrzuć wszystko do blendera i dolej 150 ml zimnej wody.', 'Miksuj 30 sekund i od razu wypij.'] },
-      { id: 'jaj', t: 'Jajecznica na maśle z awokado', tag: 'Śniadanie', time: 10, n: 6, ic: 'egg', ing: [['jaj', 193], ['mas', 10], ['awo', 49], ['chl', 20], ['szc', 5]], st: ['Rozgrzej masło na małym ogniu.', 'Wbij jajka i mieszaj powoli, aż się zetną.', 'Podaj z awokado na chlebie, posyp szczypiorkiem.'] },
-      { id: 'mak', t: 'Makaron z tuńczykiem i pomidorami', tag: 'Obiad', time: 20, n: 5, ic: 'pot', ing: [['mak', 100], ['tun', 90], ['pom', 190], ['czo', 6], ['oli', 9]], st: ['Ugotuj makaron al dente.', 'Na oliwie podsmaż czosnek, dodaj pomidory i duś 8 minut.', 'Wmieszaj tuńczyka i makaron, dopraw pieprzem.'] },
-      { id: 'bow', t: 'Bowl z łososiem', tag: 'Kolacja', time: 25, n: 4, ic: 'fish', ing: [['los', 120], ['rsu', 60], ['eda', 39], ['ogo', 100], ['soj', 11], ['sez', 10]], st: ['Ugotuj ryż i lekko go przestudź.', 'Upiecz łososia 12 minut w 200°C.', 'Ułóż w misce ryż, łososia, edamame i ogórek, polej sosem i posyp sezamem.'] },
-      { id: 'sal', t: 'Sałatka z kurczakiem i fetą', tag: 'Kolacja', time: 15, n: 3, ic: 'salad', ing: [['kur', 80], ['sal', 150], ['fet', 75], ['pmk', 110], ['oli', 11], ['mio', 9]], st: ['Podsmaż kurczaka i pokrój w paski.', 'Wymieszaj sałatę, pomidorki i pokruszoną fetę.', 'Dodaj kurczaka i skrop oliwą wymieszaną z miodem.'] }
+      { id: 'shk', t: 'Shake potreningowy', tag: 'Przekąska', time: 3, n: 8, ic: 'cup', ing: [['mle', 119], ['odz', 35], ['ban', 1, 'm'], ['mor', 8]], st: ['Wrzuć wszystko do blendera i dolej 150 ml zimnej wody.', 'Miksuj 30 sekund i od razu wypij.'] },
+      { id: 'jaj', t: 'Jajecznica na maśle z awokado', tag: 'Śniadanie', time: 10, n: 6, ic: 'egg', ing: [['jaj', 3, 'm'], ['mas', 5], ['awo', 0.5, 'm'], ['chl', 1, 'm'], ['szc', 5]], st: ['Rozgrzej masło na małym ogniu.', 'Wbij jajka i mieszaj powoli, aż się zetną.', 'Podaj z awokado na chlebie, posyp szczypiorkiem.'] },
+      { id: 'mak', t: 'Makaron z tuńczykiem i pomidorami', tag: 'Obiad', time: 20, n: 5, ic: 'pot', ing: [['mak', 90], ['tun', 1, 'm'], ['pom', 190], ['czo', 2, 'm'], ['oli', 9]], st: ['Ugotuj makaron al dente.', 'Na oliwie podsmaż czosnek, dodaj pomidory i duś 8 minut.', 'Wmieszaj tuńczyka i makaron, dopraw pieprzem.'] },
+      { id: 'bow', t: 'Bowl z łososiem', tag: 'Kolacja', time: 25, n: 4, ic: 'fish', ing: [['los', 120], ['rsu', 60], ['eda', 38], ['ogo', 0.5, 'm'], ['soj', 11], ['sez', 10]], st: ['Ugotuj ryż i lekko go przestudź.', 'Upiecz łososia 12 minut w 200°C.', 'Ułóż w misce ryż, łososia, edamame i ogórek, polej sosem i posyp sezamem.'] },
+      { id: 'sal', t: 'Sałatka z kurczakiem i fetą', tag: 'Kolacja', time: 15, n: 3, ic: 'salad', ing: [['kur', 80], ['sal', 150], ['fet', 76], ['pmk', 115], ['oli', 11], ['mio', 9]], st: ['Podsmaż kurczaka i pokrój w paski.', 'Wymieszaj sałatę, pomidorki i pokruszoną fetę.', 'Dodaj kurczaka i skrop oliwą wymieszaną z miodem.'] }
     ];
     const ALL = BASE.concat(st.added || []);
     const rById = (id) => ALL.find((r) => r.id === id);
-    // makro z listy [id produktu, gramy]: suma g × wartość / 100
-    const mac = (ing, div) => { const s = { k: 0, b: 0, f: 0, c: 0, g: 0 }; ing.forEach(([id, g]) => { const p = pById(id); if (!p) return; s.k += p.k * g / 100; s.b += p.b * g / 100; s.f += p.f * g / 100; s.c += p.c * g / 100; s.g += g; }); const d = div || 1; return { k: s.k / d, b: s.b / d, f: s.f / d, c: s.c / d, g: s.g / d }; };
+    const gOf = ([id, q, m]) => m ? q * ((pById(id) || {}).mw || 0) : q;
+    // makro ze składników: suma g × wartość / 100
+    const mac = (ing, div) => { const s = { k: 0, b: 0, f: 0, c: 0, g: 0 }; ing.forEach((x) => { const p = pById(x[0]), g = gOf(x); if (!p) return; s.k += p.k * g / 100; s.b += p.b * g / 100; s.f += p.f * g / 100; s.c += p.c * g / 100; s.g += g; }); const d = div || 1; return { k: s.k / d, b: s.b / d, f: s.f / d, c: s.c / d, g: s.g / d }; };
     const MCOL = { 'Śniadanie': ['#fdf1d6', '#8a6408'], 'Obiad': ['#fde6d6', '#c2410c'], 'Kolacja': ['#e1ecf0', '#2f5f6a'], 'Przekąska': ['#eee7f6', '#6b3fa0'] };
     const tileS = (tag) => 'background:' + MCOL[tag][0] + ';color:' + MCOL[tag][1];
     const MIC = { 'Śniadanie': 'egg', 'Obiad': 'pot', 'Kolacja': 'salad', 'Przekąska': 'cherry' };
@@ -1507,7 +1526,7 @@ class Component extends DCLogic {
     const domOf = (p) => { const a = [[p.b * 4, '#3f7350', 'białko'], [p.f * 9, '#b7791f', 'tłuszcz'], [p.c * 4, '#2f5fd0', 'węglowodany']].sort((x, y) => y[0] - x[0])[0]; return { domS: 'background:' + a[1], domT: 'Najwięcej kcal daje: ' + a[2] }; };
     const favs = st.favs || { ow: true, skyr: true, kur: true };
     const todayK = st.todayK || 0;
-    const snap = { favs, added: st.added || [], addedP: st.addedP || [], recentAdd: st.recentAdd || [], todayK };
+    const snap = { favs, added: st.added || [], addedP: st.addedP || [], edP, recentAdd: st.recentAdd || [], todayK };
     const MEALS = ['Śniadanie', 'Obiad', 'Przekąska', 'Kolacja'];
     // ---------- lista przepisów ----------
     const tab = st.tab || 'Wszystkie', q = (st.q || '').trim().toLowerCase();
@@ -1523,7 +1542,7 @@ class Component extends DCLogic {
     const colV = (k, t, cls) => ({ t, cls, ar: sort.k === k ? (sort.d < 0 ? 'descending' : 'ascending') : 'none', up: sort.k === k && sort.d > 0, dn: sort.k !== k || sort.d < 0, al: 'Sortuj: ' + SORTT[k],
       pick: () => set({ sort: { k, d: sort.k === k ? -sort.d : (k === 't' ? 1 : -1) } }) });
     const togFav = (r) => (e) => { if (e && e.stopPropagation) e.stopPropagation(); set({ favs: Object.assign({}, favs, { [r.id]: !favs[r.id] }), toast: favs[r.id] ? 'Usunięto z ulubionych: ' + r.t : 'Dodano do ulubionych: ' + r.t, canUndo: true, last: snap }); };
-    const openTd = (kind, id) => (e) => { if (e && e.stopPropagation) e.stopPropagation(); const r = kind === 'r' ? rById(id) : null; set({ dlg: 'today', td: { kind, id, meal: r ? r.tag : 'Przekąska', srv: 1, g: '100' } }); };
+    const openTd = (kind, id) => (e) => { if (e && e.stopPropagation) e.stopPropagation(); const r = kind === 'r' ? rById(id) : null; set({ dlg: 'today', td: { kind, id, meal: r ? r.tag : 'Przekąska', srv: 1, g: kind === 'p' && pById(id).mu ? '1' : '100', m: kind === 'p' && pById(id).mu ? 'm' : undefined } }); };
     const newIds = {}; (st.recentAdd || []).forEach((x) => { newIds[x.id] = true; });
     // ---------- produkty ----------
     const pq = (st.pq || '').trim().toLowerCase();
@@ -1544,7 +1563,7 @@ class Component extends DCLogic {
       { k: 'Produkty', v: String(PR.length), u: 'na 100 g', d: usedN + ' w przepisach', sub: (PR.length - usedN) + ' ' + plural(PR.length - usedN, 'czeka', 'czekają', 'czeka') + ' na użycie', rows: [{ k: 'Kcal i makro', v: 'na 100 g albo 100 ml' }], note: 'Własna baza z etykiet. Zmiana produktu przelicza przepisy.' },
       { k: 'Ulubione', v: String(favL.length), u: plural(favL.length, 'przepis', 'przepisy', 'przepisów'), d: favL.slice(0, 2).map((r) => short(r.t)).join(', ') + (favL.length > 2 ? ' +' + (favL.length - 2) : '') || '—', sub: 'gwiazdka w tabeli', rows: [], note: 'Ulubione mają własną zakładkę i są pierwsze w „Dodaj posiłek” na Dziś.' },
       { k: 'Najczęściej', v: short(topR[0].t), vC: 'txt', u: topR[0].n + '×', d: 'w listopadzie', sub: 'potem ' + short(topR[1].t) + ' ' + topR[1].n + '×', rows: [{ k: 'Liczone od', v: '1 listopada' }], note: 'Liczymy posiłki odhaczone jako zjedzone na Dziś.' },
-      { k: 'Śr. białko / porcję', v: String(Math.round(avgB)), u: 'g', bar: true, barS: 'width:' + Math.min(100, avgB / 40 * 100).toFixed(1) + '%', d: 'cel na posiłek: 40 g', sub: '160 g ÷ 4 posiłki', rows: [{ k: 'Cel dzienny białka', v: '160 g' }], note: 'Średnia ze wszystkich przepisów, na 1 porcję.' },
+      { k: 'Śr. białko / porcję', v: String(Math.round(avgB)), u: 'g', bar: true, barS: 'width:' + Math.min(100, avgB / 32.5 * 100).toFixed(1) + '%', d: 'cel na posiłek: 33 g', sub: '130 g ÷ 4 posiłki', rows: [{ k: 'Cel dzienny białka', v: '130 g' }], note: 'Średnia ze wszystkich przepisów, na 1 porcję.' },
       { k: 'Śr. czas', v: String(Math.round(avgT)), u: 'min', d: 'od ' + fast.time + ' do ' + slow.time + ' min', sub: 'najszybszy: ' + short(fast.t), rows: [], note: 'Czas przygotowania z przepisu, bez czekania na piekarnik.' }
     ].map((r, i) => Object.assign({ id: 'ro-' + i, vC: 'cu', bar: false }, r));
     // ---------- prawa kolumna ----------
@@ -1568,7 +1587,7 @@ class Component extends DCLogic {
         mk: [[fmt(m.k * srv), 'kcal', 'kcal', 'display:none'], [fmt(m.b * srv), 'g', 'białko', 'background:#3f7350'], [fmt(m.f * srv), 'g', 'tłuszcz', 'background:#b7791f'], [fmt(m.c * srv), 'g', 'węgle', 'background:#2f5fd0']].map(([v, u, l, dS]) => ({ v, u, l, dS })),
         srvT: srv + ' ' + plural(srv, 'porcja', 'porcje', 'porcji'), minA: srv <= 1 ? 'true' : 'false', maxA: srv >= 8 ? 'true' : 'false',
         dn: () => { if (srv > 1) set({ srv: srv - 1 }); }, up: () => { if (srv < 8) set({ srv: srv + 1 }); },
-        ing: sr.ing.map(([id, g], i) => { const p = pById(id) || { t: id, u: 'g', k: 0 }; const gg = g / per * srv; return { t: p.t, q: fmt(gg) + ' ' + p.u, k: fmt(p.k * gg / 100), p: chk[i] ? 'true' : 'false', ckL: 'Mam: ' + p.t, tog: () => set({ chk: Object.assign({}, chk, { [i]: !chk[i] }) }) }; }),
+        ing: sr.ing.map((x, i) => { const p = pById(x[0]) || { t: x[0], u: 'g', k: 0 }; const gg = gOf(x) / per * srv; return { t: p.t, q: (x[2] ? mT(x[1] / per * srv, p.mu) + ' · ' : '') + fmt(gg) + ' ' + p.u, k: fmt(p.k * gg / 100), p: chk[i] ? 'true' : 'false', ckL: 'Mam: ' + p.t, tog: () => set({ chk: Object.assign({}, chk, { [i]: !chk[i] }) }) }; }),
         gT: fmt(m.g * srv) + ' g', kT: fmt(m.k * srv),
         st: sr.st.map((t, i) => ({ n: String(i + 1), t })),
         meals: MEALS.map((x) => ({ t: x, on: shMeal === x ? 'true' : 'false', pick: () => set({ shMeal: x }) })),
@@ -1580,21 +1599,25 @@ class Component extends DCLogic {
     const up = (o) => set({ f: Object.assign({}, f, o) });
     const fIngs = f.ings || [];
     const gOk = (g) => { const v = nv(g); return !isNaN(v) && v >= 1 && v <= 2000; };
-    const fm = mac(fIngs.filter((x) => gOk(x.g)).map((x) => [x.id, nv(x.g)]), f.srv);
+    const gOkI = (x) => { const q = nv(x.g); return q > 0 && gOk(String(gOf([x.id, q, x.m]))); };
+    // przełączenie jednostki przelicza wpisaną ilość
+    const toU = (p, x, m) => { const q = nv(x.g); return { g: !!m === !!x.m ? x.g : isNaN(q) || !q ? (m ? '1' : '100') : d2(m ? q / p.mw : q * p.mw), m }; }, mHint = (p) => p && p.mu ? '1 ' + p.mu + ' = ' + d2(p.mw) + ' ' + p.u : '';
+    const unitB = (p, x, put) => [[undefined, p.u], ['m', p.mu]].map(([m, t]) => ({ t, on: !!x.m === !!m ? 'true' : 'false', pick: () => put(toU(p, x, m)) }));
+    const fm = mac(fIngs.filter(gOkI).map((x) => [x.id, nv(x.g), x.m]), f.srv);
     const tim = nv(f.time);
     const dupR = !!(f.t || '').trim() && ALL.some((r) => r.t.toLowerCase() === f.t.trim().toLowerCase());
     const tErr = (!!f.tried && !(f.t || '').trim()) || dupR, timeErr = !!f.tried && (isNaN(tim) || tim < 1 || tim > 600 || tim % 1 !== 0);
-    const badG = fIngs.some((x) => !gOk(x.g));
+    const badG = fIngs.some((x) => !gOkI(x));
     const ingErr = (!!f.tried && !fIngs.length) || badG;
     const fq = (f.q || '').trim().toLowerCase();
     const sugL = fq ? PR.filter((p) => p.t.toLowerCase().includes(fq) && !fIngs.some((x) => x.id === p.id)).slice(0, 5) : [];
-    const addIng = (p) => () => { up({ ings: fIngs.concat([{ id: p.id, g: '100' }]), q: '' }); setTimeout(() => { const el = document.querySelector('[aria-label="Ilość: ' + p.t + '"]'); if (el) { el.focus(); el.select(); } }, 60); };
+    const addIng = (p) => () => { up({ ings: fIngs.concat([p.mu ? { id: p.id, g: '1', m: 'm' } : { id: p.id, g: '100' }]), q: '' }); setTimeout(() => { const el = document.querySelector('[aria-label="Ilość: ' + p.t + '"]'); if (el) { el.focus(); el.select(); } }, 60); };
     const saveR = () => {
       const t = (f.t || '').trim();
       if (!t || dupR || isNaN(tim) || tim < 1 || tim > 600 || tim % 1 !== 0 || !fIngs.length || badG) return up({ tried: true });
       const id = 'n' + ((st.added || []).length + 1);
       const steps = (f.st || '').split('\n').map((x) => x.trim()).filter(Boolean);
-      const r = { id, t, tag: f.meal, time: tim, n: 0, ic: MIC[f.meal], srv: f.srv, ing: fIngs.map((x) => [x.id, nv(x.g)]), st: steps.length ? steps : ['Kroki dodasz później.'] };
+      const r = { id, t, tag: f.meal, time: tim, n: 0, ic: MIC[f.meal], srv: f.srv, ing: fIngs.map((x) => x.m ? [x.id, nv(x.g), 'm'] : [x.id, nv(x.g)]), st: steps.length ? steps : ['Kroki dodasz później.'] };
       set({ added: (st.added || []).concat([r]), recentAdd: [{ id: 'r-' + id, isR: true, rid: id, t, s: 'przepis · ' + f.meal + ' · ' + fmt(fm.k) + ' kcal', d: 'dziś', nw: true }].concat(st.recentAdd || []),
         dlg: null, f: null, tab: 'Wszystkie', q: '', toast: 'Zapisano przepis: ' + t + ' · ' + fmt(fm.k) + ' kcal na porcję', canUndo: true, last: snap });
     };
@@ -1608,10 +1631,10 @@ class Component extends DCLogic {
       newT: sugL.length ? 'Nie ma na liście? Nowy produkt „' + f.q.trim() + '”' : 'Brak w bazie — dodaj produkt „' + f.q.trim() + '”',
       newProd: () => set({ dlg: 'product', f: Object.assign({}, f, { q: '' }), pf: { t: f.q.trim().replace(/^./, (x) => x.toUpperCase()), u: 'g', k: '', b: '', f: '', c: '', ret: 'add' } }),
       ingN: fIngs.length + ' ' + plural(fIngs.length, 'składnik', 'składniki', 'składników'), noIng: !fIngs.length, ingInv: ingErr ? 'true' : 'false',
-      ings: fIngs.map((x, i) => { const p = pById(x.id) || { t: x.id, u: 'g', k: 0, b: 0, f: 0, c: 0 }; const ok = gOk(x.g), g = ok ? nv(x.g) : 0;
-        return Object.assign({ t: p.t, u: p.u, g: x.g, al: 'Ilość: ' + p.t, inv: ok ? 'false' : 'true', k: ok ? fmt(p.k * g / 100) : '—', m: ok ? d1(p.b * g / 100) + ' · ' + d1(p.f * g / 100) + ' · ' + d1(p.c * g / 100) : '1–2000 ' + p.u,
-          on: (e) => up({ ings: fIngs.map((y, j) => j === i ? { id: y.id, g: e.target.value } : y) }), rmL: 'Usuń składnik: ' + p.t, rm: () => up({ ings: fIngs.filter((y, j) => j !== i) }) }, domOf(p)); }),
-      ingErr, ingErrT: badG ? 'Ilość każdego składnika: od 1 do 2000 g.' : 'Dodaj co najmniej jeden składnik z bazy.',
+      ings: fIngs.map((x, i) => { const p = pById(x.id) || { t: x.id, u: 'g', k: 0, b: 0, f: 0, c: 0 }; const ok = gOkI(x), g = ok ? gOf([x.id, nv(x.g), x.m]) : 0;
+        return Object.assign({ t: p.t, u: p.u, has: !!p.mu, no: !p.mu, mh: x.m && ok ? d2(g) + ' ' + p.u : mHint(p), us: p.mu ? unitB(p, x, (o) => up({ ings: fIngs.map((y, j) => j === i ? Object.assign({ id: y.id }, o) : y) })) : [], g: x.g, al: 'Ilość: ' + p.t, inv: ok ? 'false' : 'true', k: ok ? fmt(p.k * g / 100) : '—', m: ok ? d1(p.b * g / 100) + ' · ' + d1(p.f * g / 100) + ' · ' + d1(p.c * g / 100) : '1–2000 ' + p.u,
+          on: (e) => up({ ings: fIngs.map((y, j) => j === i ? Object.assign({}, y, { g: e.target.value }) : y) }), rmL: 'Usuń składnik: ' + p.t, rm: () => up({ ings: fIngs.filter((y, j) => j !== i) }) }, domOf(p)); }),
+      ingErr, ingErrT: badG ? 'Ilość każdego składnika: od 1 do 2000 g (także po przeliczeniu miary).' : 'Dodaj co najmniej jeden składnik z bazy.',
       kcal: fIngs.length ? fmt(fm.k) : '—', b: fmt(fm.b), f: fmt(fm.f), c: fmt(fm.c), tot: fmt(fm.g * f.srv) + ' g razem',
       prevT: (f.t || '').trim() || 'Nowy przepis', st: f.st || '', onSt: (e) => up({ st: e.target.value }), save: saveR };
     Object.assign(D, mxS(fm));
@@ -1624,19 +1647,25 @@ class Component extends DCLogic {
     const rangeBad = allNum && (pk > 900 || pb > 100 || pff > 100 || pc > 100 || pb + pff + pc > 100);
     const fBad = (v, max) => { const x = nv(v); return String(v || '').trim() !== '' && (isNaN(x) || x > max); };
     const warn = allNum && !rangeBad && est > 0 && Math.abs(pk - est) / est > 0.15;
-    const dupP = !!(pf.t || '').trim() && PR.some((p) => p.t.toLowerCase() === pf.t.trim().toLowerCase());
+    const dupP = !!(pf.t || '').trim() && PR.some((p) => p.id !== pf.id && p.t.toLowerCase() === pf.t.trim().toLowerCase());
+    const pw = nv(pf.mw), mwBad = !!pf.mu && !(pw > 0 && pw <= 2000), usedM = pf.id ? ALL.filter((r) => r.ing.some((x) => x[0] === pf.id && x[2])).length : 0, mLost = !!usedM && !pf.mu;
     const ptErr = (!!pf.tried && !(pf.t || '').trim()) || dupP;
     const numErr = (!!pf.tried && !allNum) || rangeBad;
     const saveP = () => {
       const t = (pf.t || '').trim();
-      if (!t || dupP || !allNum || rangeBad) return upP({ tried: true });
-      const p = { id: 'p' + ((st.addedP || []).length + 1), t, u: pf.u, k: pk, b: pb, f: pff, c: pc };
+      if (!t || dupP || !allNum || rangeBad || mwBad || mLost) return upP({ tried: true });
+      if (pf.id) return set({ edP: Object.assign({}, edP, { [pf.id]: { t, u: pf.u, k: pk, b: pb, f: pff, c: pc, mu: pf.mu || null, mw: pf.mu ? pw : 0 } }), pf: null, dlg: null, toast: 'Zapisano produkt: ' + t + (useOf(pf.id).length ? ' · przeliczone przepisy: ' + useOf(pf.id).length : ''), canUndo: true, last: snap });
+      const p = { id: 'p' + ((st.addedP || []).length + 1), t, u: pf.u, k: pk, b: pb, f: pff, c: pc, mu: pf.mu || null, mw: pf.mu ? pw : 0 };
       const rec = [{ id: 'r-' + p.id, isP: true, t, s: 'produkt · ' + fmt(pk) + ' kcal / 100 ' + pf.u, d: 'dziś', nw: true }].concat(st.recentAdd || []);
       const back = pf.ret === 'add';
-      set({ addedP: (st.addedP || []).concat([p]), recentAdd: rec, pf: null, dlg: back ? 'add' : null, f: back ? Object.assign({}, f, { ings: fIngs.concat([{ id: p.id, g: '100' }]) }) : f,
+      set({ addedP: (st.addedP || []).concat([p]), recentAdd: rec, pf: null, dlg: back ? 'add' : null, f: back ? Object.assign({}, f, { ings: fIngs.concat([p.mu ? { id: p.id, g: '1', m: 'm' } : { id: p.id, g: '100' }]) }) : f,
         pq: '', toast: 'Dodano produkt: ' + t + (back ? ' · jest już w składnikach' : ''), canUndo: !back, last: snap });
     };
-    const E = { lead: pf.ret === 'add' ? 'Po zapisie wrócisz do przepisu, a produkt trafi do składników.' : 'Wartości z etykiety, na 100 g albo 100 ml.',
+    const E = { h: pf.id ? 'Edytuj produkt' : 'Nowy produkt', kk: pf.id ? 'edycja' : 'nowy produkt',
+      ms: [null].concat(Object.keys(MF)).map((m) => ({ t: m || 'bez miary', on: (pf.mu || null) === m ? 'true' : 'false', pick: () => { upP({ mu: m, mw: pf.mw || '' }); if (m) setTimeout(() => { const el = document.querySelector('[aria-label="Waga miary"]'); if (el) el.focus(); }, 60); } })),
+      mOn: !!pf.mu, m1: '1 ' + (pf.mu || '') + ' to', mw: pf.mw || '', onMw: (e) => upP({ mw: e.target.value }), mInv: pf.tried && mwBad ? 'true' : 'false', u: pf.u,
+      mErr: mLost ? 'Tej miary używają przepisy (' + usedM + '). Możesz ją zmienić na inną, ale nie usunąć.' : pf.tried && mwBad ? 'Podaj, ile to ' + pf.u + ': od 1 do 2000.' : '',
+      lead: pf.id ? 'Zmiana przeliczy przepisy i zaplanowane posiłki. Zjedzone zostają bez zmian.' : pf.ret === 'add' ? 'Po zapisie wrócisz do przepisu, a produkt trafi do składników.' : 'Wartości z etykiety, na 100 g albo 100 ml.',
       t: pf.t || '', tInv: ptErr ? 'true' : 'false', tErr: ptErr, tErrT: dupP ? 'Ten produkt już jest w bazie.' : 'Podaj nazwę produktu.', onT: (e) => upP({ t: e.target.value }),
       units: [['g', 'gramy (g)'], ['ml', 'mililitry (ml)']].map(([k, t]) => ({ t, on: pf.u === k ? 'true' : 'false', pick: () => upP({ u: k }) })),
       fs: [['k', 'kcal', 'kcal', 'Kcal na 100', 900], ['b', 'Białko', 'g', 'Białko na 100', 100], ['f', 'Tłuszcz', 'g', 'Tłuszcz na 100', 100], ['c', 'Węgle', 'g', 'Węglowodany na 100', 100]].map(([k, l, u, al, max]) => ({
@@ -1644,21 +1673,21 @@ class Component extends DCLogic {
       numErr, numErrT: rangeBad ? 'Na 100 ' + pf.u + ': kcal do 900, a białko + tłuszcz + węgle razem najwyżej 100 g.' : 'Wpisz kcal i makro jako liczby (np. 4,7).',
       warn, est: fmt(est), k: fmt(pk), diff: allNum && est ? Math.round(Math.abs(pk - est) / est * 100) + '%' : '',
       okOn: !warn, okC: allNum && !rangeBad ? 'nr-ok' : 'nr-ok mut2', okT: allNum && !rangeBad ? 'Zgadza się z makro: 4·B + 9·T + 4·W = ' + fmt(est) + ' kcal' : 'Sprawdzimy, czy kcal pasują do makro (±15%).',
-      hint: 'Jednostka domyślna podpowiada się przy dodawaniu do przepisu i do dziś.', saveT: warn ? 'Zapisz mimo różnicy' : 'Zapisz produkt', save: saveP };
+      hint: 'Miara podpowiada się przy dodawaniu do przepisu i do dziś. Gramy działają zawsze.', saveT: warn ? 'Zapisz mimo różnicy' : 'Zapisz produkt', save: saveP };
     // ---------- okno: do dziś ----------
     const td = st.td || null;
     const tR = td && td.kind === 'r' ? RM.find((r) => r.id === td.id) : null, tP = td && td.kind === 'p' ? pById(td.id) : null;
-    const tg = td ? nv(td.g) : NaN, tgOk = !isNaN(tg) && tg >= 1 && tg <= 2000;
+    const tq = td ? nv(td.g) : NaN, tg = tP && td.m ? tq * tP.mw : tq, tgOk = !isNaN(tg) && tg >= 1 && tg <= 2000;
     const tm = tR ? { k: tR.m.k * td.srv, b: tR.m.b * td.srv, f: tR.m.f * td.srv, c: tR.m.c * td.srv } : tP && tgOk ? { k: tP.k * tg / 100, b: tP.b * tg / 100, f: tP.f * tg / 100, c: tP.c * tg / 100 } : { k: 0, b: 0, f: 0, c: 0 };
     const upT = (o) => set({ td: Object.assign({}, td, o) });
-    const left = 1469 - todayK - tm.k;
+    const left = 1549 - todayK - tm.k;
     const T = td ? { t: tR ? tR.t : tP ? tP.t : '', isR: !!tR, isP: !!tP, lead: tR ? 'Przepis · ' + fmt(tR.m.k) + ' kcal na porcję' : tP ? 'Produkt · ' + fmt(tP.k) + ' kcal / 100 ' + tP.u : '', u: tP ? tP.u : 'g',
       meals: MEALS.map((m) => ({ t: m, on: td.meal === m ? 'true' : 'false', pick: () => upT({ meal: m }) })),
       srvT: d1(td.srv) + ' ' + (td.srv % 1 ? 'porcji' : plural(td.srv, 'porcja', 'porcje', 'porcji')), minA: td.srv <= 0.5 ? 'true' : 'false', maxA: td.srv >= 10 ? 'true' : 'false',
       dn: () => { if (td.srv > 0.5) upT({ srv: td.srv - 0.5 }); }, up: () => { if (td.srv < 10) upT({ srv: td.srv + 0.5 }); },
-      g: td.g, gInv: tgOk ? 'false' : 'true', gErr: !tgOk, onG: (e) => upT({ g: e.target.value }),
+      has: !!(tP && tP.mu), no: !(tP && tP.mu), us: tP && tP.mu ? unitB(tP, td, upT) : [], mh: tP && tP.mu ? (td.m && tgOk ? '= ' + d2(tg) + ' ' + tP.u : mHint(tP)) : '', g: td.g, gInv: tgOk ? 'false' : 'true', gErr: !tgOk, onG: (e) => upT({ g: e.target.value }),
       kcal: fmt(tm.k), b: d1(tm.b), f: d1(tm.f), c: d1(tm.c), left: fmt(left), leftC: left < 0 ? 'nr-left bad' : 'nr-left',
-      save: () => { if (tP && !tgOk) return; const what = tR ? tR.t + ' × ' + d1(td.srv) : tP.t + ' ' + fmt(tg) + ' ' + tP.u;
+      save: () => { if (tP && !tgOk) return; const what = tR ? tR.t + ' × ' + d1(td.srv) : tP.t + ' ' + (td.m ? mT(tq, tP.mu) : fmt(tg) + ' ' + tP.u);
         set({ dlg: null, td: null, todayK: todayK + tm.k, toast: 'Dodano do dziś · ' + td.meal + ': ' + what + ' (' + fmt(tm.k) + ' kcal)', canUndo: true, last: snap }); } } : {};
     return {
       animC: anim ? '' : 'noanim',
@@ -1679,7 +1708,8 @@ class Component extends DCLogic {
       prods: PV.map((p) => { const us = useOf(p.id);
         return Object.assign({ t: p.t, u: p.u, k: fmt(p.k), b: d1(p.b), f: d1(p.f), c: d1(p.c), rc: newIds['r-' + p.id] ? 'nw' : '',
           use: us.length ? us.length + ' ' + plural(us.length, 'przepis', 'przepisy', 'przepisów') : '—', useC: us.length ? 'r' : 'r mut2', useT: us.map((r) => r.t).join(', '),
-          addL: 'Do dziś: ' + p.t, today: openTd('p', p.id) }, domOf(p)); }),
+          addL: 'Do dziś: ' + p.t, today: openTd('p', p.id), mh: p.mu ? ' · ' + mHint(p) : '', edL: 'Edytuj: ' + p.t,
+          edit: (e) => { if (e && e.stopPropagation) e.stopPropagation(); set({ dlg: 'product', sh: null, pf: { id: p.id, t: p.t, u: p.u, k: d2(p.k), b: d2(p.b), f: d2(p.f), c: d2(p.c), mu: p.mu, mw: p.mu ? d2(p.mw) : '' } }); } }, domOf(p)); }),
       top: topR.slice(0, 5).map((r) => ({ t: r.t, ic: r.ic, tileS: tileS(r.tag), n: String(r.n), barS: 'width:' + (r.n / topR[0].n * 100).toFixed(1) + '%' })),
       recent,
       shOn: !!sr, S, closeSh: () => set({ sh: null }),
@@ -1693,7 +1723,7 @@ class Component extends DCLogic {
       dlgKey: (e) => { if (e && e.key === 'Escape') { e.stopPropagation(); set(D0.dlg === 'product' && pf.ret === 'add' ? { dlg: 'add', pf: null } : { dlg: null, sh: null }); } },
       escKey: (e) => { if (e && e.key === 'Escape') set({ dlg: null, sh: null }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
-      undo: () => { const l = st.last || {}; set({ favs: l.favs, added: l.added || [], addedP: l.addedP || [], recentAdd: l.recentAdd || [], todayK: l.todayK || 0, toast: null, last: null, canUndo: false }); }
+      undo: () => { const l = st.last || {}; set({ favs: l.favs, added: l.added || [], addedP: l.addedP || [], edP: l.edP || {}, recentAdd: l.recentAdd || [], todayK: l.todayK || 0, toast: null, last: null, canUndo: false }); }
     };
   }
 }
