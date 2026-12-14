@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 import type { Json } from "@/types/database";
 
-const { getUser, from, rpc, findCity, findAddress, searchPlaces } = vi.hoisted(() => ({
-  getUser: vi.fn(), from: vi.fn(), rpc: vi.fn(), findCity: vi.fn(), findAddress: vi.fn(), searchPlaces: vi.fn(),
+const { getUser, from, rpc, findCity, findRoute, findAddress, searchPlaces } = vi.hoisted(() => ({
+  getUser: vi.fn(), from: vi.fn(), rpc: vi.fn(), findCity: vi.fn(), findRoute: vi.fn(), findAddress: vi.fn(), searchPlaces: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getUser }, from, rpc }) }));
 vi.mock("next/navigation", () => ({
@@ -13,9 +13,9 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("./geo", () => ({ findCity, findAddress, searchPlaces }));
+vi.mock("./geo", () => ({ findCity, findAddress, findRoute, searchPlaces }));
 
-import { addItem, addTripExpense, createTrip, deleteBooking, deleteTripExpense, deleteTripForever, findPlaces, lookupCity, movePoint, payBooking, refundBooking, restoreBooking, restorePoint, restoreSkipped, saveBooking, savePoint, undoTrip, updateTrip } from "./actions";
+import { addItem, addTripExpense, createTrip, deleteBooking, deleteTripExpense, deleteTripForever, findPlaces, loadRoute, lookupCity, movePoint, payBooking, refundBooking, restoreBooking, restorePoint, restoreSkipped, saveBooking, savePoint, undoTrip, updateTrip } from "./actions";
 import type { BookingInput, EditTripInput, NewTripInput, PointInput } from "./schemas";
 
 const uuid = (n: number) => `d1000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -329,5 +329,34 @@ describe("Kosz", () => {
     expect(tabele.trips.not).toHaveBeenCalledWith("deleted_at", "is", null);
     tabele.trips = fakeTable({ data: [] });
     expect(await deleteTripForever(WYJAZD)).toEqual({ ok: false, message: "Nie ma już takiego wyjazdu." });
+  });
+});
+
+describe("trasy", () => {
+  // Migawka z bazy ma też pola, których nie ma skrót na górze pliku
+  const belem = (z: object = {}) => ({ ...stan.points[0], id: NOWY, day: 2, start_min: 540, title: "Belém", at_stay: false, lat: 38.6979, lon: -9.2068, travel: null, route: null, ...z }) as unknown as (typeof stan.points)[number];
+
+  it("położenia bierze z bazy i zapisuje trasę przy punkcie", async () => {
+    stan.points.push(belem());
+    findRoute.mockResolvedValue({ km: 7.4, min: 11, line: "abc" });
+    const trasa = await loadRoute(WYJAZD, NOWY);
+    expect(findRoute).toHaveBeenCalledWith("car", { lat: 38.71, lon: -9.13 }, { lat: 38.6979, lon: -9.2068 });
+    expect(trasa).toEqual({ key: "car:38.71000,-9.13000:38.69790,-9.20680", km: 7.4, min: 11, line: "abc" });
+    expect(tabele.trip_points.update).toHaveBeenCalledWith({ route: trasa });
+    // Aktualnej trasy nie pobiera drugi raz
+    stan.points[1] = belem({ route: trasa });
+    expect(await loadRoute(WYJAZD, NOWY)).toEqual(trasa);
+    expect(findRoute).toHaveBeenCalledTimes(1);
+  });
+
+  it("linia prosta, punkt bez odcinka i milczący serwer niczego nie zapisują", async () => {
+    stan.points.push(belem({ travel: "straight" }));
+    expect(await loadRoute(WYJAZD, NOWY)).toBeNull();
+    expect(await loadRoute(WYJAZD, uuid(77))).toBeNull();
+    expect(findRoute).not.toHaveBeenCalled();
+    stan.points[1] = belem();
+    findRoute.mockResolvedValue(null);
+    expect(await loadRoute(WYJAZD, NOWY)).toBeNull();
+    expect(tabele.trip_points.update).not.toHaveBeenCalled();
   });
 });

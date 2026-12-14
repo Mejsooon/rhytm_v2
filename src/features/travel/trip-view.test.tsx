@@ -6,8 +6,8 @@ const { toast, akcje } = vi.hoisted(() => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }),
   akcje: Object.fromEntries(
     [
-      "addItem", "addTripExpense", "deleteBooking", "deletePoint", "deleteTripExpense", "findPlaces", "lookupCity", "markPackingSeen", "movePoint", "payBooking", "refundBooking", "saveBooking", "savePoint",
-      "setBookingCalendar", "setPointCalendar", "toggleItem", "uncheckItems", "undoTrip", "updateTrip",
+      "addItem", "addTripExpense", "deleteBooking", "deletePoint", "deleteTripExpense", "findPlaces", "loadRoute", "lookupCity", "markPackingSeen", "movePoint", "payBooking", "refundBooking", "saveBooking", "savePoint",
+      "setBookingCalendar", "setPointCalendar", "setTravel", "toggleItem", "uncheckItems", "undoTrip", "updateTrip",
     ].map((n) => [n, vi.fn()]),
   ) as Record<string, ReturnType<typeof vi.fn>>,
 }));
@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./actions", () => akcje);
 
-import type { TripData } from "./model";
+import { dayRoute, type TripData } from "./model";
 import { placeLabels } from "./route-map";
 import { kopenhaga, lizbona, tripPage } from "./test-data";
 import { TripView, type TripEntry } from "./trip-view";
@@ -28,6 +28,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   for (const a of Object.values(akcje)) a.mockResolvedValue(ZAPISANE);
   akcje.findPlaces.mockResolvedValue([]);
+  akcje.loadRoute.mockResolvedValue(null);
 });
 const pokaz = (data: TripData = lizbona(), entry: TripEntry | null = null) => ({ user: userEvent.setup(), ...render(<TripView page={tripPage(data)} entry={entry} />) });
 const przycisk = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -281,4 +282,26 @@ it("opisy na mapie nie nachodzą na siebie, na znaczniki ani na krawędź", () =
   expect(placeLabels([m(300, 200), m(330, 200)], size)).toEqual(["left", "right"]);
   // W tłoku zostają opisy po obu stronach, reszta się chowa
   expect(placeLabels([m(300, 200), m(302, 203), m(298, 197)], size)).toEqual([null, "right", "left"]);
+});
+
+it("trasy dociągają się po jednej, a gdy serwer milczy, po dwóch próbach zostają proste linie", async () => {
+  akcje.loadRoute.mockImplementation(async (_: string, id: string) => {
+    const leg = [1, 2, 3].flatMap((n) => dayRoute(lizbona(), n).legs).find((l) => l.pointId === id);
+    return id === "lis-p2" ? { key: leg!.key, km: 9.9, min: 14, line: "_p~iF~ps|U_ulLnnqC" } : null;
+  });
+  pokaz();
+  expect(await screen.findByRole("button", { name: /^Dojazd do: Zameldowanie, spacer po Alfamie\. Samochodem 14 min · 9,9\skm\. Zmień sposób$/ })).toBeVisible();
+  await waitFor(() => expect(akcje.loadRoute).toHaveBeenCalledTimes(3), { timeout: 6000 });
+  await new Promise((r) => setTimeout(r, 1500));
+  expect(akcje.loadRoute).toHaveBeenCalledTimes(3);
+});
+
+it("sposób dojazdu zmienia się przy odcinku i dla całego dnia naraz", async () => {
+  const { user } = pokaz();
+  await user.click(przycisk(/^Dojazd do: Pastéis de Belém\. Pieszo/));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Samochodem" }));
+  expect(akcje.setTravel).toHaveBeenLastCalledWith("lis", ["lis-p5"], "car");
+  await user.click(screen.getByRole("radio", { name: "Dzień 2" }));
+  await user.click(within(screen.getByRole("radiogroup", { name: "Jak się poruszasz: dzień 2" })).getByRole("radio", { name: "Pieszo" }));
+  expect(akcje.setTravel).toHaveBeenLastCalledWith("lis", ["lis-p4", "lis-p5", "lis-p6"], "walk");
 });

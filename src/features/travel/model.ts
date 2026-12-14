@@ -9,6 +9,7 @@ import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cityCode, cityOfCode } from "./airports";
 import type { PackGroup, Template } from "./packing";
+import { decodeLine, routeKey, type SavedRoute, type Travel } from "./routes";
 
 export type LatLon = { lat: number; lon: number };
 export type Trip = {
@@ -54,6 +55,10 @@ export type TripPoint = {
   // punkt przy noclegu: położenie bierze z wyjazdu
   atStay: boolean;
   createdAt: string;
+  // jak dojechać z poprzedniego miejsca dnia; brak = domyślnie (do 2 km pieszo, dalej samochodem)
+  travel?: Travel | null;
+  // pobrana trasa po drogach; tylko na stronie wyjazdu
+  route?: SavedRoute | null;
 };
 export type BookingKind = "flight" | "stay" | "ticket" | "other";
 export type TripBooking = {
@@ -521,20 +526,39 @@ export function pointNumbers(d: TripData, day: number): Map<string, number> {
   return numery;
 }
 
-export type RouteLeg = { from: LatLon; to: LatLon; km: number; walk: boolean };
+// pointId: punkt, do którego prowadzi odcinek. min i line są po pobraniu trasy, wcześniej km to linia prosta.
+export type RouteLeg = { pointId: string; from: LatLon; to: LatLon; travel: Travel; key: string; km: number; min: number | null; line: [lon: number, lat: number][] | null };
 export type DayRoute = { legs: RouteLeg[]; km: number };
-// Trasa dnia w linii prostej: od dnia 2 zaczyna się przy noclegu, do 2 km pieszo (r. 23–24)
+// Trasa dnia: od dnia 2 zaczyna się przy noclegu; idzie po drogach, a dopóki ich nie ma, w linii prostej (r. 23–24)
 export function dayRoute(d: TripData, day: number): DayRoute {
-  const przystanki = [day > 1 ? d.trip.stayAt : null, ...punktyDnia(d, day).map((p) => pointAt(d.trip, p))].filter((x) => x !== null);
+  const przystanki = punktyDnia(d, day).flatMap((p) => {
+    const at = pointAt(d.trip, p);
+    return at ? [{ at, p }] : [];
+  });
+  let from = day > 1 ? d.trip.stayAt : null;
   const legs: RouteLeg[] = [];
-  for (let i = 1; i < przystanki.length; i++) {
-    const [from, to] = [przystanki[i - 1], przystanki[i]];
-    if (toSamo(from, to)) continue;
-    const km = distanceKm(from, to);
-    legs.push({ from, to, km, walk: km <= WALK_KM });
+  for (const { at: to, p } of przystanki) {
+    if (from && !toSamo(from, to)) {
+      const prosta = distanceKm(from, to);
+      const travel = p.travel ?? (prosta <= WALK_KM ? "walk" : "car");
+      const key = routeKey(travel, from, to);
+      const r = p.route?.key === key ? p.route : null;
+      legs.push({ pointId: p.id, from, to, travel, key, km: r?.km ?? prosta, min: r?.min ?? null, line: r && decodeLine(r.line) });
+    }
+    from = to;
   }
   return { legs, km: legs.reduce((a, l) => a + l.km, 0) };
 }
+
+// To samo położenie punktu przed zmianą i po niej
+export const samePlace = (a: Pick<TripPoint, "at" | "atStay">, b: Pick<TripPoint, "at" | "atStay">) => a.atStay === b.atStay && a.at?.lat === b.at?.lat && a.at?.lon === b.at?.lon;
+
+// Odcinki po drogach, których trasy jeszcze nie ma
+export const missingRoutes = (d: TripData): Pick<RouteLeg, "pointId" | "key">[] =>
+  tripDays(d.trip).flatMap(({ day }) => dayRoute(d, day).legs.filter((l) => l.travel !== "straight" && l.line === null));
+export const TRAVEL_NAME: Record<Travel, string> = { walk: "Pieszo", car: "Samochodem", straight: "W linii prostej" };
+// „Pieszo 12 min · 0,9 km”; bez pobranej trasy „Pieszo · ≈ 0,9 km”
+export const legText = (l: RouteLeg) => `${TRAVEL_NAME[l.travel]}${l.min === null ? "" : ` ${hoursText(Math.max(1, l.min))}`} · ${l.line ? "" : "≈ "}${kmText(l.km)}`;
 
 // Znacznik punktu na mapie trasy; nocleg rysuje się osobno z trip.stayAt
 export type MapMark = { pointId: string; day: number; number: number; at: LatLon; title: string; noAddress: boolean };

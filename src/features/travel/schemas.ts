@@ -5,6 +5,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
 import { MAX_NIGHTS, nights, rangeText, TRIP_COLORS, type PayForm, type Trip, type TripBooking, type TripPoint } from "./model";
 import { PACK_GROUPS } from "./packing";
+import { TRAVELS } from "./routes";
 
 export { idSchema };
 
@@ -48,7 +49,7 @@ export const editTripSchema = z.object({ ...wyjazd, route: tekst(60), stay: teks
 export type EditTripInput = z.infer<typeof editTripSchema>;
 
 // Punkt planu; nowy dostaje id z przeglądarki
-export type PointInput = Omit<TripPoint, "createdAt">;
+export type PointInput = Omit<TripPoint, "createdAt" | "travel" | "route">;
 export const pointSchema = z
   .object({
     id: idSchema,
@@ -67,6 +68,7 @@ export const pointSchema = z
   .refine((p) => p.endMin === null || (p.startMin !== null && p.endMin > p.startMin), { path: ["endMin"], message: ZLE_GODZINY_PUNKTU })
   // Bez godziny startu nie ma bloku w Kalendarzu
   .transform((p) => ({ ...p, inCalendar: p.inCalendar && p.startMin !== null })) satisfies z.ZodType<PointInput>;
+export const travelSchema = z.object({ pointIds: z.array(idSchema).min(1).max(500), travel: z.enum(TRAVELS).nullable() });
 export type MoveInput = Pick<TripPoint, "day" | "startMin" | "endMin">;
 export const moveSchema = z
   .object({ day: z.number().int().min(1).max(MAX_NIGHTS + 1), startMin: z.number().int().min(0).max(1439), endMin: koniec })

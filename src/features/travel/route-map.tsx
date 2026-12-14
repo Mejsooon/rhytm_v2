@@ -2,17 +2,18 @@
 
 // Mapa trasy dzień po dniu (CMTrip, panel 02): numerowane punkty, nocleg, odcinki pieszo i dojazd, legenda dni.
 import { useEffect, useRef, type CSSProperties } from "react";
-import { Bed, MapPin } from "lucide-react";
+import { Bed, CarFront, Footprints, MapPin } from "lucide-react";
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
 import { plPlural } from "@/features/sport/model";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
-import { BaseMap, MapMarker, useMapSize, type MapLine } from "./base-map";
+import { BaseMap, MapMarker, useMapSize, useMapView, type MapLine } from "./base-map";
 import { dayColor, KIND_ICON, rowsText } from "./day-plan";
-import { boundsOf, fitView, project, type MapBounds, type MapSize } from "./map-math";
+import { boundsOf, project, type MapSize } from "./map-math";
 import { dayPoints, dayRoute, dayText, hasMap, kmText, mapMarks, nights, placeKey, rangeText, routeCodes, timeText, tripDays, tripZl, type LatLon, type PointKind, type TripPage } from "./model";
+import type { Travel } from "./routes";
 
 const ODSTEP = 60;
 
@@ -47,6 +48,7 @@ export function RouteMap({
   onDay,
   onSelect,
   onHover,
+  onTravel,
 }: {
   page: TripPage;
   // null = wszystkie dni
@@ -57,6 +59,8 @@ export function RouteMap({
   onDay: (day: number | null) => void;
   onSelect: (key: string | null) => void;
   onHover: (key: string | null) => void;
+  // Dojazd do punktów widocznych na mapie; null = domyślnie
+  onTravel: (pointIds: string[], travel: Travel | null, opis: string) => void;
 }) {
   const { data, currency, clock, timezone } = page;
   const { trip, points, bookings } = data;
@@ -96,17 +100,22 @@ export function RouteMap({
     });
   }
 
-  // Ten sam odcinek tam i z powrotem rysuje się raz
+  // Ten sam odcinek tam i z powrotem rysuje się raz. Trasa po drogach zaczyna się i kończy przy znacznikach, a nie przy najbliższej ulicy.
   const linie = new Map<string, MapLine>();
   for (const n of widoczne) {
     for (const l of trasy.get(n)!.legs) {
-      const id = `${n}:${[l.from, l.to].map((x) => `${x.lat},${x.lon}`).sort().join("|")}`;
-      linie.set(id, { id, coords: [[l.from.lon, l.from.lat], [l.to.lon, l.to.lat]], color: dayColor(n), dashed: !l.walk });
+      const id = `${n}:${[l.from, l.to].map((x) => `${x.lat},${x.lon}`).sort().join("|")}:${l.travel}`;
+      linie.set(id, { id, coords: [[l.from.lon, l.from.lat], ...(l.line ?? []), [l.to.lon, l.to.lat]], color: dayColor(n), dashed: l.line === null, dotted: l.line !== null && l.travel === "walk" });
     }
   }
+  const odcinki = widoczne.flatMap((n) => trasy.get(n)!.legs);
+  // Sposób wspólny dla wszystkich widocznych odcinków; przy mieszanych żaden przycisk nie jest wciśnięty
+  const wspolny = odcinki.length && odcinki.every((l) => l.travel === odcinki[0].travel) ? odcinki[0].travel : "";
+  const zakres = day === null ? "cały wyjazd" : `dzień ${day}`;
+
   // Dzień bez miejsc i bez noclegu pokazuje cały wyjazd
   const mapa = hasMap(data);
-  const kadr = boundsOf(znaczniki.map((z) => z.at)) ?? boundsOf(mapMarks(data, wszystkie).map((m) => m.at));
+  const kadr = boundsOf([...znaczniki.map((z) => z.at), ...(znaczniki.length ? odcinki.flatMap((l) => l.line ?? []).map(([lon, lat]) => ({ lat, lon })) : [])]) ?? boundsOf(mapMarks(data, wszystkie).map((m) => m.at));
 
   const km = day === null ? [...trasy.values()].reduce((a, t) => a + t.km, 0) : trasy.get(day)!.km;
   const lot = bookings.find((b) => b.kind === "flight");
@@ -145,9 +154,28 @@ export function RouteMap({
 
       {mapa && kadr ? (
         <>
-          <BaseMap style="outline" look="route" bounds={kadr} padding={ODSTEP} lines={[...linie.values()]} label={day === null ? "Mapa trasy: wszystkie dni" : `Mapa trasy: ${opisDnia(day)}`} className="h-[490px] border-b border-black/[.07]">
-            <Znaczniki items={znaczniki} bounds={kadr} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
+          <div className="relative">
+          <BaseMap style="streets" look="route" interactive pageScroll bounds={kadr} padding={ODSTEP} lines={[...linie.values()]} label={day === null ? "Mapa trasy: wszystkie dni" : `Mapa trasy: ${opisDnia(day)}`} className="h-[490px] border-b border-black/[.07]">
+            <Znaczniki items={znaczniki} selected={selected} hovered={hovered} onSelect={onSelect} onHover={onHover} />
           </BaseMap>
+            {odcinki.length > 0 && (
+              <ToggleGroup
+                type="single"
+                aria-label={`Jak się poruszasz: ${zakres}`}
+                value={wspolny}
+                // Drugie kliknięcie wraca do domyślnego: blisko pieszo, dalej samochodem
+                onValueChange={(v) => onTravel(odcinki.map((l) => l.pointId), (v || null) as Travel | null, `Trasa, ${zakres}: ${v === "walk" ? "pieszo" : v === "car" ? "samochodem" : "blisko pieszo, dalej samochodem"}`)}
+                className={cn(SEG, "absolute top-2.5 left-2.5 z-10 bg-white shadow-[0_1px_2px_rgba(0,0,0,.1)]")}
+              >
+                {([["walk", "Pieszo", Footprints], ["car", "Samochodem", CarFront]] as const).map(([v, nazwa, Ikona]) => (
+                  <ToggleGroupItem key={v} value={v} className={cn(SEG_ITEM, "h-[30px] gap-1.5 px-2.5 text-[12.5px]")}>
+                    <Ikona aria-hidden="true" className="size-3.5" />
+                    {nazwa}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
+          </div>
           <div ref={legenda} className="relative grid auto-cols-[minmax(146px,1fr)] grid-flow-col overflow-x-auto">
             {dni.map((d) => {
               const wiersze = dayPoints(data, d.day, timezone);
@@ -189,20 +217,23 @@ export function RouteMap({
       <p className={cn("m-0 flex items-center justify-between gap-3 px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]", mapa && "border-t border-black/[.07]")}>
         <span className="truncate">{stopka}</span>
         <span className="inline-flex flex-none items-center gap-1.5">
-          <i aria-hidden="true" className="w-[18px] border-t-2 border-[#52525b]" />
+          <i aria-hidden="true" className="w-[18px] border-t-[3px] border-dotted border-[#52525b]" />
           pieszo
+          <i aria-hidden="true" className="ml-1.5 w-[18px] border-t-2 border-[#52525b]" />
+          samochodem
           <i aria-hidden="true" className="ml-1.5 w-[18px] border-t-2 border-dashed border-[#52525b]" />
-          dojazd
+          linia prosta
         </span>
       </p>
     </section>
   );
 }
 
-// Strony opisów liczymy dla docelowego kadru, żeby nie migały w trakcie przesuwania mapy
-function Znaczniki({ items, bounds, selected, hovered, onSelect, onHover }: { items: Znacznik[]; bounds: MapBounds; selected: string | null; hovered: string | null; onSelect: (key: string | null) => void; onHover: (key: string | null) => void }) {
+// Strony opisów liczą się dla bieżącego widoku: po przybliżeniu mieszczą się te, które z daleka na siebie nachodziły
+function Znaczniki({ items, selected, hovered, onSelect, onHover }: { items: Znacznik[]; selected: string | null; hovered: string | null; onSelect: (key: string | null) => void; onHover: (key: string | null) => void }) {
   const size = useMapSize();
-  const cel = fitView(bounds, size, ODSTEP);
+  const cel = useMapView();
+  if (!cel) return null;
   const miejsca = items.map((z) => ({ ...project(cel, size, z.at), label: z.label, half: z.number === null ? 17 : 13 }));
   const strony = placeLabels(miejsca, size);
   return items.map((z, i) => {

@@ -5,7 +5,8 @@ import "server-only";
 import tzlookup from "@photostructure/tz-lookup";
 import { z } from "zod";
 
-import type { LatLon, PointKind } from "./model";
+import { distanceKm, type LatLon, type PointKind } from "./model";
+import type { SavedRoute } from "./routes";
 
 export type Place = LatLon & { title: string; address: string; kind: PointKind };
 export type FoundCity = LatLon & { country: string; tz: string | null };
@@ -128,4 +129,18 @@ export async function findAddress(q: string, near: LatLon | null): Promise<LatLo
   const wynik = await nominatim(q, 1, near);
   const m = wynik?.[0];
   return m ? { lat: m.lat, lon: m.lon } : wynik === null ? undefined : null;
+}
+
+const trasaSchema = z.object({ code: z.literal("Ok"), routes: z.array(z.object({ distance: z.number(), duration: z.number(), geometry: z.string().max(190_000) })).min(1) });
+// Dłuższa trasa dostaje uproszczoną linię: na mapie nie widać różnicy, a zajmuje kilkadziesiąt razy mniej
+const PELNA_KM = 30;
+const PROFIL = { walk: "routed-foot", car: "routed-car" };
+
+// Trasa po drogach (OSRM na danych OpenStreetMap, serwer FOSSGIS); null = nie ma trasy albo serwer nie odpowiada
+export async function findRoute(travel: "walk" | "car", from: LatLon, to: LatLon): Promise<Omit<SavedRoute, "key"> | null> {
+  const p = (x: LatLon) => `${x.lon.toFixed(5)},${x.lat.toFixed(5)}`;
+  const url = new URL(`https://routing.openstreetmap.de/${PROFIL[travel]}/route/v1/driving/${p(from)};${p(to)}`);
+  url.search = new URLSearchParams({ overview: distanceKm(from, to) > PELNA_KM ? "simplified" : "full", geometries: "polyline" }).toString();
+  const r = (await pobierz(url, trasaSchema))?.routes[0];
+  return r ? { km: Math.round(r.distance / 10) / 100, min: Math.round(r.duration / 60), line: r.geometry } : null;
 }

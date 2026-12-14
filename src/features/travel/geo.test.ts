@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { findAddress, findCity, searchPlaces, timezoneAt } from "./geo";
+import { findAddress, findCity, findRoute, searchPlaces, timezoneAt } from "./geo";
 
 const pobierz = vi.fn();
 const json = (dane: unknown, ok = true) => ({ ok, json: async () => dane });
@@ -70,4 +70,18 @@ it("cel ma polską nazwę kraju i strefę, a User-Agent można nadpisać", async
   expect(await findCity("Lizbona")).toEqual({ lat: 38.7077507, lon: -9.1365919, country: "Portugalia", tz: "Europe/Lisbon" });
   expect(pobierz.mock.calls[0][1].headers).toEqual({ "User-Agent": "inna-nazwa/2" });
   expect(timezoneAt({ lat: 52.23, lon: 21.01 })).toBe("Europe/Warsaw");
+});
+
+it("trasa pieszo i samochodem, a brak drogi albo awaria to null", async () => {
+  const belem = { lat: 38.6979, lon: -9.2068 };
+  pobierz.mockResolvedValueOnce(json({ code: "Ok", routes: [{ distance: 7421.6, duration: 5432, geometry: "abc" }] }));
+  expect(await findRoute("walk", LIZBONA, belem)).toEqual({ km: 7.42, min: 91, line: "abc" });
+  expect(adres().pathname).toBe("/routed-foot/route/v1/driving/-9.13000,38.71180;-9.20680,38.69790");
+  expect(adres().searchParams.get("overview")).toBe("full");
+  pobierz.mockResolvedValueOnce(json({ code: "NoRoute", routes: [] }));
+  expect(await findRoute("car", LIZBONA, { lat: 41.15, lon: -8.61 })).toBeNull();
+  expect(adres(1).pathname).toContain("/routed-car/");
+  expect(adres(1).searchParams.get("overview")).toBe("simplified");
+  pobierz.mockRejectedValueOnce(new Error("sieć"));
+  expect(await findRoute("car", LIZBONA, belem)).toBeNull();
 });
