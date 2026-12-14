@@ -11,11 +11,12 @@ const dmSans = DM_Sans({ subsets: ["latin", "latin-ext"], weight: ["500"], varia
 export const metadata: Metadata = {
   title: "rhytm",
   description: "Organizer życia",
-  // Ikonka karty (osobna na jasny i ciemny pasek) oraz ikona na ekranie głównym iOS
+  // Ikonka karty (osobna na jasny i ciemny pasek) oraz ikona na ekranie głównym iOS.
+  // Po zmianie obrazka podnieś ?v=, bo przeglądarka pamięta ikonkę po adresie.
   icons: {
     icon: [
-      { url: "/icons/karta-jasna.png", type: "image/png", media: "(prefers-color-scheme: light)" },
-      { url: "/icons/karta-ciemna.png", type: "image/png", media: "(prefers-color-scheme: dark)" },
+      { url: "/icons/karta-jasna.png?v=2", type: "image/png", media: "(prefers-color-scheme: light)" },
+      { url: "/icons/karta-ciemna.png?v=2", type: "image/png", media: "(prefers-color-scheme: dark)" },
     ],
     apple: "/icons/apple-touch-icon.png",
   },
