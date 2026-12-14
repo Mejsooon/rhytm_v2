@@ -103,7 +103,7 @@ export function TravelView({ data: zSerwera }: { data: TravelData }) {
         </div>
 
         {trips.length > 0 && (
-          <div className={`[animation-delay:60ms] ${WEJSCIE}`}>
+          <div className={`[animation-delay:60ms] [&_b]:font-sans! ${WEJSCIE}`}>
             <MoneyReadouts
               label="Podróże w liczbach"
               items={travelReadout(split, data).map((r) => ({

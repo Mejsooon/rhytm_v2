@@ -255,7 +255,7 @@ export function TripView({ page: zSerwera, entry = null }: { page: TripPage; ent
           </div>
         </div>
 
-        <div className={cn("[animation-delay:60ms]", WEJSCIE)}>
+        <div className={cn("[animation-delay:60ms] [&_b]:font-sans!", WEJSCIE)}>
           <MoneyReadouts fitUnits label="Wyjazd w liczbach" items={odczyt(page)} />
         </div>
 
