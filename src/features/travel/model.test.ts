@@ -207,7 +207,7 @@ describe("stałe zajęcia", () => {
     const lot = (zmiana: Partial<TripBooking>) => {
       const d = lizbona();
       Object.assign(d.bookings[0], { startMin: h("17:00"), endMin: h("20:00"), start2: h("10:00"), end2: h("16:00"), ...zmiana });
-      return skipPreview(schedule(), { ...pytanie, keep: [], flights: flightLegs(d, WAW) }).items;
+      return skipPreview(schedule(), { ...pytanie, keep: [], bookings: d.bookings }).items;
     };
     // Piątek: Framer 13–15 kończy się 2 h przed wylotem o 17:00, siłownia 17:00 już nie
     expect(lot({}).filter((i) => i.date === "2027-02-12").map((i) => i.title)).toEqual(["Siłownia — klatka"]);

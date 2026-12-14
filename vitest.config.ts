@@ -2,8 +2,8 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { defineConfig } from "vitest/config";
 
-// Alias "@/" → "src/" (jak w tsconfig.json)
-const resolve = { alias: { "@": path.resolve(__dirname, "src") } };
+// Alias "@/" → "src/" (jak w tsconfig.json); „server-only” podstawia sam Next, w testach jest puste
+const resolve = { alias: { "@": path.resolve(__dirname, "src"), "server-only": path.resolve(__dirname, "node_modules/next/dist/compiled/server-only/empty.js") } };
 // Testy e2e należą do Playwrighta, nie do Vitesta
 const exclude = ["e2e/**", "node_modules/**", ".next/**"];
 

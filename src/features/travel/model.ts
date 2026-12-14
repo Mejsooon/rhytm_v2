@@ -609,7 +609,8 @@ const trening = (t: Schedule["templates"][number], date: IsoDate): SkipItem => (
 });
 const poDacie = (a: SkipItem, b: SkipItem) => a.date.localeCompare(b.date) || a.startMin - b.startMin;
 
-export type SkipQuery = { from: IsoDate; to: IsoDate; today: IsoDate; keep: string[]; flights?: FlightLeg[]; tripId?: string; restored?: string[] };
+// bookings, tripId i restored podaje edycja istniejącego wyjazdu
+export type SkipQuery = { from: IsoDate; to: IsoDate; today: IsoDate; keep: string[]; bookings?: TripBooking[]; tripId?: string; restored?: string[] };
 export type SkipPreview = {
   // pomijane wystąpienia po wyborze `keep`
   items: SkipItem[];
@@ -620,16 +621,23 @@ export type SkipPreview = {
   // bloki jednorazowe w dniach wyjazdu, o które pytamy osobno (r. 9)
   oneOff: { id: string; date: IsoDate; startMin: number; title: string }[];
 };
-// Co wypadnie w dni wyjazdu (lustro sync_trip_skips z bazy); przy edycji podaj tripId, restored i flights
+// Co wypadnie w dni wyjazdu (lustro sync_trip_skips z bazy)
 export function skipPreview(s: Schedule, q: SkipQuery): SkipPreview {
   const pierwszy = q.from > q.today ? q.from : q.today;
   const obcy = (tripId: string | null) => q.tripId === undefined || tripId !== q.tripId;
-  // Zajęcia przed wylotem i po powrocie zostają (r. 6); lądowanie nieznane albo po północy = cały dzień pomijany
-  const wyloty = (q.flights ?? []).filter((l) => l.date === q.from).map((l) => l.startMin);
-  const powroty = (q.flights ?? []).filter((l) => l.date === q.to || l.endDate === q.to);
-  const ladowanie = powroty.length && powroty.every((l) => l.endMin !== null && l.endDate === q.to) ? Math.max(...powroty.map((l) => l.endMin ?? 0)) : null;
-  const zostaje = (i: SkipItem) =>
-    (i.date === q.from && wyloty.length > 0 && i.endMin <= Math.min(...wyloty) - 120) || (i.date === q.to && ladowanie !== null && i.startMin >= ladowanie);
+
+  // Zajęcia 2 h przed pierwszym wylotem i po ostatnim lądowaniu zostają; bez godziny albo po północy cały dzień jest pomijany (r. 6)
+  const loty = (q.bookings ?? [])
+    .filter((b) => b.kind === "flight")
+    .flatMap((b) => [{ date: b.date, start: b.startMin, end: b.endMin }, { date: b.date2, start: b.start2, end: b.end2 }])
+    .flatMap((l) => (l.date === null ? [] : [{ ...l, date: l.date }]))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.start ?? -1) - (b.start ?? -1));
+  const wylot = loty.find((l) => l.date === q.from)?.start ?? null;
+  const ostatniDzien = loty.at(-1)?.date;
+  // Jedyny lot jednodniowego wyjazdu to wylot, nie powrót
+  const powrot = q.from < q.to || loty.length > 1 ? loty.find((l) => l.date === ostatniDzien && l.start === null) ?? loty.at(-1) : undefined;
+  const ladowanie = powrot && (powrot.start !== null && powrot.end !== null && powrot.end < powrot.start ? addDays(powrot.date, 1) : powrot.date) === q.to ? powrot.end : null;
+  const zostaje = (i: SkipItem) => (i.date === q.from && wylot !== null && i.endMin <= wylot - 120) || (i.date === q.to && ladowanie !== null && i.startMin >= ladowanie);
 
   const wystapienia = expandOccurrences(s.blocks, s.exceptions.filter((w) => obcy(w.trip_id)), pierwszy, q.to).filter((o) => !s.settled.includes(o.key));
   const kolor = (categoryId: string | null) => (categoryId && s.colors[categoryId]) || null;
@@ -670,7 +678,7 @@ export function skipPreview(s: Schedule, q: SkipQuery): SkipPreview {
 }
 
 // Wystąpienia już pominięte przez wyjazd (zapisane w bazie), także minione
-export function tripSkips(s: Schedule, tripId: string): SkipItem[] {
+export function tripSkips(s: Pick<Schedule, "blocks" | "exceptions" | "colors" | "templates" | "skips">, tripId: string): SkipItem[] {
   // Odwołanie zasłania wystąpienie, więc liczymy je z planu bez odwołań tego wyjazdu
   const moje = s.exceptions.filter((w) => w.trip_id === tripId);
   const daty = moje.map((w) => w.occurrence_date).sort();
