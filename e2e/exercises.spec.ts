@@ -1,0 +1,73 @@
+import { expect, test } from "@playwright/test";
+
+import { adminClient } from "./helpers/konto";
+import { dzisWarszawa, przesunDate, zalozKontoNawykow } from "./helpers/nawyki";
+
+test.describe("Ćwiczenia", () => {
+  test.use({ actionTimeout: 10_000 });
+  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+
+  test("własne ćwiczenie: dodane, ukryte i przywrócone, a w szablonie już nie do usunięcia", async ({ page }, info) => {
+    test.slow();
+    const userId = await zalozKontoNawykow(page, info.project.name);
+    const ukryte = async () => (await adminClient().from("exercises").select("hidden").eq("user_id", userId).eq("name", "Spacer farmera").single()).data?.hidden;
+
+    await page.goto("/sport/cwiczenia");
+    await page.getByRole("button", { name: "Nowe ćwiczenie" }).first().click();
+    const okno = page.getByRole("dialog", { name: "Nowe ćwiczenie" });
+    await okno.getByLabel("Nazwa").fill("Spacer farmera");
+    await okno.getByRole("button", { name: "Dodaj ćwiczenie" }).click();
+    await expect(okno.getByText("Wybierz partię mięśni.")).toBeVisible();
+    await okno.getByRole("radio", { name: "Plecy" }).click();
+    await okno.getByRole("button", { name: "Dodaj ćwiczenie" }).click();
+    await expect(okno).toBeHidden();
+
+    const wiersz = page.getByRole("row", { name: "Spacer farmera" });
+    await expect(wiersz).toBeVisible();
+
+    // Ćwiczenie z szablonu da się tylko ukryć
+    const { data: cwiczenie } = await adminClient().from("exercises").select("id").eq("user_id", userId).eq("name", "Spacer farmera").single();
+    const { data: szablon } = await adminClient().from("workout_templates").insert({ user_id: userId, name: "Chwyt" }).select("id").single();
+    const { error } = await adminClient().from("workout_template_items").insert({ user_id: userId, template_id: szablon!.id, exercise_id: cwiczenie!.id, position: 0, sets_count: 3 });
+    expect(error).toBeNull();
+    await page.reload();
+    await wiersz.getByRole("button", { name: "Opcje: Spacer farmera" }).click();
+    await expect(page.getByRole("menuitem", { name: "Usuń" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: /^Ukryj z wyboru/ }).click();
+    await expect.poll(ukryte).toBe(true);
+    await expect(wiersz).toBeHidden();
+
+    await page.getByRole("tab", { name: /^Ukryte/ }).click();
+    await page.getByRole("button", { name: "Przywróć: Spacer farmera" }).click();
+    await expect.poll(ukryte).toBe(false);
+  });
+
+  test("„Utwórz szablon” w oknie planu wraca do tego samego dnia i godzin", async ({ page }, info) => {
+    test.slow();
+    const userId = await zalozKontoNawykow(page, info.project.name);
+    await page.goto("/sport");
+    await page.getByTestId("web-sport").getByRole("button", { name: "Dodaj trening" }).click();
+    await page.getByRole("menuitem", { name: /^Zaplanuj trening/ }).click();
+    const plan = page.getByRole("dialog", { name: "Zaplanuj trening" });
+    await plan.getByRole("radio", { name: "Jutro" }).click();
+    await plan.getByRole("textbox", { name: "Od", exact: true }).fill("06:15");
+    await plan.getByRole("button", { name: "45 min" }).click();
+    await plan.getByRole("link", { name: /^Utwórz szablon/ }).click();
+
+    await expect(page).toHaveURL(/\/sport\/szablony\/nowy/);
+    await page.getByRole("textbox", { name: /^Nazwa/ }).first().fill("Poranny");
+    await page.getByRole("button", { name: /Podciąganie/ }).first().click();
+    await page.getByRole("button", { name: "Zapisz szablon" }).click();
+
+    await expect(page).toHaveURL(/\/sport(\?|$)/);
+    await expect(plan).toBeVisible();
+    await expect(plan.getByRole("radio", { name: /^Poranny/ })).toBeChecked();
+    await expect(plan.getByRole("textbox", { name: "Od", exact: true })).toHaveValue("06:15");
+    await expect(plan.getByRole("textbox", { name: "Do", exact: true })).toHaveValue("07:00");
+    await plan.getByRole("button", { name: "Zaplanuj", exact: true }).click();
+    await expect(plan).toBeHidden();
+    const { data } = await adminClient().from("sport_sessions").select("title, start_local, end_local").eq("user_id", userId);
+    const jutro = przesunDate(dzisWarszawa(), 1);
+    expect(data).toEqual([{ title: "Poranny", start_local: `${jutro}T06:15:00`, end_local: `${jutro}T07:00:00` }]);
+  });
+});
