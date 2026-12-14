@@ -10,6 +10,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import { addDays } from "@/features/calendar/view-range";
+import { isFutureDay } from "@/features/today/away-clock";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -144,7 +145,7 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
   const dane = parsed.data;
   const profil = await profileFor(supabase, user.id);
   if (!profil) return { ok: false, message: BLAD_ZAPISU };
-  if (dane.durationS !== null && dane.date > todayIso(profil.timezone)) return { ok: false, message: BLAD_PRZYSZLOSCI, field: "date" };
+  if (dane.durationS !== null && (await isFutureDay(supabase, user.id, dane.date, profil.timezone))) return { ok: false, message: BLAD_PRZYSZLOSCI, field: "date" };
 
   // Bieg z czasem jest wykonany (sesja completed = true, żeby listy „wykonanych” nie musiały czytać runs)
   const wykonany = dane.durationS !== null;
@@ -345,8 +346,9 @@ async function zmienTrening(
     const { error: bladPominiecia } = await supabase
       .from("template_skips")
       .upsert(
-        { template_id: sesja.template_id, user_id: userId, date: sesja.template_date },
-        { onConflict: "template_id,date", ignoreDuplicates: true },
+        // trip_id null: dzień pominięty przez wyjazd staje się decyzją użytkownika i nie wraca po usunięciu wyjazdu
+        { template_id: sesja.template_id, user_id: userId, date: sesja.template_date, trip_id: null },
+        { onConflict: "template_id,date" },
       );
     nieudane = Boolean(bladPominiecia);
   }

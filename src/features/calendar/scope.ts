@@ -26,7 +26,7 @@ export type BlockPatch = {
 };
 
 export type ScopePlan =
-  | { kind: "upsertException"; row: ExceptionRow }
+  | { kind: "upsertException"; row: Omit<ExceptionRow, "trip_id"> }
   | { kind: "updateBlock"; patch: BlockPatch }
   | { kind: "deleteBlock" }
   // patch ma nazwy kluczy jak w SQL split_block_series (snake_case, start_time 'HH:MM')

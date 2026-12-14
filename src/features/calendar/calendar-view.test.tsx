@@ -29,10 +29,12 @@ const {
   setHabitCheck,
   setHabitProgress,
   toggleTask,
+  setPointCalendar,
 } = vi.hoisted(() => ({
   setHabitCheck: vi.fn(),
   setHabitProgress: vi.fn(),
   toggleTask: vi.fn(),
+  setPointCalendar: vi.fn(),
   loadMoveBusy: vi.fn(),
   setBlockStatus: vi.fn(),
   moveOccurrence: vi.fn(),
@@ -58,6 +60,10 @@ vi.mock("./settings-actions", () => ({ saveCalendarSettings }));
 vi.mock("./actions", () => ({ createBlock, changeOccurrence, loadMoveBusy }));
 vi.mock("@/features/habits/actions", () => ({ setHabitCheck, setHabitProgress }));
 vi.mock("@/features/pages/actions", () => ({ updateField }));
+vi.mock("@/features/travel/actions", () => ({
+  movePoint: vi.fn(), restoreSkipped: vi.fn(), setBookingCalendar: vi.fn(), setPointCalendar, undoTrip: vi.fn(), addItem: vi.fn(), addTripExpense: vi.fn(), deleteBooking: vi.fn(), deletePoint: vi.fn(), deleteTripExpense: vi.fn(),
+  markPackingSeen: vi.fn(), payBooking: vi.fn(), refundBooking: vi.fn(), saveBooking: vi.fn(), savePoint: vi.fn(), toggleItem: vi.fn(), uncheckItems: vi.fn(), updateTrip: vi.fn(),
+}));
 vi.mock("@/features/today/status-actions", () => ({ setBlockStatus, moveOccurrence, restoreOccurrence }));
 vi.mock("@/features/tasks/actions", () => ({
   addTask: vi.fn(),
@@ -72,6 +78,7 @@ import { CalendarView } from "./calendar-view";
 import type { Habit } from "@/features/habits/model";
 import type { CalendarData, RenewalsData, TermItem } from "./load-calendar";
 import { planZSzablonu, trening } from "./fixtures";
+import { lizbona } from "@/features/travel/test-data";
 
 function blok(id: string, title: string, categoryId: string) {
   return {
@@ -126,6 +133,18 @@ function dane(): CalendarData {
   };
 }
 
+it("po „Usuń z Kalendarza” fokus wraca na pasek wyjazdu, a odmowa pokazuje komunikat serwera", async () => {
+  setPointCalendar.mockResolvedValue({ ok: false, message: "Tego punktu już nie ma." });
+  const data: CalendarData = { ...dane(), trips: { context: { timezone: "Europe/Warsaw", currency: "zł", clock: "24" }, trips: [lizbona()], skips: {} } };
+  render(<CalendarView view="tydzien" date="2027-02-12" today="2026-11-17" nowMinutes={600} data={data} />);
+  screen.getByRole("button", { name: /^Zameldowanie/ }).focus();
+  await userEvent.keyboard("{Enter}");
+  within(await screen.findByRole("dialog")).getByRole("button", { name: "Usuń z Kalendarza" }).focus();
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Wyjazd Lizbona/ })).toHaveFocus());
+  await waitFor(() => expect(toastError).toHaveBeenCalledWith("Tego punktu już nie ma."));
+});
+
 function wyrenderuj(data = dane()) {
   return render(
     <CalendarView
@@ -177,7 +196,7 @@ describe("CalendarView: nawyki w blokach", () => {
     setHabitCheck.mockResolvedValue({ ok: true });
     const d = daneZNawykiem();
     // Wtorkowe wystąpienie leży w poniedziałek, a poniedziałkowe jest usunięte
-    const wyjatek = { user_id: "u1", block_id: "b1", new_duration_min: null, new_title: null, new_start_local: null };
+    const wyjatek = { user_id: "u1", block_id: "b1", new_duration_min: null, new_title: null, new_start_local: null, trip_id: null };
     d.exceptions = [
       { ...wyjatek, occurrence_date: "2026-11-16", kind: "cancelled" },
       { ...wyjatek, occurrence_date: "2026-11-17", kind: "modified", new_start_local: "2026-11-16T09:00:00" },
@@ -717,18 +736,14 @@ describe("CalendarView — przeciąganie", () => {
   });
 
   it("błąd akcji cofa blok na stare miejsce i pokazuje toast", async () => {
-    changeOccurrence.mockResolvedValue({ ok: false, message: "x" });
+    changeOccurrence.mockResolvedValue({ ok: false, message: "Blok już nie istnieje." });
     wyrenderuj();
     przeciagnij(
       screen.getByRole("button", { name: /^Algebra/ }),
       { x: X_SRODA, y: 394 },
       { x: X_SRODA, y: 394 + 48 },
     );
-    await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(
-        "Nie udało się zapisać. Spróbuj ponownie.",
-      ),
-    );
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Blok już nie istnieje."));
     expect(screen.getByTestId("blok-b1:2026-11-18").style.top).toBe("384px");
   });
 

@@ -75,6 +75,7 @@ export type Database = {
           new_start_local: string | null;
           new_title: string | null;
           occurrence_date: string;
+          trip_id: string | null;
           user_id: string;
         };
         Insert: {
@@ -84,6 +85,7 @@ export type Database = {
           new_start_local?: string | null;
           new_title?: string | null;
           occurrence_date: string;
+          trip_id?: string | null;
           user_id: string;
         };
         Update: {
@@ -93,6 +95,7 @@ export type Database = {
           new_start_local?: string | null;
           new_title?: string | null;
           occurrence_date?: string;
+          trip_id?: string | null;
           user_id?: string;
         };
         Relationships: [
@@ -102,6 +105,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "blocks";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "block_exceptions_trip_id_user_id_fkey";
+            columns: ["trip_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "trips";
+            referencedColumns: ["id", "user_id"];
           },
         ];
       };
@@ -1296,6 +1306,7 @@ export type Database = {
         Row: {
           account_id: string;
           amount: number;
+          booking_id: string | null;
           category_id: string | null;
           created_at: string;
           date: string;
@@ -1306,14 +1317,17 @@ export type Database = {
           import_key: string | null;
           income_other: boolean;
           kind: string;
+          outside: boolean;
           renewal_date: string | null;
           subscription_row_id: string | null;
           to_account_id: string | null;
+          trip_id: string | null;
           user_id: string;
         };
         Insert: {
           account_id: string;
           amount: number;
+          booking_id?: string | null;
           category_id?: string | null;
           created_at?: string;
           date: string;
@@ -1324,14 +1338,17 @@ export type Database = {
           import_key?: string | null;
           income_other?: boolean;
           kind: string;
+          outside?: boolean;
           renewal_date?: string | null;
           subscription_row_id?: string | null;
           to_account_id?: string | null;
+          trip_id?: string | null;
           user_id?: string;
         };
         Update: {
           account_id?: string;
           amount?: number;
+          booking_id?: string | null;
           category_id?: string | null;
           created_at?: string;
           date?: string;
@@ -1342,9 +1359,11 @@ export type Database = {
           import_key?: string | null;
           income_other?: boolean;
           kind?: string;
+          outside?: boolean;
           renewal_date?: string | null;
           subscription_row_id?: string | null;
           to_account_id?: string | null;
+          trip_id?: string | null;
           user_id?: string;
         };
         Relationships: [
@@ -1353,6 +1372,13 @@ export type Database = {
             columns: ["account_id", "user_id"];
             isOneToOne: false;
             referencedRelation: "money_accounts";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "money_transactions_booking_id_user_id_fkey";
+            columns: ["booking_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "trip_bookings";
             referencedColumns: ["id", "user_id"];
           },
           {
@@ -1374,6 +1400,13 @@ export type Database = {
             columns: ["to_account_id", "user_id"];
             isOneToOne: false;
             referencedRelation: "money_accounts";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "money_transactions_trip_id_user_id_fkey";
+            columns: ["trip_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "trips";
             referencedColumns: ["id", "user_id"];
           },
         ];
@@ -2327,16 +2360,19 @@ export type Database = {
         Row: {
           date: string;
           template_id: string;
+          trip_id: string | null;
           user_id: string;
         };
         Insert: {
           date: string;
           template_id: string;
+          trip_id?: string | null;
           user_id: string;
         };
         Update: {
           date?: string;
           template_id?: string;
+          trip_id?: string | null;
           user_id?: string;
         };
         Relationships: [
@@ -2346,6 +2382,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "workout_templates";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "template_skips_trip_id_user_id_fkey";
+            columns: ["trip_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "trips";
+            referencedColumns: ["id", "user_id"];
           },
         ];
       };
@@ -2520,6 +2563,275 @@ export type Database = {
         };
         Relationships: [];
       };
+      trips: {
+        Row: {
+          budget: number;
+          color: string;
+          country: string;
+          created_at: string;
+          deleted_at: string | null;
+          end_date: string;
+          id: string;
+          in_calendar: boolean;
+          in_money: boolean;
+          keep: string[];
+          lat: number | null;
+          lon: number | null;
+          packing_seen: boolean;
+          people: number;
+          restored: string[];
+          route: string;
+          start_date: string;
+          stay: string;
+          stay_address: string;
+          stay_lat: number | null;
+          stay_lon: number | null;
+          template: string | null;
+          title: string;
+          tz: string | null;
+          user_id: string;
+        };
+        Insert: {
+          budget: number;
+          color?: string;
+          country?: string;
+          created_at?: string;
+          deleted_at?: string | null;
+          end_date: string;
+          id?: string;
+          in_calendar?: boolean;
+          in_money?: boolean;
+          keep?: string[];
+          lat?: number | null;
+          lon?: number | null;
+          packing_seen?: boolean;
+          people?: number;
+          restored?: string[];
+          route?: string;
+          start_date: string;
+          stay?: string;
+          stay_address?: string;
+          stay_lat?: number | null;
+          stay_lon?: number | null;
+          template?: string | null;
+          title: string;
+          tz?: string | null;
+          user_id?: string;
+        };
+        Update: {
+          budget?: number;
+          color?: string;
+          country?: string;
+          created_at?: string;
+          deleted_at?: string | null;
+          end_date?: string;
+          id?: string;
+          in_calendar?: boolean;
+          in_money?: boolean;
+          keep?: string[];
+          lat?: number | null;
+          lon?: number | null;
+          packing_seen?: boolean;
+          people?: number;
+          restored?: string[];
+          route?: string;
+          start_date?: string;
+          stay?: string;
+          stay_address?: string;
+          stay_lat?: number | null;
+          stay_lon?: number | null;
+          template?: string | null;
+          title?: string;
+          tz?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+
+        ];
+      };
+      trip_points: {
+        Row: {
+          address: string;
+          at_stay: boolean;
+          cost: number;
+          created_at: string;
+          day: number;
+          deleted_at: string | null;
+          end_min: number | null;
+          id: string;
+          in_calendar: boolean;
+          kind: string;
+          lat: number | null;
+          lon: number | null;
+          place: string;
+          start_min: number | null;
+          title: string;
+          trip_id: string;
+          user_id: string;
+        };
+        Insert: {
+          address?: string;
+          at_stay?: boolean;
+          cost?: number;
+          created_at?: string;
+          day: number;
+          deleted_at?: string | null;
+          end_min?: number | null;
+          id?: string;
+          in_calendar?: boolean;
+          kind?: string;
+          lat?: number | null;
+          lon?: number | null;
+          place?: string;
+          start_min?: number | null;
+          title: string;
+          trip_id: string;
+          user_id?: string;
+        };
+        Update: {
+          address?: string;
+          at_stay?: boolean;
+          cost?: number;
+          created_at?: string;
+          day?: number;
+          deleted_at?: string | null;
+          end_min?: number | null;
+          id?: string;
+          in_calendar?: boolean;
+          kind?: string;
+          lat?: number | null;
+          lon?: number | null;
+          place?: string;
+          start_min?: number | null;
+          title?: string;
+          trip_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "trip_points_trip_id_user_id_fkey";
+            columns: ["trip_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "trips";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      trip_bookings: {
+        Row: {
+          code: string;
+          created_at: string;
+          date: string | null;
+          date2: string | null;
+          deleted_at: string | null;
+          details: string;
+          due_date: string | null;
+          end2: number | null;
+          end_min: number | null;
+          id: string;
+          in_calendar: boolean;
+          kind: string;
+          per: string;
+          price: number;
+          start2: number | null;
+          start_min: number | null;
+          title: string;
+          trip_id: string;
+          user_id: string;
+        };
+        Insert: {
+          code?: string;
+          created_at?: string;
+          date?: string | null;
+          date2?: string | null;
+          deleted_at?: string | null;
+          details?: string;
+          due_date?: string | null;
+          end2?: number | null;
+          end_min?: number | null;
+          id?: string;
+          in_calendar?: boolean;
+          kind: string;
+          per?: string;
+          price?: number;
+          start2?: number | null;
+          start_min?: number | null;
+          title: string;
+          trip_id: string;
+          user_id?: string;
+        };
+        Update: {
+          code?: string;
+          created_at?: string;
+          date?: string | null;
+          date2?: string | null;
+          deleted_at?: string | null;
+          details?: string;
+          due_date?: string | null;
+          end2?: number | null;
+          end_min?: number | null;
+          id?: string;
+          in_calendar?: boolean;
+          kind?: string;
+          per?: string;
+          price?: number;
+          start2?: number | null;
+          start_min?: number | null;
+          title?: string;
+          trip_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "trip_bookings_trip_id_user_id_fkey";
+            columns: ["trip_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "trips";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      trip_items: {
+        Row: {
+          done: boolean;
+          from_template: boolean;
+          grp: string;
+          id: string;
+          position: number;
+          title: string;
+          trip_id: string;
+          user_id: string;
+        };
+        Insert: {
+          done?: boolean;
+          from_template?: boolean;
+          grp: string;
+          id?: string;
+          position?: number;
+          title: string;
+          trip_id: string;
+          user_id?: string;
+        };
+        Update: {
+          done?: boolean;
+          from_template?: boolean;
+          grp?: string;
+          id?: string;
+          position?: number;
+          title?: string;
+          trip_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "trip_items_trip_id_user_id_fkey";
+            columns: ["trip_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "trips";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -2567,6 +2879,10 @@ export type Database = {
       };
       complete_onboarding: {
         Args: { p_categories: Json };
+        Returns: undefined;
+      };
+      copy_restored: {
+        Args: { p_from: string; p_new: string; p_old: string };
         Returns: undefined;
       };
       count_secrets: {
@@ -2888,6 +3204,46 @@ export type Database = {
       };
       undo_project: {
         Args: { p_undo: Json };
+        Returns: undefined;
+      };
+      create_trip: {
+        Args: { p: Json };
+        Returns: Json;
+      };
+      undo_create_trip: {
+        Args: { p_undo: Json };
+        Returns: undefined;
+      };
+      update_trip: {
+        Args: { p: Json; p_id: string; p_items: Json | null };
+        Returns: undefined;
+      };
+      delete_trip: {
+        Args: { p_id: string; p_payments: string | null };
+        Returns: undefined;
+      };
+      restore_trip: {
+        Args: { p_id: string };
+        Returns: undefined;
+      };
+      trip_snapshot: {
+        Args: { p_id: string };
+        Returns: Json | null;
+      };
+      trip_restore: {
+        Args: { p_snapshot: Json };
+        Returns: undefined;
+      };
+      save_trip_booking: {
+        Args: { p: Json };
+        Returns: string;
+      };
+      delete_trip_booking: {
+        Args: { p_id: string; p_keep: boolean };
+        Returns: undefined;
+      };
+      sync_trip_skips: {
+        Args: Record<PropertyKey, never>;
         Returns: undefined;
       };
       verify_my_password: {

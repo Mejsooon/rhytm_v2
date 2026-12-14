@@ -28,7 +28,7 @@ describe("monthReadouts", () => {
     expect(JSON.stringify(r)).not.toContain("NaN");
   });
 
-  it("znaczek tylko gdy więcej niż w poprzednim miesiącu", () => {
+  it("znaczek: więcej albo tyle samo co w poprzednim miesiącu", () => {
     const items = [
       wpis({ key: "a", date: "2026-11-03", distanceKm: 8 }),
       wpis({ key: "b", date: "2026-11-05", distanceKm: 8 }),
@@ -37,9 +37,9 @@ describe("monthReadouts", () => {
     ];
     const r = monthReadouts(items, { ...dane(), setsHistory: [] }, ZEGAR);
     expect(r[0]).toMatchObject({ v: "16,0", u: "km", sub: "październik: 10,0 km", tri: { dir: "up", h: "+6,0 km więcej niż w październiku" } });
-    // listopad: 2 treningi, październik: 2 — bez znaczka
+    // listopad: 2 treningi, październik: 2
     expect(r[2]).toMatchObject({ v: "2", sub: "niezrobione: 0" });
-    expect(r[2].tri).toBeUndefined();
+    expect(r[2].tri).toMatchObject({ dir: "eq", h: "Tyle samo co w październiku" });
   });
 });
 
@@ -101,9 +101,10 @@ describe("monthReadouts: granice", () => {
     expect(r[0]).toMatchObject({ k: "Bieg w styczniu", sub: "grudzień: 10,0 km", tri: { h: "+2,0 km więcej niż w grudniu" } });
   });
 
-  it("różnica poniżej 0,05 km nie daje znaczka", () => {
+  it("różnica poniżej 0,05 km to „=”, a spadek nie ma znaczka", () => {
     const items = [wpis({ key: "a", date: "2026-11-05", distanceKm: 10.02 }), wpis({ key: "b", date: "2026-10-20", distanceKm: 10 })];
-    expect(monthReadouts(items, { ...dane(), setsHistory: [] }, ZEGAR)[0].tri).toBeUndefined();
+    expect(monthReadouts(items, { ...dane(), setsHistory: [] }, ZEGAR)[0].tri?.dir).toBe("eq");
+    expect(monthReadouts([{ ...items[0], distanceKm: 9 }, items[1]], { ...dane(), setsHistory: [] }, ZEGAR)[0].tri).toBeUndefined();
   });
 });
 

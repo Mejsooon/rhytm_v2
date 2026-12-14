@@ -189,7 +189,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
   // Odczyt: bez poprzedniego treningu Objętość nie ma znaczka
   const razem = objetosc(zrobione);
   const roznica = razem - objetoscPoprzedniego;
-  const procent = objetoscPoprzedniego > 0 ? Math.max(1, Math.round((Math.abs(roznica) / objetoscPoprzedniego) * 100)) : 0;
+  const procent = objetoscPoprzedniego > 0 ? Math.round((roznica / objetoscPoprzedniego) * 100) : 0;
   const kcal = session.kcal ?? metKcal(gymMet(session.difficulty), czasMin === null ? null : czasMin * 60, profile.weightKg);
   const odczyt: Readout[] = [
     {
@@ -207,8 +207,8 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       ...(poprzedni &&
         objetoscPoprzedniego > 0 && {
           tri: {
-            dir: roznica > 0 ? ("up" as const) : roznica < 0 ? ("dn" as const) : ("eq" as const),
-            h: roznica > 0 ? `+${procent}% więcej niż poprzedni ${nazwa}` : roznica < 0 ? `${procent}% mniej niż poprzedni ${nazwa}` : `Tyle samo co poprzedni ${nazwa}`,
+            dir: procent > 0 ? ("up" as const) : procent < 0 ? ("dn" as const) : ("eq" as const),
+            h: procent > 0 ? `+${procent}% więcej niż poprzedni ${nazwa}` : procent < 0 ? `${-procent}% mniej niż poprzedni ${nazwa}` : `Tyle samo co poprzedni ${nazwa}`,
             d: `Poprzedni ${nazwa}: ${formatVolume(objetoscPoprzedniego)} kg, ten trening: ${formatVolume(razem)} kg.`,
           },
         }),

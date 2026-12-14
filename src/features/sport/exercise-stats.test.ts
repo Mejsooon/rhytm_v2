@@ -117,6 +117,13 @@ describe("zakres, rodzaje i odczyt", () => {
     expect(r[3]).toMatchObject({ v: "+12,5", u: "kg", sub: "najcięższa seria: 60 → 72,5 kg" });
   });
 
+  it("różnica, która zaokrągla się do zera, to „=”", () => {
+    // 10 000 → 10 040 kg to 0,4%, 10 000 → 10 060 kg to 1%
+    const objetosc = (kg: number) => exerciseReadouts(exerciseSessions([dzien("a", "2026-11-05", [[100, 100]]), dzien("b", "2026-11-12", [[kg, 100]])], "e", "wr", null), "wr", "wr")[2].tri;
+    expect(objetosc(100.4)).toMatchObject({ dir: "eq", h: "Tyle samo co 05.11" });
+    expect(objetosc(100.6)).toMatchObject({ dir: "up", h: "+1% więcej niż 05.11" });
+  });
+
   it("jeden trening: bez znaczków i bez postępu", () => {
     const r = exerciseReadouts(sesje.slice(0, 1), "wr", "wr");
     expect(r.map((x) => x.k)).toEqual(["Szac. 1RM", "Najlepsza seria", "Objętość ostatnio"]);

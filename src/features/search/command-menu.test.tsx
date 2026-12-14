@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: ()
 import { CommandMenu } from "./command-menu";
 import { openSearch } from "./open-search";
 
-const AKCJE = ["Dodaj blok", "Zapisz bieg", "Zapisz trening na siłowni", "Zapisz sen", "Dodaj posiłek", "Szybkie dodawanie", "Nowy nawyk", "Dodaj moduł"];
+const AKCJE = ["Dodaj blok", "Zapisz bieg", "Zapisz trening na siłowni", "Zapisz sen", "Dodaj posiłek", "Nowy wyjazd", "Szybkie dodawanie", "Nowy nawyk", "Dodaj moduł"];
 const pole = () => screen.getByRole("combobox", { name: /Szukaj/ });
 const opcje = () => screen.queryAllByRole("option").map((o) => o.textContent ?? "");
 const zakres = (nazwa: string) =>
@@ -104,6 +104,22 @@ describe("CommandMenu", () => {
     await act(async () => {});
     fireEvent.click(screen.getByRole("option", { name: /Dodaj posiłek/ }));
     expect(push).toHaveBeenCalledWith("/odzywianie?dodaj=1");
+  });
+
+  it("zakres Podróże: rezerwacja po kodzie otwiera wyjazd, a „Nowy wyjazd” okno na liście", async () => {
+    searchAll.mockResolvedValue({ ok: true, groups: [{ title: "Podróże", items: [{ title: "Lot", meta: "rezerwacja · Lizbona · QX7R2M", href: "/podroze/w1" }] }] });
+    await otworz();
+    fireEvent.change(pole(), { target: { value: "qx7" } });
+    await czekaj();
+    fireEvent.click(zakres("Podróże"));
+    expect(opcje()).toHaveLength(1);
+    fireEvent.keyDown(pole(), { key: "Enter" });
+    expect(push).toHaveBeenCalledWith("/podroze/w1");
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("option", { name: /Nowy wyjazd/ }));
+    expect(push).toHaveBeenCalledWith("/podroze?nowy=1");
   });
 
   it("fraza 2+ znaków woła searchAll, akcje filtrowane frazą zostają", async () => {

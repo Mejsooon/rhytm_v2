@@ -167,6 +167,10 @@ describe("GET /api/eksport", () => {
       "food_recipe_items",
       "food_entries",
       "food_shopping",
+      "trips",
+      "trip_points",
+      "trip_bookings",
+      "trip_items",
       "vaults",
       "push_subscriptions",
     ]);

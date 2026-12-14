@@ -17,12 +17,14 @@ import {
   type SportItem,
 } from "@/features/sport/model";
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
+import { rangeText, type TripEvent } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { CategoryRow, RenewalItem, TermItem } from "./load-calendar";
 import { monthSummary } from "./month-summary";
 import { DNI_PELNE, MIESIACE_DOP } from "./pl";
 import type { Occurrence } from "./occurrences";
 import { odcien } from "./time-grid";
+import { KOLOR_WYJAZDU, type SkippedItem, type TripBlock } from "./trip-model";
 import { isoWeekNumber, weekdayOf } from "./view-range";
 
 const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
@@ -61,6 +63,11 @@ export function MonthGrid({
   openSportKey = null,
   onSportClick,
   weekNumbers = false,
+  tripBars = [],
+  tripBlocks = [],
+  tripDues = [],
+  skipped = [],
+  onTripClick,
 }: {
   // 42 dni siatki (6 tygodni), od pierwszego dnia tygodnia
   days: IsoDate[];
@@ -95,11 +102,19 @@ export function MonthGrid({
   // Klik w trening otwiera jego dymek (rodzic); bez tego wpis jest zwykłym linkiem na /sport
   openSportKey?: string | null;
   onSportClick?: (item: SportItem, e: React.MouseEvent) => void;
+  // Wyjazdy: pasek jako znacznik w każdym dniu, „Zapłać”, wpisy z godziną i odsłonięte pominięte zajęcia.
+  // To linki do tygodnia; klik (bez Ctrl) dodatkowo otworzy tam dymek wpisu.
+  tripBars?: TripEvent[];
+  tripBlocks?: TripBlock[];
+  tripDues?: TripEvent[];
+  skipped?: SkippedItem[];
+  onTripClick?: (key: string) => void;
 }) {
   // Bloki i treningi pogrupowane po dniu, godzina rosnąco; odnowienia osobno (zawsze na górze)
   type Wpis =
     | { typ: "blok"; o: Occurrence; startMin: number }
-    | { typ: "sport"; i: SportItem; startMin: number };
+    | { typ: "sport"; i: SportItem; startMin: number }
+    | { typ: "wyjazd"; w: TripBlock | SkippedItem; startMin: number };
   const poDniach = new Map<IsoDate, Wpis[]>();
   for (const o of occurrences) {
     const lista = poDniach.get(o.date) ?? [];
@@ -111,6 +126,18 @@ export function MonthGrid({
     lista.push({ typ: "sport", i, startMin: i.startMin });
     poDniach.set(i.date, lista);
   }
+  for (const w of [...tripBlocks, ...skipped]) {
+    const lista = poDniach.get(w.date) ?? [];
+    lista.push({ typ: "wyjazd", w, startMin: w.startMin });
+    poDniach.set(w.date, lista);
+  }
+  const doTygodnia = (dzien: IsoDate, key: string) => ({
+    href: `/kalendarz?widok=tydzien&data=${dzien}`,
+    "data-trip-key": key,
+    onClick: (e: React.MouseEvent) => {
+      if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) onTripClick?.(key);
+    },
+  });
   for (const lista of poDniach.values()) {
     lista.sort((a, b) => a.startMin - b.startMin);
   }
@@ -147,7 +174,9 @@ export function MonthGrid({
             const odnowieniaDnia = renewals.filter((r) => r.date === dzien);
             // Do 3 wpisów; przy odnowieniu w tym dniu 2. Reszta trafia do „+N więcej”
             const terminyDnia = terms.filter((t) => t.date === dzien);
-            const ile = odnowieniaDnia.length || terminyDnia.length ? 2 : 3;
+            // Wyjazd i „Zapłać” stoją na górze dnia i liczą się do limitu jak odnowienia
+            const wyjazdyDnia = [...tripBars.filter((e) => e.date <= dzien && e.endDate >= dzien), ...tripDues.filter((e) => e.date === dzien)];
+            const ile = odnowieniaDnia.length || terminyDnia.length || wyjazdyDnia.length ? 2 : 3;
             const kiedy = `${String(d).padStart(2, "0")}.${String(m).padStart(2, "0")}`;
             const dataSlownie = `${d} ${MIESIACE_DOP[m - 1]}`;
             const podsumowanie = monthSummary(
@@ -217,6 +246,24 @@ export function MonthGrid({
                     {`${podsumowanie.done}/${podsumowanie.total}`}
                   </span>
                 )}
+                {wyjazdyDnia.map((e) => {
+                  const pasek = e.kind === "bar";
+                  const kolor = odcien(KOLOR_WYJAZDU);
+                  return (
+                    <Link
+                      key={e.key}
+                      {...doTygodnia(dzien, e.key)}
+                      title={e.title}
+                      aria-label={pasek ? `Wyjazd ${e.title}, ${dataSlownie}` : `${e.title}, ${dataSlownie}`}
+                      className="box-border flex h-[22px] w-full min-w-0 flex-none items-center rounded-[4px] px-2 text-xs font-medium no-underline outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      style={pasek ? { background: KOLOR_WYJAZDU, color: "#fff" } : { background: kolor.tlo, color: kolor.tekst }}
+                    >
+                      <span className="min-w-0 truncate">
+                        {!pasek ? `Zapłać ${e.rows[0].v}` : dzien === e.date || i === 0 ? `${e.title}, ${rangeText(e.date, e.endDate)}` : e.title}
+                      </span>
+                    </Link>
+                  );
+                })}
                 {terminyDnia.map((t) => {
                   const otwarte = openRenewalKey === t.key;
                   // Znacznik terminu jak w tygodniu: żółty, ikona flagi; odhaczony przekreślony
@@ -261,6 +308,27 @@ export function MonthGrid({
                   );
                 })}
                 {wpisy.slice(0, ile).map((wpis) => {
+                  if (wpis.typ === "wyjazd") {
+                    const w = wpis.w;
+                    const pominiety = "training" in w;
+                    const barwa = pominiety ? (w.color ?? KOLOR_BRAK) : KOLOR_WYJAZDU;
+                    const kolor = odcien(barwa);
+                    const start = formatClockTime(Math.floor(w.startMin / 60), w.startMin % 60, clock);
+                    return (
+                      <Link
+                        key={w.key}
+                        {...doTygodnia(dzien, w.key)}
+                        title={`${start} ${w.title}`}
+                        aria-label={`${w.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${pominiety ? godziny(w.startMin, w.durationMin) : w.time}, ${pominiety ? "Pominięty" : "Wyjazd"}`}
+                        className={`box-border flex h-[22px] w-full min-w-0 flex-none items-center gap-1.5 rounded-[4px] px-1.5 text-xs font-medium no-underline outline-none transition-shadow duration-150 hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring${pominiety ? " opacity-60" : ""}`}
+                        style={{ background: pominiety ? "#fff" : kolor.tlo, border: `1px ${pominiety ? "dashed" : "solid"} ${kolor.ramka}`, color: kolor.tekst }}
+                      >
+                        <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: barwa }} />
+                        <span className="flex-none font-mono text-[10.5px] font-normal tabular-nums opacity-75">{start}</span>
+                        <span className={`min-w-0 flex-1 truncate${pominiety ? " line-through" : ""}`}>{w.title}</span>
+                      </Link>
+                    );
+                  }
                   if (wpis.typ === "sport") {
                     const i = wpis.i;
                     const kolor = odcien(SPORT_COLOR);

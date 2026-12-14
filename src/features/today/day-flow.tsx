@@ -28,7 +28,7 @@ import type { HabitQty } from "@/features/habits/load-habits";
 import type { TaskRow } from "@/features/tasks/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import type { FlowRow, flowBar } from "./flow-model";
+import { TRIP_CATEGORY, type FlowRow, type flowBar } from "./flow-model";
 import { moveProposals, type Busy, type Proposal } from "./slots-model";
 import { suggestion, type TodayBlock } from "./status-model";
 import { PASTEL } from "./today-stats";
@@ -57,6 +57,8 @@ const LST: Record<FlowRow["state"], string> = {
   sleepPlan: "border-dashed",
   habit: "",
   habitDone: "",
+  trip: "border-dashed border-[#0e7490]",
+  tripPast: "border-[#0e7490] bg-[#0e7490] text-white",
 };
 
 // Kolor tekstu „co dalej” (.lg-m)
@@ -80,7 +82,10 @@ const SEG: Partial<Record<FlowRow["state"], string>> = {
   partial: "bg-[image:linear-gradient(90deg,transparent_50%,rgba(255,255,255,.55)_50%)]",
   running: "shadow-[inset_0_0_0_1px_rgba(0,0,0,.08)]",
   sleepPlan: "opacity-45",
+  trip: "opacity-45",
 };
+// Wiersze i segmenty, które można filtrować po kategorii
+const maKategorie = (r: { kind: FlowRow["kind"] }) => r.kind === "block" || r.kind === "trip";
 
 export function DayFlow({
   rows,
@@ -108,6 +113,7 @@ export function DayFlow({
   num = "02",
   banner = null,
   empty = false,
+  skipped = null,
   onAdd,
 }: {
   rows: FlowRow[];
@@ -142,6 +148,8 @@ export function DayFlow({
   banner?: ReactNode;
   // Nowe konto: zamiast tabeli stan pusty z „Dodaj blok”
   empty?: boolean;
+  // Stałe zajęcia pominięte dziś przez wyjazd i adres, pod którym się je zmienia
+  skipped?: { names: string; href: string } | null;
   onAdd: () => void;
 }) {
   // Rozwinięty blok: undefined = domyślnie trwający (jeśli ma zadania), null = żaden
@@ -152,7 +160,8 @@ export function DayFlow({
   // Po pierwszym użyciu filtra wiersze wracają bez opóźnienia wejścia (makieta: .cfi animation-delay 0)
   const [filtrowano, setFiltrowano] = useState(false);
   const kat = (id: string | null) => id ?? "";
-  const nazwaKategorii = (id: string | null) => categories.find((c) => c.id === id)?.name ?? "Bez kategorii";
+  const nazwaKategorii = (id: string | null) =>
+    id === TRIP_CATEGORY.id ? TRIP_CATEGORY.name : (categories.find((c) => c.id === id)?.name ?? "Bez kategorii");
   const ustawFiltr = (f: string | null) => {
     setFiltr(f);
     setFiltrowano(true);
@@ -175,6 +184,7 @@ export function DayFlow({
   }, [tyka, timezone]);
 
   const kolor = (categoryId: string | null) => {
+    if (categoryId === TRIP_CATEGORY.id) return TRIP_CATEGORY.pastel;
     const k = categories.find((c) => c.id === categoryId);
     return k ? (PASTEL[k.color.toLowerCase()] ?? "#c4c4cc") : "#c4c4cc";
   };
@@ -228,7 +238,7 @@ export function DayFlow({
             const klasa = cn(
               "absolute inset-y-0 origin-left animate-[rh-sgin_.7s_cubic-bezier(.16,1,.3,1)_both] rounded-[2px] transition-[left,width,opacity] duration-400",
               SEG[s.state],
-              filtr !== null && s.kind === "block" && kat(s.categoryId) !== filtr && "opacity-15!",
+              filtr !== null && maKategorie(s) && kat(s.categoryId) !== filtr && "opacity-15!",
             );
             const styl = {
               left: `${s.left}%`,
@@ -236,7 +246,7 @@ export function DayFlow({
               background: s.kind === "sleep" ? "#d9dfe9" : kolor(s.categoryId),
               animationDelay: `${200 + i * 60}ms`,
             };
-            if (s.kind !== "block") return <i key={s.key} aria-hidden="true" className={klasa} style={styl} />;
+            if (!maKategorie(s)) return <i key={s.key} aria-hidden="true" className={klasa} style={styl} />;
             const nazwa = nazwaKategorii(s.categoryId);
             const wlaczony = filtr === kat(s.categoryId);
             const opis =
@@ -317,7 +327,7 @@ export function DayFlow({
           const doPotwierdzenia = r.state === "pending";
           const przenies = b && (r.state === "planned" || r.state === "missed" || doPotwierdzenia || pyta);
           // Poza filtrem: wiersz zwija się do zera (height auto ↔ 0 dzięki interpolate-size) i wypada z fokusu
-          const ukryty = filtr !== null && (r.kind !== "block" || kat(r.categoryId) !== filtr);
+          const ukryty = filtr !== null && (!maKategorie(r) || kat(r.categoryId) !== filtr);
           return (
             <li
               key={r.key}
@@ -361,7 +371,7 @@ export function DayFlow({
                       LST[r.state],
                     )}
                   >
-                    {(r.state === "done" || r.state === "sleep") && <Check className="size-2.5" />}
+                    {(r.state === "done" || r.state === "sleep" || r.state === "tripPast") && <Check className="size-2.5" />}
                   </span>
                 )}
               </span>
@@ -587,6 +597,14 @@ export function DayFlow({
           );
         })}
       </ol>
+      )}
+      {skipped && (
+        <p className="m-0 flex justify-between gap-4 border-t border-black/[.07] px-6 py-3 text-[13px] text-[#71717a]">
+          <span>{`Pominięte na czas wyjazdu: ${skipped.names}`}</span>
+          <Link href={skipped.href} className="font-medium text-[#2f5239] no-underline hover:underline">
+            Zmień
+          </Link>
+        </p>
       )}
     </section>
   );

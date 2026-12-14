@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 import { loadToday } from "./load-today";
 
@@ -501,5 +501,28 @@ describe("loadToday", () => {
       habits: [{ error: { message: "boom" } }],
     });
     await expect(loadToday(supabase, "u1", TERAZ)).rejects.toThrow("boom");
+  });
+});
+
+describe("loadToday: wyjazd", () => {
+  const wyjazd = {
+    id: "w1", title: "Tokio", country: "Japonia", route: "WAW → NRT", lat: 35.7, lon: 139.7, tz: "Asia/Tokyo", start_date: "2026-11-18", end_date: "2026-11-25", people: 1, budget: 5000,
+    stay: "", stay_address: "", stay_lat: null, stay_lon: null, template: null, color: "#c2410c", in_calendar: true, in_money: true, keep: [], restored: [], packing_seen: false, created_at: "2026-11-01T10:00:00Z", deleted_at: null,
+  };
+
+  it("w trakcie liczy dzień, zegar i strefę ekranu u celu", async () => {
+    const { supabase } = klient({ profiles: [PROFIL], trips: [{ data: [wyjazd] }] });
+    // 22:30 w Warszawie to już 20.11, 06:30 w Tokio
+    const wynik = await loadToday(supabase, "u1", new Date("2026-11-19T21:30:00Z"));
+    expect(wynik).toMatchObject({ today: "2026-11-20", nowMin: 390, profile: { timezone: "Asia/Tokyo" }, trip: { shift: "+8 h" } });
+  });
+
+  it("błąd odczytu wyjazdu chowa tylko kartę", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { supabase } = klient({ profiles: [PROFIL], trips: [{ error: { message: "brak tabeli" } }] });
+    const wynik = await loadToday(supabase, "u1", TERAZ);
+    expect(wynik).toMatchObject({ trip: null, today: "2026-11-19", profile: { timezone: "Europe/Warsaw" } });
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 });

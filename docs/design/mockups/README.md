@@ -1,6 +1,6 @@
 # Makiety rhytm (wzorzec wyglądu)
 
-**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 142 ekrany na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
+**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 152 ekrany na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
 
 - Implementacja ma wyglądać i zachowywać się jak te ekrany: czytaj też skrypt na końcu pliku (klasa `Component`), nie tylko zrzut.
 - Pod każdą makietą na kanwie jest notatka „… — z czego się składa” (bloki shadcn / ReUI / Kibo / Magic UI). Notatki są tylko na kanwie (`project/canvas.json`).
@@ -20,7 +20,7 @@
 - **Projekty** (11): `CMProjects`, `CMProject`, `CMProjectsBoard`, `CMProjectsAdd`, `CMProjectList`, `CMProjectTask`, `CMProjectEdit`, `CMProjectsBlocks`, `CMProjectsFinish`, `CMProjectsKeep`, `CMProjectsAreas`
 - **Hasła** (6): `CMPasswords`, `CMVaultLocked`, `CMVaultSetup`, `CMVaultReset`, `CMPasswordAdd`, `CMPasswordCategories`
 - **Odżywianie** (10): `CMNutrition`, `CMNutritionPlan`, `CMNutritionRecipes`, `CMNutritionAdd`, `CMNutritionRecipe`, `CMNutritionRecipeAdd`, `CMNutritionProduct`, `CMNutritionPending`, `CMNutritionPlanNext`, `CMNutritionPlanCopied`
-- **Podróże** (6): `CMTravel`, `CMTrip`, `CMTravelAdd`, `CMTripBooking`, `CMTripPacking`, `CMTripEdit`
+- **Podróże** (12): `CMTravel`, `CMTravelAdd`, `CMTravelEmpty`, `CMTravelDelete`, `CMTrip`, `CMTripNew`, `CMTripEdit`, `CMTripBooking`, `CMTripDeposit`, `CMTripPoint`, `CMTripPlace`, `CMTripPacking`; ślady wyjazdu: `CMCalendarTrip`, `CMTodayTripSoon`, `CMTodayTripFly`, `CMTodayTrip`
 - **Strony** (7): `CMPage`, `CMPageCards`, `CMPageBoard`, `CMPageFilms`, `CMPageEmpty`, `CMPageNew`, `CMPageColumn`
 - **Ustawienia i Kosz** (9): `CMSettings`, `CMSettingsAccount`, `CMSettingsPlan`, `CMSettingsPlanPro`, `CMSettingsNotifications`, `CMSettingsCalendar`, `CMSettingsVault`, `CMTrash`, `CMTrashEmpty`
 - **Logowanie i Onboarding** (22): `CMOnboarding`, `CMOnboardingModules`, `CMOnboardingCalendar`, `CMOnboardingToday`, `CMOnboardingNotify`, `CMOnboardingDone`, `CMLoginBoard`, `CMLoginBoardError`, `CMLoginBoardLocked`, `CMRegisterBoard`, `CMRegisterCodeBoard`, `CMRegisterCodeExpiredBoard`, `CMForgotBoard`, `CMEmailConfirmedBoard`, `CMAccountDeletionBoard`, `CMLoginRunner`, `CMRegisterRunner`, `CMRegisterCodeRunner`, `CMRegisterCodeExpiredRunner`, `CMForgotRunner`, `CMEmailConfirmedRunner`, `CMAccountDeletionRunner`

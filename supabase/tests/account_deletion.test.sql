@@ -1,5 +1,5 @@
 begin;
-select plan(31);
+select plan(32);
 
 -- A: oznaczone 31 dni temu (do usunięcia), B: 29 dni temu (zostaje), C: bez daty, D: konto do testów wyzwalacza,
 -- E: 31 dni temu, ale z obcym kluczem bez kaskady (usunięcie się nie uda i nie może zablokować A).
@@ -46,6 +46,28 @@ values ('00000000-0000-0000-0000-0000000000a2', 'a2000000-0000-0000-0000-0000000
 insert into public.tasks (user_id, title, block_id, occurrence_date, due_date, project_task_id)
 values ('00000000-0000-0000-0000-0000000000a2', 'x', 'a2000000-0000-0000-0000-0000000000c2', '2026-12-01', '2026-12-01',
   'a2000000-0000-0000-0000-0000000001d2');
+
+-- Wyjazd A z lotem, zapłatą w Pieniądzach i pominiętą serią: klucze i wyzwalacze wyjazdu nie mogą zatrzymać kaskady
+insert into public.blocks (user_id, title, start_local, duration_min, timezone, recurrence)
+values ('00000000-0000-0000-0000-0000000000a2', 'Seria A', current_date + time '08:00', 60, 'Europe/Warsaw', '{"freq":"daily"}');
+insert into public.money_accounts (id, user_id, name, kind)
+values ('a2000000-0000-0000-0000-0000000002a2', '00000000-0000-0000-0000-0000000000a2', 'Karta', 'card');
+insert into public.money_categories (id, user_id, name, color, system_key)
+values ('a2000000-0000-0000-0000-0000000002b2', '00000000-0000-0000-0000-0000000000a2', 'Podróże', '#0e7490', 'trip');
+insert into public.trips (id, user_id, title, start_date, end_date, budget)
+values ('a2000000-0000-0000-0000-0000000002c2', '00000000-0000-0000-0000-0000000000a2', 'Lizbona', current_date + 5, current_date + 7, 3000);
+insert into public.trip_points (user_id, trip_id, day, title)
+values ('00000000-0000-0000-0000-0000000000a2', 'a2000000-0000-0000-0000-0000000002c2', 1, 'Belém');
+insert into public.trip_items (user_id, trip_id, grp, title)
+values ('00000000-0000-0000-0000-0000000000a2', 'a2000000-0000-0000-0000-0000000002c2', 'Dokumenty', 'Paszport');
+insert into public.trip_bookings (id, user_id, trip_id, kind, title, date)
+values ('a2000000-0000-0000-0000-0000000002d2', '00000000-0000-0000-0000-0000000000a2', 'a2000000-0000-0000-0000-0000000002c2', 'flight', 'Lot', current_date + 5);
+insert into public.money_transactions (user_id, kind, date, amount, category_id, account_id, trip_id, booking_id)
+select '00000000-0000-0000-0000-0000000000a2', 'expense', '2026-12-01', k.kwota, 'a2000000-0000-0000-0000-0000000002b2',
+  'a2000000-0000-0000-0000-0000000002a2', 'a2000000-0000-0000-0000-0000000002c2', 'a2000000-0000-0000-0000-0000000002d2'
+from unnest(array[100, -50]) as k (kwota);
+set constraints all immediate;
+set constraints all deferred;
 
 -- Systemowa strona Hasła A z blokiem, kolumną Sekret i wierszem (kaskada przez strażniki systemowe)
 select set_config('rhytm.system_write', 'on', true);
@@ -206,6 +228,18 @@ select is(
     union all select l.user_id from public.project_log as l
   ) as w where w.user_id = '00000000-0000-0000-0000-0000000000a2'),
   0::bigint, 'projekt A z obszarem, zadaniem, blokiem i dziennikiem usunięty');
+
+set constraints all immediate;
+select is(
+  (select count(*) from (
+    select t.user_id from public.trips as t
+    union all select p.user_id from public.trip_points as p
+    union all select b.user_id from public.trip_bookings as b
+    union all select i.user_id from public.trip_items as i
+    union all select m.user_id from public.money_transactions as m
+    union all select e.user_id from public.block_exceptions as e
+  ) as w where w.user_id = '00000000-0000-0000-0000-0000000000a2'),
+  0::bigint, 'wyjazd A z planem, rezerwacją, listą, zapłatami i pominięciami usunięty');
 
 select is((select count(*) from auth.users as u where u.id = '00000000-0000-0000-0000-0000000000b2'), 1::bigint,
   'konto B (29 dni) zostaje');

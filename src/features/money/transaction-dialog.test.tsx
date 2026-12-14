@@ -19,7 +19,7 @@ vi.mock("./actions", () => akcje);
 vi.mock("./subscription-actions", () => akcje);
 
 import type { MoneyData } from "./model";
-import { moneyData } from "./test-data";
+import { moneyData, tripMoneyData } from "./test-data";
 import { TransactionDialog } from "./transaction-dialog";
 
 beforeEach(() => {
@@ -74,6 +74,7 @@ describe("TransactionDialog", () => {
       incomeOther: false,
       accountId: "karta",
       toAccountId: null,
+      tripId: null,
     });
     await act(async () => odpowiedz({ ok: true, id: "nowa" }));
     expect(onSaved).toHaveBeenCalledWith("nowa");
@@ -139,7 +140,7 @@ describe("TransactionDialog", () => {
 
   it("Cofnij po edycji wysyła poprzednie wartości", async () => {
     const lidl = moneyData().txs.find((t) => t.description === "Lidl")!;
-    const before = { kind: "expense", amount: 14270, date: "2026-11-14", description: "Lidl", categoryId: "food", incomeOther: false, accountId: "karta", toAccountId: null };
+    const before = { kind: "expense", amount: 14270, date: "2026-11-14", description: "Lidl", categoryId: "food", incomeOther: false, accountId: "karta", toAccountId: null, tripId: null };
     akcje.updateTransaction.mockResolvedValue({ ok: true, before });
     const { user, onSaved } = otworz({ edit: lidl });
     await user.clear(kwota());
@@ -225,5 +226,55 @@ describe("TransactionDialog", () => {
     await user.click(screen.getByRole("button", { name: "Dodaj transakcję" }));
     expect(akcje.addTransaction).toHaveBeenLastCalledWith(expect.objectContaining({ date: "2026-10-31" }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("Podróże: wybór wyjazdu i podgląd jego budżetu zamiast limitu miesiąca", async () => {
+    const { user } = otworz({ data: tripMoneyData() });
+    expect(screen.queryByRole("radiogroup", { name: "Wyjazd" })).toBeNull();
+    await user.click(wybierz("Kategoria", "Podróże"));
+    const wyjazdy = within(screen.getByRole("radiogroup", { name: "Wyjazd" })).getAllByRole("radio");
+    expect(wyjazdy.map((w) => w.textContent)).toEqual(["Lizbona", "Tatry", "Gdańsk", "bez wyjazdu"]);
+    expect(wyjazdy[0]).toBeChecked();
+    await user.type(kwota(), "231");
+    const podglad = () => tekst(screen.getByRole("group", { name: "Budżet po zapisie" }));
+    expect(podglad()).toBe("Budżet wyjazdu: Lizbona2 000 zł / 3 000 złW budżecie wyjazdu zostanie 1 000,00 zł. Bez wpływu na limity miesiąca.");
+    await user.click(wyjazdy[2]);
+    expect(podglad()).toContain("Ponad budżet wyjazdu o 191,00 zł.");
+    await user.type(opis(), "Obiad{Enter}");
+    expect(akcje.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "trip", tripId: "gdn" }));
+  });
+
+  it("„bez wyjazdu” zapisuje Podróże bez podglądu", async () => {
+    const { user } = otworz({ data: tripMoneyData(), categoryId: "trip" });
+    await user.click(wybierz("Wyjazd", "bez wyjazdu"));
+    expect(screen.queryByRole("group", { name: "Budżet po zapisie" })).toBeNull();
+    await user.type(kwota(), "10");
+    await user.type(opis(), "Mapa{Enter}");
+    expect(akcje.addTransaction).toHaveBeenLastCalledWith(expect.objectContaining({ categoryId: "trip", tripId: null }));
+  });
+
+  it("wyjazd sprzed ponad roku widać tylko przy wpisie, który go ma", () => {
+    const dane = tripMoneyData();
+    const trips = [{ ...dane.trips[0], id: "stary", title: "Rzym", start: "2025-05-01", end: "2025-05-04" }, ...dane.trips];
+    const sim = dane.txs.find((t) => t.description === "Karta SIM")!;
+    const { unmount } = render(<TransactionDialog data={{ ...dane, trips }} edit={sim} onClose={vi.fn()} onSaved={vi.fn()} />);
+    expect(screen.queryByRole("radio", { name: "Rzym" })).toBeNull();
+    unmount();
+    otworz({ data: { ...dane, trips }, edit: { ...sim, tripId: "stary" } });
+    expect(wybierz("Wyjazd", "Rzym")).toBeChecked();
+  });
+
+  it("edycja zwrotu pokazuje kwotę bez minusa, a zapisuje z minusem", async () => {
+    const dane = tripMoneyData();
+    const zwrot = { ...dane.txs.find((t) => t.description === "Casa Alfama, zaliczka")!, amount: -10000 };
+    const { user } = otworz({ data: dane, edit: zwrot });
+    expect(kwota()).toHaveValue("100,00");
+    // Rodzaj, kategoria i wyjazd są stałe
+    expect(screen.queryByRole("radiogroup", { name: "Rodzaj" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Transport" })).toBeNull();
+    expect(within(screen.getByRole("radiogroup", { name: "Wyjazd" })).getAllByRole("radio")).toHaveLength(1);
+    await user.clear(kwota());
+    await user.type(kwota(), "150{Enter}");
+    expect(akcje.updateTransaction).toHaveBeenCalledWith(zwrot.id, expect.objectContaining({ kind: "expense", amount: -15000, categoryId: "trip", tripId: "lis" }));
   });
 });

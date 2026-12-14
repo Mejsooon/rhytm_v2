@@ -361,10 +361,11 @@ describe("deleteItems", () => {
   const INNA = "b1000000-0000-4000-8000-000000000002";
   const wystapienie = { templateId: SZABLON, date: "2026-11-20" };
 
-  it("najpierw pomija dni szablonów (podane i te z sesji), potem usuwa własne sesje", async () => {
+  it("najpierw pomija dni szablonów (podane i te z sesji, każdy raz, także pominięte przez wyjazd), potem usuwa własne sesje", async () => {
     tables.sport_sessions = fakeTable({
       data: [
         { template_id: SZABLON, template_date: "2026-11-19" },
+        { template_id: SZABLON, template_date: "2026-11-20" },
         { template_id: null, template_date: null },
       ],
     });
@@ -377,10 +378,10 @@ describe("deleteItems", () => {
     expect(tabela("template_skips").upsert.mock.invocationCallOrder[0]).toBeLessThan(t.delete.mock.invocationCallOrder[0]);
     expect(tabela("template_skips").upsert).toHaveBeenCalledWith(
       [
-        { template_id: SZABLON, user_id: "u1", date: "2026-11-20" },
-        { template_id: SZABLON, user_id: "u1", date: "2026-11-19" },
+        { template_id: SZABLON, user_id: "u1", date: "2026-11-20", trip_id: null },
+        { template_id: SZABLON, user_id: "u1", date: "2026-11-19", trip_id: null },
       ],
-      { onConflict: "template_id,date", ignoreDuplicates: true },
+      { onConflict: "template_id,date" },
     );
     expect(revalidatePath).toHaveBeenCalledWith("/dzis");
   });
@@ -412,7 +413,7 @@ describe("deleteItems", () => {
     const ids = Array.from({ length: 150 }, (_, n) => `b1000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
     expect(await deleteItems({ sessionIds: ids, occurrences: [] })).toMatchObject({ ok: false });
     expect(tabela("template_skips").upsert).toHaveBeenCalledWith(
-      ["2026-11-12", "2026-11-19"].map((date) => ({ template_id: SZABLON, user_id: "u1", date })),
+      ["2026-11-12", "2026-11-19"].map((date) => ({ template_id: SZABLON, user_id: "u1", trip_id: null, date })),
       expect.anything(),
     );
     expect(usuwanie.delete).toHaveBeenCalled();

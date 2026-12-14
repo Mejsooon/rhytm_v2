@@ -9,6 +9,7 @@ import type { z } from "zod";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
+import { awayClock } from "@/features/today/away-clock";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -91,10 +92,12 @@ export type SleepInput = {
 };
 
 // Dzisiejsza data w strefie profilu użytkownika; null przy błędzie zapytania
-// (akcja ma wtedy zwrócić błąd, a nie liczyć „dziś” w strefie serwera)
+// (akcja ma wtedy zwrócić błąd, a nie liczyć „dziś” w strefie serwera).
+// `date` z ekranu Dziś może być o dzień dalej, gdy w trakcie wyjazdu liczy on czas celu.
 async function todayFor(
   supabase: SupabaseClient<Database>,
   userId: string,
+  date?: IsoDate,
 ): Promise<IsoDate | null> {
   const { data, error } = await supabase
     .from("profiles")
@@ -102,7 +105,8 @@ async function todayFor(
     .eq("user_id", userId)
     .maybeSingle();
   if (error) return null;
-  return todayIso(safeTimezone(data?.timezone));
+  const dzis = todayIso(safeTimezone(data?.timezone));
+  return date && date > dzis ? ((await awayClock(supabase, userId))?.today ?? dzis) : dzis;
 }
 
 // Widoki, na które wpływa zmiana nawyku
@@ -670,7 +674,7 @@ export async function setHabitCheck(
   if (error) return { ok: false, message: BLAD_ZAPISU };
   if (!nawyk) return { ok: false, message: BRAK_NAWYKU };
 
-  const dzis = await todayFor(supabase, user.id);
+  const dzis = await todayFor(supabase, user.id, date);
   if (!dzis) return { ok: false, message: BLAD_ZAPISU };
   if (date > dzis)
     return { ok: false, message: "Tego dnia nie można odhaczyć." };
@@ -757,7 +761,7 @@ export async function setHabitProgress(
   if (!parsed.success || !Number.isFinite(qty) || qty < 0 || qty > 100000)
     return { ok: false, message: BLAD_ZAPISU };
 
-  const znalezione = await ownHabit(supabase, user.id, habitId);
+  const znalezione = await ownHabit(supabase, user.id, habitId, date);
   if (!znalezione.ok) return znalezione;
   const { habit, goalQty, dzis } = znalezione;
   if (goalQty === null || !canCheck(habit, date, dzis))
@@ -821,6 +825,7 @@ async function ownHabit(
   supabase: SupabaseClient<Database>,
   userId: string,
   habitId: string,
+  date?: IsoDate,
 ): Promise<
   | { ok: true; habit: Habit; goalQty: number | null; dzis: IsoDate }
   | { ok: false; message: string }
@@ -840,7 +845,7 @@ async function ownHabit(
     .select("*")
     .eq("habit_id", habitId);
   if (bladWersji) return { ok: false, message: BLAD_ZAPISU };
-  const dzis = await todayFor(supabase, userId);
+  const dzis = await todayFor(supabase, userId, date);
   if (!dzis) return { ok: false, message: BLAD_ZAPISU };
   const [habit] = mapHabits([nawyk], wersje ?? []);
   return { ok: true, habit, goalQty: habit.goalQty ?? null, dzis };
@@ -1108,7 +1113,7 @@ export async function saveSleepLog(input: SleepInput): Promise<ActionResult> {
   }
   const dane = parsed.data;
 
-  const dzis = await todayFor(supabase, user.id);
+  const dzis = await todayFor(supabase, user.id, dane.date);
   if (!dzis) return { ok: false, message: BLAD_ZAPISU };
   if (dane.date > dzis)
     return { ok: false, message: "Nie można zapisać snu z przyszłości." };

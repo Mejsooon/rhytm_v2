@@ -54,7 +54,7 @@ export function CategoryDialog({
   );
   // Limit bieżącego miesiąca, także w zamkniętym: zapis zawsze działa od bieżącego
   const [limit, setLimit] = useState(() => {
-    const obecny = category ? limitOn(data.limits, category.id, biezacy) : null;
+    const obecny = category && category.system !== "trip" ? limitOn(data.limits, category.id, biezacy) : null;
     return obecny === null ? "" : String(obecny / 100).replace(".", ",");
   });
   // Krok „Usunąć?” z wyborem kategorii dla transakcji
@@ -67,6 +67,7 @@ export function CategoryDialog({
   const undoToast = useUndoToast();
 
   const system = category?.system ?? null;
+  const podroze = system === "trip";
   const wpisana = nazwa.trim();
   const zajeta = data.categories.some((c) => c.id !== category?.id && c.name.trim().toLowerCase() === wpisana.toLowerCase());
   const bezLimitu = limit.trim() === "";
@@ -148,7 +149,7 @@ export function CategoryDialog({
             className="w-full flex-wrap"
           >
             {data.categories
-              .filter((c) => c.id !== category.id && c.system !== "fixed")
+              .filter((c) => c.id !== category.id && c.system !== "fixed" && c.system !== "trip")
               .map((c) => (
                 <ToggleGroupItem key={c.id} value={c.id} className={cn(CHIP, "max-w-full gap-1.5 text-sm font-normal")}>
                   <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: c.color }} />
@@ -210,7 +211,11 @@ export function CategoryDialog({
         )}
         {system !== null && (
           <span id="kat-nazwa-opis" className={UWAGA}>
-            {system === "fixed" ? "Stała kategoria: zasilają ją subskrypcje." : "Stała kategoria na wydatki, które nigdzie nie pasują."}
+            {podroze
+              ? "Stała kategoria: zasilają ją opłacone wyjazdy. Zamiast limitu miesiąca ma budżet wyjazdu."
+              : system === "fixed"
+                ? "Stała kategoria: zasilają ją subskrypcje."
+                : "Stała kategoria na wydatki, które nigdzie nie pasują."}
           </span>
         )}
       </div>
@@ -245,40 +250,44 @@ export function CategoryDialog({
         <span className={UWAGA}>Wyblakłe są już zajęte, ale można je wybrać.</span>
       </div>
 
-      <div className={cn(FLD, "flex-none")}>
-        <label htmlFor="kat-limit" className={ETYKIETA}>Limit miesięczny (opcjonalnie)</label>
-        <span className="relative block">
-          <Input
-            id="kat-limit"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder={system === "fixed" ? "automatyczny" : "bez limitu"}
-            value={limit}
-            aria-invalid={bladLimitu}
-            aria-describedby={bladLimitu ? "kat-limit-blad" : "kat-limit-opis"}
-            onChange={(e) => setLimit(e.target.value)}
-            onKeyDown={poEnterze}
-            className={cn(POLE, "pr-9 font-sans")}
-          />
-          <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-[#71717a] not-italic">
-            {data.currency}
-          </i>
-        </span>
-        {bladLimitu && (
-          <span id="kat-limit-blad" role="alert" className={FERR}>
-            {`Podaj kwotę od 10 ${data.currency} albo zostaw puste.`}
+      {!podroze && (
+        <>
+          <div className={cn(FLD, "flex-none")}>
+            <label htmlFor="kat-limit" className={ETYKIETA}>Limit miesięczny (opcjonalnie)</label>
+            <span className="relative block">
+              <Input
+                id="kat-limit"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={system === "fixed" ? "automatyczny" : "bez limitu"}
+                value={limit}
+                aria-invalid={bladLimitu}
+                aria-describedby={bladLimitu ? "kat-limit-blad" : "kat-limit-opis"}
+                onChange={(e) => setLimit(e.target.value)}
+                onKeyDown={poEnterze}
+                className={cn(POLE, "pr-9 font-sans")}
+              />
+              <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-[#71717a] not-italic">
+                {data.currency}
+              </i>
+            </span>
+            {bladLimitu && (
+              <span id="kat-limit-blad" role="alert" className={FERR}>
+                {`Podaj kwotę od 10 ${data.currency} albo zostaw puste.`}
+              </span>
+            )}
+          </div>
+          <span id="kat-limit-opis" className={UWAGA}>
+            {`${
+              system === "fixed"
+                ? "Puste pole: limit liczy się sam z odnowień w tym miesiącu."
+                : bezLimitu
+                  ? "Bez limitu widać tylko wydaną kwotę, bez paska i ostrzeżeń."
+                  : "Limit wchodzi do planu miesiąca i limitu dziennego."
+            }${data.month < biezacy ? ` Zmiana działa od ${MIESIACE_DOP[Number(biezacy.slice(5)) - 1]}.` : ""}`}
           </span>
-        )}
-      </div>
-      <span id="kat-limit-opis" className={UWAGA}>
-        {`${
-          system === "fixed"
-            ? "Puste pole: limit liczy się sam z odnowień w tym miesiącu."
-            : bezLimitu
-              ? "Bez limitu widać tylko wydaną kwotę, bez paska i ostrzeżeń."
-              : "Limit wchodzi do planu miesiąca i limitu dziennego."
-        }${data.month < biezacy ? ` Zmiana działa od ${MIESIACE_DOP[Number(biezacy.slice(5)) - 1]}.` : ""}`}
-      </span>
+        </>
+      )}
       {bladSerwera}
     </SportDialog>
   );

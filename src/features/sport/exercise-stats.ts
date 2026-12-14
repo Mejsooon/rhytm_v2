@@ -310,10 +310,10 @@ export function exerciseReadouts(sessions: ExerciseSession[], kind: ExerciseKind
   // Znaczek: różnica (abs) albo procent (pct) względem poprzedniego; bez poprzedniej liczby go nie ma
   const znaczek = (cur: number | null, was: number | null | undefined, tekst: (v: number) => string, jak: "abs" | "pct"): Readout["tri"] => {
     if (!prev || cur === null || was === null || was === undefined || (jak === "pct" && was <= 0)) return undefined;
-    // Kierunek z różnicy zaokrąglonej do zapisu na ekranie: bez „+0,0”
-    const roznica = tekst(cur) === tekst(was) ? 0 : cur - was;
-    const dir = roznica > 0 ? "up" : roznica < 0 ? "dn" : "eq";
-    const ile = jak === "pct" ? `${Math.max(1, Math.round((Math.abs(cur - was) / was) * 100))}%` : tekst(Math.abs(roznica));
+    const ile = jak === "pct" ? `${Math.round((Math.abs(cur - was) / was) * 100)}%` : tekst(Math.abs(cur - was));
+    // Kierunek z różnicy zaokrąglonej do zapisu na ekranie: bez „+0,0” i „+0%”
+    const zero = tekst(cur) === tekst(was) || ile === (jak === "pct" ? "0%" : tekst(0));
+    const dir = zero ? "eq" : cur > was ? "up" : "dn";
     return {
       dir,
       h: dir === "eq" ? `Tyle samo co ${dm(prev.day)}` : `${dir === "up" ? "+" : ""}${ile} ${dir === "up" ? "więcej" : "mniej"} niż ${dm(prev.day)}`,

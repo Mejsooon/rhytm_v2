@@ -16,11 +16,12 @@ import { loadSubscriptions, subsTotals } from "@/features/money/subscriptions";
 import { loadProjectCount } from "@/features/projects/load-projects";
 import { sportStatus } from "@/features/sport/model";
 import { weekStart } from "@/features/today/model";
+import { loadTripCount } from "@/features/travel/load-travel";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 
 export type SidebarData = {
-  counts: { kalendarz?: number; sport?: number; nawyki?: string; pieniadze?: number; hasla?: number; nauka?: number; projekty?: number; odzywianie?: number };
+  counts: { kalendarz?: number; sport?: number; nawyki?: string; pieniadze?: number; hasla?: number; nauka?: number; projekty?: number; podroze?: number; odzywianie?: number };
   // seria: wartość z currentStreak (dni albo tygodnie); scheduledToday = można dziś odhaczyć
   pinned: { id: string; name: string; streak: number; doneToday: boolean; scheduledToday: boolean }[];
   // wszystkie aktywne (niezarchiwizowane) nawyki: lista „Przypnij nawyk” (pusta = nie ma nawyków);
@@ -53,7 +54,7 @@ export async function loadSidebar(
   const today = todayIso(profil.timezone, now);
   const koniecTygodnia = addDays(weekStart(today, profil.weekStart), 6);
 
-  const [kalendarz, nawykiRes, wersjeRes, odhaczeniaRes, subskrypcje, haslaRes, nauka, projekty, przepisy] = await Promise.all([
+  const [kalendarz, nawykiRes, wersjeRes, odhaczeniaRes, subskrypcje, haslaRes, nauka, projekty, przepisy, wyjazdy] = await Promise.all([
     loadCalendar(supabase, userId, { from: today, to: koniecTygodnia }, profil, today, { wszystkieTreningi: true }).catch(
       () => null,
     ),
@@ -84,6 +85,10 @@ export async function loadSidebar(
     }),
     loadRecipeCount(supabase, userId).catch((e) => {
       console.error("Pasek: nie udało się policzyć przepisów", e);
+      return 0;
+    }),
+    loadTripCount(supabase, userId, today).catch((e) => {
+      console.error("Pasek: nie udało się policzyć wyjazdów", e);
       return 0;
     }),
   ]);
@@ -171,6 +176,7 @@ export async function loadSidebar(
   if (hasla > 0) counts.hasla = hasla;
   if (nauka > 0) counts.nauka = nauka;
   if (projekty > 0) counts.projekty = projekty;
+  if (wyjazdy > 0) counts.podroze = wyjazdy;
   if (przepisy > 0) counts.odzywianie = przepisy;
 
   return { counts, pinned, habits, today };

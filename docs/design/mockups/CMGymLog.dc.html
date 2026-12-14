@@ -655,7 +655,7 @@ table th{font-weight:500}
 .cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
 .cmp-tri svg{display:block}
 .cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
-.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"";box-sizing:border-box;width:8px;height:6px;border:solid currentColor;border-width:1.5px 0}
 .cmp-tri.off{display:none}
 .cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
 .cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
@@ -1126,11 +1126,11 @@ class Component extends DCLogic {
       dur: st.dur !== undefined ? st.dur : '1:05', onDur: (e) => set({ dur: e.target.value }),
       kpis: [
         // w trakcie wpisywania mniejsza objętość to nie spadek: szary postęp zamiast znaczka
-        ['Objętość', fmtV(vol), ' kg', vol && vol < 4322.5 ? Math.round(vol / 4322.5 * 100) + '% ost.' : '', vol >= 4322.5 ? 'd up' : 'd eq', 'ostatni Push: 4 322 kg', vol >= 4322.5 ? 'up' : null, vol >= 4322.5 ? '+' + Math.round((vol / 4322.5 - 1) * 100) + '% więcej niż ostatni Push' : Math.round(vol / 4322.5 * 100) + '% objętości ostatniego Push', 'Ostatni Push: 4 322 kg, dziś: ' + fmtV(vol) + ' kg.'],
+        ['Objętość', fmtV(vol), ' kg', vol && vol < 4322.5 ? Math.round(vol / 4322.5 * 100) + '% ost.' : '', vol >= 4322.5 ? 'd up' : 'd eq', 'ostatni Push: 4 322 kg', vol >= 4322.5 ? (Math.round(vol / 43.225) === 100 ? 'eq' : 'up') : null, Math.round(vol / 43.225) === 100 && vol >= 4322.5 ? 'Tyle samo co ostatni Push' : vol >= 4322.5 ? '+' + Math.round((vol / 4322.5 - 1) * 100) + '% więcej niż ostatni Push' : Math.round(vol / 4322.5 * 100) + '% objętości ostatniego Push', 'Ostatni Push: 4 322 kg, dziś: ' + fmtV(vol) + ' kg.'],
         ['Serie wpisane', doneN + '/' + totN, '', '', '', left ? 'puste: ' + left : 'wszystkie wpisane'],
         ['Ćwiczenia', exDone + '/' + EX.length, '', '', '', 'wpisane w całości'],
         ['Czas', st.dur || '1:05', ' h', '', '', 'start ' + (st.start || '16:00')]
-      ].map((k, i) => ({ l: k[0], v: k[1], u: k[2], d: k[3], hasD: !!k[3], dC: k[4], s: k[5], tri: k[6] || null, triH: k[7] || '', triD: k[8] || '', triC: 'cmp-tri' + (k[6] === 'dn' ? ' dn' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
+      ].map((k, i) => ({ l: k[0], v: k[1], u: k[2], d: k[3], hasD: !!k[3], dC: k[4], s: k[5], tri: k[6] || null, triH: k[7] || '', triD: k[8] || '', triC: 'cmp-tri' + (k[6] === 'dn' ? ' dn' : k[6] === 'eq' ? ' eq' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
       isEmpty: EX.length === 0, ex,
       planTxt: exDone + ' z ' + EX.length + ' wpisane',
       restT: mmss(rest), restS: 'width:' + (rest / RESTMAX * 100) + '%', restAfter: st.restFor || 'po: Wyciskanie na ławce · seria 2',

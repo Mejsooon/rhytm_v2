@@ -828,7 +828,7 @@ a.mit{text-decoration:none;color:#18181b}
 .cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
 .cmp-tri svg{display:block}
 .cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
-.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"";box-sizing:border-box;width:8px;height:6px;border:solid currentColor;border-width:1.5px 0}
 .cmp-tri.off{display:none}
 .cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
 .cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
@@ -1239,7 +1239,7 @@ class Component extends DCLogic {
       'Sen, średnio': SS ? [sUp ? 'up' : 'dn', (sUp ? '+' : '−') + sD + ' min ' + (sUp ? 'więcej' : 'mniej') + ' niż w poprzednim okresie', 'Średnio ' + SS.v + ' h z ostatnich ' + (v.nights || []).length + ' nocy, w poprzednim okresie ' + Math.floor(sPrev / 60) + ':' + String(sPrev % 60).padStart(2, '0') + ' h.'] : null
     };
     ro.forEach((x, i) => { x.id = 'hro-' + i; const t = TIP[x.k] || { rows: [], note: x.d }; x.rows = t.rows; x.note = t.note;
-      const tr = TRI[x.k]; x.tri = !!tr; x.triC = 'cmp-tri' + (tr && tr[0] === 'dn' ? ' dn' : ''); x.triH = tr ? tr[1] : ''; x.triD = tr ? tr[2] : ''; if (tr) x.d = ''; });
+      const tr = TRI[x.k]; x.tri = !!tr; x.triC = 'cmp-tri' + (tr && tr[0] === 'dn' ? ' dn' : tr && tr[0] === 'eq' ? ' eq' : ''); x.triH = tr ? tr[1] : ''; x.triD = tr ? tr[2] : ''; if (tr) x.d = ''; });
     return Object.assign(v, { ro, lead: v.isEmpty ? 'Nowe konto · dodaj pierwszy nawyk albo zapisz sen' : v.heroT + ' · ' + v.rdNext.charAt(0).toLowerCase() + v.rdNext.slice(1), slN: String((v.nights || []).length) });
   }
 

@@ -14,8 +14,7 @@ import { nazwaMiesiaca } from "@/features/sport/stats-model";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { unarchiveAccount, undoAccount } from "./actions";
-import { dzienMies, formatZl, kiedy, wMiesiacu, type Account, type MoneyData, type MonthStats } from "./model";
-import { upcomingRenewals } from "./subscriptions";
+import { dzienMies, formatZl, kiedy, upcomingPayments, wMiesiacu, type Account, type MoneyData, type MonthStats } from "./model";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const PANEL = `rounded-[12px] border border-black/[.07] bg-white shadow-xs ${WEJSCIE}`;
@@ -54,16 +53,20 @@ export function MonthSide({
           name: t.description,
           sub: `z konta ${data.accounts.find((a) => a.id === t.accountId)?.name ?? "—"}`,
           amount: t.amount,
+          tripId: undefined,
         }))
-    : upcomingRenewals(data.subs.subs, data.today).map(({ sub, date, days }) => ({
-        id: `${sub.rowId} ${date}`,
+    : upcomingPayments(data).map(({ id, date, days, name, amount, sub, booking }) => ({
+        id,
         date,
-        name: sub.name,
-        sub: `${kiedy(days)} · ${sub.cycle === "year" ? "rocznie" : "miesięcznie"}`,
-        amount: sub.price ?? 0,
+        name,
+        sub: `${kiedy(days)} · ${booking ? "podróż" : sub?.cycle === "year" ? "rocznie" : "miesięcznie"}`,
+        amount,
+        tripId: booking?.tripId,
       }));
 
   const struktura = s.byCategory.filter((c) => c.spent > 0).sort((a, b) => b.spent - a.spent);
+  // Nie s.spent: kategoria ze zwrotem większym niż wydatki odjęłaby się od całości
+  const razem = struktura.reduce((a, c) => a + c.spent, 0);
 
   // W starszym miesiącu konto bez salda albo zaczęte później jest ukryte
   const konta = data.accounts.filter((a) => !a.archived && !(s.past && a.balance === null));
@@ -97,7 +100,7 @@ export function MonthSide({
           </span>
         </div>
         {platnosci.length === 0 ? (
-          <p className={PUSTO}>{s.past ? "Bez stałych płatności w tym miesiącu." : "Żadna subskrypcja nie odnawia się w najbliższych 30 dniach."}</p>
+          <p className={PUSTO}>{s.past ? "Bez stałych płatności w tym miesiącu." : "W najbliższych 30 dniach nie ma odnowień ani płatności za wyjazdy."}</p>
         ) : (
           <ul className="m-0 list-none px-3 py-2">
             {platnosci.map((p, i) => (
@@ -110,7 +113,19 @@ export function MonthSide({
                   <small className="text-[9.5px] leading-[11px] tracking-[.06em] text-[#71717a] uppercase">{nazwaMiesiaca(p.date).slice(0, 3)}</small>
                 </span>
                 <span className="flex min-w-0 flex-col">
-                  <b className="truncate text-sm leading-5 font-medium">{p.name}</b>
+                  <b className="truncate text-sm leading-5 font-medium">
+                    {p.tripId ? (
+                      <Link
+                        href={`/podroze/${p.tripId}`}
+                        title="Otwórz wyjazd"
+                        className="rounded-sm text-inherit no-underline underline-offset-3 outline-none hover:underline focus-visible:shadow-focus"
+                      >
+                        {p.name}
+                      </Link>
+                    ) : (
+                      p.name
+                    )}
+                  </b>
                   <span className="truncate text-xs leading-5 text-[#71717a]">{p.sub}</span>
                 </span>
                 <span className={LICZBA}>{zl(p.amount)}</span>
@@ -146,7 +161,7 @@ export function MonthSide({
                 <i
                   key={c.id}
                   className="block h-full transition-[width] duration-500"
-                  style={{ width: `${(spent / s.spent) * 100}%`, background: c.color }}
+                  style={{ width: `${(spent / razem) * 100}%`, background: c.color }}
                 />
               ))}
             </div>
@@ -159,7 +174,7 @@ export function MonthSide({
                       {c.name}
                     </td>
                     <td className={cn(LICZBA, "w-22 p-0 px-2 text-right")}>{zl(spent, 0)}</td>
-                    <td className={cn(LICZBA, "w-11 p-0 pl-2 text-right")}>{`${Math.round((spent / s.spent) * 100)}%`}</td>
+                    <td className={cn(LICZBA, "w-11 p-0 pl-2 text-right")}>{`${Math.round((spent / razem) * 100)}%`}</td>
                   </tr>
                 ))}
               </tbody>

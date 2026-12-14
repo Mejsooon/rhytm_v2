@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from, loadLearnCount, loadProjectCount, loadRecipeCount } = vi.hoisted(() => ({ loadRecipeCount: vi.fn(), getUser: vi.fn(), from: vi.fn(), loadLearnCount: vi.fn(), loadProjectCount: vi.fn() }));
+const { getUser, from, loadLearnCount, loadProjectCount, loadRecipeCount, loadTripCount } = vi.hoisted(() => ({ loadTripCount: vi.fn(), loadRecipeCount: vi.fn(), getUser: vi.fn(), from: vi.fn(), loadLearnCount: vi.fn(), loadProjectCount: vi.fn() }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser }, from }),
@@ -9,6 +9,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/features/learn/load-learn", () => ({ loadLearnCount }));
 vi.mock("@/features/projects/load-projects", () => ({ loadProjectCount }));
 vi.mock("@/features/food/load-food", () => ({ loadRecipeCount }));
+vi.mock("@/features/travel/load-travel", () => ({ loadTripCount }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
@@ -37,6 +38,7 @@ beforeEach(() => {
   loadLearnCount.mockResolvedValue(0);
   loadProjectCount.mockResolvedValue(0);
   loadRecipeCount.mockResolvedValue(0);
+  loadTripCount.mockResolvedValue(0);
   tables = {
     profiles: fakeTable({ single: { timezone: "Europe/Warsaw", week_start: "mon", clock: "24" } }),
     pages: fakeTable({ data: [] }),
@@ -53,6 +55,9 @@ beforeEach(() => {
     projects: fakeTable({ data: [] }),
     project_tasks: fakeTable({ data: [] }),
     food_recipes: fakeTable({ data: [] }),
+    trips: fakeTable({ data: [] }),
+    trip_points: fakeTable({ data: [] }),
+    trip_bookings: fakeTable({ data: [] }),
   };
   from.mockImplementation((nazwa: string) => tables[nazwa]);
 });
@@ -94,10 +99,10 @@ describe("searchAll", () => {
     });
     tables.habits = fakeTable({ data: [{ id: NAWYK, name: "Czytanie", habit_schedules: [] }] });
     await searchAll("czy");
-    for (const nazwa of ["profiles", "pages", "page_fields", "page_rows", "blocks", "habits", "habit_checks", "sport_sessions", "learn_books", "learn_courses", "projects", "project_tasks", "food_recipes"]) {
+    for (const nazwa of ["profiles", "pages", "page_fields", "page_rows", "blocks", "habits", "habit_checks", "sport_sessions", "learn_books", "learn_courses", "projects", "project_tasks", "food_recipes", "trips", "trip_points", "trip_bookings"]) {
       expect(tables[nazwa].eq, nazwa).toHaveBeenCalledWith("user_id", "u1");
     }
-    for (const nazwa of ["pages", "blocks", "habits", "sport_sessions", "page_rows", "learn_books", "learn_courses", "projects", "project_tasks", "food_recipes"]) {
+    for (const nazwa of ["pages", "blocks", "habits", "sport_sessions", "page_rows", "learn_books", "learn_courses", "projects", "project_tasks", "food_recipes", "trips", "trip_points", "trip_bookings"]) {
       expect(tables[nazwa].limit, nazwa).toHaveBeenCalledWith(5);
     }
   });
@@ -215,6 +220,43 @@ describe("searchAll", () => {
     tables.food_recipes = fakeTable({ error: { message: "x" } });
     expect(await searchAll("odżyw")).toEqual({ ok: true, groups: [{ title: "Moduły", items: [{ title: "Odżywianie", meta: "3 przepisy", href: "/odzywianie" }] }] });
     expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+
+  it("Podróże: wyjazdy (też minione), punkty i rezerwacje po kodzie, bez Kosza; moduł z liczbą nadchodzących", async () => {
+    tables.trips = fakeTable({
+      data: [
+        { id: "w1", title: "Lizbona", start_date: "2027-02-12", end_date: "2027-02-16" },
+        { id: "w2", title: "Gdańsk", start_date: "2026-09-04", end_date: "2026-09-06" },
+      ],
+    });
+    tables.trip_points = fakeTable({ data: [{ id: "p1", title: "Oceanarium", day: 2, trips: { id: "w1", title: "Lizbona" } }] });
+    tables.trip_bookings = fakeTable({ data: [{ id: "r1", title: "Lot WAW ⇄ LIS", code: "QX7R2M", trips: { id: "w1", title: "Lizbona" } }] });
+    expect(await searchAll("qx7,r")).toEqual({
+      ok: true,
+      groups: [
+        {
+          title: "Podróże",
+          items: [
+            { title: "Lizbona", meta: "12–16.02.2027 · za 78 dni", href: "/podroze/w1" },
+            { title: "Gdańsk", meta: "4–06.09.2026 · minione", href: "/podroze/w2" },
+            { title: "Oceanarium", meta: "punkt planu · Lizbona, dzień 2", href: "/podroze/w1" },
+            { title: "Lot WAW ⇄ LIS", meta: "rezerwacja · Lizbona · QX7R2M", href: "/podroze/w1" },
+          ],
+        },
+      ],
+    });
+    expect(tables.trip_bookings.or).toHaveBeenCalledWith('title.ilike."%qx7,r%",code.ilike."%qx7,r%"');
+    for (const t of [tables.trips, tables.trip_points, tables.trip_bookings]) expect(t.is).toHaveBeenCalledWith("deleted_at", null);
+    for (const t of [tables.trip_points, tables.trip_bookings]) expect(t.is).toHaveBeenCalledWith("trips.deleted_at", null);
+
+    // Błąd (np. baza sprzed migracji) chowa tylko Podróże
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const t of ["trips", "trip_points", "trip_bookings"]) tables[t] = fakeTable({ error: { message: "x" } });
+    loadTripCount.mockResolvedValue(2);
+    expect(await searchAll("podróż")).toEqual({ ok: true, groups: [{ title: "Moduły", items: [{ title: "Podróże", meta: "2 nadchodzące", href: "/podroze" }] }] });
+    expect(loadTripCount).toHaveBeenCalledWith(expect.anything(), "u1", "2026-11-26");
+    expect(log).toHaveBeenCalledTimes(3);
     log.mockRestore();
   });
 

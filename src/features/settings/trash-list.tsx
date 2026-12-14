@@ -22,11 +22,12 @@ import { rowsForm } from "@/features/pages/rows-label";
 import { showLimit } from "@/features/plan/limits";
 import { deleteProjectForever, restoreProject } from "@/features/projects/project-actions";
 import { deleteTaskForever, restoreTask } from "@/features/projects/task-actions";
+import { deleteBookingForever, deletePointForever, deleteTripForever, restoreBooking, restorePoint, restoreTrip } from "@/features/travel/actions";
 
 const DZIEN_MS = 24 * 60 * 60 * 1000;
 
 type Wynik = { ok: boolean; message?: string };
-type Rodzaj = "page" | "row" | "book" | "course" | "project" | "task" | "recipe" | "product";
+type Rodzaj = "page" | "row" | "book" | "course" | "project" | "task" | "trip" | "point" | "booking" | "recipe" | "product";
 type Pozycja = { id: string; nazwa: string; rodzaj: Rodzaj; opis: string };
 
 // cofnij: ponowne usunięcie zaraz po przywróceniu (30 dni liczy się wtedy od nowa)
@@ -49,6 +50,13 @@ const AKCJE: Record<
     skutek: "Projekt zniknie razem z kamieniami, zadaniami i dziennikiem, a jego bloki zostaną w Kalendarzu.",
   },
   task: { przywroc: restoreTask, usun: deleteTaskForever, skutek: "Zadanie zniknie z projektu na stałe." },
+  trip: {
+    przywroc: restoreTrip,
+    usun: deleteTripForever,
+    skutek: "Wyjazd zniknie razem z planem dni, rezerwacjami i listą do spakowania. Zapłaty, które zostały w Pieniądzach, zostaną.",
+  },
+  point: { przywroc: restorePoint, usun: deletePointForever, skutek: "Punkt zniknie z planu wyjazdu na stałe." },
+  booking: { przywroc: restoreBooking, usun: deleteBookingForever, skutek: "Rezerwacja zniknie z wyjazdu na stałe, razem z kodem." },
   recipe: { przywroc: restoreRecipe, usun: deleteRecipeForever, skutek: "Przepis zniknie na stałe, a zjedzone posiłki zostaną." },
   product: { przywroc: restoreProduct, usun: deleteProductForever, skutek: "Produkt zniknie na stałe, a zjedzone posiłki zostaną." },
 };
@@ -58,6 +66,7 @@ export function TrashList({
   rows,
   learn,
   projects,
+  travel,
   food,
   timeZone = "Europe/Warsaw",
   loadError = false,
@@ -70,9 +79,9 @@ export function TrashList({
   // Pozycje przywrócone albo usunięte w tej wizycie (znikają od razu, przy błędzie wracają)
   const [zdjete, setZdjete] = React.useState<ReadonlySet<string>>(new Set());
   // Next 16 zachowuje stan trasy (Activity): po nowych danych z serwera ta sama pozycja może wrócić do kosza
-  const [dla, setDla] = React.useState({ pages, rows, learn, projects, food });
-  if (dla.pages !== pages || dla.rows !== rows || dla.learn !== learn || dla.projects !== projects || dla.food !== food) {
-    setDla({ pages, rows, learn, projects, food });
+  const [dla, setDla] = React.useState({ pages, rows, learn, projects, travel, food });
+  if (dla.pages !== pages || dla.rows !== rows || dla.learn !== learn || dla.projects !== projects || dla.travel !== travel || dla.food !== food) {
+    setDla({ pages, rows, learn, projects, travel, food });
     setZdjete(new Set());
   }
   const [usuwana, setUsuwana] = React.useState<Pozycja | null>(null);
@@ -115,6 +124,13 @@ export function TrashList({
       kiedy: p.deletedAt,
       opis: `${p.detail} · ${kiedy(p.deletedAt, p.kind === "project" ? "usunięty" : "usunięte")}`,
     })),
+    ...travel.map((p) => ({
+      id: p.id,
+      nazwa: p.title,
+      rodzaj: p.kind,
+      kiedy: p.deletedAt,
+      opis: `${p.detail} · ${kiedy(p.deletedAt, p.kind === "booking" ? "usunięta" : "usunięty")}`,
+    })),
     ...food.map((p) => ({
       id: p.id,
       nazwa: p.title,
@@ -139,8 +155,8 @@ export function TrashList({
       return;
     }
     setZdjete((z) => new Set([...z].filter((id) => id !== p.id)));
-    // Przepis i produkt: powód z serwera, np. zajęta nazwa
-    const zPowodem = wynik?.message === MODUL_JUZ_JEST || p.rodzaj === "recipe" || p.rodzaj === "product";
+    // Podróże, przepis i produkt: powód z serwera, np. wyjazd w Koszu albo zajęta nazwa
+    const zPowodem = wynik?.message === MODUL_JUZ_JEST || ["trip", "point", "booking", "recipe", "product"].includes(p.rodzaj);
     if (!showLimit(wynik)) toast.error((zPowodem && wynik?.message) || BLAD_ZAPISU);
   }
 

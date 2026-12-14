@@ -9,12 +9,13 @@ import {
   parseAmount,
   subsLead,
   subsReadout,
+  upcomingPayments,
   type MoneyData,
   type MoneyReadout,
   type Tx,
 } from "./model";
 import { readSubscriptions } from "./subscriptions";
-import { moneyData, POLA, STREFA, SUBS0, sumy, wiersz } from "./test-data";
+import { moneyData, POLA, STREFA, SUBS0, sumy, tripMoneyData, wiersz } from "./test-data";
 
 // Twarde spacje z kwot jako zwykłe
 const t = (s: string) => s.replace(/ /g, " ");
@@ -31,6 +32,8 @@ const tx = (o: Partial<Tx>): Tx => ({
   incomeOther: false,
   accountId: "karta",
   toAccountId: null,
+  tripId: null,
+  bookingId: null,
   renewal: false,
   imported: false,
   createdAt: "2026-11-17T13:00:00+00:00",
@@ -136,7 +139,7 @@ describe("odczyt miesiąca", () => {
     expect(karty(r)).toEqual([
       "Zostało do wydania: 972,13 zł | ok. 75 zł dziennie | do końca 13 dni",
       "Przychody: 2 100 zł | 2 wpływy w listopadzie",
-      "Wydane: 1 128 zł | w planie | 66 zł średnio dziennie",
+      "Wydane: 1 128 zł | w planie | 66 zł/dz. bez podróży",
       "Stałe płatności: 517,79 zł | 12 aktywnych | 72,99 zł do 30.11",
       "Następna płatność: 43,00 zł | Netflix · jutro | 18.11 · karta",
       "Zostaje z przychodów: 46 % | 972 zł z 2 100 zł",
@@ -168,8 +171,8 @@ describe("odczyt miesiąca", () => {
     expect(karty(r)).toEqual([
       "Zostało: 177,14 zł | na koniec miesiąca",
       "Przychody: 1 875 zł | 2 wpływy",
-      "Wydane: 1 698 zł | w limitach | 55 zł średnio dziennie",
-      "Stałe płatności: 416,96 zł | 8 odnowień | 25% wydatków",
+      "Wydane: 1 698 zł | w limitach | 55 zł/dz. bez podróży",
+      "Stałe płatności: 416,96 zł | 8 odnowień | 25% wydatków bez podróży",
       "Największy wydatek: 156,20 zł | Lidl | 09.10 · jedzenie i zakupy",
       "Zostaje z przychodów: 9 % | 177 zł z 1 875 zł",
     ]);
@@ -202,6 +205,86 @@ describe("odczyt miesiąca", () => {
   });
 });
 
+describe("podróże", () => {
+  it("listopad z makiety: podróże w „Wydane”, poza słupkami, limitem dziennym i tempem; oszczędności wracają do „Zostało”", () => {
+    const { d, s } = z(tripMoneyData());
+    expect(s).toMatchObject({ spent: 289687, trips: 176900, fromSavings: 168000, left: 88313, paced: 112787, dayLimit: 5733, limitSum: 213696 });
+    expect(Math.round((s.pace ?? 0) / 100)).toBe(83);
+    expect(s.trip).toMatchObject({ title: "Lizbona", paid: 176900, budget: 300000 });
+    expect(s.perDay[13]).toMatchObject({ free: 14270, fixed: 0, noLimit: 0 });
+    expect(s.perDay[13].txs).toHaveLength(4);
+    const r = monthReadout(d, s);
+    expect(karty(r)).toEqual([
+      "Zostało do wydania: 883,13 zł | ok. 68 zł dziennie | do końca 13 dni",
+      "Przychody: 2 100 zł | 2 wpływy w listopadzie",
+      "Wydane: 2 897 zł | w planie | 66 zł/dz. bez podróży",
+      "Stałe płatności: 517,79 zł | 12 aktywnych | 72,99 zł do 30.11",
+      "Następna płatność: 43,00 zł | Netflix · jutro | 18.11 · karta",
+      "Zostaje z przychodów: 42 % | 883 zł z 2 100 zł",
+    ]);
+    expect(wiersze(r[0])).toContain("Opłacone z oszczędności: +1 680,00 zł");
+    expect(wiersze(r[2])).toContain("W tym podróże: 1 769,00 zł");
+    expect(karty(subsReadout(d, s))[5]).toBe("Udział w wydatkach: 30,5 % | 343,97 z 1 127,87 zł | wydatków bez podróży");
+  });
+
+  it("październik: porównanie, udział stałych i największy wydatek bez podróży", () => {
+    const { d, s } = z(tripMoneyData("2026-10"));
+    expect(s).toMatchObject({ spent: 255786, trips: 86000, fromSavings: 86000, left: 17714 });
+    expect(s.trip?.title).toBe("Gdańsk");
+    const r = monthReadout(d, s);
+    expect(karty(r).slice(2, 5)).toEqual([
+      "Wydane: 2 558 zł | w limitach | 55 zł/dz. bez podróży",
+      "Stałe płatności: 416,96 zł | 8 odnowień | 25% wydatków bez podróży",
+      "Największy wydatek: 156,20 zł | Lidl | 09.10 · jedzenie i zakupy",
+    ]);
+    expect(r[2].tri?.h).toBe("+27% więcej niż we wrześniu");
+  });
+
+  it("poprzedni miesiąc też jest porównywany bez podróży", () => {
+    const b = moneyData("2026-10");
+    const bez = monthReadout(b, monthStats(b))[2].tri;
+    const d = { ...b, totals: [...b.totals, { month: "2026-09", kind: "expense" as const, categoryId: "trip", total: 500000, n: 1 }] };
+    expect(monthReadout(d, monthStats(d))[2].tri).toEqual(bez);
+  });
+
+  it("różnica poniżej pół procenta to „=”", () => {
+    const b = moneyData();
+    const d = { ...b, txs: b.txs.map((x) => (x.description === "Stypendium" ? { ...x, amount: 67900 } : x)) };
+    expect(monthReadout(d, monthStats(d))[1].tri).toMatchObject({ dir: "eq", h: "Tyle samo co w październiku" });
+  });
+
+  it("zwrot obniża „Wydane”, a zwrot na oszczędności nie zmienia „Zostało”", () => {
+    const b = moneyData();
+    const zwrot = { kind: "expense" as const, categoryId: "trip", amount: -30000, tripId: "lis", bookingId: "casa" };
+    expect(z({ ...b, txs: [tx(zwrot), ...b.txs] }).s).toMatchObject({ spent: 82787, trips: -30000, left: 127213 });
+    expect(z({ ...b, txs: [tx({ ...zwrot, accountId: "oszczednosci" }), ...b.txs] }).s).toMatchObject({ spent: 82787, fromSavings: -30000, left: 97213 });
+  });
+
+  it("wydatek z oszczędności w zwykłej kategorii też wraca do „Zostało”, ale liczy się do limitu", () => {
+    const b = moneyData();
+    const { s } = z({ ...b, txs: [tx({ amount: 10000, accountId: "oszczednosci" }), ...b.txs] });
+    expect(s).toMatchObject({ spent: 122787, fromSavings: 10000, left: 97213, paced: 122787 });
+  });
+
+  it("stary limit kategorii „Podróże” nie działa", () => {
+    const b = tripMoneyData();
+    const { s } = z({ ...b, limits: [...b.limits, { categoryId: "trip", month: "2026-09", amount: 10000 }] });
+    expect(s).toMatchObject({ limitSum: 213696, dayLimit: 5733 });
+    expect(s.over.map((o) => o.category.name)).toEqual(["Rozrywka"]);
+  });
+
+  it("najbliższe płatności: odnowienia i rezerwacje razem, po dacie; rezerwacja może być następna", () => {
+    const d = tripMoneyData();
+    expect(upcomingPayments(d).map((p) => [p.name, p.days])).toEqual([
+      ["Netflix", 1], ["YouTube Premium", 7], ["Siłownia — karnet", 14], ["Spotify", 15], ["Claude Pro", 18], ["GitHub Copilot", 21],
+      ["Lisboa Card", 23], ["Google One 2 TB", 25], ["iCloud+", 28],
+    ]);
+    const b = { ...d, subs: { ...d.subs, subs: [] } };
+    expect(karty(monthReadout(b, monthStats(b)))[4]).toBe("Następna płatność: 200,00 zł | Lisboa Card · za 23 dni | 10.12 · Lizbona");
+    expect(t(monthLead(b, monthStats(b)))).toContain("następna płatność: Lisboa Card za 23 dni");
+  });
+});
+
 describe("odczyt subskrypcji", () => {
   it("sześć liczb i nagłówek z makiety", () => {
     const { d, s } = z(moneyData());
@@ -212,7 +295,7 @@ describe("odczyt subskrypcji", () => {
       "Jeszcze w listopadzie: 72,99 zł | 2 odnowienia do 30.11 | zapłacone 343,97 zł",
       "Następne odnowienie: Netflix | jutro · 43,00 zł | 18.11 · przypomnienie dziś",
       "Aktywne: 12 z 13 | 1 wstrzymana | Disney+",
-      "Udział w wydatkach: 30,5 % | 343,97 z 1 127,87 zł | wydatków listopada",
+      "Udział w wydatkach: 30,5 % | 343,97 z 1 127,87 zł | wydatków bez podróży",
     ]);
     expect(wiersze(r[0])).toEqual(["Aktywne miesięczne: 416,96 zł", "Roczne rozłożone na 12: 100,83 zł"]);
     expect(wiersze(r[2])).toEqual(["Netflix: 18.11", "YouTube Premium: 24.11", "Razem w listopadzie: 416,96 zł"]);

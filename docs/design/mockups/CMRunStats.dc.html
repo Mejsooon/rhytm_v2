@@ -109,7 +109,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
 .cmp-tri svg{display:block}
 .cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
-.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"";box-sizing:border-box;width:8px;height:6px;border:solid currentColor;border-width:1.5px 0}
 .cmp-tri.off{display:none}
 .cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
 .cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
@@ -834,7 +834,7 @@ class Component extends DCLogic {
     const vals = {
       addRun: () => say('Otwieramy okno „Nowy bieg”'), extend: () => say('„Długi bieg” wydłużony do 15 km · plan pokrywa cel'),
       ro: [['Km · tydz.', '0', '/ 25 km', 0, 'w planie 24 km', ''], ['Km · listopad', '42,4', 'km', -1, '', 'up', 'up', '+6,1 km więcej niż w październiku', 'Październik: 36,3 km, listopad: 42,4 km.'], ['Śr. tempo', mm(avg), '/km', -1, 'z ' + done.length + (easy ? ' spokojnych' : ' biegów'), ''], ['Najdłuższy', '12,0', 'km', -1, 'Długi bieg · 15.11', ''], ['Biegi', '6', '', -1, '5 zrobionych · 1 trwa', ''], ['Najszybsze tempo', '5:18', '/km', -1, 'Interwały · 10.11', '']]
-        .map(([k, v, u, p, d, dc, tri, triH, triD]) => ({ k, v, u, p: String(Math.max(0, p)), pS: 'width:' + Math.max(0, p) + '%', bc: p < 0 ? 'rs-nob' : '', d, dc: 'ro-s ' + dc, tri: !!tri, triC: 'cmp-tri' + (tri === 'dn' ? ' dn' : ''), triH: triH || '', triD: triD || '' })),
+        .map(([k, v, u, p, d, dc, tri, triH, triD]) => ({ k, v, u, p: String(Math.max(0, p)), pS: 'width:' + Math.max(0, p) + '%', bc: p < 0 ? 'rs-nob' : '', d, dc: 'ro-s ' + dc, tri: !!tri, triC: 'cmp-tri' + (tri === 'dn' ? ' dn' : tri === 'eq' ? ' eq' : ''), triH: triH || '', triD: triD || '' })),
       wk, goalS: 'bottom:' + (25 / MAXK * 170 + 18).toFixed(1) + 'px', kmAria: 'Kilometry tygodniowo: ' + W.map((w) => w[0] + ' ' + kmF(w[1])).join(', '),
       pf: [['Wszystkie', false], ['Spokojne', true]].map(([t, e]) => ({ t, p: easy === e ? 'true' : 'false', go: () => easy === e ? null : set({ easy: e, easyN: (st.easyN || 0) + 1, easyAt: Date.now() }) })),
       ppC: 'rs-pp' + (st.easyAt && Date.now() - st.easyAt < 700 ? ' sw' + (st.easyN % 2) : ''),

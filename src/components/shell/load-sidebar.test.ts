@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { loadCalendar, expandOccurrences, loadSubscriptions, loadLearnCount, loadProjectCount, loadRecipeCount } = vi.hoisted(() => ({
+const { loadCalendar, expandOccurrences, loadSubscriptions, loadLearnCount, loadProjectCount, loadRecipeCount, loadTripCount } = vi.hoisted(() => ({
   loadRecipeCount: vi.fn(),
+  loadTripCount: vi.fn(),
   loadProjectCount: vi.fn(),
   loadLearnCount: vi.fn(),
   loadSubscriptions: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("@/features/money/subscriptions", async (oryginal) => ({ ...(await orygi
 vi.mock("@/features/learn/load-learn", () => ({ loadLearnCount }));
 vi.mock("@/features/projects/load-projects", () => ({ loadProjectCount }));
 vi.mock("@/features/food/load-food", () => ({ loadRecipeCount }));
+vi.mock("@/features/travel/load-travel", () => ({ loadTripCount }));
 
 import { loadSidebar } from "./load-sidebar";
 
@@ -55,6 +57,7 @@ describe("loadSidebar", () => {
     loadLearnCount.mockResolvedValue(0);
     loadProjectCount.mockResolvedValue(0);
     loadRecipeCount.mockResolvedValue(0);
+    loadTripCount.mockResolvedValue(0);
   });
 
   it("nowe konto: bez liczników i bez przypiętych nawyków (zera ukryte)", async () => {
@@ -259,12 +262,20 @@ describe("loadSidebar", () => {
     expect((await loadSidebar(baza({}) as never, "u1", TERAZ)).counts).toEqual({ odzywianie: 6 });
   });
 
+  it("Podróże = wyjazdy, które kończą się dziś (w strefie profilu) albo później", async () => {
+    loadTripCount.mockResolvedValue(2);
+    const profil = fakeTable({ single: { timezone: "Pacific/Kiritimati", week_start: "mon", clock: "24" } });
+    expect((await loadSidebar(baza({ profiles: profil }) as never, "u1", TERAZ)).counts).toEqual({ podroze: 2 });
+    expect(loadTripCount).toHaveBeenCalledWith(expect.anything(), "u1", "2026-12-04");
+  });
+
   it("błąd odczytu chowa tylko swój licznik", async () => {
     loadCalendar.mockRejectedValue(new Error("x"));
     loadSubscriptions.mockRejectedValue(new Error("x"));
     loadLearnCount.mockRejectedValue(new Error("x"));
     loadProjectCount.mockRejectedValue(new Error("x"));
     loadRecipeCount.mockRejectedValue(new Error("x"));
+    loadTripCount.mockRejectedValue(new Error("x"));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { counts, pinned, habits } = await loadSidebar(
       baza({
@@ -278,7 +289,7 @@ describe("loadSidebar", () => {
     expect(pinned).toEqual([]);
     // błąd odczytu to nie „brak nawyków”
     expect(habits).toBeNull();
-    expect(log).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledTimes(3);
     log.mockRestore();
   });
 });

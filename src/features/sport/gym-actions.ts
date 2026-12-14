@@ -6,9 +6,9 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import type { z } from "zod";
 
-import { todayIso } from "@/components/controls/calendar-math";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import { addDays } from "@/features/calendar/view-range";
+import { isFutureDay } from "@/features/today/away-clock";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -262,7 +262,7 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
   const dane = parsed.data;
   const { data: profil, error: bladProfilu } = await supabase.from("profiles").select("timezone, weight_kg").eq("user_id", userId).maybeSingle();
   if (bladProfilu) return { ok: false, message: BLAD_ZAPISU };
-  if (dane.date > todayIso(safeTimezone(profil?.timezone))) return { ok: false, message: BLAD_PRZYSZLOSCI, field: "date" };
+  if (await isFutureDay(supabase, userId, dane.date, safeTimezone(profil?.timezone))) return { ok: false, message: BLAD_PRZYSZLOSCI, field: "date" };
 
   // Seria z wynikiem, ale bez done (stare kopie, wyczyszczony sam czas przy dystansie), zginęłaby razem z pustymi
   const { error: bladOznaczenia } = await supabase

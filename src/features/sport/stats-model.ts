@@ -7,6 +7,10 @@ import { periodRange, shiftPeriod, sportRecords, weekStartOf, wZakresie, type Da
 import { jestWlasny } from "./week-model";
 
 // bar: szerokości paska w procentach (zrobione, w planie)
+// Znaczek miesiąca wobec poprzedniego: tylko wzrost albo „=”, bo trwający miesiąc jeszcze rośnie; `roznica` już zaokrąglona jak na ekranie
+export const wzrost = (przed: number, roznica: number, gdzie: string, h: string, d: string): Pick<Readout, "tri"> =>
+  przed <= 0 || roznica < 0 ? {} : { tri: { dir: roznica === 0 ? "eq" : "up", h: roznica === 0 ? `Tyle samo co w ${gdzie}` : h, d } };
+
 export type Readout = { k: string; v: string; u: string; sub: string; bar?: { done: number; planned: number }; note?: string; tri?: { dir: "up" | "dn" | "eq"; h: string; d: string } };
 export type TimeSegment = { name: string; color: string; minutes: number };
 
@@ -30,7 +34,7 @@ function sportOf(i: SportItem): { name: string; color: string } {
   return { name: i.title, color: i.color ?? ACTIVITY_COLORS[0] };
 }
 
-// Cztery liczby miesiąca; znaczek tylko gdy jest więcej niż w poprzednim miesiącu (z poprzednim > 0)
+// Cztery liczby miesiąca ze znaczkiem wobec poprzedniego (wzrost)
 export function monthReadouts(items: SportItem[], dane: Dane, c: SportClock): Readout[] {
   const zakres = periodRange("miesiac", c.today, dane.profile.weekStart);
   const poprzedni = periodRange("miesiac", shiftPeriod("miesiac", c.today, -1), dane.profile.weekStart);
@@ -73,28 +77,26 @@ export function monthReadouts(items: SportItem[], dane: Dane, c: SportClock): Re
   return [
     {
       k: `Bieg w ${gdzie}`, v: formatKm(teraz.km), u: "km", sub: `${nazwaPrzed}: ${formatKm(przed.km)} km`,
-      ...(przed.km > 0 && teraz.km > przed.km && {
-        tri: { dir: "up" as const, h: `+${formatKm(teraz.km - przed.km)} km więcej niż w ${gdziePrzed}`, d: `${nazwaPrzed.charAt(0).toUpperCase()}${nazwaPrzed.slice(1)}: ${formatKm(przed.km)} km, ${nazwaMiesiaca(c.today)}: ${formatKm(teraz.km)} km.` },
-      }),
+      ...wzrost(przed.km, teraz.km - przed.km, gdziePrzed, `+${formatKm(teraz.km - przed.km)} km więcej niż w ${gdziePrzed}`, `${nazwaPrzed.charAt(0).toUpperCase()}${nazwaPrzed.slice(1)}: ${formatKm(przed.km)} km, ${nazwaMiesiaca(c.today)}: ${formatKm(teraz.km)} km.`),
     },
     {
       k: "Objętość siłowni", v: formatVolume(teraz.kg), u: "kg",
       sub: `${plPlural(teraz.silownia, "trening", "treningi", "treningów")} · ${plPlural(teraz.serie, "seria", "serie", "serii")}`,
-      ...(przed.kg > 0 && procent(teraz.kg, przed.kg) > 0 && {
-        tri: { dir: "up" as const, h: `+${procent(teraz.kg, przed.kg)}% więcej niż w ${gdziePrzed}`, d: "Suma ciężaru × powtórzeń ze wszystkich serii w miesiącu." },
-      }),
+      ...wzrost(przed.kg, procent(teraz.kg, przed.kg), gdziePrzed, `+${procent(teraz.kg, przed.kg)}% więcej niż w ${gdziePrzed}`, "Suma ciężaru × powtórzeń ze wszystkich serii w miesiącu."),
     },
     {
       k: "Treningi zrobione", v: String(teraz.zrobione), u: "", sub: `niezrobione: ${teraz.niezrobione}`,
-      ...(przed.zrobione > 0 && teraz.zrobione > przed.zrobione && {
-        tri: { dir: "up" as const, h: `+${plPlural(teraz.zrobione - przed.zrobione, "trening", "treningi", "treningów")} więcej niż w ${gdziePrzed}`, d: "Liczą się treningi oznaczone jako zrobione." },
-      }),
+      ...wzrost(
+        przed.zrobione,
+        teraz.zrobione - przed.zrobione,
+        gdziePrzed,
+        `+${plPlural(teraz.zrobione - przed.zrobione, "trening", "treningi", "treningów")} więcej niż w ${gdziePrzed}`,
+        "Liczą się treningi oznaczone jako zrobione.",
+      ),
     },
     {
       k: "Rekordy", v: String(wMiesiacu), u: "", sub: `wszystkich: ${rekordy.length}`,
-      ...(wPoprzednim > 0 && wMiesiacu > wPoprzednim && {
-        tri: { dir: "up" as const, h: `Więcej rekordów niż w ${gdziePrzed}`, d: `Nowe rekordy w miesiącu: ${wMiesiacu}, miesiąc wcześniej: ${wPoprzednim}.` },
-      }),
+      ...wzrost(wPoprzednim, wMiesiacu - wPoprzednim, gdziePrzed, `Więcej rekordów niż w ${gdziePrzed}`, `Nowe rekordy w miesiącu: ${wMiesiacu}, miesiąc wcześniej: ${wPoprzednim}.`),
     },
   ];
 }
@@ -162,7 +164,7 @@ function trudnosc(zrobione: SportItem[]): { srednia: number | null; ostatnia: nu
   return { srednia: oceny.length > 0 ? Math.round((oceny.reduce((a, d) => a + d, 0) / oceny.length) * 10) / 10 : null, ostatnia: oceny.at(-1) ?? null };
 }
 
-// Odczyty miesiąca dla „Twojego sportu” (własna aktywność): sesje, czas, trudność, niezrobione; znaczek tylko przy wzroście
+// Odczyty miesiąca dla „Twojego sportu” (własna aktywność): sesje, czas, trudność, niezrobione
 export function ownReadouts(items: SportItem[], name: string, c: SportClock): Readout[] {
   const miesiac = c.today.slice(0, 7);
   const przed = shiftPeriod("miesiac", c.today, -1).slice(0, 7);
@@ -182,11 +184,11 @@ export function ownReadouts(items: SportItem[], name: string, c: SportClock): Re
   return [
     {
       k: `Sesje w ${gdzie}`, v: String(t.n), u: "", sub: `${nazwaMiesiaca(przed)}: ${p.n}`,
-      ...(p.n > 0 && t.n > p.n && { tri: { dir: "up" as const, h: `+${plPlural(t.n - p.n, "sesja", "sesje", "sesji")} więcej niż w ${gdziePrzed}`, d: "Liczą się sesje oznaczone jako zrobione." } }),
+      ...wzrost(p.n, t.n - p.n, gdziePrzed, `+${plPlural(t.n - p.n, "sesja", "sesje", "sesji")} więcej niż w ${gdziePrzed}`, "Liczą się sesje oznaczone jako zrobione."),
     },
     {
       k: `Czas w ${gdzie}`, v: godz(t.h), u: "h", sub: `${nazwaMiesiaca(przed)}: ${godz(p.h)} h`,
-      ...(p.h > 0 && t.h > p.h && { tri: { dir: "up" as const, h: `+${godz(Math.round((t.h - p.h) * 10) / 10)} h więcej niż w ${gdziePrzed}`, d: "Suma czasu zrobionych sesji w miesiącu." } }),
+      ...wzrost(p.h, t.h - p.h, gdziePrzed, `+${godz(Math.round((t.h - p.h) * 10) / 10)} h więcej niż w ${gdziePrzed}`, "Suma czasu zrobionych sesji w miesiącu."),
     },
     { k: "Śr. trudność", v: srednia === null ? "—" : godz(srednia), u: srednia === null ? "" : "/10", sub: ostatnia === null ? "brak ocen" : `ostatnio ${ostatnia}/10` },
     { k: "Niezrobione", v: String(t.niezrobione), u: "", sub: `w ${gdzie}` },

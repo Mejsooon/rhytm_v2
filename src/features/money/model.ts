@@ -7,7 +7,7 @@ import { shortDate } from "@/features/habits/text";
 import { plPlural } from "@/features/sport/model";
 import { miejscownik, type Readout } from "@/features/sport/stats-model";
 import { monthBounds } from "@/features/today/model";
-import { renewalsBetween, subscriptionFields, subsTotals, type Subscription, type SubscriptionsData } from "./subscriptions";
+import { renewalsBetween, subscriptionFields, subsTotals, upcomingRenewals, type Subscription, type SubscriptionsData } from "./subscriptions";
 
 export type Account = {
   id: string;
@@ -23,18 +23,23 @@ export type Account = {
   archived: boolean;
   hasTx: boolean;
 };
-export type Category = { id: string; name: string; color: string; system: "fixed" | "other" | null };
+export type Category = { id: string; name: string; color: string; system: "fixed" | "trip" | "other" | null };
 export type Tx = {
   id: string;
   kind: "expense" | "income" | "transfer" | "correction";
   date: IsoDate;
   description: string;
-  // dodatnia; tylko korekta ma znak
+  // dodatnia; ujemne bywają tylko korekta i zwrot z wyjazdu (wydatek)
   amount: number;
   categoryId: string | null;
   incomeOther: boolean;
   accountId: string;
   toAccountId: string | null;
+  tripId: string | null;
+  // płatność albo zwrot żywej rezerwacji z Podróży
+  bookingId: string | null;
+  // zapłata zostawiona po usuniętej rezerwacji: zwykły wydatek wyjazdu z dopiskiem
+  cancelled?: boolean;
   renewal: boolean;
   // z wyciągu banku
   imported: boolean;
@@ -42,6 +47,10 @@ export type Tx = {
 };
 export type LimitRow = { categoryId: string; month: string; amount: number | null };
 export type MonthTotal = { month: string; kind: Tx["kind"]; categoryId: string | null; total: number; n: number };
+// Wyjazd spoza Kosza, liczony w Pieniądzach; paid = wszystkie jego zapłaty minus zwroty, także z innych miesięcy
+export type MoneyTrip = { id: string; title: string; start: IsoDate; end: IsoDate; budget: number; paid: number };
+// Nieopłacona rezerwacja z terminem w ciągu 30 dni; amount = ile zostało do zapłaty
+export type DueBooking = { id: string; tripId: string; tripTitle: string; name: string; date: IsoDate; amount: number };
 export type MoneyData = {
   today: IsoDate;
   month: string;
@@ -58,6 +67,9 @@ export type MoneyData = {
   totals: MonthTotal[];
   // transakcje oglądanego miesiąca od najnowszych
   txs: Tx[];
+  // od najwcześniejszego
+  trips: MoneyTrip[];
+  due: DueBooking[];
   subs: SubscriptionsData;
 };
 
@@ -71,6 +83,12 @@ export type MonthStats = {
   left: number;
   fixedPaid: number;
   fixedLeft: number;
+  // kategoria „Podróże”: w „Wydane”, ale poza słupkami, limitem dziennym, tempem i porównaniami
+  trips: number;
+  // wydatki z kont oszczędnościowych: nie zmniejszają „Zostało do wydania”
+  fromSavings: number;
+  // wyjazd do paska w Budżetach: najpóźniejszy z tych, które mają transakcje w tym miesiącu
+  trip: MoneyTrip | null;
   limitSum: number;
   // wydane w kategoriach z limitem i ich plan na dziś
   paced: number;
@@ -79,6 +97,7 @@ export type MonthStats = {
   pace: number | null;
   dayLimit: number | null;
   byCategory: { category: Category; spent: number; n: number; limit: number | null; auto: boolean }[];
+  // txs także z podróżami, kwoty bez nich
   perDay: { day: number; free: number; fixed: number; noLimit: number; txs: Tx[] }[];
   over: { category: Category; by: number }[];
 };
@@ -142,6 +161,7 @@ function renewalsLeft(d: MoneyData, month: string): number {
 
 // Limit kategorii przy podanych wydatkach; „Stałe płatności” bez ręcznej kwoty: zapłacone + odnowienia do końca miesiąca
 export function categoryLimit(d: MoneyData, category: Category, month: string, spent: number): { limit: number | null; auto: boolean } {
+  if (category.system === "trip") return { limit: null, auto: false };
   const reczny = limitOn(d.limits, category.id, month);
   const auto = category.system === "fixed" && reczny === null;
   return { limit: auto ? spent + renewalsLeft(d, month) || null : reczny, auto };
@@ -161,6 +181,10 @@ export function monthStats(d: MoneyData): MonthStats {
   const staleId = d.categories.find((c) => c.system === "fixed")?.id;
   const fixedPaid = suma(wydatki.filter((t) => t.categoryId === staleId));
   const fixedLeft = renewalsLeft(d, d.month);
+  const podrozeId = d.categories.find((c) => c.system === "trip")?.id;
+  const trips = suma(wydatki.filter((t) => t.categoryId === podrozeId));
+  const oszczednosci = new Set(d.accounts.filter((a) => a.kind === "savings").map((a) => a.id));
+  const fromSavings = suma(wydatki.filter((t) => oszczednosci.has(t.accountId)));
 
   const byCategory = d.categories.map((category) => {
     const jej = wydatki.filter((t) => t.categoryId === category.id);
@@ -181,9 +205,12 @@ export function monthStats(d: MoneyData): MonthStats {
     daysLeft: days - day,
     income,
     spent,
-    left: income - spent,
+    left: income - spent + fromSavings,
     fixedPaid,
     fixedLeft,
+    trips,
+    fromSavings,
+    trip: d.trips.findLast((w) => wydatki.some((t) => t.tripId === w.id)) ?? null,
     limitSum,
     paced,
     expected,
@@ -192,11 +219,11 @@ export function monthStats(d: MoneyData): MonthStats {
     byCategory,
     perDay: Array.from({ length: days }, (_, i) => {
       const txs = wydatki.filter((t) => Number(t.date.slice(8)) === i + 1);
-      const free = txs.filter((t) => t.categoryId !== staleId);
+      const free = txs.filter((t) => t.categoryId !== staleId && t.categoryId !== podrozeId);
       return {
         day: i + 1,
         free: suma(free),
-        fixed: suma(txs) - suma(free),
+        fixed: suma(txs.filter((t) => t.categoryId === staleId)),
         noLimit: suma(free.filter((t) => bezLimitu.has(t.categoryId ?? ""))),
         txs,
       };
@@ -222,17 +249,36 @@ const najblizsze = (d: MoneyData) => {
   return next !== null && next.next !== null && next.days !== null && next.days <= 30 ? { ...next, next: next.next, days: next.days } : null;
 };
 
-// Zmiana względem poprzedniego miesiąca; bez danych albo bez różnicy nie ma znaczka
+// „Najbliższe płatności” (30 dni): odnowienia subskrypcji i nieopłacone rezerwacje z Podróży, rosnąco
+export function upcomingPayments(d: MoneyData): { id: string; date: IsoDate; days: number; name: string; amount: number; sub: Subscription | null; booking: DueBooking | null }[] {
+  return [
+    ...upcomingRenewals(d.subs.subs, d.today).map(({ sub, date, days }) => ({ id: `${sub.rowId} ${date}`, date, days, name: sub.name, amount: sub.price ?? 0, sub, booking: null })),
+    ...d.due.map((booking) => ({
+      id: booking.id,
+      date: booking.date,
+      days: Math.round((Date.parse(booking.date) - Date.parse(d.today)) / 86_400_000),
+      name: booking.name,
+      amount: booking.amount,
+      sub: null,
+      booking,
+    })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// Zmiana względem poprzedniego miesiąca, wydatki bez podróży; „=” gdy różnica zaokrągla się do 0%, bez danych nie ma znaczka
 function zmiana(d: MoneyData, kind: "income" | "expense", teraz: number, wiecejDobrze: boolean): Readout["tri"] {
   const pop = poprzedni(d.month);
-  const przed = d.totals.filter((t) => t.month === pop && t.kind === kind).reduce((a, t) => a + t.total, 0);
-  const pct = przed > 0 ? Math.abs(procent(teraz - przed, przed)) : 0;
-  if (pct === 0) return undefined;
+  const podrozeId = d.categories.find((c) => c.system === "trip")?.id;
+  const przed = d.totals
+    .filter((t) => t.month === pop && t.kind === kind && (podrozeId === undefined || t.categoryId !== podrozeId))
+    .reduce((a, t) => a + t.total, 0);
+  if (przed <= 0) return undefined;
+  const pct = Math.abs(procent(teraz - przed, przed));
   const wiecej = teraz > przed;
   const w = wMiesiacu(d.month);
   return {
-    dir: wiecej === wiecejDobrze ? "up" : "dn",
-    h: `${wiecej ? "+" : "−"}${pct}% ${wiecej ? "więcej" : "mniej"} niż ${wMiesiacu(pop)}`,
+    dir: pct === 0 ? "eq" : wiecej === wiecejDobrze ? "up" : "dn",
+    h: pct === 0 ? `Tyle samo co ${wMiesiacu(pop)}` : `${wiecej ? "+" : "−"}${pct}% ${wiecej ? "więcej" : "mniej"} niż ${wMiesiacu(pop)}`,
     d: `W${w.slice(1)} ${formatZl(teraz, d.currency, 0)}, ${wMiesiacu(pop)} ${formatZl(przed, d.currency, 0)}.`,
   };
 }
@@ -274,13 +320,19 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
             ],
           },
         };
-  const bilans = [{ k: "Przychody", v: zl(s.income) }, { k: "Minus wydane", v: zl(s.spent) }];
+  const bilans = [
+    { k: "Przychody", v: zl(s.income) },
+    { k: "Minus wydane", v: zl(s.spent) },
+    ...(s.fromSavings !== 0 ? [{ k: "Opłacone z oszczędności", v: `${s.fromSavings > 0 ? "+" : ""}${zl(s.fromSavings)}` }] : []),
+  ];
+  const bezPodrozy = s.spent - s.trips;
+  const wTymPodroze = s.trips !== 0 ? [{ k: "W tym podróże", v: zl(s.trips) }] : [];
 
   if (s.past) {
     const wLimitach = s.pace !== null && s.pace >= 0;
-    const stale = d.categories.find((c) => c.system === "fixed")?.id;
+    const pomijane = d.categories.filter((c) => c.system === "fixed" || c.system === "trip").map((c) => c.id);
     const najwiekszy = d.txs
-      .filter((t) => t.kind === "expense" && t.categoryId !== stale)
+      .filter((t) => t.kind === "expense" && !pomijane.includes(t.categoryId ?? ""))
       .reduce<Tx | null>((a, t) => (a === null || t.amount > a.amount ? t : a), null);
     const kategoria = d.categories.find((c) => c.id === najwiekszy?.categoryId);
     return [
@@ -298,11 +350,12 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
         v: liczba(s.spent, 0),
         u,
         ...(s.pace !== null && { note: wLimitach ? "w limitach" : "ponad limity", noteTone: wLimitach ? ("up" as const) : ("down" as const) }),
-        sub: `${zl(s.spent / s.days, 0)} średnio dziennie`,
-        tri: zmiana(d, "expense", s.spent, false),
+        sub: `${zl(bezPodrozy / s.days, 0)}/dz. bez podróży`,
+        tri: zmiana(d, "expense", bezPodrozy, false),
         tip: {
           rows: [
             { k: "Dokładnie", v: zl(s.spent) },
+            ...wTymPodroze,
             { k: "Wydatków", v: ileWydatkow },
             ...(s.expected !== null ? [{ k: "Suma limitów", v: zl(s.limitSum, 0) }] : []),
           ],
@@ -313,8 +366,14 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
         v: liczba(s.fixedPaid),
         u,
         note: plPlural(ileStalych, "odnowienie", "odnowienia", "odnowień"),
-        sub: s.spent > 0 ? `${procent(s.fixedPaid, s.spent)}% wydatków` : undefined,
-        tip: { rows: [{ k: "Zapłacone", v: zl(s.fixedPaid) }] },
+        sub: bezPodrozy > 0 ? `${procent(s.fixedPaid, bezPodrozy)}% wydatków bez podróży` : undefined,
+        tip: {
+          rows: [
+            { k: "Zapłacone", v: zl(s.fixedPaid) },
+            // Podpis karty ucina się przy 1440 px
+            ...(bezPodrozy > 0 ? [{ k: "Wydatki bez podróży", v: zl(bezPodrozy) }] : []),
+          ],
+        },
       },
       {
         k: "Największy wydatek",
@@ -322,15 +381,15 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
         u: najwiekszy ? u : "",
         note: najwiekszy ? nazwaKrotka(najwiekszy) : "brak",
         sub: najwiekszy ? [dzienMies(najwiekszy.date), kategoria?.name.toLowerCase()].filter(Boolean).join(" · ") : undefined,
-        tip: { rows: [], note: "Bez stałych płatności." },
+        tip: { rows: [], note: "Bez stałych płatności i podróży." },
       },
       zostaje,
     ];
   }
 
   const sumy = subsTotals(d.subs.subs);
-  const nx = najblizsze(d);
-  const konto = d.accounts.find((a) => a.id === nx?.accountId && !a.archived) ?? d.accounts.find((a) => a.id === d.defaultAccountId);
+  const nx = upcomingPayments(d)[0];
+  const konto = d.accounts.find((a) => a.id === nx?.sub?.accountId && !a.archived) ?? d.accounts.find((a) => a.id === d.defaultAccountId);
   const doOdnowienia = renewalsBetween(d.subs.subs, addDays(d.today, 1), monthBounds(d.month).to).map((o) => o.sub.name);
   const zaSzybko = s.pace !== null && s.pace < 0;
   const dni = plPlural(s.day, "dzień", "dni", "dni");
@@ -350,7 +409,7 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
       v: liczba(s.spent, 0),
       u,
       ...(s.expected !== null && !zaSzybko && { note: "w planie", noteTone: "up" as const }),
-      sub: `${zl(s.spent / s.day, 0)} średnio dziennie`,
+      sub: `${zl(bezPodrozy / s.day, 0)}/dz. bez podróży`,
       tri:
         s.expected !== null && zaSzybko
           ? {
@@ -364,6 +423,7 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
           { k: "Dokładnie", v: zl(s.spent) },
           { k: "Wydatków", v: ileWydatkow },
           { k: "W tym stałe płatności", v: zl(s.fixedPaid) },
+          ...wTymPodroze,
           ...(s.expected !== null ? [{ k: `Plan na ${dni}`, v: zl(s.expected, 0) }] : []),
         ],
       },
@@ -388,16 +448,17 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
     nx
       ? {
           k: "Następna płatność",
-          v: liczba(nx.price ?? 0),
+          v: liczba(nx.amount),
           u,
           note: `${nx.name} · ${kiedy(nx.days)}`,
-          sub: [dzienMies(nx.next), konto?.name.toLowerCase()].filter(Boolean).join(" · "),
+          sub: [dzienMies(nx.date), nx.booking?.tripTitle ?? konto?.name.toLowerCase()].filter(Boolean).join(" · "),
           tip: {
-            rows: [{ k: "Subskrypcja", v: nx.name }, { k: "Odnowienie", v: dzienMies(nx.next) }],
-            note:
-              nx.days === 0
+            rows: [{ k: "Płatność", v: nx.name }, { k: "Termin", v: dzienMies(nx.date) }],
+            note: nx.booking
+              ? "Trafi do Podróży, gdy oznaczysz rezerwację jako opłaconą."
+              : nx.days === 0
                 ? "Jest już w Stałych płatnościach."
-                : `Trafi do Stałych płatności.${nx.remind ? " Przypomnienie przyjdzie dzień wcześniej." : ""}`,
+                : `Trafi do Stałych płatności.${nx.sub?.remind ? " Przypomnienie przyjdzie dzień wcześniej." : ""}`,
           },
         }
       : {
@@ -405,7 +466,7 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
           v: "—",
           u: "",
           note: "brak w 30 dniach",
-          tip: { rows: [], note: "Żadna subskrypcja nie odnawia się w najbliższych 30 dniach." },
+          tip: { rows: [], note: "W najbliższych 30 dniach nie ma odnowień ani płatności za wyjazdy." },
         },
     zostaje,
   ];
@@ -499,13 +560,13 @@ export function subsReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
     },
     {
       k: "Udział w wydatkach",
-      ...(s.spent > 0
-        ? { v: ((s.fixedPaid / s.spent) * 100).toFixed(1).replace(".", ","), u: "%", note: `${liczba(s.fixedPaid)} z ${zl(s.spent)}` }
+      ...(s.spent - s.trips > 0
+        ? { v: ((s.fixedPaid / (s.spent - s.trips)) * 100).toFixed(1).replace(".", ","), u: "%", note: `${liczba(s.fixedPaid)} z ${zl(s.spent - s.trips)}` }
         : { v: "—", u: "", note: "brak wydatków" }),
-      sub: `wydatków ${MIESIACE_DOP[nrMiesiaca]}`,
+      sub: "wydatków bez podróży",
       tip: {
         rows: [],
-        note: `Stałe płatności zapłacone ${w} podzielone przez wszystkie wydatki ${MIESIACE_DOP[nrMiesiaca]} z pulpitu Pieniądze / ${MIESIACE[nrMiesiaca]}.`,
+        note: `Stałe płatności zapłacone ${w} podzielone przez wydatki ${MIESIACE_DOP[nrMiesiaca]} bez podróży z pulpitu Pieniądze / ${MIESIACE[nrMiesiaca]}.`,
       },
     },
   ];
@@ -523,7 +584,7 @@ export function monthLead(d: MoneyData, s: MonthStats): string {
       .filter(Boolean)
       .join(" · ");
   }
-  const nx = najblizsze(d);
+  const nx = upcomingPayments(d)[0];
   return [
     `Zostało ${zl(s.left)} do wydania`,
     s.pace === null

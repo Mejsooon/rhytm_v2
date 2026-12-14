@@ -22,11 +22,11 @@ export function Wynik({ v, u, tri, czas = false }: { v: string; u: string; tri?:
   const zapis = (x: number) =>
     czas ? `${String(Math.floor(x / 60)).padStart(v.startsWith("0") ? godziny.length : 1, "0")}:${String(x % 60).padStart(2, "0")}` : (v.startsWith("+") ? "+" : "") + x.toFixed(miejsca).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   return (
-    <span className="flex items-baseline gap-1 whitespace-nowrap">
+    <span className="flex min-w-0 items-baseline gap-1 whitespace-nowrap">
       <b className="text-[32px] leading-9 font-semibold tracking-[-.03em] tabular-nums">
         {Number.isNaN(n) ? v : <NumberTicker value={n} decimalPlaces={miejsca} format={zapis} />}
       </b>
-      {u && <small className="font-mono text-xs text-[#8a8a86]">{u}</small>}
+      {u && <small className="min-w-0 truncate font-mono text-xs text-[#8a8a86]">{u}</small>}
       {tri && <Znaczek tri={tri} className="ml-2" />}
     </span>
   );
@@ -50,7 +50,7 @@ export function Znaczek({
           role="img"
           aria-label={`${tri.h}: ${tri.d}`}
           className={cn(
-            "inline-grid size-[18px] flex-none cursor-help place-items-center self-center rounded-[4px] text-[11px] font-semibold outline-none focus-visible:shadow-[0_0_0_2px_#fff,0_0_0_4px_#3f7350]",
+            "inline-grid size-[18px] flex-none cursor-help place-items-center self-center rounded-[4px] outline-none focus-visible:shadow-[0_0_0_2px_#fff,0_0_0_4px_#3f7350]",
             tri.dir === "up"
               ? "bg-[rgba(63,115,80,.12)] text-[#2f5239]"
               : tri.dir === "dn"
@@ -60,7 +60,8 @@ export function Znaczek({
           )}
         >
           {tri.dir === "eq" ? (
-            "="
+            // „=” rysowane dwiema kreskami
+            <i aria-hidden="true" className="h-1.5 w-2 border-y-[1.5px] border-current" />
           ) : (
             <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className={cn(tri.dir === "dn" && "rotate-180")}>
               <path d="M5 1.5 9.2 8.5H.8z" fill="currentColor" />

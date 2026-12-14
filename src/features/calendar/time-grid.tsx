@@ -3,7 +3,7 @@
 // Siatka godzin dla widoku tygodnia i dnia (web) wg CMCalendar.dc.html (widoki week i day).
 // Siatka sama jest przewijanym elementem i wypełnia wysokość rodzica (karta w calendar-view); nagłówek
 // dni i „cały dzień” są przyklejone u góry. Cała doba 00–24 o stałej wysokości godziny (tydzień 48 px,
-// dzień 52 px), przewinięta przy montażu do 07:00 albo do trwającego bloku. Matematyka kliknięć
+// dzień 52 px), przewinięta przy montażu do 07:00, wcześniejszego wpisu wyjazdu albo trwającego bloku. Matematyka kliknięć
 // i przeciągania liczy minuty od północy.
 // Pozycje bloków to czas ścienny (startMin), więc nie zależą od stref.
 import { useEffect, useRef, useState } from "react";
@@ -20,11 +20,14 @@ import {
   type SportItem,
 } from "@/features/sport/model";
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
+import type { TripEvent } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { layoutDay, nowLine } from "./day-layout";
 import type { DragResult } from "./drag";
 import type { CategoryRow, RenewalItem, TermItem } from "./load-calendar";
 import type { Occurrence } from "./occurrences";
+import { TripBars } from "./trip-bar";
+import { KOLOR_WYJAZDU, type SkippedItem, type TripBar, type TripBlock } from "./trip-model";
 import { useGridDrag } from "./use-grid-drag";
 import { weekdayOf } from "./view-range";
 
@@ -100,6 +103,12 @@ export function TimeGrid({
   onSportClick,
   timeZone,
   blockMin = 60,
+  tripBars = [],
+  tripBlocks = [],
+  tripDues = [],
+  skipped = [],
+  onTripClick,
+  onTripDrag,
 }: {
   days: IsoDate[];
   // Wystąpienia widocznych kategorii w zakresie dni
@@ -139,6 +148,15 @@ export function TimeGrid({
   timeZone?: string;
   // Domyślna długość nowego bloku (duch pod kursorem)
   blockMin?: number;
+  // Wyjazdy: paski nad siatką, loty, rezerwacje i punkty planu, przypomnienia „Zapłać” i odsłonięte pominięte zajęcia.
+  // Otwarty dymek wskazuje openRenewalKey.
+  tripBars?: TripBar[];
+  tripBlocks?: TripBlock[];
+  tripDues?: TripEvent[];
+  skipped?: SkippedItem[];
+  onTripClick?: (item: TripEvent | SkippedItem, anchorEl: HTMLElement) => void;
+  // Przesunięcie albo zmiana długości wpisu wyjazdu (o odmowie decyduje rodzic)
+  onTripDrag?: (event: TripBlock, result: DragResult) => void;
 }) {
   const przewijanie = useRef<HTMLDivElement>(null);
   // Cała doba 00–24 o stałej wysokości godziny; siatka się przewija
@@ -160,7 +178,7 @@ export function TimeGrid({
     korzen: przewijanie,
     wysokoscGodziny,
     onRange: onRangeDrag,
-    onBlock: onBlockDrag,
+    onBlock: (wpis: Occurrence | TripBlock, wynik) => ("blockId" in wpis ? onBlockDrag?.(wpis, wynik) : onTripDrag?.(wpis, wynik)),
   });
 
   // Wejście bloków (pop z opóźnieniem) tylko po pierwszym montażu siatki, jak `anim` w makiecie.
@@ -176,7 +194,8 @@ export function TimeGrid({
     ? " animate-in fade-in-0 zoom-in-96 fill-mode-both duration-[450ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:animate-none"
     : "";
 
-  // Przy montażu: do trwającego bloku z dzisiejszej kolumny, a gdy go nie ma — do 07:00
+  // Przy montażu: do trwającego bloku z dzisiejszej kolumny, a gdy go nie ma — do 07:00 albo do wcześniejszego
+  // wpisu wyjazdu (wylot o świcie). Lądowanie lotu przez północ nie ściąga widoku na początek doby.
   useEffect(() => {
     const trwajacy = occurrences.find(
       (o) =>
@@ -185,7 +204,7 @@ export function TimeGrid({
         nowMinutes < o.startMin + o.durationMin,
     );
     const odMinuty =
-      trwajacy && days.includes(today) ? trwajacy.startMin : GODZINA_STARTOWA * 60;
+      trwajacy && days.includes(today) ? trwajacy.startMin : Math.min(GODZINA_STARTOWA * 60, ...tripBlocks.filter((b) => b.part !== "second" && days.includes(b.date)).map((b) => b.startMin));
     if (przewijanie.current) {
       przewijanie.current.scrollTop = Math.max(0, (odMinuty / 60) * wysokoscGodziny);
       // Testy e2e czekają na to przewinięcie: klik czy przeciągnięcie przed nim trafiłby w inną godzinę
@@ -260,6 +279,7 @@ export function TimeGrid({
               );
             })}
           </div>
+          <TripBars bars={tripBars} columns={kolumny} openKey={openRenewalKey} onClick={onTripClick} />
           {/* Wiersz „cały dzień” (.ad): terminy kursów i odnowienia subskrypcji tego dnia */}
           <div className="grid" style={{ gridTemplateColumns: kolumny }}>
             <div className="flex items-center justify-end border-b border-black/[.07] px-2 text-right font-mono text-[10.5px] leading-[1.2] tracking-[.06em] text-muted-foreground uppercase">
@@ -273,6 +293,25 @@ export function TimeGrid({
                 data-testid={`caly-dzien-${dzien}`}
                 className="flex min-h-[34px] min-w-0 flex-col gap-[3px] border-b border-l border-b-black/[.07] border-l-[#f0f0f2] p-1"
               >
+                {tripDues
+                  .filter((e) => e.date === dzien)
+                  .map((e) => (
+                    // „Zapłać 620 zł” dzień przed terminem rezerwacji
+                    <button
+                      key={e.key}
+                      type="button"
+                      data-trip-key={e.key}
+                      aria-expanded={openRenewalKey === e.key}
+                      aria-haspopup="dialog"
+                      title={e.title}
+                      aria-label={e.title}
+                      onClick={(ev) => onTripClick?.(e, ev.currentTarget)}
+                      className="box-border flex h-6 w-full min-w-0 cursor-pointer items-center overflow-hidden rounded-[4px] border-0 px-2 text-left text-xs font-medium whitespace-nowrap outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-expanded:shadow-[0_0_0_2px_rgba(14,116,144,.3)]"
+                      style={{ background: odcien(KOLOR_WYJAZDU).tlo, color: odcien(KOLOR_WYJAZDU).tekst }}
+                    >
+                      <span className="min-w-0 truncate">{`Zapłać ${e.rows[0].v}`}</span>
+                    </button>
+                  ))}
                 {terms
                   .filter((t) => t.date === dzien)
                   .map((t) => {
@@ -357,8 +396,9 @@ export function TimeGrid({
           {days.map((dzien, indeksDnia) => {
             const dnia = occurrences.filter((o) => o.date === dzien);
             const treningi = sport.filter((i) => i.date === dzien);
-            // Bloki i treningi dzielą szerokość przy nakładaniu
-            const uklad = layoutDay([...dnia, ...treningi]);
+            const wyjazdowe = [...tripBlocks.filter((e) => e.date === dzien), ...skipped.filter((s) => s.date === dzien)];
+            // Bloki, treningi i wpisy wyjazdu dzielą szerokość przy nakładaniu
+            const uklad = layoutDay([...dnia, ...treningi, ...wyjazdowe]);
             const linia = dzien === today ? liniaDzis : null;
             // Zakreskowana przeszłość: cały miniony dzień, dziś do „teraz”
             const przeszlosc =
@@ -690,6 +730,79 @@ export function TimeGrid({
                             </span>
                           )}
                         </Link>
+                      </div>
+                    );
+                  })}
+                  {wyjazdowe.map((w, indeks) => {
+                    const pozycja = uklad.find((u) => u.key === w.key);
+                    const kolumn = pozycja?.cols ?? 1;
+                    const pominiety = "training" in w;
+                    const punkt = !pominiety && w.kind === "point";
+                    const barwa = pominiety ? (w.color ?? KOLOR_BRAK) : KOLOR_WYJAZDU;
+                    const kolor = odcien(barwa);
+                    const czas = w.durationMin;
+                    const godzinyWpisu = pominiety
+                      ? `${formatClockTime(Math.floor(w.startMin / 60), w.startMin % 60, clock)}–${formatClockTime(Math.floor(w.endMin / 60), w.endMin % 60, clock)}`
+                      : w.time;
+                    const wysokosc = (czas / 60) * wysokoscGodziny - 3;
+                    const kompakt = wysokosc < 34;
+                    const ciasny = czas < 30;
+                    return (
+                      <div
+                        key={w.key}
+                        data-testid={`wyjazd-${w.key}`}
+                        className={`absolute box-border px-1 focus-within:z-[2]${klasyWejscia}${kompakt ? "" : " pt-px pb-0.5"}${podglad?.key === w.key ? " opacity-40" : ""}`}
+                        style={{
+                          top: (w.startMin / 60) * wysokoscGodziny,
+                          height: (czas / 60) * wysokoscGodziny,
+                          left: `${((pozycja?.col ?? 0) / kolumn) * 100}%`,
+                          width: `${100 / kolumn}%`,
+                          animationDelay: wejscie
+                            ? `${indeksDnia * 40 + (dnia.length + treningi.length + indeks) * 30}ms`
+                            : undefined,
+                        }}
+                      >
+                        <button
+                          type="button"
+                          data-trip-key={w.key}
+                          aria-haspopup="dialog"
+                          aria-expanded={openRenewalKey === w.key}
+                          onClick={(e) => onTripClick?.(w, e.currentTarget)}
+                          // Pominięte zajęcie nie daje się przeciągać, a gest nad nim nie zaznacza zakresu
+                          onPointerDown={pominiety ? undefined : (e) => zacznij(e, "move", { occurrence: w })}
+                          title={`${w.title} ${godzinyWpisu}`}
+                          aria-label={`${w.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyWpisu}, ${pominiety ? "Pominięty" : "Wyjazd"}`}
+                          // Wpis wyjazdu (.ev.tr) ma kreskę z lewej; pominięty (.ev.skp): białe tło, przerywana ramka, przekreślony
+                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[6px] px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${pominiety ? " opacity-60" : ""}`}
+                          style={{
+                            background: pominiety ? "#fff" : kolor.tlo,
+                            border: `1px ${pominiety ? "dashed" : "solid"} ${pominiety && w.training ? barwa : kolor.ramka}`,
+                            color: kolor.tekst,
+                            ...(ciasny ? { borderTopWidth: 0, borderBottomWidth: 0 } : {}),
+                            ...(pominiety ? {} : { borderLeftWidth: 3 }),
+                            boxShadow: openRenewalKey === w.key ? `0 0 0 2px ${KOLOR_ZAZNACZENIA}` : undefined,
+                          }}
+                        >
+                          <span className="flex min-w-0 items-center gap-[5px] text-xs leading-4 font-semibold whitespace-nowrap">
+                            {pominiety && w.training && <Activity size={11} strokeWidth={2.5} aria-hidden="true" className="flex-none" />}
+                            <span className={`min-w-0 truncate${pominiety ? " line-through" : ""}`}>{w.title}</span>
+                          </span>
+                          {wysokosc >= 40 && (
+                            <span className="block truncate font-mono text-[10.5px] leading-[14px] tabular-nums opacity-85">
+                              {godzinyWpisu}
+                            </span>
+                          )}
+                        </button>
+                        {punkt && czas >= 30 && (
+                          <div
+                            data-testid={`uchwyt-${w.key}`}
+                            data-uchwyt
+                            aria-hidden="true"
+                            title="Przeciągnij, żeby zmienić długość"
+                            onPointerDown={(e) => zacznij(e, "resize", { occurrence: w })}
+                            className="absolute right-1 bottom-0 left-1 h-[7px] cursor-ns-resize"
+                          />
+                        )}
                       </div>
                     );
                   })}

@@ -30,6 +30,7 @@ import { NOT_MOVED } from "@/features/pages/catalog";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { SportItem } from "@/features/sport/model";
 import type { TaskRow } from "@/features/tasks/model";
+import { loadTodayTrip, type TodayTripData } from "@/features/travel/load-travel";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { firstStepsDone, type FirstStepKey } from "./first-steps-model";
@@ -50,7 +51,10 @@ const DOMYSLNY_CEL_KM = 25;
 const DOMYSLNY_CEL_TRENINGOW = 3;
 
 export type TodayData = {
+  // Karta wyjazdu, jego dzisiejsze bloki i pominięte zajęcia; null = bez wyjazdu
+  trip: TodayTripData | null;
   profile: {
+    // Strefa tego ekranu: w trakcie wyjazdu strefa celu (Podróże, r. 30)
     timezone: string;
     weekStart: "mon" | "sun";
     clock: "24" | "12";
@@ -118,16 +122,24 @@ export async function loadToday(
   now: Date = new Date(),
 ): Promise<Omit<TodayData, "projects" | "blockProjects">> {
   // Profil najpierw: strefa i początek tygodnia wyznaczają zakresy pozostałych zapytań
-  const { data: p, error: blad } = await supabase
+  const profilRes = supabase
     .from("profiles")
     .select(
       "timezone, week_start, clock, currency, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports, block_status_since, sleep_bedtime, today_show_renewals",
     )
     .eq("user_id", userId)
     .maybeSingle();
+  // Wyjazd razem z profilem: od niego zależy strefa ekranu. Jego błąd chowa tylko kartę
+  const [{ data: p, error: blad }, trip] = await Promise.all([
+    profilRes,
+    loadTodayTrip(supabase, userId, now).catch((e) => {
+      console.error("Dziś: nie udało się wczytać wyjazdu", e);
+      return null;
+    }),
+  ]);
   if (blad) throw new Error(blad.message);
 
-  const timezone = safeTimezone(p?.timezone);
+  const timezone = trip?.trip.away ? trip.trip.timezone : safeTimezone(p?.timezone);
   const startTygodnia: "mon" | "sun" = p?.week_start === "sun" ? "sun" : "mon";
   const profile = {
     timezone,
@@ -283,6 +295,7 @@ export async function loadToday(
   }
 
   return {
+    trip,
     firstSteps: {
       hidden: p?.first_steps_hidden ?? false,
       done: firstStepsDone(p?.first_steps, {

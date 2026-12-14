@@ -27,7 +27,8 @@ export default defineConfig({
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
-    // Zmienne (adres Supabase, klucze, Turnstile) przechodzą z procesu testów do serwera aplikacji
-    env: process.env as Record<string, string>,
+    // Zmienne (adres Supabase, klucze, Turnstile) przechodzą z procesu testów do serwera aplikacji.
+    // GEO_DISABLED: wyszukiwanie miejsc (Photon, Nominatim) nie wychodzi z testów na zewnątrz
+    env: { ...(process.env as Record<string, string>), GEO_DISABLED: "1" },
   },
 });

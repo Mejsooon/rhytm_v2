@@ -29,6 +29,9 @@ async function zaloguj() {
 function odswiez() {
   revalidatePath("/pieniadze");
   revalidatePath("/pieniadze/subskrypcje");
+  // Cofnięty import mógł być już przypisany do wyjazdu
+  revalidatePath("/podroze", "layout");
+  revalidatePath("/dzis");
 }
 
 // Wpisy z zakresu pliku ± 3 dni, z importu także usunięte i te, którym potem zmieniono datę, a spoza zakresu
@@ -46,6 +49,8 @@ export async function loadKnown(from: IsoDate, to: IsoDate): Promise<{ ok: true;
       .from("money_transactions")
       .select("kind, date, description, amount, category_id, account_id, to_account_id, renewal_date, import_key, deleted_at")
       .eq("user_id", userId)
+      // Płatności wyjazdów „poza Pieniędzmi” zna tylko, gdy same przyszły z wyciągu: ten sam plik nie może ich dodać drugi raz
+      .or("outside.eq.false,import_key.not.is.null")
       .order("date", { ascending: false })
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })

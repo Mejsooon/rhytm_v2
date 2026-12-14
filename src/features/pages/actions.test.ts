@@ -563,6 +563,9 @@ describe("loadTrash", () => {
     tables.project_tasks = fakeTable({ data: [{ id: "z1", title: "Makiety", deleted_at: "2026-11-13T10:00:00Z", projects: { title: "Portfolio" } }] });
     tables.food_recipes = fakeTable({ data: [{ id: "r1", name: "Makaron z tuńczykiem", time_min: 20, servings: 2, deleted_at: "2026-11-12T10:00:00Z" }] });
     tables.food_products = fakeTable({ data: [{ id: "f1", name: "Ryż", unit: "g", kcal: 350.4, deleted_at: "2026-11-11T10:00:00Z" }] });
+    tables.trips = fakeTable({ data: [{ id: "w1", title: "Gdańsk", start_date: "2026-09-04", end_date: "2026-09-06", deleted_at: "2026-11-10T10:00:00Z" }] });
+    tables.trip_points = fakeTable({ data: [{ id: "u1", title: "Oceanarium", day: 2, deleted_at: "2026-11-09T10:00:00Z", trips: { title: "Lizbona" } }] });
+    tables.trip_bookings = fakeTable({ data: [{ id: "r1", title: "Hostel", code: "", deleted_at: "2026-11-08T10:00:00Z", trips: { title: "Lizbona" } }] });
     tables.learn_books = fakeTable({
       data: [
         { id: "k1", title: "Mindset", author: "Carol Dweck", status: "drop", deleted_at: "2026-11-17T10:00:00Z" },
@@ -606,6 +609,11 @@ describe("loadTrash", () => {
         { kind: "project", id: "p1", title: "rhytm v3", detail: "Projekt · Własne", deletedAt: "2026-11-14T10:00:00Z" },
         { kind: "task", id: "z1", title: "Makiety", detail: "Zadanie w Portfolio", deletedAt: "2026-11-13T10:00:00Z" },
       ],
+      travel: [
+        { kind: "trip", id: "w1", title: "Gdańsk", detail: "Wyjazd · 4–06.09.2026", deletedAt: "2026-11-10T10:00:00Z" },
+        { kind: "point", id: "u1", title: "Oceanarium", detail: "Punkt planu · Podróż · Lizbona, dzień 2", deletedAt: "2026-11-09T10:00:00Z" },
+        { kind: "booking", id: "r1", title: "Hostel", detail: "Rezerwacja · Podróż · Lizbona", deletedAt: "2026-11-08T10:00:00Z" },
+      ],
       food: [
         { kind: "recipe", id: "r1", title: "Makaron z tuńczykiem", detail: "Przepis · 20 min · 2 porcje", deletedAt: "2026-11-12T10:00:00Z" },
         { kind: "product", id: "f1", title: "Ryż", detail: "Produkt · 350 kcal na 100 g", deletedAt: "2026-11-11T10:00:00Z" },
@@ -617,13 +625,13 @@ describe("loadTrash", () => {
     expect(tables.project_tasks.is).toHaveBeenCalledWith("projects.deleted_at", null);
   });
 
-  it("błąd odczytu Projektów i Odżywiania idzie do logu, a reszta Kosza zostaje", async () => {
+  it("błąd odczytu Projektów, Podróży i Odżywiania idzie do logu, a reszta Kosza zostaje", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     tables.pages = fakeTable({ data: [{ id: STRONA, title: "Stara", deleted_at: "2026-11-18T10:00:00Z", template_key: null }] });
     for (const t of ["page_rows", "learn_books", "learn_courses"]) tables[t] = fakeTable({ data: [] });
-    for (const t of ["projects", "project_tasks", "food_recipes", "food_products"]) tables[t] = fakeTable({ error: { message: "x" } });
-    expect(await loadTrash()).toMatchObject({ ok: true, pages: [{ id: STRONA }], projects: [], food: [] });
-    expect(log).toHaveBeenCalledTimes(4);
+    for (const t of ["projects", "project_tasks", "food_recipes", "food_products", "trips", "trip_points", "trip_bookings"]) tables[t] = fakeTable({ error: { message: "x" } });
+    expect(await loadTrash()).toMatchObject({ ok: true, pages: [{ id: STRONA }], projects: [], travel: [], food: [] });
+    expect(log).toHaveBeenCalledTimes(7);
     log.mockRestore();
   });
 });

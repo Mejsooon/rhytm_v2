@@ -34,6 +34,7 @@ import {
   type PageField,
 } from "@/features/pages/fields";
 import { NOT_MOVED } from "@/features/pages/catalog";
+import type { TripCalendar } from "@/features/travel/load-travel";
 
 export type CategoryRow = Database["public"]["Tables"]["categories"]["Row"];
 
@@ -61,6 +62,8 @@ export type CalendarData = {
   renewals?: RenewalsData;
   // Nawyki powiązane z blokami (tylko strona /kalendarz; dokłada je loadBlockHabits)
   habits?: BlockHabits;
+  // Wyjazdy z wpisami w zakresie i ich pominięte zajęcia (tylko strona /kalendarz; dokłada je loadTripEvents)
+  trips?: Pick<TripCalendar, "context" | "trips" | "skips">;
   // Projekty do wyboru w oknie bloku i projekt każdego przypiętego bloku (po id bloku), oba bez Kosza.
   // Nie ma ich w loadCalendar: dokładają je strony /kalendarz i /dzis (loadCalendarProjects)
   projects: ProjectOption[];

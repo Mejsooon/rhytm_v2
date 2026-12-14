@@ -4,7 +4,7 @@ import { addDays } from "@/features/calendar/view-range";
 import type { SportProfile } from "./load-sport";
 import { formatDuration, formatKm, formatPace, plPlural, sportStatus, type RunKind, type SportClock, type SportItem, type SportStatus } from "./model";
 import { shiftPeriod, weekStartOf } from "./overview-model";
-import { miejscownik, nazwaMiesiaca, type Readout } from "./stats-model";
+import { miejscownik, nazwaMiesiaca, wzrost, type Readout } from "./stats-model";
 import { liczba, weekModel, type WeekGap } from "./week-model";
 
 const KIND_LABEL: Record<RunKind | "other", string> = {
@@ -82,13 +82,13 @@ export function runStats(items: SportItem[], p: SportProfile, c: SportClock, eas
     },
     {
       k: `Km · ${nazwaMiesiaca(c.today)}`, v: formatKm(kmMiesiaca), u: "km", sub: "",
-      ...(kmPoprzedniego > 0 && kmMiesiaca > kmPoprzedniego && {
-        tri: {
-          dir: "up" as const,
-          h: `+${formatKm(r1(kmMiesiaca - kmPoprzedniego))} km więcej niż w ${miejscownik(`${poprzedni}-01`)}`,
-          d: `${wielka(nazwaMiesiaca(`${poprzedni}-01`))}: ${formatKm(kmPoprzedniego)} km, ${nazwaMiesiaca(c.today)}: ${formatKm(kmMiesiaca)} km.`,
-        },
-      }),
+      ...wzrost(
+        kmPoprzedniego,
+        r1(kmMiesiaca - kmPoprzedniego),
+        miejscownik(`${poprzedni}-01`),
+        `+${formatKm(r1(kmMiesiaca - kmPoprzedniego))} km więcej niż w ${miejscownik(`${poprzedni}-01`)}`,
+        `${wielka(nazwaMiesiaca(`${poprzedni}-01`))}: ${formatKm(kmPoprzedniego)} km, ${nazwaMiesiaca(c.today)}: ${formatKm(kmMiesiaca)} km.`,
+      ),
     },
     {
       k: "Śr. tempo", v: avgS === null ? "—" : formatPace(avgS), u: avgS === null ? "" : "/km",

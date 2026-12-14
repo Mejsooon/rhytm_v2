@@ -23,7 +23,7 @@ vi.mock("./import-dialog", () => ({
 }));
 
 import { MonthView } from "./month-view";
-import { moneyData } from "./test-data";
+import { moneyData, tripMoneyData } from "./test-data";
 import { TransactionsTable } from "./transactions-table";
 
 beforeEach(() => vi.clearAllMocks());
@@ -260,5 +260,31 @@ describe("MonthView", () => {
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Usuń"]);
     // Korekta nie wchodzi do sumy: 972,13 bez zmian
     expect(screen.getByText(/suma widocznych/)).toHaveTextContent("972,13 zł");
+  });
+
+  it("wyjazdy mają linki w tabeli, w Budżetach i w najbliższych płatnościach, a Podróże nie mają limitu", () => {
+    render(<MonthView data={tripMoneyData()} />);
+    expect(within(screen.getByRole("row", { name: /Karta SIM/ })).getByRole("link", { name: "Lizbona" })).toHaveAttribute("href", "/podroze/lis");
+    const budzety = screen.getByRole("region", { name: /Budżety kategorii/ });
+    expect(within(budzety).getByRole("link", { name: /Lizbona 1\s769 z 3\s000\szł/ })).toHaveAttribute("href", "/podroze/lis");
+    expect(within(budzety).queryByRole("button", { name: /limit:? Podróże/i })).toBeNull();
+    const platnosci = screen.getByRole("region", { name: /Najbliższe płatności/ });
+    expect(within(platnosci).getByRole("link", { name: "Lisboa Card" })).toHaveAttribute("href", "/podroze/lis");
+    expect(platnosci).toHaveTextContent("za 23 dni · podróż");
+  });
+
+  it("usunięcie mówi „znów do opłacenia” tylko przy płatności rezerwacji", async () => {
+    const user = userEvent.setup();
+    akcje.deleteTransactions.mockResolvedValue({ ok: true });
+    const d = tripMoneyData();
+    render(<MonthView data={{ ...d, txs: [{ ...d.txs.find((t) => t.bookingId === "casa")!, id: "zwrot", description: "Zwrot", amount: -10000 }, ...d.txs] }} />);
+    for (const [wiersz, koniec] of [["Lot WAW ⇄ LIS · TAP", "· w wyjeździe znów do opłacenia"], ["Karta SIM", "(−39,00 zł)"], ["Zwrot", "(100,00 zł)"]]) {
+      await user.click(screen.getByRole("button", { name: `Akcje: ${wiersz}` }));
+      // Zwrotu nie da się powielić
+      expect(screen.queryByRole("menuitem", { name: "Duplikuj na dziś" }) === null).toBe(wiersz === "Zwrot");
+      await user.click(screen.getByRole("menuitem", { name: "Usuń" }));
+      expect((toast.mock.lastCall![0] as string).replace(/\s/g, " ").endsWith(koniec)).toBe(true);
+    }
+    expect(screen.getByRole("row", { name: /^14\.11 Zwrot/ })).toHaveTextContent(/\+100,00/);
   });
 });

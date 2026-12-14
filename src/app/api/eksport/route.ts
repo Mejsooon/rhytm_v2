@@ -62,6 +62,10 @@ const TABELE: [string, string[], string][] = [
   ["food_recipe_items", ["id"], "*"],
   ["food_entries", ["id"], "*"],
   ["food_shopping", ["product_id"], "*"],
+  ["trips", ["id"], "*"],
+  ["trip_points", ["id"], "*"],
+  ["trip_bookings", ["id"], "*"],
+  ["trip_items", ["id"], "*"],
   ["vaults", ["user_id"], "*"],
   // Bez kluczy urządzenia (endpoint, p256dh, auth) — poza przeglądarką są bezużyteczne
   [

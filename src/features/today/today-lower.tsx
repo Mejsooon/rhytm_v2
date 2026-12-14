@@ -10,6 +10,7 @@ import type { TodayData } from "./load-today";
 import { todayHabits } from "./model";
 import { InsightCard, RenewalCard, TipCard } from "./side-cards";
 import { SleepChart } from "./sleep-chart";
+import { TripSoonCard } from "./trip-card";
 import type { Busy } from "./slots-model";
 import type { TodayBlock } from "./status-model";
 import { TodayHabits } from "./today-habits";
@@ -41,15 +42,16 @@ export function TodayLower({
   // „Przenieś na …” z „Wniosku”: okno „Zostaw albo przenieś” z własnym terminem
   onMove: (block: TodayBlock, own: { date: IsoDate; startMin: number }) => void;
 }) {
-  const { profile, today } = data;
+  const { profile, today, trip } = data;
   const nr = (n: number) => `0${n + (fresh ? 1 : 0)}`;
   const godz = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, profile.clock);
   const koniec = addDays(data.weekStartDate, 6);
   const tydzien = weekTable(blocks, data.categories, data.weekStartDate, today);
 
-  // „Przenieś na …” = dzisiejszy blok po 18:00 na start najlepszego okna: dziś, jeśli jeszcze zdąży, inaczej jutro
+  // „Przenieś na …” = dzisiejszy blok po 18:00 na start najlepszego okna: dziś, jeśli jeszcze zdąży, inaczej jutro.
+  // W trakcie wyjazdu nic nie sugerujemy
   const wniosek = startInsight(blocks, today);
-  const kandydat = wniosek.candidate && wniosek.best ? wniosek.candidate : null;
+  const kandydat = wniosek.candidate && wniosek.best && trip?.trip.mode !== "on" ? wniosek.candidate : null;
   const cel = kandydat
     ? (() => {
         const startMin = wniosek.best!.from * 60;
@@ -87,6 +89,7 @@ export function TodayLower({
         />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
+        {trip?.trip.mode === "soon" && <TripSoonCard trip={trip} nowMin={nowMin} />}
         <InsightCard
           insight={wniosek}
           num={nr(5)}
@@ -98,7 +101,7 @@ export function TodayLower({
           }}
         />
         <SleepChart logs={data.sleepLogs} goalMin={profile.sleepGoalMin} today={today} num={nr(6)} onAdd={onSleep} />
-        <RenewalCard renewal={data.renewal} currency={profile.currency} />
+        {!trip && <RenewalCard renewal={data.renewal} currency={profile.currency} />}
         {fresh && <TipCard />}
       </div>
     </div>
