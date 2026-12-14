@@ -138,7 +138,7 @@ export const WALK_KM = 2;
 // ---------- Teksty ----------
 
 const dwie = (n: number) => String(n).padStart(2, "0");
-const dm = (d: IsoDate) => `${d.slice(8)}.${d.slice(5, 7)}`;
+export const dm = (d: IsoDate) => `${d.slice(8)}.${d.slice(5, 7)}`;
 const cyfra = (d: IsoDate) => String(Number(d.slice(8)));
 const miesiac = (d: IsoDate) => MIESIACE_DOP[Number(d.slice(5, 7)) - 1];
 
@@ -166,6 +166,19 @@ export function parseTime(text: string): number | null | undefined {
   if (!m) return undefined;
   const [h, min] = [Number(m[1]), Number(m[2] ?? 0)];
   return h > 23 || min > 59 ? undefined : h * 60 + min;
+}
+// Data wpisana ręcznie: „12.02.2027”, a z `trip` także „12.02” (rok z terminu wyjazdu); puste = null, zły zapis = undefined
+export function parseDay(text: string, trip?: Pick<Trip, "start" | "end">): IsoDate | null | undefined {
+  const t = text.trim();
+  if (!t) return null;
+  const m = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{4})?)?$/.exec(t);
+  if (!m || (!m[3] && !trip)) return undefined;
+  const lata = m[3] ? [m[3]] : [trip!.start.slice(0, 4), trip!.end.slice(0, 4)];
+  const daty = lata.map((rok) => `${rok}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`).filter((d) => {
+    const ms = Date.parse(`${d}T00:00:00Z`);
+    return d >= "2000-01-01" && !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(d);
+  });
+  return daty.find((d) => trip && d >= trip.start && d <= trip.end) ?? daty[0];
 }
 // „Casa Alfama · 4 noce” → „Casa Alfama”
 export const bookingName = (title: string) => title.split(" · ")[0];
@@ -458,6 +471,9 @@ export const emptyDays = (d: TripData, timezone: string) => tripDays(d.trip).fil
 // Położenie punktu; null = „bez adresu”
 export const pointAt = (trip: Pick<Trip, "stayAt">, p: TripPoint): LatLon | null => (p.atStay ? trip.stayAt : p.at);
 const toSamo = (a: LatLon | null, b: LatLon | null) => !!a && !!b && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lon - b.lon) < 1e-5;
+// Wspólny klucz punktów w tym samym miejscu (zaznaczanie na mapie i w planie): „bed” = nocleg, punkt bez adresu ma własny
+export const placeKey = (trip: Pick<Trip, "stayAt">, p: TripPoint): string =>
+  p.atStay || toSamo(p.at, trip.stayAt) ? "bed" : p.at ? `${p.at.lat.toFixed(5)},${p.at.lon.toFixed(5)}` : p.id;
 // Same punkty dnia po kolei; strefa nie wpływa na kolejność
 const punktyDnia = (d: TripData, day: number) => dayPoints(d, day, "UTC").flatMap((r) => r.point ?? []);
 

@@ -33,6 +33,38 @@ import type { BookingInput, EditTripInput, ExpenseInput, MoveInput, PointInput }
 // Jeden komunikat naraz: „Cofnij” ze starszego nadpisałoby nowszą zmianę
 const TOAST = "podroze";
 
+// Wyjazd po zapisie okna edycji i okna rezerwacji: zmiana na ekranie i podgląd w oknie
+export function applyTrip(d: TripData, input: EditTripInput): TripData {
+  const zostaja = d.items.filter((i) => !i.fromTemplate || i.done);
+  return {
+    ...d,
+    trip: { ...d.trip, ...input },
+    points: d.points.filter((p) => !lostPoints([p], nights(input)).length),
+    items:
+      input.template === d.trip.template
+        ? d.items
+        : [
+            ...zostaja,
+            ...templateItems(input.template)
+              .filter((n) => !zostaja.some((i) => i.title.trim().toLowerCase() === n.title.toLowerCase()))
+              .map((n, i) => ({ id: crypto.randomUUID(), ...n, done: false, fromTemplate: true, position: 1000 + i })),
+          ],
+  };
+}
+export function applyBooking(d: TripData, input: BookingInput): TripData {
+  const { pay, id: stareId, ...pola } = input;
+  const bookingId = stareId ?? crypto.randomUUID();
+  const stara = d.bookings.find((b) => b.id === bookingId);
+  const nowa = { ...pola, id: bookingId, dueDate: pay.mode === "paid" ? (stara?.dueDate ?? null) : input.dueDate, createdAt: stara?.createdAt ?? new Date().toISOString() };
+  const jej = d.payments.filter((p) => p.bookingId === bookingId);
+  const cena = input.price * (input.per === "person" ? d.trip.people : 1);
+  return {
+    ...d,
+    bookings: stara ? d.bookings.map((b) => (b === stara ? nowa : b)) : [...d.bookings, nowa],
+    payments: [...d.payments.filter((p) => p.bookingId !== bookingId), ...nextPayments(nowa, jej, cena, pay, () => crypto.randomUUID(), new Date().toISOString())],
+  };
+}
+
 // `data`: wyjazd z nałożonymi zmianami, które jeszcze się zapisują. Każda zmiana zwraca false, gdy się nie zapisała
 // (komunikat już był). tekst null = bez toastu i bez „Cofnij”.
 export function useTripSave(page: Pick<TripPage, "data" | "today" | "defaultAccountId">) {
@@ -82,23 +114,7 @@ export function useTripSave(page: Pick<TripPage, "data" | "today" | "defaultAcco
     data,
 
     updateTrip: (input: EditTripInput, tekst: string | null) =>
-      zapisz(["trip", input], (d) => {
-        const zostaja = d.items.filter((i) => !i.fromTemplate || i.done);
-        return {
-          ...d,
-          trip: { ...d.trip, ...input },
-          points: d.points.filter((p) => !lostPoints([p], nights(input)).length),
-          items:
-            input.template === d.trip.template
-              ? d.items
-              : [
-                  ...zostaja,
-                  ...templateItems(input.template)
-                    .filter((n) => !zostaja.some((i) => i.title.trim().toLowerCase() === n.title.toLowerCase()))
-                    .map((n, i) => ({ id: crypto.randomUUID(), ...n, done: false, fromTemplate: true, position: 1000 + i })),
-                ],
-        };
-      }, () => updateTrip(id, input), tekst),
+      zapisz(["trip", input], (d) => applyTrip(d, input), () => updateTrip(id, input), tekst),
 
     // Nowy punkt dostaje id z crypto.randomUUID()
     savePoint: (input: PointInput, tekst: string | null) =>
@@ -109,19 +125,7 @@ export function useTripSave(page: Pick<TripPage, "data" | "today" | "defaultAcco
     setPointCalendar: (pointId: string, on: boolean, tekst: string | null) => zapisz(["cal", pointId, on], punkt(pointId, { inCalendar: on }), () => setPointCalendar(id, pointId, on), tekst),
 
     saveBooking: (input: BookingInput, tekst: string | null) =>
-      zapisz(["booking", input], (d) => {
-        const { pay, id: stareId, ...pola } = input;
-        const bookingId = stareId ?? crypto.randomUUID();
-        const stara = d.bookings.find((b) => b.id === bookingId);
-        const nowa = { ...pola, id: bookingId, dueDate: pay.mode === "paid" ? (stara?.dueDate ?? null) : input.dueDate, createdAt: stara?.createdAt ?? new Date().toISOString() };
-        const jej = d.payments.filter((p) => p.bookingId === bookingId);
-        const cena = input.price * (input.per === "person" ? d.trip.people : 1);
-        return {
-          ...d,
-          bookings: stara ? d.bookings.map((b) => (b === stara ? nowa : b)) : [...d.bookings, nowa],
-          payments: [...d.payments.filter((p) => p.bookingId !== bookingId), ...nextPayments(nowa, jej, cena, pay, () => crypto.randomUUID(), new Date().toISOString())],
-        };
-      }, () => saveBooking(id, input), tekst),
+      zapisz(["booking", input], (d) => applyBooking(d, input), () => saveBooking(id, input), tekst),
     deleteBooking: (bookingId: string, keep: boolean, tekst: string | null) =>
       zapisz(["booking-", bookingId, keep], (d) => ({
         ...d,
