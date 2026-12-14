@@ -1,18 +1,17 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-14 (Hasła wg „Rhytm Data Design” scalone, PR 82).
+Ostatnia aktualizacja: 2026-12-14 (Odżywianie i zmiany w Sporcie gotowe na gałęzi).
 
 ## Następny krok (start w nowym czacie)
 
-**Teraz: sekcja Odżywianie** (decyzja Mejsona z 14.12), przed Filmami i resztą listy niżej. Nic jeszcze nie zaczęte: nie ma pytań, specu, planu ani kodu.
-- Makiety w `docs/design/mockups`: `CMNutrition`, `CMNutritionPlan`, `CMNutritionRecipes`, `CMNutritionAdd`, `CMNutritionRecipe`, `CMNutritionRecipeAdd`, `CMNutritionProduct`. Przed startem porównać je z kanwą i przeczytać notatki oraz komentarze.
-- Nowy moduł z własną tabelą, jak Nauka i Projekty; w kodzie nie ma dziś posiłków ani przepisów. Dawny etap 9 „Przepisy” ma makiety w tej sekcji, więc najpewniej wchodzi do niej (potwierdzić w pytaniach).
-- Zacząć od świeżej kopii roboczej z `origin/main`, gałąź `feat/odzywianie-data-design`. Kolejność pracy i wskazówki dla wszystkich sekcji są w punkcie „Pieniądze” niżej.
+**Teraz: sekcja Odżywianie i zmiany w Sporcie** na gałęzi `feat/odzywianie-data-design` (kopia `.claude/worktrees/odzywianie`), kod gotowy, PR otwarty. Spec `specs/2026-12-14-odzywianie-design.md`, plan `plans/2026-12-14-odzywianie.md`, „Do decyzji” 1–17 w `dziennik/2026-12-14.md`.
+- Kolejność: zielone CI → Mejson puszcza migrację `20261225100000_odzywianie.sql` (`pnpm exec supabase db push --remote` z tej gałęzi) → sprawdzenie listy migracji → „scal do main”. Nowy kod nie działa na starej bazie; cofnięcie aplikacji jest bezpieczne.
+- Obejmuje dawny etap 9 „Przepisy”. Następna sekcja z makietami: Podróże (`CMTravel`, `CMTrip`) albo Strony, Ustawienia i Kosz, Logowanie i Onboarding, na sygnał Mejsona. Do tych dwóch ostatnich odłożone: powiadomienie o posiłku, limit przepisów w planie Free, kcal w onboardingu.
 - `cacheComponents` trzyma opuszczony ekran w `<Activity>`: stan zostaje po wyjściu, więc to, co ma zniknąć, czyścić w sprzątaniu `useLayoutEffect`.
 
 **Kierunek od 2026-12-10 (Mejson):** pełny redesign webu A–Z (tylko laptop) → aplikacja desktopowa w Electronie → telefon dopiero na końcu, osobnym projektem. Kod i makiety telefonu usunięte i scalone (PR 57, `a50280e`); „Do decyzji” w `dziennik/2026-12-10.md`. Wszystko poniżej o telefonie (etap 6 część 2b, pakiety telefonu) jest nieaktualne.
 
-0. **Makiety:** wiążąca kanwa „Rhytm Data Design” (`9fcc947b-…`), komplet 137 ekranów w `docs/design/mockups` (stan kanwy z 13.12 po południu). Wieczorem 13.12 na kanwie zmieniło się 9 makiet logowania i rejestracji, a 7 plików `…Runner` z niej zniknęło; do pobrania przy sekcji logowania.
+0. **Makiety:** wiążąca kanwa „Rhytm Data Design” (`9fcc947b-…`), komplet 142 ekranów w `docs/design/mockups` (stan kanwy z 14.12 po południu, bez logowania). Wieczorem 13.12 na kanwie zmieniło się 9 makiet logowania i rejestracji, a 7 plików `…Runner` z niej zniknęło; do pobrania przy sekcji logowania.
 00. **Dziś wg „Rhytm Data Design” (części A i B) scalone 11.12**, razem z poprawkami paska, logo i animacjami. Migracja `20261217100000_status_czesciowo` jest na produkcji.
 000. **Kalendarz wg „Rhytm Data Design” scalony 11.12:** K1 (PR 70), K2 — potwierdzanie bloków (PR 71), animacja dymków i bloków (PR 72, `5afd19d`). Migracja `20261218100000_potwierdzanie_blokow` jest na produkcji.
 0000. **Sport i trening siłowy wg „Rhytm Data Design” scalony 12.12** (PR 75; spec `specs/2026-12-12-sport-design.md`, plan `plans/2026-12-12-sport.md`). Migracja `20261219100000_sport_niezrobione` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji”.
@@ -41,7 +40,7 @@ Ostatnia aktualizacja: 2026-12-14 (Hasła wg „Rhytm Data Design” scalone, PR
    - Decyzja Mejsona (4.12): Filmy od początku mają pola **Sezon** i **Odcinek**, żeby karta „Oglądam teraz” z przyciskami „+1 odcinek” i „Koniec sezonu” działała.
    - Makiety: `NWFilms` (web, wiążąca), `MNFilm*` (telefon, później). Zmiany z redesignu zapisane w `specs/2026-12-04-redesign-webu.md`, sekcja „Dla etapów 8–12”.
    - Migracja z testem pgTAP; puszcza Mejson (`pnpm exec supabase db push --remote`).
-2. Potem po kolei, każdy na sygnał Mejsona: **11 Podróże** (9 Przepisy najpewniej wchodzi do sekcji Odżywianie, 10 Kursy wchodzi do sekcji Nauka, 12 Budżet wszedł do sekcji Pieniądze; tylko web; telefon odłożony decyzją z 5.12).
+2. Potem po kolei, każdy na sygnał Mejsona: **11 Podróże** (9 Przepisy wszedł do sekcji Odżywianie, 10 Kursy wchodzi do sekcji Nauka, 12 Budżet wszedł do sekcji Pieniądze; tylko web; telefon odłożony decyzją z 5.12).
 3. **Telefon odłożony:** etap 6 część 2b stoi na `feat/northwind-moduly-telefon-2b` (zadania 1–6 gotowe, zadanie 7 jako WIP `fc7cb8c`).
 4. Proces bez zmian: przed pakietem pytania z rekomendacją, spec → plan → wykonanie z recenzjami, PR, zielone CI, scalenie po „scal do main”, potem czekanie na sprawdzenie.
 
@@ -54,6 +53,7 @@ Aplikacja Mejsona do organizacji życia. Moduły:
 - **Nawyki i sen:** heatmapa i dziennik snu.
 - **Nauka:** książki i kursy.
 - **Projekty:** kamienie, zadania i bloki w Kalendarzu.
+- **Odżywianie:** kcal i makro dnia, plan tygodnia, przepisy, produkty, zakupy.
 - **Moduły z katalogu (Strony WWW):** tabele z szablonów.
 - **Hasła:** sejf zero-knowledge.
 - **Onboarding i ustawienia.**
