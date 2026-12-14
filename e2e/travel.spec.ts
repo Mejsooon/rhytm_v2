@@ -40,7 +40,6 @@ test.describe("Podróże", () => {
     };
 
     // Nowy wyjazd
-    await page.goto("/podroze");
     await page.goto("/podroze?nowy=1");
     const nowy = page.getByRole("dialog", { name: "Nowy wyjazd" });
     await expect(nowy).toBeVisible();
