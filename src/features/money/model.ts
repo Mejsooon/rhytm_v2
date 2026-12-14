@@ -98,7 +98,8 @@ export type MonthStats = {
   dayLimit: number | null;
   byCategory: { category: Category; spent: number; n: number; limit: number | null; auto: boolean }[];
   // txs także z podróżami, kwoty bez nich
-  perDay: { day: number; free: number; fixed: number; noLimit: number; txs: Tx[] }[];
+  // trips: podróże dnia, poza limitem
+  perDay: { day: number; free: number; fixed: number; trips: number; noLimit: number; txs: Tx[] }[];
   over: { category: Category; by: number }[];
 };
 // note to linijka pod wynikiem, sub drobny podpis pod nią; bar w procentach
@@ -224,6 +225,7 @@ export function monthStats(d: MoneyData): MonthStats {
         day: i + 1,
         free: suma(free),
         fixed: suma(txs.filter((t) => t.categoryId === staleId)),
+        trips: suma(txs.filter((t) => t.categoryId === podrozeId)),
         noLimit: suma(free.filter((t) => bezLimitu.has(t.categoryId ?? ""))),
         txs,
       };
