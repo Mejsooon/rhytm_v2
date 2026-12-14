@@ -14,6 +14,7 @@ import { dm, otherExpenses, paymentText, tripBudget, tripZl } from "./model";
 import { ZLY_WYDATEK } from "./schemas";
 import type { TripSideProps } from "./trip-side";
 import { LINK, POLE_PANELU, SidePanel } from "./trip-ui";
+import { useRowFocus } from "./use-row-focus";
 
 const PUSTE = { id: "", nazwa: "", kwota: "" };
 
@@ -30,6 +31,7 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
   const skala = Math.max(trip.budget, czesci.reduce((a, p) => a + Math.max(0, p.v), 0));
   const wydatki = otherExpenses(payments).sort((x, y) => y.date.localeCompare(x.date) || y.createdAt.localeCompare(x.createdAt));
 
+  const fokusPoUsunieciu = useRowFocus();
   const [pola, setPola] = useState(PUSTE);
   const [proba, setProba] = useState(false);
   const nazwa = pola.nazwa.trim();
@@ -104,9 +106,13 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
               <span className="font-mono text-[12.5px]">{zl(e.amount)}</span>
               <button
                 type="button"
+                data-usun="wydatek"
                 aria-label={`Usuń wydatek: ${opis}`}
                 title="Usuń"
-                onClick={() => void save.deleteExpense(e.id, `Usunięto wydatek „${opis}”`)}
+                onClick={(ev) => {
+                  fokusPoUsunieciu(ev.currentTarget, "#tp-budget [data-usun]", "bd-n");
+                  void save.deleteExpense(e.id, `Usunięto wydatek „${opis}”`);
+                }}
                 className="grid size-6 cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-[#a1a1aa] outline-none hover:bg-black/[.04] hover:text-[#b42318] focus-visible:shadow-focus"
               >
                 <X aria-hidden="true" className="size-3.5" />

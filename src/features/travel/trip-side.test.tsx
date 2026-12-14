@@ -231,6 +231,16 @@ describe("budżet i pakowanie", () => {
     expect(pole("Nowy wydatek: nazwa")).toHaveValue("");
   });
 
+  it("po usunięciu wydatku fokus przechodzi na sąsiedni, a po ostatnim na pole nowego", async () => {
+    akcje.deleteTripExpense.mockImplementation(() => new Promise(() => {}));
+    const user = pokaz();
+    screen.getByRole("button", { name: "Usuń wydatek: Karta SIM" }).focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Usuń wydatek: Ubezpieczenie podróżne" })).toHaveFocus());
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Nowy wydatek: nazwa" })).toHaveFocus());
+  });
+
   it("nieudany wydatek wraca do pól i ponawia się z tym samym id, następny ma nowe", async () => {
     akcje.addTripExpense.mockResolvedValueOnce({ ok: false, message: "Błąd" });
     const u = pokaz();

@@ -79,12 +79,13 @@ function odczyt(page: TripPage): ReadoutCardItem[] {
       v: rangeText(trip.start, trip.end),
       u: "",
       note: `${plPlural(nights(trip), "noc", "noce", "nocy")} · ${MIESIACE[Number(trip.start.slice(5, 7)) - 1]} ${trip.start.slice(0, 4)}`,
-      sub: `${start.slice(0, 2)} → ${dayText(trip.end).slice(0, 2)} · ${dni(wszystkie.length)}`,
+      sub: `${start.slice(0, 2)}${trip.start === trip.end ? "" : ` → ${dayText(trip.end).slice(0, 2)}`} · ${dni(wszystkie.length)}`,
       tip: { rows: [{ k: "Od", v: start }, { k: "Do", v: dayText(trip.end) }], note: "Zmienisz w oknie Edytuj wyjazd." },
     },
     {
       k: "Budżet",
-      v: kwota(m.total),
+      // Od 10 000 bez groszy, żeby zmieścił się obok budżet; dokładna suma jest w panelu „Budżet”
+      v: m.total >= 1_000_000 ? liczba(m.total, 0) : kwota(m.total),
       u: `/ ${kwota(trip.budget)}`,
       pasek: (
         <span role="img" aria-label={`Wydane i zarezerwowane ${zl(m.total)} z ${zl(trip.budget)}`} className="relative block h-2 w-full overflow-hidden rounded-full bg-black/[.06]">
@@ -155,7 +156,7 @@ export function TripView({ page: zSerwera, entry = null }: { page: TripPage; ent
   const dzien = wybranyDzien !== null && wybranyDzien <= ileDni ? wybranyDzien : null;
 
   const pierwszyPusty = emptyDays(page.data, page.timezone)[0]?.day ?? 1;
-  const dodajPunkt = (day: number) => setDodawanie({ day, draft: EMPTY_DRAFT });
+  const dodajPunkt = (day: number) => setDodawanie((a) => ({ day, draft: a?.draft ?? EMPTY_DRAFT }));
   const zaznacz = (key: string | null, day?: number) => {
     setZaznaczony(key);
     // Punkt z innego dnia niż pokazany na mapie przełącza mapę na swój dzień
@@ -255,7 +256,7 @@ export function TripView({ page: zSerwera, entry = null }: { page: TripPage; ent
         </div>
 
         <div className={cn("[animation-delay:60ms]", WEJSCIE)}>
-          <MoneyReadouts label="Wyjazd w liczbach" items={odczyt(page)} />
+          <MoneyReadouts fitUnits label="Wyjazd w liczbach" items={odczyt(page)} />
         </div>
 
         {zrobione < kroki.length && tripState(trip, page.today) !== "past" && (

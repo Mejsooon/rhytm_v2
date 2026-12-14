@@ -1,7 +1,7 @@
 "use client";
 
 // Plan dni wyjazdu (CMTrip, panel 03): oś z dniami, wiersze punktów i lotów oraz dodawanie punktu w dniu.
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 import Link from "next/link";
 import { Bed, Calendar, Landmark, Pencil, Plane, Plus, TrainFront, Utensils, X, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import { FERR } from "@/features/sport/sport-dialog";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import { calendarCount, DAY_COLORS, dayPoints, dayRoute, dayText, kmText, parseTime, placeKey, pointNumbers, timeText, tripBudget, tripDays, tripZl, type PlanRow, type PointKind, type TripPage } from "./model";
+import { useRowFocus } from "./use-row-focus";
 import type { useTripSave } from "./use-trip-save";
 
 export const KIND_ICON: Record<PointKind, LucideIcon> = { air: Plane, bed: Bed, see: Landmark, food: Utensils, transit: TrainFront };
@@ -52,7 +53,7 @@ const IKONA = "grid size-6 place-items-center rounded-[4px] border-0 bg-transpar
 const KAL =
   "grid size-6 place-items-center rounded-[4px] border border-black/10 bg-white p-0 text-[#a1a1aa] outline-none hover:border-[#3f7350] hover:text-[#3f7350] focus-visible:shadow-focus aria-checked:border-[#3f7350] aria-checked:bg-[#3f7350] aria-checked:text-white";
 
-// Otwarte dodawanie: dzień i pola na start (wracają, gdy zapis się nie uda)
+// Otwarte dodawanie: dzień i wpisane pola. Zmiana dnia przenosi je, a po nieudanym zapisie wracają
 export type Adding = { day: number; draft: PointDraft };
 
 export function DayPlan({
@@ -75,7 +76,7 @@ export function DayPlan({
   onSelect: (key: string, day: number) => void;
   onHover: (key: string | null) => void;
   adding: Adding | null;
-  onAdding: (a: Adding | null) => void;
+  onAdding: Dispatch<SetStateAction<Adding | null>>;
   // place: od razu na wyborze miejsca
   onPoint: (pointId: string, place?: boolean) => void;
   onBooking: (bookingId: string) => void;
@@ -84,6 +85,14 @@ export function DayPlan({
   const { trip } = data;
   const dni = tripDays(trip);
   const bloki = calendarCount(data, page);
+
+  const fokusPoUsunieciu = useRowFocus();
+  const otworz = (day: number) => onAdding((a) => ({ day, draft: a?.draft ?? EMPTY_DRAFT }));
+  // Czy w chwili odpowiedzi serwera jest otwarty jakiś formularz
+  const otwarty = useRef(false);
+  useEffect(() => {
+    otwarty.current = adding !== null && adding.day <= dni.length;
+  });
 
   // Po zamknięciu dodawania fokus wraca do przycisku dnia
   function zamknij(day: number) {
@@ -100,7 +109,13 @@ export function DayPlan({
         { id, day, startMin, endMin, title, cost, inCalendar: false, place: "", address: "", at: null, kind: "see", atStay: false },
         `Dodano „${title}” do dnia ${day}${cost ? ` · +${tripZl(cost, currency)} do budżetu` : ""}`,
       )
-      .then((ok) => !ok && onAdding({ day, draft }));
+      .then((ok) => {
+        if (ok) return;
+        if (!otwarty.current) return onAdding({ day, draft });
+        // Nowego formularza nie kasujemy, więc nieudany punkt zostaje w komunikacie
+        const { start, end, cost } = draft;
+        toast.error(`Nie zapisano punktu: Dzień ${day} · ${[[start, end].filter(Boolean).join("–"), title, cost && `${cost} ${currency}`].filter(Boolean).join(" · ")}`, { duration: 20000 });
+      });
   }
   function kalendarz(r: PlanRow, date: string) {
     if (r.flight) return toast(r.flight.inCalendar ? "Ten lot jest w Kalendarzu z rezerwacji. Wyłączysz go tam." : "Tego lotu nie ma w Kalendarzu. Włączysz go w rezerwacji.");
@@ -147,7 +162,7 @@ export function DayPlan({
                   {wiersze.length ? [rowsText(wiersze), suma ? tripZl(suma, currency) : "bez kosztów", km && `≈ ${kmText(km)}`].filter(Boolean).join(" · ") : "pusty"}
                 </span>
                 {wiersze.length > 0 && (
-                  <Button id={`dodaj-${day}`} variant="ghost" aria-label={`Dodaj punkt: Dzień ${day}`} className="h-7 gap-1.5 px-2 text-[12.5px] has-[>svg]:px-2" onClick={() => onAdding({ day, draft: EMPTY_DRAFT })}>
+                  <Button id={`dodaj-${day}`} variant="ghost" aria-label={`Dodaj punkt: Dzień ${day}`} className="h-7 gap-1.5 px-2 text-[12.5px] has-[>svg]:px-2" onClick={() => otworz(day)}>
                     <Plus aria-hidden="true" className="size-[13px]" />
                     punkt
                   </Button>
@@ -171,7 +186,7 @@ export function DayPlan({
                     onMouseLeave={klucz === null ? undefined : () => onHover(null)}
                     className={cn(
                       "grid h-[42px] items-center gap-2.5 rounded-[6px] pr-1.5 pl-2.5 transition-colors hover:bg-[#fafaf8]",
-                      clock === "12" ? "grid-cols-[66px_20px_minmax(0,1fr)_64px_24px_24px_24px]" : "grid-cols-[44px_20px_minmax(0,1fr)_64px_24px_24px_24px]",
+                      clock === "12" ? "grid-cols-[66px_20px_minmax(0,1fr)_minmax(64px,auto)_24px_24px_24px]" : "grid-cols-[44px_20px_minmax(0,1fr)_minmax(64px,auto)_24px_24px_24px]",
                       klucz !== null && "cursor-pointer",
                       klucz !== null && (zaznaczony || klucz === hovered) && "bg-[#f3f6f8] shadow-[inset_3px_0_0_var(--c)] hover:bg-[#f3f6f8]",
                     )}
@@ -252,11 +267,13 @@ export function DayPlan({
                     {p && (
                       <button
                         type="button"
+                        data-usun={day}
                         aria-label={`Usuń: ${r.title}`}
                         title="Usuń"
                         className={cn(IKONA, "cursor-pointer hover:text-[#b42318]")}
                         onClick={(e) => {
                           e.stopPropagation();
+                          fokusPoUsunieciu(e.currentTarget, `#tp-plan [data-usun="${day}"]`, `dodaj-${day}`);
                           void save.deletePoint(p.id, `Usunięto „${p.title}”`);
                         }}
                       >
@@ -275,14 +292,14 @@ export function DayPlan({
                     variant="outline"
                     aria-label={`Dodaj plan dnia: Dzień ${day}`}
                     className="h-[30px] gap-1.5 border-black/10 bg-white px-2.5 text-[13px] text-[#18181b] hover:bg-[#f6f6f6] has-[>svg]:px-3"
-                    onClick={() => onAdding({ day, draft: EMPTY_DRAFT })}
+                    onClick={() => otworz(day)}
                   >
                     <Plus aria-hidden="true" className="size-[13px]" />
                     Dodaj plan dnia
                   </Button>
                 </div>
               )}
-              {otwarte && <AddPoint day={day} draft={adding.draft} currency={currency} bed={trip.stayAt !== null} onAdd={(draft, p) => dodaj(day, draft, p)} onCancel={() => zamknij(day)} />}
+              {otwarte && <AddPoint day={day} draft={adding.draft} onDraft={(draft) => onAdding({ day, draft })} currency={currency} bed={trip.stayAt !== null} onAdd={(p) => dodaj(day, adding.draft, p)} onCancel={() => zamknij(day)} />}
             </div>
           );
         })}
@@ -304,8 +321,7 @@ export function DayPlan({
   );
 }
 
-function AddPoint({ day, draft, currency, bed, onAdd, onCancel }: { day: number; draft: PointDraft; currency: string; bed: boolean; onAdd: (draft: PointDraft, p: Extract<PointCheck, { ok: true }>) => void; onCancel: () => void }) {
-  const [pola, setPola] = useState(draft);
+function AddPoint({ day, draft, onDraft, currency, bed, onAdd, onCancel }: { day: number; draft: PointDraft; onDraft: (d: PointDraft) => void; currency: string; bed: boolean; onAdd: (p: Extract<PointCheck, { ok: true }>) => void; onCancel: () => void }) {
   const [blad, setBlad] = useState<Extract<PointCheck, { ok: false }> | null>(null);
   const forma = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -314,8 +330,8 @@ function AddPoint({ day, draft, currency, bed, onAdd, onCancel }: { day: number;
   }, []);
 
   function zapisz() {
-    const w = checkPoint(pola);
-    if (w.ok) onAdd(pola, w);
+    const w = checkPoint(draft);
+    if (w.ok) onAdd(w);
     else {
       setBlad(w);
       document.getElementById(`dp-${w.field}`)?.focus();
@@ -326,8 +342,8 @@ function AddPoint({ day, draft, currency, bed, onAdd, onCancel }: { day: number;
     "aria-label": `Dzień ${day}: ${label}`,
     "aria-invalid": blad?.field === k,
     "aria-describedby": blad?.field === k ? "dp-blad" : undefined,
-    value: pola[k],
-    onChange: (e: { target: { value: string } }) => setPola({ ...pola, [k]: e.target.value }),
+    value: draft[k],
+    onChange: (e: { target: { value: string } }) => onDraft({ ...draft, [k]: e.target.value }),
     onKeyDown: (e: KeyboardEvent) => {
       if (e.key === "Enter") {
         e.preventDefault();

@@ -69,6 +69,21 @@ describe("usuwanie wyjazdu", () => {
     expect(await screen.findByText(/zapłaty zostają w Pieniądzach/)).toBeVisible();
   });
 
+  it("po usunięciu z klawiatury fokus przechodzi na następny wyjazd, a po ostatnim na „Nowy wyjazd”", async () => {
+    actions.deleteTrip.mockImplementation(() => new Promise(() => {}));
+    const user = ekran(travelData([tatry(), { ...gdansk(), payments: [], trip: { ...gdansk().trip, start: "2027-05-01", end: "2027-05-02" } }]));
+    const usunKlawiatura = async (nazwa: string) => {
+      screen.getByRole("button", { name: `Więcej: ${nazwa}` }).focus();
+      await user.keyboard("{Enter}");
+      (await screen.findByRole("menuitem", { name: "Usuń wyjazd" })).focus();
+      await user.keyboard("{Enter}");
+    };
+    await usunKlawiatura("Tatry");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Więcej: Gdańsk" })).toHaveFocus());
+    await usunKlawiatura("Gdańsk");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Nowy wyjazd" })).toHaveFocus());
+  });
+
   it("nie pyta o zapłaty wyjazdu poza Pieniędzmi", async () => {
     const poza = lizbona();
     poza.trip.inMoney = false;

@@ -66,6 +66,49 @@ it("gdy punkt się nie zapisze, wpisany tekst wraca do formularza", async () => 
   expect(toast.error).toHaveBeenCalledWith("Brak połączenia");
 });
 
+it("inny dzień i ponowne otwarcie tego samego nie gubią wpisanego tekstu", async () => {
+  const { user } = pokaz();
+  await user.click(przycisk("Dodaj punkt: Dzień 2"));
+  await user.type(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" }), "Oceanarium");
+  await user.type(screen.getByRole("textbox", { name: "Dzień 2: godzina" }), "930");
+  await user.click(przycisk("Dodaj punkt: Dzień 2"));
+  expect(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" })).toHaveValue("Oceanarium");
+  // Przycisk w nagłówku otwiera pierwszy pusty dzień
+  await user.click(przycisk("Dodaj punkt planu"));
+  expect(screen.getByRole("textbox", { name: "Dzień 4: nowy punkt planu" })).toHaveValue("Oceanarium");
+  expect(screen.getByRole("textbox", { name: "Dzień 4: godzina" })).toHaveValue("930");
+  // „Anuluj” porzuca szkic
+  await user.click(przycisk("Anuluj"));
+  await user.click(przycisk("Dodaj punkt: Dzień 2"));
+  expect(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" })).toHaveValue("");
+});
+
+it("błąd zapisu nie kasuje otwartego już następnego punktu, a pierwszy podaje w komunikacie", async () => {
+  let odpowiedz!: (x: unknown) => void;
+  akcje.savePoint.mockImplementation(() => new Promise((r) => (odpowiedz = r)));
+  const { user } = pokaz();
+  await user.click(przycisk("Dodaj punkt: Dzień 2"));
+  await user.type(screen.getByRole("textbox", { name: "Dzień 2: godzina" }), "930");
+  await user.type(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" }), "Oceanarium{Enter}");
+  await user.click(przycisk("Dodaj punkt: Dzień 2"));
+  await user.type(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" }), "Muzeum");
+  await act(async () => odpowiedz({ ok: false, message: "Brak połączenia" }));
+  expect(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" })).toHaveValue("Muzeum");
+  expect(toast.error).toHaveBeenCalledWith("Nie zapisano punktu: Dzień 2 · 930 · Oceanarium", expect.anything());
+});
+
+it("po usunięciu punktu fokus przechodzi na sąsiedni, a w pustym dniu na „Dodaj plan dnia”", async () => {
+  const d = lizbona();
+  d.points = d.points.filter((p) => p.day !== 2 || p.id === "lis-p4" || p.id === "lis-p5");
+  akcje.deletePoint.mockImplementation(() => new Promise(() => {}));
+  const { user } = pokaz(d);
+  przycisk("Usuń: Belém: klasztor Hieronimitów").focus();
+  await user.keyboard("{Enter}");
+  await waitFor(() => expect(przycisk("Usuń: Pastéis de Belém")).toHaveFocus());
+  await user.keyboard("{Enter}");
+  await waitFor(() => expect(przycisk("Dodaj plan dnia: Dzień 2")).toHaveFocus());
+});
+
 it("zmiana dnia w oknie przenosi punkt i nie rusza miejsca", async () => {
   const { user } = pokaz();
   await user.click(przycisk("Edytuj: Belém: klasztor Hieronimitów"));
@@ -115,6 +158,37 @@ it("dokładniejsze szukanie rusza dopiero po Enterze, a nie w trakcie pisania", 
   await user.keyboard("{Enter}");
   expect(await okno().findByRole("option", { name: /Ukryty bar/ })).toBeInTheDocument();
   expect(akcje.findPlaces.mock.calls.map((c) => [c[0], c[2]])).toEqual([["Fado w Alfamie", false], ["Fado w Alfamie", true]]);
+});
+
+it("Enter po wpisaniu nowej nazwy nigdy nie zatwierdza miejsca z poprzedniej", async () => {
+  let nowe!: (x: unknown) => void;
+  const miejsce = (title: string) => ({ title, address: "Ulica 1", lat: 38.71, lon: -9.13, kind: "food" });
+  akcje.findPlaces.mockImplementation((q: string) => (q === "muzeum" ? new Promise((r) => (nowe = r)) : Promise.resolve([miejsce("Stare miejsce")])));
+  const { user } = pokaz(fado());
+  await user.click(przycisk("Dodaj miejsce: Fado w Alfamie"));
+  await user.click(await okno().findByRole("option", { name: /Stare miejsce/ }));
+  const szukaj = okno().getByRole("combobox", { name: "Szukaj miejsca" });
+  await user.clear(szukaj);
+  await user.type(szukaj, "muzeum{Enter}{ArrowDown}{Enter}");
+  // Okno zostaje, a stary wybór i stare wyniki znikają
+  expect(szukaj).toBeInTheDocument();
+  expect(okno().queryByText("Stare miejsce")).not.toBeInTheDocument();
+  await waitFor(() => expect(akcje.findPlaces).toHaveBeenCalledWith("muzeum", expect.anything(), false));
+  await act(async () => nowe([{ ...miejsce("Muzeum Fado"), lat: 38.72 }]));
+  await user.keyboard("{Enter}{Enter}");
+  await user.click(okno().getByRole("button", { name: "Zapisz zmiany" }));
+  expect(punkt().place).toBe("Muzeum Fado");
+});
+
+it("miejsce wskazane na mapie po wpisaniu zatwierdza Enter, także bez wyników", async () => {
+  const { user } = pokaz(fado());
+  await user.click(przycisk("Dodaj miejsce: Fado w Alfamie"));
+  await okno().findByText("Enter: szukaj dokładniej");
+  fireEvent.click(okno().getByRole("group", { name: "Mapa: kliknij, żeby wskazać miejsce" }), { clientX: 300, clientY: 200 });
+  okno().getByRole("combobox", { name: "Szukaj miejsca" }).focus();
+  await user.keyboard("{Enter}");
+  expect(akcje.findPlaces).toHaveBeenCalledTimes(1);
+  expect(okno().getByRole("button", { name: "Zapisz zmiany" })).toBeInTheDocument();
 });
 
 it("bez wyników można wskazać miejsce na mapie, a „Wróć” niczego nie zmienia", async () => {

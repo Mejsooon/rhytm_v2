@@ -100,9 +100,11 @@ export function PlacePicker({
   if (trip.stayAt) uzyte.set("bed", { place: "", address: "", at: null, kind: "bed", atStay: true });
   for (const p of points) if (p.at && !uzyte.has(placeKey(trip, p))) uzyte.set(placeKey(trip, p), { place: p.place, address: p.address, at: p.at, kind: p.kind, atStay: false });
 
-  const lista = szuka ? (wyniki?.list ?? []) : [...uzyte.values()];
+  // Wyniki wcześniejszego tekstu znikają od razu, żeby nie dało się ich zatwierdzić zamiast nowego miejsca
+  const gotowe = wyniki?.q === fraza;
+  const lista = szuka ? (gotowe ? wyniki.list : []) : [...uzyte.values()];
   const trwa = szuka && dokladnie === fraza;
-  const nic = szuka && !trwa && wyniki?.q === fraza && !lista.length;
+  const nic = szuka && !trwa && gotowe && !lista.length;
   const toSamo = (m: PickedPlace) => !!value && (m.atStay ? value.atStay : !value.atStay && m.at?.lat === value.at?.lat && m.at?.lon === value.at?.lon);
   const wybrany = lista.findIndex(toSamo);
 
@@ -120,8 +122,9 @@ export function PlacePicker({
       if (lista.length) wybierz(wybrany < 0 ? (e.key === "ArrowDown" ? 0 : lista.length - 1) : (wybrany + (e.key === "ArrowDown" ? 1 : -1) + lista.length) % lista.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (nic && !wyniki.exact) void szukajDokladniej();
-      else if (value) onConfirm(value);
+      // Wybór jest zawsze z bieżącego tekstu albo z mapy: wpisanie nowego go czyści
+      if (value) onConfirm(value);
+      else if (nic && !wyniki.exact) void szukajDokladniej();
       else wybierz(0);
     }
   }
@@ -147,7 +150,7 @@ export function PlacePicker({
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
-              if (e.target.value.trim().length < 2) setWyniki(null);
+              if (e.target.value.trim() !== fraza && value) onChange(null);
             }}
             onKeyDown={klawisz}
             className="min-w-0 flex-1 border-0 bg-transparent text-sm text-[#18181b] outline-none placeholder:text-[#a1a1aa]"
@@ -165,7 +168,7 @@ export function PlacePicker({
               Zmień nazwę albo kliknij miejsce na mapie.
             </p>
           ) : (
-            (szuka || lista.length > 0) && <span className="kk mx-2 mt-1 mb-1.5">{!szuka ? "W tym wyjeździe" : wyniki && !trwa ? "Wyniki" : "Szukam…"}</span>
+            (szuka || lista.length > 0) && <span className="kk mx-2 mt-1 mb-1.5">{!szuka ? "W tym wyjeździe" : gotowe && !trwa ? "Wyniki" : "Szukam…"}</span>
           )}
         </div>
         <div id="pp-lista" role="listbox" aria-label="Miejsca" className="min-h-0 overflow-y-auto">

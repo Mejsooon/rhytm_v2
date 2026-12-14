@@ -21,12 +21,14 @@ import { TravelMap } from "./travel-map";
 import { TravelSide } from "./travel-side";
 import { TripFormDialog } from "./trip-form-dialog";
 import { TripsTable, type TripTab } from "./trips-table";
+import { useRowFocus } from "./use-row-focus";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 
 export function TravelView({ data: zSerwera }: { data: TravelData }) {
   const router = useRouter();
   const undoToast = useUndoToast();
+  const fokusPoUsunieciu = useRowFocus();
   // Usunięty wyjazd znika od razu
   const [trips, schowaj] = useOptimistic(zSerwera.trips, (lista, id: string) => lista.filter((t) => t.trip.id !== id));
   const data: TravelData = { ...zSerwera, trips };
@@ -58,6 +60,8 @@ export function TravelView({ data: zSerwera }: { data: TravelData }) {
   function usun(t: TripSummary, payments: "keep" | "remove" | null) {
     setUsuwany(null);
     setZakladka(null);
+    const menu = document.querySelector(`#tr-lista [data-usun="${t.trip.id}"]`);
+    if (menu) fokusPoUsunieciu(menu, "#tr-lista [data-usun]", "nowy-wyjazd");
     startTransition(async () => {
       schowaj(t.trip.id);
       const w = await deleteTrip(t.trip.id, payments).catch(() => null);
@@ -81,7 +85,7 @@ export function TravelView({ data: zSerwera }: { data: TravelData }) {
                 </Link>
               </Button>
             )}
-            <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => setNowy(true)}>
+            <Button id="nowy-wyjazd" className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => setNowy(true)}>
               <Plus aria-hidden="true" className="size-[15px]" />
               Nowy wyjazd
             </Button>

@@ -22,11 +22,11 @@ export function Wynik({ v, u, tri, czas = false }: { v: string; u: string; tri?:
   const zapis = (x: number) =>
     czas ? `${String(Math.floor(x / 60)).padStart(v.startsWith("0") ? godziny.length : 1, "0")}:${String(x % 60).padStart(2, "0")}` : (v.startsWith("+") ? "+" : "") + x.toFixed(miejsca).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   return (
-    <span className="flex items-baseline gap-1 whitespace-nowrap">
+    <span className="flex min-w-0 items-baseline gap-1 whitespace-nowrap">
       <b className="text-[32px] leading-9 font-semibold tracking-[-.03em] tabular-nums">
         {Number.isNaN(n) ? v : <NumberTicker value={n} decimalPlaces={miejsca} format={zapis} />}
       </b>
-      {u && <small className="font-mono text-xs text-[#8a8a86]">{u}</small>}
+      {u && <small className="min-w-0 truncate font-mono text-xs text-[#8a8a86]">{u}</small>}
       {tri && <Znaczek tri={tri} className="ml-2" />}
     </span>
   );
