@@ -30,6 +30,7 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
   const razem = (d: MonthStats["perDay"][number]) => d.free + d.fixed + d.trips;
   const zwykle = Math.max(20000, limit ?? 0, ...s.perDay.map((d) => d.free + d.fixed));
   const skala = Math.max(zwykle, Math.min(zwykle * 3, Math.max(...s.perDay.map(razem)))) * 1.1;
+  const przeciety = (d: MonthStats["perDay"][number]) => d.trips > 0 && Math.max(0, d.free) + d.fixed + d.trips > skala;
   const dzien = wskazany === null ? undefined : s.perDay[wskazany - 1];
   // Z podróżami dymek jest szerszy, a ich wiersze się zawijają, żeby dopisek „poza limitem” się nie uciął
   const szerokoscDymka = dzien?.txs.some((t) => t.categoryId === podrozeId) ? 280 : 210;
@@ -71,6 +72,14 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
             <span>
               <i className="size-2 rounded-[2px] bg-[#0e7490]" />
               podróże
+            </span>
+          )}
+          {s.perDay.some(przeciety) && (
+            <span title="Kwota nie mieści się w skali. Dokładną zobaczysz po najechaniu na dzień.">
+              <i className="relative size-2 overflow-hidden rounded-[2px] bg-[#0e7490]">
+                <b className="absolute inset-x-0 top-[3px] h-[2px] -skew-y-12 bg-white" />
+              </i>
+              ponad skalę
             </span>
           )}
           {limit !== null && (
@@ -186,7 +195,6 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
               const ponad = limit !== null && d.free - d.noLimit > limit;
               const podroz = Math.max(0, d.trips);
               const nizej = Math.max(0, d.free) + d.fixed;
-              const przeciety = podroz > 0 && nizej + podroz > skala;
               const animationDelay = `${150 + (d.day - 1) * 15}ms`;
               return (
                 <div key={d.day} className="flex h-full min-w-0 cursor-crosshair flex-col items-center gap-1.5" onMouseEnter={() => setWskazany(d.day)}>
@@ -197,7 +205,7 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
                         style={{ animationDelay, height: `${Math.max(2, (Math.min(podroz, skala - nizej) / skala) * 100)}%` }}
                       >
                         {/* Przecięcie: słupek jest wyższy, niż mieści wykres */}
-                        {przeciety && <b aria-hidden="true" className="absolute inset-x-0 top-2.5 h-[3px] -skew-y-12 bg-white" />}
+                        {przeciety(d) && <b aria-hidden="true" className="absolute inset-x-0 top-2.5 h-[3px] -skew-y-12 bg-white" />}
                       </i>
                     )}
                     <i

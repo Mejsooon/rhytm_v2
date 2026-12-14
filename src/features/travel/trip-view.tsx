@@ -213,6 +213,10 @@ export function TripView({ page: zSerwera, entry = null }: { page: TripPage; ent
     },
   ];
   const zrobione = kroki.filter((k) => k.ok).length;
+  // Karta z krokami zostaje do wyjścia z ekranu: znikając po ostatnim kroku, przesuwała całą stronę w trakcie klikania
+  const [pokazKroki, setPokazKroki] = useState(false);
+  if (zrobione < kroki.length && !pokazKroki) setPokazKroki(true);
+  useLayoutEffect(() => () => setPokazKroki(false), []);
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -261,7 +265,7 @@ export function TripView({ page: zSerwera, entry = null }: { page: TripPage; ent
           <MoneyReadouts fitUnits label="Wyjazd w liczbach" items={odczyt(page)} />
         </div>
 
-        {zrobione < kroki.length && tripState(trip, page.today) !== "past" && (
+        {pokazKroki && tripState(trip, page.today) !== "past" && (
           <section aria-labelledby="st-t" className={cn(PANEL, "[animation-delay:80ms]")}>
             <div className={NAGLOWEK}>
               <span id="st-t" className="kk">
@@ -279,11 +283,10 @@ export function TripView({ page: zSerwera, entry = null }: { page: TripPage; ent
                   <div className="min-w-0">
                     <b className={cn("font-medium", k.ok && "text-[#71717a]")}>{k.t}</b>
                     <p className="m-0 mt-0.5 mb-3 text-[13px] leading-5 text-[#71717a]">{k.s}</p>
-                    {!k.ok && (
-                      <Button variant="outline" className="h-8 border-black/10 bg-white px-3 text-[13px] hover:bg-[#f6f6f6]" onClick={k.pick}>
-                        {k.go}
-                      </Button>
-                    )}
+                    {/* Ukryty przycisk trzyma wysokość karty */}
+                    <Button variant="outline" className={cn("h-8 border-black/10 bg-white px-3 text-[13px] hover:bg-[#f6f6f6]", k.ok && "invisible")} onClick={k.pick}>
+                      {k.go}
+                    </Button>
                   </div>
                 </li>
               ))}
