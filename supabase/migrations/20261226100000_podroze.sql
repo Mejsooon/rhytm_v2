@@ -201,6 +201,36 @@ create trigger money_refund_has_trip
   execute function public.money_refund_has_trip();
 revoke execute on function public.money_refund_has_trip() from public, anon, authenticated;
 
+-- Zwroty rezerwacji nie przekraczają jej wpłat, także przy edycji i usuwaniu w Pieniądzach. Dopiero na końcu transakcji,
+-- bo zapis i cofnięcie zmieniają wpłaty po kolei. Definer: przy kasowaniu konta rola nie ma praw do tej tabeli.
+create function public.money_booking_not_negative()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (
+    select 1 from public.money_transactions as t
+    where t.booking_id in (old.booking_id, new.booking_id) and t.deleted_at is null
+    group by t.booking_id having sum(t.amount) < 0
+  ) then
+    raise exception 'refund_too_big' using errcode = '22023';
+  end if;
+  return null;
+end;
+$$;
+create constraint trigger money_booking_added
+  after insert on public.money_transactions deferrable initially deferred
+  for each row when (new.booking_id is not null) execute function public.money_booking_not_negative();
+create constraint trigger money_booking_changed
+  after update on public.money_transactions deferrable initially deferred
+  for each row when (
+    (old.booking_id is not null or new.booking_id is not null)
+    and (old.booking_id, old.amount, old.deleted_at) is distinct from (new.booking_id, new.amount, new.deleted_at)
+  ) execute function public.money_booking_not_negative();
+revoke execute on function public.money_booking_not_negative() from public, anon, authenticated;
+
 alter table public.money_categories
   drop constraint money_categories_system_key_check,
   -- fixed = Stałe płatności, trip = Podróże, other = Inne
@@ -587,6 +617,326 @@ create trigger trip_booking_back after update of deleted_at on public.trip_booki
   execute function public.trip_booking_back();
 revoke execute on function public.trip_booking_back() from public, anon, authenticated;
 
+-- Seria podzielona od p_from: wystąpienia przywrócone w wyjazdach zostają przywrócone także pod id nowej serii. Stare
+-- klucze zostają, bo cofnięcie podziału oddaje starą serię.
+create function public.copy_restored(p_old uuid, p_new uuid, p_from date)
+returns void
+language sql
+security invoker
+set search_path = ''
+as $$
+  update public.trips as t
+  set restored = t.restored || k.klucze
+  from (
+    select x.id, array_agg('b:' || p_new || ':' || right(r.klucz, 10)) as klucze
+    from public.trips as x
+    cross join lateral unnest(x.restored) as r (klucz)
+    where starts_with(r.klucz, 'b:' || p_old || ':') and right(r.klucz, 10) >= to_char(p_from, 'YYYY-MM-DD')
+    group by x.id
+  ) as k
+  where t.id = k.id;
+$$;
+revoke execute on function public.copy_restored(uuid, uuid, date) from public, anon;
+grant execute on function public.copy_restored(uuid, uuid, date) to authenticated;
+
+-- split_block_series: ciało z 20261223100000_projekty.sql plus copy_restored
+create or replace function public.split_block_series(
+  p_block_id uuid,
+  p_from date,
+  p_patch jsonb,
+  p_delete boolean
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_old public.blocks%rowtype;
+  v_new_id uuid;
+  v_first_date date;
+  v_time_changed boolean;
+  v_start_time time;
+  v_recurrence jsonb;
+begin
+  select b.* into v_old from public.blocks as b where b.id = p_block_id for update;
+  if not found then
+    raise exception 'block_not_found' using errcode = 'P0002';
+  end if;
+  if v_old.recurrence is null then
+    raise exception 'block_not_recurring' using errcode = '22023';
+  end if;
+
+  v_first_date := v_old.start_local::date;
+  if p_from < v_first_date
+    or (v_old.recurrence ? 'until' and p_from > (v_old.recurrence ->> 'until')::date) then
+    raise exception 'p_from_out_of_series' using errcode = '22023';
+  end if;
+  p_patch := coalesce(p_patch, '{}'::jsonb);
+
+  if p_delete then
+    -- Zadania od p_from są usuwane razem z wystąpieniami.
+    delete from public.tasks as t
+    where t.block_id = p_block_id and t.occurrence_date >= p_from;
+
+    if p_from <= v_first_date then
+      delete from public.blocks as b where b.id = p_block_id;
+    else
+      delete from public.block_exceptions as e
+      where e.block_id = p_block_id and e.occurrence_date >= p_from;
+      update public.blocks as b
+      set recurrence = jsonb_set(b.recurrence, '{until}', to_jsonb(to_char(p_from - 1, 'YYYY-MM-DD'))),
+          updated_at = now()
+      where b.id = p_block_id;
+    end if;
+    return null;
+  end if;
+
+  v_time_changed := p_patch ? 'start_time' or p_patch ? 'duration_min' or p_patch ? 'recurrence';
+
+  v_start_time := case
+    when p_patch ? 'start_time' then (p_patch ->> 'start_time')::time
+    else v_old.start_local::time
+  end;
+  v_recurrence := case
+    when p_patch ? 'recurrence' and jsonb_typeof(p_patch -> 'recurrence') = 'object' then p_patch -> 'recurrence'
+    when p_patch ? 'recurrence' then null
+    else v_old.recurrence
+  end;
+
+  -- Nowa seria nie może kończyć się przed swoim pierwszym dniem
+  if v_recurrence ? 'until' and (v_recurrence ->> 'until')::date < p_from then
+    raise exception 'until_before_p_from' using errcode = '22023';
+  end if;
+
+  insert into public.blocks (
+    user_id, title, category_id, note, start_local, duration_min, timezone, recurrence, remind
+  )
+  values (
+    v_old.user_id,
+    case when p_patch ? 'title' then p_patch ->> 'title' else v_old.title end,
+    case when p_patch ? 'category_id' then (p_patch ->> 'category_id')::uuid else v_old.category_id end,
+    case when p_patch ? 'note' then p_patch ->> 'note' else v_old.note end,
+    p_from + v_start_time,
+    case when p_patch ? 'duration_min' then (p_patch ->> 'duration_min')::int else v_old.duration_min end,
+    v_old.timezone,
+    v_recurrence,
+    case when p_patch ? 'remind' then (p_patch ->> 'remind')::boolean else v_old.remind end
+  )
+  returning id into v_new_id;
+  perform public.copy_restored(p_block_id, v_new_id, p_from);
+
+  -- Blok kursu: nowa seria też należy do kursu, stara zachowuje swoje powiązanie
+  insert into public.learn_course_blocks (block_id, user_id, course_id)
+  select v_new_id, cb.user_id, cb.course_id
+  from public.learn_course_blocks as cb where cb.block_id = p_block_id;
+
+  -- Nawyki w bloku: powiązanie do p_from - 1 zostaje przy starej serii, od p_from przechodzi na nową
+  if v_recurrence is not null then
+    insert into public.habit_blocks (habit_id, user_id, block_id, valid_from, valid_to)
+    select hb.habit_id, hb.user_id, v_new_id, p_from, hb.valid_to
+    from public.habit_blocks as hb
+    where hb.block_id = p_block_id and hb.valid_from < p_from
+      and (hb.valid_to is null or hb.valid_to >= p_from);
+    update public.habit_blocks as hb set block_id = v_new_id
+    where hb.block_id = p_block_id and hb.valid_from >= p_from;
+  else
+    delete from public.habit_blocks as hb
+    where hb.block_id = p_block_id and hb.valid_from >= p_from;
+  end if;
+  update public.habit_blocks as hb set valid_to = p_from - 1
+  where hb.block_id = p_block_id and hb.valid_from < p_from
+    and (hb.valid_to is null or hb.valid_to >= p_from);
+
+  if p_patch ? 'recurrence' then
+    -- Zmiana wzorca powtarzania: zadania z dni spoza nowego wzorca są usuwane
+    -- (nowa seria bez powtarzania to jeden blok w dniu p_from, więc zostaje tylko zadanie z p_from).
+    -- Dzień tygodnia: 1 = pn … 7 = nd; "weekly" powtarza dzień tygodnia p_from.
+    delete from public.tasks as t
+    where t.block_id = p_block_id
+      and t.occurrence_date >= p_from
+      and not (
+        case
+          when v_recurrence is null then t.occurrence_date = p_from
+          when v_recurrence ? 'until' and t.occurrence_date > (v_recurrence ->> 'until')::date then false
+          else (
+            v_recurrence ->> 'freq' = 'daily'
+            or (v_recurrence ->> 'freq' = 'weekdays' and extract(isodow from t.occurrence_date) <= 5)
+            or (v_recurrence ->> 'freq' = 'weekly'
+              and extract(isodow from t.occurrence_date) = extract(isodow from p_from))
+            or (v_recurrence ->> 'freq' = 'custom'
+              and coalesce(v_recurrence -> 'byWeekday', '[]'::jsonb)
+                @> to_jsonb(extract(isodow from t.occurrence_date)::int))
+          )
+        end
+      );
+    -- Pozostałe zadania (dni wciąż w nowym wzorcu) przechodzą do nowej serii;
+    -- przesunięcia wystąpień znikają, więc termin wraca na dzień wystąpienia.
+    update public.tasks as t
+    set block_id = v_new_id, due_date = t.occurrence_date
+    where t.block_id = p_block_id and t.occurrence_date >= p_from;
+
+    -- Zmienione wystąpienia oraz odwołania z dni spoza nowego wzorca są kasowane
+    -- (nowa seria bez powtarzania to jeden blok, więc kasujemy wszystko).
+    delete from public.block_exceptions as e
+    where e.block_id = p_block_id
+      and e.occurrence_date >= p_from
+      and (
+        e.kind = 'modified'
+        or v_recurrence is null
+        or (v_recurrence ? 'until' and e.occurrence_date > (v_recurrence ->> 'until')::date)
+        or not (
+          v_recurrence ->> 'freq' = 'daily'
+          or (v_recurrence ->> 'freq' = 'weekdays' and extract(isodow from e.occurrence_date) <= 5)
+          or (v_recurrence ->> 'freq' = 'weekly'
+            and extract(isodow from e.occurrence_date) = extract(isodow from p_from))
+          or (v_recurrence ->> 'freq' = 'custom'
+            and coalesce(v_recurrence -> 'byWeekday', '[]'::jsonb)
+              @> to_jsonb(extract(isodow from e.occurrence_date)::int))
+        )
+      );
+    -- Pozostałe odwołania (dni wciąż w nowym wzorcu) przechodzą do nowej serii.
+    update public.block_exceptions as e
+    set block_id = v_new_id
+    where e.block_id = p_block_id and e.occurrence_date >= p_from;
+  else
+    -- Zadania od p_from przechodzą do nowej serii. Przy zmianie godziny lub czasu trwania przesunięcia
+    -- pojedynczych wystąpień znikają, więc termin zadań wraca na dzień wystąpienia.
+    update public.tasks as t
+    set block_id = v_new_id,
+        due_date = case when v_time_changed then t.occurrence_date else t.due_date end
+    where t.block_id = p_block_id and t.occurrence_date >= p_from;
+
+    -- Przy zmianie godziny lub czasu trwania kasujemy zmienione wystąpienia; odwołania zostają.
+    if v_time_changed then
+      delete from public.block_exceptions as e
+      where e.block_id = p_block_id and e.occurrence_date >= p_from and e.kind = 'modified';
+    end if;
+    -- Pozostałe wyjątki od p_from przechodzą do nowej serii.
+    update public.block_exceptions as e
+    set block_id = v_new_id
+    where e.block_id = p_block_id and e.occurrence_date >= p_from;
+  end if;
+
+  -- Projekt na końcu: zadanie projektu przeniesione wyżej samo przypina nowy blok, a ma się liczyć wybór albo stan starej serii
+  delete from public.project_blocks as pb where pb.block_id = v_new_id;
+  if p_patch ? 'project' then
+    insert into public.project_blocks (block_id, user_id, project_id, origin)
+    select v_new_id, v_old.user_id, (p_patch #>> '{project,id}')::uuid, p_patch #>> '{project,origin}'
+    where p_patch #>> '{project,id}' is not null;
+  else
+    insert into public.project_blocks (block_id, user_id, project_id, origin)
+    select v_new_id, pb.user_id, pb.project_id, pb.origin
+    from public.project_blocks as pb where pb.block_id = p_block_id;
+  end if;
+
+  if p_from <= v_first_date then
+    delete from public.blocks as b where b.id = p_block_id;
+  else
+    update public.blocks as b
+    set recurrence = jsonb_set(b.recurrence, '{until}', to_jsonb(to_char(p_from - 1, 'YYYY-MM-DD'))),
+        updated_at = now()
+    where b.id = p_block_id;
+  end if;
+
+  return v_new_id;
+end;
+$$;
+
+-- restore_blocks: ciało z 20261223100000_projekty.sql; wyjazd z migawki mógł zniknąć na stałe
+create or replace function public.restore_blocks(p_items jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_item jsonb;
+  v_block uuid;
+  v_day date;
+  v_moved_to date;
+  v_pinned boolean;
+begin
+  for v_item in select i.value from jsonb_array_elements(p_items) as i (value)
+  loop
+    v_block := (v_item #>> '{block,id}')::uuid;
+    v_moved_to := (select b.start_local::date from public.blocks as b where b.id = v_block);
+    insert into public.blocks (
+      id, user_id, title, category_id, note, start_local, duration_min, timezone, recurrence, remind, created_at, updated_at
+    )
+    select o.id, o.user_id, o.title,
+      -- kategoria usunięta w międzyczasie nie może zablokować cofnięcia
+      (select c.id from public.categories as c where c.id = o.category_id),
+      o.note, o.start_local, o.duration_min, o.timezone, o.recurrence, o.remind, o.created_at, o.updated_at
+    from jsonb_populate_record(null::public.blocks, v_item -> 'block') as o
+    on conflict (id) do update
+    set title = excluded.title, category_id = excluded.category_id, note = excluded.note,
+        start_local = excluded.start_local, duration_min = excluded.duration_min, timezone = excluded.timezone,
+        recurrence = excluded.recurrence, remind = excluded.remind,
+        created_at = excluded.created_at, updated_at = excluded.updated_at;
+
+    -- Powiązania, o ile kurs i projekt jeszcze istnieją
+    insert into public.learn_course_blocks (block_id, course_id)
+    select v_block, c.id from public.learn_courses as c where c.id = (v_item #>> '{course_link,course_id}')::uuid
+    on conflict (block_id) do nothing;
+    insert into public.project_blocks (block_id, project_id, origin)
+    select v_block, p.id, v_item #>> '{project_link,origin}'
+    from public.projects as p where p.id = (v_item #>> '{project_link,project_id}')::uuid
+    on conflict (block_id) do nothing;
+    v_pinned := exists (select 1 from public.project_blocks as pb where pb.block_id = v_block);
+
+    delete from public.block_exceptions as e where e.block_id = v_block;
+    -- Wyjazd usunięty na stałe po zrobieniu migawki: minione pominięcia są zwykłymi odwołaniami, przyszłych już nie ma
+    insert into public.block_exceptions (
+      block_id, user_id, occurrence_date, kind, new_start_local, new_duration_min, new_title, trip_id
+    )
+    select e.block_id, e.user_id, e.occurrence_date, e.kind, e.new_start_local, e.new_duration_min, e.new_title, t.id
+    from jsonb_populate_recordset(null::public.block_exceptions, v_item -> 'exceptions') as e
+    left join public.trips as t on t.id = e.trip_id
+    where e.trip_id is null or t.id is not null or e.occurrence_date < public.trip_today(auth.uid());
+
+    -- Blok jednorazowy przesunięty na inny dzień: zadania i decyzja z tego dnia wracają na dzień z migawki. Wierszy
+    -- z innych dni (blok powstał z serii) nie ruszamy.
+    v_day := (v_item #>> '{block,start_local}')::timestamp::date;
+    if v_item #>> '{block,recurrence}' is null and v_moved_to <> v_day then
+      update public.tasks as t set occurrence_date = v_day, due_date = v_day
+      where t.block_id = v_block and t.occurrence_date = v_moved_to;
+      update public.block_statuses as s set occurrence_date = v_day
+      where s.block_id = v_block and s.occurrence_date = v_moved_to
+        and not exists (select 1 from public.block_statuses as x where x.block_id = v_block and x.occurrence_date = v_day)
+        and not exists (
+          select 1 from jsonb_array_elements(v_item -> 'statuses') as i (value)
+          where (i.value ->> 'occurrence_date')::date = v_moved_to
+        );
+    end if;
+    insert into public.tasks as x
+    select t.* from jsonb_populate_recordset(null::public.tasks, v_item -> 'tasks') as t
+    on conflict (id) do update
+    set occurrence_date = excluded.occurrence_date, due_date = excluded.due_date
+    where x.block_id = excluded.block_id;
+    -- Zadanie projektu samo przypina blok; ten był wcześniej odpięty
+    if not v_pinned then
+      delete from public.project_blocks as pb where pb.block_id = v_block;
+    end if;
+
+    insert into public.block_statuses
+    select s.* from jsonb_populate_recordset(null::public.block_statuses, v_item -> 'statuses') as s
+    on conflict (block_id, occurrence_date) do nothing;
+    -- Bez nawyków usuniętych w międzyczasie i bez nakładania się na powiązania dodane po zmianie
+    insert into public.habit_blocks
+    select hb.* from jsonb_populate_recordset(null::public.habit_blocks, v_item -> 'habit_blocks') as hb
+    where exists (select 1 from public.habits as h where h.id = hb.habit_id)
+      and not exists (
+        select 1 from public.habit_blocks as x
+        where x.habit_id = hb.habit_id
+          and x.valid_from <= coalesce(hb.valid_to, 'infinity'::date)
+          and coalesce(x.valid_to, 'infinity'::date) >= hb.valid_from
+      )
+    on conflict (habit_id, valid_from) do nothing;
+  end loop;
+end;
+$$;
+
 -- Bloki projektów i kursów w dniach wyjazdu. Ciała z 20261223100000_projekty.sql; jedyna zmiana: pominięcie wyjazdu
 -- (trip_id) to nie odwołanie użytkownika, więc po usunięciu wyjazdu nie może zostać ani zgubić prawdziwego odwołania.
 create or replace function public.end_future_blocks(
@@ -896,6 +1246,7 @@ begin
       )
       returning id into v_new_id;
       insert into public.project_blocks (block_id, project_id, origin) values (v_new_id, v_id, 'series');
+      perform public.copy_restored((v_item ->> 'from')::uuid, v_new_id, v_start::date);
       v_blocks_created := v_blocks_created || v_new_id;
 
       -- Dni z list niżej, które są wystąpieniami nowej serii
@@ -1343,8 +1694,9 @@ begin
 end;
 $$;
 
--- Rezerwacja (p.id null = nowa) razem z wpłatami. payments to pełna lista [{id?, amount, date, account_id, description}]:
+-- Rezerwacja razem z wpłatami. Id nowej może nadać przeglądarka: ponowiony zapis zmienia wtedy tę samą. payments to pełna lista [{id?, amount, date, account_id, description}]:
 -- z id zmieniane, bez id dopisywane, nieobecne usuwane; zwrot ma minus. Bez klucza payments wpłat nie rusza.
+-- add: [{id?, amount albo up_to, ...}] tylko dopisuje (powtórzone id poprawia wpis); up_to = brakuje do tej sumy wpłat.
 -- Bez account_id = konto domyślne, bez description = nazwa rezerwacji. Zwraca id.
 create function public.save_trip_booking(p jsonb)
 returns uuid
@@ -1355,20 +1707,27 @@ as $$
 declare
   v_booking public.trip_bookings%rowtype;
   v_in_money boolean;
+  v_payments jsonb := case when jsonb_typeof(p -> 'payments') = 'array' then p -> 'payments' end;
+  v_add jsonb := case when jsonb_typeof(p -> 'add') = 'array' then p -> 'add' else '[]'::jsonb end;
+  v_new boolean;
   v_pay jsonb;
+  v_amount numeric;
 begin
-  if p ->> 'id' is not null then
-    select b.* into v_booking from public.trip_bookings as b
-    where b.id = (p ->> 'id')::uuid and b.user_id = auth.uid() and b.deleted_at is null for update;
-    if not found then
+  select b.* into v_booking from public.trip_bookings as b
+  where b.id = (p ->> 'id')::uuid and b.user_id = auth.uid() for update;
+  v_new := not found;
+  if not v_new then
+    if v_booking.deleted_at is not null or v_booking.trip_id <> (p ->> 'trip_id')::uuid then
       raise exception 'booking_not_found' using errcode = 'P0002';
     end if;
     v_booking := jsonb_populate_record(v_booking, p - array['id', 'user_id', 'trip_id', 'created_at', 'deleted_at']);
+  elsif p ->> 'trip_id' is null then
+    raise exception 'booking_not_found' using errcode = 'P0002';
   else
     v_booking := jsonb_populate_record(null::public.trip_bookings,
       '{"details": "", "code": "", "price": 0, "per": "group", "in_calendar": true}'::jsonb
       || jsonb_strip_nulls(p)
-      || jsonb_build_object('id', gen_random_uuid(), 'user_id', auth.uid(), 'created_at', now(), 'deleted_at', null));
+      || jsonb_build_object('id', coalesce((p ->> 'id')::uuid, gen_random_uuid()), 'user_id', auth.uid(), 'created_at', now(), 'deleted_at', null));
   end if;
   select t.in_money into v_in_money from public.trips as t
   where t.id = v_booking.trip_id and t.user_id = auth.uid() and t.deleted_at is null for update;
@@ -1376,7 +1735,7 @@ begin
     raise exception 'trip_not_found' using errcode = 'P0002';
   end if;
 
-  if p ->> 'id' is null then
+  if v_new then
     insert into public.trip_bookings select v_booking.*;
   else
     update public.trip_bookings as b
@@ -1387,61 +1746,69 @@ begin
     where b.id = v_booking.id;
   end if;
 
-  if jsonb_typeof(p -> 'payments') = 'array' then
+  if v_payments is not null then
     update public.money_transactions as t set deleted_at = now()
     where t.booking_id = v_booking.id and t.deleted_at is null
       and not exists (
-        select 1 from jsonb_array_elements(p -> 'payments') as x (value) where (x.value ->> 'id')::uuid = t.id
+        select 1 from jsonb_array_elements(v_payments) as x (value) where (x.value ->> 'id')::uuid = t.id
       );
-
-    if jsonb_array_length(p -> 'payments') > 0 then
-      -- Zapłacić można, zanim ktoś pierwszy raz otworzy Pieniądze
-      perform public.ensure_money(date_trunc('month', public.project_now())::date);
-    end if;
-    for v_pay in select x.value from jsonb_array_elements(p -> 'payments') as x (value)
+    for v_pay in select x.value from jsonb_array_elements(v_payments) as x (value) where x.value ->> 'id' is not null
     loop
-      if v_pay ->> 'id' is null then
-        insert into public.money_transactions (
-          kind, date, description, amount, category_id, account_id, trip_id, booking_id, outside
-        )
-        values (
-          'expense', (v_pay ->> 'date')::date, coalesce(v_pay ->> 'description', v_booking.title), (v_pay ->> 'amount')::numeric,
-          (select c.id from public.money_categories as c where c.user_id = auth.uid() and c.system_key = 'trip'),
-          coalesce(
-            (v_pay ->> 'account_id')::uuid,
-            (select s.default_account_id from public.money_settings as s where s.user_id = auth.uid())
-          ),
-          v_booking.trip_id, v_booking.id, not v_in_money
-        );
-      else
-        update public.money_transactions as t
-        set date = coalesce((v_pay ->> 'date')::date, t.date), amount = coalesce((v_pay ->> 'amount')::numeric, t.amount),
-            account_id = coalesce((v_pay ->> 'account_id')::uuid, t.account_id),
-            description = coalesce(v_pay ->> 'description', t.description)
-        where t.id = (v_pay ->> 'id')::uuid and t.booking_id = v_booking.id and t.deleted_at is null;
-        if not found then
-          raise exception 'payment_not_found' using errcode = 'P0002';
-        end if;
+      update public.money_transactions as t
+      set date = coalesce((v_pay ->> 'date')::date, t.date), amount = coalesce((v_pay ->> 'amount')::numeric, t.amount),
+          account_id = coalesce((v_pay ->> 'account_id')::uuid, t.account_id),
+          description = coalesce(v_pay ->> 'description', t.description)
+      where t.id = (v_pay ->> 'id')::uuid and t.booking_id = v_booking.id and t.deleted_at is null;
+      if not found then
+        raise exception 'payment_not_found' using errcode = 'P0002';
       end if;
     end loop;
+    select v_add || coalesce(jsonb_agg(x.value), '[]'::jsonb) into v_add
+    from jsonb_array_elements(v_payments) as x (value) where x.value ->> 'id' is null;
+  end if;
 
-    -- Nowy zwrot najwyżej do sumy wpłat minus zwroty
-    if exists (
-        select 1 from jsonb_array_elements(p -> 'payments') as x (value)
-        where x.value ->> 'id' is null and (x.value ->> 'amount')::numeric < 0
-      )
-      and (
-        select sum(t.amount) from public.money_transactions as t where t.booking_id = v_booking.id and t.deleted_at is null
-      ) < 0 then
-      raise exception 'refund_too_big' using errcode = '22023';
-    end if;
+  if jsonb_array_length(v_add) > 0 then
+    -- Zapłacić można, zanim ktoś pierwszy raz otworzy Pieniądze
+    perform public.ensure_money(date_trunc('month', public.project_now())::date);
+  end if;
+  for v_pay in select x.value from jsonb_array_elements(v_add) as x (value)
+  loop
+    v_amount := coalesce((v_pay ->> 'amount')::numeric, (v_pay ->> 'up_to')::numeric - (
+      select coalesce(sum(t.amount), 0) from public.money_transactions as t
+      where t.booking_id = v_booking.id and t.deleted_at is null and t.amount > 0
+    ));
+    -- Druga karta już to opłaciła
+    continue when v_pay ? 'up_to' and v_amount <= 0;
+    insert into public.money_transactions as t (
+      id, kind, date, description, amount, category_id, account_id, trip_id, booking_id, outside
+    )
+    values (
+      coalesce((v_pay ->> 'id')::uuid, gen_random_uuid()),
+      'expense', (v_pay ->> 'date')::date, coalesce(v_pay ->> 'description', v_booking.title), v_amount,
+      (select c.id from public.money_categories as c where c.user_id = auth.uid() and c.system_key = 'trip'),
+      coalesce(
+        (v_pay ->> 'account_id')::uuid,
+        (select s.default_account_id from public.money_settings as s where s.user_id = auth.uid())
+      ),
+      v_booking.trip_id, v_booking.id, not v_in_money
+    )
+    on conflict (id) do update
+    set date = excluded.date, amount = excluded.amount, account_id = excluded.account_id
+    where t.booking_id = excluded.booking_id and t.deleted_at is null;
+  end loop;
+
+  -- Zwroty najwyżej do sumy wpłat; od razu, a nie na końcu transakcji, żeby komunikat wrócił z tego zapisu
+  if (
+    select sum(t.amount) from public.money_transactions as t where t.booking_id = v_booking.id and t.deleted_at is null
+  ) < 0 then
+    raise exception 'refund_too_big' using errcode = '22023';
   end if;
   return v_booking.id;
 end;
 $$;
 
--- Rezerwacja do Kosza. Zapłaty zostają jako „Inne wydatki” wyjazdu z dopiskiem; p_keep false = znikają z rezerwacją
--- i wracają razem z nią (trip_booking_back).
+-- Rezerwacja do Kosza. Zapłaty zostają i bez żywej rezerwacji są „Innymi wydatkami” wyjazdu (booking_id zostaje, więc po
+-- przywróceniu znów są jej wpłatami); p_keep false = znikają z rezerwacją i wracają razem z nią (trip_booking_back).
 create function public.delete_trip_booking(p_id uuid, p_keep boolean)
 returns void
 language plpgsql
@@ -1456,10 +1823,6 @@ begin
   end if;
   if p_keep is false then
     update public.money_transactions as t set deleted_at = now() where t.booking_id = p_id and t.deleted_at is null;
-  else
-    update public.money_transactions as t
-    set booking_id = null, description = left(t.description, 188) || ' (odwołane)'
-    where t.booking_id = p_id and t.deleted_at is null;
   end if;
 end;
 $$;

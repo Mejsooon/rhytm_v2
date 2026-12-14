@@ -1,5 +1,5 @@
 begin;
-select plan(104);
+select plan(118);
 
 -- Podróże: pominięcia stałych zajęć, zakładanie, zmiana, cofanie i Kosz wyjazdu, rezerwacje z wpłatami, „poza Pieniędzmi”.
 -- Dni liczymy od dziś w strefie profilu: pg_temp.d(10) = za 10 dni. Pominięcia liczą się na końcu transakcji, więc przed
@@ -60,7 +60,7 @@ select results_eq(
 select is(
   (select count(*) from pg_proc as p
    where p.pronamespace = 'public'::regnamespace
-     and p.proname in ('trip_skips_changed', 'trip_gone', 'trip_booking_back', 'block_exception_taken_over', 'money_refund_has_trip')
+     and p.proname in ('trip_skips_changed', 'trip_gone', 'trip_booking_back', 'block_exception_taken_over', 'money_refund_has_trip', 'money_booking_not_negative')
      and has_function_privilege('authenticated', p.oid, 'execute')),
   0::bigint, 'funkcji wyzwalaczy nikt nie woła wprost'
 );
@@ -175,6 +175,27 @@ select is(
   array[12, 13, 14], 'nowy cykl nowej serii pominięty w dni wyjazdu'
 );
 
+-- Przywrócone wystąpienie zostaje przywrócone, gdy seria zmieni id
+update public.trips set restored = array['b:' || current_setting('test.srodek') || ':' || pg_temp.d(12), 'b:' || current_setting('test.srodek') || ':' || pg_temp.d(14)]
+where id = current_setting('test.w')::uuid;
+select set_config('test.srodek2', public.split_block_series(current_setting('test.srodek')::uuid, pg_temp.d(13), '{"start_time":"12:00"}', false)::text, true);
+set constraints all immediate;
+set constraints all deferred;
+select is(
+  array(select e.occurrence_date - pg_temp.d(0) from public.block_exceptions as e
+        where e.block_id in (current_setting('test.srodek')::uuid, current_setting('test.srodek2')::uuid) and e.trip_id is not null order by 1),
+  array[13], 'przywrócone dni zostają przywrócone po podziale serii'
+);
+select is(
+  (select t.restored from public.trips as t where t.id = current_setting('test.w')::uuid),
+  array['b:' || current_setting('test.srodek') || ':' || pg_temp.d(12), 'b:' || current_setting('test.srodek') || ':' || pg_temp.d(14),
+    'b:' || current_setting('test.srodek2') || ':' || pg_temp.d(14)],
+  'nowa seria dostaje tylko klucze od dnia podziału'
+);
+update public.trips set restored = '{}' where id = current_setting('test.w')::uuid;
+set constraints all immediate;
+set constraints all deferred;
+
 -- Projekt: zmiana planu zakłada nową serię z wyjątkami starej; pominięcia wyjazdu nie mogą zostać zwykłymi odwołaniami
 select public.ensure_projects(array['Własne'], '[]'::jsonb);
 select set_config('test.projekt', public.save_project(null, null, jsonb_build_object(
@@ -185,6 +206,9 @@ set constraints all immediate;
 set constraints all deferred;
 insert into public.block_exceptions (block_id, user_id, occurrence_date, kind)
 select b.id, b.user_id, pg_temp.d(5), 'cancelled' from public.blocks as b where b.title = 'Projekt';
+-- Dzień 12 przywrócony pod id starej serii
+update public.trips set restored = array['b:' || (select b.id from public.blocks as b where b.title = 'Projekt') || ':' || pg_temp.d(12)]
+where id = current_setting('test.w')::uuid;
 select public.save_project(current_setting('test.projekt')::uuid, (select p.updated_at from public.projects as p where p.id = current_setting('test.projekt')::uuid),
   jsonb_build_object('blocks', jsonb_build_array(
     jsonb_build_object('op', 'end', 'now', pg_temp.d(0) + time '12:00', 'origins', '["series"]'::jsonb, 'keep_foreign', true, 'after', null),
@@ -195,9 +219,12 @@ set constraints all deferred;
 select results_eq(
   $$select e.occurrence_date - pg_temp.d(0), e.trip_id is not null from public.block_exceptions as e join public.blocks as b on b.id = e.block_id
     where b.title = 'Projekt' order by 1$$,
-  $$values (5, false), (10, true), (11, true), (12, true), (13, true), (14, true)$$,
-  'nowa seria: odwołanie zostaje odwołaniem, pominięcia należą do wyjazdu'
+  $$values (5, false), (10, true), (11, true), (13, true), (14, true)$$,
+  'nowa seria: odwołanie zostaje odwołaniem, pominięcia należą do wyjazdu, przywrócony dzień zostaje'
 );
+update public.trips set restored = '{}' where id = current_setting('test.w')::uuid;
+set constraints all immediate;
+set constraints all deferred;
 insert into public.tasks (user_id, title, block_id, occurrence_date, due_date)
 select b.user_id, 'Obce', b.id, pg_temp.d(13), pg_temp.d(13) from public.blocks as b where b.title = 'Projekt';
 delete from public.block_exceptions as e using public.blocks as b where b.id = e.block_id and b.title = 'Projekt' and e.occurrence_date = pg_temp.d(13);
@@ -319,6 +346,24 @@ select results_eq(
   'trwałe usunięcie: minione zostają, przyszłe znikają'
 );
 
+-- Migawka bloku pamięta wyjazd, którego już nie ma
+select set_config('test.t', pg_temp.wyjazd(-3, 1)::text, true);
+set constraints all immediate;
+set constraints all deferred;
+insert into public.block_exceptions (block_id, user_id, occurrence_date, kind, trip_id) values
+  ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000a', pg_temp.d(-3), 'cancelled', current_setting('test.t')::uuid);
+select set_config('test.blok', jsonb_build_array(public.block_snapshot('00000000-0000-0000-0000-0000000000a1'))::text, true);
+delete from public.trips where id = current_setting('test.t')::uuid;
+select lives_ok($$select public.restore_blocks(current_setting('test.blok')::jsonb)$$, 'cofnięcie bloku po trwałym usunięciu wyjazdu');
+set constraints all immediate;
+set constraints all deferred;
+select results_eq(
+  $$select e.occurrence_date - pg_temp.d(0), e.trip_id from public.block_exceptions as e
+    where e.block_id = '00000000-0000-0000-0000-0000000000a1' and e.occurrence_date between pg_temp.d(-3) and pg_temp.d(5) order by 1$$,
+  $$values (-3, null::uuid), (-2, null), (-1, null)$$,
+  'minione pominięcie zostaje odwołaniem, przyszłe nie wraca'
+);
+
 -- r. 9: bloki jednorazowe nowego wyjazdu i cofnięcie utworzenia
 select set_config('test.n', public.create_trip(jsonb_build_object('title', 'Oslo', 'budget', 1000, 'start_date', pg_temp.d(12), 'end_date', pg_temp.d(13),
   'one_off', jsonb_build_array(
@@ -414,6 +459,82 @@ select throws_ok(
   'P0002', 'payment_not_found', 'nieznana wpłata odrzucona'
 );
 
+-- Zapis i usuwanie w Pieniądzach nie zostawią zwrotów większych niż wpłaty; pilnuje tego koniec transakcji
+select throws_ok(
+  $q$do $x$ begin
+    update public.money_transactions set deleted_at = now() where booking_id = current_setting('test.hotel')::uuid and amount > 0;
+    set constraints all immediate;
+  end $x$$q$,
+  '22023', 'refund_too_big', 'usunięcie wpłat ze zwrotem odrzucone'
+);
+select throws_ok(
+  $q$do $x$ begin
+    update public.money_transactions set amount = 10 where booking_id = current_setting('test.hotel')::uuid and amount > 0;
+    set constraints all immediate;
+  end $x$$q$,
+  '22023', 'refund_too_big', 'obniżenie wpłat poniżej zwrotu odrzucone'
+);
+select throws_ok(
+  $$select public.save_trip_booking(jsonb_build_object('id', current_setting('test.hotel'), 'payments', (
+    select jsonb_agg(jsonb_build_object('id', t.id, 'amount', least(t.amount, 10))) from public.money_transactions as t
+    where t.booking_id = current_setting('test.hotel')::uuid and t.deleted_at is null)))$$,
+  '22023', 'refund_too_big', 'zmniejszona zaliczka nie zejdzie poniżej zwrotów'
+);
+select lives_ok(
+  $q$do $x$ begin
+    update public.money_transactions set deleted_at = now() where booking_id = current_setting('test.hotel')::uuid and deleted_at is null;
+    set constraints all immediate;
+    update public.money_transactions set deleted_at = null where booking_id = current_setting('test.hotel')::uuid;
+    set constraints all immediate;
+  end $x$$q$,
+  'wpłaty razem ze zwrotem da się usunąć i przywrócić'
+);
+set constraints all deferred;
+
+-- Rezerwacja z id z przeglądarki, dopisywanie wpłat i ponowienie po zerwanej odpowiedzi
+select public.save_trip_booking(jsonb_build_object('id', '00000000-0000-0000-0000-0000000000e1', 'trip_id', current_setting('test.w'),
+  'kind', 'ticket', 'title', 'Bilet', 'price', g.cena, 'payments', '[{"amount": 40, "date": "2026-12-01"}]'::jsonb))
+from generate_series(90, 100, 10) as g (cena);
+select results_eq(
+  $$select b.price, (select count(*) from public.money_transactions as t where t.booking_id = b.id and t.deleted_at is null)
+    from public.trip_bookings as b where b.title = 'Bilet'$$,
+  $$values (100::numeric, 1::bigint)$$, 'drugi zapis z tym samym id zmienia tę samą rezerwację'
+);
+select public.save_trip_booking('{"id": "00000000-0000-0000-0000-0000000000e1", "add": [{"up_to": 100, "date": "2026-12-02", "description": "Bilet, reszta"}]}')
+from generate_series(1, 2);
+select public.save_trip_booking(jsonb_build_object('id', '00000000-0000-0000-0000-0000000000e1', 'add', jsonb_build_array(jsonb_build_object(
+  'id', '00000000-0000-0000-0000-0000000000e2', 'amount', g.kwota, 'date', '2026-12-03', 'description', 'Bilet, zwrot'))))
+from generate_series(-30, -20, 10) as g (kwota);
+select results_eq(
+  $$select t.description, t.amount from public.money_transactions as t
+    where t.booking_id = '00000000-0000-0000-0000-0000000000e1' and t.deleted_at is null order by t.date$$,
+  $$values ('Bilet'::text, 40::numeric), ('Bilet, reszta', 60), ('Bilet, zwrot', -20)$$,
+  'dopisanie nie rusza innych wpłat i nie powtarza się'
+);
+select throws_ok(
+  $$select public.save_trip_booking('{"id": "00000000-0000-0000-0000-0000000000e1", "add": [{"amount": -80.01, "date": "2026-12-03"}]}')$$,
+  '22023', 'refund_too_big', 'dopisany zwrot też najwyżej do sumy wpłat'
+);
+select throws_ok(
+  $$select public.save_trip_booking('{"id": "00000000-0000-0000-0000-0000000000e9", "add": [{"amount": 1, "date": "2026-12-03"}]}')$$,
+  'P0002', 'booking_not_found', 'dopłata nie zakłada rezerwacji'
+);
+-- r. 15: zostawiona zapłata wraca do przywróconej rezerwacji, a w Koszu nie daje się jej zapisać
+-- now() stoi przez cały test: wpłata zastąpiona wcześniej ma mieć inną godzinę niż usunięcie rezerwacji
+update public.money_transactions set deleted_at = now() - interval '1 hour' where booking_id = '00000000-0000-0000-0000-0000000000e1' and deleted_at is not null;
+select public.delete_trip_booking('00000000-0000-0000-0000-0000000000e1', true);
+select throws_ok(
+  $$select public.save_trip_booking(jsonb_build_object('id', '00000000-0000-0000-0000-0000000000e1', 'trip_id', current_setting('test.w'), 'title', 'x'))$$,
+  'P0002', 'booking_not_found', 'rezerwacja z Kosza nie wraca przez zapis'
+);
+update public.trip_bookings set deleted_at = null where id = '00000000-0000-0000-0000-0000000000e1';
+select is(
+  (select sum(t.amount) from public.money_transactions as t where t.booking_id = '00000000-0000-0000-0000-0000000000e1' and t.deleted_at is null),
+  80::numeric, 'przywrócona rezerwacja ma swoje zapłaty, każdą raz'
+);
+delete from public.money_transactions where booking_id = '00000000-0000-0000-0000-0000000000e1';
+delete from public.trip_bookings where id = '00000000-0000-0000-0000-0000000000e1';
+
 -- Cofnięcie ze snapshotu. Przed zmianą jest wydatek dodany w Pieniądzach (inny wydatek wyjazdu).
 insert into public.trip_points (trip_id, day, start_min, title, cost) values
   (current_setting('test.w')::uuid, 1, 540, 'Belém', 36), (current_setting('test.w')::uuid, 2, null, 'Fado', 0);
@@ -472,8 +593,8 @@ select public.delete_trip_booking(current_setting('test.hotel')::uuid, true);
 select results_eq(
   $$select t.description, t.booking_id from public.money_transactions as t
     where t.trip_id = current_setting('test.w')::uuid and t.deleted_at is null and t.amount in (310, 39) order by t.amount$$,
-  $$values ('Karta SIM'::text, null::uuid), ('Casa Alfama, zaliczka (odwołane)', null)$$,
-  'zostawione zapłaty przechodzą do innych wydatków'
+  $$values ('Karta SIM'::text, null::uuid), ('Casa Alfama, zaliczka', current_setting('test.hotel')::uuid)$$,
+  'zostawione zapłaty pamiętają rezerwację, a opis się nie zmienia'
 );
 select public.trip_restore(current_setting('test.snap')::jsonb);
 select public.delete_trip_booking(current_setting('test.hotel')::uuid, false);

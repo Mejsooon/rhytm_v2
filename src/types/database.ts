@@ -2881,6 +2881,10 @@ export type Database = {
         Args: { p_categories: Json };
         Returns: undefined;
       };
+      copy_restored: {
+        Args: { p_from: string; p_new: string; p_old: string };
+        Returns: undefined;
+      };
       count_secrets: {
         Args: Record<PropertyKey, never>;
         Returns: number;
