@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 
-import { todayIso } from "@/components/controls/calendar-math";
+import { isFutureDay } from "@/features/today/away-clock";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -59,7 +59,7 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult &
     supabase.from("activity_kinds").select("id, name, color, has_distance").eq("user_id", user.id),
   ]);
   if (profil.error || rodzajeRes.error) return { ok: false, message: BLAD_ZAPISU };
-  if (a.done && a.date > todayIso(safeTimezone(profil.data?.timezone))) return { ok: false, message: BLAD_PRZYSZLOSCI, field: "date" };
+  if (a.done && (await isFutureDay(supabase, user.id, a.date, safeTimezone(profil.data?.timezone)))) return { ok: false, message: BLAD_PRZYSZLOSCI, field: "date" };
 
   const wlasne = rodzajeRes.data ?? [];
   const znany = activityKinds(wlasne).find((k) => k.name.toLowerCase() === a.kind.toLowerCase());

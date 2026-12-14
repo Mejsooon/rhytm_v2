@@ -180,10 +180,17 @@ describe("Ten tydzień: spadek", () => {
     expect(po[2]).toMatchObject({ v: "75", tri: { dir: "dn", h: "−25 pkt mniej niż w poprzednim tygodniu" } });
   });
 
-  it("równy wynik nie ma znaczka", () => {
+  it("równy wynik ma „=”", () => {
     const rowne: Checks = new Map([["A", new Set([...wczesniej, "2026-11-16", DZIS])]]);
     const r = habitReadouts({ ...baza, habits: [a], checks: rowne, sleepLogs: [] });
-    expect(r[2].tri).toBeUndefined();
+    expect(r[2].tri).toMatchObject({ dir: "eq", h: "Tyle samo co w poprzednim tygodniu" });
+  });
+
+  it("średni sen różny o mniej niż 5 minut to „=”", () => {
+    const noc = (date: string, wstal: string) => sen(date, "23:00", wstal);
+    const znaczek = (wstal: string) =>
+      habitReadouts({ ...baza, habits: [], checks: new Map(), sleepLogs: [noc("2026-11-08", "07:00"), noc("2026-11-16", wstal)] })[4].tri;
+    expect([znaczek("07:04")?.dir, znaczek("07:05")?.dir, znaczek("06:55")?.dir]).toEqual(["eq", "up", "dn"]);
   });
 
   it("tydzień od niedzieli: podpis i liczby z niedzieli, nie z poniedziałku", () => {

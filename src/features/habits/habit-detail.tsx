@@ -192,11 +192,11 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
     const poprzednio = pelne ? successRate(habit, checks, addDays(today, -zakres), zakres) : null;
     // Nieodhaczony dzisiejszy plan zaniża wynik, więc spadek pokazujemy dopiero po nim (jak „Ten tydzień” na pulpicie)
     const wToku = isPlanned(habit, today) && !checks.get(habit.id)?.has(today);
-    const roznica = skutecznosc === null || poprzednio === null ? 0 : skutecznosc - poprzednio;
-    if (roznica > 0 || (roznica < 0 && !wToku)) {
+    const roznica = skutecznosc === null || poprzednio === null ? null : skutecznosc - poprzednio;
+    if (roznica !== null && (roznica >= 0 || !wToku)) {
       tri = {
-        dir: roznica > 0 ? "up" : "dn",
-        h: `${roznica > 0 ? "+" : "−"}${Math.abs(roznica)} pkt ${roznica > 0 ? "więcej" : "mniej"} niż w poprzednich ${zakres} dniach`,
+        dir: roznica > 0 ? "up" : roznica < 0 ? "dn" : "eq",
+        h: roznica === 0 ? `Tyle samo co w poprzednich ${zakres} dniach` : `${roznica > 0 ? "+" : "−"}${Math.abs(roznica)} pkt ${roznica > 0 ? "więcej" : "mniej"} niż w poprzednich ${zakres} dniach`,
         d: `Teraz ${skutecznosc}%, w poprzednich ${zakres} dniach ${poprzednio}%.`,
       };
     }

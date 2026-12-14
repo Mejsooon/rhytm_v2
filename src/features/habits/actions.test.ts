@@ -1,11 +1,12 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from, rpc, revalidatePath } = vi.hoisted(() => ({
+const { getUser, from, rpc, revalidatePath, awayClock } = vi.hoisted(() => ({
   getUser: vi.fn(),
   from: vi.fn(),
   rpc: vi.fn(),
   revalidatePath: vi.fn(),
+  awayClock: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -17,6 +18,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath }));
+// Zegar Dziś w strefie celu wyjazdu; domyślnie bez wyjazdu
+vi.mock("@/features/today/away-clock", () => ({ awayClock }));
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => fn() }));
 
 import {
@@ -424,6 +427,14 @@ describe("setHabitCheck", () => {
     expect(w.ok).toBe(false);
     expect(tables.habit_checks.upsert).not.toHaveBeenCalled();
     expect(tables.habit_checks.insert).not.toHaveBeenCalled();
+  });
+
+  it("jutro w strefie profilu, ale dziś u celu wyjazdu → zapisane", async () => {
+    awayClock.mockResolvedValue({ today: "2026-11-19", nowMin: 60 });
+    expect(await setHabitCheck(NAWYK, "2026-11-19", true)).toEqual({ ok: true });
+    expect(tables.habit_checks.upsert).toHaveBeenCalled();
+    expect((await setHabitCheck(NAWYK, "2026-11-20", true)).ok).toBe(false);
+    awayClock.mockResolvedValue(undefined);
   });
 
   it("data przed pierwszą wersją → ok: false", async () => {

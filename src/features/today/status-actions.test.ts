@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from, rpc, revalidatePath, changeOccurrence, loadOccurrence } = vi.hoisted(() => ({
+const { getUser, from, rpc, revalidatePath, changeOccurrence, loadOccurrence, awayClock } = vi.hoisted(() => ({
   getUser: vi.fn(),
   from: vi.fn(),
   rpc: vi.fn(),
   revalidatePath: vi.fn(),
   changeOccurrence: vi.fn(),
   loadOccurrence: vi.fn(),
+  awayClock: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -19,6 +20,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath }));
+// Zegar Dziś w strefie celu wyjazdu; domyślnie bez wyjazdu
+vi.mock("./away-clock", () => ({ awayClock }));
 vi.mock("@/features/calendar/actions", () => ({ changeOccurrence }));
 vi.mock("@/features/calendar/load-occurrence", () => ({ loadOccurrence }));
 
@@ -99,6 +102,27 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("w trakcie wyjazdu w innej strefie", () => {
+  it("blok, który u celu już się zaczął, można potwierdzić, a późniejszego nie", async () => {
+    // U celu jest 21:00, w Warszawie 13:00
+    awayClock.mockResolvedValue({ today: "2026-12-08", nowMin: 1260 });
+    loadOccurrence.mockResolvedValue(wystapienie("2026-12-08", 1200));
+    expect(await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "done" })).toEqual({ ok: true });
+    loadOccurrence.mockResolvedValue(wystapienie("2026-12-08", 1320));
+    expect((await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "done" })).ok).toBe(false);
+    awayClock.mockResolvedValue(null);
+  });
+
+  it("blok można przenieść na godzinę, która u celu jeszcze nie minęła", async () => {
+    // U celu jest dopiero 07:00
+    awayClock.mockResolvedValue({ today: "2026-12-08", nowMin: 420 });
+    const na = (startMin: number) => moveOccurrence({ blockId: B1, date: "2026-12-08", to: { date: "2026-12-08", startMin }, scope: "all" });
+    expect((await na(600)).ok).toBe(true);
+    expect((await na(400)).ok).toBe(false);
+    awayClock.mockResolvedValue(null);
+  });
 });
 
 describe("setBlockStatus", () => {

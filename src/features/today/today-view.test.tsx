@@ -50,6 +50,7 @@ vi.mock("@/features/calendar/actions", () => ({
   changeOccurrence,
 }));
 vi.mock("@/features/categories/actions", () => ({ createCategory }));
+vi.mock("@/features/travel/actions", () => ({}));
 vi.mock("@/features/food/entry-actions", () => ({ changeEntries, undoEntries }));
 vi.mock("@/features/tasks/actions", () => ({
   toggleTask,
@@ -81,11 +82,13 @@ vi.mock("next/navigation", () => ({
 import type { Occurrence } from "@/features/calendar/occurrences";
 import type { Habit } from "@/features/habits/model";
 import type { TodayData } from "./load-today";
+import { todayTripData } from "./test-trip";
 import { TodayView } from "./today-view";
 
 // Wtorek 17.11.2026, 10:20, tydzień od poniedziałku 16.11
 function dane(): TodayData {
   return {
+    trip: null,
     meals: [],
     projects: [],
     blockProjects: new Map(),
@@ -1145,5 +1148,57 @@ describe("TodayView — nawyki w blokach", () => {
     await act(async () => ponow());
     expect(toggleTask).toHaveBeenCalledTimes(3);
     expect(screen.getByRole("button", { name: "Odhacz: Śniadanie" })).toBeInTheDocument();
+  });
+});
+
+describe("TodayView — wyjazd", () => {
+  function wWyjezdzie(now: string): TodayData {
+    vi.setSystemTime(new Date(now));
+    const trip = todayTripData(now);
+    const d = dane();
+    return {
+      ...d,
+      trip,
+      today: trip?.trip.today ?? "2027-02-17",
+      nowMin: trip?.trip.nowMin ?? 600,
+      profile: { ...d.profile, timezone: trip?.trip.timezone ?? "Europe/Warsaw" },
+      weekStartDate: "2027-02-08",
+      renewal: { name: "Netflix", price: 4300, days: 1 } as TodayData["renewal"],
+    };
+  }
+
+  it("w trakcie: czas celu, bloki wyjazdu poza liczbami dnia, pominięte z „Zmień”, bez wolnego dnia", () => {
+    render(<TodayView data={wWyjezdzie("2027-02-14T11:20:00Z")} name="Mejson" />);
+    expect(screen.getByText("11:20 · Lizbona, −1 h")).toBeInTheDocument();
+    const przebieg = screen.getByRole("region", { name: /Przebieg dnia/ });
+    expect(within(przebieg).getByText("dziś tylko wyjazd", { exact: false })).toBeInTheDocument();
+    expect(within(przebieg).getByText("Pałac Pena")).toBeInTheDocument();
+    expect(within(przebieg).queryByRole("button", { name: /^(Zrobione|Niezrobione|Zakończ)/ })).not.toBeInTheDocument();
+    expect(within(przebieg).getByText("Pominięte na czas wyjazdu: Framer — strona klienta")).toBeInTheDocument();
+    expect(within(przebieg).getByRole("link", { name: "Zmień" })).toHaveAttribute("href", "/podroze/lis?okno=edycja");
+    expect(screen.queryByText("Wolny dzień")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Podsumuj dzień/ })).toHaveTextContent("0");
+    expect(screen.queryByText("Netflix")).not.toBeInTheDocument();
+  });
+
+  it("segment wyjazdu filtruje „Podróże”", async () => {
+    render(<TodayView data={wWyjezdzie("2027-02-14T11:20:00Z")} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Pokaż tylko: Podróże (Pałac Pena)" }));
+    expect(screen.getByText("Pociąg do Sintry", { selector: "b" }).closest("li")).not.toHaveAttribute("inert");
+    expect(screen.getAllByText("Sen", { selector: "li b" })[0].closest("li")).toHaveAttribute("inert");
+    expect(screen.getAllByRole("button", { name: "Usuń filtr: Podróże" }).length).toBeGreaterThan(0);
+  });
+
+  it("dzień po powrocie karty nie ma, a odnowienie wraca", () => {
+    render(<TodayView data={wWyjezdzie("2027-02-17T09:00:00Z")} name="Mejson" />);
+    expect(screen.queryByRole("region", { name: /Wyjazd/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Netflix")).toBeInTheDocument();
+  });
+
+  it("po lądowaniu ekran odświeża się na czas celu", () => {
+    vi.useFakeTimers();
+    render(<TodayView data={wWyjezdzie("2027-02-12T10:19:30Z")} name="Mejson" />);
+    act(() => void vi.advanceTimersByTime(30_000));
+    expect(refresh).toHaveBeenCalled();
   });
 });

@@ -14,6 +14,7 @@ import { changeOccurrence } from "@/features/calendar/actions";
 import { loadOccurrence } from "@/features/calendar/load-occurrence";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import { idSchema, isoDateSchema, zadanieTytul } from "@/features/calendar/schemas";
+import { awayClock } from "./away-clock";
 import type { MissReason } from "./status-model";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -87,9 +88,9 @@ export async function setBlockStatus(input: {
     .eq("user_id", user.id)
     .maybeSingle();
   const strefa = safeTimezone(profil?.timezone);
-  const dzis = todayIso(strefa);
-  // Dzień i start wystąpienia po ewentualnym przesunięciu
-  if (occurrence.date > dzis || (occurrence.date === dzis && minutesNow(strefa) < occurrence.startMin)) {
+  // Dzień i start wystąpienia po ewentualnym przesunięciu; w trakcie wyjazdu rozstrzyga też czas celu
+  const przed = (z: { today: IsoDate; nowMin: number }) => occurrence.date > z.today || (occurrence.date === z.today && z.nowMin < occurrence.startMin);
+  if (przed({ today: todayIso(strefa), nowMin: minutesNow(strefa) }) && przed((await awayClock(supabase, user.id)) ?? { today: "", nowMin: 0 })) {
     return { ok: false, message: "Ten blok jeszcze się nie zaczął." };
   }
 
@@ -157,8 +158,8 @@ export async function moveOccurrence(input: {
     .eq("user_id", user.id)
     .maybeSingle();
   const strefa = safeTimezone(profil?.timezone);
-  const dzis = todayIso(strefa);
-  if (dane.to.date < dzis || (dane.to.date === dzis && dane.to.startMin < minutesNow(strefa))) {
+  const minal = (z: { today: IsoDate; nowMin: number }) => dane.to.date < z.today || (dane.to.date === z.today && dane.to.startMin < z.nowMin);
+  if (minal({ today: todayIso(strefa), nowMin: minutesNow(strefa) }) && minal((await awayClock(supabase, user.id)) ?? { today: "9999-12-31", nowMin: 0 })) {
     return { ok: false, message: "Wybierz termin w przyszłości." };
   }
 

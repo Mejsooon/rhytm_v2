@@ -50,7 +50,7 @@ export function Znaczek({
           role="img"
           aria-label={`${tri.h}: ${tri.d}`}
           className={cn(
-            "inline-grid size-[18px] flex-none cursor-help place-items-center self-center rounded-[4px] text-[11px] font-semibold outline-none focus-visible:shadow-[0_0_0_2px_#fff,0_0_0_4px_#3f7350]",
+            "inline-grid size-[18px] flex-none cursor-help place-items-center self-center rounded-[4px] outline-none focus-visible:shadow-[0_0_0_2px_#fff,0_0_0_4px_#3f7350]",
             tri.dir === "up"
               ? "bg-[rgba(63,115,80,.12)] text-[#2f5239]"
               : tri.dir === "dn"
@@ -60,7 +60,8 @@ export function Znaczek({
           )}
         >
           {tri.dir === "eq" ? (
-            "="
+            // „=” rysowane dwiema kreskami
+            <i aria-hidden="true" className="h-1.5 w-2 border-y-[1.5px] border-current" />
           ) : (
             <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className={cn(tri.dir === "dn" && "rotate-180")}>
               <path d="M5 1.5 9.2 8.5H.8z" fill="currentColor" />

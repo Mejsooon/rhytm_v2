@@ -30,7 +30,7 @@ export type HabitReadout = {
   // Koniec podpisu, którego nie skraca długa nazwa nawyku („ · 30 dni”)
   subEnd?: string;
   bar?: number;
-  tri?: { dir: "up" | "dn"; h: string; d: string };
+  tri?: { dir: "up" | "dn" | "eq"; h: string; d: string };
   tip: { rows: { k: string; v: string }[]; note: string };
 };
 export type AxisHabit = { habit: Habit; done: boolean; min: number | null; late: boolean; lane: number; end: boolean };
@@ -183,10 +183,10 @@ export function habitReadouts(i: {
   if (weekPct !== null && prevPct !== null) {
     const diff = weekPct - prevPct;
     // niepełny dzień zaniża wynik, więc spadek dopiero po odhaczeniu całego dzisiejszego planu
-    if (diff > 0 || (diff < 0 && dzisStats.done === dzisStats.planned)) {
+    if (diff >= 0 || dzisStats.done === dzisStats.planned) {
       weekTri = {
-        dir: diff > 0 ? "up" : "dn",
-        h: `${diff > 0 ? "+" : "−"}${Math.abs(diff)} pkt ${diff > 0 ? "więcej" : "mniej"} niż w poprzednim tygodniu`,
+        dir: diff > 0 ? "up" : diff < 0 ? "dn" : "eq",
+        h: diff === 0 ? "Tyle samo co w poprzednim tygodniu" : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} pkt ${diff > 0 ? "więcej" : "mniej"} niż w poprzednim tygodniu`,
         d: `Od ${dayLabel} do dziś ${weekPct}% odhaczonych nawyków, w tych samych dniach poprzedniego tygodnia ${prevPct}%.`,
       };
     }
@@ -230,11 +230,13 @@ export function habitReadouts(i: {
   const sen = sleepSummary(sleepLogs, today, range, goalMin);
   const poprzedni = sleepStats(sleepLogs, addDays(today, -range), range, goalMin).avg;
   let senTri: HabitReadout["tri"];
-  if (sen.avg !== null && poprzedni !== null && sen.avg !== poprzedni) {
+  if (sen.avg !== null && poprzedni !== null) {
     const diff = sen.avg - poprzedni;
+    // Poniżej 5 minut to ten sam sen
+    const tyleSamo = Math.abs(diff) < 5;
     senTri = {
-      dir: diff > 0 ? "up" : "dn",
-      h: `${diff > 0 ? "+" : "−"}${Math.abs(diff)} min ${diff > 0 ? "więcej" : "mniej"} niż w poprzednim okresie`,
+      dir: tyleSamo ? "eq" : diff > 0 ? "up" : "dn",
+      h: tyleSamo ? "Tyle samo co w poprzednim okresie" : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} min ${diff > 0 ? "więcej" : "mniej"} niż w poprzednim okresie`,
       d: `Średnio ${formatDuration(sen.avg)} h z ostatnich ${sen.nights} nocy, w poprzednim okresie ${formatDuration(poprzedni)} h.`,
     };
   }
@@ -242,7 +244,7 @@ export function habitReadouts(i: {
     sen.avg === null
       ? []
       : [{ k: "Średnio", v: `${formatDuration(sen.avg)} h` }, { k: "Nocy", v: String(sen.nights) }, { k: "Cel", v: goalLabel(goalMin) }].concat(
-          senTri ? [{ k: "Vs poprzedni okres", v: `${Math.abs(sen.avg - poprzedni!)} min ${sen.avg > poprzedni! ? "więcej" : "mniej"}` }] : [],
+          senTri ? [{ k: "Vs poprzedni okres", v: senTri.dir === "eq" ? "tyle samo" : `${Math.abs(sen.avg - poprzedni!)} min ${sen.avg > poprzedni! ? "więcej" : "mniej"}` }] : [],
         );
   const readSen: HabitReadout = {
     k: "Sen, średnio",

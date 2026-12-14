@@ -215,8 +215,8 @@ export function GymLog({
         procent >= 100 &&
         ostatni && {
           tri: {
-            dir: procent > 100 ? "up" : "eq",
-            h: procent > 100 ? `+${Math.max(1, Math.round(procent - 100))}% więcej niż ostatni ${session.title}` : `Tyle samo co ostatni ${session.title}`,
+            dir: Math.round(procent) > 100 ? "up" : "eq",
+            h: Math.round(procent) > 100 ? `+${Math.round(procent - 100)}% więcej niż ostatni ${session.title}` : `Tyle samo co ostatni ${session.title}`,
             d: `Ostatni ${session.title}: ${formatVolume(ostatni.kg)} kg, ${ten}: ${formatVolume(objetosc)} kg.`,
           },
         }),

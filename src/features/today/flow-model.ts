@@ -9,6 +9,8 @@ import type { HabitBlockItem } from "@/features/habits/block-items";
 import type { Checks, Habit } from "@/features/habits/model";
 import { dueToday } from "@/features/habits/overview-model";
 import { sleepMinutes, type SleepLog } from "@/features/habits/sleep";
+import type { TodayTripData } from "@/features/travel/load-travel";
+import { flightLegs } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { POWODY, type TodayBlock } from "./status-model";
 
@@ -25,11 +27,16 @@ export type FlowState =
   | "habit"
   | "habitDone"
   | "sleep"
-  | "sleepPlan";
+  | "sleepPlan"
+  | "trip"
+  | "tripPast";
+
+// Bloki wyjazdu: własna pozycja filtra i kolor, bo nie mają kategorii użytkownika
+export const TRIP_CATEGORY = { id: "podroze", name: "Podróże", pastel: "#7fb4c2" };
 
 export type FlowRow = {
   key: string;
-  kind: "block" | "habit" | "sleep";
+  kind: "block" | "habit" | "sleep" | "trip";
   state: FlowState;
   // Minuty od północy dnia dziś (sen z ostatniej nocy zaczyna się na minusie); nawyk: endMin = startMin
   startMin: number;
@@ -78,8 +85,8 @@ export function dayCounts(blocks: TodayBlock[], today: IsoDate) {
 }
 
 // „2 zrobione · 1 trwa · 3 przed Tobą · 1 do potwierdzenia”; bez bloków dziś: „dzień bez bloków”
-export function lgSum(c: ReturnType<typeof dayCounts>): string {
-  if (c.total === 0) return "dzień bez bloków";
+export function lgSum(c: ReturnType<typeof dayCounts>, onTrip = false): string {
+  if (c.total === 0) return onTrip ? "dziś tylko wyjazd" : "dzień bez bloków";
   const trwa = c.running === 0 ? "" : c.running === 1 ? "1 trwa · " : `${c.running} trwają · `;
   return `${c.done} zrobione · ${trwa}${c.planned} przed Tobą${c.pending ? ` · ${c.pending} do potwierdzenia` : ""}`;
 }
@@ -97,8 +104,10 @@ export function flowMode(input: {
   eveningSummary?: boolean;
   eveningSummaryMin?: number;
   meals?: number;
+  // Trwa wyjazd: dzień bez bloków nie jest „wolnym dniem” ani pustym kontem
+  onTrip?: boolean;
 }): { mode: FlowMode; endedKey: string | null; summarized: boolean } {
-  const { blocks, today, nowMin, confirmAsk = true, eveningSummary = true, eveningSummaryMin = 1260, meals = 0 } = input;
+  const { blocks, today, nowMin, confirmAsk = true, eveningSummary = true, eveningSummaryMin = 1260, meals = 0, onTrip = false } = input;
   const c = dayCounts(blocks, today);
   const skonczony = blocks
     .filter((b) => b.day === today && b.status === "pending")
@@ -106,9 +115,9 @@ export function flowMode(input: {
     .sort((a, b) => b.startMin + b.durationMin - (a.startMin + a.durationMin))[0];
   // Wszystkie dzisiejsze bloki rozstrzygnięte, nic z wczoraj nie czeka
   const podsumowany = c.total > 0 && c.running + c.planned + c.pending === 0;
-  if (input.isNew && c.total === 0) return { mode: "new", endedKey: null, summarized: false };
+  if (input.isNew && c.total === 0 && !onTrip) return { mode: "new", endedKey: null, summarized: false };
   const wieczor = eveningSummary && nowMin >= eveningSummaryMin;
-  if (c.total === 0 && !(wieczor && meals > 0)) return { mode: "free", endedKey: null, summarized: false };
+  if (c.total === 0 && !(wieczor && meals > 0)) return { mode: onTrip ? "day" : "free", endedKey: null, summarized: false };
   if (wieczor && (c.pending + meals > 0 || podsumowany)) {
     return { mode: "evening", endedKey: null, summarized: c.pending + meals === 0 };
   }
@@ -135,6 +144,7 @@ export function flowRows(input: {
   clock: "24" | "12";
   mode: FlowMode;
   endedKey: string | null;
+  trip?: TodayTripData | null;
 }): FlowRow[] {
   const { today, nowMin, clock } = input;
   const kategorie = new Map(input.categories.map((c) => [c.id, c.name]));
@@ -264,6 +274,30 @@ export function flowRows(input: {
     next: pora > nowMin ? `za ${hm(pora - nowMin)}` : "",
   });
 
+  // 6. Bloki wyjazdu z Kalendarza (Podróże, r. 33): bez potwierdzania i poza liczbami dnia
+  const { trip } = input;
+  const loty = trip ? flightLegs(trip.trip.data, trip.context.timezone) : [];
+  for (const e of trip?.events ?? []) {
+    if (e.startMin === null || e.endMin === null) continue;
+    const lot = e.part === "second" ? undefined : loty.find((l) => l.bookingId === e.bookingId && l.leg === e.leg);
+    // W powietrzu zegar stoi jeszcze w strefie wylotu, a godzina lądowania jest w strefie celu
+    const koniec = lot?.durationMin && !lot.back && !trip?.trip.away ? e.startMin + lot.durationMin : e.endMin;
+    wiersze.push({
+      ...pusty,
+      key: e.key,
+      kind: "trip",
+      state: koniec <= nowMin ? "tripPast" : "trip",
+      startMin: e.startMin,
+      endMin: e.endMin,
+      time: e.time,
+      title: e.title,
+      sub: TRIP_CATEGORY.name,
+      categoryId: TRIP_CATEGORY.id,
+      dur: lot?.durationMin ? `${hm(lot.durationMin)} h` : godziny(e.endMin - e.startMin),
+      next: e.startMin > nowMin ? `za ${hm(e.startMin - nowMin)}` : koniec <= nowMin ? "za Tobą" : "teraz",
+    });
+  }
+
   // Kolejność jak w makiecie: wczoraj (-1), sen nocny (0), reszta po starcie; nawyk po bloku o tej samej godzinie
   const klucz = (r: FlowRow) =>
     r.yesterday ? -2 : r.state === "sleep" ? -1 : r.kind === "habit" ? r.startMin + 0.01 : r.startMin;
@@ -271,7 +305,7 @@ export function flowRows(input: {
 
   // „następny” tylko, gdy nic nie trwa (skrypt makiety); wiersze po trwającym są szarzejsze
   const trwa = wiersze.some((r) => r.state === "running");
-  const pierwszy = trwa ? undefined : wiersze.find((r) => r.state === "planned");
+  const pierwszy = trwa ? undefined : wiersze.find((r) => r.state === "planned" || (r.state === "trip" && r.startMin > nowMin));
   if (pierwszy) {
     pierwszy.isNext = true;
     pierwszy.next = `następny · ${pierwszy.next}`;

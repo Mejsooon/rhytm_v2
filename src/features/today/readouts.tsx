@@ -12,6 +12,7 @@ import { DNI_PELNE } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { sleepMinutes } from "@/features/habits/sleep";
 import { sportStatus } from "@/features/sport/model";
+import { Znaczek } from "@/features/sport/sport-readouts";
 import { cn } from "@/lib/utils";
 import { dayCounts } from "./flow-model";
 import type { TodayData } from "./load-today";
@@ -52,8 +53,9 @@ export function Readouts({
 }) {
   const { today, profile, weekStartDate } = data;
   // Dymek karty z dymkiem znaczka zmiany: nad znaczkiem karta milknie (makieta: .ro-c:has(.cmp-tri:hover) .ro-tip)
-  const [kartaOtwarta, setKartaOtwarta] = useState(false);
+  const [kartaOtwarta, setKartaOtwarta] = useState<string | null>(null);
   const [nadZnaczkiem, setNadZnaczkiem] = useState(false);
+  const wWyjezdzie = data.trip?.trip.mode === "on";
   const c = dayCounts(blocks, today);
   const dzis = blocks.filter((b) => b.day === today).sort((a, b) => a.startMin - b.startMin);
   const tytuly = (s: TodayBlock["status"][]) => dzis.filter((b) => s.includes(b.status)).map((b) => b.title);
@@ -64,7 +66,9 @@ export function Readouts({
   // 1. Bloki dziś
   const podBloki =
     c.total === 0
-      ? "wolny dzień"
+      ? wWyjezdzie
+        ? "dziś tylko wyjazd"
+        : "wolny dzień"
       : c.running || c.planned
         ? `${c.running ? `${c.running} trwa · ` : ""}${c.planned} przed Tobą`
         : c.pending
@@ -100,6 +104,9 @@ export function Readouts({
     .map((l) => sleepMinutes(l.sleptAt, l.wokeAt))
     .filter((m): m is number => m !== null);
   const srednia = noce.length ? Math.round(noce.reduce((s, m) => s + m, 0) / noce.length) : null;
+  // Pierwsza noc nie ma się z czym porównać; poniżej 5 minut to ten sam sen
+  const roznicaSnu = senMin === null || srednia === null || noce.length < 2 ? null : senMin - srednia;
+  const ileSnu = Math.abs(roznicaSnu ?? 0);
 
   // 5. Sport w tygodniu: bieg → siłownia → pierwsza inna śledzona aktywność (jak dotychczasowa karta KPI)
   const { tracked } = data;
@@ -129,8 +136,8 @@ export function Readouts({
       v: km(suma),
       u: celKm ? `/${celKm} km` : "km",
       p: celKm ? Math.min(100, Math.round((100 * suma) / celKm)) : 0,
-      d: empty ? "zapisz pierwszy bieg" : dzisKm > 0 ? `+${km(dzisKm)} km dziś` : "bez biegu dziś",
-      dc: empty ? "" : "ac",
+      d: empty ? "zapisz pierwszy bieg" : dzisKm > 0 ? `+${km(dzisKm)} km dziś` : wWyjezdzie && celKm && suma < celKm ? `zostało ${km(celKm - suma)} km` : "bez biegu dziś",
+      dc: empty || (wWyjezdzie && dzisKm === 0) ? "" : "ac",
       rows: [
         ...(celKm ? [["Cel tygodnia", `${celKm} km`] as [string, string]] : []),
         ["Przebiegnięte", `${km(suma)} km`],
@@ -183,7 +190,7 @@ export function Readouts({
       d: empty ? "brak planu" : podBloki,
       dc: "",
       rows: wierszeBloki,
-      note: wierszeBloki.length ? undefined : "Na dziś nie ma bloków.",
+      note: wWyjezdzie ? "Bloki wyjazdu i pominięte stałe bloki się tu nie liczą." : wierszeBloki.length ? undefined : "Na dziś nie ma bloków.",
       aria: `${c.done} z ${c.total} bloków`,
     },
     {
@@ -191,7 +198,7 @@ export function Readouts({
       v: h1(c.doneMin),
       u: "h",
       p: c.planMin ? Math.round((100 * c.doneMin) / c.planMin) : 0,
-      d: empty ? "tylko zrobione bloki" : c.planMin ? `z ${h1(c.planMin)} h w planie` : "wolny dzień",
+      d: empty ? "tylko zrobione bloki" : c.planMin ? `z ${h1(c.planMin)} h w planie` : wWyjezdzie ? "dziś tylko wyjazd" : "wolny dzień",
       dc: "",
       rows: [
         ["Zrobione", `${h1(c.doneMin)} h`],
@@ -228,6 +235,14 @@ export function Readouts({
               ? "cel osiągnięty"
               : `${senMin - cel} min powyżej celu`,
       dc: senMin !== null && senMin < cel ? "dn" : "",
+      tri:
+        roznicaSnu === null
+          ? undefined
+          : {
+              dir: ileSnu < 5 ? "eq" : roznicaSnu > 0 ? "up" : "dn",
+              h: ileSnu < 5 ? "Tyle samo co średnio" : `${ileSnu < 60 ? `${ileSnu} min` : `${hm(ileSnu)} h`} ${roznicaSnu > 0 ? "więcej" : "mniej"} niż średnia`,
+              d: `Ostatnia noc ${hm(senMin!)} h, średnia z ${noce.length} nocy ${hm(srednia!)} h.`,
+            },
       rows: [
         ...(noc
           ? [
@@ -299,37 +314,15 @@ export function Readouts({
                 {r.v}
                 {r.u && <small className="ml-[3px] font-mono text-xs font-normal tracking-normal text-[#8a8a86]">{r.u}</small>}
                 {r.tri && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span
-                        tabIndex={0}
-                        role="img"
-                        onPointerEnter={() => setNadZnaczkiem(true)}
-                        onPointerLeave={() => setNadZnaczkiem(false)}
-                        onFocus={() => setNadZnaczkiem(true)}
-                        onBlur={() => setNadZnaczkiem(false)}
-                        aria-label={`${r.tri.h}: ${r.tri.d}`}
-                        className={cn(
-                          "ml-2 inline-grid size-[18px] flex-none cursor-help place-items-center self-center rounded-[4px] text-[11px] font-semibold tracking-normal outline-none focus-visible:shadow-[0_0_0_2px_#fff,0_0_0_4px_#3f7350]",
-                          r.tri.dir === "up" && "bg-[rgba(63,115,80,.12)] text-[#2f5239]",
-                          r.tri.dir === "dn" && "bg-[rgba(208,138,42,.15)] text-[#b45309]",
-                          r.tri.dir === "eq" && "bg-black/5 text-[#71717a]",
-                        )}
-                      >
-                        {r.tri.dir === "eq" ? (
-                          "="
-                        ) : (
-                          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className={cn(r.tri.dir === "dn" && "rotate-180")}>
-                            <path d="M5 1.5 9.2 8.5H.8z" fill="currentColor" />
-                          </svg>
-                        )}
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" align="end" className="flex max-w-60 flex-col gap-0.5 text-xs leading-4">
-                      <b className="font-semibold text-white">{r.tri.h}</b>
-                      <span className="text-[#d4d4d8]">{r.tri.d}</span>
-                    </TooltipContent>
-                  </Tooltip>
+                  <span
+                    className="ml-2 flex self-center tracking-normal"
+                    onPointerEnter={() => setNadZnaczkiem(true)}
+                    onPointerLeave={() => setNadZnaczkiem(false)}
+                    onFocus={() => setNadZnaczkiem(true)}
+                    onBlur={() => setNadZnaczkiem(false)}
+                  >
+                    <Znaczek tri={r.tri} />
+                  </span>
                 )}
               </span>
               <Progress
@@ -345,7 +338,7 @@ export function Readouts({
           return (
             <Tooltip
               key={r.k}
-              {...(r.tri ? { open: kartaOtwarta && !nadZnaczkiem, onOpenChange: setKartaOtwarta } : {})}
+              {...(r.tri ? { open: kartaOtwarta === r.k && !nadZnaczkiem, onOpenChange: (o: boolean) => setKartaOtwarta((k) => (o ? r.k : k === r.k ? null : k)) } : {})}
             >
               <TooltipTrigger asChild>{tresc}</TooltipTrigger>
               <TooltipContent side="bottom" align="start" className="flex max-w-[300px] min-w-[220px] flex-col gap-0.5 text-xs leading-[17px]">

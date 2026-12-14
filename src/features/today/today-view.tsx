@@ -23,6 +23,7 @@ import { isMinutes } from "@/features/habits/model";
 import { openGymLog } from "@/features/sport/gym-actions";
 import { sportStatus } from "@/features/sport/model";
 import { toggleTask } from "@/features/tasks/actions";
+import { awayTimezone } from "@/features/travel/model";
 import { formatClockTime, timezoneOptions } from "@/lib/time/timezones";
 import { DayFlow, przedCzasem } from "./day-flow";
 import { DaySummaryDialog, type MealChoice } from "./day-summary-dialog";
@@ -48,6 +49,7 @@ import {
 } from "./status-actions";
 import { buildTodayBlocks, POWODY, type MissReason, type TodayBlock } from "./status-model";
 import { AddButton, AddDialogs, type AddWindow } from "./today-add";
+import { TripDayCard } from "./trip-card";
 import { useTodayStore } from "./use-today-store";
 import { TodayLower } from "./today-lower";
 
@@ -71,11 +73,12 @@ export function TodayView({
   const router = useRouter();
   // Dane z optymistycznymi zmianami: statusy bloków, zadania i odhaczenia nawyków zmieniają od razu cały ekran
   const { data, wToku, applyOptimistic, saveHabit } = useTodayStore(daneSerwera);
-  const { profile, today } = data;
+  const { profile, today, trip } = data;
   const { timezone } = profile;
+  const wWyjezdzie = trip?.trip.mode === "on";
 
   // Jeden zegar dla całego ekranu: start z wartości serwera (ten sam HTML przy hydratacji), potem na początku
-  // każdej pełnej minuty w strefie profilu; nowa wartość z serwera (odświeżenie) zastępuje zegar.
+  // każdej pełnej minuty w strefie ekranu; nowa wartość z serwera (odświeżenie) zastępuje zegar.
   // Po północy dane są z wczoraj → jedno odświeżenie strony. Sekundy odlicza sam „Przebieg dnia”.
   const [teraz, setTeraz] = useState(data.nowMin);
   const [terazDla, setTerazDla] = useState(data.nowMin);
@@ -86,7 +89,8 @@ export function TodayView({
   useEffect(() => {
     const tik = () => {
       // Nowy dzień: tylko odświeżenie; zegar zostaje na wczoraj, żeby wczorajsze bloki nie stały się przyszłymi
-      if (todayIso(timezone) !== today) {
+      // Wylot albo lądowanie: ekran przechodzi na czas drugiego miejsca
+      if (todayIso(timezone) !== today || (trip && awayTimezone(trip.trip.data, new Date(), trip.context.timezone) !== trip.trip.timezone)) {
         router.refresh();
         return;
       }
@@ -104,7 +108,7 @@ export function TodayView({
       window.clearTimeout(start);
       window.clearInterval(interwal);
     };
-  }, [timezone, today, router]);
+  }, [timezone, today, trip, router]);
   // Okno dodawania otwarte z menu, skrótu albo adresu
   const [okno, setOkno] = useState<AddWindow>(null);
   // Otwarte okno nowego bloku (dane startowe) albo null
@@ -162,10 +166,10 @@ export function TodayView({
     else toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
   }
 
-  // Zegar i miasto ze strefy profilu (pasek górny), zakres tygodnia z linkiem do kalendarza
-  const miasto =
-    timezoneOptions(new Date(), timezone).find((o) => o.value === timezone)?.city ??
-    timezone.split("/").pop()!.replace(/_/g, " ");
+  // Zegar i miasto (pasek górny; w trakcie wyjazdu cel z różnicą czasu), zakres tygodnia z linkiem do kalendarza
+  const miasto = trip?.trip.away
+    ? [trip.trip.data.trip.title, trip.shift].filter(Boolean).join(", ")
+    : (timezoneOptions(new Date(), timezone).find((o) => o.value === timezone)?.city ?? timezone.split("/").pop()!.replace(/_/g, " "));
   const zegar = `${String(Math.floor(teraz / 60)).padStart(2, "0")}:${String(teraz % 60).padStart(2, "0")}`;
 
   // ?szybko=…: otwieramy okno (także gdy widok już działa), a potem czyścimy adres, żeby odświeżenie
@@ -247,6 +251,7 @@ export function TodayView({
     eveningSummary: profile.eveningSummary,
     eveningSummaryMin: profile.eveningSummaryMin,
     meals: data.meals.length,
+    onTrip: wWyjezdzie,
   });
   // Posiłki potwierdza się dopiero wieczorem
   const posilki = tryb.mode === "evening" ? data.meals : [];
@@ -267,9 +272,10 @@ export function TodayView({
     clock: profile.clock,
     mode: tryb.mode,
     endedKey: tryb.endedKey && !pozniej.includes(tryb.endedKey) ? tryb.endedKey : null,
+    trip,
   }).map((r) => (pozniej.includes(r.key) && r.state === "pending" ? { ...r, next: "potwierdź później" } : r));
 
-  // Zajęte terminy do propozycji: inne wystąpienia bloków i treningi
+  // Zajęte terminy do propozycji: inne wystąpienia bloków, treningi i dzisiejsze bloki wyjazdu
   const zajete: Busy[] = [
     ...data.occurrences
       .filter((o) => o.key !== przenoszony?.block.key)
@@ -277,6 +283,7 @@ export function TodayView({
     ...data.sportItems
       .filter((i) => sportStatus(i, { today, nowMin: teraz }) !== "missed")
       .map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
+    ...(trip?.events ?? []).flatMap((e) => (e.startMin === null || e.endMin === null ? [] : { day: e.date, startMin: e.startMin, endMin: e.endMin })),
   ];
 
   const jutro = data.occurrences.filter((o) => o.date === addDays(today, 1)).sort((a, b) => a.startMin - b.startMin)[0];
@@ -761,11 +768,13 @@ export function TodayView({
             </div>
           </FirstStepsSlot>
 
+          {trip && wWyjezdzie && <TripDayCard trip={trip} nowMin={teraz} />}
+
           <div className="animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:80ms]">
             <DayFlow
               rows={wiersze}
               bar={flowBar(wiersze, teraz)}
-              summary={lgSum(liczby)}
+              summary={lgSum(liczby, wWyjezdzie)}
               nowMin={teraz}
               timezone={timezone}
               clock={profile.clock}
@@ -778,6 +787,11 @@ export function TodayView({
               notes={dopiski}
               num={nr(2)}
               empty={tryb.mode === "new"}
+              skipped={
+                trip && wWyjezdzie && trip.skipped.length > 0
+                  ? { names: [...new Set(trip.skipped.map((s) => s.title))].join(", "), href: `/podroze/${trip.trip.data.trip.id}?okno=edycja` }
+                  : null
+              }
               onAdd={() => otworzNowyBlok()}
               banner={
                 tryb.mode === "evening" ? (
