@@ -7,6 +7,7 @@ import type { z } from "zod";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { plPlural } from "@/features/sport/model";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import type { Database, Json } from "@/types/database";
@@ -212,6 +213,67 @@ export async function restoreTrip(tripId: string): Promise<ActionResult> {
   if (error) return zBazy(error);
   odswiez();
   return { ok: true };
+}
+
+// ---------- Kosz ----------
+
+// W usuniętym wyjeździe przywrócony element byłby niewidoczny
+const wKoszu = (title: string): Blad => ({ ok: false, message: `Wyjazd „${title}” jest w Koszu. Najpierw przywróć wyjazd.` });
+
+export async function restorePoint(id: string): Promise<ActionResult> {
+  const { supabase, userId } = await zaloguj();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_PUNKTU };
+  const { data, error } = await supabase
+    .from("trip_points")
+    .select("day, trips!inner(title, start_date, end_date, deleted_at)")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .not("deleted_at", "is", null)
+    .maybeSingle();
+  if (error) return zBazy(error);
+  if (!data) return { ok: false, message: BRAK_PUNKTU };
+  const { trips: wyjazd, day } = data;
+  if (wyjazd.deleted_at !== null) return wKoszu(wyjazd.title);
+  // Wyjazd skrócony po usunięciu punktu nie ma już jego dnia (r. 1)
+  const dni = nights({ start: wyjazd.start_date, end: wyjazd.end_date }) + 1;
+  if (day > dni) return { ok: false, message: `Punkt był w dniu ${day}, a wyjazd „${wyjazd.title}” ma teraz ${plPlural(dni, "dzień", "dni", "dni")}. Najpierw wydłuż wyjazd.` };
+  const blad = await sprawdz(supabase.from("trip_points").update({ deleted_at: null }).eq("id", id).eq("user_id", userId).select("id"), BRAK_PUNKTU);
+  if (blad) return blad;
+  odswiez();
+  return { ok: true };
+}
+
+// Zapłaty usunięte razem z rezerwacją wracają z nią (wyzwalacz trip_booking_back)
+export async function restoreBooking(id: string): Promise<ActionResult> {
+  const { supabase, userId } = await zaloguj();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_REZERWACJI };
+  const { data, error } = await supabase.from("trip_bookings").select("trips!inner(title, deleted_at)").eq("id", id).eq("user_id", userId).not("deleted_at", "is", null).maybeSingle();
+  if (error) return zBazy(error);
+  if (!data) return { ok: false, message: BRAK_REZERWACJI };
+  if (data.trips.deleted_at !== null) return wKoszu(data.trips.title);
+  const blad = await sprawdz(supabase.from("trip_bookings").update({ deleted_at: null }).eq("id", id).eq("user_id", userId).select("id"), BRAK_REZERWACJI);
+  if (blad) return blad;
+  odswiez();
+  return { ok: true };
+}
+
+// Tylko z Kosza. Plan, rezerwacje i listę wyjazdu zabiera kaskada; zapłaty zostawione w Pieniądzach tracą tylko powiązanie.
+async function usunNaZawsze(tabela: "trips" | "trip_points" | "trip_bookings", id: string, brak: string): Promise<ActionResult> {
+  const { supabase, userId } = await zaloguj();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: brak };
+  const blad = await sprawdz(supabase.from(tabela).delete().eq("id", id).eq("user_id", userId).not("deleted_at", "is", null).select("id"), brak);
+  if (blad) return blad;
+  odswiez();
+  return { ok: true };
+}
+export async function deleteTripForever(id: string): Promise<ActionResult> {
+  return usunNaZawsze("trips", id, BRAK_WYJAZDU);
+}
+export async function deletePointForever(id: string): Promise<ActionResult> {
+  return usunNaZawsze("trip_points", id, BRAK_PUNKTU);
+}
+export async function deleteBookingForever(id: string): Promise<ActionResult> {
+  return usunNaZawsze("trip_bookings", id, BRAK_REZERWACJI);
 }
 
 // „Cofnij” każdej zmiany na stronie wyjazdu: przywraca stan zwrócony w undo

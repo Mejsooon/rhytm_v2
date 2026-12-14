@@ -31,6 +31,8 @@ describe("NotFoundSearch", () => {
     expect(screen.getByRole("link", { name: /Projekty/ })).toHaveAttribute("href", "/projekty");
     fireEvent.change(pole(), { target: { value: "przepisy" } });
     expect(screen.getByRole("link", { name: /Odżywianie/ })).toHaveAttribute("href", "/odzywianie");
+    fireEvent.change(pole(), { target: { value: "wyjazd" } });
+    expect(screen.getByRole("link", { name: /Podróże/ })).toHaveAttribute("href", "/podroze");
     fireEvent.change(pole(), { target: { value: "bieganie" } });
     expect(screen.getByRole("link", { name: /Sport/ })).toHaveAttribute("href", "/sport");
   });

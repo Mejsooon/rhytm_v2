@@ -20,16 +20,18 @@ import { rowsLabel } from "@/features/pages/rows-label";
 import { loadProjectCount } from "@/features/projects/load-projects";
 import { PROJECT_STATUS, type ProjectStatus } from "@/features/projects/model";
 import { formatKm, plPlural } from "@/features/sport/model";
+import { loadTripCount } from "@/features/travel/load-travel";
+import { rangeText, whenText } from "@/features/travel/model";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime, safeTimezone } from "@/lib/time/timezones";
 
-// Wyszukiwanie globalne (ekran /szukaj): strony i wiersze tabel, bloki kalendarza, nawyki, sport, książki, kursy, projekty i ich zadania, przepisy.
+// Wyszukiwanie globalne (ekran /szukaj): strony i wiersze tabel, bloki kalendarza, nawyki, sport, książki, kursy, projekty i ich zadania, wyjazdy z planem i rezerwacjami, przepisy.
 // Tylko dane zalogowanego użytkownika (RLS + jawny filtr user_id). Sejf: nigdy pola Sekret
 // ani wiersze modułu Hasła — te wiersze nie są nawet pobierane.
 
 export type SearchItem = { title: string; meta: string; href: string };
 export type SearchGroup = {
-  title: "Moduły" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen" | "Nauka" | "Projekty" | "Odżywianie";
+  title: "Moduły" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen" | "Nauka" | "Projekty" | "Podróże" | "Odżywianie";
   items: SearchItem[];
 };
 export type SearchResult =
@@ -69,12 +71,13 @@ export async function searchAll(q: string): Promise<SearchResult> {
   const wCudzyslowie = `"${wzorzec.replace(/[\\"]/g, (znak) => `\\${znak}`)}"`;
   const pasujeNauka = ["nauka", "ksiazki", "kursy"].some((nazwa) => nazwa.includes(bezOgonkow(fraza)));
   const pasujaProjekty = "projekty".includes(bezOgonkow(fraza));
+  const pasujaPodroze = ["podroze", "wyjazdy"].some((nazwa) => nazwa.includes(bezOgonkow(fraza)));
   const pasujeOdzywianie = ["odzywianie", "przepisy"].some((nazwa) => nazwa.includes(bezOgonkow(fraza)));
 
   // Krok 1: równolegle, każde zapytanie z user_id i limitem
   const [
     profilWynik, stronyWynik, polaWynik, blokiWynik, nawykiWynik, sportWynik, szablonyWynik, cwiczeniaWynik, ksiazkiWynik, kursyWynik, wToku,
-    projektyWynik, zadaniaWynik, ileProjektow, przepisyWynik, ilePrzepisow,
+    projektyWynik, zadaniaWynik, ileProjektow, przepisyWynik, ilePrzepisow, wyjazdyWynik, punktyWynik, rezerwacjeWynik,
   ] =
     await Promise.all([
       supabase
@@ -200,6 +203,33 @@ export async function searchAll(q: string): Promise<SearchResult> {
             return 0;
           })
         : 0,
+      // Wyjazdy także minione, od najnowszych
+      supabase
+        .from("trips")
+        .select("id, title, start_date, end_date")
+        .eq("user_id", user.id)
+        .is("deleted_at", null)
+        .or(`title.ilike.${wCudzyslowie},country.ilike.${wCudzyslowie}`)
+        .order("start_date", { ascending: false })
+        .limit(LIMIT),
+      supabase
+        .from("trip_points")
+        .select("id, title, day, trips!inner(id, title)")
+        .eq("user_id", user.id)
+        .is("deleted_at", null)
+        .is("trips.deleted_at", null)
+        .or(`title.ilike.${wCudzyslowie},place.ilike.${wCudzyslowie}`)
+        .order("created_at", { ascending: false })
+        .limit(LIMIT),
+      supabase
+        .from("trip_bookings")
+        .select("id, title, code, trips!inner(id, title)")
+        .eq("user_id", user.id)
+        .is("deleted_at", null)
+        .is("trips.deleted_at", null)
+        .or(`title.ilike.${wCudzyslowie},code.ilike.${wCudzyslowie}`)
+        .order("created_at", { ascending: false })
+        .limit(LIMIT),
     ]);
 
   if (
@@ -211,6 +241,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
   for (const w of [projektyWynik, zadaniaWynik]) if (w.error) console.error("Szukaj: nie udało się przeszukać Projektów", w.error);
   // Tak samo błąd Odżywiania
   if (przepisyWynik.error) console.error("Szukaj: nie udało się przeszukać przepisów", przepisyWynik.error);
+  for (const w of [wyjazdyWynik, punktyWynik, rezerwacjeWynik]) if (w.error) console.error("Szukaj: nie udało się przeszukać Podróży", w.error);
 
   const timezone = safeTimezone(profilWynik.data?.timezone);
   const weekStart = profilWynik.data?.week_start === "sun" ? "sun" : "mon";
@@ -232,7 +263,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
   const nawykiWiersze = nawykiWynik.data ?? [];
   const idNawykow = nawykiWiersze.map((n) => n.id);
 
-  const [wierszeWynik, odhaczeniaWynik] = await Promise.all([
+  const [wierszeWynik, odhaczeniaWynik, ileWyjazdow] = await Promise.all([
     idPolTytulowych.length === 0
       ? Promise.resolve({ data: [], error: null })
       : supabase
@@ -255,6 +286,12 @@ export async function searchAll(q: string): Promise<SearchResult> {
           .gte("date", addDays(dzis, -DNI_ODHACZEN))
           .order("date", { ascending: false })
           .limit(1000),
+    pasujaPodroze
+      ? loadTripCount(supabase, user.id, dzis).catch((e) => {
+          console.error("Szukaj: nie udało się policzyć wyjazdów", e);
+          return 0;
+        })
+      : 0,
   ]);
   if (wierszeWynik.error || odhaczeniaWynik.error) {
     return { ok: false, message: "Nie udało się wyszukać." };
@@ -276,6 +313,12 @@ export async function searchAll(q: string): Promise<SearchResult> {
       title: "Projekty",
       meta: ileProjektow > 0 ? plPlural(ileProjektow, "projekt", "projekty", "projektów") : "moduł",
       href: "/projekty",
+    });
+  if (pasujaPodroze)
+    elementyModulow.push({
+      title: "Podróże",
+      meta: ileWyjazdow > 0 ? plPlural(ileWyjazdow, "nadchodzący", "nadchodzące", "nadchodzących") : "moduł",
+      href: "/podroze",
     });
   if (pasujeOdzywianie)
     elementyModulow.push({
@@ -438,6 +481,26 @@ export async function searchAll(q: string): Promise<SearchResult> {
     })),
   ];
   if (elementyProjektow.length > 0) grupy.push({ title: "Projekty", items: elementyProjektow });
+
+  // ---------- Podróże: wyjazdy, punkty planu i rezerwacje ----------
+  const elementyPodrozy: SearchItem[] = [
+    ...(wyjazdyWynik.data ?? []).map((w) => ({
+      title: w.title,
+      meta: `${rangeText(w.start_date, w.end_date, true)} · ${whenText({ start: w.start_date, end: w.end_date }, dzis)}`,
+      href: `/podroze/${w.id}`,
+    })),
+    ...(punktyWynik.data ?? []).map((p) => ({
+      title: p.title,
+      meta: `punkt planu · ${p.trips.title}, dzień ${p.day}`,
+      href: `/podroze/${p.trips.id}`,
+    })),
+    ...(rezerwacjeWynik.data ?? []).map((r) => ({
+      title: r.title,
+      meta: ["rezerwacja", r.trips.title, r.code].filter(Boolean).join(" · "),
+      href: `/podroze/${r.trips.id}`,
+    })),
+  ];
+  if (elementyPodrozy.length > 0) grupy.push({ title: "Podróże", items: elementyPodrozy });
 
   // ---------- Odżywianie: przepisy ----------
   const elementyOdzywiania: SearchItem[] = (przepisyWynik.data ?? []).map((p) => ({

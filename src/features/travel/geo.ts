@@ -15,6 +15,8 @@ const krotko = (s: string, n: number) => s.slice(0, n).trim();
 
 // Powtórzone pytanie bierze się z pamięci podręcznej: publiczne serwery mają ostre limity
 async function pobierz<T>(url: URL, schema: z.ZodType<T>): Promise<T | null> {
+  // Testy e2e nie pytają cudzych serwerów
+  if (process.env.GEO_DISABLED === "1") return null;
   try {
     const odp = await fetch(url, {
       headers: { "User-Agent": process.env.GEO_USER_AGENT || "trip-planner/1.0" },

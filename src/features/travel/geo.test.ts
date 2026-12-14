@@ -42,6 +42,12 @@ it("bez wyników z Photona pyta Nominatim", async () => {
   expect(adres(1).host).toBe("nominatim.openstreetmap.org");
 });
 
+it("GEO_DISABLED=1 (testy e2e): żadnego zapytania na zewnątrz", async () => {
+  vi.stubEnv("GEO_DISABLED", "1");
+  expect([await searchPlaces("x", null), await findCity("x"), await findAddress("x", null)]).toEqual([[], null, null]);
+  expect(pobierz).not.toHaveBeenCalled();
+});
+
 it("awaria, przekroczony czas i zła odpowiedź dają brak wyniku", async () => {
   pobierz.mockRejectedValue(new DOMException("za długo", "TimeoutError"));
   expect([await searchPlaces("x", null), await findCity("x"), await findAddress("x", null)]).toEqual([[], null, null]);

@@ -7,6 +7,7 @@ import type { Json } from "@/types/database";
 import { todayIso } from "@/components/controls/calendar-math";
 import { syncRenewals } from "@/features/money/renewals-sync";
 import { plPlural } from "@/features/sport/model";
+import { rangeText } from "@/features/travel/model";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { isSecretValue } from "@/features/vault/crypto";
@@ -1297,11 +1298,12 @@ export type TrashData = {
   rows: { id: string; title: string; pageTitle: string; deletedAt: string }[];
   learn: { kind: "book" | "course"; id: string; title: string; detail: string; deletedAt: string }[];
   projects: { kind: "project" | "task"; id: string; title: string; detail: string; deletedAt: string }[];
+  travel: { kind: "trip" | "point" | "booking"; id: string; title: string; detail: string; deletedAt: string }[];
   food: { kind: "recipe" | "product"; id: string; title: string; detail: string; deletedAt: string }[];
 };
 
 // Usunięte strony, usunięte wiersze z żywych tabel żywych stron, książki, kursy, projekty i zadania żywych projektów,
-// przepisy i produkty, od najnowszych. Bez dawnych stron Książek i Projektów i ich wierszy: to samo jest w nowych modułach.
+// wyjazdy, punkty planu i rezerwacje (także z usuniętego wyjazdu), przepisy i produkty, od najnowszych. Bez dawnych stron Książek i Projektów i ich wierszy: to samo jest w nowych modułach.
 export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
   const supabase = await createClient();
   const {
@@ -1309,7 +1311,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [stronyRes, wierszeRes, ksiazkiRes, kursyRes, projektyRes, zadaniaRes, przepisyRes, produktyRes] = await Promise.all([
+  const [stronyRes, wierszeRes, ksiazkiRes, kursyRes, projektyRes, zadaniaRes, przepisyRes, produktyRes, wyjazdyRes, punktyRes, rezerwacjeRes] = await Promise.all([
     supabase
       .from("pages")
       .select("id, title, deleted_at, template_key")
@@ -1372,11 +1374,33 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false })
       .limit(500),
+    supabase
+      .from("trips")
+      .select("id, title, start_date, end_date, deleted_at")
+      .eq("user_id", user.id)
+      .not("deleted_at", "is", null)
+      .order("deleted_at", { ascending: false })
+      .limit(500),
+    supabase
+      .from("trip_points")
+      .select("id, title, day, deleted_at, trips!inner(title)")
+      .eq("user_id", user.id)
+      .not("deleted_at", "is", null)
+      .order("deleted_at", { ascending: false })
+      .limit(500),
+    supabase
+      .from("trip_bookings")
+      .select("id, title, code, deleted_at, trips!inner(title)")
+      .eq("user_id", user.id)
+      .not("deleted_at", "is", null)
+      .order("deleted_at", { ascending: false })
+      .limit(500),
   ]);
   if (stronyRes.error || wierszeRes.error || ksiazkiRes.error || kursyRes.error) return { ok: false, message: BLAD_ZAPISU };
-  // Błąd Projektów albo Odżywiania chowa tylko ich pozycje
+  // Błąd Projektów, Odżywiania albo Podróży chowa tylko ich pozycje
   for (const w of [projektyRes, zadaniaRes]) if (w.error) console.error("Kosz: nie udało się wczytać Projektów", w.error);
   for (const w of [przepisyRes, produktyRes]) if (w.error) console.error("Kosz: nie udało się wczytać Odżywiania", w.error);
+  for (const w of [wyjazdyRes, punktyRes, rezerwacjeRes]) if (w.error) console.error("Kosz: nie udało się wczytać Podróży", w.error);
 
   return {
     ok: true,
@@ -1428,6 +1452,29 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
         title: z.title,
         detail: `Zadanie w ${z.projects.title}`,
         deletedAt: z.deleted_at ?? "",
+      })),
+    ],
+    travel: [
+      ...(wyjazdyRes.data ?? []).map((w) => ({
+        kind: "trip" as const,
+        id: w.id,
+        title: w.title,
+        detail: `Wyjazd · ${rangeText(w.start_date, w.end_date, true)}`,
+        deletedAt: w.deleted_at ?? "",
+      })),
+      ...(punktyRes.data ?? []).map((p) => ({
+        kind: "point" as const,
+        id: p.id,
+        title: p.title,
+        detail: `Punkt planu · Podróż · ${p.trips.title}, dzień ${p.day}`,
+        deletedAt: p.deleted_at ?? "",
+      })),
+      ...(rezerwacjeRes.data ?? []).map((r) => ({
+        kind: "booking" as const,
+        id: r.id,
+        title: r.title,
+        detail: ["Rezerwacja", "Podróż", r.trips.title, r.code].filter(Boolean).join(" · "),
+        deletedAt: r.deleted_at ?? "",
       })),
     ],
     food: [

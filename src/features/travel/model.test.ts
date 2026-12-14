@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { cityCode } from "./airports";
 import {
-  awayTimezone, blockEnd, bookingMoney, calendarCount, dayPoints, dayRoute, emptyDays, flightLegs, hasMap, kmText, lostPoints, mapMarks, nearestTrip, nextPayments, parseDay, parseTime, placeKey, pointNumbers, rangeLong,
+  awayTimezone, blockEnd, bookingMoney, bookingsOutside, calendarCount, dayPoints, dayRoute, emptyDays, flightLegs, hasMap, kmText, lostPoints, mapMarks, nearestTrip, nextPayments, parseDay, parseTime, placeKey, pointNumbers, rangeLong,
   rangeText, skipPreview, todayTrip, tripBudget, tripCard, tripEvents, tripHome, tripMode, tripSkips, tripSummary, tzShift, whenText, type PayForm, type TripBooking, type TripData, type TripPayment,
 } from "./model";
 import { itemNote, TEMPLATES, templateItems } from "./packing";
@@ -50,6 +50,14 @@ describe("wyjazd", () => {
 
   it("skrócenie wyjazdu zostawia punkty w swoich dniach", () => {
     expect(lostPoints(lizbona().points, 2).map((p) => p.title)).toEqual(["Wymeldowanie"]);
+  });
+
+  it("rezerwacje poza nowym terminem: liczy się też data powrotu, a bez daty nic", () => {
+    const { bookings } = lizbona();
+    const poza = (start: string, end: string) => bookingsOutside(bookings, { start, end }).map((b) => b.kind);
+    expect(poza("2027-02-12", "2027-02-16")).toEqual([]);
+    expect(poza("2027-02-12", "2027-02-15")).toEqual(["flight"]);
+    expect(bookingsOutside(bookings, { start: "2027-03-01", end: "2027-03-05" })).toEqual(bookings.filter((b) => b.date));
   });
 
   it("szablony mają tyle rzeczy, ile pokazuje lista", () => {

@@ -252,6 +252,21 @@ describe("edycja wyjazdu", () => {
     await waitFor(() => expect(akcje.updateTrip).toHaveBeenCalledWith("lis", expect.objectContaining({ start: "2027-02-12", end: "2027-02-14", dropPoints: true })));
   });
 
+  it("rezerwacje poza nowym terminem tylko ostrzegają, a zapis przechodzi", async () => {
+    const u = pokaz({ edycja: true, zmien: (d) => {
+      d.points = [];
+      d.bookings[1].date = "2027-02-13";
+    } });
+    expect(alerty()).toEqual([]);
+    wpisz("Data powrotu", "15.02.2027");
+    expect(alerty()).toEqual(["1 rezerwacja ma datę poza nowym terminem. Popraw ją po zapisie."]);
+    wpisz("Data powrotu", "05.03.2027");
+    wpisz("Data wyjazdu", "01.03.2027");
+    expect(alerty()).toEqual(["2 rezerwacje mają daty poza nowym terminem. Popraw je po zapisie."]);
+    await klik(u, "button", "Zapisz zmiany");
+    await waitFor(() => expect(akcje.updateTrip).toHaveBeenCalledWith("lis", expect.objectContaining({ start: "2027-03-01", end: "2027-03-05" })));
+  });
+
   it("złe daty i budżet nie zapisują", async () => {
     const u = pokaz({ edycja: true });
     wpisz("Data powrotu", "11.02.2027");

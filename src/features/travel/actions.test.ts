@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("./geo", () => ({ findCity, findAddress, searchPlaces }));
 
-import { addItem, addTripExpense, createTrip, deleteBooking, findPlaces, lookupCity, movePoint, payBooking, refundBooking, restoreSkipped, saveBooking, savePoint, undoTrip, updateTrip } from "./actions";
+import { addItem, addTripExpense, createTrip, deleteBooking, deleteTripForever, findPlaces, lookupCity, movePoint, payBooking, refundBooking, restoreBooking, restorePoint, restoreSkipped, saveBooking, savePoint, undoTrip, updateTrip } from "./actions";
 import type { BookingInput, EditTripInput, NewTripInput, PointInput } from "./schemas";
 
 const uuid = (n: number) => `d1000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -223,4 +223,37 @@ it("szukanie miejsc przyjmuje tylko krótkie zapytania", async () => {
   expect([searchPlaces.mock.calls.length, findCity.mock.calls.length]).toEqual([0, 0]);
   await findPlaces(" fado ", { lat: 38.7, lon: -9.1 });
   expect(searchPlaces).toHaveBeenCalledWith("fado", { lat: 38.7, lon: -9.1 });
+});
+
+describe("Kosz", () => {
+  const punktu = (day: number, deleted_at: string | null = null) =>
+    fakeTable({ data: [{ id: PUNKT }], single: { day, trips: { title: "Lizbona", start_date: "2027-02-12", end_date: "2027-02-14", deleted_at } } });
+
+  it("punkt wraca tylko do żywego wyjazdu, który ma jeszcze jego dzień", async () => {
+    tabele.trip_points = punktu(3);
+    expect(await restorePoint(PUNKT)).toEqual({ ok: true });
+    expect(tabele.trip_points.update).toHaveBeenCalledWith({ deleted_at: null });
+
+    tabele.trip_points = punktu(4);
+    expect(await restorePoint(PUNKT)).toEqual({ ok: false, message: "Punkt był w dniu 4, a wyjazd „Lizbona” ma teraz 3 dni. Najpierw wydłuż wyjazd." });
+    expect(tabele.trip_points.update).not.toHaveBeenCalled();
+    tabele.trip_points = punktu(1, "2026-11-16T10:00:00Z");
+    expect(await restorePoint(PUNKT)).toEqual({ ok: false, message: "Wyjazd „Lizbona” jest w Koszu. Najpierw przywróć wyjazd." });
+    expect(tabele.trip_points.update).not.toHaveBeenCalled();
+  });
+
+  it("rezerwacja z usuniętego wyjazdu nie wraca po cichu", async () => {
+    tabele.trip_bookings = fakeTable({ data: [{ id: NOCLEG }], single: { trips: { title: "Lizbona", deleted_at: "2026-11-16T10:00:00Z" } } });
+    expect(await restoreBooking(NOCLEG)).toEqual({ ok: false, message: "Wyjazd „Lizbona” jest w Koszu. Najpierw przywróć wyjazd." });
+    expect(tabele.trip_bookings.update).not.toHaveBeenCalled();
+    tabele.trip_bookings = fakeTable({ data: [{ id: NOCLEG }], single: { trips: { title: "Lizbona", deleted_at: null } } });
+    expect(await restoreBooking(NOCLEG)).toEqual({ ok: true });
+  });
+
+  it("na zawsze znika tylko to, co leży w Koszu", async () => {
+    expect(await deleteTripForever(WYJAZD)).toEqual({ ok: true });
+    expect(tabele.trips.not).toHaveBeenCalledWith("deleted_at", "is", null);
+    tabele.trips = fakeTable({ data: [] });
+    expect(await deleteTripForever(WYJAZD)).toEqual({ ok: false, message: "Nie ma już takiego wyjazdu." });
+  });
 });

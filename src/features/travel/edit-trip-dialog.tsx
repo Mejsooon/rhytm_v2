@@ -15,7 +15,7 @@ import { plPlural } from "@/features/sport/model";
 import { FERR, FLD, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { KeepPicker } from "./keep-picker";
-import { dayText, lostPoints, MAX_NIGHTS, nights, parseDay, rangeLong, rangeText, skipPreview, TRIP_COLORS, tripBudget, tripDays, tripZl, type TripPage } from "./model";
+import { bookingsOutside, dayText, lostPoints, MAX_NIGHTS, nights, parseDay, rangeLong, rangeText, skipPreview, TRIP_COLORS, tripBudget, tripDays, tripZl, type TripPage } from "./model";
 import { TEMPLATES, type Template } from "./packing";
 import { ZLY_BUDZET, type EditTripInput } from "./schemas";
 import { Field, PODGLAD, Segment } from "./trip-ui";
@@ -70,6 +70,9 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
   const punkty = plPlural(stracone.length, "punkt", "punkty", "punktów");
   const jeden = tripDays(trip).find((x) => x.day === dni[0]);
   const ostrzezenie = dni.length === 1 ? `Dzień ${dni[0]}${jeden ? ` (${dayText(jeden.date)})` : ""} ma ${punkty} planu.` : `Dni ${dni[0]}–${dni.at(-1)} mają ${punkty} planu.`;
+
+  // Rezerwacje zostają przy swoich datach, więc tylko ostrzegamy
+  const pozaTerminem = termin ? bookingsOutside(d.bookings, termin).length : 0;
 
   const input: EditTripInput | null = termin && {
     title,
@@ -197,6 +200,11 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
               </span>
             )}
           </div>
+        )}
+        {pozaTerminem > 0 && (
+          <p role="alert" className="m-0 rounded-[6px] border border-[#fbd9bd] bg-[#fff7ed] px-3 py-2.5 text-[13px] leading-5 font-medium text-[#7c2d12]">
+            {`${plPlural(pozaTerminem, "rezerwacja ma datę", "rezerwacje mają daty", "rezerwacji ma daty")} poza nowym terminem. Popraw ${pozaTerminem === 1 ? "ją" : "je"} po zapisie.`}
+          </p>
         )}
         <div className={TRZY}>
           <Field

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from, loadCalendar, loadCalendarProfile, loadSubscriptions, loadLearnCount, loadProjectCount, loadRecipeCount } = vi.hoisted(() => ({
+const { getUser, from, loadCalendar, loadCalendarProfile, loadSubscriptions, loadLearnCount, loadProjectCount, loadRecipeCount, loadTripCount } = vi.hoisted(() => ({
+  loadTripCount: vi.fn(),
   loadRecipeCount: vi.fn(),
   loadProjectCount: vi.fn(),
   loadLearnCount: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock("@/features/money/subscriptions", async (oryginal) => ({ ...(await orygi
 vi.mock("@/features/learn/load-learn", () => ({ loadLearnCount }));
 vi.mock("@/features/projects/load-projects", () => ({ loadProjectCount }));
 vi.mock("@/features/food/load-food", () => ({ loadRecipeCount }));
+vi.mock("@/features/travel/load-travel", () => ({ loadTripCount }));
 
 import { loadSearchContext } from "./context-actions";
 
@@ -45,6 +47,7 @@ beforeEach(() => {
   loadLearnCount.mockResolvedValue(0);
   loadProjectCount.mockResolvedValue(0);
   loadRecipeCount.mockResolvedValue(0);
+  loadTripCount.mockResolvedValue(0);
   tables = {
     habits: fakeTable({ data: [] }),
     habit_schedules: fakeTable({ data: [] }),
@@ -56,12 +59,14 @@ beforeEach(() => {
     projects: fakeTable({ data: [] }),
     project_tasks: fakeTable({ data: [] }),
     food_recipes: fakeTable({ data: [] }),
+    trips: fakeTable({ data: [] }),
   };
   from.mockImplementation((nazwa: string) => tables[nazwa]);
 });
 
 const NAUKA = { title: "Nauka", meta: "moduł", href: "/nauka" };
 const ODZYWIANIE = { title: "Odżywianie", meta: "moduł", href: "/odzywianie" };
+const PODROZE = { title: "Podróże", meta: "moduł", href: "/podroze" };
 const PROJEKTY = { title: "Projekty", meta: "moduł", href: "/projekty" };
 
 describe("loadSearchContext", () => {
@@ -102,19 +107,20 @@ describe("loadSearchContext", () => {
       { title: "Netflix", meta: "Subskrypcje · 43,00 € · odnowienie jutro", href: "/pieniadze/subskrypcje" },
       NAUKA,
       PROJEKTY,
+      PODROZE,
       ODZYWIANIE,
     ]);
   });
 
   it("Pieniądze bez aktywnych subskrypcji i przed pierwszym wejściem: sam moduł, bez sumy", async () => {
-    const modul = [{ scope: "mod", title: "Moduły", items: [{ title: "Pieniądze", meta: "moduł", href: "/pieniadze" }, NAUKA, PROJEKTY, ODZYWIANIE] }];
+    const modul = [{ scope: "mod", title: "Moduły", items: [{ title: "Pieniądze", meta: "moduł", href: "/pieniadze" }, NAUKA, PROJEKTY, PODROZE, ODZYWIANIE] }];
     expect(await loadSearchContext()).toEqual({ ok: true, groups: modul });
     loadSubscriptions.mockResolvedValue({ hidden: false, subs: [{ name: "A", active: false, price: 100, cycle: "month", next: "2026-11-27", days: 1 }] });
     expect(await loadSearchContext()).toEqual({ ok: true, groups: modul });
   });
 
   it("ukryty moduł i błąd odczytu: bez pozycji Subskrypcji, reszta działa", async () => {
-    const bezPieniedzy = [{ scope: "mod", title: "Moduły", items: [NAUKA, PROJEKTY, ODZYWIANIE] }];
+    const bezPieniedzy = [{ scope: "mod", title: "Moduły", items: [NAUKA, PROJEKTY, PODROZE, ODZYWIANIE] }];
     loadSubscriptions.mockResolvedValue({ hidden: true, subs: [{ name: "A", active: true, price: 100, cycle: "month", next: "2026-11-27", days: 1 }] });
     expect(await loadSearchContext()).toEqual({ ok: true, groups: bezPieniedzy });
     loadSubscriptions.mockRejectedValue(new Error("x"));
@@ -139,7 +145,7 @@ describe("loadSearchContext", () => {
     loadLearnCount.mockRejectedValue(new Error("x"));
     tables.learn_books = fakeTable({ error: { message: "x" } });
     tables.learn_courses = fakeTable({ error: { message: "x" } });
-    expect(await loadSearchContext()).toMatchObject({ ok: true, groups: [{ items: [{ title: "Pieniądze" }, NAUKA, PROJEKTY, ODZYWIANIE] }] });
+    expect(await loadSearchContext()).toMatchObject({ ok: true, groups: [{ items: [{ title: "Pieniądze" }, NAUKA, PROJEKTY, PODROZE, ODZYWIANIE] }] });
   });
 
   it("Projekty: liczba wszystkich przy module oraz projekty w toku i ich najbliższe otwarte zadania; błąd nie psuje reszty", async () => {
@@ -148,7 +154,7 @@ describe("loadSearchContext", () => {
     tables.project_tasks = fakeTable({ data: [{ id: "z1", title: "Makiety", projects: { id: "p1", title: "rhytm v3" } }] });
     const wynik = await loadSearchContext();
     if (!wynik.ok) throw new Error(wynik.message);
-    expect(wynik.groups.find((g) => g.scope === "mod")?.items.at(-2)).toEqual({ title: "Projekty", meta: "3 projekty", href: "/projekty" });
+    expect(wynik.groups.find((g) => g.scope === "mod")?.items.at(-3)).toEqual({ title: "Projekty", meta: "3 projekty", href: "/projekty" });
     expect(wynik.groups.find((g) => g.scope === "proj")).toEqual({
       scope: "proj",
       title: "Projekty",
@@ -165,7 +171,7 @@ describe("loadSearchContext", () => {
     loadProjectCount.mockRejectedValue(new Error("x"));
     tables.projects = fakeTable({ error: { message: "x" } });
     tables.project_tasks = fakeTable({ error: { message: "x" } });
-    expect(await loadSearchContext()).toMatchObject({ ok: true, groups: [{ items: [{ title: "Pieniądze" }, NAUKA, PROJEKTY, ODZYWIANIE] }] });
+    expect(await loadSearchContext()).toMatchObject({ ok: true, groups: [{ items: [{ title: "Pieniądze" }, NAUKA, PROJEKTY, PODROZE, ODZYWIANIE] }] });
     expect(log).toHaveBeenCalledTimes(3);
     log.mockRestore();
   });
@@ -178,6 +184,23 @@ describe("loadSearchContext", () => {
     expect(wynik.groups.find((g) => g.scope === "mod")?.items.at(-1)).toEqual({ title: "Odżywianie", meta: "6 przepisów", href: "/odzywianie" });
     expect(wynik.groups.find((g) => g.scope === "food")?.items).toEqual([{ title: "Owsianka", meta: "Śniadanie · 10 min", href: "/odzywianie/przepisy?przepis=r1" }]);
     expect(tables.food_recipes.order.mock.calls[0]).toEqual(["favorite", { ascending: false }]);
+  });
+
+  it("Podróże: liczba nadchodzących przy module i najbliższe wyjazdy; błąd nie psuje reszty", async () => {
+    loadTripCount.mockResolvedValue(1);
+    tables.trips = fakeTable({ data: [{ id: "w1", title: "Lizbona", start_date: "2026-11-25", end_date: "2026-11-28" }] });
+    const wynik = await loadSearchContext();
+    if (!wynik.ok) throw new Error(wynik.message);
+    expect(wynik.groups.find((g) => g.scope === "mod")?.items.at(-2)).toEqual({ title: "Podróże", meta: "1 nadchodzący", href: "/podroze" });
+    expect(wynik.groups.find((g) => g.scope === "travel")?.items).toEqual([{ title: "Lizbona", meta: "25–28.11.2026 · trwa", href: "/podroze/w1" }]);
+    expect(tables.trips.gte).toHaveBeenCalledWith("end_date", "2026-11-26");
+
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    loadTripCount.mockRejectedValue(new Error("x"));
+    tables.trips = fakeTable({ error: { message: "x" } });
+    expect(await loadSearchContext()).toMatchObject({ ok: true, groups: [{ items: [{ title: "Pieniądze" }, NAUKA, PROJEKTY, PODROZE, ODZYWIANIE] }] });
+    expect(log).toHaveBeenCalledTimes(2);
+    log.mockRestore();
   });
 
   it("hasła i dawne strony Książek i Projektów nie trafiają do kontekstu", async () => {
@@ -197,6 +220,7 @@ describe("loadSearchContext", () => {
       { title: "Pieniądze", meta: "moduł", href: "/pieniadze" },
       NAUKA,
       PROJEKTY,
+      PODROZE,
       ODZYWIANIE,
       { title: "Filmy", meta: "11 pozycji", href: "/strony/p1" },
     ]);

@@ -236,6 +236,10 @@ export const nearestTrip = <T extends { trip: Trip }>(trips: T[], today: IsoDate
 // Punkty, które wypadną po skróceniu wyjazdu do podanej liczby nocy (r. 1)
 export const lostPoints = (points: TripPoint[], newNights: number) => points.filter((p) => p.day > newNights + 1);
 
+// Rezerwacje z datą (także powrotu) poza podanym terminem: daty są z biletów, więc nie przesuwają się z wyjazdem
+export const bookingsOutside = (bookings: TripBooking[], t: Pick<Trip, "start" | "end">) =>
+  bookings.filter((b) => [b.date, b.date2].some((d) => d !== null && (d < t.start || d > t.end)));
+
 // Odległość w linii prostej w km
 export function distanceKm(a: LatLon, b: LatLon): number {
   const r = Math.PI / 180;

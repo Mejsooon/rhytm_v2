@@ -258,6 +258,13 @@ async function loadSkips(supabase: Baza, userId: string, ids: string[]): Promise
 
 // ---------- Ekrany ----------
 
+// Nadchodzące i trwające wyjazdy, licznik w pasku (r. 2)
+export async function loadTripCount(supabase: Baza, userId: string, today: IsoDate): Promise<number> {
+  const { count, error } = await supabase.from("trips").select("id", { count: "exact", head: true }).eq("user_id", userId).is("deleted_at", null).gte("end_date", today);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 // Lista wyjazdów
 export async function loadTravel(supabase: Baza, userId: string, now: Date = new Date()): Promise<TravelData> {
   const profil = await loadTripProfile(supabase, userId, now);
