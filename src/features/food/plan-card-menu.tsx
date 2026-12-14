@@ -123,7 +123,7 @@ export function PlanCard({
         {w.name}
       </span>
       <span className="flex min-w-0 items-center gap-1 overflow-hidden font-mono text-[11px] leading-4 whitespace-nowrap text-[#71717a]">
-        <i className={KWADRAT} style={{ background: e.recipeId ? recipeColor(e.recipeId) : "#a1a1aa" } as CSSProperties} />
+        <i className={KWADRAT} style={{ background: e.recipeId ? recipeColor(e.recipeId, data.recipes) : "#a1a1aa" } as CSSProperties} />
         {zjedzone && <Check role="img" aria-label="zjedzone" strokeWidth={3} className="size-[11px] flex-none text-[#3f7350]" />}
         {`${e.recipeId ? times(e.qty) : (miara ?? gramy)} · ${fmt(w.kcal)}`}
       </span>

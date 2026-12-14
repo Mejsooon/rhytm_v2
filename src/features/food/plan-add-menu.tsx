@@ -79,7 +79,7 @@ function Wybor({ date, meal, data, index, library, label, onSave, onDone }: Prop
           <div className="flex max-h-[264px] flex-col gap-0.5 overflow-y-auto">
             {przepisy.map((r) => (
               <button key={r.id} type="button" className={POZYCJA} onClick={() => dodaj({ recipeId: r.id, qty: 1 }, r.name)}>
-                <i className={KWADRAT} style={{ background: recipeColor(r.id) }} />
+                <i className={KWADRAT} style={{ background: recipeColor(r.id, data.recipes) }} />
                 <span className="min-w-0 truncate">{r.name}</span>
                 <small className="ml-auto font-mono text-[11px] text-[#71717a]">{`${fmt(recipeMacro(r, index.products).kcal)} kcal`}</small>
               </button>

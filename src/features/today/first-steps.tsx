@@ -22,7 +22,7 @@ const BTN_S = "h-8 px-3";
 // Teksty z makiety NWEmptyToday (plus krok „Dodaj moduł”, którego makieta nie ma); `href` = strona,
 // bez niego krok otwiera okno na Dziś.
 const KROKI: { k: FirstStepKey; title: string; sub: string; cta: string; href?: string }[] = [
-  { k: "profil", title: "Uzupełnij profil", sub: "Nazwa, waga i wzrost do liczenia kcal biegów.", cta: "Otwórz", href: "/ustawienia/ogolne" },
+  { k: "profil", title: "Uzupełnij profil", sub: "Nazwa, waga i wzrost do liczenia kcal treningów.", cta: "Otwórz", href: "/ustawienia/ogolne" },
   { k: "blok", title: "Dodaj pierwszy blok w kalendarzu", sub: "Zaplanuj czas i wpisz zadania na ten blok.", cta: "Dodaj blok" },
   { k: "nawyk", title: "Utwórz pierwszy nawyk", sub: "Codziennie albo w wybrane dni tygodnia.", cta: "Dodaj nawyk" },
   { k: "trening", title: "Zapisz trening", sub: "Bieg albo siłownia. Pojawi się też w kalendarzu.", cta: "Zapisz trening" },

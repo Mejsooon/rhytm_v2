@@ -11,7 +11,7 @@ import { ModuleSwitch } from "@/features/money/readouts";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
 import { measureText } from "./measures";
-import { mealOf, type Meal, type Product } from "./model";
+import { mealOf, type Meal, type Product, type Recipe } from "./model";
 
 export const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 export const PANEL = "min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs";
@@ -85,9 +85,12 @@ export function MealTile({ meal, kind = "recipe", tone = "solid", size = 28 }: {
   );
 }
 
-// Kropka przepisu w Planie: stały kolor z ośmiu barw makiety, zależny od id
+// Kropka przepisu w Planie: osiem barw makiety po kolei dodania, więc pierwsze osiem przepisów różni się kolorem
 const BARWY = ["#d9a521", "#65a30d", "#ea580c", "#dc2626", "#0284c7", "#16a34a", "#9333ea", "#db2777"];
-export const recipeColor = (id: string) => BARWY[[...id].reduce((a, z) => (a * 31 + z.charCodeAt(0)) >>> 0, 7) % BARWY.length];
+export function recipeColor(id: string, recipes: Recipe[]): string {
+  const nr = [...recipes].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).findIndex((r) => r.id === id);
+  return nr < 0 ? "#a1a1aa" : BARWY[nr % BARWY.length];
+}
 
 // Najwięcej kcal daje: białko, tłuszcz albo węglowodany
 export function dominant(m: { p: number; f: number; c: number }): { color: string; title: string } {
