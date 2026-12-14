@@ -1,6 +1,6 @@
 // Generuje ikony PWA (PNG) z logo rhytm: siatka 3×3 kwadratów, jak w src/components/brand/rhytm-logo.tsx.
 // Uruchom: node scripts/make-icons.mjs
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -52,3 +52,42 @@ for (const { nazwa, rozmiar, udzial } of PLIKI) {
   await sharp(Buffer.from(svg)).png().toFile(path.join(KATALOG_WYJSCIOWY, nazwa));
   console.log(`Zapisano ${nazwa} (${rozmiar}px)`);
 }
+
+// Ikonka karty przeglądarki: kolorowa siatka na całą powierzchnię, bez tła, jak na stronie rhytm.
+// Ciemny pasek ma własne kolory, bo ciemnozielone pola by na nim zniknęły.
+const KARTA = {
+  jasna: ["#B9CFC1", "#B9CFC1", "#F3A06F", "#B9CFC1", "#1D3527", "#3F7350", "#1D3527", "#3F7350", "#86CFA0"],
+  ciemna: ["#5A5A63", "#5A5A63", "#F3A06F", "#5A5A63", "#FAFAF8", "#86CFA0", "#FAFAF8", "#86CFA0", "#BFE6CB"],
+};
+
+function pngKarty(kolory, rozmiar) {
+  const pola = kolory
+    .map((kolor, i) => `<rect x="${(i % 3) * 180}" y="${Math.floor(i / 3) * 180}" width="152" height="152" rx="40" fill="${kolor}"/>`)
+    .join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${rozmiar}" height="${rozmiar}" viewBox="0 0 512 512">${pola}</svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
+}
+
+for (const [motyw, kolory] of Object.entries(KARTA)) {
+  writeFileSync(path.join(KATALOG_WYJSCIOWY, `karta-${motyw}.png`), await pngKarty(kolory, 192));
+  console.log(`Zapisano karta-${motyw}.png (192px)`);
+}
+
+// favicon.ico dla narzędzi, które pytają wprost o ten adres: nagłówek, wpis 16 B na obraz i pliki PNG
+const obrazy = await Promise.all([16, 32, 48].map(async (bok) => ({ bok, png: await pngKarty(KARTA.jasna, bok) })));
+const naglowek = Buffer.alloc(6 + 16 * obrazy.length);
+naglowek.writeUInt16LE(1, 2);
+naglowek.writeUInt16LE(obrazy.length, 4);
+let poczatek = naglowek.length;
+obrazy.forEach(({ bok, png }, i) => {
+  const wpis = 6 + 16 * i;
+  naglowek.writeUInt8(bok, wpis);
+  naglowek.writeUInt8(bok, wpis + 1);
+  naglowek.writeUInt16LE(1, wpis + 4);
+  naglowek.writeUInt16LE(32, wpis + 6);
+  naglowek.writeUInt32LE(png.length, wpis + 8);
+  naglowek.writeUInt32LE(poczatek, wpis + 12);
+  poczatek += png.length;
+});
+writeFileSync(path.join(KATALOG_WYJSCIOWY, "../favicon.ico"), Buffer.concat([naglowek, ...obrazy.map((o) => o.png)]));
+console.log("Zapisano favicon.ico (16, 32, 48px)");

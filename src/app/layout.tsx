@@ -11,8 +11,12 @@ const dmSans = DM_Sans({ subsets: ["latin", "latin-ext"], weight: ["500"], varia
 export const metadata: Metadata = {
   title: "rhytm",
   description: "Organizer życia",
-  // Ikona na ekranie głównym iOS
+  // Ikonka karty (osobna na jasny i ciemny pasek) oraz ikona na ekranie głównym iOS
   icons: {
+    icon: [
+      { url: "/icons/karta-jasna.png", type: "image/png", media: "(prefers-color-scheme: light)" },
+      { url: "/icons/karta-ciemna.png", type: "image/png", media: "(prefers-color-scheme: dark)" },
+    ],
     apple: "/icons/apple-touch-icon.png",
   },
   // Tryb aplikacji po dodaniu do ekranu głównego na iOS
