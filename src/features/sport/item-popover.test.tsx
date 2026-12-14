@@ -71,7 +71,7 @@ describe("dymek treningu", () => {
     const d = dymek(PLAN);
     await d.klik("Zacznij trening");
     expect(d.onResult).toHaveBeenCalledWith(d.item, "save");
-    await d.klik("Zmień termin");
+    await d.klik("Edytuj");
     expect(d.onReschedule).toHaveBeenCalledWith(d.item);
     await d.klik("Pomiń");
     expect(d.onSkip).toHaveBeenCalledWith(d.item);

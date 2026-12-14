@@ -217,6 +217,9 @@ export function TemplatesList({
         </nav>
         <div className="flex flex-wrap items-center gap-2">
           <NotificationBell />
+          <Button asChild variant="outline" className="border-black/10 bg-white hover:bg-[#f4f4f5]">
+            <Link href="/sport/cwiczenia">Ćwiczenia</Link>
+          </Button>
           <Button variant="outline" className="border-black/10 bg-white hover:bg-[#f4f4f5]" disabled={startuje !== null} onClick={() => void zapiszTrening("bez", null)}>
             Trening bez szablonu
           </Button>
@@ -361,7 +364,7 @@ export function TemplatesList({
                           <tr key={t.id} aria-labelledby={naglowek} className="hover:bg-[#fcfcfb]">
                             <td className={cn(TD, "w-full max-w-0")}>
                               <span className="flex min-w-0 items-center gap-2.5">
-                                <ExerciseIcon name={t.name} group="Inne" />
+                                <ExerciseIcon name={t.name} group="Szablon" />
                                 <span className="min-w-0">
                                   <b id={naglowek} className="block truncate font-medium">
                                     {t.name}

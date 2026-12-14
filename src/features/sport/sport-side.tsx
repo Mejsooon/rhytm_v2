@@ -4,7 +4,7 @@
 // Czyste dane z propsów; zapisy robi ekran przez wywołania zwrotne.
 import { useState } from "react";
 import Link from "next/link";
-import { Calendar, Check, CircleX, Trophy } from "lucide-react";
+import { Check, CircleX, Pencil, Trophy } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -325,7 +325,7 @@ export function SportSide({
               disabled={busy}
               onClick={() => onReschedule(nastepny)}
             >
-              Zmień termin
+              Edytuj
             </Button>
             <Button
               size="sm"
@@ -392,12 +392,12 @@ export function SportSide({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Zmień termin: ${i.title}, ${dataKrotko(i.date)}`}
-                    title="Zmień termin"
+                    aria-label={`Edytuj: ${i.title}, ${dataKrotko(i.date)}`}
+                    title="Edytuj"
                     disabled={busy}
                     onClick={() => onReschedule(i)}
                   >
-                    <Calendar aria-hidden="true" className="size-3.5" />
+                    <Pencil aria-hidden="true" className="size-3.5" />
                   </Button>
                   <Button
                     variant="ghost"

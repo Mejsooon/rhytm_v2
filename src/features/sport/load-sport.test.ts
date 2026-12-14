@@ -4,8 +4,10 @@ import {
   loadExercise,
   loadSport,
   loadTemplate,
+  loadUsedExercises,
   loadWorkout,
 } from "./load-sport";
+import type { ExerciseRow } from "./model";
 
 const BIEG = "b1000000-0000-4000-8000-000000000001";
 const SILA = "b1000000-0000-4000-8000-000000000002";
@@ -538,6 +540,14 @@ describe("loadTemplate i loadExercise", () => {
   it("loadTemplate: brak → null", async () => {
     tables.workout_templates = fakeTable({ single: null });
     expect(await loadTemplate(klient(tables), "u1", SZABLON)).toBeNull();
+  });
+
+  it("loadUsedExercises pyta tylko o własne ćwiczenia, a gotowe pomija", async () => {
+    const serie = fakeTable({ data: [{ exercise_id: "moje" }, { exercise_id: "moje" }] });
+    const cwiczenia = [{ id: "moje", name: "Wioślarz" }, { id: "gotowe", name: "deska" }] as ExerciseRow[];
+    expect(await loadUsedExercises(klient({ gym_sets: serie }), "u1", cwiczenia)).toEqual(["moje"]);
+    expect(serie.in).toHaveBeenCalledWith("exercise_id", ["moje"]);
+    expect(await loadUsedExercises(klient({}), "u1", cwiczenia.slice(1))).toEqual([]);
   });
 
   it("loadExercise: ćwiczenie z historią", async () => {

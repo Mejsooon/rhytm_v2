@@ -30,14 +30,12 @@ import {
   deleteTemplate,
   moveExercise,
   planGymSession,
-  renameExercise,
   saveRun,
   saveSessionAsTemplate,
   saveTemplate,
   setExerciseBodyweight,
   updateSet,
   copyWorkout,
-  saveExercise,
   updateExercise,
 } from "./actions";
 import { moveSession } from "./session-actions";
@@ -106,7 +104,6 @@ describe("bez sesji", () => {
     ["deleteSets", () => deleteSets([SERIA])],
     ["moveExercise", () => moveExercise(SESJA, PRZYSIAD, MARTWY)],
     ["copyWorkout", () => copyWorkout(SESJA)],
-    ["saveExercise", () => saveExercise({ name: "Plank", kind: "dur", group: "", equipment: "" })],
     ["updateExercise", () => updateExercise(PRZYSIAD, { rest_s: 60 })],
     [
       "saveTemplate",
@@ -120,7 +117,6 @@ describe("bez sesji", () => {
     ],
     ["deleteTemplate", () => deleteTemplate(SZABLON)],
     ["saveSessionAsTemplate", () => saveSessionAsTemplate(SESJA, "Push")],
-    ["renameExercise", () => renameExercise(PRZYSIAD, "Przysiad")],
     ["setExerciseBodyweight", () => setExerciseBodyweight(PRZYSIAD, true)],
   ])("%s przekierowuje na /logowanie", async (_nazwa, akcja) => {
     getUser.mockResolvedValue({ data: { user: null } });
@@ -821,29 +817,6 @@ describe("saveSessionAsTemplate", () => {
   });
 });
 
-describe("renameExercise", () => {
-  it("zajęta nazwa → „Masz już ćwiczenie o tej nazwie.”", async () => {
-    tables.exercises = fakeTable({
-      error: { code: "23505", message: "duplicate key" },
-    });
-    const w = await renameExercise(PRZYSIAD, "Martwy ciąg");
-    expect(w).toEqual({
-      ok: false,
-      message: "Masz już ćwiczenie o tej nazwie.",
-    });
-  });
-
-  it("zmienia nazwę", async () => {
-    tables.exercises = fakeTable({ data: [{ id: PRZYSIAD }] });
-    const w = await renameExercise(PRZYSIAD, " Przysiad tylny ");
-    expect(w).toEqual({ ok: true });
-    expect((tables.exercises as Fake).update).toHaveBeenCalledWith({
-      name: "Przysiad tylny",
-    });
-    expect((tables.exercises as Fake).eq).toHaveBeenCalledWith("user_id", "u1");
-  });
-});
-
 describe("setExerciseBodyweight", () => {
   it("zapisuje flagę własnego ćwiczenia i odświeża widoki sportu", async () => {
     tables.exercises = fakeTable({ data: [{ id: PRZYSIAD }] });
@@ -924,20 +897,6 @@ describe("kopia i ćwiczenia", () => {
         done: false,
       },
     ]);
-  });
-
-  it("saveExercise: zmiana rodzaju czyści serie tego treningu", async () => {
-    tables.exercises = fakeTable({ single: { kind: null, bodyweight: false } });
-    await saveExercise({ id: PRZYSIAD, name: "Przysiad", kind: "dur", group: "nogi", equipment: "" }, SESJA);
-    expect((tables.gym_sets as Fake).update).toHaveBeenCalledWith({ weight_kg: null, reps: null, duration_s: null, distance_km: null, done: false });
-  });
-
-  it("saveExercise: ten sam rodzaj nie rusza serii; zajęta nazwa ma komunikat", async () => {
-    tables.exercises = fakeTable({ single: { kind: "wr", bodyweight: false } });
-    await saveExercise({ id: PRZYSIAD, name: "Przysiad 2", kind: "wr", group: "", equipment: "" }, SESJA);
-    expect((tables.gym_sets as Fake).update).not.toHaveBeenCalled();
-    tables.exercises = fakeTable({ error: { code: "23505", message: "dup" } });
-    expect(await saveExercise({ name: "Przysiad", kind: "wr", group: "", equipment: "" })).toEqual({ ok: false, message: "Masz już ćwiczenie o tej nazwie." });
   });
 });
 

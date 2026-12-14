@@ -1,4 +1,4 @@
-// Wczytywanie danych sportu dla stron /sport, /sport/trening/[id], /sport/szablony i /sport/cwiczenia/[id].
+// Wczytywanie danych sportu dla stron /sport, /sport/trening/[id], /sport/szablony i /sport/cwiczenia.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
@@ -23,6 +23,7 @@ import {
   type TemplateRow,
 } from "./model";
 import type { ActivityKindRow } from "./activities";
+import { fromLibrary } from "./library";
 import { idSchema } from "./schemas";
 import { sesjeZWpisanymi } from "./template-sets";
 import { MIESIACE_W_PRZOD } from "./week-model";
@@ -100,7 +101,10 @@ export type TemplateData = {
   profile: SportProfile;
   template: TemplateWithItems;
   exercises: ExerciseRow[];
+  used: string[]; // własne ćwiczenia z zapisanymi seriami
 };
+
+export type ExercisesData = TemplatesData & { setsHistory: SessionSets[] };
 
 export type ExerciseData = {
   today: IsoDate;
@@ -552,7 +556,23 @@ export async function loadTemplate(
     (pozycjeRes.data ?? []) as TemplateItemRow[],
     exercises,
   );
-  return { today: todayIso(profile.timezone), profile, template, exercises };
+  return { today: todayIso(profile.timezone), profile, template, exercises, used: await loadUsedExercises(supabase, userId, exercises) };
+}
+
+// Własne ćwiczenia z choć jedną zrobioną serią: ich sposobu mierzenia nie da się już zmienić (gotowych nigdy)
+export async function loadUsedExercises(supabase: SupabaseClient<Database>, userId: string, exercises: ExerciseRow[]): Promise<string[]> {
+  const wlasne = exercises.filter((e) => !fromLibrary(e.name)).map((e) => e.id);
+  if (wlasne.length === 0) return [];
+  const serie = await wszystkieWiersze((od, doo) =>
+    supabase.from("gym_sets").select("exercise_id").eq("user_id", userId).eq("done", true).in("exercise_id", wlasne).order("id").range(od, doo),
+  );
+  return [...new Set(serie.map((s) => s.exercise_id))];
+}
+
+// Strona „Ćwiczenia” (/sport/cwiczenia): szablony i cała historia serii do kolumn „Ostatnio” i „Rekord”
+export async function loadExercises(supabase: SupabaseClient<Database>, userId: string): Promise<ExercisesData> {
+  const [dane, setsHistory] = await Promise.all([loadTemplates(supabase, userId), loadSetsHistory(supabase, userId)]);
+  return { ...dane, setsHistory };
 }
 
 // Szczegóły ćwiczenia (/sport/cwiczenia/[id]); null, gdy go nie ma albo jest cudze

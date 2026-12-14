@@ -2,19 +2,20 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { refresh, push, openGymLog, renameExercise, setExerciseBodyweight, toastError } = vi.hoisted(() => ({
+const { refresh, push, openGymLog, saveExercise, setExerciseBodyweight, toastError } = vi.hoisted(() => ({
   push: vi.fn(),
   openGymLog: vi.fn(),
   refresh: vi.fn(),
-  renameExercise: vi.fn(),
+  saveExercise: vi.fn(),
   setExerciseBodyweight: vi.fn(),
   toastError: vi.fn(),
 }));
 const router = { refresh, push };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-vi.mock("./actions", () => ({ renameExercise, setExerciseBodyweight }));
+vi.mock("./actions", () => ({ setExerciseBodyweight }));
+vi.mock("./exercise-actions", () => ({ saveExercise }));
 vi.mock("./gym-actions", () => ({ openGymLog }));
-vi.mock("sonner", () => ({ toast: { error: toastError } }));
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: toastError }) }));
 
 import { ExerciseDetail } from "./exercise-detail";
 import type { ExerciseData, SessionSets } from "./load-sport";
@@ -83,7 +84,6 @@ const przycisk = (nazwa: string) => screen.getByRole("button", { name: nazwa });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  renameExercise.mockResolvedValue({ ok: true });
   setExerciseBodyweight.mockResolvedValue({ ok: true });
 });
 
@@ -387,49 +387,18 @@ describe("ExerciseDetail: następny trening", () => {
   });
 });
 
-describe("ExerciseDetail: „Zmień nazwę”", () => {
-  const otworz = async () => {
-    const user = userEvent.setup();
+describe("ExerciseDetail: „Edytuj”", () => {
+  it("gotowe ćwiczenie: tylko przerwa i notatka", async () => {
+    saveExercise.mockResolvedValue({ ok: true, id: WYCISKANIE });
     render(<ExerciseDetail data={dane()} />);
-    await user.click(przycisk("Zmień nazwę"));
-    return { user, pole: screen.getByRole("textbox", { name: "Nazwa ćwiczenia" }) };
-  };
-
-  it("zapisuje nową nazwę i odświeża stronę", async () => {
-    const { user, pole } = await otworz();
-    expect(pole).toHaveValue("Wyciskanie na ławce");
-    await user.clear(pole);
-    await user.type(pole, "Wyciskanie sztangi");
-    await user.click(przycisk("Zapisz"));
-    expect(renameExercise).toHaveBeenCalledWith(WYCISKANIE, "Wyciskanie sztangi");
+    await userEvent.click(przycisk("Edytuj"));
+    const okno = within(screen.getByRole("dialog", { name: "Wyciskanie na ławce" }));
+    expect(okno.queryByRole("textbox", { name: "Nazwa" })).toBeNull();
+    await userEvent.clear(okno.getByRole("textbox", { name: "Przerwa po serii" }));
+    await userEvent.type(okno.getByRole("textbox", { name: "Przerwa po serii" }), "2:30");
+    await userEvent.type(okno.getByRole("textbox", { name: /^Notatka/ }), "ławka na 3{Enter}");
+    expect(saveExercise).toHaveBeenCalledWith(expect.objectContaining({ id: WYCISKANIE, restS: 150, note: "ławka na 3" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(refresh).toHaveBeenCalled();
-  });
-
-  it("zajęta nazwa: błąd przy polu, okno zostaje", async () => {
-    renameExercise.mockResolvedValue({ ok: false, message: "Masz już ćwiczenie o tej nazwie." });
-    const { user, pole } = await otworz();
-    await user.clear(pole);
-    await user.type(pole, "Przysiad");
-    await user.click(przycisk("Zapisz"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Masz już ćwiczenie o tej nazwie.");
-    expect(pole).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(refresh).not.toHaveBeenCalled();
-  });
-
-  it("wyjątek przy zapisie pokazuje komunikat o błędzie zapisu", async () => {
-    renameExercise.mockRejectedValue(new Error("sieć"));
-    const { user, pole } = await otworz();
-    await user.type(pole, "x");
-    await user.click(przycisk("Zapisz"));
-    expect(await screen.findByText("Nie udało się zapisać. Spróbuj ponownie.")).toBeInTheDocument();
-    expect(refresh).not.toHaveBeenCalled();
-  });
-
-  it("Enter w trakcie zapisu nie wysyła drugiego żądania", async () => {
-    renameExercise.mockReturnValue(new Promise(() => {}));
-    const { user, pole } = await otworz();
-    await user.type(pole, "x{Enter}{Enter}");
-    expect(renameExercise).toHaveBeenCalledTimes(1);
   });
 });

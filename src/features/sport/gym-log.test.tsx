@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { akcje, gym, router, toast } = vi.hoisted(() => ({
+const { akcje, saveExercise, gym, router, toast } = vi.hoisted(() => ({
   akcje: {
     updateSet: vi.fn(),
     addSet: vi.fn(),
@@ -10,10 +10,10 @@ const { akcje, gym, router, toast } = vi.hoisted(() => ({
     addExercise: vi.fn(),
     moveExercise: vi.fn(),
     copyWorkout: vi.fn(),
-    saveExercise: vi.fn(),
     updateExercise: vi.fn(),
     saveSessionAsTemplate: vi.fn(),
   },
+  saveExercise: vi.fn(),
   gym: { saveGymLog: vi.fn(), cancelGymLog: vi.fn(), switchDraftTemplate: vi.fn() },
   router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }),
@@ -23,6 +23,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
 vi.mock("./actions", () => akcje);
 vi.mock("./gym-actions", () => gym);
+vi.mock("./exercise-actions", () => ({ saveExercise }));
 
 import { daneTreningu, SESJA, SZABLON_PULL } from "./gym-test-data";
 import { GymView } from "./gym-view";
@@ -59,7 +60,7 @@ const otworzZapis = async () => {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  for (const a of [...Object.values(akcje), ...Object.values(gym)]) a.mockResolvedValue({ ok: true, id: SESJA });
+  for (const a of [...Object.values(akcje), ...Object.values(gym), saveExercise]) a.mockResolvedValue({ ok: true, id: SESJA });
 });
 
 describe("termin z adresu", () => {
@@ -169,20 +170,32 @@ describe("serie", () => {
     expect(screen.queryByRole("textbox", { name: `${WYC}, seria 1, ciężar` })).toBeNull();
   });
 
-  it("dodawanie ćwiczeń: kilka naraz, obecne w treningu są zablokowane, brakujące można utworzyć", async () => {
+  it("dodawanie ćwiczeń: obecne w treningu są zablokowane, a nowe idzie do treningu razem z zaznaczonymi", async () => {
     render(<GymView data={szkic()} />);
     await userEvent.click(przycisk("Dodaj ćwiczenie"));
     const o = within(okno("Dodaj ćwiczenie"));
     await userEvent.click(o.getByRole("checkbox", { name: new RegExp(WYC) }));
-    await userEvent.click(o.getByRole("checkbox", { name: /Martwy ciąg/ }));
-    await userEvent.type(o.getByRole("searchbox", { name: "Szukaj ćwiczenia" }), "rower");
-    await userEvent.click(o.getByRole("button", { name: "Utwórz „Rower”" }));
+    await userEvent.click(o.getByRole("checkbox", { name: /Martwy ciąg rumuński/ }));
+    await userEvent.click(o.getByRole("radio", { name: "Plecy" }));
+    await userEvent.type(o.getByRole("searchbox", { name: "Szukaj ćwiczenia" }), "Wioślarz");
+    await userEvent.click(o.getByRole("button", { name: /^Utwórz „Wioślarz”/ }));
     const form = within(okno("Nowe ćwiczenie"));
     await userEvent.click(form.getByRole("radio", { name: /Dystans i czas/ }));
-    await userEvent.click(form.getByRole("button", { name: "Utwórz ćwiczenie" }));
-    expect(akcje.saveExercise).toHaveBeenCalledWith(expect.objectContaining({ name: "Rower", kind: "dist" }), SESJA);
-    await userEvent.click(await o.findByRole("button", { name: "Dodaj 2" }));
-    await waitFor(() => expect(akcje.addExercise.mock.calls).toEqual([[SESJA, "Martwy ciąg"], [SESJA, "Rower"]]));
+    await userEvent.click(form.getByRole("button", { name: "Dodaj do treningu" }));
+    expect(saveExercise).toHaveBeenCalledWith(expect.objectContaining({ name: "Wioślarz", kind: "dist", group: "Plecy" }));
+    await waitFor(() => expect(akcje.addExercise.mock.calls).toEqual([[SESJA, "Martwy ciąg rumuński"], [SESJA, "Wioślarz"]]));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("własne ćwiczenie z wpisaną serią ma zablokowany sposób mierzenia", async () => {
+    const d = szkic();
+    d.exercises = d.exercises.map((e) => (e.id === WYCISKANIE ? { ...e, name: "Wypychanie" } : e));
+    render(<GymView data={d} />);
+    await userEvent.click(przycisk("Opcje ćwiczenia Wypychanie"));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edytuj ćwiczenie" }));
+    const form = within(okno("Edytuj ćwiczenie"));
+    expect(form.getByText(/więc sposobu mierzenia nie zmienisz/)).toBeInTheDocument();
+    expect(form.queryByRole("radio", { name: /^Czas/ })).toBeNull();
   });
 });
 

@@ -15,6 +15,12 @@ type Parametry = Promise<{
   godzina?: string;
   bieg?: string;
   usun?: string;
+  plan?: string;
+  od?: string;
+  do?: string;
+  blok?: string;
+  szablon?: string;
+  trening?: string;
 }>;
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -69,6 +75,20 @@ async function Sport({ searchParams }: { searchParams: Parametry }) {
         }
       : null;
 
+  // ?plan=YYYY-MM-DD&od&do&blok&szablon&trening — powrót z edytora szablonu do okna planu
+  const godzina = (g?: string) => (g && GODZINA.test(g) ? g : undefined);
+  const powrotDoPlanu =
+    parametry.plan && DATA.test(parametry.plan)
+      ? {
+          date: parametry.plan,
+          start: godzina(parametry.od),
+          end: godzina(parametry.do),
+          templateId: parametry.szablon,
+          showInCalendar: parametry.blok !== "0",
+          itemKey: parametry.trening ?? null,
+        }
+      : null;
+
   return (
     <SportView
       data={dane}
@@ -77,6 +97,7 @@ async function Sport({ searchParams }: { searchParams: Parametry }) {
       runId={runId}
       newRun={nowyBieg}
       deleteKey={parametry.usun ?? null}
+      planBack={powrotDoPlanu}
     />
   );
 }

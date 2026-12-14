@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXERCISE_LIBRARY } from "./library";
+import { EXERCISE_LIBRARY, exerciseCatalog } from "./library";
 import {
   effectiveKg,
   epley1rm,
@@ -29,6 +29,7 @@ import {
   templateOccurrences,
   weekStats,
   type GymSetRow,
+  type ExerciseRow,
   type RunRow,
   type SessionRow,
   type SkipRow,
@@ -741,16 +742,15 @@ describe("firstReps", () => {
 });
 
 describe("biblioteka ćwiczeń", () => {
-  it("biblioteka ma „Dipy” i flagę masy ciała dla ćwiczeń bez sztangi", () => {
-    const zMasaCiala = EXERCISE_LIBRARY.filter((e) => e.bodyweight)
-      .map((e) => e.name)
-      .sort();
-    expect(zMasaCiala).toEqual(
-      ["Dipy", "Podciąganie", "Pompki", "Pompki na poręczach"].sort(),
-    );
-    expect(EXERCISE_LIBRARY.find((e) => e.name === "Dipy")?.group).toBe(
-      "triceps",
-    );
+  it("partie ze starych wierszy trafiają na listę z makiety, a „moje” to każda nazwa spoza biblioteki", () => {
+    const wiersz = (name: string, muscle_group: string | null, o: object = {}) =>
+      ({ id: name, user_id: "u", name, muscle_group, created_at: null, bodyweight: false, kind: null, equipment: null, note: null, rest_s: null, hidden: false, ...o }) as ExerciseRow;
+    const k = exerciseCatalog([wiersz("hip thrust", "pośladki"), wiersz("Rower", "ramiona", { equipment: "Brak / inne", hidden: true })]);
+    expect(k.find((c) => c.name === "hip thrust")).toMatchObject({ group: "Nogi", equipment: "Sztanga", own: false });
+    expect(k.find((c) => c.name === "Rower")).toMatchObject({ group: "Inne", equipment: "", own: true, hidden: true });
+    // Biblioteka nie dubluje ćwiczenia, które użytkownik już ma
+    expect(k.filter((c) => c.name.toLowerCase() === "hip thrust")).toHaveLength(1);
+    expect(k.find((c) => c.name === "Deska")).toMatchObject({ id: null, kind: "dur" });
   });
   it("biblioteka nie ma duplikatów", () => {
     const n = EXERCISE_LIBRARY.map((e) => e.name.toLowerCase());

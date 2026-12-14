@@ -69,7 +69,7 @@ export function ActivityDialog({
   const [zrobione, setZrobione] = useState(item ? result || !item.planned : true);
   const [dzien, setDzien] = useState<IsoDate>(date);
   const [godzina, setGodzina] = useState(start);
-  // Plan ma czas z długości bloku („Zmień termin” zmienia tylko blok); nietknięte pole zachowuje sekundy
+  // Plan ma czas z długości bloku (blok mógł się zmienić w planie); nietknięte pole zachowuje sekundy
   const zBloku = item && item.endLocal !== null ? item.durationMin * 60 : null;
   const sekundy0 = item ? (item.planned ? (zBloku ?? item.durationS) : (item.durationS ?? zBloku)) : null;
   const minuty0 = Math.round((sekundy0 ?? 0) / 60);

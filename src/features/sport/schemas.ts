@@ -1,6 +1,7 @@
 // Walidacja danych sportu (lustro reguł z migracji 20261119120000_sport.sql).
 import { z } from "zod";
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
+import { PARTIE, SPRZET } from "./library";
 
 export { idSchema, isoDateSchema };
 
@@ -222,14 +223,19 @@ export const templateInputSchema = z.object({
 
 export const templateNameSchema = templateInputSchema.shape.name;
 
-// Własne i edytowane ćwiczenie z dziennika
+// Okno ćwiczenia: nowe, własne i gotowe (wtedy liczą się tylko przerwa i notatka)
 export const exerciseInputSchema = z.object({
   id: idSchema.optional(),
   name: exerciseNameSchema,
   kind: z.enum(["wr", "bw", "wbw", "dur", "dist"]),
-  group: z.string().max(30),
-  equipment: z.string().max(30),
+  group: z.enum(PARTIE, { error: "Wybierz partię mięśni." }),
+  equipment: z.enum(["", ...SPRZET]),
+  restS: z.number().int().min(0).max(1800).nullable().optional(),
+  note: z.string().max(500, "Notatka może mieć maksymalnie 500 znaków.").optional(),
 });
+
+// Ukrycie: wiersz użytkownika albo gotowe ćwiczenie, którego jeszcze nie ma w tabeli
+export const exerciseTargetSchema = z.union([z.object({ id: idSchema }), z.object({ name: exerciseNameSchema })]);
 
 // Notatka i przerwa ćwiczenia
 export const exerciseMetaSchema = z.object({

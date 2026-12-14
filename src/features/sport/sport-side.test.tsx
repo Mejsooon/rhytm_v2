@@ -80,7 +80,7 @@ describe("karta Teraz", () => {
     const { onReschedule, onSkip } = karta(12 * 60);
     expect(screen.getByRole("heading", { name: "Następny trening" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Teraz" })).toBeNull();
-    await userEvent.click(screen.getAllByRole("button", { name: /^Zmień termin/ })[0]);
+    await userEvent.click(screen.getAllByRole("button", { name: /^Edytuj/ })[0]);
     await userEvent.click(screen.getAllByRole("button", { name: /^Pomiń/ })[0]);
     expect(onReschedule.mock.calls[0][0].title).toBe("Spokojny");
     expect(onSkip.mock.calls[0][0].title).toBe("Spokojny");
@@ -120,7 +120,7 @@ describe("Nadchodzące i Rekordy", () => {
   it("przyciski w liście mają w nazwie trening i dzień", () => {
     karta(12 * 60);
     const lista = screen.getByRole("region", { name: /Nadchodzące/ });
-    expect(within(lista).getByRole("button", { name: "Zmień termin: Push, czw. 19.11" })).toBeInTheDocument();
+    expect(within(lista).getByRole("button", { name: "Edytuj: Push, czw. 19.11" })).toBeInTheDocument();
     expect(within(lista).getByRole("button", { name: "Pomiń: Push, czw. 19.11" })).toBeInTheDocument();
   });
 

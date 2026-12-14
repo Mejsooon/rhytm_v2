@@ -482,6 +482,16 @@ describe("historia", () => {
 });
 
 describe("okna planu i wyniku", () => {
+  it("powrót z edytora szablonu: okno planu z nowym szablonem i tym samym terminem, adres czysty", async () => {
+    widok(tydzien(), { planBack: { date: "2026-11-20", start: "18:00", end: "19:15", templateId: SZABLON_PUSH, showInCalendar: false, itemKey: null } });
+    const okno = within(await screen.findByRole("dialog", { name: "Zaplanuj trening" }));
+    expect(okno.getByRole("radio", { name: /^Push/ })).toBeChecked();
+    expect(okno.getByRole("textbox", { name: "Od" })).toHaveValue("18:00");
+    expect(okno.getByRole("textbox", { name: "Do" })).toHaveValue("19:15");
+    expect(okno.getByRole("switch")).not.toBeChecked();
+    expect(m.replace).toHaveBeenCalledWith("/sport?miesiac=2026-11", { scroll: false });
+  });
+
   it("P otwiera okno planu, ale nie w polu tekstowym, z modyfikatorem ani przy otwartym oknie", async () => {
     widok();
     const okno = () => screen.queryByRole("dialog", { name: "Zaplanuj trening" });
@@ -521,10 +531,10 @@ describe("okna planu i wyniku", () => {
     expect(screen.getByRole("button", { name: "Data: wt. 17.11" })).toBeInTheDocument();
   });
 
-  it("Zmień termin i Usuń trening usuwa wystąpienie z Cofnij", async () => {
+  it("Edytuj i Usuń trening usuwa wystąpienie z Cofnij", async () => {
     widok();
-    await userEvent.click(within(screen.getByRole("region", { name: /Nadchodzące/ })).getByRole("button", { name: /^Zmień termin: Push/ }));
-    await userEvent.click(within(screen.getByRole("dialog", { name: "Zmień termin treningu" })).getByRole("button", { name: "Usuń trening" }));
+    await userEvent.click(within(screen.getByRole("region", { name: /Nadchodzące/ })).getByRole("button", { name: /^Edytuj: Push/ }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Edytuj trening" })).getByRole("button", { name: "Usuń trening" }));
     expect(within(karta()).queryByRole("button", { name: /^Push, czw\. 19\.11/ })).toBeNull();
     await cofnij();
     expect(kafelek(/^Push, czw\. 19\.11/)).toBeInTheDocument();

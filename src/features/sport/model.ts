@@ -614,16 +614,16 @@ export function formatLastUsed(iso: string | null, timeZone: string): string {
 
 export type ExerciseKind = "wr" | "bw" | "wbw" | "dur" | "dist";
 
-// Rodzaje pomiaru: nazwa, przykład i nagłówki kolumn (a = null: jedna kolumna)
+// Rodzaje pomiaru: nazwa, przykład, nagłówki kolumn (a = null: jedna kolumna) i cel serii w szablonie
 export const EXERCISE_KINDS: Record<
   ExerciseKind,
-  { label: string; hint: string; a: string | null; b: string }
+  { label: string; hint: string; a: string | null; b: string; cel: string; celStart: string }
 > = {
-  wr: { label: "Ciężar i powtórzenia", hint: "np. wyciskanie, przysiad, wiosłowanie", a: "kg", b: "Powt." },
-  bw: { label: "Masa ciała", hint: "np. pompki, podciąganie, dipy", a: null, b: "Powt." },
-  wbw: { label: "Masa ciała z obciążeniem", hint: "np. podciąganie z obciążeniem", a: "+kg", b: "Powt." },
-  dur: { label: "Czas", hint: "np. plank, rozciąganie, mobilizacja", a: null, b: "Czas" },
-  dist: { label: "Dystans i czas", hint: "np. rower, wioślarz, spacer farmera", a: "km", b: "Czas" },
+  wr: { label: "Ciężar i powtórzenia", hint: "np. wyciskanie, przysiad", a: "kg", b: "Powt.", cel: "powt.", celStart: "8–10" },
+  bw: { label: "Masa ciała", hint: "np. pompki, podciąganie", a: null, b: "Powt.", cel: "powt.", celStart: "8–10" },
+  wbw: { label: "Masa ciała z obciążeniem", hint: "np. podciąganie z talerzem", a: "+kg", b: "Powt.", cel: "powt.", celStart: "8–10" },
+  dur: { label: "Czas", hint: "np. deska, rozciąganie", a: null, b: "Czas", cel: "czas", celStart: "45 s" },
+  dist: { label: "Dystans i czas", hint: "np. wioślarz, spacer farmera", a: "km", b: "Czas", cel: "dystans", celStart: "1 km" },
 };
 
 // Rodzaj ćwiczenia; starsze ćwiczenia bez kind: z masą ciała mają kolumnę +kg (nie gubią dociążeń)
@@ -668,6 +668,13 @@ export function formatSet(s: WynikSerii, kind: ExerciseKind): string | null {
   if (kind === "bw") return `${s.reps} powt.`;
   if (kind === "wbw") return s.weight_kg ? `+${formatKg(s.weight_kg)} × ${s.reps}` : `${s.reps} powt.`;
   return s.weight_kg === null ? `${s.reps} powt.` : `${formatKg(s.weight_kg)} × ${s.reps}`;
+}
+
+// Cel serii w szablonie z pierwszej serii treningu: „2,5 km”, „45 s”, „1:30” albo powtórzenia
+export function seriesTarget(s: Omit<WynikSerii, "weight_kg">): string {
+  if (s.distance_km) return `${formatKg(s.distance_km)} km`;
+  if (s.duration_s) return s.duration_s < 60 ? `${s.duration_s} s` : formatRest(s.duration_s);
+  return s.reps ? String(s.reps) : "8–10";
 }
 
 // „Poprzednio”: zrobione serie ćwiczenia z ostatniej wcześniejszej zakończonej sesji (po numerze)

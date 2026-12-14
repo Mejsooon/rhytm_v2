@@ -29,6 +29,7 @@ async function EdycjaSzablonu({ params }: { params: Parametry }) {
         profile: dane.profile,
         exercises: dane.exercises,
         template: dane.template,
+        used: dane.used,
       }}
     />
   );

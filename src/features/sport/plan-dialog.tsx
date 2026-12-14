@@ -1,9 +1,10 @@
 "use client";
 
-// Okno „Zaplanuj trening” (CMGymPlan) i „Zmień termin treningu” (CMGymPlanEdit) dla siłowni, biegu i innego sportu.
+// Okno „Zaplanuj trening” (CMGymPlan) i „Edytuj trening” (CMGymPlanEdit) dla siłowni, biegu i innego sportu.
 // Długość biegu liczy się co do minuty z dystansu i tempa, a zmiana „Do” przelicza tempo.
 import { useEffect, useState } from "react";
-import { TriangleAlert } from "lucide-react";
+import Link from "next/link";
+import { Plus, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { loadMoveBusy } from "@/features/calendar/actions";
 import { addDays } from "@/features/calendar/view-range";
 import { CHIP, RGI } from "@/features/today/move-dialog";
+import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { planGymSession, saveRun } from "./actions";
 import { activityKinds } from "./activities";
@@ -26,12 +28,14 @@ import {
   parseDuration,
   parseHour,
   parseKm,
+  RUN_KIND_LABEL,
   type IsoDate,
   type RunKind,
   type SessionBefore,
   type SportItem,
 } from "./model";
-import { moveSession, undoSession } from "./session-actions";
+import { undoRunResult } from "./run-result-dialog";
+import { undoSession } from "./session-actions";
 import { BTN, DateField, FERR, FLD, LBL, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "./sport-dialog";
 import type { PlanPrefill } from "./sport-week";
 import { dataKrotko, liczba, ownSport } from "./week-model";
@@ -63,8 +67,8 @@ export function PlanDialog({
   onDelete,
   onClose,
 }: {
-  // "move" = zmiana terminu `prefill.item`
-  mode: "new" | "move";
+  // "edit" = zmiana zaplanowanego `prefill.item`
+  mode: "new" | "edit";
   prefill: PlanPrefill;
   data: SportData;
   // Odroczone usunięcia idą przed zapisem; false = nie udały się (komunikat już był)
@@ -76,24 +80,26 @@ export function PlanDialog({
 }) {
   const { today, profile, templates } = data;
   const jutro = addDays(today, 1);
-  const item = mode === "move" ? (prefill.item ?? null) : null;
+  const item = mode === "edit" ? (prefill.item ?? null) : null;
   const sporty = activityKinds(data.activityKinds);
   const wlasny = ownSport(profile.tracked)?.name.toLowerCase();
   const dlugoscSzablonu = (id: string | null) => estimateMinutes(templates.find((t) => t.id === id)?.items ?? []);
 
   const [rodzaj, setRodzaj] = useState(item?.kind ?? prefill.kind);
-  const [szablon, setSzablon] = useState<string | null>(item ? item.templateId : (prefill.templateId ?? templates[0]?.id ?? null));
-  const [rodzajBiegu, setRodzajBiegu] = useState<RunKind>("easy");
-  const [dystans, setDystans] = useState("8");
-  const [tempo, setTempo] = useState("5:45");
-  const [sport, setSport] = useState((sporty.find((k) => k.name.toLowerCase() === wlasny) ?? sporty[0]).name);
-  const [dzien, setDzien] = useState<IsoDate>(item?.date ?? (prefill.date && prefill.date >= today ? prefill.date : jutro));
-  const [wKalendarzu, setWKalendarzu] = useState(item?.showInCalendar ?? true);
+  const [szablon, setSzablon] = useState<string | null>(prefill.templateId ?? (item ? item.templateId : (templates[0]?.id ?? null)));
+  const [rodzajBiegu, setRodzajBiegu] = useState<RunKind>(item?.runKind ?? "easy");
+  const [dystans, setDystans] = useState(item?.kind === "run" ? (item.distanceKm === null ? "" : String(item.distanceKm).replace(".", ",")) : "8");
+  const [tempo, setTempo] = useState(item?.distanceKm && item.endLocal !== null ? formatPace((item.durationMin * 60) / item.distanceKm) : "5:45");
+  const [sport, setSport] = useState(item?.kind === "other" ? item.title : (sporty.find((k) => k.name.toLowerCase() === wlasny) ?? sporty[0]).name);
+  const [dzien, setDzien] = useState<IsoDate>((prefill.date && prefill.date >= today ? prefill.date : item?.date) ?? jutro);
+  const [wKalendarzu, setWKalendarzu] = useState(prefill.showInCalendar ?? item?.showInCalendar ?? true);
 
-  const start0 = item?.startMin ?? parseHour(prefill.start ?? templates.find((t) => t.id === prefill.templateId)?.start_time.slice(0, 5) ?? "") ?? 1050;
+  const start0 = parseHour(prefill.start ?? "") ?? item?.startMin ?? parseHour(templates.find((t) => t.id === prefill.templateId)?.start_time.slice(0, 5) ?? "") ?? 1050;
+  // Powrót z nowego szablonu: długość zostaje ta, którą miał plan
+  const koniec0 = parseHour(prefill.end ?? "");
   // Długość jest źródłem „Do”: wyliczona może przejść przez północ, a ręcznie wpisane „Do” liczy się tego samego dnia
   const [dlugosc, setDlugosc] = useState<number | null>(
-    item ? item.durationMin : rodzaj === "gym" ? dlugoscSzablonu(szablon) : rodzaj === "run" ? minutyBiegu(dystans, tempo) : 60,
+    koniec0 !== null ? (koniec0 - start0 + 1440) % 1440 : item ? item.durationMin : rodzaj === "gym" ? dlugoscSzablonu(szablon) : rodzaj === "run" ? minutyBiegu(dystans, tempo) : 60,
   );
   // Długość wybrana przez użytkownika; bez wyboru serwer zostawia dotychczasową
   const [nowaDlugosc, setNowaDlugosc] = useState(false);
@@ -103,9 +109,12 @@ export function PlanDialog({
   const start = parseHour(od);
   const terminOk = start !== null && dlugosc !== null && dlugosc > 0;
   const km = parseKm(dystans);
-  const planujeBieg = rodzaj === "run" && !item;
+  const planujeBieg = rodzaj === "run";
+  // Starszy plan bez dystansu zostaje bez niego, dopóki ktoś go nie wpisze
+  const bezDystansu = item?.kind === "run" && item.distanceKm === null && dystans.trim() === "";
+  const dobryKm = isRunKm(km) || (km !== null && km === item?.distanceKm);
   const zleTempo = !parseDuration(tempo);
-  const bladBiegu = !planujeBieg ? "" : !isRunKm(km) ? BLAD_DYSTANSU : zleTempo ? "Tempo wpisz jako m:ss, np. 5:45." : "";
+  const bladBiegu = !planujeBieg || bezDystansu ? "" : !dobryKm ? BLAD_DYSTANSU : zleTempo ? "Tempo wpisz jako m:ss, np. 5:45." : "";
   const wybrany = templates.find((t) => t.id === szablon) ?? null;
 
   function ustawDlugosc(min: number | null) {
@@ -121,6 +130,7 @@ export function PlanDialog({
     setDystans(noweKm);
     setTempo(noweTempo);
     setBlad(null);
+    setNowaDlugosc(true);
     ustawDlugosc(minutyBiegu(noweKm, noweTempo));
   }
 
@@ -166,21 +176,59 @@ export function PlanDialog({
         ...koniec,
         showInCalendar: wKalendarzu,
       });
-    if (item) {
-      // Bez wyboru długości starszy plan bez końca nie dostaje zmyślonego tempa
-      return moveSession({ sessionId: item.sessionId ?? "" }, dzien, hhmm(startMin), nowaDlugosc ? koniec.end : undefined, {
-        ...(nowaDlugosc && { endDate: koniec.endDate }),
-        showInCalendar: wKalendarzu,
-      });
-    }
-    const wspolne = { date: dzien, start: hhmm(startMin), difficulty: null, note: "", showInCalendar: wKalendarzu };
+    // Bez wyboru długości starszy plan bez końca nie dostaje zmyślonego (null = serwer zostawia dotychczasową)
+    const dlugoscPlanu = item && item.endLocal === null && !nowaDlugosc ? null : min;
+    const wspolne = {
+      ...(item?.sessionId && { id: item.sessionId }),
+      date: dzien,
+      start: hhmm(startMin),
+      difficulty: item?.difficulty ?? null,
+      note: item?.note ?? "",
+      showInCalendar: wKalendarzu,
+    };
     if (rodzaj === "run") {
-      const w = await saveRun({ ...wspolne, kind: rodzajBiegu, distanceKm: km, durationS: null, plannedMin: min, feeling: null });
+      const w = await saveRun({ ...wspolne, kind: rodzajBiegu, distanceKm: km, durationS: null, plannedMin: dlugoscPlanu, feeling: item?.feeling ?? null });
       return w.ok ? { ...w, before: null } : w;
     }
-    const k = sporty.find((x) => x.name === sport) ?? sporty[0];
-    const w = await saveActivity({ ...wspolne, kind: k.name, color: k.color, hasDistance: k.hasDistance, done: false, distanceKm: null, durationS: min * 60 });
+    const tenSam = item?.title === sport;
+    const k = sporty.find((x) => x.name === sport) ?? { name: sport, color: item?.color ?? sporty[0].color, hasDistance: item?.distanceKm != null };
+    const w = await saveActivity({
+      ...wspolne,
+      kind: k.name,
+      color: k.color,
+      hasDistance: k.hasDistance,
+      done: false,
+      distanceKm: tenSam ? item.distanceKm : null,
+      durationS: dlugoscPlanu === null ? null : dlugoscPlanu * 60,
+    });
     return w.ok ? { ...w, before: null } : w;
+  }
+
+  // „Cofnij” edycji: bieg i inny sport zapisują się jeszcze raz z danymi sprzed zmiany
+  async function przywroc(i: SportItem): Promise<ActionResult> {
+    if (i.kind === "run") return undoRunResult(i);
+    const w = await saveActivity({
+      id: i.sessionId ?? "",
+      kind: i.title,
+      color: i.color ?? sporty[0].color,
+      hasDistance: i.distanceKm !== null || (sporty.find((k) => k.name === i.title)?.hasDistance ?? false),
+      done: false,
+      date: i.date,
+      start: hhmm(i.startMin),
+      durationS: i.endLocal !== null ? i.durationMin * 60 : null,
+      distanceKm: i.distanceKm,
+      difficulty: i.difficulty,
+      note: i.note ?? "",
+      showInCalendar: i.showInCalendar,
+    });
+    if (!w.ok || !i.sessionId) return w;
+    return undoSession(i.sessionId, {
+      startLocal: i.startLocal ?? `${i.date}T${hhmm(i.startMin)}:00`,
+      endLocal: i.endLocal,
+      showInCalendar: i.showInCalendar,
+      skippedAt: i.skippedAt ?? null,
+      skipReason: i.skipReason,
+    });
   }
 
   async function zapisz() {
@@ -191,23 +239,36 @@ export function PlanDialog({
     if (!w.ok) return setBlad({ bieg: w.field === "distanceKm", message: w.message });
     const { id, before } = w;
     const kiedy = `${dataKrotko(dzien)} · ${hhmm(start)}`;
+    const koniec = `–${hhmm((start + dlugosc) % 1440)}`;
+    const bieg = BIEGI.find(([k]) => k === rodzajBiegu)?.[2] ?? RUN_KIND_LABEL[rodzajBiegu];
     // Trening bez szablonu ma własny tytuł, dopóki nie wybrano innego szablonu
-    const nazwa = item && (rodzaj !== "gym" || szablon === item.templateId) ? item.title : rodzaj === "gym" ? (wybrany?.name ?? "Siłownia") : sport;
+    const bezZmian = item && (rodzaj === "gym" ? szablon === item.templateId : rodzaj === "run" ? rodzajBiegu === item.runKind : sport === item.title);
+    const nazwa = bezZmian ? item.title : rodzaj === "gym" ? (wybrany?.name ?? "Siłownia") : rodzaj === "run" ? bieg : sport;
     undoToast(
       item
-        ? `Przeniesiono „${nazwa}” na ${kiedy}`
+        ? `Zapisano „${nazwa}” · ${kiedy}${item.endLocal === null && item.sessionId && !nowaDlugosc ? "" : koniec}`
         : rodzaj === "run"
-          ? `Zaplanowano „${BIEGI.find(([k]) => k === rodzajBiegu)?.[2]}” · ${liczba(km ?? 0)} km · ${kiedy}`
-          : `Zaplanowano „${nazwa}” · ${kiedy}–${hhmm((start + dlugosc) % 1440)}`,
+          ? `Zaplanowano „${nazwa}” · ${liczba(km ?? 0)} km · ${kiedy}`
+          : `Zaplanowano „${nazwa}” · ${kiedy}${koniec}`,
       // Zmiany szablonu nie da się bezpiecznie cofnąć: podmieniła ćwiczenia i dzień planu
-      !id || (item && szablon !== item.templateId) ? undefined : () => undoSession(id, before),
+      !id || (rodzaj === "gym" && item && szablon !== item.templateId) ? undefined : item && rodzaj !== "gym" ? () => przywroc(item) : () => undoSession(id, before),
     );
     onClose();
   }
 
+  // Stan okna w adresie: edytor szablonu oddaje go z powrotem razem z nowym szablonem
+  const powrot = new URLSearchParams({
+    miesiac: data.month,
+    plan: dzien,
+    ...(start !== null && { od: hhmm(start) }),
+    ...(terminOk && { do: hhmm((start + dlugosc) % 1440) }),
+    ...(!wKalendarzu && { blok: "0" }),
+    ...(item && { trening: item.key }),
+  }).toString();
+
   return (
     <SportDialog
-      title={item ? "Zmień termin treningu" : "Zaplanuj trening"}
+      title={item ? "Edytuj trening" : "Zaplanuj trening"}
       description={
         item
           ? `${item.title} · zaplanowany na ${dataKrotko(item.date)} · ${hhmm(item.startMin)}${item.sessionId && item.endLocal === null ? "" : `–${hhmm((item.startMin + item.durationMin) % 1440)}`}`
@@ -298,7 +359,7 @@ export function PlanDialog({
             spacing={1.5}
             className="flex-wrap"
           >
-            {BIEGI.map(([k, etykieta]) => (
+            {[...BIEGI, ...(item?.runKind === "race" ? ([["race", "Zawody"]] as const) : [])].map(([k, etykieta]) => (
               <ToggleGroupItem key={k} value={k} className={CHIP}>
                 {etykieta}
               </ToggleGroupItem>
@@ -313,7 +374,7 @@ export function PlanDialog({
                   inputMode="decimal"
                   autoComplete="off"
                   value={dystans}
-                  aria-invalid={!isRunKm(km) || Boolean(blad?.bieg)}
+                  aria-invalid={(!dobryKm && !bezDystansu) || Boolean(blad?.bieg)}
                   onChange={(e) => zmienBieg(e.target.value, tempo)}
                 />
                 <i aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[#71717a] not-italic">
@@ -352,13 +413,13 @@ export function PlanDialog({
         </>
       )}
 
-      {!item && rodzaj === "other" && (
+      {rodzaj === "other" && (
         <>
           <span className={LBL}>Sport</span>
           <ToggleGroup type="single" aria-label="Sport" value={sport} onValueChange={(v) => v && setSport(v)} spacing={1.5} className="flex-wrap">
-            {sporty.map((k) => (
-              <ToggleGroupItem key={k.name} value={k.name} className={CHIP}>
-                {k.name}
+            {[...new Set([...sporty.map((k) => k.name), sport])].map((n) => (
+              <ToggleGroupItem key={n} value={n} className={CHIP}>
+                {n}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -395,6 +456,18 @@ export function PlanDialog({
                 </span>
               </label>
             ))}
+            {/* .opt.nt: sam w ostatnim wierszu zajmuje całą szerokość */}
+            <Link
+              href={`/sport/szablony/nowy?${new URLSearchParams({ plan: powrot })}`}
+              onClick={onClose}
+              className={cn(RGI, "gap-3 border-dashed text-[#18181b] no-underline outline-none focus-visible:shadow-focus", templates.length % 2 === 1 && "col-span-2")}
+            >
+              <Plus aria-hidden="true" className="mt-0.5 size-4 flex-none text-[#52525b]" />
+              <span>
+                <b className="block text-sm font-medium">Utwórz szablon</b>{" "}
+                <small className="mt-px block text-xs leading-4 text-[#71717a]">po zapisaniu wrócisz do planu</small>
+              </span>
+            </Link>
           </RadioGroup>
         </>
       )}

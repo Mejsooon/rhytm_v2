@@ -1,12 +1,12 @@
 "use client";
 
 // Edytor szablonu (CMWorkoutTemplates, widok edycji): odczyt z liczb, nazwa i dni (z godziną startu przy wybranych dniach),
-// tabela ćwiczeń (serie −/+, powtórzenia, przerwa „m:ss”, kolejność, usuwanie) i biblioteka ćwiczeń z „Dodaj własne” po Enter.
-// Zapis wraca na listę z toastem; „Usuń szablon” przechodzi na listę, która usuwa go z „Cofnij”.
-import { useMemo, useRef, useState } from "react";
+// tabela ćwiczeń (serie −/+, cel serii, przerwa „m:ss”, edycja ćwiczenia, kolejność, usuwanie) i lista ćwiczeń z „Utwórz „…””.
+// Zapis wraca na listę z toastem albo do okna planu, z którego przyszliśmy; „Usuń szablon” przechodzi na listę, która usuwa go z „Cofnij”.
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PencilIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { TimePicker } from "@/components/controls";
@@ -16,10 +16,11 @@ import { NotificationBell } from "@/features/notifications/inbox";
 import { showLimit } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
 import { saveTemplate } from "./actions";
-import { exerciseCatalog, ExerciseIcon } from "./gym-dialogs";
-import { EXERCISE_LIBRARY } from "./library";
+import { ExerciseDialog } from "./exercise-dialog";
+import { ExerciseIcon, NewExerciseRow } from "./gym-dialogs";
+import { catalogMeta, EXERCISE_LIBRARY, exerciseCatalog, type CatalogItem } from "./library";
 import type { SportProfile, TemplateWithItems } from "./load-sport";
-import { DOMYSLNA_PRZERWA_S, estimateMinutes, formatLastUsed, formatRest, parseRest, type ExerciseRow } from "./model";
+import { DOMYSLNA_PRZERWA_S, estimateMinutes, EXERCISE_KINDS, formatLastUsed, formatRest, parseRest, type ExerciseRow } from "./model";
 import { BLAD_ZAPISU } from "./sport-dialog";
 import { SportReadouts } from "./sport-readouts";
 import { prosty } from "./sport-table-model";
@@ -29,6 +30,7 @@ export type TemplateEditorData = {
   profile: SportProfile;
   exercises: ExerciseRow[];
   template: TemplateWithItems | null; // null = nowy szablon
+  used: string[]; // własne ćwiczenia z zapisanymi seriami (zablokowany sposób mierzenia)
 };
 
 type Wiersz = {
@@ -65,7 +67,14 @@ function stanPoczatkowy(template: TemplateWithItems | null) {
   };
 }
 
-export function TemplateEditor({ data }: { data: TemplateEditorData }) {
+export function TemplateEditor({
+  data,
+  plan = null,
+}: {
+  data: TemplateEditorData;
+  // Parametry okna „Zaplanuj trening”, z którego przyszliśmy: po zapisie wracamy do niego z nowym szablonem
+  plan?: string | null;
+}) {
   const router = useRouter();
   const { template, profile } = data;
 
@@ -75,16 +84,33 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
   const [zapisuje, setZapisuje] = useState(false);
   const [blad, setBlad] = useState<string | null>(null);
   const licznik = useRef(0);
+  const [okno, setOkno] = useState<{ item: CatalogItem; restS: number } | { item: null; name: string } | null>(null);
+  // Ćwiczenia zapisane w tym edytorze, zanim przyjdą świeże dane
+  const [zapisane, setZapisane] = useState<CatalogItem[]>([]);
+  // Zapis ćwiczenia też odświeża dane ekranu, ale wtedy formularz ma zostać
+  const [zostaje, setZostaje] = useState(false);
+  useLayoutEffect(
+    () => () => {
+      setOkno(null);
+      setZostaje(false);
+    },
+    [],
+  );
+  const lista = plan ? `/sport?${plan}` : "/sport/szablony";
 
   // Next 16 Activity zachowuje stan trasy: nowe dane z serwera (ponowne wejście) zaczynają formularz od nowa
   const [zrodlo, setZrodlo] = useState(data);
   if (data !== zrodlo) {
     setZrodlo(data);
-    setForm(stanPoczatkowy(template));
-    setQ("");
-    setTried(false);
-    setZapisuje(false);
-    setBlad(null);
+    setZapisane([]);
+    setZostaje(false);
+    if (!zostaje) {
+      setForm(stanPoczatkowy(template));
+      setQ("");
+      setTried(false);
+      setZapisuje(false);
+      setBlad(null);
+    }
   }
 
   const { name, days, startTime, rows } = form;
@@ -95,22 +121,42 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
   const katalog = useMemo(() => {
     const kolejnosc = new Map(EXERCISE_LIBRARY.map((l, i) => [l.name.toLowerCase(), i]));
     const miejsce = (n: string) => kolejnosc.get(n.toLowerCase()) ?? kolejnosc.size;
-    return exerciseCatalog(data.exercises).sort((a, b) => miejsce(a.name) - miejsce(b.name));
-  }, [data.exercises]);
-  const grupa = (n: string) => katalog.find((p) => p.name.toLowerCase() === n.toLowerCase())?.group ?? "Inne";
+    const reszta = exerciseCatalog(data.exercises).filter((p) => !zapisane.some((z) => z.id === p.id || z.name.toLowerCase() === p.name.toLowerCase()));
+    return [...reszta, ...zapisane].sort((a, b) => miejsce(a.name) - miejsce(b.name));
+  }, [data.exercises, zapisane]);
+  const znajdz = (n: string) => katalog.find((p) => p.name.toLowerCase() === n.trim().toLowerCase());
 
   // Biblioteka: bez ćwiczeń już dodanych, do 8 pozycji (jak w makiecie); szukanie bez ogonków
   const fraza = prosty(q.trim());
   const dodane = new Set(rows.map((r) => r.name.toLowerCase()));
   const biblioteka = katalog
-    .filter((p) => !dodane.has(p.name.toLowerCase()) && (fraza === "" || prosty(`${p.name} ${p.group}`).includes(fraza)))
+    .filter((p) => !p.hidden && !dodane.has(p.name.toLowerCase()) && (fraza === "" || prosty(`${p.name} ${p.group}`).includes(fraza)))
     .slice(0, 8);
-  const wlasne = q.trim() !== "" && !katalog.some((p) => p.name.toLowerCase() === q.trim().toLowerCase()) && !dodane.has(q.trim().toLowerCase());
+  // Nazwa nowego ćwiczenia; zajętej nie proponujemy
+  const nowaNazwa = znajdz(q) ? "" : q.trim();
 
-  function dodaj(n: string) {
+  function dodaj(p: CatalogItem) {
     licznik.current += 1;
-    setForm((f) => ({ ...f, rows: [...f.rows, { key: `nowe-${licznik.current}`, name: n, sets: 3, reps: "8–10", rest: formatRest(DOMYSLNA_PRZERWA_S) }] }));
+    const wiersz = { key: `nowe-${licznik.current}`, name: p.name, sets: 3, reps: EXERCISE_KINDS[p.kind].celStart, rest: formatRest(p.restS ?? DOMYSLNA_PRZERWA_S) };
+    setForm((f) => ({ ...f, rows: [...f.rows, wiersz] }));
     setQ("");
+  }
+
+  function poZapisieCwiczenia(z: CatalogItem, przed: CatalogItem | null) {
+    setOkno(null);
+    setZapisane((s) => [...s.filter((x) => x.id !== z.id), z]);
+    if (!przed) {
+      dodaj(z);
+      toast(`Dodano „${z.name}” do szablonu i do Ćwiczeń`);
+      return;
+    }
+    // Wiersz pamięta nazwę, a inny sposób mierzenia podmienia też cel serii (w bazie robi to zapis ćwiczenia)
+    const innyCel = EXERCISE_KINDS[przed.kind].cel !== EXERCISE_KINDS[z.kind].cel;
+    setForm((f) => ({
+      ...f,
+      rows: f.rows.map((r) => (r.name.toLowerCase() === przed.name.toLowerCase() ? { ...r, name: z.name, ...(innyCel && { reps: EXERCISE_KINDS[z.kind].celStart }) } : r)),
+    }));
+    toast(`Zapisano „${z.name}”`);
   }
 
   function zmienWiersz(i: number, patch: Partial<Wiersz>) {
@@ -145,7 +191,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
       });
       if (wynik.ok) {
         toast(`${template ? "Zapisano" : "Dodano"} szablon „${nazwa}”`);
-        router.push("/sport/szablony");
+        router.push(plan && wynik.id ? `${lista}&szablon=${wynik.id}` : lista);
         return;
       }
       setBlad(wynik.message);
@@ -203,7 +249,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
         <div className="flex flex-wrap items-center gap-2">
           <NotificationBell />
           <Button asChild variant="outline" className="border-black/10 bg-white hover:bg-[#f4f4f5]">
-            <Link href="/sport/szablony">Anuluj</Link>
+            <Link href={lista}>Anuluj</Link>
           </Button>
           <Button disabled={zapisuje} onClick={() => void zapisz()}>
             Zapisz szablon
@@ -307,7 +353,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
                     <th scope="col" className={cn(TH, "w-9")}>#</th>
                     <th scope="col" className={TH}>Ćwiczenie</th>
                     <th scope="col" className={TH}>Serie</th>
-                    <th scope="col" className={TH}>Powtórzenia</th>
+                    <th scope="col" className={TH}>Cel serii</th>
                     <th scope="col" className={TH}>Przerwa</th>
                     <th scope="col" className={TH}>
                       <span className="sr-only">Kolejność i usuwanie</span>
@@ -315,62 +361,80 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={r.key} aria-label={r.name}>
-                      <td className={cn(TD, "font-mono text-[12.5px] text-[#52525b] tabular-nums")}>{i + 1}</td>
-                      <td className={TD}>
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <ExerciseIcon name={r.name} group={grupa(r.name)} />
-                          <b className="min-w-0 truncate font-medium">{r.name}</b>
-                        </span>
-                      </td>
-                      <td className={TD}>
-                        <span className="inline-flex items-center overflow-hidden rounded-md border border-black/10 shadow-xs">
-                          <button type="button" aria-label={`Mniej serii: ${r.name}`} className={KROK} onClick={() => zmienWiersz(i, { sets: Math.max(1, r.sets - 1) })}>
-                            <MinusIcon aria-hidden="true" className="size-3.5" />
-                          </button>
-                          <b data-testid={`serie-${r.name}`} className="min-w-[26px] text-center font-semibold tabular-nums">
-                            {r.sets}
-                          </b>
-                          <button type="button" aria-label={`Więcej serii: ${r.name}`} className={KROK} onClick={() => zmienWiersz(i, { sets: Math.min(10, r.sets + 1) })}>
-                            <PlusIcon aria-hidden="true" className="size-3.5" />
-                          </button>
-                        </span>
-                      </td>
-                      <td className={TD}>
-                        <input type="text" value={r.reps} maxLength={20} aria-label={`Powtórzenia: ${r.name}`} onChange={(e) => zmienWiersz(i, { reps: e.target.value })} className={POLE} />
-                      </td>
-                      <td className={TD}>
-                        <input
-                          type="text"
-                          value={r.rest}
-                          aria-label={`Przerwa: ${r.name}`}
-                          aria-invalid={tried && parseRest(r.rest) === null ? true : undefined}
-                          onChange={(e) => zmienWiersz(i, { rest: e.target.value })}
-                          className={POLE}
-                        />
-                      </td>
-                      <td className={TD}>
-                        <span className="flex justify-end gap-0.5">
-                          <Button variant="ghost" size="icon-sm" className={IKONA} aria-label={`Wyżej: ${r.name}`} disabled={i === 0} onClick={() => przesun(i, -1)}>
-                            <ChevronUpIcon aria-hidden="true" className="size-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon-sm" className={IKONA} aria-label={`Niżej: ${r.name}`} disabled={i === rows.length - 1} onClick={() => przesun(i, 1)}>
-                            <ChevronDownIcon aria-hidden="true" className="size-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className={IKONA}
-                            aria-label={`Usuń: ${r.name}`}
-                            onClick={() => setForm((f) => ({ ...f, rows: f.rows.filter((_, j) => j !== i) }))}
-                          >
-                            <XIcon aria-hidden="true" className="size-4" />
-                          </Button>
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {rows.map((r, i) => {
+                    const cwiczenie = znajdz(r.name);
+                    const cel = EXERCISE_KINDS[cwiczenie?.kind ?? "wr"].cel;
+                    return (
+                      <tr key={r.key} aria-label={r.name}>
+                        <td className={cn(TD, "font-mono text-[12.5px] text-[#52525b] tabular-nums")}>{i + 1}</td>
+                        <td className={TD}>
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <ExerciseIcon name={r.name} group={cwiczenie?.group ?? "Inne"} />
+                            <b className="min-w-0 leading-5 font-medium wrap-anywhere">{r.name}</b>
+                          </span>
+                        </td>
+                        <td className={TD}>
+                          <span className="inline-flex items-center overflow-hidden rounded-md border border-black/10 shadow-xs">
+                            <button type="button" aria-label={`Mniej serii: ${r.name}`} className={KROK} onClick={() => zmienWiersz(i, { sets: Math.max(1, r.sets - 1) })}>
+                              <MinusIcon aria-hidden="true" className="size-3.5" />
+                            </button>
+                            <b data-testid={`serie-${r.name}`} className="min-w-[26px] text-center font-semibold tabular-nums">
+                              {r.sets}
+                            </b>
+                            <button type="button" aria-label={`Więcej serii: ${r.name}`} className={KROK} onClick={() => zmienWiersz(i, { sets: Math.min(10, r.sets + 1) })}>
+                              <PlusIcon aria-hidden="true" className="size-3.5" />
+                            </button>
+                          </span>
+                        </td>
+                        <td className={TD}>
+                          <span className="inline-flex items-center gap-2">
+                            <input type="text" value={r.reps} maxLength={20} aria-label={`${cel}: ${r.name}`} onChange={(e) => zmienWiersz(i, { reps: e.target.value })} className={POLE} />
+                            <span className="kk">{cel}</span>
+                          </span>
+                        </td>
+                        <td className={TD}>
+                          <input
+                            type="text"
+                            value={r.rest}
+                            aria-label={`Przerwa: ${r.name}`}
+                            aria-invalid={tried && parseRest(r.rest) === null ? true : undefined}
+                            onChange={(e) => zmienWiersz(i, { rest: e.target.value })}
+                            className={POLE}
+                          />
+                        </td>
+                        <td className={TD}>
+                          <span className="flex justify-end gap-0.5">
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className={IKONA}
+                              aria-label={`Edytuj ćwiczenie: ${r.name}`}
+                              title="Edytuj ćwiczenie"
+                              disabled={!cwiczenie}
+                              onClick={() => cwiczenie && setOkno({ item: cwiczenie, restS: parseRest(r.rest) ?? DOMYSLNA_PRZERWA_S })}
+                            >
+                              <PencilIcon aria-hidden="true" className="size-3.5" />
+                            </Button>
+                            <Button variant="ghost" size="icon-sm" className={IKONA} aria-label={`Wyżej: ${r.name}`} disabled={i === 0} onClick={() => przesun(i, -1)}>
+                              <ChevronUpIcon aria-hidden="true" className="size-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon-sm" className={IKONA} aria-label={`Niżej: ${r.name}`} disabled={i === rows.length - 1} onClick={() => przesun(i, 1)}>
+                              <ChevronDownIcon aria-hidden="true" className="size-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className={IKONA}
+                              aria-label={`Usuń: ${r.name}`}
+                              onClick={() => setForm((f) => ({ ...f, rows: f.rows.filter((_, j) => j !== i) }))}
+                            >
+                              <XIcon aria-hidden="true" className="size-4" />
+                            </Button>
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
               {rows.length === 0 && (
@@ -387,7 +451,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
                 </p>
               )}
               <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] text-[#8a8a86]">
-                Powtórzenia możesz wpisać jako zakres (8–10). Przerwa w formacie m:ss, liczy się do szacowanego czasu.
+                Powtórzenia możesz wpisać jako zakres (8–10), czas jako 45 s albo 1:30. Przerwa w formacie m:ss, liczy się do szacowanego czasu.
               </p>
             </section>
           </div>
@@ -398,7 +462,9 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
                 <h2 id="ed-biblioteka" className="kk m-0 font-normal">
                   :: 04 · <b>Dodaj ćwiczenie</b>
                 </h2>
-                <span className="kk">biblioteka</span>
+                <Link href="/sport/cwiczenia" className="rounded-sm text-xs leading-4 whitespace-nowrap text-[#2f5239] underline underline-offset-2 outline-none focus-visible:shadow-focus">
+                  Cała lista
+                </Link>
               </div>
               <div className="px-6 pt-4 pb-1">
                 <label className="flex h-9 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
@@ -406,20 +472,18 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
                   <input
                     type="search"
                     aria-label="Szukaj ćwiczenia"
-                    placeholder="Szukaj lub wpisz własne…"
+                    placeholder="Szukaj albo wpisz nowe…"
                     value={q}
                     maxLength={60}
                     onChange={(e) => setQ(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key !== "Enter") return;
                       e.preventDefault();
-                      const v = q.trim();
-                      if (v === "") return;
-                      // Nazwa z biblioteki albo własnego ćwiczenia; to, co już jest w szablonie, drugi raz się nie dodaje
-                      const znane = katalog.find((p) => p.name.toLowerCase() === v.toLowerCase());
-                      const nazwaCwiczenia = znane?.name ?? v;
-                      if (dodane.has(nazwaCwiczenia.toLowerCase())) return;
-                      dodaj(nazwaCwiczenia);
+                      if (q.trim() === "") return;
+                      // Pierwsze z listy; ćwiczenie z szablonu drugi raz się nie dodaje, a nieznane otwiera okno
+                      if (biblioteka[0]) dodaj(biblioteka[0]);
+                      else if (nowaNazwa) setOkno({ item: null, name: nowaNazwa });
+                      else setQ("");
                     }}
                     className="w-full min-w-0 border-0 bg-transparent text-[13px] text-[#18181b] outline-none"
                   />
@@ -430,36 +494,42 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
                   <button
                     key={p.name}
                     type="button"
-                    onClick={() => dodaj(p.name)}
+                    onClick={() => dodaj(p)}
                     className="flex w-full cursor-pointer items-center gap-2.5 rounded-[8px] border-0 bg-transparent px-2 py-[7px] text-left outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus-inset"
                   >
                     <ExerciseIcon name={p.name} group={p.group} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <b className="truncate text-sm leading-5 font-medium">{p.name}</b>
-                      <span className="kk text-[10.5px]">{p.group}</span>
+                      <span className="kk truncate text-[10.5px]">{catalogMeta(p)}</span>
                     </span>
                     <PlusIcon aria-hidden="true" className="size-4 flex-none text-[#a1a1aa]" />
                   </button>
                 ))}
-                {wlasne && (
-                  <button
-                    type="button"
-                    onClick={() => dodaj(q.trim())}
-                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-[8px] border-0 bg-transparent px-2 py-[7px] text-left outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus-inset"
-                  >
-                    <span aria-hidden="true" className="grid size-7 flex-none place-items-center rounded-[8px] bg-[#f4f4f5] text-[#52525b]">+</span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <b className="truncate text-sm leading-5 font-medium">{`Dodaj własne: „${q.trim()}”`}</b>
-                      <span className="kk text-[10.5px]">Enter</span>
-                    </span>
-                  </button>
-                )}
-                {biblioteka.length === 0 && !wlasne && <p className="m-0 px-2 py-3 text-[13px] text-[#52525b]">Wszystkie pasujące ćwiczenia są już w szablonie.</p>}
+                <NewExerciseRow
+                  label={nowaNazwa ? `Utwórz „${nowaNazwa}”` : "Nowe ćwiczenie"}
+                  hint="podasz partię, sprzęt i pomiar"
+                  hintClass="kk mt-0.5 text-[10.5px]"
+                  onClick={() => setOkno({ item: null, name: nowaNazwa })}
+                />
               </div>
             </section>
           </aside>
         </div>
       </div>
+      {okno && (
+        <ExerciseDialog
+          {...okno}
+          used={Boolean(okno.item?.id && data.used.includes(okno.item.id))}
+          catalog={katalog}
+          saveLabel="Dodaj do szablonu"
+          flush={async () => {
+            setZostaje(true);
+            return true;
+          }}
+          onSaved={poZapisieCwiczenia}
+          onClose={() => setOkno(null)}
+        />
+      )}
     </div>
   );
 }

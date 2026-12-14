@@ -156,7 +156,7 @@ export function ItemPopover({
   } else if (status === "planned") {
     przyciski.push(
       { napis: item.kind === "gym" ? "Zacznij trening" : "Zapisz wynik", akcja: () => akcje.onResult(item, "save"), wyglad: "default" },
-      { napis: "Zmień termin", akcja: () => akcje.onReschedule(item) },
+      { napis: "Edytuj", akcja: () => akcje.onReschedule(item) },
       { napis: "Pomiń", akcja: () => akcje.onSkip(item), wyglad: "ghost" },
     );
   } else if (status === "missed") {

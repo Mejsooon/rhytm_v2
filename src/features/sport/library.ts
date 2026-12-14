@@ -1,75 +1,90 @@
-// Biblioteka ćwiczeń: suma list z makiet GymLog i WorkoutTemplates (bez duplikatów wielkości liter).
-const GYM_LOG: [string, string][] = [
-  ["Wyciskanie żołnierskie", "barki"],
-  ["Wyciskanie hantli nad głowę", "barki"],
-  ["Rozpiętki na wyciągu", "klatka"],
-  ["Wyciskanie wąsko", "triceps"],
-  ["Prostowanie ramion na wyciągu", "triceps"],
-  ["Francuskie wyciskanie", "triceps"],
-  ["Pompki", "klatka"],
-  ["Przysiad ze sztangą", "nogi"],
-  ["Martwy ciąg", "plecy"],
-  ["Podciąganie", "plecy"],
-  ["Wiosłowanie sztangą", "plecy"],
-  ["Uginanie ramion", "biceps"],
+// Biblioteka ćwiczeń i katalog: „gotowe” to nazwa z EXERCISE_LIBRARY, „moje” to każde inne ćwiczenie użytkownika.
+import { isBodyweightKind, kindOf, type ExerciseKind, type ExerciseRow } from "./model";
+
+export const PARTIE = ["Klatka", "Plecy", "Barki", "Biceps", "Triceps", "Nogi", "Brzuch", "Inne"] as const;
+export const SPRZET = ["Sztanga", "Hantle", "Kettlebell", "Wyciąg", "Maszyna", "Masa ciała", "Guma"] as const;
+
+// [nazwa, partia, sprzęt, pomiar]; kolejność = kolejność na liście w edytorze szablonu
+const GOTOWE: [string, (typeof PARTIE)[number], (typeof SPRZET)[number], ExerciseKind][] = [
+  ["Wyciskanie na ławce", "Klatka", "Sztanga", "wr"],
+  ["Wyciskanie hantli skos", "Klatka", "Hantle", "wr"],
+  ["Pompki na poręczach", "Klatka", "Masa ciała", "bw"],
+  ["Wznosy bokiem", "Barki", "Hantle", "wr"],
+  ["Wyciskanie żołnierskie", "Barki", "Sztanga", "wr"],
+  ["Prostowanie ramion na wyciągu", "Triceps", "Wyciąg", "wr"],
+  ["Wiosłowanie sztangą", "Plecy", "Sztanga", "wr"],
+  ["Podciąganie", "Plecy", "Masa ciała", "bw"],
+  ["Ściąganie drążka", "Plecy", "Wyciąg", "wr"],
+  ["Uginanie ramion z hantlami", "Biceps", "Hantle", "wr"],
+  ["Przysiad ze sztangą", "Nogi", "Sztanga", "wr"],
+  ["Martwy ciąg rumuński", "Nogi", "Sztanga", "wr"],
+  ["Wykroki", "Nogi", "Hantle", "wr"],
+  ["Łydki na suwnicy", "Nogi", "Maszyna", "wr"],
+  ["Deska", "Brzuch", "Masa ciała", "dur"],
+  // Spoza makiety: użytkownicy mają je w szablonach i treningach
+  ["Wyciskanie hantli nad głowę", "Barki", "Hantle", "wr"],
+  ["Rozpiętki na wyciągu", "Klatka", "Wyciąg", "wr"],
+  ["Wyciskanie wąsko", "Triceps", "Sztanga", "wr"],
+  ["Francuskie wyciskanie", "Triceps", "Sztanga", "wr"],
+  ["Pompki", "Klatka", "Masa ciała", "bw"],
+  ["Martwy ciąg", "Plecy", "Sztanga", "wr"],
+  ["Uginanie ramion", "Biceps", "Hantle", "wr"],
+  ["Przysiad", "Nogi", "Sztanga", "wr"],
+  ["Face pull", "Barki", "Wyciąg", "wr"],
+  ["Uginanie hantli", "Biceps", "Hantle", "wr"],
+  ["Hip thrust", "Nogi", "Sztanga", "wr"],
+  ["Plank", "Brzuch", "Masa ciała", "dur"],
+  ["Dipy", "Triceps", "Masa ciała", "bw"],
 ];
 
-const WORKOUT_TEMPLATES: [string, string][] = [
-  ["Wyciskanie na ławce", "klatka"],
-  ["Wyciskanie hantli skos", "klatka"],
-  ["Wyciskanie żołnierskie", "barki"],
-  ["Wznosy bokiem", "barki"],
-  ["Rozpiętki na wyciągu", "klatka"],
-  ["Pompki na poręczach", "triceps"],
-  ["Francuskie wyciskanie", "triceps"],
-  ["Przysiad", "nogi"],
-  ["Martwy ciąg", "plecy"],
-  ["Podciąganie", "plecy"],
-  ["Wiosłowanie sztangą", "plecy"],
-  ["Face pull", "barki"],
-  ["Uginanie hantli", "biceps"],
-  ["Wykroki", "nogi"],
-  ["Hip thrust", "pośladki"],
-  ["Plank", "brzuch"],
-  ["Dipy", "triceps"],
-];
+// Z masą ciała kg w treningu to mc (waga z profilu) + opcjonalne dociążenie
+export const EXERCISE_LIBRARY = GOTOWE.map(([name, group, equipment, kind]) => ({ name, group, equipment, kind, bodyweight: isBodyweightKind(kind) }));
 
-// Ćwiczenia z masą ciała: kg w treningu to wtedy mc (waga z profilu) + opcjonalne dociążenie
-const Z_MASA_CIALA = new Set([
-  "podciąganie",
-  "pompki",
-  "pompki na poręczach",
-  "dipy",
-  "plank",
-]);
+export const fromLibrary = (name: string) => EXERCISE_LIBRARY.find((l) => l.name.toLowerCase() === name.trim().toLowerCase());
 
-const widziane = new Set<string>();
-export const EXERCISE_LIBRARY: {
+// Partia z bazy („triceps”, „pośladki”…) → lista z makiety
+function partia(group: string | null): string {
+  const g = (group ?? "").toLowerCase();
+  return g === "pośladki" ? "Nogi" : (PARTIE.find((p) => p.toLowerCase() === g) ?? "Inne");
+}
+
+export type CatalogItem = {
+  // null = gotowe ćwiczenie, którego użytkownik nie ma jeszcze w tabeli
+  id: string | null;
   name: string;
   group: string;
-  bodyweight: boolean;
-  kind: "wr" | "bw" | "dur";
+  // "" = bez sprzętu
   equipment: string;
-}[] = [];
+  kind: ExerciseKind;
+  own: boolean;
+  hidden: boolean;
+  restS: number | null;
+  note: string;
+};
 
-// Sprzęt wynika z nazwy (jak chipy w makiecie); reszta to sztanga
-function sprzet(nazwa: string, bodyweight: boolean): string {
-  if (bodyweight || nazwa === "hip thrust") return bodyweight ? "Masa ciała" : "Sztanga";
-  if (/wyciąg|face pull/.test(nazwa)) return "Wyciąg";
-  if (/hantl|wznosy|wykroki|^uginanie ramion$/.test(nazwa)) return "Hantle";
-  return "Sztanga";
+// Ćwiczenia użytkownika i reszta biblioteki, alfabetycznie. Ukryte też: z wyboru usuwa je ekran.
+export function exerciseCatalog(rows: ExerciseRow[]): CatalogItem[] {
+  const sa = new Set(rows.map((e) => e.name.toLowerCase()));
+  return [
+    ...rows.map((e): CatalogItem => {
+      const gotowe = fromLibrary(e.name);
+      return {
+        id: e.id,
+        name: e.name,
+        group: partia(e.muscle_group ?? gotowe?.group ?? null),
+        equipment: SPRZET.find((s) => s === e.equipment) ?? gotowe?.equipment ?? "",
+        kind: kindOf(e),
+        own: !gotowe,
+        hidden: e.hidden,
+        restS: e.rest_s,
+        note: e.note ?? "",
+      };
+    }),
+    ...EXERCISE_LIBRARY.filter((l) => !sa.has(l.name.toLowerCase())).map(
+      (l): CatalogItem => ({ id: null, name: l.name, group: l.group, equipment: l.equipment, kind: l.kind, own: false, hidden: false, restS: null, note: "" }),
+    ),
+  ].sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
-for (const [name, group] of [...GYM_LOG, ...WORKOUT_TEMPLATES]) {
-  if (widziane.has(name.toLowerCase())) continue;
-  widziane.add(name.toLowerCase());
-  const bodyweight = Z_MASA_CIALA.has(name.toLowerCase());
-  const czas = name.toLowerCase() === "plank";
-  EXERCISE_LIBRARY.push({
-    name,
-    group,
-    // Plank mierzy się czasem, nie ciężarem
-    bodyweight: bodyweight && !czas,
-    kind: czas ? "dur" : bodyweight ? "bw" : "wr",
-    equipment: sprzet(name.toLowerCase(), bodyweight),
-  });
-}
+
+// „Klatka · sztanga · moje” pod nazwą na listach wyboru
+export const catalogMeta = (p: CatalogItem) => [p.group, p.equipment.toLowerCase(), p.own && "moje"].filter(Boolean).join(" · ");

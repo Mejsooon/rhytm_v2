@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { powiadomORekordach } from "./gym-records";
 import { gymMet, metKcal } from "./kcal";
-import { BLAD_PRZYSZLOSCI, DOMYSLNA_PRZERWA_S, estimateMinutes, PRZERWANA_ZMIANA, templateOccurrences } from "./model";
+import { BLAD_PRZYSZLOSCI, DOMYSLNA_PRZERWA_S, estimateMinutes, PRZERWANA_ZMIANA, seriesTarget, templateOccurrences } from "./model";
 import { gymLogInputSchema, gymLogSaveSchema, idSchema } from "./schemas";
 import { serieDoPlanu, serieZSzablonu, sesjeZWpisanymi } from "./template-sets";
 
@@ -284,7 +284,7 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
       .maybeSingle(),
     supabase
       .from("gym_sets")
-      .select("id, exercise_id, reps, set_type")
+      .select("id, exercise_id, reps, duration_s, distance_km, set_type")
       .eq("session_id", id)
       .eq("user_id", userId)
       .eq("done", true)
@@ -399,7 +399,7 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
         position: i + 1,
         // Ćwiczenie z samą rozgrzewką zostaje z jedną serią (baza przyjmuje 1–10)
         sets_count: Math.min(10, Math.max(1, robocze.length)),
-        reps_text: stara?.reps_text ?? (robocze[0]?.reps ? String(robocze[0].reps) : "8–10"),
+        reps_text: stara?.reps_text ?? seriesTarget(robocze[0] ?? serie[0]),
         rest_s: stara?.rest_s ?? DOMYSLNA_PRZERWA_S,
       };
     });

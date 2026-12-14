@@ -8,6 +8,7 @@ import {
   firstReps,
   formatDuration,
   formatKg,
+  formatRest,
   formatSet,
   formatVolume,
   isBodyweightKind,
@@ -245,6 +246,24 @@ export function exerciseRecords(sessions: ExerciseSession[], kind: ExerciseKind)
     ...rekord("Najwięcej powtórzeń", (s) => s.mostReps?.reps ?? null, (s) => seria(s.mostReps as GymSetRow), (s) => s.mostRepsKg),
     ...rekord("Objętość treningu", (s) => s.volume, (_, v) => `${formatVolume(v)} kg`),
   ];
+}
+
+// Najlepsza seria na liście ćwiczeń: „72,5 kg × 5”, „10 powt.”, „1:10”, „2 km · 8:05”; bez wyniku null
+export function bestSet(sessions: ExerciseSession[], kind: ExerciseKind): string | null {
+  const czas = (s: number) => (s < 3600 ? formatRest(s) : formatDuration(s));
+  if (kind === "dur") {
+    const s = naj(sessions.map((x) => x.longestS));
+    return s === null ? null : czas(s);
+  }
+  if (kind === "dist") {
+    const serie = sessions.flatMap((x) => x.working).filter((s) => s.distance_km !== null);
+    const s = serie.sort((a, b) => b.distance_km! - a.distance_km! || (a.duration_s ?? Infinity) - (b.duration_s ?? Infinity))[0];
+    return s ? `${km(s.distance_km!)}${s.duration_s === null ? "" : ` · ${czas(s.duration_s)}`}` : null;
+  }
+  const najciezsze = sessions.flatMap((x) => x.heaviest ?? []).sort((a, b) => b.kg - a.kg || b.set.reps! - a.set.reps!)[0];
+  if (kind !== "bw" && najciezsze?.set.weight_kg) return `${kind === "wbw" ? "+" : ""}${kgTxt(najciezsze.set.weight_kg)} × ${najciezsze.set.reps}`;
+  const powt = naj(sessions.map((x) => x.reps));
+  return powt === null ? null : `${powt} powt.`;
 }
 
 // Cel na ostatnią serię: +1 powtórzenie, a po dojściu do góry zakresu +2,5 kg i dół zakresu.

@@ -2,7 +2,7 @@
 
 // Szczegóły ćwiczenia (CMExerciseDetail): odczyt z ostatniego treningu, wykres miary i zakresu, historia, następny
 // trening z celem, rekordy i wzór 1RM. Wszystkie rodzaje ćwiczeń mają ten sam układ z liczbami do swojego rodzaju.
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
@@ -10,24 +10,27 @@ import { toast } from "sonner";
 
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { showLimit } from "@/features/plan/limits";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { renameExercise, setExerciseBodyweight } from "./actions";
+import { setExerciseBodyweight } from "./actions";
 import { ExerciseChart } from "./exercise-chart";
+import { ExerciseDialog } from "./exercise-dialog";
 import { calcKind, exerciseReadouts, exerciseRecords, exerciseSessions, inRange, metrics, nextGoal, type ExerciseSession, type Range } from "./exercise-stats";
 import { openGymLog } from "./gym-actions";
-import { exerciseCatalog, ExerciseIcon } from "./gym-dialogs";
+import { ExerciseIcon } from "./gym-dialogs";
+import { exerciseCatalog } from "./library";
 import type { ExerciseData } from "./load-sport";
 import {
+  DOMYSLNA_PRZERWA_S,
   EXERCISE_KINDS,
   effectiveKg,
   formatDuration,
   formatKg,
+  formatRest,
   formatSet,
   formatVolume,
   hhmm,
@@ -37,7 +40,7 @@ import {
   setLabels,
   type ExerciseKind,
 } from "./model";
-import { BLAD_ZAPISU, BTN, FERR, FLD, LBL, SportDialog, useSave } from "./sport-dialog";
+import { BLAD_ZAPISU, BTN } from "./sport-dialog";
 import { SportReadouts } from "./sport-readouts";
 
 const DNI = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "nd."];
@@ -66,9 +69,8 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
   const [wszystkie, setWszystkie] = useState(false);
   const [startuje, setStartuje] = useState(false);
   const [okno, setOkno] = useState(false);
-  const [nazwa, setNazwa] = useState(exercise.name);
-  const [blad, setBlad] = useState<string | null>(null);
-  const { pending, zapisz: wyslij } = useSave();
+  // Opuszczony ekran zostaje w <Activity> ze stanem, więc okno zamykamy sami
+  useLayoutEffect(() => () => setOkno(false), []);
 
   // „Z masą ciała” optymistycznie: przełącznik zmienia się od razu, błąd go cofa.
   // Nowe dane z serwera (inna wartość flagi) stają się nowym stanem (wzór z use-gym-store).
@@ -118,11 +120,13 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
   const odczyt = exerciseReadouts(sesje, licz, rodzaj);
   const rekordy = exerciseRecords(sesje, licz);
   const cel = nextGoal(sesje.at(-1), data.repsText, rodzaj);
-  const meta = exerciseCatalog([exercise]).find((x) => x.id === exercise.id);
+  const katalog = exerciseCatalog([exercise]);
+  const meta = katalog.find((x) => x.id === exercise.id)!;
   const podtytul = [
-    meta?.group,
-    meta?.equipment.toLowerCase(),
-    !zCiezarem && EXERCISE_KINDS[rodzaj].label.toLowerCase() !== meta?.equipment.toLowerCase() ? EXERCISE_KINDS[rodzaj].label.toLowerCase() : null,
+    meta.group,
+    meta.equipment.toLowerCase(),
+    !zCiezarem && EXERCISE_KINDS[rodzaj].label.toLowerCase() !== meta.equipment.toLowerCase() ? EXERCISE_KINDS[rodzaj].label.toLowerCase() : null,
+    `przerwa ${formatRest(meta.restS ?? DOMYSLNA_PRZERWA_S)}`,
     sesje.length ? `${plPlural(sesje.length, "trening", "treningi", "treningów")} od ${miesiac(sesje[0].day)}` : "brak treningów",
     data.templateName ? `w szablonie „${data.templateName}”` : null,
     rodzaj === "wbw" && profile.weightKg !== null ? `liczone z masą ciała (${formatKg(profile.weightKg)} kg)` : null,
@@ -195,18 +199,9 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
     toast.error(BLAD_ZAPISU);
   }
 
-  async function zapiszNazwe() {
-    setBlad(null);
-    const w = await wyslij(() => renameExercise(exercise.id, nazwa));
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
-    setOkno(false);
-    router.refresh();
-  }
-
   return (
     <div data-testid="cwiczenie" className="flex min-w-0 flex-col">
-      {/* .top: okruszki rhytm / Sport / Ćwiczenia / nazwa, dzwonek, „Z masą ciała” i „Zmień nazwę” */}
+      {/* .top: okruszki rhytm / Sport / Ćwiczenia / nazwa, dzwonek, „Z masą ciała” i „Edytuj” */}
       <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-white px-8 py-2">
         <nav aria-label="Okruszki" className="flex items-center gap-2 text-sm text-muted-foreground">
           <HeaderSidebarToggle />
@@ -218,7 +213,9 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
             Sport
           </Link>
           <span aria-hidden="true">/</span>
-          <span>Ćwiczenia</span>
+          <Link href="/sport/cwiczenia" className="rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">
+            Ćwiczenia
+          </Link>
           <span aria-hidden="true">/</span>
           <b className="font-medium text-foreground">{exercise.name}</b>
         </nav>
@@ -230,16 +227,8 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
               Z masą ciała
             </label>
           )}
-          <Button
-            variant="outline"
-            className={BTN}
-            onClick={() => {
-              setNazwa(exercise.name);
-              setBlad(null);
-              setOkno(true);
-            }}
-          >
-            Zmień nazwę
+          <Button variant="outline" className={BTN} onClick={() => setOkno(true)}>
+            Edytuj
           </Button>
         </div>
       </header>
@@ -248,8 +237,8 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
         <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-4", WEJSCIE)}>
           <div className="min-w-0">
             <span className="kk inline-flex items-center gap-2">
-              <ExerciseIcon name={exercise.name} group={meta?.group ?? "Inne"} className="size-[22px] rounded-[4px] text-[9.5px]" />
-              {`:: 01 · Sport · ćwiczenie · ${meta?.group ?? "Inne"}`}
+              <ExerciseIcon name={exercise.name} group={meta.group} className="size-[22px] rounded-[4px] text-[9.5px]" />
+              {`:: 01 · Sport · ćwiczenie · ${meta.group}`}
             </span>
             <h1 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
               {exercise.name}
@@ -259,6 +248,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
               </span>
             </h1>
             <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">{podtytul}</p>
+            {meta.note && <p className="m-0 mt-1.5 text-[13px] leading-[18px] wrap-anywhere text-[#52525b]">{`Notatka: ${meta.note}`}</p>}
           </div>
           {sesje.length > 0 && (
             <Button className="px-4" disabled={startuje} onClick={() => void zapiszTrening({ date: today, ...(data.templateId && { templateId: data.templateId }) })}>
@@ -559,41 +549,17 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
       </div>
 
       {okno && (
-        <SportDialog
-          title="Zmień nazwę"
-          description="Nowa nazwa pojawi się w historii, szablonach i treningach."
-          pending={pending}
+        <ExerciseDialog
+          item={meta}
+          used={data.history.some((h) => h.sets.some((s) => s.done))}
+          catalog={katalog}
+          onSaved={(zapisane) => {
+            setOkno(false);
+            toast(`Zapisano „${zapisane.name}”`);
+            router.refresh();
+          }}
           onClose={() => setOkno(false)}
-          actions={
-            <Button className="px-4" disabled={pending} onClick={() => void zapiszNazwe()}>
-              Zapisz
-            </Button>
-          }
-        >
-          <label className={FLD}>
-            <span className={LBL}>Nazwa ćwiczenia</span>
-            <Input
-              autoFocus
-              className="h-9 rounded-[6px] border-black/10 px-2.5"
-              maxLength={60}
-              autoComplete="off"
-              value={nazwa}
-              aria-invalid={blad !== null}
-              onChange={(e) => {
-                setNazwa(e.target.value);
-                setBlad(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void zapiszNazwe();
-              }}
-            />
-          </label>
-          {blad && (
-            <p role="alert" className={FERR}>
-              {blad}
-            </p>
-          )}
-        </SportDialog>
+        />
       )}
     </div>
   );

@@ -16,7 +16,7 @@ import { SportIcon, sportColor } from "./sport-icon";
 import { dataKrotko, DNI, liczba, type ExtendableRun, type weekModel } from "./week-model";
 
 // Wartości startowe okna planu: nowy trening danego rodzaju albo `item` do zmiany
-export type PlanPrefill = { kind: "gym" | "run" | "other"; date?: IsoDate; start?: string; templateId?: string; item?: SportItem };
+export type PlanPrefill = { kind: "gym" | "run" | "other"; date?: IsoDate; start?: string; end?: string; templateId?: string; showInCalendar?: boolean; item?: SportItem };
 
 export type WeekActions = {
   onMissed: (item: SportItem) => void;
@@ -211,7 +211,7 @@ function Kafelek({
     akcje.push({ napis: "Przenieś na inny dzień", akcja: () => onMove(item) });
     if (status === "missed") akcje.push({ napis: "Zapisz wynik", akcja: () => onResult(item, "save") });
     else {
-      if (item.kind === "gym") akcje.push({ napis: "Edytuj plan treningu", akcja: () => onPlan({ kind: "gym", item }) });
+      akcje.push({ napis: "Edytuj", akcja: () => onPlan({ kind: item.kind, item }) });
       akcje.push({ napis: "Pomiń", akcja: () => onSkip(item) });
     }
   }

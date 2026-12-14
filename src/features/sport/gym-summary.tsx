@@ -19,9 +19,10 @@ import { cn } from "@/lib/utils";
 import { copyWorkout, deleteTemplate, saveSessionAsTemplate } from "./actions";
 import { exerciseSessions, nextGoal } from "./exercise-stats";
 import { openGymLog } from "./gym-actions";
-import { exerciseCatalog, ExerciseIcon } from "./gym-dialogs";
+import { ExerciseIcon } from "./gym-dialogs";
 import { historiaZTreningiem } from "./gym-log";
 import { gymMet, metKcal } from "./kcal";
+import { exerciseCatalog } from "./library";
 import type { WorkoutData } from "./load-sport";
 import {
   effectiveKg,

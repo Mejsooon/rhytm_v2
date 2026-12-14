@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ClipboardList, Search } from "lucide-react";
+import { ClipboardList, Dumbbell, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
@@ -72,6 +72,7 @@ export function SportView({
   runId = null,
   newRun = null,
   deleteKey = null,
+  planBack = null,
 }: {
   data: SportData;
   // ?wybrany={klucz} (z kalendarza głównego) — dymek tego treningu otwarty od razu
@@ -84,6 +85,8 @@ export function SportView({
   newRun?: { date: IsoDate | null; start: string | null } | null;
   // ?usun={klucz} — „Usuń” z innego ekranu: tu trening znika, z „Cofnij” w toaście
   deleteKey?: string | null;
+  // ?plan={dzień}&od&do&blok&szablon&trening — powrót z edytora szablonu do okna planu z tym samym terminem
+  planBack?: { date: IsoDate; start?: string; end?: string; templateId?: string; showInCalendar: boolean; itemKey: string | null } | null;
 }) {
   const router = useRouter();
   const { profile, month, today } = data;
@@ -248,10 +251,27 @@ export function SportView({
     );
   }
 
-  // Okno planu: nowy trening albo zmiana terminu zaplanowanego
-  const [plan, setPlan] = useState<{ mode: "new" | "move"; prefill: PlanPrefill } | null>(null);
-  const zaplanuj = (prefill: PlanPrefill) => setPlan({ mode: prefill.item ? "move" : "new", prefill });
-  const zmienTermin = (item: SportItem) => zaplanuj({ kind: item.kind, item });
+  // Okno planu: nowy trening albo edycja zaplanowanego
+  const [plan, setPlan] = useState<{ mode: "new" | "edit"; prefill: PlanPrefill } | null>(null);
+  const zaplanuj = (prefill: PlanPrefill) => setPlan({ mode: prefill.item ? "edit" : "new", prefill });
+
+  // ?plan=: okno planu raz na wejście i czysty adres. Szablonu albo treningu może już nie być, wtedy zostaje sam termin.
+  const obsluzonyPlan = useRef(false);
+  useEffect(() => {
+    if (planBack === null) {
+      obsluzonyPlan.current = false;
+      return;
+    }
+    if (obsluzonyPlan.current) return;
+    obsluzonyPlan.current = true;
+    const { itemKey, templateId, ...termin } = planBack;
+    const item = data.items.find((i) => i.key === itemKey && i.planned);
+    const znany = data.templates.some((t) => t.id === templateId) ? templateId : undefined;
+    setPlan({ mode: item ? "edit" : "new", prefill: { kind: "gym", ...termin, templateId: znany, item } });
+    router.replace(`/sport?miesiac=${month}`, { scroll: false });
+  }, [planBack, data.items, data.templates, month, router]);
+
+  const edytuj = (item: SportItem) => zaplanuj({ kind: item.kind, item });
 
   // „P” otwiera okno planu, ale nie podczas pisania ani przy otwartym oknie, dymku albo menu
   useEffect(() => {
@@ -464,6 +484,12 @@ export function SportView({
                 Szablony
               </Link>
             </UiButton>
+            <UiButton asChild variant="outline" className={cn(BTN, "gap-1.5")}>
+              <Link href="/sport/cwiczenia">
+                <Dumbbell aria-hidden="true" className="size-[15px]" />
+                Ćwiczenia
+              </Link>
+            </UiButton>
             <SportAddMenu
               templates={data.templates}
               onRun={() => otworzBieg({ date: today, start: godzinaTeraz() })}
@@ -592,7 +618,7 @@ export function SportView({
                 onResult={wpiszWynik}
                 onMissed={(item) => zapytaj(item, false)}
                 onSkip={pomin}
-                onReschedule={zmienTermin}
+                onReschedule={edytuj}
               />
             </div>
 
@@ -619,7 +645,7 @@ export function SportView({
                   historia.current?.querySelector<HTMLElement>("section")?.focus({ preventScroll: true });
                 }}
                 onResult={wpiszWynik}
-                onReschedule={zmienTermin}
+                onReschedule={edytuj}
                 onSkip={pomin}
                 onMissed={(item) => zapytaj(item, false, historia)}
                 onMove={(item) => zapytaj(item, true, historia)}

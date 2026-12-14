@@ -102,4 +102,10 @@ describe("/sport", () => {
     expect(p.newRun).toBeNull();
     expect(p.deleteKey).toBe("s:xyz");
   });
+
+  it("?plan= z edytora szablonu oddaje termin i szablon, a złe wartości pomija", async () => {
+    const p = await propsWidoku({ plan: "2026-11-20", od: "18:00", do: "25:00", blok: "0", szablon: "t1", trening: "s:a" });
+    expect(p.planBack).toEqual({ date: "2026-11-20", start: "18:00", end: undefined, templateId: "t1", showInCalendar: false, itemKey: "s:a" });
+    expect((await propsWidoku({ plan: "jutro" })).planBack).toBeNull();
+  });
 });
