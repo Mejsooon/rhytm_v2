@@ -90,12 +90,20 @@ const zablokuj = () => act(async () => vault.lock());
 const klik = (nazwa: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole("button", { name: nazwa })));
 const okno = () => screen.findByRole("dialog");
 const pole = (nazwa: string) => screen.getByLabelText<HTMLInputElement>(nazwa, { selector: "input, textarea" });
-const wpisz = (nazwa: string, value: string) => act(async () => void fireEvent.change(pole(nazwa), { target: { value } }));
+// Szyfrowanie czeka w kolejce za PBKDF2 z innych plików testów; to ustawia się za szkicem, więc po nim szkic już jest
+const poSzkicu = () => act(async () => void (await vault.encrypt("")));
+async function wpisz(nazwa: string, value: string) {
+  await act(async () => void fireEvent.change(pole(nazwa), { target: { value } }));
+  await poSzkicu();
+}
 async function dodawanie() {
   await klik("Dodaj hasło");
   await okno();
+  await poSzkicu();
 }
 async function edycja(pozycja = "Edytuj") {
+  // Zamknięte przed chwilą okno oddaje fokus w setTimeout(0), a to zamknęłoby dopiero co otwarte menu
+  await act(() => new Promise((r) => setTimeout(r)));
   fireEvent.keyDown(screen.getByRole("button", { name: "Akcje" }), { key: "Enter" });
   await act(async () => void fireEvent.click(await screen.findByRole("menuitem", { name: pozycja })));
   await screen.findByRole("heading", { name: "Edytuj hasło" });
