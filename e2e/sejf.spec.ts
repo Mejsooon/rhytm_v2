@@ -74,8 +74,8 @@ test.describe("sejf", () => {
   test("Hasła: ustawienie, dodanie, podgląd, edycja z „Cofnij”, kopiowanie, blokada i odblokowanie — bez haseł w żądaniach", async ({
     page,
   }, info) => {
-    // PBKDF2 600 000 iteracji ×3 (ustawienie, złe i dobre hasło) + zapisy
-    test.setTimeout(120_000);
+    // PBKDF2 600 000 iteracji ×3 (ustawienie, złe i dobre hasło) + zapisy; w CI zwykle 1,2–2 min, na wolnej maszynie dłużej
+    test.setTimeout(240_000);
 
     // Unikalne hasła; hasło sekretu ma polskie znaki i znaki zmieniane przez kodowanie URL,
     // więc sprawdzamy też formy zakodowane (URL, JSON, \uXXXX)
