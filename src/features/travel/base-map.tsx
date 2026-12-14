@@ -4,6 +4,7 @@
 // Liczymy je tą samą projekcją, więc bez WebGL, bez internetu i w testach zostają na swoich miejscach.
 import { createContext, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type PointerEvent as ZdarzenieWskaznika, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { Maximize2 } from "lucide-react";
 import type { Map as Mapa } from "maplibre-gl";
 
 import { cn } from "@/lib/utils";
@@ -12,7 +13,7 @@ import { MAP_STYLES } from "./map-styles";
 import type { LatLon } from "./model";
 
 export type { MapBounds };
-export type MapLine = { id: string; coords: [lon: number, lat: number][]; color: string; dashed: boolean; dim?: boolean };
+export type MapLine = { id: string; coords: [lon: number, lat: number][]; color: string; dashed: boolean; dotted?: boolean; dim?: boolean };
 
 const PODPIS = [
   ["OpenFreeMap", "https://openfreemap.org"],
@@ -25,12 +26,15 @@ const Widok = createContext<{ view: MapView; size: MapSize } | null>(null);
 const ZASTEPCZY: MapSize = { w: 600, h: 400 };
 // Rozmiar mapy w pikselach dla elementów wewnątrz <BaseMap>, np. żeby wybrać stronę opisu
 export const useMapSize = (): MapSize => useContext(Widok)?.size ?? ZASTEPCZY;
+// Bieżący widok, także w trakcie przesuwania; null poza mapą
+export const useMapView = (): MapView | null => useContext(Widok)?.view ?? null;
 
 export function BaseMap({
   style,
   bounds,
   padding = 24,
   interactive = false,
+  pageScroll = false,
   look = "route",
   lines = [],
   onClick,
@@ -45,6 +49,8 @@ export function BaseMap({
   padding?: number;
   // Przesuwanie, przybliżanie kółkiem i przyciski + −
   interactive?: boolean;
+  // Mapa na przewijanej stronie: kółko przybliża dopiero z Ctrl, a obok + − jest powrót do całego obszaru
+  pageScroll?: boolean;
   // Wygląd linii, podziałki i strzałki N na konturze: mapa wyjazdów (CMTravel) albo mapa trasy (CMTrip)
   look?: "overview" | "route";
   lines?: MapLine[];
@@ -101,13 +107,19 @@ export function BaseMap({
           zoom: v.zoom,
           maxZoom: MAX_ZOOM,
           interactive,
+          cooperativeGestures: pageScroll,
           dragRotate: false,
           pitchWithRotate: false,
           touchPitch: false,
           renderWorldCopies: false,
           attributionControl: false,
           trackResize: false,
-          locale: { "Map.Title": "Podkład mapy" },
+          locale: {
+            "Map.Title": "Podkład mapy",
+            "CooperativeGesturesHandler.WindowsHelpText": "Przytrzymaj Ctrl i przewijaj, żeby przybliżyć mapę",
+            "CooperativeGesturesHandler.MacHelpText": "Przytrzymaj ⌘ i przewijaj, żeby przybliżyć mapę",
+            "CooperativeGesturesHandler.MobileHelpText": "Przesuwaj mapę dwoma palcami",
+          },
         });
         m = nowa;
         mapa.current = nowa;
@@ -134,7 +146,7 @@ export function BaseMap({
       m?.remove();
       oddaj();
     };
-  }, [gotowa, style, interactive]);
+  }, [gotowa, style, interactive, pageScroll]);
 
   const dojedz = useEffectEvent(() => mapa.current?.easeTo({ center: [cel.lon, cel.lat], zoom: cel.zoom, duration: 500 }));
   useEffect(() => {
@@ -148,6 +160,10 @@ export function BaseMap({
     const zoom = clampZoom(view.zoom + o);
     if (mapa.current) mapa.current.easeTo({ zoom, duration: 200 });
     else setRuch({ view: { ...view, zoom }, kadr });
+  }
+  function pokazCalosc() {
+    if (mapa.current) mapa.current.easeTo({ center: [cel.lon, cel.lat], zoom: cel.zoom, duration: 500 });
+    else setRuch(null);
   }
 
   const siatka = style === "outline" ? mapGrid(view, size) : null;
@@ -172,7 +188,13 @@ export function BaseMap({
     >
       <div
         ref={podklad}
-        className={cn("absolute inset-0 [&_.maplibregl-canvas]:absolute [&_.maplibregl-canvas]:inset-0 [&_.maplibregl-canvas]:outline-none", interactive && "[&_.maplibregl-canvas]:touch-none [&_.maplibregl-canvas:focus-visible]:shadow-[inset_0_0_0_2px_#3f7350]")}
+        className={cn("absolute inset-0 [&_.maplibregl-canvas]:absolute [&_.maplibregl-canvas]:inset-0 [&_.maplibregl-canvas]:outline-none", 
+          interactive && "cursor-grab active:cursor-grabbing [&_.maplibregl-canvas:focus-visible]:shadow-[inset_0_0_0_2px_#3f7350]",
+          interactive && !pageScroll && "[&_.maplibregl-canvas]:touch-none",
+          onClick && "cursor-crosshair",
+          // Podpowiedź „Przytrzymaj Ctrl…” (style jak w arkuszu MapLibre, którego nie wczytujemy)
+          "[&_.maplibregl-cooperative-gesture-screen]:pointer-events-none [&_.maplibregl-cooperative-gesture-screen]:absolute [&_.maplibregl-cooperative-gesture-screen]:inset-0 [&_.maplibregl-cooperative-gesture-screen]:grid [&_.maplibregl-cooperative-gesture-screen]:place-items-center [&_.maplibregl-cooperative-gesture-screen]:bg-black/40 [&_.maplibregl-cooperative-gesture-screen]:text-[15px] [&_.maplibregl-cooperative-gesture-screen]:font-medium [&_.maplibregl-cooperative-gesture-screen]:text-white [&_.maplibregl-cooperative-gesture-screen]:opacity-0 [&_.maplibregl-cooperative-gesture-screen]:transition-opacity [&_.maplibregl-cooperative-gesture-screen]:delay-700 [&_.maplibregl-cooperative-gesture-screen]:duration-500 [&_.maplibregl-mobile-message]:hidden [&_.maplibregl-show]:opacity-100! [&_.maplibregl-show]:delay-0! [&_.maplibregl-show]:duration-75!",
+        )}
       />
       {gotowa && (
         <Widok value={{ view, size }}>
@@ -197,12 +219,12 @@ export function BaseMap({
               return (
                 <g key={l.id} fill="none" strokeLinejoin="round" className="transition-opacity duration-200" opacity={l.dim ? 0.3 : 1}>
                   {trasa && <path d={d} stroke="#fff" strokeWidth={7} strokeLinecap="round" />}
-                  <path d={d} stroke={l.color} strokeWidth={trasa ? 3 : 1.75} strokeLinecap={trasa ? "butt" : "round"} strokeDasharray={l.dashed ? (trasa ? "7 5" : "5 5") : undefined} />
+                  <path d={d} stroke={l.color} strokeWidth={trasa ? 3 : 1.75} strokeLinecap={trasa && !l.dotted ? "butt" : "round"} strokeDasharray={l.dotted ? "0.1 6" : l.dashed ? (trasa ? "7 5" : "5 5") : undefined} />
                 </g>
               );
             })}
           </svg>
-          {style === "outline" && <Podzialka view={view} trasa={trasa} />}
+          {(style === "outline" || pageScroll) && <Podzialka view={view} trasa={trasa} />}
           <div className="pointer-events-none absolute inset-0">{children}</div>
         </Widok>
       )}
@@ -219,6 +241,17 @@ export function BaseMap({
               {znak}
             </button>
           ))}
+          {pageScroll && (
+            <button
+              type="button"
+              aria-label="Pokaż całość"
+              title="Pokaż całość"
+              className="grid size-[30px] cursor-pointer place-items-center border-0 border-t border-black/[.07] bg-white text-[#18181b] outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus-inset"
+              onClick={pokazCalosc}
+            >
+              <Maximize2 aria-hidden="true" className="size-3.5" />
+            </button>
+          )}
         </span>
       )}
       {/* Pełny podpis to warunek OpenFreeMap; na wąskiej mapie mniejszy, ale w całości */}
@@ -233,24 +266,15 @@ export function BaseMap({
   );
 }
 
-// Strzałka N i podziałka w układzie z makiety danej mapy
+// Podziałka, a na mapie wyjazdów też strzałka N, w układzie z makiety
 function Podzialka({ view, trasa }: { view: MapView; trasa: boolean }) {
   const { km, px } = mapScale(view);
   const odleglosc = `${String(km).replace(".", ",").replace(/\B(?=(\d{3})+$)/g, " ")} km`;
   return trasa ? (
-    <>
-      <div aria-hidden="true" className="pointer-events-none absolute bottom-3.5 left-4 flex flex-col gap-1 font-mono text-[10.5px] leading-5 text-[#52525b]">
-        <i className="block h-1.5 border-[1.5px] border-t-0 border-[#52525b]" style={{ width: px }} />
-        {odleglosc}
-      </div>
-      <div aria-hidden="true" className="pointer-events-none absolute top-3.5 right-3.5 flex flex-col items-center gap-0.5 font-mono text-[10px] leading-5 font-semibold text-[#52525b]">
-        <svg width="26" height="26" viewBox="0 0 26 26">
-          <rect x=".5" y=".5" width="25" height="25" rx="5" fill="#fff" stroke="#e4e4e7" />
-          <path d="M13 5 17 18 13 15.5 9 18Z" fill="#18181b" />
-        </svg>
-        N
-      </div>
-    </>
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-3.5 left-4 flex flex-col gap-1 font-mono text-[10.5px] leading-5 text-[#52525b]">
+      <i className="block h-1.5 border-[1.5px] border-t-0 border-[#52525b]" style={{ width: px }} />
+      {odleglosc}
+    </div>
   ) : (
     <>
       <svg aria-hidden="true" width="22" height="28" viewBox="-11 -13 22 28" className="pointer-events-none absolute top-[11px] left-[11px] font-mono">

@@ -2664,8 +2664,10 @@ export type Database = {
           lat: number | null;
           lon: number | null;
           place: string;
+          route: Json | null;
           start_min: number | null;
           title: string;
+          travel: string | null;
           trip_id: string;
           user_id: string;
         };
@@ -2683,8 +2685,10 @@ export type Database = {
           lat?: number | null;
           lon?: number | null;
           place?: string;
+          route?: Json | null;
           start_min?: number | null;
           title: string;
+          travel?: string | null;
           trip_id: string;
           user_id?: string;
         };
@@ -2702,8 +2706,10 @@ export type Database = {
           lat?: number | null;
           lon?: number | null;
           place?: string;
+          route?: Json | null;
           start_min?: number | null;
           title?: string;
+          travel?: string | null;
           trip_id?: string;
           user_id?: string;
         };

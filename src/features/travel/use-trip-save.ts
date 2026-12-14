@@ -20,14 +20,16 @@ import {
   savePoint,
   setBookingCalendar,
   setPointCalendar,
+  setTravel,
   toggleItem,
   uncheckItems,
   undoTrip,
   updateTrip,
   type TripResult,
 } from "./actions";
-import { bookingMoney, bookingName, lostPoints, nextPayments, nights, type TripData, type TripPage, type TripPayment, type TripPoint } from "./model";
+import { bookingMoney, bookingName, lostPoints, nextPayments, nights, samePlace, type TripData, type TripPage, type TripPayment, type TripPoint } from "./model";
 import { templateItems, type PackGroup } from "./packing";
+import type { Travel } from "./routes";
 import type { BookingInput, EditTripInput, ExpenseInput, MoveInput, PointInput, RefundInput } from "./schemas";
 
 // „Cofnij” oddaje cały wyjazd sprzed zmiany, więc starsze skasowałoby nowszy zapis. Każdy zapis (tu i w Kalendarzu) chowa
@@ -125,11 +127,14 @@ export function useTripSave(page: Pick<TripPage, "data" | "today" | "defaultAcco
 
     // Nowy punkt dostaje id z crypto.randomUUID()
     savePoint: (input: PointInput, tekst: string | null) =>
-      zapisz(["point", input], (d) => (d.points.some((p) => p.id === input.id) ? punkt(input.id, input)(d) : { ...d, points: [...d.points, { ...input, createdAt: new Date().toISOString() }] }), () => savePoint(id, input), tekst),
+      zapisz(["point", input], (d) => (d.points.some((p) => p.id === input.id) ? { ...d, points: d.points.map((p) => (p.id === input.id ? { ...p, ...input, travel: samePlace(p, input) ? p.travel : null } : p)) } : { ...d, points: [...d.points, { ...input, createdAt: new Date().toISOString() }] }), () => savePoint(id, input), tekst),
     deletePoint: (pointId: string, tekst: string | null) =>
       zapisz(["point-", pointId], (d) => ({ ...d, points: d.points.filter((p) => p.id !== pointId) }), () => deletePoint(id, pointId), tekst),
     movePoint: (pointId: string, to: MoveInput, tekst: string | null) => zapisz(["move", pointId, to], punkt(pointId, to), () => movePoint(id, pointId, to), tekst),
     setPointCalendar: (pointId: string, on: boolean, tekst: string | null) => zapisz(["cal", pointId, on], punkt(pointId, { inCalendar: on }), () => setPointCalendar(id, pointId, on), tekst),
+
+    setTravel: (pointIds: string[], travel: Travel | null, tekst: string | null) =>
+      zapisz(["travel", pointIds, travel], (d) => ({ ...d, points: d.points.map((p) => (pointIds.includes(p.id) ? { ...p, travel } : p)) }), () => setTravel(id, pointIds, travel), tekst),
 
     saveBooking: (input: BookingInput, tekst: string | null) =>
       zapisz(["booking", input], (d) => applyBooking(d, input), () => saveBooking(id, input), tekst),

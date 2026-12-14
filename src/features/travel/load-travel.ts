@@ -35,6 +35,7 @@ import {
   type TripPayment,
   type TripPoint,
 } from "./model";
+import { savedRouteSchema, type Travel } from "./routes";
 
 type Baza = SupabaseClient<Database>;
 type Wiersz<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
@@ -91,6 +92,8 @@ const toPoint = (p: Wiersz<"trip_points">): TripPoint => ({
   kind: p.kind as TripPoint["kind"],
   atStay: p.at_stay,
   createdAt: p.created_at,
+  travel: p.travel as Travel | null,
+  route: savedRouteSchema.safeParse(p.route).data ?? null,
 });
 const toBooking = (b: Wiersz<"trip_bookings">): TripBooking => ({
   id: b.id,
@@ -120,6 +123,9 @@ const toPayment = (m: Wiersz<"money_transactions">, zywaRezerwacja: boolean): Tr
   description: m.description,
   createdAt: m.created_at,
 });
+
+// Linie tras są ciężkie i potrzebuje ich tylko strona wyjazdu (loadSnapshot)
+const bezTrasy = (p: Wiersz<"trip_points">) => ({ ...p, route: null });
 
 type Wiersze = { trip: Wiersz<"trips">; points: Wiersz<"trip_points">[]; bookings: Wiersz<"trip_bookings">[]; items: Wiersz<"trip_items">[]; payments: Wiersz<"money_transactions">[] };
 const zywe = <T extends { deleted_at: string | null }>(w: T[]) => w.filter((x) => x.deleted_at === null);
@@ -166,7 +172,7 @@ async function loadTrips(supabase: Baza, userId: string, ids: string[] | null): 
   ]);
   const jego = <T extends { trip_id: string | null }>(w: T[], id: string) => w.filter((x) => x.trip_id === id);
   return wyjazdy.map((trip) =>
-    toData({ trip, points: jego(punkty, trip.id), bookings: jego(rezerwacje, trip.id), items: jego(rzeczy, trip.id), payments: jego(platnosci, trip.id) }),
+    toData({ trip, points: jego(punkty, trip.id).map(bezTrasy), bookings: jego(rezerwacje, trip.id), items: jego(rzeczy, trip.id), payments: jego(platnosci, trip.id) }),
   );
 }
 

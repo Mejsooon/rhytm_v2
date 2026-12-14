@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button";
 import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { BaseMap, MapMarker, useMapSize, type MapBounds, type MapLine } from "./base-map";
+import { BaseMap, MapMarker, useMapSize, useMapView, type MapBounds, type MapLine } from "./base-map";
 import { kwota, type SplitTrips } from "./list-model";
-import { boundsOf, fitView, flightArc, project } from "./map-math";
+import { boundsOf, flightArc, project } from "./map-math";
 import { HOME, whenText, type City, type LatLon, type TripSummary } from "./model";
 import { TILE } from "./trips-table";
 
@@ -63,11 +63,13 @@ export function TravelMap({ split, today, selected, onPick, onAdd }: { split: Sp
           look="overview"
           bounds={granice}
           padding={0}
+          interactive
+          pageScroll
           lines={linie}
           label="Mapa wyjazdów: klik w znacznik wybiera wyjazd w tabeli"
           className={cn("h-[480px] w-[520px] flex-none rounded-bl-[11px] border-r border-black/[.07]", all.length ? "min-[1600px]:w-auto min-[1600px]:flex-1" : "min-[1600px]:w-1/2")}
         >
-          <Znaczniki items={naMapie} starty={starty} bounds={granice} today={today} selected={selected} onPick={onPick} />
+          <Znaczniki items={naMapie} starty={starty} today={today} selected={selected} onPick={onPick} />
         </BaseMap>
 
         {all.length > 0 ? (
@@ -150,21 +152,19 @@ const OPIS_MAKS = 200;
 function Znaczniki({
   items,
   starty,
-  bounds,
   today,
   selected,
   onPick,
 }: {
   items: { t: TripSummary; at: LatLon }[];
   starty: City[];
-  bounds: MapBounds;
   today: string;
   selected: string | null;
   onPick: (t: TripSummary) => void;
 }) {
   const size = useMapSize();
-  // Strony liczymy dla docelowego kadru, żeby opisy nie skakały w trakcie przesuwania
-  const cel = fitView(bounds, size, 0);
+  const cel = useMapView();
+  if (!cel) return null;
   const miasta = starty.map((s) => (
     <MapMarker key={s.code} at={s}>
       <span className="pointer-events-none relative z-2 size-2.5 rounded-[2px] bg-[#18181b] shadow-[0_0_0_2px_#fff]">

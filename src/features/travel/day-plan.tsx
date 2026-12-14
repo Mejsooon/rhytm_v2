@@ -1,23 +1,26 @@
 "use client";
 
 // Plan dni wyjazdu (CMTrip, panel 03): oś z dniami, wiersze punktów i lotów oraz dodawanie punktu w dniu.
-import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 import Link from "next/link";
-import { Bed, Calendar, Landmark, Pencil, Plane, Plus, TrainFront, Utensils, X, type LucideIcon } from "lucide-react";
+import { Bed, Calendar, CarFront, ChevronDown, Footprints, Landmark, Pencil, Plane, Plus, Route, TrainFront, Utensils, X, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { parseAmount } from "@/features/money/model";
 import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
 import { FERR } from "@/features/sport/sport-dialog";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { calendarCount, DAY_COLORS, dayPoints, dayRoute, dayText, kmText, parseTime, placeKey, pointNumbers, timeText, tripBudget, tripDays, tripZl, type PlanRow, type PointKind, type TripPage } from "./model";
+import { calendarCount, DAY_COLORS, dayPoints, dayRoute, dayText, kmText, legText, parseTime, placeKey, pointNumbers, timeText, tripBudget, tripDays, tripZl, TRAVEL_NAME, type PlanRow, type PointKind, type RouteLeg, type TripPage } from "./model";
+import { TRAVELS, type Travel } from "./routes";
 import { useRowFocus } from "./use-row-focus";
 import type { useTripSave } from "./use-trip-save";
 
 export const KIND_ICON: Record<PointKind, LucideIcon> = { air: Plane, bed: Bed, see: Landmark, food: Utensils, transit: TrainFront };
+const TRAVEL_ICON: Record<Travel, LucideIcon> = { walk: Footprints, car: CarFront, straight: Route };
 export const SUFIKS = "pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-[#71717a] not-italic";
 export const dayColor = (day: number) => DAY_COLORS[(day - 1) % DAY_COLORS.length];
 
@@ -146,7 +149,7 @@ export function DayPlan({
           const wiersze = dayPoints(data, day, timezone);
           const numery = pointNumbers(data, day);
           const suma = wiersze.reduce((a, r) => a + (r.point?.cost ?? 0), 0);
-          const { km } = dayRoute(data, day);
+          const { km, legs } = dayRoute(data, day);
           const otwarte = adding?.day === day;
           return (
             <div key={day} role="group" aria-label={`Dzień ${day}, ${dayText(date)}`} className="relative pr-6 pb-1.5 pl-[60px]" style={{ "--c": dayColor(day) } as CSSProperties}>
@@ -177,9 +180,11 @@ export function DayPlan({
                 const zaznaczony = klucz !== null && klucz === selected;
                 const wKalendarzu = lot ? lot.inCalendar && trip.inCalendar : p!.inCalendar;
                 const opisKal = lot ? (wKalendarzu ? "W Kalendarzu z rezerwacji lotu" : "Lot poza Kalendarzem") : `${wKalendarzu ? "W Kalendarzu: " : "Dodaj do Kalendarza: "}${r.title}`;
+                const odcinek = p && legs.find((l) => l.pointId === p.id);
                 return (
+                  <Fragment key={r.key}>
+                  {odcinek && <Leg leg={odcinek} title={r.title} wide={clock === "12"} onTravel={(travel) => void save.setTravel([p.id], travel, `${TRAVEL_NAME[travel]} do: ${r.title}`)} />}
                   <div
-                    key={r.key}
                     // Klik w dowolne miejsce wiersza zaznacza punkt; z klawiatury robi to przycisk z nazwą
                     onClick={klucz === null ? undefined : () => onSelect(klucz, day)}
                     onMouseEnter={klucz === null ? undefined : () => onHover(klucz)}
@@ -281,6 +286,7 @@ export function DayPlan({
                       </button>
                     )}
                   </div>
+                  </Fragment>
                 );
               })}
 
@@ -318,6 +324,35 @@ export function DayPlan({
         </Link>
       </p>
     </section>
+  );
+}
+
+// Odcinek do punktu: jak, ile minut i kilometrów; klik zmienia sposób
+function Leg({ leg, title, wide, onTravel }: { leg: RouteLeg; title: string; wide: boolean; onTravel: (t: Travel) => void }) {
+  const Ikona = TRAVEL_ICON[leg.travel];
+  return (
+    <div className={cn("flex h-6 items-center", wide ? "pl-[81px]" : "pl-[59px]")}>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={`Dojazd do: ${title}. ${legText(leg)}. Zmień sposób`}
+          className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[4px] border-0 bg-transparent px-1.5 font-mono text-[11px] text-[#71717a] outline-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:shadow-focus"
+        >
+          <Ikona aria-hidden="true" className="size-3 flex-none" />
+          {legText(leg)}
+          <ChevronDown aria-hidden="true" className="size-3 flex-none" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-auto">
+          <DropdownMenuRadioGroup value={leg.travel} onValueChange={(v) => onTravel(v as Travel)}>
+            {TRAVELS.map((t) => (
+              <DropdownMenuRadioItem key={t} value={t}>
+                {TRAVEL_NAME[t]}
+                {t === "straight" && <span className="text-[#71717a]">pociąg, metro, prom</span>}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 

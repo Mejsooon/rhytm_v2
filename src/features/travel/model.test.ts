@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { cityCode } from "./airports";
 import {
-  awayTimezone, blockEnd, bookingMoney, bookingsOutside, calendarCount, dayPoints, dayRoute, emptyDays, flightLegs, hasMap, kmText, lostPoints, mapMarks, nearestTrip, nextPayments, parseDay, parseTime, placeKey, pointNumbers, rangeLong,
+  awayTimezone, blockEnd, bookingMoney, bookingsOutside, calendarCount, dayPoints, dayRoute, emptyDays, flightLegs, hasMap, kmText, legText, lostPoints, mapMarks, missingRoutes, nearestTrip, nextPayments, parseDay, parseTime, placeKey, pointNumbers, rangeLong,
   rangeText, skipPreview, todayTrip, tripBudget, tripCard, tripEvents, tripHome, tripMode, tripSkips, tripSummary, tzShift, whenText, type PayForm, type TripBooking, type TripData, type TripPayment,
 } from "./model";
 import { itemNote, TEMPLATES, templateItems } from "./packing";
@@ -198,11 +198,29 @@ describe("plan dni i mapa", () => {
   it("trasa zaczyna się przy noclegu od dnia 2 i pomija punkty bez miejsca", () => {
     const d = lizbona();
     expect(dayRoute(d, 1).legs[0].from).toEqual({ lat: 38.7742, lon: -9.1342 });
-    expect(dayRoute(d, 2).legs.map((l) => [l.from === d.trip.stayAt, l.walk])).toEqual([[true, false], [false, true], [false, false]]);
+    expect(dayRoute(d, 2).legs.map((l) => [l.from === d.trip.stayAt, l.travel])).toEqual([[true, "car"], [false, "walk"], [false, "car"]]);
     const km = dayRoute(d, 2).km;
     d.points.push({ ...d.points[4], id: "x", at: null, startMin: h("21:00"), endMin: null });
     expect(dayRoute(d, 2).km).toBe(km);
     expect(dayRoute(d, 4)).toEqual({ legs: [], km: 0 });
+  });
+
+  it("wybrany sposób i pobrana trasa liczą się, dopóki nie zmieni się miejsce ani sposób", () => {
+    const d = lizbona();
+    const przed = dayRoute(d, 2).legs[1];
+    const p = d.points.find((x) => x.id === przed.pointId)!;
+    // „_p~iF~ps|U_ulLnnqC” to przykład z opisu formatu: (38.5, -120.2), (40.7, -120.95)
+    p.route = { key: przed.key, km: 0.4, min: 5, line: "_p~iF~ps|U_ulLnnqC" };
+    const leg = dayRoute(d, 2).legs[1];
+    expect(leg).toMatchObject({ travel: "walk", km: 0.4, min: 5, line: [[-120.2, 38.5], [-120.95, 40.7]] });
+    expect(legText(leg).replace(/\s/g, " ")).toBe("Pieszo 5 min · 0,4 km");
+    expect(missingRoutes(d)).not.toContainEqual(expect.objectContaining({ pointId: p.id }));
+    p.travel = "car";
+    expect(dayRoute(d, 2).legs[1]).toMatchObject({ travel: "car", min: null, line: null });
+    expect(missingRoutes(d)).toContainEqual(expect.objectContaining({ pointId: p.id }));
+    // Linii prostej nie ma po co pobierać
+    p.travel = "straight";
+    expect(missingRoutes(d)).not.toContainEqual(expect.objectContaining({ pointId: p.id }));
   });
 
   it("punkt bez adresu stoi przy noclegu, a bez noclegu nie ma go na mapie", () => {

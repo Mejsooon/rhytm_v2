@@ -21,6 +21,7 @@ import { bookingName, dayText, daysTo, emptyDays, flightLegs, nights, rangeLong,
 import { itemNote, TEMPLATES } from "./packing";
 import { PointDialog } from "./point-dialog";
 import { RouteMap } from "./route-map";
+import { useRoutes } from "./use-routes";
 import { TripSide } from "./trip-side";
 import { useTripSave } from "./use-trip-save";
 
@@ -141,7 +142,8 @@ function odczyt(page: TripPage): ReadoutCardItem[] {
 
 export function TripView({ page: zSerwera, entry = null }: { page: TripPage; entry?: TripEntry | null }) {
   const save = useTripSave(zSerwera);
-  const page: TripPage = { ...zSerwera, data: save.data };
+  const data = useRoutes(zSerwera.data, save.data);
+  const page: TripPage = { ...zSerwera, data };
   const { trip, points, bookings, items } = page.data;
 
   const [okno, setOkno] = useState<Okno>(null);
@@ -303,6 +305,7 @@ export function TripView({ page: zSerwera, entry = null }: { page: TripPage; ent
               }}
               onSelect={(k) => zaznacz(k)}
               onHover={setNajechany}
+              onTravel={(ids, travel, opis) => void save.setTravel(ids, travel, opis)}
             />
             <DayPlan
               page={page}

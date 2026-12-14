@@ -12,10 +12,11 @@ import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import type { Database, Json } from "@/types/database";
 import { cityCode, isKnownCity, nameKey } from "./airports";
-import { findAddress, findCity, searchPlaces, type FoundCity, type Place } from "./geo";
+import { findAddress, findCity, findRoute, searchPlaces, type FoundCity, type Place } from "./geo";
 import { loadSnapshot, loadTripProfile } from "./load-travel";
-import { bookingMoney, bookingName, HOME, nextPayments, nights, otherExpenses, tripHome, type LatLon, type TripData, type TripPayment } from "./model";
+import { bookingMoney, bookingName, dayRoute, HOME, nextPayments, nights, otherExpenses, samePlace, tripHome, type LatLon, type TripData, type TripPayment } from "./model";
 import { templateItems } from "./packing";
+import type { SavedRoute, Travel } from "./routes";
 import {
   bookingProblem,
   bookingSchema,
@@ -28,6 +29,7 @@ import {
   nearSchema,
   newTripSchema,
   pointSchema,
+  travelSchema,
   querySchema,
   refundSchema,
   skipKeySchema,
@@ -337,8 +339,10 @@ export async function savePoint(tripId: string, input: PointInput): Promise<Trip
       at_stay: p.atStay,
     };
     const tabela = supabase.from("trip_points");
-    return stan.points.some((x) => x.id === p.id)
-      ? sprawdz(tabela.update(kolumny).eq("id", p.id).eq("trip_id", tripId).select("id"), BRAK_PUNKTU)
+    const stary = stan.points.find((x) => x.id === p.id);
+    // Wybrany dojazd dotyczył starego miejsca
+    return stary
+      ? sprawdz(tabela.update({ ...kolumny, ...(!samePlace(stary, p) && { travel: null }) }).eq("id", p.id).eq("trip_id", tripId).select("id"), BRAK_PUNKTU)
       : sprawdz(tabela.insert({ ...kolumny, id: p.id, trip_id: tripId }).select("id"), BRAK_PUNKTU);
   });
 }
@@ -365,6 +369,13 @@ export async function setPointCalendar(tripId: string, pointId: string, on: bool
     if (on && stan.points.some((p) => p.id === dane && p.startMin === null)) return { ok: false, message: "Dodaj godzinę startu, żeby punkt trafił do Kalendarza." };
     return sprawdz(supabase.from("trip_points").update({ in_calendar: on === true }).eq("id", dane).eq("trip_id", tripId).is("deleted_at", null).select("id"), BRAK_PUNKTU);
   });
+}
+
+// Jak dojechać do punktów; null = domyślnie. Trasa pobierze się potem (loadRoute).
+export async function setTravel(tripId: string, pointIds: string[], travel: Travel | null): Promise<TripResult> {
+  return zmien(tripId, travelSchema, { pointIds, travel }, ({ supabase, dane }) =>
+    sprawdz(supabase.from("trip_points").update({ travel: dane.travel }).in("id", dane.pointIds).eq("trip_id", tripId).is("deleted_at", null).select("id"), BRAK_PUNKTU),
+  );
 }
 
 // ---------- Rezerwacje i pieniądze ----------
@@ -542,13 +553,14 @@ export async function markPackingSeen(tripId: string): Promise<TripResult> {
 // Publiczne serwery map odcinają za zbyt częste pytania cały nasz serwer, więc jedno konto ma limit.
 // shortcut: licznik w pamięci jednego procesu, na Vercel każda instancja liczy osobno; wspólny (tabela albo Redis), gdy limit zacznie przeszkadzać mapom
 const NA_MINUTE = 30;
+const TRAS_NA_MINUTE = 60;
 const pytania = new Map<string, number[]>();
-function zaCzesto(userId: string): boolean {
+function zaCzesto(userId: string, limit = NA_MINUTE): boolean {
   const minuteTemu = Date.now() - 60_000;
   // Konta bez pytań z ostatniej minuty znikają, żeby lista nie rosła
   for (const [id, czasy] of pytania) if (czasy[czasy.length - 1] <= minuteTemu) pytania.delete(id);
   const moje = (pytania.get(userId) ?? []).filter((t) => t > minuteTemu);
-  if (moje.length >= NA_MINUTE) return true;
+  if (moje.length >= limit) return true;
   pytania.set(userId, [...moje, Date.now()]);
   return false;
 }
@@ -566,4 +578,24 @@ export async function lookupCity(q: string): Promise<FoundCity | null> {
   const { userId } = await zaloguj();
   const pytanie = querySchema.safeParse(q);
   return pytanie.success && !zaCzesto(userId) ? ((await findCity(pytanie.data)) ?? null) : null;
+}
+
+// Trasa do punktu od poprzedniego miejsca dnia. Położenia bierze z bazy, nie od klienta, i zapisuje wynik przy punkcie.
+// null = nie ma po czym jechać, serwer tras nie odpowiada albo pytań jest za dużo.
+export async function loadRoute(tripId: string, pointId: string): Promise<SavedRoute | null> {
+  const { supabase, userId } = await zaloguj();
+  if (!idSchema.safeParse(tripId).success || !idSchema.safeParse(pointId).success) return null;
+  const dane = (await loadSnapshot(supabase, tripId))?.data;
+  const p = dane?.points.find((x) => x.id === pointId);
+  const odcinek = dane && p && dayRoute(dane, p.day).legs.find((l) => l.pointId === pointId);
+  if (!odcinek || odcinek.travel === "straight") return null;
+  if (odcinek.line) return p.route ?? null;
+  // Osobny licznik, żeby trasy nie zabierały miejsca wyszukiwarce
+  if (zaCzesto(`trasy:${userId}`, TRAS_NA_MINUTE)) return null;
+  const trasa = await findRoute(odcinek.travel, odcinek.from, odcinek.to);
+  if (!trasa) return null;
+  const wynik = { key: odcinek.key, ...trasa };
+  // Nieudany zapis nie szkodzi: trasa i tak jest na ekranie, a następnym razem pobierze się znowu
+  await supabase.from("trip_points").update({ route: wynik }).eq("id", pointId).eq("trip_id", tripId);
+  return wynik;
 }

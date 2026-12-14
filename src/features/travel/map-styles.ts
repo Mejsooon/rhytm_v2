@@ -21,6 +21,14 @@ export const MAP_STYLES: Record<"outline" | "streets", StyleSpecification> = {
     { id: "lad", type: "background", paint: { "background-color": "#f4f4f2" } },
     { id: "woda", type: "fill", ...osm, "source-layer": "water", paint: { "fill-color": "#dbe4f0", "fill-antialias": false } },
     { id: "brzeg", type: "line", ...osm, "source-layer": "water", paint: { "line-color": "#c3cad3", "line-width": 1 } },
+    // Z daleka czysty kontur jak w makiecie; po przybliżeniu granice, drogi i nazwy
+    { id: "granice", type: "line", ...osm, "source-layer": "boundary", minzoom: 4.5, filter: ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]], paint: { "line-color": "#c3cad3", "line-dasharray": [3, 2], "line-width": 1 } },
+    { id: "drogi", type: "line", ...osm, "source-layer": "transportation", minzoom: 6, filter: klasa("motorway", "trunk", "primary"), layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#dcd7cc", "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.6, 12, 3] } },
+    { id: "ulice", type: "line", ...osm, "source-layer": "transportation", minzoom: 11, filter: klasa("secondary", "tertiary", "minor"), layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#dcd7cc", "line-width": grubosc(0.8, 12) } },
+    {
+      id: "nazwy-miejsc", type: "symbol", ...osm, "source-layer": "place", minzoom: 5, filter: ["any", klasa("city"), ["all", [">=", ["zoom"], 8], klasa("town")], ["all", [">=", ["zoom"], 11], klasa("village", "suburb")]],
+      layout: { "text-field": nazwa, "text-font": czcionka, "text-size": ["match", ["get", "class"], "city", 12.5, 11], "text-max-width": 8, "symbol-sort-key": ["coalesce", ["get", "rank"], 99] }, paint: napis,
+    },
   ]),
   streets: styl([
     { id: "lad", type: "background", paint: { "background-color": "#ebe8e1" } },

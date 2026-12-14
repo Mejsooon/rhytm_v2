@@ -95,6 +95,15 @@ Funkcje (wszystkie `security invoker`, `search_path = ''`):
 
 **Znaczek „=”** (Dziś, Sport, Nawyki, Pieniądze): szary, dwie kreski; gdy różnica zaokrągla się do zera w jednostce wyniku, a dla snu jest mniejsza niż 5 min. Bez poprzedniego okresu znaczka nie ma.
 
+## Zmiana po użyciu (15.12): mapa i trasy
+
+Mejson: mapy nie da się przybliżyć ani przesunąć, nie widać dróg, a trasa jest prostą linią. Zastępuje r. 23 i 26:
+
+- **Mapa trasy:** ulice i nazwy, przeciąganie, + i −, „Pokaż całość”, kółko z Ctrl (samo kółko przewija stronę). Mapa wyjazdów też się przesuwa i przybliża; z daleka ma czysty kontur, po przybliżeniu drogi i nazwy.
+- **Odcinek** prowadzi po drogach: pieszo albo samochodem, z czasem i kilometrami. Domyślnie do 2 km w linii prostej pieszo, dalej samochodem. Trzeci sposób to linia prosta (pociąg, metro, prom), bo transportu publicznego serwer tras nie zna. Wybór jest przy każdym odcinku w planie, a dla dnia albo całego wyjazdu na mapie.
+- **Zmiana miejsca punktu** kasuje wybrany sposób dojazdu. Trasa zapisuje się przy punkcie z kluczem (skąd, dokąd, jak), więc nieaktualna sama odpada.
+- **Serwer tras:** OSRM na `routing.openstreetmap.de` (FOSSGIS), darmowy, bez klucza, najwyżej jedno pytanie na sekundę. Dostaje same współrzędne. Gdy nie odpowiada, zostaje przerywana linia prosta.
+
 ## Szablony pakowania
 
 Trzy stałe szablony; liczby z listy wyjazdów są wiążące: Miasto · zima 9 rzeczy w 3 grupach, Góry 12 w 4 grupach, Plaża 10 w 3 grupach. Zmiana szablonu w edycji usuwa nieodhaczone rzeczy starego szablonu i dokłada nowe; własne i odhaczone zostają. Dopisek przy adapterze: „niepotrzebny”, gdy kraj ma gniazdka typu C/E/F jak Polska.
