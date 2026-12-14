@@ -12,15 +12,10 @@ import {
   FormDialog,
   KpiStrip,
   MENU_ITEM,
-  MENU_ITEM_DANGER,
   MENU_SEPARATOR,
   TextField,
   type IsoDate,
 } from "@/components/controls";
-import { SCHOWEK_MS } from "@/features/vault/clipboard-timeout";
-import { isSecretValue } from "@/features/vault/crypto";
-import { VaultResetDialog } from "@/features/vault/vault-reset-dialog";
-import { useVault } from "@/features/vault/vault-provider";
 import { cn } from "@/lib/utils";
 
 import {
@@ -84,11 +79,11 @@ const POZYCJA = cn(MENU_ITEM, "disabled:cursor-not-allowed disabled:opacity-[.64
 function zrobioneOpcje(
   settings: TableSettings,
   fields: PageField[],
-  templateKey: TemplateKey | "passwords" | null,
+  templateKey: TemplateKey | null,
 ): { fieldId: string; optionId: string } | null {
   const karta = settings.pinned_cards.find((c) => c.aggregation === "nearest_date");
   if (karta?.done_option_id !== undefined) return { fieldId: karta.field_id, optionId: karta.done_option_id };
-  const szablon = templateKey && templateKey !== "passwords" ? TEMPLATES[templateKey] : null;
+  const szablon = templateKey ? TEMPLATES[templateKey] : null;
   if (!szablon?.doneOption) return null;
   const pole = szablon.fields.find((f) => f.key === szablon.doneOption?.field);
   const etykieta = pole?.config?.options?.find((o) => o.key === szablon.doneOption?.option)?.label;
@@ -103,14 +98,10 @@ function zrobioneOpcje(
 // puste stany, podsumowania kolumn) i stopką ramki („Nowy wiersz” i „11 książek · …”) oraz pasek akcji zaznaczonych.
 // Karta tablicy otwiera arkusz wiersza.
 // Działa tylko na danych bloku — bez tytułu strony.
-// `module="passwords"` (moduł Hasła, S2Passwords.dc.html): stałe kolumny (menu kolumny zablokowane, bez „+”
-// dodającego kolumnę), kolumna „Akcje” z oczkiem i „Kopiuj hasło”, a przy zamkniętym sejfie cała tabela
-// jest tylko do odczytu (bez „Nowy wiersz”, kosza i arkusza). Tekst jawny żyje tylko w komórkach i arkuszu.
 // Filtry, sort, grupowanie, układ i ukryte pola należą do bieżącego widoku (store.view / store.patchView).
 export function PageTable({
   block,
   today,
-  module,
   templateKey = null,
   newRowRef,
   title,
@@ -120,9 +111,8 @@ export function PageTable({
 }: {
   block: LoadedBlock;
   today: IsoDate;
-  module?: "passwords";
-  // Szablon strony bloku (strona Haseł: "passwords"); tabela bez zapisanych widoków dostaje te z szablonu
-  templateKey?: TemplateKey | "passwords" | null;
+  // Szablon strony bloku; tabela bez zapisanych widoków dostaje te z szablonu
+  templateKey?: TemplateKey | null;
   // Przycisk główny w nagłówku strony („Dodaj książkę”): tabela wpisuje tu funkcję dodającą wiersz jak „Nowy wiersz”
   newRowRef?: React.RefObject<(() => void) | null>;
   // Tytuł strony: nazwa pobieranego pliku CSV i tabeli w oknie importu (bez niego: nazwa tabeli)
@@ -133,14 +123,11 @@ export function PageTable({
   // „Eksport CSV” w pasku zaznaczonych (id zaznaczonych wierszy); bez niego pozycja jest wyłączona
   onExportRowsCsv?: (ids: string[]) => void;
 }) {
-  const vault = useVault();
-  // Zapis Sekretu odrzucony przez inną generację sejfu blokuje sejf
-  const store = useTableStore(block, vault.onStaleGeneration, templateKey);
+  const store = useTableStore(block, templateKey);
   const { fields, rows, settings, editing } = store;
   const router = useRouter();
   // Okno importu CSV montujemy dopiero po otwarciu (każde zaczyna od kroku „Plik”)
   const [importCsvOtwarty, setImportCsvOtwarty] = React.useState(false);
-  const modul = module === "passwords";
   const nazwaTabeli = title ?? store.tableName;
 
   // Eksport CSV: plik „<tytuł strony>.csv” (całość) albo „<tytuł strony> — zaznaczone.csv” (podane id wierszy);
@@ -160,38 +147,12 @@ export function PageTable({
     URL.revokeObjectURL(adres);
     toast(`Wyeksportowano ${rowsLabel(doEksportu.length)} do ${link.download}`);
   };
-  const importujCsv = onImportCsv ?? (modul ? undefined : () => setImportCsvOtwarty(true));
+  const importujCsv = onImportCsv ?? (() => setImportCsvOtwarty(true));
   const eksportujCsv = onExportCsv ?? (() => pobierzCsv(null));
   const eksportujZaznaczone = onExportRowsCsv ?? ((ids: string[]) => pobierzCsv(ids));
-  const odblokowany = vault.status === "odblokowany";
-  // Moduł przy zamkniętym sejfie: nic się nie edytuje
-  const tylkoOdczyt = modul && !odblokowany;
 
   // Kafelki nad tabelą (NWTable KPIS) i okno celu rocznego Książek (klik w pierwszy kafelek)
-  // Hasła: kondycja z odszyfrowanego pola „Hasło”, tylko przy otwartym sejfie. Wynik pamiętamy razem z wierszami,
-  // z których powstał; po blokadzie albo zmianie wierszy stary wynik się nie liczy.
-  const [hasla, setHasla] = React.useState<{ dla: PageRow[]; plain: (string | null)[] } | null>(null);
-  const decrypt = vault.decrypt;
-  // Id pola „Hasło” (pola są sortowane przy każdym renderze, więc efekt zależy od id, nie od listy)
-  const poleHasla = (fields.find((f) => f.type === "secret" && f.name === "Hasło") ?? fields.find((f) => f.type === "secret"))?.id;
-  React.useEffect(() => {
-    if (!modul || !odblokowany) return;
-    const zywe = rows.filter((r) => r.deletedAt === null);
-    let anulowane = false;
-    void Promise.all(
-      zywe.map((r) => {
-        const v = poleHasla ? r.values[poleHasla] : null;
-        return isSecretValue(v) ? decrypt(v).catch(() => null) : Promise.resolve(null);
-      }),
-    ).then((plain) => {
-      if (!anulowane) setHasla({ dla: rows, plain });
-    });
-    return () => {
-      anulowane = true;
-    };
-  }, [modul, odblokowany, poleHasla, rows, decrypt]);
-  const plain = modul && odblokowany && hasla?.dla === rows ? hasla.plain : undefined;
-  const kafelki = moduleKpis(modul ? "passwords" : templateKey, fields, rows, today, { yearGoal: settings.year_goal, plain });
+  const kafelki = moduleKpis(templateKey, fields, rows, today, { yearGoal: settings.year_goal });
   const [cel, setCel] = React.useState<{ tekst: string; blad: string | null } | null>(null);
   const zapiszCel = async () => {
     if (!cel) return;
@@ -204,45 +165,8 @@ export function PageTable({
     await store.setYearGoal(n);
   };
 
-  // Wiersze z odsłoniętymi sekretami (oczko); same id, bez tekstu. Blokada sejfu chowa wszystko.
-  const [odsloniete, setOdsloniete] = React.useState<string[]>([]);
-  const [poprzedniStatus, setPoprzedniStatus] = React.useState(vault.status);
-  if (poprzedniStatus !== vault.status) {
-    setPoprzedniStatus(vault.status);
-    setOdsloniete([]);
-    // Odszyfrowane hasła kafelków też nie zostają w pamięci po blokadzie
-    setHasla(null);
-  }
-  // Status widziany po await (po blokadzie nic nie trafia do schowka)
-  const statusRef = React.useRef(vault.status);
-  React.useEffect(() => {
-    statusRef.current = vault.status;
-  }, [vault.status]);
-  // Zaplanowane czyszczenie schowka (bez skopiowanego tekstu): licznik 30 s i funkcja „wyczyść teraz”
-  const schowekRef = React.useRef<{ timer: ReturnType<typeof setTimeout>; wyczysc: () => void } | null>(null);
-  // Blokada sejfu przed upływem 30 s: czyścimy od razu (albo przy powrocie fokusu)
-  React.useEffect(() => {
-    if (!odblokowany) schowekRef.current?.wyczysc();
-  }, [odblokowany]);
-  // Odmontowanie tabeli z zaplanowanym czyszczeniem: tak samo (kopiowanie kończące się po odmontowaniu
-  // widzi `zamontowana` i czyści od razu)
-  const zamontowana = React.useRef(true);
-  React.useEffect(() => {
-    const plan = schowekRef;
-    zamontowana.current = true;
-    return () => {
-      zamontowana.current = false;
-      plan.current?.wyczysc();
-    };
-  }, []);
-
   // Edycja w arkuszu (karta tablicy); w tabeli komórki edytują się wprost
   const [wArkuszu, setWArkuszu] = React.useState(false);
-  // Moduł: zamknięty sejf kończy edycję w arkuszu (po odblokowaniu arkusz nie wraca sam ze starym szkicem)
-  if (tylkoOdczyt && (wArkuszu || editing !== null)) {
-    setWArkuszu(false);
-    if (editing !== null) store.cancelEdit();
-  }
   // „Nowy wiersz” czeka na serwer (przycisk wyłączony); id nowego wiersza dostaje kursor w komórce tytułu
   const [dodawanie, setDodawanie] = React.useState(false);
   const [nowyId, setNowyId] = React.useState<string | null>(null);
@@ -267,8 +191,6 @@ export function PageTable({
   const [przeciaganie, setPrzeciaganie] = React.useState<{ id: string; szer: number } | null>(null);
   const start = React.useRef<{ pointerId: number; x: number; szer: number; aktualna: number } | null>(null);
 
-  // Okno resetu sejfu z menu „⋯” modułu Hasła
-  const [resetSejfu, setResetSejfu] = React.useState(false);
   // „Nowa kolumna” z menu „⋯” otwiera okno pola przy „+” w nagłówku
   const otworzNowePole = React.useRef<(() => void) | null>(null);
 
@@ -311,10 +233,10 @@ export function PageTable({
   // nowe biorą z szablonu po nazwie kolumny i opcji
   const zrobione = zrobioneOpcje(settings, fields, templateKey);
 
-  // Zaznaczone wiersze (id). Zmiana widoku, filtrów albo szukanej frazy czyści zaznaczenie, zamknięty sejf też.
+  // Zaznaczone wiersze (id). Zmiana widoku, filtrów albo szukanej frazy czyści zaznaczenie.
   const [zaznaczone, setZaznaczone] = React.useState<string[]>([]);
   // Przełączenie na Tablicę też czyści zaznaczenie (tablica nie ma zaznaczania ani paska akcji)
-  const kluczZaznaczenia = JSON.stringify([settings.active_view_id, filtry, store.query, tylkoOdczyt, widok.layout]);
+  const kluczZaznaczenia = JSON.stringify([settings.active_view_id, filtry, store.query, widok.layout]);
   const [poprzedniKluczZaznaczenia, setPoprzedniKluczZaznaczenia] = React.useState(kluczZaznaczenia);
   if (poprzedniKluczZaznaczenia !== kluczZaznaczenia) {
     setPoprzedniKluczZaznaczenia(kluczZaznaczenia);
@@ -345,7 +267,7 @@ export function PageTable({
   const poleGrupyTablicy = fields.find(
     (f) => f.id === widok.group_by && (f.type === "select" || f.type === "status"),
   );
-  const szablonTablicy = templateKey !== null && templateKey !== "passwords" ? TEMPLATES[templateKey] : null;
+  const szablonTablicy = templateKey !== null ? TEMPLATES[templateKey] : null;
   const polaSzablonuTablicy = szablonTablicy?.fields.find((f) => f.key === szablonTablicy.board);
   const poleTablicy =
     poleGrupyTablicy ??
@@ -386,15 +308,9 @@ export function PageTable({
       return !ukryteGr.has(f.id) && f.id !== grupowanePo && p !== undefined && p.kind !== "none" && p.kind !== "count";
     });
     const tytul = fields.find((f) => f.isTitle);
-    // Hasła (S2Passwords gsum): „2 z notatkami” — liczy tylko, czy Notatka jest wypełniona (szyfrogram albo null),
-    // treści sekretu nie czyta
-    const notatka = templateKey === "passwords" ? fields.find((f) => f.name === "Notatka" && f.type === "secret") : undefined;
     for (const g of grupyPodsumowan) {
       let tekst = "";
-      if (notatka) {
-        const n = g.rows.filter((r) => r.values[notatka.id] !== null && r.values[notatka.id] !== undefined).length;
-        tekst = n === 0 ? "" : `${n} ${n === 1 ? "z notatką" : "z notatkami"}`;
-      } else if (sz && poleSzablonu) {
+      if (sz && poleSzablonu) {
         if (sz.kind === "avg") {
           const oceny = g.rows
             .map((r) => normalizeValue(poleSzablonu, r.values[poleSzablonu.id]))
@@ -432,12 +348,7 @@ export function PageTable({
   // Stopka pod tabelą (S2Table foot): „11 książek · 2 w trakcie” — rzeczownik szablonu i opis szablonu;
   // bez szablonu pierwsze podsumowanie kolumny (bez samej liczby wierszy, którą już mówi rzeczownik), bez „Σ”
   const tekstStopki = React.useMemo(() => {
-    const rzeczownik: [string, string, string] =
-      templateKey === "passwords"
-        ? ["hasło", "hasła", "haseł"]
-        : templateKey
-          ? TEMPLATES[templateKey].noun
-          : ["wiersz", "wiersze", "wierszy"];
+    const rzeczownik: [string, string, string] = templateKey ? TEMPLATES[templateKey].noun : ["wiersz", "wiersze", "wierszy"];
     const forma = rowsForm(widoczneWiersze.length);
     const sz = podsumowaniaSzablonu.footer;
     const poleSzablonu = sz ? fields.find((f) => f.id === sz.field_id) : undefined;
@@ -453,9 +364,6 @@ export function PageTable({
           ? summarize(poleOgolne, widoczneWiersze, settings.column_summaries[poleOgolne.id], today, fields)
           : "";
     const bezSigmy = suma.replace(/^Σ /, "");
-    // Hasła (S2Passwords foot): stały dopisek zamiast podsumowania
-    if (templateKey === "passwords")
-      return `${widoczneWiersze.length} ${rzeczownik[forma === "one" ? 0 : forma === "few" ? 1 : 2]} · sekrety nie są przeszukiwane`;
     return `${widoczneWiersze.length} ${rzeczownik[forma === "one" ? 0 : forma === "few" ? 1 : 2]}${
       bezSigmy !== "" && bezSigmy !== "—" ? ` · ${bezSigmy}` : ""
     }`;
@@ -503,42 +411,6 @@ export function PageTable({
     void store.patchSettings({ column_widths: mapa });
   }
 
-  // Czyszczenie schowka po skopiowaniu hasła: plan nie trzyma skopiowanego tekstu. Schowek da się zapisać tylko
-  // z fokusem, więc bez fokusu czekamy jednorazowo na powrót do karty. Nowe kopiowanie zastępuje stary plan.
-  // Nie sprawdzamy, co jest w schowku (readText wymaga uprawnienia), więc czyszczenie nadpisuje go bezwarunkowo.
-  // Używają go komórki tabeli. Zwraca false, gdy sejf zablokował się albo tabela zniknęła
-  // w trakcie zapisu do schowka (czyścimy od razu).
-  function zaplanujSchowek(): boolean {
-    if (schowekRef.current) clearTimeout(schowekRef.current.timer);
-    // „Czyść schowek” wyłączone: nic nie planujemy (po blokadzie w trakcie kopiowania czyścimy mimo to)
-    if (vault.settings?.clearClipboard === false && statusRef.current === "odblokowany" && zamontowana.current) {
-      schowekRef.current = null;
-      return true;
-    }
-    const plan = {
-      timer: setTimeout(() => plan.wyczysc(), SCHOWEK_MS),
-      wyczysc: () => {
-        clearTimeout(plan.timer);
-        if (schowekRef.current === plan) schowekRef.current = null;
-        const pusty = () => {
-          try {
-            void navigator.clipboard.writeText("").catch(() => {});
-          } catch {
-            // Schowek niedostępny: nic więcej nie zrobimy
-          }
-        };
-        if (document.hasFocus()) pusty();
-        else window.addEventListener("focus", pusty, { once: true });
-      },
-    };
-    schowekRef.current = plan;
-    if (statusRef.current !== "odblokowany" || !zamontowana.current) {
-      plan.wyczysc();
-      return false;
-    }
-    return true;
-  }
-
   // Wiersz najpierw na serwerze, potem kursor w tytule.
   async function nowyWiersz() {
     setDodawanie(true);
@@ -576,10 +448,10 @@ export function PageTable({
     if (await (zFiltra ? store.saveFiltersAsView(nazwa) : store.addView(nazwa))) toast(`Zapisano „${nazwa}” z obecnymi filtrami`);
   }
 
-  // Przycisk główny nagłówka strony dodaje wiersz tą samą drogą co „Nowy wiersz” (moduł przy zamkniętym sejfie: nic)
+  // Przycisk główny nagłówka strony dodaje wiersz tą samą drogą co „Nowy wiersz”
   React.useEffect(() => {
     if (!newRowRef) return;
-    newRowRef.current = tylkoOdczyt ? null : () => void nowyWiersz();
+    newRowRef.current = () => void nowyWiersz();
     return () => {
       newRowRef.current = null;
     };
@@ -603,19 +475,10 @@ export function PageTable({
       rows={wiersze}
       boardField={poleTablicy}
       today={today}
-      readOnly={tylkoOdczyt}
-      passwords={modul}
       summaries={sumy}
       adding={dodawanie}
       addField={
-        modul ? undefined : (
-          <AddFieldDialog
-            openRef={otworzNowePole}
-            allowSecret={false}
-            fields={fields}
-            onAdd={(input) => void store.addField(input)}
-          />
-        )
+        <AddFieldDialog openRef={otworzNowePole} fields={fields} onAdd={(input) => void store.addField(input)} />
       }
       // Zapis z cofnięciem i toastem po błędzie (Review Focus 4) robi store.updateCell
       onMove={(r, wartosc) => {
@@ -648,7 +511,7 @@ export function PageTable({
           <KpiStrip
             items={kafelki}
             onItem={
-              templateKey === "books" && !tylkoOdczyt
+              templateKey === "books"
                 ? { 0: { label: "Ustaw cel roczny", run: () => setCel({ tekst: String(settings.year_goal ?? 12), blad: null }) } }
                 : undefined
             }
@@ -713,7 +576,6 @@ export function PageTable({
               })),
             ]}
             activeId={settings.active_view_id !== null && settings.views.some((v) => v.id === settings.active_view_id) ? settings.active_view_id : null}
-            readOnly={tylkoOdczyt}
             onSelect={(id) => void store.selectView(id)}
             onAdd={() => void dodajWidok()}
             onRename={(id, nazwa) => void store.renameView(id, nazwa)}
@@ -737,14 +599,10 @@ export function PageTable({
                 open={filtrOtwarty}
                 onOpenChange={setFiltrOtwarty}
                 onChange={(filters) => void store.patchView({ filters })}
-                onSaveAsView={
-                  tylkoOdczyt
-                    ? undefined
-                    : () => {
-                        setFiltrOtwarty(false);
-                        void dodajWidok(true);
-                      }
-                }
+                onSaveAsView={() => {
+                  setFiltrOtwarty(false);
+                  void dodajWidok(true);
+                }}
                 triggerClassName={cn(PRZYCISK_PASKA, filtry.length > 0 && PRZYCISK_PASKA_ON)}
               />
             }
@@ -776,44 +634,35 @@ export function PageTable({
                   </Button>
                 }
               >
-                {/* S2TableMenu.dc.html; moduł Hasła (S2Passwords): stałe kolumny i „Zresetuj sejf…” */}
+                {/* S2TableMenu.dc.html */}
                 <div role="menu" aria-label="Menu tabeli">
-                  {modul ? (
-                    <p className="mx-2 mt-1 mb-1.5 text-xs text-muted-foreground">Kolumny modułu Hasła są stałe.</p>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        // Na tablicy okno „Nowe pole” jest tylko w pustym stanie (bez pola Wyboru i Statusu)
-                        disabled={tablica && poleTablicy !== null}
-                        onClick={() => {
-                          bezZwrotuFokusu.current = true;
-                          setMenuTabeli(false);
-                          otworzNowePole.current?.();
-                        }}
-                        className={POZYCJA}
-                      >
-                        Nowa kolumna
-                      </button>
-                    </>
-                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    // Na tablicy okno „Nowe pole” jest tylko w pustym stanie (bez pola Wyboru i Statusu)
+                    disabled={tablica && poleTablicy !== null}
+                    onClick={() => {
+                      bezZwrotuFokusu.current = true;
+                      setMenuTabeli(false);
+                      otworzNowePole.current?.();
+                    }}
+                    className={POZYCJA}
+                  >
+                    Nowa kolumna
+                  </button>
                   <div className={MENU_SEPARATOR} />
-                  {/* CSV: obsługę dostarcza wywołujący (import i eksport w osobnym kroku); Hasła bez importu */}
-                  {!modul && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!importujCsv}
-                      onClick={() => {
-                        setMenuTabeli(false);
-                        importujCsv?.();
-                      }}
-                      className={POZYCJA}
-                    >
-                      Importuj z CSV…
-                    </button>
-                  )}
+                  {/* CSV: obsługę dostarcza wywołujący (import i eksport w osobnym kroku) */}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuTabeli(false);
+                      importujCsv();
+                    }}
+                    className={POZYCJA}
+                  >
+                    Importuj z CSV…
+                  </button>
                   <button
                     type="button"
                     role="menuitem"
@@ -825,27 +674,11 @@ export function PageTable({
                   >
                     Eksportuj całą tabelę (CSV)
                   </button>
-                  {modul && <div className={MENU_SEPARATOR} />}
-                  {modul && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuTabeli(false);
-                        setResetSejfu(true);
-                      }}
-                      className={cn(POZYCJA, MENU_ITEM_DANGER)}
-                    >
-                      Zresetuj sejf…
-                    </button>
-                  )}
                 </div>
               </ActionPopover>
             }
           />
         </div>
-        {/* Okno resetu sejfu montujemy dopiero po wyborze z menu */}
-        {resetSejfu && <VaultResetDialog open onOpenChange={(o) => setResetSejfu(o)} />}
 
         {/* Układ Tablica (S2Table, .kboard) zamiast ramki z tabelą */}
         {tablica &&
@@ -859,7 +692,7 @@ export function PageTable({
         {!tablica && (
         <div className={RAMKA}>
         <div className={RAMKA_PRZEWIJANA}>
-          {/* table-layout: fixed; --szerokosc-tabeli = suma kolumn + 56 px (kolumna „+” albo „Akcje” z koszem);
+          {/* table-layout: fixed; --szerokosc-tabeli = suma kolumn + 56 px (kolumna „+” z koszem);
               klasa dolicza 76 px kolumn zaznaczania (36) i „#” (40). Nie węższa niż ramka. */}
           <table
             className="w-[calc(var(--szerokosc-tabeli)+76px)] border-collapse text-sm"
@@ -878,15 +711,13 @@ export function PageTable({
               <tr>
                 {/* „Zaznacz wszystkie widoczne” (.ck) i „#” (szary, #a3a3a3) */}
                 <th scope="col" className={cn(NAGLOWEK, "w-9 pr-0 pl-3")}>
-                  {!tylkoOdczyt && (
-                    <span className="inline-flex align-middle">
-                      <Checkbox
-                        checked={wszystkieZaznaczone}
-                        ariaLabel="Zaznacz wszystkie widoczne"
-                        onChange={(c) => setZaznaczone(c ? widoczneWiersze.map((r) => r.id) : [])}
-                      />
-                    </span>
-                  )}
+                  <span className="inline-flex align-middle">
+                    <Checkbox
+                      checked={wszystkieZaznaczone}
+                      ariaLabel="Zaznacz wszystkie widoczne"
+                      onChange={(c) => setZaznaczone(c ? widoczneWiersze.map((r) => r.id) : [])}
+                    />
+                  </span>
                 </th>
                 <th scope="col" className={cn(NAGLOWEK, "text-left font-normal text-faint-foreground")}>
                   #
@@ -903,8 +734,6 @@ export function PageTable({
                       <ColumnMenu
                         field={f}
                         fields={fields}
-                        // Kolumny modułu są stałe: bez zmiany nazwy, typu, przesuwania i usuwania
-                        locked={modul}
                         open={menuPola === f.id}
                         // Kolumna czekająca na odpowiedź serwera (tymczasowe id) nie ma jeszcze menu
                         onOpenChange={(o) => {
@@ -969,9 +798,8 @@ export function PageTable({
                         // Kolumna tytułu się nie przesuwa i nic nie wchodzi przed nią (jak w store.moveField)
                         firstColumn={f.isTitle || indeks === 0 || fields[indeks - 1].isTitle}
                         lastColumn={f.isTitle || indeks === fields.length - 1 || fields[indeks + 1].isTitle}
-                        // Moduł przy zamkniętym sejfie: opcji (Kategorii) nie zmienia się
-                        onAddOption={tylkoOdczyt ? undefined : (etykieta) => void store.addOption(f, etykieta)}
-                        onRemoveOption={tylkoOdczyt ? undefined : (id) => void store.removeOption(f, id)}
+                        onAddOption={(etykieta) => void store.addOption(f, etykieta)}
+                        onRemoveOption={(id) => void store.removeOption(f, id)}
                       />
                       {/* Uchwyt szerokości: przeciąganie (pointer events) albo ←/→ co 20 px; min. 80 px */}
                       <div
@@ -1047,20 +875,14 @@ export function PageTable({
                     </th>
                   );
                 })}
-                {/* Ostatni nagłówek: „+” otwiera „Nowe pole” (bez Sekretu); pod nim kolumna akcji wiersza.
-                    W module bez „+”: nagłówek „Akcje” tylko dla czytnika ekranu (S2Passwords) */}
+                {/* Ostatni nagłówek: „+” otwiera „Nowe pole” (bez Sekretu); pod nim kolumna akcji wiersza */}
                 <th scope="col" className="h-10 border-b border-border px-1 text-left">
-                  {modul ? (
-                    <span className="sr-only">Akcje</span>
-                  ) : (
-                    <AddFieldDialog
-                      iconTrigger
-                      openRef={otworzNowePole}
-                      allowSecret={false}
-                      fields={fields}
-                      onAdd={(input) => void store.addField(input)}
-                    />
-                  )}
+                  <AddFieldDialog
+                    iconTrigger
+                    openRef={otworzNowePole}
+                    fields={fields}
+                    onAdd={(input) => void store.addField(input)}
+                  />
                 </th>
               </tr>
             </thead>
@@ -1072,11 +894,9 @@ export function PageTable({
                     {zywe.length === 0 ? (
                       <>
                         Pusta tabela.{" "}
-                        {!tylkoOdczyt && (
-                          <Button variant="ghost" size="xs" disabled={dodawanie} onClick={() => void nowyWiersz()}>
-                            Dodaj pierwszy wiersz
-                          </Button>
-                        )}
+                        <Button variant="ghost" size="xs" disabled={dodawanie} onClick={() => void nowyWiersz()}>
+                          Dodaj pierwszy wiersz
+                        </Button>
                       </>
                     ) : (
                       <>
@@ -1179,21 +999,19 @@ export function PageTable({
                 >
                   {/* Zaznaczanie wiersza (.ck) i numer („#”, szary) — tylko web */}
                   <td className="h-11 border-b border-border pr-0 pl-3 group-last/wiersz:border-b-0">
-                    {!tylkoOdczyt && (
-                      <span className="inline-flex align-middle">
-                        <Checkbox
-                          checked={zaznaczony}
-                          ariaLabel={`Zaznacz: ${
-                            tytulowe && typeof r.values[tytulowe.id] === "string" && r.values[tytulowe.id] !== ""
-                              ? (r.values[tytulowe.id] as string)
-                              : "bez nazwy"
-                          }`}
-                          onChange={(c) =>
-                            setZaznaczone((l) => (c ? [...l.filter((id) => id !== r.id), r.id] : l.filter((id) => id !== r.id)))
-                          }
-                        />
-                      </span>
-                    )}
+                    <span className="inline-flex align-middle">
+                      <Checkbox
+                        checked={zaznaczony}
+                        ariaLabel={`Zaznacz: ${
+                          tytulowe && typeof r.values[tytulowe.id] === "string" && r.values[tytulowe.id] !== ""
+                            ? (r.values[tytulowe.id] as string)
+                            : "bez nazwy"
+                        }`}
+                        onChange={(c) =>
+                          setZaznaczone((l) => (c ? [...l.filter((id) => id !== r.id), r.id] : l.filter((id) => id !== r.id)))
+                        }
+                      />
+                    </span>
                   </td>
                   <td className="h-11 border-b border-border px-3 text-xs text-muted-foreground tabular-nums group-last/wiersz:border-b-0">
                     {nr}
@@ -1207,27 +1025,6 @@ export function PageTable({
                       today={today}
                       done={zrobione}
                       autoFocus={f.isTitle && r.id === nowyId}
-                      readOnly={tylkoOdczyt}
-                      revealed={odsloniete.includes(r.id)}
-                      // Moduł: oczko w komórkach sekretów odsłania sekrety całego wiersza, kopiowanie planuje czyszczenie
-                      onToggleReveal={
-                        modul
-                          ? () => setOdsloniete((l) => (l.includes(r.id) ? l.filter((id) => id !== r.id) : [...l, r.id]))
-                          : undefined
-                      }
-                      onCopied={
-                        modul
-                          ? () => {
-                              // Czyszczenie schowka po 30 s (plan nie trzyma skopiowanego tekstu); bez planu toast pomijamy
-                              if (!zaplanujSchowek()) return;
-                              const serwis =
-                                tytulowe && typeof r.values[tytulowe.id] === "string" ? (r.values[tytulowe.id] as string) : "";
-                              toast(f.name === "Hasło" ? `Skopiowano hasło ${serwis}`.trim() : `Skopiowano: ${f.name}`, {
-                                description: "Schowek wyczyści się za 30 s.",
-                              });
-                            }
-                          : undefined
-                      }
                       onSave={(v) => void store.updateCell(r, f, v)}
                       onCreateOption={(etykieta) => store.createOption(f, etykieta)}
                       onUpdateOption={(id, patch) => void store.updateOption(f, id, patch)}
@@ -1236,21 +1033,18 @@ export function PageTable({
                       onFocused={f.isTitle && r.id === nowyId ? () => setNowyId(null) : undefined}
                     />
                   ))}
-                  {/* Kosz pod „+” (w module pod „Akcje”): widoczny po najechaniu na wiersz i przy fokusie w wierszu
-                      (.row-del); w module przy zamkniętym sejfie go nie ma */}
+                  {/* Kosz pod „+”: widoczny po najechaniu na wiersz i przy fokusie w wierszu (.row-del) */}
                   <td className="h-11 border-b border-border px-1.5 text-right whitespace-nowrap group-last/wiersz:border-b-0">
-                    {!tylkoOdczyt && (
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        icon
-                        aria-label="Usuń wiersz"
-                        onClick={() => void store.removeRow(r)}
-                        className={cn(AKCJA_WIERSZA, "text-destructive-foreground hover:text-destructive-foreground")}
-                      >
-                        <Trash2 aria-hidden="true" className="size-3.5" />
-                      </Button>
-                    )}
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      icon
+                      aria-label="Usuń wiersz"
+                      onClick={() => void store.removeRow(r)}
+                      className={cn(AKCJA_WIERSZA, "text-destructive-foreground hover:text-destructive-foreground")}
+                    >
+                      <Trash2 aria-hidden="true" className="size-3.5" />
+                    </Button>
                   </td>
                 </tr>
                         );
@@ -1281,27 +1075,20 @@ export function PageTable({
             )}
           </table>
         </div>
-        {/* Stopka ramki: „Nowy wiersz” (.tb) i opis liczby wierszy („11 książek · 9 przeczytanych”); w module przy
-            zamkniętym sejfie bez przycisku */}
+        {/* Stopka ramki: „Nowy wiersz” (.tb) i opis liczby wierszy („11 książek · 9 przeczytanych”) */}
         <div className="flex min-h-12 items-center justify-between gap-3 border-t border-black/[.06] px-3 py-1.5 text-[13px] text-muted-foreground">
-          {!tylkoOdczyt ? (
-            <button
-              type="button"
-              disabled={dodawanie}
-              onClick={() => void nowyWiersz()}
-              className={cn(PRZYCISK_PASKA, "-ml-2.5 disabled:cursor-not-allowed disabled:opacity-[.64]")}
-            >
-              <Plus aria-hidden="true" className="size-3.5" />
-              Nowy wiersz
-            </button>
-          ) : (
-            <span />
-          )}
-          {!tylkoOdczyt && (
-            <span className="mr-auto ml-3 text-[13px]">
-              Kliknij komórkę, żeby ją zmienić. Enter zapisuje, Esc anuluje.
-            </span>
-          )}
+          <button
+            type="button"
+            disabled={dodawanie}
+            onClick={() => void nowyWiersz()}
+            className={cn(PRZYCISK_PASKA, "-ml-2.5 disabled:cursor-not-allowed disabled:opacity-[.64]")}
+          >
+            <Plus aria-hidden="true" className="size-3.5" />
+            Nowy wiersz
+          </button>
+          <span className="mr-auto ml-3 text-[13px]">
+            Kliknij komórkę, żeby ją zmienić. Enter zapisuje, Esc anuluje.
+          </span>
           <span className="tabular-nums">{tekstStopki}</span>
         </div>
         </div>
@@ -1360,10 +1147,8 @@ export function PageTable({
           values={editing?.values ?? {}}
           today={today}
           onChange={store.setEditValue}
-          // Arkusz szyfruje zmienione sekrety sam i oddaje tylko szyfrogramy
-          // (obietnica kończy się z zapisem: „Zapisz” w arkuszu jest zajęty do tego czasu)
-          onSave={(secrets) => store.saveRow(secrets)}
-          planClipboardClear={() => zaplanujSchowek()}
+          // Obietnica kończy się z zapisem: „Zapisz” w arkuszu jest zajęty do tego czasu
+          onSave={store.saveRow}
           onCancel={store.cancelEdit}
           onDelete={edytowany ? () => void store.removeRow(edytowany) : undefined}
         />

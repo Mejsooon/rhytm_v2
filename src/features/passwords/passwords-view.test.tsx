@@ -1,180 +1,464 @@
-import * as React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { Activity } from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Okno resetu sejfu odświeża dane strony routerem
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }), usePathname: () => "/hasla" }));
-
-const vault = vi.hoisted(() => ({
-  state: {} as Record<string, unknown>,
-  lock: vi.fn(),
-  unlock: vi.fn(),
-  setup: vi.fn(),
-}));
-vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => ({ ...vault.state, lock: vault.lock, unlock: vault.unlock, setup: vault.setup }) }));
-vi.mock("@/features/vault/actions", () => ({ countSecrets: vi.fn().mockResolvedValue({ ok: true, count: 1 }) }));
-
-// Tabela jest testowana osobno; tu sprawdzamy tylko jej podpięcie: tryb modułu i „Dodaj hasło”
-const tabela = vi.hoisted(() => ({
-  newRow: vi.fn(),
-}));
-vi.mock("@/features/pages/table/page-table", () => ({
-  PageTable: ({ module, newRowRef }: { newRowRef?: React.RefObject<(() => void) | null>; module?: string }) => {
-    React.useEffect(() => {
-      if (newRowRef) newRowRef.current = tabela.newRow;
-    });
-    return (
-      <div data-testid="tabela" data-module={module}>
-      </div>
-    );
+const { router, toast, akcje, vault } = vi.hoisted(() => ({
+  router: { refresh: vi.fn() },
+  toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn(), getToasts: () => [] }),
+  akcje: { deleteRow: vi.fn(), restoreRow: vi.fn() },
+  vault: {
+    status: "",
+    remainingMs: 300_000,
+    settings: { lockMin: 5, clearClipboard: true, askOnReveal: false },
+    attempts: { left: 5, until: null },
+    userId: "u1",
+    draft: { current: null },
+    idleLock: { current: false },
+    loadFailed: false,
+    retry: vi.fn(),
+    cancelReveal: vi.fn(),
+    saveDraft: vi.fn(),
+    readDraft: vi.fn(),
+    takeDraftLoss: vi.fn(),
+    encrypt: vi.fn(),
+    onStaleGeneration: vi.fn(),
+    lock: vi.fn(),
+    setup: vi.fn(),
+    unlock: vi.fn(),
+    confirmReveal: vi.fn<() => Promise<boolean>>(),
+    decrypt: vi.fn<(v: { ct: string }) => Promise<string | null>>(),
   },
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/hasla" }));
+vi.mock("sonner", () => ({ toast }));
+vi.mock("@/features/pages/actions", () => akcje);
+vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => ({ ...vault }) }));
+vi.mock("@/features/vault/actions", () => ({ countSecrets: vi.fn().mockResolvedValue({ ok: true, passwords: 1, notes: 0 }) }));
 
-import type { LoadedPage } from "@/features/pages/load-page";
-import { SidebarStateProvider } from "@/components/shell/sidebar-state";
+import { readAccessLog } from "./access-log";
+import type { Entry, PasswordsData } from "./model";
 import { PasswordsView } from "./passwords-view";
 
-const DANE = {
-  page: { id: "p", title: "Hasła", icon: "lock", favorite: false, templateKey: "passwords", position: 0, rowCount: 0, createdAt: "", isSystem: true },
-  blocks: [{ id: "b", type: "table", position: 0, content: {}, fields: [], rows: [] }],
-  today: "2026-11-23",
+const sekret = (tekst: string) => ({ v: 1, g: 1, iv: "iv", ct: `szyfr:${tekst}` }) as const;
+const wpis = (id: string, service: string, haslo: string, o: Partial<Entry> = {}): Entry => ({
+  id,
+  version: `v-${id}`,
+  service,
+  login: `login-${id}`,
+  url: `${service.toLowerCase()}.com`,
+  categoryId: "praca",
+  password: sekret(haslo),
+  note: null,
+  changed: "2026-10-02",
+  tfa: true,
+  ...o,
+});
+const WPISY = [
+  wpis("gh", "GitHub", "Gh_42!xTr8w-Lp", { note: sekret("tajna notatka") }),
+  wpis("g1", "Google", "Pierwsze#Konto1"),
+  wpis("g2", "Google", "Drugie#Konto22"),
+  wpis("sp", "Spotify", "spotify123", { categoryId: "dom" }),
+];
+const dane = (o: Partial<PasswordsData> = {}): PasswordsData => ({
+  blockId: "b",
+  fields: { service: "", login: "", password: "", url: "", category: "", note: "", changed: "", tfa: "" },
+  categories: [{ id: "praca", name: "Praca" }, { id: "dom", name: "Prywatne" }],
+  defaultCategoryId: "dom",
+  entries: WPISY,
+  lastAddedCategoryId: null,
+  today: "2026-11-17",
   timezone: "Europe/Warsaw",
-  currency: "PLN",
-} as unknown as LoadedPage;
+  ...o,
+});
 
-function pokaz(dane: LoadedPage = DANE, schowany = false) {
-  return render(
-    <SidebarStateProvider initialCollapsed={schowany}>
-      <PasswordsView data={dane} />
-    </SidebarStateProvider>,
-  );
+// Ekran z policzonym raportem: dopiero on daje liczbę zamiast „—”
+async function pokaz(d = dane()) {
+  const w = render(<PasswordsView data={d} />);
+  await waitFor(() => expect(raport("Słabe")).not.toHaveTextContent("—"));
+  return { ...w, odswiez: (nowe = d) => w.rerender(<PasswordsView data={nowe} />) };
 }
+const raport = (k: string) => screen.getByRole("button", { name: new RegExp(`^${k}`) });
+const serwisy = () => within(screen.getByRole("tabpanel")).getAllByRole("row").slice(1).map((r) => r.querySelector("button b")!.textContent);
+const szczegoly = () => within(screen.getByRole("heading", { level: 2, name: /zaszyfrowane/ }).closest("section")!);
+const wiersz = (login: string) => within(screen.getByRole("tabpanel")).getByTitle(login).closest("tr")!;
+const klik = (el: HTMLElement) => act(async () => void fireEvent.click(el));
+const tresc = () => document.body.textContent;
+function zablokuj(odswiez: () => void) {
+  vault.status = "zablokowany";
+  vault.decrypt.mockResolvedValue(null);
+  odswiez();
+}
+// Odszyfrowanie, na które odpowiada test
+function wolneOdszyfrowanie() {
+  let koniec!: (t: string) => void;
+  vault.decrypt.mockReturnValueOnce(new Promise((r) => (koniec = r)));
+  return (t: string) => act(async () => koniec(t));
+}
+let schowek: ReturnType<typeof vi.fn>;
 
-describe("PasswordsView", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vault.state = { status: "odblokowany", remainingMs: 120_000 };
-  });
+beforeEach(() => {
+  vi.resetAllMocks();
+  localStorage.clear();
+  vault.status = "odblokowany";
+  vault.idleLock.current = false;
+  vault.draft.current = null;
+  vault.loadFailed = false;
+  vault.confirmReveal.mockResolvedValue(true);
+  vault.decrypt.mockImplementation(async (v) => v.ct.replace("szyfr:", ""));
+  akcje.deleteRow.mockResolvedValue({ ok: true, updatedAt: "v-po-usunieciu" });
+  akcje.restoreRow.mockResolvedValue({ ok: true, updatedAt: "v-po-cofnieciu" });
+  schowek = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: schowek } });
+});
+afterEach(() => vi.unstubAllGlobals());
 
-  it("odblokowany (S2Passwords): okruszki „Moduły / Hasła”, „Zablokuj teraz”, „Dodaj hasło”, plakietka i opis, tabela modułu", async () => {
+describe("raport i tabela", () => {
+  it("klik w „Słabe” filtruje tabelę i wraca do „Wszystkie”, drugi klik czyści filtr", async () => {
     const user = userEvent.setup();
-    pokaz();
-    const naglowek = screen.getByText("Moduły").closest("header")!;
-    expect(within(naglowek).getByRole("heading", { level: 1, name: "Hasła" })).toBeInTheDocument();
-    expect(screen.getByText("Hasła", { selector: "p" })).toBeInTheDocument();
-    expect(screen.getByText("Odblokowany · blokada po 5 min")).toBeInTheDocument();
-    expect(screen.getByText("Zaszyfrowane w przeglądarce Twoim hasłem głównym.")).toBeInTheDocument();
-    // Bez dawnego banera z odliczaniem, plakietek z liczbą i paska modułu (szukajka jest w pasku tabeli)
-    expect(screen.queryByText("Sejf odblokowany")).not.toBeInTheDocument();
-    expect(screen.queryByText("Szyfrowane")).not.toBeInTheDocument();
-    expect(screen.queryByText("Kolumny modułu są stałe")).not.toBeInTheDocument();
-    expect(screen.getByTestId("tabela")).toHaveAttribute("data-module", "passwords");
-    expect(screen.queryByRole("heading", { name: "Odblokuj sejf" })).not.toBeInTheDocument();
-    await user.click(within(naglowek).getByRole("button", { name: "Dodaj hasło" }));
-    expect(tabela.newRow).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("button", { name: "Zablokuj teraz" }));
-    expect(vault.lock).toHaveBeenCalledTimes(1);
-  });
-  it("zablokowany przy schowanym pasku: nagłówek ma „Pokaż pasek boczny”", () => {
-    vault.state = { status: "zablokowany", remainingMs: 0 };
-    pokaz(DANE, true);
-    expect(screen.getByRole("button", { name: "Pokaż pasek boczny", hidden: true })).toBeInTheDocument();
+    await pokaz();
+    await user.click(screen.getByRole("tab", { name: /Praca/ }));
+    expect(serwisy()).toEqual(["GitHub", "Google", "Google"]);
+    await user.click(raport("Słabe"));
+    expect(serwisy()).toEqual(["Spotify"]);
+    expect(raport("Słabe")).toHaveAttribute("aria-pressed", "true");
+    // Wybrany wpis zostaje w szczegółach, choć filtr go ukrył
+    expect(szczegoly().getByText("login-gh")).toBeInTheDocument();
+    await user.click(raport("Słabe"));
+    expect(serwisy()).toHaveLength(4);
+    expect(raport("Słabe")).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("zablokowany: tabela tylko do odczytu pod rozmyciem, okno „Odblokuj sejf”, bez tytułu „Hasła” i „Zablokuj teraz”", () => {
-    vault.state = { status: "zablokowany", remainingMs: 0 };
-    const { container } = pokaz();
-    const okno = screen.getByRole("dialog", { name: "Odblokuj sejf" });
-    expect(okno).not.toHaveAttribute("aria-modal");
-    expect(screen.getByText("Blokada po 5 min bezczynności.")).toBeInTheDocument();
-    // Link do resetu jest w oknie
-    expect(within(okno).getByRole("button", { name: "Nie pamiętam hasła — zresetuj sejf" })).toBeInTheDocument();
-    // Tabela widoczna (atrapa), nie ukryta; w treści pod nakładką, która jest inert i aria-hidden
-    const tabelaEl = screen.getByTestId("tabela");
-    expect(tabelaEl).toBeVisible();
-    const tresc = tabelaEl.closest("[inert]");
-    expect(tresc).not.toBeNull();
-    expect(tresc).toHaveAttribute("aria-hidden", "true");
-    expect(okno.closest("[inert]")).toBeNull();
-    // Nakładka z rozmyciem
-    const nakladka = container.querySelector(".backdrop-blur-\\[3px\\]");
-    expect(nakladka).not.toBeNull();
-    expect(nakladka).toHaveAttribute("aria-hidden", "true");
-    // Brak wiersza tytułu i opisu (S2Vault); okruszki zostają pod rozmyciem, „Dodaj hasło” wyłączone
-    expect(screen.queryByText("Hasła", { selector: "p" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Odblokowany · blokada po 5 min")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Zablokuj teraz", hidden: true })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Dodaj hasło", hidden: true })).toBeDisabled();
+  it("filtr po haśle przed końcem analizy: „Sprawdzamy hasła”, a nie „Brak haseł”", async () => {
+    vault.decrypt.mockReturnValue(new Promise(() => {}));
+    render(<PasswordsView data={dane()} />);
+    await klik(raport("Stare"));
+    expect(screen.getByText("Sprawdzamy hasła")).toBeInTheDocument();
+    expect(screen.queryByText("Brak haseł")).not.toBeInTheDocument();
   });
 
-  it("zablokowany → odblokowany: nakładka i okno znikają, tytuł wraca, tabela zostaje ta sama", () => {
-    vault.state = { status: "zablokowany", remainingMs: 0 };
-    const { container, rerender } = pokaz();
-    const przed = screen.getByTestId("tabela");
-    vault.state = { status: "odblokowany", remainingMs: 120_000 };
-    rerender(
-      <SidebarStateProvider initialCollapsed={false}>
+  it("nieudana analiza: komunikat bez treści błędu, a „Spróbuj ponownie” liczy raport", async () => {
+    vault.decrypt.mockRejectedValue(new Error("spotify123"));
+    render(<PasswordsView data={dane()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się sprawdzić haseł.");
+    expect(raport("Słabe")).toHaveTextContent("—");
+    expect(tresc()).not.toContain("spotify123");
+    await klik(raport("Słabe"));
+    expect(screen.queryByText("Brak haseł")).not.toBeInTheDocument();
+
+    vault.decrypt.mockImplementation(async (v) => v.ct.replace("szyfr:", ""));
+    await klik(screen.getByRole("button", { name: "Spróbuj ponownie" }));
+    await waitFor(() => expect(serwisy()).toEqual(["Spotify"]));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("analiza przerwana blokadą nie zostawia wyników po ponownym odblokowaniu", async () => {
+    const { odswiez } = await pokaz();
+    zablokuj(odswiez);
+    vault.decrypt.mockReturnValue(new Promise(() => {}));
+    vault.status = "odblokowany";
+    odswiez();
+    expect(raport("Słabe")).toHaveTextContent("—");
+  });
+
+  it.each(["javascript:alert(1)", "https://github.com@evil.com"])("adres %s jest zwykłym tekstem", async (url) => {
+    await pokaz(dane({ entries: [wpis("x", "Podejrzany", "Dobre#Haslo123", { url })] }));
+    expect(szczegoly().getByText(url)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: url })).not.toBeInTheDocument();
+  });
+});
+
+describe("podgląd i kopiowanie", () => {
+  it("oczko pokazuje hasło i zapisuje to w historii; zmiana wpisu i nowa wersja chowają je", async () => {
+    const { odswiez } = await pokaz();
+    await klik(szczegoly().getByRole("button", { name: "Pokaż hasło" }));
+    expect(tresc()).toContain("Gh_42!xTr8w-Lp");
+    expect(readAccessLog("u1", "gh").map((z) => z.kind)).toEqual(["revealed"]);
+    expect(screen.getByText("Odszyfrowano tutaj")).toBeInTheDocument();
+    await klik(wiersz("login-g1"));
+    await klik(wiersz("login-gh"));
+    expect(tresc()).not.toContain("Gh_42!xTr8w-Lp");
+
+    await klik(szczegoly().getByRole("button", { name: "Pokaż notatkę" }));
+    expect(tresc()).toContain("tajna notatka");
+    odswiez(dane({ entries: WPISY.map((e) => (e.id === "gh" ? { ...e, version: "v-2" } : e)) }));
+    expect(tresc()).not.toContain("tajna notatka");
+  });
+
+  it("przełączenie wpisu w trakcie odszyfrowywania pokazuje i kopiuje tylko hasło wybranego", async () => {
+    await pokaz();
+    const pokazane = wolneOdszyfrowanie();
+    await klik(szczegoly().getByRole("button", { name: "Pokaż hasło" }));
+    const skopiowane = wolneOdszyfrowanie();
+    await klik(szczegoly().getByRole("button", { name: "Kopiuj hasło" }));
+
+    await klik(wiersz("login-g2"));
+    await pokazane("Gh_42!xTr8w-Lp");
+    await skopiowane("Gh_42!xTr8w-Lp");
+    expect(tresc()).not.toContain("Gh_42!xTr8w-Lp");
+    expect(schowek).not.toHaveBeenCalled();
+
+    await klik(szczegoly().getByRole("button", { name: "Pokaż hasło" }));
+    await klik(szczegoly().getByRole("button", { name: "Kopiuj hasło" }));
+    expect(tresc()).toContain("Drugie#Konto22");
+    expect(schowek).toHaveBeenCalledExactlyOnceWith("Drugie#Konto22");
+    expect(toast).toHaveBeenCalledExactlyOnceWith("Skopiowano hasło do Google · schowek wyczyścimy za 30 s", expect.anything());
+    expect(readAccessLog("u1", "gh")).toEqual([]);
+    expect(readAccessLog("u1", "g2").map((z) => z.kind)).toEqual(["copied", "revealed"]);
+  });
+
+  it("kopiowanie z wiersza bierze hasło tego wiersza i nie zmienia wyboru", async () => {
+    await pokaz();
+    await klik(within(wiersz("login-g1")).getByRole("button", { name: "Kopiuj hasło: Google" }));
+    expect(schowek).toHaveBeenCalledExactlyOnceWith("Pierwsze#Konto1");
+    expect(szczegoly().getByText("login-gh")).toBeInTheDocument();
+  });
+
+  it("login kopiuje się bez pytania o hasło główne", async () => {
+    await pokaz();
+    await klik(szczegoly().getByRole("button", { name: "Kopiuj login" }));
+    expect(schowek).toHaveBeenCalledExactlyOnceWith("login-gh");
+    expect(vault.confirmReveal).not.toHaveBeenCalled();
+  });
+
+  it("„Anuluj” w pytaniu o hasło główne: nic nie widać i nic nie trafia do schowka", async () => {
+    await pokaz();
+    vault.confirmReveal.mockResolvedValue(false);
+    vault.decrypt.mockClear();
+    await klik(szczegoly().getByRole("button", { name: "Pokaż hasło" }));
+    await klik(szczegoly().getByRole("button", { name: "Pokaż notatkę" }));
+    await klik(szczegoly().getByRole("button", { name: "Kopiuj hasło" }));
+    expect(vault.confirmReveal).toHaveBeenCalledTimes(3);
+    expect(vault.decrypt).not.toHaveBeenCalled();
+    expect(schowek).not.toHaveBeenCalled();
+    expect(readAccessLog("u1", "gh")).toEqual([]);
+  });
+
+  it("blokada w trakcie odszyfrowywania: nic w DOM i nic w schowku", async () => {
+    const { odswiez } = await pokaz();
+    const pokazane = wolneOdszyfrowanie();
+    await klik(szczegoly().getByRole("button", { name: "Pokaż hasło" }));
+    const skopiowane = wolneOdszyfrowanie();
+    await klik(szczegoly().getByRole("button", { name: "Kopiuj hasło" }));
+    zablokuj(odswiez);
+    await pokazane("Gh_42!xTr8w-Lp");
+    await skopiowane("Gh_42!xTr8w-Lp");
+    expect(document.body.innerHTML).not.toContain("Gh_42!xTr8w-Lp");
+    expect(tresc()).not.toContain("Gh_42!xTr8w-Lp");
+    expect(schowek).not.toHaveBeenCalled();
+    expect(readAccessLog("u1", "gh")).toEqual([]);
+  });
+
+  it("nieczytelnego i pustego hasła nie da się pokazać ani skopiować", async () => {
+    vault.decrypt.mockImplementation(async (v) => (v.ct === "szyfr:zepsute" ? null : v.ct.replace("szyfr:", "")));
+    await pokaz(dane({ entries: [wpis("a", "Aaa", "zepsute"), wpis("b", "Bbb", "", { password: null })] }));
+    for (const login of ["login-a", "login-b"]) {
+      await klik(wiersz(login));
+      for (const b of ["Pokaż hasło", "Kopiuj hasło"]) expect(szczegoly().getByRole("button", { name: b })).toBeDisabled();
+      expect(within(wiersz(login)).getByRole("button", { name: /^Kopiuj hasło/ })).toBeDisabled();
+    }
+  });
+});
+
+// Next (cacheComponents) chowa opuszczoną trasę w <Activity>: stan i DOM zostają
+describe("wyjście z ekranu i powrót", () => {
+  async function pokazWActivity() {
+    const ekran = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
         <PasswordsView data={DANE} />
-      </SidebarStateProvider>,
+      </Activity>
     );
-    expect(screen.queryByRole("dialog", { name: "Odblokuj sejf" })).not.toBeInTheDocument();
-    expect(container.querySelector(".backdrop-blur-\\[3px\\]")).toBeNull();
-    expect(container.querySelector("[inert]")).toBeNull();
-    expect(screen.getByText("Hasła", { selector: "p" })).toBeInTheDocument();
-    expect(screen.getByTestId("tabela")).toBe(przed);
-    expect(screen.getByRole("button", { name: "Zablokuj teraz" })).toBeInTheDocument();
+    const DANE = dane();
+    const { rerender } = render(ekran("visible"));
+    await waitFor(() => expect(raport("Słabe")).not.toHaveTextContent("—"));
+    return (mode: "visible" | "hidden") => act(async () => rerender(ekran(mode)));
+  }
+
+  it("odsłonięte hasło i notatka znikają z DOM, po powrocie jest maska, a podgląd i kopiowanie działają", async () => {
+    const przelacz = await pokazWActivity();
+    await klik(szczegoly().getByRole("button", { name: "Pokaż hasło" }));
+    await klik(szczegoly().getByRole("button", { name: "Pokaż notatkę" }));
+    expect(tresc()).toContain("Gh_42!xTr8w-Lp");
+    await przelacz("hidden");
+    expect(document.body.innerHTML).toContain("login-gh");
+    expect(tresc()).not.toContain("Gh_42!xTr8w-Lp");
+    expect(tresc()).not.toContain("tajna notatka");
+    await przelacz("visible");
+    expect(tresc()).not.toContain("Gh_42!xTr8w-Lp");
+
+    await klik(szczegoly().getByRole("button", { name: "Pokaż hasło" }));
+    await klik(szczegoly().getByRole("button", { name: "Kopiuj hasło" }));
+    expect(tresc()).toContain("Gh_42!xTr8w-Lp");
+    expect(schowek).toHaveBeenLastCalledWith("Gh_42!xTr8w-Lp");
   });
 
-  it("brak sejfu (S2VaultSetup): okno nad tabelą z przyciemnieniem, treść pod nim inert, fokus w „Hasło główne”; „Anuluj” i Esc z dowolnego miejsca je chowają", async () => {
-    vault.state = { status: "brak", remainingMs: 0 };
-    const user = userEvent.setup();
-    const { container } = pokaz();
-    expect(screen.getByRole("heading", { name: "Ustaw hasło główne sejfu" })).toBeInTheDocument();
-    const okno = screen.getByRole("dialog", { name: "Ustaw hasło główne sejfu" });
-    expect(okno).toHaveAttribute("aria-modal", "true");
-    expect(container.querySelector(".bg-black\\/\\[\\.32\\]")).not.toBeNull();
-    expect(within(okno).getByLabelText("Hasło główne")).toHaveFocus();
-    // Treść pod oknem (nagłówek, tabela) jest inert i aria-hidden; okno jest poza nią
-    const tresc = screen.getByTestId("tabela").closest("[inert]");
-    expect(tresc).not.toBeNull();
-    expect(tresc).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByRole("button", { name: "Dodaj hasło", hidden: true }).closest("[inert]")).toBe(tresc);
-    expect(screen.getByRole("button", { name: "Dodaj hasło", hidden: true })).toBeDisabled();
-    expect(okno.closest("[inert]")).toBeNull();
-    expect(screen.getByRole("form", { name: "Ustaw hasło główne sejfu" }).closest("[inert]")).toBeNull();
-    await user.click(within(okno).getByRole("button", { name: "Anuluj" }));
-    expect(screen.queryByRole("heading", { name: "Ustaw hasło główne sejfu" })).not.toBeInTheDocument();
-    expect(container.querySelector(".bg-black\\/\\[\\.32\\]")).toBeNull();
-    expect(container.querySelector("[inert]")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Ustaw hasło główne" }));
-    expect(screen.getByRole("heading", { name: "Ustaw hasło główne sejfu" })).toBeInTheDocument();
-    // Esc z fokusem poza oknem (na body) też zamyka
-    (document.activeElement as HTMLElement | null)?.blur();
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "Ustaw hasło główne sejfu" })).not.toBeInTheDocument();
+  it("odszyfrowanie skończone po powrocie niczego nie odsłania ani nie kopiuje", async () => {
+    const przelacz = await pokazWActivity();
+    const pokazane = wolneOdszyfrowanie();
+    await klik(szczegoly().getByRole("button", { name: "Pokaż hasło" }));
+    const skopiowane = wolneOdszyfrowanie();
+    await klik(szczegoly().getByRole("button", { name: "Kopiuj hasło" }));
+    await przelacz("hidden");
+    await przelacz("visible");
+    await pokazane("Gh_42!xTr8w-Lp");
+    await skopiowane("Gh_42!xTr8w-Lp");
+    expect(tresc()).not.toContain("Gh_42!xTr8w-Lp");
+    expect(schowek).not.toHaveBeenCalled();
   });
 
-  it("nieobsługiwany: komunikat banera i tabela", () => {
-    vault.state = { status: "nieobslugiwany", remainingMs: 0 };
-    pokaz();
-    expect(screen.getByRole("alert")).toHaveTextContent("Sejf wymaga nowoczesnej przeglądarki i połączenia HTTPS.");
-    expect(screen.getByTestId("tabela")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Odblokuj sejf" })).not.toBeInTheDocument();
+  it("analiza przerwana wyjściem kończy się po powrocie", async () => {
+    vault.decrypt.mockReturnValue(new Promise(() => {}));
+    const DANE = dane();
+    const { rerender } = render(<Activity mode="visible"><PasswordsView data={DANE} /></Activity>);
+    rerender(<Activity mode="hidden"><PasswordsView data={DANE} /></Activity>);
+    vault.decrypt.mockImplementation(async (v) => v.ct.replace("szyfr:", ""));
+    rerender(<Activity mode="visible"><PasswordsView data={DANE} /></Activity>);
+    await waitFor(() => expect(raport("Słabe")).toHaveTextContent("Spotify"));
+  });
+});
+
+describe("zamknięty sejf", () => {
+  it.each(["zablokowany", "brak", "ladowanie", "nieobslugiwany"])("%s: żadnego serwisu, loginu ani adresu w DOM", async (status) => {
+    const { odswiez } = await pokaz();
+    expect(document.body.innerHTML).toContain("github.com");
+    vault.status = status;
+    odswiez();
+    expect(document.body.innerHTML).not.toMatch(/github|google|spotify|login-/i);
+    expect(screen.queryByRole("button", { name: "Dodaj hasło" })).not.toBeInTheDocument();
   });
 
-  it("ładowanie sejfu: tabela ukryta, bez nakładki i okna odblokowania", () => {
-    vault.state = { status: "ladowanie", remainingMs: 0 };
-    const { container } = pokaz();
-    expect(container.querySelector(".backdrop-blur-\\[3px\\]")).toBeNull();
+  it("zablokowany: sama liczba wpisów", async () => {
+    vault.status = "zablokowany";
+    render(<PasswordsView data={dane()} />);
+    expect(screen.queryByText("GitHub")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Sejf jest zablokowany" })).toHaveTextContent("4 wpisy");
+  });
+
+  it("brak sejfu: tworzenie bez „Anuluj”", () => {
+    vault.status = "brak";
+    render(<PasswordsView data={dane()} />);
+    expect(screen.getByRole("dialog", { name: "Ustaw hasło główne sejfu" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Anuluj" })).not.toBeInTheDocument();
+  });
+
+  it("wczytywanie to sam szkielet, a nieudane daje błąd i „Spróbuj ponownie”", async () => {
+    vault.status = "ladowanie";
+    const { rerender } = render(<PasswordsView data={dane()} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Wczytywanie sejfu…");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByTestId("tabela")).not.toBeVisible();
-    expect(screen.queryByRole("dialog", { name: "Odblokuj sejf" })).not.toBeInTheDocument();
+    vault.loadFailed = true;
+    rerender(<PasswordsView data={dane()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się wczytać sejfu.");
+    await klik(screen.getByRole("button", { name: "Spróbuj ponownie" }));
+    expect(vault.retry).toHaveBeenCalledOnce();
   });
 
-  it("bez bloku tabeli: komunikat zamiast tabeli", () => {
-    pokaz({ ...DANE, blocks: [] });
-    expect(screen.getByText(/Nie udało się wczytać tabeli haseł/)).toBeInTheDocument();
-    expect(screen.queryByTestId("tabela")).not.toBeInTheDocument();
+  it("przeglądarka bez szyfrowania: sam komunikat", () => {
+    vault.status = "nieobslugiwany";
+    render(<PasswordsView data={dane()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Sejf wymaga nowoczesnej przeglądarki i połączenia HTTPS.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("„Zablokuj teraz” mówi „Sejf zablokowany”, bez słowa o bezczynności", async () => {
+    const { odswiez } = await pokaz();
+    await klik(screen.getByRole("button", { name: "Zablokuj teraz" }));
+    expect(vault.lock).toHaveBeenCalledOnce();
+    zablokuj(odswiez);
+    expect(toast).toHaveBeenCalledExactlyOnceWith("Sejf zablokowany");
+  });
+
+  it("automatyczna blokada na ekranie podaje czas z Ustawień", async () => {
+    const { odswiez } = await pokaz();
+    vault.idleLock.current = true;
+    zablokuj(odswiez);
+    expect(toast).toHaveBeenCalledExactlyOnceWith("Sejf zablokowany po 5 min bezczynności");
+  });
+
+  it("automatyczna blokada przy otwartym oknie hasła: jeden komunikat, o powrocie okna", async () => {
+    const { odswiez } = await pokaz();
+    await klik(screen.getByRole("button", { name: "Dodaj hasło" }));
+    await screen.findByRole("heading", { name: "Dodaj hasło" });
+    Object.assign(vault.draft, { current: sekret("szkic") });
+    vault.idleLock.current = true;
+    zablokuj(odswiez);
+    expect(toast).toHaveBeenCalledExactlyOnceWith("Sejf się zablokował. Okno wróci po odblokowaniu.");
+  });
+
+  it("automatyczna blokada na innym ekranie: po powrocie bez komunikatu", async () => {
+    const DANE = dane();
+    const ekran = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <PasswordsView data={DANE} />
+      </Activity>
+    );
+    const { rerender } = render(ekran("visible"));
+    await act(async () => rerender(ekran("hidden")));
+    vault.idleLock.current = true;
+    vault.status = "zablokowany";
+    await act(async () => rerender(ekran("visible")));
+    expect(screen.getByRole("dialog", { name: "Sejf jest zablokowany" })).toBeInTheDocument();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("po odblokowaniu wraca ten sam wybór i filtr", async () => {
+    const { odswiez } = await pokaz();
+    await klik(wiersz("login-sp"));
+    await klik(raport("Słabe"));
+    vault.status = "zablokowany";
+    odswiez();
+    vault.status = "odblokowany";
+    odswiez();
+    await waitFor(() => expect(serwisy()).toEqual(["Spotify"]));
+    expect(szczegoly().getByText("login-sp")).toBeInTheDocument();
+  });
+});
+
+describe("usuwanie", () => {
+  async function usun() {
+    const user = userEvent.setup();
+    await user.click(szczegoly().getByRole("button", { name: "Akcje" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Usuń" }));
+  }
+
+  it("dwa wpisy „Google”: usuwa wybrany, a „Cofnij” przywraca ten sam", async () => {
+    await pokaz();
+    await klik(wiersz("login-g2"));
+    await usun();
+    expect(akcje.deleteRow).toHaveBeenCalledExactlyOnceWith("g2", "v-g2");
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Usunięto „Google” z sejfu", expect.anything()));
+    expect(screen.getByText("Wybierz hasło z listy")).toBeInTheDocument();
+    await act(() => toast.mock.lastCall![1].action.onClick());
+    expect(akcje.restoreRow).toHaveBeenCalledExactlyOnceWith("g2", "v-po-usunieciu");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("nieudane „Cofnij” pokazuje błąd", async () => {
+    akcje.restoreRow.mockResolvedValue({ ok: false, message: "Ten wpis zmienił się w innej karcie." });
+    await pokaz();
+    await usun();
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    await act(() => toast.mock.lastCall![1].action.onClick());
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Ten wpis zmienił się w innej karcie.");
+  });
+
+  it("usunięcie skończone po blokadzie nie podaje nazwy serwisu", async () => {
+    let koniec!: (w: { ok: true; updatedAt: string }) => void;
+    akcje.deleteRow.mockReturnValue(new Promise((r) => (koniec = r)));
+    const { odswiez } = await pokaz();
+    await usun();
+    zablokuj(odswiez);
+    await act(async () => koniec({ ok: true, updatedAt: "v-po-usunieciu" }));
+    expect(toast.mock.calls.map((c) => c[0])).toEqual(["Usunięto wpis z sejfu"]);
+  });
+
+  it("nieudane usunięcie: wpis wraca i zostaje wybrany, bez komunikatu o sukcesie", async () => {
+    akcje.deleteRow.mockResolvedValue({ ok: false, message: "Ten wpis zmienił się w innej karcie." });
+    await pokaz();
+    await usun();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith("Ten wpis zmienił się w innej karcie."));
+    expect(toast).not.toHaveBeenCalled();
+    await waitFor(() => expect(szczegoly().getByText("login-gh")).toBeInTheDocument());
+    expect(serwisy()).toHaveLength(4);
   });
 });

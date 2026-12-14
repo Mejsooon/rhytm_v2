@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { moduleKpis } from "./module-kpis";
 import { stronaTestowa } from "./table/test-page";
-import type { PageField } from "./fields";
 
 const DZIS = "2026-11-17";
 
@@ -92,30 +91,6 @@ describe("moduleKpis", () => {
       { label: "Wyceny", value: "1", delta: "czeka na decyzję", tone: "eq" },
       { label: "Klienci", value: "2", delta: "unikalni", tone: "eq" },
     ]);
-  });
-
-  it("Hasła: słabe, powtórzone i kondycja z odszyfrowanych haseł", () => {
-    const fields: PageField[] = [
-      { id: "s", name: "Serwis", type: "text", config: {}, position: 0, isTitle: true },
-      { id: "h", name: "Hasło", type: "secret", config: {}, position: 1, isTitle: false },
-      { id: "n", name: "Notatka", type: "secret", config: {}, position: 2, isTitle: false },
-    ];
-    // Szyfrogram o poprawnym kształcie: iv 12 bajtów, ct co najmniej 16
-    const sekret = { v: 1, g: 1, iv: btoa("x".repeat(12)), ct: btoa("y".repeat(16)) };
-    const rows = [
-      { id: "1", values: { s: "A", h: sekret, n: sekret }, position: 0, deletedAt: null },
-      { id: "2", values: { s: "B", h: sekret }, position: 1, deletedAt: null },
-      { id: "3", values: { s: "C", h: sekret }, position: 2, deletedAt: null },
-      { id: "4", values: { s: "D", h: sekret }, position: 3, deletedAt: "2026-11-01T00:00:00Z" },
-    ];
-    const plain = ["Dlugie-haslo-123", "krotkie1", "Dlugie-haslo-123"];
-    expect(moduleKpis("passwords", fields, rows, DZIS, { plain })).toEqual([
-      { label: "Hasła", value: "3", delta: "4 zaszyfrowane pola", tone: "eq" },
-      { label: "Kondycja sejfu", value: "0%", delta: "słaba", tone: "dn" },
-      { label: "Słabe hasła", value: "1", delta: "do zmiany", tone: "dn" },
-      { label: "Powtórzone", value: "2", delta: "to samo hasło w kilku miejscach", tone: "dn" },
-    ]);
-    expect(moduleKpis("passwords", fields, rows, DZIS)).toEqual([]);
   });
 
   it("inne moduły i tabele bez szablonu: brak kafelków", () => {

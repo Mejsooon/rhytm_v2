@@ -605,3 +605,17 @@ Reszta:
 - Nieznane id w `/kalendarz?projekt=` zostaje w adresie.
 - `stronami` (odczyt po 1000 wierszy) leży w `learn/load-learn.ts`, a używają go też Projekty.
 - Niestabilne e2e, które przechodzą przy ponowieniu: `pages.spec.ts` (trzy testy) i `shell.spec.ts:78`.
+
+## Hasła (13–14.12, `feat/hasla-data-design`)
+
+- Sesja wygasła w trakcie zapisu hasła: akcja przenosi na logowanie, a pełne przeładowanie strony kasuje szkic okna.
+- Gdy sieć padnie po zapisie na serwerze, a przed odpowiedzią, ponowne „Dodaj do sejfu” utworzy drugi wpis. Tak samo w innych oknach.
+- Próby hasła głównego bez sieci nie są liczone (decyzja 15 w dzienniku), więc offline można zgadywać bez limitu.
+- Gdy szkicu nie da się odczytać, a „Pytaj o hasło przy podglądzie” jest włączone, okno z hasłem głównym może pojawić się dwa razy.
+- Po zapisie wpisu raport liczy się dwa razy (raz od razu, raz po odświeżeniu z serwera).
+- Pasek siły na karcie tworzenia sejfu liczy polskie litery jako symbole, a lista wymagań obok traktuje je jak litery. O przyjęciu hasła decyduje lista.
+- Nazwa kategorii z samym tabulatorem: baza obcina tylko spacje, resztę obcina akcja.
+- Wpisy czytane są po 1000; usunięcie w drugiej karcie dokładnie między stronami może pominąć jeden wpis do odświeżenia. Dotyczy tylko sejfów powyżej 1000 wpisów.
+- „Cofnij” zmiany nazwy kategorii bierze starą nazwę osobnym odczytem przed zapisem. Zmiana z drugiej karty w tym ułamku sekundy da przy cofnięciu starszą nazwę.
+- Konto, które założy stronę Haseł dokładnie w trakcie migracji, może zostać bez dwóch nowych kolumn. Naprawia to `select public.hasla_nowe_kolumny();`.
+- Brakujące testy: cofnięcie usunięcia kategorii z cudzymi danymi i przy 100 kategoriach (pgTAP), pusty tekst przy zapisie ze sprawdzaniem (`strict`), reset sejfu w trakcie zmiany hasła głównego.

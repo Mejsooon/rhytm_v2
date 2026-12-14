@@ -354,29 +354,6 @@ describe("templateDefaults: grupowanie i zwinięte grupy", () => {
     const web = polaSzablonu("websites");
     expect(templateDefaults("websites", web).group_by).toBe(web.find((f) => f.name === "Status")!.id);
   });
-
-  it("passwords: widoki po Kategorii (Praca, Studia, Prywatne) i grupowanie po niej", () => {
-    const kategoria: PageField = {
-      id: "k1",
-      name: "Kategoria",
-      type: "select",
-      config: {
-        options: [
-          { id: "o1", label: "Praca", color: "" },
-          { id: "o2", label: "Studia", color: "" },
-        ],
-      },
-      position: 4,
-      isTitle: false,
-    };
-    const wynik = templateDefaults("passwords", [kategoria]);
-    expect(wynik.group_by).toBe("k1");
-    // Brak opcji „Prywatne” (użytkownik ją usunął) pomija tylko ten widok
-    expect(wynik.views.map((w) => [w.name, w.filters])).toEqual([
-      ["Praca", [{ field_id: "k1", op: "in", value: ["o1"] }]],
-      ["Studia", [{ field_id: "k1", op: "in", value: ["o2"] }]],
-    ]);
-  });
 });
 
 describe("templateSummaries (S2Table: opis pod tabelą i podsumowanie grupy)", () => {
@@ -415,9 +392,8 @@ describe("templateSummaries (S2Table: opis pod tabelą i podsumowanie grupy)", (
     expect(www.group).toBeNull();
   });
 
-  it("brak szablonu, Hasła albo brakujące pole / opcja: null", () => {
+  it("brak szablonu albo brakujące pole / opcja: null", () => {
     expect(templateSummaries(null, [])).toEqual({ footer: null, group: null });
-    expect(templateSummaries("passwords", [])).toEqual({ footer: null, group: null });
     const bezStatusu = polaSzablonu("books").filter((f) => f.name !== "Status");
     expect(templateSummaries("books", bezStatusu).footer).toBeNull();
     const bezOpcji = polaSzablonu("books").map((f) =>

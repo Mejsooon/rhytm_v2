@@ -323,6 +323,103 @@ describe("wiersze", () => {
   });
 });
 
+describe("wiersze: wersja i strict", () => {
+  const WERSJA = "2026-12-13T10:00:00.123456+00:00";
+  const KONFLIKT = { ok: false, code: "conflict", message: "Ten wpis zmienił się w innej karcie. Sprawdź go i spróbuj ponownie." };
+  const POLE_OPCJA = "a3000000-0000-4000-8000-000000000008";
+  const POLE_SEKRET = "a3000000-0000-4000-8000-000000000009";
+  const polaStrict = [
+    ...pola,
+    { id: POLE_OPCJA, name: "Typ", type: "select", config: { options: [{ id: "o1", label: "A" }] }, position: 2, is_title: false },
+    { id: POLE_SEKRET, name: "Hasło", type: "secret", config: {}, position: 3, is_title: false },
+  ];
+  const SEKRET = { v: 1 as const, g: 2, iv: "A".repeat(16), ct: "A".repeat(24) };
+
+  // Pierwszy maybeSingle to odczyt wiersza (updateRow), ostatni to wynik UPDATE; tylko on ma `zapis`
+  function tabelaWierszy(odczyt: unknown, zapis: unknown) {
+    const t = fakeTable();
+    const kolejka = [odczyt, zapis];
+    t.maybeSingle = vi.fn(() => Promise.resolve({ data: kolejka.shift() ?? zapis, error: null }));
+    return t;
+  }
+
+  it("updateRow z expected dokłada eq(updated_at) i oddaje wersję z bazy bez zmian", async () => {
+    tables.page_fields = fakeTable({ data: pola });
+    tables.page_rows = tabelaWierszy({ block_id: BLOK, values: {} }, { updated_at: WERSJA });
+    const w = await updateRow(WIERSZ, { [POLE_LICZBA]: "1" }, { expected: "2026-12-13T09:00:00.000001+00:00" });
+    expect(w).toEqual({ ok: true, updatedAt: WERSJA });
+    expect(tables.page_rows.eq).toHaveBeenCalledWith("updated_at", "2026-12-13T09:00:00.000001+00:00");
+    expect(tables.page_rows.select).toHaveBeenCalledWith("updated_at");
+  });
+
+  it("zero zmienionych wierszy: z expected to konflikt, bez expected brak wiersza (też delete i restore)", async () => {
+    tables.page_fields = fakeTable({ data: pola });
+    tables.page_rows = tabelaWierszy({ block_id: BLOK, values: {} }, null);
+    expect(await updateRow(WIERSZ, { [POLE_LICZBA]: "1" }, { expected: WERSJA })).toEqual(KONFLIKT);
+    tables.page_rows = tabelaWierszy({ block_id: BLOK, values: {} }, null);
+    expect(await updateRow(WIERSZ, { [POLE_LICZBA]: "1" })).toEqual({ ok: false, message: "Nie znaleziono wiersza." });
+    for (const [akcja, wynik] of [
+      [deleteRow, KONFLIKT],
+      [restoreRow, KONFLIKT],
+    ] as const) {
+      tables.page_rows = tabelaWierszy(null, null);
+      expect(await akcja(WIERSZ, WERSJA)).toEqual(wynik);
+      expect(tables.page_rows.eq).toHaveBeenCalledWith("updated_at", WERSJA);
+      tables.page_rows = tabelaWierszy(null, null);
+      expect(await akcja(WIERSZ)).toEqual({ ok: false, message: "Nie znaleziono wiersza." });
+      expect(tables.page_rows.eq).not.toHaveBeenCalledWith("updated_at", expect.anything());
+    }
+  });
+
+  it("deleteRow i restoreRow zwracają wersję z bazy", async () => {
+    tables.page_rows = tabelaWierszy(null, { updated_at: WERSJA });
+    expect(await deleteRow(WIERSZ, WERSJA)).toEqual({ ok: true, updatedAt: WERSJA });
+    tables.page_rows = tabelaWierszy(null, { updated_at: WERSJA });
+    expect(await restoreRow(WIERSZ, WERSJA)).toEqual({ ok: true, updatedAt: WERSJA });
+  });
+
+  it("addRow zwraca updatedAt wstawionego wiersza", async () => {
+    tables.page_fields = fakeTable({ data: pola });
+    tables.page_rows = fakeTable({ single: { id: WIERSZ, values: {}, position: 0, deleted_at: null, updated_at: WERSJA } });
+    const w = await addRow(BLOK, { [POLE_LICZBA]: "7" });
+    expect(w.ok && w.row.updatedAt).toBe(WERSJA);
+  });
+
+  it("strict: nieznane pole i nieznana opcja odrzucone bez zapisu; bez strict jak dotąd", async () => {
+    tables.page_fields = fakeTable({ data: polaStrict });
+    const blad = { ok: false, message: "Ten wpis zmienił się w innej karcie. Sprawdź go i spróbuj ponownie." };
+    expect(await updateRow(WIERSZ, { nieznane: "x" }, { strict: true })).toEqual(blad);
+    expect(await updateRow(WIERSZ, { [POLE_OPCJA]: "skasowana" }, { strict: true })).toEqual(blad);
+    expect(await addRow(BLOK, { nieznane: "x" }, { strict: true })).toEqual(blad);
+    expect(await addRow(BLOK, { [POLE_OPCJA]: "skasowana" }, { strict: true })).toEqual(blad);
+    expect(tables.page_rows.update).not.toHaveBeenCalled();
+    expect(tables.page_rows.insert).not.toHaveBeenCalled();
+
+    expect((await updateRow(WIERSZ, { nieznane: "x", [POLE_OPCJA]: "skasowana" })).ok).toBe(true);
+    expect(tables.page_rows.update).toHaveBeenLastCalledWith({ values: { [POLE_TYTUL]: "Dune", [POLE_OPCJA]: null } });
+  });
+
+  it("strict przepuszcza znaną opcję i null w opcji", async () => {
+    tables.page_fields = fakeTable({ data: polaStrict });
+    expect((await updateRow(WIERSZ, { [POLE_OPCJA]: "o1" }, { strict: true })).ok).toBe(true);
+    expect((await updateRow(WIERSZ, { [POLE_OPCJA]: null }, { strict: true })).ok).toBe(true);
+  });
+
+  it("string w polu Sekret nadal odrzucony z expected i strict", async () => {
+    tables.page_fields = fakeTable({ data: polaStrict });
+    tables.vaults = fakeTable({ single: { status: "active", generation: 2 } });
+    const odmowa = { ok: false, message: "Nie zapisano. Sejf musi być odblokowany." };
+    expect(await updateRow(WIERSZ, { [POLE_SEKRET]: "jawne" }, { expected: WERSJA, strict: true })).toEqual(odmowa);
+    expect(await addRow(BLOK, { [POLE_SEKRET]: "jawne" }, { strict: true })).toEqual(odmowa);
+    expect(tables.page_rows.update).not.toHaveBeenCalled();
+    expect(tables.page_rows.insert).not.toHaveBeenCalled();
+    // SecretValue z aktualną generacją przechodzi, ze starą dostaje kod stale_generation
+    tables.page_rows = tabelaWierszy({ block_id: BLOK, values: {} }, { updated_at: WERSJA });
+    expect(await updateRow(WIERSZ, { [POLE_SEKRET]: SEKRET }, { expected: WERSJA, strict: true })).toEqual({ ok: true, updatedAt: WERSJA });
+    expect(await updateRow(WIERSZ, { [POLE_SEKRET]: { ...SEKRET, g: 1 } }, { expected: WERSJA, strict: true })).toMatchObject({ code: "stale_generation" });
+  });
+});
+
 describe("bloki i ustawienia", () => {
   it("updateBlockContent w tabeli zachowuje settings z bazy", async () => {
     tables.page_blocks = fakeTable({

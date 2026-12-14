@@ -1,247 +1,21 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const { toast } = vi.hoisted(() => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
-vi.mock("sonner", () => ({ toast }));
-
-const vault = vi.hoisted(() => ({ state: {} as Record<string, unknown> }));
-vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => vault.state }));
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PageField } from "../fields";
-import { SEJF_ZABLOKOWANY } from "../messages";
 import { RowSheet } from "./row-sheet";
-
-const IV = btoa("iv-dwanascie");
-const A = { v: 1, g: 1, iv: IV, ct: btoa("szyfrogram-A-szesnascie") };
-const NOWY = { v: 1, g: 1, iv: IV, ct: btoa("szyfrogram-nowy-szesnascie") };
-const JAWNE: Record<string, string> = { [A.ct]: "jawne-haslo-A" };
 
 const POLA: PageField[] = [
   { id: "f-serwis", name: "Serwis", type: "text", config: {}, position: 0, isTitle: true },
   { id: "f-haslo", name: "Hasło", type: "secret", config: {}, position: 1, isTitle: false },
 ];
+const WARTOSCI = { "f-serwis": "GitHub", "f-haslo": { v: 1, g: 1, iv: "a", ct: "SZYFROGRAM" } };
 
-function stan(status: string) {
-  vault.state = {
-    status,
-    decrypt: vi.fn(async (v: { ct: string }) => JAWNE[v.ct] ?? null),
-    encrypt: vi.fn(async () => NOWY),
-    confirmReveal: async () => true,
-  };
-}
-
-function arkusz(values: Record<string, unknown> = { "f-serwis": "GitHub", "f-haslo": A }) {
-  const onChange = vi.fn();
-  const onSave = vi.fn();
-  const onCancel = vi.fn();
-  const planClipboardClear = vi.fn(() => true);
-  const el = (open: boolean) => (
-    <RowSheet
-      open={open}
-      title="GitHub"
-      fields={POLA}
-      values={values}
-      today="2026-11-15"
-      onChange={onChange}
-      onSave={onSave}
-      planClipboardClear={planClipboardClear}
-      onCancel={onCancel}
-    />
-  );
-  const wynik = render(el(true));
-  return { ...wynik, onChange, onSave, onCancel, planClipboardClear, zamknij: () => wynik.rerender(el(false)), otworz: () => wynik.rerender(el(true)) };
-}
-
-describe("RowSheet: Sekret", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    stan("odblokowany");
-    vi.stubGlobal("CSS", { supports: () => true });
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
-
-  it("po otwarciu sekret nie jest odszyfrowany: pole „zaszyfrowane”, decrypt nie jest wołany", async () => {
-    arkusz();
-    const pole = screen.getByRole("textbox", { name: "Hasło" });
-    expect(pole).toHaveValue("");
-    expect(pole).toHaveAttribute("placeholder", "zaszyfrowane");
-    // Chwila na ewentualne wczesne odszyfrowanie (efekt po otwarciu)
-    await act(async () => {});
-    expect(vault.state.decrypt).not.toHaveBeenCalled();
-    expect(pole).toHaveValue("");
-  });
-
-  it("fokus w polu odszyfrowuje lokalnie; pole zamaskowane bez autouzupełniania", async () => {
-    arkusz();
-    const pole = screen.getByRole("textbox", { name: "Hasło" });
-    await act(async () => {
-      fireEvent.focus(pole);
-    });
-    await waitFor(() => expect(pole).toHaveValue("jawne-haslo-A"));
-    expect(vault.state.decrypt).toHaveBeenCalledTimes(1);
-    expect(pole.className).toContain("text-security");
-    expect(pole).not.toHaveAttribute("name");
-    expect(pole).toHaveAttribute("data-1p-ignore");
-    expect(pole).toHaveAttribute("data-lpignore", "true");
-    expect(pole).toHaveAttribute("data-bwignore");
-    expect(pole).toHaveAttribute("autocomplete", "off");
-  });
-
-  it("„Pokaż” odszyfrowuje i odsłania, „Ukryj” chowa bez ponownego odszyfrowania", async () => {
-    arkusz();
-    const pole = screen.getByRole("textbox", { name: "Hasło" });
-    fireEvent.click(screen.getByRole("button", { name: "Pokaż: Hasło" }));
-    await waitFor(() => expect(pole).toHaveValue("jawne-haslo-A"));
-    expect(pole.className).not.toContain("text-security");
-    fireEvent.click(screen.getByRole("button", { name: "Ukryj: Hasło" }));
-    expect(pole.className).toContain("text-security");
-    expect(vault.state.decrypt).toHaveBeenCalledTimes(1);
-  });
-
-  it("„Zapisz” szyfruje zmieniony sekret; onChange nie dostaje tekstu jawnego", async () => {
-    const user = userEvent.setup();
-    const { onSave, onChange } = arkusz();
-    const pole = screen.getByRole("textbox", { name: "Hasło" });
-    await user.click(pole);
-    await waitFor(() => expect(pole).toHaveValue("jawne-haslo-A"));
-    await user.clear(pole);
-    await user.type(pole, "nowe-tajne");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ "f-haslo": NOWY }));
-    expect(vault.state.encrypt).toHaveBeenCalledWith("nowe-tajne");
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it("zapis bez dotykania sekretu nie odszyfrowuje, nie szyfruje i nie wysyła go ponownie", async () => {
-    const user = userEvent.setup();
-    const { onSave } = arkusz();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith({}));
-    expect(vault.state.decrypt).not.toHaveBeenCalled();
-    expect(vault.state.encrypt).not.toHaveBeenCalled();
-  });
-
-  it("odszyfrowany, ale niezmieniony sekret nie jest szyfrowany; pusty tekst daje null", async () => {
-    const user = userEvent.setup();
-    const { onSave } = arkusz();
-    const pole = screen.getByRole("textbox", { name: "Hasło" });
-    await user.click(pole);
-    await waitFor(() => expect(pole).toHaveValue("jawne-haslo-A"));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith({}));
-    onSave.mockClear();
-    await user.clear(pole);
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ "f-haslo": null }));
-    expect(vault.state.encrypt).not.toHaveBeenCalled();
-  });
-
-  it("błąd szyfrowania: toast, bez zapisu", async () => {
-    const user = userEvent.setup();
-    (vault.state.encrypt as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("brak klucza"));
-    const { onSave } = arkusz({ "f-serwis": "GitHub", "f-haslo": null });
-    await user.type(screen.getByRole("textbox", { name: "Hasło" }), "tajne");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(SEJF_ZABLOKOWANY));
-    expect(onSave).not.toHaveBeenCalled();
-  });
-
-  it("zamknięty sejf: pole wyłączone, bez tekstu jawnego, oczka i kopiowania", () => {
-    stan("zablokowany");
-    arkusz();
-    const pole = screen.getByRole("textbox", { name: "Hasło" });
-    expect(pole).toBeDisabled();
-    expect(pole).toHaveValue("");
-    expect(pole).toHaveAttribute("placeholder", "zablokowane");
-    expect(screen.queryByRole("button", { name: "Pokaż: Hasło" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Kopiuj: Hasło" })).not.toBeInTheDocument();
-    expect(vault.state.decrypt).not.toHaveBeenCalled();
-  });
-
-  it("zamknięcie arkusza czyści tekst jawny", async () => {
-    const user = userEvent.setup();
-    const { zamknij, otworz } = arkusz({ "f-serwis": "GitHub", "f-haslo": null });
-    await user.type(screen.getByRole("textbox", { name: "Hasło" }), "tajne");
-    zamknij();
-    otworz();
-    expect(screen.getByRole("textbox", { name: "Hasło" })).toHaveValue("");
-  });
-
-  it("kopiowanie zaszyfrowanego sekretu: odszyfrowanie na potrzeby schowka, tekst nie zostaje w polu; czyszczenie planuje tabela", async () => {
-    const writeText = vi.fn(async () => {});
-    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-    const { planClipboardClear } = arkusz();
-    const pole = screen.getByRole("textbox", { name: "Hasło" });
-    vi.useFakeTimers();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Kopiuj: Hasło" }));
-    });
-    expect(vault.state.decrypt).toHaveBeenCalledTimes(1);
-    expect(writeText).toHaveBeenCalledWith("jawne-haslo-A");
-    expect(pole).toHaveValue("");
-    expect(toast).toHaveBeenCalledWith("Skopiowano: Hasło", { description: "Schowek wyczyści się za 30 s." });
-    // Jeden mechanizm czyszczenia: arkusz oddaje plan tabeli (PageTable.zaplanujSchowek), sam niczego nie czyści
-    expect(planClipboardClear).toHaveBeenCalledTimes(1);
-    act(() => vi.advanceTimersByTime(30_000));
-    expect(writeText).toHaveBeenCalledTimes(1);
-  });
-
-  it("kopiowanie: gdy plan czyszczenia zwraca false (sejf zablokowany w trakcie zapisu do schowka), toastu „Skopiowano” nie ma", async () => {
-    const writeText = vi.fn(async () => {});
-    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-    const { planClipboardClear } = arkusz();
-    planClipboardClear.mockReturnValue(false);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Kopiuj: Hasło" }));
-    });
-    expect(writeText).toHaveBeenCalledTimes(1);
-    expect(planClipboardClear).toHaveBeenCalledTimes(1);
-    expect(toast).not.toHaveBeenCalled();
-  });
-
-  it("kopiowanie wpisanego tekstu nie woła decrypt", async () => {
-    // userEvent.setup() podstawia własny schowek, więc atrapa dopiero po nim
-    const user = userEvent.setup();
-    const writeText = vi.fn(async () => {});
-    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-    vi.spyOn(document, "hasFocus").mockReturnValue(true);
-    arkusz({ "f-serwis": "GitHub", "f-haslo": null });
-    await user.type(screen.getByRole("textbox", { name: "Hasło" }), "wpisane");
-    await user.click(screen.getByRole("button", { name: "Kopiuj: Hasło" }));
-    expect(writeText).toHaveBeenCalledWith("wpisane");
-    expect(vault.state.decrypt).not.toHaveBeenCalled();
-  });
-
-  it("kopiowanie zablokowane w trakcie odszyfrowywania: nic nie trafia do schowka", async () => {
-    const writeText = vi.fn(async () => {});
-    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-    let koniec: (t: string) => void = () => {};
-    (vault.state.decrypt as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise<string>((r) => (koniec = r)));
-    const { rerender } = render(
-      <RowSheet open title="GitHub" fields={POLA} values={{ "f-serwis": "GitHub", "f-haslo": A }} today="2026-11-15" onChange={vi.fn()} onSave={vi.fn()} planClipboardClear={() => true} onCancel={vi.fn()} />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Kopiuj: Hasło" }));
-    const odblokowaneDecrypt = vault.state.decrypt;
-    vault.state = { ...vault.state, status: "zablokowany", decrypt: odblokowaneDecrypt };
-    rerender(
-      <RowSheet open title="GitHub" fields={POLA} values={{ "f-serwis": "GitHub", "f-haslo": A }} today="2026-11-15" onChange={vi.fn()} onSave={vi.fn()} planClipboardClear={() => true} onCancel={vi.fn()} />,
-    );
-    await act(async () => koniec("jawne-haslo-A"));
-    expect(writeText).not.toHaveBeenCalled();
-  });
-
-  it("zamaskowane pole blokuje kopiowanie i wycinanie; po oczku nie", async () => {
-    arkusz();
-    const pole = screen.getByRole("textbox", { name: "Hasło" });
-    expect(fireEvent.copy(pole)).toBe(false);
-    expect(fireEvent.cut(pole)).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Pokaż: Hasło" }));
-    await waitFor(() => expect(pole).toHaveValue("jawne-haslo-A"));
-    expect(fireEvent.copy(pole)).toBe(true);
+describe("RowSheet", () => {
+  it("Sekret poza ekranem Hasła: bez szyfrogramu i bez pola, które by go nadpisało", () => {
+    render(<RowSheet open title="GitHub" fields={POLA} values={WARTOSCI} today="2026-11-15" onChange={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getAllByRole("textbox")).toEqual([screen.getByRole("textbox", { name: "Serwis" })]);
+    expect(document.body.innerHTML).not.toContain("SZYFROGRAM");
   });
 
   it("„Zapisz” czeka na koniec zapisu: przycisk wyłączony z aria-busy, arkusz się nie zamyka, potem wraca", async () => {
@@ -250,7 +24,7 @@ describe("RowSheet: Sekret", () => {
     const onSave = vi.fn(() => new Promise<void>((r) => (koniecZapisu = r)));
     const onCancel = vi.fn();
     render(
-      <RowSheet open title="GitHub" fields={POLA} values={{ "f-serwis": "GitHub", "f-haslo": A }} today="2026-11-15" onChange={vi.fn()} onSave={onSave} planClipboardClear={() => true} onCancel={onCancel} />,
+      <RowSheet open title="GitHub" fields={POLA} values={WARTOSCI} today="2026-11-15" onChange={vi.fn()} onSave={onSave} onCancel={onCancel} />,
     );
     const zapisz = screen.getByRole("button", { name: "Zapisz" });
     expect(zapisz).not.toHaveAttribute("aria-busy", "true");
@@ -277,7 +51,6 @@ describe("RowSheet: Subscriptions", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    stan("zablokowany");
   });
 
   function arkuszSub(values: Record<string, unknown>, fields: PageField[] = SUB, allFields?: PageField[]) {
@@ -292,7 +65,6 @@ describe("RowSheet: Subscriptions", () => {
         today="2026-11-15"
         onChange={onChange}
         onSave={vi.fn()}
-        planClipboardClear={() => true}
         onCancel={vi.fn()}
       />,
     );
@@ -429,7 +201,6 @@ describe("RowSheet: układ CMRowEdit", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    stan("zablokowany");
   });
 
   function uklad(values: Record<string, unknown>, onDelete?: () => void) {
@@ -444,7 +215,6 @@ describe("RowSheet: układ CMRowEdit", () => {
         today="2026-11-15"
         onChange={onChange}
         onSave={vi.fn()}
-        planClipboardClear={() => true}
         onCancel={onCancel}
         onDelete={onDelete}
       />,
@@ -480,7 +250,7 @@ describe("RowSheet: układ CMRowEdit", () => {
     const user = userEvent.setup();
     const onDelete = vi.fn();
     const { unmount } = render(
-      <RowSheet open title="A" fields={POLA_UKLADU} values={{}} today="2026-11-15" onChange={vi.fn()} onSave={vi.fn()} planClipboardClear={() => true} onCancel={vi.fn()} />,
+      <RowSheet open title="A" fields={POLA_UKLADU} values={{}} today="2026-11-15" onChange={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} />,
     );
     expect(screen.queryByRole("button", { name: "Usuń wiersz" })).toBeNull();
     unmount();
@@ -496,7 +266,7 @@ describe("RowSheet: układ CMRowEdit", () => {
     const pola: PageField[] = [{ id: "d", name: "Termin", type: "date", config: {}, position: 0, isTitle: false }];
     const onChange = vi.fn();
     render(
-      <RowSheet open title="A" fields={pola} values={{ d: "2026-11-20" }} today="2026-11-15" onChange={onChange} onSave={vi.fn()} planClipboardClear={() => true} onCancel={vi.fn()} />,
+      <RowSheet open title="A" fields={pola} values={{ d: "2026-11-20" }} today="2026-11-15" onChange={onChange} onSave={vi.fn()} onCancel={vi.fn()} />,
     );
     const grupa = screen.getByRole("group", { name: "Termin" });
     expect(within(grupa).getByText("20.11.2026 · za 5 dni")).toBeInTheDocument();

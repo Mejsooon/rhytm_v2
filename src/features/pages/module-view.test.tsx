@@ -29,7 +29,6 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./actions", () => actions);
-vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => ({ status: "ladowanie" }) }));
 
 import { stronaTestowa } from "./table/test-page";
 import { ModuleView } from "./module-view";

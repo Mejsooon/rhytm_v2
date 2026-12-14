@@ -5,12 +5,11 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ReadoutCard } from "@/features/habits/habits-readouts";
+import { ReadoutCard, type ReadoutCardItem } from "@/features/habits/habits-readouts";
 import { SEG } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
-import type { MoneyReadout } from "./model";
 
-export function MoneyReadouts({ items, label }: { items: MoneyReadout[]; label: string }) {
+export function MoneyReadouts({ items, label }: { items: ReadoutCardItem[]; label: string }) {
   // Znaki najdłuższej kwoty (znaczek zmiany zajmuje tyle co dwa): od nich i od szerokości karty zależy wielkość wszystkich liczb
   const znaki = Math.max(1, ...items.filter((r) => !r.nazwa && /^[−\d]/.test(r.v)).map((r) => r.v.length + (r.tri ? 2 : 0)));
   return (

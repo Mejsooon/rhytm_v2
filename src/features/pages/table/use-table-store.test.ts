@@ -74,18 +74,6 @@ describe("useTableStore", () => {
       expect(result.current.rows[0].values[autor.id]).toBe("J. Clear");
     });
 
-    it("udany zapis odświeża updatedAt wiersza", async () => {
-      const b = blok();
-      const autor = b.fields.find((f) => f.name === "Autor")!;
-      const { result } = renderHook(() => useTableStore(b));
-      const przed = Date.now();
-      await act(async () => {
-        await result.current.updateCell(result.current.rows[0], autor, "J. Clear");
-      });
-      expect(Date.parse(result.current.rows[0].updatedAt ?? "")).toBeGreaterThanOrEqual(przed);
-      expect(result.current.rows[1].updatedAt ?? null).toBe(b.rows[1].updatedAt ?? null);
-    });
-
     it("pusty tytuł zapisuje empty_label", async () => {
       const b = blok();
       const tytul = b.fields.find((f) => f.isTitle)!;
@@ -297,26 +285,6 @@ describe("useTableStore", () => {
         await result.current.patchField(status, { config: { ...configX, empty_label: "Y" } });
       });
       expect(result.current.fields.find((f) => f.id === status.id)!.config).toEqual(configX);
-    });
-  });
-
-  describe("saveRow z sekretami z arkusza", () => {
-    it("wysyła szyfrogramy podane przez arkusz razem ze zmienionymi polami", async () => {
-      const b = blok();
-      const sv = { v: 1, g: 1, iv: btoa("iv-dwanascie"), ct: btoa("szyfrogram-A-szesnascie") };
-      const sekret = { id: "f-sekret", name: "Hasło", type: "secret" as const, config: {}, position: 99, isTitle: false };
-      const zSekretem = { ...b, fields: [...b.fields, sekret] };
-      const { result } = renderHook(() => useTableStore(zSekretem));
-      await act(async () => {
-        await result.current.startEdit(result.current.rows[0]);
-      });
-      let wynik: boolean | undefined;
-      await act(async () => {
-        wynik = await result.current.saveRow({ "f-sekret": sv });
-      });
-      expect(wynik).toBe(true);
-      expect(actions.updateRow).toHaveBeenCalledWith("row-1", { "f-sekret": sv });
-      expect(result.current.rows[0].values["f-sekret"]).toEqual(sv);
     });
   });
 
@@ -823,7 +791,7 @@ describe("useTableStore", () => {
   describe("widoki szablonu", () => {
     it("blok szablonu bez klucza views: jednorazowy zapis widoków i grupowania", async () => {
       const b = blok();
-      renderHook(() => useTableStore(b, undefined, "books"));
+      renderHook(() => useTableStore(b, "books"));
       await waitFor(() => expect(actions.saveTableSettings).toHaveBeenCalledTimes(1));
       const [blockId, patch] = actions.saveTableSettings.mock.calls[0];
       expect(blockId).toBe(b.id);
@@ -838,14 +806,14 @@ describe("useTableStore", () => {
 
     it("widoki trafiają od razu do lokalnych ustawień", async () => {
       const b = blok();
-      const { result } = renderHook(() => useTableStore(b, undefined, "books"));
+      const { result } = renderHook(() => useTableStore(b, "books"));
       await waitFor(() => expect(result.current.settings.views).toHaveLength(3));
     });
 
     it("pusta lista views (użytkownik usunął widoki): bez zapisu", async () => {
       const b = blok();
       b.content = { ...b.content, settings: { ...(b.content.settings as object), views: [] } };
-      const { result } = renderHook(() => useTableStore(b, undefined, "books"));
+      const { result } = renderHook(() => useTableStore(b, "books"));
       await act(async () => {});
       expect(actions.saveTableSettings).not.toHaveBeenCalled();
       expect(result.current.settings.views).toEqual([]);
@@ -853,7 +821,7 @@ describe("useTableStore", () => {
 
     it("year_goal: brak w ustawieniach = null; setYearGoal zapisuje patch", async () => {
       const b = blok();
-      const { result } = renderHook(() => useTableStore(b, undefined, null));
+      const { result } = renderHook(() => useTableStore(b, null));
       expect(result.current.settings.year_goal).toBeNull();
       await act(async () => {
         await result.current.setYearGoal(20);
@@ -864,7 +832,7 @@ describe("useTableStore", () => {
 
     it("bez szablonu i bez opcji templateKey: bez zapisu", async () => {
       const b = blok();
-      renderHook(() => useTableStore(b, undefined, null));
+      renderHook(() => useTableStore(b, null));
       await act(async () => {});
       expect(actions.saveTableSettings).not.toHaveBeenCalled();
     });
@@ -872,7 +840,7 @@ describe("useTableStore", () => {
     it("zapis z onlyIfMissing; serwer pomija (widoki już są): bez widoków lokalnie", async () => {
       actions.saveTableSettings.mockResolvedValue({ ok: true, skipped: true });
       const b = blok();
-      const { result } = renderHook(() => useTableStore(b, undefined, "books"));
+      const { result } = renderHook(() => useTableStore(b, "books"));
       await waitFor(() => expect(actions.saveTableSettings).toHaveBeenCalledTimes(1));
       expect(actions.saveTableSettings.mock.calls[0][2]).toEqual({ onlyIfMissing: "views" });
       await act(async () => {});
@@ -883,7 +851,7 @@ describe("useTableStore", () => {
       const d = odroczona<{ ok: true }>();
       actions.saveTableSettings.mockReturnValueOnce(d.obietnica);
       const b = blok();
-      const { result } = renderHook(() => useTableStore(b, undefined, "books"));
+      const { result } = renderHook(() => useTableStore(b, "books"));
       await waitFor(() => expect(actions.saveTableSettings).toHaveBeenCalledTimes(1));
       await act(async () => {
         await result.current.patchSettings({ views: [] });
@@ -897,7 +865,7 @@ describe("useTableStore", () => {
     it("zapis zwraca ok: false: bez widoków lokalnie, bez wyjątku i bez toasta", async () => {
       actions.saveTableSettings.mockResolvedValue({ ok: false, message: "x" });
       const b = blok();
-      const { result } = renderHook(() => useTableStore(b, undefined, "books"));
+      const { result } = renderHook(() => useTableStore(b, "books"));
       await waitFor(() => expect(actions.saveTableSettings).toHaveBeenCalledTimes(1));
       await act(async () => {});
       expect(result.current.settings.views).toEqual([]);
@@ -907,7 +875,7 @@ describe("useTableStore", () => {
     it("zapis odrzucony wyjątkiem: bez widoków lokalnie, bez wyjątku i bez toasta", async () => {
       actions.saveTableSettings.mockRejectedValue(new Error("sieć"));
       const b = blok();
-      const { result } = renderHook(() => useTableStore(b, undefined, "books"));
+      const { result } = renderHook(() => useTableStore(b, "books"));
       await waitFor(() => expect(actions.saveTableSettings).toHaveBeenCalledTimes(1));
       await act(async () => {});
       expect(result.current.settings.views).toEqual([]);
@@ -916,7 +884,7 @@ describe("useTableStore", () => {
 
     it("ponowny render nie zapisuje drugi raz", async () => {
       const b = blok();
-      const { rerender } = renderHook(() => useTableStore(b, undefined, "books"));
+      const { rerender } = renderHook(() => useTableStore(b, "books"));
       await waitFor(() => expect(actions.saveTableSettings).toHaveBeenCalledTimes(1));
       rerender();
       await act(async () => {});
@@ -1152,7 +1120,7 @@ describe("useTableStore", () => {
       const d = odroczona<{ ok: true }>();
       actions.saveTableSettings.mockReturnValueOnce(d.obietnica);
       const b = blok();
-      const { result } = renderHook(() => useTableStore(b, undefined, "books"));
+      const { result } = renderHook(() => useTableStore(b, "books"));
       await waitFor(() => expect(actions.saveTableSettings).toHaveBeenCalledTimes(1));
       let dodanie!: Promise<boolean>;
       act(() => {

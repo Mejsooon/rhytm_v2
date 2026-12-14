@@ -18,6 +18,7 @@ import {
   SEJF_ZABLOKOWANY,
   SEJF_ZMIENIL_SIE,
   SEKRET_ZA_DLUGI,
+  WPIS_ZMIENIONY,
 } from "./messages";
 import type { CellValue, FieldConfig, FieldOption, FieldType, PageField } from "./fields";
 import {
@@ -49,8 +50,16 @@ const BEZ_TYTULU = "Bez tytułu";
 const SEKRET_TYP = "Nie można zmienić typu pola Sekret.";
 const SEKRET_TYLKO_HASLA = "Pole Sekret jest dostępne tylko na stronie Hasła.";
 
-// code: stale_generation = zapis Sekretu z inną generacją sejfu (klient blokuje sejf po kodzie, nie po treści)
-type Blad = { ok: false; message: string; code?: "stale_generation"; limit?: LimitKind };
+// code: stale_generation = zapis Sekretu z inną generacją sejfu (klient blokuje sejf po kodzie, nie po treści);
+// conflict = wiersz zmienił się lub zniknął w innej karcie (nie zgadza się wersja `expected`)
+type Blad = { ok: false; message: string; code?: "stale_generation" | "conflict"; limit?: LimitKind };
+
+// expected = updated_at z bazy (tekst, bo data w JS gubi mikrosekundy); strict = nieznane pole lub opcja to błąd, nie pominięcie
+type RowWrite = { expected?: string; strict?: boolean };
+const wersjaSchema = z.string().min(1).max(64).optional();
+// UPDATE nie dotknął żadnego wiersza: z `expected` to konflikt wersji, bez niego wiersza nie ma
+const brakZapisu = (expected?: string): Blad =>
+  expected === undefined ? { ok: false, message: BRAK_WIERSZA } : { ok: false, message: WPIS_ZMIENIONY, code: "conflict" };
 
 // ---------- Strony ----------
 
@@ -563,6 +572,7 @@ export async function deleteField(fieldId: string): Promise<{ ok: true } | Blad>
 export async function addRow(
   blockId: string,
   values: Record<string, unknown>,
+  opts?: Pick<RowWrite, "strict">,
 ): Promise<{ ok: true; row: PageRow } | Blad> {
   const supabase = await createClient();
   const {
@@ -595,6 +605,10 @@ export async function addRow(
     sejf = wierszSejfu;
   }
 
+  if (opts?.strict && Object.keys(wartosci.data).some((k) => !(pola ?? []).some((p) => p.id === k))) {
+    return { ok: false, message: WPIS_ZMIENIONY };
+  }
+
   // Wartości przez normalizeValue; puste pole tytułowe dostaje etykietę (empty_label)
   const nowe: Record<string, CellValue> = {};
   for (const p of pola ?? []) {
@@ -618,6 +632,10 @@ export async function addRow(
       if (sejf.status !== "active") return { ok: false, message: SEJF_ZABLOKOWANY };
     }
     let v = normalizeValue(pole, wartosci.data[p.id]);
+    // strict: opcja, której pole już nie ma, nie może po cichu zamienić się w puste
+    if (opts?.strict && v === null && (pole.type === "select" || pole.type === "status") && typeof wartosci.data[p.id] === "string") {
+      return { ok: false, message: WPIS_ZMIENIONY };
+    }
     if (pole.isTitle && v === null) v = pole.config.empty_label ?? BEZ_TYTULU;
     nowe[p.id] = v;
   }
@@ -639,7 +657,7 @@ export async function addRow(
       values: nowe as Json,
       position: (ostatni?.position ?? -1) + 1,
     })
-    .select("id, values, position, deleted_at")
+    .select("id, values, position, deleted_at, updated_at")
     .single();
   if (error || !data) return { ok: false, message: BLAD_ZAPISU };
   return {
@@ -649,6 +667,7 @@ export async function addRow(
       values: (data.values ?? {}) as Record<string, unknown>,
       position: data.position,
       deletedAt: data.deleted_at,
+      updatedAt: data.updated_at,
     },
   };
 }
@@ -658,7 +677,8 @@ export async function addRow(
 export async function updateRow(
   rowId: string,
   values: Record<string, unknown>,
-): Promise<{ ok: true } | Blad> {
+  opts?: RowWrite,
+): Promise<{ ok: true; updatedAt: string } | Blad> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -667,7 +687,8 @@ export async function updateRow(
 
   const idOk = idSchema.safeParse(rowId);
   const wartosci = rowValuesSchema.safeParse(values);
-  if (!idOk.success || !wartosci.success) return { ok: false, message: BLAD_ZAPISU };
+  const wersja = wersjaSchema.safeParse(opts?.expected);
+  if (!idOk.success || !wartosci.success || !wersja.success) return { ok: false, message: BLAD_ZAPISU };
 
   const { data: wiersz, error: bladWiersza } = await supabase
     .from("page_rows")
@@ -703,7 +724,10 @@ export async function updateRow(
   const nowe = { ...((wiersz.values ?? {}) as Record<string, unknown>) };
   for (const [klucz, surowa] of Object.entries(wartosci.data)) {
     const p = (pola ?? []).find((f) => f.id === klucz);
-    if (!p) continue;
+    if (!p) {
+      if (opts?.strict) return { ok: false, message: WPIS_ZMIENIONY };
+      continue;
+    }
     const pole: PageField = {
       id: p.id,
       name: p.name,
@@ -722,20 +746,28 @@ export async function updateRow(
       if (sejf.status !== "active") return { ok: false, message: SEJF_ZABLOKOWANY };
     }
     let v = normalizeValue(pole, surowa);
+    // strict: opcja, której pole już nie ma, nie może po cichu zamienić się w puste
+    if (opts?.strict && v === null && (pole.type === "select" || pole.type === "status") && typeof surowa === "string") {
+      return { ok: false, message: WPIS_ZMIENIONY };
+    }
     if (pole.isTitle && v === null) v = pole.config.empty_label ?? BEZ_TYTULU;
     nowe[klucz] = v;
   }
 
-  const { error } = await supabase
+  // Wersja sprawdzana w samym UPDATE: zero wierszy z `expected` = wiersz zmieniony lub usunięty gdzie indziej
+  let zapis = supabase
     .from("page_rows")
     .update({ values: nowe as Json })
     .eq("id", rowId)
     .eq("user_id", user.id);
+  if (wersja.data !== undefined) zapis = zapis.eq("updated_at", wersja.data);
+  const { data: zapisany, error } = await zapis.select("updated_at").maybeSingle();
   if (error) return { ok: false, message: BLAD_ZAPISU };
-  return { ok: true };
+  if (!zapisany) return brakZapisu(wersja.data);
+  return { ok: true, updatedAt: zapisany.updated_at as string };
 }
 
-export async function deleteRow(rowId: string): Promise<{ ok: true } | Blad> {
+export async function deleteRow(rowId: string, expected?: string): Promise<{ ok: true; updatedAt: string } | Blad> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -743,15 +775,20 @@ export async function deleteRow(rowId: string): Promise<{ ok: true } | Blad> {
   if (!user) redirect("/logowanie");
 
   const idOk = idSchema.safeParse(rowId);
+  const wersja = wersjaSchema.safeParse(expected);
   if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
+  if (!wersja.success) return { ok: false, message: BLAD_ZAPISU };
 
-  const { error } = await supabase
+  let zapis = supabase
     .from("page_rows")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", rowId)
     .eq("user_id", user.id);
+  if (wersja.data !== undefined) zapis = zapis.eq("updated_at", wersja.data);
+  const { data, error } = await zapis.select("updated_at").maybeSingle();
   if (error) return { ok: false, message: BLAD_ZAPISU };
-  return { ok: true };
+  if (!data) return brakZapisu(wersja.data);
+  return { ok: true, updatedAt: data.updated_at as string };
 }
 
 // Przed przywróceniem subskrypcji zapisuje zaległe odnowienia, inaczej następny zapis dopisałby okres w koszu.
@@ -788,7 +825,7 @@ async function zapiszOdnowienia(supabase: Awaited<ReturnType<typeof createClient
   return (await syncRenewals(supabase, userId, todayIso(safeTimezone(profil?.timezone)))).ok;
 }
 
-export async function restoreRow(rowId: string): Promise<{ ok: true } | Blad> {
+export async function restoreRow(rowId: string, expected?: string): Promise<{ ok: true; updatedAt: string } | Blad> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -796,17 +833,22 @@ export async function restoreRow(rowId: string): Promise<{ ok: true } | Blad> {
   if (!user) redirect("/logowanie");
 
   const idOk = idSchema.safeParse(rowId);
+  const wersja = wersjaSchema.safeParse(expected);
   if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
+  if (!wersja.success) return { ok: false, message: BLAD_ZAPISU };
 
   if (!(await zapiszOdnowieniaPrzed(supabase, user.id, [rowId]))) return { ok: false, message: BLAD_ZAPISU };
 
-  const { error } = await supabase
+  let zapis = supabase
     .from("page_rows")
     .update({ deleted_at: null })
     .eq("id", rowId)
     .eq("user_id", user.id);
+  if (wersja.data !== undefined) zapis = zapis.eq("updated_at", wersja.data);
+  const { data, error } = await zapis.select("updated_at").maybeSingle();
   if (error) return { ok: false, message: BLAD_ZAPISU };
-  return { ok: true };
+  if (!data) return brakZapisu(wersja.data);
+  return { ok: true, updatedAt: data.updated_at as string };
 }
 
 // ---------- Wiele wierszy naraz ----------

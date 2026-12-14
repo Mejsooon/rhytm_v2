@@ -628,7 +628,7 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "kalendarz-sport", projekt);
   });
 
-  test("zrzuty /hasla (makiety S2VaultSetup, S2Passwords, S2Vault)", async ({
+  test("zrzuty /hasla (makiety CMVaultSetup, CMPasswordAdd, CMPasswords, CMPasswordCategories, CMVaultLocked, CMVaultReset)", async ({
     page,
   }, info) => {
     // PBKDF2 przy ustawieniu sejfu
@@ -636,72 +636,59 @@ test.describe("ekrany z sesją", () => {
     const projekt = info.project.name;
     await zalozKontoStron(page, projekt);
 
-    // Ustawianie hasła głównego (S2VaultSetup)
+    // Tworzenie sejfu (CMVaultSetup)
     await page.goto("/hasla");
-    const ustawianie = page.getByRole("form", {
+    const ustawianie = page.getByRole("dialog", {
       name: "Ustaw hasło główne sejfu",
     });
     await expect(ustawianie).toBeVisible();
     await zrzut(page, "hasla-ustawianie", projekt);
     const glowne = `Glowne-${Date.now()}-Kl3ucz!Dluuugie`;
     await ustawianie.getByLabel("Hasło główne", { exact: true }).fill(glowne);
-    await ustawianie.getByLabel("Powtórz", { exact: true }).fill(glowne);
+    await ustawianie.getByLabel("Powtórz hasło", { exact: true }).fill(glowne);
     await ustawianie
       .getByRole("checkbox", {
         name: "Rozumiem, że zapomnianego hasła głównego nie da się odzyskać.",
       })
       .click();
     await ustawianie.getByRole("button", { name: "Utwórz sejf" }).click();
+    const pasek = page.getByRole("region", { name: "Stan sejfu" });
+    await expect(pasek).toBeVisible({ timeout: 20_000 });
 
-    await expect(
-      page.getByText("Odblokowany · blokada po 5 min", { exact: true }),
-    ).toBeVisible({
-      timeout: 20_000,
-    });
+    // Okno hasła z generatorem (CMPasswordAdd)
+    await page.locator("header").getByRole("button", { name: "Dodaj hasło", exact: true }).click();
+    const okno = page.getByRole("dialog", { name: "Dodaj hasło" });
+    await okno.getByLabel("Serwis", { exact: true }).fill("GitHub");
+    await okno.getByLabel("Adres", { exact: true }).fill("github.com");
+    await okno.getByLabel("Login", { exact: true }).fill("mejson");
+    await okno.getByLabel("Hasło", { exact: true }).fill("Przykladowe-Haslo-1!");
+    await zrzut(page, "hasla-dodawanie", projekt);
+    await okno.getByRole("button", { name: "Dodaj do sejfu", exact: true }).click();
 
-    // Wiersz z hasłem (S2Passwords: odblokowany) z „Dodaj hasło” w nagłówku
-    await page.getByRole("button", { name: "Dodaj hasło", exact: true }).click();
-    const wiersz = page.locator("tbody tr:has(input)");
-    await expect(wiersz).toHaveCount(1);
-    const serwis = wiersz.getByRole("textbox", {
-      name: "Serwis",
-      exact: true,
-    });
-    await serwis.fill("GitHub");
-    await serwis.press("Enter");
-    const login = wiersz.getByRole("textbox", {
-      name: "Login",
-      exact: true,
-    });
-    await login.fill("mejson");
-    await login.press("Enter");
-    await wiersz.getByRole("button", { name: "Hasło: puste" }).click();
-    const haslo = wiersz.getByRole("textbox", {
-      name: "Hasło",
-      exact: true,
-    });
-    await haslo.fill("Przykladowe-Haslo-1!");
-    await haslo.press("Enter");
+    // Otwarty sejf z policzonym raportem i szczegółami wpisu (CMPasswords)
     await expect(
-      wiersz.getByRole("button", { name: "Hasło: zaszyfrowane" }),
+      page.getByRole("region", { name: "GitHub" }).getByText(/^siła: mocne/),
     ).toBeVisible();
     await page.waitForLoadState("networkidle");
     await zrzut(page, "hasla-odblokowane", projekt);
 
-    // Zablokowany sejf (S2Vault): tabela pod rozmyciem, okno „Odblokuj sejf” na środku, bez tytułu „Hasła”
-    await page.getByRole("button", { name: "Zablokuj teraz" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Odblokuj sejf" }),
-    ).toBeVisible();
+    // Kategorie (CMPasswordCategories)
+    await page.getByRole("button", { name: "Edytuj kategorie", exact: true }).click();
+    const kategorie = page.getByRole("dialog", { name: "Kategorie" });
+    await expect(kategorie).toBeVisible();
+    await zrzut(page, "hasla-kategorie", projekt);
+    await kategorie.getByRole("button", { name: "Gotowe", exact: true }).click();
+
+    // Zablokowany sejf (CMVaultLocked): karta nad rozmytym szkieletem bez nazw wpisów
+    await pasek.getByRole("button", { name: "Zablokuj teraz" }).click();
+    const karta = page.getByRole("dialog", { name: "Sejf jest zablokowany" });
+    await expect(karta).toBeVisible();
     await zrzut(page, "hasla-zablokowane", projekt);
 
-    // Reset sejfu (S2VaultReset) z okna odblokowania
-    await page
-      .getByRole("button", { name: "Nie pamiętam hasła — zresetuj sejf" })
-      .click();
-    await expect(
-      page.getByRole("dialog", { name: "Zresetować sejf?" }),
-    ).toBeVisible();
+    // Reset sejfu (CMVaultReset) z karty blokady
+    await karta.getByRole("button", { name: "Nie pamiętasz hasła głównego?" }).click();
+    const reset = page.getByRole("alertdialog", { name: "Zresetować sejf?" });
+    await expect(reset.getByText("1 hasło i 0 notatek", { exact: true })).toBeVisible();
     await zrzut(page, "hasla-reset", projekt);
   });
 

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { act, renderHook } from "@testing-library/react";
+import { act, fireEvent, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { getVault, createVault, rewrapVaultAction, resetVault } = vi.hoisted(() => ({
@@ -18,10 +18,12 @@ vi.mock("./crypto", async (importOriginal) => {
 });
 
 import { createVaultMaterial, unwrapDataKey, type VaultMaterial } from "./crypto";
+import { LOCK_MS, readAttempts } from "./attempts";
 import { useVault, VaultProvider } from "./vault-provider";
 
 const HASLO = "poprawne-haslo-glowne";
 const PIEC_MIN = 5 * 60 * 1000;
+const prawdziweOdwijanie = vi.mocked(unwrapDataKey).getMockImplementation()!;
 let material: VaultMaterial;
 let material2: VaultMaterial;
 let kluczTestowy: CryptoKey;
@@ -50,6 +52,7 @@ beforeAll(async () => {
 beforeEach(() => {
   getVault.mockResolvedValue({
     ok: true,
+    userId: "u1",
     vault: { ...material, generation: 3, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z" },
   });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
@@ -63,7 +66,17 @@ afterEach(() => {
   createVault.mockReset();
   rewrapVaultAction.mockReset();
   resetVault.mockReset();
+  localStorage.clear();
+  vi.mocked(unwrapDataKey).mockReset().mockImplementation(prawdziweOdwijanie);
 });
+
+// Odpowiedź serwera po zmianie hasła na innym urządzeniu (nowszy materiał, hasło HASLO2)
+const nowszySejf = () => ({
+  ok: true,
+  userId: "u1",
+  vault: { ...material2, generation: 3, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-05T10:00:00Z" },
+});
+const BLAD = { ok: false, message: "Nie udało się połączyć z sejfem. Spróbuj ponownie." };
 
 describe("VaultProvider", () => {
   it("po unlock status odblokowany, po 5 min bez aktywności zablokowany", async () => {
@@ -86,6 +99,13 @@ describe("VaultProvider", () => {
       vi.advanceTimersByTime(3000);
     });
     expect(widok.result.current.status).toBe("zablokowany");
+    expect(widok.result.current.idleLock.current).toBe(true);
+    // Kolejna blokada, już z przycisku
+    await act(async () => {
+      await widok.result.current.unlock(HASLO);
+    });
+    act(() => widok.result.current.lock());
+    expect(widok.result.current.idleLock.current).toBe(false);
   });
 
   it("aktywność (zdarzenie zaufane) resetuje licznik", async () => {
@@ -171,7 +191,7 @@ describe("VaultProvider", () => {
     await act(async () => {
       wynik = await widok.result.current.unlock("zle-haslo");
     });
-    expect(wynik).toEqual({ ok: false, message: "Nieprawidłowe hasło główne." });
+    expect(wynik).toEqual({ ok: false, reason: "wrong", message: "Nieprawidłowe hasło główne. Zostały 4 próby." });
     expect(widok.result.current.status).toBe("zablokowany");
   });
 
@@ -183,7 +203,7 @@ describe("VaultProvider", () => {
   });
 
   it("brak sejfu → status brak", async () => {
-    getVault.mockResolvedValue({ ok: true, vault: null });
+    getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
     const widok = await zamontuj();
     expect(widok.result.current.status).toBe("brak");
     expect(widok.result.current.generation).toBeNull();
@@ -196,6 +216,7 @@ describe("VaultProvider", () => {
     });
     getVault.mockResolvedValue({
       ok: true,
+      userId: "u1",
       vault: { ...material, generation: 4, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-02T10:00:00Z" },
     });
     await act(async () => {
@@ -249,7 +270,7 @@ describe("VaultProvider", () => {
     await act(async () => {
       wynik = await widok.result.current.changePassword("zle", "nowe-haslo-glowne");
     });
-    expect(wynik).toEqual({ ok: false, message: "Nieprawidłowe hasło główne." });
+    expect(wynik).toEqual({ ok: false, reason: "wrong", message: "Nieprawidłowe hasło główne. Zostały 4 próby." });
     expect(rewrapVaultAction).not.toHaveBeenCalled();
   });
 
@@ -272,6 +293,7 @@ describe("VaultProvider", () => {
     const widok = await zamontuj();
     getVault.mockResolvedValue({
       ok: true,
+      userId: "u1",
       vault: { ...material2, generation: 3, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-05T10:00:00Z" },
     });
     let wynik: unknown;
@@ -288,7 +310,7 @@ describe("VaultProvider", () => {
     await act(async () => {
       wynik = await widok.result.current.unlock(HASLO2);
     });
-    expect(wynik).toEqual({ ok: false, message: "Nieprawidłowe hasło główne." });
+    expect(wynik).toEqual({ ok: false, reason: "wrong", message: "Nieprawidłowe hasło główne. Zostały 4 próby." });
   });
 
   it("changePassword: nowszy updated_at z innym materiałem → sukces z nowym oczekiwanym updated_at", async () => {
@@ -296,6 +318,7 @@ describe("VaultProvider", () => {
     const widok = await zamontuj();
     getVault.mockResolvedValue({
       ok: true,
+      userId: "u1",
       vault: { ...material2, generation: 3, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-05T10:00:00Z" },
     });
     let wynik: unknown;
@@ -390,7 +413,7 @@ describe("VaultProvider", () => {
   });
 
   it("lock() w trakcie setup: klucz się nie odradza", async () => {
-    getVault.mockResolvedValue({ ok: true, vault: null });
+    getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
     const widok = await zamontuj();
     let rozwiaz!: (r: unknown) => void;
     createVault.mockImplementationOnce(() => new Promise((r) => (rozwiaz = r)));
@@ -419,6 +442,7 @@ describe("VaultProvider", () => {
     });
     getVault.mockResolvedValue({
       ok: true,
+      userId: "u1",
       vault: { ...material, generation: 4, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-02T10:00:00Z" },
     });
     // Złe stare hasło wymusza doczytanie sejfu (odswiez) przy odblokowanym kluczu
@@ -428,6 +452,36 @@ describe("VaultProvider", () => {
     expect(widok.result.current.status).toBe("zablokowany");
     expect(widok.result.current.generation).toBe(4);
     await expect(widok.result.current.encrypt("x")).rejects.toThrow();
+  });
+
+  it.each([
+    ["serwer odmawia, bo sejf jest", () => createVault.mockResolvedValue({ ok: false, message: "Sejf już istnieje." })],
+    ["zginęła odpowiedź", () => createVault.mockRejectedValue(new Error("siec"))],
+  ])("setup: %s → zablokowany, do odblokowania", async (_, ustaw) => {
+    const zSejfem = await getVault();
+    getVault.mockResolvedValueOnce({ ok: true, userId: "u1", vault: null });
+    const widok = await zamontuj();
+    expect(widok.result.current.status).toBe("brak");
+    ustaw();
+    getVault.mockResolvedValue(zSejfem);
+    let wynik: unknown;
+    await act(async () => {
+      wynik = await widok.result.current.setup("bardzo-dobre-haslo-123");
+    });
+    expect(wynik).toEqual({ ok: false, reason: "exists", message: "Sejf już istnieje. Odblokuj go hasłem głównym." });
+    expect(widok.result.current.status).toBe("zablokowany");
+  });
+
+  it("setup: błąd zapisu bez sejfu na serwerze zostawia tworzenie", async () => {
+    getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
+    createVault.mockResolvedValue({ ok: false, message: "Nie udało się zapisać." });
+    const widok = await zamontuj();
+    let wynik: unknown;
+    await act(async () => {
+      wynik = await widok.result.current.setup("bardzo-dobre-haslo-123");
+    });
+    expect(wynik).toEqual({ ok: false, message: "Nie udało się zapisać." });
+    expect(widok.result.current.status).toBe("brak");
   });
 
   it("pierwszy getVault rzuca: status ladowanie, unlock ponawia pobranie", async () => {
@@ -460,5 +514,370 @@ describe("VaultProvider", () => {
     const encrypt = widok.result.current.encrypt;
     widok.unmount();
     await expect(encrypt("x")).rejects.toThrow();
+  });
+});
+
+describe("licznik prób hasła głównego", () => {
+  // Złe hasła bez liczenia PBKDF2: odwinięcie klucza zwraca null
+  async function pomyl(widok: Awaited<ReturnType<typeof zamontuj>>, ile: number) {
+    let wynik: unknown;
+    for (let i = 0; i < ile; i++) {
+      vi.mocked(unwrapDataKey).mockResolvedValueOnce(null);
+      await act(async () => {
+        wynik = await widok.result.current.unlock("zle-haslo");
+      });
+    }
+    return wynik;
+  }
+
+  it("odmiana liczby prób, piąty błąd blokuje; blokada odmawia wszędzie bez PBKDF2 i bez żądania, po 5 min mija", async () => {
+    const widok = await zamontuj();
+    expect(widok.result.current.userId).toBe("u1");
+    expect(widok.result.current.attempts).toEqual({ left: 5, until: null });
+    await pomyl(widok, 1);
+    expect(widok.result.current.attempts).toEqual({ left: 4, until: null });
+    expect(await pomyl(widok, 3)).toMatchObject({ message: "Nieprawidłowe hasło główne. Została 1 próba." });
+    expect(await pomyl(widok, 1)).toEqual({
+      ok: false,
+      reason: "wrong",
+      message: "Nieprawidłowe hasło główne. Sejf zablokowany na 5 min.",
+    });
+    expect(widok.result.current.attempts).toEqual({ left: 0, until: Date.now() + LOCK_MS });
+
+    const pbkdf2 = vi.spyOn(crypto.subtle, "deriveKey");
+    vi.mocked(unwrapDataKey).mockClear();
+    getVault.mockClear();
+    vi.setSystemTime(Date.now() + 55_000);
+    const odmowa = { ok: false, reason: "blocked", message: "Za dużo błędnych prób. Spróbuj za 4:05." };
+    await act(async () => {
+      expect(await widok.result.current.unlock(HASLO)).toEqual(odmowa);
+      expect(await widok.result.current.changePassword(HASLO, "nowe-haslo-glowne")).toEqual(odmowa);
+    });
+    expect(pbkdf2).not.toHaveBeenCalled();
+    expect(unwrapDataKey).not.toHaveBeenCalled();
+    expect(getVault).not.toHaveBeenCalled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(LOCK_MS);
+    });
+    expect(widok.result.current.attempts).toEqual({ left: 5, until: null });
+    let wynik: unknown;
+    await act(async () => {
+      wynik = await widok.result.current.unlock(HASLO);
+    });
+    expect(wynik).toEqual({ ok: true });
+  });
+
+  it("dobre hasło i reset zerują licznik", async () => {
+    resetVault.mockResolvedValue({ ok: true, cleared: 0 });
+    const widok = await zamontuj();
+    await pomyl(widok, 2);
+    await act(async () => {
+      await widok.result.current.unlock(HASLO);
+    });
+    expect(widok.result.current.attempts.left).toBe(5);
+    expect(readAttempts("u1").left).toBe(5);
+    act(() => widok.result.current.lock());
+    await pomyl(widok, 5);
+    await act(async () => {
+      await widok.result.current.reset();
+    });
+    expect(widok.result.current.attempts).toEqual({ left: 5, until: null });
+    expect(readAttempts("u1").left).toBe(5);
+  });
+
+  it.each([
+    ["wyjątek sieci", () => getVault.mockRejectedValue(new Error("siec"))],
+    ["błąd serwera", () => getVault.mockResolvedValue({ ok: false, message: "x" })],
+    ["brak sejfu na serwerze", () => getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null })],
+  ])("ponowny odczyt: %s → błąd sejfu, a nie złe hasło; licznik bez zmian", async (_nazwa, awaria) => {
+    const widok = await zamontuj();
+    awaria();
+    expect(await pomyl(widok, 1)).toEqual(BLAD);
+    expect(readAttempts("u1").left).toBe(5);
+  });
+
+  it("uszkodzony materiał z serwera: błąd sejfu bez PBKDF2 i bez zabranej próby; po naprawie odblokowuje", async () => {
+    const dobry = await getVault();
+    const zly = { ...dobry, vault: { ...dobry.vault, kdf: { ...material.kdf, iterations: 1 } } };
+    getVault.mockResolvedValue(zly);
+    const widok = await zamontuj();
+    await act(async () => {
+      expect(await widok.result.current.unlock(HASLO)).toEqual(BLAD);
+      expect(await widok.result.current.changePassword(HASLO, "nowe-haslo-glowne")).toEqual(BLAD);
+    });
+    expect(unwrapDataKey).not.toHaveBeenCalled();
+    getVault.mockResolvedValue(dobry);
+    await act(async () => {
+      expect(await widok.result.current.unlock(HASLO)).toEqual({ ok: true });
+    });
+    // Uszkodzony dopiero przy doczytaniu po nieudanej próbie
+    getVault.mockResolvedValue(zly);
+    expect(await pomyl(widok, 1)).toEqual(BLAD);
+    expect(readAttempts("u1").left).toBe(5);
+  });
+
+  it("wynik z inną kartą jest wspólny: zapis drugiej karty odświeża stan", async () => {
+    const widok = await zamontuj();
+    localStorage.setItem("rhytm-vault-tries:u1", JSON.stringify({ left: 2, until: null }));
+    act(() => void window.dispatchEvent(new StorageEvent("storage")));
+    expect(widok.result.current.attempts).toEqual({ left: 2, until: null });
+  });
+
+  it("blokada w trakcie próby: ani zabranej próby, ani zerowania", async () => {
+    const widok = await zamontuj();
+    await pomyl(widok, 2);
+    let rozwiaz!: (k: CryptoKey | null) => void;
+    for (const klucz of [null, kluczTestowy]) {
+      vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (rozwiaz = r)));
+      let obietnica!: Promise<unknown>;
+      await act(async () => {
+        obietnica = widok.result.current.unlock("x");
+      });
+      act(() => widok.result.current.lock());
+      await act(async () => {
+        rozwiaz(klucz);
+        await obietnica;
+      });
+    }
+    expect(readAttempts("u1").left).toBe(3);
+  });
+
+  describe("pytanie o hasło przy podglądzie", () => {
+    async function odblokowanyZPytaniem() {
+      getVault.mockResolvedValue({
+        ...(await getVault()),
+        settings: { lockMin: 5, clearClipboard: true, askOnReveal: true },
+      });
+      const widok = await zamontuj();
+      vi.mocked(unwrapDataKey).mockResolvedValueOnce(kluczTestowy);
+      await act(async () => {
+        await widok.result.current.unlock(HASLO);
+      });
+      return widok;
+    }
+    const potwierdz = async (haslo: string) => {
+      fireEvent.change(screen.getByLabelText("Hasło główne"), { target: { value: haslo } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Potwierdź" }));
+      });
+    };
+
+    it("pokazuje złe hasło z liczbą prób, błąd połączenia i blokadę; okno zostaje", async () => {
+      const widok = await odblokowanyZPytaniem();
+      const wynik = vi.fn();
+      await act(async () => void widok.result.current.confirmReveal().then(wynik));
+
+      vi.mocked(unwrapDataKey).mockResolvedValue(null);
+      await potwierdz("zle");
+      expect(screen.getByText("Nieprawidłowe hasło główne. Zostały 4 próby.")).toBeInTheDocument();
+      getVault.mockRejectedValueOnce(new Error("siec"));
+      await potwierdz("zle");
+      expect(screen.getByText(BLAD.message)).toBeInTheDocument();
+      for (let i = 0; i < 4; i++) await potwierdz("zle");
+      expect(screen.getByText("Nieprawidłowe hasło główne. Sejf zablokowany na 5 min.")).toBeInTheDocument();
+      vi.mocked(unwrapDataKey).mockResolvedValue(kluczTestowy);
+      await potwierdz(HASLO);
+      expect(screen.getByText("Za dużo błędnych prób. Spróbuj za 5:00.")).toBeInTheDocument();
+      expect(wynik).not.toHaveBeenCalled();
+      act(() => widok.result.current.lock());
+      await act(async () => {});
+      expect(wynik).toHaveBeenCalledWith(false);
+    });
+
+    it("hasło zmienione na innym urządzeniu: nowe przechodzi po doczytaniu, licznik bez zmian", async () => {
+      const widok = await odblokowanyZPytaniem();
+      getVault.mockResolvedValue(nowszySejf());
+      const wynik = vi.fn();
+      await act(async () => void widok.result.current.confirmReveal().then(wynik));
+      vi.mocked(unwrapDataKey).mockImplementation(async (_h, m) => (m.wrapped_key === material2.wrapped_key ? kluczTestowy : null));
+      await potwierdz(HASLO2);
+      expect(wynik).toHaveBeenCalledWith(true);
+      expect(readAttempts("u1").left).toBe(5);
+    });
+
+    it("drugie pytanie przy otwartym oknie zaczyna z pustym polem i bez starego błędu", async () => {
+      const widok = await odblokowanyZPytaniem();
+      const pierwsze = vi.fn();
+      await act(async () => void widok.result.current.confirmReveal().then(pierwsze));
+      vi.mocked(unwrapDataKey).mockResolvedValueOnce(null);
+      await potwierdz("zle");
+      fireEvent.change(screen.getByLabelText("Hasło główne"), { target: { value: "wpisane" } });
+      await act(async () => void widok.result.current.confirmReveal());
+      expect(pierwsze).toHaveBeenCalledWith(false);
+      expect(screen.getByLabelText("Hasło główne")).toHaveValue("");
+      expect(screen.queryByText(/Nieprawidłowe hasło główne/)).not.toBeInTheDocument();
+    });
+
+    it("sprawdzenie z anulowanego pytania nie odpowiada na następne", async () => {
+      const widok = await odblokowanyZPytaniem();
+      const pierwsze = vi.fn();
+      const drugie = vi.fn();
+      let rozwiaz!: (k: CryptoKey) => void;
+      vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (rozwiaz = r)));
+      await act(async () => void widok.result.current.confirmReveal().then(pierwsze));
+      await potwierdz(HASLO);
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Anuluj" }));
+      });
+      await act(async () => void widok.result.current.confirmReveal().then(drugie));
+      await act(async () => rozwiaz(kluczTestowy));
+      expect(pierwsze).toHaveBeenCalledWith(false);
+      expect(drugie).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Potwierdź" })).toBeInTheDocument();
+    });
+  });
+
+  it("changePassword: nowe hasło z innego urządzenia przechodzi, licznik bez zmian", async () => {
+    rewrapVaultAction.mockResolvedValue({ ok: true, updated_at: "2026-11-06T10:00:00Z" });
+    const widok = await zamontuj();
+    getVault.mockResolvedValue(nowszySejf());
+    await act(async () => {
+      expect(await widok.result.current.changePassword(HASLO2, "nowe-haslo-glowne")).toEqual({ ok: true });
+    });
+    expect(readAttempts("u1").left).toBe(5);
+  });
+});
+
+describe("wczytanie, szkic i zmiana konta", () => {
+  const SZKIC = { v: 1, g: 3, iv: "AAAAAAAAAAAAAAAA", ct: "AAAAAAAAAAAAAAAAAAAAAA==" } as const;
+
+  it("nieudane pierwsze wczytanie → loadFailed, retry() wczytuje", async () => {
+    getVault.mockRejectedValueOnce(new Error("siec")).mockResolvedValueOnce({ ok: false, message: "x" });
+    const widok = await zamontuj();
+    expect(widok.result.current.loadFailed).toBe(true);
+    await act(async () => widok.result.current.retry());
+    expect(widok.result.current.loadFailed).toBe(true);
+    await act(async () => widok.result.current.retry());
+    expect(widok.result.current.loadFailed).toBe(false);
+    expect(widok.result.current.status).toBe("zablokowany");
+  });
+
+  it("nieudane odświeżenie wczytanego sejfu nie jest błędem wczytania", async () => {
+    const widok = await zamontuj();
+    getVault.mockRejectedValue(new Error("siec"));
+    await act(async () => widok.result.current.onStaleGeneration());
+    expect(widok.result.current.loadFailed).toBe(false);
+  });
+
+  it("szkic przeżywa lock(), znika po reset() i po odmontowaniu", async () => {
+    resetVault.mockResolvedValue({ ok: true, cleared: 0 });
+    const widok = await zamontuj();
+    const szkic = widok.result.current.draft;
+    szkic.current = SZKIC;
+    act(() => widok.result.current.lock());
+    expect(szkic.current).toEqual(SZKIC);
+    await act(async () => {
+      await widok.result.current.reset();
+    });
+    expect(szkic.current).toBeNull();
+    szkic.current = SZKIC;
+    widok.unmount();
+    expect(szkic.current).toBeNull();
+  });
+
+  it("saveDraft i readDraft: szkic zaszyfrowany, najnowszy wygrywa, null go kasuje także w trakcie szyfrowania", async () => {
+    const widok = await zamontuj();
+    const v = () => widok.result.current;
+    await act(async () => void (await v().unlock(HASLO)));
+    // Pierwsze szyfrowanie kończy się ostatnie
+    const szyfruj = crypto.subtle.encrypt.bind(crypto.subtle);
+    let pusc!: () => void;
+    const czekaj = new Promise<void>((r) => (pusc = r));
+    vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...a) => {
+      await czekaj;
+      return szyfruj(...a);
+    });
+    const stary = v().saveDraft("stary");
+    await v().saveDraft("nowy-tekst");
+    pusc();
+    await stary;
+    expect(JSON.stringify(v().draft.current)).not.toContain("nowy-tekst");
+    expect(v().draft.current).toMatchObject({ v: 1, g: 3 });
+    expect(await v().readDraft()).toBe("nowy-tekst");
+
+    const wToku = v().saveDraft("po-zapisie");
+    await v().saveDraft(null);
+    await wToku;
+    expect(v().draft.current).toBeNull();
+
+    v().draft.current = SZKIC;
+    expect(await v().readDraft()).toBeNull();
+    expect(v().draft.current).toBeNull();
+  });
+
+  it("blokada w trakcie szyfrowania szkicu zostawia najnowszy, a późniejszy bez klucza go nie unieważnia", async () => {
+    const widok = await zamontuj();
+    const v = () => widok.result.current;
+    await act(async () => void (await v().unlock(HASLO)));
+    const wToku = v().saveDraft("ostatni");
+    await act(async () => {
+      v().lock();
+      await Promise.all([wToku, v().saveDraft("za późno")]);
+    });
+    expect(v().draft.current).not.toBeNull();
+    expect(await v().readDraft()).toBeNull();
+    expect(v().draft.current).not.toBeNull();
+    await act(async () => void (await v().unlock(HASLO)));
+    expect(await v().readDraft()).toBe("ostatni");
+  });
+
+  it("reset w trakcie szyfrowania: szkic poprzedniego sejfu nie zostaje", async () => {
+    resetVault.mockResolvedValue({ ok: true, cleared: 0 });
+    const widok = await zamontuj();
+    await act(async () => void (await widok.result.current.unlock(HASLO)));
+    let pusc!: () => void;
+    const czekaj = new Promise<void>((r) => (pusc = r));
+    const szyfruj = crypto.subtle.encrypt.bind(crypto.subtle);
+    vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...a) => {
+      await czekaj;
+      return szyfruj(...a);
+    });
+    const wToku = widok.result.current.saveDraft("stary sejf");
+    await act(async () => void (await widok.result.current.reset()));
+    pusc();
+    await act(async () => wToku);
+    expect(widok.result.current.draft.current).toBeNull();
+  });
+
+  it("inne konto z tą samą generacją: klucz i szkic poprzedniego znikają, licznik nowego konta", async () => {
+    const widok = await zamontuj();
+    await act(async () => {
+      await widok.result.current.unlock(HASLO);
+    });
+    widok.result.current.draft.current = SZKIC;
+    localStorage.setItem("rhytm-vault-tries:u2", JSON.stringify({ left: 3, until: null }));
+    getVault.mockResolvedValue({ ...nowszySejf(), userId: "u2" });
+    let wynik: unknown;
+    await act(async () => {
+      wynik = await widok.result.current.changePassword("zle", "nowe-haslo-glowne");
+    });
+    expect(wynik).toEqual({ ok: false, message: "Sejf został zablokowany. Spróbuj ponownie." });
+    expect(widok.result.current.status).toBe("zablokowany");
+    expect(widok.result.current.userId).toBe("u2");
+    expect(widok.result.current.draft.current).toBeNull();
+    expect(widok.result.current.attempts.left).toBe(3);
+    expect(readAttempts("u1").left).toBe(5);
+    await expect(widok.result.current.encrypt("x")).rejects.toThrow();
+  });
+
+  it("sejf założony od nowa w trakcie próby: klucz starej generacji nie wchodzi", async () => {
+    const widok = await zamontuj();
+    let rozwiaz!: (k: CryptoKey) => void;
+    vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (rozwiaz = r)));
+    let obietnica!: Promise<unknown>;
+    await act(async () => {
+      obietnica = widok.result.current.unlock(HASLO);
+    });
+    getVault.mockResolvedValue({ ...nowszySejf(), vault: { ...nowszySejf().vault, generation: 4 } });
+    await act(async () => widok.result.current.retry());
+    let wynik: unknown;
+    await act(async () => {
+      rozwiaz(kluczTestowy);
+      wynik = await obietnica;
+    });
+    expect(wynik).toMatchObject({ ok: false });
+    expect(widok.result.current.status).toBe("zablokowany");
+    await expect(widok.result.current.encrypt("x")).rejects.toThrow();
   });
 });

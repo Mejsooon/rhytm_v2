@@ -2289,6 +2289,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: number;
       };
+      count_vault_secrets: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
       create_page: {
         Args: {
           p_blocks: Json;
@@ -2308,6 +2312,10 @@ export type Database = {
           p_to: string;
         };
         Returns: string[];
+      };
+      delete_password_category: {
+        Args: { p_id: string; p_to: string | null };
+        Returns: Json;
       };
       delete_project_area: {
         Args: { p_id: string; p_to: string | null };
@@ -2502,6 +2510,10 @@ export type Database = {
         };
         Returns: string;
       };
+      save_password_category: {
+        Args: { p_id: string | null; p_name: string };
+        Returns: string;
+      };
       save_project: {
         Args: {
           p_change: Json;
@@ -2539,6 +2551,10 @@ export type Database = {
       start_learn_blocks: {
         Args: { p_blocks: Json; p_course: string };
         Returns: string;
+      };
+      undo_delete_password_category: {
+        Args: { p_undo: Json };
+        Returns: undefined;
       };
       undo_delete_project_area: {
         Args: { p_undo: Json };

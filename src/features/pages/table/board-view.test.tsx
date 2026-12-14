@@ -28,8 +28,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("../actions", () => actions);
-const vault = vi.hoisted(() => ({ state: { status: "ladowanie" } as Record<string, unknown> }));
-vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => vault.state }));
 
 import type { LoadedBlock } from "../load-page";
 import type { TemplateKey } from "../templates";
@@ -78,12 +76,31 @@ function kartaTablicy(tytul: string) {
 describe("Tablica (kanban)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vault.state = { status: "ladowanie" };
     for (const a of Object.values(actions)) a.mockResolvedValue({ ok: true });
     actions.addRow.mockImplementation(async (_b: string, values: Record<string, unknown>) => ({
       ok: true,
       row: { id: "srv-1", values, position: 99, deletedAt: null },
     }));
+  });
+
+  it("pole Sekret nie zostawia na karcie żadnego śladu", () => {
+    const tekstKarty = (b: LoadedBlock) => {
+      const { unmount } = render(<PageTable block={b} today={TODAY} templateKey="projects" />);
+      const k = kartaTablicy("Projekt z baz danych");
+      const wynik = [k.textContent, k.querySelectorAll("*").length];
+      unmount();
+      return wynik;
+    };
+    const b = blok("projects", PROJECTS.slice(0, 1));
+    const bez = tekstKarty(b);
+    const sekret = { v: 1, g: 1, iv: btoa("i".repeat(12)), ct: btoa("szyfrogram".repeat(3)) };
+    expect(
+      tekstKarty({
+        ...b,
+        fields: [...b.fields, { id: "f-sekret", name: "Tajne pole", type: "secret", config: {}, position: 99, isTitle: false }],
+        rows: b.rows.map((r) => ({ ...r, values: { ...r.values, "f-sekret": sekret } })),
+      }),
+    ).toEqual(bez);
   });
 
   it("kolumny według pola tablicy szablonu: wszystkie opcje w kolejności pola, także puste; bez tabeli", () => {
@@ -167,51 +184,6 @@ describe("Tablica (kanban)", () => {
     const k = kartaTablicy("rhytm v3");
     expect(within(k).getByText("Własne")).toBeInTheDocument();
     expect(k.textContent).not.toContain("rhytm-v3");
-  });
-
-  it("Hasła: karta bez sekretów i URL — tylko serwis i login", () => {
-    vault.state = { status: "zablokowany" };
-    const pola = [
-      { id: "f-serwis", name: "Serwis", type: "text" as const, config: {}, position: 0, isTitle: true },
-      { id: "f-login", name: "Login", type: "text" as const, config: {}, position: 1, isTitle: false },
-      { id: "f-haslo", name: "Hasło", type: "secret" as const, config: {}, position: 2, isTitle: false },
-      { id: "f-url", name: "URL", type: "url" as const, config: {}, position: 3, isTitle: false },
-      { id: "f-kat", name: "Kategoria", type: "select" as const, config: { options: [{ id: "k1", label: "Praca", color: "" }] }, position: 4, isTitle: false },
-      { id: "f-notatka", name: "Notatka", type: "secret" as const, config: {}, position: 5, isTitle: false },
-    ];
-    const hasla: LoadedBlock = {
-      id: "blok-h",
-      type: "table",
-      position: 0,
-      content: { name: "", settings: { layout: "board", views: [] } },
-      fields: pola,
-      rows: [
-        {
-          id: "r1",
-          values: {
-            "f-serwis": "GitHub",
-            "f-login": "mejson",
-            "f-haslo": { v: 1, g: 1, iv: "aaa", ct: "SZYFROGRAM" },
-            "f-url": "github.com",
-            "f-kat": "k1",
-            "f-notatka": { v: 1, g: 1, iv: "bbb", ct: "NOTATKA" },
-          },
-          position: 0,
-          deletedAt: null,
-        },
-      ],
-    };
-    render(<PageTable block={hasla} today={TODAY} module="passwords" templateKey="passwords" />);
-    const k = kartaTablicy("GitHub");
-    expect(within(k).getByText("mejson")).toBeInTheDocument();
-    expect(k.textContent).not.toContain("github.com");
-    expect(k.textContent).not.toContain("SZYFROGRAM");
-    expect(k.textContent).not.toContain("NOTATKA");
-    // Zamknięty sejf: bez przeciągania, „Dodaj” i menu karty
-    expect(k).not.toHaveAttribute("draggable", "true");
-    expect(screen.queryByRole("button", { name: "Dodaj" })).toBeNull();
-    expect(within(k).queryByRole("button", { name: /Przenieś/ })).toBeNull();
-    expect(screen.queryByText(/Przeciągnij kartę/)).toBeNull();
   });
 
   it("przeciągnięcie karty do innej kolumny zmienia wartość pola tablicy", async () => {

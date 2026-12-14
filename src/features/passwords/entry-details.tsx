@@ -1,0 +1,392 @@
+"use client";
+
+// Prawa kolumna sejfu (CMPasswords .pw-dl): szczegóły wybranego wpisu i historia dostępu na tym urządzeniu.
+// Odsłonięty tekst żyje tylko w stanie pola. Pola mają klucz z wpisu i wersji, więc kasuje go zmiana wyboru, danych i blokada, a schowanie ekranu osobno.
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Copy, Dice3, Ellipsis, ExternalLink, Eye, EyeOff, Lock } from "lucide-react";
+
+import { formatDatePl } from "@/components/controls/calendar-math";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Progress } from "@/components/ui/progress";
+import { dniOd } from "@/features/projects/model";
+import { MENU, POZYCJA } from "@/features/projects/projects-table";
+import { plPlural } from "@/features/sport/model";
+import { ETYKIETA, FLD } from "@/features/sport/sport-dialog";
+import { useVault } from "@/features/vault/vault-provider";
+import { cn } from "@/lib/utils";
+import { accessTime, readAccessLog, type AccessEvent } from "./access-log";
+import { INICJALY } from "./entries-table";
+import { initials, issuesOf, problemOf, safeHref, SCORE_COLORS, SCORE_LABELS, type Check, type Entry, type PasswordsData, type Problem } from "./model";
+
+const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
+const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
+const RAMKA = "flex min-h-9 items-center gap-0.5 rounded-md border border-black/10 bg-[#fafafa] pr-0.5 pl-3 shadow-[0_1px_2px_rgba(0,0,0,.04)]";
+const IKONA = "size-[30px] flex-none rounded-md text-[#18181b]";
+const META =
+  "flex min-w-0 flex-col gap-1 border-l border-black/[.07] px-2.5 py-2 font-mono text-[10px] leading-5 tracking-[.06em] whitespace-nowrap text-[#8a8a86] uppercase first:border-l-0";
+const META_B = "truncate font-sans text-[13px] leading-5 font-medium tracking-normal text-[#18181b] normal-case";
+const ZDARZENIA: Record<AccessEvent["kind"], string> = { revealed: "Odszyfrowano tutaj", copied: "Skopiowano hasło", changed: "Zmieniono hasło" };
+
+export function EntryDetails({
+  data,
+  entry,
+  checks,
+  logVersion,
+  className,
+  onCopyLogin,
+  onCopyPassword,
+  onRevealed,
+  onEdit,
+  onDelete,
+}: {
+  data: PasswordsData;
+  entry: Entry | null;
+  checks: Record<string, Check>;
+  // Rośnie po każdym zapisie w historii dostępu
+  logVersion: number;
+  className: string;
+  onCopyLogin: (e: Entry) => void;
+  onCopyPassword: (e: Entry) => void;
+  onRevealed: (e: Entry) => void;
+  onEdit: (e: Entry, generate: boolean) => void;
+  onDelete: (e: Entry) => void;
+}) {
+  const href = entry && safeHref(entry.url);
+  const nazwa = entry?.service || "Bez nazwy";
+  return (
+    <aside className="flex min-w-0 flex-col gap-4">
+      <section aria-labelledby="dt-t" className={cn(PANEL, "[animation-delay:120ms]", className)}>
+        <div className={NAGLOWEK}>
+          <span id="dt-t" className="kk truncate">
+            {":: 03 · "}
+            <b>{entry ? nazwa : "Szczegóły"}</b>
+          </span>
+          {entry && (
+            // modal={false}: menu modalne blokowałoby kliknięcia w oknie, które się z niego otwiera
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="Akcje" className="flex-none rounded-md text-[#18181b]">
+                  <Ellipsis aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-[200px]")}>
+                <DropdownMenuItem className={POZYCJA} onSelect={() => onEdit(entry, false)}>
+                  Edytuj
+                </DropdownMenuItem>
+                <DropdownMenuItem className={POZYCJA} onSelect={() => onEdit(entry, true)}>
+                  Zmień na nowe hasło
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="-mx-1.5 my-1 bg-[#f0f0f2]" />
+                <DropdownMenuItem className={cn(POZYCJA, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => onDelete(entry)}>
+                  Usuń
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+
+        {entry ? (
+          <>
+            <div className="flex items-center gap-3 border-b border-black/[.07] px-6 py-4">
+              <span aria-hidden="true" className={cn(INICJALY, "size-10 rounded-lg text-sm")}>
+                {initials(entry.service)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="m-0 flex items-center gap-2 font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-medium tracking-[-.02em]">
+                  <span className="truncate">{nazwa}</span>
+                  <span className="inline-flex h-5 flex-none items-center gap-1 rounded-[4px] bg-[#f4f4f5] px-1.5 font-mono text-[10px] tracking-[.06em] text-[#52525b] uppercase">
+                    <Lock aria-hidden="true" className="size-2.5" />
+                    zaszyfrowane
+                  </span>
+                </h2>
+                {href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex w-fit max-w-full items-center gap-1 rounded-sm font-mono text-[12.5px] leading-5 text-[#3f7350] no-underline outline-none hover:underline focus-visible:shadow-focus"
+                  >
+                    <span className="truncate">{entry.url}</span>
+                    <ExternalLink aria-hidden="true" className="size-[11px] flex-none" />
+                  </a>
+                ) : (
+                  <span className="block truncate font-mono text-[12.5px] leading-5 text-[#71717a]">{entry.url || "—"}</span>
+                )}
+              </div>
+            </div>
+            <Pola
+              key={`${entry.id} ${entry.version}`}
+              data={data}
+              entry={entry}
+              checks={checks}
+              onCopyLogin={() => onCopyLogin(entry)}
+              onCopyPassword={() => onCopyPassword(entry)}
+              onRevealed={() => onRevealed(entry)}
+              onGenerate={() => onEdit(entry, true)}
+            />
+          </>
+        ) : (
+          <div className="flex flex-col items-center gap-1.5 px-6 py-12 text-center">
+            <b>Wybierz hasło z listy</b>
+            <span className="text-[13px] leading-[18px] text-[#52525b]">Tu zobaczysz login, hasło i notatkę.</span>
+          </div>
+        )}
+      </section>
+
+      {entry && (
+        <section aria-labelledby="hs-t" className={cn(PANEL, "[animation-delay:150ms]", className)}>
+          <Historia key={`${entry.id} ${logVersion}`} entry={entry} timezone={data.timezone} />
+        </section>
+      )}
+    </aside>
+  );
+}
+
+function Pola({
+  data,
+  entry,
+  checks,
+  onCopyLogin,
+  onCopyPassword,
+  onRevealed,
+  onGenerate,
+}: {
+  data: PasswordsData;
+  entry: Entry;
+  checks: Record<string, Check>;
+  onCopyLogin: () => void;
+  onCopyPassword: () => void;
+  onRevealed: () => void;
+  onGenerate: () => void;
+}) {
+  const c = checks[entry.id];
+  const problem = problemOf(entry, checks, data.today);
+  const brak = entry.password === null || c?.state === "none";
+  const zepsute = entry.password === "broken" || c?.state === "broken";
+  const takieSame = data.entries.filter((e) => e.id !== entry.id && checks[e.id]?.state === "ok" && checks[e.id].print === c?.print);
+  const OSTRZEZENIA: Record<Problem, [tytul: string, opis: string]> = {
+    missing: ["Brak hasła", "Ten wpis nie ma hasła. Ustaw nowe."],
+    broken: ["Nieczytelne hasło", "Nie da się go odczytać — ustaw nowe hasło."],
+    weak: ["Słabe hasło", "Jest za krótkie albo za proste."],
+    reuse: ["Powtórzone hasło", `To samo hasło masz w: ${takieSame.map((e) => e.service || "Bez nazwy").join(", ")}.`],
+    old: ["Stare hasło", `Nie zmieniane od ${plPlural(Math.floor(dniOd(entry.changed, data.today) / 365), "roku", "lat", "lat")}.`],
+  };
+
+  return (
+    <div className="flex flex-col gap-3.5 px-6 pt-4 pb-5">
+      <div className={FLD}>
+        <span className={cn(ETYKIETA, "leading-5")}>Login</span>
+        <div className={RAMKA}>
+          <span title={entry.login} className="min-w-0 flex-1 truncate text-sm">
+            {entry.login || "—"}
+          </span>
+          <Button variant="ghost" size="icon-sm" aria-label="Kopiuj login" disabled={!entry.login} className={IKONA} onClick={onCopyLogin}>
+            <Copy aria-hidden="true" className="size-3.5" />
+          </Button>
+        </div>
+      </div>
+
+      <div className={FLD}>
+        <Sekret
+          etykieta="Hasło"
+          biernik="hasło"
+          mono
+          wartosc={brak ? null : zepsute ? "broken" : entry.password}
+          pusty="—"
+          maska={"•".repeat(Math.min(14, c?.length ?? 14))}
+          onRevealed={onRevealed}
+        >
+          <Button variant="ghost" size="icon-sm" aria-label="Kopiuj hasło" disabled={brak || zepsute} className={IKONA} onClick={onCopyPassword}>
+            <Copy aria-hidden="true" className="size-3.5" />
+          </Button>
+        </Sekret>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
+          <Progress
+            aria-hidden="true"
+            value={(c?.score ?? 0) * 25}
+            style={{ "--sila": SCORE_COLORS[c?.score ?? 0] } as CSSProperties}
+            className="bg-black/[.06] *:data-[slot=progress-indicator]:animate-[rh-fill_.8s_cubic-bezier(.16,1,.3,1)_backwards] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-(--sila)"
+          />
+          <span
+            className={cn(
+              "font-mono text-[11.5px] leading-4 text-[#71717a]",
+              c?.state === "ok" && (c.score >= 3 ? "text-[#2f5239]" : c.score === 2 ? "text-[#c2410c]" : "text-[#b42318]"),
+              brak && "text-[#b42318]",
+            )}
+          >
+            {brak ? "brak hasła" : c?.state === "ok" ? `siła: ${SCORE_LABELS[c.score]} · ${c.length} zn.` : "siła: —"}
+          </span>
+        </div>
+      </div>
+
+      {problem && (
+        <div
+          className={cn(
+            "flex flex-col items-start gap-1 rounded-md border px-3 py-2.5",
+            problem === "reuse" || problem === "old" ? "border-[#fbd9bd] bg-[#fff7ed] text-[#7c2d12]" : "border-[#f6d6d2] bg-[#fff7f6] text-[#7a271a]",
+          )}
+        >
+          <b className="text-[13px] leading-[18px]">{OSTRZEZENIA[problem][0]}</b>
+          <span className="text-xs leading-4">{OSTRZEZENIA[problem][1]}</span>
+          <Button size="sm" variant="outline" className="mt-1.5 border-black/10 bg-white text-[13.5px] text-[#18181b] hover:bg-[#f6f6f6] has-[>svg]:px-3" onClick={onGenerate}>
+            <Dice3 aria-hidden="true" className="size-3.5" />
+            Wygeneruj nowe
+          </Button>
+        </div>
+      )}
+
+      <div className={FLD}>
+        <Sekret etykieta="Notatka" biernik="notatkę" wartosc={entry.note} pusty="brak" maska="•••••••••••••••" />
+      </div>
+
+      <div className="grid grid-cols-3 rounded-md border border-black/[.07]">
+        <span className={META}>
+          kategoria
+          <b className={META_B}>{data.categories.find((k) => k.id === entry.categoryId)?.name}</b>
+        </span>
+        <span className={META}>
+          zmienione
+          <b className={cn(META_B, "font-mono text-[12.5px] leading-5 tabular-nums", issuesOf(entry, checks, data.today).old && "text-[#c2410c]")}>{formatDatePl(entry.changed)}</b>
+        </span>
+        <span className={META}>
+          2FA
+          <b className={cn(META_B, entry.tfa ? "text-[#2f5239]" : "text-[#c2410c]")}>{entry.tfa ? "włączone" : "wyłączone"}</b>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// Hasło albo notatka: maska i oczko, które odszyfrowuje na żądanie
+function Sekret({
+  etykieta,
+  biernik,
+  mono = false,
+  wartosc,
+  pusty,
+  maska,
+  onRevealed,
+  children,
+}: {
+  etykieta: string;
+  // „Pokaż …”
+  biernik: string;
+  // Hasło: znaki w kolorach według rodzaju
+  mono?: boolean;
+  wartosc: Entry["password"];
+  pusty: string;
+  maska: string;
+  onRevealed?: () => void;
+  children?: ReactNode;
+}) {
+  const { confirmReveal, decrypt } = useVault();
+  // false = nie da się odczytać
+  const [jawny, setJawny] = useState<string | false | null>(null);
+  // Next chowa opuszczoną trasę w <Activity> razem ze stanem i DOM, więc odsłonięty tekst kasujemy sami.
+  // Nowy numer porzuca też odszyfrowanie w toku.
+  const widok = useRef(0);
+  useLayoutEffect(
+    () => () => {
+      widok.current += 1;
+      setJawny(null);
+    },
+    [],
+  );
+  const widac = typeof jawny === "string";
+  const nieczytelne = wartosc === "broken" || jawny === false;
+  const KROJ = mono && "font-mono text-[13.5px] tracking-[.03em]";
+
+  async function przelacz() {
+    if (widac) return setJawny(null);
+    const nr = widok.current;
+    if (wartosc === null || wartosc === "broken" || !(await confirmReveal())) return;
+    const tekst = await decrypt(wartosc).catch(() => null);
+    // Inny wpis, nowe dane, blokada albo wyjście z ekranu w trakcie
+    if (nr !== widok.current) return;
+    setJawny(tekst ?? false);
+    if (tekst !== null) onRevealed?.();
+  }
+
+  return (
+    <>
+      <span className={cn(ETYKIETA, "leading-5")}>{etykieta}</span>
+      <div className={RAMKA}>
+        {widac ? (
+          // Długi tekst się zawija, a spacje zostają; translate="no", żeby nie trafił do tłumacza przeglądarki
+          <span translate="no" className={cn("notranslate max-h-60 min-w-0 flex-1 overflow-y-auto py-1.5 text-sm wrap-anywhere whitespace-pre-wrap", KROJ)}>
+            {mono
+              ? [...jawny].map((z, i) => (
+                  <span key={i} className={/\d/.test(z) ? "text-[#2643a8]" : !/\p{L}/u.test(z) ? "text-[#b42318]" : z === z.toLowerCase() ? "text-[#3f3f46]" : undefined}>
+                    {z}
+                  </span>
+                ))
+              : jawny}
+          </span>
+        ) : (
+          <span className={cn("min-w-0 flex-1 truncate text-sm", nieczytelne ? "text-[#b42318]" : KROJ)}>
+            {nieczytelne ? "nie da się odczytać" : wartosc === null ? pusty : maska}
+          </span>
+        )}
+        {/* Pusta notatka nie ma oczka, puste hasło ma wyłączone */}
+        {(mono || wartosc !== null) && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`${widac ? "Ukryj" : "Pokaż"} ${biernik}`}
+            disabled={wartosc === null || nieczytelne}
+            className={IKONA}
+            onClick={() => void przelacz()}
+          >
+            {widac ? <EyeOff aria-hidden="true" className="size-[15px]" /> : <Eye aria-hidden="true" className="size-[15px]" />}
+          </Button>
+        )}
+        {children}
+      </div>
+    </>
+  );
+}
+
+const HTH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] text-[#71717a] uppercase first:pl-6 last:pr-6";
+const HTD = "h-10 truncate border-t border-black/[.07] px-3 py-0 text-[13.5px] group-first/h:border-t-0 first:pl-6 last:pr-6";
+
+// Zdarzenia czytane raz: nowy wpis i nowy zapis w historii zmieniają klucz
+function Historia({ entry, timezone }: { entry: Entry; timezone: string }) {
+  const { userId } = useVault();
+  const [zdarzenia] = useState(() => {
+    const teraz = Date.now();
+    return (userId ? readAccessLog(userId, entry.id) : []).map((z) => ({ t: ZDARZENIA[z.kind], w: accessTime(z.at, teraz, timezone) }));
+  });
+  const wiersze = [...zdarzenia, { t: ZDARZENIA.changed, w: formatDatePl(entry.changed) }];
+  return (
+    <>
+      <div className={NAGLOWEK}>
+        <span id="hs-t" className="kk">
+          {":: 04 · "}
+          <b>Historia dostępu</b>
+        </span>
+        <span className="kk">{wiersze.length}</span>
+      </div>
+      <table className="w-full table-fixed border-collapse">
+        <thead>
+          <tr>
+            <th scope="col" className={HTH}>Zdarzenie</th>
+            <th scope="col" className={cn(HTH, "w-[152px] text-right")}>Kiedy</th>
+          </tr>
+        </thead>
+        <tbody>
+          {wiersze.map((z, i) => (
+            <tr key={i} className="group/h hover:bg-[#fcfcfb]">
+              <td className={HTD}>
+                <i aria-hidden="true" className="mr-2.5 inline-block size-2 rounded-[2px] bg-[#d4d4d8] align-[1px] group-first/h:bg-[#3f7350]" />
+                {z.t}
+              </td>
+              <td className={cn(HTD, "text-right font-mono text-[12.5px] text-[#71717a] tabular-nums")}>{z.w}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">tylko to urządzenie · zapis lokalny</p>
+    </>
+  );
+}

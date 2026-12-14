@@ -16,7 +16,6 @@ const ZAKLADKA =
 export function ViewTabs({
   tabs,
   activeId,
-  readOnly = false,
   onSelect,
   onAdd,
   onRename,
@@ -25,8 +24,6 @@ export function ViewTabs({
 }: {
   tabs: { id: string | null; name: string; count: number }[];
   activeId: string | null;
-  // Tabela tylko do odczytu (np. zamknięty sejf): zakładki przełączają, ale nie da się ich zmieniać
-  readOnly?: boolean;
   onSelect: (id: string | null) => void;
   onAdd: () => void;
   onRename: (id: string, name: string) => void;
@@ -57,7 +54,7 @@ export function ViewTabs({
         const aktywna = t.id === activeId;
         const id = t.id;
         // „⋯” przy aktywnym zapisanym widoku albo przy widoku z otwartym menu
-        const kropki = id !== null && !readOnly && (aktywna || menu === id) && zmiana?.id !== id;
+        const kropki = id !== null && (aktywna || menu === id) && zmiana?.id !== id;
         if (id !== null && zmiana?.id === id) {
           return (
             <input
@@ -91,7 +88,7 @@ export function ViewTabs({
               aria-pressed={aktywna}
               onClick={() => onSelect(id)}
               onDoubleClick={() => {
-                if (id === null || readOnly) return;
+                if (id === null) return;
                 anulowano.current = false;
                 setZmiana({ id, nazwa: t.name });
               }}
@@ -172,17 +169,15 @@ export function ViewTabs({
           </span>
         );
       })}
-      {!readOnly && (
-        <button
-          type="button"
-          onClick={onAdd}
-          title="Zapisz obecne filtry jako nowy widok"
-          className={cn(ZAKLADKA, "mr-[18px] text-[#a3a3a3]")}
-        >
-          <Plus aria-hidden="true" className="size-3.5" />
-          Widok
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onAdd}
+        title="Zapisz obecne filtry jako nowy widok"
+        className={cn(ZAKLADKA, "mr-[18px] text-[#a3a3a3]")}
+      >
+        <Plus aria-hidden="true" className="size-3.5" />
+        Widok
+      </button>
     </div>
   );
 }

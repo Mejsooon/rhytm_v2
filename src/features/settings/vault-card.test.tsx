@@ -60,6 +60,7 @@ let material: VaultMaterial;
 function zSejfem() {
   getVault.mockResolvedValue({
     ok: true,
+    userId: "u1",
     vault: {
       ...material,
       generation: 1,
@@ -111,7 +112,7 @@ beforeAll(async () => {
 }, 30000);
 
 beforeEach(() => {
-  countSecrets.mockResolvedValue({ ok: true, count: 3 });
+  countSecrets.mockResolvedValue({ ok: true, passwords: 3, notes: 0 });
 });
 
 afterEach(() => {
@@ -120,6 +121,7 @@ afterEach(() => {
   createVault.mockReset();
   rewrapVaultAction.mockReset();
   resetVault.mockReset();
+  localStorage.clear();
   // Przywraca prawdziwe webCryptoAvailable po teście „nieobsługiwany”
   vi.mocked(webCryptoAvailable).mockRestore();
 });
@@ -163,15 +165,58 @@ describe("VaultCard", () => {
     await user.click(screen.getByRole("button", { name: "test-podglad" }));
     await user.type(within(screen.getByRole("dialog")).getByLabelText("Hasło główne"), "zle-haslo");
     await user.click(screen.getByRole("button", { name: "Potwierdź" }));
-    expect(await within(screen.getByRole("dialog")).findByText("Nieprawidłowe hasło główne.")).toBeInTheDocument();
+    expect(await within(screen.getByRole("dialog")).findByText(/^Nieprawidłowe hasło główne\. Zostały 4 próby\.$/)).toBeInTheDocument();
     await user.type(within(screen.getByRole("dialog")).getByLabelText("Hasło główne"), STARE);
     await user.click(screen.getByRole("button", { name: "Potwierdź" }));
     await waitFor(() => expect(screen.getByTestId("podglad")).toHaveTextContent("tak"), { timeout: 5000 });
   }, 30000);
 
+  it("wyjście z Ustawień czyści wpisane hasła główne", async () => {
+    const user = userEvent.setup();
+    zSejfem();
+    const ekran = (mode: "visible" | "hidden") => (
+      <VaultProvider>
+        <React.Activity mode={mode}>
+          <VaultCard />
+        </React.Activity>
+      </VaultProvider>
+    );
+    const { rerender } = render(ekran("visible"));
+    const pola = ["Obecne hasło główne", "Nowe hasło główne", "Powtórz nowe hasło"];
+    await screen.findByLabelText(pola[0]);
+    for (const p of pola) await user.type(screen.getByLabelText(p), NOWE);
+    await act(async () => rerender(ekran("hidden")));
+    expect(document.body.innerHTML).not.toContain(NOWE);
+    for (const p of pola) expect(screen.getByLabelText(p)).toHaveValue("");
+    await act(async () => rerender(ekran("visible")));
+    for (const p of pola) expect(screen.getByLabelText(p)).toHaveValue("");
+  });
+
+  it("wyjście z Ustawień zamyka pytanie o hasło główne", async () => {
+    const user = userEvent.setup();
+    zSejfem();
+    getVault.mockResolvedValue({ ...(await getVault()), settings: { lockMin: 5, clearClipboard: true, askOnReveal: true } });
+    const ekran = (mode: "visible" | "hidden") => (
+      <VaultProvider>
+        <Odblokuj haslo={STARE} etykieta="test-odblokuj" />
+        <React.Activity mode={mode}>
+          <VaultCard />
+        </React.Activity>
+      </VaultProvider>
+    );
+    const { rerender } = render(ekran("visible"));
+    await user.click(screen.getByRole("button", { name: "test-odblokuj" }));
+    await screen.findByText("Odblokowany");
+    await user.click(screen.getByRole("switch", { name: "Pytaj o hasło przy podglądzie" }));
+    expect(screen.getByRole("dialog", { name: "Potwierdź hasłem głównym" })).toBeInTheDocument();
+    await act(async () => rerender(ekran("hidden")));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(saveVaultSettings).not.toHaveBeenCalled();
+  }, 30000);
+
   it("bez sejfu: Ustaw sejf", async () => {
     const user = userEvent.setup();
-    getVault.mockResolvedValue({ ok: true, vault: null });
+    getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
     await zamontuj();
     expect(screen.getByText("Nie ustawiony")).toBeInTheDocument();
     expect(screen.queryByText("Zmień hasło główne")).not.toBeInTheDocument();
@@ -260,7 +305,7 @@ describe("VaultCard", () => {
     // Złe obecne hasło: błąd, serwer nie dostaje zapisu, pola wyczyszczone
     await user.click(przycisk);
     expect(
-      await screen.findByText("Nieprawidłowe hasło główne."),
+      await screen.findByText(/^Nieprawidłowe hasło główne\. Zostały 4 próby\.$/),
     ).toBeInTheDocument();
     expect(rewrapVaultAction).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Obecne hasło główne")).toHaveValue("");
@@ -278,7 +323,7 @@ describe("VaultCard", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText("Nieprawidłowe hasło główne."),
+      screen.queryByText(/Nieprawidłowe hasło główne/),
     ).not.toBeInTheDocument();
     expect(screen.getByLabelText("Obecne hasło główne")).toHaveValue("");
     expect(rewrapVaultAction).toHaveBeenCalledTimes(1);
@@ -298,7 +343,7 @@ describe("VaultCard", () => {
 
     await user.click(screen.getByRole("button", { name: "Zresetuj sejf…" }));
     expect(await screen.findByText("Zresetować sejf?")).toBeInTheDocument();
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("alertdialog");
     const zresetuj = Array.from(dialog.querySelectorAll("button")).find(
       (b) => b.textContent === "Zresetuj sejf",
     )!;
@@ -321,7 +366,7 @@ describe("VaultCard", () => {
 
   it("po utworzeniu i resecie wraca „Nie ustawiony”, a nie formularz ustawiania", async () => {
     const user = userEvent.setup();
-    getVault.mockResolvedValue({ ok: true, vault: null });
+    getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
     createVault.mockImplementation(async () => {
       // Po utworzeniu serwer zwraca już sejf (provider doczytuje created_at)
       zSejfem();
@@ -335,7 +380,7 @@ describe("VaultCard", () => {
       screen.getByLabelText("Hasło główne"),
       "Dobre-haslo-glowne-1",
     );
-    await user.type(screen.getByLabelText("Powtórz"), "Dobre-haslo-glowne-1");
+    await user.type(screen.getByLabelText("Powtórz hasło"), "Dobre-haslo-glowne-1");
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Utwórz sejf" }));
     expect(
@@ -348,7 +393,7 @@ describe("VaultCard", () => {
       screen.getByLabelText("Wpisz RESETUJ, żeby potwierdzić"),
       "RESETUJ",
     );
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("alertdialog");
     await user.click(
       Array.from(dialog.querySelectorAll("button")).find(
         (b) => b.textContent === "Zresetuj sejf",
@@ -373,6 +418,7 @@ describe("VaultCard", () => {
       const updatedAt = `2026-11-21T1${licznik}:00:00Z`;
       getVault.mockResolvedValue({
         ok: true,
+        userId: "u1",
         vault: {
           ...m,
           generation: 1,
@@ -433,13 +479,27 @@ describe("VaultCard", () => {
     await user.type(screen.getByLabelText("Powtórz nowe hasło"), NOWE);
     await user.click(screen.getByRole("button", { name: "Zmień hasło główne" }));
     expect(
-      await screen.findByText("Nieprawidłowe hasło główne."),
+      await screen.findByText(/^Nieprawidłowe hasło główne\. Zostały 4 próby\.$/),
     ).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Obecne hasło główne"), "a");
     expect(
-      screen.queryByText("Nieprawidłowe hasło główne."),
+      screen.queryByText(/Nieprawidłowe hasło główne/),
     ).not.toBeInTheDocument();
+  }, 60000);
+
+  it("przerwa po błędnych próbach: komunikat w stopce, nie jako złe hasło przy polu", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("rhytm-vault-tries:u1", JSON.stringify({ left: 0, until: Date.now() + 120_000 }));
+    zSejfem();
+    await zamontuj();
+    await user.type(screen.getByLabelText("Obecne hasło główne"), STARE);
+    await user.type(screen.getByLabelText("Nowe hasło główne"), NOWE);
+    await user.type(screen.getByLabelText("Powtórz nowe hasło"), NOWE);
+    await user.click(screen.getByRole("button", { name: "Zmień hasło główne" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^Za dużo błędnych prób\. Spróbuj za \d:\d\d\.$/);
+    expect(screen.getByLabelText("Obecne hasło główne")).not.toHaveAttribute("aria-invalid", "true");
+    expect(rewrapVaultAction).not.toHaveBeenCalled();
   }, 60000);
 
   it("reset odmontowuje formularz: po ponownym ustawieniu pola są puste", async () => {
@@ -457,7 +517,7 @@ describe("VaultCard", () => {
       screen.getByLabelText("Wpisz RESETUJ, żeby potwierdzić"),
       "RESETUJ",
     );
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("alertdialog");
     await user.click(
       Array.from(dialog.querySelectorAll("button")).find(
         (b) => b.textContent === "Zresetuj sejf",
@@ -476,7 +536,7 @@ describe("VaultCard", () => {
       screen.getByLabelText("Hasło główne"),
       "Dobre-haslo-glowne-1",
     );
-    await user.type(screen.getByLabelText("Powtórz"), "Dobre-haslo-glowne-1");
+    await user.type(screen.getByLabelText("Powtórz hasło"), "Dobre-haslo-glowne-1");
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Utwórz sejf" }));
     expect(await screen.findByLabelText("Obecne hasło główne")).toHaveValue("");

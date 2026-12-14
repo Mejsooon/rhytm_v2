@@ -24,7 +24,7 @@ import { PREFIKS_TYMCZASOWY } from "./use-table-store";
 // Tablica (S2Table.dc.html, bcols): kolumna na każdą opcję pola tablicy (w kolejności pola, także pusta),
 // „Bez wartości” na końcu tylko z wierszami. Nagłówek kolumny: odznaka opcji, liczba kart i podsumowanie grupy.
 // Karta: tytuł i pola jak r.meta (Wybór jako plakietka, data z „za N dni”, kwota, gwiazdki, tekst) — bez pola
-// tablicy, ukrytych pól i nigdy bez wartości Sekretu (w module Hasła karta ma tylko serwis i login).
+// tablicy, ukrytych pól i Sekretu.
 // Przeciąganie (HTML5) albo menu karty „Przenieś do…” (klawiatura) zmienia wartość pola tablicy; zapis
 // i cofnięcie po błędzie robi store (updateCell). „Dodaj” w kolumnie tworzy wiersz z wartością tej kolumny.
 export function BoardView({
@@ -33,8 +33,6 @@ export function BoardView({
   rows,
   boardField,
   today,
-  readOnly,
-  passwords,
   summaries,
   adding,
   addField,
@@ -53,9 +51,6 @@ export function BoardView({
   // Pole kolumn (Wybór albo Status); null = komunikat z przyciskiem dodania pola
   boardField: PageField | null;
   today: IsoDate;
-  readOnly: boolean;
-  // Moduł Hasła: na karcie tylko login
-  passwords: boolean;
   // Podsumowanie kolumny (klucz opcji → tekst), jak w nagłówku grupy tabeli
   summaries: Map<string, string>;
   // „Dodaj” czeka na serwer
@@ -99,10 +94,8 @@ export function BoardView({
   if (bezWartosci) kolumny.push(bezWartosci);
 
   const tytulowe = fields.find((f) => f.isTitle);
-  // Pola na karcie: widoczne, bez tytułu, pola tablicy i Sekretu; w module Hasła tylko login
-  const polaKarty = visibleFields.filter(
-    (f) => !f.isTitle && f.id !== pole.id && f.type !== "secret" && (!passwords || f.name === "Login"),
-  );
+  // Pola na karcie: widoczne, bez tytułu, pola tablicy i Sekretu
+  const polaKarty = visibleFields.filter((f) => !f.isTitle && f.id !== pole.id && f.type !== "secret");
   const przeciaganyWiersz = przeciagana ? rows.find((r) => r.id === przeciagana) : undefined;
 
   return (
@@ -157,8 +150,8 @@ export function BoardView({
                   (f) => f.type === "renewal" && f.config.active_field_id !== undefined && !rowActive(f, fields, r.values),
                 );
                 const zapisywana = r.id.startsWith(PREFIKS_TYMCZASOWY);
-                const nazywana = r.id === newCardId && !readOnly;
-                const moznaPrzenosic = !readOnly && !zapisywana && !nazywana;
+                const nazywana = r.id === newCardId;
+                const moznaPrzenosic = !zapisywana && !nazywana;
                 // r.meta z makiety: pola karty w kolejności widoku
                 const meta: React.ReactNode[] = [];
                 for (const f of polaKarty) {
@@ -225,7 +218,7 @@ export function BoardView({
                     }}
                     // Kliknięcie karty otwiera arkusz wiersza; kliknięcia z menu (portal) nie liczą się
                     onClick={(e) => {
-                      if (readOnly || zapisywana || nazywana) return;
+                      if (zapisywana || nazywana) return;
                       if (!(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return;
                       if (e.target instanceof Element && e.target.closest("[data-menu-karty]")) return;
                       onOpen(r);
@@ -266,8 +259,7 @@ export function BoardView({
                     ) : (
                       <button
                         type="button"
-                        disabled={readOnly}
-                        className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left font-medium whitespace-normal text-foreground outline-none focus-visible:shadow-focus disabled:cursor-default"
+                        className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left font-medium whitespace-normal text-foreground outline-none focus-visible:shadow-focus"
                       >
                         {tytul}
                       </button>
@@ -322,27 +314,22 @@ export function BoardView({
                   </article>
                 );
               })}
-              {!readOnly && (
-                <button
-                  type="button"
-                  disabled={adding}
-                  onClick={() => onAdd(wartosc)}
-                  className={cn(PRZYCISK_PASKA, "justify-start disabled:cursor-not-allowed disabled:opacity-[.64]")}
-                >
-                  <Plus aria-hidden="true" className="size-3.5" />
-                  Dodaj
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={adding}
+                onClick={() => onAdd(wartosc)}
+                className={cn(PRZYCISK_PASKA, "justify-start disabled:cursor-not-allowed disabled:opacity-[.64]")}
+              >
+                <Plus aria-hidden="true" className="size-3.5" />
+                Dodaj
+              </button>
             </section>
           );
         })}
       </div>
-      {/* Podpowiedź tylko wtedy, gdy da się przeciągać */}
-      {!readOnly && (
-        <p className="m-0 text-xs text-muted-foreground">
-          Przeciągnij kartę do innej kolumny, żeby zmienić {pole.name.toLowerCase()}.
-        </p>
-      )}
+      <p className="m-0 text-xs text-muted-foreground">
+        Przeciągnij kartę do innej kolumny, żeby zmienić {pole.name.toLowerCase()}.
+      </p>
     </div>
   );
 }
