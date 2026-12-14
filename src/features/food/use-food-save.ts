@@ -30,13 +30,14 @@ export function useFoodSave(zSerwera: FoodData) {
     return { ...stan, shopping: [...stan.shopping.filter((s) => s !== stary), nowy] };
   });
 
-  // Ostatni zapis w kolejce i te same zmiany, które jeszcze trwają (drugie kliknięcie w to samo)
+  // Ostatni zapis w kolejce i klucz ostatniej czynności, dopóki trwa: drugie kliknięcie w to samo przepada,
+  // ale „zjedz – cofnij – zjedz” zapisuje się w całości
   const kolejka = useRef<Promise<unknown>>(Promise.resolve());
-  const trwaja = useRef(new Set<string>());
+  const ostatnia = useRef("");
 
   function wykonaj<U>(klucz: string, zmiana: Zmiana, akcja: () => Promise<{ ok: true; undo: U } | { ok: false; message: string }>, tekst: string | null, cofnij: (u: U) => ReturnType<typeof undoEntries>) {
-    if (trwaja.current.has(klucz)) return Promise.resolve(false);
-    trwaja.current.add(klucz);
+    if (ostatnia.current === klucz) return Promise.resolve(false);
+    ostatnia.current = klucz;
     const zapis = kolejka.current.then(() => akcja().catch(() => null));
     kolejka.current = zapis;
     let koniec!: (ok: boolean) => void;
@@ -44,7 +45,7 @@ export function useFoodSave(zSerwera: FoodData) {
     startTransition(async () => {
       pokaz(zmiana);
       const w = await zapis;
-      trwaja.current.delete(klucz);
+      if (ostatnia.current === klucz) ostatnia.current = "";
       koniec(w?.ok === true);
       if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
       else if (tekst !== null) {
