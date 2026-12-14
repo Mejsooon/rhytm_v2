@@ -245,6 +245,7 @@ describe("useGymStore", () => {
           equipment: null,
           note: null,
           rest_s: null,
+          hidden: false,
         },
       ],
       sets: [

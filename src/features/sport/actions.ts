@@ -14,6 +14,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
+import { runKcal } from "./kcal";
 import { EXERCISE_LIBRARY } from "./library";
 import { loadSportAll } from "./load-sport";
 import {
@@ -22,7 +23,6 @@ import {
   BLAD_PRZYSZLOSCI,
   DOMYSLNA_PRZERWA_S,
   RUN_KIND_LABEL,
-  runKcal,
   sessionBefore,
   templateOccurrences,
   type Feeling,
@@ -287,11 +287,8 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
     difficulty: dane.difficulty,
     feeling: dane.feeling,
     weight_kg_snapshot: waga,
-    // Dystans jest wymagany przy czasie (walidacja), więc tu oba są liczbami
-    kcal:
-      dane.durationS !== null && dane.distanceKm !== null
-        ? runKcal(dane.distanceKm, dane.durationS, waga)
-        : null,
+    // Plan nie ma wyniku, więc i kcal
+    kcal: wykonany ? runKcal(dane.distanceKm, waga) : null,
   };
 
   if (dane.id) {

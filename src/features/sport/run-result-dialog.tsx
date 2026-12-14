@@ -13,6 +13,7 @@ import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/lib/action-result";
 import { saveRun, type RunInput } from "./actions";
+import { runKcal } from "./kcal";
 import type { SportData } from "./load-sport";
 import {
   BLAD_DYSTANSU,
@@ -24,7 +25,6 @@ import {
   isRunKm,
   parseDuration,
   parseKm,
-  runKcal,
   weekStats,
   type Feeling,
   type SportItem,
@@ -114,7 +114,7 @@ export function RunResultDialog({
   const wynik = dobryKm && sekundy ? { km: dobryKm, s: sekundy, tempo: sekundy / dobryKm } : null;
   const roznica = wynik && planTempo !== null ? Math.round(wynik.tempo - planTempo) : null;
 
-  const kcal = wynik && runKcal(wynik.km, wynik.s, profile.weightKg);
+  const kcal = wynik && runKcal(wynik.km, profile.weightKg);
   const cel = profile.kmGoalOn && profile.weeklyKmGoal > 0 ? ` / ${liczba(profile.weeklyKmGoal)}` : "";
   const tydzienKm = weekStats(data.items, weekStartOf(item.date, profile.weekStart)).km + (wynik?.km ?? 0);
 

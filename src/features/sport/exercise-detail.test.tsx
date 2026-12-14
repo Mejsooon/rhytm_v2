@@ -56,6 +56,7 @@ function dane(zmiany: Partial<ExerciseData> = {}): ExerciseData {
       equipment: null,
       note: null,
       rest_s: null,
+      hidden: false,
     },
     history: [
       sesja("se", "2026-02-10", [seriaTreningu("e1", "se", WYCISKANIE, 1, 1, 50, 10, true)]),

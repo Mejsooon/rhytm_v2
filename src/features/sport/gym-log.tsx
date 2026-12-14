@@ -19,6 +19,7 @@ import { saveExercise, saveSessionAsTemplate, type ExerciseInput } from "./actio
 import { cancelGymLog, saveGymLog, switchDraftTemplate, type GymSaveResult } from "./gym-actions";
 import { exerciseCatalog, ExerciseFormDialog, ExerciseIcon, ExercisePickDialog, FinishDialog } from "./gym-dialogs";
 import { ExerciseCard } from "./gym-exercise-card";
+import { gymMet, metKcal } from "./kcal";
 import type { WorkoutData } from "./load-sport";
 import {
   BLAD_PRZYSZLOSCI,
@@ -183,6 +184,7 @@ export function GymLog({
   const slupki = [...poprzednie, { id: session.id, dzien: ten, kg: objetosc }];
   const maks = Math.max(1, ...slupki.map((s) => s.kg)) * 1.1;
 
+  const kcal = metKcal(gymMet(trudnosc), minuty === null ? null : minuty * 60, profile.weightKg);
   const czasNapis = minuty === null ? "—" : gmm(minuty);
   const startNapis = startMin === null ? "—" : hhmm(startMin);
   const odczyt: Readout[] = [
@@ -590,6 +592,7 @@ export function GymLog({
             ["Serie", `${sklep.doneCount}/${sklep.totalCount}`],
             ["Ćwiczenia", String(exercises.filter((e) => e.sets.some((s) => s.done)).length)],
             ["Czas", `${czasNapis} h`],
+            ["Kcal", kcal === null ? "—" : `≈ ${kcal}`],
           ]}
           records={rekordy.map((r) => r.tekst)}
           empty={puste}

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
-import { runKcal, type SportItem } from "./model";
+import { runKcal } from "./kcal";
+import type { SportItem } from "./model";
 
 const { getUser, from, rpc, revalidatePath, loadSportAll } = vi.hoisted(() => ({
   getUser: vi.fn(),
@@ -177,7 +178,7 @@ describe("saveRun", () => {
     expect((tables.runs as Fake).insert).toHaveBeenCalledWith(
       expect.objectContaining({
         duration_s: 3000,
-        kcal: runKcal(10, 3000, 70),
+        kcal: runKcal(10, 70),
         weight_kg_snapshot: 70,
       }),
     );
@@ -208,7 +209,7 @@ describe("saveRun", () => {
       expect.objectContaining({
         session_id: SESJA,
         weight_kg_snapshot: 65,
-        kcal: runKcal(10, 3000, 65),
+        kcal: runKcal(10, 65),
       }),
       { onConflict: "session_id" },
     );

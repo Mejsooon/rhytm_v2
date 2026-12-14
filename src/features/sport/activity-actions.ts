@@ -9,7 +9,8 @@ import { todayIso } from "@/components/controls/calendar-math";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
-import { activityKcal, activityKinds } from "./activities";
+import { activityKinds } from "./activities";
+import { metKcal } from "./kcal";
 import { loadSportAll } from "./load-sport";
 import { BLAD_PRZYSZLOSCI, formatDuration } from "./model";
 import { runRecords } from "./overview-model";
@@ -139,7 +140,7 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult &
       distance_km: dystans,
       duration_s: a.durationS,
       difficulty: a.difficulty,
-      kcal: a.done ? activityKcal(znany?.met ?? 5, a.durationS, profil.data?.weight_kg ?? null) : null,
+      kcal: a.done ? metKcal(znany?.met ?? 5, a.durationS, profil.data?.weight_kg ?? null) : null,
     },
     { onConflict: "session_id" },
   );

@@ -365,6 +365,8 @@ describe("saveGymLog", () => {
       start_local: "2026-11-18T09:30:00",
       end_local: "2026-11-18T10:30:00",
       difficulty: 7,
+      // (5 MET − 1) × 70 kg × 1 h
+      kcal: 280,
       note: "ok",
       skipped_at: null,
       skip_reason: null,
@@ -372,6 +374,28 @@ describe("saveGymLog", () => {
     expect(kasowanie.delete).toHaveBeenCalledTimes(1);
     expect(kasowanie.eq).toHaveBeenCalledWith("session_id", SESJA);
     expect(kasowanie.eq).toHaveBeenCalledWith("done", false);
+  });
+
+  it("edycja zrobionego: kcal przelicza zmiana czasu albo trudności, sama notatka zostawia dawne", async () => {
+    const dawna = { draft: false, completed: true, start_local: "2026-11-18T09:30:00", end_local: "2026-11-18T10:30:00", difficulty: 7, kcal: 320 };
+    for (const [zmiana, kcal] of [
+      [{ note: "inna" }, 320],
+      [{ difficulty: 9 }, 350],
+      [{ durationMin: 90 }, 420],
+    ] as const) {
+      const zapis = zapisana();
+      tables.sport_sessions = [sesja(dawna), zapis];
+      expect(await saveGymLog(SESJA, { ...wpis, ...zmiana })).toMatchObject({ ok: true });
+      expect(zapis.update).toHaveBeenCalledWith(expect.objectContaining({ kcal }));
+    }
+  });
+
+  it("bez wagi w profilu trening zapisuje się bez kcal", async () => {
+    const zapis = zapisana();
+    tables.profiles = fakeTable({ single: { timezone: "Europe/Warsaw", weight_kg: null } });
+    tables.sport_sessions = [sesja(), zapis];
+    expect(await saveGymLog(SESJA, wpis)).toMatchObject({ ok: true });
+    expect(zapis.update).toHaveBeenCalledWith(expect.objectContaining({ kcal: null }));
   });
 
   it("seria z samym dystansem i bez done przeżywa zapis, pusta znika", async () => {

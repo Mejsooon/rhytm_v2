@@ -13,6 +13,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { powiadomORekordach } from "./gym-records";
+import { gymMet, metKcal } from "./kcal";
 import { BLAD_PRZYSZLOSCI, DOMYSLNA_PRZERWA_S, estimateMinutes, PRZERWANA_ZMIANA, templateOccurrences } from "./model";
 import { gymLogInputSchema, gymLogSaveSchema, idSchema } from "./schemas";
 import { serieDoPlanu, serieZSzablonu, sesjeZWpisanymi } from "./template-sets";
@@ -259,7 +260,7 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
   const parsed = gymLogSaveSchema.safeParse(d);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const dane = parsed.data;
-  const { data: profil, error: bladProfilu } = await supabase.from("profiles").select("timezone").eq("user_id", userId).maybeSingle();
+  const { data: profil, error: bladProfilu } = await supabase.from("profiles").select("timezone, weight_kg").eq("user_id", userId).maybeSingle();
   if (bladProfilu) return { ok: false, message: BLAD_ZAPISU };
   if (dane.date > todayIso(safeTimezone(profil?.timezone))) return { ok: false, message: BLAD_PRZYSZLOSCI, field: "date" };
 
@@ -276,7 +277,7 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
   const [{ data: sesja, error }, { data: zrobione, error: bladSerii }] = await Promise.all([
     supabase
       .from("sport_sessions")
-      .select("template_id, template_date, draft, completed")
+      .select("template_id, template_date, draft, completed, start_local, end_local, difficulty, kcal")
       .eq("id", id)
       .eq("user_id", userId)
       .eq("type", "gym")
@@ -316,6 +317,14 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
   }
 
   const start = `${dane.date}T${dane.start}:00`;
+  // Edycja samej notatki albo serii nie przelicza kcal dawnego treningu z dzisiejszej wagi
+  const teSameKcal =
+    sesja.completed &&
+    sesja.kcal !== null &&
+    sesja.difficulty === dane.difficulty &&
+    sesja.end_local !== null &&
+    Date.parse(`${sesja.end_local}Z`) - Date.parse(`${sesja.start_local}Z`) === dane.durationMin * 60000;
+  const kcal = teSameKcal ? sesja.kcal : metKcal(gymMet(dane.difficulty), dane.durationMin * 60, profil?.weight_kg ?? null);
   const zapisz = (zakonczony: boolean, dzien?: string) =>
     supabase
       .from("sport_sessions")
@@ -325,6 +334,7 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
         start_local: start,
         end_local: plusMinuty(start, dane.durationMin),
         difficulty: dane.difficulty,
+        kcal,
         note: dane.note,
         skipped_at: null,
         skip_reason: null,

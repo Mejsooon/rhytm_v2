@@ -1,4 +1,4 @@
-// Sport: tempo, kcal, 1RM, objętość, rekordy, wystąpienia szablonów, statystyki tygodnia
+// Sport: tempo, 1RM, objętość, rekordy, wystąpienia szablonów, statystyki tygodnia
 // i siatka miesiąca — czyste funkcje. Daty to 'YYYY-MM-DD', godziny to czas ścienny bez strefy.
 import {
   buildMonthGrid,
@@ -208,19 +208,6 @@ export function formatVolume(kg: number): string {
   const [calosc, ulamek] = String(Math.round(kg * 10) / 10).split(".");
   const zOdstepami = calosc.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   return ulamek ? `${zOdstepami},${ulamek}` : zOdstepami;
-}
-
-// ACSM: VO2 = 3,5 + 0,2 × prędkość [m/min]; kcal = VO2 × waga × minuty / 1000 × 5
-export function runKcal(
-  distanceKm: number,
-  durationS: number,
-  weightKg: number | null,
-): number | null {
-  if (weightKg === null) return null;
-  const minuty = durationS / 60;
-  const predkosc = (distanceKm * 1000) / minuty;
-  const vo2 = 3.5 + 0.2 * predkosc;
-  return Math.round(((vo2 * weightKg * minuty) / 1000) * 5);
 }
 
 // Godzina wpisana ręcznie: "7:30" -> 450; zły zapis -> null
@@ -520,7 +507,7 @@ export function sessionItems(
       endLocal: s.end_local,
       distanceKm: (bieg ?? inna)?.distance_km ?? null,
       durationS: (bieg ?? inna)?.duration_s ?? null,
-      kcal: (bieg ?? inna)?.kcal ?? null,
+      kcal: kind === "gym" ? s.kcal : ((bieg ?? inna)?.kcal ?? null),
       difficulty: kind === "gym" ? s.difficulty : ((bieg ?? inna)?.difficulty ?? null),
       ...(kind === "other" && { color: kolory.get(s.title.toLowerCase()) ?? ACTIVITY_COLORS[0] }),
       runKind: bieg ? (bieg.kind as RunKind) : null,
@@ -541,23 +528,21 @@ export function sportItemHref(item: Pick<SportItem, "date" | "key">): string {
   return `/sport?miesiac=${item.date.slice(0, 7)}&wybrany=${item.key}`;
 }
 
-// Statystyki 7 dni od weekStartDate: km i kcal tylko z wykonanych biegów,
+// Statystyki 7 dni od weekStartDate: km tylko z wykonanych biegów,
 // tempo = Σ czas / Σ km, done = wykonane sesje obu rodzajów.
 export function weekStats(
   items: SportItem[],
   weekStartDate: IsoDate,
-): { km: number; paceS: number | null; done: number; kcal: number } {
+): { km: number; paceS: number | null; done: number } {
   const koniec = addDays(weekStartDate, 6);
   let km = 0;
   let sekundy = 0;
-  let kcal = 0;
   let done = 0;
 
   for (const i of items) {
     if (i.date < weekStartDate || i.date > koniec || i.planned) continue;
     done += 1;
     if (i.kind === "run") {
-      kcal += i.kcal ?? 0;
       // tempo tylko z biegów z dystansem i czasem naraz
       if (i.distanceKm !== null && i.durationS !== null) {
         km += i.distanceKm;
@@ -565,7 +550,7 @@ export function weekStats(
       }
     }
   }
-  return { km, paceS: km > 0 ? sekundy / km : null, done, kcal };
+  return { km, paceS: km > 0 ? sekundy / km : null, done };
 }
 
 // Siatka miesiąca 6 × 7 dla 'YYYY-MM'

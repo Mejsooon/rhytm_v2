@@ -173,6 +173,7 @@ export function daneSportu(
         equipment: null,
         note: null,
         rest_s: null,
+        hidden: false,
       },
       {
         id: WYCISKANIE,
@@ -185,6 +186,7 @@ export function daneSportu(
         equipment: null,
         note: null,
         rest_s: null,
+        hidden: false,
       },
     ],
     setsHistory: [

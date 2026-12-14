@@ -20,7 +20,6 @@ import {
   historyOrder,
   monthGrid,
   recordSetIds,
-  runKcal,
   runFormInput,
   sessionItems,
   sessionVolume,
@@ -107,17 +106,6 @@ describe("effectiveKg", () => {
     expect(formatVolume(652.5)).toBe("652,5");
     expect(formatVolume(12345.25)).toBe("12 345,3");
     expect(formatVolume(0)).toBe("0");
-  });
-});
-
-describe("runKcal", () => {
-  it("liczy wg ACSM", () => {
-    const v = (8 * 1000) / (2896 / 60);
-    const oczekiwane = Math.round(
-      (((3.5 + 0.2 * v) * 72 * (2896 / 60)) / 1000) * 5,
-    );
-    expect(runKcal(8, 2896, 72)).toBe(oczekiwane);
-    expect(runKcal(8, 2896, null)).toBeNull();
   });
 });
 
@@ -506,12 +494,17 @@ describe("sessionItems", () => {
     template_date: null,
     note: null,
     difficulty: null,
+    kcal: null,
     created_at: null,
     ...o,
   });
   it("trening przeniesiony na inny dzień zachowuje dzień planu z szablonu", () => {
     const [i] = sessionItems([sesja({ type: "gym", template_id: "t1", template_date: "2026-11-12", start_local: "2026-11-16T17:00:00" })], []);
     expect(i).toMatchObject({ date: "2026-11-16", templateDate: "2026-11-12" });
+  });
+
+  it("siłownia bierze kcal z sesji", () => {
+    expect(sessionItems([sesja({ type: "gym", completed: true, kcal: 370 })], [])[0].kcal).toBe(370);
   });
 
   const bieg = (o: Partial<RunRow>): RunRow => ({
@@ -594,7 +587,6 @@ describe("weekStats", () => {
     date: string,
     km: number | null,
     s: number | null,
-    kcal: number | null,
     planned = false,
   ): SportItem => ({
     key: date,
@@ -609,7 +601,7 @@ describe("weekStats", () => {
     showInCalendar: true,
     distanceKm: km,
     durationS: s,
-    kcal,
+    kcal: null,
     difficulty: null,
     runKind: "easy",
     note: null,
@@ -618,20 +610,19 @@ describe("weekStats", () => {
     skipReason: null,
     feeling: null,
   });
-  it("sumuje km, tempo i kcal wykonanych biegów", () => {
+  it("sumuje km i tempo wykonanych biegów", () => {
     const w = weekStats(
       [
-        bieg("2026-11-16", 10, 3480, 700),
-        bieg("2026-11-18", 6, 2130, 400),
-        bieg("2026-11-20", 5, null, null, true),
-        bieg("2026-11-23", 9, 3000, 600),
+        bieg("2026-11-16", 10, 3480),
+        bieg("2026-11-18", 6, 2130),
+        bieg("2026-11-20", 5, null, true),
+        bieg("2026-11-23", 9, 3000),
       ],
       "2026-11-16",
     );
     expect(w.km).toBe(16);
     expect(w.paceS).toBe((3480 + 2130) / 16);
     expect(w.done).toBe(2);
-    expect(w.kcal).toBe(1100);
   });
   it("bez biegów tempo to null", () => {
     expect(weekStats([], "2026-11-16").paceS).toBeNull();

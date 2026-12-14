@@ -69,7 +69,7 @@ describe("saveActivity", () => {
       expect.objectContaining({ type: "other", title: "Tenis", completed: true, note: null }),
     );
     expect(tables.activities.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ session_id: "s1", kind: "Tenis", kcal: 657, distance_km: null }),
+      expect.objectContaining({ session_id: "s1", kind: "Tenis", kcal: 570, distance_km: null }),
       { onConflict: "session_id" },
     );
     expect(tables.activity_kinds.insert).not.toHaveBeenCalled();

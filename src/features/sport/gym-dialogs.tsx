@@ -333,7 +333,7 @@ export function FinishDialog({
         </Button>
       }
     >
-      <div className="grid flex-none grid-cols-4 gap-px overflow-hidden rounded-[12px] border border-[#f0f0f2] bg-[#f0f0f2]">
+      <div className="grid flex-none grid-cols-[repeat(5,auto)] gap-px overflow-hidden rounded-[12px] border border-[#f0f0f2] bg-[#f0f0f2]">
         {stats.map(([k, v]) => (
           <div key={k} className="flex flex-col gap-0.5 bg-[#fafafa] px-3 py-2.5">
             <span className="text-xs leading-4 text-[#52525b]">{k}</span>
