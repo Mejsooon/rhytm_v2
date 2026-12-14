@@ -102,7 +102,9 @@ export function TripPopover({
         onCloseAutoFocus={(ev) => {
           ev.preventDefault();
           const aktywny = document.activeElement;
-          if (kotwica.isConnected && (aktywny === null || aktywny === document.body || tresc.current?.contains(aktywny))) kotwica.focus();
+          // Wpis usunięty z Kalendarza zniknął razem z fokusem: wracamy na pasek jego wyjazdu
+          if (!kotwica.isConnected) return document.querySelector<HTMLElement>(`[data-trip-key^="trip:${trip.id}"]`)?.focus();
+          if ((aktywny === null || aktywny === document.body || tresc.current?.contains(aktywny))) kotwica.focus();
         }}
         className="relative flex max-h-(--radix-popover-content-available-height) w-[300px] flex-col overflow-y-auto rounded-[8px] border-black/[.07] p-3.5 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]"
       >

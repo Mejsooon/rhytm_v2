@@ -3,7 +3,7 @@
 // Siatka godzin dla widoku tygodnia i dnia (web) wg CMCalendar.dc.html (widoki week i day).
 // Siatka sama jest przewijanym elementem i wypełnia wysokość rodzica (karta w calendar-view); nagłówek
 // dni i „cały dzień” są przyklejone u góry. Cała doba 00–24 o stałej wysokości godziny (tydzień 48 px,
-// dzień 52 px), przewinięta przy montażu do 07:00 albo do trwającego bloku. Matematyka kliknięć
+// dzień 52 px), przewinięta przy montażu do 07:00, wcześniejszego wpisu wyjazdu albo trwającego bloku. Matematyka kliknięć
 // i przeciągania liczy minuty od północy.
 // Pozycje bloków to czas ścienny (startMin), więc nie zależą od stref.
 import { useEffect, useRef, useState } from "react";
@@ -194,7 +194,8 @@ export function TimeGrid({
     ? " animate-in fade-in-0 zoom-in-96 fill-mode-both duration-[450ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:animate-none"
     : "";
 
-  // Przy montażu: do trwającego bloku z dzisiejszej kolumny, a gdy go nie ma — do 07:00
+  // Przy montażu: do trwającego bloku z dzisiejszej kolumny, a gdy go nie ma — do 07:00 albo do wcześniejszego
+  // wpisu wyjazdu (wylot o świcie). Lądowanie lotu przez północ nie ściąga widoku na początek doby.
   useEffect(() => {
     const trwajacy = occurrences.find(
       (o) =>
@@ -203,7 +204,7 @@ export function TimeGrid({
         nowMinutes < o.startMin + o.durationMin,
     );
     const odMinuty =
-      trwajacy && days.includes(today) ? trwajacy.startMin : GODZINA_STARTOWA * 60;
+      trwajacy && days.includes(today) ? trwajacy.startMin : Math.min(GODZINA_STARTOWA * 60, ...tripBlocks.filter((b) => b.part !== "second" && days.includes(b.date)).map((b) => b.startMin));
     if (przewijanie.current) {
       przewijanie.current.scrollTop = Math.max(0, (odMinuty / 60) * wysokoscGodziny);
       // Testy e2e czekają na to przewinięcie: klik czy przeciągnięcie przed nim trafiłby w inną godzinę

@@ -3,11 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
+import { tripEvents } from "@/features/travel/model";
+import { lizbona } from "@/features/travel/test-data";
 
 import type { CategoryRow, RenewalItem } from "./load-calendar";
 import { planZSzablonu, trening } from "./fixtures";
 import type { Occurrence } from "./occurrences";
 import { TimeGrid } from "./time-grid";
+import { tripBlocks } from "./trip-model";
+import { viewRange } from "./view-range";
 
 function wystapienie(nadpisz: Partial<Occurrence>): Occurrence {
   const blockId = nadpisz.blockId ?? "b1";
@@ -357,6 +361,17 @@ describe("TimeGrid", () => {
     wyrenderuj({ days: ["2026-11-17"], variant: "day" });
     expect(screen.getByTestId("kolumna-2026-11-17").style.height).toBe(`${24 * 52}px`);
     expect(screen.getByTestId("przewijanie").scrollTop).toBe(7 * 52);
+  });
+
+  it("wcześniejszy wpis wyjazdu przesuwa start przewinięcia, a druga część nocnego lotu nie", () => {
+    const loty = tripBlocks(tripEvents(lizbona(), "2027-02-12", "2027-02-17", { timezone: "Europe/Warsaw", currency: "zł", clock: "24" }));
+    const dni = (d: string) => viewRange("tydzien", d, "mon").days;
+    const { unmount } = wyrenderuj({ days: dni("2027-02-12"), tripBlocks: loty.filter((b) => b.date < "2027-02-15") });
+    // Wylot 06:35
+    expect(screen.getByTestId("przewijanie").scrollTop).toBeCloseTo((395 / 60) * 48);
+    unmount();
+    wyrenderuj({ days: dni("2027-02-17"), tripBlocks: loty.filter((b) => b.date >= "2027-02-15") });
+    expect(screen.getByTestId("przewijanie").scrollTop).toBe(7 * 48);
   });
 
   it("przewija do trwającego bloku zamiast do 07:00", () => {

@@ -69,15 +69,14 @@ describe("useCalendarStore", () => {
     await act(async () => {
       const ok = await result.current.applyOptimistic(ukryj, async () => ({
         ok: false as const,
-        message: "x",
+        message: "Wybierz inną kategorię.",
       }));
       expect(ok).toBe(false);
     });
     expect(result.current.data.categories[0].hidden).toBe(false);
     expect(result.current.pending).toBe(0);
-    expect(toastError).toHaveBeenCalledWith(
-      "Nie udało się zapisać. Spróbuj ponownie.",
-    );
+    // Komunikat serwera mówi, co poprawić
+    expect(toastError).toHaveBeenCalledWith("Wybierz inną kategorię.");
   });
 
   it("wyjątek rzucony przez akcję też cofa zmianę", async () => {
