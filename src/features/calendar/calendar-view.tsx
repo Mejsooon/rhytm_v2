@@ -425,7 +425,7 @@ export function CalendarView({
                   w.occurrence_date === plan.row.occurrence_date
                 ),
             ),
-            plan.row,
+            { ...plan.row, trip_id: null },
           ],
         };
       }

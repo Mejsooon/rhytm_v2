@@ -2,7 +2,7 @@
 -- Lokalnie config.toml ma [api] auto_expose_new_tables = false, więc — jak w chmurze —
 -- nic nie jest nadawane automatycznie i te testy naprawdę łapią brakujące GRANT-y.
 begin;
-select plan(25);
+select plan(28);
 
 -- Etap 0/1
 select ok(has_table_privilege('authenticated', 'public.profiles', 'SELECT, UPDATE'),
@@ -51,6 +51,17 @@ select ok(has_table_privilege('service_role', 'public.page_fields', 'SELECT, INS
   'service_role ma dostęp do pól stron');
 select ok(has_table_privilege('service_role', 'public.page_rows', 'SELECT, INSERT, UPDATE, DELETE'),
   'service_role ma dostęp do wierszy stron');
+
+-- Podróże
+select ok((select bool_and(has_table_privilege('authenticated', 'public.' || n.tabela, 'SELECT'))
+  from unnest(array['trips', 'trip_points', 'trip_bookings', 'trip_items']) as n (tabela)),
+  'authenticated czyta Podróże');
+select ok((select bool_and(has_table_privilege('service_role', 'public.' || n.tabela, 'SELECT'))
+  from unnest(array['trips', 'trip_points', 'trip_bookings', 'trip_items']) as n (tabela)) and (
+  select bool_and(has_table_privilege('service_role', 'public.' || n.tabela, 'DELETE'))
+  from unnest(array['trips', 'trip_points', 'trip_bookings', 'trip_items']) as n (tabela)),
+  'service_role ma dostęp do Podróży');
+select ok(not has_table_privilege('anon', 'public.trips', 'SELECT'), 'anon nie czyta wyjazdów');
 
 -- anon nie ma dostępu do danych użytkowników
 select ok(not has_table_privilege('anon', 'public.blocks', 'SELECT'), 'anon nie czyta bloków');

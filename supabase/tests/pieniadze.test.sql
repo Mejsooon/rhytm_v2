@@ -67,8 +67,9 @@ select results_eq(
            ('Rozrywka', '#b45309', null),
            ('Sport i zdrowie', '#c2410c', null),
            ('Studia', '#6366f1', null),
+           ('Podróże', '#0e7490', 'trip'),
            ('Inne', '#71717a', 'other')$$,
-  'i 7 kategorii z makiety'
+  'i 8 kategorii: 7 z makiety i Podróże'
 );
 select results_eq(
   $$select a.name, s.renewals_from from public.money_settings as s join public.money_accounts as a on a.id = s.default_account_id$$,
@@ -370,14 +371,14 @@ select is(
 select set_config('test.undo', public.save_money_category(null, 'Kot', '#0e7490', 100, '2026-12-01')::text, true);
 select results_eq(
   $$select c.name, l.amount from public.money_categories as c left join public.money_limits as l on l.category_id = c.id
-    where c.position >= 6 order by c.position$$,
+    where c.position >= 7 order by c.position$$,
   $$values ('Kot'::text, 100::numeric), ('Inne', null)$$,
   'nowa kategoria z limitem staje przed Inne'
 );
 select public.undo_money_category(current_setting('test.undo')::jsonb);
 select results_eq(
   $$select (select count(*) from public.money_categories), (select count(*) from public.money_limits)$$,
-  $$values (7::bigint, 0::bigint)$$,
+  $$values (8::bigint, 0::bigint)$$,
   'cofnięcie kasuje nową kategorię razem z limitem'
 );
 select public.save_money_category(current_setting('test.stale')::uuid, 'Inna nazwa', '#4d7c0f', null, '2026-12-01');
@@ -457,7 +458,7 @@ select results_eq(
            (select count(*) from public.money_limits), (select count(*) from public.money_transactions),
            (select count(*) from public.money_settings), (select count(*) from public.money_subscriptions),
            (select count(*) from public.money_balances('2026-12-31')), (select count(*) from public.money_months())$$,
-  $$values (3::bigint, 7::bigint, 0::bigint, 0::bigint, 1::bigint, 0::bigint, 0::bigint, 0::bigint)$$,
+  $$values (3::bigint, 8::bigint, 0::bigint, 0::bigint, 1::bigint, 0::bigint, 0::bigint, 0::bigint)$$,
   'B widzi tylko swój zestaw startowy'
 );
 select set_config('test.b_konto', (select a.id::text from public.money_accounts as a where a.name = 'Konto osobiste'), true);
