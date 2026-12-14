@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-14 (Hasła wg „Rhytm Data Design” gotowe na gałęzi, PR 82; czekają na CI, migrację i „scal do main”).
+Ostatnia aktualizacja: 2026-12-14 (Hasła wg „Rhytm Data Design” scalone, PR 82).
 
 ## Następny krok (start w nowym czacie)
 
@@ -20,7 +20,7 @@ Ostatnia aktualizacja: 2026-12-14 (Hasła wg „Rhytm Data Design” gotowe na g
    - Nieobejrzane przez Claude na prawdziwym koncie: Dziś B, Kalendarz K1/K2, Sport, Nawyki i sen (brak logowania lokalnie); wygląd sprawdza Mejson.
 0000000. **Nauka wg „Rhytm Data Design” scalona 13.12** (PR 79; spec `specs/2026-12-13-nauka-design.md`, plan `plans/2026-12-13-nauka.md`, dziennik `dziennik/2026-12-13.md`). Obejmuje dawny etap 10 „Kursy” oraz zmiany w oknie nawyku i w Kalendarzu. Migracja `20261222100000_nauka` jest na produkcji. Nie cofać aplikacji do wersji sprzed scalenia: stara tabela nie ma książek dodanych w Nauce. Mejson sprawdził Naukę 13.12 i działa; „Do decyzji” 1–28 nadal czekają na odpowiedzi.
 00000000. **Projekty wg „Rhytm Data Design” scalone 13.12** (PR 80; spec `specs/2026-12-13-projekty-design.md`, plan `plans/2026-12-13-projekty.md`, dziennik `dziennik/2026-12-13.md`). Migracja `20261223100000_projekty` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia: stara tabela nie ma projektów dodanych w module. Mejson sprawdził 13.12 po wdrożeniu, że liczba projektów zgadza się ze starą tabelą; „Do decyzji” 1–28 nadal czekają na odpowiedzi.
-000000000. **Hasła (sejf) wg „Rhytm Data Design” gotowe na gałęzi `feat/hasla-data-design`** (PR 82; spec `specs/2026-12-13-hasla-design.md`, plan `plans/2026-12-13-hasla.md`, dziennik `dziennik/2026-12-13.md`). Czeka na zielone CI, migrację `20261224100000_hasla_data_design` (puszcza Mejson, **przed** scaleniem) i „scal do main”. Po wdrożeniu: odblokować sejf dotychczasowym hasłem głównym i sprawdzić jedno stare hasło. Cofnięcie aplikacji jest bezpieczne. „Do decyzji” 1–23 w dzienniku.
+000000000. **Hasła (sejf) wg „Rhytm Data Design” scalone 14.12** (PR 82; spec `specs/2026-12-13-hasla-design.md`, plan `plans/2026-12-13-hasla.md`, dziennik `dziennik/2026-12-13.md`). Migracja `20261224100000_hasla_data_design` jest na produkcji (ostatnia na liście). Mejson ma jeszcze sprawdzić na swoim koncie: odblokować sejf dotychczasowym hasłem głównym i sprawdzić jedno stare hasło. Cofnięcie aplikacji jest bezpieczne. „Do decyzji” 1–23 w dzienniku.
 01. **Szybsze testy (PR 54) i szybsze e2e (PR 56)** scalone 10.12: unit ok. 55–85 s, e2e ok. 5 min.
 
 0. **Dziś i Kalendarz na gotowych komponentach scalone** (PR 50 `e69bc80`, PR 52 `1ad4c50`). Czekają na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-09.md`. Kolejne ekrany webu przechodzą na shadcn (`src/components/ui/`) przy swoich pakietach, na sygnał Mejsona.
