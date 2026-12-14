@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXERCISE_LIBRARY } from "./library";
+import { EXERCISE_LIBRARY, exerciseCatalog } from "./library";
 import {
   effectiveKg,
   epley1rm,
@@ -20,7 +20,6 @@ import {
   historyOrder,
   monthGrid,
   recordSetIds,
-  runKcal,
   runFormInput,
   sessionItems,
   sessionVolume,
@@ -30,6 +29,7 @@ import {
   templateOccurrences,
   weekStats,
   type GymSetRow,
+  type ExerciseRow,
   type RunRow,
   type SessionRow,
   type SkipRow,
@@ -107,17 +107,6 @@ describe("effectiveKg", () => {
     expect(formatVolume(652.5)).toBe("652,5");
     expect(formatVolume(12345.25)).toBe("12 345,3");
     expect(formatVolume(0)).toBe("0");
-  });
-});
-
-describe("runKcal", () => {
-  it("liczy wg ACSM", () => {
-    const v = (8 * 1000) / (2896 / 60);
-    const oczekiwane = Math.round(
-      (((3.5 + 0.2 * v) * 72 * (2896 / 60)) / 1000) * 5,
-    );
-    expect(runKcal(8, 2896, 72)).toBe(oczekiwane);
-    expect(runKcal(8, 2896, null)).toBeNull();
   });
 });
 
@@ -459,32 +448,38 @@ describe("templateOccurrences", () => {
   const od = "2026-11-16";
   const doo = "2026-11-22";
   it("miniony dzień od plan_since jest wystąpieniem, dzień przed nim nie", () => {
-    const w = templateOccurrences([szablon({ plan_since: "2026-11-12" })], [], [], "2026-11-01", doo);
+    const w = templateOccurrences([szablon({ plan_since: "2026-11-12" })], [], [], [], "2026-11-01", doo);
     // pn 9.11 wypada przed plan_since
     expect(w.map((i) => i.key)).toEqual(["t:t1:2026-11-12", "t:t1:2026-11-16", "t:t1:2026-11-19"]);
     expect(w[0]).toMatchObject({ startMin: 18 * 60 + 30, planned: true, kind: "gym", title: "Push", sessionId: null });
   });
-  it("każdy szablon ma własne plan_since", () => {
+  it("każdy szablon ma własne plan_since i własną długość", () => {
     const w = templateOccurrences(
       [szablon(), szablon({ id: "t2", plan_since: "2026-11-19" })],
+      [
+        { template_id: "t1", sets_count: 4, rest_s: 120 },
+        { template_id: "t1", sets_count: 3, rest_s: 90 },
+      ],
       [],
       [],
       od,
       doo,
     );
     expect(w.map((i) => i.key)).toEqual(["t:t1:2026-11-16", "t:t1:2026-11-19", "t:t2:2026-11-19"]);
+    // Długość z pozycji swojego szablonu, bez pozycji 60 min
+    expect(w.map((i) => i.durationMin)).toEqual([23, 23, 60]);
   });
   it("dzień z template_skips nie wraca", () => {
     const skip: SkipRow = { template_id: "t1", date: "2026-11-16", user_id: "u" };
-    expect(templateOccurrences([szablon()], [skip], [], od, doo).map((i) => i.date)).toEqual(["2026-11-19"]);
+    expect(templateOccurrences([szablon()], [], [skip], [], od, doo).map((i) => i.date)).toEqual(["2026-11-19"]);
   });
   it("sesja z tym template_date zastępuje wystąpienie", () => {
     const sesja = { id: "s1", template_id: "t1", template_date: "2026-11-19", draft: false } as SessionRow;
-    expect(templateOccurrences([szablon()], [], [sesja], od, doo).map((i) => i.date)).toEqual(["2026-11-16"]);
+    expect(templateOccurrences([szablon()], [], [], [sesja], od, doo).map((i) => i.date)).toEqual(["2026-11-16"]);
   });
   it("szkic nie zastępuje wystąpienia", () => {
     const szkic = { id: "s1", template_id: "t1", template_date: "2026-11-19", draft: true } as SessionRow;
-    expect(templateOccurrences([szablon()], [], [szkic], od, doo).map((i) => i.date)).toEqual(["2026-11-16", "2026-11-19"]);
+    expect(templateOccurrences([szablon()], [], [], [szkic], od, doo).map((i) => i.date)).toEqual(["2026-11-16", "2026-11-19"]);
   });
 });
 
@@ -506,12 +501,17 @@ describe("sessionItems", () => {
     template_date: null,
     note: null,
     difficulty: null,
+    kcal: null,
     created_at: null,
     ...o,
   });
   it("trening przeniesiony na inny dzień zachowuje dzień planu z szablonu", () => {
     const [i] = sessionItems([sesja({ type: "gym", template_id: "t1", template_date: "2026-11-12", start_local: "2026-11-16T17:00:00" })], []);
     expect(i).toMatchObject({ date: "2026-11-16", templateDate: "2026-11-12" });
+  });
+
+  it("siłownia bierze kcal z sesji", () => {
+    expect(sessionItems([sesja({ type: "gym", completed: true, kcal: 370 })], [])[0].kcal).toBe(370);
   });
 
   const bieg = (o: Partial<RunRow>): RunRow => ({
@@ -594,7 +594,6 @@ describe("weekStats", () => {
     date: string,
     km: number | null,
     s: number | null,
-    kcal: number | null,
     planned = false,
   ): SportItem => ({
     key: date,
@@ -609,7 +608,7 @@ describe("weekStats", () => {
     showInCalendar: true,
     distanceKm: km,
     durationS: s,
-    kcal,
+    kcal: null,
     difficulty: null,
     runKind: "easy",
     note: null,
@@ -618,20 +617,19 @@ describe("weekStats", () => {
     skipReason: null,
     feeling: null,
   });
-  it("sumuje km, tempo i kcal wykonanych biegów", () => {
+  it("sumuje km i tempo wykonanych biegów", () => {
     const w = weekStats(
       [
-        bieg("2026-11-16", 10, 3480, 700),
-        bieg("2026-11-18", 6, 2130, 400),
-        bieg("2026-11-20", 5, null, null, true),
-        bieg("2026-11-23", 9, 3000, 600),
+        bieg("2026-11-16", 10, 3480),
+        bieg("2026-11-18", 6, 2130),
+        bieg("2026-11-20", 5, null, true),
+        bieg("2026-11-23", 9, 3000),
       ],
       "2026-11-16",
     );
     expect(w.km).toBe(16);
     expect(w.paceS).toBe((3480 + 2130) / 16);
     expect(w.done).toBe(2);
-    expect(w.kcal).toBe(1100);
   });
   it("bez biegów tempo to null", () => {
     expect(weekStats([], "2026-11-16").paceS).toBeNull();
@@ -750,16 +748,18 @@ describe("firstReps", () => {
 });
 
 describe("biblioteka ćwiczeń", () => {
-  it("biblioteka ma „Dipy” i flagę masy ciała dla ćwiczeń bez sztangi", () => {
-    const zMasaCiala = EXERCISE_LIBRARY.filter((e) => e.bodyweight)
-      .map((e) => e.name)
-      .sort();
-    expect(zMasaCiala).toEqual(
-      ["Dipy", "Podciąganie", "Pompki", "Pompki na poręczach"].sort(),
-    );
-    expect(EXERCISE_LIBRARY.find((e) => e.name === "Dipy")?.group).toBe(
-      "triceps",
-    );
+  it("partie ze starych wierszy trafiają na listę z makiety, a „moje” to każda nazwa spoza biblioteki", () => {
+    const wiersz = (name: string, muscle_group: string | null, o: object = {}) =>
+      ({ id: name, user_id: "u", name, muscle_group, created_at: null, bodyweight: false, kind: null, equipment: null, note: null, rest_s: null, hidden: false, ...o }) as ExerciseRow;
+    const k = exerciseCatalog([wiersz("hip thrust", "pośladki"), wiersz("Rower", "ramiona", { equipment: "Brak / inne", hidden: true })]);
+    expect(k.find((c) => c.name === "hip thrust")).toMatchObject({ group: "Nogi", equipment: "Sztanga", own: false });
+    expect(k.find((c) => c.name === "Rower")).toMatchObject({ group: "Inne", equipment: "", own: true, hidden: true });
+    // Biblioteka nie dubluje ćwiczenia, które użytkownik już ma
+    expect(k.filter((c) => c.name.toLowerCase() === "hip thrust")).toHaveLength(1);
+    expect(k.find((c) => c.name === "Deska")).toMatchObject({ id: null, kind: "dur" });
+    // Własna „Deska” z ciężarem zostaje „moje”, a starsze „Pompki” bez pomiaru i „Przysiad” z masą ciała są gotowe
+    const stare = exerciseCatalog([wiersz("Deska", "brzuch"), wiersz("Pompki", "klatka", { bodyweight: true }), wiersz("Przysiad", "nogi", { kind: "wbw" })]);
+    expect(["Deska", "Pompki", "Przysiad"].map((n) => stare.find((c) => c.name === n)?.own)).toEqual([true, false, false]);
   });
   it("biblioteka nie ma duplikatów", () => {
     const n = EXERCISE_LIBRARY.map((e) => e.name.toLowerCase());

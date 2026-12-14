@@ -2,7 +2,7 @@
 
 // Odczyt nawyków i snu (CMHabits .sx-ro): sześć liczb z dymkiem „etykieta → wartość” po najechaniu i fokusie,
 // znaczek zmiany obok wyniku z własnym dymkiem.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -23,6 +23,8 @@ export type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip">
   noteTone?: "up" | "down" | "warn";
   // Pasek w kolorze linijki pod wynikiem zamiast zielonego
   barTone?: boolean;
+  // Własny pasek zamiast zwykłego (Odżywianie: zjedzone i plan)
+  pasek?: ReactNode;
   sub?: string;
   tri?: Readout["tri"];
   tip: { rows: { k: string; v: string }[]; note?: string };
@@ -84,6 +86,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
               )}
             />
           )}
+          {r.pasek}
           {r.note && (
             <span
               className={cn(

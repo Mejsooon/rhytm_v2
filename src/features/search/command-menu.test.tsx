@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: ()
 import { CommandMenu } from "./command-menu";
 import { openSearch } from "./open-search";
 
-const AKCJE = ["Dodaj blok", "Zapisz bieg", "Zapisz trening na siłowni", "Zapisz sen", "Szybkie dodawanie", "Nowy nawyk", "Dodaj moduł"];
+const AKCJE = ["Dodaj blok", "Zapisz bieg", "Zapisz trening na siłowni", "Zapisz sen", "Dodaj posiłek", "Szybkie dodawanie", "Nowy nawyk", "Dodaj moduł"];
 const pole = () => screen.getByRole("combobox", { name: /Szukaj/ });
 const opcje = () => screen.queryAllByRole("option").map((o) => o.textContent ?? "");
 const zakres = (nazwa: string) =>
@@ -88,6 +88,22 @@ describe("CommandMenu", () => {
     expect(opcje()).toHaveLength(1);
     fireEvent.keyDown(pole(), { key: "Enter" });
     expect(push).toHaveBeenCalledWith("/projekty/p1?zadanie=z1");
+  });
+
+  it("zakres Odżywianie: przepis otwiera jego panel, a „Dodaj posiłek” okno dodawania", async () => {
+    searchAll.mockResolvedValue({ ok: true, groups: [{ title: "Odżywianie", items: [{ title: "Owsianka", meta: "Śniadanie · 10 min", href: "/odzywianie/przepisy?przepis=r1" }] }] });
+    await otworz();
+    fireEvent.change(pole(), { target: { value: "owsian" } });
+    await czekaj();
+    fireEvent.click(zakres("Odżywianie"));
+    expect(opcje()).toHaveLength(1);
+    fireEvent.keyDown(pole(), { key: "Enter" });
+    expect(push).toHaveBeenCalledWith("/odzywianie/przepisy?przepis=r1");
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("option", { name: /Dodaj posiłek/ }));
+    expect(push).toHaveBeenCalledWith("/odzywianie?dodaj=1");
   });
 
   it("fraza 2+ znaków woła searchAll, akcje filtrowane frazą zostają", async () => {

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import type { CatalogItem } from "./library";
 import type { WorkoutData } from "./load-sport";
 import {
   EXERCISE_KINDS,
@@ -71,7 +72,7 @@ export function ExerciseCard({
   store: GymStore;
   exercise: GymExercise;
   index: number;
-  meta: { group: string; equipment: string } | undefined;
+  meta: CatalogItem | undefined;
   record: boolean;
   onEdit: () => void;
   className?: string;
@@ -110,7 +111,7 @@ export function ExerciseCard({
         autoComplete="off"
         aria-label={`${etykieta}, ${nazwa}`}
         aria-invalid={store.isInvalid(s.id, field) || (store.failed.has(s.id) && tekst !== undefined)}
-        placeholder={wartosc(p) || (field === "reps" && planPowt !== null ? String(planPowt) : JEDNOSTKA[field])}
+        placeholder={wartosc(p) || (field === "reps" && planPowt !== null ? String(planPowt) : field === "kg" && kind === "wbw" ? "+kg" : JEDNOSTKA[field])}
         disabled={isTempId(s.id)}
         value={tekst ?? wartosc(s)}
         onChange={(e) => store.setDraft(s.id, field, e.target.value)}
@@ -142,7 +143,7 @@ export function ExerciseCard({
             )}
           </b>
           <span className="ml-[1ch] min-w-0 shrink-[3] truncate">
-            {meta && `· ${meta.group} · ${meta.equipment}`}
+            {meta && `· ${[meta.group, meta.equipment.toLowerCase()].filter(Boolean).join(" · ")}`}
             {pozycja && `${meta ? " " : ""}· plan ${pozycja.sets_count} × ${pozycja.reps_text}`}
           </span>
         </span>
@@ -163,11 +164,11 @@ export function ExerciseCard({
               <DropdownMenuItem asChild className={POZYCJA}>
                 <Link href={`/sport/cwiczenia/${id}`}>Historia i rekordy</Link>
               </DropdownMenuItem>
-              <DropdownMenuItem className={POZYCJA} disabled={index === 0} onSelect={() => void store.moveUp(id)}>
-                Przesuń wyżej
-              </DropdownMenuItem>
               <DropdownMenuItem className={POZYCJA} onSelect={onEdit}>
                 Edytuj ćwiczenie
+              </DropdownMenuItem>
+              <DropdownMenuItem className={POZYCJA} disabled={index === 0} onSelect={() => void store.moveUp(id)}>
+                Przesuń wyżej
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem className={cn(POZYCJA, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => store.removeExercise(exercise)}>
@@ -201,7 +202,7 @@ export function ExerciseCard({
                 Poprzednio
               </th>
               <th scope="col" className={cn(TH, "text-right")}>
-                {kind === "bw" ? "Ciężar" : rodzaj.a}
+                {rodzaj.a ?? "Ciężar"}
               </th>
               <th scope="col" className={cn(TH, "text-right")}>
                 {rodzaj.b}
@@ -250,7 +251,7 @@ export function ExerciseCard({
                       </button>
                     </td>
                     <td className="px-2 text-right">
-                      {polaA ? pole(s, polaA, etykieta, p) : kind === "bw" && <span className="font-mono text-[12.5px] text-[#8a8a86]">masa ciała</span>}
+                      {polaA ? pole(s, polaA, etykieta, p) : <span className="font-mono text-[12.5px] text-[#8a8a86]">{kind === "bw" ? "masa ciała" : "—"}</span>}
                     </td>
                     <td className="px-2">{pole(s, polaB, etykieta, p)}</td>
                     <td className="text-right">

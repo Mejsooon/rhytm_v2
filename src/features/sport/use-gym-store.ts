@@ -17,7 +17,7 @@ import {
   updateSet,
   type SetPatch,
 } from "./actions";
-import { EXERCISE_LIBRARY } from "./library";
+import { fromLibrary } from "./library";
 import type { WorkoutData } from "./load-sport";
 import {
   formatDuration,
@@ -273,9 +273,7 @@ export function useGymStore(data: WorkoutData) {
       const zBazy =
         data.exercises.find((e) => e.id === s.exercise_id) ??
         data.exercises.find((e) => e.name.toLowerCase() === name.toLowerCase());
-      const zBiblioteki = EXERCISE_LIBRARY.find(
-        (l) => l.name.toLowerCase() === name.toLowerCase(),
-      );
+      const zBiblioteki = fromLibrary(name);
       const kind: ExerciseKind = zBazy
         ? kindOf(zBazy)
         : (zBiblioteki?.kind ?? "wr");

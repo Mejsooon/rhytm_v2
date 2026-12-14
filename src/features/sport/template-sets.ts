@@ -1,10 +1,69 @@
-// Serie siłowni wspólne dla akcji planu i niezrobionego treningu (bez "use server": to nie są akcje).
+// Ćwiczenia po nazwie i serie siłowni wspólne dla akcji (bez "use server": to nie są akcje).
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/types/database";
-import type { TemplateItemRow } from "./model";
+import { fromLibrary } from "./library";
+import { estimateMinutes, type TemplateItemRow } from "./model";
 
-// Puste serie z pozycji szablonu (poprzednie wyniki pokazuje kolumna „Poprzednio”) i przerwy ćwiczeń.
+// Id ćwiczeń użytkownika po nazwie bez wielkości liter (klucz: lower(nazwa)).
+// Brakujące są tworzone (grupa mięśni i flaga masy ciała z biblioteki); null przy błędzie.
+export async function exerciseIdsByName(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  names: string[],
+): Promise<Map<string, string> | null> {
+  const { data, error } = await supabase
+    .from("exercises")
+    .select("id, name")
+    .eq("user_id", userId);
+  if (error) return null;
+  const wynik = new Map<string, string>();
+  for (const e of data ?? []) wynik.set(e.name.toLowerCase(), e.id);
+
+  for (const nazwa of names) {
+    const klucz = nazwa.toLowerCase();
+    if (wynik.has(klucz)) continue;
+    const zBiblioteki = fromLibrary(nazwa);
+    const { data: nowe, error: bladWstawienia } = await supabase
+      .from("exercises")
+      .insert({
+        user_id: userId,
+        name: nazwa,
+        muscle_group: zBiblioteki?.group ?? null,
+        bodyweight: zBiblioteki?.bodyweight ?? false,
+        kind: zBiblioteki?.kind ?? null,
+        equipment: zBiblioteki?.equipment ?? null,
+      })
+      .select("id")
+      .single();
+    if (nowe) {
+      wynik.set(klucz, nowe.id);
+      continue;
+    }
+    // Równoległy zapis utworzył już to ćwiczenie (unikalne lower(name)) — czytamy je,
+    // porównując nazwy w JS (bez wzorca ilike, w którym % _ * byłyby symbolami wieloznacznymi)
+    if (bladWstawienia?.code !== "23505") return null;
+    const { data: ponownie, error: bladPonownie } = await supabase
+      .from("exercises")
+      .select("id, name")
+      .eq("user_id", userId);
+    if (bladPonownie) return null;
+    const istniejace = (ponownie ?? []).find(
+      (e) => e.name.toLowerCase() === klucz,
+    );
+    if (!istniejace) return null;
+    wynik.set(klucz, istniejace.id);
+  }
+  return wynik;
+}
+
+// Szacowany czas treningu z szablonu, jak w templateOccurrences; null = błąd odczytu
+export async function dlugoscSzablonu(supabase: SupabaseClient<Database>, userId: string, templateId: string): Promise<number | null> {
+  const { data, error } = await supabase.from("workout_template_items").select("sets_count, rest_s").eq("template_id", templateId).eq("user_id", userId);
+  return error ? null : estimateMinutes(data ?? []);
+}
+
+// Puste serie z pozycji szablonu (poprzednie wyniki pokazuje kolumna „Poprzednio”) i przerwa ćwiczeń, które swojej nie mają.
 // Ćwiczenie powtórzone w szablonie bierzemy raz (numer serii jest unikalny w sesji). false = nie udało się.
 export async function serieZSzablonu(
   supabase: SupabaseClient<Database>,
@@ -39,9 +98,9 @@ export async function serieZSzablonu(
     );
     if (error) return false;
   }
-  // Przerwa należy do ćwiczenia — przepisujemy ją z szablonu (błąd nie cofa treningu)
+  // Przerwę ustawioną przez użytkownika zostawiamy (błąd nie cofa treningu)
   for (const p of pierwsze) {
-    await supabase.from("exercises").update({ rest_s: p.rest_s }).eq("id", p.exercise_id).eq("user_id", userId);
+    await supabase.from("exercises").update({ rest_s: p.rest_s }).eq("id", p.exercise_id).eq("user_id", userId).is("rest_s", null);
   }
   return true;
 }

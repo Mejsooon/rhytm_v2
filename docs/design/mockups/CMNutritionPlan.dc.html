@@ -1068,6 +1068,33 @@ div.sx-roc{position:relative;outline:none}
 .np-cmt i{flex:none;width:8px;height:8px;margin-top:6px;border-radius:2px;background:#3f7350}
 .np-cmt.lo i{background:#c2410c}
 
+/* zmiana tygodnia i okres zakupów */
+.np-nv{display:flex;align-items:center;gap:12px;min-width:0}.np-nv>.btn{white-space:nowrap}
+.np-ar{display:inline-flex;align-items:center;height:32px;border:1px solid var(--inp);border-radius:6px;background:#fff;overflow:hidden}
+.np-ar button{display:grid;place-items:center;width:32px;height:30px;padding:0;border:0;background:transparent;color:#52525b;cursor:pointer}
+.np-ar button:hover{background:var(--mut);color:#18181b}.np-ar button[aria-disabled="true"]{opacity:.35;cursor:not-allowed}
+.np-ar button:focus-visible{outline:2px solid #18181b;outline-offset:-2px}
+.np-ar b{min-width:92px;padding:0 6px;text-align:center;font-family:var(--mono);font-size:12.5px;font-weight:500;white-space:nowrap}
+.np-em{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-bottom:1px solid var(--bd);background:#f6faf7}
+.np-em>div{display:flex;flex-direction:column;gap:2px}.np-em b{font-weight:500;font-size:15px}
+.np-cd.ni .np-cn{color:#a1a1aa;text-decoration:line-through}.np-cd.ni{opacity:.75}
+.np-dc.nx{margin-top:4px}
+.np-pr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 24px;border-bottom:1px solid var(--bd)}
+
+/* posiłki z minionych dni */
+.np-cd.pe{border-style:dashed;border-color:#e0a070;background:#fffaf5;box-shadow:none;cursor:default}
+.np-tg.pe{background:#fff1e8;color:#9a3412;letter-spacing:.02em;text-transform:none;white-space:nowrap}
+.np-hd.pa:has(.np-tg.pe){opacity:1}
+.np-kc .pe{color:#52525b}
+.np-ss{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:2px 4px 6px}
+.np-ss button{height:30px;border:1px solid var(--inp);border-radius:6px;background:#fff;font:inherit;font-size:13px;color:#18181b;cursor:pointer}
+.np-ss button:hover{background:var(--mut)}.np-ss button[aria-checked="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.np-qs{display:flex;align-items:center;gap:4px;padding:2px 4px 6px}
+.np-qs b{flex:1;text-align:center;font-family:var(--mono);font-size:12.5px;font-weight:500}
+.np-qs button{display:grid;place-items:center;width:30px;height:28px;padding:0;border:1px solid var(--inp);border-radius:6px;background:#fff;cursor:pointer}
+.np-qs button:hover{background:var(--mut)}
+.np-ss button:focus-visible,.np-qs button:focus-visible{outline:2px solid #18181b;outline-offset:1px}
+
 /* branding: nagłówki DM Sans 500 */
 :where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
 </style>
@@ -1117,7 +1144,7 @@ div.sx-roc{position:relative;outline:none}
     </header>
     <div class="page">
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Odżywianie · plan · 16–22.11</span><h1>Odżywianie<span> / plan</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <div><span class="sx-kk">:: 01 · Odżywianie · plan · {{wkR}}</span><h1>Odżywianie<span> / plan</span></h1><p class="sx-lead">{{lead}}</p></div>
         <nav class="seg" aria-label="Widok modułu Odżywianie"><a href="CMNutrition.dc.html" aria-pressed="false">Dziś</a><a href="CMNutritionPlan.dc.html" aria-pressed="true">Plan</a><a href="CMNutritionRecipes.dc.html" aria-pressed="false">Przepisy</a></nav>
       </div>
 
@@ -1135,14 +1162,15 @@ div.sx-roc{position:relative;outline:none}
 
       <!-- Tydzień: 7 kolumn × 4 posiłki; karty przeciągane (HTML5 DnD) i menu „…” -->
       <section class="sx-pn np-wp rise {{wkC}}" style="animation-delay: 60ms" aria-labelledby="wk-t">
-        <div class="sx-ph"><span class="sx-kk" id="wk-t">:: 02 · <b>Tydzień</b> · 16–22.11</span>
+        <div class="sx-ph"><span class="np-nv"><span class="sx-kk" id="wk-t">:: 02 · <b>Tydzień</b></span><span class="np-ar"><button type="button" aria-label="Poprzedni tydzień" onClick="{{wkPrev}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><b class="num" aria-live="polite">{{wkR}}</b><button type="button" aria-label="Następny tydzień" aria-disabled="{{wkMax}}" onClick="{{wkNext}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></span><sc-if value="{{wkOther}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s" onClick="{{wkNow}}">Ten tydzień</button></sc-if><sc-if value="{{canCopy}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s g" title="{{copyTt}}" onClick="{{copyPrev}}">Uzupełnij z poprzedniego</button></sc-if></span>
           <span class="np-lg"><span><i style="background: #3f7350"></i>w normie ±10%</span><span><i style="background: #c2410c"></i>poniżej</span><span><i style="background: #b42318"></i>powyżej</span><span><i style="background: repeating-linear-gradient(135deg,#71717a 0 2px,#e4e4e7 2px 4px)"></i>plan</span></span>
         </div>
+        <sc-if value="{{wkEmpty}}" hint-placeholder-val="{{false}}"><div class="np-em"><div><b>{{emT}}</b><span class="sm mut">{{emS}}</span></div><sc-if value="{{emCopy}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{copyPrev}}">Skopiuj poprzedni tydzień</button></sc-if></div></sc-if>
         <div class="np-wk" role="grid" aria-label="Plan posiłków na tydzień">
           <sc-for list="{{gi}}" as="g" hint-placeholder-count="48">
             <sc-if value="{{g.corner}}" hint-placeholder-val="{{false}}"><div class="np-co" style="{{g.s}}"><span class="sx-kk">kcal plan /<br>zapotrz.</span></div></sc-if>
             <sc-if value="{{g.head}}" hint-placeholder-val="{{false}}"><div class="{{g.cc}}" style="{{g.s}}" role="columnheader">
-              <span class="np-dr"><b>{{g.dn}}<span>{{g.dd}}</span></b><sc-if value="{{g.today}}" hint-placeholder-val="{{false}}"><span class="np-tg">dziś</span></sc-if></span>
+              <span class="np-dr"><b>{{g.dn}}<span>{{g.dd}}</span></b><sc-if value="{{g.today}}" hint-placeholder-val="{{false}}"><span class="np-tg">dziś</span></sc-if><sc-if value="{{g.pe}}" hint-placeholder-val="{{false}}"><span class="np-tg pe" title="{{g.peL}}">{{g.peT}}</span></sc-if></span>
               <sc-if value="{{g.tr}}" hint-placeholder-val="{{false}}"><span class="np-tr" title="{{g.trT}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg><span>{{g.trN}}</span><b>{{g.trK}}</b></span></sc-if>
               <sc-if value="{{g.noTr}}" hint-placeholder-val="{{false}}"><span class="np-tr no"><span>bez treningu</span></span></sc-if>
               <span class="np-bar" role="img" aria-label="{{g.barL}}"><i class="p" style="{{g.pS}}"></i><i class="d" style="{{g.dS}}"></i></span>
@@ -1151,14 +1179,16 @@ div.sx-roc{position:relative;outline:none}
             <sc-if value="{{g.lab}}" hint-placeholder-val="{{false}}"><div class="np-lb" style="{{g.s}}" role="rowheader"><b>{{g.t}}</b><span>{{g.tm}}</span></div></sc-if>
             <sc-if value="{{g.cell}}" hint-placeholder-val="{{false}}"><div class="{{g.cc}}" style="{{g.s}}" role="gridcell" aria-label="{{g.al}}" data-cell="{{g.key}}" onDragOver="{{g.over}}" onDragLeave="{{g.leave}}" onDrop="{{g.drop}}">
               <sc-for list="{{g.cards}}" as="c" hint-placeholder-count="1"><div class="{{c.cc}}" draggable="{{c.dr}}" data-card="{{c.u}}" title="{{c.tt}}" onDragStart="{{c.drag}}" onDragEnd="{{dragEnd}}">
-                <span class="np-cn">{{c.t}}</span>
+                <span class="np-cn" onClick="{{c.tap}}">{{c.t}}</span>
                 <span class="np-cm"><i class="np-sw" style="{{c.sw}}"></i><sc-if value="{{c.ea}}" hint-placeholder-val="{{false}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="zjedzone"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{c.m}}</span>
                 <sc-if value="{{c.act}}" hint-placeholder-val="{{true}}"><button type="button" class="np-mb" aria-label="{{c.mL}}" aria-haspopup="menu" aria-expanded="{{c.mE}}" onClick="{{c.menu}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button></sc-if>
                 <sc-if value="{{c.mOn}}" hint-placeholder-val="{{false}}"><div class="{{c.mnC}}" role="menu" aria-label="{{c.mL}}">
-                  <span class="np-mh">Przenieś na</span>
-                  <div class="np-dc"><sc-for list="{{c.mv}}" as="d" hint-placeholder-count="7"><button type="button" role="menuitem" aria-label="{{d.al}}" disabled="{{d.off}}" onClick="{{d.go}}">{{d.t}}</button></sc-for></div>
+                  <sc-if value="{{c.pst}}" hint-placeholder-val="{{false}}"><span class="np-mh">Co z tym posiłkiem</span><div class="np-ss" role="radiogroup" aria-label="Stan posiłku"><button type="button" role="radio" aria-checked="{{c.eP}}" onClick="{{c.eGo}}">Zjedzone</button><button type="button" role="radio" aria-checked="{{c.sP}}" onClick="{{c.sGo}}">Pominięte</button></div></sc-if>
+                  <span class="np-mh">Ilość</span><div class="np-qs"><button type="button" aria-label="Mniej" onClick="{{c.qD}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><b>{{c.qT}}</b><button type="button" aria-label="Więcej" onClick="{{c.qU}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+                  <sc-if value="{{c.fwd}}" hint-placeholder-val="{{true}}"><span class="np-mh">Przenieś na</span>
+                  <div class="np-dc"><sc-for list="{{c.mv}}" as="d" hint-placeholder-count="7"><button type="button" role="menuitem" aria-label="{{d.al}}" disabled="{{d.off}}" onClick="{{d.go}}">{{d.t}}</button></sc-for></div><sc-if value="{{c.nxOn}}" hint-placeholder-val="{{true}}"><div class="np-dc nx"><sc-for list="{{c.mvN}}" as="d" hint-placeholder-count="7"><button type="button" role="menuitem" aria-label="{{d.al}}" onClick="{{d.go}}">{{d.t}}</button></sc-for></div></sc-if>
                   <span class="np-mh">Duplikuj na</span>
-                  <div class="np-dc"><sc-for list="{{c.dp}}" as="d" hint-placeholder-count="7"><button type="button" role="menuitem" aria-label="{{d.al}}" disabled="{{d.off}}" onClick="{{d.go}}">{{d.t}}</button></sc-for></div>
+                  <div class="np-dc"><sc-for list="{{c.dp}}" as="d" hint-placeholder-count="7"><button type="button" role="menuitem" aria-label="{{d.al}}" disabled="{{d.off}}" onClick="{{d.go}}">{{d.t}}</button></sc-for></div><sc-if value="{{c.nxOn}}" hint-placeholder-val="{{true}}"><div class="np-dc nx"><sc-for list="{{c.dpN}}" as="d" hint-placeholder-count="7"><button type="button" role="menuitem" aria-label="{{d.al}}" onClick="{{d.go}}">{{d.t}}</button></sc-for></div></sc-if></sc-if>
                   <div class="np-ms"></div>
                   <button type="button" role="menuitem" class="np-mi dn" onClick="{{c.del}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg><span>Usuń z planu</span></button>
                 </div></sc-if>
@@ -1169,7 +1199,7 @@ div.sx-roc{position:relative;outline:none}
             </div></sc-if>
             <sc-if value="{{g.fill}}" hint-placeholder-val="{{false}}"><div class="{{g.cc}}" style="{{g.s}}" onDragOver="{{g.over}}" onDragLeave="{{g.leave}}" onDrop="{{g.drop}}">
               <b>Niedziela pusta</b>
-              <p>Zeszła niedziela (15.11):<br>{{g.prev}}</p>
+              <p>Zeszła niedziela ({{g.pd}}):<br>{{g.prev}}</p>
               <span class="num">{{g.prevK}}</span>
               <button type="button" class="btn s" onClick="{{g.go}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Uzupełnij jak w zeszłym tygodniu</button>
             </div></sc-if>
@@ -1177,13 +1207,14 @@ div.sx-roc{position:relative;outline:none}
             <sc-if value="{{g.ft}}" hint-placeholder-val="{{false}}"><div class="{{g.cc}}" style="{{g.s}}" aria-label="{{g.al}}"><i style="background: #3f7350"></i>{{g.b}}<i style="background: #b7791f"></i>{{g.f}}<i style="background: #2f5fd0"></i>{{g.w}}</div></sc-if>
           </sc-for>
         </div>
-        <p class="sx-ft">przeciągnij kartę na inny dzień albo użyj „…” · zjedzone i przeszłe dni są zablokowane · trening z Sportu dokłada kcal do zapotrzebowania · <a href="CMSport.dc.html" style="color: inherit">z Sportu</a></p>
+        <p class="sx-ft">przeciągnij kartę na inny dzień albo użyj „…” · miniony dzień poprawisz przez 7 dni · trening dokłada kcal ponad spoczynek · <a href="CMSport.dc.html" style="color: inherit">z Sportu</a></p>
       </section>
 
       <div class="np-cols">
         <!-- Lista zakupów: składniki zaplanowanych (niezjedzonych) przepisów wt–nd -->
         <section class="sx-pn rise" style="animation-delay: 90ms" aria-labelledby="sl-t" id="lista">
-          <div class="sx-ph"><span class="sx-kk" id="sl-t">:: 03 · <b>Lista zakupów</b> · wt 17.11 – nd 22.11</span><span class="sx-kk num">{{shopHd}}</span></div>
+          <div class="sx-ph"><span class="sx-kk" id="sl-t">:: 03 · <b>Lista zakupów</b> · {{perT}}</span><span class="sx-kk num">{{shopHd}}</span></div>
+          <div class="np-pr"><div class="seg" role="radiogroup" aria-label="Okres zakupów"><sc-for list="{{pers}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{o.p}}" aria-pressed="{{o.p}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for></div><sc-if value="{{perN}}" hint-placeholder-val="{{false}}"><span class="xs mut">{{perN}}</span></sc-if></div>
           <sc-if value="{{hasShop}}" hint-placeholder-val="{{true}}">
           <div class="np-sl">
             <sc-for list="{{groups}}" as="gr" hint-placeholder-count="5"><div class="np-gr">
@@ -1227,7 +1258,7 @@ div.sx-roc{position:relative;outline:none}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":2060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"week":{"editor":"select","options":["","next","copied"],"default":""},"$preview":{"width":1440,"height":2131}}'>
 class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
@@ -1240,35 +1271,43 @@ class Component extends DCLogic {
     const pl = (n, a, b, c) => (n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? b : c);
     // przepisy: kcal i makro na porcję (SPEC), składniki z oryginału CMRecipes
     const R = {
-      ow: { t: 'Owsianka proteinowa z bananem', s: 'Owsianka', k: 524, p: 38, f: 12, c: 66, col: '#d9a521', ing: [['Płatki owsiane', 70, 'g'], ['Mleko 2%', 250, 'ml'], ['Odżywka białkowa', 30, 'g'], ['Banan', 1, 'szt.'], ['Cynamon', 1, 'szczypta']] },
-      jaj: { t: 'Jajecznica na maśle z awokado', s: 'Jajecznica', k: 476, p: 26, f: 34, c: 14, col: '#65a30d', ing: [['Jajka', 3, 'szt.'], ['Masło', 10, 'g'], ['Awokado', 0.5, 'szt.'], ['Chleb żytni', 1, 'kromka'], ['Szczypiorek', 5, 'g']] },
-      kur: { t: 'Kurczak teriyaki z ryżem', s: 'Kurczak teriyaki', k: 630, p: 48, f: 14, c: 76, col: '#ea580c', ing: [['Pierś z kurczaka', 180, 'g'], ['Ryż jaśminowy', 80, 'g'], ['Sos teriyaki', 30, 'ml'], ['Brokuł', 150, 'g'], ['Sezam', 5, 'g']] },
-      mak: { t: 'Makaron z tuńczykiem i pomidorami', s: 'Makaron, tuńczyk', k: 577, p: 39, f: 12, c: 74, col: '#dc2626', ing: [['Makaron pełnoziarnisty', 90, 'g'], ['Tuńczyk w sosie własnym', 1, 'puszka'], ['Pomidory krojone', 200, 'g'], ['Czosnek', 2, 'ząbek'], ['Oliwa', 10, 'ml']] },
-      bow: { t: 'Bowl z łososiem', s: 'Bowl z łososiem', k: 592, p: 36, f: 24, c: 58, col: '#0284c7', ing: [['Łosoś', 150, 'g'], ['Ryż do sushi', 70, 'g'], ['Edamame', 60, 'g'], ['Ogórek', 0.5, 'szt.'], ['Sos sojowy', 15, 'ml']] },
-      sal: { t: 'Sałatka z kurczakiem i fetą', s: 'Sałatka z fetą', k: 378, p: 34, f: 18, c: 18, col: '#16a34a', ing: [['Pierś z kurczaka', 120, 'g'], ['Mix sałat', 80, 'g'], ['Feta light', 40, 'g'], ['Pomidorki koktajlowe', 100, 'g'], ['Oliwa', 10, 'ml']] },
-      skyr: { t: 'Skyr z owocami i granolą', s: 'Skyr z granolą', k: 310, p: 24, f: 6, c: 40, col: '#9333ea', ing: [['Skyr naturalny', 200, 'g'], ['Borówki', 80, 'g'], ['Granola', 30, 'g'], ['Miód', 5, 'g']] },
-      shk: { t: 'Shake potreningowy', s: 'Shake białkowy', k: 353, p: 32, f: 6, c: 42, col: '#db2777', ing: [['Mleko 2%', 300, 'ml'], ['Odżywka białkowa', 30, 'g'], ['Banan', 1, 'szt.'], ['Masło orzechowe', 10, 'g']] }
+      ow: { t: 'Owsianka proteinowa z bananem', s: 'Owsianka', k: 524, p: 38, f: 12, c: 66, col: '#d9a521', ing: [['Płatki owsiane', 58, 'g'], ['Mleko 2%', 287, 'ml'], ['Odżywka białkowa', 27, 'g'], ['Banan', 60, 'g'], ['Cynamon', 1, 'g']] },
+      jaj: { t: 'Jajecznica na maśle z awokado', s: 'Jajecznica', k: 476, p: 26, f: 32, c: 22, col: '#65a30d', ing: [['Jajko', 180, 'g'], ['Masło', 5, 'g'], ['Awokado', 62.5, 'g'], ['Chleb żytni', 35, 'g'], ['Szczypiorek', 5, 'g']] },
+      kur: { t: 'Kurczak teriyaki z ryżem', s: 'Kurczak teriyaki', k: 630, p: 48, f: 14, c: 76, col: '#ea580c', ing: [['Pierś z kurczaka', 150, 'g'], ['Ryż jaśminowy', 79, 'g'], ['Sos teriyaki', 22, 'ml'], ['Brokuł', 179, 'g'], ['Sezam', 10, 'g'], ['Oliwa', 6, 'ml']] },
+      mak: { t: 'Makaron z tuńczykiem i pomidorami', s: 'Makaron, tuńczyk', k: 577, p: 45, f: 12, c: 67, col: '#dc2626', ing: [['Makaron pełnoziarnisty', 90, 'g'], ['Tuńczyk w sosie własnym', 120, 'g'], ['Pomidory krojone', 190, 'g'], ['Czosnek', 6, 'g'], ['Oliwa', 9, 'ml']] },
+      bow: { t: 'Bowl z łososiem', s: 'Bowl z łososiem', k: 592, p: 35, f: 23, c: 57, col: '#0284c7', ing: [['Łosoś', 120, 'g'], ['Ryż do sushi', 60, 'g'], ['Edamame', 38, 'g'], ['Ogórek', 100, 'g'], ['Sos sojowy', 11, 'ml'], ['Sezam', 10, 'g']] },
+      sal: { t: 'Sałatka z kurczakiem i fetą', s: 'Sałatka z fetą', k: 378, p: 35, f: 19, c: 19, col: '#16a34a', ing: [['Pierś z kurczaka', 80, 'g'], ['Mix sałat', 150, 'g'], ['Feta light', 76, 'g'], ['Pomidorki koktajlowe', 115, 'g'], ['Oliwa', 11, 'ml'], ['Miód', 9, 'g']] },
+      skyr: { t: 'Skyr z owocami i granolą', s: 'Skyr z granolą', k: 310, p: 24, f: 5, c: 40, col: '#9333ea', ing: [['Skyr naturalny', 187, 'g'], ['Borówki', 50, 'g'], ['Granola', 33, 'g'], ['Miód', 5, 'g']] },
+      shk: { t: 'Shake potreningowy', s: 'Shake białkowy', k: 353, p: 33, f: 9, c: 38, col: '#db2777', ing: [['Mleko 2%', 119, 'ml'], ['Odżywka białkowa', 35, 'g'], ['Banan', 120, 'g'], ['Masło orzechowe', 8, 'g']] }
     };
     // produkty na 100 g; n = nazwa składnika na liście zakupów
     const PR = {
       banan: { t: 'Banan', k: 89, p: 1.1, f: 0.3, c: 22.8, n: 'Banan' }, pier: { t: 'Pierś z kurczaka', k: 110, p: 23, f: 1.5, c: 0, n: 'Pierś z kurczaka' },
       ryz: { t: 'Ryż jaśminowy', k: 352, p: 7, f: 0.6, c: 79, n: 'Ryż jaśminowy' }, skyr: { t: 'Skyr naturalny', k: 63, p: 11, f: 0.2, c: 4, n: 'Skyr naturalny' },
-      platki: { t: 'Płatki owsiane', k: 372, p: 13, f: 7, c: 60, n: 'Płatki owsiane' }, jajko: { t: 'Jajko', k: 143, p: 12.6, f: 9.9, c: 0.7, n: 'Jajka' },
+      platki: { t: 'Płatki owsiane', k: 372, p: 13, f: 7, c: 60, n: 'Płatki owsiane' }, jajko: { t: 'Jajko', k: 143, p: 12.6, f: 9.9, c: 0.7, n: 'Jajko' },
       awokado: { t: 'Awokado', k: 160, p: 2, f: 15, c: 9, n: 'Awokado' }, losos: { t: 'Łosoś', k: 208, p: 20, f: 13, c: 0, n: 'Łosoś' },
       granola: { t: 'Granola', k: 450, p: 9, f: 15, c: 66, n: 'Granola' }, borowki: { t: 'Borówki', k: 57, p: 0.7, f: 0.3, c: 14, n: 'Borówki' }
     };
-    const GRP = { 'Nabiał': ['Mleko 2%', 'Skyr naturalny', 'Feta light', 'Jajka', 'Masło'], 'Mięso i ryby': ['Pierś z kurczaka', 'Tuńczyk w sosie własnym', 'Łosoś'],
+    const GRP = { 'Nabiał': ['Mleko 2%', 'Skyr naturalny', 'Feta light', 'Jajko', 'Masło'], 'Mięso i ryby': ['Pierś z kurczaka', 'Tuńczyk w sosie własnym', 'Łosoś'],
       'Warzywa i owoce': ['Banan', 'Brokuł', 'Pomidory krojone', 'Czosnek', 'Mix sałat', 'Pomidorki koktajlowe', 'Borówki', 'Awokado', 'Szczypiorek', 'Ogórek', 'Edamame'],
       'Zboża': ['Płatki owsiane', 'Ryż jaśminowy', 'Makaron pełnoziarnisty', 'Granola', 'Chleb żytni', 'Ryż do sushi'] };
     const grpOf = (n) => Object.keys(GRP).find((g) => GRP[g].includes(n)) || 'Inne';
     const GORD = ['Nabiał', 'Mięso i ryby', 'Warzywa i owoce', 'Zboża', 'Inne'];
-    const UNIT = { 'szczypta': ['szczypta', 'szczypty', 'szczypt'], 'puszka': ['puszka', 'puszki', 'puszek'], 'ząbek': ['ząbek', 'ząbki', 'ząbków'], 'kromka': ['kromka', 'kromki', 'kromek'] };
-    const qty = (q, u) => { const v = Math.round(q * 10) / 10; if (UNIT[u]) { const w = UNIT[u]; return dec(v) + ' ' + (v % 1 ? w[1] : pl(v, w[0], w[1], w[2])); } return (u === 'g' || u === 'ml' ? fmt(v) : dec(v)) + ' ' + u; };
-    const DAYS = [['pn', '16.11', 'w poniedziałek'], ['wt', '17.11', 'we wtorek'], ['śr', '18.11', 'w środę'], ['czw', '19.11', 'w czwartek'], ['pt', '20.11', 'w piątek'], ['sob', '21.11', 'w sobotę'], ['nd', '22.11', 'w niedzielę']];
-    const TODAY = 1;
-    const TR = [{ t: 'Siłownia · Push 60 min', n: 'Push', k: 380, done: true }, { t: 'Bieg 10 km · 18:00', n: 'Bieg 10 km', k: 640 }, null, { t: 'Tenis 75 min', n: 'Tenis', k: 520 }, { t: 'Siłownia · Pull 60 min', n: 'Pull', k: 380 }, { t: 'Długi bieg 14 km', n: 'Bieg 14 km', k: 900 }, null];
+    // odmiana miar: 1, 2–4, 5 i więcej, ułamek
+    const MF = { 'szt.': ['szt.', 'szt.', 'szt.', 'szt.'], puszka: ['puszka', 'puszki', 'puszek', 'puszki'], kromka: ['kromka', 'kromki', 'kromek', 'kromki'], 'ząbek': ['ząbek', 'ząbki', 'ząbków', 'ząbka'], 'łyżka': ['łyżka', 'łyżki', 'łyżek', 'łyżki'], 'łyżeczka': ['łyżeczka', 'łyżeczki', 'łyżeczek', 'łyżeczki'], szczypta: ['szczypta', 'szczypty', 'szczypt', 'szczypty'], szklanka: ['szklanka', 'szklanki', 'szklanek', 'szklanki'], opakowanie: ['opakowanie', 'opakowania', 'opakowań', 'opakowania'], plaster: ['plaster', 'plastry', 'plastrów', 'plastra'] };
+    const mT = (n, m) => { const v = Math.round(n * 100) / 100; return String(v).replace('.', ',') + ' ' + MF[m][v % 1 ? 3 : v === 1 ? 0 : v % 10 >= 2 && v % 10 <= 4 && (v % 100 < 12 || v % 100 > 14) ? 1 : 2]; };
+    // miary z bazy produktów: lista zakupów liczy w g/ml, a pokazuje też całe miary
+    const MI = { 'Banan': ['szt.', 120], 'Jajko': ['szt.', 60], 'Awokado': ['szt.', 125], 'Tuńczyk w sosie własnym': ['puszka', 120], 'Czosnek': ['ząbek', 3], 'Chleb żytni': ['kromka', 35], 'Ogórek': ['szt.', 200], 'Cynamon': ['szczypta', 1] };
+    const qty = (q, u, n) => (MI[n] ? mT(Math.ceil(q / MI[n][1] - 1e-6), MI[n][0]) + ' · ' : '') + fmt(q) + ' ' + u;
+    // tydzień względem bieżącego (16–22.11): wstecz tylko podgląd, w przód najwyżej 4
+    const w = st.w !== undefined ? st.w : P.week ? 1 : 0, dOf = (k, i) => { const x = new Date(Date.UTC(2026, 10, 16 + 7 * k + i)); return x.getUTCDate() + '.' + String(x.getUTCMonth() + 1).padStart(2, '0'); };
+    const WD = [['pn', 'w poniedziałek'], ['wt', 'we wtorek'], ['śr', 'w środę'], ['czw', 'w czwartek'], ['pt', 'w piątek'], ['sob', 'w sobotę'], ['nd', 'w niedzielę']];
+    const daysOf = (k) => WD.map(([d, g], i) => [d, dOf(k, i), g]), DAYS = daysOf(w), rng = (k) => { const a = dOf(k, 0).split('.'), b = dOf(k, 6); return a[0] + (a[1] === b.split('.')[1] ? '' : '.' + a[1]) + '–' + b; };
+    const TODAY = w === 0 ? 1 : w < 0 ? 7 : -1, T0 = Math.max(0, TODAY); // indeks dzisiejszego dnia w widocznym tygodniu
+    const TRW = { '-2': [null, { t: 'Rozruch 6 km', n: 'Rozruch', k: 430, done: true }, { t: 'Siłownia · Nogi 65 min', n: 'Nogi', k: 310, done: true }, { t: 'Siłownia · Push 62 min i Pole dance 60 min', n: 'Push +1', k: 590, done: true }, { t: 'Siłownia · Pull 88 min', n: 'Pull', k: 420, done: true }, null, { t: 'Spokojny 10 km', n: 'Bieg 10 km', k: 720, done: true }], '-1': [null, { t: 'Interwały 6,4 km', n: 'Interwały', k: 460, done: true }, null, { t: 'Siłownia · Push 62 min', n: 'Push', k: 370, done: true }, { t: 'Tenis 75 min', n: 'Tenis', k: 570, done: true }, null, { t: 'Długi bieg 12 km', n: 'Bieg 12 km', k: 860, done: true }], 0: [{ t: 'Siłownia · Push 60 min', n: 'Push', k: 360, done: true }, { t: 'Bieg 10 km · 18:00', n: 'Bieg 10 km', k: 720 }, null, { t: 'Tenis 75 min', n: 'Tenis', k: 570 }, { t: 'Siłownia · Pull 60 min', n: 'Pull', k: 290 }, { t: 'Długi bieg 14 km', n: 'Bieg 14 km', k: 1010 }, null] };
+    const TR = TRW[w] || [null, null, null, null, null, null, null];
     const MEALS = [['br', 'Śniadanie', '08:00'], ['lu', 'Obiad', '13:30'], ['sn', 'Przekąska', '17:30'], ['di', 'Kolacja', '19:30']];
-    const G = { kcal: 2400, p: 160, f: 75, c: 260 };
+    const G = { kcal: 2400, p: 130, f: 70, c: 310 }; // cele z Ustawień: 72 kg, utrzymanie
     const needOf = (i) => G.kcal + (TR[i] ? TR[i].k : 0);
     // plan startowy: kcal dni zgodne ze SPEC (pn zjedzone 2 690, wt 1 571 z czego 631 zjedzone, śr 2 150, czw 2 610, pt 2 300, sob 2 880, nd pusta)
     const r = (id, x, e) => ({ r: id, x: x || 1, e: !!e });
@@ -1282,15 +1321,25 @@ class Component extends DCLogic {
       { br: [r('ow', 1.5)], lu: [r('kur'), p('ryz', 120)], sn: [r('skyr', 1.5)], di: [r('mak')] },
       { br: [], lu: [], sn: [], di: [] }
     ];
-    const LAST_SUN = { br: [r('jaj')], lu: [r('mak')], sn: [r('skyr')], di: [r('bow', 1.5)] };
-    const stamp = (pl0) => { let n = 0; return pl0.map((d) => { const o = {}; MEALS.forEach(([m]) => { o[m] = d[m].map((it) => Object.assign({ u: 'i' + (++n) }, it)); }); return o; }); };
-    const plan = st.plan || stamp(PLAN0);
+    const PREV0 = [
+      { br: [r('ow', 1, 1)], lu: [r('kur', 1, 1)], sn: [r('skyr', 1, 1)], di: [r('sal', 1, 1)] },
+      { br: [r('ow', 1.5, 1)], lu: [r('mak', 1, 1)], sn: [r('shk', 1, 1)], di: [r('bow', 1, 1)] },
+      { br: [r('jaj', 1, 1)], lu: [r('kur', 1, 1)], sn: [r('skyr', 1, 1)], di: [r('sal')] },
+      { br: [r('ow', 1, 1)], lu: [r('kur', 1.5, 1)], sn: [r('shk', 1, 1)], di: [r('bow', 1, 1)] },
+      { br: [r('jaj', 1, 1)], lu: [r('mak', 1, 1)], sn: [r('skyr', 1, 1)], di: [r('kur', 1.5, 1)] },
+      { br: [r('ow', 1, 1)], lu: [r('kur', 1, 1)], sn: [Object.assign(r('skyr', 1.5), { s: true })], di: [r('mak', 1, 1)] },
+      { br: [r('jaj', 1, 1)], lu: [r('mak', 1, 1)], sn: [r('skyr', 1, 1)], di: [r('bow', 1.5, 1)] }
+    ];
+    const stamp = (pl0, pre) => { let n = 0; return pl0.map((d) => { const o = {}; MEALS.forEach(([m]) => { o[m] = d[m].map((it) => Object.assign({ u: pre + (++n) }, it)); }); return o; }); };
+    const EMPTY = [0, 0, 0, 0, 0, 0, 0].map(() => ({ br: [], lu: [], sn: [], di: [] })), fresh = (pl0) => pl0.map((d) => { const o = {}; MEALS.forEach(([m]) => { o[m] = d[m].map((it) => Object.assign({}, it, { e: false, s: false })); }); return o; });
+    const plans = st.plans || Object.assign({ '-1': stamp(PREV0, 'l'), 0: stamp(PLAN0, 'i') }, P.week === 'copied' ? { 1: stamp(fresh(PLAN0), 'c') } : {});
+    const wk = (k) => plans[k] || EMPTY, plan = wk(w), putW = (np, k) => Object.assign({}, plans, { [k === undefined ? w : k]: np });
     const uid = st.uid || 100;
-    const home = st.home || { 'Cynamon|szczypta': true, 'Oliwa|ml': true, 'Czosnek|ząbek': true, 'Sezam|g': true, 'Sos teriyaki|ml': true, 'Miód|g': true };
+    const home = st.home || { 'Cynamon|g': true, 'Oliwa|ml': true, 'Czosnek|g': true, 'Sezam|g': true, 'Sos teriyaki|ml': true, 'Miód|g': true };
     const bought = st.bought || {};
     const menu = st.menu || null;
-    const snap = { plan, home, bought };
-    const clone = () => plan.map((d) => { const o = {}; MEALS.forEach(([m]) => { o[m] = d[m].slice(); }); return o; });
+    const snap = { plans, home, bought };
+    const clone = (k) => wk(k === undefined ? w : k).map((d) => { const o = {}; MEALS.forEach(([m]) => { o[m] = d[m].slice(); }); return o; });
     const itK = (it) => it.r ? Math.round(R[it.r].k * it.x) : Math.round(PR[it.pr].k * it.g / 100);
     const itM = (it, key) => it.r ? R[it.r][key] * it.x : PR[it.pr][key] * it.g / 100;
     const itT = (it) => it.r ? R[it.r].s : PR[it.pr].t;
@@ -1299,50 +1348,61 @@ class Component extends DCLogic {
     const mName = (m) => MEALS.find((x) => x[0] === m)[1];
     const where = (d, m) => DAYS[d][0] + ' · ' + mName(m);
     // akcje planu (każda z migawką do Cofnij)
-    const moveTo = (u, d, m, dup) => { const f = find(u); if (!f || d < TODAY || f.it.e) return; if (!dup && f.d === d && f.m === m) return set({ menu: null });
+    const moveTo = (u, d, m, dup, nx) => { const f = find(u); if (!f || (!nx && d < TODAY) || f.it.e) return; if (!dup && !nx && f.d === d && f.m === m) return set({ menu: null });
       const np = clone(); if (!dup) np[f.d][f.m].splice(f.i, 1);
-      np[d][m] = np[d][m].concat([Object.assign({}, f.it, { u: 'n' + uid, e: false })]);
-      set({ plan: np, uid: uid + 1, menu: null, toast: '„' + itT(f.it) + '” ' + (dup ? 'zduplikowane na ' : '→ ') + where(d, m), canUndo: true, last: snap }); };
-    const delIt = (u) => { const f = find(u); if (!f) return; const np = clone(); np[f.d][f.m].splice(f.i, 1); set({ plan: np, menu: null, toast: 'Usunięto „' + itT(f.it) + '” z ' + where(f.d, f.m), canUndo: true, last: snap }); };
-    const addRec = (d, m, id) => { const np = clone(); np[d][m] = np[d][m].concat([{ u: 'n' + uid, r: id, x: 1, e: false }]); set({ plan: np, uid: uid + 1, menu: null, toast: '„' + R[id].s + '” → ' + where(d, m), canUndo: true, last: snap }); };
+      const nq = nx ? clone(w + 1) : np; nq[d][m] = nq[d][m].concat([Object.assign({}, f.it, { u: 'n' + uid, e: false })]);
+      set({ plans: nx ? Object.assign(putW(np), { [w + 1]: nq }) : putW(np), uid: uid + 1, menu: null, toast: '„' + itT(f.it) + '” ' + (dup ? 'zduplikowane na ' : '→ ') + (nx ? WD[d][0] + ' ' + dOf(w + 1, d) + ' · ' + mName(m) : where(d, m)), canUndo: true, last: snap }); };
+    // miniony dzień poprawia się przez 7 dni; bez zaznaczenia posiłek jest „do potwierdzenia”, nie „niezjedzony”
+    const canFix = (i) => { const age = 1 - (w * 7 + i); return age >= 1 && age <= 7; };
+    const edIt = (u, o, msg) => { const f = find(u); if (!f) return; const np = clone(); np[f.d][f.m][f.i] = Object.assign({}, f.it, o); set({ plans: putW(np), menu: msg ? null : menu, toast: msg || 'Zmieniono ilość: ' + itT(f.it), canUndo: true, last: snap }); };
+    const delIt = (u) => { const f = find(u); if (!f) return; const np = clone(); np[f.d][f.m].splice(f.i, 1); set({ plans: putW(np), menu: null, toast: 'Usunięto „' + itT(f.it) + '” z ' + where(f.d, f.m), canUndo: true, last: snap }); };
+    const addRec = (d, m, id) => { const np = clone(); np[d][m] = np[d][m].concat([{ u: 'n' + uid, r: id, x: 1, e: d < TODAY }]); set({ plans: putW(np), uid: uid + 1, menu: null, toast: '„' + R[id].s + '” → ' + where(d, m) + (d < TODAY ? ' · zjedzone' : ''), canUndo: true, last: snap }); };
     const sunEmpty = MEALS.every(([m]) => !plan[6][m].length);
-    const fillSun = () => { const np = clone(); let n = uid; MEALS.forEach(([m]) => { np[6][m] = LAST_SUN[m].map((it) => Object.assign({ u: 'n' + (n++) }, it)); });
-      set({ plan: np, uid: n, menu: null, toast: 'Niedziela uzupełniona jak 15.11 · 4 posiłki', canUndo: true, last: snap }); };
+    const wkEmpty = !plan.some((d) => MEALS.some(([m]) => d[m].length)), prevW = wk(w - 1), prevSun = MEALS.some(([m]) => prevW[6][m].length);
+    // kopiowanie poprzedniego tygodnia: tylko puste posiłki od dziś, bez „zjedzone”
+    const gaps = []; if (w >= 0) for (let i = T0; i < 7; i++) MEALS.forEach(([m]) => { if (!plan[i][m].length && prevW[i][m].length) gaps.push([i, m]); });
+    const copyPrev = () => { const np = clone(); let n = uid; gaps.forEach(([i, m]) => { np[i][m] = prevW[i][m].map((it) => Object.assign({}, it, { u: 'n' + (n++), e: false, s: false })); });
+      set({ plans: putW(np), uid: n, menu: null, toast: 'Skopiowano z ' + rng(w - 1) + ': ' + gaps.length + ' ' + pl(gaps.length, 'posiłek', 'posiłki', 'posiłków'), canUndo: true, last: snap }); };
+    const fillSun = () => { const np = clone(); let n = uid; MEALS.forEach(([m]) => { np[6][m] = prevW[6][m].map((it) => Object.assign({}, it, { u: 'n' + (n++), e: false, s: false })); });
+      set({ plans: putW(np), uid: n, menu: null, toast: 'Niedziela uzupełniona jak ' + dOf(w - 1, 6), canUndo: true, last: snap }); };
     // liczby dni
-    const day = plan.map((d, i) => { let k = 0, ke = 0, n = 0, full = true; const mc = { p: 0, f: 0, c: 0 };
-      MEALS.forEach(([m]) => { if (!d[m].length) full = false; d[m].forEach((it) => { const v = itK(it); k += v; if (it.e) ke += v; n++; mc.p += itM(it, 'p'); mc.f += itM(it, 'f'); mc.c += itM(it, 'c'); }); });
-      return { k, ke, n, full, mc, need: needOf(i) }; });
+    const day = plan.map((d, i) => { let k = 0, ke = 0, n = 0, pn = 0, pk = 0, full = true; const mc = { p: 0, f: 0, c: 0 };
+      MEALS.forEach(([m]) => { if (!d[m].length) full = false; d[m].forEach((it) => { if (i < TODAY && !it.e) { if (!it.s) { pn++; pk += itK(it); } return; } const v = itK(it); k += v; if (it.e) ke += v; n++; mc.p += itM(it, 'p'); mc.f += itM(it, 'f'); mc.c += itM(it, 'c'); }); });
+      return { k: i < TODAY ? ke : k, ke, n, pn, pk, full, mc, need: needOf(i) }; });
     const stat = (k, need) => (k > need * 1.1 ? 'hi' : k < need * 0.9 ? 'lo' : 'ok');
     const SC = { ok: ['#3f7350', '#9fc1a8', '#dbe8de'], lo: ['#c2410c', '#eca57c', '#fbe3d3'], hi: ['#b42318', '#e98f86', '#fadad6'] };
     // siatka
     const gi = [];
     const pos = (c, rw) => 'grid-column:' + c + ';grid-row:' + rw;
     gi.push({ corner: true, s: pos(1, 1) });
-    DAYS.forEach(([dn, dd], i) => { const D = day[i], s = stat(D.k, D.need), col = SC[s];
-      const dW = Math.min(100, D.ke / D.need * 100), pW = Math.min(100 - dW, (D.k - D.ke) / D.need * 100);
-      gi.push({ head: true, s: pos(i + 2, 1), cc: 'np-hd' + (i === TODAY ? ' np-td' : '') + (i < TODAY ? ' pa' : ''), dn, dd, today: i === TODAY,
-        tr: !!TR[i], noTr: !TR[i], trT: TR[i] ? TR[i].t + ' · +' + TR[i].k + ' kcal ' + (TR[i].done ? '(zrobiony)' : '(z planu w Sporcie)') : '', trN: TR[i] ? TR[i].n : '', trK: TR[i] ? '+' + TR[i].k : '',
-        dS: 'width:' + dW.toFixed(1) + '%;background:' + col[0], pS: 'left:' + dW.toFixed(1) + '%;width:' + pW.toFixed(1) + '%;background:repeating-linear-gradient(135deg,' + col[1] + ' 0 3px,' + col[2] + ' 3px 6px)',
+    DAYS.forEach(([dn, dd], i) => { const D = day[i], s = D.pn ? 'pe' : stat(D.k, D.need), col = D.pn ? ['#71717a', '#a1a1aa', '#e4e4e7'] : SC[s];
+      const dW = Math.min(100, D.ke / D.need * 100), pW = Math.min(100 - dW, (D.pn ? D.pk : D.k - D.ke) / D.need * 100);
+      gi.push({ head: true, s: pos(i + 2, 1), cc: 'np-hd' + (i === TODAY ? ' np-td' : '') + (i < TODAY ? ' pa' : ''), dn, dd, today: i === TODAY, pe: !!D.pn, peT: D.pn + (D.pn === 1 ? ' czeka' : ' czekają'), peL: D.pn + ' ' + pl(D.pn, 'posiłek', 'posiłki', 'posiłków') + ' do potwierdzenia · ' + fmt(D.pk) + ' kcal',
+        tr: !!TR[i], noTr: !TR[i], trT: TR[i] ? TR[i].t + ' · +' + fmt(TR[i].k) + ' kcal ' + (TR[i].done ? '(zrobiony)' : '(z planu w Sporcie)') : '', trN: TR[i] ? TR[i].n : '', trK: TR[i] ? '+' + fmt(TR[i].k) : '',
+        dS: !D.ke ? 'display:none' : 'width:' + dW.toFixed(1) + '%;background:' + col[0], pS: !D.k && !D.pn ? 'display:none' : 'left:' + dW.toFixed(1) + '%;width:' + pW.toFixed(1) + '%;background:repeating-linear-gradient(135deg,' + col[1] + ' 0 3px,' + col[2] + ' 3px 6px)',
         barL: dn + ': ' + fmt(D.k) + ' z ' + fmt(D.need) + ' kcal' + (D.ke ? ', zjedzone ' + fmt(D.ke) : ''),
-        kp: D.k ? fmt(D.k) : '—', kn: fmt(D.need), kC: D.k ? s : '', pct: D.k ? Math.round(D.k / D.need * 100) + '%' : '' }); });
+        kp: D.k ? fmt(D.k) : '—', kn: fmt(D.need), kC: D.k ? s : '', pct: D.pn ? '+' + fmt(D.pk) : D.k ? Math.round(D.k / D.need * 100) + '%' : '' }); });
     MEALS.forEach(([m, mt, tm], ri) => {
       gi.push({ lab: true, s: pos(1, ri + 2), t: mt, tm });
       DAYS.forEach(([dn], i) => {
-        if (i === 6 && sunEmpty) { if (ri === 0) gi.push({ fill: true, s: 'grid-column:8;grid-row:2 / span 4', cc: 'np-fl',
-          prev: 'Jajecznica, Makaron z tuńczykiem, Skyr z granolą, Bowl z łososiem ×1,5', prevK: fmt(MEALS.reduce((a, [mm]) => a + LAST_SUN[mm].reduce((b, it) => b + itK(it), 0), 0)) + ' kcal / ' + fmt(needOf(6)),
+        if (i === 6 && sunEmpty && !wkEmpty && prevSun && w >= 0) { if (ri === 0) gi.push({ fill: true, s: 'grid-column:8;grid-row:2 / span 4', cc: 'np-fl',
+          pd: dOf(w - 1, 6), prev: MEALS.map(([mm]) => prevW[6][mm].map((it) => itT(it) + (it.x && it.x !== 1 ? ' ×' + dec(it.x) : '')).join(', ')).filter(Boolean).join(' · '), prevK: fmt(MEALS.reduce((a, [mm]) => a + prevW[6][mm].reduce((b, it) => b + itK(it), 0), 0)) + ' kcal / ' + fmt(needOf(6)),
           go: fillSun, over: (e) => { if (!this._drag) return; e.preventDefault(); e.currentTarget.classList.add('ov'); }, leave: (e) => e.currentTarget.classList.remove('ov'),
           drop: (e) => { e.preventDefault(); const u = this._drag; this._drag = null; const f = find(u); if (f) moveTo(u, 6, f.m); } }); return; }
-        const items = plan[i][m], past = i < TODAY, key = i + m, aOn = menu === 'a' + key;
-        const cards = items.map((it) => { const mOn = menu === 'c' + it.u, act = !past && !it.e, k = itK(it);
+        const items = plan[i][m], past = i < TODAY, fix = past && canFix(i), key = i + m, aOn = menu === 'a' + key;
+        const cards = items.map((it) => { const mOn = menu === 'c' + it.u, act = !past && !it.e, pe = past && !it.e && !it.s, k = itK(it), step = it.r ? 0.5 : MI[itT(it)] ? MI[itT(it)][1] / 2 : 10, q0 = it.r ? it.x : it.g;
           const dayBtns = (dup) => DAYS.map(([d2], j) => ({ t: d2, al: (dup ? 'Duplikuj na ' : 'Przenieś na ') + d2 + ' · ' + mt, off: j < TODAY || (!dup && j === i), go: () => moveTo(it.u, j, m, dup) }));
-          return { u: it.u, cc: 'np-cd' + (it.e ? ' ea' : '') + (mOn ? ' mo' : ''), dr: act ? 'true' : 'false', ea: it.e, act, t: itT(it),
-            tt: itFull(it) + ' · ' + fmt(k) + ' kcal · B ' + dec(itM(it, 'p')) + ' g · T ' + dec(itM(it, 'f')) + ' g · W ' + dec(itM(it, 'c')) + ' g' + (it.e ? ' · zjedzone' : ''),
-            m: (it.r ? '×' + dec(it.x) : fmt(it.g) + ' g') + ' · ' + fmt(k), sw: 'background:' + (it.r ? R[it.r].col : '#a1a1aa'),
+          const nextBtns = (dup) => WD.map(([d2], j) => ({ t: dOf(w + 1, j).split('.')[0], al: (dup ? 'Duplikuj na ' : 'Przenieś na ') + d2 + ' ' + dOf(w + 1, j) + ' · ' + mt, go: () => moveTo(it.u, j, m, dup, true) }));
+          return { u: it.u, cc: 'np-cd' + (it.e ? ' ea' : pe ? ' pe' : past ? ' ni' : '') + (mOn ? ' mo' : ''), dr: act ? 'true' : 'false', ea: it.e, act: act || fix, fwd: act, pst: fix, t: itT(it), tap: () => { if (fix) set({ menu: mOn ? null : 'c' + it.u }); }, qT: it.r ? dec(it.x) + ' ' + (it.x % 1 ? 'porcji' : pl(it.x, 'porcja', 'porcje', 'porcji')) : MI[itT(it)] ? mT(it.g / MI[itT(it)][1], MI[itT(it)][0]) : fmt(it.g) + ' g',
+            qD: () => { if (q0 - step > 0) edIt(it.u, it.r ? { x: q0 - step } : { g: q0 - step }); }, qU: () => { if (q0 + step <= (it.r ? 10 : 2000)) edIt(it.u, it.r ? { x: q0 + step } : { g: q0 + step }); },
+            eP: it.e ? 'true' : 'false', sP: it.s ? 'true' : 'false', eGo: () => edIt(it.u, { e: true, s: false }, '„' + itT(it) + '” zjedzone · ' + where(i, m)), sGo: () => edIt(it.u, { e: false, s: true }, '„' + itT(it) + '” pominięte · ' + where(i, m)),
+            tt: itFull(it) + ' · ' + fmt(k) + ' kcal · B ' + dec(itM(it, 'p')) + ' g · T ' + dec(itM(it, 'f')) + ' g · W ' + dec(itM(it, 'c')) + ' g' + (it.e ? ' · zjedzone' : pe ? ' · do potwierdzenia' : past ? ' · pominięte' : ''),
+            m: (it.r ? '×' + dec(it.x) : MI[itT(it)] && (it.g / MI[itT(it)][1] * 2) % 1 === 0 ? mT(it.g / MI[itT(it)][1], MI[itT(it)][0]) : fmt(it.g) + ' g') + ' · ' + fmt(k), sw: 'background:' + (it.r ? R[it.r].col : '#a1a1aa'),
             mL: 'Akcje: ' + itT(it) + ', ' + dn + ' · ' + mt, mE: mOn ? 'true' : 'false', mOn, mnC: 'np-mn' + (i < 3 ? ' lf' : ''),
-            menu: () => set({ menu: mOn ? null : 'c' + it.u }), mv: dayBtns(false), dp: dayBtns(true), del: () => delIt(it.u),
+            menu: () => set({ menu: mOn ? null : 'c' + it.u }), mv: dayBtns(false), dp: dayBtns(true), nxOn: w < 4, mvN: nextBtns(false), dpN: nextBtns(true), del: () => delIt(it.u),
             drag: (e) => { this._drag = it.u; try { e.dataTransfer.setData('text/plain', it.u); e.dataTransfer.effectAllowed = 'move'; } catch (x) {} e.currentTarget.classList.add('drg'); } }; });
         gi.push({ cell: true, s: pos(i + 2, ri + 2), cc: 'np-cl' + (i === TODAY ? ' np-td' : ''), key, al: dn + ' · ' + mt, cards,
-          canAdd: !past, addC: 'np-add' + (items.length ? '' : ' big'), addT: items.length ? '' : 'Dodaj', addL: 'Dodaj do: ' + dn + ' · ' + mt, aE: aOn ? 'true' : 'false', aOn, amC: 'np-mn' + (i < 3 ? ' lf' : ''),
+          canAdd: !past || fix, addC: 'np-add' + (items.length ? '' : ' big'), addT: items.length ? '' : 'Dodaj', addL: 'Dodaj do: ' + dn + ' · ' + mt, aE: aOn ? 'true' : 'false', aOn, amC: 'np-mn' + (i < 3 ? ' lf' : ''),
           addMenu: () => set({ menu: aOn ? null : 'a' + key }),
           opts: Object.keys(R).map((id) => ({ t: R[id].t, k: R[id].k + ' kcal', sw: 'background:' + R[id].col, go: () => addRec(i, m, id) })),
           over: (e) => { if (past || !this._drag) return; e.preventDefault(); e.currentTarget.classList.add('ov'); },
@@ -1354,56 +1414,68 @@ class Component extends DCLogic {
     DAYS.forEach(([dn], i) => { const mc = day[i].mc, has = day[i].n > 0;
       gi.push({ ft: true, s: pos(i + 2, 6), cc: 'np-ft' + (i === TODAY ? ' np-td' : ''), b: has ? fmt(mc.p) : '—', f: has ? fmt(mc.f) : '—', w: has ? fmt(mc.c) : '—', al: dn + ': białko ' + fmt(mc.p) + ' g, tłuszcz ' + fmt(mc.f) + ' g, węglowodany ' + fmt(mc.c) + ' g' }); });
     // lista zakupów: od dziś do niedzieli, tylko niezjedzone
+    // okres zakupów: niezależny od siatki; od piątku domyślnie 7 dni, w kolejnych tygodniach ten oglądany
+    const NOW = 1, nxW = Math.max(1, w), per = st.per || (w > 0 ? 'nx' : NOW >= 4 ? '7d' : 'nd');
+    const PD = { nd: WD.map((_, i) => [0, i]).slice(NOW), nx: WD.map((_, i) => [nxW, i]), '7d': WD.map((_, i) => NOW + i < 7 ? [0, NOW + i] : [1, NOW + i - 7]) }[per], pLab = ([k, i]) => WD[i][0] + ' ' + dOf(k, i), perT = pLab(PD[0]) + ' – ' + pLab(PD[PD.length - 1]);
+    const noPlan = PD.filter(([k, i]) => MEALS.every(([m]) => !wk(k)[i][m].length)).map(pLab);
     const shop = {};
-    for (let d = TODAY; d < 7; d++) MEALS.forEach(([m]) => plan[d][m].forEach((it) => { if (it.e) return;
+    PD.forEach(([pk, d]) => MEALS.forEach(([m]) => wk(pk)[d][m].forEach((it) => { if (it.e) return;
       const add = (n, q, u, src, amt) => { const key = n + '|' + u; const s = shop[key] || (shop[key] = { key, n, u, q: 0, src: {} }); s.q += q; s.src[src] = (s.src[src] || 0) + amt; };
       if (it.r) R[it.r].ing.forEach(([n, q, u]) => add(n, q * it.x, u, R[it.r].t, it.x));
-      else add(PR[it.pr].n, it.g, 'g', 'produkt', it.g); }));
+      else add(PR[it.pr].n, it.g, 'g', 'produkt', it.g); })));
     const keys = Object.keys(shop);
     const srcTxt = (s) => Object.keys(s.src).map((k) => k === 'produkt' ? 'produkt ' + fmt(s.src[k]) + ' g' : k + ' ×' + dec(s.src[k])).join(', ');
     const toBuy = keys.filter((k) => !home[k]), inHome = keys.filter((k) => home[k]);
-    const boughtN = toBuy.filter((k) => bought[k]).length;
+    // kupione pamięta ilość: gdy okres wymaga więcej, zostaje brakująca reszta
+    const isBo = (k) => (bought[k] || 0) >= shop[k].q - 0.5;
+    const boughtN = toBuy.filter(isBo).length;
     const togHome = (k, on) => () => set({ home: Object.assign({}, home, { [k]: on }), toast: shop[k].n + (on ? ' → Mam w domu' : ' wraca na listę zakupów'), canUndo: true, last: snap });
     const groups = GORD.map((g) => { const its = toBuy.filter((k) => grpOf(shop[k].n) === g).sort((a, b) => shop[a].n.localeCompare(shop[b].n, 'pl'));
-      return { t: g, n: String(its.length), items: its.map((k) => { const s = shop[k], bo = !!bought[k];
-        return { cc: 'np-it' + (bo ? ' bo' : ''), t: s.n, q: qty(s.q, s.u), bo: bo ? 'true' : 'false', bL: (bo ? 'Odznacz kupione: ' : 'Kupione: ') + s.n, hL: 'Mam w domu: ' + s.n, src: srcTxt(s),
-          buy: () => set({ bought: Object.assign({}, bought, { [k]: !bo }) }), home: togHome(k, true) }; }) }; }).filter((g) => g.items.length);
-    const homeL = inHome.sort((a, b) => shop[a].n.localeCompare(shop[b].n, 'pl')).map((k) => ({ t: shop[k].n, q: qty(shop[k].q, shop[k].u), rL: 'Wróć na listę: ' + shop[k].n, back: togHome(k, false) }));
+      return { t: g, n: String(its.length), items: its.map((k) => { const s = shop[k], bo = isBo(k), had = bought[k] || 0;
+        return { cc: 'np-it' + (bo ? ' bo' : ''), t: s.n, q: (had && !bo ? 'jeszcze ' : '') + qty(had && !bo ? s.q - had : s.q, s.u, s.n), bo: bo ? 'true' : 'false', bL: (bo ? 'Odznacz kupione: ' : 'Kupione: ') + s.n, hL: 'Mam w domu: ' + s.n, src: srcTxt(s),
+          buy: () => set({ bought: Object.assign({}, bought, { [k]: bo ? 0 : s.q }) }), home: togHome(k, true) }; }) }; }).filter((g) => g.items.length);
+    const homeL = inHome.sort((a, b) => shop[a].n.localeCompare(shop[b].n, 'pl')).map((k) => ({ t: shop[k].n, q: qty(shop[k].q, shop[k].u, shop[k].n), rL: 'Wróć na listę: ' + shop[k].n, back: togHome(k, false) }));
     const allN = keys.length;
     // readout
-    const planned = day.filter((D) => D.n > 0);
+    const pend = day.map((D, i) => [D, i]).filter(([D]) => D.pn), planned = day.filter((D) => D.n > 0 && !D.pn);
     const fullN = day.filter((D) => D.full).length;
-    const avgK = planned.reduce((a, D) => a + D.k, 0) / (planned.length || 1), avgNeed = planned.reduce((a, D) => a + D.need, 0) / (planned.length || 1);
+    const avgK = planned.reduce((a, D) => a + D.k, 0) / (planned.length || 1), avgNeed = planned.length ? planned.reduce((a, D) => a + D.need, 0) / planned.length : day.reduce((a, D) => a + D.need, 0) / 7;
     const avgP = planned.reduce((a, D) => a + D.mc.p, 0) / (planned.length || 1), avgF = planned.reduce((a, D) => a + D.mc.f, 0) / (planned.length || 1), avgC = planned.reduce((a, D) => a + D.mc.c, 0) / (planned.length || 1);
-    const avgCG = planned.length ? day.reduce((a, D, i) => a + (D.n ? G.c + (TR[i] ? TR[i].k : 0) / 4 : 0), 0) / planned.length : G.c;
+    const avgCG = planned.length ? day.reduce((a, D, i) => a + (D.n && !D.pn ? G.c + (TR[i] ? TR[i].k : 0) / 4 : 0), 0) / planned.length : G.c;
     const trN = TR.filter(Boolean).length, trK = TR.reduce((a, t) => a + (t ? t.k : 0), 0), trDone = TR.filter((t) => t && t.done).length;
     let recCnt = 0; const recBy = {};
-    for (let d = TODAY; d < 7; d++) MEALS.forEach(([m]) => plan[d][m].forEach((it) => { if (it.r && !it.e) { recCnt++; recBy[it.r] = (recBy[it.r] || 0) + 1; } }));
+    for (let d = w < 0 ? 0 : T0; d < 7; d++) MEALS.forEach(([m]) => plan[d][m].forEach((it) => { if (it.r && (w < 0 || !it.e)) { recCnt++; recBy[it.r] = (recBy[it.r] || 0) + 1; } }));
     const topRec = Object.keys(recBy).sort((a, b) => recBy[b] - recBy[a])[0];
     const GEN = { br: 'śniadania', lu: 'obiadu', sn: 'przekąski', di: 'kolacji' };
     const notFull = day.map((D, i) => (D.full ? null : DAYS[i][0] + (D.n ? ' bez ' + MEALS.filter(([m]) => !plan[i][m].length).map(([m]) => GEN[m]).join(', ') : ' pusta'))).filter(Boolean);
     const kPct = Math.round(avgK / avgNeed * 100), pPct = Math.round(avgP / G.p * 100);
     const ro = [
-      { k: 'Dni zaplanowane', v: String(fullN), u: '/ 7', d: notFull.length ? notFull.length + ' ' + pl(notFull.length, 'niepełny', 'niepełne', 'niepełnych') + ': ' + day.map((D, i) => (D.full ? '' : DAYS[i][0])).filter(Boolean).join(', ') : 'cały tydzień pełny', sub: 'dzień = 4 posiłki', rows: notFull.map((s) => ({ k: s.slice(0, s.indexOf(' ')), v: s.slice(s.indexOf(' ') + 1) })), note: 'Dzień jest zaplanowany, gdy ma śniadanie, obiad, przekąskę i kolację.' },
-      { k: 'Średnio kcal / dzień', v: fmt(avgK), u: '/ ' + fmt(avgNeed), bar: true, barS: 'width:' + Math.min(100, kPct) + '%;background:' + SC[stat(avgK, avgNeed)][0], d: kPct + '% zapotrzebowania', sub: 'z ' + planned.length + ' ' + pl(planned.length, 'dnia', 'dni', 'dni') + ' z planem', rows: [{ k: 'Dni z planem', v: String(planned.length) }, { k: 'Zapotrzebowanie', v: '2 400 kcal + trening' }], note: 'Plan (z zjedzonym) podzielony przez dni z planem. Kcal z treningu liczone dla danego dnia.' },
-      { k: 'Białko średnio', v: fmt(avgP), u: '/ 160 g', bar: true, barS: 'width:' + Math.min(100, pPct) + '%;background:#3f7350', d: pPct + '% celu', sub: 'cel stały', rows: [{ k: 'Cel', v: '160 g na dzień' }, { k: 'Profil', v: 'utrzymanie' }], note: 'Średnie białko z dni z planem.' },
-      { k: 'Treningi w tygodniu', v: String(trN), u: '· +' + fmt(trK) + ' kcal', d: trDone + ' zrobiony · ' + (trN - trDone) + ' w planie', sub: 'z modułu Sport', rows: [{ k: 'Źródło kcal', v: 'Sport' }, { k: 'Dodatkowe kcal', v: 'węgle, +1 g na 4 kcal' }], note: 'Trening liczy się z planu, dopóki nie zapiszesz go w Sporcie.' },
-      { k: 'Lista zakupów', v: String(allN), u: pl(allN, 'pozycja', 'pozycje', 'pozycji'), d: 'z czego ' + inHome.length + ' w domu', sub: boughtN ? 'kupione ' + boughtN + ' z ' + toBuy.length : 'do kupienia ' + toBuy.length, rows: [{ k: 'Zakres', v: 'od dziś (wt 17.11) do niedzieli' }], note: 'Składniki zaplanowanych, jeszcze niezjedzonych posiłków.' },
-      { k: 'Przepisy w planie', v: String(recCnt), u: 'od dziś', d: Object.keys(recBy).length + ' różnych', sub: topRec ? R[topRec].s + ' ×' + recBy[topRec] : '', rows: [{ k: 'Zakres', v: 'od dziś do niedzieli' }], note: 'Karty przepisów w planie, bez zjedzonych. Produkty (np. ryż w gramach) nie są liczone.' }
+      { k: 'Dni zaplanowane', v: String(fullN), u: '/ 7', d: wkEmpty ? 'tydzień jest pusty' : notFull.length ? notFull.length + ' ' + pl(notFull.length, 'niepełny', 'niepełne', 'niepełnych') + ': ' + day.map((D, i) => (D.full ? '' : DAYS[i][0])).filter(Boolean).join(', ') : 'cały tydzień pełny', sub: 'dzień = 4 posiłki', rows: notFull.map((s) => ({ k: s.slice(0, s.indexOf(' ')), v: s.slice(s.indexOf(' ') + 1) })), note: 'Dzień jest zaplanowany, gdy ma śniadanie, obiad, przekąskę i kolację.' },
+      { k: 'Średnio kcal / dzień', v: fmt(avgK), u: '/ ' + fmt(avgNeed), bar: true, barS: 'width:' + Math.min(100, kPct) + '%;background:' + SC[stat(avgK, avgNeed)][0], d: kPct + '% zapotrzebowania', sub: 'z ' + planned.length + ' ' + pl(planned.length, 'dnia', 'dni', 'dni') + (pend.length ? ', ' + pend.length + ' ' + (pend.length === 1 ? 'czeka' : 'czekają') : ' z planem'), rows: [{ k: 'Dni z planem', v: String(planned.length) }, { k: 'Zapotrzebowanie', v: '2 400 kcal + trening' }], note: 'Plan (z zjedzonym) podzielony przez dni z planem. Kcal z treningu liczone dla danego dnia.' },
+      { k: 'Białko średnio', v: fmt(avgP), u: '/ ' + G.p + ' g', bar: true, barS: 'width:' + Math.min(100, pPct) + '%;background:#3f7350', d: pPct + '% celu', sub: 'cel stały', rows: [{ k: 'Cel', v: G.p + ' g na dzień' }, { k: 'Profil', v: 'utrzymanie' }], note: 'Średnie białko z dni z planem.' },
+      { k: 'Treningi w tygodniu', v: String(trN), u: '· +' + fmt(trK) + ' kcal', d: !trN ? 'brak w Sporcie' : trDone + ' ' + pl(trDone, 'zrobiony', 'zrobione', 'zrobionych') + ' · ' + (trN - trDone) + ' w planie', sub: 'z modułu Sport', rows: [{ k: 'Źródło kcal', v: 'Sport' }, { k: 'Dodatkowe kcal', v: 'węgle, +1 g na 4 kcal' }], note: 'Trening liczy się z planu, dopóki nie zapiszesz go w Sporcie.' },
+      { k: 'Lista zakupów', v: String(allN), u: pl(allN, 'pozycja', 'pozycje', 'pozycji'), d: 'z czego ' + inHome.length + ' w domu', sub: boughtN ? 'kupione ' + boughtN + ' z ' + toBuy.length : 'do kupienia ' + toBuy.length, rows: [{ k: 'Zakres', v: perT }], note: 'Składniki zaplanowanych, jeszcze niezjedzonych posiłków.' },
+      { k: 'Przepisy w planie', v: String(recCnt), u: w ? 'w tygodniu' : 'od dziś', d: Object.keys(recBy).length + ' różnych', sub: topRec ? R[topRec].s + ' ×' + recBy[topRec] : '', rows: [{ k: 'Zakres', v: w ? rng(w) : 'od dziś do niedzieli' }], note: 'Karty przepisów w planie, bez zjedzonych. Produkty (np. ryż w gramach) nie są liczone.' }
     ].map((x, i) => Object.assign({ id: 'ro' + i, dC: 'sx-rod', bar: false }, x));
     // makro tygodnia
     const mk = [
       { t: 'Kcal', sq: 'background:#18181b', v: fmt(avgK), g: fmt(avgNeed) + ' kcal', pc: avgK / avgNeed, col: SC[stat(avgK, avgNeed)][0], s: kPct + '% · podstawa 2 400 + średnio ' + fmt(avgNeed - G.kcal) + ' z treningów' },
-      { t: 'Białko', sq: 'background:#3f7350', v: fmt(avgP), g: '160 g', pc: avgP / G.p, col: '#3f7350', s: pPct + '% celu' },
-      { t: 'Tłuszcz', sq: 'background:#b7791f', v: fmt(avgF), g: '75 g', pc: avgF / G.f, col: '#b7791f', s: Math.round(avgF / G.f * 100) + '% celu' },
-      { t: 'Węglowodany', sq: 'background:#2f5fd0', v: fmt(avgC), g: fmt(avgCG) + ' g', pc: avgC / avgCG, col: '#2f5fd0', s: Math.round(avgC / avgCG * 100) + '% · cel 260 g + 1 g na 4 kcal z treningu' }
+      { t: 'Białko', sq: 'background:#3f7350', v: fmt(avgP), g: G.p + ' g', pc: avgP / G.p, col: '#3f7350', s: pPct + '% celu' },
+      { t: 'Tłuszcz', sq: 'background:#b7791f', v: fmt(avgF), g: G.f + ' g', pc: avgF / G.f, col: '#b7791f', s: Math.round(avgF / G.f * 100) + '% celu' },
+      { t: 'Węglowodany', sq: 'background:#2f5fd0', v: fmt(avgC), g: fmt(avgCG) + ' g', pc: avgC / avgCG, col: '#2f5fd0', s: Math.round(avgC / avgCG * 100) + '% · cel ' + G.c + ' g + 1 g na 4 kcal z treningu' }
     ].map((x) => Object.assign(x, { bS: 'width:' + Math.min(100, x.pc * 100).toFixed(1) + '%;background:' + x.col, al: x.t + ': ' + x.v + ' z ' + x.g }));
     const fut = day.map((D, i) => ({ D, i })).filter((x) => x.i >= TODAY && x.D.n > 0).sort((a, b) => a.D.mc.p - b.D.mc.p)[0];
-    const cmt = [{ c: 'np-cmt' + (pPct < 95 ? ' lo' : ''), t: 'Białko ' + pPct + '% celu' + (fut ? '. Najmniej ' + DAYS[fut.i][2] + ' (' + fmt(fut.D.mc.p) + ' g) — dodaj skyr albo shake.' : '.') }];
+    const cmt = [{ c: 'np-cmt' + (pPct < 95 ? ' lo' : ''), t: 'Białko ' + pPct + '% celu' + (fut && fut.D.mc.p < G.p ? '. Najmniej ' + DAYS[fut.i][2] + ' (' + fmt(fut.D.mc.p) + ' g) — dodaj skyr albo shake.' : '.') }];
     const lowC = day.map((D, i) => ({ D, i })).filter((x) => x.i >= TODAY && TR[x.i] && x.D.n && x.D.k < x.D.need * 0.9);
     if (lowC.length) cmt.push({ c: 'np-cmt lo', t: 'W dni treningowe brakuje kcal (' + lowC.map((x) => DAYS[x.i][0] + ' −' + fmt(x.D.need - x.D.k)).join(', ') + '). Dołóż węgle: ryż, płatki albo banana.' });
+    if (pend.length && planned.length) cmt.push({ c: 'np-cmt', t: 'Bez ' + pend.map(([D, i]) => DAYS[i][0] + ' ' + DAYS[i][1]).join(', ') + ' w średnich, bo ' + (pend.reduce((a, [D]) => a + D.pn, 0) === 1 ? 'jeden posiłek czeka' : 'są posiłki') + ' na potwierdzenie.' });
+    if (!planned.length) { cmt.length = 0; cmt.push({ c: 'np-cmt', t: w < 0 ? 'W tym tygodniu nie było planu.' : 'Zaplanuj posiłki, a policzymy makro tygodnia.' }); }
+    const goW = (k) => set({ w: k, per: null, menu: null });
     return {
       animC: anim ? '' : 'noanim',
+      wkR: rng(w), wkPrev: () => goW(w - 1), wkNext: () => { if (w < 4) goW(w + 1); }, wkMax: w >= 4 ? 'true' : 'false', wkOther: w !== 0, wkNow: () => goW(0),
+      canCopy: gaps.length > 0 && !wkEmpty, copyTt: 'Wypełni tylko puste posiłki: ' + gaps.length, copyPrev, wkEmpty, emCopy: gaps.length > 0, emT: w < 0 ? 'W tym tygodniu nie było planu' : 'Tydzień ' + rng(w) + ' jest pusty', emS: w < 0 ? 'Posiłki można poprawiać do 7 dni wstecz.' : gaps.length ? 'Skopiuj posiłki z ' + rng(w - 1) + ' albo dodaj je w siatce.' : 'Poprzedni tydzień też jest pusty. Dodaj posiłki w siatce.',
+      perT, pers: [['nd', 'Do niedzieli'], ['nx', nxW === 1 ? 'Następny tydzień' : rng(nxW)], ['7d', '7 dni od dziś']].map(([k, x]) => ({ t: x, p: per === k ? 'true' : 'false', pick: () => set({ per: k, menu: null }) })), perN: noPlan.length ? 'bez planu: ' + (noPlan.length > 3 ? noPlan.length + ' ' + pl(noPlan.length, 'dzień', 'dni', 'dni') : noPlan.join(', ')) : '',
       lead: fullN + ' z 7 dni zaplanowanych · lista zakupów ' + allN + ' ' + pl(allN, 'pozycja', 'pozycje', 'pozycji'),
       ro, gi, wkC: menu ? 'mo' : '',
       dragEnd: (e) => { this._drag = null; e.currentTarget.classList.remove('drg'); document.querySelectorAll('.np-cl.ov,.np-fl.ov').forEach((x) => x.classList.remove('ov')); },
@@ -1411,12 +1483,12 @@ class Component extends DCLogic {
       shopHd: toBuy.length + ' do kupienia',
       shopFt: allN + ' ' + pl(allN, 'pozycja', 'pozycje', 'pozycji') + ' · kupione ' + boughtN + ' · w domu ' + inHome.length,
       copyList: () => { const txt = groups.map((g) => g.t + ':\n' + g.items.map((x) => '- ' + x.t + ' ' + x.q).join('\n')).join('\n'); try { navigator.clipboard.writeText(txt); } catch (x) {} set({ toast: 'Skopiowano listę: ' + toBuy.length + ' ' + pl(toBuy.length, 'pozycja', 'pozycje', 'pozycji'), canUndo: false }); },
-      genList: () => { const el = document.getElementById('lista'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth' }); set({ menu: null, toast: 'Lista zakupów z planu wt–nd: ' + allN + ' ' + pl(allN, 'pozycja', 'pozycje', 'pozycji') + ' (' + inHome.length + ' w domu)', canUndo: false }); },
+      genList: () => { const el = document.getElementById('lista'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth' }); set({ menu: null, toast: 'Lista zakupów ' + perT + ': ' + allN + ' ' + pl(allN, 'pozycja', 'pozycje', 'pozycji') + ' (' + inHome.length + ' w domu)', canUndo: false }); },
       mk, mkHd: 'średnio z ' + planned.length + ' ' + pl(planned.length, 'dnia', 'dni', 'dni'), cmt,
       escKey: (e) => { if (e && e.key === 'Escape') set({ menu: null }); },
       popOn: !!menu, closePop: () => set({ menu: null }),
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
-      undo: () => { const l = st.last || {}; set({ plan: l.plan, home: l.home, bought: l.bought, toast: 'Cofnięto', canUndo: false, last: null, menu: null }); }
+      undo: () => { const l = st.last || {}; set({ plans: l.plans, home: l.home, bought: l.bought, toast: 'Cofnięto', canUndo: false, last: null, menu: null }); }
     };
   }
 }

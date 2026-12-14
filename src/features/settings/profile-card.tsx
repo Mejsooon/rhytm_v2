@@ -92,7 +92,7 @@ export function ProfileCard({
         <div>
           <CardTitle as="h2">Profil</CardTitle>
           <CardDescription>
-            Waga i wzrost służą do liczenia kcal biegów.
+            Imię i zdjęcie widać w pasku bocznym. Z wagi liczymy kcal treningów i cele makro.
           </CardDescription>
         </div>
       </CardHeader>

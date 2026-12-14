@@ -1,0 +1,1377 @@
+# Lista produktów biblioteki Odżywiania: fdc_id z USDA FoodData Central → polska nazwa.
+# Wiersz: fdc | nazwa | miara i jej waga jadalnej części w g (dla ml: w ml) | ml [gęstość g/ml, domyślnie 1]
+# „@ dział” otwiera dział zakupów. Wartości odżywcze wstawia scripts/food-library.mjs.
+
+@ nabial
+# Mleko i napoje mleczne
+172217|Mleko 3,2%|szklanka 250|ml
+172205|Mleko 2%||ml
+173441|Mleko 1%|szklanka 250|ml
+173432|Mleko 0%|szklanka 250|ml
+171266|Mleko prosto od krowy 3,7%|szklanka 250|ml
+2705392|Mleko bez laktozy 3,2%|szklanka 250|ml
+2705391|Mleko bez laktozy 2%|szklanka 250|ml
+171278|Mleko kozie|szklanka 250|ml
+170879|Mleko czekoladowe|szklanka 250|ml
+171277|Kakao na mleku|szklanka 250|ml
+172194|Mleko zagęszczone niesłodzone|łyżka 15|ml 1.07
+171275|Mleko zagęszczone słodzone|łyżka 19
+170877|Mleko w proszku odtłuszczone|łyżka 7
+173454|Mleko w proszku pełne|łyżka 8
+173461|Masa kajmakowa|łyżka 20
+170874|Maślanka|szklanka 250|ml
+172225|Maślanka pełnotłusta|szklanka 250|ml
+2615891|Kefir naturalny 2%|szklanka 250|ml
+2484847|Kefir naturalny z pełnego mleka|szklanka 250|ml
+508687|Kefir truskawkowy|szklanka 250|ml
+461374|Ajran|szklanka 250|ml
+# Jogurty i skyr
+171284|Jogurt naturalny|opakowanie 180
+170886|Jogurt naturalny niskotłuszczowy|opakowanie 180
+170887|Jogurt naturalny 0%|opakowanie 180
+171304|Jogurt grecki|opakowanie 180
+170903|Jogurt grecki 2%|opakowanie 180
+170894|Jogurt grecki 0%|opakowanie 180
+171300|Jogurt grecki truskawkowy|opakowanie 150
+170907|Jogurt grecki waniliowy|opakowanie 150
+171286|Jogurt owocowy|opakowanie 150
+2705426|Jogurt owocowy z pełnego mleka|opakowanie 150
+170888|Jogurt waniliowy|opakowanie 150
+469793|Jogurt pitny bez tłuszczu|szklanka 250|ml
+1132428|Skyr naturalny
+2189831|Skyr naturalny z pełnego mleka|opakowanie 150
+# Śmietana i śmietanka
+171256|Śmietana 12%|łyżka 15
+171257|Śmietana 18%|łyżka 12
+171255|Śmietanka 12%|łyżka 15|ml
+170857|Śmietanka 18%|łyżka 15|ml
+170858|Śmietanka 30%|łyżka 15|ml
+170859|Śmietanka 36%|łyżka 15|ml
+170860|Bita śmietana w sprayu|łyżka 4
+171263|Zabielacz do kawy w proszku|łyżeczka 2
+# Masło
+173430|Masło|łyżeczka 5
+173410|Masło solone|łyżeczka 5
+171314|Masło klarowane|łyżeczka 4.5
+172344|Masło o obniżonej zawartości tłuszczu|łyżeczka 5
+2181204|Masło kozie|łyżeczka 5
+# Twaróg i sery świeże
+2240739|Twaróg chudy|plaster 30
+1943163|Twaróg półtłusty|plaster 30
+549124|Twaróg tłusty|plaster 30
+172179|Serek wiejski|opakowanie 200
+173417|Serek wiejski lekki|opakowanie 200
+172182|Serek wiejski 2%|opakowanie 200
+172180|Serek wiejski z owocami|opakowanie 150
+169078|Serek wiejski z warzywami|opakowanie 150
+173418|Serek śmietankowy kanapkowy|łyżka 15
+169079|Serek śmietankowy kanapkowy lekki|łyżka 15
+1131902|Serek kanapkowy z czosnkiem i ziołami|łyżka 15
+170851|Ricotta|łyżka 15
+171248|Ricotta light|łyżka 15
+2604491|Mascarpone|łyżka 15
+173420|Feta|plaster 30
+1139157|Feta light
+170845|Mozzarella|szt. 125
+170847|Mozzarella light|szt. 125
+170846|Mozzarella na pizzę|plaster 28
+1107651|Serek mozzarella w paluszkach|szt. 24
+470862|Burrata|szt. 125
+595600|Halloumi|plaster 25
+173435|Ser kozi miękki|łyżka 15
+173433|Ser kozi półmiękki|plaster 25
+172197|Ser kozi twardy|plaster 20
+# Sery dojrzewające i topione
+171241|Gouda|plaster 25
+1107696|Gouda wędzona|plaster 25
+173419|Edamski|plaster 25
+171251|Ementaler|plaster 25
+170899|Cheddar|plaster 25
+171292|Cheddar light|plaster 25
+170852|Tylżycki|plaster 25
+173413|Ser żółty z kminkiem|plaster 25
+171242|Gruyère|plaster 25
+170843|Fontina|plaster 25
+170850|Provolone|plaster 25
+470738|Manchego|plaster 20
+171243|Limburger|plaster 25
+171240|Brunost|plaster 15
+170848|Parmezan|łyżka 5
+171247|Parmezan tarty|łyżka 5
+1775529|Grana padano|łyżka 5
+362372|Pecorino romano|łyżka 5
+172175|Ser pleśniowy niebieski|plaster 25
+358530|Gorgonzola|plaster 25
+171250|Roquefort|plaster 25
+172177|Brie|plaster 25
+172178|Camembert|plaster 25
+170855|Ser topiony w plastrach|plaster 20
+171254|Ser topiony do smarowania|łyżka 15
+169081|Serek topiony śmietankowy|łyżka 15
+# Jaja
+171287|Jajko|szt. 60
+173424|Jajko ugotowane na twardo|szt. 50
+172186|Jajko w koszulce|szt. 50
+173423|Jajko sadzone|szt. 46
+172187|Jajecznica|szt. 61
+172185|Omlet|szt. 61
+172183|Białko jajka|szt. 33
+172184|Żółtko jajka|szt. 17
+172191|Jajko przepiórcze|szt. 9
+172189|Jajko kacze|szt. 70
+172190|Jajko gęsie|szt. 144
+173427|Białko jajka w proszku|łyżka 7
+
+@ mieso
+# Kurczak
+2646170|Pierś z kurczaka
+171474|Pierś z kurczaka ze skórą, surowa
+171477|Pierś z kurczaka pieczona
+171534|Pierś z kurczaka grillowana
+171478|Pierś z kurczaka gotowana
+171078|Pierś z kurczaka smażona
+2646171|Udo z kurczaka bez kości i skóry, surowe
+172385|Udo z kurczaka ze skórą, surowe
+172388|Udo z kurczaka bez skóry, pieczone
+173625|Udo z kurczaka ze skórą, pieczone
+172373|Podudzie z kurczaka ze skórą, surowe|szt. 80
+173612|Podudzie z kurczaka ze skórą, pieczone|szt. 60
+172377|Podudzie z kurczaka bez skóry, gotowane
+172378|Ćwiartka z kurczaka ze skórą, surowa
+173617|Ćwiartka z kurczaka ze skórą, pieczona
+172380|Ćwiartka z kurczaka bez skóry, pieczona
+172390|Skrzydełko z kurczaka, surowe|szt. 50
+173630|Skrzydełko z kurczaka, pieczone|szt. 34
+171447|Kurczak cały ze skórą, surowy
+171450|Kurczak pieczony ze skórą
+171054|Kurczak pieczony bez skóry
+171123|Kurczak z rożna, pierś ze skórą
+171522|Kurczak z rożna, udo ze skórą
+171116|Mięso mielone z kurczaka, surowe
+171117|Mięso mielone z kurczaka, smażone
+171060|Wątróbka drobiowa, surowa
+174491|Wątróbka drobiowa, smażona
+171456|Żołądki drobiowe, surowe
+171457|Żołądki drobiowe, gotowane
+171458|Serca drobiowe, surowe
+171059|Serca drobiowe, gotowane
+171100|Pasztet z gęsich wątróbek
+1153361|Pasztet z wątróbek drobiowych|łyżka 15
+357731|Nuggetsy z kurczaka|szt. 18
+# Indyk, kaczka, gęś
+174515|Pierś z indyka, surowa
+174516|Pierś z indyka, pieczona
+171528|Pierś z indyka ze skórą, surowa
+174518|Udziec z indyka bez skóry, surowy
+171533|Udziec z indyka ze skórą, surowy
+172877|Udziec z indyka bez skóry, pieczony
+171134|Podudzie z indyka ze skórą, surowe
+171135|Podudzie z indyka ze skórą, pieczone
+171132|Skrzydło indyka, surowe
+171505|Mięso mielone z indyka, surowe
+171506|Mięso mielone z indyka, smażone
+172850|Mięso mielone z indyka 7% tłuszczu, surowe
+172847|Mięso mielone z piersi indyka, surowe
+171486|Wątróbka z indyka, surowa
+171085|Żołądki z indyka, surowe
+172408|Kaczka ze skórą, surowa
+172409|Kaczka ze skórą, pieczona
+172410|Kaczka bez skóry, surowa
+171510|Pierś z kaczki ze skórą, pieczona
+171112|Noga z kaczki ze skórą, pieczona
+174470|Gęś ze skórą, surowa
+172412|Gęś ze skórą, pieczona
+172413|Gęś bez skóry, surowa
+172418|Przepiórka ze skórą, surowa
+174472|Bażant ze skórą, surowy
+171099|Kurczak w puszce|puszka 120
+# Wieprzowina
+168249|Polędwiczka wieprzowa, surowa
+168250|Polędwiczka wieprzowa, pieczona
+168263|Schab bez kości, surowy
+168285|Schab bez kości, smażony
+168286|Schab z tłuszczem, surowy
+168254|Schab bez kości, pieczony
+167816|Szynka wieprzowa, surowa
+167853|Żeberka wieprzowe, surowe
+169178|Żeberka wieprzowe, pieczone
+167812|Boczek wieprzowy świeży, surowy
+167902|Mięso mielone wieprzowe, surowe
+167903|Mięso mielone wieprzowe, smażone
+169190|Mięso mielone wieprzowe chude 4% tłuszczu, surowe
+168372|Mięso mielone wieprzowe 16% tłuszczu, surowe
+167811|Słonina
+168287|Słonina solona
+168269|Podgardle wieprzowe, surowe
+167859|Nóżki wieprzowe, surowe
+169157|Golonka peklowana
+167862|Wątroba wieprzowa, surowa
+168267|Serce wieprzowe, surowe
+168275|Ozór wieprzowy, surowy
+# Wołowina i cielęcina
+173110|Mięso mielone wołowe 7% tłuszczu, surowe
+174030|Mięso mielone wołowe 10% tłuszczu, surowe
+171796|Mięso mielone wołowe 15% tłuszczu, surowe
+174036|Mięso mielone wołowe 20% tłuszczu, surowe
+171790|Mięso mielone wołowe 5% tłuszczu, surowe
+171794|Mięso mielone wołowe 10% tłuszczu, smażone
+171799|Mięso mielone wołowe 20% tłuszczu, smażone
+2727573|Polędwica wołowa, surowa
+746758|Polędwica wołowa, pieczona
+2727572|Rostbef wołowy, surowy
+173402|Antrykot wołowy, surowy
+2727574|Stek z krzyżowej wołowej, surowy
+169457|Stek z krzyżowej wołowej, grillowany
+171760|Udziec wołowy, surowy
+174007|Udziec wołowy, pieczony
+173998|Ligawa wołowa, surowa
+170633|Ligawa wołowa, pieczona
+2646174|Karkówka wołowa, surowa
+171206|Wołowina gulaszowa, surowa
+169563|Łata wołowa (flank), surowa
+168656|Mostek wołowy chudy, surowy
+170210|Mostek wołowy chudy, duszony
+170826|Żeberka wołowe bez kości, surowe
+169451|Wątroba wołowa, surowa
+168627|Wątroba wołowa, smażona
+168625|Serce wołowe, surowe
+173096|Flaki wołowe, surowe
+174738|Ozór wołowy, surowy
+175269|Udziec cielęcy, surowy
+175272|Kotlet cielęcy smażony bez panierki
+173826|Schab cielęcy, surowy
+173843|Cielęcina gulaszowa, surowa
+175290|Mięso mielone cielęce, surowe
+172570|Gicz cielęca, surowa
+172534|Wątroba cielęca, surowa
+# Jagnięcina i dziczyzna
+172486|Udziec jagnięcy, surowy
+172487|Udziec jagnięcy, pieczony
+172491|Comber jagnięcy, surowy
+172493|Kotlet jagnięcy z żeberek, surowy
+174370|Mięso mielone jagnięce, surowe
+172508|Jagnięcina gulaszowa, surowa
+173855|Sarnina, surowa
+175085|Sarnina, pieczona
+175297|Dzik, surowy
+175298|Dzik, pieczony
+174347|Królik dziki, surowy
+174348|Królik dziki, duszony
+# Wędliny i kiełbasy
+173863|Szynka gotowana chuda|plaster 20
+173864|Szynka gotowana|plaster 28
+174611|Szynka wędzona z miodem|plaster 25
+167869|Polędwica wieprzowa wędzona|plaster 15
+168092|Szynka z indyka|plaster 20
+171627|Mielonka szynkowa|plaster 25
+168279|Szynka konserwowa chuda|plaster 28
+1112389|Szynka parmeńska|plaster 12
+454433|Szynka serrano|plaster 12
+2476772|Schab dojrzewający|plaster 10
+173874|Pierś z kurczaka wędlina|plaster 20
+408346|Pierś z kurczaka wędzona|plaster 20
+172941|Pierś z indyka wędlina|plaster 20
+174613|Pieczony indyk wędlina|plaster 20
+168277|Boczek wędzony surowy|plaster 28
+168322|Boczek wędzony smażony|plaster 8
+171639|Boczek z indyka, smażony|plaster 10
+172938|Salami wieprzowe|plaster 10
+174582|Salami|plaster 10
+172937|Salami z indyka|plaster 15
+174575|Pepperoni|plaster 2
+173859|Chorizo surowe|szt. 60
+174573|Mortadela|plaster 15
+1665642|Kiełbasa krakowska|plaster 10
+2020279|Kabanosy z indyka|szt. 25
+172954|Kiełbasa wędzona|szt. 100
+174577|Kiełbasa wiejska|szt. 150
+174607|Kiełbasa wołowo-indycza wędzona|szt. 100
+173879|Kiełbasa parzona|szt. 100
+173877|Kiełbasa grillowana|szt. 100
+171620|Kiełbasa biała gotowana|szt. 85
+655508|Kiełbasa biała surowa|szt. 100
+173867|Serdelki|szt. 70
+173862|Parówki wołowe|szt. 45
+172964|Parówki wieprzowe|szt. 50
+171624|Parówki z kurczaka|szt. 45
+171625|Parówki z indyka|szt. 45
+173875|Parówki mięsno-drobiowe|szt. 45
+174606|Kiełbasa z indyka|szt. 60
+172957|Kiełbaski z kurczaka|szt. 80
+172940|Kiełbasa podsuszana (cervelat)|plaster 15
+171618|Kiszka krwista bez kaszy|szt. 100
+171630|Salceson|plaster 28
+173870|Pasztetowa|plaster 18
+171621|Kiełbasa wątrobiana|plaster 18
+1132308|Pasztet mazowiecki|łyżka 20
+172930|Pasztet z wątróbki|łyżka 13
+172928|Pasztet drobiowy|łyżka 13
+174571|Mielonka wieprzowa z puszki|plaster 28
+472697|Tuszonka wołowa|puszka 300
+170602|Konserwa wołowa|plaster 28
+621170|Suszona wołowina (beef jerky)|opakowanie 25
+167961|Prażone skórki wieprzowe
+# Ryby świeże i mrożone
+175167|Łosoś
+175168|Łosoś pieczony
+173686|Łosoś dziki, surowy
+171955|Dorsz, surowy
+171956|Dorsz pieczony
+173725|Mintaj, surowy
+173726|Mintaj pieczony
+175129|Czarniak, surowy
+171964|Plamiak, surowy
+174198|Plamiak pieczony
+173713|Morszczuk, surowy
+175161|Morszczuk pieczony
+173670|Molwa, surowa
+174196|Flądra i sola, surowe
+174197|Flądra i sola, pieczone
+174200|Halibut, surowy
+174201|Halibut pieczony
+171965|Halibut niebieski, surowy
+173710|Turbot, surowy
+173717|Pstrąg tęczowy, surowy
+173718|Pstrąg tęczowy pieczony
+171952|Karp, surowy
+174185|Karp pieczony
+173680|Szczupak, surowy
+175127|Szczupak pieczony
+175128|Sandacz, surowy
+171997|Sandacz pieczony
+173678|Okoń, surowy
+173679|Okoń pieczony
+175125|Karmazyn, surowy
+175126|Karmazyn pieczony
+173711|Sieja, surowa
+175116|Śledź, surowy
+175117|Śledź pieczony
+175119|Makrela, surowa
+175120|Makrela pieczona
+174193|Węgorz, surowy
+175142|Labraks, surowy
+173694|Labraks pieczony
+173676|Żabnica, surowa
+173701|Jesiotr, surowy
+175176|Tilapia, surowa
+175177|Tilapia pieczona
+175165|Sum hodowlany, surowy
+175166|Sum hodowlany, pieczony
+175159|Tuńczyk, surowy
+172006|Tuńczyk grillowany
+173703|Miecznik, surowy
+174182|Sardela, surowa
+# Ryby wędzone, marynowane i z puszki
+1133378|Łosoś wędzony na zimno|plaster 20
+1070709|Filet z pstrąga wędzonego w oleju|puszka 110
+1166344|Pstrąg wędzony|szt. 70
+2578430|Makrela wędzona w oleju|puszka 110
+582386|Śledź wędzony|szt. 100
+175118|Śledź marynowany|szt. 45
+570325|Śledź w oleju|szt. 45
+374905|Śledź w śmietanie|szt. 60
+1145167|Rolmopsy|szt. 80
+1377380|Śledź w sosie pomidorowym|puszka 170
+518988|Szprotki wędzone w oleju|puszka 110
+1742676|Makrela w sosie pomidorowym|puszka 170
+1855428|Makrela w sosie własnym|puszka 120
+481078|Makrela w oleju|puszka 120
+706566|Wątróbka z dorsza|puszka 120
+173709|Tuńczyk w sosie własnym|puszka 120
+175158|Tuńczyk biały w sosie własnym|puszka 120
+173708|Tuńczyk w oleju, odsączony|puszka 120
+175139|Sardynki w oleju|puszka 90
+175140|Sardynki w sosie pomidorowym|puszka 110
+175175|Łosoś różowy z puszki|puszka 140
+174183|Anchois w oleju|szt. 4
+175160|Sałatka z tuńczykiem
+# Owoce morza
+175179|Krewetki, surowe|szt. 10
+175180|Krewetki gotowane|szt. 8
+174216|Małże (omułki), surowe
+174217|Małże (omułki) gotowane
+174223|Kalmary, surowe
+171982|Kalmary smażone
+174218|Ośmiornica, surowa
+174249|Ośmiornica gotowana
+174220|Przegrzebki, surowe|szt. 15
+167742|Przegrzebki gotowane|szt. 12
+174219|Ostrygi, surowe|szt. 50
+174208|Homar, surowy
+174209|Homar gotowany
+2747670|Krab śnieżny, surowy
+2706345|Mięso kraba z puszki|puszka 120
+174206|Raki, surowe
+174207|Raki gotowane
+174215|Mątwa, surowa
+359020|Paluszki krabowe|szt. 17
+174188|Kawior|łyżka 16
+1077905|Paluszki rybne|szt. 28
+1701136|Filet z mintaja panierowany|szt. 100
+
+@ warzywa
+# Owoce świeże
+171688|Jabłko|szt. 182
+171689|Jabłko bez skórki|szt. 161
+168202|Jabłko golden delicious|szt. 182
+168204|Jabłko gala|szt. 182
+168203|Jabłko zielone granny smith|szt. 182
+173928|Jabłko gotowane
+169118|Gruszka|szt. 178
+167776|Gruszka klapsa|szt. 178
+168177|Gruszka azjatycka (nashi)|szt. 120
+173944|Banan|szt. 120
+169949|Śliwka|szt. 66
+171697|Morela|szt. 35
+169928|Brzoskwinia|szt. 150
+169914|Nektarynka|szt. 142
+171719|Czereśnie
+173954|Wiśnie
+167762|Truskawki|szt. 12
+167755|Maliny
+173946|Jeżyny
+171711|Borówki
+171722|Żurawina świeża
+173963|Czarna porzeczka
+173964|Czerwona i biała porzeczka
+173030|Agrest
+171727|Czarny bez, owoce
+174683|Winogrona|szt. 5
+169097|Pomarańcza|szt. 131
+169917|Pomarańcza navel|szt. 140
+169105|Mandarynka|szt. 88
+168195|Klementynka|szt. 74
+167746|Cytryna|szt. 58
+168155|Limonka|szt. 67
+174673|Grejpfrut czerwony|szt. 246
+174676|Grejpfrut biały|szt. 236
+167754|Pomelo|szt. 609
+168154|Kumkwat|szt. 19
+168153|Kiwi|szt. 69
+168211|Kiwi złote|szt. 81
+169910|Mango|szt. 336
+169124|Ananas|plaster 84
+169926|Papaja|szt. 157
+171705|Awokado|szt. 125
+167765|Arbuz|plaster 280
+169092|Melon kantalupa|plaster 70
+169911|Melon miodowy|plaster 125
+171715|Karambola|szt. 91
+169134|Granat|szt. 282
+169108|Marakuja|szt. 18
+173044|Guawa|szt. 55
+169086|Liczi|szt. 10
+173021|Figa świeża|szt. 50
+169941|Kaki|szt. 168
+168163|Pigwa|szt. 92
+173043|Miechunka|szt. 5
+167758|Rabarbar|szt. 51
+167749|Skórka z cytryny|łyżeczka 2
+169103|Skórka z pomarańczy|łyżeczka 2
+# Owoce mrożone
+168173|Truskawki mrożone
+168209|Maliny mrożone
+173950|Borówki mrożone
+173949|Jagody leśne mrożone
+171710|Jeżyny mrożone
+171718|Wiśnie mrożone
+168168|Rabarbar mrożony
+1116161|Mieszanka owoców jagodowych mrożona
+# Owoce suszone
+168165|Rodzynki|łyżka 9
+168164|Rodzynki złote|łyżka 9
+171724|Rodzynki koryntki|łyżka 9
+171723|Żurawina suszona słodzona|łyżka 8
+173941|Morele suszone|szt. 7
+168162|Śliwki suszone|szt. 9.5
+174665|Figi suszone|szt. 8.4
+171726|Daktyle suszone|szt. 7.1
+168191|Daktyle medjool|szt. 24
+171691|Jabłka suszone
+169121|Gruszki suszone|szt. 18
+169934|Brzoskwinie suszone|szt. 13
+169091|Mango suszone słodzone
+168158|Borówki suszone słodzone|łyżka 10
+171708|Wiśnie suszone słodzone|łyżka 10
+173032|Jagody goji|łyżka 5
+1778131|Morwa suszona|łyżka 10
+1115799|Truskawki liofilizowane|łyżka 2
+168849|Chipsy bananowe
+167781|Owoce kandyzowane
+# Owoce z puszki i przetwory
+169930|Brzoskwinie w soku własnym z puszki
+169111|Brzoskwinie w lekkim syropie z puszki
+167767|Ananas w soku własnym, odsączony|plaster 47
+169127|Ananas w lekkim syropie z puszki
+169936|Gruszki w soku własnym z puszki
+173939|Morele w lekkim syropie z puszki
+168184|Mandarynki w soku własnym, odsączone
+169924|Mandarynki w lekkim syropie z puszki
+173956|Wiśnie w lekkim syropie
+167766|Wiśnie koktajlowe|szt. 5
+173027|Koktajl owocowy w lekkim syropie
+171695|Mus jabłkowy bez cukru
+171696|Mus jabłkowy z cukrem
+# Warzywa korzeniowe i cebulowe
+170393|Marchew|szt. 61
+170394|Marchew gotowana
+168568|Marchewki mini|szt. 10
+170417|Pasternak
+170009|Pasternak gotowany
+170400|Seler korzeniowy
+169987|Seler korzeniowy gotowany
+169145|Burak|szt. 82
+169146|Burak gotowany|szt. 50
+169276|Rzodkiewka|szt. 4.5
+168451|Rzodkiew daikon
+170465|Rzepa|szt. 122
+168454|Brukiew
+168455|Brukiew gotowana
+170026|Ziemniaki|szt. 213
+170440|Ziemniaki gotowane|szt. 135
+170438|Ziemniaki gotowane w mundurkach|szt. 136
+170093|Ziemniak pieczony ze skórką|szt. 173
+170029|Ziemniaki czerwone
+170493|Puree ziemniaczane z mlekiem
+168555|Puree ziemniaczane z mlekiem i masłem
+170445|Puree ziemniaczane w proszku
+170523|Frytki mrożone
+170118|Frytki z piekarnika
+170092|Placki ziemniaczane|szt. 37
+169269|Sałatka ziemniaczana z majonezem
+168482|Batat|szt. 130
+168483|Batat pieczony|szt. 114
+168484|Batat gotowany
+449817|Frytki z batatów mrożone
+169236|Topinambur
+169985|Maniok
+170000|Cebula|szt. 110
+170001|Cebula gotowana
+170004|Cebula smażona
+790577|Cebula czerwona|szt. 110
+170008|Cebula cukrowa
+170005|Cebula dymka|szt. 15
+170499|Szalotka|szt. 25
+169246|Por|szt. 89
+168426|Por gotowany
+169230|Czosnek|ząbek 3
+169231|Imbir świeży|łyżeczka 2
+# Warzywa kapustne
+169975|Kapusta biała
+169976|Kapusta biała gotowana
+169977|Kapusta czerwona
+169978|Kapusta czerwona gotowana
+170388|Kapusta włoska
+169979|Kapusta pekińska
+170390|Kapusta pak choi
+170392|Kimchi
+1183439|Kapusta kiszona
+564155|Kapusta kiszona z marchewką
+170379|Brokuł
+169967|Brokuł gotowany
+169970|Brokuł mrożony
+169986|Kalafior
+170397|Kalafior gotowany
+170398|Kalafior mrożony
+170383|Brukselka|szt. 19
+169971|Brukselka gotowana|szt. 21
+168421|Jarmuż
+169238|Jarmuż gotowany
+168424|Kalarepa
+168425|Kalarepa gotowana
+# Warzywa liściowe
+1123907|Mix sałat
+168429|Sałata masłowa
+169248|Sałata lodowa
+169247|Sałata rzymska
+169249|Sałata zielona karbowana
+168431|Sałata czerwona
+169387|Rukola
+169219|Roszponka
+168462|Szpinak
+168463|Szpinak gotowany
+169287|Szpinak mrożony
+169991|Boćwina
+170401|Boćwina gotowana
+170376|Botwina gotowana
+170375|Liście buraka (botwina)
+168564|Radicchio
+170404|Cykoria|szt. 53
+168412|Endywia
+170076|Szczaw
+170068|Rukiew wodna
+169226|Mniszek lekarski, liście
+169393|Liście winogron z zalewy|szt. 4
+# Warzywa owocowe, łodygowe, kukurydza
+170457|Pomidor|szt. 123
+321360|Pomidorki koktajlowe
+1999634|Pomidor śliwkowy (lima)|szt. 62
+170456|Pomidor zielony|szt. 123
+170096|Pomidor żółty
+168409|Ogórek|szt. 200
+169225|Ogórek bez skórki|szt. 200
+170108|Papryka czerwona|szt. 119
+170427|Papryka zielona|szt. 119
+169383|Papryka żółta|szt. 119
+2258591|Papryka pomarańczowa|szt. 119
+170106|Papryczka chili czerwona|szt. 45
+168576|Papryczka jalapeño|szt. 14
+169228|Bakłażan|szt. 458
+169229|Bakłażan gotowany
+169291|Cukinia|szt. 196
+169292|Cukinia gotowana
+437143|Makaron z cukinii
+168448|Dynia
+168450|Puree z dyni z puszki
+169295|Dynia piżmowa
+169296|Dynia piżmowa pieczona
+169298|Dynia makaronowa
+169260|Okra
+169988|Seler naciowy|szt. 40
+169385|Koper włoski (fenkuł)|szt. 234
+168389|Szparagi|szt. 16
+168390|Szparagi gotowane|szt. 15
+169205|Karczoch|szt. 128
+169998|Kukurydza, kolba surowa|szt. 102
+169999|Kukurydza, kolba gotowana|szt. 103
+168398|Kukurydza mrożona
+169214|Kukurydza z puszki|łyżka 10
+1360366|Mini kukurydza z puszki|szt. 8
+169211|Pędy bambusa gotowane
+168569|Serca palmy z puszki|szt. 33
+# Strączkowe warzywa i kiełki
+169961|Fasolka szparagowa zielona
+169141|Fasolka szparagowa zielona gotowana
+169962|Fasolka szparagowa mrożona
+169143|Fasolka szparagowa z puszki
+170419|Groszek zielony
+170420|Groszek zielony gotowany
+170016|Groszek zielony mrożony
+170015|Groszek konserwowy
+170010|Groszek cukrowy
+170377|Bób
+170378|Bób gotowany
+168411|Edamame
+169957|Kiełki fasoli mung
+168384|Kiełki lucerny
+170095|Kiełki rzodkiewki
+168427|Kiełki soczewicy
+169983|Marchewka mrożona
+170018|Marchewka z groszkiem mrożona, gotowana
+170472|Mieszanka warzyw mrożona, gotowana
+403787|Mieszanka warzyw na patelnię
+700860|Mieszanka warzyw na zupę
+# Grzyby
+169251|Pieczarki|szt. 18
+169252|Pieczarki gotowane
+169253|Pieczarki smażone
+168434|Pieczarki brunatne|szt. 20
+169255|Pieczarka portobello|szt. 84
+169254|Pieczarki z puszki
+464130|Pieczarki marynowane
+168422|Kurki
+168423|Smardze
+168580|Boczniaki
+2003599|Boczniak mikołajkowy
+169242|Grzyby shiitake|szt. 19
+168436|Grzyby shiitake suszone|szt. 3.6
+169382|Grzyby enoki
+1999626|Soplówka jeżowata
+168581|Grzyby mun suszone
+# Przetwory warzywne i kiszonki
+333281|Pomidory krojone
+170051|Pomidory całe z puszki
+170501|Pomidory rozdrobnione z puszki
+561233|Passata pomidorowa
+170459|Koncentrat pomidorowy|łyżka 16
+168567|Pomidory suszone|szt. 2
+169384|Pomidory suszone w oleju|szt. 3
+169379|Ogórek kiszony|szt. 65
+168558|Ogórek konserwowy z koprem|szt. 65
+169378|Ogórek konserwowy słodki|szt. 15
+1183455|Sałatka z ogórków
+1475471|Sałatka warzywna w occie
+1183448|Buraczki z cebulą
+170480|Buraki marynowane z puszki
+1251900|Sałatka z czerwonej kapusty z jabłkiem
+481075|Cebulka marynowana
+170080|Jalapeño marynowane
+169096|Oliwki zielone|szt. 2.7
+169094|Oliwki czarne|szt. 3.2
+1106277|Oliwki kalamata|szt. 4
+1112353|Karczochy z puszki|szt. 25
+414652|Ajwar ostry|łyżka 15
+1112076|Guacamole|łyżka 15
+170300|Surówka coleslaw
+169765|Imbir marynowany|łyżeczka 3
+169207|Szparagi z puszki|szt. 18
+168546|Papryka czerwona z puszki
+# Zioła świeże
+170416|Natka pietruszki|łyżka 4
+172233|Koperek|łyżka 1
+169994|Szczypiorek|łyżka 3
+172232|Bazylia świeża|łyżka 2.6
+169997|Kolendra świeża|łyżka 1
+173474|Mięta świeża|łyżka 1.6
+173473|Rozmaryn świeży|łyżka 1.7
+173470|Tymianek świeży|łyżeczka 0.8
+168573|Trawa cytrynowa|łyżka 5
+# Algi
+1345314|Wodorosty nori prażone
+
+@ zboza
+# Mąki
+169761|Mąka pszenna|łyżka 8
+168913|Mąka pszenna chlebowa|łyżka 8
+169723|Mąka pszenna tortowa|łyżka 8
+2003586|Mąka pszenna włoska 00|łyżka 8
+168893|Mąka pszenna pełnoziarnista|łyżka 8
+168886|Mąka żytnia|łyżka 7
+168887|Mąka żytnia jasna|łyżka 7
+168885|Mąka żytnia razowa|łyżka 8
+2003587|Mąka orkiszowa pełnoziarnista|łyżka 8
+169739|Mąka jęczmienna|łyżka 9
+2261421|Mąka owsiana|łyżka 7
+170687|Mąka gryczana|łyżka 8
+169714|Mąka ryżowa|łyżka 10
+168898|Mąka ryżowa pełnoziarnista|łyżka 10
+170290|Mąka kukurydziana|łyżka 7
+172023|Mąka jaglana|łyżka 7
+2512371|Mąka z amarantusa|łyżka 8
+2512372|Mąka z komosy ryżowej|łyżka 8
+174288|Mąka z ciecierzycy|łyżka 6
+174273|Mąka sojowa|łyżka 5
+2261420|Mąka migdałowa|łyżka 7
+2515382|Mąka kokosowa|łyżka 7
+2515377|Mąka kasztanowa|łyżka 7
+2483666|Mąka łubinowa|łyżka 7
+359697|Skrobia ziemniaczana (mąka ziemniaczana)|łyżka 10
+169698|Skrobia kukurydziana|łyżka 8
+169717|Tapioka, perełki|łyżka 10
+168147|Gluten pszenny|łyżka 8
+# Kasze i ziarna
+170685|Kasza gryczana palona
+170686|Kasza gryczana palona, ugotowana
+170286|Kasza gryczana niepalona
+170284|Kasza jęczmienna perłowa
+170285|Kasza jęczmienna perłowa, ugotowana
+170283|Pęczak
+169702|Kasza jaglana
+168871|Kasza jaglana, ugotowana
+170688|Kasza bulgur
+170287|Kasza bulgur, ugotowana
+169699|Kuskus
+169700|Kuskus, ugotowany
+168933|Kasza manna|łyżka 10
+173916|Kasza manna błyskawiczna|łyżka 11
+173917|Kasza manna na wodzie
+168929|Kaszka kukurydziana (polenta)|łyżka 10
+168874|Komosa ryżowa
+168917|Komosa ryżowa, ugotowana
+170682|Amarantus
+170683|Amarantus, ugotowany
+2710828|Płaskurka perłowa
+169726|Ryż dziki
+168897|Ryż dziki, ugotowany
+# Ryże
+2512381|Ryż biały długoziarnisty
+168878|Ryż biały, ugotowany
+625232|Ryż jaśminowy
+1127956|Ryż basmati
+1135927|Ryż arborio
+2374340|Ryż do sushi
+168881|Ryż krótkoziarnisty
+169707|Ryż parboiled
+169708|Ryż parboiled, ugotowany
+169703|Ryż brązowy
+169704|Ryż brązowy, ugotowany
+2710838|Ryż czerwony
+2710825|Ryż czarny
+168883|Ryż kleisty
+169710|Ryż błyskawiczny, przygotowany
+515176|Papier ryżowy|szt. 9
+# Makarony
+169736|Makaron pszenny
+169737|Makaron pszenny, ugotowany
+169738|Makaron pełnoziarnisty
+168910|Makaron pełnoziarnisty, ugotowany
+169731|Makaron jajeczny
+169732|Makaron jajeczny, ugotowany
+169727|Makaron świeży
+169728|Makaron świeży, ugotowany
+168911|Makaron szpinakowy
+403518|Makaron orkiszowy pełnoziarnisty
+1092071|Makaron gryczany
+168899|Makaron kukurydziany bezglutenowy
+168900|Makaron kukurydziany bezglutenowy, ugotowany
+2596935|Makaron z czerwonej soczewicy
+2532631|Makaron z ciecierzycy
+169742|Makaron ryżowy
+168914|Makaron ryżowy, ugotowany
+168906|Makaron soba
+168907|Makaron soba, ugotowany
+456478|Makaron udon, gotowy
+1133838|Makaron sojowy (nitki mung)
+171177|Zupka błyskawiczna ramen, sucha|opakowanie 85
+1133022|Gnocchi ziemniaczane
+1116533|Tortellini z serem
+1115495|Ravioli z serem i szpinakiem
+# Pieczywo
+172684|Chleb żytni|kromka 35
+172688|Chleb pełnoziarnisty pszenny|kromka 32
+174924|Chleb pszenny|kromka 30
+172686|Chleb pszenno-razowy|kromka 29
+168013|Chleb wieloziarnisty|kromka 26
+391222|Chleb żytni razowy na pełnym ziarnie|kromka 60
+174918|Chleb pumpernikiel|kromka 32
+172678|Chleb owsiany|kromka 27
+172676|Chleb z otrębami owsianymi|kromka 30
+172675|Bagietka|kromka 30
+174913|Chleb włoski|kromka 30
+172673|Chałka|kromka 40
+172680|Chleb z rodzynkami|kromka 26
+171850|Chleb z kiełków pszenicy|kromka 38
+444268|Chleb proteinowy|kromka 45
+174100|Chleb bezglutenowy jasny|kromka 35
+174102|Chleb bezglutenowy pełnoziarnisty|kromka 35
+172685|Chleb żytni opiekany|kromka 24
+174925|Chleb tostowy opiekany|kromka 27
+172689|Chleb pełnoziarnisty opiekany|kromka 25
+175031|Bułka kajzerka|szt. 57
+172793|Bułeczka obiadowa|szt. 28
+172794|Bułka pełnoziarnista|szt. 28
+175029|Bułka żytnia|szt. 28
+172795|Bułka francuska|szt. 38
+172796|Bułka do hamburgera|szt. 44
+172797|Bułka do hamburgera wieloziarnista|szt. 43
+171861|Bułka bezglutenowa|szt. 50
+175049|Bajgiel|szt. 105
+167533|Bajgiel pełnoziarnisty|szt. 98
+174994|Muffin angielski|szt. 57
+174987|Croissant maślany|szt. 57
+174989|Croissant z serem|szt. 57
+174915|Pita|szt. 60
+174916|Pita pełnoziarnista|szt. 64
+171845|Chlebek naan|szt. 90
+167945|Focaccia|szt. 57
+175037|Tortilla pszenna|szt. 30
+174081|Tortilla pełnoziarnista|szt. 41
+175036|Tortilla kukurydziana|szt. 24
+167939|Pieczywo czosnkowe mrożone|kromka 43
+174928|Bułka tarta|łyżka 7
+172751|Grzanki|łyżka 2
+444027|Ciasto na pizzę
+172791|Ciasto filo|szt. 19
+172790|Ciasto francuskie
+172814|Ciasto kruche, surowe
+# Pieczywo chrupkie
+172739|Pieczywo chrupkie żytnie|szt. 10
+172744|Krakersy żytnie|szt. 11
+174977|Sucharki melba|szt. 3
+174981|Sucharki|szt. 10
+172740|Maca|szt. 28
+170250|Wafle ryżowe|szt. 9
+169680|Wafle ryżowe wieloziarniste|szt. 9
+168857|Wafle kukurydziane|szt. 9
+174929|Paluszki chlebowe|szt. 6
+1118098|Grissini|szt. 6
+# Płatki śniadaniowe i musli
+173904|Płatki owsiane|łyżka 5
+173905|Płatki owsiane na wodzie
+171661|Płatki owsiane błyskawiczne|opakowanie 28
+2346397|Owies krojony
+173920|Owsianka błyskawiczna syrop klonowy, sucha|opakowanie 43
+2306096|Płatki z komosy ryżowej
+1093295|Płatki orkiszowe
+168872|Otręby owsiane|łyżka 6
+169722|Otręby pszenne|łyżka 4
+169713|Otręby ryżowe|łyżka 7
+168892|Zarodki pszenne|łyżka 7
+173896|Zarodki pszenne prażone|łyżka 7
+174648|Płatki kukurydziane|szklanka 28
+173888|Płatki z otrębami pszennymi|szklanka 40
+173884|Kółka owsiane|szklanka 28
+173911|Poduszki pszenne bez cukru|szklanka 49
+169040|Płatki pszenne pełnoziarniste prasowane|szt. 18
+173912|Ryż dmuchany|szklanka 14
+173913|Pszenica dmuchana|szklanka 12
+2570000|Kasza jaglana dmuchana|szklanka 20
+2779249|Amarantus dmuchany|łyżka 3
+172973|Kulki czekoladowe śniadaniowe|szklanka 30
+171646|Granola|łyżka 10
+441653|Musli|łyżka 8
+416472|Ziarno kukurydzy na popcorn|łyżka 13
+
+@ inne
+# Orzechy i masła orzechowe
+170567|Migdały|szt. 1.2
+170568|Migdały blanszowane|szt. 1.1
+170158|Migdały prażone|szt. 1.2
+170187|Orzechy włoskie|szt. 4
+170581|Orzechy laskowe|szt. 1.4
+170583|Orzechy laskowe prażone|szt. 1.4
+170162|Orzechy nerkowca|szt. 1.6
+170571|Orzechy nerkowca prażone|szt. 1.6
+170184|Pistacje|szt. 0.6
+170185|Pistacje prażone|szt. 0.6
+170182|Orzechy pekan|szt. 1.5
+170569|Orzechy brazylijskie|szt. 5
+170178|Orzechy makadamia|szt. 2.6
+170591|Orzeszki piniowe|łyżka 8
+172430|Orzeszki ziemne|łyżka 9
+173806|Orzeszki ziemne prażone|łyżka 9
+420066|Orzeszki ziemne solone|łyżka 9
+170585|Mieszanka orzechów prażonych|łyżka 9
+167561|Mieszanka studencka|łyżka 9
+170190|Kasztany jadalne pieczone|szt. 8.4
+170169|Kokos, miąższ świeży
+170170|Wiórki kokosowe|łyżka 5
+172470|Masło orzechowe|łyżka 16
+172469|Masło orzechowe z kawałkami orzechów|łyżka 16
+168588|Masło migdałowe|łyżka 16
+170163|Masło z nerkowców|łyżka 16
+1118071|Masło orzechowe w proszku|łyżka 6
+170189|Tahini|łyżka 15
+# Nasiona
+170150|Sezam|łyżka 9
+169412|Sezam łuskany|łyżka 8
+170562|Pestki słonecznika|łyżka 9
+170563|Pestki słonecznika prażone|łyżka 9
+170556|Pestki dyni|łyżka 10
+170557|Pestki dyni prażone|łyżka 10
+169414|Siemię lniane|łyżka 10.3
+2262075|Siemię lniane mielone|łyżka 7
+170554|Nasiona chia|łyżka 12
+170148|Nasiona konopi łuskane|łyżka 10
+171330|Mak|łyżka 9
+603237|Masa makowa z bakaliami|łyżka 20
+2367897|Babka płesznik, łuski mielone|łyżka 5
+# Strączki suche, gotowane i z puszki
+172420|Soczewica sucha
+172421|Soczewica gotowana
+173756|Ciecierzyca sucha
+173757|Ciecierzyca gotowana
+173800|Ciecierzyca z puszki|puszka 240
+175202|Fasola biała sucha
+175203|Fasola biała gotowana
+175204|Fasola biała z puszki, z zalewą
+173744|Fasola czerwona sucha
+175194|Fasola czerwona gotowana
+174285|Fasola czerwona z puszki|puszka 240
+173734|Fasola czarna sucha
+173735|Fasola czarna gotowana
+2644285|Fasola czarna z puszki|puszka 240
+175199|Fasola pinto sucha
+175200|Fasola pinto gotowana
+173727|Fasola adzuki sucha
+173728|Fasola adzuki gotowana
+172428|Groch łuskany suchy
+172429|Groch łuskany gotowany
+174256|Fasola mung sucha
+174257|Fasola mung gotowana
+175205|Bób suchy
+174270|Soja sucha
+174271|Soja gotowana
+1192957|Łubin z zalewy
+175182|Fasolka w sosie pomidorowym z puszki|puszka 400
+174289|Hummus|łyżka 15
+172455|Falafel|szt. 17
+# Soja i zamienniki mięsa i nabiału
+172448|Tofu naturalne
+172451|Tofu smażone
+2550238|Tofu jedwabiste
+554305|Tofu wędzone z przyprawami
+174272|Tempeh
+390163|Seitan
+2707451|Granulat sojowy
+172446|Napój sojowy|szklanka 250|ml
+559192|Napój sojowy bez cukru|szklanka 250|ml
+2705412|Napój owsiany|szklanka 250|ml
+174832|Napój migdałowy bez cukru|szklanka 250|ml
+168751|Napój migdałowy waniliowy słodzony|szklanka 250|ml
+171942|Napój ryżowy|szklanka 250|ml
+174116|Napój kokosowy słodzony|szklanka 250|ml
+170173|Mleko kokosowe z puszki|puszka 400|ml
+2707444|Jogurt sojowy owocowy|opakowanie 150
+515747|Jogurt kokosowy|opakowanie 150
+169887|Parówki wegetariańskie|szt. 50
+174287|Burger wegetariański sojowy|szt. 70
+169067|Klopsiki wegetariańskie|szt. 18
+172442|Pasta miso|łyżka 17
+# Oleje i tłuszcze: 0,92 g/ml
+171413|Oliwa|łyżka 15|ml 0.92
+172336|Olej rzepakowy|łyżka 15|ml 0.92
+171017|Olej słonecznikowy|łyżka 15|ml 0.92
+171016|Olej sezamowy|łyżka 15|ml 0.92
+171410|Olej arachidowy|łyżka 15|ml 0.92
+171411|Olej sojowy|łyżka 15|ml 0.92
+171028|Olej z pestek winogron|łyżka 15|ml 0.92
+173573|Olej z awokado|łyżka 15|ml 0.92
+167702|Olej lniany|łyżka 15|ml 0.92
+171030|Olej z orzechów włoskich|łyżka 15|ml 0.92
+445656|Olej z pestek dyni|łyżka 15|ml 0.92
+171412|Olej kokosowy|łyżka 14
+171401|Smalec wieprzowy|łyżka 13
+173572|Smalec gęsi|łyżka 13
+173587|Margaryna 80%|łyżka 14
+171415|Margaryna o niskiej zawartości tłuszczu|łyżeczka 5
+# Przyprawy i suszone zioła
+171320|Cynamon|szczypta 1
+170931|Pieprz czarny|szczypta 0.3
+170933|Pieprz biały|szczypta 0.3
+170932|Pieprz cayenne|szczypta 0.2
+171329|Papryka słodka mielona|łyżeczka 2.3
+171319|Chili w proszku z przyprawami|łyżeczka 2.7
+172231|Kurkuma|łyżeczka 3
+170926|Imbir mielony|łyżeczka 1.8
+170924|Curry|łyżeczka 2
+170923|Kmin rzymski|łyżeczka 2.1
+170918|Kminek|łyżeczka 2.1
+170922|Kolendra, nasiona|łyżeczka 1.8
+170919|Kardamon|łyżeczka 2
+171321|Goździki mielone|łyżeczka 2.1
+171326|Gałka muszkatołowa|szczypta 0.3
+171315|Ziele angielskie mielone|łyżeczka 1.9
+170917|Liść laurowy|szt. 0.2
+171316|Anyż|łyżeczka 2.1
+171323|Koper włoski, nasiona|łyżeczka 2
+171324|Kozieradka|łyżeczka 3.7
+170929|Gorczyca mielona|łyżeczka 2
+170934|Szafran|szczypta 0.1
+171325|Czosnek granulowany|łyżeczka 3.1
+171327|Cebula w proszku|łyżeczka 2.4
+170002|Cebula suszona płatki|łyżka 5
+171328|Oregano suszone|łyżeczka 1
+171317|Bazylia suszona|łyżeczka 0.7
+170938|Tymianek suszony|łyżeczka 1
+170928|Majeranek suszony|łyżeczka 0.6
+171333|Rozmaryn suszony|łyżeczka 1.2
+170935|Szałwia suszona|łyżeczka 0.7
+170936|Cząber suszony|łyżeczka 1.4
+170937|Estragon suszony|łyżeczka 0.6
+170930|Pietruszka suszona|łyżeczka 0.5
+171322|Koperek suszony|łyżeczka 1
+171332|Przyprawa dyniowa i korzenna|łyżeczka 1.7
+172243|Przyprawa do taco|łyżeczka 3
+173468|Sól|szczypta 0.4
+171561|Kostka bulionowa wołowa|szt. 3.6
+171563|Kostka bulionowa drobiowa|szt. 4.8
+# Sosy, dodatki, octy
+174277|Sos sojowy|łyżka 15|ml 1.08
+171167|Sos teriyaki|łyżka 15|ml 1.22
+171610|Sos Worcestershire|łyżka 15|ml 1.15
+174531|Sos rybny|łyżka 15|ml 1.22
+174529|Sos ostrygowy|łyżka 18
+172886|Sos hoisin|łyżka 16
+171186|Sos sriracha|łyżeczka 6.5
+174527|Sos ostry paprykowy|łyżeczka 5|ml
+174066|Sos słodko-kwaśny|łyżka 17.5
+1941101|Sos słodkie chili|łyżka 18
+174523|Sos barbecue|łyżka 17
+168556|Ketchup|łyżka 17
+172234|Musztarda|łyżeczka 5
+547796|Musztarda sarepska|łyżeczka 5
+171043|Sos miodowo-musztardowy|łyżka 15
+171009|Majonez|łyżka 14
+173594|Majonez lekki|łyżka 15
+2710205|Majonez wegański|łyżka 14
+171826|Sos tatarski|łyżka 15
+169055|Sos cezar|łyżka 15
+173592|Sos ranczerski|łyżka 15
+171402|Sos tysiąca wysp|łyżka 16
+171019|Sos włoski do sałatek|łyżka 15
+356635|Tzatziki|łyżka 15
+171579|Pesto bazyliowe|łyżka 16
+512663|Pesto czerwone|łyżka 16
+171192|Sos pomidorowy do makaronu
+172880|Sos do pizzy|łyżka 16
+174524|Salsa pomidorowa|łyżka 16
+174525|Sos beszamelowy|łyżka 16
+171191|Sos serowy|łyżka 16
+173472|Chrzan tarty|łyżeczka 5
+391213|Ćwikła z chrzanem|łyżka 15
+171831|Pasta wasabi|łyżeczka 5
+172241|Ocet balsamiczny|łyżka 15|ml 1.08
+464016|Krem balsamiczny|łyżeczka 6
+173469|Ocet jabłkowy|łyżka 15|ml
+172237|Ocet spirytusowy|łyżka 15|ml
+172240|Ocet winny czerwony|łyżka 15|ml
+172238|Kapary|łyżka 8.6
+167717|Ekstrakt drożdżowy do smarowania|łyżeczka 6
+# Do pieczenia
+169655|Cukier|łyżeczka 4.2
+168833|Cukier brązowy|łyżeczka 4.6
+169656|Cukier puder|łyżka 8
+170674|Cukier trzcinowy|łyżeczka 4.6
+1112616|Cukier kokosowy|łyżeczka 4
+370582|Ksylitol|łyżeczka 4
+1138068|Erytrytol|łyżeczka 4
+172803|Proszek do pieczenia|łyżeczka 4.6
+175040|Soda oczyszczona|łyżeczka 4.6
+175042|Drożdże świeże
+175043|Drożdże suszone|łyżeczka 4
+169599|Żelatyna|łyżeczka 3
+170090|Agar|łyżeczka 2
+169593|Kakao naturalne|łyżka 5.4
+169594|Kakao alkalizowane|łyżka 5.4
+171421|Masło kakaowe|łyżka 13.6
+167568|Czekolada gorzka bez cukru|szt. 29
+170160|Masa marcepanowa migdałowa
+168775|Galaretka w proszku
+169603|Budyń czekoladowy w proszku
+169609|Budyń waniliowy w proszku
+# Miody, syropy, dżemy
+169640|Miód|łyżka 21
+169661|Syrop klonowy|łyżka 20
+170277|Syrop z agawy|łyżeczka 6.9
+1137218|Syrop daktylowy|łyżka 20
+1126338|Syrop ryżowy|łyżka 20
+2570189|Syrop malinowy|łyżka 20
+174117|Polewa czekoladowa|łyżka 19
+169641|Dżem|łyżka 20
+167706|Dżem o obniżonej zawartości cukru|łyżka 20
+170645|Dżem morelowy|łyżka 20
+2532331|Dżem malinowy|łyżka 20
+359712|Dżem truskawkowy|łyżka 20
+1144469|Dżem z czarnej porzeczki niskosłodzony|łyżka 20
+2532332|Dżem borówkowy|łyżka 20
+451710|Dżem wiśniowy|łyżka 20
+168819|Marmolada pomarańczowa|łyżka 20
+1490833|Powidła śliwkowe|łyżka 20
+365165|Konfitura z dzikiej róży|łyżka 20
+451946|Konfitura z borówki brusznicy|łyżka 20
+173961|Sos żurawinowy|łyżka 17
+168000|Krem czekoladowo-orzechowy|łyżka 18
+# Czekolada i słodycze
+167587|Czekolada mleczna|szt. 7
+168754|Czekolada mleczna z migdałami|szt. 7
+170271|Czekolada gorzka 45–59%|szt. 7
+170272|Czekolada gorzka 60–69%|szt. 7
+170273|Czekolada gorzka 70–85%|szt. 7
+167571|Czekolada biała|szt. 7
+167992|Batonik waflowy w czekoladzie|szt. 42
+169585|Baton orzechowy|szt. 40
+169059|Baton karmelowo-orzechowy w czekoladzie|szt. 50
+168001|Orzeszki ziemne w czekoladzie|szt. 4
+169576|Rodzynki w czekoladzie|szt. 1
+169580|Trufle czekoladowe|szt. 12
+170656|Migdały w cukrze|szt. 4
+169588|Sezamki|szt. 8
+167996|Chałwa|plaster 30
+167974|Karmelki miękkie|szt. 10
+169671|Toffi|szt. 8
+167990|Cukierki twarde|szt. 6
+1110818|Żelki|szt. 2.5
+167989|Galaretki owocowe w cukrze|szt. 5
+167995|Pianki marshmallow|szt. 7
+169060|Nugat z migdałami|szt. 14
+517480|Rachatłukum|szt. 12
+168771|Guma do żucia|szt. 3
+169882|Guma do żucia bez cukru|szt. 2
+1749247|Galaretki w czekoladzie|szt. 12
+# Ciastka i ciasta
+171867|Herbatniki|szt. 5.6
+174950|Ciastka maślane|szt. 5
+174967|Ciastka kruche shortbread|szt. 8
+172716|Ciastka z kawałkami czekolady|szt. 12
+172718|Ciastka kakaowe z kremem|szt. 12
+172725|Ciastka owsiane|szt. 18
+174963|Ciastka owsiane z rodzynkami|szt. 18
+172821|Biszkopty podłużne|szt. 11
+174956|Ciasteczka imbirowe|szt. 7
+435186|Pierniki|szt. 20
+430951|Pierniki w czekoladzie|szt. 20
+387584|Ciastka pełnoziarniste w czekoladzie|szt. 17
+172736|Wafelki z kremem|szt. 9
+174088|Wafelki w czekoladzie|szt. 15
+171847|Kokosanki|szt. 15
+453974|Amaretti miękkie|szt. 15
+172706|Biszkopt|szt. 30
+172711|Sernik|szt. 80
+175011|Szarlotka|szt. 125
+175032|Strudel jabłkowy|szt. 71
+172697|Ciasto czekoladowe|szt. 95
+172713|Brownie|szt. 56
+172704|Ciasto ucierane maślane|szt. 75
+174939|Keks|szt. 43
+172702|Piernik|szt. 74
+445614|Panettone|szt. 80
+172765|Muffin jagodowy|szt. 113
+172759|Pączek z dżemem|szt. 85
+174992|Donut z cukrem|szt. 45
+167534|Eklerka z kremem w polewie|szt. 100
+172754|Drożdżówka z serem|szt. 71
+172755|Drożdżówka z owocami|szt. 71
+172753|Drożdżówka cynamonowa|szt. 65
+175009|Naleśniki amerykańskie (pancakes)|szt. 38
+2708342|Naleśniki|szt. 45
+175039|Gofry|szt. 75
+175038|Gofry mrożone|szt. 39
+2705702|Tiramisu
+2708044|Baklawa|szt. 78
+# Lody i desery
+167575|Lody waniliowe
+168809|Lody czekoladowe
+168810|Lody truskawkowe
+173466|Lody na patyku w czekoladzie|szt. 60
+168104|Jogurt mrożony czekoladowy
+167577|Sorbet pomarańczowy z mlekiem
+168813|Lody wodne|szt. 59
+168778|Budyń czekoladowy
+169608|Budyń waniliowy
+168782|Ryż na mleku
+167574|Flan karmelowy
+168777|Mus czekoladowy
+# Przekąski
+169677|Chipsy ziemniaczane|opakowanie 140
+167963|Chipsy ziemniaczane o smaku śmietany i cebuli|opakowanie 140
+167962|Chipsy ziemniaczane barbecue|opakowanie 140
+169046|Chipsy ziemniaczane pieczone
+174783|Chipsy z batatów
+173143|Nachosy kukurydziane solone
+167559|Nachosy serowe
+167949|Chrupki kukurydziane serowe
+173147|Chipsy z pity
+167555|Precelki solone
+167959|Popcorn bez tłuszczu|szklanka 8
+169861|Popcorn na oleju|szklanka 11
+174785|Popcorn maślany z mikrofalówki|szklanka 11
+167552|Popcorn karmelowy|szklanka 35
+174980|Krakersy mleczne|szt. 11
+172746|Krakersy|szt. 3
+174975|Krakersy serowe|szt. 1
+173157|Groszek w wasabi|łyżka 8
+167542|Baton musli chrupiący|szt. 21
+167954|Baton musli miękki|szt. 28
+167544|Baton musli z rodzynkami|szt. 28
+174650|Baton zbożowy z mlekiem|szt. 25
+1108458|Cebulka prażona|łyżka 5
+173160|Chipsy krewetkowe
+# Zupy i dania gotowe
+174536|Bulion drobiowy|szklanka 250|ml
+171538|Bulion wołowy|szklanka 250|ml
+171583|Bulion warzywny|szklanka 250|ml
+420404|Bulion z kości|szklanka 250|ml
+2709149|Zupa z kurczaka z makaronem|szklanka 250|ml
+2709757|Zupa pomidorowa|szklanka 250|ml
+2709758|Krem z pomidorów|szklanka 250|ml
+2710105|Barszcz czerwony|szklanka 250|ml
+688594|Barszcz ukraiński|szklanka 250|ml
+1739773|Żurek|szklanka 250|ml
+2710113|Zupa warzywna|szklanka 250|ml
+2709556|Zupa ziemniaczana|szklanka 250|ml
+2709147|Zupa jęczmienna|szklanka 250|ml
+2707459|Zupa grochowa|szklanka 250|ml
+2707453|Zupa fasolowa|szklanka 250|ml
+2707462|Zupa z soczewicy|szklanka 250|ml
+2710107|Krem z pieczarek|szklanka 250|ml
+2709718|Krem z dyni|szklanka 250|ml
+2710108|Zupa cebulowa|szklanka 250|ml
+2710114|Minestrone|szklanka 250|ml
+2710106|Gazpacho|szklanka 250|ml
+2707455|Zupa miso|szklanka 250|ml
+2707124|Zupa pho z mięsem|szklanka 250|ml
+2052908|Pierogi ruskie|szt. 35
+2187648|Pierogi z kapustą i grzybami|szt. 35
+2581795|Pierogi z serem|szt. 35
+2708721|Gnocchi serowe
+2706620|Gołąbki z mięsem i ryżem|szt. 150
+464457|Bigos jarski
+2706382|Strogonow wołowy
+814260|Gulasz wołowy
+172097|Chili con carne z fasolą
+172114|Lasagne z mięsem
+172106|Lasagne warzywna
+170317|Pizza serowa mrożona, upieczona|szt. 130
+173295|Pizza pepperoni|szt. 110
+173292|Pizza serowa|szt. 107
+170693|Hamburger z bułką|szt. 90
+170690|Cheeseburger|szt. 100
+2707056|Hot dog w bułce|szt. 100
+2708961|Sushi maki california|szt. 30
+2708963|Sushi maki z łososiem|szt. 30
+2708966|Sushi maki z warzywami|szt. 30
+2708969|Nigiri z łososiem|szt. 35
+172105|Sajgonki warzywne|szt. 68
+2709131|Tabbouleh
+# Napoje
+174158|Woda|szklanka 250|ml
+169098|Sok pomarańczowy świeży|szklanka 250|ml
+2003597|Sok pomarańczowy z kartonu|szklanka 250|ml
+167771|Sok jabłkowy|szklanka 250|ml
+173041|Sok winogronowy|szklanka 250|ml
+174678|Sok grejpfrutowy|szklanka 250|ml
+168187|Sok ananasowy|szklanka 250|ml
+167787|Sok z granatu|szklanka 250|ml
+167807|Sok wiśniowy|szklanka 250|ml
+168117|Sok żurawinowy bez cukru|szklanka 250|ml
+170491|Sok marchewkowy|szklanka 250|ml
+506367|Sok z kiszonych buraków|szklanka 250|ml
+170545|Sok pomidorowy bez soli|szklanka 250|ml
+170063|Sok wielowarzywny|szklanka 250|ml
+167747|Sok z cytryny|łyżka 15|ml
+168156|Sok z limonki|łyżka 15|ml
+167753|Sok z suszonych śliwek|szklanka 250|ml
+171704|Nektar morelowy|szklanka 250|ml
+168185|Nektar brzoskwiniowy|szklanka 250|ml
+168186|Nektar gruszkowy|szklanka 250|ml
+593004|Nektar z czarnej porzeczki|szklanka 250|ml
+480651|Nektar marchwiowy|szklanka 250|ml
+2538346|Napój jabłkowo-miętowy|szklanka 250|ml
+174831|Woda kokosowa|szklanka 250|ml
+174852|Cola|puszka 330|ml
+175099|Cola zero|puszka 330|ml
+173205|Napój gazowany cytrynowo-limonkowy|puszka 330|ml
+174854|Napój gazowany pomarańczowy|puszka 330|ml
+171869|Tonik|szklanka 250|ml
+174846|Napój gazowany imbirowy|puszka 330|ml
+171935|Napój energetyczny|puszka 250|ml
+174822|Napój energetyczny bez cukru|puszka 250|ml
+1877021|Napój izotoniczny|szklanka 250|ml
+171888|Herbata mrożona cytrynowa|szklanka 250|ml
+173227|Herbata czarna|szklanka 250|ml
+171917|Herbata zielona|szklanka 250|ml
+173232|Herbata ziołowa|szklanka 250|ml
+174156|Herbata rumiankowa|szklanka 250|ml
+412010|Kombucha|szklanka 250|ml
+171890|Kawa czarna|szklanka 250|ml
+171891|Espresso|szt. 30|ml
+171893|Kawa rozpuszczalna w proszku|łyżeczka 1
+171880|Kawa mrożona z mlekiem słodzona|szklanka 250|ml
+2554285|Kawa zbożowa w proszku|łyżeczka 2
+174122|Kakao rozpuszczalne słodzone|łyżka 9
+# Alkohole
+168746|Piwo jasne|puszka 500|ml
+171906|Piwo mocne|puszka 500|ml
+168749|Piwo lekkie|puszka 500|ml
+2710610|Piwo bezalkoholowe|puszka 500|ml
+173190|Wino czerwone wytrawne|szklanka 150|ml
+174837|Wino białe wytrawne|szklanka 150|ml
+171908|Wino różowe|szklanka 150|ml
+2710687|Wino musujące|szklanka 150|ml
+173202|Wino białe słodkie|szklanka 150|ml
+173176|Wino deserowe słodkie|szklanka 100|ml
+174157|Wino bezalkoholowe|szklanka 150|ml
+174818|Wódka 40%|szt. 40|ml 0.95
+174819|Whisky 43%|szt. 40|ml 0.95
+171920|Gin 45%|szt. 40|ml 0.95
+174817|Rum 40%|szt. 40|ml 0.95
+175097|Likier kawowy|szt. 40|ml 1.17
+175098|Likier kawowo-śmietankowy|szt. 40|ml 1.06
+2710621|Cydr|szklanka 250|ml
+# Odżywki
+173180|Odżywka białkowa|łyżka 10
+1744070|Izolat białka serwatkowego|łyżka 10
+2412808|Kazeina micelarna|łyżka 10
+1642681|Białko grochu w proszku|łyżka 10
+174276|Izolat białka sojowego|łyżka 10
+553881|Białko konopne w proszku|łyżka 10
+2554167|Odżywka białkowa wegańska|łyżka 10
+1088949|Kolagen w proszku|łyżka 7
+602040|Shake proteinowy gotowy|opakowanie 330|ml
+2708122|Baton proteinowy|szt. 60
+1118229|Baton proteinowy z kawałkami czekolady|szt. 60
+494058|Żel energetyczny|opakowanie 32
+170495|Spirulina w proszku|łyżka 7
+1064099|Chlorella w proszku|łyżka 7
+655242|Chipsy proteinowe|opakowanie 32

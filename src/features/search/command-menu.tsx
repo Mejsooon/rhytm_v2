@@ -36,6 +36,7 @@ const ZAKRESY: [string, string][] = [
   ["hab", "Nawyki"],
   ["learn", "Nauka"],
   ["proj", "Projekty"],
+  ["food", "Odżywianie"],
   ["mod", "Moduły"],
 ];
 // Nazwa grupy, znak i kolory ikony wg CMPanelCmd
@@ -46,6 +47,7 @@ const GRUPY: Record<Zakres, [string, string, string]> = {
   hab: ["Nawyki", "✓", "bg-[#ecf5ee] text-[#2f5239]"],
   learn: ["Nauka", "N", "bg-[#fdf6dc] text-[#7a5a06]"],
   proj: ["Projekty", "P", "bg-[#f4f4f5] text-[#3f3f46]"],
+  food: ["Odżywianie", "O", "bg-[#fff1e8] text-[#9a3412]"],
   mod: ["Moduły", "", "bg-[#f3effe] text-[#5b21b6]"],
 };
 // Grupy searchAll → zakresy okna
@@ -55,6 +57,7 @@ const ZAKRES_WYNIKU: Record<SearchGroup["title"], Zakres> = {
   "Nawyki i sen": "hab",
   Nauka: "learn",
   Projekty: "proj",
+  Odżywianie: "food",
   Moduły: "mod",
   "Wiersze stron": "mod",
 };
@@ -72,6 +75,7 @@ function akcje(): Pozycja[] {
       meta: `noc z ${wczoraj.getDate()} na ${dzis.getDate()}.${String(dzis.getMonth() + 1).padStart(2, "0")}`,
       href: "/nawyki?nowy=sen",
     },
+    { zakres: "act", title: "Dodaj posiłek", meta: "przepis albo produkt na dziś", href: "/odzywianie?dodaj=1" },
     { zakres: "act", title: "Szybkie dodawanie", meta: "bieg, blok, sen… jednym zdaniem", zdarzenie: "rhytm:szybko" },
     { zakres: "act", title: "Nowy nawyk", meta: "harmonogram i przypomnienie", akcja: "nawyk" },
     { zakres: "act", title: "Dodaj moduł", meta: "strona z katalogu", zdarzenie: "rhytm:dodaj-modul" },
@@ -175,10 +179,10 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
     przyciete.length >= MIN_ZNAKOW
       ? (aktualny?.grupy ?? []).flatMap((g) => g.items.map((it) => ({ ...it, zakres: ZAKRES_WYNIKU[g.title] })))
       : kontekst.flatMap((g) => g.items.map((it) => ({ ...it, zakres: g.scope }))).filter(pasuje);
-  // Kolejność grup jak w makiecie: akcje, Kalendarz, Sport, Nawyki, Nauka, Projekty, Moduły
+  // Kolejność grup jak w makiecie: akcje, Kalendarz, Sport, Nawyki, Nauka, Projekty, Odżywianie, Moduły
   const wszystkie: Pozycja[] = [
     ...stale.filter(pasuje),
-    ...(["cal", "sport", "hab", "learn", "proj", "mod"] as const).flatMap((z) => dane.filter((p) => p.zakres === z)),
+    ...(["cal", "sport", "hab", "learn", "proj", "food", "mod"] as const).flatMap((z) => dane.filter((p) => p.zakres === z)),
   ];
   const wZakresie = (klucz: string) =>
     wszystkie.filter((p) => klucz === "all" || p.zakres === klucz || p.zakres === "act");

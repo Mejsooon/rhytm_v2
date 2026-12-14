@@ -12,6 +12,7 @@ import { addDays } from "@/features/calendar/view-range";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { saveRun, type RunInput } from "./actions";
+import { runKcal } from "./kcal";
 import type { SportProfile } from "./load-sport";
 import {
   BLAD_PRZYSZLOSCI,
@@ -22,7 +23,6 @@ import {
   parseKm,
   RUN_KIND_LABEL,
   runFormInput,
-  runKcal,
   type IsoDate,
   type RunKind,
   type SportItem,
@@ -139,7 +139,9 @@ export function RunDialog({
     : null;
   const tempoS = wynik && wynik.s / wynik.km;
   const roznica = tempoS !== null && avgPaceS !== null ? Math.round(tempoS - avgPaceS) : null;
-  const kcal = wynik && runKcal(wynik.km, wynik.s, profile.weightKg);
+  // Zrobiony bieg: zapisane kcal, a po zmianie dystansu wzór z wagą z dnia biegu (tak samo liczy zapis)
+  const waga = (item && !item.planned ? item.weightKg : null) ?? profile.weightKg;
+  const kcal = wynik && (item && !item.planned && wynik.km === item.distanceKm && item.kcal !== null ? item.kcal : runKcal(wynik.km, waga));
 
   // Tydzień po zapisie: bez edytowanego biegu, tylko gdy wybrany dzień jest w tym tygodniu
   const wTygodniu = (d: IsoDate) => week !== null && d >= week.from && d <= addDays(week.from, 6);
@@ -180,7 +182,7 @@ export function RunDialog({
   return (
     <SportDialog
       title={item ? "Edytuj bieg" : "Nowy bieg"}
-      description="Wpisz bieg po fakcie. Tempo i kcal policzymy z dystansu i czasu."
+      description="Wpisz bieg po fakcie. Tempo policzymy z dystansu i czasu, a kcal z dystansu i wagi."
       onClose={onClose}
       pending={pending}
       info={
@@ -312,7 +314,7 @@ export function RunDialog({
             <b data-testid="kcal" className="font-mono text-lg leading-6 font-semibold tabular-nums">
               {kcal !== null ? `≈ ${kcal}` : "—"}
             </b>
-            <span className="text-xs text-[#71717a]">{profile.weightKg !== null ? `z wagi ${liczba(profile.weightKg)} kg` : "brak wagi w profilu"}</span>
+            <span className="text-xs text-[#71717a]">{waga !== null ? `ponad spoczynek, waga ${liczba(waga)} kg` : "brak wagi w profilu"}</span>
           </div>
           <div>
             <span className="text-xs text-[#71717a]">Tydzień po zapisie</span>

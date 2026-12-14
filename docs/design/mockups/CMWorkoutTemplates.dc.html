@@ -703,6 +703,14 @@ table th{font-weight:500}
 .sx-lib .tl-n .sx-kk{font-size:10.5px}
 .sx-mh .sx-lead{max-width:640px}
 
+/* okno ćwiczenia (wspólne) */
+.xk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.xk .opt{padding:9px 12px}
+.xk .opt:last-child{grid-column:1/-1}
+.sx-pn:has(.menu){position:relative;z-index:37}
+.xf-g{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.chipb[aria-checked="true"],.chipb[aria-checked="true"]:hover{background:#18181b;border-color:#18181b;color:#fff}
+
 /* branding: nagłówki DM Sans 500 */
 :where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
 </style>
@@ -747,7 +755,7 @@ table th{font-weight:500}
   <main class="main" id="tresc" onKeyDown="{{escKey}}">
     <header class="top">
       <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><a href="CMSport.dc.html" class="cr">Sport</a><span aria-hidden="true">/</span><sc-if value="{{isList}}" hint-placeholder-val="{{true}}"><b>Szablony treningów</b></sc-if><sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}"><button type="button" class="crb" onClick="{{cancel}}">Szablony treningów</button><span aria-hidden="true">/</span><b>{{crumbT}}</b></sc-if></div>
-      <div class="acts"><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><sc-if value="{{isList}}" hint-placeholder-val="{{true}}"><a href="CMGymLog.dc.html" class="btn">Trening bez szablonu</a><button type="button" class="btn p" onClick="{{newT}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nowy szablon</button></sc-if><sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}"><button type="button" class="btn" onClick="{{cancel}}">Anuluj</button><button type="button" class="btn p" onClick="{{saveT}}">Zapisz szablon</button></sc-if></div>
+      <div class="acts"><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><sc-if value="{{isList}}" hint-placeholder-val="{{true}}"><a href="CMExercises.dc.html" class="btn">Ćwiczenia</a><a href="CMGymLog.dc.html" class="btn">Trening bez szablonu</a><button type="button" class="btn p" onClick="{{newT}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nowy szablon</button></sc-if><sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}"><button type="button" class="btn" onClick="{{cancel}}">Anuluj</button><button type="button" class="btn p" onClick="{{saveT}}">Zapisz szablon</button></sc-if></div>
     </header>
     <div class="page">
       <sc-if value="{{isList}}" hint-placeholder-val="{{true}}">
@@ -810,29 +818,29 @@ table th{font-weight:500}
             <section class="sx-pn rise" style="animation-delay: 90ms" aria-labelledby="ex-t">
               <div class="sx-ph"><span class="sx-kk" id="ex-t">:: 03 · <b>Ćwiczenia</b> · {{sumEx}}</span><span class="sx-kk">kolejność = kolejność w treningu</span></div>
               <table class="sx-tt et">
-                <thead><tr><th style="width: 36px">#</th><th>Ćwiczenie</th><th>Serie</th><th>Powtórzenia</th><th>Przerwa</th><th class="r"><span class="sr">Kolejność i usuwanie</span></th></tr></thead>
+                <thead><tr><th style="width: 36px">#</th><th>Ćwiczenie</th><th>Serie</th><th>Cel serii</th><th>Przerwa</th><th class="r"><span class="sr">Kolejność i usuwanie</span></th></tr></thead>
                 <tbody>
                   <sc-for list="{{rows}}" as="r" hint-placeholder-count="5"><tr>
                     <td class="num mut">{{r.n}}</td>
                     <td><span class="tn"><span class="exi sm" style="{{r.icS}}">{{r.ini}}</span><b style="font-weight: 500">{{r.name}}</b></span></td>
                     <td><span class="stp"><button type="button" aria-label="Mniej serii" onClick="{{r.less}}">−</button><b class="num">{{r.sets}}</b><button type="button" aria-label="Więcej serii" onClick="{{r.more}}">+</button></span></td>
-                    <td><input class="inp num cin" value="{{r.reps}}" aria-label="Powtórzenia: {{r.name}}" onInput="{{r.onReps}}" onChange="{{r.onReps}}"></td>
+                    <td><span style="display: inline-flex; align-items: center; gap: 8px"><input class="inp num cin" value="{{r.reps}}" aria-label="{{r.kl}}: {{r.name}}" onInput="{{r.onReps}}" onChange="{{r.onReps}}"><span class="sx-kk">{{r.kl}}</span></span></td>
                     <td><input class="inp num cin" value="{{r.rest}}" aria-label="Przerwa: {{r.name}}" onInput="{{r.onRest}}" onChange="{{r.onRest}}"></td>
-                    <td class="r"><span class="ra" style="opacity: 1"><button type="button" class="btn g ic s" aria-label="Wyżej: {{r.name}}" onClick="{{r.up}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button><button type="button" class="btn g ic s" aria-label="Niżej: {{r.name}}" onClick="{{r.down}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="btn g ic s" aria-label="Usuń: {{r.name}}" onClick="{{r.del}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></span></td>
+                    <td class="r"><span class="ra" style="opacity: 1"><button type="button" class="btn g ic s" aria-label="Edytuj ćwiczenie: {{r.name}}" title="Edytuj ćwiczenie" onClick="{{r.edit}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button><button type="button" class="btn g ic s" aria-label="Wyżej: {{r.name}}" onClick="{{r.up}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button><button type="button" class="btn g ic s" aria-label="Niżej: {{r.name}}" onClick="{{r.down}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="btn g ic s" aria-label="Usuń: {{r.name}}" onClick="{{r.del}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></span></td>
                   </tr></sc-for>
                 </tbody>
               </table>
               <sc-if value="{{noRows}}" hint-placeholder-val="{{false}}"><div class="emp" style="border-top: 1px solid var(--bd)"><b>Brak ćwiczeń</b><span class="xs mut">Dodaj je z listy po prawej.</span></div></sc-if>
-              <p class="sx-ft">Powtórzenia możesz wpisać jako zakres (8–10). Przerwa w formacie m:ss — od niej liczy się minutnik w treningu.</p>
+              <p class="sx-ft">Powtórzenia możesz wpisać jako zakres (8–10), czas jako 45 s albo 1:30. Przerwa w formacie m:ss — od niej liczy się minutnik w treningu.</p>
             </section>
           </div>
           <aside class="sx-col">
             <!-- Command (cmdk): biblioteka ćwiczeń -->
             <section class="sx-pn rise" style="animation-delay: 120ms" aria-labelledby="lb-t">
-              <div class="sx-ph"><span class="sx-kk" id="lb-t">:: 04 · <b>Dodaj ćwiczenie</b></span><span class="sx-kk">biblioteka</span></div>
-              <div style="padding: 16px 24px 4px"><label class="srch big"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" placeholder="Szukaj lub wpisz własne…" aria-label="Szukaj ćwiczenia" value="{{q}}" onInput="{{onQ}}" onChange="{{onQ}}" onKeyDown="{{qKey}}"></label></div>
+              <div class="sx-ph"><span class="sx-kk" id="lb-t">:: 04 · <b>Dodaj ćwiczenie</b></span><a href="CMExercises.dc.html" class="xs" style="white-space: nowrap">Cała lista</a></div>
+              <div style="padding: 16px 24px 4px"><label class="srch big"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" placeholder="Szukaj albo wpisz nowe…" aria-label="Szukaj ćwiczenia" value="{{q}}" onInput="{{onQ}}" onChange="{{onQ}}" onKeyDown="{{qKey}}"></label></div>
               <div class="lib2 sx-lib"><sc-for list="{{lib}}" as="l" hint-placeholder-count="6"><button type="button" class="libi" onClick="{{l.pick}}"><span class="exi sm" style="{{l.icS}}">{{l.ini}}</span><span class="tl-n"><b>{{l.t}}</b><span class="sx-kk">{{l.m}}</span></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></sc-for>
-                <sc-if value="{{custom}}" hint-placeholder-val="{{false}}"><button type="button" class="libi" onClick="{{addCustom}}"><span class="exi sm" style="background: #f4f4f5; color: #52525b">+</span><span class="tl-n"><b>Dodaj własne: „{{q}}”</b><span class="sx-kk">Enter</span></span></button></sc-if>
+                <button type="button" class="libi" onClick="{{newEx}}"><span class="exi sm" style="background: #f4f4f5; color: #52525b">+</span><span class="tl-n"><b>{{newExT}}</b><span class="sx-kk">podasz partię, sprzęt i pomiar</span></span></button>
               </div>
             </section>
           </aside>
@@ -841,12 +849,36 @@ table th{font-weight:500}
     </div>
   </main>
 
+  <!-- Nowe / edytuj ćwiczenie: Dialog + RadioGroup; to samo okno w szablonie, treningu i na stronie „Ćwiczenia” -->
+  <sc-if value="{{xOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{X.close}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="xf-t" onKeyDown="{{X.key}}">
+      <div class="dlg-h"><div><h2 id="xf-t">{{X.title}}</h2><p class="sm mut">{{X.desc}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{X.close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b">
+        <sc-if value="{{X.full}}" hint-placeholder-val="{{true}}">
+        <label class="fld"><span class="lbl">Nazwa</span><input class="inp" id="xf-n" maxlength="60" placeholder="np. Rozciąganie bioder" value="{{X.name}}" aria-invalid="{{X.nInv}}" onInput="{{X.onName}}" onChange="{{X.onName}}"><sc-if value="{{X.nErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{X.nErr}}</span></sc-if></label>
+        <div class="xf-g"><span class="lbl">Partia mięśni</span><div class="chips" role="radiogroup" aria-label="Partia mięśni"><sc-for list="{{X.mus}}" as="c" hint-placeholder-count="7"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div><sc-if value="{{X.mErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wybierz partię mięśni.</span></sc-if></div>
+        <div class="xf-g"><span class="lbl">Sprzęt · opcjonalnie</span><div class="chips" role="radiogroup" aria-label="Sprzęt"><sc-for list="{{X.eqs}}" as="c" hint-placeholder-count="7"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div></div>
+        <div class="xf-g"><span class="lbl">Jak mierzysz serię</span>
+          <sc-if value="{{X.free}}" hint-placeholder-val="{{true}}"><div class="xk" role="radiogroup" aria-label="Jak mierzysz serię"><sc-for list="{{X.kinds}}" as="k" hint-placeholder-count="5"><button type="button" class="opt" role="radio" aria-checked="{{k.on}}" onClick="{{k.pick}}"><span class="rd" aria-hidden="true"></span><span><b>{{k.t}}</b><span class="sub">{{k.s}}</span></span></button></sc-for></div></sc-if>
+          <sc-if value="{{X.locked}}" hint-placeholder-val="{{false}}"><div class="sug" style="margin: 0; align-items: center"><span style="flex: 1"><b>{{X.kindT}}</b>. Masz już zapisane serie tego ćwiczenia, więc sposobu mierzenia nie zmienisz.</span><button type="button" class="btn s" style="flex: none" onClick="{{X.asNew}}">Utwórz nowe</button></div></sc-if>
+        </div>
+        </sc-if>
+        <sc-if value="{{X.more}}" hint-placeholder-val="{{false}}"><div class="frow3" style="grid-template-columns: 130px 1fr; align-items: start">
+          <label class="fld"><span class="lbl">Przerwa po serii</span><input class="inp num" value="{{X.rest}}" placeholder="m:ss" aria-invalid="{{X.rInv}}" onInput="{{X.onRest}}" onChange="{{X.onRest}}"></label>
+          <label class="fld"><span class="lbl">Notatka · opcjonalnie</span><input class="inp" maxlength="500" placeholder="np. ławka na 3. otworze" value="{{X.note}}" onInput="{{X.onNote}}" onChange="{{X.onNote}}"></label>
+        </div><sc-if value="{{X.rErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Przerwę wpisz jako m:ss, np. 1:30.</span></sc-if></sc-if>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{X.close}}">Anuluj</button><button type="button" class="btn p" onClick="{{X.save}}">{{X.saveT}}</button></div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
     <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if></div>
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"mode":{"editor":"select","options":["list","edit"],"default":"list"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"mode":{"editor":"select","options":["list","edit"],"default":"list"},"open":{"editor":"select","options":["","newEx"],"default":""},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   _cuRun() {
     if (typeof document === 'undefined') return;
@@ -882,6 +914,26 @@ class Component extends DCLogic {
       }
     });
   }
+  // okno ćwiczenia: wspólne dla szablonu, treningu, strony „Ćwiczenia” i strony ćwiczenia
+  _xOpen(f, o) { this.setState(Object.assign({ xf: Object.assign({ old: null, name: '', mus: '', eq: '', kind: 'wr', rest: '1:30', note: '' }, f), toast: null, menu: null, pop: null }, o || {})); setTimeout(() => { const el = document.getElementById('xf-n'); if (el) el.focus(); }, 60); }
+  _xDlg(f, names, save) {
+    if (!f) return { xOn: false, X: {} };
+    const K = { wr: ['Ciężar i powtórzenia', 'np. wyciskanie, przysiad'], bw: ['Masa ciała', 'np. pompki, podciąganie'], wbw: ['Masa ciała z obciążeniem', 'np. podciąganie z talerzem'], dur: ['Czas', 'np. deska, rozciąganie'], dist: ['Dystans i czas', 'np. wioślarz, spacer farmera'] };
+    const put = (o) => this.setState({ xf: Object.assign({}, f, o) }), close = () => this.setState({ xf: null, dlg: f.back || null });
+    const nm = f.name.trim(), bad = !nm ? 'Wpisz nazwę ćwiczenia.' : names.some((n) => n !== f.old && n.toLowerCase() === nm.toLowerCase()) ? 'Takie ćwiczenie już jest.' : '', rBad = !/^\d{1,2}:[0-5]\d$/.test(String(f.rest).trim());
+    const pick = (k, v, t) => ({ t: t || v, on: f[k] === v ? 'true' : 'false', pick: () => put({ [k]: k === 'eq' && f.eq === v ? '' : v }) });
+    const go = () => bad || !f.mus || rBad ? put({ tried: true }) : save(Object.assign({}, f, { name: nm, rest: String(f.rest).trim(), note: f.note.trim() }));
+    return { xOn: true, X: {
+      title: f.lib ? f.name : f.old ? 'Edytuj ćwiczenie' : 'Nowe ćwiczenie', desc: f.lib ? [f.mus, f.eq.toLowerCase()].filter(Boolean).join(' · ') + '. W gotowym ćwiczeniu zmienisz przerwę i notatkę.' : f.old ? 'Zmiana obejmie wszystkie szablony i treningi, także stare.' : 'Zapiszemy je w „Ćwiczeniach”. Użyjesz go w każdym szablonie i treningu.',
+      full: !f.lib, more: !!f.old, free: !f.used, locked: !!f.used, kindT: K[f.kind][0],
+      name: f.name, onName: (e) => put({ name: e.target.value }), nErr: f.tried ? bad : '', nInv: f.tried && bad ? 'true' : 'false', mErr: !!f.tried && !f.mus,
+      mus: ['Klatka', 'Plecy', 'Barki', 'Biceps', 'Triceps', 'Nogi', 'Brzuch', 'Inne'].map((m) => pick('mus', m)), eqs: ['Sztanga', 'Hantle', 'Kettlebell', 'Wyciąg', 'Maszyna', 'Masa ciała', 'Guma'].map((m) => pick('eq', m)),
+      kinds: Object.keys(K).map((k) => Object.assign(pick('kind', k, K[k][0]), { s: K[k][1] })),
+      asNew: () => this._xOpen({ mus: f.mus, eq: f.eq, kind: f.kind }),
+      rest: f.rest, onRest: (e) => put({ rest: e.target.value }), rErr: !!f.tried && rBad, rInv: f.tried && rBad ? 'true' : 'false', note: f.note, onNote: (e) => put({ note: e.target.value }),
+      close, key: (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); go(); } },
+      saveT: f.old ? 'Zapisz zmiany' : f.saveT || 'Dodaj ćwiczenie', save: go } };
+  }
   _cuStop() { if (this._cuRuns) { this._cuRuns.forEach((r) => cancelAnimationFrame(r.id)); this._cuRuns.clear(); } }
   componentWillUnmount() { this._cuStop(); }
   componentDidUpdate() { this._cuRun(); }
@@ -891,9 +943,12 @@ class Component extends DCLogic {
     const P = this.props || {};
     const anim = P.anim !== false && P.anim !== 'false';
     const set = (o) => this.setState(o);
-    const MC = { Klatka: ['#fff1e8', '#9a3412'], Barki: ['#eef2fd', '#1d3b8f'], Triceps: ['#f3effe', '#5b21b6'], Plecy: ['#ecf5ee', '#2f5239'], Nogi: ['#fdf6dc', '#713f12'], Biceps: ['#fdecf3', '#9d174d'], Brzuch: ['#f1f5f9', '#334155'] };
-    const LIB = [['Wyciskanie na ławce', 'Klatka'], ['Wyciskanie hantli skos', 'Klatka'], ['Pompki na poręczach', 'Klatka'], ['Wznosy bokiem', 'Barki'], ['Wyciskanie żołnierskie', 'Barki'], ['Prostowanie ramion na wyciągu', 'Triceps'], ['Wiosłowanie sztangą', 'Plecy'], ['Podciąganie', 'Plecy'], ['Ściąganie drążka', 'Plecy'], ['Uginanie ramion z hantlami', 'Biceps'], ['Przysiad ze sztangą', 'Nogi'], ['Martwy ciąg rumuński', 'Nogi'], ['Wykroki', 'Nogi'], ['Łydki na suwnicy', 'Nogi'], ['Deska', 'Brzuch']];
-    const mus = (n) => (LIB.find((l) => l[0] === n) || [n, 'Brzuch'])[1];
+    const MC = { Klatka: ['#fff1e8', '#9a3412'], Barki: ['#eef2fd', '#1d3b8f'], Triceps: ['#f3effe', '#5b21b6'], Plecy: ['#ecf5ee', '#2f5239'], Nogi: ['#fdf6dc', '#713f12'], Biceps: ['#fdecf3', '#9d174d'], Brzuch: ['#f1f5f9', '#334155'], Inne: ['#f4f4f5', '#52525b'] };
+    // [nazwa, partia, sprzęt, pomiar, notatka, przerwa]; własne dochodzą z okna ćwiczenia
+    const OWN = st.own || [], LIB0 = [['Wyciskanie na ławce', 'Klatka', 'Sztanga', 'wr'], ['Wyciskanie hantli skos', 'Klatka', 'Hantle', 'wr'], ['Pompki na poręczach', 'Klatka', 'Masa ciała', 'bw'], ['Wznosy bokiem', 'Barki', 'Hantle', 'wr'], ['Wyciskanie żołnierskie', 'Barki', 'Sztanga', 'wr'], ['Prostowanie ramion na wyciągu', 'Triceps', 'Wyciąg', 'wr'], ['Wiosłowanie sztangą', 'Plecy', 'Sztanga', 'wr'], ['Podciąganie', 'Plecy', 'Masa ciała', 'bw'], ['Ściąganie drążka', 'Plecy', 'Wyciąg', 'wr'], ['Uginanie ramion z hantlami', 'Biceps', 'Hantle', 'wr'], ['Przysiad ze sztangą', 'Nogi', 'Sztanga', 'wr'], ['Martwy ciąg rumuński', 'Nogi', 'Sztanga', 'wr'], ['Wykroki', 'Nogi', 'Hantle', 'wr'], ['Łydki na suwnicy', 'Nogi', 'Maszyna', 'wr'], ['Deska', 'Brzuch', 'Masa ciała', 'dur']], LX = st.lx || {};
+    const LIB = LIB0.map((l) => LX[l[0]] ? l.concat(LX[l[0]]) : l).concat(OWN), exOf = (n) => LIB.find((l) => l[0] === n) || [n, 'Inne', '', 'wr'];
+    const KL = { wr: ['powt.', '8–10'], bw: ['powt.', '8–10'], wbw: ['powt.', '8–10'], dur: ['czas', '45 s'], dist: ['dystans', '1 km'] };
+    const mus = (n) => exOf(n)[1];
     const ini = (n) => n.split(' ').filter((w) => w.length > 2).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || n[0].toUpperCase();
     const T0 = [
       { id: 'push', name: 'Push', days: [0, 3], last: 'ostatnio czw. 12.11', ex: [['Wyciskanie na ławce', 4, '5–6', '2:30'], ['Wyciskanie hantli skos', 3, '8–10', '2:00'], ['Pompki na poręczach', 3, '10–12', '1:30'], ['Wznosy bokiem', 3, '12–15', '1:00'], ['Prostowanie ramion na wyciągu', 3, '12', '1:00']] },
@@ -916,8 +971,20 @@ class Component extends DCLogic {
     const exUpd = (i, o) => setD({ ex: d.ex.map((x, j) => j !== i ? x : Object.assign([], x, o)) });
     const q = (st.q || '').trim();
     const lib = d ? LIB.filter((l) => !d.ex.some((x) => x[0] === l[0]) && (!q || l[0].toLowerCase().indexOf(q.toLowerCase()) >= 0)).slice(0, 8) : [];
-    const addEx = (n) => setD({ ex: d.ex.concat([[n, 3, '8–10', '1:30']]) });
+    const exRow = (l) => [l[0], 3, KL[l[3]][1], l[5] || '1:30'], isEx = (n) => LIB.some((l) => l[0].toLowerCase() === n.toLowerCase());
+    const addEx = (n) => set({ d: Object.assign({}, d, { ex: d.ex.concat([exRow(exOf(n))]) }), q: '' });
+    const newEx = () => this._xOpen({ name: isEx(q) ? '' : q, saveT: 'Dodaj do szablonu' });
+    const xf = st.xf !== undefined ? st.xf : P.open === 'newEx' ? { old: null, name: 'Rozciąganie bioder', mus: 'Nogi', eq: 'Masa ciała', kind: 'dur', rest: '1:30', note: '', saveT: 'Dodaj do szablonu' } : null;
+    const xv = this._xDlg(xf, LIB.map((l) => l[0]), (r) => {
+      const rec = [r.name, r.mus, r.eq, r.kind, r.note, r.rest];
+      if (!r.old) return set({ xf: null, own: OWN.concat([rec]), d: Object.assign({}, d, { ex: d.ex.concat([exRow(rec)]) }), q: '', toast: 'Dodano „' + r.name + '” do szablonu i do Ćwiczeń', canUndo: false });
+      if (r.lib) return set({ xf: null, lx: Object.assign({}, LX, { [r.old]: [r.note, r.rest] }), toast: 'Zapisano „' + r.name + '”', canUndo: false });
+      // zmiana sposobu mierzenia podmienia też cel serii
+      const K0 = exOf(r.old)[3], ren = (ex) => ex.map((x) => x[0] === r.old ? [r.name, x[1], KL[K0][0] === KL[r.kind][0] ? x[2] : KL[r.kind][1], x[3]] : x);
+      set({ xf: null, own: OWN.map((l) => l[0] === r.old ? rec : l), t: T.map((y) => Object.assign({}, y, { ex: ren(y.ex) })), d: Object.assign({}, d, { ex: ren(d.ex) }), toast: 'Zapisano „' + r.name + '”', canUndo: false });
+    });
     return {
+      ...xv, newEx, newExT: q && !isEx(q) ? 'Utwórz „' + q + '”' : 'Nowe ćwiczenie',
       _T: T, _est: est,
       animC: anim ? '' : 'noanim',
       isList: mode === 'list', isEdit: mode === 'edit',
@@ -947,6 +1014,7 @@ class Component extends DCLogic {
       days: d ? WD.map((w, k) => ({ t: w, l: WDL[k], on: d.days.indexOf(k) >= 0 ? 'true' : 'false', pick: () => setD({ days: d.days.indexOf(k) >= 0 ? d.days.filter((x) => x !== k) : d.days.concat([k]).sort() }) })) : [],
       rows: d ? d.ex.map((x, i) => ({
         n: String(i + 1), name: x[0], ini: ini(x[0]), icS: 'background:' + (MC[mus(x[0])] || MC.Brzuch)[0] + ';color:' + (MC[mus(x[0])] || MC.Brzuch)[1],
+        kl: KL[exOf(x[0])[3]][0], edit: () => { const l = exOf(x[0]); this._xOpen({ old: l[0], name: l[0], mus: l[1], eq: l[2], kind: l[3], note: l[4] || '', rest: l[5] || x[3], lib: LIB0.some((y) => y[0] === l[0]) }); },
         sets: String(x[1]), less: () => exUpd(i, { 1: Math.max(1, x[1] - 1) }), more: () => exUpd(i, { 1: Math.min(10, x[1] + 1) }),
         reps: x[2], onReps: (e) => exUpd(i, { 2: e.target.value }), rest: x[3], onRest: (e) => exUpd(i, { 3: e.target.value }),
         up: () => { if (!i) return; const n = d.ex.slice(); [n[i - 1], n[i]] = [n[i], n[i - 1]]; setD({ ex: n }); },
@@ -956,9 +1024,8 @@ class Component extends DCLogic {
       noRows: !!d && !d.ex.length,
       sumEx: d ? String(d.ex.length) : '0', sumSets: d ? String(d.ex.reduce((a, x) => a + x[1], 0)) : '0', sumTime: d ? '~' + est(d.ex) + ' min' : '', sumDays: d && d.days.length ? d.days.map((k) => WD[k]).join(', ') : 'bez dnia',
       q: st.q || '', onQ: (e) => set({ q: e.target.value }),
-      qKey: (e) => { if (e && e.key === 'Enter' && q) { lib[0] && lib[0][0].toLowerCase() === q.toLowerCase() ? addEx(lib[0][0]) : set({ d: Object.assign({}, d, { ex: d.ex.concat([[q, 3, '8–10', '1:30']]) }), q: '' }); } },
-      lib: lib.map((l) => ({ t: l[0], m: l[1], ini: ini(l[0]), icS: 'background:' + MC[l[1]][0] + ';color:' + MC[l[1]][1], pick: () => addEx(l[0]) })),
-      custom: !!q && !LIB.some((l) => l[0].toLowerCase() === q.toLowerCase()), addCustom: () => set({ d: Object.assign({}, d, { ex: d.ex.concat([[q, 3, '8–10', '1:30']]) }), q: '' }),
+      qKey: (e) => { if (e && e.key === 'Enter' && q) { e.preventDefault(); lib.length ? addEx(lib[0][0]) : isEx(q) ? set({ q: '' }) : newEx(); } },
+      lib: lib.map((l) => ({ t: l[0], m: [l[1], l[2], OWN.includes(l) ? 'moje' : ''].filter(Boolean).join(' · '), ini: ini(l[0]), icS: 'background:' + MC[l[1]][0] + ';color:' + MC[l[1]][1], pick: () => addEx(l[0]) })),
       cancel: () => set({ mode: 'list', d: null }),
       saveT: () => { if (!d.name.trim()) return set({ nameErr: true }); const exists = T.some((t) => t.id === d.id); set({ t: exists ? T.map((t) => t.id === d.id ? d : t) : T.concat([d]), mode: 'list', d: null, toast: (exists ? 'Zapisano szablon „' : 'Dodano szablon „') + d.name.trim() + '”', canUndo: true, last: T }); },
       delT: () => set({ t: T.filter((t) => t.id !== d.id), mode: 'list', d: null, toast: 'Usunięto szablon „' + d.name + '”', canUndo: true, last: T }),

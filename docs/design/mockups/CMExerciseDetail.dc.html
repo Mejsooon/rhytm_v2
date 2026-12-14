@@ -698,6 +698,14 @@ table th{font-weight:500}
 .sx-gl{display:flex;flex-direction:column;gap:6px;margin:16px 0;padding:16px;border:1px solid var(--bd);border-left:3px solid #d0682a;border-radius:6px;background:#fdfaf7}
 .sx-gl .sx-rov b{font-size:28px;line-height:32px}
 
+/* okno ćwiczenia (wspólne) */
+.xk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.xk .opt{padding:9px 12px}
+.xk .opt:last-child{grid-column:1/-1}
+.sx-pn:has(.menu){position:relative;z-index:37}
+.xf-g{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.chipb[aria-checked="true"],.chipb[aria-checked="true"]:hover{background:#18181b;border-color:#18181b;color:#fff}
+
 /* branding: nagłówki DM Sans 500 */
 :where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
 </style>
@@ -741,12 +749,12 @@ table th{font-weight:500}
   </nav>
   <main class="main" id="tresc" onKeyDown="{{escKey}}">
     <header class="top">
-      <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><a href="CMSport.dc.html" class="cr">Sport</a><span aria-hidden="true">/</span><span class="mut">Ćwiczenia</span><span aria-hidden="true">/</span><b>Wyciskanie na ławce</b></div>
-      <div class="acts"><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><button type="button" class="swrow inl" role="switch" aria-checked="{{bw}}" onClick="{{togBw}}"><span class="sw2" aria-hidden="true"></span>Z masą ciała</button><button type="button" class="btn">Zmień nazwę</button></div>
+      <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><a href="CMSport.dc.html" class="cr">Sport</a><span aria-hidden="true">/</span><a href="CMExercises.dc.html" class="cr">Ćwiczenia</a><span aria-hidden="true">/</span><b>Wyciskanie na ławce</b></div>
+      <div class="acts"><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><button type="button" class="swrow inl" role="switch" aria-checked="{{bw}}" onClick="{{togBw}}"><span class="sw2" aria-hidden="true"></span>Z masą ciała</button><button type="button" class="btn" onClick="{{edit}}">Edytuj</button></div>
     </header>
     <div class="page">
       <div class="sx-mh rise">
-        <div><span class="sx-kk" style="display: inline-flex; align-items: center; gap: 8px"><span class="exi" style="width: 22px; height: 22px; border-radius: 4px; font-size: 9.5px; background: #fff1e8; color: #9a3412">WŁ</span>:: 01 · Sport · ćwiczenie · Klatka</span><h1>Wyciskanie na ławce<span> / historia i rekordy</span></h1><p class="sx-lead">{{subline}}</p></div>
+        <div><span class="sx-kk" style="display: inline-flex; align-items: center; gap: 8px"><span class="exi" style="width: 22px; height: 22px; border-radius: 4px; font-size: 9.5px; background: #fff1e8; color: #9a3412">WŁ</span>:: 01 · Sport · ćwiczenie · Klatka</span><h1>Wyciskanie na ławce<span> / historia i rekordy</span></h1><p class="sx-lead">{{subline}}</p><sc-if value="{{noteT}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 6px 0 0">{{noteT}}</p></sc-if></div>
         <div class="acts"><a href="CMGymLog.dc.html" class="btn p">Zapisz trening</a></div>
       </div>
       <section class="sx-pn sx-ro rise" style="margin-bottom: 0" aria-label="Podsumowanie">
@@ -808,6 +816,30 @@ table th{font-weight:500}
     </div>
   </main>
 
+  <!-- Nowe / edytuj ćwiczenie: Dialog + RadioGroup; to samo okno w szablonie, treningu i na stronie „Ćwiczenia” -->
+  <sc-if value="{{xOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{X.close}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="xf-t" onKeyDown="{{X.key}}">
+      <div class="dlg-h"><div><h2 id="xf-t">{{X.title}}</h2><p class="sm mut">{{X.desc}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{X.close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b">
+        <sc-if value="{{X.full}}" hint-placeholder-val="{{true}}">
+        <label class="fld"><span class="lbl">Nazwa</span><input class="inp" id="xf-n" maxlength="60" placeholder="np. Rozciąganie bioder" value="{{X.name}}" aria-invalid="{{X.nInv}}" onInput="{{X.onName}}" onChange="{{X.onName}}"><sc-if value="{{X.nErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{X.nErr}}</span></sc-if></label>
+        <div class="xf-g"><span class="lbl">Partia mięśni</span><div class="chips" role="radiogroup" aria-label="Partia mięśni"><sc-for list="{{X.mus}}" as="c" hint-placeholder-count="7"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div><sc-if value="{{X.mErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wybierz partię mięśni.</span></sc-if></div>
+        <div class="xf-g"><span class="lbl">Sprzęt · opcjonalnie</span><div class="chips" role="radiogroup" aria-label="Sprzęt"><sc-for list="{{X.eqs}}" as="c" hint-placeholder-count="7"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div></div>
+        <div class="xf-g"><span class="lbl">Jak mierzysz serię</span>
+          <sc-if value="{{X.free}}" hint-placeholder-val="{{true}}"><div class="xk" role="radiogroup" aria-label="Jak mierzysz serię"><sc-for list="{{X.kinds}}" as="k" hint-placeholder-count="5"><button type="button" class="opt" role="radio" aria-checked="{{k.on}}" onClick="{{k.pick}}"><span class="rd" aria-hidden="true"></span><span><b>{{k.t}}</b><span class="sub">{{k.s}}</span></span></button></sc-for></div></sc-if>
+          <sc-if value="{{X.locked}}" hint-placeholder-val="{{false}}"><div class="sug" style="margin: 0; align-items: center"><span style="flex: 1"><b>{{X.kindT}}</b>. Masz już zapisane serie tego ćwiczenia, więc sposobu mierzenia nie zmienisz.</span><button type="button" class="btn s" style="flex: none" onClick="{{X.asNew}}">Utwórz nowe</button></div></sc-if>
+        </div>
+        </sc-if>
+        <sc-if value="{{X.more}}" hint-placeholder-val="{{false}}"><div class="frow3" style="grid-template-columns: 130px 1fr; align-items: start">
+          <label class="fld"><span class="lbl">Przerwa po serii</span><input class="inp num" value="{{X.rest}}" placeholder="m:ss" aria-invalid="{{X.rInv}}" onInput="{{X.onRest}}" onChange="{{X.onRest}}"></label>
+          <label class="fld"><span class="lbl">Notatka · opcjonalnie</span><input class="inp" maxlength="500" placeholder="np. ławka na 3. otworze" value="{{X.note}}" onInput="{{X.onNote}}" onChange="{{X.onNote}}"></label>
+        </div><sc-if value="{{X.rErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Przerwę wpisz jako m:ss, np. 1:30.</span></sc-if></sc-if>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{X.close}}">Anuluj</button><button type="button" class="btn p" onClick="{{X.save}}">{{X.saveT}}</button></div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
     <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if></div>
   </sc-if>
@@ -848,6 +880,26 @@ class Component extends DCLogic {
         runs.set(n, { to: now, frame: prev, id: requestAnimationFrame(step) });
       }
     });
+  }
+  // okno ćwiczenia: wspólne dla szablonu, treningu, strony „Ćwiczenia” i strony ćwiczenia
+  _xOpen(f, o) { this.setState(Object.assign({ xf: Object.assign({ old: null, name: '', mus: '', eq: '', kind: 'wr', rest: '1:30', note: '' }, f), toast: null, menu: null, pop: null }, o || {})); setTimeout(() => { const el = document.getElementById('xf-n'); if (el) el.focus(); }, 60); }
+  _xDlg(f, names, save) {
+    if (!f) return { xOn: false, X: {} };
+    const K = { wr: ['Ciężar i powtórzenia', 'np. wyciskanie, przysiad'], bw: ['Masa ciała', 'np. pompki, podciąganie'], wbw: ['Masa ciała z obciążeniem', 'np. podciąganie z talerzem'], dur: ['Czas', 'np. deska, rozciąganie'], dist: ['Dystans i czas', 'np. wioślarz, spacer farmera'] };
+    const put = (o) => this.setState({ xf: Object.assign({}, f, o) }), close = () => this.setState({ xf: null, dlg: f.back || null });
+    const nm = f.name.trim(), bad = !nm ? 'Wpisz nazwę ćwiczenia.' : names.some((n) => n !== f.old && n.toLowerCase() === nm.toLowerCase()) ? 'Takie ćwiczenie już jest.' : '', rBad = !/^\d{1,2}:[0-5]\d$/.test(String(f.rest).trim());
+    const pick = (k, v, t) => ({ t: t || v, on: f[k] === v ? 'true' : 'false', pick: () => put({ [k]: k === 'eq' && f.eq === v ? '' : v }) });
+    const go = () => bad || !f.mus || rBad ? put({ tried: true }) : save(Object.assign({}, f, { name: nm, rest: String(f.rest).trim(), note: f.note.trim() }));
+    return { xOn: true, X: {
+      title: f.lib ? f.name : f.old ? 'Edytuj ćwiczenie' : 'Nowe ćwiczenie', desc: f.lib ? [f.mus, f.eq.toLowerCase()].filter(Boolean).join(' · ') + '. W gotowym ćwiczeniu zmienisz przerwę i notatkę.' : f.old ? 'Zmiana obejmie wszystkie szablony i treningi, także stare.' : 'Zapiszemy je w „Ćwiczeniach”. Użyjesz go w każdym szablonie i treningu.',
+      full: !f.lib, more: !!f.old, free: !f.used, locked: !!f.used, kindT: K[f.kind][0],
+      name: f.name, onName: (e) => put({ name: e.target.value }), nErr: f.tried ? bad : '', nInv: f.tried && bad ? 'true' : 'false', mErr: !!f.tried && !f.mus,
+      mus: ['Klatka', 'Plecy', 'Barki', 'Biceps', 'Triceps', 'Nogi', 'Brzuch', 'Inne'].map((m) => pick('mus', m)), eqs: ['Sztanga', 'Hantle', 'Kettlebell', 'Wyciąg', 'Maszyna', 'Masa ciała', 'Guma'].map((m) => pick('eq', m)),
+      kinds: Object.keys(K).map((k) => Object.assign(pick('kind', k, K[k][0]), { s: K[k][1] })),
+      asNew: () => this._xOpen({ mus: f.mus, eq: f.eq, kind: f.kind }),
+      rest: f.rest, onRest: (e) => put({ rest: e.target.value }), rErr: !!f.tried && rBad, rInv: f.tried && rBad ? 'true' : 'false', note: f.note, onNote: (e) => put({ note: e.target.value }),
+      close, key: (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); go(); } },
+      saveT: f.old ? 'Zapisz zmiany' : f.saveT || 'Dodaj ćwiczenie', save: go } };
   }
   _cuStop() { if (this._cuRuns) { this._cuRuns.forEach((r) => cancelAnimationFrame(r.id)); this._cuRuns.clear(); } }
   componentWillUnmount() { this._cuStop(); }
@@ -902,9 +954,12 @@ class Component extends DCLogic {
       const h = pts[hov];
       tp = { a: h[1] + ' ' + h[0], b: fmt(vals[hov]) + ' ' + U, c: work(h).map((s) => num(s[0]) + '×' + s[1]).join(' · '), pos: 'left:clamp(100px,' + (X(hov) / 6) + '%,calc(100% - 100px))' };
     }
+    const me = st.me || { note: '', rest: '2:30' };
     return {
+      ...this._xDlg(st.xf || null, ['Wyciskanie na ławce'], (r) => set({ xf: null, me: { note: r.note, rest: r.rest }, toast: 'Zapisano „' + r.name + '”', canUndo: false })),
+      edit: () => this._xOpen({ old: 'Wyciskanie na ławce', name: 'Wyciskanie na ławce', mus: 'Klatka', eq: 'Sztanga', kind: 'wr', note: me.note, rest: me.rest, lib: true }), noteT: me.note ? 'Notatka: ' + me.note : '',
       animC: anim ? '' : 'noanim',
-      subline: 'Klatka · sztanga · 12 treningów od 20 sierpnia' + (bwOn ? ' · liczone z masą ciała (72 kg)' : ''),
+      subline: 'Klatka · sztanga · przerwa ' + me.rest + ' · 12 treningów od 20 sierpnia' + (bwOn ? ' · liczone z masą ciała (72 kg)' : ''),
       bw: bwOn ? 'true' : 'false', togBw: () => set({ bw: !bwOn }),
       stats: [
         ['Szac. 1RM', fmt(rm(H[0])).replace(/\s/g, ' '), ' kg', '', 'z serii 72,5 × 5', dRm >= 0 ? 'up' : 'dn', (dRm >= 0 ? '+' : '−') + num(Math.abs(dRm).toFixed(1)) + ' kg ' + (dRm >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + num(rm(H[1]).toFixed(1)) + ' kg, ' + H[0][0] + ': ' + num(rm(H[0]).toFixed(1)) + ' kg.'],
@@ -933,7 +988,7 @@ class Component extends DCLogic {
       moreT: showAll ? 'Pokaż mniej' : 'Pokaż wszystkie (12)', togMore: () => set({ more: !showAll }),
       prs: [['Szac. 1RM', '84,6 kg', '12.11', true], ['Najcięższa seria', '72,5 kg × 5', '12.11', true], ['Objętość w treningu', '1 473 kg', '12.11', false], ['Najwięcej powtórzeń', '70 kg × 6', '05.11', false]].map((r) => ({ t: r[0], v: r[1], d: r[2], isNew: r[3] })),
       popOn: false, closePop: () => {}, escKey: () => {},
-      toastOn: false, toast: '', canUndo: false, undo: () => {}
+      toastOn: !!st.toast, toast: st.toast || '', canUndo: false, undo: () => {}
     };
   }
 }

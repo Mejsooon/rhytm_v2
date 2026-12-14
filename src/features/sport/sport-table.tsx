@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import { EffortBar, PLAKIETKA, REKORD, StatusPill } from "./item-popover";
+import { sessionBurn } from "./kcal";
 import { formatDuration, formatKm, formatPace, plPlural, sportStatus, type SportClock, type SportItem } from "./model";
 import type { Dane } from "./overview-model";
 import { SportIcon } from "./sport-icon";
@@ -71,14 +72,15 @@ export function SportTable({
   const zaznaczone = items.filter((i) => selected.has(i.key));
   const wszystkie = items.length > 0 && zaznaczone.length === items.length;
 
-  // „12,0 km · 5:51 /km”, „plan 10 km”, „13 serii · 4 322,5 kg”, „≈ 655 kcal”
+  // „12,0 km · 5:51 /km”, „plan 10 km”, „13 serii · 4 322,5 kg”, „≈ 570 kcal”
   function wynik(i: SportItem): string {
     if (i.kind === "gym") {
       const { sets, volume } = gymResult(i, dane);
       return [sets, volume].filter(Boolean).join(" · ") || "—";
     }
     if (i.planned) return i.distanceKm !== null ? `plan ${liczba(i.distanceKm)} km` : "—";
-    if (i.kind === "other" && i.kcal !== null) return `≈ ${i.kcal} kcal`;
+    const kcal = i.kind === "other" ? sessionBurn(i, clock, dane.profile.weightKg, []).kcal : 0;
+    if (kcal > 0) return `≈ ${kcal} kcal`;
     if (i.distanceKm === null) return "—";
     const tempo = i.kind === "run" && i.distanceKm > 0 && i.durationS ? ` · ${formatPace(i.durationS / i.distanceKm)} /km` : "";
     return `${formatKm(i.distanceKm)} km${tempo}`;

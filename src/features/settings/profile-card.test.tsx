@@ -37,7 +37,7 @@ describe("ProfileCard", () => {
       />,
     );
     expect(
-      screen.getByText("Waga i wzrost służą do liczenia kcal biegów."),
+      screen.getByText("Imię i zdjęcie widać w pasku bocznym. Z wagi liczymy kcal treningów i cele makro."),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Wyświetlana nazwa")).toHaveValue("Mejson");
     expect(screen.getByLabelText("Waga (kg)")).toHaveAttribute(

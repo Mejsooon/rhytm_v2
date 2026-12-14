@@ -4,6 +4,8 @@ import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { loadCalendar, loadCalendarProfile, minutesNow } from "@/features/calendar/load-calendar";
 import { expandOccurrences } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
+import { loadRecipeCount } from "@/features/food/load-food";
+import { mealOf, type Meal } from "@/features/food/model";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince, currentStreak, scheduleOn, type Checks } from "@/features/habits/model";
 import { describeSchedule, streakLabel } from "@/features/habits/text";
@@ -19,12 +21,12 @@ import { plPlural, sportStatus } from "@/features/sport/model";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime } from "@/lib/time/timezones";
 
-// Ctrl K przy pustym polu: dzisiejszy kontekst (bloki, treningi, nawyki z serią, książki, kursy i projekty w toku, moduły).
+// Ctrl K przy pustym polu: dzisiejszy kontekst (bloki, treningi, nawyki z serią, książki, kursy i projekty w toku, przepisy, moduły).
 // Tylko dane zalogowanego użytkownika (RLS + jawny filtr user_id). Moduł Hasła nigdy nie jest czytany.
 
 export type ContextGroup = {
-  scope: "cal" | "sport" | "hab" | "learn" | "proj" | "mod";
-  title: "Kalendarz" | "Sport" | "Nawyki" | "Nauka" | "Projekty" | "Moduły";
+  scope: "cal" | "sport" | "hab" | "learn" | "proj" | "food" | "mod";
+  title: "Kalendarz" | "Sport" | "Nawyki" | "Nauka" | "Projekty" | "Odżywianie" | "Moduły";
   items: { title: string; meta: string; href: string }[];
 };
 export type ContextResult = { ok: true; groups: ContextGroup[] } | { ok: false; message: string };
@@ -34,6 +36,7 @@ const SPORT = 3;
 const NAWYKI = 5;
 const NAUKA = 3;
 const PROJEKTY = 3;
+const PRZEPISY = 3;
 const DNI_ODHACZEN = 366;
 const DNI_ODNOWIENIA = 7;
 const RODZAJ: Record<string, string> = { run: "bieg", gym: "siłownia", other: "aktywność" };
@@ -50,7 +53,7 @@ export async function loadSearchContext(): Promise<ContextResult> {
     const dzis = todayIso(profil.timezone);
     const godzina = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, profil.clock);
 
-    const [kalendarz, nawykiRes, wersjeRes, szablonyRes, stronyRes, subskrypcje, ksiazkiRes, kursyRes, wToku, projektyRes, zadaniaRes, ileProjektow] = await Promise.all([
+    const [kalendarz, nawykiRes, wersjeRes, szablonyRes, stronyRes, subskrypcje, ksiazkiRes, kursyRes, wToku, projektyRes, zadaniaRes, ileProjektow, przepisyRes, ilePrzepisow] = await Promise.all([
       loadCalendar(supabase, user.id, { from: dzis, to: dzis }, profil, dzis, { wszystkieTreningi: true }),
       supabase.from("habits").select("*").eq("user_id", user.id).order("created_at", { ascending: true }),
       supabase.from("habit_schedules").select("*").eq("user_id", user.id).order("valid_from", { ascending: true }),
@@ -115,9 +118,23 @@ export async function loadSearchContext(): Promise<ContextResult> {
         console.error("Ctrl K: nie udało się policzyć projektów", e);
         return 0;
       }),
+      supabase
+        .from("food_recipes")
+        .select("id, name, meal, time_min")
+        .eq("user_id", user.id)
+        .is("deleted_at", null)
+        .order("favorite", { ascending: false })
+        .order("name", { ascending: true })
+        .limit(PRZEPISY),
+      loadRecipeCount(supabase, user.id).catch((e) => {
+        console.error("Ctrl K: nie udało się policzyć przepisów", e);
+        return 0;
+      }),
     ]);
     // Błąd Projektów chowa tylko ich pozycje
     for (const w of [projektyRes, zadaniaRes]) if (w.error) console.error("Ctrl K: nie udało się wczytać Projektów", w.error);
+    // Tak samo błąd Odżywiania
+    if (przepisyRes.error) console.error("Ctrl K: nie udało się wczytać przepisów", przepisyRes.error);
     if ([nawykiRes, wersjeRes, szablonyRes, stronyRes].some((w) => w.error)) {
       return { ok: false, message: "Nie udało się wczytać kontekstu." };
     }
@@ -237,7 +254,15 @@ export async function loadSearchContext(): Promise<ContextResult> {
     ];
     if (projekty.length > 0) groups.push({ scope: "proj", title: "Projekty", items: projekty });
 
-    // ---------- Moduły: Pieniądze z najbliższym odnowieniem, Nauka, Projekty, potem strony użytkownika ----------
+    // ---------- Odżywianie: ulubione przepisy, potem reszta ----------
+    const przepisy = (przepisyRes.data ?? []).map((p) => ({
+      title: p.name,
+      meta: `${mealOf(p.meal as Meal).label} · ${p.time_min} min`,
+      href: `/odzywianie/przepisy?przepis=${p.id}`,
+    }));
+    if (przepisy.length > 0) groups.push({ scope: "food", title: "Odżywianie", items: przepisy });
+
+    // ---------- Moduły: Pieniądze z najbliższym odnowieniem, Nauka, Projekty, Odżywianie, potem strony użytkownika ----------
     const moduly: ContextGroup["items"] = [];
     if (subskrypcje !== undefined && !subskrypcje?.hidden) {
       const suma = subsTotals(subskrypcje?.subs ?? []);
@@ -265,6 +290,11 @@ export async function loadSearchContext(): Promise<ContextResult> {
       title: "Projekty",
       meta: ileProjektow > 0 ? plPlural(ileProjektow, "projekt", "projekty", "projektów") : "moduł",
       href: "/projekty",
+    });
+    moduly.push({
+      title: "Odżywianie",
+      meta: ilePrzepisow > 0 ? plPlural(ilePrzepisow, "przepis", "przepisy", "przepisów") : "moduł",
+      href: "/odzywianie",
     });
     // Strona systemowa odrzucana jeszcze raz po stronie serwera aplikacji (obrona w głąb); dawne strony Książek i Projektów mają własne moduły
     for (const s of (stronyRes.data ?? []).filter((s) => !s.is_system && s.template_key !== "passwords" && !MOVED_PAGES[s.template_key ?? ""])) {

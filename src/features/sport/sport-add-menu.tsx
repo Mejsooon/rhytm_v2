@@ -3,6 +3,7 @@
 // Menu „Dodaj trening” (CMSport .addm): zapis biegu, siłowni i innego sportu, szablony siłowni, „Zaplanuj trening”,
 // oraz „+” w dniu kalendarza (CMSport .mc2-a i .mc2-m)
 import { useState } from "react";
+import Link from "next/link";
 import { CalendarDays, ChevronDown, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import type { TemplateWithItems } from "./load-sport";
 import type { IsoDate, SportItem } from "./model";
 import { SportIcon } from "./sport-icon";
@@ -22,6 +24,7 @@ import { dataKrotko } from "./week-model";
 // .mit, .mlbl i .msep z makiety
 const POZYCJA = "gap-2.5 rounded-lg px-2 py-[7px] text-foreground focus:bg-[#f4f4f5]";
 const ETYKIETA = "px-2 pt-1.5 pb-1 text-[11px] leading-4 font-medium text-[#71717a]";
+const SZABLON = "h-[30px] cursor-pointer rounded-md border border-black/10 bg-white px-2.5 py-0 text-[13px] font-medium text-[#3f3f46] shadow-xs focus:bg-black/[.04]";
 const KRESKA = "-mx-1.5 my-1 bg-[#f0f0f2]";
 
 function Opis({ tytul, opis }: { tytul: string; opis: string }) {
@@ -72,23 +75,20 @@ export function SportAddMenu({
           <SportIcon kind="other" color="#2f5fd0" />
           <Opis tytul="Inny sport" opis="tenis, rower, joga, pole dance…" />
         </DropdownMenuItem>
-        {templates.length > 0 && (
-          <>
-            <DropdownMenuSeparator className={KRESKA} />
-            <DropdownMenuLabel className={ETYKIETA}>Z szablonu siłowni</DropdownMenuLabel>
-            <div className="flex flex-wrap gap-1.5 px-2 pb-1.5">
-              {templates.map((t) => (
-                <DropdownMenuItem
-                  key={t.id}
-                  onSelect={() => onTemplate(t.id)}
-                  className="h-[30px] cursor-pointer rounded-md border border-black/10 bg-white px-2.5 py-0 text-[13px] font-medium text-[#3f3f46] shadow-xs focus:bg-black/[.04]"
-                >
-                  {t.name}
-                </DropdownMenuItem>
-              ))}
-            </div>
-          </>
-        )}
+        <DropdownMenuSeparator className={KRESKA} />
+        <DropdownMenuLabel className={ETYKIETA}>Z szablonu siłowni</DropdownMenuLabel>
+        <div className="flex flex-wrap gap-1.5 px-2 pb-1.5">
+          {templates.map((t) => (
+            <DropdownMenuItem key={t.id} onSelect={() => onTemplate(t.id)} className={SZABLON}>
+              {t.name}
+            </DropdownMenuItem>
+          ))}
+          {templates.length === 0 && (
+            <DropdownMenuItem asChild className={cn(SZABLON, "border-dashed")}>
+              <Link href="/sport/szablony/nowy">+ Utwórz szablon</Link>
+            </DropdownMenuItem>
+          )}
+        </div>
         <DropdownMenuSeparator className={KRESKA} />
         <DropdownMenuItem className={POZYCJA} onSelect={onPlan}>
           <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-md bg-[#f4f4f5]">

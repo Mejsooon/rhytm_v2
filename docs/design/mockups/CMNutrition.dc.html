@@ -1104,6 +1104,20 @@ button.sx-roc:focus-visible{outline:0}
 .nd-wl{justify-content:center;padding:10px 16px 14px 40px}
 .nd-lgd i.n{height:2px;background:#18181b;border-radius:0}
 
+/* miary produktów */
+.dlg .seg.nr-us{display:inline-flex;width:auto;flex:none}.dlg .seg.nr-us button{display:block;flex:none;height:30px;min-height:0;width:auto;padding:0 10px;font-size:12.5px;text-align:center}
+.dlg .seg.nr-us button[aria-checked="true"]{background:#efefef;color:#18181b;font-weight:500}
+.nr-hint{font-family:var(--mono);font-size:11.5px;color:#71717a;white-space:nowrap}
+
+/* wczorajsze posiłki do potwierdzenia */
+.nd-y{margin-bottom:16px;border-color:#e8c9ae}
+.nd-yh{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 24px;background:#fffaf5;border-radius:12px 12px 0 0}
+.nd-yh>div{display:flex;flex-direction:column;gap:2px}.nd-yh b{font-weight:500;font-size:15px}.nd-yh a{color:inherit}
+.nd-y ul{list-style:none;margin:0;padding:0}
+.nd-y li{display:grid;grid-template-columns:96px minmax(0,1fr) auto auto;align-items:center;gap:16px;min-height:48px;padding:6px 24px;border-top:1px solid var(--bd)}
+.nd-y li>b{font-weight:500}.nd-y li>.num{font-family:var(--mono);font-size:12.5px;color:#52525b}
+.nd-ya{display:inline-flex;gap:6px}
+
 /* branding: nagłówki DM Sans 500 */
 :where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
 </style>
@@ -1155,6 +1169,12 @@ button.sx-roc:focus-visible{outline:0}
         <div><span class="sx-kk">:: 01 · Odżywianie · wt. 17.11 · utrzymanie</span><h1>Odżywianie<span> / dziś</span></h1><p class="sx-lead">{{lead}}</p></div>
         <nav class="seg" aria-label="Widok modułu"><a href="CMNutrition.dc.html" aria-pressed="true">Dziś</a><a href="CMNutritionPlan.dc.html" aria-pressed="false">Plan</a><a href="CMNutritionRecipes.dc.html" aria-pressed="false">Przepisy</a></nav>
       </div>
+
+      <!-- Wczoraj: posiłki bez odhaczenia -->
+      <sc-if value="{{yOn}}" hint-placeholder-val="{{false}}"><section class="sx-pn nd-y rise" aria-labelledby="y-t">
+        <div class="nd-yh"><div><b id="y-t">{{yT}}</b><span class="sm mut">poniedziałek, 16.11 · było coś innego? <a href="CMNutritionPlan.dc.html">Popraw w Planie</a></span></div><sc-if value="{{yMany}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" onClick="{{yAll}}">Wszystkie zjedzone</button></sc-if></div>
+        <ul><sc-for list="{{yR}}" as="y" hint-placeholder-count="2"><li><span class="sx-kk">{{y.m}}</span><b>{{y.t}}</b><span class="num">{{y.k}}</span><span class="nd-ya"><button type="button" class="btn s" aria-label="Zjedzone: {{y.t}}" onClick="{{y.ok}}">Zjedzone</button><button type="button" class="btn s g" aria-label="Pominięte: {{y.t}}" onClick="{{y.no}}">Pominięte</button></span></li></sc-for></ul>
+      </section></sc-if>
 
       <!-- Odczyt: 6 liczb z dymkami -->
       <section class="sx-pn sx-ro rise" style="animation-delay: 60ms" aria-label="Bilans kalorii dziś">
@@ -1210,7 +1230,7 @@ button.sx-roc:focus-visible{outline:0}
                   <span class="nd-lgd"><span><i class="d"></i>zjedzone {{eatT}}</span><span><i class="p"></i>plan {{planT}}</span><span><i class="{{bal.wC}}"></i>{{bal.wT}}</span></span></div>
                 <sc-for list="{{mk}}" as="m" hint-placeholder-count="3"><div class="nd-mk nd-mc" style="{{m.mcS}}"><span><i style="{{m.dot}}"></i>{{m.t}}</span><span class="sx-pg2 mk" role="img" aria-label="{{m.a}}"><i class="p" style="{{m.pS}}"></i><i class="d" style="{{m.dS}}"></i></span><b>{{m.v}} <small>/ {{m.g}} g · plan +{{m.pl}}</small></b></div></sc-for>
               </div>
-              <p class="sx-ft">trening: +1 g węgli na każde 4 kcal</p>
+              <p class="sx-ft">trening: +1 g węgli na każde 4 kcal · <a href="CMSettings.dc.html" style="color: inherit">zmień cele</a></p>
             </section>
 
             <!-- Tydzień: zjedzone (pełne) + plan (kreskowane), kreska zapotrzebowania na każdy dzień -->
@@ -1226,7 +1246,7 @@ button.sx-roc:focus-visible{outline:0}
                 </div></sc-for>
               </div>
               <div class="nd-lgd nd-wl"><span><i class="d"></i>zjedzone</span><span><i class="p"></i>plan</span><span><i class="n"></i>zapotrzebowanie</span></div>
-              <p class="sx-ft"><span class="num"><b>{{wkSum}}</b> / {{wkNeed}} kcal</span><a class="lnk" href="CMNutritionPlan.dc.html">Plan tygodnia →</a></p>
+              <p class="sx-ft"><span class="num"><b>{{wkSum}}</b> / {{wkNeed}}</span><a class="lnk" href="CMNutritionPlan.dc.html">Plan tygodnia →</a></p>
             </section>
           </div>
         </div>
@@ -1234,11 +1254,11 @@ button.sx-roc:focus-visible{outline:0}
         <aside class="sx-col">
           <!-- Trening dziś: kcal z Sportu dochodzą do zapotrzebowania -->
           <section class="sx-pn rise" style="animation-delay: 120ms" aria-labelledby="tr-t">
-            <div class="sx-ph"><span class="sx-kk" id="tr-t">:: 05 · <b>Trening dziś</b></span><span class="sx-kk">z planu</span></div>
+            <div class="sx-ph"><span class="sx-kk" id="tr-t">:: 05 · <b>Trening dziś</b></span><span class="sx-kk">{{trP}}</span></div>
             <div class="nd-tr">
-              <div class="nd-trh"><span class="nd-tl lg" style="background: #c2410c"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg></span><div><b>Bieg 10 km</b><small>dziś 18:00 · w planie</small></div><span class="nd-trv">+{{trT}}</span></div>
-              <p class="nd-trn"><b>Liczone z planu</b> — po zapisie w Sporcie z wyniku. Dokłada {{trT}} kcal do zapotrzebowania i +{{trC}} g do węglowodanów.</p>
-              <a class="lnk" href="CMSport.dc.html">Otwórz w Sporcie →</a>
+              <div class="nd-trh"><span class="nd-tl lg" style="background: {{trC2}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg></span><div><b>{{trT0}}</b><small>{{trS}}</small></div><span class="nd-trv">{{trV}}</span></div>
+              <p class="nd-trn"><b>{{trB}}.</b> {{trN}}</p>
+              <a class="lnk" href="{{trH}}">{{trL}}</a>
             </div>
           </section>
           <!-- Zakupy na dziś: składniki niezjedzonych pozycji z planu -->
@@ -1277,8 +1297,8 @@ button.sx-roc:focus-visible{outline:0}
         <div class="nd-amt">
           <sc-if value="{{D.isR}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Porcje</span><div class="nd-stp"><button type="button" class="btn" aria-label="Mniej o pół porcji" onClick="{{D.dn}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><input class="inp" inputmode="decimal" aria-label="Porcje" value="{{D.srv}}" aria-invalid="{{D.srvInv}}" onInput="{{D.onSrv}}" onChange="{{D.onSrv}}"><button type="button" class="btn" aria-label="Więcej o pół porcji" onClick="{{D.up}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button><em>{{D.srvT}}</em></div>
             <sc-if value="{{D.srvErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Porcje od 0,5 do 10, co 0,5.</span></sc-if></div></sc-if>
-          <sc-if value="{{D.isP}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Gramy</span><div class="nd-gq"><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="Gramy" value="{{D.g}}" aria-invalid="{{D.gInv}}" onInput="{{D.onG}}" onChange="{{D.onG}}"><i>g</i></span><sc-for list="{{D.gq}}" as="c" hint-placeholder-count="3"><button type="button" class="chipb" aria-pressed="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div>
-            <sc-if value="{{D.gErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">Wpisz od 1 do 2000 g.</span></sc-if></div></sc-if>
+          <sc-if value="{{D.isP}}" hint-placeholder-val="{{false}}"><div class="fld"><span class="lbl">Ilość</span><div class="nd-gq"><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="Ilość" value="{{D.g}}" aria-invalid="{{D.gInv}}" onInput="{{D.onG}}" onChange="{{D.onG}}"><i>{{D.gU}}</i></span><sc-if value="{{D.hasM}}" hint-placeholder-val="{{false}}"><span class="seg nr-us" role="radiogroup" aria-label="Jednostka"><sc-for list="{{D.us}}" as="u" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{u.on}}" aria-pressed="{{u.on}}" onClick="{{u.pick}}">{{u.t}}</button></sc-for></span><span class="nr-hint">{{D.gmT}}</span></sc-if><sc-for list="{{D.gq}}" as="c" hint-placeholder-count="3"><button type="button" class="chipb" aria-pressed="{{c.on}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div>
+            <sc-if value="{{D.gErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{D.gErrT}}</span></sc-if></div></sc-if>
           <div class="fld"><span class="lbl">Na</span><span class="sm" style="line-height: 36px">{{D.whereT}}</span></div>
         </div>
         <div class="nd-pv" aria-live="polite">
@@ -1296,7 +1316,7 @@ button.sx-roc:focus-visible{outline:0}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","add"],"default":""},"$preview":{"width":1440,"height":1800}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","add"],"default":""},"training":{"editor":"select","options":["plan","done","noTime","noKg"],"default":"plan"},"pending":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
   _cuRun() {
     if (typeof document === 'undefined') return;
@@ -1365,16 +1385,22 @@ class Component extends DCLogic {
     const icS = (k, col) => { const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='" + IC[k] + "'/></svg>"; const u = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")'; return 'background:' + col + ';-webkit-mask:' + u + ' center/contain no-repeat;mask:' + u + ' center/contain no-repeat'; };
     // kolory posiłków (płaskie kafle, bez gradientów)
     const MC = { 'Śniadanie': '#d99a1e', 'Obiad': '#e0662b', 'Przekąska': '#8b5cf6', 'Kolacja': '#0e8fb8' };
+    // odmiana miar: 1, 2–4, 5 i więcej, ułamek
+    const MF = { 'szt.': ['szt.', 'szt.', 'szt.', 'szt.'], puszka: ['puszka', 'puszki', 'puszek', 'puszki'], kromka: ['kromka', 'kromki', 'kromek', 'kromki'], 'ząbek': ['ząbek', 'ząbki', 'ząbków', 'ząbka'], 'łyżka': ['łyżka', 'łyżki', 'łyżek', 'łyżki'], 'łyżeczka': ['łyżeczka', 'łyżeczki', 'łyżeczek', 'łyżeczki'], szczypta: ['szczypta', 'szczypty', 'szczypt', 'szczypty'], szklanka: ['szklanka', 'szklanki', 'szklanek', 'szklanki'], opakowanie: ['opakowanie', 'opakowania', 'opakowań', 'opakowania'], plaster: ['plaster', 'plastry', 'plastrów', 'plastra'] };
+    const mT = (n, m) => { const v = Math.round(n * 100) / 100; return String(v).replace('.', ',') + ' ' + MF[m][v % 1 ? 3 : v === 1 ? 0 : v % 10 >= 2 && v % 10 <= 4 && (v % 100 < 12 || v % 100 > 14) ? 1 : 2]; };
+    // miary z bazy produktów: lista zakupów liczy w g/ml, a pokazuje też całe miary
+    const MI = { 'Banan': ['szt.', 120], 'Jajko': ['szt.', 60], 'Awokado': ['szt.', 125], 'Tuńczyk w sosie własnym': ['puszka', 120], 'Czosnek': ['ząbek', 3], 'Chleb żytni': ['kromka', 35], 'Ogórek': ['szt.', 200], 'Cynamon': ['szczypta', 1] };
+    const buyT = (n, q, u) => (MI[n] ? mT(Math.ceil(q / MI[n][1] - 1e-6), MI[n][0]) + ' · ' : '') + fmt(q) + ' ' + u;
     // ---------- dane: przepisy na porcję, produkty na 100 g ----------
     const R = [
-      { id: 'ow', t: 'Owsianka proteinowa z bananem', tag: 'Śniadanie', time: 10, kcal: 524, p: 38, f: 12, c: 66, n: 14, ic: 'soup', ing: [['Płatki owsiane', 70, 'g'], ['Mleko 2%', 250, 'ml'], ['Odżywka białkowa', 30, 'g'], ['Banan', 1, 'szt.'], ['Cynamon', 1, 'szczypta']] },
-      { id: 'skyr', t: 'Skyr z owocami i granolą', tag: 'Przekąska', time: 5, kcal: 310, p: 24, f: 6, c: 40, n: 11, ic: 'cherry', ing: [['Skyr naturalny', 200, 'g'], ['Borówki', 80, 'g'], ['Granola', 30, 'g'], ['Miód', 5, 'g']] },
-      { id: 'kur', t: 'Kurczak teriyaki z ryżem', tag: 'Obiad', time: 30, kcal: 630, p: 48, f: 14, c: 76, n: 9, ic: 'drum', ing: [['Pierś z kurczaka', 180, 'g'], ['Ryż jaśminowy', 80, 'g'], ['Sos teriyaki', 30, 'ml'], ['Brokuł', 150, 'g'], ['Sezam', 5, 'g']] },
-      { id: 'shk', t: 'Shake potreningowy', tag: 'Przekąska', time: 3, kcal: 353, p: 32, f: 6, c: 42, n: 8, ic: 'cup', ing: [['Mleko 2%', 300, 'ml'], ['Odżywka białkowa', 30, 'g'], ['Banan', 1, 'szt.'], ['Masło orzechowe', 10, 'g']] },
-      { id: 'jaj', t: 'Jajecznica na maśle z awokado', tag: 'Śniadanie', time: 10, kcal: 476, p: 26, f: 34, c: 14, n: 6, ic: 'egg', ing: [['Jajko', 3, 'szt.'], ['Masło', 10, 'g'], ['Awokado', 0.5, 'szt.'], ['Chleb żytni', 1, 'kromka'], ['Szczypiorek', 5, 'g']] },
-      { id: 'mak', t: 'Makaron z tuńczykiem i pomidorami', tag: 'Obiad', time: 20, kcal: 577, p: 39, f: 12, c: 74, n: 5, ic: 'pot', ing: [['Makaron pełnoziarnisty', 90, 'g'], ['Tuńczyk w sosie własnym', 1, 'puszka'], ['Pomidory krojone', 200, 'g'], ['Czosnek', 2, 'ząbki'], ['Oliwa', 10, 'ml']] },
-      { id: 'bow', t: 'Bowl z łososiem', tag: 'Kolacja', time: 25, kcal: 592, p: 36, f: 24, c: 58, n: 4, ic: 'fish', ing: [['Łosoś', 150, 'g'], ['Ryż do sushi', 70, 'g'], ['Edamame', 60, 'g'], ['Ogórek', 0.5, 'szt.'], ['Sos sojowy', 15, 'ml']] },
-      { id: 'sal', t: 'Sałatka z kurczakiem i fetą', tag: 'Kolacja', time: 15, kcal: 378, p: 34, f: 18, c: 18, n: 3, ic: 'salad', ing: [['Pierś z kurczaka', 120, 'g'], ['Mix sałat', 80, 'g'], ['Feta light', 40, 'g'], ['Pomidorki koktajlowe', 100, 'g'], ['Oliwa', 10, 'ml']] }
+      { id: 'ow', t: 'Owsianka proteinowa z bananem', tag: 'Śniadanie', time: 10, kcal: 524, p: 38, f: 12, c: 66, n: 14, ic: 'soup', ing: [['Płatki owsiane', 58, 'g'], ['Mleko 2%', 287, 'ml'], ['Odżywka białkowa', 27, 'g'], ['Banan', 60, 'g'], ['Cynamon', 1, 'g']] },
+      { id: 'skyr', t: 'Skyr z owocami i granolą', tag: 'Przekąska', time: 5, kcal: 310, p: 24, f: 5, c: 40, n: 11, ic: 'cherry', ing: [['Skyr naturalny', 187, 'g'], ['Borówki', 50, 'g'], ['Granola', 33, 'g'], ['Miód', 5, 'g']] },
+      { id: 'kur', t: 'Kurczak teriyaki z ryżem', tag: 'Obiad', time: 30, kcal: 630, p: 48, f: 14, c: 76, n: 9, ic: 'drum', ing: [['Pierś z kurczaka', 150, 'g'], ['Ryż jaśminowy', 79, 'g'], ['Sos teriyaki', 22, 'ml'], ['Brokuł', 179, 'g'], ['Sezam', 10, 'g'], ['Oliwa', 6, 'ml']] },
+      { id: 'shk', t: 'Shake potreningowy', tag: 'Przekąska', time: 3, kcal: 353, p: 33, f: 9, c: 38, n: 8, ic: 'cup', ing: [['Mleko 2%', 119, 'ml'], ['Odżywka białkowa', 35, 'g'], ['Banan', 120, 'g'], ['Masło orzechowe', 8, 'g']] },
+      { id: 'jaj', t: 'Jajecznica na maśle z awokado', tag: 'Śniadanie', time: 10, kcal: 476, p: 26, f: 32, c: 22, n: 6, ic: 'egg', ing: [['Jajko', 180, 'g'], ['Masło', 5, 'g'], ['Awokado', 62.5, 'g'], ['Chleb żytni', 35, 'g'], ['Szczypiorek', 5, 'g']] },
+      { id: 'mak', t: 'Makaron z tuńczykiem i pomidorami', tag: 'Obiad', time: 20, kcal: 577, p: 45, f: 12, c: 67, n: 5, ic: 'pot', ing: [['Makaron pełnoziarnisty', 90, 'g'], ['Tuńczyk w sosie własnym', 120, 'g'], ['Pomidory krojone', 190, 'g'], ['Czosnek', 6, 'g'], ['Oliwa', 9, 'ml']] },
+      { id: 'bow', t: 'Bowl z łososiem', tag: 'Kolacja', time: 25, kcal: 592, p: 35, f: 23, c: 57, n: 4, ic: 'fish', ing: [['Łosoś', 120, 'g'], ['Ryż do sushi', 60, 'g'], ['Edamame', 38, 'g'], ['Ogórek', 100, 'g'], ['Sos sojowy', 11, 'ml'], ['Sezam', 10, 'g']] },
+      { id: 'sal', t: 'Sałatka z kurczakiem i fetą', tag: 'Kolacja', time: 15, kcal: 378, p: 35, f: 19, c: 19, n: 3, ic: 'salad', ing: [['Pierś z kurczaka', 80, 'g'], ['Mix sałat', 150, 'g'], ['Feta light', 76, 'g'], ['Pomidorki koktajlowe', 115, 'g'], ['Oliwa', 11, 'ml'], ['Miód', 9, 'g']] }
     ];
     const PR = [
       { id: 'ban', t: 'Banan', kcal: 89, p: 1.1, f: 0.3, c: 22.8 }, { id: 'kur', t: 'Pierś z kurczaka', kcal: 110, p: 23, f: 1.5, c: 0 },
@@ -1387,18 +1413,24 @@ class Component extends DCLogic {
     const MEALS = [['br', 'Śniadanie', '08:00'], ['lu', 'Obiad', '13:30'], ['sn', 'Przekąska', '17:30'], ['di', 'Kolacja', '19:30']];
     const mealL = { br: 'śniadanie', lu: 'obiad', sn: 'przekąskę', di: 'kolację' }, mealD = { br: 'śniadania', lu: 'obiadu', sn: 'przekąski', di: 'kolacji' };
     // profil i trening (z Sportu; dziś bieg jeszcze w planie)
-    const BASE = 2400, G = { p: 160, f: 75, c: 260 };
-    const TR = { kcal: 640 };
+    const BASE = 2400, G = { p: 130, f: 70, c: 310 }; // cele z Ustawień: 72 kg, utrzymanie
+    // stany treningu: plan (z planu), done (z wyniku), noTime / noKg (brak danych: nic nie dokładamy)
+    const TS = { plan: [720, 'z planu', 'dziś 18:00 · w planie', 'Liczone z planu', 'Po zapisie w Sporcie weźmiemy wynik.', 'Otwórz w Sporcie →', 'CMSport.dc.html'], done: [720, 'zrobiony', 'dziś 18:00–18:58 · zrobiony', 'Liczone z wyniku', 'Sam wysiłek, bez kcal, które spalasz w spoczynku.', 'Otwórz w Sporcie →', 'CMSport.dc.html'],
+      noTime: [0, 'brak czasu', 'dziś · zrobiona', 'Uzupełnij czas treningu', 'Bez czasu nie policzymy kcal, więc nic nie dokładamy.', 'Uzupełnij w Sporcie →', 'CMSport.dc.html'], noKg: [0, 'brak wagi', 'dziś 18:00 · w planie', 'Podaj wagę', 'Bez wagi nie policzymy kcal, więc nic nie dokładamy.', 'Otwórz Ustawienia →', 'CMSettings.dc.html'] };
+    const T0 = TS[P.training] || TS.plan, TR = { kcal: T0[0] };
     const need = BASE + TR.kcal, Gc = G.c + Math.round(TR.kcal / 4);
     // ---------- talerz: pozycja = przepis (porcje) albo produkt (gramy) ----------
     const plate = st.plate || {
       br: [{ u: 1, k: 'r', id: 'ow', q: 1, e: true }],
       lu: [{ u: 2, k: 'r', id: 'kur', q: 1, e: false }],
-      sn: [{ u: 3, k: 'r', id: 'skyr', q: 1, e: false }, { u: 4, k: 'p', id: 'ban', q: 120, e: true }],
+      sn: [{ u: 3, k: 'r', id: 'skyr', q: 1, e: false }, { u: 4, k: 'p', id: 'ban', q: 120, m: 1, e: true }],
       di: []
     };
     const shopChk = st.shop || { 'Sezam|g': true, 'Miód|g': true };
-    const snap = { plate, shop: shopChk };
+    // wczorajsze posiłki bez odhaczenia (prop pending): zjedzone albo pominięte, do 7 dni wstecz w Planie
+    const YM = P.pending === true || P.pending === 'true' ? [['shk', 'Przekąska', 'Shake potreningowy', 353], ['bow', 'Kolacja', 'Bowl z łososiem', 592]] : [], yS = st.y || {}, yL = YM.filter((x) => !yS[x[0]]), yK = yL.reduce((a, x) => a + x[3], 0), yNo = YM.reduce((a, x) => a + (yS[x[0]] === 'no' ? x[3] : 0), 0);
+    const snap = { plate, shop: shopChk, y: yS };
+    const ySet = (ids, v, msg) => set({ y: Object.assign({}, yS, Object.fromEntries(ids.map((k) => [k, v]))), toast: msg, canUndo: true, last: snap });
     const val = (it) => { if (it.k === 'r') { const r = rById(it.id); return { t: r.t, kcal: r.kcal * it.q, p: r.p * it.q, f: r.f * it.q, c: r.c * it.q, ic: r.ic }; }
       const x = pById(it.id); return { t: x.t, kcal: Math.round(x.kcal * it.q / 100), p: x.p * it.q / 100, f: x.f * it.q / 100, c: x.c * it.q / 100, ic: 'apple' }; };
     const E = { kcal: 0, p: 0, f: 0, c: 0 }, PL = { kcal: 0, p: 0, f: 0, c: 0 };
@@ -1415,7 +1447,7 @@ class Component extends DCLogic {
     const slots = MEALS.map(([k, meal, tm]) => {
       const L = plate[k], sum = L.reduce((a, it) => a + val(it).kcal, 0), en = L.filter((it) => it.e).length;
       const items = L.map((it) => { const v = val(it);
-        return { t: v.t, q: it.k === 'r' ? srvT(it.q) : fmt(it.q) + ' g', kcal: fmt(v.kcal), p: mac(v.p), f: mac(v.f), c: mac(v.c),
+        return { t: v.t, q: it.k === 'r' ? srvT(it.q) : (it.m ? mT(it.m, MI[v.t][0]) + ' · ' : '') + fmt(it.q) + ' g', kcal: fmt(v.kcal), p: mac(v.p), f: mac(v.f), c: mac(v.c),
           tlS: 'background:' + (it.k === 'r' ? MC[rById(it.id).tag] : '#3f3f46'), icS: icS(v.ic, '#fff'), rc: it.e ? 'ea' : '',
           e: it.e ? 'true' : 'false', eL: (it.e ? 'Cofnij „zjedzone”: ' : 'Zjedz: ') + v.t,
           eat: () => set({ plate: Object.assign({}, plate, { [k]: L.map((x) => (x.u === it.u ? Object.assign({}, x, { e: !x.e }) : x)) }), toast: it.e ? 'Cofnięto „zjedzone”: ' + v.t : '„' + v.t + '” zjedzone · +' + fmt(v.kcal) + ' kcal', canUndo: true, last: snap }),
@@ -1440,12 +1472,12 @@ class Component extends DCLogic {
     const ro = [
       Object.assign({ k: 'Zjedzone', v: fmt(E.kcal), u: '/ ' + fmt(need) + ' kcal', bar: true, barC: 'sx-pg2', mcS: '', d: 'z planem ' + fmt(withPlan) + ' kcal', dC: 'sx-rod', sub: eatN + ' z ' + itemN + ' pozycji zjedzone',
         rows: [{ k: 'Zaplanowane, niezjedzone', v: fmt(PL.kcal) + ' kcal' }], note: 'Pełny pasek: zjedzone. Kreskowany: zaplanowane na dziś, jeszcze niezjedzone.' }, two(E.kcal, PL.kcal, need)),
-      { k: 'Zapotrzebowanie', v: fmt(need), u: 'kcal', bar: false, mcS: '', d: fmt(BASE) + ' + ' + fmt(TR.kcal) + ' z biegu', dC: 'sx-rod tr', sub: 'cel: utrzymanie', rows: [{ k: 'Podstawa', v: fmt(BASE) + ' kcal' }, { k: 'Trening (Sport)', v: '+' + fmt(TR.kcal) + ' kcal' }], note: 'Bieg jest jeszcze w planie, więc liczymy szacunek; po zapisie w Sporcie weźmiemy wynik.' },
+      { k: 'Zapotrzebowanie', v: fmt(need), u: 'kcal', bar: false, mcS: '', d: TR.kcal ? fmt(BASE) + ' + ' + fmt(TR.kcal) + ' z biegu' : 'bez treningu: ' + T0[1], dC: 'sx-rod tr', sub: 'cel: utrzymanie', rows: [{ k: 'Podstawa', v: fmt(BASE) + ' kcal' }, { k: 'Trening (Sport)', v: '+' + fmt(TR.kcal) + ' kcal' }], note: 'Podstawa jest bez treningów. Z treningu dochodzą tylko kcal ponad spoczynek, szacunek z wagi i wysiłku.' },
       { k: left >= 0 ? 'Zostało' : 'Ponad', v: fmt(Math.abs(left)), u: 'kcal', bar: false, mcS: '', d: left >= 0 ? 'bez planu: ' + fmt(need - E.kcal) + ' kcal' : 'ponad zapotrzebowanie', dC: left >= 0 ? 'sx-rod up' : 'sx-rod dn', sub: slots.filter((s) => s.empty).map((s) => s.meal.toLowerCase()).join(', ') ? slots.filter((s) => s.empty).map((s) => s.meal.toLowerCase()).join(', ') + ' wolna' : 'wszystkie posiłki zaplanowane',
         rows: [{ k: 'Zapotrzebowanie', v: fmt(need) + ' kcal' }, { k: 'Zjedzone', v: '−' + fmt(E.kcal) + ' kcal' }, { k: 'Zaplanowane', v: '−' + fmt(PL.kcal) + ' kcal' }], note: 'Tyle zmieści się jeszcze w wolnych posiłkach.' },
-      roMac('p', 'Białko', G.p, { rows: [{ k: 'Cel', v: '160 g · ok. 2 g na kg' }, { k: 'Brakuje po planie', v: fmt(pLeft) + ' g' }], note: 'Kolacja może to dobić.' }),
-      roMac('f', 'Tłuszcz', G.f, { rows: [{ k: 'Cel', v: '75 g' }], note: 'Pełny pasek: zjedzone, kreskowany: plan.' }),
-      roMac('c', 'Węgle', Gc, { sub: '+' + (Gc - G.c) + ' g za trening', rows: [{ k: 'Cel bazowy', v: '260 g' }, { k: 'Za bieg', v: '+' + (Gc - G.c) + ' g' }], note: 'Dodatkowe kcal z treningu idą w węglowodany (1 g na 4 kcal).' })
+      roMac('p', 'Białko', G.p, { rows: [{ k: 'Cel', v: G.p + ' g · 1,8 g na kg' }, { k: 'Brakuje po planie', v: fmt(pLeft) + ' g' }], note: 'Kolacja może to dobić.' }),
+      roMac('f', 'Tłuszcz', G.f, { rows: [{ k: 'Cel', v: G.f + ' g · 1 g na kg' }], note: 'Pełny pasek: zjedzone, kreskowany: plan.' }),
+      roMac('c', 'Węgle', Gc, { sub: '+' + (Gc - G.c) + ' g za trening', rows: [{ k: 'Cel bazowy', v: G.c + ' g' }, { k: 'Za bieg', v: '+' + (Gc - G.c) + ' g' }], note: 'Dodatkowe kcal z treningu idą w węglowodany (1 g na 4 kcal).' })
     ].map((r, i) => Object.assign(r, { id: 'ro-' + i }));
     // ---------- bilans ----------
     const scale = Math.max(need, withPlan);
@@ -1455,23 +1487,23 @@ class Component extends DCLogic {
     const mk = [['p', 'Białko', G.p], ['f', 'Tłuszcz', G.f], ['c', 'Węgle', Gc]].map(([m, t, g]) => Object.assign({ t, v: String(Math.round(E[m])), g: String(g), pl: String(Math.round(PL[m])), mcS: '--mc:' + mkCol[m], dot: 'background:' + mkCol[m],
       a: t + ': zjedzone ' + Math.round(E[m]) + ' g, w planie ' + Math.round(PL[m]) + ' g, cel ' + g + ' g' }, two(E[m], PL[m], g)));
     // ---------- tydzień (pn 16 – nd 22.11) ----------
-    const WK = [['pn', 16, 2690, 0, 380, 'Siłownia · Push'], ['wt', 17, null, null, 640, 'Bieg 10 km'], ['śr', 18, 0, 2150, 0, ''], ['czw', 19, 0, 2610, 520, 'Tenis'], ['pt', 20, 0, 2300, 380, 'Siłownia · Pull'], ['sob', 21, 0, 2880, 900, 'Długi bieg 14 km'], ['nd', 22, 0, 0, 0, '']];
-    const days = WK.map(([d, n, e, p, tr, trT]) => { const td = e === null; return { d, n, e: td ? E.kcal : e, p: td ? PL.kcal : p, need: BASE + tr, tr, trT, td }; });
+    const WK = [['pn', 16, 2690 - yK - yNo, 0, 360, 'Siłownia · Push'], ['wt', 17, null, null, 720, 'Bieg 10 km'], ['śr', 18, 0, 2150, 0, ''], ['czw', 19, 0, 2610, 570, 'Tenis'], ['pt', 20, 0, 2300, 290, 'Siłownia · Pull'], ['sob', 21, 0, 2880, 1010, 'Długi bieg 14 km'], ['nd', 22, 0, 0, 0, '']];
+    const days = WK.map(([d, n, e, p, tr0, trT]) => { const td = e === null, tr = td ? TR.kcal : tr0; return { d, n, e: td ? E.kcal : e, p: td ? PL.kcal : p, need: BASE + tr, tr, trT, td, pe: n === 16 ? yK : 0 }; });
     const MAX = Math.ceil(Math.max(...days.map((x) => Math.max(x.need, x.e + x.p))) / 1200) * 1200;
     const H = 168;
-    const week = days.map((x) => ({ c: 'nd-wc' + (x.td ? ' td' : ''), d: x.d + ' ' + x.n, v: x.e + x.p ? fmt(x.e + x.p) : '—',
-      dS: 'height:' + (x.e / MAX * H).toFixed(1) + 'px', pS: 'height:' + (x.p / MAX * H).toFixed(1) + 'px', nS: 'bottom:' + (x.need / MAX * H).toFixed(1) + 'px',
+    const week = days.map((x) => ({ c: 'nd-wc' + (x.td ? ' td' : ''), d: x.d + ' ' + x.n, v: x.e + x.p ? fmt(x.e + x.p) + (x.pe ? ' ?' : '') : '—',
+      dS: 'height:' + (x.e / MAX * H).toFixed(1) + 'px', pS: 'height:' + ((x.p + x.pe) / MAX * H).toFixed(1) + 'px', nS: 'bottom:' + (x.need / MAX * H).toFixed(1) + 'px',
       hasTr: x.tr > 0, tr: x.tr ? '+' + x.tr : 'bez', tC: x.tr ? 'nd-wt' : 'nd-wt no',
-      ttl: x.d + ' ' + x.n + '.11 · zjedzone ' + fmt(x.e) + ', plan ' + fmt(x.p) + ' z ' + fmt(x.need) + ' kcal' + (x.tr ? ' · ' + x.trT + ' +' + x.tr : '') }));
+      ttl: x.d + ' ' + x.n + '.11 · zjedzone ' + fmt(x.e) + ', plan ' + fmt(x.p) + ' z ' + fmt(x.need) + ' kcal' + (x.pe ? ', do potwierdzenia ' + fmt(x.pe) : '') + (x.tr ? ' · ' + x.trT + ' +' + x.tr : '') }));
     const grid = [1200, 2400, 3600].filter((v) => v <= MAX).map((v) => ({ t: (v / 1000).toFixed(1).replace('.', ',') + 'k', s: 'top:' + (H - v / MAX * H).toFixed(1) + 'px' }));
-    const wkSum = days.reduce((a, x) => a + x.e + x.p, 0), wkNeed = days.reduce((a, x) => a + x.need, 0);
+    const wkD = days.filter((x) => !x.pe), wkSum = wkD.reduce((a, x) => a + x.e + x.p, 0), wkNeed = wkD.reduce((a, x) => a + x.need, 0); // dzień do potwierdzenia nie zaniża sumy
     // ---------- zakupy: składniki niezjedzonych pozycji z planu ----------
     const shopMap = {};
     MEALS.forEach(([k]) => plate[k].forEach((it) => { if (it.e) return;
       const src = it.k === 'r' ? rById(it.id).ing.map(([n, q, u]) => [n, q * it.q, u, rById(it.id).t]) : [[pById(it.id).t, it.q, 'g', 'produkt']];
       src.forEach(([n, q, u, from]) => { const key = n + '|' + u; shopMap[key] = shopMap[key] || { n, u, q: 0, from: [] }; shopMap[key].q += q; if (shopMap[key].from.indexOf(from) < 0) shopMap[key].from.push(from); }); }));
     const shop = Object.keys(shopMap).map((key) => { const x = shopMap[key], p = !!shopChk[key];
-      return { t: x.n, q: d1(x.q) + ' ' + x.u, p: p ? 'true' : 'false', fr: 'z: ' + x.from.join(', '), frS: x.from.length > 1 ? '×' + x.from.length : '', tog: () => set({ shop: Object.assign({}, shopChk, { [key]: !p }) }) }; });
+      return { t: x.n, q: buyT(x.n, x.q, x.u), p: p ? 'true' : 'false', fr: 'z: ' + x.from.join(', '), frS: x.from.length > 1 ? '×' + x.from.length : '', tog: () => set({ shop: Object.assign({}, shopChk, { [key]: !p }) }) }; });
     // ---------- najczęściej ----------
     const top = R.slice().sort((a, b) => b.n - a.n).slice(0, 3).map((r) => ({ t: r.t, m: r.tag + ' · ' + fmt(r.kcal) + ' kcal · ' + r.n + '×', tlS: 'background:' + MC[r.tag], icS: icS(r.ic, '#fff'),
       mOn: menu === 'top' + r.id, mE: menu === 'top' + r.id ? 'true' : 'false', menu: () => set({ menu: menu === 'top' + r.id ? null : 'top' + r.id }),
@@ -1482,7 +1514,7 @@ class Component extends DCLogic {
     if (fx) {
       const up = (o) => set({ f: Object.assign({}, fx, o) });
       const isR = fx.tab === 'r', q = (fx.q || '').trim().toLowerCase();
-      const srv = nv(fx.srv), g = nv(fx.g);
+      const srv = nv(fx.srv), mi = !isR && fx.sel ? MI[pById(fx.sel).t] : null, inM = !!(mi && fx.gm), gq = nv(fx.g), g = inM ? gq * mi[1] : gq;
       const srvOk = !isNaN(srv) && srv >= 0.5 && srv <= 10 && Math.abs(srv * 2 - Math.round(srv * 2)) < 1e-9;
       const gOk = !isNaN(g) && g >= 1 && g <= 2000;
       const list = isR ? R.filter((r) => !q || r.t.toLowerCase().includes(q) || r.ing.some((i) => i[0].toLowerCase().includes(q))) : PR.filter((x) => !q || x.t.toLowerCase().includes(q));
@@ -1495,7 +1527,7 @@ class Component extends DCLogic {
         meals: MEALS.map(([k, t, tm]) => ({ t, tm, on: fx.meal === k ? 'true' : 'false', pick: () => up({ meal: k }) })),
         tabs: [['r', 'Przepis', R.length], ['p', 'Produkt', PR.length]].map(([k, t, n]) => ({ t, n: String(n), on: fx.tab === k ? 'true' : 'false', pick: () => up({ tab: k, sel: null, q: '', tried: false }) })),
         ph: isR ? 'Szukaj przepisu lub składnika' : 'Szukaj produktu', listL: isR ? 'Przepisy' : 'Produkty', q: fx.q || '', onQ: (e) => up({ q: e.target.value }),
-        opts: list.map((x) => ({ t: x.t, on: fx.sel === x.id ? 'true' : 'false', pick: () => up({ sel: x.id }),
+        opts: list.map((x) => ({ t: x.t, on: fx.sel === x.id ? 'true' : 'false', pick: () => up(!isR && fx.sel !== x.id ? (MI[x.t] ? { sel: x.id, g: '1', gm: true } : { sel: x.id, g: inM ? '100' : fx.g, gm: false }) : { sel: x.id }),
           m: isR ? fmt(x.kcal) + ' kcal · B ' + x.p + ' · T ' + x.f + ' · W ' + x.c + ' / porcja' : fmt(x.kcal) + ' kcal · B ' + d1(x.p) + ' · T ' + d1(x.f) + ' · W ' + d1(x.c) + ' / 100 g',
           tlS: 'background:' + (isR ? MC[x.tag] : '#3f3f46'), icS: icS(isR ? x.ic : 'apple', '#fff') })),
         noHit: !list.length, selErr: !!fx.tried && !sel, selErrT: isR ? 'Wybierz przepis z listy.' : 'Wybierz produkt z listy.',
@@ -1503,7 +1535,9 @@ class Component extends DCLogic {
         srv: fx.srv, onSrv: (e) => up({ srv: e.target.value }), srvInv: srvOk ? 'false' : 'true', srvErr: !srvOk, srvT: srvOk ? srvT(srv).replace(/^[\d,]+ /, '') : 'porcji',
         dn: () => step(-0.5), up: () => step(0.5),
         g: fx.g, onG: (e) => up({ g: e.target.value }), gInv: gOk ? 'false' : 'true', gErr: !gOk,
-        gq: [50, 100, 150, 200].map((v) => ({ t: v + ' g', on: g === v ? 'true' : 'false', pick: () => up({ g: String(v) }) })),
+        gU: inM ? '' : 'g', hasM: !!mi, gmT: inM ? (gOk ? '= ' + d1(g) + ' g' : '') : mi ? '1 ' + mi[0] + ' = ' + mi[1] + ' g' : '', gErrT: inM ? 'Wpisz ilość większą od zera, do 2000 g po przeliczeniu.' : 'Wpisz od 1 do 2000 g.',
+        us: mi ? [[false, 'g'], [true, mi[0]]].map(([m, t]) => ({ t, on: inM === m ? 'true' : 'false', pick: () => inM === m ? null : up({ gm: m, g: isNaN(gq) || !gq ? (m ? '1' : '100') : String(Math.round((m ? gq / mi[1] : gq * mi[1]) * 100) / 100).replace('.', ',') }) })) : [],
+        gq: (inM ? [0.5, 1, 2, 3] : [50, 100, 150, 200]).map((v) => ({ t: inM ? mT(v, mi[0]) : v + ' g', on: gq === v ? 'true' : 'false', pick: () => up({ g: d1(v) }) })),
         whereT: MEALS.find((m) => m[0] === fx.meal)[1].toLowerCase() + ', ' + MEALS.find((m) => m[0] === fx.meal)[2],
         kcal: pv ? fmt(pv.kcal) : '—', p: pv ? mac(pv.p) : '—', f: pv ? mac(pv.f) : '—', c: pv ? mac(pv.c) : '—',
         afterT: !pv ? (sel ? 'Popraw ilość, żeby policzyć.' : 'Wybierz pozycję, żeby zobaczyć makro.') : after >= 0 ? 'Po dodaniu zostanie ' + fmt(after) + ' kcal z ' + fmt(need) + '.' : 'Przekroczysz zapotrzebowanie o ' + fmt(-after) + ' kcal.',
@@ -1511,21 +1545,23 @@ class Component extends DCLogic {
         saveT: 'Dodaj na ' + mealL[fx.meal],
         save: () => { if (!sel || !amtOk) return up({ tried: true });
           if (isR) return addRecipe(fx.meal, sel, srv);
-          putIn(fx.meal, { k: 'p', id: sel.id, q: g }, sel.t + ' ' + fmt(g) + ' g na ' + mealL[fx.meal] + ' · zostanie ' + fmt(after) + ' kcal'); }
+          putIn(fx.meal, { k: 'p', id: sel.id, q: g, m: inM ? gq : undefined }, sel.t + ' ' + (inM ? mT(gq, mi[0]) : fmt(g) + ' g') + ' na ' + mealL[fx.meal] + ' · zostanie ' + fmt(after) + ' kcal'); }
       };
     }
     const firstFree = (MEALS.find(([k]) => !plate[k].length) || ['sn'])[0];
     return {
       animC: anim ? '' : 'noanim',
-      lead: fmt(E.kcal) + ' z ' + fmt(need) + ' kcal · ' + (left >= 0 ? 'zostało ' + fmt(left) : 'ponad o ' + fmt(-left)) + ' · bieg o 18:00 dokłada ' + fmt(TR.kcal) + ' kcal',
+      lead: fmt(E.kcal) + ' z ' + fmt(need) + ' kcal · ' + (left >= 0 ? 'zostało ' + fmt(left) : 'ponad o ' + fmt(-left)) + (TR.kcal ? ' · bieg o 18:00 dokłada ' + fmt(TR.kcal) + ' kcal' : ''),
       ro, slots, itemN: String(itemN), eatN: String(eatN), planN: String(itemN - eatN),
-      withPlan: fmt(withPlan), needT: fmt(need), baseT: fmt(BASE), trT: fmt(TR.kcal), trC: String(Gc - G.c), eatT: fmt(E.kcal), planT: fmt(PL.kcal),
+      withPlan: fmt(withPlan), needT: fmt(need), baseT: fmt(BASE), trT: fmt(TR.kcal), trP: T0[1], trC2: P.training === 'noTime' ? '#475569' : '#c2410c', trT0: P.training === 'noTime' ? 'Siłownia · Push' : 'Bieg 10 km', trS: T0[2], trB: T0[3], trN: T0[4] + (TR.kcal ? ' Dokłada ' + fmt(TR.kcal) + ' kcal i ' + (Gc - G.c) + ' g węglowodanów.' : ''), trL: T0[5], trH: T0[6], trV: TR.kcal ? '+' + fmt(TR.kcal) : '—', trC: String(Gc - G.c), eatT: fmt(E.kcal), planT: fmt(PL.kcal),
       balPct: Math.round(withPlan / need * 100) + '% z planem', bal, mk,
       needA: 'Zapotrzebowanie ' + need + ' kcal: podstawa ' + BASE + ' i trening ' + TR.kcal,
       foodA: 'Zjedzone ' + Math.round(E.kcal) + ' kcal, plan ' + Math.round(PL.kcal) + ' kcal, ' + (left >= 0 ? 'wolne ' + Math.round(left) : 'ponad ' + Math.round(-left)) + ' kcal',
-      week, grid, wkPct: Math.round(wkSum / wkNeed * 100) + '% potrzeby', wkSum: fmt(wkSum), wkNeed: fmt(wkNeed),
+      week, grid, wkPct: Math.round(wkSum / wkNeed * 100) + '% potrzeby', wkSum: fmt(wkSum), wkNeed: fmt(wkNeed) + (wkD.length < 7 ? ' kcal z 6 dni' : ' kcal'),
+      yOn: yL.length > 0, yT: yL.length === 1 ? 'Wczoraj 1 posiłek czeka na potwierdzenie' : 'Wczoraj ' + yL.length + ' posiłki czekają na potwierdzenie', yMany: yL.length > 1, yAll: () => ySet(yL.map((x) => x[0]), 'ok', 'Wczoraj: wszystkie zjedzone · +' + fmt(yK) + ' kcal'),
+      yR: yL.map(([k, m, n, kc]) => ({ m, t: n, k: fmt(kc) + ' kcal', ok: () => ySet([k], 'ok', '„' + n + '” zjedzone wczoraj · +' + fmt(kc) + ' kcal'), no: () => ySet([k], 'no', '„' + n + '” pominięte wczoraj') })),
       wkA: 'Tydzień 16–22.11: ' + days.map((x) => x.d + ' ' + Math.round(x.e + x.p) + ' z ' + x.need).join(', '),
-      shop, hasShop: shop.length > 0, noShop: !shop.length, shopLeft: shop.length ? shop.filter((x) => x.p !== 'true').length + ' z ' + shop.length + ' do kupienia' : 'gotowe',
+      shop, hasShop: shop.length > 0, noShop: !shop.length, shopLeft: shop.length ? shop.filter((x) => x.p !== 'true').length + ' do kupienia' : 'gotowe',
       top,
       dOn: !!fx, D,
       openAdd: () => set({ f: { meal: firstFree, tab: 'r', q: '', sel: null, srv: '1', g: '100', tried: false }, menu: null }),
@@ -1533,7 +1569,7 @@ class Component extends DCLogic {
       popOn: !!menu, closePop: () => set({ menu: null }),
       escKey: (e) => { if (e && e.key === 'Escape') set({ menu: null, f: null }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
-      undo: () => { const l = st.last || {}; set({ plate: l.plate, shop: l.shop, toast: 'Cofnięto', canUndo: false, last: null }); }
+      undo: () => { const l = st.last || {}; set({ plate: l.plate, shop: l.shop, y: l.y, toast: 'Cofnięto', canUndo: false, last: null }); }
     };
   }
 }

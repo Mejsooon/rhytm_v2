@@ -3,7 +3,7 @@
 // Wpis treningu siłowego po fakcie (CMGymLog): szablon, data, start i czas trwania, serie zapisywane na bieżąco,
 // „Zapisz trening” z trudnością i notatką. Zakończony trening („Edytuj” z podsumowania) ma „Gotowe” zamiast „Anuluj”.
 // Stan serii trzyma use-gym-store, okna są w gym-dialogs.
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Plus } from "lucide-react";
@@ -15,10 +15,13 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { showLimit } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
-import { saveExercise, saveSessionAsTemplate, type ExerciseInput } from "./actions";
+import { saveSessionAsTemplate } from "./actions";
+import { ExerciseDialog } from "./exercise-dialog";
 import { cancelGymLog, saveGymLog, switchDraftTemplate, type GymSaveResult } from "./gym-actions";
-import { exerciseCatalog, ExerciseFormDialog, ExerciseIcon, ExercisePickDialog, FinishDialog } from "./gym-dialogs";
+import { ExerciseIcon, ExercisePickDialog, FinishDialog } from "./gym-dialogs";
 import { ExerciseCard } from "./gym-exercise-card";
+import { gymMet, metKcal } from "./kcal";
+import { exerciseCatalog, type CatalogItem } from "./library";
 import type { WorkoutData } from "./load-sport";
 import {
   BLAD_PRZYSZLOSCI,
@@ -141,7 +144,16 @@ export function GymLog({
   // Poprzednia zmiana szablonu padła w połowie: można wybrać ten sam jeszcze raz
   const [przerwana, setPrzerwana] = useState(false);
   const [zaznaczone, setZaznaczone] = useState<string[]>([]);
-  const [formularz, setFormularz] = useState<ExerciseInput | null>(null);
+  // Okno ćwiczenia: edycja (`item`) albo nowe z nazwą i partią z okna wyboru
+  const [formularz, setFormularz] = useState<{ item: CatalogItem } | { item: null; name: string; group: string } | null>(null);
+  // Opuszczony ekran zostaje w <Activity> ze stanem, więc okna zamykamy sami
+  useLayoutEffect(
+    () => () => {
+      setOkno(null);
+      setFormularz(null);
+    },
+    [],
+  );
   const [blad, setBlad] = useState("");
   const [czeka, setCzeka] = useState(false);
   const { pending, zapisz: wyslij } = useSave();
@@ -183,6 +195,11 @@ export function GymLog({
   const slupki = [...poprzednie, { id: session.id, dzien: ten, kg: objetosc }];
   const maks = Math.max(1, ...slupki.map((s) => s.kg)) * 1.1;
 
+  // Zrobiony trening trzyma zapisane kcal, dopóki nie zmieni się czas albo trudność (tak samo liczy zapis)
+  const kcal =
+    session.completed && session.kcal !== null && session.end_local !== null && minuty === minutySesji && trudnosc === session.difficulty
+      ? session.kcal
+      : metKcal(gymMet(trudnosc), minuty === null ? null : minuty * 60, profile.weightKg);
   const czasNapis = minuty === null ? "—" : gmm(minuty);
   const startNapis = startMin === null ? "—" : hhmm(startMin);
   const odczyt: Readout[] = [
@@ -292,21 +309,19 @@ export function GymLog({
     else void zmienSzablon(templateId);
   }
 
-  async function zapiszCwiczenie(input: ExerciseInput) {
-    // Zmiana rodzaju czyści serie w bazie, więc spóźniony zapis nie może przyjść po niej
-    if (input.id && !(await sklep.flush())) {
-      toast.error(NIEZAPISANE);
-      return false;
-    }
-    const w = await saveExercise(input, session.id).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
-    if (!w.ok) {
-      toast.error(w.message);
-      return false;
-    }
+  function poZapisieCwiczenia(zapisane: CatalogItem, przed: CatalogItem | null) {
     setFormularz(null);
-    // Nowe ćwiczenie od razu zaznaczone w oknie wyboru
-    if (!input.id) setZaznaczone((z) => [...z, input.name]);
-    return true;
+    if (przed) {
+      // Notatka z okna zastępuje tekst zmieniony wcześniej w polu pod nazwą
+      if (przed.id) sklep.setNote(przed.id, zapisane.note);
+      toast(`Zapisano „${zapisane.name}”`);
+      return;
+    }
+    // Nowe ćwiczenie idzie do treningu razem z tym, co było zaznaczone na liście
+    const nazwy = [...zaznaczone, zapisane.name];
+    zamknijWybor();
+    for (const n of nazwy) void sklep.addExercise(n);
+    toast(`Dodano „${zapisane.name}” do treningu i do Ćwiczeń`);
   }
 
   function zamknijWybor() {
@@ -441,8 +456,8 @@ export function GymLog({
                 meta={metaCwiczenia(e.name)}
                 record={rekordy.some((r) => r.id === e.id)}
                 onEdit={() => {
-                  const wiersz = data.exercises.find((x) => x.id === e.id);
-                  setFormularz({ id: e.id, name: e.name, kind: e.kind, group: wiersz?.muscle_group ?? "", equipment: wiersz?.equipment ?? "" });
+                  const item = katalog.find((k) => k.id === e.id);
+                  if (item) setFormularz({ item: { ...item, note: sklep.noteOf(e.id) } });
                 }}
                 className={WEJSCIE}
               />
@@ -561,7 +576,7 @@ export function GymLog({
 
       {okno === "dodaj" && (
         <ExercisePickDialog
-          exercises={data.exercises}
+          catalog={katalog}
           inWorkout={exercises.map((e) => e.name)}
           selected={zaznaczone}
           onSelect={setZaznaczone}
@@ -570,16 +585,23 @@ export function GymLog({
             zamknijWybor();
             for (const n of nazwy) void sklep.addExercise(n);
           }}
-          onNew={(name, group) => setFormularz({ name, kind: "wr", group: group.toLowerCase(), equipment: "Brak / inne" })}
+          onNew={(name, group) => setFormularz({ item: null, name, group })}
         />
       )}
       {formularz && (
-        <ExerciseFormDialog
-          initial={formularz}
-          takenNames={data.exercises.map((e) => e.name)}
-          kindWarning={serie.some((s) => s.exercise_id === formularz.id && [s.weight_kg, s.reps, s.duration_s, s.distance_km].some((v) => v !== null))}
-          onCancel={() => setFormularz(null)}
-          onSave={zapiszCwiczenie}
+        <ExerciseDialog
+          {...formularz}
+          used={[...serie, ...data.history.flatMap((h) => h.sets)].some((s) => s.exercise_id === formularz.item?.id && s.done)}
+          catalog={katalog}
+          saveLabel="Dodaj do treningu"
+          // Zmiana pomiaru czyści niedokończone serie w bazie, więc spóźniony zapis nie może przyjść po niej
+          flush={async () => {
+            if (!formularz.item || (await sklep.flush())) return true;
+            toast.error(NIEZAPISANE);
+            return false;
+          }}
+          onSaved={poZapisieCwiczenia}
+          onClose={() => setFormularz(null)}
         />
       )}
       {okno === "zapisz" && (
@@ -590,6 +612,7 @@ export function GymLog({
             ["Serie", `${sklep.doneCount}/${sklep.totalCount}`],
             ["Ćwiczenia", String(exercises.filter((e) => e.sets.some((s) => s.done)).length)],
             ["Czas", `${czasNapis} h`],
+            ["Kcal", minuty === null ? "podaj czas" : kcal === null ? "—" : `≈ ${kcal}`],
           ]}
           records={rekordy.map((r) => r.tekst)}
           empty={puste}

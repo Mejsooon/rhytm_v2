@@ -69,7 +69,7 @@ describe("saveActivity", () => {
       expect.objectContaining({ type: "other", title: "Tenis", completed: true, note: null }),
     );
     expect(tables.activities.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ session_id: "s1", kind: "Tenis", kcal: 657, distance_km: null }),
+      expect.objectContaining({ session_id: "s1", kind: "Tenis", kcal: 570, distance_km: null }),
       { onConflict: "session_id" },
     );
     expect(tables.activity_kinds.insert).not.toHaveBeenCalled();
@@ -93,6 +93,16 @@ describe("saveActivity", () => {
     expect(zmiany).not.toHaveProperty("skipped_at");
     await saveActivity({ ...plan, date: "2026-11-18" });
     expect(tables.sport_sessions.update).toHaveBeenLastCalledWith(expect.objectContaining({ skipped_at: null, skip_reason: null }));
+  });
+
+  it("edycja zrobionego: ten sam sport i czas zostawia dawne kcal, inny czas liczy od nowa", async () => {
+    tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: { start_local: "2026-11-17T16:00:00", end_local: "2026-11-17T17:15:00", completed: true } });
+    tables.activities = fakeTable({ single: { kind: "Tenis", distance_km: null, duration_s: 4500, kcal: 640 } });
+    const edycja = { ...wejscie, id: "a1000000-0000-4000-8000-000000000001", note: "korty" };
+    await saveActivity(edycja);
+    expect(tables.activities.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ kcal: 640 }), expect.anything());
+    await saveActivity({ ...edycja, durationS: 3600 });
+    expect(tables.activities.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ kcal: 450 }), expect.anything());
   });
 
   it("edycja: gdy zapis danych padnie, sesja wraca do stanu sprzed edycji", async () => {

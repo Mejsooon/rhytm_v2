@@ -47,7 +47,7 @@ describe("ActivityDialog", () => {
     await klik("Zapisz trening");
     expect(screen.getByRole("alert")).toHaveTextContent("Podaj czas trwania.");
     await userEvent.type(screen.getByRole("textbox", { name: "Czas trwania" }), "1:15");
-    expect(screen.getByTestId("kcal")).toHaveTextContent("≈ 657");
+    expect(screen.getByTestId("kcal")).toHaveTextContent("≈ 570");
     await klik("Zapisz trening");
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(m.saveActivity).toHaveBeenCalledWith(expect.objectContaining({ kind: "Tenis", done: true, durationS: 4500, distanceKm: null, color: "#2f5fd0" }));

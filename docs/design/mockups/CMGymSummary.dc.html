@@ -889,7 +889,7 @@ class Component extends DCLogic {
     const mx = 1600;
     return {
       animC: anim ? '' : 'noanim',
-      stats: [['Czas', '1 h 02', ' min', '', '16:00–17:02'], ['Objętość', '4 322,5', ' kg', '', 'poprzedni Push: 4 040 kg', 'up', '+7% więcej niż poprzedni Push', 'Poprzedni Push: 4 040 kg, ten trening: 4 322,5 kg.'], ['Serie', '13', '', '', '1 rozgrzewkowa, 1 drop set'], ['Trudność', '8', ' / 10', '', 'ciężko, ale czysto technicznie']].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], sub: s[4], tri: s[5] || null, triH: s[6] || '', triD: s[7] || '', triC: 'cmp-tri' + (s[5] === 'dn' ? ' dn' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
+      stats: [['Czas', '1 h 02', ' min', '', '16:00–17:02'], ['Objętość', '4 322,5', ' kg', '', 'poprzedni Push: 4 040 kg', 'up', '+7% więcej niż poprzedni Push', 'Poprzedni Push: 4 040 kg, ten trening: 4 322,5 kg.'], ['Serie', '13', '', '', '1 rozgrzewkowa, 1 drop set'], ['Trudność', '8', ' / 10', '', 'ciężko, ale czysto technicznie'], ['Kcal', '≈ 370', '', '', 'ponad spoczynek']].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], sub: s[4], tri: s[5] || null, triH: s[6] || '', triD: s[7] || '', triC: 'cmp-tri' + (s[5] === 'dn' ? ' dn' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
       ex: EX.map((e, i) => ({ n: e[0], ini: e[1], icS: 'background:' + e[2][0] + ';color:' + e[2][1], plan: e[3], pr: e[4],
         sets: e[5].map((s) => ({ l: s[0], t: s[1], c: s[2] })), vol: e[6] ? String(e[6]).replace('.', ',') + ' kg' : 'masa ciała',
         open: !!open[i], exp: open[i] ? 'true' : 'false', tog: () => set({ open: Object.assign({}, open, { [i]: !open[i] }) }), detail: e[8] })),

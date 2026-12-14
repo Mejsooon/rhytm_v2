@@ -14,15 +14,14 @@ import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
-import { EXERCISE_LIBRARY } from "./library";
+import { runKcal } from "./kcal";
 import { loadSportAll } from "./load-sport";
 import {
   formatDuration,
-  kindOf,
   BLAD_PRZYSZLOSCI,
   DOMYSLNA_PRZERWA_S,
   RUN_KIND_LABEL,
-  runKcal,
+  seriesTarget,
   sessionBefore,
   templateOccurrences,
   type Feeling,
@@ -35,7 +34,6 @@ import {
 } from "./model";
 import { runRecords } from "./overview-model";
 import {
-  exerciseInputSchema,
   exerciseMetaSchema,
   exerciseNameSchema,
   gymPlanSchema,
@@ -47,7 +45,7 @@ import {
   templateInputSchema,
   templateNameSchema,
 } from "./schemas";
-import { serieDoPlanu, serieZSzablonu, sesjeZWpisanymi } from "./template-sets";
+import { exerciseIdsByName, serieDoPlanu, serieZSzablonu, sesjeZWpisanymi } from "./template-sets";
 import { limitResult } from "@/features/plan/limits";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -57,8 +55,6 @@ const BRAK_CWICZENIA = "Nie znaleziono ćwiczenia.";
 const BRAK_SERII = "Nie znaleziono serii.";
 const BLAD_PRZYWROCENIA_POZYCJI =
   "Nie udało się zapisać ćwiczeń szablonu ani przywrócić poprzednich. Dodaj je ponownie.";
-const ZAJETA_NAZWA = "Masz już ćwiczenie o tej nazwie.";
-const DOMYSLNE_POWTORZENIA = "8–10";
 
 export type RunInput = {
   id?: string;
@@ -88,14 +84,6 @@ export type SetPatch = {
   set_type?: "N" | "W" | "D" | "F";
   duration_s?: number | null;
   distance_km?: number | null;
-};
-
-export type ExerciseInput = {
-  id?: string;
-  name: string;
-  kind: "wr" | "bw" | "wbw" | "dur" | "dist";
-  group: string;
-  equipment: string;
 };
 
 export type TemplateInput = {
@@ -129,60 +117,6 @@ async function profileFor(
     timezone: safeTimezone(data?.timezone),
     weightKg: data?.weight_kg ?? null,
   };
-}
-
-// Id ćwiczeń użytkownika po nazwie bez wielkości liter (klucz: lower(nazwa)).
-// Brakujące są tworzone (grupa mięśni i flaga masy ciała z biblioteki); null przy błędzie.
-async function exerciseIdsByName(
-  supabase: SupabaseClient<Database>,
-  userId: string,
-  names: string[],
-): Promise<Map<string, string> | null> {
-  const { data, error } = await supabase
-    .from("exercises")
-    .select("id, name")
-    .eq("user_id", userId);
-  if (error) return null;
-  const wynik = new Map<string, string>();
-  for (const e of data ?? []) wynik.set(e.name.toLowerCase(), e.id);
-
-  for (const nazwa of names) {
-    const klucz = nazwa.toLowerCase();
-    if (wynik.has(klucz)) continue;
-    const zBiblioteki = EXERCISE_LIBRARY.find(
-      (l) => l.name.toLowerCase() === klucz,
-    );
-    const { data: nowe, error: bladWstawienia } = await supabase
-      .from("exercises")
-      .insert({
-        user_id: userId,
-        name: nazwa,
-        muscle_group: zBiblioteki?.group ?? null,
-        bodyweight: zBiblioteki?.bodyweight ?? false,
-        kind: zBiblioteki?.kind ?? null,
-        equipment: zBiblioteki?.equipment ?? null,
-      })
-      .select("id")
-      .single();
-    if (nowe) {
-      wynik.set(klucz, nowe.id);
-      continue;
-    }
-    // Równoległy zapis utworzył już to ćwiczenie (unikalne lower(name)) — czytamy je,
-    // porównując nazwy w JS (bez wzorca ilike, w którym % _ * byłyby symbolami wieloznacznymi)
-    if (bladWstawienia?.code !== "23505") return null;
-    const { data: ponownie, error: bladPonownie } = await supabase
-      .from("exercises")
-      .select("id, name")
-      .eq("user_id", userId);
-    if (bladPonownie) return null;
-    const istniejace = (ponownie ?? []).find(
-      (e) => e.name.toLowerCase() === klucz,
-    );
-    if (!istniejace) return null;
-    wynik.set(klucz, istniejace.id);
-  }
-  return wynik;
 }
 
 // Widoki, na które wpływa zmiana sesji (kalendarz główny pokazuje podgląd treningów)
@@ -287,11 +221,8 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
     difficulty: dane.difficulty,
     feeling: dane.feeling,
     weight_kg_snapshot: waga,
-    // Dystans jest wymagany przy czasie (walidacja), więc tu oba są liczbami
-    kcal:
-      dane.durationS !== null && dane.distanceKm !== null
-        ? runKcal(dane.distanceKm, dane.durationS, waga)
-        : null,
+    // Plan nie ma wyniku, więc i kcal
+    kcal: wykonany ? runKcal(dane.distanceKm, waga) : null,
   };
 
   if (dane.id) {
@@ -850,76 +781,6 @@ export async function copyWorkout(id: string, date?: string): Promise<ActionResu
   return { ok: true, id: nowa.id };
 }
 
-// Własne albo edytowane ćwiczenie. Zmiana rodzaju czyści serie tego ćwiczenia w treningu sessionId.
-export async function saveExercise(
-  input: ExerciseInput,
-  sessionId?: string,
-): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const parsed = exerciseInputSchema.safeParse(input);
-  if (!parsed.success)
-    return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
-  if (sessionId !== undefined && !idSchema.safeParse(sessionId).success)
-    return { ok: false, message: BLAD_ZAPISU };
-  const dane = parsed.data;
-  const pola = {
-    name: dane.name,
-    kind: dane.kind,
-    bodyweight: dane.kind === "bw" || dane.kind === "wbw",
-    muscle_group: dane.group || null,
-    equipment: dane.equipment || null,
-  };
-
-  let id = dane.id;
-  let zmianaRodzaju = false;
-  if (id) {
-    const { data: stare, error: bladOdczytu } = await supabase
-      .from("exercises")
-      .select("kind, bodyweight")
-      .eq("id", id)
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
-    if (!stare) return { ok: false, message: BRAK_CWICZENIA };
-    zmianaRodzaju = kindOf(stare) !== dane.kind;
-    const { error } = await supabase
-      .from("exercises")
-      .update(pola)
-      .eq("id", id)
-      .eq("user_id", user.id);
-    if (error)
-      return { ok: false, message: error.code === "23505" ? ZAJETA_NAZWA : BLAD_ZAPISU };
-  } else {
-    const { data: nowe, error } = await supabase
-      .from("exercises")
-      .insert({ ...pola, user_id: user.id })
-      .select("id")
-      .single();
-    if (error || !nowe)
-      return { ok: false, message: error?.code === "23505" ? ZAJETA_NAZWA : BLAD_ZAPISU };
-    id = nowe.id;
-  }
-
-  if (zmianaRodzaju && sessionId) {
-    const { error } = await supabase
-      .from("gym_sets")
-      .update({ weight_kg: null, reps: null, duration_s: null, distance_km: null, done: false })
-      .eq("session_id", sessionId)
-      .eq("exercise_id", id)
-      .eq("user_id", user.id);
-    if (error) return { ok: false, message: BLAD_ZAPISU };
-  }
-
-  revalidateSport();
-  revalidatePath("/sport/trening/[id]", "page");
-  return { ok: true, id };
-}
-
 // Notatka i przerwa ćwiczenia (wspólne dla wszystkich treningów)
 export async function updateExercise(
   id: string,
@@ -959,7 +820,7 @@ async function zapiszNiezrobione(
   dzis: IsoDate,
 ): Promise<boolean> {
   // shortcut: PostgREST oddaje do 1000 wierszy, czyli ok. 3 lata codziennego szablonu; potem czytać stronami
-  const [pominieciaRes, sesjeRes] = await Promise.all([
+  const [pominieciaRes, sesjeRes, pozycjeRes] = await Promise.all([
     supabase
       .from("template_skips")
       .select("*")
@@ -974,8 +835,9 @@ async function zapiszNiezrobione(
       .eq("template_id", szablon.id)
       .gte("template_date", szablon.plan_since)
       .lt("template_date", dzis),
+    supabase.from("workout_template_items").select("template_id, sets_count, rest_s").eq("user_id", userId).eq("template_id", szablon.id),
   ]);
-  if (pominieciaRes.error || sesjeRes.error) return false;
+  if (pominieciaRes.error || sesjeRes.error || pozycjeRes.error) return false;
   const sesje = (sesjeRes.data ?? []) as SessionRow[];
 
   // Szkic z wpisanymi seriami zostaje i trzyma swój dzień; pusty ustępuje niezrobionemu
@@ -983,6 +845,7 @@ async function zapiszNiezrobione(
   if (!wpisane) return false;
   const niezrobione = templateOccurrences(
     [szablon],
+    pozycjeRes.data ?? [],
     (pominieciaRes.data ?? []) as SkipRow[],
     sesje.filter((s) => !s.draft || wpisane.has(s.id)).map((s) => ({ ...s, draft: false })),
     szablon.plan_since,
@@ -1189,7 +1052,7 @@ export async function deleteTemplate(id: string): Promise<ActionResult> {
 }
 
 // „Zapisz jako szablon”: ćwiczenia w kolejności treningu, liczba serii jak w treningu,
-// powtórzenia z pierwszej serii (bez nich „8–10”), przerwa 1:30, godzina startu treningu, bez dni
+// cel z pierwszej serii (bez wyniku „8–10”), przerwa 1:30, godzina startu treningu, bez dni
 export async function saveSessionAsTemplate(
   sessionId: string,
   name: string,
@@ -1224,7 +1087,7 @@ export async function saveSessionAsTemplate(
 
   const { data: serie, error: bladSerii } = await supabase
     .from("gym_sets")
-    .select("exercise_id, exercise_position, set_no, reps")
+    .select("exercise_id, exercise_position, set_no, reps, duration_s, distance_km")
     .eq("session_id", sessionId)
     .eq("user_id", user.id)
     .order("exercise_position", { ascending: true })
@@ -1248,7 +1111,7 @@ export async function saveSessionAsTemplate(
     pozycje.push({
       exercise_id: s.exercise_id,
       sets_count: 1,
-      reps_text: s.reps !== null ? String(s.reps) : DOMYSLNE_POWTORZENIA,
+      reps_text: seriesTarget(s),
     });
   }
 
@@ -1284,45 +1147,6 @@ export async function saveSessionAsTemplate(
   revalidatePath("/sport");
   revalidatePath("/sport/szablony");
   return { ok: true, id: nowy.id };
-}
-
-export async function renameExercise(
-  id: string,
-  name: string,
-): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const parsedName = exerciseNameSchema.safeParse(name);
-  if (!idSchema.safeParse(id).success)
-    return { ok: false, message: BLAD_ZAPISU };
-  if (!parsedName.success) {
-    return {
-      ok: false,
-      message: parsedName.error.issues[0]?.message ?? BLAD_ZAPISU,
-    };
-  }
-
-  // Unikalność bez wielkości liter pilnuje indeks exercises_user_lower_name
-  const { data: zmienione, error } = await supabase
-    .from("exercises")
-    .update({ name: parsedName.data })
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .select("id");
-  if (error?.code === "23505") return { ok: false, message: ZAJETA_NAZWA };
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!zmienione || zmienione.length === 0)
-    return { ok: false, message: BRAK_CWICZENIA };
-
-  revalidatePath("/sport");
-  revalidatePath("/sport/cwiczenia/[id]", "page");
-  revalidatePath("/sport/trening/[id]", "page");
-  revalidatePath("/sport/szablony");
-  return { ok: true };
 }
 
 // „Z masą ciała” w szczegółach ćwiczenia: kg serii to wtedy dociążenie (waga z profilu + kg)

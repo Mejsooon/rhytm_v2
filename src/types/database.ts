@@ -234,6 +234,7 @@ export type Database = {
       };
       exercises: {
         Row: {
+          hidden: boolean;
           equipment: string | null;
           kind: string | null;
           note: string | null;
@@ -246,6 +247,7 @@ export type Database = {
           user_id: string;
         };
         Insert: {
+          hidden?: boolean;
           equipment?: string | null;
           kind?: string | null;
           note?: string | null;
@@ -258,6 +260,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          hidden?: boolean;
           equipment?: string | null;
           kind?: string | null;
           note?: string | null;
@@ -270,6 +273,284 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [];
+      };
+      food_entries: {
+        Row: {
+          created_at: string;
+          date: string;
+          eaten_at: string | null;
+          id: string;
+          meal: string;
+          measure_qty: number | null;
+          position: number;
+          product_id: string | null;
+          qty: number;
+          recipe_id: string | null;
+          snap_carbs: number | null;
+          snap_fat: number | null;
+          snap_kcal: number | null;
+          snap_name: string | null;
+          snap_protein: number | null;
+          status: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          date: string;
+          eaten_at?: string | null;
+          id?: string;
+          meal: string;
+          measure_qty?: number | null;
+          position?: number;
+          product_id?: string | null;
+          qty: number;
+          recipe_id?: string | null;
+          snap_carbs?: number | null;
+          snap_fat?: number | null;
+          snap_kcal?: number | null;
+          snap_name?: string | null;
+          snap_protein?: number | null;
+          status?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          date?: string;
+          eaten_at?: string | null;
+          id?: string;
+          meal?: string;
+          measure_qty?: number | null;
+          position?: number;
+          product_id?: string | null;
+          qty?: number;
+          recipe_id?: string | null;
+          snap_carbs?: number | null;
+          snap_fat?: number | null;
+          snap_kcal?: number | null;
+          snap_name?: string | null;
+          snap_protein?: number | null;
+          status?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "food_entries_recipe_id_user_id_fkey";
+            columns: ["recipe_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "food_recipes";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "food_entries_product_id_user_id_fkey";
+            columns: ["product_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "food_products";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      food_goals: {
+        Row: {
+          base_kcal: number;
+          fat_g: number | null;
+          goal: string;
+          own: boolean;
+          protein_g: number | null;
+          user_id: string;
+          valid_from: string;
+        };
+        Insert: {
+          base_kcal?: number;
+          fat_g?: number | null;
+          goal?: string;
+          own?: boolean;
+          protein_g?: number | null;
+          user_id?: string;
+          valid_from: string;
+        };
+        Update: {
+          base_kcal?: number;
+          fat_g?: number | null;
+          goal?: string;
+          own?: boolean;
+          protein_g?: number | null;
+          user_id?: string;
+          valid_from?: string;
+        };
+        Relationships: [];
+      };
+      food_products: {
+        Row: {
+          aisle: string;
+          carbs: number;
+          created_at: string;
+          deleted_at: string | null;
+          fat: number;
+          id: string;
+          kcal: number;
+          library_key: string | null;
+          measure: string | null;
+          measure_weight: number | null;
+          name: string;
+          protein: number;
+          unit: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          aisle?: string;
+          carbs: number;
+          created_at?: string;
+          deleted_at?: string | null;
+          fat: number;
+          id?: string;
+          kcal: number;
+          library_key?: string | null;
+          measure?: string | null;
+          measure_weight?: number | null;
+          name: string;
+          protein: number;
+          unit?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          aisle?: string;
+          carbs?: number;
+          created_at?: string;
+          deleted_at?: string | null;
+          fat?: number;
+          id?: string;
+          kcal?: number;
+          library_key?: string | null;
+          measure?: string | null;
+          measure_weight?: number | null;
+          name?: string;
+          protein?: number;
+          unit?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      food_recipe_items: {
+        Row: {
+          id: string;
+          in_measure: boolean;
+          position: number;
+          product_id: string;
+          qty: number;
+          recipe_id: string;
+          user_id: string;
+        };
+        Insert: {
+          id?: string;
+          in_measure?: boolean;
+          position: number;
+          product_id: string;
+          qty: number;
+          recipe_id: string;
+          user_id?: string;
+        };
+        Update: {
+          id?: string;
+          in_measure?: boolean;
+          position?: number;
+          product_id?: string;
+          qty?: number;
+          recipe_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "food_recipe_items_recipe_id_user_id_fkey";
+            columns: ["recipe_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "food_recipes";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "food_recipe_items_product_id_user_id_fkey";
+            columns: ["product_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "food_products";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      food_recipes: {
+        Row: {
+          created_at: string;
+          deleted_at: string | null;
+          favorite: boolean;
+          id: string;
+          meal: string;
+          name: string;
+          servings: number;
+          steps: string[];
+          time_min: number;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          deleted_at?: string | null;
+          favorite?: boolean;
+          id?: string;
+          meal: string;
+          name: string;
+          servings?: number;
+          steps?: string[];
+          time_min: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          deleted_at?: string | null;
+          favorite?: boolean;
+          id?: string;
+          meal?: string;
+          name?: string;
+          servings?: number;
+          steps?: string[];
+          time_min?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      food_shopping: {
+        Row: {
+          at_home: boolean;
+          bought_at: string | null;
+          bought_qty: number;
+          product_id: string;
+          user_id: string;
+        };
+        Insert: {
+          at_home?: boolean;
+          bought_at?: string | null;
+          bought_qty?: number;
+          product_id: string;
+          user_id?: string;
+        };
+        Update: {
+          at_home?: boolean;
+          bought_at?: string | null;
+          bought_qty?: number;
+          product_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "food_shopping_product_id_user_id_fkey";
+            columns: ["product_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "food_products";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
       };
       gym_sets: {
         Row: {
@@ -1973,6 +2254,7 @@ export type Database = {
       };
       sport_sessions: {
         Row: {
+          kcal: number | null;
           started_at: string | null;
           skipped_at: string | null;
           completed: boolean;
@@ -1992,6 +2274,7 @@ export type Database = {
           skip_reason: string | null;
         };
         Insert: {
+          kcal?: number | null;
           started_at?: string | null;
           skipped_at?: string | null;
           completed?: boolean;
@@ -2011,6 +2294,7 @@ export type Database = {
           skip_reason?: string | null;
         };
         Update: {
+          kcal?: number | null;
           started_at?: string | null;
           skipped_at?: string | null;
           completed?: boolean;
@@ -2316,6 +2600,26 @@ export type Database = {
       delete_password_category: {
         Args: { p_id: string; p_to: string | null };
         Returns: Json;
+      };
+      delete_food_product: {
+        Args: { p_id: string };
+        Returns: undefined;
+      };
+      delete_food_recipe: {
+        Args: { p_from: string; p_id: string };
+        Returns: Json;
+      };
+      food_apply_entries: {
+        Args: { p_delete: string[]; p_upsert: Json };
+        Returns: Json;
+      };
+      save_food_recipe: {
+        Args: { p_id: string | null; p_items: Json; p_recipe: Json };
+        Returns: string;
+      };
+      undo_delete_food_recipe: {
+        Args: { p_entries: Json; p_id: string };
+        Returns: undefined;
       };
       delete_project_area: {
         Args: { p_id: string; p_to: string | null };

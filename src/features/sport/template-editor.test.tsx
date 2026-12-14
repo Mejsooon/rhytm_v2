@@ -8,14 +8,16 @@ const m = vi.hoisted(() => ({
   saveTemplate: vi.fn(),
   deleteTemplate: vi.fn(),
   showLimit: vi.fn(),
+  saveExercise: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: m.push }) }));
 vi.mock("sonner", () => ({ toast: m.toast }));
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
 vi.mock("@/features/plan/limits", () => ({ showLimit: m.showLimit }));
+vi.mock("./exercise-actions", () => ({ saveExercise: m.saveExercise }));
 vi.mock("./actions", () => ({ saveTemplate: m.saveTemplate, deleteTemplate: m.deleteTemplate }));
 
-import { daneSportu, SZABLON_PUSH } from "./sport-test-data";
+import { daneSportu, SZABLON_PUSH, WYCISKANIE } from "./sport-test-data";
 import { TemplateEditor, type TemplateEditorData } from "./template-editor";
 
 const WYC = "Wyciskanie na ławce";
@@ -23,7 +25,7 @@ const POMPKI = "Pompki na poręczach";
 
 function dane(nowy = false): TemplateEditorData {
   const s = daneSportu();
-  return { profile: s.profile, exercises: s.exercises, template: nowy ? null : s.templates[0] };
+  return { profile: s.profile, exercises: s.exercises, template: nowy ? null : s.templates[0], used: [] };
 }
 
 const zapisz = () => screen.getByRole("button", { name: "Zapisz szablon" });
@@ -51,16 +53,63 @@ describe("TemplateEditor", () => {
     expect(m.saveTemplate).not.toHaveBeenCalled();
   });
 
-  it("własne ćwiczenie dodaje Enter, z domyślnymi seriami, powtórzeniami i przerwą", async () => {
-    render(<TemplateEditor data={dane(true)} />);
-    await userEvent.type(szukaj(), "Pull-over z linką{Enter}");
-    expect(kolejnosc()).toEqual(["Pull-over z linką"]);
-    expect(screen.getByRole("textbox", { name: "Powtórzenia: Pull-over z linką" })).toHaveValue("8–10");
-    expect(screen.getByRole("textbox", { name: "Przerwa: Pull-over z linką" })).toHaveValue("1:30");
-    expect(szukaj()).toHaveValue("");
-    // To samo ćwiczenie drugi raz się nie dodaje
-    await userEvent.type(szukaj(), "pull-over z linką{Enter}");
-    expect(kolejnosc()).toEqual(["Pull-over z linką"]);
+  it("nieznana nazwa otwiera okno, a zapisane ćwiczenie trafia do szablonu z celem swojego pomiaru", async () => {
+    m.saveExercise.mockResolvedValue({ ok: true, id: "n1" });
+    const d = dane();
+    const { rerender } = render(<TemplateEditor data={d} />);
+    await userEvent.type(szukaj(), "Rozciąganie bioder{Enter}");
+    const okno = within(screen.getByRole("dialog", { name: "Nowe ćwiczenie" }));
+    expect(okno.getByRole("textbox", { name: "Nazwa" })).toHaveValue("Rozciąganie bioder");
+    await userEvent.click(okno.getByRole("radio", { name: "Nogi" }));
+    await userEvent.click(okno.getByRole("radio", { name: /^Czas/ }));
+    await userEvent.click(okno.getByRole("button", { name: "Dodaj do szablonu" }));
+    expect(m.saveExercise).toHaveBeenCalledWith({ name: "Rozciąganie bioder", group: "Nogi", equipment: "", kind: "dur", restS: null, note: "" });
+    expect(kolejnosc()).toEqual([WYC, POMPKI, "Rozciąganie bioder"]);
+    expect(screen.getByRole("textbox", { name: "czas: Rozciąganie bioder" })).toHaveValue("45 s");
+    expect(m.toast).toHaveBeenCalledWith("Dodano „Rozciąganie bioder” do szablonu i do Ćwiczeń");
+    // Zapis ćwiczenia odświeża dane ekranu: niezapisany szablon zostaje, a następne świeże dane zaczynają od nowa
+    rerender(<TemplateEditor data={{ ...d }} />);
+    expect(kolejnosc()).toHaveLength(3);
+    rerender(<TemplateEditor data={{ ...d }} />);
+    expect(kolejnosc()).toEqual([WYC, POMPKI]);
+  });
+
+  it("Enter dodaje pierwsze z listy; ukrytych ćwiczeń na liście nie ma", async () => {
+    const d = dane(true);
+    render(<TemplateEditor data={{ ...d, exercises: [...d.exercises, { ...d.exercises[0], id: "u1", name: "Deska", hidden: true }] }} />);
+    await userEvent.type(szukaj(), "deska{Enter}");
+    expect(screen.queryAllByRole("dialog")).toHaveLength(0);
+    expect(screen.queryAllByRole("row")).toHaveLength(1);
+    await userEvent.type(szukaj(), "wykro{Enter}");
+    expect(kolejnosc()).toEqual(["Wykroki"]);
+  });
+
+  it("edycja własnego ćwiczenia zmienia nazwę i cel w wierszu", async () => {
+    m.saveExercise.mockResolvedValue({ ok: true, id: WYCISKANIE });
+    const d = dane();
+    const t = d.template!;
+    const nazwa = "Unoszenie nóg";
+    render(
+      <TemplateEditor
+        data={{ ...d, exercises: d.exercises.map((e) => (e.id === WYCISKANIE ? { ...e, name: nazwa } : e)), template: { ...t, items: [{ ...t.items[0], exerciseName: nazwa }] } }}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: `Edytuj ćwiczenie: ${nazwa}` }));
+    const okno = within(screen.getByRole("dialog", { name: "Edytuj ćwiczenie" }));
+    await userEvent.type(okno.getByRole("textbox", { name: "Nazwa" }), " w zwisie");
+    await userEvent.click(okno.getByRole("radio", { name: /^Czas/ }));
+    await userEvent.click(okno.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(m.saveExercise).toHaveBeenCalledWith(expect.objectContaining({ id: WYCISKANIE, name: "Unoszenie nóg w zwisie", kind: "dur", restS: 120 }));
+    expect(screen.getByRole("textbox", { name: "czas: Unoszenie nóg w zwisie" })).toHaveValue("45 s");
+  });
+
+  it("otwarty z okna planu wraca do niego z nowym szablonem", async () => {
+    render(<TemplateEditor data={dane(true)} plan="plan=2026-11-20&od=18%3A00&szablon=pusty" />);
+    expect(screen.getByRole("link", { name: "Anuluj" })).toHaveAttribute("href", "/sport?plan=2026-11-20&od=18%3A00&szablon=pusty");
+    await userEvent.type(screen.getByRole("textbox", { name: "Nazwa szablonu" }), "Nogi");
+    await userEvent.type(szukaj(), "wykro{Enter}");
+    await userEvent.click(zapisz());
+    expect(m.push).toHaveBeenCalledWith(`/sport?plan=2026-11-20&od=18%3A00&szablon=${SZABLON_PUSH}`);
   });
 
   it("ćwiczenie z biblioteki dodaje klik, a dodane znika z listy", async () => {
@@ -69,15 +118,6 @@ describe("TemplateEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Hip thrust/ }));
     expect(kolejnosc()).toEqual(["Hip thrust"]);
     expect(screen.queryByRole("button", { name: /^Hip thrust/ })).not.toBeInTheDocument();
-  });
-
-  it("biblioteka idzie w kolejności EXERCISE_LIBRARY, a własne ćwiczenia po niej", () => {
-    const d = dane(true);
-    render(<TemplateEditor data={{ ...d, exercises: [{ ...d.exercises[0], name: "Aaa własne" }] }} />);
-    const nazwy = screen.getAllByRole("button").map((b) => b.textContent ?? "");
-    expect(nazwy.findIndex((n) => n.includes("Wyciskanie żołnierskie"))).toBeGreaterThan(-1);
-    expect(nazwy.findIndex((n) => n.includes("Wyciskanie żołnierskie"))).toBeLessThan(nazwy.findIndex((n) => n.includes("Wyciskanie hantli nad głowę")));
-    expect(nazwy.some((n) => n.includes("Aaa własne"))).toBe(false);
   });
 
   it("godzina startu pokazuje się przy wybranych dniach i zapisuje z szablonem", async () => {

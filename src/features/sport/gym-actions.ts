@@ -13,7 +13,8 @@ import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { powiadomORekordach } from "./gym-records";
-import { BLAD_PRZYSZLOSCI, DOMYSLNA_PRZERWA_S, estimateMinutes, PRZERWANA_ZMIANA, templateOccurrences } from "./model";
+import { gymMet, metKcal } from "./kcal";
+import { BLAD_PRZYSZLOSCI, DOMYSLNA_PRZERWA_S, estimateMinutes, PRZERWANA_ZMIANA, seriesTarget, templateOccurrences } from "./model";
 import { gymLogInputSchema, gymLogSaveSchema, idSchema } from "./schemas";
 import { serieDoPlanu, serieZSzablonu, sesjeZWpisanymi } from "./template-sets";
 
@@ -259,7 +260,7 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
   const parsed = gymLogSaveSchema.safeParse(d);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const dane = parsed.data;
-  const { data: profil, error: bladProfilu } = await supabase.from("profiles").select("timezone").eq("user_id", userId).maybeSingle();
+  const { data: profil, error: bladProfilu } = await supabase.from("profiles").select("timezone, weight_kg").eq("user_id", userId).maybeSingle();
   if (bladProfilu) return { ok: false, message: BLAD_ZAPISU };
   if (dane.date > todayIso(safeTimezone(profil?.timezone))) return { ok: false, message: BLAD_PRZYSZLOSCI, field: "date" };
 
@@ -276,14 +277,14 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
   const [{ data: sesja, error }, { data: zrobione, error: bladSerii }] = await Promise.all([
     supabase
       .from("sport_sessions")
-      .select("template_id, template_date, draft, completed")
+      .select("template_id, template_date, draft, completed, start_local, end_local, difficulty, kcal")
       .eq("id", id)
       .eq("user_id", userId)
       .eq("type", "gym")
       .maybeSingle(),
     supabase
       .from("gym_sets")
-      .select("id, exercise_id, reps, set_type")
+      .select("id, exercise_id, reps, duration_s, distance_km, set_type")
       .eq("session_id", id)
       .eq("user_id", userId)
       .eq("done", true)
@@ -311,11 +312,19 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
     if (szablonRes.error || pominieciaRes.error || inneRes.error) return { ok: false, message: BLAD_ZAPISU };
     // Inny szkic tego dnia też go zajmuje (unikalna para szablon–dzień), a templateOccurrences szkice pomija
     const inne = (inneRes.data ?? []).map((s) => ({ ...s, draft: false }));
-    if (szablonRes.data && templateOccurrences([szablonRes.data], pominieciaRes.data ?? [], inne, dane.date, dane.date).length > 0)
+    if (szablonRes.data && templateOccurrences([szablonRes.data], [], pominieciaRes.data ?? [], inne, dane.date, dane.date).length > 0)
       dzienPlanu = dane.date;
   }
 
   const start = `${dane.date}T${dane.start}:00`;
+  // Edycja samej notatki albo serii nie przelicza kcal dawnego treningu z dzisiejszej wagi
+  const teSameKcal =
+    sesja.completed &&
+    sesja.kcal !== null &&
+    sesja.difficulty === dane.difficulty &&
+    sesja.end_local !== null &&
+    Date.parse(`${sesja.end_local}Z`) - Date.parse(`${sesja.start_local}Z`) === dane.durationMin * 60000;
+  const kcal = teSameKcal ? sesja.kcal : metKcal(gymMet(dane.difficulty), dane.durationMin * 60, profil?.weight_kg ?? null);
   const zapisz = (zakonczony: boolean, dzien?: string) =>
     supabase
       .from("sport_sessions")
@@ -325,6 +334,7 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
         start_local: start,
         end_local: plusMinuty(start, dane.durationMin),
         difficulty: dane.difficulty,
+        kcal,
         note: dane.note,
         skipped_at: null,
         skip_reason: null,
@@ -389,7 +399,7 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
         position: i + 1,
         // Ćwiczenie z samą rozgrzewką zostaje z jedną serią (baza przyjmuje 1–10)
         sets_count: Math.min(10, Math.max(1, robocze.length)),
-        reps_text: stara?.reps_text ?? (robocze[0]?.reps ? String(robocze[0].reps) : "8–10"),
+        reps_text: stara?.reps_text ?? seriesTarget(robocze[0] ?? serie[0]),
         rest_s: stara?.rest_s ?? DOMYSLNA_PRZERWA_S,
       };
     });

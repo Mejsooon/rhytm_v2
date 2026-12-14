@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
-import { runKcal, type SportItem } from "./model";
+import { runKcal } from "./kcal";
+import type { SportItem } from "./model";
 
 const { getUser, from, rpc, revalidatePath, loadSportAll } = vi.hoisted(() => ({
   getUser: vi.fn(),
@@ -29,14 +30,12 @@ import {
   deleteTemplate,
   moveExercise,
   planGymSession,
-  renameExercise,
   saveRun,
   saveSessionAsTemplate,
   saveTemplate,
   setExerciseBodyweight,
   updateSet,
   copyWorkout,
-  saveExercise,
   updateExercise,
 } from "./actions";
 import { moveSession } from "./session-actions";
@@ -105,7 +104,6 @@ describe("bez sesji", () => {
     ["deleteSets", () => deleteSets([SERIA])],
     ["moveExercise", () => moveExercise(SESJA, PRZYSIAD, MARTWY)],
     ["copyWorkout", () => copyWorkout(SESJA)],
-    ["saveExercise", () => saveExercise({ name: "Plank", kind: "dur", group: "", equipment: "" })],
     ["updateExercise", () => updateExercise(PRZYSIAD, { rest_s: 60 })],
     [
       "saveTemplate",
@@ -119,7 +117,6 @@ describe("bez sesji", () => {
     ],
     ["deleteTemplate", () => deleteTemplate(SZABLON)],
     ["saveSessionAsTemplate", () => saveSessionAsTemplate(SESJA, "Push")],
-    ["renameExercise", () => renameExercise(PRZYSIAD, "Przysiad")],
     ["setExerciseBodyweight", () => setExerciseBodyweight(PRZYSIAD, true)],
   ])("%s przekierowuje na /logowanie", async (_nazwa, akcja) => {
     getUser.mockResolvedValue({ data: { user: null } });
@@ -177,7 +174,7 @@ describe("saveRun", () => {
     expect((tables.runs as Fake).insert).toHaveBeenCalledWith(
       expect.objectContaining({
         duration_s: 3000,
-        kcal: runKcal(10, 3000, 70),
+        kcal: runKcal(10, 70),
         weight_kg_snapshot: 70,
       }),
     );
@@ -208,7 +205,7 @@ describe("saveRun", () => {
       expect.objectContaining({
         session_id: SESJA,
         weight_kg_snapshot: 65,
-        kcal: runKcal(10, 3000, 65),
+        kcal: runKcal(10, 65),
       }),
       { onConflict: "session_id" },
     );
@@ -579,7 +576,7 @@ describe("saveTemplate", () => {
           type: "gym",
           title: "Push",
           start_local: "2026-11-16T17:00:00",
-          end_local: "2026-11-16T18:30:00",
+          end_local: "2026-11-16T18:00:00",
           template_id: SZABLON,
           template_date: "2026-11-16",
           skipped_at: "2026-11-18T10:00:00.000Z",
@@ -820,29 +817,6 @@ describe("saveSessionAsTemplate", () => {
   });
 });
 
-describe("renameExercise", () => {
-  it("zajęta nazwa → „Masz już ćwiczenie o tej nazwie.”", async () => {
-    tables.exercises = fakeTable({
-      error: { code: "23505", message: "duplicate key" },
-    });
-    const w = await renameExercise(PRZYSIAD, "Martwy ciąg");
-    expect(w).toEqual({
-      ok: false,
-      message: "Masz już ćwiczenie o tej nazwie.",
-    });
-  });
-
-  it("zmienia nazwę", async () => {
-    tables.exercises = fakeTable({ data: [{ id: PRZYSIAD }] });
-    const w = await renameExercise(PRZYSIAD, " Przysiad tylny ");
-    expect(w).toEqual({ ok: true });
-    expect((tables.exercises as Fake).update).toHaveBeenCalledWith({
-      name: "Przysiad tylny",
-    });
-    expect((tables.exercises as Fake).eq).toHaveBeenCalledWith("user_id", "u1");
-  });
-});
-
 describe("setExerciseBodyweight", () => {
   it("zapisuje flagę własnego ćwiczenia i odświeża widoki sportu", async () => {
     tables.exercises = fakeTable({ data: [{ id: PRZYSIAD }] });
@@ -924,20 +898,6 @@ describe("kopia i ćwiczenia", () => {
       },
     ]);
   });
-
-  it("saveExercise: zmiana rodzaju czyści serie tego treningu", async () => {
-    tables.exercises = fakeTable({ single: { kind: null, bodyweight: false } });
-    await saveExercise({ id: PRZYSIAD, name: "Przysiad", kind: "dur", group: "nogi", equipment: "" }, SESJA);
-    expect((tables.gym_sets as Fake).update).toHaveBeenCalledWith({ weight_kg: null, reps: null, duration_s: null, distance_km: null, done: false });
-  });
-
-  it("saveExercise: ten sam rodzaj nie rusza serii; zajęta nazwa ma komunikat", async () => {
-    tables.exercises = fakeTable({ single: { kind: "wr", bodyweight: false } });
-    await saveExercise({ id: PRZYSIAD, name: "Przysiad 2", kind: "wr", group: "", equipment: "" }, SESJA);
-    expect((tables.gym_sets as Fake).update).not.toHaveBeenCalled();
-    tables.exercises = fakeTable({ error: { code: "23505", message: "dup" } });
-    expect(await saveExercise({ name: "Przysiad", kind: "wr", group: "", equipment: "" })).toEqual({ ok: false, message: "Masz już ćwiczenie o tej nazwie." });
-  });
 });
 
 describe("moveSession na wystąpieniu (przez prawdziwe planGymSession)", () => {
@@ -966,7 +926,7 @@ describe("moveSession na wystąpieniu (przez prawdziwe planGymSession)", () => {
       expect.objectContaining({
         title: "Push",
         start_local: "2026-11-20T17:00:00",
-        end_local: "2026-11-20T18:30:00",
+        end_local: "2026-11-20T18:00:00",
         template_id: SZABLON,
         template_date: "2026-11-16",
         draft: false,
@@ -979,7 +939,8 @@ describe("moveSession na wystąpieniu (przez prawdziwe planGymSession)", () => {
   it("gdy serie nowego planu się nie zapiszą, świeżo utworzona sesja znika", async () => {
     const kasowanie = fakeTable();
     tables.sport_sessions = [brak(), fakeTable({ single: { id: SESJA } }), kasowanie];
-    tables.workout_template_items = fakeTable({ error: { message: "x" } });
+    // Długość wczytana, dopiero odczyt serii pada
+    tables.workout_template_items = [fakeTable({ data: [] }), fakeTable({ error: { message: "x" } })];
     expect(await moveSession(cel, "2026-11-20")).toMatchObject({ ok: false });
     expect(kasowanie.delete).toHaveBeenCalled();
     expect(kasowanie.eq).toHaveBeenCalledWith("id", SESJA);

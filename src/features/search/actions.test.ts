@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from, loadLearnCount, loadProjectCount } = vi.hoisted(() => ({ getUser: vi.fn(), from: vi.fn(), loadLearnCount: vi.fn(), loadProjectCount: vi.fn() }));
+const { getUser, from, loadLearnCount, loadProjectCount, loadRecipeCount } = vi.hoisted(() => ({ loadRecipeCount: vi.fn(), getUser: vi.fn(), from: vi.fn(), loadLearnCount: vi.fn(), loadProjectCount: vi.fn() }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser }, from }),
 }));
 vi.mock("@/features/learn/load-learn", () => ({ loadLearnCount }));
 vi.mock("@/features/projects/load-projects", () => ({ loadProjectCount }));
+vi.mock("@/features/food/load-food", () => ({ loadRecipeCount }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
@@ -35,6 +36,7 @@ beforeEach(() => {
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   loadLearnCount.mockResolvedValue(0);
   loadProjectCount.mockResolvedValue(0);
+  loadRecipeCount.mockResolvedValue(0);
   tables = {
     profiles: fakeTable({ single: { timezone: "Europe/Warsaw", week_start: "mon", clock: "24" } }),
     pages: fakeTable({ data: [] }),
@@ -50,6 +52,7 @@ beforeEach(() => {
     learn_courses: fakeTable({ data: [] }),
     projects: fakeTable({ data: [] }),
     project_tasks: fakeTable({ data: [] }),
+    food_recipes: fakeTable({ data: [] }),
   };
   from.mockImplementation((nazwa: string) => tables[nazwa]);
 });
@@ -91,10 +94,10 @@ describe("searchAll", () => {
     });
     tables.habits = fakeTable({ data: [{ id: NAWYK, name: "Czytanie", habit_schedules: [] }] });
     await searchAll("czy");
-    for (const nazwa of ["profiles", "pages", "page_fields", "page_rows", "blocks", "habits", "habit_checks", "sport_sessions", "learn_books", "learn_courses", "projects", "project_tasks"]) {
+    for (const nazwa of ["profiles", "pages", "page_fields", "page_rows", "blocks", "habits", "habit_checks", "sport_sessions", "learn_books", "learn_courses", "projects", "project_tasks", "food_recipes"]) {
       expect(tables[nazwa].eq, nazwa).toHaveBeenCalledWith("user_id", "u1");
     }
-    for (const nazwa of ["pages", "blocks", "habits", "sport_sessions", "page_rows", "learn_books", "learn_courses", "projects", "project_tasks"]) {
+    for (const nazwa of ["pages", "blocks", "habits", "sport_sessions", "page_rows", "learn_books", "learn_courses", "projects", "project_tasks", "food_recipes"]) {
       expect(tables[nazwa].limit, nazwa).toHaveBeenCalledWith(5);
     }
   });
@@ -196,6 +199,23 @@ describe("searchAll", () => {
     for (const t of [tables.projects, tables.project_tasks]) expect(t.is).toHaveBeenCalledWith("deleted_at", null);
     expect(tables.project_tasks.is).toHaveBeenCalledWith("projects.deleted_at", null);
     expect(tables.project_tasks.neq.mock.calls).toEqual(expect.arrayContaining([["status", "done"], ["projects.status", "done"]]));
+  });
+
+  it("Odżywianie: żywe przepisy po nazwie, moduł z liczbą; błąd odczytu idzie do logu", async () => {
+    tables.food_recipes = fakeTable({ data: [{ id: "r1", name: "Makaron z tuńczykiem", meal: "lu", time_min: 20 }] });
+    expect(await searchAll("makar")).toEqual({
+      ok: true,
+      groups: [{ title: "Odżywianie", items: [{ title: "Makaron z tuńczykiem", meta: "Obiad · 20 min", href: "/odzywianie/przepisy?przepis=r1" }] }],
+    });
+    expect(tables.food_recipes.ilike).toHaveBeenCalledWith("name", "%makar%");
+    expect(tables.food_recipes.is).toHaveBeenCalledWith("deleted_at", null);
+
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    loadRecipeCount.mockResolvedValue(3);
+    tables.food_recipes = fakeTable({ error: { message: "x" } });
+    expect(await searchAll("odżyw")).toEqual({ ok: true, groups: [{ title: "Moduły", items: [{ title: "Odżywianie", meta: "3 przepisy", href: "/odzywianie" }] }] });
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
   it("błąd odczytu Projektów idzie do logu, reszta wyników zostaje", async () => {

@@ -839,6 +839,7 @@ describe("loadMoveBusy", () => {
     tables.runs = fakeTable({ data: [] });
     tables.activities = fakeTable({ data: [] });
     tables.workout_templates = fakeTable({ data: [] });
+    tables.workout_template_items = fakeTable({ data: [] });
     tables.template_skips = fakeTable({ data: [] });
     expect(await loadMoveBusy("x")).toEqual({
       ok: true,

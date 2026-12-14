@@ -76,6 +76,7 @@ export function daneTreningu(zmiany: Partial<WorkoutData> = {}): WorkoutData {
       skipped_at: null,
       skip_reason: null,
       draft: false,
+      kcal: null,
     },
     templateName: "Push",
     templates: [
@@ -96,6 +97,7 @@ export function daneTreningu(zmiany: Partial<WorkoutData> = {}): WorkoutData {
         equipment: null,
         note: null,
         rest_s: null,
+        hidden: false,
       },
       {
         id: WYCISKANIE,
@@ -108,6 +110,7 @@ export function daneTreningu(zmiany: Partial<WorkoutData> = {}): WorkoutData {
         equipment: null,
         note: null,
         rest_s: null,
+        hidden: false,
       },
     ],
     history: [

@@ -362,7 +362,7 @@ test.describe("sport (web)", () => {
     await web.getByRole("radio", { name: "Kalendarz" }).click();
     const plan = web.getByTestId("kalendarz-sportu").getByRole("button", { name: `Push, ${etykietaDnia(jutro)}` });
     await plan.click();
-    await page.getByRole("dialog", { name: "Push" }).getByRole("button", { name: "Zmień termin" }).click();
+    await page.getByRole("dialog", { name: "Push" }).getByRole("button", { name: "Edytuj" }).click();
     await page.getByRole("button", { name: "Usuń trening" }).click();
     await expect(plan).toBeHidden();
 

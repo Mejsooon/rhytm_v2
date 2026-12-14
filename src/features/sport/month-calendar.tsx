@@ -81,7 +81,7 @@ export function MonthCalendar({
                   <div key={date} className="group/dzien relative flex min-h-[92px] min-w-0 flex-col gap-1 border-r border-[#f4f4f5] p-1.5">
                     <span
                       className={cn(
-                        "grid size-[22px] place-items-center rounded-full font-mono text-[12.5px] text-[#52525b] tabular-nums",
+                        "grid h-6 w-max min-w-6 place-items-center rounded-md px-1 font-mono text-[12.5px] text-[#52525b] tabular-nums",
                         !wMiesiacu && "text-[#d4d4d8]",
                         date === clock.today && wMiesiacu && "bg-[#18181b] font-semibold text-white",
                       )}

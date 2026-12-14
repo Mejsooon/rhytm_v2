@@ -1,4 +1,4 @@
-// Inne aktywności: rodzaje podstawowe (S2ActivityDialog) z intensywnością MET i liczenie kcal.
+// Inne aktywności: rodzaje podstawowe (S2ActivityDialog) z intensywnością MET. Kcal liczy kcal.ts.
 
 export type ActivityKind = { name: string; color: string; hasDistance: boolean; met: number };
 
@@ -45,10 +45,4 @@ export function activityKinds(custom: ActivityKindRow[]): ActivityKind[] {
       .filter((k) => !nazwy.has(k.name.toLowerCase()))
       .map((k) => ({ name: k.name, color: k.color, hasDistance: k.has_distance, met: DOMYSLNE_MET })),
   ];
-}
-
-// MET × waga × godziny; bez wagi albo czasu nie liczymy
-export function activityKcal(met: number, durationS: number | null, weightKg: number | null): number | null {
-  if (durationS === null || weightKg === null) return null;
-  return Math.round((met * weightKg * durationS) / 3600);
 }

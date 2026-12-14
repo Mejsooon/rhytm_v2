@@ -71,7 +71,7 @@ describe("dymek treningu", () => {
     const d = dymek(PLAN);
     await d.klik("Zacznij trening");
     expect(d.onResult).toHaveBeenCalledWith(d.item, "save");
-    await d.klik("Zmień termin");
+    await d.klik("Edytuj");
     expect(d.onReschedule).toHaveBeenCalledWith(d.item);
     await d.klik("Pomiń");
     expect(d.onSkip).toHaveBeenCalledWith(d.item);
@@ -82,5 +82,21 @@ describe("dymek treningu", () => {
     expect(within(d.okno).getByRole("link", { name: "Podsumowanie" })).toHaveAttribute("href", `/sport/trening/${SESJA_PUSH}`);
     await d.klik("Usuń");
     expect(d.onDelete).toHaveBeenCalledWith([d.item]);
+  });
+
+  it("kcal: plan szablonu z czasu ćwiczeń, zrobiony z wyniku, bez czasu prośba o uzupełnienie", () => {
+    const kcal = (klucz: string, zmiany?: Partial<SportItem>) => {
+      const d = dymek(klucz, zmiany);
+      const tekst = within(d.okno).getByText("Kcal").nextSibling?.textContent;
+      d.unmount();
+      return tekst;
+    };
+    // 5 + 4 × 2,75 + 3 × 2,25 = 23 min, a nie 90 min bloku
+    expect(kcal(PLAN)).toBe("plan ≈ 110");
+    expect(kcal(BIEG_DZIS)).toBe("—");
+    expect(kcal(BIEG_DZIS, { date: "2026-11-18" })).toBe("plan ≈ 720");
+    expect(kcal(`s:${SESJA_PUSH}`, { kcal: 370 })).toBe("≈ 370");
+    expect(kcal(`s:${SESJA_PUSH}`)).toBe("uzupełnij czas");
+    expect(kcal(`s:${SESJA_PUSH}`, { endLocal: "2026-11-12T17:30:00" })).toBe("≈ 540");
   });
 });

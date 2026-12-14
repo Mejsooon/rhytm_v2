@@ -561,6 +561,8 @@ describe("loadTrash", () => {
     });
     tables.projects = fakeTable({ data: [{ id: "p1", title: "rhytm v3", deleted_at: "2026-11-14T10:00:00Z", project_areas: { name: "Własne" } }] });
     tables.project_tasks = fakeTable({ data: [{ id: "z1", title: "Makiety", deleted_at: "2026-11-13T10:00:00Z", projects: { title: "Portfolio" } }] });
+    tables.food_recipes = fakeTable({ data: [{ id: "r1", name: "Makaron z tuńczykiem", time_min: 20, servings: 2, deleted_at: "2026-11-12T10:00:00Z" }] });
+    tables.food_products = fakeTable({ data: [{ id: "f1", name: "Ryż", unit: "g", kcal: 350.4, deleted_at: "2026-11-11T10:00:00Z" }] });
     tables.learn_books = fakeTable({
       data: [
         { id: "k1", title: "Mindset", author: "Carol Dweck", status: "drop", deleted_at: "2026-11-17T10:00:00Z" },
@@ -604,6 +606,10 @@ describe("loadTrash", () => {
         { kind: "project", id: "p1", title: "rhytm v3", detail: "Projekt · Własne", deletedAt: "2026-11-14T10:00:00Z" },
         { kind: "task", id: "z1", title: "Makiety", detail: "Zadanie w Portfolio", deletedAt: "2026-11-13T10:00:00Z" },
       ],
+      food: [
+        { kind: "recipe", id: "r1", title: "Makaron z tuńczykiem", detail: "Przepis · 20 min · 2 porcje", deletedAt: "2026-11-12T10:00:00Z" },
+        { kind: "product", id: "f1", title: "Ryż", detail: "Produkt · 350 kcal na 100 g", deletedAt: "2026-11-11T10:00:00Z" },
+      ],
     });
     // Wiersze dawnych stron odcina zapytanie (przed limitem 500); strony bez szablonu zostają
     expect(tables.page_rows.or).toHaveBeenCalledWith("template_key.is.null,template_key.not.in.(books,projects)", { referencedTable: "page_blocks.pages" });
@@ -611,13 +617,13 @@ describe("loadTrash", () => {
     expect(tables.project_tasks.is).toHaveBeenCalledWith("projects.deleted_at", null);
   });
 
-  it("błąd odczytu projektów i zadań idzie do logu, a reszta Kosza zostaje", async () => {
+  it("błąd odczytu Projektów i Odżywiania idzie do logu, a reszta Kosza zostaje", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     tables.pages = fakeTable({ data: [{ id: STRONA, title: "Stara", deleted_at: "2026-11-18T10:00:00Z", template_key: null }] });
     for (const t of ["page_rows", "learn_books", "learn_courses"]) tables[t] = fakeTable({ data: [] });
-    for (const t of ["projects", "project_tasks"]) tables[t] = fakeTable({ error: { message: "x" } });
-    expect(await loadTrash()).toMatchObject({ ok: true, pages: [{ id: STRONA }], projects: [] });
-    expect(log).toHaveBeenCalledTimes(2);
+    for (const t of ["projects", "project_tasks", "food_recipes", "food_products"]) tables[t] = fakeTable({ error: { message: "x" } });
+    expect(await loadTrash()).toMatchObject({ ok: true, pages: [{ id: STRONA }], projects: [], food: [] });
+    expect(log).toHaveBeenCalledTimes(4);
     log.mockRestore();
   });
 });

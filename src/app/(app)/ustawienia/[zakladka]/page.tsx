@@ -13,6 +13,7 @@ import { loadCalendarSettings } from "@/features/calendar/settings";
 import { CalendarSettingsCard } from "@/features/settings/calendar-card";
 import { CategoriesCard } from "@/features/settings/categories-card";
 import { DeleteAccountCard } from "@/features/settings/delete-account-card";
+import { DEFAULT_KCAL, type GoalKind } from "@/features/food/goals";
 import { ExportCard } from "@/features/settings/export-card";
 import { GoalsCard } from "@/features/settings/goals-card";
 import { SportCard } from "@/features/settings/sport-card";
@@ -78,12 +79,22 @@ async function Ogolne() {
     .eq("user_id", user.id)
     .order("name");
 
+  // Obowiązujący cel odżywiania: ostatni zapisany. Błąd do granicy błędu, żeby nie pokazać domyślnego zamiast własnego.
+  const { data: odzywianie, error: bladCelu } = await supabase
+    .from("food_goals")
+    .select("base_kcal, goal, own, protein_g, fat_g")
+    .eq("user_id", user.id)
+    .order("valid_from", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (bladCelu) throw new Error(bladCelu.message);
+
   // Podpisany adres zdjęcia (null → inicjały)
   const avatarUrl = await getAvatarUrl(supabase, profil?.avatar_path);
   const strefa = safeTimezone(profil?.timezone);
   // Liczba pozycji na przycisku kosza; błąd odczytu = przycisk bez liczby
   const kosz = await loadTrash();
-  const wKoszu = kosz.ok ? kosz.pages.length + kosz.rows.length + kosz.learn.length + kosz.projects.length : 0;
+  const wKoszu = kosz.ok ? kosz.pages.length + kosz.rows.length + kosz.learn.length + kosz.projects.length + kosz.food.length : 0;
   const waluta = profil?.currency;
   return (
     <>
@@ -100,6 +111,7 @@ async function Ogolne() {
         timezones={timezoneOptions(new Date(), strefa)}
       />
       <GoalsCard
+        weightKg={profil?.weight_kg ?? null}
         saved={{
           sleep: profil?.sleep_goal_min ?? 480,
           bed: (profil?.sleep_bedtime ?? "23:00").slice(0, 5),
@@ -121,6 +133,12 @@ async function Ogolne() {
               : "PLN",
           week: profil?.week_start === "sun" ? "sun" : "mon",
           learn: profil?.learn_goal_hours ?? 5,
+          kcal: odzywianie?.base_kcal ?? DEFAULT_KCAL,
+          goal: (odzywianie?.goal as GoalKind | undefined) ?? "keep",
+          ownMacro: odzywianie?.own ?? false,
+          // Bez zapisanych liczb „Własne” zaczyna od tych z makiety
+          protein: odzywianie?.protein_g ?? 130,
+          fat: odzywianie?.fat_g ?? 70,
         }}
       />
       <SportCard
@@ -133,7 +151,7 @@ async function Ogolne() {
           <div>
             <CardTitle as="h2">Kosz</CardTitle>
             <CardDescription>
-              Usunięte strony, wiersze, książki, kursy, projekty i zadania znikają na dobre po 30 dniach.
+              Usunięte strony, wiersze, książki, kursy, projekty, zadania, przepisy i produkty znikają na dobre po 30 dniach.
             </CardDescription>
           </div>
           <Button asChild>

@@ -1,4 +1,4 @@
-// Sport: tempo, kcal, 1RM, objętość, rekordy, wystąpienia szablonów, statystyki tygodnia
+// Sport: tempo, 1RM, objętość, rekordy, wystąpienia szablonów, statystyki tygodnia
 // i siatka miesiąca — czyste funkcje. Daty to 'YYYY-MM-DD', godziny to czas ścienny bez strefy.
 import {
   buildMonthGrid,
@@ -66,6 +66,8 @@ export type SportItem = {
   title: string;
   planned: boolean;
   showInCalendar: boolean;
+  // Waga z chwili zrobionego biegu: z niej liczą się jego kcal
+  weightKg?: number | null;
   // Dokładne czasy sesji; null dla wystąpień szablonu i sesji bez końca
   startLocal: string | null;
   endLocal: string | null;
@@ -208,19 +210,6 @@ export function formatVolume(kg: number): string {
   const [calosc, ulamek] = String(Math.round(kg * 10) / 10).split(".");
   const zOdstepami = calosc.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   return ulamek ? `${zOdstepami},${ulamek}` : zOdstepami;
-}
-
-// ACSM: VO2 = 3,5 + 0,2 × prędkość [m/min]; kcal = VO2 × waga × minuty / 1000 × 5
-export function runKcal(
-  distanceKm: number,
-  durationS: number,
-  weightKg: number | null,
-): number | null {
-  if (weightKg === null) return null;
-  const minuty = durationS / 60;
-  const predkosc = (distanceKm * 1000) / minuty;
-  const vo2 = 3.5 + 0.2 * predkosc;
-  return Math.round(((vo2 * weightKg * minuty) / 1000) * 5);
 }
 
 // Godzina wpisana ręcznie: "7:30" -> 450; zły zapis -> null
@@ -414,8 +403,10 @@ const minutyZGodziny = (godzina: string) =>
 
 // Wystąpienia szablonów od plan_since (także minione), w dni z weekdays, bez template_skips
 // i bez dat, na które istnieje już sesja z tego szablonu. Szkic wpisu nie zastępuje wystąpienia.
+// Długość to szacowany czas z pozycji szablonu (`items` wszystkich podanych szablonów).
 export function templateOccurrences(
   templates: TemplateRow[],
+  items: Pick<TemplateItemRow, "template_id" | "sets_count" | "rest_s">[],
   skips: SkipRow[],
   sessions: SessionRow[],
   from: IsoDate,
@@ -426,6 +417,8 @@ export function templateOccurrences(
     ...skips.map((s) => `${s.template_id}:${s.date}`),
     ...sessions.filter((s) => !s.draft).map((s) => `${s.template_id}:${s.template_date}`),
   ]);
+
+  const dlugosci = new Map(templates.map((t) => [t.id, estimateMinutes(items.filter((i) => i.template_id === t.id))]));
 
   for (let data = from; data <= to; data = addDays(data, 1)) {
     const dzien = weekdayOf(data);
@@ -439,7 +432,7 @@ export function templateOccurrences(
         templateId: t.id,
         date: data,
         startMin: minutyZGodziny(t.start_time),
-        durationMin: 90,
+        durationMin: dlugosci.get(t.id) ?? 0,
         title: t.name,
         planned: true,
         showInCalendar: true,
@@ -520,9 +513,10 @@ export function sessionItems(
       endLocal: s.end_local,
       distanceKm: (bieg ?? inna)?.distance_km ?? null,
       durationS: (bieg ?? inna)?.duration_s ?? null,
-      kcal: (bieg ?? inna)?.kcal ?? null,
+      kcal: kind === "gym" ? s.kcal : ((bieg ?? inna)?.kcal ?? null),
       difficulty: kind === "gym" ? s.difficulty : ((bieg ?? inna)?.difficulty ?? null),
       ...(kind === "other" && { color: kolory.get(s.title.toLowerCase()) ?? ACTIVITY_COLORS[0] }),
+      ...(bieg && { weightKg: bieg.weight_kg_snapshot }),
       runKind: bieg ? (bieg.kind as RunKind) : null,
       note: s.note,
       skipReason: s.skip_reason as SkipReason | null,
@@ -541,23 +535,21 @@ export function sportItemHref(item: Pick<SportItem, "date" | "key">): string {
   return `/sport?miesiac=${item.date.slice(0, 7)}&wybrany=${item.key}`;
 }
 
-// Statystyki 7 dni od weekStartDate: km i kcal tylko z wykonanych biegów,
+// Statystyki 7 dni od weekStartDate: km tylko z wykonanych biegów,
 // tempo = Σ czas / Σ km, done = wykonane sesje obu rodzajów.
 export function weekStats(
   items: SportItem[],
   weekStartDate: IsoDate,
-): { km: number; paceS: number | null; done: number; kcal: number } {
+): { km: number; paceS: number | null; done: number } {
   const koniec = addDays(weekStartDate, 6);
   let km = 0;
   let sekundy = 0;
-  let kcal = 0;
   let done = 0;
 
   for (const i of items) {
     if (i.date < weekStartDate || i.date > koniec || i.planned) continue;
     done += 1;
     if (i.kind === "run") {
-      kcal += i.kcal ?? 0;
       // tempo tylko z biegów z dystansem i czasem naraz
       if (i.distanceKm !== null && i.durationS !== null) {
         km += i.distanceKm;
@@ -565,7 +557,7 @@ export function weekStats(
       }
     }
   }
-  return { km, paceS: km > 0 ? sekundy / km : null, done, kcal };
+  return { km, paceS: km > 0 ? sekundy / km : null, done };
 }
 
 // Siatka miesiąca 6 × 7 dla 'YYYY-MM'
@@ -629,16 +621,16 @@ export function formatLastUsed(iso: string | null, timeZone: string): string {
 
 export type ExerciseKind = "wr" | "bw" | "wbw" | "dur" | "dist";
 
-// Rodzaje pomiaru: nazwa, przykład i nagłówki kolumn (a = null: jedna kolumna)
+// Rodzaje pomiaru: nazwa, przykład, nagłówki kolumn (a = null: jedna kolumna) i cel serii w szablonie
 export const EXERCISE_KINDS: Record<
   ExerciseKind,
-  { label: string; hint: string; a: string | null; b: string }
+  { label: string; hint: string; a: string | null; b: string; cel: string; celStart: string }
 > = {
-  wr: { label: "Ciężar i powtórzenia", hint: "np. wyciskanie, przysiad, wiosłowanie", a: "kg", b: "Powt." },
-  bw: { label: "Masa ciała", hint: "np. pompki, podciąganie, dipy", a: null, b: "Powt." },
-  wbw: { label: "Masa ciała z obciążeniem", hint: "np. podciąganie z obciążeniem", a: "+kg", b: "Powt." },
-  dur: { label: "Czas", hint: "np. plank, rozciąganie, mobilizacja", a: null, b: "Czas" },
-  dist: { label: "Dystans i czas", hint: "np. rower, wioślarz, spacer farmera", a: "km", b: "Czas" },
+  wr: { label: "Ciężar i powtórzenia", hint: "np. wyciskanie, przysiad", a: "kg", b: "Powt.", cel: "powt.", celStart: "8–10" },
+  bw: { label: "Masa ciała", hint: "np. pompki, podciąganie", a: null, b: "Powt.", cel: "powt.", celStart: "8–10" },
+  wbw: { label: "Masa ciała z obciążeniem", hint: "np. podciąganie z talerzem", a: "+kg", b: "Powt.", cel: "powt.", celStart: "8–10" },
+  dur: { label: "Czas", hint: "np. deska, rozciąganie", a: null, b: "Czas", cel: "czas", celStart: "45 s" },
+  dist: { label: "Dystans i czas", hint: "np. wioślarz, spacer farmera", a: "km", b: "Czas", cel: "dystans", celStart: "1 km" },
 };
 
 // Rodzaj ćwiczenia; starsze ćwiczenia bez kind: z masą ciała mają kolumnę +kg (nie gubią dociążeń)
@@ -683,6 +675,13 @@ export function formatSet(s: WynikSerii, kind: ExerciseKind): string | null {
   if (kind === "bw") return `${s.reps} powt.`;
   if (kind === "wbw") return s.weight_kg ? `+${formatKg(s.weight_kg)} × ${s.reps}` : `${s.reps} powt.`;
   return s.weight_kg === null ? `${s.reps} powt.` : `${formatKg(s.weight_kg)} × ${s.reps}`;
+}
+
+// Cel serii w szablonie z pierwszej serii treningu: „2,5 km”, „45 s”, „1:30” albo powtórzenia
+export function seriesTarget(s: Omit<WynikSerii, "weight_kg">): string {
+  if (s.distance_km) return `${formatKg(s.distance_km)} km`;
+  if (s.duration_s) return s.duration_s < 60 ? `${s.duration_s} s` : formatRest(s.duration_s);
+  return s.reps ? String(s.reps) : "8–10";
 }
 
 // „Poprzednio”: zrobione serie ćwiczenia z ostatniej wcześniejszej zakończonej sesji (po numerze)

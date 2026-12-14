@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-const { loadTemplates } = vi.hoisted(() => ({ loadTemplates: vi.fn() }));
+const { loadTemplates, loadUsedExercises } = vi.hoisted(() => ({ loadTemplates: vi.fn(), loadUsedExercises: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase/server", () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
   }),
 }));
-vi.mock("@/features/sport/load-sport", () => ({ loadTemplates }));
+vi.mock("@/features/sport/load-sport", () => ({ loadTemplates, loadUsedExercises }));
 vi.mock("@/features/sport/template-editor", () => ({
   TemplateEditor: () => null,
 }));
@@ -21,7 +21,8 @@ describe("/sport/szablony/nowy", () => {
     const profile = { clock: "12" };
     const exercises = [{ id: "e1" }];
     loadTemplates.mockResolvedValue({ profile, exercises, templates: [] });
-    const suspense = NowySzablonPage() as ReactElement<{
+    loadUsedExercises.mockResolvedValue(["e1"]);
+    const suspense = NowySzablonPage({ searchParams: Promise.resolve({ plan: "plan=2026-11-20&od=18%3A00" }) }) as ReactElement<{
       children: ReactElement;
     }>;
     const wewnetrzny = suspense.props.children as ReactElement<
@@ -29,7 +30,9 @@ describe("/sport/szablony/nowy", () => {
     > & { type: (p: Record<string, unknown>) => Promise<ReactElement> };
     const wynik = (await wewnetrzny.type(wewnetrzny.props)) as ReactElement<{
       data: unknown;
+      plan: string | null;
     }>;
-    expect(wynik.props.data).toEqual({ profile, exercises, template: null });
+    expect(wynik.props.data).toEqual({ profile, exercises, template: null, used: ["e1"] });
+    expect(wynik.props.plan).toBe("plan=2026-11-20&od=18%3A00");
   });
 });

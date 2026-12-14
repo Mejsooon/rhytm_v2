@@ -184,6 +184,7 @@ export async function loadCalendar(
     kategorieRes,
     sesjeRes,
     szablonyRes,
+    pozycjeRes,
     pominieciaRes,
     statusyRes,
     granicaRes,
@@ -229,6 +230,7 @@ export async function loadCalendar(
       )
       .order("start_local", { ascending: true }),
     supabase.from("workout_templates").select("*").eq("user_id", userId),
+    supabase.from("workout_template_items").select("template_id, sets_count, rest_s").eq("user_id", userId),
     supabase
       .from("template_skips")
       .select("*")
@@ -261,6 +263,7 @@ export async function loadCalendar(
     kategorieRes,
     sesjeRes,
     szablonyRes,
+    pozycjeRes,
     pominieciaRes,
     statusyRes,
     granicaRes,
@@ -371,6 +374,7 @@ export async function loadCalendar(
     ...sessionItems(pokazane, biegi, aktywnosci),
     ...templateOccurrences(
       (szablonyRes.data ?? []) as TemplateRow[],
+      pozycjeRes.data ?? [],
       (pominieciaRes.data ?? []) as SkipRow[],
       sesje,
       from,

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import type { Json } from "@/types/database";
 import { todayIso } from "@/components/controls/calendar-math";
 import { syncRenewals } from "@/features/money/renewals-sync";
+import { plPlural } from "@/features/sport/model";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { isSecretValue } from "@/features/vault/crypto";
@@ -1296,10 +1297,11 @@ export type TrashData = {
   rows: { id: string; title: string; pageTitle: string; deletedAt: string }[];
   learn: { kind: "book" | "course"; id: string; title: string; detail: string; deletedAt: string }[];
   projects: { kind: "project" | "task"; id: string; title: string; detail: string; deletedAt: string }[];
+  food: { kind: "recipe" | "product"; id: string; title: string; detail: string; deletedAt: string }[];
 };
 
 // Usunięte strony, usunięte wiersze z żywych tabel żywych stron, książki, kursy, projekty i zadania żywych projektów,
-// od najnowszych. Bez dawnych stron Książek i Projektów i ich wierszy: to samo jest w nowych modułach.
+// przepisy i produkty, od najnowszych. Bez dawnych stron Książek i Projektów i ich wierszy: to samo jest w nowych modułach.
 export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
   const supabase = await createClient();
   const {
@@ -1307,7 +1309,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [stronyRes, wierszeRes, ksiazkiRes, kursyRes, projektyRes, zadaniaRes] = await Promise.all([
+  const [stronyRes, wierszeRes, ksiazkiRes, kursyRes, projektyRes, zadaniaRes, przepisyRes, produktyRes] = await Promise.all([
     supabase
       .from("pages")
       .select("id, title, deleted_at, template_key")
@@ -1356,10 +1358,25 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .is("projects.deleted_at", null)
       .order("deleted_at", { ascending: false })
       .limit(500),
+    supabase
+      .from("food_recipes")
+      .select("id, name, time_min, servings, deleted_at")
+      .eq("user_id", user.id)
+      .not("deleted_at", "is", null)
+      .order("deleted_at", { ascending: false })
+      .limit(500),
+    supabase
+      .from("food_products")
+      .select("id, name, unit, kcal, deleted_at")
+      .eq("user_id", user.id)
+      .not("deleted_at", "is", null)
+      .order("deleted_at", { ascending: false })
+      .limit(500),
   ]);
   if (stronyRes.error || wierszeRes.error || ksiazkiRes.error || kursyRes.error) return { ok: false, message: BLAD_ZAPISU };
-  // Błąd Projektów chowa tylko ich pozycje
+  // Błąd Projektów albo Odżywiania chowa tylko ich pozycje
   for (const w of [projektyRes, zadaniaRes]) if (w.error) console.error("Kosz: nie udało się wczytać Projektów", w.error);
+  for (const w of [przepisyRes, produktyRes]) if (w.error) console.error("Kosz: nie udało się wczytać Odżywiania", w.error);
 
   return {
     ok: true,
@@ -1411,6 +1428,22 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
         title: z.title,
         detail: `Zadanie w ${z.projects.title}`,
         deletedAt: z.deleted_at ?? "",
+      })),
+    ],
+    food: [
+      ...(przepisyRes.data ?? []).map((p) => ({
+        kind: "recipe" as const,
+        id: p.id,
+        title: p.name,
+        detail: `Przepis · ${p.time_min} min · ${plPlural(p.servings, "porcja", "porcje", "porcji")}`,
+        deletedAt: p.deleted_at ?? "",
+      })),
+      ...(produktyRes.data ?? []).map((p) => ({
+        kind: "product" as const,
+        id: p.id,
+        title: p.name,
+        detail: `Produkt · ${Math.round(p.kcal)} kcal na 100 ${p.unit}`,
+        deletedAt: p.deleted_at ?? "",
       })),
     ],
   };

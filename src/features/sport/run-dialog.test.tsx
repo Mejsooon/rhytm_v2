@@ -74,6 +74,14 @@ describe("RunDialog", () => {
     expect(m.deleteItems).toHaveBeenCalledWith({ sessionIds: ["nowy"], occurrences: [] });
   });
 
+  it("edycja pokazuje zapisane kcal, a po zmianie dystansu liczy z wagi z dnia biegu", async () => {
+    okno({ item: bieg("b1", today, { distanceKm: 8, durationS: 2760, kcal: 650, weightKg: 80 }) });
+    expect(screen.getByTestId("kcal")).toHaveTextContent("≈ 650");
+    expect(screen.getByText("ponad spoczynek, waga 80 kg")).toBeInTheDocument();
+    await wpisz("Dystans", "10");
+    expect(screen.getByTestId("kcal")).toHaveTextContent("≈ 800");
+  });
+
   it("edycja zachowuje samopoczucie i nie oferuje Cofnij", async () => {
     okno({ item: bieg("b1", today, { distanceKm: 10, durationS: 3300, difficulty: 7, feeling: "great", note: "las" }) });
     await wpisz("Dystans", "11");

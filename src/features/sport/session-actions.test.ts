@@ -99,7 +99,7 @@ describe("markMissed", () => {
       type: "gym",
       title: "Push",
       start_local: "2026-12-01T17:00:00",
-      end_local: "2026-12-01T18:30:00",
+      end_local: "2026-12-01T18:00:00",
       template_id: SZABLON,
       template_date: "2026-12-01",
       skipped_at: "2026-12-02T10:00:00.000Z",
@@ -216,7 +216,7 @@ describe("moveSession", () => {
       date: "2026-12-05",
       start: "23:00",
       endDate: "2026-12-06",
-      end: "00:30",
+      end: "00:00",
       showInCalendar: true,
     });
   });
@@ -227,7 +227,7 @@ describe("moveSession", () => {
     tables.sport_sessions = [fakeTable({ single: szkic }), zapis];
     const wynik = await moveSession(wystapienie, "2026-12-05");
     expect(wynik).toMatchObject({ ok: true, before: { draft: true, startLocal: "2026-12-02T09:00:00" } });
-    expect(zapis.update).toHaveBeenCalledWith(expect.objectContaining({ draft: false, start_local: "2026-12-05T17:00:00", end_local: "2026-12-05T18:30:00" }));
+    expect(zapis.update).toHaveBeenCalledWith(expect.objectContaining({ draft: false, start_local: "2026-12-05T17:00:00", end_local: "2026-12-05T18:00:00" }));
     expect(planGymSession).not.toHaveBeenCalled();
     if (!wynik.ok) return;
     await undoSession(SESJA, wynik.before);

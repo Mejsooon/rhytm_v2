@@ -19,8 +19,10 @@ import { cn } from "@/lib/utils";
 import { copyWorkout, deleteTemplate, saveSessionAsTemplate } from "./actions";
 import { exerciseSessions, nextGoal } from "./exercise-stats";
 import { openGymLog } from "./gym-actions";
-import { exerciseCatalog, ExerciseIcon } from "./gym-dialogs";
+import { ExerciseIcon } from "./gym-dialogs";
 import { historiaZTreningiem } from "./gym-log";
+import { gymMet, metKcal } from "./kcal";
+import { exerciseCatalog } from "./library";
 import type { WorkoutData } from "./load-sport";
 import {
   effectiveKg,
@@ -188,6 +190,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
   const razem = objetosc(zrobione);
   const roznica = razem - objetoscPoprzedniego;
   const procent = objetoscPoprzedniego > 0 ? Math.max(1, Math.round((Math.abs(roznica) / objetoscPoprzedniego) * 100)) : 0;
+  const kcal = session.kcal ?? metKcal(gymMet(session.difficulty), czasMin === null ? null : czasMin * 60, profile.weightKg);
   const odczyt: Readout[] = [
     {
       k: "Czas",
@@ -224,6 +227,12 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       u: session.difficulty === null ? "" : "/ 10",
       sub: session.difficulty === null ? "" : trudnoscSlownie(session.difficulty),
       ...(session.difficulty !== null && { bar: { done: session.difficulty * 10, planned: 0 } }),
+    },
+    {
+      k: "Kcal",
+      v: kcal === null ? "—" : `≈ ${kcal}`,
+      u: "",
+      sub: kcal !== null ? "ponad spoczynek" : czasMin === null ? "uzupełnij czas" : "brak wagi w profilu",
     },
     {
       k: "Rekordy",

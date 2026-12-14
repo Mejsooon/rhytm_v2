@@ -1,24 +1,17 @@
 "use client";
 
-// Okna wpisu siłowni (CMGymLog: pick, fin) i formularz własnego ćwiczenia. Rama i pola z sport-dialog.
+// Okna wpisu siłowni (CMGymLog: pick, fin) i ikona ćwiczenia. Rama i pola z sport-dialog.
 import { useState } from "react";
-import { Check, Plus, Search, Trophy } from "lucide-react";
+import { Check, Search, Trophy } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
-import type { ExerciseInput } from "./actions";
-import { EXERCISE_LIBRARY } from "./library";
-import { EXERCISE_KINDS, kindOf, type ExerciseKind, type ExerciseRow } from "./model";
+import { catalogMeta, PARTIE, type CatalogItem } from "./library";
 import { FERR, FLD, LBL, POLE, RpeScale, SportDialog, SwitchRow } from "./sport-dialog";
 
-const PARTIE = ["Klatka", "Barki", "Plecy", "Nogi", "Biceps", "Triceps", "Brzuch"];
-// „Ramiona” i „Inne” mają tylko własne ćwiczenia
-const PARTIE_WLASNE = [...PARTIE, "Ramiona", "Inne"];
-const SPRZET = ["Sztanga", "Hantle", "Kettlebell", "Wyciąg", "Maszyna", "Masa ciała", "Guma", "Brak / inne"];
 const KOLORY: Record<string, string> = {
   Klatka: "bg-[#fff1e8] text-[#9a3412]",
   Barki: "bg-[#eef2fd] text-[#1d3b8f]",
@@ -26,36 +19,8 @@ const KOLORY: Record<string, string> = {
   Plecy: "bg-[#ecf5ee] text-[#2f5239]",
   Nogi: "bg-[#fdf6dc] text-[#713f12]",
   Biceps: "bg-[#fdecf3] text-[#9d174d]",
+  Inne: "bg-[#f4f4f5] text-[#52525b]",
 };
-
-// Grupa z bazy („triceps”, „pośladki”…) → partia z makiety
-function partia(group: string | null): string {
-  const g = (group ?? "").toLowerCase();
-  if (g === "pośladki") return "Nogi";
-  return PARTIE_WLASNE.find((p) => p.toLowerCase() === g) ?? "Inne";
-}
-
-type Pozycja = { id: string | null; name: string; group: string; equipment: string; kind: ExerciseKind };
-
-// Ćwiczenia użytkownika i biblioteki (bez duplikatów nazw)
-export function exerciseCatalog(own: ExerciseRow[]): Pozycja[] {
-  const wynik: Pozycja[] = own.map((e) => {
-    const zBiblioteki = EXERCISE_LIBRARY.find((l) => l.name.toLowerCase() === e.name.toLowerCase());
-    return {
-      id: e.id,
-      name: e.name,
-      group: partia(e.muscle_group),
-      equipment: e.equipment ?? zBiblioteki?.equipment ?? "Brak / inne",
-      kind: kindOf(e),
-    };
-  });
-  const sa = new Set(own.map((e) => e.name.toLowerCase()));
-  for (const l of EXERCISE_LIBRARY) {
-    if (!sa.has(l.name.toLowerCase()))
-      wynik.push({ id: null, name: l.name, group: partia(l.group), equipment: l.equipment, kind: l.kind });
-  }
-  return wynik.sort((a, b) => a.name.localeCompare(b.name, "pl"));
-}
 
 // .exi.sm: inicjały ćwiczenia w kolorze partii
 export function ExerciseIcon({ name, group, className }: { name: string; group: string; className?: string }) {
@@ -64,13 +29,32 @@ export function ExerciseIcon({ name, group, className }: { name: string; group: 
       aria-hidden="true"
       className={cn("grid size-7 flex-none place-items-center rounded-[8px] text-[10px] font-bold tracking-[.02em]", KOLORY[group] ?? "bg-[#f1f5f9] text-[#334155]", className)}
     >
-      {name.split(" ").filter((s) => s.length > 2).slice(0, 2).map((s) => s[0]).join("").toUpperCase()}
+      {(name.split(" ").filter((s) => s.length > 2).slice(0, 2).map((s) => s[0]).join("") || name.slice(0, 1)).toUpperCase()}
     </span>
   );
 }
 
+// Ostatni wiersz listy wyboru (tu i w edytorze szablonu): otwiera okno nowego ćwiczenia
+export function NewExerciseRow({ label, hint, hintClass = "text-xs leading-4 text-[#52525b]", onClick }: { label: string; hint: string; hintClass?: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-[8px] border-0 bg-transparent px-2 py-[7px] text-left outline-none hover:bg-[#f4f4f5] focus-visible:shadow-[inset_0_0_0_2px_#3f7350]"
+    >
+      <span aria-hidden="true" className="grid size-7 flex-none place-items-center rounded-[8px] bg-[#f4f4f5] text-[10px] font-bold text-[#52525b]">
+        +
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <b className="truncate text-sm leading-5 font-medium">{label}</b>
+        <span className={cn("truncate", hintClass)}>{hint}</span>
+      </span>
+    </button>
+  );
+}
+
 export function ExercisePickDialog({
-  exercises,
+  catalog,
   inWorkout,
   onClose,
   onAdd,
@@ -78,11 +62,11 @@ export function ExercisePickDialog({
   selected,
   onSelect,
 }: {
-  exercises: ExerciseRow[];
+  catalog: CatalogItem[];
   inWorkout: string[];
   onClose: () => void;
   onAdd: (names: string[]) => void;
-  // „Utwórz „…””: otwiera formularz z tą nazwą i partią
+  // „Utwórz „…”” i „Nowe ćwiczenie”: otwiera okno ćwiczenia z tą nazwą i partią
   onNew: (name: string, group: string) => void;
   selected: string[];
   onSelect: (names: string[]) => void;
@@ -90,11 +74,10 @@ export function ExercisePickDialog({
   const [q, setQ] = useState("");
   const [filtr, setFiltr] = useState("Wszystkie");
   const szukane = q.trim().toLowerCase();
-  const nazwa = q.trim() ? q.trim()[0].toUpperCase() + q.trim().slice(1) : "";
+  // Nazwa nowego ćwiczenia; zajętej nie proponujemy
+  const nazwa = catalog.some((p) => p.name.toLowerCase() === szukane) ? "" : q.trim();
   const wTreningu = new Set(inWorkout.map((n) => n.toLowerCase()));
-  const katalog = exerciseCatalog(exercises);
-  const lista = katalog.filter((p) => (filtr === "Wszystkie" || p.group === filtr) && p.name.toLowerCase().includes(szukane));
-  const partie = [...PARTIE, ...["Ramiona", "Inne"].filter((g) => katalog.some((p) => p.group === g))];
+  const lista = catalog.filter((p) => !p.hidden && (filtr === "Wszystkie" || p.group === filtr) && p.name.toLowerCase().includes(szukane));
 
   return (
     <SportDialog
@@ -122,7 +105,7 @@ export function ExercisePickDialog({
         />
       </label>
       <ToggleGroup type="single" aria-label="Partia mięśni" value={filtr} onValueChange={(v) => v && setFiltr(v)} spacing={1.5} className="flex-none flex-wrap">
-        {["Wszystkie", ...partie].map((p) => (
+        {["Wszystkie", ...PARTIE].map((p) => (
           <ToggleGroupItem key={p} value={p} className={CHIP}>
             {p}
           </ToggleGroupItem>
@@ -152,7 +135,7 @@ export function ExercisePickDialog({
               <ExerciseIcon name={p.name} group={p.group} />
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-sm leading-5 font-medium">{p.name}</b>
-                <span className="block truncate text-xs leading-4 text-[#52525b]">{`${p.group} · ${p.equipment.toLowerCase()}`}</span>
+                <span className="block truncate text-xs leading-4 text-[#52525b]">{catalogMeta(p)}</span>
               </span>
               {jest ? (
                 <span className="inline-flex h-6 items-center rounded-[4px] bg-[#f4f4f5] px-[9px] text-xs font-medium text-[#52525b]">w treningu</span>
@@ -167,109 +150,9 @@ export function ExercisePickDialog({
             </button>
           );
         })}
-        {nazwa && !katalog.some((p) => p.name.toLowerCase() === szukane) && (
-          <div className={cn("flex flex-none flex-col items-center gap-1.5", lista.length === 0 ? "py-[18px]" : "py-2")}>
-            {lista.length === 0 && <span className="text-[13px] text-[#52525b]">{`Nie ma „${nazwa}” w bibliotece.`}</span>}
-            <Button variant="outline" size="sm" className="border-black/10 bg-white text-[13.5px]" onClick={() => onNew(nazwa, filtr === "Wszystkie" ? "Inne" : filtr)}>
-              <Plus aria-hidden="true" />
-              {`Utwórz „${nazwa}”`}
-            </Button>
-          </div>
-        )}
-        {!nazwa && lista.length === 0 && <p className="m-0 py-[18px] text-center text-[13px] text-[#52525b]">Nie ma jeszcze ćwiczeń tej partii. Wpisz nazwę, żeby dodać własne.</p>}
+        {lista.length === 0 && <p className="m-0 px-2 py-3.5 text-[13px] leading-[18px] text-[#52525b]">{q.trim() ? `Nie ma „${q.trim()}” na liście.` : "Nie ma jeszcze ćwiczeń tej partii."}</p>}
+        <NewExerciseRow label={nazwa ? `Utwórz „${nazwa}”` : "Nowe ćwiczenie"} hint="podasz partię, sprzęt i sposób mierzenia" onClick={() => onNew(nazwa, filtr === "Wszystkie" ? "" : filtr)} />
       </div>
-    </SportDialog>
-  );
-}
-
-export function ExerciseFormDialog({
-  initial,
-  takenNames,
-  kindWarning,
-  onCancel,
-  onSave,
-}: {
-  // id = edycja
-  initial: ExerciseInput;
-  takenNames: string[];
-  // W treningu są wpisane serie tego ćwiczenia (zmiana rodzaju je wyczyści)
-  kindWarning: boolean;
-  onCancel: () => void;
-  // false = zapis się nie udał, okno zostaje
-  onSave: (input: ExerciseInput) => Promise<boolean>;
-}) {
-  const [f, setF] = useState(initial);
-  const [zapisuje, setZapisuje] = useState(false);
-  const nazwa = f.name.trim();
-  const zajeta = takenNames.some((n) => n.toLowerCase() === nazwa.toLowerCase() && n.toLowerCase() !== initial.name.toLowerCase());
-
-  const chipy = (etykieta: string, opcje: string[], wartosc: string, ustaw: (v: string) => void) => (
-    <>
-      <span className={cn(LBL, "mt-1.5")}>{etykieta}</span>
-      <ToggleGroup type="single" aria-label={etykieta} value={wartosc} onValueChange={(v) => v && ustaw(v)} spacing={1.5} className="flex-none flex-wrap">
-        {opcje.map((o) => (
-          <ToggleGroupItem key={o} value={o} className={CHIP}>
-            {o}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </>
-  );
-
-  return (
-    <SportDialog
-      title={initial.id ? "Edytuj ćwiczenie" : "Nowe ćwiczenie"}
-      description="Rodzaj pomiaru decyduje, co wpisujesz w seriach."
-      pending={zapisuje}
-      onClose={onCancel}
-      actions={
-        <Button
-          className="px-4"
-          disabled={nazwa === "" || zajeta || zapisuje}
-          onClick={async () => {
-            setZapisuje(true);
-            if (!(await onSave({ ...f, name: nazwa }))) setZapisuje(false);
-          }}
-        >
-          {initial.id ? "Zapisz zmiany" : "Utwórz ćwiczenie"}
-        </Button>
-      }
-    >
-      <label className={FLD}>
-        <span className={LBL}>Nazwa</span>
-        <Input
-          className={cn(POLE, "font-sans")}
-          value={f.name}
-          maxLength={60}
-          placeholder="np. Rozciąganie"
-          aria-invalid={zajeta}
-          onChange={(e) => setF({ ...f, name: e.target.value })}
-        />
-      </label>
-      {zajeta && (
-        <p role="alert" className={FERR}>
-          Taka nazwa już istnieje.
-        </p>
-      )}
-      <span className={cn(LBL, "mt-1.5")}>Rodzaj pomiaru</span>
-      <RadioGroup aria-label="Rodzaj pomiaru" value={f.kind} onValueChange={(v) => setF({ ...f, kind: v as ExerciseKind })} className="flex-none gap-1.5">
-        {(Object.keys(EXERCISE_KINDS) as ExerciseKind[]).map((k) => (
-          <label key={k} className="flex cursor-pointer items-center gap-2.5 rounded-[8px] border border-[#f0f0f2] px-3 py-2 hover:bg-[#fafafa] has-[[data-state=checked]]:border-[#18181b]">
-            <RadioGroupItem value={k} />
-            <span>
-              <b className="block text-[13px] leading-5 font-medium">{EXERCISE_KINDS[k].label}</b>
-              <span className="block text-xs leading-4 text-[#71717a]">{EXERCISE_KINDS[k].hint}</span>
-            </span>
-          </label>
-        ))}
-      </RadioGroup>
-      {kindWarning && f.kind !== initial.kind && (
-        <p role="alert" className="m-0 text-xs text-[#b45309]">
-          Zmiana rodzaju wyczyści serie wpisane w tym treningu.
-        </p>
-      )}
-      {chipy("Partia mięśni", PARTIE_WLASNE, partia(f.group), (v) => setF({ ...f, group: v.toLowerCase() }))}
-      {chipy("Sprzęt", SPRZET, f.equipment, (v) => setF({ ...f, equipment: v }))}
     </SportDialog>
   );
 }
@@ -333,7 +216,7 @@ export function FinishDialog({
         </Button>
       }
     >
-      <div className="grid flex-none grid-cols-4 gap-px overflow-hidden rounded-[12px] border border-[#f0f0f2] bg-[#f0f0f2]">
+      <div className="grid flex-none grid-cols-[repeat(5,auto)] gap-px overflow-hidden rounded-[12px] border border-[#f0f0f2] bg-[#f0f0f2]">
         {stats.map(([k, v]) => (
           <div key={k} className="flex flex-col gap-0.5 bg-[#fafafa] px-3 py-2.5">
             <span className="text-xs leading-4 text-[#52525b]">{k}</span>

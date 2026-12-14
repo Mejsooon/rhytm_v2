@@ -188,6 +188,15 @@ describe("flowMode", () => {
     expect(tryb([blok(DZIS, "planned", { startMin: 1350 })], 1325).mode).toBe("day");
   });
 
+  it("posiłki do potwierdzenia po 21:00 → evening, także bez bloków do decyzji i w dniu bez bloków", () => {
+    const zPosilkami = (blocks: TodayBlock[], nowMin: number, eveningSummary = true) => flowMode({ blocks, today: DZIS, nowMin, isNew: false, eveningSummary, meals: 2 });
+    expect(zPosilkami([blok(DZIS, "done")], 1325)).toEqual({ mode: "evening", endedKey: null, summarized: false });
+    expect(zPosilkami([blok(DZIS, "planned", { startMin: 1350 })], 1325).mode).toBe("evening");
+    expect(zPosilkami([], 1325).mode).toBe("evening");
+    expect(zPosilkami([], 1200).mode).toBe("free");
+    expect(zPosilkami([blok(DZIS, "done")], 1325, false).mode).toBe("day");
+  });
+
   describe("ustawienia potwierdzania", () => {
     const zUstawieniami = (blocks: TodayBlock[], nowMin: number, u: { confirmAsk?: boolean; eveningSummary?: boolean; eveningSummaryMin?: number }) =>
       flowMode({ ...u, blocks, today: DZIS, nowMin, isNew: false });

@@ -161,6 +161,12 @@ describe("GET /api/eksport", () => {
       "project_tasks",
       "project_blocks",
       "project_log",
+      "food_goals",
+      "food_products",
+      "food_recipes",
+      "food_recipe_items",
+      "food_entries",
+      "food_shopping",
       "vaults",
       "push_subscriptions",
     ]);

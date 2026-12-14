@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +6,6 @@ const m = vi.hoisted(() => ({
   saveRun: vi.fn(),
   planGymSession: vi.fn(),
   saveActivity: vi.fn(),
-  moveSession: vi.fn(),
   undoSession: vi.fn(),
   loadMoveBusy: vi.fn(),
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
@@ -16,7 +15,7 @@ vi.mock("sonner", () => ({ toast: m.toast }));
 vi.mock("@/features/calendar/actions", () => ({ loadMoveBusy: m.loadMoveBusy }));
 vi.mock("./actions", () => ({ saveRun: m.saveRun, planGymSession: m.planGymSession }));
 vi.mock("./activity-actions", () => ({ saveActivity: m.saveActivity }));
-vi.mock("./session-actions", () => ({ moveSession: m.moveSession, undoSession: m.undoSession }));
+vi.mock("./session-actions", () => ({ undoSession: m.undoSession }));
 
 import { estimateMinutes, hhmm, type SportItem } from "./model";
 import { PlanDialog } from "./plan-dialog";
@@ -30,7 +29,7 @@ function okno(zmiany: Partial<Parameters<typeof PlanDialog>[0]> = {}) {
   render(<PlanDialog mode="new" prefill={{ kind: "gym" }} data={dane} {...wywolania} {...zmiany} />);
   return wywolania;
 }
-const zmien = (item: SportItem) => okno({ mode: "move", prefill: { kind: item.kind, item } });
+const zmien = (item: SportItem) => okno({ mode: "edit", prefill: { kind: item.kind, item } });
 const pole = (nazwa: string) => screen.getByRole("textbox", { name: nazwa });
 async function wpisz(nazwa: string, tekst: string) {
   await userEvent.clear(pole(nazwa));
@@ -47,7 +46,6 @@ beforeEach(() => {
   m.saveRun.mockResolvedValue({ ok: true, id: "r1" });
   m.saveActivity.mockResolvedValue({ ok: true, id: "a1" });
   m.planGymSession.mockResolvedValue({ ok: true, id: "g1", before: null });
-  m.moveSession.mockResolvedValue({ ok: true, id: "b1", before: PRZED });
   m.undoSession.mockResolvedValue({ ok: true });
 });
 
@@ -149,44 +147,63 @@ describe("Zaplanuj trening", () => {
   });
 });
 
-describe("Zmień termin treningu", () => {
-  it("zmiana terminu biegu zapisuje i Cofnij przywraca", async () => {
-    zmien(dlugiBieg());
+describe("Edytuj trening", () => {
+  it("bieg: rodzaj, dystans, tempo i dzień idą razem, a Cofnij zapisuje dane sprzed zmiany", async () => {
+    zmien(dlugiBieg({ runKind: "long", note: "spokojnie", difficulty: 4 }));
+    expect(pole("Dystans")).toHaveValue("14");
+    expect(pole("Tempo docelowe")).toHaveValue("5:43");
+    await klik("Interwały", "radio");
+    await wpisz("Dystans", "6");
+    await wpisz("Tempo docelowe", "5:00");
+    expect(pole("Do")).toHaveValue("09:30");
     await klik("Jutro", "radio");
-    await wpisz("Od", "10:00");
-    await klik("75 min");
     await klik("Zapisz zmiany");
-    expect(m.moveSession).toHaveBeenCalledWith({ sessionId: "b1" }, "2026-11-18", "10:00", "11:15", { endDate: "2026-11-18", showInCalendar: true });
-    await waitFor(() => expect(m.toast.mock.calls.at(-1)?.[0]).toBe("Przeniesiono „Długi bieg” na śr. 18.11 · 10:00"));
+    expect(m.saveRun).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "b1", kind: "intervals", date: "2026-11-18", start: "09:00", distanceKm: 6, durationS: null, plannedMin: 30, note: "spokojnie", difficulty: 4 }),
+    );
+    await waitFor(() => expect(m.toast.mock.calls.at(-1)?.[0]).toBe("Zapisano „Interwały” · śr. 18.11 · 09:00–09:30"));
     await cofnij();
+    expect(m.saveRun).toHaveBeenLastCalledWith(expect.objectContaining({ id: "b1", kind: "long", date: "2026-11-21", distanceKm: 14, plannedMin: 80 }));
     expect(m.undoSession).toHaveBeenCalledWith("b1", PRZED);
   });
 
-  it("starszy plan bez końca po zmianie dnia nie dostaje zmyślonego końca", async () => {
-    zmien(dlugiBieg({ endLocal: null, durationMin: 60 }));
-    await klik("Jutro", "radio");
+  it("inny sport: zmiana sportu i godziny, notatka zostaje, Cofnij przywraca", async () => {
+    zmien(dlugiBieg({ kind: "other", title: "Tenis", color: "#2f5fd0", runKind: null, distanceKm: null, note: "kort 3" }));
+    await klik("Rower", "radio");
+    await wpisz("Od", "10:00");
     await klik("Zapisz zmiany");
-    expect(m.moveSession).toHaveBeenCalledWith({ sessionId: "b1" }, "2026-11-18", "09:00", undefined, { showInCalendar: true });
+    expect(m.saveActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "b1", kind: "Rower", done: false, date: "2026-11-21", start: "10:00", durationS: 4800, distanceKm: null, note: "kort 3" }),
+    );
+    await waitFor(() => expect(m.toast).toHaveBeenCalled());
+    await cofnij();
+    expect(m.saveActivity).toHaveBeenLastCalledWith(expect.objectContaining({ id: "b1", kind: "Tenis", start: "09:00", durationS: 4800 }));
+    expect(m.undoSession).toHaveBeenCalledWith("b1", PRZED);
   });
 
-  it("60 min wybrane w planie bez końca zapisuje koniec", async () => {
-    zmien(dlugiBieg({ endLocal: null, durationMin: 60 }));
+  it("starszy plan bez końca i bez dystansu: zmiana dnia niczego nie zmyśla, 60 min zapisuje koniec", async () => {
+    zmien(dlugiBieg({ endLocal: null, durationMin: 60, distanceKm: null }));
+    await klik("Jutro", "radio");
+    await klik("Zapisz zmiany");
+    expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-18", distanceKm: null, plannedMin: null }));
+    cleanup();
+    zmien(dlugiBieg({ endLocal: null, durationMin: 60, distanceKm: null }));
     await klik("60 min");
     await klik("Zapisz zmiany");
-    expect(m.moveSession).toHaveBeenCalledWith({ sessionId: "b1" }, "2026-11-21", "09:00", "10:00", { endDate: "2026-11-21", showInCalendar: true });
+    expect(m.saveRun).toHaveBeenLastCalledWith(expect.objectContaining({ plannedMin: 60 }));
   });
 
   it("siłownia bez szablonu zachowuje swój tytuł w komunikacie", async () => {
     zmien(dlugiBieg({ kind: "gym", title: "Mobilność", runKind: null, distanceKm: null }));
     await klik("Zapisz zmiany");
-    await waitFor(() => expect(m.toast.mock.calls.at(-1)?.[0]).toBe("Przeniesiono „Mobilność” na sob. 21.11 · 09:00"));
+    await waitFor(() => expect(m.toast.mock.calls.at(-1)?.[0]).toBe("Zapisano „Mobilność” · sob. 21.11 · 09:00–10:20"));
   });
 
-  it("trening przez północ daje się przenieść bez zmiany długości", async () => {
+  it("trening przez północ zachowuje długość", async () => {
     zmien(dlugiBieg({ startMin: 1410, durationMin: 60, endLocal: "2026-11-22T00:30:00" }));
     await klik("Jutro", "radio");
     await klik("Zapisz zmiany");
-    expect(m.moveSession).toHaveBeenCalledWith({ sessionId: "b1" }, "2026-11-18", "23:30", undefined, { showInCalendar: true });
+    expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-18", start: "23:30", plannedMin: 60 }));
   });
 
   it("wystąpienie szablonu planuje sesję z dniem planu; inny szablon idzie osobno i bez Cofnij", async () => {
@@ -208,5 +225,21 @@ describe("Zmień termin treningu", () => {
     await klik("Usuń trening");
     expect(onDelete).toHaveBeenCalledWith(item);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("„Utwórz szablon” zabiera dzień i godziny, a powrót otwiera okno z nowym szablonem i tym samym terminem", async () => {
+    const { onClose } = okno({ prefill: { kind: "gym", date: "2026-11-20" } });
+    await wpisz("Od", "18:00");
+    await klik("75 min");
+    const link = screen.getByRole("link", { name: /^Utwórz szablon/ });
+    const plan = new URLSearchParams(new URL(link.getAttribute("href")!, "http://x").searchParams.get("plan")!);
+    expect(Object.fromEntries(plan)).toEqual({ miesiac: "2026-11", plan: "2026-11-20", od: "18:00", do: "19:15", szablon: SZABLON_PUSH });
+    await userEvent.click(link);
+    expect(onClose).toHaveBeenCalled();
+    cleanup();
+
+    okno({ prefill: { kind: "gym", date: "2026-11-20", start: "18:00", end: "19:15", templateId: SZABLON_PUSH } });
+    await klik("Zaplanuj");
+    expect(m.planGymSession).toHaveBeenCalledWith(expect.objectContaining({ templateId: SZABLON_PUSH, date: "2026-11-20", start: "18:00", end: "19:15" }));
   });
 });

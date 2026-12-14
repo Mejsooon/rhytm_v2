@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { refreshGoalAfterWeight } from "@/features/food/goal-actions";
 import { goalsSchema, profileSchema } from "@/features/profile/schemas";
 import { createClient } from "@/lib/supabase/server";
 
@@ -46,11 +47,20 @@ export async function saveProfile(input: {
   if (!parsed.success)
     return { ok: false, errors: bledyPol(parsed.error.issues) };
 
+  const { data: stary, error: bladOdczytu } = await supabase.from("profiles").select("weight_kg").eq("user_id", user.id).maybeSingle();
+  if (bladOdczytu) return { ok: false, errors: { form: BLAD_ZAPISU } };
   const { error } = await supabase
     .from("profiles")
     .update(parsed.data)
     .eq("user_id", user.id);
   if (error) return { ok: false, errors: { form: BLAD_ZAPISU } };
+
+  // Nowa waga zmienia automatyczne cele makro od dziś. Gdy się nie uda, wraca stara waga, żeby „Zapisz” spróbował jeszcze raz.
+  const stara = stary?.weight_kg ?? null;
+  if (stara !== parsed.data.weight_kg && !(await refreshGoalAfterWeight(stara).catch(() => null))?.ok) {
+    await supabase.from("profiles").update({ weight_kg: stara }).eq("user_id", user.id);
+    return { ok: false, errors: { form: BLAD_ZAPISU } };
+  }
 
   revalidatePath("/", "layout");
   return { ok: true };

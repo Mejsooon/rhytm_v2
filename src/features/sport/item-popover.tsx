@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { PopoverContent } from "@/components/ui/popover";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
+import { sessionBurn } from "./kcal";
 import {
   FEELINGS,
   formatDuration,
@@ -101,7 +102,18 @@ export function ItemPopover({
   const dzien = new Intl.DateTimeFormat("pl-PL", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${item.date}T00:00:00Z`));
   const notatka = [item.feeling && FEELINGS[item.feeling], item.note?.trim()].filter(Boolean).join(" · ");
 
-  const czas = zrobiony ? formatDuration(item.durationS ?? item.durationMin * 60) : "—";
+  // Zrobiony bez końca i bez czasu ma tylko domyślną długość bloku, więc nie ma czasu do pokazania
+  const czas = zrobiony && (item.durationS !== null || item.endLocal !== null) ? formatDuration(item.durationS ?? item.durationMin * 60) : "—";
+  // Własne sporty mają średnie MET, jak nieznane
+  const spalone = sessionBurn(item, clock, dane.profile.weightKg, []);
+  const kcal =
+    !zrobiony && (status !== "planned" || (item.kind === "run" && item.distanceKm === null))
+      ? "—"
+      : spalone.missing
+        ? spalone.missing === "time"
+          ? "uzupełnij czas"
+          : "uzupełnij wagę"
+        : `${zrobiony ? "" : "plan "}≈ ${spalone.kcal}`;
   let fakty: [string, string][];
   if (item.kind === "run") {
     // Tempo planu z długości bloku, a bez końca bloku nieznane
@@ -110,7 +122,7 @@ export function ItemPopover({
       ["Dystans", item.distanceKm === null ? "—" : `${zrobiony ? "" : "plan "}${formatKm(item.distanceKm)} km`],
       ["Tempo", item.distanceKm && sekundy ? `${formatPace(sekundy / item.distanceKm)} /km` : "—"],
       ["Czas", czas],
-      ["Kcal", zrobiony && item.kcal !== null ? `≈ ${item.kcal}` : "—"],
+      ["Kcal", kcal],
     ];
   } else if (item.kind === "gym") {
     const { sets, volume } = gymResult(item, dane);
@@ -118,12 +130,12 @@ export function ItemPopover({
       ["Serie", sets ?? "—"],
       ["Objętość", volume ?? "—"],
       ["Czas", czas],
-      ["Szablon", dane.templates.find((t) => t.id === item.templateId)?.name ?? "—"],
+      ["Kcal", kcal],
     ];
   } else {
     fakty = [
       ["Czas", czas],
-      ["Kcal", zrobiony && item.kcal !== null ? `≈ ${item.kcal}` : "—"],
+      ["Kcal", kcal],
       ["Dystans", item.distanceKm === null ? "—" : `${zrobiony ? "" : "plan "}${formatKm(item.distanceKm)} km`],
       ["Sport", item.title],
     ];
@@ -137,7 +149,7 @@ export function ItemPopover({
   } else if (status === "planned") {
     przyciski.push(
       { napis: item.kind === "gym" ? "Zacznij trening" : "Zapisz wynik", akcja: () => akcje.onResult(item, "save"), wyglad: "default" },
-      { napis: "Zmień termin", akcja: () => akcje.onReschedule(item) },
+      { napis: "Edytuj", akcja: () => akcje.onReschedule(item) },
       { napis: "Pomiń", akcja: () => akcje.onSkip(item), wyglad: "ghost" },
     );
   } else if (status === "missed") {

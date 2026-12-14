@@ -9,7 +9,8 @@ import { todayIso } from "@/components/controls/calendar-math";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
-import { activityKcal, activityKinds } from "./activities";
+import { activityKinds } from "./activities";
+import { metKcal } from "./kcal";
 import { loadSportAll } from "./load-sport";
 import { BLAD_PRZYSZLOSCI, formatDuration } from "./model";
 import { runRecords } from "./overview-model";
@@ -77,7 +78,7 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult &
   // Sesja sprzed edycji: wraca, gdy zapis danych aktywności się nie uda
   let przedEdycja = null;
   // Stan sprzed edycji: powiadomienie o rekordzie tylko, gdy edycja go poprawia
-  let poprzedni: { completed: boolean; kind: string; distance_km: number | null } | null = null;
+  let poprzedni: { completed: boolean; kind: string; distance_km: number | null; duration_s: number | null; kcal: number | null } | null = null;
   if (a.id) {
     const [staraSesja, staraAktywnosc] = await Promise.all([
       supabase
@@ -86,7 +87,7 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult &
         .eq("id", a.id)
         .eq("user_id", user.id)
         .maybeSingle(),
-      supabase.from("activities").select("kind, distance_km").eq("session_id", a.id).eq("user_id", user.id).maybeSingle(),
+      supabase.from("activities").select("kind, distance_km, duration_s, kcal").eq("session_id", a.id).eq("user_id", user.id).maybeSingle(),
     ]);
     if (staraSesja.error || staraAktywnosc.error) return { ok: false, message: BLAD_ZAPISU };
     przedEdycja = staraSesja.data;
@@ -131,6 +132,8 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult &
   }
 
   const dystans = (znany?.hasDistance ?? a.hasDistance) ? a.distanceKm : null;
+  // Edycja samej notatki albo trudności nie przelicza kcal dawnego treningu z dzisiejszej wagi
+  const teSameKcal = poprzedni?.completed && poprzedni.kcal !== null && poprzedni.kind === nazwa && poprzedni.duration_s === a.durationS;
   const { error } = await supabase.from("activities").upsert(
     {
       session_id: sessionId,
@@ -139,7 +142,7 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult &
       distance_km: dystans,
       duration_s: a.durationS,
       difficulty: a.difficulty,
-      kcal: a.done ? activityKcal(znany?.met ?? 5, a.durationS, profil.data?.weight_kg ?? null) : null,
+      kcal: !a.done ? null : teSameKcal ? poprzedni!.kcal : metKcal(znany?.met ?? 5, a.durationS, profil.data?.weight_kg ?? null),
     },
     { onConflict: "session_id" },
   );

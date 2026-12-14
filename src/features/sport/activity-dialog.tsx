@@ -11,8 +11,9 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
-import { ACTIVITY_COLORS, activityKcal, activityKinds, type ActivityKindRow } from "./activities";
+import { ACTIVITY_COLORS, activityKinds, type ActivityKindRow } from "./activities";
 import { saveActivity, type ActivityInput } from "./activity-actions";
+import { metKcal } from "./kcal";
 import type { SportProfile } from "./load-sport";
 import { BLAD_PRZYSZLOSCI, hhmm, parseHour, parseKm, plPlural, type IsoDate, type SportItem } from "./model";
 import { deleteItems, undoSession } from "./session-actions";
@@ -68,7 +69,7 @@ export function ActivityDialog({
   const [zrobione, setZrobione] = useState(item ? result || !item.planned : true);
   const [dzien, setDzien] = useState<IsoDate>(date);
   const [godzina, setGodzina] = useState(start);
-  // Plan ma czas z długości bloku („Zmień termin” zmienia tylko blok); nietknięte pole zachowuje sekundy
+  // Plan ma czas z długości bloku (blok mógł się zmienić w planie); nietknięte pole zachowuje sekundy
   const zBloku = item && item.endLocal !== null ? item.durationMin * 60 : null;
   const sekundy0 = item ? (item.planned ? (zBloku ?? item.durationS) : (item.durationS ?? zBloku)) : null;
   const minuty0 = Math.round((sekundy0 ?? 0) / 60);
@@ -91,7 +92,9 @@ export function ActivityDialog({
   const wybranyKolor = (powtorzony ? null : kolor) ?? znany?.color ?? (wlasny ? undefined : item?.color) ?? ACTIVITY_COLORS[0];
   const sekundy = czas === czas0 ? sekundy0 : parseActivityTime(czas);
   const dystans = zDystansem ? parseKm(km) : null;
-  const kcal = activityKcal(znany?.met ?? 5, sekundy, profile.weightKg);
+  // Zrobiony trening trzyma zapisane kcal, dopóki nie zmieni się sport albo czas
+  const zapisaneKcal = item && !item.planned && nazwa === item.title && sekundy === item.durationS ? item.kcal : null;
+  const kcal = zapisaneKcal ?? metKcal(znany?.met ?? 5, sekundy, profile.weightKg);
   const pasujace = rodzaje.filter((k) => k.name.toLowerCase().includes(szukaj.trim().toLowerCase()));
   const napisWlasnego = szukaj.trim() ? `Dodaj „${szukaj.trim()}”` : "Własny sport";
   const wTygodniu = week !== null && dzien >= week.from && dzien <= addDays(week.from, 6);
@@ -395,7 +398,7 @@ export function ActivityDialog({
           <b data-testid="kcal" className="font-mono text-lg leading-6 font-semibold tabular-nums">
             {kcal !== null ? `≈ ${kcal}` : "—"}
           </b>
-          <span className="text-xs text-[#71717a]">{profile.weightKg !== null ? "MET × waga × czas" : "brak wagi w profilu"}</span>
+          <span className="text-xs text-[#71717a]">{profile.weightKg !== null ? `ponad spoczynek, waga ${liczba(profile.weightKg)} kg` : "brak wagi w profilu"}</span>
         </div>
         <div>
           <span className="text-xs text-[#71717a]">W tym tygodniu</span>
