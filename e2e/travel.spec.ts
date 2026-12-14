@@ -41,8 +41,10 @@ test.describe("Podróże", () => {
 
     // Nowy wyjazd
     await page.goto("/podroze");
-    await page.getByRole("button", { name: "Nowy wyjazd", exact: true }).click();
+    await page.goto("/podroze?nowy=1");
     const nowy = page.getByRole("dialog", { name: "Nowy wyjazd" });
+    await expect(nowy).toBeVisible();
+    await expect(page).toHaveURL(/\/podroze$/);
     await nowy.getByRole("textbox", { name: "Dokąd" }).fill("Lizbona");
     await wybierzDate(page, nowy.getByRole("button", { name: /^Data wyjazdu/ }), start, dzis);
     // Pusty „Powrót” otwiera się na miesiącu wyjazdu

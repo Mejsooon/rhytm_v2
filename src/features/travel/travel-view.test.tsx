@@ -8,12 +8,16 @@ import type { TravelData } from "./model";
 import { gdansk, lizbona, tatry, travelData } from "./test-data";
 import { TravelView } from "./travel-view";
 
-const { actions, push } = vi.hoisted(() => ({
-  actions: { createTrip: vi.fn(), undoCreateTrip: vi.fn(), lookupCity: vi.fn(), deleteTrip: vi.fn(), restoreTrip: vi.fn() },
-  push: vi.fn(),
-}));
+const { actions, push, router } = vi.hoisted(() => {
+  const push = vi.fn();
+  return {
+    actions: { createTrip: vi.fn(), undoCreateTrip: vi.fn(), lookupCity: vi.fn(), deleteTrip: vi.fn(), restoreTrip: vi.fn() },
+    push,
+    router: { push, replace: vi.fn(), refresh: vi.fn() },
+  };
+});
 vi.mock("./actions", () => actions);
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/podroze" }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/podroze" }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -48,6 +52,21 @@ const data = async (user: U, pole: string, miesiecy: number, dzien: RegExp) => {
   for (let i = 0; i < miesiecy; i++) await user.click(okno.getByRole("button", { name: /next|nast/i }));
   await user.click(okno.getByRole("button", { name: dzien }));
 };
+
+describe("wejście z Ctrl K (?nowy=1)", () => {
+  it("otwiera okno raz i sprząta adres; kolejne wejście otwiera je znowu", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const { rerender } = render(<TravelView data={travelData()} openNew />);
+    expect(await screen.findByRole("dialog")).toBeVisible();
+    expect(router.replace).toHaveBeenCalledWith("/podroze", { scroll: false });
+    rerender(<TravelView data={travelData()} />);
+    expect(screen.getByRole("dialog")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Anuluj" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    rerender(<TravelView data={travelData()} openNew />);
+    expect(await screen.findByRole("dialog")).toBeVisible();
+  });
+});
 
 describe("usuwanie wyjazdu", () => {
   it("bez zapłat nie pyta, a „Cofnij” przywraca wyjazd", async () => {
