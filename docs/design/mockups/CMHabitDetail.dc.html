@@ -666,7 +666,7 @@ table th{font-weight:500}
 .cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
 .cmp-tri svg{display:block}
 .cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
-.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"";box-sizing:border-box;width:8px;height:6px;border:solid currentColor;border-width:1.5px 0}
 .cmp-tri.off{display:none}
 .cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
 .cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
@@ -1028,7 +1028,7 @@ class Component extends DCLogic {
           R === 'all' ? null : 'up', '+8 pkt więcej niż w poprzednich ' + R + ' dniach', 'Teraz ' + rate + '%, w poprzednich ' + R + ' dniach ' + (rate - 8) + '%.'],
         ['Odhaczeń łącznie', String(doneTot), 'razy', 'paź ' + doneOct + ' · lis ' + doneNov, 'sx-rod', 'od 1 października'],
         ['Najdłuższa seria', '6', 'razy', '20–31 października', 'sx-rod', 'rekord nawyku']
-      ].map((s) => ({ k: s[0], v: s[1], u: s[2], d: s[3], dC: s[4] + ' num', sub: s[5], tri: !!s[6], triC: 'cmp-tri' + (s[6] === 'dn' ? ' dn' : ''), triH: s[7] || '', triD: s[8] || '' })),
+      ].map((s) => ({ k: s[0], v: s[1], u: s[2], d: s[3], dC: s[4] + ' num', sub: s[5], tri: !!s[6], triC: 'cmp-tri' + (s[6] === 'dn' ? ' dn' : s[6] === 'eq' ? ' eq' : ''), triH: s[7] || '', triD: s[8] || '' })),
       mLabel: MONF[month].charAt(0).toUpperCase() + MONF[month].slice(1) + ' 2026',
       prevDis: off <= -1 ? 'true' : 'false', nextDis: off >= 0 ? 'true' : 'false',
       prevM: () => off > -1 && set({ off: off - 1, gk: (st.gk || 0) + 1, sel: '9-31' }), nextM: () => off < 0 && set({ off: off + 1, gk: (st.gk || 0) + 1, sel: '10-16' }),

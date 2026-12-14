@@ -635,7 +635,7 @@ table th{font-weight:500}
 .cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
 .cmp-tri svg{display:block}
 .cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
-.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"";box-sizing:border-box;width:8px;height:6px;border:solid currentColor;border-width:1.5px 0}
 .cmp-tri.off{display:none}
 .cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
 .cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
@@ -889,7 +889,7 @@ class Component extends DCLogic {
     const mx = 1600;
     return {
       animC: anim ? '' : 'noanim',
-      stats: [['Czas', '1 h 02', ' min', '', '16:00–17:02'], ['Objętość', '4 322,5', ' kg', '', 'poprzedni Push: 4 040 kg', 'up', '+7% więcej niż poprzedni Push', 'Poprzedni Push: 4 040 kg, ten trening: 4 322,5 kg.'], ['Serie', '13', '', '', '1 rozgrzewkowa, 1 drop set'], ['Trudność', '8', ' / 10', '', 'ciężko, ale czysto technicznie'], ['Kcal', '≈ 370', '', '', 'ponad spoczynek']].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], sub: s[4], tri: s[5] || null, triH: s[6] || '', triD: s[7] || '', triC: 'cmp-tri' + (s[5] === 'dn' ? ' dn' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
+      stats: [['Czas', '1 h 02', ' min', '', '16:00–17:02'], ['Objętość', '4 322,5', ' kg', '', 'poprzedni Push: 4 040 kg', 'up', '+7% więcej niż poprzedni Push', 'Poprzedni Push: 4 040 kg, ten trening: 4 322,5 kg.'], ['Serie', '13', '', '', '1 rozgrzewkowa, 1 drop set'], ['Trudność', '8', ' / 10', '', 'ciężko, ale czysto technicznie'], ['Kcal', '≈ 370', '', '', 'ponad spoczynek']].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], sub: s[4], tri: s[5] || null, triH: s[6] || '', triD: s[7] || '', triC: 'cmp-tri' + (s[5] === 'dn' ? ' dn' : s[5] === 'eq' ? ' eq' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
       ex: EX.map((e, i) => ({ n: e[0], ini: e[1], icS: 'background:' + e[2][0] + ';color:' + e[2][1], plan: e[3], pr: e[4],
         sets: e[5].map((s) => ({ l: s[0], t: s[1], c: s[2] })), vol: e[6] ? String(e[6]).replace('.', ',') + ' kg' : 'masa ciała',
         open: !!open[i], exp: open[i] ? 'true' : 'false', tog: () => set({ open: Object.assign({}, open, { [i]: !open[i] }) }), detail: e[8] })),

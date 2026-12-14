@@ -117,7 +117,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
 .cmp-tri svg{display:block}
 .cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
-.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"";box-sizing:border-box;width:8px;height:6px;border:solid currentColor;border-width:1.5px 0}
 .cmp-tri.off{display:none}
 .cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
 .cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
@@ -640,6 +640,33 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 
 /* branding: nagłówki DM Sans 500 */
 :where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
+.lg-r.trp .lg-mv{display:none !important}.lg-r.trp .lg-n b{font-weight:500}.lg-r.trp .lst{border-color:#0e7490}.lg-r.s.trp:not(.plan) .lst{background:#0e7490;border-color:#0e7490}
+/* karta wyjazdu */
+.tc-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.tc-g>div{padding:20px 24px;border-left:1px solid var(--bd);min-width:0}.tc-g>div:first-child{border-left:0}.tc-g .kk{display:block}
+.tc-n{display:flex;flex-direction:column;align-items:flex-start}
+.tc-h{margin-top:8px;font-size:34px;line-height:38px;font-weight:600;letter-spacing:-.04em;color:#0e7490;font-variant-numeric:tabular-nums}
+.tc-nm{font-size:16px;line-height:22px;font-weight:600}.tc-n p{margin:2px 0 0;font-size:13.5px;color:#52525b}
+.tc-a{margin-top:12px}.tc-a .mono{font-weight:400}
+.tc-o,.tc-l{list-style:none;margin:8px 0 0;padding:0}
+.tc-p{position:relative;display:grid;grid-template-columns:44px 10px minmax(0,1fr);align-items:center;gap:10px;min-height:34px;font-size:14px}
+.tc-p .mono{font-size:12.5px;color:#52525b}.tc-p>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-p i{width:9px;height:9px;border-radius:50%;border:1.5px solid #a1a1aa;background:#fff;z-index:1}
+.tc-p:not(:last-child)::after{content:"";position:absolute;left:58px;top:50%;width:1px;height:100%;background:rgba(0,0,0,.12)}
+.tc-p.ps{color:#8a8a86}.tc-p.ps i{background:#a1a1aa}.tc-p.nx{font-weight:600}.tc-p.nx .mono{color:#0e7490}.tc-p.nx i{border-color:#0e7490;background:#0e7490}
+.tc-l>li{display:flex;align-items:center;gap:12px;min-height:48px;padding:7px 0;border-top:1px solid var(--bd)}.tc-l>li:first-child{border-top:0}
+.tc-g .tc-l>li{min-height:40px;padding:6px 0}
+.tc-t{display:flex;flex-direction:column;flex:1;min-width:0}.tc-t b{font-weight:500}.tc-t .tc-nm{font-weight:600}.tc-t small{font-size:12.5px;line-height:17px;color:#71717a}
+.tc-l .dn .tc-t b{color:#8a8a86}.tc-l a{font-size:13px;font-weight:500;color:#2f5239;text-decoration:none}.tc-l a:hover{text-decoration:underline}
+.tc-dot{flex:none;width:6px;height:6px;margin:0 5px;border-radius:50%;background:#d08a2a}
+.tc-s{display:flex;align-items:center;gap:12px;padding:16px 24px 10px}.tc-ic{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:8px;background:#e7f1f4;color:#0e7490}
+.tc-sl{padding:0 24px 10px}.tc-sl .tc-l{margin:0;border-top:1px solid var(--bd)}
+.tc-m{display:flex;justify-content:space-between;gap:12px;margin:12px 0 8px;font-size:13.5px;color:#52525b}.tc-m b{color:#18181b;font-weight:600}.tc-m .ov{color:#b42318}
+.tc-x{display:grid;grid-template-columns:minmax(0,1fr) 76px auto;gap:8px;margin-top:16px}
+.tc-i{min-width:0;height:32px;padding:0 10px;border:1px solid var(--inp);border-radius:6px;background:#fff;font:inherit;font-size:13.5px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.tc-i:focus-visible{outline:none;border-color:#3f7350;box-shadow:0 0 0 3px rgba(63,115,80,.25)}
+.tc-e{display:block;margin-top:6px;font-size:12.5px;color:#b42318}
+.tc-sk{display:flex;justify-content:space-between;gap:16px;margin:0;padding:12px 24px;border-top:1px solid var(--bd);font-size:13px;color:#71717a}.tc-sk a{font-weight:500;color:#2f5239;text-decoration:none}.tc-sk a:hover{text-decoration:underline}
 </style>
 </helmet>
 <div class="{{rootC}}">
@@ -683,9 +710,9 @@ a{color:#2f5239}a:hover{color:#1f3a28}
     <header class="top">
       <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><span>rhytm</span><span aria-hidden="true">/</span><b>Dziś</b></div>
       <div class="acts">
-        <span class="sm mut num" style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>{{clk}} · Warszawa</span>
+        <span class="sm mut num" style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>{{clk}} · {{tzT}}</span>
         <button type="button" class="btn ic g" aria-label="{{bellLbl}}" aria-haspopup="dialog" aria-expanded="{{notifE}}" onClick="{{openNotif}}" style="position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg><sc-if value="{{bellDot}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="position: absolute; top: 7px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: #c2410c; box-shadow: 0 0 0 2px #fff"></span></sc-if></button>
-        <a href="CMCalendar.dc.html" class="btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>16–22 lis</a>
+        <a href="{{calH}}" class="btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>{{wkB}}</a>
         <button type="button" class="btn p" aria-haspopup="dialog" onClick="{{openQuick}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj blok</button>
       </div>
     </header>
@@ -695,7 +722,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
       <div class="dz">
         <!-- 01 · nagłówek -->
         <div class="mh rise">
-          <div><span class="kk">:: 01 · Dziś · tydz. 47 · dzień 2 z 7</span><h1>Wtorek 17.11<span> / {{clk}}</span></h1></div>
+          <div><span class="kk">:: 01 · Dziś · {{kT}}</span><h1>{{h1T}}<span> / {{clk}}</span></h1></div>
           <div class="acts"><button type="button" class="{{sumBC}}" onClick="{{toastSum}}">Podsumuj dzień <span class="kk" style="margin-left: 4px">{{pendT}}</span></button></div>
         </div>
 
@@ -709,6 +736,21 @@ a{color:#2f5239}a:hover{color:#1f3a28}
             <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="tn">{{r.note}}</span></sc-if></span>
           </div></sc-for>
         </section>
+
+        <!-- wyjazd: w dniu wylotu i w trakcie na całą szerokość, nad przebiegiem dnia -->
+        <sc-if value="{{tcAway}}" hint-placeholder-val="{{false}}"><section class="pn rise tc" style="animation-delay: 60ms" aria-labelledby="tc-t">
+          <div class="pn-h"><span class="kk" id="tc-t">:: <b>Wyjazd</b> · Lizbona · {{TC.k}}</span><a href="CMTrip.dc.html" class="kk">Otwórz wyjazd →</a></div>
+          <div class="tc-g">
+            <div class="tc-n"><span class="kk">Następne · <b>{{TC.in}}</b></span><span class="tc-h">{{TC.time}}</span><b class="tc-nm">{{TC.n}}</b><p>{{TC.s}}</p>
+              <div class="tc-a"><sc-if value="{{TC.fly}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" aria-label="Kopiuj kod rezerwacji QX7R2M" onClick="{{TC.copy}}">Kod <span class="mono">QX7R2M</span></button></sc-if><sc-if value="{{TC.on}}" hint-placeholder-val="{{false}}"><a class="btn s" href="CMTrip.dc.html">Pokaż na mapie</a></sc-if></div></div>
+            <div><span class="kk">Plan na dziś</span><ol class="tc-o"><sc-for list="{{TC.pts}}" as="x" hint-placeholder-count="4"><li class="{{x.c}}"><span class="mono">{{x.tm}}</span><i aria-hidden="true"></i><span>{{x.n}}</span></li></sc-for></ol></div>
+            <sc-if value="{{TC.fly}}" hint-placeholder-val="{{true}}"><div><span class="kk">Przed wyjściem · <b>{{TC.left}}</b></span><ul class="tc-l"><sc-for list="{{TC.todo}}" as="x" hint-placeholder-count="3"><li class="{{x.c}}"><sc-if value="{{x.ck}}" hint-placeholder-val="{{true}}"><button type="button" class="ck" aria-pressed="{{x.p}}" aria-label="{{x.lbl}}" onClick="{{x.tog}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></sc-if><sc-if value="{{x.go}}" hint-placeholder-val="{{false}}"><i class="tc-dot" aria-hidden="true"></i></sc-if><span class="tc-t"><b>{{x.t}}</b><sc-if value="{{x.s}}" hint-placeholder-val="{{true}}"><small>{{x.s}}</small></sc-if></span><sc-if value="{{x.go}}" hint-placeholder-val="{{false}}"><a href="CMTrip.dc.html">{{x.go}}</a></sc-if></li></sc-for></ul></div></sc-if>
+            <sc-if value="{{TC.on}}" hint-placeholder-val="{{false}}"><div><span class="kk">Wydatki · dziś <b>{{TC.today}}</b></span>
+              <div class="tc-m"><span><b>{{TC.all}}</b> z {{TC.bud}}</span><span class="{{TC.restC}}">{{TC.rest}}</span></div><span class="pg" role="progressbar" aria-label="Budżet wyjazdu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{TC.pN}}"><i style="{{TC.pS}}"></i></span>
+              <div class="tc-x"><input class="tc-i" placeholder="np. Kawa" aria-label="Nowy wydatek: nazwa" aria-invalid="{{TC.inv}}" value="{{TC.iN}}" onInput="{{TC.onN}}" onKeyDown="{{TC.key}}"><input class="tc-i" inputmode="decimal" placeholder="0 zł" aria-label="Nowy wydatek: kwota w zł" aria-invalid="{{TC.inv}}" value="{{TC.iV}}" onInput="{{TC.onV}}" onKeyDown="{{TC.key}}"><button type="button" class="btn s" onClick="{{TC.add}}">Dodaj</button></div>
+              <sc-if value="{{TC.err}}" hint-placeholder-val="{{false}}"><span class="tc-e" role="alert">{{TC.err}}</span></sc-if></div></sc-if>
+          </div>
+        </section></sc-if>
 
         <!-- 02 · przebieg dnia: bloki, nawyki i sen w jednej tabeli według godzin -->
         <section class="pn rise" style="animation-delay: 80ms" aria-labelledby="lg-t">
@@ -756,13 +798,14 @@ a{color:#2f5239}a:hover{color:#1f3a28}
               <span class="lg-tbar" aria-hidden="true"><i style="{{r.tbS}}"></i></span>
             </li></sc-for>
           </ol>
+          <sc-if value="{{tcAway}}" hint-placeholder-val="{{false}}"><p class="tc-sk"><span>Pominięte na czas wyjazdu: {{skT}}</span><a href="CMTripEdit.dc.html">Zmień</a></p></sc-if>
         </section>
 
         <div class="cols">
           <div class="col">
             <!-- 03 · tydzień: godziny w blokach, kategoria × dzień -->
             <section class="pn rise" style="animation-delay: 120ms" aria-labelledby="wk-t">
-              <div class="pn-h"><span class="kk" id="wk-t">:: 03 · <b>Tydzień</b> · godziny w blokach · 16–22.11</span><span class="kk">zrobione <b class="mono">{{wkDone}} h</b> / plan <b class="mono">{{wkPlan}} h</b></span></div>
+              <div class="pn-h"><span class="kk" id="wk-t">:: 03 · <b>Tydzień</b> · godziny w blokach · {{wkR}}</span><span class="kk">zrobione <b class="mono">{{wkDone}} h</b> / plan <b class="mono">{{wkPlan}} h</b></span></div>
               <table class="wk">
                 <thead><tr><th>Kategoria</th><sc-for list="{{days}}" as="d" hint-placeholder-count="7"><th>{{d}}</th></sc-for><th style="text-align: right; padding-right: 16px">Σ</th></tr></thead>
                 <tbody>
@@ -792,13 +835,19 @@ a{color:#2f5239}a:hover{color:#1f3a28}
           </div>
 
           <div class="col">
+            <!-- wyjazd: od 7 dni przed, z tym, co zostało do zrobienia -->
+            <sc-if value="{{tcSoon}}" hint-placeholder-val="{{false}}"><section class="pn rise tc" style="animation-delay: 170ms" aria-labelledby="tc-t2">
+              <div class="pn-h"><span class="kk" id="tc-t2">:: <b>Wyjazd</b> · za 3 dni</span><a href="CMTrip.dc.html" class="kk">Otwórz →</a></div>
+              <div class="tc-s"><span class="tc-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></span><span class="tc-t"><b class="tc-nm">Lizbona</b><small>wylot pt. 12.02 o 06:35 · 4 noce</small></span></div>
+              <div class="tc-sl"><ul class="tc-l"><sc-for list="{{TC.todo}}" as="x" hint-placeholder-count="3"><li class="{{x.c}}"><sc-if value="{{x.ck}}" hint-placeholder-val="{{true}}"><button type="button" class="ck" aria-pressed="{{x.p}}" aria-label="{{x.lbl}}" onClick="{{x.tog}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></sc-if><sc-if value="{{x.go}}" hint-placeholder-val="{{false}}"><i class="tc-dot" aria-hidden="true"></i></sc-if><span class="tc-t"><b>{{x.t}}</b><sc-if value="{{x.s}}" hint-placeholder-val="{{true}}"><small>{{x.s}}</small></sc-if></span><sc-if value="{{x.go}}" hint-placeholder-val="{{false}}"><a href="CMTrip.dc.html">{{x.go}}</a></sc-if></li></sc-for></ul></div>
+            </section></sc-if>
             <!-- 06 · wniosek -->
             <section class="pn rise" style="animation-delay: 180ms" aria-labelledby="wn-t">
               <div class="pn-h"><span class="kk" id="wn-t">:: 05 · <b>Wniosek</b> · 4 tyg.</span><span class="kk">n = 38</span></div>
               <div class="wn">
                 <div class="wn-row"><span>start 10–13</span><span class="pg" role="progressbar" aria-label="Start 10–13: 92 procent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92"><i style="width: 92%"></i></span><b>92%</b></div>
                 <div class="wn-row"><span>po 18:00</span><span class="pg w" role="progressbar" aria-label="Po 18:00: 61 procent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="61"><i style="width: 61%"></i></span><b class="ac">61%</b></div>
-                <div class="wn-b"><span class="sg-w"><button type="button" class="btn s p" onClick="{{toastMove}}" aria-describedby="sg-tip">{{moveT}}</button><span class="sg-tip" role="tooltip" id="sg-tip"><b>Sugestia</b>„Nauka do kolokwium” stoi dziś na 18:30 — w porze, w której kończysz 61% bloków. Jutro 10:00–11:30 jest wolne.</span></span><span class="wq"><button type="button" class="btn s g" aria-expanded="{{whyA}}" aria-haspopup="dialog" onClick="{{why}}">Skąd to wiem?</button><sc-if value="{{whyOn}}" hint-placeholder-val="{{false}}"><span class="wq-x" aria-hidden="true" onClick="{{why}}"></span><span class="wq-p" role="dialog" aria-label="Skąd ten wniosek"><b>38 bloków · 4 tygodnie</b><span>start 10–13: 24/26 zrobione</span><span>po 18:00: 8/13 zrobione</span><span>liczą się bloki zrobione i niezrobione; pora = start bloku</span></span></sc-if></span></div>
+                <div class="wn-b"><sc-if value="{{sgOn}}" hint-placeholder-val="{{true}}"><span class="sg-w"><button type="button" class="btn s p" onClick="{{toastMove}}" aria-describedby="sg-tip">{{moveT}}</button><span class="sg-tip" role="tooltip" id="sg-tip"><b>Sugestia</b>„Nauka do kolokwium” stoi dziś na 18:30 — w porze, w której kończysz 61% bloków. Jutro 10:00–11:30 jest wolne.</span></span></sc-if><span class="wq"><button type="button" class="btn s g" aria-expanded="{{whyA}}" aria-haspopup="dialog" onClick="{{why}}">Skąd to wiem?</button><sc-if value="{{whyOn}}" hint-placeholder-val="{{false}}"><span class="wq-x" aria-hidden="true" onClick="{{why}}"></span><span class="wq-p" role="dialog" aria-label="Skąd ten wniosek"><b>38 bloków · 4 tygodnie</b><span>start 10–13: 24/26 zrobione</span><span>po 18:00: 8/13 zrobione</span><span>liczą się bloki zrobione i niezrobione; pora = start bloku</span></span></sc-if></span></div>
               </div>
             </section>
 
@@ -811,7 +860,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
               </div>
             </section>
 
-            <a href="CMMoneySubs.dc.html" class="pn rn rise" style="animation-delay: 240ms; text-decoration: none; color: inherit"><span><span class="kk">Jutro · odnowienie</span><br><b style="font-weight: 500">Netflix</b></span><span class="mono" style="font-size: 15px; font-weight: 600">43,00 zł</span></a>
+            <sc-if value="{{noTrip}}" hint-placeholder-val="{{true}}"><a href="CMMoneySubs.dc.html" class="pn rn rise" style="animation-delay: 240ms; text-decoration: none; color: inherit"><span><span class="kk">Jutro · odnowienie</span><br><b style="font-weight: 500">Netflix</b></span><span class="mono" style="font-size: 15px; font-weight: 600">43,00 zł</span></a></sc-if>
           </div>
         </div>
       </div>
@@ -880,7 +929,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
   <sc-if value="{{ovCmd}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelCmd" on-close="{{closeOv}}" on-done="{{ovDone}}" hint-size="100%,100%"></dc-import></div></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["day","ended","evening","free"],"default":"day"},"open":{"editor":"enum","options":["","summary","move"],"default":""},"pole":{"editor":"boolean","default":false},"ov":{"editor":"enum","options":["","notif","help","quick","cmd"],"default":""},"notifNone":{"editor":null,"default":false},"quietBell":{"editor":null,"default":false},"$preview":{"width":1440,"height":2020}}'>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["day","ended","evening","free"],"default":"day"},"open":{"editor":"enum","options":["","summary","move"],"default":""},"pole":{"editor":"boolean","default":false},"trip":{"editor":"enum","options":["","soon","fly","on"],"default":""},"ov":{"editor":"enum","options":["","notif","help","quick","cmd"],"default":""},"notifNone":{"editor":null,"default":false},"quietBell":{"editor":null,"default":false},"$preview":{"width":1440,"height":2020}}'>
 
 class Component extends DCLogic {
   componentDidMount() { this.start(); }
@@ -902,10 +951,13 @@ class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
     const set = (o) => this.setState(o);
-    const H0 = 6, SPAN = 18, NOW = ({ ended: 17 + 5 / 60, evening: 22 + 5 / 60 })[(this.props || {}).mode] || 16 + 20 / 60;
+    // wyjazd: 'soon' = 3 dni przed, 'fly' = dzień wylotu, 'on' = w trakcie
+    const TRP = { soon: { i: 1, h1: 'Wtorek 09.02', d: 'dzień 2 z 7' }, fly: { i: 4, h1: 'Piątek 12.02', d: 'dzień 5 z 7', now: 5 + 10 / 60, clk: '05:10' }, on: { i: 6, h1: 'Niedziela 14.02', d: 'dzień 7 z 7', now: 11 + 20 / 60, clk: '11:20' } }, TM = TRP[(this.props || {}).trip] ? this.props.trip : '', TD = TRP[TM] || null, AWAY = TM === 'fly' || TM === 'on', TDI = TD ? TD.i : 1;
+    const dT = (s) => TD ? s.replace(/\b(1[6-9]|2[0-2])\.11\b/g, (m, d) => String(d - 8).padStart(2, '0') + '.02') : s;
+    const H0 = 6, SPAN = 18, NOW = AWAY ? TD.now : ({ ended: 17 + 5 / 60, evening: 22 + 5 / 60 })[(this.props || {}).mode] || 16 + 20 / 60;
     const pos = (a, b) => 'left:' + ((a - H0) / SPAN * 100).toFixed(2) + '%;width:' + ((b - a) / SPAN * 100).toFixed(2) + '%';
-    const at = (h) => 'left:' + ((h - H0) / SPAN * 100).toFixed(2) + '%';
-    const C = { Studia: '#9fb1cb', Projekty: '#b2aad3', Sport: '#e5a57f', Dom: '#dcc68a' };
+    const at = (h) => 'left:' + ((Math.max(h, H0) - H0) / SPAN * 100).toFixed(2) + '%';
+    const C = { Studia: '#9fb1cb', Projekty: '#b2aad3', Sport: '#e5a57f', Dom: '#dcc68a', 'Podróże': '#7fb4c2' };
     const fmt = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
     const meter = (d, p, w) => { const a = []; for (let i = 0; i < 10; i++) a.push(i < d ? (w ? 'w' : 'd') : i < d + p ? 'p' : ''); return a; };
     const tf = (v) => String(v).replace('.', ',');
@@ -917,7 +969,7 @@ class Component extends DCLogic {
       ['Suplementy', 'codziennie · 08:00', [1,1,1,1,1,1,1,1,1,1,1,1,1], 21, 97],
       ['Bez słodyczy', 'cały dzień', [0,1,1,0,1,0,1,0,0,1,0,1,1], 2, 64]
     ];
-    const hb = st.hb || { 0: true, 1: false, 2: false, 3: true, 4: true };
+    const hb = st.hb || (TM === 'fly' ? {} : TM === 'on' ? { 3: true, 4: true } : null) || { 0: true, 1: false, 2: false, 3: true, 4: true };
     // przypięte nawyki w pasku: [nazwa, seria, numer w HB albo null, gdy dziś nie wypada]
     const PINH = HB.map((h, i) => [h[0], h[3], i]).concat([['Rozciąganie', 3, null]]);
     const pins = st.pins || { 'Woda 2 l': true, 'Czytanie 20 min': true, 'Rozciąganie': true };
@@ -961,15 +1013,17 @@ class Component extends DCLogic {
     const hks = HK.map(([h, t, i]) => ({ t, m: fmt(h), c: 'hk' + (hb[i] ? ' on' : ''), s: at(h), tip: HB[i][0] + ' · ' + fmt(h) + (hb[i] ? ' · zrobione' : ' · do zrobienia'), p: hb[i] ? 'true' : 'false', lbl: (hb[i] ? 'Odznacz: ' : 'Odhacz: ') + HB[i][0], tog: () => set({ hb: Object.assign({}, hb, { [i]: !hb[i] }) }) }));
     const hrs = []; for (let h = 6; h <= 24; h += 2) hrs.push({ t: String(h).padStart(2, '0'), s: at(h) });
     // tydzień: kategoria × dzień (godziny), wt = dziś, dalej plan
-    const DAYS = ['pn 16', 'wt 17', 'śr 18', 'cz 19', 'pt 20', 'sb 21', 'nd 22'];
+    const DAYS = TD ? ['pn 8', 'wt 9', 'śr 10', 'cz 11', 'pt 12', 'sb 13', 'nd 14'] : ['pn 16', 'wt 17', 'śr 18', 'cz 19', 'pt 20', 'sb 21', 'nd 22'];
     const W = { Studia: [4, 3, 1.5, 4, 0, 0, 0], Projekty: [1.5, 2.5, 4, 0, 5, 2, 0], Sport: [1.5, 1, 1.5, 0.5, 1.5, 1.5, 0], Dom: [0, 1, 0.5, 1, 0.5, 1, 1.5] };
     const DONE = { Studia: [2, 0, 0, 0, 0, 0, 0], Projekty: [1.5, 2.5, 0, 0, 0, 0, 0], Sport: [1.5, 0, 0, 0, 0, 0, 0], Dom: [0, 0.5, 0, 0, 0, 0, 0] };
+    if (TD) { W.Projekty = [1.5, 2.5, 2, 0, 0, 0, 0]; W.Sport = [1.5, 1, 1.5, 0.5, 0, 0, 0]; W.Dom = [0, 1, 0.5, 1, 0, 0, 1]; } // od piątku wyjazd: stałe bloki pominięte, zostaje Czytanie
+    if (AWAY) { DONE.Studia = [4, 3, 1.5, 4, 0, 0, 0]; DONE.Projekty = [1.5, 2.5, 1.5, 0, 0, 0, 0]; DONE.Sport = [1.5, 1, 1.5, 0.5, 0, 0, 0]; DONE.Dom = [0, 1, 0.5, 0, 0, 0, 0]; }
     if ((this.props || {}).mode === 'free') Object.keys(W).forEach((k) => { W[k][1] = 0; DONE[k][1] = 0; });
     const sumA = (a) => a.reduce((x, y) => x + y, 0);
     const rows = Object.keys(W).map((k) => ({
       n: k, c: '', dot: '--c:' + C[k], sum: tf(sumA(DONE[k])), plan: tf(sumA(W[k])),
       cells: W[k].map((v, i) => {
-        const past = i < 1, td = i === 1, dv = DONE[k][i];
+        const past = i < TDI, td = i === TDI, dv = DONE[k][i];
         if (!v) return { v: '·', c: 'cl z' + (td ? ' td' : ''), s: '' };
         if (past || td) { const a = Math.min(1, dv / 4); return { v: tf(dv) + (dv < v ? '/' + tf(v) : ''), c: 'cl' + (td ? ' td' : ''), s: '' }; }
         return { v: tf(v), c: 'cl f', s: '' };
@@ -977,7 +1031,7 @@ class Component extends DCLogic {
     }));
     const tot = DAYS.map((d, i) => sumA(Object.keys(W).map((k) => W[k][i])));
     const totD = DAYS.map((d, i) => sumA(Object.keys(W).map((k) => DONE[k][i])));
-    rows.push({ n: 'Razem', c: 'sm', dot: '--c:#18181b', sum: tf(sumA(totD)), plan: tf(sumA(tot)), cells: tot.map((v, i) => ({ v: i <= 1 ? tf(totD[i]) + '/' + tf(v) : tf(v), c: 'cl' + (i > 1 ? ' f' : '') + (i === 1 ? ' td' : ''), s: '' })) });
+    rows.push({ n: 'Razem', c: 'sm', dot: '--c:#18181b', sum: tf(sumA(totD)), plan: tf(sumA(tot)), cells: tot.map((v, i) => ({ v: !v ? "·" : i <= TDI ? tf(totD[i]) + '/' + tf(v) : tf(v), c: 'cl' + (i > TDI ? ' f' : '') + (i === TDI ? ' td' : ''), s: '' })) });
     // kolejka
     const queue = [
       ['16:00', 'Bieg 10 km', 'Sport', 'trwa · 40 min', 'lv'], ['18:30', 'Nauka do kolokwium', 'Studia', 'za 2:10', ''], ['21:30', 'Czytanie', 'Dom', 'za 5:10', ''], ['22:45', 'Bez telefonu', 'Dom', 'nawyk', '']
@@ -1003,7 +1057,8 @@ class Component extends DCLogic {
       bellDot: !yes(PR.quietBell), bellLbl: yes(PR.quietBell) ? 'Powiadomienia' : 'Powiadomienia, 3 nieprzeczytane'
     };
     // ===== tryby ekranu: dzień / koniec bloku / wieczór / dzień wolny; Pole dance =====
-    const MODE = ['ended', 'evening', 'free'].indexOf(PR.mode) >= 0 ? PR.mode : 'day';
+    const MODE = AWAY ? 'trip' : ['ended', 'evening', 'free'].indexOf(PR.mode) >= 0 ? PR.mode : 'day';
+    if (AWAY) { BL.splice(0); TASKS.splice(0); (TM === 'fly' ? [] : [[20, 21, 'Czytanie', 'Dom', 'plan']]).forEach((b) => { BL.push(b); TASKS.push([]); }); }
     const POLE = yes(PR.pole);
     if (POLE) { BL[3][2] = 'Pole dance'; TASKS[3] = [['Rozgrzewka i mobilność', 1], ['Nowa figura: Butterfly', 0], ['Stretching', 0]]; }
     if (MODE === 'ended' || MODE === 'evening') { BL[3][4] = MODE === 'ended' ? 'ask' : 'pend'; TASKS[3][1][1] = 1; }
@@ -1022,7 +1077,7 @@ class Component extends DCLogic {
     const pad = (n) => String(n).padStart(2, '0');
     const hm = (h) => Math.floor(h) + ':' + pad(Math.round((h % 1) * 60));
     const tdone = (i, j) => tk[i + ':' + j] !== undefined ? tk[i + ':' + j] : !!TASKS[i][j][1];
-    const snap = () => ({ md: st.md || {}, bs, ends, mvd, tk, hb, extra, sec, op, confB, fs: fsel });
+    const snap = () => ({ tcd: st.tcd || {}, md: st.md || {}, bs, ends, mvd, tk, hb, extra, sec, op, confB, fs: fsel });
     const now = Date.now();
     const fresh = (k, ms) => !!st[k] && now - st[k] < ms;
     const act = (o, msg, i) => set(Object.assign({ undo: snap(), toast: msg, undoFor: msg, toastKey: msg, toastAt: Date.now(), menu: null, mv: null, dlg: null, fl: i === undefined ? null : i, flAt: Date.now() }, o));
@@ -1040,8 +1095,8 @@ class Component extends DCLogic {
       okL: 'Zrobione: Matematyka — ćwiczenia', noL: 'Niezrobione: Matematyka — ćwiczenia',
       ok: () => act({ confB: Object.assign({}, confB, { y: 'done' }) }, 'Matematyka — ćwiczenia (wczoraj) · zrobione', 'y'),
       no: () => set({ mvD: { k: 'y' }, mvDAt: Date.now() }) }) });
-    items.push({ h: 0, r: Object.assign({}, blank, { c: 'lg-r s', time: '23:40–07:20', n: 'Sen', cat: '20 min poniżej celu 8:00', dot: 'background:#c3ccdb', dur: '7:40 h', info: '' }) });
-    let liveOn = false, nextSet = false;
+    items.push({ h: 0, r: Object.assign({}, blank, { c: 'lg-r s', time: TM === 'fly' ? '22:10–03:50' : TM === 'on' ? '23:50–07:40' : '23:40–07:20', n: 'Sen', cat: TM === 'fly' ? 'krócej przez wylot' : TM === 'on' ? '10 min poniżej celu 8:00' : '20 min poniżej celu 8:00', dot: 'background:#c3ccdb', dur: TM === 'fly' ? '5:40 h' : TM === 'on' ? '7:50 h' : '7:40 h', info: '' }) });
+    let liveOn = false, nextSet = AWAY; // w wyjeździe następny jest blok z wyjazdu
     const cnt = { done: 0, live: 0, plan: 0, pend: 0, all: 0 };
     BL.forEach(([a0, b0, t, c, s0], i) => {
       const mv = mvd[i];
@@ -1064,7 +1119,7 @@ class Component extends DCLogic {
       const slots = [
         { c: 'lg-slot rec', t: 'Jutro · 10:00–' + fmt(10 + dur), m: 'Najlepsza pora: 92% bloków zrobionych', go: () => act({ mvd: Object.assign({}, mvd, { [i]: 'jutro' }) }, t + ' → jutro 10:00', i) },
         { c: 'lg-slot', t: 'Dziś · ' + fmt(Math.min(a + 1.5, 24 - dur)) + '–' + fmt(Math.min(a + 1.5, 24 - dur) + dur), m: 'Wolne · później niż teraz', go: () => act({ mvd: Object.assign({}, mvd, { [i]: Math.min(a + 1.5, 24 - dur) }) }, t + ' → dziś ' + fmt(Math.min(a + 1.5, 24 - dur)), i) },
-        { c: 'lg-slot', t: 'Czw 19.11 · 10:00–' + fmt(10 + dur), m: 'Wolne', go: () => act({ mvd: Object.assign({}, mvd, { [i]: 'jutro' }) }, t + ' → czw 19.11, 10:00', i) }
+        { c: 'lg-slot', t: dT('Czw 19.11') + ' · 10:00–' + fmt(10 + dur), m: 'Wolne', go: () => act({ mvd: Object.assign({}, mvd, { [i]: 'jutro' }) }, t + ' → ' + dT('czw 19.11') + ', 10:00', i) }
       ];
       let info = '';
       if (gone) info = 'przeniesione';
@@ -1098,6 +1153,10 @@ class Component extends DCLogic {
         p: on ? 'true' : 'false', lbl: (on ? 'Odznacz: ' : 'Odhacz: ') + HB[i][0], tog: () => set({ hb: Object.assign({}, hb, { [i]: !on }), fl: 'h' + i, flAt: Date.now() }), go: () => set({ hb: Object.assign({}, hb, { [i]: !on }), fl: 'h' + i, flAt: Date.now() }) }) });
     });
     items.push({ h: 23.5, r: Object.assign({}, blank, { c: 'lg-r s plan', time: 'od 23:30', n: 'Sen', cat: 'cel 8:00 · pobudka 07:30', dot: 'background:#c3ccdb', dur: '8:00 h', info: 'za ' + hm(23.5 - NOW) }) });
+    // bloki z wyjazdu: tylko to, co jest w Kalendarzu; nie pytamy, czy zrobione, i nie liczymy ich w bloki dnia
+    const TBL = TM === 'fly' ? [[6 + 35 / 60, 10 + 20 / 60, 'Lot WAW → LIS', '06:35–10:20', '4:45 h'], [15, 16, 'Zameldowanie, spacer po Alfamie', '', '1 h']] : TM === 'on' ? [[10, 11, 'Pociąg do Sintry', '', '1 h'], [12, 15, 'Pałac Pena', '', '3 h']] : [];
+    const tbN = TBL.findIndex((x) => x[0] > NOW);
+    TBL.forEach(([a, b, n, w, du], i) => items.push({ h: a, k: 'Podróże', r: Object.assign({}, blank, { c: 'lg-r s trp' + (b > NOW ? ' plan' : '') + (i === tbN ? ' next' : ''), time: w || fmt(a) + '–' + fmt(b), n, cat: 'Podróże', dot: 'background:' + C['Podróże'], dur: du, info: b <= NOW ? 'za Tobą' : a > NOW ? (i === tbN ? 'następny · ' : '') + 'za ' + hm(a - NOW) : 'teraz' }) }));
     const catF = st.catF || null;
     const lg = items.sort((x, y) => x.h - y.h).map((x, k) => { x.r.st = 'animation-delay:' + (120 + k * 35) + 'ms'; if (x.r.c.indexOf(' hid') < 0) { const now0 = !catF || x.k === catF, was = !st.catP || x.k === st.catP, anim = fresh('catAt', 450); if (!now0) x.r.c += ' cf' + (anim && was ? ' cfo' : ''); else if (anim && !was) x.r.c += ' cfi'; } return x.r; });
     let pastLive = false;
@@ -1107,9 +1166,10 @@ class Component extends DCLogic {
       return { c: 'sg ' + ({ ask: 'pend', later: 'pend' }[bs[i] || s0] || bs[i] || s0) + (mv === 'jutro' ? ' out' : '') + (catF && catF !== c ? ' dim' : ''), s: pos(a, b) + ';background:' + C[c] + ';animation-delay:' + (200 + i * 60) + 'ms',
         p: catF === c ? 'true' : 'false', lbl: catF === c ? 'Usuń filtr: ' + c : 'Pokaż tylko: ' + c + ' (' + t + ')', go: () => set({ catF: catF === c ? null : c, catP: catF, catAt: Date.now(), menu: null, mv: null }) };
     });
+    TBL.forEach(([a, b, n]) => segs.push({ c: 'sg ' + (b <= NOW ? 'done' : 'plan') + (catF && catF !== 'Podróże' ? ' dim' : ''), s: pos(a, b) + ';background:' + C['Podróże'], p: catF === 'Podróże' ? 'true' : 'false', lbl: 'Pokaż tylko: Podróże (' + n + ')', go: () => set({ catF: catF === 'Podróże' ? null : 'Podróże', catP: catF, catAt: Date.now(), menu: null, mv: null }) }));
     const hrs4 = [12, 18].map((h) => ({ t: h + ':00', s: at(h) }));
     const pendN = cnt.pend + (yS ? 0 : 1);
-    const lgSum = !cnt.all && MODE === 'free' ? 'dzień bez bloków' : cnt.done + ' zrobione · ' + (cnt.live ? '1 trwa · ' : '') + cnt.plan + ' przed Tobą' + (pendN ? ' · ' + pendN + ' do potwierdzenia' : '');
+    const lgSum = !cnt.all && AWAY ? 'dziś tylko wyjazd' : !cnt.all && MODE === 'free' ? 'dzień bez bloków' : cnt.done + ' zrobione · ' + (cnt.live ? '1 trwa · ' : '') + cnt.plan + ' przed Tobą' + (pendN ? ' · ' + pendN + ' do potwierdzenia' : '');
     const roB = { v: cnt.all ? cnt.done + '/' + cnt.all : '0', p: Math.round(cnt.done / Math.max(1, cnt.all) * 100), d: !cnt.all ? 'wolny dzień' : cnt.live || cnt.plan ? (cnt.live ? '1 trwa · ' : '') + cnt.plan + ' przed Tobą' : pendN ? pendN + ' do potwierdzenia' : 'wszystko za Tobą' };
     const nowA = at(NOW);
     // okno „Zakończyć niepełny blok?”
@@ -1119,7 +1179,7 @@ class Component extends DCLogic {
       const ids = dlg.ids;
       const leftN = ids.filter((j) => !tdone(i, j)).length;
       const allDone = leftN === 0;
-      const OPT = [['jutro', 'Przenieś na jutro', 'śr 18.11 · trafią do zadań dnia'], ['next', 'Dołącz do następnego biegu', 'sb 21.11 · Długi bieg 14 km'], ['drop', 'Usuń z planu', 'Zadania znikną, blok zostanie']];
+      const OPT = [['jutro', 'Przenieś na jutro', 'śr 18.11 · trafią do zadań dnia'], ['next', 'Dołącz do następnego biegu', 'sb 21.11 · Długi bieg 14 km'], ['drop', 'Usuń z planu', 'Zadania znikną, blok zostanie']].map((x) => x.map(dT));
       const RES = [['part', 'Częściowo'], ['done', 'Zrobiony'], ['miss', 'Niezrobiony']];
       const optShort = { jutro: ' → jutro', next: ' → sobota', drop: ' usunięte' };
       const resL = { part: 'częściowo zrobiony', done: 'zrobiony', miss: 'niezrobiony' };
@@ -1143,7 +1203,7 @@ class Component extends DCLogic {
       undoOn: !!st.undo && st.undoFor === st.toast, undo
     };
     // ===== tryby: zegar, belki, okna „Podsumuj dzień” i „niezrobione — zostaw albo przenieś” =====
-    const CLK = { day: '16:20', ended: '17:05', evening: '22:05', free: '16:20' }[MODE];
+    const CLK = { day: '16:20', ended: '17:05', evening: '22:05', free: '16:20', trip: TD && TD.clk }[MODE];
     const plB = (n) => n === 1 ? 'blok czeka' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'bloki czekają' : 'bloków czeka';
     const KEY = { 2: 'w', y: 'm', 3: 'r', 4: 'n', 5: 'c' };
     const SL = {
@@ -1155,6 +1215,7 @@ class Component extends DCLogic {
       n: [['Jutro, śr 18.11 · 10:00–11:30', 'rano kończysz 92% bloków, po 18:00 — 61%', 'śr 18.11, 10:00', 'jutro'], ['Jutro, śr 18.11 · 15:00–16:30', 'wolne popołudnie przed „Bazami danych”', 'śr 18.11, 15:00', 'jutro'], ['Sob 21.11 · 11:30–13:00', 'najdłuższy wolny czas w tym tygodniu', 'sob 21.11, 11:30', 'jutro']],
       c: [['Jutro, śr 18.11 · 21:30–22:00', 'ta sama pora', 'śr 18.11, 21:30', 'jutro'], ['Czw 19.11 · 21:00–21:30', 'po „Sprzątaniu”', 'czw 19.11, 21:00', 'jutro'], ['Sob 21.11 · 20:00–20:30', 'wolny wieczór', 'sob 21.11, 20:00', 'jutro']]
     };
+    Object.keys(SL).forEach((k) => { SL[k] = SL[k].map((x) => x.map((v) => typeof v === 'string' ? dT(v) : v)); });
     const DEF = { w: 'ok', m: 'mv', r: 'ok', n: 'mv', c: 'no' };
     const SUG = { w: 'Sugestia: zrobiony — wykład z planu zajęć', m: 'Sugestia: częściowo — 1 z 3 zadań', r: 'Sugestia: zrobiony — 2 z 3 zadań odhaczone', n: 'Sugestia: przenieś resztę — 2 z 4 zadań zostały', c: 'Sugestia: niezrobiony — nawyk nieodhaczony' };
     const REASONS = ['Brak czasu', 'Zmęczenie', 'Coś wypadło', 'Zapomniałem'];
@@ -1175,7 +1236,7 @@ class Component extends DCLogic {
       const k = mvS.k, bi = binfo(k), key = KEY[k] || 'w', sl = SL[key];
       const ch = mvS.ch || 'move', slot = mvS.slot === undefined ? 0 : mvS.slot, day = mvS.day === undefined ? 1 : mvS.day, time = mvS.time || '15:00';
       const upd = (o) => set({ mvD: Object.assign({}, mvS, o) });
-      const DAYS = ['dziś, wt 17.11', 'jutro, śr 18.11', 'czw 19.11', 'pt 20.11', 'sob 21.11', 'nd 22.11'];
+      const DAYS = ['dziś, wt 17.11', 'jutro, śr 18.11', 'czw 19.11', 'pt 20.11', 'sob 21.11', 'nd 22.11'].map(dT);
       const TIMES = [['07:00', ''], ['10:00', ''], ['13:00', ''], ['15:00', 'wolne'], ['17:30', 'wolne'], ['20:00', 'wolne']];
       const tH = (x) => +x.slice(0, 2) + (+x.slice(3) / 60);
       const durT = (bi.dur >= 1 ? Math.floor(bi.dur) + ' h' : '') + (bi.dur % 1 ? ' ' + Math.round((bi.dur % 1) * 60) + ' min' : '');
@@ -1256,32 +1317,63 @@ class Component extends DCLogic {
     const cz = (h) => h.toFixed(1).replace('.', ',');
     const tkN = 1;
     const cells = (n, k) => { const a = []; for (let i = 0; i < 20; i++) a.push(i < n ? k : ''); return a; };
-    const NIGHTS = [7.8, 7.1, 8.1, 8.2, 7.9, 7.2, 8.0, 7.6, 7.4, 7.7, 7.3, 7.9, 8.1, 7.67];
+    const NIGHTS = [7.8, 7.1, 8.1, 8.2, 7.9, 7.2, 8.0, 7.6, 7.4, 7.7, 7.3, 7.9, 8.1, TM === 'fly' ? 5.67 : TM === 'on' ? 7.83 : 7.67];
     const sleep = NIGHTS.map((h, i) => ({ c: i === 13 ? 't' : h < 7.5 ? 'lo' : '', tip: (i === 13 ? 'ostatnia noc · ' : '') + fmt(h) + ' h', h: 'height:' + (h / 9 * 100).toFixed(1) + '%' }));
     const ro = [
       { k: 'Bloki dziś', v: roB.v, u: '', p: roB.p, d: roB.d, dc: '', rows: [{ k: 'Zrobione', v: 'Poranna rutyna, rhytm — kod' }, { k: 'Trwa', v: 'Bieg 10 km' }, { k: 'Do potwierdzenia', v: 'Wykład 13:00' }, { k: 'Przed Tobą', v: 'Nauka do kolokwium, Czytanie' }], note: '', aria: '2 z 6 bloków' },
       { k: 'Czas w blokach', v: cz(czD), u: 'h', p: Math.round(czD / Math.max(1, czP) * 100), d: czP ? 'z ' + cz(czP) + ' h w planie' : 'wolny dzień', dc: '', rows: [{ k: 'Zrobione', v: '3,0 h' }, { k: 'W planie', v: '7,5 h' }, { k: 'Do potwierdzenia', v: '+1,5 h · Wykład 13:00' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }], note: 'Liczą się tylko zrobione bloki.', aria: '3 z 7,5 godziny' },
       { k: 'Nawyki', v: habDone + '/5', u: '', p: habDone * 20, d: (5 - habDone) + ' zostały na dziś', dc: '', rows: [{ k: 'Zrobione', v: 'Woda 2 l, Suplementy, Bez słodyczy' }, { k: 'Czytanie 20 min', v: '21:30' }, { k: 'Bez telefonu po 23:00', v: '22:45' }], note: '', aria: habDone + ' z 5 nawyków' },
-      { k: 'Sen', v: '7:40', u: 'h', p: 96, d: '20 min poniżej celu', dc: 'dn', rows: [{ k: 'Zaśnięcie', v: '23:40' }, { k: 'Pobudka', v: '07:20' }, { k: 'Cel', v: '8:00 h' }, { k: 'Średnia z 14 nocy', v: '7:39 h' }, { k: 'Cel osiągnięty', v: '3 z 14 nocy' }], note: '', aria: '7 godzin 40 minut snu' },
+      { k: 'Sen', v: '7:40', u: 'h', p: 96, d: '20 min poniżej celu', dc: 'dn', tri: 'eq', triH: 'Tyle samo co średnio', triD: 'Ostatnia noc 7:40 h, średnia z 14 nocy 7:39 h.', rows: [{ k: 'Zaśnięcie', v: '23:40' }, { k: 'Pobudka', v: '07:20' }, { k: 'Cel', v: '8:00 h' }, { k: 'Średnia z 14 nocy', v: '7:39 h' }, { k: 'Cel osiągnięty', v: '3 z 14 nocy' }], note: '', aria: '7 godzin 40 minut snu' },
       { k: POLE ? 'Pole dance · tydz.' : 'Bieg · tydz.', v: POLE ? '2' : '0', u: POLE ? '/3 tren.' : '/25 km', p: POLE ? 67 : 0, d: POLE ? 'dziś trzeci trening' : '10 km w trakcie', dc: 'ac', rows: POLE ? [{ k: 'Cel tygodnia', v: '3 treningi' }, { k: 'Zrobione', v: '2' }, { k: 'Dziś', v: 'trzeci trening' }] : [{ k: 'Cel tygodnia', v: '25 km' }, { k: 'Przebiegnięte', v: '0 km' }, { k: 'Dziś, w trakcie', v: 'Bieg 10 km' }, { k: 'Sobota', v: 'Długi bieg 14 km' }], note: POLE ? '' : 'Po zaplanowanych biegach do celu brakuje 1 km.', aria: '0 z 25 km, 10 km w trakcie' },
       { k: 'Plan tygodnia', v: '64', u: '%', p: 64, d: '', dc: '', tri: 'up', triH: '+8 pkt więcej niż średnia', triD: 'Ten tydzień 64%, średnia z 4 tygodni 56%.', rows: [{ k: 'Zrobione', v: '9 z 14 bloków' }, { k: 'Ten tydzień', v: '64%' }, { k: 'Średnia z 4 tygodni', v: '56%' }], note: 'Liczone z bloków, których termin już minął.', aria: '64 procent planu' }
     ];
+    if (AWAY) {
+      const f = TM === 'fly', left = HB.map((h, i) => hb[i] ? '' : h[0]).filter(Boolean).join(', ');
+      Object.assign(ro[0], { d: f ? 'dziś tylko wyjazd' : '1 przed Tobą', rows: f ? [] : [{ k: 'Przed Tobą', v: 'Czytanie' }], note: 'Bloki wyjazdu i pominięte stałe bloki się tu nie liczą.', aria: f ? 'brak bloków' : '0 z 1 bloku' });
+      Object.assign(ro[1], { d: f ? 'dziś tylko wyjazd' : 'z 1,0 h w planie', rows: [{ k: 'W planie', v: f ? '0 h' : '1,0 h' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }], aria: 'godziny w blokach' });
+      Object.assign(ro[2], { rows: [{ k: 'Zostały', v: left || 'komplet' }] });
+      Object.assign(ro[3], f ? { tri: 'dn', triH: '1:59 h mniej niż średnia', triD: 'Ostatnia noc 5:40 h, średnia z 14 nocy 7:39 h.', v: '5:40', p: 71, d: 'krócej przez wylot', rows: [{ k: 'Zaśnięcie', v: '22:10' }, { k: 'Pobudka', v: '03:50' }, { k: 'Cel', v: '8:00 h' }], aria: '5 godzin 40 minut snu' } : { tri: 'up', triH: '11 min więcej niż średnia', triD: 'Ostatnia noc 7:50 h, średnia z 14 nocy 7:39 h.', v: '7:50', p: 98, d: '10 min poniżej celu', rows: [{ k: 'Zaśnięcie', v: '23:50' }, { k: 'Pobudka', v: '07:40' }, { k: 'Cel', v: '8:00 h' }], aria: '7 godzin 50 minut snu' });
+      Object.assign(ro[4], { v: '16', p: 64, d: 'zostało 9 km', dc: '', rows: [{ k: 'Cel tygodnia', v: '25 km' }, { k: 'Przebiegnięte', v: '16 km' }], note: '', aria: '16 z 25 km' });
+      Object.assign(ro[5], { rows: [{ k: 'Ten tydzień', v: '64%' }, { k: 'Średnia z 4 tygodni', v: '56%' }] });
+    }
+    const tcd = st.tcd || {}, zl = (v) => (v % 1 ? v.toFixed(2) : String(v)).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))(?<!,\d*)/g, ' ') + ' zł', tcSet = (o, msg) => act({ tcd: Object.assign({}, tcd, o) }, msg);
+    // plan dnia z wyjazdu: wszystkie punkty, także te spoza Kalendarza
+    const PTS = TM === 'fly' ? [[6 + 35 / 60, 'Lot WAW → LIS', 'TP1245 · lądowanie 10:20 w Lizbonie'], [10 + 20 / 60, 'Przylot, transfer metrem do Baixa', ''], [15, 'Zameldowanie, spacer po Alfamie', ''], [20, 'Kolacja: Time Out Market', '']] : TM === 'on' ? [[10, 'Pociąg do Sintry', ''], [12, 'Pałac Pena', 'Sintra · bilety 190 zł w planie'], [19, 'Powrót do Lizbony', '']] : [];
+    const nxI = PTS.findIndex((x) => x[0] > NOW), nx = PTS[nxI] || [0, '', ''], inT = (h) => (h >= 1 ? Math.floor(h) + ' h ' : '') + Math.round(h % 1 * 60) + ' min';
+    const tcX = tcd.ex || 0, tcAll = 2771 + tcX, tcB = 3000, tcI = st.tcI || { n: '', v: '' }, tcErr = st.tcErr || '';
+    const TODO = (TM === 'soon' ? [['pay', 'Zapłać: Casa Alfama', '620 zł do pt. 12.02'], ['pack', 'Spakuj 6 rzeczy', 'gotowe 3 z 9', 'Lista'], ['plan', 'Dzień 4 bez planu', 'pn. 15.02', 'Zaplanuj']] : [['pay', 'Zapłać: Casa Alfama', '620 zł, dziś na miejscu'], ['k1', 'Spakuj: Ładowarka', ''], ['k2', 'Spakuj: Powerbank', '']])
+      .map(([k, n, s, go]) => { const on = !!tcd[k], pay = k === 'pay'; return { t: n, s: on && pay ? '620 zł opłacone, w Pieniądzach' : s, go: go || '', ck: !go, c: on ? 'dn' : '', p: on ? 'true' : 'false', lbl: (on ? 'Cofnij: ' : pay ? 'Oznacz jako opłacone: ' : 'Odhacz: ') + n, tog: () => tcSet({ [k]: !on }, on ? n + ' · cofnięte' : pay ? 'Casa Alfama opłacona · 620 zł z konta Karta' : n.replace('Spakuj: ', '') + ' · spakowane') }; });
+    const tdL = TODO.filter((x) => !x.c).length;
+    const addX = () => {
+      const i = this.state.tcI || {}, n = (i.n || '').trim(), v = +String(i.v || '').replace(/\s/g, '').replace(',', '.');
+      if (!n || !(v > 0)) return set({ tcErr: !n ? 'Wpisz, na co poszło.' : 'Wpisz kwotę w złotych, np. 24,50.' });
+      act({ tcd: Object.assign({}, tcd, { ex: tcX + v }), tcI: { n: '', v: '' }, tcErr: '' }, n + ' · ' + zl(v) + ' w Pieniądzach, kategoria Podróże');
+    };
+    const TC = {
+      k: TM === 'fly' ? 'dziś wylot · dzień 1 z 5' : 'dzień 3 z 5', time: fmt(nx[0]), n: nx[1], s: nx[2], in: 'za ' + inT(nx[0] - NOW), fly: TM === 'fly', on: TM === 'on',
+      pts: PTS.map((x, i) => ({ tm: fmt(x[0]), n: x[1], c: 'tc-p' + (i < nxI ? ' ps' : i === nxI ? ' nx' : '') })),
+      copy: () => act({}, 'Skopiowano kod QX7R2M'), todo: TODO, left: tdL ? 'zostało ' + tdL : 'wszystko gotowe',
+      today: zl(18 + tcX), all: zl(tcAll), bud: zl(tcB), rest: tcAll > tcB ? 'ponad budżet o ' + zl(tcAll - tcB) : 'zostało ' + zl(tcB - tcAll), restC: tcAll > tcB ? 'ov' : '', pS: 'width:' + Math.min(100, tcAll / tcB * 100).toFixed(1) + '%' + (tcAll > tcB ? ';background:#d1453b' : ''), pN: String(Math.min(100, Math.round(tcAll / tcB * 100))),
+      iN: tcI.n, iV: tcI.v, onN: (e) => { this.state.tcI = Object.assign({}, this.state.tcI || {}, { n: e.target.value }); }, onV: (e) => { this.state.tcI = Object.assign({}, this.state.tcI || {}, { v: e.target.value }); }, key: (e) => { if (e.key === 'Enter') addX(); }, add: addX, err: tcErr, inv: tcErr ? 'true' : 'false'
+    };
+    // znaczek „=”: różnica zaokrągla się do zera w jednostce wyniku, a dla snu jest mniejsza niż 5 min
     // zmiana względem średniej: znaczek przy wyniku z dymkiem zamiast linijki na karcie
-    ro.forEach((r, i) => { r.id = 'ro-tip-' + i; r.pS = 'width:' + r.p + '%'; r.triC = 'cmp-tri' + (r.tri === 'dn' ? ' dn' : ''); r.triH = r.triH || ''; r.triD = r.triD || ''; r.tri = !!r.tri; });
+    ro.forEach((r, i) => { r.id = 'ro-tip-' + i; r.pS = 'width:' + r.p + '%'; r.triC = 'cmp-tri' + (r.tri === 'dn' ? ' dn' : r.tri === 'eq' ? ' eq' : ''); r.triH = r.triH || ''; r.triD = r.triD || ''; r.tri = !!r.tri; });
     return {
       pinC: pinT.filter((h) => hb[h[2]]).length + '/' + pinT.length, pinOn: !!st.pinO, pinE: st.pinO ? 'true' : 'false', pinTog: () => set({ pinO: !st.pinO, pinAt: Date.now() }), pinMC: 'lg-menu sb-pm' + (fresh('pinAt', 200) ? ' in' : ''), pinX: () => set({ pinO: false }),
       pinL: PINH.map((h) => ({ t: h[0], p: pins[h[0]] ? 'true' : 'false', go: () => set({ pins: Object.assign({}, pins, { [h[0]]: !pins[h[0]] }) }) })),
       pinR: pinD.map((h) => { const on = h[2] !== null && !!hb[h[2]]; return { t: h[0], s: String(h[1]), on: on ? 'true' : 'false', a: h[0] + (on ? ': zrobione dziś' : ': do zrobienia') }; }),
       ...flowVals,
+      TC, tcSoon: TM === 'soon', tcAway: AWAY, skT: TM === 'fly' ? 'Framer — strona klienta, Siłownia — klatka' : 'Planowanie tygodnia', noTrip: !TD, sgOn: !AWAY, h1T: TD ? TD.h1 : 'Wtorek 17.11', kT: TD ? 'tydz. 6 · ' + TD.d : 'tydz. 47 · dzień 2 z 7', wkR: TD ? '08–14.02' : '16–22.11', wkB: TD ? '8–14 lut' : '16–22 lis', calH: TD ? 'CMCalendarTrip.dc.html' : 'CMCalendar.dc.html', tzT: TM === 'on' ? 'Lizbona, −1 h' : 'Warszawa',
       ...ovVals,
       ...modeVals,
       rootC: 'cm' + flowVals.rdy, clk: modeVals.CLK, habDone: String(habDone),
       habLeftT: habDone === 5 ? 'komplet' : 'zostały ' + (5 - habDone) + ' do 22:45',
-      wdL: ['Ś', 'C', 'P', 'S', 'N', 'P', 'W'].map((t, i) => ({ t, c: i === 6 ? 't' : '' })),
+      wdL: (TM === 'fly' ? ['S', 'N', 'P', 'W', 'Ś', 'C', 'P'] : TM === 'on' ? ['P', 'W', 'Ś', 'C', 'P', 'S', 'N'] : ['Ś', 'C', 'P', 'S', 'N', 'P', 'W']).map((t, i) => ({ t, c: i === 6 ? 't' : '' })),
       openCmd: () => {}, openHelp: () => {}, helpE: 'false', bellLbl: 'Powiadomienia, 3 nieprzeczytane', bellDot: true, notifE: 'false', openNotif: () => {}, openQuick: () => {},
       allDayT: (hb[4] ? '✓ ' : '□ ') + 'bez słodyczy', allDayC: hb[4] ? 'on' : '',
       popOn: sel !== null && sel !== undefined, P, closePop: () => set({ sel: null }),
-      ro, hrs, blocks, hks, pastS: 'width:' + ((NOW - H0) / SPAN * 100).toFixed(2) + '%', nowS: at(NOW), nowS2: at(NOW) + ';top:0',
+      ro, hrs, blocks, hks, pastS: 'width:' + ((Math.max(NOW, H0) - H0) / SPAN * 100).toFixed(2) + '%', nowS: at(NOW), nowS2: at(NOW) + ';top:0',
       tkN: String(tkN), tkM: ['d', '', ''],
       days: DAYS, rows, wkDone: tf(sumA(totD)), wkPlan: tf(sumA(tot)),
       habits, queue, pend, pendN: String(pend.length),

@@ -634,7 +634,7 @@ table th{font-weight:500}
 .cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
 .cmp-tri svg{display:block}
 .cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
-.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"";box-sizing:border-box;width:8px;height:6px;border:solid currentColor;border-width:1.5px 0}
 .cmp-tri.off{display:none}
 .cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
 .cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
@@ -962,11 +962,11 @@ class Component extends DCLogic {
       subline: 'Klatka · sztanga · przerwa ' + me.rest + ' · 12 treningów od 20 sierpnia' + (bwOn ? ' · liczone z masą ciała (72 kg)' : ''),
       bw: bwOn ? 'true' : 'false', togBw: () => set({ bw: !bwOn }),
       stats: [
-        ['Szac. 1RM', fmt(rm(H[0])).replace(/\s/g, ' '), ' kg', '', 'z serii 72,5 × 5', dRm >= 0 ? 'up' : 'dn', (dRm >= 0 ? '+' : '−') + num(Math.abs(dRm).toFixed(1)) + ' kg ' + (dRm >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + num(rm(H[1]).toFixed(1)) + ' kg, ' + H[0][0] + ': ' + num(rm(H[0]).toFixed(1)) + ' kg.'],
+        ['Szac. 1RM', fmt(rm(H[0])).replace(/\s/g, ' '), ' kg', '', 'z serii 72,5 × 5', Math.abs(dRm) < 0.05 ? 'eq' : dRm >= 0 ? 'up' : 'dn', Math.abs(dRm) < 0.05 ? 'Tyle samo co ' + H[1][0] : (dRm >= 0 ? '+' : '−') + num(Math.abs(dRm).toFixed(1)) + ' kg ' + (dRm >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + num(rm(H[1]).toFixed(1)) + ' kg, ' + H[0][0] + ': ' + num(rm(H[0]).toFixed(1)) + ' kg.'],
         ['Najlepsza seria', '72,5 × 5', '', '', '12.11 · rekord'],
-        ['Objętość ostatnio', Math.round(vol(H[0])).toLocaleString('pl-PL'), ' kg', '', H[1][0] + ': ' + Math.round(vol(H[1])).toLocaleString('pl-PL') + ' kg', dVol >= 0 ? 'up' : 'dn', (dVol >= 0 ? '+' : '−') + Math.abs(dVol) + '% ' + (dVol >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + Math.round(vol(H[1])).toLocaleString('pl-PL') + ' kg, ' + H[0][0] + ': ' + Math.round(vol(H[0])).toLocaleString('pl-PL') + ' kg.'],
+        ['Objętość ostatnio', Math.round(vol(H[0])).toLocaleString('pl-PL'), ' kg', '', H[1][0] + ': ' + Math.round(vol(H[1])).toLocaleString('pl-PL') + ' kg', !dVol ? 'eq' : dVol >= 0 ? 'up' : 'dn', !dVol ? 'Tyle samo co ' + H[1][0] : (dVol >= 0 ? '+' : '−') + Math.abs(dVol) + '% ' + (dVol >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + Math.round(vol(H[1])).toLocaleString('pl-PL') + ' kg, ' + H[0][0] + ': ' + Math.round(vol(H[0])).toLocaleString('pl-PL') + ' kg.'],
         ['Postęp od sierpnia', '+12,5', ' kg', '', 'najcięższa seria: 60 → 72,5 kg']
-      ].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], sub: s[4], tri: s[5] || null, triH: s[6] || '', triD: s[7] || '', triC: 'cmp-tri' + (s[5] === 'dn' ? ' dn' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
+      ].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], sub: s[4], tri: s[5] || null, triH: s[6] || '', triD: s[7] || '', triC: 'cmp-tri' + (s[5] === 'dn' ? ' dn' : s[5] === 'eq' ? ' eq' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
       metrics: [['rm', 'Szac. 1RM'], ['max', 'Najcięższa seria'], ['vol', 'Objętość']].map(([k, t]) => ({ t, on: metric === k ? 'true' : 'false', pick: () => set({ m: k, h: null }) })),
       ranges: [['3m', '3 mies.'], ['6m', '6 mies.'], ['all', 'Wszystko']].map(([k, t]) => ({ t, on: range === k ? 'true' : 'false', pick: () => set({ r: k, h: null }) })),
       chT: metric === 'rm' ? 'szacowany 1RM' : metric === 'max' ? 'najcięższa seria' : 'objętość',
