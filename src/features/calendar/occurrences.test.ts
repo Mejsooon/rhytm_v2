@@ -33,6 +33,7 @@ function wyjatek(nadpisz: Partial<ExceptionRow>): ExceptionRow {
     new_start_local: null,
     new_duration_min: null,
     new_title: null,
+    trip_id: null,
     ...nadpisz,
   };
 }

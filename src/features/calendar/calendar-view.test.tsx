@@ -177,7 +177,7 @@ describe("CalendarView: nawyki w blokach", () => {
     setHabitCheck.mockResolvedValue({ ok: true });
     const d = daneZNawykiem();
     // Wtorkowe wystąpienie leży w poniedziałek, a poniedziałkowe jest usunięte
-    const wyjatek = { user_id: "u1", block_id: "b1", new_duration_min: null, new_title: null, new_start_local: null };
+    const wyjatek = { user_id: "u1", block_id: "b1", new_duration_min: null, new_title: null, new_start_local: null, trip_id: null };
     d.exceptions = [
       { ...wyjatek, occurrence_date: "2026-11-16", kind: "cancelled" },
       { ...wyjatek, occurrence_date: "2026-11-17", kind: "modified", new_start_local: "2026-11-16T09:00:00" },

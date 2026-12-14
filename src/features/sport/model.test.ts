@@ -470,7 +470,7 @@ describe("templateOccurrences", () => {
     expect(w.map((i) => i.durationMin)).toEqual([23, 23, 60]);
   });
   it("dzień z template_skips nie wraca", () => {
-    const skip: SkipRow = { template_id: "t1", date: "2026-11-16", user_id: "u" };
+    const skip: SkipRow = { template_id: "t1", date: "2026-11-16", user_id: "u", trip_id: null };
     expect(templateOccurrences([szablon()], [], [skip], [], od, doo).map((i) => i.date)).toEqual(["2026-11-19"]);
   });
   it("sesja z tym template_date zastępuje wystąpienie", () => {

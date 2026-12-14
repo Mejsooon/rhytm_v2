@@ -721,6 +721,7 @@ describe("changeOccurrence", () => {
       new_start_local: null,
       new_duration_min: null,
       new_title: null,
+      trip_id: null,
     };
     tables.block_exceptions = fakeTable({ data: [odwolanie] });
     const w = await changeOccurrence({
