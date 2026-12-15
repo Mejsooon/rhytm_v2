@@ -635,9 +635,10 @@ Reszta:
 
 ## Kanwa z 15.12: zmiany w gotowych sekcjach (decyzja Mejsona: po Stronach, osobne pull requesty)
 
-- **Czytelność (WCAG AA) na wszystkich ekranach:** drobny tekst min. 11 px, szary `#71717a`/`#8a8a86`/`#a1a1aa` → `#6b6b73`, tekst trwającego bloku `#b54708`, ramki pustych pól wyboru `#8a8a86`, obszar kliknięcia 24–28 px. Notatka `cmn-CMTodayFlow`.
+- **Zrobione 15.12 (PR 96), zostają Ustawienia, Kosz, logowanie i onboarding przy swoich sekcjach. Czytelność (WCAG AA) na wszystkich ekranach:** drobny tekst min. 11 px, szary `#71717a`/`#8a8a86`/`#a1a1aa` → `#6b6b73`, tekst trwającego bloku `#b54708`, ramki pustych pól wyboru `#8a8a86`, obszar kliknięcia 24–28 px. Notatka `cmn-CMTodayFlow`.
 - **Nowy blok:** „Powtarzanie” jako Select, „Więcej opcji” zwinięte (notatka, przypomnienie), pole Projekt tylko przy kategorii „Projekty”. Notatki `cal-cmn-CMBlockDialog`, `cal-cmn-CMBlockProject`.
 - **Dziś, nowe konto:** te same okna bloku, nawyku i snu co w modułach, otwierane nad pustym ekranem (`CMEmptyToday`).
 - **Sport:** okna „Zapisz bieg”, „Inny sport” i „Zaplanuj trening” w trzech krokach, wynik biegu w dwóch, trudność wymagana i na start pusta; „Zapisz bieg” w statystykach (`CMRunWhen/How`, `CMActivityWhen/How`, `CMGymPlanWhat/Run/When`, `CMRunResultHow`, `CMRunStats`).
 - **Limity Free:** poza Stronami (3, wdrażane ze Stronami) makieta Ustawień i baza różnią się w pozostałych limitach. Do sekcji Ustawienia.
 - Tekst „5 stron” w materiałach publicznych (np. strona we Framerze) do sprawdzenia przez Mejsona po zmianie limitu na 3.
+- Plan tygodnia w Odżywianiu: etykieta „kcal plan /” wystaje ok. 9 px ze swojej kolumny (tak było przed zmianą czytelności).

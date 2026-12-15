@@ -55,7 +55,7 @@ const ZAKRESY: { value: Range; label: string }[] = [
 ];
 const GRUPA =
   "inline-flex overflow-hidden rounded-md border border-input bg-white shadow-xs [&>button]:h-8 [&>button]:cursor-pointer [&>button]:border-0 [&>button]:border-l [&>button]:border-input [&>button]:bg-white [&>button]:px-3 [&>button]:text-[13.5px] [&>button]:text-[#52525b] [&>button]:outline-none [&>button]:first:border-l-0 [&>button]:focus-visible:shadow-focus [&>button[aria-pressed=true]]:bg-black/[.06] [&>button[aria-pressed=true]]:font-medium [&>button[aria-pressed=true]]:text-[#18181b]";
-const ZNACZEK = "inline-flex h-[18px] items-center rounded-[4px] bg-[#fbeed6] px-1.5 font-mono text-[10.5px] tracking-[.04em] text-[#8a5a0f]";
+const ZNACZEK = "inline-flex h-[18px] items-center rounded-[4px] bg-[#fbeed6] px-1.5 font-mono text-[11px] tracking-[.04em] text-[#8a5a0f]";
 
 // „72,5 × 5” → „72,5×5”, „12 powt.” → „12” (zapis serii w wierszu historii i w dymku)
 const zwiez = (t: string | null) => (t ?? "—").replace(" × ", "×").replace(/ powt\.$/, "");
@@ -237,12 +237,12 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
         <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-4", WEJSCIE)}>
           <div className="min-w-0">
             <span className="kk inline-flex items-center gap-2">
-              <ExerciseIcon name={exercise.name} group={meta.group} className="size-[22px] rounded-[4px] text-[9.5px]" />
+              <ExerciseIcon name={exercise.name} group={meta.group} className="size-[22px] rounded-[4px] text-[11px]" />
               {`:: 01 · Sport · ćwiczenie · ${meta.group}`}
             </span>
             <h1 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
               {exercise.name}
-              <span aria-hidden="true" className="text-[#b4b4b0]">
+              <span aria-hidden="true" className="text-[#8a8a86]">
                 {" "}
                 / historia i rekordy
               </span>
@@ -323,7 +323,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                           <b data-testid="liczba-wykresu" className="text-[36px] leading-10 font-semibold tracking-[-.03em] tabular-nums">
                             {m.bare(ostatni.value)}
                           </b>
-                          {m.u && <small className="font-mono text-xs text-[#8a8a86]">{m.u}</small>}
+                          {m.u && <small className="font-mono text-xs text-muted-foreground">{m.u}</small>}
                         </span>
                         {roznica !== null && (
                           <span data-testid="zmiana-wykresu" className={cn("font-mono text-[13px] tabular-nums", roznica > 0 ? "text-[#2f5239]" : "text-[#52525b]")}>
@@ -331,7 +331,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                           </span>
                         )}
                       </div>
-                      {uwaga && <p className="m-0 px-6 pt-1 text-xs leading-4 text-[#71717a]">{uwaga}</p>}
+                      {uwaga && <p className="m-0 px-6 pt-1 text-xs leading-4 text-muted-foreground">{uwaga}</p>}
                       <ExerciseChart key={`${m.key}-${zakres}`} points={punkty} format={m.format} bare={m.bare} />
                     </>
                   ) : (
@@ -373,7 +373,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                         return [
                           <tr key={s.id} className="hover:bg-[#fafafa]">
                             <td className="h-10 border-t border-black/[.07] py-0 pr-3 pl-6 whitespace-nowrap">
-                              <b className="font-mono text-[12.5px] font-medium">{dm(s.day)}</b> <span className="text-xs text-[#8a8a86] tabular-nums">{DNI[weekdayOf(s.day)]}</span>
+                              <b className="font-mono text-[12.5px] font-medium">{dm(s.day)}</b> <span className="text-xs text-muted-foreground tabular-nums">{DNI[weekdayOf(s.day)]}</span>
                             </td>
                             <td className="h-10 border-t border-black/[.07] px-3 py-0 font-mono text-[12.5px] whitespace-nowrap text-[#3f3f46] tabular-nums [word-spacing:4px]">
                               {s.shown.map((x, j) => `${/^\d+$/.test(etykiety[j]) ? "" : `${etykiety[j]} `}${zwiez(formatSet(x, rodzaj))}`).join("  ")}
@@ -390,7 +390,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                                 aria-label={`Pokaż serie ${dm(s.day)}`}
                                 aria-expanded={jest}
                                 onClick={() => setRozwiniete({ ...rozwiniete, [s.id]: !jest })}
-                                className="inline-grid size-7 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent text-[#8a8a86] outline-none hover:bg-black/[.05] hover:text-foreground focus-visible:shadow-focus"
+                                className="inline-grid size-7 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent text-muted-foreground outline-none hover:bg-black/[.05] hover:text-foreground focus-visible:shadow-focus"
                               >
                                 <ChevronDown aria-hidden="true" size={16} className={cn("transition-transform motion-reduce:transition-none", jest && "rotate-180")} />
                               </button>
@@ -422,7 +422,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                                       ))}
                                     </tbody>
                                   </table>
-                                  <p className="m-0 text-xs leading-5 text-[#8a8a86]">
+                                  <p className="m-0 text-xs leading-5 text-muted-foreground">
                                     {s.note ?? "Bez notatki"} ·{" "}
                                     <Link href={`/sport/trening/${s.id}`} className="text-[#2f5239] underline underline-offset-2">
                                       pokaż trening
@@ -474,7 +474,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                       <div data-testid="cel" className="my-4 flex flex-col gap-1.5 rounded-[6px] border border-black/[.07] border-l-[3px] border-l-[#d0682a] bg-[#fdfaf7] p-4">
                         <span className="kk">Cel na ostatnią serię</span>
                         <b className="text-[28px] leading-8 font-semibold tracking-[-.03em] tabular-nums">{cel.goal}</b>
-                        <span className="font-mono text-xs text-[#8a8a86] tabular-nums">{`ostatnio ${cel.last} · ${cel.change}`}</span>
+                        <span className="font-mono text-xs text-muted-foreground tabular-nums">{`ostatnio ${cel.last} · ${cel.change}`}</span>
                       </div>
                     )}
                     {nastepny.sessionId ? (
@@ -516,7 +516,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                       {rekordy.map((r) => (
                         <li key={r.label} className="flex h-[52px] items-center justify-between gap-3 border-t border-black/[.07] first:border-t-0">
                           <span className="min-w-0">
-                            <span className="block text-xs leading-4 text-[#8a8a86]">{r.label}</span>
+                            <span className="block text-xs leading-4 text-muted-foreground">{r.label}</span>
                             <b className="block font-mono font-medium tabular-nums">{r.value}</b>
                           </span>
                           <span className="flex items-center gap-2 font-mono text-[12.5px] whitespace-nowrap">

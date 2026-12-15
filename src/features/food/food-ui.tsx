@@ -57,7 +57,7 @@ export function FoodPage({
           <div>
             <span className="kk">{`:: 01 · Odżywianie · ${kicker}`}</span>
             <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Odżywianie<span className="text-[#b4b4b0]">{` / ${tytul.toLowerCase()}`}</span>
+              Odżywianie<span className="text-[#8a8a86]">{` / ${tytul.toLowerCase()}`}</span>
             </h2>
             <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">{lead}</p>
           </div>
@@ -138,7 +138,7 @@ export function AmountField({ product: p, value, onChange, label, className }: {
           onFocus={(e) => e.target.select()}
           className={cn("h-8 rounded-[6px] border-black/10 text-right font-mono text-[13px]", !p.measure && "pr-8")}
         />
-        {!p.measure && <i className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-xs text-[#71717a] not-italic">{p.unit}</i>}
+        {!p.measure && <i className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-xs text-muted-foreground not-italic">{p.unit}</i>}
       </span>
       {p.measure && (
         <ToggleGroup type="single" aria-label={`Jednostka: ${p.name}`} value={value.inMeasure ? "m" : "g"} onValueChange={(v) => v && jednostka(v === "m")} className={cn(SEG, "flex-none")}>

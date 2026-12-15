@@ -380,7 +380,7 @@ export function GymLog({
             <span className="kk">{`:: 01 · Sport · trening siłowy · ${edycja ? "edycja" : "wpis"}`}</span>
             <h2 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
               {session.title}
-              {dzien && <span className="text-[#b4b4b0]">{` / ${dzienMiesiaca(dzien)}`}</span>}
+              {dzien && <span className="text-[#8a8a86]">{` / ${dzienMiesiaca(dzien)}`}</span>}
             </h2>
             <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
               {[
@@ -473,7 +473,7 @@ export function GymLog({
                 Dodaj ćwiczenie
               </button>
             )}
-            <p className="m-0 text-[12.5px] leading-[18px] text-[#71717a]">
+            <p className="m-0 text-[12.5px] leading-[18px] text-muted-foreground">
               „Poprzednio” to ta sama seria z ostatniego treningu — kliknij, żeby ją skopiować. Literka serii zmienia jej typ: R rozgrzewka, D drop set, F do
               upadku. Puste serie nie zostaną zapisane.
             </p>
@@ -526,7 +526,7 @@ export function GymLog({
                   style={{ gridTemplateColumns: `repeat(${slupki.length}, minmax(0, 1fr))` }}
                 >
                   {slupki.map((s) => (
-                    <div key={s.id} className="flex h-full flex-col items-center justify-end gap-1 font-mono text-[10.5px] leading-5 whitespace-nowrap tabular-nums">
+                    <div key={s.id} className="flex h-full flex-col items-center justify-end gap-1 font-mono text-[11px] leading-5 whitespace-nowrap tabular-nums">
                       <span>{s.kg > 0 ? `${(s.kg / 1000).toFixed(1).replace(".", ",")} t` : "—"}</span>
                       <i
                         className={cn(
@@ -539,7 +539,7 @@ export function GymLog({
                     </div>
                   ))}
                 </div>
-                <p className="m-0 px-6 pb-4 text-[12.5px] leading-[18px] text-[#71717a]">
+                <p className="m-0 px-6 pb-4 text-[12.5px] leading-[18px] text-muted-foreground">
                   {objetosc < ostatni.kg
                     ? `Do poprzedniego wyniku brakuje ${formatVolume(ostatni.kg - objetosc)} kg.`
                     : poprzednie.every((p) => objetosc >= p.kg)

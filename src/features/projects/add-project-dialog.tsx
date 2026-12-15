@@ -323,7 +323,7 @@ export function AddProjectDialog({
                 const { zly } = wiersze[i];
                 return (
                   <li key={k.key} className="grid grid-cols-[24px_minmax(0,1fr)_132px_32px] items-center gap-2">
-                    <span aria-hidden="true" className="grid size-6 place-items-center rounded border border-black/[.07] text-[11px] text-[#71717a] tabular-nums">
+                    <span aria-hidden="true" className="grid size-6 place-items-center rounded border border-black/[.07] text-[11px] text-muted-foreground tabular-nums">
                       {i + 1}
                     </span>
                     <Input
@@ -395,7 +395,7 @@ export function AddProjectDialog({
               {timelineMonths(data.today).map((m) => (
                 <span
                   key={m.label}
-                  className="absolute top-0 border-l border-black/[.12] pl-1 font-mono text-[10px] leading-[14px] tracking-[.06em] whitespace-nowrap text-[#71717a] uppercase"
+                  className="absolute top-0 border-l border-black/[.12] pl-1 font-mono text-[11px] leading-[14px] tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase"
                   style={{ left: `${m.left}%` }}
                 >
                   {m.label}
@@ -425,7 +425,7 @@ export function AddProjectDialog({
                 </>
               )}
             </div>
-            <span className="font-mono text-[11px] leading-5 break-words text-[#71717a]">
+            <span className="font-mono text-[11px] leading-5 break-words text-muted-foreground">
               {pasek
                 ? `${tytul || "Nowy projekt"} · ${dm(pasek.start)} → ${dm(pasek.termin)} · ${plPlural(dniOd(pasek.start, pasek.termin) + 1, "dzień", "dni", "dni")}${dobre.length > 0 ? ` · ${kamieni(dobre.length)}` : ""}`
                 : "Wpisz start i termin, żeby zobaczyć pasek na osi czasu."}

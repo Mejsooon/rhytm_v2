@@ -373,7 +373,7 @@ export function SportSide({
                   n === 0 && "bg-[#fdf8e4] hover:bg-[#fdf8e4]",
                 )}
               >
-                <span className="flex flex-col items-center font-mono text-[11px] leading-[13px] text-[#71717a]">
+                <span className="flex flex-col items-center font-mono text-[11px] leading-[13px] text-muted-foreground">
                   <b className="text-[17px] leading-5 font-semibold text-[#18181b]">
                     {Number(i.date.slice(8))}
                   </b>

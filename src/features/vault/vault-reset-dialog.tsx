@@ -16,7 +16,7 @@ import { countSecrets } from "./actions";
 import { useVault } from "./vault-provider";
 
 const KAFEL = "flex flex-col gap-0.5 rounded-[6px] px-3 py-2.5 text-[13px] leading-[18px]";
-const KAFEL_B = "font-mono text-[10.5px] leading-4 font-medium tracking-[.06em] uppercase";
+const KAFEL_B = "font-mono text-[11px] leading-4 font-medium tracking-[.06em] uppercase";
 
 export function VaultResetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return open ? <Okno onClose={() => onOpenChange(false)} /> : null;

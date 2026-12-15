@@ -11,12 +11,12 @@ import { cn } from "@/lib/utils";
 import { amountText, fmt, mac, MAKRO, MealTile, PANEL, portions, WEJSCIE } from "./food-ui";
 import { entryGrams, entryValue, mealEntries, MEALS, suggestions, type DayTarget, type DayTotals, type Entry, type EntryOp, type FoodData, type FoodIndex, type Meal, type Recipe } from "./model";
 
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-11 border-t border-black/[.07] px-3 first:pl-6 last:pr-6";
 const LICZBA = "text-right font-mono text-[12.5px] whitespace-nowrap tabular-nums";
 const DODAJ = "h-7 gap-1 border-black/10 bg-white px-2.5 text-[12.5px] hover:bg-[#f6f6f6] has-[>svg]:px-2.5";
 export const LINK = "rounded-sm border-0 bg-transparent p-0 text-[13px] font-medium text-[#3f7350] no-underline underline-offset-2 outline-none hover:text-[#1f3a28] hover:underline focus-visible:shadow-focus";
-export const STOPKA = "m-0 flex items-center gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]";
+export const STOPKA = "m-0 flex items-center gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground";
 
 export function Plate({
   data,
@@ -53,7 +53,7 @@ export function Plate({
             checked={zjedzone}
             aria-label={etykieta}
             title={etykieta}
-            className="block size-[18px] cursor-pointer border-black/10 bg-white hover:border-[#3f7350] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] *:data-[slot=checkbox-indicator]:animate-[rh-pop_.3s_ease-out]"
+            className="block size-[18px] cursor-pointer bg-white hover:border-[#3f7350] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] *:data-[slot=checkbox-indicator]:animate-[rh-pop_.3s_ease-out]"
             onCheckedChange={() =>
               void save([{ op: "status", id: e.id, status: zjedzone ? "plan" : "eaten" }], zjedzone ? `Cofnięto „zjedzone”: ${v.name}` : `„${v.name}” zjedzone · +${fmt(v.kcal)} kcal`)
             }
@@ -62,7 +62,7 @@ export function Plate({
         <td className={cn(TD, "pl-0")}>
           <div className="flex min-w-0 items-center gap-2.5">
             <MealTile meal={e.recipeId ? (index.recipes.get(e.recipeId)?.meal ?? e.meal) : null} />
-            <b title={v.name} className={cn("truncate font-medium", zjedzone && "text-[#52525b]", e.status === "skipped" && "text-[#a1a1aa]")}>
+            <b title={v.name} className={cn("truncate font-medium", zjedzone && "text-[#52525b]", e.status === "skipped" && "text-muted-foreground")}>
               {v.name}
             </b>
             {e.status === "skipped" && <span className="kk">pominięte</span>}
@@ -73,7 +73,7 @@ export function Plate({
         <td className={cn(TD, LICZBA)} style={{ color: MAKRO.p }}>
           {mac(v.p)}
         </td>
-        <td className={cn(TD, LICZBA)} style={{ color: MAKRO.f }}>
+        <td className={cn(TD, LICZBA)} style={{ color: "#8f5f10" }}>
           {mac(v.f)}
         </td>
         <td className={cn(TD, LICZBA)} style={{ color: MAKRO.c }}>
@@ -85,7 +85,7 @@ export function Plate({
             size="icon-sm"
             aria-label={`Usuń z dziś: ${v.name}`}
             title="Usuń"
-            className="ml-auto flex size-7 rounded-[6px] text-[#8a8a86] hover:bg-black/[.04] hover:text-[#b42318]"
+            className="ml-auto flex size-7 rounded-[6px] text-muted-foreground hover:bg-black/[.04] hover:text-[#b42318]"
             onClick={() => void save([{ op: "remove", id: e.id }], `Usunięto ${zGen}: ${v.name}`)}
           >
             <X aria-hidden="true" className="size-[15px]" />
@@ -140,10 +140,10 @@ export function Plate({
           const [stan, kolor] = pusty
             ? ["wolne", "text-[#c2410c]"]
             : !liczone.length
-              ? ["pominięte", "text-[#8a8a86]"]
+              ? ["pominięte", "text-muted-foreground"]
               : zjedzone === liczone.length
                 ? ["zjedzone", "text-[#2f5239]"]
-                : [zjedzone ? `zjedzone ${zjedzone}/${liczone.length}` : "w planie", "text-[#8a8a86]"];
+                : [zjedzone ? `zjedzone ${zjedzone}/${liczone.length}` : "w planie", "text-muted-foreground"];
           return (
             <tbody key={m.key}>
               <tr>
@@ -151,7 +151,7 @@ export function Plate({
                   <div className="flex min-w-0 items-center gap-3">
                     <MealTile meal={m.key} kind="slot" />
                     <b className="font-semibold">{m.label}</b>
-                    <span className="font-mono text-xs text-[#71717a] tabular-nums">{formatClockTime(Math.floor(m.startMin / 60), m.startMin % 60, data.clock)}</span>
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">{formatClockTime(Math.floor(m.startMin / 60), m.startMin % 60, data.clock)}</span>
                     <span className={cn("ml-3 font-mono text-[11px] tracking-[.06em] whitespace-nowrap uppercase", kolor)}>{stan}</span>
                     <span className="ml-auto font-mono text-[12.5px] whitespace-nowrap tabular-nums">{liczone.length ? `${fmt(kcal)} kcal` : "— kcal"}</span>
                     <Button variant="outline" aria-label={`Dodaj produkt: ${m.label}`} className={DODAJ} onClick={() => onOpen("product", m.key)}>
@@ -199,7 +199,7 @@ export function Plate({
                                 <b title={r.name} className="truncate font-medium text-[#18181b]">
                                   {r.name}
                                 </b>
-                                <small className="truncate font-mono text-[11px] text-[#71717a]">{`${fmt(macro.kcal)} kcal · B ${mac(macro.p)} g`}</small>
+                                <small className="truncate font-mono text-[11px] text-muted-foreground">{`${fmt(macro.kcal)} kcal · B ${mac(macro.p)} g`}</small>
                               </span>
                               <em className="flex-none text-xs font-medium text-[#2f5239] not-italic">Wstaw</em>
                             </button>

@@ -73,7 +73,7 @@ function TodayTraining({ data, target }: { data: FoodData; target: DayTarget }) 
                   <b title={t.title} className="truncate text-[15px] leading-5 font-semibold">
                     {t.title}
                   </b>
-                  <small className="truncate font-mono text-[11.5px] leading-5 text-[#71717a]">{stan(t)}</small>
+                  <small className="truncate font-mono text-[11.5px] leading-5 text-muted-foreground">{stan(t)}</small>
                 </div>
                 <span className="font-mono text-[22px] leading-5 font-medium whitespace-nowrap text-[#c2410c] tabular-nums">{t.kcal ? `+${fmt(t.kcal)}` : "—"}</span>
               </div>
@@ -130,13 +130,13 @@ function TodayShopping({ data, shop }: { data: FoodData; shop: Zakup }) {
                   <Checkbox
                     checked={jest}
                     aria-label={w.product.name}
-                    className="border-black/10 bg-white data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
+                    className="bg-white data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
                     onCheckedChange={() => void shop(w.product.id, jest ? { ...(w.atHome && { atHome: false }), ...(w.done && { boughtQty: 0 }) } : { boughtQty: Math.max(w.have, w.need) }, jest ? `Wraca na listę: ${w.product.name}` : null)}
                   />
-                  <span title={w.product.name} className={cn("min-w-0 flex-1 truncate", jest && "text-[#a1a1aa] line-through")}>
+                  <span title={w.product.name} className={cn("min-w-0 flex-1 truncate", jest && "text-muted-foreground line-through")}>
                     {w.product.name}
                   </span>
-                  {w.sources.length > 1 && <span title={`z: ${w.sources.map((s) => s.name).join(", ")}`} className="font-mono text-[10.5px] text-[#71717a]">{`×${w.sources.length}`}</span>}
+                  {w.sources.length > 1 && <span title={`z: ${w.sources.map((s) => s.name).join(", ")}`} className="font-mono text-[11px] text-muted-foreground">{`×${w.sources.length}`}</span>}
                   <em className="font-mono text-xs whitespace-nowrap text-[#52525b] not-italic tabular-nums">
                     {!jest && w.have > 0.5 ? `jeszcze ${buyText(w.product, w.need - w.have)}` : buyText(w.product, w.need)}
                   </em>
@@ -194,7 +194,7 @@ function TopRecipes({ data, index, onAdd }: { data: FoodData; index: FoodIndex; 
               <b title={r.name} className="truncate text-[13.5px] leading-5 font-medium">
                 {r.name}
               </b>
-              <small className="truncate font-mono text-[11px] leading-5 text-[#71717a]">
+              <small className="truncate font-mono text-[11px] leading-5 text-muted-foreground">
                 {`${mealOf(r.meal).label} · ${fmt(recipeMacro(r, index.products).kcal)} kcal${r.cooked ? ` · ${r.cooked}×` : ""}`}
               </small>
             </div>
@@ -211,7 +211,7 @@ function TopRecipes({ data, index, onAdd }: { data: FoodData; index: FoodIndex; 
                   return (
                     <DropdownMenuItem key={m.key} className={cn(POZYCJA, "flex-col items-start gap-0")} onSelect={() => onAdd(r, m.key)}>
                       {m.label}
-                      <small className="text-xs leading-4 font-normal text-[#71717a]">{`${formatClockTime(Math.floor(m.startMin / 60), m.startMin % 60, data.clock)} · ${ile ? `${ile} poz.` : "wolne"}`}</small>
+                      <small className="text-xs leading-4 font-normal text-muted-foreground">{`${formatClockTime(Math.floor(m.startMin / 60), m.startMin % 60, data.clock)} · ${ile ? `${ile} poz.` : "wolne"}`}</small>
                     </DropdownMenuItem>
                   );
                 })}

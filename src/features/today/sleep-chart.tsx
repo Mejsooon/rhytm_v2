@@ -52,7 +52,7 @@ export function SleepChart({
       {srednia === null ? (
         <div className="flex flex-col items-start gap-1.5 px-6 py-5">
           <b className="text-[15px] font-semibold">Zapisz pierwszą noc</b>
-          <p className="m-0 max-w-[520px] text-[13.5px] text-[#71717a]">
+          <p className="m-0 max-w-[520px] text-[13.5px] text-muted-foreground">
             Godzina zaśnięcia i pobudki. Wykres 14 nocy pojawi się po kilku wpisach.
           </p>
           <Button variant="outline" size="sm" className="mt-1.5 h-8 px-3" onClick={onAdd}>

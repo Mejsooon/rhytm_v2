@@ -202,7 +202,7 @@ export function CategoryDialog({
           aria-describedby={bladNazwy ? "kat-nazwa-blad" : system !== null ? "kat-nazwa-opis" : undefined}
           onChange={(e) => setNazwa(e.target.value)}
           onKeyDown={poEnterze}
-          className={cn(POLE, "font-sans disabled:bg-[#fafafa] disabled:text-[#71717a] disabled:opacity-100")}
+          className={cn(POLE, "font-sans disabled:bg-[#fafafa] disabled:text-muted-foreground disabled:opacity-100")}
         />
         {bladNazwy && (
           <span id="kat-nazwa-blad" role="alert" className={FERR}>
@@ -267,7 +267,7 @@ export function CategoryDialog({
                 onKeyDown={poEnterze}
                 className={cn(POLE, "pr-9 font-sans")}
               />
-              <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-[#71717a] not-italic">
+              <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground not-italic">
                 {data.currency}
               </i>
             </span>

@@ -24,9 +24,9 @@ export const POZYCJA = "cursor-pointer gap-2.5 rounded-lg px-2 py-1.5 text-[13px
 export const PASEK =
   "min-w-0 flex-1 bg-black/[.06] *:data-[slot=progress-indicator]:animate-[rh-fill_.8s_cubic-bezier(.16,1,.3,1)_backwards] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-[#3f7350]";
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-4";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
 const TD = "h-[52px] border-t border-black/[.07] px-2 py-0 whitespace-nowrap group-first/k:border-t-0 first:pl-6 last:pr-4";
-const LINIA = "truncate text-xs leading-4 text-[#8a8a86]";
+const LINIA = "truncate text-xs leading-4 text-muted-foreground";
 const LICZBA = "truncate font-mono text-[12.5px] leading-5 font-medium tabular-nums";
 
 const AKCJE: Record<ProjectStatus, [nazwa: string, to: ProjectStatus][]> = {
@@ -83,7 +83,7 @@ export function ProjectsTable({
       type="button"
       onClick={() => onSort(klucz)}
       className={cn(
-        "inline-flex cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-0 tracking-[inherit] uppercase outline-none hover:text-[#18181b] focus-visible:shadow-focus",
+        "relative inline-flex after:absolute after:-inset-1 cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-0 tracking-[inherit] uppercase outline-none hover:text-[#18181b] focus-visible:shadow-focus",
         sort === klucz ? "text-[#18181b]" : "[&_svg]:opacity-35",
       )}
     >
@@ -125,7 +125,7 @@ export function ProjectsTable({
               <tr key={p.id} className="group/k hover:bg-[#fcfcfb]">
                 <td className={TD}>
                   <Link href={`/projekty/${p.id}`} title={p.title} className="group/n flex min-w-0 flex-col rounded-sm text-inherit no-underline outline-none focus-visible:shadow-focus">
-                    <b className={cn("truncate leading-5 font-medium underline-offset-3 group-hover/n:underline", oddany && "text-[#71717a]")}>{p.title}</b>
+                    <b className={cn("truncate leading-5 font-medium underline-offset-3 group-hover/n:underline", oddany && "text-muted-foreground")}>{p.title}</b>
                     <span className={LINIA}>
                       {areas.find((a) => a.id === p.areaId)?.name}
                       {p.repo && (
@@ -154,7 +154,7 @@ export function ProjectsTable({
                 </td>
                 <td className={TD}>
                   <b className={cn(LICZBA, "block")}>{termin ? dm(termin) : "—"}</b>
-                  <span className={cn(LINIA, "block", c.key === "late" && "text-[#b42318]", !termin && !oddany && "text-[#a1a1aa]")}>
+                  <span className={cn(LINIA, "block", c.key === "late" && "text-[#b42318]", !termin && !oddany && "text-muted-foreground")}>
                     {oddany ? "oddany" : termin ? relDays(dniOd(today, termin)) : "bez terminu"}
                   </span>
                 </td>
@@ -168,7 +168,7 @@ export function ProjectsTable({
                 </td>
                 <td className={TD}>
                   <span className="flex flex-col items-end gap-1.5 font-mono text-[12.5px] leading-[19px] tabular-nums">
-                    {p.status === "wip" ? `${hm(czas)} / ${hm(p.planHours * 60)}` : <span className="text-[#a1a1aa]">—</span>}
+                    {p.status === "wip" ? `${hm(czas)} / ${hm(p.planHours * 60)}` : <span className="text-muted-foreground">—</span>}
                     <Progress
                       aria-hidden="true"
                       value={p.status === "wip" ? Math.min(100, Math.round((czas / (p.planHours * 60)) * 100)) : 0}

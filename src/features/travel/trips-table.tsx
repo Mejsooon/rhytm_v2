@@ -19,14 +19,14 @@ import { kwota, laneText, nocy, onAxis, shortTerm, termText, weekdaysText, yearA
 import { dayText, tripZl, whenText, type TripSummary } from "./model";
 
 // Kwadrat z kodem miasta w kolorze wyjazdu (--tc)
-export const TILE = "grid size-8 flex-none place-items-center rounded-[6px] bg-(--tc) font-mono text-[10px] font-semibold tracking-[.04em] text-white";
+export const TILE = "grid size-8 flex-none place-items-center rounded-[6px] bg-(--tc) font-mono text-[11px] font-semibold tracking-[.04em] text-white";
 export type TripTab = "up" | "past" | "all";
 
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-6";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-[52px] border-t border-black/[.07] px-3 py-0 group-first/w:border-t-0 first:pl-6 last:pr-6 last:pl-0";
 const LICZBA = "block truncate font-mono text-[12.5px] leading-5 font-normal tabular-nums";
-const PODPIS = "block truncate text-xs leading-4 text-[#71717a]";
+const PODPIS = "block truncate text-xs leading-4 text-muted-foreground";
 const miesiac = (d: string) => `${MIESIACE_DOP[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 
 export function TripsTable({
@@ -81,7 +81,7 @@ export function TripsTable({
                 className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
               >
                 {`${nazwa} `}
-                <span className="ml-0.5 font-mono text-[11px] text-[#71717a]">{n}</span>
+                <span className="ml-0.5 font-mono text-[11px] text-muted-foreground">{n}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -94,7 +94,7 @@ export function TripsTable({
             <span
               key={m.label}
               style={{ left: `${m.left}%` }}
-              className={cn("absolute top-0 h-[22px] border-l border-black/[.07] pl-1.5 font-mono text-[10.5px] leading-4 tracking-[.04em] whitespace-nowrap uppercase", m.january ? "text-[#18181b]" : "text-[#8a8a86]")}
+              className={cn("absolute top-0 h-[22px] border-l border-black/[.07] pl-1.5 font-mono text-[11px] leading-4 tracking-[.04em] whitespace-nowrap uppercase", m.january ? "text-[#18181b]" : "text-muted-foreground")}
             >
               {m.label}
             </span>
@@ -102,7 +102,7 @@ export function TripsTable({
         </div>
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-3 bottom-3.5 z-1">
           <i className="absolute inset-y-0 w-0 border-l-[1.5px] border-dashed border-[#d0682a]" style={{ left: `${os.pct(today)}%` }}>
-            <b className="absolute top-[3px] left-1 bg-white px-0.5 font-mono text-[10px] leading-3 font-medium text-[#d0682a]">dziś</b>
+            <b className="absolute top-[3px] left-1 bg-white px-0.5 font-mono text-[11px] leading-3 font-medium text-[#b54708]">dziś</b>
           </i>
         </div>
         {onAxis(all, os).map((t) => {
@@ -117,10 +117,10 @@ export function TripsTable({
               onClick={() => onPick(t)}
               className={cn(
                 "relative block h-6 w-full cursor-pointer rounded-[4px] border-0 bg-white p-0 text-left outline-none hover:bg-[#fafaf8] focus-visible:shadow-focus aria-pressed:bg-[#f4f4f3]",
-                t.state === "past" ? "text-[#8a8a86]" : "text-[#18181b]",
+                t.state === "past" ? "text-muted-foreground" : "text-[#18181b]",
               )}
             >
-              <i className={cn("absolute top-[7px] h-2.5 rounded-[2px]", t.state === "past" && "opacity-45")} style={{ left: `${od}%`, width: `max(8px, ${doo - od}%)`, background: t.trip.color }} />
+              <i className={cn("absolute top-[7px] h-2.5 rounded-[2px]", t.state === "past" && "opacity-80")} style={{ left: `${od}%`, width: `max(8px, ${doo - od}%)`, background: t.trip.color }} />
               <span
                 className="absolute top-0.5 z-2 truncate rounded-[3px] bg-inherit px-1 text-[12.5px] leading-5"
                 style={doo > 70 ? { right: `calc(${100 - od}% + 8px)`, maxWidth: `calc(${od}% - 8px)` } : { left: `calc(${doo}% + 14px)`, maxWidth: `calc(${100 - doo}% - 14px)` }}
@@ -177,7 +177,7 @@ export function TripsTable({
                   >
                     <td className={cn(TD, wybrany && "shadow-[inset_3px_0_0_var(--tc)]")}>
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className={cn(TILE, t.state === "past" && "opacity-55")}>{t.code}</span>
+                        <span className={cn(TILE, t.state === "past" && "opacity-85")}>{t.code}</span>
                         <span className="flex min-w-0 flex-col">
                           <Link
                             href={`/podroze/${trip.id}`}
@@ -207,7 +207,7 @@ export function TripsTable({
                       </span>
                       <b title={`${kwota(money.total)} / ${kwota(trip.budget)}`} className={cn(LICZBA, "text-xs leading-5")}>
                         {`${kwota(money.total)} `}
-                        <em className="text-[#8a8a86] not-italic">{`/ ${kwota(trip.budget)}`}</em>
+                        <em className="text-muted-foreground not-italic">{`/ ${kwota(trip.budget)}`}</em>
                       </b>
                     </td>
                     <td className={cn(TD, "text-right")}>
@@ -215,7 +215,7 @@ export function TripsTable({
                       <small className={cn(PODPIS, "font-mono text-[11px]")}>{t.bookings.length ? `${t.bookings.length} rezerw.` : "brak"}</small>
                     </td>
                     <td className={TD}>
-                      <span className={cn(LICZBA, t.state === "past" ? "text-[#8a8a86]" : "font-medium")}>{whenText(trip, today)}</span>
+                      <span className={cn(LICZBA, t.state === "past" ? "text-muted-foreground" : "font-medium")}>{whenText(trip, today)}</span>
                       <small className={PODPIS}>
                         {t.state === "soon" ? dayText(trip.start) : t.state === "now" ? "w trakcie" : `${plPlural(-t.daysTo - t.nights, "dzień", "dni", "dni")} temu`}
                       </small>
@@ -249,7 +249,7 @@ export function TripsTable({
             </tbody>
           </table>
         ) : (
-          <p className="m-0 px-6 py-7 text-center text-[13px] leading-5 text-[#71717a]">Brak wyjazdów w tym widoku.</p>
+          <p className="m-0 px-6 py-7 text-center text-[13px] leading-5 text-muted-foreground">Brak wyjazdów w tym widoku.</p>
         )}
       </div>
       <p className={STOPKA}>

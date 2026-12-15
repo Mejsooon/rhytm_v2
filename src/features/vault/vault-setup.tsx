@@ -108,7 +108,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
           <span
             id={`${id}-sila`}
             aria-live="polite"
-            className={cn("font-mono text-[11.5px] leading-4 text-[#71717a]", sila >= 3 ? "text-[#2f5239]" : sila === 2 ? "text-[#c2410c]" : sila === 1 && "text-[#b42318]")}
+            className={cn("font-mono text-[11.5px] leading-4 text-muted-foreground", sila >= 3 ? "text-[#2f5239]" : sila === 2 ? "text-[#c2410c]" : sila === 1 && "text-[#b42318]")}
           >
             {haslo ? `siła: ${SCORE_LABELS[sila]}` : "siła hasła"}
           </span>
@@ -134,7 +134,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
           </span>
         )}
       </div>
-      <ul id={`${id}-wymagania`} className="m-0 flex list-none flex-wrap gap-x-3.5 gap-y-1.5 p-0 font-mono text-[11px] leading-5 tracking-[.03em] text-[#71717a]">
+      <ul id={`${id}-wymagania`} className="m-0 flex list-none flex-wrap gap-x-3.5 gap-y-1.5 p-0 font-mono text-[11px] leading-5 tracking-[.03em] text-muted-foreground">
         {wymagania.map((w) => (
           <li key={w.tekst} className={cn("inline-flex items-center gap-1.5", w.ok && "text-[#2f5239]")}>
             <i aria-hidden="true" className={cn("size-2 rounded-[2px] bg-[#d4d4d8] transition-colors duration-200", w.ok && "bg-[#3f7350]")} />
@@ -149,7 +149,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
           aria-invalid={proba && !zgoda}
           aria-describedby={`${id}-zgoda-blad`}
           onCheckedChange={(v) => setForm({ ...form, zgoda: v === true })}
-          className="mt-px border-black/10 shadow-[0_1px_2px_rgba(0,0,0,.05)] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
+          className="mt-px shadow-[0_1px_2px_rgba(0,0,0,.05)] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
         />
         Rozumiem, że zapomnianego hasła głównego nie da się odzyskać.
       </label>

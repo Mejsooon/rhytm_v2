@@ -29,11 +29,11 @@ const ILE = 200;
 const ETYKIETA = cn(LBL, "leading-5");
 const TABELA = "flex-none overflow-hidden rounded-[8px] border border-black/[.07] bg-white";
 const TH =
-  "sticky top-0 z-[1] h-9 bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase shadow-[inset_0_-1px_0_rgba(0,0,0,.07)] first:pl-3.5 last:pr-3.5";
+  "sticky top-0 z-[1] h-9 bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase shadow-[inset_0_-1px_0_rgba(0,0,0,.07)] first:pl-3.5 last:pr-3.5";
 const TD = "h-11 border-t border-black/[.07] px-2 py-1 align-middle group-first/t:border-t-0 first:pl-3.5 last:pr-3.5";
 const LISTA =
   "w-full cursor-pointer appearance-none truncate rounded-[6px] border border-black/10 bg-white pr-7 pl-2.5 text-[#18181b] outline-none hover:border-[#c4c4cc] focus-visible:border-[#3f7350] focus-visible:shadow-[0_0_0_3px_rgba(63,115,80,.15)] disabled:cursor-default disabled:opacity-50";
-const STRZALKA = "pointer-events-none absolute top-1/2 right-1.5 size-3.5 -translate-y-1/2 text-[#71717a]";
+const STRZALKA = "pointer-events-none absolute top-1/2 right-1.5 size-3.5 -translate-y-1/2 text-muted-foreground";
 
 export function ImportDialog({
   data,
@@ -197,12 +197,12 @@ export function ImportDialog({
           <li
             key={t}
             aria-current={i === krok ? "step" : undefined}
-            className={cn("flex items-center gap-1.5 text-[13px] leading-5", i === krok ? "font-medium text-[#18181b]" : "text-[#71717a]")}
+            className={cn("flex items-center gap-1.5 text-[13px] leading-5", i === krok ? "font-medium text-[#18181b]" : "text-muted-foreground")}
           >
             <span
               className={cn(
                 "grid size-5 place-items-center rounded-[5px] font-mono text-[11px] font-medium",
-                i < krok ? "bg-[#ecf5ee] text-[#2f5239]" : i === krok ? "bg-[#18181b] text-white" : "bg-[#f4f4f5] text-[#71717a]",
+                i < krok ? "bg-[#ecf5ee] text-[#2f5239]" : i === krok ? "bg-[#18181b] text-white" : "bg-[#f4f4f5] text-muted-foreground",
               )}
             >
               {i + 1}
@@ -238,7 +238,7 @@ export function ImportDialog({
           >
             <Upload aria-hidden="true" className="mb-1 size-5 text-[#3f7350]" />
             <b className="font-medium">Przeciągnij plik CSV albo kliknij, żeby wybrać</b>
-            <span className="text-[13px] leading-[18px] text-[#71717a]">Do 1 MB i 2 000 wierszy. Nic się nie zapisze przed podglądem.</span>
+            <span className="text-[13px] leading-[18px] text-muted-foreground">Do 1 MB i 2 000 wierszy. Nic się nie zapisze przed podglądem.</span>
           </button>
           {blad && (
             <p id="wyciag-blad" role="alert" className={FERR}>
@@ -437,14 +437,14 @@ const Wiersz = memo(function Wiersz({
   const dzien = `${dzienMies(row.date)}${row.date.slice(0, 4) === data.today.slice(0, 4) ? "" : `.${row.date.slice(0, 4)}`}`;
   const opis = `${row.description}, ${dzien}`;
   return (
-    <tr className={cn("group/t hover:bg-[#fcfcfb]", !wybor.on && "text-[#71717a]")}>
+    <tr className={cn("group/t hover:bg-[#fcfcfb]", !wybor.on && "text-muted-foreground")}>
       <td className={TD}>
         <Checkbox
           checked={wybor.on}
           onCheckedChange={(v) => zmien({ on: v === true })}
           aria-label={`Importuj: ${opis}`}
           aria-describedby={powod ? `powod-${nr}` : undefined}
-          className="block border-black/20 data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
+          className="block data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
         />
       </td>
       <td className={cn(TD, "font-mono text-[12.5px] text-[#52525b]")}>{dzien}</td>

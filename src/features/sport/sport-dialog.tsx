@@ -22,7 +22,7 @@ import { dataKrotko } from "./week-model";
 
 export const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 // .lbl, .inp, .ferr, .fld, .seg, .btn z makiety
-export const LBL = "block font-mono text-[10.5px] leading-4 font-normal tracking-[.07em] text-[#71717a] uppercase";
+export const LBL = "block font-mono text-[11px] leading-4 font-normal tracking-[.07em] text-muted-foreground uppercase";
 export const POLE =
   "h-9 rounded-[6px] border-black/10 px-2.5 font-mono text-sm tabular-nums aria-[invalid=true]:border-[#d92d20] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(217,45,32,.12)]";
 export const FERR = "m-0 text-xs leading-4 text-[#b42318]";
@@ -230,7 +230,7 @@ export function DateField({
             className,
           )}
         >
-          <CalendarIcon aria-hidden="true" className="size-[15px] text-[#71717a]" />
+          <CalendarIcon aria-hidden="true" className="size-[15px] text-muted-foreground" />
           <b className="font-mono text-[13px] font-semibold tabular-nums">{napis}</b>
         </Button>
       </PopoverPrimitive.Trigger>
@@ -333,7 +333,7 @@ export function SwitchRow({
       />
       <span>
         <b className="block text-[13px] leading-5 font-medium">{label}</b>
-        {hint && <span id={opis} className="block text-xs leading-4 text-[#71717a]">{hint}</span>}
+        {hint && <span id={opis} className="block text-xs leading-4 text-muted-foreground">{hint}</span>}
       </span>
     </label>
   );

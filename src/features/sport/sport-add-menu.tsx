@@ -23,7 +23,7 @@ import { dataKrotko } from "./week-model";
 
 // .mit, .mlbl i .msep z makiety
 const POZYCJA = "gap-2.5 rounded-lg px-2 py-[7px] text-foreground focus:bg-[#f4f4f5]";
-const ETYKIETA = "px-2 pt-1.5 pb-1 text-[11px] leading-4 font-medium text-[#71717a]";
+const ETYKIETA = "px-2 pt-1.5 pb-1 text-[11px] leading-4 font-medium text-muted-foreground";
 const SZABLON = "h-[30px] cursor-pointer rounded-md border border-black/10 bg-white px-2.5 py-0 text-[13px] font-medium text-[#3f3f46] shadow-xs focus:bg-black/[.04]";
 const KRESKA = "-mx-1.5 my-1 bg-[#f0f0f2]";
 
@@ -31,7 +31,7 @@ function Opis({ tytul, opis }: { tytul: string; opis: string }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col">
       <b className="text-[13px] leading-5 font-medium">{tytul}</b>
-      <small className="text-xs leading-4 text-[#71717a]">{opis}</small>
+      <small className="text-xs leading-4 text-muted-foreground">{opis}</small>
     </span>
   );
 }
@@ -95,7 +95,7 @@ export function SportAddMenu({
             <CalendarDays className="size-[15px] text-[#3f3f46]" />
           </span>
           <Opis tytul="Zaplanuj trening" opis="dzień i godzina, trafi do Kalendarza" />
-          <kbd className="rounded-[4px] border border-black/10 bg-white px-[5px] font-mono text-[10.5px] leading-4 text-[#52525b]">P</kbd>
+          <kbd className="rounded-[4px] border border-black/10 bg-white px-[5px] font-mono text-[11px] leading-4 text-[#52525b]">P</kbd>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -134,7 +134,7 @@ export function DayAddMenu({
           // Odległość „+” od lewej krawędzi dnia (bez 6 px odstępu), zanim menu się otworzy
           onPointerDown={(e) => setDoLewej(e.currentTarget.offsetLeft - 6)}
           onKeyDown={(e) => setDoLewej(e.currentTarget.offsetLeft - 6)}
-          className="absolute top-1.5 right-1.5 grid size-[22px] cursor-pointer place-items-center rounded-md text-[#52525b] opacity-0 transition-[opacity,background-color] duration-150 group-hover/dzien:opacity-100 hover:bg-black/[.06] hover:text-[#18181b] focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#18181b] aria-expanded:bg-black/[.06] aria-expanded:text-[#18181b] aria-expanded:opacity-100"
+          className="absolute top-1.5 right-1.5 grid size-[22px] after:absolute after:-inset-[3px] cursor-pointer place-items-center rounded-md text-[#52525b] opacity-0 transition-[opacity,background-color] duration-150 group-hover/dzien:opacity-100 hover:bg-black/[.06] hover:text-[#18181b] focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#18181b] aria-expanded:bg-black/[.06] aria-expanded:text-[#18181b] aria-expanded:opacity-100"
         >
           <Plus aria-hidden="true" className="size-3.5" />
         </button>

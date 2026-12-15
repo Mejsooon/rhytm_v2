@@ -25,7 +25,7 @@ export function Switch({
         if (!disabled) onChange(!checked);
       }}
       className={cn(
-        "relative h-5 w-9 flex-none cursor-pointer rounded-full border-2 border-transparent bg-field-border p-0 shadow-[inset_0_1px_1px_rgba(0,0,0,.04)] transition-colors duration-150 outline-none focus-visible:shadow-focus",
+        "relative h-5 w-9 flex-none after:absolute after:-inset-1 cursor-pointer rounded-full border-2 border-transparent bg-field-border p-0 shadow-[inset_0_1px_1px_rgba(0,0,0,.04)] transition-colors duration-150 outline-none focus-visible:shadow-focus",
         checked && "bg-brand",
         disabled && "cursor-not-allowed opacity-[.64]",
       )}

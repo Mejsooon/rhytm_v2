@@ -64,7 +64,7 @@ export function MonthCalendar({
   return (
     <div ref={siatka} data-testid="kalendarz-sportu" className="overflow-x-auto px-4 pb-2">
       <div className="min-w-[760px]">
-        <div aria-hidden="true" className={cn(SIATKA, "text-xs leading-4 text-[#71717a] [&>span]:px-2 [&>span]:py-2.5")}>
+        <div aria-hidden="true" className={cn(SIATKA, "text-xs leading-4 text-muted-foreground [&>span]:px-2 [&>span]:py-2.5")}>
           {tygodnie[0].map((d) => (
             <span key={d}>{DNI[weekdayOf(d)]}</span>
           ))}
@@ -82,7 +82,7 @@ export function MonthCalendar({
                     <span
                       className={cn(
                         "grid h-6 w-max min-w-6 place-items-center rounded-md px-1 font-mono text-[12.5px] text-[#52525b] tabular-nums",
-                        !wMiesiacu && "text-[#d4d4d8]",
+                        !wMiesiacu && "text-muted-foreground",
                         date === clock.today && wMiesiacu && "bg-[#18181b] font-semibold text-white",
                       )}
                     >
@@ -108,7 +108,7 @@ export function MonthCalendar({
                                     "flex h-6 w-full min-w-0 flex-none cursor-pointer items-center gap-[5px] rounded-[7px] border px-[7px] text-left text-xs font-medium transition-[box-shadow,transform] duration-150 outline-none hover:-translate-y-px hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:shadow-[0_0_0_2px_#18181b] aria-expanded:shadow-[0_0_0_2px_#18181b]",
                                     (status === "live" || status === "toConfirm") && "shadow-[0_0_0_1.5px_#3f7350]",
                                     status === "planned" && "border-dashed",
-                                    status === "missed" && "border-dashed border-[#d4d4d8] bg-white text-[#71717a] line-through",
+                                    status === "missed" && "border-dashed border-[#d4d4d8] bg-white text-muted-foreground line-through",
                                   )}
                                   style={
                                     status === "missed"
@@ -147,8 +147,8 @@ export function MonthCalendar({
                   suma.state === "current" && "bg-[#f6faf7]",
                 )}
               >
-                <span className="text-[11px] leading-[22px] text-[#71717a]">{suma.label}</span>
-                <b className={cn("font-mono text-[12.5px] leading-5 font-semibold tabular-nums", suma.state === "future" && "text-[#71717a]")}>{suma.value}</b>
+                <span className="text-[11px] leading-[22px] text-muted-foreground">{suma.label}</span>
+                <b className={cn("font-mono text-[12.5px] leading-5 font-semibold tabular-nums", suma.state === "future" && "text-muted-foreground")}>{suma.value}</b>
                 {suma.bar && (
                   <span aria-hidden="true" className="my-0.5 flex h-1 overflow-hidden rounded-full bg-[#ececef]">
                     <i className="h-full bg-[#c2410c]" style={{ width: `${suma.bar.done}%` }} />

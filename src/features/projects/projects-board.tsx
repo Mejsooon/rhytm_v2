@@ -64,7 +64,7 @@ export function ProjectsBoard({
             <header className="flex h-7 items-center gap-2 px-1 text-[13px]">
               <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: COLUMNS[stan].color }} />
               <b className="truncate font-semibold">{COLUMNS[stan].label}</b>
-              <span className="font-mono text-[11px] text-[#a1a1aa]">{karty.length}</span>
+              <span className="font-mono text-[11px] text-muted-foreground">{karty.length}</span>
             </header>
             {karty.map((p) => {
               const c = condition(p, data.today);
@@ -86,7 +86,7 @@ export function ProjectsBoard({
                   )}
                 >
                   <div className="-mr-1.5 flex h-6 items-center justify-between gap-1.5">
-                    <span className="truncate font-mono text-[10.5px] tracking-[.06em] text-[#71717a] uppercase">{data.areas.find((a) => a.id === p.areaId)?.name}</span>
+                    <span className="truncate font-mono text-[11px] tracking-[.06em] text-muted-foreground uppercase">{data.areas.find((a) => a.id === p.areaId)?.name}</span>
                     <ProjectMenu p={p} onChange={onChange} className="size-6 [&_svg]:size-3.5!" />
                   </div>
                   {/* Link sam jest przeciągalny i zabrałby przeciąganie karcie */}
@@ -96,12 +96,12 @@ export function ProjectsBoard({
                     draggable={false}
                     className={cn(
                       "truncate rounded-sm leading-5 font-semibold no-underline underline-offset-3 outline-none hover:underline focus-visible:shadow-focus",
-                      stan === "done" ? "text-[#71717a]" : "text-[#18181b]",
+                      stan === "done" ? "text-muted-foreground" : "text-[#18181b]",
                     )}
                   >
                     {p.title}
                   </Link>
-                  <div className="flex items-center gap-1 font-mono text-[11.5px] leading-5 whitespace-nowrap text-[#71717a]">
+                  <div className="flex items-center gap-1 font-mono text-[11.5px] leading-5 whitespace-nowrap text-muted-foreground">
                     <span className="font-sans">
                       <ConditionBadge p={p} today={data.today} short />
                     </span>
@@ -115,7 +115,7 @@ export function ProjectsBoard({
               );
             })}
             {karty.length === 0 && (
-              <div className="grid h-16 place-items-center rounded-[8px] border border-dashed border-black/[.12] text-center text-xs text-[#a1a1aa]">Przeciągnij tutaj</div>
+              <div className="grid h-16 place-items-center rounded-[8px] border border-dashed border-black/[.12] text-center text-xs text-muted-foreground">Przeciągnij tutaj</div>
             )}
           </section>
         );

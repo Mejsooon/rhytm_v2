@@ -29,7 +29,7 @@ const ZAKLADKI = [
   ["income", "Przychody"],
 ] as const;
 const ILE = 8;
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-2.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-4";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-2.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
 const TD = "h-11 truncate border-t border-black/[.07] px-2.5 py-0 align-middle group-first/t:border-t-0 first:pl-6 last:pr-4";
 const POZYCJA = "rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
 
@@ -118,14 +118,14 @@ export function TransactionsTable({
                 </TabsTrigger>
               ))}
             </TabsList>
-            <label className="flex h-8 w-[170px] items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+            <label className="flex h-8 w-[170px] items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
               <Search aria-hidden="true" className="size-3.5 flex-none" />
               <input
                 placeholder="Szukaj"
                 aria-label="Szukaj transakcji"
                 value={filter.query}
                 onChange={(e) => onFilter({ ...filter, query: e.target.value })}
-                className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-[#71717a]"
+                className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
               />
             </label>
           </div>
@@ -170,7 +170,7 @@ export function TransactionsTable({
                           {opis(t)}
                         </b>
                         {t.renewal && (
-                          <span className="inline-flex h-5 flex-none max-[1400px]:h-4 items-center rounded-[4px] bg-[#fdf6dc] px-1.5 font-mono text-[10.5px] tracking-[.04em] text-[#7a5a06]">
+                          <span className="inline-flex h-5 flex-none max-[1400px]:h-4 items-center rounded-[4px] bg-[#fdf6dc] px-1.5 font-mono text-[11px] tracking-[.04em] text-[#7a5a06]">
                             subskrypcja
                           </span>
                         )}
@@ -178,7 +178,7 @@ export function TransactionsTable({
                           <Link
                             href={`/podroze/${wyjazd.id}`}
                             title="Otwórz wyjazd"
-                            className="inline-flex h-5 max-w-[45%] flex-none items-center rounded-[4px] bg-[#e6f4f7] px-1.5 font-mono text-[10.5px] tracking-[.04em] text-[#155e75] no-underline outline-none hover:underline focus-visible:shadow-focus-inset max-[1400px]:h-4 max-[1400px]:max-w-full"
+                            className="inline-flex h-5 max-w-[45%] flex-none items-center rounded-[4px] bg-[#e6f4f7] px-1.5 font-mono text-[11px] tracking-[.04em] text-[#155e75] no-underline outline-none hover:underline focus-visible:shadow-focus-inset max-[1400px]:h-4 max-[1400px]:max-w-full"
                           >
                             <span className="truncate">{wyjazd.title}</span>
                           </Link>
@@ -197,7 +197,7 @@ export function TransactionsTable({
                         TD,
                         "pl-0 text-right font-mono text-[12.5px] font-bold",
                         (t.kind === "income" || (t.kind === "expense" && k > 0)) && "text-[#2f5239]",
-                        (t.kind === "transfer" || t.kind === "correction") && "font-medium text-[#71717a]",
+                        (t.kind === "transfer" || t.kind === "correction") && "font-medium text-muted-foreground",
                       )}
                     >
                       {`${k > 0 && t.kind !== "transfer" ? "+" : ""}${zl(k)}`}
@@ -265,7 +265,7 @@ export function TransactionsTable({
           </Button>
         </div>
       )}
-      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 font-mono text-[11px] text-[#71717a]">
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 font-mono text-[11px] text-muted-foreground">
         <span>{`suma widocznych: ${zl(suma)}`}</span>
         <span>kwoty ujemne to wydatki</span>
       </div>

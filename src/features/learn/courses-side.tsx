@@ -18,11 +18,11 @@ import { BEZ_AUTORA, bookPct, deadlines, hm, hmLong, weekLabel, type Course, typ
 
 const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
-const PUSTO = "m-0 px-6 py-4 text-[13px] leading-5 text-[#71717a]";
-const STOPKA = "m-0 flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 whitespace-nowrap text-[#8a8a86]";
+const PUSTO = "m-0 px-6 py-4 text-[13px] leading-5 text-muted-foreground";
+const STOPKA = "m-0 flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 whitespace-nowrap text-muted-foreground";
 export const LINK =
   "cursor-pointer rounded-sm border-0 bg-transparent p-0 font-sans text-[13px] font-medium text-[#2f5239] no-underline underline-offset-3 outline-none hover:underline focus-visible:shadow-focus";
-const KROK = "grid size-[30px] cursor-pointer place-items-center border-0 bg-white p-0 text-[15px] text-[#3f3f46] outline-none hover:bg-black/[.04] focus-visible:shadow-focus-inset disabled:cursor-default disabled:text-[#d4d4d8]";
+const KROK = "grid size-[30px] cursor-pointer place-items-center border-0 bg-white p-0 text-[15px] text-[#3f3f46] outline-none hover:bg-black/[.04] focus-visible:shadow-focus-inset disabled:cursor-default disabled:text-muted-foreground";
 const KWADRAT = "flex h-10 w-10 flex-none flex-col items-center justify-center gap-0.5 rounded-[3px] border font-mono leading-none";
 const PELNY_SLUPEK = 150;
 
@@ -117,14 +117,14 @@ export function CoursesSide({
                       ),
                   )}
                 </span>
-                <em className={cn("h-3 font-mono text-[10px] leading-3 tracking-[.06em] uppercase not-italic", dzis ? "font-medium text-[#18181b]" : "text-[#8a8a86]")}>
+                <em className={cn("h-3 font-mono text-[11px] leading-3 tracking-[.06em] uppercase not-italic", dzis ? "font-medium text-[#18181b]" : "text-muted-foreground")}>
                   {dzis ? "dziś" : DNI_SKROT[weekdayOf(d.date)]}
                 </em>
               </div>
             );
           })}
         </div>
-        <div className="flex gap-3.5 px-6 pt-3.5 pb-4 font-mono text-[10.5px] leading-5 tracking-[.06em] whitespace-nowrap text-[#71717a] uppercase [&_b]:font-medium [&_b]:text-[#18181b]">
+        <div className="flex gap-3.5 px-6 pt-3.5 pb-4 font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase [&_b]:font-medium [&_b]:text-[#18181b]">
           <span className="inline-flex items-center gap-1.5">
             <i aria-hidden="true" className="size-2 rounded-[2px] bg-[#3f7350]" />
             Kursy <b>{hm(kursy)}</b>
@@ -189,7 +189,7 @@ export function CoursesSide({
                   className="relative -mx-2 grid animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both] grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-[#fafafa]"
                 >
                   <span className={cn(KWADRAT, blisko ? "border-[#ecd77d] bg-[#fffbea]" : "border-black/[.07]")}>
-                    <em className="text-[9.5px] tracking-[.06em] text-[#71717a] uppercase not-italic">{MIESIACE[Number(date.slice(5, 7)) - 1].slice(0, 3)}</em>
+                    <em className="text-[11px] tracking-[.06em] text-muted-foreground uppercase not-italic">{MIESIACE[Number(date.slice(5, 7)) - 1].slice(0, 3)}</em>
                     <b className="text-[15px] font-medium">{date.slice(8)}</b>
                   </span>
                   <span className="flex min-w-0 flex-col">
@@ -253,7 +253,7 @@ export function CoursesSide({
                   </b>
                   <span className="truncate text-xs leading-4 text-[#52525b]">{c.platform}</span>
                 </span>
-                {c.finishedOn && <span className="font-mono text-xs text-[#8a8a86] tabular-nums">{formatDatePl(c.finishedOn).slice(0, 5)}</span>}
+                {c.finishedOn && <span className="font-mono text-xs text-muted-foreground tabular-nums">{formatDatePl(c.finishedOn).slice(0, 5)}</span>}
               </li>
             ))}
           </ol>

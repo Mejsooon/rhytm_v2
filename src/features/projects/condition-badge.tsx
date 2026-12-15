@@ -12,7 +12,7 @@ const KOLOR: Record<Condition["key"], string> = {
   ok: "bg-[#ecf5ee] text-[#3f7350]",
   all: "bg-[#ecf5ee] text-[#3f7350]",
   new: "bg-[#eef2fd] text-[#2643a8]",
-  none: "bg-[#f4f4f5] text-[#71717a]",
+  none: "bg-[#f4f4f5] text-muted-foreground",
   done: "gap-1 bg-[#f4f4f5] px-[5px] tracking-[-.01em] text-[#2f5239]",
 };
 
@@ -44,7 +44,7 @@ export function ConditionBadge({ p, today, short = false }: { p: Project; today:
           </span>
         </TooltipTrigger>
         <TooltipContent side="bottom" align="start" className="flex w-[280px] flex-col gap-0.5 text-left text-xs leading-4 text-wrap">
-          <b className="font-mono text-[10.5px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{c.key === "none" ? PROJECT_STATUS[p.status] : c.label}</b>
+          <b className="font-mono text-[11px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{c.key === "none" ? PROJECT_STATUS[p.status] : c.label}</b>
           {opis}
         </TooltipContent>
       </Tooltip>

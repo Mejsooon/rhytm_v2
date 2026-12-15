@@ -198,7 +198,7 @@ export function ItemPopover({
       <dl className="m-0 mt-3 grid w-full grid-cols-2 gap-2 rounded-[10px] bg-[#fafafa] p-2.5">
         {fakty.map(([k, v]) => (
           <div key={k} className="min-w-0">
-            <dt className="text-[11px] leading-4 text-[#71717a]">{k}</dt>
+            <dt className="text-[11px] leading-4 text-muted-foreground">{k}</dt>
             <dd className="m-0 mt-px truncate font-mono text-[12.5px] leading-5 font-medium tabular-nums">{v}</dd>
           </div>
         ))}

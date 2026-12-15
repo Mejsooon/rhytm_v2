@@ -224,9 +224,9 @@ describe("MonthGrid", () => {
   it("szarzy dni spoza miesiąca", () => {
     wyrenderuj([]);
     expect(screen.getByTestId("komorka-2026-10-26")).toHaveClass("bg-[#fafafa]");
-    expect(screen.getByTestId("numer-2026-10-26")).toHaveClass("text-[#a1a1aa]");
+    expect(screen.getByTestId("numer-2026-10-26")).toHaveClass("text-muted-foreground");
     expect(screen.getByTestId("komorka-2026-11-10")).not.toHaveClass("bg-[#fafafa]");
-    expect(screen.getByTestId("numer-2026-11-10")).not.toHaveClass("text-[#a1a1aa]");
+    expect(screen.getByTestId("numer-2026-11-10")).not.toHaveClass("text-muted-foreground");
   });
 
   describe("podgląd treningów", () => {
@@ -240,7 +240,7 @@ describe("MonthGrid", () => {
       );
       // Trening zawsze z przerywaną ramką; wykonany wyblakły
       expect(bieg.style.border).toBe("1px dashed rgb(194, 65, 12)");
-      expect(bieg).toHaveClass("opacity-[.72]");
+      expect(bieg).toHaveClass("opacity-[.82]");
       expect(bieg).toHaveAttribute(
         "href",
         "/sport?miesiac=2026-11&wybrany=s:s1",

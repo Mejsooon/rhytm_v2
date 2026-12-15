@@ -32,7 +32,7 @@ import { SUB_KINDS, subscriptionFields, subsTotals, type Subscription } from "./
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-6";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-[41px] border-t border-black/[.07] px-3 py-0 group-first/r:border-t-0 last:pr-6";
 const KWOTA = "text-right font-mono text-[12.5px] whitespace-nowrap";
 const POZYCJA = "rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
@@ -155,7 +155,7 @@ export function SubsView({
           <div>
             <span className="kk">:: 01 · Pieniądze · stałe płatności</span>
             <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Pieniądze<span className="text-[#b4b4b0]"> / subskrypcje</span>
+              Pieniądze<span className="text-[#8a8a86]"> / subskrypcje</span>
             </h2>
             <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">{subsLead(data)}</p>
           </div>
@@ -185,7 +185,7 @@ export function SubsView({
                 )}
               </div>
               {podzial.length === 0 ? (
-                <p className="m-0 px-6 py-4 text-[13px] leading-5 text-[#71717a]">Brak aktywnych subskrypcji z ceną.</p>
+                <p className="m-0 px-6 py-4 text-[13px] leading-5 text-muted-foreground">Brak aktywnych subskrypcji z ceną.</p>
               ) : (
                 <>
                   <div
@@ -233,11 +233,11 @@ export function SubsView({
                                 <span className="truncate">{r.rodzaj}</span>
                               </button>
                             </td>
-                            <td className={cn(TD, "truncate text-[13px] text-[#71717a]")}>
+                            <td className={cn(TD, "truncate text-[13px] text-muted-foreground")}>
                               {plPlural(r.active, "subskrypcja", "subskrypcje", "subskrypcji")}
                             </td>
                             <td className={cn(TD, KWOTA)}>{zl(r.monthly)}</td>
-                            <td className={cn(TD, KWOTA, "text-[#71717a]")}>{`${((r.yearly / rocznie) * 100).toFixed(1).replace(".", ",")}%`}</td>
+                            <td className={cn(TD, KWOTA, "text-muted-foreground")}>{`${((r.yearly / rocznie) * 100).toFixed(1).replace(".", ",")}%`}</td>
                           </tr>
                         );
                       })}
@@ -245,7 +245,7 @@ export function SubsView({
                   </table>
                 </>
               )}
-              <p className="m-0 flex flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86] [&_b]:font-medium [&_b]:text-[#18181b]">
+              <p className="m-0 flex flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground [&_b]:font-medium [&_b]:text-[#18181b]">
                 <span>
                   {"W budżecie: "}
                   <b>{data.categories.find((c) => c.system === "fixed")?.name ?? "Stałe płatności"}</b>

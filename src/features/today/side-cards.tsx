@@ -69,7 +69,7 @@ export function InsightCard({
             <Progress value={(100 * Math.min(20, insight.doneCount)) / 20} aria-label="Zrobione bloki" className={ZIELONY} />
             <b className="text-right font-semibold text-[#18181b]">{insight.doneCount}/20</b>
           </div>
-          <p className="m-0 text-[13px] text-[#71717a]">
+          <p className="m-0 text-[13px] text-muted-foreground">
             Po 20 zrobionych blokach (zwykle ok. 2 tygodni) pokażemy, o jakiej porze kończysz je najczęściej i co warto
             przesunąć.
           </p>
@@ -99,7 +99,7 @@ export function InsightCard({
           <div className={WIERSZ}>
             <span>po 18:00</span>
             <Progress value={evening.rate} aria-label={`Po 18:00: ${evening.rate} procent`} className={POMARANCZ} />
-            <b className="text-right font-semibold text-[#d0682a]">{evening.rate}%</b>
+            <b className="text-right font-semibold text-[#b54708]">{evening.rate}%</b>
           </div>
         )}
         <div className="flex items-center gap-1.5">
@@ -112,7 +112,7 @@ export function InsightCard({
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" align="start" className="flex max-w-65 flex-col gap-0.5 text-xs leading-4">
-                  <b className="font-mono text-[10.5px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">Sugestia</b>
+                  <b className="font-mono text-[11px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">Sugestia</b>
                   {`„${candidate.title}” stoi dziś na ${godz(candidate.startMin)}${evening ? ` — w porze, w której kończysz ${evening.rate}% bloków` : ""}.`}
                   {target.free && ` ${target.label.charAt(0).toUpperCase() + target.label.slice(1)}–${godz(target.startMin + candidate.durationMin)} jest wolne.`}
                 </TooltipContent>
@@ -150,7 +150,7 @@ export function TipCard() {
       <span className="kk">Wskazówka</span>
       <p className="m-0 mt-1.5 text-[13px]">
         Wciśnij{" "}
-        <kbd className="rounded-[4px] border border-black/10 bg-white px-1 font-mono text-[10.5px] text-[#52525b]">Ctrl ⇧ K</kbd> i
+        <kbd className="rounded-[4px] border border-black/10 bg-white px-1 font-mono text-[11px] text-[#52525b]">Ctrl ⇧ K</kbd> i
         wpisz np. „bieg 10 km jutro 7:00”. Rozpoznamy typ, dzień i godzinę.
       </p>
     </div>

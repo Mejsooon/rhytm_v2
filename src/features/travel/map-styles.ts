@@ -43,9 +43,9 @@ export const MAP_STYLES: Record<"outline" | "streets", StyleSpecification> = {
     { id: "tory", type: "line", ...osm, "source-layer": "transportation", minzoom: 12, filter: klasa("rail", "transit"), paint: { "line-color": "#cfcac0", "line-width": grubosc(0.8, 3) } },
     {
       id: "nazwy-ulic", type: "symbol", ...osm, "source-layer": "transportation_name", minzoom: 14,
-      layout: { "text-field": nazwa, "text-font": czcionka, "text-size": 10.5, "symbol-placement": "line" }, paint: { ...napis, "text-color": "#8a8a86" },
+      layout: { "text-field": nazwa, "text-font": czcionka, "text-size": 11, "symbol-placement": "line" }, paint: { ...napis, "text-color": "#6b6b73" },
     },
-    { id: "nazwy-wody", type: "symbol", ...osm, "source-layer": "water_name", layout: { "text-field": nazwa, "text-font": czcionka, "text-size": 11 }, paint: { ...napis, "text-color": "#7d93b5" } },
+    { id: "nazwy-wody", type: "symbol", ...osm, "source-layer": "water_name", layout: { "text-field": nazwa, "text-font": czcionka, "text-size": 11 }, paint: { ...napis, "text-color": "#52688c" } },
     {
       id: "nazwy-miejsc", type: "symbol", ...osm, "source-layer": "place", filter: klasa("city", "town", "village", "suburb", "quarter", "neighbourhood"),
       layout: { "text-field": nazwa, "text-font": czcionka, "text-size": ["match", ["get", "class"], "city", 14, "town", 12.5, 11], "text-max-width": 8, "symbol-sort-key": ["coalesce", ["get", "rank"], 99] }, paint: napis,

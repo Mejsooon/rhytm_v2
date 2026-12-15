@@ -34,7 +34,7 @@ type Karta = {
   aria: string;
 };
 
-const KOLOR = { "": "text-[#52525b]", dn: "text-[#b42318]", ac: "text-[#d0682a]", up: "text-[#2f5239]" };
+const KOLOR = { "": "text-[#52525b]", dn: "text-[#b42318]", ac: "text-[#b54708]", up: "text-[#2f5239]" };
 
 // 3 → „3,0”, 7.5 → „7,5”
 const h1 = (min: number) => (min / 60).toFixed(1).replace(".", ",");
@@ -312,7 +312,7 @@ export function Readouts({
               <span className="kk">{r.k}</span>
               <span className="flex items-baseline text-[34px] leading-9 font-semibold tracking-[-.04em] whitespace-nowrap tabular-nums">
                 {r.v}
-                {r.u && <small className="ml-[3px] font-mono text-xs font-normal tracking-normal text-[#8a8a86]">{r.u}</small>}
+                {r.u && <small className="ml-[3px] font-mono text-xs font-normal tracking-normal text-muted-foreground">{r.u}</small>}
                 {r.tri && (
                   <span
                     className="ml-2 flex self-center tracking-normal"
@@ -342,7 +342,7 @@ export function Readouts({
             >
               <TooltipTrigger asChild>{tresc}</TooltipTrigger>
               <TooltipContent side="bottom" align="start" className="flex max-w-[300px] min-w-[220px] flex-col gap-0.5 text-xs leading-[17px]">
-                <b className="mb-1 font-mono text-[10.5px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{r.k}</b>
+                <b className="mb-1 font-mono text-[11px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{r.k}</b>
                 {r.rows.map(([k, v], i) => (
                   <span key={`${i}-${k}`} className="flex items-baseline justify-between gap-5 py-0.5">
                     <span className="whitespace-nowrap text-[#a1a1aa]">{k}</span>

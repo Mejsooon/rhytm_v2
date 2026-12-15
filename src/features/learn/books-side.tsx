@@ -18,7 +18,7 @@ import { Gwiazdka } from "./stars";
 
 const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
-const PUSTO = "m-0 px-6 py-4 text-[13px] leading-5 text-[#71717a]";
+const PUSTO = "m-0 px-6 py-4 text-[13px] leading-5 text-muted-foreground";
 const LICZBA = "font-mono text-[12.5px] whitespace-nowrap tabular-nums";
 const BEZ_GATUNKU = "#d4d4d8";
 
@@ -63,7 +63,7 @@ export function BooksSide({ data, onEditGenres, onFillGenres }: { data: LearnDat
               aria-label="Edytuj gatunki"
               title="Edytuj gatunki"
               onClick={onEditGenres}
-              className="-my-1.5 -mr-2 size-7 rounded-md text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#18181b]"
+              className="-my-1.5 -mr-2 size-7 rounded-md text-muted-foreground hover:bg-[#f4f4f5] hover:text-[#18181b]"
             >
               <Pencil aria-hidden="true" className="size-3.5" />
             </Button>
@@ -105,7 +105,7 @@ export function BooksSide({ data, onEditGenres, onFillGenres }: { data: LearnDat
           </div>
         )}
         {bezGatunku > 0 && (
-          <div className="flex items-center justify-between gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">
+          <div className="flex items-center justify-between gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
             <span>{`Bez gatunku: ${plPlural(bezGatunku, "książka", "książki", "książek")}`}</span>
             <button
               type="button"
@@ -181,7 +181,7 @@ export function BooksSide({ data, onEditGenres, onFillGenres }: { data: LearnDat
                   <b className="truncate text-sm leading-5 font-medium" title={c.title}>
                     {c.title}
                   </b>
-                  <span className="truncate text-xs leading-5 text-[#71717a]">{`${c.platform} · ${kiedy(c)}`}</span>
+                  <span className="truncate text-xs leading-5 text-muted-foreground">{`${c.platform} · ${kiedy(c)}`}</span>
                 </span>
                 <span className={LICZBA}>{`${c.done}/${c.lessons.length}`}</span>
                 <Progress
@@ -193,7 +193,7 @@ export function BooksSide({ data, onEditGenres, onFillGenres }: { data: LearnDat
             ))}
           </ul>
         )}
-        <div className="flex min-h-11 items-center justify-between gap-3 border-t border-black/[.07] px-6 font-mono text-[11px] whitespace-nowrap text-[#71717a]">
+        <div className="flex min-h-11 items-center justify-between gap-3 border-t border-black/[.07] px-6 font-mono text-[11px] whitespace-nowrap text-muted-foreground">
           <span>{`kursy ${weekLabel(data.week)} · ${hm(data.week.reduce((a, d) => a + d.courses, 0))} h`}</span>
           <Link
             href="/nauka/kursy"

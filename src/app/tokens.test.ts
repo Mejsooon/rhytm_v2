@@ -18,7 +18,7 @@ const tokeny: Record<string, string> = {
   "soft-foreground": "rgba(24,24,27,.8)",
   "muted-foreground": "#6b6b73",
   meta: "#6b6b73",
-  "faint-foreground": "#737373",
+  "faint-foreground": "#6b6b73",
   muted: "rgba(0,0,0,.04)",
   accent: "rgba(0,0,0,.04)",
   secondary: "rgba(0,0,0,.04)",
@@ -144,8 +144,8 @@ describe("tokeny globals.css", () => {
 // Ręcznie stylowane checkboxy, radia i pola poza kontrolkami: obrys ≥ 3:1 (WCAG 1.4.11)
 it("ręczne checkboxy i pola mają obrys 3:1", () => {
   const czytaj = (p: string) => readFileSync(join(process.cwd(), "src/features", p), "utf8");
-  for (const p of ["today/today-habits.tsx", "sport/gym-dialogs.tsx"]) {
+  for (const p of ["today/day-flow.tsx", "sport/gym-dialogs.tsx"]) {
     expect(czytaj(p), p).not.toMatch(/border-black\/(20|25|30)(?!\d)/);
-    expect(czytaj(p), p).toContain("border-field-border");
+    expect(czytaj(p), p).toContain("border-[#8a8a86]");
   }
 });

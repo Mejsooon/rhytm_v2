@@ -112,7 +112,7 @@ export function SportTime({
                 key={k}
                 className="border-l border-black/[.07] px-3 py-2.5 first:border-l-0"
               >
-                <dt className="kk text-[10px]">{k}</dt>
+                <dt className="kk tracking-[.01em]">{k}</dt>
                 <dd className="m-0 mt-1 font-mono text-[12.5px] whitespace-nowrap tabular-nums">
                   {v}
                 </dd>
@@ -133,7 +133,7 @@ export function SportTime({
                 title={`${w.label}: ${w.segments.map((s) => `${s.name} ${godziny(s.minutes)}`).join(", ") || "jeszcze nic zapisanego"}`}
                 className="flex h-full min-w-0 flex-col items-center justify-end gap-1"
               >
-                <span className="font-mono text-[10.5px] whitespace-nowrap text-[#52525b] tabular-nums">
+                <span className="font-mono text-[11px] whitespace-nowrap text-[#52525b] tabular-nums">
                   {w.minutes > 0
                     ? godziny(w.minutes)
                     : w.current
@@ -164,8 +164,8 @@ export function SportTime({
                 </span>
                 <span
                   className={cn(
-                    "-mb-[22px] mt-1.5 font-mono text-[10.5px] whitespace-nowrap tabular-nums",
-                    w.current ? "font-medium text-[#18181b]" : "text-[#8a8a86]",
+                    "-mb-[22px] mt-1.5 font-mono text-[11px] whitespace-nowrap tabular-nums",
+                    w.current ? "font-medium text-[#18181b]" : "text-muted-foreground",
                   )}
                 >
                   {w.label}

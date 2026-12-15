@@ -47,7 +47,7 @@ const DOMYSLNA_GODZINA = "17:00";
 const KARTA = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 // Komórki tabeli ćwiczeń mają 12 px po bokach (nagłówek 24 px), jak .sx-tt.et w makiecie
 const TD = "border-t border-black/[.07] px-3 py-1.5 align-middle";
 const POLE =
@@ -453,7 +453,7 @@ export function TemplateEditor({
                   {blad}
                 </p>
               )}
-              <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] text-[#8a8a86]">
+              <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] text-muted-foreground">
                 Powtórzenia możesz wpisać jako zakres (8–10), czas jako 45 s albo 1:30. Przerwa w formacie m:ss, liczy się do szacowanego czasu.
               </p>
             </section>
@@ -470,7 +470,7 @@ export function TemplateEditor({
                 </Link>
               </div>
               <div className="px-6 pt-4 pb-1">
-                <label className="flex h-9 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+                <label className="flex h-9 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
                   <SearchIcon aria-hidden="true" className="size-3.5 flex-none" />
                   <input
                     type="search"
@@ -503,15 +503,15 @@ export function TemplateEditor({
                     <ExerciseIcon name={p.name} group={p.group} />
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <b className="truncate text-sm leading-5 font-medium">{p.name}</b>
-                      <span className="kk truncate text-[10.5px]">{catalogMeta(p)}</span>
+                      <span className="kk truncate">{catalogMeta(p)}</span>
                     </span>
-                    <PlusIcon aria-hidden="true" className="size-4 flex-none text-[#a1a1aa]" />
+                    <PlusIcon aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
                   </button>
                 ))}
                 <NewExerciseRow
                   label={nowaNazwa ? `Utwórz „${nowaNazwa}”` : "Nowe ćwiczenie"}
                   hint="podasz partię, sprzęt i pomiar"
-                  hintClass="kk mt-0.5 text-[10.5px]"
+                  hintClass="kk mt-0.5"
                   onClick={() => setOkno({ item: null, name: nowaNazwa })}
                 />
               </div>

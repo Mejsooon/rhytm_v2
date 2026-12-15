@@ -264,7 +264,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
                 onChange={(e) => setBudzet(e.target.value)}
                 className={cn(POLE, "w-full pr-9 font-sans")}
               />
-              <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[#71717a]">
+              <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground">
                 {data.currency}
               </span>
             </span>
@@ -274,7 +274,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
               </span>
             )}
             {dobryBudzet !== null && termin && (
-              <span className="text-xs leading-5 text-[#71717a]">{`≈ ${tripZl(Math.round(dobryBudzet / osoby / Math.max(1, ileNocy) / 100) * 100, data.currency)} na osobę za noc`}</span>
+              <span className="text-xs leading-5 text-muted-foreground">{`≈ ${tripZl(Math.round(dobryBudzet / osoby / Math.max(1, ileNocy) / 100) * 100, data.currency)} na osobę za noc`}</span>
             )}
           </div>
         </div>
@@ -288,7 +288,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <span className="text-xs leading-5 text-[#71717a]">
+          <span className="text-xs leading-5 text-muted-foreground">
             {template ? `${plPlural(templateItems(template).length, "rzecz", "rzeczy", "rzeczy")} z szablonu, odhaczasz na stronie wyjazdu.` : "Listę możesz dodać później na stronie wyjazdu."}
           </span>
         </div>
@@ -338,7 +338,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
               <span className={TILE}>{tytul ? cityCode(tytul) : "NOW"}</span>
               <span className="flex min-w-0 flex-col">
                 <b className="truncate text-sm leading-5 font-medium">{tytul || "Cel wyjazdu"}</b>
-                <small className="truncate text-xs leading-4 text-[#71717a]">{kraj.trim() || city?.country || "kraj"}</small>
+                <small className="truncate text-xs leading-4 text-muted-foreground">{kraj.trim() || city?.country || "kraj"}</small>
               </span>
             </span>
             <span className="text-left!">{termin ? rangeText(termin.start, termin.end, true) : "dd.mm–dd.mm"}</span>
@@ -347,7 +347,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
             <span>{dobryBudzet === null ? "—" : tripZl(dobryBudzet, data.currency)}</span>
             <span>{termin ? whenText(termin, data.today) : "—"}</span>
           </div>
-          <span className="text-xs leading-5 text-[#71717a]">{naMapie}</span>
+          <span className="text-xs leading-5 text-muted-foreground">{naMapie}</span>
         </div>
       </div>
     </SportDialog>

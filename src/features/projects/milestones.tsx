@@ -12,7 +12,7 @@ import { PASEK } from "./projects-table";
 const PIGULKA: Record<string, string> = { zrobiony: "bg-[#ecf5ee] text-[#2f5239]", "w toku": "bg-[#eef2fd] text-[#2643a8]", "po terminie": "bg-[#fdecec] text-[#b42318]" };
 const ROMB: Partial<Record<Condition["key"], string>> = { risk: "border-[#c2410c]", late: "border-[#b42318]" };
 const ZNACZNIK = "absolute top-[62px] inline-flex h-5 -translate-x-1/2 items-center rounded-[4px] px-1.5 font-mono text-[11px] whitespace-nowrap";
-const DATA = "absolute top-10 font-mono text-[11px] leading-[14px] whitespace-nowrap text-[#8a8a86]";
+const DATA = "absolute top-10 font-mono text-[11px] leading-[14px] whitespace-nowrap text-muted-foreground";
 
 // W miejscu osi i wykresu, gdy brakuje dat. onEdit undefined: trwa zapis
 export function BrakDat({ p, co, onEdit }: { p: Project; co: string; onEdit: (() => void) | undefined }) {
@@ -150,7 +150,7 @@ function Os({ data, p, kamienie, selected }: { data: ProjectsData; p: Project; k
       {odcinki.map((o) => (
         <span key={o.m.id}>
           <span
-            className={cn("absolute top-0 flex overflow-hidden px-0.5 font-mono text-[11px] leading-[14px] tracking-[.06em] whitespace-pre text-[#71717a] uppercase", o.zPrawej && "justify-end")}
+            className={cn("absolute top-0 flex overflow-hidden px-0.5 font-mono text-[11px] leading-[14px] tracking-[.06em] whitespace-pre text-muted-foreground uppercase", o.zPrawej && "justify-end")}
             style={{ left: `${o.left}%`, width: `${o.podpis}%` }}
           >
             <span className="truncate">{milestoneLabel(o.m, p.milestones)}</span>

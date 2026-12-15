@@ -140,11 +140,11 @@ export function Budgets({
                   </b>
                   {limit !== null && <span className="text-xs leading-4 text-[#52525b]">/</span>}
                   {podroze ? (
-                    <span title="Podróże mają budżet wyjazdu zamiast limitu miesiąca" className="whitespace-nowrap text-[#71717a]">
+                    <span title="Podróże mają budżet wyjazdu zamiast limitu miesiąca" className="whitespace-nowrap text-muted-foreground">
                       bez limitu
                     </span>
                   ) : s.past ? (
-                    <span title={`Limit ${MIESIACE_DOP[Number(data.month.slice(5)) - 1]}`} className="whitespace-nowrap text-[#71717a]">
+                    <span title={`Limit ${MIESIACE_DOP[Number(data.month.slice(5)) - 1]}`} className="whitespace-nowrap text-muted-foreground">
                       {limit === null ? "bez limitu" : zl(limit, miejsca)}
                     </span>
                   ) : (
@@ -209,7 +209,7 @@ function Limit({ w, currency }: { w: Wiersz; currency: string }) {
       <PopoverTrigger
         title="Zmień limit"
         aria-label={w.limit === null ? `Ustaw limit: ${w.category.name}` : `Limit ${w.category.name}: ${formatZl(w.limit, currency, miejsca)}, zmień`}
-        className="-mx-1 cursor-pointer rounded-[5px] border-0 bg-transparent px-1 whitespace-nowrap text-[#71717a] underline decoration-dotted underline-offset-3 outline-none hover:bg-[#f4f4f5] hover:text-[#18181b] focus-visible:shadow-focus"
+        className="-mx-1 cursor-pointer rounded-[5px] border-0 bg-transparent px-1 whitespace-nowrap text-muted-foreground underline decoration-dotted underline-offset-3 outline-none hover:bg-[#f4f4f5] hover:text-[#18181b] focus-visible:shadow-focus"
       >
         {w.limit === null ? (
           "ustaw limit"
@@ -277,7 +277,7 @@ function LimitForm({ w: { category: c, limit, auto }, currency, onClose }: { w: 
             }}
             className={cn(POLE, "pr-9")}
           />
-          <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-[#71717a] not-italic">
+          <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground not-italic">
             {currency}
           </i>
         </span>

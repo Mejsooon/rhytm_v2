@@ -9,7 +9,7 @@ import { blockLabel } from "./blocks-model";
 import { dm, type Milestone, type Project, type Task, type TaskStatus } from "./model";
 import { PRIORITY, TASK_STATUS, TaskCheck, TaskDue, TaskMenu, TaskName, wgTerminu, type TaskHandlers } from "./tasks-board";
 
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-11 border-t border-black/[.07] px-3 py-0 whitespace-nowrap first:pl-6 last:pr-6";
 const KOLEJNOSC: Record<TaskStatus, number> = { doing: 0, todo: 1, done: 2 };
 const ODZNAKA: Record<TaskStatus, string> = { todo: "bg-[#f4f4f5] text-[#52525b]", doing: "bg-[#eef2fd] text-[#2643a8]", done: "bg-[#ecf5ee] text-[#2f5239]" };
@@ -54,7 +54,7 @@ export function TasksList({
                 <th
                   scope="rowgroup"
                   colSpan={6}
-                  className={cn("h-9 bg-[#fafafa] px-6 text-left font-mono text-[11px] font-normal tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase", i > 0 && "border-t border-black/[.07]")}
+                  className={cn("h-9 bg-[#fafafa] px-6 text-left font-mono text-[11px] font-normal tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase", i > 0 && "border-t border-black/[.07]")}
                 >
                   <b className="font-medium text-[#18181b]">{g.nazwa}</b>
                   {` · ${g.zadania.filter((t) => t.status === "done").length}/${g.zadania.length}${g.daty}`}
@@ -92,7 +92,7 @@ export function TasksList({
                         {t.block && t.status !== "done" ? (
                           <span className="text-[12.5px] text-[#2f5239]">{blockLabel(t.block, today)}</span>
                         ) : (
-                          <span className="text-[12.5px] text-[#a1a1aa]">—</span>
+                          <span className="text-[12.5px] text-muted-foreground">—</span>
                         )}
                       </td>
                       <td className={cn(TD, "text-right")}>

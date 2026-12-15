@@ -23,7 +23,7 @@ const POLA = [
   { k: "c", nazwa: "Węgle", u: "g", opis: "Węglowodany na 100", max: 100 },
 ] as const;
 const BEZ_MIARY = "bez miary";
-const SUFIKS = "pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-[#71717a] not-italic";
+const SUFIKS = "pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-muted-foreground not-italic";
 
 export function ProductDialog({
   data,
@@ -215,7 +215,7 @@ export function ProductDialog({
             <span>{`Z makro wychodzi ${fmt(zMakro)} kcal (4·B + 9·T + 4·W), a wpisano ${fmt(dobre.kcal)} — różnica ${Math.round(roznica * 100)}%. Sprawdź etykietę.`}</span>
           </div>
         ) : (
-          <span className={cn("flex items-center gap-2 font-mono text-[11.5px] leading-5", dobre ? "text-[#2f5239]" : "text-[#71717a]")}>
+          <span className={cn("flex items-center gap-2 font-mono text-[11.5px] leading-5", dobre ? "text-[#2f5239]" : "text-muted-foreground")}>
             <i aria-hidden="true" className={cn("size-2 flex-none rounded-[2px]", dobre ? "bg-[#3f7350]" : "bg-[#d4d4d8]")} />
             {dobre ? `Zgadza się z makro: 4·B + 9·T + 4·W = ${fmt(zMakro)} kcal` : "Sprawdzimy, czy kcal pasują do makro (±15%)."}
           </span>

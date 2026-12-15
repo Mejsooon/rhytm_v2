@@ -29,7 +29,7 @@ export function BookCover({ book, size }: { book: Pick<Book, "id" | "title" | "a
       {!maly && (
         <>
           <b className="line-clamp-4 font-bold tracking-[-.01em] break-words">{book.title}</b>
-          <span className="truncate text-[9px] leading-[11px] opacity-85">{(book.author || BEZ_AUTORA).split(",")[0]}</span>
+          <span className="truncate text-[9px] leading-[11px]">{(book.author || BEZ_AUTORA).split(",")[0]}</span>
         </>
       )}
     </span>

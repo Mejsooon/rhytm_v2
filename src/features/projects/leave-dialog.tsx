@@ -34,7 +34,7 @@ function Wybor({ label, value, onChange, options }: { label: string; value: bool
             <RadioGroupItem value={String(o.v)} className={RD} />
             <span>
               <b className="block font-medium">{o.t}</b>
-              <span className="mt-px block text-xs leading-4 text-[#71717a]">{o.d}</span>
+              <span className="mt-px block text-xs leading-4 text-muted-foreground">{o.d}</span>
             </span>
           </label>
         ))}

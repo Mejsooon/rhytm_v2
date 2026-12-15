@@ -101,7 +101,7 @@ export function SleepPanel({
           className="pointer-events-none absolute inset-x-0 z-1 border-t-[1.5px] border-dashed border-[#a1a1aa]"
           style={widok === "dur" ? { bottom: `${(goalMin / szczyt) * 100}%` } : { top: procent(plan - gora) }}
         >
-          <em className="absolute -top-[18px] right-0 bg-white px-1 text-xs leading-4 text-[#71717a] not-italic">
+          <em className="absolute -top-[18px] right-0 bg-white px-1 text-xs leading-4 text-muted-foreground not-italic">
             {widok === "dur" ? `cel ${goalLabel(goalMin)}` : `plan: zasypiam ${godzina(plan)}`}
           </em>
         </span>
@@ -172,7 +172,7 @@ export function SleepPanel({
           </div>
         )}
       </div>
-      <div aria-hidden="true" className="flex justify-between px-6 pt-1.5 pb-2 font-mono text-[10.5px] leading-4 text-[#52525b] tabular-nums">
+      <div aria-hidden="true" className="flex justify-between px-6 pt-1.5 pb-2 font-mono text-[11px] leading-4 text-[#52525b] tabular-nums">
         <span>{shortDate(noce[0].date)}</span>
         <span>{shortDate(today)}</span>
       </div>

@@ -82,7 +82,7 @@ export function AccountPopover({
                 <span className="text-xs text-[#52525b]">{plan === "pro" ? "Plan Pro" : "Plan Free"}</span>
               )}
             </span>
-            <ChevronsUpDown size={16} aria-hidden="true" className="flex-none text-[#71717a]" />
+            <ChevronsUpDown size={16} aria-hidden="true" className="flex-none text-muted-foreground" />
           </button>
         )
       }

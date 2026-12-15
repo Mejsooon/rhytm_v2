@@ -16,9 +16,9 @@ import { BrakDat } from "./milestones";
 import { burndown, condition, DNI, dm, dniOd, planFor, projectAxis, relDays, ulamek, windowStart, type Condition, type Project, type ProjectsData } from "./model";
 import { NAGLOWEK, PANEL } from "./portfolio-side";
 
-const STOPKA = "m-0 flex items-center gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 whitespace-nowrap text-[#8a8a86]";
+const STOPKA = "m-0 flex items-center gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 whitespace-nowrap text-muted-foreground";
 const LINK = "ml-auto rounded-sm font-sans text-[13px] font-medium text-[#3f7350] no-underline underline-offset-3 outline-none hover:underline focus-visible:shadow-focus";
-const LEGENDA = "flex gap-3.5 px-6 pt-3 pb-4 font-mono text-[10.5px] leading-5 tracking-[.06em] whitespace-nowrap text-[#71717a] uppercase *:inline-flex *:items-center *:gap-1.5";
+const LEGENDA = "flex gap-3.5 px-6 pt-3 pb-4 font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase *:inline-flex *:items-center *:gap-1.5";
 const PUSTO = "m-0 px-6 pt-3 pb-4 text-[13px] leading-[18px] text-[#52525b]";
 // Kolor kondycji jak w makiecie; oddany i gotowy są zielone
 export const KOLOR_KONDYCJI: Record<Condition["key"], string> = { ok: "#3f7350", all: "#3f7350", done: "#3f7350", risk: "#c2410c", late: "#b42318", new: "#2643a8", none: "#52525b" };
@@ -88,11 +88,11 @@ function Czas({ p }: { p: Project }) {
                   )}
                   style={{ height: `${wysokosc}%`, animationDelay: `${200 + i * 60}ms` }}
                 />
-                <em className="absolute inset-x-0 text-center font-mono text-[10.5px] leading-3 text-[#3f3f46] not-italic" style={{ bottom: `calc(${wysokosc}% + 3px)` }}>
+                <em className="absolute inset-x-0 text-center font-mono text-[11px] leading-3 text-[#3f3f46] not-italic" style={{ bottom: `calc(${wysokosc}% + 3px)` }}>
                   {w.done ? hm(w.done) : "0"}
                 </em>
               </span>
-              <span className={cn("text-center font-mono text-[10px] leading-3 tracking-[.04em]", biezacy ? "font-medium text-[#18181b]" : "text-[#8a8a86]")}>{dm(w.from)}</span>
+              <span className={cn("text-center font-mono text-[11px] leading-3 tracking-[.04em]", biezacy ? "font-medium text-[#18181b]" : "text-muted-foreground")}>{dm(w.from)}</span>
             </div>
           );
         })}
@@ -146,7 +146,7 @@ function Bloki({ data, p }: { data: ProjectsData; p: Project }) {
               className="-mx-2 grid animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both] grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-[#fafafa]"
             >
               <span className={cn("flex flex-col items-center rounded-[3px] border py-1 font-mono leading-none", i === 0 ? "border-[#ecd77d] bg-[#fffbea]" : "border-black/[.07]")}>
-                <em className="text-[9.5px] tracking-[.06em] text-[#71717a] uppercase not-italic">{MIESIACE[Number(b.date.slice(5, 7)) - 1].slice(0, 3)}</em>
+                <em className="text-[11px] tracking-[.06em] text-muted-foreground uppercase not-italic">{MIESIACE[Number(b.date.slice(5, 7)) - 1].slice(0, 3)}</em>
                 <b className="mt-0.5 text-[15px] leading-none font-medium">{b.date.slice(8)}</b>
               </span>
               <span className="flex min-w-0 flex-col">
@@ -285,7 +285,7 @@ function Spalanie({ p, c, data }: { p: Project; c: Condition; data: ProjectsData
           </>
         )}
         {/* Daty, które zaszłyby na „dziś”, wypadają */}
-        <g className="fill-[#8a8a86] font-mono text-[9.5px]">
+        <g className="fill-[#56616f] font-mono text-[11px]">
           {(!teraz || teraz.x > 46) && xDue > 60 && (
             <text x="0" y="126">
               {dm(start)}
@@ -347,7 +347,7 @@ function Dziennik({ p }: { p: Project }) {
                   nowy && "animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both]",
                 )}
               >
-                <span className="font-mono text-xs text-[#8a8a86]">{dm(w.day)}</span>
+                <span className="font-mono text-xs text-muted-foreground">{dm(w.day)}</span>
                 <span title={w.text} className={cn("truncate", nowy && "font-medium text-[#2f5239]")}>
                   {w.text}
                 </span>

@@ -509,7 +509,7 @@ export function SportView({
               {/* Numer ISO ze środka tygodnia (tydzień od niedzieli zaczyna się w poprzednim) */}
               <span className="kk">{`:: 01 · Sport · ${MIESIACE[Number(today.slice(5, 7)) - 1]} ${today.slice(0, 4)} · tydz. ${isoWeekNumber(addDays(tydzien.from, 3))}`}</span>
               <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-                Sport<span className="text-[#b4b4b0]"> / {weekRange(tydzien.from, tydzien.to)}</span>
+                Sport<span className="text-[#8a8a86]"> / {weekRange(tydzien.from, tydzien.to)}</span>
               </h2>
               <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
                 {wlasny && podsumowanie

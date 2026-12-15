@@ -26,7 +26,7 @@ export function Wynik({ v, u, tri, czas = false }: { v: string; u: string; tri?:
       <b className="text-[32px] leading-9 font-semibold tracking-[-.03em] tabular-nums">
         {Number.isNaN(n) ? v : <NumberTicker value={n} decimalPlaces={miejsca} format={zapis} />}
       </b>
-      {u && <small className="min-w-0 truncate font-mono text-xs text-[#8a8a86]">{u}</small>}
+      {u && <small className="min-w-0 truncate font-mono text-xs text-muted-foreground">{u}</small>}
       {tri && <Znaczek tri={tri} className="ml-2" />}
     </span>
   );
@@ -55,7 +55,7 @@ export function Znaczek({
               ? "bg-[rgba(63,115,80,.12)] text-[#2f5239]"
               : tri.dir === "dn"
                 ? "bg-[rgba(208,138,42,.15)] text-[#b45309]"
-                : "bg-black/5 text-[#71717a]",
+                : "bg-black/5 text-muted-foreground",
             className,
           )}
         >
@@ -115,7 +115,7 @@ export function SportReadouts({ goals, month, label = "Odczyt tygodnia i miesią
             <Wynik v={r.v} u={r.u} tri={r.tri} />
             {r.bar && <Pasek done={r.bar.done} planned={r.bar.planned} label={`${r.k}: ${r.v} ${r.u}, ${r.sub || r.note}`} />}
             {r.note && <span className="truncate text-[13px] leading-5 text-[#52525b]">{r.note}</span>}
-            {r.sub && <span className="truncate text-xs leading-5 text-[#8a8a86]">{r.sub}</span>}
+            {r.sub && <span className="truncate text-xs leading-5 text-muted-foreground">{r.sub}</span>}
           </div>
         ))}
       </section>

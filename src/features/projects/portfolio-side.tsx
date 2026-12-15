@@ -25,7 +25,7 @@ import { PASEK } from "./projects-table";
 export const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 export const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
 export const PRZYCISK = "self-start border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6] has-[>svg]:px-3";
-const LICZBA = "flex min-w-0 flex-col gap-0.5 border-l border-black/[.07] px-2.5 py-2 font-mono text-[10px] leading-5 tracking-[.06em] whitespace-nowrap text-[#8a8a86] uppercase first:border-l-0 [&_b]:text-[13px] [&_b]:leading-5 [&_b]:font-medium [&_b]:tracking-normal [&_b]:text-[#18181b] [&_b]:normal-case";
+const LICZBA = "flex min-w-0 flex-col gap-0.5 border-l border-black/[.07] px-2.5 py-2 font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase first:border-l-0 [&_b]:text-[13px] [&_b]:leading-5 [&_b]:font-medium [&_b]:tracking-normal [&_b]:text-[#18181b] [&_b]:normal-case";
 
 const bloki = (n: number) => plPlural(n, "blok", "bloki", "bloków");
 export type Slot = { date: IsoDate; startMin: number };
@@ -187,7 +187,7 @@ export function PortfolioSide({ data, pending, onPlan }: { data: ProjectsData; p
                 className="relative -mx-2 grid animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both] grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-[#fafafa]"
               >
                 <span className={cn("flex flex-col items-center rounded-[3px] border py-1 font-mono leading-none", t.days <= 3 ? "border-[#ecd77d] bg-[#fffbea]" : "border-black/[.07]")}>
-                  <em className="text-[9.5px] tracking-[.06em] text-[#71717a] uppercase not-italic">{MIESIACE[Number(t.date.slice(5, 7)) - 1].slice(0, 3)}</em>
+                  <em className="text-[11px] tracking-[.06em] text-muted-foreground uppercase not-italic">{MIESIACE[Number(t.date.slice(5, 7)) - 1].slice(0, 3)}</em>
                   <b className="mt-0.5 text-[15px] leading-none font-medium">{t.date.slice(8)}</b>
                 </span>
                 <span className="flex min-w-0 flex-col">
@@ -274,7 +274,7 @@ export function PortfolioSide({ data, pending, onPlan }: { data: ProjectsData; p
             </table>
           </>
         )}
-        <p className="m-0 flex items-center justify-between gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11px] leading-5 whitespace-nowrap text-[#8a8a86]">
+        <p className="m-0 flex items-center justify-between gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11px] leading-5 whitespace-nowrap text-muted-foreground">
           {`z bloków w Kalendarzu · ${weekLabel(viewRange("tydzien", data.today, data.weekStart).days.map((date) => ({ date })))}`}
           <Link href="/kalendarz" className="rounded-sm font-sans text-[13px] font-medium text-[#3f7350] no-underline underline-offset-3 outline-none hover:underline focus-visible:shadow-focus">
             Kalendarz →

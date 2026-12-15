@@ -168,7 +168,7 @@ export function RenewalPopover({
         <dl className="mt-3 mb-0 grid grid-cols-2 gap-x-3.5 gap-y-2.5 border-t border-[#f0f0f2] pt-3">
           {pola.map((p) => (
             <div key={p.k}>
-              <dt className="text-[11px] text-[#71717a]">{p.k}</dt>
+              <dt className="text-[11px] text-muted-foreground">{p.k}</dt>
               <dd
                 className={`m-0 mt-0.5 text-[13px] font-medium break-words ${p.liczba ? "tabular-nums" : ""}`}
               >

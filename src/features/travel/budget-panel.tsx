@@ -101,7 +101,7 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
           return (
             <div key={e.id} className="grid h-8 grid-cols-[minmax(0,1fr)_auto_24px] items-center gap-2.5 border-t border-black/[.07] text-[13.5px]">
               <span className="truncate" title={`${opis} · ${skad}`}>
-                {opis} <small className="text-[11.5px] text-[#8a8a86]">{skad}</small>
+                {opis} <small className="text-[11.5px] text-muted-foreground">{skad}</small>
               </span>
               <span className="font-mono text-[12.5px]">{zl(e.amount)}</span>
               <button
@@ -113,7 +113,7 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
                   fokusPoUsunieciu(ev.currentTarget, "#tp-budget [data-usun]", "bd-n");
                   void save.deleteExpense(e.id, `Usunięto wydatek „${opis}”`);
                 }}
-                className="grid size-6 cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-[#a1a1aa] outline-none hover:bg-black/[.04] hover:text-[#b42318] focus-visible:shadow-focus"
+                className="grid size-6 cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-black/[.04] hover:text-[#b42318] focus-visible:shadow-focus"
               >
                 <X aria-hidden="true" className="size-3.5" />
               </button>
@@ -153,7 +153,7 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
               onChange={(e) => setPola({ ...pola, kwota: e.target.value })}
               className={cn(POLE_PANELU, "pr-7")}
             />
-            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[#71717a]">
+            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground">
               {page.currency}
             </span>
           </span>

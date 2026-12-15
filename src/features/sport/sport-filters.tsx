@@ -24,7 +24,7 @@ import { activeFilterCount, type HistoryFilter } from "./sport-table-model";
 // .btn.s; zielony, gdy filtr albo sortowanie odbiega od domyślnego
 const BTN = "border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-3";
 const BTN_ON = "border-[#cfe3d5] bg-[#ecf5ee] text-[#2f5239] hover:bg-[#ecf5ee] hover:text-[#2f5239]";
-const ETYKIETA = "block px-2 pt-1.5 pb-1 text-[11px] leading-4 font-medium text-[#71717a]";
+const ETYKIETA = "block px-2 pt-1.5 pb-1 text-[11px] leading-4 font-medium text-muted-foreground";
 // .seg z makiety: białe pole z ramką, wybrany szary
 export const SEG = "overflow-hidden rounded-md border border-black/10 bg-white shadow-xs";
 export const SEG_ITEM =

@@ -12,7 +12,7 @@ import { STOPKA } from "./recipes-table";
 const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
 const LISTA = "m-0 flex list-none flex-col px-3 pt-2 pb-3";
 const POZYCJA = "grid min-h-12 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-black/[.07] px-3 py-1.5 first:border-t-0";
-const PUSTO = "m-0 px-6 py-4 text-[13px] leading-5 text-[#71717a]";
+const PUSTO = "m-0 px-6 py-4 text-[13px] leading-5 text-muted-foreground";
 
 export function RecipesSide({ data, addedId }: { data: FoodData; addedId: string | null }) {
   const dzien = Number(data.today.slice(8));
@@ -79,7 +79,7 @@ export function RecipesSide({ data, addedId }: { data: FoodData; addedId: string
                   {x.meal ? (
                     <MealTile meal={x.meal} tone="soft" />
                   ) : (
-                    <span aria-hidden="true" className="grid size-7 place-items-center rounded-[6px] border border-black/[.07] bg-[#f4f4f5] font-mono text-[10.5px] font-medium text-[#3f3f46]">
+                    <span aria-hidden="true" className="grid size-7 place-items-center rounded-[6px] border border-black/[.07] bg-[#f4f4f5] font-mono text-[11px] font-medium text-[#3f3f46]">
                       {x.name.slice(0, 2)}
                     </span>
                   )}
@@ -87,9 +87,9 @@ export function RecipesSide({ data, addedId }: { data: FoodData; addedId: string
                     <b title={x.name} className="truncate text-[13.5px] leading-5 font-medium">
                       {x.name}
                     </b>
-                    <small className="truncate text-xs leading-4 text-[#71717a]">{x.opis}</small>
+                    <small className="truncate text-xs leading-4 text-muted-foreground">{x.opis}</small>
                   </span>
-                  <span className="font-mono text-xs whitespace-nowrap text-[#71717a]">{x.id === addedId || dnia === data.today ? "dziś" : dm(dnia)}</span>
+                  <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">{x.id === addedId || dnia === data.today ? "dziś" : dm(dnia)}</span>
                 </li>
               );
             })}
@@ -112,7 +112,7 @@ export function RecipesSide({ data, addedId }: { data: FoodData; addedId: string
             <code className="rounded-[4px] bg-[#f4f4f5] px-[5px] py-px font-mono text-xs text-[#18181b]">g × wartość / 100</code>, podzielona przez liczbę porcji.
           </span>
           <span>Popraw produkt w bazie, a przeliczą się wszystkie przepisy, w których jest.</span>
-          <span className="text-xs text-[#8a8a86]">Wartości produktów: USDA FoodData Central</span>
+          <span className="text-xs text-muted-foreground">Wartości produktów: USDA FoodData Central</span>
         </div>
       </section>
     </aside>

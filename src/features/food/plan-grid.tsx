@@ -72,7 +72,7 @@ export function PlanGrid({ data, index, library, days, onSave }: { data: FoodDat
           <div key={m.key} role="row" className="contents">
             <div role="rowheader" style={{ gridColumn: 1, gridRow: ri + 2 }} className={cn(KOMORKA, "flex flex-col gap-0.5 border-l-0 py-3 pr-2 pl-6")}>
               <b className="text-[13px] leading-5 font-medium whitespace-nowrap">{m.label}</b>
-              <span className="font-mono text-[11px] leading-5 text-[#71717a]">{formatClockTime(Math.floor(m.startMin / 60), m.startMin % 60, data.clock)}</span>
+              <span className="font-mono text-[11px] leading-5 text-muted-foreground">{formatClockTime(Math.floor(m.startMin / 60), m.startMin % 60, data.clock)}</span>
             </div>
             {days.map((x, i) => {
               if (kopia?.ok && x === ostatni)
@@ -87,14 +87,14 @@ export function PlanGrid({ data, index, library, days, onSave }: { data: FoodDat
                     className={cn(KOMORKA, "flex flex-col items-center justify-center gap-2.5 px-3 py-4 text-center transition-colors", nad === `${x.date}null` && NAD)}
                   >
                     <b className="text-[13px] font-medium">{`${lastDay(data.weekStart).name} pusta`}</b>
-                    <p className="m-0 text-xs leading-[17px] text-[#71717a]">
+                    <p className="m-0 text-xs leading-[17px] text-muted-foreground">
                       {`Zeszła ${lastDay(data.weekStart).name.toLowerCase()} (${dm(addDays(x.date, -7))}):`}
                       <br />
                       {MEALS.map((y) => kopia.upsert.filter((e) => e.meal === y.key).map((e) => `${entryValue(e, index).name}${e.recipeId && e.qty !== 1 ? ` ${times(e.qty)}` : ""}`).join(", "))
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
-                    <span className="font-mono text-[11px] text-[#71717a]">{`${fmt(kopia.upsert.reduce((a, e) => a + entryValue(e, index).kcal, 0))} kcal / ${fmt(x.target.kcal)}`}</span>
+                    <span className="font-mono text-[11px] text-muted-foreground">{`${fmt(kopia.upsert.reduce((a, e) => a + entryValue(e, index).kcal, 0))} kcal / ${fmt(x.target.kcal)}`}</span>
                     <Button
                       variant="outline"
                       size="sm"
@@ -138,7 +138,7 @@ export function PlanGrid({ data, index, library, days, onSave }: { data: FoodDat
         ))}
 
         <div role="row" className="contents">
-          <div role="rowheader" style={{ gridColumn: 1, gridRow: 6 }} className={cn(KOMORKA, "flex items-center border-l-0 pl-6 font-mono text-[11px] tracking-[.05em] whitespace-nowrap text-[#71717a]")}>
+          <div role="rowheader" style={{ gridColumn: 1, gridRow: 6 }} className={cn(KOMORKA, "flex items-center border-l-0 pl-6 font-mono text-[11px] tracking-[.05em] whitespace-nowrap text-muted-foreground")}>
             B · T · W
           </div>
           {days.map((x, i) => {
@@ -196,17 +196,17 @@ function Naglowek({ day: x, today, kolumna }: { day: PlanDay; today: IsoDate; ko
       className={cn("flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-2.5 py-3", x.date === today && DZIS)}
     >
       {/* Miniony dzień przygasa, chyba że coś czeka na potwierdzenie */}
-      <div className={cn("flex min-w-0 flex-col gap-1.5", miniony && !czeka && "opacity-[.62]")}>
+      <div className={cn("flex min-w-0 flex-col gap-1.5", miniony && !czeka && "opacity-95")}>
         <span className="flex h-[18px] items-center justify-between gap-1.5">
           <b className="font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#18181b] uppercase">
             {dayShort(x.date)}
-            <span className="ml-1 font-normal text-[#71717a]">{dm(x.date)}</span>
+            <span className="ml-1 font-normal text-muted-foreground">{dm(x.date)}</span>
           </b>
-          {x.date === today && <span className="inline-flex h-[18px] items-center rounded-[4px] bg-[#18181b] px-1.5 font-mono text-[10px] tracking-[.06em] text-white uppercase">dziś</span>}
+          {x.date === today && <span className="inline-flex h-[18px] items-center rounded-[4px] bg-[#18181b] px-1.5 font-mono text-[11px] tracking-[.06em] text-white uppercase">dziś</span>}
           {czeka && (
             <span
               title={`${plPlural(pending.length, "posiłek", "posiłki", "posiłków")} do potwierdzenia · ${fmt(pendingKcal)} kcal`}
-              className="inline-flex h-[18px] items-center rounded-[4px] bg-[#fff1e8] px-1.5 font-mono text-[10px] tracking-[.02em] whitespace-nowrap text-[#9a3412]"
+              className="inline-flex h-[18px] items-center rounded-[4px] bg-[#fff1e8] px-1.5 font-mono text-[11px] tracking-[.02em] whitespace-nowrap text-[#9a3412]"
             >
               {`${pending.length} ${pending.length === 1 ? "czeka" : "czekają"}`}
             </span>
@@ -220,7 +220,7 @@ function Naglowek({ day: x, today, kolumna }: { day: PlanDay; today: IsoDate; ko
             <b className="ml-auto flex-none font-mono text-[11px] font-medium">{x.target.training ? `+${fmt(x.target.training)}` : "—"}</b>
           </span>
         ) : (
-          <span className="h-4 text-xs leading-4 text-[#71717a]">bez treningu</span>
+          <span className="h-4 text-xs leading-4 text-muted-foreground">bez treningu</span>
         )}
         <span
           role="img"
@@ -233,7 +233,7 @@ function Naglowek({ day: x, today, kolumna }: { day: PlanDay; today: IsoDate; ko
           />
           <i className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${zjedzoneW}%`, background: pelny }} />
         </span>
-        <span className="flex items-baseline justify-between gap-1 font-mono text-[11px] leading-5 whitespace-nowrap text-[#71717a]">
+        <span className="flex items-baseline justify-between gap-1 font-mono text-[11px] leading-5 whitespace-nowrap text-muted-foreground">
           <span>
             <b className={cn("font-medium text-[#18181b]", total.kcal > 0 && (czeka ? "text-[#52525b]" : TEKST[ton]))}>{total.kcal ? fmt(total.kcal) : "—"}</b>
             {` / ${fmt(need)}`}

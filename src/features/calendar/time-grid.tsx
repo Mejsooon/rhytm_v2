@@ -262,7 +262,7 @@ export function TimeGrid({
         <div className="sticky top-0 z-20 bg-card">
           {/* Nagłówki dni (.dh) w mono: „PON. 16”; dziś: ciemny dzień tygodnia, numer w czarnym zaokrąglonym kwadracie */}
           <div className="grid" style={{ gridTemplateColumns: kolumny }}>
-            <div className="flex items-end justify-end border-b border-black/[.07] px-2 pb-1.5 font-mono text-[10.5px] text-muted-foreground">
+            <div className="flex items-end justify-end border-b border-black/[.07] px-2 pb-1.5 font-mono text-[11px] text-muted-foreground">
               {timeZone && przesuniecie(timeZone, days[0])}
             </div>
             {days.map((dzien) => {
@@ -271,7 +271,7 @@ export function TimeGrid({
                 <div
                   key={dzien}
                   data-testid={`naglowek-${dzien}`}
-                  className={`flex h-[52px] items-center justify-center gap-1.5 border-b border-l border-black/[.07] font-mono text-[11px] tracking-[.06em] uppercase ${jestDzis ? "font-medium text-foreground" : "text-[#71717a]"}`}
+                  className={`flex h-[52px] items-center justify-center gap-1.5 border-b border-l border-black/[.07] font-mono text-[11px] tracking-[.06em] uppercase ${jestDzis ? "font-medium text-foreground" : "text-muted-foreground"}`}
                 >
                   <span>{DNI_KROTKO[weekdayOf(dzien)]}</span>
                   <span
@@ -288,7 +288,7 @@ export function TimeGrid({
           {/* Wiersz „cały dzień” (.ad): terminy kursów, daty ze Stron i odnowienia subskrypcji tego dnia.
               Powyżej 5 wpisów przewija się komórka (widać pół szóstego), żeby przyklejony wiersz nie zasłonił siatki */}
           <div className="grid" style={{ gridTemplateColumns: kolumny }}>
-            <div className="flex items-center justify-end border-b border-black/[.07] px-2 text-right font-mono text-[10.5px] leading-[1.2] tracking-[.06em] text-muted-foreground uppercase">
+            <div className="flex items-center justify-end border-b border-black/[.07] px-2 text-right font-mono text-[11px] leading-[1.2] tracking-[.06em] text-muted-foreground uppercase">
               cały
               <br />
               dzień
@@ -395,7 +395,7 @@ export function TimeGrid({
             {godziny.map((h) => (
               <div
                 key={h}
-                className="box-border -translate-y-[7px] px-2 text-right font-mono text-[10.5px] text-[#8a8a86] tabular-nums"
+                className="box-border -translate-y-[7px] px-2 text-right font-mono text-[11px] text-muted-foreground tabular-nums"
                 style={{ height: wysokoscGodziny }}
               >
                 {/* Etykieta siedzi na linii godziny; północ bez etykiety (styka się z nagłówkiem).
@@ -412,7 +412,7 @@ export function TimeGrid({
                 data-testid="etykieta-teraz"
                 // Godzina „teraz” (.nowt): pomarańczowa, mono 11 px / 500, na białym tle w kolumnie godzin
                 className="pointer-events-none absolute right-1.5 z-[4] -translate-y-1/2 bg-card px-0.5 font-mono text-[11px] font-medium tabular-nums"
-                style={{ top: (liniaDzis / 60) * wysokoscGodziny, color: KOLOR_TERAZ }}
+                style={{ top: (liniaDzis / 60) * wysokoscGodziny, color: "#b54708" }}
               >
                 {formatClockTime(Math.floor(liniaDzis / 60), liniaDzis % 60, clock)}
               </span>
@@ -619,7 +619,7 @@ export function TimeGrid({
                           // Nazwa dostępna wg makiety: tytuł, dzień i godziny, status; seria dopisuje „cykliczny”
                           aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyBloku}, ${NAZWA_STATUSU[status]}${o.recurring ? ", cykliczny" : ""}`}
                           // Fokus jako outline z odstępem: inline boxShadow zaznaczenia nie może go zasłonić
-                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[6px] px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${przygaszony ? " opacity-[.72]" : ""}`}
+                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[6px] px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${przygaszony ? " opacity-[.82]" : ""}`}
                           style={{
                             // .ev: tło i ramka w odcieniu kategorii, tekst w ciemnym odcieniu
                             background: kolor.tlo,
@@ -670,7 +670,7 @@ export function TimeGrid({
                             <span className="min-w-0 truncate">{o.title}</span>
                           </span>
                           {wysokosc >= 40 && (
-                            <span className="block truncate font-mono text-[10.5px] leading-[14px] tabular-nums opacity-85">
+                            <span className="block truncate font-mono text-[11px] leading-[14px] tabular-nums">
                               {godzinyBloku}
                             </span>
                           )}
@@ -732,7 +732,7 @@ export function TimeGrid({
                           draggable={false}
                           title={`${i.title} ${godzinyTreningu}`}
                           aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyTreningu}, ${SPORT_STATUS_LABEL[statusTreningu]}, trening`}
-                          className={`box-border flex h-full w-full flex-col items-stretch gap-px overflow-hidden rounded-[6px] bg-background px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${statusTreningu === "done" || niezrobiony ? " opacity-[.72]" : ""}`}
+                          className={`box-border flex h-full w-full flex-col items-stretch gap-px overflow-hidden rounded-[6px] bg-background px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${statusTreningu === "done" || niezrobiony ? " opacity-[.82]" : ""}`}
                           style={{
                             // Niezrobiony: szary jak niezrobiony blok, z ×
                             border: `1px dashed ${niezrobiony ? "#a1a1aa" : SPORT_COLOR}`,
@@ -751,7 +751,7 @@ export function TimeGrid({
                             <span className="min-w-0 truncate">{i.title}</span>
                           </span>
                           {wysokosc >= 40 && (
-                            <span className="block truncate font-mono text-[10.5px] leading-[14px] tabular-nums opacity-85">
+                            <span className="block truncate font-mono text-[11px] leading-[14px] tabular-nums">
                               {godzinyTreningu}
                             </span>
                           )}
@@ -814,7 +814,7 @@ export function TimeGrid({
                             <span className={`min-w-0 truncate${pominiety ? " line-through" : ""}`}>{w.title}</span>
                           </span>
                           {wysokosc >= 40 && (
-                            <span className="block truncate font-mono text-[10.5px] leading-[14px] tabular-nums opacity-85">
+                            <span className="block truncate font-mono text-[11px] leading-[14px] tabular-nums">
                               {godzinyWpisu}
                             </span>
                           )}

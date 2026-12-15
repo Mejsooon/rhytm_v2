@@ -226,7 +226,7 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
             </span>
             <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em] break-words">
               {p.title}
-              <span className="text-[#b4b4b0]"> / projekt</span>
+              <span className="text-[#8a8a86]"> / projekt</span>
             </h2>
             {p.description && <p className="m-0 mt-1.5 max-w-[90ch] text-sm leading-5 break-words whitespace-pre-line text-[#52525b]">{p.description}</p>}
           </div>
@@ -244,7 +244,7 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
                   </span>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" align="end" className="flex max-w-[300px] min-w-[220px] flex-col gap-0.5 text-xs leading-4">
-                  <b className="mb-1 font-mono text-[10.5px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">Kondycja</b>
+                  <b className="mb-1 font-mono text-[11px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">Kondycja</b>
                   {kondycja.rows.map((x) => (
                     <span key={x.k} className="flex items-baseline justify-between gap-5 py-0.5">
                       <span className="whitespace-nowrap text-[#a1a1aa]">{x.k}</span>
@@ -331,7 +331,7 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
               ) : (
                 <TasksList project={p} milestone={kamien} today={data.today} {...akcje} />
               )}
-              <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">
+              <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
                 {`${kamien ? kamien.name : "wszystkie kamienie"} · ${zadania.filter((t) => t.status === "done").length}/${zadania.length} zrobione · ${
                   widok === "board" ? "przeciągnij kartę albo użyj menu „…” → Przenieś do" : "odhacz zadanie albo zmień status w menu „…”"
                 }`}

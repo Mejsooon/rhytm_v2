@@ -128,7 +128,7 @@ export function DayBalance({ data, target, totals }: { data: FoodData; target: D
                 />
                 <b className="text-right font-mono text-[12.5px] font-medium whitespace-nowrap tabular-nums">
                   {Math.round(eaten[m])}
-                  <small className="text-xs font-normal text-[#8a8a86]">{` / ${cel ?? "—"} g · plan +${Math.round(plan[m])}`}</small>
+                  <small className="text-xs font-normal text-muted-foreground">{` / ${cel ?? "—"} g · plan +${Math.round(plan[m])}`}</small>
                 </b>
               </div>
             );
@@ -181,7 +181,7 @@ export function WeekChart({ data, index }: { data: FoodData; index: FoodIndex })
         <div className="pointer-events-none absolute top-4 right-4 left-10 h-[168px]">
           {Array.from({ length: max / 1200 }, (_, i) => (i + 1) * 1200).map((v) => (
             <span key={v} className="absolute inset-x-0 border-t border-dashed border-black/[.08]" style={{ bottom: px(v) }}>
-              <em className="absolute -left-[34px] w-7 -translate-y-1/2 text-right font-mono text-[10px] leading-4 text-[#a1a1aa] not-italic">{`${(v / 1000).toFixed(1).replace(".", ",")}k`}</em>
+              <em className="absolute -left-[34px] w-7 -translate-y-1/2 text-right font-mono text-[11px] leading-4 text-muted-foreground not-italic">{`${(v / 1000).toFixed(1).replace(".", ",")}k`}</em>
             </span>
           ))}
         </div>
@@ -200,9 +200,9 @@ export function WeekChart({ data, index }: { data: FoodData; index: FoodIndex })
                 </span>
               </span>
             </div>
-            <span className={cn("font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-[#71717a] uppercase", x.date === data.today && "font-medium text-[#18181b]")}>{x.nazwa}</span>
+            <span className={cn("font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase", x.date === data.today && "font-medium text-[#18181b]")}>{x.nazwa}</span>
             <span className="font-mono text-[11px] leading-5 whitespace-nowrap">{x.razem || !x.pewny ? `${fmt(x.razem)}${x.pewny ? "" : " ?"}` : "—"}</span>
-            <span className={cn("inline-flex h-4 items-center gap-[3px] font-mono text-[10.5px] whitespace-nowrap", x.training ? "text-[#c2410c]" : "text-[#71717a]/60")}>
+            <span className={cn("inline-flex h-4 items-center gap-[3px] font-mono text-[11px] whitespace-nowrap", x.training ? "text-[#c2410c]" : "text-muted-foreground")}>
               {x.training > 0 && <Activity aria-hidden="true" className="size-[11px]" strokeWidth={2.4} />}
               {x.training ? `+${x.training}` : "bez"}
             </span>

@@ -131,7 +131,7 @@ export function BooksView({ data: zSerwera }: { data: LearnData }) {
           <div>
             <span className="kk">{`:: 01 · Nauka · książki · wyzwanie ${rok}`}</span>
             <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Nauka<span className="text-[#b4b4b0]"> / książki</span>
+              Nauka<span className="text-[#8a8a86]"> / książki</span>
             </h2>
             <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
               {`${read.length} z ${goal} ${goal === 1 ? "książki" : "książek"} w ${rok} · ${plPlural(teraz, "czytana", "czytane", "czytanych")} teraz · nauka ${weekLabel(data.week)}: ${nauka} z ${data.goalHours} h`}

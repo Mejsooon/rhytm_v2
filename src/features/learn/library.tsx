@@ -50,7 +50,7 @@ const MENU =
   "flex flex-col gap-0.5 rounded-[12px] border-[#e4e4e7] p-1.5 shadow-[0_16px_40px_rgba(16,24,40,.16)] data-[state=closed]:pointer-events-none data-[state=open]:[animation:rh-mnin_.18s_cubic-bezier(.16,1,.3,1)_both]!";
 const POZYCJA = "gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-4";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
 const TD = "h-11 border-t border-black/[.07] px-2.5 py-0 whitespace-nowrap group-first/k:border-t-0 first:pl-6 last:pr-4";
 const LICZBA = "font-mono text-[12.5px] tabular-nums";
 
@@ -58,7 +58,7 @@ export function StatusPill({ status }: { status: BookStatus }) {
   const { label, bg, fg } = BOOK_STATUS[status];
   return (
     <span
-      className="inline-flex h-5 items-center gap-1.5 rounded-[4px] px-[7px] font-mono text-[10.5px] font-medium tracking-[.02em] whitespace-nowrap"
+      className="inline-flex h-5 items-center gap-1.5 rounded-[4px] px-[7px] font-mono text-[11px] font-medium tracking-[.02em] whitespace-nowrap"
       style={{ background: bg, color: fg }}
     >
       <i aria-hidden="true" className="size-1.5 rounded-[2px] bg-current" />
@@ -289,7 +289,7 @@ export function Library({
                     // Znacznik z makiety zamiast kropki shadcn (pierwszy span)
                     className={cn(POZYCJA, "group/so data-[state=checked]:bg-[#f4f4f5] [&>span:first-child]:hidden")}
                   >
-                    <i aria-hidden="true" className="size-3.5 flex-none rounded-[4px] border-[1.5px] border-[#c4c4cc] group-data-[state=checked]/so:border-4 group-data-[state=checked]/so:border-[#3f7350]" />
+                    <i aria-hidden="true" className="size-3.5 flex-none rounded-[4px] border-[1.5px] border-[#8a8a86] group-data-[state=checked]/so:border-4 group-data-[state=checked]/so:border-[#3f7350]" />
                     {t}
                   </DropdownMenuRadioItem>
                 ))}
@@ -317,18 +317,18 @@ export function Library({
                 className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-[9px] py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
               >
                 {`${t} `}
-                <span className="ml-0.5 font-mono text-[11px] text-[#71717a]">{k === "all" ? data.books.length : data.books.filter((b) => b.status === k).length}</span>
+                <span className="ml-0.5 font-mono text-[11px] text-muted-foreground">{k === "all" ? data.books.length : data.books.filter((b) => b.status === k).length}</span>
               </TabsTrigger>
             ))}
           </TabsList>
-          <label className="flex h-8 w-[170px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+          <label className="flex h-8 w-[170px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
             <Search aria-hidden="true" className="size-3.5 flex-none" />
             <input
               placeholder="Tytuł lub autor"
               aria-label="Szukaj książki"
               value={szukane}
               onChange={(e) => setSzukane(e.target.value)}
-              className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-[#71717a]"
+              className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
             />
           </label>
         </div>
@@ -380,7 +380,7 @@ export function Library({
         </TabsContent>
       </Tabs>
 
-      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 font-mono text-[11px] leading-5 text-[#71717a]">
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 font-mono text-[11px] leading-5 text-muted-foreground">
         <span>{`widoczne ${pokazane.length} z ${data.books.length} · ${tysiace(pokazane.reduce((a, b) => a + (b.pages ?? 0), 0))} str.`}</span>
         <span>ocena gwiazdkami tylko dla przeczytanych</span>
       </div>

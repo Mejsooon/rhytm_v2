@@ -66,7 +66,7 @@ export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSidePro
           </span>
         </div>
         {items.length === 0 && (
-          <p className="mt-2.5 mb-0 text-[13.5px] leading-5 text-[#71717a]">
+          <p className="mt-2.5 mb-0 text-[13.5px] leading-5 text-muted-foreground">
             Lista jest pusta. Dodaj pierwszą rzecz albo wybierz szablon w oknie{" "}
             <button type="button" className={cn(LINK, "ml-0 text-[13.5px]")} onClick={onEdit}>
               Edytuj wyjazd
@@ -89,8 +89,8 @@ export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSidePro
                     onCheckedChange={(v) => void save.toggleItem(i.id, v === true)}
                     className="rounded-[3px] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
                   />
-                  <span className={cn("min-w-0 flex-1 py-1 leading-5 break-words", i.done && "text-[#8a8a86] line-through")}>{i.title}</span>
-                  {dopisek && <small className="flex-none font-mono text-[10.5px] text-[#8a8a86]">{dopisek}</small>}
+                  <span className={cn("min-w-0 flex-1 py-1 leading-5 break-words", i.done && "text-muted-foreground line-through")}>{i.title}</span>
+                  {dopisek && <small className="flex-none font-mono text-[11px] text-muted-foreground">{dopisek}</small>}
                 </label>
               );
             })}

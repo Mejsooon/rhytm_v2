@@ -127,7 +127,7 @@ export function PointDialog({
         info={
           <span aria-live="polite" className="mr-auto flex min-w-0 flex-1 flex-col">
             <b className="truncate font-medium">{t.title}</b>
-            <small className="truncate text-[12.5px] leading-[17px] text-[#71717a]">{t.sub}</small>
+            <small className="truncate text-[12.5px] leading-[17px] text-muted-foreground">{t.sub}</small>
           </span>
         }
         actions={
@@ -199,7 +199,7 @@ export function PointDialog({
                   className="h-auto min-w-[84px] flex-[1_1_84px] flex-col items-start gap-0 rounded-[6px] border border-black/10 bg-white px-2.5 py-1.5 text-[13px] leading-5 text-[#18181b] hover:bg-[#f4f4f5] hover:text-[#18181b] focus-visible:ring-inset data-[state=on]:border-[#18181b] data-[state=on]:bg-white data-[state=on]:text-[#18181b] data-[state=on]:shadow-[inset_0_0_0_1px_#18181b]"
                 >
                   <b className="font-medium">{`Dzień ${d.day}`}</b>
-                  <small className="font-mono text-[11px] font-normal text-[#71717a]">{dayText(d.date)}</small>
+                  <small className="font-mono text-[11px] font-normal text-muted-foreground">{dayText(d.date)}</small>
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
@@ -236,10 +236,10 @@ export function PointDialog({
         <div className={FLD}>
           <span className={LBL}>Miejsce</span>
           <div className="flex items-center gap-2.5 rounded-[8px] border border-black/10 py-2 pr-2.5 pl-3">
-            <MapPin aria-hidden="true" className="size-4 flex-none text-[#71717a]" />
+            <MapPin aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
             <span className="flex min-w-0 flex-1 flex-col">
               <b className="truncate font-medium">{maMiejsce ? placeText(trip, miejsce).title : "Bez adresu"}</b>
-              <small className="truncate text-[12.5px] leading-[17px] text-[#71717a]">
+              <small className="truncate text-[12.5px] leading-[17px] text-muted-foreground">
                 {maMiejsce ? placeText(trip, miejsce).sub : trip.stayAt ? "na mapie stanie przy noclegu" : "bez miejsca nie będzie go na mapie"}
               </small>
             </span>

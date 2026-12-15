@@ -241,7 +241,7 @@ export function TripView({ page: zSerwera, entry = null }: { page: TripPage; ent
             </span>
             <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em] break-words">
               {trip.title}
-              <span className="text-[#b4b4b0]"> / wyjazd</span>
+              <span className="text-[#8a8a86]"> / wyjazd</span>
             </h2>
             <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
               {[rangeLong(trip.start, trip.end), plPlural(nights(trip), "noc", "noce", "nocy"), plPlural(trip.people, "osoba", "osoby", "osób"), whenText(trip, page.today)].join(" · ")}
@@ -281,8 +281,8 @@ export function TripView({ page: zSerwera, entry = null }: { page: TripPage; ent
                     {k.ok ? <Check role="img" aria-label="Zrobione" className="size-[11px]" strokeWidth={3} /> : i + 1}
                   </span>
                   <div className="min-w-0">
-                    <b className={cn("font-medium", k.ok && "text-[#71717a]")}>{k.t}</b>
-                    <p className="m-0 mt-0.5 mb-3 text-[13px] leading-5 text-[#71717a]">{k.s}</p>
+                    <b className={cn("font-medium", k.ok && "text-muted-foreground")}>{k.t}</b>
+                    <p className="m-0 mt-0.5 mb-3 text-[13px] leading-5 text-muted-foreground">{k.s}</p>
                     {/* Ukryty przycisk trzyma wysokość karty */}
                     <Button variant="outline" className={cn("h-8 border-black/10 bg-white px-3 text-[13px] hover:bg-[#f6f6f6]", k.ok && "invisible")} onClick={k.pick}>
                       {k.go}

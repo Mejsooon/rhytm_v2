@@ -118,12 +118,12 @@ export function SportWeek({
           >
             <div
               className={cn(
-                "flex items-baseline justify-between px-1 pb-1 font-mono text-[#71717a]",
+                "flex items-baseline justify-between px-1 pb-1 font-mono text-muted-foreground",
                 d.date === today && "text-[#18181b]",
-                d.date < today && "text-[#a1a1aa]",
+                d.date < today && "text-muted-foreground",
               )}
             >
-              <span className="text-[10.5px] tracking-[.07em] uppercase">{DNI[weekdayOf(d.date)]}</span>
+              <span className="text-[11px] tracking-[.07em] uppercase">{DNI[weekdayOf(d.date)]}</span>
               <b
                 className={cn(
                   "text-sm font-medium tabular-nums",
@@ -137,7 +137,7 @@ export function SportWeek({
               <Kafelek key={item.key} item={item} status={status} podpis={podpis(item)} delay={120 + i * 50 + j * 40} today={today} busy={busy} {...akcje} />
             ))}
             {d.items.length === 0 && (
-              <span className="my-auto text-center font-mono text-[10.5px] tracking-[.06em] text-[#a1a1aa] uppercase">
+              <span className="my-auto text-center font-mono text-[11px] tracking-[.06em] text-muted-foreground uppercase">
                 {d.date < today ? "odpoczynek" : "wolne"}
               </span>
             )}
@@ -234,10 +234,10 @@ function Kafelek({
     >
       <SportIcon kind={item.kind} color={item.color} size={13} className={cn("mb-1 size-[22px]", status === "missed" && "opacity-60 grayscale")} />
       <b className={cn("max-w-full text-xs leading-4 font-medium wrap-anywhere", status === "missed" && "text-[#52525b]")}>{item.title}</b>
-      <span className="font-mono text-[11px] leading-5 text-[#71717a] tabular-nums">{podpis}</span>
+      <span className="font-mono text-[11px] leading-5 text-muted-foreground tabular-nums">{podpis}</span>
       <span
         className={cn(
-          "absolute top-[7px] right-[7px] inline-flex items-center gap-1 font-mono text-[10px] leading-[15px] font-semibold tracking-[.06em] text-[#8a8a93] uppercase",
+          "absolute top-[7px] right-[7px] inline-flex items-center gap-1 font-mono text-[11px] leading-[15px] font-semibold tracking-[.06em] text-muted-foreground uppercase",
           status === "live" && "text-[#dc2626] before:size-1.5 before:animate-pulse before:rounded-full before:bg-[#dc2626] before:[animation-duration:1.4s]",
           status === "toConfirm" && "text-[13px] text-[#b45309]",
           status === "done" && "text-[#3f7350]",
@@ -255,7 +255,7 @@ function Kafelek({
       <PopoverTrigger asChild>{kafelek}</PopoverTrigger>
       <PopoverContent aria-label={item.title} align="start" className="flex w-[236px] flex-col gap-0.5 border-black/[.07] p-3">
         <b className="pr-7 text-sm leading-5 font-medium">{item.title}</b>
-        <span className="font-mono text-xs leading-4 text-[#71717a] tabular-nums">
+        <span className="font-mono text-xs leading-4 text-muted-foreground tabular-nums">
           {`${kiedy} · ${STAN[status]}${item.skipReason ? ` · ${SKIP_REASONS[item.skipReason].toLowerCase()}` : ""}`}
         </span>
         <div className="mt-2.5 flex flex-col gap-1.5">

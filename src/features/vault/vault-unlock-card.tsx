@@ -22,7 +22,7 @@ export const KARTA =
 export const KARTA_IKONA = "grid size-10 flex-none place-items-center rounded-lg bg-[#1d3527] text-[#f6e7a6]";
 export const KARTA_TYTUL = "m-0 mt-0.5 font-[family-name:var(--font-dm-sans)] text-xl leading-[26px] font-medium tracking-[-.02em]";
 export const KARTA_OPIS = "m-0 text-[13px] leading-[18px] text-[#52525b]";
-export const KARTA_STOPKA = "flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 font-mono text-[11px] leading-5 tracking-[.04em] whitespace-nowrap text-[#71717a] tabular-nums";
+export const KARTA_STOPKA = "flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 font-mono text-[11px] leading-5 tracking-[.04em] whitespace-nowrap text-muted-foreground tabular-nums";
 export const KROPKA = <i aria-hidden="true" className="size-[3px] rounded-[1px] bg-[#c4c4cc]" />;
 export const KARTA_LINK =
   "cursor-pointer self-center rounded-sm border-0 bg-transparent p-0 text-sm leading-5 font-medium text-[#3f7350] outline-none hover:underline focus-visible:shadow-focus";

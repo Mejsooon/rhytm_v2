@@ -27,7 +27,7 @@ import { TransactionsTable, type TxFilter } from "./transactions-table";
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const BEZ_FILTRA: TxFilter = { kind: "all", categoryId: null, query: "", all: false };
 const STRZALKA =
-  "h-8 rounded-none border-l border-black/10 px-2.5 first:border-l-0 hover:bg-[#f4f4f5] focus-visible:ring-inset has-[>svg]:px-2.5 disabled:pointer-events-auto disabled:cursor-default disabled:bg-white disabled:text-[#b4b4b8] disabled:opacity-100";
+  "h-8 rounded-none border-l border-black/10 px-2.5 first:border-l-0 hover:bg-[#f4f4f5] focus-visible:ring-inset has-[>svg]:px-2.5 disabled:pointer-events-auto disabled:cursor-default disabled:bg-white disabled:text-muted-foreground disabled:opacity-100";
 
 export function MonthView({ data }: { data: MoneyData }) {
   const s = monthStats(data);
@@ -93,7 +93,7 @@ export function MonthView({ data }: { data: MoneyData }) {
               {`:: 01 · Pieniądze · ${nazwa} ${data.month.slice(0, 4)} · ${s.past ? "zamknięty miesiąc" : `dzień ${s.day} z ${s.days}`}`}
             </span>
             <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Pieniądze<span className="text-[#b4b4b0]">{` / ${nazwa}`}</span>
+              Pieniądze<span className="text-[#8a8a86]">{` / ${nazwa}`}</span>
             </h2>
             <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">{monthLead(data, s)}</p>
           </div>

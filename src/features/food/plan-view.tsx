@@ -112,7 +112,7 @@ export function PlanView({ data: zSerwera }: { data: FoodData }) {
               </Button>
             )}
           </span>
-          <span className="inline-flex gap-3.5 font-mono text-[11px] tracking-[.04em] whitespace-nowrap text-[#71717a] uppercase">
+          <span className="inline-flex gap-3.5 font-mono text-[11px] tracking-[.04em] whitespace-nowrap text-muted-foreground uppercase">
             {LEGENDA.map(([t, background]) => (
               <span key={t} className="inline-flex items-center gap-1.5">
                 <i className="size-2 rounded-[2px]" style={{ background }} />
@@ -140,7 +140,7 @@ export function PlanView({ data: zSerwera }: { data: FoodData }) {
           )}
           <PlanGrid data={data} index={index} library={library} days={dni} onSave={(ops, tekst) => void save(ops, tekst)} />
         </div>
-        <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#71717a]">
+        <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
           {"przeciągnij kartę na inny dzień albo użyj „…” · miniony dzień poprawisz przez 7 dni · trening dokłada kcal ponad spoczynek · "}
           <Link href="/sport" className="text-inherit underline">
             z Sportu

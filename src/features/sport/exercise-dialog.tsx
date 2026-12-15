@@ -208,11 +208,11 @@ export function ExerciseDialog({
                   <label key={k} className={cn(RGI, "gap-3 py-[9px] last:col-span-2 has-data-[state=checked]:bg-[#f6faf7]")}>
                     <RadioGroupItem
                       value={k}
-                      className="mt-0.5 border-[1.5px] border-[#a1a1aa] shadow-none data-[state=checked]:border-[5px] data-[state=checked]:border-[#3f7350] [&_svg]:hidden"
+                      className="mt-0.5 border-[1.5px] shadow-none data-[state=checked]:border-[5px] data-[state=checked]:border-[#3f7350] [&_svg]:hidden"
                     />
                     <span>
                       <b className="block text-sm leading-5 font-medium">{EXERCISE_KINDS[k].label}</b>{" "}
-                      <small className="block text-xs leading-4 text-[#71717a]">{EXERCISE_KINDS[k].hint}</small>
+                      <small className="block text-xs leading-4 text-muted-foreground">{EXERCISE_KINDS[k].hint}</small>
                     </span>
                   </label>
                 ))}

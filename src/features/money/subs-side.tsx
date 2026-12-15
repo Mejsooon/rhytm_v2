@@ -72,7 +72,7 @@ export function SubsSide({
                     days <= 7 && "border-[#ecd77d] bg-[#fffbea]",
                   )}
                 >
-                  <small className="text-[9.5px] tracking-[.06em] text-[#71717a] uppercase">{nazwaMiesiaca(date).slice(0, 3)}</small>
+                  <small className="text-[11px] tracking-[.06em] text-muted-foreground uppercase">{nazwaMiesiaca(date).slice(0, 3)}</small>
                   <b className="mt-0.5 text-[15px] font-medium">{Number(date.slice(8))}</b>
                 </span>
                 <span className="flex min-w-0 flex-col">

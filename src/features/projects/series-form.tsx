@@ -20,7 +20,7 @@ import { BRAK_DNI, ZLA_GODZINA } from "./schemas";
 const ID_DNI = "pj-bloki-dni";
 const ID_GODZINY = "pj-bloki-godzina";
 const KROK =
-  "grid size-[30px] cursor-pointer place-items-center border-0 bg-white p-0 text-[15px] text-[#3f3f46] outline-none hover:bg-black/[.04] focus-visible:shadow-focus-inset disabled:cursor-default disabled:text-[#d4d4d8]";
+  "grid size-[30px] cursor-pointer place-items-center border-0 bg-white p-0 text-[15px] text-[#3f3f46] outline-none hover:bg-black/[.04] focus-visible:shadow-focus-inset disabled:cursor-default disabled:text-muted-foreground";
 
 // Godzina jako tekst, bo w trakcie wpisywania bywa niepełna
 const naPola = (p: SeriesPlan) => ({ days: p.days, time: hhmm(p.startMin) });

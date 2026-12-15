@@ -170,7 +170,7 @@ export function RecipeDialog({
                   onChange={(e) => setCzas(e.target.value)}
                   className={cn(POLE, "pr-11")}
                 />
-                <i className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-[#71717a] not-italic">min</i>
+                <i className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-muted-foreground not-italic">min</i>
               </span>
               {proba && minuty === null && (
                 <span role="alert" className={FERR}>
@@ -192,7 +192,7 @@ export function RecipeDialog({
           <div className={FLD}>
             <span className={ETYKIETA}>{`Składniki · ${ileSkladnikow(skladniki.length)} · z bazy produktów`}</span>
             <div className="relative">
-              <label className="flex h-9 items-center gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+              <label className="flex h-9 items-center gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
                 <Search aria-hidden="true" className="size-3.5 flex-none" />
                 <input
                   id="rd-szukaj"
@@ -223,7 +223,7 @@ export function RecipeDialog({
                       if (otwarta) wybierz(lista.aktywny);
                     }
                   }}
-                  className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-[#71717a]"
+                  className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
                 />
               </label>
               {otwarta && (
@@ -247,7 +247,7 @@ export function RecipeDialog({
                     >
                       <i aria-hidden="true" className={KROPKA} style={{ background: dominant(p.per100).color }} />
                       <span className="truncate">{p.name}</span>
-                      <small className="font-mono text-[11.5px] text-[#71717a]">{`${fmt(p.per100.kcal)} kcal · B ${dec(p.per100.p)} / 100 ${p.unit}`}</small>
+                      <small className="font-mono text-[11.5px] text-muted-foreground">{`${fmt(p.per100.kcal)} kcal · B ${dec(p.per100.p)} / 100 ${p.unit}`}</small>
                     </div>
                   ))}
                   <div
@@ -266,7 +266,7 @@ export function RecipeDialog({
             </div>
 
             <ul id="rd-skladniki" aria-label="Składniki przepisu" className={cn("m-0 list-none rounded-[8px] border border-black/[.07] p-0", bladSkladnikow && "border-[#d92d20]")}>
-              <li aria-hidden="true" className={cn(WIERSZ, "h-[30px] rounded-t-[8px] bg-[#fafafa] font-mono text-[10.5px] tracking-[.07em] text-[#71717a] uppercase [&>span+span]:text-right")}>
+              <li aria-hidden="true" className={cn(WIERSZ, "h-[30px] rounded-t-[8px] bg-[#fafafa] font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase [&>span+span]:text-right")}>
                 <span>produkt</span>
                 <span>ilość</span>
                 <span>kcal</span>
@@ -284,16 +284,16 @@ export function RecipeDialog({
                         <b title={p.name} className="truncate leading-5 font-medium">
                           {p.name}
                         </b>
-                        {p.measure && <small className="font-mono text-[11px] leading-[14px] whitespace-nowrap text-[#71717a]">{miara}</small>}
+                        {p.measure && <small className="font-mono text-[11px] leading-[14px] whitespace-nowrap text-muted-foreground">{miara}</small>}
                       </span>
                     </span>
                     <AmountField product={p} value={amount} label={`Ilość: ${p.name}`} onChange={(a) => setSkladniki(skladniki.map((s, j) => (j === i ? { ...s, amount: a } : s)))} />
                     <span className={LICZBA}>{w ? fmt(w.kcal) : "—"}</span>
-                    <span className={cn(LICZBA, "text-[11.5px] whitespace-nowrap text-[#71717a]")}>{w ? `${dec(w.p)} · ${dec(w.f)} · ${dec(w.c)}` : `1–2000 ${p.unit}`}</span>
+                    <span className={cn(LICZBA, "text-[11.5px] whitespace-nowrap text-muted-foreground")}>{w ? `${dec(w.p)} · ${dec(w.f)} · ${dec(w.c)}` : `1–2000 ${p.unit}`}</span>
                     <button
                       type="button"
                       aria-label={`Usuń składnik: ${p.name}`}
-                      className="grid size-7 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 text-[#71717a] outline-none hover:bg-black/[.04] hover:text-[#b42318] focus-visible:shadow-focus"
+                      className="grid size-7 cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-black/[.04] hover:text-[#b42318] focus-visible:shadow-focus"
                       onClick={() => {
                         setSkladniki(skladniki.filter((_, j) => j !== i));
                         document.getElementById("rd-szukaj")?.focus();

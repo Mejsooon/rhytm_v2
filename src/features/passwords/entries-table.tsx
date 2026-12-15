@@ -28,7 +28,7 @@ import {
 export type Filter = { tab: string | null; issue: Issue | null; q: string };
 
 // .pw-in: inicjały serwisu
-export const INICJALY = "grid size-6 flex-none place-items-center rounded-md border border-black/[.07] bg-[#f4f4f5] text-[10.5px] font-semibold text-[#18181b]";
+export const INICJALY = "grid size-6 flex-none place-items-center rounded-md border border-black/[.07] bg-[#f4f4f5] text-[11px] font-semibold text-[#18181b]";
 
 const FILTRY: Record<Issue, string> = { weak: "słabe", reuse: "powtórzone", old: "stare", notfa: "bez 2FA" };
 const PROBLEMY: Record<Problem, [nazwa: string, kolor: string, opis?: string]> = {
@@ -39,7 +39,7 @@ const PROBLEMY: Record<Problem, [nazwa: string, kolor: string, opis?: string]> =
   old: ["stare", "bg-[#fff7ed] text-[#c2410c]"],
 };
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-4";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
 const TD =
   "h-11 border-t border-black/[.07] px-2 py-0 whitespace-nowrap group-first/w:border-t-0 group-data-[sel=true]/w:bg-[#f3f7f4] first:pl-6 group-data-[sel=true]/w:first:shadow-[inset_3px_0_0_#3f7350] last:pr-4";
 
@@ -87,7 +87,7 @@ export function EntriesTable({
           <b>Wpisy</b>
           {` · ${entries.length}`}
         </span>
-        <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+        <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
           <Search aria-hidden="true" className="size-3.5 flex-none" />
           <input
             placeholder="Serwis lub login"
@@ -95,7 +95,7 @@ export function EntriesTable({
             autoComplete="off"
             value={filter.q}
             onChange={(e) => onFilter({ q: e.target.value })}
-            className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-[#71717a]"
+            className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
           />
         </label>
       </div>
@@ -113,7 +113,7 @@ export function EntriesTable({
                   className="h-7 flex-none cursor-pointer gap-1.5 rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
                 >
                   <span className="max-w-[84px] truncate">{c.name}</span>
-                  <span className="font-mono text-[11px] text-[#a1a1aa]">{c.n}</span>
+                  <span className="font-mono text-[11px] text-muted-foreground">{c.n}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -136,7 +136,7 @@ export function EntriesTable({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <Button variant="ghost" size="icon-sm" aria-label="Edytuj kategorie" title="Edytuj kategorie" className="size-7 flex-none rounded-md text-[#71717a]" onClick={onCategories}>
+          <Button variant="ghost" size="icon-sm" aria-label="Edytuj kategorie" title="Edytuj kategorie" className="size-7 flex-none rounded-md text-muted-foreground" onClick={onCategories}>
             <Pencil aria-hidden="true" className="size-3.5" />
           </Button>
         </div>
@@ -229,7 +229,7 @@ export function EntriesTable({
                             {PROBLEMY[problem][0]}
                           </span>
                         ) : (
-                          <span className="font-mono text-xs text-[#a1a1aa]">—</span>
+                          <span className="font-mono text-xs text-muted-foreground">—</span>
                         )}
                       </td>
                       <td className={cn(TD, "text-right font-mono text-[12.5px] tabular-nums", issuesOf(e, checks, today, powtorzone).old && "text-[#c2410c]")}>
@@ -275,7 +275,7 @@ export function EntriesTable({
         )}
       </div>
 
-      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">
+      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
         {`${wiersze.length} z ${entries.length} · hasła i notatki nie są przeszukiwane`}
       </p>
     </>

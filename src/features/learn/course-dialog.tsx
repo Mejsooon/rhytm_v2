@@ -205,7 +205,7 @@ export function CourseDialog({
                 aria-invalid={zle("liczba")}
                 aria-describedby={zle("liczba") ? "ku-liczba-blad" : undefined}
                 onChange={(e) => setLiczba(cyfry(e.target.value))}
-                className={cn(POLE, "font-sans disabled:bg-[#f4f4f5] disabled:text-[#71717a] disabled:opacity-100 disabled:shadow-none")}
+                className={cn(POLE, "font-sans disabled:bg-[#f4f4f5] disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none")}
               />
               {zle("liczba") && (
                 <span id="ku-liczba-blad" role="alert" className={FERR}>
@@ -230,7 +230,7 @@ export function CourseDialog({
                 onChange={(e) => setDlugosc(cyfry(e.target.value))}
                 className={cn(POLE, "pr-10 font-sans")}
               />
-              <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[#71717a]">
+              <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground">
                 min
               </span>
             </span>

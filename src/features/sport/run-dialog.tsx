@@ -191,7 +191,7 @@ export function RunDialog({
             {bladStopki}
           </p>
         ) : (
-          bezCzasu && <span className="mr-auto text-xs text-[#71717a]">Bez czasu bieg zapisze się jako zaplanowany.</span>
+          bezCzasu && <span className="mr-auto text-xs text-muted-foreground">Bez czasu bieg zapisze się jako zaplanowany.</span>
         )
       }
       actions={
@@ -262,7 +262,7 @@ export function RunDialog({
                 setZSerwera(null);
               }}
             />
-            <i aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[#71717a] not-italic">
+            <i aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground not-italic">
               km
             </i>
           </span>
@@ -291,7 +291,7 @@ export function RunDialog({
       <TooltipProvider>
         <div className="mt-1.5 grid flex-none grid-cols-3 divide-x divide-[#f0f0f2] rounded-[12px] border border-[#f0f0f2] bg-[#fafafa] [&>div]:flex [&>div]:flex-col [&>div]:gap-0.5 [&>div]:px-3 [&>div]:py-2.5">
           <div>
-            <span className="text-xs text-[#71717a]">Tempo</span>
+            <span className="text-xs text-muted-foreground">Tempo</span>
             <span className="inline-flex items-center gap-2">
               <b data-testid="tempo" className="font-mono text-lg leading-6 font-semibold tabular-nums">
                 {tempoS !== null ? `${formatPace(tempoS)} /km` : "—"}
@@ -307,17 +307,17 @@ export function RunDialog({
                 />
               )}
             </span>
-            {!wynik && <span className="text-xs text-[#71717a]">wpisz dystans i czas</span>}
+            {!wynik && <span className="text-xs text-muted-foreground">wpisz dystans i czas</span>}
           </div>
           <div>
-            <span className="text-xs text-[#71717a]">Kcal</span>
+            <span className="text-xs text-muted-foreground">Kcal</span>
             <b data-testid="kcal" className="font-mono text-lg leading-6 font-semibold tabular-nums">
               {kcal !== null ? `≈ ${kcal}` : "—"}
             </b>
-            <span className="text-xs text-[#71717a]">{waga !== null ? `ponad spoczynek, waga ${liczba(waga)} kg` : "brak wagi w profilu"}</span>
+            <span className="text-xs text-muted-foreground">{waga !== null ? `ponad spoczynek, waga ${liczba(waga)} kg` : "brak wagi w profilu"}</span>
           </div>
           <div>
-            <span className="text-xs text-[#71717a]">Tydzień po zapisie</span>
+            <span className="text-xs text-muted-foreground">Tydzień po zapisie</span>
             <b data-testid="tydzien" className="font-mono text-lg leading-6 font-semibold tabular-nums">
               {tydzienKm === null ? "—" : `${liczba(tydzienKm)}${week?.goal ? ` / ${liczba(week.goal)}` : ""} km`}
             </b>

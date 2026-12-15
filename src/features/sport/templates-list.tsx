@@ -34,7 +34,7 @@ const DNI_PELNE = ["", "poniedziałek", "wtorek", "środa", "czwartek", "piątek
 const KARTA = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "border-t border-black/[.07] px-3 py-2.5 align-middle first:pl-6 last:pr-6";
 const LICZBY = "text-right font-mono text-[12.5px] whitespace-nowrap tabular-nums";
 
@@ -238,7 +238,7 @@ export function TemplatesList({
           <h1 className="m-0 mt-1.5 -mb-1 pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
             Szablony
             {szablony.length > 0 && (
-              <span aria-hidden="true" className="text-[#b4b4b0]">
+              <span aria-hidden="true" className="text-[#8a8a86]">
                 {" "}
                 / {plPlural(szablony.length, "szablon", "szablony", "szablonów")}
               </span>
@@ -295,7 +295,7 @@ export function TemplatesList({
                           {t.name}
                         </span>
                       ))}
-                      {x.szablony.length === 0 && <span className="kk m-auto text-[#a1a1aa]">wolne</span>}
+                      {x.szablony.length === 0 && <span className="kk m-auto">wolne</span>}
                     </div>
                   ))}
                 </div>
@@ -323,12 +323,12 @@ export function TemplatesList({
                           className={cn(SEG_ITEM, "flex-none rounded-none border-0 border-l border-black/10 first:border-l-0 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none data-[state=active]:bg-black/[.06] data-[state=active]:text-[#18181b]")}
                         >
                           {nazwa}
-                          <span className="font-mono text-[11px] text-[#a1a1aa] tabular-nums">{ile}</span>
+                          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{ile}</span>
                         </TabsTrigger>
                       ))}
                     </TabsList>
                   </div>
-                  <label className="flex h-9 w-[260px] items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+                  <label className="flex h-9 w-[260px] items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
                     <SearchIcon aria-hidden="true" className="size-3.5 flex-none" />
                     <input
                       type="search"
@@ -369,14 +369,14 @@ export function TemplatesList({
                                   <b id={naglowek} className="block truncate font-medium">
                                     {t.name}
                                   </b>
-                                  <span className="mt-0.5 block truncate text-[12.5px] text-[#71717a]">
+                                  <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">
                                     {t.items.slice(0, 4).map((i, idx) => (
-                                      <span key={idx} className="whitespace-nowrap before:mx-[7px] before:text-[#c4c4c0] before:content-['·'] first:before:content-none">
-                                        {i.exerciseName} <i className="text-[11.5px] text-[#a1a1aa] not-italic tabular-nums">{`${i.sets_count} × ${i.reps_text}`}</i>
+                                      <span key={idx} className="whitespace-nowrap before:mx-[7px] before:text-muted-foreground before:content-['·'] first:before:content-none">
+                                        {i.exerciseName} <i className="text-[11.5px] text-muted-foreground not-italic tabular-nums">{`${i.sets_count} × ${i.reps_text}`}</i>
                                       </span>
                                     ))}
                                     {t.items.length > 4 && (
-                                      <span className="whitespace-nowrap before:mx-[7px] before:text-[#c4c4c0] before:content-['·']">{`+ ${t.items.length - 4} więcej`}</span>
+                                      <span className="whitespace-nowrap before:mx-[7px] before:text-muted-foreground before:content-['·']">{`+ ${t.items.length - 4} więcej`}</span>
                                     )}
                                     {t.items.length === 0 && "Brak ćwiczeń"}
                                   </span>
@@ -390,7 +390,7 @@ export function TemplatesList({
                                     {DNI[d]}
                                   </span>
                                 ))}
-                                {dni.length === 0 && <span className="kk text-[#a1a1aa]">bez dnia</span>}
+                                {dni.length === 0 && <span className="kk">bez dnia</span>}
                               </span>
                             </td>
                             <td className={cn(TD, LICZBY)}>{t.items.length}</td>

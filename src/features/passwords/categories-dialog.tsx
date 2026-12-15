@@ -18,7 +18,7 @@ import { CategoryForm } from "./category-field";
 import type { Category, PasswordsData } from "./model";
 import { useEntryToast } from "./use-entry-toast";
 
-const IKONA = "size-7 rounded-md text-[#71717a] hover:bg-[#f4f4f5]";
+const IKONA = "size-7 rounded-md text-muted-foreground hover:bg-[#f4f4f5]";
 const hasla = (n: number) => plPlural(n, "hasło", "hasła", "haseł");
 
 export function CategoriesDialog({ data, onClose }: { data: PasswordsData; onClose: () => void }) {

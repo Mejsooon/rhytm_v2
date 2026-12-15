@@ -34,7 +34,7 @@ export function DeleteBookingDialog({ page, booking, onDelete, onClose }: { page
           className="w-full cursor-pointer rounded-[8px] border border-black/[.07] bg-white px-3.5 py-3 text-left outline-none hover:border-[#c4c4cc] focus-visible:shadow-focus"
         >
           <b className="block leading-5 font-medium">{w.title}</b>
-          <span className="mt-px block text-xs leading-4 text-[#71717a]">{w.hint}</span>
+          <span className="mt-px block text-xs leading-4 text-muted-foreground">{w.hint}</span>
         </button>
       ))}
     </SportDialog>

@@ -34,7 +34,7 @@ import { isTempId, type DraftField, type GymExercise, type GymStore } from "./us
 
 const BTN_S = "h-8 border-black/10 bg-white px-3 text-[13.5px] hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-3";
 const PLAKIETKA = "inline-flex h-5 items-center gap-1.5 rounded-[4px] px-2 text-[11.5px] font-medium whitespace-nowrap";
-const TH = "h-9 px-2 text-left text-[13px] font-medium text-[#71717a]";
+const TH = "h-9 px-2 text-left text-[13px] font-medium text-muted-foreground";
 const POZYCJA = "cursor-pointer rounded-[8px] px-2 py-1.5 text-sm font-medium";
 const KOLOR_TYPU: Record<string, string> = {
   W: "border-[#ecd77d] bg-[#fdf4d7] text-[#7a5a06]",
@@ -119,7 +119,7 @@ export function ExerciseCard({
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
         }}
-        className={cn(POLE, "ml-auto h-[30px] w-[84px] text-right text-[13px] placeholder:text-[#c8c8d0] md:text-[13px]")}
+        className={cn(POLE, "ml-auto h-[30px] w-[84px] text-right text-[13px] placeholder:font-normal placeholder:text-[#737373] placeholder:italic md:text-[13px]")}
       />
     );
   }
@@ -245,13 +245,13 @@ export function ExerciseCard({
                         title="Skopiuj poprzednią serię"
                         aria-label={poprzednio ? `Wpisz poprzedni wynik ${poprzednio} do: ${etykieta}` : `${etykieta}, brak poprzedniego wyniku`}
                         onClick={() => store.copyPrevious(s.id, p, kind)}
-                        className="-ml-1.5 rounded-[6px] border-0 bg-transparent px-1.5 py-1 text-[12.5px] leading-5 text-[#71717a] tabular-nums outline-none enabled:cursor-pointer enabled:hover:bg-[#f4f4f5] enabled:hover:text-[#18181b] focus-visible:shadow-focus"
+                        className="-ml-1.5 rounded-[6px] border-0 bg-transparent px-1.5 py-1 text-[12.5px] leading-5 text-muted-foreground tabular-nums outline-none enabled:cursor-pointer enabled:hover:bg-[#f4f4f5] enabled:hover:text-[#18181b] focus-visible:shadow-focus"
                       >
                         {poprzednio ?? "—"}
                       </button>
                     </td>
                     <td className="px-2 text-right">
-                      {polaA ? pole(s, polaA, etykieta, p) : <span className="font-mono text-[12.5px] text-[#8a8a86]">{kind === "bw" ? "masa ciała" : "—"}</span>}
+                      {polaA ? pole(s, polaA, etykieta, p) : <span className="font-mono text-[12.5px] text-muted-foreground">{kind === "bw" ? "masa ciała" : "—"}</span>}
                     </td>
                     <td className="px-2">{pole(s, polaB, etykieta, p)}</td>
                     <td className="text-right">
@@ -273,7 +273,7 @@ export function ExerciseCard({
           </tbody>
         </table>
         {exercise.bodyweight && data.profile.weightKg === null && (
-          <p className="m-0 py-1.5 text-xs text-[#71717a]">
+          <p className="m-0 py-1.5 text-xs text-muted-foreground">
             Uzupełnij wagę w{" "}
             <Link href="/ustawienia/ogolne" className="text-foreground underline">
               profilu

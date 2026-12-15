@@ -56,7 +56,7 @@ export function SidePanel({
         {right}
       </div>
       {children}
-      <p className="m-0 flex items-center gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 whitespace-nowrap text-[#8a8a86] [&_b]:font-medium [&_b]:text-[#18181b] [&>span:first-child]:min-w-0 [&>span:first-child]:truncate">
+      <p className="m-0 flex items-center gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 whitespace-nowrap text-muted-foreground [&_b]:font-medium [&_b]:text-[#18181b] [&>span:first-child]:min-w-0 [&>span:first-child]:truncate">
         {footer}
       </p>
     </section>
@@ -73,7 +73,7 @@ export function Field({ id, label, unit, className, ...props }: ComponentProps<t
       <span className="relative block">
         <Input id={id} autoComplete="off" {...props} className={cn(POLE, "w-full font-sans", unit && "pr-9", className)} />
         {unit && (
-          <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[#71717a]">
+          <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground">
             {unit}
           </span>
         )}

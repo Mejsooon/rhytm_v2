@@ -74,7 +74,7 @@ const PRZYCISK =
   "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px] has-[>svg]:px-2.5";
 // .chk: 18 px, promień 5 px, ramka 1,5 px; zaznaczone zielone #3f7350
 const POLE =
-  "size-[18px] rounded-[5px] border-[1.5px] border-[#c4c4cc] bg-white shadow-none data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white [&_svg]:size-[11px] [&_svg]:stroke-[3]";
+  "size-[18px] rounded-[5px] border-[1.5px] bg-white shadow-none data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white [&_svg]:size-[11px] [&_svg]:stroke-[3]";
 const BLYSK =
   "animate-[rh-tkfl_1.2s_ease-out] [&_svg]:animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)]";
 
@@ -321,7 +321,7 @@ export function BlockPopover({
                       className={POLE}
                     />
                     <span
-                      className={`min-w-0 break-words transition-colors duration-200 ${t.done ? "text-[#71717a] line-through" : ""}`}
+                      className={`min-w-0 break-words transition-colors duration-200 ${t.done ? "text-muted-foreground line-through" : ""}`}
                     >
                       {t.title}
                     </span>
@@ -395,7 +395,7 @@ export function BlockPopover({
                   <span className="min-w-0 flex-1">
                     <Link
                       href={`/nawyki/${habit.id}`}
-                      className={`rounded-[4px] break-words outline-none transition-colors duration-200 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 ${done ? "text-[#71717a] line-through hover:[text-decoration-line:underline_line-through]" : ""}`}
+                      className={`rounded-[4px] break-words outline-none transition-colors duration-200 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 ${done ? "text-muted-foreground line-through hover:[text-decoration-line:underline_line-through]" : ""}`}
                     >
                       {habit.name}
                     </Link>
@@ -403,7 +403,7 @@ export function BlockPopover({
                   {postep && (
                     <span
                       aria-hidden="true"
-                      className="flex-none text-xs text-[#71717a] tabular-nums"
+                      className="flex-none text-xs text-muted-foreground tabular-nums"
                     >
                       {postep}
                     </span>

@@ -54,15 +54,15 @@ const DNI_DLUGIE = ["", "poniedziałek", "wtorek", "środa", "czwartek", "piąte
 const KARTA = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const TH = "h-9 border-b border-black/[.07] px-3 text-left font-mono text-[10.5px] font-normal tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase";
+const TH = "h-9 border-b border-black/[.07] px-3 text-left font-mono text-[11px] font-normal tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase";
 const POZYCJA_MENU = "gap-2.5 rounded-lg px-2 py-1.5 text-foreground focus:bg-[#f4f4f5]";
 const CHIP = "inline-flex h-6 items-center gap-[5px] rounded-[4px] border px-1.5 font-mono text-xs tracking-[-.02em] whitespace-nowrap tabular-nums";
 const CHIP_TYP = {
   N: "border-black/[.07] bg-[#fafafa]",
   F: "border-black/[.07] bg-[#fafafa]",
-  W: "border-dashed border-black/15 bg-white text-[#71717a]",
-  D: "border-[#f0d6a6] bg-[#fbf0dc] text-[#7a4f0c]",
-  pr: "border-[#c9dccd] bg-[#e8f1ea] text-[#2f5239]",
+  W: "border-dashed border-black/15 bg-white text-muted-foreground",
+  D: "border-[#f0d6a6] bg-[#fbf0dc] text-[#7a4f0c] [&>small]:text-[#8a5608]",
+  pr: "border-[#c9dccd] bg-[#e8f1ea] text-[#2f5239] [&>small]:text-[#3f7350]",
 } as const;
 
 // 3,6000000001 → 3,6 (różnica kilogramów z liczb zmiennoprzecinkowych)
@@ -308,7 +308,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                 <DropdownMenuItem className={POZYCJA_MENU} onSelect={() => void zapiszSzablon()}>
                   <span className="flex flex-col">
                     <b className="text-[13px] leading-5 font-medium">Zapisz jako szablon</b>
-                    <small className="text-xs leading-4 text-[#71717a]">ćwiczenia i liczba serii</small>
+                    <small className="text-xs leading-4 text-muted-foreground">ćwiczenia i liczba serii</small>
                   </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem className={POZYCJA_MENU} onSelect={() => setOkno(true)}>
@@ -336,7 +336,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
             <span className="kk">{`:: 01 · Sport · podsumowanie · ${dataKrotko(dzien)}`}</span>
             <h2 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
               {session.title}
-              <span className="text-[#b4b4b0]"> / zakończony</span>
+              <span className="text-[#8a8a86]"> / zakończony</span>
             </h2>
             <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
               {[`${DNI_DLUGIE[weekdayOf(dzien)]} ${dd}.${mm}.${rok}`, godziny, data.templateName && `z szablonu ${data.templateName}`].filter(Boolean).join(" · ")}
@@ -398,9 +398,9 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                                 <Link href={`/sport/cwiczenia/${c.id}`} className="rounded-sm font-medium whitespace-nowrap text-foreground no-underline outline-none hover:underline focus-visible:shadow-focus">
                                   {c.name}
                                 </Link>
-                                {c.rekord && <span className="inline-flex h-[18px] items-center rounded-[4px] bg-[#e8f1ea] px-1.5 font-mono text-[10.5px] tracking-[.04em] text-[#2f5239]">rekord</span>}
+                                {c.rekord && <span className="inline-flex h-[18px] items-center rounded-[4px] bg-[#e8f1ea] px-1.5 font-mono text-[11px] tracking-[.04em] text-[#2f5239]">rekord</span>}
                               </span>
-                              {c.plan && <small className="font-mono text-[11.5px] leading-4 whitespace-nowrap text-[#8a8a86]">{c.plan}</small>}
+                              {c.plan && <small className="font-mono text-[11.5px] leading-4 whitespace-nowrap text-muted-foreground">{c.plan}</small>}
                             </span>
                           </div>
                         </td>
@@ -411,7 +411,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                                 key={s.id}
                                 className={cn(CHIP, c.rekord?.id === s.id ? CHIP_TYP.pr : (CHIP_TYP[s.set_type as keyof typeof CHIP_TYP] ?? CHIP_TYP.N))}
                               >
-                                <small className="text-[10px] opacity-70">{etykieta}</small>
+                                <small className="text-[11px] text-muted-foreground">{etykieta}</small>
                                 {(c.kind === "bw" || (c.kind === "wbw" && !s.weight_kg)) && s.reps !== null ? `mc × ${s.reps}` : (formatSet(s, c.kind) ?? "—")}
                               </span>
                             ))}
@@ -423,7 +423,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                             type="button"
                             aria-expanded={otwarte}
                             onClick={() => setRozwiniete(otwarte ? rozwiniete.filter((x) => x !== c.id) : [...rozwiniete, c.id])}
-                            className="inline-grid size-[30px] cursor-pointer place-items-center rounded-[6px] text-[#8a8a86] outline-none hover:bg-black/[.05] hover:text-foreground focus-visible:shadow-focus"
+                            className="inline-grid size-[30px] cursor-pointer place-items-center rounded-[6px] text-muted-foreground outline-none hover:bg-black/[.05] hover:text-foreground focus-visible:shadow-focus"
                           >
                             <span className="sr-only">{`Szczegóły: ${c.name}`}</span>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={cn("transition-transform motion-reduce:transition-none", otwarte && "rotate-180")}>
@@ -497,7 +497,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                     <li key={c.id} className="flex h-[52px] items-center justify-between gap-3 border-t border-black/[.07] first:border-t-0">
                       <span className="min-w-0">
                         <b className="block truncate font-medium">{c.name}</b>
-                        <small className="block truncate font-mono text-[11.5px] leading-4 text-[#8a8a86]">{c.opis}</small>
+                        <small className="block truncate font-mono text-[11.5px] leading-4 text-muted-foreground">{c.opis}</small>
                       </span>
                       <span className="font-mono text-[12.5px] whitespace-nowrap text-[#2f5239]">{c.przyrost}</span>
                     </li>
@@ -551,7 +551,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                   <span className="kk">Cel · ostatnia seria</span>
                   <span className="flex items-baseline gap-1 whitespace-nowrap">
                     <b className="text-[26px] leading-[30px] font-semibold tracking-[-.03em] tabular-nums">{cel.goal}</b>
-                    <small className="font-mono text-xs text-[#8a8a86]">{cel.change}</small>
+                    <small className="font-mono text-xs text-muted-foreground">{cel.change}</small>
                   </span>
                   <span className="text-xs leading-4 text-[#52525b]">{pierwszeCwiczenie?.name}</span>
                   <Button asChild variant="outline" size="sm" className="mt-2 w-fit border-black/10 bg-white">

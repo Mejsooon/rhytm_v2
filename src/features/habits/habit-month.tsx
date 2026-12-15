@@ -17,9 +17,9 @@ import { longDate, SKROTY_DNI } from "./text";
 const KWADRAT: Record<MonthDayState, string> = {
   done: "bg-[#3f7350] text-white",
   skip: "border-[1.5px] border-dashed border-[#b4472a] bg-white text-[#b4472a]",
-  neutral: "border border-black/[.07] bg-white text-[#71717a]",
+  neutral: "border border-black/[.07] bg-white text-muted-foreground",
   future: "border border-dashed border-black/30 bg-white text-[#3f3f46]",
-  off: "bg-black/[.035] text-[#71717a]",
+  off: "bg-black/[.035] text-muted-foreground",
 };
 const LEGENDA = [
   ["zrobione", "size-2.5 bg-[#3f7350]"],
@@ -103,7 +103,7 @@ export function HabitMonth({
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_248px] gap-6 px-6 pt-4 pb-5">
         <div>
-          <div aria-hidden="true" className="grid grid-cols-7 gap-1 text-center font-mono text-[10.5px] leading-5 tracking-[.07em] text-[#71717a] uppercase">
+          <div aria-hidden="true" className="grid grid-cols-7 gap-1 text-center font-mono text-[11px] leading-5 tracking-[.07em] text-muted-foreground uppercase">
             {(weekStart === "mon" ? [0, 1, 2, 3, 4, 5, 6] : [6, 0, 1, 2, 3, 4, 5]).map((i) => (
               <span key={i} className="pb-1.5">
                 {SKROTY_DNI[i]}
@@ -146,7 +146,7 @@ export function HabitMonth({
               );
             })}
           </div>
-          <div className="mt-4 flex flex-wrap gap-3.5 font-mono text-[11px] leading-5 tracking-[.04em] text-[#71717a]">
+          <div className="mt-4 flex flex-wrap gap-3.5 font-mono text-[11px] leading-5 tracking-[.04em] text-muted-foreground">
             {LEGENDA.map(([t, klasa]) => (
               <span key={t} className="inline-flex items-center gap-1.5">
                 <i aria-hidden="true" className={cn("rounded-[2px]", klasa)} />

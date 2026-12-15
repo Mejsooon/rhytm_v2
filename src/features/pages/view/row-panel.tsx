@@ -113,7 +113,7 @@ function FieldValue({ store, row, field: f }: { store: PageStore; row: PageRow; 
         checked={value === true}
         aria-label={f.name}
         onCheckedChange={(v) => void store.setCell(row.id, f.id, v === true)}
-        className="relative cursor-pointer border-[#8a8a86] shadow-none after:absolute after:-inset-1.5"
+        className="cursor-pointer shadow-none"
       />
     );
   }

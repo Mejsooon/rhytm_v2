@@ -20,7 +20,7 @@
   --soft-foreground: rgba(24, 24, 27, .8);
   --muted-foreground: #6b6b73;
   --meta: #6b6b73;
-  --faint-foreground: #737373;
+  --faint-foreground: #6b6b73;
   --muted: rgba(0, 0, 0, .04);
   --accent: rgba(0, 0, 0, .04);
   --secondary: rgba(0, 0, 0, .04);
@@ -330,7 +330,7 @@
   letter-spacing: .07em;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
-  color: #71717a;
+  color: var(--muted-foreground);
   & b {
     color: #18181b;
     font-weight: 500;

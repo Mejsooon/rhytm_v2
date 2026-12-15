@@ -223,7 +223,7 @@ function SleepForm({ onOpenChange, date: dataStartowa, logs, goalMin, clock, tod
           </svg>
           <div role="group" aria-label="Czas snu" className="absolute inset-0 grid place-content-center text-center">
             <b className="font-mono text-[22px] leading-[26px] font-semibold tabular-nums">{minuty === null ? "—" : formatDuration(minuty)}</b>
-            <span className="text-[11px] leading-[14px] text-[#71717a]">{`z ${formatDuration(goalMin)}`}</span>
+            <span className="text-[11px] leading-[14px] text-muted-foreground">{`z ${formatDuration(goalMin)}`}</span>
           </div>
         </div>
       </div>
@@ -243,7 +243,7 @@ function SleepForm({ onOpenChange, date: dataStartowa, logs, goalMin, clock, tod
                   background: n.m === null ? "#e4e4e7" : n.d === date ? "#2f5239" : n.m < goalMin - 30 ? "#ecdcab" : "#c9dccd",
                 }}
               />
-              <span className="text-[10px] leading-3 text-[#8a8a86]">{Number(n.d.slice(8))}</span>
+              <span className="text-[11px] leading-3 text-muted-foreground">{Number(n.d.slice(8))}</span>
             </span>
           ))}
         </div>
