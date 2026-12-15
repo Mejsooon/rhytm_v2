@@ -25,7 +25,7 @@ const KROKI: { k: FirstStepKey; title: string; sub: string; cta: string; href?: 
   { k: "profil", title: "Uzupełnij profil", sub: "Nazwa, waga i wzrost do liczenia kcal treningów.", cta: "Otwórz", href: "/ustawienia/ogolne" },
   { k: "blok", title: "Dodaj pierwszy blok w kalendarzu", sub: "Zaplanuj czas i wpisz zadania na ten blok.", cta: "Dodaj blok" },
   { k: "nawyk", title: "Utwórz pierwszy nawyk", sub: "Codziennie albo w wybrane dni tygodnia.", cta: "Dodaj nawyk" },
-  { k: "trening", title: "Zapisz trening", sub: "Bieg albo siłownia. Pojawi się też w kalendarzu.", cta: "Zapisz trening" },
+  { k: "trening", title: "Zapisz trening", sub: "Bieg albo siłownia. Pojawi się też w kalendarzu.", cta: "Zapisz trening", href: "/sport" },
   { k: "push", title: "Włącz powiadomienia", sub: "Przypomnienia nawyków, start bloku, odnowienia.", cta: "Włącz", href: "/ustawienia/powiadomienia" },
 ];
 
@@ -36,7 +36,7 @@ export function FirstSteps({
 }: {
   done: Record<FirstStepKey, boolean>;
   num?: string;
-  onOpen: (krok: "blok" | "nawyk" | "trening") => void;
+  onOpen: (krok: "blok" | "nawyk") => void;
 }) {
   const router = useRouter();
   // Ręczne kliknięcia widać od razu; po odświeżeniu przychodzą już z serwera
@@ -138,7 +138,7 @@ export function FirstSteps({
                   <Link href={s.href}>{s.cta}</Link>
                 </UiButton>
               ) : (
-                <UiButton variant="outline" size="sm" className={BTN_S} onClick={() => onOpen(s.k as "blok" | "nawyk" | "trening")}>
+                <UiButton variant="outline" size="sm" className={BTN_S} onClick={() => onOpen(s.k as "blok" | "nawyk")}>
                   {s.cta}
                 </UiButton>
               )}

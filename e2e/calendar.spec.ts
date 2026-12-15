@@ -55,7 +55,8 @@ test.describe("kalendarz (web)", () => {
     ).toHaveText("11:00");
 
     await okno.getByLabel("Tytuł").fill("Matematyka");
-    await okno.getByRole("radio", { name: "Co tydzień" }).click();
+    await okno.getByRole("combobox", { name: /^Powtarzanie: / }).click();
+    await page.getByRole("option", { name: /^Co tydzień/ }).click();
     await okno.getByRole("button", { name: "Dodaj blok" }).click();
     await expect(okno).toBeHidden();
 

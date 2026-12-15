@@ -9,6 +9,7 @@ import { CommandMenu } from "@/features/search/command-menu";
 import { VaultProvider } from "@/features/vault/vault-provider";
 import { createClient } from "@/lib/supabase/server";
 import { AppSidebar } from "./app-sidebar";
+import { SECTIONS_COOKIE } from "./sidebar-section";
 import { loadSidebar } from "./load-sidebar";
 import { SidebarStateProvider } from "./sidebar-state";
 import { NewPageHost } from "./new-page-host";
@@ -73,7 +74,9 @@ async function Powloka({
     loadSidebar(supabase, user.id).catch(() => ({ counts: {}, pinned: [], habits: null, today: undefined })),
   ]);
   // Stan paska bocznego z ciasteczka — czytany na serwerze, żeby schowany pasek nie mignął po odświeżeniu
-  const schowany = (await cookies()).get("rhytm_sidebar")?.value === "collapsed";
+  const ciasteczka = await cookies();
+  const schowany = ciasteczka.get("rhytm_sidebar")?.value === "collapsed";
+  const zwiniete = ciasteczka.get(SECTIONS_COOKIE)?.value.split(".") ?? [];
 
   return (
     <VaultProvider>
@@ -93,6 +96,7 @@ async function Powloka({
           pinned={pasek.pinned}
           habits={pasek.habits}
           today={pasek.today}
+          closedSections={zwiniete}
         />
         <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none bg-[#fafafa]">
           <OfflineBar />

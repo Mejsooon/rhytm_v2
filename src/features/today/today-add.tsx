@@ -141,6 +141,7 @@ export function AddDialogs({
           initial={nowyBlok}
           categories={data.categories}
           projects={data.projects}
+          projectCategoryId={data.projectCategoryId}
           clock={profile.clock}
           weekStart={profile.weekStart}
           today={today}

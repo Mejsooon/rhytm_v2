@@ -1275,6 +1275,7 @@ export function CalendarView({
           initial={okno.initial}
           categories={data.categories}
           projects={data.projects}
+          projectCategoryId={data.projectCategoryId}
           clock={data.profile.clock}
           weekStart={weekStart}
           today={today}

@@ -6,14 +6,15 @@ Ostatnia aktualizacja: 2026-12-15 (czytelność scalona, PR 96).
 
 **Teraz: Strony są scalone (PR 95) i na produkcji; czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-15-strony-design.md`, dziennik i „Do decyzji” w `dziennik/2026-12-15.md`).
 - **Czytelność na gotowych ekranach** (kanwa z 15.12): scalona 15.12 (PR 96), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–5 w `dziennik/2026-12-15.md`.
-- Następne, osobnymi pull requestami (decyzja Mejsona): okno „Nowy blok” z pustym Dziś, potem okna Sportu w krokach; lista w `odlozone.md`. Potem sekcje: Ustawienia i Kosz, Logowanie i Onboarding.
+- **Zwijanie paska i okno bloku** (kanwa z 15.12): gałąź `feat/pasek-okno-bloku`, bez migracji, czeka na „scal do main”. „Do decyzji” 1–5 w `dziennik/2026-12-15.md`.
+- Następne, osobnymi pull requestami: okna Sportu w krokach, potem zadania z projektu w bloku; lista w `odlozone.md`. Potem sekcje: Ustawienia i Kosz, Logowanie i Onboarding.
 - Do Ustawień odłożone: powiadomienia Podróży (wylot, check-in, płatność), limit 3 podróży w planie Free, powiadomienie o posiłku, limit 8 przepisów w planie Free, przebudowa karty „Cele”. Do Onboardingu: krok z kcal. Osobno: produkty markowe.
 - Zacząć od świeżej kopii roboczej z `origin/main`. Kolejność pracy i wskazówki dla wszystkich sekcji są w punkcie „Pieniądze” niżej.
 - `cacheComponents` trzyma opuszczony ekran w `<Activity>`: stan zostaje po wyjściu, więc to, co ma zniknąć, czyścić w sprzątaniu `useLayoutEffect`.
 
 **Kierunek od 2026-12-10 (Mejson):** pełny redesign webu A–Z (tylko laptop) → aplikacja desktopowa w Electronie → telefon dopiero na końcu, osobnym projektem. Kod i makiety telefonu usunięte i scalone (PR 57, `a50280e`); „Do decyzji” w `dziennik/2026-12-10.md`. Wszystko poniżej o telefonie (etap 6 część 2b, pakiety telefonu) jest nieaktualne.
 
-0. **Makiety:** wiążąca kanwa „Rhytm Data Design” (`9fcc947b-…`), komplet 152 ekranów w `docs/design/mockups` (stan kanwy z 14.12 wieczorem, bez logowania). Wieczorem 13.12 na kanwie zmieniło się 9 makiet logowania i rejestracji, a 7 plików `…Runner` z niej zniknęło; do pobrania przy sekcji logowania.
+0. **Makiety:** wiążąca kanwa „Rhytm Data Design” (`9fcc947b-…`), komplet 171 ekranów w `docs/design/mockups` (stan kanwy z 14.12 wieczorem, bez logowania). Wieczorem 13.12 na kanwie zmieniło się 9 makiet logowania i rejestracji, a 7 plików `…Runner` z niej zniknęło; do pobrania przy sekcji logowania.
 00. **Dziś wg „Rhytm Data Design” (części A i B) scalone 11.12**, razem z poprawkami paska, logo i animacjami. Migracja `20261217100000_status_czesciowo` jest na produkcji.
 000. **Kalendarz wg „Rhytm Data Design” scalony 11.12:** K1 (PR 70), K2 — potwierdzanie bloków (PR 71), animacja dymków i bloków (PR 72, `5afd19d`). Migracja `20261218100000_potwierdzanie_blokow` jest na produkcji.
 0000. **Sport i trening siłowy wg „Rhytm Data Design” scalony 12.12** (PR 75; spec `specs/2026-12-12-sport-design.md`, plan `plans/2026-12-12-sport.md`). Migracja `20261219100000_sport_niezrobione` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji”.

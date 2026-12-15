@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { AccountPopover, type SidebarUser } from "./account-popover";
 import type { SidebarData } from "./load-sidebar";
 import { NAV_MODULES } from "./nav-items";
+import { SECTIONS_COOKIE, SectionList, SectionToggle } from "./sidebar-section";
 
 // Pozycja z NWSidebar: 32 px, odstęp 10 px, promień 8 px, 14 px / 500 (nadpisuje wygląd SidebarMenuButton;
 // fokus to nasz cień zamiast pierścienia shadcn)
@@ -67,6 +68,7 @@ const KRESKA_SZYNY = "mx-0 my-1.5 h-px w-6 flex-none bg-black/[.08] data-[orient
 const BEZ_STRON: PageSummary[] = [];
 const BEZ_PRZYPIETYCH: SidebarData["pinned"] = [];
 const BEZ_NAWYKOW: NonNullable<SidebarData["habits"]> = [];
+const BEZ_ZWINIETYCH: string[] = [];
 
 // Pasek boczny web (CMToday.dc.html, .sb-*) na shadcn Sidebar (wzór sidebar-07, collapsible="icon"): 240 px,
 // przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty. Wymaga SidebarStateProvider.
@@ -83,6 +85,7 @@ export function AppSidebar({
   pinned = BEZ_PRZYPIETYCH,
   habits = BEZ_NAWYKOW,
   today = new Date().toISOString().slice(0, 10) as IsoDate,
+  closedSections = BEZ_ZWINIETYCH,
 }: {
   user: SidebarUser;
   pages?: PageSummary[];
@@ -92,9 +95,17 @@ export function AppSidebar({
   // null = nie udało się wczytać nawyków (grupa „Przypięte nawyki” znika); [] = nie ma żadnych
   habits?: SidebarData["habits"];
   today?: IsoDate;
+  // Zwinięte sekcje z ciasteczka („moduly”, „strony”)
+  closedSections?: string[];
 }) {
   const sciezka = usePathname();
   const router = useRouter();
+  const [zwiniete, setZwiniete] = React.useState(closedSections);
+  function przelaczSekcje(klucz: "moduly" | "strony") {
+    const nowe = zwiniete.includes(klucz) ? zwiniete.filter((k) => k !== klucz) : [...zwiniete, klucz];
+    document.cookie = `${SECTIONS_COOKIE}=${nowe.join(".")}; path=/; max-age=31536000; samesite=lax`;
+    setZwiniete(nowe);
+  }
   // Odhaczenie od razu na ekranie; po świeżych danych z serwera (nowy `pinned`) nadpisania znikają
   const [nadpisane, setNadpisane] = React.useState<Record<string, boolean>>({});
   const [poprzednie, setPoprzednie] = React.useState(pinned);
@@ -603,8 +614,7 @@ export function AppSidebar({
                       {h.name}
                     </Link>
                     <span
-                      className="flex flex-none items-center gap-0.5 font-mono text-[11.5px] font-medium text-[#52525b] tabular-nums"
-                                          >
+                      className="flex flex-none items-center gap-0.5 font-mono text-[11.5px] font-medium text-[#52525b] tabular-nums">
                       <Flame size={11} aria-hidden="true" />
                       <span aria-label={`Seria: ${h.streak ?? "brak danych"}`}>{h.streak ?? "–"}</span>
                     </span>
@@ -648,26 +658,32 @@ export function AppSidebar({
             )}
 
             <SidebarGroup className="gap-0.5 p-0">
-              <SidebarGroupLabel className={cn(GRUPA, GRUPA_SHADCN, "px-2 pt-4 pb-1")}>Moduły</SidebarGroupLabel>
-              <SidebarMenu className="gap-0.5">
-                {dolne.map((m) => (
-                  <React.Fragment key={m.key}>
-                    {pozycja(
-                      m.href,
-                      <>
-                        <m.icon size={16} aria-hidden="true" />
-                        <span>{m.label}</span>
-                        {licznik(m.key) !== undefined && (
-                          <>
-                            {" "}
-                            <span className={LICZNIK}>{licznik(m.key)}</span>
-                          </>
-                        )}
-                      </>,
-                    )}
-                  </React.Fragment>
-                ))}
-              </SidebarMenu>
+              <SidebarGroupLabel className={cn(GRUPA, GRUPA_SHADCN, "px-2 pt-4 pb-1")}>
+                <SectionToggle id="pasek-moduly" open={!zwiniete.includes("moduly")} onToggle={() => przelaczSekcje("moduly")}>
+                  Moduły
+                </SectionToggle>
+              </SidebarGroupLabel>
+              <SectionList id="pasek-moduly" open={!zwiniete.includes("moduly")}>
+                <SidebarMenu className="gap-0.5">
+                  {dolne.map((m) => (
+                    <React.Fragment key={m.key}>
+                      {pozycja(
+                        m.href,
+                        <>
+                          <m.icon size={16} aria-hidden="true" />
+                          <span>{m.label}</span>
+                          {licznik(m.key) !== undefined && (
+                            <>
+                              {" "}
+                              <span className={LICZNIK}>{licznik(m.key)}</span>
+                            </>
+                          )}
+                        </>,
+                      )}
+                    </React.Fragment>
+                  ))}
+                </SidebarMenu>
+              </SectionList>
             </SidebarGroup>
 
             {/* „Strony” z „+” (ghost xs, 16 px 4 px 4 px 8 px), także bez stron */}
@@ -676,7 +692,9 @@ export function AppSidebar({
                 {...celKonca(false)}
                 className={cn(GRUPA_SHADCN, "justify-between pt-4 pr-1 pb-1 pl-2")}
               >
-                <span className={GRUPA}>Strony</span>
+                <SectionToggle id="pasek-strony" open={!zwiniete.includes("strony")} onToggle={() => przelaczSekcje("strony")}>
+                  Strony
+                </SectionToggle>
                 <Button
                   variant="ghost"
                   size="xs"
@@ -690,8 +708,10 @@ export function AppSidebar({
                   <Plus size={14} aria-hidden="true" />
                 </Button>
               </SidebarGroupLabel>
-              <SidebarMenu className="gap-0.5">{pozostale.map(wiersz)}</SidebarMenu>
-              {pasKonca(false)}
+              <SectionList id="pasek-strony" open={!zwiniete.includes("strony")}>
+                <SidebarMenu className="gap-0.5">{pozostale.map(wiersz)}</SidebarMenu>
+                {pasKonca(false)}
+              </SectionList>
             </SidebarGroup>
           </div>
 

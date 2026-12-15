@@ -14,8 +14,8 @@ export async function loadCalendarProjects(
   supabase: SupabaseClient<Database>,
   userId: string,
   from?: IsoDate,
-): Promise<Pick<CalendarData, "projects" | "blockProjects">> {
-  const [projects, przypiete] = await Promise.all([
+): Promise<Pick<CalendarData, "projects" | "blockProjects" | "projectCategoryId">> {
+  const [projects, przypiete, ustawienia] = await Promise.all([
     loadProjectOptions(supabase, userId).catch((e) => {
       console.error("loadCalendarProjects: lista", e);
       return [];
@@ -33,9 +33,12 @@ export async function loadCalendarProjects(
       console.error("loadCalendarProjects: bloki", e);
       return [];
     }),
+    supabase.from("project_settings").select("category_id").eq("user_id", userId).maybeSingle(),
   ]);
+  if (ustawienia.error) console.error("loadCalendarProjects: kategoria", ustawienia.error);
   return {
     projects,
+    projectCategoryId: ustawienia.data?.category_id ?? null,
     // Wartości origin i status pilnuje check w bazie
     blockProjects: new Map(przypiete.map((p) => [p.block_id, { ...p.projects, status: p.projects.status as BlockProject["status"], origin: p.origin as BlockProject["origin"] }])),
   };

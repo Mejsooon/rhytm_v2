@@ -179,6 +179,24 @@ describe("AppSidebar", () => {
     expect(okno).toHaveBeenCalledTimes(2);
   });
 
+  it("klik w „Moduły” zwija tylko tę sekcję i zapamiętuje wybór; ciasteczko zwija ją po odświeżeniu", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<AppSidebar user={uzytkownik} closedSections={["strony"]} />);
+    const moduly = () => screen.getByRole("button", { name: "Moduły" });
+    const strony = () => screen.getByRole("button", { name: "Strony" });
+    expect(strony()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Nowa strona" })).toBeInTheDocument();
+    await user.click(moduly());
+    expect(moduly()).toHaveAttribute("aria-expanded", "false");
+    expect(document.cookie).toContain("rhytm_sekcje=strony.moduly");
+    await user.click(strony());
+    expect(strony()).toHaveAttribute("aria-expanded", "true");
+    expect(moduly()).toHaveAttribute("aria-expanded", "false");
+    expect(document.cookie).toContain("rhytm_sekcje=moduly");
+    unmount();
+    document.cookie = "rhytm_sekcje=; max-age=0; path=/";
+  });
+
   it("licznik strony zmienia się po dodaniu wiersza na otwartej stronie, bez danych z serwera", () => {
     render(<AppSidebar user={uzytkownik} pages={[strona("f", "Filmy", 0, { rowCount: 11 })]} />);
     act(() => void window.dispatchEvent(new CustomEvent("rhytm:liczba-wierszy", { detail: { pageId: "f", rowCount: 12 } })));

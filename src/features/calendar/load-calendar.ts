@@ -68,6 +68,8 @@ export type CalendarData = {
   // Nie ma ich w loadCalendar: dokładają je strony /kalendarz i /dzis (loadCalendarProjects)
   projects: ProjectOption[];
   blockProjects: Map<string, BlockProject>;
+  // Kategoria, przy której okno bloku pokazuje pole „Projekt”; null = rozpoznajemy ją po nazwie
+  projectCategoryId?: string | null;
 };
 
 export type BlockProject = ProjectOption & { origin: "series" | "project" | "calendar" };
