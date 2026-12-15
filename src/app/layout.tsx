@@ -15,8 +15,8 @@ export const metadata: Metadata = {
   // Po zmianie obrazka podnieś ?v=, bo przeglądarka pamięta ikonkę po adresie.
   icons: {
     icon: [
-      { url: "/icons/karta-jasna.png?v=3", type: "image/png", media: "(prefers-color-scheme: light)" },
-      { url: "/icons/karta-ciemna.png?v=3", type: "image/png", media: "(prefers-color-scheme: dark)" },
+      { url: "/icons/karta-jasna.png?v=4", type: "image/png", media: "(prefers-color-scheme: light)" },
+      { url: "/icons/karta-ciemna.png?v=4", type: "image/png", media: "(prefers-color-scheme: dark)" },
     ],
     apple: "/icons/apple-touch-icon.png?v=3",
   },
