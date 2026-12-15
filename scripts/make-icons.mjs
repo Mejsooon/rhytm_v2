@@ -1,4 +1,4 @@
-// Generuje ikony PWA (PNG) z logo rhytm: siatka 3×3 kwadratów, jak w src/components/brand/rhytm-logo.tsx.
+// Generuje ikony PWA i karty (PNG, ICO) z logo rhytm „Ty w siatce”, jak w src/components/brand/rhytm-logo.tsx.
 // Uruchom: node scripts/make-icons.mjs
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -7,33 +7,32 @@ import sharp from "sharp";
 
 const KATALOG_WYJSCIOWY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/icons");
 
-const CIEMNY = "#171717";
-const AKCENT = "#15803d";
-
-// Te same wartości co w komponencie RhytmLogo (viewBox 0 0 48 48)
-const KWADRATY = [
-  { x: 4, y: 4, opacity: 1 },
-  { x: 18, y: 4, opacity: 0.55 },
-  { x: 32, y: 4, opacity: 0.25 },
-  { x: 4, y: 18, opacity: 0.55 },
-  { x: 18, y: 18, opacity: 0.25 },
-  { x: 32, y: 18, opacity: 1, accent: true },
-  { x: 4, y: 32, opacity: 0.25 },
-  { x: 18, y: 32, opacity: 1 },
-  { x: 32, y: 32, opacity: 0.55 },
+// Te same wartości co w komponencie RhytmLogo (pole 48 × 48)
+const POLA = [
+  [0, 0, "#B7D0BF"],
+  [17.5, 0, "#B7D0BF"],
+  [35, 0, "#F3A06F"],
+  [0, 17.5, "#B7D0BF"],
+  [35, 17.5, "#3F7350"],
+  [0, 35, "#B7D0BF"],
+  [17.5, 35, "#3F7350"],
+  [35, 35, "#86CFA0"],
 ];
+const GLOWA =
+  "M31.956 23.164C32.782 31.022 32.694 31.13 24.836 31.956C16.978 32.782 16.87 32.694 16.044 24.836C15.218 16.978 15.306 16.87 23.164 16.044C31.022 15.218 31.13 15.306 31.956 23.164Z";
+const OCZY =
+  "M23.987 23.878C24.151 25.432 23.516 26.773 22.569 26.873C21.623 26.972 20.723 25.793 20.56 24.238C20.396 22.683 21.031 21.342 21.978 21.242C22.924 21.143 23.824 22.323 23.987 23.878ZM29.25 23.324C29.414 24.879 28.779 26.22 27.833 26.32C26.886 26.419 25.987 25.239 25.823 23.685C25.66 22.13 26.294 20.789 27.241 20.689C28.187 20.59 29.087 21.77 29.25 23.324Z";
 
-// Zwraca SVG o rozmiarze `rozmiar` px: biały tło i logo wycentrowane, zajmujące `udzial` szerokości
+const glowa = (kolor, oczy) => `<path d="${GLOWA}" fill="${kolor}"/><path d="${OCZY}" fill="${oczy}"/>`;
+
+// Zwraca SVG o rozmiarze `rozmiar` px: białe tło i logo wycentrowane, zajmujące `udzial` szerokości
 function svgIkony(rozmiar, udzial) {
   const logo = rozmiar * udzial;
   const przesuniecie = (rozmiar - logo) / 2;
-  const kwadraty = KWADRATY.map(
-    (k) =>
-      `<rect x="${k.x}" y="${k.y}" width="11" height="11" rx="3" fill="${k.accent ? AKCENT : CIEMNY}" opacity="${k.opacity}"/>`,
-  ).join("");
+  const pola = POLA.map(([x, y, kolor]) => `<rect x="${x}" y="${y}" width="13" height="13" rx="3.6" fill="${kolor}"/>`).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${rozmiar}" height="${rozmiar}" viewBox="0 0 ${rozmiar} ${rozmiar}">
   <rect width="${rozmiar}" height="${rozmiar}" fill="#ffffff"/>
-  <svg x="${przesuniecie}" y="${przesuniecie}" width="${logo}" height="${logo}" viewBox="0 0 48 48">${kwadraty}</svg>
+  <svg x="${przesuniecie}" y="${przesuniecie}" width="${logo}" height="${logo}" viewBox="0 0 48 48">${pola}${glowa("#1D3527", "#FAFAF8")}</svg>
 </svg>`;
 }
 
@@ -53,18 +52,21 @@ for (const { nazwa, rozmiar, udzial } of PLIKI) {
   console.log(`Zapisano ${nazwa} (${rozmiar}px)`);
 }
 
-// Ikonka karty przeglądarki: kolorowa siatka na 7/8 pola (1 px luzu przy 16 px), bez tła, jak na stronie rhytm.
-// Ciemny pasek ma własne kolory, bo ciemnozielone pola by na nim zniknęły.
+// Ikonka karty przeglądarki: sama głowa, bo w siatce przy 16 px oczy są nieczytelne; bez tła.
+// Rysunek na siatce 16 × 16: głowa prosto, oczy na środku. Głowa z logo (przechylona, oczy bliżej
+// prawego boku) zostawiała przy 16 px ciemny pasek z prawej i rozmyte krawędzie.
+// Na ciemnym pasku głowa jest jasna, bo ciemnozielona by na nim zniknęła.
 const KARTA = {
-  jasna: ["#B9CFC1", "#B9CFC1", "#F3A06F", "#B9CFC1", "#1D3527", "#3F7350", "#1D3527", "#3F7350", "#86CFA0"],
-  ciemna: ["#5A5A63", "#5A5A63", "#F3A06F", "#5A5A63", "#FAFAF8", "#86CFA0", "#FAFAF8", "#86CFA0", "#BFE6CB"],
+  jasna: ["#1D3527", "#FAFAF8"],
+  ciemna: ["#FAFAF8", "#1D3527"],
 };
 
-function pngKarty(kolory, rozmiar) {
-  const pola = kolory
-    .map((kolor, i) => `<rect x="${(i % 3) * 180}" y="${Math.floor(i / 3) * 180}" width="152" height="152" rx="40" fill="${kolor}"/>`)
-    .join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${rozmiar}" height="${rozmiar}" viewBox="-36.57 -36.57 585.14 585.14">${pola}</svg>`;
+function pngKarty([kolor, oczy], rozmiar) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${rozmiar}" height="${rozmiar}" viewBox="0 0 16 16">
+  <rect x="1" y="1" width="14" height="14" rx="4" fill="${kolor}"/>
+  <rect x="4" y="5" width="3" height="5" rx="1.5" fill="${oczy}"/>
+  <rect x="9" y="5" width="3" height="5" rx="1.5" fill="${oczy}"/>
+</svg>`;
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
