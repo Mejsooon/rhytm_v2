@@ -3,7 +3,7 @@
 // Lokalna kopia listy stron z optymistycznymi zmianami (kolejność, nazwa, ikona, ulubione).
 // Błąd cofa zmianę i pokazuje toast. Nowe dane z serwera (po revalidatePath) zastępują kopię —
 // wzorzec „poprzednie props”, jak w use-today-store.ts (Next 16 Activity nie montuje trasy od nowa).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -15,7 +15,7 @@ import {
 } from "./actions";
 import type { PageSummary } from "./load-pages";
 import { BLAD_ZAPISU } from "./messages";
-
+import { ROW_COUNT_EVENT, type RowCountDetail } from "./rows-label";
 
 export type PagesStore = ReturnType<typeof usePagesStore>;
 
@@ -27,6 +27,15 @@ export function usePagesStore(initial: PageSummary[]) {
     setZrodlo(initial);
     setPages(initial);
   }
+
+  useEffect(() => {
+    const licznik = (e: Event) => {
+      const { pageId, rowCount } = (e as CustomEvent<RowCountDetail>).detail;
+      setPages((l) => l.map((p) => (p.id === pageId ? { ...p, rowCount } : p)));
+    };
+    window.addEventListener(ROW_COUNT_EVENT, licznik);
+    return () => window.removeEventListener(ROW_COUNT_EVENT, licznik);
+  }, []);
 
   // Wspólny szkielet: od razu pokazuje zmianę, a przy błędzie cofa tylko własną zmianę (funkcyjnie),
   // żeby nie nadpisać równoległych zmian innych pozycji

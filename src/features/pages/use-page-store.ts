@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import {
   addColumn,
+  addOption,
   copyRows,
   deleteColumn,
   deletePageRows,
@@ -22,11 +23,10 @@ import {
   saveRowBody,
   saveTableSettings,
   setRowValues,
-  updateField,
   updatePage,
 } from "./actions";
 import type { LoadedPage } from "./load-page";
-import { BLAD_ZAPISU, ZA_DUZO_WIERSZY } from "./messages";
+import { BLAD_ZAPISU, ZA_DUZO_OPCJI, ZA_DUZO_WIERSZY } from "./messages";
 import {
   byPosition,
   childrenLabel,
@@ -51,12 +51,14 @@ import {
   typeLabel,
   type CellValue,
   type ColumnDraft,
+  type FieldOption,
   type ImportPlan,
   type PageField,
   type PageRow,
   type RowBlock,
   type TableSettings,
 } from "./page-model";
+import { ROW_COUNT_EVENT, type RowCountDetail } from "./rows-label";
 
 type Strona = LoadedPage["page"];
 type Stan = { page: Strona; fields: PageField[]; rows: PageRow[]; settings: TableSettings };
@@ -119,7 +121,19 @@ const SWIEZE_MS = 5000;
 
 // Jeden komunikat naraz. Id jest za każdym razem inne, bo sonner gubi komunikat pokazany pod właśnie chowanym.
 let nrToastu = 0;
-let aktywny: { id: string; kolizje: Rodzaj[] } | null = null;
+let aktywny: { id: string; kolizje: Rodzaj[]; ids?: string[] } | null = null;
+// Późniejsza zmiana dotknęła tego, co miałoby się cofnąć. Bez id wierszy po którejś stronie liczy się sam rodzaj.
+function wygas(rodzaj: Rodzaj, ids?: string[]) {
+  if (!aktywny?.kolizje.includes(rodzaj)) return;
+  if (aktywny.ids && ids && !ids.some((id) => aktywny!.ids!.includes(id))) return;
+  toast.dismiss(aktywny.id);
+  aktywny = null;
+}
+
+// Odświeżenie bez sieci Next zamienia na przeładowanie karty, a z nim przepadłby niezapisany tekst: najpierw czekamy na odpowiedź
+async function siec() {
+  while (!(await fetch("/favicon.ico", { method: "HEAD", cache: "no-store" }).catch(() => null))) await new Promise((ok) => setTimeout(ok, 5000));
+}
 
 // Baza oddaje klucze bloku w innej kolejności, niż je wysłaliśmy
 const odcisk = (body: RowBlock[]) => JSON.stringify(body.map((b) => [b.id, b.t, b.v, b.on ?? false, b.path ?? "", b.title ?? ""]));
@@ -187,7 +201,14 @@ function zDanych(data: LoadedPage): Stan {
   return { page: data.page, fields, rows: [...(tabela?.rows ?? [])].sort(byPosition), settings: readSettings(tabela?.content.settings, fields) };
 }
 
-// Sam stan i zapisy, bez Reacta. `odswiez` pobiera stronę z serwera (licznik w pasku, inne ekrany).
+// Odcisk importu bez nadanych id: ten sam plik dodany drugi raz ma ten sam
+function odciskImportu(plan: ImportPlan): string {
+  const nadane = [...plan.rows, ...plan.newFields, ...plan.newFields.flatMap((f) => f.config.options ?? []), ...Object.values(plan.newOptions).flat()];
+  const numery = new Map(nadane.map((x, i) => [x.id, i]));
+  return JSON.stringify(plan).replace(/[0-9a-f-]{36}/g, (id) => (numery.has(id) ? `#${numery.get(id)}` : id));
+}
+
+// Sam stan i zapisy, bez Reacta. `odswiez` pobiera stronę z serwera razem z paskiem i czyści pozostałe ekrany.
 export function createPageStore(data: LoadedPage, odswiez: () => void) {
   const { today } = data;
   const blockId = data.blocks.find((b) => b.type === "table")?.id ?? "";
@@ -202,14 +223,24 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
 
   let kolejka: Promise<unknown> = Promise.resolve();
   let wKolejce = 0;
-  // Zapisano coś, czego nie wiedzą inne ekrany; `pilne` = zmienił się licznik wierszy albo nazwa strony
+  // Zapisano coś, czego nie wiedzą inne ekrany: odświeżą się po wyjściu. `pilne` = od razu (nazwa strony, niezgodność z bazą).
   let brudne = false;
   let pilne = false;
+  // Zmieniła się liczba wierszy: pasek dostaje samą liczbę, bez pobierania całej strony z treściami
+  let nowyLicznik = false;
+  // Ostatni zapis nie dostał odpowiedzi
+  let bezSieci = false;
+  let czekaNaSiec = false;
 
   // Treść jeszcze niewysłana i wersja, z którą przegrała z inną kartą: kolejne zapisy też muszą przegrać, aż do odświeżenia
   const szkice = new Map<string, RowBlock[]>();
   let wysylane: { id: string; blocks: RowBlock[] }[] = [];
   const staraWersja = new Map<string, number>();
+  // Wysłane bez odpowiedzi: mogły się zapisać. Treść idzie jeszcze raz przed następną (baza rozpozna tę samą), a wiersz
+  // i import dodane ponownie dostają te same id. Świeże dane z serwera pokazują, jak było, więc dodania się wtedy zerują.
+  const niepewnaTresc = new Map<string, { blocks: RowBlock[]; wersja: number }>();
+  const niepewneWiersze = new Map<string, string>();
+  let niepewnyImport: { odcisk: string; plan: ImportPlan } | null = null;
   let zegarTresci: ReturnType<typeof setTimeout> | undefined;
   let szkicUstawien: Partial<TableSettings> | null = null;
   let zegarUstawien: ReturnType<typeof setTimeout> | undefined;
@@ -222,8 +253,27 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
     sluchacze.forEach((f) => f());
   }
 
+  function zatwierdz(zmiana: Zmiana) {
+    baza = zmiana(baza);
+    potwierdzone = [...potwierdzone.filter((p) => p.at > Date.now() - SWIEZE_MS), { at: Date.now(), zmiana }];
+    brudne = true;
+  }
+  function odswiezDane() {
+    brudne = pilne = false;
+    if (!bezSieci) odswiez();
+    else if (!czekaNaSiec) {
+      czekaNaSiec = true;
+      void siec().then(() => {
+        czekaNaSiec = false;
+        odswiez();
+      });
+    }
+  }
+
   function wykonaj<W extends Wynik>(o: {
     rodzaj: Rodzaj;
+    // Wiersze, których dotyczy zmiana i jej „Cofnij”; brak = wszystkie
+    ids?: string[];
     zmiana: Zmiana;
     akcja: () => Promise<W>;
     tekst?: string;
@@ -232,17 +282,17 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
     kolizje?: Rodzaj[];
     // Zmiana, która zastępuje `zmiana` po udanym zapisie
     poZapisie?: (wynik: W & { ok: true }) => Zmiana;
-    poBledzie?: (wynik: { message: string; code?: string }) => void;
+    poBledzie?: (wynik: { message: string; code?: string }, niepewne: boolean) => void;
     licznik?: boolean;
+    pilne?: boolean;
   }): Promise<boolean> {
     if (readOnly) return Promise.resolve(false);
     if (szkicUstawien) zapiszUstawienia();
-    if (aktywny && (o.tekst !== undefined || aktywny.kolizje.includes(o.rodzaj))) {
-      toast.dismiss(aktywny.id);
-      aktywny = null;
-    }
-    const komunikat = o.tekst === undefined ? null : { id: `strony-${++nrToastu}`, kolizje: o.kolizje ?? [] };
-    if (komunikat) aktywny = komunikat;
+    const komunikat = o.tekst === undefined ? null : { id: `strony-${++nrToastu}`, kolizje: o.kolizje ?? [], ids: o.ids };
+    if (komunikat) {
+      if (aktywny) toast.dismiss(aktywny.id);
+      aktywny = komunikat;
+    } else wygas(o.rodzaj, o.ids);
 
     zmiany = [...zmiany, o.zmiana];
     przelicz();
@@ -250,15 +300,14 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
     const zapis = kolejka.then(async () => {
       const w = await o.akcja().catch(() => null);
       wKolejce -= 1;
+      bezSieci = w === null;
       const przed = baza;
       zmiany = zmiany.filter((z) => z !== o.zmiana);
       if (w?.ok) {
         const udany = w as W & { ok: true };
-        const zmiana = o.poZapisie?.(udany) ?? o.zmiana;
-        baza = zmiana(baza);
-        potwierdzone = [...potwierdzone.filter((p) => p.at > Date.now() - SWIEZE_MS), { at: Date.now(), zmiana }];
-        brudne = true;
-        pilne ||= o.licznik === true;
+        zatwierdz(o.poZapisie?.(udany) ?? o.zmiana);
+        pilne ||= o.pilne === true;
+        nowyLicznik ||= o.licznik === true;
         // Gdy ruszyła już następna czynność, komunikat pokaże ona
         if (komunikat && aktywny === komunikat) {
           const { cofnij } = o;
@@ -272,14 +321,19 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
       } else {
         const blad = (w ?? { message: BLAD_ZAPISU }) as { message: string; code?: string };
         if (aktywny === komunikat) aktywny = null;
-        o.poBledzie?.(blad);
+        // Bez odpowiedzi serwera albo z ogólnym błędem (serwer mógł nie dostać odpowiedzi bazy) nie wiadomo, czy to się zapisało
+        const niepewne = blad.message === BLAD_ZAPISU;
+        pilne ||= niepewne || blad.code === "stale";
+        o.poBledzie?.(blad, niepewne);
         toast.error(blad.message, { id: "strony-blad" });
       }
       przelicz();
-      if (wKolejce === 0 && pilne) {
-        pilne = brudne = false;
-        odswiez();
+      if (wKolejce === 0 && nowyLicznik) {
+        nowyLicznik = false;
+        const detail: RowCountDetail = { pageId: data.page.id, rowCount: topRows(baza.rows).length };
+        window.dispatchEvent(new CustomEvent(ROW_COUNT_EVENT, { detail }));
       }
+      if (wKolejce === 0 && pilne) odswiezDane();
       return w?.ok === true;
     });
     kolejka = zapis;
@@ -295,9 +349,11 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
   const ustaw =
     (patch: Partial<TableSettings>): Zmiana =>
     (s) => ({ ...s, settings: { ...s.settings, ...patch } });
-  // Filtr, sortowanie, ukryte kolumny i otwarty widok zapisują się razem: dawny zapis (bez all_view) znaczył co innego
+  // Zapisują się tylko zmienione klucze, żeby druga karta nie straciła swoich. Wyjątek: dawny zapis z otwartym widokiem,
+  // bez all_view, znaczył co innego, więc filtr, sortowanie, ukryte kolumny i widok idą wtedy razem.
   function doZapisu(patch: Partial<TableSettings>): Partial<TableSettings> {
-    if (Object.keys(patch).every((k) => k === "column_widths" || k === "layout")) return patch;
+    const zapisane = zrodlo.blocks.find((b) => b.id === blockId)?.content.settings as Partial<TableSettings> | undefined;
+    if (!zapisane?.active_view_id || zapisane.all_view || Object.keys(patch).every((k) => k === "column_widths" || k === "layout")) return patch;
     const { filters, sort, hidden_field_ids, active_view_id, all_view } = { ...stan.settings, ...patch };
     return { ...patch, filters, sort, hidden_field_ids, active_view_id, all_view };
   }
@@ -306,6 +362,7 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
   function komorki(wartosci: Record<string, Record<string, CellValue>>, tekst?: string): Promise<boolean> {
     return wykonaj({
       rodzaj: "cells",
+      ids: Object.keys(wartosci),
       zmiana: wpisz(wartosci),
       akcja: () => setRowValues(blockId, wartosci),
       tekst,
@@ -332,17 +389,31 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
       wysylane = [...wysylane, wysylka];
       let wersja = 0;
       const zTrescia = (wiersz: Partial<PageRow>, gdy: (r: PageRow) => boolean): Zmiana => (s) => ({ ...s, rows: s.rows.map((r) => (r.id === id && gdy(r) ? { ...r, ...wiersz } : r)) });
+      const zapisana = (body: RowBlock[], bodyVersion: number) => zTrescia({ body, bodyVersion }, (r) => r.bodyVersion <= bodyVersion);
       void wykonaj({
         rodzaj: "body",
+        ids: [id],
         zmiana: zTrescia({ body: blocks }, () => true),
-        akcja: () => {
+        akcja: async () => {
+          const niepewna = niepewnaTresc.get(id);
+          if (niepewna) {
+            wersja = niepewna.wersja;
+            const p = await saveRowBody(id, niepewna.blocks, wersja);
+            niepewnaTresc.delete(id);
+            if (p.ok) zatwierdz(zapisana(niepewna.blocks, p.version));
+            else if (p.code) return p;
+          }
           // Wersja dopiero teraz: poprzedni zapis z kolejki mógł ją podnieść
           wersja = staraWersja.get(id) ?? baza.rows.find((r) => r.id === id)?.bodyVersion ?? 0;
-          return saveRowBody(id, blocks, wersja);
+          niepewnaTresc.set(id, { blocks, wersja });
+          const w = await saveRowBody(id, blocks, wersja);
+          // Błąd bez kodu też nie mówi, czy baza zdążyła zapisać
+          if (w.ok || w.code) niepewnaTresc.delete(id);
+          return w;
         },
         poZapisie: (w) => {
           wysylane = wysylane.filter((x) => x !== wysylka);
-          return zTrescia({ body: blocks, bodyVersion: w.version }, (r) => r.bodyVersion <= w.version);
+          return zapisana(blocks, w.version);
         },
         poBledzie: ({ code }) => {
           wysylane = wysylane.filter((x) => x !== wysylka);
@@ -355,7 +426,7 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
   }
 
   const czynnosci: Czynnosci = {
-    setPage: (patch) => wykonaj({ rodzaj: "page", zmiana: (s) => ({ ...s, page: { ...s.page, ...patch } }), akcja: () => updatePage(data.page.id, patch), licznik: true }),
+    setPage: (patch) => wykonaj({ rodzaj: "page", zmiana: (s) => ({ ...s, page: { ...s.page, ...patch } }), akcja: () => updatePage(data.page.id, patch), pilne: true }),
 
     setCell(rowId, fieldId, value) {
       const r = stan.rows.find((x) => x.id === rowId);
@@ -372,20 +443,22 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
       const opcje = pole?.config.options ?? [];
       if (!pole || !nazwa) return Promise.resolve(false);
       if (opcje.length >= MAX_OPTIONS) {
-        toast.error(`Kolumna może mieć najwyżej ${MAX_OPTIONS} opcji.`, { id: "strony-blad" });
+        toast.error(ZA_DUZO_OPCJI, { id: "strony-blad" });
         return Promise.resolve(false);
       }
       const status = pole.type === "status";
-      const nowa = { id: crypto.randomUUID(), label: nazwa, color: optionColor(status ? "status" : "select", opcje.length) };
-      const config = { ...pole.config, options: [...opcje, nowa] };
-      const wartosci = Object.fromEntries(rowIds.map((id) => [id, { [fieldId]: nowa.id }]));
+      const nowa: FieldOption = { id: crypto.randomUUID(), label: nazwa, color: optionColor(status ? "status" : "select", opcje.length) };
+      const zOpcja = (opcja: FieldOption): Zmiana => (s) =>
+        wpisz(Object.fromEntries(rowIds.map((id) => [id, { [fieldId]: opcja.id }])))({
+          ...s,
+          fields: s.fields.map((f) => (f.id === fieldId && !f.config.options?.some((o) => o.id === opcja.id) ? { ...f, config: { ...f.config, options: [...(f.config.options ?? []), opcja] } } : f)),
+        });
       return wykonaj({
         rodzaj: "fields",
-        zmiana: (s) => wpisz(wartosci)({ ...s, fields: s.fields.map((f) => (f.id === fieldId && !f.config.options?.some((o) => o.id === nowa.id) ? { ...f, config: { ...f.config, options: [...(f.config.options ?? []), nowa] } } : f)) }),
-        akcja: async () => {
-          const w = await updateField(fieldId, { config });
-          return w.ok && rowIds.length ? setRowValues(blockId, wartosci) : w;
-        },
+        zmiana: zOpcja(nowa),
+        akcja: () => addOption(fieldId, nowa, rowIds),
+        // Opcja o tej nazwie mogła już powstać w innej karcie: wtedy wiersze mają tamtą
+        poZapisie: (w) => zOpcja(w.option),
         tekst: `Dodano ${status ? "status" : "opcję"} „${nazwa}” do kolumny „${pole.name}”`,
       });
     },
@@ -396,16 +469,21 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
       const message = parentId ? (nazwa ? null : "Wpisz nazwę wiersza.") : rowNameError(nazwa, stan.rows, stan.fields);
       if (message) return { ok: false, message };
       if (!tytul || readOnly) return { ok: false, message: BLAD_ZAPISU };
-      const id = crypto.randomUUID();
+      const klucz = `${parentId ?? ""}|${nazwa.toLowerCase()}`;
+      const id = niepewneWiersze.get(klucz) ?? crypto.randomUUID();
+      niepewneWiersze.delete(klucz);
       const values = { ...newRowValues(stan.fields, today), [tytul.id]: nazwa };
       const position = stan.rows.reduce((m, r) => Math.max(m, r.position), -1) + 1;
       void wykonaj({
         rodzaj: "rows",
         zmiana: wstaw([{ id, parentId, values, position, deletedAt: null, body: [], bodyVersion: 0 }]),
+        ids: parentId ? [id, parentId] : [id],
         akcja: () => insertRow(blockId, { id, parentId, values }),
+        poBledzie: (_, niepewne) => void (niepewne && niepewneWiersze.set(klucz, id)),
         licznik: !parentId,
         ...(!parentId && {
           tekst: `Dodano „${nazwa}”`,
+          kolizje: ["cells", "body", "rows"],
           cofnij: () => void wykonaj({ rodzaj: "rows", zmiana: zabierz([id]), akcja: () => purgePageRows(blockId, [id]), licznik: true }),
         }),
       });
@@ -453,6 +531,8 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
       const nowe = kopie.map((k) => k.kopia);
       return wykonaj({
         rodzaj: "rows",
+        ids: nowe.map((r) => r.id),
+        kolizje: ["cells", "body", "rows"],
         zmiana: wstaw(nowe, true),
         akcja: () => copyRows(blockId, kopie.map(({ z, kopia, title }) => ({ from: z.id, id: kopia.id, parentId: kopia.parentId, position: kopia.position, title }))),
         licznik: true,
@@ -481,7 +561,8 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
           s.fields.some((f) => f.id === pole.id) ? s : { ...s, fields: poKolei([...s.fields, pole]), rows: pierwsza ? s.rows.map((r) => zWartosciami(r, { [pole.id]: pierwsza })) : s.rows },
         akcja: () => addColumn(blockId, pole.id, draft, pole.position),
         tekst: `Dodano kolumnę „${pole.name}” (${typeLabel(pole.type).toLowerCase()})${dopisek}`,
-        kolizje: ["fields"],
+        // Wpisane w nią wartości zniknęłyby razem z kolumną
+        kolizje: ["fields", "cells"],
         cofnij: () => void wykonaj({ rodzaj: "fields", zmiana: bezKolumny(pole.id), akcja: () => deleteColumn(blockId, pole.id) }),
       });
     },
@@ -505,7 +586,7 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
         },
         akcja: () => saveColumn(blockId, id, draft),
         tekst: `Zapisano kolumnę „${draft.name.trim()}”${dopisek}`,
-        kolizje: ["cells", "fields", "settings"],
+        kolizje: ["cells", "fields", "settings", "rows"],
         cofnij: ({ undo }, przed) => void wykonaj({ rodzaj: "fields", zmiana: zKolumna(id, przed), akcja: () => restoreColumn(blockId, undo) }),
       });
     },
@@ -538,10 +619,7 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
     setSettings(patch, undoToast) {
       if (readOnly) return;
       if (undoToast === undefined) {
-        if (aktywny?.kolizje.includes("settings")) {
-          toast.dismiss(aktywny.id);
-          aktywny = null;
-        }
+        wygas("settings");
         szkicUstawien = { ...szkicUstawien, ...patch };
         przelicz();
         clearTimeout(zegarUstawien);
@@ -563,6 +641,7 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
     setBody(rowId, blocks) {
       const wiersz = stan.rows.find((r) => r.id === rowId);
       if (readOnly || !wiersz) return;
+      wygas("body", [rowId]);
       szkice.set(rowId, typeof blocks === "function" ? blocks(wiersz.body) : blocks);
       przelicz();
       clearTimeout(zegarTresci);
@@ -570,8 +649,11 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
     },
     flushBody,
 
-    importRows(plan) {
-      if (plan.error || !plan.rows.length) return Promise.resolve(false);
+    importRows(nowyPlan) {
+      if (nowyPlan.error || !nowyPlan.rows.length) return Promise.resolve(false);
+      const odcisk = odciskImportu(nowyPlan);
+      const plan = niepewnyImport?.odcisk === odcisk ? niepewnyImport.plan : nowyPlan;
+      niepewnyImport = null;
       const wiersze = plan.rows.map((r): PageRow => ({ ...r, deletedAt: null, body: [], bodyVersion: 0 }));
       const ids = wiersze.map((r) => r.id);
       const noweOpcje = Object.fromEntries(Object.entries(plan.newOptions).map(([k, o]) => [k, o.map((x) => x.id)]));
@@ -591,9 +673,12 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
             columns,
             rows: plan.rows.map(({ id, parentId, position, values }) => ({ id, parentId, position, cells: columns.map((c) => values[c] ?? null) })),
           }),
+        poBledzie: (_, niepewne) => void (niepewne && (niepewnyImport = { odcisk, plan })),
         licznik: true,
         tekst: `Dodano ${rowsLabel(wiersze.length)} z pliku`,
-        kolizje: ["fields"],
+        // Nowe kolumny i opcje dotyczą wszystkich wierszy
+        ids: noweKolumny.length || Object.keys(noweOpcje).length ? undefined : ids,
+        kolizje: ["fields", "cells", "body", "rows"],
         cofnij: () =>
           void wykonaj({
             rodzaj: "fields",
@@ -631,11 +716,14 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
     adopt(nowe: LoadedPage) {
       if (nowe === zrodlo) return;
       zrodlo = nowe;
+      niepewneWiersze.clear();
+      niepewnyImport = null;
       const stara = new Map(baza.rows.map((r) => [r.id, r]));
       const swieza = zDanych(nowe);
       // Treść zmieniona w innej karcie pod naszym niezapisanym tekstem: zapis ma zostać odrzucony, a nie ją nadpisać
       for (const r of swieza.rows) {
-        const moje = wysylane.filter((x) => x.id === r.id);
+        const niepewna = niepewnaTresc.get(r.id);
+        const moje = [...wysylane.filter((x) => x.id === r.id), ...(niepewna ? [niepewna] : [])];
         const bylo = stara.get(r.id);
         if (!bylo || (!moje.length && !szkice.has(r.id)) || staraWersja.has(r.id) || r.bodyVersion <= bylo.bodyVersion) continue;
         if (!moje.some((x) => odcisk(x.blocks) === odcisk(r.body))) staraWersja.set(r.id, bylo.bodyVersion);
@@ -644,14 +732,13 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
       baza = potwierdzone.reduce((s, p) => p.zmiana(s), swieza);
       przelicz();
     },
+    unsaved: () => wKolejce > 0 || szkice.size > 0 || szkicUstawien !== null,
     // Wyjście ze strony: ostatnie znaki do zapisu, a potem inne ekrany mają pobrać nowe dane
     leave() {
       flushBody();
       if (!brudne && wKolejce === 0) return;
       void kolejka.then(() => {
-        if (!brudne) return;
-        brudne = pilne = false;
-        odswiez();
+        if (brudne) odswiezDane();
       });
     },
   };
@@ -671,9 +758,17 @@ export function usePageStore(data: LoadedPage): PageStore {
     };
     document.addEventListener("visibilitychange", ukryta);
     window.addEventListener("pagehide", silnik.actions.flushBody);
+    // Zamknięcie karty z czymś niezapisanym: zapis rusza od razu, a przeglądarka pyta, czy na pewno wyjść
+    const zamykana = (e: BeforeUnloadEvent) => {
+      if (!silnik.unsaved()) return;
+      silnik.actions.flushBody();
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", zamykana);
     return () => {
       document.removeEventListener("visibilitychange", ukryta);
       window.removeEventListener("pagehide", silnik.actions.flushBody);
+      window.removeEventListener("beforeunload", zamykana);
       silnik.leave();
     };
   }, [silnik]);

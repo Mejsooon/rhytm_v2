@@ -4,8 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const { akcje, toast, refresh } = vi.hoisted(() => ({
   akcje: Object.fromEntries(
     [
-      "addColumn", "copyRows", "deleteColumn", "deletePageRows", "importRows", "insertRow", "purgePageRows", "reorderFields", "restoreColumn", "restorePageRows",
-      "saveColumn", "saveRowBody", "saveTableSettings", "setRowValues", "updateField", "updatePage",
+      "addColumn", "addOption", "copyRows", "deleteColumn", "deletePageRows", "importRows", "insertRow", "purgePageRows", "reorderFields", "restoreColumn", "restorePageRows",
+      "saveColumn", "saveRowBody", "saveTableSettings", "setRowValues", "updatePage",
     ].map((n) => [n, vi.fn()]),
   ) as Record<string, ReturnType<typeof vi.fn>>,
   toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }),
@@ -19,14 +19,19 @@ import { draftOf, emptyDraft, importPlan, visibleTree, type RowBlock } from "./p
 import { suggestMapping } from "./csv";
 import { filmy, zakupy } from "./test-data";
 import { usePageStore } from "./use-page-store";
+import { ROW_COUNT_EVENT } from "./rows-label";
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers();
+  vi.stubGlobal("fetch", vi.fn(async () => new Response()));
   for (const a of Object.values(akcje)) a.mockResolvedValue({ ok: true });
   akcje.saveRowBody.mockImplementation(async (_id, _b, wersja: number) => ({ ok: true, version: wersja + 1 }));
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const start = (dane = zakupy()) => renderHook(({ d }) => usePageStore(d), { initialProps: { d: dane } });
 type Ekran = ReturnType<typeof start>;
@@ -111,7 +116,6 @@ it("nowy wiersz ma od razu id, więc podwiersz, komórka i treść idą zaraz po
     [false, id, { name: "Mały", st: "st-kupione" }],
   ]);
   expect(akcje.saveRowBody).toHaveBeenCalledWith(id, tresc("opis"), 0);
-  expect(refresh).toHaveBeenCalled();
   expect(e.result.current.addRow("dywan")).toEqual({ ok: false, message: "Taki wiersz już jest." });
   expect(e.result.current.rows.at(-1)!.parentId).toBe(id);
 });
@@ -228,7 +232,9 @@ it("ustawienia zapisują się raz po serii zmian; z toastem od razu i z cofnięc
   act(() => e.result.current.setWidth("desc", 9999));
   await spokoj();
   expect(akcje.saveTableSettings).toHaveBeenCalledTimes(1);
-  expect(akcje.saveTableSettings.mock.calls[0][1]).toMatchObject({ filters: [{ value: "200" }], column_widths: { name: 274, desc: 640 }, all_view: null });
+  expect(akcje.saveTableSettings.mock.calls[0][1]).toMatchObject({ filters: [{ value: "200" }], column_widths: { name: 274, desc: 640 } });
+  // Druga karta nie traci kluczy, których ta nie ruszała
+  expect(Object.keys(akcje.saveTableSettings.mock.calls[0][1]).sort()).toEqual(["column_widths", "filters"]);
   await act(async () => e.result.current.setSettings({ hidden_field_ids: ["desc"] }, "Ukryto kolumnę „Opis”, dane zostają"));
   expect(e.result.current.settings.hidden_field_ids).toEqual(["desc"]);
   await cofnij();
@@ -256,4 +262,219 @@ it("„+1 odcinek” z cofnięciem", async () => {
   expect(toast.mock.calls[0][0]).toBe("The Last of Us · sezon 2, odcinek 5");
   await cofnij();
   expect(wiersz(e, "r0")!.values.odc).toBe(4);
+});
+
+// ---------- Zerwane odpowiedzi i dwie karty ----------
+
+// Baza jak save_row_body; `zerwij` = zapis doszedł, a odpowiedź nie
+function bazaTresci() {
+  const db = { body: "[]", wersja: 0, zerwij: 0 };
+  akcje.saveRowBody.mockImplementation(async (_id, b: RowBlock[], wersja: number) => {
+    const s = JSON.stringify(b);
+    if (s !== db.body) {
+      if (wersja !== db.wersja) return { ok: false, message: "Ta treść zmieniła się w innej karcie.", code: "conflict" };
+      db.body = s;
+      db.wersja += 1;
+    }
+    if (db.zerwij-- > 0) throw new Error("fetch failed");
+    return { ok: true, version: db.wersja };
+  });
+  return db;
+}
+
+it("zerwana odpowiedź zapisu treści nie robi konfliktu i nie blokuje następnych", async () => {
+  const db = bazaTresci();
+  db.zerwij = 2;
+  const e = start();
+  for (const t of ["Ala", "Ala ma", "Ala ma kota", "Ala ma kota i psa"]) {
+    act(() => e.result.current.setBody("a1", tresc(t)));
+    await spokoj();
+  }
+  expect(JSON.parse(db.body)).toEqual(tresc("Ala ma kota i psa"));
+  expect(wiersz(e, "a1")!.body).toEqual(tresc("Ala ma kota i psa"));
+  expect(toast.error).toHaveBeenCalledTimes(2);
+});
+
+it("zerwana odpowiedź, a potem druga karta: prawdziwy konflikt dalej nie nadpisuje, także po świeżych danych", async () => {
+  for (const odswiezone of [false, true]) {
+    const db = bazaTresci();
+    db.zerwij = 1;
+    const e = start();
+    act(() => e.result.current.setBody("a1", tresc("Ala")));
+    await spokoj();
+    Object.assign(db, { body: JSON.stringify(tresc("cudze")), wersja: 2 });
+    if (odswiezone) {
+      const swieze = zakupy();
+      Object.assign(swieze.blocks[0].rows.find((r) => r.id === "a1")!, { bodyVersion: 2, body: tresc("cudze") });
+      e.rerender({ d: swieze });
+    }
+    for (const t of ["Ala ma", "Ala ma kota"]) {
+      act(() => e.result.current.setBody("a1", tresc(t)));
+      await spokoj();
+    }
+    expect(JSON.parse(db.body)).toEqual(tresc("cudze"));
+    expect(wiersz(e, "a1")!.body).toEqual(tresc("Ala ma kota"));
+    e.unmount();
+  }
+});
+
+it("świeże dane z naszym zapisem bez odpowiedzi to nie konflikt", async () => {
+  const db = bazaTresci();
+  db.zerwij = 1;
+  const e = start();
+  act(() => e.result.current.setBody("a1", tresc("Ala")));
+  await spokoj();
+  const swieze = zakupy();
+  Object.assign(swieze.blocks[0].rows.find((r) => r.id === "a1")!, { bodyVersion: 1, body: tresc("Ala") });
+  e.rerender({ d: swieze });
+  act(() => e.result.current.setBody("a1", tresc("Ala ma")));
+  await spokoj();
+  expect(JSON.parse(db.body)).toEqual(tresc("Ala ma"));
+});
+
+it("błąd bez odpowiedzi pobiera dane od nowa, ale dopiero gdy wróci sieć; ponowiony wiersz ma to samo id", async () => {
+  const siec = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(new Response());
+  vi.stubGlobal("fetch", siec);
+  akcje.insertRow.mockRejectedValueOnce(new Error("fetch failed"));
+  const e = start();
+  await act(async () => void e.result.current.addRow("Lampa"));
+  expect(e.result.current.rows.some((r) => r.values.name === "Lampa")).toBe(false);
+  expect(refresh).not.toHaveBeenCalled();
+  await act(async () => void e.result.current.addRow("lampa"));
+  const ids = akcje.insertRow.mock.calls.map((c) => c[1].id);
+  expect(ids[1]).toBe(ids[0]);
+  await act(async () => void (await vi.advanceTimersByTimeAsync(5000)));
+  expect(refresh).toHaveBeenCalledTimes(1);
+  // Po świeżych danych to już nowy wiersz
+  akcje.insertRow.mockRejectedValueOnce(new Error("fetch failed"));
+  await act(async () => void e.result.current.addRow("Stolik"));
+  e.rerender({ d: zakupy() });
+  await act(async () => void e.result.current.addRow("Stolik"));
+  expect(akcje.insertRow.mock.calls[3][1].id).not.toBe(akcje.insertRow.mock.calls[2][1].id);
+});
+
+const CSV = { header: ["Rzecz", "Status", "Uwagi"], rows: [["Lampa", "Nowy", "x"]] };
+const plan = (e: Ekran, csv = CSV) => importPlan(csv, suggestMapping(csv.header, e.result.current.fields), e.result.current.fields, e.result.current.rows, false);
+
+it("import powtórzony po zerwanej odpowiedzi idzie z tymi samymi id, a inny plik z nowymi", async () => {
+  akcje.importRows.mockRejectedValueOnce(new Error("fetch failed")).mockRejectedValueOnce(new Error("fetch failed"));
+  const e = start();
+  await act(async () => void e.result.current.importRows(plan(e)));
+  await act(async () => void e.result.current.importRows(plan(e)));
+  expect(akcje.importRows.mock.calls[1][1]).toEqual(akcje.importRows.mock.calls[0][1]);
+  await act(async () => void e.result.current.importRows(plan(e, { ...CSV, rows: [["Sofa", "Nowy", "x"]] })));
+  expect(akcje.importRows.mock.calls[2][1].rows[0].id).not.toBe(akcje.importRows.mock.calls[0][1].rows[0].id);
+});
+
+it("nieaktualny ekran (kod stale) pobiera dane i zdejmuje zmianę", async () => {
+  akcje.setRowValues.mockResolvedValue({ ok: false, message: "Tego wiersza już nie ma.", code: "stale" });
+  const e = start();
+  await act(async () => void e.result.current.setCells(["c", "d"], "desc", "x", "Opis · 2 wiersze"));
+  expect([wiersz(e, "c")!.values.desc, refresh.mock.calls.length]).toEqual(["Używany, z jednym obiektywem", 1]);
+  expect(toast).not.toHaveBeenCalled();
+});
+
+it("„Cofnij” dodania wiersza i kopii znika po zmianie w nich, a po zmianie gdzie indziej zostaje", async () => {
+  const e = start();
+  const zmiany: ((id: string) => unknown)[] = [
+    (id) => e.result.current.setCell(id, "price", 5),
+    (id) => e.result.current.setBody(id, tresc("długa notatka")),
+    (id) => e.result.current.addRow("pod", id),
+  ];
+  for (const [i, zmien] of zmiany.entries()) {
+    let id = "";
+    await act(async () => {
+      const w = e.result.current.addRow(`Nowy ${i}`);
+      if (w.ok) id = w.id;
+    });
+    await act(async () => void zmien(id));
+    await cofnij();
+  }
+  await act(async () => void e.result.current.duplicate(["c"]));
+  const kopia = e.result.current.rows.find((r) => r.values.name === "Aparat (kopia)")!.id;
+  await act(async () => void e.result.current.setCell(kopia, "price", 1));
+  await cofnij();
+  expect(akcje.purgePageRows).not.toHaveBeenCalled();
+
+  await act(async () => void e.result.current.addRow("Ostatni"));
+  await act(async () => void e.result.current.setCell("c", "price", 77));
+  await cofnij();
+  expect(akcje.purgePageRows).toHaveBeenCalledTimes(1);
+});
+
+it("„Cofnij” importu z nową kolumną, nowej kolumny i zmiany typu znika po późniejszych zmianach", async () => {
+  const e = start();
+  await act(async () => void e.result.current.importRows(plan(e)));
+  await act(async () => void e.result.current.setCell("c", e.result.current.fields.at(-1)!.id, "moje"));
+  await cofnij();
+  expect(akcje.purgePageRows).not.toHaveBeenCalled();
+
+  await act(async () => void e.result.current.addField({ ...emptyDraft(), name: "Sklep" }));
+  await act(async () => void e.result.current.setCell("c", e.result.current.fields.at(-1)!.id, "moje"));
+  await cofnij();
+  expect(akcje.deleteColumn).not.toHaveBeenCalled();
+
+  akcje.saveColumn.mockResolvedValue({ ok: true, undo: { field: {}, values: {}, settings: null } });
+  const cena = e.result.current.fields.find((f) => f.id === "price")!;
+  await act(async () => void e.result.current.saveField("price", { ...draftOf(cena), type: "status", options: [{ id: "o1", label: "A", color: "#000" }] }));
+  await act(async () => void e.result.current.addRow("pod", "a"));
+  await cofnij();
+  expect(akcje.restoreColumn).not.toHaveBeenCalled();
+});
+
+it("nowa opcja z komórki: ekran bierze tę, którą wybrała baza, a po błędzie nie zostaje nic", async () => {
+  akcje.addOption.mockImplementation(async (_f, o) => ({ ok: true, option: { ...o, id: "z-drugiej-karty" } }));
+  const e = start();
+  await act(async () => void e.result.current.createOption("st", " Pilne ", ["c"]));
+  expect(akcje.addOption).toHaveBeenCalledWith("st", expect.objectContaining({ label: "Pilne" }), ["c"]);
+  const opcje = () => e.result.current.fields.find((f) => f.id === "st")!.config.options!.map((o) => o.id);
+  expect([wiersz(e, "c")!.values.st, opcje().at(-1)]).toEqual(["z-drugiej-karty", "z-drugiej-karty"]);
+  const przed = [opcje(), wiersz(e, "d")!.values.st];
+  akcje.addOption.mockResolvedValue({ ok: false, message: "Tego wiersza już nie ma.", code: "stale" });
+  await act(async () => void e.result.current.createOption("st", "Inna", ["d"]));
+  expect([opcje(), wiersz(e, "d")!.values.st]).toEqual(przed);
+});
+
+it("nowy i usunięty wiersz zmieniają licznik w pasku bez odświeżania strony; inne ekrany odświeżają się po wyjściu", async () => {
+  const liczby: unknown[] = [];
+  const sluchaj = (z: Event) => void liczby.push((z as CustomEvent).detail);
+  window.addEventListener(ROW_COUNT_EVENT, sluchaj);
+  const e = start();
+  const { id } = e.result.current.page;
+  const bylo = e.result.current.rows.filter((r) => !r.parentId).length;
+  await act(async () => void e.result.current.addRow("Dywan"));
+  await act(async () => void e.result.current.deleteRows(["a"]));
+  expect(liczby).toEqual([{ pageId: id, rowCount: bylo + 1 }, { pageId: id, rowCount: bylo }]);
+  expect(refresh).not.toHaveBeenCalled();
+  await act(async () => e.unmount());
+  expect(refresh).toHaveBeenCalledTimes(1);
+  window.removeEventListener(ROW_COUNT_EVENT, sluchaj);
+});
+
+it("zamknięcie karty pyta tylko wtedy, gdy coś czeka na zapis", async () => {
+  const zamknij = () => {
+    const z = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(z);
+    return z.defaultPrevented;
+  };
+  const e = start();
+  expect(zamknij()).toBe(false);
+  act(() => e.result.current.setBody("a1", tresc("x")));
+  expect(zamknij()).toBe(true);
+  await spokoj();
+  expect(akcje.saveRowBody).toHaveBeenCalledTimes(1);
+  expect(zamknij()).toBe(false);
+  act(() => e.result.current.setSettings({ filters: [] }));
+  expect(zamknij()).toBe(true);
+  await spokoj();
+});
+
+it("dawny zapis z otwartym widokiem przechodzi na nowy kształt w całości", async () => {
+  const dane = zakupy();
+  const widok = { id: "v1", name: "Drogie", filters: [], sort: [], group_by: null, layout: "table", hidden_field_ids: [] };
+  dane.blocks[0].content = { settings: { views: [widok], active_view_id: "v1", sort: [{ field_id: "price", dir: "asc" }], filters: [] } };
+  const e = start(dane);
+  act(() => e.result.current.setSettings({ sort: [{ field_id: "desc", dir: "desc" }] }));
+  await spokoj();
+  expect(akcje.saveTableSettings.mock.calls[0][1]).toMatchObject({ active_view_id: "v1", sort: [{ field_id: "desc", dir: "desc" }], all_view: { sort: [{ field_id: "price", dir: "asc" }] } });
 });

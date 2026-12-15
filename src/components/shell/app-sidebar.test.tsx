@@ -179,6 +179,12 @@ describe("AppSidebar", () => {
     expect(okno).toHaveBeenCalledTimes(2);
   });
 
+  it("licznik strony zmienia się po dodaniu wiersza na otwartej stronie, bez danych z serwera", () => {
+    render(<AppSidebar user={uzytkownik} pages={[strona("f", "Filmy", 0, { rowCount: 11 })]} />);
+    act(() => void window.dispatchEvent(new CustomEvent("rhytm:liczba-wierszy", { detail: { pageId: "f", rowCount: 12 } })));
+    expect(screen.getByRole("link", { name: "Filmy 12" })).toBeInTheDocument();
+  });
+
   it("liczniki przy modułach i stronach; brak licznika, gdy go nie podano", () => {
     render(<AppSidebar user={uzytkownik} pages={[strona("f", "Filmy", 0, { rowCount: 11 }), strona("p", "Pusta", 1)]} counts={{ kalendarz: 4, nawyki: "3/5", hasla: 10, nauka: 5, projekty: 8, podroze: 2, odzywianie: 6 }} />);
     expect(screen.getByRole("link", { name: "Kalendarz 4" })).toBeInTheDocument();
