@@ -4,7 +4,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayIso } from "@/components/controls/calendar-math";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince } from "@/features/habits/model";
-import { NOT_MOVED } from "@/features/pages/catalog";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import type { LimitKind } from "./limits";
@@ -29,7 +28,7 @@ export async function loadUsage(
       .eq("user_id", userId)
       .is("deleted_at", null)
       .eq("is_system", false)
-      .or(NOT_MOVED),
+      .or("template_key.is.null,template_key.not.in.(books,projects,websites)"),
     supabase.from("habits").select("*").eq("user_id", userId),
     supabase.from("habit_schedules").select("*").eq("user_id", userId).order("valid_from", { ascending: true }),
     supabase.from("workout_templates").select("id", { count: "exact", head: true }).eq("user_id", userId),

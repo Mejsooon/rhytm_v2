@@ -13,7 +13,7 @@ describe("PlanView", () => {
 
   it("Free: wykorzystanie, okres rozliczenia i komunikat po kliknięciu", () => {
     render(<PlanView plan="free" usage={usage} />);
-    expect(screen.getByText("3 / 5")).toBeTruthy();
+    expect(screen.getByText("3 / 3")).toBeTruthy();
     const grupa = screen.getByRole("group", { name: "Okres rozliczenia" });
     const mies = within(grupa).getByRole("button", { name: "Miesięcznie" });
     expect(mies.getAttribute("aria-pressed")).toBe("true");
