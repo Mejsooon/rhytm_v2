@@ -91,7 +91,7 @@ export function CalendarHeader({
 
   // Chip warstwy (.lay z makiety): kropka, nazwa i Switch; klik w cały chip przełącza
   const warstwa = (nazwa: string, kolor: string, wlaczona: boolean, przelacz: () => void, opis?: string) => (
-    <label title={opis} className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border border-input bg-white pr-1.5 pl-2.5 text-[13px] font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+    <label title={opis} className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border border-input bg-white pr-1.5 pl-2.5 text-[13px] font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,.05)] max-[1500px]:gap-1.5 max-[1500px]:pl-2">
       <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: kolor }} />
       {nazwa}
       {/* .sw z makiety: 28 × 16, gałka 12 px */}
@@ -127,9 +127,10 @@ export function CalendarHeader({
           </>
         }
       />
-      {/* Wiersz narzędzi (.tb): tytuł z plakietką tygodnia, ‹ Dziś ›, warstwy i zakładki widoków */}
-      <header className="flex flex-none flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5">
-        <div className="flex flex-wrap items-center gap-3">
+      {/* Wiersz narzędzi (.tb): tytuł z plakietką tygodnia, ‹ Dziś ›, warstwy i zakładki widoków.
+          Do 1500 px odstępy są mniejsze, żeby najdłuższy miesiąc i trzy warstwy zmieściły się w jednym wierszu */}
+      <header className="flex flex-none flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5 max-[1500px]:gap-x-2">
+        <div className="flex flex-wrap items-center gap-3 max-[1500px]:gap-x-2.5">
           <h2 className="m-0 text-[30px] leading-9 font-semibold tracking-[-0.035em] whitespace-nowrap">
             {`${miesiacWielka} ${rok}`}
           </h2>
@@ -153,7 +154,7 @@ export function CalendarHeader({
             </UiButton>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-[1500px]:gap-x-1.5">
           {warstwa("Treningi", "#c2410c", showSport, onToggleSport)}
           {warstwa("Odnowienia", "#71717a", showRenewals, onToggleRenewals)}
           {warstwa("Strony", "#2643a8", showPages, onTogglePages, "Daty z kolumn, które mają włączone „Pokaż w Kalendarzu”")}
@@ -168,7 +169,7 @@ export function CalendarHeader({
                   key={z.value}
                   value={z.value}
                   asChild
-                  className="h-full rounded-none border-0 border-l border-input px-3 text-[#52525b] no-underline first:border-l-0 data-[state=active]:bg-black/[.06] data-[state=active]:text-foreground data-[state=active]:shadow-none"
+                  className="h-full rounded-none border-0 border-l border-input px-3 text-[#52525b] max-[1500px]:px-2.5 no-underline first:border-l-0 data-[state=active]:bg-black/[.06] data-[state=active]:text-foreground data-[state=active]:shadow-none"
                 >
                   {/* Bez paneli zakładek: aria-controls wskazywałby nieistniejący element */}
                   <Link
