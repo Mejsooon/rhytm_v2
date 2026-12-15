@@ -76,7 +76,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, refresh }
 
 import { CalendarView } from "./calendar-view";
 import type { Habit } from "@/features/habits/model";
-import type { CalendarData, RenewalsData, TermItem } from "./load-calendar";
+import type { CalendarData, PageDate, RenewalsData, TermItem } from "./load-calendar";
 import { planZSzablonu, trening } from "./fixtures";
 import { lizbona } from "@/features/travel/test-data";
 
@@ -1742,6 +1742,50 @@ describe("CalendarView: terminy kursów", () => {
   it("odhaczony termin jest nadal widoczny", () => {
     render(<CalendarView view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={dane()} terms={[termin("t1", "Test modułu 7", { done: true })]} />);
     expect(screen.getByRole("button", { name: "Test modułu 7" })).toBeInTheDocument();
+  });
+});
+
+describe("CalendarView: daty ze Stron", () => {
+  const data = (id: string, title: string): PageDate => ({
+    key: `page:f1:${id}`, rowId: id, pageId: "p1", pageTitle: "Zakupy", fieldId: "f1", fieldName: "Termin", title, date: "2026-11-20",
+  });
+  const wyrenderuj = (props: Partial<Parameters<typeof CalendarView>[0]> = {}) =>
+    render(
+      <CalendarView view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={dane()} pageDates={[data("r1", "Krzesło")]} {...props} />,
+    );
+
+  it("„Ukryj daty ze Stron” chowa warstwę i zapisuje ją na koncie, a „Cofnij” przywraca", async () => {
+    saveCalendarSettings.mockResolvedValue({ ok: true });
+    wyrenderuj();
+    await userEvent.click(within(screen.getByTestId("caly-dzien-2026-11-20")).getByRole("button", { name: "Krzesło" }));
+    const dymek = within(await screen.findByRole("dialog", { name: "Data ze Stron Krzesło" }));
+    expect(dymek.getByRole("link", { name: "Otwórz w Stronach" })).toHaveAttribute("href", "/strony/p1?wiersz=r1");
+    await userEvent.click(dymek.getByRole("button", { name: "Ukryj daty ze Stron" }));
+    expect(saveCalendarSettings).toHaveBeenLastCalledWith({ showPages: false });
+    expect(screen.queryByRole("button", { name: "Krzesło" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Data ze Stron Krzesło" })).toBeNull();
+    expect(warstwa("Strony")).toHaveAttribute("aria-checked", "false");
+    expect(toastShow).toHaveBeenCalledWith("Ukryto warstwę „Strony”", expect.anything());
+    await act(async () => toastShow.mock.calls[0][1].action.onClick());
+    expect(saveCalendarSettings).toHaveBeenLastCalledWith({ showPages: true });
+    expect(screen.getByRole("button", { name: "Krzesło" })).toBeInTheDocument();
+  });
+
+  it("agenda: wiersz „cały dzień” otwiera ten sam dymek", async () => {
+    wyrenderuj({ agenda: true });
+    const wiersz = within(screen.getByTestId("agenda-2026-11-20")).getByRole("button", { name: /Krzesło/ });
+    expect(wiersz).toHaveTextContent("cały dzień");
+    await userEvent.click(wiersz);
+    expect(await screen.findByRole("dialog", { name: "Data ze Stron Krzesło" })).toHaveTextContent("KolumnaTermin");
+  });
+
+  it("miesiąc: nadmiar dat jednego dnia trafia do „+N więcej” razem z blokami", () => {
+    const d = dane();
+    d.blocks = ["a", "b", "c"].map((id, i) => ({ ...blok(id, `Blok ${id}`, "c1"), start_local: `2026-11-20T0${8 + i}:00:00` }));
+    wyrenderuj({ view: "miesiac", data: d, pageDates: ["r1", "r2", "r3", "r4"].map((id) => data(id, `Wiersz ${id}`)) });
+    const komorka = within(screen.getByTestId("komorka-2026-11-20"));
+    expect(komorka.getAllByRole("button", { name: /^Wiersz/ })).toHaveLength(2);
+    expect(komorka.getByText("+3 więcej")).toBeInTheDocument();
   });
 });
 

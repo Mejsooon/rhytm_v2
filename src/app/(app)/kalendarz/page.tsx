@@ -8,6 +8,7 @@ import { CalendarView } from "@/features/calendar/calendar-view";
 import {
   loadCalendar,
   loadCalendarProfile,
+  loadPageDates,
   loadRenewals,
   loadTerms,
   minutesNow,
@@ -69,10 +70,11 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
   const kategoria = projekt ? await supabase.rpc("project_category") : null;
   if (kategoria?.error) console.error("Kalendarz: kategoria projektów", kategoria.error);
   // Odnowienia subskrypcji, nawyki z bloków i projekty dokłada tylko ta strona; równolegle z kalendarzem
-  const [dane, odnowienia, terminy, nawyki, projekty, wyjazdy, zapamietana] = await Promise.all([
+  const [dane, odnowienia, terminy, daty, nawyki, projekty, wyjazdy, zapamietana] = await Promise.all([
     loadCalendar(supabase, user.id, zakres, profil, undefined, { zeStatusami: true }),
     loadRenewals(supabase, user.id, zakres),
     loadTerms(supabase, user.id, zakres),
+    loadPageDates(supabase, user.id, zakres),
     loadBlockHabits(supabase, user.id, zakres),
     wczytaneProjekty,
     // Błąd odczytu wyjazdów nie psuje Kalendarza: bez wpisów i log
@@ -128,6 +130,7 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
       data={{ ...dane, ...projekty, habits: nawyki, trips: wyjazdy }}
       renewals={odnowienia}
       terms={terminy}
+      pageDates={daty}
       newBlock={nowyBlok}
       settings={ustawienia}
       agenda={agenda}
