@@ -6,8 +6,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 const { akcje, toast, uploadRowImage } = vi.hoisted(() => ({
   akcje: Object.fromEntries(
     [
-      "addColumn", "copyRows", "deleteColumn", "deletePageRows", "fetchLinkTitles", "importRows", "insertRow", "purgePageRows", "reorderFields", "restoreColumn",
-      "restorePageRows", "saveColumn", "saveRowBody", "saveTableSettings", "setRowValues", "signImages", "updateField", "updatePage",
+      "addColumn", "addOption", "copyRows", "deleteColumn", "deletePageRows", "fetchLinkTitles", "importRows", "insertRow", "purgePageRows", "reorderFields", "restoreColumn",
+      "restorePageRows", "saveColumn", "saveRowBody", "saveTableSettings", "setRowValues", "signImages", "updatePage",
     ].map((n) => [n, vi.fn()]),
   ) as Record<string, ReturnType<typeof vi.fn>>,
   toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }),
@@ -141,7 +141,7 @@ it("wklejone zdjęcie wgrywa się dalej po zmianie wiersza i trafia do swojego b
 
 it("tekst skopiowany razem z obrazem wkleja się jako tekst", () => {
   otworz("a2", [{ id: "x", t: "text", v: "" }]);
-  const e = createEvent.paste(pole("Tekst 1"), { clipboardData: { files: [zdjecie()], types: ["text/plain", "Files"] } });
+  const e = createEvent.paste(pole("Tekst 1"), { clipboardData: { files: [zdjecie()], types: ["text/plain", "Files"], getData: () => "tekst" } });
   fireEvent(pole("Tekst 1"), e);
   expect(e.defaultPrevented).toBe(false);
   expect(uploadRowImage).not.toHaveBeenCalled();
@@ -253,4 +253,51 @@ it("Filmy i seriale nie mają podwierszy", () => {
   const dane = filmy();
   otworz(dane.blocks[0].rows[0].id, undefined, dane);
   expect(screen.queryByRole("textbox", { name: "Nowy podwiersz" })).not.toBeInTheDocument();
+});
+
+const wklej = (nazwa: string, tekst: string) => fireEvent.paste(pole(nazwa), { clipboardData: { files: [], types: ["text/plain"], getData: () => tekst } });
+
+it("długi wklejony tekst dzieli się na bloki na granicy akapitu albo spacji i zapisuje się w całości", async () => {
+  otworz("a2", [{ id: "x", t: "h", v: "Plan: " }, { id: "y", t: "text", v: "koniec" }]);
+  const akapit = "słowo ".repeat(700).trim();
+  wklej("Nagłówek 1", `${akapit}\r\n\r\n${akapit}\r\n${akapit}`);
+  await waitFor(() => expect(pole("Tekst 3")).toHaveFocus());
+  expect([pole("Nagłówek 1"), pole("Tekst 2"), pole("Tekst 3"), pole("Tekst 4")].map((p) => (p as HTMLTextAreaElement).value.length)).toEqual([akapit.length, akapit.length, akapit.length + 6, 6]);
+  await waitFor(() => expect(zapisana()[1]).toHaveLength(4), { timeout: 2000 });
+  expect(zapisana()[1].every((b) => b.v.length <= 5000)).toBe(true);
+});
+
+it("wklejony tekst ponad limit bloków: wchodzi to, co się mieści, i mówi o reszcie", async () => {
+  otworz("a2", [...Array.from({ length: 198 }, (_, i): RowBlock => ({ id: `b${i}`, t: "text", v: "" }))]);
+  wklej("Tekst 198", Array.from({ length: 5 }, () => "x".repeat(4900)).join("\n"));
+  expect(toast.error.mock.calls.at(-1)![0]).toContain("200 bloków");
+  await waitFor(() => expect(zapisana()[1]).toHaveLength(200), { timeout: 4000 });
+});
+
+it("pełna treść: kolejne znaki nie wchodzą i nie blokują zapisu, a skracać można", async () => {
+  const { user } = otworz("a2", [{ id: "a", t: "text", v: "krótki" }, ...Array.from({ length: 57 }, (_, i): RowBlock => ({ id: `b${i}`, t: "text", v: "x".repeat(5000) }))]);
+  wklej("Tekst 1", "y".repeat(6000));
+  expect(toast.error.mock.calls.at(-1)![0]).toContain("290 tys. znaków");
+  expect(pole("Tekst 1")).toHaveValue("krótki");
+  fireEvent.change(pole("Tekst 1"), { target: { value: "z".repeat(4500) } });
+  expect(pole("Tekst 1")).toHaveValue("krótki");
+  await user.type(pole("Tekst 1"), "{Backspace}");
+  expect(pole("Tekst 1")).toHaveValue("krótk");
+});
+
+it("pisanie w pełnym bloku mówi, że ma 5000 znaków", async () => {
+  const { user } = otworz("a2", [{ id: "a", t: "text", v: "x".repeat(5000) }]);
+  await user.type(pole("Tekst 1"), "y");
+  expect((pole("Tekst 1") as HTMLTextAreaElement).value).toHaveLength(5000);
+  expect(toast.error.mock.calls.at(-1)![0]).toContain("5000 znaków");
+});
+
+it("cofnięcie usunięcia bloku przy 200 blokach nie przekracza limitu", async () => {
+  const { user } = otworz("a2", Array.from({ length: 200 }, (_, i): RowBlock => ({ id: `b${i}`, t: "text", v: "" })));
+  await user.click(screen.getByRole("button", { name: "Usuń blok 1" }));
+  const cofnij = toast.mock.calls.at(-1)![1].action.onClick;
+  fireEvent.click(screen.getByRole("button", { name: "+ Tekst" }));
+  act(() => cofnij());
+  expect(screen.queryByRole("textbox", { name: "Tekst 201" })).not.toBeInTheDocument();
+  expect(toast.error.mock.calls.at(-1)![0]).toContain("200 bloków");
 });

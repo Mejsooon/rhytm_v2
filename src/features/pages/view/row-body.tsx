@@ -2,7 +2,7 @@
 
 // Treść wiersza (CMPageRow: .bk*): tekst, nagłówek, zadanie, zdjęcie i link. Blok dodasz przyciskami na dole, „+” przy bloku
 // albo „/” w pustym tekście; Enter dodaje następny, Backspace w pustym usuwa.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent } from "react";
 import { ExternalLink, Image as ImageIcon, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { fetchLinkTitles, signImages } from "../actions";
-import { isLink, linkDomain, linkHref, type PageRow, type RowBlock } from "../page-model";
+import { bodyBytes, isLink, linkDomain, linkHref, MAX_BLOCKS, MAX_BLOCK_TEXT, MAX_BODY_BYTES, splitText, type PageRow, type RowBlock } from "../page-model";
 import { IMAGE_ACCEPT, rowImageError, uploadRowImage } from "../row-images";
 import type { PageStore } from "../use-page-store";
 import { Favicon } from "./parts";
@@ -30,8 +30,18 @@ const RODZAJE: { t: RowBlock["t"]; nazwa: string }[] = [
 ];
 const PODPOWIEDZ: Partial<Record<RowBlock["t"], string>> = { text: "Pisz albo wciśnij „/”", h: "Nagłówek", todo: "Co jest do zrobienia" };
 
-const MAX_BLOKOW = 200;
-const zaDuzo = () => void toast.error(`Wiersz może mieć najwyżej ${MAX_BLOKOW} bloków.`, { id: "strony-blok" });
+const zaDuzo = () => void toast.error(`Wiersz mieści najwyżej ${MAX_BLOCKS} bloków i około ${MAX_BODY_BYTES / 1000} tys. znaków. Skróć treść albo pisz dalej w innym wierszu.`, { id: "strony-blok" });
+
+// Zmiana, po której treść nie zmieściłaby się w bazie, nie wchodzi, bo zablokowałaby zapis całej reszty. Skracać można zawsze.
+function zmienTresc(setBody: PageStore["setBody"], rowId: string, zmiana: (body: RowBlock[]) => RowBlock[]) {
+  setBody(rowId, (body) => {
+    const nowa = zmiana(body);
+    const bajty = bodyBytes(nowa);
+    if ((nowa.length <= MAX_BLOCKS || nowa.length <= body.length) && (bajty <= MAX_BODY_BYTES || bajty <= bodyBytes(body))) return nowa;
+    zaDuzo();
+    return body;
+  });
+}
 
 // Bloki, których zdjęcie się wgrywa. Poza Reactem, bo wgrywanie trwa dalej po zmianie wiersza i zamknięciu panelu.
 let wgrywane: ReadonlySet<string> = new Set();
@@ -60,7 +70,8 @@ export function addImages(setBody: PageStore["setBody"], rowId: string, files: F
         id = body[i].id;
         return body;
       }
-      if (body.length >= MAX_BLOKOW) return body;
+      // Zapas na ścieżkę pliku, która dojdzie po wgraniu
+      if (body.length >= MAX_BLOCKS || bodyBytes(body) > MAX_BODY_BYTES - 300) return body;
       id = crypto.randomUUID();
       return body.toSpliced(i < 0 ? body.length : i + 1, 0, { id, t: "img", v: "" });
     });
@@ -68,7 +79,7 @@ export function addImages(setBody: PageStore["setBody"], rowId: string, files: F
     za = id;
     ustawWgrywane(id, true);
     void uploadRowImage(file).then((w) => {
-      if (w.ok) setBody(rowId, (body) => body.map((b) => (b.id === id ? { ...b, path: w.path } : b)));
+      if (w.ok) zmienTresc(setBody, rowId, (body) => body.map((b) => (b.id === id ? { ...b, path: w.path } : b)));
       else toast.error(w.message, { id: "strony-blok" });
       ustawWgrywane(id, false);
     });
@@ -132,13 +143,13 @@ export function RowBody({ setBody, row }: { setBody: PageStore["setBody"]; row: 
     if (el instanceof HTMLTextAreaElement) el.setSelectionRange(el.value.length, el.value.length);
   });
 
-  const zmien = (id: string, patch: Partial<RowBlock>) => setBody(row.id, (b) => b.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+  const zmien = (id: string, patch: Partial<RowBlock>) => zmienTresc(setBody, row.id, (b) => b.map((x) => (x.id === id ? { ...x, ...patch } : x)));
   function dodaj(t: RowBlock["t"], i: number, replace = false) {
-    if (!replace && body.length >= MAX_BLOKOW) return zaDuzo();
+    if (!replace && body.length >= MAX_BLOCKS) return zaDuzo();
     const b: RowBlock = { id: crypto.randomUUID(), t, v: "" };
     fokus.current = b.id;
     setMenu(null);
-    setBody(row.id, body.toSpliced(replace ? i : i + 1, replace ? 1 : 0, b));
+    zmienTresc(setBody, row.id, () => body.toSpliced(replace ? i : i + 1, replace ? 1 : 0, b));
   }
   function usun(i: number) {
     fokus.current = (body[i - 1] ?? body[i + 1])?.id ?? "";
@@ -148,10 +159,15 @@ export function RowBody({ setBody, row }: { setBody: PageStore["setBody"]; row: 
   function usunZCofnij(i: number) {
     const blok = body[i];
     usun(i);
-    toast("Usunięto blok", { action: { label: "Cofnij", onClick: () => setBody(row.id, (b) => (b.some((x) => x.id === blok.id) ? b : b.toSpliced(i, 0, blok))) } });
+    toast("Usunięto blok", { action: { label: "Cofnij", onClick: () => zmienTresc(setBody, row.id, (b) => (b.some((x) => x.id === blok.id) ? b : b.toSpliced(i, 0, blok))) } });
   }
   function klawisz(e: KeyboardEvent, b: RowBlock, i: number) {
     if (e.nativeEvent.isComposing) return;
+    // Pole samo nie przyjmie więcej (maxLength), więc mówimy dlaczego
+    const pole = e.currentTarget as HTMLTextAreaElement;
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && b.v.length >= MAX_BLOCK_TEXT && pole.selectionStart === pole.selectionEnd) {
+      toast.error(`Blok mieści ${MAX_BLOCK_TEXT} znaków. Wciśnij Enter i pisz dalej w następnym.`, { id: "strony-blok" });
+    }
     if (e.key === "/" && !b.v) {
       e.preventDefault();
       setMenu({ id: b.id, replace: true });
@@ -163,6 +179,29 @@ export function RowBody({ setBody, row }: { setBody: PageStore["setBody"]; row: 
       e.preventDefault();
       usun(i);
     }
+  }
+  // Za długi wklejany tekst dzieli się na kolejne bloki; mieszczący się wkleja przeglądarka
+  function wklej(e: ClipboardEvent<HTMLTextAreaElement>, { id }: RowBlock) {
+    const { value, selectionStart, selectionEnd } = e.currentTarget;
+    const calosc = value.slice(0, selectionStart) + e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n") + value.slice(selectionEnd);
+    if (calosc.length <= MAX_BLOCK_TEXT) return;
+    e.preventDefault();
+    const czesci = splitText(calosc);
+    setBody(row.id, (stara) => {
+      const i = stara.findIndex((x) => x.id === id);
+      if (i < 0 || !czesci.length) return stara;
+      const nowe = czesci.slice(0, MAX_BLOCKS - stara.length + 1).map((v, n): RowBlock => (n ? { id: crypto.randomUUID(), t: "text", v } : { ...stara[i], v }));
+      let nowa = stara.toSpliced(i, 1, ...nowe);
+      while (nowe.length && bodyBytes(nowa) > MAX_BODY_BYTES) {
+        nowe.pop();
+        nowa = nowe.length ? stara.toSpliced(i, 1, ...nowe) : stara;
+      }
+      if (nowe.length < czesci.length) {
+        toast.error(`Tekst nie zmieścił się w całości: wiersz mieści ${MAX_BLOCKS} bloków i około ${MAX_BODY_BYTES / 1000} tys. znaków. Końcówkę wklej do innego wiersza.`, { id: "strony-blok" });
+      }
+      fokus.current = nowe.at(-1)?.id ?? id;
+      return nowa;
+    });
   }
   function klawiszLinku(e: KeyboardEvent, { id, v }: RowBlock, i: number) {
     if (e.key === "Backspace" && !v) {
@@ -183,7 +222,7 @@ export function RowBody({ setBody, row }: { setBody: PageStore["setBody"]; row: 
       .catch(() => null)
       .then((w) => {
         const title = w?.ok && w.titles[0];
-        if (title) setBody(row.id, (b) => b.map((x) => (x.id === id && x.v === adres ? { ...x, title } : x)));
+        if (title) zmienTresc(setBody, row.id, (b) => b.map((x) => (x.id === id && x.v === adres ? { ...x, title } : x)));
       });
   }
 
@@ -214,6 +253,8 @@ export function RowBody({ setBody, row }: { setBody: PageStore["setBody"]; row: 
                     placeholder={PODPOWIEDZ[b.t]}
                     value={b.v}
                     onChange={(e) => zmien(b.id, { v: e.target.value })}
+                    maxLength={MAX_BLOCK_TEXT}
+                    onPaste={(e) => wklej(e, b)}
                     onKeyDown={(e) => klawisz(e, b, i)}
                     className={cn(
                       "field-sizing-content min-w-0 flex-1 resize-none bg-transparent py-[5px] pr-[60px] text-[15px] leading-6 text-[#18181b] outline-none placeholder:text-[#6b6b73]",
@@ -236,6 +277,7 @@ export function RowBody({ setBody, row }: { setBody: PageStore["setBody"]; row: 
                     <input
                       aria-label={`Podpis zdjęcia ${i + 1}`}
                       placeholder="Dodaj podpis"
+                      maxLength={MAX_BLOCK_TEXT}
                       value={b.v}
                       onChange={(e) => zmien(b.id, { v: e.target.value })}
                       className="h-[30px] w-full bg-transparent px-0.5 text-[13px] text-[#6b6b73] outline-none placeholder:text-[#6b6b73]"
