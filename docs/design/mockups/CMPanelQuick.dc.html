@@ -111,6 +111,8 @@ textarea{border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0
 .inp.sn::placeholder{color:#737373;font-style:italic;font-weight:400}
 ::placeholder{color:#6b6b73}
 dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
+/* jedyne pole okna, kursor jest w nim od razu: bez ramki fokusu */
+.o-ov .o-qa-in input:focus-visible{outline:0}
 </style>
 </helmet>
 <div class="o-ov o-pn">
@@ -142,7 +144,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
         <div class="o-ex-l"><sc-for list="{{ex}}" as="e" hint-placeholder-count="5"><button type="button" class="o-chip" onClick="{{e.pick}}">{{e.x}}</button></sc-for></div>
       </div>
       <div class="o-qa-f">
-        <a href="#" class="o-btn o-s o-g">Otwórz pełny formularz</a>
+        <a href="CMBlockDialog.dc.html" class="o-btn o-s o-g">Otwórz pełny formularz</a>
         <span class="o-xs o-mut" style="margin-left: auto"><span class="o-kbd">↵</span> zapisz</span>
         <button type="button" class="o-btn o-p o-s" disabled="{{off}}" onClick="{{save}}">{{saveT}}</button>
       </div>

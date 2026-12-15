@@ -42,6 +42,7 @@ body{margin:0;background:#fafafa}
 .o-reopen{position:absolute;z-index:39;top:68px;left:50%;transform:translateX(-50%)}
 @media (prefers-reduced-motion:reduce){.o-panel{animation:none}}
 
+.o-nt:focus{outline:0}
 .o-nt{top:52px;right:236px;width:410px;display:flex;flex-direction:column;max-height:calc(100% - 80px)}
 .o-nt-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px 8px}
 .o-nt-h h2{margin:0;font-size:15px;font-weight:500}
@@ -132,7 +133,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <sc-if value="{{open}}" hint-placeholder-val="{{true}}">
     <div class="o-clear" aria-hidden="true" onClick="{{close}}"></div>
     <!-- shadcn Popover + Tabs + ScrollArea (wzór: shadcn/studio „Notification popover”) -->
-    <section class="o-panel o-nt" role="dialog" aria-labelledby="nt-t" onKeyDown="{{esc}}">
+    <section class="o-panel o-nt" id="nt-p" tabindex="-1" role="dialog" aria-labelledby="nt-t" onKeyDown="{{esc}}">
       <div class="o-nt-h">
         <h2 id="nt-t">Powiadomienia</h2>
         <sc-if value="{{hasUnread}}" hint-placeholder-val="{{true}}"><button type="button" class="o-lnk" onClick="{{readAll}}">Oznacz wszystkie jako przeczytane</button></sc-if>
@@ -165,17 +166,18 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           </div>
         </sc-if>
       </div>
-      <div class="o-nt-f"><span class="o-xs o-mut">Starsze niż 30 dni znikają same.</span><a href="#" class="o-btn o-s o-g">Ustawienia powiadomień</a></div>
+      <div class="o-nt-f"><span class="o-xs o-mut">Starsze niż 30 dni znikają same.</span><a href="CMSettingsNotifications.dc.html" class="o-btn o-s o-g">Ustawienia powiadomień</a></div>
     </section>
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"none":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"$preview":{"width":1440,"height":760}}'>
+<script type="text/x-dc" data-dc-script data-props='{"none":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"read":{"editor":null,"default":null},"onRead":{"editor":null,"default":null},"$preview":{"width":1440,"height":760}}'>
 class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
     const none = this.props.none === true || this.props.none === 'true';
-    const read = st.read || {};
+    // ekran Dziś pamięta przeczytane; sam panel trzyma je u siebie
+    const own = typeof this.props.onRead === 'function', read = (own ? this.props.read : st.read) || {}, setRead = (r) => own ? this.props.onRead(r) : this.setState({ read: r });
     const tab = st.tab || 'all';
     const ALL0 = [
       { k: 'a', g: 'Dziś', type: 'block', title: 'Za 10 min: rhytm — kod', sub: '10:00–12:30 · Projekty · 5 zadań', when: '09:50' },
@@ -198,7 +200,7 @@ class Component extends DCLogic {
         return Object.assign({}, it, {
           unread: u, cls: 'o-nt-i' + (u ? ' o-un' : ''), dotC: 'o-udot' + (u ? '' : ' o-off'), dotL: u ? 'nieprzeczytane' : '', icS: IC[it.type],
           isRenew: it.type === 'renew', isBlock: it.type === 'block', isHabit: it.type === 'habit', isRecord: it.type === 'record', isSport: it.type === 'sport',
-          open: () => this.setState({ read: Object.assign({}, read, { [it.k]: true }) })
+          open: () => setRead(Object.assign({}, read, { [it.k]: true }))
         });
       })
     })).filter((g) => g.items.length);
@@ -214,7 +216,7 @@ class Component extends DCLogic {
       unreadN, hasUnread: unreadN > 0,
       tabAll: tab === 'all' ? 'true' : 'false', tabUnread: tab === 'unread' ? 'true' : 'false',
       pickAll: () => this.setState({ tab: 'all' }), pickUnread: () => this.setState({ tab: 'unread' }),
-      readAll: () => this.setState({ read: { a: true, b: true, c: true } })
+      readAll: () => setRead({ a: true, b: true, c: true })
     };
   }
 }
