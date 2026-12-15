@@ -70,6 +70,27 @@ const otwarte = (p: Project) =>
     ? []
     : [...p.milestones.map((m) => m.id), null].flatMap((m) => p.tasks.filter((t) => t.status !== "done" && t.milestoneId === m));
 
+type Wiersz = { id: string; block_id: string; occurrence_date: string; due_date: string | null; project_task_id: string | null };
+
+// Otwarte wiersze z dzisiejszych bloków, które właśnie trwają i nie mają decyzji: takie zadanie też już gdzieś stoi
+async function zTrwajacych<T extends Wiersz>(supabase: SupabaseClient<Database>, wiersze: T[], today: IsoDate, nowMin: number): Promise<T[]> {
+  const dzisiejsze = wiersze.filter((w) => w.due_date === today);
+  if (dzisiejsze.length === 0) return [];
+  const { data: decyzje } = await supabase
+    .from("block_statuses")
+    .select("block_id, occurrence_date")
+    .in("block_id", [...new Set(dzisiejsze.map((w) => w.block_id))])
+    .not("status", "is", null);
+  const trwa = await Promise.all(
+    dzisiejsze.map(async (w) => {
+      if (decyzje?.some((d) => d.block_id === w.block_id && d.occurrence_date === w.occurrence_date)) return false;
+      const o = (await loadOccurrence(supabase, w.block_id, w.occurrence_date))?.occurrence;
+      return o !== undefined && o.date === today && o.startMin <= nowMin && nowMin < o.startMin + o.durationMin;
+    }),
+  );
+  return dzisiejsze.filter((_, i) => trwa[i]);
+}
+
 // Lista „Dodaj z projektu”. `at`: wystąpienie edytowanego bloku; `pinned` to jego otwarte zadania z tej listy.
 export async function loadBlockTaskOptions(
   projectId: string,
@@ -84,7 +105,7 @@ export async function loadBlockTaskOptions(
     const zadania = otwarte(p);
     const { data: wiersze, error } = await supabase
       .from("tasks")
-      .select("block_id, occurrence_date, due_date, project_task_id")
+      .select("id, block_id, occurrence_date, due_date, project_task_id")
       .eq("user_id", userId)
       .eq("done", false)
       .in("project_task_id", zadania.map((t) => t.id))
@@ -92,6 +113,7 @@ export async function loadBlockTaskOptions(
     if (error) return { ok: false, message: BLAD_LISTY };
     const tutaj = (w: { block_id: string | null; occurrence_date: string | null }) => at !== null && w.block_id === at.blockId && w.occurrence_date === at.date;
     const pinned = new Set(wiersze.filter(tutaj).map((w) => w.project_task_id));
+    const trwajace = await zTrwajacych(supabase, wiersze.filter((w) => !tutaj(w)), dane.today, dane.nowMin);
     const dzien = (d: IsoDate) => `${DNI[weekdayOf(d)]} ${dm(d)}`;
     return {
       ok: true,
@@ -100,14 +122,14 @@ export async function loadBlockTaskOptions(
       pinned: zadania.filter((t) => pinned.has(t.id)).map((t) => t.id),
       options: zadania.map((t) => {
         const kamien = p.milestones.find((m) => m.id === t.milestoneId);
-        const gdzie = pinned.has(t.id) ? null : t.block;
+        const gdzie = pinned.has(t.id) ? null : (t.block?.date ?? (trwajace.some((w) => w.project_task_id === t.id) ? dane.today : null));
         // Miniony blok pamięta niezrobione zadanie, a ono jest znów do zaplanowania
         const minione = gdzie || pinned.has(t.id) ? undefined : wiersze.find((w) => w.project_task_id === t.id && w.due_date !== null && w.due_date < dane.today);
         return {
           id: t.id,
           title: t.title,
           milestone: kamien ? milestoneLabel(kamien, p.milestones) : "Bez kamienia",
-          sub: [t.due && `do ${dm(t.due)}`, gdzie ? `teraz ${dzien(gdzie.date)}` : minione ? `niezrobione ${dzien(minione.due_date!)}` : null].filter(Boolean).join(" · "),
+          sub: [t.due && `do ${dm(t.due)}`, gdzie ? `teraz ${dzien(gdzie)}` : minione ? `niezrobione ${dzien(minione.due_date!)}` : null].filter(Boolean).join(" · "),
           moves: gdzie !== null,
         };
       }),
@@ -151,10 +173,20 @@ export async function setBlockTasks(
     const zadania = dane?.projects[0] ? otwarte(dane.projects[0]).filter((t) => doDodania.includes(t.id)) : [];
     if (zadania.length < doDodania.length) return { ok: false, message: "Lista zadań się zmieniła. Otwórz ją jeszcze raz." };
 
-    const przenoszone = zadania.filter((t) => t.future.length > 0);
-    const nadmiarowe = przenoszone.flatMap((t) => t.future.slice(1).map((b) => b.rowId));
+    const { data: otwarteWiersze, error: bladWierszy } = await supabase
+      .from("tasks")
+      .select("id, block_id, occurrence_date, due_date, project_task_id")
+      .eq("user_id", userId)
+      .eq("done", false)
+      .in("project_task_id", doDodania);
+    if (bladWierszy) return { ok: false, message: BLAD_ZAPISU };
+    const trwajace = await zTrwajacych(supabase, otwarteWiersze, today, nowMin);
+    // Gdzie zadanie stoi teraz: trwający blok i nadchodzące
+    const miejsca = new Map(zadania.map((t) => [t.id, [...trwajace.filter((w) => w.project_task_id === t.id).map((w) => w.id), ...t.future.map((b) => b.rowId)]]));
+    const przenoszone = zadania.filter((t) => miejsca.get(t.id)!.length > 0);
+    const nadmiarowe = przenoszone.flatMap((t) => miejsca.get(t.id)!.slice(1));
     if (przenoszone.length > 0) {
-      const idy = przenoszone.map((t) => t.future[0].rowId);
+      const idy = przenoszone.map((t) => miejsca.get(t.id)![0]);
       const { data: przed, error } = await supabase.from("tasks").select("id, block_id, occurrence_date, due_date, title, position, project_task_id").in("id", [...idy, ...nadmiarowe]);
       if (error) return { ok: false, message: BLAD_ZAPISU };
       const { error: blad } = await supabase.from("tasks").update({ block_id: blockId, occurrence_date: date, due_date: o.date }).in("id", idy);
@@ -168,7 +200,7 @@ export async function setBlockTasks(
       }
     }
 
-    const nowe = zadania.filter((t) => t.future.length === 0);
+    const nowe = zadania.filter((t) => miejsca.get(t.id)!.length === 0);
     if (nowe.length > 0) {
       const { data, error } = await supabase
         .from("tasks")
@@ -206,7 +238,8 @@ async function wycofaj(supabase: SupabaseClient<Database>, userId: string, undo:
 
 async function przywroc(supabase: SupabaseClient<Database>, userId: string, undo: BlockTasksUndo): Promise<boolean> {
   let ok = true;
-  if (undo.inserted.length > 0) ok = !(await supabase.from("tasks").delete().in("id", undo.inserted)).error && ok;
+  // Odhaczone w międzyczasie zostaje na liście bloku
+  if (undo.inserted.length > 0) ok = !(await supabase.from("tasks").delete().in("id", undo.inserted).eq("done", false)).error && ok;
   for (const { id, ...miejsce } of undo.moved) ok = !(await supabase.from("tasks").update(miejsce).eq("id", id)).error && ok;
   if (undo.deleted.length > 0)
     ok = !(await supabase.from("tasks").insert(undo.deleted.map((w) => ({ ...w, user_id: userId })))).error && ok;

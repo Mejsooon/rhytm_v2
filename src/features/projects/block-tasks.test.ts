@@ -40,7 +40,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   termin(DZIEN);
-  tabele = { tasks: fakeTable({ data: [] }), project_blocks: fakeTable({ single: { project_id: P } }) };
+  tabele = { tasks: fakeTable({ data: [] }), project_blocks: fakeTable({ single: { project_id: P } }), block_statuses: fakeTable({ data: [] }) };
 });
 
 describe("loadBlockTaskOptions", () => {
@@ -77,8 +77,8 @@ describe("setBlockTasks", () => {
   it("zadanie z innego nadchodzącego bloku przenosi ten sam wiersz, a nowe dopisuje", async () => {
     projekt([zadanie(10), zadanie(12, { future: [blokZadania(30, "2026-11-20")] })]);
     const przed = { id: id(30), block_id: BLOK2, occurrence_date: "2026-11-20", due_date: "2026-11-20", title: "Zadanie 12", position: 0, project_task_id: id(12) };
-    // Kolejne odczyty tabeli: lista bloku, wiersz sprzed przeniesienia, zapis, dopisanie
-    const odczyty = [fakeTable({ data: [] }), fakeTable({ data: [przed] }), fakeTable(), fakeTable({ data: [{ id: id(40) }] })];
+    // Kolejne odczyty tabeli: lista bloku, otwarte wiersze zadań, wiersz sprzed przeniesienia, zapis, dopisanie
+    const odczyty = [fakeTable({ data: [] }), fakeTable({ data: [przed] }), fakeTable({ data: [przed] }), fakeTable(), fakeTable({ data: [{ id: id(40) }] })];
     const kolejka = [...odczyty];
     Object.defineProperty(tabele, "tasks", { get: () => kolejka.shift() });
     const w = await setBlockTasks({ blockId: BLOK, date: DZIEN, taskIds: [id(10), id(12)], mode: "add" });
@@ -86,9 +86,18 @@ describe("setBlockTasks", () => {
       ok: true, added: 2, moved: 1,
       undo: { inserted: [id(40)], moved: [{ id: id(30), block_id: BLOK2, occurrence_date: "2026-11-20", due_date: "2026-11-20" }], deleted: [] },
     });
-    expect(odczyty[2].update).toHaveBeenCalledWith({ block_id: BLOK, occurrence_date: DZIEN, due_date: DZIEN });
-    expect(odczyty[2].in).toHaveBeenCalledWith("id", [id(30)]);
-    expect(odczyty[3].insert).toHaveBeenCalledWith([expect.objectContaining({ project_task_id: id(10), block_id: BLOK, occurrence_date: DZIEN, user_id: "u1" })]);
+    expect(odczyty[3].update).toHaveBeenCalledWith({ block_id: BLOK, occurrence_date: DZIEN, due_date: DZIEN });
+    expect(odczyty[3].in).toHaveBeenCalledWith("id", [id(30)]);
+    expect(odczyty[4].insert).toHaveBeenCalledWith([expect.objectContaining({ project_task_id: id(10), block_id: BLOK, occurrence_date: DZIEN, user_id: "u1" })]);
+  });
+
+  it("zadanie z bloku, który właśnie trwa, też jest przenoszone, a nie dublowane", async () => {
+    projekt([zadanie(10)]);
+    loadOccurrence.mockImplementation(async (_s: unknown, blok: string) => ({ block: {}, occurrence: blok === BLOK2 ? { date: "2026-11-17", startMin: 660, durationMin: 120 } : { date: DZIEN, startMin: 600, durationMin: 60 } }));
+    const trwa = { id: id(30), block_id: BLOK2, occurrence_date: "2026-11-17", due_date: "2026-11-17", title: "Zadanie 10", position: 0, project_task_id: id(10) };
+    const odczyty = [fakeTable({ data: [] }), fakeTable({ data: [trwa] }), fakeTable({ data: [trwa] }), fakeTable()];
+    Object.defineProperty(tabele, "tasks", { get: () => odczyty.shift() });
+    expect(await setBlockTasks({ blockId: BLOK, date: DZIEN, taskIds: [id(10)], mode: "add" })).toMatchObject({ ok: true, added: 1, moved: 1, undo: { inserted: [] } });
   });
 
   it("„set” odpina odznaczone, a z całej serii zadania innego projektu; zrobione i minione zostają", async () => {

@@ -264,7 +264,8 @@ export function BlockDialog({
 
   // Po zapisie bloku: lista zadań tego terminu i zejście zadań poprzedniego projektu. null = nie było czego zmieniać.
   async function zapiszZadania(blockId: string, dzien: IsoDate): Promise<{ ile: number; undo: BlockTasksUndo } | null> {
-    const ustaw = zmienioneZadania && !poBloku;
+    // Inny dzień albo powtarzanie serii usuwa listy dni, które wypadły: przypięte zadania idą na nowy termin
+    const ustaw = !poBloku && (zmienioneZadania || (przypiete.length > 0 && (zmienionePowtarzanie || (cykliczny && date !== initial.date))));
     if (!ustaw && !(zmienionyProjekt && initial.blockId && initial.project)) return null;
     const w = await setBlockTasks({ blockId, date: dzien, taskIds: ustaw ? zadania : przypiete, mode: "set" }).catch(() => null);
     if (w?.ok) return { ile: w.added, undo: w.undo };
@@ -306,7 +307,7 @@ export function BlockDialog({
     zapisuje.current = true;
     setPending(true);
     setBlad("");
-    let wynik: ActionResult;
+    let wynik: Awaited<ReturnType<typeof changeOccurrence>>;
     let przypieteTeraz: Awaited<ReturnType<typeof zapiszZadania>> = null;
     try {
       // Same zadania nie zmieniają bloku
@@ -319,12 +320,8 @@ export function BlockDialog({
               scope: zakres,
               patch,
             });
-      // „To i następne” przenosi ten termin do nowej serii; zmiana dnia serii zmienia też jego datę
-      if (wynik.ok)
-        przypieteTeraz = await zapiszZadania(
-          wynik.id ?? initial.blockId ?? "",
-          cykliczny && zakres !== "this" && patch.date ? patch.date : dataPoZapisie,
-        );
+      // „To i następne” przenosi ten termin do nowej serii, a zmiana dnia albo powtarzania zmienia jego datę
+      if (wynik.ok) przypieteTeraz = await zapiszZadania(wynik.id ?? initial.blockId ?? "", wynik.date ?? initial.occurrenceDate ?? initial.date);
     } finally {
       zapisuje.current = false;
       setPending(false);

@@ -176,7 +176,7 @@ test.describe("Projekty", () => {
     const przypieto = toast(page, "Przypięto 2 zadania do „Laboratorium” · z innego bloku: 1");
     await expect(przypieto).toBeVisible();
     expect(await gdzie()).toEqual(["Laboratorium: Raport", "Laboratorium: Topologia"]);
-    await expect(dymek.getByText("z projektu")).toHaveCount(2);
+    await expect(dymek.getByText("z projektu", { exact: true })).toHaveCount(2);
 
     await przypieto.getByRole("button", { name: "Cofnij" }).click();
     await expect.poll(gdzie).toEqual(["Konsultacje: Topologia"]);

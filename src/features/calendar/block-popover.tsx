@@ -178,7 +178,9 @@ export function BlockPopover({
   // Po bloku zadanie z projektu zostaje na jego liście, a w projekcie jest znów do zaplanowania
   const przedKoncem = status === "planned" || status === "running";
   const zProjektu = project !== undefined && (project.status === "wip" || project.status === "plan") && przedKoncem;
+  // Jeden komunikat naraz: starsze „Cofnij” mogłoby wstawić zadanie, które stoi już w innym bloku
   const cofnij = (undo: BlockTasksUndo) => ({
+    id: "zadania-projektu",
     action: {
       label: "Cofnij",
       onClick: () =>
@@ -188,9 +190,17 @@ export function BlockPopover({
     },
   });
 
+  function zamknijWybor() {
+    setWybierane(null);
+    // Przycisk z fokusem znika razem z listą: fokus zostaje w dymku
+    window.setTimeout(() => {
+      if (document.activeElement === document.body) tresc.current?.focus();
+    });
+  }
+
   async function dodajZProjektu() {
     if (!wybierane || wybierane.length === 0 || !opcje?.ok) return;
-    setWybierane(null);
+    zamknijWybor();
     const dodane = opcje.options.filter((x) => wybierane.includes(x.id));
     let wynik: Awaited<ReturnType<typeof setBlockTasks>> | null = null;
     const udane = await applyOptimistic(
@@ -547,7 +557,7 @@ export function BlockPopover({
               </p>
             )}
             <div className="mt-2.5 flex justify-end gap-1.5">
-              <Button variant="ghost" size="sm" autoFocus onClick={() => setWybierane(null)} className={PRZYCISK}>
+              <Button variant="ghost" size="sm" autoFocus onClick={zamknijWybor} className={PRZYCISK}>
                 Anuluj
               </Button>
               {wybierane.length > 0 && (

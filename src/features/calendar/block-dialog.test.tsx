@@ -145,6 +145,16 @@ describe("zadania z projektu w oknie bloku", () => {
     expect(changeOccurrence).not.toHaveBeenCalled();
   });
 
+  it("zmiana powtarzania przenosi przypięte zadania na termin z serwera, choć nikt ich nie ruszał", async () => {
+    loadBlockTaskOptions.mockResolvedValue({ ok: true, options: [opcja("z1", "Wykresy")], pinned: ["z1"], today: "2026-11-17", nowMin: 0 });
+    changeOccurrence.mockResolvedValue({ ok: true, date: "2026-11-18" });
+    wyrenderuj("edit", { ...CYKLICZNY, recurrence: null, project });
+    await screen.findByRole("button", { name: "Zadania z projektu: Wykresy" });
+    await powtarzaj(/^Co tydzień/);
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await waitFor(() => expect(setBlockTasks).toHaveBeenCalledWith({ blockId: "b1", date: "2026-11-18", taskIds: ["z1"], mode: "set" }));
+  });
+
   it("bez zmian w zadaniach zapis bloku ich nie rusza; zmiana kategorii odpina projekt i jego zadania", async () => {
     const JEDNORAZOWY = { ...CYKLICZNY, recurrence: null, project };
     const { onSaved } = wyrenderuj("edit", JEDNORAZOWY);
