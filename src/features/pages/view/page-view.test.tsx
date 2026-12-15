@@ -231,3 +231,133 @@ it("duża tabela rysuje tylko część wierszy, a wiersz z adresu zawsze", async
   expect(wiersz("Rzecz 0")).not.toBeInTheDocument();
   vi.unstubAllGlobals();
 });
+
+const komorka = (wiersz: string, kolumna: number) => przycisk(`Otwórz: ${wiersz}`).closest("tr")!.querySelectorAll("td")[kolumna];
+
+it("klik w puste miejsce komórki otwiera pole, także przy pustej wartości", async () => {
+  const dane = zakupy();
+  dane.blocks[0].rows.find((r) => r.id === "c")!.values = { name: "Aparat" };
+  const { user } = pokaz(dane);
+  for (const f of ["Opis", "Cena", "Zebrane"]) {
+    const nr = screen.getAllByRole("button", { name: /^Edytuj kolumnę/ }).findIndex((b) => b.textContent === f);
+    await user.click(komorka("Aparat", nr));
+    expect(pole(`${f}, Aparat`)).toHaveFocus();
+    await user.keyboard("{Escape}");
+  }
+});
+
+it("fokus po usunięciu wiersza: następny wiersz, a po ostatnim poprzedni; tak samo z panelu", async () => {
+  const { user } = pokaz();
+  const nazwy = () => screen.getAllByRole("button", { name: /^Otwórz: / }).map((b) => b.getAttribute("aria-label")!.slice(8));
+  const [, drugi, trzeci] = nazwy();
+  await user.click(przycisk(`Usuń wiersz: ${drugi}`));
+  await waitFor(() => expect(przycisk(`Otwórz: ${trzeci}`)).toHaveFocus());
+
+  const lista = nazwy();
+  await user.click(przycisk(`Usuń wiersz: ${lista.at(-1)}`));
+  await waitFor(() => expect(przycisk(`Otwórz: ${lista.at(-2)}`)).toHaveFocus());
+
+  await user.click(przycisk(`Otwórz: ${lista[0]}`));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Usuń wiersz" }));
+  await waitFor(() => expect(przycisk(`Otwórz: ${lista[1]}`)).toHaveFocus());
+});
+
+it("fokus po zmianie opcji, przez którą filtr chowa wiersz, i po wyczyszczeniu filtrów", async () => {
+  const dane = zakupy();
+  Object.assign(dane.blocks[0].content.settings as object, { filters: [{ field_id: "st", op: "in", value: ["st-zbieram"] }] });
+  const { user } = pokaz(dane);
+  await user.click(przycisk("Status, Rower gravel: Zbieram"));
+  await user.click(screen.getByRole("option", { name: /Kupione/ }));
+  expect(wiersz("Rower gravel")).not.toBeInTheDocument();
+  await waitFor(() => expect(przycisk("Otwórz: Stanowisko do pracy")).toHaveFocus());
+
+  await user.type(pole("Szukaj w tabeli"), "xyz");
+  await user.click(await screen.findByRole("button", { name: "Wyczyść szukanie i filtry" }));
+  await waitFor(() => expect(przycisk("Otwórz: Remont mieszkania")).toHaveFocus());
+});
+
+it("fokus w okienku kolumny: wybór typu, usunięcie opcji, ukrycie i usunięcie kolumny", async () => {
+  const { user } = pokaz();
+  await user.click(przycisk("Edytuj kolumnę: Status"));
+  await user.click(przycisk("Usuń opcję: Pomysł"));
+  await waitFor(() => expect(pole("Opcja 2")).toHaveFocus());
+  await user.click(przycisk("Typ: Status"));
+  await user.click(screen.getByRole("radio", { name: "Wybór" }));
+  await waitFor(() => expect(przycisk("Typ: Wybór")).toHaveFocus());
+  await user.click(przycisk("Anuluj"));
+
+  await user.click(przycisk("Edytuj kolumnę: Opis"));
+  await user.click(przycisk("Przesuń w lewo"));
+  await waitFor(() => expect(przycisk("Przesuń w prawo")).toHaveFocus());
+  await user.click(przycisk("Ukryj kolumnę"));
+  await waitFor(() => expect(przycisk("Edytuj kolumnę: Rzecz")).toHaveFocus());
+  await user.click(przycisk("Edytuj kolumnę: Zebrane"));
+  await user.click(przycisk("Usuń kolumnę"));
+  await waitFor(() => expect(document.activeElement).toHaveAccessibleName(/^Edytuj kolumnę/));
+});
+
+it("fokus po „Zapisz zmiany” i „Usuń widok” zostaje przy widokach, a po zamknięciu panelu z adresu wraca na wiersz", async () => {
+  const dane = zakupy();
+  const widok = { id: "v1", name: "Moje", filters: [], sort: [], hidden_field_ids: [], group_by: null, layout: "table" };
+  const drugi = { ...widok, id: "v2", name: "Inne" };
+  Object.assign(dane.blocks[0].content.settings as object, { views: [widok, drugi], active_view_id: "v1", all_view: { sort: [], hidden_field_ids: ["desc"] }, hidden_field_ids: ["desc"] });
+  const { user } = pokaz(dane, "a1");
+  const panel = await screen.findByRole("dialog", { name: "Wiersz: Kuchnia" });
+  await user.click(within(panel).getByRole("button", { name: "Zamknij panel" }));
+  await waitFor(() => expect(przycisk("Otwórz: Kuchnia")).toHaveFocus());
+
+  await user.click(przycisk("Zapisz zmiany"));
+  await waitFor(() => expect(przycisk(/^Moje \d/)).toHaveFocus());
+  await user.click(przycisk("Menu widoku: Moje"));
+  await user.click(screen.getByRole("menuitem", { name: "Usuń widok" }));
+  await waitFor(() => expect(przycisk(/^Wszystkie \d/)).toHaveFocus());
+});
+
+it("klik w puste miejsce zdejmuje fokus i późniejsze zmiany go nie oddają", async () => {
+  const { user } = pokaz();
+  await user.click(przycisk(/^Opis, Aparat/));
+  await user.click(document.body);
+  await act(() => new Promise((r) => setTimeout(r, 20)));
+  expect(document.body).toHaveFocus();
+});
+
+it("nowy wiersz schowany przez filtr: tabela mówi, gdzie jest, i pozwala go pokazać", async () => {
+  const dane = zakupy();
+  Object.assign(dane.blocks[0].content.settings as object, { filters: [{ field_id: "st", op: "in", value: ["st-zbieram"] }] });
+  const { user } = pokaz(dane);
+  await user.type(pole("Nowy wiersz"), "Lampa{Enter}");
+  expect(wiersz("Lampa")).not.toBeInTheDocument();
+  expect(screen.getByText(/Wiersz „Lampa” jest w tabeli, ale ukrywa go szukanie albo filtr/)).toBeInTheDocument();
+  await user.click(przycisk("Pokaż wszystkie"));
+  expect(wiersz("Lampa")).toBeInTheDocument();
+  expect(screen.queryByText(/ukrywa go/)).not.toBeInTheDocument();
+});
+
+it("podwiersz otwarty z panelu rozwija zwinięty wiersz nadrzędny", async () => {
+  const { user } = pokaz();
+  expect(wiersz("Kuchnia")).not.toBeInTheDocument();
+  await user.click(przycisk("Otwórz: Remont mieszkania"));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Kuchnia/ }));
+  expect(wiersz("Kuchnia")).toBeInTheDocument();
+});
+
+it("Esc przerywa przeciąganie kolumny: kolejność zostaje, a puszczenie myszy nie otwiera okienka", async () => {
+  pokaz();
+  const naglowek = przycisk("Edytuj kolumnę: Status");
+  fireEvent.pointerDown(naglowek, { button: 0, clientX: 250 });
+  fireEvent.pointerMove(window, { clientX: 60 });
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  fireEvent.pointerUp(window);
+  fireEvent.click(naglowek);
+  expect(akcje.reorderFields).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("„Odblokuje widok” tylko przy typie, który naprawdę dokłada widok", async () => {
+  const { user } = pokaz();
+  await user.click(przycisk("Dodaj kolumnę"));
+  await user.click(screen.getByRole("radio", { name: /^Wybór/ }));
+  expect(screen.queryByText(/Odblokuje widok/)).not.toBeInTheDocument();
+  await user.click(screen.getByRole("radio", { name: /^Link/ }));
+  expect(screen.getByText(/Odblokuje widok Karty/)).toBeInTheDocument();
+});

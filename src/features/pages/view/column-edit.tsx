@@ -30,7 +30,7 @@ import {
   type PageField,
 } from "../page-model";
 import type { PageStore } from "../use-page-store";
-import { BLAD, CalendarSwitch, Chips, FLD, FORMATY, LBL, PODPOWIEDZ, POLE, PRZYCISK } from "./column-new";
+import { BLAD, CalendarSwitch, Chips, FLD, FORMATY, LBL, opisTypu, PODPOWIEDZ, POLE, PRZYCISK, STOPKA } from "./column-new";
 import { TypeIcon } from "./parts";
 
 const POZYCJA = "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-[6px] border-0 bg-transparent px-2 text-left text-[13.5px] text-[#18181b] outline-none hover:bg-black/[.04] focus-visible:bg-black/[.06] [&>svg]:size-3.5 [&>svg]:flex-none [&>svg]:text-[#6b6b73]";
@@ -63,7 +63,7 @@ export function ColumnEdit({ store, field, onClose }: { store: PageStore; field:
   const miejsce = widoczne.findIndex((f) => f.id === field.id);
   const [rosnaco, malejaco] = sortLabels(field);
   const sort = settings.sort.find((k) => k.field_id === field.id)?.dir;
-  const hint = draft.type !== field.type && !typy ? COLUMN_TYPES.find((t) => t.type === draft.type)?.hint : "";
+  const hint = draft.type !== field.type && !typy ? opisTypu(draft.type, fields.filter((f) => f !== field)) : "";
   // Największa wartość po zmianie, gdy pasek ma się liczyć do niej
   const najwieksza =
     draft.type === "number" && draft.show !== "num"
@@ -227,6 +227,7 @@ export function ColumnEdit({ store, field, onClose }: { store: PageStore; field:
               <span key={o.id} className="flex items-center gap-2">
                 <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: o.color || "#a1a1aa" }} />
                 <Input
+                  data-fokus=""
                   value={o.label}
                   maxLength={60}
                   aria-label={`Opcja ${i + 1}`}
@@ -274,7 +275,7 @@ export function ColumnEdit({ store, field, onClose }: { store: PageStore; field:
       )}
 
       {zmieniona ? (
-        <div className="flex justify-end gap-2">
+        <div className={cn(STOPKA, "-bottom-3 -mx-3 -mb-3 p-3")}>
           <Button variant="outline" className={cn(PRZYCISK, "border-black/10 bg-white hover:bg-[#f6f6f6]")} onClick={onClose}>
             Anuluj
           </Button>

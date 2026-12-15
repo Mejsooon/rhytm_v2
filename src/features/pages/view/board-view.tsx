@@ -100,6 +100,7 @@ export function BoardView({ store, tree, onOpen }: { store: PageStore; tree: Pag
               return (
                 <article
                   key={row.id}
+                  data-wiersz={row.id}
                   draggable={!readOnly}
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = "move";
@@ -113,7 +114,7 @@ export function BoardView({ store, tree, onOpen }: { store: PageStore; tree: Pag
                     przeciagana?.row.id === row.id && "opacity-40",
                   )}
                 >
-                  <button type="button" id={idKarty(row.id)} title={k.title} onClick={() => onOpen(row.id)} className={cn(NAZWA, "-my-0.5")}>
+                  <button type="button" data-fokus="" id={idKarty(row.id)} title={k.title} onClick={() => onOpen(row.id)} className={cn(NAZWA, "-my-0.5")}>
                     {k.title}
                   </button>
                   {sub && (

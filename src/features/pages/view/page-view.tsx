@@ -22,6 +22,7 @@ import { PageActions } from "./page-actions";
 import { NoMatch, PageGrid } from "./page-grid";
 import { KK, PageMasthead } from "./page-masthead";
 import { RowPanel } from "./row-panel";
+import { useKeepFocus } from "./use-keep-focus";
 import { ViewBar } from "./view-bar";
 
 // Wiersze różnią się najwyżej treścią z panelu; tabela pokazuje z niej tylko to, czy w ogóle jest
@@ -53,7 +54,9 @@ function Strona({ data, openRow }: { data: LoadedPage; openRow: string | null })
   const [importCsv, setImportCsv] = useState(false);
   const nowyWiersz = useRef<HTMLInputElement>(null);
 
+  const ekran = useRef<HTMLDivElement>(null);
   const panelTabeli = useRef<HTMLElement>(null);
+  useKeepFocus(ekran, panelTabeli);
 
   const widok = activeLayout(settings, fields);
   // W dużej tabeli litery w polu szukania pojawiają się od razu, a wynik chwilę później
@@ -70,15 +73,19 @@ function Strona({ data, openRow }: { data: LoadedPage; openRow: string | null })
     if (panelRowId && policzone.id === panelRowId && ilePodwierszy > policzone.ile) setExpanded(new Set(expanded).add(panelRowId));
   }
 
+  // Otwarty podwiersz jest widoczny w tabeli, także gdy jego wiersz nadrzędny był zwinięty
+  const otworzWiersz = (id: string) => {
+    const rodzic = rows.find((r) => r.id === id)?.parentId;
+    if (rodzic && !expanded.has(rodzic)) setExpanded(new Set(expanded).add(rodzic));
+    setPanelRowId(id);
+  };
+
   // Wejście z adresu działa raz na odpowiedź serwera; potem adres wraca do zwykłego, żeby odświeżenie nie otwierało panelu drugi raz
   const obsluzone = useRef<LoadedPage | null>(null);
   const otworz = useEffectEvent((id: string) => {
     obsluzone.current = data;
     window.history.replaceState(null, "", window.location.pathname);
-    const wiersz = rows.find((r) => r.id === id);
-    if (!wiersz) return;
-    if (wiersz.parentId) setExpanded(new Set(expanded).add(wiersz.parentId));
-    setPanelRowId(id);
+    if (rows.some((r) => r.id === id)) otworzWiersz(id);
   });
   useEffect(() => {
     if (!openRow || obsluzone.current === data) return;
@@ -108,11 +115,6 @@ function Strona({ data, openRow }: { data: LoadedPage; openRow: string | null })
     void store.deleteRows([id]);
   };
 
-  // Pasek zaznaczonych znika razem z fokusem, więc fokus przechodzi na panel tabeli
-  const odznacz = () => {
-    flushSync(() => setZaznaczone({ widok: null, ids: PUSTY }));
-    if (document.activeElement === document.body) panelTabeli.current?.focus({ preventScroll: true });
-  };
   const wyczyscSzukanie = () => {
     setQuery("");
     store.setSettings({ filters: [] });
@@ -131,7 +133,7 @@ function Strona({ data, openRow }: { data: LoadedPage; openRow: string | null })
         : `${page.templateKey === "films" ? "„+1” dodaje odcinek · " : ""}klik w nazwę otwiera wiersz · klik w nagłówek edytuje kolumnę`;
 
   return (
-    <div className="flex min-w-0 flex-col">
+    <div ref={ekran} className="flex min-w-0 flex-col">
       <ModuleHeader
         title={tytul}
         webParent="Strony"
@@ -199,9 +201,9 @@ function Strona({ data, openRow }: { data: LoadedPage; openRow: string | null })
             {widok !== "table" && rows.length > 0 && !tree.nodes.length ? (
               <NoMatch onClear={wyczyscSzukanie} />
             ) : widok === "cards" ? (
-              <CardsView store={store} tree={tree} onOpen={setPanelRowId} onAdd={dodajWiersz} />
+              <CardsView store={store} tree={tree} onOpen={otworzWiersz} onAdd={dodajWiersz} />
             ) : widok === "board" ? (
-              <BoardView store={store} tree={tree} onOpen={setPanelRowId} />
+              <BoardView store={store} tree={tree} onOpen={otworzWiersz} />
             ) : (
               <PageGrid
                 store={store}
@@ -211,7 +213,7 @@ function Strona({ data, openRow }: { data: LoadedPage; openRow: string | null })
                 selected={selected}
                 onSelected={(ids) => setZaznaczone({ widok: settings.active_view_id, ids })}
                 panelRowId={panelRowId}
-                onOpen={setPanelRowId}
+                onOpen={otworzWiersz}
                 onDelete={usunWiersz}
                 newColumn={nowaKolumna}
                 onNewColumn={setNowaKolumna}
@@ -229,10 +231,12 @@ function Strona({ data, openRow }: { data: LoadedPage; openRow: string | null })
             </div>
           </section>
         )}
-        {widok === "table" && <BulkBar store={store} ids={[...selected]} tree={tree} onClear={odznacz} />}
+        {widok === "table" && (
+          <BulkBar store={store} ids={[...selected]} tree={tree} panel={panelRowId === null ? null : panelFull ? "full" : "side"} onClear={() => setZaznaczone({ widok: null, ids: PUSTY })} />
+        )}
       </div>
 
-      <RowPanel store={pelny} rowId={panelRowId} full={panelFull} order={tree.order} onOpen={setPanelRowId} onFull={() => setPanelFull(!panelFull)} onClose={() => setPanelRowId(null)} />
+      <RowPanel store={pelny} rowId={panelRowId} full={panelFull} order={tree.order} onOpen={otworzWiersz} onFull={() => setPanelFull(!panelFull)} onClose={() => setPanelRowId(null)} />
       <ImportDialog store={store} open={importCsv} onOpenChange={setImportCsv} />
     </div>
   );

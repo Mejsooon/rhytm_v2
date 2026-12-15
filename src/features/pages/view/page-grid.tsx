@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import {
+  boardField,
   canNest,
   childrenOf,
   columnMax,
@@ -19,6 +20,7 @@ import {
   draftWithType,
   emptyDraft,
   isRowSelected,
+  linkField,
   MAX_WIDTH,
   MIN_WIDTH,
   rowTitle,
@@ -108,11 +110,13 @@ export function PageGrid({
     drugi.scrollLeft = z.scrollLeft;
     echo.current = { el: drugi, left: drugi.scrollLeft };
   };
-  // Nowa kolumna i jej okienko są na końcu, więc tabela tam dojeżdża
+  // Nowa kolumna i jej okienko są na końcu, więc tabela tam dojeżdża. Kolumny z importu i z „Cofnij” jej nie ruszają.
+  const dodawana = useRef(false);
   const ileKolumn = fields.length;
   const poprzednio = useRef(ileKolumn);
   useEffect(() => {
-    const dodana = ileKolumn > poprzednio.current;
+    const dodana = dodawana.current && ileKolumn > poprzednio.current;
+    if (dodana) dodawana.current = false;
     poprzednio.current = ileKolumn;
     const el = tabela.current;
     if (!el || (!dodana && !newColumn) || el.scrollWidth <= el.clientWidth) return;
@@ -144,6 +148,20 @@ export function PageGrid({
     window.addEventListener("pointermove", ruch, { signal: nasluch.signal });
     window.addEventListener("pointerup", () => zakoncz(false), { signal: nasluch.signal });
     window.addEventListener("pointercancel", () => zakoncz(true), { signal: nasluch.signal });
+    // Esc przerywa sam ruch: nie zamyka panelu ani nie odznacza wierszy
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        zakoncz(true);
+        // Puszczenie przycisku myszy da jeszcze klik w nagłówek
+        upuszczono.current = Infinity;
+        window.addEventListener("pointerup", () => (upuszczono.current = Date.now()), { once: true });
+      },
+      { signal: nasluch.signal, capture: true },
+    );
     przerwij.current = () => zakoncz(true);
   };
   // Miejsce docelowe liczy się ze środków nagłówków; ruch krótszy niż 6 px to zwykły klik
@@ -152,24 +170,39 @@ export function PageGrid({
     const x0 = e.clientX;
     const skad = kolumny.indexOf(f);
     let to: number | null = null;
+    let x = x0;
+    let klatka = 0;
+    const ustawMiejsce = () => {
+      const n = [...(tabela.current?.querySelectorAll("thead th") ?? [])].slice(0, kolumny.length).filter((th) => {
+        const r = th.getBoundingClientRect();
+        return r.left + r.width / 2 < x;
+      }).length;
+      if (n === to) return;
+      to = n;
+      setEdytowana(null);
+      setPrzesuwana({ id: f.id, to: n });
+    };
+    // Przy krawędzi tabela jedzie dalej, także gdy mysz stoi
+    const przewijaj = () => {
+      const el = tabela.current;
+      if (!el) return;
+      const ramka = el.getBoundingClientRect();
+      const bylo = el.scrollLeft;
+      if (x > ramka.right - 40) el.scrollLeft += 12;
+      if (x < ramka.left + 40) el.scrollLeft -= 12;
+      if (el.scrollLeft !== bylo) ustawMiejsce();
+      klatka = requestAnimationFrame(przewijaj);
+    };
     sluchaj(
       (m) => {
-        const el = tabela.current;
-        if (!el || (to === null && Math.abs(m.clientX - x0) < 6)) return;
+        x = m.clientX;
+        if (to === null && Math.abs(x - x0) < 6) return;
         document.body.style.cursor = "grabbing";
-        const ramka = el.getBoundingClientRect();
-        if (m.clientX > ramka.right - 40) el.scrollLeft += 16;
-        if (m.clientX < ramka.left + 40) el.scrollLeft -= 16;
-        const n = [...el.querySelectorAll("thead th")].slice(0, kolumny.length).filter((th) => {
-          const r = th.getBoundingClientRect();
-          return r.left + r.width / 2 < m.clientX;
-        }).length;
-        if (n === to) return;
-        to = n;
-        setEdytowana(null);
-        setPrzesuwana({ id: f.id, to: n });
+        ustawMiejsce();
+        if (!klatka) przewijaj();
       },
       (anulowane) => {
+        cancelAnimationFrame(klatka);
         if (to === null) return;
         upuszczono.current = Date.now();
         setPrzesuwana(null);
@@ -187,7 +220,10 @@ export function PageGrid({
     setEdytowana(null);
     sluchaj(
       (m) => m.clientX !== x0 && store.setWidth(f.id, w0 + m.clientX - x0),
-      () => setRozciagana(null),
+      (anulowane) => {
+        setRozciagana(null);
+        if (anulowane) store.setWidth(f.id, settings.column_widths[f.id] ?? null);
+      },
     );
   };
   // Podświetlenie całej kolumny stylem, żeby ruch myszy nie renderował wierszy
@@ -264,6 +300,9 @@ export function PageGrid({
 
   const [nazwa, setNazwa] = useState("");
   const [blad, setBlad] = useState<string | null>(null);
+  // Dodany wiersz, którego filtr albo szukanie nie pokazuje
+  const [dodany, setDodany] = useState<string | null>(null);
+  const schowany = tree.narrowed && !tree.nodes.some((n) => n.row.id === dodany) ? rows.find((r) => r.id === dodany) : undefined;
 
   return (
     <StoreContext value={store}>
@@ -291,7 +330,7 @@ export function PageGrid({
                     key={f.id}
                     scope="col"
                     aria-sort={kierunek ? (kierunek === "asc" ? "ascending" : "descending") : undefined}
-                    className={cn("group/th relative h-10 border-b border-black/[.07] bg-[#fafafa] px-1 text-left font-medium whitespace-nowrap", i === 0 && "pl-11")}
+                    className={cn("group/th relative h-10 border-b border-black/[.07] bg-[#fafafa] pr-2.5 pl-1 text-left font-medium whitespace-nowrap", i === 0 && "pl-11")}
                     style={{ width: columnWidth(f, settings) + (i === 0 ? MARGINES : 0) }}
                   >
                     {i === 0 && rows.length > 0 && (
@@ -315,6 +354,7 @@ export function PageGrid({
                           aria-haspopup="dialog"
                           aria-expanded={otwarta}
                           data-naglowek={f.id}
+                          data-fokus=""
                           onPointerDown={chwyc(f)}
                           onClick={(e) => {
                             // Klik po upuszczeniu kolumny
@@ -371,7 +411,8 @@ export function PageGrid({
                         store.setWidth(f.id, columnWidth(f, settings) + krok);
                       }}
                       className={cn(
-                        "absolute inset-y-0 right-0 w-[9px] cursor-col-resize touch-none outline-none after:absolute after:inset-y-2 after:right-0 after:w-0.5 after:rounded-[1px] group-hover/th:after:bg-black/[.12] hover:after:inset-y-0 hover:after:bg-[#3f7350]! focus-visible:after:inset-y-0 focus-visible:after:bg-[#3f7350]!",
+                        // 14 px: margines nagłówka i początek następnego, więc nie zabiera kliknięcia żadnemu z nich
+                        "absolute inset-y-0 -right-1 z-[1] w-3.5 cursor-col-resize touch-none outline-none after:absolute after:inset-y-2 after:right-1 after:w-0.5 after:rounded-[1px] group-hover/th:after:bg-black/[.12] hover:after:inset-y-0 hover:after:bg-[#3f7350]! focus-visible:after:inset-y-0 focus-visible:after:bg-[#3f7350]!",
                         rozciagana === f.id && "after:inset-y-0 after:bg-[#3f7350]!",
                       )}
                     />
@@ -398,7 +439,7 @@ export function PageGrid({
                     onInteractOutside={(e) => (e.target as Element).closest?.("[data-nowa-kolumna]") && e.preventDefault()}
                     className={cn(OKNO, "w-[400px] p-4")}
                   >
-                    <ColumnNew store={store} onClose={() => onNewColumn(false)} />
+                    <ColumnNew store={store} onAdd={() => (dodawana.current = true)} onClose={() => onNewColumn(false)} />
                   </PopoverContent>
                 </Popover>
               </th>
@@ -407,7 +448,8 @@ export function PageGrid({
           </thead>
           <tbody ref={cialo}>
             {od > 0 && <Odstep px={suma(tree.nodes.slice(0, od))} span={span} />}
-            {tree.nodes.slice(od, doo).map(({ row, children, open }) => {
+            {/* flatMap: klucze wierszy na jednej liście, więc przy sortowaniu wiersz się przenosi, a nie powstaje od nowa */}
+            {tree.nodes.slice(od, doo).flatMap(({ row, children, open }) => {
               const wspolne = { store, fields: kolumny, maksima, actions: czynnosci, nesting: podwiersze, gap: jestPodwiersz };
               return [
                 <GridRow key={row.id} {...wspolne} row={row} kids={childrenOf(row.id, rows)} open={open} selected={isRowSelected(row, selected)} current={panelRowId === row.id} />,
@@ -447,7 +489,9 @@ export function PageGrid({
                       e.preventDefault();
                       const w = store.addRow(nazwa);
                       setBlad(w.ok ? null : w.message);
-                      if (w.ok) setNazwa("");
+                      if (!w.ok) return;
+                      setNazwa("");
+                      setDodany(w.id);
                     }}
                     className={cn(POLE_NOWEGO, "w-[480px]")}
                   />
@@ -457,6 +501,16 @@ export function PageGrid({
                     {blad}
                   </span>
                 )}
+                <span role="status" className="-mt-1.5 mb-2 block pl-7 text-[12px] leading-4 text-[#52525b] empty:hidden">
+                  {schowany && !blad && (
+                    <>
+                      {`Wiersz „${rowTitle(schowany, fields)}” jest w tabeli, ale ukrywa go szukanie albo filtr. `}
+                      <button type="button" onClick={onClearSearch} className={LINK}>
+                        Pokaż wszystkie
+                      </button>
+                    </>
+                  )}
+                </span>
               </td>
             </tr>
           </tbody>
@@ -530,7 +584,7 @@ function PustaTabela({ store, onImport }: { store: PageStore; onImport: () => vo
     <div className="flex flex-col items-center gap-2 border-t border-black/[.07] px-6 pt-10 pb-11 text-center">
       <span className={cn(KK, "mb-1")}>:: pusta tabela</span>
       <b className="text-[16px] leading-5 font-semibold">Wpisz pierwszy wiersz albo zacznij od kolumn</b>
-      <span className="text-[13px] leading-[18px] text-[#52525b]">Najczęściej przydają się te cztery. Link i Status odblokują też nowy widok.</span>
+      <span className="text-[13px] leading-[18px] text-[#52525b]">{`Najczęściej przydają się te cztery.${linkField(store.fields) || boardField(store.fields) ? "" : " Link i Status odblokują też nowy widok."}`}</span>
       {szybkie.length > 0 && (
         <div className="mt-2 mb-1.5 flex flex-wrap justify-center gap-2">
           {szybkie.map((t) => (

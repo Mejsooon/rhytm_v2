@@ -265,6 +265,7 @@ export function RowPanel({
   return (
     <aside
       ref={panel}
+      data-panel={row.id}
       tabIndex={-1}
       role="dialog"
       aria-label={`Wiersz: ${rowTitle(row, fields)}`}

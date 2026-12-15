@@ -38,12 +38,13 @@ export function CardsView({ store, tree, onOpen, onAdd }: { store: PageStore; tr
           return (
             <article
               key={row.id}
+              data-wiersz={row.id}
               className="flex min-w-0 animate-[rh-mnin_.3s_cubic-bezier(.16,1,.3,1)_backwards] flex-col gap-3 rounded-[8px] border border-black/[.07] bg-white p-4 transition-colors duration-150 hover:border-black/[.16]"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <Favicon url={k.url ?? ""} large />
                 <div className="flex min-w-0 flex-col items-start gap-0.5">
-                  <button type="button" id={idKarty(row.id)} title={k.title} onClick={() => onOpen(row.id)} className={cn(NAZWA, "-my-0.5")}>
+                  <button type="button" data-fokus="" id={idKarty(row.id)} title={k.title} onClick={() => onOpen(row.id)} className={cn(NAZWA, "-my-0.5")}>
                     {k.title}
                   </button>
                   {href ? (

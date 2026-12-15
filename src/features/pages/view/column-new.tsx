@@ -7,15 +7,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
+  boardField,
   COLUMN_TYPES,
   draftErrors,
   draftWithFormat,
   emptyDraft,
+  linkField,
   NEW_OPTIONS_TEXT,
   NUMBER_FORMAT_META,
   optionsFromText,
   type ColumnDraft,
   type NumberFormat,
+  type PageField,
 } from "../page-model";
 import type { PageStore } from "../use-page-store";
 import { KK } from "./page-masthead";
@@ -29,8 +32,16 @@ export const LBL = cn(KK, "leading-5");
 export const BLAD = "text-[12px] leading-4 text-[#b42318]";
 export const PODPOWIEDZ = "block rounded-[6px] bg-[#f6faf7] px-2.5 py-2 text-[12.5px] leading-5 text-[#2f5239]";
 export const PRZYCISK = "h-8 rounded-[6px] px-3 text-[13.5px]";
+// Przyciski okienka przyklejone do dołu: w niskim oknie treść się przewija, a one są zawsze widoczne
+export const STOPKA = "sticky z-[1] flex justify-end gap-2 border-t border-black/[.07] bg-white";
 const CHIP =
   "inline-flex h-[30px] cursor-pointer items-center rounded-[6px] border border-black/10 bg-white px-[9px] text-[13px] font-medium text-[#3f3f46] shadow-xs outline-none hover:bg-black/[.04] focus-visible:shadow-focus aria-checked:border-[#18181b] aria-checked:bg-[#18181b] aria-checked:text-white";
+
+// Dopisek o typie; „Odblokuje widok…” tylko wtedy, gdy wśród pozostałych kolumn (`inne`) nie ma takiej, która już go daje
+export function opisTypu(type: ColumnDraft["type"], inne: PageField[]): string {
+  const jest = type === "url" ? linkField(inne) : type === "select" || type === "status" ? boardField(inne) : undefined;
+  return jest ? "" : (COLUMN_TYPES.find((t) => t.type === type)?.hint ?? "");
+}
 
 export function Chips<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
   return (
@@ -68,12 +79,13 @@ export function CalendarSwitch({ on, onChange }: { on: boolean; onChange: (on: b
   );
 }
 
-export function ColumnNew({ store, onClose }: { store: PageStore; onClose: () => void }) {
+export function ColumnNew({ store, onAdd, onClose }: { store: PageStore; onAdd: () => void; onClose: () => void }) {
   const [draft, setDraft] = useState<ColumnDraft>(emptyDraft);
   const [opcje, setOpcje] = useState("");
   const [proba, setProba] = useState(false);
   const bledy = proba ? draftErrors(draft, store.fields) : {};
   const wybor = draft.type === "select" || draft.type === "status" ? draft.type : null;
+  const opis = opisTypu(draft.type, store.fields);
 
   const zmien = (patch: Partial<ColumnDraft>) => {
     setProba(false);
@@ -87,6 +99,7 @@ export function ColumnNew({ store, onClose }: { store: PageStore; onClose: () =>
   };
   const dodaj = () => {
     if (Object.keys(draftErrors(draft, store.fields)).length) return setProba(true);
+    onAdd();
     void store.addField(draft);
     onClose();
   };
@@ -168,8 +181,8 @@ export function ColumnNew({ store, onClose }: { store: PageStore; onClose: () =>
         </div>
       )}
       {draft.type === "date" && <CalendarSwitch on={draft.calendar} onChange={(calendar) => zmien({ calendar })} />}
-      {COLUMN_TYPES.find((t) => t.type === draft.type)?.hint && <span className={PODPOWIEDZ}>{COLUMN_TYPES.find((t) => t.type === draft.type)!.hint}</span>}
-      <div className="flex justify-end gap-2">
+      {opis && <span className={PODPOWIEDZ}>{opis}</span>}
+      <div className={cn(STOPKA, "-bottom-4 -mx-4 -mb-4 px-4 py-3")}>
         <Button variant="outline" className={cn(PRZYCISK, "border-black/10 bg-white hover:bg-[#f6f6f6]")} onClick={onClose}>
           Anuluj
         </Button>

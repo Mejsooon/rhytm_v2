@@ -43,7 +43,12 @@ function Wiersz({ store, row, kids, fields, open, selected, current, nesting, ga
   return (
     <tr data-wiersz={row.id} className="group/wiersz">
       {fields.map((f, i) => (
-        <td key={f.id} className={cn("relative h-11 scroll-my-12 truncate border-t border-black/[.07] px-3 align-middle", i === 0 && "pl-[52px]", tlo)}>
+        <td
+          key={f.id}
+          // Pole do wpisywania otwiera klik w dowolne miejsce komórki, nie tylko w sam napis
+          onClick={(e) => !(e.target as Element).closest("button, a, input") && e.currentTarget.querySelector<HTMLElement>("[data-edytuj]")?.click()}
+          className={cn("relative h-11 scroll-my-12 truncate border-t border-black/[.07] px-3 align-middle has-[[data-edytuj]]:cursor-text", i === 0 && "pl-[52px]", tlo)}
+        >
           {i === 0 && (
             <button type="button" role="checkbox" aria-checked={selected} aria-label={`Zaznacz: ${tytul}`} onClick={() => actions.select(row)} className={PTASZEK_WIERSZA}>
               {selected && <Check aria-hidden="true" className="size-3" />}
@@ -68,6 +73,7 @@ function Wiersz({ store, row, kids, fields, open, selected, current, nesting, ga
               )}
               <button
                 type="button"
+                data-fokus=""
                 aria-label={`Otwórz: ${tytul}`}
                 onClick={() => actions.open(row.id)}
                 className="group/nazwa relative flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-[6px] border-0 bg-transparent px-1 text-left text-[#18181b] outline-none focus-visible:shadow-focus"

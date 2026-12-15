@@ -64,7 +64,7 @@ export function GridCell({ store, row, field }: { store: PageStore; row: PageRow
   }
 }
 
-// Tekst, liczba i data: klik otwiera pole, Enter i wyjście zapisują, Esc zostawia poprzednią wartość
+// Tekst, liczba i data: klik otwiera pole (w całej komórce, patrz page-grid-row), Enter i wyjście zapisują, Esc zostawia poprzednią wartość
 function Wpisywana({ store, row, field }: { store: PageStore; row: PageRow; field: PageField }) {
   const [szkic, setSzkic] = useState<string | null>(null);
   const przycisk = useRef<HTMLButtonElement>(null);
@@ -117,6 +117,7 @@ function Wpisywana({ store, row, field }: { store: PageStore; row: PageRow; fiel
         <button
           ref={przycisk}
           type="button"
+          data-edytuj=""
           aria-label={`${field.name}, ${tytul}: ${napis}. Edytuj`}
           onClick={() => setSzkic(editText(wartosc, field))}
           className={cn(klasa, "h-8 cursor-text rounded-[4px] border-0 bg-transparent p-0 text-left outline-none hover:text-[#18181b] focus-visible:shadow-focus", field.type === "text" && "flex-1")}

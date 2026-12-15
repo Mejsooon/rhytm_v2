@@ -79,6 +79,7 @@ export function ViewBar({ store }: { store: PageStore }) {
                 <button
                   type="button"
                   aria-pressed={on}
+                  data-fokus={on ? "" : undefined}
                   // „Wszystkie” czyści też filtr ustawiony bez widoku
                   onClick={() => (on && v ? undefined : idz(v?.id ?? null))}
                   className={`inline-flex h-8 min-w-0 cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 font-medium ${FOKUS} ${on ? "bg-black/[.06] text-[#18181b]" : "text-[#52525b] hover:bg-black/[.04]"}`}
