@@ -16,7 +16,7 @@ import { blockLabel, courseInitials, PLATFORM_ICON, type Course, type LearnData 
 
 // Stała funkcja: nowa przy każdym renderze uruchamiałaby efekty licznika
 const PROCENT = (v: number) => `${v}%`;
-const TH = "h-10 bg-[#fafafa] text-left font-mono text-[11px] font-medium tracking-[.07em] text-[#71717a] uppercase first:pl-6 last:pr-6";
+const TH = "h-10 bg-[#fafafa] text-left font-mono text-[11px] font-medium tracking-[.07em] text-muted-foreground uppercase first:pl-6 last:pr-6";
 const LICZBA = "font-mono text-[12.5px] tabular-nums";
 
 export function CourseFeature({
@@ -145,7 +145,7 @@ export function CourseFeature({
                 const nr = c.done + 1 + i;
                 return (
                   <tr key={`${c.id}|${nr}`} className="group/l animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both] border-t border-black/[.07] hover:bg-[#fcfcfb]">
-                    <td className={cn(LICZBA, "h-11 pl-6 text-[#8a8a86] group-first/l:text-[#2f5239]")}>{String(nr + 1).padStart(2, "0")}</td>
+                    <td className={cn(LICZBA, "h-11 pl-6 text-muted-foreground group-first/l:text-[#2f5239]")}>{String(nr + 1).padStart(2, "0")}</td>
                     <td className="h-11 truncate group-first/l:font-medium" title={lessonName(c, nr)}>
                       {lessonName(c, nr)}
                     </td>
@@ -156,9 +156,9 @@ export function CourseFeature({
             </tbody>
           </table>
           {c.lessons.length - c.done <= 1 && (
-            <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">To już ostatnia lekcja tego kursu.</p>
+            <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">To już ostatnia lekcja tego kursu.</p>
           )}
-          <div className="flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">
+          <div className="flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
             <span>
               {"Ukończona lekcja to "}
               <b className="font-medium text-[#18181b]">{`${c.lessonMin} min`}</b>

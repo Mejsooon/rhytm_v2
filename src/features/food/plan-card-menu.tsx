@@ -14,7 +14,7 @@ import { canEdit, entryValue, MAKS_TYGODNI_W_PRZOD, mealOf, weekDays, type Entry
 import { dayDate, dayShort, stepAmount, times } from "./plan-model";
 
 export const OKNO = "flex flex-col gap-0.5 rounded-[8px] border-black/[.07] p-1.5";
-export const NAGLOWEK = "px-1.5 pt-1 pb-0.5 font-mono text-[10.5px] leading-4 tracking-[.07em] text-[#71717a] uppercase";
+export const NAGLOWEK = "px-1.5 pt-1 pb-0.5 font-mono text-[11px] leading-4 tracking-[.07em] text-muted-foreground uppercase";
 export const POZYCJA =
   "flex h-[30px] w-full flex-none cursor-pointer items-center gap-2 rounded-[4px] border-0 bg-transparent px-1.5 text-left text-[13px] whitespace-nowrap text-[#18181b] no-underline outline-none hover:bg-black/[.04] focus-visible:shadow-[inset_0_0_0_2px_#18181b]";
 export const KWADRAT = "mr-0.5 size-2 flex-none rounded-[2px]";
@@ -84,7 +84,7 @@ export function PlanCard({
           aria-label={`${op === "move" ? "Przenieś na" : "Duplikuj na"} ${nastepny ? dayDate(date) : dayShort(date)} · ${posilek}`}
           disabled={date < data.today || (op === "move" && date === e.date)}
           onClick={() => zapisz({ op, id: e.id, date, meal: e.meal }, `„${w.name}” ${op === "move" ? "→ " : "zduplikowane na "}${nastepny ? dayDate(date) : dayShort(date)} · ${posilek}`)}
-          className="h-6 cursor-pointer rounded-[4px] border border-black/10 bg-white p-0 font-mono text-[10.5px] text-[#18181b] outline-none hover:border-[#3f7350] hover:bg-[#ecf5ee] focus-visible:shadow-[0_0_0_2px_#18181b] disabled:cursor-not-allowed disabled:border-black/10 disabled:bg-[#fafafa] disabled:opacity-35"
+          className="h-6 cursor-pointer rounded-[4px] border border-black/10 bg-white p-0 font-mono text-[11px] text-[#18181b] outline-none hover:border-[#3f7350] hover:bg-[#ecf5ee] focus-visible:shadow-[0_0_0_2px_#18181b] disabled:cursor-not-allowed disabled:border-black/10 disabled:bg-[#fafafa] disabled:opacity-35"
         >
           {nastepny ? Number(date.slice(8)) : dayShort(date)}
         </button>
@@ -111,18 +111,18 @@ export function PlanCard({
         doPrzodu && "cursor-grab",
         zjedzone && "bg-[#f6f6f5] shadow-none",
         czeka && "border-dashed border-[#e0a070] bg-[#fffaf5] shadow-none hover:border-[#e0a070]",
-        pominiete && "opacity-75",
+        pominiete && "opacity-90",
         dragged && "opacity-40",
       )}
     >
       {/* Klik w nazwę to skrót myszą; klawiatura ma „…” */}
       <span
         onClick={poprawka ? () => setOtwarte(true) : undefined}
-        className={cn("min-w-0 truncate text-[13px] leading-[18px] font-medium", zjedzone && "text-[#71717a]", pominiete && "text-[#a1a1aa] line-through", poprawka && "cursor-pointer")}
+        className={cn("min-w-0 truncate text-[13px] leading-[18px] font-medium", (zjedzone || pominiete) && "text-muted-foreground", pominiete && "line-through", poprawka && "cursor-pointer")}
       >
         {w.name}
       </span>
-      <span className="flex min-w-0 items-center gap-1 overflow-hidden font-mono text-[11px] leading-4 whitespace-nowrap text-[#71717a]">
+      <span className="flex min-w-0 items-center gap-1 overflow-hidden font-mono text-[11px] leading-4 whitespace-nowrap text-muted-foreground">
         <i className={KWADRAT} style={{ background: e.recipeId ? recipeColor(e.recipeId, data.recipes) : "#a1a1aa" } as CSSProperties} />
         {zjedzone && <Check role="img" aria-label="zjedzone" strokeWidth={3} className="size-[11px] flex-none text-[#3f7350]" />}
         {`${e.recipeId ? times(e.qty) : (miara ?? gramy)} · ${fmt(w.kcal)}`}
@@ -135,7 +135,7 @@ export function PlanCard({
               type="button"
               id={e.id}
               aria-label={`Akcje: ${w.name}, ${gdzie}`}
-              className="absolute top-1 right-1 grid size-[22px] cursor-pointer place-items-center rounded-[5px] border-0 bg-white p-0 text-[#52525b] opacity-0 shadow-[0_0_0_1px_rgba(0,0,0,.07),0_1px_2px_rgba(0,0,0,.06)] outline-none group-focus-within/karta:opacity-100 group-hover/karta:opacity-100 hover:bg-[#f4f4f5] hover:text-[#18181b] focus-visible:shadow-[0_0_0_2px_#3f7350] aria-expanded:bg-[#f4f4f5] aria-expanded:opacity-100"
+              className="absolute top-1 right-1 grid size-[22px] after:absolute after:-inset-[3px] cursor-pointer place-items-center rounded-[5px] border-0 bg-white p-0 text-[#52525b] opacity-0 shadow-[0_0_0_1px_rgba(0,0,0,.07),0_1px_2px_rgba(0,0,0,.06)] outline-none group-focus-within/karta:opacity-100 group-hover/karta:opacity-100 hover:bg-[#f4f4f5] hover:text-[#18181b] focus-visible:shadow-[0_0_0_2px_#3f7350] aria-expanded:bg-[#f4f4f5] aria-expanded:opacity-100"
             >
               <Ellipsis aria-hidden="true" className="size-3.5" />
             </button>

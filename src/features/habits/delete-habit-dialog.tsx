@@ -95,7 +95,7 @@ export function DeleteHabitDialog({
             checked={zgoda}
             disabled={pending}
             onCheckedChange={(v) => setZgoda(v === true)}
-            className="size-[18px] border-black/10 shadow-none data-[state=checked]:border-[#b42318] data-[state=checked]:bg-[#b42318]"
+            className="size-[18px] shadow-none data-[state=checked]:border-[#b42318] data-[state=checked]:bg-[#b42318]"
           />
           Rozumiem, historia zniknie
         </label>

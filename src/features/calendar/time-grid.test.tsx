@@ -545,12 +545,12 @@ describe("TimeGrid", () => {
       wyrenderuj({ sport: [trening(), planZSzablonu()] });
       const bieg = screen.getByRole("link", { name: /Spokojny/ });
       expect(bieg.style.borderTop).toBe("1px dashed rgb(194, 65, 12)");
-      expect(bieg).toHaveClass("bg-background", "opacity-[.72]");
+      expect(bieg).toHaveClass("bg-background", "opacity-[.82]");
       expect(bieg.querySelector("svg.lucide-activity")).not.toBeNull();
       expect(bieg).not.toHaveAttribute("data-planned");
       const plan = screen.getByRole("link", { name: /Push/ });
       expect(plan.style.borderTop).toBe("1px dashed rgb(194, 65, 12)");
-      expect(plan).not.toHaveClass("opacity-[.72]");
+      expect(plan).not.toHaveClass("opacity-[.82]");
       expect(plan).toHaveAttribute("data-planned", "true");
       expect(plan).toHaveTextContent("18:30–20:00");
       // 18:30 w tygodniu (48 px / h) i 1,5 h

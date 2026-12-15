@@ -14,7 +14,7 @@ import { kwota, moneyPanel, monthOf, type SplitTrips } from "./list-model";
 import { bookingName, dayText, tripZl } from "./model";
 import { PACK_GROUPS, templateItems, TEMPLATES, type Template } from "./packing";
 
-const TH = "h-8 px-1.5 font-mono text-[10.5px] font-medium tracking-[.07em] text-[#71717a] uppercase first:pl-6 last:pr-6";
+const TH = "h-8 px-1.5 font-mono text-[11px] font-medium tracking-[.07em] text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-10 truncate border-t border-black/[.07] px-1.5 first:pl-6 last:pr-6";
 const CYFRY = "text-right font-mono text-xs tabular-nums";
 const IKONY = { city: Building2, mountain: Mountain, beach: Umbrella };
@@ -39,7 +39,7 @@ export function TravelSide({ split, currency, onAdd }: { split: SplitTrips; curr
             <span className="kk">{`Plan ${year}`}</span>
             <b className="font-mono text-xl leading-6 font-semibold tracking-[-.02em] tabular-nums">
               {`${kwota(m.paid)} `}
-              <small className="text-[11.5px] font-normal tracking-normal text-[#8a8a86]">{`/ ${zl(m.budget)}`}</small>
+              <small className="text-[11.5px] font-normal tracking-normal text-muted-foreground">{`/ ${zl(m.budget)}`}</small>
             </b>
           </div>
           <EatBar eaten={m.paid} plan={m.total - m.paid} of={m.budget} label={`Kategoria Podróże ${year}: opłacone ${zl(m.paid)} z planu ${zl(m.budget)}`} />
@@ -65,7 +65,7 @@ export function TravelSide({ split, currency, onAdd }: { split: SplitTrips; curr
                 const nazwa = `${t.trip.title} · ${monthOf(t.trip.start)} ${t.trip.start.slice(0, 4)}`;
                 const miniony = t.state === "past";
                 return (
-                  <tr key={t.trip.id} className={cn(miniony && "text-[#8a8a86]")}>
+                  <tr key={t.trip.id} className={cn(miniony && "text-muted-foreground")}>
                     <td title={nazwa} className={TD}>
                       <i aria-hidden="true" className="mr-2 inline-block size-2 rounded-[2px] align-[1px]" style={{ background: t.trip.color }} />
                       {nazwa}
@@ -78,7 +78,7 @@ export function TravelSide({ split, currency, onAdd }: { split: SplitTrips; curr
             </tbody>
           </table>
         )}
-        <p className="m-0 px-6 pt-2.5 pb-3.5 text-xs leading-[17px] text-[#71717a]">
+        <p className="m-0 px-6 pt-2.5 pb-3.5 text-xs leading-[17px] text-muted-foreground">
           {m.next && (
             <>
               {"Najbliższa płatność: "}
@@ -116,7 +116,7 @@ export function TravelSide({ split, currency, onAdd }: { split: SplitTrips; curr
                 </span>
                 <span className="flex min-w-0 flex-col">
                   <b className="truncate leading-5 font-medium">{TEMPLATES[s].label}</b>
-                  <small title={opis} className="truncate text-xs leading-5 text-[#71717a]">
+                  <small title={opis} className="truncate text-xs leading-5 text-muted-foreground">
                     {opis}
                   </small>
                 </span>

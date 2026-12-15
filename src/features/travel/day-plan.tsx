@@ -21,7 +21,7 @@ import type { useTripSave } from "./use-trip-save";
 
 export const KIND_ICON: Record<PointKind, LucideIcon> = { air: Plane, bed: Bed, see: Landmark, food: Utensils, transit: TrainFront };
 const TRAVEL_ICON: Record<Travel, LucideIcon> = { walk: Footprints, car: CarFront, straight: Route };
-export const SUFIKS = "pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-[#71717a] not-italic";
+export const SUFIKS = "pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-muted-foreground not-italic";
 export const dayColor = (day: number) => DAY_COLORS[(day - 1) % DAY_COLORS.length];
 
 // Pola tekstowe punktu, wspólne dla dodawania w dniu i okna edycji
@@ -52,9 +52,9 @@ export function rowsText(rows: PlanRow[]): string {
   return [punkty && plPlural(punkty, "punkt", "punkty", "punktów"), loty && (loty === 1 ? "lot" : plPlural(loty, "lot", "loty", "lotów"))].filter(Boolean).join(" · ");
 }
 
-const IKONA = "grid size-6 place-items-center rounded-[4px] border-0 bg-transparent p-0 text-[#a1a1aa] outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus";
+const IKONA = "grid size-6 place-items-center rounded-[4px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus";
 const KAL =
-  "grid size-6 place-items-center rounded-[4px] border border-black/10 bg-white p-0 text-[#a1a1aa] outline-none hover:border-[#3f7350] hover:text-[#3f7350] focus-visible:shadow-focus aria-checked:border-[#3f7350] aria-checked:bg-[#3f7350] aria-checked:text-white";
+  "grid size-6 place-items-center rounded-[4px] border border-black/10 bg-white p-0 text-muted-foreground outline-none hover:border-[#3f7350] hover:text-[#3f7350] focus-visible:shadow-focus aria-checked:border-[#3f7350] aria-checked:bg-[#3f7350] aria-checked:text-white";
 
 // Otwarte dodawanie: dzień i wpisane pola. Zmiana dnia przenosi je, a po nieudanym zapisie wracają
 export type Adding = { day: number; draft: PointDraft };
@@ -160,8 +160,8 @@ export function DayPlan({
                   {day}
                 </span>
                 <b className="text-sm font-semibold">{`Dzień ${day}`}</b>
-                <span className="font-mono text-xs text-[#71717a]">{dayText(date)}</span>
-                <span className="ml-auto truncate font-mono text-[11.5px] text-[#8a8a86]">
+                <span className="font-mono text-xs text-muted-foreground">{dayText(date)}</span>
+                <span className="ml-auto truncate font-mono text-[11.5px] text-muted-foreground">
                   {wiersze.length ? [rowsText(wiersze), suma ? tripZl(suma, currency) : "bez kosztów", km && `≈ ${kmText(km)}`].filter(Boolean).join(" · ") : "pusty"}
                 </span>
                 {wiersze.length > 0 && (
@@ -199,14 +199,14 @@ export function DayPlan({
                     <span className="font-mono text-[12.5px] leading-4 whitespace-nowrap">
                       {r.startMin === null ? "—" : timeText(r.startMin, clock)}
                       {!r.guessedEnd && r.endMin !== null && (
-                        <small className="block text-[10.5px] leading-3 text-[#8a8a86]">{`–${timeText(r.endMin, clock)}`}</small>
+                        <small className="block text-[11px] leading-3 text-muted-foreground">{`–${timeText(r.endMin, clock)}`}</small>
                       )}
                     </span>
-                    <span className={cn("grid size-5 place-items-center rounded-[4px] font-mono text-[10.5px] leading-none font-semibold text-white", nocleg ? "bg-[#18181b]" : "bg-[var(--c)]")}>
+                    <span className={cn("grid size-5 place-items-center rounded-[4px] font-mono text-[11px] leading-none font-semibold text-white", nocleg ? "bg-[#18181b]" : "bg-[var(--c)]")}>
                       {lot ? <Plane aria-hidden="true" className="size-3" /> : nocleg ? <Bed aria-hidden="true" className="size-3" strokeWidth={2.2} /> : numery.get(p!.id)}
                     </span>
                     <span className="flex min-w-0 items-center gap-2">
-                      <Ikona aria-hidden="true" className="size-3.5 flex-none text-[#71717a]" />
+                      <Ikona aria-hidden="true" className="size-3.5 flex-none text-muted-foreground" />
                       {p ? (
                         <button type="button" title={r.title} aria-pressed={zaznaczony} className="min-w-0 cursor-pointer truncate rounded-[3px] border-0 bg-transparent p-0 text-left font-medium outline-none focus-visible:shadow-focus">
                           {r.title}
@@ -217,12 +217,12 @@ export function DayPlan({
                         </b>
                       )}
                       {lot ? (
-                        <small className="min-w-10 shrink-[10] truncate text-xs text-[#8a8a86]">{[lot.number, `${lot.from.city} → ${lot.to.city}`, lot.endDate > lot.date && "ląduje następnego dnia"].filter(Boolean).join(" · ")}</small>
+                        <small className="min-w-10 shrink-[10] truncate text-xs text-muted-foreground">{[lot.number, `${lot.from.city} → ${lot.to.city}`, lot.endDate > lot.date && "ląduje następnego dnia"].filter(Boolean).join(" · ")}</small>
                       ) : nocleg || p!.at ? (
-                        <small className="min-w-10 shrink-[10] truncate text-xs text-[#8a8a86]">{nocleg ? trip.stay || "Nocleg" : p!.place}</small>
+                        <small className="min-w-10 shrink-[10] truncate text-xs text-muted-foreground">{nocleg ? trip.stay || "Nocleg" : p!.place}</small>
                       ) : (
                         <>
-                          <small className="flex-none text-xs text-[#8a8a86]">bez adresu</small>
+                          <small className="flex-none text-xs text-muted-foreground">bez adresu</small>
                           <button
                             type="button"
                             aria-label={`Dodaj miejsce: ${r.title}`}
@@ -291,7 +291,7 @@ export function DayPlan({
               })}
 
               {!wiersze.length && !otwarte && (
-                <div className="flex h-12 items-center justify-between gap-3 rounded-[6px] border border-dashed border-black/[.14] pr-2 pl-3.5 text-[13px] text-[#71717a]">
+                <div className="flex h-12 items-center justify-between gap-3 rounded-[6px] border border-dashed border-black/[.14] pr-2 pl-3.5 text-[13px] text-muted-foreground">
                   <span className="truncate">Pusty dzień · nic jeszcze nie zaplanowane</span>
                   <Button
                     id={`dodaj-${day}`}
@@ -311,7 +311,7 @@ export function DayPlan({
         })}
       </div>
 
-      <p className="m-0 flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">
+      <p className="m-0 flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
         <span>
           plan <b className="font-medium text-[#18181b]">{tripZl(tripBudget(data).plan, currency)}</b>
           {` · ${plPlural(bloki, "blok", "bloki", "bloków")} w Kalendarzu`}
@@ -335,7 +335,7 @@ function Leg({ leg, title, wide, onTravel }: { leg: RouteLeg; title: string; wid
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`Dojazd do: ${title}. ${legText(leg)}. Zmień sposób`}
-          className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[4px] border-0 bg-transparent px-1.5 font-mono text-[11px] text-[#71717a] outline-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:shadow-focus"
+          className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[4px] border-0 bg-transparent px-1.5 font-mono text-[11px] text-muted-foreground outline-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:shadow-focus"
         >
           <Ikona aria-hidden="true" className="size-3 flex-none" />
           {legText(leg)}
@@ -346,7 +346,7 @@ function Leg({ leg, title, wide, onTravel }: { leg: RouteLeg; title: string; wid
             {TRAVELS.map((t) => (
               <DropdownMenuRadioItem key={t} value={t}>
                 {TRAVEL_NAME[t]}
-                {t === "straight" && <span className="text-[#71717a]">pociąg, metro, prom</span>}
+                {t === "straight" && <span className="text-muted-foreground">pociąg, metro, prom</span>}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
@@ -409,7 +409,7 @@ function AddPoint({ day, draft, onDraft, currency, bed, onAdd, onCancel }: { day
           {blad.message}
         </p>
       )}
-      <span className="mt-1.5 mb-1 block font-mono text-[11px] leading-4 text-[#8a8a86]">{`930 → 09:30 · bez „do” blok w Kalendarzu trwa godzinę${bed ? " · punkt bez adresu stanie przy noclegu" : ""}`}</span>
+      <span className="mt-1.5 mb-1 block font-mono text-[11px] leading-4 text-muted-foreground">{`930 → 09:30 · bez „do” blok w Kalendarzu trwa godzinę${bed ? " · punkt bez adresu stanie przy noclegu" : ""}`}</span>
     </div>
   );
 }

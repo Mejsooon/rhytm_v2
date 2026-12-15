@@ -39,7 +39,7 @@ const KOLUMNY: { k: string; t: string; klasa?: string; kwota?: boolean; v: (s: S
   { k: "date", t: "Odnowienie", klasa: "w-[150px] pl-2.5 @max-[740px]/lista:w-[102px] @min-[1000px]/lista:w-[200px] @min-[1000px]/lista:pl-6", v: (s) => s.next },
 ];
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-1.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-4";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-1.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
 const TD = "h-11 border-t border-black/[.07] px-1.5 py-0 align-middle whitespace-nowrap group-first/s:border-t-0 first:pl-6 last:pr-4";
 const KWOTA = "text-right font-mono text-[12.5px]";
 
@@ -153,19 +153,19 @@ export function SubsList({
                 className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
               >
                 {t}
-                <span className="ml-0.5 font-mono text-[11px] text-[#71717a]">{subs.filter(pasuje).length}</span>
+                <span className="ml-0.5 font-mono text-[11px] text-muted-foreground">{subs.filter(pasuje).length}</span>
               </TabsTrigger>
             ))}
           </TabsList>
           <div className="flex min-w-0 items-center gap-2">
-            <label className="flex h-8 w-[170px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+            <label className="flex h-8 w-[170px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
               <Search aria-hidden="true" className="size-3.5 flex-none" />
               <input
                 placeholder="Szukaj"
                 aria-label="Szukaj subskrypcji"
                 value={f.query}
                 onChange={(e) => onFilter({ ...f, query: e.target.value })}
-                className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-[#71717a]"
+                className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
               />
             </label>
             <Popover open={rodzajOtwarty} onOpenChange={setRodzajOtwarty}>
@@ -198,7 +198,7 @@ export function SubsList({
                     <Checkbox
                       checked={f.kinds.includes(k)}
                       onCheckedChange={(v) => onFilter({ ...f, kinds: v === true ? [...f.kinds, k] : f.kinds.filter((x) => x !== k) })}
-                      className="border-black/10 data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
+                      className="data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
                     />
                     <Kropka rodzaj={k} />
                     <span className="min-w-0 flex-1 truncate">{k}</span>
@@ -247,7 +247,7 @@ export function SubsList({
                           type="button"
                           onClick={() => setSort({ k: c.k, dir: sort.k === c.k ? -sort.dir : 1 })}
                           className={cn(
-                            "inline-flex cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-0 text-inherit uppercase outline-none hover:text-[#18181b] focus-visible:shadow-focus",
+                            "relative inline-flex after:absolute after:-inset-1 cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-0 text-inherit uppercase outline-none hover:text-[#18181b] focus-visible:shadow-focus",
                             c.kwota && "flex-row-reverse",
                           )}
                         >
@@ -269,15 +269,15 @@ export function SubsList({
                   {wiersze.map((s) => {
                     const miesiecznie = naMiesiac(s);
                     return (
-                      <tr key={s.rowId} className={cn("group/s hover:bg-[#fcfcfb]", !s.active && "text-[#a1a1aa]")}>
+                      <tr key={s.rowId} className={cn("group/s hover:bg-[#fcfcfb]", !s.active && "text-muted-foreground")}>
                         <td className={TD}>
                           <span className="flex min-w-0 items-center gap-2.5">
-                            <Inicjaly s={s} className={cn("size-7 text-[11px]", !s.active && "opacity-55")} />
+                            <Inicjaly s={s} className={cn("size-7 text-[11px]", !s.active && "opacity-95")} />
                             <span className="flex min-w-0 flex-col">
                               <b className="truncate leading-5 font-medium" title={s.name}>
                                 {s.name}
                               </b>
-                              <span className="hidden items-center gap-1.5 text-xs leading-4 text-[#71717a] @max-[740px]/lista:flex">
+                              <span className="hidden items-center gap-1.5 text-xs leading-4 text-muted-foreground @max-[740px]/lista:flex">
                                 <Kropka rodzaj={s.kind.label} />
                                 <span className="truncate">{s.kind.label}</span>
                               </span>
@@ -309,8 +309,8 @@ export function SubsList({
                           ) : (
                             <>
                               {dzienMies(s.next)}
-                              <span className="text-[#8a8a86] @max-[740px]/lista:hidden"> · </span>
-                              <span className="text-[#8a8a86] @max-[740px]/lista:block">{s.active ? kiedy(s.days) : "wstrzymana"}</span>
+                              <span className="text-muted-foreground @max-[740px]/lista:hidden"> · </span>
+                              <span className="text-muted-foreground @max-[740px]/lista:block">{s.active ? kiedy(s.days) : "wstrzymana"}</span>
                             </>
                           )}
                         </td>
@@ -349,7 +349,7 @@ export function SubsList({
                             <div className="flex items-center gap-2">
                               <Inicjaly s={s} className="size-9 text-[13px]" />
                               <span className="flex min-w-0 flex-1 flex-col">
-                                <b className={cn("truncate leading-5 font-medium", !s.active && "text-[#71717a]")} title={s.name}>
+                                <b className={cn("truncate leading-5 font-medium", !s.active && "text-muted-foreground")} title={s.name}>
                                   {s.name}
                                 </b>
                                 <span className="truncate text-xs leading-4 text-[#52525b]">{s.kind.label}</span>
@@ -357,7 +357,7 @@ export function SubsList({
                               <span className="-mr-1.5 flex-none">{menu(s)}</span>
                             </div>
                             <div className="flex flex-wrap items-baseline gap-x-1 gap-y-1 whitespace-nowrap">
-                              <b className={cn("text-[18px] leading-6 font-semibold tracking-[-.02em] tabular-nums", !s.active && "text-[#71717a]")}>
+                              <b className={cn("text-[18px] leading-6 font-semibold tracking-[-.02em] tabular-nums", !s.active && "text-muted-foreground")}>
                                 {s.price === null ? "—" : formatZl(s.price, currency)}
                               </b>
                               {s.price !== null && <span className="text-xs leading-4 text-[#52525b]">{s.cycle === "year" ? "/ rok" : "/ mies."}</span>}
@@ -400,7 +400,7 @@ export function SubsList({
           )}
         </TabsContent>
       </Tabs>
-      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">
+      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
         {`${pokazane.length} z ${subs.length}${f.kind === null ? "" : ` · rodzaj ${f.kind}`} · suma pokazanych ${formatZl(subsTotals(pokazane).monthly, currency)} / mies.`}
       </p>
     </section>

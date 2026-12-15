@@ -20,7 +20,7 @@ const PUSTE: Record<Course["status"], string> = {
 };
 const POZYCJA = "gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
 const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-4";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
 const TD = "h-11 border-t border-black/[.07] px-2 py-0 whitespace-nowrap group-first/k:border-t-0 first:pl-6 last:pr-4";
 // Wąska karta: platformę widać w kafelku, następną lekcję w panelu, a przyciski muszą się zmieścić
 const SZEROKO = "@max-[700px]/kursy:hidden";
@@ -76,14 +76,14 @@ export function CoursesTable({
           <b>Moje kursy</b>
           {` · ${wszystkie}`}
         </span>
-        <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+        <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
           <Search aria-hidden="true" className="size-3.5 flex-none" />
           <input
             placeholder="Szukaj kursu"
             aria-label="Szukaj kursu"
             value={szukane}
             onChange={(e) => setSzukane(e.target.value)}
-            className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-[#71717a]"
+            className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
           />
         </label>
       </div>
@@ -98,7 +98,7 @@ export function CoursesTable({
                 className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
               >
                 {`${COURSE_STATUS[s]} `}
-                <span className="ml-0.5 font-mono text-[11px] text-[#71717a]">{data.courses.filter((c) => c.status === s).length}</span>
+                <span className="ml-0.5 font-mono text-[11px] text-muted-foreground">{data.courses.filter((c) => c.status === s).length}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -180,7 +180,7 @@ export function CoursesTable({
                         <td className={cn(TD, SZEROKO, "truncate text-[13px] text-[#52525b]")} title={nastepna(c)}>
                           {nastepna(c)}
                         </td>
-                        <td className={cn(TD, "font-mono text-[12.5px] tabular-nums", !c.due && "text-[#a1a1aa]")}>{c.due ? formatDatePl(c.due).slice(0, 5) : "—"}</td>
+                        <td className={cn(TD, "font-mono text-[12.5px] tabular-nums", !c.due && "text-muted-foreground")}>{c.due ? formatDatePl(c.due).slice(0, 5) : "—"}</td>
                         <td className={TD}>
                           <span className="flex items-center justify-end gap-1">
                             {c.status === "active" && (
@@ -244,7 +244,7 @@ export function CoursesTable({
         </TabsContent>
       </Tabs>
 
-      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">
+      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
         {`${pokazane.length} z ${wszystkie} ${wszystkie === 1 ? "kursu" : "kursów"} · ${COURSE_STATUS[tab].toLowerCase()}${fraza ? ` · szukasz „${fraza}”` : ""}`}
       </p>
     </section>

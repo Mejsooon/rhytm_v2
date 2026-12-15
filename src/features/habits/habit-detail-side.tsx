@@ -81,7 +81,7 @@ export function NextTime({
             aria-hidden="true"
             className="flex h-[52px] w-12 flex-none flex-col items-center overflow-hidden rounded-[6px] border border-black/[.07] bg-white font-mono"
           >
-            <span className="w-full bg-[#3f7350] text-center text-[10.5px] leading-4 font-semibold tracking-[.06em] text-white uppercase">
+            <span className="w-full bg-[#3f7350] text-center text-[11px] leading-4 font-semibold tracking-[.06em] text-white uppercase">
               {MIESIACE[Number(dzien.slice(5, 7)) - 1].slice(0, 3)}
             </span>
             <b className="text-xl leading-[34px] font-semibold tabular-nums">{Number(dzien.slice(8))}</b>
@@ -137,7 +137,7 @@ export function LastWeeks({ habit, checks, today, weekStart }: { habit: Habit; c
             onKeyDown={(e) => e.key === "Escape" && setWskazany(null)}
             className="flex min-w-0 cursor-crosshair flex-col items-center gap-1 rounded-[4px] outline-none focus-visible:shadow-[0_0_0_2px_#3f7350]"
           >
-            <span className="font-mono text-[10.5px] leading-5 font-medium text-[#52525b] tabular-nums">{t.target ? `${t.done}/${t.target}` : "—"}</span>
+            <span className="font-mono text-[11px] leading-5 font-medium text-[#52525b] tabular-nums">{t.target ? `${t.done}/${t.target}` : "—"}</span>
             <span className="flex w-full max-w-6 flex-1 items-end rounded-[3px] bg-black/[.05]">
               {t.target > 0 && (
                 <i
@@ -153,7 +153,7 @@ export function LastWeeks({ habit, checks, today, weekStart }: { habit: Habit; c
                 />
               )}
             </span>
-            <span className="font-mono text-[10px] leading-4 tracking-[-.02em] whitespace-nowrap text-[#8a8a86] tabular-nums">{t.od}</span>
+            <span className="font-mono text-[11px] leading-4 tracking-[-.01em] whitespace-nowrap text-muted-foreground tabular-nums">{t.od}</span>
           </div>
         ))}
         {dymek && (

@@ -38,18 +38,18 @@ const Lista = memo(function Lista({ label, trafienia, wybrana, onWybierz }: { la
             <b title={p.name} className="truncate text-[13.5px] font-medium">
               {p.name}
             </b>
-            <small className="truncate font-mono text-[11px] text-[#71717a]">{p.opis}</small>
+            <small className="truncate font-mono text-[11px] text-muted-foreground">{p.opis}</small>
           </span>
           <span
             aria-hidden="true"
-            className="grid size-4 flex-none place-items-center rounded-[4px] border border-black/10 text-transparent group-data-[state=checked]:border-[#3f7350] group-data-[state=checked]:bg-[#3f7350] group-data-[state=checked]:text-white"
+            className="grid size-4 flex-none place-items-center rounded-[4px] border border-[#8a8a86] text-transparent group-data-[state=checked]:border-[#3f7350] group-data-[state=checked]:bg-[#3f7350] group-data-[state=checked]:text-white"
           >
             <Check className="size-2.5" strokeWidth={3.5} />
           </span>
         </RadioGroupPrimitive.Item>
       ))}
       {trafienia.length > MAKS_TRAFIEN && (
-        <span className="border-t border-black/[.07] px-3 py-2 text-xs leading-4 text-[#71717a]">{`Widać ${MAKS_TRAFIEN} z ${trafienia.length}. Wpisz nazwę, żeby zawęzić listę.`}</span>
+        <span className="border-t border-black/[.07] px-3 py-2 text-xs leading-4 text-muted-foreground">{`Widać ${MAKS_TRAFIEN} z ${trafienia.length}. Wpisz nazwę, żeby zawęzić listę.`}</span>
       )}
     </RadioGroupPrimitive.Root>
   );
@@ -174,7 +174,7 @@ export function AddMealDialog({
             {MEALS.map((m) => (
               <ToggleGroupItem key={m.key} value={m.key} className={cn(SEG_ITEM, "h-11 flex-col gap-0 text-sm leading-4")}>
                 {m.label}
-                <small className="font-mono text-[10.5px] leading-4 font-normal text-[#71717a]">{godzina(m.startMin)}</small>
+                <small className="font-mono text-[11px] leading-4 font-normal text-muted-foreground">{godzina(m.startMin)}</small>
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
@@ -203,27 +203,27 @@ export function AddMealDialog({
                 className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
               >
                 {nazwa}
-                <span className="font-mono text-[11px] text-[#71717a]">{ile}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">{ile}</span>
               </TabsTrigger>
             ))}
           </TabsList>
         </Tabs>
 
         <div id="nd-pozycje" role="tabpanel" aria-label={tab === "recipe" ? "Przepis" : "Produkt"} className={FLD}>
-          <label className="flex h-9 flex-none items-center gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+          <label className="flex h-9 flex-none items-center gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
             <Search aria-hidden="true" className="size-3.5 flex-none" />
             <input
               placeholder={tab === "recipe" ? "Szukaj przepisu lub składnika" : "Szukaj produktu"}
               aria-label={tab === "recipe" ? "Szukaj przepisu lub składnika" : "Szukaj produktu"}
               value={szukane}
               onChange={(e) => setSzukane(e.target.value)}
-              className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-[#71717a]"
+              className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
             />
           </label>
           {trafienia.length > 0 ? (
             <Lista label={tab === "recipe" ? "Przepisy" : "Produkty"} trafienia={trafienia} wybrana={wybrana} onWybierz={wybierz} />
           ) : (
-            <div className="rounded-[6px] border border-black/10 px-3 py-4 text-[13px] leading-5 text-[#71717a]">
+            <div className="rounded-[6px] border border-black/10 px-3 py-4 text-[13px] leading-5 text-muted-foreground">
               {fraza ? `Nic nie pasuje do „${szukane.trim()}”.` : "Nie masz jeszcze przepisów. Wybierz produkt albo dodaj przepis w widoku Przepisy."}
             </div>
           )}
@@ -261,7 +261,7 @@ export function AddMealDialog({
                 <>
                   <div className="flex items-center gap-2">
                     <AmountField product={produkt} value={ilosc} onChange={setIlosc} label="Ilość" className={produkt.measure ? "w-[200px]" : "w-[110px]"} />
-                    <span className="font-mono text-[11.5px] whitespace-nowrap text-[#71717a]">{!ilosc.inMeasure ? measureHint(produkt) : gramy !== null && `= ${dec(gramy)} ${produkt.unit}`}</span>
+                    <span className="font-mono text-[11.5px] whitespace-nowrap text-muted-foreground">{!ilosc.inMeasure ? measureHint(produkt) : gramy !== null && `= ${dec(gramy)} ${produkt.unit}`}</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {(ilosc.inMeasure ? [0.5, 1, 2, 3] : [50, 100, 150, 200]).map((v) => (
@@ -283,7 +283,7 @@ export function AddMealDialog({
                   )}
                 </>
               ) : (
-                <span className="text-[13px] leading-9 text-[#71717a]">Najpierw wybierz produkt.</span>
+                <span className="text-[13px] leading-9 text-muted-foreground">Najpierw wybierz produkt.</span>
               )}
             </div>
           )}
@@ -297,7 +297,7 @@ export function AddMealDialog({
           <div className="flex flex-wrap items-baseline gap-3.5 font-mono text-[12.5px] leading-5 whitespace-nowrap tabular-nums">
             <span className="text-[22px] leading-7 font-medium">
               {podglad ? fmt(podglad.kcal) : "—"}
-              <small className="text-xs font-normal text-[#71717a]"> kcal</small>
+              <small className="text-xs font-normal text-muted-foreground"> kcal</small>
             </span>
             {(
               [
@@ -312,7 +312,7 @@ export function AddMealDialog({
               </span>
             ))}
           </div>
-          <span className={cn("text-[13px] leading-5", zostanie === null ? "text-[#71717a]" : zostanie >= 0 ? "text-[#2f5239]" : "text-[#b42318]")}>
+          <span className={cn("text-[13px] leading-5", zostanie === null ? "text-muted-foreground" : zostanie >= 0 ? "text-[#2f5239]" : "text-[#b42318]")}>
             {zostanie === null
               ? wybrana
                 ? "Popraw ilość, żeby policzyć."

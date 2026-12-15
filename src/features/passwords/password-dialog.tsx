@@ -403,7 +403,7 @@ export function PasswordDialog({
                   style={{ "--sila": SCORE_COLORS[sila] } as CSSProperties}
                   className="bg-black/[.06] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-(--sila)"
                 />
-                <span className={cn("font-mono text-[11.5px] leading-4 text-[#71717a]", sila >= 3 ? "text-[#2f5239]" : sila === 2 ? "text-[#c2410c]" : sila === 1 && "text-[#b42318]")}>
+                <span className={cn("font-mono text-[11.5px] leading-4 text-muted-foreground", sila >= 3 ? "text-[#2f5239]" : sila === 2 ? "text-[#c2410c]" : sila === 1 && "text-[#b42318]")}>
                   {haslo ? `siła: ${SCORE_LABELS[sila]} · ${plPlural([...haslo].length, "znak", "znaki", "znaków")}` : "siła hasła"}
                 </span>
               </div>

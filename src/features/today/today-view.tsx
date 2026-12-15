@@ -740,7 +740,7 @@ export function TodayView({
               </span>
               <h1 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
                 {noweKonto ? `Cześć, ${name}!` : `${DNI_PELNE[dzien]} ${today.slice(8)}.${today.slice(5, 7)}`}
-                <span className="text-[#b4b4b0]"> / {zegar}</span>
+                <span className="text-[#8a8a86]"> / {zegar}</span>
               </h1>
               {noweKonto && <p className="m-0 mt-1 text-[#52525b]">Kilka kroków i ten ekran pokaże Twój dzień.</p>}
             </div>

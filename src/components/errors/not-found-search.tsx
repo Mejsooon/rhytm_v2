@@ -63,7 +63,7 @@ export function NotFoundSearch() {
               <span className="block font-medium">{s.tytul}</span>
               <span className="text-xs text-muted-foreground">{s.opis}</span>
             </span>
-            <ChevronRight size={14} aria-hidden="true" className="ml-auto text-[#a1a1aa]" />
+            <ChevronRight size={14} aria-hidden="true" className="ml-auto text-muted-foreground" />
           </Link>
         ))}
         {trafienia.length === 0 && <div className="px-4 py-7 text-center text-sm text-muted-foreground">Nic nie pasuje do „{przycieta}”.</div>}

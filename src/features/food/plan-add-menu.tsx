@@ -34,7 +34,7 @@ export function PlanAdd(props: Props) {
           id={addKey(date, meal)}
           aria-label={`Dodaj do: ${etykieta}`}
           className={cn(
-            "flex flex-none cursor-pointer items-center justify-center gap-1 rounded-[8px] border border-dashed border-black/[.14] bg-transparent text-[#71717a] outline-none hover:border-[#3f7350] hover:bg-[#f5f9f6] hover:text-[#2f5239] focus-visible:shadow-[0_0_0_2px_#3f7350] aria-expanded:border-[#3f7350] aria-expanded:bg-[#f5f9f6] aria-expanded:text-[#2f5239]",
+            "flex flex-none cursor-pointer items-center justify-center gap-1 rounded-[8px] border border-dashed border-black/[.14] bg-transparent text-muted-foreground outline-none hover:border-[#3f7350] hover:bg-[#f5f9f6] hover:text-[#2f5239] focus-visible:shadow-[0_0_0_2px_#3f7350] aria-expanded:border-[#3f7350] aria-expanded:bg-[#f5f9f6] aria-expanded:text-[#2f5239]",
             empty ? "h-[46px] text-sm" : "h-[26px] text-xs",
           )}
         >
@@ -81,7 +81,7 @@ function Wybor({ date, meal, data, index, library, label, onSave, onDone }: Prop
               <button key={r.id} type="button" className={POZYCJA} onClick={() => dodaj({ recipeId: r.id, qty: 1 }, r.name)}>
                 <i className={KWADRAT} style={{ background: recipeColor(r.id, data.recipes) }} />
                 <span className="min-w-0 truncate">{r.name}</span>
-                <small className="ml-auto font-mono text-[11px] text-[#71717a]">{`${fmt(recipeMacro(r, index.products).kcal)} kcal`}</small>
+                <small className="ml-auto font-mono text-[11px] text-muted-foreground">{`${fmt(recipeMacro(r, index.products).kcal)} kcal`}</small>
               </button>
             ))}
           </div>
@@ -123,7 +123,7 @@ function Wybor({ date, meal, data, index, library, label, onSave, onDone }: Prop
           <b className="text-[13px] leading-[18px] font-medium">{produkt.name}</b>
           <AmountField product={produkt} value={ilosc} onChange={setIlosc} label={`Ilość: ${produkt.name}`} />
           <div className="flex items-center justify-between gap-2">
-            <span aria-live="polite" className={cn("font-mono text-[11px]", gramy === null ? "text-[#b42318]" : "text-[#71717a]")}>
+            <span aria-live="polite" className={cn("font-mono text-[11px]", gramy === null ? "text-[#b42318]" : "text-muted-foreground")}>
               {gramy === null ? "od 1 do 2000 " + produkt.unit : [`${fmt((produkt.per100.kcal * gramy) / 100)} kcal`, measureHint(produkt)].filter(Boolean).join(" · ")}
             </span>
             <Button type="submit" size="sm" disabled={gramy === null}>
@@ -146,7 +146,7 @@ function Wybor({ date, meal, data, index, library, label, onSave, onDone }: Prop
                 }}
               >
                 <span className="min-w-0 truncate">{p.name}</span>
-                <small className="ml-auto font-mono text-[11px] text-[#71717a]">{`${fmt(p.per100.kcal)} kcal`}</small>
+                <small className="ml-auto font-mono text-[11px] text-muted-foreground">{`${fmt(p.per100.kcal)} kcal`}</small>
               </button>
             ))}
           </div>

@@ -97,13 +97,13 @@ export function ShoppingList({ data, rows, period, periodText, onPeriod, onShop 
             {wDomu.map((r) => (
               <span key={r.product.id} className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-black/10 bg-[#fafafa] pr-1 pl-2.5 text-[13px] whitespace-nowrap text-[#52525b]">
                 {r.product.name}
-                <span className="font-mono text-[11px] text-[#71717a]">{buyText(r.product, r.need)}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">{buyText(r.product, r.need)}</span>
                 <button
                   type="button"
                   aria-label={`Wróć na listę: ${r.product.name}`}
                   title="Wróć na listę"
                   onClick={() => onShop(r.product.id, { atHome: false }, `${r.product.name} wraca na listę zakupów`)}
-                  className="grid size-5 cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-[#71717a] outline-none hover:bg-black/[.06] hover:text-[#18181b] focus-visible:shadow-[0_0_0_2px_#3f7350]"
+                  className="relative grid size-5 after:absolute after:-inset-1 cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-black/[.06] hover:text-[#18181b] focus-visible:shadow-[0_0_0_2px_#3f7350]"
                 >
                   <Undo2 aria-hidden="true" className="size-3" />
                 </button>
@@ -138,14 +138,14 @@ function Wiersz({ r, onShop }: { r: ShoppingRow; onShop: Shop }) {
         onCheckedChange={(v) => onShop(p.id, { boughtQty: v ? r.reserved + r.need : r.reserved }, v ? null : `Niekupione: ${p.name}`)}
         className="cursor-pointer data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
       />
-      <span className={cn("min-w-0 flex-1 truncate text-sm", r.done && "text-[#a1a1aa] line-through")}>{p.name}</span>
-      <span className={cn("font-mono text-xs whitespace-nowrap text-[#52525b]", r.done && "text-[#a1a1aa]")}>{ile(r)}</span>
+      <span className={cn("min-w-0 flex-1 truncate text-sm", r.done && "text-muted-foreground line-through")}>{p.name}</span>
+      <span className={cn("font-mono text-xs whitespace-nowrap text-[#52525b]", r.done && "text-muted-foreground")}>{ile(r)}</span>
       <button
         type="button"
         aria-label={`Mam w domu: ${p.name}`}
         title="Mam w domu"
         onClick={() => onShop(p.id, { atHome: true }, `${p.name} → Mam w domu`)}
-        className="grid size-[26px] flex-none cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-[#a1a1aa] outline-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:shadow-[0_0_0_2px_#3f7350]"
+        className="grid size-[26px] flex-none cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:shadow-[0_0_0_2px_#3f7350]"
       >
         <House aria-hidden="true" className="size-3.5" />
       </button>
@@ -154,7 +154,7 @@ function Wiersz({ r, onShop }: { r: ShoppingRow; onShop: Shop }) {
         role="tooltip"
         className="pointer-events-none absolute bottom-[calc(100%-4px)] left-[26px] z-20 hidden w-max max-w-[300px] rounded-[6px] bg-[#18181b] px-2.5 py-1.5 text-xs leading-4 text-[#fafafa] group-hover/zakup:block group-has-[:focus-visible]/zakup:block"
       >
-        <b className="block font-mono text-[10.5px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">z przepisów</b>
+        <b className="block font-mono text-[11px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">z przepisów</b>
         {r.sources.map((s) => (s.product ? `produkt ${fmt(s.qty)} ${p.unit}` : `${s.name} ×${dec(s.qty)}`)).join(", ")}
       </span>
     </div>

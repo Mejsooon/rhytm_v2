@@ -15,7 +15,7 @@ import { deleteArea, saveArea, undoDeleteArea } from "./area-actions";
 import { AreaForm } from "./area-field";
 import type { Area, ProjectsData } from "./model";
 
-const IKONA = "size-7 rounded-md text-[#71717a] hover:bg-[#f4f4f5]";
+const IKONA = "size-7 rounded-md text-muted-foreground hover:bg-[#f4f4f5]";
 const projekty = (n: number) => plPlural(n, "projekt", "projekty", "projektów");
 
 export function AreasDialog({ data, onClose }: { data: ProjectsData; onClose: () => void }) {

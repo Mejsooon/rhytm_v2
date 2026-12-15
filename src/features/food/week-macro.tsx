@@ -26,7 +26,7 @@ export function WeekMacro({ data, days }: { data: FoodData; days: PlanDay[] }) {
                 {m.label}
               </span>
               <b className="font-mono text-[12.5px] font-medium whitespace-nowrap">
-                {m.value} <small className="text-xs font-normal text-[#71717a]">{m.goal === null ? m.unit : `/ ${m.goal} ${m.unit}`}</small>
+                {m.value} <small className="text-xs font-normal text-muted-foreground">{m.goal === null ? m.unit : `/ ${m.goal} ${m.unit}`}</small>
               </b>
             </div>
             {m.goal !== null && (
@@ -37,7 +37,7 @@ export function WeekMacro({ data, days }: { data: FoodData; days: PlanDay[] }) {
                 className="h-2 rounded-full bg-black/[.06] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-(--pasek) *:data-[slot=progress-indicator]:duration-700"
               />
             )}
-            <span className="text-xs leading-5 text-[#71717a]">{m.note}</span>
+            <span className="text-xs leading-5 text-muted-foreground">{m.note}</span>
           </div>
         ))}
         {weekComments(data, days).map((x) => (

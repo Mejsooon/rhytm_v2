@@ -85,10 +85,10 @@ export function TravelMap({ split, today, selected, onPick, onAdd }: { split: Sp
                   style={{ "--tc": t.trip.color } as CSSProperties}
                   className="grid h-[60px] w-full cursor-pointer grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-2.5 border-0 border-b border-black/[.07] bg-white pr-4 pl-5 text-left text-[#18181b] outline-none hover:bg-[#fafaf8] focus-visible:shadow-focus-inset aria-pressed:bg-[#f4f4f3] aria-pressed:shadow-[inset_3px_0_0_var(--tc)]"
                 >
-                  <span className={cn(TILE, t.state === "past" && "opacity-55")}>{t.code}</span>
+                  <span className={cn(TILE, t.state === "past" && "opacity-85")}>{t.code}</span>
                   <span className="flex min-w-0 flex-col">
                     <b className="truncate leading-5 font-medium">{t.trip.title}</b>
-                    <small className="truncate font-mono text-[11px] leading-5 text-[#71717a]">{t.km === null ? "bez miejsca" : `${t.mode === "lot" ? "lot" : "pociąg"} · ${km(t.km)}`}</small>
+                    <small className="truncate font-mono text-[11px] leading-5 text-muted-foreground">{t.km === null ? "bez miejsca" : `${t.mode === "lot" ? "lot" : "pociąg"} · ${km(t.km)}`}</small>
                   </span>
                   <span className="font-mono text-[11.5px] whitespace-nowrap text-[#52525b]">{t.state === "soon" ? `za ${za(t)}` : t.state === "now" ? "trwa" : "minione"}</span>
                 </button>
@@ -109,7 +109,7 @@ export function TravelMap({ split, today, selected, onPick, onAdd }: { split: Sp
                   </div>
                 ))}
               </dl>
-              <div aria-hidden="true" className="flex flex-wrap gap-x-3 gap-y-1.5 border-t border-dashed border-black/[.07] pt-2.5 font-mono text-[10.5px] leading-5 text-[#71717a] *:inline-flex *:items-center *:gap-1.5 [&_i]:border-[#52525b]">
+              <div aria-hidden="true" className="flex flex-wrap gap-x-3 gap-y-1.5 border-t border-dashed border-black/[.07] pt-2.5 font-mono text-[11px] leading-5 text-muted-foreground *:inline-flex *:items-center *:gap-1.5 [&_i]:border-[#52525b]">
                 <span>
                   <i className="size-[9px] rounded-[2px] bg-[#52525b]" />
                   wyjazd
@@ -170,7 +170,7 @@ function Znaczniki({
       <span className="pointer-events-none relative z-2 size-2.5 rounded-[2px] bg-[#18181b] shadow-[0_0_0_2px_#fff]">
         <b
           className={cn(
-            "absolute top-1/2 -translate-y-1/2 font-mono text-[10px] leading-3 font-medium tracking-[.06em] text-[#18181b]",
+            "absolute top-1/2 -translate-y-1/2 font-mono text-[11px] leading-3 font-medium tracking-[.06em] text-[#18181b]",
             project(cel, size, s).x > size.w - PODPIS_STARTU ? "right-full mr-[5px]" : "left-full ml-[5px]",
           )}
         >
@@ -195,8 +195,8 @@ function Znaczniki({
           onClick={() => onPick(t)}
           style={{ "--tc": t.trip.color } as CSSProperties}
           className={cn(
-            "group/z relative z-3 size-3.5 cursor-pointer rounded-[3px] border-0 bg-(--tc) p-0 shadow-[0_0_0_2px_#fff,0_1px_3px_rgba(0,0,0,.3)] outline-offset-3 outline-[#18181b] hover:z-5 focus-visible:z-5 focus-visible:outline-2 aria-pressed:z-4 aria-pressed:opacity-100 aria-pressed:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--tc)]",
-            t.state === "past" && "opacity-50",
+            "group/z relative z-3 size-3.5 after:absolute after:-inset-[5px] cursor-pointer rounded-[3px] border-0 bg-(--tc) p-0 shadow-[0_0_0_2px_#fff,0_1px_3px_rgba(0,0,0,.3)] outline-offset-3 outline-[#18181b] hover:z-5 focus-visible:z-5 focus-visible:outline-2 aria-pressed:z-4 aria-pressed:opacity-100 aria-pressed:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--tc)]",
+            t.state === "past" && "opacity-95",
           )}
         >
           <span
@@ -206,7 +206,7 @@ function Znaczniki({
             )}
           >
             <span className="truncate">{t.trip.title}</span>
-            <small className="ml-[5px] flex-none font-mono text-[10.5px] font-normal text-[#71717a] group-aria-pressed/z:text-[#a1a1aa]">{za(t)}</small>
+            <small className="ml-[5px] flex-none font-mono text-[11px] font-normal text-muted-foreground group-aria-pressed/z:text-[#a1a1aa]">{za(t)}</small>
           </span>
         </button>
       </MapMarker>

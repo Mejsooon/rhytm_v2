@@ -102,7 +102,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
           )}
           {/* Sam podpis bez drugiej linijki jest ciemniejszy, jak w makiecie */}
           {r.sub && (
-            <span className={cn("flex min-w-0", r.note || r.tri ? "text-xs leading-5 text-[#8a8a86]" : OPIS, r.pressed && "text-[#18181b]")}>
+            <span className={cn("flex min-w-0", r.note || r.tri ? "text-xs leading-5 text-muted-foreground" : OPIS, r.pressed && "text-[#18181b]")}>
               <span className="truncate">{r.sub}</span>
               {r.subEnd && <span className="flex-none whitespace-pre">{r.subEnd}</span>}
             </span>
@@ -117,7 +117,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
         sideOffset={-16}
         className="flex max-w-[300px] min-w-[220px] flex-col gap-0.5 text-xs leading-4"
       >
-        <b className="mb-1 font-mono text-[10.5px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{r.k}</b>
+        <b className="mb-1 font-mono text-[11px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{r.k}</b>
         {r.tip.rows.map((x, i) => (
           <span key={i} className="flex items-baseline justify-between gap-5 py-0.5">
             <span title={x.k} className="max-w-[180px] flex-none truncate text-[#a1a1aa]">{x.k}</span>

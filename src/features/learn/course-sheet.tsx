@@ -37,9 +37,9 @@ const MALY = "border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6]";
 const USUN = "text-[13.5px] text-[#b42318] hover:text-[#b42318]";
 const WIERSZ = "group/w flex min-h-[34px] items-center gap-2.5 rounded-md px-1 hover:bg-[#fafaf8]";
 const NAZWA =
-  "h-7 min-w-0 flex-1 cursor-text truncate rounded-[4px] border-0 bg-transparent px-1.5 text-left text-sm outline-none hover:bg-[#f0f0ee] focus-visible:shadow-focus-inset group-data-[gotowe=true]/w:text-[#a1a1aa] group-data-[gotowe=true]/w:line-through";
+  "h-7 min-w-0 flex-1 cursor-text truncate rounded-[4px] border-0 bg-transparent px-1.5 text-left text-sm outline-none hover:bg-[#f0f0ee] focus-visible:shadow-focus-inset group-data-[gotowe=true]/w:text-muted-foreground group-data-[gotowe=true]/w:line-through";
 const IKONA =
-  "grid size-7 flex-none cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-[#71717a] outline-none hover:bg-[#f0f0ee] hover:text-[#18181b] focus-visible:opacity-100 focus-visible:shadow-focus-inset";
+  "grid size-7 flex-none cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-[#f0f0ee] hover:text-[#18181b] focus-visible:opacity-100 focus-visible:shadow-focus-inset";
 // Kosz widać po najechaniu na wiersz albo z klawiatury
 const KOSZ = cn(IKONA, "opacity-0 group-focus-within/w:opacity-100 group-hover/w:opacity-100 hover:text-[#b42318]");
 const PLAKIETKA = "inline-flex h-6 flex-none items-center rounded-md px-[9px] text-xs font-medium whitespace-nowrap";
@@ -314,7 +314,7 @@ function Ptaszek({ checked, label, onToggle }: { checked: boolean; label: string
       onCheckedChange={onToggle}
       aria-label={label}
       className={cn(
-        "size-5 cursor-pointer border-black/10 bg-white hover:border-[#3f7350] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] [&_svg]:size-[11px] [&_svg]:stroke-3",
+        "size-5 cursor-pointer bg-white hover:border-[#3f7350] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] [&_svg]:size-[11px] [&_svg]:stroke-3",
         stan.zmieniony && "[&_svg]:animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)]",
       )}
     />
@@ -442,7 +442,7 @@ const Lekcja = memo(function Lekcja({
             id={idNazwy(i)}
             aria-label={nazwa ? `${etykieta}: ${nazwa}` : etykieta}
             title={pokazana}
-            className={cn(NAZWA, !nazwa && "text-[#71717a]")}
+            className={cn(NAZWA, !nazwa && "text-muted-foreground")}
             onClick={() => onAction("edytuj", i)}
           >
             {pokazana}

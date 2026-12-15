@@ -31,7 +31,7 @@ import { prosty } from "./sport-table-model";
 import { miejscownik, type Readout } from "./stats-model";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "border-t border-black/[.07] px-3 py-2.5 align-middle whitespace-nowrap first:pl-6 last:pr-6";
 const LICZBY = "font-mono text-[12.5px] tabular-nums";
 const POZYCJA = "cursor-pointer rounded-[8px] px-2 py-1.5 text-sm font-medium";
@@ -165,7 +165,7 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
         <div className={WEJSCIE}>
           <span className="kk">:: 01 · Sport · ćwiczenia</span>
           <h2 className="m-0 mt-1.5 -mb-1 pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-            Ćwiczenia<span className="text-[#b4b4b0]"> / {widoczne.length}</span>
+            Ćwiczenia<span className="text-[#8a8a86]"> / {widoczne.length}</span>
           </h2>
           <p className="m-0 mt-1.5 max-w-[640px] text-sm leading-5 text-[#52525b]">Gotowe i własne w jednym miejscu. Z tej listy wybierasz ćwiczenia do szablonu i treningu.</p>
         </div>
@@ -198,12 +198,12 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
                       )}
                     >
                       {nazwa}
-                      <span className="font-mono text-[11px] text-[#a1a1aa] tabular-nums">{ile}</span>
+                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{ile}</span>
                     </TabsTrigger>
                   ))}
                 </TabsList>
               </div>
-              <label className="flex h-9 w-[260px] items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+              <label className="flex h-9 w-[260px] items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
                 <SearchIcon aria-hidden="true" className="size-3.5 flex-none" />
                 <input
                   type="search"

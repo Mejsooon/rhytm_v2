@@ -31,11 +31,11 @@ export function SportOwn({ name, color, summary }: { name: string; color?: strin
       <div className="grid grid-cols-3 gap-3 px-[18px] pb-3.5">
         {kafelki.map(({ k, v, sub, dluga }) => (
           <div key={k} className="flex min-w-0 flex-col gap-0.5 rounded-[12px] p-3" style={{ background: bg }}>
-            <span className="text-xs text-[#71717a]">{k}</span>
+            <span className="text-xs text-muted-foreground">{k}</span>
             <b className={dluga ? "line-clamp-2 text-base leading-5 font-semibold" : "text-base leading-5 font-semibold tabular-nums"} style={{ color: ink }}>
               {v}
             </b>
-            <span className="font-mono text-xs text-[#71717a] tabular-nums">{sub}</span>
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">{sub}</span>
           </div>
         ))}
       </div>

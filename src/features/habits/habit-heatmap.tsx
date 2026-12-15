@@ -117,7 +117,7 @@ export function HabitHeatmap({
             <b className="font-mono text-[26px] leading-8 font-semibold tabular-nums">{percent === null ? "—" : `${percent}%`}</b>
             <span className="text-[13px] leading-[18px] text-[#52525b]">{opis}</span>
           </div>
-          <div className="px-6 pt-3 pb-4 font-mono text-[10.5px] text-[#52525b]" onMouseLeave={() => setNajechany(null)}>
+          <div className="px-6 pt-3 pb-4 font-mono text-[11px] text-[#52525b]" onMouseLeave={() => setNajechany(null)}>
             <div aria-hidden="true" className="relative ml-7 h-4 leading-4">
               {miesiace.map((m) => (
                 <span key={m.i} className="absolute top-0" style={{ left: `${(m.i / 26) * 100}%` }}>

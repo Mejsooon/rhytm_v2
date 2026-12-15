@@ -190,7 +190,7 @@ export function RouteMap({
                   onClick={() => onDay(ten ? null : d.day)}
                   className={cn(
                     "flex min-w-0 cursor-pointer flex-col items-start gap-[3px] border-0 border-l border-black/[.07] bg-transparent px-4 py-3 text-left outline-none first:border-l-0 first:pl-6 last:pr-6 hover:bg-[#fafaf8] focus-visible:shadow-focus-inset *:max-w-full",
-                    ten ? "bg-[#f4f4f3] shadow-[inset_0_-2px_0_#18181b] hover:bg-[#f4f4f3]" : day !== null && "opacity-45",
+                    ten ? "bg-[#f4f4f3] shadow-[inset_0_-2px_0_#18181b] hover:bg-[#f4f4f3]" : day !== null && "opacity-80",
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-2">
@@ -200,21 +200,21 @@ export function RouteMap({
                   <span className="truncate text-[12.5px] text-[#52525b]">
                     {wiersze.length ? `${rowsText(wiersze.filter((r) => r.point)) || "lot"} · ${tripZl(wiersze.reduce((a, r) => a + (r.point?.cost ?? 0), 0), currency)}` : "pusty · dodaj plan"}
                   </span>
-                  <span className="truncate font-mono text-[10.5px] text-[#8a8a86]">{`${dayText(d.date)}${t.km ? ` · ${kmText(t.km)}` : ""}`}</span>
+                  <span className="truncate font-mono text-[11px] text-muted-foreground">{`${dayText(d.date)}${t.km ? ` · ${kmText(t.km)}` : ""}`}</span>
                 </button>
               );
             })}
           </div>
         </>
       ) : (
-        <div className="flex h-[220px] flex-col items-center justify-center gap-1 border-b border-black/[.07] bg-[#fafaf8] px-6 text-center text-[13.5px] text-[#71717a]">
+        <div className="flex h-[220px] flex-col items-center justify-center gap-1 border-b border-black/[.07] bg-[#fafaf8] px-6 text-center text-[13.5px] text-muted-foreground">
           <MapPin aria-hidden="true" className="size-[22px]" strokeWidth={1.75} />
           <b className="mt-1.5 text-[14.5px] font-medium text-[#18181b]">Mapa czeka na pierwsze miejsce</b>
           <span>Pojawi się, gdy dodasz nocleg z adresem albo punkt planu z miejscem.</span>
         </div>
       )}
 
-      <p className={cn("m-0 flex items-center justify-between gap-3 px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]", mapa && "border-t border-black/[.07]")}>
+      <p className={cn("m-0 flex items-center justify-between gap-3 px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground", mapa && "border-t border-black/[.07]")}>
         <span className="truncate">{stopka}</span>
         <span className="inline-flex flex-none items-center gap-1.5">
           <i aria-hidden="true" className="w-[18px] border-t-[3px] border-dotted border-[#52525b]" />
@@ -250,7 +250,7 @@ function Znaczniki({ items, selected, hovered, onSelect, onHover }: { items: Zna
           onMouseEnter={() => onHover(z.key)}
           onMouseLeave={() => onHover(null)}
           style={{ "--c": z.color } as CSSProperties}
-          className={cn("group/zn relative cursor-pointer border-0 bg-transparent p-0 outline-none hover:z-[9] focus-visible:z-[9]", z.number === null ? "z-[3] size-[30px]" : "z-[2] size-[22px]", wlaczony && "z-[9]")}
+          className={cn("group/zn relative cursor-pointer border-0 bg-transparent p-0 outline-none hover:z-[9] focus-visible:z-[9]", z.number === null ? "z-[3] size-[30px]" : "z-[2] size-[22px] after:absolute after:-inset-px", wlaczony && "z-[9]")}
         >
           <span
             className={cn(
@@ -268,7 +268,7 @@ function Znaczniki({ items, selected, hovered, onSelect, onHover }: { items: Zna
                 strony[i] === "right" ? "left-[calc(100%+6px)]" : "right-[calc(100%+6px)]",
               )}
             >
-              <Ikona aria-hidden="true" className="size-[11px] flex-none text-[#71717a]" />
+              <Ikona aria-hidden="true" className="size-[11px] flex-none text-muted-foreground" />
               <span className="truncate">{z.label}</span>
             </span>
           )}

@@ -443,11 +443,11 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
         >
           <ToggleGroupItem value="lista" className={KARTA}>
             <b className="text-base leading-5 font-medium">Osobno na liście</b>
-            <span className="text-xs leading-4 font-normal text-[#71717a]">odhaczasz o dowolnej porze</span>
+            <span className="text-xs leading-4 font-normal text-muted-foreground">odhaczasz o dowolnej porze</span>
           </ToggleGroupItem>
           <ToggleGroupItem value="blok" disabled={series.length === 0} className={KARTA}>
             <b className="text-base leading-5 font-medium">Zadanie w bloku</b>
-            <span className="text-xs leading-4 font-normal text-[#71717a]">pojawi się w bloku w Kalendarzu</span>
+            <span className="text-xs leading-4 font-normal text-muted-foreground">pojawi się w bloku w Kalendarzu</span>
           </ToggleGroupItem>
         </ToggleGroup>
         {wBloku && (

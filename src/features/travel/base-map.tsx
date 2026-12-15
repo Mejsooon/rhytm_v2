@@ -205,7 +205,7 @@ export function BaseMap({
               </g>
             )}
             {siatka && !trasa && (
-              <g fontSize="9" fill="#8a8a86" className="font-mono">
+              <g fontSize="11" fill="#56616f" className="font-mono">
                 {siatka.lat.map((l) => l.px > 30 && l.px < size.h - 24 && (
                   <text key={l.at} x={size.w - 6} y={l.px - 4} textAnchor="end">{l.label}</text>
                 ))}
@@ -254,8 +254,8 @@ export function BaseMap({
           )}
         </span>
       )}
-      {/* Pełny podpis to warunek OpenFreeMap; na wąskiej mapie mniejszy, ale w całości */}
-      <span data-nad-mapa="" className={cn("absolute right-0 bottom-0 z-10 flex gap-[.5ch] bg-white/80 px-1.5 py-px leading-4 whitespace-nowrap text-[#71717a]", size.w < 480 ? "text-[8.5px]" : "text-[10px]")}>
+      {/* Pełny podpis to warunek OpenFreeMap */}
+      <span data-nad-mapa="" className="absolute right-0 bottom-0 z-10 flex gap-[.5ch] bg-white/80 px-1.5 py-px text-[11px] leading-4 whitespace-nowrap text-muted-foreground">
         {PODPIS.map(([nazwa, href]) => (
           <a key={href} href={href} target="_blank" rel="noreferrer" className="text-inherit no-underline outline-none hover:underline focus-visible:shadow-focus-inset">
             {nazwa}
@@ -271,7 +271,7 @@ function Podzialka({ view, trasa }: { view: MapView; trasa: boolean }) {
   const { km, px } = mapScale(view);
   const odleglosc = `${String(km).replace(".", ",").replace(/\B(?=(\d{3})+$)/g, " ")} km`;
   return trasa ? (
-    <div aria-hidden="true" className="pointer-events-none absolute bottom-3.5 left-4 flex flex-col gap-1 font-mono text-[10.5px] leading-5 text-[#52525b]">
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-3.5 left-4 flex flex-col gap-1 font-mono text-[11px] leading-5 text-[#52525b]">
       <i className="block h-1.5 border-[1.5px] border-t-0 border-[#52525b]" style={{ width: px }} />
       {odleglosc}
     </div>
@@ -282,7 +282,7 @@ function Podzialka({ view, trasa }: { view: MapView; trasa: boolean }) {
         <path d="M0 -7L4 4L0 1.5L-4 4Z" fill="#18181b" />
         <text y="12" fontSize="8" textAnchor="middle" fill="#52525b">N</text>
       </svg>
-      <div aria-hidden="true" className="pointer-events-none absolute bottom-[23px] left-4 font-mono text-[9px] leading-3 text-[#52525b]" style={{ width: px }}>
+      <div aria-hidden="true" className="pointer-events-none absolute bottom-[23px] left-4 font-mono text-[11px] leading-3 text-[#52525b]" style={{ width: px }}>
         <span className="flex justify-between">
           <span>0</span>
           <span>{odleglosc}</span>

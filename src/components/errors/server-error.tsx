@@ -60,7 +60,7 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
             :: błąd 500
           </span>
           <h1 className="m-0 mt-1.5 text-[44px] leading-[46px] font-medium tracking-[-0.04em]">
-            Coś poszło nie tak <span className="text-[#b4b4b0]">po naszej stronie</span>
+            Coś poszło nie tak <span className="text-[#8a8a86]">po naszej stronie</span>
           </h1>
           <p className="m-0 mt-1.5 max-w-[560px] text-[15px] text-[#52525b]">
             Twoje dane są bezpieczne. Odśwież stronę za chwilę. Jeśli błąd wróci, zgłoś go, a dołączymy kod błędu.

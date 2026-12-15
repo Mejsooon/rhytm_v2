@@ -176,7 +176,7 @@ export function RunResultDialog({
           </p>
         ) : (
           wynik && (
-            <span className="mr-auto font-mono text-xs text-[#71717a] tabular-nums">
+            <span className="mr-auto font-mono text-xs text-muted-foreground tabular-nums">
               {`${kcal !== null ? `≈ ${kcal} kcal · ` : ""}tydzień: ${liczba(tydzienKm)}${cel} km`}
             </span>
           )
@@ -198,14 +198,14 @@ export function RunResultDialog({
       </div>
 
       <div role="table" aria-label="Plan i wynik" className="flex flex-none flex-col overflow-hidden rounded-[12px] border border-[#f0f0f2]">
-        <div role="row" className={cn(WIERSZ, "bg-[#fafafa] text-xs leading-4 font-medium text-[#71717a]")}>
+        <div role="row" className={cn(WIERSZ, "bg-[#fafafa] text-xs leading-4 font-medium text-muted-foreground")}>
           <span role="columnheader" />
           <span role="columnheader">Plan</span>
           <span role="columnheader">Wynik</span>
         </div>
         <div role="row" className={WIERSZ}>
           <span role="rowheader" className={LBL}>Dystans</span>
-          <span role="cell" className="font-mono text-[#71717a] tabular-nums">{planKm !== null ? `${formatKm(planKm)} km` : "—"}</span>
+          <span role="cell" className="font-mono text-muted-foreground tabular-nums">{planKm !== null ? `${formatKm(planKm)} km` : "—"}</span>
           <span role="cell" className="relative block">
             <Input
               className={cn(POLE, "pr-9")}
@@ -220,14 +220,14 @@ export function RunResultDialog({
                 setZSerwera(null);
               }}
             />
-            <i aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[#71717a] not-italic">
+            <i aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground not-italic">
               km
             </i>
           </span>
         </div>
         <div role="row" className={WIERSZ}>
           <span role="rowheader" className={LBL}>Czas</span>
-          <span role="cell" className="font-mono text-[#71717a] tabular-nums">{planS !== null ? formatDuration(planS) : "—"}</span>
+          <span role="cell" className="font-mono text-muted-foreground tabular-nums">{planS !== null ? formatDuration(planS) : "—"}</span>
           <span role="cell">
             <Input
               className={POLE}
@@ -246,7 +246,7 @@ export function RunResultDialog({
         </div>
         <div role="row" className={cn(WIERSZ, "min-h-[51px]")}>
           <span role="rowheader" className={LBL}>Tempo</span>
-          <span role="cell" className="font-mono text-[#71717a] tabular-nums">{planTempo !== null ? `${formatPace(planTempo)} /km` : "—"}</span>
+          <span role="cell" className="font-mono text-muted-foreground tabular-nums">{planTempo !== null ? `${formatPace(planTempo)} /km` : "—"}</span>
           <span role="cell" className="flex items-center gap-2">
             <b className="font-mono text-[15px] font-semibold tabular-nums">{wynik ? `${formatPace(wynik.tempo)} /km` : "—"}</b>
             {roznica !== null && (

@@ -42,19 +42,19 @@ export const przedCzasem = (s: number) =>
 const BTN_S = "h-8 rounded-md px-3 text-sm shadow-xs";
 // .ck: kwadratowy checkbox 16 px (nawyk, zadanie)
 export const CK =
-  "grid size-4 flex-none cursor-pointer place-content-center rounded-[4px] border border-[#e4e4e7] bg-white p-0 text-transparent shadow-xs outline-none focus-visible:border-[#3f7350] focus-visible:shadow-[0_0_0_3px_rgba(63,115,80,.25)] aria-pressed:border-[#3f7350] aria-pressed:bg-[#3f7350] aria-pressed:text-white";
+  "relative grid size-4 flex-none cursor-pointer place-content-center rounded-[4px] border border-[#8a8a86] after:absolute after:-inset-1.5 bg-white p-0 text-transparent shadow-xs outline-none focus-visible:border-[#3f7350] focus-visible:shadow-[0_0_0_3px_rgba(63,115,80,.25)] aria-pressed:border-[#3f7350] aria-pressed:bg-[#3f7350] aria-pressed:text-white";
 
 // Ikona stanu wiersza (.lst): kółko 16 px
 const LST: Record<FlowRow["state"], string> = {
   done: "border-[#3f7350] bg-[#3f7350] text-white",
   partial: "border-[#3f7350] bg-[linear-gradient(90deg,#3f7350_50%,#fff_50%)]",
   missed: "border-[#b42318] bg-white after:h-[1.5px] after:w-2 after:bg-[#b42318]",
-  pending: "border-[#d08a2a] after:text-[10px] after:leading-[10px] after:font-semibold after:text-[#b45309] after:content-['?']",
-  ask: "border-[#d08a2a] after:text-[10px] after:leading-[10px] after:font-semibold after:text-[#b45309] after:content-['?']",
+  pending: "border-[#d08a2a] after:text-[11px] after:leading-[10px] after:font-semibold after:text-[#b45309] after:content-['?']",
+  ask: "border-[#d08a2a] after:text-[11px] after:leading-[10px] after:font-semibold after:text-[#b45309] after:content-['?']",
   running: "border-0 bg-[#d0682a] animate-[rh-pulse_1s_ease-in-out_infinite]",
-  planned: "border-dashed",
+  planned: "border-dashed border-[#8a8a86]",
   sleep: "border-[#c3ccdb] bg-[#c3ccdb] text-white",
-  sleepPlan: "border-dashed",
+  sleepPlan: "border-dashed border-[#8a8a86]",
   habit: "",
   habitDone: "",
   trip: "border-dashed border-[#0e7490]",
@@ -69,7 +69,7 @@ const INFO: Partial<Record<FlowRow["state"], string>> = {
   missed: "text-[#b42318]",
   pending: "text-[#b45309]",
   ask: "text-[#b45309]",
-  running: "font-medium text-[#d0682a]",
+  running: "font-medium text-[#b54708]",
 };
 
 // Przezroczystość segmentów paska (.lg-bar .sg.*)
@@ -224,7 +224,7 @@ export function DayFlow({
               <X size={14} aria-hidden="true" />
             </Button>
           )}
-          <Link href="/kalendarz" className="kk text-[#71717a] underline hover:text-[#18181b]">
+          <Link href="/kalendarz" className="kk underline hover:text-[#18181b]">
             Kalendarz →
           </Link>
         </span>
@@ -268,7 +268,7 @@ export function DayFlow({
           })}
           <b aria-hidden="true" className="pointer-events-none absolute -inset-y-0.5 w-0.5 -translate-x-px bg-[#d0682a]" style={{ left: `${bar.now}%` }} />
         </div>
-        <div aria-hidden="true" className="relative mt-1 h-4 font-mono text-[11px] text-[#8a8a86]">
+        <div aria-hidden="true" className="relative mt-1 h-4 font-mono text-[11px] text-muted-foreground">
           <span className="absolute left-0">06:00</span>
           <span className="absolute left-1/3 -translate-x-1/2">12:00</span>
           <span className="absolute left-2/3 -translate-x-1/2">18:00</span>
@@ -283,7 +283,7 @@ export function DayFlow({
         <div className="flex flex-col items-start gap-1.5 px-6 py-5">
           <span className="kk">Nic teraz nie trwa</span>
           <b className="text-[15px] font-semibold">Zaplanuj pierwszy blok</b>
-          <p className="m-0 max-w-[520px] text-[13.5px] text-[#71717a]">
+          <p className="m-0 max-w-[520px] text-[13.5px] text-muted-foreground">
             Tutaj zobaczysz, co robisz, ile zostało i listę zadań na ten blok. Bloki, nawyki i sen ułożą się w jedną tabelę
             według godzin.
           </p>
@@ -291,9 +291,9 @@ export function DayFlow({
             <Button className="h-9 rounded-md px-4 shadow-none" onClick={onAdd}>
               Dodaj blok
             </Button>
-            <span className="text-[13px] text-[#71717a]">
+            <span className="text-[13px] text-muted-foreground">
               albo wciśnij{" "}
-              <kbd className="rounded-[4px] border border-black/10 bg-white px-1 font-mono text-[10.5px] text-[#52525b]">Ctrl ⇧ K</kbd>{" "}
+              <kbd className="rounded-[4px] border border-black/10 bg-white px-1 font-mono text-[11px] text-[#52525b]">Ctrl ⇧ K</kbd>{" "}
               i wpisz „bieg 10 km jutro 7:00”
             </span>
           </div>
@@ -347,8 +347,8 @@ export function DayFlow({
               <span
                 className={cn(
                   "font-mono text-[12.5px] whitespace-nowrap text-[#52525b] tabular-nums transition-colors",
-                  live && "text-[#d0682a]",
-                  r.future && "text-[#8a8a86]",
+                  live && "text-[#b54708]",
+                  r.future && "text-muted-foreground",
                 )}
               >
                 {r.time}
@@ -410,12 +410,12 @@ export function DayFlow({
                     (nawyk || r.kind === "sleep") && "font-normal",
                     ma && "group-hover/r:underline group-hover/r:decoration-[#d4d4d8] group-hover/r:underline-offset-3",
                     (r.state === "done" || r.state === "partial" || zrobionyNawyk) && "text-[#52525b]",
-                    r.state === "missed" && "text-[#71717a] line-through decoration-[#d4d4d8]",
+                    r.state === "missed" && "text-muted-foreground line-through decoration-[#d4d4d8]",
                   )}
                 >
                   {r.title}
                 </b>
-                <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-[#71717a]">
+                <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
                   <i
                     className="size-2 rounded-[3px]"
                     style={{ background: nawyk ? "#3f7350" : r.kind === "sleep" ? "#c3ccdb" : kolor(r.categoryId) }}
@@ -426,7 +426,7 @@ export function DayFlow({
                   <ChevronDown
                     size={14}
                     aria-hidden="true"
-                    className={cn("flex-none text-[#a1a1aa] transition-transform duration-250", otw && "rotate-180")}
+                    className={cn("flex-none text-muted-foreground transition-transform duration-250", otw && "rotate-180")}
                   />
                 )}
               </button>
@@ -448,7 +448,7 @@ export function DayFlow({
 
               <span className="text-right font-mono text-[12.5px] text-[#52525b] tabular-nums">{r.dur}</span>
 
-              <span className="relative flex items-center justify-end gap-4 text-xs whitespace-nowrap text-[#71717a]">
+              <span className="relative flex items-center justify-end gap-4 text-xs whitespace-nowrap text-muted-foreground">
                 <span
                   className={cn(
                     "font-mono tabular-nums transition-colors",
@@ -499,7 +499,7 @@ export function DayFlow({
                       <DropdownMenuContent align="end" className="min-w-56">
                         <DropdownMenuItem onSelect={() => onExtend(b)} className="justify-between">
                           Przedłuż o 15 min
-                          <small className="font-mono text-[11.5px] text-[#8a8a86]">do {godz(r.endMin + 15)}</small>
+                          <small className="font-mono text-[11.5px] text-muted-foreground">do {godz(r.endMin + 15)}</small>
                         </DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => onFinish(b, zostalo)}>Zakończ teraz…</DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -526,7 +526,7 @@ export function DayFlow({
                       {zadania.map((t) => (
                         <li
                           key={t.id}
-                          className={cn("flex items-center gap-2 text-[13px] transition-colors", t.done && "text-[#a1a1aa] line-through")}
+                          className={cn("flex items-center gap-2 text-[13px] transition-colors", t.done && "text-muted-foreground line-through")}
                         >
                           <button
                             type="button"
@@ -599,7 +599,7 @@ export function DayFlow({
       </ol>
       )}
       {skipped && (
-        <p className="m-0 flex justify-between gap-4 border-t border-black/[.07] px-6 py-3 text-[13px] text-[#71717a]">
+        <p className="m-0 flex justify-between gap-4 border-t border-black/[.07] px-6 py-3 text-[13px] text-muted-foreground">
           <span>{`Pominięte na czas wyjazdu: ${skipped.names}`}</span>
           <Link href={skipped.href} className="font-medium text-[#2f5239] no-underline hover:underline">
             Zmień
@@ -654,7 +654,7 @@ function NawykBloku({ item, qty, onToggle }: { item: HabitBlockItem; qty: number
   const { habit, done } = item;
   const cel = habit.goalQty && habit.goalUnit ? { qty: habit.goalQty, unit: habit.goalUnit } : null;
   return (
-    <li className={cn("flex items-center gap-2 text-[13px] transition-colors", done && "text-[#a1a1aa]")}>
+    <li className={cn("flex items-center gap-2 text-[13px] transition-colors", done && "text-muted-foreground")}>
       <PoleNawyku name={habit.name} goal={cel} qty={qty} done={done} onToggle={onToggle} />
       <Link
         href={`/nawyki/${habit.id}`}
@@ -666,7 +666,7 @@ function NawykBloku({ item, qty, onToggle }: { item: HabitBlockItem; qty: number
         {habit.name}
       </Link>
       {cel && (
-        <span className="text-xs text-[#71717a] tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {formatQty(done ? cel.qty : qty)} z {formatQty(cel.qty)} {cel.unit}
         </span>
       )}
@@ -724,7 +724,7 @@ function PrzeniesPopover({
       </PopoverPrimitive.Trigger>
       <PopoverContent align="end" aria-label="Przenieś blok" className="flex w-auto min-w-72 flex-col gap-1.5 p-3">
         <span className="kk px-1 pb-1">Przenieś · {block.title}</span>
-        {propozycje.length === 0 && <p className="m-0 px-1 text-[13px] text-[#71717a]">Brak wolnych terminów w 7 dniach.</p>}
+        {propozycje.length === 0 && <p className="m-0 px-1 text-[13px] text-muted-foreground">Brak wolnych terminów w 7 dniach.</p>}
         {propozycje.map((p, i) => (
           <button
             key={`${p.date}-${p.startMin}`}
@@ -739,7 +739,7 @@ function PrzeniesPopover({
             )}
           >
             <b className="text-[13.5px] font-medium text-[#18181b]">{p.label}</b>
-            <small className={cn("text-xs text-[#71717a]", i === 0 && "text-[#2f5239]")}>{p.why}</small>
+            <small className={cn("text-xs text-muted-foreground", i === 0 && "text-[#2f5239]")}>{p.why}</small>
           </button>
         ))}
         <Link href="/kalendarz" className="px-1 pt-1.5 pb-0.5 text-[12.5px] text-[#52525b] no-underline hover:text-[#18181b]">

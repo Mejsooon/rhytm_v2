@@ -74,7 +74,7 @@ export function HabitsDayAxis({
           aria-hidden="true"
           className={cn(
             "grid size-4 flex-none place-items-center rounded-[5px] border-[1.5px] transition-colors duration-150",
-            a.done ? "border-[#3f7350] bg-[#3f7350] text-white" : "border-[#a1a1aa] text-transparent",
+            a.done ? "border-[#3f7350] bg-[#3f7350] text-white" : "border-[#8a8a86] text-transparent",
           )}
         >
           <Check size={10} strokeWidth={3.5} />
@@ -82,7 +82,7 @@ export function HabitsDayAxis({
         <span className={cn("truncate", a.min !== null && "font-medium")}>{a.habit.name}</span>
         {/* Ilość widać, dopóki cel nie jest pełny */}
         {stan.text && !a.done && <span className="font-mono text-xs text-[#52525b]">{stan.text}</span>}
-        {pora && <em className={cn("font-mono not-italic", a.done ? "text-[#5d8a6a]" : "text-[#8a8a93]")}>{pora}</em>}
+        {pora && <em className={cn("font-mono not-italic", a.done ? "text-[#3f7350]" : "text-muted-foreground")}>{pora}</em>}
       </HabitDayToggle>
     );
   };
@@ -131,7 +131,7 @@ export function HabitsDayAxis({
             >
               <Moon size={12} aria-hidden="true" />
               <b className="font-medium">{`Sen ${formatDuration(sleepMinutes(sleep.sleptAt, sleep.wokeAt) ?? 0)} h`}</b>
-              <em className="text-[#6b7bb5] not-italic">{`${tekstGodziny(sleep.sleptAt)}–${tekstGodziny(sleep.wokeAt)}`}</em>
+              <em className="text-[#5566a5] not-italic">{`${tekstGodziny(sleep.sleptAt)}–${tekstGodziny(sleep.wokeAt)}`}</em>
             </span>
           )}
           {axis.timed.map((a) => (
@@ -189,7 +189,7 @@ export function HabitsDayAxis({
             </em>
           </span>
         </div>
-        <div aria-hidden="true" className="relative mt-1.5 h-[18px] font-mono text-[10.5px] leading-5 text-[#8a8a93]">
+        <div aria-hidden="true" className="relative mt-1.5 h-[18px] font-mono text-[11px] leading-5 text-muted-foreground">
           {PODPISY.map((m, i) => (
             <span key={m} className={cn("absolute whitespace-nowrap", i > 0 && "-translate-x-1/2")} style={{ left: naOsi(m) }}>
               {godzina(m)}

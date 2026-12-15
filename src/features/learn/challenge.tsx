@@ -128,7 +128,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
                           "h-28 rounded-[3px] font-mono text-[11px] font-medium",
                           i === read.length
                             ? "bg-[repeating-linear-gradient(135deg,#f6faf7_0_6px,#eef5f0_6px_12px)] text-[#3f7350] shadow-[inset_0_0_0_1.5px_#3f7350]"
-                            : "bg-[repeating-linear-gradient(135deg,#fafafa_0_6px,#f4f4f5_6px_12px)] text-[#a1a1aa] shadow-[inset_0_0_0_1px_rgba(0,0,0,.12)]",
+                            : "bg-[repeating-linear-gradient(135deg,#fafafa_0_6px,#f4f4f5_6px_12px)] text-muted-foreground shadow-[inset_0_0_0_1px_rgba(0,0,0,.12)]",
                         )}
                       >
                         {i + 1}
@@ -151,7 +151,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
             {/* Pod koniec roku podpis zostaje w karcie zamiast wystawać za nią */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -top-[26px] z-2 rounded-[4px] bg-white px-1 font-mono text-[10px] leading-5 font-medium tracking-[.06em] whitespace-nowrap text-[#d0682a] uppercase transition-[left] duration-500"
+              className="pointer-events-none absolute -top-[26px] z-2 rounded-[4px] bg-white px-1 font-mono text-[11px] leading-5 font-medium tracking-[.06em] whitespace-nowrap text-[#b54708] uppercase transition-[left] duration-500"
               style={{ left: `min(${tempo} + 7px, 100% - 74px)` }}
             >
               tempo na dziś
@@ -172,10 +172,10 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
               m > biezacy && "border-dashed bg-transparent",
             )}
           >
-            <span className={cn("font-mono text-[10px] leading-5 font-medium tracking-[.07em] text-[#8a8a86] uppercase", m === biezacy && "text-[#2f5239]")}>
+            <span className={cn("font-mono text-[11px] leading-5 font-medium tracking-[.07em] text-muted-foreground uppercase", m === biezacy && "text-[#2f5239]")}>
               {MIESIACE[m].slice(0, 3)}
             </span>
-            <b className={cn("font-mono text-sm leading-5 font-medium tabular-nums", (m > biezacy || (m < biezacy && ksiazki.length === 0)) && "text-[#d4d4d8]")}>
+            <b className={cn("font-mono text-sm leading-5 font-medium tabular-nums", (m > biezacy || (m < biezacy && ksiazki.length === 0)) && "text-muted-foreground")}>
               {m > biezacy ? "–" : ksiazki.length}
             </b>
           </li>

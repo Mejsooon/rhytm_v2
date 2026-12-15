@@ -214,7 +214,7 @@ export function GenresDialog({ data, onClose }: { data: LearnData; onClose: () =
                     aria-label={`Edytuj gatunek: ${g.name}`}
                     autoFocus={zamkniety === g.id}
                     onClick={() => otworz(g.id)}
-                    className="size-7 rounded-md text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#18181b]"
+                    className="size-7 rounded-md text-muted-foreground hover:bg-[#f4f4f5] hover:text-[#18181b]"
                   >
                     <Pencil aria-hidden="true" className="size-3.5" />
                   </Button>
@@ -223,7 +223,7 @@ export function GenresDialog({ data, onClose }: { data: LearnData; onClose: () =
                     size="icon-sm"
                     aria-label={`Usuń gatunek: ${g.name}`}
                     onClick={() => void usun(g, n)}
-                    className="size-7 rounded-md text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#b42318]"
+                    className="size-7 rounded-md text-muted-foreground hover:bg-[#f4f4f5] hover:text-[#b42318]"
                   >
                     <Trash2 aria-hidden="true" className="size-3.5" />
                   </Button>

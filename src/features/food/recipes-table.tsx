@@ -14,11 +14,11 @@ import { mealOf, recipeMacro, type FoodIndex, type Macro, type Meal, type Recipe
 
 export const skladniki = (n: number) => plPlural(n, "składnik", "składniki", "składników");
 export const TH =
-  "h-10 border-b border-black/[.07] bg-[#fafafa] px-1.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-4";
+  "h-10 border-b border-black/[.07] bg-[#fafafa] px-1.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
 export const TD = "border-t border-black/[.07] px-1.5 py-0 whitespace-nowrap group-first/w:border-t-0 first:pl-6 last:pr-4";
 export const LICZBA = "text-right font-mono text-[12.5px] text-[#3f3f46] tabular-nums";
 export const NOWY = "bg-[#f3f7f4] first:shadow-[inset_3px_0_0_#3f7350]";
-export const STOPKA = "m-0 flex min-h-12 items-center justify-between gap-3 border-t border-black/[.07] px-6 py-2.5 font-mono text-[11.5px] leading-5 text-[#8a8a86]";
+export const STOPKA = "m-0 flex min-h-12 items-center justify-between gap-3 border-t border-black/[.07] px-6 py-2.5 font-mono text-[11.5px] leading-5 text-muted-foreground";
 export const DODAJ = "h-7 gap-1 rounded-[6px] border-black/10 bg-white text-[12.5px] shadow-xs hover:bg-[#f6f6f6] has-[>svg]:px-2";
 // Nazwa jest przyciskiem, a klik w nią obsługuje cały wiersz
 export const NAZWA =
@@ -50,8 +50,8 @@ export function FavButton({ on, label, onClick, className }: { on: boolean; labe
         onClick();
       }}
       className={cn(
-        "inline-grid size-7 cursor-pointer place-items-center rounded-[6px] border border-black/10 bg-white p-0 align-middle text-[#a1a1aa] shadow-xs outline-none hover:bg-[#fafafa] hover:text-[#18181b] focus-visible:shadow-focus",
-        on && "border-[#ecd77d] bg-[#fdf6dc] text-[#b7791f] hover:bg-[#fdf6dc] hover:text-[#b7791f] [&_svg]:fill-current",
+        "inline-grid size-7 cursor-pointer place-items-center rounded-[6px] border border-black/10 bg-white p-0 align-middle text-muted-foreground shadow-xs outline-none hover:bg-[#fafafa] hover:text-[#18181b] focus-visible:shadow-focus",
+        on && "border-[#ecd77d] bg-[#fdf6dc] text-[#8f5f10] hover:bg-[#fdf6dc] hover:text-[#8f5f10] [&_svg]:fill-current",
         className,
       )}
     >
@@ -62,14 +62,14 @@ export function FavButton({ on, label, onClick, className }: { on: boolean; labe
 
 export function SearchField({ value, onChange, placeholder, label }: { value: string; onChange: (v: string) => void; placeholder: string; label: string }) {
   return (
-    <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+    <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
       <Search aria-hidden="true" className="size-3.5 flex-none" />
       <input
         placeholder={placeholder}
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-[#71717a]"
+        className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
       />
     </label>
   );
@@ -88,7 +88,7 @@ export function RecipeName({ name, meal, items, button = false }: { name: string
         ) : (
           <b className="max-w-full truncate leading-5 font-medium">{name}</b>
         )}
-        <small className="max-w-full truncate text-xs leading-4 text-[#71717a]">{`${mealOf(meal).label} · ${skladniki(items)}`}</small>
+        <small className="max-w-full truncate text-xs leading-4 text-muted-foreground">{`${mealOf(meal).label} · ${skladniki(items)}`}</small>
       </span>
     </span>
   );
@@ -201,7 +201,7 @@ export function RecipesTable({
                     className="h-7 flex-none cursor-pointer rounded-[4px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
                   >
                     {`${nazwa} `}
-                    <span className="font-mono text-[11px] text-[#8a8a86]">{recipes.filter((r) => wZakladce(r, k)).length}</span>
+                    <span className="font-mono text-[11px] text-muted-foreground">{recipes.filter((r) => wZakladce(r, k)).length}</span>
                   </TabsTrigger>
                 ))}
               </TabsList>

@@ -24,7 +24,7 @@ const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b bord
 const RAMKA = "flex min-h-9 items-center gap-0.5 rounded-md border border-black/10 bg-[#fafafa] pr-0.5 pl-3 shadow-[0_1px_2px_rgba(0,0,0,.04)]";
 const IKONA = "size-[30px] flex-none rounded-md text-[#18181b]";
 const META =
-  "flex min-w-0 flex-col gap-1 border-l border-black/[.07] px-2.5 py-2 font-mono text-[10px] leading-5 tracking-[.06em] whitespace-nowrap text-[#8a8a86] uppercase first:border-l-0";
+  "flex min-w-0 flex-col gap-1 border-l border-black/[.07] px-2.5 py-2 font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase first:border-l-0";
 const META_B = "truncate font-sans text-[13px] leading-5 font-medium tracking-normal text-[#18181b] normal-case";
 const ZDARZENIA: Record<AccessEvent["kind"], string> = { revealed: "Odszyfrowano tutaj", copied: "Skopiowano hasło", changed: "Zmieniono hasło" };
 
@@ -95,7 +95,7 @@ export function EntryDetails({
               <div className="min-w-0 flex-1">
                 <h2 className="m-0 flex items-center gap-2 font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-medium tracking-[-.02em]">
                   <span className="truncate">{nazwa}</span>
-                  <span className="inline-flex h-5 flex-none items-center gap-1 rounded-[4px] bg-[#f4f4f5] px-1.5 font-mono text-[10px] tracking-[.06em] text-[#52525b] uppercase">
+                  <span className="inline-flex h-5 flex-none items-center gap-1 rounded-[4px] bg-[#f4f4f5] px-1.5 font-mono text-[11px] tracking-[.06em] text-[#52525b] uppercase">
                     <Lock aria-hidden="true" className="size-2.5" />
                     zaszyfrowane
                   </span>
@@ -111,7 +111,7 @@ export function EntryDetails({
                     <ExternalLink aria-hidden="true" className="size-[11px] flex-none" />
                   </a>
                 ) : (
-                  <span className="block truncate font-mono text-[12.5px] leading-5 text-[#71717a]">{entry.url || "—"}</span>
+                  <span className="block truncate font-mono text-[12.5px] leading-5 text-muted-foreground">{entry.url || "—"}</span>
                 )}
               </div>
             </div>
@@ -210,7 +210,7 @@ function Pola({
           />
           <span
             className={cn(
-              "font-mono text-[11.5px] leading-4 text-[#71717a]",
+              "font-mono text-[11.5px] leading-4 text-muted-foreground",
               c?.state === "ok" && (c.score >= 3 ? "text-[#2f5239]" : c.score === 2 ? "text-[#c2410c]" : "text-[#b42318]"),
               brak && "text-[#b42318]",
             )}
@@ -347,7 +347,7 @@ function Sekret({
   );
 }
 
-const HTH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] text-[#71717a] uppercase first:pl-6 last:pr-6";
+const HTH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] text-muted-foreground uppercase first:pl-6 last:pr-6";
 const HTD = "h-10 truncate border-t border-black/[.07] px-3 py-0 text-[13.5px] group-first/h:border-t-0 first:pl-6 last:pr-6";
 
 // Zdarzenia czytane raz: nowy wpis i nowy zapis w historii zmieniają klucz
@@ -381,12 +381,12 @@ function Historia({ entry, timezone }: { entry: Entry; timezone: string }) {
                 <i aria-hidden="true" className="mr-2.5 inline-block size-2 rounded-[2px] bg-[#d4d4d8] align-[1px] group-first/h:bg-[#3f7350]" />
                 {z.t}
               </td>
-              <td className={cn(HTD, "text-right font-mono text-[12.5px] text-[#71717a] tabular-nums")}>{z.w}</td>
+              <td className={cn(HTD, "text-right font-mono text-[12.5px] text-muted-foreground tabular-nums")}>{z.w}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">tylko to urządzenie · zapis lokalny</p>
+      <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">tylko to urządzenie · zapis lokalny</p>
     </>
   );
 }

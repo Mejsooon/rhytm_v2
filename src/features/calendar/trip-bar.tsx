@@ -22,7 +22,7 @@ export function TripBars({
   if (bars.length === 0) return null;
   return (
     <div className="grid items-center gap-y-0.5 pt-[5px] pb-0.5" style={{ gridTemplateColumns: columns }}>
-      <span className="row-start-1 px-2 text-right font-mono text-[10.5px] tracking-[.06em] text-muted-foreground uppercase">wyjazd</span>
+      <span className="row-start-1 px-2 text-right font-mono text-[11px] tracking-[.06em] text-muted-foreground uppercase">wyjazd</span>
       {bars.map((p) => (
         <button
           key={p.event.key}
@@ -38,7 +38,7 @@ export function TripBars({
         >
           <Plane size={13} aria-hidden="true" className="flex-none" />
           <b className="font-semibold">{p.event.title}</b>
-          <span className="truncate opacity-85">{p.text}</span>
+          <span className="truncate">{p.text}</span>
         </button>
       ))}
     </div>

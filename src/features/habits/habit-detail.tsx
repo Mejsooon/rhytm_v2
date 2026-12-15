@@ -60,7 +60,7 @@ import { useHabitsStore, type DayValue } from "./use-habits-store";
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const OKRUSZEK = "rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus";
 const POZYCJA = "rounded-[6px] px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-black/[.04]";
-const PLAKIETKA = "inline-flex h-5 items-center rounded-[4px] px-1.5 text-[10.5px] font-medium tracking-[.04em] normal-case";
+const PLAKIETKA = "inline-flex h-5 items-center rounded-[4px] px-1.5 text-[11px] font-medium tracking-[.04em] normal-case";
 const ZAKRESY = [
   [7, "7 dni"],
   [30, "30 dni"],
@@ -309,7 +309,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
             </span>
             <h1 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
               {habit.name}
-              <span aria-hidden="true" className="text-[#b4b4b0]">
+              <span aria-hidden="true" className="text-[#8a8a86]">
                 {" / szczegóły"}
               </span>
             </h1>
@@ -356,7 +356,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
                     {r.d}
                   </span>
                 )}
-                {r.sub && <span className="truncate font-mono text-xs leading-5 text-[#8a8a86]">{r.sub}</span>}
+                {r.sub && <span className="truncate font-mono text-xs leading-5 text-muted-foreground">{r.sub}</span>}
               </div>
             ))}
           </section>

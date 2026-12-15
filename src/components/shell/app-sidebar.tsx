@@ -47,13 +47,13 @@ const TLO_AKTYWNE =
   "overflow-visible bg-black/5 hover:bg-black/5 active:bg-black/5 before:absolute before:top-[7px] before:bottom-[7px] before:-left-2 before:w-[3px] before:rounded-r-[2px] before:bg-[#3f7350] before:content-['']";
 const POZYCJA_AKTYWNA = `${TLO_AKTYWNE} text-foreground [&>svg]:text-[#2f5239]`;
 // Nieaktywna: tekst #3f3f46, ikona #71717a, najechanie tło rgba(0,0,0,.04)
-const POZYCJA_ZWYKLA = "text-[#3f3f46] hover:bg-black/[.04] hover:text-foreground [&>svg]:text-[#71717a]";
+const POZYCJA_ZWYKLA = "text-[#3f3f46] hover:bg-black/[.04] hover:text-foreground [&>svg]:text-muted-foreground";
 // Nagłówek grupy .sb-g z odstępem 16 px
-const GRUPA = "text-xs font-medium text-[#71717a]";
+const GRUPA = "text-xs font-medium text-muted-foreground";
 // SidebarGroupLabel: bez stałej wysokości 32 px i bez chowania w trybie ikon (szyna ma osobny układ)
 const GRUPA_SHADCN = "h-auto rounded-none";
 // Licznik .sb-c
-const LICZNIK = "ml-auto text-xs text-[#71717a] tabular-nums";
+const LICZNIK = "ml-auto text-xs text-muted-foreground tabular-nums";
 
 // Szyna schowanego paska (.rail z NWTable): przyciski i linki 36 px, promień 8 px
 // (tryb ikon shadcn wymusza 32 px z !, więc nadpisujemy tym samym wariantem)
@@ -505,7 +505,7 @@ export function AppSidebar({
           <button
             type="button"
             onClick={() => openSearch()}
-            className="mt-2 mb-2.5 flex h-[34px] flex-none cursor-pointer items-center gap-2 rounded-[8px] border border-[#ececef] bg-white px-2.5 text-left text-sm text-[#71717a] outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus"
+            className="mt-2 mb-2.5 flex h-[34px] flex-none cursor-pointer items-center gap-2 rounded-[8px] border border-[#ececef] bg-white px-2.5 text-left text-sm text-muted-foreground outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus"
           >
             <Search size={16} aria-hidden="true" />
             <span className="flex-1">Szukaj</span>
@@ -578,7 +578,7 @@ export function AppSidebar({
               {nawyki.length === 0 && (
                 // Bez nawyków: wiersz prowadzący do pierwszego (CMEmptyToday)
                 <SidebarMenuItem>
-                  <SidebarMenuButton asChild className={cn(POZYCJA, POZYCJA_ZWYKLA, "text-[#71717a]")}>
+                  <SidebarMenuButton asChild className={cn(POZYCJA, POZYCJA_ZWYKLA, "text-muted-foreground")}>
                     <Link href="/nawyki">
                       <Plus size={16} aria-hidden="true" />
                       <span>Dodaj pierwszy nawyk</span>
@@ -603,9 +603,8 @@ export function AppSidebar({
                       {h.name}
                     </Link>
                     <span
-                      className="flex flex-none items-center gap-0.5 font-mono text-[11.5px] font-medium tabular-nums"
-                      style={{ color: (h.streak ?? 0) >= 7 ? "#d0682a" : "#a1a1aa" }}
-                    >
+                      className="flex flex-none items-center gap-0.5 font-mono text-[11.5px] font-medium text-[#52525b] tabular-nums"
+                                          >
                       <Flame size={11} aria-hidden="true" />
                       <span aria-label={`Seria: ${h.streak ?? "brak danych"}`}>{h.streak ?? "–"}</span>
                     </span>

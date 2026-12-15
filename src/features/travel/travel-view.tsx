@@ -106,7 +106,7 @@ export function TravelView({ data: zSerwera, openNew = false }: { data: TravelDa
         <div className={WEJSCIE}>
           <span className="kk">:: 01 · Podróże · wyjazdy</span>
           <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-            Podróże<span className="text-[#b4b4b0]"> / wyjazdy</span>
+            Podróże<span className="text-[#8a8a86]"> / wyjazdy</span>
           </h2>
           <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">{travelLead(split, data.today)}</p>
         </div>

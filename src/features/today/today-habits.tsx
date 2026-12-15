@@ -78,14 +78,14 @@ export function TodayHabits({
           :: {num} · <b>Nawyki</b> · dziś {odhaczone}/{habits.length}
           {stan}
         </span>
-        <Link href="/nawyki" className="kk text-[#71717a] underline hover:text-[#18181b]">
+        <Link href="/nawyki" className="kk underline hover:text-[#18181b]">
           Wszystkie →
         </Link>
       </div>
       {habits.length === 0 ? (
         <div className="flex flex-col items-start gap-1.5 px-6 py-5">
           <b className="text-[15px] font-semibold">Brak nawyków</b>
-          <p className="m-0 max-w-[520px] text-[13.5px] text-[#71717a]">
+          <p className="m-0 max-w-[520px] text-[13.5px] text-muted-foreground">
             Codziennie albo w wybrane dni. Odhaczasz je tutaj, a serie liczą się same.
           </p>
           <div className="mt-1.5 flex gap-2">
@@ -110,7 +110,7 @@ export function TodayHabits({
                       <i
                         key={d}
                         className={cn(
-                          "w-4 text-center font-mono text-[10.5px] font-normal text-[#a1a1aa] not-italic",
+                          "w-4 text-center font-mono text-[11px] font-normal text-muted-foreground not-italic",
                           d === today && "font-semibold text-[#18181b]",
                         )}
                       >
@@ -138,8 +138,7 @@ export function TodayHabits({
                 const kwadrat = (
                   <button
                     type="button"
-                    // Obrys field-border zamiast #e4e4e7 z makiety (kontrast 3:1, tokens.test.ts)
-                    className={cn(CK, "border-field-border")}
+                    className={CK}
                     aria-pressed={h.done}
                     aria-label={`${h.done ? "Odznacz" : "Odhacz"}: ${h.name}`}
                     onClick={h.goal ? undefined : () => onToggle(h.id)}
@@ -169,7 +168,7 @@ export function TodayHabits({
                     </TableCell>
                     <TableCell className={cn(TD, "text-[13px] font-medium")}>
                       {h.name}
-                      <small className={cn("block text-xs font-normal text-[#71717a]", !h.done && czas && "text-[#b45309]")}>
+                      <small className={cn("block text-xs font-normal text-muted-foreground", !h.done && czas && "text-[#b45309]")}>
                         {pod}
                       </small>
                     </TableCell>
@@ -224,7 +223,7 @@ export function TodayHabits({
               })}
             </TableBody>
           </Table>
-          <p className="m-0 border-t border-black/[.07] px-6 pt-3 pb-4 text-xs text-[#71717a]">
+          <p className="m-0 border-t border-black/[.07] px-6 pt-3 pb-4 text-xs text-muted-foreground">
             Seria liczy dni z rzędu, w których nawyk był zrobiony. Kwadrat w obwódce to dziś.
           </p>
         </>

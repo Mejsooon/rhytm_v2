@@ -6,7 +6,7 @@ import { Checkbox } from "./checkbox";
 describe("Checkbox", () => {
   it("niezaznaczony ma obrys 3:1, zaznaczony ciemne wypełnienie", () => {
     const { rerender } = render(<Checkbox checked={false} onChange={() => {}} ariaLabel="X" />);
-    expect(screen.getByRole("checkbox")).toHaveClass("border-field-border");
+    expect(screen.getByRole("checkbox")).toHaveClass("border-[#8a8a86]");
     rerender(<Checkbox checked onChange={() => {}} ariaLabel="X" />);
     expect(screen.getByRole("checkbox")).toHaveClass("border-primary", "bg-primary");
   });

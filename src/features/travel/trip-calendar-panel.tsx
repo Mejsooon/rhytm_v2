@@ -43,22 +43,22 @@ export function TripCalendarPanel({ page, onEdit }: Pick<TripSideProps, "page" |
             return (
               <li key={e.key} className="grid h-12 grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 border-t border-black/[.07] first:border-t-0">
                 <span className="flex size-9 flex-col items-center justify-center rounded-[4px] border border-black/[.07] bg-[#fafafa]">
-                  <small className="font-mono text-[9px] leading-[10px] tracking-[.06em] text-[#c2410c]">{MIES[Number(e.date.slice(5, 7)) - 1]}</small>
+                  <small className="font-mono text-[11px] leading-[10px] tracking-[.06em] text-[#c2410c]">{MIES[Number(e.date.slice(5, 7)) - 1]}</small>
                   <b className="text-sm leading-4 font-semibold">{Number(e.date.slice(8))}</b>
                 </span>
                 <span className="flex min-w-0 flex-col">
                   <b title={tytul} className="truncate text-sm leading-5 font-medium">
                     {tytul}
                   </b>
-                  <small className="truncate font-mono text-[11.5px] leading-5 text-[#71717a]">{`${dayText(e.date)} · ${kiedy}`}</small>
+                  <small className="truncate font-mono text-[11.5px] leading-5 text-muted-foreground">{`${dayText(e.date)} · ${kiedy}`}</small>
                 </span>
-                <span className="font-mono text-[10.5px] whitespace-nowrap text-[#8a8a86]">{ZRODLO[e.kind]}</span>
+                <span className="font-mono text-[11px] whitespace-nowrap text-muted-foreground">{ZRODLO[e.kind]}</span>
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="mx-6 my-3 rounded-[6px] border border-dashed border-black/[.14] px-3 py-2.5 text-[13px] leading-5 text-[#71717a]">
+        <p className="mx-6 my-3 rounded-[6px] border border-dashed border-black/[.14] px-3 py-2.5 text-[13px] leading-5 text-muted-foreground">
           Wyjazd nie trafia do Kalendarza. Włączysz w oknie{" "}
           <button type="button" className={cn(LINK, "ml-0")} onClick={onEdit}>
             Edytuj wyjazd

@@ -39,7 +39,7 @@ const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const OKRUSZEK = "rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus";
 const BTN_S = "h-8 px-3 text-[13.5px] has-[>svg]:px-3";
 const OBRYS = "border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground";
-const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-6";
+const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-11 border-t border-black/[.07] px-3 py-1 align-middle group-first/w:border-t-0 first:pl-6 last:pr-6";
 const LICZBY = "text-right font-mono text-[12.5px] whitespace-nowrap";
 // .w0–.w4: odcień tygodnia
@@ -152,7 +152,7 @@ export function HabitsArchive({
         <div className={cn("leading-5", WEJSCIE)}>
           <span className="kk">:: 01 · Nawyki · archiwum</span>
           <h1 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-            Nawyki<span className="text-[#b4b4b0]"> / archiwum</span>
+            Nawyki<span className="text-[#8a8a86]"> / archiwum</span>
           </h1>
           <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
             Nie liczą się do limitu i nie przypominają. Historia zostaje, a po przywróceniu seria liczy się dalej.
@@ -181,7 +181,7 @@ export function HabitsArchive({
                     aria-label="Aktywne nawyki w planie Free"
                     className="bg-black/[.06] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-[#3f7350] *:data-[slot=progress-indicator]:duration-700"
                   />
-                  <span className={cn("truncate text-xs leading-5", pelny ? "text-[#b42318]" : "text-[#8a8a86]")}>
+                  <span className={cn("truncate text-xs leading-5", pelny ? "text-[#b42318]" : "text-muted-foreground")}>
                     {pelny ? "limit pełny · przywrócenie wymaga Pro" : "przywrócenie zajmie jedno miejsce"}
                   </span>
                 </>
@@ -205,7 +205,7 @@ export function HabitsArchive({
             <h2 id="ar-t" className="kk m-0 font-normal">
               :: 02 · <b>Archiwum</b> · <span className="tabular-nums">{wiersze.length}</span>
             </h2>
-            <label className="flex h-9 w-[260px] items-center gap-2 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+            <label className="flex h-9 w-[260px] items-center gap-2 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
               <SearchIcon aria-hidden="true" className="size-3.5 flex-none" />
               <input
                 type="text"
@@ -245,7 +245,7 @@ export function HabitsArchive({
                           <span className="flex min-w-0 items-center gap-2.5">
                             <span
                               aria-hidden="true"
-                              className="grid size-7 flex-none place-items-center rounded-[6px] text-[10px] font-bold"
+                              className="grid size-7 flex-none place-items-center rounded-[6px] text-[11px] font-bold"
                               style={{ background: kolor?.bg, color: kolor?.fg }}
                             >
                               {habitInitials(h.name)}
@@ -318,7 +318,7 @@ export function HabitsArchive({
             </div>
           )}
 
-          <p className="m-0 flex items-center border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">
+          <p className="m-0 flex items-center border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
             <span className="mr-4 inline-flex items-center gap-[3px]">
               <span className="mx-1">mniej</span>
               {ODCIENIE.map((o) => (

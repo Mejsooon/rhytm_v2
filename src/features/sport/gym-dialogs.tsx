@@ -27,7 +27,7 @@ export function ExerciseIcon({ name, group, className }: { name: string; group: 
   return (
     <span
       aria-hidden="true"
-      className={cn("grid size-7 flex-none place-items-center rounded-[8px] text-[10px] font-bold tracking-[.02em]", KOLORY[group] ?? "bg-[#f1f5f9] text-[#334155]", className)}
+      className={cn("grid size-7 flex-none place-items-center rounded-[8px] text-[11px] font-bold tracking-[.02em]", KOLORY[group] ?? "bg-[#f1f5f9] text-[#334155]", className)}
     >
       {(name.split(" ").filter((s) => s.length > 2).slice(0, 2).map((s) => s[0]).join("") || name.slice(0, 1)).toUpperCase()}
     </span>
@@ -42,7 +42,7 @@ export function NewExerciseRow({ label, hint, hintClass = "text-xs leading-4 tex
       onClick={onClick}
       className="flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-[8px] border-0 bg-transparent px-2 py-[7px] text-left outline-none hover:bg-[#f4f4f5] focus-visible:shadow-[inset_0_0_0_2px_#3f7350]"
     >
-      <span aria-hidden="true" className="grid size-7 flex-none place-items-center rounded-[8px] bg-[#f4f4f5] text-[10px] font-bold text-[#52525b]">
+      <span aria-hidden="true" className="grid size-7 flex-none place-items-center rounded-[8px] bg-[#f4f4f5] text-[11px] font-bold text-[#52525b]">
         +
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
@@ -93,7 +93,7 @@ export function ExercisePickDialog({
         </Button>
       }
     >
-      <label className="flex h-9 flex-none items-center gap-1.5 rounded-[8px] border border-[#e4e4e7] px-2.5 text-[#71717a] focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+      <label className="flex h-9 flex-none items-center gap-1.5 rounded-[8px] border border-[#e4e4e7] px-2.5 text-muted-foreground focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
         <Search aria-hidden="true" className="size-[15px] flex-none" />
         <input
           type="search"
@@ -142,7 +142,7 @@ export function ExercisePickDialog({
               ) : (
                 <span
                   aria-hidden="true"
-                  className={cn("grid size-4 flex-none place-items-center rounded-[4px] border-[1.5px] border-field-border bg-white", zaznaczone && "border-[#18181b] bg-[#18181b] text-white")}
+                  className={cn("grid size-4 flex-none place-items-center rounded-[4px] border-[1.5px] border-[#8a8a86] bg-white", zaznaczone && "border-[#18181b] bg-[#18181b] text-white")}
                 >
                   {zaznaczone && <Check size={12} strokeWidth={3} />}
                 </span>

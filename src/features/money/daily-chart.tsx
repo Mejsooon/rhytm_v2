@@ -143,7 +143,7 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
           </dl>
           {/* Bez odznaki tempa zostaje miejsce na podpis „dziś” pod paskiem */}
           <div className={cn(s.pace === null && "pb-2")}>
-            <div className="mb-1.5 flex justify-between text-xs leading-4 text-[#71717a]">
+            <div className="mb-1.5 flex justify-between text-xs leading-4 text-muted-foreground">
               <span>Wydane z przychodów</span>
               <b className="font-mono font-medium text-[#18181b]">{zPrzychodow === null ? "—" : `${zPrzychodow}%`}</b>
             </div>
@@ -154,7 +154,7 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
               />
               {!s.past && (
                 <span className="absolute -inset-y-1 w-0.5 rounded-[2px] bg-[#18181b]" style={{ left: `${(s.day / s.days) * 100}%` }}>
-                  <em className="absolute top-3.5 -left-2.5 font-mono text-[10px] leading-5 not-italic">dziś</em>
+                  <em className="absolute top-3.5 -left-2.5 font-mono text-[11px] leading-5 not-italic">dziś</em>
                 </span>
               )}
             </div>
@@ -221,7 +221,7 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
                       style={{ animationDelay, height: `${(d.fixed / skala) * 100}%` }}
                     />
                   </span>
-                  <em className={cn("h-3 font-mono text-[10px] leading-5 whitespace-nowrap text-[#8a8a86] not-italic", dzis && "font-medium text-[#18181b]")}>
+                  <em className={cn("h-3 font-mono text-[11px] leading-5 whitespace-nowrap text-muted-foreground not-italic", dzis && "font-medium text-[#18181b]")}>
                     {dzis ? "dziś" : d.day === 1 || d.day % 5 === 0 ? d.day : ""}
                   </em>
                 </div>

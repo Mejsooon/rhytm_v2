@@ -171,7 +171,7 @@ export function SubscriptionDialog({
               onKeyDown={poEnterze}
               className={cn(POLE, "pr-9 font-sans")}
             />
-            <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-[#71717a] not-italic">
+            <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground not-italic">
               {data.currency}
             </i>
           </span>

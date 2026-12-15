@@ -113,7 +113,7 @@ export function HabitsTable({
                 className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
               >
                 {t}
-                <span className="font-mono text-[12.5px] text-[#a1a1aa] tabular-nums">{lista.length}</span>
+                <span className="font-mono text-[12.5px] text-muted-foreground tabular-nums">{lista.length}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -185,8 +185,8 @@ export function HabitsTable({
                               FOKUS,
                               dzis.done
                                 ? "border-[#3f7350] bg-[#3f7350] text-white"
-                                : "border-[#c4c4cc] bg-white text-transparent hover:border-[#3f7350]",
-                              !dzis.active && "cursor-not-allowed border-dashed opacity-35 hover:border-[#c4c4cc]",
+                                : "border-[#8a8a86] bg-white text-transparent hover:border-[#3f7350]",
+                              !dzis.active && "cursor-not-allowed border-dashed opacity-35 hover:border-[#8a8a86]",
                               dzis.done && pop === `${h.id}|${today}` && "[animation:rh-pop_.3s_cubic-bezier(.16,1,.3,1)]",
                             )}
                           >
@@ -209,7 +209,7 @@ export function HabitsTable({
                                     nie dziś
                                   </span>
                                 )}
-                                {h.pinned && <Pin size={12} role="img" aria-label="przypięty" className="text-[#a1a1aa]" />}
+                                {h.pinned && <Pin size={12} role="img" aria-label="przypięty" className="text-muted-foreground" />}
                               </span>
                               <span className="block text-xs leading-5 text-[#52525b]">{opis.join(" · ")}</span>
                             </span>
@@ -233,7 +233,7 @@ export function HabitsTable({
                                   aria-pressed={stan.done}
                                   onAnimationEnd={onPopEnd}
                                   className={cn(
-                                    "size-4 rounded-[4px] border-0 p-0 [transition:scale_.12s,background-color_.25s,box-shadow_.25s]",
+                                    "relative size-4 rounded-[4px] border-0 p-0 after:absolute after:-inset-x-0.5 after:-inset-y-1.5 [transition:scale_.12s,background-color_.25s,box-shadow_.25s]",
                                     stan.done ? ZROBIONE : stan.active ? NIEZROBIONE : POZA,
                                     stan.active ? "cursor-pointer hover:scale-[1.18]" : "cursor-default",
                                     d === today && "outline-2 outline-offset-1 outline-[#18181b]",

@@ -102,7 +102,7 @@ export function FirstSteps({
           value={(100 * ile) / kroki.length}
           className="bg-[rgba(63,115,80,.2)] *:data-[slot=progress-indicator]:bg-[#3f7350]"
         />
-        <span className="text-[13px] text-[#71717a]">{notatka}</span>
+        <span className="text-[13px] text-muted-foreground">{notatka}</span>
       </div>
       <ol className="m-0 list-none p-0">
         {kroki.map((s) => {
@@ -122,11 +122,11 @@ export function FirstSteps({
                     () => setReczne((r) => ({ ...r, [s.k]: jest })),
                   );
                 }}
-                className="size-4 cursor-pointer rounded-[4px] border-[#e4e4e7] bg-white data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white"
+                className="size-4 cursor-pointer rounded-[4px] bg-white data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white"
               />
               <span className="min-w-0">
-                <b className={`block font-medium ${jest ? "text-[#71717a]" : "text-[#18181b]"}`}>{s.title}</b>
-                <small className="block text-[12.5px] text-[#71717a]">{s.sub}</small>
+                <b className={`block font-medium ${jest ? "text-muted-foreground" : "text-[#18181b]"}`}>{s.title}</b>
+                <small className="block text-[12.5px] text-muted-foreground">{s.sub}</small>
               </span>
               {jest ? (
                 <span className="inline-flex h-[22px] items-center gap-1.5 rounded-[4px] bg-[rgba(63,115,80,.1)] px-2 text-xs font-medium whitespace-nowrap text-[#2f5239]">

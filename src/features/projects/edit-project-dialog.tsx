@@ -292,7 +292,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
           <span className={ETYKIETA}>Kamienie milowe</span>
           {kamienie.length > 0 && (
             <div className="flex flex-col overflow-hidden rounded-[8px] border border-black/[.07]">
-              <div aria-hidden="true" className={cn(SIATKA, "h-8 bg-[#fafafa] font-mono text-[10.5px] tracking-[.07em] text-[#71717a] uppercase")}>
+              <div aria-hidden="true" className={cn(SIATKA, "h-8 bg-[#fafafa] font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase")}>
                 <span>Nr</span>
                 <span>Nazwa</span>
                 <span>Od</span>
@@ -305,7 +305,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
                 const zlePole = proba && zlyKamien?.key === k.key ? zlyKamien.pole : "";
                 return (
                   <div key={k.key} role="group" aria-label={`Kamień ${i + 1}`} className={cn(SIATKA, "py-1.5")}>
-                    <span aria-hidden="true" className="font-mono text-xs text-[#8a8a86]">
+                    <span aria-hidden="true" className="font-mono text-xs text-muted-foreground">
                       {i + 1}
                     </span>
                     <Input
@@ -335,7 +335,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
                         className="h-8"
                       />
                     ))}
-                    <span className="font-mono text-xs whitespace-nowrap text-[#8a8a86]">{n > 0 ? `${n} zad.` : "pusty"}</span>
+                    <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">{n > 0 ? `${n} zad.` : "pusty"}</span>
                     <Button variant="ghost" size="icon-sm" aria-label={`Usuń kamień ${i + 1}`} className="size-8 rounded-md" onClick={() => usunKamien(k)}>
                       <X aria-hidden="true" className="size-3.5" />
                     </Button>

@@ -121,7 +121,7 @@ export function TripPopover({
           <dl className="mt-3 mb-0 grid grid-cols-2 gap-x-3.5 gap-y-2.5 border-t border-[#f0f0f2] pt-3">
             {wiersze.map((w) => (
               <div key={w.k}>
-                <dt className="text-[11px] text-[#71717a]">{w.k}</dt>
+                <dt className="text-[11px] text-muted-foreground">{w.k}</dt>
                 <dd className="m-0 mt-0.5 text-[13px] font-medium break-words tabular-nums">{w.v}</dd>
               </div>
             ))}

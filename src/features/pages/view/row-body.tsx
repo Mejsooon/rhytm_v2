@@ -242,7 +242,7 @@ export function RowBody({ setBody, row }: { setBody: PageStore["setBody"]; row: 
                     checked={b.on === true}
                     aria-label={`${b.on ? "Odznacz" : "Odhacz"}: ${b.v || "zadanie"}`}
                     onCheckedChange={(on) => zmien(b.id, { on: on === true })}
-                    className="relative mt-[9px] cursor-pointer border-[#8a8a86] shadow-none after:absolute after:-inset-1.5"
+                    className="mt-[9px] cursor-pointer shadow-none"
                   />
                 )}
                 {(b.t === "text" || b.t === "h" || b.t === "todo") && (

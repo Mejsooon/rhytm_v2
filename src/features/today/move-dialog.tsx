@@ -24,7 +24,7 @@ const STARTY = [420, 600, 780, 900, 1050, 1200];
 export const RGI =
   "flex cursor-pointer items-start gap-2.5 rounded-lg border border-black/[.07] bg-white px-3 py-2.5 text-left hover:bg-black/[.02] has-focus-visible:shadow-focus has-data-[state=checked]:border-[#18181b]";
 const RGI_B = "block text-sm font-medium whitespace-nowrap";
-const RGI_S = "mt-0.5 block text-[12.5px] whitespace-nowrap text-[#71717a]";
+const RGI_S = "mt-0.5 block text-[12.5px] whitespace-nowrap text-muted-foreground";
 // .chip: 30 px, wybrany czarny; .chip.free z kropką „wolne w kalendarzu”
 export const CHIP =
   "h-[30px] rounded-md border border-black/10 bg-white px-2.5 text-[13px] text-[#3f3f46] shadow-xs hover:bg-black/[.03] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white";

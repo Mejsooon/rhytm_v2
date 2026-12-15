@@ -249,7 +249,7 @@ export function PortfolioView({ data: zSerwera }: { data: ProjectsData }) {
           <div>
             <span className="kk">{`:: 01 · Projekty · portfel · tydz. ${tydzien}`}</span>
             <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Projekty<span className="text-[#b4b4b0]"> / portfel</span>
+              Projekty<span className="text-[#8a8a86]"> / portfel</span>
             </h2>
             <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
               {`${wToku.v} w toku · ${plPlural(Number(zagrozone.v), "zagrożony", "zagrożone", "zagrożonych")} · ${czas.v} z ${czas.u.slice(2)} w tym tygodniu`}
@@ -260,7 +260,7 @@ export function PortfolioView({ data: zSerwera }: { data: ProjectsData }) {
               {[{ id: "all", name: "Wszystkie" }, ...top].map((a) => (
                 <ToggleGroupItem key={a.id} value={a.id} className={cn(SEG_ITEM, "min-w-0 shrink gap-1.5 text-sm")}>
                   <span className="truncate">{a.name}</span>
-                  <span className="font-mono text-[11px] text-[#71717a]">{a.id === "all" ? projects.length : ile(a.id)}</span>
+                  <span className="font-mono text-[11px] text-muted-foreground">{a.id === "all" ? projects.length : ile(a.id)}</span>
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
@@ -282,7 +282,7 @@ export function PortfolioView({ data: zSerwera }: { data: ProjectsData }) {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            <Button variant="ghost" size="icon-sm" aria-label="Edytuj obszary" title="Edytuj obszary" className="size-7 flex-none rounded-md text-[#71717a]" onClick={() => setOkno("areas")}>
+            <Button variant="ghost" size="icon-sm" aria-label="Edytuj obszary" title="Edytuj obszary" className="size-7 flex-none rounded-md text-muted-foreground" onClick={() => setOkno("areas")}>
               <Pencil aria-hidden="true" className="size-3.5" />
             </Button>
           </div>
@@ -302,14 +302,14 @@ export function PortfolioView({ data: zSerwera }: { data: ProjectsData }) {
                   {` · ${wObszarze.length}`}
                 </span>
                 <div className="flex min-w-0 items-center gap-2">
-                  <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+                  <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
                     <Search aria-hidden="true" className="size-3.5 flex-none" />
                     <input
                       placeholder="Szukaj projektu"
                       aria-label="Szukaj projektu"
                       value={szukane}
                       onChange={(e) => setSzukane(e.target.value)}
-                      className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-[#71717a]"
+                      className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
                     />
                   </label>
                   <ToggleGroup type="single" aria-label="Widok projektów" value={widok} onValueChange={(v) => v && setWidok(v as typeof widok)} className={cn(SEG, "flex-none")}>
@@ -338,7 +338,7 @@ export function PortfolioView({ data: zSerwera }: { data: ProjectsData }) {
                             className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
                           >
                             {`${ZAKLADKI[s].nazwa} `}
-                            <span className="ml-0.5 font-mono text-[11px] text-[#71717a]">{wObszarze.filter((p) => p.status === s).length}</span>
+                            <span className="ml-0.5 font-mono text-[11px] text-muted-foreground">{wObszarze.filter((p) => p.status === s).length}</span>
                           </TabsTrigger>
                         ))}
                       </TabsList>
@@ -366,7 +366,7 @@ export function PortfolioView({ data: zSerwera }: { data: ProjectsData }) {
                 </>
               )}
 
-              <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">
+              <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
                 {widok === "board"
                   ? `${trafione.length} ${zIlu} · przeciągnij kartę, żeby zmienić stan${szukasz}`
                   : `${wiersze.length} ${zIlu} · ${ZAKLADKI[zakladka].nazwa.toLowerCase()}${szukasz} · klik w nazwę otwiera stronę projektu`}

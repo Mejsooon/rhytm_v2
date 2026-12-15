@@ -25,8 +25,8 @@ export function WeekTable({
   num?: string;
 }) {
   const komorka = (c: WeekCell, stan: "past" | "today" | "plan", suma = false) => {
-    if (c.plan === 0 && c.done === 0) return { v: "·", cls: "text-[#c4c4c0]" };
-    if (stan === "plan") return { v: h(c.plan), cls: "text-[#a1a1aa]" };
+    if (c.plan === 0 && c.done === 0) return { v: "·", cls: "text-muted-foreground" };
+    if (stan === "plan") return { v: h(c.plan), cls: "text-muted-foreground" };
     return { v: c.done >= c.plan ? h(c.done) : `${h(c.done)}/${h(c.plan)}`, cls: suma ? "font-semibold" : "" };
   };
   const wiersz = (key: string, nazwa: React.ReactNode, cells: WeekCell[], sum: WeekCell, razem = false) => (
@@ -50,7 +50,7 @@ export function WeekTable({
       })}
       <TableCell className={cn("py-2 pr-6 pl-2 text-right font-mono text-xs whitespace-nowrap tabular-nums", razem && "pt-1.5 font-semibold")}>
         {h1(sum.done)}
-        <em className="text-[#a1a1aa] not-italic"> / {h1(sum.plan)}</em>
+        <em className="text-muted-foreground not-italic"> / {h1(sum.plan)}</em>
       </TableCell>
     </TableRow>
   );
@@ -72,7 +72,7 @@ export function WeekTable({
       {empty ? (
         <div className="flex flex-col items-start gap-1.5 px-6 py-5">
           <b className="text-[15px] font-semibold">Tu zobaczysz rytm swojego tygodnia</b>
-          <p className="m-0 max-w-[520px] text-[13.5px] text-[#71717a]">
+          <p className="m-0 max-w-[520px] text-[13.5px] text-muted-foreground">
             Gdy dodasz pierwszy blok, w tej tabeli pojawią się godziny według kategorii i dni: ile zaplanowane, ile zrobione.
           </p>
         </div>

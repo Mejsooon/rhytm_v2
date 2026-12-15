@@ -378,7 +378,7 @@ export function PlanDialog({
                   aria-invalid={(!dobryKm && !bezDystansu) || Boolean(blad?.bieg)}
                   onChange={(e) => zmienBieg(e.target.value, tempo)}
                 />
-                <i aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[#71717a] not-italic">
+                <i aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground not-italic">
                   km
                 </i>
               </span>
@@ -394,7 +394,7 @@ export function PlanDialog({
                   aria-invalid={zleTempo}
                   onChange={(e) => zmienBieg(dystans, e.target.value)}
                 />
-                <i aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[#71717a] not-italic">
+                <i aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground not-italic">
                   /km
                 </i>
               </span>
@@ -424,7 +424,7 @@ export function PlanDialog({
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <span className="text-xs text-[#71717a]">Brakuje sportu? Dodasz go w „Dodaj trening → Inny sport”.</span>
+          <span className="text-xs text-muted-foreground">Brakuje sportu? Dodasz go w „Dodaj trening → Inny sport”.</span>
         </>
       )}
 
@@ -447,11 +447,11 @@ export function PlanDialog({
                 {/* .rd: zielony pierścień zamiast kropki */}
                 <RadioGroupItem
                   value={t?.id ?? "pusty"}
-                  className="mt-0.5 border-[1.5px] border-[#a1a1aa] shadow-none data-[state=checked]:border-[5px] data-[state=checked]:border-[#3f7350] [&_svg]:hidden"
+                  className="mt-0.5 border-[1.5px] shadow-none data-[state=checked]:border-[5px] data-[state=checked]:border-[#3f7350] [&_svg]:hidden"
                 />
                 <span className="min-w-0">
                   <b className="block truncate text-sm font-medium">{t?.name ?? "Pusty"}</b>{" "}
-                  <small className="mt-px block text-xs leading-4 text-[#71717a]">
+                  <small className="mt-px block text-xs leading-4 text-muted-foreground">
                     {t ? `${t.items.length} ćw. · ~${estimateMinutes(t.items)} min` : "bez ćwiczeń"}
                   </small>
                 </span>
@@ -466,7 +466,7 @@ export function PlanDialog({
               <Plus aria-hidden="true" className="mt-0.5 size-4 flex-none text-[#52525b]" />
               <span>
                 <b className="block text-sm font-medium">Utwórz szablon</b>{" "}
-                <small className="mt-px block text-xs leading-4 text-[#71717a]">po zapisaniu wrócisz do planu</small>
+                <small className="mt-px block text-xs leading-4 text-muted-foreground">po zapisaniu wrócisz do planu</small>
               </span>
             </Link>
           </RadioGroup>
@@ -573,7 +573,7 @@ export function PlanDialog({
         </div>
       </div>
       {terminOk ? (
-        <span className="font-mono text-xs leading-4 text-[#71717a] tabular-nums">{`Czas trwania: ${dlugoscTekst(dlugosc)}`}</span>
+        <span className="font-mono text-xs leading-4 text-muted-foreground tabular-nums">{`Czas trwania: ${dlugoscTekst(dlugosc)}`}</span>
       ) : (
         <p role="alert" className={FERR}>
           {start === null || dlugosc === null ? "Podaj godzinę w formacie GG:MM." : "Koniec musi być po początku."}
@@ -594,7 +594,7 @@ export function PlanDialog({
           onChange={setWKalendarzu}
         />
       </div>
-      <p className="m-0 mt-1 text-xs leading-4 text-[#71717a]">Zaplanowany trening rozpoczniesz w jego dniu.</p>
+      <p className="m-0 mt-1 text-xs leading-4 text-muted-foreground">Zaplanowany trening rozpoczniesz w jego dniu.</p>
     </SportDialog>
   );
 }

@@ -28,13 +28,13 @@ export function ProjectField({
   const nazwa = value?.title ?? "Bez projektu";
   return (
     <div className="mb-1.5 flex min-w-0 flex-col gap-1.5">
-      <span className="block font-mono text-[10.5px] font-normal tracking-[.07em] text-[#71717a] uppercase">
+      <span className="block font-mono text-[11px] font-normal tracking-[.07em] text-muted-foreground uppercase">
         Projekt <span className="font-normal text-[#52525b]">opcjonalnie</span>
       </span>
       <Select value={value?.id ?? BEZ_PROJEKTU} onValueChange={(id) => onChange(options.find((p) => p.id === id) ?? null)}>
         <SelectTrigger
           aria-label={`Projekt: ${nazwa}`}
-          className="w-full gap-2.5 rounded-[6px] border-black/10 bg-white px-2.5 hover:border-[#c4c4cc] focus-visible:border-[#3f7350] focus-visible:ring-[#3f7350]/15 aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] [&>svg]:size-3.5 [&>svg]:text-[#71717a] [&>svg]:opacity-100"
+          className="w-full gap-2.5 rounded-[6px] border-black/10 bg-white px-2.5 hover:border-[#c4c4cc] focus-visible:border-[#3f7350] focus-visible:ring-[#3f7350]/15 aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] [&>svg]:size-3.5 [&>svg]:text-muted-foreground [&>svg]:opacity-100"
         >
           <i
             aria-hidden="true"
@@ -50,7 +50,7 @@ export function ProjectField({
           className="max-h-[min(270px,var(--radix-select-content-available-height))] w-[340px] rounded-[8px] border-black/[.07] shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)] [&>[data-radix-select-viewport]]:min-w-0"
         >
           <SelectGroup className="flex flex-col gap-0.5">
-            <SelectLabel className="pt-1.5 pb-1 text-[11px] leading-5 font-medium text-[#71717a]">W toku i planowane</SelectLabel>
+            <SelectLabel className="pt-1.5 pb-1 text-[11px] leading-5 font-medium text-muted-foreground">W toku i planowane</SelectLabel>
             <SelectItem value={BEZ_PROJEKTU} className={OPCJA}>
               Bez projektu
             </SelectItem>

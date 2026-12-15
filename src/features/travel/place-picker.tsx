@@ -134,7 +134,7 @@ export function PlacePicker({
   return (
     <div className="-mx-5 -my-3.5 mt-0 grid grid-cols-[minmax(0,1fr)_420px] border-t border-black/[.07]">
       <div className="flex h-[400px] min-w-0 flex-col px-3 py-3.5">
-        <label className="mx-1 mb-2.5 flex h-[38px] flex-none items-center gap-2 rounded-[6px] border border-black/10 px-2.5 text-[#71717a] focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.25)]">
+        <label className="mx-1 mb-2.5 flex h-[38px] flex-none items-center gap-2 rounded-[6px] border border-black/10 px-2.5 text-muted-foreground focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.25)]">
           <Search aria-hidden="true" className="size-[15px] flex-none" />
           <input
             ref={pole}
@@ -153,12 +153,12 @@ export function PlacePicker({
               if (e.target.value.trim() !== fraza && value) onChange(null);
             }}
             onKeyDown={klawisz}
-            className="min-w-0 flex-1 border-0 bg-transparent text-sm text-[#18181b] outline-none placeholder:text-[#a1a1aa]"
+            className="min-w-0 flex-1 border-0 bg-transparent text-sm text-[#18181b] outline-none placeholder:text-muted-foreground"
           />
         </label>
         <div role="status" className="contents">
           {nic ? (
-            <p className="m-0 px-2 py-3 text-[13.5px] leading-5 text-[#71717a]">
+            <p className="m-0 px-2 py-3 text-[13.5px] leading-5 text-muted-foreground">
               Nic nie znaleźliśmy.{" "}
               {!wyniki.exact && (
                 <button type="button" onClick={() => void szukajDokladniej()} className="cursor-pointer border-0 bg-transparent p-0 text-[#18181b] underline outline-none focus-visible:shadow-focus">
@@ -186,10 +186,10 @@ export function PlacePicker({
                 onClick={() => wybierz(i)}
                 className={cn("flex w-full cursor-pointer items-start gap-2.5 rounded-[6px] border-0 bg-transparent p-2 text-left text-[#18181b] hover:bg-[#f4f4f5]", i === wybrany && "bg-black/[.06] hover:bg-black/[.06]")}
               >
-                <Ikona aria-hidden="true" className={cn("mt-0.5 size-4 flex-none", i === wybrany ? "text-[#c2410c]" : "text-[#71717a]")} />
+                <Ikona aria-hidden="true" className={cn("mt-0.5 size-4 flex-none", i === wybrany ? "text-[#c2410c]" : "text-muted-foreground")} />
                 <span className="flex min-w-0 flex-col">
                   <b className="text-[13.5px] font-medium">{t.title}</b>
-                  <small className="text-xs leading-4 text-[#71717a]">{t.sub}</small>
+                  <small className="text-xs leading-4 text-muted-foreground">{t.sub}</small>
                 </span>
               </button>
             );
@@ -215,7 +215,7 @@ export function PlacePicker({
                   title={m.place}
                   aria-label={`Wybierz: ${m.place}`}
                   onClick={() => wybierz(i)}
-                  className="size-3.5 cursor-pointer rounded-full border-[2.5px] border-white bg-[#71717a] p-0 shadow-[0_1px_3px_rgba(0,0,0,.35)] hover:bg-[#18181b]"
+                  className="relative size-3.5 after:absolute after:-inset-[7px] cursor-pointer rounded-full border-[2.5px] border-white bg-[#71717a] p-0 shadow-[0_1px_3px_rgba(0,0,0,.35)] hover:bg-[#18181b]"
                 />
               </MapMarker>
             ),

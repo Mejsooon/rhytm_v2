@@ -124,7 +124,7 @@ export function RunStats({ data }: { data: SportData }) {
           <div>
             <span className="kk">{`:: 01 · Sport · bieg · ${nazwa} ${today.slice(0, 4)}`}</span>
             <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-              Bieg<span className="text-[#b4b4b0]"> / statystyki</span>
+              Bieg<span className="text-[#8a8a86]"> / statystyki</span>
             </h2>
             {!brakBiegow && (
               <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
@@ -191,7 +191,7 @@ export function RunStats({ data }: { data: SportData }) {
                     >
                       {goalKm && (
                         <span className="absolute inset-x-0 z-1 border-t border-dashed border-[#71717a]" style={{ bottom: DOL + (goalKm / maxKm) * SLUPEK }}>
-                          <em className="absolute -top-4 right-0 bg-white px-0.5 font-mono text-[10.5px] text-[#71717a] not-italic">{liczba(goalKm)}</em>
+                          <em className="absolute -top-4 right-0 bg-white px-0.5 font-mono text-[11px] text-muted-foreground not-italic">{liczba(goalKm)}</em>
                         </span>
                       )}
                       {stat.weeks.map((w, i) => (
@@ -200,7 +200,7 @@ export function RunStats({ data }: { data: SportData }) {
                           title={`${w.label}: ${formatKm(w.km)} km${w.plannedKm > 0 ? `, w planie ${liczba(w.plannedKm)} km` : ""}`}
                           className="flex h-full min-w-0 flex-col items-center justify-end gap-1"
                         >
-                          <span className="relative z-2 bg-white px-0.5 font-mono text-[10.5px] leading-[14px] whitespace-nowrap text-[#52525b]">
+                          <span className="relative z-2 bg-white px-0.5 font-mono text-[11px] leading-[14px] whitespace-nowrap text-[#52525b]">
                             {w.plannedKm > 0 ? `${liczba(w.km)} + ${liczba(w.plannedKm)}` : formatKm(w.km)}
                           </span>
                           <span className="flex w-full max-w-[36px] flex-col-reverse">
@@ -213,7 +213,7 @@ export function RunStats({ data }: { data: SportData }) {
                               style={{ height: px(w.plannedKm), animationDelay: `${150 + 60 * i}ms` }}
                             />
                           </span>
-                          <span className={cn("font-mono bg-white px-0.5 text-[10.5px] leading-[14px] whitespace-nowrap", w.current ? "font-medium text-[#18181b]" : "text-[#8a8a86]")}>
+                          <span className={cn("font-mono bg-white px-0.5 text-[11px] leading-[14px] whitespace-nowrap", w.current ? "font-medium text-[#18181b]" : "text-muted-foreground")}>
                             {w.label}
                           </span>
                         </div>
@@ -254,7 +254,7 @@ export function RunStats({ data }: { data: SportData }) {
                     {os ? (
                       <>
                         <div className="grid h-[200px] grid-cols-[40px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-2">
-                          <div aria-hidden="true" className="flex flex-col justify-between font-mono text-[10.5px] text-[#8a8a86]">
+                          <div aria-hidden="true" className="flex flex-col justify-between font-mono text-[11px] text-muted-foreground">
                             {os.ticks.map((t) => (
                               <span key={t}>{formatPace(t)}</span>
                             ))}
@@ -301,7 +301,7 @@ export function RunStats({ data }: { data: SportData }) {
                                   >
                                     <em
                                       className={cn(
-                                        "absolute left-1/2 -translate-x-1/2 bg-white px-0.5 font-mono text-[10.5px] whitespace-nowrap text-[#52525b] not-italic",
+                                        "absolute left-1/2 -translate-x-1/2 bg-white px-0.5 font-mono text-[11px] whitespace-nowrap text-[#52525b] not-italic",
                                         // Przy górnej krawędzi podpis idzie pod punkt
                                         y(p.paceS) < 0.14 ? "top-3" : "bottom-3",
                                         p.best && "font-semibold text-[#c2410c]",
@@ -317,13 +317,13 @@ export function RunStats({ data }: { data: SportData }) {
                               </Tooltip>
                             ))}
                             {stat.pace.avgS !== null && (
-                              <span className="kk absolute right-0 -translate-y-[120%] bg-white px-1 text-[10px]" style={{ top: `${y(stat.pace.avgS) * 100}%` }}>
+                              <span className="kk absolute right-0 -translate-y-[120%] bg-white px-1" style={{ top: `${y(stat.pace.avgS) * 100}%` }}>
                                 {`średnio ${formatPace(stat.pace.avgS)} /km`}
                               </span>
                             )}
                           </div>
                         </div>
-                        <div aria-hidden="true" className="relative mt-2 ml-12 h-4 font-mono text-[10.5px] text-[#8a8a86]">
+                        <div aria-hidden="true" className="relative mt-2 ml-12 h-4 font-mono text-[11px] text-muted-foreground">
                           {dniOsi.map((d, k) => (
                             <span
                               key={d}
@@ -451,7 +451,7 @@ export function RunStats({ data }: { data: SportData }) {
                           <tr key={r.label}>
                             <td>
                               <span className="block text-sm leading-5">{r.label}</span>
-                              <small className="block font-mono text-[11.5px] leading-4 text-[#8a8a86]">{r.when}</small>
+                              <small className="block font-mono text-[11.5px] leading-4 text-muted-foreground">{r.when}</small>
                             </td>
                             <td className="text-right font-mono text-[13px] font-medium whitespace-nowrap">{r.value}</td>
                           </tr>

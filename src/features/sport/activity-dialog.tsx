@@ -197,7 +197,7 @@ export function ActivityDialog({
     >
       <span className={LBL}>Sport</span>
       <label className="relative block flex-none">
-        <Search aria-hidden="true" className="absolute top-1/2 left-2.5 size-[15px] -translate-y-1/2 text-[#71717a]" />
+        <Search aria-hidden="true" className="absolute top-1/2 left-2.5 size-[15px] -translate-y-1/2 text-muted-foreground" />
         <Input
           aria-label="Szukaj sportu"
           placeholder="Szukaj: tenis, rower, pole dance…"
@@ -243,7 +243,7 @@ export function ActivityDialog({
         </Button>
       </div>
       {pasujace.length === 0 && (
-        <span className="text-xs text-[#71717a]">{`Nie ma takiego sportu. Dodaj go przyciskiem „+ ${napisWlasnego}”.`}</span>
+        <span className="text-xs text-muted-foreground">{`Nie ma takiego sportu. Dodaj go przyciskiem „+ ${napisWlasnego}”.`}</span>
       )}
       {wlasny && (
         <div className="flex flex-none items-end gap-4">
@@ -264,7 +264,7 @@ export function ActivityDialog({
             />
           </label>
           {powtorzony ? (
-            <span className="flex h-9 items-center text-xs text-[#71717a]">{`„${nazwa}” jest już na liście, zostają jego ustawienia.`}</span>
+            <span className="flex h-9 items-center text-xs text-muted-foreground">{`„${nazwa}” jest już na liście, zostają jego ustawienia.`}</span>
           ) : (
             <label className="flex h-9 cursor-pointer items-center gap-2 text-[13px]">
               <Checkbox checked={wlasny.hasDistance} onCheckedChange={(v) => setWlasny({ ...wlasny, hasDistance: v === true })} />
@@ -288,7 +288,7 @@ export function ActivityDialog({
               />
             ))}
           </ToggleGroup>
-          <span className="text-xs text-[#71717a]">w kalendarzu i na liście</span>
+          <span className="text-xs text-muted-foreground">w kalendarzu i na liście</span>
         </div>
       )}
 
@@ -379,7 +379,7 @@ export function ActivityDialog({
                   setBlad(null);
                 }}
               />
-              <i aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[#71717a] not-italic">
+              <i aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground not-italic">
                 km
               </i>
             </span>
@@ -394,18 +394,18 @@ export function ActivityDialog({
 
       <div className="mt-1.5 grid flex-none grid-cols-[1fr_2fr] divide-x divide-[#f0f0f2] rounded-[12px] border border-[#f0f0f2] bg-[#fafafa] [&>div]:flex [&>div]:flex-col [&>div]:gap-0.5 [&>div]:px-3 [&>div]:py-2.5">
         <div>
-          <span className="text-xs text-[#71717a]">Kcal</span>
+          <span className="text-xs text-muted-foreground">Kcal</span>
           <b data-testid="kcal" className="font-mono text-lg leading-6 font-semibold tabular-nums">
             {kcal !== null ? `≈ ${kcal}` : "—"}
           </b>
-          <span className="text-xs text-[#71717a]">{profile.weightKg !== null ? `ponad spoczynek, waga ${liczba(profile.weightKg)} kg` : "brak wagi w profilu"}</span>
+          <span className="text-xs text-muted-foreground">{profile.weightKg !== null ? `ponad spoczynek, waga ${liczba(profile.weightKg)} kg` : "brak wagi w profilu"}</span>
         </div>
         <div>
-          <span className="text-xs text-[#71717a]">W tym tygodniu</span>
+          <span className="text-xs text-muted-foreground">W tym tygodniu</span>
           <b data-testid="tydzien" className="font-mono text-lg leading-6 font-semibold tabular-nums">
             {week === null ? "—" : plPlural(week.done + (zrobione && wTygodniu ? 1 : 0), "inny sport", "inne sporty", "innych sportów")}
           </b>
-          <span className="text-xs text-[#71717a]">po zapisie, w tym tygodniu</span>
+          <span className="text-xs text-muted-foreground">po zapisie, w tym tygodniu</span>
         </div>
       </div>
 

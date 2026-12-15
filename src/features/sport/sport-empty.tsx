@@ -83,7 +83,7 @@ export function SportEmpty({
       <div className="animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]">
         <span className="kk">:: 01 · Sport · nowe konto</span>
         <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-          Sport<span className="text-[#b4b4b0]"> / jeszcze bez treningów</span>
+          Sport<span className="text-[#8a8a86]"> / jeszcze bez treningów</span>
         </h2>
         <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">Zapisz pierwszy trening, a tu pojawią się cele tygodnia, liczby i rekordy.</p>
       </div>

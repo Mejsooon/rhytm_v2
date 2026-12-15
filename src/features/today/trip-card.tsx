@@ -24,7 +24,7 @@ import { CK } from "./day-flow";
 
 const KARTA = "min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
-const ODNOSNIK = "kk flex-none whitespace-nowrap text-[#71717a] underline hover:text-[#18181b]";
+const ODNOSNIK = "kk flex-none whitespace-nowrap underline hover:text-[#18181b]";
 const KOLUMNA = "min-w-0 border-l border-black/[.07] px-6 py-5 first:border-l-0";
 const BTN = "h-8 rounded-md border-black/10 bg-white px-3 shadow-xs";
 const POLE = "h-8 min-w-0 rounded-md border-[#e4e4e7] bg-white px-2.5 text-[13.5px] md:text-[13.5px] shadow-xs";
@@ -123,8 +123,8 @@ function Wiersz({ t, s, done = false, label, onToggle, go }: { t: string; s?: st
         </button>
       )}
       <span className="flex min-w-0 flex-1 flex-col">
-        <b className={cn("font-medium break-words", done && "text-[#8a8a86]")}>{t}</b>
-        {s && <small className="text-[12.5px] leading-[17px] text-[#71717a]">{s}</small>}
+        <b className={cn("font-medium break-words", done && "text-muted-foreground")}>{t}</b>
+        {s && <small className="text-[12.5px] leading-[17px] text-muted-foreground">{s}</small>}
       </span>
       {go && (
         <Link href={go.href} className="text-[13px] font-medium text-[#2f5239] no-underline hover:underline">
@@ -157,7 +157,7 @@ export function TripSoonCard({ trip, nowMin }: { trip: TodayTripData; nowMin: nu
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <b className="truncate text-base leading-[22px] font-semibold">{t.title}</b>
-          <small className="text-[12.5px] leading-[17px] text-[#71717a]">
+          <small className="text-[12.5px] leading-[17px] text-muted-foreground">
             {lot ? `wylot ${dzien(lot.date)} o ${timeText(lot.startMin, trip.context.clock)}` : `początek ${dzien(t.start)}`}
             {` · ${noce ? plPlural(noce, "noc", "noce", "nocy") : "jeden dzień"}`}
           </small>
@@ -259,7 +259,7 @@ export function TripDayCard({ trip, nowMin }: { trip: TodayTripData; nowMin: num
                       className={cn(
                         "relative grid min-h-[34px] grid-cols-[44px_10px_minmax(0,1fr)] items-center gap-2.5 text-sm not-last:after:absolute not-last:after:top-1/2 not-last:after:left-[58px] not-last:after:h-full not-last:after:w-px not-last:after:bg-black/[.12] not-last:after:content-['']",
                         clock === "12" && "grid-cols-[64px_10px_minmax(0,1fr)] not-last:after:left-[78px]",
-                        r.past && "text-[#8a8a86]",
+                        r.past && "text-muted-foreground",
                         nast && "font-semibold",
                       )}
                     >

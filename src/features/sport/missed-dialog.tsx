@@ -26,7 +26,7 @@ export const STAN: Record<SportStatus, string> = {
 
 const OPCJA = "gap-3 px-3.5 py-3 has-data-[state=checked]:bg-[#fafafa]";
 const OPCJA_B = "block text-sm font-medium";
-const OPCJA_S = "mt-px block text-xs leading-4 text-[#71717a]";
+const OPCJA_S = "mt-px block text-xs leading-4 text-muted-foreground";
 
 export function MissedDialog({
   item,
@@ -74,7 +74,7 @@ export function MissedDialog({
           <DialogTitle className="text-lg leading-6 font-medium tracking-[-.01em]">
             {onlyMove ? `Przenieś „${item.title}”` : `${item.title} — niezrobiony?`}
           </DialogTitle>
-          <DialogPrimitive.Description className="m-0 mt-0.5 font-mono text-[13px] leading-5 text-[#71717a] tabular-nums">
+          <DialogPrimitive.Description className="m-0 mt-0.5 font-mono text-[13px] leading-5 text-muted-foreground tabular-nums">
             {`${dataKrotko(item.date)} · ${STAN[status]}`}
           </DialogPrimitive.Description>
         </div>
@@ -141,7 +141,7 @@ export function MissedDialog({
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
-              <span className="text-xs leading-4 text-[#71717a]">
+              <span className="text-xs leading-4 text-muted-foreground">
                 {days.find((d) => d.date === dzien)?.free ? "Ten dzień jest wolny od treningów." : "Tego dnia masz już inny trening."}
               </span>
             </>

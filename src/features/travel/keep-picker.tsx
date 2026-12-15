@@ -48,9 +48,9 @@ export function KeepPicker({
       >
         <span className="flex min-w-0 flex-col">
           <b className="leading-5 font-medium">Zabierz na wyjazd</b>
-          <small className="text-[12.5px] leading-[17px] text-[#71717a]">{preview?.text ?? "podaj daty, żeby zobaczyć stałe bloki"}</small>
+          <small className="text-[12.5px] leading-[17px] text-muted-foreground">{preview?.text ?? "podaj daty, żeby zobaczyć stałe bloki"}</small>
         </span>
-        <ChevronDown aria-hidden="true" className={cn("size-4 flex-none text-[#71717a] transition-transform duration-200", widac && "rotate-180")} />
+        <ChevronDown aria-hidden="true" className={cn("size-4 flex-none text-muted-foreground transition-transform duration-200", widac && "rotate-180")} />
       </button>
       {widac && (
         <div id={id} className="border-t border-black/[.07] px-3 pt-1 pb-3">
@@ -61,12 +61,12 @@ export function KeepPicker({
                   checked={n.kept}
                   aria-label={[n.name, n.when, !n.kept && zadania(n.todo)].filter(Boolean).join(", ")}
                   onCheckedChange={() => onChange(n.kept ? bez(n.name) : [...bez(n.name), n.name])}
-                  className="border-black/10 data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
+                  className="data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
                 />
                 <span className="flex min-w-0 flex-1 items-center gap-2">
                   <i aria-hidden="true" className="size-[7px] flex-none rounded-[2px]" style={{ background: n.color ?? "#a1a1aa" }} />
                   <b title={n.name} className={cn("truncate leading-5", n.kept ? "font-medium" : "font-normal")}>{n.name}</b>
-                  <small className="ml-auto font-mono text-[11px] whitespace-nowrap text-[#8a8a86]">{n.when}</small>
+                  <small className="ml-auto font-mono text-[11px] whitespace-nowrap text-muted-foreground">{n.when}</small>
                   {n.todo > 0 && !n.kept && <small className="font-mono text-[11px] whitespace-nowrap text-[#b45309]">{zadania(n.todo)}</small>}
                 </span>
               </label>

@@ -54,7 +54,7 @@ export function TaskCheck({ task: t, onStatus }: { task: Task; onStatus: TaskHan
       onCheckedChange={() => onStatus(t, checked ? "todo" : "done")}
       aria-label={`Zrobione: ${t.title}`}
       className={cn(
-        "size-[18px] cursor-pointer border-black/10 bg-white hover:border-[#3f7350] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] [&_svg]:size-3 [&_svg]:stroke-3",
+        "size-[18px] cursor-pointer bg-white hover:border-[#3f7350] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] [&_svg]:size-3 [&_svg]:stroke-3",
         stan.zmieniony && "[&_svg]:animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)]",
       )}
     />
@@ -74,7 +74,7 @@ export function TaskMenu({ task: t, onStatus, onOpen, onDelete, className }: Tas
         <DropdownMenuItem className={POZYCJA} onSelect={() => onOpen(t)}>
           Otwórz zadanie
         </DropdownMenuItem>
-        <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-[11px] leading-5 font-medium text-[#71717a]">Przenieś do</DropdownMenuLabel>
+        <DropdownMenuLabel className="px-2 pt-1.5 pb-1 text-[11px] leading-5 font-medium text-muted-foreground">Przenieś do</DropdownMenuLabel>
         {STATUSY.filter((s) => s !== t.status).map((s) => (
           <DropdownMenuItem key={s} className={cn(POZYCJA, "gap-5")} onSelect={() => onStatus(t, s)}>
             <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: TASK_STATUS[s].color }} />
@@ -95,11 +95,11 @@ export function TaskDue({ task: t, project: p, today, className }: { task: Task;
   const dni = t.due ? dniOd(today, t.due) : 0;
   const [tekst, kolor] =
     t.status === "done"
-      ? [`zrobione${t.doneOn ? ` ${dm(t.doneOn)}` : ""}`, "text-[#8a8a86]"]
+      ? [`zrobione${t.doneOn ? ` ${dm(t.doneOn)}` : ""}`, "text-muted-foreground"]
       : p.status === "done"
-        ? ["pominięte", "text-[#8a8a86]"]
+        ? ["pominięte", "text-muted-foreground"]
         : !t.due
-          ? ["bez terminu", "text-[#8a8a86]"]
+          ? ["bez terminu", "text-muted-foreground"]
           : [`${dm(t.due)} · ${dni < 0 ? "po terminie" : relDays(dni)}`, dni < 0 ? "text-[#b42318]" : dni <= 3 ? "text-[#c2410c]" : "text-[#52525b]"];
   return <span className={cn("font-mono text-[11.5px] whitespace-nowrap", kolor, className)}>{tekst}</span>;
 }
@@ -168,7 +168,7 @@ export function TasksBoard({
             <header className="flex h-7 items-center gap-2 pr-0.5 pl-1.5">
               <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: color }} />
               <b className="truncate text-[13px] font-semibold">{label}</b>
-              <span className="font-mono text-[11.5px] text-[#8a8a86]">{zadania.length}</span>
+              <span className="font-mono text-[11.5px] text-muted-foreground">{zadania.length}</span>
               <Button variant="ghost" size="icon-sm" aria-label={`Dodaj zadanie: ${label}`} className="ml-auto size-[26px] rounded-md" onClick={otworzPole}>
                 <Plus aria-hidden="true" className="size-3.5" />
               </Button>
@@ -200,7 +200,7 @@ export function TasksBoard({
                     <TaskName task={t} skipped={pominiete} onOpen={akcje.onOpen} className="flex-1" />
                     <TaskMenu task={t} {...akcje} className="-my-0.5 -mr-1 size-6" />
                   </div>
-                  <div className="flex min-w-0 items-center gap-2 text-xs leading-5 whitespace-nowrap text-[#71717a]">
+                  <div className="flex min-w-0 items-center gap-2 text-xs leading-5 whitespace-nowrap text-muted-foreground">
                     <i
                       role="img"
                       aria-label={`Priorytet: ${PRIORITY[t.priority].label}`}
@@ -223,14 +223,14 @@ export function TasksBoard({
               );
             })}
 
-            {zadania.length === 0 && <div className="px-2 py-4 text-center text-[12.5px] leading-5 text-[#a1a1aa]">Przeciągnij tu kartę</div>}
+            {zadania.length === 0 && <div className="px-2 py-4 text-center text-[12.5px] leading-5 text-muted-foreground">Przeciągnij tu kartę</div>}
             {reszta > 0 && (
               <button
                 type="button"
                 id={ID_RESZTY}
                 aria-expanded={wszystkie}
                 onClick={() => setWszystkie(!wszystkie)}
-                className="h-7 cursor-pointer rounded-md border-0 bg-transparent text-sm text-[#71717a] outline-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:shadow-focus"
+                className="h-7 cursor-pointer rounded-md border-0 bg-transparent text-sm text-muted-foreground outline-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:shadow-focus"
               >
                 {wszystkie ? "Zwiń" : `Pokaż jeszcze ${reszta}`}
               </button>
@@ -283,7 +283,7 @@ export function TaskName({ task: t, skipped, onOpen, className }: { task: Task; 
       onClick={() => onOpen(t)}
       className={cn(
         "min-w-0 cursor-pointer truncate rounded-sm border-0 bg-transparent p-0 text-left text-sm leading-5 font-medium underline-offset-3 outline-none focus-visible:shadow-focus",
-        t.status === "done" ? "text-[#8a8a86] line-through" : cn("hover:underline", skipped ? "text-[#71717a]" : "text-[#18181b]"),
+        t.status === "done" ? "text-muted-foreground line-through" : cn("hover:underline", skipped ? "text-muted-foreground" : "text-[#18181b]"),
         className,
       )}
     >

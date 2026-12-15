@@ -37,7 +37,7 @@ const PLAKIETKA = {
   trening: "bg-[#fff1e8] text-[#9a3412]",
   odnowienie: "bg-[#f4f4f5] text-[#3f3f46]",
   wyjazd: "bg-[#e7f1f4] text-[#155e75]",
-  pominiety: "bg-[#f4f4f5] text-[#71717a]",
+  pominiety: "bg-[#f4f4f5] text-muted-foreground",
 };
 const STAN: Record<OccStatus, { nazwa: string; klasa: string }> = {
   done: { nazwa: "Zrobione", klasa: PLAKIETKA.zielona },
@@ -155,7 +155,7 @@ export function AgendaView({
             className="grid grid-cols-[120px_minmax(0,1fr)] gap-4 border-b border-[#f4f4f5] px-5 py-3 last:border-b-0"
           >
             <div>
-              <h3 className={`m-0 font-mono text-[11px] font-medium tracking-[.07em] uppercase ${dzis ? "text-[#2f5239]" : "text-[#71717a]"}`}>
+              <h3 className={`m-0 font-mono text-[11px] font-medium tracking-[.07em] uppercase ${dzis ? "text-[#2f5239]" : "text-muted-foreground"}`}>
                 {`${DNI_PELNE[weekdayOf(dzien)]}${dzis ? " · dziś" : ""}`}
               </h3>
               <span className="text-xs text-[#52525b] tabular-nums">

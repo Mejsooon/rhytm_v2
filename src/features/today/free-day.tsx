@@ -227,7 +227,7 @@ export function FreeDayBanner({
                 >
                   <i aria-hidden="true" className="size-2 rounded-[3px]" style={{ background: kolor(p.s.categoryId, p.s.habitId !== null) }} />
                   <b className="truncate font-medium">{p.s.title}</b>
-                  <span className={cn("font-mono text-xs text-[#71717a]", on && "text-[#2f5239]")}>
+                  <span className={cn("font-mono text-xs text-muted-foreground", on && "text-[#2f5239]")}>
                     {on ? `dodane na dziś · ${godz(p.s.startMin)}–${godz(p.s.startMin + p.s.durationMin)}` : p.s.meta}
                   </span>
                   <Button

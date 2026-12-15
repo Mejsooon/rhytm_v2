@@ -305,7 +305,7 @@ export function TransactionDialog({
             onKeyDown={poEnterze}
             className="h-auto flex-1 rounded-none border-0 bg-transparent p-0 text-2xl font-semibold tabular-nums shadow-none focus:shadow-none aria-[invalid=true]:focus:shadow-none"
           />
-          <span aria-hidden="true" className="text-[#71717a]">
+          <span aria-hidden="true" className="text-muted-foreground">
             {data.currency}
           </span>
         </span>

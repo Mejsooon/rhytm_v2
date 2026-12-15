@@ -76,7 +76,7 @@ const DNI_KROTKO = ["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 
 // Klasy z CMCalendar: .lbl, .chipb, .reps, .wdb, .sel-t.pk, .btn
-const LBL = "block font-mono text-[10.5px] font-normal tracking-[.07em] text-[#71717a] uppercase";
+const LBL = "block font-mono text-[11px] font-normal tracking-[.07em] text-muted-foreground uppercase";
 const CHIP =
   "h-[30px] gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-[13px] font-medium text-[#3f3f46] shadow-xs hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus";
 const REP =
@@ -545,9 +545,9 @@ export function BlockDialog({
               <Popover open={dzienOtwarty} onOpenChange={setDzienOtwarty}>
                 <PopoverPrimitive.Trigger asChild>
                   <Button type="button" variant="outline" aria-label="Dzień" className={cn(PK, "gap-2")}>
-                    <CalendarIcon aria-hidden="true" className="size-3.5 text-[#71717a]" />
+                    <CalendarIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
                     <b className="font-semibold tabular-nums">{dzienTekst(date)}</b>
-                    <ChevronDownIcon aria-hidden="true" className="size-3.5 text-[#71717a]" />
+                    <ChevronDownIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
                   </Button>
                 </PopoverPrimitive.Trigger>
                 {/* .mcal: dymek poza obrysem okna (portal), więc nic nie wymusza przewijania */}

@@ -139,14 +139,14 @@ export function SportHistory({
                 >
                   {t}
                   {/* Liczba bez filtrów: w miesiącu albo (na liście) w wynikach szukania */}
-                  <span className="font-mono text-[11px] text-[#71717a] tabular-nums">{wiersze({ ...BEZ_FILTRA, tab, query: filter.query }).length}</span>
+                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{wiersze({ ...BEZ_FILTRA, tab, query: filter.query }).length}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
           </div>
           {/* Szukanie zwęża się, gdy „Sortuj: dystans” i licznik filtrów potrzebują miejsca */}
           <div className="flex flex-1 items-center justify-end gap-2">
-            <label className="flex h-8 min-w-[110px] basis-[190px] items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+            <label className="flex h-8 min-w-[110px] basis-[190px] items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
               <Search aria-hidden="true" className="size-3.5 flex-none" />
               <input
                 type="text"

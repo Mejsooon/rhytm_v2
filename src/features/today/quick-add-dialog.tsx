@@ -250,8 +250,8 @@ export function QuickAddDialog({
                   czwarta,
                 ].map(([etykieta, wartosc], i) => (
                   <div key={etykieta} className="min-w-0">
-                    <dt className="font-mono text-[10.5px] tracking-[.06em] text-[#71717a] uppercase">{etykieta}</dt>
-                    <dd className={`m-0 mt-0.5 flex items-center gap-1.5 overflow-hidden font-semibold text-ellipsis whitespace-nowrap tabular-nums ${wartosc === "—" ? "text-[#a1a1aa]" : ""}`}>
+                    <dt className="font-mono text-[11px] tracking-[.06em] text-muted-foreground uppercase">{etykieta}</dt>
+                    <dd className={`m-0 mt-0.5 flex items-center gap-1.5 overflow-hidden font-semibold text-ellipsis whitespace-nowrap tabular-nums ${wartosc === "—" ? "text-muted-foreground" : ""}`}>
                       {i === 0 && (
                         <span aria-hidden="true" className={`grid size-[22px] flex-none place-items-center rounded-md text-[11px] font-bold ${typ.kolor}`}>
                           {typ.litera}

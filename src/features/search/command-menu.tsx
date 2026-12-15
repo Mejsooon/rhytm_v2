@@ -16,7 +16,7 @@ import { OPEN_SEARCH_EVENT } from "./open-search";
 
 const MIN_ZNAKOW = 2;
 const OPOZNIENIE_MS = 250;
-const KBD = "h-4 rounded-[4px] px-[5px] font-mono text-[10.5px] font-normal";
+const KBD = "h-4 rounded-[4px] px-[5px] font-mono text-[11px] font-normal";
 
 type Zakres = "act" | ContextGroup["scope"];
 type Pozycja = {
@@ -275,7 +275,7 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
               )}
             >
               {nazwa}
-              <span className={cn("tabular-nums", wlaczony ? "text-[#d4d4d8]" : "text-[#a1a1aa]")}>{licznik}</span>
+              <span className={cn("tabular-nums", wlaczony ? "text-[#d4d4d8]" : "text-muted-foreground")}>{licznik}</span>
             </button>
           );
         })}
@@ -307,9 +307,9 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
           return (
             <React.Fragment key={`${i}|${p.zakres}|${p.title}`}>
               {pozycje[i - 1]?.zakres !== p.zakres && (
-                <div role="presentation" className="flex items-center gap-1.5 px-2 pt-2.5 pb-1 font-mono text-[10.5px] tracking-[.07em] text-[#71717a] uppercase">
+                <div role="presentation" className="flex items-center gap-1.5 px-2 pt-2.5 pb-1 font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase">
                   {grupa}
-                  <span className="text-[#a1a1aa] tabular-nums">{liczbyGrup.get(p.zakres)}</span>
+                  <span className="text-muted-foreground tabular-nums">{liczbyGrup.get(p.zakres)}</span>
                 </div>
               )}
               <div
@@ -325,7 +325,7 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{p.title}</span>
-                  {p.meta && <span className="block truncate text-xs text-[#71717a] tabular-nums">{p.meta}</span>}
+                  {p.meta && <span className="block truncate text-xs text-muted-foreground tabular-nums">{p.meta}</span>}
                 </span>
                 {i === sel && <Kbd className={KBD}>↵</Kbd>}
               </div>
@@ -333,7 +333,7 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
           );
         })}
       </div>
-      <div className="flex flex-none items-center gap-3.5 border-t border-black/[.07] bg-black/[.02] px-3.5 py-2.5 font-mono text-[11px] text-[#71717a]">
+      <div className="flex flex-none items-center gap-3.5 border-t border-black/[.07] bg-black/[.02] px-3.5 py-2.5 font-mono text-[11px] text-muted-foreground">
         <span>
           <Kbd className={cn(KBD, "mr-[3px]")}>↑</Kbd>
           <Kbd className={cn(KBD, "mr-[3px]")}>↓</Kbd> wybierz

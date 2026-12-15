@@ -120,7 +120,7 @@ export function FinishDialog({
                 {pozycje.map(({ id, tytul, cel, qty }) => {
                   const on = wybrane.includes(id);
                   return (
-                    <li key={id} className={cn("flex items-center gap-2 text-sm", on && "text-[#a1a1aa]")}>
+                    <li key={id} className={cn("flex items-center gap-2 text-sm", on && "text-muted-foreground")}>
                       <button
                         type="button"
                         className={CK}
@@ -132,7 +132,7 @@ export function FinishDialog({
                       </button>
                       <span className={cn(on && "line-through")}>{tytul}</span>
                       {cel && (
-                        <span className="text-xs text-[#71717a] tabular-nums">
+                        <span className="text-xs text-muted-foreground tabular-nums">
                           {formatQty(on ? cel.qty : qty)} z {formatQty(cel.qty)} {cel.unit}
                         </span>
                       )}
@@ -167,7 +167,7 @@ export function FinishDialog({
                   <RadioGroupItem value={o.v} disabled={o.off} className="mt-0.5" />
                   <span>
                     <b className="block text-sm font-medium whitespace-nowrap">{o.t}</b>
-                    <small className="mt-0.5 block text-[12.5px] whitespace-nowrap text-[#71717a]">{o.m}</small>
+                    <small className="mt-0.5 block text-[12.5px] whitespace-nowrap text-muted-foreground">{o.m}</small>
                   </span>
                 </label>
               ))}

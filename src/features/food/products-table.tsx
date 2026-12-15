@@ -145,14 +145,14 @@ const Wiersz = memo(function Wiersz({
           <button type="button" title={p.name} className={NAZWA}>
             {p.name}
           </button>
-          <span className="min-w-0 shrink-[6] truncate font-mono text-[11px] text-[#a1a1aa]">{`/ 100 ${p.unit}${miara && ` · ${miara}`}`}</span>
+          <span className="min-w-0 shrink-[6] truncate font-mono text-[11px] text-muted-foreground">{`/ 100 ${p.unit}${miara && ` · ${miara}`}`}</span>
         </span>
       </td>
       <td className={cn(td, LICZBA, "font-medium text-[#18181b]")}>{fmt(p.per100.kcal)}</td>
       <td className={cn(td, LICZBA)}>{dec(p.per100.p)}</td>
       <td className={cn(td, LICZBA)}>{dec(p.per100.f)}</td>
       <td className={cn(td, LICZBA)}>{dec(p.per100.c)}</td>
-      <td title={wPrzepisach?.join(", ")} className={cn(td, LICZBA, "pr-4", !wPrzepisach && "text-[#8a8a86]")}>
+      <td title={wPrzepisach?.join(", ")} className={cn(td, LICZBA, "pr-4", !wPrzepisach && "text-muted-foreground")}>
         {wPrzepisach ? plPlural(wPrzepisach.length, "przepis", "przepisy", "przepisów") : "—"}
       </td>
       <td className={cn(td, "text-right")}>

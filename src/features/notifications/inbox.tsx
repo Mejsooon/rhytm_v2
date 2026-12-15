@@ -201,7 +201,7 @@ function DzwonekPowloki() {
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pt-1.5 pb-2">
         {grupy.map(([grupa, lista]) => (
           <React.Fragment key={grupa}>
-            <div className="px-2 pt-2.5 pb-1 font-mono text-[10.5px] tracking-[.07em] text-[#71717a] uppercase">{grupa}</div>
+            <div className="px-2 pt-2.5 pb-1 font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase">{grupa}</div>
             {lista.map((w) => {
               const { Ikona, klasa } = ikonaRodzaju(w.kind);
               return (
@@ -219,10 +219,10 @@ function DzwonekPowloki() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={cn("block", w.read ? "font-medium text-[#3f3f46]" : "font-semibold")}>{w.title}</span>
-                    <span className="mt-px block text-xs leading-4 text-[#71717a]">{w.body}</span>
+                    <span className="mt-px block text-xs leading-4 text-muted-foreground">{w.body}</span>
                   </span>
                   <span className="flex flex-none items-center gap-2">
-                    <span className="font-mono text-[11px] text-[#8a8a86] tabular-nums">{kiedy(w.createdAt)}</span>
+                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{kiedy(w.createdAt)}</span>
                     {/* Kropka zajmuje miejsce także po przeczytaniu, żeby godziny się nie przesuwały */}
                     {w.read ? (
                       <span aria-hidden="true" className="size-2" />

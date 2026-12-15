@@ -31,7 +31,7 @@ import {
   type Recipe,
 } from "./model";
 
-export const HINT = "font-mono text-[11.5px] leading-5 text-[#71717a]";
+export const HINT = "font-mono text-[11.5px] leading-5 text-muted-foreground";
 
 export function MealSeg({ value, onChange, label, className, item }: { value: Meal; onChange: (m: Meal) => void; label: string; className?: string; item?: string }) {
   return (
@@ -66,7 +66,7 @@ export function PortionStepper({
   more: string;
 }) {
   const przycisk =
-    "grid size-8 cursor-pointer place-items-center border-0 bg-white p-0 text-[#18181b] outline-none hover:bg-black/[.04] focus-visible:shadow-focus-inset aria-disabled:cursor-not-allowed aria-disabled:bg-white aria-disabled:text-[#d4d4d8]";
+    "grid size-8 cursor-pointer place-items-center border-0 bg-white p-0 text-[#18181b] outline-none hover:bg-black/[.04] focus-visible:shadow-focus-inset aria-disabled:cursor-not-allowed aria-disabled:bg-white aria-disabled:text-muted-foreground";
   return (
     <span role="group" aria-label={label} className="inline-flex w-fit items-center overflow-hidden rounded-[6px] border border-black/10 bg-white shadow-xs">
       {/* aria-disabled zamiast disabled: na granicy fokus nie ginie */}
@@ -83,7 +83,7 @@ export function PortionStepper({
 
 export function MacroName({ color, children }: { color: string | null; children: ReactNode }) {
   return (
-    <em className="flex items-center gap-1.5 font-mono text-[10.5px] leading-5 tracking-[.06em] whitespace-nowrap text-[#71717a] uppercase not-italic">
+    <em className="flex items-center gap-1.5 font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase not-italic">
       {color && <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: color }} />}
       {children}
     </em>
@@ -105,7 +105,7 @@ export function LiveMacro({ m, kcalLabel = "kcal", places = 0, children }: { m: 
           <MacroName color={kolor}>{nazwa}</MacroName>
           <b className="font-mono text-lg leading-[22px] font-semibold tracking-[-.02em] whitespace-nowrap">
             {m === null && kolor === null ? "—" : <NumberTicker value={v} decimalPlaces={1} format={kolor === null || places === 0 ? fmt : dec} />}
-            {kolor !== null && <small className="ml-0.5 text-[11px] font-normal text-[#8a8a86]">g</small>}
+            {kolor !== null && <small className="ml-0.5 text-[11px] font-normal text-muted-foreground">g</small>}
           </b>
         </span>
       ))}

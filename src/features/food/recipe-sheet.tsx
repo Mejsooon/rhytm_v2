@@ -75,7 +75,7 @@ export function RecipeSheet({
           <div className="min-w-0 flex-1">
             <span className="kk block pr-28">{`:: przepis · ${mealOf(r.meal).label}`}</span>
             <SheetTitle className="m-0 mt-1 mb-0.5 font-[family-name:var(--font-dm-sans)] text-xl leading-[26px] tracking-[-.02em] break-words">{r.name}</SheetTitle>
-            <SheetDescription className="m-0 font-mono text-[11.5px] leading-5 text-[#71717a]">
+            <SheetDescription className="m-0 font-mono text-[11.5px] leading-5 text-muted-foreground">
               {`${r.timeMin} min · gotowane ${r.cooked}× ${wMiesiacu(data.today.slice(0, 7))} · ${skladniki(r.items.length)}`}
             </SheetDescription>
           </div>
@@ -113,7 +113,7 @@ export function RecipeSheet({
               <span key={nazwa} className="flex min-w-0 flex-col gap-1 border-l border-black/[.07] px-3 py-2.5 first:border-l-0">
                 <b className="font-mono text-xl leading-6 font-semibold tracking-[-.02em] whitespace-nowrap">
                   <NumberTicker value={Math.round(v)} format={fmt} />
-                  <small className="ml-0.5 text-[11px] font-normal text-[#8a8a86]">{u}</small>
+                  <small className="ml-0.5 text-[11px] font-normal text-muted-foreground">{u}</small>
                 </b>
                 <MacroName color={kolor}>{nazwa}</MacroName>
               </span>
@@ -125,7 +125,7 @@ export function RecipeSheet({
             <PortionStepper label="Liczba porcji" less="Mniej porcji" more="Więcej porcji" min={1} max={8} value={porcje} onChange={setPorcje} />
           </div>
           <ul className="m-0 flex-none list-none rounded-[8px] border border-black/[.07] p-0">
-            <li aria-hidden="true" className={cn(WIERSZ, "h-8 rounded-t-[8px] border-t-0 bg-[#fafafa] font-mono text-[10.5px] tracking-[.07em] text-[#71717a] uppercase")}>
+            <li aria-hidden="true" className={cn(WIERSZ, "h-8 rounded-t-[8px] border-t-0 bg-[#fafafa] font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase")}>
               <span />
               <span>produkt</span>
               <span>ilość</span>
@@ -143,13 +143,13 @@ export function RecipeSheet({
                     checked={jest}
                     aria-label={`Mam: ${nazwa}`}
                     onCheckedChange={() => setMam(jest ? mam.filter((id) => id !== i.productId) : [...mam, i.productId])}
-                    className="cursor-pointer border-black/10 bg-white data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] [&_svg]:size-[10px] [&_svg]:stroke-[3.5]"
+                    className="cursor-pointer bg-white data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] [&_svg]:size-[10px] [&_svg]:stroke-[3.5]"
                   />
-                  <span title={nazwa} className={cn("truncate text-[13.5px]", jest && "text-[#a1a1aa] line-through")}>
+                  <span title={nazwa} className={cn("truncate text-[13.5px]", jest && "text-muted-foreground line-through")}>
                     {nazwa}
                   </span>
                   <span className={LICZBA}>{amountText(g, i.inMeasure ? i.qty * ile : null, p)}</span>
-                  <span className={cn(LICZBA, "text-[#71717a]")}>{fmt(((p?.per100.kcal ?? 0) * g) / 100)}</span>
+                  <span className={cn(LICZBA, "text-muted-foreground")}>{fmt(((p?.per100.kcal ?? 0) * g) / 100)}</span>
                 </li>
               );
             })}
@@ -174,7 +174,7 @@ export function RecipeSheet({
               ))}
             </ol>
           ) : (
-            <p className="m-0 flex-none text-[13px] text-[#71717a]">Kroki dodasz później.</p>
+            <p className="m-0 flex-none text-[13px] text-muted-foreground">Kroki dodasz później.</p>
           )}
         </div>
 
