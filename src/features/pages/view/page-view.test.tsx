@@ -34,6 +34,13 @@ const pole = (name: string) => screen.getByRole("textbox", { name });
 const wiersz = (nazwa: string) => screen.queryByRole("button", { name: `Otwórz: ${nazwa}` });
 const ustawienia = () => akcje.saveTableSettings.mock.calls.at(-1)?.[1];
 
+it("nieudany zapis nowego wiersza oddaje wpisaną nazwę", async () => {
+  akcje.insertRow.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać." });
+  const { user } = pokaz();
+  await user.type(pole("Nowy wiersz"), "Lampa{Enter}");
+  await waitFor(() => expect(pole("Nowy wiersz")).toHaveValue("Lampa"));
+});
+
 it("Enter dodaje wiersz, a pusta i powtórzona nazwa są odrzucone", async () => {
   const { user } = pokaz();
   await user.type(pole("Nowy wiersz"), "{Enter}");

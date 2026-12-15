@@ -218,7 +218,7 @@ it("nowa kolumna Status daje wszystkim pierwszą opcję, a kolejny komunikat cho
   await act(async () => void e.result.current.addField({ ...emptyDraft(), name: "Etap", type: "status", options }));
   const pole = e.result.current.fields.at(-1)!;
   expect(e.result.current.rows.every((r) => r.values[pole.id] === "o1")).toBe(true);
-  expect(toast.mock.calls[0][0]).toBe("Dodano kolumnę „Etap” (status) · widok Tablica jest już dostępny");
+  expect(toast.mock.calls[0][0]).toBe("Dodano kolumnę „Etap” (status)"); // Tablica już była: strona ma Status
   await act(async () => void e.result.current.addRow("Dywan"));
   expect(toast.dismiss).toHaveBeenCalledWith(toast.mock.calls[0][1].id);
   // Kliknięte w ostatniej chwili

@@ -28,11 +28,13 @@ import {
 import type { LoadedPage } from "./load-page";
 import { BLAD_ZAPISU, ZA_DUZO_OPCJI, ZA_DUZO_WIERSZY } from "./messages";
 import {
+  boardField,
   byPosition,
   childrenLabel,
   childrenOf,
   endSeason,
   fieldFromDraft,
+  linkField,
   MAX_OPTIONS,
   MAX_WIDTH,
   MIN_WIDTH,
@@ -79,7 +81,8 @@ export type PageStore = Stan & {
   // Nowa opcja Wyboru albo Statusu utworzona z komórki; od razu wybrana w podanych wierszach
   createOption(fieldId: string, label: string, rowIds: string[]): Promise<boolean>;
   // Nowy wiersz na końcu (z toastem) albo podwiersz (bez toastu); message pokaż przy polu. id działa od razu.
-  addRow(name: string, parentId?: string | null): { ok: true; id: string } | { ok: false; message: string };
+  // saved = false po nieudanym zapisie: wiersz zniknął, więc pole może oddać wpisaną nazwę
+  addRow(name: string, parentId?: string | null): { ok: true; id: string; saved: Promise<boolean> } | { ok: false; message: string };
   // Do Kosza razem z podwierszami
   deleteRows(ids: string[]): Promise<boolean>;
   // Kopia pod oryginałem: „X (kopia)”, razem z treścią i podwierszami
@@ -474,7 +477,7 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
       niepewneWiersze.delete(klucz);
       const values = { ...newRowValues(stan.fields, today), [tytul.id]: nazwa };
       const position = stan.rows.reduce((m, r) => Math.max(m, r.position), -1) + 1;
-      void wykonaj({
+      const saved = wykonaj({
         rodzaj: "rows",
         zmiana: wstaw([{ id, parentId, values, position, deletedAt: null, body: [], bodyVersion: 0 }]),
         ids: parentId ? [id, parentId] : [id],
@@ -487,7 +490,7 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
           cofnij: () => void wykonaj({ rodzaj: "rows", zmiana: zabierz([id]), akcja: () => purgePageRows(blockId, [id]), licznik: true }),
         }),
       });
-      return { ok: true, id };
+      return { ok: true, id, saved };
     },
     deleteRows(ids) {
       if (ids.length > 500) return zaDuzo();
@@ -548,9 +551,9 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
       const pole = fieldFromDraft(draft, crypto.randomUUID(), stan.fields.reduce((m, f) => Math.max(m, f.position), -1) + 1);
       const pierwsza = pole.type === "status" ? pole.config.options?.[0]?.id : undefined;
       const dopisek =
-        pole.type === "url"
+        pole.type === "url" && !linkField(stan.fields)
           ? " · widok Karty jest już dostępny"
-          : pole.type === "status" || pole.type === "select"
+          : (pole.type === "status" || pole.type === "select") && !boardField(stan.fields)
             ? " · widok Tablica jest już dostępny"
             : pole.config.show_in_calendar
               ? " · daty widać w Kalendarzu"

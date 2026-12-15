@@ -384,7 +384,16 @@ export function RowPanel({
                     onKeyDown={(e) => {
                       if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
                       e.preventDefault();
-                      if (e.currentTarget.value.trim() && store.addRow(e.currentTarget.value, row.id).ok) e.currentTarget.value = "";
+                      const pole = e.currentTarget;
+                      const nazwa = pole.value;
+                      if (!nazwa.trim()) return;
+                      const w = store.addRow(nazwa, row.id);
+                      if (!w.ok) return;
+                      pole.value = "";
+                      // Pole mogło w tym czasie przejść na inny wiersz (isConnected) albo dostać nowy tekst
+                      void w.saved.then((ok) => {
+                        if (!ok && pole.isConnected && !pole.value) pole.value = nazwa;
+                      });
                     }}
                     className="h-8 min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#6b6b73]"
                   />

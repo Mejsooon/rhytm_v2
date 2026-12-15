@@ -492,6 +492,7 @@ export function PageGrid({
                       if (!w.ok) return;
                       setNazwa("");
                       setDodany(w.id);
+                      void w.saved.then((ok) => !ok && setNazwa((teraz) => teraz || nazwa));
                     }}
                     className={cn(POLE_NOWEGO, "w-[480px]")}
                   />
@@ -567,7 +568,11 @@ function NowyPodwiersz({ store, parent, span }: { store: PageStore; parent: Page
             onKeyDown={(e) => {
               if (e.key !== "Enter") return;
               e.preventDefault();
-              if (nazwa.trim() && store.addRow(nazwa, parent.id).ok) setNazwa("");
+              if (!nazwa.trim()) return;
+              const w = store.addRow(nazwa, parent.id);
+              if (!w.ok) return;
+              setNazwa("");
+              void w.saved.then((ok) => !ok && setNazwa((teraz) => teraz || nazwa));
             }}
             className={cn(POLE_NOWEGO, "w-[420px]")}
           />
