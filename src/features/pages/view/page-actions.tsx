@@ -3,12 +3,12 @@
 // Menu „⋯” obok szukania: eksport i import CSV
 import { useLayoutEffect, useState } from "react";
 import { Download, Ellipsis, Upload } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { exportCsv, rowsLabel, type PageTree } from "../page-model";
 import type { PageStore } from "../use-page-store";
+import { downloadCsv } from "./download-csv";
 
 const POZYCJA = "cursor-pointer items-start gap-2 rounded-[6px] px-2 py-1.5 text-[13.5px] leading-5 text-[#18181b] focus:bg-black/[.04] focus:text-[#18181b]";
 
@@ -17,14 +17,7 @@ export function PageActions({ store, tree, onImport }: { store: PageStore; tree:
   useLayoutEffect(() => () => setOtwarte(false), []);
 
   function eksportuj() {
-    const { name, text, count } = exportCsv(store.page.title, store.fields, store.rows, tree.narrowed ? tree.order : null);
-    const adres = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = adres;
-    link.download = name;
-    link.click();
-    URL.revokeObjectURL(adres);
-    toast(`Pobrano ${name} · ${rowsLabel(count)}`);
+    downloadCsv(exportCsv(store.page.title, store.fields, store.rows, tree.narrowed ? tree.order : null));
   }
 
   return (

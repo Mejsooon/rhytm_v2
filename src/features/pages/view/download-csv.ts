@@ -12,5 +12,6 @@ export function downloadCsv({ name, text, count }: ReturnType<typeof exportCsv>)
   link.click();
   link.remove();
   URL.revokeObjectURL(adres);
-  toast(`Pobrano ${name} · ${rowsLabel(count)}`);
+  // Komunikat z „Cofnij” zostaje na wierzchu, a pobranie pokazuje sama przeglądarka
+  if (!toast.getToasts().some((t) => "action" in t && t.action)) toast(`Pobrano ${name} · ${rowsLabel(count)}`);
 }

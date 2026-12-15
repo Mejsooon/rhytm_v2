@@ -10,7 +10,7 @@ const { akcje, toast } = vi.hoisted(() => ({
       "saveColumn", "saveRowBody", "saveTableSettings", "setRowValues", "updatePage",
     ].map((n) => [n, vi.fn()]),
   ) as Record<string, ReturnType<typeof vi.fn>>,
-  toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }),
+  toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn(), getToasts: vi.fn() }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast }));
@@ -25,12 +25,12 @@ import { HiddenColumns } from "./hidden-columns";
 import { ViewBar } from "./view-bar";
 
 let store: PageStore;
-function Ekran({ dane, ids }: { dane: ReturnType<typeof zakupy>; ids: string[] }) {
+function Ekran({ dane, ids, rozwiniete = ["a"] }: { dane: ReturnType<typeof zakupy>; ids: string[]; rozwiniete?: string[] }) {
   const stan = usePageStore(dane);
   useLayoutEffect(() => void (store = stan), [stan]);
   const [zaznaczone, setZaznaczone] = useState(ids);
   const { fields, rows, settings, today } = stan;
-  const tree = visibleTree(fields, rows, { query: "", filters: settings.filters, sort: settings.sort, expanded: new Set(["a"]), today });
+  const tree = visibleTree(fields, rows, { query: "", filters: settings.filters, sort: settings.sort, expanded: new Set(rozwiniete), today });
   return (
     <>
       <HiddenColumns store={stan} />
@@ -63,6 +63,7 @@ const OTWARTY = { views: [widok], active_view_id: "v1", filters: [ZBIERAM], hidd
 beforeEach(() => {
   vi.resetAllMocks();
   for (const a of Object.values(akcje)) a.mockResolvedValue({ ok: true });
+  toast.getToasts.mockReturnValue([]);
 });
 
 it("niedokończony warunek nic nie filtruje, nie trafia do zapisu i znika po zamknięciu okienka", async () => {
@@ -180,6 +181,33 @@ it("pasek liczy widoczne wiersze razem z podwierszami i zmienia im status", asyn
   await u.click(screen.getByRole("menuitem", { name: "Kupione" }));
   expect(Object.keys(akcje.setRowValues.mock.calls[0][1])).toEqual(["a", "a1", "a2", "a3", "a4"]);
   await waitFor(() => expect(toast.mock.calls.at(-1)![0]).toBe("Status „Kupione” · 5 wierszy"));
+});
+
+it("zwinięty wiersz nadrzędny zabiera podwiersze: licznik, status, kopia i usunięcie tak samo", async () => {
+  render(<Ekran dane={zakupy()} ids={["a"]} rozwiniete={[]} />);
+  const u = userEvent.setup();
+  const pasek = screen.getByRole("toolbar", { name: "Zaznaczone wiersze" });
+  expect(pasek).toHaveTextContent("Zaznaczone: 5");
+  await klik(u, "Zmień: Status");
+  await u.click(screen.getByRole("menuitem", { name: "Kupione" }));
+  expect(Object.keys(akcje.setRowValues.mock.calls[0][1])).toEqual(["a", "a1", "a2", "a3", "a4"]);
+  await klik(u, "Usuń");
+  expect(store.rows).toHaveLength(7);
+});
+
+it("przy filtrze nadrzędny, który sam do niego nie pasuje, zabiera tylko pasujące podwiersze", async () => {
+  const dane = zakupy();
+  dane.blocks[0].rows.find((r) => r.id === "a1")!.values.st = "st-kupione";
+  Object.assign(dane.blocks[0].content.settings as object, { filters: [{ field_id: "st", op: "in", value: ["st-kupione"] }] });
+  render(<Ekran dane={dane} ids={["a"]} rozwiniete={[]} />);
+  const u = userEvent.setup();
+  expect(wiersze()).toContain("Remont mieszkania");
+  const ile = Number(screen.getByRole("toolbar").textContent!.match(/Zaznaczone: (\d+)/)![1]);
+  expect(ile).toBeLessThan(5);
+  const przed = store.rows.length;
+  await klik(u, "Usuń");
+  expect(store.rows).toHaveLength(przed - ile);
+  expect(store.rows.some((r) => r.id === "a")).toBe(true);
 });
 
 it.each(["Usuń", "Duplikuj", "Odznacz wszystkie"])("„%s” zdejmuje zaznaczenie", async (nazwa) => {
