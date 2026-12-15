@@ -16,9 +16,9 @@ import { planGymSession, saveRun } from "./actions";
 import { activityKinds, durationLabel } from "./activities";
 import { saveActivity } from "./activity-actions";
 import type { SportData } from "./load-sport";
-import { BLAD_DYSTANSU, estimateMinutes, formatPace, hhmm, isRunKm, parseDuration, parseHour, parseKm, sportStatus, type IsoDate, type RunKind, type SportItem } from "./model";
+import { BLAD_DYSTANSU, estimateMinutes, formatPace, hhmm, isRunKm, parseDuration, parseHour, parseKm, sportStatus, type IsoDate, type RunKind, type SessionBefore, type SportItem } from "./model";
 import { ClashNote, useDayBusy } from "./plan-busy";
-import { findClash, freeTimes } from "./plan-times";
+import { findClash, freeTimes, minutesTo } from "./plan-times";
 import { undoSession } from "./session-actions";
 import { BTN, FERR, FLD, LBL, POLE, useSave, useUndoToast } from "./sport-dialog";
 import { SportIcon } from "./sport-icon";
@@ -131,7 +131,7 @@ export function PlanSteps({
     doTerminu();
   }
 
-  function wyslijPlan(startMin: number, min: number): Promise<{ ok: true; id?: string } | { ok: false; message: string }> {
+  function wyslijPlan(startMin: number, min: number): Promise<{ ok: true; id?: string; before?: SessionBefore } | { ok: false; message: string }> {
     const wspolne = { date: dzien, start: hhmm(startMin), difficulty: null, note: "", showInCalendar: true };
     if (rodzaj === "gym")
       return planGymSession({
@@ -153,11 +153,12 @@ export function PlanSteps({
     const w = await wyslij(() => wyslijPlan(start, dlugosc));
     if (!w) return;
     if (!w.ok) return setBlad(w.message);
-    const { id } = w;
+    const { id, before = null } = w;
     const kiedy = `${dataKrotko(dzien)} · ${hhmm(start)}`;
     undoToast(
       rodzaj === "run" ? `Zaplanowano „${nazwa}” · ${liczba(km ?? 0)} km · ${kiedy}` : `Zaplanowano „${nazwa}” · ${kiedy}–${hhmm((start + dlugosc) % 1440)}`,
-      id ? () => undoSession(id, null) : undefined,
+      // Plan mógł przejąć niedokończony wpis tego szablonu: `before` go przywraca zamiast usuwać
+      id ? () => undoSession(id, before) : undefined,
     );
     onSaved?.();
     onClose();
@@ -412,7 +413,7 @@ export function PlanSteps({
               aria-invalid={reczna !== null && !terminOk}
               onChange={(e) => {
                 const koniec = parseHour(e.target.value);
-                setReczna({ od, do: e.target.value, min: koniec !== null && start !== null ? koniec - start : null });
+                setReczna({ od, do: e.target.value, min: koniec !== null && start !== null ? minutesTo(start, koniec) : null });
               }}
             />
             {terminOk && <span className="font-mono tabular-nums">{durationLabel(dlugosc)}</span>}

@@ -66,12 +66,13 @@ describe("Inny sport w krokach", () => {
     expect(screen.getByRole("dialog", { name: "Kiedy i jak długo?" })).toBeInTheDocument();
   });
 
-  it("własny sport zapisuje się z nazwą i kolorem razem z treningiem", async () => {
+  it("własny sport trafia na listę od razu, a trening zapisuje się z jego nazwą i kolorem", async () => {
     okno();
     await klik("Własny sport");
     await userEvent.type(screen.getByRole("textbox", { name: "Nazwa" }), "Kalistenika");
     await klik("Kolor 3", "radio");
     await klik("Dodaj sport");
+    expect(m.saveKindColor).toHaveBeenCalledWith("Kalistenika", "#be185d", false);
     await zapisz();
     expect(m.saveActivity).toHaveBeenCalledWith(expect.objectContaining({ kind: "Kalistenika", color: "#be185d", hasDistance: false }));
   });

@@ -36,7 +36,7 @@ import {
 } from "./model";
 import { ClashNote, useDayBusy } from "./plan-busy";
 import { BIEGI } from "./plan-steps";
-import { findClash } from "./plan-times";
+import { findClash, minutesTo } from "./plan-times";
 import { undoRunResult } from "./run-result-dialog";
 import { undoSession } from "./session-actions";
 import { DateField, FERR, FLD, LBL, POLE, SEG, SportDialog, useSave, useUndoToast } from "./sport-dialog";
@@ -82,7 +82,7 @@ export function PlanDialog({
   const start0 = parseHour(prefill.start ?? "") ?? item.startMin;
   // Powrót z nowego szablonu: długość zostaje ta, którą miał plan
   const koniec0 = parseHour(prefill.end ?? "");
-  // Długość jest źródłem „Do”: wyliczona może przejść przez północ, a ręcznie wpisane „Do” liczy się tego samego dnia
+  // Długość jest źródłem „Do”: wyliczona może przejść przez północ, ręcznie wpisane „Do” też (minutesTo)
   const [dlugosc, setDlugosc] = useState<number | null>(
     koniec0 !== null ? (koniec0 - start0 + 1440) % 1440 : item.durationMin,
   );
@@ -439,7 +439,7 @@ export function PlanDialog({
               // Zmiana początku zachowuje długość; gdy nie było poprawnej, liczy ją od wpisanego „Do”
               if (dlugosc !== null && dlugosc > 0) return setDo(hhmm((min + dlugosc) % 1440));
               const koniec = parseHour(doG);
-              const nowa = koniec !== null ? koniec - min : null;
+              const nowa = koniec !== null ? minutesTo(min, koniec) : null;
               setDlugosc(nowa);
               if (nowa !== null && nowa > 0) przeliczTempo(nowa);
             }}
@@ -457,7 +457,7 @@ export function PlanDialog({
               setDo(e.target.value);
               setNowaDlugosc(true);
               const koniec = parseHour(e.target.value);
-              const min = koniec !== null && start !== null ? koniec - start : null;
+              const min = koniec !== null && start !== null ? minutesTo(start, koniec) : null;
               setDlugosc(min);
               if (min !== null && min > 0) przeliczTempo(min);
             }}

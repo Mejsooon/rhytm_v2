@@ -71,6 +71,9 @@ describe("saveActivity", () => {
     expect(tables.activity_kinds.update).toHaveBeenCalledWith({ color: "#be185d" });
     expect(tables.activity_kinds.insert).not.toHaveBeenCalled();
     expect(await saveKindColor("Nieznany", "#be185d")).toMatchObject({ ok: false });
+    expect(tables.activity_kinds.insert).not.toHaveBeenCalled();
+    expect(await saveKindColor("Kalistenika", "#be185d", false)).toEqual({ ok: true });
+    expect(tables.activity_kinds.insert).toHaveBeenCalledWith({ user_id: "u1", name: "Kalistenika", color: "#be185d", has_distance: false });
     expect(await saveKindColor("Rower", "red")).toMatchObject({ ok: false });
   });
 

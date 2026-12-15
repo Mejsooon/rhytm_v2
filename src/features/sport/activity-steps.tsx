@@ -64,7 +64,7 @@ export function ActivitySteps({
 }) {
   const [krok, setKrok] = useState(1);
   const [widok, setWidok] = useState<"lista" | "wlasny" | "kolory">("lista");
-  // Sport dodany w tym oknie trafia do bazy razem z treningiem
+  // Sport dodany w tym oknie, zanim przyjdą świeże dane z serwera
   const [dodany, setDodany] = useState<ActivityKind | null>(null);
   const [kolory, setKolory] = useState<Record<string, string>>({});
   const [sport, setSport] = useState<string | null>(null);
@@ -80,7 +80,9 @@ export function ActivitySteps({
   const { pending, zapisz: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
-  const rodzaje = [...activityKinds(kinds), ...(dodany ? [dodany] : [])].map((k) => ({ ...k, color: kolory[k.name] ?? k.color }));
+  const zapisane = activityKinds(kinds);
+  const nowy = dodany && !zapisane.some((k) => k.name.toLowerCase() === dodany.name.toLowerCase()) ? [dodany] : [];
+  const rodzaje = [...zapisane, ...nowy].map((k) => ({ ...k, color: kolory[k.name] ?? k.color }));
   const wybrany = rodzaje.find((k) => k.name === sport) ?? null;
   // „Zmień kolory” zaczyna od wybranego sportu
   const malowany = wybrany ?? rodzaje[0];
@@ -104,16 +106,20 @@ export function ActivitySteps({
     if (name === "") return;
     // Nazwa z listy to ten sam sport: zostają jego kolor i dystans
     const znany = rodzaje.find((k) => k.name.toLowerCase() === name.toLowerCase());
-    if (!znany) setDodany({ ...wlasny, name, met: 5 });
+    if (!znany) {
+      setDodany({ ...wlasny, name, met: 5 });
+      // Od razu na liście, żeby dało się go też zaplanować bez zapisywania treningu
+      void saveKindColor(name, wlasny.color, wlasny.hasDistance)
+        .catch(() => ({ ok: false as const, message: BLAD_ZAPISU }))
+        .then((w) => !w.ok && toast.error(w.message));
+    }
     setSport(znany?.name ?? name);
     setWidok("lista");
     setKrok(2);
   }
 
-  // Kolor istniejącego sportu zapisuje się od razu, a dodanego w tym oknie razem z treningiem
   async function zmienKolor(k: ActivityKind, color: string) {
     setKolory((s) => ({ ...s, [k.name]: color }));
-    if (k.name === dodany?.name) return;
     const w = await saveKindColor(k.name, color).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
     if (w.ok) return;
     setKolory((s) => ({ ...s, [k.name]: k.color }));

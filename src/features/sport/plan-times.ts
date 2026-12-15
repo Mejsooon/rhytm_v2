@@ -23,6 +23,12 @@ function wDniu(busy: BusyItem[], day: IsoDate): BusyItem[] {
     .sort((a, b) => a.startMin - b.startMin);
 }
 
+// Długość od „Od” do „Do”. Koniec po północy przechodzi do 6 godzin, dalszy to pomyłka i zostaje ujemny.
+export function minutesTo(startMin: number, endMin: number): number {
+  const min = endMin - startMin;
+  return min < 0 && min + 1440 <= 360 ? min + 1440 : min;
+}
+
 // Po jednym wolnym terminie rano, po południu i wieczorem
 export function freeTimes(busy: BusyItem[], day: IsoDate, durationMin: number, now: { today: IsoDate; nowMin: number }): FreeTime[] {
   const zajete = wDniu(busy, day);

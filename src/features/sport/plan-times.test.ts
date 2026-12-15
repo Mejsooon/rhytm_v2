@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findClash, freeTimes, type BusyItem } from "./plan-times";
+import { findClash, freeTimes, minutesTo, type BusyItem } from "./plan-times";
 
 const DZIEN = "2026-11-18";
 const PORANEK = { today: "2026-11-17", nowMin: 600 };
@@ -28,6 +28,14 @@ describe("freeTimes", () => {
 
   it("blok z poprzedniego dnia sięgający po północy zajmuje poranek", () => {
     expect(freeTimes([zajete(1380, 1440 + 450, "2026-11-17")], DZIEN, 30, PORANEK)[0].startMin).toBe(450);
+  });
+});
+
+describe("minutesTo", () => {
+  it("koniec po północy liczy się do 6 godzin, dalszy zostaje błędem", () => {
+    expect(minutesTo(1380, 30)).toBe(90);
+    expect(minutesTo(1050, 1020)).toBe(-30);
+    expect(minutesTo(1050, 1110)).toBe(60);
   });
 });
 

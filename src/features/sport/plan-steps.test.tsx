@@ -57,6 +57,16 @@ describe("Zaplanuj trening w krokach", () => {
     expect(m.undoSession).toHaveBeenCalledWith("g1", null);
   });
 
+  it("Cofnij przywraca niedokończony wpis, który plan przejął, zamiast go usuwać", async () => {
+    const before = { startLocal: "2026-11-17T10:00:00", endLocal: null, showInCalendar: true, skippedAt: null, skipReason: null, draft: true };
+    m.planGymSession.mockResolvedValue({ ok: true, id: "g1", before });
+    okno({ prefill: { kind: "gym", templateId: SZABLON_PUSH } });
+    await zaplanuj();
+    await waitFor(() => expect(m.toast).toHaveBeenCalled());
+    await act(async () => m.toast.mock.calls.at(-1)![1].action.onClick());
+    expect(m.undoSession).toHaveBeenCalledWith("g1", before);
+  });
+
   it("bieg: zły dystans zatrzymuje, a 8 km w 5:45 wysyła 46 minut", async () => {
     okno({ prefill: { kind: "run", distanceText: "0", runKind: "race" } });
     await klik("Dalej");

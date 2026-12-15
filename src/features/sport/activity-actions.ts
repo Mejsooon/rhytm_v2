@@ -41,8 +41,9 @@ const schemat = kolorSchemat
   })
   .refine((a) => !a.done || a.durationS !== null, { message: "Podaj czas trwania.", path: ["durationS"] });
 
-// „Zmień kolory”: kolor rodzaju z listy bez zapisywania treningu
-export async function saveKindColor(kind: string, color: string): Promise<ActionResult> {
+// „Zmień kolory” i „Dodaj sport”: rodzaj bez zapisywania treningu. `hasDistance` tylko przy dodawaniu; bez niego
+// nieznany rodzaj jest błędem
+export async function saveKindColor(kind: string, color: string, hasDistance?: boolean): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -53,11 +54,13 @@ export async function saveKindColor(kind: string, color: string): Promise<Action
   if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
   const wlasne = await supabase.from("activity_kinds").select("id, name, color, has_distance").eq("user_id", user.id);
   const znany = activityKinds(wlasne.data ?? []).find((k) => k.name.toLowerCase() === parsed.data.kind.toLowerCase());
-  if (wlasne.error || !znany) return { ok: false, message: BLAD_ZAPISU };
-  const wiersz = wlasne.data.find((k) => k.name.toLowerCase() === znany.name.toLowerCase());
+  const dystans = znany?.hasDistance ?? hasDistance;
+  if (wlasne.error || typeof dystans !== "boolean") return { ok: false, message: BLAD_ZAPISU };
+  const nazwa = znany?.name ?? parsed.data.kind;
+  const wiersz = wlasne.data.find((k) => k.name.toLowerCase() === nazwa.toLowerCase());
   const { error } = wiersz
     ? await supabase.from("activity_kinds").update({ color: parsed.data.color }).eq("id", wiersz.id).eq("user_id", user.id)
-    : await supabase.from("activity_kinds").insert({ user_id: user.id, name: znany.name, color: parsed.data.color, has_distance: znany.hasDistance });
+    : await supabase.from("activity_kinds").insert({ user_id: user.id, name: nazwa, color: parsed.data.color, has_distance: dystans });
   if (error) return { ok: false, message: BLAD_ZAPISU };
   revalidatePath("/sport");
   revalidatePath("/kalendarz");
