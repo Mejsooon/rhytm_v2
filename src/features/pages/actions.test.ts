@@ -22,35 +22,26 @@ vi.mock("@/features/money/renewals-sync", () => ({ syncRenewals }));
 
 import {
   addRow,
-  addModule,
   restorePage,
-  deleteField,
   deletePage,
   deleteRow,
-  deleteRows,
-  duplicateRows,
   importCsvRows,
   movePage,
   renamePage,
   restoreRow,
-  restoreRows,
   saveTableSettings,
-  setRowsValue,
+  updateField,
   updateRow,
-  addField,
-  changeFieldType,
   countPageRows,
   loadTrash,
   setFavorite,
   setPageIcon,
-  updateBlockContent,
 } from "./actions";
 
 const STRONA = "a1000000-0000-4000-8000-000000000001";
 const BLOK = "a2000000-0000-4000-8000-000000000001";
 const POLE_TYTUL = "a3000000-0000-4000-8000-000000000001";
 const POLE_LICZBA = "a3000000-0000-4000-8000-000000000002";
-const POLE_DATA = "a3000000-0000-4000-8000-000000000003";
 const WIERSZ = "a4000000-0000-4000-8000-000000000001";
 
 type Fake = ReturnType<typeof fakeTable>;
@@ -93,15 +84,9 @@ afterEach(() => {
 
 describe("bez sesji", () => {
   it.each([
-    ["addModule", () => addModule("websites")],
     ["deleteRow", () => deleteRow(WIERSZ)],
     ["updateRow", () => updateRow(WIERSZ, {})],
-    ["deleteRows", () => deleteRows([WIERSZ])],
-    ["restoreRows", () => restoreRows([WIERSZ])],
-    ["duplicateRows", () => duplicateRows([WIERSZ])],
-    ["setRowsValue", () => setRowsValue([WIERSZ], POLE_LICZBA, 1)],
     ["importCsvRows", () => importCsvRows(BLOK, [], [])],
-    ["deleteField", () => deleteField(POLE_LICZBA)],
   ])("%s przekierowuje na /logowanie", async (_nazwa, akcja) => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(akcja()).rejects.toThrow("REDIRECT:/logowanie");
@@ -122,52 +107,12 @@ describe("strony", () => {
   });
 });
 
-describe("moduły z katalogu", () => {
-  it("addModule: ukryty moduł tylko odkrywa (update hidden=false), bez create_page", async () => {
-    tables.pages = fakeTable({ single: { id: STRONA } });
-    expect(await addModule("websites")).toEqual({ ok: true, id: STRONA });
-    expect(tables.pages.eq).toHaveBeenCalledWith("template_key", "websites");
-    expect(tables.pages.is).toHaveBeenCalledWith("deleted_at", null);
-    expect(tables.pages.update).toHaveBeenCalledWith({ hidden: false });
-    expect(rpc).not.toHaveBeenCalled();
-    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
-  });
-
-  it("addModule: bez modułu woła create_page z nazwą, ikoną i blokami szablonu", async () => {
-    tables.pages = fakeTable({ single: null });
-    expect(await addModule("websites")).toEqual({ ok: true, id: STRONA });
-    expect(rpc).toHaveBeenCalledWith("create_page", {
-      p_title: "Strony WWW",
-      p_icon: "lucide:globe",
-      p_template_key: "websites",
-      p_blocks: [expect.objectContaining({ type: "table" })],
-    });
-    expect(tables.pages.update).not.toHaveBeenCalled();
-  });
-
-  it("addModule: limit planu Free wraca jako limit pages", async () => {
-    tables.pages = fakeTable({ single: null });
-    rpc.mockResolvedValue({ data: null, error: { message: "limit_free:pages" } });
-    expect(await addModule("websites")).toMatchObject({ ok: false, limit: "pages" });
-  });
-
-  it("addModule: klucz spoza katalogu → ok: false bez zapytań", async () => {
-    for (const klucz of ["subscriptions", "books", "projects"]) expect((await addModule(klucz as never)).ok).toBe(false);
-    expect(from).not.toHaveBeenCalled();
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("addModule: błąd odczytu nie tworzy modułu", async () => {
-    tables.pages = fakeTable({ error: { message: "x" } });
-    expect((await addModule("websites")).ok).toBe(false);
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
+describe("dawny moduł z katalogu", () => {
   it("restorePage: moduł tego rodzaju już jest (23505) → czytelny komunikat", async () => {
     tables.pages = fakeTable({ error: { code: "23505", message: "duplicate key" } });
     expect(await restorePage(STRONA)).toEqual({
       ok: false,
-      message: "Masz już ten moduł (może być ukryty na ekranie Moduły). Usuń obecny, żeby przywrócić ten z kosza.",
+      message: "Masz już taką stronę z dawnego katalogu. Usuń ją, żeby przywrócić tę z Kosza.",
     });
   });
 });
@@ -205,57 +150,10 @@ describe("countPageRows", () => {
 describe("pola", () => {
   it("odrzuca pustą nazwę pola i dłuższą niż 60 znaków", async () => {
     for (const nazwa of ["", "   ", "x".repeat(61)]) {
-      const w = await addField(BLOK, { name: nazwa, type: "text", config: {} });
+      const w = await updateField(POLE_LICZBA, { name: nazwa });
       expect(w.ok).toBe(false);
     }
-    expect(tables.page_fields.insert).not.toHaveBeenCalled();
-  });
-
-  it("addField dopisuje pole na końcu", async () => {
-    tables.page_fields = fakeTable({
-      single: { id: POLE_DATA, name: "Termin", type: "date", config: {}, position: 2, is_title: false },
-    });
-    const w = await addField(BLOK, { name: " Termin ", type: "date", config: {} });
-    expect(w).toEqual({
-      ok: true,
-      field: { id: POLE_DATA, name: "Termin", type: "date", config: {}, position: 2, isTitle: false },
-    });
-    expect(tables.page_fields.insert).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "Termin", type: "date", is_title: false, user_id: "u1" }),
-    );
-  });
-
-  it("deleteField tylko waliduje i woła RPC delete_field", async () => {
-    rpc.mockResolvedValue({ data: null, error: null });
-    expect(await deleteField(POLE_LICZBA)).toEqual({ ok: true });
-    expect(rpc).toHaveBeenCalledWith("delete_field", { p_field_id: POLE_LICZBA });
-    expect(tables.page_fields.delete).not.toHaveBeenCalled();
-  });
-
-  it("deleteField zwraca ok:false, gdy RPC odrzuci pole tytułowe", async () => {
-    rpc.mockResolvedValue({ data: null, error: { message: "Pola tytułowego nie można usunąć" } });
-    expect((await deleteField(POLE_TYTUL)).ok).toBe(false);
-    expect((await deleteField("nie-uuid")).ok).toBe(false);
-  });
-
-  it("changeFieldType na polu tytułowym zwraca ok:false bez RPC", async () => {
-    tables.page_fields = fakeTable({ single: { is_title: true } });
-    const w = await changeFieldType(POLE_TYTUL, "number", {}, {});
-    expect(w.ok).toBe(false);
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("changeFieldType woła RPC z wartościami", async () => {
-    tables.page_fields = fakeTable({ single: { is_title: false } });
-    rpc.mockResolvedValue({ data: null, error: null });
-    const w = await changeFieldType(POLE_LICZBA, "text", {}, { [WIERSZ]: "5", [STRONA]: null });
-    expect(w).toEqual({ ok: true });
-    expect(rpc).toHaveBeenCalledWith("change_field_type", {
-      p_field_id: POLE_LICZBA,
-      p_type: "text",
-      p_config: {},
-      p_values: { [WIERSZ]: "5", [STRONA]: null },
-    });
+    expect(tables.page_fields.update).not.toHaveBeenCalled();
   });
 });
 
@@ -288,7 +186,6 @@ describe("wiersze", () => {
 
   it.each([
     ["restoreRow", () => restoreRow(WIERSZ)],
-    ["restoreRows", () => restoreRows([WIERSZ])],
   ])("%s subskrypcji: najpierw zaległe odnowienia, a nieudany zapis przerywa przywracanie", async (_nazwa, przywroc) => {
     tables.page_rows = fakeTable({ data: [{ id: WIERSZ }] });
     tables.profiles = fakeTable({ single: { timezone: "Pacific/Kiritimati" } });
@@ -421,23 +318,6 @@ describe("wiersze: wersja i strict", () => {
 });
 
 describe("bloki i ustawienia", () => {
-  it("updateBlockContent w tabeli zachowuje settings z bazy", async () => {
-    tables.page_blocks = fakeTable({
-      single: { type: "table", content: { name: "Stara", settings: { sort: [{ field_id: "f", dir: "asc" }] } } },
-    });
-    const w = await updateBlockContent(BLOK, { name: "Nowa", settings: { sort: [] } });
-    expect(w).toEqual({ ok: true });
-    expect(tables.page_blocks.update).toHaveBeenCalledWith({
-      content: { name: "Nowa", settings: { sort: [{ field_id: "f", dir: "asc" }] } },
-    });
-  });
-
-  it("updateBlockContent w tekście zapisuje podaną treść", async () => {
-    tables.page_blocks = fakeTable({ single: { type: "text", content: { text: "a" } } });
-    await updateBlockContent(BLOK, { text: "b" });
-    expect(tables.page_blocks.update).toHaveBeenCalledWith({ content: { text: "b" } });
-  });
-
   it("setPageIcon zapisuje `lucide:<nazwa>` i pusty tekst; odrzuca emoji, kolor i tekst dłuższy niż 64 znaki", async () => {
     for (const ikona of ["lucide:rocket", "lucide:book-open", ""]) {
       expect(await setPageIcon(STRONA, ikona)).toEqual({ ok: true });
@@ -488,26 +368,6 @@ describe("bloki i ustawienia", () => {
     });
   });
 
-  it("saveTableSettings z onlyIfMissing: gdy klucz views już jest, nic nie zapisuje i zwraca skipped", async () => {
-    tables.page_blocks = fakeTable({
-      single: { type: "table", content: { name: "T", settings: { views: [] } } },
-    });
-    const w = await saveTableSettings(BLOK, { views: [] }, { onlyIfMissing: "views" });
-    expect(w).toEqual({ ok: true, skipped: true });
-    expect(tables.page_blocks.update).not.toHaveBeenCalled();
-  });
-
-  it("saveTableSettings z onlyIfMissing: bez klucza views zapisuje normalnie", async () => {
-    tables.page_blocks = fakeTable({
-      single: { type: "table", content: { name: "T", settings: { sort: [] } } },
-    });
-    const w = await saveTableSettings(BLOK, { group_by: "g" }, { onlyIfMissing: "views" });
-    expect(w).toEqual({ ok: true });
-    expect(tables.page_blocks.update).toHaveBeenCalledWith({
-      content: { name: "T", settings: { sort: [], group_by: "g" } },
-    });
-  });
-
   it("saveTableSettings przepuszcza column_widths i scala je z resztą ustawień", async () => {
     tables.page_blocks = fakeTable({
       single: { type: "table", content: { name: "T", settings: { sort: [] } } },
@@ -519,9 +379,9 @@ describe("bloki i ustawienia", () => {
     });
   });
 
-  it("saveTableSettings odrzuca szerokości kolumn poza 80–4000 i niecałkowite", async () => {
+  it("saveTableSettings odrzuca szerokości kolumn poza 72–4000 i niecałkowite", async () => {
     tables.page_blocks = fakeTable({ single: { type: "table", content: { name: "T", settings: {} } } });
-    for (const zla of [79, 4001, 100.5]) {
+    for (const zla of [71, 4001, 100.5]) {
       const w = await saveTableSettings(BLOK, { column_widths: { a: zla } });
       expect(w.ok).toBe(false);
     }
@@ -573,32 +433,13 @@ describe("loadTrash", () => {
       ],
     });
     tables.learn_courses = fakeTable({ data: [{ id: "c1", title: "Sieci", platform: "Udemy", deleted_at: "2026-11-15T10:00:00Z" }] });
-    tables.page_rows = fakeTable({
-      data: [
-        {
-          id: WIERSZ,
-          values: { [POLE_TYTUL]: "Dune" },
-          deleted_at: "2026-11-19T09:00:00Z",
-          page_blocks: {
-            pages: { title: "Strony WWW" },
-            page_fields: [{ id: POLE_TYTUL, is_title: true, config: {} }],
-          },
-        },
-        {
-          id: STRONA,
-          values: {},
-          deleted_at: "2026-11-19T08:00:00Z",
-          page_blocks: { pages: { title: "Strony WWW" }, page_fields: [{ id: POLE_TYTUL, is_title: true, config: {} }] },
-        },
-      ],
-    });
+    rpc.mockResolvedValue({ data: [{ id: WIERSZ, title: "Dune", page_title: "Strony WWW", deleted_at: "2026-11-19T09:00:00Z", children: 2 }], error: null });
     const w = await loadTrash();
     expect(w).toEqual({
       ok: true,
       pages: [{ id: STRONA, title: "Stara", deletedAt: "2026-11-18T10:00:00Z" }],
       rows: [
-        { id: WIERSZ, title: "Dune", pageTitle: "Strony WWW", deletedAt: "2026-11-19T09:00:00Z" },
-        { id: STRONA, title: "Bez tytułu", pageTitle: "Strony WWW", deletedAt: "2026-11-19T08:00:00Z" },
+        { id: WIERSZ, title: "Dune", pageTitle: "Strony WWW", children: 2, deletedAt: "2026-11-19T09:00:00Z" },
       ],
       learn: [
         { kind: "book", id: "k1", title: "Mindset", detail: "Książka · Carol Dweck · porzucona", deletedAt: "2026-11-17T10:00:00Z" },
@@ -619,8 +460,6 @@ describe("loadTrash", () => {
         { kind: "product", id: "f1", title: "Ryż", detail: "Produkt · 350 kcal na 100 g", deletedAt: "2026-11-11T10:00:00Z" },
       ],
     });
-    // Wiersze dawnych stron odcina zapytanie (przed limitem 500); strony bez szablonu zostają
-    expect(tables.page_rows.or).toHaveBeenCalledWith("template_key.is.null,template_key.not.in.(books,projects)", { referencedTable: "page_blocks.pages" });
     // Zadanie usunięte osobno czeka, aż jego projekt wyjdzie z Kosza
     expect(tables.project_tasks.is).toHaveBeenCalledWith("projects.deleted_at", null);
   });
@@ -628,7 +467,8 @@ describe("loadTrash", () => {
   it("błąd odczytu Projektów, Podróży i Odżywiania idzie do logu, a reszta Kosza zostaje", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     tables.pages = fakeTable({ data: [{ id: STRONA, title: "Stara", deleted_at: "2026-11-18T10:00:00Z", template_key: null }] });
-    for (const t of ["page_rows", "learn_books", "learn_courses"]) tables[t] = fakeTable({ data: [] });
+    rpc.mockResolvedValue({ data: [], error: null });
+    for (const t of ["learn_books", "learn_courses"]) tables[t] = fakeTable({ data: [] });
     for (const t of ["projects", "project_tasks", "food_recipes", "food_products", "trips", "trip_points", "trip_bookings"]) tables[t] = fakeTable({ error: { message: "x" } });
     expect(await loadTrash()).toMatchObject({ ok: true, pages: [{ id: STRONA }], projects: [], travel: [], food: [] });
     expect(log).toHaveBeenCalledTimes(7);
@@ -742,142 +582,7 @@ describe("pole Sekret", () => {
     });
   });
 
-  it("changeFieldType number → recurring z wartością obiektową przechodzi walidację", async () => {
-    tables.page_fields = fakeTable({ single: { is_title: false, type: "number" } });
-    rpc.mockResolvedValue({ data: null, error: null });
-    const wartosci = { [WIERSZ]: { amount: 43, cycle: "month" as const }, [STRONA]: null };
-    const w = await changeFieldType(POLE_LICZBA, "recurring", { default_cycle: "month" }, wartosci);
-    expect(w).toEqual({ ok: true });
-    expect(rpc).toHaveBeenCalledWith("change_field_type", {
-      p_field_id: POLE_LICZBA,
-      p_type: "recurring",
-      p_config: { default_cycle: "month" },
-      p_values: wartosci,
-    });
-  });
-
-  it("changeFieldType odrzuca obiekt o złym cyklu", async () => {
-    tables.page_fields = fakeTable({ single: { is_title: false, type: "number" } });
-    const w = await changeFieldType(POLE_LICZBA, "recurring", {}, { [WIERSZ]: { amount: 1, cycle: "week" } as never });
-    expect(w.ok).toBe(false);
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("changeFieldType z i na secret zwraca błąd", async () => {
-    // Na secret
-    tables.page_fields = fakeTable({ single: { is_title: false, type: "text" } });
-    expect(await changeFieldType(POLE_LICZBA, "secret", {}, {})).toEqual({
-      ok: false,
-      message: "Nie można zmienić typu pola Sekret.",
-    });
-    // Z secret
-    tables.page_fields = fakeTable({ single: { is_title: false, type: "secret" } });
-    expect(await changeFieldType(POLE_SEKRET, "text", {}, {})).toEqual({
-      ok: false,
-      message: "Nie można zmienić typu pola Sekret.",
-    });
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("addField secret zawsze zwraca błąd bez zapytań (Sekret istnieje tylko w module Hasła)", async () => {
-    const w = await addField(BLOK, { name: "Hasło", type: "secret", config: {} });
-    expect(w).toEqual({ ok: false, message: "Pole Sekret jest dostępne tylko na stronie Hasła." });
-    expect(tables.page_fields.insert).not.toHaveBeenCalled();
-    expect(from).not.toHaveBeenCalledWith("page_blocks");
-  });
 ;
-});
-
-describe("akcje na wielu wierszach", () => {
-  const ZA_DUZO = Array.from({ length: 501 }, (_, i) => `a4000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
-
-  it("deleteRows ustawia deleted_at dla id użytkownika, restoreRows je zeruje", async () => {
-    expect(await deleteRows([WIERSZ])).toEqual({ ok: true });
-    expect(tables.page_rows.update).toHaveBeenCalledWith({ deleted_at: "2026-11-19T10:00:00.000Z" });
-    expect(tables.page_rows.in).toHaveBeenCalledWith("id", [WIERSZ]);
-    expect(tables.page_rows.eq).toHaveBeenCalledWith("user_id", "u1");
-    expect(await restoreRows([WIERSZ])).toEqual({ ok: true });
-    expect(tables.page_rows.update).toHaveBeenLastCalledWith({ deleted_at: null });
-  });
-
-  it("więcej niż 500 id, puste i złe id to błąd bez zapytań", async () => {
-    expect((await deleteRows(ZA_DUZO)).ok).toBe(false);
-    expect((await restoreRows(ZA_DUZO)).ok).toBe(false);
-    expect((await duplicateRows(ZA_DUZO)).ok).toBe(false);
-    expect((await setRowsValue(ZA_DUZO, POLE_LICZBA, 1)).ok).toBe(false);
-    expect((await deleteRows([])).ok).toBe(false);
-    expect((await deleteRows(["zle"])).ok).toBe(false);
-    expect(from).not.toHaveBeenCalled();
-  });
-
-  it("duplicateRows kopiuje wartości na koniec bloku (pozycje liczy serwer), tytuł z dopiskiem „ (kopia)”", async () => {
-    const zrodlowe = [
-      { id: WIERSZ, block_id: BLOK, values: { [POLE_TYTUL]: "Dune" }, position: 2, deleted_at: null },
-    ];
-    tables.page_rows = fakeTable({ data: zrodlowe, single: { position: 7 } });
-    tables.page_blocks = fakeTable({ data: [{ id: BLOK }] });
-    tables.page_fields = fakeTable({ data: [{ id: POLE_TYTUL, block_id: BLOK, is_title: true }] });
-    const w = await duplicateRows([WIERSZ]);
-    expect(tables.page_blocks.is).toHaveBeenCalledWith("deleted_at", null);
-    expect(tables.page_blocks.is).toHaveBeenCalledWith("pages.deleted_at", null);
-    expect(tables.page_rows.insert).toHaveBeenCalledWith([
-      { block_id: BLOK, user_id: "u1", values: { [POLE_TYTUL]: "Dune (kopia)" }, position: 8 },
-    ]);
-    expect(tables.page_fields.eq).toHaveBeenCalledWith("is_title", true);
-    expect(w).toEqual({
-      ok: true,
-      rows: [{ id: WIERSZ, values: { [POLE_TYTUL]: "Dune" }, position: 2 }],
-    });
-  });
-
-  it("duplicateRows: pusty tytuł zostaje pusty (bez samego „ (kopia)”), inne pola bez zmian", async () => {
-    tables.page_rows = fakeTable({
-      data: [{ id: WIERSZ, block_id: BLOK, values: { [POLE_TYTUL]: "  ", [POLE_LICZBA]: 3 }, position: 2, deleted_at: null }],
-      single: { position: 7 },
-    });
-    tables.page_blocks = fakeTable({ data: [{ id: BLOK }] });
-    tables.page_fields = fakeTable({ data: [{ id: POLE_TYTUL, block_id: BLOK, is_title: true }] });
-    await duplicateRows([WIERSZ]);
-    expect(tables.page_rows.insert).toHaveBeenCalledWith([
-      { block_id: BLOK, user_id: "u1", values: { [POLE_TYTUL]: "  ", [POLE_LICZBA]: 3 }, position: 8 },
-    ]);
-  });
-
-  it("duplicateRows odmawia, gdy blok lub jego strona jest w koszu", async () => {
-    tables.page_rows = fakeTable({
-      data: [{ id: WIERSZ, block_id: BLOK, values: {}, position: 2, deleted_at: null }],
-      single: { position: 7 },
-    });
-    tables.page_blocks = fakeTable({ data: [] });
-    expect(await duplicateRows([WIERSZ])).toEqual({ ok: false, message: "Nie znaleziono bloku." });
-    expect(tables.page_rows.insert).not.toHaveBeenCalled();
-  });
-
-  it("setRowsValue normalizuje wartość i zmienia tylko to pole", async () => {
-    tables.page_fields = fakeTable({
-      single: { id: POLE_LICZBA, block_id: BLOK, name: "Cena", type: "number", config: {}, position: 1, is_title: false },
-    });
-    tables.page_rows = fakeTable({
-      data: [{ id: WIERSZ, values: { [POLE_TYTUL]: "Dune", [POLE_LICZBA]: 1 } }],
-    });
-    expect(await setRowsValue([WIERSZ], POLE_LICZBA, "43,5")).toEqual({ ok: true });
-    expect(tables.page_rows.update).toHaveBeenCalledWith({
-      values: { [POLE_TYTUL]: "Dune", [POLE_LICZBA]: 43.5 },
-    });
-  });
-
-  it("setRowsValue odrzuca pole Sekret i wiersze spoza bloku pola", async () => {
-    tables.page_fields = fakeTable({
-      single: { id: POLE_LICZBA, block_id: BLOK, name: "Hasło", type: "secret", config: {}, position: 1, is_title: false },
-    });
-    expect((await setRowsValue([WIERSZ], POLE_LICZBA, "x")).ok).toBe(false);
-    tables.page_fields = fakeTable({
-      single: { id: POLE_LICZBA, block_id: BLOK, name: "Cena", type: "number", config: {}, position: 1, is_title: false },
-    });
-    tables.page_rows = fakeTable({ data: [] });
-    expect((await setRowsValue([WIERSZ], POLE_LICZBA, 1)).ok).toBe(false);
-    expect(tables.page_rows.update).not.toHaveBeenCalled();
-  });
 });
 
 describe("importCsvRows", () => {

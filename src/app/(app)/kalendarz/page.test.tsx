@@ -19,6 +19,7 @@ vi.mock("@/features/calendar/load-calendar", () => ({
   loadCalendarProfile: async () => ({ timezone: "Europe/Warsaw", weekStart: "mon", clock: "24", currency: "zł" }),
   loadRenewals: async () => ({ items: [], sources: [] }),
   loadTerms: async () => [],
+  loadPageDates: async () => [],
   minutesNow: () => 16 * 60 + 20,
 }));
 vi.mock("@/features/calendar/settings", () => ({ loadCalendarSettings: async () => ({ view: "tydzien" }) }));

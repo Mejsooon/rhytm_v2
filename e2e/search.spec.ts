@@ -91,13 +91,14 @@ test.describe("szukaj", () => {
     await blok.click();
     await expect(page).toHaveURL(new RegExp(`/kalendarz\\?widok=dzien&data=${jutro}`));
 
-    // „dune” → wiersz w grupie „Wiersze stron”, wybór prowadzi do tej strony
+    // „dune” → wiersz w grupie „Wiersze stron”, wybór otwiera go na tej stronie (adres traci ?wiersz= po otwarciu)
     await otworz();
     await szukaj.fill("dune");
     const wiersz = wyniki.getByRole("option", { name: /Dune/ });
     await expect(wiersz).toContainText("w Książki");
     await wiersz.click();
     await expect(page).toHaveURL(new RegExp(`/strony/${strona.id}$`));
+    await expect(page.getByRole("dialog", { name: "Wiersz: Dune" })).toBeVisible();
 
     // „czyt” → nawyk z serią
     await otworz();

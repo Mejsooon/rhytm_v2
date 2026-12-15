@@ -14,30 +14,18 @@ const { notFound, redirect, loadPage, movedPageHref } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ notFound, redirect }));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("@/features/pages/load-page", () => ({ loadPage, movedPageHref }));
-vi.mock("@/features/pages/module-view", () => ({ ModuleView: () => null }));
+vi.mock("@/features/pages/view/page-view", () => ({ PageView: () => null }));
 
-import { ModuleView } from "@/features/pages/module-view";
+import { PageView } from "@/features/pages/view/page-view";
 import StronaPage from "./page";
 
 // Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
-async function wyrenderujWewnetrzny(id: string) {
-  const suspense = StronaPage({ params: Promise.resolve({ id }) }) as ReactElement<{ children: ReactElement }>;
+async function wyrenderujWewnetrzny(id: string, query: { wiersz?: string | string[] } = {}) {
+  const suspense = StronaPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(query) }) as ReactElement<{ children: ReactElement }>;
   const wewnetrzny = suspense.props.children as ReactElement<Record<string, unknown>> & {
     type: (p: Record<string, unknown>) => Promise<ReactElement>;
   };
   return wewnetrzny.type(wewnetrzny.props);
-}
-
-// Blok tabeli z jednym polem danego typu
-function tabela(typ: string) {
-  return {
-    id: "t1",
-    type: "table",
-    position: 0,
-    content: {},
-    fields: [{ id: "f1", name: "Pole", type: typ, config: {}, position: 0, isTitle: false }],
-    rows: [],
-  };
 }
 
 function dane(templateKey: string | null, blocks: unknown[] = [], isSystem = false) {
@@ -76,24 +64,12 @@ describe("/strony/[id] (Review Focus 4)", () => {
     expect(redirect.mock.calls).toEqual([["/nauka"], ["/projekty"], ["/projekty"]]);
   });
 
-  it("moduły z katalogu idą do ModuleView", async () => {
-    loadPage.mockResolvedValue(dane("websites"));
-    expect((await wyrenderujWewnetrzny("p1")).type).toBe(ModuleView);
-  });
-
-  it("ukryty moduł otwarty po adresie też idzie do ModuleView", async () => {
+  it("strona użytkownika, także ukryta, idzie do PageView; ?wiersz= trafia do niego tylko jako jeden tekst", async () => {
     const d = dane("websites");
     loadPage.mockResolvedValue({ ...d, page: { ...d.page, hidden: true } });
-    expect((await wyrenderujWewnetrzny("p1")).type).toBe(ModuleView);
-  });
-
-  it("moduł zawsze idzie do ModuleView (Sekret istnieje tylko w module Hasła)", async () => {
-    loadPage.mockResolvedValue(dane("websites", [tabela("secret")]));
-    expect((await wyrenderujWewnetrzny("p1")).type).toBe(ModuleView);
-  });
-
-  it("strona z tabelą bez pola Sekret idzie do ModuleView", async () => {
-    loadPage.mockResolvedValue(dane("websites", [tabela("text")]));
-    expect((await wyrenderujWewnetrzny("p1")).type).toBe(ModuleView);
+    const wynik = (await wyrenderujWewnetrzny("p1", { wiersz: "w1" })) as ReactElement<{ openRow: string | null }>;
+    expect(wynik.type).toBe(PageView);
+    expect(wynik.props.openRow).toBe("w1");
+    expect(((await wyrenderujWewnetrzny("p1", { wiersz: ["w1", "w2"] })) as ReactElement<{ openRow: string | null }>).props.openRow).toBeNull();
   });
 });

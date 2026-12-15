@@ -11,7 +11,7 @@ describe("loadUsage", () => {
     await loadUsage(supabase as never, "u1");
     expect(pages.eq).toHaveBeenCalledWith("is_system", false);
     expect(pages.is).toHaveBeenCalledWith("deleted_at", null);
-    // Dawne strony Książek i Projektów nie zajmują miejsca, jak w check_plan_limit
-    expect(pages.or).toHaveBeenCalledWith("template_key.is.null,template_key.not.in.(books,projects)");
+    // Dawne strony z katalogu nie zajmują miejsca, jak w check_plan_limit
+    expect(pages.or).toHaveBeenCalledWith("template_key.is.null,template_key.not.in.(books,projects,websites)");
   });
 });

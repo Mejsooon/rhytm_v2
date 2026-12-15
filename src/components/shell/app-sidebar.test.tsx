@@ -14,15 +14,13 @@ const { setHabitCheck, setHabitPinned, setHabitProgress } = vi.hoisted(() => ({
   setHabitProgress: vi.fn(),
 }));
 vi.mock("@/features/habits/actions", () => ({ setHabitCheck, setHabitPinned, setHabitProgress }));
-const { addModule, reorderPages, renamePage, setFavorite, movePage } = vi.hoisted(() => ({
+const { reorderPages, renamePage, setFavorite, movePage } = vi.hoisted(() => ({
   movePage: vi.fn(),
-  addModule: vi.fn(),
   reorderPages: vi.fn(),
   renamePage: vi.fn(),
   setFavorite: vi.fn(),
 }));
 vi.mock("@/features/pages/actions", () => ({
-  addModule,
   reorderPages,
   renamePage,
   setPageIcon: vi.fn(),
@@ -58,7 +56,6 @@ function strona(id: string, title: string, position: number, reszta: Partial<Pag
     title,
     icon: "▦",
     favorite: false,
-    hidden: false,
     templateKey: null,
     position,
     rowCount: 0,
@@ -85,7 +82,6 @@ describe("AppSidebar", () => {
   beforeEach(() => {
     sciezka = "/dzis";
     vi.clearAllMocks();
-    addModule.mockResolvedValue({ ok: true, id: "nowa-id" });
     reorderPages.mockResolvedValue({ ok: true });
     renamePage.mockResolvedValue({ ok: true });
     setFavorite.mockResolvedValue({ ok: true });
@@ -130,13 +126,14 @@ describe("AppSidebar", () => {
       within(nav).getByText("Ulubione"),
       within(nav).getByRole("link", { name: "Ulubiona" }),
       within(nav).getByText("Moduły"),
-      within(nav).getByRole("button", { name: "Dodaj moduł" }),
       within(nav).getByRole("link", { name: "Pieniądze" }),
       within(nav).getByRole("link", { name: "Hasła" }),
       within(nav).getByRole("link", { name: "Nauka" }),
       within(nav).getByRole("link", { name: "Projekty" }),
       within(nav).getByRole("link", { name: "Podróże" }),
       within(nav).getByRole("link", { name: "Odżywianie" }),
+      within(nav).getByText("Strony"),
+      within(nav).getByRole("button", { name: "Nowa strona" }),
       within(nav).getByRole("link", { name: "Książki" }),
       within(nav).getByRole("button", { name: "Pomoc i opinie" }),
       within(nav).getByRole("link", { name: "Ustawienia" }),
@@ -162,16 +159,34 @@ describe("AppSidebar", () => {
     expect(within(nav).getByRole("link", { name: "Kosz" })).toHaveAttribute("href", "/ustawienia/kosz");
   });
 
-  it("bez „Nowa strona”, nagłówka „Strony” i pustej sekcji Ulubione", () => {
-    render(<AppSidebar user={uzytkownik} pages={[strona("a", "Alfa", 0)]} />);
-    expect(screen.queryByText("Nowa strona")).toBeNull();
-    expect(screen.queryByText("Strony")).toBeNull();
+  it("grupa „Strony” jest też bez stron; „+” prosi powłokę o okno „Nowa strona”, w szynie tak samo", async () => {
+    const okno = vi.fn();
+    window.addEventListener("rhytm:nowa-strona", okno);
+    const user = userEvent.setup();
+    const { unmount } = render(<AppSidebar user={uzytkownik} pages={[]} />);
+    expect(screen.getByText("Strony")).toBeInTheDocument();
     expect(screen.queryByText("Ulubione")).toBeNull();
-    expect(screen.queryByRole("link", { name: /strona/i })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Nowa strona" }));
+    expect(okno).toHaveBeenCalledTimes(1);
+    unmount();
+    render(
+      <SidebarStateProvider initialCollapsed>
+        <AppSidebar user={uzytkownik} pages={[]} />
+      </SidebarStateProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Nowa strona" }));
+    window.removeEventListener("rhytm:nowa-strona", okno);
+    expect(okno).toHaveBeenCalledTimes(2);
   });
 
-  it("liczniki przy modułach; brak licznika, gdy go nie podano", () => {
-    render(<AppSidebar user={uzytkownik} counts={{ kalendarz: 4, nawyki: "3/5", hasla: 10, nauka: 5, projekty: 8, podroze: 2, odzywianie: 6 }} />);
+  it("licznik strony zmienia się po dodaniu wiersza na otwartej stronie, bez danych z serwera", () => {
+    render(<AppSidebar user={uzytkownik} pages={[strona("f", "Filmy", 0, { rowCount: 11 })]} />);
+    act(() => void window.dispatchEvent(new CustomEvent("rhytm:liczba-wierszy", { detail: { pageId: "f", rowCount: 12 } })));
+    expect(screen.getByRole("link", { name: "Filmy 12" })).toBeInTheDocument();
+  });
+
+  it("liczniki przy modułach i stronach; brak licznika, gdy go nie podano", () => {
+    render(<AppSidebar user={uzytkownik} pages={[strona("f", "Filmy", 0, { rowCount: 11 }), strona("p", "Pusta", 1)]} counts={{ kalendarz: 4, nawyki: "3/5", hasla: 10, nauka: 5, projekty: 8, podroze: 2, odzywianie: 6 }} />);
     expect(screen.getByRole("link", { name: "Kalendarz 4" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nawyki i sen 3/5" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Hasła 10" })).toBeInTheDocument();
@@ -181,6 +196,8 @@ describe("AppSidebar", () => {
     expect(screen.getByRole("link", { name: "Odżywianie 6" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sport" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Pieniądze" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Filmy 11" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Pusta" })).toBeInTheDocument();
   });
 
   it("aktywna pozycja to biała karta z aria-current; Kosz nie zaznacza Ustawień", () => {
@@ -202,77 +219,10 @@ describe("AppSidebar", () => {
     expect(screen.getByRole("link", { name: "Ustawienia" })).not.toHaveAttribute("aria-current");
   });
 
-  it("ukryte moduły nie są widoczne w pasku", () => {
-    render(
-      <AppSidebar
-        user={uzytkownik}
-        pages={[strona("a", "Alfa", 0), strona("b", "Ukryty", 1, { hidden: true, favorite: true })]}
-      />,
-    );
-    expect(screen.getByRole("link", { name: "Alfa" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Ukryty" })).toBeNull();
-    expect(screen.queryByText("Ulubione")).toBeNull();
-  });
 
-  it("zdarzenie rhytm:dodaj-modul (z ⌘K) otwiera menu „+”", async () => {
-    render(<AppSidebar user={uzytkownik} pages={[]} />);
-    expect(screen.queryByRole("menu", { name: "Dostępne moduły" })).toBeNull();
-    act(() => {
-      window.dispatchEvent(new Event("rhytm:dodaj-modul"));
-    });
-    expect(await screen.findByRole("menu", { name: "Dostępne moduły" })).toBeInTheDocument();
-  });
 
-  it("„+” przy Moduły pokazuje brakujące i ukryte moduły z katalogu; wybór woła addModule i blokuje przycisk", async () => {
-    const user = userEvent.setup();
-    let zakoncz: (v: unknown) => void = () => {};
-    addModule.mockReturnValue(new Promise((r) => (zakoncz = r)));
-    render(
-      <AppSidebar
-        user={uzytkownik}
-        pages={[
-          strona("w", "WWW", 1, { templateKey: "websites", hidden: true }),
-        ]}
-      />,
-    );
-    const plus = screen.getByRole("button", { name: "Dodaj moduł" });
-    expect(plus).toHaveAttribute("aria-haspopup", "menu");
-    await user.click(plus);
-    const menu = screen.getByRole("menu", { name: "Dostępne moduły" });
-    const pozycje = within(menu).getAllByRole("menuitem");
-    expect(pozycje.map((p) => p.textContent)).toEqual(["Strony WWWStrony klientów, domeny i odnowienia"]);
-    await user.click(pozycje[0]);
-    expect(addModule).toHaveBeenCalledWith("websites");
-    // W trakcie dodawania drugi wybór jest zablokowany (równoległe dodanie kończy się błędem zapisu)
-    expect(plus).toBeDisabled();
-    zakoncz({ ok: true, id: "w" });
-    await waitFor(() => expect(plus).not.toBeDisabled());
-    expect(screen.queryByRole("menu", { name: "Dostępne moduły" })).toBeNull();
-  });
 
-  it("„+” bez modułów do dodania: „Masz już wszystkie dostępne moduły.”", async () => {
-    const user = userEvent.setup();
-    render(
-      <AppSidebar
-        user={uzytkownik}
-        pages={[
-          strona("w", "Strony WWW", 2, { templateKey: "websites" }),
-        ]}
-      />,
-    );
-    await user.click(screen.getByRole("button", { name: "Dodaj moduł" }));
-    expect(screen.getByText("Masz już wszystkie dostępne moduły.")).toBeInTheDocument();
-    expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
-  });
 
-  it("błąd dodania modułu: toast z komunikatem", async () => {
-    addModule.mockResolvedValue({ ok: false, message: "Nie udało się zapisać." });
-    const user = userEvent.setup();
-    render(<AppSidebar user={uzytkownik} />);
-    await user.click(screen.getByRole("button", { name: "Dodaj moduł" }));
-    await user.click(screen.getAllByRole("menuitem")[0]);
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać."));
-  });
 
   describe("przypięte nawyki", () => {
     const woda = { id: "h1", name: "Woda 2 l", streak: 9, doneToday: false, scheduledToday: true };
@@ -540,13 +490,12 @@ describe("AppSidebar", () => {
     expect(screen.getByRole("link", { name: "Lektury" })).toBeInTheDocument();
   });
 
-  it("przeciągnięcie pozycji woła reorderPages z nową kolejnością (ukryte zostają w pełnej liście)", async () => {
+  it("przeciągnięcie pozycji woła reorderPages z nową kolejnością", async () => {
     render(
       <AppSidebar
         user={uzytkownik}
         pages={[
           strona("a", "Alfa", 0),
-          strona("h", "Ukryty", 1, { hidden: true }),
           strona("b", "Beta", 2),
           strona("c", "Gamma", 3),
         ]}
@@ -557,7 +506,7 @@ describe("AppSidebar", () => {
     fireEvent.dragStart(gamma);
     fireEvent.dragOver(alfa);
     fireEvent.drop(alfa);
-    expect(reorderPages).toHaveBeenCalledWith(["c", "a", "h", "b"]);
+    expect(reorderPages).toHaveBeenCalledWith(["c", "a", "b"]);
     expect(movePage).not.toHaveBeenCalled();
     expect(setFavorite).not.toHaveBeenCalled();
     const nazwy = screen
@@ -567,7 +516,7 @@ describe("AppSidebar", () => {
     expect(nazwy).toEqual(["Gamma", "Alfa", "Beta"]);
   });
 
-  it("ulubiony moduł jest tylko w sekcji „Ulubione” (nad Moduły)", () => {
+  it("ulubiona strona jest tylko w sekcji „Ulubione” (nad Moduły)", () => {
     render(
       <AppSidebar user={uzytkownik} pages={[strona("a", "Alfa", 0), strona("b", "Beta", 1, { favorite: true })]} />,
     );
@@ -675,7 +624,7 @@ describe("AppSidebar", () => {
     expect(movePage).toHaveBeenLastCalledWith(["a", "c", "b", "d"], "b", true);
 
     fireEvent.dragStart(screen.getByRole("link", { name: "Alfa" }));
-    const koniec = screen.getByTestId("koniec-moduly");
+    const koniec = screen.getByTestId("koniec-strony");
     fireEvent.dragOver(koniec);
     expect(koniec.className).toContain("shadow-[inset_0_2px_0_var(--foreground)]");
     fireEvent.drop(koniec);
@@ -725,22 +674,6 @@ describe("AppSidebar", () => {
     expect(reorderPages).toHaveBeenCalledWith(["b", "a"]);
   });
 
-  it("zdarzenie rhytm:dodaj-modul przy zwiniętym pasku rozwija go raz i otwiera menu „+”", async () => {
-    render(
-      <SidebarStateProvider initialCollapsed>
-        <AppSidebar user={uzytkownik} pages={[]} />
-      </SidebarStateProvider>,
-    );
-    expect(screen.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeInTheDocument();
-    act(() => {
-      window.dispatchEvent(new Event("rhytm:dodaj-modul"));
-    });
-    expect(await screen.findByRole("menu", { name: "Dostępne moduły" })).toBeInTheDocument();
-    // Pasek został rozwinięty i nie wrócił do zwiniętego
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeNull();
-    expect(screen.getByRole("menu", { name: "Dostępne moduły" })).toBeInTheDocument();
-  });
 
   it("rozwinięty pasek nie ma zwiniętej nawigacji", () => {
     render(
@@ -760,7 +693,6 @@ describe("AppSidebar", () => {
           pages={[
             strona("a", "Pomysły", 0, { icon: "lucide:rocket" }),
             strona("b", "Książki", 1, { icon: "lucide:book-open", favorite: true }),
-            strona("h", "Ukryty", 2, { hidden: true }),
             strona("c", "", 3, { icon: "" }),
           ]}
         />
@@ -809,14 +741,15 @@ describe("AppSidebar", () => {
     act(() => within(szyna).getByRole("link", { name: "Kalendarz" }).focus());
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Kalendarz");
     poKolei(
+      within(szyna).getByRole("link", { name: "Pieniądze" }),
       within(szyna).getByRole("link", { name: "Hasła" }),
       within(szyna).getByRole("link", { name: "Nauka" }),
       within(szyna).getByRole("link", { name: "Projekty" }),
       within(szyna).getByRole("link", { name: "Podróże" }),
       within(szyna).getByRole("link", { name: "Odżywianie" }),
-      within(szyna).getByRole("link", { name: "Pieniądze" }),
+      within(szyna).getByRole("button", { name: "Nowa strona" }),
     );
-    // Moduły w kolejności paska: ulubione najpierw; ukryte pominięte; pusty tytuł → „Bez tytułu”
+    // Strony w kolejności paska: ulubione najpierw; pusty tytuł → „Bez tytułu”
     const moduly = within(szyna)
       .getAllByRole("link")
       .filter((l) => l.getAttribute("href")?.startsWith("/strony/"));

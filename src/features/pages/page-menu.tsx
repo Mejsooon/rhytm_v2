@@ -53,9 +53,8 @@ export function PageMenu({
   const [usuwanie, setUsuwanie] = React.useState(false);
 
   const tytul = page.title.trim() === "" ? "Bez tytułu" : page.title;
-  // „Przenieś wyżej / niżej” działa w obrębie sekcji strony (Ulubione albo pozostałe);
-  // ukryte moduły pomijamy, żeby przesunięcie zawsze było widać
-  const sekcja = pages.filter((p) => p.favorite === page.favorite && !p.hidden);
+  // „Przenieś wyżej / niżej” działa w obrębie sekcji strony (Ulubione albo pozostałe)
+  const sekcja = pages.filter((p) => p.favorite === page.favorite);
   const indeks = sekcja.findIndex((p) => p.id === page.id);
 
   function zmienOtwarcie(nowe: boolean) {

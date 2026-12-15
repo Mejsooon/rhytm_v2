@@ -46,7 +46,7 @@ import { PageMenu } from "./page-menu";
 import { usePagesStore } from "./use-pages-store";
 
 function strona(id: string, title: string, reszta: Partial<PageSummary> = {}): PageSummary {
-  return { id, title, icon: "▤", favorite: false, hidden: false, templateKey: "books", position: 0, rowCount: 11, ...reszta };
+  return { id, title, icon: "▤", favorite: false, templateKey: "books", position: 0, rowCount: 11, ...reszta };
 }
 
 const POCZATKOWE = [strona("a", "Alfa"), strona("b", "Books"), strona("c", "Gamma")];
@@ -282,7 +282,7 @@ describe("PageMenu", () => {
   });
 
   it("„Cofnij”, gdy moduł tego rodzaju już jest: toast mówi dlaczego", async () => {
-    const komunikat = "Masz już ten moduł (może być ukryty na ekranie Moduły). Usuń obecny, żeby przywrócić ten z kosza.";
+    const komunikat = "Masz już taką stronę z dawnego katalogu. Usuń ją, żeby przywrócić tę z Kosza.";
     restorePage.mockResolvedValue({ ok: false, message: komunikat });
     const user = await otworz();
     await user.click(screen.getByRole("menuitem", { name: /Usuń stronę/ }));

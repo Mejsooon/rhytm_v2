@@ -18,6 +18,7 @@ const pusty: ProfileRow = {
   vault_ask_on_reveal: false,
   calendar_block_min: 60,
   calendar_from_hour: 7,
+  calendar_show_pages: true,
   calendar_show_renewals: true,
   today_show_renewals: true,
   calendar_show_sport: true,

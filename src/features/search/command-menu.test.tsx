@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: ()
 import { CommandMenu } from "./command-menu";
 import { openSearch } from "./open-search";
 
-const AKCJE = ["Dodaj blok", "Zapisz bieg", "Zapisz trening na siłowni", "Zapisz sen", "Dodaj posiłek", "Nowy wyjazd", "Szybkie dodawanie", "Nowy nawyk", "Dodaj moduł"];
+const AKCJE = ["Dodaj blok", "Zapisz bieg", "Zapisz trening na siłowni", "Zapisz sen", "Dodaj posiłek", "Nowy wyjazd", "Szybkie dodawanie", "Nowy nawyk", "Nowa strona"];
 const pole = () => screen.getByRole("combobox", { name: /Szukaj/ });
 const opcje = () => screen.queryAllByRole("option").map((o) => o.textContent ?? "");
 const zakres = (nazwa: string) =>
@@ -182,11 +182,11 @@ describe("CommandMenu", () => {
   it("błąd kontekstu nie blokuje akcji", async () => {
     loadSearchContext.mockRejectedValue(new Error("sieć"));
     const sluchacz = vi.fn();
-    window.addEventListener("rhytm:dodaj-modul", sluchacz);
+    window.addEventListener("rhytm:nowa-strona", sluchacz);
     await otworz();
     expect(opcje()).toHaveLength(AKCJE.length);
-    fireEvent.click(screen.getAllByRole("option").find((o) => o.textContent?.includes("Dodaj moduł"))!);
-    window.removeEventListener("rhytm:dodaj-modul", sluchacz);
+    fireEvent.click(screen.getAllByRole("option").find((o) => o.textContent?.includes("Nowa strona"))!);
+    window.removeEventListener("rhytm:nowa-strona", sluchacz);
     expect(sluchacz).toHaveBeenCalledTimes(1);
   });
 

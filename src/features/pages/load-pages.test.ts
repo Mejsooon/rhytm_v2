@@ -32,7 +32,6 @@ beforeEach(() => {
           title: "Strony WWW",
           icon: "▦",
           favorite: true,
-          hidden: false,
           template_key: "websites",
           position: 0,
           page_blocks: [{ page_rows: [{ count: 3 }] }, { page_rows: [{ count: 2 }] }],
@@ -42,7 +41,6 @@ beforeEach(() => {
           title: "",
           icon: "▦",
           favorite: false,
-          hidden: true,
           template_key: null,
           position: 1,
           page_blocks: [{ page_rows: [{ count: 0 }] }],
@@ -72,7 +70,7 @@ describe("loadPages", () => {
     log.mockRestore();
   });
 
-  it("claim_pending_pages → ['Websites'] tworzy jedną stronę z szablonu websites; o „Projects” nie pyta", async () => {
+  it("claim_pending_pages → ['Websites'] tworzy jedną stronę z szablonu sites; o „Projects” nie pyta", async () => {
     rpc.mockImplementation(async (nazwa: string) =>
       nazwa === "claim_pending_pages"
         ? { data: ["Websites"], error: null }
@@ -85,8 +83,8 @@ describe("loadPages", () => {
     const utworzenia = rpc.mock.calls.filter((c) => c[0] === "create_page");
     expect(utworzenia).toHaveLength(1);
     expect(utworzenia[0][1]).toMatchObject({
-      p_title: "Strony WWW",
-      p_template_key: "websites",
+      p_title: "Strony internetowe",
+      p_template_key: "sites",
     });
   });
 
@@ -169,27 +167,25 @@ describe("loadPages", () => {
     rpc.mockResolvedValue({ data: [], error: null });
     const strony = await loadPages();
     expect(strony).toEqual([
-      { id: STRONA, title: "Strony WWW", icon: "▦", favorite: true, hidden: false, templateKey: "websites", position: 0, rowCount: 5 },
+      { id: STRONA, title: "Strony WWW", icon: "▦", favorite: true, templateKey: "websites", position: 0, rowCount: 5 },
       {
         id: "a1000000-0000-4000-8000-000000000002",
         title: "",
         icon: "▦",
         favorite: false,
-        hidden: true,
         templateKey: null,
         position: 1,
         rowCount: 0,
       },
     ]);
     expect(tables.pages.is).toHaveBeenCalledWith("deleted_at", null);
-    // Ukryte moduły też wracają — filtruje je dopiero widok
-    expect(tables.pages.select).toHaveBeenCalledWith(expect.stringContaining("hidden"));
+    // Dawne ukrycie modułu nie chowa strony: nie ma już jak jej odkryć
     expect(tables.pages.eq).not.toHaveBeenCalledWith("hidden", expect.anything());
   });
 
   it("dawne strony Książek i Projektów nie są na liście, strona bez szablonu zostaje", async () => {
     rpc.mockResolvedValue({ data: [], error: null });
-    const strona = (id: string, template_key: string | null) => ({ id, title: id, icon: "▦", favorite: false, hidden: false, template_key, position: 0, page_blocks: [] });
+    const strona = (id: string, template_key: string | null) => ({ id, title: id, icon: "▦", favorite: false, template_key, position: 0, page_blocks: [] });
     tables.pages = fakeTable({ data: [strona("k", "books"), strona("p", "projects"), strona("z", null)] });
     expect((await loadPages()).map((s) => s.id)).toEqual(["z"]);
   });
@@ -197,7 +193,7 @@ describe("loadPages", () => {
   it("nieudane założenie Nauki nie rzuca: lista stron wraca jak zwykle, błąd jest w logu", async () => {
     const blad = vi.spyOn(console, "error").mockImplementation(() => {});
     tables.learn_settings = fakeTable({ single: null });
-    tables.pages = fakeTable({ data: [{ id: STRONA, title: "Strony WWW", icon: "▦", favorite: false, hidden: false, template_key: "websites", position: 0, page_blocks: [] }] });
+    tables.pages = fakeTable({ data: [{ id: STRONA, title: "Strony WWW", icon: "▦", favorite: false, template_key: "websites", position: 0, page_blocks: [] }] });
     rpc.mockImplementation(async (nazwa: string) =>
       nazwa === "ensure_learn" ? { data: null, error: { message: "boom" } } : { data: [], error: null },
     );
@@ -205,6 +201,12 @@ describe("loadPages", () => {
     expect(rpc).toHaveBeenCalledWith("ensure_learn", { p_goal: null, p_books: [] });
     expect(blad).toHaveBeenCalledOnce();
     blad.mockRestore();
+  });
+
+  it("licznik w pasku liczy tylko wiersze główne", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    await loadPages();
+    expect(tables.pages.is).toHaveBeenCalledWith("page_blocks.page_rows.parent_id", null);
   });
 
   it("bez sesji zwraca pustą listę bez zapytań", async () => {
@@ -228,7 +230,7 @@ describe("loadPage", () => {
   it("składa blok z polami i wierszami w camelCase", async () => {
     tables = {
       pages: fakeTable({
-        single: { id: STRONA, title: "T", icon: "▦", favorite: false, template_key: null, position: 0, created_at: "2026-11-19T10:00:00Z" },
+        single: { id: STRONA, title: "T", icon: "▦", favorite: false, template_key: null, position: 0, created_at: "2026-11-19T10:00:00Z", color: "#0e7490", description: "Opis" },
       }),
       profiles: fakeTable({ single: { timezone: "Europe/Warsaw", currency: "EUR" } }),
       page_blocks: fakeTable({ data: [{ id: "b1", type: "table", position: 0, content: { name: "" } }] }),
@@ -236,14 +238,19 @@ describe("loadPage", () => {
         data: [{ id: "f1", block_id: "b1", name: "Nazwa", type: "text", config: {}, position: 0, is_title: true }],
       }),
       page_rows: fakeTable({
-        data: [{ id: "r1", block_id: "b1", values: { f1: "x" }, position: 0, deleted_at: null }],
+        data: [
+          { id: "r1", block_id: "b1", values: { f1: "x" }, position: 0, deleted_at: null, parent_id: null, body: [], body_version: 2 },
+          { id: "r2", block_id: "b1", values: { f1: "y" }, position: 1, deleted_at: null, parent_id: "r1", body: [], body_version: 0 },
+        ],
       }),
     };
     const w = await loadPage(STRONA);
     expect(w?.currency).toBe("EUR");
-    expect(w?.page.rowCount).toBe(1);
+    // Licznik liczy tylko wiersze główne
+    expect(w?.page).toMatchObject({ rowCount: 1, color: "#0e7490", description: "Opis" });
     expect(w?.blocks[0].fields[0].isTitle).toBe(true);
-    expect(w?.blocks[0].rows[0]).toEqual({ id: "r1", values: { f1: "x" }, position: 0, deletedAt: null });
+    expect(w?.blocks[0].rows[0]).toEqual({ id: "r1", values: { f1: "x" }, position: 0, deletedAt: null, parentId: null, body: [], bodyVersion: 2 });
+    expect(w?.blocks[0].rows[1].parentId).toBe("r1");
     expect(tables.page_rows.is).toHaveBeenCalledWith("deleted_at", null);
   });
 });

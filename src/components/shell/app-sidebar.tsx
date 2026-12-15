@@ -33,10 +33,8 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { AccountPopover, type SidebarUser } from "./account-popover";
-import { AddModuleMenu, prosbaMenu } from "./add-module-menu";
 import type { SidebarData } from "./load-sidebar";
 import { NAV_MODULES } from "./nav-items";
-import { useSidebarState } from "./sidebar-state";
 
 // Pozycja z NWSidebar: 32 px, odstęp 10 px, promień 8 px, 14 px / 500 (nadpisuje wygląd SidebarMenuButton;
 // fokus to nasz cień zamiast pierścienia shadcn)
@@ -73,11 +71,10 @@ const BEZ_NAWYKOW: NonNullable<SidebarData["habits"]> = [];
 // Pasek boczny web (CMToday.dc.html, .sb-*) na shadcn Sidebar (wzór sidebar-07, collapsible="icon"): 240 px,
 // przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty. Wymaga SidebarStateProvider.
 // Kolejność: logo, „Szukaj”, Dziś…Nawyki i sen z licznikami,
-// Przypięte nawyki (z „+”: lista wszystkich aktywnych z ptaszkami; bez nawyków „Dodaj pierwszy nawyk”), Ulubione (gdy są), Moduły z „+” (Pieniądze, Hasła, Nauka, Projekty, Podróże i Odżywianie pierwsze), Pomoc, Ustawienia, Kosz, konto z planem.
+// Przypięte nawyki (z „+”: lista wszystkich aktywnych z ptaszkami; bez nawyków „Dodaj pierwszy nawyk”), Ulubione (gdy są), Moduły (Pieniądze…Odżywianie), Strony z „+” (okno „Nowa strona”) i licznikiem wierszy, Pomoc, Ustawienia, Kosz, konto z planem.
 // Schowany (Ctrl+\) zamienia się w szynę 56 px z ikonami (NWSidebarCollapsed).
-// Moduły: kolejność z `position`, ukryte nie są pokazywane; ulubione są tylko
-// w sekcji „Ulubione”. Przeciąganie w obrębie sekcji zmienia kolejność, upuszczenie w drugiej sekcji
-// przełącza ulubione. F2 zmienia nazwę aktywnego, „⋯” otwiera menu modułu (PageMenu). Pusty tytuł → „Bez tytułu”.
+// Strony: kolejność z `position`; ulubione są tylko w sekcji „Ulubione”. Przeciąganie w obrębie sekcji zmienia kolejność, upuszczenie w drugiej sekcji
+// przełącza ulubione. F2 zmienia nazwę aktywnej, „⋯” otwiera menu strony (PageMenu). Pusty tytuł → „Bez tytułu”.
 export function AppSidebar({
   user,
   pages = BEZ_STRON,
@@ -173,24 +170,8 @@ export function AppSidebar({
   const zrobione = zaplanowane.filter(zrobiony).length;
   // Stan z SidebarProvider, którym steruje useSidebarState (ciasteczko rhytm_sidebar, Ctrl+\)
   const collapsed = useSidebar().state === "collapsed";
-  const { toggle } = useSidebarState();
-  // Zwinięta szyna nie ma menu „+”: rozwijamy pasek i zostawiamy prośbę, którą odczyta montowane menu
-  const zwiniety = React.useRef(collapsed);
-  React.useEffect(() => {
-    zwiniety.current = collapsed;
-  }, [collapsed]);
-  React.useEffect(() => {
-    const rozwin = () => {
-      if (!zwiniety.current) return;
-      prosbaMenu.otworzPrzyMontazu = true;
-      toggle();
-    };
-    window.addEventListener("rhytm:dodaj-modul", rozwin);
-    return () => window.removeEventListener("rhytm:dodaj-modul", rozwin);
-  }, [toggle]);
   const store = usePagesStore(pages);
   const strony = store.pages;
-  const widoczne = strony.filter((s) => !s.hidden);
   // Skrót w keycapie zależy od systemu; na serwerze Ctrl, żeby HTML się zgadzał (po hydratacji ⌘ na Macu)
   const mac = React.useSyncExternalStore(
     () => () => {},
@@ -204,12 +185,12 @@ export function AppSidebar({
   const zakonczono = React.useRef(false);
   const [przeciagana, setPrzeciagana] = React.useState<string | null>(null);
   // Cel upuszczenia pod kursorem: wiersz (przed nim, po = false, albo za nim, po = true)
-  // albo koniec sekcji (nagłówek i pas pod ostatnim wierszem) — Ulubione (true) lub Moduły (false)
+  // albo koniec sekcji (nagłówek i pas pod ostatnim wierszem) — Ulubione (true) lub Strony (false)
   const [nad, setNad] = React.useState<
     { typ: "wiersz"; id: string; po: boolean } | { typ: "koniec"; ulubione: boolean } | null
   >(null);
 
-  const aktywnaStrona = widoczne.find((s) => sciezka === `/strony/${s.id}`);
+  const aktywnaStrona = strony.find((s) => sciezka === `/strony/${s.id}`);
   const aktywnaStronaId = aktywnaStrona?.id;
   const aktywnaStronaTytul = aktywnaStrona?.title;
 
@@ -246,26 +227,27 @@ export function AppSidebar({
     if (cel.typ === "wiersz" && cel.id === zrodlo.id) return;
     const ulubiona = cel.typ === "wiersz" ? strony.find((s) => s.id === cel.id)?.favorite : cel.ulubione;
     if (ulubiona === undefined) return;
-    // Kolejność jest jedna dla ulubionych, pozostałych i ukrytych: wstawiamy moduł w pełnej liście,
-    // więc wzajemny układ w obu sekcjach (i miejsca ukrytych) zostaje
+    // Kolejność jest jedna dla ulubionych i pozostałych: wstawiamy stronę w pełnej liście,
+    // więc wzajemny układ w obu sekcjach zostaje
     const stare = strony.map((s) => s.id);
     const ids = stare.filter((id) => id !== zrodlo.id);
     if (cel.typ === "wiersz") {
       const i = ids.indexOf(cel.id);
       ids.splice(cel.po ? i + 1 : i, 0, zrodlo.id);
     } else {
-      // Koniec sekcji: za jej ostatnim widocznym modułem; pusta sekcja — moduł zostaje na swoim miejscu w kolejności
-      const wSekcji = ids.filter((id) => widoczne.find((s) => s.id === id)?.favorite === ulubiona);
+      // Koniec sekcji: za jej ostatnią stroną; pusta sekcja: strona zostaje na swoim miejscu w kolejności
+      const wSekcji = ids.filter((id) => strony.find((s) => s.id === id)?.favorite === ulubiona);
       const ostatnia = wSekcji.at(-1);
       ids.splice(ostatnia === undefined ? stare.indexOf(zrodlo.id) : ids.indexOf(ostatnia) + 1, 0, zrodlo.id);
     }
-    // Druga sekcja (Ulubione ↔ Moduły): ulubione i kolejność jednym zapisem (move_page); ta sama — sama kolejność
+    // Druga sekcja (Ulubione ↔ Strony): ulubione i kolejność jednym zapisem (move_page); ta sama — sama kolejność
     if (zrodlo.favorite !== ulubiona) void store.move(ids, zrodlo.id, ulubiona);
     else if (ids.join(",") !== stare.join(",")) void store.reorder(ids);
   }
 
-  const ulubione = widoczne.filter((s) => s.favorite);
-  const pozostale = widoczne.filter((s) => !s.favorite);
+  const ulubione = strony.filter((s) => s.favorite);
+  const pozostale = strony.filter((s) => !s.favorite);
+  const nowaStrona = () => window.dispatchEvent(new Event("rhytm:nowa-strona"));
 
   const aktywna = (href: string) => sciezka === href || sciezka.startsWith(`${href}/`);
   // Kosz leży pod /ustawienia, ale ma własną pozycję w pasku
@@ -277,10 +259,9 @@ export function AppSidebar({
       wlaczona ? "bg-black/5 text-foreground" : "text-[rgba(24,24,27,.68)] hover:bg-black/[.04] hover:text-foreground",
     );
   const licznik = (key: string) => (counts as Record<string, number | string | undefined>)[key];
-  const pieniadze = NAV_MODULES.find((m) => m.key === "pieniadze")!;
-  // Przed Pieniędzmi góra paska, za nimi reszta modułów stałych pod „Moduły”
-  const gorne = NAV_MODULES.slice(0, NAV_MODULES.indexOf(pieniadze));
-  const dolne = NAV_MODULES.slice(gorne.length + 1);
+  // Przed Pieniędzmi góra paska, od nich grupa „Moduły”
+  const gorne = NAV_MODULES.slice(0, NAV_MODULES.findIndex((m) => m.key === "pieniadze"));
+  const dolne = NAV_MODULES.slice(gorne.length);
 
   if (collapsed) {
     // Szyna (NWSidebarCollapsed): shadcn Sidebar w trybie ikon, nazwy w dymkach SidebarMenuButton (tooltip)
@@ -310,9 +291,9 @@ export function AppSidebar({
           </SidebarHeader>
           <SidebarSeparator className={KRESKA_SZYNY} />
           <SidebarContent className="flex-none items-center gap-0.5 overflow-visible group-data-[collapsible=icon]:overflow-visible">
-            {/* Moduły stałe (Dziś…Nawyki, Hasła, Nauka, Projekty, Podróże, Odżywianie), potem Pieniądze i moduły z katalogu */}
+            {/* Moduły, a pod kreską strony i „Nowa strona” */}
             <SidebarMenu className="items-center gap-0.5">
-              {NAV_MODULES.filter((m) => m.key !== "pieniadze").map((m) => (
+              {NAV_MODULES.map((m) => (
                 <SidebarMenuItem key={m.key}>
                   <SidebarMenuButton asChild tooltip={m.label} className={klasaSzyny(aktywna(m.href))}>
                     <Link href={m.href} aria-label={m.label} aria-current={aktywna(m.href) ? "page" : undefined}>
@@ -324,22 +305,31 @@ export function AppSidebar({
             </SidebarMenu>
             <SidebarSeparator className={KRESKA_SZYNY} />
             <SidebarMenu className="items-center gap-0.5">
-              {[
-                { href: pieniadze.href, tytul: pieniadze.label, ikona: <pieniadze.icon size={16} aria-hidden="true" /> },
-                ...[...ulubione, ...pozostale].map((strona) => ({
-                  href: `/strony/${strona.id}`,
-                  tytul: strona.title.trim() === "" ? "Bez tytułu" : strona.title,
-                  ikona: <PageIcon icon={strona.icon} size={16} />,
-                })),
-              ].map(({ href, tytul, ikona }) => (
-                <SidebarMenuItem key={href}>
-                  <SidebarMenuButton asChild tooltip={tytul} className={klasaSzyny(aktywna(href))}>
-                    <Link href={href} aria-label={tytul} aria-current={aktywna(href) ? "page" : undefined}>
-                      {ikona}
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {[...ulubione, ...pozostale].map((strona) => {
+                const href = `/strony/${strona.id}`;
+                const tytul = strona.title.trim() === "" ? "Bez tytułu" : strona.title;
+                return (
+                  <SidebarMenuItem key={strona.id}>
+                    <SidebarMenuButton asChild tooltip={tytul} className={klasaSzyny(aktywna(href))}>
+                      <Link href={href} aria-label={tytul} aria-current={aktywna(href) ? "page" : undefined}>
+                        <PageIcon icon={strona.icon} size={16} />
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  type="button"
+                  onClick={nowaStrona}
+                  aria-label="Nowa strona"
+                  aria-haspopup="dialog"
+                  tooltip="Nowa strona"
+                  className={cn(klasaSzyny(false), "cursor-pointer border-0 bg-transparent")}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarContent>
           <span className="min-h-6 flex-1" />
@@ -367,7 +357,7 @@ export function AppSidebar({
     );
   }
 
-  // Wiersz modułu z menu „⋯”, przeciąganiem i polem nazwy (F2)
+  // Wiersz strony z menu „⋯”, przeciąganiem i polem nazwy (F2)
   const wiersz = (strona: PageSummary) => {
     const href = `/strony/${strona.id}`;
     const tytul = strona.title.trim() === "" ? "Bez tytułu" : strona.title;
@@ -375,8 +365,9 @@ export function AppSidebar({
       <SidebarMenuItem
         key={strona.id}
         className={cn(
-          "group relative rounded-[8px]",
-          // Linia wskaźnika upuszczenia 2 px nad albo pod wierszem, przeciągany moduł przygaszony
+          // Grupa z nazwą: sam pasek też ma klasę group, więc najechanie na niego pokazywałoby wszystkie „⋯”
+          "group/strona relative rounded-[8px]",
+          // Linia wskaźnika upuszczenia 2 px nad albo pod wierszem, przeciągana strona przygaszona
           nad?.typ === "wiersz" &&
             nad.id === strona.id &&
             przeciagana !== strona.id &&
@@ -434,10 +425,15 @@ export function AppSidebar({
             />
           </div>
         ) : (
-          <SidebarMenuButton asChild className={cn(klasaPozycji(aktywna(href)), "pr-8")}>
+          <SidebarMenuButton asChild className={klasaPozycji(aktywna(href))}>
             <Link href={href} draggable aria-current={aktywna(href) ? "page" : undefined}>
               <PageIcon icon={strona.icon} size={16} />
               <span className="min-w-0 flex-1 truncate">{tytul}</span>
+              {/* Licznik wierszy ustępuje miejsca „⋯” (najechanie, fokus i otwarte menu); min. 24 px, żeby nazwa nie weszła pod przycisk */}
+              {strona.rowCount > 0 && " "}
+              <span className={cn(LICZNIK, "min-w-6 text-right group-hover/strona:opacity-0 group-has-[button:focus-visible]/strona:opacity-0 group-has-[button[aria-expanded=true]]/strona:opacity-0")}>
+                {strona.rowCount > 0 && strona.rowCount}
+              </span>
             </Link>
           </SidebarMenuButton>
         )}
@@ -452,11 +448,8 @@ export function AppSidebar({
                 setSzkic(strona.title);
                 setEdytowana(strona.id);
               }}
-              // .btng.ic.xs .pdots: widoczny na aktywnym module, po najechaniu, z fokusem i przy otwartym menu
-              triggerClassName={cn(
-                "flex size-6 cursor-pointer items-center justify-center rounded-[8px] border-0 bg-transparent text-foreground outline-none hover:bg-accent focus-visible:opacity-100 focus-visible:shadow-focus aria-expanded:bg-accent data-[state=open]:opacity-100 [&_svg]:opacity-80",
-                aktywna(href) ? "opacity-100" : "opacity-0 group-hover:opacity-100",
-              )}
+              // .btng.ic.xs .pdots: widoczny po najechaniu, z fokusem i przy otwartym menu, w miejscu licznika
+              triggerClassName="flex size-6 cursor-pointer items-center justify-center rounded-[8px] border-0 bg-transparent text-foreground opacity-0 outline-none group-hover/strona:opacity-100 hover:bg-accent focus-visible:opacity-100 focus-visible:shadow-focus aria-expanded:bg-accent aria-expanded:opacity-100 data-[state=open]:opacity-100 [&_svg]:opacity-80"
             />
           </div>
         )}
@@ -464,7 +457,7 @@ export function AppSidebar({
     );
   };
 
-  // Nagłówek sekcji i pas pod ostatnim wierszem: upuszczenie dopisuje moduł na koniec sekcji
+  // Nagłówek sekcji i pas pod ostatnim wierszem: upuszczenie dopisuje stronę na koniec sekcji
   const celKonca = (ulubioneSekcja: boolean) => ({
     onDragOver: (e: React.DragEvent) => {
       if (przeciagana === null) return;
@@ -483,7 +476,7 @@ export function AppSidebar({
     przeciagana !== null && (
       <div
         {...celKonca(ulubioneSekcja)}
-        data-testid={`koniec-${ulubioneSekcja ? "ulubione" : "moduly"}`}
+        data-testid={`koniec-${ulubioneSekcja ? "ulubione" : "strony"}`}
         className={cn("h-3 rounded-md", koniecAktywny(ulubioneSekcja) && "shadow-[inset_0_2px_0_var(--foreground)]")}
       />
     );
@@ -623,7 +616,7 @@ export function AppSidebar({
           </SidebarGroup>
           )}
 
-          {/* Wyjście kursora poza listy modułów czyści wskaźnik upuszczenia */}
+          {/* Wyjście kursora poza listy stron czyści wskaźnik upuszczenia */}
           <div
             className="flex flex-col gap-0.5"
             onDragLeave={(e) => {
@@ -655,24 +648,9 @@ export function AppSidebar({
               </SidebarGroup>
             )}
 
-            {/* „Moduły” z „+” (ghost xs, 16 px 4 px 4 px 8 px) */}
             <SidebarGroup className="gap-0.5 p-0">
-              <SidebarGroupLabel
-                {...celKonca(false)}
-                className={cn(GRUPA_SHADCN, "justify-between pt-4 pr-1 pb-1 pl-2")}
-              >
-                <span className={GRUPA}>Moduły</span>
-                <AddModuleMenu pages={strony} />
-              </SidebarGroupLabel>
+              <SidebarGroupLabel className={cn(GRUPA, GRUPA_SHADCN, "px-2 pt-4 pb-1")}>Moduły</SidebarGroupLabel>
               <SidebarMenu className="gap-0.5">
-                {pozycja(
-                  pieniadze.href,
-                  <>
-                    <pieniadze.icon size={16} aria-hidden="true" />
-                    <span>{pieniadze.label}</span>
-                    {counts.pieniadze !== undefined && <span className={LICZNIK}>{counts.pieniadze}</span>}
-                  </>,
-                )}
                 {dolne.map((m) => (
                   <React.Fragment key={m.key}>
                     {pozycja(
@@ -690,8 +668,30 @@ export function AppSidebar({
                     )}
                   </React.Fragment>
                 ))}
-                {pozostale.map(wiersz)}
               </SidebarMenu>
+            </SidebarGroup>
+
+            {/* „Strony” z „+” (ghost xs, 16 px 4 px 4 px 8 px), także bez stron */}
+            <SidebarGroup className="gap-0.5 p-0">
+              <SidebarGroupLabel
+                {...celKonca(false)}
+                className={cn(GRUPA_SHADCN, "justify-between pt-4 pr-1 pb-1 pl-2")}
+              >
+                <span className={GRUPA}>Strony</span>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  icon
+                  aria-label="Nowa strona"
+                  title="Nowa strona"
+                  aria-haspopup="dialog"
+                  className="text-muted-foreground"
+                  onClick={nowaStrona}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                </Button>
+              </SidebarGroupLabel>
+              <SidebarMenu className="gap-0.5">{pozostale.map(wiersz)}</SidebarMenu>
               {pasKonca(false)}
             </SidebarGroup>
           </div>

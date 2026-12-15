@@ -28,9 +28,10 @@ export function ModuleHeader({
 }) {
   return (
     // .nw-top i .nw-crumb z northwind-2.css: wysokość 56 px, tło białe
-    <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-white px-8 py-2">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <nav aria-label="Okruszki" className="flex items-center gap-2 text-sm text-muted-foreground">
+    <header className="flex min-h-14 items-center justify-between gap-3 border-b border-border bg-white px-8 py-2">
+      {/* Długi tytuł kończy się wielokropkiem, a przyciski po prawej zostają w jednym wierszu */}
+      <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
+        <nav aria-label="Okruszki" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
           <HeaderSidebarToggle />
           <Link
             href="/dzis"
@@ -51,11 +52,11 @@ export function ModuleHeader({
               <span aria-hidden="true">/</span>
             </>
           )}
-          <h1 className="m-0 text-sm font-medium text-foreground">{title}</h1>
+          <h1 title={title} className="m-0 truncate text-sm font-medium text-foreground">{title}</h1>
         </nav>
         {webMeta}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-none items-center gap-2">
         {webBefore}
         <NotificationBell />
         {webAction}

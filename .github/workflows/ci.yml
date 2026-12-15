@@ -60,8 +60,8 @@ jobs:
         with:
           # Stała wersja (jak w package.json): „latest” odpytuje API GitHuba i pada na limicie zapytań
           version: 3.2.0
-      # Zostawiamy Mailpit (inbucket) — z niego testy czytają maile
-      - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api
+      # Zostawiamy Mailpit (inbucket), z którego testy czytają maile, i Storage na zdjęcia w treści wierszy Stron
+      - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime
       - name: Zmienne środowiskowe z lokalnego Supabase
         run: |
           supabase status -o env > supabase.env

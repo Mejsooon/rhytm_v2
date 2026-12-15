@@ -9,7 +9,7 @@ import { importCsvRows } from "../actions";
 import { csvToValues, CSV_MAX_BYTES, parseCsv, suggestMapping, type CsvMapping } from "../csv";
 import { FIELD_TYPE_META, type FieldType, type PageField } from "../fields";
 import { rowsForm, rowsLabel } from "../rows-label";
-import type { PageRow } from "../table-model";
+import type { TableRow } from "../table-model";
 
 // Typy, jakie można nadać nowemu polu z kolumny pliku (bez Sekretu i pól liczących)
 const TYPY_NOWEGO: FieldType[] = ["text", "number", "date", "checkbox", "url", "select", "status", "rating"];
@@ -45,7 +45,7 @@ export function CsvImportDialog({
   tableName: string;
   fields: PageField[];
   // Wiersze już w tabeli (do pomijania duplikatów po tytule)
-  rows: PageRow[];
+  rows: TableRow[];
   // false: kolumny pliku bez dopasowania są „Nie importuj”, a nowych pól nie da się utworzyć (Pieniądze)
   allowNewFields?: boolean;
   // Wywoływane zaraz po udanym zapisie (odświeżenie danych tabeli)

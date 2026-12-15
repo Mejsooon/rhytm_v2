@@ -117,6 +117,20 @@ export type TermItem = {
   done: boolean;
 };
 
+// Data z kolumny strony z włączonym „Pokaż w Kalendarzu” (tylko podgląd, cały dzień)
+export type PageDate = {
+  // `page:${fieldId}:${rowId}`
+  key: string;
+  rowId: string;
+  pageId: string;
+  pageTitle: string;
+  fieldId: string;
+  fieldName: string;
+  // Nazwa wiersza (pusta → empty_label pola tytułowego)
+  title: string;
+  date: IsoDate;
+};
+
 export type RenewalsData = { items: RenewalItem[]; sources: RenewalSource[] };
 
 // Bloki, które mogą mieć wystąpienia w zakresie: jednorazowe z dniem w zakresie
@@ -419,16 +433,18 @@ export async function loadCalendar(
 async function wszystkieWiersze(
   supabase: SupabaseClient<Database>,
   idBlokow: string[],
+  // Warunek .or() dat ze Stron; bez niego wiersze odnowień
+  daty?: string,
 ) {
   const data: { id: string; block_id: string; values: unknown }[] = [];
   for (let od = 0; ; od += 1000) {
-    const strona = await supabase
+    const zywe = supabase
       .from("page_rows")
       .select("id, block_id, values")
       .in("block_id", idBlokow)
-      .is("deleted_at", null)
-      // „w kalendarzu” wyłączone przy subskrypcji
-      .eq("remind", true)
+      .is("deleted_at", null);
+    // remind = false: „w kalendarzu” wyłączone przy subskrypcji
+    const strona = await (daty ? zywe.or(daty) : zywe.eq("remind", true))
       .order("id")
       .range(od, od + 999);
     if (strona.error) return { data: null, error: strona.error };
@@ -615,4 +631,84 @@ export async function loadTerms(
     startMin: t.start_min,
     done: t.done_at !== null,
   }));
+}
+
+// Daty ze Stron w zakresie widoku: kolumny „Data” z włączonym „Pokaż w Kalendarzu” na zwykłych stronach spoza Kosza.
+// Podwiersze też; podwiersz pod wierszem z Kosza sam jest w Koszu (wyzwalacze page_rows_parent_guard i _children_follow).
+// Błąd odczytu nie psuje Kalendarza: pusta lista i log.
+export async function loadPageDates(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  range: { from: IsoDate; to: IsoDate },
+): Promise<PageDate[]> {
+  // Kolumny dat razem z tytułowymi (nazwa wiersza)
+  const { data: pola, error } = await supabase
+    .from("page_fields")
+    .select(
+      "id, block_id, name, type, config, is_title, page_blocks!inner(deleted_at, pages!inner(id, title, deleted_at, is_system, template_key))",
+    )
+    .eq("user_id", userId)
+    .or("type.eq.date,is_title.eq.true")
+    .is("page_blocks.deleted_at", null)
+    .is("page_blocks.pages.deleted_at", null)
+    .eq("page_blocks.pages.is_system", false)
+    .or(NOT_MOVED, { referencedTable: "page_blocks.pages" });
+  if (error) {
+    console.error("loadPageDates", error);
+    return [];
+  }
+  const daty = (pola ?? []).filter(
+    (p) => p.type === "date" && (p.config as FieldConfig | null)?.show_in_calendar === true,
+  );
+  if (daty.length === 0) return [];
+
+  const wiersze = await wszystkieWiersze(
+    supabase,
+    [...new Set(daty.map((p) => p.block_id))],
+    daty
+      .map((p) => `and(values->>${p.id}.gte.${range.from},values->>${p.id}.lte.${range.to})`)
+      .join(","),
+  );
+  if (wiersze.error) {
+    console.error("loadPageDates", wiersze.error);
+    return [];
+  }
+
+  const items: PageDate[] = [];
+  for (const p of daty) {
+    const strona = p.page_blocks.pages;
+    const tytulowe = pola.find((f) => f.is_title && f.block_id === p.block_id);
+    const pole: PageField = {
+      id: p.id,
+      name: p.name,
+      type: "date",
+      config: {},
+      position: 0,
+      isTitle: false,
+    };
+    for (const w of wiersze.data) {
+      if (w.block_id !== p.block_id) continue;
+      const values = (w.values ?? {}) as Record<string, unknown>;
+      const date = normalizeValue(pole, values[p.id]);
+      // Wiersz z dwiema kolumnami dat przychodzi, gdy w zakresie jest choć jedna
+      if (typeof date !== "string" || date < range.from || date > range.to) continue;
+      const nazwa = tytulowe && values[tytulowe.id];
+      items.push({
+        key: `page:${p.id}:${w.id}`,
+        rowId: w.id,
+        pageId: strona.id,
+        pageTitle: strona.title.trim() || "Bez tytułu",
+        fieldId: p.id,
+        fieldName: p.name,
+        title:
+          typeof nazwa === "string" && nazwa.trim() !== ""
+            ? nazwa.trim()
+            : ((tytulowe?.config as FieldConfig | null | undefined)?.empty_label ?? "Bez nazwy"),
+        date,
+      });
+    }
+  }
+  return items.sort(
+    (a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title, "pl") || a.key.localeCompare(b.key),
+  );
 }

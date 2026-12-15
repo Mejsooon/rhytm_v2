@@ -1577,12 +1577,30 @@ export type Database = {
           },
         ];
       };
+      page_images_unused: {
+        Row: {
+          path: string;
+          since: string;
+        };
+        Insert: {
+          path: string;
+          since?: string;
+        };
+        Update: {
+          path?: string;
+          since?: string;
+        };
+        Relationships: [];
+      };
       page_rows: {
         Row: {
           block_id: string;
+          body: Json;
+          body_version: number;
           created_at: string | null;
           deleted_at: string | null;
           id: string;
+          parent_id: string | null;
           position: number;
           remind: boolean;
           updated_at: string | null;
@@ -1591,9 +1609,12 @@ export type Database = {
         };
         Insert: {
           block_id: string;
+          body?: Json;
+          body_version?: number;
           created_at?: string | null;
           deleted_at?: string | null;
           id?: string;
+          parent_id?: string | null;
           position?: number;
           remind?: boolean;
           updated_at?: string | null;
@@ -1602,9 +1623,12 @@ export type Database = {
         };
         Update: {
           block_id?: string;
+          body?: Json;
+          body_version?: number;
           created_at?: string | null;
           deleted_at?: string | null;
           id?: string;
+          parent_id?: string | null;
           position?: number;
           remind?: boolean;
           updated_at?: string | null;
@@ -1619,45 +1643,58 @@ export type Database = {
             referencedRelation: "page_blocks";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "page_rows_parent_fkey";
+            columns: ["parent_id", "block_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "page_rows";
+            referencedColumns: ["id", "block_id", "user_id"];
+          },
         ];
       };
       pages: {
         Row: {
+          color: string;
           created_at: string | null;
           deleted_at: string | null;
+          description: string;
           favorite: boolean;
           hidden: boolean;
           icon: string;
           id: string;
           is_system: boolean;
           position: number;
-          template_key: string;
+          template_key: string | null;
           title: string;
           user_id: string;
         };
         Insert: {
+          color?: string;
           created_at?: string | null;
           deleted_at?: string | null;
+          description?: string;
           favorite?: boolean;
           hidden?: boolean;
           icon?: string;
           id?: string;
           is_system?: boolean;
           position?: number;
-          template_key: string;
+          template_key?: string | null;
           title?: string;
           user_id?: string;
         };
         Update: {
+          color?: string;
           created_at?: string | null;
           deleted_at?: string | null;
+          description?: string;
           favorite?: boolean;
           hidden?: boolean;
           icon?: string;
           id?: string;
           is_system?: boolean;
           position?: number;
-          template_key?: string;
+          template_key?: string | null;
           title?: string;
           user_id?: string;
         };
@@ -1684,6 +1721,7 @@ export type Database = {
           block_status_since: string;
           calendar_block_min: number;
           calendar_from_hour: number;
+          calendar_show_pages: boolean;
           calendar_show_renewals: boolean;
           calendar_show_sport: boolean;
           calendar_to_hour: number;
@@ -1732,6 +1770,7 @@ export type Database = {
           block_status_since?: string;
           calendar_block_min?: number;
           calendar_from_hour?: number;
+          calendar_show_pages?: boolean;
           calendar_show_renewals?: boolean;
           calendar_show_sport?: boolean;
           calendar_to_hour?: number;
@@ -1780,6 +1819,7 @@ export type Database = {
           block_status_since?: string;
           calendar_block_min?: number;
           calendar_from_hour?: number;
+          calendar_show_pages?: boolean;
           calendar_show_renewals?: boolean;
           calendar_show_sport?: boolean;
           calendar_to_hour?: number;
@@ -2902,6 +2942,8 @@ export type Database = {
       create_page: {
         Args: {
           p_blocks: Json;
+          p_color?: string | null;
+          p_description?: string;
           p_icon: string;
           p_template_key: string | null;
           p_title: string;
@@ -2911,6 +2953,55 @@ export type Database = {
       delete_field: {
         Args: { p_field_id: string };
         Returns: undefined;
+      };
+      delete_page_rows: {
+        Args: { p_ids: string[] };
+        Returns: string[];
+      };
+      dispatch_image_cleanup: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
+      insert_page_rows: {
+        Args: { p_block_id: string; p_rows: Json };
+        Returns: undefined;
+      };
+      purge_page_rows: {
+        Args: { p_block_id: string; p_field_ids: string[]; p_ids: string[] };
+        Returns: undefined;
+      };
+      restore_field: {
+        Args: {
+          p_block_id: string;
+          p_field: Json;
+          p_settings: Json | null;
+          p_values: Json;
+        };
+        Returns: undefined;
+      };
+      restore_page_rows: {
+        Args: { p_ids: string[] };
+        Returns: undefined;
+      };
+      save_row_body: {
+        Args: { p_body: Json; p_row_id: string; p_version: number };
+        Returns: number;
+      };
+      set_row_values: {
+        Args: { p_block_id: string; p_values: Json };
+        Returns: number;
+      };
+      add_field_option: {
+        Args: { p_field_id: string; p_option: Json; p_row_ids: string[] };
+        Returns: Json;
+      };
+      trash_page_rows: {
+        Args: Record<PropertyKey, never>;
+        Returns: { id: string; title: string | null; page_title: string; deleted_at: string; children: number }[];
+      };
+      stale_page_images: {
+        Args: { p_limit: number };
+        Returns: string[];
       };
       delete_money_category: {
         Args: {

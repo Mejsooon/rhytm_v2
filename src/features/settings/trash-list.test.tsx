@@ -27,7 +27,7 @@ vi.mock("sonner", () => ({ toast: { error: toastError, success: toastSuccess } }
 import { TrashList } from "./trash-list";
 
 const strony = [{ id: "p1", title: "Books", deletedAt: "2026-11-09T10:00:00Z" }];
-const wiersze = [{ id: "w1", title: "Diuna", pageTitle: "Books", deletedAt: "2026-11-18T10:00:00Z" }];
+const wiersze = [{ id: "w1", title: "Diuna", pageTitle: "Books", children: 4, deletedAt: "2026-11-18T10:00:00Z" }];
 const wiersz = (nazwa: string) => within(screen.getByRole("listitem", { name: nazwa }));
 
 describe("TrashList", () => {
@@ -43,7 +43,7 @@ describe("TrashList", () => {
     render(<TrashList pages={strony} rows={wiersze} learn={[]} projects={[]} travel={[]} food={[]} />);
     expect(screen.getAllByRole("listitem").map((li) => li.getAttribute("aria-label"))).toEqual(["Diuna", "Books"]);
     expect(screen.getByText("strona · usunięta 09.11 · zostało 20 dni")).toBeInTheDocument();
-    expect(screen.getByText("wiersz w Books · usunięty 18.11 · zostało 29 dni")).toBeInTheDocument();
+    expect(screen.getByText("wiersz w Books · 4 podwiersze · usunięty 18.11 · zostało 29 dni")).toBeInTheDocument();
   });
 
   it("„Przywróć”: strona wraca na koniec listy, wiersz zwyczajnie", async () => {
@@ -76,13 +76,22 @@ describe("TrashList", () => {
   });
 
   it("przywrócenie modułu, który już jest: toast mówi dlaczego", async () => {
-    const komunikat = "Masz już ten moduł (może być ukryty na ekranie Moduły). Usuń obecny, żeby przywrócić ten z kosza.";
+    const komunikat = "Masz już taką stronę z dawnego katalogu. Usuń ją, żeby przywrócić tę z Kosza.";
     restorePage.mockResolvedValue({ ok: false, message: komunikat });
     const user = userEvent.setup();
     render(<TrashList pages={strony} rows={[]} learn={[]} projects={[]} travel={[]} food={[]} />);
     await user.click(wiersz("Books").getByRole("button", { name: "Przywróć" }));
     expect(await screen.findByRole("listitem", { name: "Books" })).toBeInTheDocument();
     expect(toastError).toHaveBeenCalledWith(komunikat);
+  });
+
+  it("podwiersz z nadrzędnym w Koszu wraca na listę i mówi, co przywrócić najpierw", async () => {
+    restoreRow.mockResolvedValue({ ok: false, message: "Najpierw przywróć wiersz „Remont”." });
+    const user = userEvent.setup();
+    render(<TrashList pages={[]} rows={wiersze} learn={[]} projects={[]} travel={[]} food={[]} />);
+    await user.click(wiersz("Diuna").getByRole("button", { name: "Przywróć" }));
+    expect(await screen.findByRole("listitem", { name: "Diuna" })).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith("Najpierw przywróć wiersz „Remont”.");
   });
 
   it("książka i kurs: opis, przywrócenie z „Cofnij” i usunięcie na zawsze", async () => {

@@ -106,6 +106,13 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
               onChange={(showRenewals) => void zapisz({ showRenewals })}
             />
           </Wiersz>
+          <Wiersz nazwa="Daty ze Stron" opis="Z kolumn z włączonym „Pokaż w Kalendarzu”">
+            <Switch
+              ariaLabel="Daty ze Stron"
+              checked={stan.showPages}
+              onChange={(showPages) => void zapisz({ showPages })}
+            />
+          </Wiersz>
           <Wiersz nazwa="Numery tygodni" opis="W widoku miesiąca i w mini-kalendarzu">
             <Switch
               ariaLabel="Numery tygodni"

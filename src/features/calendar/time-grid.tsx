@@ -8,7 +8,7 @@
 // Pozycje bloków to czas ścienny (startMin), więc nie zależą od stref.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Activity, Check, CreditCard, Flag, X } from "lucide-react";
+import { Activity, Check, CreditCard, Flag, Table2, X } from "lucide-react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { formatMoney } from "@/features/pages/fields";
@@ -24,7 +24,7 @@ import type { TripEvent } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { layoutDay, nowLine } from "./day-layout";
 import type { DragResult } from "./drag";
-import type { CategoryRow, RenewalItem, TermItem } from "./load-calendar";
+import type { CategoryRow, PageDate, RenewalItem, TermItem } from "./load-calendar";
 import type { Occurrence } from "./occurrences";
 import { TripBars } from "./trip-bar";
 import { KOLOR_WYJAZDU, type SkippedItem, type TripBar, type TripBlock } from "./trip-model";
@@ -99,6 +99,8 @@ export function TimeGrid({
   openRenewalKey = null,
   onRenewalClick,
   onTermClick,
+  pageDates = [],
+  onPageDateClick,
   openSportKey = null,
   onSportClick,
   timeZone,
@@ -141,6 +143,9 @@ export function TimeGrid({
   openRenewalKey?: string | null;
   onRenewalClick?: (item: RenewalItem, anchorEl: HTMLElement) => void;
   onTermClick?: (item: TermItem, anchorEl: HTMLElement) => void;
+  // Daty ze Stron: między terminami a odnowieniami; otwarta ma ten sam klucz co odnowienie
+  pageDates?: PageDate[];
+  onPageDateClick?: (item: PageDate, anchorEl: HTMLElement) => void;
   // Klik w trening otwiera jego dymek (rodzic); bez tego wpis jest zwykłym linkiem na /sport
   openSportKey?: string | null;
   onSportClick?: (item: SportItem, e: React.MouseEvent) => void;
@@ -280,7 +285,8 @@ export function TimeGrid({
             })}
           </div>
           <TripBars bars={tripBars} columns={kolumny} openKey={openRenewalKey} onClick={onTripClick} />
-          {/* Wiersz „cały dzień” (.ad): terminy kursów i odnowienia subskrypcji tego dnia */}
+          {/* Wiersz „cały dzień” (.ad): terminy kursów, daty ze Stron i odnowienia subskrypcji tego dnia.
+              Powyżej 5 wpisów przewija się komórka (widać pół szóstego), żeby przyklejony wiersz nie zasłonił siatki */}
           <div className="grid" style={{ gridTemplateColumns: kolumny }}>
             <div className="flex items-center justify-end border-b border-black/[.07] px-2 text-right font-mono text-[10.5px] leading-[1.2] tracking-[.06em] text-muted-foreground uppercase">
               cały
@@ -291,7 +297,7 @@ export function TimeGrid({
               <div
                 key={dzien}
                 data-testid={`caly-dzien-${dzien}`}
-                className="flex min-h-[34px] min-w-0 flex-col gap-[3px] border-b border-l border-b-black/[.07] border-l-[#f0f0f2] p-1"
+                className="flex max-h-[152px] min-h-[34px] min-w-0 flex-col gap-[3px] overflow-y-auto border-b border-l border-b-black/[.07] border-l-[#f0f0f2] p-1 [&>*]:flex-none"
               >
                 {tripDues
                   .filter((e) => e.date === dzien)
@@ -334,6 +340,26 @@ export function TimeGrid({
                       </button>
                     );
                   })}
+                {pageDates.filter((p) => p.date === dzien).map((p) => {
+                  const otwarte = openRenewalKey === p.key;
+                  return (
+                    // Data ze Stron (.chip PGC): niebieska, ikona tabeli 12 px
+                    <button
+                      key={p.key}
+                      type="button"
+                      data-page-key={p.key}
+                      aria-expanded={otwarte}
+                      aria-haspopup="dialog"
+                      title={p.title}
+                      onClick={(e) => onPageDateClick?.(p, e.currentTarget)}
+                      className="box-border flex h-6 w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-[4px] border-0 bg-[#eef2fd] px-2 text-left text-xs font-medium whitespace-nowrap text-[#2643a8] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      style={{ boxShadow: otwarte ? "0 0 0 2px rgba(38,67,168,.3)" : undefined }}
+                    >
+                      <Table2 size={12} aria-hidden="true" className="flex-none" />
+                      <span className="min-w-0 truncate">{p.title}</span>
+                    </button>
+                  );
+                })}
                 {renewals
                   .filter((r) => r.date === dzien)
                   .map((r) => {

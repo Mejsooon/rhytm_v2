@@ -10,6 +10,8 @@ export type CalendarSettings = {
   weekNumbers: boolean;
   showSport: boolean;
   showRenewals: boolean;
+  // Daty z kolumn Stron z włączonym „Pokaż w Kalendarzu”
+  showPages: boolean;
   // Potwierdzanie bloków (działa na ekranie Dziś)
   confirmAsk: boolean;
   eveningSummary: boolean;
@@ -24,6 +26,7 @@ export const DOMYSLNE_USTAWIENIA: CalendarSettings = {
   weekNumbers: true,
   showSport: true,
   showRenewals: true,
+  showPages: true,
   confirmAsk: true,
   eveningSummary: true,
   eveningSummaryMin: 1260,
@@ -40,7 +43,7 @@ export async function loadCalendarSettings(
   const { data } = await supabase
     .from("profiles")
     .select(
-      "calendar_view, calendar_block_min, calendar_week_numbers, calendar_show_sport, calendar_show_renewals, confirm_ask, evening_summary, evening_summary_min, auto_routines",
+      "calendar_view, calendar_block_min, calendar_week_numbers, calendar_show_sport, calendar_show_renewals, calendar_show_pages, confirm_ask, evening_summary, evening_summary_min, auto_routines",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -52,6 +55,7 @@ export async function loadCalendarSettings(
     weekNumbers: data.calendar_week_numbers,
     showSport: data.calendar_show_sport,
     showRenewals: data.calendar_show_renewals,
+    showPages: data.calendar_show_pages,
     confirmAsk: data.confirm_ask,
     eveningSummary: data.evening_summary,
     eveningSummaryMin: data.evening_summary_min,

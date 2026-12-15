@@ -24,13 +24,12 @@ import {
   zasiejTrening,
 } from "./helpers/sport";
 import {
-  utworzTabele,
-  utworzWebsites,
+  oknoNowejStrony,
   idSubskrypcji,
   utworzSubscriptions,
   zalozKontoStron,
-  zasiejStroneSubskrypcji,
   zasiejWiersze,
+  zasiejZSzablonu,
 } from "./helpers/strony";
 import {
   adminClient,
@@ -692,80 +691,45 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "hasla-reset", projekt);
   });
 
-  test("zrzuty modułów (makiety NWSidebar, S2Table, S2ColumnMenu, S2FilterPopover, S2TableMenu, S2PageMenu, S2SidebarCollapsed)", async ({
-    page,
-  }, info) => {
+  test("zrzuty Stron (makiety CMPage, CMPageNew, CMPageColumnEdit, CMPageFilter, CMPageRow, CMPageBoard)", async ({ page }, info) => {
     const projekt = info.project.name;
     const userId = await zalozKontoStron(page, projekt);
 
-    // Katalog modułów: „+” przy „Moduły” (NWSidebar)
-    await page
-      .getByRole("navigation", { name: "Główna nawigacja", exact: true })
-      .getByRole("button", { name: "Dodaj moduł" })
-      .click();
-    await expect(page.getByRole("menu", { name: "Dostępne moduły" })).toBeVisible();
-    await zrzut(page, "moduly-dodaj", projekt);
+    await expect(await oknoNowejStrony(page)).toBeVisible();
+    await zrzut(page, "strony-nowa", projekt);
     await page.keyboard.press("Escape");
 
-    // Tabela (S2Table, ColumnMenu, FilterPopover)
-    await utworzTabele(page, userId);
+    await zasiejZSzablonu(page, userId, "plugins", "Pluginy Claude Code", [
+      { Nazwa: "Superpowers", Repozytorium: "github.com/obra/superpowers", Status: "Używam", "Do czego": "Workflow", Dodano: "2026-11-02", Ocena: 5 },
+      { Nazwa: "Security Review", Repozytorium: "github.com/anthropics/claude-code", Status: "Do sprawdzenia", "Do czego": "Bezpieczeństwo", Dodano: "2026-11-12" },
+      { Nazwa: "Task Master", Status: "Porzucone", "Do czego": "Workflow", Dodano: "2026-10-01", Ocena: 2 },
+    ]);
     await zrzut(page, "strony-tabela", projekt);
-    await page
-      .getByRole("columnheader")
-      .getByRole("button", { name: "Status", exact: true })
-      .click();
-    await expect(
-      page.getByRole("dialog", { name: "Kolumna Status" }),
-    ).toBeVisible();
-    await zrzut(page, "strony-menu-kolumny", projekt);
+    await page.getByRole("button", { name: "Edytuj kolumnę: Status", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Kolumna „Status”" })).toBeVisible();
+    await zrzut(page, "strony-kolumna", projekt);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Filtruj", exact: true }).click();
-    await expect(page.getByRole("dialog", { name: "Filtr" })).toBeVisible();
+    await page.getByRole("button", { name: "Filtruj" }).click();
+    await expect(page.getByRole("dialog", { name: "Filtry" })).toBeVisible();
     await zrzut(page, "strony-filtr", projekt);
     await page.keyboard.press("Escape");
-    // Menu „⋯” tabeli (S2TableMenu)
-    await page.getByRole("button", { name: "Menu tabeli" }).click();
-    await expect(
-      page.getByRole("dialog", { name: "Ustawienia tabeli" }),
-    ).toBeVisible();
-    await zrzut(page, "strony-menu-tabeli", projekt);
-    await page.keyboard.press("Escape");
-    // Menu strony „⋯” w pasku bocznym (S2PageMenu)
-    await page
-      .getByRole("button", { name: "Menu strony Książki", exact: true })
-      .click();
-    await expect(
-      page.getByRole("menu", { name: "Strona Książki" }),
-    ).toBeVisible();
+    // Menu strony „⋯” w pasku bocznym
+    await page.getByRole("button", { name: "Menu strony Pluginy Claude Code", exact: true }).click();
+    await expect(page.getByRole("menu", { name: "Strona Pluginy Claude Code" })).toBeVisible();
     await zrzut(page, "strony-menu-strony", projekt);
     await page.keyboard.press("Escape");
-    // Schowany pasek boczny (S2SidebarCollapsed); potem z powrotem, żeby dalsze zrzuty miały pasek
+    // Schowany pasek boczny; potem z powrotem, żeby dalsze zrzuty miały pasek
     await page.keyboard.press("Control+\\");
-    await expect(
-      page.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" }),
-    ).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeVisible();
     await zrzut(page, "strony-schowany-pasek", projekt);
     await page.keyboard.press("Control+\\");
-    await expect(
-      page.getByRole("navigation", { name: "Główna nawigacja", exact: true }),
-    ).toBeVisible();
-
-    // Okienko opcji komórki Status (S2Table, tsel) w nowym wierszu
-    // „Nowy wiersz” zakłada wiersz na serwerze: wiersz pojawia się dopiero po odpowiedzi
-    await page.getByRole("button", { name: "Nowy wiersz", exact: true }).last().click();
-    await expect(page.locator("tbody tr:has(input)")).toHaveCount(1);
-    await page
-      .locator("tbody tr")
-      .getByRole("button", { name: /^Status: / })
-      .click();
-    await expect(
-      page.getByRole("textbox", { name: "Szukaj lub dodaj opcję" }),
-    ).toBeVisible();
-    await zrzut(page, "strony-okienko-opcji", projekt);
+    await page.getByRole("button", { name: "Otwórz: Superpowers" }).click();
+    await expect(page.getByRole("dialog", { name: "Wiersz: Superpowers" })).toBeVisible();
+    await zrzut(page, "strony-wiersz", projekt);
     await page.keyboard.press("Escape");
-    await expect(
-      page.getByRole("textbox", { name: "Szukaj lub dodaj opcję" }),
-    ).toHaveCount(0);
+    await page.getByRole("button", { name: "Tablica", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Porzucone" })).toBeVisible();
+    await zrzut(page, "strony-tablica", projekt);
 
     // Strona Kosza (S2Trash)
     await page.goto("/ustawienia/kosz");
@@ -820,25 +784,7 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "projekt-lista", projekt);
   });
 
-  // Strona z szablonu z danymi: Strony WWW
-  test("zrzuty /strony Strony WWW z wierszami", async ({
-    page,
-  }, info) => {
-    const projekt = info.project.name;
-    const userId = await zalozKontoStron(page, projekt);
-
-    await utworzWebsites(page);
-    const idStron = page.url().split("/").at(-1)!;
-    await zasiejWiersze(userId, idStron, [
-      { Nazwa: "rhytm", URL: "https://rhytm.app", Klient: "ja", Status: "Na żywo", Hosting: "Vercel" },
-      { Nazwa: "Fanaberia", URL: "https://fanaberia.pl", Klient: "Fanaberia", Status: "W budowie", Hosting: "Framer" },
-    ]);
-    await page.reload();
-    await expect(page.locator("tbody tr:has(input)")).toHaveCount(2);
-    await zrzut(page, "strony-websites", projekt);
-  });
-
-  // Pieniądze: miesiąc i subskrypcje (tabela, karty), a okno „Nowe pole” na zwykłej stronie z szablonu
+  // Pieniądze: miesiąc i subskrypcje (tabela, karty)
   test("zrzuty /pieniadze i /pieniadze/subskrypcje", async ({ page }, info) => {
     const projekt = info.project.name;
     const userId = await zalozKontoStron(page, projekt);
@@ -863,12 +809,5 @@ test.describe("ekrany z sesją", () => {
     await page.getByRole("radio", { name: "Karty" }).click();
     await expect(page.getByRole("article")).toHaveCount(4);
     await zrzut(page, "pieniadze-subskrypcje-karty", projekt);
-
-    await page.goto(`/strony/${await zasiejStroneSubskrypcji(userId)}`);
-    await page.getByRole("button", { name: "Dodaj kolumnę" }).click();
-    const okno = page.getByRole("dialog", { name: "Nowe pole" });
-    await okno.getByRole("button", { name: /Kwota cykliczna/ }).click();
-    await expect(okno.getByText("inteligentne", { exact: true })).toBeVisible();
-    await zrzut(page, "strony-nowe-pole-kwota", projekt);
   });
 });

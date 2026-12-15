@@ -5,7 +5,7 @@ import { safeTimezone } from "@/lib/time/timezones";
 import type { FieldConfig, FieldType, PageField } from "./fields";
 import type { PageSummary } from "./load-pages";
 import { idSchema } from "./schemas";
-import type { PageRow } from "./table-model";
+import type { PageRow, RowBlock } from "./table-model";
 import { MOVED_PAGES } from "./catalog";
 import { TEMPLATE_KEYS, type TemplateKey } from "./templates";
 
@@ -21,7 +21,7 @@ export type LoadedBlock = {
 };
 
 export type LoadedPage = {
-  page: PageSummary & { createdAt: string; isSystem: boolean };
+  page: PageSummary & { createdAt: string; isSystem: boolean; color: string; description: string };
   blocks: LoadedBlock[];
   today: IsoDate;
   // Strefa z profilu (po safeTimezone), z której wyliczono `today`
@@ -51,7 +51,7 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
   const [stronaRes, profilRes, blokiRes] = await Promise.all([
     supabase
       .from("pages")
-      .select("id, title, icon, favorite, hidden, template_key, position, created_at, is_system")
+      .select("id, title, icon, favorite, template_key, position, created_at, is_system, color, description")
       .eq("id", id)
       .eq("user_id", user.id)
       .is("deleted_at", null)
@@ -100,7 +100,7 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
     for (let od = 0; ; od += ROZMIAR_STRONY) {
       const { data: wiersze, error: bladWierszy } = await supabase
         .from("page_rows")
-        .select("id, block_id, values, position, deleted_at, updated_at")
+        .select("id, block_id, values, position, deleted_at, updated_at, parent_id, body, body_version")
         .in("block_id", idBlokow)
         .is("deleted_at", null)
         .order("position", { ascending: true })
@@ -115,6 +115,9 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
           position: w.position,
           deletedAt: w.deleted_at,
           updatedAt: w.updated_at,
+          parentId: w.parent_id,
+          body: (w.body ?? []) as RowBlock[],
+          bodyVersion: w.body_version,
         });
         wierszeWgBloku.set(w.block_id, lista);
       }
@@ -138,16 +141,17 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
       title: strona.title,
       icon: strona.icon,
       favorite: strona.favorite,
-      hidden: strona.hidden,
       templateKey: (TEMPLATE_KEYS as readonly string[]).includes(strona.template_key ?? "")
         ? (strona.template_key as TemplateKey)
         : null,
       position: strona.position,
       rowCount: blocks
         .filter((b) => b.type === "table")
-        .reduce((n, b) => n + b.rows.length, 0),
+        .reduce((n, b) => n + b.rows.filter((r) => r.parentId === null).length, 0),
       createdAt: strona.created_at ?? "",
       isSystem: strona.is_system === true,
+      color: strona.color,
+      description: strona.description,
     },
     blocks,
     today: todayIso(timezone),

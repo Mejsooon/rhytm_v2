@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { csvToValues, parseCsv, suggestMapping, toCsv, type CsvMapping } from "./csv";
 import type { PageField } from "./fields";
-import type { PageRow } from "./table-model";
+import type { TableRow } from "./table-model";
 
 const pole = (id: string, name: string, type: PageField["type"], config: PageField["config"] = {}): PageField => ({
   id,
@@ -11,7 +11,7 @@ const pole = (id: string, name: string, type: PageField["type"], config: PageFie
   position: 0,
   isTitle: false,
 });
-const wiersz = (id: string, values: Record<string, unknown>): PageRow => ({
+const wiersz = (id: string, values: Record<string, unknown>): TableRow => ({
   id,
   values,
   position: 0,

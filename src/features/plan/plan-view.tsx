@@ -20,7 +20,7 @@ const CECHY_FREE = [
   "Kalendarz bloków z zadaniami",
   "Sport, nawyki i sen ze statystykami",
   "Sejf na hasła",
-  "Do 5 stron, 10 nawyków, 3 szablonów treningów",
+  "Do 3 stron, 10 nawyków, 3 szablonów treningów",
 ];
 
 const CECHY_PRO = [

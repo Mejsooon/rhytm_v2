@@ -2,8 +2,8 @@
 
 // Siatka miesiąca (web) wg CMCalendar.dc.html (view="month"): karta 6 × 7, w komórce numer dnia (dziś
 // w czarnym kółku, link do widoku dnia), odnowienia na górze, do 3 wpisów z godziną (2, gdy dzień ma
-// odnowienie albo termin kursu), reszta jako „+N więcej” do widoku dnia.
-import { CreditCard, Flag, Plus } from "lucide-react";
+// odnowienie, termin kursu albo datę ze Stron), reszta jako „+N więcej” do widoku dnia.
+import { CreditCard, Flag, Plus, Table2 } from "lucide-react";
 import Link from "next/link";
 import { Fragment } from "react";
 
@@ -19,7 +19,7 @@ import {
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
 import { rangeText, type TripEvent } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
-import type { CategoryRow, RenewalItem, TermItem } from "./load-calendar";
+import type { CategoryRow, PageDate, RenewalItem, TermItem } from "./load-calendar";
 import { monthSummary } from "./month-summary";
 import { DNI_PELNE, MIESIACE_DOP } from "./pl";
 import type { Occurrence } from "./occurrences";
@@ -60,6 +60,8 @@ export function MonthGrid({
   openRenewalKey = null,
   onRenewalClick,
   onTermClick,
+  pageDates = [],
+  onPageDateClick,
   openSportKey = null,
   onSportClick,
   weekNumbers = false,
@@ -99,6 +101,9 @@ export function MonthGrid({
   openRenewalKey?: string | null;
   onRenewalClick?: (item: RenewalItem, anchorEl: HTMLElement) => void;
   onTermClick?: (item: TermItem, anchorEl: HTMLElement) => void;
+  // Daty ze Stron: między terminami a odnowieniami; otwarta ma ten sam klucz co odnowienie
+  pageDates?: PageDate[];
+  onPageDateClick?: (item: PageDate, anchorEl: HTMLElement) => void;
   // Klik w trening otwiera jego dymek (rodzic); bez tego wpis jest zwykłym linkiem na /sport
   openSportKey?: string | null;
   onSportClick?: (item: SportItem, e: React.MouseEvent) => void;
@@ -176,7 +181,10 @@ export function MonthGrid({
             const terminyDnia = terms.filter((t) => t.date === dzien);
             // Wyjazd i „Zapłać” stoją na górze dnia i liczą się do limitu jak odnowienia
             const wyjazdyDnia = [...tripBars.filter((e) => e.date <= dzien && e.endDate >= dzien), ...tripDues.filter((e) => e.date === dzien)];
-            const ile = odnowieniaDnia.length || terminyDnia.length || wyjazdyDnia.length ? 2 : 3;
+            // Najwyżej 2 daty ze Stron (tabela może mieć ich dużo w jednym dniu)
+            const datyDnia = pageDates.filter((p) => p.date === dzien);
+            const ile = odnowieniaDnia.length || terminyDnia.length || datyDnia.length || wyjazdyDnia.length ? 2 : 3;
+            const wiecej = Math.max(0, wpisy.length - ile) + Math.max(0, datyDnia.length - 2);
             const kiedy = `${String(d).padStart(2, "0")}.${String(m).padStart(2, "0")}`;
             const dataSlownie = `${d} ${MIESIACE_DOP[m - 1]}`;
             const podsumowanie = monthSummary(
@@ -281,6 +289,26 @@ export function MonthGrid({
                     >
                       <Flag size={12} aria-hidden="true" className="flex-none" />
                       <span className={`min-w-0 truncate ${t.done ? "line-through" : ""}`}>{t.name}</span>
+                    </button>
+                  );
+                })}
+                {datyDnia.slice(0, 2).map((p) => {
+                  const otwarte = openRenewalKey === p.key;
+                  return (
+                    // Data ze Stron (.chip PGC): niebieska, ikona tabeli 12 px
+                    <button
+                      key={p.key}
+                      type="button"
+                      data-page-key={p.key}
+                      aria-expanded={otwarte}
+                      aria-haspopup="dialog"
+                      title={p.title}
+                      onClick={(e) => onPageDateClick?.(p, e.currentTarget)}
+                      className="box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 overflow-hidden rounded-[4px] border-0 bg-[#eef2fd] px-2 text-left text-xs font-medium whitespace-nowrap text-[#2643a8] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      style={{ boxShadow: otwarte ? "0 0 0 2px rgba(38,67,168,.3)" : undefined }}
+                    >
+                      <Table2 size={12} aria-hidden="true" className="flex-none" />
+                      <span className="min-w-0 truncate">{p.title}</span>
                     </button>
                   );
                 })}
@@ -411,13 +439,13 @@ export function MonthGrid({
                     </button>
                   );
                 })}
-                {wpisy.length > ile && (
+                {wiecej > 0 && (
                   <Link
                     href={`/kalendarz?widok=dzien&data=${dzien}`}
                     onClick={onMoreClick}
                     className="self-start rounded-[6px] px-1.5 text-xs font-medium text-[#52525b] no-underline outline-none hover:bg-[#f4f4f5] hover:text-[#18181b] focus-visible:shadow-focus"
                   >
-                    {`+${wpisy.length - ile} więcej`}
+                    {`+${wiecej} więcej`}
                   </Link>
                 )}
               </div>

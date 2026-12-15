@@ -20,11 +20,9 @@ export type PageSummary = {
   title: string;
   icon: string;
   favorite: boolean;
-  // Moduł ukryty przełącznikiem — loadPages też go zwraca
-  hidden: boolean;
   templateKey: TemplateKey | null;
   position: number;
-  // Niewykasowane wiersze w niewykasowanych tabelach strony (0 bez tabel)
+  // Wiersze główne (bez podwierszy) w niewykasowanych tabelach strony (0 bez tabel)
   rowCount: number;
 };
 
@@ -59,6 +57,7 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
             p_icon: szablon.icon,
             p_template_key: klucz,
             p_blocks: buildTemplateBlocks(klucz, () => crypto.randomUUID()) as unknown as Json,
+            p_color: szablon.color ?? null,
           });
     // 23505: moduł tego rodzaju już jest (jeden żywy na konto), więc cel onboardingu osiągnięty
     if (bladTworzenia && bladTworzenia.code !== "23505") {
@@ -84,13 +83,14 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
   // Jedno zapytanie: strony z licznikiem wierszy (filtry na osadzonych zasobach tną usunięte bloki i wiersze)
   const { data, error } = await supabase
     .from("pages")
-    .select("id, title, icon, favorite, hidden, template_key, position, page_blocks(page_rows(count))")
+    .select("id, title, icon, favorite, template_key, position, page_blocks(page_rows(count))")
     .eq("user_id", user.id)
     .is("deleted_at", null)
     // Strona systemowa (moduł Hasła) nie należy do listy stron
     .eq("is_system", false)
     .is("page_blocks.deleted_at", null)
     .is("page_blocks.page_rows.deleted_at", null)
+    .is("page_blocks.page_rows.parent_id", null)
     .order("position", { ascending: true });
   if (error || !data) return [];
 
@@ -100,7 +100,6 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
     title: s.title,
     icon: s.icon,
     favorite: s.favorite,
-    hidden: s.hidden,
     templateKey: (TEMPLATE_KEYS as readonly string[]).includes(s.template_key ?? "")
       ? (s.template_key as TemplateKey)
       : null,

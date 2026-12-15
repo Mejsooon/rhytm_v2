@@ -1,10 +1,11 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-14 (Podróże scalone, PR 85).
+Ostatnia aktualizacja: 2026-12-15 (Strony scalone, PR 95).
 
 ## Następny krok (start w nowym czacie)
 
-**Teraz: czekamy na sprawdzenie Podróży przez Mejsona i jego sygnał, która sekcja następna.** Z makietami gotowe do budowy: Strony (`CMPage…`), Ustawienia i Kosz, Logowanie i Onboarding.
+**Teraz: Strony są scalone (PR 95) i na produkcji; czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-15-strony-design.md`, dziennik i „Do decyzji” w `dziennik/2026-12-15.md`).
+- Następne, osobnymi pull requestami (decyzja Mejsona): zmiany kanwy z 15.12 w gotowych sekcjach, lista w `odlozone.md`. Potem sekcje: Ustawienia i Kosz, Logowanie i Onboarding.
 - Do Ustawień odłożone: powiadomienia Podróży (wylot, check-in, płatność), limit 3 podróży w planie Free, powiadomienie o posiłku, limit 8 przepisów w planie Free, przebudowa karty „Cele”. Do Onboardingu: krok z kcal. Osobno: produkty markowe.
 - Zacząć od świeżej kopii roboczej z `origin/main`. Kolejność pracy i wskazówki dla wszystkich sekcji są w punkcie „Pieniądze” niżej.
 - `cacheComponents` trzyma opuszczony ekran w `<Activity>`: stan zostaje po wyjściu, więc to, co ma zniknąć, czyścić w sprzątaniu `useLayoutEffect`.
@@ -57,7 +58,7 @@ Aplikacja Mejsona do organizacji życia. Moduły:
 - **Projekty:** kamienie, zadania i bloki w Kalendarzu.
 - **Odżywianie:** kcal i makro dnia, plan tygodnia, przepisy, produkty, zakupy.
 - **Podróże:** wyjazdy z mapą, planem dni, rezerwacjami, budżetem i pakowaniem.
-- **Moduły z katalogu (Strony WWW):** tabele z szablonów.
+- **Strony:** własne tabele użytkownika z szablonu, puste, z CSV albo z linków (od sekcji Strony; wcześniej katalog modułów).
 - **Hasła:** sejf zero-knowledge.
 - **Onboarding i ustawienia.**
 

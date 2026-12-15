@@ -4,6 +4,7 @@ import { buildTodayBlocks } from "@/features/today/status-model";
 import { expandOccurrences, type BlockRow } from "./occurrences";
 import {
   loadCalendar,
+  loadPageDates,
   loadRenewals,
   loadTerms,
   minutesNow,
@@ -929,6 +930,60 @@ describe("loadTerms", () => {
       { from: "2026-11-16", to: "2026-11-22" },
     );
     expect(wynik).toEqual([]);
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+});
+
+describe("loadPageDates", () => {
+  const strona = { deleted_at: null, pages: { id: "p1", title: "Zakupy" } };
+  const pole = (id: string, over: Record<string, unknown> = {}) => ({
+    id, block_id: "b1", name: id, type: "date", config: { show_in_calendar: true }, is_title: false, page_blocks: strona, ...over,
+  });
+  const TYTUL = pole("nazwa", { type: "text", is_title: true, config: { empty_label: "Bez nazwy" } });
+  const tydzien = { from: "2026-11-16", to: "2026-11-22" };
+
+  it("tylko kolumny z włączonym „Pokaż w Kalendarzu” i daty z zakresu, rosnąco", async () => {
+    const wiersze = fakeTable({
+      data: [
+        { id: "r1", block_id: "b1", values: { nazwa: "Krzesło", termin: "2026-11-20", start: "2026-11-16", bez: "2026-11-18", off: "2026-11-18" } },
+        // Druga kolumna poza zakresem, pusta nazwa
+        { id: "r2", block_id: "b1", values: { termin: "2026-11-17", start: "2026-12-24" } },
+        // Niepoprawna wartość
+        { id: "r3", block_id: "b1", values: { nazwa: "Zła", termin: "2026-11-99" } },
+      ],
+    });
+    const pola = fakeTable({ data: [TYTUL, pole("termin"), pole("start"), pole("bez", { config: {} }), pole("off", { config: { show_in_calendar: false } })] });
+    const wynik = await loadPageDates(klient({ page_fields: pola, page_rows: wiersze }), "u1", tydzien);
+    expect(wynik.map((d) => [d.date, d.title, d.fieldName])).toEqual([
+      ["2026-11-16", "Krzesło", "start"],
+      ["2026-11-17", "Bez nazwy", "termin"],
+      ["2026-11-20", "Krzesło", "termin"],
+    ]);
+    expect(wynik[2]).toEqual({
+      key: "page:termin:r1", rowId: "r1", pageId: "p1", pageTitle: "Zakupy", fieldId: "termin", fieldName: "termin", title: "Krzesło", date: "2026-11-20",
+    });
+    // Kosz, strony systemowe i przeniesione do modułów odcina zapytanie, zakres dat też
+    expect(pola.is).toHaveBeenCalledWith("page_blocks.deleted_at", null);
+    expect(pola.is).toHaveBeenCalledWith("page_blocks.pages.deleted_at", null);
+    expect(pola.eq).toHaveBeenCalledWith("page_blocks.pages.is_system", false);
+    expect(pola.or).toHaveBeenCalledWith(expect.stringContaining("not.in.(books,projects)"), { referencedTable: "page_blocks.pages" });
+    expect(wiersze.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(wiersze.or).toHaveBeenCalledWith(
+      "and(values->>termin.gte.2026-11-16,values->>termin.lte.2026-11-22),and(values->>start.gte.2026-11-16,values->>start.lte.2026-11-22)",
+    );
+  });
+
+  it("bez kolumn z przełącznikiem nie czyta wierszy", async () => {
+    const wiersze = fakeTable({ data: [] });
+    expect(await loadPageDates(klient({ page_fields: fakeTable({ data: [TYTUL, pole("bez", { config: {} })] }), page_rows: wiersze }), "u1", tydzien)).toEqual([]);
+    expect(wiersze.select).not.toHaveBeenCalled();
+  });
+
+  it.each(["page_fields", "page_rows"])("błąd odczytu %s daje pustą listę i log, nie wyjątek", async (tabela) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const tabele = { page_fields: fakeTable({ data: [TYTUL, pole("termin")] }), [tabela]: fakeTable({ data: null, error: { message: "boom" } }) };
+    expect(await loadPageDates(klient(tabele), "u1", tydzien)).toEqual([]);
     expect(log).toHaveBeenCalled();
     log.mockRestore();
   });

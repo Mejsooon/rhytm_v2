@@ -506,16 +506,16 @@ select results_eq(
   'update i delete B nie ruszają danych A'
 );
 
--- C (Free): strona Książek nie zajmuje miejsca w limicie 5 stron
+-- C (Free): strona Książek nie zajmuje miejsca w limicie 3 stron
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
 insert into public.pages (id, title, icon, position, template_key) values ('00000000-0000-0000-0000-00000000c001', 'Książki', '', 0, 'books');
 select lives_ok(
-  $$insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, 'subscriptions' from generate_series(1, 5) as n$$,
-  'obok Książek mieści się 5 stron'
+  $$insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, 'subscriptions' from generate_series(1, 3) as n$$,
+  'obok Książek mieszczą się 3 strony'
 );
 select throws_ok(
   $$insert into public.pages (title, icon, position, template_key) values ('s6', '', 6, 'subscriptions')$$,
-  'P0001', 'limit_free:pages', 'szósta zwykła strona odrzucona'
+  'P0001', 'limit_free:pages', 'czwarta zwykła strona odrzucona'
 );
 update public.pages set deleted_at = now() where id = '00000000-0000-0000-0000-00000000c001';
 select lives_ok($$update public.pages set deleted_at = null where id = '00000000-0000-0000-0000-00000000c001'$$, 'Książki wracają z Kosza przy pełnym limicie');

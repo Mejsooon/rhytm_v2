@@ -365,13 +365,17 @@ describe("searchAll", () => {
       groups: [
         {
           title: "Moduły",
+          items: [{ title: "Hasła", meta: "moduł", href: "/hasla" }],
+        },
+        {
+          title: "Strony",
           items: [
             { title: "Books", meta: "11 wierszy", href: `/strony/${STRONA}` },
             { title: "Pusta", meta: "0 wierszy", href: "/strony/p2" },
-            { title: "Hasła", meta: "moduł", href: "/hasla" },
           ],
         },
-        { title: "Wiersze stron", items: [{ title: "Dune", meta: "w Books", href: `/strony/${STRONA}` }] },
+        // Wiersz otwiera swój panel
+        { title: "Wiersze stron", items: [{ title: "Dune", meta: "w Books", href: `/strony/${STRONA}?wiersz=r1` }] },
         {
           title: "Kalendarz",
           items: [
@@ -392,13 +396,7 @@ describe("searchAll", () => {
     });
   });
 
-  it("ukryte moduły nie trafiają do wyników (filtr w zapytaniu)", async () => {
-    await searchAll("ksi");
-    expect(tables.pages.select).toHaveBeenCalledWith(expect.stringContaining("hidden"));
-    expect(tables.pages.eq).toHaveBeenCalledWith("hidden", false);
-  });
-
-  it("wynik grupy Moduły nie przekracza 5 pozycji", async () => {
+  it("wynik grupy Strony nie przekracza 5 pozycji", async () => {
     const strony = Array.from({ length: 5 }, (_, i) => ({
       id: `p${i}`,
       title: `Strona ${i}`,

@@ -36,6 +36,7 @@ import {
   minutesNow,
   type BlockProject,
   type CalendarData,
+  type PageDate,
   type RenewalsData,
   type TermItem,
 } from "./load-calendar";
@@ -56,6 +57,7 @@ import {
 } from "@/features/today/status-model";
 import { expandOccurrences, type Occurrence } from "./occurrences";
 import { repeatsText } from "./recurrence-text";
+import { PageDatePopover } from "./page-date-popover";
 import { RenewalPopover } from "./renewal-popover";
 import { TermPopover } from "./term-popover";
 import { TrainingPopover } from "./training-popover";
@@ -107,6 +109,7 @@ export function CalendarView({
   newBlock = null,
   renewals: odnowieniaSerwera = BEZ_ODNOWIEN,
   terms: terminy = [],
+  pageDates: datyStron = [],
   settings = DOMYSLNE_USTAWIENIA,
   agenda = false,
 }: {
@@ -122,6 +125,8 @@ export function CalendarView({
   renewals?: RenewalsData;
   // Terminy kursów z loadTerms: zawsze widoczne, niezależnie od warstwy „Odnowienia”
   terms?: TermItem[];
+  // Daty ze Stron z loadPageDates (warstwa „Strony”)
+  pageDates?: PageDate[];
   // Ustawienia i warstwy z profilu
   settings?: CalendarSettings;
   // ?widok=agenda (zakładka „Agenda”); `view` daje wtedy zakres danych i krok strzałek
@@ -135,9 +140,9 @@ export function CalendarView({
     setWarstwyDla(settings);
     setWarstwy(settings);
   }
-  // `wartosc` podaje „Cofnij” po „Ukryj odnowienia” (domknięcie toastu widzi stare warstwy)
+  // `wartosc` podaje „Cofnij” po „Ukryj odnowienia” i „Ukryj daty ze Stron” (domknięcie toastu widzi stare warstwy)
   async function przelaczWarstwe(
-    pole: "showSport" | "showRenewals",
+    pole: "showSport" | "showRenewals" | "showPages",
     wartosc = !warstwy[pole],
   ) {
     setWarstwy((w) => ({ ...w, [pole]: wartosc }));
@@ -149,6 +154,13 @@ export function CalendarView({
       setWarstwy((w) => ({ ...w, [pole]: !wartosc }));
       toast.error("Nie udało się zapisać. Spróbuj ponownie.");
     }
+  }
+  // „Ukryj…” w dymku: wpis, na który wróciłby fokus, znika razem z warstwą, więc fokus bierze jej przełącznik w nagłówku
+  function ukryjWarstwe(pole: "showRenewals" | "showPages", nazwa: string) {
+    setOdnowienie(null);
+    void przelaczWarstwe(pole, false);
+    toast(`Ukryto warstwę „${nazwa}”`, { action: { label: "Cofnij", onClick: () => void przelaczWarstwe(pole, true) } });
+    window.setTimeout(() => document.querySelector<HTMLElement>(`[role="switch"][aria-label="${nazwa}"]`)?.focus());
   }
   // Odnowienia siedzą w danych magazynu, żeby przełączanie źródła było optymistyczne jak kategorie
   const wejscie = useMemo(
@@ -189,7 +201,7 @@ export function CalendarView({
 
   // Wybrany blok: klucz wystąpienia i element, przy którym otwiera się dymek
   const [wybrany, setWybrany] = useState<string | null>(null);
-  // Otwarte odnowienie, termin kursu albo wpis wyjazdu (klucze się nie krzyżują): klucz i kliknięty wpis (kotwica dymku)
+  // Otwarte odnowienie, termin kursu, data ze Stron albo wpis wyjazdu (klucze się nie krzyżują): klucz i kliknięty wpis (kotwica dymku)
   const [odnowienie, setOdnowienie] = useState<{
     key: string;
     anchor: HTMLElement;
@@ -320,7 +332,9 @@ export function CalendarView({
   const otwartyTermin = odnowienie
     ? terminy.find((t) => t.key === odnowienie.key)
     : undefined;
-  if (odnowienie && !otwarteOdnowienie && !otwartyTermin && !wyjazdDymku) setOdnowienie(null);
+  const daty = warstwy.showPages ? datyStron : [];
+  const otwartaData = odnowienie && daty.find((p) => p.key === odnowienie.key);
+  if (odnowienie && !otwarteOdnowienie && !otwartyTermin && !otwartaData && !wyjazdDymku) setOdnowienie(null);
 
   // Klik w odnowienie: zamyka dymek bloku i „Nowy wpis”; ponowny klik w ten sam wpis zamyka dymek
   function kliknieteOdnowienie(item: { key: string }, anchor: HTMLElement) {
@@ -776,6 +790,8 @@ export function CalendarView({
       openRenewalKey={odnowienie?.key ?? null}
       onRenewalClick={kliknieteOdnowienie}
       onTermClick={kliknieteOdnowienie}
+      pageDates={daty}
+      onPageDateClick={kliknieteOdnowienie}
       openSportKey={wybranyTrening?.key ?? null}
       onSportClick={kliknietyTrening}
       activeSlot={okno?.typ === "wpis" ? okno : null}
@@ -955,8 +971,10 @@ export function CalendarView({
           agenda={agenda}
           showSport={warstwy.showSport}
           showRenewals={warstwy.showRenewals}
+          showPages={warstwy.showPages}
           onToggleSport={() => void przelaczWarstwe("showSport")}
           onToggleRenewals={() => void przelaczWarstwe("showRenewals")}
+          onTogglePages={() => void przelaczWarstwe("showPages")}
           onNewBlock={nowyBlokDzis}
         />
         {/* Web (.page): siatka wypełnia resztę okna, pod nią podpowiedź z makiety */}
@@ -986,6 +1004,8 @@ export function CalendarView({
             }}
             onRenewalClick={kliknieteOdnowienie}
             onTermClick={kliknieteOdnowienie}
+            pageDates={daty}
+            onPageDateClick={kliknieteOdnowienie}
             tripBars={paskiWyjazdow}
             tripBlocks={bezDrugiejCzesci(blokiWyjazdow, zakres.from)}
             tripDues={zaplac}
@@ -1032,6 +1052,8 @@ export function CalendarView({
                 openRenewalKey={odnowienie?.key ?? null}
                 onRenewalClick={kliknieteOdnowienie}
                 onTermClick={kliknieteOdnowienie}
+                pageDates={daty}
+                onPageDateClick={kliknieteOdnowienie}
                 tripBars={paskiWyjazdow}
                 tripBlocks={bezDrugiejCzesci(blokiWyjazdow, zakres.from)}
                 tripDues={zaplac}
@@ -1171,16 +1193,7 @@ export function CalendarView({
             view === "miesiac" ? wyrownanie(otwarteOdnowienie.date) : "center"
           }
           onClose={() => setOdnowienie(null)}
-          onHide={() => {
-            setOdnowienie(null);
-            void przelaczWarstwe("showRenewals", false);
-            toast("Ukryto warstwę „Odnowienia”", {
-              action: {
-                label: "Cofnij",
-                onClick: () => void przelaczWarstwe("showRenewals", true),
-              },
-            });
-          }}
+          onHide={() => ukryjWarstwe("showRenewals", "Odnowienia")}
         />
       )}
       {odnowienie && otwartyTermin && (
@@ -1194,6 +1207,18 @@ export function CalendarView({
           align={view === "miesiac" ? wyrownanie(otwartyTermin.date) : "center"}
           // Zamknięcie spóźnione (klik w inny termin już otworzył następny dymek) nie zamyka nowego
           onClose={() => setOdnowienie((w) => (w?.key === otwartyTermin.key ? null : w))}
+        />
+      )}
+      {odnowienie && otwartaData && (
+        <PageDatePopover
+          key={otwartaData.key}
+          item={otwartaData}
+          anchor={odnowienie.anchor}
+          today={today}
+          side={view === "miesiac" ? "right" : "bottom"}
+          align={view === "miesiac" ? wyrownanie(otwartaData.date) : "center"}
+          onClose={() => setOdnowienie((w) => (w?.key === otwartaData.key ? null : w))}
+          onHide={() => ukryjWarstwe("showPages", "Strony")}
         />
       )}
       {odnowienie && wyjazdy && wyjazdDymku && (otwartyWpis || otwartyPominiety) && (

@@ -1,7 +1,6 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
-import type { PageField } from "../../src/features/pages/fields";
-import { buildTemplateBlocks, templateDefaults } from "../../src/features/pages/templates";
+import { buildTemplateBlocks, type TemplateKey } from "../../src/features/pages/templates";
 import {
   adminClient,
   createConfirmedUser,
@@ -30,28 +29,55 @@ export async function zalozKontoStron(
   return userId;
 }
 
-// Moduł Strony WWW dodany z katalogu jak przez użytkownika i otwarty: „+” przy „Moduły” w pasku bocznym
-export async function utworzWebsites(page: Page): Promise<void> {
-  const nazwa = "Strony WWW";
-  await page.goto("/dzis");
-  const pasek = page.getByRole("navigation", { name: "Główna nawigacja", exact: true });
-  await pasek.getByRole("button", { name: "Dodaj moduł" }).click();
-  // Pozycja menu: nazwa i opis rodzaju
-  await page.getByRole("menuitem", { name: new RegExp(`^${nazwa}`) }).click();
-  // Nowy wiersz w pasku przychodzi z serwera po zapisie
-  await pasek.getByRole("link", { name: nazwa, exact: true }).click();
-  await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
-  // Tytuł to pole „Nazwa strony”
-  await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue(nazwa);
+// Kliknięcie przed hydratacją przepada: czekamy, aż React przejmie element
+export async function poHydratacji(element: Locator): Promise<void> {
+  await expect.poll(() => element.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps")))).toBe(true);
 }
 
-// Strona „Książki” z tabelą, polami i widokami szablonu Książek, otwarta pod swoim adresem. Rodzaj to „websites”,
+// Strona (tabela użytkownika) otwarta i gotowa do klikania
+export async function otworzStrone(page: Page, id: string, tytul: string): Promise<void> {
+  await page.goto(`/strony/${id}`);
+  await stronaGotowa(page, tytul);
+}
+export async function stronaGotowa(page: Page, tytul: string): Promise<void> {
+  await expect(page.getByRole("heading", { name: tytul, level: 1, exact: true })).toBeVisible();
+  await poHydratacji(page.getByRole("button", { name: "Filtruj" }));
+}
+
+// „+” przy grupie „Strony” → okno „Nowa strona”. start to karta „Jak zacząć” albo nazwa szablonu; bez nazwy zostaje nazwa szablonu
+export async function oknoNowejStrony(page: Page): Promise<Locator> {
+  const plus = page.getByRole("navigation", { name: "Główna nawigacja", exact: true }).getByRole("button", { name: "Nowa strona" });
+  await poHydratacji(plus);
+  await plus.click();
+  return page.getByRole("dialog", { name: "Nowa strona" });
+}
+export async function utworzStrone(page: Page, start: { szablon: string } | "Pusta tabela", nazwa = ""): Promise<string> {
+  const okno = await oknoNowejStrony(page);
+  if (start === "Pusta tabela") await okno.getByRole("radio", { name: /^Pusta tabela/ }).click();
+  else await okno.getByRole("radio", { name: new RegExp(`^${start.szablon}`) }).click();
+  if (nazwa) await okno.getByRole("textbox", { name: "Nazwa strony" }).fill(nazwa);
+  await okno.getByRole("button", { name: "Utwórz stronę" }).click();
+  await expect(okno).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: nazwa || (start as { szablon: string }).szablon, level: 1, exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
+  return page.url().split("/").at(-1)!;
+}
+
+// Strona z szablonu zasiana przez API administratora, z wierszami, otwarta pod swoim adresem; zwraca jej id
+export async function zasiejZSzablonu(page: Page, userId: string, szablon: "plugins" | "shop" | "people", tytul: string, wiersze: Record<string, unknown>[] = []): Promise<string> {
+  const id = await zasiejStrone(userId, szablon, tytul);
+  await zasiejTabele(userId, id, szablon);
+  if (wiersze.length > 0) await zasiejWiersze(userId, id, wiersze);
+  await otworzStrone(page, id, tytul);
+  return id;
+}
+
+// Strona „Książki” z polami dawnych Książek, otwarta pod swoim adresem. Rodzaj to „websites” (dawny katalog),
 // bo strony „books” aplikacja już nie pokazuje (książki są w Nauce)
 export async function utworzTabele(page: Page, userId: string): Promise<void> {
   const id = await zasiejStrone(userId, "websites", "Książki", "lucide:book-open");
   await zasiejTabele(userId, id, "books");
-  await page.goto(`/strony/${id}`);
-  await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue("Książki");
+  await otworzStrone(page, id, "Książki");
 }
 
 // Subskrypcje Pieniędzy: pierwsze wejście na /pieniadze/subskrypcje zakłada stronę systemową z szablonu
@@ -74,11 +100,11 @@ export async function idSubskrypcji(userId: string): Promise<string> {
   return data.id;
 }
 
-// Strona bez bloków przez API administratora (np. do limitu planu). Rodzaj jest wymagany (katalog modułów),
-// a books, projects i websites mogą mieć tylko po jednym żywym module na konto.
+// Strona bez bloków przez API administratora (np. do limitu planu). Dawne rodzaje books, projects i websites
+// mogą mieć tylko po jednej żywej stronie na konto i nie liczą się do limitu.
 export async function zasiejStrone(
   userId: string,
-  rodzaj: "books" | "projects" | "websites" | "subscriptions",
+  rodzaj: TemplateKey | null,
   tytul = "",
   ikona = "",
 ): Promise<string> {
@@ -92,15 +118,13 @@ export async function zasiejStrone(
   return data.id as string;
 }
 
-// Tabela szablonu jak z create_page, z zapisanymi widokami i grupowaniem (przy innym rodzaju strony aplikacja by ich nie dopisała)
-export async function zasiejTabele(userId: string, idStrony: string, szablon: "books" | "projects" | "websites" | "subscriptions"): Promise<void> {
+// Tabela szablonu jak z create_page
+export async function zasiejTabele(userId: string, idStrony: string, szablon: TemplateKey): Promise<void> {
   const admin = adminClient();
   for (const blok of buildTemplateBlocks(szablon, () => crypto.randomUUID())) {
-    const pola: PageField[] = blok.fields.map(({ is_title, ...f }, i) => ({ ...f, position: i, isTitle: is_title }));
-    const content = { ...blok.content, settings: { ...(blok.content.settings as object), ...templateDefaults(szablon, pola) } };
     const { error: bladBloku } = await admin
       .from("page_blocks")
-      .insert({ id: blok.id, page_id: idStrony, user_id: userId, type: blok.type, content });
+      .insert({ id: blok.id, page_id: idStrony, user_id: userId, type: blok.type, content: blok.content });
     if (bladBloku) throw new Error(`Nie udało się zasiać tabeli: ${bladBloku.message}`);
     const { error: bladPol } = await admin
       .from("page_fields")
@@ -109,30 +133,14 @@ export async function zasiejTabele(userId: string, idStrony: string, szablon: "b
   }
 }
 
-// Zwykła (niesystemowa) strona z szablonu Subskrypcji, z pustą tabelą jak z create_page. Katalog jej nie oferuje,
-// ale starsze konta takie mają. Nie wchodź potem na /pieniadze bez strony systemowej: zostałaby przejęta jako moduł.
-export async function zasiejStroneSubskrypcji(userId: string): Promise<string> {
-  const idStrony = await zasiejStrone(userId, "subscriptions", "Subskrypcje");
-  await zasiejTabele(userId, idStrony, "subscriptions");
-  return idStrony;
-}
-
-// Strona „Zlecenia” z tabelą, polami i widokami szablonu Projektów (Status dla Tablicy), otwarta pod swoim adresem.
-// Rodzaj to „websites”, bo strony „projects” aplikacja już nie pokazuje (projekty mają własny moduł)
-export async function utworzZlecenia(page: Page, userId: string): Promise<void> {
-  const id = await zasiejStrone(userId, "websites", "Zlecenia", "lucide:rocket");
-  await zasiejTabele(userId, id, "projects");
-  await page.goto(`/strony/${id}`);
-  await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue("Zlecenia");
-}
-
 // Pola i opcje bloku tabeli strony (po nazwie) i zasiew wierszy przez API administratora:
-// wartości podaje się po nazwie pola, a dla Wyboru / Statusu po etykiecie opcji
+// wartości podaje się po nazwie pola, a dla Wyboru / Statusu po etykiecie opcji. Zwraca id wierszy; nadrzedny robi z nich podwiersze
 export async function zasiejWiersze(
   userId: string,
   idStrony: string,
   wiersze: Record<string, unknown>[],
-): Promise<void> {
+  nadrzedny: string | null = null,
+): Promise<string[]> {
   const admin = adminClient();
   const { data: blok, error: bladBloku } = await admin
     .from("page_blocks")
@@ -147,6 +155,7 @@ export async function zasiejWiersze(
     .select("id, name, type, config")
     .eq("block_id", blok.id);
   if (bladPol || !pola) throw new Error(`Brak pól: ${bladPol?.message}`);
+  const ids = wiersze.map(() => crypto.randomUUID());
   const { error } = await admin.from("page_rows").insert(
     wiersze.map((w, i) => {
       const values: Record<string, unknown> = {};
@@ -160,8 +169,9 @@ export async function zasiejWiersze(
             : wartosc;
       }
       // API administratora nie ma auth.uid(), więc user_id podajemy wprost (kolumna NOT NULL)
-      return { user_id: userId, block_id: blok.id, position: i, values };
+      return { id: ids[i], user_id: userId, block_id: blok.id, parent_id: nadrzedny, position: i, values };
     }),
   );
   if (error) throw new Error(`Nie udało się zasiać wierszy: ${error.message}`);
+  return ids;
 }

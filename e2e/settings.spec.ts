@@ -528,29 +528,27 @@ test.describe("plan Free", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test("przywrócenie 6. strony z Kosza pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
+  test("przywrócenie 4. strony z Kosza pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
-    // Pięć stron: katalog pozwala na jeden moduł danego rodzaju, więc cztery to zwykłe strony z szablonu Subskrypcji.
-    // Systemowa strona Subskrypcji powstaje wcześniej, żeby żadna z nich nie została przejęta jako moduł.
+    // Trzy strony w limicie; strona systemowa i dawna strona z katalogu się nie liczą
     await utworzSubscriptions(page);
-    // Bez „projects” i „books”: dawne strony Projektów i Książek nie liczą się do limitu.
-    await zasiejStrone(userId, "websites", "s1");
-    for (let nr = 2; nr <= 5; nr++) await zasiejStrone(userId, "subscriptions", `s${nr}`);
-    // Szósta leży w Koszu: dzięki temu limit sprawdza przywrócenie, a nie „+”
-    const szosta = await zasiejStrone(userId, "subscriptions", "s6");
-    const { error: bladKosza } = await adminClient().from("pages").update({ deleted_at: new Date().toISOString() }).eq("id", szosta);
+    await zasiejStrone(userId, "websites", "Strony WWW");
+    for (let nr = 1; nr <= 3; nr++) await zasiejStrone(userId, null, `s${nr}`);
+    // Czwarta leży w Koszu: dzięki temu limit sprawdza przywrócenie, a nie „+”
+    const czwarta = await zasiejStrone(userId, null, "s4");
+    const { error: bladKosza } = await adminClient().from("pages").update({ deleted_at: new Date().toISOString() }).eq("id", czwarta);
     expect(bladKosza).toBeNull();
     // Konta testowe są na Pro; tu wracamy na Free
     const { error } = await adminClient().from("profiles").update({ plan: "free" }).eq("user_id", userId);
     expect(error).toBeNull();
 
     await page.goto("/ustawienia/kosz");
-    await page.getByRole("listitem", { name: "s6" }).filter({ visible: true }).getByRole("button", { name: "Przywróć" }).click();
-    const okno = page.getByRole("dialog", { name: "Masz już 5 z 5 stron" });
+    await page.getByRole("listitem", { name: "s4" }).filter({ visible: true }).getByRole("button", { name: "Przywróć" }).click();
+    const okno = page.getByRole("dialog", { name: "Masz już 3 z 3 stron" });
     await expect(okno).toBeVisible();
     await okno.getByRole("link", { name: "Przejdź na Pro" }).click();
     await expect(page).toHaveURL(/\/ustawienia\/plan$/);
     // W treści ekranu planu (pasek boczny nie ma już karty planu)
-    await expect(page.locator("main").getByText("5 / 5", { exact: true })).toBeVisible();
+    await expect(page.locator("main").getByText("3 / 3", { exact: true })).toBeVisible();
   });
 });

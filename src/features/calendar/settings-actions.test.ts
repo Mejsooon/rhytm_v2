@@ -32,6 +32,7 @@ describe("saveCalendarSettings: potwierdzanie bloków", () => {
 
   it("zapisuje nowe pola w kolumnach profilu", async () => {
     const wynik = await saveCalendarSettings({
+      showPages: false,
       confirmAsk: false,
       eveningSummary: false,
       eveningSummaryMin: 1200,
@@ -39,6 +40,7 @@ describe("saveCalendarSettings: potwierdzanie bloków", () => {
     });
     expect(wynik).toEqual({ ok: true });
     expect(update).toHaveBeenCalledWith({
+      calendar_show_pages: false,
       confirm_ask: false,
       evening_summary: false,
       evening_summary_min: 1200,

@@ -6,7 +6,7 @@ const actions = vi.hoisted(() => ({ importCsvRows: vi.fn() }));
 vi.mock("../actions", () => actions);
 
 import type { PageField } from "../fields";
-import type { PageRow } from "../table-model";
+import type { TableRow } from "../table-model";
 import { CsvImportDialog } from "./csv-import-dialog";
 
 const pole = (id: string, name: string, type: PageField["type"], config: PageField["config"] = {}): PageField => ({
@@ -22,7 +22,7 @@ const POLA = [
   pole("f-autor", "Autor", "text"),
   pole("f-status", "Status", "status", { options: [{ id: "o1", label: "Czytam", color: "#0070f3" }] }),
 ];
-const ISTNIEJACE: PageRow[] = [
+const ISTNIEJACE: TableRow[] = [
   { id: "r1", values: { "f-tytul": "Diuna", "f-autor": "Frank Herbert" }, position: 0, deletedAt: null },
 ];
 

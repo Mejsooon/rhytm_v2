@@ -20,6 +20,7 @@ import {
 import { BLAD_ZAPISU, MODUL_JUZ_JEST } from "@/features/pages/messages";
 import { rowsForm } from "@/features/pages/rows-label";
 import { showLimit } from "@/features/plan/limits";
+import { plPlural } from "@/features/sport/model";
 import { deleteProjectForever, restoreProject } from "@/features/projects/project-actions";
 import { deleteTaskForever, restoreTask } from "@/features/projects/task-actions";
 import { deleteBookingForever, deletePointForever, deleteTripForever, restoreBooking, restorePoint, restoreTrip } from "@/features/travel/actions";
@@ -36,7 +37,7 @@ const AKCJE: Record<
   { przywroc: (id: string) => Promise<Wynik>; cofnij?: (id: string) => Promise<Wynik>; usun: (id: string) => Promise<Wynik>; skutek: string }
 > = {
   page: { przywroc: (id) => restorePage(id, true), usun: deletePageForever, skutek: "Strona zniknie razem ze wszystkimi wierszami." },
-  row: { przywroc: (id) => restoreRow(id), usun: deleteRowForever, skutek: "Wiersz zniknie na stałe." },
+  row: { przywroc: (id) => restoreRow(id), usun: deleteRowForever, skutek: "Wiersz zniknie na stałe razem z podwierszami i treścią." },
   book: { przywroc: restoreBook, cofnij: deleteBook, usun: deleteBookForever, skutek: "Książka zniknie na stałe." },
   course: {
     przywroc: restoreCourse,
@@ -108,7 +109,7 @@ export function TrashList({
       nazwa: w.title,
       rodzaj: "row" as const,
       kiedy: w.deletedAt,
-      opis: `wiersz w ${nazwaStrony(w.pageTitle)} · ${kiedy(w.deletedAt, "usunięty")}`,
+      opis: `wiersz w ${nazwaStrony(w.pageTitle)}${w.children ? ` · ${plPlural(w.children, "podwiersz", "podwiersze", "podwierszy")}` : ""} · ${kiedy(w.deletedAt, "usunięty")}`,
     })),
     ...learn.map((n) => ({
       id: n.id,
@@ -155,8 +156,8 @@ export function TrashList({
       return;
     }
     setZdjete((z) => new Set([...z].filter((id) => id !== p.id)));
-    // Podróże, przepis i produkt: powód z serwera, np. wyjazd w Koszu albo zajęta nazwa
-    const zPowodem = wynik?.message === MODUL_JUZ_JEST || ["trip", "point", "booking", "recipe", "product"].includes(p.rodzaj);
+    // Podróże, przepis, produkt i podwiersz: powód z serwera, np. nadrzędny w Koszu albo zajęta nazwa
+    const zPowodem = wynik?.message === MODUL_JUZ_JEST || ["row", "trip", "point", "booking", "recipe", "product"].includes(p.rodzaj);
     if (!showLimit(wynik)) toast.error((zPowodem && wynik?.message) || BLAD_ZAPISU);
   }
 
