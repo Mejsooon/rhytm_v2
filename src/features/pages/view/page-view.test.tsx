@@ -6,8 +6,8 @@ const { toast, akcje } = vi.hoisted(() => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }),
   akcje: Object.fromEntries(
     [
-      "addColumn", "copyRows", "deleteColumn", "deletePageRows", "fetchLinkTitles", "importRows", "insertRow", "purgePageRows", "reorderFields", "restoreColumn", "restorePageRows", "saveColumn", "saveRowBody",
-      "saveTableSettings", "setRowValues", "signImages", "updateField", "updatePage",
+      "addColumn", "addOption", "copyRows", "deleteColumn", "deletePageRows", "fetchLinkTitles", "importRows", "insertRow", "purgePageRows", "reorderFields", "restoreColumn", "restorePageRows", "saveColumn", "saveRowBody",
+      "saveTableSettings", "setRowValues", "signImages", "updatePage",
     ].map((n) => [n, vi.fn()]),
   ) as Record<string, ReturnType<typeof vi.fn>>,
 }));
@@ -25,6 +25,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   for (const a of Object.values(akcje)) a.mockResolvedValue({ ok: true, undo: {}, version: 1 });
   akcje.signImages.mockResolvedValue({ ok: true, urls: {} });
+  akcje.addOption.mockImplementation(async (_id, option) => ({ ok: true, option }));
   window.matchMedia = vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() });
 });
 const pokaz = (data = zakupy(), openRow: string | null = null) => ({ user: userEvent.setup(), ...render(<PageView data={data} openRow={openRow} />) });
