@@ -1,22 +1,22 @@
 "use client";
 
-// Okno „Zaplanuj trening” (CMGymPlan) i „Edytuj trening” (CMGymPlanEdit) dla siłowni, biegu i innego sportu.
+// Okno „Edytuj trening” (CMSport PD) zaplanowanej siłowni, biegu i innego sportu: wszystko w jednym oknie, bo zmienia
+// się zwykle jedną rzecz. Nowy plan powstaje w krokach (PlanSteps).
 // Długość biegu liczy się co do minuty z dystansu i tempa, a zmiana „Do” przelicza tempo.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { Plus, TriangleAlert } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { loadMoveBusy } from "@/features/calendar/actions";
 import { addDays } from "@/features/calendar/view-range";
 import { CHIP, RGI } from "@/features/today/move-dialog";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { planGymSession, saveRun } from "./actions";
-import { activityKinds } from "./activities";
+import { activityKinds, durationLabel } from "./activities";
 import { saveActivity } from "./activity-actions";
 import type { SportData } from "./load-sport";
 import {
@@ -34,23 +34,15 @@ import {
   type SessionBefore,
   type SportItem,
 } from "./model";
+import { ClashNote, useDayBusy } from "./plan-busy";
+import { BIEGI } from "./plan-steps";
+import { findClash } from "./plan-times";
 import { undoRunResult } from "./run-result-dialog";
 import { undoSession } from "./session-actions";
-import { BTN, DateField, FERR, FLD, LBL, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "./sport-dialog";
+import { DateField, FERR, FLD, LBL, POLE, SEG, SportDialog, useSave, useUndoToast } from "./sport-dialog";
 import type { PlanPrefill } from "./sport-week";
-import { dataKrotko, liczba, ownSport } from "./week-model";
+import { dataKrotko } from "./week-model";
 
-// Chipy biegu i nazwy w toaście
-const BIEGI: [RunKind, string, string][] = [
-  ["easy", "Spokojny", "Bieg spokojny"],
-  ["tempo", "Tempowy", "Bieg tempowy"],
-  ["intervals", "Interwały", "Interwały"],
-  ["long", "Długi", "Długi bieg"],
-];
-const CZASY = [45, 60, 75, 90];
-
-// 60 -> „1 h”, 65 -> „1 h 5 min”
-const dlugoscTekst = (min: number) => [min >= 60 && `${Math.floor(min / 60)} h`, min % 60 > 0 && `${min % 60} min`].filter(Boolean).join(" ");
 // Minuty biegu z dystansu i tempa „5:45”; złe wartości -> null
 function minutyBiegu(km: string, tempo: string): number | null {
   const k = parseKm(km);
@@ -59,47 +51,40 @@ function minutyBiegu(km: string, tempo: string): number | null {
 }
 
 export function PlanDialog({
-  mode,
   prefill,
   data,
   flush,
-  onLogNow,
   onDelete,
   onClose,
 }: {
-  // "edit" = zmiana zaplanowanego `prefill.item`
-  mode: "new" | "edit";
-  prefill: PlanPrefill;
+  // Zmieniany trening i termin po powrocie z edytora szablonu
+  prefill: PlanPrefill & { item: SportItem };
   data: SportData;
   // Odroczone usunięcia idą przed zapisem; false = nie udały się (komunikat już był)
   flush?: () => Promise<boolean>;
-  // „Wpisz trening teraz”: wpis siłowni z wybranego szablonu
-  onLogNow?: (templateId: string | null) => void;
   onDelete?: (item: SportItem) => void;
   onClose: () => void;
 }) {
   const { today, profile, templates } = data;
   const jutro = addDays(today, 1);
-  const item = mode === "edit" ? (prefill.item ?? null) : null;
+  const { item } = prefill;
+  const rodzaj = item.kind;
   const sporty = activityKinds(data.activityKinds);
-  const wlasny = ownSport(profile.tracked)?.name.toLowerCase();
   const dlugoscSzablonu = (id: string | null) => estimateMinutes(templates.find((t) => t.id === id)?.items ?? []);
 
-  const [rodzaj, setRodzaj] = useState(item?.kind ?? prefill.kind);
-  const [szablon, setSzablon] = useState<string | null>(prefill.templateId !== undefined ? prefill.templateId : item ? item.templateId : (templates[0]?.id ?? null));
-  const [rodzajBiegu, setRodzajBiegu] = useState<RunKind>(item?.runKind ?? "easy");
-  const [dystans, setDystans] = useState(item?.kind === "run" ? (item.distanceKm === null ? "" : String(item.distanceKm).replace(".", ",")) : "8");
-  const [tempo, setTempo] = useState(item?.distanceKm && item.endLocal !== null ? formatPace((item.durationMin * 60) / item.distanceKm) : "5:45");
-  const [sport, setSport] = useState(item?.kind === "other" ? item.title : (sporty.find((k) => k.name.toLowerCase() === wlasny) ?? sporty[0]).name);
-  const [dzien, setDzien] = useState<IsoDate>((prefill.date && prefill.date >= today ? prefill.date : item?.date) ?? jutro);
-  const [wKalendarzu, setWKalendarzu] = useState(prefill.showInCalendar ?? item?.showInCalendar ?? true);
+  const [szablon, setSzablon] = useState<string | null>(prefill.templateId !== undefined ? prefill.templateId : item.templateId);
+  const [rodzajBiegu, setRodzajBiegu] = useState<RunKind>(item.runKind ?? "easy");
+  const [dystans, setDystans] = useState(item.distanceKm === null ? "" : String(item.distanceKm).replace(".", ","));
+  const [tempo, setTempo] = useState(item.distanceKm && item.endLocal !== null ? formatPace((item.durationMin * 60) / item.distanceKm) : "5:45");
+  const [sport, setSport] = useState(item.title);
+  const [dzien, setDzien] = useState<IsoDate>(prefill.date && prefill.date >= today ? prefill.date : item.date);
 
-  const start0 = parseHour(prefill.start ?? "") ?? item?.startMin ?? parseHour(templates.find((t) => t.id === prefill.templateId)?.start_time.slice(0, 5) ?? "") ?? 1050;
+  const start0 = parseHour(prefill.start ?? "") ?? item.startMin;
   // Powrót z nowego szablonu: długość zostaje ta, którą miał plan
   const koniec0 = parseHour(prefill.end ?? "");
   // Długość jest źródłem „Do”: wyliczona może przejść przez północ, a ręcznie wpisane „Do” liczy się tego samego dnia
   const [dlugosc, setDlugosc] = useState<number | null>(
-    koniec0 !== null ? (koniec0 - start0 + 1440) % 1440 : item ? item.durationMin : rodzaj === "gym" ? dlugoscSzablonu(szablon) : rodzaj === "run" ? minutyBiegu(dystans, tempo) : 60,
+    koniec0 !== null ? (koniec0 - start0 + 1440) % 1440 : item.durationMin,
   );
   // Długość wybrana przez użytkownika; bez wyboru serwer zostawia dotychczasową
   const [nowaDlugosc, setNowaDlugosc] = useState(false);
@@ -111,11 +96,10 @@ export function PlanDialog({
   const km = parseKm(dystans);
   const planujeBieg = rodzaj === "run";
   // Starszy plan bez dystansu zostaje bez niego, dopóki ktoś go nie wpisze
-  const bezDystansu = item?.kind === "run" && item.distanceKm === null && dystans.trim() === "";
-  const dobryKm = isRunKm(km) || (km !== null && km === item?.distanceKm);
+  const bezDystansu = item.distanceKm === null && dystans.trim() === "";
+  const dobryKm = isRunKm(km) || (km !== null && km === item.distanceKm);
   const zleTempo = !parseDuration(tempo);
   const bladBiegu = !planujeBieg || bezDystansu ? "" : !dobryKm ? BLAD_DYSTANSU : zleTempo ? "Tempo wpisz jako m:ss, np. 5:45." : "";
-  const wybrany = templates.find((t) => t.id === szablon) ?? null;
 
   function ustawDlugosc(min: number | null) {
     if (min === null) return;
@@ -134,25 +118,9 @@ export function PlanDialog({
     ustawDlugosc(minutyBiegu(noweKm, noweTempo));
   }
 
-  // Zajęte terminy wybranego dnia; błąd wczytania = brak ostrzeżenia
-  const kluczTreningu = item?.key ?? null;
-  const [zajete, setZajete] = useState<{ day: IsoDate; startMin: number; endMin: number; title: string }[]>([]);
-  useEffect(() => {
-    let aktywne = true;
-    loadMoveBusy(kluczTreningu, dzien)
-      .then((w) => aktywne && setZajete(w.ok ? w.busy : []))
-      .catch(() => aktywne && setZajete([]));
-    return () => {
-      aktywne = false;
-    };
-  }, [kluczTreningu, dzien]);
-  const kolizja = terminOk
-    ? zajete.find((b) => {
-        // Blok z sąsiedniego dnia, liczony od północy dnia treningu
-        const przesuniecie = (Date.parse(b.day) - Date.parse(dzien)) / 60000;
-        return b.startMin + przesuniecie < start + dlugosc && b.endMin + przesuniecie > start;
-      })
-    : undefined;
+  // Błąd wczytania = brak ostrzeżenia
+  const zajete = useDayBusy(dzien, item.key);
+  const kolizja = terminOk && zajete ? findClash(zajete, dzien, start, dlugosc) : undefined;
 
   const [blad, setBlad] = useState<{ bieg: boolean; message: string } | null>(null);
   const { pending, zapisz: wyslij } = useSave(flush);
@@ -165,33 +133,33 @@ export function PlanDialog({
     const koniec = { end: hhmm((startMin + min) % 1440), endDate: addDays(dzien, Math.floor((startMin + min) / 1440)) };
     if (rodzaj === "gym")
       return planGymSession({
-        sessionId: item?.sessionId ?? undefined,
+        sessionId: item.sessionId ?? undefined,
         // Przy zmianie terminu sesja zostaje przy dotychczasowym szablonie, a nowy idzie osobno
-        templateId: (item ? item.templateId : szablon) ?? undefined,
-        ...(item && szablon !== item.templateId ? { newTemplateId: szablon } : {}),
+        templateId: item.templateId ?? undefined,
+        ...(szablon !== item.templateId ? { newTemplateId: szablon } : {}),
         // Wystąpienie szablonu bez sesji: dzień planu z klucza t:{szablon}:{dzień}
-        originalDate: item && !item.sessionId ? item.key.slice(-10) : undefined,
+        originalDate: !item.sessionId ? item.key.slice(-10) : undefined,
         date: dzien,
         start: hhmm(startMin),
         ...koniec,
-        showInCalendar: wKalendarzu,
+        showInCalendar: item.showInCalendar,
       });
     // Bez wyboru długości starszy plan bez końca nie dostaje zmyślonego (null = serwer zostawia dotychczasową)
-    const dlugoscPlanu = item && item.endLocal === null && !nowaDlugosc ? null : min;
+    const dlugoscPlanu = item.endLocal === null && !nowaDlugosc ? null : min;
     const wspolne = {
-      ...(item?.sessionId && { id: item.sessionId }),
+      ...(item.sessionId && { id: item.sessionId }),
       date: dzien,
       start: hhmm(startMin),
-      difficulty: item?.difficulty ?? null,
-      note: item?.note ?? "",
-      showInCalendar: wKalendarzu,
+      difficulty: item.difficulty,
+      note: item.note ?? "",
+      showInCalendar: item.showInCalendar,
     };
     if (rodzaj === "run") {
-      const w = await saveRun({ ...wspolne, kind: rodzajBiegu, distanceKm: km, durationS: null, plannedMin: dlugoscPlanu, feeling: item?.feeling ?? null });
+      const w = await saveRun({ ...wspolne, kind: rodzajBiegu, distanceKm: km, durationS: null, plannedMin: dlugoscPlanu, feeling: item.feeling });
       return w.ok ? { ...w, before: null } : w;
     }
-    const tenSam = item?.title === sport;
-    const k = sporty.find((x) => x.name === sport) ?? { name: sport, color: item?.color ?? sporty[0].color, hasDistance: item?.distanceKm != null };
+    const tenSam = item.title === sport;
+    const k = sporty.find((x) => x.name === sport) ?? { name: sport, color: item.color ?? sporty[0].color, hasDistance: item.distanceKm !== null };
     const w = await saveActivity({
       ...wspolne,
       kind: k.name,
@@ -242,16 +210,12 @@ export function PlanDialog({
     const koniec = `–${hhmm((start + dlugosc) % 1440)}`;
     const bieg = BIEGI.find(([k]) => k === rodzajBiegu)?.[2] ?? RUN_KIND_LABEL[rodzajBiegu];
     // Trening bez szablonu ma własny tytuł, dopóki nie wybrano innego szablonu
-    const bezZmian = item && (rodzaj === "gym" ? szablon === item.templateId : rodzaj === "run" ? rodzajBiegu === item.runKind : sport === item.title);
-    const nazwa = bezZmian ? item.title : rodzaj === "gym" ? (wybrany?.name ?? "Siłownia") : rodzaj === "run" ? bieg : sport;
+    const bezZmian = rodzaj === "gym" ? szablon === item.templateId : rodzaj === "run" ? rodzajBiegu === item.runKind : sport === item.title;
+    const nazwa = bezZmian ? item.title : rodzaj === "gym" ? (templates.find((t) => t.id === szablon)?.name ?? "Siłownia") : rodzaj === "run" ? bieg : sport;
     undoToast(
-      item
-        ? `Zapisano „${nazwa}” · ${kiedy}${item.endLocal === null && item.sessionId && !nowaDlugosc ? "" : koniec}`
-        : rodzaj === "run"
-          ? `Zaplanowano „${nazwa}” · ${liczba(km ?? 0)} km · ${kiedy}`
-          : `Zaplanowano „${nazwa}” · ${kiedy}${koniec}`,
+      `Zapisano „${nazwa}” · ${kiedy}${item.endLocal === null && item.sessionId && !nowaDlugosc ? "" : koniec}`,
       // Zmiany szablonu nie da się bezpiecznie cofnąć: podmieniła ćwiczenia i dzień planu
-      !id || (rodzaj === "gym" && item && szablon !== item.templateId) ? undefined : item && rodzaj !== "gym" ? () => przywroc(item) : () => undoSession(id, before),
+      !id || (rodzaj === "gym" && szablon !== item.templateId) ? undefined : rodzaj !== "gym" ? () => przywroc(item) : () => undoSession(id, before),
     );
     onClose();
   }
@@ -262,24 +226,19 @@ export function PlanDialog({
     plan: dzien,
     ...(start !== null && { od: hhmm(start) }),
     ...(terminOk && { do: hhmm((start + dlugosc) % 1440) }),
-    ...(!wKalendarzu && { blok: "0" }),
     szablon: szablon ?? "pusty",
-    ...(item && { trening: item.key }),
+    trening: item.key,
   }).toString();
 
   return (
     <SportDialog
-      title={item ? "Edytuj trening" : "Zaplanuj trening"}
-      description={
-        item
-          ? `${item.title} · zaplanowany na ${dataKrotko(item.date)} · ${hhmm(item.startMin)}${item.sessionId && item.endLocal === null ? "" : `–${hhmm((item.startMin + item.durationMin) % 1440)}`}`
-          : "Trening pojawi się w kalendarzu sportu i, jeśli chcesz, w kalendarzu głównym."
-      }
+      title="Edytuj trening"
+      description={`${item.title} · zaplanowany na ${dataKrotko(item.date)} · ${hhmm(item.startMin)}${item.sessionId && item.endLocal === null ? "" : `–${hhmm((item.startMin + item.durationMin) % 1440)}`}`}
       onClose={onClose}
       pending={pending}
       info={
         <>
-          {item && onDelete && (
+          {onDelete && (
             <Button
               variant="ghost"
               className="mr-auto px-4 text-[#b42318] hover:text-[#b42318]"
@@ -300,55 +259,11 @@ export function PlanDialog({
         </>
       }
       actions={
-        <>
-          {!item && onLogNow && rodzaj === "gym" && dzien === today && (
-            <Button
-              variant="outline"
-              className={BTN}
-              disabled={pending}
-              onClick={() => {
-                onClose();
-                onLogNow(szablon);
-              }}
-            >
-              Wpisz trening teraz
-            </Button>
-          )}
-          <Button className="px-4" disabled={pending || !terminOk || bladBiegu !== ""} onClick={() => void zapisz()}>
-            {item ? "Zapisz zmiany" : "Zaplanuj"}
-          </Button>
-        </>
+        <Button className="px-4" disabled={pending || !terminOk || bladBiegu !== ""} onClick={() => void zapisz()}>
+          Zapisz zmiany
+        </Button>
       }
     >
-      {!item && (
-        <>
-          <span className={LBL}>Rodzaj treningu</span>
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            aria-label="Rodzaj treningu"
-            value={rodzaj}
-            onValueChange={(v) => {
-              if (!v) return;
-              setRodzaj(v as SportItem["kind"]);
-              setBlad(null);
-              ustawDlugosc(v === "gym" ? dlugoscSzablonu(szablon) : v === "run" ? minutyBiegu(dystans, tempo) : 60);
-            }}
-            className="mb-1.5 flex-none"
-          >
-            <ToggleGroupItem value="gym" className={SEG}>
-              Siłownia
-            </ToggleGroupItem>
-            <ToggleGroupItem value="run" className={SEG}>
-              Bieg
-            </ToggleGroupItem>
-            <ToggleGroupItem value="other" className={SEG}>
-              Inny sport
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </>
-      )}
-
       {planujeBieg && (
         <>
           <span className={LBL}>Bieg</span>
@@ -360,7 +275,7 @@ export function PlanDialog({
             spacing={1.5}
             className="flex-wrap"
           >
-            {[...BIEGI, ...(item?.runKind === "race" ? ([["race", "Zawody"]] as const) : [])].map(([k, etykieta]) => (
+            {[...BIEGI, ...(item.runKind === "race" ? ([["race", "Zawody"]] as const) : [])].map(([k, etykieta]) => (
               <ToggleGroupItem key={k} value={k} className={CHIP}>
                 {etykieta}
               </ToggleGroupItem>
@@ -402,7 +317,7 @@ export function PlanDialog({
             <div className={FLD}>
               <span className={LBL}>Szacowany czas</span>
               <b data-testid="szacowany-czas" className="font-mono text-lg leading-9 font-semibold tabular-nums">
-                {!bladBiegu && terminOk ? dlugoscTekst(dlugosc) : "—"}
+                {!bladBiegu && terminOk ? durationLabel(dlugosc) : "—"}
               </b>
             </div>
           </div>
@@ -482,7 +397,7 @@ export function PlanDialog({
           value={dzien === today ? "dzis" : dzien === jutro ? "jutro" : "inny"}
           onValueChange={(v) => {
             if (!v) return;
-            setDzien(v === "dzis" ? today : v === "jutro" ? jutro : item && item.date > jutro ? item.date : addDays(today, 2));
+            setDzien(v === "dzis" ? today : v === "jutro" ? jutro : item.date > jutro ? item.date : addDays(today, 2));
           }}
         >
           <ToggleGroupItem value="dzis" className={SEG}>
@@ -548,53 +463,14 @@ export function PlanDialog({
             }}
           />
         </label>
-        <div className={FLD}>
-          <span className={LBL}>Długość</span>
-          <div className="flex flex-wrap gap-1.5">
-            {CZASY.map((c) => (
-              <Button
-                key={c}
-                variant="outline"
-                aria-pressed={dlugosc === c}
-                className={cn(
-                  CHIP,
-                  "aria-pressed:border-[#18181b] aria-pressed:bg-[#18181b] aria-pressed:text-white aria-pressed:hover:bg-[#27272a] aria-pressed:hover:text-white",
-                )}
-                onClick={() => {
-                  ustawDlugosc(c);
-                  setNowaDlugosc(true);
-                  przeliczTempo(c);
-                }}
-              >
-                {`${c} min`}
-              </Button>
-            ))}
-          </div>
-        </div>
+        {terminOk && <span className="font-mono text-[13px] leading-9 text-muted-foreground tabular-nums">{durationLabel(dlugosc)}</span>}
       </div>
-      {terminOk ? (
-        <span className="font-mono text-xs leading-4 text-muted-foreground tabular-nums">{`Czas trwania: ${dlugoscTekst(dlugosc)}`}</span>
-      ) : (
+      {!terminOk && (
         <p role="alert" className={FERR}>
           {start === null || dlugosc === null ? "Podaj godzinę w formacie GG:MM." : "Koniec musi być po początku."}
         </p>
       )}
-      {kolizja && (
-        <div role="status" className="flex flex-none items-start gap-2 rounded-[10px] bg-[#fdf8e4] px-3 py-2.5 text-[13px] leading-[18px] text-[#5c4605]">
-          <TriangleAlert aria-hidden="true" className="mt-px size-[15px] flex-none" />
-          <span>{`W Kalendarzu o tej porze jest już „${kolizja.title}” (${hhmm(kolizja.startMin)}–${hhmm(kolizja.endMin % 1440)}). Możesz zapisać mimo to.`}</span>
-        </div>
-      )}
-
-      <div className="mt-1 flex-none">
-        <SwitchRow
-          label="Pokaż w kalendarzu głównym jako blok"
-          hint="kategoria Sport · przesuniesz go też z Kalendarza"
-          checked={wKalendarzu}
-          onChange={setWKalendarzu}
-        />
-      </div>
-      <p className="m-0 mt-1 text-xs leading-4 text-muted-foreground">Zaplanowany trening rozpoczniesz w jego dniu.</p>
+      {kolizja && <ClashNote item={kolizja} />}
     </SportDialog>
   );
 }

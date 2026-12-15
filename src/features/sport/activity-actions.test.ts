@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTable } from "@/test-utils/fake-supabase";
-import { saveActivity, type ActivityInput } from "./activity-actions";
+import { saveActivity, saveKindColor, type ActivityInput } from "./activity-actions";
 import type { SportItem } from "./model";
 
 let tables: Record<string, ReturnType<typeof fakeTable>>;
@@ -61,6 +61,17 @@ describe("saveActivity", () => {
     expect(tables.sport_sessions.insert).not.toHaveBeenCalled();
     expect(await saveActivity({ ...wejscie, date: "2026-11-19" })).toMatchObject({ ok: true });
     expect(await saveActivity({ ...wejscie, date: "2026-11-20", done: false })).toMatchObject({ ok: true });
+  });
+
+  it("saveKindColor dodaje albo zmienia kolor rodzaju z listy, a nieznany i zły kolor odrzuca", async () => {
+    expect(await saveKindColor("rower", "#be185d")).toEqual({ ok: true });
+    expect(tables.activity_kinds.insert).toHaveBeenCalledWith({ user_id: "u1", name: "Rower", color: "#be185d", has_distance: true });
+    tables.activity_kinds = fakeTable({ data: [{ id: "k1", name: "Rower", color: "#0e7490", has_distance: true }] });
+    expect(await saveKindColor("Rower", "#be185d")).toEqual({ ok: true });
+    expect(tables.activity_kinds.update).toHaveBeenCalledWith({ color: "#be185d" });
+    expect(tables.activity_kinds.insert).not.toHaveBeenCalled();
+    expect(await saveKindColor("Nieznany", "#be185d")).toMatchObject({ ok: false });
+    expect(await saveKindColor("Rower", "red")).toMatchObject({ ok: false });
   });
 
   it("zapisuje sesję i dane: nazwa z rodzaju, kcal z wagi, bez dystansu dla rodzaju bez dystansu", async () => {

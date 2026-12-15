@@ -18,11 +18,14 @@ import { idSchema, isoDateSchema } from "./schemas";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
-const schemat = z
-  .object({
+const kolorSchemat = z.object({
+  kind: z.string().trim().min(1, "Wybierz rodzaj aktywności.").max(40, "Nazwa może mieć maksymalnie 40 znaków."),
+  color: z.string().regex(/^#[0-9a-f]{6}$/),
+});
+
+const schemat = kolorSchemat
+  .extend({
     id: idSchema.optional(),
-    kind: z.string().trim().min(1, "Wybierz rodzaj aktywności.").max(40, "Nazwa może mieć maksymalnie 40 znaków."),
-    color: z.string().regex(/^#[0-9a-f]{6}$/),
     hasDistance: z.boolean(),
     done: z.boolean(),
     date: isoDateSchema,
@@ -37,6 +40,30 @@ const schemat = z
     showInCalendar: z.boolean(),
   })
   .refine((a) => !a.done || a.durationS !== null, { message: "Podaj czas trwania.", path: ["durationS"] });
+
+// „Zmień kolory”: kolor rodzaju z listy bez zapisywania treningu
+export async function saveKindColor(kind: string, color: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const parsed = kolorSchemat.safeParse({ kind, color });
+  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  const wlasne = await supabase.from("activity_kinds").select("id, name, color, has_distance").eq("user_id", user.id);
+  const znany = activityKinds(wlasne.data ?? []).find((k) => k.name.toLowerCase() === parsed.data.kind.toLowerCase());
+  if (wlasne.error || !znany) return { ok: false, message: BLAD_ZAPISU };
+  const wiersz = wlasne.data.find((k) => k.name.toLowerCase() === znany.name.toLowerCase());
+  const { error } = wiersz
+    ? await supabase.from("activity_kinds").update({ color: parsed.data.color }).eq("id", wiersz.id).eq("user_id", user.id)
+    : await supabase.from("activity_kinds").insert({ user_id: user.id, name: znany.name, color: parsed.data.color, has_distance: znany.hasDistance });
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+  revalidatePath("/sport");
+  revalidatePath("/kalendarz");
+  revalidatePath("/dzis");
+  return { ok: true };
+}
 
 export type ActivityInput = z.input<typeof schemat>;
 

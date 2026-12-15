@@ -43,7 +43,7 @@ const planPush = [WYCISKANIE, POMPKI].map((exercise_id, i) => ({
 // Szkic otwarty z marszu; `puste` = bez żadnej wpisanej serii
 function szkic({ puste = false, ...zmiany }: Partial<WorkoutData> & { puste?: boolean } = {}): WorkoutData {
   const d = daneTreningu(zmiany);
-  d.session = { ...d.session, draft: true, end_local: "2026-11-19T16:05:00", ...zmiany.session };
+  d.session = { ...d.session, draft: true, end_local: "2026-11-19T16:05:00", difficulty: 5, ...zmiany.session };
   if (puste) d.sets = d.sets.map((s) => ({ ...s, weight_kg: null, reps: null, done: false }));
   return d;
 }
@@ -200,6 +200,19 @@ describe("serie", () => {
 });
 
 describe("zapis i wyjście", () => {
+  it("bez oceny trudności trening się nie zapisuje", async () => {
+    const d = szkic();
+    d.session = { ...d.session, difficulty: null };
+    render(<GymView data={d} />);
+    const o = await otworzZapis();
+    await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
+    expect(o.getByRole("alert")).toHaveTextContent("Wybierz trudność, żeby zapisać trening.");
+    expect(gym.saveGymLog).not.toHaveBeenCalled();
+    await userEvent.click(o.getByRole("radio", { name: "8" }));
+    await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
+    await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalledWith(SESJA, expect.objectContaining({ difficulty: 8 })));
+  });
+
   it("zapisuje termin, trudność i notatkę", async () => {
     render(<GymView data={szkic()} />);
     fireEvent.change(screen.getByRole("textbox", { name: "Data" }), { target: { value: "18.11.2026" } });

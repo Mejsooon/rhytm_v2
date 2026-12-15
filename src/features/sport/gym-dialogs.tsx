@@ -10,7 +10,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { catalogMeta, PARTIE, type CatalogItem } from "./library";
-import { FERR, FLD, LBL, POLE, RpeScale, SportDialog, SwitchRow } from "./sport-dialog";
+import { FERR, FLD, LBL, POLE, SportDialog, SwitchRow } from "./sport-dialog";
+import { RequiredRpe, WYL } from "./steps";
 
 const KOLORY: Record<string, string> = {
   Klatka: "bg-[#fff1e8] text-[#9a3412]",
@@ -195,6 +196,7 @@ export function FinishDialog({
   onCancel: () => void;
   onFinish: () => void;
 }) {
+  const [proba, setProba] = useState(false);
   return (
     <SportDialog
       title="Zapisać trening?"
@@ -211,7 +213,7 @@ export function FinishDialog({
         )
       }
       actions={
-        <Button className="px-4" disabled={pending} onClick={onFinish}>
+        <Button className={cn("px-4", WYL)} aria-disabled={difficulty === null} disabled={pending} onClick={() => (difficulty === null ? setProba(true) : onFinish())}>
           Zapisz trening
         </Button>
       }
@@ -233,10 +235,7 @@ export function FinishDialog({
         </div>
       ))}
       {empty > 0 && <p className="m-0 text-xs leading-4 text-[#52525b]">{`Puste serie (${empty}) nie zostaną zapisane.`}</p>}
-      <span className={cn(LBL, "mt-1.5")}>
-        Jak było? <span className="text-[#52525b]">trudność 1–10</span>
-      </span>
-      <RpeScale value={difficulty} onChange={onDifficulty} />
+      <RequiredRpe value={difficulty} onChange={onDifficulty} missing={proba} />
       <label className={FLD}>
         <span className={LBL}>
           Notatka <span className="text-[#52525b]">opcjonalnie</span>

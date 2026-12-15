@@ -104,8 +104,14 @@ describe("/sport", () => {
   });
 
   it("?plan= z edytora szablonu oddaje termin i szablon, a złe wartości pomija", async () => {
-    const p = await propsWidoku({ plan: "2026-11-20", od: "18:00", do: "25:00", blok: "0", szablon: "t1", trening: "s:a" });
-    expect(p.planBack).toEqual({ date: "2026-11-20", start: "18:00", end: undefined, templateId: "t1", showInCalendar: false, itemKey: "s:a" });
+    const p = await propsWidoku({ plan: "2026-11-20", od: "18:00", do: "25:00", szablon: "t1", trening: "s:a" });
+    expect(p.planBack).toEqual({ date: "2026-11-20", start: "18:00", end: undefined, templateId: "t1", itemKey: "s:a", run: undefined });
     expect((await propsWidoku({ plan: "jutro" })).planBack).toBeNull();
+  });
+
+  it("?plan= z rodzajem biegu niesie bieg z ekranu Dziś, a zły rodzaj i dystans pomija", async () => {
+    expect((await propsWidoku({ plan: "2026-11-20", rodzaj: "long", km: "12,5" })).planBack).toMatchObject({ run: { runKind: "long", distanceText: "12,5" } });
+    expect((await propsWidoku({ plan: "2026-11-20", rodzaj: "long", km: "500" })).planBack).toMatchObject({ run: { runKind: "long", distanceText: undefined } });
+    expect((await propsWidoku({ plan: "2026-11-20", rodzaj: "toString" })).planBack).toMatchObject({ run: undefined });
   });
 });

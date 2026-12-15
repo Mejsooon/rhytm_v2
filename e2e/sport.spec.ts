@@ -23,10 +23,13 @@ test.describe("sport (web)", () => {
 
     await web.getByRole("button", { name: "Dodaj trening" }).click();
     await page.getByRole("menuitem", { name: /^Zaplanuj trening/ }).click();
-    const okno = page.getByRole("dialog", { name: "Zaplanuj trening" });
-    await okno.getByRole("radio", { name: "Jutro" }).click();
-    await okno.getByRole("button", { name: "90 min" }).click();
-    await okno.getByRole("button", { name: "Zaplanuj", exact: true }).click();
+    // Kroki: co → który → kiedy (jutro jest domyślnie)
+    const okno = page.getByRole("dialog");
+    await okno.getByRole("radio", { name: /^Siłownia/ }).click();
+    await okno.getByRole("radio", { name: /^Bez szablonu/ }).click();
+    await okno.getByRole("textbox", { name: "Od", exact: true }).fill("17:30");
+    await okno.getByRole("textbox", { name: "Do", exact: true }).fill("19:00");
+    await okno.getByRole("button", { name: /^Zaplanuj na/ }).click();
     await expect(okno).toBeHidden();
     await expect(page).toHaveURL(/\/sport/);
 
@@ -59,11 +62,13 @@ test.describe("sport (web)", () => {
 
     await web.getByRole("button", { name: "Dodaj trening" }).click();
     await page.getByRole("menuitem", { name: /^Zaplanuj trening/ }).click();
-    const plan = page.getByRole("dialog", { name: "Zaplanuj trening" });
-    await plan.getByRole("radio", { name: "Dziś" }).click();
+    const plan = page.getByRole("dialog");
+    await plan.getByRole("radio", { name: /^Siłownia/ }).click();
+    await plan.getByRole("radio", { name: /^Bez szablonu/ }).click();
+    await plan.getByRole("radiogroup", { name: "Dzień" }).getByRole("radio").first().click();
     await plan.getByRole("textbox", { name: "Od", exact: true }).fill("00:00");
-    await plan.getByRole("button", { name: "90 min" }).click();
-    await plan.getByRole("button", { name: "Zaplanuj", exact: true }).click();
+    await plan.getByRole("textbox", { name: "Do", exact: true }).fill("01:30");
+    await plan.getByRole("button", { name: /^Zaplanuj na/ }).click();
     await expect(plan).toBeHidden();
 
     // Karta „Teraz” → okno z powodem
@@ -111,22 +116,24 @@ test.describe("sport (web)", () => {
 
     await web.getByRole("button", { name: "Dodaj trening" }).click();
     await page.getByRole("menuitem", { name: /^Zaplanuj trening/ }).click();
-    const plan = page.getByRole("dialog", { name: "Zaplanuj trening" });
-    await plan.getByRole("radio", { name: "Bieg", exact: true }).click();
+    const plan = page.getByRole("dialog");
+    await plan.getByRole("radio", { name: /^Bieg/ }).click();
     await plan.getByRole("textbox", { name: "Dystans" }).fill("10");
-    await plan.getByRole("textbox", { name: "Tempo docelowe" }).fill("6:00");
-    await expect(plan.getByTestId("szacowany-czas")).toHaveText("1 h");
-    await plan.getByRole("radio", { name: "Dziś" }).click();
+    await plan.getByRole("textbox", { name: "Tempo" }).fill("6:00");
+    await expect(plan.getByTestId("wyjdzie")).toHaveText("1 h");
+    await plan.getByRole("button", { name: "Dalej" }).click();
+    await plan.getByRole("radiogroup", { name: "Dzień" }).getByRole("radio").first().click();
     await plan.getByRole("textbox", { name: "Od", exact: true }).fill("00:00");
-    await plan.getByRole("button", { name: "Zaplanuj", exact: true }).click();
+    await plan.getByRole("button", { name: /^Zaplanuj na/ }).click();
     await expect(plan).toBeHidden();
 
     await web.getByRole("region", { name: "Teraz", exact: true }).getByRole("button", { name: "Zapisz wynik" }).click();
-    const wynik = page.getByRole("dialog", { name: "Zapisz wynik: Spokojny" });
+    const wynik = page.getByRole("dialog");
     // Wartości z planu są wpisane na start
     await expect(wynik.getByLabel("Dystans w kilometrach")).toHaveValue("10");
     await wynik.getByLabel("Czas biegu").fill("58:00");
     await expect(wynik.getByRole("table", { name: "Plan i wynik" })).toContainText("5:48 /km");
+    await wynik.getByRole("button", { name: "Dalej" }).click();
     await wynik.getByRole("radio", { name: "6", exact: true }).click();
     await wynik.getByRole("radio", { name: "Dobrze" }).click();
     await wynik.getByRole("button", { name: "Zapisz wynik" }).click();
@@ -147,7 +154,7 @@ test.describe("sport (web)", () => {
     ]);
   });
 
-  test("„Nowy bieg” 10 km w 58:00 → tempo 5:48 → bieg w kalendarzu Sportu i głównym, karta biegu na Dziś", async ({
+  test("„Zapisz bieg” 10 km w 58:00 → tempo 5:48 → bieg w kalendarzu Sportu i głównym, karta biegu na Dziś", async ({
     page,
   }, info) => {
     await zalozKontoNawykow(page, info.project.name);
@@ -157,10 +164,13 @@ test.describe("sport (web)", () => {
 
     await web.getByRole("button", { name: "Dodaj trening" }).click();
     await page.getByRole("menuitem", { name: /^Bieg/ }).click();
-    const okno = page.getByRole("dialog", { name: "Nowy bieg" });
+    const okno = page.getByRole("dialog");
     await okno.getByRole("textbox", { name: "Dystans" }).fill("10");
     await okno.getByRole("textbox", { name: "Czas" }).fill("58:00");
     await expect(okno.getByTestId("tempo")).toHaveText("5:48 /km");
+    await okno.getByRole("button", { name: "Dalej" }).click();
+    await okno.getByRole("button", { name: "Dalej" }).click();
+    await okno.getByRole("radio", { name: "5", exact: true }).click();
     await okno.getByRole("button", { name: "Zapisz bieg" }).click();
     await expect(okno).toBeHidden();
 
@@ -260,6 +270,7 @@ test.describe("sport (web)", () => {
     await trening.getByRole("button", { name: "Zapisz trening" }).click();
     const okno = page.getByRole("dialog", { name: "Zapisać trening?" });
     await expect(okno).toContainText("Puste serie (1) nie zostaną zapisane.");
+    await okno.getByRole("radio", { name: "7", exact: true }).click();
     await okno.getByRole("button", { name: "Zapisz trening" }).click();
 
     // Ten sam adres pokazuje podsumowanie, a w bazie trening zamyka dzisiejszy dzień planu
@@ -336,7 +347,9 @@ test.describe("sport (web)", () => {
     await trening.getByLabel("Wyciskanie, seria 1, ciężar").fill("60");
     await trening.getByLabel("Wyciskanie, seria 1, powtórzenia").fill("8");
     await trening.getByRole("button", { name: "Zapisz trening" }).click();
-    await page.getByRole("dialog", { name: "Zapisać trening?" }).getByRole("button", { name: "Zapisz trening" }).click();
+    const zapis = page.getByRole("dialog", { name: "Zapisać trening?" });
+    await zapis.getByRole("radio", { name: "7", exact: true }).click();
+    await zapis.getByRole("button", { name: "Zapisz trening" }).click();
     await expect(page.getByTestId("gym-summary")).toBeVisible();
 
     const { data: sesje } = await admin
@@ -385,7 +398,7 @@ test.describe("sport (web)", () => {
     await expect(plan).toBeHidden();
   });
 
-  test("„Nowy wpis” w kalendarzu → Bieg otwiera okno biegu, Siłownia okno planu, a w minionym dniu wpis", async ({
+  test("„Nowy wpis” w kalendarzu → przyszły Bieg i Siłownia otwierają planowanie, a w minionym dniu wpis", async ({
     page,
   }, info) => {
     const userId = await zalozKontoNawykow(page, info.project.name);
@@ -398,11 +411,11 @@ test.describe("sport (web)", () => {
       .getByRole("dialog", { name: "Nowy wpis" })
       .getByRole("link", { name: /Bieg/ })
       .click();
-    await expect(page).toHaveURL(
-      new RegExp(`/sport\\?nowy=bieg&data=${WTOREK}&godzina=10:00`),
-    );
-    const okno = page.getByRole("dialog", { name: "Nowy bieg" });
-    await expect(okno.getByRole("textbox", { name: "Start" })).toHaveValue("10:00");
+    await expect(page).toHaveURL(/\/sport\?miesiac=/);
+    // Przyszły termin: od razu „Jaki bieg?” w planowaniu, z godziną ze slotu
+    const okno = page.getByRole("dialog");
+    await okno.getByRole("button", { name: "Dalej" }).click();
+    await expect(okno.getByRole("textbox", { name: "Od", exact: true })).toHaveValue("10:00");
     await okno.getByRole("button", { name: "Anuluj" }).click();
 
     // Tydzień naprzód i wstecz od dziś: pierwszy slot jest zawsze w przyszłości, drugi zawsze miniony
@@ -415,7 +428,8 @@ test.describe("sport (web)", () => {
         .click();
     };
     await silowniaZeSlotu(przesunDate(dzisWarszawa(), 7));
-    const plan = page.getByRole("dialog", { name: "Zaplanuj trening" });
+    const plan = page.getByRole("dialog");
+    await plan.getByRole("radio", { name: /^Bez szablonu/ }).click();
     await expect(plan.getByRole("textbox", { name: "Od", exact: true })).toHaveValue("10:00");
     await expect(page).toHaveURL(/\/sport\?miesiac=/);
     const { count } = await adminClient()

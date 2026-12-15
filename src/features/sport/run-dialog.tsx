@@ -1,7 +1,7 @@
 "use client";
 
-// Okno „Nowy bieg” (CMRunDialog) i edycja biegu. Tempo, kcal i tydzień liczą się na żywo; bez czasu bieg zapisuje się
-// jako plan. Wynik zaplanowanego biegu wpisuje się w RunResultDialog.
+// Okno „Edytuj bieg” (CMSport rd): wszystko w jednym oknie. Tempo, kcal i tydzień liczą się na żywo; bez czasu bieg
+// zostaje planem. Nowy bieg zapisuje się w krokach (RunSteps), a wynik zaplanowanego w RunResultDialog.
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -18,17 +18,13 @@ import {
   BLAD_PRZYSZLOSCI,
   formatDuration,
   formatPace,
-  hhmm,
-  parseHour,
   parseKm,
-  RUN_KIND_LABEL,
   runFormInput,
   type IsoDate,
   type RunKind,
   type SportItem,
 } from "./model";
 import { undoRunResult } from "./run-result-dialog";
-import { deleteItems, undoSession } from "./session-actions";
 import {
   DateField,
   FERR,
@@ -37,7 +33,6 @@ import {
   POLE,
   RpeScale,
   SportDialog,
-  SwitchRow,
   trudnoscSlownie,
   useSave,
   useUndoToast,
@@ -46,13 +41,29 @@ import { Znaczek } from "./sport-readouts";
 import { liczba } from "./week-model";
 
 // Kolejność i etykiety chipów z makiety; tytuł sesji w bazie to pełna etykieta rodzaju
-const RODZAJE: [RunKind, string][] = [
+export const RODZAJE: [RunKind, string][] = [
   ["easy", "Spokojny"],
   ["long", "Długi"],
   ["intervals", "Interwały"],
   ["tempo", "Tempo"],
   ["race", "Zawody"],
 ];
+
+// Znaczek przy tempie: szybciej albo wolniej niż średnio (wymaga TooltipProvider)
+export function TempoBadge({ tempoS, avgPaceS }: { tempoS: number; avgPaceS: number | null }) {
+  if (avgPaceS === null) return null;
+  const roznica = Math.round(tempoS - avgPaceS);
+  return (
+    <Znaczek
+      side="top"
+      tri={{
+        dir: roznica < 0 ? "up" : roznica > 0 ? "dn" : "eq",
+        h: roznica < 0 ? `Szybciej o ${-roznica} s/km` : roznica > 0 ? `Wolniej o ${roznica} s/km` : "Tak jak średnio",
+        d: `${roznica === 0 ? "Twoje średnie tempo to" : "niż Twoje średnie tempo"} ${formatPace(avgPaceS)} /km z ostatnich biegów`,
+      }}
+    />
+  );
+}
 
 export function RunDialog({
   item,
@@ -67,11 +78,10 @@ export function RunDialog({
   onSaved,
   onClose,
 }: {
-  // Bieg do edycji; null = nowy bieg
-  item: SportItem | null;
+  // Bieg do edycji
+  item: SportItem;
   // Wynik planu z przyszłą datą: czas jest wymagany, bo pusty przeniósłby plan na dziś
   result?: boolean;
-  // Data i godzina startu (nowy bieg: z adresu; edycja: z biegu)
   date: IsoDate;
   start: string;
   today: IsoDate;
@@ -86,14 +96,13 @@ export function RunDialog({
   onSaved?: () => void;
   onClose: () => void;
 }) {
-  const [kind, setKind] = useState<RunKind>(item?.runKind ?? "easy");
+  const [kind, setKind] = useState<RunKind>(item.runKind ?? "easy");
   const [dzien, setDzien] = useState<IsoDate>(date);
   const [godzina, setGodzina] = useState(start);
-  const [dystans, setDystans] = useState(item?.distanceKm != null ? String(item.distanceKm).replace(".", ",") : "");
-  const [czas, setCzas] = useState(item?.durationS != null ? formatDuration(item.durationS) : "");
-  const [trudnosc, setTrudnosc] = useState<number | null>(item && !item.planned ? item.difficulty : (item?.difficulty ?? 5));
-  const [notatka, setNotatka] = useState(item?.note ?? "");
-  const [wKalendarzu, setWKalendarzu] = useState(item?.showInCalendar ?? true);
+  const [dystans, setDystans] = useState(item.distanceKm !== null ? String(item.distanceKm).replace(".", ",") : "");
+  const [czas, setCzas] = useState(item.durationS !== null ? formatDuration(item.durationS) : "");
+  const [trudnosc, setTrudnosc] = useState<number | null>(item.difficulty);
+  const [notatka, setNotatka] = useState(item.note ?? "");
   // Brakujący dystans pokazujemy dopiero po próbie zapisu
   const [proba, setProba] = useState(false);
   const [zSerwera, setZSerwera] = useState<{ field?: keyof RunInput; message: string } | null>(null);
@@ -104,26 +113,29 @@ export function RunDialog({
   const km = parseKm(dystans);
   // Długość bloku planu zmienia się razem z dystansem (jak „Wydłuż”), więc tempo planu zostaje
   const dlugoscPlanu =
-    item?.planned && item.endLocal !== null
+    item.planned && item.endLocal !== null
       ? Math.max(1, Math.round(item.durationMin * (item.distanceKm && km ? km / item.distanceKm : 1)))
       : null;
   const formularz = runFormInput({
-    id: item?.sessionId ?? null,
+    id: item.sessionId,
     kind,
     date: dzien,
     start: godzina,
     distanceText: dystans,
     durationText: czas,
-    difficulty: bezCzasu ? (item?.difficulty ?? null) : trudnosc,
+    difficulty: bezCzasu ? item.difficulty : trudnosc,
     note: notatka,
-    showInCalendar: wKalendarzu,
+    showInCalendar: item.showInCalendar,
     plannedMin: dlugoscPlanu,
-    feeling: item?.feeling ?? null,
-    savedKm: item?.distanceKm,
+    feeling: item.feeling,
+    savedKm: item.distanceKm,
   });
   const bledy: Partial<Record<keyof RunInput, string>> = formularz.ok ? {} : { ...formularz.errors };
   if (!proba && dystans.trim() === "") delete bledy.distanceKm;
   if (proba && result && czas.trim() === "") bledy.durationS = "Wpisz czas biegu.";
+  // Plan staje się właśnie zrobionym biegiem: bez oceny nie da się go zapisać
+  const bezOceny = item.planned && !bezCzasu && trudnosc === null;
+  const pokazBrakOceny = proba && bezOceny && formularz.ok && formularz.input.durationS !== null;
   if (!bezCzasu && dzien > today) bledy.date = BLAD_PRZYSZLOSCI;
   if (zSerwera?.field) bledy[zSerwera.field] = zSerwera.message;
   // Błąd serwera bez własnego miejsca w oknie idzie do stopki
@@ -138,42 +150,29 @@ export function RunDialog({
     ? { km: formularz.input.distanceKm, s: formularz.input.durationS }
     : null;
   const tempoS = wynik && wynik.s / wynik.km;
-  const roznica = tempoS !== null && avgPaceS !== null ? Math.round(tempoS - avgPaceS) : null;
   // Zrobiony bieg: zapisane kcal, a po zmianie dystansu wzór z wagą z dnia biegu (tak samo liczy zapis)
-  const waga = (item && !item.planned ? item.weightKg : null) ?? profile.weightKg;
-  const kcal = wynik && (item && !item.planned && wynik.km === item.distanceKm && item.kcal !== null ? item.kcal : runKcal(wynik.km, waga));
+  const waga = (item.planned ? null : item.weightKg) ?? profile.weightKg;
+  const kcal = wynik && (!item.planned && wynik.km === item.distanceKm && item.kcal !== null ? item.kcal : runKcal(wynik.km, waga));
 
   // Tydzień po zapisie: bez edytowanego biegu, tylko gdy wybrany dzień jest w tym tygodniu
   const wTygodniu = (d: IsoDate) => week !== null && d >= week.from && d <= addDays(week.from, 6);
   const tydzienKm =
     week !== null && wTygodniu(dzien)
-      ? week.km - (item && !item.planned && wTygodniu(item.date) ? (item.distanceKm ?? 0) : 0) + (wynik?.km ?? 0)
+      ? week.km - (!item.planned && wTygodniu(item.date) ? (item.distanceKm ?? 0) : 0) + (wynik?.km ?? 0)
       : null;
-
-  const startMin = parseHour(godzina);
-  const dlugoscMin = wynik ? Math.round(wynik.s / 60) : bezCzasu ? dlugoscPlanu : null;
-  const blok =
-    startMin === null ? "" : ` · ${hhmm(startMin)}${dlugoscMin !== null ? `–${hhmm((startMin + dlugoscMin) % 1440)}` : ""}`;
 
   async function zapisz() {
     setProba(true);
-    if (!formularz.ok || (!bezCzasu && dzien > today) || (result && !wynik)) return;
+    if (!formularz.ok || (!bezCzasu && dzien > today) || (result && !wynik) || bezOceny) return;
     setZSerwera(null);
     const w = await wyslij(() => saveRun(formularz.input));
     if (!w) return;
     if (!w.ok) return setZSerwera(w);
-    const { id } = w;
     const ile = km !== null ? ` ${liczba(km)} km` : "";
     undoToast(
       wynik ? `Zapisano bieg${ile} · ${formatPace(wynik.s / wynik.km)} /km` : `Zaplanowano bieg${ile}`,
-      item
-        ? // Wynik wpisany w planie wraca do planu; zmienionego biegu nie cofamy, bo poprzednie wartości nadpisał zapis
-          item.planned && wynik
-          ? () => undoRunResult(item)
-          : undefined
-        : id
-          ? () => (wynik ? deleteItems({ sessionIds: [id], occurrences: [] }) : undoSession(id, null))
-          : undefined,
+      // Wynik wpisany w planie wraca do planu; zmienionego biegu nie cofamy, bo poprzednie wartości nadpisał zapis
+      item.planned && wynik ? () => undoRunResult(item) : undefined,
     );
     onSaved?.();
     onClose();
@@ -181,8 +180,7 @@ export function RunDialog({
 
   return (
     <SportDialog
-      title={item ? "Edytuj bieg" : "Nowy bieg"}
-      description="Wpisz bieg po fakcie. Tempo policzymy z dystansu i czasu, a kcal z dystansu i wagi."
+      title="Edytuj bieg"
       onClose={onClose}
       pending={pending}
       info={
@@ -191,12 +189,12 @@ export function RunDialog({
             {bladStopki}
           </p>
         ) : (
-          bezCzasu && <span className="mr-auto text-xs text-muted-foreground">Bez czasu bieg zapisze się jako zaplanowany.</span>
+          bezCzasu && <span className="mr-auto text-xs text-muted-foreground">Bez czasu bieg zostanie zaplanowany.</span>
         )
       }
       actions={
         <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
-          {!bezCzasu ? "Zapisz bieg" : item ? "Zapisz zmiany" : "Zaplanuj bieg"}
+          {item.planned && !bezCzasu ? "Zapisz bieg" : "Zapisz zmiany"}
         </Button>
       }
     >
@@ -296,16 +294,7 @@ export function RunDialog({
               <b data-testid="tempo" className="font-mono text-lg leading-6 font-semibold tabular-nums">
                 {tempoS !== null ? `${formatPace(tempoS)} /km` : "—"}
               </b>
-              {roznica !== null && avgPaceS !== null && (
-                <Znaczek
-                  side="top"
-                  tri={{
-                    dir: roznica < 0 ? "up" : roznica > 0 ? "dn" : "eq",
-                    h: roznica < 0 ? `Szybciej o ${-roznica} s/km` : roznica > 0 ? `Wolniej o ${roznica} s/km` : "Tak jak średnio",
-                    d: `${roznica === 0 ? "Twoje średnie tempo to" : "niż Twoje średnie tempo"} ${formatPace(avgPaceS)} /km z ostatnich biegów`,
-                  }}
-                />
-              )}
+              {tempoS !== null && <TempoBadge tempoS={tempoS} avgPaceS={avgPaceS} />}
             </span>
             {!wynik && <span className="text-xs text-muted-foreground">wpisz dystans i czas</span>}
           </div>
@@ -342,7 +331,10 @@ export function RunDialog({
               setTrudnosc(n);
               setZSerwera(null);
             }}
+            required={item.planned}
+            invalid={pokazBrakOceny}
           />
+          {pokazBrakOceny && <p role="alert" className={FERR}>Wybierz trudność, żeby zapisać trening.</p>}
           {bledy.difficulty && <p role="alert" className={FERR}>{bledy.difficulty}</p>}
         </>
       )}
@@ -364,13 +356,6 @@ export function RunDialog({
         />
       </label>
       {bledy.note && <p role="alert" className={FERR}>{bledy.note}</p>}
-
-      <SwitchRow
-        label="Pokaż w kalendarzu jako blok"
-        hint={wKalendarzu ? `blok „${RUN_KIND_LABEL[kind]}”${blok}` : "bieg zostanie tylko w Sporcie"}
-        checked={wKalendarzu}
-        onChange={setWKalendarzu}
-      />
     </SportDialog>
   );
 }

@@ -10,13 +10,25 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { weekdayOf } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import { STAN } from "./missed-dialog";
-import { hhmm, plPlural, SKIP_REASONS, type IsoDate, type SportItem, type SportStatus } from "./model";
+import { hhmm, plPlural, SKIP_REASONS, type IsoDate, type RunKind, type SportItem, type SportStatus } from "./model";
 import type { Dane } from "./overview-model";
 import { SportIcon, sportColor } from "./sport-icon";
 import { dataKrotko, DNI, liczba, type ExtendableRun, type weekModel } from "./week-model";
 
 // Wartości startowe okna planu: nowy trening danego rodzaju albo `item` do zmiany; templateId null = „Pusty”
-export type PlanPrefill = { kind: "gym" | "run" | "other"; date?: IsoDate; start?: string; end?: string; templateId?: string | null; showInCalendar?: boolean; item?: SportItem };
+// Początek okna planowania. Bez `kind` okno pyta najpierw, co planujesz; z `templateId` od razu o termin.
+// `item` = edycja zaplanowanego treningu w jednym oknie.
+export type PlanPrefill = {
+  kind?: "gym" | "run" | "other";
+  date?: IsoDate;
+  start?: string;
+  end?: string;
+  templateId?: string | null;
+  // Bieg przeniesiony z „Zapisz bieg”
+  distanceText?: string;
+  runKind?: RunKind;
+  item?: SportItem;
+};
 
 export type WeekActions = {
   onMissed: (item: SportItem) => void;

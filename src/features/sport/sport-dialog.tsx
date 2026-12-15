@@ -109,7 +109,7 @@ export function SportDialog({
   // .sx-kk nad tytułem
   kk?: string;
   title: string;
-  description: string;
+  description?: string;
   // Opis z datą i godziną cyframi mono
   mono?: boolean;
   wide?: boolean;
@@ -141,6 +141,7 @@ export function SportDialog({
         {...(alert && { role: "alertdialog" })}
         showCloseButton={closable}
         onEscapeKeyDown={onEscapeKeyDown}
+        {...(!description && { "aria-describedby": undefined })}
         {...fokus}
         className={cn(
           "flex max-h-[calc(100vh-48px)] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none",
@@ -151,9 +152,11 @@ export function SportDialog({
         <div className="flex-none px-5 pt-5 pb-1">
           {kk && <span className="kk mt-1 block">{kk}</span>}
           <DialogTitle className="m-0 mb-0.5 pr-9 font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-medium tracking-[-.01em]">{title}</DialogTitle>
-          <DialogPrimitive.Description className={cn("m-0 text-[13px] leading-5 text-[#52525b]", mono && "font-mono tabular-nums")}>
-            {description}
-          </DialogPrimitive.Description>
+          {description && (
+            <DialogPrimitive.Description className={cn("m-0 text-[13px] leading-5 text-[#52525b]", mono && "font-mono tabular-nums")}>
+              {description}
+            </DialogPrimitive.Description>
+          )}
         </div>
         {children && <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-5 py-3.5">{children}</div>}
         <div className={cn("flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5", alert && "mt-3")}>
@@ -184,6 +187,7 @@ export function DateField({
   describedBy,
   label = "Data",
   full = false,
+  text,
   className,
 }: {
   // null = jeszcze nie wybrana
@@ -205,6 +209,8 @@ export function DateField({
   label?: string;
   // dd.mm.rrrr zamiast dnia tygodnia
   full?: boolean;
+  // Napis przycisku zamiast daty („Inny dzień”)
+  text?: string;
   className?: string;
 }) {
   const [otwarty, setOtwarty] = useState(false);
@@ -230,8 +236,8 @@ export function DateField({
             className,
           )}
         >
-          <CalendarIcon aria-hidden="true" className="size-[15px] text-muted-foreground" />
-          <b className="font-mono text-[13px] font-semibold tabular-nums">{napis}</b>
+          <CalendarIcon aria-hidden="true" className={cn("size-[15px]", text === undefined && "text-muted-foreground")} />
+          {text ?? <b className="font-mono text-[13px] font-semibold tabular-nums">{napis}</b>}
         </Button>
       </PopoverPrimitive.Trigger>
       <PopoverContent align="start" aria-label="Wybierz datę" className="w-auto rounded-[8px] border-black/[.07] p-2.5">
@@ -264,11 +270,27 @@ export function DateField({
 }
 
 // .rpe10: 1–4 zielony, 5–7 bursztynowy, 8–10 pomarańczowy; drugi klik zdejmuje wybór
-export function RpeScale({ value, onChange }: { value: number | null; onChange: (n: number | null) => void }) {
+export function RpeScale({
+  value,
+  onChange,
+  required,
+  invalid = false,
+  describedBy,
+}: {
+  value: number | null;
+  onChange: (n: number | null) => void;
+  required?: boolean;
+  // Próba zapisu bez oceny: czerwone ramki
+  invalid?: boolean;
+  describedBy?: string;
+}) {
   return (
     <ToggleGroup
       type="single"
       aria-label="Trudność od 1 do 10"
+      aria-required={required}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
       value={value === null ? "" : String(value)}
       onValueChange={(v) => onChange(v ? Number(v) : null)}
       spacing={1}
@@ -280,6 +302,7 @@ export function RpeScale({ value, onChange }: { value: number | null; onChange: 
           value={String(n)}
           className={cn(
             "h-8 w-full rounded-[8px] border border-black/10 bg-white px-0 text-[13px] font-medium text-[#52525b] hover:bg-[#f4f4f5] hover:text-[#52525b] data-[state=on]:text-white",
+            invalid && "border-[#d1453b]",
             n >= 8
               ? "data-[state=on]:border-[#c2410c] data-[state=on]:bg-[#c2410c]"
               : n >= 5
