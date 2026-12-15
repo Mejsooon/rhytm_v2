@@ -62,14 +62,12 @@ export const byPosition = (a: PageRow, b: PageRow): number => a.position - b.pos
 
 // ---------- Strona ----------
 
-// Inicjały kafla: dwa pierwsze słowa; strona bez nazwy to „Bez tytułu”
+// Inicjały kafla jak w makiecie: dwa pierwsze słowa bez spójników („Filmy i seriale” → FS), a z jednego słowa dwie litery
 export function initials(title: string): string {
-  return (title.trim() || "Bez tytułu")
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => [...w][0])
-    .join("")
-    .toUpperCase();
+  const slowa = (title.trim() || "Bez tytułu").split(/\s+/);
+  const wazne = slowa.filter((w) => [...w].length > 1);
+  const [a, b] = wazne.length > 0 ? wazne : slowa;
+  return (b ? [...a][0] + [...b][0] : [...a].slice(0, 2).join("")).toUpperCase();
 }
 
 // Nadtytuł (r. 2)

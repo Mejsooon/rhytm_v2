@@ -20,7 +20,7 @@ const zwykly = (t: string) => t.replaceAll(" ", " ");
 
 describe("strona", () => {
   it("inicjały i nadtytuł", () => {
-    expect([initials("Filmy i seriale"), initials("Zakupy"), initials("")]).toEqual(["FI", "Z", "BT"]);
+    expect([initials("Filmy i seriale"), initials("Zakupy"), initials("")]).toEqual(["FS", "ZA", "BT"]);
     const p = tabela(pusta());
     expect(kicker(p.page, p.fields, p.rows)).toBe("pusta tabela");
     expect(kicker({ templateKey: null }, fields, rows)).toBe("nowa tabela");

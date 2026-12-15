@@ -13,7 +13,7 @@ Rozważone: (a) nowy moduł z osobnymi tabelami, (b) przerobienie starych kompon
 ## Reguły
 
 **Strona**
-1. Strona ma nazwę, opis (do 300 znaków, edycja w miejscu, puste pole pokazuje „Dodaj opis strony…”), kolor z sześciu (`NCOL` z makiety; nowa pusta: szary `#71717a`) i ikonę w pasku. Kafel pokazuje inicjały (dwa pierwsze słowa, `N.ini`). Nazwę edytuje się klikiem w tytuł, kolor i ikonę klikiem w kafel.
+1. Strona ma nazwę, opis (do 300 znaków, edycja w miejscu, puste pole pokazuje „Dodaj opis strony…”), kolor z sześciu (`NCOL` z makiety; nowa pusta: szary `#71717a`) i ikonę w pasku. Kafel pokazuje inicjały (dwa pierwsze słowa bez jednoliterowych, z jednego słowa dwie litery: FS, ZA). Nazwę edytuje się klikiem w tytuł, kolor i ikonę klikiem w kafel.
 2. Nadtytuł: strona z szablonu „tabela z szablonu”, bez szablonu z jedną kolumną i bez wierszy „pusta tabela”, inaczej „nowa tabela”.
 3. Szablony: sześć z makiety (`TPL`), klucze `sites, plugins, films, shop, people, ideas`, kolumny i kolory z makiety. Dawna strona `websites` zostaje ze swoimi kolumnami i wierszami jako zwykła strona z szablonu; nie da się jej utworzyć drugi raz. Onboarding („Websites” w `pending_pages`) zakłada teraz `sites`.
 4. Nowa strona: okno `CMPageNew`, cztery sposoby startu. CSV przy zakładaniu rozpoznaje typy (liczba, data, link, checkbox, ocena 1–5 gdy nagłówek zawiera „ocena”, wybór gdy najwyżej 12 różnych wartości powtarza się, inaczej tekst). Wklejone linki: zły link nie blokuje pozostałych; do 100 linków.
