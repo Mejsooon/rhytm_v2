@@ -1,10 +1,12 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-14 (Podróże scalone, PR 85).
+Ostatnia aktualizacja: 2026-12-15 (Strony na gałęzi, przed migracją).
 
 ## Następny krok (start w nowym czacie)
 
-**Teraz: czekamy na sprawdzenie Podróży przez Mejsona i jego sygnał, która sekcja następna.** Z makietami gotowe do budowy: Strony (`CMPage…`), Ustawienia i Kosz, Logowanie i Onboarding.
+**Teraz: Strony wg „Rhytm Data Design” są gotowe na gałęzi `feat/strony-data-design` i czekają na migrację i scalenie** (spec `specs/2026-12-15-strony-design.md`, plan `plans/2026-12-15-strony.md`, dziennik `dziennik/2026-12-15.md`).
+- Kolejność: przegląd gałęzi i zielone CI → Mejson puszcza `20261228100000_strony.sql` (`pnpm exec supabase db push --remote`) → scalenie po „scal do main”. Migracja niczego nie usuwa, a stary kod na niej działa; nowy kod bez niej nie działa.
+- Po Stronach: zmiany kanwy z 15.12 w gotowych sekcjach (lista w `odlozone.md`). Z makietami gotowe do budowy: Ustawienia i Kosz, Logowanie i Onboarding.
 - Do Ustawień odłożone: powiadomienia Podróży (wylot, check-in, płatność), limit 3 podróży w planie Free, powiadomienie o posiłku, limit 8 przepisów w planie Free, przebudowa karty „Cele”. Do Onboardingu: krok z kcal. Osobno: produkty markowe.
 - Zacząć od świeżej kopii roboczej z `origin/main`. Kolejność pracy i wskazówki dla wszystkich sekcji są w punkcie „Pieniądze” niżej.
 - `cacheComponents` trzyma opuszczony ekran w `<Activity>`: stan zostaje po wyjściu, więc to, co ma zniknąć, czyścić w sprzątaniu `useLayoutEffect`.
@@ -57,7 +59,7 @@ Aplikacja Mejsona do organizacji życia. Moduły:
 - **Projekty:** kamienie, zadania i bloki w Kalendarzu.
 - **Odżywianie:** kcal i makro dnia, plan tygodnia, przepisy, produkty, zakupy.
 - **Podróże:** wyjazdy z mapą, planem dni, rezerwacjami, budżetem i pakowaniem.
-- **Moduły z katalogu (Strony WWW):** tabele z szablonów.
+- **Strony:** własne tabele użytkownika z szablonu, puste, z CSV albo z linków (od sekcji Strony; wcześniej katalog modułów).
 - **Hasła:** sejf zero-knowledge.
 - **Onboarding i ustawienia.**
 
