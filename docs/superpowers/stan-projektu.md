@@ -1,11 +1,11 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-15 (Strony scalone, PR 95).
+Ostatnia aktualizacja: 2026-12-15 (czytelność scalona, PR 96).
 
 ## Następny krok (start w nowym czacie)
 
 **Teraz: Strony są scalone (PR 95) i na produkcji; czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-15-strony-design.md`, dziennik i „Do decyzji” w `dziennik/2026-12-15.md`).
-- **Czytelność na gotowych ekranach** (kanwa z 15.12): gałąź `feat/czytelnosc-data-design`, bez migracji, czeka na „scal do main”. „Do decyzji” 1–5 w `dziennik/2026-12-15.md`.
+- **Czytelność na gotowych ekranach** (kanwa z 15.12): scalona 15.12 (PR 96), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–5 w `dziennik/2026-12-15.md`.
 - Następne, osobnymi pull requestami (decyzja Mejsona): okno „Nowy blok” z pustym Dziś, potem okna Sportu w krokach; lista w `odlozone.md`. Potem sekcje: Ustawienia i Kosz, Logowanie i Onboarding.
 - Do Ustawień odłożone: powiadomienia Podróży (wylot, check-in, płatność), limit 3 podróży w planie Free, powiadomienie o posiłku, limit 8 przepisów w planie Free, przebudowa karty „Cele”. Do Onboardingu: krok z kcal. Osobno: produkty markowe.
 - Zacząć od świeżej kopii roboczej z `origin/main`. Kolejność pracy i wskazówki dla wszystkich sekcji są w punkcie „Pieniądze” niżej.
