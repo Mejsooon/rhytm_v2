@@ -2991,6 +2991,14 @@ export type Database = {
         Args: { p_block_id: string; p_values: Json };
         Returns: number;
       };
+      add_field_option: {
+        Args: { p_field_id: string; p_option: Json; p_row_ids: string[] };
+        Returns: Json;
+      };
+      trash_page_rows: {
+        Args: Record<PropertyKey, never>;
+        Returns: { id: string; title: string | null; page_title: string; deleted_at: string; children: number }[];
+      };
       stale_page_images: {
         Args: { p_limit: number };
         Returns: string[];

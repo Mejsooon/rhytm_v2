@@ -1,5 +1,5 @@
 begin;
-select plan(101);
+select plan(116);
 
 -- A: strony, podwiersze i treść. B: próbuje ruszyć dane A. C (Free): limit 3 stron.
 insert into auth.users (id, email) values
@@ -19,16 +19,18 @@ select ok((select bool_and(has_function_privilege('authenticated', n.f, 'execute
   'public.create_page(text, text, text, jsonb, text, text)', 'public.save_row_body(uuid, jsonb, int)',
   'public.delete_page_rows(uuid[])', 'public.restore_page_rows(uuid[])', 'public.insert_page_rows(uuid, jsonb)',
   'public.purge_page_rows(uuid, uuid[], uuid[])', 'public.set_row_values(uuid, jsonb)',
+  'public.add_field_option(uuid, jsonb, uuid[])', 'public.trash_page_rows()',
   'public.restore_field(uuid, jsonb, jsonb, jsonb)']) as n (f)), 'authenticated wykonuje funkcje Stron');
 select ok((select not bool_or(has_function_privilege('anon', n.f, 'execute')) from unnest(array[
   'public.create_page(text, text, text, jsonb, text, text)', 'public.save_row_body(uuid, jsonb, int)',
   'public.delete_page_rows(uuid[])', 'public.restore_page_rows(uuid[])', 'public.insert_page_rows(uuid, jsonb)',
   'public.purge_page_rows(uuid, uuid[], uuid[])', 'public.set_row_values(uuid, jsonb)',
+  'public.add_field_option(uuid, jsonb, uuid[])', 'public.trash_page_rows()',
   'public.restore_field(uuid, jsonb, jsonb, jsonb)', 'public.stale_page_images(int)', 'public.dispatch_image_cleanup()',
   'public.page_rows_parent_guard()', 'public.page_rows_children_follow()']) as n (f)), 'anon nie wykonuje żadnej');
 select ok((select not bool_or(p.prosecdef) from pg_proc as p where p.pronamespace = 'public'::regnamespace and p.proname in (
   'create_page', 'save_row_body', 'delete_page_rows', 'restore_page_rows', 'insert_page_rows', 'purge_page_rows',
-  'set_row_values', 'restore_field')), 'funkcje użytkownika działają z jego uprawnieniami');
+  'set_row_values', 'add_field_option', 'trash_page_rows', 'restore_field')), 'funkcje użytkownika działają z jego uprawnieniami');
 select hasnt_function('public', 'create_page', array['text', 'text', 'text', 'jsonb'], 'stara wersja create_page usunięta');
 select ok(has_function_privilege('service_role', 'public.stale_page_images(int)', 'execute')
   and not has_function_privilege('authenticated', 'public.stale_page_images(int)', 'execute'),
@@ -106,14 +108,35 @@ select throws_ok($$select public.save_row_body(gen_random_uuid(), '[]'::jsonb, 0
 -- ---------- Komórki ----------
 select is(public.set_row_values('b0000000-0000-0000-0000-000000000001', '{
   "e0000000-0000-0000-0000-000000000001":{"f0000000-0000-0000-0000-000000000003":null},
-  "e0000000-0000-0000-0000-000000000004":{"f0000000-0000-0000-0000-000000000002":350,"f0000000-0000-0000-0000-000000000003":"gravel"},
-  "e0000000-0000-0000-0000-0000000000ff":{"f0000000-0000-0000-0000-000000000002":1}}'::jsonb), 2, 'set_row_values liczy zapisane wiersze');
+  "e0000000-0000-0000-0000-000000000004":{"f0000000-0000-0000-0000-000000000002":350,"f0000000-0000-0000-0000-000000000003":"gravel"}}'::jsonb),
+  2, 'set_row_values liczy zapisane wiersze');
 select ok((select not (r.values ? 'f0000000-0000-0000-0000-000000000003') and r.values ->> 'f0000000-0000-0000-0000-000000000002' = '7'
   from public.page_rows as r where r.id = pg_temp.w(1)), 'null usuwa klucz, inne zostają');
 select is(pg_temp.v(4, 'f0000000-0000-0000-0000-000000000002') || pg_temp.v(4, 'f0000000-0000-0000-0000-000000000003')
   || pg_temp.v(4, 'f0000000-0000-0000-0000-000000000001'), '350gravelRower', 'kilka komórek wiersza naraz');
-select is(public.set_row_values((select b.id from public.page_blocks as b where b.page_id = current_setting('test.stara')::uuid),
-  '{"e0000000-0000-0000-0000-000000000004":{"a":1}}'::jsonb), 0, 'wiersz z innego bloku pominięty');
+select throws_ok($$select public.set_row_values((select b.id from public.page_blocks as b where b.page_id = current_setting('test.stara')::uuid),
+  '{"e0000000-0000-0000-0000-000000000004":{"a":1}}'::jsonb)$$, 'P0002', 'row_missing', 'wiersz z innego bloku odrzucony');
+select throws_ok($$select public.set_row_values('b0000000-0000-0000-0000-000000000001', '{
+  "e0000000-0000-0000-0000-000000000004":{"f0000000-0000-0000-0000-000000000002":1},
+  "e0000000-0000-0000-0000-0000000000ff":{"f0000000-0000-0000-0000-000000000002":1}}'::jsonb)$$, 'P0002', 'row_missing', 'brak jednego wiersza');
+select is(pg_temp.v(4, 'f0000000-0000-0000-0000-000000000002'), '350', 'i nic się nie zapisuje');
+
+-- ---------- Opcje ----------
+insert into public.page_fields (id, block_id, name, type, config, position) values
+  ('f0000000-0000-0000-0000-000000000008', 'b0000000-0000-0000-0000-000000000001', 'Etap', 'status', '{"role":"status","options":[{"id":"o1","label":"Nowy","color":"#000"}]}', 9);
+select is(public.add_field_option('f0000000-0000-0000-0000-000000000008', '{"id":"o2","label":"Pilne","color":"#111"}', array[pg_temp.w(1)]) ->> 'id', 'o2', 'nowa opcja');
+-- Druga karta nie zna o2: jej opcja dochodzi obok, a powtórzona nazwa wskazuje istniejącą
+select is(public.add_field_option('f0000000-0000-0000-0000-000000000008', '{"id":"o3","label":"Później","color":"#222"}', '{}') ->> 'id', 'o3', 'opcja z drugiej karty');
+select is(public.add_field_option('f0000000-0000-0000-0000-000000000008', '{"id":"o4","label":" pilne ","color":"#333"}', array[pg_temp.w(4)]) ->> 'id', 'o2', 'bez powtórzonej nazwy');
+select is((select f.config ->> 'role' || (select string_agg(o ->> 'id', ',') from jsonb_array_elements(f.config -> 'options') as o)
+  from public.page_fields as f where f.id = 'f0000000-0000-0000-0000-000000000008'), 'statuso1,o2,o3', 'żadna opcja nie ginie, reszta ustawień zostaje');
+select is(pg_temp.v(1, 'f0000000-0000-0000-0000-000000000008') || pg_temp.v(4, 'f0000000-0000-0000-0000-000000000008'), 'o2o2', 'wiersze mają wybraną opcję');
+select throws_ok($$select public.add_field_option('f0000000-0000-0000-0000-000000000008', '{"id":"o5","label":"X","color":""}', array[pg_temp.w(99)])$$,
+  'P0002', 'row_missing', 'brak wiersza cofa też opcję');
+select is((select jsonb_array_length(f.config -> 'options') from public.page_fields as f where f.id = 'f0000000-0000-0000-0000-000000000008'), 3, 'opcji dalej trzy');
+select throws_ok($$select public.add_field_option('f0000000-0000-0000-0000-000000000003', '{"id":"o5","label":"X","color":""}', '{}')$$,
+  'P0002', 'field_changed', 'opcja tylko w Wyborze i Statusie');
+select public.delete_field('f0000000-0000-0000-0000-000000000008');
 
 -- ---------- Kosz z podwierszami ----------
 select is(public.delete_page_rows(array[pg_temp.w(2)]), array[pg_temp.w(2)], 'usunięty sam podwiersz');
@@ -122,6 +145,11 @@ select is((select array_agg(u.id order by u.id) from unnest(current_setting('tes
   array[pg_temp.w(1), pg_temp.w(3), pg_temp.w(4)], 'zwraca faktycznie usunięte, z żywymi podwierszami');
 select is((select count(distinct r.deleted_at)::int from public.page_rows as r where r.id in (pg_temp.w(1), pg_temp.w(3), pg_temp.w(4))),
   1, 'jeden deleted_at dla całej grupy');
+select throws_ok($$select public.set_row_values('b0000000-0000-0000-0000-000000000001',
+  '{"e0000000-0000-0000-0000-000000000004":{"f0000000-0000-0000-0000-000000000002":1}}'::jsonb)$$, 'P0002', 'row_missing', 'komórka wiersza z Kosza się nie zapisuje');
+select results_eq($$select t.id, t.title, t.page_title, t.children from public.trash_page_rows() as t order by t.id$$,
+  $$values (pg_temp.w(1), 'Remont', 'Zakupy', 1), (pg_temp.w(2), 'Płytki', 'Zakupy', 0), (pg_temp.w(4), 'Rower', 'Zakupy', 0)$$,
+  'Kosz: grupa to jeden wpis z liczbą podwierszy, podwiersz usunięty sam ma swój');
 select throws_ok($$select public.restore_page_rows(array[pg_temp.w(2)])$$, 'P0001', 'parent_in_trash', 'podwiersz nie wraca bez nadrzędnego');
 select throws_ok($$update public.page_rows set deleted_at = null where id = pg_temp.w(2)$$, 'P0001', 'parent_in_trash', 'także zwykłym zapisem');
 select throws_ok($$insert into public.page_rows (block_id, parent_id) values ('b0000000-0000-0000-0000-000000000001', pg_temp.w(1))$$,
@@ -155,6 +183,12 @@ select is((select count(distinct r.position)::int from public.page_rows as r whe
   7, 'bez dwóch wierszy na tym samym miejscu');
 select results_eq($$select r.parent_id, r.body -> 0 ->> 'v' from public.page_rows as r where r.id in (pg_temp.w(11), pg_temp.w(12)) order by r.id$$,
   $$values (null::uuid, 'Plan'::text), (pg_temp.w(11), null)$$, 'kopia niesie treść i podwiersze');
+-- Ponowienie po zerwanej odpowiedzi: te same id, nic się nie dubluje ani nie przesuwa
+select public.insert_page_rows('b0000000-0000-0000-0000-000000000001', '[
+  {"id":"e0000000-0000-0000-0000-000000000012","parent_id":"e0000000-0000-0000-0000-000000000011","values":{"n":"inna"},"position":4},
+  {"id":"e0000000-0000-0000-0000-000000000011","values":{"n":"inna"},"position":3}]'::jsonb);
+select is((select string_agg(r.position || coalesce(r.values ->> 'n', ''), ',' order by r.position) from public.page_rows as r where r.block_id = 'b0000000-0000-0000-0000-000000000001'),
+  '0,1,2,3Remont (kopia),4Farba,5,8', 'ponowiona paczka niczego nie zmienia');
 select throws_ok($$select public.insert_page_rows('b0000000-0000-0000-0000-000000000001', '{"a":1}'::jsonb)$$, 'P0001', null, 'lista musi być tablicą');
 select throws_ok($$select public.insert_page_rows('b0000000-0000-0000-0000-000000000001', (select jsonb_agg('{}'::jsonb) from generate_series(1, 5001)))$$,
   'P0001', null, 'najwyżej 5000 wierszy');
@@ -173,6 +207,16 @@ select ok(not exists (select 1 from public.page_fields as f where f.id = 'f00000
   'kolumna z importu znika ze śladami');
 select throws_ok($$select public.purge_page_rows('b0000000-0000-0000-0000-000000000001', '{}', array['f0000000-0000-0000-0000-000000000001']::uuid[])$$,
   'P0001', 'Pola tytułowego nie można usunąć', 'kolumna nazwy zostaje');
+
+-- Duża grupa: podwiersze nie wypychają innych wpisów z Kosza
+select public.insert_page_rows('b0000000-0000-0000-0000-000000000001', jsonb_build_array(jsonb_build_object('id', pg_temp.w(2000)))
+  || (select jsonb_agg(jsonb_build_object('id', pg_temp.w(2000 + n), 'parent_id', pg_temp.w(2000))) from generate_series(1, 1200) as n));
+select public.delete_page_rows(array[pg_temp.w(4)]);
+select public.delete_page_rows(array[pg_temp.w(2000)]);
+select results_eq('select t.id, t.children from public.trash_page_rows() as t', $$values (pg_temp.w(2000), 1200), (pg_temp.w(4), 0)$$,
+  'grupa z 1200 podwierszami to jeden wpis i nie zasłania pozostałych');
+select public.purge_page_rows('b0000000-0000-0000-0000-000000000001', array[pg_temp.w(2000)], '{}');
+select public.restore_page_rows(array[pg_temp.w(4)]);
 
 -- ---------- Cofnięcie zmian kolumny ----------
 select public.delete_page_rows(array[pg_temp.w(4)]);
@@ -258,8 +302,10 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select throws_ok($$select public.save_row_body(pg_temp.w(1), '[]'::jsonb, 2)$$, 'P0002', null, 'B nie zapisze treści A');
 select is(public.delete_page_rows(array[pg_temp.w(1)]), '{}'::uuid[], 'B nie usunie wierszy A');
 select lives_ok($$select public.restore_page_rows(array[pg_temp.w(1)])$$, 'przywracanie cudzych pomija');
-select is(public.set_row_values('b0000000-0000-0000-0000-000000000001',
-  '{"e0000000-0000-0000-0000-000000000001":{"f0000000-0000-0000-0000-000000000001":"hack"}}'::jsonb), 0, 'B nie zmieni komórek A');
+select throws_ok($$select public.set_row_values('b0000000-0000-0000-0000-000000000001',
+  '{"e0000000-0000-0000-0000-000000000001":{"f0000000-0000-0000-0000-000000000001":"hack"}}'::jsonb)$$, 'P0002', 'row_missing', 'B nie zmieni komórek A');
+select throws_ok($$select public.add_field_option('f0000000-0000-0000-0000-000000000002', '{"id":"o","label":"hack","color":""}', '{}')$$,
+  'P0002', 'field_changed', 'ani opcji kolumn A');
 select throws_ok($$select public.insert_page_rows('b0000000-0000-0000-0000-000000000001', '[{"values":{},"position":0}]'::jsonb)$$,
   '42501', null, 'B nie doda wierszy do bloku A');
 select throws_ok($$select public.restore_field('b0000000-0000-0000-0000-000000000001',

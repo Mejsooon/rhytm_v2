@@ -119,6 +119,7 @@ create trigger page_rows_children_follow
   execute function public.page_rows_children_follow();
 
 -- Zapis treści z wersją (r. 20). Zwraca nową wersję; ponowiony zapis tej samej treści nie jest konfliktem.
+-- Wiersz z Kosza też przyjmuje treść: to ostatnie znaki z zamykanego panelu, wrócą razem z wierszem.
 create function public.save_row_body(p_row_id uuid, p_body jsonb, p_version int)
 returns int
 language plpgsql
@@ -193,6 +194,7 @@ $$;
 -- Nowe wiersze z gotowymi id (duplikat, import). p_rows: [{id?, parent_id?, values, body?, position?}].
 -- position to miejsce wiersza po wstawieniu całej paczki: istniejące wiersze od tego miejsca przesuwają się dalej.
 -- Bez position wiersz trafia na koniec bloku, w kolejności tablicy.
+-- Wiersz, który już jest w bloku, zostaje bez zmian: ponowienie po zerwanej odpowiedzi nie robi duplikatu.
 create function public.insert_page_rows(p_block_id uuid, p_rows jsonb)
 returns void
 language plpgsql
@@ -205,6 +207,13 @@ begin
   if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) > 5000 then
     raise exception 'Nieprawidłowa lista wierszy';
   end if;
+
+  select coalesce(jsonb_agg(e.value order by e.ordinality), '[]'::jsonb) into p_rows
+  from jsonb_array_elements(p_rows) with ordinality as e
+  where not exists (
+    select 1 from public.page_rows as r
+    where r.id = (e.value ->> 'id')::uuid and r.block_id = p_block_id and r.user_id = auth.uid()
+  );
 
   with nowe as (
     -- Ile starych wierszy ma zostać przed nowym: jego miejsce minus nowe wiersze przed nim
@@ -263,7 +272,7 @@ end;
 $$;
 
 -- Komórki wielu wierszy w jednym poleceniu. p_values: {id wiersza: {id pola: wartość | null}}; null usuwa klucz,
--- pozostałe klucze wiersza zostają. Zwraca liczbę zapisanych wierszy (mniejsza = któregoś już nie ma).
+-- pozostałe klucze wiersza zostają. Wszystko albo nic: gdy któregoś wiersza nie ma albo jest w Koszu, wyjątek row_missing.
 create function public.set_row_values(p_block_id uuid, p_values jsonb)
 returns int
 language plpgsql
@@ -282,10 +291,85 @@ begin
     select jsonb_object_agg(k.key, k.value) from jsonb_each(w.value) as k where k.value <> 'null'::jsonb
   ), '{}'::jsonb)
   from jsonb_each(coalesce(p_values, '{}'::jsonb)) as w
-  where r.id = w.key::uuid and r.block_id = p_block_id and r.user_id = auth.uid();
+  where r.id = w.key::uuid and r.block_id = p_block_id and r.user_id = auth.uid() and r.deleted_at is null;
   get diagnostics v_count = row_count;
+  if v_count < (select count(*) from jsonb_object_keys(coalesce(p_values, '{}'::jsonb))) then
+    raise exception 'row_missing' using errcode = 'P0002';
+  end if;
   return v_count;
 end;
+$$;
+
+-- Nowa opcja Wyboru albo Statusu, od razu wybrana w podanych wierszach, w jednej transakcji. Blokada kolumny: dwie karty
+-- nie nadpiszą sobie opcji. Gdy opcja o tej nazwie już jest, wybiera ją. Zwraca wybraną opcję.
+create function public.add_field_option(p_field_id uuid, p_option jsonb, p_row_ids uuid[])
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_field public.page_fields;
+  v_options jsonb;
+  v_option jsonb;
+begin
+  select * into v_field from public.page_fields as f
+  where f.id = p_field_id and f.user_id = auth.uid()
+  for update;
+  if not found or v_field.type not in ('select', 'status') then
+    raise exception 'field_changed' using errcode = 'P0002';
+  end if;
+  if coalesce(p_option ->> 'id', '') = '' or btrim(coalesce(p_option ->> 'label', '')) = '' then
+    raise exception 'Nieprawidłowa opcja';
+  end if;
+
+  v_options := coalesce(v_field.config -> 'options', '[]'::jsonb);
+  select e.value into v_option from jsonb_array_elements(v_options) as e
+  where lower(btrim(e.value ->> 'label')) = lower(btrim(p_option ->> 'label'))
+  limit 1;
+  if v_option is null then
+    if jsonb_array_length(v_options) >= 100 then
+      raise exception 'options_limit';
+    end if;
+    v_option := p_option;
+    update public.page_fields as f
+    set config = f.config || jsonb_build_object('options', v_options || jsonb_build_array(p_option))
+    where f.id = p_field_id;
+  end if;
+
+  perform public.set_row_values(v_field.block_id, (
+    select jsonb_object_agg(u.id, jsonb_build_object(p_field_id, v_option -> 'id')) from unnest(p_row_ids) as u (id)
+  ));
+  return v_option;
+end;
+$$;
+
+-- Kosz: osobno do 500 wierszy głównych i do 500 podwierszy usuniętych samodzielnie. Podwiersz usunięty razem z nadrzędnym
+-- (ten sam deleted_at) nie ma wpisu, liczy się w children. Bez wierszy ze stron w Koszu i z dawnych modułów.
+create function public.trash_page_rows()
+returns table (id uuid, title text, page_title text, deleted_at timestamptz, children int)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with usuniete as materialized (
+    select r.id, r.parent_id, r.block_id, r.values, r.deleted_at, p.title as page_title,
+      row_number() over (partition by r.parent_id is null order by r.deleted_at desc, r.id) as nr
+    from public.page_rows as r
+    join public.page_blocks as b on b.id = r.block_id and b.deleted_at is null
+    join public.pages as p on p.id = b.page_id and p.deleted_at is null
+      and coalesce(p.template_key, '') not in ('books', 'projects')
+    where r.user_id = auth.uid() and r.deleted_at is not null
+      and not exists (select 1 from public.page_rows as n where n.id = r.parent_id and n.deleted_at = r.deleted_at)
+  )
+  select u.id,
+    (select u.values ->> f.id::text from public.page_fields as f where f.block_id = u.block_id and f.is_title limit 1),
+    u.page_title, u.deleted_at,
+    (select count(*)::int from public.page_rows as k where k.parent_id = u.id and k.deleted_at = u.deleted_at)
+  from usuniete as u
+  where u.nr <= 500
+  order by u.deleted_at desc, u.id
 $$;
 
 -- „Cofnij” zmiany albo usunięcia kolumny (r. 10): nazwa, typ, ustawienia, miejsce, wartości i ustawienia tabeli.
@@ -588,6 +672,8 @@ revoke execute on function public.restore_page_rows(uuid[]) from public, anon;
 revoke execute on function public.insert_page_rows(uuid, jsonb) from public, anon;
 revoke execute on function public.purge_page_rows(uuid, uuid[], uuid[]) from public, anon;
 revoke execute on function public.set_row_values(uuid, jsonb) from public, anon;
+revoke execute on function public.add_field_option(uuid, jsonb, uuid[]) from public, anon;
+revoke execute on function public.trash_page_rows() from public, anon;
 revoke execute on function public.restore_field(uuid, jsonb, jsonb, jsonb) from public, anon;
 revoke execute on function public.create_page(text, text, text, jsonb, text, text) from public, anon;
 revoke execute on function public.stale_page_images(int) from public, anon, authenticated;
@@ -598,6 +684,8 @@ grant execute on function public.restore_page_rows(uuid[]) to authenticated;
 grant execute on function public.insert_page_rows(uuid, jsonb) to authenticated;
 grant execute on function public.purge_page_rows(uuid, uuid[], uuid[]) to authenticated;
 grant execute on function public.set_row_values(uuid, jsonb) to authenticated;
+grant execute on function public.add_field_option(uuid, jsonb, uuid[]) to authenticated;
+grant execute on function public.trash_page_rows() to authenticated;
 grant execute on function public.restore_field(uuid, jsonb, jsonb, jsonb) to authenticated;
 grant execute on function public.create_page(text, text, text, jsonb, text, text) to authenticated;
 grant execute on function public.stale_page_images(int) to service_role;
