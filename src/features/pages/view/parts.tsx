@@ -1,5 +1,5 @@
 // Wspólne części ekranów Strony (CMPage): plakietka opcji, kafel strony z linku, pasek albo pierścień liczby, ikona typu
-import { Calendar, Contrast, Hash, Link, List, SquareCheck, Star, Type, type LucideIcon } from "lucide-react";
+import { Calendar, Hash, Link, List, SquareCheck, Star, Type, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { favicon, meter, optionTone, type CellValue, type FieldOption, type PageField, type PageRow } from "../page-model";
@@ -53,9 +53,18 @@ export function Meter({ value, field, rows, className }: { value: CellValue; fie
   );
 }
 
-const IKONY: Partial<Record<PageField["type"], LucideIcon>> = { url: Link, select: List, status: Contrast, number: Hash, date: Calendar, checkbox: SquareCheck, rating: Star };
+const IKONY: Partial<Record<PageField["type"], LucideIcon>> = { url: Link, select: List, number: Hash, date: Calendar, checkbox: SquareCheck, rating: Star };
 // Ikona typu kolumny; rozmiar przez className (domyślnie 13 px)
 export function TypeIcon({ type, className }: { type: PageField["type"]; className?: string }) {
+  // Koło w połowie pełne; Contrast z Lucide ma mniejsze wypełnienie niż makieta
+  if (type === "status") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} className={cn("size-[13px] flex-none", className)}>
+        <circle cx={12} cy={12} r={10} />
+        <path d="M12 2a10 10 0 0 1 0 20z" fill="currentColor" />
+      </svg>
+    );
+  }
   const Ikona = IKONY[type] ?? Type;
   return <Ikona aria-hidden="true" strokeWidth={2.2} className={cn("size-[13px] flex-none", className)} />;
 }

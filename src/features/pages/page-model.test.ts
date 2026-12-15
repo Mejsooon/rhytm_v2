@@ -4,7 +4,7 @@ import { parseCsv, suggestMapping } from "./csv";
 import {
   addView, boardLanes, canNest, cardOf, cellText, cellValue, changeWarning, detectColumns, draftChanged, draftErrors, draftOf, draftWithFormat, draftWithType, editText, endSeason,
   exportCsv, favicon, filterChip, footer, formatNumber, importPlan, importPreview, initials, isLink, isReady, kicker, linkHref, linkName, meter, movedOrder, newRowValues, nextEpisode, openView,
-  pageFromCsv, parseCell, planColumnChange, readSettings, removeView, rowNameError, settingsAfterChange, splitLinks, viewEquals, viewHits, viewNameError, visibleTree, watching,
+  isRowSelected, pageFromCsv, parseCell, planColumnChange, readSettings, removeView, rowNameError, settingsAfterChange, splitLinks, toggleRow, viewEquals, viewHits, viewNameError, visibleTree, watching,
   type FilterCond, type PageField, type PageRow, type TreeOptions,
 } from "./page-model";
 import { DZIS, filmy, pluginy, pusta, stronyInternetowe, zakupy, zakupySzerokie } from "./test-data";
@@ -296,5 +296,17 @@ describe("CSV", () => {
     expect(s.fields[2].config.options!.map((o) => o.label)).toEqual(["Nauka", "Narzędzia"]);
     expect(Object.values(s.rows[0].values)).toContain("2026-02-01");
     expect(s.rows).toHaveLength(3);
+  });
+});
+
+describe("zaznaczanie", () => {
+  it("nadrzędny obejmuje podwiersze, a odznaczenie jednego zostawia pozostałe", () => {
+    let z = toggleRow(wiersz("a2"), new Set<string>(), rows);
+    z = toggleRow(wiersz("a"), z, rows);
+    expect([...z]).toEqual(["a"]);
+    expect(isRowSelected(wiersz("a1"), z)).toBe(true);
+    z = toggleRow(wiersz("a1"), z, rows);
+    expect([...z]).toEqual(["a2", "a3", "a4"]);
+    expect([...toggleRow(wiersz("a2"), z, rows)]).toEqual(["a3", "a4"]);
   });
 });

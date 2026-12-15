@@ -124,6 +124,20 @@ export function cellValue(row: PageRow, field: PageField, rows: PageRow[]): Cell
   return childrenOf(row.id, rows).reduce((s, k) => s + (Number(normalizeValue(field, k.values[field.id])) || 0), 0);
 }
 
+// Zaznaczenie wiersza nadrzędnego obejmuje jego podwiersze (r. 26): w zbiorze jest wtedy samo id nadrzędnego
+export const isRowSelected = (row: PageRow, selected: ReadonlySet<string>): boolean => selected.has(row.id) || (row.parentId !== null && selected.has(row.parentId));
+// Zaznaczenie po kliknięciu pola przy wierszu
+export function toggleRow(row: PageRow, selected: ReadonlySet<string>, rows: PageRow[]): Set<string> {
+  const nowe = new Set(selected);
+  if (row.parentId !== null && nowe.delete(row.parentId)) {
+    for (const k of childrenOf(row.parentId, rows)) if (k.id !== row.id) nowe.add(k.id);
+    return nowe;
+  }
+  if (!nowe.delete(row.id)) nowe.add(row.id);
+  for (const k of childrenOf(row.id, rows)) nowe.delete(k.id);
+  return nowe;
+}
+
 // ---------- Liczby, daty i adresy na ekranie ----------
 
 const tysiace = (calkowite: string) => calkowite.replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
