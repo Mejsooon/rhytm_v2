@@ -265,9 +265,15 @@ describe("CSV", () => {
     const csv = plik("Rzecz;Wiersz nadrzędny\nRemont mieszkania;\nKuchnia;Remont mieszkania\nBalkon;Remont mieszkania\nOgród;\nAltana;Ogród\n");
     for (const [skip, nested, ile] of [[true, true, 3], [false, true, 5], [true, false, 4]] as const) {
       const p = importPreview(csv, suggestMapping(csv.header, fields), fields, rows, skip, nested);
-      expect(p).toEqual({ error: null, duplicates: ["Remont mieszkania"], count: ile });
+      expect(p).toEqual({ error: null, duplicates: ["Remont mieszkania"], count: ile, warnings: {} });
       expect(importPlan(csv, suggestMapping(csv.header, fields), fields, rows, skip, nested).rows).toHaveLength(ile);
     }
+  });
+  it("podgląd mówi, ile wartości nie pasuje do typu kolumny, licząc tylko dodawane wiersze", () => {
+    const csv = plik("Rzecz;Cena;Status\nLampa;dużo;Nowy\nDywan;12 zł;\nFotel;ok. 5;\nSzafa;;\nAparat;brak;\n");
+    const ostrzezenia = (skip: boolean) => importPreview(csv, suggestMapping(csv.header, fields), fields, rows, skip).warnings;
+    expect(ostrzezenia(true)).toEqual({ 1: "Nie pasuje do typu kolumny: 2 z 3. Te pola będą puste." });
+    expect(ostrzezenia(false)).toEqual({ 1: "Nie pasuje do typu kolumny: 3 z 4. Te pola będą puste." });
   });
   it("ta sama kolumna dwa razy albo brak nazwy blokują import", () => {
     const csv = plik("A;B\n1;2");
@@ -296,6 +302,21 @@ describe("CSV", () => {
     expect(s.fields[2].config.options!.map((o) => o.label)).toEqual(["Nauka", "Narzędzia"]);
     expect(Object.values(s.rows[0].values)).toContain("2026-02-01");
     expect(s.rows).toHaveLength(3);
+  });
+});
+
+describe("kolumny z dawnych tabel", () => {
+  it("kwota cykliczna i data odnowienia dają się czytać, edytować i zamienić na zwykłą kolumnę", () => {
+    const kwota: PageField = { id: "k", name: "Cena", type: "recurring", config: {}, position: 9, isTitle: false };
+    const odnowienie: PageField = { ...kwota, id: "o", type: "renewal" };
+    expect(zwykly(cellText({ amount: 1249.5, cycle: "year" }, kwota).replace("\u00a0", " "))).toBe("1 249,50 zł / rok");
+    expect(cellText("2026-11-21", odnowienie)).toBe("21.11.2026");
+    expect(parseCell(kwota, "249,99 zł / rok")).toEqual({ ok: true, value: { amount: 249.99, cycle: "year" } });
+    expect(parseCell(kwota, "43")).toEqual({ ok: true, value: { amount: 43, cycle: "month" } });
+    expect(parseCell(kwota, "dużo").ok).toBe(false);
+    expect(parseCell(odnowienie, "21.11.2026")).toEqual({ ok: true, value: "2026-11-21" });
+    const wiersze = [{ ...rows[0], values: { ...rows[0].values, k: { amount: 43, cycle: "month" } } }];
+    expect(planColumnChange(kwota, { ...draftOf(kwota), type: "number" }, wiersze)).toMatchObject({ values: { [rows[0].id]: 43 }, lost: 0 });
   });
 });
 

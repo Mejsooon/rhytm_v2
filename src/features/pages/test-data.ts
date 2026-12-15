@@ -54,7 +54,6 @@ function strona(
       ...page,
       icon: page.templateKey ? TEMPLATES[page.templateKey].icon : "",
       favorite: false,
-      hidden: false,
       position: 0,
       rowCount: rows.filter((r) => r.parentId === null).length,
       createdAt: "2026-11-01T10:00:00Z",

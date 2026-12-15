@@ -32,7 +32,6 @@ beforeEach(() => {
           title: "Strony WWW",
           icon: "▦",
           favorite: true,
-          hidden: false,
           template_key: "websites",
           position: 0,
           page_blocks: [{ page_rows: [{ count: 3 }] }, { page_rows: [{ count: 2 }] }],
@@ -42,7 +41,6 @@ beforeEach(() => {
           title: "",
           icon: "▦",
           favorite: false,
-          hidden: true,
           template_key: null,
           position: 1,
           page_blocks: [{ page_rows: [{ count: 0 }] }],
@@ -169,27 +167,25 @@ describe("loadPages", () => {
     rpc.mockResolvedValue({ data: [], error: null });
     const strony = await loadPages();
     expect(strony).toEqual([
-      { id: STRONA, title: "Strony WWW", icon: "▦", favorite: true, hidden: false, templateKey: "websites", position: 0, rowCount: 5 },
+      { id: STRONA, title: "Strony WWW", icon: "▦", favorite: true, templateKey: "websites", position: 0, rowCount: 5 },
       {
         id: "a1000000-0000-4000-8000-000000000002",
         title: "",
         icon: "▦",
         favorite: false,
-        hidden: true,
         templateKey: null,
         position: 1,
         rowCount: 0,
       },
     ]);
     expect(tables.pages.is).toHaveBeenCalledWith("deleted_at", null);
-    // Ukryte moduły też wracają — filtruje je dopiero widok
-    expect(tables.pages.select).toHaveBeenCalledWith(expect.stringContaining("hidden"));
+    // Dawne ukrycie modułu nie chowa strony: nie ma już jak jej odkryć
     expect(tables.pages.eq).not.toHaveBeenCalledWith("hidden", expect.anything());
   });
 
   it("dawne strony Książek i Projektów nie są na liście, strona bez szablonu zostaje", async () => {
     rpc.mockResolvedValue({ data: [], error: null });
-    const strona = (id: string, template_key: string | null) => ({ id, title: id, icon: "▦", favorite: false, hidden: false, template_key, position: 0, page_blocks: [] });
+    const strona = (id: string, template_key: string | null) => ({ id, title: id, icon: "▦", favorite: false, template_key, position: 0, page_blocks: [] });
     tables.pages = fakeTable({ data: [strona("k", "books"), strona("p", "projects"), strona("z", null)] });
     expect((await loadPages()).map((s) => s.id)).toEqual(["z"]);
   });
@@ -197,7 +193,7 @@ describe("loadPages", () => {
   it("nieudane założenie Nauki nie rzuca: lista stron wraca jak zwykle, błąd jest w logu", async () => {
     const blad = vi.spyOn(console, "error").mockImplementation(() => {});
     tables.learn_settings = fakeTable({ single: null });
-    tables.pages = fakeTable({ data: [{ id: STRONA, title: "Strony WWW", icon: "▦", favorite: false, hidden: false, template_key: "websites", position: 0, page_blocks: [] }] });
+    tables.pages = fakeTable({ data: [{ id: STRONA, title: "Strony WWW", icon: "▦", favorite: false, template_key: "websites", position: 0, page_blocks: [] }] });
     rpc.mockImplementation(async (nazwa: string) =>
       nazwa === "ensure_learn" ? { data: null, error: { message: "boom" } } : { data: [], error: null },
     );

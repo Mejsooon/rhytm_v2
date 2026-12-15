@@ -1,11 +1,11 @@
 // Reguły Stron (docs/superpowers/specs/2026-12-15-strony-design.md; r. N to numery stamtąd): wartości, podwiersze,
 // filtry, widoki, kolumny, import i tablica. Czyste funkcje bez bazy i ekranu; używa ich też serwer.
 import { csvToValues, dataZTekstu, liczbaZTekstu, toCsv, type CsvMapping } from "./csv";
-import { normalizeValue, optionColor, PAL } from "./fields";
+import { FIELD_TYPE_META, formatMoney, isRecurringValue, normalizeValue, optionColor, PAL } from "./fields";
 import type { CellValue, FieldConfig, FieldOption, FieldType, NumberFormat, OptionRole, PageField } from "./fields";
 import { rowsForm, rowsLabel } from "./rows-label";
 import type { FilterCond, PageRow, RowBlock, SortKey, TableSettings, TableView } from "./table-model";
-import { bezOgonkow } from "./table-views";
+import { bezOgonkow } from "./table-model";
 
 // Ekrany biorą typy stąd
 export type { CellValue, CsvMapping, FieldConfig, FieldOption, FilterCond, NumberFormat, PageField, PageRow, RowBlock, SortKey, TableSettings, TableView };
@@ -51,7 +51,7 @@ export const COLUMN_TYPES: { type: PageFieldType; label: string; desc: string; h
   { type: "checkbox", label: "Checkbox", desc: "Tak / nie, zrobione", hint: "Pole do odhaczania." },
   { type: "rating", label: "Ocena", desc: "Od 1 do 5", hint: "Pięć kwadratów, klik ustawia ocenę." },
 ];
-export const typeLabel = (type: FieldType): string => COLUMN_TYPES.find((t) => t.type === type)?.label ?? "";
+export const typeLabel = (type: FieldType): string => COLUMN_TYPES.find((t) => t.type === type)?.label ?? FIELD_TYPE_META[type].label;
 
 const isPill = (type: FieldType) => type === "select" || type === "status";
 const isCurrency = (format: NumberFormat) => format === "pln" || format === "eur" || format === "usd";
@@ -166,7 +166,8 @@ export function editText(value: CellValue, field: PageField): string {
 
 function plainText(value: CellValue, field: PageField): string {
   if (value === null) return "";
-  if (field.type === "date") return String(value).split("-").reverse().join(".");
+  if (field.type === "date" || field.type === "renewal") return String(value).split("-").reverse().join(".");
+  if (isRecurringValue(value)) return `${formatMoney(value.amount)} zł / ${value.cycle === "month" ? "mies." : "rok"}`;
   if (isPill(field.type)) return field.config.options?.find((o) => o.id === value)?.label ?? "";
   if (field.type === "checkbox") return value === true ? "Tak" : "";
   return typeof value === "number" ? String(value).replace(".", ",") : String(value);
@@ -197,9 +198,16 @@ export function parseCell(field: PageField, text: string): ParsedCell {
     const n = toNumber(s);
     return n === null ? { ok: false, message: "To pole przyjmuje tylko liczby." } : { ok: true, value: n };
   }
-  if (field.type === "date") {
+  if (field.type === "date" || field.type === "renewal") {
     const d = toIso(s);
     return d === null ? { ok: false, message: "Datę wpisz jako dd.mm.rrrr." } : { ok: true, value: d };
+  }
+  // Kwotę cykliczną i Datę odnowienia mają tylko kolumny z dawnych tabel; nowych nie da się dodać (r. 6)
+  if (field.type === "recurring") {
+    const [kwota, cykl] = s.split("/");
+    const amount = toNumber(kwota);
+    if (amount === null || amount < 0) return { ok: false, message: "Kwotę wpisz np. jako 43 zł / mies." };
+    return { ok: true, value: { amount, cycle: /rok/i.test(cykl ?? "") ? "year" : cykl ? "month" : (field.config.default_cycle ?? "month") } };
   }
   return { ok: true, value: s };
 }
@@ -543,6 +551,7 @@ function sortValue(row: PageRow, field: PageField, rows: PageRow[]): number | st
   const v = cellValue(row, field, rows);
   if (field.type === "checkbox") return v === true ? 1 : 0;
   if (v === null) return null;
+  if (isRecurringValue(v)) return v.cycle === "month" ? v.amount : v.amount / 12;
   return isPill(field.type) ? (field.config.options ?? []).findIndex((o) => o.id === v) : (v as number | string);
 }
 
@@ -866,7 +875,7 @@ function converted(v: CellValue, field: PageField, draft: ColumnDraft): CellValu
     return draft.options.find((o) => sameText(o.match ?? o.label, tekst.slice(0, 60)))?.id;
   }
   if (type === field.type) return v;
-  const n = field.type === "checkbox" ? 1 : toNumber(tekst);
+  const n = field.type === "checkbox" ? 1 : isRecurringValue(v) ? v.amount : toNumber(tekst);
   switch (type) {
     case "text":
       return tekst;
@@ -1016,10 +1025,26 @@ function importOrder(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: P
   return { error: null, duplicates, map, order };
 }
 
-// Podgląd importu w oknie: błąd dopasowania, powtórzone nazwy i liczba wierszy, które dojdą. Nie nadaje id.
-export function importPreview(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: PageRow[], skip: boolean, nested = true): { error: string | null; duplicates: string[]; count: number } {
-  const { error, duplicates, order } = importOrder(csv, mapping, fields, rows, skip, nested);
-  return { error, duplicates, count: order.length };
+// Podgląd importu w oknie: błąd dopasowania, powtórzone nazwy, liczba wierszy, które dojdą, i ostrzeżenia (numer kolumny pliku → tekst). Nie nadaje id.
+export function importPreview(
+  csv: Csv,
+  mapping: CsvMapping,
+  fields: PageField[],
+  rows: PageRow[],
+  skip: boolean,
+  nested = true,
+): { error: string | null; duplicates: string[]; count: number; warnings: Record<number, string> } {
+  const { error, duplicates, map, order } = importOrder(csv, mapping, fields, rows, skip, nested);
+  const pliku = order.map((o) => csv.rows[o.i]);
+  const wartosci = csvToValues(pliku, map, fields).rows;
+  const warnings: Record<number, string> = {};
+  for (const { column, target } of map) {
+    if (target.kind !== "field") continue;
+    const pelne = wartosci.filter((_, i) => (pliku[i][column] ?? "").trim() !== "");
+    const zle = pelne.filter((w) => w[target.field_id] === null).length;
+    if (zle) warnings[column] = `Nie pasuje do typu kolumny: ${zle} z ${pelne.length}. ${zle === 1 ? "To pole będzie puste." : "Te pola będą puste."}`;
+  }
+  return { error, duplicates, count: order.length, warnings };
 }
 
 // Co doda import (r. 25). skip = „Pomiń wiersze, które już są”; nested false = strona bez podwierszy (canNest).

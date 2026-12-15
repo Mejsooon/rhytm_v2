@@ -1,8 +1,8 @@
 // Wspólny komunikat błędu zapisu w funkcji stron (toasty i akcje serwera)
 export const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
-// Przywrócenie z kosza modułu, którego rodzaj ma już żywą stronę (jeden moduł rodzaju na koncie)
-export const MODUL_JUZ_JEST = "Masz już ten moduł (może być ukryty na ekranie Moduły). Usuń obecny, żeby przywrócić ten z kosza.";
+// Przywrócenie z Kosza dawnej strony „Strony WWW”, gdy na koncie jest już druga taka (jedna żywa na konto)
+export const MODUL_JUZ_JEST = "Masz już taką stronę z dawnego katalogu. Usuń ją, żeby przywrócić tę z Kosza.";
 
 // Zapis Sekretu odrzucony, bo sejf ma już inną generację (zmiana w innej karcie)
 export const SEJF_ZMIENIL_SIE = "Sejf zmienił się w innej karcie. Odblokuj go ponownie.";
@@ -10,8 +10,6 @@ export const SEJF_ZMIENIL_SIE = "Sejf zmienił się w innej karcie. Odblokuj go 
 export const SEJF_ZABLOKOWANY = "Nie zapisano. Sejf musi być odblokowany.";
 // Zapis Sekretu odrzucony, bo szyfrogram przekracza 8192 znaki (limit także w bazie)
 export const SEKRET_ZA_DLUGI = "Nie zapisano. Tekst jest za długi.";
-// „Zapisz” wiersza w trakcie zapisu poprzedniej zmiany (drugi zapis nie rusza, ale nie znika bez śladu)
-export const ZAPIS_W_TOKU = "Poczekaj, zapisuję poprzednią zmianę.";
 
 // Zapis wiersza z nieaktualną wersją (zmieniony lub usunięty w innej karcie)
 export const WPIS_ZMIENIONY = "Ten wpis zmienił się w innej karcie. Sprawdź go i spróbuj ponownie.";

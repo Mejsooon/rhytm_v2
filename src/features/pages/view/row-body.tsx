@@ -208,7 +208,8 @@ export function RowBody({ setBody, row }: { setBody: PageStore["setBody"]; row: 
                 )}
                 {(b.t === "text" || b.t === "h" || b.t === "todo") && (
                   <textarea
-                    rows={1}
+                    // Przeglądarki bez field-sizing (Firefox): wysokość z długości tekstu; pozostałe pomijają rows
+                    rows={b.v.split("\n").reduce((n, w) => n + Math.ceil((w.length || 1) / 60), 0)}
                     aria-label={nazwa}
                     placeholder={PODPOWIEDZ[b.t]}
                     value={b.v}

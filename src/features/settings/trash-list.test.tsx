@@ -76,13 +76,22 @@ describe("TrashList", () => {
   });
 
   it("przywrócenie modułu, który już jest: toast mówi dlaczego", async () => {
-    const komunikat = "Masz już ten moduł (może być ukryty na ekranie Moduły). Usuń obecny, żeby przywrócić ten z kosza.";
+    const komunikat = "Masz już taką stronę z dawnego katalogu. Usuń ją, żeby przywrócić tę z Kosza.";
     restorePage.mockResolvedValue({ ok: false, message: komunikat });
     const user = userEvent.setup();
     render(<TrashList pages={strony} rows={[]} learn={[]} projects={[]} travel={[]} food={[]} />);
     await user.click(wiersz("Books").getByRole("button", { name: "Przywróć" }));
     expect(await screen.findByRole("listitem", { name: "Books" })).toBeInTheDocument();
     expect(toastError).toHaveBeenCalledWith(komunikat);
+  });
+
+  it("podwiersz z nadrzędnym w Koszu wraca na listę i mówi, co przywrócić najpierw", async () => {
+    restoreRow.mockResolvedValue({ ok: false, message: "Najpierw przywróć wiersz „Remont”." });
+    const user = userEvent.setup();
+    render(<TrashList pages={[]} rows={wiersze} learn={[]} projects={[]} travel={[]} food={[]} />);
+    await user.click(wiersz("Diuna").getByRole("button", { name: "Przywróć" }));
+    expect(await screen.findByRole("listitem", { name: "Diuna" })).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith("Najpierw przywróć wiersz „Remont”.");
   });
 
   it("książka i kurs: opis, przywrócenie z „Cofnij” i usunięcie na zawsze", async () => {

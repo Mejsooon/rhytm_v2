@@ -222,8 +222,8 @@ describe("loadSearchContext", () => {
       PROJEKTY,
       PODROZE,
       ODZYWIANIE,
-      { title: "Filmy", meta: "11 pozycji", href: "/strony/p1" },
     ]);
+    expect(wynik.groups.find((g) => g.scope === "page")).toEqual({ scope: "page", title: "Strony", items: [{ title: "Filmy", meta: "11 pozycji", href: "/strony/p1" }] });
     expect(JSON.stringify(wynik)).not.toContain("Hasła");
   });
 });

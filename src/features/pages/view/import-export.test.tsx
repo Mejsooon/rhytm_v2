@@ -104,3 +104,11 @@ it("eksport: cała tabela, a przy szukaniu widoczne wiersze, zawsze ze wszystkim
   expect((klik.mock.contexts[1] as HTMLAnchorElement).download).toBe("zakupy.csv");
   klik.mockRestore();
 });
+
+it("przed importem mówi, ile wartości nie pasuje do typu kolumny", async () => {
+  const user = await okno("Rzecz;Ile\nLampa;dużo\nDywan;890\n");
+  expect(screen.queryByText(/Nie pasuje do typu kolumny/)).toBeNull();
+  await wybierz(user, "Ile", "Cena");
+  expect(screen.getByRole("combobox", { name: "Kolumna dla „Ile”" })).toHaveAccessibleDescription("Nie pasuje do typu kolumny: 1 z 2. To pole będzie puste.");
+  expect(screen.getByRole("button", { name: "Dodaj 2 wiersze" })).toBeInTheDocument();
+});

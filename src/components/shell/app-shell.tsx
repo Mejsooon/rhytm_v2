@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { AppSidebar } from "./app-sidebar";
 import { loadSidebar } from "./load-sidebar";
 import { SidebarStateProvider } from "./sidebar-state";
+import { NewPageHost } from "./new-page-host";
 import { OfflineBar } from "./offline-bar";
 import { QuickAddHost } from "./quick-add-host";
 import { LimitDialog } from "@/features/plan/limit-dialog";
@@ -99,6 +100,7 @@ async function Powloka({
         </main>
         <CommandMenu />
         <QuickAddHost />
+        <NewPageHost />
         <LimitDialog />
       </SidebarStateProvider>
     </VaultProvider>

@@ -15,7 +15,7 @@ import { mapHabits } from "@/features/habits/load-habits";
 import { loadLearnCount } from "@/features/learn/load-learn";
 import { BOOK_STATUS, COURSE_STATUS, type BookStatus, type Course } from "@/features/learn/model";
 import { MOVED_PAGES, NOT_MOVED } from "@/features/pages/catalog";
-import { bezOgonkow } from "@/features/pages/table-views";
+import { bezOgonkow } from "@/features/pages/table-model";
 import { rowsLabel } from "@/features/pages/rows-label";
 import { loadProjectCount } from "@/features/projects/load-projects";
 import { PROJECT_STATUS, type ProjectStatus } from "@/features/projects/model";
@@ -31,7 +31,7 @@ import { formatClockTime, safeTimezone } from "@/lib/time/timezones";
 
 export type SearchItem = { title: string; meta: string; href: string };
 export type SearchGroup = {
-  title: "Moduły" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen" | "Nauka" | "Projekty" | "Podróże" | "Odżywianie";
+  title: "Moduły" | "Strony" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen" | "Nauka" | "Projekty" | "Podróże" | "Odżywianie";
   items: SearchItem[];
 };
 export type SearchResult =
@@ -85,16 +85,18 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .select("timezone, week_start, clock")
         .eq("user_id", user.id)
         .maybeSingle(),
-      // Moduły: z katalogu i systemowe (Hasła — wyłącznie po tytule i bez licznika wierszy); bez ukrytych i dawnych stron Książek i Projektów
+      // Strony użytkownika z liczbą wierszy głównych i systemowe (Hasła wyłącznie po tytule i bez licznika wierszy); bez dawnych stron Książek i Projektów
       supabase
         .from("pages")
         .select("id, title, is_system, hidden, template_key, page_blocks(page_rows(count))")
         .eq("user_id", user.id)
-        .eq("hidden", false)
+        // Ukryć można było tylko dawne moduły; strony użytkownika są zawsze
+        .or("hidden.eq.false,is_system.eq.false")
         .or(NOT_MOVED)
         .is("deleted_at", null)
         .is("page_blocks.deleted_at", null)
         .is("page_blocks.page_rows.deleted_at", null)
+        .is("page_blocks.page_rows.parent_id", null)
         .ilike("title", wzorzec)
         .order("position", { ascending: true })
         .limit(LIMIT),
@@ -299,9 +301,10 @@ export async function searchAll(q: string): Promise<SearchResult> {
 
   const grupy: SearchGroup[] = [];
 
-  // ---------- Moduły, osobno wiersze tabel ----------
+  // ---------- Moduły, strony użytkownika i ich wiersze ----------
   const elementyWierszy: SearchItem[] = [];
   const elementyModulow: SearchItem[] = [];
+  const elementyStron: SearchItem[] = [];
   // Strona systemowa nazywa się „Subskrypcje”, a moduł „Pieniądze”: znajdują go obie nazwy
   const ukryty = pola.some(({ page_blocks: { pages: s } }) => s.is_system && s.template_key === "subscriptions" && s.hidden);
   if ((!ukryty && "pieniadze".includes(bezOgonkow(fraza))) || (stronyWynik.data ?? []).some((s) => s.is_system && s.template_key === "subscriptions")) {
@@ -335,7 +338,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
       (suma, b) => suma + (b.page_rows ?? []).reduce((n, r) => n + (r.count ?? 0), 0),
       0,
     );
-    elementyModulow.push({
+    elementyStron.push({
       title: s.title.trim() === "" ? "Bez tytułu" : s.title,
       meta: rowsLabel(wiersze),
       href: `/strony/${s.id}`,
@@ -357,10 +360,11 @@ export async function searchAll(q: string): Promise<SearchResult> {
     elementyWierszy.push({
       title: tytul,
       meta: `w ${strona.title.trim() === "" ? "Bez tytułu" : strona.title}`,
-      href: strona.template_key === "subscriptions" && strona.is_system ? "/pieniadze/subskrypcje" : `/strony/${strona.id}`,
+      href: strona.template_key === "subscriptions" && strona.is_system ? "/pieniadze/subskrypcje" : `/strony/${strona.id}?wiersz=${w.id}`,
     });
   }
   if (elementyModulow.length > 0) grupy.push({ title: "Moduły", items: elementyModulow.slice(0, LIMIT) });
+  if (elementyStron.length > 0) grupy.push({ title: "Strony", items: elementyStron });
   if (elementyWierszy.length > 0) grupy.push({ title: "Wiersze stron", items: elementyWierszy });
 
   // ---------- Kalendarz: najbliższe wystąpienie bloku, a bez przyszłego — ostatnie ----------

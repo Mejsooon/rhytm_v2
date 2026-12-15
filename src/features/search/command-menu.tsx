@@ -24,7 +24,7 @@ type Pozycja = {
   title: string;
   meta: string;
   href?: string;
-  // Okno na Dziś (quickHref) albo zdarzenie okna (np. rhytm:dodaj-modul)
+  // Okno na Dziś (quickHref) albo zdarzenie okna (np. rhytm:nowa-strona)
   akcja?: QuickAction;
   zdarzenie?: string;
 };
@@ -39,6 +39,7 @@ const ZAKRESY: [string, string][] = [
   ["travel", "Podróże"],
   ["food", "Odżywianie"],
   ["mod", "Moduły"],
+  ["page", "Strony"],
 ];
 // Nazwa grupy, znak i kolory ikony wg CMPanelCmd
 const GRUPY: Record<Zakres, [string, string, string]> = {
@@ -51,6 +52,7 @@ const GRUPY: Record<Zakres, [string, string, string]> = {
   travel: ["Podróże", "✈", "bg-[#fdf2f8] text-[#be185d]"],
   food: ["Odżywianie", "O", "bg-[#fff1e8] text-[#9a3412]"],
   mod: ["Moduły", "", "bg-[#f3effe] text-[#5b21b6]"],
+  page: ["Strony", "", "bg-[#f3effe] text-[#5b21b6]"],
 };
 // Grupy searchAll → zakresy okna
 const ZAKRES_WYNIKU: Record<SearchGroup["title"], Zakres> = {
@@ -62,7 +64,8 @@ const ZAKRES_WYNIKU: Record<SearchGroup["title"], Zakres> = {
   Podróże: "travel",
   Odżywianie: "food",
   Moduły: "mod",
-  "Wiersze stron": "mod",
+  Strony: "page",
+  "Wiersze stron": "page",
 };
 
 function akcje(): Pozycja[] {
@@ -82,7 +85,7 @@ function akcje(): Pozycja[] {
     { zakres: "act", title: "Nowy wyjazd", meta: "termin, budżet i lista do spakowania", href: "/podroze?nowy=1" },
     { zakres: "act", title: "Szybkie dodawanie", meta: "bieg, blok, sen… jednym zdaniem", zdarzenie: "rhytm:szybko" },
     { zakres: "act", title: "Nowy nawyk", meta: "harmonogram i przypomnienie", akcja: "nawyk" },
-    { zakres: "act", title: "Dodaj moduł", meta: "strona z katalogu", zdarzenie: "rhytm:dodaj-modul" },
+    { zakres: "act", title: "Nowa strona", meta: "tabela z szablonu, pusta, z CSV albo z linków", zdarzenie: "rhytm:nowa-strona" },
   ];
 }
 
@@ -183,10 +186,10 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
     przyciete.length >= MIN_ZNAKOW
       ? (aktualny?.grupy ?? []).flatMap((g) => g.items.map((it) => ({ ...it, zakres: ZAKRES_WYNIKU[g.title] })))
       : kontekst.flatMap((g) => g.items.map((it) => ({ ...it, zakres: g.scope }))).filter(pasuje);
-  // Kolejność grup jak w makiecie: akcje, Kalendarz, Sport, Nawyki, Nauka, Projekty, Podróże, Odżywianie, Moduły
+  // Kolejność grup jak w makiecie: akcje, Kalendarz, Sport, Nawyki, Nauka, Projekty, Podróże, Odżywianie, Moduły, Strony
   const wszystkie: Pozycja[] = [
     ...stale.filter(pasuje),
-    ...(["cal", "sport", "hab", "learn", "proj", "travel", "food", "mod"] as const).flatMap((z) => dane.filter((p) => p.zakres === z)),
+    ...(["cal", "sport", "hab", "learn", "proj", "travel", "food", "mod", "page"] as const).flatMap((z) => dane.filter((p) => p.zakres === z)),
   ];
   const wZakresie = (klucz: string) =>
     wszystkie.filter((p) => klucz === "all" || p.zakres === klucz || p.zakres === "act");

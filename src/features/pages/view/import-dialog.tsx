@@ -96,7 +96,7 @@ function Okno({ store, onClose }: { store: PageStore; onClose: () => void }) {
               const nazwa = nowa.kind === "new" ? nowa.name : "";
               const przyklady = plik.csv.rows.flatMap((w) => w[column].trim() || []).slice(0, 2);
               return (
-                <li key={column} className="grid min-h-[52px] grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)] items-center gap-3 border-t border-black/[.07] first:border-t-0">
+                <li key={column} className="grid min-h-[52px] grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)] items-center gap-x-3 border-t border-black/[.07] py-[7px] first:border-t-0">
                   <span className="flex min-w-0 flex-col">
                     <b className="truncate text-sm leading-5 font-medium">{nazwa}</b>
                     <small className="truncate text-[12.5px] leading-[18px] text-[#6b6b73]">{przyklady.length ? `np. ${przyklady.join(", ")}` : "pusta kolumna"}</small>
@@ -108,7 +108,7 @@ function Okno({ store, onClose }: { store: PageStore; onClose: () => void }) {
                       setMapping((m) => m.map((x) => (x.column !== column ? x : { column, target: v === "new" ? nowa : v === "skip" ? { kind: "skip" } : { kind: "field", field_id: v } })))
                     }
                   >
-                    <SelectTrigger autoFocus={i === 0} aria-label={`Kolumna dla „${nazwa}”`} className="w-full min-w-0 rounded-[6px] border-black/10 bg-white px-2.5 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+                    <SelectTrigger autoFocus={i === 0} aria-label={`Kolumna dla „${nazwa}”`} aria-describedby={podglad.warnings[column] && `import-ostrzezenie-${column}`} className="w-full min-w-0 rounded-[6px] border-black/10 bg-white px-2.5 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent position="popper" className="max-h-[260px] w-(--radix-select-trigger-width) rounded-[10px] border-black/[.07]">
@@ -121,6 +121,11 @@ function Okno({ store, onClose }: { store: PageStore; onClose: () => void }) {
                       <SelectItem value="skip">Nie importuj</SelectItem>
                     </SelectContent>
                   </Select>
+                  {podglad.warnings[column] && (
+                    <span id={`import-ostrzezenie-${column}`} role="status" className="col-start-3 mt-1.5 rounded-[6px] bg-[#fdf6dc] px-2.5 py-1.5 text-xs leading-4 text-[#7a5a06]">
+                      {podglad.warnings[column]}
+                    </span>
+                  )}
                 </li>
               );
             })}

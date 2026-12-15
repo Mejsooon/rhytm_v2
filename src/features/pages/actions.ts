@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { isSecretValue } from "@/features/vault/crypto";
 import { normalizeValue } from "./fields";
-import { CATALOG, MOVED_PAGES, NOT_MOVED } from "./catalog";
+import { MOVED_PAGES, NOT_MOVED } from "./catalog";
 import {
   BLAD_ZAPISU,
   IMPORT_HASLA,
@@ -27,12 +27,10 @@ import {
 } from "./messages";
 import type { CellValue, FieldConfig, FieldOption, FieldType, PageField } from "./fields";
 import {
-  blockContentSchema,
   columnDraftSchema,
   columnUndoSchema,
   fieldConfigSchema,
   fieldNameSchema,
-  fieldTypeSchema,
   idSchema,
   imagePathSchema,
   importNewFieldsSchema,
@@ -61,12 +59,9 @@ import { limitResult, type LimitKind } from "@/features/plan/limits";
 
 const BRAK_STRONY = "Nie znaleziono strony.";
 const BRAK_BLOKU = "Nie znaleziono bloku.";
-const BRAK_POLA = "Nie znaleziono pola.";
 const BRAK_WIERSZA = "Nie znaleziono wiersza.";
-const POLE_TYTULOWE_TYP = "Typu pola tytułowego nie można zmienić.";
-const BEZ_TYTULU = "Bez tytułu";
 const SEKRET_TYP = "Nie można zmienić typu pola Sekret.";
-const SEKRET_TYLKO_HASLA = "Pole Sekret jest dostępne tylko na stronie Hasła.";
+const BEZ_TYTULU = "Bez tytułu";
 
 // code: stale_generation = zapis Sekretu z inną generacją sejfu (klient blokuje sejf po kodzie, nie po treści);
 // conflict = wiersz zmienił się lub zniknął w innej karcie (nie zgadza się wersja `expected`)
@@ -80,45 +75,6 @@ const brakZapisu = (expected?: string): Blad =>
   expected === undefined ? { ok: false, message: BRAK_WIERSZA } : { ok: false, message: WPIS_ZMIENIONY, code: "conflict" };
 
 // ---------- Strony ----------
-
-// Dodanie modułu z katalogu: ukryty wraca na swoje miejsce, brakujący powstaje z szablonu na końcu listy
-export async function addModule(
-  key: (typeof CATALOG)[number]["key"],
-): Promise<{ ok: true; id: string } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  if (!CATALOG.some((m) => m.key === key)) return { ok: false, message: BLAD_ZAPISU };
-
-  const { data: jest, error: bladOdczytu } = await supabase
-    .from("pages")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("template_key", key)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
-
-  if (jest) {
-    const { error } = await supabase.from("pages").update({ hidden: false }).eq("id", jest.id).eq("user_id", user.id);
-    if (error) return { ok: false, message: BLAD_ZAPISU };
-    revalidatePath("/", "layout");
-    return { ok: true, id: jest.id };
-  }
-
-  const { data, error } = await supabase.rpc("create_page", {
-    p_title: TEMPLATES[key].name,
-    p_icon: TEMPLATES[key].icon,
-    p_template_key: key,
-    p_blocks: buildTemplateBlocks(key, () => crypto.randomUUID()) as unknown as Json,
-  });
-  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
-  revalidatePath("/", "layout");
-  return { ok: true, id: data };
-}
 
 export async function renamePage(id: string, title: string): Promise<{ ok: true } | Blad> {
   const supabase = await createClient();
@@ -351,107 +307,7 @@ export async function deleteRowForever(id: string): Promise<{ ok: true } | Blad>
   return { ok: true };
 }
 
-// ---------- Bloki ----------
-
-// Zawartość bloku; w tabeli ustawienia (settings) zmienia tylko saveTableSettings,
-// więc zostają te z bazy, a nie z (możliwie nieaktualnego) klienta
-export async function updateBlockContent(
-  blockId: string,
-  content: Record<string, unknown>,
-): Promise<{ ok: true } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idOk = idSchema.safeParse(blockId);
-  const tresc = blockContentSchema.safeParse(content);
-  if (!idOk.success || !tresc.success) return { ok: false, message: BLAD_ZAPISU };
-
-  const { data: blok, error: bladOdczytu } = await supabase
-    .from("page_blocks")
-    .select("type, content")
-    .eq("id", blockId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
-  if (!blok) return { ok: false, message: BRAK_BLOKU };
-
-  const nowa: Record<string, unknown> = { ...tresc.data };
-  if (blok.type === "table") {
-    const stara = (blok.content ?? {}) as Record<string, unknown>;
-    if (stara.settings !== undefined) nowa.settings = stara.settings;
-    else delete nowa.settings;
-  }
-
-  const { error } = await supabase
-    .from("page_blocks")
-    .update({ content: nowa as Json })
-    .eq("id", blockId)
-    .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  return { ok: true };
-}
-
 // ---------- Pola ----------
-
-export async function addField(
-  blockId: string,
-  input: { name: string; type: FieldType; config: FieldConfig },
-): Promise<{ ok: true; field: PageField } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idOk = idSchema.safeParse(blockId);
-  const nazwa = fieldNameSchema.safeParse(input?.name);
-  const typ = fieldTypeSchema.safeParse(input?.type);
-  const config = fieldConfigSchema.safeParse(input?.config ?? {});
-  if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
-  if (!nazwa.success) return { ok: false, message: nazwa.error.issues[0].message };
-  if (!typ.success || !config.success) return { ok: false, message: BLAD_ZAPISU };
-
-  // Pole Sekret istnieje tylko w module Hasła (baza i tak odrzuca je poza stroną systemową)
-  if (typ.data === "secret") return { ok: false, message: SEKRET_TYLKO_HASLA };
-
-  const { data: ostatnie, error: bladPozycji } = await supabase
-    .from("page_fields")
-    .select("position")
-    .eq("block_id", blockId)
-    .order("position", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (bladPozycji) return { ok: false, message: BLAD_ZAPISU };
-
-  const { data, error } = await supabase
-    .from("page_fields")
-    .insert({
-      block_id: blockId,
-      user_id: user.id,
-      name: nazwa.data,
-      type: typ.data,
-      config: config.data as Json,
-      position: (ostatnie?.position ?? -1) + 1,
-      is_title: false,
-    })
-    .select("id, name, type, config, position, is_title")
-    .single();
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
-  return {
-    ok: true,
-    field: {
-      id: data.id,
-      name: data.name,
-      type: data.type as FieldType,
-      config: data.config as FieldConfig,
-      position: data.position,
-      isTitle: data.is_title,
-    },
-  };
-}
 
 export async function updateField(
   fieldId: string,
@@ -488,65 +344,6 @@ export async function updateField(
   return { ok: true };
 }
 
-// Zmiana typu: pole i wartości wszystkich wierszy w jednej transakcji (RPC)
-export async function changeFieldType(
-  fieldId: string,
-  type: FieldType,
-  config: FieldConfig,
-  values: Record<string, CellValue>,
-): Promise<{ ok: true } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idOk = idSchema.safeParse(fieldId);
-  const typ = fieldTypeSchema.safeParse(type);
-  const cfg = fieldConfigSchema.safeParse(config ?? {});
-  const wartosci = z
-    .record(
-      idSchema,
-      z.union([
-        z.string(),
-        z.number(),
-        z.boolean(),
-        z.null(),
-        // Kwota cykliczna
-        z.object({ amount: z.number(), cycle: z.enum(["month", "year"]) }),
-      ]),
-    )
-    .safeParse(values ?? {});
-  if (!idOk.success || !typ.success || !cfg.success || !wartosci.success) {
-    return { ok: false, message: BLAD_ZAPISU };
-  }
-
-  // Na Sekret nie zmieniamy typu (zwykła wartość nie jest szyfrogramem)
-  if (typ.data === "secret") return { ok: false, message: SEKRET_TYP };
-
-  // Pola tytułowego nie wolno przekonwertować (jak w deleteField)
-  const { data: pole, error: bladOdczytu } = await supabase
-    .from("page_fields")
-    .select("is_title, type")
-    .eq("id", fieldId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
-  if (!pole) return { ok: false, message: BRAK_POLA };
-  // Z Sekretu też nie: szyfrogramu nie da się przeliczyć na inny typ
-  if (pole.type === "secret") return { ok: false, message: SEKRET_TYP };
-  if (pole.is_title) return { ok: false, message: POLE_TYTULOWE_TYP };
-
-  const { error } = await supabase.rpc("change_field_type", {
-    p_field_id: fieldId,
-    p_type: typ.data,
-    p_config: cfg.data as Json,
-    p_values: wartosci.data as Json,
-  });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  return { ok: true };
-}
-
 export async function reorderFields(
   blockId: string,
   ids: string[],
@@ -565,22 +362,6 @@ export async function reorderFields(
     p_block_id: blockId,
     p_ids: lista.data,
   });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  return { ok: true };
-}
-
-// Usuwa pole (nie tytułowe) wraz ze śladami w values i ustawieniach bloku — atomowo w RPC delete_field
-export async function deleteField(fieldId: string): Promise<{ ok: true } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idOk = idSchema.safeParse(fieldId);
-  if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
-
-  const { error } = await supabase.rpc("delete_field", { p_field_id: fieldId });
   if (error) return { ok: false, message: BLAD_ZAPISU };
   return { ok: true };
 }
@@ -874,202 +655,6 @@ function bladPrzywrocenia(error: { message?: string; details?: string | null }):
   return { ok: false, message: error.message === "parent_in_trash" ? `Najpierw przywróć wiersz „${error.details || "Bez nazwy"}”.` : BLAD_ZAPISU };
 }
 
-// ---------- Wiele wierszy naraz ----------
-
-// Miękkie usunięcie zaznaczonych wierszy (do 500); „Cofnij” woła restoreRows
-export async function deleteRows(ids: string[]): Promise<{ ok: true } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idsOk = rowIdsSchema.safeParse(ids);
-  if (!idsOk.success) return { ok: false, message: idsOk.error.issues[0].message };
-
-  const { error } = await supabase
-    .from("page_rows")
-    .update({ deleted_at: new Date().toISOString() })
-    .in("id", idsOk.data)
-    .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  return { ok: true };
-}
-
-export async function restoreRows(ids: string[]): Promise<{ ok: true } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idsOk = rowIdsSchema.safeParse(ids);
-  if (!idsOk.success) return { ok: false, message: idsOk.error.issues[0].message };
-
-  if (!(await zapiszOdnowieniaPrzed(supabase, user.id, idsOk.data))) return { ok: false, message: BLAD_ZAPISU };
-
-  const { error } = await supabase
-    .from("page_rows")
-    .update({ deleted_at: null })
-    .in("id", idsOk.data)
-    .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  return { ok: true };
-}
-
-// Kopie trafiają na koniec bloku swoich wierszy (pozycje liczy serwer), w kolejności źródeł
-export async function duplicateRows(
-  ids: string[],
-): Promise<{ ok: true; rows: { id: string; values: Record<string, unknown>; position: number }[] } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idsOk = rowIdsSchema.safeParse(ids);
-  if (!idsOk.success) return { ok: false, message: idsOk.error.issues[0].message };
-
-  const { data: zrodla, error: bladOdczytu } = await supabase
-    .from("page_rows")
-    .select("id, block_id, values, position, deleted_at")
-    .in("id", idsOk.data)
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .order("position", { ascending: true });
-  if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
-  if (!zrodla || zrodla.length === 0) return { ok: false, message: BRAK_WIERSZA };
-
-  // Bloki źródeł (i ich strony) muszą być żywe
-  const blokiIds = [...new Set(zrodla.map((z) => z.block_id))];
-  const { data: zywe, error: bladBlokow } = await supabase
-    .from("page_blocks")
-    .select("id, pages!inner(deleted_at)")
-    .in("id", blokiIds)
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .is("pages.deleted_at", null);
-  if (bladBlokow) return { ok: false, message: BLAD_ZAPISU };
-  if (!zywe || zywe.length !== blokiIds.length) return { ok: false, message: BRAK_BLOKU };
-
-  // Pole tytułu każdego bloku: kopia dostaje w tytule dopisek „ (kopia)” (S2Table, dupSel); pusty tytuł zostaje pusty
-  const { data: polaTytulu, error: bladTytulu } = await supabase
-    .from("page_fields")
-    .select("id, block_id, is_title")
-    .in("block_id", blokiIds)
-    .eq("user_id", user.id)
-    .eq("is_title", true);
-  if (bladTytulu) return { ok: false, message: BLAD_ZAPISU };
-  const tytulBloku = new Map(
-    ((polaTytulu ?? []) as { id: string; block_id: string; is_title: boolean }[])
-      .filter((p) => p.is_title)
-      .map((p) => [p.block_id, p.id]),
-  );
-
-  // Następna wolna pozycja osobno dla każdego bloku
-  const nastepna = new Map<string, number>();
-  const kopie: { block_id: string; user_id: string; values: Json; position: number }[] = [];
-  for (const z of zrodla) {
-    if (!nastepna.has(z.block_id)) {
-      const { data: ostatni, error: bladPozycji } = await supabase
-        .from("page_rows")
-        .select("position")
-        .eq("block_id", z.block_id)
-        .order("position", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (bladPozycji) return { ok: false, message: BLAD_ZAPISU };
-      nastepna.set(z.block_id, (ostatni?.position ?? -1) + 1);
-    }
-    const pozycja = nastepna.get(z.block_id) as number;
-    nastepna.set(z.block_id, pozycja + 1);
-    const wartosci = { ...((z.values ?? {}) as Record<string, Json>) };
-    const tytul = tytulBloku.get(z.block_id);
-    if (tytul !== undefined && typeof wartosci[tytul] === "string" && (wartosci[tytul] as string).trim() !== "") {
-      wartosci[tytul] = `${wartosci[tytul] as string} (kopia)`;
-    }
-    kopie.push({ block_id: z.block_id, user_id: user.id, values: wartosci, position: pozycja });
-  }
-
-  const { data, error } = await supabase
-    .from("page_rows")
-    .insert(kopie)
-    .select("id, values, position, deleted_at");
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
-  return {
-    ok: true,
-    rows: data.map((w) => ({
-      id: w.id,
-      values: (w.values ?? {}) as Record<string, unknown>,
-      position: w.position,
-    })),
-  };
-}
-
-// Ustawia jedno pole w wielu wierszach tego samego bloku; wartość przez normalizeValue (zły typ → puste)
-export async function setRowsValue(
-  ids: string[],
-  fieldId: string,
-  value: unknown,
-): Promise<{ ok: true } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idsOk = rowIdsSchema.safeParse(ids);
-  const poleOk = idSchema.safeParse(fieldId);
-  if (!idsOk.success) return { ok: false, message: idsOk.error.issues[0].message };
-  if (!poleOk.success) return { ok: false, message: BLAD_ZAPISU };
-
-  const { data: p, error: bladPola } = await supabase
-    .from("page_fields")
-    .select("id, block_id, name, type, config, position, is_title")
-    .eq("id", fieldId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (bladPola) return { ok: false, message: BLAD_ZAPISU };
-  if (!p) return { ok: false, message: BRAK_POLA };
-  // Szyfrogramy powstają tylko w przeglądarce przy odblokowanym sejfie, nie hurtowo
-  if (p.type === "secret") return { ok: false, message: SEKRET_TYP };
-
-  const pole: PageField = {
-    id: p.id,
-    name: p.name,
-    type: p.type as FieldType,
-    config: p.config as FieldConfig,
-    position: p.position,
-    isTitle: p.is_title,
-  };
-  let nowa = normalizeValue(pole, value);
-  if (pole.isTitle && nowa === null) nowa = pole.config.empty_label ?? BEZ_TYTULU;
-
-  // Tylko żywe wiersze z bloku tego pola; każdy wiersz musi się znaleźć
-  const unikalne = [...new Set(idsOk.data)];
-  const { data: wiersze, error: bladWierszy } = await supabase
-    .from("page_rows")
-    .select("id, values")
-    .in("id", unikalne)
-    .eq("block_id", p.block_id)
-    .eq("user_id", user.id)
-    .is("deleted_at", null);
-  if (bladWierszy) return { ok: false, message: BLAD_ZAPISU };
-  if (!wiersze || wiersze.length !== unikalne.length) return { ok: false, message: BRAK_WIERSZA };
-
-  const wyniki = await Promise.all(
-    wiersze.map((w) =>
-      supabase
-        .from("page_rows")
-        .update({ values: { ...((w.values ?? {}) as Record<string, unknown>), [pole.id]: nowa } as Json })
-        .eq("id", w.id)
-        .eq("user_id", user.id),
-    ),
-  );
-  if (wyniki.some((w) => w.error)) return { ok: false, message: BLAD_ZAPISU };
-  return { ok: true };
-}
-
 // Import CSV w jednej akcji: nowe pola na końcu, nowe opcje wyboru, potem wiersze po ostatnim.
 // W wierszach klucz „new:<indeks>” wskazuje nowe pole (kolejność newFields); pola Sekret są pomijane.
 // newOptions: klucz = id istniejącego pola wyboru albo „new:<indeks>”.
@@ -1270,13 +855,10 @@ export async function importCsvRows(
 // ---------- Ustawienia tabeli ----------
 
 // Scala podane klucze z content.settings bloku tabeli (pozostałe ustawienia zostają).
-// opts.onlyIfMissing "views": zapis tylko wtedy, gdy w zapisanych ustawieniach nie ma jeszcze klucza `views`
-// (jednorazowe widoki szablonu nie nadpisują widoków zapisanych w międzyczasie); wtedy wynik ma skipped: true
 export async function saveTableSettings(
   blockId: string,
   patch: Partial<TableSettings>,
-  opts?: { onlyIfMissing?: "views" },
-): Promise<{ ok: true; skipped?: true } | Blad> {
+): Promise<{ ok: true } | Blad> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -1298,7 +880,6 @@ export async function saveTableSettings(
 
   const tresc = (blok.content ?? {}) as Record<string, unknown>;
   const zapisane = (tresc.settings ?? {}) as Record<string, unknown>;
-  if (opts?.onlyIfMissing && opts.onlyIfMissing in zapisane) return { ok: true, skipped: true };
   const ustawienia = {
     ...zapisane,
     ...zmiany.data,

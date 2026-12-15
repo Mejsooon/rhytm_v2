@@ -119,7 +119,7 @@ export function StepModules({
           <>
             {/* NWOnboardingFlow */}
             <span>
-              Podstawy są zawsze w aplikacji. Moduły dodasz albo schowasz w każdej chwili, przyciskiem „+” w pasku bocznym.
+              Podstawy są zawsze w aplikacji. Własne tabele dodasz w każdej chwili przyciskiem „+” przy grupie „Strony” w pasku bocznym.
             </span>
           </>
         }

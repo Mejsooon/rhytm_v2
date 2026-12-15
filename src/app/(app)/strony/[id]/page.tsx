@@ -16,7 +16,6 @@ async function Strona({ params, searchParams }: Parametry) {
 
   // Strony systemowe to moduły (Pieniądze, Hasła) — mają własne adresy
   if (dane.page.isSystem) redirect(dane.page.templateKey === "subscriptions" ? "/pieniadze/subskrypcje" : "/hasla");
-  // Ukryty moduł otwarty po adresie działa normalnie (ukrycie dotyczy tylko list)
   // ?wiersz=<id> otwiera panel wiersza (⌘K, Kalendarz)
   const { wiersz } = await searchParams;
   return <PageView data={dane} openRow={typeof wiersz === "string" ? wiersz : null} />;

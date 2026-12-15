@@ -14,8 +14,7 @@ import {
 
 export type ModuleKey = "dzis" | "kalendarz" | "sport" | "nawyki" | "pieniadze" | "hasla" | "nauka" | "projekty" | "podroze" | "odzywianie";
 
-// Moduły w pasku bocznym (web, CMToday): Dziś…Nawyki i sen na górze z licznikami, Pieniądze, Hasła, Nauka, Projekty, Podróże i Odżywianie pierwsze pod „Moduły”;
-// na szynie (NWSidebarCollapsed) Hasła, Nauka, Projekty, Podróże i Odżywianie przy modułach stałych, Pieniądze przed modułami z katalogu
+// Moduły w pasku bocznym (web, CMToday): Dziś…Nawyki i sen na górze z licznikami, od Pieniędzy grupa „Moduły”
 export const NAV_MODULES: {
   key: ModuleKey;
   label: string;

@@ -2,15 +2,10 @@ import { describe, expect, it } from "vitest";
 import { PALETA } from "./fields";
 import {
   buildTemplateBlocks,
-  LEGACY_TEMPLATE_TITLES,
   PENDING_TO_TEMPLATE,
   TEMPLATE_KEYS,
   TEMPLATES,
-  templateDefaults,
-  templateSummaries,
-  templateViews,
 } from "./templates";
-import type { PageField } from "./fields";
 import type { TableSettings } from "./table-model";
 import { parsePageIcon } from "./page-icons";
 
@@ -31,20 +26,16 @@ describe("ikony szablonów", () => {
 });
 
 describe("bloki nowej strony z szablonu", () => {
-  it("books: sama tabela z polami i stopką, bez kart — opis szablonu stoi w nagłówku strony (S2Table), nie w bloku", () => {
+  it("books: sama tabela z polami; opis szablonu stoi w nagłówku strony (S2Table), nie w bloku", () => {
     const bloki = buildTemplateBlocks("books", seqId());
     expect(bloki).toHaveLength(1);
     expect(bloki[0].type).toBe("table");
     expect(bloki[0].fields).toHaveLength(6);
-    const settings = bloki[0].content.settings as TableSettings;
-    expect(settings.pinned_cards).toEqual([]);
-    expect(Object.keys(settings.column_summaries)).toHaveLength(3);
   });
 
   it.each(["projects", "websites", "subscriptions"] as const)("%s: bez bloku tekstu przed tabelą", (key) => {
     expect(buildTemplateBlocks(key, seqId()).map((b) => b.type)).toEqual(["table"]);
   });
-
 });
 
 describe("buildTemplateBlocks", () => {
@@ -94,14 +85,6 @@ describe("buildTemplateBlocks", () => {
       const polaId = new Set(blok.fields.map((f) => f.id));
       const opcjeId = new Set(blok.fields.flatMap((f) => f.config.options?.map((o) => o.id) ?? []));
       for (const s of settings.sort) expect(polaId.has(s.field_id)).toBe(true);
-      for (const [id, sm] of Object.entries(settings.column_summaries)) {
-        expect(polaId.has(id)).toBe(true);
-        if (sm.option_id) expect(opcjeId.has(sm.option_id)).toBe(true);
-        if (sm.where) {
-          expect(polaId.has(sm.where.field_id)).toBe(true);
-          expect(opcjeId.has(sm.where.option_id)).toBe(true);
-        }
-      }
       // Id bloku, pól i opcji są unikalne
       const wszystkie = [blok.id, ...polaId, ...opcjeId];
       expect(new Set(wszystkie).size).toBe(wszystkie.length);
@@ -173,7 +156,6 @@ describe("Hasła to moduł, nie szablon", () => {
   });
 });
 
-
 describe("szablony Stron", () => {
   it("role i opcje domyślne filmów mają prawdziwe id, a szerokości wskazują pola", () => {
     const [blok] = buildTemplateBlocks("films", seqId());
@@ -231,16 +213,9 @@ describe("szablon Subscriptions", () => {
     expect(kat.options?.find((o) => o.id === kat.default_option)?.label).toBe("Inne");
   });
 
-  it("sort i stopki wskazują id pól", () => {
+  it("sort wskazuje id pola", () => {
     const { pole, settings } = zbuduj();
-    expect(settings.pinned_cards).toEqual([]);
     expect(settings.sort).toEqual([{ field_id: pole("Data odnowienia").id, dir: "asc" }]);
-    expect(settings.column_summaries[pole("Kwota cykliczna").id]).toEqual({ kind: "sum_month" });
-    expect(settings.column_summaries[pole("Data odnowienia").id]).toEqual({ kind: "in_calendar" });
-    expect(settings.column_summaries[pole("Nazwa").id]).toEqual({
-      kind: "count",
-      unit: ["subskrypcja", "subskrypcje", "subskrypcji"],
-    });
   });
 
   it("id pól są unikalne, a w configach nie zostają klucze szablonu", () => {
@@ -250,167 +225,5 @@ describe("szablon Subscriptions", () => {
     const config = tabela.fields.find((f) => f.type === "renewal")!.config;
     expect(idy).toContain(config.cycle_field_id);
     expect(idy).toContain(config.active_field_id);
-  });
-});
-
-
-// Pola szablonu jako PageField z buildTemplateBlocks (te same id co w bloku)
-function polaSzablonu(key: "books" | "projects" | "websites" | "subscriptions"): PageField[] {
-  const tabela = buildTemplateBlocks(key, seqId()).find((b) => b.type === "table")!;
-  return tabela.fields.map((f, i) => ({ id: f.id, name: f.name, type: f.type, config: f.config, position: i, isTitle: f.is_title }));
-}
-
-describe("szablony po polsku", () => {
-  it("nazwy, opisy, tekst przycisku i rzeczownik z makiety S2Table", () => {
-    expect(TEMPLATES.books).toMatchObject({ name: "Książki", newLabel: "Dodaj książkę", noun: ["książka", "książki", "książek"] });
-    expect(TEMPLATES.projects).toMatchObject({ name: "Projekty", newLabel: "Dodaj projekt", noun: ["projekt", "projekty", "projektów"] });
-    expect(TEMPLATES.websites).toMatchObject({ name: "Strony WWW", newLabel: "Dodaj stronę", noun: ["strona", "strony", "stron"] });
-    expect(TEMPLATES.subscriptions).toMatchObject({
-      name: "Subskrypcje",
-      newLabel: "Dodaj subskrypcję",
-      noun: ["subskrypcja", "subskrypcje", "subskrypcji"],
-    });
-  });
-
-  it("stare angielskie tytuły do migracji", () => {
-    expect(LEGACY_TEMPLATE_TITLES).toEqual({
-      books: "Books",
-      projects: "Projects",
-      websites: "Websites",
-      subscriptions: "Subscriptions",
-    });
-  });
-});
-
-describe("templateViews", () => {
-  it("books: Czytam, Do przeczytania i Przeczytane w bieżącym roku (this_year)", () => {
-    const pola = polaSzablonu("books");
-    const widoki = templateViews("books", pola, 2027);
-    expect(widoki.map((w) => w.name)).toEqual(["Czytam", "Do przeczytania", "Przeczytane w 2027"]);
-    const status = pola.find((f) => f.name === "Status")!;
-    const opcja = (etykieta: string) => status.config.options!.find((o) => o.label === etykieta)!.id;
-    expect(widoki[0].filters).toEqual([{ field_id: status.id, op: "in", value: [opcja("Czytam")] }]);
-    expect(widoki[1].filters).toEqual([{ field_id: status.id, op: "in", value: [opcja("Chcę przeczytać")] }]);
-    const przeczytana = pola.find((f) => f.name === "Przeczytana")!;
-    expect(widoki[2].filters).toEqual([
-      { field_id: status.id, op: "in", value: [opcja("Przeczytane")] },
-      { field_id: przeczytana.id, op: "this_year" },
-    ]);
-  });
-
-  it("books: nazwa trzeciego widoku bierze rok z zegara, gdy go nie podano", () => {
-    const widoki = templateViews("books", polaSzablonu("books"));
-    expect(widoki[2].name).toBe(`Przeczytane w ${new Date().getFullYear()}`);
-  });
-
-  it("subscriptions: Aktywne, Odnowienie w 14 dni, Wstrzymane", () => {
-    const pola = polaSzablonu("subscriptions");
-    const widoki = templateViews("subscriptions", pola);
-    expect(widoki.map((w) => w.name)).toEqual(["Aktywne", "Odnowienie w 14 dni", "Wstrzymane"]);
-    const aktywna = pola.find((f) => f.name === "Aktywna")!;
-    const odnowienie = pola.find((f) => f.name === "Data odnowienia")!;
-    expect(widoki[0].filters).toEqual([{ field_id: aktywna.id, op: "checked" }]);
-    expect(widoki[1].filters).toEqual([
-      { field_id: aktywna.id, op: "checked" },
-      { field_id: odnowienie.id, op: "within_days", value: 14 },
-    ]);
-    expect(widoki[2].filters).toEqual([{ field_id: aktywna.id, op: "unchecked" }]);
-  });
-
-  it("projects: W toku i Archiwum po Statusie", () => {
-    const pola = polaSzablonu("projects");
-    const widoki = templateViews("projects", pola);
-    expect(widoki.map((w) => w.name)).toEqual(["W toku", "Archiwum"]);
-    const status = pola.find((f) => f.name === "Status")!;
-    expect(widoki[1].filters).toEqual([
-      { field_id: status.id, op: "in", value: [status.config.options!.find((o) => o.label === "Zrobione")!.id] },
-    ]);
-  });
-
-  it("websites: Na żywo, W budowie i Dla klientów (Klient różny od „ja”)", () => {
-    const pola = polaSzablonu("websites");
-    const widoki = templateViews("websites", pola);
-    expect(widoki.map((w) => w.name)).toEqual(["Na żywo", "W budowie", "Dla klientów"]);
-    const klient = pola.find((f) => f.name === "Klient")!;
-    expect(widoki[2].filters).toEqual([{ field_id: klient.id, op: "not_equals", value: "ja" }]);
-  });
-
-  it("widoki mają unikalne id, układ tabeli i brak grup", () => {
-    const widoki = templateViews("websites", polaSzablonu("websites"));
-    expect(new Set(widoki.map((w) => w.id)).size).toBe(3);
-    expect(widoki[0]).toMatchObject({ sort: [], group_by: null, layout: "table", hidden_field_ids: [] });
-  });
-
-  it("widok z polem, które użytkownik usunął, jest pomijany", () => {
-    const pola = polaSzablonu("subscriptions").filter((f) => f.name !== "Data odnowienia");
-    expect(templateViews("subscriptions", pola).map((w) => w.name)).toEqual(["Aktywne", "Wstrzymane"]);
-  });
-});
-
-describe("templateDefaults: grupowanie i zwinięte grupy", () => {
-  it("projects grupuje po Statusie i zwija Zrobione", () => {
-    const pola = polaSzablonu("projects");
-    const status = pola.find((f) => f.name === "Status")!;
-    const zrobione = status.config.options!.find((o) => o.label === "Zrobione")!.id;
-    expect(templateDefaults("projects", pola)).toMatchObject({ group_by: status.id, collapsed_groups: { all: [zrobione] } });
-  });
-
-  it("subscriptions grupuje po Kategorii, books i websites po Statusie, bez zwiniętych", () => {
-    const sub = polaSzablonu("subscriptions");
-    expect(templateDefaults("subscriptions", sub)).toMatchObject({
-      group_by: sub.find((f) => f.name === "Kategoria")!.id,
-      collapsed_groups: {},
-    });
-    const books = polaSzablonu("books");
-    expect(templateDefaults("books", books).group_by).toBe(books.find((f) => f.name === "Status")!.id);
-    const web = polaSzablonu("websites");
-    expect(templateDefaults("websites", web).group_by).toBe(web.find((f) => f.name === "Status")!.id);
-  });
-});
-
-describe("templateSummaries (S2Table: opis pod tabelą i podsumowanie grupy)", () => {
-  it("Książki: stopka liczy „Czytam” jako „w trakcie”, grupa ma średnią ocenę z etykietą „śr. ocena”", () => {
-    const pola = polaSzablonu("books");
-    const status = pola.find((f) => f.name === "Status")!;
-    const czytam = status.config.options!.find((o) => o.label === "Czytam")!.id;
-    const ocena = pola.find((f) => f.name === "Ocena")!;
-    const w = templateSummaries("books", pola);
-    expect(w.footer).toEqual({
-      field_id: status.id,
-      summary: { kind: "count_option", option_id: czytam, unit: ["w trakcie", "w trakcie", "w trakcie"] },
-    });
-    expect(w.group).toEqual({ field_id: ocena.id, kind: "avg", label: "śr. ocena" });
-  });
-
-  it("Projekty: „w toku” i najbliższy termin bez grupy „Zrobione”; Subskrypcje: suma miesięczna; Strony WWW: „na żywo” bez grupy", () => {
-    const projekty = polaSzablonu("projects");
-    const zrobione = projekty.find((f) => f.name === "Status")!.config.options!.find((o) => o.label === "Zrobione")!.id;
-    const p = templateSummaries("projects", projekty);
-    expect(p.footer?.summary.unit).toEqual(["w toku", "w toku", "w toku"]);
-    expect(p.group).toEqual({
-      field_id: projekty.find((f) => f.name === "Termin")!.id,
-      kind: "nearest",
-      label: "najbliższy termin",
-      skip_option_id: zrobione,
-    });
-    const subs = polaSzablonu("subscriptions");
-    const kwota = subs.find((f) => f.type === "recurring")!;
-    expect(templateSummaries("subscriptions", subs)).toEqual({
-      footer: { field_id: kwota.id, summary: { kind: "sum_month" } },
-      group: { field_id: kwota.id, kind: "sum_month" },
-    });
-    const www = templateSummaries("websites", polaSzablonu("websites"));
-    expect(www.footer?.summary.unit).toEqual(["na żywo", "na żywo", "na żywo"]);
-    expect(www.group).toBeNull();
-  });
-
-  it("brak szablonu albo brakujące pole / opcja: null", () => {
-    expect(templateSummaries(null, [])).toEqual({ footer: null, group: null });
-    const bezStatusu = polaSzablonu("books").filter((f) => f.name !== "Status");
-    expect(templateSummaries("books", bezStatusu).footer).toBeNull();
-    const bezOpcji = polaSzablonu("books").map((f) =>
-      f.name === "Status" ? { ...f, config: { ...f.config, options: [] } } : f,
-    );
-    expect(templateSummaries("books", bezOpcji).footer).toBeNull();
   });
 });

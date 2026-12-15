@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 
 // Eksport danych użytkownika jako JSON (Ustawienia → Konto i bezpieczeństwo → „Eksport danych”).
 // Sesja użytkownika i RLS — bez klucza tajnego. Sekrety (wartości pól Sekret, owinięty klucz sejfu)
-// są w bazie szyfrogramami i tak trafiają do pliku. Zdjęcie profilowe nie wchodzi do eksportu (decyzja C10).
+// są w bazie szyfrogramami i tak trafiają do pliku. Zdjęcie profilowe i zdjęcia z treści wierszy (zostają ich ścieżki) nie wchodzą do eksportu (decyzja C10).
 
 // Tabele w stałej kolejności: [nazwa, kolumny klucza do sortowania (stabilne strony), wybrane kolumny]
 const TABELE: [string, string[], string][] = [

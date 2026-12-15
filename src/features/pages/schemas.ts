@@ -71,9 +71,6 @@ export const fieldConfigSchema = z.object({
   system: z.boolean().optional(),
 });
 
-// Zawartość bloku zależy od typu (tekst, zadanie, tabela z ustawieniami) — tu tylko obiekt
-export const blockContentSchema = z.record(z.string(), z.unknown());
-
 const sortKey = z.object({ field_id: z.string().min(1), dir: z.enum(["asc", "desc"]) });
 
 const filterCond = z.object({
@@ -200,7 +197,8 @@ const PAGE_FIELD_TYPES = ["text", "url", "select", "status", "number", "date", "
 // ColumnDraft z page-model: kolumna z okienka „Nowa kolumna” i „Edycja kolumny”
 export const columnDraftSchema = z.object({
   name: fieldNameSchema,
-  type: z.enum(PAGE_FIELD_TYPES),
+  // Kolumna z dawnej tabeli (Kwota cykliczna, Data odnowienia) przed zmianą musi dostać zwykły typ
+  type: z.enum(PAGE_FIELD_TYPES, "Wybierz typ kolumny z listy."),
   options: z
     .array(
       z.object({

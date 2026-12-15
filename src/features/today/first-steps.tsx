@@ -19,7 +19,7 @@ const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 // .btn.s z makiety (32 px)
 const BTN_S = "h-8 px-3";
 
-// Teksty z makiety NWEmptyToday (plus krok „Dodaj moduł”, którego makieta nie ma); `href` = strona,
+// Teksty z makiety NWEmptyToday; `href` = strona,
 // bez niego krok otwiera okno na Dziś.
 const KROKI: { k: FirstStepKey; title: string; sub: string; cta: string; href?: string }[] = [
   { k: "profil", title: "Uzupełnij profil", sub: "Nazwa, waga i wzrost do liczenia kcal treningów.", cta: "Otwórz", href: "/ustawienia/ogolne" },

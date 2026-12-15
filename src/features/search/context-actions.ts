@@ -23,12 +23,12 @@ import { rangeText, whenText } from "@/features/travel/model";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime } from "@/lib/time/timezones";
 
-// Ctrl K przy pustym polu: dzisiejszy kontekst (bloki, treningi, nawyki z serią, książki, kursy i projekty w toku, najbliższe wyjazdy, przepisy, moduły).
+// Ctrl K przy pustym polu: dzisiejszy kontekst (bloki, treningi, nawyki z serią, książki, kursy i projekty w toku, najbliższe wyjazdy, przepisy, moduły, strony).
 // Tylko dane zalogowanego użytkownika (RLS + jawny filtr user_id). Moduł Hasła nigdy nie jest czytany.
 
 export type ContextGroup = {
-  scope: "cal" | "sport" | "hab" | "learn" | "proj" | "travel" | "food" | "mod";
-  title: "Kalendarz" | "Sport" | "Nawyki" | "Nauka" | "Projekty" | "Podróże" | "Odżywianie" | "Moduły";
+  scope: "cal" | "sport" | "hab" | "learn" | "proj" | "travel" | "food" | "mod" | "page";
+  title: "Kalendarz" | "Sport" | "Nawyki" | "Nauka" | "Projekty" | "Podróże" | "Odżywianie" | "Moduły" | "Strony";
   items: { title: string; meta: string; href: string }[];
 };
 export type ContextResult = { ok: true; groups: ContextGroup[] } | { ok: false; message: string };
@@ -66,16 +66,16 @@ export async function loadSearchContext(): Promise<ContextResult> {
         .eq("user_id", user.id)
         .order("name", { ascending: true })
         .limit(SPORT),
-      // Strony z katalogu (bez systemowych: Hasła i Subskrypcje), z liczbą wierszy
+      // Strony użytkownika (bez systemowych: Hasła i Subskrypcje), z liczbą wierszy głównych
       supabase
         .from("pages")
         .select("id, title, is_system, template_key, page_blocks(page_rows(count))")
         .eq("user_id", user.id)
         .eq("is_system", false)
-        .eq("hidden", false)
         .is("deleted_at", null)
         .is("page_blocks.deleted_at", null)
         .is("page_blocks.page_rows.deleted_at", null)
+        .is("page_blocks.page_rows.parent_id", null)
         .order("position", { ascending: true }),
       // Błąd odczytu chowa tylko Pieniądze (nie wiadomo, czy są ukryte); null = moduł jeszcze nieotwarty
       loadSubscriptions(supabase, user.id, dzis, profil.timezone).catch(() => undefined),
@@ -286,7 +286,7 @@ export async function loadSearchContext(): Promise<ContextResult> {
     }));
     if (przepisy.length > 0) groups.push({ scope: "food", title: "Odżywianie", items: przepisy });
 
-    // ---------- Moduły: Pieniądze z najbliższym odnowieniem, Nauka, Projekty, Podróże, Odżywianie, potem strony użytkownika ----------
+    // ---------- Moduły: Pieniądze z najbliższym odnowieniem, Nauka, Projekty, Podróże, Odżywianie; strony użytkownika osobno ----------
     const moduly: ContextGroup["items"] = [];
     if (subskrypcje !== undefined && !subskrypcje?.hidden) {
       const suma = subsTotals(subskrypcje?.subs ?? []);
@@ -325,17 +325,19 @@ export async function loadSearchContext(): Promise<ContextResult> {
       meta: ilePrzepisow > 0 ? plPlural(ilePrzepisow, "przepis", "przepisy", "przepisów") : "moduł",
       href: "/odzywianie",
     });
+    const strony: ContextGroup["items"] = [];
     // Strona systemowa odrzucana jeszcze raz po stronie serwera aplikacji (obrona w głąb); dawne strony Książek i Projektów mają własne moduły
     for (const s of (stronyRes.data ?? []).filter((s) => !s.is_system && s.template_key !== "passwords" && !MOVED_PAGES[s.template_key ?? ""])) {
       const n = (s.page_blocks ?? []).reduce((suma, b) => suma + (b.page_rows ?? []).reduce((m, r) => m + (r.count ?? 0), 0), 0);
       const forma = rowsForm(n);
-      moduly.push({
+      strony.push({
         title: s.title.trim() === "" ? "Bez tytułu" : s.title,
         meta: `${n} ${forma === "one" ? "pozycja" : forma === "few" ? "pozycje" : "pozycji"}`,
         href: `/strony/${s.id}`,
       });
     }
     if (moduly.length > 0) groups.push({ scope: "mod", title: "Moduły", items: moduly });
+    if (strony.length > 0) groups.push({ scope: "page", title: "Strony", items: strony });
 
     return { ok: true, groups };
   } catch {
