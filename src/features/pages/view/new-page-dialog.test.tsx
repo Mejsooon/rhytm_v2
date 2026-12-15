@@ -148,3 +148,13 @@ it("limit planu Free otwiera okno limitu zamiast strony", async () => {
   expect(router.push).not.toHaveBeenCalled();
   window.removeEventListener(LIMIT_EVENT, limit);
 });
+
+it("Enter w nazwie bez linków: fokus na linkach, a komunikat zostaje i pole jest puste", async () => {
+  const { user } = okno();
+  await start(user, /Wklej linki/);
+  await nazwij(user, "Linki{Enter}");
+  const pole = screen.getByRole("textbox", { name: "Linki" });
+  expect(pole).toHaveFocus();
+  expect(pole).toHaveValue("");
+  expect(screen.getByRole("alert")).toHaveTextContent("Wklej co najmniej jeden poprawny link.");
+});

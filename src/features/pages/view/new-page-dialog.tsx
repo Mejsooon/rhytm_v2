@@ -134,7 +134,12 @@ function Okno({ start: poczatek, onClose }: { start: Start; onClose: () => void 
             value={nazwa}
             maxLength={200}
             onChange={(e) => setNazwa(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && void utworz()}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              // Bez tego Enter wpisałby się w pole linków, na które przechodzi fokus, i skasował komunikat
+              e.preventDefault();
+              void utworz();
+            }}
             aria-label="Nazwa strony"
             aria-invalid={proba && !!bladNazwy}
             aria-describedby={proba && bladNazwy ? "nazwa-blad" : undefined}
