@@ -39,6 +39,12 @@ describe("podwiersze i sumy", () => {
     const r = rows.filter((x) => x.parentId !== "a").map((x) => (x.id === "a" ? { ...x, values: { ...x.values, price: 500 } } : x));
     expect(cellValue(wiersz("a", r), pole("price"), r)).toBe(500);
   });
+  it("bez liczby w żadnym podwierszu suma jest pusta, a nie „za darmo”", () => {
+    const bez = rows.map((x) => (x.parentId === "a" ? { ...x, values: { ...x.values, price: null } } : x));
+    expect(cellText(cellValue(wiersz("a", bez), pole("price"), bez), pole("price"))).toBe("—");
+    const zero = bez.map((x) => (x.id === "a1" ? { ...x, values: { ...x.values, price: 0 } } : x));
+    expect(cellText(cellValue(wiersz("a", zero), pole("price"), zero), pole("price"))).toBe("za darmo");
+  });
   it("pod tabelą każda kwota liczy się raz; filtr liczy tylko pasujące", () => {
     expect(zwykly(footer(fields, drzewo()))).toBe("Cena, suma: 40 500 zł");
     const t = drzewo({ filters: [zbieram] });
@@ -233,6 +239,7 @@ describe("karty i tablica", () => {
     const framer = s.rows.find((x) => x.values.name === "Framer")!;
     expect({ ...cardOf(framer, s.fields, s.rows), price: zwykly(cardOf(framer, s.fields, s.rows).price!) }).toMatchObject({ domain: "framer.com", note: "Strony dla klientów.", rating: "4 / 5", price: "60 zł / mies.", tag: { label: "Narzędzia" } });
     expect(cardOf(s.rows[0], s.fields, s.rows).price).toBe("za darmo");
+    expect(cardOf({ ...s.rows[0], values: { name: "Bez ceny" } }, s.fields, s.rows).price).toBeNull();
     const f = tabela(filmy());
     expect(cardOf(f.rows[0], f.fields, f.rows).sub).toBe("Serial · HBO Max · S2 E4");
   });

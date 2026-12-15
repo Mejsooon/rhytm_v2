@@ -118,10 +118,11 @@ export function rowTitle(row: PageRow, fields: PageField[]): string {
 export const isSummed = (row: PageRow, field: PageField, rows: PageRow[]): boolean =>
   field.type === "number" && numberFormat(field) !== "percent" && childrenOf(row.id, rows).length > 0;
 
-// Wartość na ekranie: suma podwierszy albo własna
+// Wartość na ekranie: suma podwierszy (pusta, gdy żaden nie ma liczby) albo własna
 export function cellValue(row: PageRow, field: PageField, rows: PageRow[]): CellValue {
   if (!isSummed(row, field, rows)) return normalizeValue(field, row.values[field.id]);
-  return childrenOf(row.id, rows).reduce((s, k) => s + (Number(normalizeValue(field, k.values[field.id])) || 0), 0);
+  const liczby = childrenOf(row.id, rows).map((k) => normalizeValue(field, k.values[field.id])).filter((v) => typeof v === "number");
+  return liczby.length ? liczby.reduce((s, n) => s + n, 0) : null;
 }
 
 // Zaznaczenie wiersza nadrzędnego obejmuje jego podwiersze (r. 26): w zbiorze jest wtedy samo id nadrzędnego
@@ -1169,7 +1170,7 @@ export type PageCard = {
   tag: FieldOption | null;
   // „4 / 5” albo null
   rating: string | null;
-  // Kwota z pierwszej kolumny z walutą („za darmo” przy zerze i pustej); null = strona nie ma takiej kolumny
+  // Kwota z pierwszej kolumny z walutą („za darmo” przy zerze); null = pusta albo strona nie ma takiej kolumny
   price: string | null;
   // Druga linia karty na Tablicy: adres albo opcje Wyboru i odcinek
   sub: string;
@@ -1192,7 +1193,7 @@ export function cardOf(row: PageRow, fields: PageField[], rows: PageRow[]): Page
     note: String(wartosc(fields.find((f) => f.type === "text" && sameText(f.name, "Notatka"))) ?? ""),
     tag: wybor?.config.options?.find((o) => o.id === row.values[wybor.id]) ?? null,
     rating: ocena ? `${ocena} / 5` : null,
-    price: !kwota ? null : ile ? formatNumber(ile as number, numberFormat(kwota)) + (/\/ ?mies\.?$/i.test(kwota.name) ? " / mies." : "") : "za darmo",
+    price: !kwota || ile === null ? null : ile ? formatNumber(ile as number, numberFormat(kwota)) + (/\/ ?mies\.?$/i.test(kwota.name) ? " / mies." : "") : "za darmo",
     sub: link ? (url ?? "") : [...fields.filter((f) => f.type === "select" && f !== grupa).map((f) => plainText(wartosc(f), f)), odcinek].filter(Boolean).join(" · "),
   };
 }

@@ -12,6 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import {
   canNest,
+  cellText,
   cellValue,
   childrenOf,
   editText,
@@ -139,7 +140,7 @@ function FieldValue({ store, row, field: f }: { store: PageStore; row: PageRow; 
     const n = childrenOf(row.id, store.rows).length;
     return (
       <>
-        <b className="font-mono text-[13px] font-medium">{formatNumber(Number(value), f.config.number_format)}</b>
+        <b className="font-mono text-[13px] font-medium">{cellText(value, f)}</b>
         <span className="text-xs text-[#52525b]">{`suma ${n} ${n === 1 ? "podwiersza" : "podwierszy"}`}</span>
         {miernik}
       </>
