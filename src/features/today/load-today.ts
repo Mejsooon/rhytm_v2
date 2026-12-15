@@ -94,6 +94,7 @@ export type TodayData = {
   projects: CalendarData["projects"];
   blockProjects: CalendarData["blockProjects"];
   projectCategoryId?: CalendarData["projectCategoryId"];
+  projectTasks?: CalendarData["projectTasks"];
   // Zadania okna danych (poprzedni i bieżący miesiąc oraz tydzień)
   tasks: TaskRow[];
   // Wystąpienia bloków okna danych; postęp zadań dokłada dayBlocksFrom z (optymistycznych) zadań

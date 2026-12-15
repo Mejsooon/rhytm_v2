@@ -405,6 +405,23 @@ describe("changeOccurrence", () => {
     expect(tables.blocks.delete).toHaveBeenCalled();
   });
 
+  it("wynik mówi, gdzie jest teraz edytowane wystąpienie", async () => {
+    const blokId = "b1000000-0000-4000-8000-000000000001";
+    const zmien = (date: string, patch: object, o = {}) => {
+      tables.blocks = fakeTable({ data: [{ id: blokId }], single: { ...blok, recurrence: { freq: "weekly" }, start_local: "2026-11-03T08:00:00", ...o } });
+      return changeOccurrence({ blockId: blokId, date, scope: "all", patch });
+    };
+    // Seria z wtorków przesunięta na środy
+    expect(await zmien("2026-11-10", { date: "2026-11-11" })).toEqual({ ok: true, date: "2026-11-11" });
+    // Seria bez powtarzania staje się blokiem z dnia swojego początku
+    expect(await zmien("2026-11-10", { recurrence: null })).toEqual({ ok: true, date: "2026-11-03" });
+    // Wzór bez tego dnia: najbliższy dzień nowej serii
+    expect(await zmien("2026-11-10", { recurrence: { freq: "custom", byWeekday: [5] } })).toEqual({ ok: true, date: "2026-11-13" });
+    // Sobotni blok jednorazowy w dni robocze
+    expect(await zmien("2026-11-21", { recurrence: { freq: "weekdays" } }, { recurrence: null, start_local: "2026-11-21T08:00:00" })).toEqual({ ok: true, date: "2026-11-23" });
+    expect(await zmien("2026-11-10", { title: "Inny" })).toEqual({ ok: true });
+  });
+
   it("all z nową powtarzalnością weekdays normalizuje datę startu", async () => {
     // blok zaczyna się w sobotę 2026-11-21
     tables.blocks = fakeTable({
@@ -803,7 +820,7 @@ describe("changeOccurrence — statusy idą za blokiem", () => {
       scope: "this",
       patch: { date: "2026-12-09" },
     });
-    expect(w).toEqual({ ok: true });
+    expect(w).toMatchObject({ ok: true });
   });
 });
 

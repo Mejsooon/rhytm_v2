@@ -1112,6 +1112,7 @@ export function CalendarView({
             (k) => k.id === wybraneWystapienie.categoryId,
           )}
           project={data.blockProjects.get(wybraneWystapienie.blockId)}
+          projectTasks={data.projectTasks}
           clock={data.profile.clock}
           status={statusy.get(wybraneWystapienie.key)?.status ?? "planned"}
           onConfirm={() => {

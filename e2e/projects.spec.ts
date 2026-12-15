@@ -118,7 +118,6 @@ test.describe("Projekty", () => {
     await blok("10:00–13:00").click();
     await expect(dymek.getByRole("link", { name: "Projekt: Sieci" })).toHaveAttribute("href", new URL(adres).pathname);
     const dopisanie = poZapisie(page);
-    await dymek.getByRole("button", { name: "Zadanie", exact: true }).click();
     await dymek.getByLabel("Nowe zadanie").fill("Kupić kabel");
     await dymek.getByLabel("Nowe zadanie").press("Enter");
     await dopisanie;
@@ -155,6 +154,53 @@ test.describe("Projekty", () => {
     await blok("15:00–18:00").click();
     await expect(zadanie).toBeVisible();
     await expect(blok("10:00–13:00")).toHaveCount(0);
+  });
+
+  test("„Dodaj z projektu” w dymku bloku: zadanie przechodzi z innego bloku, „Cofnij” je oddaje, a odhaczenie widać w projekcie i na Dziś", async ({ page }, info) => {
+    test.slow();
+    const { userId, dzis } = await kontoWPoludnie(page, info.project.name);
+    const jutro = przesunDate(dzis, 1);
+    const { id, zadania } = await zasiejProjekt(userId, { title: "Sieci", start: dzis, due: przesunDate(dzis, 20), resumed: dzis, tasks: [{ title: "Topologia" }, { title: "Raport" }] });
+    await zasiejBlokProjektu(userId, id, "calendar", { title: "Laboratorium", date: dzis, startMin: 900 });
+    await zasiejBlokProjektu(userId, id, "calendar", { title: "Konsultacje", date: jutro, startMin: 900 }, { id: zadania["Topologia"], title: "Topologia" });
+    const gdzie = async () => (await bloki(userId)).flatMap((b) => b.tasks.map((t) => `${b.title}: ${t.title}`)).sort();
+
+    await page.goto(`/kalendarz?widok=dzien&data=${dzis}`);
+    await page.getByRole("button", { name: /^Laboratorium/ }).click();
+    const dymek = page.getByRole("dialog", { name: "Szczegóły bloku" });
+    await dymek.getByRole("button", { name: "Dodaj z projektu" }).click();
+    await expect(dymek.getByRole("checkbox", { name: /^Topologia/ })).toContainText("teraz");
+    await dymek.getByRole("checkbox", { name: /^Topologia/ }).click();
+    await dymek.getByRole("checkbox", { name: /^Raport/ }).click();
+    await dymek.getByRole("button", { name: "Dodaj 2 zadania" }).click();
+    const przypieto = toast(page, "Przypięto 2 zadania do „Laboratorium” · z innego bloku: 1");
+    await expect(przypieto).toBeVisible();
+    expect(await gdzie()).toEqual(["Laboratorium: Raport", "Laboratorium: Topologia"]);
+    await expect(dymek.getByText("z projektu", { exact: true })).toHaveCount(2);
+
+    await przypieto.getByRole("button", { name: "Cofnij" }).click();
+    await expect.poll(gdzie).toEqual(["Konsultacje: Topologia"]);
+
+    // Jeszcze raz, tym razem jedno zadanie i odhaczenie w dymku
+    await page.goto(`/kalendarz?widok=dzien&data=${dzis}`);
+    await page.getByRole("button", { name: /^Laboratorium/ }).click();
+    await dymek.getByRole("button", { name: "Dodaj z projektu" }).click();
+    await dymek.getByRole("checkbox", { name: /^Raport/ }).click();
+    await dymek.getByRole("button", { name: "Dodaj 1 zadanie" }).click();
+    await expect(toast(page, "Przypięto 1 zadanie do „Laboratorium”")).toBeVisible();
+    const zadanie = dymek.getByRole("checkbox", { name: /^Raport/ });
+    await expect(zadanie).toBeEnabled();
+    await zadanie.click();
+    await expect
+      .poll(async () => (await adminClient().from("project_tasks").select("status").eq("id", zadania["Raport"]).single()).data?.status)
+      .toBe("done");
+
+    // Na Dziś zadanie ma odnośnik do projektu
+    await page.goto("/dzis");
+    const plan = page.getByTestId("web-dzis").getByRole("list", { name: "Plan dnia w kolejności godzin" });
+    await plan.getByRole("button", { name: /^Laboratorium/ }).click();
+    await expect(plan.getByRole("button", { name: "Odznacz: Raport", exact: true })).toBeVisible();
+    await expect(plan.getByRole("link", { name: "Sieci", exact: true })).toHaveAttribute("href", `/projekty/${id}`);
   });
 
   test("zadanie z blokiem dziś odhaczone na Dziś jest zrobione w projekcie, a „Cofnij” w projekcie odznacza je na Dziś", async ({ page }, info) => {

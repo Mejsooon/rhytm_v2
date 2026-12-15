@@ -2,11 +2,13 @@
 
 // Dymek bloku wg CMCalendar.dc.html (.popv): kategoria, tytuł, termin, odznaka statusu i powtarzania,
 // zadania wystąpienia z odhaczaniem, pod nimi nawyki bloku (bez ×, nazwa prowadzi do szczegółów), przy „Do potwierdzenia” Zrobione / Niezrobione,
-// notatka i stopka „+ Zadanie” / Edytuj / Usuń. Zapis statusu robi rodzic (kalendarz).
+// notatka i stopka Edytuj / Usuń. Pod listą pole „Nowe zadanie” i, przy bloku z projektem, „Dodaj z projektu”
+// (CMBlockTasks). Zapis statusu robi rodzic (kalendarz).
 // Radix Popover zakotwiczony przy klikniętym bloku.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Plus, X } from "lucide-react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,14 +24,16 @@ import {
   HabitQtyPopover,
 } from "@/features/habits/habit-qty-popover";
 import type { HabitQty } from "@/features/habits/load-habits";
+import { setBlockTasks, undoBlockTasks, type BlockTasksUndo } from "@/features/projects/block-tasks";
 import { addTask, deleteTask, toggleTask } from "@/features/tasks/actions";
 import type { TaskRow } from "@/features/tasks/model";
 import type { OccStatus } from "@/features/today/status-model";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
-import type { BlockProject, CategoryRow } from "./load-calendar";
+import type { BlockProject, CalendarData, CategoryRow } from "./load-calendar";
 import type { Occurrence } from "./occurrences";
 import { projectDot } from "./project-field";
+import { ProjectTaskList, useTaskOptions, zadan } from "./project-task-list";
 import { recurrenceBadge } from "./recurrence-text";
 import { weekdayOf } from "./view-range";
 
@@ -95,6 +99,7 @@ export function BlockPopover({
   onToggleHabit,
   category,
   project,
+  projectTasks,
   clock,
   status,
   applyOptimistic,
@@ -116,6 +121,8 @@ export function BlockPopover({
   onToggleHabit: (item: HabitBlockItem, qty?: number) => void;
   category?: CategoryRow;
   project?: BlockProject;
+  // Kamień zadania z projektu („z projektu · Makiety”)
+  projectTasks?: CalendarData["projectTasks"];
   clock: "24" | "12";
   // Status wystąpienia z buildTodayBlocks (ten sam co w siatce)
   status: OccStatus;
@@ -132,8 +139,9 @@ export function BlockPopover({
   side?: "right" | "bottom";
 }) {
   const [nowy, setNowy] = useState("");
-  // Pole nowego zadania pokazuje „+ Zadanie” w stopce
-  const [dodawanie, setDodawanie] = useState(false);
+  // „Dodaj z projektu”: zaznaczone zadania; null = lista zamknięta
+  const [wybierane, setWybierane] = useState<string[] | null>(null);
+  const opcje = useTaskOptions(wybierane && project ? project.id : null, { blockId: o.blockId, date: o.key.slice(o.blockId.length + 1) });
   const licznikTymczasowych = useRef(0);
   const tresc = useRef<HTMLDivElement>(null);
   // Właśnie odhaczone zadanie albo nawyk: błysk wiersza i „wyskok” znacznika (.tks li.fl z makiety)
@@ -158,12 +166,83 @@ export function BlockPopover({
     )
     .sort((a, b) => a.position - b.position);
 
+  const dostepne = opcje?.ok ? opcje.options.filter((x) => !zadania.some((t) => t.project_task_id === x.id)) : [];
+
   const czas = Math.min(o.durationMin, 1440 - o.startMin);
   const koniec = o.startMin + czas;
   const godziny = `${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}–${formatClockTime(Math.floor(koniec / 60), koniec % 60, clock)}`;
   const [, miesiac, dzien] = o.date.split("-").map(Number);
   const kiedy = `${DNI[weekdayOf(o.date)]}, ${dzien} ${MIESIACE[miesiac]} · ${godziny}`;
   const kolor = category?.color ?? "#a3a3a3";
+
+  // Po bloku zadanie z projektu zostaje na jego liście, a w projekcie jest znów do zaplanowania
+  const przedKoncem = status === "planned" || status === "running";
+  const zProjektu = project !== undefined && (project.status === "wip" || project.status === "plan") && przedKoncem;
+  // Jeden komunikat naraz: starsze „Cofnij” mogłoby wstawić zadanie, które stoi już w innym bloku
+  const cofnij = (undo: BlockTasksUndo) => ({
+    id: "zadania-projektu",
+    action: {
+      label: "Cofnij",
+      onClick: () =>
+        void undoBlockTasks(undo)
+          .catch(() => null)
+          .then((w) => w?.ok || toast.error("Nie udało się cofnąć. Spróbuj ponownie.")),
+    },
+  });
+
+  function zamknijWybor() {
+    setWybierane(null);
+    // Przycisk z fokusem znika razem z listą: fokus zostaje w dymku
+    window.setTimeout(() => {
+      if (document.activeElement === document.body) tresc.current?.focus();
+    });
+  }
+
+  async function dodajZProjektu() {
+    if (!wybierane || wybierane.length === 0 || !opcje?.ok) return;
+    zamknijWybor();
+    const dodane = opcje.options.filter((x) => wybierane.includes(x.id));
+    let wynik: Awaited<ReturnType<typeof setBlockTasks>> | null = null;
+    const udane = await applyOptimistic(
+      (d) => ({
+        ...d,
+        tasks: [
+          ...d.tasks,
+          ...dodane.map((x): TaskRow => ({
+            id: `${PREFIKS_TYMCZASOWY}${x.id}`,
+            user_id: "",
+            title: x.title,
+            done: false,
+            done_at: null,
+            due_date: o.date,
+            block_id: o.blockId,
+            occurrence_date: dataOryginalna,
+            position: 0,
+            created_at: null,
+            project_task_id: x.id,
+          })),
+        ],
+      }),
+      async () => (wynik = await setBlockTasks({ blockId: o.blockId, date: dataOryginalna, taskIds: wybierane, mode: "add" })),
+    );
+    const w = wynik as Awaited<ReturnType<typeof setBlockTasks>> | null;
+    // Po błędzie lista wraca z tym samym wyborem
+    if (!udane || !w?.ok) return setWybierane(wybierane);
+    toast(`Przypięto ${zadan(w.added)} do „${o.title}”${w.moved > 0 ? ` · z innego bloku: ${w.moved}` : ""}`, cofnij(w.undo));
+  }
+
+  async function odepnij(t: TaskRow) {
+    const udane = await applyOptimistic(
+      (d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== t.id) }),
+      () => deleteTask({ id: t.id }),
+    );
+    if (!udane || !t.project_task_id) return;
+    const { id, title, position, project_task_id, due_date } = t;
+    toast(
+      `Odpięto „${title}”, zadanie zostaje w projekcie`,
+      cofnij({ inserted: [], moved: [], deleted: [{ id, title, position, project_task_id, due_date, block_id: o.blockId, occurrence_date: dataOryginalna }] }),
+    );
+  }
 
   function przelacz(zadanie: TaskRow) {
     const wykonane = !zadanie.done;
@@ -307,6 +386,7 @@ export function BlockPopover({
           <ul className="mt-3 mb-0 flex list-none flex-col gap-0.5 p-0">
             {zadania.map((t) => {
               const tymczasowe = t.id.startsWith(PREFIKS_TYMCZASOWY);
+              const kamien = t.project_task_id === null ? null : (projectTasks?.get(t.project_task_id)?.milestone ?? null);
               const blyska = t.done && blysk === t.id;
               return (
                 <li
@@ -324,19 +404,25 @@ export function BlockPopover({
                       className={`min-w-0 break-words transition-colors duration-200 ${t.done ? "text-muted-foreground line-through" : ""}`}
                     >
                       {t.title}
+                      {t.project_task_id !== null && (
+                        <small className="block text-[11.5px] leading-[15px] text-[#2f5239]">{`z projektu${kamien ? ` · ${kamien}` : ""}`}</small>
+                      )}
                     </span>
                   </label>
                   {/* × z myszą pojawia się po najechaniu na wiersz lub przy fokusie w nim; bez hovera stale */}
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={`Usuń zadanie ${t.title}`}
-                    disabled={tymczasowe}
-                    onClick={() => usun(t)}
-                    className="text-muted-foreground hover:text-[#b42318] focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"
-                  >
-                    <X className="size-3.5" aria-hidden="true" />
-                  </Button>
+                  {(t.project_task_id === null || (!t.done && przedKoncem)) && (
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={t.project_task_id === null ? `Usuń zadanie ${t.title}` : `Odepnij od bloku: ${t.title}`}
+                      title={t.project_task_id === null ? undefined : "Odepnij od bloku, zadanie zostaje w projekcie"}
+                      disabled={tymczasowe}
+                      onClick={() => (t.project_task_id === null ? usun(t) : void odepnij(t))}
+                      className={`text-muted-foreground focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0 ${t.project_task_id === null ? "hover:text-[#b42318]" : ""}`}
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  )}
                 </li>
               );
             })}
@@ -413,17 +499,19 @@ export function BlockPopover({
             })}
           </ul>
         )}
-        {zadania.length + habits.length === 0 && !dodawanie && (
+        {zadania.length + habits.length === 0 && (
           <p className="mt-2.5 mb-0 text-[13px] leading-[18px] text-[#52525b]">
             Brak zadań. Dodaj pierwsze.
           </p>
         )}
-        {dodawanie && (
+        {/* .tka: pole bez ramki, zawsze pod listą */}
+        {wybierane === null && (
+          <label className="mt-1 flex items-center gap-2 rounded-[6px] px-1 text-muted-foreground focus-within:shadow-[0_0_0_1px_#3f7350]">
+          <Plus className="size-[13px] flex-none" aria-hidden="true" />
           <input
             type="text"
             aria-label="Nowe zadanie"
-            placeholder="Dodaj zadanie"
-            autoFocus
+            placeholder="Nowe zadanie i Enter"
             value={nowy}
             onChange={(e) => setNowy(e.target.value)}
             onKeyDown={(e) => {
@@ -433,8 +521,52 @@ export function BlockPopover({
                 dodaj();
               }
             }}
-            className="mt-2 h-[30px] rounded-[8px] border border-[#e4e4e7] bg-white px-2.5 text-[13px] outline-none placeholder:text-faint-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="h-8 min-w-0 flex-1 border-0 bg-transparent text-[13px] text-[#18181b] outline-none placeholder:text-faint-foreground"
           />
+          </label>
+        )}
+        {zProjektu && wybierane === null && (
+          <button
+            type="button"
+            aria-expanded={false}
+            onClick={() => setWybierane([])}
+            className="mt-0.5 flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-[6px] border-0 bg-transparent px-1 text-left text-[13px] font-medium text-[#2f5239] outline-none hover:bg-[#f3f7f4] focus-visible:shadow-focus"
+          >
+            <Plus className="size-[13px]" aria-hidden="true" />
+            Dodaj z projektu
+          </button>
+        )}
+        {wybierane !== null && project && (
+          <div role="group" aria-label="Dodaj z projektu" className="mt-3 border-t border-black/[.07] pt-2.5">
+            <div className="flex items-baseline justify-between gap-2 text-[13px] font-medium">
+              <span className="flex-none">Dodaj z projektu</span>
+              <span className="truncate text-xs font-normal text-muted-foreground">{project.title}</span>
+            </div>
+            {opcje?.ok ? (
+              <div className="-mx-1.5 mt-1.5 max-h-[248px] overflow-y-auto">
+                <ProjectTaskList
+                  options={dostepne}
+                  selected={wybierane}
+                  onToggle={(id) => setWybierane(wybierane.includes(id) ? wybierane.filter((x) => x !== id) : [...wybierane, id])}
+                />
+                {dostepne.length === 0 && <p className="mx-1.5 mt-2 mb-0 text-[13px] text-muted-foreground">W tym projekcie nie ma więcej otwartych zadań.</p>}
+              </div>
+            ) : (
+              <p role="status" className="mt-2 mb-0 text-[13px] text-muted-foreground">
+                {opcje ? opcje.message : "Wczytuję zadania…"}
+              </p>
+            )}
+            <div className="mt-2.5 flex justify-end gap-1.5">
+              <Button variant="ghost" size="sm" autoFocus onClick={zamknijWybor} className={PRZYCISK}>
+                Anuluj
+              </Button>
+              {wybierane.length > 0 && (
+                <Button size="sm" onClick={() => void dodajZProjektu()} className={PRZYCISK}>
+                  {`Dodaj ${zadan(wybierane.length)}`}
+                </Button>
+              )}
+            </div>
+          </div>
         )}
 
         {/* .cfm: dwie kolumny, odstęp 6 px */}
@@ -462,17 +594,8 @@ export function BlockPopover({
           </p>
         )}
 
-        {/* .pf: kreska #f0f0f2, odstęp 6 px; Usuń jako czerwony ghost */}
-        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#f0f0f2] pt-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setDodawanie(true)}
-            className={PRZYCISK}
-          >
-            <Plus className="size-[13px]" aria-hidden="true" />
-            Zadanie
-          </Button>
+        {/* .pf: kreska #f0f0f2, odstęp 6 px; Usuń jako czerwony ghost. Przy liście z projektu schowana */}
+        <div hidden={wybierane !== null} className="mt-3 flex flex-wrap gap-1.5 border-t border-[#f0f0f2] pt-3 [&[hidden]]:hidden">
           <Button
             variant="outline"
             size="sm"

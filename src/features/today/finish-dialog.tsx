@@ -15,8 +15,10 @@ import { weekdayOf } from "@/features/calendar/view-range";
 import type { HabitBlockItem } from "@/features/habits/block-items";
 import { formatQty } from "@/features/habits/habit-qty-popover";
 import type { HabitQty } from "@/features/habits/load-habits";
+import type { CalendarData } from "@/features/calendar/load-calendar";
 import type { TaskRow } from "@/features/tasks/model";
 import { cn } from "@/lib/utils";
+import { ProjectTaskLink } from "./project-task-link";
 import { CK, przedCzasem } from "./day-flow";
 import type { FinishTarget } from "./flow-model";
 import type { TodayBlock } from "./status-model";
@@ -36,6 +38,7 @@ const dzienKrotko = (d: IsoDate) => `${DNI_SKROT[weekdayOf(d)]} ${Number(d.slice
 export function FinishDialog({
   block,
   tasks,
+  projectTasks,
   habits,
   progress,
   total,
@@ -47,6 +50,8 @@ export function FinishDialog({
   block: TodayBlock;
   // Niezrobione zadania z chwili otwarcia
   tasks: TaskRow[];
+  // Projekt i kamień zadania (po project_task_id)
+  projectTasks?: CalendarData["projectTasks"];
   // Nieodhaczone nawyki bloku z chwili otwarcia: nie da się ich przenieść, więc nie liczą się do „Co z resztą?”
   habits: HabitBlockItem[];
   // Częściowe ilości nawyków
@@ -96,7 +101,7 @@ export function FinishDialog({
         {[
           {
             naglowek: "Niezrobione zadania · odhacz, jeśli jednak zrobione",
-            pozycje: tasks.map((t) => ({ id: t.id, tytul: t.title, cel: null, qty: 0 })),
+            pozycje: tasks.map((t) => ({ id: t.id, tytul: t.title, cel: null, qty: 0, zrodlo: projectTasks?.get(t.project_task_id ?? "") })),
             wybrane: odhaczone,
             ustaw: setOdhaczone,
           },
@@ -107,6 +112,7 @@ export function FinishDialog({
               tytul: h.name,
               cel: h.goalQty && h.goalUnit ? { qty: h.goalQty, unit: h.goalUnit } : null,
               qty: progress.find((p) => p.habitId === h.id && p.date === date)?.qty ?? 0,
+              zrodlo: undefined,
             })),
             wybrane: odhaczoneNawyki,
             ustaw: setOdhaczoneNawyki,
@@ -117,7 +123,7 @@ export function FinishDialog({
             <Fragment key={naglowek}>
               <span className="kk">{naglowek}</span>
               <ul className="m-0 mb-1.5 flex list-none flex-col gap-2 p-0">
-                {pozycje.map(({ id, tytul, cel, qty }) => {
+                {pozycje.map(({ id, tytul, cel, qty, zrodlo }) => {
                   const on = wybrane.includes(id);
                   return (
                     <li key={id} className={cn("flex items-center gap-2 text-sm", on && "text-muted-foreground")}>
@@ -131,6 +137,7 @@ export function FinishDialog({
                         <Check size={14} aria-hidden="true" />
                       </button>
                       <span className={cn(on && "line-through")}>{tytul}</span>
+                      <ProjectTaskLink source={zrodlo} />
                       {cel && (
                         <span className="text-xs text-muted-foreground tabular-nums">
                           {formatQty(on ? cel.qty : qty)} z {formatQty(cel.qty)} {cel.unit}

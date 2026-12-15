@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { setBlockTasks, undoBlockTasks, type BlockTasksUndo } from "@/features/projects/block-tasks";
 import type { NewCategory } from "@/features/categories/category-dialog";
 import type { ProjectOption } from "@/features/projects/load-projects";
 import type { StartInsight } from "@/features/today/insight-model";
@@ -32,6 +33,7 @@ import type { BlockProject, CalendarData, CategoryRow } from "./load-calendar";
 import { NewCategoryDialog } from "./new-category-dialog";
 import type { Recurrence } from "./occurrences";
 import { LISTA, OPCJA, POLE_LISTY, ProjectField } from "./project-field";
+import { ProjectTaskField, useTaskOptions, zadan } from "./project-task-list";
 import { describeRecurrence, repeatsText } from "./recurrence-text";
 import { ScopeDialog } from "./scope-dialog";
 import {
@@ -202,6 +204,18 @@ export function BlockDialog({
   const projekt = zProjektem ? wybranyProjekt : null;
   const zmienionyProjekt = projekt?.id !== initial.project?.id;
 
+  // Zadania z projektu: null = wybór nietknięty, czyli zadania, które ten termin już ma
+  const opcjeZadan = useTaskOptions(
+    projekt?.id ?? null,
+    initial.blockId ? { blockId: initial.blockId, date: initial.occurrenceDate ?? initial.date } : null,
+  );
+  const [wybraneZadania, setWybraneZadania] = useState<{ projekt: string; ids: string[] } | null>(null);
+  const przypiete = opcjeZadan?.ok ? opcjeZadan.pinned : [];
+  const zadania = projekt && wybraneZadania?.projekt === projekt.id ? wybraneZadania.ids : przypiete;
+  const zmienioneZadania = opcjeZadan?.ok === true && (zadania.length !== przypiete.length || zadania.some((id) => !przypiete.includes(id)));
+  // Miniony blok pamięta swoje zadania, więc listy już nie zmienia
+  const poBloku = opcjeZadan?.ok === true && (date < opcjeZadan.today || (date === opcjeZadan.today && endMin <= opcjeZadan.nowMin));
+
   // „czw. 19 lis” (rok tylko, gdy inny niż dzisiejszy)
   function dzienTekst(d: IsoDate): string {
     const rok = d.slice(0, 4) === today.slice(0, 4) ? "" : ` ${d.slice(0, 4)}`;
@@ -248,6 +262,17 @@ export function BlockDialog({
     remind !== initial.remind ||
     zmienionePowtarzanie;
 
+  // Po zapisie bloku: lista zadań tego terminu i zejście zadań poprzedniego projektu. null = nie było czego zmieniać.
+  async function zapiszZadania(blockId: string, dzien: IsoDate): Promise<{ ile: number; undo: BlockTasksUndo } | null> {
+    // Inny dzień albo powtarzanie serii usuwa listy dni, które wypadły: przypięte zadania idą na nowy termin
+    const ustaw = !poBloku && (zmienioneZadania || (przypiete.length > 0 && (zmienionePowtarzanie || (cykliczny && date !== initial.date))));
+    if (!ustaw && !(zmienionyProjekt && initial.blockId && initial.project)) return null;
+    const w = await setBlockTasks({ blockId, date: dzien, taskIds: ustaw ? zadania : przypiete, mode: "set" }).catch(() => null);
+    if (w?.ok) return { ile: w.added, undo: w.undo };
+    toast.error(`Blok zapisany, ale zadania z projektu nie. ${w?.message ?? ""}`.trim());
+    return null;
+  }
+
   async function zapiszEdycje(zakres: Scope) {
     // Do akcji idą tylko zmienione pola
     const patch: BlockPatch = {};
@@ -282,14 +307,21 @@ export function BlockDialog({
     zapisuje.current = true;
     setPending(true);
     setBlad("");
-    let wynik: ActionResult;
+    let wynik: Awaited<ReturnType<typeof changeOccurrence>>;
+    let przypieteTeraz: Awaited<ReturnType<typeof zapiszZadania>> = null;
     try {
-      wynik = await changeOccurrence({
-        blockId: initial.blockId ?? "",
-        date: initial.occurrenceDate ?? initial.date,
-        scope: zakres,
-        patch,
-      });
+      // Same zadania nie zmieniają bloku
+      wynik =
+        cykliczny && Object.keys(patch).length === 0
+          ? { ok: true }
+          : await changeOccurrence({
+              blockId: initial.blockId ?? "",
+              date: initial.occurrenceDate ?? initial.date,
+              scope: zakres,
+              patch,
+            });
+      // „To i następne” przenosi ten termin do nowej serii, a zmiana dnia albo powtarzania zmienia jego datę
+      if (wynik.ok) przypieteTeraz = await zapiszZadania(wynik.id ?? initial.blockId ?? "", wynik.date ?? initial.occurrenceDate ?? initial.date);
     } finally {
       zapisuje.current = false;
       setPending(false);
@@ -317,17 +349,22 @@ export function BlockDialog({
       // cofnięcia to jawne `action: undefined` (inaczej stare „Cofnij” by zostało)
       {
         id: `edycja-bloku-${initial.blockId ?? ""}`,
-        ...(daSieCofnac && Object.keys(wstecz).length > 0
+        ...(daSieCofnac && (Object.keys(wstecz).length > 0 || przypieteTeraz)
           ? {
               action: {
                 label: "Cofnij",
                 onClick: () => {
-                  void changeOccurrence({
-                    blockId: initial.blockId ?? "",
-                    date: dataPoZapisie,
-                    scope: cykliczny ? "this" : "all",
-                    patch: wstecz,
-                  }).then((w) => {
+                  // Najpierw zadania: ich wiersze pamiętają termin, na którym blok stoi teraz
+                  void (async () => {
+                    const oddane = przypieteTeraz ? await undoBlockTasks(przypieteTeraz.undo) : { ok: true as const };
+                    if (!oddane.ok || Object.keys(wstecz).length === 0) return oddane;
+                    return changeOccurrence({
+                      blockId: initial.blockId ?? "",
+                      date: dataPoZapisie,
+                      scope: cykliczny ? "this" : "all",
+                      patch: wstecz,
+                    });
+                  })().then((w) => {
                     if (w.ok) onUndone?.();
                     else toast.error(w.message);
                   });
@@ -347,8 +384,11 @@ export function BlockDialog({
     }
     if (!mozeZapisac) return;
     if (mode === "edit") {
+      const samBlok = title.trim() !== initial.title || date !== initial.date || startMin !== initial.startMin || durationMin !== initial.durationMin || seriaTylko;
       if (cykliczny) {
-        setKrok("zakres");
+        // Zadania trafiają do jednego terminu, więc bez zmian w bloku nie ma o co pytać
+        if (!samBlok && zmienioneZadania) await zapiszEdycje("this");
+        else setKrok("zakres");
         return;
       }
       await zapiszEdycje("all");
@@ -359,6 +399,7 @@ export function BlockDialog({
     setPending(true);
     setBlad("");
     let wynik: ActionResult;
+    let przypieteTeraz: Awaited<ReturnType<typeof zapiszZadania>> = null;
     try {
       wynik = await createBlock({
         title: title.trim(),
@@ -373,6 +414,7 @@ export function BlockDialog({
           ? { id: projekt.id, origin: !zmienionyProjekt && initial.project?.origin === "project" ? "project" : "calendar" }
           : undefined,
       });
+      if (wynik.ok && wynik.id) przypieteTeraz = await zapiszZadania(wynik.id, normalizeSeriesStart(date, recurrence));
     } finally {
       zapisuje.current = false;
       setPending(false);
@@ -388,7 +430,7 @@ export function BlockDialog({
     toast(
       ukryta
         ? `Blok zapisany w ukrytej kategorii „${ukryta.name}”.`
-        : `Dodano „${title.trim()}” · ${dzienTekst(date)} ${godz(startMin)}${recurrence ? " · powtarza się" : ""}${projekt ? ` · ${projekt.title}` : ""}`,
+        : `Dodano „${title.trim()}” · ${dzienTekst(date)} ${godz(startMin)}${recurrence ? " · powtarza się" : ""}${projekt ? ` · ${projekt.title}` : ""}${przypieteTeraz ? ` · ${zadan(przypieteTeraz.ile)}` : ""}`,
       id
         ? {
             // Id jak przy edycji: późniejsza edycja zastępuje ten toast, przeciągnięcie i usunięcie go chowają
@@ -396,7 +438,11 @@ export function BlockDialog({
             action: {
               label: "Cofnij",
               onClick: () => {
-                void changeOccurrence({ blockId: id, date: seriaOd, scope: "all", delete: true }).then((w) => {
+                void (async () => {
+                  // Przeniesione zadania wracają do swoich bloków, zanim ten zniknie razem z listą
+                  const oddane = przypieteTeraz ? await undoBlockTasks(przypieteTeraz.undo) : { ok: true as const };
+                  return oddane.ok ? changeOccurrence({ blockId: id, date: seriaOd, scope: "all", delete: true }) : oddane;
+                })().then((w) => {
                   if (w.ok) onUndone?.();
                   else toast.error(w.message);
                 });
@@ -555,6 +601,14 @@ export function BlockDialog({
           </div>
 
           {zProjektem && <ProjectField options={projekty} value={projekt} onChange={setProjekt} />}
+          {projekt && opcjeZadan?.ok && opcjeZadan.options.length > 0 && !poBloku && (
+            <ProjectTaskField
+              options={opcjeZadan.options}
+              selected={zadania}
+              onToggle={(id) => setWybraneZadania({ projekt: projekt.id, ids: zadania.includes(id) ? zadania.filter((x) => x !== id) : [...zadania, id] })}
+              series={rep === "none" ? null : mode === "create" ? "Trafią do pierwszego terminu, nie do każdego powtórzenia." : "Trafią tylko do tego terminu, nie do każdego powtórzenia."}
+            />
+          )}
 
           <div className="mb-0.5 flex items-end gap-2.5">
             <div className="flex min-w-0 flex-col gap-1.5">

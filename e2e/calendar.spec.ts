@@ -84,7 +84,6 @@ test.describe("kalendarz (web)", () => {
     await expect(dymek).toContainText("Brak zadań. Dodaj pierwsze.");
     // Najpierw kończy się zapis dodania zadania (osobny POST), dopiero potem odhaczamy
     const dodanie = poZapisie(page);
-    await dymek.getByRole("button", { name: "Zadanie", exact: true }).click();
     await dymek.getByLabel("Nowe zadanie").fill("Zadanie 1");
     await dymek.getByLabel("Nowe zadanie").press("Enter");
     await expect(dymek.getByRole("checkbox", { name: "Zadanie 1" })).not.toBeChecked();

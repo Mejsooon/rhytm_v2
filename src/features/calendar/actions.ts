@@ -151,13 +151,14 @@ export async function createBlock(input: {
 }
 
 // Zmienia albo usuwa wystąpienie bloku w wybranym zakresie. `date` to ORYGINALNA data wystąpienia.
+// W wyniku `id` nowej serii po podziale i `date`, gdy to wystąpienie ma teraz inną oryginalną datę.
 export async function changeOccurrence(input: {
   blockId: string;
   date: IsoDate;
   scope: Scope;
   patch?: BlockPatch;
   delete?: boolean;
-}): Promise<ActionResult> {
+}): Promise<ActionResult & { date?: IsoDate }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -280,6 +281,9 @@ export async function changeOccurrence(input: {
       return { ok: false, message: BLAD_ZAPISU };
   }
 
+  // Seria podzielona od tego dnia: id nowego bloku wraca w wyniku
+  let noweId: string | null = null;
+  let nowaData: IsoDate = dane.date;
   if (plan.kind === "split") {
     // Nowe powtarzanie musi obejmować dzień, od którego dzielimy serię
     const noweRec = patch.recurrence;
@@ -300,13 +304,15 @@ export async function changeOccurrence(input: {
         message: "Nowe powtarzanie musi obejmować ten dzień.",
       };
     }
-    const { data: noweId, error } = await supabase.rpc("split_block_series", {
+    const { data, error } = await supabase.rpc("split_block_series", {
       p_block_id: block.id,
       p_from: plan.from,
       p_patch: plan.patch as Json,
       p_delete: plan.delete,
     });
     if (error) return { ok: false, message: BLAD_ZAPISU };
+    noweId = data;
+    nowaData = patch.date ?? dane.date;
 
     // Statusy wystąpień od dnia podziału idą do nowej serii. Błąd ignorujemy:
     // status jest drugorzędny wobec zmiany w kalendarzu.
@@ -397,6 +403,15 @@ export async function changeOccurrence(input: {
       .select("id");
     if (error || !zmienione || zmienione.length === 0) {
       return { ok: false, message: BLAD_ZAPISU };
+    }
+
+    // Gdzie jest teraz edytowane wystąpienie: seria przesuwa się o tyle dni, o ile jej początek, a dzień spoza nowego
+    // wzoru przechodzi na najbliższy, który do niego należy
+    if (rec === null) nowaData = dataStartu;
+    else {
+      const przesunieta = addDays(dane.date, Math.round((Date.parse(p.date ?? dataBloku) - Date.parse(dataBloku)) / 86_400_000));
+      const seria = { ...block, start_local: zmiany.start_local ?? block.start_local, recurrence: rec as Json };
+      nowaData = expandOccurrences([seria], [], przesunieta, addDays(przesunieta, 7))[0]?.key.slice(-10) ?? przesunieta;
     }
 
     // Zadania z datami, które nie są już wystąpieniami zmienionej serii, są usuwane
@@ -506,7 +521,7 @@ export async function changeOccurrence(input: {
   revalidatePath("/nauka/kursy");
   revalidatePath("/projekty");
   revalidatePath("/projekty/[id]", "page");
-  return { ok: true };
+  return { ok: true, ...(noweId && { id: noweId }), ...(nowaData !== dane.date && { date: nowaData }) };
 }
 
 // Zajęte terminy dla okna „Zostaw albo przenieś” z kalendarza: jak na Dziś — wszystkie wystąpienia

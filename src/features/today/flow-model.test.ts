@@ -127,7 +127,7 @@ describe("flowRows", () => {
       "",
       "zrobiony",
       "zrobione · 12 min przed czasem",
-      "niezrobione · brak czasu",
+      "niezrobione",
       "",
       "za 2:10",
       "za 5:10",
