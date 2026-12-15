@@ -199,10 +199,9 @@ export function TodayView({
   }, [openOnLoad]);
 
   // Krok z listy „Pierwsze kroki” bez własnej strony otwiera okno na Dziś
-  function otworzKrok(krok: "blok" | "nawyk" | "trening") {
+  function otworzKrok(krok: "blok" | "nawyk") {
     if (krok === "blok") otworzNowyBlok();
-    else if (krok === "nawyk") setNowyNawyk(true);
-    else setOkno("bieg");
+    else setNowyNawyk(true);
   }
 
   // Lista „Pierwsze kroki” i układ nowego konta (CMEmptyToday): lista widoczna i brak statystyk

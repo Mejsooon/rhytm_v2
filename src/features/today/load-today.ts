@@ -93,6 +93,7 @@ export type TodayData = {
   // Projekty do wyboru w oknie bloku i projekt każdego przypiętego bloku (po id bloku), bez Kosza; dokłada je strona /dzis
   projects: CalendarData["projects"];
   blockProjects: CalendarData["blockProjects"];
+  projectCategoryId?: CalendarData["projectCategoryId"];
   // Zadania okna danych (poprzedni i bieżący miesiąc oraz tydzień)
   tasks: TaskRow[];
   // Wystąpienia bloków okna danych; postęp zadań dokłada dayBlocksFrom z (optymistycznych) zadań

@@ -1,6 +1,6 @@
 "use client";
 
-// Pole „Projekt” w oknie bloku wg CMBlockProject (.sel-t.prj i lista pkTimes): opcjonalne, niezależne od kategorii.
+// Pole „Projekt” w oknie bloku wg CMBlockProject (.sel-t.prj i lista pkTimes): opcjonalne, przy kategorii „Projekty”.
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger } from "@/components/ui/select";
 import type { ProjectOption } from "@/features/projects/load-projects";
 import { PROJECT_COLORS } from "@/features/projects/model";
@@ -12,8 +12,13 @@ export const projectDot = (p: ProjectOption) => (p.status === "wip" ? PROJECT_CO
 const BEZ_PROJEKTU = "brak";
 // Wstrzymany i zakończony jest na liście tylko jako obecny projekt bloku
 const STAN = { wip: "w toku", plan: "planowany", hold: "", done: "" };
+// .sel-t.prj i lista pkTimes, wspólne z „Powtarzaniem”
+export const POLE_LISTY =
+  "w-full gap-2.5 rounded-[6px] border-black/10 bg-white px-2.5 hover:border-[#c4c4cc] focus-visible:border-[#3f7350] focus-visible:ring-[#3f7350]/15 aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] [&>svg]:size-3.5 [&>svg]:text-muted-foreground [&>svg]:opacity-100";
+export const LISTA =
+  "max-h-[min(270px,var(--radix-select-content-available-height))] w-[340px] rounded-[8px] border-black/[.07] shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)] [&>[data-radix-select-viewport]]:min-w-0";
 // .tp-o: wybrana czarna, bez znacznika po prawej
-const OPCJA =
+export const OPCJA =
   "h-[30px] cursor-pointer rounded-[6px] px-2.5 py-0 text-[13px] focus:bg-[#f4f4f5] data-[state=checked]:bg-[#18181b] data-[state=checked]:font-semibold data-[state=checked]:text-white [&>[data-slot=select-item-indicator]]:hidden *:[span]:last:min-w-0 *:[span]:last:flex-1 *:[span]:last:justify-between";
 
 export function ProjectField({
@@ -34,7 +39,7 @@ export function ProjectField({
       <Select value={value?.id ?? BEZ_PROJEKTU} onValueChange={(id) => onChange(options.find((p) => p.id === id) ?? null)}>
         <SelectTrigger
           aria-label={`Projekt: ${nazwa}`}
-          className="w-full gap-2.5 rounded-[6px] border-black/10 bg-white px-2.5 hover:border-[#c4c4cc] focus-visible:border-[#3f7350] focus-visible:ring-[#3f7350]/15 aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] [&>svg]:size-3.5 [&>svg]:text-muted-foreground [&>svg]:opacity-100"
+          className={POLE_LISTY}
         >
           <i
             aria-hidden="true"
@@ -47,7 +52,7 @@ export function ProjectField({
           position="popper"
           align="start"
           sideOffset={2}
-          className="max-h-[min(270px,var(--radix-select-content-available-height))] w-[340px] rounded-[8px] border-black/[.07] shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)] [&>[data-radix-select-viewport]]:min-w-0"
+          className={LISTA}
         >
           <SelectGroup className="flex flex-col gap-0.5">
             <SelectLabel className="pt-1.5 pb-1 text-[11px] leading-5 font-medium text-muted-foreground">W toku i planowane</SelectLabel>

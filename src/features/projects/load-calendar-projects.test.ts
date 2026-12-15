@@ -11,7 +11,7 @@ let tabele: Record<string, ReturnType<typeof fakeTable>>;
 const supabase = { from: (t: string) => tabele[t] } as never;
 
 beforeEach(() => {
-  tabele = { projects: fakeTable({ data: [{ id: P, title: "rhytm", status: "wip", color: 2 }] }), project_blocks: fakeTable({ data: [] }) };
+  tabele = { projects: fakeTable({ data: [{ id: P, title: "rhytm", status: "wip", color: 2 }] }), project_blocks: fakeTable({ data: [] }), project_settings: fakeTable({ data: { category_id: "k1" } }) };
 });
 
 describe("loadCalendarProjects", () => {
@@ -23,6 +23,7 @@ describe("loadCalendarProjects", () => {
     const w = await loadCalendarProjects(supabase, "u1");
     expect(w.projects).toEqual([{ id: P, title: "rhytm", status: "wip", color: 2 }]);
     expect(w.blockProjects.size).toBe(1001);
+    expect(w.projectCategoryId).toBe("k1");
     expect(w.blockProjects.get("ostatni")).toEqual({ id: P, title: "rhytm", status: "done", color: 2, origin: "series" });
     expect(tabele.project_blocks.is).toHaveBeenCalledWith("projects.deleted_at", null);
     expect(tabele.project_blocks.or).not.toHaveBeenCalled();

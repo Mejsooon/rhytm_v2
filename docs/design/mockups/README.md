@@ -1,6 +1,6 @@
 # Makiety rhytm (wzorzec wyglądu)
 
-**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet bez logowania: 170 ekranów na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
+**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet bez logowania: 171 ekranów na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
 
 - Implementacja ma wyglądać i zachowywać się jak te ekrany: czytaj też skrypt na końcu pliku (klasa `Component`), nie tylko zrzut.
 - Pod każdą makietą na kanwie jest notatka „… — z czego się składa” (bloki shadcn / ReUI / Kibo / Magic UI). Notatki są tylko na kanwie (`project/canvas.json`).
@@ -12,7 +12,7 @@
 ## Ekrany według sekcji kanwy
 
 - **Dziś** (18): `CMTodayFlow`, `CMEmptyToday`, `CMTodayEnded`, `CMDaySummary`, `CMMoveBlock`, `CMTodayFree`, `CMTodayPole`, `CMNotifications`, `CMNotificationsEmpty`, `CMHelp`, `CMQuickAdd`, `CMCommandK`, `CMFeedback`, `CMServerError`, `CMPanelNotif`, `CMPanelHelp`, `CMPanelQuick`, `CMPanelCmd`
-- **Kalendarz** (9): `CMBlockDialog`, `CMCalendar`, `CMCalendarDay`, `CMCalendarMonth`, `CMCalendarRenewal`, `CMCategoryDialog`, `CMDeleteBlockDialog`, `CMScopeDialog`, `CMBlockProject`
+- **Kalendarz** (10): `CMBlockDialog`, `CMBlockTasks`, `CMCalendar`, `CMCalendarDay`, `CMCalendarMonth`, `CMCalendarRenewal`, `CMCategoryDialog`, `CMDeleteBlockDialog`, `CMScopeDialog`, `CMBlockProject`
 - **Sport** (24): `CMActivityWhen`, `CMActivityHow`, `CMGymPlanWhat`, `CMGymPlanRun`, `CMGymPlanWhen`, `CMRunWhen`, `CMRunHow`, `CMRunResultHow`, `CMActivityDialog`, `CMExerciseDetail`, `CMGymLog`, `CMGymPlan`, `CMGymPlanEdit`, `CMGymSummary`, `CMRunDialog`, `CMRunResult`, `CMSport`, `CMSportCalendar`, `CMSportEmpty`, `CMSportPole`, `CMWorkoutTemplates`, `CMRunStats`, `CMExercises`, `CMExerciseNew`
 - **Nawyki i sen** (7): `CMHabits`, `CMHabitDetail`, `CMHabitDialog`, `CMSleepDialog`, `CMHabitsEmpty`, `CMHabitsArchive`, `CMHabitReading`
 - **Pieniądze** (9): `CMMoney`, `CMMoneySubs`, `CMMoneyAdd`, `CMMoneySubsAdd`, `CMMoneySubsCards`, `CMMoneyAccount`, `CMMoneyTransfer`, `CMMoneyCategory`, `CMMoneyPrev`

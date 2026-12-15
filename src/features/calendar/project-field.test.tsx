@@ -35,13 +35,16 @@ const NOWY: BlockDialogInitial = {
 };
 const EDYTOWANY: BlockDialogInitial = { ...NOWY, blockId: "b1", occurrenceDate: "2026-11-17" };
 
-function okno(mode: "create" | "edit", initial: BlockDialogInitial) {
+const KATEGORIE = ["Studia", "Praca własna"].map((name, i) => ({ id: `k${i}`, name, color: "#2643a8", hidden: false, is_system: false, position: i, user_id: "u1", created_at: null }));
+
+function okno(mode: "create" | "edit", initial: BlockDialogInitial, kategoria: string | null = null) {
   render(
     <BlockDialog
       mode={mode}
       initial={initial}
-      categories={[]}
+      categories={kategoria ? KATEGORIE : []}
       projects={PROJEKTY}
+      projectCategoryId={kategoria}
       clock="24"
       weekStart="mon"
       today="2026-11-17"
@@ -115,6 +118,24 @@ describe("pole „Projekt” w oknie bloku", () => {
     // Wybór innego i powrót to brak zmiany
     await wybierz(/NetScope/);
     await wybierz(/Stary projekt/);
+    await userEvent.type(screen.getByLabelText("Tytuł"), "!");
+    await zapisz();
+    expect(changeOccurrence.mock.calls[0][0].patch).toEqual({ title: "Kod!" });
+  });
+
+  it("pole jest tylko przy kategorii projektów, a zmiana kategorii odpina projekt", async () => {
+    okno("create", { ...NOWY, categoryId: "k0" }, "k1");
+    expect(screen.queryByRole("combobox", { name: /^Projekt: / })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Praca własna" }));
+    await wybierz(/NetScope/);
+    await userEvent.click(screen.getByRole("radio", { name: "Studia" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
+    expect(createBlock.mock.calls[0][0]).toMatchObject({ categoryId: "k0", project: undefined });
+  });
+
+  it("dawny blok z projektem w innej kategorii: zmiana tytułu nie odpina projektu", async () => {
+    okno("edit", { ...EDYTOWANY, categoryId: "k0", project: ZAKONCZONY }, "k1");
+    expect(pole()).toHaveAccessibleName("Projekt: Stary projekt");
     await userEvent.type(screen.getByLabelText("Tytuł"), "!");
     await zapisz();
     expect(changeOccurrence.mock.calls[0][0].patch).toEqual({ title: "Kod!" });
