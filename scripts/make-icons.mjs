@@ -53,6 +53,8 @@ for (const { nazwa, rozmiar, udzial } of PLIKI) {
 }
 
 // Ikonka karty przeglądarki: sama głowa, bo w siatce przy 16 px oczy są nieczytelne; bez tła.
+// Rysunek na siatce 16 × 16: głowa prosto, oczy na środku. Głowa z logo (przechylona, oczy bliżej
+// prawego boku) zostawiała przy 16 px ciemny pasek z prawej i rozmyte krawędzie.
 // Na ciemnym pasku głowa jest jasna, bo ciemnozielona by na nim zniknęła.
 const KARTA = {
   jasna: ["#1D3527", "#FAFAF8"],
@@ -60,7 +62,11 @@ const KARTA = {
 };
 
 function pngKarty([kolor, oczy], rozmiar) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${rozmiar}" height="${rozmiar}" viewBox="15 15 18 18">${glowa(kolor, oczy)}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${rozmiar}" height="${rozmiar}" viewBox="0 0 16 16">
+  <rect x="1" y="1" width="14" height="14" rx="4" fill="${kolor}"/>
+  <rect x="4" y="5" width="3" height="5" rx="1.5" fill="${oczy}"/>
+  <rect x="9" y="5" width="3" height="5" rx="1.5" fill="${oczy}"/>
+</svg>`;
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
