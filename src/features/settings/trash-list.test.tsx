@@ -27,7 +27,7 @@ vi.mock("sonner", () => ({ toast: { error: toastError, success: toastSuccess } }
 import { TrashList } from "./trash-list";
 
 const strony = [{ id: "p1", title: "Books", deletedAt: "2026-11-09T10:00:00Z" }];
-const wiersze = [{ id: "w1", title: "Diuna", pageTitle: "Books", deletedAt: "2026-11-18T10:00:00Z" }];
+const wiersze = [{ id: "w1", title: "Diuna", pageTitle: "Books", children: 4, deletedAt: "2026-11-18T10:00:00Z" }];
 const wiersz = (nazwa: string) => within(screen.getByRole("listitem", { name: nazwa }));
 
 describe("TrashList", () => {
@@ -43,7 +43,7 @@ describe("TrashList", () => {
     render(<TrashList pages={strony} rows={wiersze} learn={[]} projects={[]} travel={[]} food={[]} />);
     expect(screen.getAllByRole("listitem").map((li) => li.getAttribute("aria-label"))).toEqual(["Diuna", "Books"]);
     expect(screen.getByText("strona · usunięta 09.11 · zostało 20 dni")).toBeInTheDocument();
-    expect(screen.getByText("wiersz w Books · usunięty 18.11 · zostało 29 dni")).toBeInTheDocument();
+    expect(screen.getByText("wiersz w Books · 4 podwiersze · usunięty 18.11 · zostało 29 dni")).toBeInTheDocument();
   });
 
   it("„Przywróć”: strona wraca na koniec listy, wiersz zwyczajnie", async () => {

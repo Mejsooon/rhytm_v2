@@ -433,32 +433,13 @@ describe("loadTrash", () => {
       ],
     });
     tables.learn_courses = fakeTable({ data: [{ id: "c1", title: "Sieci", platform: "Udemy", deleted_at: "2026-11-15T10:00:00Z" }] });
-    tables.page_rows = fakeTable({
-      data: [
-        {
-          id: WIERSZ,
-          values: { [POLE_TYTUL]: "Dune" },
-          deleted_at: "2026-11-19T09:00:00Z",
-          page_blocks: {
-            pages: { title: "Strony WWW" },
-            page_fields: [{ id: POLE_TYTUL, is_title: true, config: {} }],
-          },
-        },
-        {
-          id: STRONA,
-          values: {},
-          deleted_at: "2026-11-19T08:00:00Z",
-          page_blocks: { pages: { title: "Strony WWW" }, page_fields: [{ id: POLE_TYTUL, is_title: true, config: {} }] },
-        },
-      ],
-    });
+    rpc.mockResolvedValue({ data: [{ id: WIERSZ, title: "Dune", page_title: "Strony WWW", deleted_at: "2026-11-19T09:00:00Z", children: 2 }], error: null });
     const w = await loadTrash();
     expect(w).toEqual({
       ok: true,
       pages: [{ id: STRONA, title: "Stara", deletedAt: "2026-11-18T10:00:00Z" }],
       rows: [
-        { id: WIERSZ, title: "Dune", pageTitle: "Strony WWW", deletedAt: "2026-11-19T09:00:00Z" },
-        { id: STRONA, title: "Bez tytułu", pageTitle: "Strony WWW", deletedAt: "2026-11-19T08:00:00Z" },
+        { id: WIERSZ, title: "Dune", pageTitle: "Strony WWW", children: 2, deletedAt: "2026-11-19T09:00:00Z" },
       ],
       learn: [
         { kind: "book", id: "k1", title: "Mindset", detail: "Książka · Carol Dweck · porzucona", deletedAt: "2026-11-17T10:00:00Z" },
@@ -479,8 +460,6 @@ describe("loadTrash", () => {
         { kind: "product", id: "f1", title: "Ryż", detail: "Produkt · 350 kcal na 100 g", deletedAt: "2026-11-11T10:00:00Z" },
       ],
     });
-    // Wiersze dawnych stron odcina zapytanie (przed limitem 500); strony bez szablonu zostają
-    expect(tables.page_rows.or).toHaveBeenCalledWith("template_key.is.null,template_key.not.in.(books,projects)", { referencedTable: "page_blocks.pages" });
     // Zadanie usunięte osobno czeka, aż jego projekt wyjdzie z Kosza
     expect(tables.project_tasks.is).toHaveBeenCalledWith("projects.deleted_at", null);
   });
@@ -488,7 +467,8 @@ describe("loadTrash", () => {
   it("błąd odczytu Projektów, Podróży i Odżywiania idzie do logu, a reszta Kosza zostaje", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     tables.pages = fakeTable({ data: [{ id: STRONA, title: "Stara", deleted_at: "2026-11-18T10:00:00Z", template_key: null }] });
-    for (const t of ["page_rows", "learn_books", "learn_courses"]) tables[t] = fakeTable({ data: [] });
+    rpc.mockResolvedValue({ data: [], error: null });
+    for (const t of ["learn_books", "learn_courses"]) tables[t] = fakeTable({ data: [] });
     for (const t of ["projects", "project_tasks", "food_recipes", "food_products", "trips", "trip_points", "trip_bookings"]) tables[t] = fakeTable({ error: { message: "x" } });
     expect(await loadTrash()).toMatchObject({ ok: true, pages: [{ id: STRONA }], projects: [], travel: [], food: [] });
     expect(log).toHaveBeenCalledTimes(7);

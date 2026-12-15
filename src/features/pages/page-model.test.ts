@@ -4,7 +4,7 @@ import { parseCsv, suggestMapping } from "./csv";
 import {
   addView, boardLanes, canNest, cardOf, cellText, cellValue, changeWarning, detectColumns, draftChanged, draftErrors, draftOf, draftWithFormat, draftWithType, editText, endSeason,
   exportCsv, favicon, filterChip, footer, formatNumber, importPlan, importPreview, initials, isLink, isReady, kicker, linkHref, linkName, meter, movedOrder, newRowValues, nextEpisode, openView,
-  isRowSelected, pageFromCsv, parseCell, planColumnChange, readSettings, removeView, rowNameError, settingsAfterChange, splitLinks, toggleRow, viewEquals, viewHits, viewNameError, visibleTree, watching,
+  isRowSelected, pageFromCsv, parseCell, planColumnChange, readSettings, removeView, rowNameError, settingsAfterChange, splitLinks, splitText, toggleRow, viewEquals, viewHits, viewNameError, visibleTree, watching,
   type FilterCond, type PageField, type PageRow, type TreeOptions,
 } from "./page-model";
 import { DZIS, filmy, pluginy, pusta, stronyInternetowe, zakupy, zakupySzerokie } from "./test-data";
@@ -337,4 +337,17 @@ describe("zaznaczanie", () => {
     expect([...z]).toEqual(["a2", "a3", "a4"]);
     expect([...toggleRow(wiersz("a2"), z, rows)]).toEqual(["a3", "a4"]);
   });
+});
+
+it("splitText: nic nie ginie, nie tnie słów ani znaków złożonych z dwóch", () => {
+  const slowa = Array.from({ length: 3000 }, (_, i) => `s${i}`).join(" ");
+  const czesci = splitText(slowa);
+  expect(czesci.join(" ")).toBe(slowa);
+  const emoji = `a${"😀".repeat(4000)}`;
+  expect(splitText(emoji).join("")).toBe(emoji);
+  for (const c of [...czesci, ...splitText(emoji)]) {
+    expect(c.length).toBeLessThanOrEqual(5000);
+    expect(c.isWellFormed()).toBe(true);
+  }
+  expect(splitText("krótki")).toEqual(["krótki"]);
 });

@@ -683,6 +683,30 @@ export function removeView(settings: TableSettings, id: string): Partial<TableSe
   return { ...(settings.active_view_id === id && openView(settings, null)), views: settings.views.filter((v) => v.id !== id) };
 }
 
+// ---------- Treść wiersza ----------
+
+// Granice treści (r. 20); te same sprawdza rowBodySchema
+export const MAX_BLOCKS = 200;
+export const MAX_BLOCK_TEXT = 5000;
+export const MAX_BODY_BYTES = 290_000;
+export const bodyBytes = (body: RowBlock[]): number => new TextEncoder().encode(JSON.stringify(body)).length;
+
+// Długi tekst na kawałki do MAX_BLOCK_TEXT znaków: na granicy akapitu, gdy nie leży za wcześnie, inaczej na spacji
+export function splitText(text: string): string[] {
+  const czesci: string[] = [];
+  let reszta = text;
+  while (reszta.length > MAX_BLOCK_TEXT) {
+    const okno = reszta.slice(0, MAX_BLOCK_TEXT + 1);
+    const akapit = okno.lastIndexOf("\n");
+    let koniec = akapit >= MAX_BLOCK_TEXT / 2 ? akapit : Math.max(akapit, okno.lastIndexOf(" "));
+    // Bez spacji cięcie w środku słowa, ale nie w połowie znaku złożonego z dwóch
+    if (koniec <= 0) koniec = /[\uD800-\uDBFF]/.test(okno[MAX_BLOCK_TEXT - 1]) ? MAX_BLOCK_TEXT - 1 : MAX_BLOCK_TEXT;
+    czesci.push(reszta.slice(0, koniec).trimEnd());
+    reszta = reszta.slice(koniec).trimStart();
+  }
+  return [...czesci, reszta].filter(Boolean);
+}
+
 // ---------- Kolumny ----------
 
 export const linkField = (fields: PageField[]): PageField | undefined => fields.find((f) => f.type === "url");
@@ -729,6 +753,8 @@ export type ColumnDraft = {
   max: string;
   sum: "none" | "sum" | "avg";
   calendar: boolean;
+  // Id opcji z chwili otwarcia okienka: serwer odrzuci zapis, gdy w bazie doszły inne
+  known?: string[];
 };
 export const NEW_OPTIONS_TEXT = { status: "Do zrobienia, W trakcie, Gotowe", select: "Praca, Nauka, Dom" };
 
@@ -745,6 +771,7 @@ export function draftOf(field: PageField): ColumnDraft {
     max: c.max === undefined ? "" : String(c.max).replace(".", ","),
     sum: footerKind(c),
     calendar: c.show_in_calendar === true,
+    known: (c.options ?? []).map((o) => o.id),
   };
 }
 

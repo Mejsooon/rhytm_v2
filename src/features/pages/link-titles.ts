@@ -11,7 +11,8 @@ import { linkHref, linkName } from "./page-model";
 
 const LIMIT_MS = 4000;
 const LIMIT_WSZYSTKICH_MS = 20_000;
-const LIMIT_BAJTOW = 512 * 1024;
+// Tytuł i znaczniki og: stoją na początku; dalej nie szukamy
+const LIMIT_BAJTOW = 128 * 1024;
 const PRZEKIEROWANIA = 3;
 const NARAZ = 5;
 
@@ -82,7 +83,7 @@ async function pobierzTytul(adres: string, signal: AbortSignal): Promise<string 
         bajty += czesc.length;
         if (bajty >= LIMIT_BAJTOW) break;
       }
-      return readTitle(Buffer.concat(czesci).subarray(0, LIMIT_BAJTOW), typ, url.pathname === "/");
+      return readTitle(Buffer.concat(czesci), typ, url.pathname === "/");
     } finally {
       odp.destroy();
     }
@@ -92,6 +93,7 @@ async function pobierzTytul(adres: string, signal: AbortSignal): Promise<string 
 
 // Tytuł z HTML: strona główna ma nazwę serwisu, podstrona swój tytuł. Najwyżej 120 znaków, null = nie ma.
 export function readTitle(dane: Uint8Array, contentType: string, glowna: boolean): string | null {
+  dane = dane.subarray(0, LIMIT_BAJTOW);
   const poczatek = new TextDecoder("latin1").decode(dane.subarray(0, 4096));
   const zestaw = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1] ?? /<meta[^>]{0,300}charset\s*=\s*["']?([\w-]+)/i.exec(poczatek)?.[1] ?? "utf-8";
   let html: string;

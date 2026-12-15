@@ -14,7 +14,7 @@ vi.mock("@/features/money/renewals-sync", () => ({ syncRenewals: vi.fn() }));
 vi.mock("./link-titles", () => ({ linkTitles }));
 
 import {
-  addColumn, copyRows, createPage, deleteColumn, fetchLinkTitles, importRows, insertRow, loadTrash, purgePageRows, restoreColumn, restorePageRows, saveColumn, saveRowBody, setRowValues, signImages, updatePage,
+  addColumn, addOption, copyRows, createPage, deleteColumn, fetchLinkTitles, importRows, insertRow, loadTrash, purgePageRows, restoreColumn, restorePageRows, saveColumn, saveRowBody, setRowValues, signImages, updatePage,
 } from "./actions";
 import { draftOf, emptyDraft } from "./page-model";
 
@@ -75,6 +75,16 @@ describe("createPage", () => {
     expect(rows).toEqual([{ values: { [fields[0].id]: "Tytuł x.pl", [fields[1].id]: "x.pl" } }]);
     expect(await createPage({ start: "paste", title: "Linki", color: "#71717a", links: ["nie"] })).toEqual({ ok: false, message: "Wklej co najmniej jeden poprawny link." });
   });
+  it("pełny limit Free: nie łączy się ze stronami z linków", async () => {
+    tables.pages = fakeTable({ count: 3 });
+    tables.profiles = fakeTable({ single: { plan: "free" } });
+    const linki = { start: "paste" as const, title: "Linki", color: "#71717a", links: ["x.pl"] };
+    expect(await createPage(linki)).toMatchObject({ ok: false, limit: "pages" });
+    expect(linkTitles).not.toHaveBeenCalled();
+    tables.profiles = fakeTable({ single: { plan: "pro" } });
+    rpc.mockResolvedValue({ data: "p1", error: null });
+    expect(await createPage(linki)).toEqual({ ok: true, id: "p1" });
+  });
   it("z CSV: podwiersze mają parent_id", async () => {
     rpc.mockResolvedValue({ data: "p1", error: null });
     await createPage({ start: "csv", title: "Plik", color: "#71717a", csv: { header: ["Nazwa", "Wiersz nadrzędny"], rows: [["A", ""], ["B", "A"]] } });
@@ -93,9 +103,9 @@ describe("wiersze", () => {
     for (const zle of [{ [STATUS]: "nie-ma" }, { [id(99)]: 1 }, { [NAZWA]: null }, { [CENA]: "dużo" }]) expect((await setRowValues(BLOK, { [WIERSZ]: zle })).ok).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
   });
-  it("wiersz usunięty gdzie indziej: mniej zapisanych niż wysłanych", async () => {
-    rpc.mockResolvedValue({ data: 0, error: null });
-    expect(await setRowValues(BLOK, { [WIERSZ]: { [CENA]: 1 } })).toEqual({ ok: false, message: "Tego wiersza już nie ma. Odśwież stronę." });
+  it("wiersz usunięty gdzie indziej, także do Kosza: komunikat zamiast cichego zapisu", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "P0002", message: "row_missing" } });
+    expect(await setRowValues(BLOK, { [WIERSZ]: { [CENA]: 1 } })).toEqual({ ok: false, message: "Tego wiersza już nie ma. Odśwież stronę.", code: "stale" });
   });
   it("nowy wiersz i kopia z treścią", async () => {
     await insertRow(BLOK, { id: id(10), parentId: WIERSZ, values: { [NAZWA]: "X" } });
@@ -112,11 +122,24 @@ describe("wiersze", () => {
     rpc.mockResolvedValue({ data: null, error: { message: "parent_in_trash", details: "Remont" } });
     expect(await restorePageRows([WIERSZ])).toEqual({ ok: false, message: "Najpierw przywróć wiersz „Remont”." });
   });
-  it("Kosz: podwiersz usunięty razem z nadrzędnym nie ma osobnego wpisu", async () => {
-    const w = (n: number, parent_id: string | null, deleted_at: string) => ({ id: id(n), parent_id, deleted_at, values: {}, page_blocks: { page_fields: [], pages: { title: "S" } } });
-    tables.page_rows = fakeTable({ data: [w(20, null, "t2"), w(21, id(20), "t2"), w(22, id(20), "t1"), w(23, id(40), "t1")] });
+  it("Kosz: wpisy i liczba podwierszy z bazy", async () => {
+    rpc.mockResolvedValue({ data: [{ id: id(20), title: "Remont", page_title: "S", deleted_at: "t2", children: 1200 }, { id: id(22), title: " ", page_title: "S", deleted_at: "t1", children: 0 }], error: null });
     const kosz = await loadTrash();
-    expect(kosz.ok && kosz.rows.map((r) => r.id)).toEqual([id(20), id(22), id(23)]);
+    expect(rpc).toHaveBeenCalledWith("trash_page_rows");
+    expect(kosz.ok && kosz.rows).toEqual([
+      { id: id(20), title: "Remont", pageTitle: "S", children: 1200, deletedAt: "t2" },
+      { id: id(22), title: "Bez tytułu", pageTitle: "S", children: 0, deletedAt: "t1" },
+    ]);
+  });
+  it("nowa opcja: zapisuje baza, a wynik to opcja, którą wybrała; błędy mają powód", async () => {
+    const nowa = { id: "n", label: " Pilne ", color: "#111" };
+    rpc.mockResolvedValue({ data: { ...nowa, id: "o7" }, error: null });
+    expect(await addOption(STATUS, nowa, [WIERSZ])).toMatchObject({ ok: true, option: { id: "o7" } });
+    expect(rpc).toHaveBeenCalledWith("add_field_option", { p_field_id: STATUS, p_option: { ...nowa, label: "Pilne" }, p_row_ids: [WIERSZ] });
+    for (const [powod, tekst] of [["options_limit", "najwyżej 100 opcji"], ["row_missing", "już nie ma"], ["field_changed", "zmienił się"]]) {
+      rpc.mockResolvedValue({ data: null, error: { message: powod } });
+      expect(await addOption(STATUS, nowa, [])).toEqual({ ok: false, message: expect.stringContaining(tekst), code: "stale" });
+    }
   });
 });
 
@@ -160,6 +183,29 @@ describe("kolumny", () => {
     await restoreColumn(BLOK, w.undo);
     expect(rpc).toHaveBeenLastCalledWith("restore_field", { p_block_id: BLOK, p_field: cena, p_values: { [WIERSZ]: 5, [KOSZ]: 7 }, p_settings: ustawienia });
   });
+  it("opcja dodana w innej karcie po otwarciu okienka: zapis odrzucony; świadome usunięcie przechodzi", async () => {
+    const status = { id: STATUS, name: "Status", type: "status" as const, config: { options: OPCJE }, position: 2, isTitle: false };
+    const draft = { ...draftOf(status), name: "Etap", options: [{ id: "o9", label: "Inny", color: "#000" }] };
+    tables.page_fields = fakeTable({ data: pola.map((p) => (p.id === STATUS ? { ...p, config: { options: [...OPCJE, { id: "cudza", label: "Pilne", color: "" }] } } : p)) });
+    expect(await saveColumn(BLOK, STATUS, draft)).toMatchObject({ ok: false, code: "stale" });
+    expect(rpc).not.toHaveBeenCalled();
+    tables.page_fields = fakeTable({ data: pola });
+    expect((await saveColumn(BLOK, STATUS, draft)).ok).toBe(true);
+    expect(rpc.mock.calls[0][1].p_field.config).toEqual({ options: draft.options });
+  });
+  it("„Cofnij” usunięcia Kwoty cyklicznej i Daty odnowienia z dawnej strony działa, Sekretu nie", async () => {
+    for (const [type, v, ok] of [["recurring", { amount: 43, cycle: "month" }, true], ["renewal", "2026-12-20", true], ["secret", "jawne", false]] as const) {
+      tables.page_fields = fakeTable({ data: [...pola, { id: id(40), name: "Stara", type, config: {}, position: 5, is_title: false }] });
+      tables.page_rows = fakeTable({ data: [{ id: WIERSZ, values: { [id(40)]: v } }] });
+      const w = await deleteColumn(BLOK, id(40));
+      expect(w.ok).toBe(ok);
+      const undo = w.ok ? w.undo : { field: { id: id(40), name: "Stara", type, config: {}, position: 5 }, values: { [WIERSZ]: v }, settings: null };
+      rpc.mockClear();
+      expect((await restoreColumn(BLOK, undo)).ok).toBe(ok);
+      if (ok) expect(rpc).toHaveBeenCalledWith("restore_field", expect.objectContaining({ p_values: { [WIERSZ]: v } }));
+      else expect(rpc).not.toHaveBeenCalled();
+    }
+  });
   it("wartości czyta stronami po 1000", async () => {
     const wiersze = Array.from({ length: 1001 }, (_, i) => ({ id: id(i + 100), values: { [CENA]: i } }));
     tables.page_rows = fakeTable({ pages: [wiersze.slice(0, 1000), wiersze.slice(1000)] });
@@ -188,6 +234,18 @@ describe("import", () => {
     expect((await importRows(BLOK, dane)).ok).toBe(false);
     expect(rpc).toHaveBeenLastCalledWith("purge_page_rows", { p_block_id: BLOK, p_ids: [], p_field_ids: [id(31)] });
     expect(tables.page_fields.update).toHaveBeenLastCalledWith({ config: { options: OPCJE } });
+  });
+  it("ponowienie po zerwanej odpowiedzi: cały import już jest albo dochodzi reszta, bez powtórzonych opcji", async () => {
+    tables.page_rows = fakeTable({ data: [{ id: id(32) }] });
+    expect(await importRows(BLOK, dane)).toEqual({ ok: true });
+    expect(rpc).not.toHaveBeenCalled();
+    tables.page_rows = fakeTable({ data: [] });
+    const zOpcja = [...OPCJE, dane.options[STATUS][0]];
+    tables.page_fields = fakeTable({ data: [...pola.map((p) => (p.id === STATUS ? { ...p, config: { options: zOpcja } } : p)), { ...dane.fields[0], is_title: false }] });
+    expect(await importRows(BLOK, dane)).toEqual({ ok: true });
+    expect(tables.page_fields.upsert).toHaveBeenCalledWith(expect.anything(), { onConflict: "id", ignoreDuplicates: true });
+    expect(tables.page_fields.update).toHaveBeenCalledWith({ config: { options: zOpcja } });
+    expect(rpc).toHaveBeenCalledWith("insert_page_rows", expect.anything());
   });
   it("cofnięcie zdejmuje opcje z importu", async () => {
     await purgePageRows(BLOK, [id(32)], [id(31)], { [STATUS]: ["o1"] });

@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { isSecretValue } from "@/features/vault/crypto";
 import { normalizeValue } from "./fields";
-import { MOVED_PAGES, NOT_MOVED } from "./catalog";
+import { MOVED_PAGES } from "./catalog";
 import {
   BLAD_ZAPISU,
   IMPORT_HASLA,
@@ -23,11 +23,13 @@ import {
   TRESC_ZMIENIONA,
   WIERSZA_NIE_MA,
   WPIS_ZMIENIONY,
+  ZA_DUZO_OPCJI,
   ZA_DUZO_WIERSZY,
 } from "./messages";
 import type { CellValue, FieldConfig, FieldOption, FieldType, PageField } from "./fields";
 import {
   columnDraftSchema,
+  columnOptionSchema,
   columnUndoSchema,
   fieldConfigSchema,
   fieldNameSchema,
@@ -55,7 +57,8 @@ import { fieldFromDraft, isLink, pageFromCsv, planColumnChange, readSettings, se
 import type { RowBlock, TableRow, TableSettings } from "./table-model";
 import { buildTemplateBlocks, TEMPLATES, type CreatePageBlock } from "./templates";
 import { z } from "zod";
-import { limitResult, type LimitKind } from "@/features/plan/limits";
+import { limitResult, LIMITS, type LimitKind } from "@/features/plan/limits";
+import { countPages, loadPlan } from "@/features/plan/load-plan";
 
 const BRAK_STRONY = "Nie znaleziono strony.";
 const BRAK_BLOKU = "Nie znaleziono bloku.";
@@ -64,8 +67,11 @@ const SEKRET_TYP = "Nie można zmienić typu pola Sekret.";
 const BEZ_TYTULU = "Bez tytułu";
 
 // code: stale_generation = zapis Sekretu z inną generacją sejfu (klient blokuje sejf po kodzie, nie po treści);
-// conflict = wiersz zmienił się lub zniknął w innej karcie (nie zgadza się wersja `expected`)
-type Blad = { ok: false; message: string; code?: "stale_generation" | "conflict"; limit?: LimitKind };
+// conflict = wiersz zmienił się lub zniknął w innej karcie (nie zgadza się wersja `expected`);
+// stale = ekran strony pokazuje nieaktualne wiersze albo kolumny, klient pobiera dane od nowa
+type Blad = { ok: false; message: string; code?: "stale_generation" | "conflict" | "stale"; limit?: LimitKind };
+const NIEAKTUALNE: Blad = { ok: false, message: WPIS_ZMIENIONY, code: "stale" };
+const BEZ_WIERSZA: Blad = { ok: false, message: WIERSZA_NIE_MA, code: "stale" };
 
 // expected = updated_at z bazy (tekst, bo data w JS gubi mikrosekundy); strict = nieznane pole lub opcja to błąd, nie pominięcie
 type RowWrite = { expected?: string; strict?: boolean };
@@ -948,7 +954,7 @@ function sprawdzoneWartosci(pola: PageField[], values: Record<string, unknown>):
 
 // Nowa strona (r. 4). Nazwy wierszy z wklejonych linków pobiera od razu; zły link nie blokuje pozostałych.
 export async function createPage(input: NewPageInput): Promise<{ ok: true; id: string } | Blad> {
-  const { supabase } = await zalogowany();
+  const { supabase, user } = await zalogowany();
   const dane = newPageSchema.safeParse(input);
   if (!dane.success) return { ok: false, message: dane.error.issues[0].message };
   const d = dane.data;
@@ -971,6 +977,9 @@ export async function createPage(input: NewPageInput): Promise<{ ok: true; id: s
       const linki = d.links.filter(isLink);
       if (!linki.length) return { ok: false, message: "Wklej co najmniej jeden poprawny link." };
       pola = [...pola, pole("Adres", "url"), pole("Notatka", "text")];
+      // Bez miejsca w planie nie ma po co łączyć się ze 100 stronami; limitu i tak pilnuje baza
+      const [plan, strony] = await Promise.all([loadPlan(supabase, user.id), countPages(supabase, user.id)]);
+      if (plan === "free" && (strony.count ?? 0) >= LIMITS.pages) return limitResult({ message: "limit_free:pages" })!;
       const nazwy = await linkTitles(linki);
       wiersze = linki.map((link, i) => ({ values: { [pola[0].id]: nazwy[i], [pola[1].id]: link } }));
     }
@@ -1042,12 +1051,27 @@ export async function setRowValues(blockId: string, values: Record<string, Recor
   const zapis: Record<string, Record<string, CellValue>> = {};
   for (const [rowId, v] of wiersze) {
     const sprawdzone = sprawdzoneWartosci(pola, v);
-    if (!sprawdzone) return { ok: false, message: WPIS_ZMIENIONY };
+    if (!sprawdzone) return NIEAKTUALNE;
     zapis[rowId] = sprawdzone;
   }
-  const { data, error } = await supabase.rpc("set_row_values", { p_block_id: id.data, p_values: zapis as Json });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  return (data ?? 0) < wiersze.length ? { ok: false, message: WIERSZA_NIE_MA } : { ok: true };
+  const { error } = await supabase.rpc("set_row_values", { p_block_id: id.data, p_values: zapis as Json });
+  if (error?.message === "row_missing") return BEZ_WIERSZA;
+  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+}
+
+// Nowa opcja Wyboru albo Statusu, wybrana od razu w podanych wierszach. Baza dopisuje ją do opcji, które ma teraz;
+// `option` w wyniku to opcja wybrana, czyli istniejąca, gdy nazwa już była.
+export async function addOption(fieldId: string, option: FieldOption, rowIds: string[]): Promise<{ ok: true; option: FieldOption } | Blad> {
+  const { supabase } = await zalogowany();
+  const dane = z.object({ fieldId: idSchema, option: columnOptionSchema, rowIds: z.array(idSchema).max(500) }).safeParse({ fieldId, option, rowIds });
+  if (!dane.success) return { ok: false, message: BLAD_ZAPISU };
+  const d = dane.data;
+  const { data, error } = await supabase.rpc("add_field_option", { p_field_id: d.fieldId, p_option: d.option, p_row_ids: d.rowIds });
+  if (error?.message === "options_limit") return { ok: false, message: ZA_DUZO_OPCJI, code: "stale" };
+  if (error?.message === "field_changed") return NIEAKTUALNE;
+  if (error?.message === "row_missing") return BEZ_WIERSZA;
+  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  return { ok: true, option: data as unknown as FieldOption };
 }
 
 // Nowy wiersz albo podwiersz na końcu, z id z przeglądarki
@@ -1059,7 +1083,7 @@ export async function insertRow(blockId: string, row: { id: string; parentId: st
   const pola = await polaBloku(supabase, id.data);
   if (!pola) return { ok: false, message: BLAD_ZAPISU };
   const values = sprawdzoneWartosci(pola, dane.data.values);
-  if (!values) return { ok: false, message: WPIS_ZMIENIONY };
+  if (!values) return NIEAKTUALNE;
   const { error } = await supabase.rpc("insert_page_rows", { p_block_id: id.data, p_rows: [{ id: dane.data.id, parent_id: dane.data.parentId, values }] as Json });
   return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
 }
@@ -1088,7 +1112,7 @@ export async function copyRows(
     if (error) return { ok: false, message: BLAD_ZAPISU };
     for (const w of data ?? []) zrodla.set(w.id, w);
   }
-  if (dane.data.some((k) => !zrodla.has(k.from))) return { ok: false, message: WIERSZA_NIE_MA };
+  if (dane.data.some((k) => !zrodla.has(k.from))) return BEZ_WIERSZA;
   const wiersze = dane.data.map((k) => {
     const { values, body } = zrodla.get(k.from)!;
     return { id: k.id, parent_id: k.parentId, position: k.position, body, values: { ...(values as Record<string, Json>), ...(k.title !== undefined && { [tytul.id]: k.title }) } };
@@ -1144,7 +1168,7 @@ export async function saveRowBody(rowId: string, body: RowBlock[], version: numb
   if (!tresc.success) return { ok: false, message: tresc.error.issues[0].message };
   const { data, error } = await supabase.rpc("save_row_body", { p_row_id: id.data, p_body: tresc.data as Json, p_version: version });
   if (error?.message === "body_conflict") return { ok: false, message: TRESC_ZMIENIONA, code: "conflict" };
-  if (error?.code === "P0002") return { ok: false, message: WIERSZA_NIE_MA };
+  if (error?.code === "P0002") return BEZ_WIERSZA;
   if (error || typeof data !== "number") return { ok: false, message: BLAD_ZAPISU };
   return { ok: true, version: data };
 }
@@ -1185,7 +1209,7 @@ async function stanKolumny(supabase: Klient, blockId: string, fieldId: string) {
   ]);
   if (!pola || !wiersze || !blok) return { ok: false as const, message: BLAD_ZAPISU };
   const pole = pola.find((p) => p.id === fieldId);
-  if (!pole) return { ok: false as const, message: "Tej kolumny już nie ma. Odśwież stronę." };
+  if (!pole) return { ok: false as const, message: "Tej kolumny już nie ma. Odśwież stronę.", code: "stale" as const };
   if (pole.type === "secret") return { ok: false as const, message: SEKRET_TYP };
   const ustawienia = ((blok.content as Record<string, unknown> | null)?.settings ?? {}) as Record<string, unknown>;
   return { ok: true as const, pole, pola, wiersze, ustawienia };
@@ -1198,6 +1222,9 @@ export async function saveColumn(blockId: string, fieldId: string, draft: Column
   if (!d.success) return { ok: false, message: d.error.issues[0].message };
   const stan = await stanKolumny(supabase, blockId, fieldId);
   if (!stan.ok) return stan;
+  // Opcja dodana w innej karcie po otwarciu okienka zniknęłaby razem z wartościami
+  const { known, options } = d.data;
+  if (known && stan.pole.config.options?.some((o) => !known.includes(o.id) && !options.some((x) => x.id === o.id))) return NIEAKTUALNE;
 
   const plan = planColumnChange(stan.pole, d.data, stan.wiersze);
   const przed = readSettings(stan.ustawienia, stan.pola);
@@ -1257,14 +1284,20 @@ export async function importRows(
   if (!dane.success) return { ok: false, message: dane.error.issues[0].message };
   const { fields, options, columns, rows } = dane.data;
 
-  const obecne = await polaBloku(supabase, id.data);
-  if (!obecne) return { ok: false, message: BLAD_ZAPISU };
+  const [obecne, { data: zapisane, error: bladWierszy }] = await Promise.all([
+    polaBloku(supabase, id.data),
+    supabase.from("page_rows").select("id").eq("block_id", id.data).eq("id", rows[0].id),
+  ]);
+  if (!obecne || bladWierszy) return { ok: false, message: BLAD_ZAPISU };
+  // Ponowienie po zerwanej odpowiedzi: wiersze wchodzą na końcu i wszystkie naraz, więc pierwszy znaczy, że jest już cały import
+  if (zapisane?.some((w) => w.id === rows[0].id)) return { ok: true };
+  for (const p of obecne) options[p.id] &&= options[p.id].filter((o) => !p.config.options?.some((x) => x.id === o.id));
   const pola: PageField[] = [
     ...obecne.map((p) => (options[p.id] ? { ...p, config: { ...p.config, options: [...(p.config.options ?? []), ...options[p.id]].slice(0, 100) } } : p)),
-    ...fields.map((f) => ({ ...f, isTitle: false })),
+    ...fields.filter((f) => !obecne.some((p) => p.id === f.id)).map((f) => ({ ...f, isTitle: false })),
   ];
   const kolumny = columns.flatMap((c) => pola.find((p) => p.id === c && p.type !== "secret") ?? []);
-  if (kolumny.length !== columns.length) return { ok: false, message: WPIS_ZMIENIONY };
+  if (kolumny.length !== columns.length) return NIEAKTUALNE;
   const tytul = obecne.find((p) => p.isTitle);
   const wiersze = rows.map((r) => {
     const values: Record<string, CellValue> = {};
@@ -1285,7 +1318,10 @@ export async function importRows(
   if (fields.length) {
     const { error } = await supabase
       .from("page_fields")
-      .insert(fields.map((f) => ({ id: f.id, block_id: id.data, user_id: user.id, name: f.name, type: f.type, config: f.config as Json, position: f.position, is_title: false })));
+      .upsert(
+        fields.map((f) => ({ id: f.id, block_id: id.data, user_id: user.id, name: f.name, type: f.type, config: f.config as Json, position: f.position, is_title: false })),
+        { onConflict: "id", ignoreDuplicates: true },
+      );
     if (error) return { ok: false, message: BLAD_ZAPISU };
   }
   for (const p of doZmiany) {
@@ -1301,7 +1337,8 @@ export async function importRows(
 
 export type TrashData = {
   pages: { id: string; title: string; deletedAt: string }[];
-  rows: { id: string; title: string; pageTitle: string; deletedAt: string }[];
+  // children: podwiersze usunięte razem z wierszem (bez osobnych wpisów)
+  rows: { id: string; title: string; pageTitle: string; children: number; deletedAt: string }[];
   learn: { kind: "book" | "course"; id: string; title: string; detail: string; deletedAt: string }[];
   projects: { kind: "project" | "task"; id: string; title: string; detail: string; deletedAt: string }[];
   travel: { kind: "trip" | "point" | "booking"; id: string; title: string; detail: string; deletedAt: string }[];
@@ -1324,18 +1361,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .eq("user_id", user.id)
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false }),
-    supabase
-      .from("page_rows")
-      .select(
-        "id, parent_id, values, deleted_at, page_blocks!inner(deleted_at, pages!inner(title, deleted_at), page_fields(id, is_title, config))",
-      )
-      .eq("user_id", user.id)
-      .not("deleted_at", "is", null)
-      .is("page_blocks.deleted_at", null)
-      .is("page_blocks.pages.deleted_at", null)
-      .or(NOT_MOVED, { referencedTable: "page_blocks.pages" })
-      .order("deleted_at", { ascending: false })
-      .limit(500),
+    supabase.rpc("trash_page_rows"),
     supabase
       .from("learn_books")
       .select("id, title, author, status, deleted_at")
@@ -1408,7 +1434,6 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
   for (const w of [przepisyRes, produktyRes]) if (w.error) console.error("Kosz: nie udało się wczytać Odżywiania", w.error);
   for (const w of [wyjazdyRes, punktyRes, rezerwacjeRes]) if (w.error) console.error("Kosz: nie udało się wczytać Podróży", w.error);
 
-  const czasUsuniecia = new Map((wierszeRes.data ?? []).map((w) => [w.id, w.deleted_at]));
   return {
     ok: true,
     pages: (stronyRes.data ?? []).filter((s) => !MOVED_PAGES[s.template_key ?? ""]).map((s) => ({
@@ -1416,20 +1441,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       title: s.title,
       deletedAt: s.deleted_at ?? "",
     })),
-    // Podwiersz usunięty razem z nadrzędnym (ten sam czas) jest częścią jego wpisu
-    rows: (wierszeRes.data ?? []).filter((w) => !w.parent_id || czasUsuniecia.get(w.parent_id) !== w.deleted_at).map((w) => {
-      const tytulowe = w.page_blocks.page_fields.find((f) => f.is_title);
-      const wartosc = tytulowe
-        ? (w.values as Record<string, unknown>)?.[tytulowe.id]
-        : null;
-      return {
-        id: w.id,
-        title:
-          typeof wartosc === "string" && wartosc.trim() !== "" ? wartosc : BEZ_TYTULU,
-        pageTitle: w.page_blocks.pages.title,
-        deletedAt: w.deleted_at ?? "",
-      };
-    }),
+    rows: (wierszeRes.data ?? []).map((w) => ({ id: w.id, title: w.title?.trim() ? w.title : BEZ_TYTULU, pageTitle: w.page_title, children: w.children, deletedAt: w.deleted_at })),
     learn: [
       ...(ksiazkiRes.data ?? []).map((k) => ({
         kind: "book" as const,

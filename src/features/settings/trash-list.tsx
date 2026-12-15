@@ -20,6 +20,7 @@ import {
 import { BLAD_ZAPISU, MODUL_JUZ_JEST } from "@/features/pages/messages";
 import { rowsForm } from "@/features/pages/rows-label";
 import { showLimit } from "@/features/plan/limits";
+import { plPlural } from "@/features/sport/model";
 import { deleteProjectForever, restoreProject } from "@/features/projects/project-actions";
 import { deleteTaskForever, restoreTask } from "@/features/projects/task-actions";
 import { deleteBookingForever, deletePointForever, deleteTripForever, restoreBooking, restorePoint, restoreTrip } from "@/features/travel/actions";
@@ -108,7 +109,7 @@ export function TrashList({
       nazwa: w.title,
       rodzaj: "row" as const,
       kiedy: w.deletedAt,
-      opis: `wiersz w ${nazwaStrony(w.pageTitle)} · ${kiedy(w.deletedAt, "usunięty")}`,
+      opis: `wiersz w ${nazwaStrony(w.pageTitle)}${w.children ? ` · ${plPlural(w.children, "podwiersz", "podwiersze", "podwierszy")}` : ""} · ${kiedy(w.deletedAt, "usunięty")}`,
     })),
     ...learn.map((n) => ({
       id: n.id,

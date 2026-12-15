@@ -102,3 +102,9 @@ describe("readTitle", () => {
     expect(readTitle(bajty("<title>&#379;&#xF3;&nieznana;</title>"), "text/html", false)).toBe("Żó&nieznana;");
   });
 });
+
+it("tytułu szuka tylko w pierwszych 128 KB", () => {
+  const html = (odstep: number) => new TextEncoder().encode(`${" ".repeat(odstep)}<title>Nazwa</title>`);
+  expect(readTitle(html(100_000), "text/html", true)).toBe("Nazwa");
+  expect(readTitle(html(132_000), "text/html", true)).toBeNull();
+});

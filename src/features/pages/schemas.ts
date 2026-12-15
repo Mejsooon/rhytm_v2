@@ -3,6 +3,7 @@ import { z } from "zod";
 import { idSchema } from "@/features/calendar/schemas";
 import { FIELD_ROLES, NUMBER_FORMATS, OPTION_ROLES } from "./fields";
 import { IMPORT_ZA_DUZO, ZA_DUZO_WIERSZY } from "./messages";
+import { bodyBytes, MAX_BLOCKS, MAX_BLOCK_TEXT, MAX_BODY_BYTES } from "./page-model";
 import { PAGE_TEMPLATE_KEYS } from "./templates";
 
 export { idSchema };
@@ -194,6 +195,9 @@ export const pagePatchSchema = z.object({
 
 const PAGE_FIELD_TYPES = ["text", "url", "select", "status", "number", "date", "checkbox", "rating"] as const;
 
+// Opcja dodawana z komórki
+export const columnOptionSchema = z.object({ id: z.string().min(1).max(64), label: z.string().trim().min(1).max(60), color: z.string().max(16) });
+
 // ColumnDraft z page-model: kolumna z okienka „Nowa kolumna” i „Edycja kolumny”
 export const columnDraftSchema = z.object({
   name: fieldNameSchema,
@@ -216,6 +220,7 @@ export const columnDraftSchema = z.object({
   max: z.string().max(40),
   sum: z.enum(["none", "sum", "avg"]),
   calendar: z.boolean(),
+  known: z.array(z.string().max(64)).max(200).optional(),
 });
 
 const pozycja = z.number().int().min(0).max(10_000_000);
@@ -223,8 +228,9 @@ const kolumna = { id: idSchema, name: fieldNameSchema, type: z.enum(PAGE_FIELD_T
 
 // Stan kolumny sprzed zmiany: oddała go akcja serwera, a wraca przy „Cofnij”
 export const columnUndoSchema = z.object({
-  field: z.object(kolumna),
-  values: z.record(idSchema, z.union([z.string(), z.number(), z.boolean(), z.null()])),
+  // Także Kwota cykliczna i Data odnowienia z dawnych stron: cofa się ich usunięcie i zmianę typu
+  field: z.object({ ...kolumna, type: fieldTypeSchema.exclude(["secret"]) }),
+  values: z.record(idSchema, z.union([z.string(), z.number(), z.boolean(), z.null(), z.object({ amount: z.number(), cycle: z.enum(["month", "year"]) })])),
   settings: z.record(z.string(), z.unknown()).nullable(),
 });
 
@@ -235,14 +241,14 @@ export const rowBodySchema = z
     z.object({
       id: z.string().min(1).max(64),
       t: z.enum(["text", "h", "todo", "img", "link"]),
-      v: z.string().max(5000, "Jeden blok może mieć najwyżej 5000 znaków."),
+      v: z.string().max(MAX_BLOCK_TEXT, "Jeden blok może mieć najwyżej 5000 znaków."),
       on: z.boolean().optional(),
       path: imagePathSchema.optional(),
       title: z.string().max(200).optional(),
     }),
   )
-  .max(200, "Wiersz może mieć najwyżej 200 bloków.")
-  .refine((b) => new TextEncoder().encode(JSON.stringify(b)).length <= 290_000, "Treść wiersza jest za długa.");
+  .max(MAX_BLOCKS, "Wiersz może mieć najwyżej 200 bloków.")
+  .refine((b) => bodyBytes(b) <= MAX_BODY_BYTES, "Treść wiersza jest za długa.");
 
 export const newRowSchema = z.object({ id: idSchema, parentId: idSchema.nullable(), values: rowValuesSchema });
 export const rowCopiesSchema = z
