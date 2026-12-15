@@ -11,7 +11,7 @@ let tabele: Record<string, ReturnType<typeof fakeTable>>;
 const supabase = { from: (t: string) => tabele[t] } as never;
 
 beforeEach(() => {
-  tabele = { projects: fakeTable({ data: [{ id: P, title: "rhytm", status: "wip", color: 2 }] }), project_blocks: fakeTable({ data: [] }), project_settings: fakeTable({ data: { category_id: "k1" } }) };
+  tabele = { projects: fakeTable({ data: [{ id: P, title: "rhytm", status: "wip", color: 2 }] }), project_blocks: fakeTable({ data: [] }), project_settings: fakeTable({ data: { category_id: "k1" } }), tasks: fakeTable({ data: [] }) };
 });
 
 describe("loadCalendarProjects", () => {
@@ -27,6 +27,13 @@ describe("loadCalendarProjects", () => {
     expect(w.blockProjects.get("ostatni")).toEqual({ id: P, title: "rhytm", status: "done", color: 2, origin: "series" });
     expect(tabele.project_blocks.is).toHaveBeenCalledWith("projects.deleted_at", null);
     expect(tabele.project_blocks.or).not.toHaveBeenCalled();
+  });
+
+  it("kamień i projekt zadań na listach bloków, od początku zakresu", async () => {
+    tabele.tasks = fakeTable({ data: [{ project_task_id: "z1", project_tasks: { project_milestones: { name: "Makiety" }, projects: { id: P, title: "rhytm", status: "wip", color: 2 } } }] });
+    const w = await loadCalendarProjects(supabase, "u1", "2026-11-16");
+    expect(w.projectTasks?.get("z1")).toEqual({ milestone: "Makiety", project: { id: P, title: "rhytm", status: "wip", color: 2 } });
+    expect(tabele.tasks.gte).toHaveBeenCalledWith("due_date", "2026-11-16");
   });
 
   it("z początkiem zakresu: serie i bloki jednorazowe od tego dnia", async () => {

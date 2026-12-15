@@ -16,7 +16,14 @@ vi.mock("@/features/tasks/actions", () => ({
   deleteTask,
 }));
 vi.mock("@/features/habits/actions", () => ({ setHabitProgress: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: toastError } }));
+const { setBlockTasks, undoBlockTasks, loadBlockTaskOptions, toastInfo } = vi.hoisted(() => ({
+  setBlockTasks: vi.fn(),
+  undoBlockTasks: vi.fn(),
+  loadBlockTaskOptions: vi.fn(),
+  toastInfo: vi.fn(),
+}));
+vi.mock("@/features/projects/block-tasks", () => ({ setBlockTasks, undoBlockTasks, loadBlockTaskOptions }));
+vi.mock("sonner", () => ({ toast: Object.assign(toastInfo, { error: toastError }) }));
 
 import type { HabitBlockItem } from "@/features/habits/block-items";
 import type { TaskRow } from "@/features/tasks/model";
@@ -94,7 +101,12 @@ function Wrapper({
   onEdit = () => {},
   onDelete = () => {},
   onClose = () => {},
-}: {
+  initial = dane,
+  status = "planned",
+  project,
+  projectTasks,
+}: Partial<Pick<React.ComponentProps<typeof BlockPopover>, "status" | "project" | "projectTasks">> & {
+  initial?: CalendarData;
   occurrence?: Occurrence;
   habits?: HabitBlockItem[];
   onToggleHabit?: (item: HabitBlockItem, qty?: number) => void;
@@ -102,7 +114,7 @@ function Wrapper({
   onDelete?: () => void;
   onClose?: () => void;
 }) {
-  const { data, applyOptimistic } = useCalendarStore(dane);
+  const { data, applyOptimistic } = useCalendarStore(initial);
   return (
     <BlockPopover
       occurrence={occurrence}
@@ -112,7 +124,9 @@ function Wrapper({
       onToggleHabit={onToggleHabit}
       category={data.categories[0]}
       clock={data.profile.clock}
-      status="planned"
+      status={status}
+      project={project}
+      projectTasks={projectTasks}
       applyOptimistic={applyOptimistic}
       onConfirm={() => {}}
       onMissed={() => {}}
@@ -231,7 +245,6 @@ describe("BlockPopover", () => {
   it("Enter w polu dodaje zadanie z oryginalną datą wystąpienia", async () => {
     // Blok przesunięty: wyświetlany 18.11, oryginalna data 17.11 siedzi w kluczu
     wyrenderuj({ occurrence: wystapienie({ date: "2026-11-18" }) });
-    await userEvent.click(screen.getByRole("button", { name: "Zadanie" }));
     const pole = screen.getByRole("textbox", { name: "Nowe zadanie" });
     await userEvent.type(pole, "Kupić mleko{Enter}");
     expect(screen.getByRole("checkbox", { name: "Kupić mleko" })).not.toBeChecked();
@@ -245,7 +258,6 @@ describe("BlockPopover", () => {
 
   it("pusty tekst nie wywołuje akcji", async () => {
     wyrenderuj();
-    await userEvent.click(screen.getByRole("button", { name: "Zadanie" }));
     await userEvent.type(
       screen.getByRole("textbox", { name: "Nowe zadanie" }),
       "   {Enter}",
@@ -256,7 +268,6 @@ describe("BlockPopover", () => {
   it("błąd dodania cofa zadanie i pokazuje toast", async () => {
     addTask.mockResolvedValue({ ok: false, message: "x" });
     wyrenderuj();
-    await userEvent.click(screen.getByRole("button", { name: "Zadanie" }));
     await userEvent.type(
       screen.getByRole("textbox", { name: "Nowe zadanie" }),
       "Kupić mleko{Enter}",
@@ -285,6 +296,55 @@ describe("BlockPopover", () => {
     wyrenderuj({ onClose, occurrence: wystapienie({ key: "b1:2026-11-18" }) });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  describe("zadania z projektu", () => {
+    const project = { id: "p1", title: "rhytm v3", status: "wip" as const, color: 0, origin: "calendar" as const };
+    const opcja = (id: string, title: string, moves = false) => ({ id, title, milestone: "Makiety", sub: "", moves });
+    const UNDO = { inserted: ["n1"], moved: [], deleted: [] };
+    beforeEach(() => {
+      loadBlockTaskOptions.mockResolvedValue({ ok: true, options: [opcja("z1", "Wykresy"), opcja("z2", "Projekty", true)], pinned: [], today: "2026-11-17", nowMin: 0 });
+      setBlockTasks.mockResolvedValue({ ok: true, added: 2, moved: 1, undo: UNDO });
+      undoBlockTasks.mockResolvedValue({ ok: true });
+    });
+
+    it("„Dodaj z projektu” przypina zaznaczone, mówi o przeniesionych i daje Cofnij", async () => {
+      wyrenderuj({ project, status: "planned" });
+      await userEvent.click(screen.getByRole("button", { name: "Dodaj z projektu" }));
+      await userEvent.click(await screen.findByRole("checkbox", { name: "Wykresy" }));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Projekty" }));
+      await userEvent.click(screen.getByRole("button", { name: "Dodaj 2 zadania" }));
+      expect(setBlockTasks).toHaveBeenCalledWith({ blockId: "b1", date: "2026-11-17", taskIds: ["z1", "z2"], mode: "add" });
+      await waitFor(() => expect(toastInfo).toHaveBeenCalledWith("Przypięto 2 zadania do „rhytm — kod” · z innego bloku: 1", expect.anything()));
+      expect(screen.queryByRole("group", { name: "Dodaj z projektu" })).toBeNull();
+      await act(async () => toastInfo.mock.calls[0][1].action.onClick());
+      expect(undoBlockTasks).toHaveBeenCalledWith(UNDO);
+    });
+
+    it("bez projektu, przy zakończonym projekcie i po bloku nie ma przycisku", () => {
+      const { unmount } = wyrenderuj({ status: "planned" });
+      expect(screen.queryByRole("button", { name: "Dodaj z projektu" })).toBeNull();
+      unmount();
+      const drugi = wyrenderuj({ project: { ...project, status: "done" }, status: "planned" });
+      expect(screen.queryByRole("button", { name: "Dodaj z projektu" })).toBeNull();
+      drugi.unmount();
+      wyrenderuj({ project, status: "missed" });
+      expect(screen.queryByRole("button", { name: "Dodaj z projektu" })).toBeNull();
+    });
+
+    it("odpięcie zostawia zadanie w projekcie i da się cofnąć", async () => {
+      wyrenderuj({
+        project,
+        projectTasks: new Map([["z9", { milestone: "Telefon", project }]]),
+        initial: { ...dane, tasks: [{ ...zadanie("t9", "Wykresy", false), project_task_id: "z9" }] },
+      });
+      expect(screen.getByText("z projektu · Telefon")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Odepnij od bloku: Wykresy" }));
+      expect(deleteTask).toHaveBeenCalledWith({ id: "t9" });
+      await waitFor(() => expect(toastInfo).toHaveBeenCalledWith("Odpięto „Wykresy”, zadanie zostaje w projekcie", expect.anything()));
+      await act(async () => toastInfo.mock.calls[0][1].action.onClick());
+      expect(undoBlockTasks).toHaveBeenCalledWith(expect.objectContaining({ deleted: [expect.objectContaining({ id: "t9", project_task_id: "z9", block_id: "b1" })] }));
+    });
   });
 
   it("× usuwa zadanie", async () => {

@@ -779,6 +779,7 @@ export function TodayView({
               clock={profile.clock}
               today={today}
               tasks={data.tasks}
+              projectTasks={data.projectTasks}
               habitItems={nawykiBlokow}
               progress={data.progress ?? []}
               categories={data.categories}
@@ -853,6 +854,7 @@ export function TodayView({
         <FinishDialog
           block={konczony.block}
           tasks={konczony.tasks}
+          projectTasks={data.projectTasks}
           habits={konczony.habits}
           progress={data.progress ?? []}
           total={konczony.total}

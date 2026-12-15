@@ -280,6 +280,8 @@ export async function changeOccurrence(input: {
       return { ok: false, message: BLAD_ZAPISU };
   }
 
+  // Seria podzielona od tego dnia: id nowego bloku wraca w wyniku
+  let noweId: string | null = null;
   if (plan.kind === "split") {
     // Nowe powtarzanie musi obejmować dzień, od którego dzielimy serię
     const noweRec = patch.recurrence;
@@ -300,13 +302,14 @@ export async function changeOccurrence(input: {
         message: "Nowe powtarzanie musi obejmować ten dzień.",
       };
     }
-    const { data: noweId, error } = await supabase.rpc("split_block_series", {
+    const { data, error } = await supabase.rpc("split_block_series", {
       p_block_id: block.id,
       p_from: plan.from,
       p_patch: plan.patch as Json,
       p_delete: plan.delete,
     });
     if (error) return { ok: false, message: BLAD_ZAPISU };
+    noweId = data;
 
     // Statusy wystąpień od dnia podziału idą do nowej serii. Błąd ignorujemy:
     // status jest drugorzędny wobec zmiany w kalendarzu.
@@ -506,7 +509,7 @@ export async function changeOccurrence(input: {
   revalidatePath("/nauka/kursy");
   revalidatePath("/projekty");
   revalidatePath("/projekty/[id]", "page");
-  return { ok: true };
+  return noweId ? { ok: true, id: noweId } : { ok: true };
 }
 
 // Zajęte terminy dla okna „Zostaw albo przenieś” z kalendarza: jak na Dziś — wszystkie wystąpienia

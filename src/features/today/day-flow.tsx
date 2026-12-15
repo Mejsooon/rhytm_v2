@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
-import type { CategoryRow } from "@/features/calendar/load-calendar";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import type { CalendarData, CategoryRow } from "@/features/calendar/load-calendar";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import type { HabitBlockItem } from "@/features/habits/block-items";
 import { formatQty, HabitQtyPopover } from "@/features/habits/habit-qty-popover";
@@ -30,7 +31,8 @@ import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { TRIP_CATEGORY, type FlowRow, type flowBar } from "./flow-model";
 import { moveProposals, type Busy, type Proposal } from "./slots-model";
-import { suggestion, type TodayBlock } from "./status-model";
+import { ProjectTaskLink } from "./project-task-link";
+import { POWODY, suggestion, type TodayBlock } from "./status-model";
 import { PASTEL } from "./today-stats";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -96,6 +98,7 @@ export function DayFlow({
   clock,
   today,
   tasks,
+  projectTasks,
   habitItems,
   progress,
   categories,
@@ -124,6 +127,8 @@ export function DayFlow({
   clock: "24" | "12";
   today: IsoDate;
   tasks: TaskRow[];
+  // Projekt i kamień zadania (po project_task_id)
+  projectTasks?: CalendarData["projectTasks"];
   // Nawyki w blokach po kluczu wystąpienia i częściowe ilości
   habitItems: Map<string, HabitBlockItem[]>;
   progress: HabitQty[];
@@ -317,11 +322,14 @@ export function DayFlow({
           const live = r.state === "running";
           const zostalo = live ? r.endMin * 60 - sek : 0;
           const wszystkie = live && ma && zrobione === razem;
+          // Niezrobiony blok: w wierszu samo słowo, powód albo dopisek w dymku
+          const powod =
+            r.state !== "missed" ? null : b?.reason ? { k: "Powód", v: POWODY[b.reason] } : notes[r.key] ? { k: "Zostało", v: notes[r.key] } : null;
           const info = live
             ? zostalo >= 0
               ? `zostało ${Math.floor(zostalo / 60)}:${pad(zostalo % 60)}`
               : `po czasie ${Math.floor(-zostalo / 60)}:${pad(-zostalo % 60)}`
-            : notes[r.key]
+            : notes[r.key] && !powod
               ? `${r.next} · ${notes[r.key]}`
               : r.next;
           const doPotwierdzenia = r.state === "pending";
@@ -458,7 +466,28 @@ export function DayFlow({
                     doPotwierdzenia && "group-focus-within/r:hidden group-hover/r:hidden",
                   )}
                 >
-                  {info}
+                  {powod ? (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span
+                            tabIndex={0}
+                            role="note"
+                            aria-label={`${info}. ${powod.k}: ${powod.v}`}
+                            className="relative cursor-help rounded-[2px] underline decoration-dotted underline-offset-4 outline-none before:absolute before:-inset-x-2 before:-inset-y-3 focus-visible:shadow-focus"
+                          >
+                            {info}
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent side="top" sideOffset={6}>
+                          <b className="block font-semibold">{powod.k}</b>
+                          {powod.v}
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  ) : (
+                    info
+                  )}
                 </span>
                 {przenies && (
                   <PrzeniesPopover
@@ -538,6 +567,7 @@ export function DayFlow({
                             <Check size={14} aria-hidden="true" />
                           </button>
                           {t.title}
+                          <ProjectTaskLink source={projectTasks?.get(t.project_task_id ?? "")} />
                         </li>
                       ))}
                       {nawyki.map((n) => (

@@ -14,6 +14,9 @@ vi.mock("./actions", () => ({ createBlock, changeOccurrence }));
 vi.mock("@/features/categories/actions", () => ({ createCategory }));
 vi.mock("./insight-actions", () => ({ loadBlockInsight }));
 
+const { setBlockTasks, undoBlockTasks, loadBlockTaskOptions } = vi.hoisted(() => ({ setBlockTasks: vi.fn(), undoBlockTasks: vi.fn(), loadBlockTaskOptions: vi.fn() }));
+vi.mock("@/features/projects/block-tasks", () => ({ setBlockTasks, undoBlockTasks, loadBlockTaskOptions }));
+
 import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
 import type { CategoryRow } from "./load-calendar";
 
@@ -102,6 +105,66 @@ const WNIOSEK = {
 beforeEach(() => {
   vi.clearAllMocks();
   loadBlockInsight.mockResolvedValue({ ok: false });
+});
+
+describe("zadania z projektu w oknie bloku", () => {
+  const project = { id: "p1", title: "rhytm v3", status: "wip" as const, color: 0, origin: "calendar" as const };
+  const UNDO = { inserted: ["n1"], moved: [], deleted: [] };
+  const opcja = (id: string, title: string) => ({ id, title, milestone: "Makiety", sub: "", moves: false });
+  beforeEach(() => {
+    loadBlockTaskOptions.mockResolvedValue({ ok: true, options: [opcja("z1", "Wykresy"), opcja("z2", "Projekty")], pinned: [], today: "2026-11-17", nowMin: 0 });
+    setBlockTasks.mockResolvedValue({ ok: true, added: 1, moved: 0, undo: UNDO });
+    undoBlockTasks.mockResolvedValue({ ok: true });
+    changeOccurrence.mockResolvedValue({ ok: true });
+    createBlock.mockResolvedValue({ ok: true, id: "nowy" });
+  });
+  async function zaznacz(nazwa: string) {
+    await userEvent.click(await screen.findByRole("button", { name: /^Zadania z projektu: / }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: nazwa }));
+    await userEvent.keyboard("{Escape}");
+  }
+
+  it("nowy blok cykliczny: zadania trafiają do pierwszego terminu, a Cofnij najpierw je oddaje", async () => {
+    // Wtorek, seria w środy: pierwszy termin to 18.11
+    wyrenderuj("create", { ...NOWY, title: "Kod", categoryId: "c2", project, recurrence: { freq: "custom", byWeekday: [3] } });
+    await zaznacz("Wykresy");
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
+    await waitFor(() => expect(setBlockTasks).toHaveBeenCalledWith({ blockId: "nowy", date: "2026-11-18", taskIds: ["z1"], mode: "set" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining("rhytm v3 · 1 zadanie"), expect.anything()));
+    await act(async () => toast.mock.calls[0][1].action.onClick());
+    expect(undoBlockTasks).toHaveBeenCalledWith(UNDO);
+    expect(changeOccurrence).toHaveBeenCalledWith(expect.objectContaining({ blockId: "nowy", delete: true }));
+  });
+
+  it("w serii sama zmiana zadań nie pyta o zakres i nie zmienia bloku", async () => {
+    const { onSaved } = wyrenderuj("edit", { ...CYKLICZNY, project });
+    await zaznacz("Projekty");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(setBlockTasks).toHaveBeenCalledWith({ blockId: "b1", date: "2026-11-17", taskIds: ["z2"], mode: "set" });
+    expect(changeOccurrence).not.toHaveBeenCalled();
+  });
+
+  it("bez zmian w zadaniach zapis bloku ich nie rusza; zmiana kategorii odpina projekt i jego zadania", async () => {
+    const JEDNORAZOWY = { ...CYKLICZNY, recurrence: null, project };
+    const { onSaved } = wyrenderuj("edit", JEDNORAZOWY);
+    await screen.findByRole("button", { name: /^Zadania z projektu: / });
+    await userEvent.type(screen.getByRole("textbox", { name: "Tytuł" }), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(setBlockTasks).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("radio", { name: "Studia" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await waitFor(() => expect(setBlockTasks).toHaveBeenCalledWith({ blockId: "b1", date: "2026-11-17", taskIds: [], mode: "set" }));
+  });
+
+  it("miniony blok nie pokazuje pola", async () => {
+    loadBlockTaskOptions.mockResolvedValue({ ok: true, options: [opcja("z1", "Wykresy")], pinned: [], today: "2026-11-17", nowMin: 900 });
+    wyrenderuj("edit", { ...CYKLICZNY, project });
+    await waitFor(() => expect(loadBlockTaskOptions).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: /^Zadania z projektu: / })).toBeNull();
+  });
 });
 
 describe("BlockDialog", () => {

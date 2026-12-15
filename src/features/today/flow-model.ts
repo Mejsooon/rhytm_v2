@@ -12,7 +12,7 @@ import { sleepMinutes, type SleepLog } from "@/features/habits/sleep";
 import type { TodayTripData } from "@/features/travel/load-travel";
 import { clockInstant, flightLegs, legInstants, planInstant } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
-import { POWODY, type TodayBlock } from "./status-model";
+import type { TodayBlock } from "./status-model";
 
 export type FlowMode = "new" | "free" | "evening" | "ended" | "day";
 
@@ -210,7 +210,7 @@ export function flowRows(input: {
         }
       }
     } else if (state === "partial") next = "częściowo";
-    else if (state === "missed") next = `niezrobione${b.reason ? ` · ${POWODY[b.reason].toLowerCase()}` : ""}`;
+    else if (state === "missed") next = "niezrobione";
     else if (state === "pending") next = "potwierdź";
     else if (state === "ask") next = `skończył się o ${zegar(koniec, clock)}`;
     else if (state === "planned") next = b.startMin > nowMin ? `za ${hm(b.startMin - nowMin)}` : "";

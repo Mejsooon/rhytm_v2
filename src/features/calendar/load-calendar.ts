@@ -70,6 +70,8 @@ export type CalendarData = {
   blockProjects: Map<string, BlockProject>;
   // Kategoria, przy której okno bloku pokazuje pole „Projekt”; null = rozpoznajemy ją po nazwie
   projectCategoryId?: string | null;
+  // Skąd jest zadanie na liście bloku (po project_task_id): kamień i projekt, bez Kosza
+  projectTasks?: Map<string, { milestone: string | null; project: ProjectOption }>;
 };
 
 export type BlockProject = ProjectOption & { origin: "series" | "project" | "calendar" };
