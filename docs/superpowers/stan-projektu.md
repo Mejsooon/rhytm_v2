@@ -1,12 +1,11 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-15 (Strony na gałęzi, przed migracją).
+Ostatnia aktualizacja: 2026-12-15 (Strony scalone, PR 95).
 
 ## Następny krok (start w nowym czacie)
 
-**Teraz: Strony wg „Rhytm Data Design” są gotowe na gałęzi `feat/strony-data-design` i czekają na migrację i scalenie** (spec `specs/2026-12-15-strony-design.md`, plan `plans/2026-12-15-strony.md`, dziennik `dziennik/2026-12-15.md`).
-- Kolejność: przegląd gałęzi i zielone CI → Mejson puszcza `20261228100000_strony.sql` (`pnpm exec supabase db push --remote`) → scalenie po „scal do main”. Migracja niczego nie usuwa, a stary kod na niej działa; nowy kod bez niej nie działa.
-- Po Stronach: zmiany kanwy z 15.12 w gotowych sekcjach (lista w `odlozone.md`). Z makietami gotowe do budowy: Ustawienia i Kosz, Logowanie i Onboarding.
+**Teraz: Strony są scalone (PR 95) i na produkcji; czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-15-strony-design.md`, dziennik i „Do decyzji” w `dziennik/2026-12-15.md`).
+- Następne, osobnymi pull requestami (decyzja Mejsona): zmiany kanwy z 15.12 w gotowych sekcjach, lista w `odlozone.md`. Potem sekcje: Ustawienia i Kosz, Logowanie i Onboarding.
 - Do Ustawień odłożone: powiadomienia Podróży (wylot, check-in, płatność), limit 3 podróży w planie Free, powiadomienie o posiłku, limit 8 przepisów w planie Free, przebudowa karty „Cele”. Do Onboardingu: krok z kcal. Osobno: produkty markowe.
 - Zacząć od świeżej kopii roboczej z `origin/main`. Kolejność pracy i wskazówki dla wszystkich sekcji są w punkcie „Pieniądze” niżej.
 - `cacheComponents` trzyma opuszczony ekran w `<Activity>`: stan zostaje po wyjściu, więc to, co ma zniknąć, czyścić w sprzątaniu `useLayoutEffect`.
