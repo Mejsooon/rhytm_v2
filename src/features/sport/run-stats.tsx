@@ -17,8 +17,11 @@ import type { SportData } from "./load-sport";
 import { formatDuration, formatKm, formatPace, hhmm, plPlural, sportStatus, type SportItem } from "./model";
 import { useExtendRun } from "./extend-run";
 import { runContext } from "./overview-model";
+import { PlanSteps } from "./plan-steps";
 import { RunDialog } from "./run-dialog";
 import { RunResultDialog } from "./run-result-dialog";
+import { RunSteps } from "./run-steps";
+import type { PlanPrefill } from "./sport-week";
 import { runStats } from "./run-stats-model";
 import { SportReadouts } from "./sport-readouts";
 import { miejscownik } from "./stats-model";
@@ -62,7 +65,7 @@ export function RunStats({ data }: { data: SportData }) {
   const [spokojne, setSpokojne] = useState(false);
   // Po każdym przełączeniu wykres montuje się od nowa, co odtwarza animację przejścia
   const [przelaczenia, setPrzelaczenia] = useState(0);
-  const [okno, setOkno] = useState<{ kind: "new" } | { kind: "edit"; item: SportItem } | null>(null);
+  const [okno, setOkno] = useState<{ kind: "new" } | { kind: "plan"; prefill: PlanPrefill } | { kind: "edit"; item: SportItem } | null>(null);
   const [wydluza, setWydluza] = useState(false);
   const extendRunTo = useExtendRun();
 
@@ -425,7 +428,7 @@ export function RunStats({ data }: { data: SportData }) {
                         </Button>
                       ) : (
                         (luka?.action.kind === "plan" || !nast) && (
-                          <Button className={BTN_S} onClick={nowyBieg}>
+                          <Button className={BTN_S} onClick={() => setOkno({ kind: "plan", prefill: { kind: "run" } })}>
                             Zaplanuj bieg
                           </Button>
                         )
@@ -493,8 +496,19 @@ export function RunStats({ data }: { data: SportData }) {
       </div>
 
       {okno?.kind === "new" && (
-        <RunDialog item={null} date={today} start={godzinaTeraz()} today={today} profile={profile} {...runContext(items, profile, today)} onSaved={odswiez} onClose={zamknij} />
+        <RunSteps
+          date={today}
+          start={godzinaTeraz()}
+          today={today}
+          profile={profile}
+          items={items}
+          {...runContext(items, profile, today)}
+          onPlan={(prefill) => setOkno({ kind: "plan", prefill })}
+          onSaved={odswiez}
+          onClose={zamknij}
+        />
       )}
+      {okno?.kind === "plan" && <PlanSteps prefill={okno.prefill} data={{ ...data, nowMin: clock.nowMin }} onSaved={odswiez} onClose={zamknij} />}
       {/* Plan, którego pora już przyszła (trwa, do potwierdzenia, niezrobiony), dostaje okno wyniku; reszta edycję */}
       {okno?.kind === "edit" &&
         (okno.item.planned && status(okno.item) !== "planned" ? (

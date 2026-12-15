@@ -9,14 +9,16 @@ import { ChevronDown, Plus } from "lucide-react";
 import { ActionPopover, Kbd, MENU_ITEM } from "@/components/controls";
 import { Button } from "@/components/ui/button";
 import { BlockDialog, type BlockDialogInitial } from "@/features/calendar/block-dialog";
+import { addDays } from "@/features/calendar/view-range";
 import { HabitDialog } from "@/features/habits/habit-dialog";
 import { activeSeries } from "@/features/habits/block-items";
 import { archivedSince } from "@/features/habits/model";
 import { nightToLog } from "@/features/habits/sleep";
 import { SleepDialog } from "@/features/habits/sleep-dialog";
 import { archivedChoices } from "@/features/habits/text";
-import { ActivityDialog } from "@/features/sport/activity-dialog";
-import { RunDialog } from "@/features/sport/run-dialog";
+import { ActivitySteps } from "@/features/sport/activity-steps";
+import { runContext } from "@/features/sport/overview-model";
+import { RunSteps } from "@/features/sport/run-steps";
 import type { TodayData } from "./load-today";
 
 export type AddWindow = "bieg" | "aktywnosc" | "sen" | null;
@@ -120,9 +122,24 @@ export function AddDialogs({
   };
   return (
     <>
-      {okno === "bieg" && <RunDialog item={null} date={today} start={zegar} today={today} profile={profilSportu} onClose={zamknij} />}
+      {okno === "bieg" && (
+        <RunSteps
+          date={today}
+          start={zegar}
+          today={today}
+          profile={profilSportu}
+          items={data.sportItems}
+          {...runContext(data.sportItems, profilSportu, today)}
+          // Szablony i plan tygodnia są w Sporcie, więc tam otwiera się okno planowania
+          onPlan={({ runKind, distanceText }) => {
+            setOkno(null);
+            router.push(`/sport?${new URLSearchParams({ plan: addDays(today, 1), rodzaj: runKind ?? "easy", ...(distanceText && { km: distanceText }) })}`);
+          }}
+          onClose={zamknij}
+        />
+      )}
       {okno === "aktywnosc" && (
-        <ActivityDialog item={null} date={today} start={zegar} today={today} profile={profilSportu} kinds={data.activityKinds} onClose={zamknij} />
+        <ActivitySteps date={today} start={zegar} today={today} profile={profilSportu} kinds={data.activityKinds} items={data.sportItems} onClose={zamknij} />
       )}
       {okno === "sen" && (
         <SleepDialog

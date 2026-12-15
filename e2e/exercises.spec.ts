@@ -42,16 +42,17 @@ test.describe("Ćwiczenia", () => {
     await expect.poll(ukryte).toBe(false);
   });
 
-  test("„Utwórz szablon” w oknie planu wraca do tego samego dnia i godzin", async ({ page }, info) => {
+  test("„Utwórz szablon” w oknie planu wraca do tego samego dnia i godziny", async ({ page }, info) => {
     test.slow();
     const userId = await zalozKontoNawykow(page, info.project.name);
     await page.goto("/sport");
     await page.getByTestId("web-sport").getByRole("button", { name: "Dodaj trening" }).click();
     await page.getByRole("menuitem", { name: /^Zaplanuj trening/ }).click();
-    const plan = page.getByRole("dialog", { name: "Zaplanuj trening" });
-    await plan.getByRole("radio", { name: "Jutro" }).click();
+    const plan = page.getByRole("dialog");
+    await plan.getByRole("radio", { name: /^Siłownia/ }).click();
+    await plan.getByRole("radio", { name: /^Bez szablonu/ }).click();
     await plan.getByRole("textbox", { name: "Od", exact: true }).fill("06:15");
-    await plan.getByRole("button", { name: "45 min" }).click();
+    await plan.getByRole("button", { name: "← Wstecz" }).click();
     await plan.getByRole("link", { name: /^Utwórz szablon/ }).click();
 
     await expect(page).toHaveURL(/\/sport\/szablony\/nowy/);
@@ -61,10 +62,10 @@ test.describe("Ćwiczenia", () => {
 
     await expect(page).toHaveURL(/\/sport(\?|$)/);
     await expect(plan).toBeVisible();
-    await expect(plan.getByRole("radio", { name: /^Poranny/ })).toBeChecked();
+    await expect(plan.getByRole("button", { name: "Zmień: Poranny" })).toBeVisible();
     await expect(plan.getByRole("textbox", { name: "Od", exact: true })).toHaveValue("06:15");
-    await expect(plan.getByRole("textbox", { name: "Do", exact: true })).toHaveValue("07:00");
-    await plan.getByRole("button", { name: "Zaplanuj", exact: true }).click();
+    await plan.getByRole("textbox", { name: "Do", exact: true }).fill("07:00");
+    await plan.getByRole("button", { name: /^Zaplanuj na/ }).click();
     await expect(plan).toBeHidden();
     const { data } = await adminClient().from("sport_sessions").select("title, start_local, end_local").eq("user_id", userId);
     const jutro = przesunDate(dzisWarszawa(), 1);

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 
 import { ModuleHeader } from "@/components/shell/module-header";
 import { loadSport } from "@/features/sport/load-sport";
+import { isRunKm, parseKm, RUN_KIND_LABEL, type RunKind } from "@/features/sport/model";
 import { SportView } from "@/features/sport/sport-view";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,7 +19,8 @@ type Parametry = Promise<{
   plan?: string;
   od?: string;
   do?: string;
-  blok?: string;
+  rodzaj?: string;
+  km?: string;
   szablon?: string;
   trening?: string;
 }>;
@@ -75,7 +77,10 @@ async function Sport({ searchParams }: { searchParams: Parametry }) {
         }
       : null;
 
-  // ?plan=YYYY-MM-DD&od&do&blok&szablon&trening — powrót z edytora szablonu do okna planu
+  // ?plan=YYYY-MM-DD&od&do&szablon&trening — powrót z edytora szablonu do okna planu;
+  // z &rodzaj&km — „Zaplanuj ten bieg” z ekranu Dziś
+  const rodzajBiegu =
+    parametry.rodzaj && Object.hasOwn(RUN_KIND_LABEL, parametry.rodzaj) ? (parametry.rodzaj as RunKind) : null;
   const godzina = (g?: string) => (g && GODZINA.test(g) ? g : undefined);
   const powrotDoPlanu =
     parametry.plan && DATA.test(parametry.plan)
@@ -84,8 +89,10 @@ async function Sport({ searchParams }: { searchParams: Parametry }) {
           start: godzina(parametry.od),
           end: godzina(parametry.do),
           templateId: parametry.szablon,
-          showInCalendar: parametry.blok !== "0",
           itemKey: parametry.trening ?? null,
+          run: rodzajBiegu
+            ? { runKind: rodzajBiegu, distanceText: isRunKm(parseKm(parametry.km ?? "")) ? parametry.km : undefined }
+            : undefined,
         }
       : null;
 

@@ -27,6 +27,17 @@ const PODSTAWOWE: [string, number, boolean, string][] = [
   ["Narty", 6, false, "#0369a1"],
 ];
 
+// „1:15” -> 4500 s, „45” -> 45 min; zły zapis -> null
+export function parseActivityTime(text: string): number | null {
+  const m = text.trim().match(/^(?:(\d{1,2}):)?(\d{1,3})$/);
+  if (!m || (m[1] !== undefined && Number(m[2]) > 59)) return null;
+  const minuty = Number(m[1] ?? 0) * 60 + Number(m[2]);
+  return minuty > 0 ? minuty * 60 : null;
+}
+
+// 60 -> „1 h”, 65 -> „1 h 5 min”
+export const durationLabel = (min: number) => [min >= 60 && `${Math.floor(min / 60)} h`, min % 60 > 0 && `${min % 60} min`].filter(Boolean).join(" ");
+
 export type ActivityKindRow = { name: string; color: string; has_distance: boolean };
 
 // Podstawowe z nadpisanym kolorem, potem własne w kolejności z bazy

@@ -7,7 +7,8 @@ Ostatnia aktualizacja: 2026-12-15 (czytelność scalona, PR 96).
 **Teraz: Strony są scalone (PR 95) i na produkcji; czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-15-strony-design.md`, dziennik i „Do decyzji” w `dziennik/2026-12-15.md`).
 - **Czytelność na gotowych ekranach** (kanwa z 15.12): scalona 15.12 (PR 96), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–5 w `dziennik/2026-12-15.md`.
 - **Zwijanie paska i okno bloku** (kanwa z 15.12): gałąź `feat/pasek-okno-bloku`, bez migracji, czeka na „scal do main”. „Do decyzji” 1–5 w `dziennik/2026-12-15.md`.
-- Następne, osobnymi pull requestami: okna Sportu w krokach, potem zadania z projektu w bloku; lista w `odlozone.md`. Potem sekcje: Ustawienia i Kosz, Logowanie i Onboarding.
+- **Okna Sportu w krokach** (kanwa z 15.12): gałąź `feat/sport-kroki` odbita od `feat/pasek-okno-bloku`, bez migracji, scalać po PR 97. „Do decyzji” 1–6 w `dziennik/2026-12-15.md`.
+- Następny pull request: zadania z projektu w bloku; opis w `odlozone.md`. Potem sekcje: Ustawienia i Kosz, Logowanie i Onboarding.
 - Do Ustawień odłożone: powiadomienia Podróży (wylot, check-in, płatność), limit 3 podróży w planie Free, powiadomienie o posiłku, limit 8 przepisów w planie Free, przebudowa karty „Cele”. Do Onboardingu: krok z kcal. Osobno: produkty markowe.
 - Zacząć od świeżej kopii roboczej z `origin/main`. Kolejność pracy i wskazówki dla wszystkich sekcji są w punkcie „Pieniądze” niżej.
 - `cacheComponents` trzyma opuszczony ekran w `<Activity>`: stan zostaje po wyjściu, więc to, co ma zniknąć, czyścić w sprzątaniu `useLayoutEffect`.

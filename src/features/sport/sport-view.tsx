@@ -19,15 +19,18 @@ import { openSearch } from "@/features/search/open-search";
 import { cn } from "@/lib/utils";
 import { activityKinds } from "./activities";
 import { ActivityDialog } from "./activity-dialog";
+import { ActivitySteps } from "./activity-steps";
 import { cancelGymLog, openGymLog } from "./gym-actions";
 import type { SportData } from "./load-sport";
 import { MissedDialog } from "./missed-dialog";
-import { hhmm, parseHour, plPlural, SKIP_REASONS, sportItemHref, sportStatus, type SkipReason, type SportItem } from "./model";
+import { hhmm, parseHour, plPlural, SKIP_REASONS, sportItemHref, sportStatus, type RunKind, type SkipReason, type SportItem } from "./model";
 import { runContext } from "./overview-model";
 import { extendText } from "./extend-run";
 import { PlanDialog } from "./plan-dialog";
+import { PlanSteps } from "./plan-steps";
 import { RunDialog } from "./run-dialog";
 import { RunResultDialog } from "./run-result-dialog";
+import { RunSteps } from "./run-steps";
 import {
   deleteItems,
   extendRun,
@@ -85,8 +88,9 @@ export function SportView({
   newRun?: { date: IsoDate | null; start: string | null } | null;
   // ?usun={klucz} — „Usuń” z innego ekranu: tu trening znika, z „Cofnij” w toaście
   deleteKey?: string | null;
-  // ?plan={dzień}&od&do&blok&szablon&trening — powrót z edytora szablonu do okna planu z tym samym terminem
-  planBack?: { date: IsoDate; start?: string; end?: string; templateId?: string; showInCalendar: boolean; itemKey: string | null } | null;
+  // ?plan={dzień}&od&do&szablon&trening — powrót z edytora szablonu do okna planu z tym samym terminem;
+  // ?plan={dzień}&rodzaj&km — „Zaplanuj ten bieg” z ekranu Dziś
+  planBack?: { date: IsoDate; start?: string; end?: string; templateId?: string; itemKey: string | null; run?: { runKind: RunKind; distanceText?: string } } | null;
 }) {
   const router = useRouter();
   const { profile, month, today } = data;
@@ -219,7 +223,9 @@ export function SportView({
     setZamknietyBieg(null);
   }
   const edytowanyBieg = runId ? (items.find((i) => i.kind === "run" && i.sessionId === runId) ?? null) : null;
-  const oknoBiegu = kluczBiegu !== null && kluczBiegu !== zamknietyBieg && (newRun !== null || edytowanyBieg !== null);
+  // Termin, który dopiero będzie (np. z siatki Kalendarza): zamiast zapisu otwiera się planowanie
+  const biegDoPlanu = newRun !== null && ((newRun.date ?? today) > today || ((newRun.date ?? today) === today && (parseHour(newRun.start ?? "") ?? 0) > clock.nowMin));
+  const oknoBiegu = kluczBiegu !== null && kluczBiegu !== zamknietyBieg && ((newRun !== null && !biegDoPlanu) || edytowanyBieg !== null);
   // Plan, którego pora już przyszła, dostaje okno wyniku; przyszły plan i zrobiony bieg — edycję. Wybór raz na adres,
   // żeby upływ czasu ani świeże dane nie podmieniły otwartego okna.
   const [oknoAdresu, setOknoAdresu] = useState<{ klucz: string; wynik: boolean } | null>(null);
@@ -251,9 +257,8 @@ export function SportView({
     );
   }
 
-  // Okno planu: nowy trening albo edycja zaplanowanego
-  const [plan, setPlan] = useState<{ mode: "new" | "edit"; prefill: PlanPrefill } | null>(null);
-  const zaplanuj = (prefill: PlanPrefill) => setPlan({ mode: prefill.item ? "edit" : "new", prefill });
+  // Okno planu: nowy trening w krokach albo, z `item`, edycja zaplanowanego
+  const [plan, zaplanuj] = useState<PlanPrefill | null>(null);
 
   // ?plan=: okno planu raz na wejście i czysty adres. Szablonu albo treningu może już nie być, wtedy zostaje sam termin.
   const obsluzonyPlan = useRef(false);
@@ -264,10 +269,10 @@ export function SportView({
     }
     if (obsluzonyPlan.current) return;
     obsluzonyPlan.current = true;
-    const { itemKey, templateId, ...termin } = planBack;
+    const { itemKey, templateId, run, ...termin } = planBack;
     const item = data.items.find((i) => i.key === itemKey && i.planned);
     const znany = templateId === "pusty" ? null : data.templates.some((t) => t.id === templateId) ? templateId : undefined;
-    setPlan({ mode: item ? "edit" : "new", prefill: { kind: "gym", ...termin, templateId: znany, item } });
+    zaplanuj(run ? { kind: "run", ...termin, ...run } : { kind: "gym", ...termin, templateId: znany, item });
     router.replace(`/sport?miesiac=${month}`, { scroll: false });
   }, [planBack, data.items, data.templates, month, router]);
 
@@ -280,7 +285,7 @@ export function SportView({
       if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
       if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')) return;
       e.preventDefault();
-      setPlan({ mode: "new", prefill: { kind: wlasny ? "other" : "gym" } });
+      zaplanuj(wlasny ? { kind: "other" } : {});
     }
     window.addEventListener("keydown", klawisz);
     return () => window.removeEventListener("keydown", klawisz);
@@ -306,8 +311,10 @@ export function SportView({
   // a przyszły termin dostaje okno planu zamiast wpisu.
   // Ref zeruje się, gdy parametry znikną z adresu — Next 16 Activity trzyma ekran w pamięci, a ten sam slot
   // z kalendarza ma zadziałać znowu.
-  const nowyData = newGym ? (newGym.date ?? today) : null;
-  const nowyStart = newGym?.start ?? undefined;
+  // Nowy bieg z przyszłym terminem też idzie do planu; pozostałe otwiera okno zapisu wyżej.
+  const nowyData = newGym ? (newGym.date ?? today) : biegDoPlanu ? (newRun?.date ?? today) : null;
+  const nowyStart = (newGym ?? newRun)?.start ?? undefined;
+  const nowyRodzaj = newGym ? ("gym" as const) : ("run" as const);
   const nowyPlan = nowyData !== null && (nowyData > today || (nowyData === today && (parseHour(nowyStart ?? "") ?? 0) > clock.nowMin));
   const obsluzonyNowy = useRef<string | null>(null);
   useEffect(() => {
@@ -315,12 +322,12 @@ export function SportView({
       obsluzonyNowy.current = null;
       return;
     }
-    const klucz = `${nowyData}|${nowyStart}`;
+    const klucz = `${nowyRodzaj}|${nowyData}|${nowyStart}`;
     if (obsluzonyNowy.current === klucz) return;
     obsluzonyNowy.current = klucz;
     void (async () => {
       if (nowyPlan) {
-        setPlan({ mode: "new", prefill: { kind: "gym", date: nowyData, start: nowyStart } });
+        zaplanuj({ kind: nowyRodzaj, date: nowyData, start: nowyStart });
         router.replace(`/sport?miesiac=${month}`, { scroll: false });
         return;
       }
@@ -333,10 +340,10 @@ export function SportView({
       if (wynik !== undefined) toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
       router.replace(`/sport?miesiac=${month}`);
     })();
-  }, [nowyData, nowyStart, nowyPlan, month, router, flush]);
+  }, [nowyData, nowyStart, nowyPlan, nowyRodzaj, month, router, flush]);
 
   // Okno innego sportu (item: null = nowy trening, `date` = jego dzień zamiast dziś) i okno wyniku biegu
-  const [aktywnosc, setAktywnosc] = useState<{ item: SportItem | null; result?: boolean; date?: IsoDate } | null>(null);
+  const [aktywnosc, setAktywnosc] = useState<{ item: SportItem | null; date?: IsoDate } | null>(null);
   const [wynikBiegu, setWynikBiegu] = useState<{ item: SportItem; mode: "save" | "done" } | null>(null);
 
   // „+” w dniu kalendarza: od jutra plan, do dziś zapis z tym dniem
@@ -355,7 +362,7 @@ export function SportView({
       return;
     }
     if (i.kind === "other") {
-      setAktywnosc({ item: i, result: true });
+      setAktywnosc({ item: i });
       return;
     }
     const { sessionId, templateId } = i;
@@ -380,7 +387,11 @@ export function SportView({
       }
       setTryb("calendar");
       setWybrany(i.key);
-    } else if (i.kind === "other") setAktywnosc({ item: i });
+    } else if (i.kind === "other") {
+      // Plan przed swoją porą to zmiana planu, po niej wynik
+      if (sportStatus(i, clock) === "planned") edytuj(i);
+      else setAktywnosc({ item: i });
+    }
     else if (i.kind === "run" && i.sessionId) otworzBieg({ sessionId: i.sessionId });
     else wpiszWynik(i, "save");
   }
@@ -452,10 +463,6 @@ export function SportView({
     void zmien(i, { distanceKm: km }, () => extendRun(i.sessionId, km), extendText(i, km, tydzien.goals));
   }
 
-  const inneSporty = items.filter(
-    (i) => i.kind === "other" && !i.planned && i.date >= tydzien.from && i.date <= tydzien.to && i.key !== aktywnosc?.item?.key,
-  ).length;
-
   const wspolneBiegu = { today, profile, ...runContext(items, profile, today, edytowanyBieg?.key), flush };
 
   // Nowe konto: nic nie zapisane, żadnego niedokończonego wpisu i żadnego szablonu (sam szablon to zwykły ekran)
@@ -496,7 +503,7 @@ export function SportView({
               onEmptyGym={() => void przejdzDoWpisu(() => openGymLog({ date: today }))}
               onTemplate={(templateId) => void przejdzDoWpisu(() => openGymLog({ date: today, templateId }))}
               onActivity={() => setAktywnosc({ item: null })}
-              onPlan={() => zaplanuj({ kind: "gym" })}
+              onPlan={() => zaplanuj({})}
             />
           </>
         }
@@ -668,26 +675,41 @@ export function SportView({
           onCloseAutoFocus={oddajFokus}
         />
       )}
-      {plan && (
-        <PlanDialog
-          mode={plan.mode}
-          prefill={plan.prefill}
-          data={data}
+      {plan?.item && (
+        <PlanDialog prefill={{ ...plan, item: plan.item }} data={data} flush={flush} onDelete={(i) => usun([i])} onClose={() => zaplanuj(null)} />
+      )}
+      {plan && !plan.item && (
+        <PlanSteps
+          prefill={plan}
+          data={{ ...data, items, nowMin: clock.nowMin }}
+          ownSport={wlasny?.name}
           flush={flush}
           onLogNow={(templateId) => void przejdzDoWpisu(() => openGymLog({ date: today, templateId: templateId ?? undefined }))}
-          onDelete={(i) => usun([i])}
-          onClose={() => setPlan(null)}
+          onClose={() => zaplanuj(null)}
         />
       )}
       {oknoBiegu &&
-        (oknoAdresu?.wynik && edytowanyBieg ? (
+        (!edytowanyBieg ? (
+          <RunSteps
+            key={kluczBiegu}
+            date={newRun?.date ?? today}
+            start={newRun?.start ?? godzinaTeraz()}
+            items={items}
+            {...wspolneBiegu}
+            onPlan={(prefill) => {
+              zamknijBieg();
+              zaplanuj(prefill);
+            }}
+            onClose={zamknijBieg}
+          />
+        ) : oknoAdresu?.wynik ? (
           <RunResultDialog key={kluczBiegu} item={edytowanyBieg} mode="save" data={{ ...data, items }} flush={flush} onClose={zamknijBieg} />
         ) : (
           <RunDialog
             key={kluczBiegu}
             item={edytowanyBieg}
-            date={edytowanyBieg?.date ?? newRun?.date ?? today}
-            start={edytowanyBieg ? hhmm(edytowanyBieg.startMin) : (newRun?.start ?? godzinaTeraz())}
+            date={edytowanyBieg.date}
+            start={hhmm(edytowanyBieg.startMin)}
             {...wspolneBiegu}
             onClose={zamknijBieg}
           />
@@ -699,16 +721,27 @@ export function SportView({
         ) : (
           <RunResultDialog item={wynikBiegu.item} mode={wynikBiegu.mode} data={{ ...data, items }} flush={flush} onClose={() => setWynikBiegu(null)} />
         ))}
-      {aktywnosc && (
-        <ActivityDialog
-          item={aktywnosc.item}
-          result={aktywnosc.result}
-          date={!aktywnosc.item ? (aktywnosc.date ?? today) : aktywnosc.result && aktywnosc.item.date > today ? today : aktywnosc.item.date}
-          start={aktywnosc.item ? hhmm(aktywnosc.item.startMin) : godzinaTeraz()}
+      {aktywnosc && !aktywnosc.item && (
+        <ActivitySteps
+          date={aktywnosc.date ?? today}
+          start={godzinaTeraz()}
           today={today}
           profile={profile}
           kinds={data.activityKinds}
-          week={{ from: tydzien.from, done: inneSporty }}
+          items={items}
+          flush={flush}
+          onClose={() => setAktywnosc(null)}
+        />
+      )}
+      {aktywnosc?.item && (
+        <ActivityDialog
+          item={aktywnosc.item}
+          // Wynik przed terminem to trening zrobiony innego dnia
+          date={aktywnosc.item.date > today ? today : aktywnosc.item.date}
+          start={hhmm(aktywnosc.item.startMin)}
+          today={today}
+          profile={profile}
+          kinds={data.activityKinds}
           flush={flush}
           onDelete={(i) => {
             setAktywnosc(null);

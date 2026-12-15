@@ -332,19 +332,18 @@ describe("parametry adresu", () => {
   });
 
   it.each([
-    ["późniejszy dzień", "2026-11-20", "18:30", "Data: pt. 20.11"],
-    ["dziś później", "2026-11-17", "18:30", null],
+    ["późniejszy dzień", "2026-11-20", "18:30", /^pt\. 20\.11/],
+    ["dziś później", "2026-11-17", "18:30", /^wt\. 17\.11/],
   ])("?nowy=silownia w przyszłości (%s) otwiera okno planu i czyści adres, bez wpisu", async (_n, date, start, data) => {
     const dane = tydzien();
     const { rerender } = widok(dane, { newGym: { date, start } });
-    const okno = await screen.findByRole("dialog", { name: "Zaplanuj trening" });
-    expect(within(okno).getByRole("radio", { name: "Siłownia" })).toBeChecked();
+    const okno = await screen.findByRole("dialog", { name: "Który trening?" });
+    await userEvent.click(within(okno).getByRole("radio", { name: /^Push/ }));
     expect(within(okno).getByRole("textbox", { name: "Od" })).toHaveValue(start);
-    if (data) expect(within(okno).getByRole("button", { name: data })).toBeInTheDocument();
-    else expect(within(okno).getByRole("radio", { name: "Dziś" })).toBeChecked();
+    expect(within(okno).getByRole("radio", { name: data })).toBeChecked();
     expect(m.replace).toHaveBeenCalledWith("/sport?miesiac=2026-11", { scroll: false });
     rerender(<SportView data={dane} selectedKey={null} newGym={null} />);
-    expect(screen.getByRole("dialog", { name: "Zaplanuj trening" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Kiedy?" })).toBeInTheDocument();
     expect(m.openGymLog).not.toHaveBeenCalled();
   });
 
@@ -358,16 +357,25 @@ describe("parametry adresu", () => {
 
   it("?bieg= trwającego planu otwiera okno wyniku, a przyszłego edycję", () => {
     const { unmount } = widok(tydzien(), { runId: BIEG_DZIS });
-    expect(screen.getByRole("dialog", { name: "Zapisz wynik: Spokojny" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Jaki wynik?" })).toBeInTheDocument();
     unmount();
     widok(tydzien(), { runId: DLUGI });
     expect(within(screen.getByRole("dialog", { name: "Edytuj bieg" })).getByRole("button", { name: "Data: sob. 21.11" })).toBeInTheDocument();
   });
 
-  it("?nowy=bieg otwiera okno z datą i godziną z adresu", () => {
-    widok(tydzien(), { newRun: { date: "2026-11-20", start: "07:30" } });
-    expect(screen.getByRole("button", { name: "Data: pt. 20.11" })).toBeInTheDocument();
+  it("?nowy=bieg otwiera zapis z datą i godziną z adresu, a w przyszłości planowanie", async () => {
+    const { unmount } = widok(tydzien(), { newRun: { date: "2026-11-12", start: "07:30" } });
+    await userEvent.type(screen.getByRole("textbox", { name: "Dystans" }), "8");
+    await userEvent.type(screen.getByRole("textbox", { name: "Czas" }), "45:52");
+    await userEvent.click(screen.getByRole("button", { name: "Dalej" }));
+    expect(screen.getByRole("radio", { name: /^czw\. 12\.11/ })).toBeChecked();
     expect(screen.getByRole("textbox", { name: "Start" })).toHaveValue("07:30");
+    unmount();
+    widok(tydzien(), { newRun: { date: "2026-11-20", start: "07:30" } });
+    expect(await screen.findByRole("dialog", { name: "Jaki bieg?" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Dalej" }));
+    expect(screen.getByRole("radio", { name: /^pt\. 20\.11/ })).toBeChecked();
+    expect(screen.getByRole("textbox", { name: "Od" })).toHaveValue("07:30");
   });
 
   it("wybrany w adresie otwiera dymek w widoku Kalendarz", async () => {
@@ -392,7 +400,7 @@ describe("parametry adresu", () => {
     expect(m.replace).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: /^Spokojny, 17 listopada/ }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Spokojny" })).getByRole("button", { name: "Zapisz wynik" }));
-    expect(screen.getByRole("dialog", { name: "Zapisz wynik: Spokojny" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Jaki wynik?" })).toBeInTheDocument();
     expect(m.replace).not.toHaveBeenCalled();
   });
 
@@ -483,18 +491,17 @@ describe("historia", () => {
 
 describe("okna planu i wyniku", () => {
   it("powrót z edytora szablonu: okno planu z nowym szablonem i tym samym terminem, adres czysty", async () => {
-    widok(tydzien(), { planBack: { date: "2026-11-20", start: "18:00", end: "19:15", templateId: SZABLON_PUSH, showInCalendar: false, itemKey: null } });
-    const okno = within(await screen.findByRole("dialog", { name: "Zaplanuj trening" }));
-    expect(okno.getByRole("radio", { name: /^Push/ })).toBeChecked();
+    widok(tydzien(), { planBack: { date: "2026-11-20", start: "18:00", templateId: SZABLON_PUSH, itemKey: null } });
+    const okno = within(await screen.findByRole("dialog", { name: "Kiedy?" }));
+    expect(okno.getByRole("button", { name: "Zmień: Push" })).toBeInTheDocument();
+    expect(okno.getByRole("radio", { name: /^pt\. 20\.11/ })).toBeChecked();
     expect(okno.getByRole("textbox", { name: "Od" })).toHaveValue("18:00");
-    expect(okno.getByRole("textbox", { name: "Do" })).toHaveValue("19:15");
-    expect(okno.getByRole("switch")).not.toBeChecked();
     expect(m.replace).toHaveBeenCalledWith("/sport?miesiac=2026-11", { scroll: false });
   });
 
   it("P otwiera okno planu, ale nie w polu tekstowym, z modyfikatorem ani przy otwartym oknie", async () => {
     widok();
-    const okno = () => screen.queryByRole("dialog", { name: "Zaplanuj trening" });
+    const okno = () => screen.queryByRole("dialog", { name: "Co planujesz?" });
     await userEvent.type(screen.getByRole("textbox", { name: "Szukaj treningów" }), "p");
     await userEvent.click(document.body);
     await userEvent.keyboard("{Control>}p{/Control}");
@@ -510,7 +517,7 @@ describe("okna planu i wyniku", () => {
   it("Oznacz jako zrobiony przy trwającym biegu otwiera okno wyniku w tym trybie", async () => {
     widok();
     await userEvent.click(screen.getByRole("button", { name: "Oznacz jako zrobiony" }));
-    expect(screen.getByRole("dialog", { name: "Oznacz jako zrobiony: Spokojny" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Jaki wynik?" })).toHaveTextContent("oznacz jako zrobiony · krok 1 z 2");
   });
 
   it("Zapisz wynik przyszłego biegu otwiera okno z datą ustawioną na dziś, a edycja zostawia dzień planu", async () => {
@@ -531,9 +538,9 @@ describe("okna planu i wyniku", () => {
     expect(screen.getByRole("button", { name: "Data: wt. 17.11" })).toBeInTheDocument();
   });
 
-  it("powrót z edytora przez Anuluj zostawia wybrany „Pusty”", async () => {
-    widok(tydzien(), { planBack: { date: "2026-11-20", start: "18:00", end: "19:15", templateId: "pusty", showInCalendar: true, itemKey: null } });
-    expect(within(await screen.findByRole("dialog", { name: "Zaplanuj trening" })).getByRole("radio", { name: /^Pusty/ })).toBeChecked();
+  it("powrót z edytora przez Anuluj zostawia „Bez szablonu”", async () => {
+    widok(tydzien(), { planBack: { date: "2026-11-20", start: "18:00", templateId: "pusty", itemKey: null } });
+    expect(within(await screen.findByRole("dialog", { name: "Kiedy?" })).getByRole("button", { name: "Zmień: Bez szablonu" })).toBeInTheDocument();
   });
 
   it("Edytuj i Usuń trening usuwa wystąpienie z Cofnij", async () => {
@@ -573,7 +580,8 @@ describe("dodawanie", () => {
     await wybierz("Bieg");
     expect(m.push).toHaveBeenLastCalledWith(expect.stringContaining("nowy=bieg&data=2026-11-12"), { scroll: false });
     await wybierz("Inny sport");
-    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Data: czw. 12.11" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Tenis" }));
+    expect(screen.getByRole("radio", { name: /^czw\. 12\.11/ })).toBeChecked();
   });
 
   it("„+” w przyszłym dniu otwiera plan z tym dniem i nie tworzy wpisu", async () => {
@@ -581,7 +589,8 @@ describe("dodawanie", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Kalendarz" }));
     await userEvent.click(screen.getByRole("button", { name: "Zaplanuj trening: 25 listopada" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Siłownia" }));
-    expect(within(screen.getByRole("dialog", { name: "Zaplanuj trening" })).getByRole("button", { name: "Data: śr. 25.11" })).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Który trening?" })).getByRole("radio", { name: /^Push/ }));
+    expect(screen.getByRole("button", { name: "Inny dzień: śr. 25.11" })).toBeInTheDocument();
     expect(m.openGymLog).not.toHaveBeenCalled();
   });
 });
@@ -670,7 +679,6 @@ describe("Twój sport", () => {
     widok(dane);
     await userEvent.click(screen.getByRole("button", { name: "Zaplanuj sesję" }));
     const okno = screen.getByRole("dialog");
-    expect(within(okno).getByRole("radio", { name: "Inny sport" })).toBeChecked();
-    expect(within(okno).getByText("Pole dance")).toBeInTheDocument();
+    expect(within(okno).getByRole("radio", { name: "Pole dance" })).toBeChecked();
   });
 });

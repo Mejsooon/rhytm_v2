@@ -63,9 +63,12 @@ describe("RunStats", () => {
   it("Zapisz bieg otwiera okno i po zapisie zostaje na tym ekranie", async () => {
     widok();
     await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
-    const okno = screen.getByRole("dialog", { name: "Nowy bieg" });
+    const okno = screen.getByRole("dialog", { name: "Jaki bieg?" });
     await userEvent.type(within(okno).getByRole("textbox", { name: "Dystans" }), "8");
     await userEvent.type(within(okno).getByRole("textbox", { name: "Czas" }), "48:00");
+    await userEvent.click(within(okno).getByRole("button", { name: "Dalej" }));
+    await userEvent.click(within(okno).getByRole("button", { name: "Dalej" }));
+    await userEvent.click(within(okno).getByRole("radio", { name: "5" }));
     await userEvent.click(within(okno).getByRole("button", { name: "Zapisz bieg" }));
 
     expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ distanceKm: 8, durationS: 2880 }));
@@ -144,7 +147,7 @@ describe("RunStats", () => {
     widok({ ...dane(), items: [] });
     expect(screen.getByText("Nie ma jeszcze zapisanych biegów")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
-    expect(screen.getByRole("dialog", { name: "Nowy bieg" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Jaki bieg?" })).toBeInTheDocument();
   });
 
   it("jeden bieg w miesiącu rysuje wykres tempa bez błędu", () => {

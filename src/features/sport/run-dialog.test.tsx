@@ -4,23 +4,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   saveRun: vi.fn(),
-  deleteItems: vi.fn(),
   undoSession: vi.fn(),
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: m.toast }));
 vi.mock("./actions", () => ({ saveRun: m.saveRun }));
-vi.mock("./session-actions", () => ({ deleteItems: m.deleteItems, undoSession: m.undoSession }));
+vi.mock("./session-actions", () => ({ undoSession: m.undoSession }));
 
 import { RunDialog } from "./run-dialog";
 import { bieg, daneSportu } from "./sport-test-data";
 
 const { profile, today } = daneSportu();
+const ZAPISANY = bieg("b1", today, { distanceKm: 8, durationS: 2760, difficulty: 5 });
 
 function okno(zmiany: Partial<Parameters<typeof RunDialog>[0]> = {}) {
   const onClose = vi.fn();
-  render(<RunDialog item={null} date={today} start="07:30" today={today} profile={profile} onClose={onClose} {...zmiany} />);
+  render(<RunDialog item={ZAPISANY} date={today} start="07:30" today={today} profile={profile} onClose={onClose} {...zmiany} />);
   return { onClose };
 }
 const wpisz = async (pole: string, tekst: string) => {
@@ -33,45 +33,20 @@ const cofnij = () => act(async () => m.toast.mock.calls.at(-1)![1].action.onClic
 beforeEach(() => {
   vi.clearAllMocks();
   m.saveRun.mockResolvedValue({ ok: true, id: "nowy" });
-  m.deleteItems.mockResolvedValue({ ok: true });
   m.undoSession.mockResolvedValue({ ok: true });
 });
 
 describe("RunDialog", () => {
-  it("pusty czas zapisuje bieg jako plan", async () => {
-    const { onClose } = okno();
-    await wpisz("Dystans", "8");
-    await userEvent.click(screen.getByRole("button", { name: "Zaplanuj bieg" }));
-    expect(m.saveRun).toHaveBeenCalledWith(
-      expect.objectContaining({ distanceKm: 8, durationS: null, plannedMin: null, feeling: null, difficulty: null, date: today, start: "07:30" }),
-    );
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-    await cofnij();
-    expect(m.undoSession).toHaveBeenCalledWith("nowy", null);
-  });
-
   it("czas 45:5 i dystans 0 pokazują błąd i nie zapisują", async () => {
     okno();
-    await wpisz("Dystans", "8");
     await wpisz("Czas", "45:5");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Czas wpisz jako mm:ss");
     await wpisz("Czas", "45:52");
     await wpisz("Dystans", "0");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Dystans musi być między 0,1 a 100 km.");
     expect(m.saveRun).not.toHaveBeenCalled();
-  });
-
-  it("zapis z czasem wysyła wynik, a Cofnij usuwa nowy bieg", async () => {
-    okno();
-    await wpisz("Dystans", "8");
-    await wpisz("Czas", "45:52");
-    expect(screen.getByTestId("tempo")).toHaveTextContent("5:44 /km");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
-    expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ distanceKm: 8, durationS: 2752 }));
-    await cofnij();
-    expect(m.deleteItems).toHaveBeenCalledWith({ sessionIds: ["nowy"], occurrences: [] });
   });
 
   it("edycja pokazuje zapisane kcal, a po zmianie dystansu liczy z wagi z dnia biegu", async () => {
@@ -83,11 +58,11 @@ describe("RunDialog", () => {
   });
 
   it("edycja zachowuje samopoczucie i nie oferuje Cofnij", async () => {
-    okno({ item: bieg("b1", today, { distanceKm: 10, durationS: 3300, difficulty: 7, feeling: "great", note: "las" }) });
+    okno({ item: bieg("b1", today, { distanceKm: 10, durationS: 3300, difficulty: 7, feeling: "great", note: "las", showInCalendar: false }) });
     await wpisz("Dystans", "11");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(m.saveRun).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "b1", distanceKm: 11, durationS: 3300, difficulty: 7, feeling: "great", note: "las" }),
+      expect.objectContaining({ id: "b1", distanceKm: 11, durationS: 3300, difficulty: 7, feeling: "great", note: "las", showInCalendar: false }),
     );
     await waitFor(() => expect(m.toast).toHaveBeenCalled());
     expect(m.toast.mock.calls[0][1]).toBeUndefined();
@@ -105,14 +80,14 @@ describe("RunDialog", () => {
     m.saveRun.mockReturnValueOnce(new Promise((r) => (zakoncz = r)));
     const { onClose } = okno();
     await wpisz("Dystans", "8");
-    await userEvent.click(screen.getByRole("button", { name: "Zaplanuj bieg" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "Zamknij" }));
     expect(screen.getByRole("button", { name: "Anuluj" })).toBeDisabled();
     expect(onClose).not.toHaveBeenCalled();
     await act(async () => zakoncz({ ok: false, message: "Brak sieci." }));
     expect(screen.getByRole("alert")).toHaveTextContent("Brak sieci.");
-    await userEvent.click(screen.getByRole("button", { name: "Zaplanuj bieg" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
@@ -120,7 +95,7 @@ describe("RunDialog", () => {
     m.saveRun.mockResolvedValue({ ok: false, message: "Bieg może trwać maksymalnie 24 godziny.", field: "plannedMin" });
     okno();
     await wpisz("Dystans", "8");
-    await userEvent.click(screen.getByRole("button", { name: "Zaplanuj bieg" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Bieg może trwać maksymalnie 24 godziny.");
     await wpisz("Notatka opcjonalnie", "las");
     expect(screen.queryByRole("alert")).toBeNull();
@@ -129,7 +104,7 @@ describe("RunDialog", () => {
   it("niezmieniony dystans ponad 100 km nie blokuje edycji", async () => {
     okno({ item: bieg("b1", today, { distanceKm: 120, durationS: 43200, difficulty: 9 }) });
     await wpisz("Notatka opcjonalnie", "ultra");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ distanceKm: 120, note: "ultra" }));
   });
 
@@ -137,21 +112,24 @@ describe("RunDialog", () => {
     okno({ item: bieg("b1", "2026-11-21", { planned: true, distanceKm: 10, startMin: 540, durationMin: 55, startLocal: "2026-11-21T09:00:00", endLocal: "2026-11-21T09:55:00" }), result: true });
     await wpisz("Czas", "50:00");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Wybierz trudność, żeby zapisać trening.");
+    expect(m.saveRun).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("radio", { name: "6" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
     await cofnij();
     expect(m.saveRun).toHaveBeenLastCalledWith(expect.objectContaining({ id: "b1", date: "2026-11-21", start: "09:00", durationS: null, plannedMin: 55 }));
     expect(m.undoSession).toHaveBeenCalledWith("b1", expect.objectContaining({ startLocal: "2026-11-21T09:00:00", endLocal: "2026-11-21T09:55:00" }));
   });
 
   it("przyszła data blokuje zrobiony bieg, a plan przepuszcza", async () => {
-    okno({ date: "2026-11-20" });
-    await wpisz("Dystans", "8");
+    okno({ date: "2026-11-20", item: bieg("b1", "2026-11-20", { planned: true, distanceKm: 8 }) });
     await wpisz("Czas", "45:52");
     expect(screen.getByRole("alert")).toHaveTextContent("Zrobiony trening nie może być w przyszłości.");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
     expect(m.saveRun).not.toHaveBeenCalled();
     await wpisz("Czas", "");
     expect(screen.queryByRole("alert")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Zaplanuj bieg" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-20", durationS: null }));
   });
 
@@ -166,11 +144,10 @@ describe("RunDialog", () => {
     m.saveRun.mockResolvedValue({ ok: false, message: "Czas musi być krótszy niż 24 h.", field: "durationS" });
     const flush = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
     const { onClose } = okno({ flush });
-    await wpisz("Dystans", "8");
     await wpisz("Czas", "45:52");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(m.saveRun).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Czas musi być krótszy niż 24 h.");
     expect(screen.getByRole("textbox", { name: "Czas" })).toBeInvalid();
     expect(onClose).not.toHaveBeenCalled();

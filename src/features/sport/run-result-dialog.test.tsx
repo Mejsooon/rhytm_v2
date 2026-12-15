@@ -31,6 +31,7 @@ function okno(zmiany: Partial<SportItem> = {}, mode: "save" | "done" = "save") {
   render(<RunResultDialog item={bieg("b1", "2026-11-17", { ...PLAN, ...zmiany })} mode={mode} data={daneSportu()} onClose={onClose} />);
   return { onClose };
 }
+const dalej = () => userEvent.click(screen.getByRole("button", { name: "Dalej" }));
 const czas = () => screen.getByRole("textbox", { name: "Czas biegu" });
 const dystans = () => screen.getByRole("textbox", { name: "Dystans w kilometrach" });
 
@@ -48,7 +49,11 @@ describe("RunResultDialog", () => {
     await userEvent.clear(czas());
     await userEvent.type(czas(), "57:20");
     expect(screen.getByText("wolniej o 14 s")).toBeInTheDocument();
+    await dalej();
     await userEvent.click(screen.getByRole("radio", { name: "Świetnie" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz wynik" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Wybierz trudność, żeby zapisać trening.");
+    expect(m.saveRun).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("radio", { name: "7" }));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz wynik" }));
     expect(m.saveRun).toHaveBeenCalledWith({
@@ -58,9 +63,9 @@ describe("RunResultDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
-  it("Skróciłem trasę daje 80% dystansu i proporcjonalny czas", async () => {
+  it("Krótsza trasa daje 80% dystansu i proporcjonalny czas", async () => {
     okno();
-    await userEvent.click(screen.getByRole("button", { name: "Skróciłem trasę" }));
+    await userEvent.click(screen.getByRole("button", { name: "Krótsza trasa" }));
     expect(dystans()).toHaveValue("8");
     expect(czas()).toHaveValue("44:00");
     await userEvent.click(screen.getByRole("button", { name: "Zgodnie z planem" }));
@@ -70,17 +75,17 @@ describe("RunResultDialog", () => {
 
   it("starszy plan bez końca pokazuje sam dystans, bez tempa", async () => {
     okno({ endLocal: null, durationMin: 60 });
-    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/plan: 10 km$/);
     expect(czas()).toHaveValue("");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz wynik" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Czas wpisz jako mm:ss");
-    expect(m.saveRun).not.toHaveBeenCalled();
+    await dalej();
+    expect(screen.getByRole("dialog", { name: "Jaki wynik?" })).toBeInTheDocument();
     await userEvent.type(czas(), "57:20");
     expect(screen.queryByText(/w planie|wolniej|szybciej/)).toBeNull();
   });
 
   it("Oznacz jako zrobiony ma Cofnij, które oddaje plan razem z pominięciem", async () => {
     okno({ skippedAt: "2026-11-17T18:00:00+00:00", skipReason: "tired" }, "done");
+    await dalej();
+    await userEvent.click(screen.getByRole("radio", { name: "5" }));
     await userEvent.click(screen.getByRole("button", { name: "Oznacz jako zrobiony" }));
     await waitFor(() => expect(m.toast).toHaveBeenCalled());
     expect(m.toast.mock.calls[0][0]).toBe("Zrobione: Bieg 10 km · 10 km · 5:30 /km");
