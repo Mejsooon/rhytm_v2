@@ -642,5 +642,5 @@ Reszta:
 - **Limity Free:** poza Stronami (3, wdrażane ze Stronami) makieta Ustawień i baza różnią się w pozostałych limitach. Do sekcji Ustawienia.
 - Tekst „5 stron” w materiałach publicznych (np. strona we Framerze) do sprawdzenia przez Mejsona po zmianie limitu na 3.
 - Plan tygodnia w Odżywianiu: etykieta „kcal plan /” wystaje ok. 9 px ze swojej kolumny (tak było przed zmianą czytelności).
-- **Zadania z projektu w bloku** (kanwa z 15.12 wieczorem, `CMBlockTasks`): „Dodaj z projektu” w okienku i w oknie bloku, jedno zadanie w jednym nadchodzącym bloku, odhaczenie wspólne dla bloku, Dziś i projektu. Razem z tym na Dziś: powód niezrobionego bloku w dymku i link do projektu przy zadaniu. Osobny pull request po oknach Sportu.
+- **Zrobione 15.12 (gałąź `feat/zadania-w-bloku`). Zadania z projektu w bloku** (kanwa z 15.12 wieczorem, `CMBlockTasks`): „Dodaj z projektu” w okienku i w oknie bloku, jedno zadanie w jednym nadchodzącym bloku, odhaczenie wspólne dla bloku, Dziś i projektu. Razem z tym na Dziś: powód niezrobionego bloku w dymku i link do projektu przy zadaniu. Osobny pull request po oknach Sportu.
 - Sport: po „Zaplanuj ten bieg” i zamknięciu planowania fokus klawiatury nie wraca do przycisku, który otworzył pierwsze okno (`useReturnFocus`).
