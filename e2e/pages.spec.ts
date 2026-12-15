@@ -57,7 +57,7 @@ test.describe("strony", () => {
 
     await utworzStrone(page, "Pusta tabela", "Notatnik");
     await stronaGotowa(page, "Notatnik");
-    await expect(page.getByText("Wpisz pierwszy wiersz albo zacznij od kolumn")).toBeVisible();
+    await expect(page.getByText("Wpisz pierwszy wiersz albo zacznij od kolumn").filter({ visible: true })).toBeVisible();
     const widoki = page.getByRole("group", { name: "Widok strony" });
     await expect(widoki.getByRole("button", { name: "Tablica" })).toHaveAttribute("aria-disabled", "true");
     await zapisz(page, () => page.getByRole("main").getByRole("button", { name: "Status", exact: true }).click());
