@@ -155,6 +155,13 @@ export function CalendarView({
       toast.error("Nie udało się zapisać. Spróbuj ponownie.");
     }
   }
+  // „Ukryj…” w dymku: wpis, na który wróciłby fokus, znika razem z warstwą, więc fokus bierze jej przełącznik w nagłówku
+  function ukryjWarstwe(pole: "showRenewals" | "showPages", nazwa: string) {
+    setOdnowienie(null);
+    void przelaczWarstwe(pole, false);
+    toast(`Ukryto warstwę „${nazwa}”`, { action: { label: "Cofnij", onClick: () => void przelaczWarstwe(pole, true) } });
+    window.setTimeout(() => document.querySelector<HTMLElement>(`[role="switch"][aria-label="${nazwa}"]`)?.focus());
+  }
   // Odnowienia siedzą w danych magazynu, żeby przełączanie źródła było optymistyczne jak kategorie
   const wejscie = useMemo(
     () => ({ ...daneSerwera, renewals: odnowieniaSerwera }),
@@ -1186,16 +1193,7 @@ export function CalendarView({
             view === "miesiac" ? wyrownanie(otwarteOdnowienie.date) : "center"
           }
           onClose={() => setOdnowienie(null)}
-          onHide={() => {
-            setOdnowienie(null);
-            void przelaczWarstwe("showRenewals", false);
-            toast("Ukryto warstwę „Odnowienia”", {
-              action: {
-                label: "Cofnij",
-                onClick: () => void przelaczWarstwe("showRenewals", true),
-              },
-            });
-          }}
+          onHide={() => ukryjWarstwe("showRenewals", "Odnowienia")}
         />
       )}
       {odnowienie && otwartyTermin && (
@@ -1220,16 +1218,7 @@ export function CalendarView({
           side={view === "miesiac" ? "right" : "bottom"}
           align={view === "miesiac" ? wyrownanie(otwartaData.date) : "center"}
           onClose={() => setOdnowienie((w) => (w?.key === otwartaData.key ? null : w))}
-          onHide={() => {
-            setOdnowienie(null);
-            void przelaczWarstwe("showPages", false);
-            toast("Ukryto warstwę „Strony”", {
-              action: {
-                label: "Cofnij",
-                onClick: () => void przelaczWarstwe("showPages", true),
-              },
-            });
-          }}
+          onHide={() => ukryjWarstwe("showPages", "Strony")}
         />
       )}
       {odnowienie && wyjazdy && wyjazdDymku && (otwartyWpis || otwartyPominiety) && (

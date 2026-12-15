@@ -1766,6 +1766,7 @@ describe("CalendarView: daty ze Stron", () => {
     expect(screen.queryByRole("dialog", { name: "Data ze Stron Krzesło" })).toBeNull();
     expect(warstwa("Strony")).toHaveAttribute("aria-checked", "false");
     expect(toastShow).toHaveBeenCalledWith("Ukryto warstwę „Strony”", expect.anything());
+    await waitFor(() => expect(warstwa("Strony")).toHaveFocus());
     await act(async () => toastShow.mock.calls[0][1].action.onClick());
     expect(saveCalendarSettings).toHaveBeenLastCalledWith({ showPages: true });
     expect(screen.getByRole("button", { name: "Krzesło" })).toBeInTheDocument();
