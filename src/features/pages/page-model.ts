@@ -961,10 +961,10 @@ export type ImportPlan = {
   rows: { id: string; parentId: string | null; position: number; values: Record<string, CellValue> }[];
 };
 
-// Co doda import (r. 25). skip = „Pomiń wiersze, które już są”; nested false = strona bez podwierszy (canNest).
-// Każde wywołanie nadaje nowe id, więc do store.importRows daj plan policzony raz, przy kliknięciu.
-export function importPlan(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: PageRow[], skip: boolean, nested = true): ImportPlan {
-  const pusty = { duplicates: [], newFields: [], newOptions: {}, rows: [] };
+// Które wiersze pliku dojdą i gdzie. parent: numer wiersza z pliku, id wiersza z tabeli albo null (wiersz główny).
+type ImportOrder = { error: string | null; duplicates: string[]; map: CsvMapping; order: { i: number; parent: number | string | null }[] };
+function importOrder(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: PageRow[], skip: boolean, nested: boolean): ImportOrder {
+  const pusty = { duplicates: [], map: [], order: [] };
   const kolumnaRodzica = parentColumn(csv.header);
   const map = mapping.filter((m) => m.column !== kolumnaRodzica && m.target.kind !== "skip");
   const cele = map.flatMap((m) => (m.target.kind === "field" ? [m.target.field_id] : []));
@@ -973,6 +973,47 @@ export function importPlan(csv: Csv, mapping: CsvMapping, fields: PageField[], r
   const tytul = titleField(fields);
   const kolumnaNazwy = map.find((m) => m.target.kind === "field" && m.target.field_id === tytul?.id);
   if (!tytul || !kolumnaNazwy) return { ...pusty, error: `Wskaż, która kolumna pliku to „${tytul?.name ?? "Nazwa"}”.` };
+
+  const komorka = (i: number, kolumna: number) => (csv.rows[i][kolumna] ?? "").trim().toLowerCase();
+  const nazwaPliku = (i: number) => komorka(i, kolumnaNazwy.column);
+  const rodzicPliku = (i: number) => (nested && kolumnaRodzica >= 0 ? komorka(i, kolumnaRodzica) : "");
+  const glowneStrony = new Map([...topRows(rows)].reverse().map((r) => [rowTitle(r, fields).trim().toLowerCase(), r.id]));
+  const numery = csv.rows.map((_, i) => i).filter((i) => csv.rows[i].some((k) => k.trim() !== ""));
+  // Rodzic z pliku, a gdy go tam nie ma, wiersz z tabeli; bez obu wiersz zostaje główny
+  const glownePliku = new Set(numery.filter((i) => !rodzicPliku(i)).map(nazwaPliku));
+  const podwiersz = (i: number) => rodzicPliku(i) !== "" && (glownePliku.has(rodzicPliku(i)) || glowneStrony.has(rodzicPliku(i)));
+
+  const order: ImportOrder["order"] = [];
+  const duplicates: string[] = [];
+  const gdzie = new Map<string, number | string>();
+  for (const i of numery.filter((x) => !podwiersz(x))) {
+    const n = nazwaPliku(i);
+    const obecny = n ? glowneStrony.get(n) : undefined;
+    if (obecny) duplicates.push(csv.rows[i][kolumnaNazwy.column].trim());
+    const pominiety = skip && obecny;
+    if (!pominiety) order.push({ i, parent: null });
+    if (!gdzie.has(n)) gdzie.set(n, pominiety || i);
+  }
+  for (const i of numery.filter(podwiersz)) {
+    const parent = gdzie.get(rodzicPliku(i)) ?? glowneStrony.get(rodzicPliku(i))!;
+    if (skip && typeof parent === "string" && childrenOf(parent, rows).some((k) => sameText(rowTitle(k, fields), nazwaPliku(i)))) continue;
+    order.push({ i, parent });
+  }
+  return { error: null, duplicates, map, order };
+}
+
+// Podgląd importu w oknie: błąd dopasowania, powtórzone nazwy i liczba wierszy, które dojdą. Nie nadaje id.
+export function importPreview(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: PageRow[], skip: boolean, nested = true): { error: string | null; duplicates: string[]; count: number } {
+  const { error, duplicates, order } = importOrder(csv, mapping, fields, rows, skip, nested);
+  return { error, duplicates, count: order.length };
+}
+
+// Co doda import (r. 25). skip = „Pomiń wiersze, które już są”; nested false = strona bez podwierszy (canNest).
+// Każde wywołanie nadaje nowe id, więc do store.importRows daj plan policzony raz, przy kliknięciu.
+export function importPlan(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: PageRow[], skip: boolean, nested = true): ImportPlan {
+  const { error, duplicates, map, order } = importOrder(csv, mapping, fields, rows, skip, nested);
+  const tytul = titleField(fields);
+  if (error || !tytul) return { error, duplicates: [], newFields: [], newOptions: {}, rows: [] };
 
   const przeczytane = csvToValues(csv.rows, map, fields);
   // Nowe kolumny dostają id już tutaj, więc wiersze od razu do nich pasują
@@ -986,7 +1027,7 @@ export function importPlan(csv: Csv, mapping: CsvMapping, fields: PageField[], r
     idKlucza[klucz] = crypto.randomUUID();
     newFields.push({
       id: idKlucza[klucz],
-      name: freeName(m.target.name, [...fields, ...newFields].map((f) => f.name)),
+      name: freeName(m.target.name.slice(0, 56), [...fields, ...newFields].map((f) => f.name)),
       type,
       config: isPill(type) ? { options: recolored(przeczytane.newOptions[klucz] ?? [], type, 0) } : {},
       position: ++pozycjaPola,
@@ -999,39 +1040,17 @@ export function importPlan(csv: Csv, mapping: CsvMapping, fields: PageField[], r
     if (nowe?.length) newOptions[f.id] = recolored(nowe, f.type, f.config.options?.length ?? 0);
   }
 
-  const komorka = (i: number, kolumna: number) => (csv.rows[i][kolumna] ?? "").trim().toLowerCase();
-  const nazwaPliku = (i: number) => komorka(i, kolumnaNazwy.column);
-  const rodzicPliku = (i: number) => (nested && kolumnaRodzica >= 0 ? komorka(i, kolumnaRodzica) : "");
-  const glowneStrony = new Map([...topRows(rows)].reverse().map((r) => [rowTitle(r, fields).trim().toLowerCase(), r.id]));
-  const numery = csv.rows.map((_, i) => i).filter((i) => csv.rows[i].some((k) => k.trim() !== ""));
-  // Rodzic z pliku, a gdy go tam nie ma, wiersz z tabeli; bez obu wiersz zostaje główny
-  const glownePliku = new Set(numery.filter((i) => !rodzicPliku(i)).map(nazwaPliku));
-  const podwiersz = (i: number) => rodzicPliku(i) !== "" && (glownePliku.has(rodzicPliku(i)) || glowneStrony.has(rodzicPliku(i)));
-
-  const wynik: ImportPlan["rows"] = [];
-  let position = rows.reduce((m, r) => Math.max(m, r.position), -1);
-  const dodaj = (i: number, parentId: string | null) => {
+  const ids = new Map<number, string>();
+  const od = rows.reduce((m, r) => Math.max(m, r.position), -1) + 1;
+  const wynik = order.map(({ i, parent }, n): ImportPlan["rows"][number] => {
     const id = crypto.randomUUID();
+    ids.set(i, id);
     const values: Record<string, CellValue> = {};
     for (const [k, v] of Object.entries(przeczytane.rows[i])) if (v !== null && v !== undefined) values[idKlucza[k] ?? k] = v as CellValue;
     values[tytul.id] ??= tytul.config.empty_label ?? "Bez nazwy";
-    wynik.push({ id, parentId, position: ++position, values });
-    return id;
-  };
-  const duplicates: string[] = [];
-  const idNazwy = new Map<string, string>();
-  for (const i of numery.filter((x) => !podwiersz(x))) {
-    const n = nazwaPliku(i);
-    const obecny = n ? glowneStrony.get(n) : undefined;
-    if (obecny) duplicates.push(csv.rows[i][kolumnaNazwy.column].trim());
-    const id = skip && obecny ? obecny : dodaj(i, null);
-    if (!idNazwy.has(n)) idNazwy.set(n, id);
-  }
-  for (const i of numery.filter(podwiersz)) {
-    const rodzic = idNazwy.get(rodzicPliku(i)) ?? glowneStrony.get(rodzicPliku(i))!;
-    if (skip && childrenOf(rodzic, rows).some((k) => sameText(rowTitle(k, fields), nazwaPliku(i)))) continue;
-    dodaj(i, rodzic);
-  }
+    // Wiersz główny stoi w `order` przed swoimi podwierszami, więc ma już id
+    return { id, parentId: typeof parent === "number" ? ids.get(parent)! : parent, position: od + n, values };
+  });
   return { error: null, duplicates, newFields, newOptions, rows: wynik };
 }
 const recolored = (opcje: FieldOption[], type: FieldType, od: number): FieldOption[] =>

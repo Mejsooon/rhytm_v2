@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseCsv, suggestMapping } from "./csv";
 import {
   addView, boardLanes, canNest, cardOf, cellText, cellValue, changeWarning, detectColumns, draftChanged, draftErrors, draftOf, draftWithFormat, draftWithType, editText, endSeason,
-  exportCsv, favicon, filterChip, footer, formatNumber, importPlan, initials, isLink, isReady, kicker, linkHref, linkName, meter, movedOrder, newRowValues, nextEpisode, openView,
+  exportCsv, favicon, filterChip, footer, formatNumber, importPlan, importPreview, initials, isLink, isReady, kicker, linkHref, linkName, meter, movedOrder, newRowValues, nextEpisode, openView,
   pageFromCsv, parseCell, planColumnChange, readSettings, removeView, rowNameError, settingsAfterChange, splitLinks, viewEquals, viewHits, viewNameError, visibleTree, watching,
   type FilterCond, type PageField, type PageRow, type TreeOptions,
 } from "./page-model";
@@ -260,6 +260,14 @@ describe("CSV", () => {
     expect(p.rows[1].values).toEqual({ name: "Dywan", st: p.newOptions.st[0].id, price: 1890.5 });
     expect(p.rows.map((r) => r.position)).toEqual([12, 13]);
     expect(plan("Rzecz\nAparat", false).rows).toHaveLength(1);
+  });
+  it("podgląd liczy tyle wierszy, ile doda import, także podwiersze", () => {
+    const csv = plik("Rzecz;Wiersz nadrzędny\nRemont mieszkania;\nKuchnia;Remont mieszkania\nBalkon;Remont mieszkania\nOgród;\nAltana;Ogród\n");
+    for (const [skip, nested, ile] of [[true, true, 3], [false, true, 5], [true, false, 4]] as const) {
+      const p = importPreview(csv, suggestMapping(csv.header, fields), fields, rows, skip, nested);
+      expect(p).toEqual({ error: null, duplicates: ["Remont mieszkania"], count: ile });
+      expect(importPlan(csv, suggestMapping(csv.header, fields), fields, rows, skip, nested).rows).toHaveLength(ile);
+    }
   });
   it("ta sama kolumna dwa razy albo brak nazwy blokują import", () => {
     const csv = plik("A;B\n1;2");
