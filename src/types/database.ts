@@ -1577,6 +1577,21 @@ export type Database = {
           },
         ];
       };
+      page_images_unused: {
+        Row: {
+          path: string;
+          since: string;
+        };
+        Insert: {
+          path: string;
+          since?: string;
+        };
+        Update: {
+          path?: string;
+          since?: string;
+        };
+        Relationships: [];
+      };
       page_rows: {
         Row: {
           block_id: string;

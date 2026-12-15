@@ -18,9 +18,9 @@ select ok((select c.column_default = 'false' and c.is_nullable = 'NO' from infor
 select throws_ok(
   $$insert into public.pages (user_id, title, template_key) values ('00000000-0000-0000-0000-00000000000a', 'x', 'empty')$$,
   '23514', null, 'template_key empty odrzucony przez constraint');
-select throws_ok(
+select lives_ok(
   $$insert into public.pages (user_id, title) values ('00000000-0000-0000-0000-00000000000a', 'x')$$,
-  '23502', null, 'strona bez template_key odrzucona');
+  'strona bez template_key przechodzi (Strony, 20261228100000)');
 
 select hasnt_function('public', 'duplicate_page', ARRAY['uuid'], 'duplicate_page usunięta');
 
@@ -29,8 +29,8 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 
 select throws_ok($$select public.create_page('Pusta', '', 'empty', '[]'::jsonb)$$,
   'P0001', 'modul_spoza_katalogu', 'create_page odrzuca empty');
-select throws_ok($$select public.create_page('Bez szablonu', '', null, '[]'::jsonb)$$,
-  'P0001', 'modul_spoza_katalogu', 'create_page odrzuca brak szablonu');
+select lives_ok($$select public.create_page('Bez szablonu', '', null, '[]'::jsonb)$$,
+  'create_page przyjmuje brak szablonu');
 
 -- Strona powstaje w osobnym zapytaniu, bo snapshot zapytania nie widzi wiersza dodanego przez funkcję.
 select set_config('test.books1', public.create_page('Książki', '', 'books',

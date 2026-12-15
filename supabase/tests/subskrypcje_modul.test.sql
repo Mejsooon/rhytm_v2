@@ -54,9 +54,9 @@ select throws_ok($$update public.pages set deleted_at = now() where id = '000000
 select throws_ok($$delete from public.pages where id = '00000000-0000-0000-0000-00000000a001'$$,
   'P0001', null, 'ani usunąć');
 
--- B: 5 zwykłych stron (limit Free pełny), przerobiona nie pasuje → powstaje nowy moduł
+-- B: 3 zwykłe strony (limit Free pełny), przerobiona nie pasuje → powstaje nowy moduł
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
-insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, 'subscriptions' from generate_series(1, 4) as n;
+insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, 'subscriptions' from generate_series(1, 2) as n;
 select lives_ok($$select public.ensure_subscriptions_page(current_setting('test.bloki')::jsonb)$$, 'moduł powstaje mimo pełnego limitu');
 select results_eq(
   $$select p.is_system from public.pages as p where p.id = '00000000-0000-0000-0000-00000000b001'$$,
