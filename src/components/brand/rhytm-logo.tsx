@@ -1,17 +1,22 @@
 import { cn } from "@/lib/utils";
 
-// Logo z makiet Rhytm Data Design (np. CMTodayFlow): znak 3 × 3 i napis „rhytm”; kolory 1:1 z makiety
-const KOMORKI: [number, number, string][] = [
-  [0, 0, "#DCE7DF"],
-  [17.5, 0, "#DCE7DF"],
+// Logo „Ty w siatce” z brand booka: pola 3 × 3 to tydzień w danych, a w środku jest głowa ludzika
+const POLA: [number, number, string][] = [
+  [0, 0, "#B7D0BF"],
+  [17.5, 0, "#B7D0BF"],
   [35, 0, "#F3A06F"],
-  [0, 17.5, "#DCE7DF"],
-  [17.5, 17.5, "#1D3527"],
+  [0, 17.5, "#B7D0BF"],
   [35, 17.5, "#3F7350"],
-  [0, 35, "#1D3527"],
+  [0, 35, "#B7D0BF"],
   [17.5, 35, "#3F7350"],
   [35, 35, "#86CFA0"],
 ];
+
+// Głowa w polu 48 × 48: kafelek 16 × 16 przechylony o 6°, potem oczy
+const GLOWA =
+  "M31.956 23.164C32.782 31.022 32.694 31.13 24.836 31.956C16.978 32.782 16.87 32.694 16.044 24.836C15.218 16.978 15.306 16.87 23.164 16.044C31.022 15.218 31.13 15.306 31.956 23.164Z";
+const OCZY =
+  "M23.987 23.878C24.151 25.432 23.516 26.773 22.569 26.873C21.623 26.972 20.723 25.793 20.56 24.238C20.396 22.683 21.031 21.342 21.978 21.242C22.924 21.143 23.824 22.323 23.987 23.878ZM29.25 23.324C29.414 24.879 28.779 26.22 27.833 26.32C26.886 26.419 25.987 25.239 25.823 23.685C25.66 22.13 26.294 20.789 27.241 20.689C28.187 20.59 29.087 21.77 29.25 23.324Z";
 
 // Napis „rhytm” z makiety (pięć liter, ciemna zieleń)
 const NAPIS = [
@@ -22,7 +27,8 @@ const NAPIS = [
   "M74.16 19.796V8.203999999999999H76.598L76.828 9.791Q77.38 8.917 78.2885 8.4225Q79.197 7.927999999999999 80.37 7.927999999999999Q81.244 7.927999999999999 81.94550000000001 8.158Q82.647 8.388 83.1875 8.847999999999999Q83.728 9.308 84.07300000000001 9.998Q84.717 9.032 85.75200000000001 8.48Q86.787 7.927999999999999 88.006 7.927999999999999Q89.455 7.927999999999999 90.467 8.514499999999998Q91.479 9.100999999999999 92.00800000000001 10.2395Q92.537 11.378 92.537 13.033999999999999V19.796H89.8V13.309999999999999Q89.8 11.838 89.202 11.056Q88.604 10.274 87.431 10.274Q86.626 10.274 86.01650000000001 10.665Q85.407 11.056 85.062 11.8035Q84.717 12.550999999999998 84.717 13.632V19.796H81.98V13.309999999999999Q81.98 11.838 81.382 11.056Q80.78399999999999 10.274 79.588 10.274Q78.829 10.274 78.2195 10.665Q77.61 11.056 77.265 11.8035Q76.92 12.550999999999998 76.92 13.632V19.796Z",
 ];
 
-// `size` to wysokość: z napisem pole 93,4 × 28 jak w makiecie, sam znak jest kwadratem
+// `size` to wysokość: z napisem pole 93,4 × 28 jak w makiecie, sam znak jest kwadratem.
+// Sam znak poniżej 24 px to tylko głowa, bo w siatce oczy byłyby nieczytelne.
 export function RhytmLogo({
   size = 24,
   withWordmark = false,
@@ -32,19 +38,23 @@ export function RhytmLogo({
   withWordmark?: boolean;
   className?: string;
 }) {
+  const samaGlowa = !withWordmark && size < 24;
   return (
     <svg
       width={withWordmark ? (size * 93.4) / 28 : size}
       height={size}
-      viewBox={withWordmark ? "0 0 93.4 28" : "0 3 22 22"}
+      viewBox={withWordmark ? "0 0 93.4 28" : samaGlowa ? "7 10 8 8" : "0 3 22 22"}
       role="img"
       aria-label="rhytm"
       className={cn("block flex-none", className)}
     >
       <g transform="translate(0 3) scale(0.458333)">
-        {KOMORKI.map(([x, y, fill]) => (
-          <rect key={`${x}-${y}`} x={x} y={y} width={13} height={13} rx={3.6} fill={fill} />
-        ))}
+        {!samaGlowa &&
+          POLA.map(([x, y, fill]) => (
+            <rect key={`${x}-${y}`} x={x} y={y} width={13} height={13} rx={3.6} fill={fill} />
+          ))}
+        <path d={GLOWA} fill="#1D3527" />
+        <path d={OCZY} fill="#FAFAF8" />
       </g>
       {withWordmark && NAPIS.map((d) => <path key={d.slice(0, 12)} d={d} fill="#1D3527" />)}
     </svg>
