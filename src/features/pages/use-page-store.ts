@@ -95,8 +95,9 @@ export type PageStore = Stan & {
   // Filtry, sortowanie, ukryte kolumny, widoki, układ (patrz openView, addView… w page-model). Z `undoToast` pokazuje
   // toast z „Cofnij”. Bez niego zapisuje chwilę po ostatniej zmianie, więc można wołać przy każdym znaku.
   setSettings(patch: Partial<TableSettings>, undoToast?: string): void;
-  // Cała treść wiersza; zapis 600 ms po ostatniej zmianie
-  setBody(rowId: string, blocks: RowBlock[]): void;
+  // Cała treść wiersza; zapis 600 ms po ostatniej zmianie. Funkcja dostaje bieżącą treść: dla zmian, które kończą się
+  // później (zdjęcie, nazwa linku), także po zamknięciu panelu.
+  setBody(rowId: string, blocks: RowBlock[] | ((body: RowBlock[]) => RowBlock[])): void;
   // Zapis treści teraz: przy zamknięciu panelu i zmianie wiersza. Przy ukryciu karty i wyjściu ze strony woła się samo.
   flushBody(): void;
   // Import z planu policzonego raz, przy kliknięciu „Dodaj” (importPlan)
@@ -560,8 +561,9 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
     },
 
     setBody(rowId, blocks) {
-      if (readOnly) return;
-      szkice.set(rowId, blocks);
+      const wiersz = stan.rows.find((r) => r.id === rowId);
+      if (readOnly || !wiersz) return;
+      szkice.set(rowId, typeof blocks === "function" ? blocks(wiersz.body) : blocks);
       przelicz();
       clearTimeout(zegarTresci);
       zegarTresci = setTimeout(flushBody, CZEKAJ_NA_TRESC);

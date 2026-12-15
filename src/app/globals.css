@@ -303,6 +303,18 @@
   }
 }
 
+/* Panel wiersza na Stronach (CMPageRow): wysuwa się z prawej i chowa */
+@keyframes rp-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes rp-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 /* Transakcja dopisana przed chwilą (CMMoney hl): bursztynowy błysk wiersza */
 @keyframes rh-hl {
   from {
