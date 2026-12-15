@@ -24,7 +24,7 @@ export type PageSummary = {
   hidden: boolean;
   templateKey: TemplateKey | null;
   position: number;
-  // Niewykasowane wiersze w niewykasowanych tabelach strony (0 bez tabel)
+  // Wiersze główne (bez podwierszy) w niewykasowanych tabelach strony (0 bez tabel)
   rowCount: number;
 };
 
@@ -59,6 +59,7 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
             p_icon: szablon.icon,
             p_template_key: klucz,
             p_blocks: buildTemplateBlocks(klucz, () => crypto.randomUUID()) as unknown as Json,
+            p_color: szablon.color ?? null,
           });
     // 23505: moduł tego rodzaju już jest (jeden żywy na konto), więc cel onboardingu osiągnięty
     if (bladTworzenia && bladTworzenia.code !== "23505") {
@@ -91,6 +92,7 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
     .eq("is_system", false)
     .is("page_blocks.deleted_at", null)
     .is("page_blocks.page_rows.deleted_at", null)
+    .is("page_blocks.page_rows.parent_id", null)
     .order("position", { ascending: true });
   if (error || !data) return [];
 

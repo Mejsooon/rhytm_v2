@@ -162,17 +162,29 @@ describe("TEMPLATES i PENDING_TO_TEMPLATE", () => {
   it("mapuje nazwy z onboardingu", () => {
     expect(PENDING_TO_TEMPLATE).toEqual({
       Subscriptions: "subscriptions",
-      Websites: "websites",
+      Websites: "sites",
     });
   });
 });
 
 describe("Hasła to moduł, nie szablon", () => {
   it("TEMPLATE_KEYS nie zawiera passwords", () => {
-    expect(TEMPLATE_KEYS).toEqual(["books", "projects", "websites", "subscriptions"]);
+    expect(TEMPLATE_KEYS).not.toContain("passwords");
   });
 });
 
+
+describe("szablony Stron", () => {
+  it("role i opcje domyślne filmów mają prawdziwe id, a szerokości wskazują pola", () => {
+    const [blok] = buildTemplateBlocks("films", seqId());
+    const pole = (name: string) => blok.fields.find((f) => f.name === name)!;
+    expect(["Typ", "Status", "Sezon", "Odcinek", "Dodano"].map((n) => pole(n).config.role)).toEqual(["kind", "status", "season", "episode", "added"]);
+    const status = pole("Status").config;
+    expect(status.options!.find((o) => o.id === status.default_option)!.label).toBe("Do obejrzenia");
+    expect(status.options!.map((o) => o.role)).toEqual(["watching", undefined, undefined, undefined]);
+    expect((blok.content.settings as TableSettings).column_widths[pole("Odcinek").id]).toBe(104);
+  });
+});
 
 describe("szablon Subscriptions", () => {
   function zbuduj() {

@@ -28,7 +28,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
     // Zmienne (adres Supabase, klucze, Turnstile) przechodzą z procesu testów do serwera aplikacji.
-    // GEO_DISABLED: wyszukiwanie miejsc (Photon, Nominatim) nie wychodzi z testów na zewnątrz
-    env: { ...(process.env as Record<string, string>), GEO_DISABLED: "1" },
+    // GEO_DISABLED: wyszukiwanie miejsc (Photon, Nominatim) nie wychodzi z testów na zewnątrz, a LINKS_DISABLED robi to samo z nazwami stron z linków
+    env: { ...(process.env as Record<string, string>), GEO_DISABLED: "1", LINKS_DISABLED: "1" },
   },
 });

@@ -35,11 +35,30 @@ export type Cycle = "month" | "year";
 // Wartość Kwoty cyklicznej: kwota w zł i cykl, w którym ją płacimy
 export type RecurringValue = { amount: number; cycle: Cycle };
 
-export type FieldOption = { id: string; label: string; color: string };
+// Stała rola opcji i kolumny z szablonu „Filmy i seriale” (oraz „Dodano”): po niej działają „+1” i „Koniec sezonu”,
+// więc zmiana nazwy niczego nie psuje
+export const OPTION_ROLES = ["series", "watching"] as const;
+export type OptionRole = (typeof OPTION_ROLES)[number];
+export const FIELD_ROLES = ["kind", "status", "season", "episode", "added"] as const;
+export type FieldRole = (typeof FIELD_ROLES)[number];
+
+export type FieldOption = { id: string; label: string; color: string; role?: OptionRole };
+
+export const NUMBER_FORMATS = ["plain", "percent", "pln", "eur", "usd"] as const;
+export type NumberFormat = (typeof NUMBER_FORMATS)[number];
 
 export type FieldConfig = {
   options?: FieldOption[];
-  number_format?: "plain" | "pln" | "percent";
+  number_format?: NumberFormat;
+  // Liczba: sama liczba, pasek albo pierścień; kolor to numer z NUMBER_COLORS (page-model)
+  show?: "num" | "bar" | "ring";
+  color?: number;
+  // Pełne wypełnienie paska; brak = największa w kolumnie (procenty: 100)
+  max?: number;
+  // „Pod tabelą”; brak = suma dla kwot, nic dla reszty
+  sum?: "none" | "sum" | "avg";
+  // Kolumna z szablonu, którą rozpoznaje program
+  role?: FieldRole;
   show_in_calendar?: boolean;
   empty_label?: string;
   // Stała kolumna strony systemowej Subskrypcji: bez zmiany typu i usuwania
@@ -123,6 +142,24 @@ export const KOLORY_OPCJI: { color: string; name: string }[] = [
   { color: PALETA[6], name: "Żółty" },
   { color: PALETA[7], name: "Szary" },
 ];
+
+// Kolory opcji z makiety Stron: [tło, tekst, kropka]; w bazie zapisuje się kropka
+export const PAL: readonly (readonly [string, string, string])[] = [
+  ["#ecf5ee", "#2f5239", "#3f7350"],
+  ["#fdf4d7", "#7a5a06", "#d4a20c"],
+  ["#f4f4f5", "#52525b", "#a1a1aa"],
+  ["#eef2fd", "#2643a8", "#2643a8"],
+  ["#f4effb", "#5b3b8c", "#7c5cb8"],
+  ["#fff1e8", "#9a3412", "#e07b39"],
+  ["#e6f4f7", "#0e7490", "#0e7490"],
+  ["#fdecec", "#b42318", "#dc2626"],
+];
+
+// Kolor opcji na miejscu `index` w nowej kolumnie Wybór albo Status
+export function optionColor(type: "select" | "status", index: number): string {
+  const nr = type === "status" ? (index < 3 ? index : [7, 3, 4, 5, 6][(index - 3) % 5]) : [3, 4, 5, 6, 0, 1][index % 6];
+  return PAL[nr][2];
+}
 
 // Szerokości kolumn w px (tytuł osobno), gdy brak wpisu w column_widths
 export const SZEROKOSC_TYTULU = 300;
@@ -333,6 +370,8 @@ export function formatValue(field: PageField, raw: unknown): string {
       const format = field.config.number_format ?? "plain";
       if (format === "pln") return `${n.toFixed(2).replace(".", ",")} zł`;
       if (format === "percent") return `${String(n).replace(".", ",")}%`;
+      if (format === "eur") return `${n.toFixed(2).replace(".", ",")} €`;
+      if (format === "usd") return `${n.toFixed(2).replace(".", ",")} $`;
       return String(n).replace(".", ",");
     }
     case "checkbox":

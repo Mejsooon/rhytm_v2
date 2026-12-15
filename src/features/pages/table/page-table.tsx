@@ -35,7 +35,7 @@ import type { LoadedBlock } from "../load-page";
 import { moduleKpis } from "../module-kpis";
 import { TEMPLATES, templateSummaries, type TemplateKey } from "../templates";
 import { rowsForm, rowsLabel } from "../rows-label";
-import { summarize, visibleRows, type PageRow, type TableSettings } from "../table-model";
+import { summarize, visibleRows, type TableRow, type TableSettings } from "../table-model";
 import { toCsv } from "../csv";
 import { effectiveView, groupRows, searchRows, viewCount } from "../table-views";
 import { AddFieldDialog } from "./add-field-dialog";
@@ -201,7 +201,7 @@ export function PageTable({
     filters: settings.filters,
     sort: settings.sort,
     group_by: settings.group_by,
-    layout: settings.layout,
+    layout: settings.layout === "board" ? ("board" as const) : ("table" as const),
     hidden_field_ids: settings.hidden_field_ids,
   };
   const ukryte = new Set(widok.hidden_field_ids);
@@ -325,7 +325,7 @@ export function PageTable({
         } else if (g.key !== sz.skip_option_id) {
           const terminy = g.rows
             .map((r) => ({ r, d: normalizeValue(poleSzablonu, r.values[poleSzablonu.id]) }))
-            .filter((x): x is { r: PageRow; d: string } => typeof x.d === "string" && x.d >= today)
+            .filter((x): x is { r: TableRow; d: string } => typeof x.d === "string" && x.d >= today)
             .sort((a, b) => a.d.localeCompare(b.d));
           const pierwszy = terminy[0];
           if (pierwszy) {
@@ -467,7 +467,7 @@ export function PageTable({
         : (tytulowe?.config.empty_label ?? "Bez tytułu");
 
   // Tablica (BoardView); karta otwiera arkusz wiersza
-  const tablicaDla = (wiersze: PageRow[], sumy: Map<string, string>, onOpen: (r: PageRow) => void) => (
+  const tablicaDla = (wiersze: TableRow[], sumy: Map<string, string>, onOpen: (r: TableRow) => void) => (
     <BoardView
       fields={fields}
       // Pole „Repo” szablonu Projektów nie trafia na kartę (S2Table: c.k !== 'repo')

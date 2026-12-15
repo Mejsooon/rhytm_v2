@@ -3,7 +3,7 @@
 // więc przemianowane albo usunięte pole daje zera zamiast błędu.
 import type { KpiItem } from "@/components/controls/kpi-strip";
 import { normalizeValue, relativeDue, type PageField } from "./fields";
-import type { PageRow } from "./table-model";
+import type { TableRow } from "./table-model";
 import { TEMPLATES, type TemplateKey } from "./templates";
 
 export type ModuleKpi = KpiItem;
@@ -18,7 +18,7 @@ const procent = (a: number, b: number) => `${b ? Math.round((a / b) * 100) : 0}%
 export function moduleKpis(
   key: TemplateKey | null,
   fields: PageField[],
-  rows: PageRow[],
+  rows: TableRow[],
   today: string,
   opts: { yearGoal?: number | null } = {},
 ): ModuleKpi[] {
@@ -38,7 +38,7 @@ export function moduleKpis(
     const id = p?.config.options?.find((o) => o.label === etykieta)?.id;
     return p && id ? R.filter((r) => r.values[p.id] === id) : [];
   };
-  const data = (p: PageField | undefined, r: PageRow) => (p ? (normalizeValue(p, r.values[p.id]) as string | null) : null);
+  const data = (p: PageField | undefined, r: TableRow) => (p ? (normalizeValue(p, r.values[p.id]) as string | null) : null);
 
   if (key === "books") {
     const rok = today.slice(0, 4);

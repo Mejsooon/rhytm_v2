@@ -519,9 +519,9 @@ describe("bloki i ustawienia", () => {
     });
   });
 
-  it("saveTableSettings odrzuca szerokości kolumn poza 80–4000 i niecałkowite", async () => {
+  it("saveTableSettings odrzuca szerokości kolumn poza 72–4000 i niecałkowite", async () => {
     tables.page_blocks = fakeTable({ single: { type: "table", content: { name: "T", settings: {} } } });
-    for (const zla of [79, 4001, 100.5]) {
+    for (const zla of [71, 4001, 100.5]) {
       const w = await saveTableSettings(BLOK, { column_widths: { a: zla } });
       expect(w.ok).toBe(false);
     }

@@ -27,7 +27,7 @@ import {
   type Cycle,
   type PageField,
 } from "../fields";
-import type { PageRow } from "../table-model";
+import type { TableRow } from "../table-model";
 
 // Przerwa w pisaniu, po której szkic tekstu trafia do zapisu
 const OPOZNIENIE_ZAPISU = 600;
@@ -57,7 +57,7 @@ export function TableCell({
   onUpdateOption,
   onRemoveOption,
 }: {
-  row: PageRow;
+  row: TableRow;
   field: PageField;
   // Wszystkie pola tabeli: Data odnowienia bierze z nich cykl wiersza i „Aktywną”
   fields: PageField[];

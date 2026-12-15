@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { Card } from "@/components/controls";
 import { formatMoney, isRecurringValue, normalizeValue, rowActive, type PageField } from "../fields";
-import { computeCard, type PageRow } from "../table-model";
+import { computeCard, type TableRow } from "../table-model";
 
 type Karta = { label: string; value: string; sub: string; href?: string };
 
@@ -14,7 +14,7 @@ const odmiana = (n: number) => {
 
 // 4 stałe karty strony z szablonu Subskrypcji (S2Table): zdefiniowane w kodzie, liczone ze wszystkich wierszy
 // (filtry i szukanie ich nie zmieniają); sumy i najbliższe odnowienie biorą tylko aktywne.
-export function subscriptionCards(fields: PageField[], rows: PageRow[], today: string): Karta[] {
+export function subscriptionCards(fields: PageField[], rows: TableRow[], today: string): Karta[] {
   const zywe = rows.filter((r) => r.deletedAt === null);
   const kwota = fields.find((f) => f.type === "recurring");
   const odnowienie = fields.find((f) => f.type === "renewal");
@@ -72,7 +72,7 @@ export function SubscriptionCards({
   today,
 }: {
   fields: PageField[];
-  rows: PageRow[];
+  rows: TableRow[];
   today: string;
 }) {
   return (

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { PageField } from "../fields";
-import type { PageRow } from "../table-model";
+import type { TableRow } from "../table-model";
 import { TableCell } from "./table-cell";
 
 
@@ -24,14 +24,14 @@ function pole(
   };
 }
 
-function wiersz(v: unknown): PageRow {
+function wiersz(v: unknown): TableRow {
   return { id: "row-1", values: { f1: v }, position: 0, deletedAt: null };
 }
 
 // Komórka to <td>, więc renderujemy ją w tabeli
 function komorka(
   field: PageField,
-  row: PageRow,
+  row: TableRow,
   onSave = vi.fn(),
   autoFocus = false,
 ) {
@@ -479,11 +479,11 @@ describe("TableCell: Subscriptions", () => {
   };
   const pola = [kwota, odnowienie, aktywna];
 
-  function subskrypcja(values: Record<string, unknown>): PageRow {
+  function subskrypcja(values: Record<string, unknown>): TableRow {
     return { id: "row-1", values, position: 0, deletedAt: null };
   }
 
-  function wTabeli(field: PageField, row: PageRow, onSave: (v: unknown) => void) {
+  function wTabeli(field: PageField, row: TableRow, onSave: (v: unknown) => void) {
     return (
       <table>
         <tbody>

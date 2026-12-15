@@ -20,26 +20,42 @@ import {
   SEJF_ZABLOKOWANY,
   SEJF_ZMIENIL_SIE,
   SEKRET_ZA_DLUGI,
+  TRESC_ZMIENIONA,
+  WIERSZA_NIE_MA,
   WPIS_ZMIENIONY,
+  ZA_DUZO_WIERSZY,
 } from "./messages";
 import type { CellValue, FieldConfig, FieldOption, FieldType, PageField } from "./fields";
 import {
   blockContentSchema,
+  columnDraftSchema,
+  columnUndoSchema,
   fieldConfigSchema,
   fieldNameSchema,
   fieldTypeSchema,
   idSchema,
+  imagePathSchema,
   importNewFieldsSchema,
   importOptionsSchema,
   importRowsSchema,
+  importSchema,
+  linksSchema,
+  newPageSchema,
+  newRowSchema,
   pageIconSchema,
+  pagePatchSchema,
   pageTitleSchema,
+  rowBodySchema,
+  rowCopiesSchema,
   rowIdsSchema,
   rowValuesSchema,
   tableSettingsPatchSchema,
+  type NewPageInput,
 } from "./schemas";
-import type { PageRow, TableSettings } from "./table-model";
-import { buildTemplateBlocks, TEMPLATES } from "./templates";
+import { linkTitles } from "./link-titles";
+import { fieldFromDraft, isLink, pageFromCsv, planColumnChange, readSettings, settingsAfterChange, type ColumnDraft } from "./page-model";
+import type { RowBlock, TableRow, TableSettings } from "./table-model";
+import { buildTemplateBlocks, TEMPLATES, type CreatePageBlock } from "./templates";
 import { z } from "zod";
 import { limitResult, type LimitKind } from "@/features/plan/limits";
 
@@ -575,7 +591,7 @@ export async function addRow(
   blockId: string,
   values: Record<string, unknown>,
   opts?: Pick<RowWrite, "strict">,
-): Promise<{ ok: true; row: PageRow } | Blad> {
+): Promise<{ ok: true; row: TableRow } | Blad> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -848,9 +864,14 @@ export async function restoreRow(rowId: string, expected?: string): Promise<{ ok
     .eq("user_id", user.id);
   if (wersja.data !== undefined) zapis = zapis.eq("updated_at", wersja.data);
   const { data, error } = await zapis.select("updated_at").maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return bladPrzywrocenia(error);
   if (!data) return brakZapisu(wersja.data);
   return { ok: true, updatedAt: data.updated_at as string };
+}
+
+// Podwiersz nie wraca, gdy jego nadrzędny jest w Koszu (strażnik w bazie); details to nazwa nadrzędnego
+function bladPrzywrocenia(error: { message?: string; details?: string | null }): Blad {
+  return { ok: false, message: error.message === "parent_in_trash" ? `Najpierw przywróć wiersz „${error.details || "Bez nazwy"}”.` : BLAD_ZAPISU };
 }
 
 // ---------- Wiele wierszy naraz ----------
@@ -1291,6 +1312,410 @@ export async function saveTableSettings(
   return { ok: true };
 }
 
+// ---------- Strony użytkownika (use-page-store) ----------
+
+type Klient = Awaited<ReturnType<typeof createClient>>;
+
+async function zalogowany() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+  return { supabase, user };
+}
+
+async function polaBloku(supabase: Klient, blockId: string): Promise<PageField[] | null> {
+  const { data, error } = await supabase
+    .from("page_fields")
+    .select("id, name, type, config, position, is_title")
+    .eq("block_id", blockId)
+    .order("position", { ascending: true });
+  if (error || !data?.length) return null;
+  return data.map((p) => ({ id: p.id, name: p.name, type: p.type as FieldType, config: p.config as FieldConfig, position: p.position, isTitle: p.is_title }));
+}
+
+// Wartości wszystkich wierszy bloku, także z Kosza: zmiana i usunięcie kolumny czyszczą i je
+async function wartosciBloku(supabase: Klient, blockId: string): Promise<{ id: string; values: Record<string, unknown> }[] | null> {
+  const wszystkie: { id: string; values: Record<string, unknown> }[] = [];
+  for (let od = 0; ; od += 1000) {
+    const { data, error } = await supabase
+      .from("page_rows")
+      .select("id, values")
+      .eq("block_id", blockId)
+      .order("id", { ascending: true })
+      .range(od, od + 999);
+    if (error || !data) return null;
+    wszystkie.push(...data.map((w) => ({ id: w.id, values: (w.values ?? {}) as Record<string, unknown> })));
+    if (data.length < 1000) return wszystkie;
+  }
+}
+
+// Wartości do zapisu po normalizeValue; null = kolumna albo opcja już nie istnieje, wartość nie pasuje albo nazwa jest pusta
+function sprawdzoneWartosci(pola: PageField[], values: Record<string, unknown>): Record<string, CellValue> | null {
+  const wynik: Record<string, CellValue> = {};
+  for (const [id, surowa] of Object.entries(values)) {
+    const pole = pola.find((p) => p.id === id);
+    if (!pole || pole.type === "secret") return null;
+    const v = normalizeValue(pole, surowa);
+    const pusta = surowa === null || surowa === undefined || surowa === "";
+    if (v === null && (pole.isTitle || !pusta)) return null;
+    wynik[id] = v;
+  }
+  return wynik;
+}
+
+// Nowa strona (r. 4). Nazwy wierszy z wklejonych linków pobiera od razu; zły link nie blokuje pozostałych.
+export async function createPage(input: NewPageInput): Promise<{ ok: true; id: string } | Blad> {
+  const { supabase } = await zalogowany();
+  const dane = newPageSchema.safeParse(input);
+  if (!dane.success) return { ok: false, message: dane.error.issues[0].message };
+  const d = dane.data;
+
+  const title = d.title || (d.start === "tpl" ? TEMPLATES[d.template].name : "");
+  if (!title) return { ok: false, message: "Wpisz nazwę strony." };
+
+  let bloki: CreatePageBlock[];
+  if (d.start === "tpl") bloki = buildTemplateBlocks(d.template, () => crypto.randomUUID());
+  else {
+    const pole = (name: string, type: FieldType): PageField => ({ id: crypto.randomUUID(), name, type, config: {}, position: 0, isTitle: false });
+    let pola: PageField[] = [{ ...pole("Nazwa", "text"), config: { empty_label: "Bez nazwy" }, isTitle: true }];
+    let wiersze: CreatePageBlock["rows"] = [];
+    if (d.start === "csv") {
+      const plik = pageFromCsv(d.csv);
+      pola = plik.fields;
+      wiersze = plik.rows.map((r) => ({ id: r.id, parent_id: r.parentId, values: r.values }));
+    }
+    if (d.start === "paste") {
+      const linki = d.links.filter(isLink);
+      if (!linki.length) return { ok: false, message: "Wklej co najmniej jeden poprawny link." };
+      pola = [...pola, pole("Adres", "url"), pole("Notatka", "text")];
+      const nazwy = await linkTitles(linki);
+      wiersze = linki.map((link, i) => ({ values: { [pola[0].id]: nazwy[i], [pola[1].id]: link } }));
+    }
+    const settings = { sort: [], filters: [], hidden_field_ids: [], column_summaries: {}, pinned_cards: [], column_widths: {} };
+    bloki = [
+      {
+        id: crypto.randomUUID(),
+        type: "table",
+        content: { name: title, settings },
+        fields: pola.map((p) => ({ id: p.id, name: p.name, type: p.type, config: p.config, is_title: p.isTitle })),
+        rows: wiersze,
+      },
+    ];
+  }
+
+  const { data, error } = await supabase.rpc("create_page", {
+    p_title: title,
+    p_icon: d.start === "tpl" ? TEMPLATES[d.template].icon : "",
+    p_template_key: d.start === "tpl" ? d.template : null,
+    p_blocks: bloki as unknown as Json,
+    p_color: d.color,
+  });
+  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  revalidatePath("/", "layout");
+  return { ok: true, id: data };
+}
+
+// Nazwy stron w kolejności adresów (blok Link); gdy się nie uda, nazwą jest domena bez końcówki
+export async function fetchLinkTitles(urls: string[]): Promise<{ ok: true; titles: string[] } | Blad> {
+  await zalogowany();
+  const lista = linksSchema.safeParse(urls);
+  if (!lista.success) return { ok: false, message: lista.error.issues[0].message };
+  return { ok: true, titles: await linkTitles(lista.data) };
+}
+
+// Adresy zdjęć ważne godzinę (ścieżka → adres); brak ścieżki w wyniku = pliku nie ma
+export async function signImages(paths: string[]): Promise<{ ok: true; urls: Record<string, string> } | Blad> {
+  const { supabase } = await zalogowany();
+  const lista = z.array(imagePathSchema).max(200).safeParse(paths);
+  if (!lista.success) return { ok: false, message: "Nie udało się wczytać zdjęć." };
+  if (!lista.data.length) return { ok: true, urls: {} };
+  const { data, error } = await supabase.storage.from("page-images").createSignedUrls(lista.data, 3600);
+  if (error) return { ok: false, message: "Nie udało się wczytać zdjęć." };
+  return { ok: true, urls: Object.fromEntries(data.flatMap((x) => (x.path && x.signedUrl ? [[x.path, x.signedUrl]] : []))) };
+}
+
+// Nazwa, opis, kolor i ikona strony
+export async function updatePage(pageId: string, patch: { title?: string; description?: string; color?: string; icon?: string }): Promise<{ ok: true } | Blad> {
+  const { supabase, user } = await zalogowany();
+  const id = idSchema.safeParse(pageId);
+  const zmiany = pagePatchSchema.safeParse(patch);
+  if (!id.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!zmiany.success) return { ok: false, message: zmiany.error.issues[0].message };
+  const { error } = await supabase.from("pages").update(zmiany.data).eq("id", id.data).eq("user_id", user.id);
+  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+}
+
+// Komórki wielu wierszy naraz ({id wiersza: {id pola: wartość | null}}); pozostałe komórki zostają
+export async function setRowValues(blockId: string, values: Record<string, Record<string, unknown>>): Promise<{ ok: true } | Blad> {
+  const { supabase } = await zalogowany();
+  const id = idSchema.safeParse(blockId);
+  const dane = z.record(idSchema, rowValuesSchema).safeParse(values);
+  if (!id.success || !dane.success) return { ok: false, message: BLAD_ZAPISU };
+  const wiersze = Object.entries(dane.data);
+  if (wiersze.length > 500) return { ok: false, message: ZA_DUZO_WIERSZY };
+
+  const pola = await polaBloku(supabase, id.data);
+  if (!pola) return { ok: false, message: BLAD_ZAPISU };
+  const zapis: Record<string, Record<string, CellValue>> = {};
+  for (const [rowId, v] of wiersze) {
+    const sprawdzone = sprawdzoneWartosci(pola, v);
+    if (!sprawdzone) return { ok: false, message: WPIS_ZMIENIONY };
+    zapis[rowId] = sprawdzone;
+  }
+  const { data, error } = await supabase.rpc("set_row_values", { p_block_id: id.data, p_values: zapis as Json });
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+  return (data ?? 0) < wiersze.length ? { ok: false, message: WIERSZA_NIE_MA } : { ok: true };
+}
+
+// Nowy wiersz albo podwiersz na końcu, z id z przeglądarki
+export async function insertRow(blockId: string, row: { id: string; parentId: string | null; values: Record<string, unknown> }): Promise<{ ok: true } | Blad> {
+  const { supabase } = await zalogowany();
+  const id = idSchema.safeParse(blockId);
+  const dane = newRowSchema.safeParse(row);
+  if (!id.success || !dane.success) return { ok: false, message: BLAD_ZAPISU };
+  const pola = await polaBloku(supabase, id.data);
+  if (!pola) return { ok: false, message: BLAD_ZAPISU };
+  const values = sprawdzoneWartosci(pola, dane.data.values);
+  if (!values) return { ok: false, message: WPIS_ZMIENIONY };
+  const { error } = await supabase.rpc("insert_page_rows", { p_block_id: id.data, p_rows: [{ id: dane.data.id, parent_id: dane.data.parentId, values }] as Json });
+  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+}
+
+// Kopie wierszy razem z treścią; wartości bierze z bazy, a nową nazwę (title) z przeglądarki
+export async function copyRows(
+  blockId: string,
+  copies: { from: string; id: string; parentId: string | null; position: number; title?: string }[],
+): Promise<{ ok: true } | Blad> {
+  const { supabase } = await zalogowany();
+  const id = idSchema.safeParse(blockId);
+  const dane = rowCopiesSchema.safeParse(copies);
+  if (!id.success || !dane.success) return { ok: false, message: BLAD_ZAPISU };
+  const tytul = (await polaBloku(supabase, id.data))?.find((p) => p.isTitle);
+  if (!tytul) return { ok: false, message: BLAD_ZAPISU };
+
+  // Po 200, bo lista id idzie w adresie zapytania
+  const zrodla = new Map<string, { values: Json; body: Json }>();
+  for (let od = 0; od < dane.data.length; od += 200) {
+    const { data, error } = await supabase
+      .from("page_rows")
+      .select("id, values, body")
+      .eq("block_id", id.data)
+      .is("deleted_at", null)
+      .in("id", dane.data.slice(od, od + 200).map((k) => k.from));
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+    for (const w of data ?? []) zrodla.set(w.id, w);
+  }
+  if (dane.data.some((k) => !zrodla.has(k.from))) return { ok: false, message: WIERSZA_NIE_MA };
+  const wiersze = dane.data.map((k) => {
+    const { values, body } = zrodla.get(k.from)!;
+    return { id: k.id, parent_id: k.parentId, position: k.position, body, values: { ...(values as Record<string, Json>), ...(k.title !== undefined && { [tytul.id]: k.title }) } };
+  });
+  const { error } = await supabase.rpc("insert_page_rows", { p_block_id: id.data, p_rows: wiersze as Json });
+  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+}
+
+// Do Kosza razem z podwierszami
+export async function deletePageRows(ids: string[]): Promise<{ ok: true } | Blad> {
+  const { supabase } = await zalogowany();
+  const lista = rowIdsSchema.safeParse(ids);
+  if (!lista.success) return { ok: false, message: lista.error.issues[0].message };
+  const { error } = await supabase.rpc("delete_page_rows", { p_ids: lista.data });
+  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+}
+
+// Z Kosza: wiersz nadrzędny wraca z podwierszami usuniętymi razem z nim (r. 16)
+export async function restorePageRows(ids: string[]): Promise<{ ok: true } | Blad> {
+  const { supabase } = await zalogowany();
+  const lista = rowIdsSchema.safeParse(ids);
+  if (!lista.success) return { ok: false, message: lista.error.issues[0].message };
+  const { error } = await supabase.rpc("restore_page_rows", { p_ids: lista.data });
+  return error ? bladPrzywrocenia(error) : { ok: true };
+}
+
+// „Cofnij” dodania, kopii i importu: wiersze i kolumny znikają na zawsze, a istniejące kolumny tracą opcje z importu
+export async function purgePageRows(blockId: string, rowIds: string[], fieldIds: string[] = [], options: Record<string, string[]> = {}): Promise<{ ok: true } | Blad> {
+  const { supabase, user } = await zalogowany();
+  const dane = z
+    .object({ blockId: idSchema, rowIds: z.array(idSchema).max(5000), fieldIds: z.array(idSchema).max(100), options: z.record(idSchema, z.array(z.string().max(64)).max(100)) })
+    .safeParse({ blockId, rowIds, fieldIds, options });
+  if (!dane.success) return { ok: false, message: BLAD_ZAPISU };
+  const d = dane.data;
+  const { error } = await supabase.rpc("purge_page_rows", { p_block_id: d.blockId, p_ids: d.rowIds, p_field_ids: d.fieldIds });
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (Object.keys(d.options).length === 0) return { ok: true };
+  for (const p of (await polaBloku(supabase, d.blockId)) ?? []) {
+    if (!d.options[p.id]) continue;
+    const config = { ...p.config, options: p.config.options?.filter((o) => !d.options[p.id].includes(o.id)) };
+    const { error: bladOpcji } = await supabase.from("page_fields").update({ config: config as Json }).eq("id", p.id).eq("user_id", user.id);
+    if (bladOpcji) return { ok: false, message: BLAD_ZAPISU };
+  }
+  return { ok: true };
+}
+
+// Treść wiersza z wersją (r. 20); zapis ze starą wersją wraca z kodem conflict
+export async function saveRowBody(rowId: string, body: RowBlock[], version: number): Promise<{ ok: true; version: number } | Blad> {
+  const { supabase } = await zalogowany();
+  const id = idSchema.safeParse(rowId);
+  const tresc = rowBodySchema.safeParse(body);
+  if (!id.success || !Number.isInteger(version)) return { ok: false, message: BLAD_ZAPISU };
+  if (!tresc.success) return { ok: false, message: tresc.error.issues[0].message };
+  const { data, error } = await supabase.rpc("save_row_body", { p_row_id: id.data, p_body: tresc.data as Json, p_version: version });
+  if (error?.message === "body_conflict") return { ok: false, message: TRESC_ZMIENIONA, code: "conflict" };
+  if (error?.code === "P0002") return { ok: false, message: WIERSZA_NIE_MA };
+  if (error || typeof data !== "number") return { ok: false, message: BLAD_ZAPISU };
+  return { ok: true, version: data };
+}
+
+// Kolumna sprzed zmiany: wartości (także wierszy z Kosza) i ustawienia tabeli, null = ustawienia się nie zmieniły
+export type ColumnUndo = {
+  field: Pick<PageField, "id" | "name" | "type" | "config" | "position">;
+  values: Record<string, unknown>;
+  settings: Record<string, unknown> | null;
+};
+const bezTytulu = ({ id, name, type, config, position }: PageField) => ({ id, name, type, config, position });
+
+// Nowa kolumna; Status od razu ma pierwszą opcję we wszystkich wierszach (r. 14)
+export async function addColumn(blockId: string, fieldId: string, draft: ColumnDraft, position: number): Promise<{ ok: true } | Blad> {
+  const { supabase } = await zalogowany();
+  const ids = z.object({ blockId: idSchema, fieldId: idSchema, position: z.number().int().min(0).max(100_000) }).safeParse({ blockId, fieldId, position });
+  const d = columnDraftSchema.safeParse(draft);
+  if (!ids.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!d.success) return { ok: false, message: d.error.issues[0].message };
+  const pole = fieldFromDraft(d.data, fieldId, position);
+  const values: Record<string, CellValue> = {};
+  const pierwsza = pole.type === "status" ? pole.config.options?.[0]?.id : undefined;
+  if (pierwsza) {
+    const wiersze = await wartosciBloku(supabase, blockId);
+    if (!wiersze) return { ok: false, message: BLAD_ZAPISU };
+    for (const w of wiersze) values[w.id] = pierwsza;
+  }
+  const { error } = await supabase.rpc("restore_field", { p_block_id: blockId, p_field: bezTytulu(pole) as Json, p_values: values as Json, p_settings: null });
+  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+}
+
+async function stanKolumny(supabase: Klient, blockId: string, fieldId: string) {
+  if (!idSchema.safeParse(blockId).success || !idSchema.safeParse(fieldId).success) return { ok: false as const, message: BLAD_ZAPISU };
+  const [pola, wiersze, { data: blok }] = await Promise.all([
+    polaBloku(supabase, blockId),
+    wartosciBloku(supabase, blockId),
+    supabase.from("page_blocks").select("content").eq("id", blockId).maybeSingle(),
+  ]);
+  if (!pola || !wiersze || !blok) return { ok: false as const, message: BLAD_ZAPISU };
+  const pole = pola.find((p) => p.id === fieldId);
+  if (!pole) return { ok: false as const, message: "Tej kolumny już nie ma. Odśwież stronę." };
+  if (pole.type === "secret") return { ok: false as const, message: SEKRET_TYP };
+  const ustawienia = ((blok.content as Record<string, unknown> | null)?.settings ?? {}) as Record<string, unknown>;
+  return { ok: true as const, pole, pola, wiersze, ustawienia };
+}
+
+// Zmiana kolumny: nazwa, typ, ustawienia i wartości w jednym poleceniu bazy (r. 10)
+export async function saveColumn(blockId: string, fieldId: string, draft: ColumnDraft): Promise<{ ok: true; undo: ColumnUndo } | Blad> {
+  const { supabase } = await zalogowany();
+  const d = columnDraftSchema.safeParse(draft);
+  if (!d.success) return { ok: false, message: d.error.issues[0].message };
+  const stan = await stanKolumny(supabase, blockId, fieldId);
+  if (!stan.ok) return stan;
+
+  const plan = planColumnChange(stan.pole, d.data, stan.wiersze);
+  const przed = readSettings(stan.ustawienia, stan.pola);
+  const poZmianie = settingsAfterChange(przed, stan.pole, plan.field);
+  const { error } = await supabase.rpc("restore_field", {
+    p_block_id: blockId,
+    p_field: bezTytulu(plan.field) as Json,
+    p_values: plan.values as Json,
+    p_settings: poZmianie && ({ ...stan.ustawienia, ...przed, ...poZmianie } as unknown as Json),
+  });
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+  const zmienione = stan.wiersze.filter((w) => w.id in plan.values);
+  return {
+    ok: true,
+    undo: { field: bezTytulu(stan.pole), values: Object.fromEntries(zmienione.map((w) => [w.id, w.values[fieldId] ?? null])), settings: poZmianie && stan.ustawienia },
+  };
+}
+
+// Usunięcie kolumny; w undo są wartości wszystkich wierszy, także z Kosza
+export async function deleteColumn(blockId: string, fieldId: string): Promise<{ ok: true; undo: ColumnUndo } | Blad> {
+  const { supabase } = await zalogowany();
+  const stan = await stanKolumny(supabase, blockId, fieldId);
+  if (!stan.ok) return stan;
+  if (stan.pole.isTitle) return { ok: false, message: "Kolumny z nazwą wiersza nie da się usunąć." };
+  const { error } = await supabase.rpc("delete_field", { p_field_id: fieldId });
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+  const pelne = stan.wiersze.filter((w) => fieldId in w.values);
+  return { ok: true, undo: { field: bezTytulu(stan.pole), values: Object.fromEntries(pelne.map((w) => [w.id, w.values[fieldId]])), settings: stan.ustawienia } };
+}
+
+// „Cofnij” zmiany albo usunięcia kolumny.
+// shortcut: wartości kolumny wracają przez przeglądarkę, więc kolumna z ponad 4 MB tekstu się nie cofnie (limit akcji); wtedy trzymać je w bazie
+export async function restoreColumn(blockId: string, undo: ColumnUndo): Promise<{ ok: true } | Blad> {
+  const { supabase } = await zalogowany();
+  const id = idSchema.safeParse(blockId);
+  const dane = columnUndoSchema.safeParse(undo);
+  if (!id.success || !dane.success) return { ok: false, message: BLAD_ZAPISU };
+  const { field, values, settings } = dane.data;
+  const { error } = await supabase.rpc("restore_field", { p_block_id: id.data, p_field: field as Json, p_values: values, p_settings: settings as Json | null });
+  return error ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+}
+
+// Import CSV z gotowego planu (importPlan): nowe kolumny, nowe opcje, wiersze. Przy błędzie sprząta po sobie.
+export async function importRows(
+  blockId: string,
+  input: {
+    fields: Omit<PageField, "isTitle">[];
+    options: Record<string, FieldOption[]>;
+    columns: string[];
+    rows: { id: string; parentId: string | null; position: number; cells: unknown[] }[];
+  },
+): Promise<{ ok: true } | Blad> {
+  const { supabase, user } = await zalogowany();
+  const id = idSchema.safeParse(blockId);
+  const dane = importSchema.safeParse(input);
+  if (!id.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!dane.success) return { ok: false, message: dane.error.issues[0].message };
+  const { fields, options, columns, rows } = dane.data;
+
+  const obecne = await polaBloku(supabase, id.data);
+  if (!obecne) return { ok: false, message: BLAD_ZAPISU };
+  const pola: PageField[] = [
+    ...obecne.map((p) => (options[p.id] ? { ...p, config: { ...p.config, options: [...(p.config.options ?? []), ...options[p.id]].slice(0, 100) } } : p)),
+    ...fields.map((f) => ({ ...f, isTitle: false })),
+  ];
+  const kolumny = columns.flatMap((c) => pola.find((p) => p.id === c && p.type !== "secret") ?? []);
+  if (kolumny.length !== columns.length) return { ok: false, message: WPIS_ZMIENIONY };
+  const tytul = obecne.find((p) => p.isTitle);
+  const wiersze = rows.map((r) => {
+    const values: Record<string, CellValue> = {};
+    kolumny.forEach((p, i) => {
+      const v = normalizeValue(p, r.cells[i]);
+      if (v !== null) values[p.id] = v;
+    });
+    if (tytul) values[tytul.id] ??= tytul.config.empty_label ?? BEZ_TYTULU;
+    return { id: r.id, parent_id: r.parentId, position: r.position, values };
+  });
+
+  const doZmiany = obecne.filter((p) => options[p.id]);
+  const wycofaj = async (): Promise<Blad> => {
+    if (fields.length) await supabase.rpc("purge_page_rows", { p_block_id: id.data, p_ids: [], p_field_ids: fields.map((f) => f.id) });
+    for (const p of doZmiany) await supabase.from("page_fields").update({ config: p.config as Json }).eq("id", p.id).eq("user_id", user.id);
+    return { ok: false, message: BLAD_ZAPISU };
+  };
+  if (fields.length) {
+    const { error } = await supabase
+      .from("page_fields")
+      .insert(fields.map((f) => ({ id: f.id, block_id: id.data, user_id: user.id, name: f.name, type: f.type, config: f.config as Json, position: f.position, is_title: false })));
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+  }
+  for (const p of doZmiany) {
+    const config = pola.find((x) => x.id === p.id)!.config;
+    const { error } = await supabase.from("page_fields").update({ config: config as Json }).eq("id", p.id).eq("user_id", user.id);
+    if (error) return wycofaj();
+  }
+  const { error } = await supabase.rpc("insert_page_rows", { p_block_id: id.data, p_rows: wiersze as Json });
+  return error ? wycofaj() : { ok: true };
+}
+
 // ---------- Kosz ----------
 
 export type TrashData = {
@@ -1321,7 +1746,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
     supabase
       .from("page_rows")
       .select(
-        "id, values, deleted_at, page_blocks!inner(deleted_at, pages!inner(title, deleted_at), page_fields(id, is_title, config))",
+        "id, parent_id, values, deleted_at, page_blocks!inner(deleted_at, pages!inner(title, deleted_at), page_fields(id, is_title, config))",
       )
       .eq("user_id", user.id)
       .not("deleted_at", "is", null)
@@ -1402,6 +1827,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
   for (const w of [przepisyRes, produktyRes]) if (w.error) console.error("Kosz: nie udało się wczytać Odżywiania", w.error);
   for (const w of [wyjazdyRes, punktyRes, rezerwacjeRes]) if (w.error) console.error("Kosz: nie udało się wczytać Podróży", w.error);
 
+  const czasUsuniecia = new Map((wierszeRes.data ?? []).map((w) => [w.id, w.deleted_at]));
   return {
     ok: true,
     pages: (stronyRes.data ?? []).filter((s) => !MOVED_PAGES[s.template_key ?? ""]).map((s) => ({
@@ -1409,7 +1835,8 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       title: s.title,
       deletedAt: s.deleted_at ?? "",
     })),
-    rows: (wierszeRes.data ?? []).map((w) => {
+    // Podwiersz usunięty razem z nadrzędnym (ten sam czas) jest częścią jego wpisu
+    rows: (wierszeRes.data ?? []).filter((w) => !w.parent_id || czasUsuniecia.get(w.parent_id) !== w.deleted_at).map((w) => {
       const tytulowe = w.page_blocks.page_fields.find((f) => f.is_title);
       const wartosc = tytulowe
         ? (w.values as Record<string, unknown>)?.[tytulowe.id]

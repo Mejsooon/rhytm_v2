@@ -37,7 +37,7 @@ import {
 import type { LoadedBlock } from "../load-page";
 import { BLAD_ZAPISU, ZAPIS_W_TOKU } from "../messages";
 import { rowsLabel } from "../rows-label";
-import type { FilterCond, PageRow, TableSettings, TableView } from "../table-model";
+import type { FilterCond, TableRow, TableSettings, TableView } from "../table-model";
 import { effectiveView, type EffectiveView } from "../table-views";
 import { templateDefaults, type TemplateKey } from "../templates";
 
@@ -92,7 +92,7 @@ export function useTableStore(
   };
 
   const [fields, setFields] = useState<PageField[]>(block.fields);
-  const [rows, setRows] = useState<PageRow[]>(block.rows);
+  const [rows, setRows] = useState<TableRow[]>(block.rows);
   const [settings, setSettings] = useState<TableSettings>(zSerwera);
   const router = useRouter();
   const [zrodloPol, setZrodloPol] = useState(block.fields);
@@ -194,7 +194,7 @@ export function useTableStore(
   }
 
   // Tryb edycji istniejącego wiersza (tylko jeden naraz; wiersz bez prawdziwego id czeka)
-  async function startEdit(row: PageRow) {
+  async function startEdit(row: TableRow) {
     // Wiersz jeszcze się zapisuje: klik nie ginie — edycja otworzy się, gdy serwer zwróci prawdziwe id
     if (row.id.startsWith(PREFIKS_TYMCZASOWY)) {
       edycjaPoZapisie.current = row.id;
@@ -322,7 +322,7 @@ export function useTableStore(
   // Zapis jednej komórki (edycja w tabeli): wartość przez normalizeValue, pusty tytuł → empty_label.
   // Od razu lokalnie; błąd cofa tylko tę komórkę (o ile nikt jej w międzyczasie nie zmienił).
   // Wiersz z tymczasowym id → false bez zapisu; wartość bez zmian → true bez zapisu.
-  async function updateCell(row: PageRow, field: PageField, value: unknown): Promise<boolean> {
+  async function updateCell(row: TableRow, field: PageField, value: unknown): Promise<boolean> {
     if (row.id.startsWith(PREFIKS_TYMCZASOWY)) return false;
     // Kolumna jeszcze się dodaje: serwer pominąłby nieznane id bez błędu, więc zapis czeka na prawdziwe
     if (field.id.startsWith(PREFIKS_TYMCZASOWY)) {
@@ -380,7 +380,7 @@ export function useTableStore(
   // „+ Nowy” w tabeli: wiersz od razu na serwerze (z opcjami domyślnymi pól),
   // bez tymczasowego id. Zwraca nowy wiersz albo null (toast pokazany).
   // `initial`: wartości startowe ponad domyślnymi (np. „Dodaj” w kolumnie tablicy: opcja tej kolumny)
-  async function addRowInline(initial: Record<string, unknown> = {}): Promise<PageRow | null> {
+  async function addRowInline(initial: Record<string, unknown> = {}): Promise<TableRow | null> {
     const values: Record<string, unknown> = {};
     for (const f of fields) {
       if (f.id.startsWith(PREFIKS_TYMCZASOWY)) continue;
@@ -410,7 +410,7 @@ export function useTableStore(
   // „Usuń”: wiersz od razu znika, toast „Usunięto” z „Cofnij” (restoreRow).
   // `cicho`: bez toastu „Usunięto” (pusta nowa karta tablicy odrzucona przez Esc); błąd i tak pokazuje toast.
   // Zwraca false przy błędzie (wiersz wraca)
-  async function removeRow(row: PageRow, cicho = false): Promise<boolean> {
+  async function removeRow(row: TableRow, cicho = false): Promise<boolean> {
     if (row.id.startsWith(PREFIKS_TYMCZASOWY)) return false;
     setEditing((e) => (e?.rowId === row.id ? null : e));
     setRows((l) => l.filter((r) => r.id !== row.id));
@@ -502,7 +502,7 @@ export function useTableStore(
       toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
       return false;
     }
-    const kopie: PageRow[] = wynik.rows.map((w) => ({ id: w.id, values: w.values, position: w.position, deletedAt: null }));
+    const kopie: TableRow[] = wynik.rows.map((w) => ({ id: w.id, values: w.values, position: w.position, deletedAt: null }));
     const idsKopii = kopie.map((k) => k.id);
     // Odświeżenie danych mogło już dodać kopie — bez duplikatów
     setRows((l) => [...l.filter((r) => !idsKopii.includes(r.id)), ...kopie]);

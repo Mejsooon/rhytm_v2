@@ -1,7 +1,7 @@
 // Eksport i import CSV tabel stron: czyste funkcje bez dostępu do bazy.
 import { normalizeValue, PALETA } from "./fields";
 import type { FieldOption, FieldType, PageField, RecurringValue } from "./fields";
-import type { PageRow } from "./table-model";
+import type { TableRow } from "./table-model";
 
 // Limit rozmiaru pliku importu (sprawdza interfejs przed wczytaniem)
 export const CSV_MAX_BYTES = 1_048_576;
@@ -18,7 +18,7 @@ export type CsvMapping = {
 }[];
 
 // RFC 4180: separator „,”, CRLF, BOM UTF-8 na początku (Excel rozpoznaje wtedy UTF-8)
-export function toCsv(fields: PageField[], rows: PageRow[]): string {
+export function toCsv(fields: PageField[], rows: TableRow[]): string {
   const kolumny = fields.filter((f) => f.type !== "secret");
   // Komórki zaczynające się od = + - @ (tab, CR) Excel czyta jak formułę: prefiks ' (import zdejmuje go z powrotem)
   const bezFormul = (t: string) => (/^'*[=+\-@\t\r]/.test(t) ? `'${t}` : t);
@@ -205,9 +205,9 @@ export function csvToValues(
   return { rows: wynik, newOptions: noweOpcje };
 }
 
-// „43,50”, „43.50”, „1 234,50”, „1.234,50”, „12 zł”, „7%”; inne → null
-function liczbaZTekstu(tekst: string): number | null {
-  let t = tekst.replace(/[\s  ]/g, "").replace(/(zł|pln|%)$/i, "");
+// „43,50”, „43.50”, „1 234,50”, „1.234,50”, „12 zł”, „7%”, „5 €”; inne → null
+export function liczbaZTekstu(tekst: string): number | null {
+  let t = tekst.replace(/[\s  ]/g, "").replace(/(zł|pln|€|eur|\$|usd|%)$/i, "");
   if (t === "" || !/^[-+]?[\d.,]+$/.test(t)) return null;
   const ostatniPrzecinek = t.lastIndexOf(",");
   const ostatniaKropka = t.lastIndexOf(".");
@@ -223,7 +223,7 @@ function liczbaZTekstu(tekst: string): number | null {
 }
 
 // „21.11.2026”, „2026-11-21”, „21/11/2026” → „2026-11-21”; inne → null (kalendarz sprawdza normalizeValue)
-function dataZTekstu(tekst: string): string | null {
+export function dataZTekstu(tekst: string): string | null {
   const dmr = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(tekst);
   if (dmr) return `${dmr[3]}-${dmr[2].padStart(2, "0")}-${dmr[1].padStart(2, "0")}`;
   return /^\d{4}-\d{2}-\d{2}$/.test(tekst) ? tekst : null;

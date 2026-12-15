@@ -784,7 +784,7 @@ describe("PageTable", () => {
       // Wyjście fokusu: wiersz znika zgodnie z filtrem
       expect(tytuly()).toEqual(["Atomic Habits", "Hacking: The Art of Exploitation"]);
       // nowyId wyczyszczony: gdy wiersz wróci do widoku (bez filtra), komórka nie kradnie fokusu
-      const nowy = { id: "srv-1", values: { [status.id]: status.config.default_option }, position: 99, deletedAt: null };
+      const nowy = { id: "srv-1", values: { [status.id]: status.config.default_option }, position: 99, deletedAt: null, parentId: null, body: [], bodyVersion: 0 };
       rerender(
         <PageTable
           block={{ ...b, rows: [...b.rows, nowy], content: { ...b.content, settings: { ...ustawienia, filters: [] } } }}

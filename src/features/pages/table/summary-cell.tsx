@@ -1,4 +1,4 @@
-import { summarize, type ColumnSummary, type PageRow, type SummaryKind } from "../table-model";
+import { summarize, type ColumnSummary, type TableRow, type SummaryKind } from "../table-model";
 import type { PageField } from "../fields";
 
 // Nazwy rodzajów podsumowania w menu kolumny (z makiety: „Brak”, „Liczba wierszy”, „Wypełnione”,
@@ -33,7 +33,7 @@ export function SummaryCell({
 }: {
   field: PageField;
   fields: PageField[];
-  rows: PageRow[];
+  rows: TableRow[];
   summary: ColumnSummary | undefined;
   today: string;
 }) {

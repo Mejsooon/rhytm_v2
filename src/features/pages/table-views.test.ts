@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PageField } from "./fields";
 import { effectiveView, groupRows, searchRows, viewCount } from "./table-views";
 import { visibleRows } from "./table-model";
-import type { PageRow, TableSettings, TableView } from "./table-model";
+import type { TableRow, TableSettings, TableView } from "./table-model";
 
 const pola: PageField[] = [
   { id: "n", name: "Nazwa", type: "text", config: {}, position: 0, isTitle: true },
@@ -23,7 +23,7 @@ const pola: PageField[] = [
   { id: "h", name: "Hasło", type: "secret", config: {}, position: 2, isTitle: false },
 ];
 
-function w(i: number, values: Record<string, unknown>, deletedAt: string | null = null): PageRow {
+function w(i: number, values: Record<string, unknown>, deletedAt: string | null = null): TableRow {
   return { id: `r${i}`, values, position: i, deletedAt };
 }
 

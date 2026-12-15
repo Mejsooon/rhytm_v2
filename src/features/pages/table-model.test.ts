@@ -9,7 +9,7 @@ import {
   summaryOptions,
   visibleRows,
 } from "./table-model";
-import type { PageRow, TableSettings } from "./table-model";
+import type { TableRow, TableSettings } from "./table-model";
 import { buildTemplateBlocks } from "./templates";
 
 const TODAY = "2026-11-15";
@@ -52,7 +52,7 @@ function szablon(key: "books" | "projects" | "websites" | "subscriptions") {
   return { fields, settings, pole, opcja };
 }
 
-function wiersz(i: number, values: Record<string, unknown>, deletedAt: string | null = null): PageRow {
+function wiersz(i: number, values: Record<string, unknown>, deletedAt: string | null = null): TableRow {
   return { id: `r${i}`, values, position: i, deletedAt };
 }
 
@@ -310,7 +310,7 @@ describe("summarize", () => {
 });
 
 describe("stopki z szablonów (teksty z makiet)", () => {
-  const stopka = (t: ReturnType<typeof szablon>, name: string, rows: PageRow[]) => {
+  const stopka = (t: ReturnType<typeof szablon>, name: string, rows: TableRow[]) => {
     const pole = t.pole(name);
     return summarize(pole, rows, t.settings.column_summaries[pole.id], TODAY, []);
   };
@@ -375,7 +375,7 @@ describe("pole Sekret w tabeli", () => {
   const tytul: PageField = { id: "t", name: "Serwis", type: "text", config: {}, position: 0, isTitle: true };
   const fields = [tytul, sekret];
   const wartosc = { v: 1, g: 1, iv: "A".repeat(16), ct: "B".repeat(24) };
-  const rows: PageRow[] = [
+  const rows: TableRow[] = [
     { id: "r1", values: { t: "b", s: wartosc }, position: 0, deletedAt: null },
     { id: "r2", values: { t: "a", s: null }, position: 1, deletedAt: null },
     { id: "r3", values: { t: "c", s: "tekst jawny" }, position: 2, deletedAt: null },

@@ -144,7 +144,7 @@ describe("Tablica (kanban)", () => {
         ...b.fields,
         { id: "f-kat", name: "Kategoria", type: "select", config: { options: [{ id: "o1", label: "Dom", color: "" }, { id: "o2", label: "Praca", color: "" }] }, position: 1, isTitle: false },
       ],
-      rows: [{ id: "r1", values: { [b.fields[0].id]: "Zakupy", "f-kat": "o1" }, position: 0, deletedAt: null }],
+      rows: [{ id: "r1", values: { [b.fields[0].id]: "Zakupy", "f-kat": "o1" }, position: 0, deletedAt: null, parentId: null, body: [], bodyVersion: 0 }],
     };
     render(<PageTable block={zPolem} today={TODAY} />);
     expect(kolumny()).toEqual(["Dom", "Praca"]);

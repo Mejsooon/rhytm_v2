@@ -72,7 +72,7 @@ describe("loadPages", () => {
     log.mockRestore();
   });
 
-  it("claim_pending_pages → ['Websites'] tworzy jedną stronę z szablonu websites; o „Projects” nie pyta", async () => {
+  it("claim_pending_pages → ['Websites'] tworzy jedną stronę z szablonu sites; o „Projects” nie pyta", async () => {
     rpc.mockImplementation(async (nazwa: string) =>
       nazwa === "claim_pending_pages"
         ? { data: ["Websites"], error: null }
@@ -85,8 +85,8 @@ describe("loadPages", () => {
     const utworzenia = rpc.mock.calls.filter((c) => c[0] === "create_page");
     expect(utworzenia).toHaveLength(1);
     expect(utworzenia[0][1]).toMatchObject({
-      p_title: "Strony WWW",
-      p_template_key: "websites",
+      p_title: "Strony internetowe",
+      p_template_key: "sites",
     });
   });
 
@@ -207,6 +207,12 @@ describe("loadPages", () => {
     blad.mockRestore();
   });
 
+  it("licznik w pasku liczy tylko wiersze główne", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    await loadPages();
+    expect(tables.pages.is).toHaveBeenCalledWith("page_blocks.page_rows.parent_id", null);
+  });
+
   it("bez sesji zwraca pustą listę bez zapytań", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     expect(await loadPages()).toEqual([]);
@@ -228,7 +234,7 @@ describe("loadPage", () => {
   it("składa blok z polami i wierszami w camelCase", async () => {
     tables = {
       pages: fakeTable({
-        single: { id: STRONA, title: "T", icon: "▦", favorite: false, template_key: null, position: 0, created_at: "2026-11-19T10:00:00Z" },
+        single: { id: STRONA, title: "T", icon: "▦", favorite: false, template_key: null, position: 0, created_at: "2026-11-19T10:00:00Z", color: "#0e7490", description: "Opis" },
       }),
       profiles: fakeTable({ single: { timezone: "Europe/Warsaw", currency: "EUR" } }),
       page_blocks: fakeTable({ data: [{ id: "b1", type: "table", position: 0, content: { name: "" } }] }),
@@ -236,14 +242,19 @@ describe("loadPage", () => {
         data: [{ id: "f1", block_id: "b1", name: "Nazwa", type: "text", config: {}, position: 0, is_title: true }],
       }),
       page_rows: fakeTable({
-        data: [{ id: "r1", block_id: "b1", values: { f1: "x" }, position: 0, deleted_at: null }],
+        data: [
+          { id: "r1", block_id: "b1", values: { f1: "x" }, position: 0, deleted_at: null, parent_id: null, body: [], body_version: 2 },
+          { id: "r2", block_id: "b1", values: { f1: "y" }, position: 1, deleted_at: null, parent_id: "r1", body: [], body_version: 0 },
+        ],
       }),
     };
     const w = await loadPage(STRONA);
     expect(w?.currency).toBe("EUR");
-    expect(w?.page.rowCount).toBe(1);
+    // Licznik liczy tylko wiersze główne
+    expect(w?.page).toMatchObject({ rowCount: 1, color: "#0e7490", description: "Opis" });
     expect(w?.blocks[0].fields[0].isTitle).toBe(true);
-    expect(w?.blocks[0].rows[0]).toEqual({ id: "r1", values: { f1: "x" }, position: 0, deletedAt: null });
+    expect(w?.blocks[0].rows[0]).toEqual({ id: "r1", values: { f1: "x" }, position: 0, deletedAt: null, parentId: null, body: [], bodyVersion: 2 });
+    expect(w?.blocks[0].rows[1].parentId).toBe("r1");
     expect(tables.page_rows.is).toHaveBeenCalledWith("deleted_at", null);
   });
 });

@@ -6,7 +6,7 @@ import { Funnel } from "lucide-react";
 import { ActionPopover, Checkbox, MENU_ITEM, MENU_LABEL, MENU_SEPARATOR } from "@/components/controls";
 import type { PageField } from "../fields";
 import { cn } from "@/lib/utils";
-import type { FilterCond, PageRow } from "../table-model";
+import type { FilterCond, TableRow } from "../table-model";
 import { OptionBadge } from "./option-badge";
 import { PLAKIETKA } from "./table-toolbar";
 
@@ -26,7 +26,7 @@ export function FilterPopover({
   fields: PageField[];
   filters: FilterCond[];
   // Wszystkie wiersze (bez usuniętych): liczby przy opcjach w menu weba
-  rows: PageRow[];
+  rows: TableRow[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onChange: (filters: FilterCond[]) => void;

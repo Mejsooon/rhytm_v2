@@ -44,7 +44,7 @@ export function stronaTestowa(
       const opcja = pole.config.options?.find((o) => o.label === v);
       values[pole.id] = opcja ? opcja.id : v;
     }
-    return { id: `row-${i + 1}`, values, position: i, deletedAt: null };
+    return { id: `row-${i + 1}`, values, position: i, deletedAt: null, parentId: null, body: [], bodyVersion: 0 };
   });
   return {
     page: {
@@ -58,6 +58,8 @@ export function stronaTestowa(
       rowCount: rows.length,
       createdAt: "2026-11-01T10:00:00Z",
       isSystem: false,
+      color: "#71717a",
+      description: "",
     },
     blocks: [{ id: "blok-1", type: "table", position: 0, content: b.content, fields, rows }],
     today: DZIS,

@@ -1,7 +1,9 @@
 // Walidacja danych stron (lustro reguł z migracji 20261120120000_pages.sql).
 import { z } from "zod";
 import { idSchema } from "@/features/calendar/schemas";
+import { FIELD_ROLES, NUMBER_FORMATS, OPTION_ROLES } from "./fields";
 import { IMPORT_ZA_DUZO, ZA_DUZO_WIERSZY } from "./messages";
+import { PAGE_TEMPLATE_KEYS } from "./templates";
 
 export { idSchema };
 
@@ -43,11 +45,17 @@ export const fieldConfigSchema = z.object({
         id: z.string().min(1).max(64),
         label: z.string().max(60),
         color: z.string().max(16),
+        role: z.enum(OPTION_ROLES).optional(),
       }),
     )
     .max(100)
     .optional(),
-  number_format: z.enum(["plain", "pln", "percent"]).optional(),
+  number_format: z.enum(NUMBER_FORMATS).optional(),
+  show: z.enum(["num", "bar", "ring"]).optional(),
+  color: z.number().int().min(0).max(4).optional(),
+  max: z.number().positive().optional(),
+  sum: z.enum(["none", "sum", "avg"]).optional(),
+  role: z.enum(FIELD_ROLES).optional(),
   show_in_calendar: z.boolean().optional(),
   empty_label: z.string().max(60).optional(),
   // Id opcji wstawianej do nowego wiersza (Select / Status)
@@ -77,6 +85,8 @@ const filterCond = z.object({
     "gte",
     "lte",
     "contains",
+    "not_contains",
+    "equals",
     "before",
     "after",
     "empty",
@@ -136,11 +146,12 @@ export const tableSettingsPatchSchema = z.object({
   hidden_field_ids: z.array(z.string().max(64)).max(200).optional(),
   column_summaries: z.record(z.string(), columnSummary).optional(),
   pinned_cards: z.array(pinnedCard).max(20).optional(),
-  column_widths: z.record(z.string(), z.number().int().min(80).max(4000)).optional(),
+  column_widths: z.record(z.string(), z.number().int().min(72).max(4000)).optional(),
   views: z.array(tableView).max(20).optional(),
   active_view_id: z.string().min(1).max(64).nullable().optional(),
   group_by: z.string().min(1).max(64).nullable().optional(),
-  layout: z.enum(["table", "board"]).optional(),
+  layout: z.enum(["table", "board", "cards"]).optional(),
+  all_view: z.object({ sort: z.array(sortKey).max(10), hidden_field_ids: z.array(z.string().max(64)).max(200) }).nullable().optional(),
   // Roczny cel modułu (Książki: „Przeczytane w roku / cel”)
   year_goal: z.number().int().min(1).max(1000).optional(),
   // Zwinięte grupy: do 50 kluczy (widoki i „all”), do 200 wpisów w kluczu
@@ -173,3 +184,98 @@ export const importOptionsSchema = z.record(
     )
     .max(100),
 );
+
+// ---------- Strony użytkownika ----------
+
+export const pageColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Kolor ma nieprawidłowy format.");
+export const pagePatchSchema = z.object({
+  title: pageTitleSchema.trim().optional(),
+  description: z.string().trim().max(300, "Opis może mieć maksymalnie 300 znaków.").optional(),
+  color: pageColorSchema.optional(),
+  icon: pageIconSchema.optional(),
+});
+
+const PAGE_FIELD_TYPES = ["text", "url", "select", "status", "number", "date", "checkbox", "rating"] as const;
+
+// ColumnDraft z page-model: kolumna z okienka „Nowa kolumna” i „Edycja kolumny”
+export const columnDraftSchema = z.object({
+  name: fieldNameSchema,
+  type: z.enum(PAGE_FIELD_TYPES),
+  options: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(64),
+        label: z.string().trim().min(1, "Wpisz nazwę każdej opcji.").max(60, "Nazwa opcji może mieć maksymalnie 60 znaków."),
+        color: z.string().max(16),
+        role: z.enum(OPTION_ROLES).optional(),
+        match: z.string().max(60).optional(),
+      }),
+    )
+    .max(100, "Kolumna może mieć najwyżej 100 opcji."),
+  format: z.enum(NUMBER_FORMATS),
+  show: z.enum(["num", "bar", "ring"]),
+  color: z.number().int().min(0).max(4),
+  max: z.string().max(40),
+  sum: z.enum(["none", "sum", "avg"]),
+  calendar: z.boolean(),
+});
+
+const pozycja = z.number().int().min(0).max(10_000_000);
+const kolumna = { id: idSchema, name: fieldNameSchema, type: z.enum(PAGE_FIELD_TYPES), config: fieldConfigSchema, position: pozycja };
+
+// Stan kolumny sprzed zmiany: oddała go akcja serwera, a wraca przy „Cofnij”
+export const columnUndoSchema = z.object({
+  field: z.object(kolumna),
+  values: z.record(idSchema, z.union([z.string(), z.number(), z.boolean(), z.null()])),
+  settings: z.record(z.string(), z.unknown()).nullable(),
+});
+
+export const imagePathSchema = z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/, "Nieprawidłowa ścieżka zdjęcia.");
+// Treść wiersza (r. 20). Baza liczy 300 KB w swoim, trochę dłuższym zapisie JSON, stąd zapas.
+export const rowBodySchema = z
+  .array(
+    z.object({
+      id: z.string().min(1).max(64),
+      t: z.enum(["text", "h", "todo", "img", "link"]),
+      v: z.string().max(5000, "Jeden blok może mieć najwyżej 5000 znaków."),
+      on: z.boolean().optional(),
+      path: imagePathSchema.optional(),
+      title: z.string().max(200).optional(),
+    }),
+  )
+  .max(200, "Wiersz może mieć najwyżej 200 bloków.")
+  .refine((b) => new TextEncoder().encode(JSON.stringify(b)).length <= 290_000, "Treść wiersza jest za długa.");
+
+export const newRowSchema = z.object({ id: idSchema, parentId: idSchema.nullable(), values: rowValuesSchema });
+export const rowCopiesSchema = z
+  .array(z.object({ from: idSchema, id: idSchema, parentId: idSchema.nullable(), position: pozycja, title: z.string().optional() }))
+  .min(1)
+  .max(5000);
+// Wartości w kolejności `columns`: klucz przy każdej komórce przekroczyłby limit akcji przy dużym pliku
+export const importSchema = z.object({
+  fields: z.array(z.object(kolumna)).max(100),
+  options: importOptionsSchema,
+  columns: z.array(idSchema).max(200),
+  rows: z
+    .array(z.object({ id: idSchema, parentId: idSchema.nullable(), position: pozycja, cells: z.array(z.unknown()).max(200) }))
+    .min(1)
+    .max(5000, IMPORT_ZA_DUZO),
+});
+
+export const linksSchema = z.array(z.string().trim().min(1).max(2000, "Adres jest za długi.")).max(100, "Naraz wkleisz najwyżej 100 linków.");
+const nowaStrona = { title: pageTitleSchema.trim(), color: pageColorSchema };
+// Dane okna „Nowa strona”; csv to wynik parseCsv, links to wynik splitLinks
+export const newPageSchema = z.discriminatedUnion("start", [
+  z.object({ start: z.literal("tpl"), ...nowaStrona, template: z.enum(PAGE_TEMPLATE_KEYS) }),
+  z.object({ start: z.literal("blank"), ...nowaStrona }),
+  z.object({
+    start: z.literal("csv"),
+    ...nowaStrona,
+    csv: z.object({
+      header: z.array(z.string()).min(1, "Plik jest pusty.").max(100, "Plik ma za dużo kolumn. Maksymalnie 100."),
+      rows: z.array(z.array(z.string())).max(5000, IMPORT_ZA_DUZO),
+    }),
+  }),
+  z.object({ start: z.literal("paste"), ...nowaStrona, links: linksSchema.min(1, "Wklej co najmniej jeden poprawny link.") }),
+]);
+export type NewPageInput = z.infer<typeof newPageSchema>;

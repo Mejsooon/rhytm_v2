@@ -2,7 +2,7 @@
 import { formatValue, isRecurringValue, normalizeValue } from "./fields";
 import type { PageField } from "./fields";
 import { visibleRows } from "./table-model";
-import type { PageRow, TableSettings, TableView } from "./table-model";
+import type { TableRow, TableSettings, TableView } from "./table-model";
 
 export type EffectiveView = Pick<TableView, "filters" | "sort" | "group_by" | "layout" | "hidden_field_ids">;
 
@@ -22,7 +22,7 @@ export function effectiveView(settings: TableSettings): EffectiveView {
     filters: settings.filters,
     sort: settings.sort,
     group_by: settings.group_by,
-    layout: settings.layout,
+    layout: settings.layout === "board" ? "board" : "table",
     hidden_field_ids: settings.hidden_field_ids,
   };
 }
@@ -33,7 +33,7 @@ export function bezOgonkow(t: string): string {
 }
 
 // Szukanie po wszystkich polach poza sekretami (szyfrogram nigdy nie trafia do porównań)
-export function searchRows(fields: PageField[], rows: PageRow[], q: string): PageRow[] {
+export function searchRows(fields: PageField[], rows: TableRow[], q: string): TableRow[] {
   const fraza = bezOgonkow(q.trim());
   if (fraza === "") return rows;
   const jawne = fields.filter((f) => f.type !== "secret");
@@ -54,7 +54,7 @@ export function searchRows(fields: PageField[], rows: PageRow[], q: string): Pag
   );
 }
 
-export type RowGroup = { key: string; label: string; color: string | null; rows: PageRow[] };
+export type RowGroup = { key: string; label: string; color: string | null; rows: TableRow[] };
 
 const MIESIACE = [
   "styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec",
@@ -87,7 +87,7 @@ const BEZ_WARTOSCI: Partial<Record<PageField["type"], string>> = {
 // Grupy po dowolnym polu poza Sekretem (S2Table); puste grupy pomijane, wiersze bez wartości (key "") na końcu.
 // Wybór i Status w kolejności opcji, Checkbox zaznaczone → niezaznaczone, Ocena i Data malejąco, reszta rosnąco.
 // groupBy null albo wskazujący nieistniejące pole (lub Sekret) daje jedną grupę key "*"
-export function groupRows(fields: PageField[], rows: PageRow[], groupBy: string | null): RowGroup[] {
+export function groupRows(fields: PageField[], rows: TableRow[], groupBy: string | null): RowGroup[] {
   const pole = groupBy === null ? undefined : fields.find((f) => f.id === groupBy);
   if (!pole || pole.type === "secret") {
     return [{ key: "*", label: "", color: null, rows }];
@@ -141,7 +141,7 @@ export function groupRows(fields: PageField[], rows: PageRow[], groupBy: string 
 }
 
 // Liczba wierszy widoku (filtry widoku, bez szukania) — licznik w zakładce
-export function viewCount(fields: PageField[], rows: PageRow[], view: EffectiveView, today: string): number {
+export function viewCount(fields: PageField[], rows: TableRow[], view: EffectiveView, today: string): number {
   const bezSortu: TableSettings = {
     sort: [],
     filters: view.filters,

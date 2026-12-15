@@ -14,7 +14,7 @@ import {
   type FieldType,
   type PageField,
 } from "@/features/pages/fields";
-import type { PageRow } from "@/features/pages/table-model";
+import type { TableRow } from "@/features/pages/table-model";
 import { buildTemplateBlocks } from "@/features/pages/templates";
 import { addDays } from "@/features/calendar/view-range";
 import type { Database, Json } from "@/types/database";
@@ -40,14 +40,14 @@ export type Subscription = {
   createdOn: IsoDate;
 };
 
-export type SubscriptionRow = PageRow & { createdAt: string; remind: boolean; accountId: string | null };
+export type SubscriptionRow = TableRow & { createdAt: string; remind: boolean; accountId: string | null };
 
 export type SubscriptionsData = {
   pageId: string;
   blockId: string;
   hidden: boolean;
   fields: PageField[];
-  rows: PageRow[];
+  rows: TableRow[];
   subs: Subscription[];
 };
 

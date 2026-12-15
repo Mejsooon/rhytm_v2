@@ -1,10 +1,10 @@
 // Szablony modułów (tabele) i dane wstawiane do RPC create_page.
 // Pola, opcje i kolory pochodzą z makiet Books / Projects / Websites.
-import { PALETA } from "./fields";
-import type { FieldConfig, FieldType, PageField } from "./fields";
+import { optionColor, PALETA } from "./fields";
+import type { FieldConfig, FieldType, OptionRole, PageField } from "./fields";
 import type { ColumnSummary, FilterCond, SortKey, StoredTableSettings, TableView } from "./table-model";
 
-export const TEMPLATE_KEYS = ["books", "projects", "websites", "subscriptions"] as const;
+export const TEMPLATE_KEYS = ["books", "projects", "websites", "subscriptions", "sites", "plugins", "films", "shop", "people", "ideas"] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
 // Dokładnie kształt jsonb, który przyjmuje create_page(p_title, p_icon, p_template_key, p_blocks)
@@ -13,11 +13,11 @@ export type CreatePageBlock = {
   type: "table";
   content: Record<string, unknown>;
   fields: { id: string; name: string; type: FieldType; config: FieldConfig; is_title: boolean }[];
-  rows: { values: Record<string, unknown> }[];
+  rows: { id?: string; parent_id?: string | null; values: Record<string, unknown> }[];
 };
 
 // Opcja szablonu ma stały klucz; prawdziwe id nadaje buildTemplateBlocks
-type TemplateOption = { key: string; label: string; color: string };
+type TemplateOption = { key: string; label: string; color: string; role?: OptionRole };
 
 export type TemplateField = {
   key: string;
@@ -39,8 +39,12 @@ export type TemplateView = {
 export type TemplateConfig = {
   name: string;
   icon: string;
-  // Opis pod tytułem strony (S2Table)
+  // Kolor kafla strony (tylko szablony Stron)
+  color?: string;
+  // Opis pod tytułem strony (S2Table); w szablonach Stron opis kafla w oknie „Nowa strona”
   desc: string;
+  // Szerokości kolumn z makiety (klucz pola → px)
+  widths?: Record<string, number>;
   // Tekst przycisku „Nowy …” i odmiana rzeczownika do licznika wierszy (1 / 2–4 / 5+)
   newLabel: string;
   noun: [string, string, string];
@@ -67,6 +71,27 @@ const NIEBIESKI = PALETA[0];
 const ZIELONY = PALETA[1];
 const POMARANCZ = PALETA[3];
 const SZARY = PALETA[7];
+
+// Szablony Stron z makiety CMPageNew. Widoki, stopki i grupy dotyczą tylko dawnych modułów.
+const STRONA = {
+  newLabel: "Nowy wiersz",
+  noun: ["wiersz", "wiersze", "wierszy"] as [string, string, string],
+  views: [],
+  group: null,
+  board: null,
+  collapsed: [],
+  sort: [],
+  footer: null,
+  groupSummary: null,
+  summaries: {},
+};
+const opcje = (type: "select" | "status", lista: [key: string, label: string, role?: OptionRole][]): TemplateOption[] =>
+  lista.map(([key, label, role], i) => ({ key, label, color: optionColor(type, i), ...(role && { role }) }));
+const nazwa = (name: string): TemplateField => ({ key: "name", name, type: "text", is_title: true, config: { empty_label: "Bez nazwy" } });
+
+// Kolejność kafli w oknie „Nowa strona”
+export const PAGE_TEMPLATE_KEYS = ["sites", "plugins", "films", "shop", "people", "ideas"] as const;
+export type PageTemplateKey = (typeof PAGE_TEMPLATE_KEYS)[number];
 
 export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
   books: {
@@ -295,6 +320,124 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
       renewal: { kind: "in_calendar" },
     },
   },
+  sites: {
+    ...STRONA,
+    name: "Strony internetowe",
+    icon: "lucide:globe",
+    color: "#0e7490",
+    desc: "Nazwa, adres, kategoria, ocena, koszt",
+    widths: { name: 156, note: 182, rate: 108 },
+    fields: [
+      nazwa("Nazwa"),
+      { key: "url", name: "Adres", type: "url" },
+      {
+        key: "cat",
+        name: "Kategoria",
+        type: "select",
+        config: { options: opcje("select", [["sec", "Bezpieczeństwo"], ["design", "Design"], ["tools", "Narzędzia"], ["learn", "Nauka"]]) },
+      },
+      { key: "rate", name: "Ocena", type: "rating" },
+      { key: "cost", name: "Koszt / mies.", type: "number", config: { number_format: "pln" } },
+      { key: "note", name: "Notatka", type: "text" },
+    ],
+  },
+  plugins: {
+    ...STRONA,
+    name: "Pluginy Claude Code",
+    icon: "lucide:package",
+    color: "#5b3b8c",
+    desc: "Nazwa, repozytorium, status, do czego, data",
+    widths: { name: 197, st: 160, cat: 161, add: 104, rate: 108 },
+    fields: [
+      nazwa("Nazwa"),
+      { key: "repo", name: "Repozytorium", type: "url" },
+      {
+        key: "st",
+        name: "Status",
+        type: "status",
+        config: { options: opcje("status", [["use", "Używam"], ["check", "Do sprawdzenia"], ["drop", "Porzucone"]]), default_option: "check" },
+      },
+      {
+        key: "cat",
+        name: "Do czego",
+        type: "select",
+        config: { options: opcje("select", [["flow", "Workflow"], ["front", "Frontend"], ["sec", "Bezpieczeństwo"], ["data", "Dane"], ["design", "Design"]]) },
+      },
+      { key: "add", name: "Dodano", type: "date", config: { role: "added" } },
+      { key: "rate", name: "Ocena", type: "rating" },
+    ],
+  },
+  films: {
+    ...STRONA,
+    name: "Filmy i seriale",
+    icon: "lucide:clapperboard",
+    color: "#9a3412",
+    desc: "Tytuł, typ, status, sezon, odcinek, platforma",
+    widths: { name: 146, typ: 90, sez: 83, odc: 104, plat: 120, rate: 104, add: 100 },
+    fields: [
+      nazwa("Tytuł"),
+      { key: "typ", name: "Typ", type: "select", config: { role: "kind", options: opcje("select", [["film", "Film"], ["series", "Serial", "series"]]) } },
+      {
+        key: "st",
+        name: "Status",
+        type: "status",
+        config: {
+          role: "status",
+          options: opcje("status", [["watch", "Oglądam", "watching"], ["want", "Do obejrzenia"], ["done", "Obejrzane"], ["drop", "Porzucone"]]),
+          default_option: "want",
+        },
+      },
+      { key: "sez", name: "Sezon", type: "number", config: { role: "season" } },
+      { key: "odc", name: "Odcinek", type: "number", config: { role: "episode" } },
+      {
+        key: "plat",
+        name: "Platforma",
+        type: "select",
+        config: { options: opcje("select", [["netflix", "Netflix"], ["hbo", "HBO Max"], ["apple", "Apple TV+"], ["disney", "Disney+"], ["kino", "Kino"]]) },
+      },
+      { key: "rate", name: "Ocena", type: "rating" },
+      { key: "add", name: "Dodano", type: "date", config: { role: "added" } },
+    ],
+  },
+  shop: {
+    ...STRONA,
+    name: "Lista zakupów",
+    icon: "lucide:shopping-cart",
+    color: "#2f5239",
+    desc: "Rzecz, sklep, kwota, kupione",
+    fields: [
+      nazwa("Rzecz"),
+      { key: "shop", name: "Sklep", type: "select", config: { options: opcje("select", [["bie", "Biedronka"], ["lidl", "Lidl"], ["online", "Online"]]) } },
+      { key: "price", name: "Kwota", type: "number", config: { number_format: "pln" } },
+      { key: "done", name: "Kupione", type: "checkbox" },
+    ],
+  },
+  people: {
+    ...STRONA,
+    name: "Kontakty",
+    icon: "lucide:users",
+    color: "#9a3412",
+    desc: "Osoba, link, firma, ostatni kontakt",
+    fields: [
+      nazwa("Osoba"),
+      { key: "in", name: "LinkedIn", type: "url" },
+      { key: "co", name: "Firma", type: "text" },
+      { key: "last", name: "Ostatni kontakt", type: "date" },
+    ],
+  },
+  ideas: {
+    ...STRONA,
+    name: "Pomysły",
+    icon: "lucide:lightbulb",
+    color: "#8a6a08",
+    desc: "Pomysł, status, ocena, notatka",
+    fields: [
+      nazwa("Pomysł"),
+      { key: "st", name: "Status", type: "status", config: { options: opcje("status", [["new", "Nowy"], ["check", "Sprawdzam"], ["no", "Odpada"]]), default_option: "new" } },
+      { key: "rate", name: "Potencjał", type: "rating" },
+      { key: "note", name: "Notatka", type: "text" },
+    ],
+  },
 };
 
 // Stare angielskie tytuły stron z szablonów (przed polonizacją); migracja zmienia tylko strony z takim tytułem
@@ -423,7 +566,7 @@ export function templateViews(key: TemplateKey, fields: PageField[], year?: numb
 // Nazwy z profiles.pending_pages (onboarding) -> szablon. Zaległe „Books” i „Projects” zostają w kolejce i niczego nie zakładają: mają własne moduły.
 export const PENDING_TO_TEMPLATE: Record<string, TemplateKey> = {
   Subscriptions: "subscriptions",
-  Websites: "websites",
+  Websites: "sites",
 };
 
 // Blok tabeli z szablonu: pola z nowymi id, a ustawienia (sort, karty, podsumowania) wskazują te id
@@ -443,7 +586,7 @@ export function buildTemplateBlocks(key: TemplateKey, newId: () => string): Crea
       config.options = options.map((o) => {
         const id = newId();
         idOpcji[`${f.key}.${o.key}`] = id;
-        return { id, label: o.label, color: o.color };
+        return { id, label: o.label, color: o.color, ...(o.role && { role: o.role }) };
       });
     }
     if (default_option !== undefined) config.default_option = idOpcji[`${f.key}.${default_option}`];
@@ -469,7 +612,7 @@ export function buildTemplateBlocks(key: TemplateKey, newId: () => string): Crea
     hidden_field_ids: [],
     column_summaries,
     pinned_cards: [],
-    column_widths: {},
+    column_widths: Object.fromEntries(Object.entries(tpl.widths ?? {}).map(([k, px]) => [idPola[k], px])),
   };
 
   // Sama tabela: opis szablonu stoi pod tytułem strony (S2Table), nie w bloku tekstu

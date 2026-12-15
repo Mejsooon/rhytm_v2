@@ -15,7 +15,7 @@ import {
   rowCycle,
   type PageField,
 } from "../fields";
-import type { PageRow } from "../table-model";
+import type { TableRow } from "../table-model";
 import { groupRows } from "../table-views";
 import { OptionBadge } from "./option-badge";
 import { PRZYCISK_PASKA } from "./table-toolbar";
@@ -47,7 +47,7 @@ export function BoardView({
   fields: PageField[];
   visibleFields: PageField[];
   // Wiersze bieżącego widoku w jego kolejności
-  rows: PageRow[];
+  rows: TableRow[];
   // Pole kolumn (Wybór albo Status); null = komunikat z przyciskiem dodania pola
   boardField: PageField | null;
   today: IsoDate;
@@ -58,14 +58,14 @@ export function BoardView({
   // Okno „Nowe pole” (pusty stan bez pola Wyboru i Statusu); brak = bez przycisku
   addField?: React.ReactNode;
   // Nowa wartość pola tablicy: id opcji albo null („Bez wartości”)
-  onMove: (row: PageRow, value: string | null) => void;
+  onMove: (row: TableRow, value: string | null) => void;
   onAdd: (value: string | null) => void;
-  onOpen: (row: PageRow) => void;
+  onOpen: (row: TableRow) => void;
   // Nowa karta z „Dodaj” (S2Table: edit.fresh): pole „Nazwa” z kursorem zamiast tytułu.
   // Enter albo wyjście z pola zapisuje nazwę; Esc albo wyjście z pustym polem usuwa nową kartę.
   newCardId: string | null;
-  onNameNew: (row: PageRow, name: string) => void;
-  onDiscardNew: (row: PageRow) => void;
+  onNameNew: (row: TableRow, name: string) => void;
+  onDiscardNew: (row: TableRow) => void;
 }) {
   // Przeciągana karta (id) i kolumna pod kursorem (klucz) — obrys kolumny i przygaszenie karty
   const [przeciagana, setPrzeciagana] = React.useState<string | null>(null);

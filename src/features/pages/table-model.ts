@@ -14,13 +14,33 @@ import {
 } from "./fields";
 import type { FieldType, PageField } from "./fields";
 
-export type PageRow = {
+// Blok treści wiersza: tekst, nagłówek, zadanie (on = odhaczone), zdjęcie (path w buckecie page-images, v = podpis), link (v = adres, title = nazwa karty)
+export type RowBlock = {
+  id: string;
+  t: "text" | "h" | "todo" | "img" | "link";
+  v: string;
+  on?: boolean;
+  path?: string;
+  title?: string;
+};
+
+// Wiersz tabeli; tyle wystarcza Subskrypcjom i CSV
+export type TableRow = {
   id: string;
   values: Record<string, unknown>;
   position: number;
   deletedAt: string | null;
   // Ostatnia zmiana wiersza (page_rows.updated_at); brak w wierszach tworzonych po stronie klienta
   updatedAt?: string | null;
+};
+
+// Wiersz strony użytkownika
+export type PageRow = TableRow & {
+  // Wiersz nadrzędny; null = wiersz główny
+  parentId: string | null;
+  // Treść i jej wersja (save_row_body odrzuca zapis ze starą)
+  body: RowBlock[];
+  bodyVersion: number;
 };
 
 export type SortKey = { field_id: string; dir: "asc" | "desc" };
@@ -34,6 +54,9 @@ export type FilterCond = {
     | "gte"
     | "lte"
     | "contains"
+    | "not_contains"
+    // Liczba równa value
+    | "equals"
     | "before"
     | "after"
     | "empty"
@@ -113,7 +136,9 @@ export type TableSettings = {
   active_view_id: string | null;
   // Grupowanie i układ „Wszystkich”
   group_by: string | null;
-  layout: "table" | "board";
+  layout: "table" | "board" | "cards";
+  // Sortowanie i ukryte kolumny „Wszystkich”, gdy otwarty jest zapisany widok; null = otwarte są „Wszystkie”
+  all_view?: { sort: SortKey[]; hidden_field_ids: string[] } | null;
   // id widoku albo "all" → klucze zwiniętych grup
   collapsed_groups: Record<string, string[]>;
   // Roczny cel (Książki); null = domyślne 12
@@ -135,7 +160,7 @@ export type TableView = {
 // (brakujące klucze czytamy z domyślnymi wartościami)
 export type StoredTableSettings = Omit<
   TableSettings,
-  "views" | "active_view_id" | "group_by" | "layout" | "collapsed_groups" | "year_goal"
+  "views" | "active_view_id" | "group_by" | "layout" | "all_view" | "collapsed_groups" | "year_goal"
 >;
 
 // Odmiana polska: 1 / 2-4 (poza 12-14) / reszta
@@ -175,12 +200,12 @@ export function operatorsFor(type: FieldType): FilterCond["op"][] {
 
 export function visibleRows(
   fields: PageField[],
-  rows: PageRow[],
+  rows: TableRow[],
   settings: TableSettings,
   extraFilters: FilterCond[] | null = null,
   // Dziś (RRRR-MM-DD): Data odnowienia filtruje i sortuje po następnym odnowieniu; bez niego po kotwicy
   today: string | null = null,
-): PageRow[] {
+): TableRow[] {
   const poId = new Map(fields.map((f) => [f.id, f]));
   const filtry = extraFilters ?? settings.filters;
 
@@ -243,6 +268,12 @@ export function visibleRows(
           if (typeof v !== "string") return false;
           return v.toLowerCase().includes(cond.value.trim().toLowerCase());
         }
+        case "not_contains": {
+          if (typeof cond.value !== "string" || cond.value.trim() === "") return true;
+          return typeof v !== "string" || !v.toLowerCase().includes(cond.value.trim().toLowerCase());
+        }
+        case "equals":
+          return typeof cond.value !== "number" || v === cond.value;
         case "before":
         case "after": {
           if (typeof cond.value !== "string" || cond.value === "") return true;
@@ -317,7 +348,7 @@ export function summaryOptions(type: FieldType): SummaryKind[] {
 // Tekst stopki kolumny; "" dla none, "—" gdy nie ma z czego policzyć
 export function summarize(
   field: PageField,
-  rows: PageRow[],
+  rows: TableRow[],
   summary: ColumnSummary,
   today: string,
   // Wszystkie pola tabeli: sumy Kwoty cyklicznej i podsumowania Daty odnowienia szukają w nich „Aktywnej”
@@ -432,7 +463,7 @@ export function summarize(
 export function computeCard(
   card: { label: string; field_id: string; aggregation: "sum_month" | "sum_year" | "next_renewal" },
   fields: PageField[],
-  rows: PageRow[],
+  rows: TableRow[],
   today: string,
 ): { label: string; value: string; sub: string; urgent?: boolean; date?: string; rowId?: string } {
   const label = card.label.replace("{year}", today.slice(0, 4));
@@ -460,7 +491,7 @@ export function computeCard(
     }
     case "next_renewal": {
       // Aktywny wiersz z najwcześniejszym następnym odnowieniem (przy remisie pierwszy w tabeli)
-      let najblizszy: { row: PageRow; data: string } | null = null;
+      let najblizszy: { row: TableRow; data: string } | null = null;
       for (const r of zywe) {
         if (!rowActive(field, fields, r.values)) continue;
         const d = normalizeValue(field, r.values[field.id]);
@@ -485,7 +516,7 @@ export function computeCard(
 }
 
 // Stała stopka edytora: suma dla Liczby, „x / y” dla Checkboxa
-export function editorFooter(field: PageField, rows: PageRow[]): string | null {
+export function editorFooter(field: PageField, rows: TableRow[]): string | null {
   const zywe = rows.filter((r) => r.deletedAt === null);
   if (field.type === "number") {
     const liczby = zywe
