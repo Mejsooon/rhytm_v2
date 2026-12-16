@@ -1449,6 +1449,17 @@ export type Database = {
           renewed_enabled: boolean;
           sport_enabled: boolean;
           streaks_enabled: boolean;
+          today_enabled: boolean;
+          summary_enabled: boolean;
+          ask_enabled: boolean;
+          week_enabled: boolean;
+          limit_enabled: boolean;
+          risk_enabled: boolean;
+          meal_enabled: boolean;
+          flight_enabled: boolean;
+          checkin_enabled: boolean;
+          payment_enabled: boolean;
+          bedtime_enabled: boolean;
           user_id: string;
           weekly_summary: boolean;
           weekly_summary_at: string;
@@ -1469,6 +1480,17 @@ export type Database = {
           renewed_enabled?: boolean;
           sport_enabled?: boolean;
           streaks_enabled?: boolean;
+          today_enabled?: boolean;
+          summary_enabled?: boolean;
+          ask_enabled?: boolean;
+          week_enabled?: boolean;
+          limit_enabled?: boolean;
+          risk_enabled?: boolean;
+          meal_enabled?: boolean;
+          flight_enabled?: boolean;
+          checkin_enabled?: boolean;
+          payment_enabled?: boolean;
+          bedtime_enabled?: boolean;
           user_id: string;
           weekly_summary?: boolean;
           weekly_summary_at?: string;
@@ -1489,6 +1511,17 @@ export type Database = {
           renewed_enabled?: boolean;
           sport_enabled?: boolean;
           streaks_enabled?: boolean;
+          today_enabled?: boolean;
+          summary_enabled?: boolean;
+          ask_enabled?: boolean;
+          week_enabled?: boolean;
+          limit_enabled?: boolean;
+          risk_enabled?: boolean;
+          meal_enabled?: boolean;
+          flight_enabled?: boolean;
+          checkin_enabled?: boolean;
+          payment_enabled?: boolean;
+          bedtime_enabled?: boolean;
           user_id?: string;
           weekly_summary?: boolean;
           weekly_summary_at?: string;
@@ -2795,6 +2828,18 @@ export type Database = {
           },
         ];
       };
+      trash_items: {
+        Row: { deleted_at: string; detail: string; id: string; inside: number; kind: string; payload: Json; title: string; user_id: string };
+        Insert: { deleted_at?: string; detail?: string; id: string; inside?: number; kind: string; payload: Json; title: string; user_id?: string };
+        Update: { deleted_at?: string; detail?: string; id?: string; inside?: number; kind?: string; payload?: Json; title?: string; user_id?: string };
+        Relationships: [];
+      };
+      trash_restores: {
+        Row: { id: string; restored_at: string; title: string; user_id: string };
+        Insert: { id?: string; restored_at?: string; title: string; user_id?: string };
+        Update: { id?: string; restored_at?: string; title?: string; user_id?: string };
+        Relationships: [];
+      };
       trip_bookings: {
         Row: {
           code: string;
@@ -3373,6 +3418,18 @@ export type Database = {
       };
       delete_trip: {
         Args: { p_id: string; p_payments: string | null };
+        Returns: undefined;
+      };
+      trash_habit: {
+        Args: { p_id: string };
+        Returns: undefined;
+      };
+      trash_block: {
+        Args: { p_id: string };
+        Returns: undefined;
+      };
+      restore_trash_item: {
+        Args: { p_id: string };
         Returns: undefined;
       };
       restore_trip: {

@@ -7,6 +7,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pl'),
   ('00000000-0000-0000-0000-00000000000b', 'b@test.pl'),
   ('00000000-0000-0000-0000-00000000000c', 'c@test.pl');
+-- Limity Free sprawdza tylko konto C
+update public.profiles set plan = 'pro' where user_id <> '00000000-0000-0000-0000-00000000000c';
 
 -- Stara tabela Książek A
 insert into public.pages (id, user_id, title, icon, template_key, position) values

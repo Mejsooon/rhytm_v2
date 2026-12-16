@@ -7,6 +7,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pl'),
   ('00000000-0000-0000-0000-00000000000b', 'b@test.pl'),
   ('00000000-0000-0000-0000-00000000000c', 'c@test.pl');
+-- Limity Free sprawdza tylko konto C
+update public.profiles set plan = 'pro' where user_id <> '00000000-0000-0000-0000-00000000000c';
 
 insert into public.categories (id, user_id, name, color, position, hidden) values
   ('00000000-0000-0000-0000-00000000a0c1', '00000000-0000-0000-0000-00000000000a', 'Praca', '#3b82f6', 4, false),

@@ -5,6 +5,8 @@ select plan(46);
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pl'),
   ('00000000-0000-0000-0000-00000000000b', 'b@test.pl');
+-- Test nie dotyczy limitów planu Free
+update public.profiles set plan = 'pro';
 
 create function pg_temp.pozycja(p_id uuid, p jsonb)
 returns jsonb language sql as $$

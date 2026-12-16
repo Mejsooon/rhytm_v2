@@ -6,6 +6,8 @@ insert into auth.users (id, email)
 values
   ('00000000-0000-0000-0000-0000000000c1', 'p@test.pl'),
   ('00000000-0000-0000-0000-0000000000c2', 'v@test.pl');
+-- Test nie dotyczy limitów planu Free
+update public.profiles set plan = 'pro';
 
 -- Schemat i uprawnienia.
 select has_trigger('public', 'page_rows', 'page_rows_guard', 'wyzwalacz page_rows_guard istnieje');
