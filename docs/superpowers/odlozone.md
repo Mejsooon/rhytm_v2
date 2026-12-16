@@ -663,4 +663,3 @@ Reszta:
 - Podpowiedzi na ekranie 404 pokazują wszystkie moduły; moduł spoza konta otwiera ekran z „Dodaj moduł”.
 - Nawyk wybrany wieczorem, przy układaniu jutra, jest do odhaczenia już dziś.
 - Po przekroczeniu godziny ekran „Kod wygasł” liczy czas od wysłania w tej karcie; Supabase nie odróżnia złego kodu od wygasłego.
-- **Przed betą:** zweryfikować domenę w Resend i zmienić adres nadawcy w Supabase. Bez tego maile Auth (kod, reset hasła) dochodzą tylko na adres Mejsona.
