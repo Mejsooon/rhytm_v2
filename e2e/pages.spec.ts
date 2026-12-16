@@ -349,6 +349,15 @@ test.describe("strony", () => {
     await expect.poll(szerokosc).toBe(1);
     await expect.poll(async () => (await tresc(ala)).map(([typ]) => typ)).toEqual(["image"]);
 
+    // Dwuklik otwiera duży podgląd; pobrany plik ma nazwę, z którą go wgrano
+    await zdjecie.dblclick();
+    const podglad = page.getByRole("toolbar", { name: "Podgląd zdjęcia" });
+    const [plik] = await Promise.all([page.waitForEvent("download"), podglad.getByRole("button", { name: "Pobierz zdjęcie" }).click()]);
+    expect(plik.suggestedFilename()).toBe("kropka.png");
+    await page.keyboard.press("Escape");
+    await expect(podglad).toHaveCount(0);
+    await expect(panel).toBeVisible();
+
     await panel.getByRole("button", { name: "Dodaj ikonę" }).click();
     await page.getByRole("tab", { name: "Własna" }).click();
     await page.locator('input[type="file"]').last().setInputFiles(obraz);
