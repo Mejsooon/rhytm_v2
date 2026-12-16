@@ -268,7 +268,7 @@ function Strona({ data, open, fresh }: { data: LoadedPage; open: OpenRow[]; fres
           apiRef={edytor}
           initial={start.doc}
           host={host}
-          ariaLabel={`Treść strony: ${nazwa}`}
+          ariaLabel="Treść strony"
           onChange={ctx.doc.setDoc}
           onTop={() => {
             tytul.current?.focus();

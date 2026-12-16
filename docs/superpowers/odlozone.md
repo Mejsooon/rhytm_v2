@@ -644,3 +644,11 @@ Reszta:
 - Plan tygodnia w Odżywianiu: etykieta „kcal plan /” wystaje ok. 9 px ze swojej kolumny (tak było przed zmianą czytelności).
 - **Zrobione 15.12 (gałąź `feat/zadania-w-bloku`). Zadania z projektu w bloku** (kanwa z 15.12 wieczorem, `CMBlockTasks`): „Dodaj z projektu” w okienku i w oknie bloku, jedno zadanie w jednym nadchodzącym bloku, odhaczenie wspólne dla bloku, Dziś i projektu. Razem z tym na Dziś: powód niezrobionego bloku w dymku i link do projektu przy zadaniu. Osobny pull request po oknach Sportu.
 - Sport: po „Zaplanuj ten bieg” i zamknięciu planowania fokus klawiatury nie wraca do przycisku, który otworzył pierwsze okno (`useReturnFocus`).
+
+## Strony na wzór Notion, 2026-12-16 (PR 100)
+
+- **Podstrona wycięta i wklejona na innej stronie** trafia do Kosza, a wklejony blok prowadzi do strony z Kosza. Da się ją przywrócić na dawne miejsce. Prawdziwe przeniesienie wymaga zmiany strony nadrzędnej w zapisie dokumentu.
+- **Baza wycięta i wklejona na innej stronie** to kopia, a oryginał leży w Koszu 30 dni. Kopia ma nowe adresy wierszy, więc dawne linki do wierszy prowadzą do oryginału.
+- **Plan Free z 3 bazami:** przeciągnięcie bazy ze strony wprost do otwartego wiersza trafia na limit, bo kopia powstaje przed usunięciem oryginału. Oryginał zostaje w Koszu.
+- Pole wyboru przy zadaniu w edytorze (BlockNote) nie ma własnej nazwy dla czytników ekranu.
+- Kosz: powyżej 200 podstron w wierszach usuniętych baz reszta dostaje własne wpisy.

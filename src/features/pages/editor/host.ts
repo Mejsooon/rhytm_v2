@@ -23,6 +23,8 @@ export type EditorHost = {
   imageUrl(path: string): Promise<string | null>;
   // Ścieżka wgranego zdjęcia; null = błąd, komunikat już był
   uploadImage(file: File): Promise<string | null>;
+  // Zmiana bloku w zapisanej treści, gdy edytora nie ma już na ekranie
+  patchBlock(blockId: string, props: Record<string, unknown>): void;
   linkTitle(url: string): Promise<string | null>;
   renderIcon(icon: string, size: number): ReactNode;
   renderIconPicker(props: { value: string; onPick(icon: string): void; onClose(): void }): ReactNode;

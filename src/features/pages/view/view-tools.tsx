@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import type { DatabaseStore } from "../database-store";
 import { Drawing } from "../editor/block-icon";
+import { usePageContext } from "../page-context";
 import { activeLayout, boardField, dateField, exportCsv, LAYOUTS, renameView, VIEW_NAMES, type PageTree, type ViewLayout } from "../page-model";
 import { Chips, FLD, LBL, POLE } from "./column-new";
 import { downloadCsv } from "./download-csv";
@@ -79,6 +80,7 @@ export function ViewSettings({
   onImport: () => void;
 }) {
   const { fields, rows, settings } = store;
+  const ctx = usePageContext();
   const widok = settings.views.find((v) => v.id === settings.active_view_id)!;
   const uklad = activeLayout(settings, fields);
   const grupy = uklad === "calendar" ? fields.filter((f) => f.type === "date") : uklad === "board" ? fields.filter((f) => f.type === "select" || f.type === "status") : [];
@@ -151,7 +153,7 @@ export function ViewSettings({
             className={POZYCJA}
             onClick={() => {
               onOpenChange(false);
-              downloadCsv(exportCsv(store.title || "Baza danych", fields, rows, tree.narrowed ? tree.order : null));
+              downloadCsv(exportCsv(store.title || ctx.doc.get().page.title || "Baza danych", fields, rows, tree.narrowed ? tree.order : null));
             }}
           >
             <ArrowDownToLine aria-hidden="true" className="size-4 text-[#6b6b73]" />

@@ -1,5 +1,5 @@
 begin;
-select plan(121);
+select plan(124);
 
 -- Id: a… strony, b… bazy, f… kolumny, e… wiersze, d… bloki dokumentu; końcówka to numer.
 -- A: strona a1 z bazą b1 (wiersze e1 Remont z podwierszem e2, e3 Rower). W treści e1 baza b2, a w treści jej wiersza e4 baza b3.
@@ -215,6 +215,15 @@ select lives_ok($$select public.clone_page_database('b0000000-0000-0000-0000-000
 select is((select count(*)::int from public.page_rows as r where r.block_id = 'b0000000-0000-0000-0000-000000000007'), 3, 'ma tyle wierszy, co oryginał');
 delete from public.page_blocks where id = 'b0000000-0000-0000-0000-000000000007';
 select is((select count(*)::int from public.page_blocks as b where b.page_id = 'a0000000-0000-0000-0000-000000000001'), 3, 'usunięta na zawsze zabiera bazy ze swoich wierszy');
+
+-- „Wytnij i wklej” na innej stronie: baza jest już w Koszu razem z bazą ze swojego wiersza
+update public.page_blocks set deleted_at = now() where id = 'b0000000-0000-0000-0000-000000000001';
+select lives_ok($$select public.clone_page_database('b0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000007', 'a0000000-0000-0000-0000-000000000005', null)$$, 'kopia bazy z Kosza');
+select is((select count(*)::int from public.page_rows as r where r.block_id = 'b0000000-0000-0000-0000-000000000007'), 3, 'ma wszystkie wiersze');
+select results_eq($$select count(*)::int, bool_and(b.deleted_at is null) from public.page_blocks as b
+  where b.row_id in (select r.id from public.page_rows as r where r.block_id = 'b0000000-0000-0000-0000-000000000007')$$, $$values (1, true)$$, 'i żywą kopię bazy z wiersza');
+delete from public.page_blocks where id = 'b0000000-0000-0000-0000-000000000007';
+update public.page_blocks set deleted_at = null where id = 'b0000000-0000-0000-0000-000000000001';
 
 -- ---------- Duplikat strony ----------
 select public.save_page_body('a0000000-0000-0000-0000-000000000001', '[{"id":"d0000000-0000-0000-0000-000000000001","type":"toggleListItem","children":[{"id":"d0000000-0000-0000-0000-000000000002","type":"database","props":{"ref":"b0000000-0000-0000-0000-000000000001"}}]},{"id":"d0000000-0000-0000-0000-000000000003","type":"page","props":{"ref":"a0000000-0000-0000-0000-000000000002"}}]', 2, '{}', '{}');

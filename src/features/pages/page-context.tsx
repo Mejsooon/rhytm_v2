@@ -10,11 +10,11 @@ import { showLimit, type LimitKind } from "@/features/plan/limits";
 import { createDatabaseStore, type DatabaseEngine, type DatabaseStore } from "./database-store";
 import { cloneDatabase, createDatabase, createSubpage, openRowContent } from "./doc-actions";
 import { createDocStore, type DocStore } from "./doc-store";
-import { hasContent } from "./doc-model";
+import { hasContent, type DocBlock } from "./doc-model";
 import type { LoadedDatabase, LoadedPage, SubpageInfo } from "./load-page";
 import { BLAD_ZAPISU } from "./messages";
-import { PAGE_EVENT, type PageEventDetail } from "./page-event";
-import { newView, storedSettings, readSettings, type ViewLayout } from "./page-model";
+import { DATABASE_FAILED, PAGE_EVENT, type PageEventDetail } from "./page-event";
+import { newView, type ViewLayout } from "./page-model";
 
 // Wiersz otwarty w panelu; `focusName`: nowy wiersz, kursor od razu w nazwie
 export type OpenRow = { databaseId: string; rowId: string; focusName?: boolean };
@@ -29,6 +29,10 @@ type Kontekst = {
   engine(id: string): DatabaseEngine | undefined;
   newDatabase(place: Place, layout: ViewLayout): string;
   copyDatabase(place: Place, from: string): string;
+  // Kopia jeszcze powstaje: nie ma własnych wierszy, więc nie ma czego pokazać
+  copying(id: string): boolean;
+  // Zmiana bloku z pominięciem edytora, którego już nie ma na ekranie (zdjęcie wgrane po zamknięciu panelu)
+  patchBlock(place: Place, blockId: string, props: Record<string, unknown>): void;
   newSubpage(place: Place): Promise<string | null>;
   subpage(id: string): SubpageInfo | null;
   // Wczytuje bazy z treści wiersza; zwraca ich id i własne podstrony tego wiersza. null = błąd (komunikat już był).
@@ -72,6 +76,7 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
     // Baza z treści wiersza → id wiersza: po zmianach na serwerze czyta się ją przez ten wiersz
     const wiersze = new Map<string, string>();
     const powstajace = new Set<Promise<unknown>>();
+    const kopie = new Set<string>();
     // Numer zestawu silników: jego zmiana odświeża bloki, które na nie czekają
     let nr = 0;
     const sluchacze = new Set<() => void>();
@@ -79,6 +84,7 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
       silniki,
       wiersze,
       powstajace,
+      kopie,
       zmieniony() {
         nr += 1;
         sluchacze.forEach((f) => f());
@@ -93,7 +99,7 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
   const zestaw = useSyncExternalStore(rejestr.subscribe, rejestr.numer, rejestr.numer);
 
   const [staly] = useState(() => {
-    const { silniki, wiersze, powstajace } = rejestr;
+    const { silniki, wiersze, powstajace, kopie } = rejestr;
     const doc = createDocStore(data, () => Promise.allSettled([...powstajace]));
 
     function dodaj(db: LoadedDatabase, rowId: string | null, gotowa?: Promise<boolean>) {
@@ -122,20 +128,27 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
       return { databases: w.databases.map((d) => d.id), pages: w.pages };
     }
 
-    function zaloz(db: LoadedDatabase, place: Place, akcja: () => Promise<{ ok: true } | { ok: false; message: string; limit?: LimitKind }>) {
-      const gotowa = Promise.allSettled([...powstajace])
+    // Nowy wiersz, do którego trafia baza albo podstrona, musi być w bazie wcześniej niż ona
+    const wierszeZapisane = () => Promise.allSettled([...silniki.values()].map((s) => s.idle()));
+    // `db`: pusta baza do pokazania od razu; kopia (samo id) czeka na dane z serwera
+    function zaloz(db: LoadedDatabase | string, place: Place, akcja: () => Promise<{ ok: true } | { ok: false; message: string; limit?: LimitKind }>) {
+      const id = typeof db === "string" ? db : db.id;
+      const gotowa = Promise.allSettled([...powstajace, ...(place.rowId ? [wierszeZapisane()] : [])])
         .then(akcja)
         .catch(() => null)
         .then((w) => {
           powstajace.delete(gotowa);
           if (w?.ok) return true;
-          silniki.delete(db.id);
+          silniki.delete(id);
+          kopie.delete(id);
           rejestr.zmieniony();
+          window.dispatchEvent(new CustomEvent(DATABASE_FAILED, { detail: id }));
           pokazBlad(w);
           return false;
         });
       powstajace.add(gotowa);
-      dodaj(db, place.rowId, gotowa);
+      if (typeof db === "string") kopie.add(id);
+      else dodaj(db, place.rowId, gotowa);
       rejestr.zmieniony();
       return gotowa;
     }
@@ -158,17 +171,11 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
       },
       copyDatabase(place: Place, from: string): string {
         const id = crypto.randomUUID();
-        // Do czasu odpowiedzi kopia pokazuje dane oryginału; potem dostaje własne id kolumn i wierszy
-        const zrodlo = silniki.get(from)?.get();
-        const gotowa = zaloz(
-          { id, title: zrodlo?.title ?? "", fresh: zrodlo?.fresh ?? false, settings: storedSettings(zrodlo?.settings ?? readSettings(null, [])), fields: zrodlo?.fields ?? [], rows: zrodlo?.rows ?? [] },
-          place,
-          async () => {
-            silniki.get(from)?.actions.flushBody();
-            await silniki.get(from)?.idle();
-            return cloneDatabase({ from, id, pageId: data.page.id, rowId: place.rowId });
-          },
-        );
+        const gotowa = zaloz(id, place, async () => {
+          silniki.get(from)?.actions.flushBody();
+          await silniki.get(from)?.idle();
+          return cloneDatabase({ from, id, pageId: data.page.id, rowId: place.rowId });
+        });
         void gotowa.then((ok) => {
           if (!ok) return;
           if (place.rowId) void wczytajWiersz(place.rowId);
@@ -176,6 +183,15 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
         });
         return id;
       },
+      patchBlock({ rowId }: Place, blockId: string, props: Record<string, unknown>) {
+        const zmien = (b: DocBlock): DocBlock => ({ ...b, ...(b.id === blockId && { props: { ...b.props, ...props } }), ...(b.children && { children: b.children.map(zmien) }) });
+        if (!rowId) return doc.setDoc(doc.get().doc.map(zmien));
+        for (const s of silniki.values()) {
+          const wiersz = s.get().rows.find((r) => r.id === rowId);
+          if (wiersz) s.actions.setBody(rowId, wiersz.body.map(zmien));
+        }
+      },
+      rowsSaved: wierszeZapisane,
     };
   });
   useLayoutEffect(() => {
@@ -254,7 +270,10 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
       engine: (id) => (zestaw >= 0 ? rejestr.silniki.get(id) : undefined),
       newDatabase: staly.newDatabase,
       copyDatabase: staly.copyDatabase,
+      copying: (id) => zestaw >= 0 && rejestr.kopie.has(id) && !rejestr.silniki.has(id),
+      patchBlock: staly.patchBlock,
       async newSubpage({ rowId }) {
+        if (rowId) await staly.rowsSaved();
         const w = await createSubpage(pageId, rowId).catch(() => null);
         if (!w?.ok) {
           pokazBlad(w);

@@ -237,6 +237,7 @@ function RowBody({ store, row }: { store: DatabaseStore; row: PageRow }) {
   // Bazy z treści wiersza czytamy przy otwarciu; do tego czasu ich bloki nie miałyby czego pokazać
   const [gotowe, setGotowe] = useState(() => ![...docRefs(row.body)].some((id) => !ctx.engine(id) && !ctx.subpage(id)));
   useBlockAnchor(obszar, gotowe);
+  const zapisz = useEffectEvent((doc: DocBlock[]) => store.setBody(row.id, doc));
   const podmien = useEffectEvent((doc: DocBlock[]) => {
     ostatnia.current = doc;
     setStart((s) => ({ nr: s.nr + 1, doc }));
@@ -249,7 +250,10 @@ function RowBody({ store, row }: { store: DatabaseStore; row: PageRow }) {
       if (!w) return;
       // Baza albo podstrona, której treść nie wymienia (zerwany zapis, powrót z Kosza)
       const pelna = withOrphans(ostatnia.current, w.databases, w.pages);
-      if (pelna.length !== ostatnia.current.length) podmien(pelna);
+      if (pelna.length === ostatnia.current.length) return;
+      podmien(pelna);
+      // Zapisana od razu: usunięcie dołożonej bazy ma wiedzieć, że była w treści
+      zapisz(pelna);
     });
     return () => {
       aktualne = false;

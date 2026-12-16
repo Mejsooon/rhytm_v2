@@ -74,12 +74,12 @@ test.describe("strony", () => {
     await expect(start).toHaveCount(0);
     for (const kolumna of ["Tytuł", "Status", "Odcinek"]) await expect(page.getByRole("button", { name: `Edytuj kolumnę: ${kolumna}`, exact: true })).toBeVisible();
     await expect(page.getByText("Dodano kolumny z szablonu „Filmy i seriale”")).toBeVisible();
-    await page.getByRole("checkbox", { name: /Zmierzyć okno|zadani/i }).first().click();
+    await trescStrony(page).getByRole("checkbox").first().click();
     await zapisano(page);
 
     await page.reload();
     await stronaGotowa(page, "Mieszkanie");
-    const tresc = trescStrony(page, "Mieszkanie");
+    const tresc = trescStrony(page);
     await expect(tresc.getByRole("heading", { name: "Plan remontu", level: 2 })).toBeVisible();
     await expect(tresc.getByRole("checkbox").first()).toBeChecked();
     await expect(page.getByRole("textbox", { name: "Nazwa bazy danych" })).toHaveValue("Filmy i seriale");
@@ -100,7 +100,7 @@ test.describe("strony", () => {
 
     await page.getByRole("navigation", { name: "Okruszki" }).getByRole("link", { name: "Dom" }).click();
     await expect(page).toHaveURL(new RegExp(`/strony/${id}$`));
-    await expect(trescStrony(page, "Dom").getByRole("button", { name: "Kuchnia" })).toBeVisible();
+    await expect(trescStrony(page).getByRole("button", { name: "Kuchnia" })).toBeVisible();
 
     const menu = page.getByRole("button", { name: "Menu strony", exact: true });
     await menu.click();
@@ -115,7 +115,7 @@ test.describe("strony", () => {
     await poHydratacji(przywroc);
     await zapisz(page, () => przywroc.click());
     await page.goto(`/strony/${id}`);
-    await trescStrony(page, "Dom").getByRole("button", { name: "Kuchnia" }).click();
+    await trescStrony(page).getByRole("button", { name: "Kuchnia" }).click();
     await expect(page.getByRole("heading", { name: "Kuchnia", level: 1, exact: true })).toBeVisible();
   });
 
@@ -126,7 +126,7 @@ test.describe("strony", () => {
     expect(error).toBeNull();
     await page.reload();
     await stronaGotowa(page, "Kontakty");
-    const tresc = trescStrony(page, "Kontakty");
+    const tresc = trescStrony(page);
     await expect(tresc.getByText("Ludzie z konferencji")).toBeVisible();
     await expect(nazwaWiersza(page, "Ala")).toBeVisible();
 

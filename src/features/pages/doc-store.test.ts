@@ -82,6 +82,28 @@ describe("createDocStore", () => {
     expect(s.unsaved()).toBe(false);
   });
 
+  it("baza wstawiona i cofnięta przed zapisem idzie do Kosza", async () => {
+    const s = createDocStore(dane(doc("x")), async () => {});
+    s.setDoc(doc("x", "b1"));
+    await vi.advanceTimersByTimeAsync(100);
+    s.setDoc(doc("x"));
+    await vi.advanceTimersByTimeAsync(600);
+    expect(savePageBody.mock.calls[0].slice(3)).toEqual([["b1"], []]);
+  });
+
+  it("nieudany tytuł zapisuje się ponownie, choć treść tuż po nim przeszła", async () => {
+    updatePage.mockRejectedValueOnce(new Error("sieć"));
+    const s = createDocStore(dane(doc("x")), async () => {});
+    s.setPage({ title: "Nowy dom" });
+    s.setDoc(doc("xa"));
+    await vi.advanceTimersByTimeAsync(600);
+    expect(savePageBody).toHaveBeenCalledTimes(1);
+    expect(s.get().status).toBe("error");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(updatePage).toHaveBeenCalledTimes(2);
+    expect(s.get().status).toBe("saved");
+  });
+
   it("konflikt z drugą kartą: tekst zostaje na ekranie, a kolejne zapisy już nie idą", async () => {
     savePageBody.mockResolvedValue({ ok: false, message: "Ta strona zmieniła się w innej karcie.", code: "conflict" });
     const s = createDocStore(dane(doc("x")), async () => {});

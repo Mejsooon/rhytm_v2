@@ -10,6 +10,7 @@ import { BlockNoteViewRaw, FormattingToolbarController, SideMenuController, Sugg
 import { toast } from "sonner";
 
 import { eachBlock, IMG, type DocBlock } from "../doc-model";
+import { DATABASE_FAILED } from "../page-event";
 import { linkHref } from "../page-model";
 import { rowImageError } from "../row-images";
 import { BlockHandle } from "./block-handle";
@@ -155,6 +156,16 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
     if (!bazy.current) pilnujBaz();
   });
 
+  useEffect(() => {
+    const zabierz = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      const bloki = [...eachBlock(editor.document as DocBlock[])].filter((b) => b.type === "database" && b.props?.ref === id);
+      if (bloki.length) editor.removeBlocks(bloki.map((b) => b.id));
+    };
+    window.addEventListener(DATABASE_FAILED, zabierz);
+    return () => window.removeEventListener(DATABASE_FAILED, zabierz);
+  }, [editor]);
+
   const pierwszyTekst = () => {
     for (const b of eachBlock(editor.document as DocBlock[])) if (isTextBlock(b.type)) return b.id;
     return null;
@@ -212,11 +223,20 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
 
   // ---------- Zdjęcia ----------
 
+  const naEkranie = useRef(false);
+  useEffect(() => {
+    naEkranie.current = true;
+    return () => {
+      naEkranie.current = false;
+    };
+  }, []);
   // `nowy`: blok dodany na czas wgrywania; gdy się nie uda, znika
   const wgraj = async (blockId: string, plik: File, nowy = false) => {
     setUploading((u) => new Set(u).add(blockId));
     const path = await host.uploadImage(plik).catch(() => null);
     setUploading((u) => new Set([...u].filter((x) => x !== blockId)));
+    // Panel zamknięty albo strona opuszczona w trakcie: ten edytor niczego już nie zapisze
+    if (path && !naEkranie.current) host.patchBlock(blockId, { url: IMG + path, name: plik.name });
     const b = editor.getBlock(blockId);
     if (b?.type !== "image") return;
     if (path) editor.updateBlock(blockId, { type: "image", props: { url: IMG + path, name: plik.name } });

@@ -501,7 +501,8 @@ $$;
 
 -- Kopia bazy (r. 7, 13): żywe wiersze z podwierszami i treścią oraz, w głąb, bazy z ich treści. Kolumny, wiersze i bazy
 -- dostają nowe id; podstrony nie są kopiowane, kopia prowadzi do tych samych, a zdjęcia wskazują na te same pliki.
--- Id opcji zostają, bo żyją tylko w obrębie kolumny. Ponowienie nic nie robi, jak w create_page_database.
+-- Id opcji zostają, bo żyją tylko w obrębie kolumny. Źródło może leżeć w Koszu razem ze swoimi bazami (ten sam deleted_at):
+-- po „wytnij” baza trafia tam, zanim ktoś wklei ją na innej stronie. Kopia jest zawsze żywa. Ponowienie nic nie robi, jak w create_page_database.
 create function public.clone_page_database(p_from uuid, p_id uuid, p_page_id uuid, p_row_id uuid)
 returns void
 language plpgsql
@@ -525,7 +526,7 @@ begin
   end if;
   if not exists (
     select 1 from public.page_blocks as b join public.pages as p on p.id = b.page_id
-    where b.id = p_from and b.user_id = auth.uid() and b.deleted_at is null and not p.is_system
+    where b.id = p_from and b.user_id = auth.uid() and not p.is_system
   ) then
     raise exception 'Nie znaleziono bazy' using errcode = 'P0002';
   end if;
@@ -533,13 +534,13 @@ begin
   -- Całe drzewo czytane raz na początku: kopia wklejona do wiersza tej samej bazy nie kopiuje samej siebie
   for v_src in
     with recursive drzewo as (
-      select b.id, b.row_id, b.position, b.content, 0 as poziom
+      select b.id, b.row_id, b.position, b.content, b.deleted_at, 0 as poziom
       from public.page_blocks as b where b.id = p_from
       union all
-      select b.id, b.row_id, b.position, b.content, d.poziom + 1
+      select b.id, b.row_id, b.position, b.content, b.deleted_at, d.poziom + 1
       from drzewo as d
       join public.page_rows as r on r.block_id = d.id and r.deleted_at is null
-      join public.page_blocks as b on b.row_id = r.id and b.deleted_at is null
+      join public.page_blocks as b on b.row_id = r.id and b.deleted_at is not distinct from d.deleted_at
     )
     select * from drzewo as d order by d.poziom, d.position, d.id
   loop

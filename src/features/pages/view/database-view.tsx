@@ -39,9 +39,10 @@ import { SortButton, ViewSettings } from "./view-tools";
 const PUSTY: ReadonlySet<string> = new Set();
 
 export function DatabaseView({ id }: { id: string }) {
+  const { copying } = usePageContext();
   const store = useDatabase(id);
-  // Blok bez id czeka na kopię bazy (r. 13)
-  if (!id) return <div aria-busy="true" className="h-24" />;
+  // Blok bez id i kopia bez danych czekają na serwer (r. 13)
+  if (!id || copying(id)) return <div role="status" aria-busy="true" className="h-24 py-2 text-[14px] leading-5 text-[#6b6b73]">Kopiuję bazę danych…</div>;
   if (!store) return <div className="py-2 text-[14px] leading-5 text-[#6b6b73]">Tej bazy danych nie ma albo jest w Koszu.</div>;
   return <Baza key={id} pelny={store} />;
 }

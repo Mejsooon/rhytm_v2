@@ -650,6 +650,8 @@ export function createDatabaseStore(data: LoadedDatabase, today: string, odswiez
       if (!wiersz) return;
       wygas("body", [rowId]);
       if (!odnosniki.has(rowId)) odnosniki.set(rowId, refTracker(wiersz.body));
+      // Przy każdej zmianie, nie dopiero przy zapisie: baza wstawiona i cofnięta w międzyczasie też ma trafić do Kosza
+      odnosniki.get(rowId)!(blocks);
       szkice.set(rowId, blocks);
       przelicz();
       clearTimeout(zegarTresci);

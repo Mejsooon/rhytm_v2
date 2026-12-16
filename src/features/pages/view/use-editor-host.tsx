@@ -59,8 +59,10 @@ export function useEditorHost(place: Place): EditorHost {
       createDatabase: (view) => ctx.newDatabase({ rowId }, view),
       cloneDatabase: (from) => ctx.copyDatabase({ rowId }, from),
       createSubpage: () => ctx.newSubpage({ rowId }),
-      openPage: (id) => router.push(`/strony/${id}${ctx.subpage(id)?.title === "" ? "?nowa=1" : ""}`),
+      // Założonej przed chwilą podstrony ten kontekst jeszcze nie zna, więc nieznana liczy się jak strona bez tytułu
+      openPage: (id) => router.push(`/strony/${id}${ctx.subpage(id)?.title ? "" : "?nowa=1"}`),
       pageInfo: (id) => ctx.subpage(id),
+      patchBlock: (blockId, props) => ctx.patchBlock({ rowId }, blockId, props),
       blockLink: (blockId) => `${window.location.origin}/strony/${ctx.pageId}${rowId ? `?wiersz=${rowId}` : ""}#${blockId}`,
       imageUrl,
       async uploadImage(file) {

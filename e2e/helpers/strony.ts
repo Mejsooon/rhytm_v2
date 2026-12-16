@@ -49,7 +49,7 @@ export async function stronaGotowa(page: Page, tytul: string): Promise<void> {
 export async function zapisano(page: Page): Promise<void> {
   await expect(page.getByRole("status").filter({ hasText: /^Zapisano$/ })).toBeVisible({ timeout: 15_000 });
 }
-export const trescStrony = (page: Page, tytul: string): Locator => page.getByRole("textbox", { name: `Treść strony: ${tytul}`, exact: true });
+export const trescStrony = (page: Page): Locator => page.getByRole("textbox", { name: "Treść strony", exact: true });
 
 // „+” przy grupie „Strony” od razu zakłada pustą kartkę z kursorem w tytule
 export async function nowaStrona(page: Page, tytul: string): Promise<string> {
@@ -60,7 +60,7 @@ export async function nowaStrona(page: Page, tytul: string): Promise<string> {
   await expect(page).toHaveURL((url) => /\/strony\/[0-9a-f-]{36}$/.test(url.href) && url.href !== przed);
   const pole = page.getByRole("textbox", { name: "Tytuł strony" });
   await expect(pole).toBeFocused();
-  await expect(trescStrony(page, "Nowa strona")).toBeVisible();
+  await expect(trescStrony(page)).toBeVisible();
   await pole.fill(tytul);
   await zapisano(page);
   return page.url().split("/").at(-1)!;

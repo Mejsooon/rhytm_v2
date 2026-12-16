@@ -48,6 +48,8 @@ export function createDocStore(data: LoadedPage, przedZapisem: () => Promise<unk
   let kolejka: Promise<unknown> = Promise.resolve();
   let wKolejce = 0;
   let brudne = false;
+  // Któryś zapis z bieżącej serii się nie udał, choćby następne przeszły
+  let padlo = false;
   // Za długa treść albo limit planu: ponowienie bez zmiany treści nic nie da
   let wstrzymane = false;
 
@@ -61,9 +63,11 @@ export function createDocStore(data: LoadedPage, przedZapisem: () => Promise<unk
     wKolejce += 1;
     ustaw({ status: "saving" });
     kolejka = kolejka.then(async () => {
-      const ok = await praca().catch(() => false);
+      if (!(await praca().catch(() => false))) padlo = true;
       wKolejce -= 1;
       if (wKolejce > 0) return;
+      const ok = !padlo;
+      padlo = false;
       const czeka = szkic !== null || Object.keys(naglowek).length > 0;
       ustaw({ status: !ok || konflikt || wstrzymane ? "error" : czeka ? "saving" : "saved" });
       if (!ok) zaplanuj(PONOW);
@@ -130,6 +134,8 @@ export function createDocStore(data: LoadedPage, przedZapisem: () => Promise<unk
     setDoc(doc: DocBlock[]) {
       if (stamp(doc) === stamp(stan.doc)) return;
       szkic = doc;
+      // Przy każdej zmianie, nie dopiero przy zapisie: baza wstawiona i cofnięta w międzyczasie też ma trafić do Kosza
+      odnosniki(doc);
       wstrzymane = false;
       ustaw({ doc, status: konflikt ? "error" : "saving" });
       zaplanuj();

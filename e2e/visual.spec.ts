@@ -722,6 +722,8 @@ test.describe("ekrany z sesją", () => {
     await expect(page.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeVisible();
     await zrzut(page, "strony-schowany-pasek", projekt);
     await page.keyboard.press("Control+\\");
+    // „Otwórz” pokazuje się po najechaniu na wiersz
+    await page.getByRole("row").filter({ hasText: "Superpowers" }).hover();
     await page.getByRole("button", { name: "Otwórz: Superpowers" }).click();
     await expect(page.getByRole("dialog", { name: "Wiersz: Superpowers" })).toBeVisible();
     await zrzut(page, "strony-wiersz", projekt);

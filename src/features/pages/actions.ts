@@ -1390,7 +1390,12 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
   // Podstrona usunięta razem z nadrzędną (ten sam deleted_at) nie ma własnego wpisu, liczy się przy tej na górze
   const usuniete = (stronyRes.data ?? []).filter((s) => !MOVED_PAGES[s.template_key ?? ""]);
   // Podstrona z treści usuniętego wiersza wraca razem z nim, więc też nie ma wpisu
-  const zWierszem = (s: (typeof usuniete)[number]) => wierszeRes.data.some((w) => w.id === s.row_id && w.deleted_at === s.deleted_at);
+  // To samo z podstroną w wierszu usuniętej bazy: sam wiersz jest wtedy żywy.
+  // shortcut: pierwsze 200 takich podstron, bo id idą w adresie zapytania; reszta dostanie w Koszu własny wpis
+  const wiersze = usuniete.flatMap((s) => s.row_id ?? []).slice(0, 200);
+  const { data: wBazach } = wiersze.length ? await supabase.from("page_rows").select("id, page_blocks!inner(deleted_at)").eq("user_id", user.id).in("id", wiersze) : { data: [] };
+  const zWierszem = (s: (typeof usuniete)[number]) =>
+    wierszeRes.data.some((w) => w.id === s.row_id && w.deleted_at === s.deleted_at) || !!wBazach?.some((w) => w.id === s.row_id && w.page_blocks.deleted_at === s.deleted_at);
   const podstrony = new Map<string, number>();
   const glowne = usuniete.filter((s) => {
     let gora = s;
