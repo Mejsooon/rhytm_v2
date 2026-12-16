@@ -1,68 +1,36 @@
 import type { Metadata } from "next";
-import { Info } from "lucide-react";
+import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { AuthAside, AuthWeekPreview } from "@/components/auth/auth-aside";
-import { AuthShell } from "@/components/auth/auth-shell";
+import { Alert } from "@/components/auth/parts";
 import { LoginForm } from "@/features/auth/login-form";
+import { ATTEMPTS_COOKIE, lockSeconds, readAttempts } from "@/lib/auth/login-attempts";
 
 export const metadata: Metadata = { title: "Logowanie — rhytm" };
 
-// searchParams to dane żądania — czytamy je w osobnym komponencie pod Suspense.
+// searchParams i ciasteczko prób to dane żądania — czytamy je w osobnym komponencie pod Suspense.
 // Fallback to null, a nie drugi formularz: inaczej w HTML są dwie kopie formularza (duplikat pól i przycisków).
-async function Formularz({
-  searchParams,
-}: {
-  searchParams: PageProps<"/logowanie">["searchParams"];
-}) {
+async function Formularz({ searchParams }: { searchParams: PageProps<"/logowanie">["searchParams"] }) {
+  // Blokada liczy się z bieżącego czasu
+  await connection();
   const { blad, konto } = await searchParams;
+  const proby = readAttempts((await cookies()).get(ATTEMPTS_COOKIE)?.value);
   return (
-    <>
-      {/* Po „Usuń konto” (Ustawienia → Ogólne): notka w stylu .alert.info */}
+    <div className="flex flex-col gap-4">
+      {/* Po „Usuń konto” (Ustawienia → Konto) */}
       {konto === "usuniete" && (
-        <p
-          role="status"
-          className="m-0 flex items-start gap-2.5 rounded-lg border border-info-border bg-info/[.04] px-3.5 py-3 text-sm leading-normal"
-        >
-          <Info
-            aria-hidden="true"
-            className="mt-0.5 size-4 flex-none text-info"
-            strokeWidth={2}
-          />
-          <span>
-            Konto oznaczone do usunięcia. Przez 30 dni możesz je przywrócić —
-            wystarczy się zalogować.
-          </span>
-        </p>
+        <Alert>Konto oznaczone do usunięcia. Przez 30 dni możesz je przywrócić — wystarczy się zalogować.</Alert>
       )}
-      <LoginForm oauthError={blad === "oauth"} />
-    </>
+      <LoginForm oauthError={blad === "oauth"} lockedFor={lockSeconds(proby)} />
+    </div>
   );
 }
 
 export default function LogowaniePage(props: PageProps<"/logowanie">) {
   return (
-    <AuthShell
-      headerAction={{ href: "/rejestracja", label: "Załóż konto" }}
-      aside={
-        <AuthAside
-          pill="Kalendarz bloków"
-          title="Cały tydzień na jednym ekranie."
-          text="Bloki czasu, treningi, nawyki i sen razem w kalendarzu."
-          label="Podgląd aplikacji rhytm"
-        >
-          <AuthWeekPreview
-            chips={[
-              { t: "Bieg 10 km zakończony", s: "52:14 · tempo 5:13 /km", left: 36, top: 470 },
-              { t: "Woda 2 l", s: "seria 12 dni", right: 40, top: 300 },
-            ]}
-          />
-        </AuthAside>
-      }
-    >
-      <Suspense fallback={null}>
-        <Formularz searchParams={props.searchParams} />
-      </Suspense>
-    </AuthShell>
+    <Suspense fallback={null}>
+      <Formularz searchParams={props.searchParams} />
+    </Suspense>
   );
 }

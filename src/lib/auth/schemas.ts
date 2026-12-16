@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PASSWORD_MIN_LENGTH, checkPasswordRules } from "./password-rules";
+import { PASSWORD_MIN_LENGTH, checkPasswordRules, withoutEmailName } from "./password-rules";
 
 // E-mail zawsze przycinany i zapisywany małymi literami
 const email = z
@@ -26,15 +26,22 @@ export const signInSchema = z.object({
 });
 
 export const signUpSchema = z.object({
-  displayName: z
-    .string()
-    .trim()
-    .min(1, "Podaj imię")
-    .max(40, "Imię może mieć maksymalnie 40 znaków"),
   email,
   password: newPassword,
   // Checkbox z formularza przesyła 'on' tylko po zaznaczeniu
   tos: z.literal("on", { error: "Zaakceptuj regulamin" }),
+}).refine((v) => withoutEmailName(v.password, v.email), {
+  path: ["password"],
+  message: "Hasło nie może zawierać nazwy z e-maila",
+});
+
+// Kod z maila potwierdzającego; spacje i myślniki z wklejenia odpadają
+export const signupCodeSchema = z.object({
+  email,
+  code: z
+    .string()
+    .transform((k) => k.replace(/\D/g, ""))
+    .pipe(z.string().length(6, "Wpisz wszystkie 6 cyfr.")),
 });
 
 export const resetRequestSchema = z.object({ email });

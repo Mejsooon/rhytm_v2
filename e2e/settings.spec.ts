@@ -184,13 +184,14 @@ test.describe("ustawienia ogólne", () => {
       page.getByText(email.toLowerCase()).filter({ visible: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: /Eksport danych|Pobierz dane \(\.json\)/ }),
+      page.getByRole("link", { name: /Eksportuj dane/ }),
     ).toHaveAttribute("href", "/api/eksport");
     await page.goto("/ustawienia/ogolne");
     await expect(page).toHaveURL(/\/konto-usuniete$/);
 
     // Przywrócenie → aplikacja, dane konta bez zmian
     await page.getByRole("button", { name: "Przywróć konto" }).click();
+    await page.getByRole("link", { name: "Przejdź do aplikacji" }).click();
     await expect(page).toHaveURL(/\/dzis$/);
     await page.goto("/ustawienia/ogolne");
     await expect(page.getByLabel("Wyświetlana nazwa")).toHaveValue(
@@ -263,7 +264,7 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
     const { kontekst, strona } = await drugaPrzegladarka(browser, baseURL);
     await logInViaForm(strona, email, haslo);
     await expect(
-      strona.getByText("Nieprawidłowy e-mail lub hasło"),
+      strona.getByText("Nieprawidłowy e-mail albo hasło"),
     ).toBeVisible();
     await kontekst.close();
   });

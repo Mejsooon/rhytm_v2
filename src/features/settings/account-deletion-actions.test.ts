@@ -177,9 +177,9 @@ describe("requestAccountDeletion", () => {
 });
 
 describe("restoreAccount", () => {
-  it("sukces → deletion_requested_at = null i /dzis", async () => {
+  it("sukces → deletion_requested_at = null, ekran zostaje", async () => {
     wynikiProfilu.mockResolvedValue({ data: { user_id: "u1" }, error: null });
-    await expect(restoreAccount()).rejects.toThrow("REDIRECT:/dzis");
+    expect(await restoreAccount()).toEqual({ ok: true });
     expect(zapytania).toEqual([
       {
         tabela: "profiles",

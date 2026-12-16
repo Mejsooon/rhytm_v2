@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import type { Database } from "@/types/database";
+import { SHORT_SESSION_COOKIE, sessionCookieOptions } from "./session-cookie";
 
 // Odświeża sesję Supabase w proxy (Next 16) i zwraca odpowiedź z zaktualizowanymi cookies.
 // Odpowiedź z tej funkcji trzeba zwrócić z proxy (albo skopiować z niej cookies i nagłówki no-cache).
@@ -29,8 +30,9 @@ export async function updateSession(request: NextRequest) {
             request.cookies.set(name, value),
           );
           response = NextResponse.next({ request });
+          const krotka = Boolean(request.cookies.get(SHORT_SESSION_COOKIE)?.value);
           cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
+            response.cookies.set(name, value, sessionCookieOptions(options, krotka)),
           );
           Object.assign(naglowkiBezCache, headers);
           Object.entries(naglowkiBezCache).forEach(([klucz, wartosc]) =>

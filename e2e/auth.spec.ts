@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { countMailsFor, latestLinkFor } from "./helpers/mailpit";
+import { countMailsFor, latestCodeFor, latestLinkFor } from "./helpers/mailpit";
 import {
   createConfirmedUser,
   logInViaForm,
@@ -20,14 +20,13 @@ test.describe("konto", () => {
     ).toBeVisible();
   }
 
-  test("rejestracja → mail → potwierdzenie → onboarding → /dzis", async ({
+  test("rejestracja → zły kod → kod z maila → onboarding", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
     const haslo = randomPassword();
 
     await page.goto("/rejestracja");
-    await page.locator('input[name="displayName"]').fill("Mejson E2E");
     await page.locator('input[name="email"]').fill(email);
     await page.locator('input[name="password"]').fill(haslo);
     await page.getByRole("checkbox").click();
@@ -38,8 +37,13 @@ test.describe("konto", () => {
       page.getByRole("heading", { name: "Sprawdź skrzynkę" }),
     ).toBeVisible();
 
-    // Link z Mailpit prowadzi na /auth/confirm → „E-mail potwierdzony”
-    await page.goto(await latestLinkFor(email));
+    // Kod z Mailpit; najpierw na pewno inny
+    const kod = await latestCodeFor(email);
+    await page.getByLabel("Kod z e-maila").fill(kod === "000000" ? "111111" : "000000");
+    await page.getByRole("button", { name: "Potwierdź e-mail" }).click();
+    await expect(page.getByText("Ten kod się nie zgadza.")).toBeVisible();
+    await page.getByLabel("Kod z e-maila").fill(kod);
+    await page.getByRole("button", { name: "Potwierdź e-mail" }).click();
     await expect(
       page.getByRole("heading", { name: "E-mail potwierdzony" }),
     ).toBeVisible();
@@ -86,7 +90,7 @@ test.describe("konto", () => {
     await expect(page).toHaveURL(/\/dzis$/);
   });
 
-  test("złe hasło → „Nieprawidłowy e-mail lub hasło”", async ({
+  test("złe hasło → „Nieprawidłowy e-mail albo hasło”", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
@@ -94,9 +98,26 @@ test.describe("konto", () => {
 
     await logInViaForm(page, email, "to-nie-jest-haslo-123");
     await expect(
-      page.getByText("Nieprawidłowy e-mail lub hasło"),
+      page.getByText("Nieprawidłowy e-mail albo hasło"),
     ).toBeVisible();
     await expect(page).toHaveURL(/\/logowanie$/);
+  });
+
+  test("pięć złych haseł blokuje logowanie w tej przeglądarce, także po odświeżeniu", async ({ page }, info) => {
+    const email = uniqueEmail(info.project.name);
+    await createConfirmedUser(email, randomPassword());
+
+    await logInViaForm(page, email, "to-nie-jest-haslo-123");
+    for (const tekst of ["Zostały 4 próby", "Zostały 3 próby", "Zostały 2 próby", "Została 1 próba"]) {
+      await expect(page.getByText(tekst)).toBeVisible();
+      // Każda próba potrzebuje świeżego tokenu Turnstile
+      await expect(page.getByText("Weryfikacja zakończona")).toBeVisible({ timeout: 20_000 });
+      await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
+    }
+    await expect(page.getByText("Za dużo nieudanych prób")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Za dużo nieudanych prób")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Zaloguj się", exact: true })).toBeDisabled();
   });
 
   test("reset hasła: e-mail → link → nowe hasło → /dzis", async ({
@@ -149,7 +170,6 @@ test.describe("konto", () => {
 
     // Konto przez formularz, żeby dostać prawdziwy mail potwierdzający
     await page.goto("/rejestracja");
-    await page.locator('input[name="displayName"]').fill("Mejson E2E");
     await page.locator('input[name="email"]').fill(email);
     await page.locator('input[name="password"]').fill(haslo);
     await page.getByRole("checkbox").click();

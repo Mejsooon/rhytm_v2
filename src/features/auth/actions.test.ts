@@ -10,6 +10,8 @@ const {
   signOutMock,
   cookieGet,
   cookieDelete,
+  cookieSet,
+  verifyOtp,
   isPasswordPwned,
   maybeSingle,
   pushDelete,
@@ -24,6 +26,8 @@ const {
   signOutMock: vi.fn(),
   cookieGet: vi.fn(),
   cookieDelete: vi.fn(),
+  cookieSet: vi.fn(),
+  verifyOtp: vi.fn(),
   isPasswordPwned: vi.fn(),
   maybeSingle: vi.fn(),
 }));
@@ -37,6 +41,7 @@ vi.mock("@/lib/supabase/server", () => ({
       resetPasswordForEmail: resetForEmail,
       getUser,
       updateUser,
+      verifyOtp,
       signOut: signOutMock,
     },
     from: () => ({
@@ -55,7 +60,7 @@ vi.mock("next/headers", () => ({
       "x-forwarded-for": "1.2.3.4, 5.6.7.8",
       host: "localhost:3000",
     }),
-  cookies: async () => ({ get: cookieGet, delete: cookieDelete }),
+  cookies: async () => ({ get: cookieGet, set: cookieSet, delete: cookieDelete }),
 }));
 // redirect w Next rzuca wyjątek — odwzorowujemy to, żeby sprawdzić cel
 vi.mock("next/navigation", () => ({
@@ -64,10 +69,10 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { addAttempt } from "@/lib/auth/login-attempts";
 import { utworzZnacznikResetu } from "@/lib/auth/recovery";
 
 import {
-  checkPasswordLeak,
   requestPasswordReset,
   resendConfirmation,
   resendLink,
@@ -75,6 +80,7 @@ import {
   signOut,
   signUp,
   updatePassword,
+  verifySignupCode,
 } from "./actions";
 
 function formularz(dane: Record<string, string>) {
@@ -116,7 +122,7 @@ describe("signIn", () => {
     });
   });
 
-  it("błąd autoryzacji → „Nieprawidłowy e-mail lub hasło”", async () => {
+  it("błąd autoryzacji → „Nieprawidłowy e-mail albo hasło”", async () => {
     signInWithPassword.mockResolvedValue({
       data: { user: null },
       error: { message: "Invalid login" },
@@ -124,8 +130,8 @@ describe("signIn", () => {
     const wynik = await signIn({ status: "idle" }, formularz(poprawne));
     expect(wynik).toEqual({
       status: "error",
-      message: "Nieprawidłowy e-mail lub hasło",
-      fieldErrors: { haslo: "Nieprawidłowy e-mail lub hasło" },
+      message: "Nieprawidłowy e-mail albo hasło",
+      fieldErrors: { haslo: "Nieprawidłowy e-mail albo hasło" },
     });
   });
 
@@ -136,13 +142,13 @@ describe("signIn", () => {
     );
     expect(wynik).toEqual({
       status: "error",
-      message: "Nieprawidłowy e-mail lub hasło",
-      fieldErrors: { haslo: "Nieprawidłowy e-mail lub hasło" },
+      message: "Nieprawidłowy e-mail albo hasło",
+      fieldErrors: { haslo: "Nieprawidłowy e-mail albo hasło" },
     });
     expect(signInWithPassword).not.toHaveBeenCalled();
   });
 
-  it("sukces z ukończonym onboardingiem → przekierowanie na /dzis", async () => {
+  it("sukces z ukończonym onboardingiem → /dzis", async () => {
     signInWithPassword.mockResolvedValue({
       data: { user: { id: "u1" } },
       error: null,
@@ -150,9 +156,7 @@ describe("signIn", () => {
     maybeSingle.mockResolvedValue({
       data: { onboarded_at: "2026-11-16T10:00:00Z" },
     });
-    await expect(
-      signIn({ status: "idle" }, formularz(poprawne)),
-    ).rejects.toThrow("REDIRECT:/dzis");
+    expect(await signIn({ status: "idle" }, formularz(poprawne))).toEqual({ status: "success", next: "/dzis" });
   });
 
   it("konto oznaczone do usunięcia → /konto-usuniete", async () => {
@@ -167,9 +171,7 @@ describe("signIn", () => {
       },
       error: null,
     });
-    await expect(
-      signIn({ status: "idle" }, formularz(poprawne)),
-    ).rejects.toThrow("REDIRECT:/konto-usuniete");
+    expect(await signIn({ status: "idle" }, formularz(poprawne))).toEqual({ status: "success", next: "/konto-usuniete" });
   });
 
   it("stara baza bez kolumny (42703) → drugie zapytanie, /dzis", async () => {
@@ -183,9 +185,7 @@ describe("signIn", () => {
         data: { onboarded_at: "2026-11-16T10:00:00Z" },
         error: null,
       });
-    await expect(
-      signIn({ status: "idle" }, formularz(poprawne)),
-    ).rejects.toThrow("REDIRECT:/dzis");
+    expect(await signIn({ status: "idle" }, formularz(poprawne))).toEqual({ status: "success", next: "/dzis" });
   });
 
   it("sukces bez onboardingu → /onboarding", async () => {
@@ -194,14 +194,67 @@ describe("signIn", () => {
       error: null,
     });
     maybeSingle.mockResolvedValue({ data: null });
-    await expect(
-      signIn({ status: "idle" }, formularz(poprawne)),
-    ).rejects.toThrow("REDIRECT:/onboarding");
+    expect(await signIn({ status: "idle" }, formularz(poprawne))).toEqual({ status: "success", next: "/onboarding" });
+  });
+
+  describe("licznik prób", () => {
+    const zle = { data: { user: null }, error: { code: "invalid_credentials", message: "x" } };
+    const ciasteczko = (count: number) => {
+      const { value } = addAttempt({ count: count - 1, lockedUntil: 0 });
+      cookieGet.mockImplementation((n: string) => (n === "rhytm_proby" ? { name: n, value } : undefined));
+    };
+    beforeEach(() => {
+      vi.stubEnv("RECOVERY_COOKIE_SECRET", "sekret-testowy");
+      cookieGet.mockReset();
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      cookieGet.mockReset();
+    });
+
+    it("złe hasło liczy próbę i podaje, ile zostało; inny błąd nie liczy", async () => {
+      signInWithPassword.mockResolvedValue(zle);
+      expect((await signIn({ status: "idle" }, formularz(poprawne))).left).toBe(4);
+      expect(cookieSet).toHaveBeenCalledWith("rhytm_proby", expect.any(String), expect.objectContaining({ httpOnly: true }));
+      cookieSet.mockClear();
+      signInWithPassword.mockResolvedValue({ data: { user: null }, error: { code: "unexpected_failure" } });
+      expect((await signIn({ status: "idle" }, formularz(poprawne))).left).toBeUndefined();
+      expect(cookieSet).not.toHaveBeenCalledWith("rhytm_proby", expect.anything(), expect.anything());
+    });
+
+    it("piąta zła próba blokuje, a w czasie blokady Supabase nie jest pytane", async () => {
+      ciasteczko(4);
+      signInWithPassword.mockResolvedValue(zle);
+      expect(await signIn({ status: "idle" }, formularz(poprawne))).toEqual({ status: "error", lockedFor: 300 });
+      signInWithPassword.mockClear();
+      ciasteczko(5);
+      expect((await signIn({ status: "idle" }, formularz(poprawne))).lockedFor).toBeGreaterThan(0);
+      expect(signInWithPassword).not.toHaveBeenCalled();
+    });
+
+    it("sukces kasuje licznik", async () => {
+      ciasteczko(3);
+      signInWithPassword.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
+      maybeSingle.mockResolvedValue({ data: null });
+      await signIn({ status: "idle" }, formularz(poprawne));
+      expect(cookieDelete).toHaveBeenCalledWith("rhytm_proby");
+    });
+  });
+
+  it("„Nie wylogowuj mnie”: odznaczone ustawia znacznik krótkiej sesji przed logowaniem, zaznaczone go kasuje", async () => {
+    signInWithPassword.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
+    maybeSingle.mockResolvedValue({ data: null });
+    await signIn({ status: "idle" }, formularz(poprawne));
+    expect(cookieSet).toHaveBeenCalledWith("rhytm_krotka_sesja", "1", expect.not.objectContaining({ maxAge: expect.anything() }));
+    expect(cookieSet.mock.invocationCallOrder[0]).toBeLessThan(signInWithPassword.mock.invocationCallOrder[0]);
+    cookieSet.mockClear();
+    await signIn({ status: "idle" }, formularz({ ...poprawne, remember: "on" }));
+    expect(cookieSet).not.toHaveBeenCalled();
+    expect(cookieDelete).toHaveBeenCalledWith("rhytm_krotka_sesja");
   });
 });
 
 const rejestracja = {
-  displayName: "Ala",
   email: "Ala@Przyklad.pl",
   password: "rytm2026dobre",
   tos: "on",
@@ -241,13 +294,12 @@ describe("signUp", () => {
     expect(signUpMock).not.toHaveBeenCalled();
   });
 
-  it("sukces → signUp z imieniem i adresem powrotu, stan success z e-mailem", async () => {
+  it("sukces → signUp z adresem powrotu, stan success z e-mailem", async () => {
     const wynik = await signUp({ status: "idle" }, formularz(rejestracja));
     expect(signUpMock).toHaveBeenCalledWith({
       email: "ala@przyklad.pl",
       password: "rytm2026dobre",
       options: {
-        data: { display_name: "Ala" },
         emailRedirectTo: "http://localhost:3000/auth/confirm",
         captchaToken: "tok",
       },
@@ -280,12 +332,24 @@ describe("signUp", () => {
   });
 });
 
-describe("checkPasswordLeak", () => {
-  it("przekazuje wynik isPasswordPwned", async () => {
-    isPasswordPwned.mockResolvedValue(true);
-    expect(await checkPasswordLeak("haslo1234")).toBe(true);
-    isPasswordPwned.mockResolvedValue(false);
-    expect(await checkPasswordLeak("rytm2026dobre")).toBe(false);
+describe("verifySignupCode", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("dobry kod → verifyOtp typu signup i „E-mail potwierdzony”", async () => {
+    verifyOtp.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
+    await expect(verifySignupCode("Ala@Przyklad.pl", "482 913")).rejects.toThrow("REDIRECT:/potwierdzono");
+    expect(verifyOtp).toHaveBeenCalledWith({ email: "ala@przyklad.pl", token: "482913", type: "signup" });
+  });
+
+  it("zły albo wygasły kod → jeden komunikat; niepełny nie pyta Supabase", async () => {
+    verifyOtp.mockResolvedValue({ data: { user: null }, error: { code: "otp_expired" } });
+    expect(await verifySignupCode("ala@przyklad.pl", "000000")).toEqual({
+      status: "error",
+      message: "Ten kod się nie zgadza. Sprawdź najnowszą wiadomość.",
+    });
+    verifyOtp.mockClear();
+    expect((await verifySignupCode("ala@przyklad.pl", "123")).status).toBe("error");
+    expect(verifyOtp).not.toHaveBeenCalled();
   });
 });
 

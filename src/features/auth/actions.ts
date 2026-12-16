@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { isPasswordPwned } from "@/lib/auth/hibp";
+import { addAttempt, ATTEMPTS_COOKIE, ATTEMPTS_TTL_S, lockSeconds, MAX_ATTEMPTS, readAttempts } from "@/lib/auth/login-attempts";
 import { pathAfterLogin } from "@/lib/auth/next-path";
 import { RECOVERY_COOKIE, znacznikResetuPasuje } from "@/lib/auth/recovery";
 import {
@@ -11,8 +12,10 @@ import {
   resetRequestSchema,
   signInSchema,
   signUpSchema,
+  signupCodeSchema,
 } from "@/lib/auth/schemas";
 import { createClient } from "@/lib/supabase/server";
+import { SHORT_SESSION_COOKIE } from "@/lib/supabase/session-cookie";
 
 export type AuthFormState = {
   status: "idle" | "error" | "success";
@@ -20,10 +23,14 @@ export type AuthFormState = {
   // E-mail, na który wysłano link (stan success rejestracji)
   email?: string;
   fieldErrors?: Partial<Record<string, string>>;
+  // Logowanie: dokąd przejść po sukcesie, ile prób zostało do blokady i ile sekund trwa blokada
+  next?: string;
+  left?: number;
+  lockedFor?: number;
 };
 
 // Jeden komunikat dla każdego błędu logowania — nie zdradzamy, czy konto istnieje
-const BLAD_LOGOWANIA = "Nieprawidłowy e-mail lub hasło";
+const BLAD_LOGOWANIA = "Nieprawidłowy e-mail albo hasło";
 
 // Turnstile sprawdza Supabase (Auth → Attack Protection), więc nie da się go ominąć, wołając API bezpośrednio.
 // Token dodaje widżet jako ukryte pole cf-turnstile-response.
@@ -47,7 +54,17 @@ export async function signIn(
     return { status: "error", message: BLAD_LOGOWANIA, fieldErrors: { haslo: BLAD_LOGOWANIA } };
   }
 
-  // 2. Logowanie hasłem
+  // 2. Blokada po 5 złych próbach w tej przeglądarce
+  const ciasteczka = await cookies();
+  const proby = readAttempts(ciasteczka.get(ATTEMPTS_COOKIE)?.value);
+  if (proby.lockedUntil > 0) return { status: "error", lockedFor: lockSeconds(proby) };
+
+  // 3. „Nie wylogowuj mnie”: znacznik musi być przed logowaniem, bo przy nim zapisują się ciasteczka sesji
+  const produkcja = process.env.NODE_ENV === "production";
+  if (formData.get("remember") === "on") ciasteczka.delete(SHORT_SESSION_COOKIE);
+  else ciasteczka.set(SHORT_SESSION_COOKIE, "1", { path: "/", sameSite: "lax", secure: produkcja });
+
+  // 4. Logowanie hasłem
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({
     ...parsed.data,
@@ -59,11 +76,24 @@ export async function signIn(
     return { status: "error", message: "Za dużo prób, spróbuj za chwilę." };
   }
   if (error || !data.user) {
-    // fieldErrors: formularz zaznacza oba pola na czerwono
-    return { status: "error", message: BLAD_LOGOWANIA, fieldErrors: { haslo: BLAD_LOGOWANIA } };
+    // Awaria serwera albo niepotwierdzony e-mail to nie zła próba
+    const licz = error?.code === "invalid_credentials";
+    const nowe = licz ? addAttempt(proby) : null;
+    if (nowe?.value) {
+      ciasteczka.set(ATTEMPTS_COOKIE, nowe.value, { httpOnly: true, path: "/", sameSite: "lax", secure: produkcja, maxAge: ATTEMPTS_TTL_S });
+      if (nowe.lockedUntil > 0) return { status: "error", lockedFor: lockSeconds(nowe) };
+    }
+    // fieldErrors: formularz zaznacza hasło na czerwono
+    return {
+      status: "error",
+      message: BLAD_LOGOWANIA,
+      fieldErrors: { haslo: BLAD_LOGOWANIA },
+      ...(nowe?.value ? { left: MAX_ATTEMPTS - nowe.count } : {}),
+    };
   }
+  ciasteczka.delete(ATTEMPTS_COOKIE);
 
-  // 3. Profil decyduje: ekran przywracania (konto do usunięcia), aplikacja albo onboarding
+  // 5. Profil decyduje: ekran przywracania (konto do usunięcia), aplikacja albo onboarding
   const { data: profil, error: bladProfilu } = await supabase
     .from("profiles")
     .select("onboarded_at, deletion_requested_at")
@@ -80,7 +110,8 @@ export async function signIn(
     profilDoCelu = stary;
   }
 
-  redirect(pathAfterLogin(profilDoCelu));
+  // Bez redirect: formularz najpierw pokazuje skok ludzika, potem sam przechodzi dalej
+  return { status: "success", next: pathAfterLogin(profilDoCelu) };
 }
 
 // Adres aplikacji do linków zwrotnych. Źródłem jest NEXT_PUBLIC_SITE_URL (nagłówek Host może podszyć atakujący).
@@ -111,6 +142,7 @@ async function originZNaglowkow(): Promise<string> {
 export async function signInWithGoogle(): Promise<never> {
   const origin = await originZNaglowkow();
 
+  (await cookies()).delete(SHORT_SESSION_COOKIE);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
@@ -130,7 +162,6 @@ export async function signUp(
 ): Promise<AuthFormState> {
   // 1. Walidacja (zod); błędy pól zwracamy do formularza
   const parsed = signUpSchema.safeParse({
-    displayName: formData.get("displayName"),
     email: formData.get("email"),
     password: formData.get("password"),
     tos: formData.get("tos"),
@@ -152,14 +183,13 @@ export async function signUp(
     };
   }
 
-  // 3. Konto w Supabase; link potwierdzający wraca na /auth/confirm
+  // 3. Konto w Supabase; mail ma kod i link, który wraca na /auth/confirm
   const origin = await originZNaglowkow();
   const supabase = await createClient();
   const { error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      data: { display_name: parsed.data.displayName },
       emailRedirectTo: `${origin}/auth/confirm`,
       captchaToken: tokenZFormularza(formData),
     },
@@ -177,9 +207,24 @@ export async function signUp(
   return { status: "success", email: parsed.data.email };
 }
 
-// Reguła „nie ma go w bazie wycieków” na żywo (klient woła z debounce 400 ms)
-export async function checkPasswordLeak(password: string): Promise<boolean> {
-  return isPasswordPwned(password);
+// Kod z maila potwierdzającego: zakłada sesję i prowadzi na „E-mail potwierdzony”.
+// Supabase odpowiada tak samo na zły i wygasły kod oraz na adres bez konta, więc komunikat jest jeden.
+export async function verifySignupCode(email: string, code: string): Promise<AuthFormState> {
+  const parsed = signupCodeSchema.safeParse({ email, code });
+  if (!parsed.success) return { status: "error", message: "Wpisz wszystkie 6 cyfr." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: parsed.data.email,
+    token: parsed.data.code,
+    type: "signup",
+  });
+  if (error?.code === "over_request_rate_limit" || error?.status === 429) {
+    return { status: "error", message: "Za dużo prób, spróbuj za chwilę." };
+  }
+  if (error || !data.user) {
+    return { status: "error", message: "Ten kod się nie zgadza. Sprawdź najnowszą wiadomość." };
+  }
+  redirect("/potwierdzono");
 }
 
 // Wspólna kontrola e-maila przy ponownym wysłaniu linku. Zwraca błąd do pokazania albo znormalizowany e-mail.
@@ -337,5 +382,6 @@ export async function signOut(formData?: FormData): Promise<never> {
     }
   }
   await supabase.auth.signOut();
+  (await cookies()).delete(SHORT_SESSION_COOKIE);
   redirect("/logowanie");
 }

@@ -1,214 +1,130 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
-import { useFormStatus } from "react-dom";
+import { useActionState, useId, useState, type FormEvent } from "react";
 
+import { useAuthScene } from "@/components/auth/auth-frame";
 import { GoogleButton } from "@/components/auth/google-button";
-import { OrSeparator } from "@/components/auth/or-separator";
+import { Alert, Field, FieldError, Head, LINK, Requirements, Separator, StrengthBar, Submit } from "@/components/auth/parts";
 import { PasswordInput } from "@/components/auth/password-input";
+import { registerScene } from "@/components/auth/scenes";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
-import { Button } from "@/components/controls/button";
-import { Checkbox } from "@/components/controls/checkbox";
-import { TextField } from "@/components/controls/field";
-import {
-  checkPasswordRules,
-  passwordStrength,
-} from "@/lib/auth/password-rules";
+import { Checkbox } from "@/components/ui/checkbox";
+import { checkPasswordRules, withoutEmailName } from "@/lib/auth/password-rules";
 
-import {
-  checkPasswordLeak,
-  resendConfirmation,
-  signInWithGoogle,
-  signUp,
-  type AuthFormState,
-} from "./actions";
-import { CheckInbox } from "./check-inbox";
-import { PasswordRulesList, type LeakStatus } from "./password-rules-list";
-import { StrengthBar } from "./strength-bar";
+import { signUp, type AuthFormState } from "./actions";
+import { CodeStep } from "./code-step";
 
 const POCZATKOWY: AuthFormState = { status: "idle" };
 
-// Przycisk wysyłki. `disabled` w trakcie wysyłania (useFormStatus), `aria-disabled` gdy formularz niekompletny —
-// wtedy klik i Enter nie wysyłają, ale przycisk zostaje w kolejności tabulatora.
-function UtworzKonto({ gotowe }: { gotowe: boolean }) {
-  const { pending } = useFormStatus();
-  return (
-    <Button
-      type="submit"
-      variant="primary"
-      size="lg"
-      disabled={pending}
-      aria-disabled={!gotowe}
-      onClick={(e) => {
-        if (!gotowe) e.preventDefault();
-      }}
-      className="w-full leading-[1.21]"
-    >
-      Utwórz konto
-    </Button>
-  );
-}
-
-// Formularz rejestracji (CRegister.dc.html).
+// Rejestracja w dwóch krokach: dane konta, potem kod z e-maila (CMRegisterBoard, CMRegisterCodeBoard)
 export function RegisterForm() {
-  const [state, formAction] = useActionState(signUp, POCZATKOWY);
-  // Pola trzymamy w stanie, bo React czyści pola formularza po wysłaniu akcji
-  const [displayName, setDisplayName] = useState("");
+  const regulaminId = useId();
+  const [state, formAction, pending] = useActionState(signUp, POCZATKOWY);
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [tos, setTos] = useState(false);
-  const [leak, setLeak] = useState<LeakStatus>("unknown");
+  const [haslo, setHaslo] = useState("");
+  const [regulamin, setRegulamin] = useState(false);
+  // Po pierwszej próbie wysłania błędy widać na bieżąco
+  const [proba, setProba] = useState(false);
+  // „Zmień adres e-mail” wraca do formularza z tego samego wyniku
+  const [powrot, setPowrot] = useState<AuthFormState | null>(null);
 
-  // Reguła „nie ma go w bazie wycieków”: zapytanie do serwera po 400 ms ciszy w polu hasła
-  useEffect(() => {
-    if (!password) return;
-    let nieaktualne = false;
-    const t = setTimeout(async () => {
-      // Błąd sieci lub serwera: stan zostaje „nieznany” (serwer i tak sprawdzi hasło przy wysyłce)
-      try {
-        const wyciek = await checkPasswordLeak(password);
-        if (!nieaktualne) setLeak(wyciek ? "leaked" : "ok");
-      } catch {}
-    }, 400);
-    return () => {
-      nieaktualne = true;
-      clearTimeout(t);
-    };
-  }, [password]);
+  const adres = email.trim();
+  const adresOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adres);
+  const reguly = checkPasswordRules(haslo);
+  const bezNazwy = withoutEmailName(haslo, adres);
+  const hasloOk = reguly.minLength && reguly.lettersAndDigits && bezNazwy;
 
-  if (state.status === "success") {
-    const adres = state.email ?? email;
-    return (
-      <CheckInbox
-        email={adres}
-        onResend={(token) => resendConfirmation(adres, token)}
-      />
-    );
+  if (state.status === "success" && powrot !== state) {
+    return <CodeStep email={state.email ?? adres} onBack={() => setPowrot(state)} />;
   }
 
-  const reguly = checkPasswordRules(password);
-  const gotowe =
-    tos && reguly.minLength && reguly.lettersAndDigits && leak !== "leaked";
-  const silaHasla = passwordStrength(password, leak === "ok");
+  function sprawdz(e: FormEvent<HTMLFormElement>) {
+    setProba(true);
+    if (adresOk && hasloOk && regulamin) return;
+    e.preventDefault();
+    const pole = !adresOk ? "email" : !hasloOk ? "password" : null;
+    if (pole) e.currentTarget.querySelector<HTMLInputElement>(`input[name="${pole}"]`)?.focus();
+    else document.getElementById(regulaminId)?.focus();
+  }
 
   return (
-    // Kontener: grupa karty i stopka „Masz już konto?” poza kartą; w grupie kolejność bloków `order-*`.
-    // Google to osobny <form> (Enter w polach wysyła rejestrację hasłem).
-    <div className="flex flex-1 flex-col gap-4">
-      <div className="flex flex-col gap-4">
-        <div className="order-1 mb-1">
-          <h1 className="m-0 text-xl font-semibold tracking-[-0.015em]">
-            Załóż konto
-          </h1>
-          <p className="mt-1 mb-0 text-muted-foreground">
-            <span>Wyślemy link, żeby potwierdzić Twój e-mail.</span>
-          </p>
-        </div>
+    <div className="flex flex-col gap-4">
+      <Scena rows={[adresOk, reguly.minLength, reguly.lettersAndDigits, regulamin]} />
+      <Head name="nowe konto" meta="plan free · bez karty" title="Załóż konto">
+        Konfiguracja zajmie około 2 minut.
+      </Head>
+      <GoogleButton />
+      <Separator>albo e-mailem</Separator>
 
-        <form
-          action={signInWithGoogle}
-          className="order-2"
-        >
-          <GoogleButton webLabel="Kontynuuj z Google" />
-        </form>
-        <OrSeparator label="lub e-mailem" className="order-3" />
-
-        <form
-          action={formAction}
-          className="order-4 flex flex-col gap-4"
-        >
-          <TextField
-            label="Nazwa"
-            name="displayName"
-            type="text"
-            autoComplete="given-name"
-            placeholder="Jak mamy się do Ciebie zwracać?"
-            required
-            className="leading-[1.21]"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            error={state.fieldErrors?.displayName}
-          />
-          <TextField
-            label="E-mail"
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="ty@example.com"
-            required
-            className="leading-[1.21]"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            error={state.fieldErrors?.email}
-          />
-
-          <div className="flex flex-col">
-            <PasswordInput
-              name="password"
-              label="Hasło"
-              autoComplete="new-password"
-              placeholder="Min. 10 znaków"
-              webPlaceholder="Wpisz, żeby zobaczyć wymagania"
-              value={password}
-              onChange={(v) => {
-                setPassword(v);
-                setLeak("unknown");
-              }}
-            />
-            {/* Pasek siły i lista zasad */}
-            <StrengthBar score={silaHasla} className="mt-2" />
-            <PasswordRulesList password={password} leak={leak} className="mt-2" />
-          </div>
-
-          {/* Własny checkbox nie jest natywnym polem — jego stan przekazujemy ukrytym inputem */}
-          {tos && <input type="hidden" name="tos" value="on" />}
-          <div>
+      <form action={formAction} noValidate onSubmit={sprawdz} className="flex flex-col gap-4">
+        <Field
+          label="E-mail"
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="ty@przyklad.pl"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          error={proba && !adresOk ? (adres ? "To nie wygląda na adres e-mail." : "Wpisz adres e-mail.") : state.fieldErrors?.email}
+        />
+        <PasswordInput
+          name="password"
+          label="Hasło"
+          autoComplete="new-password"
+          placeholder="min. 10 znaków"
+          value={haslo}
+          onChange={setHaslo}
+          error={proba && !hasloOk ? "Hasło nie spełnia wymagań poniżej." : state.fieldErrors?.password}
+        />
+        <StrengthBar password={haslo} email={adres} />
+        <Requirements
+          items={[
+            ["Co najmniej 10 znaków", reguly.minLength],
+            ["Litera i cyfra", reguly.lettersAndDigits],
+            ["Nie zawiera nazwy z e-maila", bezNazwy],
+          ]}
+        />
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-2.5">
             <Checkbox
-              checked={tos}
-              onChange={setTos}
-              label={
-                <>
-                  Akceptuję{" "}
-                  <Link href="/regulamin" className="underline">
-                    regulamin
-                  </Link>{" "}
-                  i{" "}
-                  <Link href="/prywatnosc" className="underline">
-                    politykę prywatności
-                  </Link>
-                  .
-                </>
-              }
+              id={regulaminId}
+              checked={regulamin}
+              aria-invalid={proba && !regulamin ? true : undefined}
+              aria-describedby={proba && !regulamin ? `${regulaminId}-blad` : undefined}
+              onCheckedChange={(v) => setRegulamin(v === true)}
             />
+            <label htmlFor={regulaminId} className="text-[13px] leading-[18px]">
+              Akceptuję{" "}
+              <Link href="/regulamin" className="text-[#2f5239] underline">
+                regulamin
+              </Link>{" "}
+              i{" "}
+              <Link href="/prywatnosc" className="text-[#2f5239] underline">
+                politykę prywatności
+              </Link>
+            </label>
+            {regulamin && <input type="hidden" name="tos" value="on" />}
           </div>
+          {proba && !regulamin && <FieldError id={`${regulaminId}-blad`}>Zaakceptuj regulamin, żeby założyć konto.</FieldError>}
+        </div>
+        <TurnstileWidget status resetKey={state} />
+        {state.status === "error" && state.message && <Alert tone="bad">{state.message}</Alert>}
+        <Submit disabled={pending}>Utwórz konto</Submit>
+      </form>
 
-          <TurnstileWidget resetKey={state} />
-
-          <div className="flex flex-col gap-4">
-            {(state.status === "error" && state.message) ||
-            state.fieldErrors?.tos ? (
-              <p
-                role="alert"
-                className="m-0 text-[13px] text-destructive-foreground"
-              >
-                {state.message ?? state.fieldErrors?.tos}
-              </p>
-            ) : null}
-            <UtworzKonto gotowe={gotowe} />
-          </div>
-        </form>
-      </div>
-
-      <p className="m-0 text-center text-sm text-muted-foreground">
+      <p className="m-0 text-[13px] text-[#52525b]">
         Masz już konto?{" "}
-        <Link
-          href="/logowanie"
-          className="font-medium text-foreground underline"
-        >
+        <Link href="/logowanie" className={LINK}>
           Zaloguj się
         </Link>
       </p>
     </div>
   );
+}
+
+// Osobno, żeby w kroku z kodem scenę podawał tylko CodeStep
+function Scena({ rows }: { rows: boolean[] }) {
+  useAuthScene(registerScene(rows));
+  return null;
 }
