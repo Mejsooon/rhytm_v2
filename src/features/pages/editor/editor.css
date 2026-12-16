@@ -31,6 +31,11 @@
 .dx .bn-inline-content { flex: 1; min-width: 0; overflow-wrap: anywhere; font: inherit; }
 .dx .bn-block-group .bn-block-group { margin-inline-start: 30px; }
 .dx .bn-block-group .bn-block-group .bn-block-outer::before { content: none; }
+/* Zaznaczony blok: jedno tło wokół całego bloku, szersze niż treść; BlockNote maluje osobno każdy element w środku */
+.dx .bn-block-content.ProseMirror-selectednode > *::after, .dx .ProseMirror-selectednode > .bn-block-content > *::after { content: none; }
+.dx .bn-block-content.ProseMirror-selectednode, .dx .ProseMirror-selectednode > .bn-block-content { position: relative; }
+.dx .bn-block-content.ProseMirror-selectednode::after, .dx .ProseMirror-selectednode > .bn-block-content::after { content: ""; position: absolute; inset: 0; border-radius: 3px; background: var(--bn-block-selection-background); box-shadow: 0 0 0 5px var(--bn-block-selection-background); pointer-events: none; }
+.dx .bn-block-content[data-content-type="database"].ProseMirror-selectednode::after, .dx .ProseMirror-selectednode > .bn-block-content[data-content-type="database"]::after { border-radius: 2px; box-shadow: 0 0 0 14px var(--bn-block-selection-background); }
 .dx ::selection { background: rgba(63, 115, 80, 0.2); }
 .dx [data-show-selection] { background: rgba(63, 115, 80, 0.2); }
 

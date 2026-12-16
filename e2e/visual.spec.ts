@@ -392,7 +392,7 @@ test.describe("ekrany z sesją", () => {
     await page.getByRole("button", { name: "Anuluj" }).click();
 
     await page.goto(`/kalendarz?widok=dzien&data=${WTOREK}`);
-    await expect(page.getByTestId("przewijanie")).toBeVisible();
+    await expect(page.locator("#tresc").getByTestId("przewijanie")).toBeVisible();
     await zrzut(page, "kalendarz-dzien", projekt);
 
     await page.goto(`/kalendarz?widok=miesiac&data=${WTOREK}`);

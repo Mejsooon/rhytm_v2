@@ -68,7 +68,7 @@ it("tytuł bazy nie rusza jej widoków", async () => {
 
 it("szablon albo CSV: wartości sprawdzone, kolumny po kolei; baza z wierszami odmawia", async () => {
   const [N, C] = [id(10), id(11)];
-  const widok = { id: "v", name: "Tabela", layout: "table" as const, filters: [], sort: [], hidden_field_ids: [], group_by: null, date_field: null };
+  const widok = { id: "v", name: "Tabela", layout: "table" as const, filters: [], sort: [], hidden_field_ids: [], group_by: null, date_field: null, hide_title: false };
   const dane = {
     title: "Zakupy",
     settings: { version: 2 as const, views: [widok], active_view_id: "v", column_widths: {} },

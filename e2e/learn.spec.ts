@@ -172,7 +172,7 @@ test.describe("Nauka", () => {
     // Kalendarz w drugiej karcie: w pierwszej zostaje toast z „Cofnij”
     const kalendarz = await page.context().newPage();
     const blok = kalendarz.getByRole("button", { name: new RegExp(`^Kryptografia, ${dzienJutra} 10:00.*cykliczny$`, "i") });
-    const pustyDzien = kalendarz.getByTestId(`kolumna-${jutro}`);
+    const pustyDzien = kalendarz.locator("#tresc").getByTestId(`kolumna-${jutro}`);
     await kalendarz.goto(`/kalendarz?widok=dzien&data=${jutro}`);
     await expect(blok).toBeVisible();
 

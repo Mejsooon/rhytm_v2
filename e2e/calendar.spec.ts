@@ -222,7 +222,7 @@ test.describe("kalendarz (web)", () => {
   }, info) => {
     await zalozKontoKalendarza(page, info.project.name);
     await page.goto(TYDZIEN);
-    const siatka = page.getByTestId("przewijanie");
+    const siatka = page.locator("#tresc").getByTestId("przewijanie");
     await expect(siatka).toBeVisible();
     expect(
       await page.evaluate(
@@ -312,7 +312,7 @@ test.describe("kalendarz (web)", () => {
     await expect(
       page.getByRole("heading", { level: 2, name: "Styczeń 2027" }),
     ).toBeVisible();
-    await expect(page.getByTestId("przewijanie").getByRole("button", { name: /Matematyka/ })).toBeVisible();
+    await expect(page.locator("#tresc").getByTestId("przewijanie").getByRole("button", { name: /Matematyka/ })).toBeVisible();
     await expect(page.getByRole("complementary", { name: "Plan dnia" })).toHaveCount(0);
     await page.getByRole("link", { name: "Następny dzień" }).click();
     await expect(page).toHaveURL(new RegExp(`data=${SRODA}`));

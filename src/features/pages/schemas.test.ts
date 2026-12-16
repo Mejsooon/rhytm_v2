@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { importOptionsSchema, storedSettingsSchema } from "./schemas";
 
 it("ustawienia bazy: ukryte kolumny do 200 pozycji, widoków do 30", () => {
-  const widok = { id: "w1", name: "Widok", layout: "table", filters: [], sort: [], hidden_field_ids: [] as string[], group_by: null, date_field: null };
+  const widok = { id: "w1", name: "Widok", layout: "table", filters: [], sort: [], hidden_field_ids: [] as string[], group_by: null, date_field: null, hide_title: false };
   const ok = (views: object[]) => storedSettingsSchema.safeParse({ version: 2, views, active_view_id: "w1", column_widths: {} }).success;
   expect(ok([{ ...widok, hidden_field_ids: ["a".repeat(64)] }])).toBe(true);
   expect(ok([{ ...widok, hidden_field_ids: ["a".repeat(65)] }])).toBe(false);

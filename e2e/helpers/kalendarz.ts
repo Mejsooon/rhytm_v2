@@ -106,21 +106,22 @@ export async function zasiejZadanie(
 }
 
 // Czeka, aż siatka (cała doba o stałej wysokości godziny) zrobi początkowe przewinięcie do 07:00.
+// #tresc: przy wczytywaniu Next trzyma obok chwilową, ukrytą kopię ekranu ze strumienia, a ona nie ma się liczyć.
 // Klik czy przeciągnięcie przed tym trafiłoby w inną godzinę, a pomiar ramek bloków byłby przesunięty.
 export async function czekajNaSiatke(page: Page) {
-  await expect(page.getByTestId("przewijanie")).toHaveAttribute("data-gotowa", "true", { timeout: 10_000 });
+  await expect(page.locator("#tresc").getByTestId("przewijanie")).toHaveAttribute("data-gotowa", "true", { timeout: 10_000 });
 }
 
 // Wysokość godziny w px: kolumna dnia ma zawsze pełne 24 godziny
 export async function wysokoscGodziny(page: Page, dzien: string) {
   await czekajNaSiatke(page);
-  return (await page.getByTestId(`kolumna-${dzien}`).boundingBox())!.height / 24;
+  return (await page.locator("#tresc").getByTestId(`kolumna-${dzien}`).boundingBox())!.height / 24;
 }
 
 // Klik w pusty slot kolumny dnia o danej minucie od północy (ćwierć godziny w dół = środek pierwszej półgodziny)
 export async function kliknijSlot(page: Page, dzien: string, minuta: number) {
   const godzina = await wysokoscGodziny(page, dzien);
-  await page.getByTestId(`kolumna-${dzien}`).click({ position: { x: 40, y: (minuta / 60) * godzina + godzina / 4 } });
+  await page.locator("#tresc").getByTestId(`kolumna-${dzien}`).click({ position: { x: 40, y: (minuta / 60) * godzina + godzina / 4 } });
 }
 
 // Odpowiedź akcji serwera, która coś zapisuje: POST z nagłówkiem next-action i argumentami. Akcje bez argumentów
