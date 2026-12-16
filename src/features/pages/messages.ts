@@ -18,6 +18,9 @@ export const WPIS_ZMIENIONY = "Ten wpis zmienił się w innej karcie. Sprawdź g
 export const WIERSZA_NIE_MA = "Tego wiersza już nie ma. Odśwież stronę.";
 export const TRESC_ZMIENIONA = "Ta treść zmieniła się w innej karcie. Skopiuj swój tekst i odśwież stronę.";
 
+export const STRONY_NIE_MA = "Tej strony już nie ma. Odśwież ekran.";
+export const STRONA_ZMIENIONA = "Ta strona zmieniła się w innej karcie. Skopiuj swój tekst i odśwież stronę.";
+
 export const ZA_DUZO_OPCJI = "Kolumna może mieć najwyżej 100 opcji.";
 
 // Akcje na wielu wierszach naraz (limit 500) i import CSV (limit 5000 wierszy)

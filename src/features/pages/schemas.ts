@@ -3,8 +3,9 @@ import { z } from "zod";
 import { idSchema } from "@/features/calendar/schemas";
 import { FIELD_ROLES, NUMBER_FORMATS, OPTION_ROLES } from "./fields";
 import { IMPORT_ZA_DUZO, ZA_DUZO_WIERSZY } from "./messages";
-import { bodyBytes, MAX_BLOCKS, MAX_BLOCK_TEXT, MAX_BODY_BYTES } from "./page-model";
-import { PAGE_TEMPLATE_KEYS } from "./templates";
+import { BLOCK_TYPES, docBytes, eachBlock, IMG, MAX_DOC_BLOCKS, MAX_PAGE_BYTES, MAX_ROW_BYTES, type DocBlock } from "./doc-model";
+import { ICON_FORMAT } from "./icons";
+import { LAYOUTS, MAX_VIEWS } from "./page-model";
 
 export { idSchema };
 
@@ -12,12 +13,8 @@ export const pageTitleSchema = z
   .string()
   .max(200, "Tytuł może mieć maksymalnie 200 znaków.");
 
-// '' (brak ikony → domyślna tabela) albo `lucide:<nazwa>`; regex jak w constraincie `pages_icon_format`
-export const pageIconSchema = z
-  .string()
-  .trim()
-  .max(64, "Ikona jest zbyt długa.")
-  .regex(/^(lucide:[a-z0-9]+(-[a-z0-9]+)*)?$/, "Ikona ma nieprawidłowy format.");
+// Zapis z icons.ts; regex jak w constraincie `pages_icon_format`
+export const pageIconSchema = z.string().max(100).regex(ICON_FORMAT, "Ikona ma nieprawidłowy format.");
 
 export const fieldNameSchema = z
   .string()
@@ -97,66 +94,23 @@ const filterCond = z.object({
   value: z.unknown().optional(),
 });
 
-const unit = z.tuple([z.string(), z.string(), z.string()]);
-
-const columnSummary = z.object({
-  kind: z.string().min(1),
-  option_id: z.string().optional(),
-  unit: unit.optional(),
-  where: z.object({ field_id: z.string(), option_id: z.string() }).optional(),
-});
-
-const pinnedCard = z.object({
-  label: z.string().max(80),
-  field_id: z.string().min(1),
-  aggregation: z.enum([
-    "count_option",
-    "count_option_of_total",
-    "count_option_in_year",
-    "avg",
-    "nearest_date",
-    "count_distinct",
-    "sum_month",
-    "sum_year",
-    "next_renewal",
-  ]),
-  option_id: z.string().optional(),
-  date_field_id: z.string().optional(),
-  title_field_id: z.string().optional(),
-  done_option_id: z.string().optional(),
-  unit: unit.optional(),
-  width: z.number().int().min(180).max(4000).optional(),
-});
-
 const tableView = z.object({
   id: z.string().min(1).max(64),
-  name: z.string().trim().min(1).max(40),
+  name: z.string().trim().min(1).max(60),
+  layout: z.enum(LAYOUTS),
   filters: z.array(filterCond).max(50),
   sort: z.array(sortKey).max(10),
-  group_by: z.string().min(1).max(64).nullable(),
-  layout: z.enum(["table", "board"]),
   hidden_field_ids: z.array(z.string().max(64)).max(200),
+  group_by: z.string().min(1).max(64).nullable(),
+  date_field: z.string().min(1).max(64).nullable(),
 });
 
-export const tableSettingsPatchSchema = z.object({
-  sort: z.array(sortKey).max(10).optional(),
-  filters: z.array(filterCond).max(50).optional(),
-  hidden_field_ids: z.array(z.string().max(64)).max(200).optional(),
-  column_summaries: z.record(z.string(), columnSummary).optional(),
-  pinned_cards: z.array(pinnedCard).max(20).optional(),
-  column_widths: z.record(z.string(), z.number().int().min(72).max(4000)).optional(),
-  views: z.array(tableView).max(20).optional(),
-  active_view_id: z.string().min(1).max(64).nullable().optional(),
-  group_by: z.string().min(1).max(64).nullable().optional(),
-  layout: z.enum(["table", "board", "cards"]).optional(),
-  all_view: z.object({ sort: z.array(sortKey).max(10), hidden_field_ids: z.array(z.string().max(64)).max(200) }).nullable().optional(),
-  // Roczny cel modułu (Książki: „Przeczytane w roku / cel”)
-  year_goal: z.number().int().min(1).max(1000).optional(),
-  // Zwinięte grupy: do 50 kluczy (widoki i „all”), do 200 wpisów w kluczu
-  collapsed_groups: z
-    .record(z.string().max(64), z.array(z.string().max(64)).max(200))
-    .refine((o) => Object.keys(o).length <= 50)
-    .optional(),
+// StoredSettings z table-model
+export const storedSettingsSchema = z.object({
+  version: z.literal(2),
+  views: z.array(tableView).min(1).max(MAX_VIEWS, `Baza może mieć najwyżej ${MAX_VIEWS} widoków.`),
+  active_view_id: z.string().min(1).max(64),
+  column_widths: z.record(z.string().max(64), z.number().int().min(72).max(4000)),
 });
 
 export const rowValuesSchema = z.record(z.string(), z.unknown());
@@ -184,14 +138,6 @@ export const importOptionsSchema = z.record(
 );
 
 // ---------- Strony użytkownika ----------
-
-export const pageColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Kolor ma nieprawidłowy format.");
-export const pagePatchSchema = z.object({
-  title: pageTitleSchema.trim().optional(),
-  description: z.string().trim().max(300, "Opis może mieć maksymalnie 300 znaków.").optional(),
-  color: pageColorSchema.optional(),
-  icon: pageIconSchema.optional(),
-});
 
 const PAGE_FIELD_TYPES = ["text", "url", "select", "status", "number", "date", "checkbox", "rating"] as const;
 
@@ -235,20 +181,33 @@ export const columnUndoSchema = z.object({
 });
 
 export const imagePathSchema = z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/, "Nieprawidłowa ścieżka zdjęcia.");
-// Treść wiersza (r. 20). Baza liczy 300 KB w swoim, trochę dłuższym zapisie JSON, stąd zapas.
-export const rowBodySchema = z
-  .array(
-    z.object({
-      id: z.string().min(1).max(64),
-      t: z.enum(["text", "h", "todo", "img", "link"]),
-      v: z.string().max(MAX_BLOCK_TEXT, "Jeden blok może mieć najwyżej 5000 znaków."),
-      on: z.boolean().optional(),
-      path: imagePathSchema.optional(),
-      title: z.string().max(200).optional(),
-    }),
-  )
-  .max(MAX_BLOCKS, "Wiersz może mieć najwyżej 200 bloków.")
-  .refine((b) => bodyBytes(b) <= MAX_BODY_BYTES, "Treść wiersza jest za długa.");
+// Dokument strony i treść wiersza. Budowy bloków pilnuje edytor, który i tak czyści to, czego nie zna; tu liczą się typy,
+// granice i odnośniki, z których korzysta reszta aplikacji.
+const blok: z.ZodType<DocBlock> = z.lazy(() =>
+  z.object({
+    id: z.string().min(1).max(64),
+    type: z.enum(BLOCK_TYPES),
+    // undefined: edytor trzyma tak props bez wartości; w JSON-ie znikają
+    props: z.record(z.string(), z.union([z.string().max(5000), z.number(), z.boolean(), z.undefined()])).optional(),
+    content: z.unknown().optional(),
+    children: z.array(blok).optional(),
+  }),
+);
+const dokument = (bajty: number, zaDlugi: string) =>
+  z
+    .array(blok)
+    .max(MAX_DOC_BLOCKS, `Najwięcej zmieści się ${MAX_DOC_BLOCKS} bloków.`)
+    .refine((d) => docBytes(d) <= bajty, zaDlugi)
+    .refine((d) => {
+      for (const { type, props } of eachBlock(d)) {
+        if (type === "image" && props?.url && !(String(props.url).startsWith(IMG) && imagePathSchema.safeParse(String(props.url).slice(IMG.length)).success)) return false;
+        if ((type === "database" || type === "page") && props?.ref && !idSchema.safeParse(props.ref).success) return false;
+      }
+      return true;
+    }, "Treść ma nieprawidłowy format.");
+export const pageBodySchema = dokument(MAX_PAGE_BYTES, "Strona jest za długa. Przenieś część treści na podstronę.");
+export const rowBodySchema = dokument(MAX_ROW_BYTES, "Treść wiersza jest za długa. Przenieś część na stronę.");
+export const refsSchema = z.array(idSchema).max(MAX_DOC_BLOCKS);
 
 export const newRowSchema = z.object({ id: idSchema, parentId: idSchema.nullable(), values: rowValuesSchema });
 export const rowCopiesSchema = z
@@ -267,19 +226,19 @@ export const importSchema = z.object({
 });
 
 export const linksSchema = z.array(z.string().trim().min(1).max(2000, "Adres jest za długi.")).max(100, "Naraz wkleisz najwyżej 100 linków.");
-const nowaStrona = { title: pageTitleSchema.trim(), color: pageColorSchema };
-// Dane okna „Nowa strona”; csv to wynik parseCsv, links to wynik splitLinks
-export const newPageSchema = z.discriminatedUnion("start", [
-  z.object({ start: z.literal("tpl"), ...nowaStrona, template: z.enum(PAGE_TEMPLATE_KEYS) }),
-  z.object({ start: z.literal("blank"), ...nowaStrona }),
-  z.object({
-    start: z.literal("csv"),
-    ...nowaStrona,
-    csv: z.object({
-      header: z.array(z.string()).min(1, "Plik jest pusty.").max(100, "Plik ma za dużo kolumn. Maksymalnie 100."),
-      rows: z.array(z.array(z.string())).max(5000, IMPORT_ZA_DUZO),
-    }),
-  }),
-  z.object({ start: z.literal("paste"), ...nowaStrona, links: linksSchema.min(1, "Wklej co najmniej jeden poprawny link.") }),
-]);
-export type NewPageInput = z.infer<typeof newPageSchema>;
+
+export const pagePatchSchema = z.object({
+  title: pageTitleSchema.trim().optional(),
+  icon: pageIconSchema.optional(),
+  cover: z.number().int().min(1).max(5).nullable().optional(),
+  narrow: z.boolean().optional(),
+});
+export const databasePatchSchema = z.object({ title: pageTitleSchema.trim().optional(), fresh: z.boolean().optional() });
+// Kolumny i wiersze, które zastępują pustą bazę (szablon albo CSV)
+export const databaseStartSchema = z.object({
+  title: pageTitleSchema.trim(),
+  settings: storedSettingsSchema,
+  fields: z.array(z.object({ ...kolumna, isTitle: z.boolean() })).min(1).max(100),
+  columns: importSchema.shape.columns,
+  rows: z.array(importSchema.shape.rows.element).max(5000, IMPORT_ZA_DUZO),
+});

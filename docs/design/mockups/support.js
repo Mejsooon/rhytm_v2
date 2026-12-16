@@ -11,6 +11,7 @@
     this.state = Object.assign({}, this.state, next);
     if (this.__rerender) this.__rerender();
   };
+  DCLogic.prototype.forceUpdate = function () { if (this.__rerender) this.__rerender(); };
   window.DCLogic = DCLogic;
 
   var TABLE_TAGS = { 'dc-t-table': 'table', 'dc-t-thead': 'thead', 'dc-t-tbody': 'tbody', 'dc-t-tfoot': 'tfoot', 'dc-t-tr': 'tr', 'dc-t-td': 'td', 'dc-t-th': 'th', 'dc-t-colgroup': 'colgroup', 'dc-t-col': 'col', 'dc-t-caption': 'caption' };
@@ -122,7 +123,10 @@
         if (m) v = lookup(m[1], scopes); else { v = interp(a.value, scopes); if (/^-?\d+(\.\d+)?$/.test(v)) v = Number(v); }
         props[camel(a.name)] = v;
       });
-      var inst = new def.Cls(props);
+      // Osadzony komponent przeżywa kolejne rysowania, więc trzyma stan i wie, kiedy jest już na ekranie
+      var key = node.getAttribute('name') + ':' + (ctx.n = (ctx.n || 0) + 1), inst = ctx.insts[key];
+      if (!inst) { inst = ctx.insts[key] = new def.Cls(props); if (!inst.state) inst.state = {}; inst.__rerender = ctx.rerender; }
+      ctx.shown.push([inst, inst.__mounted ? inst.props : null]);
       inst.props = props;
       var wrap = document.createElement('div');
       wrap.style.display = 'contents';
@@ -187,18 +191,23 @@
     var inst = new page.Cls(Object.assign({}, page.props));
     inst.props = Object.assign({}, page.props, inst.props);
     if (!inst.state) inst.state = {};
-    var queued = false;
+    var queued = false, insts = {};
     function render() {
       queued = false;
       var vals = {};
       try { vals = inst.renderVals ? inst.renderVals() : {}; } catch (e) { console.error(e); }
       var frag = document.createDocumentFragment();
-      var ctx = { selects: [] };
+      var ctx = { selects: [], insts: insts, shown: [], rerender: function () { inst.__rerender(); } };
       renderChildren(tpl, frag, [vals], ctx);
       var active = document.activeElement, activeId = active && active.getAttribute && active.getAttribute('aria-label');
       host.textContent = '';
       host.appendChild(frag);
       if (activeId) { var again = host.querySelector('[aria-label="' + activeId.replace(/"/g, '\\"') + '"]'); if (again && again.focus) again.focus(); }
+      ctx.shown.concat([[inst, inst.__mounted ? inst.props : null]]).forEach(function (x) {
+        try {
+          if (x[1]) { if (x[0].componentDidUpdate) x[0].componentDidUpdate(x[1]); } else { x[0].__mounted = true; if (x[0].componentDidMount) x[0].componentDidMount(); }
+        } catch (e) { console.error(e); }
+      });
     }
     inst.__rerender = function () { if (!queued) { queued = true; requestAnimationFrame(render); } };
     loadImports(tpl, render);

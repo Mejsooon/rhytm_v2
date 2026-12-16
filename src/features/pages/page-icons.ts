@@ -64,10 +64,9 @@ import {
   Zap,
 } from "lucide-react";
 
-// Ikony stron: w `pages.icon` zapisujemy tylko `lucide:<nazwa>` albo '' (brak → domyślna tabela).
-// Nazwa musi należeć do `iconNames` z `lucide-react/dynamic`.
+// Zestaw Lucide w okienku ikon. Zapis ikony opisuje icons.ts; nazwa musi należeć do `iconNames` z `lucide-react/dynamic`.
 
-// Polecane ikony (pokazywane w pickerze przy pustym zapytaniu): [nazwa Lucide, polskie słowa do wyszukiwania].
+// Polecane ikony (pierwsze w okienku): [nazwa Lucide, polskie słowa do wyszukiwania].
 // Nazwy z mapy emoji → Lucide z migracji 20261123100000 plus kilka ikon z dawnej listy ikon.
 export const ICON_KEYWORDS: readonly (readonly [string, string])[] = [
   ["book-open", "książki books czytanie biblioteka książka book"],
@@ -201,35 +200,13 @@ export const IKONY_POLECANE: Record<string, LucideIcon> = {
   "flag": Flag,
 };
 
-// Tekst z bazy → nazwa ikony Lucide; wszystko spoza formatu (stare emoji, kolory, śmieci) → null,
-// czyli ikona domyślna. Regex jak w constraincie `pages_icon_format`.
-export function parsePageIcon(raw: string): string | null {
-  const dopasowanie = /^lucide:([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(raw);
-  return dopasowanie === null ? null : dopasowanie[1];
-}
+// Bez wielkości liter i polskich znaków („ksiazki” znajduje „książki”)
+export const bezZnakow = (tekst: string) => tekst.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
 
-// Wyszukiwanie w pickerze: bez wielkości liter i polskich znaków („ksiazki” znajduje „książki”).
-// Najpierw trafienia z polskich słów polecanych ikon, potem z nazwy w całym zestawie (bez duplikatów).
-// `more` = trafień jest więcej niż `limit`. Puste zapytanie → polecane ikony.
-export function searchIcons(
-  query: string,
-  all: readonly string[],
-  limit: number,
-): { names: string[]; more: boolean } {
-  const fraza = query.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
-  if (fraza === "") {
-    const polecane = ICON_KEYWORDS.map(([nazwa]) => nazwa);
-    return { names: polecane.slice(0, limit), more: polecane.length > limit };
-  }
-
-  const trafione = new Set<string>();
-  for (const [nazwa, slowa] of ICON_KEYWORDS) {
-    const slowaBezZnakow = slowa.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
-    if (slowaBezZnakow.includes(fraza)) trafione.add(nazwa);
-  }
-  for (const nazwa of all) {
-    if (nazwa.includes(fraza)) trafione.add(nazwa);
-  }
-  const wszystkie = [...trafione];
-  return { names: wszystkie.slice(0, limit), more: wszystkie.length > limit };
+// Wyszukiwanie w okienku ikon: najpierw trafienia z polskich słów i nazw polecanych ikon, potem z nazw w całym zestawie.
+// Puste zapytanie → polecane, a za nimi cała reszta.
+export function searchIcons(query: string, all: readonly string[]): string[] {
+  const fraza = bezZnakow(query);
+  const polecane = ICON_KEYWORDS.filter(([nazwa, slowa]) => bezZnakow(`${nazwa} ${slowa}`).includes(fraza)).map(([nazwa]) => nazwa);
+  return [...new Set([...polecane, ...all.filter((nazwa) => nazwa.includes(fraza))])];
 }

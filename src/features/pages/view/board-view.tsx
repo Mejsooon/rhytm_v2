@@ -1,180 +1,137 @@
 "use client";
 
-// Widok Tablica (CMPageBoard .brd): kolumna na każdą opcję Statusu albo Wyboru. Kartę przenosi przycisk „→” albo przeciągnięcie.
+// Widok Tablica (CMPageBoard .brd): kolumna na każdą opcję Statusu albo Wyboru. Kartę przenosi mysz albo ← i →, Enter otwiera.
 import { useLayoutEffect, useRef, useState } from "react";
+import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { boardField, boardLanes, cardOf, cellText, linkField, optionTone, rowTitle, type BoardLane, type PageRow, type PageTree } from "../page-model";
-import type { PageStore } from "../use-page-store";
-import { idKarty, NA_RAZ, NAZWA } from "./cards-view";
+import type { DatabaseStore } from "../database-store";
+import { hasContent } from "../doc-model";
+import { boardField, boardLanes, optionTone, rowProps, rowTitle, type CellValue, type PageRow, type PageTree } from "../page-model";
+import { NA_RAZ } from "./cards-view";
+import { OptionPill, RowIcon, RowProps } from "./parts";
+import { useDrag } from "./use-drag";
 
-// Przy większej liczbie kolumn karta pokazuje tyle przycisków „→”, resztę odsłania „…”
-const PRZYCISKI = 4;
-const PRZYCISK = "h-8 max-w-full rounded-[6px] border-black/10 px-2.5 text-[12.5px] font-normal text-[#52525b]";
-const idKolumny = (fieldId: string, laneId: string) => `kolumna-${fieldId}-${laneId}`;
-
-export function BoardView({ store, tree, onOpen }: { store: PageStore; tree: PageTree; onOpen: (id: string) => void }) {
-  const { fields, readOnly } = store;
-  const pole = boardField(fields);
-  const link = linkField(fields);
-  const lanes = boardLanes(fields, tree);
-
-  const [przeciagana, setPrzeciagana] = useState<{ row: PageRow; z: string } | null>(null);
-  const [nad, setNad] = useState<string | null>(null);
-  const [rozwinieta, setRozwinieta] = useState<string | null>(null);
+export function BoardView({ store, tree, panelRowId, onOpen, onNew }: { store: DatabaseStore; tree: PageTree; panelRowId: string | null; onOpen: (id: string) => void; onNew: (values: Record<string, CellValue>) => void }) {
+  const { fields, rows, settings } = store;
+  const pole = boardField(fields, settings);
+  const lanes = pole ? boardLanes(pole, tree) : [];
+  const tablica = useRef<HTMLDivElement>(null);
+  const { start, justDropped } = useDrag();
+  const [ruch, setRuch] = useState<{ id: string; to: string } | null>(null);
   // Ostatnio przeniesiona karta jest widoczna także poza limitem kolumny
   const [przeniesiona, setPrzeniesiona] = useState<string | null>(null);
   // Karty dołożone w kolumnie przez „Pokaż więcej”
   const [dolozone, setDolozone] = useState<Record<string, number>>({});
-  const limit = (laneId: string) => Math.ceil(NA_RAZ / lanes.length) + (dolozone[laneId] ?? 0);
 
   // Karta montuje się w nowej kolumnie od nowa, więc fokus trzeba jej oddać; gdy schował ją filtr, dostaje go kolumna
-  const fokus = useRef<{ id: string; z: string | null; kolumna: string; mysz: boolean } | null>(null);
+  const fokus = useRef<{ id: string; kolumna: string } | null>(null);
   useLayoutEffect(() => {
     const f = fokus.current;
-    if (!f || !pole || lanes.some((l) => l.id === f.z && l.rows.some((r) => r.id === f.id))) return;
+    if (!f) return;
     fokus.current = null;
-    (document.getElementById(idKarty(f.id)) ?? document.getElementById(idKolumny(pole.id, f.kolumna)))?.focus({ preventScroll: f.mysz });
+    (tablica.current?.querySelector<HTMLElement>(`[data-wiersz="${f.id}"]`) ?? tablica.current?.querySelector<HTMLElement>(`[data-kolumna="${f.kolumna}"]`))?.focus({ preventScroll: true });
   });
 
   if (!pole) return null;
 
-  function przenies(row: PageRow, z: string, lane: BoardLane, mysz: boolean) {
-    fokus.current = { id: row.id, z, kolumna: lane.id, mysz };
+  function przenies(row: PageRow, to: string, zFokusem: boolean) {
+    if (to === (lanes.find((l) => l.rows.includes(row))?.id ?? to)) return;
+    if (zFokusem) fokus.current = { id: row.id, kolumna: to };
     setPrzeniesiona(row.id);
-    setRozwinieta(null);
-    void store.setCells([row.id], pole!.id, lane.id || null, `Przeniesiono „${rowTitle(row, fields)}” do: ${lane.label}`).then((ok) => {
-      // Nieudany zapis odsyła kartę z powrotem
-      if (!ok && document.activeElement === document.body) document.getElementById(idKarty(row.id))?.focus({ preventScroll: mysz });
-    });
-  }
-  function koniec() {
-    setPrzeciagana(null);
-    setNad(null);
+    void store.setCell(row.id, pole!.id, to || null);
   }
 
   return (
-    <div className="grid items-start gap-3 overflow-x-auto px-6 pt-4 pb-5" style={{ gridTemplateColumns: `repeat(${lanes.length}, minmax(240px, 1fr))` }}>
-      {lanes.map((lane) => {
-        const ile = limit(lane.id);
+    <div ref={tablica} className="grid items-start gap-3 overflow-x-auto pt-2 pb-1" style={{ gridTemplateColumns: `repeat(${lanes.length}, minmax(220px, 1fr))` }}>
+      {lanes.map((lane, nr) => {
+        const ton = optionTone(lane.option?.color ?? "");
+        const ile = Math.ceil(NA_RAZ / lanes.length) + (dolozone[lane.id] ?? 0);
         const karty = lane.rows.filter((r, i) => i < ile || r.id === przeniesiona);
-        const inne = lanes.filter((l) => l !== lane);
         return (
           <section
             key={lane.id}
-            id={idKolumny(pole.id, lane.id)}
+            data-kolumna={lane.id}
             tabIndex={-1}
             aria-label={lane.label}
-            // Tylko nasze karty: plik upuszczony z pulpitu nie jest przyjmowany
-            onDragOver={(e) => {
-              if (!przeciagana) return;
-              e.preventDefault();
-              setNad(lane.id);
-            }}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setNad(null);
-            }}
-            onDrop={(e) => {
-              if (!przeciagana) return;
-              e.preventDefault();
-              koniec();
-              if (przeciagana.z !== lane.id) przenies(przeciagana.row, przeciagana.z, lane, true);
-            }}
-            className={cn(
-              "flex min-w-0 flex-col gap-2 rounded-[8px] border border-black/[.07] bg-[#fafafa] p-2 transition-colors duration-150 outline-none focus-visible:shadow-focus",
-              nad === lane.id && "border-[#3f7350] bg-[#eef5f0]",
-            )}
+            className={cn("flex min-w-0 flex-col gap-2 rounded-[10px] p-2.5 outline-none focus-visible:shadow-focus", ruch?.to === lane.id && "shadow-[inset_0_0_0_2px_#3f7350]")}
+            style={{ background: `color-mix(in srgb, ${ton.background} 45%, #fff)` }}
           >
-            <header className="flex min-w-0 items-center gap-2 px-1.5 pt-1.5 pb-1 font-mono text-[11px] leading-5">
-              <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: optionTone(lane.option?.color ?? "").dot }} />
-              <b title={lane.label} className="truncate font-medium tracking-[.07em] text-[#18181b] uppercase">
-                {lane.label}
-              </b>
-              <span className="ml-auto text-[#6b6b73]">{lane.rows.length}</span>
+            <header className="flex min-h-[26px] min-w-0 items-center gap-2">
+              <OptionPill option={lane.option ?? { id: "", label: lane.label, color: "" }} className="text-[13px]" />
+              <span className="flex-none font-mono text-[12px] text-[#6b6b73]">{lane.rows.length}</span>
             </header>
             {karty.map((row) => {
-              const k = cardOf(row, fields, tree.rows);
-              const sub = k.url && link ? cellText(k.url, link) : k.sub;
-              const wszystkie = rozwinieta === row.id;
+              const tytul = rowTitle(row, fields);
               return (
                 <article
                   key={row.id}
                   data-wiersz={row.id}
-                  draggable={!readOnly}
-                  onDragStart={(e) => {
-                    e.dataTransfer.effectAllowed = "move";
-                    e.dataTransfer.setData("text/plain", k.title);
-                    setPrzeciagana({ row, z: lane.id });
+                  data-fokus=""
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${tytul}, ${lane.label}. Enter otwiera, strzałki w bok przenoszą`}
+                  onPointerDown={(e) => {
+                    let to = lane.id;
+                    start(e, {
+                      cursor: "grabbing",
+                      threshold: 6,
+                      scroll: tablica.current,
+                      onMove(x) {
+                        const nad = [...(tablica.current?.querySelectorAll<HTMLElement>("[data-kolumna]") ?? [])].find((l) => {
+                          const r = l.getBoundingClientRect();
+                          return x >= r.left && x <= r.right;
+                        });
+                        to = nad?.dataset.kolumna ?? to;
+                        setRuch((r) => (r?.to === to ? r : { id: row.id, to }));
+                      },
+                      onEnd(cancelled) {
+                        setRuch(null);
+                        if (!cancelled) przenies(row, to, false);
+                      },
+                    });
                   }}
-                  onDragEnd={koniec}
+                  onClick={() => !justDropped() && onOpen(row.id)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    const obok = e.key === "ArrowRight" ? lanes[nr + 1] : e.key === "ArrowLeft" ? lanes[nr - 1] : undefined;
+                    if (e.key !== "Enter" && e.key !== " " && !obok) return;
+                    e.preventDefault();
+                    if (obok) przenies(row, obok.id, true);
+                    else onOpen(row.id);
+                  }}
                   className={cn(
-                    "flex min-w-0 animate-[rh-mnin_.25s_cubic-bezier(.16,1,.3,1)_backwards] flex-col items-start gap-1 rounded-[6px] border border-black/[.07] bg-white p-3",
-                    !readOnly && "cursor-grab",
-                    przeciagana?.row.id === row.id && "opacity-40",
+                    "flex min-w-0 cursor-pointer flex-col items-start gap-[7px] rounded-[6px] border border-black/[.07] bg-white p-3 shadow-xs outline-none select-none hover:border-black/[.16] focus-visible:shadow-focus",
+                    panelRowId === row.id && "border-[#3f7350]/50 bg-[#f1f6f2]",
+                    ruch?.id === row.id && "opacity-35",
                   )}
                 >
-                  <button type="button" data-fokus="" id={idKarty(row.id)} title={k.title} onClick={() => onOpen(row.id)} className={cn(NAZWA, "-my-0.5")}>
-                    {k.title}
-                  </button>
-                  {sub && (
-                    <span title={sub} className="max-w-full truncate font-mono text-[11.5px] leading-5 text-[#6b6b73]">
-                      {sub}
-                    </span>
-                  )}
-                  {k.rating && (
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px] leading-5 text-[#52525b]">
-                      <i aria-hidden="true" className="size-2 rounded-[2px] bg-[#d0882a]" />
-                      {k.rating}
-                    </span>
-                  )}
-                  {!readOnly && inne.length > 0 && (
-                    <div className="mt-1.5 flex max-w-full flex-wrap gap-1">
-                      {(wszystkie ? inne : inne.slice(0, PRZYCISKI)).map((l) => (
-                        <Button
-                          key={l.id}
-                          variant="outline"
-                          size="sm"
-                          aria-label={`Przenieś „${k.title}” do: ${l.label}`}
-                          // detail 0 = klawiatura: wtedy ekran przewija się do karty
-                          onClick={(e) => przenies(row, lane.id, l, e.detail > 0)}
-                          className={PRZYCISK}
-                        >
-                          <span className="truncate">→ {l.label}</span>
-                        </Button>
-                      ))}
-                      {inne.length > PRZYCISKI && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          aria-label={`Wszystkie kolumny dla „${k.title}”`}
-                          aria-expanded={wszystkie}
-                          onClick={() => setRozwinieta(wszystkie ? null : row.id)}
-                          className={PRZYCISK}
-                        >
-                          {wszystkie ? "Mniej" : `… ${inne.length - PRZYCISKI}`}
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                  <div className="flex max-w-full min-w-0 items-center gap-2">
+                    {row.icon && <RowIcon icon={row.icon} filled={hasContent(row.body)} />}
+                    <b title={tytul} className="min-w-0 truncate text-[14px] leading-5 font-medium">
+                      {tytul}
+                    </b>
+                  </div>
+                  <RowProps props={rowProps(row, fields, settings, rows, pole.id)} />
                 </article>
               );
             })}
-            {karty.length === 0 && <span className="px-1.5 py-3 text-center font-mono text-[11px] text-[#6b6b73]">pusto</span>}
             {lane.rows.length > karty.length && (
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={`Pokaż więcej: ${lane.label}`}
-                onClick={() => {
-                  // Przycisk może zniknąć, więc fokus przejmuje pierwsza dołożona karta
-                  fokus.current = { id: lane.rows.find((r) => !karty.includes(r))!.id, z: null, kolumna: lane.id, mysz: true };
-                  setDolozone({ ...dolozone, [lane.id]: (dolozone[lane.id] ?? 0) + NA_RAZ });
-                }}
-              >
+              <Button variant="outline" size="sm" aria-label={`Pokaż więcej: ${lane.label}`} onClick={() => setDolozone({ ...dolozone, [lane.id]: (dolozone[lane.id] ?? 0) + NA_RAZ })}>
                 Pokaż więcej ({lane.rows.length - karty.length})
               </Button>
             )}
+            <button
+              type="button"
+              aria-label={`Nowy wiersz: ${lane.label}`}
+              onClick={() => onNew({ [pole.id]: lane.id || null })}
+              className="flex h-8 cursor-pointer items-center gap-2 rounded-[6px] border-0 bg-transparent px-2 text-left text-[14px] leading-5 outline-none hover:bg-black/[.04] focus-visible:shadow-focus"
+              style={{ color: ton.text }}
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              Nowy wiersz
+            </button>
           </section>
         );
       })}

@@ -528,7 +528,7 @@ export async function loadRenewals(
   const items: RenewalItem[] = [];
   for (const p of odnowienia) {
     const pageId = p.page_blocks.page_id;
-    const pageTitle = p.page_blocks.pages.title.trim() || "Bez tytułu";
+    const pageTitle = p.page_blocks.pages.title.trim() || "Nowa strona";
     const config = (p.config ?? {}) as FieldConfig;
     sources.push({
       fieldId: p.id,
@@ -701,7 +701,7 @@ export async function loadPageDates(
         key: `page:${p.id}:${w.id}`,
         rowId: w.id,
         pageId: strona.id,
-        pageTitle: strona.title.trim() || "Bez tytułu",
+        pageTitle: strona.title.trim() || "Nowa strona",
         fieldId: p.id,
         fieldName: p.name,
         title:

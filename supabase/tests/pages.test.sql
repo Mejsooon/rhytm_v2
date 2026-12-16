@@ -177,11 +177,11 @@ values ('d3000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000
 select is((select p.icon from public.pages as p where p.id = 'd3000000-0000-0000-0000-00000000000a'), '',
   'domyślna ikona strony to pusty tekst');
 select lives_ok(
-  format('update public.pages set icon = %L where id = %L', 'lucide:' || repeat('x', 57), 'd3000000-0000-0000-0000-00000000000a'),
-  'ikona 64 znaki przechodzi');
+  format('update public.pages set icon = %L where id = %L', 'lucide:' || repeat('x', 93), 'd3000000-0000-0000-0000-00000000000a'),
+  'ikona 100 znaków przechodzi');
 select throws_ok(
-  format('update public.pages set icon = %L where id = %L', 'lucide:' || repeat('x', 58), 'd3000000-0000-0000-0000-00000000000a'),
-  '23514', null, 'ikona dłuższa niż 64 znaki odrzucona');
+  format('update public.pages set icon = %L where id = %L', 'lucide:' || repeat('x', 94), 'd3000000-0000-0000-0000-00000000000a'),
+  '23514', null, 'ikona dłuższa niż 100 znaków odrzucona');
 -- move_page wołane przez B nie zmieniło strony A (RLS)
 select is((select p.favorite from public.pages as p where p.id = current_setting('test.page_a')::uuid), true,
   'B nie zmienia ulubionych strony A przez move_page');

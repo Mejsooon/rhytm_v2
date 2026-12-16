@@ -26,6 +26,7 @@ async function Kosz() {
   return (
     <TrashList
       pages={kosz.ok ? kosz.pages : []}
+      databases={kosz.ok ? kosz.databases : []}
       rows={kosz.ok ? kosz.rows : []}
       learn={kosz.ok ? kosz.learn : []}
       projects={kosz.ok ? kosz.projects : []}
@@ -45,7 +46,7 @@ export default function KoszPage() {
         <div>
           <h2 className="m-0 text-2xl font-semibold tracking-[-0.02em]">Kosz</h2>
           <p className="m-0 mt-1 text-muted-foreground">
-            Usunięte strony, wiersze tabel, książki, kursy, projekty, zadania, wyjazdy z planem i rezerwacjami, przepisy i produkty zostają tu 30 dni. Potem znikają na stałe.
+            Usunięte strony, bazy danych, ich wiersze, książki, kursy, projekty, zadania, wyjazdy z planem i rezerwacjami, przepisy i produkty zostają tu 30 dni. Potem znikają na stałe.
           </p>
         </div>
         <Suspense fallback={null}>

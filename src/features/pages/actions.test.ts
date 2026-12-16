@@ -352,54 +352,26 @@ describe("bloki i ustawienia", () => {
     expect(tables.pages.update).not.toHaveBeenCalled();
   });
 
-  it("saveTableSettings scala patch z istniejącymi ustawieniami", async () => {
-    tables.page_blocks = fakeTable({
-      single: { type: "table", content: { name: "T", settings: { sort: [], hidden_field_ids: ["x"] } } },
-    });
-    const w = await saveTableSettings(BLOK, {
-      sort: [{ field_id: POLE_LICZBA, dir: "desc" }],
-    });
-    expect(w).toEqual({ ok: true });
-    expect(tables.page_blocks.update).toHaveBeenCalledWith({
-      content: {
-        name: "T",
-        settings: { sort: [{ field_id: POLE_LICZBA, dir: "desc" }], hidden_field_ids: ["x"] },
-      },
-    });
+  const widok = { id: "v1", name: "Tabela", layout: "table" as const, filters: [], sort: [{ field_id: POLE_LICZBA, dir: "desc" as const }], hidden_field_ids: [], group_by: null, date_field: null };
+  const nowe = { version: 2 as const, views: [widok], active_view_id: "v1", column_widths: { a: 80, b: 4000 } };
+
+  it("saveTableSettings zapisuje widoki i szerokości, a dawne klucze i tytuł zostają", async () => {
+    tables.page_blocks = fakeTable({ single: { type: "table", content: { title: "T", settings: { pinned_cards: [1], sort: [] } } } });
+    expect(await saveTableSettings(BLOK, nowe)).toEqual({ ok: true });
+    expect(tables.page_blocks.update).toHaveBeenCalledWith({ content: { title: "T", settings: { pinned_cards: [1], sort: [], ...nowe } } });
   });
 
-  it("saveTableSettings przepuszcza column_widths i scala je z resztą ustawień", async () => {
-    tables.page_blocks = fakeTable({
-      single: { type: "table", content: { name: "T", settings: { sort: [] } } },
-    });
-    const w = await saveTableSettings(BLOK, { column_widths: { a: 80, b: 4000 } });
-    expect(w).toEqual({ ok: true });
-    expect(tables.page_blocks.update).toHaveBeenCalledWith({
-      content: { name: "T", settings: { sort: [], column_widths: { a: 80, b: 4000 } } },
-    });
-  });
-
-  it("saveTableSettings odrzuca szerokości kolumn poza 72–4000 i niecałkowite", async () => {
-    tables.page_blocks = fakeTable({ single: { type: "table", content: { name: "T", settings: {} } } });
-    for (const zla of [71, 4001, 100.5]) {
-      const w = await saveTableSettings(BLOK, { column_widths: { a: zla } });
-      expect(w.ok).toBe(false);
+  it("saveTableSettings odrzuca złe szerokości, bazę bez widoku i nieznany układ", async () => {
+    tables.page_blocks = fakeTable({ single: { type: "table", content: {} } });
+    for (const zle of [{ column_widths: { a: 71 } }, { column_widths: { a: 4001 } }, { column_widths: { a: 100.5 } }, { views: [] }, { views: [{ ...widok, layout: "timeline" as never }] }]) {
+      expect((await saveTableSettings(BLOK, { ...nowe, ...zle })).ok).toBe(false);
     }
     expect(tables.page_blocks.update).not.toHaveBeenCalled();
   });
 
-  it("saveTableSettings: szerokość karty 179 odrzucona, 180 przechodzi", async () => {
-    tables.page_blocks = fakeTable({ single: { type: "table", content: { name: "T", settings: {} } } });
-    const karta = { label: "Razem", field_id: POLE_LICZBA, aggregation: "avg" as const };
-    expect((await saveTableSettings(BLOK, { pinned_cards: [{ ...karta, width: 179 }] })).ok).toBe(false);
-    expect(tables.page_blocks.update).not.toHaveBeenCalled();
-    expect((await saveTableSettings(BLOK, { pinned_cards: [{ ...karta, width: 180 }] })).ok).toBe(true);
-    expect(tables.page_blocks.update).toHaveBeenCalledTimes(1);
-  });
-
   it("saveTableSettings odrzuca blok, który nie jest tabelą", async () => {
     tables.page_blocks = fakeTable({ single: { type: "text", content: {} } });
-    const w = await saveTableSettings(BLOK, { sort: [] });
+    const w = await saveTableSettings(BLOK, nowe);
     expect(w.ok).toBe(false);
     expect(tables.page_blocks.update).not.toHaveBeenCalled();
   });
@@ -433,11 +405,16 @@ describe("loadTrash", () => {
       ],
     });
     tables.learn_courses = fakeTable({ data: [{ id: "c1", title: "Sieci", platform: "Udemy", deleted_at: "2026-11-15T10:00:00Z" }] });
-    rpc.mockResolvedValue({ data: [{ id: WIERSZ, title: "Dune", page_title: "Strony WWW", deleted_at: "2026-11-19T09:00:00Z", children: 2 }], error: null });
+    rpc.mockImplementation(async (n: string) =>
+      n === "trash_page_databases"
+        ? { data: [{ id: BLOK, title: null, page_title: "Dom", rows: 3, deleted_at: "2026-11-19T08:00:00Z" }], error: null }
+        : { data: [{ id: WIERSZ, title: "Dune", page_title: "Strony WWW", deleted_at: "2026-11-19T09:00:00Z", children: 2 }], error: null },
+    );
     const w = await loadTrash();
     expect(w).toEqual({
       ok: true,
-      pages: [{ id: STRONA, title: "Stara", deletedAt: "2026-11-18T10:00:00Z" }],
+      pages: [{ id: STRONA, title: "Stara", subpages: 0, deletedAt: "2026-11-18T10:00:00Z" }],
+      databases: [{ id: BLOK, title: "", pageTitle: "Dom", rows: 3, deletedAt: "2026-11-19T08:00:00Z" }],
       rows: [
         { id: WIERSZ, title: "Dune", pageTitle: "Strony WWW", children: 2, deletedAt: "2026-11-19T09:00:00Z" },
       ],
@@ -462,6 +439,16 @@ describe("loadTrash", () => {
     });
     // Zadanie usunięte osobno czeka, aż jego projekt wyjdzie z Kosza
     expect(tables.project_tasks.is).toHaveBeenCalledWith("projects.deleted_at", null);
+  });
+
+  it("podstrona usunięta razem z nadrzędną albo z wierszem nie ma wpisu, a usunięta wcześniej ma", async () => {
+    const [razem, wczesniej] = ["2026-11-18T10:00:00Z", "2026-11-17T10:00:00Z"];
+    const s = (id: string, parent_id: string | null, deleted_at: string, row_id: string | null = null) => ({ id, title: id, deleted_at, template_key: null, parent_id, row_id });
+    tables.pages = fakeTable({ data: [s("a", null, razem), s("b", "a", razem), s("c", "b", razem), s("d", "a", wczesniej), s("e", "zywa", razem, "w1")] });
+    for (const t of ["learn_books", "learn_courses", "projects", "project_tasks", "food_recipes", "food_products", "trips", "trip_points", "trip_bookings"]) tables[t] = fakeTable({ data: [] });
+    rpc.mockImplementation(async (n: string) => ({ data: n === "trash_page_rows" ? [{ id: "w1", title: "", page_title: "S", children: 0, deleted_at: razem }] : [], error: null }));
+    const w = await loadTrash();
+    expect(w.ok && w.pages.map((p) => [p.id, p.subpages])).toEqual([["a", 2], ["d", 0]]);
   });
 
   it("błąd odczytu Projektów, Podróży i Odżywiania idzie do logu, a reszta Kosza zostaje", async () => {

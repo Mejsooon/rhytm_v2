@@ -18,7 +18,8 @@ import {
   type TrashData,
 } from "@/features/pages/actions";
 import { BLAD_ZAPISU, MODUL_JUZ_JEST } from "@/features/pages/messages";
-import { rowsForm } from "@/features/pages/rows-label";
+import { restoreDatabase, deleteDatabaseForever } from "@/features/pages/doc-actions";
+import { rowsForm, rowsLabel } from "@/features/pages/rows-label";
 import { showLimit } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { deleteProjectForever, restoreProject } from "@/features/projects/project-actions";
@@ -28,7 +29,7 @@ import { deleteBookingForever, deletePointForever, deleteTripForever, restoreBoo
 const DZIEN_MS = 24 * 60 * 60 * 1000;
 
 type Wynik = { ok: boolean; message?: string };
-type Rodzaj = "page" | "row" | "book" | "course" | "project" | "task" | "trip" | "point" | "booking" | "recipe" | "product";
+type Rodzaj = "page" | "database" | "row" | "book" | "course" | "project" | "task" | "trip" | "point" | "booking" | "recipe" | "product";
 type Pozycja = { id: string; nazwa: string; rodzaj: Rodzaj; opis: string };
 
 // cofnij: ponowne usunięcie zaraz po przywróceniu (30 dni liczy się wtedy od nowa)
@@ -36,7 +37,8 @@ const AKCJE: Record<
   Rodzaj,
   { przywroc: (id: string) => Promise<Wynik>; cofnij?: (id: string) => Promise<Wynik>; usun: (id: string) => Promise<Wynik>; skutek: string }
 > = {
-  page: { przywroc: (id) => restorePage(id, true), usun: deletePageForever, skutek: "Strona zniknie razem ze wszystkimi wierszami." },
+  page: { przywroc: (id) => restorePage(id, true), usun: deletePageForever, skutek: "Strona zniknie na stałe razem z podstronami, bazami danych i ich wierszami." },
+  database: { przywroc: restoreDatabase, usun: deleteDatabaseForever, skutek: "Baza danych zniknie na stałe razem ze wszystkimi wierszami i ich treścią." },
   row: { przywroc: (id) => restoreRow(id), usun: deleteRowForever, skutek: "Wiersz zniknie na stałe razem z podwierszami i treścią." },
   book: { przywroc: restoreBook, cofnij: deleteBook, usun: deleteBookForever, skutek: "Książka zniknie na stałe." },
   course: {
@@ -64,6 +66,7 @@ const AKCJE: Record<
 
 export function TrashList({
   pages,
+  databases,
   rows,
   learn,
   projects,
@@ -80,9 +83,9 @@ export function TrashList({
   // Pozycje przywrócone albo usunięte w tej wizycie (znikają od razu, przy błędzie wracają)
   const [zdjete, setZdjete] = React.useState<ReadonlySet<string>>(new Set());
   // Next 16 zachowuje stan trasy (Activity): po nowych danych z serwera ta sama pozycja może wrócić do kosza
-  const [dla, setDla] = React.useState({ pages, rows, learn, projects, travel, food });
-  if (dla.pages !== pages || dla.rows !== rows || dla.learn !== learn || dla.projects !== projects || dla.travel !== travel || dla.food !== food) {
-    setDla({ pages, rows, learn, projects, travel, food });
+  const [dla, setDla] = React.useState({ pages, databases, rows, learn, projects, travel, food });
+  if (dla.pages !== pages || dla.databases !== databases || dla.rows !== rows || dla.learn !== learn || dla.projects !== projects || dla.travel !== travel || dla.food !== food) {
+    setDla({ pages, databases, rows, learn, projects, travel, food });
     setZdjete(new Set());
   }
   const [usuwana, setUsuwana] = React.useState<Pozycja | null>(null);
@@ -94,7 +97,7 @@ export function TrashList({
     const dni = Math.max(0, 30 - Math.floor((teraz - data.getTime()) / DZIEN_MS));
     return `${slowo} ${dzien} · zostało ${dni} ${rowsForm(dni) === "one" ? "dzień" : "dni"}`;
   }
-  const nazwaStrony = (t: string) => (t.trim() === "" ? "Bez tytułu" : t);
+  const nazwaStrony = (t: string) => (t.trim() === "" ? "Nowa strona" : t);
 
   const pozycje = [
     ...pages.map((s) => ({
@@ -102,7 +105,14 @@ export function TrashList({
       nazwa: nazwaStrony(s.title),
       rodzaj: "page" as const,
       kiedy: s.deletedAt,
-      opis: `strona · ${kiedy(s.deletedAt, "usunięta")}`,
+      opis: `strona${s.subpages ? ` · ${plPlural(s.subpages, "podstrona", "podstrony", "podstron")}` : ""} · ${kiedy(s.deletedAt, "usunięta")}`,
+    })),
+    ...databases.map((b) => ({
+      id: b.id,
+      nazwa: b.title.trim() || "Baza danych",
+      rodzaj: "database" as const,
+      kiedy: b.deletedAt,
+      opis: `baza danych · strona ${nazwaStrony(b.pageTitle)} · ${rowsLabel(b.rows)} · ${kiedy(b.deletedAt, "usunięta")}`,
     })),
     ...rows.map((w) => ({
       id: w.id,
@@ -156,8 +166,8 @@ export function TrashList({
       return;
     }
     setZdjete((z) => new Set([...z].filter((id) => id !== p.id)));
-    // Podróże, przepis, produkt i podwiersz: powód z serwera, np. nadrzędny w Koszu albo zajęta nazwa
-    const zPowodem = wynik?.message === MODUL_JUZ_JEST || ["row", "trip", "point", "booking", "recipe", "product"].includes(p.rodzaj);
+    // Powód z serwera, np. nadrzędny w Koszu albo zajęta nazwa
+    const zPowodem = ["page", "database", "row", "trip", "point", "booking", "recipe", "product"].includes(p.rodzaj);
     if (!showLimit(wynik)) toast.error((zPowodem && wynik?.message) || BLAD_ZAPISU);
   }
 

@@ -1,10 +1,8 @@
 "use client";
 
-// Stan strony użytkownika. Każda zmiana widać od razu, zapisy idą po kolei, a toast ma „Cofnij” (jeden naraz).
+// Stan jednej bazy danych. Każda zmiana widać od razu, zapisy idą po kolei, a toast ma „Cofnij” (jeden naraz).
 // Na ekranie jest to, co potwierdziła baza (`baza`), z nałożonymi zmianami czekającymi w kolejce (`zmiany`): nieudany zapis
 // zdejmuje tylko swoją zmianę, a nowe dane z serwera nie gubią niezapisanych.
-import { startTransition, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import {
@@ -23,18 +21,19 @@ import {
   saveRowBody,
   saveTableSettings,
   setRowValues,
-  updatePage,
 } from "./actions";
-import type { LoadedPage } from "./load-page";
+import { fillDatabase, setDatabase, setRowIcon } from "./doc-actions";
+import { refTracker, stamp, type DocBlock } from "./doc-model";
+import type { LoadedDatabase } from "./load-page";
 import { BLAD_ZAPISU, ZA_DUZO_OPCJI, ZA_DUZO_WIERSZY } from "./messages";
 import {
-  boardField,
+  applySettings,
   byPosition,
   childrenLabel,
   childrenOf,
   endSeason,
   fieldFromDraft,
-  linkField,
+  mapViews,
   MAX_OPTIONS,
   MAX_WIDTH,
   MIN_WIDTH,
@@ -44,10 +43,10 @@ import {
   optionColor,
   planColumnChange,
   readSettings,
-  rowNameError,
   rowsLabel,
   rowTitle,
   settingsAfterChange,
+  storedSettings,
   titleField,
   topRows,
   typeLabel,
@@ -57,38 +56,42 @@ import {
   type ImportPlan,
   type PageField,
   type PageRow,
-  type RowBlock,
+  type StoredSettings,
   type TableSettings,
 } from "./page-model";
-import { ROW_COUNT_EVENT, type RowCountDetail } from "./rows-label";
 
-type Strona = LoadedPage["page"];
-type Stan = { page: Strona; fields: PageField[]; rows: PageRow[]; settings: TableSettings };
+type Stan = Pick<LoadedDatabase, "title" | "fresh"> & { fields: PageField[]; rows: PageRow[]; settings: TableSettings };
+
+// Szablon albo plik CSV dla pustej bazy (r. 15)
+export type DatabaseStart = { title: string; settings: StoredSettings; fields: PageField[]; rows: { id: string; parentId: string | null; position: number; values: Record<string, CellValue> }[]; toast: string };
 
 // Funkcje zwracające Promise<boolean>: true = zapisane, false = nie (komunikat już był). Nie trzeba na nie czekać.
-export type PageStore = Stan & {
+export type DatabaseStore = Stan & {
+  id: string;
   // `fields` są po kolei, razem z ukrytymi; `rows` to żywe wiersze i podwiersze po kolei
   today: string;
-  // Strona bez tabeli: nic się nie zapisuje
-  readOnly: boolean;
 
-  // Nazwa, opis, kolor i ikona strony
-  setPage(patch: Partial<Pick<Strona, "title" | "description" | "color" | "icon">>): Promise<boolean>;
+  // Tytuł bazy i ramka „Od czego zacząć?”
+  setDatabase(patch: Partial<Pick<Stan, "title" | "fresh">>): Promise<boolean>;
+  // Kolumny i wiersze z szablonu albo z pliku; tylko dla bazy bez wierszy
+  start(dane: DatabaseStart): Promise<boolean>;
   // Jedna komórka, bez toastu; null czyści. Tekst z pola przepuść wcześniej przez parseCell.
   setCell(rowId: string, fieldId: string, value: CellValue): Promise<boolean>;
   // Ta sama wartość w wielu wierszach, np. toast „Status „Kupione” · 3 wiersze”
   setCells(ids: string[], fieldId: string, value: CellValue, toast: string): Promise<boolean>;
   // Nowa opcja Wyboru albo Statusu utworzona z komórki; od razu wybrana w podanych wierszach
   createOption(fieldId: string, label: string, rowIds: string[]): Promise<boolean>;
-  // Nowy wiersz na końcu (z toastem) albo podwiersz (bez toastu); message pokaż przy polu. id działa od razu.
+  // Ikona wiersza (zapis z icons.ts); pusta = usunięcie z „Cofnij”
+  setIcon(rowId: string, icon: string): Promise<boolean>;
+  // Nowy wiersz albo podwiersz na końcu. Nazwa może być pusta; `values` wygrywają z wartościami domyślnymi. id działa od razu.
   // saved = false po nieudanym zapisie: wiersz zniknął, więc pole może oddać wpisaną nazwę
-  addRow(name: string, parentId?: string | null): { ok: true; id: string; saved: Promise<boolean> } | { ok: false; message: string };
+  addRow(nowy?: { name?: string; parentId?: string | null; values?: Record<string, CellValue> }): { id: string; saved: Promise<boolean> };
   // Do Kosza razem z podwierszami
   deleteRows(ids: string[]): Promise<boolean>;
   // Kopia pod oryginałem: „X (kopia)”, razem z treścią i podwierszami
   duplicate(ids: string[]): Promise<boolean>;
-  // Nowa kolumna na końcu; najpierw sprawdź draftErrors
-  addField(draft: ColumnDraft): Promise<boolean>;
+  // Nowa kolumna na końcu; najpierw sprawdź draftErrors. `tekst`: inny komunikat, wtedy bez „Cofnij”.
+  addField(draft: ColumnDraft, tekst?: string): Promise<boolean>;
   // Zapis okienka kolumny, razem ze zmianą typu i wartości; najpierw sprawdź draftErrors
   saveField(id: string, draft: ColumnDraft): Promise<boolean>;
   // Usunięcie kolumny z wartościami; kolumny nazwy nie da się usunąć
@@ -97,12 +100,11 @@ export type PageStore = Stan & {
   moveField(id: string, to: number): Promise<boolean>;
   // Szerokość kolumny w px (72–640); null = domyślna
   setWidth(id: string, px: number | null): void;
-  // Filtry, sortowanie, ukryte kolumny, widoki, układ (patrz openView, addView… w page-model). Z `undoToast` pokazuje
+  // Filtry, sortowanie, ukryte kolumny, układ i widoki (patrz applySettings, addView… w page-model). Z `undoToast` pokazuje
   // toast z „Cofnij”. Bez niego zapisuje chwilę po ostatniej zmianie, więc można wołać przy każdym znaku.
   setSettings(patch: Partial<TableSettings>, undoToast?: string): void;
-  // Cała treść wiersza; zapis 600 ms po ostatniej zmianie. Funkcja dostaje bieżącą treść: dla zmian, które kończą się
-  // później (zdjęcie, nazwa linku), także po zamknięciu panelu.
-  setBody(rowId: string, blocks: RowBlock[] | ((body: RowBlock[]) => RowBlock[])): void;
+  // Cała treść wiersza; zapis 600 ms po ostatniej zmianie
+  setBody(rowId: string, doc: DocBlock[]): void;
   // Zapis treści teraz: przy zamknięciu panelu i zmianie wiersza. Przy ukryciu karty i wyjściu ze strony woła się samo.
   flushBody(): void;
   // Import z planu policzonego raz, przy kliknięciu „Dodaj” (importPlan)
@@ -110,12 +112,12 @@ export type PageStore = Stan & {
   // „+1 odcinek” i „Koniec sezonu”
   episode(rowId: string, which: "next" | "season"): Promise<boolean>;
 };
-type Czynnosci = Omit<PageStore, keyof Stan | "today" | "readOnly">;
+type Czynnosci = Omit<DatabaseStore, keyof Stan | "today" | "id">;
 
 type Wynik = { ok: true } | { ok: false; message: string; code?: string };
 type Zmiana = (s: Stan) => Stan;
 // Co zmienia zapis: „Cofnij” znika, gdy późniejsza zmiana dotknęła tego samego
-type Rodzaj = "page" | "cells" | "rows" | "fields" | "settings" | "body";
+type Rodzaj = "title" | "cells" | "rows" | "fields" | "settings" | "body";
 
 const CZEKAJ_NA_TRESC = 600;
 const CZEKAJ_NA_USTAWIENIA = 400;
@@ -137,9 +139,6 @@ function wygas(rodzaj: Rodzaj, ids?: string[]) {
 async function siec() {
   while (!(await fetch("/favicon.ico", { method: "HEAD", cache: "no-store" }).catch(() => null))) await new Promise((ok) => setTimeout(ok, 5000));
 }
-
-// Baza oddaje klucze bloku w innej kolejności, niż je wysłaliśmy
-const odcisk = (body: RowBlock[]) => JSON.stringify(body.map((b) => [b.id, b.t, b.v, b.on ?? false, b.path ?? "", b.title ?? ""]));
 
 const poKolei = (fields: PageField[]) => [...fields].sort((a, b) => a.position - b.position);
 const zWartosciami = (r: PageRow, values: Record<string, CellValue | undefined>): PageRow => {
@@ -178,12 +177,14 @@ const bezKolumny =
     ...s,
     fields: s.fields.filter((f) => f.id !== id),
     rows: s.rows.map((r) => (id in r.values ? zWartosciami(r, { [id]: null }) : r)),
-    settings: {
-      ...s.settings,
-      sort: s.settings.sort.filter((k) => k.field_id !== id),
-      filters: s.settings.filters.filter((c) => c.field_id !== id),
-      hidden_field_ids: s.settings.hidden_field_ids.filter((x) => x !== id),
-    },
+    settings: mapViews(s.settings, (v) => ({
+      ...v,
+      sort: v.sort.filter((k) => k.field_id !== id),
+      filters: v.filters.filter((c) => c.field_id !== id),
+      hidden_field_ids: v.hidden_field_ids.filter((x) => x !== id),
+      group_by: v.group_by === id ? null : v.group_by,
+      date_field: v.date_field === id ? null : v.date_field,
+    })),
   });
 // Kolumna, jej wartości i ustawienia wracają do stanu `przed`
 const zKolumna =
@@ -198,10 +199,9 @@ const zKolumna =
     };
   };
 
-function zDanych(data: LoadedPage): Stan {
-  const tabela = data.blocks.find((b) => b.type === "table");
-  const fields = poKolei(tabela?.fields ?? []);
-  return { page: data.page, fields, rows: [...(tabela?.rows ?? [])].sort(byPosition), settings: readSettings(tabela?.content.settings, fields) };
+function zDanych(data: LoadedDatabase): Stan {
+  const fields = poKolei(data.fields);
+  return { title: data.title, fresh: data.fresh, fields, rows: [...data.rows].sort(byPosition), settings: readSettings(data.settings, fields) };
 }
 
 // Odcisk importu bez nadanych id: ten sam plik dodany drugi raz ma ten sam
@@ -211,11 +211,10 @@ function odciskImportu(plan: ImportPlan): string {
   return JSON.stringify(plan).replace(/[0-9a-f-]{36}/g, (id) => (numery.has(id) ? `#${numery.get(id)}` : id));
 }
 
-// Sam stan i zapisy, bez Reacta. `odswiez` pobiera stronę z serwera razem z paskiem i czyści pozostałe ekrany.
-export function createPageStore(data: LoadedPage, odswiez: () => void) {
-  const { today } = data;
-  const blockId = data.blocks.find((b) => b.type === "table")?.id ?? "";
-  const readOnly = blockId === "";
+// Sam stan i zapisy, bez Reacta. `odswiez` pobiera dane z serwera. `gotowa`: baza, która dopiero powstaje, zapisuje zmiany po tym,
+// gdy jest już w bazie (false = nie powstała).
+export function createDatabaseStore(data: LoadedDatabase, today: string, odswiez: () => void, gotowa: Promise<boolean> = Promise.resolve(true)) {
+  const blockId = data.id;
 
   let zrodlo = data;
   let baza = zDanych(data);
@@ -224,33 +223,33 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
   let stan: Stan = baza;
   const sluchacze = new Set<() => void>();
 
-  let kolejka: Promise<unknown> = Promise.resolve();
+  let kolejka: Promise<unknown> = gotowa;
   let wKolejce = 0;
   // Zapisano coś, czego nie wiedzą inne ekrany: odświeżą się po wyjściu. `pilne` = od razu (nazwa strony, niezgodność z bazą).
   let brudne = false;
   let pilne = false;
-  // Zmieniła się liczba wierszy: pasek dostaje samą liczbę, bez pobierania całej strony z treściami
-  let nowyLicznik = false;
   // Ostatni zapis nie dostał odpowiedzi
   let bezSieci = false;
   let czekaNaSiec = false;
 
   // Treść jeszcze niewysłana i wersja, z którą przegrała z inną kartą: kolejne zapisy też muszą przegrać, aż do odświeżenia
-  const szkice = new Map<string, RowBlock[]>();
-  let wysylane: { id: string; blocks: RowBlock[] }[] = [];
+  const szkice = new Map<string, DocBlock[]>();
+  let wysylane: { id: string; blocks: DocBlock[] }[] = [];
+  // Bazy i podstrony, które zniknęły z treści wiersza albo do niej wróciły
+  const odnosniki = new Map<string, ReturnType<typeof refTracker>>();
   const staraWersja = new Map<string, number>();
   // Wysłane bez odpowiedzi: mogły się zapisać. Treść idzie jeszcze raz przed następną (baza rozpozna tę samą), a wiersz
   // i import dodane ponownie dostają te same id. Świeże dane z serwera pokazują, jak było, więc dodania się wtedy zerują.
-  const niepewnaTresc = new Map<string, { blocks: RowBlock[]; wersja: number }>();
+  const niepewnaTresc = new Map<string, { blocks: DocBlock[]; wersja: number }>();
   const niepewneWiersze = new Map<string, string>();
   let niepewnyImport: { odcisk: string; plan: ImportPlan } | null = null;
   let zegarTresci: ReturnType<typeof setTimeout> | undefined;
-  let szkicUstawien: Partial<TableSettings> | null = null;
+  let szkicUstawien: StoredSettings | null = null;
   let zegarUstawien: ReturnType<typeof setTimeout> | undefined;
 
   function przelicz() {
     let s = zmiany.reduce((a, z) => z(a), baza);
-    if (szkicUstawien) s = { ...s, settings: { ...s.settings, ...szkicUstawien } };
+    if (szkicUstawien) s = ustaw(szkicUstawien)(s);
     if (szkice.size) s = { ...s, rows: s.rows.map((r) => (szkice.has(r.id) ? { ...r, body: szkice.get(r.id)! } : r)) };
     stan = s;
     sluchacze.forEach((f) => f());
@@ -286,12 +285,10 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
     // Zmiana, która zastępuje `zmiana` po udanym zapisie
     poZapisie?: (wynik: W & { ok: true }) => Zmiana;
     poBledzie?: (wynik: { message: string; code?: string }, niepewne: boolean) => void;
-    licznik?: boolean;
     pilne?: boolean;
   }): Promise<boolean> {
-    if (readOnly) return Promise.resolve(false);
     if (szkicUstawien) zapiszUstawienia();
-    const komunikat = o.tekst === undefined ? null : { id: `strony-${++nrToastu}`, kolizje: o.kolizje ?? [], ids: o.ids };
+    const komunikat = o.tekst === undefined ? null : { id: `baza-${++nrToastu}`, kolizje: o.kolizje ?? [], ids: o.ids };
     if (komunikat) {
       if (aktywny) toast.dismiss(aktywny.id);
       aktywny = komunikat;
@@ -310,7 +307,6 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
         const udany = w as W & { ok: true };
         zatwierdz(o.poZapisie?.(udany) ?? o.zmiana);
         pilne ||= o.pilne === true;
-        nowyLicznik ||= o.licznik === true;
         // Gdy ruszyła już następna czynność, komunikat pokaże ona
         if (komunikat && aktywny === komunikat) {
           const { cofnij } = o;
@@ -331,11 +327,6 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
         toast.error(blad.message, { id: "strony-blad" });
       }
       przelicz();
-      if (wKolejce === 0 && nowyLicznik) {
-        nowyLicznik = false;
-        const detail: RowCountDetail = { pageId: data.page.id, rowCount: topRows(baza.rows).length };
-        window.dispatchEvent(new CustomEvent(ROW_COUNT_EVENT, { detail }));
-      }
       if (wKolejce === 0 && pilne) odswiezDane();
       return w?.ok === true;
     });
@@ -345,20 +336,12 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
 
   function zapiszUstawienia() {
     clearTimeout(zegarUstawien);
-    const patch = szkicUstawien;
+    const szkic = szkicUstawien;
     szkicUstawien = null;
-    if (patch) void wykonaj({ rodzaj: "settings", zmiana: ustaw(patch), akcja: () => saveTableSettings(blockId, doZapisu(patch)) });
+    if (szkic) void wykonaj({ rodzaj: "settings", zmiana: ustaw(szkic), akcja: () => saveTableSettings(blockId, szkic) });
   }
-  const ustaw =
-    (patch: Partial<TableSettings>): Zmiana =>
-    (s) => ({ ...s, settings: { ...s.settings, ...patch } });
-  // Zapisują się tylko zmienione klucze, żeby druga karta nie straciła swoich. Wyjątek: dawny zapis z otwartym widokiem,
-  // bez all_view, znaczył co innego, więc filtr, sortowanie, ukryte kolumny i widok idą wtedy razem.
-  function doZapisu(patch: Partial<TableSettings>): Partial<TableSettings> {
-    const zapisane = zrodlo.blocks.find((b) => b.id === blockId)?.content.settings as Partial<TableSettings> | undefined;
-    if (!zapisane?.active_view_id || zapisane.all_view || Object.keys(patch).every((k) => k === "column_widths" || k === "layout")) return patch;
-    const { filters, sort, hidden_field_ids, active_view_id, all_view } = { ...stan.settings, ...patch };
-    return { ...patch, filters, sort, hidden_field_ids, active_view_id, all_view };
+  function ustaw({ views, active_view_id, column_widths }: StoredSettings): Zmiana {
+    return (s) => ({ ...s, settings: applySettings(s.settings, { views, active_view_id, column_widths }) });
   }
 
   // Zapis wartości wielu komórek i jego cofnięcie. Cofają się tylko komórki, których nikt od tamtej pory nie zmienił.
@@ -392,7 +375,8 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
       wysylane = [...wysylane, wysylka];
       let wersja = 0;
       const zTrescia = (wiersz: Partial<PageRow>, gdy: (r: PageRow) => boolean): Zmiana => (s) => ({ ...s, rows: s.rows.map((r) => (r.id === id && gdy(r) ? { ...r, ...wiersz } : r)) });
-      const zapisana = (body: RowBlock[], bodyVersion: number) => zTrescia({ body, bodyVersion }, (r) => r.bodyVersion <= bodyVersion);
+      const { removed, restored } = odnosniki.get(id)!(blocks);
+      const zapisana = (body: DocBlock[], bodyVersion: number) => zTrescia({ body, bodyVersion }, (r) => r.bodyVersion <= bodyVersion);
       void wykonaj({
         rodzaj: "body",
         ids: [id],
@@ -401,7 +385,7 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
           const niepewna = niepewnaTresc.get(id);
           if (niepewna) {
             wersja = niepewna.wersja;
-            const p = await saveRowBody(id, niepewna.blocks, wersja);
+            const p = await saveRowBody(id, niepewna.blocks, wersja, [], []);
             niepewnaTresc.delete(id);
             if (p.ok) zatwierdz(zapisana(niepewna.blocks, p.version));
             else if (p.code) return p;
@@ -409,7 +393,7 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
           // Wersja dopiero teraz: poprzedni zapis z kolejki mógł ją podnieść
           wersja = staraWersja.get(id) ?? baza.rows.find((r) => r.id === id)?.bodyVersion ?? 0;
           niepewnaTresc.set(id, { blocks, wersja });
-          const w = await saveRowBody(id, blocks, wersja);
+          const w = await saveRowBody(id, blocks, wersja, removed, restored);
           // Błąd bez kodu też nie mówi, czy baza zdążyła zapisać
           if (w.ok || w.code) niepewnaTresc.delete(id);
           return w;
@@ -429,7 +413,25 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
   }
 
   const czynnosci: Czynnosci = {
-    setPage: (patch) => wykonaj({ rodzaj: "page", zmiana: (s) => ({ ...s, page: { ...s.page, ...patch } }), akcja: () => updatePage(data.page.id, patch), pilne: true }),
+    setDatabase: (patch) => wykonaj({ rodzaj: "title", zmiana: (s) => ({ ...s, ...patch }), akcja: () => setDatabase(blockId, patch) }),
+    start({ title, settings, fields, rows, toast: tekst }) {
+      const wiersze = rows.map((r): PageRow => ({ ...r, deletedAt: null, body: [], bodyVersion: 0, icon: "" }));
+      return wykonaj({
+        rodzaj: "fields",
+        zmiana: () => ({ title, fresh: false, fields: poKolei(fields), rows: [...wiersze].sort(byPosition), settings: readSettings(settings, fields) }),
+        akcja: () => {
+          const columns = fields.map((f) => f.id);
+          return fillDatabase(blockId, {
+            title,
+            settings,
+            fields,
+            columns,
+            rows: rows.map(({ id, parentId, position, values }) => ({ id, parentId, position, cells: columns.map((c) => values[c] ?? null) })),
+          });
+        },
+        tekst,
+      });
+    },
 
     setCell(rowId, fieldId, value) {
       const r = stan.rows.find((x) => x.id === rowId);
@@ -466,31 +468,40 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
       });
     },
 
-    addRow(name, parentId = null) {
+    setIcon(rowId, icon) {
+      const przed = stan.rows.find((r) => r.id === rowId);
+      if (!przed || przed.icon === icon) return Promise.resolve(true);
+      const zIkona = (i: string): Zmiana => (s) => ({ ...s, rows: s.rows.map((r) => (r.id === rowId ? { ...r, icon: i } : r)) });
+      return wykonaj({
+        rodzaj: "cells",
+        ids: [rowId],
+        zmiana: zIkona(icon),
+        akcja: () => setRowIcon(rowId, icon),
+        ...(!icon && {
+          tekst: `Usunięto ikonę: ${rowTitle(przed, stan.fields)}`,
+          cofnij: () => void wykonaj({ rodzaj: "cells", ids: [rowId], zmiana: zIkona(przed.icon), akcja: () => setRowIcon(rowId, przed.icon) }),
+        }),
+      });
+    },
+
+    addRow({ name = "", parentId = null, values: podane = {} } = {}) {
       const tytul = titleField(stan.fields);
       const nazwa = name.trim();
-      const message = parentId ? (nazwa ? null : "Wpisz nazwę wiersza.") : rowNameError(nazwa, stan.rows, stan.fields);
-      if (message) return { ok: false, message };
-      if (!tytul || readOnly) return { ok: false, message: BLAD_ZAPISU };
-      const klucz = `${parentId ?? ""}|${nazwa.toLowerCase()}`;
-      const id = niepewneWiersze.get(klucz) ?? crypto.randomUUID();
+      // Ponowienie po zerwanej odpowiedzi ma to samo id; wiersz bez nazwy jest za każdym razem nowy
+      const klucz = nazwa && `${parentId ?? ""}|${nazwa.toLowerCase()}`;
+      const id = (klucz && niepewneWiersze.get(klucz)) || crypto.randomUUID();
       niepewneWiersze.delete(klucz);
-      const values = { ...newRowValues(stan.fields, today), [tytul.id]: nazwa };
+      const values = { ...newRowValues(stan.fields, today), ...podane, ...(tytul && nazwa && { [tytul.id]: nazwa }) };
       const position = stan.rows.reduce((m, r) => Math.max(m, r.position), -1) + 1;
       const saved = wykonaj({
         rodzaj: "rows",
-        zmiana: wstaw([{ id, parentId, values, position, deletedAt: null, body: [], bodyVersion: 0 }]),
+        zmiana: wstaw([{ id, parentId, values, position, deletedAt: null, body: [], bodyVersion: 0, icon: "" }]),
         ids: parentId ? [id, parentId] : [id],
         akcja: () => insertRow(blockId, { id, parentId, values }),
-        poBledzie: (_, niepewne) => void (niepewne && niepewneWiersze.set(klucz, id)),
-        licznik: !parentId,
-        ...(!parentId && {
-          tekst: `Dodano „${nazwa}”`,
-          kolizje: ["cells", "body", "rows"],
-          cofnij: () => void wykonaj({ rodzaj: "rows", zmiana: zabierz([id]), akcja: () => purgePageRows(blockId, [id]), licznik: true }),
-        }),
+        poBledzie: (_, niepewne) => void (niepewne && klucz && niepewneWiersze.set(klucz, id)),
       });
-      return { ok: true, id, saved };
+      if (stan.fresh) void czynnosci.setDatabase({ fresh: false });
+      return { id, saved };
     },
     deleteRows(ids) {
       if (ids.length > 500) return zaDuzo();
@@ -505,11 +516,10 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
         rodzaj: "rows",
         zmiana: zabierz(lista),
         akcja: () => deletePageRows(lista),
-        licznik: true,
         tekst: jeden ?? `Usunięto ${rowsLabel(glowne.length + podwiersze)}, znajdziesz w Koszu`,
         cofnij: (_, przed) => {
           const usuniete = przed.rows.filter((r) => lista.includes(r.id) || (r.parentId && lista.includes(r.parentId)));
-          void wykonaj({ rodzaj: "rows", zmiana: wstaw(usuniete), akcja: () => restorePageRows(lista), licznik: true });
+          void wykonaj({ rodzaj: "rows", zmiana: wstaw(usuniete), akcja: () => restorePageRows(lista) });
         },
       });
     },
@@ -528,7 +538,7 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
           kopie.push({ z: r, title, kopia: { ...r, id, parentId, values, position: z.position + 1 + kopie.length, bodyVersion: 0 } });
           return id;
         };
-        const id = dodaj(z, z.parentId, `${rowTitle(z, fields)} (kopia)`);
+        const id = dodaj(z, z.parentId, z.values[tytul.id] ? `${rowTitle(z, fields)} (kopia)` : undefined);
         for (const k of childrenOf(z.id, rows)) dodaj(k, id);
       }
       const nowe = kopie.map((k) => k.kopia);
@@ -538,35 +548,29 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
         kolizje: ["cells", "body", "rows"],
         zmiana: wstaw(nowe, true),
         akcja: () => copyRows(blockId, kopie.map(({ z, kopia, title }) => ({ from: z.id, id: kopia.id, parentId: kopia.parentId, position: kopia.position, title }))),
-        licznik: true,
+        // Bazy z treści dostały w kopii nowe id
+        poZapisie: ({ bodies }) => (s) => ({ ...wstaw(nowe, true)(s), rows: wstaw(nowe, true)(s).rows.map((r) => (bodies[r.id] ? { ...r, body: bodies[r.id] } : r)) }),
         tekst: `Zduplikowano ${rowsLabel(nowe.length)}`,
         cofnij: () => {
           const lista = nowe.map((r) => r.id);
-          void wykonaj({ rodzaj: "rows", zmiana: zabierz(lista), akcja: () => purgePageRows(blockId, lista), licznik: true });
+          void wykonaj({ rodzaj: "rows", zmiana: zabierz(lista), akcja: () => purgePageRows(blockId, lista) });
         },
       });
     },
 
-    addField(draft) {
+    addField(draft, tekst) {
       const pole = fieldFromDraft(draft, crypto.randomUUID(), stan.fields.reduce((m, f) => Math.max(m, f.position), -1) + 1);
       const pierwsza = pole.type === "status" ? pole.config.options?.[0]?.id : undefined;
-      const dopisek =
-        pole.type === "url" && !linkField(stan.fields)
-          ? " · widok Karty jest już dostępny"
-          : (pole.type === "status" || pole.type === "select") && !boardField(stan.fields)
-            ? " · widok Tablica jest już dostępny"
-            : pole.config.show_in_calendar
-              ? " · daty widać w Kalendarzu"
-              : "";
+      const dopisek = pole.config.show_in_calendar ? " · daty widać w Kalendarzu" : "";
       return wykonaj({
         rodzaj: "fields",
         zmiana: (s) =>
           s.fields.some((f) => f.id === pole.id) ? s : { ...s, fields: poKolei([...s.fields, pole]), rows: pierwsza ? s.rows.map((r) => zWartosciami(r, { [pole.id]: pierwsza })) : s.rows },
         akcja: () => addColumn(blockId, pole.id, draft, pole.position),
-        tekst: `Dodano kolumnę „${pole.name}” (${typeLabel(pole.type).toLowerCase()})${dopisek}`,
+        tekst: tekst ?? `Dodano kolumnę „${pole.name}” (${typeLabel(pole.type).toLowerCase()})${dopisek}`,
         // Wpisane w nią wartości zniknęłyby razem z kolumną
         kolizje: ["fields", "cells"],
-        cofnij: () => void wykonaj({ rodzaj: "fields", zmiana: bezKolumny(pole.id), akcja: () => deleteColumn(blockId, pole.id) }),
+        ...(!tekst && { cofnij: () => void wykonaj({ rodzaj: "fields", zmiana: bezKolumny(pole.id), akcja: () => deleteColumn(blockId, pole.id) }) }),
       });
     },
     saveField(id, draft) {
@@ -584,7 +588,7 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
             ...s,
             fields: s.fields.map((x) => (x.id === id ? plan.field : x)),
             rows: s.rows.map((r) => (r.id in plan.values ? zWartosciami(r, { [id]: plan.values[r.id] }) : r)),
-            settings: { ...s.settings, ...settingsAfterChange(s.settings, f, plan.field) },
+            settings: settingsAfterChange(s.settings, f, plan.field) ?? s.settings,
           };
         },
         akcja: () => saveColumn(blockId, id, draft),
@@ -620,32 +624,33 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
       czynnosci.setSettings({ column_widths: px === null ? reszta : { ...reszta, [id]: Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, px))) } });
     },
     setSettings(patch, undoToast) {
-      if (readOnly) return;
+      const dawne = storedSettings(stan.settings);
+      const nowe = storedSettings(applySettings(stan.settings, patch));
       if (undoToast === undefined) {
         wygas("settings");
-        szkicUstawien = { ...szkicUstawien, ...patch };
+        szkicUstawien = nowe;
         przelicz();
         clearTimeout(zegarUstawien);
         zegarUstawien = setTimeout(zapiszUstawienia, CZEKAJ_NA_USTAWIENIA);
         return;
       }
       if (szkicUstawien) zapiszUstawienia();
-      const dawne = Object.fromEntries(Object.keys(patch).map((k) => [k, stan.settings[k as keyof TableSettings]])) as Partial<TableSettings>;
       void wykonaj({
         rodzaj: "settings",
-        zmiana: ustaw(patch),
-        akcja: () => saveTableSettings(blockId, doZapisu(patch)),
+        zmiana: ustaw(nowe),
+        akcja: () => saveTableSettings(blockId, nowe),
         tekst: undoToast,
         kolizje: ["fields", "settings"],
-        cofnij: () => void wykonaj({ rodzaj: "settings", zmiana: ustaw(dawne), akcja: () => saveTableSettings(blockId, doZapisu(dawne)) }),
+        cofnij: () => void wykonaj({ rodzaj: "settings", zmiana: ustaw(dawne), akcja: () => saveTableSettings(blockId, dawne) }),
       });
     },
 
     setBody(rowId, blocks) {
       const wiersz = stan.rows.find((r) => r.id === rowId);
-      if (readOnly || !wiersz) return;
+      if (!wiersz) return;
       wygas("body", [rowId]);
-      szkice.set(rowId, typeof blocks === "function" ? blocks(wiersz.body) : blocks);
+      if (!odnosniki.has(rowId)) odnosniki.set(rowId, refTracker(wiersz.body));
+      szkice.set(rowId, blocks);
       przelicz();
       clearTimeout(zegarTresci);
       zegarTresci = setTimeout(flushBody, CZEKAJ_NA_TRESC);
@@ -657,7 +662,7 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
       const odcisk = odciskImportu(nowyPlan);
       const plan = niepewnyImport?.odcisk === odcisk ? niepewnyImport.plan : nowyPlan;
       niepewnyImport = null;
-      const wiersze = plan.rows.map((r): PageRow => ({ ...r, deletedAt: null, body: [], bodyVersion: 0 }));
+      const wiersze = plan.rows.map((r): PageRow => ({ ...r, deletedAt: null, body: [], bodyVersion: 0, icon: "" }));
       const ids = wiersze.map((r) => r.id);
       const noweOpcje = Object.fromEntries(Object.entries(plan.newOptions).map(([k, o]) => [k, o.map((x) => x.id)]));
       const noweKolumny = plan.newFields.map((f) => f.id);
@@ -677,7 +682,6 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
             rows: plan.rows.map(({ id, parentId, position, values }) => ({ id, parentId, position, cells: columns.map((c) => values[c] ?? null) })),
           }),
         poBledzie: (_, niepewne) => void (niepewne && (niepewnyImport = { odcisk, plan })),
-        licznik: true,
         tekst: `Dodano ${rowsLabel(wiersze.length)} z pliku`,
         // Nowe kolumny i opcje dotyczą wszystkich wierszy
         ids: noweKolumny.length || Object.keys(noweOpcje).length ? undefined : ids,
@@ -690,7 +694,6 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
               return { ...bez, fields: bez.fields.map((f) => (noweOpcje[f.id] ? { ...f, config: { ...f.config, options: f.config.options?.filter((o) => !noweOpcje[f.id].includes(o.id)) } } : f)) };
             },
             akcja: () => purgePageRows(blockId, ids, noweKolumny, noweOpcje),
-            licznik: true,
           }),
       });
     },
@@ -706,17 +709,21 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
     return Promise.resolve(false);
   }
 
+  // Jeden obiekt na stan: useSyncExternalStore porównuje go przez ===
+  let widok: { stan: Stan; store: DatabaseStore } | null = null;
   return {
+    id: blockId,
     actions: czynnosci,
-    today,
-    readOnly,
-    get: () => stan,
+    get(): DatabaseStore {
+      if (widok?.stan !== stan) widok = { stan, store: { ...stan, ...czynnosci, id: blockId, today } };
+      return widok.store;
+    },
     subscribe(f: () => void) {
       sluchacze.add(f);
       return () => void sluchacze.delete(f);
     },
     // Nowe dane z serwera zastępują bazę, a zmiany z kolejki i niewysłana treść zostają na wierzchu
-    adopt(nowe: LoadedPage) {
+    adopt(nowe: LoadedDatabase) {
       if (nowe === zrodlo) return;
       zrodlo = nowe;
       niepewneWiersze.clear();
@@ -729,52 +736,23 @@ export function createPageStore(data: LoadedPage, odswiez: () => void) {
         const moje = [...wysylane.filter((x) => x.id === r.id), ...(niepewna ? [niepewna] : [])];
         const bylo = stara.get(r.id);
         if (!bylo || (!moje.length && !szkice.has(r.id)) || staraWersja.has(r.id) || r.bodyVersion <= bylo.bodyVersion) continue;
-        if (!moje.some((x) => odcisk(x.blocks) === odcisk(r.body))) staraWersja.set(r.id, bylo.bodyVersion);
+        if (!moje.some((x) => stamp(x.blocks) === stamp(r.body))) staraWersja.set(r.id, bylo.bodyVersion);
       }
       potwierdzone = potwierdzone.filter((p) => p.at > Date.now() - SWIEZE_MS);
       baza = potwierdzone.reduce((s, p) => p.zmiana(s), swieza);
       przelicz();
     },
     unsaved: () => wKolejce > 0 || szkice.size > 0 || szkicUstawien !== null,
-    // Wyjście ze strony: ostatnie znaki do zapisu, a potem inne ekrany mają pobrać nowe dane
-    leave() {
+    // Wszystko, co czeka na zapis
+    idle: () => kolejka,
+    // Wyjście ze strony: ostatnie znaki do zapisu, a potem inne ekrany mają pobrać nowe dane. Zwraca, czy było co zapisywać.
+    async leave(): Promise<boolean> {
       flushBody();
-      if (!brudne && wKolejce === 0) return;
-      void kolejka.then(() => {
-        if (brudne) odswiezDane();
-      });
+      await kolejka;
+      const zmienione = brudne;
+      brudne = pilne = false;
+      return zmienione;
     },
   };
 }
-
-// Użyj raz, w PageView z key={data.page.id}; niżej podawaj `store`
-export function usePageStore(data: LoadedPage): PageStore {
-  const router = useRouter();
-  const [silnik] = useState(() => createPageStore(data, () => startTransition(() => router.refresh())));
-  useLayoutEffect(() => silnik.adopt(data), [silnik, data]);
-  const stan = useSyncExternalStore(silnik.subscribe, silnik.get, silnik.get);
-
-  // Ukrycie karty, zamknięcie i wyjście ze strony (także do <Activity>) zapisują ostatnie znaki
-  useEffect(() => {
-    const ukryta = () => {
-      if (document.visibilityState === "hidden") silnik.actions.flushBody();
-    };
-    document.addEventListener("visibilitychange", ukryta);
-    window.addEventListener("pagehide", silnik.actions.flushBody);
-    // Zamknięcie karty z czymś niezapisanym: zapis rusza od razu, a przeglądarka pyta, czy na pewno wyjść
-    const zamykana = (e: BeforeUnloadEvent) => {
-      if (!silnik.unsaved()) return;
-      silnik.actions.flushBody();
-      e.preventDefault();
-    };
-    window.addEventListener("beforeunload", zamykana);
-    return () => {
-      document.removeEventListener("visibilitychange", ukryta);
-      window.removeEventListener("pagehide", silnik.actions.flushBody);
-      window.removeEventListener("beforeunload", zamykana);
-      silnik.leave();
-    };
-  }, [silnik]);
-
-  return useMemo(() => ({ ...stan, ...silnik.actions, today: silnik.today, readOnly: silnik.readOnly }), [stan, silnik]);
-}
+export type DatabaseEngine = ReturnType<typeof createDatabaseStore>;

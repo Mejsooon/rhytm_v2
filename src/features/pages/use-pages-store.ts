@@ -15,7 +15,7 @@ import {
 } from "./actions";
 import type { PageSummary } from "./load-pages";
 import { BLAD_ZAPISU } from "./messages";
-import { ROW_COUNT_EVENT, type RowCountDetail } from "./rows-label";
+import { PAGE_EVENT, type PageEventDetail } from "./page-event";
 
 export type PagesStore = ReturnType<typeof usePagesStore>;
 
@@ -28,13 +28,14 @@ export function usePagesStore(initial: PageSummary[]) {
     setPages(initial);
   }
 
+  // Nazwa, ikona i gwiazdka zmienione na ekranie strony; zapisuje je tamten ekran
   useEffect(() => {
-    const licznik = (e: Event) => {
-      const { pageId, rowCount } = (e as CustomEvent<RowCountDetail>).detail;
-      setPages((l) => l.map((p) => (p.id === pageId ? { ...p, rowCount } : p)));
+    const zmiana = (e: Event) => {
+      const { id, ...patch } = (e as CustomEvent<PageEventDetail>).detail;
+      setPages((l) => l.map((p) => (p.id === id ? { ...p, ...patch } : p)));
     };
-    window.addEventListener(ROW_COUNT_EVENT, licznik);
-    return () => window.removeEventListener(ROW_COUNT_EVENT, licznik);
+    window.addEventListener(PAGE_EVENT, zmiana);
+    return () => window.removeEventListener(PAGE_EVENT, zmiana);
   }, []);
 
   // Wspólny szkielet: od razu pokazuje zmianę, a przy błędzie cofa tylko własną zmianę (funkcyjnie),

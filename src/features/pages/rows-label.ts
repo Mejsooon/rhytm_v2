@@ -15,7 +15,3 @@ export function rowsLabel(n: number): string {
   if (forma === "few") return `${n} wiersze`;
   return `${n} wierszy`;
 }
-
-// Otwarta strona → pasek boczny: nowa liczba wierszy głównych, bez odświeżania ekranu
-export const ROW_COUNT_EVENT = "rhytm:liczba-wierszy";
-export type RowCountDetail = { pageId: string; rowCount: number };

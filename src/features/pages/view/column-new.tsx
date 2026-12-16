@@ -7,22 +7,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
-  boardField,
   COLUMN_TYPES,
   draftErrors,
   draftWithFormat,
   emptyDraft,
-  linkField,
   NEW_OPTIONS_TEXT,
   NUMBER_FORMAT_META,
   optionsFromText,
   type ColumnDraft,
   type NumberFormat,
-  type PageField,
 } from "../page-model";
-import type { PageStore } from "../use-page-store";
-import { KK } from "./page-masthead";
-import { OptionPill, TypeIcon } from "./parts";
+import type { DatabaseStore } from "../database-store";
+import { KK, OptionPill, TypeIcon } from "./parts";
 
 // .lbl, .fld, .inp, .ferr, .chipb, .cp-h z makiety; używa ich też okienko edycji
 export const FLD = "flex min-w-0 flex-col gap-1.5";
@@ -37,11 +33,8 @@ export const STOPKA = "sticky z-[1] flex justify-end gap-2 border-t border-black
 const CHIP =
   "inline-flex h-[30px] cursor-pointer items-center rounded-[6px] border border-black/10 bg-white px-[9px] text-[13px] font-medium text-[#3f3f46] shadow-xs outline-none hover:bg-black/[.04] focus-visible:shadow-focus aria-checked:border-[#18181b] aria-checked:bg-[#18181b] aria-checked:text-white";
 
-// Dopisek o typie; „Odblokuje widok…” tylko wtedy, gdy wśród pozostałych kolumn (`inne`) nie ma takiej, która już go daje
-export function opisTypu(type: ColumnDraft["type"], inne: PageField[]): string {
-  const jest = type === "url" ? linkField(inne) : type === "select" || type === "status" ? boardField(inne) : undefined;
-  return jest ? "" : (COLUMN_TYPES.find((t) => t.type === type)?.hint ?? "");
-}
+// Dopisek o typie kolumny
+export const opisTypu = (type: ColumnDraft["type"]): string => COLUMN_TYPES.find((t) => t.type === type)?.hint ?? "";
 
 export function Chips<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
   return (
@@ -72,20 +65,20 @@ export function CalendarSwitch({ on, onChange }: { on: boolean; onChange: (on: b
       <span>
         <b className="block font-medium">Pokaż w Kalendarzu</b>
         <span className="mt-0.5 block text-[12px] leading-[1.4] text-[#52525b]">
-          {on ? "Wiersz z datą pojawi się u góry tego dnia, jako wpis na cały dzień." : "Włącz, jeśli to termin. Daty typu „Dodano” zostaw tylko w tabeli."}
+          {on ? "Wiersz z datą pojawi się u góry tego dnia, jako wpis na cały dzień." : "Włącz, jeśli to termin. Daty typu „Dodano” zostaw tylko w bazie."}
         </span>
       </span>
     </button>
   );
 }
 
-export function ColumnNew({ store, onAdd, onClose }: { store: PageStore; onAdd: () => void; onClose: () => void }) {
+export function ColumnNew({ store, onAdd, onClose }: { store: DatabaseStore; onAdd: () => void; onClose: () => void }) {
   const [draft, setDraft] = useState<ColumnDraft>(emptyDraft);
   const [opcje, setOpcje] = useState("");
   const [proba, setProba] = useState(false);
   const bledy = proba ? draftErrors(draft, store.fields) : {};
   const wybor = draft.type === "select" || draft.type === "status" ? draft.type : null;
-  const opis = opisTypu(draft.type, store.fields);
+  const opis = opisTypu(draft.type);
 
   const zmien = (patch: Partial<ColumnDraft>) => {
     setProba(false);

@@ -1,106 +1,155 @@
 "use client";
 
-// Widok Karty (CMPageCards .gal): kafel na wiersz główny, gdy strona ma kolumnę Link
-import { useLayoutEffect, useRef, useState } from "react";
-import { ExternalLink, Plus } from "lucide-react";
+// Widok Karty (CMPageCards .gal): okładka z treści wiersza (zdjęcie, początek tekstu albo litera z kolumny Link), nazwa i właściwości
+import { memo, useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { cardOf, cellText, linkField, linkHref, type PageTree } from "../page-model";
-import type { PageStore } from "../use-page-store";
-import { Favicon, OptionPill } from "./parts";
+import { signImages } from "../actions";
+import type { DatabaseStore } from "../database-store";
+import { docImage, docText, hasContent, type DocBlock } from "../doc-model";
+import { linkField, rowProps, rowTitle, type PageRow, type PageTree, type RowProp } from "../page-model";
+import { Favicon, RowIcon, RowProps } from "./parts";
 
-// Tyle kart pokazuje się od razu i po każdym „Pokaż więcej”
+// Tyle wierszy pokazuje się od razu i po każdym „Pokaż więcej”; także na Liście i Tablicy
 export const NA_RAZ = 200;
-// Nazwa wiersza na karcie i na Tablicy; fokus wraca tu po przeniesieniu
-export const NAZWA = "max-w-full cursor-pointer truncate rounded-sm text-left text-[14px] leading-6 text-[#18181b] underline-offset-3 outline-none hover:underline focus-visible:shadow-focus";
-export const idKarty = (rowId: string) => `karta-${rowId}`;
 
-export function CardsView({ store, tree, onOpen, onAdd }: { store: PageStore; tree: PageTree; onOpen: (id: string) => void; onAdd: () => void }) {
-  const { fields } = store;
+// Podpisane adresy okładek, wspólne dla wszystkich baz. Adres działa godzinę; trzymamy go krócej, żeby nie wygasł w trakcie oglądania.
+const WAZNY_MS = 50 * 60 * 1000;
+const adresy = new Map<string, { do: number; url: string }>();
+const swiezy = (path: string) => {
+  const a = adresy.get(path);
+  return a && a.do > Date.now() ? a.url : undefined;
+};
+async function podpisz(paths: string[]): Promise<void> {
+  for (let i = 0; i < paths.length; i += 200) {
+    const w = await signImages(paths.slice(i, i + 200)).catch(() => null);
+    if (w?.ok) for (const [path, url] of Object.entries(w.urls)) adresy.set(path, { do: Date.now() + WAZNY_MS, url });
+  }
+}
+
+// `bodies`: bieżąca treść wierszy. `store` jej nie odświeża, żeby pisanie w panelu nie rysowało od nowa całej bazy.
+export function CardsView({ store, tree, bodies, panelRowId, onOpen, onNew }: { store: DatabaseStore; tree: PageTree; bodies: ReadonlyMap<string, DocBlock[]>; panelRowId: string | null; onOpen: (id: string) => void; onNew: () => void }) {
+  const { fields, rows, settings } = store;
   const [limit, setLimit] = useState(NA_RAZ);
-  // Pierwsza z dołożonych kart przejmuje fokus, bo przycisk „Pokaż więcej” znika albo odjeżdża
-  const fokus = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    if (fokus.current) document.getElementById(fokus.current)?.focus({ preventScroll: true });
-    fokus.current = null;
-  }, [limit]);
   const link = linkField(fields);
+  const karty = tree.nodes.slice(0, limit).map((n) => n.row);
   const reszta = tree.nodes.length - limit;
+  // Pasek okładek jest, gdy choć jedna karta może mieć okładkę
+  const okladki = !!link || karty.some((r) => hasContent(bodies.get(r.id) ?? r.body));
+
+  const zdjecia = new Map(karty.map((r) => [r.id, docImage(bodies.get(r.id) ?? r.body)]));
+  const sciezki = [...new Set([...zdjecia.values()].filter((p) => p !== null))].sort().join("|");
+  const [, odswiez] = useState(0);
+  useEffect(() => {
+    const brak = sciezki.split("|").filter((p) => p && !swiezy(p));
+    if (!brak.length) return;
+    let aktualne = true;
+    void podpisz(brak).then(() => aktualne && odswiez((n) => n + 1));
+    return () => {
+      aktualne = false;
+    };
+  }, [sciezki]);
+  // Zdjęcie się nie wczytało, bo adres wygasł: jeden nowy podpis na plik
+  const [ponowione, setPonowione] = useState<ReadonlySet<string>>(new Set());
+  const popraw = (path: string) => {
+    adresy.delete(path);
+    if (ponowione.has(path)) return odswiez((n) => n + 1);
+    setPonowione(new Set(ponowione).add(path));
+    void podpisz([path]).then(() => odswiez((n) => n + 1));
+  };
 
   return (
-    <div className="px-6 pt-4 pb-5">
-      <div className="grid grid-cols-3 gap-3">
-        {tree.nodes.slice(0, limit).map(({ row }) => {
-          const k = cardOf(row, fields, tree.rows);
-          const href = k.url && linkHref(k.url);
-          const adres = k.url && link ? cellText(k.url, link) : "Bez adresu";
+    <>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(236px,1fr))] gap-3.5 pt-2 pb-1">
+        {karty.map((row) => {
+          const path = zdjecia.get(row.id) ?? null;
+          const body = bodies.get(row.id) ?? row.body;
+          const adres = link ? row.values[link.id] : null;
           return (
-            <article
+            <Karta
               key={row.id}
-              data-wiersz={row.id}
-              className="flex min-w-0 animate-[rh-mnin_.3s_cubic-bezier(.16,1,.3,1)_backwards] flex-col gap-3 rounded-[8px] border border-black/[.07] bg-white p-4 transition-colors duration-150 hover:border-black/[.16]"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <Favicon url={k.url ?? ""} large />
-                <div className="flex min-w-0 flex-col items-start gap-0.5">
-                  <button type="button" data-fokus="" id={idKarty(row.id)} title={k.title} onClick={() => onOpen(row.id)} className={cn(NAZWA, "-my-0.5")}>
-                    {k.title}
-                  </button>
-                  {href ? (
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="-my-0.5 inline-flex max-w-full min-w-0 items-center gap-1 rounded-sm font-mono text-[12px] leading-6 text-[#6b6b73] no-underline outline-none hover:text-[#18181b] focus-visible:shadow-focus"
-                    >
-                      <span className="truncate">{adres}</span>
-                      <ExternalLink aria-hidden="true" className="size-3 flex-none" />
-                    </a>
-                  ) : (
-                    <span className="-my-0.5 max-w-full truncate font-mono text-[12px] leading-6 text-[#6b6b73]">{adres}</span>
-                  )}
-                </div>
-              </div>
-              <p className={cn("m-0 line-clamp-2 min-h-10 text-[13.5px] leading-5 wrap-anywhere", k.note ? "text-[#3f3f46]" : "text-[#6b6b73]")}>{k.note || "Bez notatki"}</p>
-              <div className="mt-auto flex min-h-[37px] min-w-0 items-center gap-2 border-t border-black/[.07] pt-3">
-                {k.tag && <OptionPill option={k.tag} />}
-                {k.price !== null && <span className="font-mono text-[12px] whitespace-nowrap text-[#6b6b73]">{k.price}</span>}
-                {k.rating && (
-                  <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[12px] whitespace-nowrap text-[#18181b]">
-                    <i aria-hidden="true" className="size-2 rounded-[2px] bg-[#d0882a]" />
-                    {k.rating}
-                  </span>
-                )}
-              </div>
-            </article>
+              row={row}
+              title={rowTitle(row, fields)}
+              props={rowProps(row, fields, settings, rows)}
+              current={panelRowId === row.id}
+              cover={!okladki ? null : { image: path ? (swiezy(path) ?? null) : null, text: path ? "" : docText(body), link: !path && typeof adres === "string" ? adres : "" }}
+              onImageError={() => path && popraw(path)}
+              onOpen={onOpen}
+            />
           );
         })}
-        {!store.readOnly && (
-          <button
-            type="button"
-            onClick={onAdd}
-            className="flex min-h-[150px] min-w-0 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-dashed border-black/10 bg-[#fcfcfb] text-[14px] text-[#6b6b73] transition-colors duration-150 outline-none hover:border-black/[.16] hover:text-[#18181b] focus-visible:shadow-focus"
-          >
-            <Plus aria-hidden="true" className="size-3.5" />
-            Dodaj wiersz
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onNew}
+          className="flex min-h-28 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-black/10 bg-transparent text-[14px] text-[#6b6b73] outline-none hover:border-black/[.16] hover:text-[#18181b] focus-visible:shadow-focus"
+        >
+          <Plus aria-hidden="true" className="size-4" />
+          Nowy wiersz
+        </button>
       </div>
-      {reszta > 0 && (
-        <div className="mt-4 flex justify-center">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              fokus.current = idKarty(tree.nodes[limit].row.id);
-              setLimit(limit + NA_RAZ);
-            }}
-          >
-            Pokaż więcej ({reszta})
-          </Button>
-        </div>
-      )}
+      {reszta > 0 && <ShowMore rest={reszta} onClick={() => setLimit(limit + NA_RAZ)} />}
+    </>
+  );
+}
+
+export function ShowMore({ rest, onClick }: { rest: number; onClick: () => void }) {
+  return (
+    <div className="mt-3 flex justify-center">
+      <Button variant="outline" size="sm" onClick={onClick}>
+        Pokaż więcej ({rest})
+      </Button>
     </div>
   );
 }
+
+type KartaProps = {
+  row: PageRow;
+  title: string;
+  props: RowProp[];
+  current: boolean;
+  // null = baza bez okładek
+  cover: { image: string | null; text: string; link: string } | null;
+  onImageError: () => void;
+  onOpen: (id: string) => void;
+};
+// Pisanie w panelu odświeża tylko kartę tego wiersza. Nowe `onOpen` samo tego nie robi: działa tak samo jak poprzednie.
+const Karta = memo(
+  function Karta({ row, title, props, current, cover, onImageError, onOpen }: KartaProps) {
+    return (
+      <article
+        data-wiersz={row.id}
+        onClick={() => onOpen(row.id)}
+        className={cn("flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[8px] border border-black/[.07] bg-white transition-colors duration-150 hover:border-black/[.16]", current && "border-[#3f7350]/50 bg-[#f1f6f2]")}
+      >
+        {cover && (
+          <div aria-hidden="true" className="h-28 flex-none overflow-hidden border-b border-black/[.07] bg-[#f6f5f1] text-[12px] leading-[17px] text-[#6b6b73]">
+            {cover.image ? (
+              // eslint-disable-next-line @next/next/no-img-element -- podpisany adres z prywatnego magazynu
+              <img src={cover.image} alt="" onError={onImageError} className="block h-full w-full object-cover" />
+            ) : cover.text ? (
+              <div className="line-clamp-5 px-3.5 py-3 wrap-anywhere">{cover.text}</div>
+            ) : (
+              cover.link && (
+                <span className="grid h-full place-items-center">
+                  <Favicon url={cover.link} large />
+                </span>
+              )
+            )}
+          </div>
+        )}
+        <div className="flex min-w-0 flex-col items-start gap-[7px] px-3.5 pt-3 pb-3.5">
+          <div className="flex max-w-full min-w-0 items-center gap-[7px]">
+            {row.icon && <RowIcon icon={row.icon} filled />}
+            <button type="button" data-fokus="" title={title} className="-my-0.5 min-w-0 cursor-pointer truncate rounded-sm border-0 bg-transparent p-0 text-left text-[14px] leading-6 text-[#18181b] outline-none focus-visible:shadow-focus">
+              {title}
+            </button>
+          </div>
+          <RowProps props={props} />
+        </div>
+      </article>
+    );
+  },
+  (a, b) => a.row === b.row && a.title === b.title && a.current === b.current && JSON.stringify([a.props, a.cover]) === JSON.stringify([b.props, b.cover]),
+);

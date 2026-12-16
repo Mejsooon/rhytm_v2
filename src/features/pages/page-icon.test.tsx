@@ -1,35 +1,57 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { signIcons } = vi.hoisted(() => ({ signIcons: vi.fn() }));
+vi.mock("./icon-actions", () => ({ signIcons }));
 
 import { PageIcon } from "./page-icon";
 import { ICON_KEYWORDS, IKONY_POLECANE } from "./page-icons";
 
+const UZYTKOWNIK = "a1000000-0000-4000-8000-000000000001";
+const plik = (n: number) => `${UZYTKOWNIK}/b1000000-0000-4000-8000-00000000000${n}.png`;
+
 describe("PageIcon", () => {
-  it("nieprawidłowy zapis → od razu ikona tabeli (svg lucide-table), bez błędu w konsoli", () => {
-    const { container } = render(<PageIcon icon="xyz" size={16} />);
-    expect(container.querySelector("svg.lucide-table")).not.toBeNull();
-    expect(container.querySelector("[data-page-icon]")?.getAttribute("data-page-icon")).toBe("table");
+  beforeEach(() => {
+    signIcons.mockReset();
+    signIcons.mockImplementation(async (paths: string[]) => ({ ok: true, urls: Object.fromEntries(paths.map((p) => [p, `https://x.test/${p}`])) }));
   });
 
-  it("pusty zapis i stare emoji → tabela", () => {
-    for (const stary of ["", "📚", "lucide:rocket:blue"]) {
-      const { container, unmount } = render(<PageIcon icon={stary} size={16} />);
-      expect(container.querySelector("svg.lucide-table")).not.toBeNull();
-      unmount();
-    }
+  it("brak ikony i nieznany zapis to dokument; `empty` zastępuje go innym elementem albo niczym", () => {
+    const { container, rerender } = render(<PageIcon icon="" />);
+    expect(container.querySelector("svg.lucide-file-text")).not.toBeNull();
+    rerender(<PageIcon icon="📚" />);
+    expect(container.querySelector("svg.lucide-file-text")).not.toBeNull();
+    rerender(<PageIcon icon="" empty={null} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
-  it("lucide:<nazwa> → wrapper z nazwą; do czasu załadowania ikony widać tabelę (fallback)", () => {
-    const { container } = render(<PageIcon icon="lucide:rocket" size={18} />);
-    const wrapper = container.querySelector("[data-page-icon]");
-    expect(wrapper?.getAttribute("data-page-icon")).toBe("rocket");
-    expect(container.querySelector("svg")).not.toBeNull();
+  it("Lucide w kolorze z zapisu, dawna ikona w najbliższym do koloru strony", () => {
+    const { container, rerender } = render(<PageIcon icon="lucide:rocket#2" />);
+    expect(container.querySelector("svg.lucide-rocket")).toHaveAttribute("stroke", "#2643a8");
+    rerender(<PageIcon icon="lucide:rocket" pageColor="#5b3b8c" />);
+    expect(container.querySelector("svg.lucide-rocket")).toHaveAttribute("stroke", "#6d4bb3");
   });
 
-  it("polecana ikona (lucide:book-open) od pierwszego renderu to svg lucide-book-open, bez tabeli", () => {
-    const { container } = render(<PageIcon icon="lucide:book-open" size={16} />);
-    expect(container.querySelector("svg.lucide-book-open")).not.toBeNull();
-    expect(container.querySelector("svg.lucide-table")).toBeNull();
+  it("emoji rysuje się jako tekst", () => {
+    const { container } = render(<PageIcon icon="emoji:🛒" />);
+    expect(container.querySelector("text")).toHaveTextContent("🛒");
+  });
+
+  it("własne ikony proszą o adresy jedną paczką, a pamiętanego adresu nie pobierają drugi raz", async () => {
+    const { container, unmount } = render(
+      <>
+        <PageIcon icon={`own:${plik(1)}`} />
+        <PageIcon icon={`own:${plik(2)}`} />
+        <PageIcon icon={`own:${plik(1)}`} />
+      </>,
+    );
+    await waitFor(() => expect(container.querySelectorAll("img")).toHaveLength(3));
+    expect(signIcons).toHaveBeenCalledExactlyOnceWith([plik(1), plik(2)]);
+    unmount();
+    const drugi = render(<PageIcon icon={`own:${plik(1)}`} />);
+    expect(drugi.container.querySelector("img")).toHaveAttribute("src", `https://x.test/${plik(1)}`);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(signIcons).toHaveBeenCalledTimes(1);
   });
 
   it("każda nazwa z ICON_KEYWORDS ma wpis w IKONY_POLECANE", () => {

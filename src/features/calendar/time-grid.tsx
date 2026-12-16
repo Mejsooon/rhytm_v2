@@ -289,8 +289,6 @@ export function TimeGrid({
               Powyżej 5 wpisów przewija się komórka (widać pół szóstego), żeby przyklejony wiersz nie zasłonił siatki */}
           <div className="grid" style={{ gridTemplateColumns: kolumny }}>
             <div className="flex items-center justify-end border-b border-black/[.07] px-2 text-right font-mono text-[11px] leading-[1.2] tracking-[.06em] text-muted-foreground uppercase">
-              cały
-              <br />
               dzień
             </div>
             {days.map((dzien) => (

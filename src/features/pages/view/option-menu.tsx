@@ -1,18 +1,17 @@
 "use client";
 
-// Okienko opcji Wyboru i Statusu w komórce (CMPage .opm): szukanie, wybór, nowa opcja i czyszczenie
+// Okienko opcji Wyboru i Statusu w komórce (CMDatabase .opm): szukanie, wybór, nowa opcja i czyszczenie
 import { createContext, use, useState, type KeyboardEvent, type RefObject } from "react";
 import { Check } from "lucide-react";
 
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { optionColor, type PageField, type PageRow } from "../page-model";
-import type { PageStore } from "../use-page-store";
-import { KK } from "./page-masthead";
-import { OptionPill } from "./parts";
+import type { DatabaseStore } from "../database-store";
+import { KK, OptionPill } from "./parts";
 
 // Świeży stan dla okienka otwartego w wierszu: sam wiersz renderuje się tylko po własnej zmianie (memo w page-grid)
-export const StoreContext = createContext<PageStore | null>(null);
+export const StoreContext = createContext<DatabaseStore | null>(null);
 
 const POZYCJA = "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-[6px] border-0 bg-transparent px-1.5 py-1 text-left outline-none";
 

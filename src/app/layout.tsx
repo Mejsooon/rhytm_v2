@@ -5,8 +5,8 @@ import "@fontsource-variable/inter";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-// DM Sans tylko do tytułu Dziś (Rhytm Data Design), jako zmienna --font-dm-sans
-const dmSans = DM_Sans({ subsets: ["latin", "latin-ext"], weight: ["500"], variable: "--font-dm-sans" });
+// DM Sans do tytułów (Rhytm Data Design), jako zmienna --font-dm-sans; oś opsz ścieśnia duże napisy tak jak w makietach
+const dmSans = DM_Sans({ subsets: ["latin", "latin-ext"], axes: ["opsz"], variable: "--font-dm-sans" });
 
 export const metadata: Metadata = {
   title: "rhytm",

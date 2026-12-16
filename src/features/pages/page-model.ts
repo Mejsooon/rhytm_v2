@@ -1,27 +1,18 @@
-// Reguły Stron (docs/superpowers/specs/2026-12-15-strony-design.md; r. N to numery stamtąd): wartości, podwiersze,
+// Reguły baz danych w Stronach (docs/superpowers/specs/2026-12-15-strony-design.md; r. N to numery stamtąd, a D N
+// z 2026-12-16-strony-dokument-design.md): wartości, podwiersze,
 // filtry, widoki, kolumny, import i tablica. Czyste funkcje bez bazy i ekranu; używa ich też serwer.
 import { csvToValues, dataZTekstu, liczbaZTekstu, toCsv, type CsvMapping } from "./csv";
 import { FIELD_TYPE_META, formatMoney, isRecurringValue, normalizeValue, optionColor, PAL } from "./fields";
 import type { CellValue, FieldConfig, FieldOption, FieldType, NumberFormat, OptionRole, PageField } from "./fields";
 import { rowsForm, rowsLabel } from "./rows-label";
-import type { FilterCond, PageRow, RowBlock, SortKey, TableSettings, TableView } from "./table-model";
+import type { FilterCond, PageRow, SortKey, StoredSettings, TableSettings, TableView, ViewLayout, ViewState } from "./table-model";
 import { bezOgonkow } from "./table-model";
 
 // Ekrany biorą typy stąd
-export type { CellValue, CsvMapping, FieldConfig, FieldOption, FilterCond, NumberFormat, PageField, PageRow, RowBlock, SortKey, TableSettings, TableView };
+export type { CellValue, CsvMapping, FieldConfig, FieldOption, FilterCond, NumberFormat, PageField, PageRow, SortKey, StoredSettings, TableSettings, TableView, ViewLayout, ViewState };
 export { optionColor, rowsLabel };
 
 const NBSP = " ";
-export const PAGE_GRAY = "#71717a";
-// Kolory strony w oknie „Nowa strona” i pod kaflem
-export const PAGE_COLORS: { color: string; name: string }[] = [
-  { color: "#5b3b8c", name: "Fiolet" },
-  { color: "#0e7490", name: "Morski" },
-  { color: "#9a3412", name: "Rdzawy" },
-  { color: "#2f5239", name: "Zielony" },
-  { color: "#2643a8", name: "Niebieski" },
-  { color: "#18181b", name: "Grafit" },
-];
 // Kolory paska i pierścienia; config.color to numer na tej liście
 export const NUMBER_COLORS: { color: string; name: string }[] = [
   { color: "#3f7350", name: "Zielony" },
@@ -43,10 +34,10 @@ export const NUMBER_FORMAT_META: Record<NumberFormat, { label: string; unit: str
 export type PageFieldType = Exclude<FieldType, "secret" | "recurring" | "renewal">;
 export const COLUMN_TYPES: { type: PageFieldType; label: string; desc: string; hint: string }[] = [
   { type: "text", label: "Tekst", desc: "Dowolny tekst, notatka", hint: "Zwykła kolumna tekstowa." },
-  { type: "url", label: "Link", desc: "Adres z ikoną strony", hint: "Odblokuje widok Karty z ikonami stron." },
-  { type: "select", label: "Wybór", desc: "Jedna z kilku kategorii", hint: "Odblokuje widok Tablica." },
-  { type: "status", label: "Status", desc: "Etap: np. do sprawdzenia", hint: "Odblokuje widok Tablica." },
-  { type: "number", label: "Liczba", desc: "Ilość, procent albo kwota", hint: "Kwoty sumują się pod tabelą. Liczbę pokażesz też jako pasek albo pierścień." },
+  { type: "url", label: "Link", desc: "Adres z ikoną strony", hint: "Adres z ikoną strony, na kartach także jako okładka." },
+  { type: "select", label: "Wybór", desc: "Jedna z kilku kategorii", hint: "Tablica może grupować po tej kolumnie." },
+  { type: "status", label: "Status", desc: "Etap: np. do sprawdzenia", hint: "Tablica może grupować po tej kolumnie." },
+  { type: "number", label: "Liczba", desc: "Ilość, procent albo kwota", hint: "Kwoty sumują się pod bazą. Liczbę pokażesz też jako pasek albo pierścień." },
   { type: "date", label: "Data", desc: "Dzień, np. termin", hint: "" },
   { type: "checkbox", label: "Checkbox", desc: "Tak / nie, zrobione", hint: "Pole do odhaczania." },
   { type: "rating", label: "Ocena", desc: "Od 1 do 5", hint: "Pięć kwadratów, klik ustawia ocenę." },
@@ -59,25 +50,6 @@ const numberFormat = (field: PageField): NumberFormat => field.config.number_for
 const isMoney = (field: PageField) => field.type === "number" && isCurrency(numberFormat(field));
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 export const byPosition = (a: PageRow, b: PageRow): number => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-
-// ---------- Strona ----------
-
-// Inicjały kafla jak w makiecie: dwa pierwsze słowa bez spójników („Filmy i seriale” → FS), a z jednego słowa dwie litery
-export function initials(title: string): string {
-  const slowa = (title.trim() || "Bez tytułu").split(/\s+/);
-  const wazne = slowa.filter((w) => [...w].length > 1);
-  const [a, b] = wazne.length > 0 ? wazne : slowa;
-  return (b ? [...a][0] + [...b][0] : [...a].slice(0, 2).join("")).toUpperCase();
-}
-
-// Nadtytuł (r. 2)
-export function kicker(page: { templateKey: string | null }, fields: PageField[], rows: PageRow[]): string {
-  if (page.templateKey) return "tabela z szablonu";
-  return fields.length <= 1 && rows.length === 0 ? "pusta tabela" : "nowa tabela";
-}
-
-// Strona z szablonu Filmy nie ma podwierszy (r. 15)
-export const canNest = (page: { templateKey: string | null }): boolean => page.templateKey !== "films";
 
 // ---------- Wiersze i podwiersze ----------
 
@@ -193,7 +165,6 @@ export type ParsedCell = { ok: true; value: CellValue } | { ok: false; message: 
 // Tekst wpisany w komórkę Tekst, Link, Liczba albo Data → wartość do zapisu albo komunikat
 export function parseCell(field: PageField, text: string): ParsedCell {
   const s = text.trim();
-  if (field.isTitle) return s ? { ok: true, value: s } : { ok: false, message: "Wiersz musi mieć nazwę." };
   if (!s) return { ok: true, value: null };
   if (field.type === "number") {
     const n = toNumber(s);
@@ -276,29 +247,7 @@ export function favicon(text: string): { letter: string; color: string } {
   return { letter: (d[0] ?? "?").toUpperCase(), color: KAFLE[h % KAFLE.length] };
 }
 
-// Linki wklejone przy zakładaniu strony: każdy w swoim wierszu, zły nie blokuje pozostałych (r. 4)
-export const MAX_LINKS = 100;
-export function splitLinks(text: string): { links: string[]; bad: number } {
-  const all = text.split(/\n+/).map((x) => x.trim()).filter(Boolean);
-  const links = all.filter(isLink);
-  return { links, bad: all.length - links.length };
-}
-
 // ---------- Nowy wiersz ----------
-
-// Błąd nazwy nowego wiersza głównego (r. 13); null = można dodać
-export function rowNameError(name: string, rows: PageRow[], fields: PageField[]): string | null {
-  if (!name.trim()) return "Wpisz nazwę wiersza.";
-  return duplicateNames([name], rows, fields).length ? "Taki wiersz już jest." : null;
-}
-
-// Nazwy z listy, które mają już wiersz główny (bez wielkości liter)
-export function duplicateNames(names: string[], rows: PageRow[], fields: PageField[]): string[] {
-  const t = titleField(fields);
-  if (!t) return [];
-  const sa = new Set(topRows(rows).map((r) => String(r.values[t.id] ?? "").trim().toLowerCase()));
-  return names.filter((n) => n.trim() && sa.has(n.trim().toLowerCase()));
-}
 
 // Wartości nowego wiersza bez nazwy (r. 14): opcja domyślna, inaczej pierwsza opcja Statusu; „Dodano” z szablonu = dziś
 export function newRowValues(fields: PageField[], today: string): Record<string, CellValue> {
@@ -313,6 +262,11 @@ export function newRowValues(fields: PageField[], today: string): Record<string,
     else if (f.type === "checkbox" && f.config.default_checked) values[f.id] = true;
   }
   return values;
+}
+
+// Wartości, dzięki którym nowy wiersz pasuje do widoku (D 18): pierwsza opcja z każdego warunku „to”
+export function valuesFromFilters(filters: FilterCond[], fields: PageField[]): Record<string, CellValue> {
+  return Object.fromEntries(readyFilters(filters, fields).flatMap((c) => (c.op === "in" && Array.isArray(c.value) && typeof c.value[0] === "string" ? [[c.field_id, c.value[0]]] : [])));
 }
 
 // ---------- Filtry ----------
@@ -487,6 +441,8 @@ export type PageTree = {
   order: string[];
   // Działa szukanie albo filtr
   narrowed: boolean;
+  // Id wierszy i podwierszy, które same pasują (bez nagłówków nad pasującym podwierszem); null = wszystkie
+  matching: ReadonlySet<string> | null;
   // Wszystkie wiersze strony (do sum i pasków)
   rows: PageRow[];
 };
@@ -540,11 +496,13 @@ export function visibleTree(fields: PageField[], rows: PageRow[], { query, filte
       return byPosition(a.row, b.row);
     });
   }
+  const narrowed = !!q || aktywne.length > 0;
   return {
     nodes,
+    matching: narrowed ? new Set(nodes.flatMap((n) => [n.row, ...n.children].filter(pasuje).map((r) => r.id))) : null,
     total: tops.length,
     order: nodes.flatMap((n) => [n.row.id, ...(n.open ? n.children.map((k) => k.id) : [])]),
-    narrowed: !!q || aktywne.length > 0,
+    narrowed,
     rows,
   };
 }
@@ -608,114 +566,138 @@ export function footer(fields: PageField[], tree: PageTree): string {
 const lista = <T>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
 const obiekt = <T extends object>(x: unknown): T => (x && typeof x === "object" && !Array.isArray(x) ? x : {}) as T;
 
-// Ustawienia tabeli z bazy: brakujące klucze domyślne, bez śladów po usuniętych kolumnach.
-// filters, sort i hidden_field_ids to zawsze to, co jest na ekranie; zapisany widok jest ich kopią.
+// Nazwy układów: zakładki, „+” i ustawienia widoku
+export const VIEW_NAMES: Record<ViewLayout, string> = { table: "Tabela", board: "Tablica", cards: "Karty", list: "Lista", calendar: "Kalendarz" };
+export const LAYOUTS = Object.keys(VIEW_NAMES) as ViewLayout[];
+
+const czyWidok = (x: unknown): x is TableView => !!x && typeof x === "object" && typeof (x as TableView).id === "string";
+const stanWidoku = (v: ViewState): ViewState => ({ layout: v.layout, filters: v.filters, sort: v.sort, hidden_field_ids: v.hidden_field_ids, group_by: v.group_by, date_field: v.date_field });
+
+// Ustawienia bazy: brakujące klucze domyślne, bez śladów po usuniętych kolumnach. Dawny zapis (D 16): „Wszystkie” staje się
+// pierwszym widokiem, a zapisane widoki następnymi; otwarty widok bierze to, co było na ekranie.
 export function readSettings(raw: unknown, fields: PageField[]): TableSettings {
-  const s = obiekt<Partial<TableSettings>>(raw);
+  const s = obiekt<Record<string, unknown>>(raw);
   const jest = (id: string) => fields.some((f) => f.id === id);
-  const bezNazwy = (ids: unknown) => lista<string>(ids).filter((id) => fields.some((f) => f.id === id && !f.isTitle));
-  const views = lista<TableView>(s.views);
-  const widok = views.find((v) => v.id === s.active_view_id);
-  // Dawny zapis: przy otwartym widoku filters i sort należały do „Wszystkich”
-  const zrodlo = widok && !s.all_view ? widok : s;
+  const kolumna = (id: unknown) => (typeof id === "string" && jest(id) ? id : null);
+  const stan = (x: unknown, layout: unknown): ViewState => {
+    const v = obiekt<Partial<ViewState>>(x);
+    return {
+      layout: LAYOUTS.includes(layout as ViewLayout) ? (layout as ViewLayout) : "table",
+      filters: lista<FilterCond>(v.filters).filter((c) => jest(c.field_id)),
+      sort: lista<SortKey>(v.sort).filter((k) => jest(k.field_id)),
+      hidden_field_ids: lista<string>(v.hidden_field_ids).filter((id) => fields.some((f) => f.id === id && !f.isTitle)),
+      group_by: kolumna(v.group_by),
+      date_field: kolumna(v.date_field),
+    };
+  };
+  const zapisane = lista<unknown>(s.views).filter(czyWidok);
+  let views: TableView[];
+  if (s.version === 2) views = zapisane.map((v) => ({ id: v.id, name: v.name, ...stan(v, v.layout) }));
+  else {
+    const otwarty = zapisane.find((v) => v.id === s.active_view_id);
+    const naEkranie = { filters: s.filters, sort: s.sort, hidden_field_ids: s.hidden_field_ids };
+    // Najdawniejszy zapis nie miał all_view: filters i sort należały wtedy do „Wszystkich” także przy otwartym widoku
+    const wszystkie = otwarty && s.all_view ? { filters: [], ...obiekt<object>(s.all_view) } : naEkranie;
+    const pierwszy = { id: "all", name: "", ...stan(wszystkie, s.layout) };
+    views = [{ ...pierwszy, name: VIEW_NAMES[pierwszy.layout] }];
+    for (const v of zapisane) views.push({ id: v.id, name: uniqueViewName(v.name, views), ...stan(otwarty === v && s.all_view ? naEkranie : v, "table") });
+  }
+  if (!views.length) views = [{ id: "all", name: VIEW_NAMES.table, ...stan({}, "table") }];
+  const otwarty = views.find((v) => v.id === s.active_view_id) ?? views[0];
   return {
-    filters: lista<FilterCond>(zrodlo.filters).filter((c) => jest(c.field_id)),
-    sort: lista<SortKey>(zrodlo.sort).filter((k) => jest(k.field_id)),
-    hidden_field_ids: bezNazwy(zrodlo.hidden_field_ids),
-    column_summaries: obiekt(s.column_summaries),
-    pinned_cards: lista(s.pinned_cards),
-    column_widths: Object.fromEntries(Object.entries(obiekt<Record<string, number>>(s.column_widths)).filter(([id]) => jest(id))),
+    ...stanWidoku(otwarty),
     views,
-    active_view_id: widok?.id ?? null,
-    group_by: null,
-    layout: s.layout === "board" || s.layout === "cards" ? s.layout : "table",
-    all_view: widok ? (s.all_view ?? { sort: lista(s.sort), hidden_field_ids: bezNazwy(s.hidden_field_ids) }) : null,
-    collapsed_groups: {},
-    year_goal: null,
+    active_view_id: otwarty.id,
+    column_widths: Object.fromEntries(Object.entries(obiekt<Record<string, number>>(s.column_widths)).filter(([id]) => jest(id))),
   };
 }
 
-// To, co zapamiętuje widok (r. 24)
-export function snapshotView(settings: Pick<TableSettings, "filters" | "sort" | "hidden_field_ids">, fields: PageField[]): Omit<TableView, "id" | "name"> {
-  return {
-    filters: readyFilters(settings.filters, fields),
-    sort: settings.sort.filter((k) => fields.some((f) => f.id === k.field_id)),
-    hidden_field_ids: fields.filter((f) => !f.isTitle && settings.hidden_field_ids.includes(f.id)).map((f) => f.id),
-    group_by: null,
-    layout: "table",
-  };
+// Jedyna droga zmiany ustawień: klucze widoku trafiają do otwartego widoku, a `views` i `active_view_id` otwierają inny
+export function applySettings(settings: TableSettings, patch: Partial<TableSettings>): TableSettings {
+  const { views = settings.views, active_view_id = settings.active_view_id, column_widths = settings.column_widths, ...widoku } = patch;
+  const otwarty = views.find((v) => v.id === active_view_id) ?? views[0];
+  const nowy = { ...otwarty, ...widoku };
+  return { ...stanWidoku(nowy), views: views.map((v) => (v === otwarty ? nowy : v)), active_view_id: nowy.id, column_widths };
 }
-// Czy ekran pokazuje dokładnie ten widok; false = „Zapisz zmiany” i „Cofnij zmiany”
-export function viewEquals(view: TableView, settings: TableSettings, fields: PageField[]): boolean {
-  return JSON.stringify(snapshotView(view, fields)) === JSON.stringify(snapshotView(settings, fields));
+export const storedSettings = ({ views, active_view_id, column_widths }: TableSettings): StoredSettings => ({ version: 2, views, active_view_id, column_widths });
+// Ta sama zmiana we wszystkich widokach, np. po usunięciu kolumny
+export function mapViews(settings: TableSettings, zmiana: (v: TableView) => TableView): TableSettings {
+  return applySettings(settings, { views: settings.views.map(zmiana) });
 }
-// Liczba wierszy głównych widoku (bez szukania), też gdy pasuje tylko podwiersz
+
+// Liczba wierszy głównych pasujących do warunków (bez szukania), też gdy pasuje tylko podwiersz
 export function viewHits(filters: FilterCond[], fields: PageField[], rows: PageRow[], today: string): number {
   return topRows(rows).filter((r) => [r, ...childrenOf(r.id, rows)].some((x) => rowMatches(x, filters, fields, rows, today))).length;
 }
-export function viewNameError(name: string, views: TableView[], exceptId: string | null = null): string | null {
-  if (!name.trim()) return "Wpisz nazwę widoku.";
-  return sameText(name, "Wszystkie") || views.some((v) => v.id !== exceptId && sameText(v.name, name)) ? "Taki widok już jest." : null;
-}
 
-// Zmiany widoków zwracają to, co trzeba podać do store.setSettings.
-// Otwarcie widoku (null = „Wszystkie”) albo „Cofnij zmiany” (ten sam id)
-export function openView(settings: TableSettings, id: string | null): Partial<TableSettings> {
-  const wszystkie = settings.all_view ?? { sort: settings.sort, hidden_field_ids: settings.hidden_field_ids };
-  const v = settings.views.find((x) => x.id === id);
-  if (!v) return { active_view_id: null, filters: [], ...wszystkie, all_view: null };
-  return { active_view_id: v.id, filters: v.filters, sort: v.sort, hidden_field_ids: v.hidden_field_ids, all_view: wszystkie };
+export const MAX_VIEWS = 30;
+export function uniqueViewName(name: string, views: Pick<TableView, "name">[]): string {
+  let nazwa = name;
+  for (let i = 2; views.some((v) => sameText(v.name, nazwa)); i++) nazwa = `${name} ${i}`;
+  return nazwa;
 }
-// „Zapisz jako widok”: nowy widok od razu jest otwarty, a „Wszystkie” wracają do tabeli bez sortowania i ukrytych kolumn
-export function addView(settings: TableSettings, fields: PageField[], name: string): Partial<TableSettings> {
-  const v: TableView = { id: crypto.randomUUID(), name: name.trim().slice(0, 40), ...snapshotView(settings, fields) };
-  const views = [...settings.views, v];
-  return { ...openView({ ...settings, views, all_view: settings.all_view ?? { sort: [], hidden_field_ids: [] } }, v.id), views };
+export const newView = (layout: ViewLayout, views: TableView[] = []): TableView => ({
+  id: crypto.randomUUID(),
+  name: uniqueViewName(VIEW_NAMES[layout], views),
+  layout,
+  filters: [],
+  sort: [],
+  hidden_field_ids: [],
+  group_by: null,
+  date_field: null,
+});
+
+// Zmiany widoków zwracają to, co trzeba podać do store.setSettings
+export function addView(settings: TableSettings, layout: ViewLayout): Partial<TableSettings> {
+  const v = newView(layout, settings.views);
+  return { views: [...settings.views, v], active_view_id: v.id };
 }
-// „Zapisz zmiany” w otwartym widoku
-export function updateView(settings: TableSettings, fields: PageField[]): Partial<TableSettings> {
-  return { views: settings.views.map((v) => (v.id === settings.active_view_id ? { ...v, ...snapshotView(settings, fields) } : v)) };
+export function duplicateView(settings: TableSettings, id: string): Partial<TableSettings> {
+  const i = settings.views.findIndex((v) => v.id === id);
+  const kopia = { ...settings.views[i], id: crypto.randomUUID(), name: uniqueViewName(settings.views[i].name, settings.views) };
+  return { views: settings.views.toSpliced(i + 1, 0, kopia), active_view_id: kopia.id };
 }
+// Pusta nazwa zostawia starą
 export function renameView(settings: TableSettings, id: string, name: string): Partial<TableSettings> {
-  return { views: settings.views.map((v) => (v.id === id ? { ...v, name: name.trim().slice(0, 40) } : v)) };
+  const nazwa = name.trim().slice(0, 40);
+  return nazwa ? { views: settings.views.map((v) => (v.id === id ? { ...v, name: nazwa } : v)) } : {};
 }
+// Ostatni widok zostaje
 export function removeView(settings: TableSettings, id: string): Partial<TableSettings> {
-  return { ...(settings.active_view_id === id && openView(settings, null)), views: settings.views.filter((v) => v.id !== id) };
+  const views = settings.views.filter((v) => v.id !== id);
+  if (!views.length) return {};
+  return { views, active_view_id: settings.active_view_id === id ? views[0].id : settings.active_view_id };
 }
-
-// ---------- Treść wiersza ----------
-
-// Granice treści (r. 20); te same sprawdza rowBodySchema
-export const MAX_BLOCKS = 200;
-export const MAX_BLOCK_TEXT = 5000;
-export const MAX_BODY_BYTES = 290_000;
-export const bodyBytes = (body: RowBlock[]): number => new TextEncoder().encode(JSON.stringify(body)).length;
-
-// Długi tekst na kawałki do MAX_BLOCK_TEXT znaków: na granicy akapitu, gdy nie leży za wcześnie, inaczej na spacji
-export function splitText(text: string): string[] {
-  const czesci: string[] = [];
-  let reszta = text;
-  while (reszta.length > MAX_BLOCK_TEXT) {
-    const okno = reszta.slice(0, MAX_BLOCK_TEXT + 1);
-    const akapit = okno.lastIndexOf("\n");
-    let koniec = akapit >= MAX_BLOCK_TEXT / 2 ? akapit : Math.max(akapit, okno.lastIndexOf(" "));
-    // Bez spacji cięcie w środku słowa, ale nie w połowie znaku złożonego z dwóch
-    if (koniec <= 0) koniec = /[\uD800-\uDBFF]/.test(okno[MAX_BLOCK_TEXT - 1]) ? MAX_BLOCK_TEXT - 1 : MAX_BLOCK_TEXT;
-    czesci.push(reszta.slice(0, koniec).trimEnd());
-    reszta = reszta.slice(koniec).trimStart();
-  }
-  return [...czesci, reszta].filter(Boolean);
+// Inny układ tego samego widoku; nazwa nadana od układu zmienia się razem z nim
+export function changeLayout(settings: TableSettings, layout: ViewLayout): Partial<TableSettings> {
+  const reszta = settings.views.filter((v) => v.id !== settings.active_view_id);
+  const obecna = settings.views.find((v) => v.id === settings.active_view_id)!.name;
+  const odUkladu = LAYOUTS.some((l) => sameText(VIEW_NAMES[l], obecna.replace(/ \d+$/, "")));
+  const views = settings.views.map((v) => (v.id === settings.active_view_id ? { ...v, layout, name: odUkladu && v.layout !== layout ? uniqueViewName(VIEW_NAMES[layout], reszta) : v.name } : v));
+  return { views };
+}
+// Kolumna, której widok potrzebuje, a baza jej nie ma (D 17); null = niczego nie brakuje
+export function neededColumn(layout: ViewLayout, fields: PageField[]): ColumnDraft | null {
+  const typ = layout === "board" && !boardField(fields) ? "status" : layout === "calendar" && !dateField(fields) ? "date" : null;
+  if (!typ) return null;
+  let name = typ === "status" ? "Status" : "Data";
+  for (let i = 2; fields.some((f) => sameText(f.name, name)); i++) name = `${typ === "status" ? "Status" : "Data"} ${i}`;
+  return draftWithType({ ...emptyDraft(), name }, typ, null, []);
 }
 
 // ---------- Kolumny ----------
 
 export const linkField = (fields: PageField[]): PageField | undefined => fields.find((f) => f.type === "url");
-// Kolumna Tablicy: Status przed Wyborem (r. 27)
-export const boardField = (fields: PageField[]): PageField | undefined => fields.find((f) => f.type === "status") ?? fields.find((f) => f.type === "select");
-// Widok, który da się pokazać: Karty bez Linku i Tablica bez opcji wracają do Tabeli
-export function activeLayout(settings: TableSettings, fields: PageField[]): TableSettings["layout"] {
-  if (settings.layout === "cards" && !linkField(fields)) return "table";
-  return settings.layout === "board" && !boardField(fields) ? "table" : settings.layout;
+// Kolumna Tablicy: wybrana w widoku, inaczej Status przed Wyborem (r. 27)
+export const boardField = (fields: PageField[], view?: Pick<ViewState, "group_by">): PageField | undefined =>
+  fields.find((f) => f.id === view?.group_by && isPill(f.type)) ?? fields.find((f) => f.type === "status") ?? fields.find((f) => f.type === "select");
+// Kolumna Kalendarza: wybrana w widoku, inaczej ta z „Pokaż w Kalendarzu”, inaczej pierwsza Data
+export const dateField = (fields: PageField[], view?: Pick<ViewState, "date_field">): PageField | undefined =>
+  fields.find((f) => f.id === view?.date_field && f.type === "date") ?? fields.find((f) => f.type === "date" && f.config.show_in_calendar === true) ?? fields.find((f) => f.type === "date");
+// Widok, który da się pokazać: po usunięciu potrzebnej kolumny Tablica i Kalendarz wracają do Tabeli
+export function activeLayout(settings: TableSettings, fields: PageField[]): ViewLayout {
+  const { layout } = settings;
+  return (layout === "board" && !boardField(fields, settings)) || (layout === "calendar" && !dateField(fields, settings)) ? "table" : layout;
 }
 
 export const MIN_WIDTH = 72;
@@ -775,8 +757,10 @@ export function draftOf(field: PageField): ColumnDraft {
   };
 }
 
+// Trzy domyślne statusy mają kolory od znaczenia, nie od miejsca: zielony tylko dla „Gotowe”
+const KOLOR_STATUSU: Record<string, number> = { "do zrobienia": 2, "w trakcie": 1, gotowe: 0 };
 const makeOptions = (nazwy: string[], type: "select" | "status"): DraftOption[] =>
-  nazwy.map((label, i) => ({ id: crypto.randomUUID(), label, color: optionColor(type, i) }));
+  nazwy.map((label, i) => ({ id: crypto.randomUUID(), label, color: (type === "status" && PAL[KOLOR_STATUSU[label.toLowerCase()]]?.[2]) || optionColor(type, i) }));
 // Opcje z listy po przecinku, bez powtórzeń
 export function optionsFromText(text: string, type: "select" | "status"): DraftOption[] {
   const nazwy = text.split(",").map((x) => x.trim()).filter(Boolean);
@@ -932,15 +916,14 @@ export function changeWarning(field: PageField, draft: ColumnDraft, rows: PageRo
 }
 
 // Ustawienia tabeli po zmianie typu kolumny: jej sortowanie i warunki przestają pasować; null = bez zmian
-export function settingsAfterChange(settings: TableSettings, old: PageField, next: PageField): Partial<TableSettings> | null {
+export function settingsAfterChange(settings: TableSettings, old: PageField, next: PageField): TableSettings | null {
   if (old.type === next.type) return null;
   const tenSam = filterKind(old) === filterKind(next);
-  const filtry = (l: FilterCond[]) => (tenSam ? l : l.filter((c) => c.field_id !== old.id));
-  return {
-    sort: settings.sort.filter((k) => k.field_id !== old.id),
-    filters: filtry(settings.filters),
-    views: settings.views.map((v) => ({ ...v, filters: filtry(v.filters) })),
-  };
+  return mapViews(settings, (v) => ({
+    ...v,
+    sort: v.sort.filter((k) => k.field_id !== old.id),
+    filters: tenSam ? v.filters : v.filters.filter((c) => c.field_id !== old.id),
+  }));
 }
 
 // ---------- CSV ----------
@@ -1014,7 +997,7 @@ export type ImportPlan = {
 
 // Które wiersze pliku dojdą i gdzie. parent: numer wiersza z pliku, id wiersza z tabeli albo null (wiersz główny).
 type ImportOrder = { error: string | null; duplicates: string[]; map: CsvMapping; order: { i: number; parent: number | string | null }[] };
-function importOrder(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: PageRow[], skip: boolean, nested: boolean): ImportOrder {
+function importOrder(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: PageRow[], skip: boolean): ImportOrder {
   const pusty = { duplicates: [], map: [], order: [] };
   const kolumnaRodzica = parentColumn(csv.header);
   const map = mapping.filter((m) => m.column !== kolumnaRodzica && m.target.kind !== "skip");
@@ -1027,7 +1010,7 @@ function importOrder(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: P
 
   const komorka = (i: number, kolumna: number) => (csv.rows[i][kolumna] ?? "").trim().toLowerCase();
   const nazwaPliku = (i: number) => komorka(i, kolumnaNazwy.column);
-  const rodzicPliku = (i: number) => (nested && kolumnaRodzica >= 0 ? komorka(i, kolumnaRodzica) : "");
+  const rodzicPliku = (i: number) => (kolumnaRodzica >= 0 ? komorka(i, kolumnaRodzica) : "");
   const glowneStrony = new Map([...topRows(rows)].reverse().map((r) => [rowTitle(r, fields).trim().toLowerCase(), r.id]));
   const numery = csv.rows.map((_, i) => i).filter((i) => csv.rows[i].some((k) => k.trim() !== ""));
   // Rodzic z pliku, a gdy go tam nie ma, wiersz z tabeli; bez obu wiersz zostaje główny
@@ -1060,9 +1043,8 @@ export function importPreview(
   fields: PageField[],
   rows: PageRow[],
   skip: boolean,
-  nested = true,
 ): { error: string | null; duplicates: string[]; count: number; warnings: Record<number, string> } {
-  const { error, duplicates, map, order } = importOrder(csv, mapping, fields, rows, skip, nested);
+  const { error, duplicates, map, order } = importOrder(csv, mapping, fields, rows, skip);
   const pliku = order.map((o) => csv.rows[o.i]);
   const wartosci = csvToValues(pliku, map, fields).rows;
   const warnings: Record<number, string> = {};
@@ -1075,10 +1057,10 @@ export function importPreview(
   return { error, duplicates, count: order.length, warnings };
 }
 
-// Co doda import (r. 25). skip = „Pomiń wiersze, które już są”; nested false = strona bez podwierszy (canNest).
+// Co doda import (r. 25). skip = „Pomiń wiersze, które już są”.
 // Każde wywołanie nadaje nowe id, więc do store.importRows daj plan policzony raz, przy kliknięciu.
-export function importPlan(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: PageRow[], skip: boolean, nested = true): ImportPlan {
-  const { error, duplicates, map, order } = importOrder(csv, mapping, fields, rows, skip, nested);
+export function importPlan(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: PageRow[], skip: boolean): ImportPlan {
+  const { error, duplicates, map, order } = importOrder(csv, mapping, fields, rows, skip);
   const tytul = titleField(fields);
   if (error || !tytul) return { error, duplicates: [], newFields: [], newOptions: {}, rows: [] };
 
@@ -1177,52 +1159,51 @@ export function endSeason(row: PageRow, fields: PageField[]): EpisodeChange | nu
 // id "" = wiersze bez opcji
 export type BoardLane = { id: string; label: string; option: FieldOption | null; rows: PageRow[] };
 // Kolumny Tablicy w kolejności opcji; na końcu „Bez statusu” albo „Bez wyboru”, gdy są takie wiersze (r. 27)
-export function boardLanes(fields: PageField[], tree: PageTree): BoardLane[] {
-  const pole = boardField(fields);
-  if (!pole) return [];
+export function boardLanes(pole: PageField, tree: PageTree): BoardLane[] {
   const lanes: BoardLane[] = (pole.config.options ?? []).map((o) => ({ id: o.id, label: o.label, option: o, rows: [] }));
   const bez: BoardLane = { id: "", label: pole.type === "status" ? "Bez statusu" : "Bez wyboru", option: null, rows: [] };
   for (const { row } of tree.nodes) (lanes.find((l) => l.id === row.values[pole.id]) ?? bez).rows.push(row);
   return bez.rows.length ? [...lanes, bez] : lanes;
 }
 
-export type PageCard = {
-  title: string;
-  // Adres z pierwszej kolumny Link; null = pusty
-  url: string | null;
-  domain: string;
-  // Treść kolumny tekstowej „Notatka”
-  note: string;
-  // Opcja z pierwszej kolumny Wybór
-  tag: FieldOption | null;
-  // „4 / 5” albo null
-  rating: string | null;
-  // Kwota z pierwszej kolumny z walutą („za darmo” przy zerze); null = pusta albo strona nie ma takiej kolumny
-  price: string | null;
-  // Druga linia karty na Tablicy: adres albo opcje Wyboru i odcinek
-  sub: string;
-};
-export function cardOf(row: PageRow, fields: PageField[], rows: PageRow[]): PageCard {
-  const wartosc = (f: PageField | undefined) => (f ? cellValue(row, f, rows) : null);
-  const link = linkField(fields);
-  const url = wartosc(link) as string | null;
-  const wybor = fields.find((f) => f.type === "select");
-  const ocena = wartosc(fields.find((f) => f.type === "rating"));
-  const kwota = fields.find(isMoney);
-  const ile = wartosc(kwota);
-  const grupa = boardField(fields);
-  const sezon = wartosc(rola(fields, "season"));
-  const odcinek = maRole(row, rola(fields, "kind"), "series") && sezon ? `S${sezon} E${wartosc(rola(fields, "episode")) ?? 0}` : "";
-  return {
-    title: rowTitle(row, fields),
-    url,
-    domain: url ? linkDomain(url) : "",
-    note: String(wartosc(fields.find((f) => f.type === "text" && sameText(f.name, "Notatka"))) ?? ""),
-    tag: wybor?.config.options?.find((o) => o.id === row.values[wybor.id]) ?? null,
-    rating: ocena ? `${ocena} / 5` : null,
-    price: !kwota || ile === null ? null : ile ? formatNumber(ile as number, numberFormat(kwota)) + (/\/ ?mies\.?$/i.test(kwota.name) ? " / mies." : "") : "za darmo",
-    sub: link ? (url ?? "") : [...fields.filter((f) => f.type === "select" && f !== grupa).map((f) => plainText(wartosc(f), f)), odcinek].filter(Boolean).join(" · "),
-  };
+// Właściwość pod nazwą na Karcie, Liście i Tablicy: plakietka opcji albo sam tekst
+export type RowProp = { id: string; text: string; option: FieldOption | null };
+// Widoczne kolumny bez nazwy i bez pustych. `skip`: kolumna, po której grupuje Tablica.
+export function rowProps(row: PageRow, fields: PageField[], settings: TableSettings, rows: PageRow[], skip?: string): RowProp[] {
+  return visibleFields(fields, settings).flatMap((f): RowProp[] => {
+    if (f.isTitle || f.id === skip) return [];
+    const v = cellValue(row, f, rows);
+    if (v === null || v === false || v === 0) return [];
+    if (isPill(f.type)) {
+      const option = f.config.options?.find((o) => o.id === v);
+      return option ? [{ id: f.id, text: option.label, option }] : [];
+    }
+    const sama = isMoney(f) || numberFormat(f) === "percent";
+    const text = f.type === "rating" ? "★".repeat(Number(v)) : f.type === "checkbox" ? `✓ ${f.name}` : f.type === "number" && !sama ? `${f.name} ${cellText(v, f)}` : cellText(v, f);
+    return text ? [{ id: f.id, text, option: null }] : [];
+  });
+}
+
+// Miesiąc widoku Kalendarz. `month` = „RRRR-MM”; tygodnie od poniedziałku, razem z dniami sąsiednich miesięcy.
+export type CalendarDay = { iso: string; day: number; outside: boolean; weekend: boolean; rows: PageRow[] };
+export function calendarDays(month: string, field: PageField, tree: PageTree): { days: CalendarDay[]; undated: number } {
+  const wszystkie = tree.nodes.flatMap((n) => [n.row, ...n.children]).filter((r) => tree.matching?.has(r.id) ?? true);
+  const wgDnia = new Map<string, PageRow[]>();
+  let undated = 0;
+  for (const r of wszystkie) {
+    const v = normalizeValue(field, r.values[field.id]);
+    if (typeof v !== "string") undated += 1;
+    else wgDnia.set(v, [...(wgDnia.get(v) ?? []), r]);
+  }
+  const [y, m] = month.split("-").map(Number);
+  const przed = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const ile = Math.ceil((przed + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7) * 7;
+  const days = Array.from({ length: ile }, (_, i): CalendarDay => {
+    const d = new Date(Date.UTC(y, m - 1, 1 - przed + i));
+    const iso = d.toISOString().slice(0, 10);
+    return { iso, day: d.getUTCDate(), outside: d.getUTCMonth() !== m - 1, weekend: i % 7 > 4, rows: wgDnia.get(iso) ?? [] };
+  });
+  return { days, undated };
 }
 
 // ---------- Napisy ----------

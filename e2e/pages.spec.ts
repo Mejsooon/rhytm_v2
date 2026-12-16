@@ -401,7 +401,7 @@ test.describe("strony", () => {
     await menu.click();
     await page.getByRole("menuitem", { name: "Zmień ikonę" }).click();
     await page.getByRole("textbox", { name: "Szukaj ikony" }).fill("rakieta");
-    await zapisz(page, () => page.getByRole("button", { name: "rocket", exact: true }).click());
+    await zapisz(page, () => page.getByRole("button", { name: "start", exact: true }).click());
 
     // Ikona ładuje się dynamicznie
     await expect(wPasku(page, "Kontakty").locator("svg.lucide-rocket")).toBeVisible();

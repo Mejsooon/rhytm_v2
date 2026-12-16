@@ -1,9 +1,9 @@
 "use client";
 
-// Fokus nie ginie na stronie (jedna zasada dla całego ekranu). Gdy element z fokusem znika, fokus przechodzi na to, co stoi
+// Fokus nie ginie w bazie danych (jedna zasada dla całej bazy). Gdy element z fokusem znika, fokus przechodzi na to, co stoi
 // na jego miejscu: następnego sąsiada, a bez niego poprzedniego. W sąsiedzie pierwszeństwo ma kontrolka z [data-fokus].
 // Okienko nie ma sąsiadów, więc liczy się element, z którego je otwarto, a panel wiersza ([data-panel]) zastępuje swój wiersz
-// ([data-wiersz]). Gdy nic nie zostało, fokus bierze `zapas`.
+// ([data-wiersz]). Gdy nic nie zostało, fokus bierze sama baza. Każda baza na ekranie pilnuje tylko swojego fokusu.
 import { useEffect, type RefObject } from "react";
 
 type Miejsce = { rodzic: Node; przed: Node | null };
@@ -21,7 +21,7 @@ const pierwszy = (elementy: Element[], f: (e: Element) => Element | null | undef
   return null;
 };
 
-export function useKeepFocus(ekran: RefObject<HTMLElement | null>, zapas: RefObject<HTMLElement | null>) {
+export function useKeepFocus(ekran: RefObject<HTMLElement | null>) {
   useEffect(() => {
     // Ostatnie elementy z fokusem, najnowszy na końcu
     let historia: HTMLElement[] = [];
@@ -31,16 +31,25 @@ export function useKeepFocus(ekran: RefObject<HTMLElement | null>, zapas: RefObj
     let klik = false;
     let zegar: ReturnType<typeof setTimeout> | undefined;
 
+    // Menu otwarte myszą bierze fokus, zanim dostanie go jego przycisk: pamiętamy, co w bazie naciśnięto
+    let nacisniety: HTMLElement | null = null;
+    const okienko = (el: Element) => el.closest("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]") !== null;
+
     const wszedl = (e: FocusEvent) => {
       const el = e.target as HTMLElement;
-      const nasz = ekran.current?.contains(el) || el.closest("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]");
+      // Okienko należy do bazy, z której je otwarto
+      if (!historia.length && nacisniety && okienko(el)) historia = [nacisniety];
+      const nasz = ekran.current?.contains(el) || (historia.length > 0 && okienko(el));
       historia = nasz ? [...historia.filter((x) => x !== el).slice(-9), el] : [];
     };
     // Klik w puste miejsce sam zdejmuje fokus: tak ma być
     const wyszedl = (e: FocusEvent) => {
       if (klik && !e.relatedTarget) historia = [];
     };
-    const wcisniety = () => {
+    const wcisniety = (e: PointerEvent) => {
+      const el = e.target as Element;
+      if (ekran.current?.contains(el)) nacisniety = el.closest<HTMLElement>(KONTROLKA);
+      else if (!okienko(el)) nacisniety = null;
       klik = true;
       setTimeout(puszczony);
     };
@@ -80,7 +89,7 @@ export function useKeepFocus(ekran: RefObject<HTMLElement | null>, zapas: RefObj
         const cel = el.isConnected ? el : !wiersz ? sasiad(el) : wiersz.isConnected ? (wskazana(wiersz as Element) as HTMLElement | null) : sasiad(wiersz);
         cel?.focus({ preventScroll: true });
       }
-      if (document.activeElement === document.body) zapas.current?.focus({ preventScroll: true });
+      if (document.activeElement === document.body) ekran.current?.focus({ preventScroll: true });
     }
 
     const straz = new MutationObserver((zmiany) => {
@@ -117,5 +126,5 @@ export function useKeepFocus(ekran: RefObject<HTMLElement | null>, zapas: RefObj
       document.removeEventListener("pointerdown", wcisniety, true);
       document.removeEventListener("pointerup", puszczony, true);
     };
-  }, [ekran, zapas]);
+  }, [ekran]);
 }

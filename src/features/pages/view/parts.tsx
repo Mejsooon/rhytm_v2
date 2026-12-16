@@ -1,8 +1,22 @@
-// Wspólne części ekranów Strony (CMPage): plakietka opcji, kafel strony z linku, pasek albo pierścień liczby, ikona typu
-import { Calendar, Hash, Link, List, SquareCheck, Star, Type, type LucideIcon } from "lucide-react";
+// Wspólne części bazy danych (CMDatabase): plakietka opcji, litera strony z linku, pasek albo pierścień liczby, ikona typu
+import { Calendar, File, FileText, Hash, Link, List, SquareCheck, Star, Type, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { favicon, meter, optionTone, type CellValue, type FieldOption, type PageField, type PageRow } from "../page-model";
+import { favicon, meter, optionTone, type CellValue, type FieldOption, type PageField, type PageRow, type RowProp } from "../page-model";
+import { PageIcon } from "../page-icon";
+
+// Napis nad grupą (.lbl)
+export const KK = "kk text-[#6b6b73]";
+// Przycisk z samą ikoną w pasku bazy (.ti-b)
+export const NARZEDZIE =
+  "grid size-[30px] flex-none cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 text-[#6b6b73] outline-none hover:bg-black/[.05] hover:text-[#18181b] focus-visible:shadow-focus aria-expanded:bg-black/[.05] aria-expanded:text-[#18181b]";
+// Okienko (.pg-pop) i jego pozycja (.ce-a); MENU to ta sama pozycja w DropdownMenu
+export const OKIENKO = "max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-32px)] overflow-y-auto rounded-[10px] border-black/[.07] text-[13.5px] leading-5";
+export const POZYCJA =
+  "flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[6px] border-0 bg-transparent px-2 text-left text-[13.5px] leading-5 text-[#18181b] outline-none hover:bg-black/[.04] focus-visible:bg-black/[.06]";
+export const MENU = "min-h-9 cursor-pointer gap-2 rounded-[6px] px-2 text-[13.5px] leading-5 text-[#18181b] focus:bg-black/[.04] focus:text-[#18181b] [&_svg]:text-[#6b6b73]";
+export const MENU_USUN = "text-[#b42318]! focus:bg-[#b42318]/[.06]! [&_svg]:text-[#b42318]!";
+export const MENU_OKNO = "w-[248px] rounded-[10px] border-black/[.07] p-1.5 shadow-lg motion-reduce:animate-none!";
 
 // null = pole bez wartości („brak”)
 export function OptionPill({ option, className }: { option: FieldOption | null; className?: string }) {
@@ -67,4 +81,34 @@ export function TypeIcon({ type, className }: { type: PageField["type"]; classNa
   }
   const Ikona = IKONY[type] ?? Type;
   return <Ikona aria-hidden="true" strokeWidth={2.2} className={cn("size-[13px] flex-none", className)} />;
+}
+
+// Ikona wiersza, a bez niej dokumencik: pusty albo z liniami, gdy wiersz ma treść
+export function RowIcon({ icon, filled }: { icon: string; filled: boolean }) {
+  const Dokument = filled ? FileText : File;
+  return <PageIcon icon={icon} size={icon ? 18 : 17} empty={<Dokument aria-hidden="true" className="size-[17px] flex-none text-[#8a8a86]" />} />;
+}
+
+// Właściwości wiersza pod nazwą na Karcie, Liście i Tablicy
+export function RowProps({ props }: { props: RowProp[] }) {
+  return props.map((p) =>
+    p.option ? (
+      <OptionPill key={p.id} option={p.option} />
+    ) : (
+      <span key={p.id} title={p.text} className="max-w-full truncate text-[13px] leading-5 text-[#52525b]">
+        {p.text}
+      </span>
+    ),
+  );
+}
+
+// Suwaki z makiety: ustawienia widoku
+export function Sliders() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-4">
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <circle cx={16} cy={7} r={2} />
+      <circle cx={8} cy={17} r={2} />
+    </svg>
+  );
 }

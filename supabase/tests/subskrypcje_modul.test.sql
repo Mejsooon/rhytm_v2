@@ -54,9 +54,10 @@ select throws_ok($$update public.pages set deleted_at = now() where id = '000000
 select throws_ok($$delete from public.pages where id = '00000000-0000-0000-0000-00000000a001'$$,
   'P0001', null, 'ani usunąć');
 
--- B: 3 zwykłe strony (limit Free pełny), przerobiona nie pasuje → powstaje nowy moduł
+-- B: 3 zwykłe bazy (limit Free pełny), przerobiona nie pasuje → powstaje nowy moduł
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, 'subscriptions' from generate_series(1, 2) as n;
+insert into public.page_blocks (page_id, type) select p.id, 'table' from public.pages as p where p.title in ('s1', 's2');
 select lives_ok($$select public.ensure_subscriptions_page(current_setting('test.bloki')::jsonb)$$, 'moduł powstaje mimo pełnego limitu');
 select results_eq(
   $$select p.is_system from public.pages as p where p.id = '00000000-0000-0000-0000-00000000b001'$$,
@@ -67,8 +68,8 @@ select is(
    join public.pages as p on p.id = b.page_id
    where p.user_id = '00000000-0000-0000-0000-00000000000b' and p.is_system and f.config ->> 'system' = 'true'),
   3, 'nowy moduł ma 3 stałe kolumny');
-select throws_ok($$insert into public.pages (title, icon, position, template_key) values ('s6', '', 6, 'subscriptions')$$,
-  'P0001', 'limit_free:pages', 'limit liczy zwykłe strony, nie moduły');
+select throws_ok($$insert into public.page_blocks (page_id, type) select p.id, 'table' from public.pages as p where p.title = 's1'$$,
+  'P0001', 'limit_free:pages', 'limit liczy zwykłe bazy, nie moduły');
 
 -- Usunięcie konta z modułem przechodzi
 reset role;

@@ -8,14 +8,14 @@ import { cn } from "@/lib/utils";
 import { LIMIT_EVENT, LIMIT_TITLES, type LimitKind } from "./limits";
 
 const OPISY: Record<LimitKind, string> = {
-  pages: "Na planie Free możesz mieć 3 własne strony. Pro nie ma limitu.",
+  pages: "Na planie Free możesz mieć 3 bazy danych w Stronach. Pro nie ma limitu.",
   habits: "Na planie Free możesz śledzić 10 nawyków. Pro nie ma limitu.",
   templates: "Na planie Free możesz mieć 3 szablony treningów. Pro nie ma limitu.",
 };
 
 const WIERSZE: [LimitKind | null, string, string, string][] = [
   ["templates", "Szablony treningów", "3", "bez limitu"],
-  ["pages", "Strony", "3", "bez limitu"],
+  ["pages", "Strony: bazy danych", "3", "bez limitu"],
   ["habits", "Nawyki", "10", "bez limitu"],
   [null, "Historia statystyk (wkrótce)", "6 mies.", "pełna"],
   [null, "Import z Garmin / Amazfit (wkrótce)", "—", "✓"],

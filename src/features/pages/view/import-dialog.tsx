@@ -1,6 +1,6 @@
 "use client";
 
-// Okno „Importuj z CSV” (CMPageImport): plik, a potem dopasowanie jego kolumn do kolumn tabeli
+// Okno „Importuj z CSV” (CMPageImport): plik, a potem dopasowanie jego kolumn do kolumn bazy
 import { useEffectEvent, useLayoutEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, Upload } from "lucide-react";
 
@@ -11,45 +11,41 @@ import { plPlural } from "@/features/sport/model";
 import { FERR, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { suggestMapping } from "../csv";
-import { canNest, importPlan, importPreview, parentColumn, rowsLabel, type CsvMapping } from "../page-model";
-import type { PageStore } from "../use-page-store";
+import { importPlan, importPreview, parentColumn, rowsLabel, type CsvMapping } from "../page-model";
+import type { DatabaseStore } from "../database-store";
 import { CsvDrop, type CsvFile } from "./csv-drop";
 
-export function ImportDialog({ store, open, onOpenChange }: { store: PageStore; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function ImportDialog({ store, open, onOpenChange }: { store: DatabaseStore; open: boolean; onOpenChange: (open: boolean) => void }) {
   // <Activity> trzyma opuszczony ekran: okno nie może czekać na powrót
   const zamknij = useEffectEvent(() => onOpenChange(false));
   useLayoutEffect(() => () => zamknij(), []);
   return open && <Okno store={store} onClose={() => onOpenChange(false)} />;
 }
 
-function Okno({ store, onClose }: { store: PageStore; onClose: () => void }) {
+function Okno({ store, onClose }: { store: DatabaseStore; onClose: () => void }) {
   const { fields, rows } = store;
-  const zPodwierszami = canNest(store.page);
   const [plik, setPlik] = useState<CsvFile | null>(null);
   const [mapping, setMapping] = useState<CsvMapping>([]);
   const [pomin, setPomin] = useState(true);
 
-  const podglad = useMemo(
-    () => (plik ? importPreview(plik.csv, mapping, fields, rows, pomin, zPodwierszami) : null),
-    [plik, mapping, fields, rows, pomin, zPodwierszami],
-  );
-  // Każda kolumna pliku jako nowa kolumna tabeli
+  const podglad = useMemo(() => (plik ? importPreview(plik.csv, mapping, fields, rows, pomin) : null), [plik, mapping, fields, rows, pomin]);
+  // Każda kolumna pliku jako nowa kolumna bazy
   const nowe = plik ? suggestMapping(plik.csv.header, []) : [];
   const nadrzedny = plik ? parentColumn(plik.csv.header) : -1;
 
   function dodaj() {
     if (!plik || !podglad?.count) return;
     // Plan nadaje id wierszom i kolumnom, więc powstaje raz, dopiero tutaj
-    void store.importRows(importPlan(plik.csv, mapping, fields, rows, pomin, zPodwierszami));
+    void store.importRows(importPlan(plik.csv, mapping, fields, rows, pomin));
     onClose();
   }
 
   return (
     <SportDialog
       wide
-      kk={`:: Strony · ${store.page.title || "Bez tytułu"}`}
+      kk={`:: ${store.title || "Baza danych"}`}
       title="Importuj z CSV"
-      description="Wiersze z pliku dojdą na koniec tabeli. Te, które już w niej są, się nie zmienią."
+      description="Wiersze z pliku dojdą na koniec bazy. Te, które już w niej są, się nie zmienią."
       pending={false}
       onClose={onClose}
       actions={
@@ -88,7 +84,7 @@ function Okno({ store, onClose }: { store: PageStore; onClose: () => void }) {
               Zmień plik
             </button>
           </div>
-          <span className="kk mt-2 flex-none leading-5 text-[#6b6b73]">Kolumna w pliku → kolumna w tabeli</span>
+          <span className="kk mt-2 flex-none leading-5 text-[#6b6b73]">Kolumna w pliku → kolumna w bazie</span>
           <ul aria-label="Dopasowanie kolumn" className="m-0 flex-none list-none p-0">
             {mapping.map(({ column, target }, i) => {
               if (column === nadrzedny) return null;
@@ -133,7 +129,7 @@ function Okno({ store, onClose }: { store: PageStore; onClose: () => void }) {
           {podglad.duplicates.length > 0 && (
             <div className="flex-none [&_span_span]:text-[#52525b]">
               <SwitchRow
-                label="Pomiń wiersze, które już są w tabeli"
+                label="Pomiń wiersze, które już są w bazie"
                 hint={`W pliku: ${podglad.duplicates.slice(0, 5).join(", ")}${podglad.duplicates.length > 5 ? ` i jeszcze ${podglad.duplicates.length - 5}` : ""}`}
                 checked={pomin}
                 onChange={setPomin}

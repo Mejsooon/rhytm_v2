@@ -86,15 +86,16 @@ export function rowDoc(body: unknown): DocBlock[] {
 // Dokument strony z bazy (r. 2, 3). `databases` i `pages`: żywe bazy i podstrony należące do tej strony, po kolei;
 // te, których dokument nie wymienia, dochodzą na końcu.
 export function pageDoc(body: unknown, description: string, databases: string[], pages: string[]): DocBlock[] {
-  const doc = Array.isArray(body) ? (body as DocBlock[]) : description.trim() ? [blok("paragraph", description.trim())] : [];
+  const doc = Array.isArray(body) ? (body as DocBlock[]) : description.trim() ? [{ ...blok("paragraph", description.trim()), id: "opis" }] : [];
   return withOrphans(doc, databases, pages);
 }
+// Id takich bloków są stałe, żeby ponowny odczyt dawał ten sam dokument
 export function withOrphans(doc: DocBlock[], databases: string[], pages: string[]): DocBlock[] {
   const sa = docRefs(doc);
   return [
     ...doc,
-    ...databases.filter((id) => !sa.has(id)).map((ref) => blok("database", "", { ref })),
-    ...pages.filter((id) => !sa.has(id)).map((ref) => blok("page", "", { ref })),
+    ...databases.filter((id) => !sa.has(id)).map((ref) => ({ ...blok("database", "", { ref }), id: ref })),
+    ...pages.filter((id) => !sa.has(id)).map((ref) => ({ ...blok("page", "", { ref }), id: ref })),
   ];
 }
 
@@ -147,4 +148,18 @@ export function stamp(x: unknown): string {
       .join(",")}}`;
   }
   return JSON.stringify(x);
+}
+
+// Które bazy i podstrony zniknęły z dokumentu albo do niego wróciły od otwarcia. Oba zbiory są pełne przy każdym zapisie,
+// więc zapis powtórzony po zerwanej odpowiedzi niczego nie gubi.
+export function refTracker(poczatkowy: DocBlock[]) {
+  const widziane = docRefs(poczatkowy);
+  const usuniete = new Set<string>();
+  return (doc: DocBlock[]): { removed: string[]; restored: string[] } => {
+    const teraz = docRefs(doc);
+    for (const id of teraz) widziane.add(id);
+    const removed = [...widziane].filter((id) => !teraz.has(id));
+    for (const id of removed) usuniete.add(id);
+    return { removed, restored: [...teraz].filter((id) => usuniete.has(id)) };
+  };
 }

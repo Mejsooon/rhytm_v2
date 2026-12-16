@@ -339,7 +339,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
       0,
     );
     elementyStron.push({
-      title: s.title.trim() === "" ? "Bez tytułu" : s.title,
+      title: s.title.trim() === "" ? "Nowa strona" : s.title,
       meta: rowsLabel(wiersze),
       href: `/strony/${s.id}`,
     });
@@ -359,7 +359,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
     if (tytul === "" || !strona) continue;
     elementyWierszy.push({
       title: tytul,
-      meta: `w ${strona.title.trim() === "" ? "Bez tytułu" : strona.title}`,
+      meta: `w ${strona.title.trim() === "" ? "Nowa strona" : strona.title}`,
       href: strona.template_key === "subscriptions" && strona.is_system ? "/pieniadze/subskrypcje" : `/strony/${strona.id}?wiersz=${w.id}`,
     });
   }

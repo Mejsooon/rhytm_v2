@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(19);
 
 insert into auth.users (id, email, raw_user_meta_data)
 values ('00000000-0000-0000-0000-00000000000a', 'a@test.pl', '{"display_name":"A"}');
@@ -18,17 +18,18 @@ select throws_ok(
   '42501', null, 'użytkownik nie nada sobie Pro'
 );
 
--- Strony: 3 mieszczą się, 4. nie
-insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, 'sites' from generate_series(1, 3) as n;
+-- Bazy danych w Stronach: 3 mieszczą się, 4. nie. Stron bez baz jest dowolnie dużo.
+insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, 'sites' from generate_series(1, 6) as n;
+insert into public.page_blocks (page_id, type) select p.id, 'table' from public.pages as p where p.title in ('s1', 's2', 's3');
 select throws_ok(
-  $$insert into public.pages (title, icon, position, template_key) values ('s6', '', 6, 'sites')$$,
-  'P0001', 'limit_free:pages', '4. strona odrzucona'
+  $$insert into public.page_blocks (page_id, type) select p.id, 'table' from public.pages as p where p.title = 's6'$$,
+  'P0001', 'limit_free:pages', '4. baza odrzucona'
 );
-select lives_ok($$select public.ensure_passwords_page()$$, 'strona Hasła przy 3 stronach powstaje');
+select lives_ok($$select public.ensure_passwords_page()$$, 'strona Hasła przy 3 bazach powstaje');
 select lives_ok($$update public.pages set title = 'inna' where title = 's1'$$, 'edycja przy pełnym limicie działa');
 
 update public.pages set deleted_at = now() where title = 's1' or title = 'inna';
-insert into public.pages (title, icon, position, template_key) values ('s6', '', 6, 'subscriptions');
+insert into public.page_blocks (page_id, type) select p.id, 'table' from public.pages as p where p.title = 's6';
 select throws_ok(
   $$update public.pages set deleted_at = null where title = 'inna'$$,
   'P0001', 'limit_free:pages', 'przywrócenie z kosza ponad limit odrzucone'
@@ -80,7 +81,8 @@ reset role;
 update public.profiles set plan = 'pro' where user_id = '00000000-0000-0000-0000-00000000000a';
 set local role authenticated;
 
-select lives_ok($$insert into public.pages (title, icon, position, template_key) values ('s7', '', 7, 'subscriptions')$$, 'Pro: 4. strona');
+select lives_ok($$insert into public.pages (title, icon, position, template_key) values ('s7', '', 7, 'subscriptions')$$, 'Pro: kolejna strona');
+select lives_ok($$insert into public.page_blocks (page_id, type) select p.id, 'table' from public.pages as p where p.title = 's7'$$, 'Pro: 4. baza');
 select lives_ok(
   $$insert into public.habits (user_id, name) values ('00000000-0000-0000-0000-00000000000a', 'n12')$$,
   'Pro: 11. nawyk'

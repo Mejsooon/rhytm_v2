@@ -31,6 +31,8 @@ beforeEach(() => {
           id: STRONA,
           title: "Strony WWW",
           icon: "▦",
+          color: "#18181b",
+          parent_id: null,
           favorite: true,
           template_key: "websites",
           position: 0,
@@ -40,6 +42,8 @@ beforeEach(() => {
           id: "a1000000-0000-4000-8000-000000000002",
           title: "",
           icon: "▦",
+          color: "#18181b",
+          parent_id: null,
           favorite: false,
           template_key: null,
           position: 1,
@@ -167,15 +171,17 @@ describe("loadPages", () => {
     rpc.mockResolvedValue({ data: [], error: null });
     const strony = await loadPages();
     expect(strony).toEqual([
-      { id: STRONA, title: "Strony WWW", icon: "▦", favorite: true, templateKey: "websites", position: 0, rowCount: 5 },
+      { id: STRONA, title: "Strony WWW", icon: "▦", color: "#18181b", favorite: true, templateKey: "websites", position: 0, rowCount: 5, children: [] },
       {
         id: "a1000000-0000-4000-8000-000000000002",
         title: "",
         icon: "▦",
+        color: "#18181b",
         favorite: false,
         templateKey: null,
         position: 1,
         rowCount: 0,
+        children: [],
       },
     ]);
     expect(tables.pages.is).toHaveBeenCalledWith("deleted_at", null);
@@ -203,7 +209,14 @@ describe("loadPages", () => {
     blad.mockRestore();
   });
 
-  it("licznik w pasku liczy tylko wiersze główne", async () => {
+  it("podstrony nie są na liście, strona główna zna wszystkich potomków; podstrona bez żywej nadrzędnej zostaje", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    const strona = (id: string, parent_id: string | null) => ({ id, title: id, icon: "", color: "#18181b", favorite: false, template_key: null, position: 0, parent_id, page_blocks: [] });
+    tables.pages = fakeTable({ data: [strona("a", null), strona("wnuk", "dziecko"), strona("dziecko", "a"), strona("sierota", "w-koszu")] });
+    expect((await loadPages()).map((s) => [s.id, s.children])).toEqual([["a", ["dziecko", "wnuk"]], ["sierota", []]]);
+  });
+
+  it("licznik wierszy liczy tylko wiersze główne", async () => {
     rpc.mockResolvedValue({ data: [], error: null });
     await loadPages();
     expect(tables.pages.is).toHaveBeenCalledWith("page_blocks.page_rows.parent_id", null);
@@ -227,30 +240,36 @@ describe("loadPage", () => {
     expect(await loadPage(STRONA)).toBeNull();
   });
 
-  it("składa blok z polami i wierszami w camelCase", async () => {
+  it("składa dokument z bazą i podstroną; dawna strona bez dokumentu dostaje opis", async () => {
     tables = {
       pages: fakeTable({
-        single: { id: STRONA, title: "T", icon: "▦", favorite: false, template_key: null, position: 0, created_at: "2026-11-19T10:00:00Z", color: "#0e7490", description: "Opis" },
+        single: { id: STRONA, title: "T", icon: "lucide:globe", favorite: false, color: "#0e7490", description: "Opis", cover: null, narrow: false, body: null, body_version: 0, parent_id: "nad", row_id: null },
+        data: [
+          { id: "nad", title: "Dom", icon: "", color: "#71717a", parent_id: null, row_id: null },
+          { id: "pod", title: "Kuchnia", icon: "", color: "#71717a", parent_id: STRONA, row_id: null },
+          { id: "z-wiersza", title: "Blat", icon: "", color: "#71717a", parent_id: STRONA, row_id: "r1" },
+        ],
       }),
-      profiles: fakeTable({ single: { timezone: "Europe/Warsaw", currency: "EUR" } }),
-      page_blocks: fakeTable({ data: [{ id: "b1", type: "table", position: 0, content: { name: "" } }] }),
-      page_fields: fakeTable({
-        data: [{ id: "f1", block_id: "b1", name: "Nazwa", type: "text", config: {}, position: 0, is_title: true }],
-      }),
+      profiles: fakeTable({ single: { timezone: "Europe/Warsaw" } }),
+      page_blocks: fakeTable({ data: [{ id: "b1", content: { name: "T", title: "Zakupy" } }] }),
+      page_fields: fakeTable({ data: [{ id: "f1", block_id: "b1", name: "Nazwa", type: "text", config: {}, position: 0, is_title: true }] }),
       page_rows: fakeTable({
         data: [
-          { id: "r1", block_id: "b1", values: { f1: "x" }, position: 0, deleted_at: null, parent_id: null, body: [], body_version: 2 },
-          { id: "r2", block_id: "b1", values: { f1: "y" }, position: 1, deleted_at: null, parent_id: "r1", body: [], body_version: 0 },
+          { id: "r1", block_id: "b1", values: { f1: "x" }, position: 0, deleted_at: null, updated_at: null, parent_id: null, body: [{ id: "k", t: "text", v: "dawna" }], body_version: 2, icon: "emoji:🛒" },
+          { id: "r2", block_id: "b1", values: {}, position: 1, deleted_at: null, updated_at: null, parent_id: "r1", body: [], body_version: 0, icon: "" },
         ],
       }),
     };
-    const w = await loadPage(STRONA);
-    expect(w?.currency).toBe("EUR");
-    // Licznik liczy tylko wiersze główne
-    expect(w?.page).toMatchObject({ rowCount: 1, color: "#0e7490", description: "Opis" });
-    expect(w?.blocks[0].fields[0].isTitle).toBe(true);
-    expect(w?.blocks[0].rows[0]).toEqual({ id: "r1", values: { f1: "x" }, position: 0, deletedAt: null, parentId: null, body: [], bodyVersion: 2 });
-    expect(w?.blocks[0].rows[1].parentId).toBe("r1");
+    const w = (await loadPage(STRONA))!;
+    expect(w.page).toMatchObject({ parent: { id: "nad", title: "Dom" }, color: "#0e7490", rowId: null });
+    // Podstrona z treści wiersza należy do wiersza, nie do dokumentu strony
+    expect(w.doc.map((b) => [b.type, b.props?.ref])).toEqual([["paragraph", undefined], ["database", "b1"], ["page", "pod"]]);
+    expect(w.subpages.map((s) => s.id)).toEqual(["nad", "pod", "z-wiersza"]);
+    const [baza] = w.databases;
+    expect(baza).toMatchObject({ id: "b1", title: "Zakupy", fresh: false });
+    expect(baza.fields[0].isTitle).toBe(true);
+    expect(baza.rows[0]).toMatchObject({ id: "r1", bodyVersion: 2, icon: "emoji:🛒", body: [{ id: "k", type: "paragraph" }] });
+    expect(baza.rows[1].parentId).toBe("r1");
     expect(tables.page_rows.is).toHaveBeenCalledWith("deleted_at", null);
   });
 });

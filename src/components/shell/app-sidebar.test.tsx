@@ -58,7 +58,9 @@ function strona(id: string, title: string, position: number, reszta: Partial<Pag
     favorite: false,
     templateKey: null,
     position,
+    color: "#18181b",
     rowCount: 0,
+    children: [],
     ...reszta,
   };
 }
@@ -159,7 +161,7 @@ describe("AppSidebar", () => {
     expect(within(nav).getByRole("link", { name: "Kosz" })).toHaveAttribute("href", "/ustawienia/kosz");
   });
 
-  it("grupa „Strony” jest też bez stron; „+” prosi powłokę o okno „Nowa strona”, w szynie tak samo", async () => {
+  it("grupa „Strony” jest też bez stron; „+” prosi powłokę o nową stronę, w szynie tak samo", async () => {
     const okno = vi.fn();
     window.addEventListener("rhytm:nowa-strona", okno);
     const user = userEvent.setup();
@@ -197,13 +199,14 @@ describe("AppSidebar", () => {
     document.cookie = "rhytm_sekcje=; max-age=0; path=/";
   });
 
-  it("licznik strony zmienia się po dodaniu wiersza na otwartej stronie, bez danych z serwera", () => {
-    render(<AppSidebar user={uzytkownik} pages={[strona("f", "Filmy", 0, { rowCount: 11 })]} />);
-    act(() => void window.dispatchEvent(new CustomEvent("rhytm:liczba-wierszy", { detail: { pageId: "f", rowCount: 12 } })));
-    expect(screen.getByRole("link", { name: "Filmy 12" })).toBeInTheDocument();
+  it("na podstronie podświetlona jest jej strona główna, inne nie", () => {
+    sciezka = "/strony/wnuk";
+    render(<AppSidebar user={uzytkownik} pages={[strona("f", "Filmy", 0, { children: ["dziecko", "wnuk"] }), strona("p", "Pusta", 1)]} />);
+    expect(screen.getByRole("link", { name: "Filmy" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Pusta" })).not.toHaveAttribute("aria-current");
   });
 
-  it("liczniki przy modułach i stronach; brak licznika, gdy go nie podano", () => {
+  it("liczniki przy modułach, strony bez licznika wierszy", () => {
     render(<AppSidebar user={uzytkownik} pages={[strona("f", "Filmy", 0, { rowCount: 11 }), strona("p", "Pusta", 1)]} counts={{ kalendarz: 4, nawyki: "3/5", hasla: 10, nauka: 5, projekty: 8, podroze: 2, odzywianie: 6 }} />);
     expect(screen.getByRole("link", { name: "Kalendarz 4" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nawyki i sen 3/5" })).toBeInTheDocument();
@@ -214,7 +217,7 @@ describe("AppSidebar", () => {
     expect(screen.getByRole("link", { name: "Odżywianie 6" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sport" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Pieniądze" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Filmy 11" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Filmy" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Pusta" })).toBeInTheDocument();
   });
 
@@ -473,7 +476,7 @@ describe("AppSidebar", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("moduły w kolejności position, pusty tytuł jako „Bez tytułu”, aktywny ma białą kartę", () => {
+  it("moduły w kolejności position, pusty tytuł jako „Nowa strona”, aktywny ma białą kartę", () => {
     sciezka = "/strony/b";
     render(
       <AppSidebar
@@ -481,7 +484,7 @@ describe("AppSidebar", () => {
         pages={[strona("b", "Books", 0), strona("p", "Projects", 1), strona("x", "", 2)]}
       />,
     );
-    const linki = ["Books", "Projects", "Bez tytułu"].map((nazwa) => screen.getByRole("link", { name: nazwa }));
+    const linki = ["Books", "Projects", "Nowa strona"].map((nazwa) => screen.getByRole("link", { name: nazwa }));
     expect(linki[0]).toHaveAttribute("href", "/strony/b");
     poKolei(...linki);
     expect(linki[0]).toHaveAttribute("aria-current", "page");
@@ -594,7 +597,7 @@ describe("AppSidebar", () => {
     expect(toast.error).toHaveBeenCalledTimes(1);
   });
 
-  it("wiersz pokazuje ikonę modułu: ikonę Lucide albo domyślną tabelę", () => {
+  it("wiersz pokazuje ikonę modułu: ikonę Lucide albo szary dokument", () => {
     render(
       <AppSidebar
         user={uzytkownik}
@@ -609,7 +612,7 @@ describe("AppSidebar", () => {
       screen.getByRole("link", { name: nazwa }).querySelector("[data-page-icon]")?.getAttribute("data-page-icon");
     expect(ikona("Alfa")).toBe("book-open");
     expect(ikona("Beta")).toBe("rocket");
-    expect(ikona("Gamma")).toBe("table");
+    expect(ikona("Gamma")).toBe("file-text");
   });
 
   it("bez ulubionych w trakcie przeciągania pojawia się „Ulubione” ze strefą upuszczenia; upuszczenie dodaje do ulubionych", () => {
@@ -767,11 +770,11 @@ describe("AppSidebar", () => {
       within(szyna).getByRole("link", { name: "Odżywianie" }),
       within(szyna).getByRole("button", { name: "Nowa strona" }),
     );
-    // Strony w kolejności paska: ulubione najpierw; pusty tytuł → „Bez tytułu”
+    // Strony w kolejności paska: ulubione najpierw; pusty tytuł → „Nowa strona”
     const moduly = within(szyna)
       .getAllByRole("link")
       .filter((l) => l.getAttribute("href")?.startsWith("/strony/"));
-    expect(moduly.map((l) => l.getAttribute("aria-label"))).toEqual(["Książki", "Pomysły", "Bez tytułu"]);
+    expect(moduly.map((l) => l.getAttribute("aria-label"))).toEqual(["Książki", "Pomysły", "Nowa strona"]);
     expect(moduly[0]).toHaveAttribute("aria-current", "page");
     expect(moduly[0]).toHaveClass("bg-black/5");
     expect(moduly[0].querySelector("[data-page-icon]")).toHaveAttribute("data-page-icon", "book-open");

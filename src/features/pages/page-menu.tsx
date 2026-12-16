@@ -4,7 +4,6 @@ import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   ChevronUp,
   Ellipsis,
@@ -23,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { DeletePageDialog } from "./delete-page-dialog";
 import { IconPicker } from "./icon-picker";
+import { formatIcon, parseIcon } from "./icons";
 import type { PageSummary } from "./load-pages";
 import type { PagesStore } from "./use-pages-store";
 
@@ -52,7 +52,7 @@ export function PageMenu({
   const [widok, setWidok] = React.useState<"menu" | "ikony">("menu");
   const [usuwanie, setUsuwanie] = React.useState(false);
 
-  const tytul = page.title.trim() === "" ? "Bez tytułu" : page.title;
+  const tytul = page.title.trim() === "" ? "Nowa strona" : page.title;
   // „Przenieś wyżej / niżej” działa w obrębie sekcji strony (Ulubione albo pozostałe)
   const sekcja = pages.filter((p) => p.favorite === page.favorite);
   const indeks = sekcja.findIndex((p) => p.id === page.id);
@@ -80,32 +80,19 @@ export function PageMenu({
     dalej: <ChevronRight size={14} aria-hidden="true" className="flex-none text-muted-foreground" />,
     ulubione: <Star size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
     usun: <Trash2 size={16} aria-hidden="true" className="flex-none" />,
-    wstecz: <ChevronLeft size={16} aria-hidden="true" />,
   };
 
   const zawartosc =
     widok === "ikony" ? (
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-1.5">
-          {/* .btng.ic.xs */}
-          <button
-            type="button"
-            aria-label="Wróć do menu"
-            onClick={() => setWidok("menu")}
-            className="inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded-[8px] border-0 bg-transparent p-0 font-[inherit] text-foreground outline-none hover:bg-accent focus-visible:shadow-focus"
-          >
-            {ikony.wstecz}
-          </button>
-          <span className="text-sm font-medium">Zmień ikonę</span>
-        </div>
-        <IconPicker
-          value={page.icon}
-          onPick={(ikona) => {
-            zmienOtwarcie(false);
-            if (ikona !== page.icon) void store.setIcon(page.id, ikona);
-          }}
-        />
-      </div>
+      <IconPicker
+        // Ikona sprzed 16.12 nie ma koloru w zapisie: dostaje najbliższy do koloru strony
+        value={formatIcon(parseIcon(page.icon, page.color))}
+        onPick={(ikona, opcje) => {
+          if (!opcje?.keepOpen) zmienOtwarcie(false);
+          if (ikona !== page.icon) void store.setIcon(page.id, ikona);
+        }}
+        onClose={() => zmienOtwarcie(false)}
+      />
     ) : (
       <div role="menu" aria-label={`Strona ${tytul}`}>
         <button
@@ -206,9 +193,9 @@ export function PageMenu({
         trigger={przycisk}
         open={otwarte}
         onOpenChange={zmienOtwarcie}
-        // Menu 240 px (.pop, padding 4 px); wybór ikony 300 px z odstępem 8 px jak w CSidebar
-        width={widok === "ikony" ? 300 : 240}
-        className={widok === "menu" ? "p-1" : "p-2"}
+        // Menu 240 px (.pop, padding 4 px); okienko ikon ma własny rozmiar, ramkę i cień
+        width={widok === "ikony" ? undefined : 240}
+        className={widok === "menu" ? "p-1" : "border-0 bg-transparent p-0 shadow-none"}
         ariaLabel={`Menu strony ${tytul}`}
       >
         {zawartosc}
@@ -220,7 +207,8 @@ export function PageMenu({
         // Usuwana strona jest otwarta: przechodzimy na /dzis, zanim wróci odpowiedź. Nawigacja wypiera
         // trwającą akcję z kolejki routera, więc odświeżona trasa (404 usuniętej strony) się nie pokaże
         onDeleteStart={() => {
-          if (sciezka === `/strony/${page.id}`) router.replace("/dzis");
+          // Podstrony idą do Kosza razem ze stroną
+          if ([page.id, ...page.children].some((id) => sciezka === `/strony/${id}`)) router.replace("/dzis");
         }}
         onDeleted={() => store.removeLocal(page.id)}
       />

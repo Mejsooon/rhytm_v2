@@ -73,10 +73,11 @@ const BEZ_ZWINIETYCH: string[] = [];
 // Pasek boczny web (CMToday.dc.html, .sb-*) na shadcn Sidebar (wzór sidebar-07, collapsible="icon"): 240 px,
 // przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty. Wymaga SidebarStateProvider.
 // Kolejność: logo, „Szukaj”, Dziś…Nawyki i sen z licznikami,
-// Przypięte nawyki (z „+”: lista wszystkich aktywnych z ptaszkami; bez nawyków „Dodaj pierwszy nawyk”), Ulubione (gdy są), Moduły (Pieniądze…Odżywianie), Strony z „+” (okno „Nowa strona”) i licznikiem wierszy, Pomoc, Ustawienia, Kosz, konto z planem.
+// Przypięte nawyki (z „+”: lista wszystkich aktywnych z ptaszkami; bez nawyków „Dodaj pierwszy nawyk”), Ulubione (gdy są), Moduły (Pieniądze…Odżywianie), Strony z „+” (od razu zakłada pustą stronę), Pomoc, Ustawienia, Kosz, konto z planem.
 // Schowany (Ctrl+\) zamienia się w szynę 56 px z ikonami (NWSidebarCollapsed).
 // Strony: kolejność z `position`; ulubione są tylko w sekcji „Ulubione”. Przeciąganie w obrębie sekcji zmienia kolejność, upuszczenie w drugiej sekcji
-// przełącza ulubione. F2 zmienia nazwę aktywnej, „⋯” otwiera menu strony (PageMenu). Pusty tytuł → „Bez tytułu”.
+// przełącza ulubione. F2 zmienia nazwę aktywnej, „⋯” otwiera menu strony (PageMenu). Pusty tytuł → „Nowa strona”.
+// Podstron nie ma na liście: na podstronie podświetlona jest jej strona główna.
 export function AppSidebar({
   user,
   pages = BEZ_STRON,
@@ -261,6 +262,7 @@ export function AppSidebar({
   const nowaStrona = () => window.dispatchEvent(new Event("rhytm:nowa-strona"));
 
   const aktywna = (href: string) => sciezka === href || sciezka.startsWith(`${href}/`);
+  const aktywnaZPodstronami = (strona: PageSummary) => [strona.id, ...strona.children].some((id) => aktywna(`/strony/${id}`));
   // Kosz leży pod /ustawienia, ale ma własną pozycję w pasku
   const ustawieniaAktywne = aktywna("/ustawienia") && !aktywna("/ustawienia/kosz");
   const klasaPozycji = (wlaczona: boolean) => cn(POZYCJA, wlaczona ? POZYCJA_AKTYWNA : POZYCJA_ZWYKLA);
@@ -318,12 +320,12 @@ export function AppSidebar({
             <SidebarMenu className="items-center gap-0.5">
               {[...ulubione, ...pozostale].map((strona) => {
                 const href = `/strony/${strona.id}`;
-                const tytul = strona.title.trim() === "" ? "Bez tytułu" : strona.title;
+                const tytul = strona.title.trim() === "" ? "Nowa strona" : strona.title;
                 return (
                   <SidebarMenuItem key={strona.id}>
-                    <SidebarMenuButton asChild tooltip={tytul} className={klasaSzyny(aktywna(href))}>
-                      <Link href={href} aria-label={tytul} aria-current={aktywna(href) ? "page" : undefined}>
-                        <PageIcon icon={strona.icon} size={16} />
+                    <SidebarMenuButton asChild tooltip={tytul} className={klasaSzyny(aktywnaZPodstronami(strona))}>
+                      <Link href={href} aria-label={tytul} aria-current={aktywnaZPodstronami(strona) ? "page" : undefined}>
+                        <PageIcon icon={strona.icon} pageColor={strona.color} size={16} />
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -334,7 +336,6 @@ export function AppSidebar({
                   type="button"
                   onClick={nowaStrona}
                   aria-label="Nowa strona"
-                  aria-haspopup="dialog"
                   tooltip="Nowa strona"
                   className={cn(klasaSzyny(false), "cursor-pointer border-0 bg-transparent")}
                 >
@@ -371,7 +372,7 @@ export function AppSidebar({
   // Wiersz strony z menu „⋯”, przeciąganiem i polem nazwy (F2)
   const wiersz = (strona: PageSummary) => {
     const href = `/strony/${strona.id}`;
-    const tytul = strona.title.trim() === "" ? "Bez tytułu" : strona.title;
+    const tytul = strona.title.trim() === "" ? "Nowa strona" : strona.title;
     return (
       <SidebarMenuItem
         key={strona.id}
@@ -417,7 +418,7 @@ export function AppSidebar({
               aria-label="Nazwa strony"
               value={szkic}
               maxLength={200}
-              placeholder="Bez tytułu"
+              placeholder="Nowa strona"
               onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => setSzkic(e.target.value)}
               onKeyDown={(e) => {
@@ -436,15 +437,17 @@ export function AppSidebar({
             />
           </div>
         ) : (
-          <SidebarMenuButton asChild className={klasaPozycji(aktywna(href))}>
-            <Link href={href} draggable aria-current={aktywna(href) ? "page" : undefined}>
-              <PageIcon icon={strona.icon} size={16} />
+          <SidebarMenuButton
+            asChild
+            // Widoczne „⋯” (najechanie, fokus i otwarte menu) skraca nazwę, żeby na nią nie wchodziło
+            className={cn(
+              klasaPozycji(aktywnaZPodstronami(strona)),
+              "group-hover/strona:pr-8 group-has-[button:focus-visible]/strona:pr-8 group-has-[button[aria-expanded=true]]/strona:pr-8",
+            )}
+          >
+            <Link href={href} draggable aria-current={aktywnaZPodstronami(strona) ? "page" : undefined}>
+              <PageIcon icon={strona.icon} pageColor={strona.color} size={16} />
               <span className="min-w-0 flex-1 truncate">{tytul}</span>
-              {/* Licznik wierszy ustępuje miejsca „⋯” (najechanie, fokus i otwarte menu); min. 24 px, żeby nazwa nie weszła pod przycisk */}
-              {strona.rowCount > 0 && " "}
-              <span className={cn(LICZNIK, "min-w-6 text-right group-hover/strona:opacity-0 group-has-[button:focus-visible]/strona:opacity-0 group-has-[button[aria-expanded=true]]/strona:opacity-0")}>
-                {strona.rowCount > 0 && strona.rowCount}
-              </span>
             </Link>
           </SidebarMenuButton>
         )}
@@ -459,7 +462,7 @@ export function AppSidebar({
                 setSzkic(strona.title);
                 setEdytowana(strona.id);
               }}
-              // .btng.ic.xs .pdots: widoczny po najechaniu, z fokusem i przy otwartym menu, w miejscu licznika
+              // .btng.ic.xs .pdots: widoczny po najechaniu, z fokusem i przy otwartym menu
               triggerClassName="flex size-6 cursor-pointer items-center justify-center rounded-[8px] border-0 bg-transparent text-foreground opacity-0 outline-none group-hover/strona:opacity-100 hover:bg-accent focus-visible:opacity-100 focus-visible:shadow-focus aria-expanded:bg-accent aria-expanded:opacity-100 data-[state=open]:opacity-100 [&_svg]:opacity-80"
             />
           </div>
@@ -701,7 +704,6 @@ export function AppSidebar({
                   icon
                   aria-label="Nowa strona"
                   title="Nowa strona"
-                  aria-haspopup="dialog"
                   className="text-muted-foreground"
                   onClick={nowaStrona}
                 >
