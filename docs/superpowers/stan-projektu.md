@@ -1,10 +1,12 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-15 (zmiany z kanwy z 15.12 scalone, PR 97, 98 i 99).
+Ostatnia aktualizacja: 2026-12-16 (Strony na wzór Notion: makiety pobrane, czekamy na odpowiedzi Mejsona).
 
 ## Następny krok (start w nowym czacie)
 
-**Teraz: Strony są scalone (PR 95) i na produkcji; czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-15-strony-design.md`, dziennik i „Do decyzji” w `dziennik/2026-12-15.md`).
+**W toku: Strony na wzór Notion (kanwa z 16.12), gałąź `feat/strony-2`.** Strona staje się dokumentem z blokami, a tabela blokiem „baza danych” z własnymi widokami. Makiety pobrane, różnice i pytania w `dziennik/2026-12-16.md`. Dalej: odpowiedzi Mejsona → spec → plan → wykonanie.
+
+**Wcześniej: Strony są scalone (PR 95) i na produkcji; czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-15-strony-design.md`, dziennik i „Do decyzji” w `dziennik/2026-12-15.md`).
 - **Czytelność na gotowych ekranach** (kanwa z 15.12): scalona 15.12 (PR 96), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–5 w `dziennik/2026-12-15.md`.
 - **Zwijanie paska i okno bloku** (kanwa z 15.12): scalone 15.12 (PR 97), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–5 w `dziennik/2026-12-15.md`.
 - **Okna Sportu w krokach** (kanwa z 15.12): scalone 15.12 (PR 98), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–6 w `dziennik/2026-12-15.md`.
