@@ -288,7 +288,7 @@ test.describe("ekrany z sesją", () => {
       page
         .getByTestId("karta-powiadomienia")
         .getByRole("switch", { name: "Push na tym urządzeniu" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    ).toBeDisabled();
     await zrzut(page, "ustawienia-powiadomienia", projekt);
   });
 

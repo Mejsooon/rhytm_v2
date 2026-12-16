@@ -4,6 +4,7 @@ import { poZapisie, zasiejBlok } from "./helpers/kalendarz";
 import { adminClient } from "./helpers/konto";
 import { przesunDate } from "./helpers/nawyki";
 import { kontoWPoludnie, wybierzDate } from "./helpers/projekty";
+import { wKoszu } from "./helpers/strony";
 
 const toast = (page: Page, tekst: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: tekst });
 const dzienMies = (data: string) => `${data.slice(8)}.${data.slice(5, 7)}`;
@@ -116,10 +117,10 @@ test.describe("Podróże", () => {
 
     // Przywrócony z Kosza ma z powrotem plan, rezerwację i pominięte bloki
     await page.goto("/ustawienia/kosz");
-    const wKoszu = page.getByRole("main").getByRole("listitem", { name: "Lizbona", exact: true });
-    await expect(wKoszu).toContainText("Wyjazd · ");
+    const pozycja = wKoszu(page, "Lizbona");
+    await expect(pozycja).toContainText("Wyjazd · ");
     const zapis = poZapisie(page);
-    await wKoszu.getByRole("button", { name: "Przywróć" }).click();
+    await pozycja.getByRole("button", { name: /^Przywróć/ }).click();
     await zapis;
     expect(await pominiete()).toEqual([start, srodek, koniec]);
     await wKalendarzu(true);

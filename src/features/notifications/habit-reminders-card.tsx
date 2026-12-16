@@ -5,11 +5,10 @@
 import * as React from "react";
 import Link from "next/link";
 
-import { TimePicker } from "@/components/controls";
 import { useTrackSave } from "@/features/settings/autosave";
 import { HabitIcon } from "@/features/habits/habit-icon";
 import type { HabitColorKey, HabitIconKey } from "@/features/habits/model";
-import { Row, RowError, Section, Toggle } from "@/features/settings/section";
+import { hourOptions, Pick, Row, RowError, Section, Toggle } from "@/features/settings/section";
 import { setHabitReminder } from "./actions";
 
 export type HabitReminderItem = {
@@ -85,10 +84,17 @@ export function HabitRemindersCard({
               title={h.name}
               description={h.schedule}
               muted={disabled}
-              icon={<HabitIcon icon={h.icon} color={h.color} />}
+              icon={<span className="grid size-8 flex-none place-items-center"><HabitIcon icon={h.icon} color={h.color} /></span>}
             >
               {wlaczone && godzina !== null ? (
-                <TimePicker value={godzina} ariaLabel={`${h.name} — godzina przypomnienia`} onChange={(v) => void ustaw(h, v)} />
+                <Pick
+                  label={`${h.name}: godzina przypomnienia`}
+                  value={godzina}
+                  options={hourOptions(0, 1425, 15, godzina)}
+                  width={92}
+                  mono
+                  onChange={(v) => void ustaw(h, v)}
+                />
               ) : (
                 <span className="text-xs text-muted-foreground">bez przypomnienia</span>
               )}

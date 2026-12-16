@@ -239,9 +239,9 @@ describe("szczegóły nawyku: menu, okno usuwania i plan", () => {
     const okno = screen.getByRole("alertdialog", { name: "Usunąć „Rozciąganie”?" });
     expect(okno).toHaveTextContent("6 odhaczeń i notatki (1)");
     expect(okno).toHaveTextContent("z bloku Poranna rutyna");
-    await userEvent.click(within(okno).getByRole("button", { name: "Usuń na zawsze" }));
+    await userEvent.click(within(okno).getByRole("button", { name: "Usuń nawyk" }));
     expect(within(okno).getByRole("alert")).toHaveTextContent("Nie wyszło.");
-    await userEvent.click(within(okno).getByRole("button", { name: "Usuń na zawsze" }));
+    await userEvent.click(within(okno).getByRole("button", { name: "Usuń nawyk" }));
     expect(router.push).toHaveBeenCalledWith("/nawyki");
   });
 

@@ -151,7 +151,7 @@ export const courseUndoSchema = z
   .refine((u) => u.created === (u.before === null));
 
 export const logIdsSchema = z.array(idSchema).min(1).max(500);
-export const learnGoalSchema = calkowita(1, 20, "Cel od 1 do 20 godzin.");
+export const learnGoalSchema = calkowita(1, 40, "Cel od 1 do 40 godzin.");
 
 export const termInputSchema = z.object({
   id: idSchema.nullable(),

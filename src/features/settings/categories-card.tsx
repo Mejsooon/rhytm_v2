@@ -55,6 +55,8 @@ export function CategoriesCard({
     | { typ: "usun"; category: SettingsCategory }
     | null
   >(null);
+  // Okno leży nad trasą, a Next chowa trasę razem ze stanem, więc przy wyjściu zamykamy je sami
+  React.useLayoutEffect(() => () => setDialog(null), []);
   const [usuwa, setUsuwa] = React.useState(false);
   const [bladUsuwania, setBladUsuwania] = React.useState("");
   const [nowa, setNowa] = React.useState("");
@@ -216,10 +218,10 @@ export function CategoriesCard({
                   <Trash2 aria-hidden="true" className="size-3.5" />
                 </Button>
               )}
-              <Button variant="outline" size="icon-sm" aria-label={`${k.name}: w górę`} disabled={i === 0} className="border-black/10 bg-white" onClick={() => void przesun(k.id, -1)}>
+              <Button variant="ghost" size="icon-sm" aria-label={`${k.name}: w górę`} disabled={i === 0} onClick={() => void przesun(k.id, -1)}>
                 <ArrowUp aria-hidden="true" className="size-3.5" />
               </Button>
-              <Button variant="outline" size="icon-sm" aria-label={`${k.name}: w dół`} disabled={i === lista.length - 1} className="border-black/10 bg-white" onClick={() => void przesun(k.id, 1)}>
+              <Button variant="ghost" size="icon-sm" aria-label={`${k.name}: w dół`} disabled={i === lista.length - 1} onClick={() => void przesun(k.id, 1)}>
                 <ArrowDown aria-hidden="true" className="size-3.5" />
               </Button>
               <Button variant="outline" aria-label={`${k.hidden ? "Pokaż" : "Ukryj"}: ${k.name}`} className={cn(BTN_S, "w-[68px]")} onClick={() => void przelaczUkrycie(k)}>

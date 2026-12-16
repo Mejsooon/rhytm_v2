@@ -3,7 +3,6 @@
 // Karta „Sesje” (Ustawienia → Konto i bezpieczeństwo): bieżąca sesja z plakietką, inne z „Wyloguj”,
 // w stopce „Wyloguj wszystkie inne”.
 import * as React from "react";
-import { Monitor, Smartphone } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { plPlural } from "@/features/sport/model";
@@ -140,7 +139,7 @@ export function SessionsCard({
     }
   }
 
-  const ikona = (mobile: boolean) => <RowIcon>{mobile ? <Smartphone /> : <Monitor />}</RowIcon>;
+  const ikona = (mobile: boolean) => <RowIcon>{mobile ? "TEL" : "PC"}</RowIcon>;
   const ile = inne.length;
   return (
     <Section testId="karta-sesje" nr="04" title="Sesje" description="Urządzenia i przeglądarki, na których jesteś zalogowany." meta={liczba}>

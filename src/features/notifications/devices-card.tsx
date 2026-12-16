@@ -3,7 +3,6 @@
 // Karta „Urządzenia” (Ustawienia → Powiadomienia, CMSettingsNotifications): urządzenia z push,
 // plakietka „TO” przy tej przeglądarce, „Wyłącz” / „Włącz” per urządzenie.
 import * as React from "react";
-import { Monitor, Smartphone } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { BTN_S, Pill, Row, RowError, RowIcon, Section } from "@/features/settings/section";
@@ -100,7 +99,7 @@ export function DevicesCard({
                 }
               }
               return (
-                <Row key={u.id} title={u.label} description={podpis} icon={<RowIcon>{u.mobile ? <Smartphone /> : <Monitor />}</RowIcon>}>
+                <Row key={u.id} title={u.label} description={podpis} icon={<RowIcon>{u.mobile ? "TEL" : "PC"}</RowIcon>}>
                   {to && <Pill tone="ok">To urządzenie</Pill>}
                   <Button variant="outline" className={BTN_S} aria-label={`${wlaczone ? "Wyłącz" : "Włącz"}: ${u.label}`} onClick={() => void przelacz(u.id, !wlaczone)}>
                     {wlaczone ? "Wyłącz" : "Włącz"}

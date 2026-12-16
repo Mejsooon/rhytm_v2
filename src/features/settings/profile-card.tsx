@@ -87,7 +87,7 @@ export function ProfileCard({
     >
       {/* Zdjęcie ma własny zapis; inicjał z zapisanej nazwy */}
       <AvatarRow userId={userId} avatarUrl={avatarUrl} displayName={saved.name} />
-      <div className="grid grid-cols-2 gap-4 px-6 pt-4 pb-5">
+      <div className="grid grid-cols-2 gap-4 border-t border-black/[.07] px-6 pt-4 pb-5">
         {pole(POLA[0])}
         <div className={FLD}>
           <span className={LBL}>Strefa czasowa</span>

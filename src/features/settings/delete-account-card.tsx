@@ -20,6 +20,8 @@ const ETAPY = [
 
 export function DeleteAccountCard() {
   const [okno, setOkno] = React.useState(false);
+  // Okno leży nad trasą, a Next chowa trasę razem ze stanem, więc przy wyjściu zamykamy je sami
+  React.useLayoutEffect(() => () => setOkno(false), []);
   const [slowo, setSlowo] = React.useState("");
   const [blad, setBlad] = React.useState<string | null>(null);
   const [trwa, startTransition] = React.useTransition();
@@ -50,7 +52,7 @@ export function DeleteAccountCard() {
           <li
             key={e.kiedy}
             className={cn(
-              "relative flex min-w-0 flex-col gap-1 border-t-2 border-[#e4e4e7] pt-4 before:absolute before:-top-1.5 before:left-0 before:size-2.5 before:rounded-[2px] before:border-2 before:border-[#a1a1aa] before:bg-white before:content-['']",
+              "relative flex min-w-0 flex-col gap-1 border-t-2 border-[#e4e4e7] pt-4 before:absolute before:-top-2 before:left-0 before:size-3.5 before:rounded-[2px] before:border-2 before:border-[#a1a1aa] before:bg-white before:content-['']",
               i === 0 && "border-[#b42318] before:border-[#b42318]",
             )}
           >

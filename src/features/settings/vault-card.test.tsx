@@ -125,17 +125,6 @@ afterEach(() => {
   vi.mocked(webCryptoAvailable).mockRestore();
 });
 
-// Pyta o hasło jak podgląd sekretu i pokazuje odpowiedź
-function Podglad() {
-  const { confirmReveal } = useVault();
-  const [wynik, setWynik] = React.useState("");
-  return (
-    <>
-      <button onClick={() => void confirmReveal().then((ok) => setWynik(ok ? "tak" : "nie"))}>test-podglad</button>
-      <span data-testid="podglad">{wynik}</span>
-    </>
-  );
-}
 
 describe("VaultCard", () => {
   const status = (tekst: string) => waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent(tekst), { timeout: 10000 });

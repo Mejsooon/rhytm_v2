@@ -18,6 +18,8 @@ const OPIS = "Hasło do konta nie otwiera sejfu — sejf ma osobne hasło głów
 
 export function PasswordCard({ hasPassword, email }: { hasPassword: boolean; email: string }) {
   const [okno, setOkno] = React.useState(false);
+  // Next chowa opuszczoną trasę razem ze stanem, a okno leży nad trasą, więc przy wyjściu zamykamy je sami
+  React.useLayoutEffect(() => () => setOkno(false), []);
   const [zmienione, setZmienione] = React.useState(false);
   // Wariant Google: wynik wysyłki linku
   const [link, setLink] = React.useState<{ ok: boolean; tekst: string } | null>(null);

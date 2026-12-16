@@ -84,7 +84,7 @@ export function DeleteHabitDialog({
             disabled={pending}
             onClick={() => void usun()}
           >
-            Usuń na zawsze
+            {consent ? "Usuń na zawsze" : "Usuń nawyk"}
           </Button>
         </>
       }

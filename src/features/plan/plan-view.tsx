@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { CreditCard } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,8 @@ function Pusto({ tytul, opis, children }: { tytul: string; opis: string; childre
 export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind, number> }) {
   const [okres, setOkres] = useState<Okres>("month");
   const [okno, setOkno] = useState(false);
+  // Okno leży nad trasą, a Next chowa trasę razem ze stanem, więc przy wyjściu zamykamy je sami
+  useLayoutEffect(() => () => setOkno(false), []);
   const pro = plan === "pro";
   const naLimicie = LIMIT_KINDS.filter((k) => usage[k] >= LIMIT_INFO[k].limit).length;
 

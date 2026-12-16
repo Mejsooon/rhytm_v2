@@ -216,7 +216,7 @@ test.describe("nawyki i sen (web)", () => {
     const okno = page.getByRole("alertdialog", {
       name: "Usunąć „Do usunięcia”?",
     });
-    await okno.getByRole("button", { name: "Usuń na zawsze" }).click();
+    await okno.getByRole("button", { name: "Usuń nawyk", exact: true }).click();
 
     await expect(page).toHaveURL(/\/nawyki$/);
     const web = page.getByTestId("web-nawyki");

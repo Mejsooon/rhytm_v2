@@ -142,6 +142,14 @@ export function TrashView({
   const [filtr, setFiltr] = React.useState<TrashFilter>({ module: "all", query: "" });
   const [usuwana, setUsuwana] = React.useState<TrashItem | null>(null);
   const [oproznianie, setOproznianie] = React.useState(false);
+  // Okno leży nad trasą, a Next chowa trasę razem ze stanem, więc przy wyjściu zamykamy je sami
+  React.useLayoutEffect(
+    () => () => {
+      setUsuwana(null);
+      setOproznianie(false);
+    },
+    [],
+  );
 
   const items = zSerwera.filter((i) => !zdjete.has(i.id));
   const zakladki = trashTabs(items);
@@ -246,6 +254,7 @@ export function TrashView({
               barTone: true,
               note: pierwszy?.title ?? "nic nie czeka",
               noteTone: pierwszy && dni(pierwszy) <= 3 ? "down" : undefined,
+              alarm: pierwszy && dni(pierwszy) <= 3,
               tip: { rows: [], note: "Ten element zniknie pierwszy. Przywróć go, jeśli jeszcze go potrzebujesz." },
             },
             {
@@ -309,7 +318,7 @@ export function TrashView({
             <div className="flex flex-col items-center gap-1.5 border-t border-black/[.07] px-6 py-14 text-center">
               <span className="kk">:: kosz · pusty</span>
               <b className="font-[family-name:var(--font-dm-sans)] text-lg font-medium">Nic tu nie leży</b>
-              <span className="max-w-[460px] text-[13.5px] leading-5 text-[#52525b]">
+              <span className="max-w-[430px] text-[13.5px] leading-5 text-[#52525b]">
                 Usunięte nawyki, transakcje, zadania i wiersze stron trafią tutaj na 30 dni. Do tego czasu przywrócisz je jednym kliknięciem.
               </span>
             </div>

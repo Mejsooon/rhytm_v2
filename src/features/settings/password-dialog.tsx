@@ -1,7 +1,7 @@
 "use client";
 
 // Okno zmiany hasła (CMSettings, wspólne dla hasła do konta i hasła głównego sejfu).
-// Hasła żyją tylko w polach: znikają po wysłaniu, zamknięciu okna i wyjściu z ekranu.
+// Hasła żyją tylko w polach: znikają po wysłaniu i zamknięciu okna (przy wyjściu z ekranu zamyka je karta).
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -51,13 +51,6 @@ export function PasswordDialog({
   const [blad, setBlad] = React.useState<{ tekst: string; obecne: boolean } | null>(null);
   const { pending, zapisz } = useSave();
   const id = React.useId();
-
-  // Next chowa opuszczoną trasę razem ze stanem, a okno leży nad trasą, więc przy wyjściu zamykamy je sami
-  const zamknij = React.useRef(onClose);
-  React.useLayoutEffect(() => {
-    zamknij.current = onClose;
-  });
-  React.useLayoutEffect(() => () => zamknij.current(), []);
 
   const sila = strength(nowe);
   const krotkie = nowe.length < min;

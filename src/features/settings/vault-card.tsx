@@ -24,6 +24,8 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
   const { status, lock } = useVault();
   const [ustawianie, setUstawianie] = React.useState(false);
   const [reset, setReset] = React.useState(false);
+  // Okno leży nad trasą, a Next chowa trasę razem ze stanem, więc przy wyjściu zamykamy je sami
+  React.useLayoutEffect(() => () => setReset(false), []);
 
   // Flaga formularza ustawiania gaśnie, gdy sejf przestaje być „brak” (po utworzeniu), żeby po resecie nie wracał formularz
   if (status !== "brak" && ustawianie) setUstawianie(false);
@@ -34,7 +36,7 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
 
   return (
     <>
-      <section aria-label="Stan sejfu" data-testid="karta-sejf" className="mb-2 flex min-h-16 items-center gap-4 rounded-[12px] border border-black/[.07] bg-white py-2.5 pr-4 pl-3 shadow-xs">
+      <section aria-label="Stan sejfu" data-testid="karta-sejf" className="mb-5 flex min-h-16 items-center gap-4 rounded-[12px] border border-black/[.07] bg-white py-2.5 pr-4 pl-3 shadow-xs">
         <span aria-hidden="true" className={cn("grid size-9 flex-none place-items-center rounded-[8px] bg-[#f4f4f5] text-[#52525b]", otwarty && "bg-[#1d3527] text-[#f6e7a6]")}>
           {otwarty ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
         </span>
@@ -78,7 +80,7 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
       </section>
 
       {istnieje && (
-        <>
+        <div>
           <Blokada />
           <HasloGlowne />
           <Section testId="karta-sejf-strefa" nr="04" title="Zresetuj sejf" description="Usuwa wszystkie hasła i notatki; serwisy, loginy i adresy zostają.">
@@ -88,7 +90,7 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
               </Button>
             </Row>
           </Section>
-        </>
+        </div>
       )}
       <VaultResetDialog open={reset} onOpenChange={setReset} />
     </>
@@ -148,6 +150,8 @@ function Blokada() {
 function HasloGlowne() {
   const { status, changePassword } = useVault();
   const [okno, setOkno] = React.useState(false);
+  // Next chowa opuszczoną trasę razem ze stanem, a okno leży nad trasą, więc przy wyjściu zamykamy je sami
+  React.useLayoutEffect(() => () => setOkno(false), []);
   const [zmieniono, setZmieniono] = React.useState(false);
 
   return (

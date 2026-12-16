@@ -9,10 +9,10 @@ import {
   randomPassword,
   uniqueEmail,
 } from "./helpers/konto";
-import { akcjaZapisu } from "./helpers/kalendarz";
+import { akcjaZapisu, poZapisie } from "./helpers/kalendarz";
 import { latestLinkFor } from "./helpers/mailpit";
-import { utworzSubscriptions, zalozKontoStron, zasiejStrone, zasiejTabele } from "./helpers/strony";
-import { zalozKontoNawykow, zasiejNawyk } from "./helpers/nawyki";
+import { utworzSubscriptions, wKoszu, zalozKontoStron, zasiejStrone, zasiejTabele } from "./helpers/strony";
+import { dzisWarszawa, zalozKontoNawykow, zasiejNawyk } from "./helpers/nawyki";
 
 test.describe("ustawienia ogólne", () => {
   // Krótszy limit akcji: przy błędzie widać, która linia utknęła (a nie ogólny timeout testu)
@@ -22,7 +22,7 @@ test.describe("ustawienia ogólne", () => {
   test("zmiana nazwy, walidacja wagi i cel snu", async ({ page }, info) => {
     const email = uniqueEmail(info.project.name);
     const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
+    const userId = await createConfirmedUser(email, haslo);
     await logInViaForm(page, email, haslo);
     await expect(page).toHaveURL(/\/dzis$/);
 
@@ -37,107 +37,45 @@ test.describe("ustawienia ogólne", () => {
       ),
     ).toBe(true);
 
-    // Karta Profil: nazwa → komunikat o zmianach → zapis
-    const profil = page.getByTestId("karta-profil");
-    // Wiersz zdjęcia profilowego bez zdjęcia (samo wgrywanie wymaga Storage, którego CI nie ma)
-    await expect(
-      profil.getByText("Bez zdjęcia pokażemy inicjały"),
-    ).toBeVisible();
-    await expect(profil.getByRole("button", { name: "Wgraj" })).toBeVisible();
-    await expect(profil.getByRole("button", { name: "Usuń" })).toHaveCount(0);
-    const nazwa = profil.getByLabel("Wyświetlana nazwa");
-    await nazwa.fill("Nowa Nazwa");
-    await expect(profil.getByText("Masz niezapisane zmiany.")).toBeVisible();
-    await profil.getByRole("button", { name: "Zapisz" }).click();
-    await expect(profil.getByText("Zapisano", { exact: true })).toBeVisible();
+    // Każda zmiana zapisuje się sama po chwili: czekamy na odpowiedź akcji serwera
+    const karta = (nazwa: string) => page.getByTestId(nazwa).filter({ visible: true });
+    const zapis = () => poZapisie(page);
 
-    // Po odświeżeniu nowa nazwa jest w polu, a na webie także w sidebarze
+    // Karta Profil: zdjęcia nie ma (samo wgrywanie wymaga Storage, którego CI nie ma)
+    await expect(karta("karta-profil").getByText(/Bez zdjęcia pokażemy inicjał/)).toBeVisible();
+    await expect(karta("karta-profil").getByRole("button", { name: "Wgraj zdjęcie" })).toBeVisible();
+    await expect(karta("karta-profil").getByRole("button", { name: "Usuń" })).toHaveCount(0);
+    await Promise.all([zapis(), karta("karta-profil").getByLabel("Wyświetlana nazwa").fill("Nowa Nazwa")]);
+    await expect(page.getByText("Zapisano · przed chwilą")).toBeVisible();
+
+    // Cel snu 8 h → „+” → 8 h 15 min, treningi 3 → 4
+    const licznik = (nazwa: string) => page.getByRole("group", { name: nazwa, exact: true }).filter({ visible: true });
+    await expect(licznik("Cel snu")).toContainText("8 h");
+    await Promise.all([zapis(), page.getByRole("button", { name: "Cel snu: więcej" }).click()]);
+    await expect(licznik("Cel snu")).toContainText("8 h 15 min");
+    await expect(licznik("Treningi w tygodniu")).toContainText("3 treningi");
+    await Promise.all([zapis(), page.getByRole("button", { name: "Treningi w tygodniu: więcej" }).click()]);
+
+    // Sport: wyłączone bieganie nie ma celu kilometrów; ostatniego sportu nie da się wyłączyć
+    await expect(licznik("Kilometry biegu w tygodniu")).toContainText("25 km");
+    const bieganie = karta("karta-sport").getByRole("switch", { name: "Bieganie" });
+    await Promise.all([zapis(), bieganie.click()]);
+    await expect(licznik("Kilometry biegu w tygodniu")).toHaveCount(0);
+
+    // Po odświeżeniu wszystko z bazy, nazwa także w pasku bocznym
     await page.reload();
-    await expect(page.getByLabel("Wyświetlana nazwa")).toHaveValue(
-      "Nowa Nazwa",
-    );
-    if (info.project.name === "web") {
-      await expect(
-        page
-          .getByRole("navigation", { name: "Główna nawigacja" })
-          .getByText("Nowa Nazwa"),
-      ).toBeVisible();
-    }
+    await expect(karta("karta-profil").getByLabel("Wyświetlana nazwa")).toHaveValue("Nowa Nazwa");
+    await expect(page.getByRole("navigation", { name: "Główna nawigacja" }).getByText("Nowa Nazwa")).toBeVisible();
+    await expect(licznik("Cel snu")).toContainText("8 h 15 min");
+    await expect(licznik("Treningi w tygodniu")).toContainText("4 treningi");
+    await expect(bieganie).toHaveAttribute("aria-checked", "false");
 
-    // Karta Cele: cel snu 8:00 → „+” → 8:15 → zapis
-    const cele = page.getByTestId("karta-cele");
-    await expect(
-      cele.getByRole("group", { name: "Cel snu" }).getByText("8:00", {
-        exact: true,
-      }),
-    ).toBeVisible();
-    await cele.getByRole("button", { name: "Zwiększ Cel snu" }).click();
-    await expect(cele.getByText("8:15", { exact: true })).toBeVisible();
-    await expect(cele.getByText("Masz niezapisane zmiany.")).toBeVisible();
-    await cele.getByRole("button", { name: "Zapisz" }).click();
-    await expect(cele.getByText(/Zapisano\. Cele/)).toBeVisible();
-
-    await page.reload();
-    // Po przeładowaniu streamowanie na chwilę zostawia ukrytą kopię karty — rola „group” pomija ukryte elementy
-    await expect(
-      page.getByRole("group", { name: "Cel snu" }).getByText("8:15", {
-        exact: true,
-      }),
-    ).toBeVisible();
-
-    // Cele treningowe: nowe konto ma oba włączone (3 treningi, 25 km) → wyłączamy km, treningi 5 → zapis
-    const cele2 = page.getByTestId("karta-cele");
-    await expect(
-      cele2.getByRole("checkbox", { name: "Treningi w tygodniu" }),
-    ).toHaveAttribute("aria-checked", "true");
-    await expect(
-      cele2.getByRole("checkbox", { name: "Kilometry biegu w tygodniu" }),
-    ).toHaveAttribute("aria-checked", "true");
-    await expect(
-      cele2.getByRole("textbox", { name: "Treningi w tygodniu" }),
-    ).toHaveValue("3");
-    await expect(
-      cele2.getByRole("textbox", { name: "Kilometry biegu w tygodniu" }),
-    ).toHaveValue("25");
-    await cele2
-      .getByRole("checkbox", { name: "Kilometry biegu w tygodniu" })
-      .click();
-    await expect(cele2.getByText("wył.")).toBeVisible();
-    await cele2
-      .getByRole("textbox", { name: "Treningi w tygodniu" })
-      .fill("15");
-    await expect(cele2.getByText("Treningi: Podaj liczbę 1–14.")).toBeVisible();
-    await expect(cele2.getByRole("button", { name: "Zapisz" })).toBeDisabled();
-    await cele2.getByRole("textbox", { name: "Treningi w tygodniu" }).fill("5");
-    await cele2.getByRole("button", { name: "Zapisz" }).click();
-    await expect(cele2.getByText(/Zapisano\. Cele/)).toBeVisible();
-
-    await page.reload();
-    const cele3 = page.getByTestId("karta-cele");
-    await expect(
-      cele3.getByRole("textbox", { name: "Treningi w tygodniu" }),
-    ).toHaveValue("5");
-    await expect(
-      cele3.getByRole("checkbox", { name: "Kilometry biegu w tygodniu" }),
-    ).toHaveAttribute("aria-checked", "false");
-    await cele3.getByRole("checkbox", { name: "Treningi w tygodniu" }).click();
-    await expect(cele3.getByText("Włącz co najmniej jeden cel.")).toBeVisible();
-    await expect(cele3.getByRole("button", { name: "Zapisz" })).toBeDisabled();
-    await cele3
-      .getByRole("checkbox", { name: "Kilometry biegu w tygodniu" })
-      .click();
-    await expect(
-      cele3.getByRole("textbox", { name: "Kilometry biegu w tygodniu" }),
-    ).toHaveValue("25");
-    await cele3.getByRole("button", { name: "Cofnij" }).click();
-
-    // Waga poza zakresem: błąd i nieaktywny „Zapisz”
-    const profil2 = page.getByTestId("karta-profil");
-    await profil2.getByLabel("Waga (kg)").fill("20");
-    await expect(profil2.getByText("Podaj liczbę 30–250.")).toBeVisible();
-    await expect(
-      profil2.getByRole("button", { name: "Zapisz" }),
-    ).toBeDisabled();
+    // Waga poza zakresem: komunikat przy polu i brak zapisu
+    await karta("karta-profil").getByLabel("Waga").fill("20");
+    await expect(karta("karta-profil").getByText("Podaj liczbę 30–250.")).toBeVisible();
+    await page.waitForTimeout(1500);
+    const { data } = await adminClient().from("profiles").select("weight_kg, sleep_goal_min").eq("user_id", userId).single();
+    expect(data).toEqual({ weight_kg: null, sleep_goal_min: 495 });
   });
   test("Wygląd i region: format 12 h zapisuje się i zostaje po odświeżeniu (web)", async ({
     page,
@@ -154,9 +92,8 @@ test.describe("ustawienia ogólne", () => {
     const g12 = karta.getByRole("radio", { name: "12 h", exact: true });
     await expect(g24).toHaveAttribute("aria-checked", "true");
 
-    // Zapis bez „Zapisz”: wybór od razu wywołuje akcję, a karta pokazuje „Zapisano”
-    await g12.click();
-    await expect(karta.getByText("Zapisano", { exact: true })).toBeVisible();
+    // Wybór zapisuje się sam
+    await Promise.all([poZapisie(page), g12.click()]);
     await expect(g12).toHaveAttribute("aria-checked", "true");
 
     await page.reload();
@@ -181,14 +118,10 @@ test.describe("ustawienia ogólne", () => {
     const karta = page.getByTestId("karta-email").filter({ visible: true });
     await expect(karta.getByText(stary.toLowerCase())).toBeVisible();
     await karta.getByRole("button", { name: "Zmień e-mail" }).click();
-    await karta.getByPlaceholder("nowy@adres.pl").fill(nowy);
-    await karta.getByRole("button", { name: "Wyślij link" }).click();
-    await expect(karta.getByText(/Wysłaliśmy link potwierdzający na/)).toBeVisible();
-    await expect(
-      karta.getByText(
-        "Kliknij link w obu wiadomościach: na obecnym i na nowym adresie.",
-      ),
-    ).toBeVisible();
+    await karta.getByLabel("Nowy e-mail").fill(nowy);
+    await karta.getByRole("button", { name: "Wyślij link potwierdzający" }).click();
+    await expect(karta.getByText(/^Kliknij link w obu wiadomościach/)).toBeVisible();
+    await expect(karta.getByText("czeka na potwierdzenie")).toBeVisible();
 
     // double_confirm_changes: po jednym mailu na każdy adres; zmiana wchodzi po obu kliknięciach
     const linkStary = await latestLinkFor(stary);
@@ -223,11 +156,12 @@ test.describe("ustawienia ogólne", () => {
     await expect(
       karta.getByText(/Masz 30 dni na zmianę decyzji|usunięte na stałe po 30 dniach/).filter({ visible: true }),
     ).toBeVisible();
-    await karta.getByRole("button", { name: "Usuń konto" }).click();
-    const potwierdz = karta.getByRole("button", { name: "Usuń konto" });
-    await expect(potwierdz).toHaveAttribute("aria-disabled", "true");
-    await karta.getByPlaceholder("USUŃ").fill("USUŃ");
-    await expect(potwierdz).toHaveAttribute("aria-disabled", "false");
+    await karta.getByRole("button", { name: "Usuń konto…" }).click();
+    const okno = page.getByRole("dialog", { name: "Usunąć konto?" });
+    const potwierdz = okno.getByRole("button", { name: "Usuń konto", exact: true });
+    await expect(potwierdz).toBeDisabled();
+    await okno.getByLabel("Wpisz USUŃ, żeby potwierdzić").fill("USUŃ");
+    await expect(potwierdz).toBeEnabled();
     await potwierdz.click();
 
     // Wylogowany, komunikat o 30 dniach nad formularzem
@@ -305,25 +239,19 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
 
     await page.goto("/ustawienia/konto");
     const karta = page.getByTestId("karta-haslo").filter({ visible: true });
-    await expect(
-      karta.getByRole("heading", { name: "Zmień hasło do konta" }),
-    ).toBeVisible();
+    await karta.getByRole("button", { name: "Zmień hasło…" }).click();
+    const okno = page.getByRole("dialog", { name: "Zmień hasło do konta" });
     const nowe = randomPassword();
-    await karta.getByLabel("Obecne hasło").fill("Zle-Haslo-12345");
-    await karta.getByLabel("Nowe hasło").fill(nowe);
-    await karta.getByLabel("Powtórz").fill(nowe);
-    await expect(karta.getByText("Hasła są takie same ✓")).toBeVisible();
-    await karta.getByRole("button", { name: "Zmień hasło" }).click();
-    await expect(
-      karta.getByText("Obecne hasło jest nieprawidłowe."),
-    ).toBeVisible();
+    await okno.getByLabel("Obecne hasło").fill("Zle-Haslo-12345");
+    await okno.getByLabel("Nowe hasło", { exact: true }).fill(nowe);
+    await okno.getByLabel("Powtórz nowe").fill(nowe);
+    await okno.getByRole("button", { name: "Zmień hasło" }).click();
+    await expect(okno.getByText("Obecne hasło jest nieprawidłowe.")).toBeVisible();
 
-    await karta.getByLabel("Obecne hasło").fill(haslo);
-    await karta.getByRole("button", { name: "Zmień hasło" }).click();
-    await expect(
-      karta.getByText("Hasło zmienione ✓ Inne urządzenia zostały wylogowane."),
-    ).toBeVisible();
-    await expect(karta.getByLabel("Obecne hasło")).toHaveValue("");
+    await okno.getByLabel("Obecne hasło").fill(haslo);
+    await okno.getByRole("button", { name: "Zmień hasło" }).click();
+    await expect(okno).toHaveCount(0);
+    await expect(karta.getByText("Hasło zmienione. Wylogowaliśmy inne urządzenia.")).toBeVisible();
 
     // Logowanie nowym hasłem w czystym kontekście
     const swiezy = await drugaPrzegladarka(browser, baseURL);
@@ -369,8 +297,7 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
     await page.goto("/ustawienia/konto");
     const sesje = page.getByTestId("karta-sesje");
     await expect(sesje.getByText("3 aktywne sesje")).toBeVisible();
-    await expect(sesje.getByText("teraz · ta sesja")).toBeVisible();
-    await expect(sesje.getByText("Aktualna")).toBeVisible();
+    await expect(sesje.getByText("Ta sesja", { exact: true })).toBeVisible();
     await expect(sesje.getByText("Safari · iPhone")).toBeVisible();
     await expect(sesje.getByText("Firefox · Windows")).toBeVisible();
 
@@ -392,7 +319,7 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
       .getByRole("button", { name: "Wyloguj wszystkie inne" })
       .click();
     await expect(
-      sesje2.getByText("Wylogowano wszystkie inne urządzenia ✓"),
+      sesje2.getByText("Wylogowano wszystkie inne urządzenia"),
     ).toBeVisible();
     await page.reload();
     const sesje3 = page.getByTestId("karta-sesje");
@@ -400,7 +327,7 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
     await expect(sesje3.getByText("Firefox · Windows")).toHaveCount(0);
     await expect(
       sesje3.getByRole("button", { name: "Wyloguj wszystkie inne" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    ).toBeDisabled();
 
     // Ta przeglądarka nadal zalogowana
     await expect(page).toHaveURL(/\/ustawienia\/konto$/);
@@ -419,7 +346,7 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
 
     await page.goto("/ustawienia/konto");
     const karta = page.getByTestId("karta-eksport");
-    await expect(karta.getByText("ostatni eksport: nigdy")).toBeVisible();
+    await expect(karta.getByText("Ostatni eksport: nigdy")).toBeVisible();
     const [pobranie] = await Promise.all([
       page.waitForEvent("download"),
       karta.getByRole("button", { name: "Pobierz .json" }).click(),
@@ -432,7 +359,7 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
     expect(json.konto.email).toBe(email.toLowerCase());
     expect(Array.isArray(json.tabele.profiles)).toBe(true);
     expect(json.tabele.profiles).toHaveLength(1);
-    await expect(karta.getByText(/· pobrano$/)).toBeVisible();
+    await expect(karta.getByText(/^Pobrano rhytm-export-/)).toBeVisible();
     await expect(
       karta.getByRole("button", { name: "Pobierz ponownie" }),
     ).toBeVisible();
@@ -457,15 +384,16 @@ test.describe("ustawienia: powiadomienia", () => {
     ).toBeVisible();
     await expect(
       karta.getByRole("switch", { name: "Push na tym urządzeniu" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    ).toBeDisabled();
     await expect(
       karta.getByRole("button", { name: "Wyślij testowe" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    ).toBeDisabled();
 
     // Zapis bez „Zapisz”: czekamy na odpowiedź akcji serwera
     const zapis = () => page.waitForResponse(akcjaZapisu);
 
-    const odnowienia = karta.getByRole("switch", {
+    const rodzaje = page.getByTestId("karta-rodzaje");
+    const odnowienia = rodzaje.getByRole("switch", {
       name: "Odnowienia subskrypcji",
     });
     await expect(odnowienia).toHaveAttribute("aria-checked", "true");
@@ -474,43 +402,33 @@ test.describe("ustawienia: powiadomienia", () => {
 
     const cisza = karta.getByRole("switch", { name: "Cicha noc" });
     await Promise.all([zapis(), cisza.click()]);
-    await expect(karta.getByText("Bez powiadomień 23:00–07:00")).toBeVisible();
-    await karta.getByRole("button", { name: "Cicha noc od" }).click();
-    await Promise.all([
-      zapis(),
-      page.getByRole("button", { name: "22", exact: true }).click(),
-    ]);
-    await page.getByRole("button", { name: "Gotowe" }).click();
-    await expect(karta.getByText("Bez powiadomień 22:00–07:00")).toBeVisible();
+    await expect(karta.getByText(/^Od 23:00 do 07:00 bez pusha/)).toBeVisible();
+    await karta.getByRole("combobox", { name: "Cicha noc od" }).click();
+    await Promise.all([zapis(), page.getByRole("option", { name: "22:00" }).click()]);
+    await expect(karta.getByText(/^Od 22:00 do 07:00 bez pusha/)).toBeVisible();
 
-    // Przypomnienia nawyków wymagają włączonego rodzaju „Przypomnienia o nawykach”
+    // Przypomnienia nawyków wymagają włączonego rodzaju „Przypomnienia nawyków”
     await Promise.all([
       zapis(),
-      karta.getByRole("switch", { name: "Przypomnienia o nawykach" }).click(),
+      rodzaje.getByRole("switch", { name: "Przypomnienia nawyków" }).click(),
     ]);
     const nawyki = page.getByTestId("karta-przypomnienia-nawykow");
-    await expect(nawyki.getByText("wyłączone")).toBeVisible();
+    await expect(nawyki.getByText("bez przypomnienia")).toBeVisible();
     await Promise.all([
       zapis(),
       nawyki.getByRole("switch", { name: "Przypomnienie: Czytanie" }).click(),
     ]);
-    const godzina = nawyki.getByRole("button", {
-      name: "Czytanie — godzina przypomnienia",
-    });
+    const godzina = nawyki.getByRole("combobox", { name: "Czytanie: godzina przypomnienia" });
     await expect(godzina).toHaveText("20:30");
     await godzina.click();
-    await Promise.all([
-      zapis(),
-      page.getByRole("button", { name: "21", exact: true }).click(),
-    ]);
-    await page.getByRole("button", { name: "Gotowe" }).click();
+    await Promise.all([zapis(), page.getByRole("option", { name: "21:30" }).click()]);
     await expect(godzina).toHaveText("21:30");
 
     // Po odświeżeniu wszystko z bazy
     await page.reload();
     await expect(odnowienia).toHaveAttribute("aria-checked", "false");
     await expect(cisza).toHaveAttribute("aria-checked", "true");
-    await expect(karta.getByText("Bez powiadomień 22:00–07:00")).toBeVisible();
+    await expect(karta.getByText(/^Od 22:00 do 07:00 bez pusha/)).toBeVisible();
     await expect(godzina).toHaveText("21:30");
 
     // Moduł Nawyki pokazuje godzinę przypomnienia (odznaka „przypomnienie 21:30”)
@@ -521,6 +439,46 @@ test.describe("ustawienia: powiadomienia", () => {
         .filter({ visible: true })
         .first(),
     ).toBeVisible();
+  });
+});
+
+test.describe("Kosz", () => {
+  test.use({ actionTimeout: 10_000 });
+  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+
+  test("nawyk z historią trafia do Kosza, wraca z niej z wpisami, a „Opróżnij kosz” wymaga wpisania słowa", async ({ page }, info) => {
+    const userId = await zalozKontoNawykow(page, info.project.name);
+    const id = await zasiejNawyk(userId, { name: "Medytacja" });
+    const admin = adminClient();
+    const { error } = await admin.from("habit_checks").insert({ user_id: userId, habit_id: id, date: dzisWarszawa() });
+    expect(error).toBeNull();
+    const nawyk = async () => (await admin.from("habits").select("id, habit_checks(date)").eq("user_id", userId)).data;
+
+    const usun = async () => {
+      await page.goto(`/nawyki/${id}`);
+      await page.getByTestId("web-nawyk").getByRole("button", { name: "Więcej akcji" }).click();
+      await page.getByRole("menuitem", { name: "Usuń nawyk…" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Usuń nawyk", exact: true }).click();
+      await expect(page).toHaveURL(/\/nawyki$/);
+      await page.goto("/ustawienia/kosz");
+      await expect(wKoszu(page, "Medytacja")).toContainText("Nawyk · 1 wpis");
+    };
+
+    await usun();
+    expect(await nawyk()).toEqual([]);
+    await wKoszu(page, "Medytacja").getByRole("button", { name: /^Przywróć/ }).click();
+    await expect(page.getByText("Przywrócono „Medytacja” do modułu Nawyki")).toBeVisible();
+    expect(await nawyk()).toEqual([{ id, habit_checks: [{ date: dzisWarszawa() }] }]);
+
+    await usun();
+    await page.getByRole("button", { name: "Opróżnij kosz" }).click();
+    const okno = page.getByRole("dialog", { name: "Opróżnić kosz?" });
+    const oproznij = okno.getByRole("button", { name: "Opróżnij kosz" });
+    await expect(oproznij).toBeDisabled();
+    await okno.getByLabel("Wpisz OPRÓŻNIJ, żeby potwierdzić").fill("OPRÓŻNIJ");
+    await oproznij.click();
+    await expect(page.getByText("Nic tu nie leży")).toBeVisible();
+    expect((await admin.from("trash_items").select("id").eq("user_id", userId)).data).toEqual([]);
   });
 });
 
@@ -545,7 +503,7 @@ test.describe("plan Free", () => {
     expect(error).toBeNull();
 
     await page.goto("/ustawienia/kosz");
-    await page.getByRole("listitem", { name: "s4" }).filter({ visible: true }).getByRole("button", { name: "Przywróć" }).click();
+    await wKoszu(page, "s4").getByRole("button", { name: /^Przywróć/ }).click();
     const okno = page.getByRole("dialog", { name: "Masz już 3 z 3 baz danych" });
     await expect(okno).toBeVisible();
     await okno.getByRole("link", { name: "Przejdź na Pro" }).click();
