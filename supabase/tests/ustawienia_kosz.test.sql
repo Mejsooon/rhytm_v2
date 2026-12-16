@@ -1,5 +1,5 @@
 begin;
-select plan(52);
+select plan(54);
 
 -- Ustawienia i Kosz: limity Free w modułach, Kosz dla nawyków i bloków, nowe powiadomienia.
 -- A: Free, Europe/Warsaw. B: cudze konto. C: Pro (bez limitów).
@@ -120,6 +120,9 @@ values ('92000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000
 insert into public.habit_checks (habit_id, user_id, date)
 values ('92000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000009a1', '2026-12-01'),
        ('92000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000009a1', '2026-12-02');
+insert into public.habit_progress (habit_id, user_id, date, qty)
+values ('92000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000009a1', '2026-12-02', 2),
+       ('92000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000009a1', '2026-12-03', 1.5);
 insert into public.habit_notes (habit_id, user_id, date, text)
 values ('92000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000009a1', '2026-12-02', 'Notatka');
 insert into public.habit_blocks (habit_id, user_id, block_id, valid_from)
@@ -135,10 +138,11 @@ select lives_ok($$select public.trash_habit('92000000-0000-0000-0000-00000000000
 select is((select count(*)::int from public.habits as h where h.id = '92000000-0000-0000-0000-000000000001'), 0, 'nawyku nie ma w tabeli');
 select results_eq(
   $$select t.kind, t.title, t.inside from public.trash_items as t where t.id = '92000000-0000-0000-0000-000000000001'$$,
-  $$values ('habit'::text, 'Woda'::text, 3)$$, 'w Koszu z liczbą odhaczeń i notatek');
+  $$values ('habit'::text, 'Woda'::text, 4)$$, 'w Koszu z liczbą odhaczeń, dni w połowie i notatek');
 select lives_ok($$select public.restore_trash_item('92000000-0000-0000-0000-000000000001')$$, 'nawyk wraca');
 select is((select h.icon || h.color from public.habits as h where h.id = '92000000-0000-0000-0000-000000000001'), 'waterlupek', 'z ikoną i kolorem');
 select is((select count(*)::int from public.habit_checks as c where c.habit_id = '92000000-0000-0000-0000-000000000001'), 2, 'z odhaczeniami');
+select is((select sum(g.qty) from public.habit_progress as g where g.habit_id = '92000000-0000-0000-0000-000000000001'), 3.5, 'z częściowym postępem');
 select is((select n.text from public.habit_notes as n where n.habit_id = '92000000-0000-0000-0000-000000000001'), 'Notatka', 'z notatką');
 select is((select count(*)::int from public.habit_blocks as hb where hb.habit_id = '92000000-0000-0000-0000-000000000001'), 1, 'z powiązaniem z blokiem');
 select is((select count(*)::int from public.trash_items), 0, 'Kosz pusty po przywróceniu');
@@ -233,6 +237,16 @@ select is(
 select is(
   (select count(*)::int from public.claim_due_notifications('2026-12-04 04:02+00', true) as c where c.kind = 'checkin'),
   0, 'odprawa w cichą noc zostaje tylko na liście');
+
+-- Wylot 10.12 o 23:50: okno odprawy przechodzi przez północ, a przypomnienie jest jedno
+insert into public.trip_bookings (id, user_id, trip_id, kind, title, per, date, start_min)
+select '97000000-0000-0000-0000-000000000002', t.user_id, t.id, 'flight', 'Lot nocny', 'group', '2026-12-10', 1430
+from public.trips as t where t.title = 'Przyszła 1';
+select public.add_module_notifications('2026-12-09 22:51+00', '00000000-0000-0000-0000-0000000009a1');
+select public.add_module_notifications('2026-12-09 23:01+00', '00000000-0000-0000-0000-0000000009a1');
+select is(
+  (select count(*)::int from public.notifications as n where n.kind = 'checkin' and n.ref = '97000000-0000-0000-0000-000000000002:1'),
+  1, 'odprawa przez północ przychodzi raz');
 
 -- Pora snu domyślnie 23:00
 select public.add_module_notifications('2026-12-03 22:01+00', '00000000-0000-0000-0000-0000000009a1');

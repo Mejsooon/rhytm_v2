@@ -39,13 +39,13 @@ export function ProfileCard({
       ...(p.cm !== undefined && { height_cm: p.cm }),
     }),
   );
-  // Teksty pól, których jeszcze nie można zapisać
-  const [zle, setZle] = React.useState<Partial<Record<"name" | "kg" | "cm", string>>>({});
+  // Tekst pola w trakcie pisania: zapisana wartość („Jan ” → „Jan”, „72,” → „72”) nie podmienia go pod palcami
+  const [szkic, setSzkic] = React.useState<Partial<Record<"name" | "kg" | "cm", string>>>({});
   const id = React.useId();
 
   const pole = ({ klucz, kolumna, etykieta, jednostka }: (typeof POLA)[number] & { jednostka?: string }) => {
-    const tekst = zle[klucz] ?? value[klucz];
-    const blad = zle[klucz] === undefined ? undefined : profileSchema.shape[kolumna].safeParse(tekst).error?.issues[0]?.message;
+    const tekst = szkic[klucz] ?? value[klucz];
+    const blad = szkic[klucz] === undefined ? undefined : profileSchema.shape[kolumna].safeParse(tekst).error?.issues[0]?.message;
     return (
       <label className={FLD}>
         <span className={LBL}>{etykieta}</span>
@@ -57,10 +57,11 @@ export function ProfileCard({
             aria-describedby={blad ? `${id}-${klucz}` : undefined}
             onChange={(e) => {
               const v = e.target.value;
-              const dobre = profileSchema.shape[kolumna].safeParse(v).success;
-              setZle((z) => ({ ...z, [klucz]: dobre ? undefined : v }));
-              if (dobre) set({ [klucz]: v });
+              setSzkic((z) => ({ ...z, [klucz]: v }));
+              if (profileSchema.shape[kolumna].safeParse(v).success) set({ [klucz]: v });
             }}
+            // Błędny tekst zostaje z komunikatem
+            onBlur={() => !blad && setSzkic((z) => ({ ...z, [klucz]: undefined }))}
             className={cn(POLE, "w-full", klucz === "name" ? "font-sans" : "pr-9 text-[13px]")}
           />
           {jednostka && (

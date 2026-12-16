@@ -506,7 +506,7 @@ test.describe("plan Free", () => {
     await wKoszu(page, "s4").getByRole("button", { name: /^Przywróć/ }).click();
     const okno = page.getByRole("dialog", { name: "Masz już 3 z 3 baz danych" });
     await expect(okno).toBeVisible();
-    await okno.getByRole("link", { name: "Przejdź na Pro" }).click();
+    await okno.getByRole("link", { name: /^Porównaj plany/ }).click();
     await expect(page).toHaveURL(/\/ustawienia\/plan$/);
     // W treści ekranu planu (pasek boczny nie ma już karty planu)
     await expect(page.locator("main").getByText("3 / 3", { exact: true })).toBeVisible();

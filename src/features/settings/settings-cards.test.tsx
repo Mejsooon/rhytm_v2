@@ -45,6 +45,18 @@ describe("karty z autozapisem", () => {
     expect(akcje.ustawienia.saveProfile).toHaveBeenCalledExactlyOnceWith({ weight_kg: "80,5" });
   });
 
+  it("Profil: zapisana, oczyszczona wartość nie zmienia tekstu w trakcie pisania, dopiero po wyjściu z pola", async () => {
+    const karta = (name: string) => <ProfileCard saved={{ name, tz: "Europe/Warsaw", kg: "72", cm: "" }} userId="u1" avatarUrl={null} timezones={[]} />;
+    const { rerender } = render(karta("Ala"));
+    const nazwa = screen.getByLabelText("Wyświetlana nazwa");
+    fireEvent.change(nazwa, { target: { value: "Jan " } });
+    await zapis();
+    rerender(karta("Jan"));
+    expect(nazwa).toHaveValue("Jan ");
+    fireEvent.blur(nazwa);
+    expect(nazwa).toHaveValue("Jan");
+  });
+
   const CELE = { sleep: 480, bed: "23:00", trOn: true, tr: 3, week: "mon" as const, learn: 5 };
   const JEDZENIE = { kcal: 2400, goal: "keep" as const, ownMacro: false, protein: 130, fat: 70 };
 

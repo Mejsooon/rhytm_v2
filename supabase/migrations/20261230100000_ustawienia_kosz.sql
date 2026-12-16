@@ -200,6 +200,10 @@ begin
         from public.block_occurrences(u.user_id, v_day - 1, v_day) as o
         left join public.block_statuses as s on s.block_id = o.block_id and s.occurrence_date = o.occurrence_date
         where o.end_ts <= u.local_ts and o.end_ts > u.local_ts - interval '5 minutes' and s.status is null
+          -- To samo okno po północy ma już nowy for_date
+          and not exists (
+            select 1 from public.notifications as n
+            where n.user_id = u.user_id and n.kind = 'ask' and n.ref = o.block_id || ':' || o.occurrence_date and n.for_date = v_day - 1)
         on conflict (kind, ref, for_date) do nothing;
       end if;
 
@@ -267,7 +271,7 @@ begin
             '/projekty/' || p.id, p_now
           from public.projects as p
           cross join lateral (select greatest(p.start_on, p.resumed_on) as od) as a
-          cross join lateral (select greatest(1, least(14, coalesce(greatest(0, v_day - a.od), 14))) as dni) as s
+          cross join lateral (select greatest(1, least(14, case when a.od is null then 14 else greatest(0, v_day - a.od) end)) as dni) as s
           cross join lateral (
             select count(*) filter (where t.status <> 'done') as otwarte,
               count(*) filter (where t.done_on >= greatest(a.od, v_day - s.dni)) as zamkniete
@@ -323,27 +327,32 @@ begin
       -- Wylot (3 h przed) i odprawa (24 h przed). Godzina wylotu jest lokalna: tam w strefie profilu, z powrotem w strefie celu.
       if u.flight_on or u.checkin_on then
         insert into public.notifications (user_id, kind, ref, for_date, title, body, url, created_at)
-        select u.user_id, k.rodzaj, b.id || ':' || n.nr, v_day,
+        select u.user_id, k.rodzaj, b.id || ':' || n_lot.nr, v_day,
           case when k.rodzaj = 'flight' then 'Wylot za 3 godziny: ' else 'Odprawa online: ' end || t.title,
-          case when k.rodzaj = 'flight' then 'Start ' else 'Wylot jutro o ' end || to_char(n.lokalnie, 'HH24:MI') || ' · ' || b.title,
+          case when k.rodzaj = 'flight' then 'Start ' else 'Wylot jutro o ' end || to_char(n_lot.lokalnie, 'HH24:MI') || ' · ' || b.title,
           '/podroze/' || t.id, p_now
         from public.trip_bookings as b
         join public.trips as t on t.id = b.trip_id and t.deleted_at is null
         cross join lateral (
           values (1, b.date + make_interval(mins => b.start_min), u.timezone),
                  (2, b.date2 + make_interval(mins => b.start2), coalesce(t.tz, u.timezone))
-        ) as n (nr, lokalnie, strefa)
+        ) as n_lot (nr, lokalnie, strefa)
         cross join lateral (values ('flight', 3, u.flight_on), ('checkin', 24, u.checkin_on)) as k (rodzaj, godzin, wlaczone)
         cross join lateral (
-          select n.lokalnie at time zone case
-            when n.strefa in (select tzn.name from pg_catalog.pg_timezone_names as tzn) then n.strefa else u.timezone end as chwila
+          select n_lot.lokalnie at time zone case
+            when n_lot.strefa in (select tzn.name from pg_catalog.pg_timezone_names as tzn) then n_lot.strefa else u.timezone end as chwila
         ) as w
         where b.user_id = u.user_id and b.kind = 'flight' and b.deleted_at is null and k.wlaczone
           -- Bez liczenia stref dla lotów spoza najbliższych dni
           and (b.date between v_day - 2 and v_day + 2 or b.date2 between v_day - 2 and v_day + 2)
-          and n.lokalnie is not null
+          and n_lot.lokalnie is not null
           and p_now >= w.chwila - make_interval(hours => k.godzin)
           and p_now < w.chwila - make_interval(hours => k.godzin) + interval '15 minutes'
+          -- To samo okno po północy ma już nowy for_date; lot przełożony na kolejny dzień przypomina się od nowa
+          and not exists (
+            select 1 from public.notifications as n
+            where n.user_id = u.user_id and n.kind = k.rodzaj and n.ref = b.id || ':' || n_lot.nr and n.for_date = v_day - 1
+              and n.created_at > p_now - interval '15 minutes')
         on conflict (kind, ref, for_date) do nothing;
       end if;
 
@@ -1147,11 +1156,14 @@ begin
   insert into public.trash_items (id, kind, title, inside, payload)
   select h.id, 'habit', h.name,
     (select count(*) from public.habit_checks as c where c.habit_id = h.id)
+      + (select count(*) from public.habit_progress as g where g.habit_id = h.id
+         and not exists (select 1 from public.habit_checks as c where c.habit_id = g.habit_id and c.date = g.date))
       + (select count(*) from public.habit_notes as n where n.habit_id = h.id),
     jsonb_build_object(
       'habit', to_jsonb(h),
       'schedules', (select coalesce(jsonb_agg(to_jsonb(s)), '[]'::jsonb) from public.habit_schedules as s where s.habit_id = h.id),
       'checks', (select coalesce(jsonb_agg(to_jsonb(c)), '[]'::jsonb) from public.habit_checks as c where c.habit_id = h.id),
+      'progress', (select coalesce(jsonb_agg(to_jsonb(g)), '[]'::jsonb) from public.habit_progress as g where g.habit_id = h.id),
       'notes', (select coalesce(jsonb_agg(to_jsonb(n)), '[]'::jsonb) from public.habit_notes as n where n.habit_id = h.id),
       'blocks', (select coalesce(jsonb_agg(to_jsonb(hb)), '[]'::jsonb) from public.habit_blocks as hb where hb.habit_id = h.id)
     )
@@ -1205,6 +1217,8 @@ begin
     select s.* from jsonb_populate_recordset(null::public.habit_schedules, v.payload -> 'schedules') as s;
     insert into public.habit_checks
     select c.* from jsonb_populate_recordset(null::public.habit_checks, v.payload -> 'checks') as c;
+    insert into public.habit_progress
+    select g.* from jsonb_populate_recordset(null::public.habit_progress, v.payload -> 'progress') as g;
     insert into public.habit_notes
     select n.* from jsonb_populate_recordset(null::public.habit_notes, v.payload -> 'notes') as n;
     -- Bez bloków usuniętych w międzyczasie
