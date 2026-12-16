@@ -1,10 +1,10 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-16 (Logowanie i Onboarding w PR 105, czeka na migrację i „scal do main”).
+Ostatnia aktualizacja: 2026-12-16 (Logowanie i Onboarding scalone, PR 105; redesign webu ma wszystkie sekcje).
 
 ## Następny krok (start w nowym czacie)
 
-**Teraz: Logowanie i Onboarding w PR 105** (gałąź `feat/logowanie-onboarding-data-design`, spec `specs/2026-12-16-logowanie-onboarding-design.md`, „Do decyzji” 1–12 w `dziennik/2026-12-16.md`). Razem z modułami na koncie: plan Free ma 3 z 5. Kolejność: Mejson puszcza migrację `20261231100000_moduly_konta` (`pnpm exec supabase db push --remote`), mówi „scal do main”, a potem wkleja `supabase/templates/confirmation.html` do szablonu „Confirm signup” w panelu Supabase. To ostatnia sekcja redesignu webu; następne: jedno sprzątanie `odlozone.md`, potem Electron.
+**Teraz: Logowanie i Onboarding są scalone (PR 105); czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-16-logowanie-onboarding-design.md`, „Do decyzji” 1–12 w `dziennik/2026-12-16.md`). Razem z modułami na koncie: plan Free ma 3 z 5. Migracja `20261231100000_moduly_konta` jest na produkcji (ostatnia na liście). Mejson ma jeszcze wkleić `supabase/templates/confirmation.html` do szablonu „Confirm signup” w panelu Supabase; do tego czasu mail ma sam link, bez kodu. To ostatnia sekcja redesignu webu; następne: jedno sprzątanie `odlozone.md`, potem Electron.
 
 **Wcześniej: Ustawienia i Kosz są scalone (PR 104); czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-16-ustawienia-kosz-design.md`, „Do decyzji” 1–14 w `dziennik/2026-12-16.md`). Migracja `20261230100000_ustawienia_kosz` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia: nawyki i bloki w Koszu nie byłyby widoczne.
 
