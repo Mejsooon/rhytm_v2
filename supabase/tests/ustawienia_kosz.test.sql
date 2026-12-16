@@ -114,8 +114,8 @@ values ('91000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000
   '2026-12-01 18:00', 60, 'Europe/Warsaw', '{"freq":"daily"}');
 insert into public.tasks (block_id, user_id, occurrence_date, title, position, due_date)
 values ('91000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000009a1', '2026-12-02', 'Zadanie', 0, '2026-12-02');
-insert into public.block_statuses (block_id, user_id, occurrence_date, status)
-values ('91000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000009a1', '2026-12-02', 'done');
+insert into public.block_statuses (block_id, user_id, occurrence_date, status, decided_at)
+values ('91000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000009a1', '2026-12-02', 'done', now());
 insert into public.habits (id, user_id, name, icon, color)
 values ('92000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000009a1', 'Woda', 'water', 'lupek');
 insert into public.habit_schedules (habit_id, user_id, valid_from, schedule_type)
