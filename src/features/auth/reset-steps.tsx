@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 
 import { useAuthScene } from "@/components/auth/auth-frame";
 import { Alert, BACK, BackLabel, Field, Head, ResetProgress, Submit } from "@/components/auth/parts";
+import { FreshOnReturn } from "@/components/auth/fresh-on-return";
 import { resetScene } from "@/components/auth/scenes";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 
@@ -21,6 +22,10 @@ const DoLogowania = () => (
 
 // Kroki 1–2 resetu hasła (CMForgotBoard). Krok 3 to osobna strona /nowe-haslo.
 export function ResetSteps() {
+  return <FreshOnReturn>{() => <Kroki />}</FreshOnReturn>;
+}
+
+function Kroki() {
   const [state, formAction, pending] = useActionState(requestPasswordReset, POCZATKOWY);
   const [email, setEmail] = useState("");
   const wyslano = state.status === "success";

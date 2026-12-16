@@ -114,8 +114,8 @@ export const onboardingStepSchemas = {
     clock: z.enum(["24", "12"]),
   }),
   2: z.object({
-    // Wieczorem kreator układa jutro
-    tomorrow: z.boolean(),
+    // Dziś albo (wieczorem) jutro; zakres sprawdza akcja w strefie profilu
+    date: z.iso.date(),
     blocks: z
       .array(
         z

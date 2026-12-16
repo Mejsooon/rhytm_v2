@@ -14,5 +14,7 @@ export function firstStepsDone(marks: unknown, fromData: Record<FirstStepKey, bo
     if (pomin.includes(k)) continue;
     wynik[k] = typeof reczne[k] === "boolean" ? reczne[k] : fromData[k];
   }
+  // „Sen” doszedł później: konto, które miało wszystkie poprzednie kroki, nie dostaje listy z powrotem
+  if (pomin.length === 0 && wynik.blok && wynik.nawyk && wynik.trening && wynik.push) wynik.sen = true;
   return wynik;
 }

@@ -23,7 +23,7 @@ select lives_ok(
 select is((select p.modules from public.profiles as p where p.user_id = '00000000-0000-0000-0000-00000000aaa1'),
   array['pieniadze', 'nauka', 'projekty'], 'bez powtórzeń, w stałej kolejności');
 select throws_ok(
-  $$update public.profiles set modules = modules || 'podroze' where user_id = '00000000-0000-0000-0000-00000000aaa1'$$,
+  $$update public.profiles set modules = array_append(modules, 'podroze') where user_id = '00000000-0000-0000-0000-00000000aaa1'$$,
   'P0001', 'limit_free:modules', 'Free: 4. moduł odrzucony');
 select lives_ok(
   $$update public.profiles set modules = array['nauka', 'projekty', 'podroze'] where user_id = '00000000-0000-0000-0000-00000000aaa1'$$,
@@ -44,7 +44,7 @@ select lives_ok(
   $$update public.profiles set modules = array_remove(modules, 'podroze') where user_id = '00000000-0000-0000-0000-00000000aac1'$$,
   'stare konto Free usuwa moduł, choć zostają 4');
 select throws_ok(
-  $$update public.profiles set modules = modules || 'podroze' where user_id = '00000000-0000-0000-0000-00000000aac1'$$,
+  $$update public.profiles set modules = array_append(modules, 'podroze') where user_id = '00000000-0000-0000-0000-00000000aac1'$$,
   'P0001', 'limit_free:modules', 'i nie doda go z powrotem, dopóki ma ich 3 albo więcej');
 
 -- Powiadomienia -----------------------------------------------------------------------------------------------------------

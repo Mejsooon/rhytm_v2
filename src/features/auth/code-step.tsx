@@ -101,7 +101,8 @@ export function CodeStep({ email, onBack }: { email: string; onBack: () => void 
           odNowa(WAZNOSC_S);
           setKod("");
           setBlad(null);
-          pole.current?.focus();
+          // Po wygaśnięciu pole jest jeszcze wyłączone; fokus po przerysowaniu
+          setTimeout(() => pole.current?.focus());
         }}
       />
       <button type="button" onClick={onBack} className={BACK}>

@@ -9,6 +9,11 @@ describe("firstStepsDone", () => {
     expect(firstStepsDone(null, zDanych)).toEqual(zDanych);
   });
 
+  it("konto z czterema dawnymi krokami nie dostaje listy z powrotem przez „sen”", () => {
+    expect(firstStepsDone({ push: true, trening: true, nawyk: true }, zDanych).sen).toBe(true);
+    expect(firstStepsDone({ pomin: ["blok"], push: true, trening: true, nawyk: true }, zDanych).sen).toBe(false);
+  });
+
   it("kroki zrobione w onboardingu znikają z listy", () => {
     expect(firstStepsDone({ pomin: ["blok", "nawyk", "trening"] }, zDanych)).toEqual({ sen: false, push: false });
   });

@@ -46,14 +46,14 @@ describe("saveOnboardingStep", () => {
     expect(await saveOnboardingStep(4 as 1, {})).toEqual({ ok: false, message: BLAD });
     expect((await saveOnboardingStep(1, { ...krok1, goals: [] })).ok).toBe(false);
     expect((await saveOnboardingStep(1, { ...krok1, goals: ["admin"] })).ok).toBe(false);
-    expect((await saveOnboardingStep(2, { tomorrow: false, blocks: [{ ...blok, end: 1080 }] })).ok).toBe(false);
-    expect((await saveOnboardingStep(2, { tomorrow: false, blocks: [{ ...blok, start: 1085 }] })).ok).toBe(false);
+    expect((await saveOnboardingStep(2, { date: "2026-11-28", blocks: [{ ...blok, end: 1080 }] })).ok).toBe(false);
+    expect((await saveOnboardingStep(2, { date: "2026-11-28", blocks: [{ ...blok, start: 1085 }] })).ok).toBe(false);
     expect(from).not.toHaveBeenCalled();
   });
 
   it("po zakończeniu onboardingu nic nie zapisuje i nie rusza bloków", async () => {
     tables.profiles = profil({ onboarded_at: "2026-11-27T10:00:00Z" });
-    await expect(saveOnboardingStep(2, { tomorrow: false, blocks: [] })).rejects.toThrow("REDIRECT:/dzis");
+    await expect(saveOnboardingStep(2, { date: "2026-11-28", blocks: [] })).rejects.toThrow("REDIRECT:/dzis");
     expect(tables.blocks.delete).not.toHaveBeenCalled();
   });
 
@@ -83,11 +83,16 @@ describe("saveOnboardingStep", () => {
   });
 
   it("krok 2: wieczorem zapisuje jutro i zastępuje wcześniejsze bloki kroku", async () => {
-    expect(await saveOnboardingStep(2, { tomorrow: true, blocks: [blok] })).toEqual({ ok: true });
+    expect(await saveOnboardingStep(2, { date: "2026-11-29", blocks: [blok] })).toEqual({ ok: true });
     expect(tables.blocks.insert).toHaveBeenCalledWith([
       expect.objectContaining({ title: "Siłownia", category_id: "k-Sport", start_local: "2026-11-29T18:00:00", duration_min: 60, recurrence: null }),
     ]);
     expect(tables.blocks.in).toHaveBeenCalledWith("id", ["stary"]);
+  });
+
+  it("krok 2: dzień spoza wczoraj–jutro nie przechodzi i niczego nie usuwa", async () => {
+    expect(await saveOnboardingStep(2, { date: "2026-11-30", blocks: [blok] })).toEqual({ ok: false, message: BLAD });
+    expect(tables.blocks.delete).not.toHaveBeenCalled();
   });
 
   it("krok 2: nieudany zapis nie usuwa wcześniejszych bloków", async () => {
@@ -95,7 +100,7 @@ describe("saveOnboardingStep", () => {
     from.mockImplementation((n: string) =>
       n === "blocks" ? { select: () => tables.blocks.select(), insert: () => pisz.insert(), delete: tables.blocks.delete } : tables[n],
     );
-    expect(await saveOnboardingStep(2, { tomorrow: false, blocks: [blok] })).toEqual({ ok: false, message: BLAD });
+    expect(await saveOnboardingStep(2, { date: "2026-11-28", blocks: [blok] })).toEqual({ ok: false, message: BLAD });
     expect(tables.blocks.delete).not.toHaveBeenCalled();
   });
 

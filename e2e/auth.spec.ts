@@ -82,6 +82,10 @@ test.describe("konto", () => {
     await page.getByRole("button", { name: "Wyloguj się" }).click();
     await expect(page).toHaveURL(/\/logowanie$/);
 
+    // Bez przeładowania strony: formularz jest pusty i od razu działa
+    await expect(page.locator('input[name="password"]')).toHaveValue("");
+    await expect(page.getByRole("button", { name: "Zaloguj się", exact: true })).toBeEnabled();
+
     // Po wylogowaniu /dzis odsyła z powrotem do logowania
     await page.goto("/dzis");
     await expect(page).toHaveURL(/\/logowanie$/);

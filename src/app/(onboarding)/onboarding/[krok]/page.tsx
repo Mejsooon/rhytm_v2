@@ -4,9 +4,8 @@ import { connection } from "next/server";
 
 import { todayIso } from "@/components/controls/calendar-math";
 import { minutesNow } from "@/features/calendar/load-calendar";
-import { addDays } from "@/features/calendar/view-range";
 import { loadDraft } from "@/features/onboarding/load-draft";
-import { EVENING, resumeStep, type Step } from "@/features/onboarding/model";
+import { resumeStep, type Step } from "@/features/onboarding/model";
 import { OnboardingWizard } from "@/features/onboarding/wizard";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -33,19 +32,17 @@ async function Krok({ params }: { params: Promise<{ krok: string }> }) {
   if (profil.onboarded_at) redirect("/dzis");
 
   // Nie wolno przeskoczyć kroków, których użytkownik jeszcze nie zapisał
-  const postep = resumeStep(profil.onboarding_step);
+  const postep = resumeStep(profil.onboarding_step, profil.goals);
   if (step > postep) redirect(`/onboarding/${postep}`);
 
   const strefa = safeTimezone(profil.timezone);
   const dzis = todayIso(strefa);
-  const nowMin = minutesNow(strefa);
-  const dzien = nowMin >= EVENING ? addDays(dzis, 1) : dzis;
+  // Dzień kroku 2 wynika z zapisanych bloków, a nie z godziny odświeżenia: plan ułożony o 19:30 nie znika po 20:00
   const { data: bloki } = await supabase
     .from("blocks")
     .select("id, title, start_local, duration_min, categories(name)")
     .eq("user_id", user.id)
-    .gte("start_local", `${dzien}T00:00:00`)
-    .lte("start_local", `${dzien}T23:59:59`)
+    .gte("start_local", `${dzis}T00:00:00`)
     .order("start_local");
 
   return (
@@ -53,7 +50,8 @@ async function Krok({ params }: { params: Promise<{ krok: string }> }) {
       step={step}
       reached={postep}
       today={dzis}
-      nowMin={nowMin}
+      nowMin={minutesNow(strefa)}
+      savedDay={bloki?.[0]?.start_local.slice(0, 10) ?? null}
       free={profil.plan !== "pro"}
       initialDraft={loadDraft(profil, bloki ?? [])}
     />

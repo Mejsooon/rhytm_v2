@@ -123,7 +123,7 @@ describe("onboardingStepSchemas", () => {
   });
   it("krok 2: bloki na osi co kwadrans, najwyżej 12", () => {
     const blok = { title: "A", category: "Dom", start: 600, end: 660 };
-    const ok = (blocks: object[]) => onboardingStepSchemas[2].safeParse({ tomorrow: false, blocks }).success;
+    const ok = (blocks: object[]) => onboardingStepSchemas[2].safeParse({ date: "2026-12-16", blocks }).success;
     expect(ok([blok])).toBe(true);
     expect(ok([])).toBe(true);
     for (const zly of [{ end: 600 }, { start: 605 }, { start: 360 }, { end: 1395 }, { category: "Studia" }]) expect(ok([{ ...blok, ...zly }])).toBe(false);

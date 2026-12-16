@@ -5,8 +5,10 @@ export const STEP_NAMES = ["Cele", "Twój dzień", "Nawyk"] as const;
 
 export type Step = 1 | 2 | 3;
 
-// Zapisany onboarding_step → krok kreatora. Konto w połowie starego, dłuższego kreatora zaczyna najdalej od kroku 3.
-export const resumeStep = (zapisany: number) => Math.min(Math.max(zapisany, 1), 3) as Step;
+// Zapisany onboarding_step → krok kreatora. Bez celów (nowe konto albo połowa starego kreatora) zawsze od kroku 1,
+// bo to on włącza moduły.
+export const resumeStep = (zapisany: number, goals: string[] | null) =>
+  (goals ?? []).some((g) => (GOAL_KEYS as string[]).includes(g)) ? (Math.min(Math.max(zapisany, 1), 3) as Step) : 1;
 
 // ---- krok 1 ----
 

@@ -659,5 +659,7 @@ Reszta:
 - „Wczytaj z kalendarza” (Google, Outlook, iCloud) jest nieaktywne z „wkrótce”: osobny pakiet, wymaga weryfikacji aplikacji przez Google.
 - Wyniki szukania z modułu spoza konta odpadają po wczytaniu, więc przy wielu trafieniach w usuniętym module reszty może być mniej niż zwykle.
 - Ustawienia → Powiadomienia pokazują też rodzaje z modułów, których nie ma na koncie (nie przychodzą).
+- „Plan na dziś” o 7:30 liczy też posiłki z Odżywiania, gdy tego modułu nie ma na koncie (`add_module_notifications`, `x.posilki`).
+- Podpowiedzi na ekranie 404 pokazują wszystkie moduły; moduł spoza konta otwiera ekran z „Dodaj moduł”.
 - Nawyk wybrany wieczorem, przy układaniu jutra, jest do odhaczenia już dziś.
 - Po przekroczeniu godziny ekran „Kod wygasł” liczy czas od wysłania w tej karcie; Supabase nie odróżnia złego kodu od wygasłego.

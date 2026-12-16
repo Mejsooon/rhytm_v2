@@ -6,6 +6,7 @@ import * as React from "react";
 
 import { RhytmLogo } from "@/components/brand/rhytm-logo";
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { addDays } from "@/features/calendar/view-range";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth/actions";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -19,6 +20,9 @@ import { StepHabit } from "./steps/step-habit";
 
 const KROKI = [1, 2, 3] as const;
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+
+// Przekierowanie z akcji (koniec onboardingu, wygasła sesja) odrzuca jej obietnicę, a stronę zmienia sam Next: to nie błąd zapisu
+const przekierowanie = (e: unknown) => String((e as { digest?: unknown } | null)?.digest ?? "").startsWith("NEXT_REDIRECT");
 
 // Krok z adresu /onboarding/N (null poza kreatorem)
 function krokZAdresu(sciezka: string | null): Step | null {
@@ -43,6 +47,7 @@ export function OnboardingWizard({
   initialDraft,
   today: dzisSerwera,
   nowMin: terazSerwera,
+  savedDay = null,
   free,
 }: {
   step: Step;
@@ -52,6 +57,8 @@ export function OnboardingWizard({
   // Zegar serwera w strefie profilu (ten sam HTML przy hydratacji); potem liczy przeglądarka
   today: IsoDate;
   nowMin: number;
+  // Dzień bloków zapisanych w kroku 2; null = jeszcze ich nie ma
+  savedDay?: IsoDate | null;
   // Plan Free: najwyżej 3 moduły z celów
   free: boolean;
 }) {
@@ -70,19 +77,23 @@ export function OnboardingWizard({
   const [error, setError] = React.useState<{ step: Step; message: string } | null>(null);
   const [konczy, setKonczy] = React.useState(false);
 
-  // Zegar: start z serwera, po hydratacji czas przeglądarki. „Jutro” rozstrzyga się raz, przy wejściu, żeby o 20:00
-  // ułożony już dzień nie zamienił się w jutrzejszy.
-  const [zegar, setZegar] = React.useState({ today: dzisSerwera, nowMin: terazSerwera, late: terazSerwera >= EVENING });
+  // Zegar: start z serwera, po hydratacji czas przeglądarki. Układany dzień (`day`) rozstrzyga się raz, przy wejściu albo
+  // z zapisanych bloków, żeby ani 20:00, ani północ nie przesunęły gotowego planu.
+  const dzienNa = (today: IsoDate, nowMin: number) => savedDay ?? (nowMin >= EVENING ? addDays(today, 1) : today);
+  const [zegar, setZegar] = React.useState({ today: dzisSerwera, nowMin: terazSerwera, day: dzienNa(dzisSerwera, terazSerwera) });
+  const late = zegar.day > zegar.today;
   React.useEffect(() => {
     const tik = (pierwszy: boolean) => {
       const d = new Date();
       const nowMin = d.getHours() * 60 + d.getMinutes();
       const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` as IsoDate;
-      setZegar((z) => ({ today, nowMin, late: pierwszy ? nowMin >= EVENING : z.late }));
+      setZegar((z) => ({ today, nowMin, day: pierwszy ? dzienNa(today, nowMin) : z.day }));
     };
     tik(true);
     const t = window.setInterval(() => tik(false), 30_000);
     return () => window.clearInterval(t);
+    // savedDay to stan z wejścia; późniejszy (po zapisie kroku 2) jest tym samym dniem
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function zmien(d: OnboardingDraft) {
@@ -106,6 +117,7 @@ export function OnboardingWizard({
   // a użytkownik wraca do kroku, którego nie zapisano.
   const kolejka = React.useRef<Promise<boolean>>(Promise.resolve(true));
   const nieudany = React.useRef<Step | null>(null);
+  const przeniesiony = React.useRef(false);
   function zapiszWTle(z: Step, payload: unknown) {
     // Ponowne „Dalej” z kroku, którego zapis się nie udał (albo wcześniejszego), zaczyna łańcuch od nowa
     if (nieudany.current !== null && z <= nieudany.current) {
@@ -114,7 +126,13 @@ export function OnboardingWizard({
     }
     kolejka.current = kolejka.current.then(async (dotad) => {
       if (!dotad) return false;
-      const wynik = await saveOnboardingStep(z, payload).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+      const wynik = await saveOnboardingStep(z, payload).catch((e) =>
+        przekierowanie(e) ? null : { ok: false as const, message: BLAD_ZAPISU },
+      );
+      if (wynik === null) {
+        przeniesiony.current = true;
+        return false;
+      }
       if (wynik.ok) return true;
       nieudany.current = z;
       setError({ step: z, message: wynik.message });
@@ -137,9 +155,16 @@ export function OnboardingWizard({
         // Udany zapis przekierowuje: przycisk zostaje nieaktywny do zmiany strony
         if (wynik.ok) return;
         setError({ step: 3, message: wynik.message });
-      } catch {
+      } catch (e) {
+        if (przekierowanie(e)) return;
         setError({ step: 3, message: BLAD_ZAPISU });
       }
+    } else if (przeniesiony.current) {
+      return;
+    } else if (nieudany.current !== null) {
+      // Wcześniejszy krok się nie zapisał, a użytkownik przeszedł dalej paskiem postępu
+      setError({ step: nieudany.current, message: BLAD_ZAPISU });
+      idz(nieudany.current);
     }
     wToku.current = false;
     setKonczy(false);
@@ -171,11 +196,17 @@ export function OnboardingWizard({
       void zakoncz(nawyk && pora ? { name: nawyk, time: pora.time, frequency: draft.frequency } : null);
       return;
     }
+    // Wcześniejszy krok czeka na poprawkę: zapis tego i tak by nie ruszył
+    if (nieudany.current !== null && step > nieudany.current) {
+      setError({ step: nieudany.current, message: BLAD_ZAPISU });
+      idz(nieudany.current);
+      return;
+    }
     zapiszWTle(
       step,
       step === 1
         ? { display_name: draft.name, goals: draft.goals, sports: draft.sports, ...ustawieniaPrzegladarki() }
-        : { tomorrow: zegar.late, blocks: draft.blocks.map(({ title, category, start, end }) => ({ title, category, start, end })) },
+        : { date: zegar.day, blocks: draft.blocks.map(({ title, category, start, end }) => ({ title, category, start, end })) },
     );
     idz((step + 1) as Step);
   }
@@ -230,7 +261,7 @@ export function OnboardingWizard({
 
         <ol aria-label="Postęp" className="m-0 grid flex-none list-none grid-cols-3 gap-1.5 p-0">
           {KROKI.map((k) => {
-            const nazwa = k === 2 && zegar.late ? "Twoje jutro" : STEP_NAMES[k - 1];
+            const nazwa = k === 2 && late ? "Twoje jutro" : STEP_NAMES[k - 1];
             const stan = k === step ? "bg-[#18181b]" : k < step ? "bg-[#3f7350]" : "bg-[#e7e7e4]";
             return (
               <li key={k} aria-current={k === step ? "step" : undefined} className="min-w-0">
@@ -252,7 +283,7 @@ export function OnboardingWizard({
         <div ref={tresc} tabIndex={-1} className="-mx-2 flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto px-2 py-1 outline-none [scrollbar-width:thin]">
           <div key={step} className="animate-[rh-rise_.45s_cubic-bezier(.16,1,.3,1)_both] motion-reduce:animate-none">
             {step === 1 && <StepGoals draft={draft} onChange={zmien} tried={proba === 1} free={free} />}
-            {step === 2 && <StepDay draft={draft} onChange={zmien} nowMin={zegar.nowMin} late={zegar.late} />}
+            {step === 2 && <StepDay draft={draft} onChange={zmien} nowMin={zegar.nowMin} late={late} />}
             {step === 3 && <StepHabit draft={draft} onChange={zmien} />}
           </div>
         </div>
@@ -296,7 +327,7 @@ export function OnboardingWizard({
         </div>
       </main>
 
-      <LivePreview draft={draft} step={step} today={zegar.today} nowMin={zegar.nowMin} late={zegar.late} />
+      <LivePreview draft={draft} step={step} today={zegar.today} nowMin={zegar.nowMin} late={late} />
     </div>
   );
 }

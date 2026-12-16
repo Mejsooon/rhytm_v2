@@ -12,7 +12,7 @@ import { ACTIVITY_COLORS, activityKinds } from "@/features/sport/activities";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Json } from "@/types/database";
-import { CATEGORY_COLORS, categoriesForGoals, hhmm, modulesForGoals, type GoalKey, type Sport, type Step } from "./model";
+import { CATEGORY_COLORS, categoriesForGoals, hhmm, modulesForGoals, type CategoryName, type GoalKey, type Sport, type Step } from "./model";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
@@ -28,10 +28,10 @@ const IKONY = { Czytanie: "book", Woda: "water", "Bez telefonu": "phone", Rozci�
 
 // Dopisuje brakujące kategorie (po nazwie) i zwraca id po nazwie; null = błąd.
 // Bloki z kroku 2 potrzebują kategorii przed zakończeniem kreatora.
-async function zalozKategorie(supabase: Supabase, userId: string, goals: GoalKey[]) {
+async function zalozKategorie(supabase: Supabase, userId: string, goals: GoalKey[], uzyte: CategoryName[] = []) {
   const { data: sa, error } = await supabase.from("categories").select("id, name, position").eq("user_id", userId);
   if (error) return null;
-  const brakuje = categoriesForGoals(goals).filter((n) => !sa.some((s) => s.name === n));
+  const brakuje = [...new Set([...categoriesForGoals(goals), ...uzyte])].filter((n) => !sa.some((s) => s.name === n));
   const od = Math.max(-1, ...sa.map((s) => s.position)) + 1;
   if (brakuje.length === 0) return new Map(sa.map((k) => [k.name, k.id]));
   const nowe = await supabase
@@ -122,14 +122,21 @@ export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<
     if (error) return limitResult(error) ? { ok: false, message: "W planie Free wybierasz 3 moduły. Odznacz jeden z celów." } : blad;
   } else if (step === 2) {
     const d = parsed.data as z.infer<(typeof onboardingStepSchemas)[2]>;
-    const kategorie = await zalozKategorie(supabase, user.id, cele);
-    if (!kategorie) return blad;
     const strefa = safeTimezone(profil.timezone);
     const dzis = todayIso(strefa);
-    const dzien = d.tomorrow ? addDays(dzis, 1) : dzis;
+    // Wczoraj też: „Dalej” kliknięte tuż po północy zapisuje dzień, który był na ekranie
+    const wczoraj = addDays(dzis, -1);
+    if (d.date < wczoraj || d.date > addDays(dzis, 1)) return blad;
+    // Także kategorie bloków, których cel odznaczono po ułożeniu dnia
+    const kategorie = await zalozKategorie(supabase, user.id, cele, d.blocks.map((b) => b.category));
+    if (!kategorie) return blad;
     // Ponowny zapis kroku zastępuje jego bloki: najpierw nowe, potem usunięcie starych, żeby błąd w połowie niczego nie zgubił.
-    // Przed końcem onboardingu konto nie ma innych bloków.
-    const { data: stare, error: bladOdczytu } = await supabase.from("blocks").select("id").eq("user_id", user.id);
+    // Przed końcem onboardingu konto nie ma innych bloków; starsze niż wczoraj (powrót po kilku dniach) zostają.
+    const { data: stare, error: bladOdczytu } = await supabase
+      .from("blocks")
+      .select("id")
+      .eq("user_id", user.id)
+      .gte("start_local", `${wczoraj}T00:00:00`);
     if (bladOdczytu) return blad;
     if (d.blocks.length > 0) {
       const { error } = await supabase.from("blocks").insert(
@@ -137,7 +144,7 @@ export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<
           user_id: user.id,
           title: b.title,
           category_id: kategorie.get(b.category) ?? null,
-          start_local: `${dzien}T${hhmm(b.start)}:00`,
+          start_local: `${d.date}T${hhmm(b.start)}:00`,
           duration_min: b.end - b.start,
           timezone: strefa,
           recurrence: null,

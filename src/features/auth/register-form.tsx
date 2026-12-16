@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useId, useState, type FormEvent } from "react";
+import { useActionState, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 
 import { useAuthScene } from "@/components/auth/auth-frame";
 import { GoogleButton } from "@/components/auth/google-button";
@@ -19,6 +19,33 @@ const POCZATKOWY: AuthFormState = { status: "idle" };
 
 // Rejestracja w dwóch krokach: dane konta, potem kod z e-maila (CMRegisterBoard, CMRegisterCodeBoard)
 export function RegisterForm() {
+  const [wizyta, setWizyta] = useState(0);
+  return <Formularz key={wizyta} onLeaveCode={() => setWizyta((n) => n + 1)} />;
+}
+
+// Wyjście z ekranu z kodem czyści rejestrację (Next trzyma ukrytą trasę ze stanem). Sam formularz zostaje wypełniony,
+// żeby przeczytanie regulaminu niczego nie kasowało.
+function Kod({ email, onBack, onLeave }: { email: string; onBack: () => void; onLeave: () => void }) {
+  const wraca = useRef(false);
+  const wyjdz = useRef(onLeave);
+  useLayoutEffect(
+    () => () => {
+      if (!wraca.current) wyjdz.current();
+    },
+    [],
+  );
+  return (
+    <CodeStep
+      email={email}
+      onBack={() => {
+        wraca.current = true;
+        onBack();
+      }}
+    />
+  );
+}
+
+function Formularz({ onLeaveCode }: { onLeaveCode: () => void }) {
   const regulaminId = useId();
   const [state, formAction, pending] = useActionState(signUp, POCZATKOWY);
   const [email, setEmail] = useState("");
@@ -36,7 +63,7 @@ export function RegisterForm() {
   const hasloOk = reguly.minLength && reguly.lettersAndDigits && bezNazwy;
 
   if (state.status === "success" && powrot !== state) {
-    return <CodeStep email={state.email ?? adres} onBack={() => setPowrot(state)} />;
+    return <Kod email={state.email ?? adres} onBack={() => setPowrot(state)} onLeave={onLeaveCode} />;
   }
 
   function sprawdz(e: FormEvent<HTMLFormElement>) {

@@ -14,10 +14,12 @@ async function zalozKonto(page: Page, projekt: string) {
   const userId = await createConfirmedUser(email, haslo, false);
   const { error } = await adminClient().from("profiles").update({ plan: "free", modules: [] }).eq("user_id", userId);
   if (error) throw new Error(error.message);
-  // Przeglądarka widzi 10:00, żeby krok 2 układał dziś niezależnie od pory uruchomienia
-  await page.clock.setFixedTime(new Date(`${dzisWarszawa()}T09:00:00Z`));
   await logInViaForm(page, email, haslo);
   await expect(page).toHaveURL(/\/onboarding\/1$/);
+  // Przeglądarka widzi 10:00, żeby krok 2 układał dziś niezależnie od pory uruchomienia.
+  // Dopiero po logowaniu, bo Turnstile z zatrzymanym zegarem nie daje tokenu
+  await page.clock.setFixedTime(new Date(`${dzisWarszawa()}T09:00:00Z`));
+  await page.reload();
   return userId;
 }
 
@@ -31,7 +33,8 @@ test.describe("onboarding", () => {
 
     // Krok 1: bez celu „Dalej” mówi, czego brakuje; czwarty moduł w planie Free się nie zaznacza
     await widoczny(page.getByLabel("Mów mi")).fill("Mejson");
-    await guzik(page, /^Dalej/).click();
+    // Playwright nie kliknie przycisku z aria-disabled, więc Enter w polu
+    await widoczny(page.getByLabel("Mów mi")).press("Enter");
     await expect(page.getByText("Wybierz co najmniej jedną rzecz.")).toBeVisible();
     for (const cel of ["Regularnie trenować", "Uczyć się i więcej czytać", "Kończyć swoje projekty", "Pilnować wydatków"])
       await page.getByRole("checkbox", { name: cel }).click();

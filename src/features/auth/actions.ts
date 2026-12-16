@@ -41,6 +41,13 @@ function tokenZFormularza(formData: FormData): string | undefined {
   return typeof token === "string" ? token : undefined;
 }
 
+// „Nie wylogowuj mnie” odznaczone zostawia znacznik krótkiej sesji (session-cookie.ts)
+async function zapamietajSesje(formData: FormData) {
+  const ciasteczka = await cookies();
+  if (formData.get("remember") === "on") ciasteczka.delete(SHORT_SESSION_COOKIE);
+  else ciasteczka.set(SHORT_SESSION_COOKIE, "1", { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+}
+
 export async function signIn(
   _prev: AuthFormState,
   formData: FormData,
@@ -61,8 +68,7 @@ export async function signIn(
 
   // 3. „Nie wylogowuj mnie”: znacznik musi być przed logowaniem, bo przy nim zapisują się ciasteczka sesji
   const produkcja = process.env.NODE_ENV === "production";
-  if (formData.get("remember") === "on") ciasteczka.delete(SHORT_SESSION_COOKIE);
-  else ciasteczka.set(SHORT_SESSION_COOKIE, "1", { path: "/", sameSite: "lax", secure: produkcja });
+  await zapamietajSesje(formData);
 
   // 4. Logowanie hasłem
   const supabase = await createClient();
@@ -139,10 +145,10 @@ async function originZNaglowkow(): Promise<string> {
 }
 
 // Logowanie przez Google: przekierowanie do dostawcy, powrót na /auth/callback
-export async function signInWithGoogle(): Promise<never> {
+export async function signInWithGoogle(formData: FormData): Promise<never> {
   const origin = await originZNaglowkow();
 
-  (await cookies()).delete(SHORT_SESSION_COOKIE);
+  await zapamietajSesje(formData);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",

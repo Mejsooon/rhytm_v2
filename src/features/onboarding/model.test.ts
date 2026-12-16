@@ -26,8 +26,10 @@ describe("cele", () => {
     expect(categoriesForGoals([])).toEqual(["Praca", "Dom", "Zdrowie"]);
   });
 
-  it("stary, dłuższy kreator wznawia najdalej od kroku 3", () => {
-    expect([0, 1, 2, 5, 7].map(resumeStep)).toEqual([1, 1, 2, 3, 3]);
+  it("stary, dłuższy kreator wznawia najdalej od kroku 3, a bez nowych celów od początku", () => {
+    expect([0, 1, 2, 5, 7].map((n) => resumeStep(n, ["sleep"]))).toEqual([1, 1, 2, 3, 3]);
+    expect(resumeStep(5, ["student"])).toBe(1);
+    expect(resumeStep(3, null)).toBe(1);
   });
 
   it("podpowiedzi idą z celów, a to, co leży na osi, znika z listy", () => {

@@ -303,8 +303,7 @@ export async function loadToday(
       done: firstStepsDone(p?.first_steps, {
         blok: bloki,
         nawyk: maNawyki,
-        // Krok doszedł później: konto, które zrobiło wszystkie poprzednie, nie dostaje listy z powrotem
-        sen: noce || (bloki && maNawyki && treningi && push),
+        sen: noce,
         trening: treningi,
         push,
       }),

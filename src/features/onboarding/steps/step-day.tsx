@@ -72,6 +72,12 @@ export function StepDay({
   const min = firstFree(late ? null : nowMin);
   const lista = suggestions(draft.goals, draft.sports, blocks);
 
+  // Po usunięciu fokus wraca na oś, a nie na początek strony
+  function usun(b: DraftBlock) {
+    zapisz(blocks.filter((x) => x.id !== b.id));
+    os.current?.focus();
+  }
+
   const zapisz = (nowe: DraftBlock[]) => onChange({ ...draft, blocks: [...nowe].sort((a, b) => a.start - b.start) });
 
   function wstaw(s: Suggestion, at: number) {
@@ -131,6 +137,8 @@ export function StepDay({
       },
       (anulowano) => {
         setCiagniety(null);
+        // Klik po puszczeniu przychodzi od razu; potem przycisk znów działa z klawiatury
+        setTimeout(() => (przeciagnieto.current = false));
         if (!anulowano && at !== null) wstaw(s, at);
       },
     );
@@ -176,7 +184,7 @@ export function StepDay({
     if (e.target !== e.currentTarget) return;
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
-      zapisz(blocks.filter((x) => x.id !== b.id));
+      usun(b);
       return;
     }
     const o = e.key === "ArrowDown" ? QUARTER : e.key === "ArrowUp" ? -QUARTER : 0;
@@ -274,10 +282,11 @@ export function StepDay({
 
         <div
           ref={os}
+          tabIndex={-1}
           role="group"
           aria-label="Oś dnia"
           className={cn(
-            "relative h-[514px] touch-none overflow-hidden rounded-[10px] border border-black/[.07] bg-white shadow-xs",
+            "relative h-[514px] touch-none overflow-hidden outline-none rounded-[10px] border border-black/[.07] bg-white shadow-xs",
             ciagniety && !ciagniety.id && ciagniety.at !== null && "border-[#3f7350] shadow-[0_0_0_3px_rgba(63,115,80,.14)]",
           )}
         >
@@ -326,7 +335,7 @@ export function StepDay({
                 type="button"
                 aria-label={`Usuń: ${b.title}`}
                 onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => zapisz(blocks.filter((x) => x.id !== b.id))}
+                onClick={() => usun(b)}
                 className="ml-auto grid h-[var(--lh)] w-6 flex-none cursor-pointer place-items-center border-0 bg-transparent p-0 text-[#52525b] opacity-0 outline-none group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#3f7350]"
               >
                 <X size={13} aria-hidden="true" />

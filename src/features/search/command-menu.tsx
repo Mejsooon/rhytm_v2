@@ -42,6 +42,8 @@ const ZAKRESY: [string, string][] = [
   ["mod", "Moduły"],
   ["page", "Strony"],
 ];
+// Zakres modułu, którego nie ma na koncie, znika z okna
+const MODUL_ZAKRESU: Record<string, AccountModule> = { learn: "nauka", proj: "projekty", travel: "podroze", food: "odzywianie" };
 // Nazwa grupy, znak i kolory ikony wg CMPanelCmd
 const GRUPY: Record<Zakres, [string, string, string]> = {
   act: ["Szybkie akcje", "+", "bg-[#f6e7a6] text-[#3d3206]"],
@@ -256,7 +258,7 @@ function Wyniki({ modules, zakresStartowy, zamknij }: { modules: AccountModule[]
         <Kbd className={KBD}>esc</Kbd>
       </div>
       <div role="group" aria-label="Zakres" className="flex flex-none flex-wrap gap-1.5 px-3 pt-2.5 pb-1">
-        {ZAKRESY.map(([klucz, nazwa]) => {
+        {ZAKRESY.filter(([klucz]) => !MODUL_ZAKRESU[klucz] || modules.includes(MODUL_ZAKRESU[klucz])).map(([klucz, nazwa]) => {
           // Licznik jak w makiecie: pozycje samego zakresu („Wszystko” razem z akcjami)
           const licznik = klucz === "all" ? wszystkie.length : wszystkie.filter((p) => p.zakres === klucz).length;
           const wlaczony = klucz === zakres;

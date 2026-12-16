@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useState, type FormEvent } from "react";
 
 import { useAuthScene } from "@/components/auth/auth-frame";
+import { FreshOnReturn } from "@/components/auth/fresh-on-return";
 import { GoogleButton } from "@/components/auth/google-button";
 import { Alert, BTN_WHITE, clock, Field, Head, LINK, Separator, Submit, useCountdown } from "@/components/auth/parts";
 import { PasswordInput } from "@/components/auth/password-input";
@@ -23,8 +24,13 @@ const BLOKADA_S = 300;
 // Tyle trwa skok ludzika przed przejściem do aplikacji
 const SKOK_MS = 600;
 
-// `lockedFor`: ile sekund zostało z blokady ustawionej przed wejściem na stronę
+// `lockedFor`: ile sekund zostało z blokady ustawionej przed wejściem na stronę (przy powrocie ta liczba jest już stara;
+// trwającą blokadę i tak odda serwer przy następnej próbie)
 export function LoginForm({ oauthError = false, lockedFor = 0 }: { oauthError?: boolean; lockedFor?: number }) {
+  return <FreshOnReturn>{(wizyta) => <Formularz oauthError={oauthError && wizyta === 0} lockedFor={wizyta === 0 ? lockedFor : 0} />}</FreshOnReturn>;
+}
+
+function Formularz({ oauthError, lockedFor }: { oauthError: boolean; lockedFor: number }) {
   const router = useRouter();
   const zapamietajId = useId();
   const [blokada, zablokuj] = useCountdown(lockedFor);
@@ -108,7 +114,7 @@ export function LoginForm({ oauthError = false, lockedFor = 0 }: { oauthError?: 
 
       {!zablokowane && (
         <>
-          <GoogleButton />
+          <GoogleButton remember={zapamietaj} />
           <Separator>albo e-mailem</Separator>
         </>
       )}

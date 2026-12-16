@@ -64,7 +64,7 @@ test("krok 2: klik wstawia blok, klawiatura przesuwa i usuwa, „Dalej” wymaga
   await user.click(dalej());
   await waitFor(() =>
     expect(save).toHaveBeenCalledWith(2, {
-      tomorrow: false,
+      date: "2026-12-16",
       blocks: [
         { title: "Obiad", category: "Dom", start: 735, end: 795 },
         { title: "Spacer", category: "Zdrowie", start: 1020, end: 1050 },
@@ -78,7 +78,7 @@ test("wieczorem krok 2 układa jutro", async () => {
   pokaz(2, { goals: ["train"] });
   expect(await screen.findByRole("heading", { name: "Ułóż swoje jutro" })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Pomiń na razie" }));
-  await waitFor(() => expect(save).toHaveBeenCalledWith(2, { tomorrow: true, blocks: [] }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith(2, { date: "2026-12-17", blocks: [] }));
 });
 
 test("krok 3: zdanie z wyborów i zapis godziny końca bloku", async () => {
@@ -98,4 +98,21 @@ test("nieudany zapis w tle wraca do kroku, którego nie zapisano", async () => {
   await act(async () => fireEvent.click(dalej()));
   expect(await screen.findByRole("alert")).toHaveTextContent("Nie zapisano");
   expect(screen.getByRole("heading", { name: "Co chcesz ogarnąć?" })).toBeInTheDocument();
+});
+
+test("dzień ułożony przed 20:00 zostaje dzisiejszy po odświeżeniu wieczorem", async () => {
+  vi.setSystemTime(new Date(2026, 11, 16, 21, 0));
+  const blocks = [1, 2].map((i) => ({ id: String(i), title: `B${i}`, category: "Dom" as const, start: 1200 + i * 60, end: 1230 + i * 60 }));
+  render(<OnboardingWizard step={2} reached={2} today="2026-12-16" nowMin={1260} savedDay="2026-12-16" free initialDraft={{ ...PUSTY, goals: ["sleep"], blocks }} />);
+  expect(screen.getByRole("heading", { name: "Ułóż swój dzień" })).toBeInTheDocument();
+  await user.click(dalej());
+  await waitFor(() => expect(save).toHaveBeenCalledWith(2, expect.objectContaining({ date: "2026-12-16" })));
+});
+
+test("przekierowanie z akcji to nie błąd zapisu", async () => {
+  save.mockRejectedValue(Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/dzis;307;" }));
+  pokaz(3, { habit: "Woda 2 l", when: "rano" });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Zacznij dzień/ })));
+  expect(save).toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
