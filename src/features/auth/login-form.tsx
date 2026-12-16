@@ -3,7 +3,7 @@
 import { Lock } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useId, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useId, useState, type FormEvent } from "react";
 
 import { useAuthScene } from "@/components/auth/auth-frame";
 import { FreshOnReturn } from "@/components/auth/fresh-on-return";
@@ -61,6 +61,7 @@ function Formularz({ oauthError, lockedFor }: { oauthError: boolean; lockedFor: 
   }, [sukces, state, router]);
 
   function sprawdz(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     const adres = email.trim();
     const nowe = {
       email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adres) ? undefined : adres ? "To nie wygląda na adres e-mail." : "Wpisz adres e-mail.",
@@ -68,9 +69,15 @@ function Formularz({ oauthError, lockedFor }: { oauthError: boolean; lockedFor: 
     };
     setBledy(nowe);
     const pole = nowe.email ? "email" : nowe.haslo ? "password" : null;
-    if (!pole && !zablokowane && !sukces) return;
-    e.preventDefault();
-    if (pole) e.currentTarget.querySelector<HTMLInputElement>(`input[name="${pole}"]`)?.focus();
+    if (pole) {
+      e.currentTarget.querySelector<HTMLInputElement>(`input[name="${pole}"]`)?.focus();
+      return;
+    }
+    if (pending || zablokowane || sukces) return;
+    // Bez `action` na formularzu: po niej React resetuje pola, a Radix odznacza wtedy checkboxy.
+    // method="post": klik przed hydratacją nie wstawi hasła do adresu
+    const dane = new FormData(e.currentTarget);
+    startTransition(() => formAction(dane));
   }
 
   const zostalo = wynik?.left;
@@ -119,7 +126,7 @@ function Formularz({ oauthError, lockedFor }: { oauthError: boolean; lockedFor: 
         </>
       )}
 
-      <form action={formAction} noValidate onSubmit={sprawdz} className="flex flex-col gap-4">
+      <form method="post" noValidate onSubmit={sprawdz} className="flex flex-col gap-4">
         <Field
           label="E-mail"
           name="email"

@@ -113,3 +113,29 @@ describe("kod z e-maila", () => {
     expect(screen.getByLabelText("Kod z e-maila")).toBeEnabled();
   });
 });
+
+describe("błąd z serwera nie rusza pól wyboru", () => {
+  it("rejestracja: regulamin zostaje zaznaczony i widać prawdziwy powód", async () => {
+    signUp.mockResolvedValue({ status: "error", message: "Nie udało się założyć konta. Spróbuj ponownie." });
+    render(<RegisterForm />);
+    pisz("E-mail", "ala@example.com");
+    pisz("Hasło", "rytm2026dobre");
+    fireEvent.click(screen.getByRole("checkbox"));
+    await act(async () => klik("Utwórz konto"));
+    expect(await screen.findByText("Nie udało się założyć konta. Spróbuj ponownie.")).toBeInTheDocument();
+    expect((signUp.mock.calls[0][1] as FormData).get("tos")).toBe("on");
+    expect(screen.getByRole("checkbox")).toBeChecked();
+    expect(screen.queryByText(/Zaakceptuj regulamin/)).toBeNull();
+  });
+
+  it("logowanie: odznaczone „Nie wylogowuj mnie” zostaje odznaczone po złym haśle", async () => {
+    signIn.mockResolvedValue({ status: "error", message: "Nieprawidłowy e-mail albo hasło", fieldErrors: { haslo: "x" } });
+    render(<LoginForm />);
+    pisz("E-mail", "a@b.pl");
+    pisz("Hasło", "zle-haslo");
+    fireEvent.click(screen.getByRole("checkbox"));
+    await act(async () => klik("Zaloguj się"));
+    expect(await screen.findByText("Nieprawidłowy e-mail albo hasło")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+  });
+});
