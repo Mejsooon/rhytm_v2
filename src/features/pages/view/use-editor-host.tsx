@@ -5,12 +5,13 @@ import { useEffect, useMemo, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { fetchLinkTitles, signImages } from "../actions";
+import { fetchLinkTitles } from "../actions";
 import type { EditorHost } from "../editor/doc-editor";
 import { IconPicker } from "../icon-picker";
 import { usePageContext, type Place } from "../page-context";
 import { PageIcon } from "../page-icon";
 import { uploadRowImage } from "../row-images";
+import { signFiles } from "../sign-files";
 import { DatabaseView } from "./database-view";
 
 // Podpisane adresy zdjęć są ważne godzinę; trzymamy je krócej, żeby nie wygasły w trakcie oglądania
@@ -19,9 +20,11 @@ const adresy = new Map<string, { do: number; url: Promise<string | null> }>();
 export function imageUrl(path: string): Promise<string | null> {
   const znany = adresy.get(path);
   if (znany && znany.do > Date.now()) return znany.url;
-  const url = signImages([path])
-    .catch(() => null)
-    .then((w) => (w?.ok && w.urls[path]) || null)
+  const url = signFiles("page-images", [path])
+    .then(
+      (w) => w[path] ?? null,
+      () => null,
+    )
     .then((u) => {
       // Nieudane podpisanie: następne pytanie próbuje jeszcze raz
       if (!u) adresy.delete(path);

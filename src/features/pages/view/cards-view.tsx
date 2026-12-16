@@ -6,10 +6,10 @@ import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { signImages } from "../actions";
 import type { DatabaseStore } from "../database-store";
 import { docImage, docText, hasContent, type DocBlock } from "../doc-model";
 import { linkField, rowProps, rowTitle, type PageRow, type PageTree, type RowProp } from "../page-model";
+import { signFiles } from "../sign-files";
 import { Favicon, RowIcon, RowProps } from "./parts";
 
 // Tyle wierszy pokazuje się od razu i po każdym „Pokaż więcej”; także na Liście i Tablicy
@@ -24,8 +24,8 @@ const swiezy = (path: string) => {
 };
 async function podpisz(paths: string[]): Promise<void> {
   for (let i = 0; i < paths.length; i += 200) {
-    const w = await signImages(paths.slice(i, i + 200)).catch(() => null);
-    if (w?.ok) for (const [path, url] of Object.entries(w.urls)) adresy.set(path, { do: Date.now() + WAZNY_MS, url });
+    const w = await signFiles("page-images", paths.slice(i, i + 200)).catch(() => ({}));
+    for (const [path, url] of Object.entries(w)) adresy.set(path, { do: Date.now() + WAZNY_MS, url });
   }
 }
 

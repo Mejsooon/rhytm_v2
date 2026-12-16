@@ -125,8 +125,8 @@ export async function kliknijSlot(page: Page, dzien: string, minuta: number) {
 }
 
 // Odpowiedź akcji serwera, która coś zapisuje: POST z nagłówkiem next-action i argumentami. Akcje bez argumentów
-// (treść „[]”) to odczyty, np. getVault wołane przy każdym wczytaniu strony. Next wysyła akcje po kolei, więc zapis
-// czeka na odczyt: złapanie odczytu kończyło czekanie, zanim zapis doszedł do serwera, i odświeżenie go ucinało
+// (treść „[]”) to odczyty. Next wysyła akcje po kolei, więc zapis czeka na odczyt: złapanie odczytu kończyło
+// czekanie, zanim zapis doszedł do serwera, i odświeżenie go ucinało
 export const akcjaZapisu = (o: Response) =>
   o.request().method() === "POST" &&
   o.request().headers()["next-action"] !== undefined &&

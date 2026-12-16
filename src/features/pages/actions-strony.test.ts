@@ -14,7 +14,7 @@ vi.mock("@/features/money/renewals-sync", () => ({ syncRenewals: vi.fn() }));
 vi.mock("./link-titles", () => ({ linkTitles }));
 
 import {
-  addColumn, addOption, copyRows, deleteColumn, fetchLinkTitles, importRows, insertRow, loadTrash, purgePageRows, restoreColumn, restorePageRows, saveColumn, saveRowBody, setRowValues, signImages,
+  addColumn, addOption, copyRows, deleteColumn, fetchLinkTitles, importRows, insertRow, loadTrash, purgePageRows, restoreColumn, restorePageRows, saveColumn, saveRowBody, setRowValues,
 } from "./actions";
 import { draftOf, emptyDraft } from "./page-model";
 
@@ -46,7 +46,7 @@ beforeEach(() => {
 
 it("bez sesji każda akcja odsyła do logowania", async () => {
   getUser.mockResolvedValue({ data: { user: null } });
-  for (const akcja of [() => fetchLinkTitles(["x.pl"]), () => signImages([]), () => setRowValues(BLOK, {})]) {
+  for (const akcja of [() => fetchLinkTitles(["x.pl"]), () => setRowValues(BLOK, {})]) {
     await expect(akcja()).rejects.toThrow("REDIRECT:/logowanie");
   }
   expect(linkTitles).not.toHaveBeenCalled();
@@ -139,15 +139,6 @@ describe("treść i zdjęcia", () => {
       expect((await saveRowBody(WIERSZ, zla, 0, [], [])).ok).toBe(false);
     }
     expect(rpc).not.toHaveBeenCalled();
-  });
-  it("podpisuje tylko poprawne ścieżki, na godzinę", async () => {
-    const path = `${id(1)}/${id(2)}.png`;
-    const createSignedUrls = vi.fn().mockResolvedValue({ data: [{ path, signedUrl: "https://s/x" }, { path: "inna", signedUrl: "", error: "brak" }], error: null });
-    storageFrom.mockReturnValue({ createSignedUrls });
-    expect(await signImages([path])).toEqual({ ok: true, urls: { [path]: "https://s/x" } });
-    expect(storageFrom).toHaveBeenCalledWith("page-images");
-    expect(createSignedUrls).toHaveBeenCalledWith([path], 3600);
-    expect((await signImages(["u1/../x.svg"])).ok).toBe(false);
   });
 });
 

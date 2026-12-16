@@ -1,12 +1,13 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-16 (Strony: duży podgląd i pobieranie zdjęć scalone, PR 102).
+Ostatnia aktualizacja: 2026-12-16 (poprawka gubionych zapisów scalona, PR 103; następne: Ustawienia i Kosz).
 
 ## Następny krok (start w nowym czacie)
 
 **Teraz: Strony na wzór Notion (kanwa z 16.12) są scalone (PR 100); czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-16-strony-dokument-design.md`, plan `plans/2026-12-16-strony-dokument.md`, „Do decyzji” 1–12 w `dziennik/2026-12-16.md`). Strona jest dokumentem z blokami, a tabela blokiem „baza danych” z własnymi widokami. Migracja `20261229100000_strony_dokument` jest na produkcji. Po wdrożeniu nie cofać aplikacji: stara wersja nie odczyta dokumentów.
 
 **Wcześniej: Strony są scalone (PR 95) i na produkcji; czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-15-strony-design.md`, dziennik i „Do decyzji” w `dziennik/2026-12-15.md`).
+- **Gubione zapisy** (odczyty poza kolejką akcji, szkic wpisu treningu): scalone 16.12 (PR 103), bez migracji, czeka na sprawdzenie przez Mejsona. Opis w `dziennik/2026-12-16.md`. **Następna sekcja: Ustawienia i Kosz**, potem Logowanie i Onboarding, na koniec webu jedno sprzątanie `odlozone.md`.
 - **Duży podgląd i pobieranie zdjęć w Stronach** (wzór: Notion, bez makiety): scalone 16.12 (PR 102), bez migracji, czeka na sprawdzenie przez Mejsona. Opis w `dziennik/2026-12-16.md`.
 - **Ukrywanie tytułu bazy i szersze tło zaznaczonego bloku** (kanwa z 16.12): scalone 16.12 (PR 101), bez migracji, czeka na sprawdzenie przez Mejsona. Opis w `dziennik/2026-12-16.md`.
 - **Czytelność na gotowych ekranach** (kanwa z 15.12): scalona 15.12 (PR 96), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–5 w `dziennik/2026-12-15.md`.

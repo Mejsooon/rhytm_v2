@@ -25,8 +25,8 @@ const { getVault, createVault, rewrapVaultAction, resetVault, countSecrets, save
   }));
 
 // Akcje serwerowe są mockowane, kryptografia (PBKDF2, AES-GCM) jest prawdziwa
+vi.mock("@/features/vault/get-vault", () => ({ getVault }));
 vi.mock("@/features/vault/actions", () => ({
-  getVault,
   createVault,
   rewrapVault: rewrapVaultAction,
   resetVault,

@@ -86,6 +86,16 @@ test.describe("strony", () => {
     await expect(page.getByRole("button", { name: "Edytuj kolumnę: Odcinek", exact: true })).toBeVisible();
   });
 
+  test("zapis nie czeka na odczyt sejfu po wejściu na stronę", async ({ page }, info) => {
+    await zalozKontoStron(page, info.project.name);
+    // Sejf nie odpowiada wcale, a zapisy i tak mają dojść
+    await page.route("**/api/sejf", () => {});
+    await page.reload();
+    const id = await nowaStrona(page, "Bez czekania");
+    const { data } = await adminClient().from("pages").select("title").eq("id", id).single();
+    expect(data?.title).toBe("Bez czekania");
+  });
+
   test("podstrona: „Zacznij od”, droga powrotna, nazwa w bloku; Kosz zabiera ją razem ze stroną i razem oddaje", async ({ page }, info) => {
     await zalozKontoStron(page, info.project.name);
     const id = await nowaStrona(page, "Dom");

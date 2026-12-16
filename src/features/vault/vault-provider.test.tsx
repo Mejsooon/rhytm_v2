@@ -9,7 +9,8 @@ const { getVault, createVault, rewrapVaultAction, resetVault } = vi.hoisted(() =
   resetVault: vi.fn(),
 }));
 
-vi.mock("./actions", () => ({ getVault, createVault, rewrapVault: rewrapVaultAction, resetVault }));
+vi.mock("./get-vault", () => ({ getVault }));
+vi.mock("./actions", () => ({ createVault, rewrapVault: rewrapVaultAction, resetVault }));
 
 // unwrapDataKey owinięty w vi.fn, żeby w wybranych testach ręcznie odroczyć odwijanie klucza
 vi.mock("./crypto", async (importOriginal) => {
@@ -880,4 +881,17 @@ describe("wczytanie, szkic i zmiana konta", () => {
     expect(widok.result.current.status).toBe("zablokowany");
     await expect(widok.result.current.encrypt("x")).rejects.toThrow();
   });
+});
+
+it("wylogowanie w innej karcie zabiera klucz", async () => {
+  // jsdom nie umie odświeżyć karty i tylko to zgłasza
+  const zgloszenia = vi.spyOn(console, "error").mockImplementation(() => {});
+  const widok = await zamontuj();
+  await act(async () => void (await widok.result.current.unlock(HASLO)));
+  expect(widok.result.current.status).toBe("odblokowany");
+  getVault.mockResolvedValue({ ok: false, signedOut: true });
+  await act(async () => widok.result.current.retry());
+  expect(widok.result.current.status).toBe("zablokowany");
+  await expect(widok.result.current.encrypt("x")).rejects.toThrow();
+  zgloszenia.mockRestore();
 });

@@ -15,7 +15,7 @@ export function rowImageError(file: File): string | null {
   return null;
 }
 
-// Wysyła zdjęcie; `path` wpisz w blok { t: "img", path }. Adres do pokazania daje akcja signImages.
+// Wysyła zdjęcie; `path` wpisz w blok { t: "img", path }. Adres do pokazania daje signFiles.
 export async function uploadRowImage(file: File): Promise<{ ok: true; path: string } | { ok: false; message: string }> {
   const message = rowImageError(file);
   if (message) return { ok: false, message };

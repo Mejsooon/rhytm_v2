@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { BLAD_ZAPISU } from "@/features/pages/messages";
 import type { VaultMaterial } from "./crypto";
 import { updatedAtSchema, vaultMaterialSchema } from "./schemas";
-import { DOMYSLNE_USTAWIENIA, vaultSettingsSchema, type VaultSettings } from "./settings";
+import { vaultSettingsSchema, type VaultSettings } from "./settings";
 
 type Blad = { ok: false; message: string };
 
@@ -17,57 +17,6 @@ const INNA_KARTA = "Sejf zmienił się w innej karcie. Odblokuj go ponownie.";
 
 // Serwer przechowuje wyłącznie materiał owinięty w przeglądarce; hasła głównego ani klucza danych nie widzi,
 // a komunikaty błędów nigdy nie zawierają przesłanego materiału.
-
-// Aktywny sejf użytkownika; null, gdy brak wiersza albo status 'reset'
-export async function getVault(): Promise<
-  | {
-      ok: true;
-      userId: string;
-      settings: VaultSettings;
-      vault:
-        | (VaultMaterial & { generation: number; created_at: string; updated_at: string })
-        | null;
-    }
-  | Blad
-> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const { data, error } = await supabase
-    .from("vaults")
-    .select("status, generation, kdf, wrapped_key, wrap_iv, created_at, updated_at")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  // Ustawienia z profilu; błąd odczytu = domyślne (sejf ma działać także wtedy)
-  const { data: profil } = await supabase
-    .from("profiles")
-    .select("vault_lock_min, vault_clear_clipboard, vault_ask_on_reveal")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  const settings: VaultSettings = {
-    lockMin: (profil?.vault_lock_min as VaultSettings["lockMin"]) ?? DOMYSLNE_USTAWIENIA.lockMin,
-    clearClipboard: profil?.vault_clear_clipboard ?? DOMYSLNE_USTAWIENIA.clearClipboard,
-    askOnReveal: profil?.vault_ask_on_reveal ?? DOMYSLNE_USTAWIENIA.askOnReveal,
-  };
-  if (!data || data.status !== "active") return { ok: true, userId: user.id, settings, vault: null };
-  return {
-    ok: true,
-    userId: user.id,
-    settings,
-    vault: {
-      kdf: data.kdf as unknown as VaultMaterial["kdf"],
-      wrapped_key: data.wrapped_key,
-      wrap_iv: data.wrap_iv,
-      generation: data.generation,
-      created_at: data.created_at,
-      updated_at: data.updated_at,
-    },
-  };
-}
 
 // Pierwszy sejf (INSERT) albo odtworzenie po resecie (UPDATE reset → active; generation podbił już reset_vault)
 export async function createVault(

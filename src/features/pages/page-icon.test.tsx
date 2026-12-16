@@ -1,8 +1,8 @@
 import { render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { signIcons } = vi.hoisted(() => ({ signIcons: vi.fn() }));
-vi.mock("./icon-actions", () => ({ signIcons }));
+const { signFiles } = vi.hoisted(() => ({ signFiles: vi.fn() }));
+vi.mock("./sign-files", () => ({ signFiles }));
 
 import { PageIcon } from "./page-icon";
 import { ICON_KEYWORDS, IKONY_POLECANE } from "./page-icons";
@@ -12,8 +12,8 @@ const plik = (n: number) => `${UZYTKOWNIK}/b1000000-0000-4000-8000-00000000000${
 
 describe("PageIcon", () => {
   beforeEach(() => {
-    signIcons.mockReset();
-    signIcons.mockImplementation(async (paths: string[]) => ({ ok: true, urls: Object.fromEntries(paths.map((p) => [p, `https://x.test/${p}`])) }));
+    signFiles.mockReset();
+    signFiles.mockImplementation(async (_: string, paths: string[]) => Object.fromEntries(paths.map((p) => [p, `https://x.test/${p}`])));
   });
 
   it("brak ikony i nieznany zapis to dokument; `empty` zastępuje go innym elementem albo niczym", () => {
@@ -46,12 +46,12 @@ describe("PageIcon", () => {
       </>,
     );
     await waitFor(() => expect(container.querySelectorAll("img")).toHaveLength(3));
-    expect(signIcons).toHaveBeenCalledExactlyOnceWith([plik(1), plik(2)]);
+    expect(signFiles).toHaveBeenCalledExactlyOnceWith("page-icons", [plik(1), plik(2)]);
     unmount();
     const drugi = render(<PageIcon icon={`own:${plik(1)}`} />);
     expect(drugi.container.querySelector("img")).toHaveAttribute("src", `https://x.test/${plik(1)}`);
     await new Promise((r) => setTimeout(r, 20));
-    expect(signIcons).toHaveBeenCalledTimes(1);
+    expect(signFiles).toHaveBeenCalledTimes(1);
   });
 
   it("każda nazwa z ICON_KEYWORDS ma wpis w IKONY_POLECANE", () => {

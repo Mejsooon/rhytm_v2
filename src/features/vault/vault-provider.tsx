@@ -2,8 +2,9 @@
 
 import * as React from "react";
 
-import { createVault, getVault, resetVault, rewrapVault as rewrapVaultAction, saveVaultSettings } from "./actions";
+import { createVault, resetVault, rewrapVault as rewrapVaultAction, saveVaultSettings } from "./actions";
 import { addFailure, clearAttempts, MAX_TRIES, readAttempts, type Attempts } from "./attempts";
+import { getVault } from "./get-vault";
 import { vaultMaterialSchema } from "./schemas";
 import { DOMYSLNE_USTAWIENIA, type VaultSettings } from "./settings";
 import { masterPasswordStrength, MASTER_MIN_STRENGTH } from "./strength";
@@ -149,6 +150,12 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     const res = await getVault().catch(() => null);
     if (epoka !== epokaRef.current) return false;
     if (!res?.ok) {
+      // Wylogowanie w innej karcie: klucz znika od razu, a odświeżenie prowadzi na logowanie. Przy pierwszym odczycie
+      // karta jest świeżo wczytana, więc odświeżanie mogłoby się zapętlić.
+      if (res?.signedOut && zaladowanoRef.current) {
+        lock();
+        window.location.reload();
+      }
       if (!zaladowanoRef.current) setLoadFailed(true);
       return false;
     }
