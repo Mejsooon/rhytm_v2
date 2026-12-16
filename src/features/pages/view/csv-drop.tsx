@@ -1,7 +1,7 @@
 "use client";
 
-// Wybór albo upuszczenie pliku CSV, wspólne dla okien „Nowa strona” i „Importuj z CSV” (.drop)
-import { useRef, useState } from "react";
+// Wybór albo upuszczenie pliku CSV w oknie „Importuj z CSV” (.drop); sam odczyt pliku ma też ramka „Od czego zacząć?”
+import { useId, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 
 import { decodeStatement } from "@/features/money/statement";
@@ -13,7 +13,7 @@ import type { Csv } from "../page-model";
 export type CsvFile = { name: string; csv: Csv };
 
 // Plik po sprawdzeniu albo komunikat, dlaczego się nie nadaje
-async function readCsv(plik: File): Promise<CsvFile | string> {
+export async function readCsv(plik: File): Promise<CsvFile | string> {
   if (plik.size > CSV_MAX_BYTES) return "Plik jest większy niż 1 MB.";
   const bajty = await plik.arrayBuffer().catch(() => null);
   if (!bajty) return "Nie udało się odczytać pliku.";
@@ -36,27 +36,24 @@ export function CsvDrop({
   icon: Ikona,
   title,
   hint,
-  error = "",
   autoFocus = false,
   onFile,
 }: {
   icon: LucideIcon;
   title: string;
   hint: string;
-  // Błąd okna, np. „Wybierz plik CSV.”; błąd samego pliku pokazuje się przed nim
-  error?: string;
   autoFocus?: boolean;
   // null = wybrany plik się nie nadaje
   onFile: (plik: CsvFile | null) => void;
 }) {
   const pole = useRef<HTMLInputElement>(null);
-  const [bladPliku, setBladPliku] = useState("");
-  const blad = bladPliku || error;
+  const [blad, setBlad] = useState("");
+  const bladId = useId();
 
   async function wczytaj(plik: File | undefined) {
     if (!plik) return;
     const wynik = await readCsv(plik);
-    setBladPliku(typeof wynik === "string" ? wynik : "");
+    setBlad(typeof wynik === "string" ? wynik : "");
     onFile(typeof wynik === "string" ? null : wynik);
   }
 
@@ -83,7 +80,7 @@ export function CsvDrop({
           e.preventDefault();
           void wczytaj(e.dataTransfer.files[0]);
         }}
-        aria-describedby={blad ? "csv-blad" : undefined}
+        aria-describedby={blad ? bladId : undefined}
         className={cn(
           "flex flex-none cursor-pointer flex-col items-center gap-1 rounded-[8px] border border-dashed border-black/10 bg-[#fcfcfb] p-[22px] text-[#18181b] hover:border-[#a1a1aa] focus-visible:shadow-focus focus-visible:outline-none",
           blad && "border-[#d92d20]",
@@ -94,7 +91,7 @@ export function CsvDrop({
         <span className="text-xs leading-4 text-[#52525b]">{hint}</span>
       </button>
       {blad && (
-        <p id="csv-blad" role="alert" className={FERR}>
+        <p id={bladId} role="alert" className={FERR}>
           {blad}
         </p>
       )}

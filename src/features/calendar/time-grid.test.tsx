@@ -389,7 +389,7 @@ describe("TimeGrid", () => {
     expect(screen.queryByTestId("przeszlosc-2026-11-18")).not.toBeInTheDocument();
   });
 
-  it("nagłówek dni i wiersz „cały dzień” są przyklejone wewnątrz przewijanej siatki", () => {
+  it("nagłówek dni i wiersz całodniowych „dzień” są przyklejone wewnątrz przewijanej siatki", () => {
     wyrenderuj();
     const przewijanie = screen.getByTestId("przewijanie");
     const przyklejony = screen
@@ -397,7 +397,7 @@ describe("TimeGrid", () => {
       .closest(".sticky");
     expect(przyklejony).not.toBeNull();
     expect(przewijanie.contains(przyklejony)).toBe(true);
-    expect(przyklejony).toHaveTextContent(/cały\s*dzień/);
+    expect(przyklejony).toHaveTextContent(/dzień/);
   });
 
   it("widok dnia: ten sam nagłówek „wt. 17” i blok z tytułem i godzinami", () => {

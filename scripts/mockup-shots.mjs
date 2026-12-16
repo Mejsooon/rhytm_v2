@@ -39,7 +39,7 @@ try {
   for (const name of names) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     await page.goto(`http://127.0.0.1:${port}/${name}.dc.html`, { waitUntil: 'networkidle' }).catch(() => {})
-    await page.waitForTimeout(300)
+    await page.waitForTimeout(900)
     await page.screenshot({ path: join(OUT, `${name}.png`), fullPage: true })
     await page.close()
     console.log(`✓ ${name}`)

@@ -7,7 +7,7 @@ import {
   TEMPLATES,
 } from "./templates";
 import type { TableSettings } from "./table-model";
-import { parsePageIcon } from "./page-icons";
+import { parseIcon } from "./icons";
 
 function seqId() {
   let n = 0;
@@ -20,7 +20,7 @@ describe("ikony szablonów", () => {
     expect(TEMPLATES.projects.icon).toBe("lucide:rocket");
     expect(TEMPLATES.websites.icon).toBe("lucide:globe");
     for (const klucz of TEMPLATE_KEYS) {
-      expect(parsePageIcon(TEMPLATES[klucz].icon)).not.toBeNull();
+      expect(parseIcon(TEMPLATES[klucz].icon)?.kind).toBe("lucide");
     }
   });
 });

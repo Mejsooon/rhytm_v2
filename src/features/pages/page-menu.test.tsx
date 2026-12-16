@@ -45,8 +45,11 @@ import type { PageSummary } from "./load-pages";
 import { PageMenu } from "./page-menu";
 import { usePagesStore } from "./use-pages-store";
 
+// Cały zestaw (ok. 2000 przycisków) jsdom rysuje kilka sekund
+vi.mock("lucide-react/dynamic", () => ({ iconNames: ["rocket", "accessibility"], DynamicIcon: () => null }));
+
 function strona(id: string, title: string, reszta: Partial<PageSummary> = {}): PageSummary {
-  return { id, title, icon: "▤", favorite: false, templateKey: "books", position: 0, rowCount: 11, ...reszta };
+  return { id, title, icon: "▤", favorite: false, templateKey: "books", position: 0, color: "#18181b", rowCount: 11, children: [], ...reszta };
 }
 
 const POCZATKOWE = [strona("a", "Alfa"), strona("b", "Books"), strona("c", "Gamma")];
@@ -151,30 +154,21 @@ describe("PageMenu", () => {
     expect(screen.getByTestId("kolejnosc")).toHaveTextContent("a,b,c");
   });
 
-  it("„Zmień ikonę” otwiera IconPicker; wybór ustawia ikonę, „Wróć do menu” wraca", async () => {
+  it("„Zmień ikonę”: kolor zmienia obecną ikonę i zostawia okienko, wybór i „Usuń ikonę” je zamykają", async () => {
     const user = await otworz();
     await user.click(screen.getByRole("menuitem", { name: /Zmień ikonę/ }));
-    expect(screen.getByRole("group", { name: "Wybór ikony" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Wróć do menu" }));
-    expect(screen.getByRole("menu", { name: "Strona Books" })).toBeInTheDocument();
-
-    await user.click(screen.getByRole("menuitem", { name: /Zmień ikonę/ }));
-    await user.click(screen.getByRole("button", { name: "book-open" }));
-    expect(setPageIcon).toHaveBeenCalledWith("b", "lucide:book-open");
-    expect(screen.getByTestId("ikona")).toHaveTextContent("lucide:book-open");
-    expect(screen.queryByRole("group", { name: "Wybór ikony" })).toBeNull();
-  });
-
-  it("ikona Lucide i „Usuń” zapisują `lucide:…` i ''", async () => {
-    const user = await otworz();
-    await user.click(screen.getByRole("menuitem", { name: /Zmień ikonę/ }));
-    await user.click(screen.getByRole("button", { name: "rocket" }));
-    expect(setPageIcon).toHaveBeenLastCalledWith("b", "lucide:rocket");
+    await user.click(screen.getByRole("button", { name: "start" }));
+    expect(setPageIcon).toHaveBeenLastCalledWith("b", "lucide:rocket#0");
+    expect(screen.getByTestId("ikona")).toHaveTextContent("lucide:rocket#0");
+    expect(screen.queryByRole("group", { name: "Ikona" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Menu strony Books" }));
     await user.click(screen.getByRole("menuitem", { name: /Zmień ikonę/ }));
-    await user.click(screen.getByRole("button", { name: "Usuń" }));
+    await user.click(screen.getByRole("radio", { name: "Zielony" }));
+    expect(setPageIcon).toHaveBeenLastCalledWith("b", "lucide:rocket#1");
+    await user.click(screen.getByRole("button", { name: "Usuń ikonę" }));
     expect(setPageIcon).toHaveBeenLastCalledWith("b", "");
+    expect(screen.queryByRole("group", { name: "Ikona" })).toBeNull();
   });
 
   it("ulubione: „Dodaj do ulubionych” woła setFavorite(id, true)", async () => {

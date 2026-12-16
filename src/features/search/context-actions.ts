@@ -331,7 +331,7 @@ export async function loadSearchContext(): Promise<ContextResult> {
       const n = (s.page_blocks ?? []).reduce((suma, b) => suma + (b.page_rows ?? []).reduce((m, r) => m + (r.count ?? 0), 0), 0);
       const forma = rowsForm(n);
       strony.push({
-        title: s.title.trim() === "" ? "Bez tytułu" : s.title,
+        title: s.title.trim() === "" ? "Nowa strona" : s.title,
         meta: `${n} ${forma === "one" ? "pozycja" : forma === "few" ? "pozycje" : "pozycji"}`,
         href: `/strony/${s.id}`,
       });

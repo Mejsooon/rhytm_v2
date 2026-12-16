@@ -24,7 +24,7 @@ import {
   zasiejTrening,
 } from "./helpers/sport";
 import {
-  oknoNowejStrony,
+  nowaStrona,
   idSubskrypcji,
   utworzSubscriptions,
   zalozKontoStron,
@@ -695,9 +695,8 @@ test.describe("ekrany z sesją", () => {
     const projekt = info.project.name;
     const userId = await zalozKontoStron(page, projekt);
 
-    await expect(await oknoNowejStrony(page)).toBeVisible();
+    await nowaStrona(page, "Mieszkanie");
     await zrzut(page, "strony-nowa", projekt);
-    await page.keyboard.press("Escape");
 
     await zasiejZSzablonu(page, userId, "plugins", "Pluginy Claude Code", [
       { Nazwa: "Superpowers", Repozytorium: "github.com/obra/superpowers", Status: "Używam", "Do czego": "Workflow", Dodano: "2026-11-02", Ocena: 5 },
@@ -709,7 +708,7 @@ test.describe("ekrany z sesją", () => {
     await expect(page.getByRole("dialog", { name: "Kolumna „Status”" })).toBeVisible();
     await zrzut(page, "strony-kolumna", projekt);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Filtruj" }).click();
+    await page.getByRole("button", { name: "Filtr", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Filtry" })).toBeVisible();
     await zrzut(page, "strony-filtr", projekt);
     await page.keyboard.press("Escape");
@@ -723,11 +722,14 @@ test.describe("ekrany z sesją", () => {
     await expect(page.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeVisible();
     await zrzut(page, "strony-schowany-pasek", projekt);
     await page.keyboard.press("Control+\\");
+    // „Otwórz” pokazuje się po najechaniu na wiersz
+    await page.getByRole("row").filter({ hasText: "Superpowers" }).hover();
     await page.getByRole("button", { name: "Otwórz: Superpowers" }).click();
     await expect(page.getByRole("dialog", { name: "Wiersz: Superpowers" })).toBeVisible();
     await zrzut(page, "strony-wiersz", projekt);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Tablica", exact: true }).click();
+    await page.getByRole("button", { name: "Dodaj widok" }).click();
+    await page.getByRole("menuitem", { name: "Tablica" }).click();
     await expect(page.getByRole("region", { name: "Porzucone" })).toBeVisible();
     await zrzut(page, "strony-tablica", projekt);
 

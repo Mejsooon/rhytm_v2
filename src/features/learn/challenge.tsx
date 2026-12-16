@@ -23,7 +23,8 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
   const miejsca = Math.max(goal, read.length);
   const biezacy = Number(data.today.slice(5, 7)) - 1;
   // Linia tempa liczona po grzbietach (6 px wcięcia półki z każdej strony)
-  const tempo = `6px + (100% - 12px) * ${Math.min(1, expected / miejsca).toFixed(4)}`;
+  const czesc = Math.min(1, expected / miejsca);
+  const tempo = `6px + (100% - 12px) * ${czesc.toFixed(4)}`;
 
   return (
     <section aria-labelledby="bh-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
@@ -148,11 +149,12 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
               className="pointer-events-none absolute -top-[18px] -bottom-1.5 z-2 border-l-[1.5px] border-dashed border-[#d0682a] transition-[left] duration-500"
               style={{ left: `calc(${tempo})` }}
             />
-            {/* Pod koniec roku podpis zostaje w karcie zamiast wystawać za nią */}
+            {/* Napis przesuwa się względem kreski razem z tempem: na początku roku jest po prawej, pod koniec po lewej,
+                więc nie wychodzi poza półkę (najwęższa, na 1 książkę, ma 110 px i też go mieści) */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -top-[26px] z-2 rounded-[4px] bg-white px-1 font-mono text-[11px] leading-5 font-medium tracking-[.06em] whitespace-nowrap text-[#b54708] uppercase transition-[left] duration-500"
-              style={{ left: `min(${tempo} + 7px, 100% - 74px)` }}
+              className="pointer-events-none absolute -top-[26px] z-2 rounded-[4px] bg-white px-1 font-mono text-[11px] leading-5 font-medium tracking-[.06em] whitespace-nowrap text-[#b54708] uppercase transition-[left,translate] duration-500"
+              style={{ left: `calc(${tempo})`, translate: `${(-czesc * 100).toFixed(1)}%` }}
             >
               tempo na dziś
             </span>

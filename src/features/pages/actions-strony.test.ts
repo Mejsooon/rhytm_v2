@@ -1,4 +1,4 @@
-// Akcje Stron użytkownika (use-page-store); pozostałe akcje tego pliku są w actions.test.ts
+// Akcje baz danych w Stronach (database-store); pozostałe akcje tego pliku są w actions.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
@@ -14,7 +14,7 @@ vi.mock("@/features/money/renewals-sync", () => ({ syncRenewals: vi.fn() }));
 vi.mock("./link-titles", () => ({ linkTitles }));
 
 import {
-  addColumn, addOption, copyRows, createPage, deleteColumn, fetchLinkTitles, importRows, insertRow, loadTrash, purgePageRows, restoreColumn, restorePageRows, saveColumn, saveRowBody, setRowValues, signImages, updatePage,
+  addColumn, addOption, copyRows, deleteColumn, fetchLinkTitles, importRows, insertRow, loadTrash, purgePageRows, restoreColumn, restorePageRows, saveColumn, saveRowBody, setRowValues, signImages,
 } from "./actions";
 import { draftOf, emptyDraft } from "./page-model";
 
@@ -46,52 +46,10 @@ beforeEach(() => {
 
 it("bez sesji każda akcja odsyła do logowania", async () => {
   getUser.mockResolvedValue({ data: { user: null } });
-  for (const akcja of [() => fetchLinkTitles(["x.pl"]), () => signImages([]), () => setRowValues(BLOK, {}), () => createPage({ start: "blank", title: "A", color: "#18181b" })]) {
+  for (const akcja of [() => fetchLinkTitles(["x.pl"]), () => signImages([]), () => setRowValues(BLOK, {})]) {
     await expect(akcja()).rejects.toThrow("REDIRECT:/logowanie");
   }
   expect(linkTitles).not.toHaveBeenCalled();
-});
-
-describe("createPage", () => {
-  const bloki = () => rpc.mock.calls[0][1].p_blocks[0];
-  it("z szablonu: nazwa z szablonu, gdy pusta; dawnego „websites” nie przyjmuje", async () => {
-    rpc.mockResolvedValue({ data: "p1", error: null });
-    expect(await createPage({ start: "tpl", template: "films", title: " ", color: "#9a3412" })).toEqual({ ok: true, id: "p1" });
-    expect(rpc).toHaveBeenCalledWith("create_page", expect.objectContaining({ p_title: "Filmy i seriale", p_template_key: "films", p_color: "#9a3412" }));
-    expect((await createPage({ start: "tpl", template: "websites" as never, title: "X", color: "#9a3412" })).ok).toBe(false);
-    expect(rpc).toHaveBeenCalledTimes(1);
-  });
-  it("pusta wymaga nazwy, a limit planu wraca z rodzajem", async () => {
-    expect(await createPage({ start: "blank", title: "  ", color: "#71717a" })).toEqual({ ok: false, message: "Wpisz nazwę strony." });
-    rpc.mockResolvedValue({ data: null, error: { message: "limit_free:pages" } });
-    expect(await createPage({ start: "blank", title: "A", color: "#71717a" })).toMatchObject({ ok: false, limit: "pages" });
-    expect(bloki().fields).toHaveLength(1);
-  });
-  it("z linków: zły link nie blokuje pozostałych", async () => {
-    rpc.mockResolvedValue({ data: "p1", error: null });
-    await createPage({ start: "paste", title: "Linki", color: "#71717a", links: ["x.pl", "to nie link"] });
-    const { fields, rows } = bloki();
-    expect(fields.map((f: { name: string }) => f.name)).toEqual(["Nazwa", "Adres", "Notatka"]);
-    expect(rows).toEqual([{ values: { [fields[0].id]: "Tytuł x.pl", [fields[1].id]: "x.pl" } }]);
-    expect(await createPage({ start: "paste", title: "Linki", color: "#71717a", links: ["nie"] })).toEqual({ ok: false, message: "Wklej co najmniej jeden poprawny link." });
-  });
-  it("pełny limit Free: nie łączy się ze stronami z linków", async () => {
-    tables.pages = fakeTable({ count: 3 });
-    tables.profiles = fakeTable({ single: { plan: "free" } });
-    const linki = { start: "paste" as const, title: "Linki", color: "#71717a", links: ["x.pl"] };
-    expect(await createPage(linki)).toMatchObject({ ok: false, limit: "pages" });
-    expect(linkTitles).not.toHaveBeenCalled();
-    tables.profiles = fakeTable({ single: { plan: "pro" } });
-    rpc.mockResolvedValue({ data: "p1", error: null });
-    expect(await createPage(linki)).toEqual({ ok: true, id: "p1" });
-  });
-  it("z CSV: podwiersze mają parent_id", async () => {
-    rpc.mockResolvedValue({ data: "p1", error: null });
-    await createPage({ start: "csv", title: "Plik", color: "#71717a", csv: { header: ["Nazwa", "Wiersz nadrzędny"], rows: [["A", ""], ["B", "A"]] } });
-    const { fields, rows } = bloki();
-    expect(fields).toHaveLength(1);
-    expect(rows[1].parent_id).toBe(rows[0].id);
-  });
 });
 
 describe("wiersze", () => {
@@ -100,8 +58,10 @@ describe("wiersze", () => {
     expect(await setRowValues(BLOK, { [WIERSZ]: { [CENA]: 12, [STATUS]: null } })).toEqual({ ok: true });
     expect(rpc).toHaveBeenCalledWith("set_row_values", { p_block_id: BLOK, p_values: { [WIERSZ]: { [CENA]: 12, [STATUS]: null } } });
     rpc.mockClear();
-    for (const zle of [{ [STATUS]: "nie-ma" }, { [id(99)]: 1 }, { [NAZWA]: null }, { [CENA]: "dużo" }]) expect((await setRowValues(BLOK, { [WIERSZ]: zle })).ok).toBe(false);
+    for (const zle of [{ [STATUS]: "nie-ma" }, { [id(99)]: 1 }, { [CENA]: "dużo" }]) expect((await setRowValues(BLOK, { [WIERSZ]: zle })).ok).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
+    // Nazwa wiersza może być pusta
+    expect(await setRowValues(BLOK, { [WIERSZ]: { [NAZWA]: null } })).toEqual({ ok: true });
   });
   it("wiersz usunięty gdzie indziej, także do Kosza: komunikat zamiast cichego zapisu", async () => {
     rpc.mockResolvedValue({ data: null, error: { code: "P0002", message: "row_missing" } });
@@ -110,13 +70,27 @@ describe("wiersze", () => {
   it("nowy wiersz i kopia z treścią", async () => {
     await insertRow(BLOK, { id: id(10), parentId: WIERSZ, values: { [NAZWA]: "X" } });
     expect(rpc).toHaveBeenLastCalledWith("insert_page_rows", { p_block_id: BLOK, p_rows: [{ id: id(10), parent_id: WIERSZ, values: { [NAZWA]: "X" } }] });
-    tables.page_rows = fakeTable({ data: [{ id: WIERSZ, values: { [NAZWA]: "A", [CENA]: 5 }, body: [{ id: "k", t: "text", v: "t" }] }] });
+    tables.page_rows = fakeTable({ data: [{ id: WIERSZ, values: { [NAZWA]: "A", [CENA]: 5 }, body: [{ id: "k", t: "text", v: "t" }], icon: "emoji:🛒" }] });
     await copyRows(BLOK, [{ from: WIERSZ, id: id(11), parentId: null, position: 4, title: "A (kopia)" }]);
     expect(rpc).toHaveBeenLastCalledWith("insert_page_rows", {
       p_block_id: BLOK,
-      p_rows: [{ id: id(11), parent_id: null, position: 4, values: { [NAZWA]: "A (kopia)", [CENA]: 5 }, body: [{ id: "k", t: "text", v: "t" }] }],
+      p_rows: [{ id: id(11), parent_id: null, position: 4, values: { [NAZWA]: "A (kopia)", [CENA]: 5 }, body: [{ id: "k", t: "text", v: "t" }], icon: "emoji:🛒" }],
     });
     expect((await copyRows(BLOK, [{ from: id(50), id: id(12), parentId: null, position: 4 }])).ok).toBe(false);
+  });
+  it("kopia wiersza z bazą w treści: baza dostaje nowe id i swoją kopię, a ta z Kosza zostaje; nieudana kopia zabiera wiersze", async () => {
+    const tresc = [{ id: "x", type: "database", props: { ref: id(70) } }, { id: "y", type: "database", props: { ref: id(71) } }];
+    tables.page_rows = fakeTable({ data: [{ id: WIERSZ, values: {}, body: tresc, icon: "" }] });
+    tables.page_blocks = fakeTable({ data: [{ id: id(70) }], single: { page_id: id(80) } });
+    const kopie = [{ from: WIERSZ, id: id(11), parentId: null, position: 4 }];
+    const w = await copyRows(BLOK, kopie);
+    const nowa = w.ok ? w.bodies[id(11)].map((b) => b.props?.ref) : [];
+    expect(nowa[0]).not.toBe(id(70));
+    expect(nowa[1]).toBe(id(71));
+    expect(rpc).toHaveBeenLastCalledWith("clone_page_database", { p_from: id(70), p_id: nowa[0], p_page_id: id(80), p_row_id: id(11) });
+    rpc.mockImplementation(async (n: string) => ({ data: null, error: n === "clone_page_database" ? { message: "limit_free:pages" } : null }));
+    expect(await copyRows(BLOK, kopie)).toMatchObject({ ok: false, limit: "pages" });
+    expect(rpc).toHaveBeenLastCalledWith("purge_page_rows", { p_block_id: BLOK, p_ids: [id(11)], p_field_ids: [] });
   });
   it("podwiersz z nadrzędnym w Koszu mówi, co przywrócić najpierw", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "parent_in_trash", details: "Remont" } });
@@ -128,7 +102,7 @@ describe("wiersze", () => {
     expect(rpc).toHaveBeenCalledWith("trash_page_rows");
     expect(kosz.ok && kosz.rows).toEqual([
       { id: id(20), title: "Remont", pageTitle: "S", children: 1200, deletedAt: "t2" },
-      { id: id(22), title: "Bez tytułu", pageTitle: "S", children: 0, deletedAt: "t1" },
+      { id: id(22), title: "Bez nazwy", pageTitle: "S", children: 0, deletedAt: "t1" },
     ]);
   });
   it("nowa opcja: zapisuje baza, a wynik to opcja, którą wybrała; błędy mają powód", async () => {
@@ -144,15 +118,25 @@ describe("wiersze", () => {
 });
 
 describe("treść i zdjęcia", () => {
-  it("konflikt wersji ma kod, a zła treść nie idzie do bazy", async () => {
+  it("treść wiersza: odnośniki idą do bazy, konflikt ma kod, a zła treść nie wychodzi", async () => {
     rpc.mockResolvedValue({ data: 4, error: null });
-    expect(await saveRowBody(WIERSZ, [{ id: "a", t: "text", v: "x" }], 3)).toEqual({ ok: true, version: 4 });
+    const akapit = { id: "a", type: "paragraph", props: { start: undefined } };
+    expect(await saveRowBody(WIERSZ, [akapit], 3, [id(70)], [])).toEqual({ ok: true, version: 4 });
+    expect(rpc).toHaveBeenCalledWith("save_row_body", { p_row_id: WIERSZ, p_body: [akapit], p_version: 3, p_removed: [id(70)], p_restored: [] });
     rpc.mockResolvedValue({ data: null, error: { message: "body_conflict" } });
-    expect(await saveRowBody(WIERSZ, [], 3)).toMatchObject({ ok: false, code: "conflict" });
+    expect(await saveRowBody(WIERSZ, [], 3, [], [])).toMatchObject({ ok: false, code: "conflict" });
     rpc.mockClear();
-    const blok = (o: object) => ({ id: "a", t: "text" as const, v: "x", ...o });
-    for (const zla of [[blok({ v: "x".repeat(5001) })], Array(201).fill(blok({})), [blok({ path: "../x.png" })], Array(100).fill(blok({ v: "ą".repeat(5000) }))]) {
-      expect((await saveRowBody(WIERSZ, zla, 0)).ok).toBe(false);
+    const blok = (type: string, props: Record<string, unknown> = {}, children: object[] = []) => ({ id: "a", type, props, children }) as never;
+    for (const zla of [
+      [blok("script")],
+      [blok("image", { url: "https://obcy.pl/x.png" })],
+      // Także zagnieżdżone
+      [blok("paragraph", {}, [blok("image", { url: "img:../x.png" })])],
+      [blok("database", { ref: "x" })],
+      Array(2001).fill(blok("paragraph")),
+      Array(120).fill({ id: "a", type: "paragraph", content: "ą".repeat(5000) }),
+    ]) {
+      expect((await saveRowBody(WIERSZ, zla, 0, [], [])).ok).toBe(false);
     }
     expect(rpc).not.toHaveBeenCalled();
   });
@@ -176,7 +160,7 @@ describe("kolumny", () => {
       p_block_id: BLOK,
       p_field: { id: CENA, name: "Kiedy", type: "date", config: {}, position: 1 },
       p_values: { [WIERSZ]: null, [KOSZ]: null },
-      p_settings: expect.objectContaining({ sort: [] }),
+      p_settings: expect.objectContaining({ version: 2, views: [expect.objectContaining({ sort: [] })] }),
     });
     expect(w).toEqual({ ok: true, undo: { field: cena, values: { [WIERSZ]: 5, [KOSZ]: 7 }, settings: ustawienia } });
     if (!w.ok) return;
@@ -254,7 +238,3 @@ describe("import", () => {
   });
 });
 
-it("opis strony do 300 znaków", async () => {
-  expect((await updatePage(BLOK, { description: "x".repeat(301) })).ok).toBe(false);
-  expect(await updatePage(BLOK, { description: "x".repeat(300), color: "#0e7490" })).toEqual({ ok: true });
-});

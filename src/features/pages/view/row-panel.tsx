@@ -1,17 +1,22 @@
 "use client";
 
-// Panel wiersza (CMPageRow, CMPageRowFull: .rp*): nazwa, wszystkie pola, podwiersze i treść. Nie przyciemnia i nie blokuje
-// tabeli obok. Wysuwa się tylko przy otwarciu; zmiana wiersza podmienia samą treść.
-import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ExternalLink, FileText, Maximize2, Plus, Trash2, X } from "lucide-react";
+// Panel wiersza (CMPageRow, CMPageRowFull: .rp*): ikona, nazwa, kolumny, podwiersze i treść w tym samym edytorze co strona.
+// Nie przyciemnia i nie blokuje strony obok. Pokazuje wierzch stosu z page-context: wiersz bazy z treści innego wiersza otwiera się
+// w tym samym panelu, z powrotem do poprzedniego (r. 14).
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ExternalLink, Maximize2, Plus, SmilePlus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
+import type { DatabaseStore } from "../database-store";
+import { docRefs, hasContent, stamp, withOrphans, type DocBlock } from "../doc-model";
+import { IconPicker } from "../icon-picker";
 import {
-  canNest,
   cellText,
   cellValue,
   childrenOf,
@@ -27,10 +32,16 @@ import {
   type PageField,
   type PageRow,
 } from "../page-model";
-import type { PageStore } from "../use-page-store";
+import { useDatabase, usePageContext } from "../page-context";
+import { PageIcon } from "../page-icon";
 import { Meter, TypeIcon } from "./parts";
-import { addImages, CHIP, LBL, RowBody } from "./row-body";
+import { useBlockAnchor, useEditorHost } from "./use-editor-host";
 
+const DocEditor = dynamic(() => import("../editor/doc-editor").then((m) => m.DocEditor), { ssr: false, loading: () => <div className="min-h-14" aria-busy="true" /> });
+
+const LBL = "block font-mono text-[11px] leading-5 tracking-[.07em] text-[#6b6b73] uppercase";
+const CHIP =
+  "inline-flex h-[30px] max-w-full cursor-pointer items-center gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-sm font-normal text-[#3f3f46] shadow-[0_1px_2px_rgba(0,0,0,.05)] outline-none hover:bg-[#f6f6f6] hover:text-[#3f3f46] focus-visible:ring-2 focus-visible:ring-[#3f7350]";
 const CHOWANIE_MS = 180;
 const IKONA = "h-8 w-[30px] rounded-[6px] hover:bg-black/[.04] aria-disabled:cursor-default aria-disabled:opacity-35 [&_svg:not([class*='size-'])]:size-3.5";
 const POLE =
@@ -47,8 +58,12 @@ function IconButton({ label, off = false, onClick, children }: { label: string; 
 }
 
 // Wartość zapisuje się po Enterze albo wyjściu z pola; Esc cofa wpisywanie
-function FieldInput({ store, row, field, placeholder, className }: { store: PageStore; row: PageRow; field: PageField; placeholder?: string; className?: string }) {
+function FieldInput({ store, row, field, placeholder, focus = false, className }: { store: DatabaseStore; row: PageRow; field: PageField; placeholder?: string; focus?: boolean; className?: string }) {
   const [szkic, setSzkic] = useState<string | null>(null);
+  const pole = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (focus) pole.current?.focus({ preventScroll: true });
+  }, [focus]);
   function zapisz() {
     if (szkic === null) return;
     setSzkic(null);
@@ -58,6 +73,7 @@ function FieldInput({ store, row, field, placeholder, className }: { store: Page
   }
   return (
     <input
+      ref={pole}
       aria-label={field.isTitle ? "Nazwa wiersza" : field.name}
       placeholder={placeholder}
       value={szkic ?? editText(cellValue(row, field, store.rows), field)}
@@ -79,7 +95,7 @@ function FieldInput({ store, row, field, placeholder, className }: { store: Page
   );
 }
 
-function FieldValue({ store, row, field: f }: { store: PageStore; row: PageRow; field: PageField }) {
+function FieldValue({ store, row, field: f }: { store: DatabaseStore; row: PageRow; field: PageField }) {
   const value = cellValue(row, f, store.rows);
   const miernik = <Meter value={value} field={f} rows={store.rows} className={cn(f.config.show === "bar" && "ml-2 w-[120px]")} />;
 
@@ -170,27 +186,158 @@ function FieldValue({ store, row, field: f }: { store: PageStore; row: PageRow; 
   );
 }
 
-export function RowPanel({
+// Ikona nad nazwą (.rp-ic) albo „Dodaj ikonę”
+function RowIcon({ store, row }: { store: DatabaseStore; row: PageRow }) {
+  const [otwarte, setOtwarte] = useState(false);
+  useLayoutEffect(() => () => setOtwarte(false), []);
+  return (
+    <Popover open={otwarte} onOpenChange={setOtwarte}>
+      <PopoverTrigger asChild>
+        {row.icon ? (
+          <button
+            type="button"
+            aria-label="Zmień ikonę"
+            title="Zmień ikonę"
+            className="-ml-2 mb-1.5 grid size-[52px] cursor-pointer place-items-center self-start rounded-[8px] outline-none hover:bg-black/[.05] focus-visible:ring-2 focus-visible:ring-[#3f7350]"
+          >
+            <PageIcon icon={row.icon} size={36} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="-ml-2 mb-1.5 flex h-8 cursor-pointer items-center gap-2 self-start rounded-[6px] px-2 text-[13px] text-[#6b6b73] outline-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:ring-2 focus-visible:ring-[#3f7350]"
+          >
+            <SmilePlus aria-hidden="true" className="size-4" />
+            Dodaj ikonę
+          </button>
+        )}
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={4} aria-label="Ikona wiersza" className="w-auto border-0 bg-transparent p-0 shadow-none">
+        <IconPicker
+          value={row.icon}
+          onPick={(icon, opcje) => {
+            void store.setIcon(row.id, icon);
+            if (!opcje?.keepOpen) setOtwarte(false);
+          }}
+          onClose={() => setOtwarte(false)}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// Treść wiersza. Użyj z key={row.id}. Edytor trzyma swój dokument, a zakłada się od nowa, gdy treść przyszła z serwera.
+function RowBody({ store, row }: { store: DatabaseStore; row: PageRow }) {
+  const ctx = usePageContext();
+  const { loadRow } = ctx;
+  const host = useEditorHost({ rowId: row.id });
+  const obszar = useRef<HTMLElement>(null);
+  const [start, setStart] = useState({ nr: 0, doc: row.body });
+  const ostatnia = useRef<DocBlock[]>(row.body);
+  // Bazy z treści wiersza czytamy przy otwarciu; do tego czasu ich bloki nie miałyby czego pokazać
+  const [gotowe, setGotowe] = useState(() => ![...docRefs(row.body)].some((id) => !ctx.engine(id) && !ctx.subpage(id)));
+  useBlockAnchor(obszar, gotowe);
+  const zapisz = useEffectEvent((doc: DocBlock[]) => store.setBody(row.id, doc));
+  const podmien = useEffectEvent((doc: DocBlock[]) => {
+    ostatnia.current = doc;
+    setStart((s) => ({ nr: s.nr + 1, doc }));
+  });
+  useEffect(() => {
+    let aktualne = true;
+    void loadRow(row.id).then((w) => {
+      if (!aktualne) return;
+      setGotowe(true);
+      if (!w) return;
+      // Baza albo podstrona, której treść nie wymienia (zerwany zapis, powrót z Kosza)
+      const pelna = withOrphans(ostatnia.current, w.databases, w.pages);
+      if (pelna.length === ostatnia.current.length) return;
+      podmien(pelna);
+      // Zapisana od razu: usunięcie dołożonej bazy ma wiedzieć, że była w treści
+      zapisz(pelna);
+    });
+    return () => {
+      aktualne = false;
+    };
+  }, [loadRow, row.id]);
+  useEffect(() => {
+    if (row.body !== ostatnia.current && stamp(row.body) !== stamp(ostatnia.current)) podmien(row.body);
+  }, [row.body]);
+
+  return (
+    <section ref={obszar} aria-label="Treść" className="mt-5 border-t border-black/[.07] pt-5">
+      {gotowe ? (
+        <DocEditor
+          key={start.nr}
+          small
+          initial={start.doc}
+          host={host}
+          ariaLabel="Treść wiersza"
+          onChange={(doc) => {
+            ostatnia.current = doc;
+            store.setBody(row.id, doc);
+          }}
+        />
+      ) : (
+        <p className="m-0 py-2 text-sm text-[#6b6b73]">Wczytuję treść…</p>
+      )}
+    </section>
+  );
+}
+
+export function RowPanel() {
+  const { panel: stos, order: kolejnosc, replaceRow, back, closePanel } = usePageContext();
+  const wierzch = stos.at(-1);
+  const poprzedniNaStosie = stos.at(-2);
+  const store = useDatabase(wierzch?.databaseId ?? "");
+  const pod = useDatabase(poprzedniNaStosie?.databaseId ?? "");
+  const [full, setFull] = useState(false);
+  if (full && !wierzch) setFull(false);
+  if (!wierzch || !store) return null;
+  const wierszPod = pod?.rows.find((r) => r.id === poprzedniNaStosie?.rowId);
+  return (
+    <Panel
+      store={store}
+      rowId={wierzch.rowId}
+      focusName={wierzch.focusName === true}
+      full={full}
+      order={kolejnosc(wierzch.databaseId)}
+      powrot={pod && wierszPod ? { nazwa: rowTitle(wierszPod, pod.fields), onClick: back } : null}
+      onOpen={(rowId) => replaceRow({ databaseId: wierzch.databaseId, rowId })}
+      onFull={() => setFull(!full)}
+      onClose={closePanel}
+      onGone={back}
+    />
+  );
+}
+
+function Panel({
   store,
   rowId,
+  focusName,
   full,
   order,
+  powrot,
   onOpen,
   onFull,
   onClose,
+  onGone,
 }: {
-  store: PageStore;
-  // null = zamknięty; panel może też istnieć tylko wtedy, gdy jest otwarty
-  rowId: string | null;
+  store: DatabaseStore;
+  rowId: string;
+  focusName: boolean;
   full: boolean;
   // Id widocznych wierszy i podwierszy po kolei: „2 z 9”, poprzedni i następny
   order: readonly string[];
+  // Wiersz, w którego treści jest ta baza
+  powrot: { nazwa: string; onClick: () => void } | null;
   onOpen: (id: string) => void;
   onFull: () => void;
   // Wołane po animacji chowania
   onClose: () => void;
+  // Wiersz zniknął: usunięty albo zły adres
+  onGone: () => void;
 }) {
-  const { rows, fields, flushBody, setBody } = store;
+  const { rows, fields, flushBody } = store;
   const row = rows.find((r) => r.id === rowId);
   const panel = useRef<HTMLElement>(null);
   const otwierajacy = useRef<HTMLElement | null>(null);
@@ -198,7 +345,6 @@ export function RowPanel({
   // Wiersz, na którym panel się chowa; otwarcie innego w tym czasie wysuwa panel od nowa
   const [chowany, setChowany] = useState<string | null>(null);
   if (chowany !== null && chowany !== rowId) setChowany(null);
-  if (!row && wjechal) setWjechal(false);
   const out = chowany !== null && chowany === rowId;
 
   // Fokus wchodzi do panelu przy otwarciu i zmianie wiersza, a po zamknięciu wraca tam, skąd panel otwarto
@@ -206,12 +352,13 @@ export function RowPanel({
   useEffect(() => {
     if (!jest || panel.current?.contains(document.activeElement)) return;
     if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) otwierajacy.current = document.activeElement;
-    panel.current?.focus({ preventScroll: true });
-  }, [rowId, jest]);
+    if (!focusName) panel.current?.focus({ preventScroll: true });
+  }, [rowId, jest, focusName]);
   // Ostatnie znaki treści: zmiana wiersza, zamknięcie i wyjście ze strony
   useEffect(() => flushBody, [rowId, flushBody]);
 
   const koniec = useEffectEvent(() => onClose());
+  const zniknal = useEffectEvent(() => onGone());
   useEffect(() => {
     if (!out) return;
     const bezRuchu = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -224,10 +371,9 @@ export function RowPanel({
     );
     return () => clearTimeout(t);
   }, [out]);
-  // Wiersz zniknął: usunięty albo zły adres w ?wiersz=
   useEffect(() => {
-    if (rowId !== null && !jest) koniec();
-  }, [rowId, jest]);
+    if (!jest) zniknal();
+  }, [jest]);
 
   function zamknij() {
     setWjechal(false);
@@ -259,8 +405,6 @@ export function RowPanel({
   // Liczba obok podwiersza: pierwsza kwota, a bez niej pierwsza liczba
   const liczby = fields.filter((f) => f.type === "number");
   const liczba = liczby.find((f) => ["pln", "eur", "usd"].includes(f.config.number_format ?? "plain")) ?? liczby[0];
-  const blokPod = (cel: EventTarget) => (cel instanceof Element ? cel.closest("[data-blok]") : null)?.getAttribute("data-blok") ?? null;
-  const maPliki = (e: DragEvent) => [...e.dataTransfer.types].includes("Files");
 
   return (
     <aside
@@ -295,7 +439,7 @@ export function RowPanel({
         <IconButton label={full ? "Zmniejsz panel" : "Na cały ekran"} onClick={onFull}>
           <Maximize2 aria-hidden="true" />
         </IconButton>
-        <span className="kk ml-2 truncate text-[#6b6b73]">{`:: ${store.page.title}${at >= 0 ? ` · ${at + 1} z ${order.length}` : ""}`}</span>
+        <span className="kk ml-2 truncate text-[#6b6b73]">{`:: ${store.title || "Baza danych"}${at >= 0 ? ` · ${at + 1} z ${order.length}` : ""}`}</span>
         <span className="ml-auto flex gap-1">
           <IconButton label="Poprzedni wiersz" off={!poprzedni} onClick={() => poprzedni && onOpen(poprzedni)}>
             <ChevronUp aria-hidden="true" />
@@ -311,34 +455,28 @@ export function RowPanel({
       <div
         key={row.id}
         className="flex-1 overflow-auto"
-        onPaste={(e) => {
-          // Arkusze i edytory dokładają obraz do skopiowanego tekstu: wtedy wkleja się tekst
-          if (!e.clipboardData.files.length || [...e.clipboardData.types].includes("text/plain")) return;
-          e.preventDefault();
-          addImages(setBody, row.id, [...e.clipboardData.files], blokPod(e.target));
-        }}
-        onDragOver={(e) => {
-          if (maPliki(e)) e.preventDefault();
-        }}
-        onDrop={(e) => {
-          if (!maPliki(e)) return;
-          e.preventDefault();
-          addImages(setBody, row.id, [...e.dataTransfer.files], blokPod(e.target));
-        }}
       >
-        <div className="mx-auto flex max-w-[760px] flex-col px-8 pt-6 pb-12">
-          {rodzic && (
+        <div className="mx-auto flex max-w-[760px] flex-col pt-6 pr-8 pb-12 pl-[60px]">
+          {(rodzic || powrot) && (
             <button
               type="button"
-              onClick={() => onOpen(rodzic.id)}
-              className="mb-1 -ml-1.5 flex h-7 max-w-full cursor-pointer items-center gap-1 self-start rounded-[6px] pr-2 pl-1 text-sm text-[#52525b] outline-none hover:bg-black/[.04] focus-visible:ring-2 focus-visible:ring-[#3f7350]"
+              onClick={() => (rodzic ? onOpen(rodzic.id) : powrot?.onClick())}
+              className="mb-1 -ml-1.5 flex h-7 max-w-full cursor-pointer items-center gap-1 self-start rounded-[6px] pr-2 pl-1 text-[13px] text-[#52525b] outline-none hover:bg-black/[.04] focus-visible:ring-2 focus-visible:ring-[#3f7350]"
             >
               <ChevronLeft aria-hidden="true" className="size-3.5 flex-none" />
-              <span className="truncate">{rowTitle(rodzic, fields)}</span>
+              <span className="truncate">{rodzic ? rowTitle(rodzic, fields) : powrot?.nazwa}</span>
             </button>
           )}
+          <RowIcon store={store} row={row} />
           {tytul && (
-            <FieldInput store={store} row={row} field={tytul} className="-mx-2 mb-3 h-11 w-[calc(100%+16px)] px-2 font-[family-name:var(--font-dm-sans)] text-[28px] font-medium tracking-[-.02em]" />
+            <FieldInput
+              store={store}
+              row={row}
+              field={tytul}
+              placeholder="Bez nazwy"
+              focus={focusName}
+              className="-mx-2 mb-3 h-11 w-[calc(100%+16px)] px-2 font-[family-name:var(--font-dm-sans)] text-[28px] font-medium tracking-[-.02em]"
+            />
           )}
           {fields
             .filter((f) => !f.isTitle)
@@ -356,7 +494,7 @@ export function RowPanel({
               </div>
             ))}
 
-          {!row.parentId && canNest(store.page) && (
+          {!row.parentId && (
             <section aria-label="Podwiersze" className="mt-5 flex flex-col gap-2.5 border-t border-black/[.07] pt-5">
               <span className={LBL}>{podwiersze.length ? `Podwiersze · ${podwiersze.length}` : "Podwiersze"}</span>
               <div className="-mx-2 flex flex-col">
@@ -364,13 +502,9 @@ export function RowPanel({
                   const ile = liczba ? cellValue(k, liczba, rows) : null;
                   return (
                     <button key={k.id} type="button" onClick={() => onOpen(k.id)} className={cn(PODWIERSZ, "cursor-pointer outline-none hover:bg-black/[.04] focus-visible:ring-2 focus-visible:ring-[#3f7350]")}>
+                      <PageIcon icon={k.icon} size={18} />
                       <span className="truncate">{rowTitle(k, fields)}</span>
-                      {k.body.length > 0 && (
-                        <span title="Wiersz ma treść" className="flex-none text-[#6b6b73]">
-                          <FileText aria-hidden="true" className="size-[13px]" />
-                          <span className="sr-only">, ma treść</span>
-                        </span>
-                      )}
+                      {hasContent(k.body) && <span className="sr-only">, ma treść</span>}
                       <em className="ml-auto flex-none font-mono text-[12.5px] text-[#52525b] not-italic">{typeof ile === "number" ? formatNumber(ile, liczba?.config.number_format) : ""}</em>
                       <ChevronRight aria-hidden="true" className="size-3.5 flex-none text-[#6b6b73]" />
                     </button>
@@ -387,8 +521,7 @@ export function RowPanel({
                       const pole = e.currentTarget;
                       const nazwa = pole.value;
                       if (!nazwa.trim()) return;
-                      const w = store.addRow(nazwa, row.id);
-                      if (!w.ok) return;
+                      const w = store.addRow({ name: nazwa, parentId: row.id });
                       pole.value = "";
                       // Pole mogło w tym czasie przejść na inny wiersz (isConnected) albo dostać nowy tekst
                       void w.saved.then((ok) => {
@@ -401,7 +534,7 @@ export function RowPanel({
               </div>
             </section>
           )}
-          <RowBody setBody={setBody} row={row} />
+          <RowBody store={store} row={row} />
         </div>
       </div>
     </aside>

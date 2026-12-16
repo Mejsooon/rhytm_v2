@@ -1503,6 +1503,7 @@ export type Database = {
           id: string;
           page_id: string;
           position: number;
+          row_id: string | null;
           type: string;
           user_id: string;
         };
@@ -1513,6 +1514,7 @@ export type Database = {
           id?: string;
           page_id: string;
           position?: number;
+          row_id?: string | null;
           type: string;
           user_id?: string;
         };
@@ -1523,6 +1525,7 @@ export type Database = {
           id?: string;
           page_id?: string;
           position?: number;
+          row_id?: string | null;
           type?: string;
           user_id?: string;
         };
@@ -1599,6 +1602,7 @@ export type Database = {
           body_version: number;
           created_at: string | null;
           deleted_at: string | null;
+          icon: string;
           id: string;
           parent_id: string | null;
           position: number;
@@ -1613,6 +1617,7 @@ export type Database = {
           body_version?: number;
           created_at?: string | null;
           deleted_at?: string | null;
+          icon?: string;
           id?: string;
           parent_id?: string | null;
           position?: number;
@@ -1627,6 +1632,7 @@ export type Database = {
           body_version?: number;
           created_at?: string | null;
           deleted_at?: string | null;
+          icon?: string;
           id?: string;
           parent_id?: string | null;
           position?: number;
@@ -1654,7 +1660,10 @@ export type Database = {
       };
       pages: {
         Row: {
+          body: Json | null;
+          body_version: number;
           color: string;
+          cover: number | null;
           created_at: string | null;
           deleted_at: string | null;
           description: string;
@@ -1663,13 +1672,19 @@ export type Database = {
           icon: string;
           id: string;
           is_system: boolean;
+          narrow: boolean;
+          parent_id: string | null;
           position: number;
+          row_id: string | null;
           template_key: string | null;
           title: string;
           user_id: string;
         };
         Insert: {
+          body?: Json | null;
+          body_version?: number;
           color?: string;
+          cover?: number | null;
           created_at?: string | null;
           deleted_at?: string | null;
           description?: string;
@@ -1678,13 +1693,19 @@ export type Database = {
           icon?: string;
           id?: string;
           is_system?: boolean;
+          narrow?: boolean;
+          parent_id?: string | null;
           position?: number;
+          row_id?: string | null;
           template_key?: string | null;
           title?: string;
           user_id?: string;
         };
         Update: {
+          body?: Json | null;
+          body_version?: number;
           color?: string;
+          cover?: number | null;
           created_at?: string | null;
           deleted_at?: string | null;
           description?: string;
@@ -1693,12 +1714,23 @@ export type Database = {
           icon?: string;
           id?: string;
           is_system?: boolean;
+          narrow?: boolean;
+          parent_id?: string | null;
           position?: number;
+          row_id?: string | null;
           template_key?: string | null;
           title?: string;
           user_id?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "pages_parent_fkey";
+            columns: ["parent_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "pages";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
       };
       password_check_failures: {
         Row: {
@@ -2984,8 +3016,32 @@ export type Database = {
         Returns: undefined;
       };
       save_row_body: {
-        Args: { p_body: Json; p_row_id: string; p_version: number };
+        Args: { p_body: Json; p_removed?: string[]; p_restored?: string[]; p_row_id: string; p_version: number };
         Returns: number;
+      };
+      save_page_body: {
+        Args: { p_body: Json; p_page_id: string; p_removed: string[]; p_restored: string[]; p_version: number };
+        Returns: number;
+      };
+      create_page_database: {
+        Args: { p_content: Json; p_fields: Json; p_id: string; p_page_id: string; p_row_id: string | null; p_rows: Json };
+        Returns: undefined;
+      };
+      set_page_database: {
+        Args: { p_block_id: string; p_content: Json; p_fields: Json; p_rows: Json };
+        Returns: undefined;
+      };
+      clone_page_database: {
+        Args: { p_from: string; p_id: string; p_page_id: string; p_row_id: string | null };
+        Returns: undefined;
+      };
+      duplicate_page: {
+        Args: { p_page_id: string; p_title: string };
+        Returns: string;
+      };
+      trash_page_databases: {
+        Args: Record<PropertyKey, never>;
+        Returns: { id: string; title: string | null; page_title: string; rows: number; deleted_at: string }[];
       };
       set_row_values: {
         Args: { p_block_id: string; p_values: Json };

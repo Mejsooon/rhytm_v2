@@ -1,45 +1,113 @@
-// Jedna strona z blokami, polami i wierszami (edytor, strona-tabela).
+// Strona z dokumentem, bazami danych (kolumny i wiersze) i podstronami. Tak samo treść wiersza: jego bazy i podstrony.
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
-import type { FieldConfig, FieldType, PageField } from "./fields";
-import type { PageSummary } from "./load-pages";
-import { idSchema } from "./schemas";
-import type { PageRow, RowBlock } from "./table-model";
 import { MOVED_PAGES } from "./catalog";
-import { TEMPLATE_KEYS, type TemplateKey } from "./templates";
+import { pageDoc, rowDoc, type DocBlock } from "./doc-model";
+import type { FieldConfig, FieldType, PageField } from "./fields";
+import { idSchema } from "./schemas";
+import type { PageRow } from "./table-model";
 
-export type BlockType = "text" | "heading" | "todo" | "divider" | "table";
-
-export type LoadedBlock = {
+export type LoadedDatabase = {
   id: string;
-  type: BlockType;
-  position: number;
-  content: Record<string, unknown>;
+  // Pusty = bez tytułu
+  title: string;
+  // Nowa baza, która pyta „Od czego zacząć?” (r. 15)
+  fresh: boolean;
+  // content.settings tak, jak leży w bazie; czyta readSettings
+  settings: unknown;
   fields: PageField[];
   rows: PageRow[];
 };
 
+export type SubpageInfo = { id: string; title: string; icon: string; color: string };
+
 export type LoadedPage = {
-  page: PageSummary & { createdAt: string; isSystem: boolean; color: string; description: string };
-  blocks: LoadedBlock[];
+  page: {
+    id: string;
+    title: string;
+    // Zapis z icons.ts
+    icon: string;
+    // Kolor strony sprzed 16.12: tylko dla ikon zapisanych bez koloru
+    color: string;
+    favorite: boolean;
+    // Numer okładki 1–5
+    cover: number | null;
+    narrow: boolean;
+    parent: { id: string; title: string } | null;
+    // Wiersz nadrzędnej strony, w którego treści jest ta podstrona
+    rowId: string | null;
+  };
+  doc: DocBlock[];
+  version: number;
+  databases: LoadedDatabase[];
+  // Żywe strony, do których prowadzą bloki „Strona”
+  subpages: SubpageInfo[];
   today: IsoDate;
-  // Strefa z profilu (po safeTimezone), z której wyliczono `today`
-  timezone: string;
-  currency: string;
 };
 
-const ROZMIAR_STRONY = 1000;
+type Klient = Awaited<ReturnType<typeof createClient>>;
+const PACZKA = 1000;
 
-// Adres nowego modułu dla dawnej strony Książek albo Projektów, także ukrytej i w Koszu; null dla każdej innej
+// Adres modułu: dla strony systemowej (Hasła, Subskrypcje) i dla dawnej strony Książek albo Projektów, także ukrytej i w Koszu;
+// null dla każdej innej
 export async function movedPageHref(id: string): Promise<string | null> {
   if (!idSchema.safeParse(id).success) return null;
   const supabase = await createClient();
-  const { data } = await supabase.from("pages").select("template_key").eq("id", id).maybeSingle();
+  const { data } = await supabase.from("pages").select("template_key, is_system").eq("id", id).maybeSingle();
+  if (data?.is_system) return data.template_key === "subscriptions" ? "/pieniadze/subskrypcje" : "/hasla";
   return MOVED_PAGES[data?.template_key ?? ""] ?? null;
 }
 
-// null dla cudzej, usuniętej albo nieistniejącej strony
+// Żywe bazy strony (rowId null) albo treści jednego wiersza, po kolei. null = błąd odczytu.
+async function loadDatabases(supabase: Klient, pageId: string, rowId: string | null): Promise<LoadedDatabase[] | null> {
+  const zapytanie = supabase.from("page_blocks").select("id, content").eq("page_id", pageId).eq("type", "table").is("deleted_at", null).order("position").order("created_at");
+  const { data: bloki, error } = await (rowId ? zapytanie.eq("row_id", rowId) : zapytanie.is("row_id", null));
+  if (error) return null;
+  if (!bloki.length) return [];
+  const ids = bloki.map((b) => b.id);
+
+  const pola = new Map<string, PageField[]>(ids.map((id) => [id, []]));
+  const wiersze = new Map<string, PageRow[]>(ids.map((id) => [id, []]));
+  const { data: kolumny, error: bladPol } = await supabase.from("page_fields").select("id, block_id, name, type, config, position, is_title").in("block_id", ids).order("position");
+  if (bladPol) return null;
+  for (const p of kolumny) {
+    pola.get(p.block_id)!.push({ id: p.id, name: p.name, type: p.type as FieldType, config: p.config as FieldConfig, position: p.position, isTitle: p.is_title });
+  }
+  // Paczkami, bo PostgREST domyślnie tnie wynik do 1000
+  for (let od = 0; ; od += PACZKA) {
+    const { data, error: bladWierszy } = await supabase
+      .from("page_rows")
+      .select("id, block_id, values, position, deleted_at, updated_at, parent_id, body, body_version, icon")
+      .in("block_id", ids)
+      .is("deleted_at", null)
+      .order("position")
+      .order("id")
+      .range(od, od + PACZKA - 1);
+    if (bladWierszy) return null;
+    for (const w of data) {
+      wiersze.get(w.block_id)!.push({
+        id: w.id,
+        values: (w.values ?? {}) as Record<string, unknown>,
+        position: w.position,
+        deletedAt: w.deleted_at,
+        updatedAt: w.updated_at,
+        parentId: w.parent_id,
+        body: rowDoc(w.body),
+        bodyVersion: w.body_version,
+        icon: w.icon,
+      });
+    }
+    if (data.length < PACZKA) break;
+  }
+
+  return bloki.map((b) => {
+    const content = (b.content ?? {}) as { title?: unknown; fresh?: unknown; settings?: unknown };
+    return { id: b.id, title: typeof content.title === "string" ? content.title : "", fresh: content.fresh === true, settings: content.settings, fields: pola.get(b.id)!, rows: wiersze.get(b.id)! };
+  });
+}
+
+// null dla cudzej, usuniętej, systemowej albo nieistniejącej strony
 export async function loadPage(id: string): Promise<LoadedPage | null> {
   if (!idSchema.safeParse(id).success) return null;
   const supabase = await createClient();
@@ -48,114 +116,75 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const [stronaRes, profilRes, blokiRes] = await Promise.all([
+  const [stronaRes, profilRes, databases, podstronyRes] = await Promise.all([
     supabase
       .from("pages")
-      .select("id, title, icon, favorite, template_key, position, created_at, is_system, color, description")
+      .select("id, title, icon, favorite, color, description, cover, narrow, body, body_version, parent_id, row_id")
       .eq("id", id)
       .eq("user_id", user.id)
+      .eq("is_system", false)
       .is("deleted_at", null)
       .maybeSingle(),
-    supabase
-      .from("profiles")
-      .select("timezone, currency")
-      .eq("user_id", user.id)
-      .maybeSingle(),
-    supabase
-      .from("page_blocks")
-      .select("id, type, position, content")
-      .eq("page_id", id)
-      .is("deleted_at", null)
-      .order("position", { ascending: true }),
+    supabase.from("profiles").select("timezone").eq("user_id", user.id).maybeSingle(),
+    loadDatabases(supabase, id, null),
+    supabase.from("pages").select("id, title, icon, color, parent_id, row_id, deleted_at").eq("user_id", user.id).eq("is_system", false).is("deleted_at", null).order("created_at"),
   ]);
-  if (stronaRes.error || !stronaRes.data) return null;
-  if (blokiRes.error) return null;
   const strona = stronaRes.data;
-  const bloki = blokiRes.data ?? [];
-  const idBlokow = bloki.map((b) => b.id);
+  if (stronaRes.error || !strona || !databases || podstronyRes.error) return null;
+  const strony = podstronyRes.data;
+  const wlasne = strony.filter((s) => s.parent_id === id && s.row_id === null);
+  const nadrzedna = strony.find((s) => s.id === strona.parent_id);
 
-  const polaWgBloku = new Map<string, PageField[]>();
-  const wierszeWgBloku = new Map<string, PageRow[]>();
-  if (idBlokow.length > 0) {
-    const { data: pola, error: bladPol } = await supabase
-      .from("page_fields")
-      .select("id, block_id, name, type, config, position, is_title")
-      .in("block_id", idBlokow)
-      .order("position", { ascending: true });
-    if (bladPol) return null;
-    for (const p of pola ?? []) {
-      const lista = polaWgBloku.get(p.block_id) ?? [];
-      lista.push({
-        id: p.id,
-        name: p.name,
-        type: p.type as FieldType,
-        config: p.config as FieldConfig,
-        position: p.position,
-        isTitle: p.is_title,
-      });
-      polaWgBloku.set(p.block_id, lista);
-    }
-
-    // Wiersze stronami, bo PostgREST domyślnie tnie wynik do 1000
-    for (let od = 0; ; od += ROZMIAR_STRONY) {
-      const { data: wiersze, error: bladWierszy } = await supabase
-        .from("page_rows")
-        .select("id, block_id, values, position, deleted_at, updated_at, parent_id, body, body_version")
-        .in("block_id", idBlokow)
-        .is("deleted_at", null)
-        .order("position", { ascending: true })
-        .order("id", { ascending: true })
-        .range(od, od + ROZMIAR_STRONY - 1);
-      if (bladWierszy) return null;
-      for (const w of wiersze ?? []) {
-        const lista = wierszeWgBloku.get(w.block_id) ?? [];
-        lista.push({
-          id: w.id,
-          values: (w.values ?? {}) as Record<string, unknown>,
-          position: w.position,
-          deletedAt: w.deleted_at,
-          updatedAt: w.updated_at,
-          parentId: w.parent_id,
-          body: (w.body ?? []) as RowBlock[],
-          bodyVersion: w.body_version,
-        });
-        wierszeWgBloku.set(w.block_id, lista);
-      }
-      if ((wiersze ?? []).length < ROZMIAR_STRONY) break;
-    }
-  }
-
-  const blocks: LoadedBlock[] = bloki.map((b) => ({
-    id: b.id,
-    type: b.type as BlockType,
-    position: b.position,
-    content: (b.content ?? {}) as Record<string, unknown>,
-    fields: polaWgBloku.get(b.id) ?? [],
-    rows: wierszeWgBloku.get(b.id) ?? [],
-  }));
-
-  const timezone = safeTimezone(profilRes.data?.timezone);
   return {
     page: {
       id: strona.id,
       title: strona.title,
       icon: strona.icon,
-      favorite: strona.favorite,
-      templateKey: (TEMPLATE_KEYS as readonly string[]).includes(strona.template_key ?? "")
-        ? (strona.template_key as TemplateKey)
-        : null,
-      position: strona.position,
-      rowCount: blocks
-        .filter((b) => b.type === "table")
-        .reduce((n, b) => n + b.rows.filter((r) => r.parentId === null).length, 0),
-      createdAt: strona.created_at ?? "",
-      isSystem: strona.is_system === true,
       color: strona.color,
-      description: strona.description,
+      favorite: strona.favorite,
+      cover: strona.cover,
+      narrow: strona.narrow,
+      parent: nadrzedna ? { id: nadrzedna.id, title: nadrzedna.title } : null,
+      rowId: strona.row_id,
     },
-    blocks,
-    today: todayIso(timezone),
-    timezone,
-    currency: profilRes.data?.currency || "PLN",
+    doc: pageDoc(strona.body, strona.description, databases.map((d) => d.id), wlasne.map((s) => s.id)),
+    version: strona.body_version,
+    databases,
+    subpages: strony.map(({ id: ids, title, icon, color }) => ({ id: ids, title, icon, color })),
+    today: todayIso(safeTimezone(profilRes.data?.timezone)),
   };
+}
+
+// Droga do wiersza z ?wiersz=: wiersze, w których leży jego baza, od zewnętrznego. [] = nie ma go na tej stronie.
+export async function rowPath(pageId: string, rowId: string): Promise<{ databaseId: string; rowId: string }[]> {
+  const supabase = await createClient();
+  const droga: { databaseId: string; rowId: string }[] = [];
+  let szukany: string | null = rowId;
+  while (szukany && droga.length < 20) {
+    if (!idSchema.safeParse(szukany).success) return [];
+    const { data } = await supabase
+      .from("page_rows")
+      .select("block_id, page_blocks!inner(page_id, row_id, deleted_at)")
+      .eq("id", szukany)
+      .is("deleted_at", null)
+      .maybeSingle();
+    const blok = data?.page_blocks as { page_id: string; row_id: string | null; deleted_at: string | null } | undefined;
+    if (!data || !blok || blok.deleted_at || blok.page_id !== pageId) return [];
+    droga.unshift({ databaseId: data.block_id, rowId: szukany });
+    szukany = blok.row_id;
+  }
+  return droga;
+}
+
+// Bazy i własne podstrony z treści wiersza; czytane przy otwarciu wiersza. null = błąd albo nie ma wiersza.
+export async function loadRowContent(rowId: string): Promise<{ databases: LoadedDatabase[]; pages: string[] } | null> {
+  if (!idSchema.safeParse(rowId).success) return null;
+  const supabase = await createClient();
+  const { data: wiersz } = await supabase.from("page_rows").select("page_blocks!inner(page_id)").eq("id", rowId).maybeSingle();
+  if (!wiersz) return null;
+  const [databases, strony] = await Promise.all([
+    loadDatabases(supabase, wiersz.page_blocks.page_id, rowId),
+    supabase.from("pages").select("id").eq("row_id", rowId).is("deleted_at", null).order("created_at"),
+  ]);
+  return databases && !strony.error ? { databases, pages: strony.data.map((s) => s.id) } : null;
 }

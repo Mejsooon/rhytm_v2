@@ -29,7 +29,7 @@ import {
   type ColumnDraft,
   type PageField,
 } from "../page-model";
-import type { PageStore } from "../use-page-store";
+import type { DatabaseStore } from "../database-store";
 import { BLAD, CalendarSwitch, Chips, FLD, FORMATY, LBL, opisTypu, PODPOWIEDZ, POLE, PRZYCISK, STOPKA } from "./column-new";
 import { TypeIcon } from "./parts";
 
@@ -46,7 +46,7 @@ const JAKO = [
   { id: "ring" as const, label: "Pierścień" },
 ];
 
-export function ColumnEdit({ store, field, onClose }: { store: PageStore; field: PageField; onClose: () => void }) {
+export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; field: PageField; onClose: () => void }) {
   const { fields, rows, settings } = store;
   const [draft, setDraft] = useState(() => draftOf(field));
   const [typy, setTypy] = useState(false);
@@ -63,7 +63,7 @@ export function ColumnEdit({ store, field, onClose }: { store: PageStore; field:
   const miejsce = widoczne.findIndex((f) => f.id === field.id);
   const [rosnaco, malejaco] = sortLabels(field);
   const sort = settings.sort.find((k) => k.field_id === field.id)?.dir;
-  const hint = draft.type !== field.type && !typy ? opisTypu(draft.type, fields.filter((f) => f !== field)) : "";
+  const hint = draft.type !== field.type && !typy ? opisTypu(draft.type) : "";
   // Największa wartość po zmianie, gdy pasek ma się liczyć do niej
   const najwieksza =
     draft.type === "number" && draft.show !== "num"

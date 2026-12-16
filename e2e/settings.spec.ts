@@ -11,7 +11,7 @@ import {
 } from "./helpers/konto";
 import { akcjaZapisu } from "./helpers/kalendarz";
 import { latestLinkFor } from "./helpers/mailpit";
-import { utworzSubscriptions, zalozKontoStron, zasiejStrone } from "./helpers/strony";
+import { utworzSubscriptions, zalozKontoStron, zasiejStrone, zasiejTabele } from "./helpers/strony";
 import { zalozKontoNawykow, zasiejNawyk } from "./helpers/nawyki";
 
 test.describe("ustawienia ogólne", () => {
@@ -528,14 +528,16 @@ test.describe("plan Free", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test("przywrócenie 4. strony z Kosza pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
+  test("przywrócenie strony z 4. bazą danych z Kosza pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
-    // Trzy strony w limicie; strona systemowa i dawna strona z katalogu się nie liczą
+    // Trzy bazy danych w limicie; strona systemowa, dawna strona z katalogu i strona bez bazy się nie liczą
     await utworzSubscriptions(page);
-    await zasiejStrone(userId, "websites", "Strony WWW");
-    for (let nr = 1; nr <= 3; nr++) await zasiejStrone(userId, null, `s${nr}`);
+    await zasiejTabele(userId, await zasiejStrone(userId, "websites", "Strony WWW"), "websites");
+    await zasiejStrone(userId, null, "bez bazy");
+    for (let nr = 1; nr <= 3; nr++) await zasiejTabele(userId, await zasiejStrone(userId, null, `s${nr}`), "people");
     // Czwarta leży w Koszu: dzięki temu limit sprawdza przywrócenie, a nie „+”
     const czwarta = await zasiejStrone(userId, null, "s4");
+    await zasiejTabele(userId, czwarta, "people");
     const { error: bladKosza } = await adminClient().from("pages").update({ deleted_at: new Date().toISOString() }).eq("id", czwarta);
     expect(bladKosza).toBeNull();
     // Konta testowe są na Pro; tu wracamy na Free
@@ -544,7 +546,7 @@ test.describe("plan Free", () => {
 
     await page.goto("/ustawienia/kosz");
     await page.getByRole("listitem", { name: "s4" }).filter({ visible: true }).getByRole("button", { name: "Przywróć" }).click();
-    const okno = page.getByRole("dialog", { name: "Masz już 3 z 3 stron" });
+    const okno = page.getByRole("dialog", { name: "Masz już 3 z 3 baz danych" });
     await expect(okno).toBeVisible();
     await okno.getByRole("link", { name: "Przejdź na Pro" }).click();
     await expect(page).toHaveURL(/\/ustawienia\/plan$/);

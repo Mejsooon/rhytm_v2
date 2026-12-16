@@ -85,7 +85,7 @@ function akcje(): Pozycja[] {
     { zakres: "act", title: "Nowy wyjazd", meta: "termin, budżet i lista do spakowania", href: "/podroze?nowy=1" },
     { zakres: "act", title: "Szybkie dodawanie", meta: "bieg, blok, sen… jednym zdaniem", zdarzenie: "rhytm:szybko" },
     { zakres: "act", title: "Nowy nawyk", meta: "harmonogram i przypomnienie", akcja: "nawyk" },
-    { zakres: "act", title: "Nowa strona", meta: "tabela z szablonu, pusta, z CSV albo z linków", zdarzenie: "rhytm:nowa-strona" },
+    { zakres: "act", title: "Nowa strona", meta: "pusta kartka z tekstem, listami i bazami danych", zdarzenie: "rhytm:nowa-strona" },
   ];
 }
 

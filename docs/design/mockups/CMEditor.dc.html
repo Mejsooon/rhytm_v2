@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Komponent: edytor strony</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff}
+.dx,.dx *{box-sizing:border-box}
+.cm.dx{--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mono:"Geist Mono",ui-monospace,monospace;position:relative;display:block;min-height:0;background:none;font-family:'Inter',system-ui,sans-serif;font-size:16px;line-height:26px;color:#18181b}
+.dx button{font:inherit}
+.dx button:focus-visible,.dx a:focus-visible{outline:2px solid #3f7350;outline-offset:1px}
+/* blok: margines po lewej należy do uchwytu */
+.dx-b{position:relative;display:flex;align-items:flex-start;gap:8px;padding:3px 0}
+.dx-b::before{content:"";position:absolute;left:-52px;top:0;bottom:0;width:52px}
+.dx-b.h1{margin-top:26px}.dx-b.h2{margin-top:20px}.dx-b.h3{margin-top:12px}.dx-b:first-of-type{margin-top:0}
+.dx-b.dbk{display:block;margin:14px 0;padding:0}
+.dx-b.hl{border-radius:4px;background:rgba(63,115,80,.1)}
+.dx-b.ins::after,.dx-b.insb::after{content:"";position:absolute;left:0;right:0;height:3px;border-radius:2px;background:#3f7350}.dx-b.ins::after{top:-2px}.dx-b.insb::after{bottom:-2px}.dx-b.dr{opacity:.4}
+.dx-g{position:absolute;left:-50px;top:3px;display:flex;height:26px;align-items:center;opacity:0;z-index:3}.dx-b:hover>.dx-g,.dx-g:focus-within,.dx-g.on{opacity:1}
+.dx-b.h1>.dx-g{top:8px}.dx-b.h2>.dx-g{top:6px}.dx-b.dbk>.dx-g{top:4px}
+.dx-g button{display:grid;place-items:center;width:22px;height:26px;padding:0;border:0;border-radius:5px;background:none;color:#8a8a86;cursor:pointer}.dx-g button:hover{background:rgba(0,0,0,.06);color:#3f3f46}.dx-g .hd{cursor:grab}
+.dx-t{flex:1;min-width:0;outline:0;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+.dx-t:empty::before{content:attr(data-ph);color:#737373;pointer-events:none;opacity:0}.dx-t:empty:focus::before,.dx-t.sh:empty::before{opacity:1}
+.dx-t a{color:#2f5239;text-underline-offset:3px;cursor:pointer}
+.dx-t code{padding:2px 5px;border-radius:4px;background:rgba(0,0,0,.06);font-family:var(--mono);font-size:.86em;color:#b54708}
+.h1>.dx-t{font-family:'DM Sans',Inter,sans-serif;font-size:29px;line-height:36px;font-weight:600;letter-spacing:-.02em}.h2>.dx-t{font-family:'DM Sans',Inter,sans-serif;font-size:23px;line-height:30px;font-weight:600;letter-spacing:-.015em}.h3>.dx-t{font-size:18px;line-height:26px;font-weight:600}
+.quote>.dx-t{padding-left:14px;border-left:3px solid #18181b}
+.call{margin:4px 0;padding:14px 16px;border-radius:8px;background:#f6f5f1}.dx-ci{display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:5px;background:none;cursor:pointer}.dx-ci:hover{background:rgba(0,0,0,.06)}.dx-ci img{width:20px;height:20px;display:block}
+.code{margin:4px 0;padding:16px 18px;border-radius:8px;background:#f6f5f1}.code>.dx-t{font-family:var(--mono);font-size:13.5px;line-height:22px}
+.dx-m{flex:none;width:22px;text-align:center;user-select:none}.dx-m.n{width:auto;min-width:22px;text-align:right;font-variant-numeric:tabular-nums}.ul>.dx-m::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#18181b;vertical-align:middle;margin-top:-3px}
+.dx-ck{position:relative;flex:none;display:grid;place-items:center;width:16px;height:16px;margin:5px 3px;padding:0;border:1px solid #8a8a86;border-radius:4px;background:#fff;color:#fff;cursor:pointer}.dx-ck::after{content:"";position:absolute;inset:-6px}.dx-ck[aria-checked="true"]{border-color:#3f7350;background:#3f7350}.todo.on>.dx-t{color:#6b6b73;text-decoration:line-through;text-decoration-color:#a1a1aa}
+.dx-tg{flex:none;display:grid;place-items:center;width:22px;height:26px;padding:0;border:0;border-radius:5px;background:none;color:#3f3f46;cursor:pointer}.dx-tg:hover{background:rgba(0,0,0,.06)}.dx-tg svg{transition:transform .15s}.dx-tg[aria-expanded="true"] svg{transform:rotate(90deg)}
+.dx-te{margin:0;padding:2px 0 2px 30px;border:0;background:none;color:#6b6b73;font-size:14px;cursor:text;text-align:left}
+.dx-b.tog{flex-wrap:wrap}.dx-b.tog>.dx-te{flex-basis:100%}
+.dx hr{flex:1;height:1px;margin:12px 0;border:0;background:rgba(0,0,0,.12)}
+.dx figure{flex:1;margin:4px 0}.dx figure img{display:block;width:100%;border-radius:8px}.dx figure input{width:100%;height:30px;border:0;outline:0;background:none;font:inherit;font-size:13px;color:#6b6b73}
+.dx-dr{flex:1;position:relative;display:flex;align-items:center;gap:12px;margin:4px 0;padding:14px 16px;border-radius:8px;background:#f6f5f1;color:#52525b;font-size:14px;line-height:20px;cursor:pointer}.dx-dr:hover{background:#f0efe9}.dx-dr input[type=file]{position:absolute;width:1px;height:1px;opacity:0}.dx-dr:focus-within{outline:2px solid #3f7350;outline-offset:2px}.dx-dr input:not([type=file]){flex:1;min-width:0;height:24px;border:0;outline:0;background:none;font:inherit;color:#18181b}.dx-dr small{margin-left:auto;font-size:12.5px;color:#6b6b73}.dx-dr svg{flex:none}
+.dx-lk{flex:1;display:flex;align-items:center;gap:12px;min-width:0;margin:4px 0;padding:12px 14px;border:1px solid var(--bd);border-radius:8px;color:#18181b;text-decoration:none;font-size:14px;line-height:20px}.dx-lk:hover{background:#fafaf8}.dx-lk b{display:block;font-weight:500}.dx-lk small{font-size:12.5px;color:#6b6b73}.dx-fv{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:6px;color:#fff;font-size:14px;font-weight:600}
+.dx-pg{display:flex;align-items:center;gap:8px;min-width:0;margin:0 -4px;padding:2px 6px 2px 4px;border:0;border-radius:5px;background:none;color:#18181b;font-weight:500;cursor:pointer}.dx-pg:hover{background:rgba(0,0,0,.05)}.dx-pg span{text-decoration:underline;text-decoration-color:rgba(0,0,0,.2);text-underline-offset:3px}.dx-pg img{width:20px;height:20px}.dx-pg svg{color:#8a8a86}
+.dx-end{min-height:96px;cursor:text}.dx.sm .dx-end{min-height:56px}.cm.dx.sm{font-size:15px;line-height:24px}
+/* okienka: menu „/”, menu bloku, pasek formatowania */
+.dx-mx{position:fixed;inset:0;z-index:47}
+.dx-p{position:absolute;z-index:48;display:flex;flex-direction:column;width:300px;max-height:340px;border:1px solid var(--bd);border-radius:10px;background:#fff;box-shadow:0 12px 28px -6px rgba(0,0,0,.16),0 4px 8px -4px rgba(0,0,0,.1);font-size:14px;line-height:20px;animation:dxin .14s ease-out both}.dx-p.up{transform:translateY(-100%);animation:none}
+@keyframes dxin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.dx-p,.dx-f{animation:none}}
+.dx-pl{flex:1;min-height:0;overflow:auto;padding:6px}.dx-k{display:block;padding:8px 8px 4px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#6b6b73}
+.dx-o{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 8px;border:0;border-radius:6px;background:none;color:#18181b;text-align:left;cursor:pointer}.dx-o:hover,.dx-o[aria-selected="true"]{background:rgba(0,0,0,.05)}.dx-o>i{flex:none;display:grid;place-items:center;width:20px;height:20px;color:#52525b;font-style:normal;font-weight:600;font-size:13px}.dx-o em{margin-left:auto;font-family:var(--mono);font-size:11.5px;font-style:normal;color:#6b6b73}.dx-o.dg,.dx-o.dg>i{color:#b42318}.dx-o b{font-weight:400;color:#6b6b73}
+.dx-pf{display:flex;justify-content:space-between;padding:8px 14px;border-top:1px solid var(--bd);font-size:12.5px;color:#6b6b73}.dx-pf kbd{font-family:var(--mono);font-size:11.5px}
+.dx-sw{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;padding:2px 8px 8px}.dx-sw button{display:grid;place-items:center;height:28px;padding:0;border:1px solid var(--inp);border-radius:6px;background:#fff;font-size:14px;font-weight:600;cursor:pointer}.dx-sw button:hover{border-color:#8a8a86}.dx-sw button[aria-pressed="true"]{box-shadow:0 0 0 1.5px #18181b}
+.dx-f{position:absolute;z-index:48;display:flex;align-items:center;gap:1px;height:40px;padding:4px;border:1px solid var(--bd);border-radius:8px;background:#fff;box-shadow:0 12px 28px -6px rgba(0,0,0,.18),0 4px 8px -4px rgba(0,0,0,.1);font-size:14px;line-height:20px;white-space:nowrap;animation:dxin .12s ease-out both}
+.dx-f>button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:30px;height:30px;padding:0 6px;border:0;border-radius:5px;background:none;color:#3f3f46;cursor:pointer}.dx-f>button:hover,.dx-f>button[aria-expanded="true"]{background:rgba(0,0,0,.05)}.dx-f>button[aria-pressed="true"]{background:#ecf5ee;color:#2f5239}.dx-f .sep{width:1px;height:20px;margin:0 4px;background:rgba(0,0,0,.1)}.dx-f input{width:250px;height:30px;padding:0 8px;border:0;outline:0;background:none;font:inherit}.dx-f .dx-p{left:0;top:calc(100% + 6px);width:248px;white-space:normal}
+</style>
+</helmet>
+<div class="{{rootC}}" data-ed="{{uid}}">
+  <sc-if value="{{anyP}}" hint-placeholder-val="{{false}}"><div class="dx-mx" aria-hidden="true" onMouseDown="{{closeP}}"></div></sc-if>
+  <sc-for list="{{bl}}" as="b" hint-placeholder-count="3"><div class="{{b.c}}" style="{{b.s}}" data-bk="{{b.id}}">
+    <span class="{{b.gC}}"><button type="button" aria-label="Dodaj blok niżej" title="Dodaj blok niżej" onClick="{{b.add}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button><button type="button" class="hd" aria-label="{{b.mL}}" title="Kliknij: menu bloku. Przeciągnij: przenieś." aria-haspopup="menu" onMouseDown="{{b.drag}}" onClick="{{b.menu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button></span>
+    <sc-if value="{{b.isUl}}" hint-placeholder-val="{{false}}"><span class="dx-m" aria-hidden="true"></span></sc-if>
+    <sc-if value="{{b.isOl}}" hint-placeholder-val="{{false}}"><span class="dx-m n" aria-hidden="true">{{b.n}}</span></sc-if>
+    <sc-if value="{{b.isTd}}" hint-placeholder-val="{{false}}"><button type="button" class="dx-ck" role="checkbox" aria-checked="{{b.on}}" aria-label="{{b.onL}}" onClick="{{b.tog}}"><sc-if value="{{b.onB}}" hint-placeholder-val="{{false}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if></button></sc-if>
+    <sc-if value="{{b.isTg}}" hint-placeholder-val="{{false}}"><button type="button" class="dx-tg" aria-expanded="{{b.op}}" aria-label="Zwiń albo rozwiń" onClick="{{b.fold}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></sc-if>
+    <sc-if value="{{b.isCa}}" hint-placeholder-val="{{false}}"><button type="button" class="dx-ci" aria-label="Zmień ikonę wyróżnienia" onClick="{{b.icGo}}"><img src="{{b.icS}}" alt=""></button></sc-if>
+    <sc-if value="{{b.isT}}" hint-placeholder-val="{{true}}"><div class="{{b.tC}}" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="{{b.l}}" data-b="{{b.id}}" data-ph="{{b.ph}}" onInput="{{b.inp}}" onKeyDown="{{b.key}}" onPaste="{{b.paste}}" onClick="{{b.clk}}"></div></sc-if>
+    <sc-if value="{{b.tgE}}" hint-placeholder-val="{{false}}"><button type="button" class="dx-te" onClick="{{b.tgAdd}}">Pusta lista. Kliknij, żeby coś dodać.</button></sc-if>
+    <sc-if value="{{b.isHr}}" hint-placeholder-val="{{false}}"><hr></sc-if>
+    <sc-if value="{{b.isI}}" hint-placeholder-val="{{false}}"><sc-if value="{{b.has}}" hint-placeholder-val="{{true}}"><figure><img src="{{b.src}}" alt="{{b.v}}"><input aria-label="Podpis zdjęcia" placeholder="Dodaj podpis" value="{{b.v}}" onInput="{{b.setV}}" onChange="{{b.setV}}"></figure></sc-if><sc-if value="{{b.no}}" hint-placeholder-val="{{false}}"><label class="dx-dr"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>Dodaj zdjęcie<small>z dysku · do 5 MB</small><input type="file" accept="image/*" aria-label="Plik zdjęcia" onChange="{{b.pick}}"></label></sc-if></sc-if>
+    <sc-if value="{{b.isL}}" hint-placeholder-val="{{false}}"><sc-if value="{{b.has}}" hint-placeholder-val="{{true}}"><a href="#" class="dx-lk" onClick="{{b.lGo}}"><span class="dx-fv" style="{{b.fs}}">{{b.fv}}</span><span><b>{{b.lt}}</b><small>{{b.v}}</small></span></a></sc-if><sc-if value="{{b.no}}" hint-placeholder-val="{{false}}"><label class="dx-dr"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><input id="{{b.lI}}" placeholder="Wklej adres i Enter" aria-label="Adres strony" value="{{b.v}}" onInput="{{b.setV}}" onChange="{{b.setV}}" onKeyDown="{{b.lKey}}"></label></sc-if></sc-if>
+    <sc-if value="{{b.isP}}" hint-placeholder-val="{{false}}"><button type="button" class="dx-pg" onClick="{{b.pGo}}"><sc-if value="{{b.pI}}" hint-placeholder-val="{{false}}"><img src="{{b.pIS}}" alt=""></sc-if><sc-if value="{{b.pD}}" hint-placeholder-val="{{true}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8l6 6v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10 13h6M10 17h6"/></svg></sc-if><span>{{b.pT}}</span></button></sc-if>
+    <sc-if value="{{b.isD}}" hint-placeholder-val="{{false}}"><dc-import name="CMDatabase" store="{{b.store}}" pg="{{b.pg}}" view="{{b.view}}" open="{{b.open}}" fresh="{{b.fresh}}" on-toast="{{sayT}}" hint-size="100%,320px"></dc-import></sc-if>
+  </div></sc-for>
+  <div class="dx-end" onClick="{{endGo}}"></div>
+
+  <!-- Menu „/”: shadcn Command w Popover -->
+  <sc-if value="{{slOn}}" hint-placeholder-val="{{false}}"><div class="{{slC}}" style="{{slS}}" role="listbox" aria-label="Dodaj blok" onMouseDown="{{hold}}"><div class="dx-pl"><sc-for list="{{slG}}" as="g" hint-placeholder-count="2"><span class="dx-k">{{g.n}}</span><sc-for list="{{g.its}}" as="o" hint-placeholder-count="4"><button type="button" class="dx-o" role="option" tabindex="-1" aria-selected="{{o.sel}}" onClick="{{o.go}}"><i style="{{o.s}}">{{o.i}}</i><span>{{o.t}}</span><em>{{o.k}}</em></button></sc-for></sc-for><sc-if value="{{slNo}}" hint-placeholder-val="{{false}}"><p style="margin: 0; padding: 12px 8px; color: #6b6b73">Nie ma takiego bloku</p></sc-if></div><div class="dx-pf"><span>Zamknij menu</span><kbd>esc</kbd></div></div></sc-if>
+
+  <!-- Menu bloku: klik w uchwyt -->
+  <sc-if value="{{bmOn}}" hint-placeholder-val="{{false}}"><div class="dx-p" style="{{bmS}}" role="menu" aria-label="Menu bloku"><div class="dx-pl">
+    <sc-if value="{{bm0}}" hint-placeholder-val="{{true}}"><span class="dx-k">{{bmT}}</span><sc-if value="{{bmTx}}" hint-placeholder-val="{{true}}"><button type="button" class="dx-o" role="menuitem" onClick="{{bmGoT}}"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg></i>Zamień na<em>›</em></button><button type="button" class="dx-o" role="menuitem" onClick="{{bmGoC}}"><i>A</i>Kolor<em>›</em></button></sc-if><button type="button" class="dx-o" role="menuitem" onClick="{{bmDup}}"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="8" y="8" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/></svg></i>Duplikuj<em>Ctrl D</em></button><button type="button" class="dx-o" role="menuitem" onClick="{{bmLink}}"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></i>Kopiuj link do bloku</button><button type="button" class="dx-o dg" role="menuitem" onClick="{{bmDel}}"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14H5V6M8 6V4h8v2"/></svg></i>Usuń</button></sc-if>
+    <sc-if value="{{bm1}}" hint-placeholder-val="{{false}}"><button type="button" class="dx-o" onClick="{{bmBack}}"><i>‹</i>Zamień na</button><sc-for list="{{tis}}" as="o" hint-placeholder-count="6"><button type="button" class="dx-o" role="menuitemradio" aria-checked="{{o.on}}" aria-selected="{{o.on}}" onClick="{{o.go}}"><i style="{{o.s}}">{{o.i}}</i>{{o.t}}<em>{{o.m}}</em></button></sc-for></sc-if>
+    <sc-if value="{{bm2}}" hint-placeholder-val="{{false}}"><button type="button" class="dx-o" onClick="{{bmBack}}"><i>‹</i>Kolor bloku</button><span class="dx-k">Tekst</span><div class="dx-sw"><sc-for list="{{cT}}" as="c" hint-placeholder-count="8"><button type="button" aria-pressed="{{c.on}}" aria-label="{{c.l}}" title="{{c.l}}" style="{{c.s}}" onClick="{{c.go}}">A</button></sc-for></div><span class="dx-k">Tło</span><div class="dx-sw"><sc-for list="{{cB}}" as="c" hint-placeholder-count="8"><button type="button" aria-pressed="{{c.on}}" aria-label="{{c.l}}" title="{{c.l}}" style="{{c.s}}" onClick="{{c.go}}"></button></sc-for></div></sc-if>
+  </div></div></sc-if>
+
+  <!-- Pasek po zaznaczeniu tekstu -->
+  <sc-if value="{{fOn}}" hint-placeholder-val="{{false}}"><div class="dx-f" style="{{fS}}" role="toolbar" aria-label="Formatowanie" onMouseDown="{{holdF}}">
+    <sc-if value="{{fB}}" hint-placeholder-val="{{true}}"><button type="button" aria-haspopup="menu" aria-expanded="{{fTA}}" onClick="{{fTy}}">{{fT}}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="sep"></span><button type="button" aria-label="Kolor" title="Kolor" aria-haspopup="menu" aria-expanded="{{fCA}}" onClick="{{fCo}}"><span style="display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid rgba(0,0,0,.15); border-radius: 4px; font-size: 12px; font-weight: 600">A</span></button><sc-for list="{{fx}}" as="o" hint-placeholder-count="7"><button type="button" aria-label="{{o.l}}" title="{{o.l}}" aria-pressed="{{o.on}}" onClick="{{o.go}}"><span style="{{o.s}}">{{o.t}}</span></button></sc-for></sc-if>
+    <sc-if value="{{fL}}" hint-placeholder-val="{{false}}"><input id="{{lnI}}" placeholder="Wklej link i Enter" aria-label="Adres linku" value="{{lnV}}" onInput="{{lnOn}}" onChange="{{lnOn}}" onKeyDown="{{lnKey}}"></sc-if>
+    <sc-if value="{{fP1}}" hint-placeholder-val="{{false}}"><div class="dx-p" role="menu" aria-label="Zamień na"><div class="dx-pl"><sc-for list="{{tis}}" as="o" hint-placeholder-count="6"><button type="button" class="dx-o" role="menuitemradio" aria-checked="{{o.on}}" aria-selected="{{o.on}}" onClick="{{o.go}}"><i style="{{o.s}}">{{o.i}}</i>{{o.t}}<em>{{o.m}}</em></button></sc-for></div></div></sc-if>
+    <sc-if value="{{fP2}}" hint-placeholder-val="{{false}}"><div class="dx-p" role="menu" aria-label="Kolor tekstu"><div class="dx-pl"><span class="dx-k">Tekst</span><div class="dx-sw"><sc-for list="{{cT}}" as="c" hint-placeholder-count="8"><button type="button" aria-label="{{c.l}}" title="{{c.l}}" style="{{c.s}}" onClick="{{c.go}}">A</button></sc-for></div><span class="dx-k">Tło</span><div class="dx-sw"><sc-for list="{{cB}}" as="c" hint-placeholder-count="8"><button type="button" aria-label="{{c.l}}" title="{{c.l}}" style="{{c.s}}" onClick="{{c.go}}"></button></sc-for></div></div></div></sc-if>
+  </div></sc-if>
+  <sc-if value="{{icOn}}" hint-placeholder-val="{{false}}"><div style="{{icP}}"><dc-import name="CMIconPicker" value="{{icV}}" on-pick="{{icPick}}" on-close="{{icNo}}" hint-size="372px,352px"></dc-import></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"store":{"editor":null},"pages":{"editor":null},"onNewPage":{"editor":null},"onOpenPage":{"editor":null},"onChange":{"editor":null},"onToast":{"editor":null},"small":{"editor":"boolean","default":false},"open":{"editor":"select","options":["","slash","format","block"],"default":""},"$preview":{"width":900,"height":700}}'>
+// bloki z tekstem: [nazwa, znak w menu, skrót przy pisaniu, słowa do szukania, podpowiedź w pustym]
+const TX = {
+  text: ['Tekst', 'T', '', 'zwykly akapit text paragraph', 'Pisz albo wpisz „/”, żeby dodać blok'],
+  h1: ['Nagłówek 1', 'H1', '#', 'heading tytul duzy', 'Nagłówek 1'], h2: ['Nagłówek 2', 'H2', '##', 'heading sredni', 'Nagłówek 2'], h3: ['Nagłówek 3', 'H3', '###', 'heading maly', 'Nagłówek 3'],
+  ul: ['Lista punktowana', '•', '-', 'bullet list punkty', 'Lista'], ol: ['Lista numerowana', '1.', '1.', 'numbered list numery', 'Lista'], todo: ['Lista zadań', '☑', '[]', 'todo checkbox do zrobienia', 'Do zrobienia'], tog: ['Lista zwijana', '▸', '>', 'toggle rozwijana', 'Lista zwijana'],
+  call: ['Wyróżnienie', '!', '', 'callout ramka uwaga', 'Wpisz coś ważnego'], quote: ['Cytat', '❝', '"', 'quote', 'Cytat'], code: ['Kod', '</>', '```', 'code', 'Wklej kod']
+};
+const OB = { page: ['Strona', '▤', '', 'page podstrona', 'Podstawowe'], hr: ['Separator', '—', '---', 'divider linia kreska', 'Podstawowe'], img: ['Zdjęcie', '▣', '', 'image obraz foto', 'Media'], link: ['Link z podglądem', '↗', '', 'bookmark zakladka web strona', 'Media'] };
+const DBV = [['table', 'Tabela', '▦', 'table'], ['board', 'Tablica', '▥', 'board kanban'], ['cards', 'Karty', '▢', 'gallery galeria'], ['list', 'Lista', '≡', 'list'], ['cal', 'Kalendarz', '▤', 'calendar']];
+const COL = [['', 'Domyślny', '#18181b', 'transparent'], ['g', 'Szary', '#6b6b73', '#f0f0ee'], ['br', 'Brązowy', '#8a5a34', '#f3ece5'], ['o', 'Pomarańczowy', '#c2410c', '#fdeee2'], ['y', 'Żółty', '#946200', '#fbf3d5'], ['z', 'Zielony', '#2f6b45', '#e6f2e9'], ['n', 'Niebieski', '#2643a8', '#e8edfb'], ['r', 'Czerwony', '#b42318', '#fce8e6']];
+// ikony menu: rysunki Lucide jako maska, żeby brały kolor tekstu; litery zostają tam, gdzie mówią więcej (H1, 1.)
+const SV = { table: '<rect width="18" height="16" x="3" y="4" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/>', board: '<rect width="18" height="16" x="3" y="4" rx="2"/><path d="M9 4v16M15 4v16"/>', cards: '<rect width="7" height="7" x="4" y="4" rx="1"/><rect width="7" height="7" x="13" y="4" rx="1"/><rect width="7" height="7" x="4" y="13" rx="1"/><rect width="7" height="7" x="13" y="13" rx="1"/>', list: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>', cal: '<rect width="18" height="17" x="3" y="4" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/>',
+  ul: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>', todo: '<path d="m3 7 2 2 4-4M3 17l2 2 4-4M13 7h8M13 17h8"/>', tog: '<path d="m4 7 4 3-4 3zM12 8h9M12 13h9M4 19h17"/>', call: '<rect width="18" height="16" x="3" y="4" rx="2"/><path d="M12 8v4M12 16h.01"/>', quote: '<path d="M4 5v14M9 7h12M9 12h12M9 17h8"/>', code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>', page: '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8l6 6v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/>', hr: '<path d="M3 12h18"/>', img: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>', link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>' };
+const svS = (k) => { if (!SV[k]) return ''; const u = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + SV[k] + '</svg>').replace(/'/g, '%27') + '") center/17px no-repeat'; return 'background:currentColor;-webkit-mask:' + u + ';mask:' + u; };
+const FAV = ['#18181b', '#2643a8', '#0e7490', '#5b3b8c', '#9a3412', '#2f5239', '#b42318'];
+const emSrc = (v) => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24"><text x="12" y="12.5" font-size="20" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif">' + v + '</text></svg>');
+const icSrc = (ic) => !ic ? '' : ic.src || emSrc(ic.v);
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
+const nid = () => 'b' + Math.random().toString(36).slice(2, 9);
+const T = (b) => !!TX[b.t];
+// silnik makiet nie pozwala osadzać bazy w wierszu tej samej bazy; w aplikacji „/” działa tam tak samo
+const BAZY = true;
+
+class Component extends DCLogic {
+  // dokument żyje w „store”, który trzyma strona albo wiersz; tu zostaje tylko stan okienek
+  S() { const s = this.props.store || this._s || (this._s = {}); if (!s.doc) s.doc = [{ t: 'text' }]; s.doc.forEach((b) => { if (!b.id) b.id = nid(); if (T(b) && b.h === undefined) b.h = ''; }); if (!s.doc.length) s.doc.push({ id: nid(), t: 'text', h: '' }); s.api = { focus: () => this._go(s.doc.find(T), 'start'), add: (t, o) => this._put(t, o) }; return s; }
+  _root() { return document.querySelector('[data-ed="' + this._u + '"]'); }
+  _el(id) { const r = this._root(); return r && r.querySelector('[data-b="' + id + '"]'); }
+  _set(doc, foc) { this.S().doc = doc; if (foc) this._f = foc; this.forceUpdate(); this._chg(); }
+  _go(b, pos) { if (!b) return; this._f = [b.id, pos]; this.forceUpdate(); }
+  _chg() { clearTimeout(this._ct); this._ct = setTimeout(() => { if (this.props.onChange) this.props.onChange(); }, 250); }
+  _say(t, undo) { if (this.props.onToast) this.props.onToast(t, undo); }
+  // skala kanwy: rozmiar na ekranie podzielony przez rozmiar w układzie
+  _pos(r) { const o = this._root(), a = o.getBoundingClientRect(), z = a.width / o.offsetWidth || 1; return { x: (r.left - a.left) / z, y: (r.top - a.top) / z, b: (r.bottom - a.top) / z, room: (innerHeight - r.bottom) / z, w: o.offsetWidth }; }
+  _sync() {
+    const r = this._root(); if (!r) return;
+    this.S().doc.forEach((b) => { if (!T(b)) return; const el = this._el(b.id); if (el && el.innerHTML !== b.h) { el.innerHTML = b.h; b.h = el.innerHTML; } });
+    if (this._f) { const [id, pos] = this._f, el = this._el(id); this._f = null; if (el) { el.focus({ preventScroll: true }); this._caret(el, pos); const q = el.getBoundingClientRect(); if (q.bottom > innerHeight - 20) el.scrollIntoView({ block: 'nearest' }); } }
+  }
+  _caret(el, pos) {
+    const s = getSelection(), g = document.createRange(); g.selectNodeContents(el);
+    if (pos === 'start') g.collapse(true); else if (pos === 'end' || pos === undefined) g.collapse(false);
+    else { let n = pos; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) { if (n <= t.length) { g.setStart(t, n); g.collapse(true); break; } n -= t.length; } }
+    s.removeAllRanges(); s.addRange(g);
+  }
+  _before(el) { const s = getSelection(); if (!s.rangeCount || !el.contains(s.anchorNode)) return ''; const g = s.getRangeAt(0).cloneRange(); g.setStart(el, 0); return g.toString(); }
+  _cut(el, a, b) { const g = document.createRange(), at = (n) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t, l; while ((t = w.nextNode())) { l = t; if (n <= t.length) return [t, n]; n -= t.length; } return l ? [l, l.length] : [el, 0]; }; g.setStart(...at(a)); g.setEnd(...at(b)); g.deleteContents(); if (!el.textContent) el.innerHTML = ''; }
+  componentDidMount() {
+    this._up = (e) => { if (e.type === 'mousedown') { this._md = true; return; } if (e.type === 'mouseup') this._md = false; setTimeout(() => this._sel(), 0); };
+    ['mousedown', 'mouseup', 'keyup', 'selectionchange'].forEach((n) => document.addEventListener(n, this._up, true));
+    this._sync(); this._demo();
+  }
+  componentDidUpdate(pp) { if (pp && pp.store !== this.props.store && (this.state.sl || this.state.bar || this.state.bm)) this.setState({ sl: null, bar: null, bm: null }); this._sync(); }
+  componentWillUnmount() { ['mousedown', 'mouseup', 'keyup', 'selectionchange'].forEach((n) => document.removeEventListener(n, this._up, true)); if (this._ct) { clearTimeout(this._ct); } }
+  // plansze z otwartym menu: bez zabierania fokusu
+  _demo() {
+    const o = this.props.open, d = this.S().doc, b = d.find((x) => x.demo); if (!o || !b) return;
+    setTimeout(() => { const el = this._el(b.id); if (!el) return;
+      if (o === 'slash') { const p = this._pos(el.getBoundingClientRect()); this.setState({ sl: { id: b.id, at: 0, q: '', i: 0, x: p.x, y: p.b + 4 } }); }
+      if (o === 'format') { const g = document.createRange(), n = el.firstChild; g.setStart(n, 0); g.setEnd(n, Math.min(n.length, b.demo)); const s = getSelection(); s.removeAllRanges(); s.addRange(g); this._sel(); }
+      if (o === 'block') { const p = this._pos(el.getBoundingClientRect()); this.setState({ bm: { id: b.id, x: -48, y: p.b + 2 } }); }
+    }, 350);
+  }
+  // pasek formatowania pokazuje się po puszczeniu myszy
+  _sel() {
+    const st = this.state || {}, s = getSelection(); if (this._md || (st.bar && st.bar.ln)) return;
+    const n = s && s.rangeCount && !s.isCollapsed ? s.getRangeAt(0).commonAncestorContainer : null, el = n && (n.nodeType === 1 ? n : n.parentElement).closest('[data-b]'), b = el && el.closest('[data-ed]') === this._root() && this.S().doc.find((x) => x.id === el.dataset.b);
+    if (!b || b.t === 'code' || !String(s).trim()) { if (st.bar && !(st.bar.p && document.activeElement && this._root().contains(document.activeElement) && !s.isCollapsed)) this.setState({ bar: null }); return; }
+    const p = this._pos(s.getRangeAt(0).getBoundingClientRect()), q = (c) => { try { return document.queryCommandState(c); } catch (z) { return false; } }, up = (t) => !!(n.nodeType === 1 ? n : n.parentElement).closest(t);
+    const bar = { id: b.id, x: Math.max(0, Math.min(p.x, p.w - 440)), y: p.y - 46 < -40 ? p.b + 6 : p.y - 46, b: q('bold'), i: q('italic'), u: q('underline') && !up('a'), s: q('strikeThrough'), c: up('code'), a: up('a'), p: st.bar && st.bar.id === b.id ? st.bar.p : null };
+    if (JSON.stringify(bar) !== JSON.stringify(st.bar)) this.setState({ bar });
+  }
+  // wstawienie bloku: w pustym bloku zamienia go, w niepustym dokłada pod spodem
+  _put(t, o, at) {
+    const d = this.S().doc.slice(), i = at === undefined ? d.length - 1 : at, b = d[i], lv = b ? b.lv : 0, rep = b && T(b) && !b.h, n = Object.assign({ id: nid(), t, lv }, T({ t }) ? { h: '' } : {}, t === 'todo' ? { on: false } : {}, t === 'tog' ? { op: true } : {}, t === 'call' ? { ic: { v: '💡' } } : {}, o || {});
+    if (t === 'page') { const pid = this.props.onNewPage && this.props.onNewPage(); if (!pid) return this._say('Podstronę dodasz z poziomu strony'); n.pid = pid; }
+    if (t === 'db') n.store = { s: {} };
+    d.splice(rep ? i : i + 1, rep ? 1 : 0, n);
+    const k = d.indexOf(n); if (!T(n) && (!d[k + 1] || !T(d[k + 1]))) d.splice(k + 1, 0, { id: nid(), t: 'text', h: '', lv });
+    this._set(d, T(n) ? [n.id, 'start'] : t === 'hr' ? [d[k + 1].id, 'start'] : null);
+    if (t === 'link') setTimeout(() => { const e = document.getElementById('lk-' + n.id); if (e) e.focus(); }, 60);
+    if (t === 'page' && this.props.onOpenPage) this.props.onOpenPage(n.pid);
+  }
+  _as(b, t) { const n = Object.assign({}, b, { t }); if (t === 'todo') n.on = !!b.on; if (t === 'tog') n.op = b.op !== false; if (t === 'call' && !b.ic) n.ic = { v: '💡' }; if (t === 'code') { const e = document.createElement('div'); e.innerHTML = b.h; const x = e.textContent; e.textContent = x; n.h = e.innerHTML; } this._set(this.S().doc.map((x) => x === b ? n : x), [b.id, 'end']); }
+  // blok razem z tym, co pod nim wcięte
+  _grp(d, i) { let j = i + 1; while (j < d.length && (d[j].lv || 0) > (d[i].lv || 0)) j++; return j; }
+  _del(b) { const d = this.S().doc, i = d.indexOf(b), old = d.slice(), n = d.slice(); n.splice(i, 1); this._set(n.length ? n : [{ id: nid(), t: 'text', h: '' }]); this.setState({ bm: null }); this._say(b.t === 'db' ? 'Usunięto bazę danych, jest w Koszu' : 'Usunięto blok', () => this._set(old)); }
+  _dup(b) { const d = this.S().doc.slice(), i = d.indexOf(b), c = Object.assign({}, b, { id: nid() }); if (b.store) c.store = { s: Object.assign({}, b.store.s, { docs: undefined }) }; d.splice(i + 1, 0, c); this._set(d); this.setState({ bm: null }); }
+
+  renderVals() {
+    const st = this.state || {}, S = this.S(), doc = S.doc, set = (o) => this.setState(o), P = this.props; this._u = this._u || 'e' + Math.random().toString(36).slice(2, 9);
+    // ukryte pod zwiniętą listą i numery list
+    const hid = new Set(); let fold = null; const num = {}; doc.forEach((b) => { const lv = b.lv || 0; if (fold !== null && lv > fold) { hid.add(b.id); return; } fold = null; if (b.t === 'tog' && b.op === false) fold = lv; Object.keys(num).forEach((k) => { if (+k > lv) delete num[k]; }); if (b.t === 'ol') b._n = num[lv] = (num[lv] || 0) + 1; else delete num[lv]; });
+    const vis = doc.filter((b) => !hid.has(b.id)), solo = doc.length === 1 && doc[0].t === 'text';
+    const near = (b, d) => { let i = vis.indexOf(b) + d; while (vis[i] && !T(vis[i])) i += d; return vis[i]; };
+
+    // ---- menu „/” ----
+    const sl = st.sl || null, q = sl ? norm(sl.q) : '', hit = (t, w) => !q || norm(t + ' ' + w).split(/\s+/).some((x) => x.startsWith(q)) || norm(t).includes(q);
+    const ALL = [['Najczęściej', [['db:table', 'Baza danych', '▦', 'baza danych tabela database inline table', '']]], ['Podstawowe', Object.keys(TX).filter((k) => k !== 'code').map((k) => [k, TX[k][0], TX[k][1], TX[k][3], TX[k][2]]).concat(Object.keys(OB).filter((k) => OB[k][4] === 'Podstawowe').map((k) => [k, OB[k][0], OB[k][1], OB[k][3], OB[k][2]]))], ['Media', Object.keys(OB).filter((k) => OB[k][4] === 'Media').map((k) => [k, OB[k][0], OB[k][1], OB[k][3], '']).concat([['code', TX.code[0], TX.code[1], TX.code[3], TX.code[2]]])], ['Baza danych', DBV.map((v) => ['db:' + v[0], 'Widok: ' + v[1], v[2], 'baza danych database view ' + v[3] + ' ' + v[1], ''])]];
+    const found = ALL.filter((g) => BAZY || !/^(Najcz|Baza)/.test(g[0])).map(([n, l]) => [n, l.filter((x) => hit(x[1], x[3]))]).filter((g) => g[1].length), flat = found.flatMap((g) => g[1]), si = sl ? Math.min(sl.i, Math.max(0, flat.length - 1)) : 0;
+    const choose = (x) => { const i = doc.findIndex((b) => b.id === sl.id), b = doc[i], el = this._el(sl.id); if (!b) return set({ sl: null }); if (el) { this._cut(el, sl.at, sl.at + 1 + sl.q.length); b.h = el.innerHTML; } this.setState({ sl: null }); const [t, v] = x[0].split(':'); if (T({ t }) && !b.h) return this._as(b, t); this._put(t, t === 'db' ? { pg: 'blank', view: v, fresh: true } : null, i); };
+    const openSl = (b, el, at) => { const s = getSelection(), r = s.rangeCount ? s.getRangeAt(0).getBoundingClientRect() : null, p = this._pos(r && r.height ? r : el.getBoundingClientRect()); const up = p.room < 350 && p.y > 350; set({ sl: { id: b.id, at, q: '', i: 0, x: Math.max(0, Math.min(p.x - 8, p.w - 300)), y: up ? p.y - 6 : p.b + 6, up } }); };
+
+    // ---- pisanie ----
+    const MD = { '#': 'h1', '##': 'h2', '###': 'h3', '-': 'ul', '*': 'ul', '+': 'ul', '1.': 'ol', '1)': 'ol', '[]': 'todo', '[ ]': 'todo', '>': 'tog', '"': 'quote', '„': 'quote' };
+    const onInp = (b) => (e) => { const el = e.currentTarget; if (!el.textContent) { if (el.innerHTML) el.innerHTML = ''; } b.h = el.innerHTML; this._chg(); const tx = this._before(el);
+      if (sl && sl.id === b.id) { const q2 = tx.slice(sl.at + 1); if (tx.length <= sl.at || tx[sl.at] !== '/' || /\s\s|\n/.test(q2) || (q2.length > 3 && !flat.length)) return set({ sl: null }); return set({ sl: Object.assign({}, sl, { q: q2, i: 0 }) }); }
+      if (b.t === 'code') return;
+      if (tx.endsWith('/') && (tx.length === 1 || /\s/.test(tx[tx.length - 2]))) return openSl(b, el, tx.length - 1);
+      const m = /^(\S+| ?\[ ?\])[\s ]$/.exec(tx), k = m && MD[m[1].trim()];
+      if (k && b.t !== k && (b.t === 'text' || k[0] !== 'h')) { this._cut(el, 0, tx.length); b.h = el.innerHTML; const n = Object.assign({}, b, { t: k }, k === 'todo' ? { on: false } : {}, k === 'tog' ? { op: true } : {}); return this._set(doc.map((x) => x === b ? n : x), [b.id, 'start']); }
+      if (b.t === 'text' && (tx === '---' || tx === '—-')) { el.innerHTML = ''; b.h = ''; return this._put('hr', null, doc.indexOf(b)); }
+      if (b.t === 'text' && tx === '```') { el.innerHTML = ''; b.h = ''; return this._as(b, 'code'); } };
+    const onKey = (b) => (e) => { if (e.isComposing || (e.nativeEvent && e.nativeEvent.isComposing)) return; const el = e.currentTarget, k = e.key, mod = e.ctrlKey || e.metaKey, i = doc.indexOf(b), stop = () => { e.preventDefault(); e.stopPropagation(); };
+      if (sl && sl.id === b.id) { if (k === 'ArrowDown' || k === 'ArrowUp') { stop(); const n = flat.length || 1; set({ sl: Object.assign({}, sl, { i: (si + (k === 'ArrowDown' ? 1 : n - 1)) % n }) }); return setTimeout(() => { const o = this._root().querySelector('.dx-o[aria-selected="true"]'); if (o) o.scrollIntoView({ block: 'nearest' }); }, 30); } if (k === 'Enter' || k === 'Tab') { stop(); if (flat[si]) choose(flat[si]); else set({ sl: null }); return; } if (k === 'Escape') { stop(); return set({ sl: null }); } }
+      if (k === 'Escape' && st.bar) { stop(); return set({ bar: null }); }
+      if (mod && !e.shiftKey && k.toLowerCase() === 'd') { stop(); return this._dup(b); }
+      if (mod && !e.shiftKey && k.toLowerCase() === 'e') { stop(); return mark('c'); }
+      if (mod && !e.shiftKey && k.toLowerCase() === 'k' && st.bar) { stop(); return mark('a'); }
+      if (mod && e.shiftKey && k.toLowerCase() === 's') { stop(); return mark('s'); }
+      if (mod && k === 'Enter' && b.t === 'todo') { stop(); return this._set(doc.map((x) => x === b ? Object.assign({}, b, { on: !b.on }) : x)); }
+      const s = getSelection(), col = s.isCollapsed, bef = this._before(el);
+      if (k === 'Enter' && !e.shiftKey) { if (b.t === 'code') { stop(); return document.execCommand('insertText', false, '\n'); } stop();
+        if (!b.h && (b.lv || /^(ul|ol|todo|tog|quote|call)$/.test(b.t))) return b.lv ? this._set(doc.map((x) => x === b ? Object.assign({}, b, { lv: b.lv - 1 }) : x), [b.id, 'start']) : this._as(b, 'text');
+        s.getRangeAt(0).deleteContents(); const g = document.createRange(); g.selectNodeContents(el); g.setStart(s.anchorNode, s.anchorOffset); const w = document.createElement('div'); w.appendChild(g.extractContents()); const aft = w.textContent ? w.innerHTML : ''; if (!el.textContent) el.innerHTML = ''; b.h = el.innerHTML;
+        const into = b.t === 'tog' && b.op !== false, n = { id: nid(), t: /^(ul|ol|todo)$/.test(b.t) || (b.t === 'tog' && !into) ? b.t : 'text', h: aft, lv: (b.lv || 0) + (into ? 1 : 0) }; if (n.t === 'todo') n.on = false; if (n.t === 'tog') n.op = true;
+        const d = doc.slice(); d.splice(b.t === 'tog' && !into ? this._grp(doc, i) : i + 1, 0, n); return this._set(d, [n.id, 'start']); }
+      if (k === 'Backspace' && col && !bef) { if (b.t !== 'text') { stop(); return this._as(Object.assign(b), 'text'), this._go(b, 'start'); } if (b.lv) { stop(); return this._set(doc.map((x) => x === b ? Object.assign({}, b, { lv: b.lv - 1 }) : x), [b.id, 'start']); }
+        const p = vis[vis.indexOf(b) - 1]; if (!p) return; stop(); if (!T(p)) { if (p.t === 'hr') return this._set(doc.filter((x) => x !== p), [b.id, 'start']); if (!b.h && doc.length > 1) { const u = near(b, -1); return this._set(doc.filter((x) => x !== b), u ? [u.id, 'end'] : null); } return; }
+        const pe = this._el(p.id), n = pe.textContent.length; p.h = pe.innerHTML + b.h; return this._set(doc.filter((x) => x !== b), [p.id, n || 'start']); }
+      if (k === 'Tab') { stop(); const max = i ? (doc[i - 1].lv || 0) + 1 : 0, lv = Math.max(0, Math.min(4, max, (b.lv || 0) + (e.shiftKey ? -1 : 1))), j = this._grp(doc, i), df = lv - (b.lv || 0); return df && this._set(doc.map((x, m) => m >= i && m < j ? Object.assign({}, x, { lv: (x.lv || 0) + df }) : x), [b.id, bef.length]); }
+      if ((k === 'ArrowUp' || k === 'ArrowDown') && col && !e.shiftKey && !mod) { const dn = k === 'ArrowDown', g = s.getRangeAt(0).cloneRange(), r = g.getClientRects()[0] || el.getBoundingClientRect(), a = el.getBoundingClientRect(), h = parseFloat(getComputedStyle(el).lineHeight) * .8; if (dn ? a.bottom - r.bottom > h : r.top - a.top > h) return; const n = near(b, dn ? 1 : -1); if (n) { stop(); this._go(n, dn ? Math.min(bef.length, this._el(n.id).textContent.length) : 'end'); } else if (!dn && P.onTop) { stop(); P.onTop(); } } };
+    const onPaste = (b) => (e) => { const c = e.clipboardData; if (!c) return; const f = Array.from(c.files || [])[0]; e.preventDefault(); e.stopPropagation(); if (f && /^image\//.test(f.type)) { const rd = new FileReader(); rd.onload = () => this._put('img', { src: rd.result, v: '' }, this.S().doc.indexOf(b)); return rd.readAsDataURL(f); }
+      const l = c.getData('text/plain').replace(/\r/g, '').split('\n'); if (b.t === 'code' || l.length === 1) return document.execCommand('insertText', false, l.join('\n')); document.execCommand('insertText', false, l[0]); const x = document.createElement('div'), d = this.S().doc.slice(), i = d.findIndex((y) => y.id === b.id), ns = l.slice(1).filter((y) => y.trim()).map((y) => { x.textContent = y; return { id: nid(), t: 'text', h: x.innerHTML, lv: b.lv }; }); d.splice(i + 1, 0, ...ns); this._set(d, ns.length ? [ns[ns.length - 1].id, 'end'] : null); };
+
+    // ---- formatowanie zaznaczenia ----
+    const bar = st.bar || null, bB = bar && doc.find((x) => x.id === bar.id);
+    const after = () => { const el = bB && this._el(bB.id); if (el) { bB.h = el.innerHTML; this._chg(); } setTimeout(() => this._sel(), 0); };
+    const mark = (k) => { if (!bar) return; const s = getSelection(); if (!s.rangeCount) return;
+      if (k === 'a') { if (bar.a) { document.execCommand('unlink'); return after(); } this._rg = s.getRangeAt(0).cloneRange(); set({ bar: Object.assign({}, bar, { ln: true, p: null, v: '' }) }); return setTimeout(() => { const e = document.getElementById('ln-' + this._u); if (e) e.focus(); }, 60); }
+      if (k === 'c') { const g = s.getRangeAt(0), n = g.commonAncestorContainer, c = (n.nodeType === 1 ? n : n.parentElement).closest('code'); if (c) { const t = document.createTextNode(c.textContent); c.replaceWith(t); g.selectNodeContents(t); } else { const x = document.createElement('code'); x.textContent = g.toString(); g.deleteContents(); g.insertNode(x); g.selectNodeContents(x); } s.removeAllRanges(); s.addRange(g); return after(); }
+      if (k === 'x') { document.execCommand('removeFormat'); document.execCommand('unlink'); return after(); }
+      document.execCommand('styleWithCSS', false, false); document.execCommand({ b: 'bold', i: 'italic', u: 'underline', s: 'strikeThrough' }[k]); after(); };
+    const paint = (c, v) => { document.execCommand('styleWithCSS', false, true); document.execCommand(c, false, v); set({ bar: Object.assign({}, bar, { p: null }) }); after(); };
+    const bm = st.bm || null, mB = bm && doc.find((x) => x.id === bm.id), cur = mB || bB;
+    const closeP = () => set({ sl: null, bm: null });
+
+    // ---- przenoszenie bloku uchwytem ----
+    const drag = (b) => (e) => { if (e.button) return; e.preventDefault(); const y0 = e.clientY; let to = null; const g = doc.slice(doc.indexOf(b), this._grp(doc, doc.indexOf(b))).map((x) => x.id);
+      const mv = (m) => { if (to === null && Math.abs(m.clientY - y0) < 5) return; document.body.style.cursor = 'grabbing'; const r = this._root(), L = Array.from(r.querySelectorAll('[data-bk]')).filter((x) => x.closest('[data-ed]') === r), n = L.filter((x) => { const a = x.getBoundingClientRect(); return a.top + a.height / 2 < m.clientY; }).length; if (n !== to) { to = n; set({ dr: { ids: g, to }, bar: null }); } };
+      const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); document.body.style.cursor = ''; if (to === null) return; this._drop = Date.now(); const t = vis[to], mine = doc.filter((x) => g.includes(x.id)), rest = doc.filter((x) => !g.includes(x.id)); set({ dr: null }); if (t && g.includes(t.id)) return; const at = t ? rest.indexOf(t) : rest.length, df = (t ? Math.min(t.lv || 0, at ? (rest[at - 1].lv || 0) + 1 : 0) : 0) - (mine[0].lv || 0); rest.splice(at, 0, ...mine.map((x) => Object.assign(x, { lv: Math.max(0, (x.lv || 0) + df) }))); this._set(rest); };
+      addEventListener('mousemove', mv); addEventListener('mouseup', up); };
+    const dr = st.dr || null, okU = (u) => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(String(u).trim()), dom = (u) => String(u || '').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0], hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+    const upB = (b, o) => this._set(doc.map((x) => x === b ? Object.assign(b, o) : x)), ic = st.ic || null, icB = ic && doc.find((x) => x.id === ic.id);
+    const colS = (b) => { const t = COL.find((c) => c[0] === (b.co || '')), g = COL.find((c) => c[0] === (b.bg || '')); return (b.co ? 'color:' + t[2] + ';' : '') + (b.bg ? 'background:' + g[3] + ';border-radius:4px;' : ''); };
+
+    return {
+      sayT: (t, u) => this._say(t, u), uid: this._u, rootC: 'cm dx' + (P.small ? ' sm' : ''), anyP: !!sl || !!bm || !!ic, closeP: () => set({ sl: null, bm: null, ic: null }), hold: (e) => e.preventDefault(), holdF: (e) => { if (!/^INPUT$/.test(e.target.tagName)) e.preventDefault(); },
+      bl: vis.map((b, i) => { const pgO = b.t === 'page' ? (P.pages || {})[b.pid] || {} : {}, kid = b.t === 'tog' && b.op !== false && !((doc[doc.indexOf(b) + 1] || {}).lv > (b.lv || 0));
+        return { id: b.id, c: 'dx-b ' + (b.t === 'db' ? 'dbk' : b.t) + (b.t === 'todo' && b.on ? ' on' : '') + (bm && bm.id === b.id ? ' hl' : '') + (dr && dr.ids.includes(b.id) ? ' dr' : '') + (dr && dr.to === i ? ' ins' : '') + (dr && dr.to === vis.length && i === vis.length - 1 ? ' insb' : ''), s: (b.lv ? 'margin-left:' + b.lv * 30 + 'px;' : '') + colS(b), gC: 'dx-g' + (bm && bm.id === b.id ? ' on' : ''),
+          mL: 'Menu bloku: ' + (TX[b.t] || OB[b.t] || ['Baza danych'])[0], isT: T(b), isUl: b.t === 'ul', isOl: b.t === 'ol', n: (b._n || 1) + '.', isTd: b.t === 'todo', isTg: b.t === 'tog', isCa: b.t === 'call', isHr: b.t === 'hr', isI: b.t === 'img', isL: b.t === 'link', isP: b.t === 'page', isD: b.t === 'db',
+          tC: 'dx-t' + (solo || /^h\d$/.test(b.t) ? ' sh' : ''), l: T(b) ? TX[b.t][0] : '', ph: solo ? 'Zacznij pisać albo wpisz „/”, żeby dodać blok' : T(b) ? TX[b.t][4] : '', inp: onInp(b), key: onKey(b), paste: onPaste(b), clk: (e) => { const a = e.target.closest('a'); if (a) { e.preventDefault(); if (getSelection().isCollapsed) this._say('Otwieram ' + dom(a.getAttribute('href')) + ' w nowej karcie'); } },
+          on: b.on ? 'true' : 'false', onB: !!b.on, onL: b.on ? 'Odznacz zadanie' : 'Odhacz zadanie', tog: () => upB(b, { on: !b.on }), op: b.op === false ? 'false' : 'true', fold: () => upB(b, { op: b.op === false }), tgE: kid, tgAdd: () => { const d = doc.slice(), n = { id: nid(), t: 'text', h: '', lv: (b.lv || 0) + 1 }; d.splice(doc.indexOf(b) + 1, 0, n); this._set(d, [n.id, 'start']); },
+          icS: b.ic ? icSrc(b.ic) : '', icGo: (e) => { const p = this._pos(e.currentTarget.getBoundingClientRect()); set({ ic: { id: b.id, x: p.x, y: p.b + 4 } }); },
+          has: b.t === 'img' ? !!b.src : !!b.ok, no: b.t === 'img' ? !b.src : !b.ok, src: b.src || '', v: b.v || '', setV: (e) => { b.v = e.target.value; this.forceUpdate(); this._chg(); }, pick: (e) => { const f = e.target.files[0]; if (!f) return; if (!/^image\//.test(f.type)) return this._say('Tu dodasz tylko zdjęcie'); if (f.size > 5242880) return this._say('Zdjęcie jest za duże, limit to 5 MB'); const rd = new FileReader(); rd.onload = () => { b.src = rd.result; this.forceUpdate(); this._chg(); }; rd.readAsDataURL(f); },
+          lI: 'lk-' + b.id, lKey: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (okU(e.target.value)) upB(b, { v: e.target.value.trim(), ok: true }); else this._say('To nie wygląda na adres strony'); }, lGo: (e) => { e.preventDefault(); this._say('Otwieram ' + dom(b.v) + ' w nowej karcie'); }, lt: b.ti || dom(b.v), fv: (dom(b.v)[0] || '?').toUpperCase(), fs: 'background:' + FAV[hash(dom(b.v)) % FAV.length],
+          pT: pgO.t || 'Nowa strona', pI: !!pgO.ic, pD: !pgO.ic, pIS: icSrc(pgO.ic), pGo: () => P.onOpenPage && P.onOpenPage(b.pid), store: b.store || (b.t === 'db' ? (b.store = { s: {} }) : null), pg: b.pg, view: b.view, open: b.open || '', fresh: !!b.fresh,
+          add: () => { const d = doc.slice(), at = this._grp(doc, doc.indexOf(b)), n = T(b) && !b.h ? b : { id: nid(), t: 'text', h: '', lv: b.lv }; if (n !== b) d.splice(at, 0, n); n.h = '/'; this._set(d, [n.id, 'end']); setTimeout(() => { const el = this._el(n.id); if (el) openSl(n, el, 0); }, 60); }, drag: drag(b), menu: (e) => { if (Date.now() - (this._drop || 0) < 250) return; const p = this._pos(e.currentTarget.getBoundingClientRect()); set({ bm: { id: b.id, x: -50, y: p.b + 4 }, sl: null, bar: null }); } }; }),
+      endGo: () => { const l = doc[doc.length - 1]; if (l.t === 'text' && !l.h) return this._go(l, 'start'); const n = { id: nid(), t: 'text', h: '' }; this._set(doc.concat([n]), [n.id, 'start']); },
+      slOn: !!sl, slC: 'dx-p' + (sl && sl.up ? ' up' : ''), slS: sl ? 'left:' + Math.round(sl.x) + 'px;top:' + Math.round(sl.y) + 'px' : '', slNo: !!sl && !flat.length, slG: !sl ? [] : found.map(([n, l]) => ({ n: q ? (n === 'Najczęściej' ? 'Wyniki' : n) : n, its: l.map((x) => ({ t: x[1], s: svS(x[0].split(':')[1] || x[0]), i: SV[x[0].split(':')[1] || x[0]] ? '' : x[2], k: x[4], sel: flat[si] === x ? 'true' : 'false', go: () => choose(x) })) })),
+      bmOn: !!mB, bmS: bm ? 'width:260px;left:' + bm.x + 'px;top:' + Math.round(bm.y) + 'px' : '', bmT: mB ? (TX[mB.t] || OB[mB.t] || ['Baza danych'])[0] : '', bmTx: !!mB && T(mB), bm0: !!mB && !bm.p, bm1: !!mB && bm.p === 't', bm2: !!mB && bm.p === 'c', bmGoT: () => set({ bm: Object.assign({}, bm, { p: 't' }) }), bmGoC: () => set({ bm: Object.assign({}, bm, { p: 'c' }) }), bmBack: () => set({ bm: Object.assign({}, bm, { p: null }) }), bmDup: () => this._dup(mB), bmDel: () => this._del(mB), bmLink: () => { set({ bm: null }); this._say('Skopiowano link do bloku'); },
+      tis: !cur ? [] : Object.keys(TX).map((k) => ({ t: TX[k][0], s: svS(k), i: SV[k] ? '' : TX[k][1], on: cur.t === k ? 'true' : 'false', m: cur.t === k ? '✓' : '', go: () => { this.setState({ bm: null, bar: null }); this._as(cur, k); } })),
+      cT: COL.map((c) => ({ l: c[1], s: 'color:' + c[2], on: mB && (mB.co || '') === c[0] ? 'true' : 'false', go: () => { if (mB) { upB(mB, { co: c[0] }); set({ bm: null }); } else paint('foreColor', c[2]); } })), cB: COL.map((c) => ({ l: c[1], s: 'background:' + (c[0] ? c[3] : '#fff'), on: mB && (mB.bg || '') === c[0] ? 'true' : 'false', go: () => { if (mB) { upB(mB, { bg: c[0] }); set({ bm: null }); } else paint('hiliteColor', c[3]); } })),
+      fOn: !!bar && !!bB, fS: bar ? 'left:' + Math.round(bar.x) + 'px;top:' + Math.round(bar.y) + 'px' : '', fB: !!bar && !bar.ln, fL: !!bar && !!bar.ln, fT: bB && T(bB) ? TX[bB.t][0] : '', fTA: bar && bar.p === 't' ? 'true' : 'false', fCA: bar && bar.p === 'c' ? 'true' : 'false', fTy: () => set({ bar: Object.assign({}, bar, { p: bar.p === 't' ? null : 't' }) }), fCo: () => set({ bar: Object.assign({}, bar, { p: bar.p === 'c' ? null : 'c' }) }), fP1: !!bar && bar.p === 't', fP2: !!bar && bar.p === 'c',
+      fx: !bar ? [] : [['b', 'B', 'Pogrubienie · Ctrl B', 'font-weight:700'], ['i', 'I', 'Kursywa · Ctrl I', 'font-style:italic;font-family:Georgia,serif'], ['u', 'U', 'Podkreślenie · Ctrl U', 'text-decoration:underline;text-underline-offset:2px'], ['s', 'S', 'Przekreślenie · Ctrl ⇧ S', 'text-decoration:line-through'], ['c', '</>', 'Kod · Ctrl E', 'font-family:var(--mono);font-size:12px'], ['a', 'Link', 'Link · Ctrl K', 'text-decoration:underline;text-underline-offset:3px;font-size:13px'], ['x', 'Tx', 'Wyczyść formatowanie', 'font-size:13px']].map(([k, t, l, s]) => ({ t, l, s, on: k !== 'x' && bar[k] ? 'true' : 'false', go: () => mark(k) })),
+      lnI: 'ln-' + this._u, lnV: bar ? bar.v || '' : '', lnOn: (e) => set({ bar: Object.assign({}, bar, { v: e.target.value }) }), lnKey: (e) => { e.stopPropagation(); if (e.key === 'Escape') return set({ bar: null }); if (e.key !== 'Enter') return; e.preventDefault(); const u = e.target.value.trim(); if (!okU(u)) return this._say('To nie wygląda na adres strony'); const el = this._el(bar.id), s = getSelection(); el.focus(); s.removeAllRanges(); s.addRange(this._rg); document.execCommand('createLink', false, /^https?:/.test(u) ? u : 'https://' + u); bB.h = el.innerHTML; this._chg(); set({ bar: null }); },
+      icOn: !!icB, icP: ic ? 'position:absolute;z-index:48;left:' + Math.round(ic.x) + 'px;top:' + Math.round(ic.y) + 'px' : '', icV: icB ? icB.ic : null, icPick: (v) => { if (icB) upB(icB, { ic: v || { v: '💡' } }); set({ ic: null }); }, icNo: () => set({ ic: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

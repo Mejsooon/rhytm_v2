@@ -506,17 +506,17 @@ select results_eq(
   'update i delete B nie ruszają danych A'
 );
 
--- C (Free): strona Książek nie zajmuje miejsca w limicie 3 stron
+-- C (Free): strona Książek nie zajmuje miejsca w limicie 3 baz
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
 insert into public.pages (id, title, icon, position, template_key) values ('00000000-0000-0000-0000-00000000c001', 'Książki', '', 0, 'books');
+insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, 'subscriptions' from generate_series(1, 4) as n;
+insert into public.page_blocks (page_id, type) select p.id, 'table' from public.pages as p where p.template_key in ('books', 'projects');
 select lives_ok(
-  $$insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, 'subscriptions' from generate_series(1, 3) as n$$,
-  'obok Książek mieszczą się 3 strony'
+  $$insert into public.page_blocks (page_id, type) select p.id, 'table' from public.pages as p where p.title in ('s1', 's2', 's3')$$,
+  'obok Książek mieszczą się 3 bazy'
 );
-select throws_ok(
-  $$insert into public.pages (title, icon, position, template_key) values ('s6', '', 6, 'subscriptions')$$,
-  'P0001', 'limit_free:pages', 'czwarta zwykła strona odrzucona'
-);
+select throws_ok($$insert into public.page_blocks (page_id, type) select p.id, 'table' from public.pages as p where p.title = 's4'$$,
+  'P0001', 'limit_free:pages', 'czwarta zwykła baza odrzucona');
 update public.pages set deleted_at = now() where id = '00000000-0000-0000-0000-00000000c001';
 select lives_ok($$update public.pages set deleted_at = null where id = '00000000-0000-0000-0000-00000000c001'$$, 'Książki wracają z Kosza przy pełnym limicie');
 

@@ -48,7 +48,7 @@ export function DeletePageDialog({
     };
   }, [open, page.id]);
 
-  const tytul = page.title.trim() === "" ? "Bez tytułu" : page.title;
+  const tytul = page.title.trim() === "" ? "Nowa strona" : page.title;
   const wiersze = liczba ?? page.rowCount;
 
   // „1 wiersz trafi”, „2 wiersze trafią”, „5 wierszy trafi”; strona bez wierszy nie ma czego odmieniać

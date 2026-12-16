@@ -1,4 +1,4 @@
-// Lista stron użytkownika (sidebar, /strony) z licznikiem wierszy; przy okazji
+// Lista stron głównych użytkownika (pasek boczny); przy okazji
 // zakłada strony z szablonów wybranych w onboardingu (profiles.pending_pages).
 import { cache } from "react";
 import type { Json } from "@/types/database";
@@ -17,13 +17,19 @@ import { ensureProjects } from "@/features/projects/ensure-projects";
 
 export type PageSummary = {
   id: string;
+  // Pusta = „Nowa strona”
   title: string;
+  // Zapis z icons.ts
   icon: string;
+  // Kolor strony sprzed 16.12: tylko dla ikon zapisanych bez koloru
+  color: string;
   favorite: boolean;
   templateKey: TemplateKey | null;
   position: number;
-  // Wiersze główne (bez podwierszy) w niewykasowanych tabelach strony (0 bez tabel)
+  // Wiersze główne (bez podwierszy) w niewykasowanych tabelach strony (0 bez tabel), do okna usuwania
   rowCount: number;
+  // Wszystkie podstrony, także zagnieżdżone: na nich podświetlona jest ta strona
+  children: string[];
 };
 
 
@@ -83,7 +89,7 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
   // Jedno zapytanie: strony z licznikiem wierszy (filtry na osadzonych zasobach tną usunięte bloki i wiersze)
   const { data, error } = await supabase
     .from("pages")
-    .select("id, title, icon, favorite, template_key, position, page_blocks(page_rows(count))")
+    .select("id, title, icon, color, favorite, template_key, position, parent_id, page_blocks(page_rows(count))")
     .eq("user_id", user.id)
     .is("deleted_at", null)
     // Strona systemowa (moduł Hasła) nie należy do listy stron
@@ -94,11 +100,16 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
     .order("position", { ascending: true });
   if (error || !data) return [];
 
+  const potomkowie = (id: string): string[] => data.filter((s) => s.parent_id === id).flatMap((s) => [s.id, ...potomkowie(s.id)]);
+  // Podstrona bez żywej strony nadrzędnej (np. przywrócona sama z Kosza) zostaje na liście, inaczej nie byłoby jak do niej wejść
+  const glowna = (s: (typeof data)[number]) => !data.some((n) => n.id === s.parent_id);
+
   // Dawne strony Książek i Projektów mają własne moduły
-  return data.filter((s) => !MOVED_PAGES[s.template_key ?? ""]).map((s) => ({
+  return data.filter((s) => !MOVED_PAGES[s.template_key ?? ""] && glowna(s)).map((s) => ({
     id: s.id,
     title: s.title,
     icon: s.icon,
+    color: s.color,
     favorite: s.favorite,
     templateKey: (TEMPLATE_KEYS as readonly string[]).includes(s.template_key ?? "")
       ? (s.template_key as TemplateKey)
@@ -109,5 +120,6 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
         suma + (b.page_rows ?? []).reduce((n, r) => n + (r.count ?? 0), 0),
       0,
     ),
+    children: potomkowie(s.id),
   }));
 });

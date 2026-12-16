@@ -14,7 +14,7 @@ export default function RejestracjaPage() {
         <AuthAside
           pill="Plan Free · bez karty"
           title="Zacznij od dobrego tygodnia."
-          text="Konfiguracja zajmuje 2 minuty. 3 strony i wszystkie moduły za darmo."
+          text="Konfiguracja zajmuje 2 minuty. 3 bazy danych i wszystkie moduły za darmo."
           label="Podgląd aplikacji rhytm"
         >
           <AuthWeekPreview

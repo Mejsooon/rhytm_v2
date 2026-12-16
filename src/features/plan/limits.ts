@@ -1,10 +1,11 @@
 // Limity planu Free. Pilnuje ich baza (wyzwalacze rzucają „limit_free:<rodzaj>”); te liczby służą ekranom.
+// `pages` to bazy danych w Stronach; samych stron jest dowolnie dużo.
 export const LIMITS = { pages: 3, habits: 10, templates: 3 } as const;
 
 export type LimitKind = keyof typeof LIMITS;
 
 export const LIMIT_TITLES: Record<LimitKind, string> = {
-  pages: "Masz już 3 z 3 stron",
+  pages: "Masz już 3 z 3 baz danych",
   habits: "Masz już 10 z 10 nawyków",
   templates: "Masz już 3 z 3 szablonów",
 };

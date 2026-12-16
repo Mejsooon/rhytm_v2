@@ -1,34 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { importOptionsSchema, tableSettingsPatchSchema } from "./schemas";
+import { importOptionsSchema, storedSettingsSchema } from "./schemas";
 
-const widok = (hidden: string[]) => ({
-  id: "w1",
-  name: "Widok",
-  filters: [],
-  sort: [],
-  group_by: null,
-  layout: "table" as const,
-  hidden_field_ids: hidden,
-});
-
-describe("tableSettingsPatchSchema: limity", () => {
-  it("hidden_field_ids: id do 64 znaków, do 200 pozycji (także w widokach)", () => {
-    expect(tableSettingsPatchSchema.safeParse({ hidden_field_ids: ["a".repeat(64)] }).success).toBe(true);
-    expect(tableSettingsPatchSchema.safeParse({ hidden_field_ids: ["a".repeat(65)] }).success).toBe(false);
-    expect(tableSettingsPatchSchema.safeParse({ hidden_field_ids: Array(201).fill("a") }).success).toBe(false);
-    expect(tableSettingsPatchSchema.safeParse({ views: [widok(["a".repeat(65)])] }).success).toBe(false);
-    expect(tableSettingsPatchSchema.safeParse({ views: [widok(Array(201).fill("a"))] }).success).toBe(false);
-    expect(tableSettingsPatchSchema.safeParse({ views: [widok(["a"])] }).success).toBe(true);
-  });
-
-  it("collapsed_groups: do 50 kluczy i 200 wpisów na klucz", () => {
-    const klucze = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, ["x"]]));
-    expect(tableSettingsPatchSchema.safeParse({ collapsed_groups: klucze(50) }).success).toBe(true);
-    expect(tableSettingsPatchSchema.safeParse({ collapsed_groups: klucze(51) }).success).toBe(false);
-    expect(tableSettingsPatchSchema.safeParse({ collapsed_groups: { all: Array(200).fill("x") } }).success).toBe(true);
-    expect(tableSettingsPatchSchema.safeParse({ collapsed_groups: { all: Array(201).fill("x") } }).success).toBe(false);
-  });
+it("ustawienia bazy: ukryte kolumny do 200 pozycji, widoków do 30", () => {
+  const widok = { id: "w1", name: "Widok", layout: "table", filters: [], sort: [], hidden_field_ids: [] as string[], group_by: null, date_field: null };
+  const ok = (views: object[]) => storedSettingsSchema.safeParse({ version: 2, views, active_view_id: "w1", column_widths: {} }).success;
+  expect(ok([{ ...widok, hidden_field_ids: ["a".repeat(64)] }])).toBe(true);
+  expect(ok([{ ...widok, hidden_field_ids: ["a".repeat(65)] }])).toBe(false);
+  expect(ok([{ ...widok, hidden_field_ids: Array(201).fill("a") }])).toBe(false);
+  expect(ok(Array(31).fill(widok))).toBe(false);
 });
 
 describe("importOptionsSchema", () => {
@@ -38,11 +18,3 @@ describe("importOptionsSchema", () => {
   });
 });
 
-describe("tableSettingsPatchSchema: year_goal", () => {
-  it("liczba całkowita od 1 do 1000", () => {
-    expect(tableSettingsPatchSchema.safeParse({ year_goal: 24 }).success).toBe(true);
-    expect(tableSettingsPatchSchema.safeParse({ year_goal: 0 }).success).toBe(false);
-    expect(tableSettingsPatchSchema.safeParse({ year_goal: 1001 }).success).toBe(false);
-    expect(tableSettingsPatchSchema.safeParse({ year_goal: 2.5 }).success).toBe(false);
-  });
-});

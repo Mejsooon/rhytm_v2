@@ -2,32 +2,21 @@ import { describe, expect, it } from "vitest";
 
 import { parseCsv, suggestMapping } from "./csv";
 import {
-  addView, boardLanes, canNest, cardOf, cellText, cellValue, changeWarning, detectColumns, draftChanged, draftErrors, draftOf, draftWithFormat, draftWithType, editText, endSeason,
-  exportCsv, favicon, filterChip, footer, formatNumber, importPlan, importPreview, initials, isLink, isReady, kicker, linkHref, linkName, meter, movedOrder, newRowValues, nextEpisode, openView,
-  isRowSelected, pageFromCsv, parseCell, planColumnChange, readSettings, removeView, rowNameError, settingsAfterChange, splitLinks, splitText, toggleRow, viewEquals, viewHits, viewNameError, visibleTree, watching,
+  activeLayout, addView, applySettings, boardField, boardLanes, calendarDays, cellText, cellValue, changeLayout, changeWarning, dateField, detectColumns, draftChanged, draftErrors, draftOf, draftWithFormat,
+  draftWithType, duplicateView, editText, endSeason, exportCsv, favicon, filterChip, footer, formatNumber, importPlan, importPreview, isLink, isReady, isRowSelected, linkHref, linkName, meter, movedOrder,
+  neededColumn, newRowValues, nextEpisode, pageFromCsv, parseCell, planColumnChange, readSettings, removeView, renameView, rowProps, settingsAfterChange, storedSettings, toggleRow, valuesFromFilters, viewHits,
+  visibleTree, watching,
   type FilterCond, type PageField, type PageRow, type TreeOptions,
 } from "./page-model";
-import { DZIS, filmy, pluginy, pusta, stronyInternetowe, zakupy, zakupySzerokie } from "./test-data";
+import { DZIS, filmy, pluginy, stronyInternetowe, zakupy, zakupySzerokie } from "./test-data";
 
-const tabela = (dane: ReturnType<typeof zakupy>) => ({ ...dane.blocks[0], page: dane.page });
-const { fields, rows } = tabela(zakupy());
+const { fields, rows } = zakupy();
 const pole = (id: string, lista: PageField[] = fields) => lista.find((f) => f.id === id)!;
 const wiersz = (id: string, lista: PageRow[] = rows) => lista.find((r) => r.id === id)!;
 const drzewo = (o: Partial<TreeOptions> = {}, f = fields, r = rows) => visibleTree(f, r, { query: "", filters: [], sort: [], expanded: new Set(), today: DZIS, ...o });
 const ids = (t: ReturnType<typeof drzewo>) => t.nodes.map((n) => n.row.id);
 const zbieram: FilterCond = { field_id: "st", op: "in", value: ["st-zbieram"] };
 const zwykly = (t: string) => t.replaceAll(" ", " ");
-
-describe("strona", () => {
-  it("inicjały i nadtytuł", () => {
-    expect([initials("Filmy i seriale"), initials("Zakupy"), initials("")]).toEqual(["FS", "ZA", "BT"]);
-    const p = tabela(pusta());
-    expect(kicker(p.page, p.fields, p.rows)).toBe("pusta tabela");
-    expect(kicker({ templateKey: null }, fields, rows)).toBe("nowa tabela");
-    expect(kicker({ templateKey: "films" }, fields, [])).toBe("tabela z szablonu");
-    expect(canNest({ templateKey: "films" })).toBe(false);
-  });
-});
 
 describe("podwiersze i sumy", () => {
   it("Remont to suma podwierszy, a procent zostaje własny", () => {
@@ -76,13 +65,13 @@ describe("szukanie i sortowanie", () => {
   });
   it("sortuje wiersze główne po sumie, puste na końcu w obu kierunkach", () => {
     expect(ids(drzewo({ sort: [{ field_id: "price", dir: "desc" }] }))).toEqual(["a", "d", "b", "c", "e"]);
-    const { fields: f, rows: r } = tabela(zakupySzerokie());
+    const { fields: f, rows: r } = zakupySzerokie();
     for (const dir of ["asc", "desc"] as const) expect(ids(drzewo({ sort: [{ field_id: "term", dir }] }, f, r)).slice(-2)).toEqual(["c", "e"]);
   });
 });
 
 describe("filtry", () => {
-  const { fields: f, rows: r } = tabela(zakupySzerokie());
+  const { fields: f, rows: r } = zakupySzerokie();
   it("warunek bez wartości, z błędną albo z niepasującym typem nic nie filtruje", () => {
     for (const c of [
       { field_id: "st", op: "in", value: [] },
@@ -112,31 +101,68 @@ describe("filtry", () => {
 });
 
 describe("widoki", () => {
-  const start = readSettings({ filters: [zbieram], sort: [{ field_id: "price", dir: "desc" }], hidden_field_ids: ["desc"] }, fields);
-  it("zapis, zmiana, powrót do „Wszystkich” i usunięcie", () => {
-    const s = { ...start, ...addView(start, fields, " Zbieram ") };
-    const v = s.views[0];
-    expect([v.name, s.active_view_id]).toEqual(["Zbieram", v.id]);
-    expect(viewEquals(v, s, fields)).toBe(true);
-    expect(viewEquals(v, { ...s, filters: [...s.filters, { field_id: "price", op: "gte", value: "" }] }, fields)).toBe(true);
-    expect(viewEquals(v, { ...s, sort: [] }, fields)).toBe(false);
-    expect(viewHits(v.filters, fields, rows, DZIS)).toBe(3);
-    const wszystkie = { ...s, ...openView(s, null) };
-    expect(wszystkie).toMatchObject({ active_view_id: null, filters: [], sort: [], hidden_field_ids: [], all_view: null });
-    expect({ ...wszystkie, ...openView(wszystkie, v.id) }).toMatchObject({ filters: [zbieram], hidden_field_ids: ["desc"] });
-    expect({ ...s, ...removeView(s, v.id) }).toMatchObject({ views: [], active_view_id: null, filters: [] });
+  const cena = { field_id: "price", dir: "desc" as const };
+  it("dawny zapis: „Wszystkie” jest pierwszym widokiem, a zapisany następnym", () => {
+    const widok = { id: "v1", name: "Zbieram", filters: [zbieram], sort: [], group_by: "st", hidden_field_ids: [] };
+    const s = readSettings({ layout: "board", sort: [cena], hidden_field_ids: ["desc", "name", "nie-ma"], views: [widok], active_view_id: null }, fields);
+    expect(s.views.map((v) => [v.id, v.name, v.layout, v.filters.length])).toEqual([["all", "Tablica", "board", 0], ["v1", "Zbieram", "table", 1]]);
+    // Kolumny nazwy nie da się ukryć, a śladów po usuniętej nie ma
+    expect(s).toMatchObject({ active_view_id: "all", layout: "board", sort: [cena], hidden_field_ids: ["desc"] });
   });
-  it("nazwa „Wszystkie” i powtórzona są zajęte", () => {
-    const { views = [] } = addView(start, fields, "Zbieram");
-    expect([viewNameError("wszystkie", []), viewNameError("zbieram", views), viewNameError("zbieram", views, views[0].id), viewNameError(" ", [])]).toEqual([
-      "Taki widok już jest.", "Taki widok już jest.", null, "Wpisz nazwę widoku.",
-    ]);
+  it("dawny zapis z otwartym widokiem: bierze on to, co było na ekranie, a „Wszystkie” swój stan", () => {
+    const widok = { id: "v1", name: "Tabela", filters: [], sort: [], hidden_field_ids: [] };
+    const s = readSettings({ filters: [zbieram], sort: [cena], hidden_field_ids: [], all_view: { sort: [{ field_id: "st", dir: "asc" }] }, views: [widok], active_view_id: "v1" }, fields);
+    expect(s).toMatchObject({ active_view_id: "v1", filters: [zbieram], sort: [cena] });
+    expect(s.views.map((v) => v.name)).toEqual(["Tabela", "Tabela 2"]);
+    expect(s.views[0]).toMatchObject({ id: "all", filters: [], sort: [{ field_id: "st", dir: "asc" }] });
   });
-  it("dawny zapis z otwartym widokiem pokazuje jego filtry, a „Wszystkie” pamiętają swoje sortowanie", () => {
-    const widok = { id: "v1", name: "Zbieram", filters: [zbieram], sort: [], group_by: "st", layout: "table" as const, hidden_field_ids: [] };
-    const s = readSettings({ views: [widok], active_view_id: "v1", filters: [], sort: [{ field_id: "price", dir: "asc" }], group_by: "st" }, fields);
-    expect(s).toMatchObject({ filters: [zbieram], sort: [], group_by: null, all_view: { sort: [{ field_id: "price", dir: "asc" }] } });
-    expect(viewEquals(s.views[0], s, fields)).toBe(true);
+  it("najdawniejszy zapis bez all_view: filtry i sortowanie należały do „Wszystkich”", () => {
+    const widok = { id: "v1", name: "Zbieram", filters: [zbieram], sort: [], group_by: "st", hidden_field_ids: [] };
+    const s = readSettings({ views: [widok], active_view_id: "v1", filters: [], sort: [cena] }, fields);
+    expect(s).toMatchObject({ active_view_id: "v1", filters: [zbieram], sort: [] });
+    expect(s.views[0]).toMatchObject({ id: "all", sort: [cena] });
+  });
+  it("nowy zapis wraca bez zmian, a pusty albo zepsuty daje jedną Tabelę", () => {
+    const { settings } = zakupy();
+    expect(storedSettings(readSettings(settings, fields))).toEqual(settings);
+    for (const zly of [null, {}, { version: 2, views: [] }, { version: 2, views: "x" }]) expect(readSettings(zly, fields).views.map((v) => [v.name, v.layout])).toEqual([["Tabela", "table"]]);
+  });
+  it("applySettings zmienia tylko otwarty widok, a przejście pokazuje stan innego", () => {
+    const s = readSettings(zakupy().settings, fields);
+    const zmieniony = applySettings(s, { filters: [zbieram], hidden_field_ids: ["st"] });
+    expect(zmieniony.views.map((v) => v.filters.length)).toEqual([1, 0, 1]);
+    const lista = applySettings(zmieniony, { active_view_id: "v2" });
+    expect(lista).toMatchObject({ layout: "list", hidden_field_ids: ["desc"], sort: [cena] });
+    expect(applySettings(lista, { active_view_id: "v0" })).toMatchObject({ filters: [zbieram], hidden_field_ids: ["st"] });
+  });
+  it("dodanie, kopia, nazwa i usunięcie; ostatni widok zostaje", () => {
+    let s = readSettings(null, fields);
+    expect(removeView(s, "all")).toEqual({});
+    s = applySettings(s, addView(s, "table"));
+    expect([s.views.map((v) => v.name), s.active_view_id]).toEqual([["Tabela", "Tabela 2"], s.views[1].id]);
+    s = applySettings(s, duplicateView(s, "all"));
+    expect([s.views.map((v) => v.name), s.active_view_id]).toEqual([["Tabela", "Tabela 3", "Tabela 2"], s.views[1].id]);
+    expect(renameView(s, "all", "  ")).toEqual({});
+    s = applySettings(s, renameView(s, "all", " Moje "));
+    s = applySettings(s, removeView(s, s.active_view_id));
+    expect([s.views.map((v) => v.name), s.active_view_id]).toEqual([["Moje", "Tabela 2"], "all"]);
+  });
+  it("changeLayout przemianowuje tylko nazwę nadaną od układu", () => {
+    const s = readSettings(zakupy().settings, fields);
+    expect(applySettings(s, changeLayout(s, "board")).views.map((v) => [v.name, v.layout])).toEqual([["Tablica 2", "board"], ["Tablica", "board"], ["Zbieram", "list"]]);
+    const zbieramy = applySettings(s, { active_view_id: "v2" });
+    expect(applySettings(zbieramy, changeLayout(zbieramy, "cards")).views[2]).toMatchObject({ name: "Zbieram", layout: "cards", filters: [zbieram] });
+    expect(changeLayout(s, "table").views).toEqual(s.views);
+  });
+  it("brakująca kolumna: Status dla Tablicy, Data dla Kalendarza; bez niej widok wraca do Tabeli", () => {
+    const tytul = fields.slice(0, 1);
+    expect(neededColumn("board", tytul)).toMatchObject({ name: "Status", type: "status", options: [{ label: "Do zrobienia" }, { label: "W trakcie" }, { label: "Gotowe" }] });
+    expect(neededColumn("calendar", [{ ...tytul[0], name: "data" }])).toMatchObject({ name: "Data 2", type: "date" });
+    expect([neededColumn("board", fields), neededColumn("list", tytul)]).toEqual([null, null]);
+    expect(activeLayout(readSettings({ layout: "board" }, tytul), tytul)).toBe("table");
+  });
+  it("liczba trafień liczy też podwiersze", () => {
+    expect(viewHits([zbieram], fields, rows, DZIS)).toBe(3);
   });
 });
 
@@ -144,21 +170,22 @@ describe("komórki i nowy wiersz", () => {
   it("czyta liczby i daty albo mówi, co poprawić", () => {
     expect(parseCell(pole("price"), "1 234,50 zł")).toEqual({ ok: true, value: 1234.5 });
     expect(parseCell(pole("price"), "dużo")).toEqual({ ok: false, message: "To pole przyjmuje tylko liczby." });
-    const termin = pole("term", tabela(zakupySzerokie()).fields);
+    const termin = pole("term", zakupySzerokie().fields);
     expect(parseCell(termin, "01.04.2027")).toEqual({ ok: true, value: "2027-04-01" });
     for (const zla of ["31.02.2027", "2027"]) expect(parseCell(termin, zla)).toEqual({ ok: false, message: "Datę wpisz jako dd.mm.rrrr." });
-    expect(parseCell(pole("name"), " ")).toEqual({ ok: false, message: "Wiersz musi mieć nazwę." });
+    expect(parseCell(pole("name"), " ")).toEqual({ ok: true, value: null });
     expect(parseCell(pole("desc"), " ")).toEqual({ ok: true, value: null });
   });
   it("pole edycji nie zaokrągla, a ekran tak", () => {
     expect([zwykly(editText(1234.5678, pole("price"))), zwykly(formatNumber(1234.5678, "eur")), cellText(0, pole("price")), cellText(null, pole("price"))]).toEqual(["1 234,5678", "1 234,57 €", "za darmo", "—"]);
   });
-  it("powtórzona nazwa jest zajęta tylko wśród wierszy głównych", () => {
-    expect([rowNameError("APARAT ", rows, fields), rowNameError("Kuchnia", rows, fields), rowNameError(" ", rows, fields)]).toEqual(["Taki wiersz już jest.", null, "Wpisz nazwę wiersza."]);
-  });
   it("wartości nowego wiersza: domyślna opcja szablonu, „Dodano” = dziś, inna data pusta", () => {
-    expect(newRowValues(pluginy().blocks[0].fields, DZIS)).toEqual({ st: "st-do-sprawdzenia", add: DZIS });
-    expect(newRowValues(tabela(zakupySzerokie()).fields, DZIS)).toEqual({ st: "st-kupione" });
+    expect(newRowValues(pluginy().fields, DZIS)).toEqual({ st: "st-do-sprawdzenia", add: DZIS });
+    expect(newRowValues(zakupySzerokie().fields, DZIS)).toEqual({ st: "st-kupione" });
+  });
+  it("nowy wiersz bierze z filtra pierwszą opcję z warunków „to”", () => {
+    expect(valuesFromFilters([{ ...zbieram, value: ["nie-ma", "st-pomysł", "st-zbieram"] }, { field_id: "price", op: "gte", value: "5" }, { field_id: "st", op: "not_in", value: ["st-kupione"] }], fields)).toEqual({ st: "st-zbieram" });
+    expect(valuesFromFilters([{ field_id: "st", op: "in", value: [] }], fields)).toEqual({});
   });
 });
 
@@ -205,7 +232,7 @@ describe("kolumny", () => {
   });
   it("zmiana typu zdejmuje sortowanie i warunki tej kolumny, także z widoków", () => {
     const s = readSettings({ filters: [zbieram], sort: [{ field_id: "st", dir: "asc" }], views: [{ id: "v", name: "V", filters: [zbieram], sort: [], group_by: null, layout: "table", hidden_field_ids: [] }] }, fields);
-    expect(settingsAfterChange(s, pole("st"), { ...pole("st"), type: "text" })).toMatchObject({ sort: [], filters: [], views: [{ filters: [] }] });
+    expect(settingsAfterChange(s, pole("st"), { ...pole("st"), type: "text" })).toMatchObject({ sort: [], filters: [], views: [{ sort: [], filters: [] }, { filters: [] }] });
     expect(settingsAfterChange(s, pole("st"), { ...pole("st"), type: "select" })).toMatchObject({ filters: [zbieram] });
     expect(settingsAfterChange(s, pole("st"), pole("st"))).toBeNull();
   });
@@ -217,7 +244,7 @@ describe("kolumny", () => {
 
 describe("filmy", () => {
   it("„+1” i „Koniec sezonu” działają po rolach, więc zmiana nazw ich nie psuje", () => {
-    const { fields: f, rows: r } = tabela(filmy());
+    const { fields: f, rows: r } = filmy();
     const inne = f.map((x) => ({ ...x, name: `${x.name} 2`, config: { ...x.config, options: x.config.options?.map((o) => ({ ...o, label: `${o.label}…` })) } }));
     expect(r.filter((x) => watching(x, inne)).map((x) => x.values.name)).toEqual(["The Last of Us", "Severance"]);
     expect(nextEpisode(r[0], inne)).toEqual({ values: { odc: 5 }, toast: "The Last of Us · sezon 2, odcinek 5" });
@@ -227,21 +254,44 @@ describe("filmy", () => {
   });
 });
 
-describe("karty i tablica", () => {
-  it("kolumna „Bez statusu” jest tylko wtedy, gdy ma wiersze", () => {
-    const { fields: f, rows: r } = tabela(pluginy());
-    expect(boardLanes(f, drzewo({}, f, r)).map((l) => [l.label, l.rows.length])).toEqual([["Używam", 4], ["Do sprawdzenia", 2], ["Porzucone", 1]]);
+describe("tablica, właściwości i kalendarz", () => {
+  it("kolumna „Bez statusu” jest tylko wtedy, gdy ma wiersze; grupować da się też po Wyborze", () => {
+    const { fields: f, rows: r } = pluginy();
+    const status = boardField(f)!;
+    expect(status.id).toBe("st");
+    expect(boardLanes(status, drzewo({}, f, r)).map((l) => [l.label, l.rows.length])).toEqual([["Używam", 4], ["Do sprawdzenia", 2], ["Porzucone", 1]]);
     const bez = r.map((x, i) => (i ? x : { ...x, values: { name: "X" } }));
-    expect(boardLanes(f, drzewo({}, f, bez)).at(-1)).toMatchObject({ id: "", label: "Bez statusu", rows: [{ id: "r0" }] });
+    expect(boardLanes(status, drzewo({}, f, bez)).at(-1)).toMatchObject({ id: "", label: "Bez statusu", rows: [{ id: "r0" }] });
+    const cat = boardField(f, { group_by: "cat" })!;
+    expect(boardLanes(cat, drzewo({}, f, bez)).map((l) => l.label)).toEqual(["Workflow", "Frontend", "Bezpieczeństwo", "Dane", "Design", "Bez wyboru"]);
   });
-  it("karta strony i karta serialu", () => {
-    const s = tabela(stronyInternetowe());
-    const framer = s.rows.find((x) => x.values.name === "Framer")!;
-    expect({ ...cardOf(framer, s.fields, s.rows), price: zwykly(cardOf(framer, s.fields, s.rows).price!) }).toMatchObject({ domain: "framer.com", note: "Strony dla klientów.", rating: "4 / 5", price: "60 zł / mies.", tag: { label: "Narzędzia" } });
-    expect(cardOf(s.rows[0], s.fields, s.rows).price).toBe("za darmo");
-    expect(cardOf({ ...s.rows[0], values: { name: "Bez ceny" } }, s.fields, s.rows).price).toBeNull();
-    const f = tabela(filmy());
-    expect(cardOf(f.rows[0], f.fields, f.rows).sub).toBe("Serial · HBO Max · S2 E4");
+  it("właściwości: bez nazwy, ukrytych, pustych, zer i kolumny grupującej", () => {
+    const s = stronyInternetowe();
+    const u = readSettings(s.settings, s.fields);
+    const teksty = (nazwa: string, ust = u, skip?: string) => rowProps(s.rows.find((x) => x.values.name === nazwa)!, s.fields, ust, s.rows, skip).map((p) => zwykly(p.text));
+    expect(teksty("Framer")).toEqual(["framer.com", "Narzędzia", "★★★★", "Strony dla klientów."]);
+    const zKosztem = applySettings(u, { hidden_field_ids: [] });
+    expect(teksty("Framer", zKosztem, "cat")).toEqual(["framer.com", "★★★★", "60 zł", "Strony dla klientów."]);
+    expect(teksty("LeetCode", zKosztem)).toEqual(["leetcode.com", "Nauka", "★★★"]);
+    const f = filmy();
+    expect(rowProps(f.rows[0], f.fields, readSettings(null, f.fields), f.rows).map((p) => p.text)).toContain("Sezon 2");
+    // Nadrzędny pokazuje sumę podwierszy
+    expect(rowProps(wiersz("a"), fields, readSettings(null, fields), rows).map((p) => zwykly(p.text))).toEqual(["Do końca wakacji", "Zbieram", "21 400 zł", "45%"]);
+  });
+  it("kalendarz: pełne tygodnie od poniedziałku, wiersze w swoim dniu, licznik bez daty", () => {
+    const { fields: f, rows: r } = zakupySzerokie();
+    const termin = dateField(f)!;
+    const { days, undated } = calendarDays("2026-11", termin, drzewo({}, f, r));
+    expect([days.length, days[0].iso, days.at(-1)!.iso, days[0].outside, days[5].weekend]).toEqual([42, "2026-10-26", "2026-12-06", true, true]);
+    expect(days.filter((d) => d.rows.length).map((d) => [d.iso, d.rows.map((x) => x.id)])).toEqual([["2026-11-10", ["a3"]], ["2026-11-20", ["b2"]]]);
+    expect(undated).toBe(5);
+    expect(calendarDays("2027-02", termin, drzewo({}, f, r)).days).toHaveLength(28);
+  });
+  it("kalendarz z filtrem pomija nadrzędny, który sam nie pasuje", () => {
+    const { fields: f, rows: r } = zakupySzerokie();
+    const t = drzewo({ filters: [{ field_id: "st", op: "in", value: ["st-kupione"] }] }, f, r);
+    const widoczne = (m: string) => calendarDays(m, dateField(f)!, t).days.flatMap((d) => d.rows.map((x) => x.id));
+    expect([widoczne("2026-11"), widoczne("2027-08")]).toEqual([["a3"], []]);
   });
 });
 
@@ -249,7 +299,6 @@ describe("linki", () => {
   it("rozpoznaje adresy, a do href wpuszcza tylko http i https", () => {
     expect(["ikea.com/pl", "https://x.pl", "nic", "a b.pl"].map(isLink)).toEqual([true, true, false, false]);
     expect(["ikea.com/pl", "http://x.pl/", "javascript:alert(1)", "data:text/html,x", ""].map(linkHref)).toEqual(["https://ikea.com/pl", "http://x.pl/", null, null, null]);
-    expect(splitLinks("roadmap.sh\n\n nie link \nhttps://mdn.dev")).toEqual({ links: ["roadmap.sh", "https://mdn.dev"], bad: 1 });
     expect([linkName("https://www.roadmap.sh/x"), favicon("www.ikea.com").letter]).toEqual(["Roadmap", "I"]);
   });
 });
@@ -270,10 +319,10 @@ describe("CSV", () => {
   });
   it("podgląd liczy tyle wierszy, ile doda import, także podwiersze", () => {
     const csv = plik("Rzecz;Wiersz nadrzędny\nRemont mieszkania;\nKuchnia;Remont mieszkania\nBalkon;Remont mieszkania\nOgród;\nAltana;Ogród\n");
-    for (const [skip, nested, ile] of [[true, true, 3], [false, true, 5], [true, false, 4]] as const) {
-      const p = importPreview(csv, suggestMapping(csv.header, fields), fields, rows, skip, nested);
+    for (const [skip, ile] of [[true, 3], [false, 5]] as const) {
+      const p = importPreview(csv, suggestMapping(csv.header, fields), fields, rows, skip);
       expect(p).toEqual({ error: null, duplicates: ["Remont mieszkania"], count: ile, warnings: {} });
-      expect(importPlan(csv, suggestMapping(csv.header, fields), fields, rows, skip, nested).rows).toHaveLength(ile);
+      expect(importPlan(csv, suggestMapping(csv.header, fields), fields, rows, skip).rows).toHaveLength(ile);
     }
   });
   it("podgląd mówi, ile wartości nie pasuje do typu kolumny, licząc tylko dodawane wiersze", () => {
@@ -337,17 +386,4 @@ describe("zaznaczanie", () => {
     expect([...z]).toEqual(["a2", "a3", "a4"]);
     expect([...toggleRow(wiersz("a2"), z, rows)]).toEqual(["a3", "a4"]);
   });
-});
-
-it("splitText: nic nie ginie, nie tnie słów ani znaków złożonych z dwóch", () => {
-  const slowa = Array.from({ length: 3000 }, (_, i) => `s${i}`).join(" ");
-  const czesci = splitText(slowa);
-  expect(czesci.join(" ")).toBe(slowa);
-  const emoji = `a${"😀".repeat(4000)}`;
-  expect(splitText(emoji).join("")).toBe(emoji);
-  for (const c of [...czesci, ...splitText(emoji)]) {
-    expect(c.length).toBeLessThanOrEqual(5000);
-    expect(c.isWellFormed()).toBe(true);
-  }
-  expect(splitText("krótki")).toEqual(["krótki"]);
 });

@@ -1,14 +1,16 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-15 (pasek, okno bloku i okna Sportu scalone, PR 97 i 98).
+Ostatnia aktualizacja: 2026-12-16 (Strony na wzór Notion scalone, PR 100).
 
 ## Następny krok (start w nowym czacie)
 
-**Teraz: Strony są scalone (PR 95) i na produkcji; czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-15-strony-design.md`, dziennik i „Do decyzji” w `dziennik/2026-12-15.md`).
+**Teraz: Strony na wzór Notion (kanwa z 16.12) są scalone (PR 100); czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-16-strony-dokument-design.md`, plan `plans/2026-12-16-strony-dokument.md`, „Do decyzji” 1–12 w `dziennik/2026-12-16.md`). Strona jest dokumentem z blokami, a tabela blokiem „baza danych” z własnymi widokami. Migracja `20261229100000_strony_dokument` jest na produkcji. Po wdrożeniu nie cofać aplikacji: stara wersja nie odczyta dokumentów.
+
+**Wcześniej: Strony są scalone (PR 95) i na produkcji; czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-15-strony-design.md`, dziennik i „Do decyzji” w `dziennik/2026-12-15.md`).
 - **Czytelność na gotowych ekranach** (kanwa z 15.12): scalona 15.12 (PR 96), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–5 w `dziennik/2026-12-15.md`.
 - **Zwijanie paska i okno bloku** (kanwa z 15.12): scalone 15.12 (PR 97), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–5 w `dziennik/2026-12-15.md`.
 - **Okna Sportu w krokach** (kanwa z 15.12): scalone 15.12 (PR 98), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–6 w `dziennik/2026-12-15.md`.
-- **Zadania z projektu w bloku i powód niezrobionego na Dziś** (kanwa z 15.12): gałąź `feat/zadania-w-bloku`, bez migracji, czeka na „scal do main”. „Do decyzji” 1–4 w `dziennik/2026-12-15.md`. Potem sekcje: Ustawienia i Kosz, Logowanie i Onboarding.
+- **Zadania z projektu w bloku i powód niezrobionego na Dziś** (kanwa z 15.12): scalone 15.12 (PR 99), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–4 w `dziennik/2026-12-15.md`. Potem sekcje: Ustawienia i Kosz, Logowanie i Onboarding.
 - Do Ustawień odłożone: powiadomienia Podróży (wylot, check-in, płatność), limit 3 podróży w planie Free, powiadomienie o posiłku, limit 8 przepisów w planie Free, przebudowa karty „Cele”. Do Onboardingu: krok z kcal. Osobno: produkty markowe.
 - Zacząć od świeżej kopii roboczej z `origin/main`. Kolejność pracy i wskazówki dla wszystkich sekcji są w punkcie „Pieniądze” niżej.
 - `cacheComponents` trzyma opuszczony ekran w `<Activity>`: stan zostaje po wyjściu, więc to, co ma zniknąć, czyścić w sprzątaniu `useLayoutEffect`.

@@ -1,7 +1,7 @@
 "use client";
 
-// Komórka tabeli (CMPage): tekst, liczbę i datę wpisuje się w miejscu, reszta działa jednym kliknięciem.
-// Nazwę wiersza rysuje page-grid.
+// Komórka tabeli (CMDatabase): tekst, liczbę i datę wpisuje się w miejscu, reszta działa jednym kliknięciem.
+// Nazwę wiersza rysuje page-grid-row.
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Check, ExternalLink } from "lucide-react";
@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import { cellText, cellValue, editText, isSummed, linkHref, nextEpisode, parseCell, rowTitle, type PageField, type PageRow } from "../page-model";
-import type { PageStore } from "../use-page-store";
+import type { DatabaseStore } from "../database-store";
 import { OptionMenu } from "./option-menu";
 import { Favicon, Meter, OptionPill } from "./parts";
 
@@ -17,7 +17,7 @@ export const PTASZEK =
   "relative grid size-4 cursor-pointer place-items-center rounded-[4px] border border-[#8a8a86] bg-white p-0 text-white outline-none focus-visible:shadow-focus aria-[checked=mixed]:border-[#18181b] aria-[checked=mixed]:bg-[#18181b] aria-checked:border-[#18181b] aria-checked:bg-[#18181b]";
 const NAPIS = "block min-w-0 truncate";
 
-export function GridCell({ store, row, field }: { store: PageStore; row: PageRow; field: PageField }) {
+export function GridCell({ store, row, field }: { store: DatabaseStore; row: PageRow; field: PageField }) {
   switch (field.type) {
     case "select":
     case "status":
@@ -51,7 +51,7 @@ export function GridCell({ store, row, field }: { store: PageStore; row: PageRow
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`Otwórz ${cellText(adres, field)} w nowej karcie`}
-          className="group/link inline-flex max-w-full min-w-0 items-center gap-2.5 rounded-[4px] align-middle no-underline outline-none hover:underline hover:underline-offset-[3px] focus-visible:shadow-focus"
+          className="group/link inline-flex max-w-full min-w-0 items-center gap-2.5 rounded-[4px] align-middle text-[#18181b]! no-underline! outline-none hover:underline! hover:underline-offset-[3px] focus-visible:shadow-focus"
         >
           <Favicon url={adres} />
           {napis}
@@ -64,26 +64,47 @@ export function GridCell({ store, row, field }: { store: PageStore; row: PageRow
   }
 }
 
-// Tekst, liczba i data: klik otwiera pole (w całej komórce, patrz page-grid-row), Enter i wyjście zapisują, Esc zostawia poprzednią wartość
-function Wpisywana({ store, row, field }: { store: PageStore; row: PageRow; field: PageField }) {
-  const [szkic, setSzkic] = useState<string | null>(null);
+// Pole w komórce: Enter i wyjście zapisują, Esc zostawia poprzednią wartość. `onDone` dostaje tekst albo null, gdy nic się nie zmieniło;
+// `fokus` = wróć fokusem na przycisk komórki.
+export function CellInput({ label, start, number = false, placeholder, className, onDone }: { label: string; start: string; number?: boolean; placeholder?: string; className?: string; onDone: (tekst: string | null, fokus: boolean) => void }) {
+  const [szkic, setSzkic] = useState(start);
+  const gotowe = useRef(false);
+  const koniec = (zapisz: boolean, fokus: boolean) => {
+    if (gotowe.current) return;
+    gotowe.current = true;
+    onDone(zapisz && szkic !== start ? szkic : null, fokus);
+  };
+  return (
+    <input
+      autoFocus
+      aria-label={label}
+      value={szkic}
+      inputMode={number ? "decimal" : undefined}
+      placeholder={placeholder}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => setSzkic(e.target.value)}
+      onBlur={() => koniec(true, false)}
+      onKeyDown={(e) => {
+        if ((e.key !== "Enter" && e.key !== "Escape") || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        e.stopPropagation();
+        koniec(e.key === "Enter", true);
+      }}
+      className={cn("h-8 w-full min-w-0 rounded-[6px] border border-[#3f7350] bg-white px-1.5 text-[13px] text-[#18181b] outline-none placeholder:text-[#6b6b73]", className)}
+    />
+  );
+}
+
+// Tekst, liczba i data: klik otwiera pole (w całej komórce, patrz page-grid-row)
+function Wpisywana({ store, row, field }: { store: DatabaseStore; row: PageRow; field: PageField }) {
+  const [edycja, setEdycja] = useState(false);
   const przycisk = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => () => setSzkic(null), []);
+  useLayoutEffect(() => () => setEdycja(false), []);
   const { rows, fields } = store;
   const wartosc = cellValue(row, field, rows);
   const napis = cellText(wartosc, field);
   const tytul = rowTitle(row, fields);
   const odcinek = field.config.role === "episode" ? nextEpisode(row, fields) : null;
-
-  function zamknij(zapisz: boolean, fokus: boolean) {
-    if (szkic === null) return;
-    flushSync(() => setSzkic(null));
-    if (fokus) przycisk.current?.focus();
-    if (!zapisz || szkic === editText(wartosc, field)) return;
-    const w = parseCell(field, szkic);
-    if (w.ok) void store.setCell(row.id, field.id, w.value);
-    else toast.error(w.message, { id: "strony-blad" });
-  }
 
   const klasa = cn(
     NAPIS,
@@ -92,22 +113,21 @@ function Wpisywana({ store, row, field }: { store: PageStore; row: PageRow; fiel
   );
   return (
     <div className="flex min-w-0 items-center gap-2">
-      {szkic !== null ? (
-        <input
-          autoFocus
-          aria-label={`${field.name}, ${tytul}`}
-          value={szkic}
-          inputMode={field.type === "number" ? "decimal" : undefined}
+      {edycja ? (
+        <CellInput
+          label={`${field.name}, ${tytul}`}
+          start={editText(wartosc, field)}
+          number={field.type === "number"}
           placeholder={field.type === "date" ? "dd.mm.rrrr" : undefined}
-          onFocus={(e) => e.target.select()}
-          onChange={(e) => setSzkic(e.target.value)}
-          onBlur={() => zamknij(true, false)}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" && e.key !== "Escape") return;
-            e.preventDefault();
-            zamknij(e.key === "Enter", true);
+          className="-mx-[7px]"
+          onDone={(tekst, fokus) => {
+            flushSync(() => setEdycja(false));
+            if (fokus) przycisk.current?.focus();
+            if (tekst === null) return;
+            const w = parseCell(field, tekst);
+            if (w.ok) void store.setCell(row.id, field.id, w.value);
+            else toast.error(w.message, { id: "strony-blad" });
           }}
-          className="-mx-[7px] h-8 w-full min-w-0 rounded-[6px] border border-[#3f7350] bg-white px-1.5 text-[13px] outline-none"
         />
       ) : isSummed(row, field, rows) ? (
         <span title="Suma podwierszy" className={klasa}>
@@ -119,7 +139,7 @@ function Wpisywana({ store, row, field }: { store: PageStore; row: PageRow; fiel
           type="button"
           data-edytuj=""
           aria-label={`${field.name}, ${tytul}: ${napis}. Edytuj`}
-          onClick={() => setSzkic(editText(wartosc, field))}
+          onClick={() => setEdycja(true)}
           className={cn(klasa, "h-8 cursor-text rounded-[4px] border-0 bg-transparent p-0 text-left outline-none hover:text-[#18181b] focus-visible:shadow-focus", field.type === "text" && "flex-1")}
         >
           {napis}
@@ -141,7 +161,7 @@ function Wpisywana({ store, row, field }: { store: PageStore; row: PageRow; fiel
   );
 }
 
-function Opcja({ store, row, field }: { store: PageStore; row: PageRow; field: PageField }) {
+function Opcja({ store, row, field }: { store: DatabaseStore; row: PageRow; field: PageField }) {
   const [otwarte, setOtwarte] = useState(false);
   const plakietka = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => () => setOtwarte(false), []);
@@ -159,7 +179,7 @@ function Opcja({ store, row, field }: { store: PageStore; row: PageRow; field: P
         onClick={() => setOtwarte(!otwarte)}
         className="inline-flex max-w-full cursor-pointer rounded-[6px] border-0 bg-transparent p-0 align-middle transition-[filter] outline-none hover:brightness-[.96] focus-visible:shadow-focus aria-expanded:shadow-[0_0_0_2px_#fff,0_0_0_3px_#18181b]"
       >
-        <OptionPill option={opcja} />
+        <OptionPill option={opcja} className="text-[14px] font-normal" />
       </button>
       {otwarte && <OptionMenu row={row} field={field} anchor={plakietka} onClose={() => setOtwarte(false)} />}
     </>
@@ -167,7 +187,7 @@ function Opcja({ store, row, field }: { store: PageStore; row: PageRow; field: P
 }
 
 // Pięć kwadratów; klik w bieżącą ocenę ją zdejmuje. Strzałki przechodzą między kwadratami.
-function Ocena({ store, row, field }: { store: PageStore; row: PageRow; field: PageField }) {
+function Ocena({ store, row, field }: { store: DatabaseStore; row: PageRow; field: PageField }) {
   const ocena = (cellValue(row, field, store.rows) as number | null) ?? 0;
   return (
     <span

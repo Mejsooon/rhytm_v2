@@ -34,32 +34,35 @@ export async function poHydratacji(element: Locator): Promise<void> {
   await expect.poll(() => element.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps")))).toBe(true);
 }
 
-// Strona (tabela użytkownika) otwarta i gotowa do klikania
+// Strona z bazą danych otwarta i gotowa do klikania
 export async function otworzStrone(page: Page, id: string, tytul: string): Promise<void> {
   await page.goto(`/strony/${id}`);
   await stronaGotowa(page, tytul);
 }
 export async function stronaGotowa(page: Page, tytul: string): Promise<void> {
   await expect(page.getByRole("heading", { name: tytul, level: 1, exact: true })).toBeVisible();
-  await poHydratacji(page.getByRole("button", { name: "Filtruj" }));
+  // Edytor zakłada się w przeglądarce, a baza razem z nim
+  await poHydratacji(page.getByRole("button", { name: "Filtr", exact: true }).first());
 }
 
-// „+” przy grupie „Strony” → okno „Nowa strona”. start to karta „Jak zacząć” albo nazwa szablonu; bez nazwy zostaje nazwa szablonu
-export async function oknoNowejStrony(page: Page): Promise<Locator> {
+// Tekst i tytuł strony są już w bazie. Napis zmienia się w chwili pisania, więc wystarczy poczekać, aż wróci.
+export async function zapisano(page: Page): Promise<void> {
+  await expect(page.getByRole("status").filter({ hasText: /^Zapisano$/ })).toBeVisible({ timeout: 15_000 });
+}
+export const trescStrony = (page: Page): Locator => page.getByRole("textbox", { name: "Treść strony", exact: true });
+
+// „+” przy grupie „Strony” od razu zakłada pustą kartkę z kursorem w tytule
+export async function nowaStrona(page: Page, tytul: string): Promise<string> {
   const plus = page.getByRole("navigation", { name: "Główna nawigacja", exact: true }).getByRole("button", { name: "Nowa strona" });
   await poHydratacji(plus);
+  const przed = page.url();
   await plus.click();
-  return page.getByRole("dialog", { name: "Nowa strona" });
-}
-export async function utworzStrone(page: Page, start: { szablon: string } | "Pusta tabela", nazwa = ""): Promise<string> {
-  const okno = await oknoNowejStrony(page);
-  if (start === "Pusta tabela") await okno.getByRole("radio", { name: /^Pusta tabela/ }).click();
-  else await okno.getByRole("radio", { name: new RegExp(`^${start.szablon}`) }).click();
-  if (nazwa) await okno.getByRole("textbox", { name: "Nazwa strony" }).fill(nazwa);
-  await okno.getByRole("button", { name: "Utwórz stronę" }).click();
-  await expect(okno).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: nazwa || (start as { szablon: string }).szablon, level: 1, exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL((url) => /\/strony\/[0-9a-f-]{36}$/.test(url.href) && url.href !== przed);
+  const pole = page.getByRole("textbox", { name: "Tytuł strony" });
+  await expect(pole).toBeFocused();
+  await expect(trescStrony(page)).toBeVisible();
+  await pole.fill(tytul);
+  await zapisano(page);
   return page.url().split("/").at(-1)!;
 }
 

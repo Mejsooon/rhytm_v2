@@ -10,8 +10,8 @@ import { LIMITS, type LimitKind } from "./limits";
 
 export type Plan = "free" | "pro";
 
-const NAZWY: [LimitKind, string][] = [
-  ["pages", "Strony"],
+const NAZWY: [LimitKind, string, string?][] = [
+  ["pages", "Strony", "bazy danych"],
   ["habits", "Nawyki"],
   ["templates", "Szablony treningów"],
 ];
@@ -20,7 +20,7 @@ const CECHY_FREE = [
   "Kalendarz bloków z zadaniami",
   "Sport, nawyki i sen ze statystykami",
   "Sejf na hasła",
-  "Do 3 stron, 10 nawyków, 3 szablonów treningów",
+  "Do 3 baz danych w Stronach, 10 nawyków, 3 szablonów treningów",
 ];
 
 const CECHY_PRO = [
@@ -64,7 +64,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
           </div>
         </CardHeader>
         <dl className="m-0 flex flex-col px-6 gap-0 pb-3">
-          {NAZWY.map(([k, nazwa]) => {
+          {NAZWY.map(([k, nazwa, podpis]) => {
             const pelne = !pro && usage[k] >= LIMITS[k];
             return (
               <div
@@ -77,7 +77,10 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
                   k === (pro ? "pages" : "templates") && "border-t-0",
                 )}
               >
-                <dt className="font-medium">{nazwa}</dt>
+                <dt className="font-medium">
+                  {nazwa}
+                  {podpis && <small className="block text-xs font-normal text-muted-foreground">{podpis}</small>}
+                </dt>
                 <dd aria-hidden="true" className="m-0 h-1.5 overflow-hidden rounded-full bg-black/[.06]">
                   {!pro && (
                     <span
