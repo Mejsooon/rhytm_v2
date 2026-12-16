@@ -158,6 +158,7 @@ export async function changeOccurrence(input: {
   scope: Scope;
   patch?: BlockPatch;
   delete?: boolean;
+  discard?: boolean;
 }): Promise<ActionResult & { date?: IsoDate }> {
   const supabase = await createClient();
   const {
@@ -271,14 +272,15 @@ export async function changeOccurrence(input: {
   }
 
   if (plan.kind === "deleteBlock") {
-    // Zadania usuwa klucz obcy w bazie (on delete cascade)
-    const { data: usuniete, error } = await supabase
-      .from("blocks")
-      .delete()
-      .eq("id", block.id)
-      .select("id");
-    if (error || !usuniete || usuniete.length === 0)
-      return { ok: false, message: BLAD_ZAPISU };
+    // Do Kosza z zadaniami, statusami i powiązaniami; cofnięte dodanie znika od razu (zadania usuwa klucz obcy)
+    if (dane.discard) {
+      const { data: usuniete, error } = await supabase.from("blocks").delete().eq("id", block.id).select("id");
+      if (error || !usuniete || usuniete.length === 0) return { ok: false, message: BLAD_ZAPISU };
+    } else {
+      const { error } = await supabase.rpc("trash_block", { p_id: block.id });
+      if (error) return { ok: false, message: BLAD_ZAPISU };
+      revalidatePath("/ustawienia/kosz");
+    }
   }
 
   // Seria podzielona od tego dnia: id nowego bloku wraca w wyniku

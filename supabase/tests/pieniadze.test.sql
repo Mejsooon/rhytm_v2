@@ -6,6 +6,8 @@ select plan(81);
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pl'),
   ('00000000-0000-0000-0000-00000000000b', 'b@test.pl');
+-- Test nie dotyczy limitów planu Free
+update public.profiles set plan = 'pro';
 
 -- Strony z tabelą subskrypcji: A ma wiersz a004, B wiersz b004
 insert into public.pages (id, user_id, title, icon, template_key, position) values

@@ -1,5 +1,6 @@
 "use server";
 
+import { limitResult } from "@/features/plan/limits";
 import type { ActionResult } from "@/lib/action-result";
 import type { Json } from "@/types/database";
 import { BLAD_ZAPISU, ensureProducts, odswiez, zaloguj, type Saved } from "./food-db";
@@ -43,7 +44,7 @@ export async function saveRecipe(id: string | null, input: RecipeInput): Promise
     p_recipe: { name: p.name, meal: p.meal, time_min: p.timeMin, servings: p.servings, steps: p.steps },
     p_items: items.map((i) => ({ product_id: i.productId, qty: i.qty, in_measure: i.inMeasure })) as Json,
   });
-  if (error) return { ok: false, message: error.code === "23505" ? ZAJETA_NAZWA : error.code === "P0002" ? BRAK_PRZEPISU : BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: error.code === "23505" ? ZAJETA_NAZWA : error.code === "P0002" ? BRAK_PRZEPISU : BLAD_ZAPISU };
   odswiez();
   return {
     ok: true,
@@ -90,7 +91,7 @@ export async function undoDeleteRecipe(u: RecipeUndo): Promise<ActionResult> {
   const parsed = recipeUndoSchema.safeParse(u);
   if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
   const { error } = await supabase.rpc("undo_delete_food_recipe", { p_id: parsed.data.id, p_entries: parsed.data.entries as unknown as Json });
-  if (error) return { ok: false, message: error.code === "23505" ? ZAJETA_NAZWA : error.code === "P0002" ? BRAK_PRZEPISU : BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: error.code === "23505" ? ZAJETA_NAZWA : error.code === "P0002" ? BRAK_PRZEPISU : BLAD_ZAPISU };
   odswiez(true);
   return { ok: true };
 }

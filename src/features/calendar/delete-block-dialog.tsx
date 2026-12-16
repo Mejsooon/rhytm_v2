@@ -101,7 +101,7 @@ export function DeleteBlockDialog({
       pending={pending}
       onConfirm={() => usun("all")}
     >
-      Zadania bloku, jeśli są, zostaną usunięte razem z nim.
+      Trafi do Kosza na 30 dni, razem z zadaniami.
       {onSchedule && " Przez 5 sekund możesz cofnąć."}
     </ConfirmDialog>
   );

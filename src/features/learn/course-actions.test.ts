@@ -363,11 +363,11 @@ describe("kosz i cel", () => {
     expect((await deleteCourseForever(KURS)).ok).toBe(false);
   });
 
-  it("cel nauki 1–20 h", async () => {
-    for (const n of [0, 21, 1.5, NaN]) expect((await setLearnGoal(n)).ok).toBe(false);
+  it("cel nauki 1–40 h", async () => {
+    for (const n of [0, 41, 1.5, NaN]) expect((await setLearnGoal(n)).ok).toBe(false);
     expect(tabele.profiles.update).not.toHaveBeenCalled();
-    expect(await setLearnGoal(20)).toEqual({ ok: true });
-    expect(tabele.profiles.update).toHaveBeenCalledWith({ learn_goal_hours: 20 });
+    expect(await setLearnGoal(40)).toEqual({ ok: true });
+    expect(tabele.profiles.update).toHaveBeenCalledWith({ learn_goal_hours: 40 });
     tabele.profiles = fakeTable({ single: null });
     expect(await setLearnGoal(20)).toEqual({ ok: false, message: BLAD });
   });

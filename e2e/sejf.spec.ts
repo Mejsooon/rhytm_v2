@@ -363,7 +363,7 @@ test.describe("sejf", () => {
     // Reset w Ustawienia → Sejf (po przeładowaniu sejf jest zablokowany; reset działa też zablokowany)
     await page.goto("/ustawienia/sejf");
     // „Sejf” jest nagłówkiem w topbarze, zakładce i karcie — czekamy na stan karty
-    await expect(page.getByText("Zablokowany", { exact: true })).toBeVisible();
+    await expect(page.getByText("Sejf zablokowany", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Zresetuj sejf…", exact: true }).click();
     const reset = page.getByRole("alertdialog", { name: "Zresetować sejf?" });
     await expect(reset).toBeVisible();
@@ -379,7 +379,7 @@ test.describe("sejf", () => {
     await expect(zresetuj).toHaveAttribute("aria-disabled", "false");
     await zresetuj.click();
     await expect(reset).toHaveCount(0);
-    await expect(page.getByText("Nie ustawiony")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText("Sejf nie jest ustawiony")).toBeVisible({ timeout: 20_000 });
     // W bazie nie ma już żadnego szyfrogramu, a jawne kolumny zostały
     const { data: poResecie, error: bladOdczytu } = await admin.from("page_rows").select("values").eq("user_id", userId).single();
     if (bladOdczytu) throw bladOdczytu;

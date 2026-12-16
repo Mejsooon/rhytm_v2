@@ -26,7 +26,10 @@ const bodySchema = z.object({
     .max(1000),
 });
 
-const ZNANE_RODZAJE = ["habit", "block", "renewal", "sport", "renewed", "record", "streak"];
+const ZNANE_RODZAJE: string[] = [
+  ...["habit", "block", "renewal", "sport", "renewed", "record", "streak"],
+  ...["today", "summary", "ask", "week", "limit", "risk", "meal", "flight", "checkin", "payment", "bedtime"],
+];
 
 // Ile powiadomień wysyłamy naraz (każde ma własny timeout 10 s)
 const PACZKA = 50;

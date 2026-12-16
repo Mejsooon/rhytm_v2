@@ -23,6 +23,8 @@ export type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip">
   noteTone?: "up" | "down" | "warn";
   // Pasek w kolorze linijki pod wynikiem zamiast zielonego
   barTone?: boolean;
+  // Czerwony wynik (Kosz: najbliższy znika za 3 dni albo szybciej)
+  alarm?: boolean;
   // Własny pasek zamiast zwykłego (Odżywianie: zjedzone i plan)
   pasek?: ReactNode;
   sub?: string;
@@ -60,7 +62,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
               {r.v}
             </b>
           ) : (
-            <span className="flex items-baseline [&_b]:font-mono">
+            <span className={cn("flex items-baseline [&_b]:font-mono", r.alarm && "[&_b]:text-[#b42318]")}>
               <Wynik v={r.v} u={r.u} czas={r.czas} />
               {r.tri && (
                 <span

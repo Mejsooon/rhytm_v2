@@ -26,6 +26,7 @@ import {
   addHabitNote,
   createHabit,
   deleteHabit,
+  discardHabit,
   deleteHabitNote,
   deleteSleepLog,
   saveSleepLog,
@@ -374,8 +375,20 @@ describe("updateHabit", () => {
 });
 
 describe("deleteHabit", () => {
-  it("usuwa i odświeża widoki", async () => {
+  it("przenosi do Kosza, bez kasowania wiersza; nieznany nawyk → ok: false", async () => {
     expect(await deleteHabit(NAWYK)).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith("trash_habit", { p_id: NAWYK });
+    expect(tables.habits.delete).not.toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith("/ustawienia/kosz");
+    rpc.mockResolvedValue({ data: null, error: { code: "P0002", message: "habit_not_found" } });
+    expect(await deleteHabit(NAWYK)).toEqual({ ok: false, message: BRAK });
+    expect((await deleteHabit("x")).ok).toBe(false);
+  });
+});
+
+describe("discardHabit", () => {
+  it("usuwa i odświeża widoki", async () => {
+    expect(await discardHabit(NAWYK)).toEqual({ ok: true });
     expect(tables.habits.delete).toHaveBeenCalled();
     expect(revalidatePath).toHaveBeenCalledWith("/nawyki");
     expect(revalidatePath).toHaveBeenCalledWith("/dzis");
@@ -384,17 +397,17 @@ describe("deleteHabit", () => {
 
   it("0 usuniętych wierszy → ok: false", async () => {
     tables.habits = fakeTable({ data: [] });
-    expect(await deleteHabit(NAWYK)).toEqual({ ok: false, message: BRAK });
+    expect(await discardHabit(NAWYK)).toEqual({ ok: false, message: BRAK });
   });
 
   it("zawęża usunięcie do id i user_id", async () => {
-    await deleteHabit(NAWYK);
+    await discardHabit(NAWYK);
     expect(tables.habits.eq).toHaveBeenCalledWith("id", NAWYK);
     expect(tables.habits.eq).toHaveBeenCalledWith("user_id", "u1");
   });
 
   it("nieprawidłowe id → ok: false", async () => {
-    expect((await deleteHabit("x")).ok).toBe(false);
+    expect((await discardHabit("x")).ok).toBe(false);
     expect(tables.habits.delete).not.toHaveBeenCalled();
   });
 });

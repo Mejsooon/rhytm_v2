@@ -1,17 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { UploadIcon } from "lucide-react";
 
-import { Button } from "@/components/controls";
+import { Button } from "@/components/ui/button";
 import {
   uploadAvatar,
   validateAvatarFile,
 } from "@/features/onboarding/avatar-upload";
 import { removeAvatar, saveAvatar } from "./actions";
+import { BTN_S } from "./section";
 
-// Wiersz „Zdjęcie profilowe” u góry karty Profil (CSettings.dc.html / MSettings.dc.html).
-// Zapis od razu po wyborze pliku — nie dotyka „Zapisz” na dole karty.
+// Wiersz „Zdjęcie profilowe” u góry karty Profil (CMSettings.dc.html), zapis od razu po wyborze pliku.
 export function AvatarRow({
   userId,
   avatarUrl,
@@ -99,56 +98,58 @@ export function AvatarRow({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3.5 border-b border-border pb-4">
+    <div className="box-border flex min-h-[72px] items-center gap-4 border-t border-black/[.07] px-6 py-3">
       {zrodlo ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={zrodlo}
           alt=""
-          className="size-14 flex-none rounded-full object-cover"
+          className="size-12 flex-none rounded-lg object-cover"
         />
       ) : (
         <span
           aria-hidden="true"
-          className="box-border flex size-14 flex-none items-center justify-center rounded-full border border-border bg-muted text-xl font-semibold text-foreground"
+          className="mono flex size-12 flex-none items-center justify-center rounded-lg bg-[#71717a] text-[15px] font-medium text-white"
         >
           {inicjal}
         </span>
       )}
-      <span className="min-w-0 flex-[1_1_200px]">
-        <span className="block font-medium">Zdjęcie profilowe</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm leading-5 font-medium">
+          Zdjęcie profilowe
+        </span>
         {blad ? (
-          <span role="alert" className="text-sm text-destructive-foreground">
+          <span role="alert" className="block text-[13px] leading-5 text-[#b42318]">
             {blad}
           </span>
-        ) : zapisano ? (
-          <span className="text-sm text-success">Zapisano</span>
         ) : (
-          <span className="text-sm text-muted-foreground">
-            {maZdjecie
-              ? "PNG, JPG albo WebP, do 2 MB"
-              : "Bez zdjęcia pokażemy inicjały"}
+          <span role="status" className="block text-[13px] leading-5 text-[#6b6b6b]">
+            {zapisano
+              ? "Zapisano zdjęcie"
+              : maZdjecie
+                ? "JPG albo PNG, do 2 MB"
+                : "JPG albo PNG, do 2 MB. Bez zdjęcia pokażemy inicjał."}
           </span>
         )}
       </span>
-      <span className="flex flex-none gap-2">
-        {maZdjecie && (
-          <Button
-            variant="destructive-outline"
-            disabled={pracuje}
-            onClick={usun}
-          >
-            Usuń
-          </Button>
-        )}
+      {maZdjecie && (
         <Button
+          variant="ghost"
           disabled={pracuje}
-          onClick={() => wejscie.current?.click()}
+          onClick={usun}
+          className={`${BTN_S} text-[#b42318] hover:text-[#b42318]`}
         >
-          <UploadIcon aria-hidden="true" className="size-4" />
-          {maZdjecie ? "Zmień" : "Wgraj"}
+          Usuń
         </Button>
-      </span>
+      )}
+      <Button
+        variant="outline"
+        disabled={pracuje}
+        onClick={() => wejscie.current?.click()}
+        className={BTN_S}
+      >
+        {maZdjecie ? "Zmień" : "Wgraj zdjęcie"}
+      </Button>
       <input
         ref={wejscie}
         type="file"

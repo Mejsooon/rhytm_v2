@@ -4,6 +4,8 @@ select plan(16);
 -- Blok należący naraz do kursu i projektu: kończenie i „Cofnij” w jednym module nie gubi powiązania z drugim.
 -- „Teraz” podajemy wprost; 2026-12-16 to środa.
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'a@test.pl');
+-- Test nie dotyczy limitów planu Free
+update public.profiles set plan = 'pro';
 
 create function pg_temp.kurs(p_course jsonb, p_blocks jsonb)
 returns jsonb language sql as $$

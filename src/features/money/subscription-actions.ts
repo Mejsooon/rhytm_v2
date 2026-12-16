@@ -8,6 +8,7 @@ import { formatDatePl, todayIso, type IsoDate } from "@/components/controls/cale
 import { addDays } from "@/features/calendar/view-range";
 import { normalizeValue, type CellValue } from "@/features/pages/fields";
 import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { limitResult } from "@/features/plan/limits";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -148,7 +149,7 @@ export async function addSubscription(input: SubInput): Promise<ActionResult> {
     p_remind: s.remind,
     p_account: s.accountId,
   });
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   odswiez();
   return { ok: true, id: data };
 }

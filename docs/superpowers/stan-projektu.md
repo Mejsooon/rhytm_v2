@@ -1,10 +1,12 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-16 (poprawka gubionych zapisów scalona, PR 103; następne: Ustawienia i Kosz).
+Ostatnia aktualizacja: 2026-12-16 (Ustawienia i Kosz scalone, PR 104; następne: Logowanie i Onboarding).
 
 ## Następny krok (start w nowym czacie)
 
-**Teraz: Strony na wzór Notion (kanwa z 16.12) są scalone (PR 100); czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-16-strony-dokument-design.md`, plan `plans/2026-12-16-strony-dokument.md`, „Do decyzji” 1–12 w `dziennik/2026-12-16.md`). Strona jest dokumentem z blokami, a tabela blokiem „baza danych” z własnymi widokami. Migracja `20261229100000_strony_dokument` jest na produkcji. Po wdrożeniu nie cofać aplikacji: stara wersja nie odczyta dokumentów.
+**Teraz: Ustawienia i Kosz są scalone (PR 104); czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-16-ustawienia-kosz-design.md`, „Do decyzji” 1–14 w `dziennik/2026-12-16.md`). Migracja `20261230100000_ustawienia_kosz` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia: nawyki i bloki w Koszu nie byłyby widoczne. Następna sekcja: Logowanie i Onboarding.
+
+**Wcześniej: Strony na wzór Notion (kanwa z 16.12) są scalone (PR 100); czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-16-strony-dokument-design.md`, plan `plans/2026-12-16-strony-dokument.md`, „Do decyzji” 1–12 w `dziennik/2026-12-16.md`). Strona jest dokumentem z blokami, a tabela blokiem „baza danych” z własnymi widokami. Migracja `20261229100000_strony_dokument` jest na produkcji. Po wdrożeniu nie cofać aplikacji: stara wersja nie odczyta dokumentów.
 
 **Wcześniej: Strony są scalone (PR 95) i na produkcji; czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-15-strony-design.md`, dziennik i „Do decyzji” w `dziennik/2026-12-15.md`).
 - **Gubione zapisy** (odczyty poza kolejką akcji, szkic wpisu treningu): scalone 16.12 (PR 103), bez migracji, czeka na sprawdzenie przez Mejsona. Opis w `dziennik/2026-12-16.md`. **Następna sekcja: Ustawienia i Kosz**, potem Logowanie i Onboarding, na koniec webu jedno sprzątanie `odlozone.md`.
@@ -14,7 +16,7 @@ Ostatnia aktualizacja: 2026-12-16 (poprawka gubionych zapisów scalona, PR 103; 
 - **Zwijanie paska i okno bloku** (kanwa z 15.12): scalone 15.12 (PR 97), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–5 w `dziennik/2026-12-15.md`.
 - **Okna Sportu w krokach** (kanwa z 15.12): scalone 15.12 (PR 98), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–6 w `dziennik/2026-12-15.md`.
 - **Zadania z projektu w bloku i powód niezrobionego na Dziś** (kanwa z 15.12): scalone 15.12 (PR 99), bez migracji, czeka na sprawdzenie przez Mejsona. „Do decyzji” 1–4 w `dziennik/2026-12-15.md`. Potem sekcje: Ustawienia i Kosz, Logowanie i Onboarding.
-- Do Ustawień odłożone: powiadomienia Podróży (wylot, check-in, płatność), limit 3 podróży w planie Free, powiadomienie o posiłku, limit 8 przepisów w planie Free, przebudowa karty „Cele”. Do Onboardingu: krok z kcal. Osobno: produkty markowe.
+- Zrobione w PR 104: powiadomienia Podróży i posiłku, limity Free modułów, karta „Cele”. Do Onboardingu: krok z kcal. Osobno: produkty markowe.
 - Zacząć od świeżej kopii roboczej z `origin/main`. Kolejność pracy i wskazówki dla wszystkich sekcji są w punkcie „Pieniądze” niżej.
 - `cacheComponents` trzyma opuszczony ekran w `<Activity>`: stan zostaje po wyjściu, więc to, co ma zniknąć, czyścić w sprzątaniu `useLayoutEffect`.
 

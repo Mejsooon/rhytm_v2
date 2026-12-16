@@ -178,3 +178,7 @@ export async function zasiejWiersze(
   if (error) throw new Error(`Nie udało się zasiać wierszy: ${error.message}`);
   return ids;
 }
+
+// Wiersz tabeli Kosza z tym elementem
+export const wKoszu = (page: Page, nazwa: string) =>
+  page.getByRole("main").getByRole("row").filter({ has: page.getByRole("button", { name: `Przywróć: ${nazwa}`, exact: true }) });

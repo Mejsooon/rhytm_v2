@@ -72,23 +72,27 @@ export const profileSchema = z.object({
   height_cm: formNumber(120, 230, "Podaj liczbę 120–230.", true),
 });
 
-export const goalsSchema = z
+// Ustawienia zapisują tylko zmienione pola
+export const profilePatchSchema = profileSchema.partial().strict();
+export type ProfilePatch = z.input<typeof profilePatchSchema>;
+
+export const goalsPatchSchema = z
   .object({
-    sleep_goal_min: z.coerce.number().pipe(sleepGoal),
-    // Dwa cele treningowe: przełączniki i obie liczby (wyłączony cel zachowuje liczbę)
+    sleep_goal_min: sleepGoal,
+    sleep_bedtime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Podaj porę snu w formacie GG:MM."),
+    // Dwa cele treningowe: wyłączony zachowuje liczbę
     workouts_goal_on: z.boolean(),
     km_goal_on: z.boolean(),
     weekly_workouts_goal: weeklyWorkouts,
     weekly_km_goal: formNumber(1, 300, "Podaj liczbę 1–300.", false),
     currency: z.enum(["PLN", "EUR", "USD", "GBP"]),
     week_start: weekStart,
-    // Godziny nauki w tygodniu; karta otwarta przed wdrożeniem ich nie wysyła
-    learn_goal_hours: z.number().int().min(1).max(20).optional(),
+    // Godziny nauki w tygodniu
+    learn_goal_hours: z.number().int().min(1).max(40),
   })
-  .refine((v) => v.workouts_goal_on || v.km_goal_on, {
-    message: "Włącz co najmniej jeden cel.",
-    path: ["training_goals"],
-  });
+  .partial()
+  .strict();
+export type GoalsPatch = z.input<typeof goalsPatchSchema>;
 
 const minutaDnia = z.number().int().min(0).max(1439);
 
@@ -148,4 +152,3 @@ export const onboardingStepSchemas = {
 };
 
 export type ProfileInput = z.infer<typeof profileSchema>;
-export type GoalsInput = z.infer<typeof goalsSchema>;

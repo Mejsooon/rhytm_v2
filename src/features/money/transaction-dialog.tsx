@@ -15,7 +15,7 @@ import { nazwaMiesiaca } from "@/features/sport/stats-model";
 import { CHIP } from "@/features/today/move-dialog";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
-import { addTransaction, deleteTransactions, updateTransaction, type TxInput } from "./actions";
+import { addTransaction, discardTransaction, updateTransaction, type TxInput } from "./actions";
 import { CategoryDialog } from "./category-dialog";
 import { categoryLimit, dzienMies, formatZl, parseAmount, wMiesiacu, type Account, type Category, type MoneyData, type Tx } from "./model";
 import { addSubscription, undoAddSubscription } from "./subscription-actions";
@@ -205,7 +205,7 @@ export function TransactionDialog({
       const { id } = w;
       undoToast(
         przelew ? opisPrzelewu : `${rodzaj === "expense" ? "Wydatek" : "Przychód"} ${zl(gr)} · ${nazwa}${gdzie}`,
-        id === undefined ? undefined : () => deleteTransactions([id]),
+        id === undefined ? undefined : () => discardTransaction(id),
       );
       if (id !== undefined) onSaved(id);
     }

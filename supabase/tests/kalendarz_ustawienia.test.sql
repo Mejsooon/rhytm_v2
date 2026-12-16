@@ -35,8 +35,8 @@ select throws_ok(
   '23514', null, 'godzina 25 odrzucona'
 );
 select throws_ok(
-  $$update public.profiles set calendar_block_min = 45 where user_id = '00000000-0000-0000-0000-00000000000a'$$,
-  '23514', null, 'długość 45 min odrzucona'
+  $$update public.profiles set calendar_block_min = 50 where user_id = '00000000-0000-0000-0000-00000000000a'$$,
+  '23514', null, 'długość 50 min odrzucona'
 );
 
 reset role;

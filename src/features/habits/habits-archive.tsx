@@ -13,7 +13,7 @@ import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { NotificationBell } from "@/features/notifications/inbox";
-import { LIMITS, showLimit } from "@/features/plan/limits";
+import { LIMIT_INFO, showLimit } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import { Wynik } from "@/features/sport/sport-readouts";
@@ -80,7 +80,7 @@ export function HabitsArchive({
   const fraza = szukaj.trim().toLowerCase();
   const widoczne = wiersze.filter((w) => w.h.name.toLowerCase().includes(fraza));
   const aktywne = data.habits.length - archiwum.length + aktualne.filter((u) => u.przywrocony).length;
-  const pelny = plan === "free" && aktywne >= LIMITS.habits;
+  const pelny = plan === "free" && aktywne >= LIMIT_INFO.habits.limit;
   // Tygodnie porównujemy jako 7 dni, jak na pulpicie
   const dni = (w: (typeof wiersze)[number]) => w.seria.value * (w.seria.unit === "weeks" ? 7 : 1);
   const rekord = wiersze.reduce<(typeof wiersze)[number] | null>((a, b) => (a && dni(a) >= dni(b) ? a : b), null);
@@ -116,7 +116,7 @@ export function HabitsArchive({
   const odczyt = [
     { k: "W archiwum", v: wiersze.length, u: plPlural(wiersze.length, "nawyk", "nawyki", "nawyków").replace(/^\d+ /, ""), d: "nie liczą się do limitu planu" },
     plan === "free"
-      ? { k: "Limit Free", v: aktywne, u: `/ ${LIMITS.habits} aktywnych`, limit: true }
+      ? { k: "Limit Free", v: aktywne, u: `/ ${LIMIT_INFO.habits.limit} aktywnych`, limit: true }
       : { k: "Aktywne nawyki", v: aktywne, u: "", d: plan === "pro" ? "bez limitu w Pro" : "" },
     { k: "Najdłuższa seria", v: rekord?.seria.value ?? 0, u: rekord ? jednostka(rekord) : "dni", d: rekord?.h.name ?? "brak nawyków w archiwum" },
     { k: "Odhaczeń w historii", v: wiersze.reduce((a, w) => a + w.ile, 0), u: "razem", d: "zostają po przywróceniu" },
@@ -175,9 +175,9 @@ export function HabitsArchive({
               {r.limit && (
                 <>
                   <Progress
-                    value={Math.min(aktywne, LIMITS.habits)}
-                    max={LIMITS.habits}
-                    getValueLabel={() => `${aktywne} z ${LIMITS.habits}`}
+                    value={Math.min(aktywne, LIMIT_INFO.habits.limit)}
+                    max={LIMIT_INFO.habits.limit}
+                    getValueLabel={() => `${aktywne} z ${LIMIT_INFO.habits.limit}`}
                     aria-label="Aktywne nawyki w planie Free"
                     className="bg-black/[.06] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-[#3f7350] *:data-[slot=progress-indicator]:duration-700"
                   />

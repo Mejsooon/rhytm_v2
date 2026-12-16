@@ -221,7 +221,6 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - `[mobile] settings.spec.ts` (sesje `:341`, eksport `:409`): „strict mode violation”, tekst w karcie znaleziony dwa razy (`getByTestId('karta-…').getByText(…)`). Prawdopodobnie poprzednia trasa trzymana ukryta w DOM — pomaga `filter({ visible: true })`.
 
 ## Ustawienia i kosz (2026-11-27)
-- Karta „Kategorie” (Ustawienia → Kalendarz) bez liczby bloków i opisu z `S2SettingsCalendar`.
 - „Wygląd i region” i klucz odzyskiwania sejfu: osobne etapy (decyzja Mejsona).
 - Kosz: ⌘K („Kosz”) dojdzie w części B.
 
@@ -632,11 +631,11 @@ Reszta:
 
 ## Kanwa z 15.12: zmiany w gotowych sekcjach (decyzja Mejsona: po Stronach, osobne pull requesty)
 
-- **Zrobione 15.12 (PR 96), zostają Ustawienia, Kosz, logowanie i onboarding przy swoich sekcjach. Czytelność (WCAG AA) na wszystkich ekranach:** drobny tekst min. 11 px, szary `#71717a`/`#8a8a86`/`#a1a1aa` → `#6b6b73`, tekst trwającego bloku `#b54708`, ramki pustych pól wyboru `#8a8a86`, obszar kliknięcia 24–28 px. Notatka `cmn-CMTodayFlow`.
+- **Zrobione 15.12 (PR 96), Ustawienia i Kosz 16.12 (PR 104), zostają logowanie i onboarding przy swoich sekcjach. Czytelność (WCAG AA) na wszystkich ekranach:** drobny tekst min. 11 px, szary `#71717a`/`#8a8a86`/`#a1a1aa` → `#6b6b73`, tekst trwającego bloku `#b54708`, ramki pustych pól wyboru `#8a8a86`, obszar kliknięcia 24–28 px. Notatka `cmn-CMTodayFlow`.
 - **Zrobione 15.12 (gałąź `feat/pasek-okno-bloku`). Nowy blok:** „Powtarzanie” jako Select, „Więcej opcji” zwinięte (notatka, przypomnienie), pole Projekt tylko przy kategorii „Projekty”. Notatki `cal-cmn-CMBlockDialog`, `cal-cmn-CMBlockProject`.
 - **Zrobione razem z oknem bloku. Dziś, nowe konto:** te same okna bloku, nawyku i snu co w modułach, otwierane nad pustym ekranem (`CMEmptyToday`).
 - **Zrobione 15.12 (gałąź `feat/sport-kroki`). Sport:** okna „Zapisz bieg”, „Inny sport” i „Zaplanuj trening” w trzech krokach, wynik biegu w dwóch, trudność wymagana i na start pusta; „Zapisz bieg” w statystykach (`CMRunWhen/How`, `CMActivityWhen/How`, `CMGymPlanWhat/Run/When`, `CMRunResultHow`, `CMRunStats`).
-- **Limity Free:** poza Stronami (3, wdrażane ze Stronami) makieta Ustawień i baza różnią się w pozostałych limitach. Do sekcji Ustawienia.
+- **Zrobione 16.12 (PR 104). Limity Free** zgodne z makietą Ustawień i pilnowane w bazie.
 - Tekst „5 stron” w materiałach publicznych (np. strona we Framerze) do sprawdzenia przez Mejsona po zmianie limitu na 3.
 - Plan tygodnia w Odżywianiu: etykieta „kcal plan /” wystaje ok. 9 px ze swojej kolumny (tak było przed zmianą czytelności).
 - **Zrobione 15.12 (gałąź `feat/zadania-w-bloku`). Zadania z projektu w bloku** (kanwa z 15.12 wieczorem, `CMBlockTasks`): „Dodaj z projektu” w okienku i w oknie bloku, jedno zadanie w jednym nadchodzącym bloku, odhaczenie wspólne dla bloku, Dziś i projektu. Razem z tym na Dziś: powód niezrobionego bloku w dymku i link do projektu przy zadaniu. Osobny pull request po oknach Sportu.
@@ -649,3 +648,14 @@ Reszta:
 - **Plan Free z 3 bazami:** przeciągnięcie bazy ze strony wprost do otwartego wiersza trafia na limit, bo kopia powstaje przed usunięciem oryginału. Oryginał zostaje w Koszu.
 - Pole wyboru przy zadaniu w edytorze (BlockNote) nie ma własnej nazwy dla czytników ekranu.
 - Kosz: powyżej 200 podstron w wierszach usuniętych baz reszta dostaje własne wpisy.
+
+## Ustawienia i Kosz, 2026-12-16 (PR 104)
+
+- Motyw, język i format daty są na ekranie nieaktywne („wkrótce”). Kanału e-mail i płatności nie ma.
+- Wybór 3 modułów w planie Free i kredyty AI (tak mówi strona): osobny pakiet.
+- Kolumna `notification_settings.weekly_summary` jest nieużywana; podsumowanie tygodnia ma własną. Do usunięcia osobną migracją.
+- Przywrócenie z Kosza wyjazdu, projektu, punktu, rezerwacji i bazy danych nie ma „Cofnij”.
+- Onboarding nie zna jeszcze nowych rodzajów powiadomień.
+- Plan Free z 10 aktywnymi nawykami: zarchiwizowany nawyk usunięty z ekranu szczegółów nie wróci z Kosza, dopóki nie zwolni się miejsce, choć nie zwiększyłby liczby aktywnych.
+- Blok i nawyk w nim usunięte kolejno, a przywrócone w odwrotnej kolejności (najpierw blok): wracają oba z historią, ale bez powiązania ze sobą.
+- Powiadomienia z modułów co minutę przechodzą po wszystkich kontach i ich blokach. Wystarczy przy obecnej liczbie kont, przy tysiącach trzeba to podzielić.

@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { poZapisie } from "./helpers/kalendarz";
 import { adminClient, createConfirmedUser, logInViaForm, randomPassword, uniqueEmail } from "./helpers/konto";
 import { dzisWarszawa, przesunDate, zalozKontoNawykow } from "./helpers/nawyki";
-import { zasiejStrone, zasiejTabele, zasiejWiersze } from "./helpers/strony";
+import { wKoszu, zasiejStrone, zasiejTabele, zasiejWiersze } from "./helpers/strony";
 
 // Nauka liczy od prawdziwego „dziś” w strefie profilu (Europe/Warsaw). Konta zakłada zalozKontoNawykow, bo tuż przed
 // północą czeka na nowy dzień. Wszystko dzieje się dziś albo jutro, więc koniec miesiąca i roku nic nie zmienia.
@@ -78,15 +78,14 @@ test.describe("Nauka", () => {
 
     // Kosz: ta sama książka leży też jako wiersz dawnej strony, ale na liście jest raz
     await page.goto("/ustawienia/kosz");
-    const wKoszu = page.getByRole("main").getByRole("listitem").filter({ visible: true });
-    const ksiazka = wKoszu.filter({ hasText: "Clean Code" });
+    const ksiazka = wKoszu(page, "Clean Code");
     await expect(ksiazka).toHaveCount(1);
     await expect(ksiazka).toContainText("Książka · Robert C. Martin");
-    await expect(wKoszu.filter({ hasText: "Stary blog" })).toContainText("wiersz w Strony WWW");
-    await expect(wKoszu.filter({ hasText: "wiersz w Książki" })).toHaveCount(0);
+    await expect(wKoszu(page, "Stary blog")).toContainText("Wiersz · Strona · Strony WWW");
+    await expect(page.getByRole("main").getByText("Wiersz · Strona · Książki")).toHaveCount(0);
 
     const zapis = poZapisie(page);
-    await ksiazka.getByRole("button", { name: "Przywróć" }).click();
+    await ksiazka.getByRole("button", { name: /^Przywróć/ }).click();
     await zapis;
     await page.goto("/nauka");
     await expect(page.getByRole("button", { name: "Akcje: Clean Code" })).toBeVisible();

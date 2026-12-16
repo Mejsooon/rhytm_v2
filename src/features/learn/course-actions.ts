@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { loadCalendar, minutesNow } from "@/features/calendar/load-calendar";
+import { limitResult } from "@/features/plan/limits";
 import { BLAD_ZAPISU } from "@/features/pages/messages";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
@@ -101,7 +102,7 @@ export async function addCourse(i: CourseInput): Promise<CourseResult & { id?: s
     p_log: null,
     p_blocks: k.status === "active" && k.plan ? { op: "start", ...startBlokow(k.plan, k.title, teraz) } : null,
   });
-  if (error) return { ok: false, message: bladKursu(error) };
+  if (error) return limitResult(error) ?? { ok: false, message: bladKursu(error) };
   odswiez();
   const zapisany = data as { id: string; saved_at: string };
   return { ok: true, id: zapisany.id, undo: data, updatedAt: zapisany.saved_at };
@@ -190,7 +191,7 @@ async function zapiszKurs(id: string, zmiana: (kurs: Course) => CourseChange, wi
       },
     });
     if (error?.message === "course_changed" && proba === 1) continue;
-    if (error) return { ok: false, message: bladKursu(error) };
+    if (error) return limitResult(error) ?? { ok: false, message: bladKursu(error) };
     odswiez();
 
     const undo = data as { saved_at: string; log: { date: string; minutes: number }[]; log_ids: string[] };
@@ -221,7 +222,7 @@ export async function undoCourse(undo: Json): Promise<ActionResult & { updatedAt
   const parsed = courseUndoSchema.safeParse(undo);
   if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
   const { error } = await supabase.rpc("undo_learn_course", { p_undo: undo });
-  if (error) return { ok: false, message: bladKursu(error) };
+  if (error) return limitResult(error) ?? { ok: false, message: bladKursu(error) };
   odswiez();
   return { ok: true, updatedAt: parsed.data.before?.updated_at };
 }
@@ -245,7 +246,7 @@ export async function restoreCourse(id: string): Promise<ActionResult> {
   const { supabase, userId } = await zaloguj();
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_KURSU };
   const { data, error } = await supabase.from("learn_courses").update({ deleted_at: null }).eq("id", id).eq("user_id", userId).select("id").maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   if (!data) return { ok: false, message: BRAK_KURSU };
   odswiez();
   return { ok: true };

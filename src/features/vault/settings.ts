@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 export type VaultSettings = {
-  lockMin: 1 | 5 | 15 | 60;
+  lockMin: 1 | 5 | 15 | 30 | 60;
   clearClipboard: boolean;
   askOnReveal: boolean;
 };
@@ -11,7 +11,7 @@ export const DOMYSLNE_USTAWIENIA: VaultSettings = { lockMin: 5, clearClipboard: 
 
 export const vaultSettingsSchema = z
   .object({
-    lockMin: z.union([z.literal(1), z.literal(5), z.literal(15), z.literal(60)]),
+    lockMin: z.union([z.literal(1), z.literal(5), z.literal(15), z.literal(30), z.literal(60)]),
     clearClipboard: z.boolean(),
     askOnReveal: z.boolean(),
   })

@@ -67,7 +67,7 @@ export function TemplateDialog({
         label: "Cofnij",
         onClick: () =>
           void Promise.all(
-            w.ids.map((id) => changeOccurrence({ blockId: id, date: today, scope: "this", delete: true }).catch(() => null)),
+            w.ids.map((id) => changeOccurrence({ blockId: id, date: today, scope: "this", delete: true, discard: true }).catch(() => null)),
           ).then((wyniki) => {
             if (wyniki.some((x) => !x?.ok)) toast.error(BLAD_ZAPISU);
             router.refresh();

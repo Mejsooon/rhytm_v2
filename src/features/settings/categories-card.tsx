@@ -1,22 +1,15 @@
 "use client";
 
-// Karta „Kategorie” (Ustawienia → Kalendarz): kolejność, ukrywanie,
-// edycja nazwy i koloru oraz usuwanie. Makiety karty nie ma, więc styl jak karty Profil i Cele
-// z CSettings.dc.html (.card, wiersze z separatorem, stopka .foot).
+// Karta „Kategorie” (CMSettingsCalendar): kolejność, ukrywanie, edycja nazwy i koloru, usuwanie i dodawanie w ostatnim wierszu.
 import * as React from "react";
 
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { FERR, POLE, SportDialog } from "@/features/sport/sport-dialog";
 import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  FormDialog,
-  StatusBadge,
-} from "@/components/controls";
-import {
+  createCategory,
   deleteCategory,
   moveCategory,
   setCategoryHidden,
@@ -25,8 +18,11 @@ import {
   CategoryDialog,
   type NewCategory,
 } from "@/features/categories/category-dialog";
-import { rowsForm } from "@/features/pages/rows-label";
+import { CATEGORY_COLORS } from "@/features/categories/colors";
+import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
+import { useTrackSave } from "./autosave";
+import { BTN_S, RowError, Section } from "./section";
 
 export type SettingsCategory = {
   id: string;
@@ -36,12 +32,6 @@ export type SettingsCategory = {
   is_system: boolean;
   hidden: boolean;
 };
-
-// „1 blok”, „3 bloki”, „7 bloków”, „1 kategoria”, „3 kategorie”, „7 kategorii”
-function odmiana(n: number, jeden: string, kilka: string, wiele: string) {
-  const forma = rowsForm(n);
-  return `${n} ${forma === "one" ? jeden : forma === "few" ? kilka : wiele}`;
-}
 
 export function CategoriesCard({
   categories,
@@ -61,13 +51,19 @@ export function CategoriesCard({
 
   const [blad, setBlad] = React.useState("");
   const [dialog, setDialog] = React.useState<
-    | { typ: "nowa" }
     | { typ: "edycja"; category: SettingsCategory }
     | { typ: "usun"; category: SettingsCategory }
     | null
   >(null);
+  // Okno leży nad trasą, a Next chowa trasę razem ze stanem, więc przy wyjściu zamykamy je sami
+  React.useLayoutEffect(() => () => setDialog(null), []);
   const [usuwa, setUsuwa] = React.useState(false);
   const [bladUsuwania, setBladUsuwania] = React.useState("");
+  const [nowa, setNowa] = React.useState("");
+  const [bladNowej, setBladNowej] = React.useState("");
+  const [dodaje, setDodaje] = React.useState(false);
+  const id = React.useId();
+  const track = useTrackSave();
 
   // Zamiana z sąsiadem od razu na ekranie; przy błędzie wraca poprzednia kolejność
   async function przesun(id: string, dir: -1 | 1) {
@@ -81,7 +77,7 @@ export function CategoriesCard({
     setLista(po);
     let wynik;
     try {
-      wynik = await moveCategory({ id, dir });
+      wynik = await track(moveCategory({ id, dir }));
     } catch {
       wynik = {
         ok: false as const,
@@ -103,7 +99,7 @@ export function CategoriesCard({
     );
     let wynik;
     try {
-      wynik = await setCategoryHidden({ id: k.id, hidden: !k.hidden });
+      wynik = await track(setCategoryHidden({ id: k.id, hidden: !k.hidden }));
     } catch {
       wynik = {
         ok: false as const,
@@ -123,7 +119,7 @@ export function CategoriesCard({
     setBladUsuwania("");
     let wynik;
     try {
-      wynik = await deleteCategory({ id: k.id });
+      wynik = await track(deleteCategory({ id: k.id }));
     } catch {
       wynik = {
         ok: false as const,
@@ -137,6 +133,21 @@ export function CategoriesCard({
     }
     setLista((l) => l.filter((x) => x.id !== k.id));
     setDialog(null);
+  }
+
+  // Kolor: pierwszy wolny z palety; zmieni go okno edycji po kliknięciu nazwy
+  async function dodaj() {
+    const name = nowa.trim();
+    if (dodaje) return;
+    if (!name) return setBladNowej("Wpisz nazwę kategorii.");
+    if (lista.some((k) => k.name.trim().toLocaleLowerCase("pl") === name.toLocaleLowerCase("pl"))) return setBladNowej("Taka kategoria już jest.");
+    const color = (CATEGORY_COLORS.find((c) => !lista.some((k) => k.color === c.hex)) ?? CATEGORY_COLORS[lista.length % CATEGORY_COLORS.length]).hex;
+    setDodaje(true);
+    const wynik = await track(createCategory({ name, color })).catch(() => ({ ok: false as const, message: "Nie udało się zapisać. Spróbuj ponownie." }));
+    setDodaje(false);
+    if (!wynik.ok) return setBladNowej(wynik.message);
+    setNowa("");
+    if (wynik.id) zapisano({ id: wynik.id, name, color });
   }
 
   function zapisano(zapisana: NewCategory) {
@@ -161,176 +172,131 @@ export function CategoriesCard({
   }
 
   return (
-    <Card data-testid="karta-kategorie">
-      <CardHeader>
-        <div>
-          <CardTitle as="h2">Kategorie</CardTitle>
-          {/* NWSettingsCalendar: liczba kategorii */}
-          <CardDescription>
-            {odmiana(lista.length, "kategoria", "kategorie", "kategorii")} · kolor bloku zależy od kategorii
-          </CardDescription>
-        </div>
-      </CardHeader>
-      <CardContent className="py-1">
-        <ul className="m-0 flex list-none flex-col p-0">
-          {lista.map((k, i) => (
-            <li
-              key={k.id}
-              aria-label={k.name}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border py-2.5 first:border-t-0"
-            >
-              <span
-                aria-hidden="true"
-                className="size-2.5 flex-none rounded-full"
-                style={{ background: k.color }}
-              />
-              <span
-                className={cn(
-                  "flex min-w-0 flex-1 items-center gap-2",
-                  k.hidden && "opacity-50",
-                )}
-              >
-                {k.is_system ? (
-                  <span className="truncate font-medium">{k.name}</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setDialog({ typ: "edycja", category: k })}
-                    className="relative cursor-pointer truncate border-0 bg-transparent p-0 text-left text-sm font-medium text-foreground outline-none hover:underline focus-visible:shadow-focus after:absolute after:-inset-y-[13px] after:inset-x-0 after:content-['']"
-                  >
-                    {k.name}
-                  </button>
-                )}
-                {k.is_system && (
-                  <StatusBadge tone="gray" className="flex-none">
-                    systemowa
-                  </StatusBadge>
-                )}
-                <span className="flex-none text-[13px] text-muted-foreground tabular-nums">
-                  {odmiana(blockCounts[k.id] ?? 0, "blok", "bloki", "bloków")}
-                </span>
-              </span>
-
-              <span className="flex flex-none items-center gap-1.5">
-                {/* Stałe sloty: strzałki, „Ukryj”/„Pokaż” i „Usuń” w tych samych kolumnach w każdym wierszu */}
-                <span
-                  data-slot="kolejnosc"
-                  className="flex w-[68px] flex-none items-center gap-1"
-                >
-                  {/* Dwa podsloty o stałej szerokości: ↑ zawsze po lewej, ↓ zawsze po prawej */}
-                  <span
-                    data-slot="w-gore"
-                    className="flex w-8 flex-none"
-                  >
-                    {i > 0 && (
-                      <Button
-                        icon
-                        aria-label="W górę"
-                        onClick={() => przesun(k.id, -1)}
-                      >
-                        ↑
-                      </Button>
-                    )}
-                  </span>
-                  <span
-                    data-slot="w-dol"
-                    className="flex w-8 flex-none"
-                  >
-                    {i < lista.length - 1 && (
-                      <Button
-                        icon
-                        aria-label="W dół"
-                        onClick={() => przesun(k.id, 1)}
-                      >
-                        ↓
-                      </Button>
-                    )}
-                  </span>
-                </span>
-                <span data-slot="ukryj" className="flex w-16 flex-none">
-                  <Button
-                    className="w-full"
-                    onClick={() => przelaczUkrycie(k)}
-                  >
-                    {k.hidden ? "Pokaż" : "Ukryj"}
-                  </Button>
-                </span>
-                <span data-slot="usun" className="flex w-16 flex-none">
-                  {!k.is_system && (
-                    <Button
-                      variant="destructive-outline"
-                      className="w-full"
-                      onClick={() => {
-                        setBladUsuwania("");
-                        setDialog({ typ: "usun", category: k });
-                      }}
-                    >
-                      Usuń
-                    </Button>
+    <Section
+      testId="karta-kategorie"
+      nr="04"
+      title="Kategorie"
+      description="Kolor i kolejność kategorii w Kalendarzu. Ukryte nie znikają z istniejących bloków."
+      meta={`${lista.filter((k) => !k.hidden).length} z ${lista.length} widoczne`}
+    >
+      <ul className="m-0 list-none p-0">
+        {lista.map((k, i) => (
+          <li key={k.id} aria-label={k.name} className="group flex min-h-14 items-center gap-4 border-t border-black/[.07] px-6 py-2">
+            <i aria-hidden="true" className={cn("size-3 flex-none rounded-[3px]", k.hidden && "opacity-40")} style={{ background: k.color }} />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              {k.is_system ? (
+                <span className={cn("truncate text-sm leading-5 font-medium", k.hidden && "text-muted-foreground")}>{k.name}</span>
+              ) : (
+                <button
+                  type="button"
+                  title="Zmień nazwę i kolor"
+                  onClick={() => setDialog({ typ: "edycja", category: k })}
+                  className={cn(
+                    "max-w-full cursor-pointer self-start truncate rounded-[4px] border-0 bg-transparent p-0 text-left text-sm leading-5 font-medium text-foreground outline-none hover:underline focus-visible:shadow-focus",
+                    k.hidden && "text-muted-foreground",
                   )}
-                </span>
+                >
+                  {k.name}
+                </button>
+              )}
+              <span className="truncate text-[12.5px] leading-[17px] text-muted-foreground tabular-nums">
+                {[plPlural(blockCounts[k.id] ?? 0, "blok", "bloki", "bloków"), k.is_system && "systemowa", k.hidden && "ukryta"].filter(Boolean).join(" · ")}
               </span>
-            </li>
-          ))}
-        </ul>
-
-        {blad && (
-          <p role="alert" className="mt-3 mb-0 text-[13px] text-destructive-foreground">
-            {blad}
-          </p>
-        )}
-      </CardContent>
-
-      <CardFooter>
-        <span className="text-[13px] text-muted-foreground">
-          Ukryte kategorie znikają z kalendarza, ale zostają tutaj.
-        </span>
-        <Button
-          onClick={() => setDialog({ typ: "nowa" })}
-        >
-          + Kategoria
+            </div>
+            <div className="flex flex-none items-center gap-2">
+              {!k.is_system && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Usuń kategorię: ${k.name}`}
+                  className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[#b42318]"
+                  onClick={() => {
+                    setBladUsuwania("");
+                    setDialog({ typ: "usun", category: k });
+                  }}
+                >
+                  <Trash2 aria-hidden="true" className="size-3.5" />
+                </Button>
+              )}
+              <Button variant="ghost" size="icon-sm" aria-label={`${k.name}: w górę`} disabled={i === 0} onClick={() => void przesun(k.id, -1)}>
+                <ArrowUp aria-hidden="true" className="size-3.5" />
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label={`${k.name}: w dół`} disabled={i === lista.length - 1} onClick={() => void przesun(k.id, 1)}>
+                <ArrowDown aria-hidden="true" className="size-3.5" />
+              </Button>
+              <Button variant="outline" aria-label={`${k.hidden ? "Pokaż" : "Ukryj"}: ${k.name}`} className={cn(BTN_S, "w-[68px]")} onClick={() => void przelaczUkrycie(k)}>
+                {k.hidden ? "Pokaż" : "Ukryj"}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <RowError>{blad}</RowError>
+      <form
+        className="flex items-start gap-2.5 rounded-b-[12px] border-t border-black/[.07] bg-[#fcfcfb] px-6 py-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void dodaj();
+        }}
+      >
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <Input
+            aria-label="Nowa kategoria"
+            placeholder="Nowa kategoria, np. Studia"
+            maxLength={30}
+            value={nowa}
+            aria-invalid={bladNowej !== "" || undefined}
+            aria-describedby={bladNowej ? `${id}-nowa` : undefined}
+            onChange={(e) => {
+              setNowa(e.target.value);
+              setBladNowej("");
+            }}
+            className={cn(POLE, "w-full font-sans")}
+          />
+          {bladNowej && (
+            <p id={`${id}-nowa`} role="alert" className={FERR}>
+              {bladNowej}
+            </p>
+          )}
+        </div>
+        <Button type="submit" variant="outline" disabled={dodaje} className="h-9 border-black/10 bg-white">
+          <Plus aria-hidden="true" className="size-3.5" />
+          Dodaj kategorię
         </Button>
-      </CardFooter>
+      </form>
 
-      {(dialog?.typ === "nowa" || dialog?.typ === "edycja") && (
+      {dialog?.typ === "edycja" && (
         <CategoryDialog
           // Nowy klucz przy zmianie kategorii, żeby formularz startował z jej wartościami
-          key={dialog.typ === "edycja" ? dialog.category.id : "nowa"}
-          category={dialog.typ === "edycja" ? dialog.category : undefined}
+          key={dialog.category.id}
+          category={dialog.category}
           usedColors={lista.map((k) => k.color)}
           onSaved={zapisano}
           onCancel={() => setDialog(null)}
         />
       )}
-
       {dialog?.typ === "usun" && (
-        <FormDialog
-          open
-          onOpenChange={(otwarte) => !otwarte && setDialog(null)}
+        <SportDialog
+          alert
+          kk=":: Kalendarz · kategorie"
           title={`Usunąć kategorię „${dialog.category.name}”?`}
-          footer={
-            <>
-              {bladUsuwania && (
-                <p role="alert" className="mr-auto text-xs text-destructive-foreground">
-                  {bladUsuwania}
-                </p>
-              )}
-              <Button variant="ghost" onClick={() => setDialog(null)}>Anuluj</Button>
-              <Button
-                variant="destructive"
-                disabled={usuwa}
-                onClick={() => usun(dialog.category)}
-              >
-                Usuń
-              </Button>
-            </>
+          description="Bloki zostaną bez kategorii."
+          pending={usuwa}
+          onClose={() => setDialog(null)}
+          info={
+            bladUsuwania && (
+              <p role="alert" className={cn(FERR, "mr-auto")}>
+                {bladUsuwania}
+              </p>
+            )
           }
-        >
-          <p className="m-0 text-[13px] text-muted-foreground">
-            Bloki zostaną bez kategorii.
-          </p>
-        </FormDialog>
+          actions={
+            <Button variant="destructive" className="bg-[#b42318] hover:bg-[#912018]" disabled={usuwa} onClick={() => void usun(dialog.category)}>
+              Usuń
+            </Button>
+          }
+        />
       )}
-    </Card>
+    </Section>
   );
 }

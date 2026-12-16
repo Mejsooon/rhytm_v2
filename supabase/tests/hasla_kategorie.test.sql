@@ -7,6 +7,8 @@ insert into auth.users (id, email)
 values
   ('00000000-0000-0000-0000-0000000000e1', 'hk1@test.pl'),
   ('00000000-0000-0000-0000-0000000000e2', 'hk2@test.pl');
+-- Test nie dotyczy limitów planu Free
+update public.profiles set plan = 'pro';
 
 select set_config('rhytm.system_write', 'on', true);
 

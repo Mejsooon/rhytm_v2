@@ -1,19 +1,14 @@
 "use client";
 
-// Karta „E-mail” (Ustawienia → Konto i bezpieczeństwo, S2SettingsAccount): adres i zmiana przez link
+// Karta „E-mail” (Ustawienia → Konto i bezpieczeństwo): adres i zmiana przez link
 import * as React from "react";
 
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  StatusBadge,
-  TextField,
-} from "@/components/controls";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { FERR, FLD, LBL, POLE } from "@/features/sport/sport-dialog";
+import { cn } from "@/lib/utils";
 import { requestEmailChange } from "./account-actions";
+import { BTN_S, Pill, Row, Section } from "./section";
 
 // Ten sam wzorzec co w makiecie; dokładną walidację robi serwer
 const WZORZEC_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -36,17 +31,15 @@ export function AccountCard({
   const [wysylam, setWysylam] = React.useState(false);
   // Adres, na który wysłaliśmy link w tej wizycie (zanim serwer odświeży new_email)
   const [wyslanoNa, setWyslanoNa] = React.useState<string | null>(null);
+  const id = React.useId();
 
   const oczekujacy = wyslanoNa ?? newEmail;
-  const bladFormatu =
-    probowal && !WZORZEC_EMAIL.test(adres.trim())
-      ? "To nie wygląda na adres e-mail."
-      : null;
-  const blad = bladFormatu ?? bladSerwera ?? undefined;
+  const blad = probowal && !WZORZEC_EMAIL.test(adres.trim()) ? "To nie wygląda na adres e-mail." : bladSerwera;
 
   let podpis = "Zmiana wymaga potwierdzenia na nowym adresie";
   if (!hasPassword) podpis = "Konto Google — adres zmienisz w Google";
-  if (oczekujacy) podpis = `Wysłaliśmy link potwierdzający na ${oczekujacy}. Adres zmieni się po kliknięciu`;
+  if (oczekujacy) podpis = `Wysłaliśmy link na ${oczekujacy}. Adres zmieni się po kliknięciu w link.`;
+  if (wyslanoNa) podpis = `Kliknij link w obu wiadomościach: na obecnym adresie i na ${wyslanoNa}.`;
 
   async function wyslij() {
     setProbowal(true);
@@ -57,9 +50,7 @@ export function AccountCard({
       const wynik = await requestEmailChange(adres);
       if (wynik.ok) {
         setWyslanoNa(adres.trim().toLowerCase());
-        setEdytuje(false);
-        setAdres("");
-        setProbowal(false);
+        zamknij();
       } else {
         setBladSerwera(wynik.message);
       }
@@ -70,7 +61,7 @@ export function AccountCard({
     }
   }
 
-  function anuluj() {
+  function zamknij() {
     setEdytuje(false);
     setAdres("");
     setProbowal(false);
@@ -78,67 +69,73 @@ export function AccountCard({
   }
 
   return (
-    <Card data-testid="karta-email">
-      <CardHeader>
-        <div>
-          <CardTitle as="h2">E-mail</CardTitle>
-          <CardDescription>
-            Na ten adres logujesz się i dostajesz przypomnienia.
-          </CardDescription>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 font-medium">
-              <span className="break-all">{email}</span>
-              <StatusBadge tone="green">Potwierdzony</StatusBadge>
-            </div>
-            <div className="text-xs text-muted-foreground">{podpis}</div>
-            {emailConfirmed && (
-              <div role="status" className="text-xs text-success">
-                {newEmail
-                  ? "Link potwierdzony. Kliknij jeszcze link na drugim adresie."
-                  : "Link potwierdzony."}
-              </div>
+    <Section
+      testId="karta-email"
+      nr="02"
+      title="E-mail"
+      description="Na ten adres logujesz się. Tu przychodzą też linki do zmiany hasła i adresu."
+      meta={
+        <Pill tone={oczekujacy ? "warn" : "ok"} dot>
+          {oczekujacy ? "czeka na potwierdzenie" : "potwierdzony"}
+        </Pill>
+      }
+    >
+      <Row title={email} description={podpis}>
+        {hasPassword && !edytuje && (
+          <Button variant="outline" className={BTN_S} onClick={() => setEdytuje(true)}>
+            Zmień e-mail
+          </Button>
+        )}
+      </Row>
+      {emailConfirmed && (
+        <p role="status" className="m-0 border-t border-black/[.07] px-6 py-2.5 text-[13px] text-[#2f5239]">
+          {newEmail ? "Link potwierdzony. Kliknij jeszcze link na drugim adresie." : "Link potwierdzony."}
+        </p>
+      )}
+      {edytuje && (
+        <form
+          className="flex flex-col gap-2.5 rounded-b-[12px] border-t border-black/[.07] bg-[#fcfcfb] px-6 py-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void wyslij();
+          }}
+        >
+          <div className={FLD}>
+            <label htmlFor={id} className={LBL}>
+              Nowy e-mail
+            </label>
+            <Input
+              id={id}
+              autoFocus
+              type="email"
+              autoComplete="email"
+              placeholder="np. jan@domena.pl"
+              value={adres}
+              aria-invalid={blad ? true : undefined}
+              aria-describedby={blad ? `${id}-b` : undefined}
+              onChange={(e) => {
+                setAdres(e.target.value);
+                setBladSerwera(null);
+              }}
+              className={cn(POLE, "w-full font-sans")}
+            />
+            {blad && (
+              <p id={`${id}-b`} role="alert" className={FERR}>
+                {blad}
+              </p>
             )}
           </div>
-          {hasPassword && !edytuje && (
-            <Button variant="secondary" onClick={() => setEdytuje(true)}>
-              Zmień e-mail
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" className={BTN_S} onClick={zamknij}>
+              Anuluj
             </Button>
-          )}
-          {edytuje && (
-            <div className="flex basis-full flex-wrap items-end gap-2">
-              <div className="min-w-[240px] flex-[1_1_240px]">
-                <TextField
-                  label="Nowy e-mail"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="nowy@adres.pl"
-                  value={adres}
-                  error={blad}
-                  onChange={(e) => {
-                    setAdres(e.target.value);
-                    setBladSerwera(null);
-                  }}
-                />
-              </div>
-              <Button variant="primary" disabled={wysylam} onClick={wyslij}>
-                Wyślij link
-              </Button>
-              <Button variant="ghost" onClick={anuluj}>
-                Anuluj
-              </Button>
-            </div>
-          )}
-          {wyslanoNa && !edytuje && (
-            <div className="basis-full text-xs text-muted-foreground">
-              Kliknij link w obu wiadomościach: na obecnym i na nowym adresie.
-            </div>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+            <Button type="submit" size="sm" className="text-[13.5px]" disabled={wysylam}>
+              Wyślij link potwierdzający
+            </Button>
+          </div>
+        </form>
+      )}
+    </Section>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  goalsSchema,
+  goalsPatchSchema,
   onboardingStepSchemas,
   parseDecimal,
   profileSchema,
@@ -11,15 +11,6 @@ const poprawnyProfil = {
   timezone: "Europe/Warsaw",
   weight_kg: "72,5",
   height_cm: "",
-};
-const poprawneCele = {
-  sleep_goal_min: "480",
-  workouts_goal_on: true,
-  km_goal_on: true,
-  weekly_workouts_goal: "3",
-  weekly_km_goal: "40",
-  currency: "PLN",
-  week_start: "mon",
 };
 
 function komunikaty(wynik: {
@@ -110,89 +101,16 @@ describe("profileSchema", () => {
   });
 });
 
-describe("goalsSchema", () => {
-  it("przyjmuje poprawne cele ze stringów formularza", () => {
-    expect(goalsSchema.parse(poprawneCele)).toEqual({
-      sleep_goal_min: 480,
-      workouts_goal_on: true,
-      km_goal_on: true,
-      weekly_workouts_goal: 3,
-      weekly_km_goal: 40,
-      currency: "PLN",
-      week_start: "mon",
-    });
-  });
-  it("cel nauki jest opcjonalny: całe godziny 1–20", () => {
-    expect(goalsSchema.parse({ ...poprawneCele, learn_goal_hours: 20 }).learn_goal_hours).toBe(20);
-    for (const zle of [0, 21, 2.5]) expect(goalsSchema.safeParse({ ...poprawneCele, learn_goal_hours: zle }).success).toBe(false);
-  });
-  it("odrzuca tygodniowy cel km poza 1–300", () => {
-    expect(
-      komunikaty(
-        goalsSchema.safeParse({ ...poprawneCele, weekly_km_goal: "0" }),
-      ),
-    ).toContain("Podaj liczbę 1–300.");
-    expect(
-      komunikaty(
-        goalsSchema.safeParse({ ...poprawneCele, weekly_km_goal: "301" }),
-      ),
-    ).toContain("Podaj liczbę 1–300.");
-  });
-  it("odrzuca treningi poza 1–14 i ułamki", () => {
-    for (const zle of ["0", "15", "2,5", "", "abc"]) {
-      expect(
-        komunikaty(
-          goalsSchema.safeParse({ ...poprawneCele, weekly_workouts_goal: zle }),
-        ),
-      ).toEqual(["Podaj liczbę 1–14."]);
-    }
-    expect(
-      goalsSchema.parse({ ...poprawneCele, weekly_workouts_goal: 14 })
-        .weekly_workouts_goal,
-    ).toBe(14);
-  });
-  it("przyjmuje sam cel km z ułamkiem kilometrów", () => {
-    const wynik = goalsSchema.parse({
-      ...poprawneCele,
-      workouts_goal_on: false,
-      weekly_km_goal: "22,5",
-    });
-    expect(wynik).toMatchObject({
-      workouts_goal_on: false,
-      km_goal_on: true,
-      weekly_km_goal: 22.5,
-      weekly_workouts_goal: 3,
-    });
-  });
-  it("odrzuca oba cele wyłączone", () => {
-    expect(
-      komunikaty(
-        goalsSchema.safeParse({
-          ...poprawneCele,
-          workouts_goal_on: false,
-          km_goal_on: false,
-        }),
-      ),
-    ).toEqual(["Włącz co najmniej jeden cel."]);
-  });
-  it("odrzuca sen niebędący wielokrotnością 15 lub poza zakresem", () => {
-    expect(
-      goalsSchema.safeParse({ ...poprawneCele, sleep_goal_min: 310 }).success,
-    ).toBe(false);
-    expect(
-      goalsSchema.safeParse({ ...poprawneCele, sleep_goal_min: "285" }).success,
-    ).toBe(false);
-    expect(
-      goalsSchema.safeParse({ ...poprawneCele, sleep_goal_min: "675" }).success,
-    ).toBe(false);
-  });
-  it("odrzuca nieznaną walutę i dzień startu tygodnia", () => {
-    expect(
-      goalsSchema.safeParse({ ...poprawneCele, currency: "JPY" }).success,
-    ).toBe(false);
-    expect(
-      goalsSchema.safeParse({ ...poprawneCele, week_start: "tue" }).success,
-    ).toBe(false);
+describe("goalsPatchSchema", () => {
+  it("przyjmuje same zmienione pola i pilnuje zakresów", () => {
+    expect(goalsPatchSchema.parse({ weekly_km_goal: "40" })).toEqual({ weekly_km_goal: 40 });
+    expect(goalsPatchSchema.parse({ learn_goal_hours: 40 })).toEqual({ learn_goal_hours: 40 });
+    for (const zle of [
+      { learn_goal_hours: 0 }, { learn_goal_hours: 41 }, { learn_goal_hours: 2.5 }, { weekly_km_goal: "0" }, { weekly_km_goal: "301" },
+      { weekly_workouts_goal: "15" }, { weekly_workouts_goal: "2,5" }, { sleep_goal_min: 290 }, { sleep_goal_min: 481 }, { sleep_bedtime: "24:00" },
+      { currency: "CHF" }, { plan: "pro" },
+    ])
+      expect(goalsPatchSchema.safeParse(zle).success, JSON.stringify(zle)).toBe(false);
   });
 });
 

@@ -9,6 +9,8 @@ values
   ('00000000-0000-0000-0000-00000000000e', 'e@test.pl'),
   ('00000000-0000-0000-0000-00000000000f', 'f@test.pl'),
   ('00000000-0000-0000-0000-0000000000a9', 'g@test.pl');
+-- Test nie dotyczy limitów planu Free
+update public.profiles set plan = 'pro';
 
 -- Schemat i uprawnienia.
 select has_column('public', 'pages', 'is_system', 'pages.is_system istnieje');

@@ -1,186 +1,156 @@
 "use client";
 
 import * as React from "react";
+import { Plus } from "lucide-react";
 
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Checkbox,
-  TextField,
-} from "@/components/controls";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { POLE } from "@/features/sport/sport-dialog";
+import { plPlural } from "@/features/sport/model";
 import type { TrackedSports } from "@/features/today/model";
-import { saveTrackedSports } from "./actions";
-import { CardFooter } from "./card-footer";
+import { cn } from "@/lib/utils";
+import { saveGoals, saveTrackedSports } from "./actions";
+import { useAutosave } from "./autosave";
+import { Row, RowError, RowIcon, Section, Step, Toggle } from "./section";
 
-const BRAK_SPORTU = "Zaznacz co najmniej jeden sport.";
+const km = (n: number) => `${String(n).replace(".", ",")} km`;
+const sesje = (n: number) => plPlural(n, "sesja", "sesje", "sesji");
 
-// Cel sesji w tygodniu: puste = bez celu, inaczej liczba całkowita 1–14
-function parseGoal(tekst: string): number | null | "blad" {
-  const t = tekst.trim();
-  if (t === "") return null;
-  return /^\d{1,2}$/.test(t) && Number(t) >= 1 && Number(t) <= 14 ? Number(t) : "blad";
-}
-
-// Karta „Twój sport” (NWSettings): od niej zależą kafelki „Ten tydzień” na Dziś i domyślny filtr w Sporcie.
-// Cele biegu i treningów ustawia karta „Cele”, tu tylko sesje w tygodniu innych sportów.
+// „Twój sport”: od niego zależą kafelki „Ten tydzień” na Dziś i filtr w Sporcie. Cel biegu to kilometry z profilu, cel innych
+// sportów to sesje w tygodniu, a siłownia liczy się do „Treningi w tygodniu” z karty Cele.
 export function SportCard({
   saved,
+  run,
   kinds,
 }: {
   saved: TrackedSports;
+  run: { kmOn: boolean; km: number };
   kinds: { name: string; color: string }[];
 }) {
-  const [zapisane, setZapisane] = React.useState(saved);
-  const [value, setValue] = React.useState(saved);
-  // Teksty pól celu osobno, żeby „1” → „15” dało błąd, a nie ciche obcięcie
-  const [cele, setCele] = React.useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(saved).map(([k, w]) => [k, w.goal === null ? "" : String(w.goal)])),
+  const sport = useAutosave<{ sports: TrackedSports }>({ sports: saved }, (p) => (p.sports ? saveTrackedSports(p.sports) : Promise.resolve({ ok: true as const })));
+  const bieg = useAutosave(run, (p) =>
+    saveGoals({ ...(p.kmOn !== undefined && { km_goal_on: p.kmOn }), ...(p.km !== undefined && { weekly_km_goal: p.km }) }),
   );
   const [szkic, setSzkic] = React.useState("");
-  const [saving, setSaving] = React.useState(false);
-  const [blad, setBlad] = React.useState<string>();
-  const [swiezo, setSwiezo] = React.useState(false);
+  const [ostatni, setOstatni] = React.useState(false);
+  const { sports } = sport.value;
 
-  // Wiersze: bieg, siłownia, rodzaje aktywności i własne sporty dodane z pola (klucz = nazwa małymi literami)
-  const znane = new Set(kinds.map((k) => k.name.toLowerCase()));
+  const rodzaje = new Map(kinds.map((k) => [k.name.toLowerCase(), k]));
   const wiersze = [
-    { key: "run", name: "Bieg", opis: "dystans, czas, tempo", color: "#f59e0b" },
-    { key: "gym", name: "Siłownia", opis: "ćwiczenia i serie", color: "#525252" },
-    ...kinds.map((k) => ({ key: k.name.toLowerCase(), name: k.name, opis: "inny sport", color: k.color })),
-    ...Object.keys(value)
-      .filter((k) => k !== "run" && k !== "gym" && !znane.has(k))
-      .map((k) => ({ key: k, name: k.charAt(0).toUpperCase() + k.slice(1), opis: "własny sport", color: "#7c3aed" })),
+    { klucz: "run", nazwa: "Bieganie", skrot: "BG", kolor: "#3f7350" },
+    { klucz: "gym", nazwa: "Siłownia", skrot: "SI", kolor: "#2643a8" },
+    ...Object.keys(sports)
+      .filter((k) => k !== "run" && k !== "gym")
+      .map((k) => {
+        const nazwa = rodzaje.get(k)?.name ?? k.charAt(0).toLocaleUpperCase("pl") + k.slice(1);
+        return { klucz: k, nazwa, skrot: nazwa.slice(0, 2).toLocaleUpperCase("pl"), kolor: rodzaje.get(k)?.color ?? "#3f3f46" };
+      }),
   ];
+  const doDodania = kinds.filter((k) => !(k.name.toLowerCase() in sports));
+  const wlaczone = wiersze.filter((w) => sports[w.klucz]?.on).length;
 
-  const celeBlad = Object.entries(value).some(([k, w]) => w.on && k !== "run" && k !== "gym" && parseGoal(cele[k] ?? "") === "blad");
-  const brakSportu = !Object.values(value).some((w) => w.on);
-  const dirty = JSON.stringify(value) !== JSON.stringify(zapisane);
-  const message = dirty ? "dirty" : swiezo ? "saved" : "idle";
-
-  function ustaw(klucz: string, on: boolean) {
-    setBlad(undefined);
-    setSwiezo(false);
-    setValue((v) => ({ ...v, [klucz]: { on, goal: v[klucz]?.goal ?? null } }));
+  function ustaw(klucz: string, zmiana: Partial<TrackedSports[string]>) {
+    const nowe = { ...sports, [klucz]: { ...(sports[klucz] ?? { on: true, goal: null }), ...zmiana } };
+    // Bez żadnego sportu Dziś i Sport nie miałyby czego pokazać
+    const brak = !Object.values(nowe).some((s) => s.on);
+    setOstatni(brak);
+    if (!brak) sport.set({ sports: nowe });
   }
 
-  function zmienCel(klucz: string, tekst: string) {
-    setBlad(undefined);
-    setSwiezo(false);
-    setCele((c) => ({ ...c, [klucz]: tekst }));
-    const g = parseGoal(tekst);
-    if (g !== "blad") setValue((v) => ({ ...v, [klucz]: { on: v[klucz]?.on ?? true, goal: g } }));
-  }
-
-  function dodaj() {
-    const nazwa = szkic.trim().slice(0, 40);
-    if (nazwa === "") return;
+  function dodajWlasny() {
+    const nazwa = szkic.trim().slice(0, 40).toLowerCase();
     setSzkic("");
-    ustaw(nazwa.toLowerCase(), true);
-  }
-
-  async function zapisz() {
-    setSaving(true);
-    try {
-      const odp = await saveTrackedSports(value);
-      if (odp.ok) {
-        setZapisane(value);
-        setSwiezo(true);
-      } else setBlad(odp.errors.form ?? "Nie udało się zapisać. Spróbuj ponownie.");
-    } catch {
-      setBlad("Nie udało się zapisać. Spróbuj ponownie.");
-    } finally {
-      setSaving(false);
-    }
+    if (nazwa) ustaw(nazwa, { on: true });
   }
 
   return (
-    <Card data-testid="karta-sport">
-      <CardHeader>
-        <div>
-          <CardTitle as="h2">Twój sport</CardTitle>
-          <CardDescription>
-            Zaznacz, co trenujesz. Od tego zależą kafelki „Ten tydzień” na ekranie Dziś i domyślny filtr w Sporcie.
-          </CardDescription>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-0">
-        {wiersze.map((w) => {
-          const on = value[w.key]?.on ?? false;
-          const pokazCel = on && w.key !== "run" && w.key !== "gym";
-          return (
-            <div key={w.key} className="flex min-h-[52px] items-center gap-3 border-t border-black/[.06] first:border-t-0">
-              <Checkbox checked={on} ariaLabel={w.name} onChange={(v) => ustaw(w.key, v)} />
-              <span aria-hidden="true" className="size-2.5 flex-none rounded-full" style={{ background: w.color }} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium">{w.name}</span>
-                <span className="block text-xs text-muted-foreground">{w.opis}</span>
-              </span>
-              {pokazCel && (
-                <div className="flex w-[150px] flex-none items-center gap-2 text-[13px] text-muted-foreground">
-                  <div className="w-[56px] [&_label]:sr-only">
-                    <TextField
-                      label={`Cel sesji w tygodniu: ${w.name}`}
-                      type="text"
-                      inputMode="numeric"
-                      className="text-right tabular-nums"
-                      value={cele[w.key] ?? ""}
-                      aria-invalid={parseGoal(cele[w.key] ?? "") === "blad" ? true : undefined}
-                      onChange={(e) => zmienCel(w.key, e.target.value)}
-                    />
-                  </div>
-                  sesje / tydz.
-                </div>
-              )}
-            </div>
-          );
-        })}
-        <div className="flex items-center gap-2 border-t border-black/[.06] pt-3">
-          <div className="min-w-0 flex-1 [&_label]:sr-only">
-            <TextField
-              label="Nazwa własnego sportu"
-              placeholder="Np. joga, wspinaczka, pływanie"
-              value={szkic}
-              onChange={(e) => setSzkic(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  dodaj();
-                }
-              }}
-            />
-          </div>
-          <Button type="button" variant="secondary" onClick={dodaj}>
-            Dodaj sport
+    <Section
+      testId="karta-sport"
+      nr="04"
+      title="Twój sport"
+      description="Zaznacz, co trenujesz. Od tego zależą kafelki „Ten tydzień” na ekranie Dziś i filtr w Sporcie."
+      meta={`${wlaczone} z ${wiersze.length} wł.`}
+    >
+      {wiersze.map((w) => {
+        const { on = false, goal = null } = sports[w.klucz] ?? {};
+        const opis = !on
+          ? "wyłączony, nie liczy się do celów"
+          : w.klucz === "gym"
+            ? "liczy się do celu „Treningi w tygodniu”"
+            : w.klucz === "run"
+              ? bieg.value.kmOn
+                ? `cel ${km(bieg.value.km)} w tygodniu`
+                : "bez celu kilometrów"
+              : goal === null
+                ? "bez celu w tygodniu"
+                : `cel ${sesje(goal)} w tygodniu`;
+        return (
+          <Row
+            key={w.klucz}
+            label={w.nazwa}
+            title={w.nazwa}
+            description={opis}
+            icon={
+              <RowIcon color={w.kolor} background={`color-mix(in srgb, ${w.kolor} 10%, white)`}>
+                {w.skrot}
+              </RowIcon>
+            }
+          >
+            {on && w.klucz === "run" && (
+              <Step
+                label="Kilometry biegu w tygodniu"
+                value={bieg.value.kmOn ? km(bieg.value.km) : "bez celu"}
+                decDisabled={!bieg.value.kmOn}
+                incDisabled={bieg.value.kmOn && bieg.value.km >= 300}
+                onDec={() => bieg.set(bieg.value.km <= 1 ? { kmOn: false } : { km: Math.max(1, Math.ceil(bieg.value.km) - 1) })}
+                onInc={() => bieg.set(bieg.value.kmOn ? { km: Math.min(300, Math.floor(bieg.value.km) + 1) } : { kmOn: true })}
+              />
+            )}
+            {on && w.klucz !== "run" && w.klucz !== "gym" && (
+              <Step
+                label={`Cel w tygodniu: ${w.nazwa}`}
+                value={goal === null ? "bez celu" : sesje(goal)}
+                decDisabled={goal === null}
+                incDisabled={goal === 14}
+                onDec={() => ustaw(w.klucz, { goal: goal === null || goal <= 1 ? null : goal - 1 })}
+                onInc={() => ustaw(w.klucz, { goal: (goal ?? 0) + 1 })}
+              />
+            )}
+            <Toggle label={w.nazwa} checked={on} onChange={(v) => ustaw(w.klucz, { on: v })} />
+          </Row>
+        );
+      })}
+      <RowError>{ostatni ? "Zostaw co najmniej jeden sport." : sport.error || bieg.error}</RowError>
+      <div className="flex min-h-[52px] flex-wrap items-center gap-2 rounded-b-[12px] border-t border-black/[.07] bg-[#fafafa] px-6 py-2.5">
+        <span className="kk mr-1">Dodaj sport</span>
+        {doDodania.map((k) => (
+          <Button key={k.name} type="button" variant="outline" className="h-[30px] gap-1.5 border-black/10 bg-white px-2.5 text-[13px] has-[>svg]:px-2.5" onClick={() => ustaw(k.name.toLowerCase(), { on: true })}>
+            <Plus aria-hidden="true" className="size-3.5" />
+            {k.name}
           </Button>
-        </div>
-        {(brakSportu || celeBlad) && (
-          <p role="alert" className="m-0 mt-2 text-xs text-destructive-foreground">
-            {brakSportu ? BRAK_SPORTU : "Cel sesji to liczba 1–14."}
-          </p>
-        )}
-      </CardContent>
-      <CardFooter
-        message={message}
-        texts={{
-          idle: "Zmiany odświeżą kafelki na ekranie Dziś.",
-          dirty: "Masz niezapisane zmiany.",
-          saved: "Zapisano. Kafelki na Dziś są zaktualizowane.",
-        }}
-        formError={blad}
-        dirty={dirty}
-        canSave={dirty && !brakSportu && !celeBlad}
-        saving={saving}
-        onReset={() => {
-          setValue(zapisane);
-          setCele(Object.fromEntries(Object.entries(zapisane).map(([k, w]) => [k, w.goal === null ? "" : String(w.goal)])));
-          setBlad(undefined);
-        }}
-        onSave={zapisz}
-      />
-    </Card>
+        ))}
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            dodajWlasny();
+          }}
+        >
+          <Input
+            aria-label="Nazwa własnego sportu"
+            placeholder="Inny, np. żagle"
+            maxLength={40}
+            value={szkic}
+            onChange={(e) => setSzkic(e.target.value)}
+            className={cn(POLE, "h-[30px] w-[150px] font-sans text-[13px]")}
+          />
+          {szkic.trim() && (
+            <Button type="submit" variant="outline" className="h-[30px] border-black/10 bg-white px-2.5 text-[13px]">
+              Dodaj
+            </Button>
+          )}
+        </form>
+      </div>
+    </Section>
   );
 }

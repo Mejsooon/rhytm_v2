@@ -2,29 +2,24 @@
 
 import * as React from "react";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Dropdown,
-  TextField,
-} from "@/components/controls";
-import { parseDecimal, profileSchema } from "@/features/profile/schemas";
+import { Input } from "@/components/ui/input";
+import { profileSchema } from "@/features/profile/schemas";
+import { FERR, FLD, LBL, POLE } from "@/features/sport/sport-dialog";
+import { cn } from "@/lib/utils";
 import { saveProfile } from "./actions";
+import { useAutosave } from "./autosave";
 import { AvatarRow } from "./avatar-row";
-import { CardFooter } from "./card-footer";
-import { useCardForm } from "./use-card-form";
+import { Pick, RowError, Section } from "./section";
 
-export type ProfileValues = {
-  name: string;
-  tz: string;
-  kg: string;
-  cm: string;
-};
+export type ProfileValues = { name: string; tz: string; kg: string; cm: string };
 
-// Karta „Profil” (CSettings.dc.html): błędy pól na żywo, Zapisz tylko przy zmianach i bez błędów
+const POLA = [
+  { klucz: "name", kolumna: "display_name", etykieta: "Wyświetlana nazwa" },
+  { klucz: "kg", kolumna: "weight_kg", etykieta: "Waga", jednostka: "kg" },
+  { klucz: "cm", kolumna: "height_cm", etykieta: "Wzrost", jednostka: "cm" },
+] as const;
+
+// Karta „Profil”: pole zapisuje się samo, gdy jest poprawne; błędna wartość zostaje na ekranie z komunikatem
 export function ProfileCard({
   saved,
   timezones,
@@ -36,134 +31,80 @@ export function ProfileCard({
   avatarUrl: string | null;
   timezones: { value: string; city: string; offset: string }[];
 }) {
-  const form = useCardForm(saved);
-  const { value } = form;
-  const [saving, setSaving] = React.useState(false);
-  const [serverErrors, setServerErrors] = React.useState<
-    Record<string, string>
-  >({});
+  const { value, set, error } = useAutosave<ProfileValues>(saved, (p) =>
+    saveProfile({
+      ...(p.name !== undefined && { display_name: p.name }),
+      ...(p.tz !== undefined && { timezone: p.tz }),
+      ...(p.kg !== undefined && { weight_kg: p.kg }),
+      ...(p.cm !== undefined && { height_cm: p.cm }),
+    }),
+  );
+  // Tekst pola w trakcie pisania: zapisana wartość („Jan ” → „Jan”, „72,” → „72”) nie podmienia go pod palcami
+  const [szkic, setSzkic] = React.useState<Partial<Record<"name" | "kg" | "cm", string>>>({});
+  const id = React.useId();
 
-  // Błędy na żywo z tego samego schematu co na serwerze
-  const wynik = profileSchema.safeParse({
-    display_name: value.name,
-    timezone: value.tz,
-    weight_kg: value.kg,
-    height_cm: value.cm,
-  });
-  const live: Record<string, string> = {};
-  if (!wynik.success) {
-    for (const issue of wynik.error.issues) {
-      const pole = String(issue.path[0]);
-      if (!(pole in live)) live[pole] = issue.message;
-    }
-  }
-  const errors = { ...serverErrors, ...live };
-
-  function zmien(patch: Partial<ProfileValues>) {
-    setServerErrors({});
-    form.set(patch);
-  }
-
-  async function zapisz() {
-    setSaving(true);
-    try {
-      const odpowiedz = await saveProfile({
-        display_name: value.name,
-        timezone: value.tz,
-        weight_kg: parseDecimal(value.kg),
-        height_cm: parseDecimal(value.cm),
-      });
-      if (odpowiedz.ok) {
-        setServerErrors({});
-        form.markSaved({ ...value, name: value.name.trim() });
-      } else {
-        setServerErrors(odpowiedz.errors);
-      }
-    } catch {
-      setServerErrors({ form: "Nie udało się zapisać. Spróbuj ponownie." });
-    } finally {
-      setSaving(false);
-    }
-  }
+  const pole = ({ klucz, kolumna, etykieta, jednostka }: (typeof POLA)[number] & { jednostka?: string }) => {
+    const tekst = szkic[klucz] ?? value[klucz];
+    const blad = szkic[klucz] === undefined ? undefined : profileSchema.shape[kolumna].safeParse(tekst).error?.issues[0]?.message;
+    return (
+      <label className={FLD}>
+        <span className={LBL}>{etykieta}</span>
+        <span className="relative block">
+          <Input
+            value={tekst}
+            inputMode={klucz === "name" ? undefined : klucz === "kg" ? "decimal" : "numeric"}
+            aria-invalid={blad !== undefined || undefined}
+            aria-describedby={blad ? `${id}-${klucz}` : undefined}
+            onChange={(e) => {
+              const v = e.target.value;
+              setSzkic((z) => ({ ...z, [klucz]: v }));
+              if (profileSchema.shape[kolumna].safeParse(v).success) set({ [klucz]: v });
+            }}
+            // Błędny tekst zostaje z komunikatem
+            onBlur={() => !blad && setSzkic((z) => ({ ...z, [klucz]: undefined }))}
+            className={cn(POLE, "w-full", klucz === "name" ? "font-sans" : "pr-9 text-[13px]")}
+          />
+          {jednostka && (
+            <em aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-muted-foreground not-italic">
+              {jednostka}
+            </em>
+          )}
+        </span>
+        {blad && (
+          <span id={`${id}-${klucz}`} role="alert" className={FERR}>
+            {blad}
+          </span>
+        )}
+      </label>
+    );
+  };
 
   return (
-    <Card data-testid="karta-profil">
-      <CardHeader>
-        <div>
-          <CardTitle as="h2">Profil</CardTitle>
-          <CardDescription>
-            Imię i zdjęcie widać w pasku bocznym. Z wagi liczymy kcal treningów i cele makro.
-          </CardDescription>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {/* Zdjęcie zapisuje się od razu, niezależnie od „Zapisz” poniżej; inicjał z zapisanej nazwy */}
-        <AvatarRow
-          userId={userId}
-          avatarUrl={avatarUrl}
-          displayName={saved.name}
-        />
-        <div className="grid grid-cols-2 gap-4">
-          <TextField
-            label="Wyświetlana nazwa"
-            type="text"
-            value={value.name}
-            error={errors.display_name}
-            onChange={(e) => zmien({ name: e.target.value })}
-          />
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium">Strefa czasowa</span>
-            <Dropdown
-              variant="select"
-              ariaLabel="Strefa czasowa"
-              value={value.tz}
-              onChange={(tz) => zmien({ tz })}
-              options={timezones.map((t) => ({
-                value: t.value,
-                label: t.city,
-                hint: t.offset,
-              }))}
-            />
-          </div>
-          <TextField
-            label="Waga (kg)"
-            type="text"
-            inputMode="decimal"
-            className="tabular-nums"
-            placeholder="np. 75"
-            value={value.kg}
-            error={errors.weight_kg}
-            onChange={(e) => zmien({ kg: e.target.value })}
-          />
-          <TextField
-            label="Wzrost (cm)"
-            type="text"
-            inputMode="numeric"
-            className="tabular-nums"
-            placeholder="np. 180"
-            value={value.cm}
-            error={errors.height_cm}
-            onChange={(e) => zmien({ cm: e.target.value })}
+    <Section
+      testId="karta-profil"
+      nr="02"
+      title="Profil"
+      description="Imię i zdjęcie widać w pasku bocznym. Z wagi liczymy kcal treningów i cele makro."
+    >
+      {/* Zdjęcie ma własny zapis; inicjał z zapisanej nazwy */}
+      <AvatarRow userId={userId} avatarUrl={avatarUrl} displayName={saved.name} />
+      <div className="grid grid-cols-2 gap-4 border-t border-black/[.07] px-6 pt-4 pb-5">
+        {pole(POLA[0])}
+        <div className={FLD}>
+          <span className={LBL}>Strefa czasowa</span>
+          <Pick
+            label="Strefa czasowa"
+            width="100%"
+            className="h-9"
+            value={value.tz}
+            onChange={(tz) => set({ tz })}
+            options={timezones.map((t) => ({ value: t.value, label: t.city, hint: t.offset }))}
           />
         </div>
-      </CardContent>
-      <CardFooter
-        message={form.message}
-        texts={{
-          idle: "Waga i wzrost są opcjonalne.",
-          dirty: "Masz niezapisane zmiany.",
-          saved: "Zapisano",
-        }}
-        formError={serverErrors.form}
-        dirty={form.dirty}
-        canSave={form.dirty && Object.keys(live).length === 0}
-        saving={saving}
-        onReset={() => {
-          setServerErrors({});
-          form.reset();
-        }}
-        onSave={zapisz}
-      />
-    </Card>
+        {pole(POLA[1])}
+        {pole(POLA[2])}
+      </div>
+      <RowError>{error}</RowError>
+    </Section>
   );
 }

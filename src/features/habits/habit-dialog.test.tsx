@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const akcje = vi.hoisted(() => ({
   createHabit: vi.fn(),
-  deleteHabit: vi.fn(),
+  discardHabit: vi.fn(),
   updateHabit: vi.fn(),
   undoHabitEdit: vi.fn(),
   setHabitArchived: vi.fn(),
@@ -117,7 +117,7 @@ describe("HabitDialog", () => {
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
     await cofnij();
-    expect(akcje.deleteHabit).toHaveBeenCalledWith("nowy");
+    expect(akcje.discardHabit).toHaveBeenCalledWith("nowy");
   });
 
   it("„Licz jako czytanie” tylko przy celu w minutach; zmiana jednostki na „stron” go wyłącza", async () => {

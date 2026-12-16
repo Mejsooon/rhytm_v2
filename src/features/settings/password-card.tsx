@@ -1,84 +1,48 @@
 "use client";
 
-// Karta „Zmień hasło do konta” (Ustawienia → Konto i bezpieczeństwo, S2SettingsAccount.dc.html).
-// Konto tylko z Google dostaje zamiast formularza kartę „Ustaw hasło do konta” z linkiem z maila.
+// Karta „Hasło do konta”. Konto tylko z Google dostaje zamiast okna link do ustawienia hasła.
 import * as React from "react";
+import { KeyRound } from "lucide-react";
 
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  FIELD,
-} from "@/components/controls";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { changePassword, sendSetPasswordLink } from "./account-actions";
+import { PasswordDialog } from "./password-dialog";
+import { BTN_S, Foot, Row, Section } from "./section";
 
-// Kolory pasków siły wg makiety: 0 = szary, 1–4 od czerwonego do zielonego
-const KOLORY_SILY = [
-  "rgba(0,0,0,.08)",
-  "#ef4444",
-  "#f59e0b",
-  "#eab308",
-  "#15803d",
-];
-const PODPISY_SILY = ["Za krótkie", "Słabe", "Średnie", "Dobre", "Mocne"];
+// Siła wg makiety: długość, wielkie i małe litery, cyfra, znak specjalny albo 16 znaków
+export const accountPasswordStrength = (p: string) =>
+  Number(p.length >= 10) + Number(/[A-Z]/.test(p) && /[a-z]/.test(p)) + Number(/\d/.test(p)) + Number(/[^A-Za-z0-9]/.test(p) || p.length >= 16);
+const SILA = ["Słabe", "Słabe", "Średnie", "Dobre", "Silne"];
+const OPIS = "Hasło do konta nie otwiera sejfu — sejf ma osobne hasło główne.";
 
-// Etykieta pola (.fld z coss.css)
-const ETYKIETA = "flex flex-col gap-2 text-sm font-medium text-foreground";
-
-export function PasswordCard({
-  hasPassword,
-  email,
-}: {
-  hasPassword: boolean;
-  email: string;
-}) {
-  const [obecne, setObecne] = React.useState("");
-  const [nowe, setNowe] = React.useState("");
-  const [powtorz, setPowtorz] = React.useState("");
+export function PasswordCard({ hasPassword, email }: { hasPassword: boolean; email: string }) {
+  const [okno, setOkno] = React.useState(false);
+  // Next chowa opuszczoną trasę razem ze stanem, a okno leży nad trasą, więc przy wyjściu zamykamy je sami
+  React.useLayoutEffect(() => () => setOkno(false), []);
   const [zmienione, setZmienione] = React.useState(false);
-  const [zapisuje, setZapisuje] = React.useState(false);
-  const [bladSerwera, setBladSerwera] = React.useState<string | null>(null);
   // Wariant Google: wynik wysyłki linku
-  const [linkWyslany, setLinkWyslany] = React.useState<string | null>(null);
-  const [bladLinku, setBladLinku] = React.useState<string | null>(null);
+  const [link, setLink] = React.useState<{ ok: boolean; tekst: string } | null>(null);
   const [wysylam, setWysylam] = React.useState(false);
   // Token Turnstile jest jednorazowy: po każdej próbie widżet bierze nowy
   const [proby, setProby] = React.useState(0);
-  const id = React.useId();
 
   if (!hasPassword) {
     const wyslijLink = async (token: string | null) => {
       setWysylam(true);
-      setBladLinku(null);
+      setLink(null);
       try {
         const wynik = await sendSetPasswordLink(token);
-        if (wynik.ok) setLinkWyslany(wynik.email);
-        else setBladLinku(wynik.message);
+        setLink(wynik.ok ? { ok: true, tekst: `Link wysłany na ${wynik.email}.` } : { ok: false, tekst: wynik.message });
       } catch {
-        setBladLinku("Nie udało się wysłać linku. Spróbuj ponownie.");
+        setLink({ ok: false, tekst: "Nie udało się wysłać linku. Spróbuj ponownie." });
       } finally {
         setWysylam(false);
         setProby((n) => n + 1);
       }
     };
-
     return (
-      <Card data-testid="karta-haslo">
-        <CardHeader>
-          <div>
-            <CardTitle as="h2">Ustaw hasło do konta</CardTitle>
-            <CardDescription>
-              Logujesz się przez Google. Wyślemy link do ustawienia hasła na{" "}
-              {email}.
-            </CardDescription>
-          </div>
-        </CardHeader>
+      <Section testId="karta-haslo" nr="03" title="Hasło do konta" description={OPIS}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -86,197 +50,64 @@ export function PasswordCard({
             if (!wysylam) void wyslijLink(typeof token === "string" ? token : null);
           }}
         >
-          <TurnstileWidget resetKey={proby} />
-          <CardFooter className="mt-5">
-            <span
-              role="status"
-              className={cn(
-                "text-[13px]",
-                bladLinku
-                  ? "text-destructive-foreground"
-                  : linkWyslany
-                    ? "text-success"
-                    : "text-muted-foreground",
-              )}
-            >
-              {bladLinku ??
-                (linkWyslany ? `Link wysłany na ${linkWyslany}.` : "")}
-            </span>
-            <Button type="submit" variant="primary" aria-disabled={wysylam}>
+          <Row title="Ustaw hasło do konta" description={`Logujesz się przez Google. Wyślemy link do ustawienia hasła na ${email}.`}>
+            <Button type="submit" variant="outline" className={BTN_S} disabled={wysylam}>
               Wyślij link
             </Button>
-          </CardFooter>
+          </Row>
+          <div className="px-6 [&:not(:empty)]:pb-3">
+            <TurnstileWidget resetKey={proby} />
+          </div>
+          {link && <Foot text={link.tekst} tone={link.ok ? "ok" : "bad"} />}
         </form>
-      </Card>
+      </Section>
     );
   }
 
-  // Siła wg makiety: długość ≥ 10, wielka litera, cyfra, znak spoza [A-Za-z0-9]
-  const wynik =
-    (nowe.length >= 10 ? 1 : 0) +
-    (/[A-Z]/.test(nowe) ? 1 : 0) +
-    (/[0-9]/.test(nowe) ? 1 : 0) +
-    (/[^A-Za-z0-9]/.test(nowe) ? 1 : 0);
-  const kolor = KOLORY_SILY[wynik];
-  const zgodne = !!powtorz && powtorz === nowe;
-  const poprawne = !!obecne && nowe.length >= 10 && zgodne && nowe !== obecne;
-
-  // Komunikat w stopce: kolejność z makiety
-  let komunikat = "Min. 10 znaków. Wylogujemy inne urządzenia.";
-  if (obecne || nowe || powtorz) {
-    if (!obecne) komunikat = "Wpisz obecne hasło.";
-    else if (nowe.length < 10) komunikat = "Nowe hasło: min. 10 znaków.";
-    else if (nowe === obecne)
-      komunikat = "Nowe hasło musi różnić się od obecnego.";
-    else if (!zgodne) komunikat = "Hasła muszą być takie same.";
-    else komunikat = "Gotowe. Wylogujemy inne urządzenia.";
-  }
-  if (zmienione)
-    komunikat = "Hasło zmienione ✓ Inne urządzenia zostały wylogowane.";
-
-  // Każda zmiana pola chowa poprzedni wynik
-  function zmien(ustaw: (v: string) => void, wartosc: string) {
-    ustaw(wartosc);
-    setZmienione(false);
-    setBladSerwera(null);
-  }
-
-  async function zapisz() {
-    if (!poprawne || zapisuje) return;
-    setZapisuje(true);
-    setBladSerwera(null);
-    try {
-      const odp = await changePassword({
-        current: obecne,
-        next: nowe,
-        repeat: powtorz,
-      });
-      if (odp.ok) {
-        setObecne("");
-        setNowe("");
-        setPowtorz("");
-        setZmienione(true);
-      } else {
-        setBladSerwera(odp.message);
-      }
-    } catch {
-      setBladSerwera("Nie udało się zmienić hasła. Spróbuj ponownie.");
-    } finally {
-      setZapisuje(false);
-    }
-  }
-
   return (
-    <Card data-testid="karta-haslo">
-      <CardHeader>
-        <div>
-          <CardTitle as="h2">Zmień hasło do konta</CardTitle>
-          <CardDescription>Hasło do konta nie otwiera sejfu.</CardDescription>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3.5">
-        <div className={ETYKIETA}>
-          <label htmlFor={`${id}-obecne`}>Obecne hasło</label>
-          <input
-            id={`${id}-obecne`}
-            className={FIELD}
-            type="password"
-            autoComplete="current-password"
-            value={obecne}
-            onChange={(e) => zmien(setObecne, e.target.value)}
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className={ETYKIETA}>
-            <label htmlFor={`${id}-nowe`}>Nowe hasło</label>
-            <input
-              id={`${id}-nowe`}
-              aria-describedby={`${id}-sila`}
-              className={FIELD}
-              type="password"
-              autoComplete="new-password"
-              value={nowe}
-              onChange={(e) => zmien(setNowe, e.target.value)}
-            />
-            <span
-              className="mt-0.5 grid grid-cols-4 gap-1"
-              data-testid="paski-sily"
-              aria-hidden="true"
-            >
-              {[0, 1, 2, 3].map((i) => (
-                <span
-                  key={i}
-                  className="h-1 rounded-[2px]"
-                  style={{
-                    background: i < wynik ? kolor : "rgba(0,0,0,.08)",
-                  }}
-                />
-              ))}
-            </span>
-            <span
-              id={`${id}-sila`}
-              className="text-xs font-normal text-muted-foreground"
-            >
-              {nowe
-                ? `${PODPISY_SILY[wynik]} hasło`
-                : "10+ znaków, wielka litera, cyfra, znak"}
-            </span>
-          </div>
-          <div className={ETYKIETA}>
-            <label htmlFor={`${id}-powtorz`}>Powtórz</label>
-            <input
-              id={`${id}-powtorz`}
-              aria-describedby={`${id}-zgodnosc`}
-              className={FIELD}
-              type="password"
-              autoComplete="new-password"
-              value={powtorz}
-              aria-invalid={powtorz && !zgodne ? true : undefined}
-              onChange={(e) => zmien(setPowtorz, e.target.value)}
-            />
-            <span
-              id={`${id}-zgodnosc`}
-              className={cn(
-                "min-h-[1lh] text-xs font-normal",
-                !powtorz
-                  ? "text-muted-foreground"
-                  : zgodne
-                    ? "text-[13px] text-success"
-                    : "text-destructive-foreground",
-              )}
-            >
-              {!powtorz
-                ? " "
-                : zgodne
-                  ? "Hasła są takie same ✓"
-                  : "Hasła się różnią"}
-            </span>
-          </div>
-        </div>
-      </CardContent>
-      <CardFooter>
-        <span
-          role="status"
-          className={cn(
-            "text-[13px]",
-            bladSerwera
-              ? "text-destructive-foreground"
-              : zmienione || poprawne
-                ? "text-success"
-                : "text-muted-foreground",
-          )}
-        >
-          {bladSerwera ?? komunikat}
-        </span>
+    <Section testId="karta-haslo" nr="03" title="Hasło do konta" description={OPIS}>
+      <Row title="Hasło" description={zmienione ? "Ostatnia zmiana: przed chwilą" : "Po zmianie wylogujemy inne urządzenia"}>
         <Button
-          variant="primary"
-          aria-disabled={!poprawne || zapisuje}
-          className="aria-disabled:pointer-events-none aria-disabled:opacity-[.45]"
-          onClick={() => void zapisz()}
+          variant="outline"
+          className={BTN_S}
+          onClick={() => {
+            setZmienione(false);
+            setOkno(true);
+          }}
         >
-          Zmień hasło
+          <KeyRound aria-hidden="true" className="size-3.5" />
+          Zmień hasło…
         </Button>
-      </CardFooter>
-    </Card>
+      </Row>
+      <Foot
+        text={zmienione ? "Hasło zmienione. Wylogowaliśmy inne urządzenia." : "min. 10 znaków · po zmianie wylogujemy inne urządzenia"}
+        tone={zmienione ? "ok" : undefined}
+      />
+      {okno && (
+        <PasswordDialog
+          texts={{
+            kk: ":: Konto · hasło",
+            title: "Zmień hasło do konta",
+            description: "Hasło do konta nie otwiera sejfu. Po zmianie wylogujemy Cię na innych urządzeniach.",
+            current: "Obecne hasło",
+            next: "Nowe hasło",
+            repeat: "Powtórz nowe",
+            submit: "Zmień hasło",
+          }}
+          min={10}
+          strength={accountPasswordStrength}
+          strengthLabels={SILA}
+          onSubmit={async (current, next) => {
+            const w = await changePassword({ current, next, repeat: next });
+            return w.ok ? { ok: true } : { ok: false, message: w.message, current: /^Obecne hasło/.test(w.message) };
+          }}
+          onDone={() => {
+            setOkno(false);
+            setZmienione(true);
+          }}
+          onClose={() => setOkno(false)}
+        />
+      )}
+    </Section>
   );
 }

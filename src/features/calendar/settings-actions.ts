@@ -13,7 +13,7 @@ const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const schemat = z
   .object({
     view: z.enum(["dzien", "tydzien", "miesiac"]),
-    blockMin: z.union([z.literal(30), z.literal(60), z.literal(90)]),
+    blockMin: z.union([z.literal(30), z.literal(45), z.literal(60), z.literal(90)]),
     weekNumbers: z.boolean(),
     showSport: z.boolean(),
     showRenewals: z.boolean(),

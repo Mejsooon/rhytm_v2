@@ -67,6 +67,7 @@ async function todayFor(supabase: SupabaseClient<Database>, userId: string): Pro
 }
 
 function odswiez() {
+  revalidatePath("/ustawienia/kosz");
   revalidatePath("/pieniadze");
   revalidatePath("/pieniadze/subskrypcje");
   // Zapłaty wyjazdów są transakcjami
@@ -223,6 +224,16 @@ async function ustawUsuniecie(ids: string[], deletedAt: string | null): Promise<
 
 export async function deleteTransactions(ids: string[]): Promise<ActionResult> {
   return ustawUsuniecie(ids, new Date().toISOString());
+}
+
+// „Cofnij” dodania i kopii: znika od razu, bez Kosza
+export async function discardTransaction(id: string): Promise<ActionResult> {
+  const { supabase, userId } = await zaloguj();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: BLAD_ZAPISU };
+  const { error } = await supabase.from("money_transactions").delete().eq("id", id).eq("user_id", userId);
+  if (error) return { ok: false, message: error.message === "refund_too_big" ? ZWROT : BLAD_ZAPISU };
+  odswiez();
+  return { ok: true };
 }
 
 export async function restoreTransactions(ids: string[]): Promise<ActionResult> {

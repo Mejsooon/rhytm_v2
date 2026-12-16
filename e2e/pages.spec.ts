@@ -10,6 +10,7 @@ import {
   poHydratacji,
   stronaGotowa,
   trescStrony,
+  wKoszu,
   zalozKontoStron,
   zapisano,
   zasiejStrone,
@@ -118,10 +119,10 @@ test.describe("strony", () => {
     await expect(page.getByText("„Dom” jest w Koszu")).toBeVisible();
     await expect(wPasku(page, "Dom")).toHaveCount(0);
     await page.goto("/ustawienia/kosz");
-    const wpis = page.getByRole("main").getByRole("listitem");
-    await expect(wpis).toHaveCount(1);
-    await expect(wpis).toContainText("strona · 1 podstrona");
-    const przywroc = wpis.getByRole("button", { name: "Przywróć" });
+    const wpis = wKoszu(page, "Dom");
+    await expect(wpis).toContainText("Strona · 1 podstrona");
+    await expect(wKoszu(page, "Kuchnia")).toHaveCount(0);
+    const przywroc = wpis.getByRole("button", { name: /^Przywróć/ });
     await poHydratacji(przywroc);
     await zapisz(page, () => przywroc.click());
     await page.goto(`/strony/${id}`);
@@ -148,9 +149,8 @@ test.describe("strony", () => {
     await zapisano(page);
 
     await page.goto("/ustawienia/kosz");
-    const wpis = page.getByRole("main").getByRole("listitem");
-    await expect(wpis).toContainText("baza danych · strona Kontakty · 1 wiersz");
-    const przywroc = wpis.getByRole("button", { name: "Przywróć" });
+    const wpis = page.getByRole("main").getByRole("row").filter({ hasText: "Baza danych · Strona · Kontakty · 1 wiersz" });
+    const przywroc = wpis.getByRole("button", { name: /^Przywróć/ });
     await poHydratacji(przywroc);
     await zapisz(page, () => przywroc.click());
     await otworzStrone(page, id, "Kontakty");
@@ -451,8 +451,8 @@ test.describe("strony", () => {
     await expect(page.getByText("Usunięto „Remont” i 2 podwiersze, jest w Koszu")).toBeVisible();
 
     await page.goto("/ustawienia/kosz");
-    const wpis = (nazwa: string) => page.getByRole("main").getByRole("listitem", { name: nazwa, exact: true });
-    await expect(wpis("Remont")).toContainText("wiersz w Dom");
+    const wpis = (nazwa: string) => wKoszu(page, nazwa);
+    await expect(wpis("Remont")).toContainText("Wiersz · Strona · Dom");
     await expect(wpis("Panele")).toHaveCount(0);
     const przywroc = wpis("Farba").getByRole("button", { name: "Przywróć" });
     await poHydratacji(przywroc);
@@ -536,12 +536,12 @@ test.describe("strony", () => {
     await expect(wPasku(page, "Kontakty")).toHaveCount(0);
 
     await page.goto("/ustawienia/kosz");
-    const pozycja = page.getByRole("main").getByRole("listitem", { name: "Kontakty" });
-    await expect(pozycja).toContainText("zostało 30 dni");
+    const pozycja = wKoszu(page, "Kontakty");
+    await expect(pozycja).toContainText("za 30 dni");
     const przywroc = pozycja.getByRole("button", { name: "Przywróć" });
     await poHydratacji(przywroc);
     await przywroc.click();
-    await expect(page.getByText("Kosz jest pusty.")).toBeVisible();
+    await expect(page.getByText("Nic tu nie leży")).toBeVisible();
     await expect(wPasku(page, "Kontakty")).toBeVisible();
   });
 });

@@ -4,7 +4,7 @@ import { kliknijSlot, poZapisie, zasiejBlok, zasiejZadanie } from "./helpers/kal
 import { adminClient, createConfirmedUser, logInViaForm, randomPassword, uniqueEmail } from "./helpers/konto";
 import { przesunDate } from "./helpers/nawyki";
 import { kontoWPoludnie, stanProjektow, wybierzDate, zasiejBlokProjektu, zasiejProjekt } from "./helpers/projekty";
-import { zasiejStrone, zasiejTabele, zasiejWiersze } from "./helpers/strony";
+import { wKoszu, zasiejStrone, zasiejTabele, zasiejWiersze } from "./helpers/strony";
 
 // Konta mają w profilu strefę, w której jest teraz 12:00–12:59 (kontoWPoludnie), więc 9:00 zawsze minęła, 15:00 jest
 // zawsze przed nami, a północ nigdy nie wypada w trakcie testu.
@@ -391,11 +391,11 @@ test.describe("Projekty", () => {
 
     // Kosz: ten sam projekt leży też jako wiersz dawnej strony, ale na liście jest raz
     await page.goto("/ustawienia/kosz");
-    const wKoszu = page.getByRole("main").getByRole("listitem").filter({ visible: true });
-    await expect(wKoszu.filter({ hasText: "Stary blog" })).toHaveCount(1);
-    await expect(wKoszu.filter({ hasText: "Stary blog" })).toContainText("Projekt · Własne");
+    const pozycja = wKoszu(page, "Stary blog");
+    await expect(pozycja).toHaveCount(1);
+    await expect(pozycja).toContainText("Projekt · Własne");
     const zapis = poZapisie(page);
-    await wKoszu.filter({ hasText: "Stary blog" }).getByRole("button", { name: "Przywróć" }).click();
+    await pozycja.getByRole("button", { name: /^Przywróć/ }).click();
     await zapis;
     await page.goto("/projekty");
     await expect(wiersz(page, "Stary blog")).toHaveCount(1);
@@ -451,13 +451,13 @@ test.describe("Projekty", () => {
     await page.getByRole("menuitem", { name: "Usuń zadanie" }).click();
     await expect(toast(page, "Usunięto zadanie „Bibliografia”")).toBeVisible();
     await page.goto("/ustawienia/kosz");
-    const pozycja = page.getByRole("main").getByRole("listitem").filter({ hasText: "Bibliografia", visible: true });
-    await expect(pozycja).toContainText("Zadanie w Inżynierka");
+    const pozycja = wKoszu(page, "Bibliografia");
+    await expect(pozycja).toContainText("Zadanie · Projekt · Inżynierka");
     const zapis = poZapisie(page);
-    await pozycja.getByRole("button", { name: "Przywróć" }).click();
+    await pozycja.getByRole("button", { name: /^Przywróć/ }).click();
     await zapis;
     await page.reload();
-    await expect(page.getByRole("main").getByText("Kosz jest pusty.")).toBeVisible();
+    await expect(page.getByRole("main").getByText("Nic tu nie leży")).toBeVisible();
 
     // Skrót naciśnięty przed hydratacją przepada, więc powtarzamy go do skutku
     const szukaj = page.getByRole("dialog", { name: "Szukaj" });
@@ -554,12 +554,11 @@ test.describe("Projekty", () => {
     await expect(dymek.getByRole("link", { name: /^Projekt: / })).toHaveCount(0);
 
     await page.goto("/ustawienia/kosz");
-    const pozycja = (nazwa: string) => page.getByRole("main").getByRole("listitem", { name: nazwa, exact: true }).filter({ visible: true });
-    await pozycja("Blog").getByRole("button", { name: "Przywróć" }).click();
-    await expect(toast(page, "Przywrócono „Blog”.")).toBeVisible();
-    await pozycja("Sklep").getByRole("button", { name: "Usuń na zawsze" }).click();
+    await wKoszu(page, "Blog").getByRole("button", { name: /^Przywróć/ }).click();
+    await expect(toast(page, "Przywrócono „Blog” do modułu Projekty")).toBeVisible();
+    await page.getByRole("button", { name: "Usuń na zawsze: Sklep", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Usuń na zawsze" }).click();
-    await expect(toast(page, "Usunięto na zawsze „Sklep”.")).toBeVisible();
+    await expect(toast(page, "Usunięto na zawsze: „Sklep”")).toBeVisible();
 
     const po = await bloki(userId);
     expect(po.map(skrot)).toEqual([...blog.zostaja, dostawa("bez projektu")]);

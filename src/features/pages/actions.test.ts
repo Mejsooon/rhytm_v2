@@ -378,6 +378,11 @@ describe("bloki i ustawienia", () => {
 });
 
 describe("loadTrash", () => {
+  beforeEach(() => {
+    tables.trash_items = fakeTable({ data: [] });
+    tables.money_transactions = fakeTable({ data: [] });
+  });
+
   it("mapuje strony, wiersze, książki, kursy, projekty i zadania, bez dawnych stron Książek i Projektów", async () => {
     tables.pages = fakeTable({
       data: [
@@ -398,6 +403,19 @@ describe("loadTrash", () => {
     tables.trips = fakeTable({ data: [{ id: "w1", title: "Gdańsk", start_date: "2026-09-04", end_date: "2026-09-06", deleted_at: "2026-11-10T10:00:00Z" }] });
     tables.trip_points = fakeTable({ data: [{ id: "u1", title: "Oceanarium", day: 2, deleted_at: "2026-11-09T10:00:00Z", trips: { title: "Lizbona" } }] });
     tables.trip_bookings = fakeTable({ data: [{ id: "r1", title: "Hostel", code: "", deleted_at: "2026-11-08T10:00:00Z", trips: { title: "Lizbona" } }] });
+    tables.trash_items = fakeTable({
+      data: [
+        { id: "n1", kind: "habit", title: "Woda", detail: "", inside: 4, deleted_at: "2026-11-07T10:00:00Z", start: null, duration: null, recurrence: null },
+        { id: "b1", kind: "block", title: "Basen", detail: "Sport", inside: 1, deleted_at: "2026-11-06T10:00:00Z", start: "2026-11-14T18:00:00", duration: "60", recurrence: null },
+      ],
+    });
+    tables.money_transactions = fakeTable({
+      data: [
+        { id: "t1", kind: "expense", description: "Kino", amount: 38, deleted_at: "2026-11-05T10:00:00Z", money_categories: { name: "Rozrywka" }, trips: null, trip_bookings: null },
+        // Usunięta razem z wyjazdem: wraca z nim, więc bez wpisu
+        { id: "t2", kind: "expense", description: "Hotel", amount: 500, deleted_at: "2026-11-04T10:00:00Z", money_categories: null, trips: { deleted_at: "2026-11-04T10:00:00Z" }, trip_bookings: null },
+      ],
+    });
     tables.learn_books = fakeTable({
       data: [
         { id: "k1", title: "Mindset", author: "Carol Dweck", status: "drop", deleted_at: "2026-11-17T10:00:00Z" },
@@ -424,11 +442,14 @@ describe("loadTrash", () => {
         { kind: "course", id: "c1", title: "Sieci", detail: "Kurs · Udemy", deletedAt: "2026-11-15T10:00:00Z" },
       ],
       projects: [
-        { kind: "project", id: "p1", title: "rhytm v3", detail: "Projekt · Własne", deletedAt: "2026-11-14T10:00:00Z" },
-        { kind: "task", id: "z1", title: "Makiety", detail: "Zadanie w Portfolio", deletedAt: "2026-11-13T10:00:00Z" },
+        { kind: "project", id: "p1", title: "rhytm v3", detail: "Projekt · Własne", inside: 0, deletedAt: "2026-11-14T10:00:00Z" },
+        { kind: "task", id: "z1", title: "Makiety", detail: "Zadanie · Projekt · Portfolio", deletedAt: "2026-11-13T10:00:00Z" },
       ],
+      habits: [{ id: "n1", title: "Woda", inside: 4, deletedAt: "2026-11-07T10:00:00Z" }],
+      blocks: [{ id: "b1", title: "Basen", category: "Sport", inside: 1, start: "2026-11-14T18:00:00", durationMin: 60, series: false, deletedAt: "2026-11-06T10:00:00Z" }],
+      transactions: [{ id: "t1", title: "Kino", amount: -38, category: "Rozrywka", deletedAt: "2026-11-05T10:00:00Z" }],
       travel: [
-        { kind: "trip", id: "w1", title: "Gdańsk", detail: "Wyjazd · 4–06.09.2026", deletedAt: "2026-11-10T10:00:00Z" },
+        { kind: "trip", id: "w1", title: "Gdańsk", detail: "Wyjazd · 4–06.09.2026", inside: 0, deletedAt: "2026-11-10T10:00:00Z" },
         { kind: "point", id: "u1", title: "Oceanarium", detail: "Punkt planu · Podróż · Lizbona, dzień 2", deletedAt: "2026-11-09T10:00:00Z" },
         { kind: "booking", id: "r1", title: "Hostel", detail: "Rezerwacja · Podróż · Lizbona", deletedAt: "2026-11-08T10:00:00Z" },
       ],

@@ -11,6 +11,7 @@ const { router, toast, akcje } = vi.hoisted(() => ({
     saveLimit: vi.fn(),
     undoLimit: vi.fn(),
     deleteTransactions: vi.fn(),
+    discardTransaction: vi.fn(),
     restoreTransactions: vi.fn(),
     duplicateTransaction: vi.fn(),
   },
@@ -207,13 +208,13 @@ describe("MonthView", () => {
   it("Duplikuj na dziś i Cofnij usuwa kopię, nie oryginał", async () => {
     const user = userEvent.setup();
     akcje.duplicateTransaction.mockResolvedValue({ ok: true, id: "kopia" });
-    akcje.deleteTransactions.mockResolvedValue({ ok: true });
+    akcje.discardTransaction.mockResolvedValue({ ok: true });
     render(<MonthView data={moneyData()} />);
     await user.click(screen.getByRole("button", { name: "Akcje: Kino, Diuna" }));
     await user.click(screen.getByRole("menuitem", { name: "Duplikuj na dziś" }));
     expect(akcje.duplicateTransaction).toHaveBeenCalledWith("2026-11-2");
     await cofnij();
-    expect(akcje.deleteTransactions).toHaveBeenCalledWith(["kopia"]);
+    expect(akcje.discardTransaction).toHaveBeenCalledWith("kopia");
   });
 
   it("drugi wybór przed odpowiedzią serwera nie zapisuje drugi raz", async () => {

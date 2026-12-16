@@ -12,6 +12,8 @@ describe("limity planu Free", () => {
       limit: "habits",
     });
     expect(limitResult({ message: "duplicate key value" })).toBeNull();
+    expect(limitResult({ message: "limit_free:trips" })?.limit).toBe("trips");
+    expect(limitResult({ message: "limit_free:constructor" })).toBeNull();
     expect(limitResult(null)).toBeNull();
   });
 
@@ -22,7 +24,7 @@ describe("limity planu Free", () => {
       showLimit(limitResult({ message: "limit_free:pages" }));
     });
     expect(screen.getByRole("dialog", { name: "Masz już 3 z 3 baz danych" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Przejdź na Pro · 9,99 zł / mies." }).getAttribute("href")).toBe("/ustawienia/plan");
+    expect(screen.getByRole("link", { name: "Porównaj plany · 19 zł / mies." }).getAttribute("href")).toBe("/ustawienia/plan");
     expect(screen.getByRole("button", { name: "Nie teraz" })).toBeTruthy();
   });
 });

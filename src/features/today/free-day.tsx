@@ -179,7 +179,7 @@ export function FreeDayBanner({
       }).catch(() => null);
       if (w?.ok && w.id) {
         const id = w.id;
-        odwrot = () => changeOccurrence({ blockId: id, date: today, scope: "this", delete: true });
+        odwrot = () => changeOccurrence({ blockId: id, date: today, scope: "this", delete: true, discard: true });
       } else toast.error((w && !w.ok && w.message) || BLAD_ZAPISU);
     }
     setZajete(null);
