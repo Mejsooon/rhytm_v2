@@ -18,7 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import { paymentText } from "@/features/travel/model";
 import { cn } from "@/lib/utils";
-import { deleteTransactions, duplicateTransaction, restoreTransactions } from "./actions";
+import { deleteTransactions, discardTransaction, duplicateTransaction, restoreTransactions } from "./actions";
 import { dzienMies, formatZl, type MoneyData, type Tx } from "./model";
 
 export type TxFilter = { kind: "all" | "expense" | "income"; categoryId: string | null; query: string; all: boolean };
@@ -78,7 +78,7 @@ export function TransactionsTable({
     if (!w?.ok) return void toast.error(w?.message ?? BLAD_ZAPISU);
     const { id } = w;
     onHighlight(id ?? null);
-    undoToast(`Zduplikowano „${opis(t)}” na dziś`, id === undefined ? undefined : () => deleteTransactions([id]));
+    undoToast(`Zduplikowano „${opis(t)}” na dziś`, id === undefined ? undefined : () => discardTransaction(id));
   }
 
   async function usun(t: Tx) {

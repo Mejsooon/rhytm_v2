@@ -461,7 +461,7 @@ export async function addRow(
     })
     .select("id, values, position, deleted_at, updated_at")
     .single();
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   return {
     ok: true,
     row: {
@@ -1278,11 +1278,18 @@ export type TrashData = {
   pages: { id: string; title: string; subpages: number; deletedAt: string }[];
   databases: { id: string; title: string; pageTitle: string; rows: number; deletedAt: string }[];
   // children: podwiersze usunięte razem z wierszem (bez osobnych wpisów)
-  rows: { id: string; title: string; pageTitle: string; children: number; deletedAt: string }[];
+  // module: wiersz modułu (hasło, subskrypcja) zamiast zwykłej bazy danych
+  rows: { id: string; title: string; pageTitle: string; children: number; module?: string | null; deletedAt: string }[];
   learn: { kind: "book" | "course"; id: string; title: string; detail: string; deletedAt: string }[];
-  projects: { kind: "project" | "task"; id: string; title: string; detail: string; deletedAt: string }[];
-  travel: { kind: "trip" | "point" | "booking"; id: string; title: string; detail: string; deletedAt: string }[];
+  // inside: wpisy, które znikną razem z pozycją
+  projects: { kind: "project" | "task"; id: string; title: string; detail: string; inside?: number; deletedAt: string }[];
+  travel: { kind: "trip" | "point" | "booking"; id: string; title: string; detail: string; inside?: number; deletedAt: string }[];
   food: { kind: "recipe" | "product"; id: string; title: string; detail: string; deletedAt: string }[];
+  habits: { id: string; title: string; inside: number; deletedAt: string }[];
+  // start „RRRR-MM-DDTGG:MM:SS”; series: blok cykliczny
+  blocks: { id: string; title: string; category: string; inside: number; start: string; durationMin: number; series: boolean; deletedAt: string }[];
+  // amount ze znakiem, w złotych; category: kategoria wydatku albo rodzaj
+  transactions: { id: string; title: string; amount: number; category: string; deletedAt: string }[];
 };
 
 // Usunięte strony, usunięte wiersze z żywych tabel żywych stron, książki, kursy, projekty i zadania żywych projektów,
@@ -1294,7 +1301,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [stronyRes, bazyRes, wierszeRes, ksiazkiRes, kursyRes, projektyRes, zadaniaRes, przepisyRes, produktyRes, wyjazdyRes, punktyRes, rezerwacjeRes] = await Promise.all([
+  const [stronyRes, bazyRes, wierszeRes, ksiazkiRes, kursyRes, projektyRes, zadaniaRes, przepisyRes, produktyRes, wyjazdyRes, punktyRes, rezerwacjeRes, migawkiRes, transakcjeRes] = await Promise.all([
     supabase
       .from("pages")
       .select("id, title, deleted_at, template_key, parent_id, row_id")
@@ -1319,7 +1326,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .limit(500),
     supabase
       .from("projects")
-      .select("id, title, deleted_at, project_areas(name)")
+      .select("id, title, deleted_at, project_areas(name), project_tasks(count)")
       .eq("user_id", user.id)
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false })
@@ -1349,7 +1356,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .limit(500),
     supabase
       .from("trips")
-      .select("id, title, start_date, end_date, deleted_at")
+      .select("id, title, start_date, end_date, deleted_at, trip_points(count), trip_bookings(count)")
       .eq("user_id", user.id)
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false })
@@ -1368,12 +1375,33 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false })
       .limit(500),
+    // Nawyki i bloki leżą w Koszu jako migawka (trash_items); z bloku potrzebny jest tylko termin
+    supabase
+      .from("trash_items")
+      .select("id, kind, title, detail, inside, deleted_at, start:payload->block->>start_local, duration:payload->block->>duration_min, recurrence:payload->block->recurrence")
+      .eq("user_id", user.id)
+      .order("deleted_at", { ascending: false })
+      .limit(500),
+    // Bez odnowień (usuniętego nie wolno skasować, bo synchronizacja zapisałaby je od nowa)
+    supabase
+      .from("money_transactions")
+      .select("id, kind, description, amount, deleted_at, money_categories(name), trips(deleted_at), trip_bookings(deleted_at)")
+      .eq("user_id", user.id)
+      .not("deleted_at", "is", null)
+      .is("renewal_date", null)
+      .order("deleted_at", { ascending: false })
+      .limit(500),
   ]);
   if (stronyRes.error || bazyRes.error || wierszeRes.error || ksiazkiRes.error || kursyRes.error) return { ok: false, message: BLAD_ZAPISU };
-  // Błąd Projektów, Odżywiania albo Podróży chowa tylko ich pozycje
+  // Błąd pozostałych modułów chowa tylko ich pozycje
   for (const w of [projektyRes, zadaniaRes]) if (w.error) console.error("Kosz: nie udało się wczytać Projektów", w.error);
   for (const w of [przepisyRes, produktyRes]) if (w.error) console.error("Kosz: nie udało się wczytać Odżywiania", w.error);
   for (const w of [wyjazdyRes, punktyRes, rezerwacjeRes]) if (w.error) console.error("Kosz: nie udało się wczytać Podróży", w.error);
+  if (migawkiRes.error) console.error("Kosz: nie udało się wczytać nawyków i bloków", migawkiRes.error);
+  if (transakcjeRes.error) console.error("Kosz: nie udało się wczytać transakcji", transakcjeRes.error);
+  const migawki = (migawkiRes.data ?? []) as unknown as {
+    id: string; kind: string; title: string; detail: string; inside: number; deleted_at: string; start: string | null; duration: string | null; recurrence: unknown;
+  }[];
 
   // Podstrona usunięta razem z nadrzędną (ten sam deleted_at) nie ma własnego wpisu, liczy się przy tej na górze
   const usuniete = (stronyRes.data ?? []).filter((s) => !MOVED_PAGES[s.template_key ?? ""]);
@@ -1400,7 +1428,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
     ok: true,
     pages: glowne.map((s) => ({ id: s.id, title: s.title, subpages: podstrony.get(s.id) ?? 0, deletedAt: s.deleted_at ?? "" })),
     databases: (bazyRes.data ?? []).map((b) => ({ id: b.id, title: b.title ?? "", pageTitle: b.page_title, rows: b.rows, deletedAt: b.deleted_at })),
-    rows: (wierszeRes.data ?? []).map((w) => ({ id: w.id, title: w.title?.trim() ? w.title : "Bez nazwy", pageTitle: w.page_title, children: w.children, deletedAt: w.deleted_at })),
+    rows: (wierszeRes.data ?? []).map((w) => ({ id: w.id, title: w.title?.trim() ? w.title : "Bez nazwy", pageTitle: w.page_title, children: w.children, module: w.module, deletedAt: w.deleted_at })),
     learn: [
       ...(ksiazkiRes.data ?? []).map((k) => ({
         kind: "book" as const,
@@ -1423,13 +1451,14 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
         id: p.id,
         title: p.title,
         detail: `Projekt · ${p.project_areas.name}`,
+        inside: p.project_tasks?.[0]?.count ?? 0,
         deletedAt: p.deleted_at ?? "",
       })),
       ...(zadaniaRes.data ?? []).map((z) => ({
         kind: "task" as const,
         id: z.id,
         title: z.title,
-        detail: `Zadanie w ${z.projects.title}`,
+        detail: `Zadanie · Projekt · ${z.projects.title}`,
         deletedAt: z.deleted_at ?? "",
       })),
     ],
@@ -1439,6 +1468,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
         id: w.id,
         title: w.title,
         detail: `Wyjazd · ${rangeText(w.start_date, w.end_date, true)}`,
+        inside: (w.trip_points?.[0]?.count ?? 0) + (w.trip_bookings?.[0]?.count ?? 0),
         deletedAt: w.deleted_at ?? "",
       })),
       ...(punktyRes.data ?? []).map((p) => ({
@@ -1472,5 +1502,28 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
         deletedAt: p.deleted_at ?? "",
       })),
     ],
+    habits: migawki.filter((m) => m.kind === "habit").map((m) => ({ id: m.id, title: m.title, inside: m.inside, deletedAt: m.deleted_at })),
+    blocks: migawki
+      .filter((m) => m.kind === "block")
+      .map((m) => ({
+        id: m.id,
+        title: m.title,
+        category: m.detail,
+        inside: m.inside,
+        start: m.start ?? "",
+        durationMin: Number(m.duration ?? 0),
+        series: m.recurrence !== null,
+        deletedAt: m.deleted_at,
+      })),
+    // Zapłata usunięta razem z wyjazdem albo rezerwacją wraca z nimi, więc nie ma własnego wpisu
+    transactions: (transakcjeRes.data ?? [])
+      .filter((t) => t.trips?.deleted_at !== t.deleted_at && t.trip_bookings?.deleted_at !== t.deleted_at)
+      .map((t) => ({
+        id: t.id,
+        title: t.description.trim() || { expense: "Wydatek", income: "Przychód", transfer: "Przelew", correction: "Korekta salda" }[t.kind as "expense"] || "Transakcja",
+        amount: t.kind === "expense" ? -t.amount : t.amount,
+        category: t.money_categories?.name ?? (t.kind === "income" ? "Przychód" : t.kind === "transfer" ? "Przelew" : "Korekta"),
+        deletedAt: t.deleted_at ?? "",
+      })),
   };
 }

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { router, toast, akcje } = vi.hoisted(() => ({
   router: { refresh: vi.fn(), push: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
-  akcje: { setHabitArchived: vi.fn(), undoHabitArchive: vi.fn(), deleteHabit: vi.fn() },
+  akcje: { setHabitArchived: vi.fn(), undoHabitArchive: vi.fn(), discardHabit: vi.fn() },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
@@ -62,7 +62,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   akcje.setHabitArchived.mockResolvedValue({ ok: true, undo: { day: "2026-11-17" } });
   akcje.undoHabitArchive.mockResolvedValue({ ok: true });
-  akcje.deleteHabit.mockResolvedValue({ ok: true });
+  akcje.discardHabit.mockResolvedValue({ ok: true });
 });
 
 describe("archiwum nawyków", () => {
@@ -154,11 +154,11 @@ describe("archiwum nawyków", () => {
     const usun = within(okno).getByRole("button", { name: "Usuń na zawsze" });
     expect(usun).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(usun);
-    expect(akcje.deleteHabit).not.toHaveBeenCalled();
+    expect(akcje.discardHabit).not.toHaveBeenCalled();
 
     await userEvent.click(within(okno).getByRole("checkbox", { name: "Rozumiem, historia zniknie" }));
     await userEvent.click(usun);
-    expect(akcje.deleteHabit).toHaveBeenCalledWith("med");
+    expect(akcje.discardHabit).toHaveBeenCalledWith("med");
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(wiersz("Medytacja")).toBeNull();
     expect(toast.mock.calls[0][1]?.action).toBeUndefined();

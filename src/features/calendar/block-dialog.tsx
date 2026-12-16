@@ -441,7 +441,7 @@ export function BlockDialog({
                 void (async () => {
                   // Przeniesione zadania wracają do swoich bloków, zanim ten zniknie razem z listą
                   const oddane = przypieteTeraz ? await undoBlockTasks(przypieteTeraz.undo) : { ok: true as const };
-                  return oddane.ok ? changeOccurrence({ blockId: id, date: seriaOd, scope: "all", delete: true }) : oddane;
+                  return oddane.ok ? changeOccurrence({ blockId: id, date: seriaOd, scope: "all", delete: true, discard: true }) : oddane;
                 })().then((w) => {
                   if (w.ok) onUndone?.();
                   else toast.error(w.message);

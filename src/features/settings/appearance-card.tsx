@@ -1,68 +1,77 @@
 "use client";
 
-// Karta „Wygląd i region” (NWSettings): tylko format godziny. Motyw, język i format daty to osobne projekty.
-// Zmiana zapisuje się od razu, błąd cofa wybór.
-import { useRef, useState } from "react";
+// „Wygląd i region”: działa format godziny i waluta. Motyw, język i format daty czekają na swoje etapy (decyzja Mejsona z 16.12:
+// wiersze są widoczne, nieaktywne i mają dopisek „wkrótce”).
+import { saveClock, saveGoals } from "./actions";
+import { useAutosave } from "./autosave";
+import { Pick, Pill, Row, RowError, Section, Seg } from "./section";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, Segment } from "@/components/controls";
-import { saveClock } from "./actions";
+const WALUTY = [
+  { value: "PLN", label: "PLN — złoty" },
+  { value: "EUR", label: "EUR — euro" },
+  { value: "USD", label: "USD — dolar" },
+  { value: "GBP", label: "GBP — funt" },
+] as const;
+export type Currency = (typeof WALUTY)[number]["value"];
 
-export function AppearanceCard({ clock }: { clock: "24" | "12" }) {
-  const [stan, setStan] = useState(clock);
-  // Next 16 zachowuje stan trasy (Activity), więc nową wartość z serwera trzeba przejąć
-  const [dla, setDla] = useState(clock);
-  if (dla !== clock) {
-    setDla(clock);
-    setStan(clock);
-  }
-  // Ostatnia zapisana wartość: do niej wracamy po błędzie, także przy szybkim podwójnym kliknięciu
-  const zapisany = useRef(clock);
-  const [komunikat, setKomunikat] = useState("");
-
-  async function zapisz(nowy: "24" | "12") {
-    setStan(nowy);
-    setKomunikat("");
-    let wynik;
-    try {
-      wynik = await saveClock(nowy);
-    } catch {
-      wynik = { ok: false as const, message: "Nie udało się zapisać. Spróbuj ponownie." };
+export function AppearanceCard({ clock, currency }: { clock: "24" | "12"; currency: Currency }) {
+  const { value, set, error } = useAutosave<{ clock: "24" | "12"; currency: Currency }>({ clock, currency }, async (p) => {
+    if (p.clock !== undefined) {
+      const w = await saveClock(p.clock);
+      if (!w.ok) return w;
     }
-    if (wynik.ok) zapisany.current = nowy;
-    else setStan(zapisany.current);
-    setKomunikat(wynik.ok ? "Zapisano" : wynik.message);
-  }
+    return p.currency === undefined ? { ok: true } : saveGoals({ currency: p.currency });
+  });
+  const wkrotce = <Pill tone="gray">wkrótce</Pill>;
 
   return (
-    <Card data-testid="karta-wyglad">
-      <CardHeader>
-        <div>
-          <CardTitle as="h2">Wygląd i region</CardTitle>
-          <CardDescription>Zmiany zapisują się od razu na tym koncie.</CardDescription>
-        </div>
-      </CardHeader>
-      <CardContent className="py-1">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 py-3.5">
-          <div className="min-w-0">
-            <div className="font-medium">Format godziny</div>
-            <div className="text-[13px] text-muted-foreground tabular-nums">
-              {stan === "24" ? "np. 14:30 – 15:45" : "np. 2:30 PM – 3:45 PM"}
-            </div>
-          </div>
-          <Segment
-            ariaLabel="Format godziny"
-            value={stan}
-            onChange={(v) => void zapisz(v)}
-            options={[
-              { value: "24", label: "24 h" },
-              { value: "12", label: "12 h" },
-            ]}
-          />
-        </div>
-        <p role="status" className="m-0 min-h-5 pb-3 text-[13px] text-muted-foreground">
-          {komunikat}
-        </p>
-      </CardContent>
-    </Card>
+    <Section testId="karta-wyglad" nr="05" title="Wygląd i region" description="Zmiany działają od razu na tym koncie.">
+      <Row title="Motyw" description="Na razie tylko jasny" muted>
+        {wkrotce}
+        <Seg
+          label="Motyw"
+          disabled
+          value="light"
+          options={[
+            { value: "light", label: "Jasny" },
+            { value: "dark", label: "Ciemny" },
+            { value: "system", label: "Systemowy" },
+          ]}
+        />
+      </Row>
+      <Row title="Język" description="Interfejs, e-maile i powiadomienia" muted>
+        {wkrotce}
+        <Pick label="Język" disabled value="pl" options={[{ value: "pl", label: "Polski" }]} />
+      </Row>
+      <Row title="Format godziny" description={`Na przykład ${value.clock === "24" ? "21:30" : "9:30 PM"}`}>
+        <Seg
+          label="Format godziny"
+          mono
+          value={value.clock}
+          onChange={(v) => set({ clock: v })}
+          options={[
+            { value: "24", label: "24 h" },
+            { value: "12", label: "12 h" },
+          ]}
+        />
+      </Row>
+      <Row title="Format daty" description="Na przykład 17.11.2026" muted>
+        {wkrotce}
+        <Seg
+          label="Format daty"
+          mono
+          disabled
+          value="dmy"
+          options={[
+            { value: "dmy", label: "17.11.2026" },
+            { value: "iso", label: "2026-11-17" },
+          ]}
+        />
+      </Row>
+      <Row title="Waluta" description="Pieniądze i Podróże">
+        <Pick label="Waluta" value={value.currency} onChange={(v) => set({ currency: v })} options={WALUTY} />
+      </Row>
+      <RowError>{error}</RowError>
+    </Section>
   );
 }

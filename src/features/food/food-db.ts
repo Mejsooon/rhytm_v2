@@ -3,12 +3,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import type { LimitKind } from "@/features/plan/limits";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { FOOD_LIBRARY } from "./library";
 
 export const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-export type Saved<U> = { ok: true; undo: U } | { ok: false; message: string };
+export type Saved<U> = { ok: true; undo: U } | { ok: false; message: string; limit?: LimitKind };
 
 export async function zaloguj() {
   const supabase = await createClient();

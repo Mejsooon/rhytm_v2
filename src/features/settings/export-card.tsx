@@ -1,20 +1,14 @@
 "use client";
 
-// Karta „Eksport danych” (Ustawienia → Konto i bezpieczeństwo, S2SettingsAccount.dc.html):
+// Karta „Eksport danych” (Ustawienia → Konto i bezpieczeństwo, CMSettingsAccount):
 // GET /api/eksport → plik .json pobierany przez tymczasowy <a download>.
 // Ostatni eksport pamięta przeglądarka (localStorage, decyzja C9).
 import * as React from "react";
 import { Download } from "lucide-react";
 
-import {
-  Button,
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/controls";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { BTN_S, Row, RowError, Section } from "./section";
 
 const KLUCZ = "rhytm-ostatni-eksport";
 
@@ -105,54 +99,24 @@ export function ExportCard() {
     }
   }
 
-  let tekst = `ostatni eksport: ${ostatni ?? "nigdy"}`;
-  if (stan.typ === "pracuje") tekst = "przygotowuję plik…";
-  if (stan.typ === "gotowe")
-    tekst = `${stan.nazwa} · ${stan.rozmiar} · pobrano`;
-  if (stan.typ === "blad")
-    tekst = "Nie udało się przygotować eksportu. Spróbuj ponownie.";
+  let tekst = `Ostatni eksport: ${ostatni ?? "nigdy"}`;
+  if (stan.typ === "pracuje") tekst = "Przygotowuję plik…";
+  if (stan.typ === "gotowe") tekst = `Pobrano ${stan.nazwa} · ${stan.rozmiar}`;
 
   return (
-    <Card data-testid="karta-eksport">
-      <CardHeader>
-        <div>
-          <CardTitle as="h2">Eksport danych</CardTitle>
-          <CardDescription>
-            Wszystkie moduły i strony jako JSON. Sekrety zostają zaszyfrowane.
-          </CardDescription>
-        </div>
-      </CardHeader>
-      <CardFooter className="mt-5">
-        <span className="inline-flex items-center gap-2">
-          {stan.typ === "pracuje" && (
-            <span
-              aria-hidden="true"
-              className="size-3.5 animate-[spin_.7s_linear_infinite] rounded-full border-2 border-black/[.12] border-t-foreground"
-            />
-          )}
-          <span
-            role="status"
-            className={cn(
-              "text-xs tabular-nums",
-              stan.typ === "gotowe"
-                ? "text-success"
-                : stan.typ === "blad"
-                  ? "text-destructive-foreground"
-                  : "text-muted-foreground",
-            )}
-          >
-            {tekst}
-          </span>
-        </span>
+    <Section testId="karta-eksport" nr="05" title="Eksport danych" description="Wszystkie moduły i strony jako JSON. Hasła z sejfu zostają zaszyfrowane.">
+      <Row title="Pełna kopia konta" description={<span role="status">{tekst}</span>}>
         <Button
-          aria-disabled={stan.typ === "pracuje"}
-          className="aria-disabled:pointer-events-none aria-disabled:opacity-[.45]"
+          variant="outline"
+          className={cn(BTN_S, stan.typ === "gotowe" && "border-[#cfe3d5] bg-[#f6faf7] text-[#2f5239]")}
+          disabled={stan.typ === "pracuje"}
           onClick={() => void pobierz()}
         >
-          <Download size={16} aria-hidden="true" />
+          <Download aria-hidden="true" className="size-3.5" />
           {stan.typ === "gotowe" ? "Pobierz ponownie" : "Pobierz .json"}
         </Button>
-      </CardFooter>
-    </Card>
+      </Row>
+      <RowError>{stan.typ === "blad" && "Nie udało się przygotować eksportu. Spróbuj ponownie."}</RowError>
+    </Section>
   );
 }

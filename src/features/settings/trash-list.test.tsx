@@ -1,205 +1,113 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { strony: bazy, restorePage, restoreRow, deletePageForever, deleteRowForever, toastError, toastSuccess, nauka, projekty, podroze, odzywianie } = vi.hoisted(() => ({
-  strony: { restoreDatabase: vi.fn(), deleteDatabaseForever: vi.fn() },
-  podroze: { restoreTrip: vi.fn(), deleteTripForever: vi.fn(), restorePoint: vi.fn(), deletePointForever: vi.fn(), restoreBooking: vi.fn(), deleteBookingForever: vi.fn() },
-  odzywianie: { restoreRecipe: vi.fn(), deleteRecipeForever: vi.fn(), restoreProduct: vi.fn(), deleteProductForever: vi.fn() },
-  projekty: { restoreProject: vi.fn(), deleteProjectForever: vi.fn(), restoreTask: vi.fn(), deleteTaskForever: vi.fn() },
-  toastSuccess: vi.fn(),
-  nauka: { restoreBook: vi.fn(), deleteBook: vi.fn(), deleteBookForever: vi.fn(), restoreCourse: vi.fn(), changeCourse: vi.fn(), deleteCourseForever: vi.fn() },
-  restorePage: vi.fn(),
-  restoreRow: vi.fn(),
-  deletePageForever: vi.fn(),
-  deleteRowForever: vi.fn(),
-  toastError: vi.fn(),
-}));
-vi.mock("@/features/pages/actions", () => ({ restorePage, restoreRow, deletePageForever, deleteRowForever }));
-vi.mock("@/features/pages/doc-actions", () => bazy);
-vi.mock("@/features/learn/book-actions", () => nauka);
-vi.mock("@/features/learn/course-actions", () => nauka);
-vi.mock("@/features/projects/project-actions", () => projekty);
-vi.mock("@/features/projects/task-actions", () => projekty);
-vi.mock("@/features/travel/actions", () => podroze);
-vi.mock("@/features/food/recipe-actions", () => odzywianie);
-vi.mock("@/features/food/product-actions", () => odzywianie);
-vi.mock("sonner", () => ({ toast: { error: toastError, success: toastSuccess } }));
+const akcje = vi.hoisted(() => {
+  const ok = () => vi.fn(async () => ({ ok: true }) as { ok: boolean; message?: string; limit?: string });
+  return {
+    trash: { restoreTrashItem: ok(), trashBlock: ok(), deleteTrashItem: ok(), deleteTransactionForever: ok(), emptyTrash: ok(), noteRestore: vi.fn(async () => ({ id: "w1" })), forgetRestore: vi.fn(async () => {}) },
+    nawyki: { deleteHabit: ok() },
+    strony: { restorePage: ok(), deletePage: ok(), deletePageForever: ok(), restoreRow: ok(), deleteRow: ok(), deleteRowForever: ok() },
+    dokument: { restoreDatabase: ok(), deleteDatabaseForever: ok() },
+    toast: { success: vi.fn(), error: vi.fn() },
+  };
+});
+vi.mock("./trash-actions", () => akcje.trash);
+vi.mock("@/features/habits/actions", () => akcje.nawyki);
+vi.mock("@/features/pages/actions", () => akcje.strony);
+vi.mock("@/features/pages/doc-actions", () => akcje.dokument);
+vi.mock("@/features/food/product-actions", () => ({ deleteProduct: vi.fn(), deleteProductForever: vi.fn(), restoreProduct: vi.fn() }));
+vi.mock("@/features/food/recipe-actions", () => ({ deleteRecipe: vi.fn(), deleteRecipeForever: vi.fn(), restoreRecipe: vi.fn() }));
+vi.mock("@/features/learn/book-actions", () => ({ deleteBook: vi.fn(), deleteBookForever: vi.fn(), restoreBook: vi.fn() }));
+vi.mock("@/features/learn/course-actions", () => ({ changeCourse: vi.fn(), deleteCourseForever: vi.fn(), restoreCourse: vi.fn() }));
+vi.mock("@/features/money/actions", () => ({ deleteTransactions: vi.fn(), restoreTransactions: vi.fn() }));
+vi.mock("@/features/projects/project-actions", () => ({ deleteProjectForever: vi.fn(), restoreProject: vi.fn() }));
+vi.mock("@/features/projects/task-actions", () => ({ deleteTask: vi.fn(), deleteTaskForever: vi.fn(), restoreTask: vi.fn() }));
+vi.mock("@/features/travel/actions", () => ({ deleteBookingForever: vi.fn(), deletePointForever: vi.fn(), deleteTripForever: vi.fn(), restoreBooking: vi.fn(), restorePoint: vi.fn(), restoreTrip: vi.fn() }));
+vi.mock("sonner", () => ({ toast: akcje.toast }));
+vi.mock("@/components/shell/module-header", () => ({ ModuleHeader: ({ webAction }: { webAction: React.ReactNode }) => <header>{webAction}</header> }));
 
-import { TrashList } from "./trash-list";
+import { TrashView } from "./trash-list";
+import type { TrashItem } from "./trash-model";
 
-const strony = [{ id: "p1", title: "Books", subpages: 0, deletedAt: "2026-11-09T10:00:00Z" }];
-const wiersze = [{ id: "w1", title: "Diuna", pageTitle: "Books", children: 4, deletedAt: "2026-11-18T10:00:00Z" }];
-const wiersz = (nazwa: string) => within(screen.getByRole("listitem", { name: nazwa }));
+const TERAZ = "2026-12-16T12:00:00.000Z";
+const NAWYK: TrashItem = { id: "n", kind: "habit", module: "nawyki", title: "Medytacja", detail: "Nawyk · 41 wpisów", inside: 41, deletedAt: "2026-11-18T10:00:00Z" };
+const BAZA: TrashItem = { id: "b", kind: "database", module: "strony", title: "Filmy", detail: "Baza danych · Strona · Dom", inside: 5, deletedAt: "2026-12-10T10:00:00Z" };
+const pokaz = (items = [NAWYK, BAZA]) => render(<TrashView items={items} restored={{ count: 0, last: null }} now={TERAZ} />);
+const przycisk = (name: string) => screen.getByRole("button", { name });
 
-describe("TrashList", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-19T12:00:00Z"));
-    for (const f of [restorePage, restoreRow, deletePageForever, deleteRowForever, ...Object.values(bazy), ...Object.values(nauka), ...Object.values(projekty), ...Object.values(podroze), ...Object.values(odzywianie)]) f.mockResolvedValue({ ok: true });
-  });
-  afterEach(() => vi.useRealTimers());
+describe("Kosz", () => {
+  const user = userEvent.setup();
+  beforeEach(() => vi.clearAllMocks());
 
-  it("opisuje rodzaj, datę i dni do końca; najnowsze na górze", () => {
-    render(<TrashList pages={strony} databases={[]} rows={wiersze} learn={[]} projects={[]} travel={[]} food={[]} />);
-    expect(screen.getAllByRole("listitem").map((li) => li.getAttribute("aria-label"))).toEqual(["Diuna", "Books"]);
-    expect(screen.getByText("strona · usunięta 09.11 · zostało 20 dni")).toBeInTheDocument();
-    expect(screen.getByText("wiersz w Books · 4 podwiersze · usunięty 18.11 · zostało 29 dni")).toBeInTheDocument();
-  });
-
-  it("„Przywróć”: strona wraca na koniec listy, wiersz zwyczajnie", async () => {
-    const user = userEvent.setup();
-    render(<TrashList pages={strony} databases={[]} rows={wiersze} learn={[]} projects={[]} travel={[]} food={[]} />);
-    await user.click(wiersz("Books").getByRole("button", { name: "Przywróć" }));
-    expect(restorePage).toHaveBeenCalledWith("p1", true);
-    await user.click(wiersz("Diuna").getByRole("button", { name: "Przywróć" }));
-    expect(restoreRow).toHaveBeenCalledWith("w1");
-    expect(screen.getByText("Kosz jest pusty.")).toBeInTheDocument();
+  it("przywraca od razu, a „Cofnij” usuwa znowu i wymazuje wpis z dziennika", async () => {
+    pokaz();
+    await user.click(przycisk("Przywróć: Medytacja"));
+    expect(akcje.trash.restoreTrashItem).toHaveBeenCalledWith("n");
+    expect(screen.queryByText("Medytacja")).not.toBeInTheDocument();
+    expect(akcje.trash.noteRestore).toHaveBeenCalledWith("Medytacja");
+    const [, opcje] = akcje.toast.success.mock.calls[0];
+    await act(async () => opcje.action.onClick());
+    expect(akcje.nawyki.deleteHabit).toHaveBeenCalledWith("n");
+    expect(akcje.trash.forgetRestore).toHaveBeenCalledWith("w1");
   });
 
-  it("„Usuń na zawsze” usuwa dopiero po potwierdzeniu", async () => {
-    const user = userEvent.setup();
-    render(<TrashList pages={strony} databases={[]} rows={[]} learn={[]} projects={[]} travel={[]} food={[]} />);
-    await user.click(wiersz("Books").getByRole("button", { name: "Usuń na zawsze" }));
-    expect(deletePageForever).not.toHaveBeenCalled();
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Usuń na zawsze" }));
-    expect(deletePageForever).toHaveBeenCalledWith("p1");
-    expect(screen.queryByRole("listitem", { name: "Books" })).toBeNull();
+  it("błąd przywrócenia oddaje pozycję i pokazuje powód; limit planu otwiera okno zamiast komunikatu", async () => {
+    const okno = vi.fn();
+    window.addEventListener("rhytm:limit", okno);
+    akcje.dokument.restoreDatabase.mockResolvedValueOnce({ ok: false, message: "Najpierw przywróć stronę." });
+    pokaz();
+    await user.click(przycisk("Przywróć: Filmy"));
+    expect(akcje.toast.error).toHaveBeenCalledWith("Najpierw przywróć stronę.");
+    expect(przycisk("Przywróć: Filmy")).toBeInTheDocument();
+    expect(akcje.trash.noteRestore).not.toHaveBeenCalled();
+
+    akcje.dokument.restoreDatabase.mockResolvedValueOnce({ ok: false, message: "limit", limit: "pages" });
+    await user.click(przycisk("Przywróć: Filmy"));
+    expect(okno).toHaveBeenCalledOnce();
+    expect(akcje.toast.error).toHaveBeenCalledOnce();
+    window.removeEventListener("rhytm:limit", okno);
   });
 
-  it("baza danych: opis, powód odmowy z serwera; strona liczy podstrony usunięte razem z nią", async () => {
-    const baza = [{ id: "b1", title: "", pageTitle: "Dom", rows: 3, deletedAt: "2026-11-18T10:00:00Z" }];
-    bazy.restoreDatabase.mockResolvedValue({ ok: false, message: "Najpierw przywróć wiersz „Kuchnia”." });
-    const user = userEvent.setup();
-    render(<TrashList pages={[{ ...strony[0], subpages: 2 }]} databases={baza} rows={[]} learn={[]} projects={[]} travel={[]} food={[]} />);
-    expect(screen.getByText("strona · 2 podstrony · usunięta 09.11 · zostało 20 dni")).toBeInTheDocument();
-    expect(screen.getByText("baza danych · strona Dom · 3 wiersze · usunięta 18.11 · zostało 29 dni")).toBeInTheDocument();
-    await user.click(wiersz("Baza danych").getByRole("button", { name: "Przywróć" }));
-    expect(toastError).toHaveBeenCalledWith("Najpierw przywróć wiersz „Kuchnia”.");
-    expect(wiersz("Baza danych").getByRole("button", { name: "Przywróć" })).toBeInTheDocument();
+  it("usuwa na zawsze dopiero po potwierdzeniu", async () => {
+    pokaz();
+    await user.click(przycisk("Usuń na zawsze: Filmy"));
+    const okno = screen.getByRole("alertdialog");
+    expect(okno).toHaveTextContent("razem ze wszystkimi wierszami");
+    expect(akcje.dokument.deleteDatabaseForever).not.toHaveBeenCalled();
+    await user.click(within(okno).getByRole("button", { name: "Usuń na zawsze" }));
+    expect(akcje.dokument.deleteDatabaseForever).toHaveBeenCalledWith("b");
+    expect(screen.queryByText("Filmy")).not.toBeInTheDocument();
   });
 
-  it("przy błędzie pozycja wraca i pojawia się toast", async () => {
-    restorePage.mockResolvedValue({ ok: false });
-    const user = userEvent.setup();
-    render(<TrashList pages={strony} databases={[]} rows={[]} learn={[]} projects={[]} travel={[]} food={[]} />);
-    await user.click(wiersz("Books").getByRole("button", { name: "Przywróć" }));
-    expect(await screen.findByRole("listitem", { name: "Books" })).toBeInTheDocument();
-    expect(toastError).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie.");
+  it("opróżnia po wpisaniu OPRÓŻNIJ, z chwilą wczytania ekranu", async () => {
+    pokaz();
+    await user.click(przycisk("Opróżnij kosz"));
+    const okno = screen.getByRole("dialog");
+    const potwierdz = within(okno).getByRole("button", { name: "Opróżnij kosz" });
+    expect(potwierdz).toBeDisabled();
+    await user.type(within(okno).getByRole("textbox"), "coś innego{Enter}");
+    expect(within(okno).getByRole("alert")).toBeInTheDocument();
+    expect(akcje.trash.emptyTrash).not.toHaveBeenCalled();
+    await user.clear(within(okno).getByRole("textbox"));
+    await user.type(within(okno).getByRole("textbox"), "opróżnij");
+    await user.click(potwierdz);
+    expect(akcje.trash.emptyTrash).toHaveBeenCalledWith(TERAZ);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("przywrócenie modułu, który już jest: toast mówi dlaczego", async () => {
-    const komunikat = "Masz już taką stronę z dawnego katalogu. Usuń ją, żeby przywrócić tę z Kosza.";
-    restorePage.mockResolvedValue({ ok: false, message: komunikat });
-    const user = userEvent.setup();
-    render(<TrashList pages={strony} databases={[]} rows={[]} learn={[]} projects={[]} travel={[]} food={[]} />);
-    await user.click(wiersz("Books").getByRole("button", { name: "Przywróć" }));
-    expect(await screen.findByRole("listitem", { name: "Books" })).toBeInTheDocument();
-    expect(toastError).toHaveBeenCalledWith(komunikat);
+  it("zakładka modułu i szukanie zawężają listę, „Wyczyść filtry” ją oddaje", async () => {
+    pokaz();
+    await user.click(screen.getByRole("tab", { name: /Strony/ }));
+    expect(screen.queryByRole("button", { name: "Przywróć: Medytacja" })).not.toBeInTheDocument();
+    await user.type(screen.getByRole("searchbox"), "xyz");
+    await user.click(przycisk("Wyczyść filtry"));
+    expect(przycisk("Przywróć: Medytacja")).toBeInTheDocument();
   });
 
-  it("podwiersz z nadrzędnym w Koszu wraca na listę i mówi, co przywrócić najpierw", async () => {
-    restoreRow.mockResolvedValue({ ok: false, message: "Najpierw przywróć wiersz „Remont”." });
-    const user = userEvent.setup();
-    render(<TrashList pages={[]} databases={[]} rows={wiersze} learn={[]} projects={[]} travel={[]} food={[]} />);
-    await user.click(wiersz("Diuna").getByRole("button", { name: "Przywróć" }));
-    expect(await screen.findByRole("listitem", { name: "Diuna" })).toBeInTheDocument();
-    expect(toastError).toHaveBeenCalledWith("Najpierw przywróć wiersz „Remont”.");
-  });
-
-  it("książka i kurs: opis, przywrócenie z „Cofnij” i usunięcie na zawsze", async () => {
-    const user = userEvent.setup();
-    const wKoszu = [
-      { kind: "book" as const, id: "b1", title: "Mindset", detail: "Książka · Carol Dweck", deletedAt: "2026-11-18T10:00:00Z" },
-      { kind: "course" as const, id: "c1", title: "Sieci", detail: "Kurs · Udemy", deletedAt: "2026-11-17T10:00:00Z" },
-    ];
-    render(<TrashList pages={[]} databases={[]} rows={[]} learn={wKoszu} projects={[]} travel={[]} food={[]} />);
-    expect(screen.getByText("Książka · Carol Dweck · usunięta 18.11 · zostało 29 dni")).toBeInTheDocument();
-    expect(screen.getByText("Kurs · Udemy · usunięty 17.11 · zostało 28 dni")).toBeInTheDocument();
-
-    await user.click(wiersz("Mindset").getByRole("button", { name: "Przywróć" }));
-    expect(nauka.restoreBook).toHaveBeenCalledWith("b1");
-    toastSuccess.mock.lastCall![1].action.onClick();
-    expect(nauka.deleteBook).toHaveBeenCalledWith("b1");
-
-    await user.click(wiersz("Sieci").getByRole("button", { name: "Usuń na zawsze" }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Usuń na zawsze" }));
-    expect(nauka.deleteCourseForever).toHaveBeenCalledWith("c1");
-    // Tego już się nie cofnie
-    expect(toastSuccess.mock.lastCall![1]).toBeUndefined();
-  });
-
-  it("projekt i zadanie: opis, przywrócenie i usunięcie na zawsze po potwierdzeniu", async () => {
-    const user = userEvent.setup();
-    const wKoszu = [
-      { kind: "project" as const, id: "p1", title: "rhytm v3", detail: "Projekt · Własne", deletedAt: "2026-11-18T10:00:00Z" },
-      { kind: "task" as const, id: "z1", title: "Makiety", detail: "Zadanie w Portfolio", deletedAt: "2026-11-17T10:00:00Z" },
-    ];
-    const { rerender } = render(<TrashList pages={[]} databases={[]} rows={[]} learn={[]} projects={wKoszu} travel={[]} food={[]} />);
-    expect(screen.getByText("Projekt · Własne · usunięty 18.11 · zostało 29 dni")).toBeInTheDocument();
-    expect(screen.getByText("Zadanie w Portfolio · usunięte 17.11 · zostało 28 dni")).toBeInTheDocument();
-
-    await user.click(wiersz("rhytm v3").getByRole("button", { name: "Przywróć" }));
-    await user.click(wiersz("Makiety").getByRole("button", { name: "Przywróć" }));
-    expect(projekty.restoreProject).toHaveBeenCalledWith("p1");
-    expect(projekty.restoreTask).toHaveBeenCalledWith("z1");
-
-    // Świeże dane z serwera: te same pozycje są znowu w Koszu
-    rerender(<TrashList pages={[]} databases={[]} rows={[]} learn={[]} projects={[...wKoszu]} travel={[]} food={[]} />);
-    for (const [nazwa, akcja, id] of [["rhytm v3", projekty.deleteProjectForever, "p1"], ["Makiety", projekty.deleteTaskForever, "z1"]] as const) {
-      await user.click(wiersz(nazwa).getByRole("button", { name: "Usuń na zawsze" }));
-      expect(akcja).not.toHaveBeenCalled();
-      await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Usuń na zawsze" }));
-      expect(akcja).toHaveBeenCalledWith(id);
-    }
-  });
-
-  it("wyjazd, punkt i rezerwacja: opis, przywrócenie, powód odmowy i usunięcie na zawsze", async () => {
-    const user = userEvent.setup();
-    const powod = "Wyjazd „Lizbona” jest w Koszu. Najpierw przywróć wyjazd.";
-    podroze.restorePoint.mockResolvedValue({ ok: false, message: powod });
-    const wKoszu = [
-      { kind: "trip" as const, id: "w1", title: "Gdańsk", detail: "Wyjazd · 4–06.09.2026", deletedAt: "2026-11-18T10:00:00Z" },
-      { kind: "point" as const, id: "u1", title: "Oceanarium", detail: "Punkt planu · Podróż · Lizbona, dzień 2", deletedAt: "2026-11-17T10:00:00Z" },
-      { kind: "booking" as const, id: "r1", title: "Hostel", detail: "Rezerwacja · Podróż · Lizbona", deletedAt: "2026-11-16T10:00:00Z" },
-    ];
-    render(<TrashList pages={[]} databases={[]} rows={[]} learn={[]} projects={[]} travel={wKoszu} food={[]} />);
-    expect(screen.getByText("Punkt planu · Podróż · Lizbona, dzień 2 · usunięty 17.11 · zostało 28 dni")).toBeInTheDocument();
-    expect(screen.getByText("Rezerwacja · Podróż · Lizbona · usunięta 16.11 · zostało 27 dni")).toBeInTheDocument();
-
-    await user.click(wiersz("Gdańsk").getByRole("button", { name: "Przywróć" }));
-    expect(podroze.restoreTrip).toHaveBeenCalledWith("w1");
-    await user.click(wiersz("Oceanarium").getByRole("button", { name: "Przywróć" }));
-    expect(await screen.findByRole("listitem", { name: "Oceanarium" })).toBeInTheDocument();
-    expect(toastError).toHaveBeenCalledWith(powod);
-    await user.click(wiersz("Hostel").getByRole("button", { name: "Usuń na zawsze" }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Usuń na zawsze" }));
-    expect(podroze.deleteBookingForever).toHaveBeenCalledWith("r1");
-  });
-
-  it("przepis i produkt: opis, przywrócenie, powód odmowy i usunięcie na zawsze", async () => {
-    const user = userEvent.setup();
-    odzywianie.restoreProduct.mockResolvedValue({ ok: false, message: "Taki produkt już jest w bazie." });
-    const wKoszu = [
-      { kind: "recipe" as const, id: "r1", title: "Makaron", detail: "Przepis · 20 min · 2 porcje", deletedAt: "2026-11-18T10:00:00Z" },
-      { kind: "product" as const, id: "f1", title: "Ryż", detail: "Produkt · 350 kcal na 100 g", deletedAt: "2026-11-17T10:00:00Z" },
-    ];
-    render(<TrashList pages={[]} databases={[]} rows={[]} learn={[]} projects={[]} travel={[]} food={wKoszu} />);
-    expect(screen.getByText("Przepis · 20 min · 2 porcje · usunięty 18.11 · zostało 29 dni")).toBeInTheDocument();
-    await user.click(wiersz("Makaron").getByRole("button", { name: "Przywróć" }));
-    expect(odzywianie.restoreRecipe).toHaveBeenCalledWith("r1");
-    await user.click(wiersz("Ryż").getByRole("button", { name: "Przywróć" }));
-    expect(await screen.findByRole("listitem", { name: "Ryż" })).toBeInTheDocument();
-    expect(toastError).toHaveBeenCalledWith("Taki produkt już jest w bazie.");
-    await user.click(wiersz("Ryż").getByRole("button", { name: "Usuń na zawsze" }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Usuń na zawsze" }));
-    expect(odzywianie.deleteProductForever).toHaveBeenCalledWith("f1");
-  });
-
-  it("błąd odczytu zamiast pustego kosza", () => {
-    render(<TrashList pages={[]} databases={[]} rows={[]} learn={[]} projects={[]} travel={[]} food={[]} loadError />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się wczytać kosza.");
-    expect(screen.queryByText("Kosz jest pusty.")).toBeNull();
+  it("pusty Kosz nie daje się opróżnić", () => {
+    pokaz([]);
+    expect(przycisk("Opróżnij kosz")).toBeDisabled();
+    expect(screen.getByText("Nic tu nie leży")).toBeInTheDocument();
   });
 });

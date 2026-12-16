@@ -1,14 +1,25 @@
-// Limity planu Free. Pilnuje ich baza (wyzwalacze rzucają „limit_free:<rodzaj>”); te liczby służą ekranom.
-// `pages` to bazy danych w Stronach; samych stron jest dowolnie dużo.
-export const LIMITS = { pages: 3, habits: 10, templates: 3 } as const;
+// Limity planu Free. Pilnuje ich baza (wyzwalacze rzucają „limit_free:<rodzaj>”); te same liczby ma check_plan_limit.
+// `unit`: co liczymy, do ekranu planu; `many`: dopełniacz do tytułu okna.
+export const LIMIT_INFO = {
+  subscriptions: { limit: 15, module: "Pieniądze", unit: "subskrypcje", many: "subskrypcji" },
+  learn: { limit: 10, module: "Nauka", unit: "nieukończone książki i kursy", many: "książek i kursów" },
+  projects: { limit: 8, module: "Projekty", unit: "aktywne projekty", many: "aktywnych projektów" },
+  passwords: { limit: 25, module: "Hasła", unit: "wpisy w sejfie", many: "wpisów w sejfie" },
+  recipes: { limit: 20, module: "Odżywianie", unit: "przepisy", many: "przepisów" },
+  trips: { limit: 3, module: "Podróże", unit: "zaplanowane podróże", many: "zaplanowanych podróży" },
+  // Bazy danych w Stronach; samych stron jest dowolnie dużo
+  pages: { limit: 3, module: "Strony", unit: "bazy danych", many: "baz danych" },
+  habits: { limit: 10, module: "Nawyki", unit: "aktywne nawyki", many: "nawyków" },
+  templates: { limit: 3, module: "Sport", unit: "szablony treningów", many: "szablonów treningów" },
+} as const;
 
-export type LimitKind = keyof typeof LIMITS;
+export type LimitKind = keyof typeof LIMIT_INFO;
+export const LIMIT_KINDS = Object.keys(LIMIT_INFO) as LimitKind[];
 
-export const LIMIT_TITLES: Record<LimitKind, string> = {
-  pages: "Masz już 3 z 3 baz danych",
-  habits: "Masz już 10 z 10 nawyków",
-  templates: "Masz już 3 z 3 szablonów",
-};
+// Ceny Pro (decyzja z 16.12): rocznie płaci się za 10 miesięcy
+export const PRICE = { month: "19 zł", year: "190 zł" } as const;
+
+export const limitTitle = (k: LimitKind) => `Masz już ${LIMIT_INFO[k].limit} z ${LIMIT_INFO[k].limit} ${LIMIT_INFO[k].many}`;
 
 export const LIMIT_EVENT = "rhytm:limit";
 
@@ -16,8 +27,9 @@ export const LIMIT_EVENT = "rhytm:limit";
 export function limitResult(
   error: { message?: string } | null | undefined,
 ): { ok: false; message: string; limit: LimitKind } | null {
-  const rodzaj = /limit_free:(pages|habits|templates)/.exec(error?.message ?? "")?.[1] as LimitKind | undefined;
-  return rodzaj ? { ok: false, message: LIMIT_TITLES[rodzaj], limit: rodzaj } : null;
+  const rodzaj = /limit_free:([a-z]+)/.exec(error?.message ?? "")?.[1];
+  if (!rodzaj || !Object.hasOwn(LIMIT_INFO, rodzaj)) return null;
+  return { ok: false, message: limitTitle(rodzaj as LimitKind), limit: rodzaj as LimitKind };
 }
 
 // Klient: wynik z limitem otwiera wspólne okno (LimitDialog w powłoce). true = obsłużone.

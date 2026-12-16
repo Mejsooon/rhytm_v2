@@ -582,7 +582,7 @@ describe("TodayView — tryby", () => {
     changeOccurrence.mockResolvedValue({ ok: true });
     await act(async () => cofnijOstatni());
     expect(changeOccurrence).toHaveBeenCalledTimes(1);
-    expect(changeOccurrence).toHaveBeenCalledWith({ blockId: "x1", date: "2026-11-17", scope: "this", delete: true });
+    expect(changeOccurrence).toHaveBeenCalledWith({ blockId: "x1", date: "2026-11-17", scope: "this", delete: true, discard: true });
   });
 
   it("„Podsumuj dzień” z przeniesieniem: „Cofnij” przywraca termin i poprzedni status", async () => {

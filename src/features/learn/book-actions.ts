@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
+import { limitResult } from "@/features/plan/limits";
 import { BLAD_ZAPISU } from "@/features/pages/messages";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
@@ -146,7 +147,7 @@ export async function addBook(input: BookInput): Promise<ActionResult & { id?: s
   const dane = await sprawdzKsiazke(supabase, userId, input, null);
   if (!dane.ok) return dane;
   const { data, error } = await supabase.from("learn_books").insert({ user_id: userId, ...dane.kolumny }).select("id").single();
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   odswiez();
   return { ok: true, id: data.id };
 }
@@ -171,7 +172,7 @@ async function zapiszKsiazke(
     .is("deleted_at", null)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   if (!data) return { ok: false, message: BRAK_KSIAZKI };
   odswiez();
   return { ok: true, undo: cofniecie(zapisana.stan) };
@@ -210,7 +211,7 @@ export async function undoBook(u: BookUndo): Promise<ActionResult> {
     .is("deleted_at", null)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   if (!data) return { ok: false, message: BRAK_KSIAZKI };
   odswiez();
   return { ok: true };
@@ -224,7 +225,7 @@ async function ustawUsuniecie(id: string, deletedAt: string | null): Promise<Act
   const { data, error } = await (deletedAt === null ? zapytanie.not("deleted_at", "is", null) : zapytanie.is("deleted_at", null))
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   if (!data) return { ok: false, message: BRAK_KSIAZKI };
   odswiez(true);
   return { ok: true };

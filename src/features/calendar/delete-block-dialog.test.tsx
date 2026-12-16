@@ -50,7 +50,7 @@ describe("DeleteBlockDialog", () => {
       screen.getByRole("alertdialog", { name: "Usunąć blok?" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Zadania bloku, jeśli są, zostaną usunięte razem z nim."),
+      screen.getByText("Trafi do Kosza na 30 dni, razem z zadaniami."),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Usuń" }));
     expect(changeOccurrence).toHaveBeenCalledWith({

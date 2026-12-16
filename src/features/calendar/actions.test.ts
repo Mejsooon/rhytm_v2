@@ -395,13 +395,13 @@ describe("changeOccurrence", () => {
     );
   });
 
-  it("all + delete → zwykłe usunięcie bloku", async () => {
-    await changeOccurrence({
-      blockId: "b1000000-0000-4000-8000-000000000001",
-      date: "2026-11-10",
-      scope: "all",
-      delete: true,
-    });
+  it("all + delete → blok do Kosza; discard → usunięty od razu", async () => {
+    const usun = { blockId: "b1000000-0000-4000-8000-000000000001", date: "2026-11-10", scope: "all" as const, delete: true };
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    expect((await changeOccurrence(usun)).ok).toBe(true);
+    expect(rpc).toHaveBeenCalledWith("trash_block", { p_id: usun.blockId });
+    expect(tables.blocks.delete).not.toHaveBeenCalled();
+    await changeOccurrence({ ...usun, discard: true });
     expect(tables.blocks.delete).toHaveBeenCalled();
   });
 

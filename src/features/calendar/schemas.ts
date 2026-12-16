@@ -97,4 +97,6 @@ export const changeOccurrenceSchema = z.object({
   scope: z.enum(["this", "following", "all"]),
   patch: blockPatchSchema.optional(),
   delete: z.boolean().optional(),
+  // „Cofnij” dodania: cały blok znika z pominięciem Kosza
+  discard: z.boolean().optional(),
 });

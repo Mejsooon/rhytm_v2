@@ -1,88 +1,47 @@
 import Link from "next/link";
-import { Bell, Calendar, CreditCard, Lock, Shield, SlidersHorizontal } from "lucide-react";
+import { Bell, Calendar, CreditCard, Lock, Settings, Shield } from "lucide-react";
 
-import { StatusBadge } from "@/components/controls";
 import { cn } from "@/lib/utils";
 
-export const SETTINGS_TABS: readonly {
-  slug: "ogolne" | "konto" | "plan" | "sejf" | "powiadomienia" | "kalendarz";
-  label: string;
-  description: string;
-  // Opis dla konta Pro (tylko Plan i płatności)
-  descriptionPro?: string;
-}[] = [
-  {
-    slug: "ogolne",
-    label: "Ogólne",
-    description: "Profil, cele oraz wygląd i region aplikacji.",
-  },
-  {
-    slug: "konto",
-    label: "Konto i bezpieczeństwo",
-    description: "E-mail, hasło, zalogowane urządzenia i Twoje dane.",
-  },
-  {
-    slug: "plan",
-    label: "Plan i płatności",
-    description: "Twój plan, wykorzystanie limitów i faktury.",
-    descriptionPro: "Twój plan, metoda płatności i faktury.",
-  },
-  {
-    slug: "powiadomienia",
-    label: "Powiadomienia",
-    description: "Co, kiedy i na którym urządzeniu ma Ci przypominać.",
-  },
-  {
-    slug: "kalendarz",
-    label: "Kalendarz",
-    description: "Domyślny widok, siatka godzin i kategorie bloków.",
-  },
-  {
-    slug: "sejf",
-    label: "Sejf",
-    description: "Blokada, hasło główne i odzyskiwanie dostępu do modułu Hasła.",
-  },
-];
+// short: końcówka tytułu „Ustawienia / ogólne”
+export const SETTINGS_TABS = [
+  { slug: "ogolne", label: "Ogólne", short: "ogólne", Icon: Settings, description: "Profil, cele, sport oraz wygląd i region aplikacji." },
+  { slug: "konto", label: "Konto i bezpieczeństwo", short: "konto", Icon: Shield, description: "E-mail, hasło, zalogowane urządzenia i Twoje dane." },
+  { slug: "plan", label: "Plan i płatności", short: "plan", Icon: CreditCard, description: "Twój plan, limity w modułach i faktury." },
+  { slug: "powiadomienia", label: "Powiadomienia", short: "powiadomienia", Icon: Bell, description: "Kanały, powiadomienia z modułów i cicha noc." },
+  { slug: "kalendarz", label: "Kalendarz", short: "kalendarz", Icon: Calendar, description: "Widok, potwierdzanie bloków i kategorie." },
+  { slug: "sejf", label: "Sejf", short: "sejf", Icon: Lock, description: "Blokada, schowek i hasło główne sejfu." },
+] as const;
 
 export type SettingsTabSlug = (typeof SETTINGS_TABS)[number]["slug"];
 
-// Ikony zakładek z NWSettings (.st-tabs a svg: 15 px, szara; aktywna ciemna)
-const IKONY = {
-  ogolne: SlidersHorizontal,
-  konto: Shield,
-  plan: CreditCard,
-  powiadomienia: Bell,
-  kalendarz: Calendar,
-  sejf: Lock,
-};
-
-// Zakładki ustawień (NWSettings .st-tabs): poziomo nad treścią, aktywna z kreską 2 px. Na telefonie ukryte —
-// zakładki są wierszami indeksu /ustawienia (MSettingsIndex), a każda zakładka to podstrona z przyciskiem „Wstecz”
+// Zakładki ustawień (CMSettings .stb): mono, aktywna z kreską; przy planie odznaka Free albo Pro
 export function SettingsTabs({ active, plan }: { active: SettingsTabSlug; plan?: "free" | "pro" }) {
   return (
-    <nav
-      aria-label="Sekcje ustawień"
-      className="flex flex-wrap gap-[22px] border-b border-black/[.08]"
-    >
-      {SETTINGS_TABS.map((tab) => {
-        const aktywna = tab.slug === active;
-        const Ikona = IKONY[tab.slug];
+    <nav aria-label="Sekcje ustawień" className="-mt-1 flex gap-0.5 overflow-x-auto border-b border-black/[.07] [scrollbar-width:none]">
+      {SETTINGS_TABS.map(({ slug, label, Icon }) => {
+        const aktywna = slug === active;
         return (
           <Link
-            key={tab.slug}
-            href={`/ustawienia/${tab.slug}`}
+            key={slug}
+            href={`/ustawienia/${slug}`}
             aria-current={aktywna ? "page" : undefined}
             className={cn(
-              "relative inline-flex h-10 items-center gap-[7px] px-0.5 text-sm font-medium whitespace-nowrap no-underline",
-              aktywna
-                ? "text-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-[2px] after:bg-foreground"
-                : "text-[#52525b] hover:text-foreground",
+              "relative inline-flex h-11 flex-none items-center gap-2 px-3 font-mono text-[11.5px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase no-underline outline-none after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:scale-x-0 after:bg-[#18181b] after:transition-transform after:duration-250 hover:text-foreground focus-visible:shadow-focus-inset",
+              aktywna && "text-foreground after:scale-x-100",
             )}
           >
-            <Ikona size={15} aria-hidden="true" className={aktywna ? undefined : "text-[#a1a1aa]"} />
-            {tab.label}
-            {tab.slug === "plan" && plan && (
-              <StatusBadge tone="gray">{plan === "pro" ? "Pro" : "Free"}</StatusBadge>
+            <Icon aria-hidden="true" className={cn("size-[15px] opacity-70", aktywna && "text-[#2f5239] opacity-100")} />
+            {label}
+            {slug === "plan" && plan && (
+              <span
+                className={cn(
+                  "inline-flex h-[18px] items-center rounded-[4px] bg-black/[.06] px-1.5 text-[11px] tracking-[.06em] text-[#52525b]",
+                  plan === "pro" && "bg-[#1d3527] text-[#f6e7a6]",
+                )}
+              >
+                {plan === "pro" ? "Pro" : "Free"}
+              </span>
             )}
           </Link>
         );

@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { showLimit } from "@/features/plan/limits";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import type { IsoDate } from "./model";
@@ -63,6 +64,8 @@ export function useSave(flush?: () => Promise<boolean>) {
     setPending(true);
     const w = !flush || (await flush()) ? await akcja().catch(() => ({ ok: false as const, message: BLAD_ZAPISU, field: undefined })) : null;
     if (!w?.ok) {
+      // Limit planu Free: wspólne okno nad tym, a powód i tak zostaje przy formularzu
+      showLimit(w);
       wToku.current = false;
       setPending(false);
     }

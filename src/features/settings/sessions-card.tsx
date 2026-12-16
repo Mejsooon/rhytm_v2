@@ -1,21 +1,14 @@
 "use client";
 
-// Karta „Sesje” (Ustawienia → Konto i bezpieczeństwo, S2SettingsAccount.dc.html):
-// bieżąca sesja z plakietką „Aktualna”, inne z „Wyloguj”, w nagłówku „Wyloguj wszystkie inne”.
+// Karta „Sesje” (Ustawienia → Konto i bezpieczeństwo): bieżąca sesja z plakietką, inne z „Wyloguj”,
+// w stopce „Wyloguj wszystkie inne”.
 import * as React from "react";
-import { Check, Monitor, Smartphone, X } from "lucide-react";
+import { Monitor, Smartphone } from "lucide-react";
 
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  StatusBadge,
-} from "@/components/controls";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { plPlural } from "@/features/sport/model";
 import { revokeSession, signOutOtherSessions } from "./account-actions";
+import { BTN_S, Foot, Pill, Row, RowIcon, Section } from "./section";
 
 export type SessionItem = {
   id: string;
@@ -24,10 +17,6 @@ export type SessionItem = {
   lastActiveAt: string;
   current: boolean;
 };
-
-// Wiersz listy (.nrow): 14 px w pionie, linia rgba(0,0,0,.06) między wierszami
-const WIERSZ =
-  "flex flex-wrap items-center justify-between gap-3 border-b border-black/[.06] py-3.5";
 
 export function SessionsCard({
   sessions,
@@ -109,7 +98,7 @@ export function SessionsCard({
         setWszystkieInne(true);
         setKomunikat({
           ok: true,
-          tekst: "Wylogowano wszystkie inne urządzenia ✓",
+          tekst: "Wylogowano wszystkie inne urządzenia",
         });
       } else {
         setKomunikat({
@@ -151,113 +140,46 @@ export function SessionsCard({
     }
   }
 
+  const ikona = (mobile: boolean) => <RowIcon>{mobile ? <Smartphone /> : <Monitor />}</RowIcon>;
+  const ile = inne.length;
   return (
-    <Card data-testid="karta-sesje">
-      <CardHeader className="flex-row items-center justify-between">
-        <div>
-          <CardTitle as="h2">Sesje</CardTitle>
-          <CardDescription>{liczba}</CardDescription>
-        </div>
-        <Button
-          size="sm"
-          aria-disabled={brakInnych || pracuje}
-          className="aria-disabled:pointer-events-none aria-disabled:opacity-[.45]"
-          onClick={() => void wylogujWszystkie()}
-        >
+    <Section testId="karta-sesje" nr="04" title="Sesje" description="Urządzenia i przeglądarki, na których jesteś zalogowany." meta={liczba}>
+      <Row title={biezaca.label} description="teraz" icon={ikona(biezaca.mobile)}>
+        <Pill tone="ok" dot>
+          Ta sesja
+        </Pill>
+      </Row>
+      {inne.map((s) => {
+        const kiedy = new Date(s.lastActiveAt);
+        let podpis = "";
+        if (!Number.isNaN(kiedy.getTime())) {
+          const dzienSesji = dzien.format(kiedy);
+          const hh = godzina.format(kiedy);
+          if (dzienSesji === dzis) podpis = `dziś ${hh}`;
+          else if (dzienSesji === wczoraj) podpis = `wczoraj ${hh}`;
+          else podpis = `${dzienSesji.slice(8, 10)}.${dzienSesji.slice(5, 7)} ${hh}`;
+        }
+        return (
+          <Row key={s.id} title={s.label} description={podpis} icon={ikona(s.mobile)}>
+            {!bezRozpoznania && (
+              <Button variant="outline" className={BTN_S} aria-label={`Wyloguj: ${s.label}`} disabled={pracuje} onClick={() => void wyloguj(s)}>
+                Wyloguj
+              </Button>
+            )}
+          </Row>
+        );
+      })}
+      <Foot
+        text={
+          komunikat?.tekst ??
+          (loadError ? "Nie udało się wczytać listy sesji." : ile === 0 ? "brak innych sesji" : plPlural(ile, "inna sesja", "inne sesje", "innych sesji"))
+        }
+        tone={komunikat ? (komunikat.ok ? "ok" : "bad") : loadError ? "bad" : undefined}
+      >
+        <Button variant="outline" className={BTN_S} disabled={brakInnych || pracuje} onClick={() => void wylogujWszystkie()}>
           Wyloguj wszystkie inne
         </Button>
-      </CardHeader>
-      <CardContent className="pt-0">
-        <div className={WIERSZ}>
-          <div className="flex items-center gap-3">
-            <span className="inline-flex size-8 flex-none items-center justify-center rounded-full bg-muted shadow-[inset_0_0_0_1px_var(--border)]">
-              {biezaca.mobile ? (
-                <Smartphone size={16} aria-hidden="true" />
-              ) : (
-                <Monitor size={16} aria-hidden="true" />
-              )}
-            </span>
-            <div>
-              <div className="font-medium">{biezaca.label}</div>
-              <div className="text-[13px] text-muted-foreground">
-                teraz · ta sesja
-              </div>
-            </div>
-          </div>
-          <StatusBadge tone="green">Aktualna</StatusBadge>
-        </div>
-        {inne.map((s) => {
-          const kiedy = new Date(s.lastActiveAt);
-          let podpis = "";
-          if (!Number.isNaN(kiedy.getTime())) {
-            const dzienSesji = dzien.format(kiedy);
-            const hh = godzina.format(kiedy);
-            if (dzienSesji === dzis) podpis = `dziś ${hh}`;
-            else if (dzienSesji === wczoraj) podpis = `wczoraj ${hh}`;
-            else
-              podpis = `${dzienSesji.slice(8, 10)}.${dzienSesji.slice(5, 7)} ${hh}`;
-          }
-          return (
-            <div key={s.id} className={WIERSZ}>
-              <div className="flex items-center gap-3">
-                <span className="inline-flex size-8 flex-none items-center justify-center rounded-full bg-muted shadow-[inset_0_0_0_1px_var(--border)]">
-                  {s.mobile ? (
-                    <Smartphone size={16} aria-hidden="true" />
-                  ) : (
-                    <Monitor size={16} aria-hidden="true" />
-                  )}
-                </span>
-                <div>
-                  <div className="font-medium">{s.label}</div>
-                  <div className="text-[13px] text-muted-foreground">
-                    {podpis}
-                  </div>
-                </div>
-              </div>
-              {!bezRozpoznania && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Wyloguj: ${s.label}`}
-                  aria-disabled={pracuje}
-                  onClick={() => void wyloguj(s)}
-                >
-                  Wyloguj
-                </Button>
-              )}
-            </div>
-          );
-        })}
-        {loadError && (
-          <p className="m-0 pt-3.5 text-[13px] text-destructive-foreground">
-            Nie udało się wczytać listy sesji.
-          </p>
-        )}
-        <p className="m-0 pt-3.5 pb-1 text-[13px] text-muted-foreground">
-          „Wyloguj wszystkie inne” kończy sesje na wszystkich pozostałych
-          urządzeniach i przeglądarkach. Tu zostaniesz zalogowany.
-        </p>
-      </CardContent>
-      {komunikat && (
-        <CardContent className="pt-0">
-          <div
-            role="status"
-            className={cn(
-              "flex items-start gap-2.5 rounded-[12px] border px-3.5 py-3 text-[13px]",
-              komunikat.ok
-                ? "border-success-border bg-success/[.04]"
-                : "border-destructive/[.24] bg-destructive/[.04]",
-            )}
-          >
-            {komunikat.ok ? (
-              <Check size={16} aria-hidden="true" className="flex-none" />
-            ) : (
-              <X size={16} aria-hidden="true" className="flex-none" />
-            )}
-            <span>{komunikat.tekst}</span>
-          </div>
-        </CardContent>
-      )}
-    </Card>
+      </Foot>
+    </Section>
   );
 }

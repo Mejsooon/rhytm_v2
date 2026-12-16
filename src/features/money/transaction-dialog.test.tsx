@@ -8,7 +8,7 @@ const { router, toast, akcje } = vi.hoisted(() => ({
   akcje: {
     addTransaction: vi.fn(),
     updateTransaction: vi.fn(),
-    deleteTransactions: vi.fn(),
+    discardTransaction: vi.fn(),
     addSubscription: vi.fn(),
     undoAddSubscription: vi.fn(),
   },
@@ -80,7 +80,7 @@ describe("TransactionDialog", () => {
     expect(onSaved).toHaveBeenCalledWith("nowa");
     expect(onClose).toHaveBeenCalledTimes(1);
     await cofnij();
-    expect(akcje.deleteTransactions).toHaveBeenCalledWith(["nowa"]);
+    expect(akcje.discardTransaction).toHaveBeenCalledWith("nowa");
   });
 
   it("podgląd: 64,90 do Jedzenia → 437 zł z 1 000 zł, zostanie 563,20", async () => {

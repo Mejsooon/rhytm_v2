@@ -77,7 +77,7 @@ export function CoursesSide({
             <span aria-live="polite" className="grid h-[30px] min-w-12 place-items-center border-x border-black/10 font-mono text-xs tabular-nums">
               {`${data.goalHours} h`}
             </span>
-            <button type="button" aria-label="Zwiększ cel" disabled={data.goalHours >= 20} onClick={() => onGoal(data.goalHours + 1)} className={KROK}>
+            <button type="button" aria-label="Zwiększ cel" disabled={data.goalHours >= 40} onClick={() => onGoal(data.goalHours + 1)} className={KROK}>
               +
             </button>
           </span>

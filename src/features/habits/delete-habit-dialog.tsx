@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { plPlural } from "@/features/sport/model";
 import { BTN, FERR, SportDialog, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
-import { deleteHabit } from "./actions";
+import { deleteHabit, discardHabit } from "./actions";
 
 export function DeleteHabitDialog({
   habitId,
@@ -44,7 +44,7 @@ export function DeleteHabitDialog({
   async function usun() {
     if (zablokowane) return;
     setBlad("");
-    const w = await zapisz(() => deleteHabit(habitId));
+    const w = await zapisz(() => (consent ? discardHabit(habitId) : deleteHabit(habitId)));
     if (!w) return;
     if (!w.ok) return setBlad(w.message);
     onDeleted();
@@ -63,7 +63,7 @@ export function DeleteHabitDialog({
       description={[
         consent
           ? `Zniknie historia: ${plPlural(checks, "odhaczenie", "odhaczenia", "odhaczeń")} i wszystkie notatki. Tego nie da się cofnąć.`
-          : `Zniknie też historia: ${plPlural(checks, "odhaczenie", "odhaczenia", "odhaczeń")} i notatki${notes === undefined ? "" : ` (${notes})`}.`,
+          : `Trafi do Kosza razem z historią: ${plPlural(checks, "odhaczenie", "odhaczenia", "odhaczeń")} i notatki${notes === undefined ? "" : ` (${notes})`}. Przywrócisz go przez 30 dni.`,
         blockTitle && `Zadanie zniknie z bloku ${blockTitle}.`,
         onArchive && "Jeśli chcesz tylko przestać go śledzić, wybierz Archiwizuj.",
       ]

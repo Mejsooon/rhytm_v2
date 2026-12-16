@@ -6,7 +6,7 @@ import type { CalendarView } from "./view-range";
 
 export type CalendarSettings = {
   view: CalendarView;
-  blockMin: 30 | 60 | 90;
+  blockMin: 30 | 45 | 60 | 90;
   weekNumbers: boolean;
   showSport: boolean;
   showRenewals: boolean;
@@ -51,7 +51,7 @@ export async function loadCalendarSettings(
   if (!data) return DOMYSLNE_USTAWIENIA;
   return {
     view: data.calendar_view === "day" ? "dzien" : data.calendar_view === "month" ? "miesiac" : "tydzien",
-    blockMin: data.calendar_block_min === 30 ? 30 : data.calendar_block_min === 90 ? 90 : 60,
+    blockMin: ([30, 45, 90] as const).find((m) => m === data.calendar_block_min) ?? 60,
     weekNumbers: data.calendar_week_numbers,
     showSport: data.calendar_show_sport,
     showRenewals: data.calendar_show_renewals,

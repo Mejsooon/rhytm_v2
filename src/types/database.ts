@@ -3098,7 +3098,7 @@ export type Database = {
       };
       trash_page_rows: {
         Args: Record<PropertyKey, never>;
-        Returns: { id: string; title: string | null; page_title: string; deleted_at: string; children: number }[];
+        Returns: { id: string; title: string | null; page_title: string; deleted_at: string; children: number; module: string | null }[];
       };
       stale_page_images: {
         Args: { p_limit: number };
@@ -3418,6 +3418,10 @@ export type Database = {
       };
       delete_trip: {
         Args: { p_id: string; p_payments: string | null };
+        Returns: undefined;
+      };
+      empty_trash: {
+        Args: { p_before: string };
         Returns: undefined;
       };
       trash_habit: {

@@ -133,7 +133,7 @@ describe("zadania z projektu w oknie bloku", () => {
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining("rhytm v3 · 1 zadanie"), expect.anything()));
     await act(async () => toast.mock.calls[0][1].action.onClick());
     expect(undoBlockTasks).toHaveBeenCalledWith(UNDO);
-    expect(changeOccurrence).toHaveBeenCalledWith(expect.objectContaining({ blockId: "nowy", delete: true }));
+    expect(changeOccurrence).toHaveBeenCalledWith(expect.objectContaining({ blockId: "nowy", delete: true, discard: true }));
   });
 
   it("w serii sama zmiana zadań nie pyta o zakres i nie zmienia bloku", async () => {
@@ -343,7 +343,7 @@ describe("BlockDialog", () => {
       blockId: "b9",
       date: "2026-11-23",
       scope: "all",
-      delete: true,
+      delete: true, discard: true,
     });
     await waitFor(() => expect(onUndone).toHaveBeenCalled());
   });

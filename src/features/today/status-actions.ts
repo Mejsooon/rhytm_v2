@@ -705,7 +705,7 @@ export async function restoreOccurrence(input: {
 }
 
 // „Z szablonu dnia”: bloki jednorazowe dziś z wybranych wystąpień (te same godziny, nazwy, kategorie
-// i projekty, bez zadań). „Cofnij” = changeOccurrence({ blockId: id, date: dziś, scope: "this", delete: true }) dla każdego id.
+// i projekty, bez zadań). „Cofnij” = changeOccurrence({ blockId: id, date: dziś, scope: "this", delete: true, discard: true }) dla każdego id.
 export async function insertFromTemplate(input: {
   items: { blockId: string; date: IsoDate }[];
 }): Promise<{ ok: true; ids: string[] } | { ok: false; message: string }> {

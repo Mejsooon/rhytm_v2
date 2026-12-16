@@ -7,6 +7,7 @@ import type { z } from "zod";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { limitResult, type LimitKind } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
@@ -46,7 +47,7 @@ import {
 // undo: stan wyjazdu sprzed zapisu, do undoTrip (po createTrip do undoCreateTrip)
 export type TripResult = ActionResult & { undo?: Json };
 type Baza = SupabaseClient<Database>;
-type Blad = { ok: false; message: string };
+type Blad = { ok: false; message: string; limit?: LimitKind };
 
 const BRAK_WYJAZDU = "Nie ma już takiego wyjazdu.";
 const BRAK_PUNKTU = "Nie ma już takiego punktu planu.";
@@ -58,7 +59,7 @@ const KOMUNIKATY: Record<string, string> = {
   points_out_of_range: "Skrócenie wyjazdu usunie punkty planu. Zaznacz zgodę.",
   refund_too_big: "Zwroty nie mogą być większe niż zapłacona kwota.",
 };
-const zBazy = (error: { message: string }): Blad => ({ ok: false, message: KOMUNIKATY[error.message] ?? BLAD_ZAPISU });
+const zBazy = (error: { message: string }): Blad => limitResult(error) ?? { ok: false, message: KOMUNIKATY[error.message] ?? BLAD_ZAPISU };
 
 async function zaloguj() {
   const supabase = await createClient();

@@ -1,18 +1,14 @@
 "use client";
 
-// Karta „Urządzenia” (Ustawienia → Powiadomienia, S2SettingsNotifications.dc.html): urządzenia z push,
+// Karta „Urządzenia” (Ustawienia → Powiadomienia, CMSettingsNotifications): urządzenia z push,
 // plakietka „TO” przy tej przeglądarce, „Wyłącz” / „Włącz” per urządzenie.
 import * as React from "react";
 import { Monitor, Smartphone } from "lucide-react";
 
-import {
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  StatusBadge,
-} from "@/components/controls";
+import { Button } from "@/components/ui/button";
+import { BTN_S, Pill, Row, RowError, RowIcon, Section } from "@/features/settings/section";
+import { useTrackSave } from "@/features/settings/autosave";
+import { cn } from "@/lib/utils";
 import { setDeviceEnabled } from "./push-actions";
 
 export type DeviceItem = {
@@ -24,10 +20,6 @@ export type DeviceItem = {
   lastSeenAt: string;
   createdAt: string;
 };
-
-// Wiersz .nrow: 14 px w pionie, linia rgba(0,0,0,.06) między wierszami
-const WIERSZ =
-  "flex flex-wrap items-center justify-between gap-3 border-b border-black/[.06] py-3.5 leading-[1.21] last:border-b-0";
 
 export function DevicesCard({
   devices,
@@ -43,6 +35,7 @@ export function DevicesCard({
   // Przełączenia z tej wizyty (zanim serwer odświeży listę); błąd zapisu cofa wpis
   const [zmiany, setZmiany] = React.useState<Record<string, boolean>>({});
   const [blad, setBlad] = React.useState<string | null>(null);
+  const track = useTrackSave();
 
   // „ostatnio: teraz | dziś 08:02 | wczoraj 21:14 | 12.11 08:02” w strefie z profilu
   const dzien = new Intl.DateTimeFormat("en-CA", {
@@ -69,7 +62,7 @@ export function DevicesCard({
     setZmiany((z) => ({ ...z, [id]: enabled }));
     let wynik: Awaited<ReturnType<typeof setDeviceEnabled>>;
     try {
-      wynik = await setDeviceEnabled(id, enabled);
+      wynik = await track(setDeviceEnabled(id, enabled));
     } catch {
       wynik = { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
     }
@@ -83,82 +76,39 @@ export function DevicesCard({
     }
   }
 
+  const pusto = (tekst: string, zle = false) => (
+    <p className={cn("m-0 border-t border-black/[.07] px-6 py-4 text-[13px] text-muted-foreground", zle && "text-[#b42318]")}>{tekst}</p>
+  );
   return (
-    <Card data-testid="karta-urzadzenia">
-      <CardHeader>
-        <div>
-          <CardTitle as="h2">Urządzenia</CardTitle>
-        </div>
-      </CardHeader>
-      <CardContent className="pt-0">
-        {loadError ? (
-          <p className="m-0 py-3.5 text-[13px] text-destructive-foreground">
-            Nie udało się wczytać urządzeń.
-          </p>
-        ) : devices.length === 0 ? (
-          <p className="m-0 py-3.5 text-[13px] text-muted-foreground">
-            Brak urządzeń. Włącz push na tym urządzeniu powyżej.
-          </p>
-        ) : (
-          devices.map((u) => {
-            const wlaczone = zmiany[u.id] ?? u.enabled;
-            const to = currentEndpoint !== null && u.endpoint === currentEndpoint;
-            let podpis = "powiadomienia wyłączone";
-            if (wlaczone) {
-              const kiedy = new Date(u.lastSeenAt);
-              // Ta przeglądarka odświeża wpis przy każdym wejściu; inne: „teraz” do 5 min
-              if (to || teraz.getTime() - kiedy.getTime() < 5 * 60_000)
-                podpis = "ostatnio: teraz";
-              else if (!Number.isNaN(kiedy.getTime())) {
-                const dzienU = dzien.format(kiedy);
-                const hh = godzina.format(kiedy);
-                if (dzienU === dzis) podpis = `ostatnio: dziś ${hh}`;
-                else if (dzienU === wczoraj) podpis = `ostatnio: wczoraj ${hh}`;
-                else
-                  podpis = `ostatnio: ${dzienU.slice(8, 10)}.${dzienU.slice(5, 7)} ${hh}`;
+    <Section testId="karta-urzadzenia" nr="05" title="Urządzenia" description="Push trafia na urządzenia, na których zezwolisz w przeglądarce albo aplikacji.">
+      {loadError
+        ? pusto("Nie udało się wczytać urządzeń.", true)
+        : devices.length === 0
+          ? pusto("Brak urządzeń. Włącz push na tym urządzeniu w sekcji Kanały.")
+          : devices.map((u) => {
+              const wlaczone = zmiany[u.id] ?? u.enabled;
+              const to = currentEndpoint !== null && u.endpoint === currentEndpoint;
+              let podpis = "powiadomienia wyłączone";
+              if (wlaczone) {
+                const kiedy = new Date(u.lastSeenAt);
+                // Ta przeglądarka odświeża wpis przy każdym wejściu; inne: „teraz” do 5 min
+                if (to || teraz.getTime() - kiedy.getTime() < 5 * 60_000) podpis = "Push włączony · ostatnio teraz";
+                else if (!Number.isNaN(kiedy.getTime())) {
+                  const dzienU = dzien.format(kiedy);
+                  const hh = godzina.format(kiedy);
+                  podpis = `Push włączony · ostatnio ${dzienU === dzis ? "dziś" : dzienU === wczoraj ? "wczoraj" : `${dzienU.slice(8, 10)}.${dzienU.slice(5, 7)}`} ${hh}`;
+                }
               }
-            }
-            return (
-              <div key={u.id} className={WIERSZ}>
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex size-8 flex-none items-center justify-center rounded-full bg-muted shadow-[inset_0_0_0_1px_var(--border)]">
-                    {u.mobile ? (
-                      <Smartphone size={16} aria-hidden="true" />
-                    ) : (
-                      <Monitor size={16} aria-hidden="true" />
-                    )}
-                  </span>
-                  <div>
-                    <div className="flex items-center gap-1.5 font-medium">
-                      {u.label}
-                      {to && <StatusBadge tone="green">TO</StatusBadge>}
-                    </div>
-                    <div className="text-[13px] text-muted-foreground">
-                      {podpis}
-                    </div>
-                  </div>
-                </div>
-                <Button
-                  size="sm"
-                  variant={wlaczone ? "secondary" : "primary"}
-                  aria-label={`${wlaczone ? "Wyłącz" : "Włącz"}: ${u.label}`}
-                  onClick={() => void przelacz(u.id, !wlaczone)}
-                >
-                  {wlaczone ? "Wyłącz" : "Włącz"}
-                </Button>
-              </div>
-            );
-          })
-        )}
-        {blad && (
-          <p
-            role="alert"
-            className="m-0 pb-1 text-[13px] text-destructive-foreground"
-          >
-            {blad}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+              return (
+                <Row key={u.id} title={u.label} description={podpis} icon={<RowIcon>{u.mobile ? <Smartphone /> : <Monitor />}</RowIcon>}>
+                  {to && <Pill tone="ok">To urządzenie</Pill>}
+                  <Button variant="outline" className={BTN_S} aria-label={`${wlaczone ? "Wyłącz" : "Włącz"}: ${u.label}`} onClick={() => void przelacz(u.id, !wlaczone)}>
+                    {wlaczone ? "Wyłącz" : "Włącz"}
+                  </Button>
+                </Row>
+              );
+            })}
+      <RowError>{blad}</RowError>
+    </Section>
   );
 }

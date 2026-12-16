@@ -17,7 +17,7 @@ import { BTN, ETYKIETA, FERR, FLD, KROK, POLE, SEGMENT, SportDialog, SwitchRow, 
 import { CHIP } from "@/features/today/move-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { createHabit, deleteHabit, setHabitArchived, undoHabitArchive, undoHabitEdit, updateHabit } from "./actions";
+import { createHabit, discardHabit, setHabitArchived, undoHabitArchive, undoHabitEdit, updateHabit } from "./actions";
 import type { BlockSeries } from "./block-items";
 import { HABIT_ICONS, HABIT_PALETTE, HabitIcon } from "./habit-icon";
 import {
@@ -182,7 +182,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
         return setBlad(w.message);
       }
       const { id } = w;
-      undoToast(`Dodano „${nazwa}”${planowany(today) ? ", jest już na dziś" : ""}`, id ? () => deleteHabit(id) : undefined);
+      undoToast(`Dodano „${nazwa}”${planowany(today) ? ", jest już na dziś" : ""}`, id ? () => discardHabit(id) : undefined);
     }
     onOpenChange(false);
   }

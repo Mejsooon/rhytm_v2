@@ -5,6 +5,7 @@ import * as webpush from "web-push";
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
+import { FLAG_KEYS, type FlagColumn } from "./kinds";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
@@ -22,10 +23,7 @@ const ustawieniaSchema = z
     quiet_enabled: z.boolean(),
     quiet_from: godzina5,
     quiet_to: godzina5,
-    sport_enabled: z.boolean(),
-    records_enabled: z.boolean(),
-    streaks_enabled: z.boolean(),
-    renewed_enabled: z.boolean(),
+    ...(Object.fromEntries(FLAG_KEYS.map((k) => [`${k}_enabled`, z.boolean()])) as Record<FlagColumn, z.ZodBoolean>),
   })
   .partial()
   .strict()
@@ -41,18 +39,9 @@ const ustawieniaSchema = z
 // Ustawienia → Powiadomienia: zapis jednego lub kilku pól od razu po przełączeniu (bez „Zapisz”).
 // Brak wiersza ustawień → upsert tworzy go z wartościami domyślnymi pozostałych kolumn.
 export async function saveNotificationSettings(
-  patch: Partial<{
-    habits_enabled: boolean;
-    before_block_min: 5 | null;
-    renewals_enabled: boolean;
-    quiet_enabled: boolean;
-    quiet_from: string;
-    quiet_to: string;
-    sport_enabled: boolean;
-    records_enabled: boolean;
-    streaks_enabled: boolean;
-    renewed_enabled: boolean;
-  }>,
+  patch: Partial<
+    { habits_enabled: boolean; before_block_min: 5 | null; renewals_enabled: boolean; quiet_enabled: boolean; quiet_from: string; quiet_to: string } & Record<FlagColumn, boolean>
+  >,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const parsed = ustawieniaSchema.safeParse(patch);
   if (!parsed.success) {

@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Activity, Bell, CalendarDays, CreditCard, ListChecks, Trophy } from "lucide-react";
+import { Activity, Bell, CalendarDays, CreditCard, Folder, ListChecks, Moon, Plane, Sun, Trophy, Utensils, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 import { ActionPopover, Button } from "@/components/controls";
@@ -16,7 +16,7 @@ import { markRead } from "./inbox-actions";
 
 export type InboxItem = {
   id: string;
-  kind: "habit" | "block" | "renewal" | "sport" | "renewed" | "record" | "streak";
+  kind: keyof typeof IKONY;
   title: string;
   body: string;
   url: string;
@@ -46,6 +46,17 @@ export const IKONY = {
   renewed: { Ikona: CreditCard, klasa: FIOLETOWY },
   record: { Ikona: Trophy, klasa: ZOLTY },
   streak: { Ikona: ListChecks, klasa: ZIELONY },
+  today: { Ikona: Sun, klasa: ZOLTY },
+  summary: { Ikona: Moon, klasa: NIEBIESKI },
+  ask: { Ikona: CalendarDays, klasa: NIEBIESKI },
+  week: { Ikona: Activity, klasa: POMARANCZOWY },
+  limit: { Ikona: Wallet, klasa: ZOLTY },
+  risk: { Ikona: Folder, klasa: POMARANCZOWY },
+  meal: { Ikona: Utensils, klasa: POMARANCZOWY },
+  flight: { Ikona: Plane, klasa: FIOLETOWY },
+  checkin: { Ikona: Plane, klasa: FIOLETOWY },
+  payment: { Ikona: CreditCard, klasa: FIOLETOWY },
+  bedtime: { Ikona: Moon, klasa: ZIELONY },
 };
 // Rodzaj spoza listy (przyszły) dostaje dzwonek zamiast wyjątku
 const ikonaRodzaju = (kind: string) =>

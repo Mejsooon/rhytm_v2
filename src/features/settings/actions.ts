@@ -5,102 +5,57 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { refreshGoalAfterWeight } from "@/features/food/goal-actions";
-import { goalsSchema, profileSchema } from "@/features/profile/schemas";
+import { goalsPatchSchema, profilePatchSchema, type GoalsPatch, type ProfilePatch } from "@/features/profile/schemas";
 import { createClient } from "@/lib/supabase/server";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
-export type SaveResult =
-  | { ok: true }
-  | { ok: false; errors: Record<string, string> };
+export type SaveOutcome = { ok: true } | { ok: false; message: string };
 
-// Pierwszy komunikat zod dla każdego pola
-function bledyPol(
-  issues: { path: PropertyKey[]; message: string }[],
-): Record<string, string> {
-  const bledy: Record<string, string> = {};
-  for (const issue of issues) {
-    const pole = String(issue.path[0] ?? "form");
-    if (!(pole in bledy)) bledy[pole] = issue.message;
-  }
-  return bledy;
-}
-
-export async function saveProfile(input: {
-  display_name: string;
-  timezone: string;
-  weight_kg: number | string | null;
-  height_cm: number | string | null;
-}): Promise<SaveResult> {
+// Autozapis: przychodzą tylko zmienione pola
+export async function saveProfile(input: ProfilePatch): Promise<SaveOutcome> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  // null (puste pole) → pusty tekst, który schemat zamienia z powrotem na null
-  const parsed = profileSchema.safeParse({
-    ...input,
-    weight_kg: input.weight_kg ?? "",
-    height_cm: input.height_cm ?? "",
-  });
-  if (!parsed.success)
-    return { ok: false, errors: bledyPol(parsed.error.issues) };
+  const parsed = profilePatchSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  const zmiana = parsed.data;
+  if (Object.keys(zmiana).length === 0) return { ok: true };
 
   const { data: stary, error: bladOdczytu } = await supabase.from("profiles").select("weight_kg").eq("user_id", user.id).maybeSingle();
-  if (bladOdczytu) return { ok: false, errors: { form: BLAD_ZAPISU } };
-  const { error } = await supabase
-    .from("profiles")
-    .update(parsed.data)
-    .eq("user_id", user.id);
-  if (error) return { ok: false, errors: { form: BLAD_ZAPISU } };
+  if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
+  const { error } = await supabase.from("profiles").update(zmiana).eq("user_id", user.id);
+  if (error) return { ok: false, message: BLAD_ZAPISU };
 
-  // Nowa waga zmienia automatyczne cele makro od dziś. Gdy się nie uda, wraca stara waga, żeby „Zapisz” spróbował jeszcze raz.
+  // Nowa waga zmienia automatyczne cele makro od dziś. Gdy się nie uda, wraca stara waga i karta pokazuje błąd.
   const stara = stary?.weight_kg ?? null;
-  if (stara !== parsed.data.weight_kg && !(await refreshGoalAfterWeight(stara).catch(() => null))?.ok) {
+  if (zmiana.weight_kg !== undefined && stara !== zmiana.weight_kg && !(await refreshGoalAfterWeight(stara).catch(() => null))?.ok) {
     await supabase.from("profiles").update({ weight_kg: stara }).eq("user_id", user.id);
-    return { ok: false, errors: { form: BLAD_ZAPISU } };
+    return { ok: false, message: BLAD_ZAPISU };
   }
 
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-// Cele treningowe: zapisujemy oba przełączniki i obie liczby (wyłączony cel zachowuje liczbę)
-export async function saveGoals(input: {
-  sleep_goal_min: number | string;
-  workouts_goal_on: boolean;
-  km_goal_on: boolean;
-  weekly_workouts_goal: number | string | null;
-  weekly_km_goal: number | string | null;
-  currency: string;
-  week_start: string;
-  sleep_bedtime?: string;
-  learn_goal_hours?: number;
-}): Promise<SaveResult> {
+// Cele, waluta i początek tygodnia: też tylko zmienione pola, bo zapisują je dwie karty (Cele i Twój sport)
+export async function saveGoals(input: GoalsPatch): Promise<SaveOutcome> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const parsed = goalsSchema.safeParse({
-    ...input,
-    weekly_workouts_goal: input.weekly_workouts_goal ?? "",
-    weekly_km_goal: input.weekly_km_goal ?? "",
-  });
-  if (!parsed.success)
-    return { ok: false, errors: bledyPol(parsed.error.issues) };
+  const parsed = goalsPatchSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (Object.keys(parsed.data).length === 0) return { ok: true };
 
-  const pora = input.sleep_bedtime;
-  if (pora !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(pora))
-    return { ok: false, errors: { form: "Podaj porę snu w formacie GG:MM." } };
-
-  const { error } = await supabase
-    .from("profiles")
-    .update(pora === undefined ? parsed.data : { ...parsed.data, sleep_bedtime: pora })
-    .eq("user_id", user.id);
-  if (error) return { ok: false, errors: { form: BLAD_ZAPISU } };
+  const { error } = await supabase.from("profiles").update(parsed.data).eq("user_id", user.id);
+  // Baza pilnuje, żeby treningi albo kilometry były włączone
+  if (error) return { ok: false, message: error.message.includes("profiles_training_goal_on_check") ? "Zostaw cel treningów albo kilometrów biegu." : BLAD_ZAPISU };
 
   revalidatePath("/", "layout");
   return { ok: true };
@@ -109,7 +64,7 @@ export async function saveGoals(input: {
 // Format godziny (Wygląd i region): tylko 24 h albo 12 h
 export async function saveClock(
   clock: "24" | "12",
-): Promise<{ ok: true } | { ok: false; message: string }> {
+): Promise<SaveOutcome> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -141,7 +96,7 @@ const sportySchema = z
 // „Twój sport”: śledzone sporty i cele sesji w tygodniu (klucz: run, gym albo nazwa małymi literami)
 export async function saveTrackedSports(
   input: Record<string, { on: boolean; goal: number | null }>,
-): Promise<SaveResult> {
+): Promise<SaveOutcome> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -150,13 +105,13 @@ export async function saveTrackedSports(
 
   const parsed = sportySchema.safeParse(input);
   if (!parsed.success)
-    return { ok: false, errors: { form: parsed.error.issues[0]?.message ?? BLAD_ZAPISU } };
+    return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
 
   const { error } = await supabase
     .from("profiles")
     .update({ tracked_sports: parsed.data })
     .eq("user_id", user.id);
-  if (error) return { ok: false, errors: { form: BLAD_ZAPISU } };
+  if (error) return { ok: false, message: BLAD_ZAPISU };
 
   revalidatePath("/", "layout");
   return { ok: true };

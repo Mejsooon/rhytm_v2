@@ -30,7 +30,7 @@ const profil = {
   display_name: "  Ala  ",
   timezone: "Europe/Warsaw",
   weight_kg: 72.5,
-  height_cm: null,
+  height_cm: "",
 };
 const cele = {
   sleep_goal_min: 480,
@@ -38,8 +38,8 @@ const cele = {
   km_goal_on: true,
   weekly_workouts_goal: 3,
   weekly_km_goal: 25,
-  currency: "PLN",
-  week_start: "mon",
+  currency: "PLN" as const,
+  week_start: "mon" as const,
 };
 
 describe("ustawienia: akcje", () => {
@@ -58,7 +58,7 @@ describe("ustawienia: akcje", () => {
     const wynik = await saveProfile({ ...profil, weight_kg: 20 });
     expect(wynik).toEqual({
       ok: false,
-      errors: { weight_kg: "Podaj liczbę 30–250." },
+      message: "Podaj liczbę 30–250.",
     });
     expect(update).not.toHaveBeenCalled();
   });
@@ -120,7 +120,7 @@ describe("ustawienia: akcje", () => {
     const wynik = await saveProfile(profil);
     expect(wynik).toEqual({
       ok: false,
-      errors: { form: "Nie udało się zapisać. Spróbuj ponownie." },
+      message: "Nie udało się zapisać. Spróbuj ponownie.",
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
@@ -129,7 +129,7 @@ describe("ustawienia: akcje", () => {
     const wynik = await saveGoals({ ...cele, weekly_km_goal: 0 });
     expect(wynik).toEqual({
       ok: false,
-      errors: { weekly_km_goal: "Podaj liczbę 1–300." },
+      message: "Podaj liczbę 1–300.",
     });
     expect(update).not.toHaveBeenCalled();
   });
@@ -138,40 +138,23 @@ describe("ustawienia: akcje", () => {
     const wynik = await saveGoals({ ...cele, weekly_workouts_goal: 15 });
     expect(wynik).toEqual({
       ok: false,
-      errors: { weekly_workouts_goal: "Podaj liczbę 1–14." },
+      message: "Podaj liczbę 1–14.",
     });
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("saveGoals z oboma celami wyłączonymi → błąd, bez update", async () => {
-    const wynik = await saveGoals({
-      ...cele,
-      workouts_goal_on: false,
-      km_goal_on: false,
-    });
-    expect(wynik).toEqual({
-      ok: false,
-      errors: { training_goals: "Włącz co najmniej jeden cel." },
-    });
-    expect(update).not.toHaveBeenCalled();
+  it("saveGoals zapisuje tylko podane pola, a km z przecinkiem zamienia na liczbę", async () => {
+    expect(await saveGoals({ weekly_km_goal: "22,5" })).toEqual({ ok: true });
+    expect(update).toHaveBeenCalledWith({ weekly_km_goal: 22.5 });
+    expect(await saveGoals({ sleep_bedtime: "22:30" })).toEqual({ ok: true });
+    expect(update).toHaveBeenLastCalledWith({ sleep_bedtime: "22:30" });
   });
 
-  it("saveGoals z samym celem km zapisuje przełączniki i obie liczby", async () => {
-    const wynik = await saveGoals({
-      ...cele,
-      workouts_goal_on: false,
-      weekly_km_goal: "22,5",
-    });
-    expect(wynik).toEqual({ ok: true });
-    expect(update).toHaveBeenCalledWith({
-      sleep_goal_min: 480,
-      workouts_goal_on: false,
-      km_goal_on: true,
-      weekly_workouts_goal: 3,
-      weekly_km_goal: 22.5,
-      currency: "PLN",
-      week_start: "mon",
-    });
+  it("saveGoals: nieznane pole odrzucone, a brak obu celów tłumaczy powód z bazy", async () => {
+    expect((await saveGoals({ plan: "pro" } as never)).ok).toBe(false);
+    expect(update).not.toHaveBeenCalled();
+    eq.mockResolvedValue({ error: { message: 'violates check constraint "profiles_training_goal_on_check"' } });
+    expect(await saveGoals({ km_goal_on: false })).toEqual({ ok: false, message: "Zostaw cel treningów albo kilometrów biegu." });
   });
 
   it("saveGoals zapisuje cel nauki, gdy go podano", async () => {
@@ -325,7 +308,7 @@ describe("saveTrackedSports", () => {
 
   it("odrzuca zaznaczenie bez żadnego sportu", async () => {
     const wynik = await saveTrackedSports({ run: { on: false, goal: null }, gym: { on: false, goal: null } });
-    expect(wynik).toEqual({ ok: false, errors: { form: "Zaznacz co najmniej jeden sport." } });
+    expect(wynik).toEqual({ ok: false, message: "Zaznacz co najmniej jeden sport." });
     expect(update).not.toHaveBeenCalled();
   });
 

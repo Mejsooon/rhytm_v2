@@ -549,7 +549,28 @@ export async function setHabitReminder(
   return { ok: true };
 }
 
+// Do Kosza na 30 dni, z historią, notatkami i powiązaniami z blokami
 export async function deleteHabit(id: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+  if (!idSchema.safeParse(id).success) return { ok: false, message: BLAD_ZAPISU };
+
+  const { error } = await supabase.rpc("trash_habit", { p_id: id });
+  if (error) return { ok: false, message: error.code === "P0002" ? BRAK_NAWYKU : BLAD_ZAPISU };
+  odswiezPoUsunieciu();
+  return { ok: true };
+}
+
+// Bez /nawyki/[id]: odświeżona trasa usuniętego nawyku dałaby mignięcie 404 przed przejściem na listę
+function odswiezPoUsunieciu() {
+  for (const adres of ["/nawyki", "/dzis", "/kalendarz", "/ustawienia/kosz"]) revalidatePath(adres);
+}
+
+// Z pominięciem Kosza: „Cofnij” dodania i „Usuń na zawsze” w Archiwum
+export async function discardHabit(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -570,10 +591,7 @@ export async function deleteHabit(id: string): Promise<ActionResult> {
   if (!usuniete || usuniete.length === 0)
     return { ok: false, message: BRAK_NAWYKU };
 
-  // Bez /nawyki/[id]: odświeżona trasa usuniętego nawyku dałaby mignięcie 404 przed przejściem na listę
-  revalidatePath("/nawyki");
-  revalidatePath("/dzis");
-  revalidatePath("/kalendarz");
+  odswiezPoUsunieciu();
   return { ok: true };
 }
 

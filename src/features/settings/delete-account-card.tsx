@@ -1,55 +1,29 @@
 "use client";
 
-// Karta „Usuń konto” (Ustawienia → Konto i bezpieczeństwo, NWSettingsAccount): czerwona ramka, oś trzech etapów,
-// potwierdzenie słowem USUŃ. Teksty mówią o 30 dniach na przywrócenie zamiast trwałego usunięcia (decyzja C2).
+// Karta „Usuń konto”: oś trzech etapów i okno z potwierdzeniem słowem USUŃ. Konto da się przywrócić przez 30 dni (decyzja C2).
 import * as React from "react";
 import { unstable_rethrow } from "next/navigation";
-import { Trash2 } from "lucide-react";
 
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  FIELD,
-  Kbd,
-  matchesWord,
-} from "@/components/controls";
+import { matchesWord } from "@/components/controls";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { FERR, FLD, LBL, POLE, SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { requestAccountDeletion } from "./account-actions";
+import { BTN_DNG, Foot, Section } from "./section";
 
-// Etapy po usunięciu konta (NWSettingsAccount .dz-steps); ostatni z czerwoną kreską
 const ETAPY = [
-  {
-    kiedy: "Od razu",
-    tytul: "Konto wyłączone",
-    opis: "Wylogujemy Cię wszędzie i usuniemy zdjęcie profilowe.",
-  },
-  {
-    kiedy: "Przez 30 dni",
-    tytul: "Możesz wrócić",
-    opis: "Zaloguj się, a konto wróci z wszystkimi danymi.",
-  },
-  {
-    kiedy: "Po 30 dniach",
-    tytul: "Usunięcie na stałe",
-    opis: "Strony, sejf i dane modułów znikną bez możliwości odzyskania.",
-  },
+  { kiedy: "Od razu", opis: "Konto wyłączone. Wylogujemy Cię wszędzie i usuniemy zdjęcie profilowe." },
+  { kiedy: "Przez 30 dni", opis: "Zaloguj się, a konto wróci ze wszystkimi danymi." },
+  { kiedy: "Po 30 dniach", opis: "Strony, sejf i dane modułów znikną na stałe." },
 ];
 
-// Stopka karty w czerwonym tonie (makieta: tło rgba(239,68,68,.04), linia rgba(239,68,68,.16))
-const STOPKA = "border-destructive/[.16] !bg-destructive/[.04]";
-
 export function DeleteAccountCard() {
-  const [pyta, setPyta] = React.useState(false);
+  const [okno, setOkno] = React.useState(false);
   const [slowo, setSlowo] = React.useState("");
   const [blad, setBlad] = React.useState<string | null>(null);
   const [trwa, startTransition] = React.useTransition();
-  const poleId = React.useId();
-
+  const id = React.useId();
   // Jak w makiecie: trim + wielkie litery („ usuń ” też przechodzi)
   const zgodne = matchesWord(slowo, "USUŃ");
 
@@ -62,7 +36,7 @@ export function DeleteAccountCard() {
         const wynik = await requestAccountDeletion(slowo);
         if (wynik && !wynik.ok) setBlad(wynik.message);
       } catch (e) {
-        // Przekierowanie z akcji obsługuje Next — przepuszczamy je; tu zostaje błąd sieci
+        // Przekierowanie z akcji obsługuje Next; tu zostaje błąd sieci
         unstable_rethrow(e);
         setBlad("Nie udało się usunąć konta. Spróbuj ponownie.");
       }
@@ -70,122 +44,81 @@ export function DeleteAccountCard() {
   }
 
   return (
-    <Card data-testid="karta-usun-konto" className="border-destructive/[.24]">
-      <CardHeader className="pb-5 gap-3">
-        <div className="flex items-start gap-3">
-          <span
-            aria-hidden="true"
-            className="grid size-8 flex-none place-items-center rounded-lg bg-[#fef2f2] text-[#b91c1c]"
+    <Section testId="karta-usun-konto" nr="06" title="Usuń konto" description="Masz 30 dni na zmianę decyzji. Potem danych nie da się odzyskać.">
+      <ol aria-label="Co się stanie po usunięciu konta" className="m-0 grid list-none grid-cols-3 gap-4 border-t border-black/[.07] px-6 py-5">
+        {ETAPY.map((e, i) => (
+          <li
+            key={e.kiedy}
+            className={cn(
+              "relative flex min-w-0 flex-col gap-1 border-t-2 border-[#e4e4e7] pt-4 before:absolute before:-top-1.5 before:left-0 before:size-2.5 before:rounded-[2px] before:border-2 before:border-[#a1a1aa] before:bg-white before:content-['']",
+              i === 0 && "border-[#b42318] before:border-[#b42318]",
+            )}
           >
-            <Trash2 size={16} />
-          </span>
-          <div>
-            <CardTitle as="h2">Usuń konto</CardTitle>
-            <CardDescription>
-              Masz 30 dni na zmianę decyzji. Potem danych nie da się odzyskać.
-            </CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3.5">
-        <ol
-          aria-label="Co się stanie po usunięciu konta"
-          className="m-0 grid list-none grid-cols-3 overflow-hidden rounded-xl border border-black/[.08] p-0 max-[900px]:grid-cols-1"
+            <span className="kk">
+              <b>{e.kiedy}</b>
+            </span>
+            <span className="text-[12.5px] leading-[17px] text-muted-foreground">{e.opis}</span>
+          </li>
+        ))}
+      </ol>
+      <Foot danger text="najpierw pobierz eksport danych, jeśli chcesz je zachować">
+        <Button
+          variant="outline"
+          className={BTN_DNG}
+          onClick={() => {
+            setSlowo("");
+            setBlad(null);
+            setOkno(true);
+          }}
         >
-          {ETAPY.map((e, i) => (
-            <li
-              key={e.kiedy}
-              className={cn(
-                "relative flex flex-col gap-1 px-4 py-3.5 before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:content-['']",
-                i === 0 ? "before:bg-[#18181b]" : i === 2 ? "before:bg-[#ef4444]" : "before:bg-[#e4e4e7]",
-                i > 0 && "border-l border-black/[.07] max-[900px]:border-t max-[900px]:border-l-0",
-              )}
-            >
-              <span
-                className={cn(
-                  "text-xs font-semibold tracking-[.03em] uppercase",
-                  i === 2 ? "text-[#b91c1c]" : "text-[#6b6b73]",
-                )}
-              >
-                {e.kiedy}
-              </span>
-              <b className="text-sm font-semibold">{e.tytul}</b>
-              <span className="text-[13px] leading-[1.45] text-[#52525b]">{e.opis}</span>
-            </li>
-          ))}
-        </ol>
-        <p className="m-0 text-[13px] text-muted-foreground">
-          Eksport danych pobierzesz wyżej, w sekcji „Eksport danych”.
-        </p>
-      </CardContent>
-      {!pyta ? (
-        <CardFooter className={cn("justify-end", STOPKA)}>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              setPyta(true);
-              setSlowo("");
-              setBlad(null);
+          Usuń konto…
+        </Button>
+      </Foot>
+      {okno && (
+        <SportDialog
+          kk=":: Konto · usunięcie"
+          title="Usunąć konto?"
+          description="Konto zostanie wyłączone od razu. Przez 30 dni możesz je przywrócić, logując się."
+          narrow
+          closable={false}
+          pending={trwa}
+          onClose={() => setOkno(false)}
+          actions={
+            <Button variant="destructive" className="bg-[#b42318] hover:bg-[#912018]" disabled={!zgodne || trwa} onClick={usun}>
+              Usuń konto
+            </Button>
+          }
+        >
+          <form
+            className={FLD}
+            onSubmit={(e) => {
+              e.preventDefault();
+              usun();
             }}
           >
-            Usuń konto
-          </Button>
-        </CardFooter>
-      ) : (
-        <CardFooter className={cn("items-end", STOPKA)}>
-          <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-2 text-sm font-medium text-[#b91c1c]">
-            <label htmlFor={poleId}>
-              Wpisz{" "}
-              <Kbd className="bg-white text-[#b91c1c] shadow-[inset_0_0_0_1px_rgba(239,68,68,.24)]">
-                USUŃ
-              </Kbd>
-              , żeby potwierdzić
+            <label htmlFor={id} className={LBL}>
+              Wpisz USUŃ, żeby potwierdzić
             </label>
-            <input
-              id={poleId}
-              type="text"
+            <Input
+              id={id}
+              autoComplete="off"
               value={slowo}
+              aria-invalid={(slowo !== "" && !zgodne) || undefined}
+              aria-describedby={blad ? `${id}-b` : undefined}
               onChange={(e) => {
                 setSlowo(e.target.value);
                 setBlad(null);
               }}
-              placeholder="USUŃ"
-              autoComplete="off"
-              autoFocus
-              aria-describedby={blad ? `${poleId}-blad` : undefined}
-              className={FIELD}
+              className={cn(POLE, "w-full")}
             />
             {blad && (
-              <p
-                id={`${poleId}-blad`}
-                role="alert"
-                className="m-0 text-xs font-normal text-destructive-foreground"
-              >
+              <p id={`${id}-b`} role="alert" className={FERR}>
                 {blad}
               </p>
             )}
-          </div>
-          <span className="flex gap-2">
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setPyta(false);
-                setSlowo("");
-                setBlad(null);
-              }}
-            >
-              Anuluj
-            </Button>
-            <Button
-              variant="destructive"
-              aria-disabled={!zgodne || trwa}
-              onClick={usun}
-            >
-              Usuń konto
-            </Button>
-          </span>
-        </CardFooter>
+          </form>
+        </SportDialog>
       )}
-    </Card>
+    </Section>
   );
 }

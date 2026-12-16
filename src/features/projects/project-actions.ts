@@ -8,6 +8,7 @@ import { formatDatePl, todayIso, type IsoDate } from "@/components/controls/cale
 import { minutesNow } from "@/features/calendar/load-calendar";
 import type { BusySlot } from "@/features/learn/course-model";
 import { loadBusy } from "@/features/learn/load-learn";
+import { limitResult } from "@/features/plan/limits";
 import { BLAD_ZAPISU } from "@/features/pages/messages";
 import { plPlural } from "@/features/sport/model";
 import type { ActionResult } from "@/lib/action-result";
@@ -63,7 +64,7 @@ async function zapisz(supabase: Klient, id: string | null, wersja: string | null
       block_not_found: BLOK_ZMIENIONY,
       block_not_recurring: BLOK_ZMIENIONY,
     };
-    return { ok: false, message: komunikaty[error.message] ?? BLAD_ZAPISU };
+    return limitResult(error) ?? { ok: false, message: komunikaty[error.message] ?? BLAD_ZAPISU };
   }
   odswiez();
   const zapisany = data as { id: string; saved_at: string };
@@ -165,7 +166,7 @@ export async function undoProject(undo: Json): Promise<ActionResult> {
   const { error } = await supabase.rpc("undo_project", { p_undo: undo });
   if (error) {
     const message = error.message === "project_changed" ? "Dane są nowsze, nie można cofnąć." : error.message === "project_not_found" ? BRAK_PROJEKTU : BLAD_ZAPISU;
-    return { ok: false, message };
+    return limitResult(error) ?? { ok: false, message };
   }
   odswiez();
   return { ok: true };
@@ -189,7 +190,7 @@ export async function restoreProject(id: string): Promise<ActionResult> {
     .not("deleted_at", "is", null)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   if (!data) return { ok: false, message: BRAK_PROJEKTU };
   odswiez();
   return { ok: true };

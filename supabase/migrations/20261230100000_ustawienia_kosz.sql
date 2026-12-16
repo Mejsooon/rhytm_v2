@@ -1223,6 +1223,75 @@ grant execute on function public.trash_habit(uuid) to authenticated;
 grant execute on function public.trash_block(uuid) to authenticated;
 grant execute on function public.restore_trash_item(uuid) to authenticated;
 
+-- trash_page_rows: ciało z 20261228100000_strony.sql plus moduł wiersza (hasło albo subskrypcja zamiast zwykłej strony)
+drop function public.trash_page_rows();
+create function public.trash_page_rows()
+returns table (id uuid, title text, page_title text, deleted_at timestamptz, children int, module text)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with usuniete as materialized (
+    select r.id, r.parent_id, r.block_id, r.values, r.deleted_at, p.title as page_title,
+      case when p.is_system then p.template_key end as module,
+      row_number() over (partition by r.parent_id is null order by r.deleted_at desc, r.id) as nr
+    from public.page_rows as r
+    join public.page_blocks as b on b.id = r.block_id and b.deleted_at is null
+    join public.pages as p on p.id = b.page_id and p.deleted_at is null
+      and coalesce(p.template_key, '') not in ('books', 'projects')
+    where r.user_id = auth.uid() and r.deleted_at is not null
+      and not exists (select 1 from public.page_rows as n where n.id = r.parent_id and n.deleted_at = r.deleted_at)
+  )
+  select u.id,
+    (select u.values ->> f.id::text from public.page_fields as f where f.block_id = u.block_id and f.is_title limit 1),
+    u.page_title, u.deleted_at,
+    (select count(*)::int from public.page_rows as k where k.parent_id = u.id and k.deleted_at = u.deleted_at),
+    u.module
+  from usuniete as u
+  where u.nr <= 500
+  order by u.deleted_at desc, u.id
+$$;
+revoke execute on function public.trash_page_rows() from public, anon;
+grant execute on function public.trash_page_rows() to authenticated;
+
+-- „Opróżnij kosz”: to samo co purge_trash, ale dla zalogowanego i od razu. p_before to chwila wczytania ekranu, więc rzecz
+-- usunięta później w innej karcie zostaje. Dawne strony Książek i Projektów (niewidoczne w Koszu) zostawia czyszczeniu nocnemu,
+-- a odnowienia, które synchronizacja zapisałaby od nowa, zostawia jak purge_trash.
+create function public.empty_trash(p_before timestamptz)
+returns void
+language sql
+security invoker
+set search_path = ''
+as $$
+  delete from public.page_rows as r
+  using public.page_blocks as b, public.pages as p
+  where b.id = r.block_id and p.id = b.page_id and coalesce(p.template_key, '') not in ('books', 'projects')
+    and r.user_id = auth.uid() and r.deleted_at <= p_before;
+  delete from public.page_blocks as b
+  using public.pages as p
+  where p.id = b.page_id and coalesce(p.template_key, '') not in ('books', 'projects')
+    and b.user_id = auth.uid() and b.deleted_at <= p_before;
+  delete from public.pages as p
+  where p.user_id = auth.uid() and p.deleted_at <= p_before and coalesce(p.template_key, '') not in ('books', 'projects');
+  delete from public.money_transactions as t where t.user_id = auth.uid() and t.deleted_at <= p_before and t.renewal_date is null;
+  delete from public.learn_books as b where b.user_id = auth.uid() and b.deleted_at <= p_before;
+  delete from public.learn_courses as c where c.user_id = auth.uid() and c.deleted_at <= p_before;
+  delete from public.project_tasks as t where t.user_id = auth.uid() and t.deleted_at <= p_before;
+  delete from public.projects as p where p.user_id = auth.uid() and p.deleted_at <= p_before;
+  delete from public.food_recipes as r where r.user_id = auth.uid() and r.deleted_at <= p_before;
+  delete from public.food_products as p
+  where p.user_id = auth.uid() and p.deleted_at <= p_before
+    and not exists (select 1 from public.food_recipe_items as i where i.product_id = p.id)
+    and not exists (select 1 from public.food_entries as e where e.product_id = p.id and e.status = 'plan');
+  delete from public.trip_points as p where p.user_id = auth.uid() and p.deleted_at <= p_before;
+  delete from public.trip_bookings as b where b.user_id = auth.uid() and b.deleted_at <= p_before;
+  delete from public.trips as t where t.user_id = auth.uid() and t.deleted_at <= p_before;
+  delete from public.trash_items as t where t.user_id = auth.uid() and t.deleted_at <= p_before;
+$$;
+revoke execute on function public.empty_trash(timestamptz) from public, anon;
+grant execute on function public.empty_trash(timestamptz) to authenticated;
+
 -- purge_trash: ciało z 20261226100000_podroze.sql plus migawki i dziennik przywróceń
 create or replace function public.purge_trash()
 returns void

@@ -1,5 +1,5 @@
 begin;
-select plan(49);
+select plan(52);
 
 -- Ustawienia i Kosz: limity Free w modułach, Kosz dla nawyków i bloków, nowe powiadomienia.
 -- A: Free, Europe/Warsaw. B: cudze konto. C: Pro (bez limitów).
@@ -154,6 +154,15 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select lives_ok($$select public.restore_trash_item('91000000-0000-0000-0000-000000000001')$$, 'blok wraca');
 select is((select s.status from public.block_statuses as s where s.block_id = '91000000-0000-0000-0000-000000000001'), 'done', 'ze statusem');
 select is((select t.title from public.tasks as t where t.block_id = '91000000-0000-0000-0000-000000000001'), 'Zadanie', 'z zadaniem');
+
+-- Opróżnianie: tylko swoje i tylko to, co było w Koszu przed wczytaniem ekranu
+select public.trash_habit('92000000-0000-0000-0000-000000000001');
+select lives_ok($$select public.empty_trash(now() - interval '1 hour')$$, 'opróżnienie sprzed usunięcia');
+select is((select count(*)::int from public.trash_items), 1, 'świeżo usunięty nawyk zostaje');
+select public.restore_trash_item('92000000-0000-0000-0000-000000000001');
+select public.empty_trash(now());
+select is(
+  (select count(*)::int from public.projects as p where p.deleted_at is not null), 0, 'opróżnienie usuwa projekt z Kosza na stałe');
 
 -- Powiadomienia -----------------------------------------------------------------------------------------------------------
 
