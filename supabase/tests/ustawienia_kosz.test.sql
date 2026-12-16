@@ -86,10 +86,13 @@ select throws_ok(
     where p.template_key = 'passwords' and p.is_system and b.type = 'table'$$, 'P0001', 'limit_free:passwords', '26. hasło odrzucone');
 
 reset role;
+-- Strony systemowej nie da się założyć ręcznie, więc tylko na chwilę zapis systemowy
+select set_config('rhytm.system_write', 'on', true);
 insert into public.pages (id, user_id, title, template_key, is_system)
 values ('93000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000009a1', 'Subskrypcje', 'subscriptions', true);
 insert into public.page_blocks (id, page_id, user_id, type)
 values ('94000000-0000-0000-0000-000000000001', '93000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000009a1', 'table');
+select set_config('rhytm.system_write', '', true);
 insert into public.page_rows (block_id, user_id)
 select '94000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000009a1' from generate_series(1, 15);
 select throws_ok(
