@@ -169,7 +169,6 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - „Zablokuj teraz” ukryty przy zamkniętym sejfie (makieta ma go pod rozmyciem).
 - `TimePicker` bez strzałki ▾; etykiety urządzeń bez „(PWA)”.
 - Makiety CBlockDialog, CMBlockSheet, COnboardingNotify, COnbPreview nadal mówią „10 min” / „3 dni” (kod: 5 min / dzień wcześniej o 9:00, C4).
-- Onboarding pokazuje „Podsumowanie tygodnia” bez wysyłki (C15).
 - `/konto-usuniete` i onboarding wylogowują zwykłym `signOut` bez wypisania push.
 - Eksport JSON budowany w pamięci, bez limitu wywołań.
 - Przypomnienie oznaczone przez `claim` przepada bez ponowienia, gdy trasa Vercel zwróci błąd.
@@ -230,7 +229,6 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - „Pierwsze kroki n / 6” wczytuje całe dane Dziś przy otwarciu menu pomocy.
 - Szablon z ⌘K otwiera stronę szablonu (makieta od razu zaczyna trening).
 - Okno ⌘K: bez kolorów ikon biegów i aktywności z makiety (litera tytułu na szarym tle).
-- Po błędzie logowania nie ma licznika prób (decyzja Mejsona).
 
 ## Centrum powiadomień (2026-11-28)
 - `notifications` nie wchodzi do eksportu danych.
@@ -238,10 +236,7 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Odświeża się przy wejściu, otwarciu panelu i powrocie do karty, nie na żywo.
 
 ## Onboarding w 4 krokach (2026-11-28)
-- Podgląd nie ma etykiet godzin w pustych wierszach ani kropek modułów z makiety; wygląd telefonu nie porównany z `CMOnboarding`.
-- Bloki zapisane w kroku 3 edytuje się tylko w kalendarzu.
-- Konto w połowie starego kreatora traci stare wybory ról (zaczyna z pustymi).
-- Kolumny `study_field`, `referral_other` i `weekly_summary` nie są już zapisywane przez kreator.
+- Kolumny `study_field`, `referral_source`, `referral_other`, `roles` i `weekly_summary` nie są już zapisywane przez kreator (do usunięcia osobną migracją).
 
 ## Poprawki webu (2026-11-28)
 - Kolory kontrastu dobrane w kodzie; kanwa i `docs/design/mockups` ich nie mają.
@@ -631,7 +626,7 @@ Reszta:
 
 ## Kanwa z 15.12: zmiany w gotowych sekcjach (decyzja Mejsona: po Stronach, osobne pull requesty)
 
-- **Zrobione 15.12 (PR 96), Ustawienia i Kosz 16.12 (PR 104), zostają logowanie i onboarding przy swoich sekcjach. Czytelność (WCAG AA) na wszystkich ekranach:** drobny tekst min. 11 px, szary `#71717a`/`#8a8a86`/`#a1a1aa` → `#6b6b73`, tekst trwającego bloku `#b54708`, ramki pustych pól wyboru `#8a8a86`, obszar kliknięcia 24–28 px. Notatka `cmn-CMTodayFlow`.
+- **Zrobione 15.12 (PR 96), Ustawienia i Kosz 16.12 (PR 104), logowanie i onboarding w PR 105. Czytelność (WCAG AA) na wszystkich ekranach:** drobny tekst min. 11 px, szary `#71717a`/`#8a8a86`/`#a1a1aa` → `#6b6b73`, tekst trwającego bloku `#b54708`, ramki pustych pól wyboru `#8a8a86`, obszar kliknięcia 24–28 px. Notatka `cmn-CMTodayFlow`.
 - **Zrobione 15.12 (gałąź `feat/pasek-okno-bloku`). Nowy blok:** „Powtarzanie” jako Select, „Więcej opcji” zwinięte (notatka, przypomnienie), pole Projekt tylko przy kategorii „Projekty”. Notatki `cal-cmn-CMBlockDialog`, `cal-cmn-CMBlockProject`.
 - **Zrobione razem z oknem bloku. Dziś, nowe konto:** te same okna bloku, nawyku i snu co w modułach, otwierane nad pustym ekranem (`CMEmptyToday`).
 - **Zrobione 15.12 (gałąź `feat/sport-kroki`). Sport:** okna „Zapisz bieg”, „Inny sport” i „Zaplanuj trening” w trzech krokach, wynik biegu w dwóch, trudność wymagana i na start pusta; „Zapisz bieg” w statystykach (`CMRunWhen/How`, `CMActivityWhen/How`, `CMGymPlanWhat/Run/When`, `CMRunResultHow`, `CMRunStats`).
@@ -652,10 +647,17 @@ Reszta:
 ## Ustawienia i Kosz, 2026-12-16 (PR 104)
 
 - Motyw, język i format daty są na ekranie nieaktywne („wkrótce”). Kanału e-mail i płatności nie ma.
-- Wybór 3 modułów w planie Free i kredyty AI (tak mówi strona): osobny pakiet.
+- Kredyty AI w planie Pro (tak mówi strona): osobny pakiet.
 - Kolumna `notification_settings.weekly_summary` jest nieużywana; podsumowanie tygodnia ma własną. Do usunięcia osobną migracją.
 - Przywrócenie z Kosza wyjazdu, projektu, punktu, rezerwacji i bazy danych nie ma „Cofnij”.
-- Onboarding nie zna jeszcze nowych rodzajów powiadomień.
 - Plan Free z 10 aktywnymi nawykami: zarchiwizowany nawyk usunięty z ekranu szczegółów nie wróci z Kosza, dopóki nie zwolni się miejsce, choć nie zwiększyłby liczby aktywnych.
 - Blok i nawyk w nim usunięte kolejno, a przywrócone w odwrotnej kolejności (najpierw blok): wracają oba z historią, ale bez powiązania ze sobą.
 - Powiadomienia z modułów co minutę przechodzą po wszystkich kontach i ich blokach. Wystarczy przy obecnej liczbie kont, przy tysiącach trzeba to podzielić.
+
+## Logowanie i Onboarding, 2026-12-16 (PR 105)
+
+- „Wczytaj z kalendarza” (Google, Outlook, iCloud) jest nieaktywne z „wkrótce”: osobny pakiet, wymaga weryfikacji aplikacji przez Google.
+- Wyniki szukania z modułu spoza konta odpadają po wczytaniu, więc przy wielu trafieniach w usuniętym module reszty może być mniej niż zwykle.
+- Ustawienia → Powiadomienia pokazują też rodzaje z modułów, których nie ma na koncie (nie przychodzą).
+- Nawyk wybrany wieczorem, przy układaniu jutra, jest do odhaczenia już dziś.
+- Po przekroczeniu godziny ekran „Kod wygasł” liczy czas od wysłania w tej karcie; Supabase nie odróżnia złego kodu od wygasłego.
