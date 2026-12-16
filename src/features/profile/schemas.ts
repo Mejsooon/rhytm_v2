@@ -1,5 +1,14 @@
 import { z } from "zod";
-import { SOURCES, USE_KEYS } from "@/features/onboarding/model";
+import {
+  CATEGORY_NAMES,
+  DAY_FROM,
+  DAY_TO,
+  FREQUENCIES,
+  GOAL_KEYS,
+  MAX_BLOCKS,
+  QUARTER,
+  SPORTS,
+} from "@/features/onboarding/model";
 import { safeTimezone } from "@/lib/time/timezones";
 
 // "72,5" -> 72.5, "" -> null, "abc" -> NaN
@@ -8,10 +17,6 @@ export function parseDecimal(raw: string): number | null {
   if (tekst === "") return null;
   return Number(tekst);
 }
-
-// Klucze z modelu onboardingu, żeby nie przepisywać ich drugi raz
-const useKey = z.enum(USE_KEYS as [string, ...string[]]);
-const sourceKey = z.enum(SOURCES.map(([k]) => k) as [string, ...string[]]);
 
 const bezDuplikatow = (lista: string[]) => new Set(lista).size === lista.length;
 
@@ -94,60 +99,45 @@ export const goalsPatchSchema = z
   .strict();
 export type GoalsPatch = z.input<typeof goalsPatchSchema>;
 
-const minutaDnia = z.number().int().min(0).max(1439);
+// Minuta osi dnia z onboardingu: 7:00–23:00 co kwadrans
+const minutaOsi = z.number().int().min(DAY_FROM).max(DAY_TO).multipleOf(QUARTER);
 
-// Kroki onboardingu dostają JSON z klienta (tablice, booleany, liczby).
-// Prefiks avatar_path względem userId sprawdza akcja serwerowa.
+// Kroki onboardingu dostają JSON z klienta (tablice, liczby)
 export const onboardingStepSchemas = {
   1: z.object({
     display_name: displayName,
+    goals: z.array(z.enum(GOAL_KEYS)).min(1, "Wybierz co najmniej jedną rzecz.").refine(bezDuplikatow, "Cele nie mogą się powtarzać."),
+    sports: z.array(z.enum(SPORTS)).refine(bezDuplikatow, "Sporty nie mogą się powtarzać."),
+    // Z przeglądarki; do zmiany w Ustawieniach
     timezone,
     week_start: weekStart,
     clock: z.enum(["24", "12"]),
-    avatar_path: z.string().nullable(),
   }),
   2: z.object({
-    uses: z.array(useKey).refine(bezDuplikatow, "Wybory nie mogą się powtarzać."),
-    weekly_km_goal: z.number().min(1, "Podaj liczbę 1–300.").max(300, "Podaj liczbę 1–300."),
-    weekly_workouts_goal: z
-      .number()
-      .int("Podaj liczbę 1–14.")
-      .min(1, "Podaj liczbę 1–14.")
-      .max(14, "Podaj liczbę 1–14."),
-    // Inne sporty: nazwa jak w activity_kinds i kluczu tracked_sports (bez powtórzeń po małych literach)
-    other_sports: z
-      .array(
-        z.object({
-          name: z.string().trim().min(1, "Podaj nazwę sportu.").max(40, "Nazwa może mieć maksymalnie 40 znaków."),
-          goal: z.number().int("Podaj liczbę 1–14.").min(1, "Podaj liczbę 1–14.").max(14, "Podaj liczbę 1–14."),
-        }),
-      )
-      .max(20, "Maksymalnie 20 sportów.")
-      .refine((l) => bezDuplikatow(l.map((s) => s.name.toLowerCase())), "Sporty nie mogą się powtarzać.")
-      .default([]),
-  }),
-  // Kalendarz zapisuje tylko postęp; strict, żeby bloki ze starej karty kreatora nie zginęły po cichu
-  3: z.object({}).strict(),
-  4: z.object({
+    // Dziś albo (wieczorem) jutro; zakres sprawdza akcja w strefie profilu
+    date: z.iso.date(),
     blocks: z
       .array(
         z
           .object({
             title: z.string().trim().min(1, "Podaj nazwę bloku.").max(120),
-            category: z.enum(["Studia", "Praca", "Projekty", "Sport", "Dom"]),
-            start_min: minutaDnia,
-            end_min: minutaDnia,
+            category: z.enum(CATEGORY_NAMES),
+            start: minutaOsi,
+            end: minutaOsi,
           })
-          .refine((b) => b.end_min > b.start_min, "Koniec musi być po początku."),
+          .refine((b) => b.end > b.start, "Koniec musi być po początku."),
       )
-      .max(12, "Maksymalnie 12 bloków."),
+      .max(MAX_BLOCKS, `Maksymalnie ${MAX_BLOCKS} bloków.`),
   }),
-  5: z.object({
-    referral_source: sourceKey.nullable(),
-    push_enabled: z.boolean(),
-    before: z.boolean(),
-    renew: z.boolean(),
-    habits: z.boolean(),
+  // null = krok pominięty
+  3: z.object({
+    habit: z
+      .object({
+        name: z.string().trim().min(1, "Wybierz nawyk.").max(80, "Nazwa może mieć maksymalnie 80 znaków."),
+        time: z.number().int().min(0).max(1439),
+        frequency: z.enum(FREQUENCIES.map((f) => f.key)),
+      })
+      .nullable(),
   }),
 };
 

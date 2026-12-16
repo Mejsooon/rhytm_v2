@@ -17,7 +17,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { setFirstStepsHidden } from "@/features/today/actions";
-import { FIRST_STEP_KEYS } from "@/features/today/first-steps-model";
 import { firstStepsCount } from "./actions";
 import { FeedbackDialog, type FeedbackKind } from "./feedback-dialog";
 import { WERSJA } from "./version";
@@ -52,7 +51,7 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
   const router = useRouter();
   const [menu, setMenu] = React.useState(false);
   const [okno, setOkno] = React.useState<Okno>(null);
-  const [kroki, setKroki] = React.useState<number | null>(null);
+  const [kroki, setKroki] = React.useState<{ done: number; total: number } | null>(null);
   // Plakietka „Nowe” do pierwszego otwarcia „Co nowego” w tej przeglądarce
   const [nowe, setNowe] = React.useState(false);
 
@@ -156,10 +155,9 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
           <DropdownMenuItem className={pozycja} onSelect={() => void pierwszeKroki()}>
             <CircleCheckBig aria-hidden="true" />
             Pierwsze kroki
-            {kroki !== null && (
+            {kroki !== null && kroki.total > 0 && (
               <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                {/* Jak karta na Dziś: bez kroku „strona” */}
-                {kroki} / {FIRST_STEP_KEYS.filter((k) => k !== "strona").length}
+                {kroki.done} / {kroki.total}
               </span>
             )}
           </DropdownMenuItem>

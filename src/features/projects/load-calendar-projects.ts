@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { BlockProject, CalendarData } from "@/features/calendar/load-calendar";
 import { stronami } from "@/features/learn/load-learn";
+import { loadModules } from "@/features/modules/load-modules";
 import type { Database } from "@/types/database";
 import { loadProjectOptions } from "./load-projects";
 
@@ -15,6 +16,9 @@ export async function loadCalendarProjects(
   userId: string,
   from?: IsoDate,
 ): Promise<Pick<CalendarData, "projects" | "blockProjects" | "projectCategoryId" | "projectTasks">> {
+  // Moduł usunięty z konta: bloki zostają w Kalendarzu, ale bez projektu i bez pola „Projekt”
+  if (!(await loadModules(supabase, userId)).includes("projekty"))
+    return { projects: [], blockProjects: new Map(), projectCategoryId: null, projectTasks: new Map() };
   const [projects, przypiete, ustawienia, zadania] = await Promise.all([
     loadProjectOptions(supabase, userId).catch((e) => {
       console.error("loadCalendarProjects: lista", e);

@@ -41,7 +41,7 @@ export async function createConfirmedUser(
   return createUser(email, password, onboarded, false);
 }
 
-// Konto przed zakończeniem onboardingu, ale z zapisanymi krokami 1–4 (onboarding_step = 5) — do zrzutów ekranów
+// Konto przed zakończeniem onboardingu, ale z zapisanymi krokami 1–2 (onboarding_step = 3) — do zrzutów ekranów
 export async function createUserAtOnboardingEnd(
   email: string,
   password: string,
@@ -78,8 +78,11 @@ async function createUser(
   if (error || !data.user)
     throw new Error(`Nie udało się założyć konta testowego: ${error?.message}`);
 
-  // Konta testowe są na Pro, żeby limity Free nie przeszkadzały innym testom (test limitu przestawia na Free)
-  const { error: bladPlanu } = await admin.from("profiles").update({ plan: "pro" }).eq("user_id", data.user.id);
+  // Konta testowe są na Pro i mają wszystkie moduły, żeby limity Free nie przeszkadzały innym testom (test limitu przestawia na Free)
+  const { error: bladPlanu } = await admin
+    .from("profiles")
+    .update({ plan: "pro", modules: ["pieniadze", "nauka", "projekty", "podroze", "odzywianie"] })
+    .eq("user_id", data.user.id);
   if (bladPlanu) throw new Error(`Nie udało się ustawić planu: ${bladPlanu.message}`);
 
   if (allSteps) {
@@ -90,34 +93,16 @@ async function createUser(
         timezone: "Europe/Warsaw",
         week_start: "mon",
         clock: "24",
-        roles: ["studia", "run"],
-        weekly_km_goal: 30,
-        sleep_goal_min: 480,
-        referral_source: "friend",
+        goals: ["train", "learn", "proj"],
+        modules: ["nauka", "projekty"],
+        tracked_sports: { run: { on: false, goal: null }, gym: { on: true, goal: null } },
         pending_pages: [],
-        onboarding_step: 5,
+        onboarding_step: 3,
       })
       .eq("user_id", data.user.id);
     if (blad)
       throw new Error(
         `Nie udało się ustawić profilu onboardingu: ${blad.message}`,
-      );
-    const { error: bladPowiadomien } = await admin
-      .from("notification_settings")
-      .upsert(
-        {
-          user_id: data.user.id,
-          push_enabled: false,
-          before_block_min: 5,
-          renewals_enabled: true,
-          weekly_summary: true,
-          habits_enabled: false,
-        },
-        { onConflict: "user_id" },
-      );
-    if (bladPowiadomien)
-      throw new Error(
-        `Nie udało się ustawić powiadomień: ${bladPowiadomien.message}`,
       );
   }
 

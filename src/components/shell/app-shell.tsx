@@ -17,6 +17,8 @@ import { OfflineBar } from "./offline-bar";
 import { QuickAddHost } from "./quick-add-host";
 import { LimitDialog } from "@/features/plan/limit-dialog";
 import { loadPlan } from "@/features/plan/load-plan";
+import { loadModules } from "@/features/modules/load-modules";
+import { ModuleGate } from "@/features/modules/module-menu";
 
 // Czyta użytkownika i profil, a potem układa sidebar + <main> .
 // Dane zależą od ciasteczek, więc (cacheComponents) komponent musi stać w Suspense.
@@ -65,11 +67,12 @@ async function Powloka({
     profil?.display_name?.trim() || email.split("@")[0] || "Konto";
 
   // Wszystko naraz, żeby treść nie czekała na kaskadę odczytów paska
-  const [avatarUrl, strony, plan, pasek] = await Promise.all([
+  const [avatarUrl, strony, plan, moduly, pasek] = await Promise.all([
     getAvatarUrl(supabase, profil?.avatar_path),
     // Lista stron do sidebara (przy okazji zakłada strony z onboardingu)
     loadPages(),
     loadPlan(supabase, user.id),
+    loadModules(supabase, user.id),
     // Liczniki to dodatek: nieoczekiwany błąd nie może zatrzymać całej aplikacji
     loadSidebar(supabase, user.id).catch(() => ({ counts: {}, pinned: [], habits: null, today: undefined })),
   ]);
@@ -92,6 +95,7 @@ async function Powloka({
           user={{ displayName, email, avatarUrl }}
           pages={strony}
           plan={plan}
+          modules={moduly}
           counts={pasek.counts}
           pinned={pasek.pinned}
           habits={pasek.habits}
@@ -100,9 +104,9 @@ async function Powloka({
         />
         <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none bg-[#fafafa]">
           <OfflineBar />
-          {children}
+          <ModuleGate modules={moduly}>{children}</ModuleGate>
         </main>
-        <CommandMenu />
+        <CommandMenu modules={moduly} />
         <QuickAddHost />
         <NewPageHost />
         <LimitDialog />

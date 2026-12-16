@@ -13,6 +13,7 @@ const { getUser, from, loadCalendar, loadCalendarProfile, loadSubscriptions, loa
   loadSubscriptions: vi.fn(),
 }));
 
+vi.mock("@/features/modules/load-modules", () => ({ loadModules: async () => ["pieniadze", "nauka", "projekty", "podroze", "odzywianie"] }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser }, from }),
 }));

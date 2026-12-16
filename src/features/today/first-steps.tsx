@@ -1,6 +1,6 @@
 "use client";
 
-// „02 · Pierwsze kroki” na Dziś wg CMEmptyToday (.pn, .st-l, .bdg, .alrt; spec makiety §6), 5 kroków.
+// „02 · Pierwsze kroki” na Dziś wg CMEmptyToday (.pn, .st-l, .bdg, .alrt; spec makiety §6), najwyżej 5 kroków.
 // Każdy krok zalicza się z danych albo ręcznie. Na shadcn (Progress, Checkbox, Button).
 import { useState } from "react";
 import Link from "next/link";
@@ -13,20 +13,20 @@ import { Progress } from "@/components/ui/progress";
 import { rowsForm } from "@/features/pages/rows-label";
 import type { ActionResult } from "@/lib/action-result";
 import { setFirstStep, setFirstStepsHidden } from "./actions";
-import type { FirstStepKey } from "./first-steps-model";
+import type { FirstStepKey, FirstStepsState } from "./first-steps-model";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 // .btn.s z makiety (32 px)
 const BTN_S = "h-8 px-3";
 
-// Teksty z makiety NWEmptyToday; `href` = strona,
+// Teksty z CMEmptyToday; `href` = strona,
 // bez niego krok otwiera okno na Dziś.
 const KROKI: { k: FirstStepKey; title: string; sub: string; cta: string; href?: string }[] = [
-  { k: "profil", title: "Uzupełnij profil", sub: "Nazwa, waga i wzrost do liczenia kcal treningów.", cta: "Otwórz", href: "/ustawienia/ogolne" },
-  { k: "blok", title: "Dodaj pierwszy blok w kalendarzu", sub: "Zaplanuj czas i wpisz zadania na ten blok.", cta: "Dodaj blok" },
+  { k: "blok", title: "Dodaj pierwszy blok", sub: "Zaplanuj czas i wpisz zadania na ten blok.", cta: "Dodaj blok" },
   { k: "nawyk", title: "Utwórz pierwszy nawyk", sub: "Codziennie albo w wybrane dni tygodnia.", cta: "Dodaj nawyk" },
+  { k: "sen", title: "Zapisz pierwszą noc", sub: "Godzina zaśnięcia i pobudki.", cta: "Zapisz sen" },
   { k: "trening", title: "Zapisz trening", sub: "Bieg albo siłownia. Pojawi się też w kalendarzu.", cta: "Zapisz trening", href: "/sport" },
-  { k: "push", title: "Włącz powiadomienia", sub: "Przypomnienia nawyków, start bloku, odnowienia.", cta: "Włącz", href: "/ustawienia/powiadomienia" },
+  { k: "push", title: "Włącz przypomnienia", sub: "5 minut przed blokiem i o porze nawyku.", cta: "Włącz", href: "/ustawienia/powiadomienia" },
 ];
 
 export function FirstSteps({
@@ -34,16 +34,16 @@ export function FirstSteps({
   onOpen,
   num = "02",
 }: {
-  done: Record<FirstStepKey, boolean>;
+  done: FirstStepsState;
   num?: string;
-  onOpen: (krok: "blok" | "nawyk") => void;
+  onOpen: (krok: "blok" | "nawyk" | "sen") => void;
 }) {
   const router = useRouter();
   // Ręczne kliknięcia widać od razu; po odświeżeniu przychodzą już z serwera
   const [reczne, setReczne] = useState<Partial<Record<FirstStepKey, boolean>>>({});
   const [ukryta, setUkryta] = useState(false);
-  const zrobione = (k: FirstStepKey) => reczne[k] ?? done[k];
-  const kroki = KROKI;
+  const zrobione = (k: FirstStepKey) => reczne[k] ?? done[k] ?? false;
+  const kroki = KROKI.filter((s) => done[s.k] !== undefined);
   const ile = kroki.filter((s) => zrobione(s.k)).length;
 
   async function zapisz(akcja: () => Promise<ActionResult>, cofnij: () => void) {
@@ -90,7 +90,7 @@ export function FirstSteps({
     <section aria-label="Pierwsze kroki" className="min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
         <span className="kk whitespace-nowrap">
-          :: {num} · <b>Pierwsze kroki</b> · <b className="font-mono">{`${ile} z ${kroki.length}`}</b> · ok. 5 minut
+          :: {num} · <b>Pierwsze kroki</b> · <b className="font-mono">{`${ile} z ${kroki.length}`}</b>
         </span>
         <UiButton variant="ghost" size="sm" className={BTN_S} onClick={() => ukryj(true)}>
           Ukryj
@@ -138,7 +138,7 @@ export function FirstSteps({
                   <Link href={s.href}>{s.cta}</Link>
                 </UiButton>
               ) : (
-                <UiButton variant="outline" size="sm" className={BTN_S} onClick={() => onOpen(s.k as "blok" | "nawyk")}>
+                <UiButton variant="outline" size="sm" className={BTN_S} onClick={() => onOpen(s.k as "blok" | "nawyk" | "sen")}>
                   {s.cta}
                 </UiButton>
               )}

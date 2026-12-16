@@ -92,33 +92,4 @@ describe("RestoreAccount", () => {
       ),
     );
   });
-
-  it("NWAccountDeletion: plakietka, tytuł, lista danych z datą DD.MM i przyciski", () => {
-    render(
-      <RestoreAccount
-        email="ala@example.com"
-        requestedAt="2026-11-24T10:00:00Z"
-        timeZone="Europe/Warsaw"
-      />,
-    );
-    expect(screen.getByText("Zaplanowane usunięcie")).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Konto zaplanowane do usunięcia" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/zostanie usunięte na stałe/).textContent,
-    ).toBe(
-      "Konto ala@example.com zostanie usunięte na stałe 25.12.2026. Do tego czasu nic nie znika i możesz je przywrócić jednym kliknięciem.",
-    );
-    expect(screen.getByText("Strony, kalendarz, sport, nawyki")).toBeInTheDocument();
-    expect(screen.getByText("zachowane do 25.12")).toBeInTheDocument();
-    expect(screen.getByText("Sejf z hasłami")).toBeInTheDocument();
-    expect(screen.getByText("zachowany do 25.12")).toBeInTheDocument();
-    expect(screen.queryByText(/Subskrypcja Pro/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Przywróć konto" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Eksport danych/ })).toHaveAttribute(
-      "href",
-      "/api/eksport",
-    );
-  });
 });

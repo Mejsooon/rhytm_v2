@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
 const { loadCalendar, loadCalendarProjects, rpc, ustawienia } = vi.hoisted(() => ({ loadCalendar: vi.fn(), loadCalendarProjects: vi.fn(), rpc: vi.fn(), ustawienia: { current: null as unknown } }));
+vi.mock("@/features/modules/load-modules", () => ({ loadModules: async () => ["pieniadze", "nauka", "projekty", "podroze", "odzywianie"] }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/lib/supabase/server", () => ({

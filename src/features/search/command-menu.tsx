@@ -8,6 +8,7 @@ import { Search } from "lucide-react";
 import { Dialog } from "radix-ui";
 
 import { Kbd } from "@/components/controls";
+import { hrefAllowed, MODULE_KEYS, type AccountModule } from "@/features/modules/model";
 import { quickHref, type QuickAction } from "@/features/today/quick-request";
 import { cn } from "@/lib/utils";
 import { searchAll, type SearchGroup } from "./actions";
@@ -41,6 +42,8 @@ const ZAKRESY: [string, string][] = [
   ["mod", "Moduły"],
   ["page", "Strony"],
 ];
+// Zakres modułu, którego nie ma na koncie, znika z okna
+const MODUL_ZAKRESU: Record<string, AccountModule> = { learn: "nauka", proj: "projekty", travel: "podroze", food: "odzywianie" };
 // Nazwa grupy, znak i kolory ikony wg CMPanelCmd
 const GRUPY: Record<Zakres, [string, string, string]> = {
   act: ["Szybkie akcje", "+", "bg-[#f6e7a6] text-[#3d3206]"],
@@ -89,7 +92,8 @@ function akcje(): Pozycja[] {
   ];
 }
 
-export function CommandMenu() {
+// `modules`: moduły na koncie; akcji z pozostałych nie pokazujemy
+export function CommandMenu({ modules = MODULE_KEYS }: { modules?: AccountModule[] }) {
   const [otwarte, setOtwarte] = React.useState(false);
   // Zakres przy otwarciu: openSearch("cal") z „Szukaj w kalendarzu”, Ctrl K zawsze „Wszystko”
   const [zakresStartowy, setZakresStartowy] = React.useState("all");
@@ -134,14 +138,14 @@ export function CommandMenu() {
         >
           <Dialog.Title className="sr-only">Szukaj</Dialog.Title>
           {/* Zawartość montuje się przy otwarciu: każde otwarcie zaczyna od pustego pola i świeżego kontekstu */}
-          <Wyniki zakresStartowy={zakresStartowy} zamknij={() => setOtwarte(false)} />
+          <Wyniki modules={modules} zakresStartowy={zakresStartowy} zamknij={() => setOtwarte(false)} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: () => void }) {
+function Wyniki({ modules, zakresStartowy, zamknij }: { modules: AccountModule[]; zakresStartowy: string; zamknij: () => void }) {
   const router = useRouter();
   const listaId = React.useId();
   const [fraza, setFraza] = React.useState("");
@@ -151,7 +155,7 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
   const [kontekst, setKontekst] = React.useState<ContextGroup[]>([]);
   const [wybrany, setWybrany] = React.useState(0);
   const [zakres, setZakres] = React.useState(zakresStartowy);
-  const [stale] = React.useState(akcje);
+  const [stale] = React.useState(() => akcje().filter((a) => !a.href || hrefAllowed(a.href, modules)));
   const ostatniaFraza = React.useRef("");
 
   const przyciete = fraza.trim();
@@ -254,7 +258,7 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
         <Kbd className={KBD}>esc</Kbd>
       </div>
       <div role="group" aria-label="Zakres" className="flex flex-none flex-wrap gap-1.5 px-3 pt-2.5 pb-1">
-        {ZAKRESY.map(([klucz, nazwa]) => {
+        {ZAKRESY.filter(([klucz]) => !MODUL_ZAKRESU[klucz] || modules.includes(MODUL_ZAKRESU[klucz])).map(([klucz, nazwa]) => {
           // Licznik jak w makiecie: pozycje samego zakresu („Wszystko” razem z akcjami)
           const licznik = klucz === "all" ? wszystkie.length : wszystkie.filter((p) => p.zakres === klucz).length;
           const wlaczony = klucz === zakres;

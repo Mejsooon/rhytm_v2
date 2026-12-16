@@ -16,11 +16,11 @@ async function PrzejdzDoKroku(): Promise<never> {
 
   const { data: profil } = await supabase
     .from("profiles")
-    .select("onboarding_step")
+    .select("onboarding_step, goals")
     .eq("user_id", user.id)
     .maybeSingle();
 
-  redirect(`/onboarding/${resumeStep(profil?.onboarding_step ?? 1)}`);
+  redirect(`/onboarding/${resumeStep(profil?.onboarding_step ?? 1, profil?.goals ?? null)}`);
 }
 
 export default function OnboardingPage() {

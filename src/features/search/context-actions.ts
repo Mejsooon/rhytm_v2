@@ -11,6 +11,8 @@ import { archivedSince, currentStreak, scheduleOn, type Checks } from "@/feature
 import { describeSchedule, streakLabel } from "@/features/habits/text";
 import { loadLearnCount } from "@/features/learn/load-learn";
 import { BOOK_STATUS, COURSE_STATUS } from "@/features/learn/model";
+import { loadModules } from "@/features/modules/load-modules";
+import { withoutRemovedModules } from "@/features/modules/model";
 import { loadSubscriptions, subsTotals } from "@/features/money/subscriptions";
 import { formatMoney } from "@/features/pages/fields";
 import { MOVED_PAGES } from "@/features/pages/catalog";
@@ -339,7 +341,7 @@ export async function loadSearchContext(): Promise<ContextResult> {
     if (moduly.length > 0) groups.push({ scope: "mod", title: "Moduły", items: moduly });
     if (strony.length > 0) groups.push({ scope: "page", title: "Strony", items: strony });
 
-    return { ok: true, groups };
+    return { ok: true, groups: withoutRemovedModules(groups, await loadModules(supabase, user.id)) };
   } catch {
     return { ok: false, message: "Nie udało się wczytać kontekstu." };
   }

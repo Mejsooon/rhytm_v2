@@ -1,52 +1,29 @@
-import { safeTimezone } from "@/lib/time/timezones";
-import type { Database } from "@/types/database";
 import { trackedWithDefaults } from "@/features/today/model";
-import {
-  OTHER_SPORTS,
-  SOURCES,
-  USE_KEYS,
-  type DraftBlock,
-  type OnboardingDraft,
-  type SourceKey,
-  type UseKey,
-} from "./model";
+import type { Database } from "@/types/database";
+import { CATEGORY_NAMES, DAY_FROM, DAY_TO, GOAL_KEYS, QUARTER, SPORTS, type DraftBlock, type GoalKey, type OnboardingDraft } from "./model";
 
-type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
-type NotificationSettingsRow = Database["public"]["Tables"]["notification_settings"]["Row"];
+type ProfileRow = Pick<Database["public"]["Tables"]["profiles"]["Row"], "display_name" | "goals" | "tracked_sports">;
+type BlockRow = { id: string; title: string; start_local: string; duration_min: number; categories: { name: string } | null };
 
-// Składa szkic kreatora z zapisanego profilu; puste pola dostają wartości domyślne z makiety.
-// `zapisane` = dzisiejsze bloki z kalendarza (krok 4 pokazuje je jako dodane).
-export function loadDraft(
-  profile: ProfileRow,
-  notify: NotificationSettingsRow | null,
-  zapisane: DraftBlock[] = [],
-): OnboardingDraft {
+// Szkic kreatora z zapisanego profilu i bloków kroku 2 (po odświeżeniu karty albo powrocie innego dnia)
+export function loadDraft(profile: ProfileRow, saved: BlockRow[]): OnboardingDraft {
+  const surowe = profile.tracked_sports;
+  // Pusty zapis = użytkownik nie wybrał sportów; domyślne bieganie i siłownia to nie jego wybór
+  const sledzone = typeof surowe === "object" && surowe !== null && Object.keys(surowe).length > 0 ? trackedWithDefaults(surowe) : {};
   return {
     name: profile.display_name ?? "",
-    avatarPath: profile.avatar_path,
-    timezone: safeTimezone(profile.timezone ?? ""),
-    weekStart: profile.week_start === "sun" ? "sun" : "mon",
-    clock: profile.clock === "12" ? "12" : "24",
-    // Klucze ze starych kreatorów („student”, „subs”, „sleep”…) odpadają
-    uses: (profile.roles ?? []).filter((r): r is UseKey => USE_KEYS.includes(r as UseKey)),
-    weeklyWorkouts: profile.weekly_workouts_goal ?? 3,
-    weeklyKm: profile.weekly_km_goal ?? 25,
-    // Włączone sporty spoza biegania i siłowni; klucz to nazwa małymi literami, więc nazwa z listy albo z wielką literą
-    otherSports: Object.entries(trackedWithDefaults(profile.tracked_sports))
-      .filter(([k, w]) => k !== "run" && k !== "gym" && w.on)
-      .map(([k, w]) => ({
-        name: OTHER_SPORTS.find((n) => n.toLowerCase() === k) ?? k.charAt(0).toUpperCase() + k.slice(1),
-        goal: w.goal ?? 2,
-      })),
-    blocks: zapisane,
-    source: SOURCES.some(([k]) => k === profile.referral_source) ? (profile.referral_source as SourceKey) : null,
-    notify: notify
-      ? {
-          perm: notify.push_enabled,
-          before: notify.before_block_min !== null,
-          renew: notify.renewals_enabled,
-          habits: notify.habits_enabled,
-        }
-      : { perm: false, before: true, renew: true, habits: false },
+    // Wartości ze starych kreatorów odpadają
+    goals: (profile.goals ?? []).filter((c): c is GoalKey => (GOAL_KEYS as string[]).includes(c)),
+    sports: SPORTS.filter((s) => sledzone[s === "Bieganie" ? "run" : s === "Siłownia" ? "gym" : s.toLowerCase()]?.on),
+    blocks: saved
+      .map((b): DraftBlock => {
+        const start = Number(b.start_local.slice(11, 13)) * 60 + Number(b.start_local.slice(14, 16));
+        return { id: b.id, title: b.title, category: CATEGORY_NAMES.find((n) => n === b.categories?.name) ?? "Dom", start, end: start + b.duration_min };
+      })
+      // Bloki ze starego kreatora mogą nie pasować do osi (inna godzina albo nie co kwadrans)
+      .filter((b) => b.start >= DAY_FROM && b.end <= DAY_TO && b.start % QUARTER === 0 && b.end % QUARTER === 0),
+    habit: "",
+    when: null,
+    frequency: "daily",
   };
 }

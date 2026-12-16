@@ -4,6 +4,7 @@ import {
   resetRequestSchema,
   signInSchema,
   signUpSchema,
+  signupCodeSchema,
 } from "./schemas";
 
 describe("schematy formularzy", () => {
@@ -39,15 +40,13 @@ describe("schematy formularzy", () => {
   });
   it("signUp wymaga tos", () => {
     const r = signUpSchema.safeParse({
-      displayName: "M",
       email: "m@x.pl",
       password: "rytm2026abc",
     });
     expect(r.success).toBe(false);
     expect(
       signUpSchema.safeParse({
-        displayName: "M",
-        email: "m@x.pl",
+          email: "m@x.pl",
         password: "rytm2026abc",
         tos: "on",
       }).success,
@@ -55,7 +54,6 @@ describe("schematy formularzy", () => {
   });
   it("signUp: komunikat regulaminu", () => {
     const r = signUpSchema.safeParse({
-      displayName: "M",
       email: "m@x.pl",
       password: "rytm2026abc",
       tos: "off",
@@ -64,16 +62,12 @@ describe("schematy formularzy", () => {
       "Zaakceptuj regulamin",
     );
   });
-  it("signUp: displayName 1–40 po trim", () => {
-    const base = { email: "m@x.pl", password: "rytm2026abc", tos: "on" };
-    expect(
-      signUpSchema.safeParse({ ...base, displayName: "   " }).success,
-    ).toBe(false);
-    expect(
-      signUpSchema.safeParse({ ...base, displayName: "a".repeat(41) }).success,
-    ).toBe(false);
-    expect(
-      signUpSchema.parse({ ...base, displayName: " Mejson " }).displayName,
-    ).toBe("Mejson");
+  it("signUp: hasło bez nazwy z e-maila", () => {
+    const r = signUpSchema.safeParse({ email: "mejson@x.pl", password: "mejson2026abc", tos: "on" });
+    expect(r.error?.issues[0]).toMatchObject({ path: ["password"], message: "Hasło nie może zawierać nazwy z e-maila" });
+  });
+  it("kod z maila: wklejone „482 913” to 6 cyfr, krótszy odpada", () => {
+    expect(signupCodeSchema.parse({ email: "M@x.pl", code: " 482 913 " })).toEqual({ email: "m@x.pl", code: "482913" });
+    expect(signupCodeSchema.safeParse({ email: "m@x.pl", code: "48291" }).success).toBe(false);
   });
 });

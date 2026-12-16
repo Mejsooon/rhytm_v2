@@ -3,8 +3,6 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { AuthAside, AuthDevicesPreview } from "@/components/auth/auth-aside";
-import { AuthShell } from "@/components/auth/auth-shell";
 import { LinkExpired } from "@/features/auth/link-expired";
 import { NewPasswordForm } from "@/features/auth/new-password-form";
 import { RECOVERY_COOKIE, znacznikResetuPasuje } from "@/lib/auth/recovery";
@@ -25,44 +23,12 @@ async function Ekran() {
   } = znacznik ? await supabase.auth.getUser() : { data: { user: null } };
   const zResetu = user != null && znacznikResetuPasuje(znacznik, user.id);
 
-  if (!zResetu) {
-    return (
-      <AuthShell
-        headerAction={{ href: "/logowanie", label: "Zaloguj się" }}
-        footer={
-          <span className="text-xs">Nowy link będzie ważny 1 godzinę.</span>
-        }
-      >
-        <LinkExpired type="recovery" />
-      </AuthShell>
-    );
-  }
-  return (
-    <AuthShell
-      headerNote="krok 3 / 3"
-      progress={{ step: 3, total: 3 }}
-      aside={
-        <AuthAside
-          pill="ostatni krok"
-          title="Wybierz nowe hasło."
-          text="Po zmianie wylogujemy Cię z pozostałych urządzeń."
-          label="Jak działa reset hasła"
-          stage
-        >
-          <AuthDevicesPreview />
-        </AuthAside>
-      }
-    >
-      <NewPasswordForm />
-    </AuthShell>
-  );
+  return zResetu ? <NewPasswordForm email={user.email ?? ""} /> : <LinkExpired type="recovery" />;
 }
 
 export default function NoweHasloPage() {
   return (
-    <Suspense
-      fallback={<div className="min-h-dvh bg-panel" />}
-    >
+    <Suspense fallback={null}>
       <Ekran />
     </Suspense>
   );

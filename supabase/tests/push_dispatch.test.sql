@@ -13,6 +13,8 @@ values
   ('00000000-0000-0000-0000-0000000006a5', 'a65@test.pl', '{"display_name":"A5"}'),
   ('00000000-0000-0000-0000-0000000006a6', 'a66@test.pl', '{"display_name":"A6"}'),
   ('00000000-0000-0000-0000-0000000006a7', 'a67@test.pl', '{"display_name":"A7"}');
+-- Wszystkie moduły na koncie: powiadomienia usuniętego modułu sprawdza moduly_konta.test.sql
+update public.profiles set modules = array['pieniadze', 'nauka', 'projekty', 'podroze', 'odzywianie'];
 
 update public.profiles as p set timezone = 'Europe/Warsaw', week_start = 'mon', currency = 'PLN'
 where p.user_id::text like '00000000-0000-0000-0000-0000000006a_';

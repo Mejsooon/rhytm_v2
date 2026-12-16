@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { getUser, maybeSingle } = vi.hoisted(() => ({
@@ -20,11 +20,8 @@ vi.mock("next/navigation", () => ({
   unstable_rethrow: () => {},
 }));
 vi.mock("@/features/settings/account-actions", () => ({
-  restoreAccount: vi.fn(),
+  restoreAccount: async () => ({ ok: true }),
 }));
-vi.mock("@/features/auth/actions", () => ({ signOut: vi.fn() }));
-
-import { AuthShell } from "@/components/auth/auth-shell";
 
 import KontoUsunietePage from "./page";
 
@@ -42,14 +39,6 @@ describe("/konto-usuniete", () => {
     getUser.mockResolvedValue({
       data: { user: { id: "u1", email: "ala@example.com" } },
     });
-  });
-
-  it("strona to Suspense z ekranem, ramka z panelem powstaje po odczycie konta", async () => {
-    maybeSingle.mockResolvedValue({
-      data: { deletion_requested_at: "2026-11-24T10:00:00Z", timezone: "Europe/Warsaw" },
-      error: null,
-    });
-    expect((await ekran()).type).toBe(AuthShell);
   });
 
   it("data usunięcia (pierwszy purge po 30 dniach) i przyciski", async () => {
@@ -73,48 +62,11 @@ describe("/konto-usuniete", () => {
       screen.getByRole("button", { name: "Przywróć konto" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /Eksport danych/ }),
+      screen.getByRole("link", { name: /Eksportuj dane/ }),
     ).toHaveAttribute("href", "/api/eksport");
-  });
-
-  it("panel z osią trzech dat, „Wyloguj się” w nagłówku, bez przypomnienia na e-mail", async () => {
-    maybeSingle.mockResolvedValue({
-      data: {
-        deletion_requested_at: "2026-11-24T10:00:00Z",
-        timezone: "Europe/Warsaw",
-      },
-      error: null,
-    });
-    const { container } = render(await ekran());
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Masz 30 dni na zmianę decyzji." }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Do 25.12 wszystko jest na miejscu. Potem danych nie da się odzyskać."),
-    ).toBeInTheDocument();
-    // 24.11 (prośba), 18.12 (25.12 − 7 dni), 25.12 (usunięcie); „dziś” tylko gdy prośba jest z dzisiaj
-    expect(screen.getByText("24.11")).toBeInTheDocument();
-    expect(screen.getByText("18.12")).toBeInTheDocument();
-    expect(screen.getByText("25.12")).toBeInTheDocument();
-    expect(screen.queryByText(/Przypomnienie na e-mail/)).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Wyloguj się" }).closest("header"),
-    ).not.toBeNull();
-    expect(container.querySelector("aside")).not.toBeNull();
-  });
-
-  it("prośba z dzisiaj: pierwsza data osi z dopiskiem „ · dziś”", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-24T12:00:00Z"));
-    maybeSingle.mockResolvedValue({
-      data: { deletion_requested_at: "2026-11-24T10:00:00Z", timezone: "Europe/Warsaw" },
-      error: null,
-    });
-    render(await ekran());
-    expect(screen.getByText("24.11 · dziś")).toBeInTheDocument();
-    // 30,65 dnia do usunięcia → licznik ścięty do 30
-    expect(screen.getByText("30", { selector: "b" })).toBeInTheDocument();
-    vi.useRealTimers();
+    // Przywrócenie zostaje na ekranie i dopiero stąd prowadzi do aplikacji
+    fireEvent.click(screen.getByRole("button", { name: "Przywróć konto" }));
+    expect(await screen.findByRole("link", { name: "Przejdź do aplikacji" })).toHaveAttribute("href", "/dzis");
   });
 
   it("bez prośby o usunięcie → /dzis", async () => {

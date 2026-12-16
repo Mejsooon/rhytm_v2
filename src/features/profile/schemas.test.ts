@@ -115,67 +115,25 @@ describe("goalsPatchSchema", () => {
 });
 
 describe("onboardingStepSchemas", () => {
-  it("krok 1: przycina nazwę i przyjmuje avatar null", () => {
-    const wynik = onboardingStepSchemas[1].parse({
-      display_name: " Ala ",
-      timezone: "Europe/Berlin",
-      week_start: "sun",
-      clock: "12",
-      avatar_path: null,
-    });
-    expect(wynik).toMatchObject({
-      display_name: "Ala",
-      clock: "12",
-      avatar_path: null,
-    });
+  const krok1 = { display_name: " Ala ", goals: ["sleep"], sports: [], timezone: "Europe/Berlin", week_start: "sun", clock: "12" };
+  it("krok 1: przycina imię, wymaga celu i prawdziwej strefy", () => {
+    expect(onboardingStepSchemas[1].parse(krok1)).toMatchObject({ display_name: "Ala", clock: "12" });
+    for (const zly of [{ timezone: "Mars/Base" }, { display_name: " " }, { goals: [] }, { goals: ["sleep", "sleep"] }, { sports: ["Szachy"] }])
+      expect(onboardingStepSchemas[1].safeParse({ ...krok1, ...zly }).success).toBe(false);
   });
-  it("krok 1: odrzuca złą strefę i pustą nazwę", () => {
-    const baza = {
-      display_name: "A",
-      timezone: "Europe/Warsaw",
-      week_start: "mon",
-      clock: "24",
-      avatar_path: null,
-    };
-    expect(
-      onboardingStepSchemas[1].safeParse({ ...baza, timezone: "Mars/Base" })
-        .success,
-    ).toBe(false);
-    expect(
-      onboardingStepSchemas[1].safeParse({ ...baza, display_name: " " })
-        .success,
-    ).toBe(false);
+  it("krok 2: bloki na osi co kwadrans, najwyżej 12", () => {
+    const blok = { title: "A", category: "Dom", start: 600, end: 660 };
+    const ok = (blocks: object[]) => onboardingStepSchemas[2].safeParse({ date: "2026-12-16", blocks }).success;
+    expect(ok([blok])).toBe(true);
+    expect(ok([])).toBe(true);
+    for (const zly of [{ end: 600 }, { start: 605 }, { start: 360 }, { end: 1395 }, { category: "Studia" }]) expect(ok([{ ...blok, ...zly }])).toBe(false);
+    expect(ok(Array(13).fill(blok))).toBe(false);
   });
-  it("krok 2: odrzuca nieznany wybór i duplikaty", () => {
-    const baza = { weekly_km_goal: 25, weekly_workouts_goal: 3 };
-    expect(onboardingStepSchemas[2].safeParse({ ...baza, uses: ["run"] }).success).toBe(true);
-    for (const uses of [["admin"], ["run", "run"]]) {
-      expect(onboardingStepSchemas[2].safeParse({ ...baza, uses }).success).toBe(false);
-    }
-    expect(onboardingStepSchemas[2].safeParse({ ...baza, uses: [], weekly_km_goal: 301 }).success).toBe(false);
-  });
-  it("krok 2: inne sporty — brak listy to pusta, cel 1–14, bez powtórzeń po małych literach", () => {
-    const baza = { uses: ["oth"], weekly_km_goal: 25, weekly_workouts_goal: 3 };
-    expect(onboardingStepSchemas[2].parse(baza).other_sports).toEqual([]);
-    expect(onboardingStepSchemas[2].parse({ ...baza, other_sports: [{ name: " Tenis ", goal: 2 }] }).other_sports).toEqual([
-      { name: "Tenis", goal: 2 },
-    ]);
-    for (const other_sports of [
-      [{ name: "Tenis", goal: 15 }],
-      [{ name: "", goal: 2 }],
-      [{ name: "Tenis", goal: 2 }, { name: "TENIS", goal: 2 }],
-    ]) {
-      expect(onboardingStepSchemas[2].safeParse({ ...baza, other_sports }).success).toBe(false);
-    }
-  });
-  it("krok 3 (Kalendarz): tylko pusty obiekt", () => {
-    expect(onboardingStepSchemas[3].safeParse({}).success).toBe(true);
-    expect(onboardingStepSchemas[3].safeParse({ blocks: [] }).success).toBe(false);
-  });
-  it("krok 4: koniec po początku, najwyżej 12 bloków", () => {
-    const blok = { title: "A", category: "Dom", start_min: 600, end_min: 660 };
-    expect(onboardingStepSchemas[4].safeParse({ blocks: [blok] }).success).toBe(true);
-    expect(onboardingStepSchemas[4].safeParse({ blocks: [{ ...blok, end_min: 600 }] }).success).toBe(false);
-    expect(onboardingStepSchemas[4].safeParse({ blocks: Array(13).fill(blok) }).success).toBe(false);
+  it("krok 3: nawyk albo pominięcie", () => {
+    const habit = { name: "Woda", time: 480, frequency: "daily" };
+    expect(onboardingStepSchemas[3].safeParse({ habit: null }).success).toBe(true);
+    expect(onboardingStepSchemas[3].safeParse({ habit }).success).toBe(true);
+    expect(onboardingStepSchemas[3].safeParse({ habit: { ...habit, frequency: "nigdy" } }).success).toBe(false);
+    expect(onboardingStepSchemas[3].safeParse({}).success).toBe(false);
   });
 });

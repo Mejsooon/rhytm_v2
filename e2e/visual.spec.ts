@@ -215,18 +215,18 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "dzis-podsumuj-dzien", projekt);
   });
 
-  test("zrzuty /onboarding/1–5 (makiety NWOnboardingFlow / MNOnboardingFlow)", async ({
+  test("zrzuty /onboarding/1–3 (makiety CMOnboarding*)", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
     const haslo = randomPassword();
     await createUserAtOnboardingEnd(email, haslo);
     await logInViaForm(page, email, haslo);
-    await expect(page).toHaveURL(/\/onboarding\/5$/);
-    for (const krok of [1, 2, 3, 4, 5]) {
+    await expect(page).toHaveURL(/\/onboarding\/3$/);
+    for (const krok of [1, 2, 3]) {
       await page.goto(`/onboarding/${krok}`);
       await expect(
-        page.getByRole("button", { name: /^(Dalej|Dalej bez kalendarza|Zacznij korzystać)$/ }).locator("visible=true"),
+        page.getByRole("button", { name: /^(Dalej|Zacznij dzień)/ }).locator("visible=true"),
       ).toBeVisible();
       await zrzut(page, `onboarding-${krok}`, info.project.name);
     }

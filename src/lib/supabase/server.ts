@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
 
 import type { Database } from "@/types/database";
+import { SHORT_SESSION_COOKIE, sessionCookieOptions } from "./session-cookie";
 
 // Klient Supabase po stronie serwera (Server Components, Server Actions, Route Handlers).
 export async function createClient() {
@@ -21,8 +22,9 @@ export async function createClient() {
         },
         setAll(cookiesToSet) {
           try {
+            const krotka = Boolean(cookieStore.get(SHORT_SESSION_COOKIE)?.value);
             cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options),
+              cookieStore.set(name, value, sessionCookieOptions(options, krotka)),
             );
           } catch {
             // Wywołanie z Server Component — cookies są tylko do odczytu.

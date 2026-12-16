@@ -590,6 +590,10 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 .sb-l{flex:none;display:grid;grid-template-rows:1fr;margin:0 -8px;transition:grid-template-rows .18s ease,visibility .18s}.sb-l[data-open="false"]{grid-template-rows:0fr;visibility:hidden}
 .sb-l>div{display:flex;flex-direction:column;gap:2px;min-height:0;padding:0 8px;overflow:hidden}.sb-l .sb-i{flex:none}
 @media (prefers-reduced-motion:reduce){.sb-l,.sb-t svg{transition:none}}
+/* po onboardingu (16.12) */
+.mh h1 .hi,.mh h1 .hi span{font-weight:inherit;color:#18181b}
+.fs-o{display:contents}.fs-o[data-seed="true"]{display:flex;flex-direction:column-reverse;gap:20px}
+.rm-q{display:flex;align-items:center;gap:8px;margin:12px 24px 14px;padding:12px 14px 12px 16px;border-radius:8px;background:#eef4ef}.rm-q>span{flex:1;min-width:0}.rm-q b{display:block;font-weight:500;color:#1d3527}.rm-q small{font-size:13px;color:#52525b}
 </style>
 </helmet>
 <div class="{{rootC}}">
@@ -605,20 +609,24 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <a href="CMCalendar.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Kalendarz</a>
     <a href="CMSport.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport</a>
     <a href="CMHabits.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen</a>
-    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">0/0</span></div>
-    <a href="CMHabitsEmpty.dc.html" class="sb-i" style="color:#6b6b73"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj pierwszy nawyk</a>
+    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">{{sbH}}</span></div>
+    <a href="CMHabitsEmpty.dc.html" class="sb-i" style="color:#6b6b73"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>{{sbHT}}</a>
     <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{sbMod}}" aria-controls="sb-mod" title="{{sbModT}}" onClick="{{sbModGo}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
     <div class="sb-l" id="sb-mod" data-open="{{sbMod}}"><div>
-    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze</a>
-    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
+    <sc-if value="{{md.CMMoney}}" hint-placeholder-val="{{false}}"><a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze</a></sc-if>
+    <sc-if value="{{md.CMPasswords}}" hint-placeholder-val="{{false}}"><a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a></sc-if>
+    <sc-if value="{{md.CMLearnBooks}}" hint-placeholder-val="{{false}}"><a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka</a></sc-if>
+    <sc-if value="{{md.CMProjects}}" hint-placeholder-val="{{false}}"><a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty</a></sc-if>
+    <sc-if value="{{md.CMTravel}}" hint-placeholder-val="{{false}}"><a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże</a></sc-if>
+    <sc-if value="{{md.CMNutrition}}" hint-placeholder-val="{{false}}"><a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie</a></sc-if>
     </div></div>
     <div class="sb-sp"></div>
     <a href="#" class="sb-i" onClick="{{openHelp}}" aria-haspopup="menu" aria-expanded="{{helpE}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Pomoc i opinie</a>
     <a href="CMSettings.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></svg>Ustawienia</a>
     <a href="CMTrash.dc.html" class="sb-i" style="color: #b42318"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b42318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Kosz</a>
     <div class="sb-u">
-      <span class="av" aria-hidden="true">M</span>
-      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Mejson</b><span class="xs mut">Plan Free</span></span>
+      <span class="av" aria-hidden="true">{{meI}}</span>
+      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">{{me}}</b><span class="xs mut">Plan Free</span></span>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
     </div>
   </nav>
@@ -637,7 +645,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
     <div class="page">
       <div class="dz">
         <div class="mh rise">
-          <div><span class="kk">:: 01 · Dziś · tydz. 47 · nowe konto</span><h1>Cześć, Mejson!<span> / {{clk}}</span></h1><p class="lead">Kilka kroków i ten ekran pokaże Twój dzień.</p></div>
+          <div><span class="kk">:: 01 · Dziś · tydz. 47 · nowe konto</span><h1><b class="hi">Cześć, {{me}}!</b><span> / {{clk}}</span></h1><p class="lead">{{lead}}</p></div>
         </div>
 
         <section class="pn ro rise" style="animation-delay: 40ms" aria-label="Odczyt dnia">
@@ -649,10 +657,11 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
           </div></sc-for>
         </section>
 
+        <div class="fs-o" data-seed="{{sdA}}">
         <!-- 02 · pierwsze kroki -->
         <sc-if value="{{stepsOn}}" hint-placeholder-val="{{true}}"><section class="pn rise" style="animation-delay: 80ms" aria-labelledby="fs-t">
-          <div class="pn-h"><span class="kk" id="fs-t">:: 02 · <b>Pierwsze kroki</b> · <b class="mono">{{doneN}} z 5</b> · ok. 5 minut</span><button type="button" class="btn s g" onClick="{{hide}}">Ukryj</button></div>
-          <div class="pn-b" style="display: flex; flex-direction: column; gap: 8px"><span class="pg" role="progressbar" aria-label="Pierwsze kroki" aria-valuemin="0" aria-valuemax="5" aria-valuenow="{{doneN}}"><i style="{{stepS}}"></i></span><span class="sm mut">{{stepNote}}</span></div>
+          <div class="pn-h"><span class="kk" id="fs-t">:: {{nS}} · <b>Pierwsze kroki</b> · <b class="mono">{{doneN}} z {{allN}}</b></span><button type="button" class="btn s g" onClick="{{hide}}">Ukryj</button></div>
+          <div class="pn-b" style="display: flex; flex-direction: column; gap: 8px"><span class="pg" role="progressbar" aria-label="Pierwsze kroki" aria-valuemin="0" aria-valuemax="{{allN}}" aria-valuenow="{{doneN}}"><i style="{{stepS}}"></i></span><span class="sm mut">{{stepNote}}</span></div>
           <ol class="et-st"><sc-for list="{{steps}}" as="s" hint-placeholder-count="5"><li class="{{s.c}}">
             <button type="button" class="ck" aria-pressed="{{s.p}}" aria-label="{{s.lbl}}" onClick="{{s.tog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
             <span><b>{{s.t}}</b><small>{{s.m}}</small></span>
@@ -663,12 +672,13 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
 
         <!-- 03 · przebieg dnia: pusto -->
         <section class="pn rise" style="animation-delay: 120ms" aria-labelledby="lg-t">
-          <div class="pn-h"><span class="kk" id="lg-t">:: 03 · <b>Przebieg dnia</b> · {{lgT}}</span><a href="CMCalendar.dc.html" class="kk">Kalendarz →</a></div>
-          <div class="lg-o" aria-hidden="true"><div class="lg-bar"><span class="lg-past" style="left: 0; width: 57%"></span><sc-for list="{{segs}}" as="g" hint-placeholder-count="0"><span class="sg plan" style="{{g.s}}"></span></sc-for><b class="lg-now" style="left: 57.4%"></b></div><div class="lg-hr"><span class="f">06:00</span><span style="left: 33.33%">12:00</span><span style="left: 66.67%">18:00</span><span class="l">24:00</span></div></div>
-          <sc-if value="{{lgH}}" hint-placeholder-val="{{false}}"><ol class="et-st et-bl"><sc-for list="{{tB}}" as="b" hint-placeholder-count="1"><li><span class="mono sm">{{b.h}}</span><span><b>{{b.t}}</b><small><i style="{{b.i}}"></i>{{b.c}}</small></span><span class="bdg">w planie</span></li></sc-for></ol><div class="et-f"><button type="button" class="btn s" onClick="{{addBlock}}">Dodaj kolejny blok</button></div></sc-if>
+          <div class="pn-h"><span class="kk" id="lg-t">:: {{nD}} · <b>{{dayT}}</b> · {{lgT}}</span><a href="CMCalendar.dc.html" class="kk">Kalendarz →</a></div>
+          <div class="lg-o" aria-hidden="true"><div class="lg-bar"><span class="lg-past" style="{{pastS}}"></span><sc-for list="{{segs}}" as="g" hint-placeholder-count="0"><span class="sg plan" style="{{g.s}}"></span></sc-for><b class="lg-now" style="{{nowS}}"></b></div><div class="lg-hr"><span class="f">06:00</span><span style="left: 33.33%">12:00</span><span style="left: 66.67%">18:00</span><span class="l">24:00</span></div></div>
+          <sc-if value="{{rmOn}}" hint-placeholder-val="{{false}}"><div class="rm-q" role="group" aria-label="Przypomnienia"><span><b>{{rmT}}</b><small>Przeglądarka zapyta o zgodę. Wyłączysz to w Ustawieniach.</small></span><button type="button" class="btn p s" onClick="{{rmYes}}">Przypominaj</button><button type="button" class="btn g s" onClick="{{rmNo}}">Nie teraz</button></div></sc-if><sc-if value="{{lgH}}" hint-placeholder-val="{{false}}"><ol class="et-st et-bl"><sc-for list="{{tB}}" as="b" hint-placeholder-count="1"><li><span class="mono sm">{{b.h}}</span><span><b>{{b.t}}</b><small><i style="{{b.i}}"></i>{{b.c}}</small></span><span class="bdg">w planie</span></li></sc-for></ol><div class="et-f"><button type="button" class="btn s" onClick="{{addBlock}}">Dodaj kolejny blok</button></div></sc-if>
           <sc-if value="{{lgE}}" hint-placeholder-val="{{true}}"><div class="et-em"><span class="kk">Nic teraz nie trwa</span><b>{{dT}}</b><p>{{dP}}</p><div class="row"><button type="button" class="btn p" onClick="{{addBlock}}">Dodaj blok</button><span class="sm mut">albo wciśnij <span class="kbd">Ctrl ⇧ K</span> i wpisz „bieg 10 km jutro 7:00”</span></div></div></sc-if>
         </section>
 
+        </div>
         <div class="g2">
           <div class="col">
             <section class="pn rise" style="animation-delay: 160ms" aria-labelledby="wk-t">
@@ -710,7 +720,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div class="toast in" role="status"><span>{{toast}}</span><sc-if value="{{undoOn}}" hint-placeholder-val="{{false}}"><button type="button" class="tb" onClick="{{undo}}">Cofnij</button></sc-if><button type="button" class="tb" aria-label="Zamknij" onClick="{{closeToast}}">✕</button></div></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"ov":{"editor":"enum","options":["","notif","help","quick","cmd","block","habit","sleep"],"default":""},"$preview":{"width":1440,"height":1700}}'>
+<script type="text/x-dc" data-dc-script data-props='{"seed":{"editor":null},"ov":{"editor":"enum","options":["","notif","help","quick","cmd","block","habit","sleep"],"default":""},"$preview":{"width":1440,"height":1700}}'>
 class Component extends DCLogic {
   componentWillUnmount() { clearTimeout(this.tt); }
   // pasek boczny: zwijanie „Moduły” i „Strony”; aplikacja zapamiętuje wybór
@@ -724,29 +734,33 @@ class Component extends DCLogic {
     const PR = this.props || {};
     const ov = st.ov !== undefined ? st.ov : (PR.ov || null);
     const say = (t, o) => { clearTimeout(this.tt); set(Object.assign({ toast: t, undoTo: null }, o || {})); this.tt = setTimeout(() => this.setState({ toast: '' }), 4000); };
-    const SS = [['Uzupełnij profil', 'Nazwa, waga i wzrost do liczenia kcal biegów.', 'Otwórz'], ['Dodaj pierwszy blok w kalendarzu', 'Zaplanuj czas i wpisz zadania na ten blok.', 'Dodaj blok'], ['Utwórz pierwszy nawyk', 'Codziennie albo w wybrane dni tygodnia.', 'Dodaj nawyk'], ['Zapisz trening', 'Bieg albo siłownia. Pojawi się też w kalendarzu.', 'Zapisz trening'], ['Włącz powiadomienia', 'Przypomnienia nawyków, start bloku, odnowienia.', 'Włącz']];
-    const dn = st.dn || { 0: true };
-    // kroki 1 i 4 prowadzą na swoje ekrany, kroki 2 i 3 otwierają okna tutaj
-    const LNK = { 0: 'CMSettingsAccount.dc.html', 3: 'CMSportEmpty.dc.html' };
+    // „seed” to dzień ułożony w onboardingu; bez niego ekran jest pusty (ktoś pominął kroki)
+    const SD = PR.seed || null, sdB = SD && SD.blk.length > 0, sdH = SD && SD.hab.length > 0;
+    const SS = [['blk', 'Dodaj pierwszy blok', 'Zaplanuj czas i wpisz zadania na ten blok.', 'Dodaj blok'], ['hab', 'Utwórz pierwszy nawyk', 'Codziennie albo w wybrane dni tygodnia.', 'Dodaj nawyk'], ['slp', 'Zapisz pierwszą noc', 'Godzina zaśnięcia i pobudki.', 'Zapisz sen'], ['trn', 'Zapisz trening', 'Bieg albo siłownia. Pojawi się też w kalendarzu.', 'Zapisz trening'], ['rem', 'Włącz przypomnienia', '5 minut przed blokiem i o porze nawyku.', 'Włącz']].filter((x) => !(x[0] === 'blk' && sdB) && !(x[0] === 'hab' && sdH) && !(x[0] === 'trn' && SD && !SD.train));
+    const dn = st.dn || {}, LNK = { trn: 'CMSportEmpty.dc.html' };
     const open = (k) => () => { set({ ov: k }); setTimeout(() => { const e = document.querySelector('.ovl .dlg input'); if (e) e.focus(); }, 120); };
-    const blk = st.blk || [], hab = st.hab || [], slp = st.slp || null, snap = { blk, hab, slp, dn };
+    const blk = st.blk || (SD ? SD.blk : []), hab = st.hab || (SD ? SD.hab : []), slp = st.slp || null, snap = { blk, hab, slp, dn };
     const DAY = ['pon. 16.11', 'dziś', 'śr. 18.11', 'czw. 19.11', 'pt. 20.11', 'sob. 21.11', 'niedz. 22.11'], hm = (x) => String(Math.floor(x)).padStart(2, '0') + ':' + String(Math.round(x % 1 * 60)).padStart(2, '0'), hF = (x) => x.toFixed(1).replace('.', ',');
     const tB = blk.filter((b) => b.d === 1).sort((a, b) => a.s - b.s), nxt = blk.filter((b) => b.d > 1).sort((a, b) => a.d - b.d || a.s - b.s)[0], sumH = (a) => a.reduce((x, b) => x + b.e - b.s, 0);
     const tH = hab.filter((x) => x.due), tHd = tH.filter((x) => x.on).length;
     const sMin = slp ? ((m) => (m(slp.to) - m(slp.from) + 1440) % 1440)((x) => +x.split(':')[0] * 60 + +x.split(':')[1]) : 0, hMin = (m) => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
-    const doneN = SS.filter((x, i) => dn[i]).length, left = 5 - doneN;
-    const tog = (i) => () => { const v = !dn[i]; set({ dn: Object.assign({}, dn, { [i]: v }) }); if (v) say('„' + SS[i][0] + '” — zrobione'); };
+    const cH = SD ? ((c) => +c[0] + c[1] / 60)(SD.clk.split(':')) : 16.33, nowP = ((cH - 6) / .18).toFixed(1), nextB = tB.find((b) => b.s >= cH);
+    const doneN = SS.filter((x) => dn[x[0]]).length, left = SS.length - doneN;
+    const tog = (k) => () => { const v = !dn[k]; set({ dn: Object.assign({}, dn, { [k]: v }) }); if (v) say('„' + SS.find((x) => x[0] === k)[1] + '” — zrobione'); };
     const insN = 0; // liczą się tylko zrobione bloki
-    const ro = [['Bloki dziś', '0', tB.length ? '/' + tB.length : '', 0, tB.length ? 'następny o ' + hm(tB[0].s) : 'brak planu'], ['Czas w blokach', '0,0', 'h', 0, tB.length ? 'w planie ' + hF(sumH(tB)) + ' h' : 'tylko zrobione bloki'], ['Nawyki', tH.length ? String(tHd) : '—', tH.length ? '/' + tH.length : '', tH.length ? Math.round(tHd / tH.length * 100) : 0, tH.length ? (tHd === tH.length ? 'wszystkie na dziś' : 'do odhaczenia dziś') : hab.length ? 'dziś wolne' : 'dodaj pierwszy nawyk'], ['Sen', slp ? hMin(sMin) : '—', slp ? 'h' : '', Math.min(100, Math.round(sMin / 4.8)), slp ? slp.from + '–' + slp.to : 'zapisz pierwszą noc'], ['Bieg · tydz.', '0', '/25 km', 0, 'zapisz pierwszy bieg'], ['Plan tygodnia', '—', '', 0, 'po pierwszym zrobionym bloku']]
+    const ro = [['Bloki dziś', '0', tB.length ? '/' + tB.length : '', 0, tB.length ? nextB ? 'następny o ' + hm(nextB.s) : 'na dziś koniec' : 'brak planu'], ['Czas w blokach', '0,0', 'h', 0, tB.length ? 'w planie ' + hF(sumH(tB)) + ' h' : 'tylko zrobione bloki'], ['Nawyki', tH.length ? String(tHd) : '—', tH.length ? '/' + tH.length : '', tH.length ? Math.round(tHd / tH.length * 100) : 0, tH.length ? (tHd === tH.length ? 'wszystkie na dziś' : 'do odhaczenia dziś') : hab.length ? 'dziś wolne' : 'dodaj pierwszy nawyk'], ['Sen', slp ? hMin(sMin) : '—', slp ? 'h' : '', Math.min(100, Math.round(sMin / 4.8)), slp ? slp.from + '–' + slp.to : 'zapisz pierwszą noc'], SD ? ['Treningi · tydz.', '0', '', 0, 'zapisz pierwszy trening'] : ['Bieg · tydz.', '0', '/25 km', 0, 'zapisz pierwszy bieg'], ['Plan tygodnia', '—', '', 0, 'po pierwszym zrobionym bloku']]
       .map(([k, v, u, p, d]) => ({ k, v, u, p, pS: 'width:' + p + '%', d }));
     const vals = {
-      ro, doneN: String(doneN), stepS: 'width:' + doneN * 20 + '%',
+      ro, doneN: String(doneN), allN: String(SS.length), stepS: 'width:' + Math.round(doneN / SS.length * 100) + '%',
       stepNote: left ? 'Jeszcze ' + left + ' ' + (left === 1 ? 'krok' : left < 5 ? 'kroki' : 'kroków') + ' do pełnego ekranu „Dziś”.' : 'Gotowe. Możesz ukryć tę listę.',
-      steps: SS.map(([t, m, cta], i) => ({ c: dn[i] ? 'dn' : '', t, m, cta, dn: !!dn[i], btn: !dn[i] && !LNK[i], lnk: !dn[i] && LNK[i] ? LNK[i] : '', go: [0, open('block'), open('habit'), 0, tog(4)][i], p: dn[i] ? 'true' : 'false', lbl: (dn[i] ? 'Odznacz: ' : 'Oznacz jako zrobione: ') + t, tog: tog(i) })),
+      steps: SS.map(([i, t, m, cta]) => ({ c: dn[i] ? 'dn' : '', t, m, cta, dn: !!dn[i], btn: !dn[i] && !LNK[i], lnk: !dn[i] && LNK[i] ? LNK[i] : '', go: { blk: open('block'), hab: open('habit'), slp: open('sleep'), rem: tog('rem') }[i], p: dn[i] ? 'true' : 'false', lbl: (dn[i] ? 'Odznacz: ' : 'Oznacz jako zrobione: ') + t, tog: tog(i) })),
+      sbH: tHd + '/' + tH.length, sbHT: hab.length ? 'Przypnij nawyk' : 'Dodaj pierwszy nawyk', me: SD ? SD.name : 'Mejson', meI: (SD ? SD.name : 'Mejson')[0].toUpperCase(), lead: sdB ? (SD.late ? 'Jutro masz już ułożone. Dziś możesz odpocząć.' : 'Dzień jest ułożony. Możesz zaczynać.') : 'Kilka kroków i ten ekran pokaże Twój dzień.', sdA: sdB && !SD.late ? 'true' : 'false', nS: sdB && !SD.late ? '03' : '02', nD: sdB && !SD.late ? '02' : '03', dayT: 'Przebieg dnia',
+      md: { CMMoney: !SD || SD.mods.includes('Pieniądze'), CMPasswords: !SD || SD.mods.includes('Hasła'), CMLearnBooks: !!SD && SD.mods.includes('Nauka'), CMProjects: !!SD && SD.mods.includes('Projekty'), CMTravel: !!SD && SD.mods.includes('Podróże'), CMNutrition: !!SD && SD.mods.includes('Odżywianie') },
+      pastS: 'left:0;width:' + nowP + '%', nowS: 'left:' + nowP + '%', rmOn: !!SD && blk.length > 0 && !dn.rem && !st.rmNo, rmT: blk.length ? 'Przypomnieć 5 minut przed „' + (nextB || blk[0]).t + '”?' : '', rmYes: () => { set({ dn: Object.assign({}, dn, { rem: true }) }); say('Przypomnienia włączone'); }, rmNo: () => { set({ rmNo: true }); },
       stepsOn: !st.hid, stepsOff: !!st.hid, hide: () => set({ hid: true }), show: () => set({ hid: false }),
       addBlock: open('block'), addHabit: open('habit'),
       // dopiero zapis w oknie dodaje wpis i odhacza krok
-      saved: (m, r) => say(m, Object.assign({ ov: null, undoTo: snap }, r.blocks ? { blk: blk.concat(r.blocks), dn: Object.assign({}, dn, { 1: true }) } : r.habit ? { hab: hab.concat([r.habit]), dn: Object.assign({}, dn, { 2: true }) } : { slp: r.sleep })),
+      saved: (m, r) => say(m, Object.assign({ ov: null, undoTo: snap }, r.blocks ? { blk: blk.concat(r.blocks), dn: Object.assign({}, dn, { blk: true }) } : r.habit ? { hab: hab.concat([r.habit]), dn: Object.assign({}, dn, { hab: true }) } : { slp: r.sleep, dn: Object.assign({}, dn, { slp: true }) })),
       undoOn: !!st.undoTo, undo: () => set(Object.assign({ toast: '', undoTo: null }, st.undoTo)),
       ovBlock: ov === 'block', ovHab: ov === 'habit' || ov === 'sleep', habDlg: ov === 'sleep' ? 'sleep' : 'habit',
       lgT: tB.length ? tB.length + ' w planie' : 'brak bloków', lgE: !tB.length, lgH: !!tB.length, dT: blk.length ? 'Dziś nie masz bloków' : 'Zaplanuj pierwszy blok',
@@ -764,7 +778,7 @@ class Component extends DCLogic {
       how: () => say('Liczymy tylko bloki oznaczone jako zrobione albo niezrobione. Pora dnia to godzina startu bloku.')
     };
     return Object.assign({
-      rootC: 'cm ready', clk: '16:20', habDone: '3', helpE: ov === 'help' ? 'true' : 'false', notifE: ov === 'notif' ? 'true' : 'false', bellDot: true, bellLbl: 'Powiadomienia',
+      rootC: 'cm ready', clk: SD ? SD.clk : '16:20', habDone: '3', helpE: ov === 'help' ? 'true' : 'false', notifE: ov === 'notif' ? 'true' : 'false', bellDot: true, bellLbl: 'Powiadomienia',
       ovNotif: ov === 'notif', ovHelp: ov === 'help', ovQuick: ov === 'quick', ovCmd: ov === 'cmd', notifNone: false,
       openNotif: () => set({ ov: ov === 'notif' ? null : 'notif' }), openHelp: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ ov: ov === 'help' ? null : 'help' }); },
       openQuick: () => set({ ov: 'quick' }), openCmd: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ ov: 'cmd' }); }, closeOv: () => set({ ov: null }), ovDone: (m) => { set({ ov: null }); say(m); },

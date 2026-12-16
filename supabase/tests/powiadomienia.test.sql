@@ -6,6 +6,8 @@ select plan(9);
 insert into auth.users (id, email, raw_user_meta_data)
 values ('00000000-0000-0000-0000-0000000007a1', 'a71@test.pl', '{"display_name":"A"}'),
        ('00000000-0000-0000-0000-0000000007b1', 'b71@test.pl', '{"display_name":"B"}');
+-- Wszystkie moduły na koncie: powiadomienia usuniętego modułu sprawdza moduly_konta.test.sql
+update public.profiles set modules = array['pieniadze', 'nauka', 'projekty', 'podroze', 'odzywianie'];
 update public.profiles as p set timezone = 'Europe/Warsaw'
 where p.user_id in ('00000000-0000-0000-0000-0000000007a1', '00000000-0000-0000-0000-0000000007b1');
 insert into public.notification_settings (user_id, habits_enabled, quiet_enabled, quiet_from, quiet_to)

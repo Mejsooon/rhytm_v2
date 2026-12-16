@@ -1,146 +1,84 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
+import { useActionState, useState } from "react";
 
-import {
-  AuthAside,
-  AuthInboxPreview,
-  AuthMailPreview,
-} from "@/components/auth/auth-aside";
-import { AuthShell } from "@/components/auth/auth-shell";
+import { useAuthScene } from "@/components/auth/auth-frame";
+import { Alert, BACK, BackLabel, Field, Head, ResetProgress, Submit } from "@/components/auth/parts";
+import { FreshOnReturn } from "@/components/auth/fresh-on-return";
+import { resetScene } from "@/components/auth/scenes";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
-import { Button } from "@/components/controls/button";
-import { TextField } from "@/components/controls/field";
 
-import {
-  requestPasswordReset,
-  resendLink,
-  type AuthFormState,
-} from "./actions";
-import { CheckInbox } from "./check-inbox";
+import { requestPasswordReset, resendLink, type AuthFormState } from "./actions";
+import { ResendForm } from "./resend-form";
 
 const POCZATKOWY: AuthFormState = { status: "idle" };
 
-function WyslijLink() {
-  const { pending } = useFormStatus();
-  return (
-    <Button
-      type="submit"
-      variant="primary"
-      size="lg"
-      disabled={pending}
-      className="w-full leading-[1.21]"
-    >
-      Wyślij link
-    </Button>
-  );
+const DoLogowania = () => (
+  <Link href="/logowanie" className={BACK}>
+    <BackLabel>Wróć do logowania</BackLabel>
+  </Link>
+);
+
+// Kroki 1–2 resetu hasła (CMForgotBoard). Krok 3 to osobna strona /nowe-haslo.
+export function ResetSteps() {
+  return <FreshOnReturn>{() => <Kroki />}</FreshOnReturn>;
 }
 
-// Kroki 1–2 resetu hasła (CForgot.dc.html). Krok 3 to osobna strona /nowe-haslo.
-export function ResetSteps() {
-  const [state, formAction] = useActionState(requestPasswordReset, POCZATKOWY);
-  const krok = state.status === "success" ? 2 : 1;
+function Kroki() {
+  const [state, formAction, pending] = useActionState(requestPasswordReset, POCZATKOWY);
+  const [email, setEmail] = useState("");
+  const wyslano = state.status === "success";
+  useAuthScene(resetScene(wyslano));
+
+  if (wyslano) {
+    return (
+      <div className="flex flex-col gap-4">
+        <ResetProgress step={2} />
+        <Head name="reset hasła" meta="krok 2 z 3" title="Sprawdź skrzynkę">
+          Jeśli konto z tym adresem istnieje, wysłaliśmy link. Ten sam komunikat widzi każdy, więc nikt nie sprawdzi, czy masz konto.
+        </Head>
+        {/* Podgląd wiadomości, której szukać w skrzynce; sam link jest tylko w mailu */}
+        <div className="flex flex-col gap-2 rounded-lg border border-black/[.07] bg-[#fafaf9] px-4 py-3.5 text-[13px] leading-[18px]">
+          <div className="kk flex items-center justify-between">
+            <b>rhytm</b>
+            <span>teraz</span>
+          </div>
+          <b className="font-semibold">Ustaw nowe hasło w rhytm</b>
+          <span className="text-[#52525b]">Ktoś (pewnie Ty) poprosił o reset hasła. Link wygasa po godzinie.</span>
+        </div>
+        <span className="kk text-center">Nie widzisz wiadomości? Zajrzyj do spamu.</span>
+        <ResendForm onResend={(token) => resendLink("recovery", state.email ?? "", token)} />
+        <DoLogowania />
+      </div>
+    );
+  }
 
   return (
-    <AuthShell
-      headerNote={`krok ${krok} / 3`}
-      progress={{ step: krok, total: 3 }}
-      // Panel zmienia się z krokiem (NWForgot)
-      aside={
-        krok === 1 ? (
-          <AuthAside
-            pill="reset hasła"
-            title="Zdarza się każdemu."
-            text="Wyślemy link na Twój e-mail. Działa godzinę i tylko raz."
-            label="Jak działa reset hasła"
-            stage
-          >
-            <AuthInboxPreview />
-          </AuthAside>
-        ) : (
-          <AuthAside
-            pill="sprawdź skrzynkę"
-            title="Mail już leci."
-            text="Kliknij przycisk w wiadomości. Nie widzisz jej? Zajrzyj do spamu albo do zakładki Oferty."
-            label="Jak działa reset hasła"
-            stage
-          >
-            <AuthMailPreview />
-          </AuthAside>
-        )
-      }
-      // Stopka tylko w kroku 1 (w kroku 2 „Wróć do logowania” jest przyciskiem w treści)
-      footer={
-        krok === 1 ? (
-          <Button
-            asChild
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground"
-          >
-            <Link href="/logowanie">
-              <ChevronLeft aria-hidden="true" className="size-4" strokeWidth={2} />
-              Wróć do logowania
-            </Link>
-          </Button>
-        ) : undefined
-      }
-    >
-      {krok === 2 ? (
-        <CheckInbox
-          kind="reset"
-          email={state.email}
-          description="Jeśli konto z tym adresem istnieje, wysłaliśmy link. Ten sam komunikat widzi każdy, więc nikt nie sprawdzi, czy masz konto."
-          before={
-            <Button
-              asChild
-              variant="primary"
-              size="lg"
-              className="w-full leading-[1.21]"
-            >
-              <Link href="/logowanie">Wróć do logowania</Link>
-            </Button>
-          }
-          onResend={(token) => resendLink("recovery", state.email ?? "", token)}
+    <div className="flex flex-col gap-4">
+      <ResetProgress step={1} />
+      <Head name="reset hasła" meta="krok 1 z 3" title="Nie pamiętasz hasła?">
+        Podaj e-mail konta, a wyślemy link do ustawienia nowego hasła. Działa godzinę i tylko raz.
+      </Head>
+      <form action={formAction} noValidate className="flex flex-col gap-4">
+        <Field
+          label="E-mail"
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="ty@przyklad.pl"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          error={state.fieldErrors?.email}
         />
-      ) : (
-        <form
-          action={formAction}
-          className="flex flex-col gap-4"
-        >
-          <div>
-            <h1 className="m-0 text-xl font-semibold tracking-[-0.015em]">
-              <span>Nie pamiętasz hasła?</span>
-            </h1>
-            <p className="mt-1 mb-0 text-muted-foreground">
-              Podaj e-mail konta, a wyślemy link do ustawienia nowego hasła.
-            </p>
-          </div>
-          <TextField
-            label="E-mail"
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="ty@example.com"
-            required
-            className="leading-[1.21]"
-            error={state.fieldErrors?.email}
-          />
-          {state.status === "error" && state.message && (
-            <p role="alert" className="m-0 text-[13px] text-destructive-foreground">
-              {state.message}
-            </p>
-          )}
-          {/* Widżet (interaction-only) jest zwykle pusty — razem z przyciskiem, żeby nie dodawał odstępu */}
-          <div className="flex flex-col [&_[role=status]]:mb-4">
-            <TurnstileWidget resetKey={state} />
-            <WyslijLink />
-          </div>
-        </form>
-      )}
-    </AuthShell>
+        {state.status === "error" && state.message && <Alert tone="bad">{state.message}</Alert>}
+        {/* Widżet jest zwykle pusty — razem z przyciskiem, żeby nie dodawał odstępu */}
+        <div>
+          <TurnstileWidget resetKey={state} />
+          <Submit disabled={pending}>Wyślij link</Submit>
+        </div>
+      </form>
+      <DoLogowania />
+    </div>
   );
 }

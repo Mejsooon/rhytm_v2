@@ -1,113 +1,70 @@
 "use client";
 
-import { Info } from "lucide-react";
-import { useActionState, useEffect, useState } from "react";
-import { useFormStatus } from "react-dom";
+import { Lock } from "lucide-react";
+import { useActionState, useState, type FormEvent } from "react";
 
+import { useAuthScene } from "@/components/auth/auth-frame";
+import { Alert, Head, ResetProgress, StrengthBar, Submit } from "@/components/auth/parts";
 import { PasswordInput } from "@/components/auth/password-input";
-import { Button } from "@/components/controls/button";
+import { newPasswordScene } from "@/components/auth/scenes";
+import { checkPasswordRules, withoutEmailName } from "@/lib/auth/password-rules";
 
-import {
-  checkPasswordLeak,
-  updatePassword,
-  type AuthFormState,
-} from "./actions";
-import { PasswordRulesList, type LeakStatus } from "./password-rules-list";
+import { updatePassword, type AuthFormState } from "./actions";
 
 const POCZATKOWY: AuthFormState = { status: "idle" };
 
-function Zapisz() {
-  const { pending } = useFormStatus();
-  return (
-    <Button
-      type="submit"
-      variant="primary"
-      size="lg"
-      disabled={pending}
-      className="w-full leading-[1.21]"
-    >
-      Zapisz i zaloguj się
-    </Button>
-  );
-}
+// Krok 3 resetu hasła (CMForgotBoard): nowe hasło, powtórzenie i notka o sejfie
+export function NewPasswordForm({ email }: { email: string }) {
+  const [state, formAction, pending] = useActionState(updatePassword, POCZATKOWY);
+  const [haslo, setHaslo] = useState("");
+  const [powtorz, setPowtorz] = useState("");
+  const [proba, setProba] = useState(false);
+  const reguly = checkPasswordRules(haslo);
+  const bezNazwy = withoutEmailName(haslo, email);
+  const zgodne = powtorz !== "" && powtorz === haslo;
+  const hasloOk = reguly.minLength && reguly.lettersAndDigits && bezNazwy;
+  useAuthScene(newPasswordScene([reguly.minLength, reguly.lettersAndDigits, bezNazwy, zgodne]));
 
-// Krok 3 resetu hasła (CForgot.dc.html): nowe hasło z regułami i notką o sejfie.
-export function NewPasswordForm() {
-  const [state, formAction] = useActionState(updatePassword, POCZATKOWY);
-  const [password, setPassword] = useState("");
-  const [leak, setLeak] = useState<LeakStatus>("unknown");
-
-  // Reguła „nie ma go w bazie wycieków”: zapytanie do serwera po 400 ms ciszy w polu hasła
-  useEffect(() => {
-    if (!password) return;
-    let nieaktualne = false;
-    const t = setTimeout(async () => {
-      // Błąd sieci lub serwera: stan zostaje „nieznany” (serwer i tak sprawdzi hasło przy wysyłce)
-      try {
-        const wyciek = await checkPasswordLeak(password);
-        if (!nieaktualne) setLeak(wyciek ? "leaked" : "ok");
-      } catch {}
-    }, 400);
-    return () => {
-      nieaktualne = true;
-      clearTimeout(t);
-    };
-  }, [password]);
-
-  const blad =
-    state.message ?? state.fieldErrors?.password ?? state.fieldErrors?.confirm;
+  function sprawdz(e: FormEvent<HTMLFormElement>) {
+    setProba(true);
+    if (hasloOk && zgodne) return;
+    e.preventDefault();
+    e.currentTarget.querySelector<HTMLInputElement>(`input[name="${hasloOk ? "confirm" : "password"}"]`)?.focus();
+  }
 
   return (
-    <form
-      action={formAction}
-      className="flex flex-col gap-4"
-    >
-      <div>
-        <h1 className="m-0 text-xl font-semibold tracking-[-0.015em]">
-          Ustaw nowe hasło
-        </h1>
-        <p className="mt-1 mb-0 text-muted-foreground">
-          Po zmianie wylogujemy Cię z innych urządzeń.
-        </p>
-      </div>
-
-      <div className="flex flex-col">
+    <div className="flex flex-col gap-4">
+      <ResetProgress step={3} />
+      <Head name="reset hasła" meta="krok 3 z 3" title="Ustaw nowe hasło">
+        Po zmianie wylogujemy Cię z pozostałych urządzeń.
+      </Head>
+      <form action={formAction} noValidate onSubmit={sprawdz} className="flex flex-col gap-4">
         <PasswordInput
           name="password"
           label="Nowe hasło"
           autoComplete="new-password"
-          value={password}
-          onChange={(v) => {
-            setPassword(v);
-            setLeak("unknown");
-          }}
+          placeholder="min. 10 znaków"
+          value={haslo}
+          onChange={setHaslo}
+          error={proba && !hasloOk ? "Co najmniej 10 znaków, litera i cyfra, bez nazwy z e-maila." : state.fieldErrors?.password}
         />
-        <PasswordRulesList password={password} leak={leak} className="mt-2.5" />
-      </div>
-      <PasswordInput
-        name="confirm"
-        label="Powtórz hasło"
-        autoComplete="new-password"
-      />
-
-      {/* Notka w stylu .alert.info z makiety */}
-      <p className="m-0 flex items-start gap-2.5 rounded-lg border border-info-border bg-info/[.04] px-3.5 py-3 text-sm leading-normal">
-        <Info
-          aria-hidden="true"
-          className="mt-0.5 size-4 flex-none text-info"
-          strokeWidth={2}
+        <StrengthBar password={haslo} email={email} />
+        <PasswordInput
+          name="confirm"
+          label="Powtórz hasło"
+          autoComplete="new-password"
+          value={powtorz}
+          onChange={setPowtorz}
+          error={proba && !zgodne ? "Hasła się różnią." : state.fieldErrors?.confirm}
         />
-        <span>
-          Hasło do konta nie otwiera sejfu. Sejf ma osobne hasło główne.
-        </span>
-      </p>
-
-      {blad && (
-        <p role="alert" className="m-0 text-[13px] text-destructive-foreground">
-          {blad}
-        </p>
-      )}
-      <Zapisz />
-    </form>
+        <Alert icon={<Lock aria-hidden="true" />} title="Sejf z hasłami bez zmian">
+          Hasło do konta nie otwiera sejfu. Otworzysz go jak dotąd, swoim hasłem głównym.
+        </Alert>
+        {state.status === "error" && state.message && <Alert tone="bad">{state.message}</Alert>}
+        <Submit hint={false} disabled={pending}>
+          Zapisz i zaloguj się
+        </Submit>
+      </form>
+    </div>
   );
 }

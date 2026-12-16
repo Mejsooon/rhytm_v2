@@ -1,10 +1,12 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-16 (Ustawienia i Kosz scalone, PR 104; następne: Logowanie i Onboarding).
+Ostatnia aktualizacja: 2026-12-16 (Logowanie i Onboarding w PR 105, czeka na migrację i „scal do main”).
 
 ## Następny krok (start w nowym czacie)
 
-**Teraz: Ustawienia i Kosz są scalone (PR 104); czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-16-ustawienia-kosz-design.md`, „Do decyzji” 1–14 w `dziennik/2026-12-16.md`). Migracja `20261230100000_ustawienia_kosz` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia: nawyki i bloki w Koszu nie byłyby widoczne. Następna sekcja: Logowanie i Onboarding.
+**Teraz: Logowanie i Onboarding w PR 105** (gałąź `feat/logowanie-onboarding-data-design`, spec `specs/2026-12-16-logowanie-onboarding-design.md`, „Do decyzji” 1–12 w `dziennik/2026-12-16.md`). Razem z modułami na koncie: plan Free ma 3 z 5. Kolejność: Mejson puszcza migrację `20261231100000_moduly_konta` (`pnpm exec supabase db push --remote`), mówi „scal do main”, a potem wkleja `supabase/templates/confirmation.html` do szablonu „Confirm signup” w panelu Supabase. To ostatnia sekcja redesignu webu; następne: jedno sprzątanie `odlozone.md`, potem Electron.
+
+**Wcześniej: Ustawienia i Kosz są scalone (PR 104); czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-16-ustawienia-kosz-design.md`, „Do decyzji” 1–14 w `dziennik/2026-12-16.md`). Migracja `20261230100000_ustawienia_kosz` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia: nawyki i bloki w Koszu nie byłyby widoczne.
 
 **Wcześniej: Strony na wzór Notion (kanwa z 16.12) są scalone (PR 100); czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-16-strony-dokument-design.md`, plan `plans/2026-12-16-strony-dokument.md`, „Do decyzji” 1–12 w `dziennik/2026-12-16.md`). Strona jest dokumentem z blokami, a tabela blokiem „baza danych” z własnymi widokami. Migracja `20261229100000_strony_dokument` jest na produkcji. Po wdrożeniu nie cofać aplikacji: stara wersja nie odczyta dokumentów.
 
@@ -22,7 +24,7 @@ Ostatnia aktualizacja: 2026-12-16 (Ustawienia i Kosz scalone, PR 104; następne:
 
 **Kierunek od 2026-12-10 (Mejson):** pełny redesign webu A–Z (tylko laptop) → aplikacja desktopowa w Electronie → telefon dopiero na końcu, osobnym projektem. Kod i makiety telefonu usunięte i scalone (PR 57, `a50280e`); „Do decyzji” w `dziennik/2026-12-10.md`. Wszystko poniżej o telefonie (etap 6 część 2b, pakiety telefonu) jest nieaktualne.
 
-0. **Makiety:** wiążąca kanwa „Rhytm Data Design” (`9fcc947b-…`), komplet 171 ekranów w `docs/design/mockups` (stan kanwy z 14.12 wieczorem, bez logowania). Wieczorem 13.12 na kanwie zmieniło się 9 makiet logowania i rejestracji, a 7 plików `…Runner` z niej zniknęło; do pobrania przy sekcji logowania.
+0. **Makiety:** wiążąca kanwa „Rhytm Data Design” (`9fcc947b-…`), komplet 171 ekranów w `docs/design/mockups` (stan kanwy z 16.12 wieczorem, razem z logowaniem i onboardingiem).
 00. **Dziś wg „Rhytm Data Design” (części A i B) scalone 11.12**, razem z poprawkami paska, logo i animacjami. Migracja `20261217100000_status_czesciowo` jest na produkcji.
 000. **Kalendarz wg „Rhytm Data Design” scalony 11.12:** K1 (PR 70), K2 — potwierdzanie bloków (PR 71), animacja dymków i bloków (PR 72, `5afd19d`). Migracja `20261218100000_potwierdzanie_blokow` jest na produkcji.
 0000. **Sport i trening siłowy wg „Rhytm Data Design” scalony 12.12** (PR 75; spec `specs/2026-12-12-sport-design.md`, plan `plans/2026-12-12-sport.md`). Migracja `20261219100000_sport_niezrobione` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji”.
@@ -70,7 +72,7 @@ Aplikacja Mejsona do organizacji życia. Moduły:
 - **Podróże:** wyjazdy z mapą, planem dni, rezerwacjami, budżetem i pakowaniem.
 - **Strony:** własne tabele użytkownika z szablonu, puste, z CSV albo z linków (od sekcji Strony; wcześniej katalog modułów).
 - **Hasła:** sejf zero-knowledge.
-- **Onboarding i ustawienia.**
+- **Onboarding i ustawienia.** Nowe konto wybiera moduły (Pieniądze, Nauka, Projekty, Podróże, Odżywianie; Free najwyżej 3), resztę dodaje „+” w pasku.
 
 Wygląd COSS według makiet na kanwie „Rhytm Design”.
 

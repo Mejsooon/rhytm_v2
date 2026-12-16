@@ -13,7 +13,7 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
 import { FirstSteps } from "./first-steps";
 
-const done = { profil: true, blok: false, nawyk: false, trening: false, push: false, strona: false };
+const done = { blok: true, nawyk: false, sen: false, trening: false, push: false };
 
 describe("FirstSteps", () => {
   beforeEach(() => {
@@ -42,7 +42,7 @@ describe("FirstSteps", () => {
   it("niezrobiony krok bez adresu otwiera okno na Dziś", async () => {
     const onOpen = vi.fn();
     render(<FirstSteps done={done} onOpen={onOpen} />);
-    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
-    expect(onOpen).toHaveBeenCalledWith("blok");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz sen" }));
+    expect(onOpen).toHaveBeenCalledWith("sen");
   });
 });

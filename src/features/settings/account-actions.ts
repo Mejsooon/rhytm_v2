@@ -283,10 +283,7 @@ export async function requestAccountDeletion(
 }
 
 // „Przywróć konto” (/konto-usuniete): zdejmuje oznaczenie i wraca do aplikacji
-export async function restoreAccount(): Promise<{
-  ok: false;
-  message: string;
-}> {
+export async function restoreAccount(): Promise<{ ok: true } | { ok: false; message: string }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -305,6 +302,7 @@ export async function restoreAccount(): Promise<{
       message: "Nie udało się przywrócić konta. Spróbuj ponownie.",
     };
 
-  revalidatePath("/", "layout");
-  redirect("/dzis");
+  // Bez rewalidacji: odświeżyłaby ten ekran, a on bez prośby o usunięcie od razu przenosi na Dziś,
+  // zanim widać „Konto przywrócone”. Do aplikacji prowadzi pełne przeładowanie, więc nic starego nie zostaje.
+  return { ok: true };
 }

@@ -7,6 +7,8 @@ insert into auth.users (id, email, raw_user_meta_data)
 values ('00000000-0000-0000-0000-0000000009a1', 'a91@test.pl', '{"display_name":"A"}'),
        ('00000000-0000-0000-0000-0000000009b1', 'b91@test.pl', '{"display_name":"B"}'),
        ('00000000-0000-0000-0000-0000000009c1', 'c91@test.pl', '{"display_name":"C"}');
+-- Wszystkie moduły na koncie: powiadomienia usuniętego modułu sprawdza moduly_konta.test.sql
+update public.profiles set modules = array['pieniadze', 'nauka', 'projekty', 'podroze', 'odzywianie'];
 update public.profiles as p set timezone = 'Europe/Warsaw', currency = 'PLN', week_start = 'mon'
 where p.user_id in ('00000000-0000-0000-0000-0000000009a1', '00000000-0000-0000-0000-0000000009b1', '00000000-0000-0000-0000-0000000009c1');
 update public.profiles as p set plan = 'pro' where p.user_id = '00000000-0000-0000-0000-0000000009c1';

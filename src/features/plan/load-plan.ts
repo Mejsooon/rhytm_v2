@@ -23,7 +23,7 @@ export async function loadUsage(
   supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<Record<LimitKind, number>> {
-  const profil = await supabase.from("profiles").select("timezone").eq("user_id", userId).maybeSingle();
+  const profil = await supabase.from("profiles").select("timezone, modules").eq("user_id", userId).maybeSingle();
   const dzis = todayIso(safeTimezone(profil.data?.timezone));
   // Wiersze strony modułu (Subskrypcje, Hasła)
   const wierszeModulu = (template: "subscriptions" | "passwords") =>
@@ -61,6 +61,7 @@ export async function loadUsage(
   ]);
   for (const w of [bazy, nawyki, wersje, szablony, subskrypcje, hasla, ksiazki, kursy, projekty]) if (w.error) throw new Error(w.error.message);
   return {
+    modules: profil.data?.modules.length ?? 0,
     subscriptions: subskrypcje.count ?? 0,
     learn: (ksiazki.count ?? 0) + (kursy.count ?? 0),
     projects: projekty.count ?? 0,

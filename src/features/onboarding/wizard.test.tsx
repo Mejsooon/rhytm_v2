@@ -1,207 +1,118 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
-// Kreator zmienia kroki bez serwera: window.history.pushState, a Next synchronizuje usePathname
-let sciezka = "/onboarding/1";
-vi.mock("next/navigation", () => ({ usePathname: () => sciezka }));
-const saveOnboardingStep = vi.fn();
-vi.mock("./actions", () => ({ saveOnboardingStep: (...a: unknown[]) => saveOnboardingStep(...a) }));
+const save = vi.hoisted(() => vi.fn());
+vi.mock("./actions", () => ({ saveOnboardingStep: save }));
 vi.mock("@/features/auth/actions", () => ({ signOut: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname: () => null }));
 
 import type { OnboardingDraft, Step } from "./model";
 import { OnboardingWizard } from "./wizard";
 
-const draft: OnboardingDraft = {
-  name: "Mejson",
-  avatarPath: null,
-  timezone: "Europe/Warsaw",
-  weekStart: "mon",
-  clock: "24",
-  uses: ["studia"],
-  weeklyWorkouts: 3,
-  weeklyKm: 25,
-  otherSports: [],
-  blocks: [],
-  source: null,
-  notify: { perm: false, before: true, renew: true, habits: false },
-};
+const user = userEvent.setup({ pointerEventsCheck: 0 });
+const PUSTY: OnboardingDraft = { name: "", goals: [], sports: [], blocks: [], habit: "", when: null, frequency: "daily" };
+const pokaz = (step: Step = 1, draft: Partial<OnboardingDraft> = {}, free = true) =>
+  render(<OnboardingWizard step={step} reached={step} today="2026-12-16" nowMin={480} free={free} initialDraft={{ ...PUSTY, ...draft }} />);
+const dalej = () => screen.getByRole("button", { name: /^Dalej/ });
+// Podgląd ma te same nazwy, więc szukamy w kreatorze
+const kreator = () => within(screen.getByRole("main"));
 
-function pokaz(step: Step, d: OnboardingDraft = draft, reached: Step = step) {
-  sciezka = `/onboarding/${step}`;
-  render(
-    <OnboardingWizard
-      step={step}
-      reached={reached}
-      initialDraft={d}
-      avatarUrl={null}
-      userId="u1"
-      now={new Date("2026-11-17T09:00:00Z")}
-    />,
-  );
-  return within(screen.getByTestId("wizard-footer"));
-}
-
-let push: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
-  push = vi.spyOn(window.history, "pushState");
-  push.mockReset();
-  saveOnboardingStep.mockReset();
-  saveOnboardingStep.mockResolvedValue({ ok: true });
+  vi.clearAllMocks();
+  save.mockResolvedValue({ ok: true });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 16, 8, 0));
 });
 
-describe("OnboardingWizard", () => {
-  it("puste imię blokuje „Dalej”; pasek 5 kroków, dalsze niż zapisane nieaktywne", () => {
-    const stopka = pokaz(1, { ...draft, name: "" }, 2);
-    expect(stopka.getByRole("button", { name: "Dalej" })).toBeDisabled();
-    expect(screen.getByText("Krok 1 z 5 · Profil")).toBeInTheDocument();
-    const kroki = within(screen.getByRole("navigation", { name: "Kroki konfiguracji" })).getAllByRole("button");
-    expect(kroki.map((k) => k.getAttribute("aria-label"))).toEqual([
-      "Krok 1: Profil",
-      "Krok 2: Moduły",
-      "Krok 3: Kalendarz",
-      "Krok 4: Pierwszy dzień",
-      "Krok 5: Przypomnienia",
-    ]);
-    expect(kroki[0]).toHaveAttribute("aria-current", "step");
-    expect(kroki.map((k) => k.hasAttribute("disabled"))).toEqual([false, false, true, true, true]);
-  });
+test("krok 1: „Dalej” bez imienia i celu mówi, czego brakuje; potem zapisuje w tle", async () => {
+  pokaz();
+  await user.click(dalej());
+  expect(screen.getByRole("alert")).toHaveTextContent("Wpisz imię");
+  expect(save).not.toHaveBeenCalled();
+  await user.type(screen.getByLabelText("Mów mi"), "Mejson");
+  await user.click(screen.getByRole("checkbox", { name: "Regularnie trenować" }));
+  await user.click(screen.getByRole("button", { name: "Joga" }));
+  await user.click(dalej());
+  expect(screen.getByRole("heading", { name: "Ułóż swój dzień" })).toBeInTheDocument();
+  await waitFor(() => expect(save).toHaveBeenCalledWith(1, expect.objectContaining({ display_name: "Mejson", goals: ["train"], sports: ["Joga"] })));
+});
 
-  it("krok 2: nagłówek „Krok 2 z 5 · Moduły”, cel biegania; „Dalej” zapisuje i idzie do kroku 3", async () => {
-    const user = userEvent.setup();
-    const stopka = pokaz(2);
-    expect(screen.getByText("Krok 2 z 5 · Moduły")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Cel tygodniowy: Bieganie")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Bieganie" }));
-    await user.clear(screen.getByLabelText("Cel tygodniowy: Bieganie"));
-    expect(stopka.getByRole("button", { name: "Dalej" })).toBeDisabled();
-    await user.type(screen.getByLabelText("Cel tygodniowy: Bieganie"), "30");
-    await user.click(stopka.getByRole("button", { name: "Dalej" }));
-    expect(saveOnboardingStep).toHaveBeenCalledWith(2, expect.objectContaining({ weekly_km_goal: 30 }));
-    expect(push).toHaveBeenCalledWith(null, "", "/onboarding/3");
-  });
+test("Free: czwarty moduł nie zaznacza się, a trening i sen nadal można; w Pro bez limitu", async () => {
+  const { unmount } = pokaz(1, { goals: ["learn", "proj", "money"] });
+  const jedzenie = () => screen.getByRole("checkbox", { name: "Jeść lepiej" });
+  await user.click(jedzenie());
+  expect(jedzenie()).toHaveAttribute("aria-checked", "false");
+  expect(screen.getByRole("status")).toHaveTextContent("Plan Free ma 3 moduły");
+  await user.click(screen.getByRole("checkbox", { name: "Lepiej spać" }));
+  expect(screen.getByRole("checkbox", { name: "Lepiej spać" })).toHaveAttribute("aria-checked", "true");
+  unmount();
+  pokaz(1, { goals: ["learn", "proj", "money"] }, false);
+  await user.click(jedzenie());
+  expect(jedzenie()).toHaveAttribute("aria-checked", "true");
+});
 
-  it("krok 4: podpowiedź i własny blok trafiają na listę i do zapisu", async () => {
-    const user = userEvent.setup();
-    const stopka = pokaz(4);
-    await user.click(screen.getByRole("button", { name: "Zajęcia · 08:00" }));
-    await user.type(screen.getByLabelText("Własny blok"), "Angielski{Enter}");
-    await user.click(stopka.getByRole("button", { name: "Dalej" }));
-    expect(saveOnboardingStep).toHaveBeenCalledWith(4, {
+test("krok 2: klik wstawia blok, klawiatura przesuwa i usuwa, „Dalej” wymaga dwóch", async () => {
+  pokaz(2, { goals: ["train"] });
+  await user.click(kreator().getByRole("button", { name: /Spacer/ }));
+  await user.click(dalej());
+  expect(screen.getByRole("heading", { name: "Ułóż swój dzień" })).toBeInTheDocument();
+  await user.type(screen.getByLabelText("Własny blok: godzina i nazwa"), "12:00 obiad{Enter}");
+  const obiad = kreator().getByRole("group", { name: /^Obiad, 12:00–13:00/ });
+  fireEvent.keyDown(obiad, { key: "ArrowDown" });
+  expect(kreator().getByRole("group", { name: /^Obiad, 12:15–13:15/ })).toBeInTheDocument();
+  await user.click(dalej());
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(2, {
+      date: "2026-12-16",
       blocks: [
-        { title: "Zajęcia", category: "Studia", start_min: 480, end_min: 570 },
-        { title: "Angielski", category: "Studia", start_min: 1230, end_min: 1290 },
+        { title: "Obiad", category: "Dom", start: 735, end: 795 },
+        { title: "Spacer", category: "Zdrowie", start: 1020, end: 1050 },
       ],
-    });
-  });
+    }),
+  );
+});
 
-  it("krok 4: „Pomiń” nie zapisuje bloków", async () => {
-    const stopka = pokaz(4);
-    await userEvent.click(stopka.getByRole("button", { name: "Pomiń" }));
-    expect(saveOnboardingStep).toHaveBeenCalledWith(4, { blocks: [] });
-    expect(push).toHaveBeenCalledWith(null, "", "/onboarding/5");
-  });
+test("wieczorem krok 2 układa jutro", async () => {
+  vi.setSystemTime(new Date(2026, 11, 16, 21, 40));
+  pokaz(2, { goals: ["train"] });
+  expect(await screen.findByRole("heading", { name: "Ułóż swoje jutro" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Pomiń na razie" }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith(2, { date: "2026-12-17", blocks: [] }));
+});
 
-  it("krok 3 (Kalendarz): „Pomiń” zapisuje tylko postęp", async () => {
-    const stopka = pokaz(3);
-    expect(screen.getByRole("heading", { level: 1, name: "Masz już kalendarz?" })).toBeInTheDocument();
-    await userEvent.click(stopka.getByRole("button", { name: "Pomiń" }));
-    expect(saveOnboardingStep).toHaveBeenCalledWith(3, {});
-    expect(push).toHaveBeenCalledWith(null, "", "/onboarding/4");
-  });
+test("krok 3: zdanie z wyborów i zapis godziny końca bloku", async () => {
+  pokaz(3, { goals: ["learn"], blocks: [{ id: "a", title: "Siłownia", category: "Sport", start: 1080, end: 1140 }] });
+  await user.click(screen.getByRole("radio", { name: "Czytanie 20 min" }));
+  await user.click(screen.getByRole("button", { name: /^Zacznij dzień/ }));
+  expect(screen.getByRole("status")).toHaveTextContent("Wybierz, kiedy");
+  await user.click(screen.getByRole("radio", { name: "po: Siłownia" }));
+  expect(screen.getByText("Codziennie zaraz po bloku „Siłownia”: Czytanie 20 min.")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /^Zacznij dzień/ }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith(3, { habit: { name: "Czytanie 20 min", time: 1140, frequency: "daily" } }));
+});
 
-  it("krok 3: „Dalej bez kalendarza” idzie do kroku 4", async () => {
-    const stopka = pokaz(3);
-    expect(stopka.queryByRole("button", { name: "Dalej" })).toBeNull();
-    await userEvent.click(stopka.getByRole("button", { name: "Dalej bez kalendarza" }));
-    expect(saveOnboardingStep).toHaveBeenCalledWith(3, {});
-    expect(push).toHaveBeenCalledWith(null, "", "/onboarding/4");
-  });
+test("nieudany zapis w tle wraca do kroku, którego nie zapisano", async () => {
+  save.mockResolvedValue({ ok: false, message: "Nie zapisano" });
+  pokaz(1, { name: "A", goals: ["sleep"] });
+  await act(async () => fireEvent.click(dalej()));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Nie zapisano");
+  expect(screen.getByRole("heading", { name: "Co chcesz ogarnąć?" })).toBeInTheDocument();
+});
 
-  it("krok 5: źródło, „Zacznij korzystać” zapisuje bez nawigacji (przekierowuje akcja)", async () => {
-    const user = userEvent.setup();
-    const stopka = pokaz(5);
-    expect(stopka.queryByRole("button", { name: "Pomiń" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Uczelnia" }));
-    await user.click(stopka.getByRole("button", { name: "Zacznij korzystać" }));
-    expect(saveOnboardingStep).toHaveBeenCalledWith(5, {
-      referral_source: "uni",
-      push_enabled: false,
-      before: true,
-      renew: true,
-      habits: false,
-    });
-    expect(push).not.toHaveBeenCalled();
-  });
+test("dzień ułożony przed 20:00 zostaje dzisiejszy po odświeżeniu wieczorem", async () => {
+  vi.setSystemTime(new Date(2026, 11, 16, 21, 0));
+  const blocks = [1, 2].map((i) => ({ id: String(i), title: `B${i}`, category: "Dom" as const, start: 1200 + i * 60, end: 1230 + i * 60 }));
+  render(<OnboardingWizard step={2} reached={2} today="2026-12-16" nowMin={1260} savedDay="2026-12-16" free initialDraft={{ ...PUSTY, goals: ["sleep"], blocks }} />);
+  expect(screen.getByRole("heading", { name: "Ułóż swój dzień" })).toBeInTheDocument();
+  await user.click(dalej());
+  await waitFor(() => expect(save).toHaveBeenCalledWith(2, expect.objectContaining({ date: "2026-12-16" })));
+});
 
-  it("„Dalej” pokazuje następny krok od razu, zanim zapis wróci z serwera", async () => {
-    let zakoncz: (w: { ok: true }) => void = () => {};
-    saveOnboardingStep.mockReturnValue(new Promise((r) => (zakoncz = r)));
-    const stopka = pokaz(3);
-    await userEvent.click(stopka.getByRole("button", { name: "Dalej bez kalendarza" }));
-    expect(screen.getByText("Krok 4 z 5 · Pierwszy dzień")).toBeInTheDocument();
-    expect(push).toHaveBeenCalledWith(null, "", "/onboarding/4");
-    zakoncz({ ok: true });
-  });
-
-  it("„Wstecz” wraca od razu, bez zapisu", async () => {
-    const stopka = pokaz(3);
-    await userEvent.click(stopka.getByRole("button", { name: "Wstecz" }));
-    expect(screen.getByText("Krok 2 z 5 · Moduły")).toBeInTheDocument();
-    expect(push).toHaveBeenCalledWith(null, "", "/onboarding/2");
-    expect(saveOnboardingStep).not.toHaveBeenCalled();
-  });
-
-  it("błąd zapisu w tle wraca do kroku, którego nie zapisano, i pokazuje komunikat", async () => {
-    saveOnboardingStep.mockResolvedValue({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." });
-    const stopka = pokaz(1);
-    await userEvent.click(stopka.getByRole("button", { name: "Dalej" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się zapisać");
-    expect(screen.getByText("Krok 1 z 5 · Profil")).toBeInTheDocument();
-  });
-
-  it("krok 5 czeka na zapisy z poprzednich kroków, zanim zakończy onboarding", async () => {
-    let zakoncz: (w: { ok: true }) => void = () => {};
-    saveOnboardingStep.mockImplementation((krok: number) =>
-      krok === 4 ? new Promise((r) => (zakoncz = r)) : Promise.resolve({ ok: true }),
-    );
-    const stopka = pokaz(4, { ...draft, source: "uni" });
-    await userEvent.click(stopka.getByRole("button", { name: "Pomiń" }));
-    await userEvent.click(within(screen.getByTestId("wizard-footer")).getByRole("button", { name: "Zacznij korzystać" }));
-    expect(saveOnboardingStep).not.toHaveBeenCalledWith(5, expect.anything());
-    zakoncz({ ok: true });
-    await vi.waitFor(() => expect(saveOnboardingStep).toHaveBeenCalledWith(5, expect.anything()));
-  });
-
-  it("odświeżenie strony po zapisie w tle (nowe propsy z serwera) nie kasuje wyborów ani kroku", async () => {
-    const user = userEvent.setup();
-    sciezka = "/onboarding/2";
-    const props = { reached: 2 as Step, avatarUrl: null, userId: "u1", now: new Date("2026-11-17T09:00:00Z") };
-    const { rerender } = render(<OnboardingWizard step={2} initialDraft={draft} {...props} />);
-    await user.click(screen.getByRole("button", { name: "Bieganie" }));
-    // Next po akcji serwera odświeża trasę: ten sam krok, świeży szkic z bazy (bez lokalnych wyborów)
-    rerender(<OnboardingWizard step={2} initialDraft={{ ...draft }} {...props} />);
-    expect(screen.getByText("Krok 2 z 5 · Moduły")).toBeInTheDocument();
-    expect(screen.getByLabelText("Cel tygodniowy: Bieganie")).toBeInTheDocument();
-  });
-
-  it("odświeżenie z krokiem poprzednim po przejściu dalej nie cofa kreatora", async () => {
-    sciezka = "/onboarding/2";
-    const props = { reached: 2 as Step, avatarUrl: null, userId: "u1", now: new Date("2026-11-17T09:00:00Z") };
-    const { rerender } = render(<OnboardingWizard step={2} initialDraft={draft} {...props} />);
-    await userEvent.click(within(screen.getByTestId("wizard-footer")).getByRole("button", { name: "Dalej" }));
-    expect(screen.getByText("Krok 3 z 5 · Kalendarz")).toBeInTheDocument();
-    // Odświeżenie wywołane zapisem kroku 1 dociera jeszcze z krokiem 2 (adres już /onboarding/3)
-    sciezka = "/onboarding/3";
-    rerender(<OnboardingWizard step={2} initialDraft={{ ...draft }} {...props} />);
-    expect(screen.getByText("Krok 3 z 5 · Kalendarz")).toBeInTheDocument();
-  });
-
-  it("szybkie podwójne kliknięcie „Dalej” nie przeskakuje kroku", async () => {
-    const user = userEvent.setup();
-    const stopka = pokaz(3);
-    await user.dblClick(stopka.getByRole("button", { name: "Dalej bez kalendarza" }));
-    expect(screen.getByText("Krok 4 z 5 · Pierwszy dzień")).toBeInTheDocument();
-    expect(saveOnboardingStep).toHaveBeenCalledTimes(1);
-  });
+test("przekierowanie z akcji to nie błąd zapisu", async () => {
+  save.mockRejectedValue(Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/dzis;307;" }));
+  pokaz(3, { habit: "Woda 2 l", when: "rano" });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Zacznij dzień/ })));
+  expect(save).toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
