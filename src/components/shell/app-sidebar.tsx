@@ -16,6 +16,8 @@ import type { PageSummary } from "@/features/pages/load-pages";
 import { PageIcon } from "@/features/pages/page-icon";
 import { PageMenu } from "@/features/pages/page-menu";
 import { HelpMenu } from "@/features/help/help-menu";
+import { AddModuleMenu, ModuleMenu } from "@/features/modules/module-menu";
+import { MODULE_KEYS, type AccountModule } from "@/features/modules/model";
 import { openSearch } from "@/features/search/open-search";
 import { usePagesStore } from "@/features/pages/use-pages-store";
 import {
@@ -87,6 +89,7 @@ export function AppSidebar({
   habits = BEZ_NAWYKOW,
   today = new Date().toISOString().slice(0, 10) as IsoDate,
   closedSections = BEZ_ZWINIETYCH,
+  modules = MODULE_KEYS,
 }: {
   user: SidebarUser;
   pages?: PageSummary[];
@@ -98,6 +101,8 @@ export function AppSidebar({
   today?: IsoDate;
   // Zwinięte sekcje z ciasteczka („moduly”, „strony”)
   closedSections?: string[];
+  // Moduły na koncie (Pieniądze…Odżywianie); reszta pozycji jest zawsze
+  modules?: AccountModule[];
 }) {
   const sciezka = usePathname();
   const router = useRouter();
@@ -274,7 +279,8 @@ export function AppSidebar({
   const licznik = (key: string) => (counts as Record<string, number | string | undefined>)[key];
   // Przed Pieniędzmi góra paska, od nich grupa „Moduły”
   const gorne = NAV_MODULES.slice(0, NAV_MODULES.findIndex((m) => m.key === "pieniadze"));
-  const dolne = NAV_MODULES.slice(gorne.length);
+  const naKoncie = (key: string) => !(MODULE_KEYS as string[]).includes(key) || (modules as string[]).includes(key);
+  const dolne = NAV_MODULES.slice(gorne.length).filter((m) => naKoncie(m.key));
 
   if (collapsed) {
     // Szyna (NWSidebarCollapsed): shadcn Sidebar w trybie ikon, nazwy w dymkach SidebarMenuButton (tooltip)
@@ -306,7 +312,7 @@ export function AppSidebar({
           <SidebarContent className="flex-none items-center gap-0.5 overflow-visible group-data-[collapsible=icon]:overflow-visible">
             {/* Moduły, a pod kreską strony i „Nowa strona” */}
             <SidebarMenu className="items-center gap-0.5">
-              {NAV_MODULES.map((m) => (
+              {[...gorne, ...dolne].map((m) => (
                 <SidebarMenuItem key={m.key}>
                   <SidebarMenuButton asChild tooltip={m.label} className={klasaSzyny(aktywna(m.href))}>
                     <Link href={m.href} aria-label={m.label} aria-current={aktywna(m.href) ? "page" : undefined}>
@@ -661,30 +667,52 @@ export function AppSidebar({
             )}
 
             <SidebarGroup className="gap-0.5 p-0">
-              <SidebarGroupLabel className={cn(GRUPA, GRUPA_SHADCN, "px-2 pt-4 pb-1")}>
+              <SidebarGroupLabel className={cn(GRUPA, GRUPA_SHADCN, "justify-between pt-4 pr-1 pb-1 pl-2")}>
                 <SectionToggle id="pasek-moduly" open={!zwiniete.includes("moduly")} onToggle={() => przelaczSekcje("moduly")}>
                   Moduły
                 </SectionToggle>
+                <AddModuleMenu modules={modules} plan={plan} />
               </SidebarGroupLabel>
               <SectionList id="pasek-moduly" open={!zwiniete.includes("moduly")}>
                 <SidebarMenu className="gap-0.5">
-                  {dolne.map((m) => (
-                    <React.Fragment key={m.key}>
-                      {pozycja(
-                        m.href,
-                        <>
-                          <m.icon size={16} aria-hidden="true" />
-                          <span>{m.label}</span>
-                          {licznik(m.key) !== undefined && (
-                            <>
-                              {" "}
-                              <span className={LICZNIK}>{licznik(m.key)}</span>
-                            </>
-                          )}
-                        </>,
-                      )}
-                    </React.Fragment>
-                  ))}
+                  {dolne.map((m) => {
+                    const usuwalny = MODULE_KEYS.find((k) => k === m.key);
+                    return (
+                      <SidebarMenuItem key={m.key} className="group/modul relative">
+                        <SidebarMenuButton asChild className={klasaPozycji(aktywna(m.href))}>
+                          <Link href={m.href} aria-current={aktywna(m.href) ? "page" : undefined}>
+                            <m.icon size={16} aria-hidden="true" />
+                            <span>{m.label}</span>
+                            {licznik(m.key) !== undefined && (
+                              <>
+                                {" "}
+                                <span
+                                  className={cn(
+                                    LICZNIK,
+                                    // Licznik ustępuje miejsca „⋯”
+                                    usuwalny && "group-hover/modul:invisible group-has-[button:focus-visible]/modul:invisible group-has-[button[aria-expanded=true]]/modul:invisible",
+                                  )}
+                                >
+                                  {licznik(m.key)}
+                                </span>
+                              </>
+                            )}
+                          </Link>
+                        </SidebarMenuButton>
+                        {usuwalny && (
+                          <div className="absolute top-1 right-1">
+                            <ModuleMenu
+                              moduleKey={usuwalny}
+                              label={m.label}
+                              modules={modules}
+                              plan={plan}
+                              className="flex size-6 cursor-pointer items-center justify-center rounded-[8px] border-0 bg-transparent text-foreground opacity-0 outline-none group-hover/modul:opacity-100 hover:bg-accent focus-visible:opacity-100 focus-visible:shadow-focus aria-expanded:bg-accent aria-expanded:opacity-100"
+                            />
+                          </div>
+                        )}
+                      </SidebarMenuItem>
+                    );
+                  })}
                 </SidebarMenu>
               </SectionList>
             </SidebarGroup>

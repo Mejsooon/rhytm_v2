@@ -133,9 +133,9 @@ describe("okna konta", () => {
   });
 
   it("plan: „Przejdź na Pro” pokazuje cenę okresu i mówi, że płatności jeszcze nie ma; Pro nie ma przycisku zakupu", async () => {
-    const usage = { subscriptions: 2, learn: 1, projects: 8, passwords: 0, recipes: 0, trips: 0, pages: 1, habits: 4, templates: 0 };
+    const usage = { modules: 2, subscriptions: 2, learn: 1, projects: 8, passwords: 0, recipes: 0, trips: 0, pages: 1, habits: 4, templates: 0 };
     const { rerender } = render(<PlanView plan="free" usage={usage} />);
-    expect(screen.getByText("Free · 1 z 9 na limicie")).toBeInTheDocument();
+    expect(screen.getByText("Free · 1 z 10 na limicie")).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: /Rocznie/ }));
     await user.click(screen.getByRole("button", { name: "Przejdź na Pro · 190 zł / rok" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Płatności będą dostępne wkrótce");

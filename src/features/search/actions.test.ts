@@ -3,6 +3,7 @@ import { fakeTable } from "@/test-utils/fake-supabase";
 
 const { getUser, from, loadLearnCount, loadProjectCount, loadRecipeCount, loadTripCount } = vi.hoisted(() => ({ loadTripCount: vi.fn(), loadRecipeCount: vi.fn(), getUser: vi.fn(), from: vi.fn(), loadLearnCount: vi.fn(), loadProjectCount: vi.fn() }));
 
+vi.mock("@/features/modules/load-modules", () => ({ loadModules: async () => ["pieniadze", "nauka", "projekty", "podroze", "odzywianie"] }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser }, from }),
 }));

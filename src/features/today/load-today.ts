@@ -25,6 +25,7 @@ import {
 import type { Checks, Habit } from "@/features/habits/model";
 import type { SleepLog } from "@/features/habits/sleep";
 import { SYMBOLE } from "@/features/money/model";
+import { MODULE_KEYS } from "@/features/modules/model";
 import { loadSubscriptions, subsTotals, type Subscription } from "@/features/money/subscriptions";
 import { NOT_MOVED } from "@/features/pages/catalog";
 import type { ActivityKindRow } from "@/features/sport/activities";
@@ -127,12 +128,12 @@ export async function loadToday(
   const profilRes = supabase
     .from("profiles")
     .select(
-      "timezone, week_start, clock, currency, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports, block_status_since, sleep_bedtime, today_show_renewals",
+      "timezone, week_start, clock, currency, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports, block_status_since, sleep_bedtime, today_show_renewals, modules, goals",
     )
     .eq("user_id", userId)
     .maybeSingle();
   // Wyjazd razem z profilem: od niego zależy strefa ekranu. Jego błąd chowa tylko kartę
-  const [{ data: p, error: blad }, trip] = await Promise.all([
+  const [{ data: p, error: blad }, wyjazd] = await Promise.all([
     profilRes,
     loadTodayTrip(supabase, userId, now).catch((e) => {
       console.error("Dziś: nie udało się wczytać wyjazdu", e);
@@ -140,6 +141,9 @@ export async function loadToday(
     }),
   ]);
   if (blad) throw new Error(blad.message);
+  // Moduł usunięty z konta nie pokazuje się na Dziś
+  const moduly = p?.modules ?? MODULE_KEYS;
+  const trip = moduly.includes("podroze") ? wyjazd : null;
 
   const timezone = trip?.trip.away ? trip.trip.timezone : safeTimezone(p?.timezone);
   const startTygodnia: "mon" | "sun" = p?.week_start === "sun" ? "sun" : "mon";
@@ -247,12 +251,14 @@ export async function loadToday(
     // Osobno od profilu: bez migracji K2 (wdrożenie przed nią) daje domyślne zamiast błędu ekranu
     loadCalendarSettings(supabase, userId),
     // Błąd odczytu chowa tylko kartkę, nie cały ekran
-    p?.today_show_renewals === false ? null : loadSubscriptions(supabase, userId, today, timezone).catch(() => null),
+    p?.today_show_renewals === false || !moduly.includes("pieniadze") ? null : loadSubscriptions(supabase, userId, today, timezone).catch(() => null),
     // Błąd Odżywiania chowa tylko posiłki
-    loadMealsToConfirm(supabase, userId, today).catch((e) => {
-      console.error("Dziś: nie udało się wczytać posiłków", e);
-      return [];
-    }),
+    moduly.includes("odzywianie")
+      ? loadMealsToConfirm(supabase, userId, today).catch((e) => {
+          console.error("Dziś: nie udało się wczytać posiłków", e);
+          return [];
+        })
+      : [],
   ]);
 
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty ekran

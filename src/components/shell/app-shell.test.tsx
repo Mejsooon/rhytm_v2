@@ -9,6 +9,7 @@ const { getUser, maybeSingle, select, AppSidebar, loadSidebar } = vi.hoisted(() 
   loadSidebar: vi.fn(),
 }));
 
+vi.mock("@/features/modules/load-modules", () => ({ loadModules: async () => ["pieniadze", "nauka", "projekty", "podroze", "odzywianie"] }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser },
@@ -25,7 +26,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
 vi.mock("next/navigation", () => ({
-  redirect: (url: string) => {
+  usePathname: () => "/dzis", redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
   },
 }));

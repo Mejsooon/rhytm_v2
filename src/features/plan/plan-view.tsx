@@ -57,7 +57,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
         testId="karta-plan"
         nr="02"
         title="Obecny plan"
-        description={pro ? "Wszystkie moduły bez limitów." : "Bez karty i bez limitu czasu. Limity dotyczą tylko liczby elementów w modułach."}
+        description={pro ? "Wszystkie moduły bez limitów." : "Bez karty i bez limitu czasu. Limity dotyczą liczby modułów i elementów w nich."}
         meta={
           <Pill tone={pro ? "ok" : "gray"} dot={pro}>
             {pro ? "aktywny" : "Free"}

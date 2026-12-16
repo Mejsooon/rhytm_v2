@@ -1,6 +1,8 @@
 // Limity planu Free. Pilnuje ich baza (wyzwalacze rzucają „limit_free:<rodzaj>”); te same liczby ma check_plan_limit.
 // `unit`: co liczymy, do ekranu planu; `many`: dopełniacz do tytułu okna.
 export const LIMIT_INFO = {
+  // Pieniądze, Nauka, Projekty, Podróże, Odżywianie; pilnuje wyzwalacz profile_modules_limit
+  modules: { limit: 3, module: "Moduły", unit: "moduły do wyboru na koncie", many: "modułów" },
   subscriptions: { limit: 15, module: "Pieniądze", unit: "subskrypcje", many: "subskrypcji" },
   learn: { limit: 10, module: "Nauka", unit: "nieukończone książki i kursy", many: "książek i kursów" },
   projects: { limit: 8, module: "Projekty", unit: "aktywne projekty", many: "aktywnych projektów" },

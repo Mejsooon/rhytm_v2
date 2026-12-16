@@ -1805,6 +1805,7 @@ export type Database = {
           tracked_sports: Json;
           display_name: string | null;
           goals: string[] | null;
+          modules: string[];
           height_cm: number | null;
           learn_goal_hours: number;
           onboarded_at: string | null;
@@ -1854,6 +1855,7 @@ export type Database = {
           tracked_sports?: Json;
           display_name?: string | null;
           goals?: string[] | null;
+          modules?: string[];
           height_cm?: number | null;
           learn_goal_hours?: number;
           onboarded_at?: string | null;
@@ -1903,6 +1905,7 @@ export type Database = {
           tracked_sports?: Json;
           display_name?: string | null;
           goals?: string[] | null;
+          modules?: string[];
           height_cm?: number | null;
           learn_goal_hours?: number;
           onboarded_at?: string | null;

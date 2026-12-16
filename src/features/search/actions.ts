@@ -14,6 +14,8 @@ import type { Checks } from "@/features/habits/model";
 import { mapHabits } from "@/features/habits/load-habits";
 import { loadLearnCount } from "@/features/learn/load-learn";
 import { BOOK_STATUS, COURSE_STATUS, type BookStatus, type Course } from "@/features/learn/model";
+import { loadModules } from "@/features/modules/load-modules";
+import { withoutRemovedModules } from "@/features/modules/model";
 import { MOVED_PAGES, NOT_MOVED } from "@/features/pages/catalog";
 import { bezOgonkow } from "@/features/pages/table-model";
 import { rowsLabel } from "@/features/pages/rows-label";
@@ -514,5 +516,6 @@ export async function searchAll(q: string): Promise<SearchResult> {
   }));
   if (elementyOdzywiania.length > 0) grupy.push({ title: "Odżywianie", items: elementyOdzywiania });
 
-  return { ok: true, groups: grupy };
+  // Moduł usunięty z konta znika też z wyników; limity zapytań zostają, bo to rzadki przypadek
+  return { ok: true, groups: withoutRemovedModules(grupy, await loadModules(supabase, user.id)) };
 }

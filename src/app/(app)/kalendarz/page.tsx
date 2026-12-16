@@ -14,6 +14,7 @@ import {
   minutesNow,
 } from "@/features/calendar/load-calendar";
 import { loadCalendarSettings } from "@/features/calendar/settings";
+import { loadModules } from "@/features/modules/load-modules";
 import { loadCalendarProjects } from "@/features/projects/load-calendar-projects";
 import { loadBlockHabits } from "@/features/habits/load-habits";
 import { addDays, parseCalendarParams, viewRange } from "@/features/calendar/view-range";
@@ -63,6 +64,7 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
     profil.weekStart,
   );
   const zakres = tydzienLubWidok;
+  const moduly = await loadModules(supabase, user.id);
   const wczytaneProjekty = loadCalendarProjects(supabase, user.id, zakres.from);
   // ?projekt=<id> („Zaplanuj blok” w projekcie). Kategorię zakłada albo odkrywa baza, zanim loadCalendar wczyta listę:
   // Next zapamiętuje odczyty w jednym renderze. Powtórka przy odświeżeniu niczego nie zmienia.
@@ -72,16 +74,19 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
   // Odnowienia subskrypcji, nawyki z bloków i projekty dokłada tylko ta strona; równolegle z kalendarzem
   const [dane, odnowienia, terminy, daty, nawyki, projekty, wyjazdy, zapamietana] = await Promise.all([
     loadCalendar(supabase, user.id, zakres, profil, undefined, { zeStatusami: true }),
-    loadRenewals(supabase, user.id, zakres),
-    loadTerms(supabase, user.id, zakres),
+    // Moduł usunięty z konta nie ma wpisów w Kalendarzu
+    moduly.includes("pieniadze") ? loadRenewals(supabase, user.id, zakres) : { items: [], sources: [] },
+    moduly.includes("nauka") ? loadTerms(supabase, user.id, zakres) : [],
     loadPageDates(supabase, user.id, zakres),
     loadBlockHabits(supabase, user.id, zakres),
     wczytaneProjekty,
     // Błąd odczytu wyjazdów nie psuje Kalendarza: bez wpisów i log
-    loadTripEvents(supabase, user.id, zakres, profil).catch((e: unknown) => {
-      console.error("Kalendarz: wyjazdy", e);
-      return undefined;
-    }),
+    moduly.includes("podroze")
+      ? loadTripEvents(supabase, user.id, zakres, profil).catch((e: unknown) => {
+          console.error("Kalendarz: wyjazdy", e);
+          return undefined;
+        })
+      : undefined,
     kategoria?.error
       ? supabase.from("project_settings").select("category_id").eq("user_id", user.id).maybeSingle()
       : null,
