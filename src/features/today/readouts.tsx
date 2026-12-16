@@ -64,6 +64,7 @@ export function Readouts({
     dzis.filter((b) => s.includes(b.status)).map((b) => `${b.title} ${godz(b.startMin)}`);
 
   // 1. Bloki dziś
+  const nastepny = dzis.find((b) => b.status === "planned");
   const podBloki =
     c.total === 0
       ? wWyjezdzie
@@ -166,8 +167,8 @@ export function Readouts({
       v: String(treningi.length),
       u: celT ? `/${celT} tren.` : "tren.",
       p: celT ? Math.min(100, Math.round((100 * treningi.length) / celT)) : 0,
-      d: treningi.some((i) => i.date === today) ? "dziś trening" : "bez treningu dziś",
-      dc: "ac",
+      d: empty ? "zapisz pierwszy trening" : treningi.some((i) => i.date === today) ? "dziś trening" : "bez treningu dziś",
+      dc: empty ? "" : "ac",
       rows: [
         ...(celT ? [["Cel tygodnia", `${celT} tren.`] as [string, string]] : []),
         ["Zrobione", String(treningi.length)],
@@ -187,7 +188,7 @@ export function Readouts({
       v: c.total ? `${c.done}/${c.total}` : "0",
       u: "",
       p: c.total ? Math.round((100 * c.done) / c.total) : 0,
-      d: empty ? "brak planu" : podBloki,
+      d: empty ? (c.total === 0 ? "brak planu" : nastepny ? `następny o ${godz(nastepny.startMin)}` : "na dziś koniec") : podBloki,
       dc: "",
       rows: wierszeBloki,
       note: wWyjezdzie ? "Bloki wyjazdu i pominięte stałe bloki się tu nie liczą." : wierszeBloki.length ? undefined : "Na dziś nie ma bloków.",
@@ -198,7 +199,7 @@ export function Readouts({
       v: h1(c.doneMin),
       u: "h",
       p: c.planMin ? Math.round((100 * c.doneMin) / c.planMin) : 0,
-      d: empty ? "tylko zrobione bloki" : c.planMin ? `z ${h1(c.planMin)} h w planie` : wWyjezdzie ? "dziś tylko wyjazd" : "wolny dzień",
+      d: empty ? (c.planMin ? `w planie ${h1(c.planMin)} h` : "tylko zrobione bloki") : c.planMin ? `z ${h1(c.planMin)} h w planie` : wWyjezdzie ? "dziś tylko wyjazd" : "wolny dzień",
       dc: "",
       rows: [
         ["Zrobione", `${h1(c.doneMin)} h`],
@@ -213,7 +214,7 @@ export function Readouts({
       v: nawyki.length ? `${zrobioneN.length}/${nawyki.length}` : "—",
       u: "",
       p: nawyki.length ? Math.round((100 * zrobioneN.length) / nawyki.length) : 0,
-      d: !nawyki.length ? "dodaj pierwszy nawyk" : zostalo ? `${zostalo} zostały na dziś` : "komplet",
+      d: !nawyki.length ? "dodaj pierwszy nawyk" : zostalo ? (empty ? "do odhaczenia dziś" : `${zostalo} zostały na dziś`) : "komplet",
       dc: "",
       rows: [
         ...(zrobioneN.length ? [["Zrobione", lista(zrobioneN.map((h) => h.name))] as [string, string]] : []),

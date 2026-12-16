@@ -25,6 +25,7 @@ import { sportStatus } from "@/features/sport/model";
 import { toggleTask } from "@/features/tasks/actions";
 import { awayTimezone } from "@/features/travel/model";
 import { formatClockTime, timezoneOptions } from "@/lib/time/timezones";
+import { cn } from "@/lib/utils";
 import { DayFlow, przedCzasem } from "./day-flow";
 import { DaySummaryDialog, type MealChoice } from "./day-summary-dialog";
 import { FinishDialog, type FinishChoice } from "./finish-dialog";
@@ -35,6 +36,7 @@ import type { TodayData } from "./load-today";
 import { MoveDialog } from "./move-dialog";
 import { takeQuickRequest, type QuickAction } from "./quick-request";
 import { Readouts } from "./readouts";
+import { ReminderPrompt } from "./reminder-prompt";
 import type { Busy, Proposal } from "./slots-model";
 import { slotShort } from "./slots-model";
 import {
@@ -199,19 +201,16 @@ export function TodayView({
   }, [openOnLoad]);
 
   // Krok z listy „Pierwsze kroki” bez własnej strony otwiera okno na Dziś
-  function otworzKrok(krok: "blok" | "nawyk") {
+  function otworzKrok(krok: "blok" | "nawyk" | "sen") {
     if (krok === "blok") otworzNowyBlok();
+    else if (krok === "sen") setOkno("sen");
     else setNowyNawyk(true);
   }
 
-  // Lista „Pierwsze kroki” i układ nowego konta (CMEmptyToday): lista widoczna i brak statystyk
+  // Lista „Pierwsze kroki” i układ nowego konta (CMEmptyToday): lista widoczna i nic jeszcze nie zrobione
   const listaKrokow =
     !data.firstSteps.hidden && !Object.values(data.firstSteps.done).every(Boolean);
-  // Web pokazuje 5 kroków (bez „strona”), więc nowe konto liczy się z tych samych 5
-  const noweKonto =
-    !data.firstSteps.hidden &&
-    Object.entries(data.firstSteps.done).some(([k, v]) => k !== "strona" && !v) &&
-    !data.hasStats;
+  const noweKonto = listaKrokow && !data.hasStats;
 
   const dzien = weekdayOf(today);
   const koniecTygodnia = addDays(data.weekStartDate, 6);
@@ -245,7 +244,7 @@ export function TodayView({
     blocks: bloki,
     today,
     nowMin: teraz,
-    isNew: !data.hasStats && data.habits.length === 0,
+    isNew: noweKonto,
     confirmAsk: profile.confirmAsk,
     eveningSummary: profile.eveningSummary,
     eveningSummaryMin: profile.eveningSummaryMin,
@@ -285,6 +284,9 @@ export function TodayView({
     ...(trip?.events ?? []).flatMap((e) => (e.startMin === null || e.endMin === null ? [] : { day: e.date, startMin: e.startMin, endMin: e.endMin })),
   ];
 
+  // Dzień ułożony w onboardingu: plan idzie przed „Pierwszymi krokami”
+  const ulozony = noweKonto && liczby.total > 0;
+  const pierwszy = bloki.filter((b) => b.day === today && b.status === "planned").sort((a, b) => a.startMin - b.startMin)[0];
   const jutro = data.occurrences.filter((o) => o.date === addDays(today, 1)).sort((a, b) => a.startMin - b.startMin)[0];
   const nr = (n: number) => `0${n + (noweKonto ? 1 : 0)}`;
 
@@ -741,7 +743,15 @@ export function TodayView({
                 {noweKonto ? `Cześć, ${name}!` : `${DNI_PELNE[dzien]} ${today.slice(8)}.${today.slice(5, 7)}`}
                 <span className="text-[#8a8a86]"> / {zegar}</span>
               </h1>
-              {noweKonto && <p className="m-0 mt-1 text-[#52525b]">Kilka kroków i ten ekran pokaże Twój dzień.</p>}
+              {noweKonto && (
+                <p className="m-0 mt-1 text-[#52525b]">
+                  {ulozony
+                    ? "Dzień jest ułożony. Możesz zaczynać."
+                    : jutro
+                      ? "Jutro masz już ułożone. Dziś możesz odpocząć."
+                      : "Kilka kroków i ten ekran pokaże Twój dzień."}
+                </p>
+              )}
             </div>
             {!noweKonto && (
               <Button
@@ -762,8 +772,8 @@ export function TodayView({
 
           {/* Po ukryciu lista zostaje w drzewie, żeby pokazać pasek z „Pokaż” */}
           <FirstStepsSlot show={listaKrokow}>
-            <div className="animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:80ms]">
-              <FirstSteps done={data.firstSteps.done} onOpen={otworzKrok} />
+            <div className={cn("animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:80ms]", ulozony && "order-1")}>
+              <FirstSteps done={data.firstSteps.done} onOpen={otworzKrok} num={ulozony ? "03" : "02"} />
             </div>
           </FirstStepsSlot>
 
@@ -785,7 +795,7 @@ export function TodayView({
               categories={data.categories}
               busy={zajete}
               notes={dopiski}
-              num={nr(2)}
+              num={ulozony ? "02" : nr(2)}
               empty={tryb.mode === "new"}
               skipped={
                 trip && wWyjezdzie && trip.skipped.length > 0
@@ -794,7 +804,9 @@ export function TodayView({
               }
               onAdd={() => otworzNowyBlok()}
               banner={
-                tryb.mode === "evening" ? (
+                ulozony && pierwszy && data.firstSteps.done.push === false ? (
+                  <ReminderPrompt title={pierwszy.title} />
+                ) : tryb.mode === "evening" ? (
                   <EveningBanner
                     clock={zegar}
                     pending={liczby.pending}
@@ -835,18 +847,20 @@ export function TodayView({
             />
           </div>
 
-          <TodayLower
-            data={data}
-            blocks={bloki}
-            nowMin={teraz}
-            evening={tryb.mode === "evening"}
-            busy={zajete}
-            fresh={noweKonto}
-            onToggleHabit={(habitId, qty) => odhaczNawyk(habitId, today, qty)}
-            onCreateHabit={() => setNowyNawyk(true)}
-            onSleep={() => setOkno("sen")}
-            onMove={(block, own) => setPrzenoszony({ block, own })}
-          />
+          <div className={cn(ulozony && "order-2")}>
+            <TodayLower
+              data={data}
+              blocks={bloki}
+              nowMin={teraz}
+              evening={tryb.mode === "evening"}
+              busy={zajete}
+              fresh={noweKonto}
+              onToggleHabit={(habitId, qty) => odhaczNawyk(habitId, today, qty)}
+              onCreateHabit={() => setNowyNawyk(true)}
+              onSleep={() => setOkno("sen")}
+              onMove={(block, own) => setPrzenoszony({ block, own })}
+            />
+          </div>
         </div>
       </div>
 

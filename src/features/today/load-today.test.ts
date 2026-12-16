@@ -172,11 +172,17 @@ describe("loadToday", () => {
     );
   });
 
-  it("hasStats: konto z samymi blokami też ma statystyki (web i telefon pokazują to samo)", async () => {
-    const { supabase } = klient({ profiles: [PROFIL], blocks: [{ data: [] }, { count: 3 }] });
-    expect((await loadToday(supabase, "u1", TERAZ)).hasStats).toBe(true);
-    const { supabase: pusty } = klient({ profiles: [PROFIL] });
-    expect((await loadToday(pusty, "u1", TERAZ)).hasStats).toBe(false);
+  it("hasStats: dzień ułożony w onboardingu to jeszcze nowe konto, a wczorajszy blok już nie", async () => {
+    const zBlokiem = async (start_local: string) => {
+      const blok = { id: "b1", title: "Praca", start_local, duration_min: 60, recurrence: null, category_id: null };
+      const { supabase } = klient({ profiles: [PROFIL], blocks: [{ data: [blok] }, { count: 1 }] });
+      const dane = await loadToday(supabase, "u1", TERAZ);
+      return { dane, dzis: dane.today };
+    };
+    const { dane, dzis } = await zBlokiem("2099-01-01T09:00:00");
+    expect(dane.hasStats).toBe(false);
+    expect((await zBlokiem(`${dzis}T09:00:00`)).dane.hasStats).toBe(false);
+    expect((await zBlokiem("2026-11-01T09:00:00")).dane.hasStats).toBe(true);
   });
 
   it("hasStats: niezapisany wpis siłowni się nie liczy", async () => {
@@ -453,7 +459,6 @@ describe("loadToday", () => {
       remind,
       money_subscriptions: null,
     });
-    // Pierwsze zapytanie o pages to strona systemowa, drugie to licznik stron
     const kartka = async (wiersze: unknown[], strona: object = {}, profil: object = {}) =>
       (
         await loadToday(
@@ -466,12 +471,6 @@ describe("loadToday", () => {
           TERAZ,
         )
       ).renewal?.name ?? null;
-
-    it("dawne strony Książek i Projektów nie liczą się jako dodany moduł", async () => {
-      const { supabase, zapytania } = klient({ profiles: [PROFIL, { data: null }] });
-      await loadToday(supabase, "u1", TERAZ);
-      expect(zapytania.filter((z) => z.tabela === "pages").at(-1)!.q.or).toHaveBeenCalledWith("template_key.is.null,template_key.not.in.(books,projects)");
-    });
 
     it("tylko dziś albo jutro, najbliższa z włączonym przypomnieniem", async () => {
       expect(await kartka([wiersz("Jutro", "2026-11-20"), wiersz("Dziś", "2026-11-19")])).toBe("Dziś");

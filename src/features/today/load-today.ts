@@ -27,14 +27,13 @@ import type { SleepLog } from "@/features/habits/sleep";
 import { SYMBOLE } from "@/features/money/model";
 import { MODULE_KEYS } from "@/features/modules/model";
 import { loadSubscriptions, subsTotals, type Subscription } from "@/features/money/subscriptions";
-import { NOT_MOVED } from "@/features/pages/catalog";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { SportItem } from "@/features/sport/model";
 import type { TaskRow } from "@/features/tasks/model";
 import { loadTodayTrip, type TodayTripData } from "@/features/travel/load-travel";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
-import { firstStepsDone, type FirstStepKey } from "./first-steps-model";
+import { firstStepsDone, type FirstStepsState } from "./first-steps-model";
 import type { BlockStatusRow, MissReason } from "./status-model";
 import {
   monthBounds,
@@ -82,7 +81,7 @@ export type TodayData = {
   templates: { id: string; name: string }[];
   activityKinds: ActivityKindRow[];
   // „Pierwsze kroki” i to, czy karta tygodnia ma już z czego liczyć (kiedykolwiek)
-  firstSteps: { hidden: boolean; done: Record<FirstStepKey, boolean> };
+  firstSteps: { hidden: boolean; done: FirstStepsState };
   hasStats: boolean;
   today: IsoDate;
   nowMin: number;
@@ -128,7 +127,7 @@ export async function loadToday(
   const profilRes = supabase
     .from("profiles")
     .select(
-      "timezone, week_start, clock, currency, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports, block_status_since, sleep_bedtime, today_show_renewals, modules, goals",
+      "timezone, week_start, clock, currency, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, first_steps, first_steps_hidden, tracked_sports, block_status_since, sleep_bedtime, today_show_renewals, modules",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -275,17 +274,12 @@ export async function loadToday(
     supabase.from("sport_sessions").select("user_id", { count: "exact", head: true }).eq("user_id", userId).eq("draft", false),
     ile("sleep_logs"),
     ile("push_subscriptions"),
-    supabase
-      .from("pages")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("is_system", false)
-      .or(NOT_MOVED),
   ]);
   for (const wynik of liczniki) {
     if (wynik.error) throw new Error(wynik.error.message);
   }
-  const [bloki, treningi, noce, push, strony] = liczniki.map((w) => (w.count ?? 0) > 0);
+  const [bloki, treningi, noce, push] = liczniki.map((w) => (w.count ?? 0) > 0);
+  const maNawyki = (nawykiRes.data ?? []).length > 0;
 
   // Ukryty moduł nie pokazuje kartki
   const najblizsza =
@@ -307,15 +301,21 @@ export async function loadToday(
     firstSteps: {
       hidden: p?.first_steps_hidden ?? false,
       done: firstStepsDone(p?.first_steps, {
-        profil: Boolean(p?.display_name && p?.weight_kg && p?.height_cm),
         blok: bloki,
-        nawyk: (nawykiRes.data ?? []).length > 0,
+        nawyk: maNawyki,
+        // Krok doszedł później: konto, które zrobiło wszystkie poprzednie, nie dostaje listy z powrotem
+        sen: noce || (bloki && maNawyki && treningi && push),
         trening: treningi,
         push,
-        strona: strony,
       }),
     },
-    hasStats: bloki || treningi || noce || odhaczenia.length > 0,
+    hasStats:
+      treningi ||
+      noce ||
+      odhaczenia.length > 0 ||
+      (statusyRes.data ?? []).some((w) => w.status !== null) ||
+      // Bloki sprzed dziś: konto już działa, nawet jeśli nikt niczego nie potwierdził
+      kalendarz.blocks.some((b) => b.start_local.slice(0, 10) < today),
     profile: {
       ...profile,
       confirmAsk: potwierdzanie.confirmAsk,

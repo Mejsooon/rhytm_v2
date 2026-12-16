@@ -1,112 +1,94 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  blockValid,
   canContinue,
-  categoriesForUses,
-  pagesForUses,
-  stepPayload,
+  categoriesForGoals,
+  firstFree,
+  habitIdeas,
+  modulesForGoals,
+  nearestFree,
+  parseOwnBlock,
+  resizedEnd,
   resumeStep,
   suggestions,
-  toMinutes,
+  whenOptions,
   type DraftBlock,
-  type OnboardingDraft,
 } from "./model";
 
-export const draft: OnboardingDraft = {
-  name: "Mejson",
-  avatarPath: null,
-  timezone: "Europe/Warsaw",
-  weekStart: "mon",
-  clock: "24",
-  uses: ["studia", "run"],
-  weeklyWorkouts: 3,
-  weeklyKm: 25,
-  otherSports: [],
-  blocks: [],
-  source: null,
-  notify: { perm: false, before: true, renew: true, habits: false },
-};
+const blok = (id: string, start: number, end: number): DraftBlock => ({ id, title: id, category: "Praca", start, end });
+const g = (h: number, m = 0) => h * 60 + m;
 
-const blok: DraftBlock = { title: "Zajęcia", start: "08:00", end: "09:30", category: "Studia" };
-
-describe("wybory", () => {
-  it("kategorie z wyborów; nic z planu i ruchu → Dom", () => {
-    expect(categoriesForUses(["studia", "firma", "oth"]).map((k) => k.name)).toEqual(["Studia", "Projekty", "Sport"]);
-    expect(categoriesForUses(["books"]).map((k) => k.name)).toEqual(["Dom"]);
+describe("cele", () => {
+  it("włączają moduły i kategorie; trening, sen i hasła nie zajmują miejsca w planie Free", () => {
+    expect(modulesForGoals(["train", "sleep", "pass"])).toEqual([]);
+    expect(modulesForGoals(["learn", "travel"])).toEqual(["nauka", "podroze"]);
+    expect(categoriesForGoals(["train"])).toEqual(["Praca", "Sport", "Dom", "Zdrowie"]);
+    expect(categoriesForGoals([])).toEqual(["Praca", "Dom", "Zdrowie"]);
   });
 
-  it("strony: subskrypcje zawsze i strony WWW; Nauka i Projekty są zawsze, więc bez strony", () => {
-    expect(pagesForUses([])).toEqual(["Subscriptions"]);
-    expect(pagesForUses(["proj", "firma", "books"])).toEqual(["Subscriptions"]);
-    expect(pagesForUses(["web", "books"])).toEqual(["Subscriptions", "Websites"]);
+  it("stary, dłuższy kreator wznawia najdalej od kroku 3", () => {
+    expect([0, 1, 2, 5, 7].map(resumeStep)).toEqual([1, 1, 2, 3, 3]);
   });
 
-  it("podpowiedzi tylko z wyborów i bez już dodanych", () => {
-    expect(suggestions(["studia", "run"], [blok]).map((b) => b.title)).toEqual(["Nauka do kolokwium", "Bieg 8 km"]);
-  });
-
-  it("podpowiedź innego sportu: pierwszy wybrany albo „Trening”", () => {
-    expect(suggestions(["oth"], [], [{ name: "Pole dance", goal: 2 }, { name: "Joga", goal: 1 }]).map((b) => b.title)).toEqual(["Pole dance"]);
-    expect(suggestions(["oth"], [], []).map((b) => b.title)).toEqual(["Trening"]);
+  it("podpowiedzi idą z celów, a to, co leży na osi, znika z listy", () => {
+    expect(suggestions(["train"], ["Joga", "Rower", "Siłownia"], []).map((s) => s.title)).toEqual(["Praca albo zajęcia", "Joga", "Rower", "Spacer"]);
+    expect(suggestions(["train"], [], [{ ...blok("a", 540, 600), title: "Trening" }]).map((s) => s.title)).toEqual(["Praca albo zajęcia", "Spacer"]);
   });
 });
 
-describe("godziny i „Dalej”", () => {
-  it("czyta HH:MM i odrzuca złe zapisy", () => {
-    expect(toMinutes("8:05")).toBe(485);
-    for (const zle of ["24:00", "8", "08:60", ""]) expect(toMinutes(zle)).toBeNull();
-    expect(blockValid({ ...blok, end: "08:00" })).toBe(false);
+describe("oś dnia", () => {
+  it("wstawia w najbliższe wolne miejsce, nie w minioną część dnia i nie na inny blok", () => {
+    const bloki = [blok("a", g(9), g(13))];
+    expect(nearestFree(bloki, g(10), 60, g(7))).toBe(g(8));
+    expect(nearestFree(bloki, g(10), 60, g(8, 15))).toBe(g(13));
+    expect(nearestFree([], g(22, 45), 60, g(7))).toBe(g(22));
+    expect(nearestFree([blok("a", g(7), g(23))], g(10), 15, g(7))).toBeNull();
+    // Przesuwany blok nie blokuje sam siebie
+    expect(nearestFree(bloki, g(9, 15), 240, g(7), "a")).toBe(g(9, 15));
   });
 
-  it("blokuje: puste imię, zły wybrany cel, zła godzina; niewybrany cel nie przeszkadza", () => {
-    expect(canContinue(1, { ...draft, name: " " })).toBe(false);
-    expect(canContinue(2, { ...draft, weeklyKm: Number.NaN })).toBe(false);
-    expect(canContinue(2, { ...draft, uses: [], weeklyKm: Number.NaN })).toBe(true);
-    expect(canContinue(3, draft)).toBe(true);
-    expect(canContinue(4, { ...draft, blocks: [{ ...blok, end: "07" }] })).toBe(false);
-    expect(canContinue(5, draft)).toBe(true);
+  it("miniona część dnia kończy się na następnym kwadransie; jutro jest całe wolne", () => {
+    expect(firstFree(g(8, 12))).toBe(g(8, 15));
+    expect(firstFree(g(5))).toBe(g(7));
+    expect(firstFree(null)).toBe(g(7));
   });
 
-  it("krok 2: cel innego sportu to liczba całkowita 1–14", () => {
-    const inne = { ...draft, uses: ["oth" as const] };
-    expect(canContinue(2, { ...inne, otherSports: [{ name: "Tenis", goal: 0 }] })).toBe(false);
-    expect(canContinue(2, { ...inne, otherSports: [{ name: "Tenis", goal: 2.5 }] })).toBe(false);
-    expect(canContinue(2, { ...inne, otherSports: [{ name: "Tenis", goal: 2 }] })).toBe(true);
-    // Bez „Inne sporty” lista nie przeszkadza
-    expect(canContinue(2, { ...draft, otherSports: [{ name: "Tenis", goal: 0 }] })).toBe(true);
+  it("wydłużanie zatrzymuje się na następnym bloku, a skracanie na kwadransie", () => {
+    const a = blok("a", g(9), g(10));
+    const bloki = [a, blok("b", g(11), g(12))];
+    expect(resizedEnd(bloki, a, g(15))).toBe(g(11));
+    expect(resizedEnd(bloki, a, g(8))).toBe(g(9, 15));
+    expect(resizedEnd([a], a, g(24))).toBe(g(23));
   });
 
-  it("krok 2: payload z innymi sportami tylko przy „Inne sporty”", () => {
-    const inne = { ...draft, otherSports: [{ name: "Tenis", goal: 2 }] };
-    expect(stepPayload(2, { ...inne, uses: ["oth"] })).toEqual({
-      uses: ["oth"],
-      weekly_km_goal: 25,
-      weekly_workouts_goal: 3,
-      other_sports: [{ name: "Tenis", goal: 2 }],
-    });
-    expect(stepPayload(2, inne)).toMatchObject({ other_sports: [] });
-    expect(stepPayload(3, draft)).toEqual({});
-  });
-
-  it("krok 4 wysyła tylko niezapisane bloki, w minutach; krok 5 przypomnienia", () => {
-    expect(stepPayload(5, draft)).toEqual({
-      referral_source: null,
-      push_enabled: false,
-      before: true,
-      renew: true,
-      habits: false,
-    });
-    expect(stepPayload(4, { ...draft, blocks: [{ ...blok, saved: true }, blok] })).toEqual({
-      blocks: [{ title: "Zajęcia", category: "Studia", start_min: 480, end_min: 570 }],
-    });
+  it("własny blok: godzina i nazwa, najwyżej godzina albo do następnego bloku", () => {
+    const bloki = [blok("a", g(18, 30), g(19))];
+    expect(parseOwnBlock("18 kolacja", bloki, g(7))).toEqual({ ok: true, title: "Kolacja", start: g(18), end: g(18, 30) });
+    expect(parseOwnBlock("20.15 Film", bloki, g(7))).toEqual({ ok: true, title: "Film", start: g(20, 15), end: g(21, 15) });
+    for (const [tekst, fragment] of [["", "Wpisz"], ["Kolacja", "Zacznij"], ["25:00 X", "Zacznij"], ["6:00 Bieg", "zaczyna"], ["8:00 Bieg", "minęła"], ["23:00 Film", "kończy"], ["18:45 Film", "masz już"]])
+      expect(parseOwnBlock(tekst, bloki, g(9))).toMatchObject({ ok: false, message: expect.stringContaining(fragment) });
   });
 });
 
-describe("wznawianie", () => {
-  it("zapisany krok starego kreatora (1–4) zostaje, dłuższy kreator i śmieci → 1–5", () => {
-    expect([1, 2, 3, 4].map(resumeStep)).toEqual([1, 2, 3, 4]);
-    expect([5, 7].map(resumeStep)).toEqual([5, 5]);
-    expect(resumeStep(0)).toBe(1);
+describe("nawyk i przejścia", () => {
+  it("pora „po bloku” to godzina jego końca", () => {
+    expect(whenOptions([blok("b", g(18), g(19)), blok("a", g(9), g(13))]).map((w) => [w.chip, w.time])).toEqual([
+      ["po: a", g(13)],
+      ["po: b", g(19)],
+      ["rano", g(8)],
+      ["wieczorem", g(20)],
+    ]);
+    expect(habitIdeas([])).toEqual(["Woda 2 l", "Plan na jutro, 5 min", "Spacer 20 min"]);
+  });
+
+  it("„Dalej”: imię i cel, dwa bloki, nawyk z porą", () => {
+    const pusty = { name: "Mejson", goals: [], sports: [], blocks: [], habit: "", when: null, frequency: "daily" as const };
+    expect(canContinue(1, pusty)).toBe(false);
+    expect(canContinue(1, { ...pusty, goals: ["sleep"] })).toBe(true);
+    expect(canContinue(1, { ...pusty, name: " ", goals: ["sleep"] })).toBe(false);
+    expect(canContinue(2, { ...pusty, blocks: [blok("a", g(9), g(10))] })).toBe(false);
+    // Pora po bloku, którego już nie ma, nie wystarcza
+    expect(canContinue(3, { ...pusty, habit: "Woda", when: "a" })).toBe(false);
+    expect(canContinue(3, { ...pusty, habit: "Woda", when: "rano" })).toBe(true);
   });
 });

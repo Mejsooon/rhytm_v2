@@ -1,16 +1,18 @@
 // „Pierwsze kroki”: krok zrobiony = ręczny wybór użytkownika, a bez niego to, co widać w danych.
-export const FIRST_STEP_KEYS = ["profil", "blok", "nawyk", "trening", "push", "strona"] as const;
+export const FIRST_STEP_KEYS = ["blok", "nawyk", "sen", "trening", "push"] as const;
 
 export type FirstStepKey = (typeof FIRST_STEP_KEYS)[number];
+// Tylko kroki na liście: to, co powstało w onboardingu, nie ma wpisu
+export type FirstStepsState = Partial<Record<FirstStepKey, boolean>>;
 
-export function firstStepsDone(
-  marks: unknown,
-  fromData: Record<FirstStepKey, boolean>,
-): Record<FirstStepKey, boolean> {
+// `marks` to profiles.first_steps: ręczne odhaczenia po kluczu i `pomin` z onboardingu
+export function firstStepsDone(marks: unknown, fromData: Record<FirstStepKey, boolean>): FirstStepsState {
   const reczne = (marks ?? {}) as Record<string, unknown>;
-  const wynik = { ...fromData };
+  const pomin = Array.isArray(reczne.pomin) ? reczne.pomin : [];
+  const wynik: FirstStepsState = {};
   for (const k of FIRST_STEP_KEYS) {
-    if (typeof reczne[k] === "boolean") wynik[k] = reczne[k];
+    if (pomin.includes(k)) continue;
+    wynik[k] = typeof reczne[k] === "boolean" ? reczne[k] : fromData[k];
   }
   return wynik;
 }

@@ -32,7 +32,7 @@ function dane(tasks: TaskRow[]): TodayData {
     projects: [],
     blockProjects: new Map(),
     templates: [],
-    firstSteps: { hidden: true, done: { profil: true, blok: true, nawyk: true, trening: true, push: true, strona: true } },
+    firstSteps: { hidden: true, done: { blok: true, nawyk: true, sen: true, trening: true, push: true } },
     hasStats: true,
     activityKinds: [],
     profile: {

@@ -1,221 +1,147 @@
-// Podgląd aplikacji na żywo (prawa kolumna web, NWOnboardingFlow .ob-r). Okno podglądu to ozdoba, więc aria-hidden;
-// podpis kroku jest widoczny dla czytnika.
-import { Bell, Eye } from "lucide-react";
+// Podgląd aplikacji na żywo (prawa kolumna CMOnboarding, .pv). Okno podglądu to ozdoba, więc aria-hidden; podpis czyta czytnik.
+import { Activity, Calendar, House, ListChecks, Lock } from "lucide-react";
 
-import { rowsForm } from "@/features/pages/rows-label";
-import { formatClockTime, timezoneOptions } from "@/lib/time/timezones";
+import { RhytmLogo } from "@/components/brand/rhytm-logo";
+import type { IsoDate } from "@/components/controls/calendar-math";
+import { NAV_MODULES } from "@/components/shell/nav-items";
+import { weekdayOf } from "@/features/calendar/view-range";
+import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import {
-  blockValid,
-  categoriesForUses,
-  CATEGORY_COLORS,
-  MODULE_OPTIONS,
-  toMinutes,
-  type CategoryName,
-  type OnboardingDraft,
-  type Step,
-} from "./model";
+import { CATEGORY_COLORS, hhmm, modulesForGoals, whenOptions, type OnboardingDraft, type Step } from "./model";
 
-const PODPISY = [
-  "Podgląd zmienia się, gdy wpisujesz",
-  "Pasek boczny buduje się z Twoich wyborów",
-  "Wydarzenia z kalendarza trafią do planu dnia",
-  "Tak będzie wyglądał Twój dzisiejszy plan",
-  "Przypomnienie przyjdzie przed pierwszym blokiem",
-];
+const DNI = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
+const POZYCJA = "relative flex h-7 items-center gap-2 rounded-[6px] px-2 font-medium whitespace-nowrap text-[#3f3f46] [&>svg]:flex-none [&>svg]:text-[#6b6b73]";
+const KARTA = "flex flex-col rounded-[10px] border border-black/[.07] bg-white shadow-[0_1px_2px_rgba(0,0,0,.04)]";
+const WEJSCIE = "animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both] motion-reduce:animate-none";
 
-// Stałe pozycje paska z kolorem kwadracika
-const STALE = [
-  ["Dziś", "#fde68a"],
-  ["Kalendarz", "#e4e4e7"],
-  ["Sport", "#ea580c"],
-  ["Nawyki i sen", "#3f7350"],
-  ["Pieniądze", "#ca8a04"],
-] as const;
-
-// Tła bloków z makiety; Praca ma u nas fiolet, więc jasny fiolet zamiast zieleni z makiety
-const TLA: Record<CategoryName, string> = {
-  Studia: "#eff6ff",
-  Praca: "#f5f3ff",
-  Projekty: "#ecfdf3",
-  Dom: "#fef6e0",
-  Sport: "#fff1e8",
-};
-
-// Żółte podświetlenie części, którą zmienia bieżący krok (.spot)
-const SPOT = "bg-white shadow-[0_0_0_2px_#facc15,0_0_0_7px_rgba(250,204,21,.25)]";
-
-const POZYCJE = { one: "pozycja", few: "pozycje", many: "pozycji" };
-
-export function LivePreview({
-  draft,
-  step,
-  avatarUrl,
-  now,
-}: {
-  draft: OnboardingDraft;
-  step: Step;
-  avatarUrl: string | null;
-  now: Date;
-}) {
-  const nazwa = draft.name.trim() || "Ty";
-  const inicjaly = nazwa
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-  const miasto = timezoneOptions(now, draft.timezone).find((o) => o.value === draft.timezone)?.city ?? draft.timezone;
-  const dzien = new Intl.DateTimeFormat("pl-PL", {
-    timeZone: draft.timezone,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  }).format(now);
-  const moduly = MODULE_OPTIONS.filter(([k]) => draft.uses.includes(k));
-  const godzina = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, draft.clock);
-  const bloki = draft.blocks
-    .filter((b) => b.saved || blockValid(b))
-    .map((b) => ({ ...b, od: toMinutes(b.start) ?? 0 }))
-    .sort((a, b) => a.od - b.od);
-  const pierwszy = bloki[0];
-  const dymek = step === 5 && draft.notify.perm && draft.notify.before && pierwszy;
+export function LivePreview({ draft, step, today, nowMin, late }: { draft: OnboardingDraft; step: Step; today: IsoDate; nowMin: number; late: boolean }) {
+  const imie = draft.name.trim();
+  const moduly = modulesForGoals(draft.goals);
+  const { blocks } = draft;
+  const trenuje = draft.goals.includes("train");
+  const pora = whenOptions(blocks).find((w) => w.key === draft.when);
+  const nawyk = step === 3 ? draft.habit.trim() : "";
+  const podpis = step === 1 ? "tak będzie wyglądać Twój Rhytm" : step === 2 ? (late ? "Twoje jutro" : "Twój plan dnia") : "nawyk obok planu dnia";
+  const odczyt = [
+    { k: "Bloki", v: String(blocks.length), u: late ? "jutro" : "dziś", p: blocks.length * 25, s: blocks[0] ? `pierwszy o ${hhmm(blocks[0].start)}` : "pusty dzień" },
+    { k: "Nawyki", v: "0", u: `/ ${nawyk && pora ? 1 : 0}`, p: 0, s: nawyk && pora ? "do odhaczenia" : "w kroku 3" },
+    ...(trenuje
+      ? [{ k: "Sport", v: String(draft.sports.length), u: plPlural(draft.sports.length, "sport", "sporty", "sportów").replace(/^\d+\s/, ""), p: draft.sports.length * 25, s: draft.sports.slice(0, 2).join(", ") || "wybierz sporty" }]
+      : []),
+    ...(moduly.includes("nauka") ? [{ k: "Nauka", v: "0", u: "h", p: 0, s: "ten tydzień" }] : []),
+  ];
 
   return (
     <aside
-      aria-label="Podgląd: tak będzie wyglądać Twoja aplikacja"
-      className="relative m-3 overflow-hidden rounded-[20px] bg-brand-soft tabular-nums max-[1100px]:hidden"
+      aria-label="Podgląd aplikacji"
+      className="relative flex min-w-0 flex-col justify-center gap-3 overflow-hidden bg-[#f4f4f2] bg-[radial-gradient(rgba(24,24,27,.09)_1px,transparent_1px)] bg-size-[16px_16px] px-8 py-10 max-[1100px]:hidden"
     >
+      <span className="kk self-start rounded-[4px] border border-black/[.07] bg-white px-2 py-1">
+        :: podgląd · <b>{podpis}</b>
+      </span>
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-[radial-gradient(rgba(63,115,80,.16)_1px,transparent_1px)] bg-[length:20px_20px]"
-      />
-      <p className="absolute top-[46px] left-14 m-0 flex items-center gap-2 text-[13px] text-brand-foreground">
-        <Eye aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
-        {PODPISY[step - 1]}
-      </p>
-
-      <div
-        aria-hidden="true"
-        className="absolute top-24 left-14 grid h-[700px] w-[860px] grid-cols-[210px_minmax(0,1fr)] overflow-hidden rounded-l-[14px] bg-white text-xs shadow-[0_0_0_1px_rgba(0,0,0,.06),0_40px_80px_-30px_rgba(47,82,57,.4)]"
+        className="grid h-[560px] w-full max-w-[960px] grid-cols-[184px_minmax(0,1fr)] overflow-hidden rounded-[12px] border border-black/10 bg-[#fafafa] shadow-[0_1px_2px_rgba(0,0,0,.05),0_24px_48px_-24px_rgba(16,24,40,.25)]"
       >
-        <div data-testid="pv-side" className="flex flex-col gap-0.5 border-r border-black/[.06] bg-[#fafafa] p-3">
-          <div data-testid="pv-profile" className={cn("mb-1 flex items-center gap-2 rounded-[8px] p-1.5", step === 1 && SPOT)}>
-            {avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={avatarUrl} alt="" className="size-[26px] flex-none rounded-[7px] object-cover" />
-            ) : (
-              <span className="grid size-[26px] flex-none place-items-center rounded-[7px] bg-[#e3ede5] text-[11px] font-bold text-brand-foreground">
-                {inicjaly}
-              </span>
-            )}
-            <span className="flex min-w-0 flex-col">
-              <span className="truncate text-[13px] font-semibold">{nazwa}</span>
-              <span className="truncate text-[11px] text-muted-foreground">{miasto}</span>
-            </span>
-            <span
-              className={cn(
-                "ml-auto grid size-7 flex-none place-items-center rounded-[8px] border border-black/[.08] text-[#3f3f46]",
-                step === 5 && SPOT,
-              )}
-            >
-              <Bell className="size-3.5" strokeWidth={2} />
-            </span>
+        <div className="flex min-w-0 flex-col gap-px border-r border-black/[.07] bg-white px-2 py-2.5 text-[12.5px]">
+          <div className="flex h-9 items-center px-1.5 pb-1.5">
+            <RhytmLogo size={22} withWordmark />
           </div>
-          {STALE.map(([t, kolor], i) => (
-            <div
-              key={t}
-              className={cn(
-                "flex h-[26px] items-center gap-2 rounded-[6px] px-1.5 text-[#3f3f46]",
-                i === 0 && "bg-[#f1f1f2] font-medium text-foreground",
-              )}
-            >
-              <i className="inline-block size-3.5 flex-none rounded-[4px]" style={{ background: kolor }} />
-              {t}
-            </div>
+          <span className={cn(POZYCJA, "bg-black/5 text-[#18181b] before:absolute before:inset-y-1.5 before:-left-2 before:w-[3px] before:rounded-r-[2px] before:bg-[#3f7350] [&>svg]:text-[#2f5239]")}>
+            <House size={14} />
+            Dziś
+          </span>
+          <span className={POZYCJA}>
+            <Calendar size={14} />
+            Kalendarz
+          </span>
+          <span className={POZYCJA}>
+            <Activity size={14} />
+            Sport
+          </span>
+          <span className={POZYCJA}>
+            <ListChecks size={14} />
+            Nawyki i sen
+          </span>
+          <span className="kk px-2 pt-3.5 pb-1">Moduły</span>
+          <span className={POZYCJA}>
+            <Lock size={14} />
+            Hasła
+          </span>
+          {NAV_MODULES.filter((m) => (moduly as string[]).includes(m.key)).map((m) => (
+            <span key={m.key} className={cn(POZYCJA, WEJSCIE)}>
+              <m.icon size={14} />
+              {m.label}
+            </span>
           ))}
-          <div data-testid="pv-mods" className={cn("-mx-1 rounded-[10px] p-1", step === 2 && SPOT)}>
-            <div className="mx-1.5 mt-2.5 mb-0.5 text-[10px] font-semibold tracking-[0.05em] text-[#a1a1aa] uppercase">
-              Moduły
-            </div>
-            {moduly.map(([k, t, kolor]) => (
-              <div key={k} className="flex h-[26px] items-center gap-2 rounded-[6px] px-1.5 text-[#3f3f46]">
-                <i className="inline-block size-3.5 flex-none rounded-[4px]" style={{ background: kolor }} />
-                {t}
-              </div>
-            ))}
-            {moduly.length === 0 && (
-              <div className="px-1.5 py-1 text-[11px] text-muted-foreground">Brak dodatkowych modułów</div>
-            )}
-          </div>
+          <span className="mt-auto flex items-center gap-2 border-t border-black/[.07] px-1.5 pt-2 pb-0.5">
+            <span className="grid size-[26px] flex-none place-items-center rounded-[6px] bg-[#3f7350] font-mono text-[11px] font-medium text-white">{(imie[0] ?? "T").toUpperCase()}</span>
+            <span className="flex min-w-0 flex-col">
+              <b className="truncate text-xs font-medium">{imie || "Ty"}</b>
+              <span className="text-[11px] text-[#6b6b73]">Plan Free</span>
+            </span>
+          </span>
         </div>
 
-        <div className="relative flex min-w-0 flex-col gap-4 px-[26px] py-[22px]">
-          <div className={cn("-mx-2 -my-1.5 self-start rounded-[10px] px-2 py-1.5", step === 1 && SPOT)}>
-            <div className="text-[22px] font-semibold tracking-[-0.02em]">{`Cześć, ${nazwa}`}</div>
-            <div className="mt-1 text-muted-foreground">
-              {dzien} · tydzień od {draft.weekStart === "mon" ? "pon." : "niedz."} · {draft.clock} h
+        <div className="relative flex min-w-0 flex-col gap-3 overflow-hidden px-5 py-[18px]">
+          <span className="kk">
+            :: 01 · dziś ·{" "}
+            <b>
+              {DNI[weekdayOf(today) - 1]} {Number(today.slice(8))}.{today.slice(5, 7)} · {hhmm(nowMin)}
+            </b>
+          </span>
+          <span className="mt-0.5 truncate font-[family-name:var(--font-dm-sans)] text-[26px] leading-[30px] font-semibold tracking-[-.035em]">
+            {late ? "Dobry wieczór" : "Dzień dobry"}
+            {imie && `, ${imie}`}!
+          </span>
+          <div className={cn(KARTA, "grid auto-cols-[minmax(0,1fr)] grid-flow-col")}>
+            {odczyt.map((r) => (
+              <div key={r.k} className={cn("flex min-w-0 flex-col gap-[5px] border-l border-black/[.07] px-3 pt-3 pb-[13px] first:border-l-0", WEJSCIE)}>
+                <span className="kk">{r.k}</span>
+                <span className="text-2xl leading-[26px] font-semibold tracking-[-.04em] whitespace-nowrap">
+                  {r.v}
+                  <small className="ml-[3px] font-mono text-[11px] font-normal tracking-normal text-[#6b6b73]">{r.u}</small>
+                </span>
+                <span className="block h-1.5 overflow-hidden rounded-[2px] bg-[rgba(63,115,80,.15)]">
+                  <i className="block h-full rounded-[2px] bg-[#3f7350] transition-[width] duration-[400ms]" style={{ width: `${Math.min(100, r.p)}%` }} />
+                </span>
+                <span className="truncate text-[11px] leading-[14px] text-[#6b6b73]">{r.s}</span>
+              </div>
+            ))}
+          </div>
+          <div className={cn(KARTA, "min-h-0")}>
+            <div className="flex h-9 flex-none items-center justify-between border-b border-black/[.07] px-3.5">
+              <span className="kk">
+                :: 02 · <b>{late ? "plan na jutro" : "plan dnia"}</b>
+              </span>
+              <span className="kk">{plPlural(blocks.length, "blok", "bloki", "bloków")}</span>
             </div>
-          </div>
-          <div data-testid="pv-cats" className={cn("-m-1 flex flex-wrap gap-1.5 rounded-[10px] p-1", step === 2 && SPOT)}>
-            {categoriesForUses(draft.uses).map((k) => (
-              <span key={k.name} className="inline-flex h-6 items-center gap-1.5 rounded-full bg-subtle px-[9px]">
-                <i className="inline-block size-[7px] flex-none rounded-full" style={{ background: k.color }} />
-                {k.name}
-              </span>
-            ))}
-          </div>
-          <div
-            className={cn(
-              "flex flex-col gap-1.5 rounded-xl border border-black/[.07] px-3.5 py-3",
-              (step === 3 || step === 4) && SPOT,
-            )}
-          >
-            <div className="mb-1 flex items-center justify-between">
-              <span className="text-[13px] font-semibold">Plan dnia</span>
-              <span className="text-muted-foreground">
-                {bloki.length ? `${bloki.length} ${POZYCJE[rowsForm(bloki.length)]}` : "pusto"}
-              </span>
-            </div>
-            {bloki.map((b, i) => (
-              <div key={`${i}|${b.title}`} data-testid="pv-block" className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-2.5">
-                <span className="text-muted-foreground">{godzina(b.od)}</span>
-                <div
-                  className="box-border flex h-[34px] items-center justify-between gap-2 rounded-[8px] border-l-[3px] px-2.5"
-                  style={{ background: TLA[b.category], borderLeftColor: CATEGORY_COLORS[b.category] }}
-                >
-                  <span className="truncate font-medium">{b.title}</span>
-                  <span className="text-[11px] text-muted-foreground">{b.category}</span>
-                </div>
+            {blocks.map((b) => (
+              <div key={b.id} className={cn("flex h-[38px] flex-none items-center gap-2.5 border-t border-black/[.07] px-3.5 text-[12.5px] first-of-type:border-t-0", WEJSCIE)}>
+                <span className="w-[58px] font-mono text-[11.5px] text-[#52525b]">{hhmm(b.start)}</span>
+                <i className="size-2 flex-none rounded-[2px]" style={{ background: CATEGORY_COLORS[b.category] }} />
+                <b className="min-w-0 flex-1 truncate font-medium">{b.title}</b>
               </div>
             ))}
-            {bloki.length === 0 && (
-              <div className="rounded-[10px] border border-dashed border-black/[.12] px-2 py-[22px] text-center text-muted-foreground">
-                Pusty dzień. W kroku 4 dodasz pierwsze bloki.
-              </div>
+            {blocks.length === 0 && (
+              <span className="p-3.5 text-[12.5px] text-[#6b6b73]">
+                {step === 1 ? "Pusty dzień. Ułożysz go w następnym kroku." : "Pusty dzień. Przeciągnij pierwszy blok na oś."}
+              </span>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            {["w-[45%]", "w-[35%]"].map((w) => (
-              <div key={w} className="flex h-[90px] flex-col gap-2 rounded-xl border border-black/[.06] p-3.5">
-                <span className={cn("block h-2 rounded-[4px] bg-subtle", w)} />
-                <span className="block h-2 w-3/4 rounded-[4px] bg-subtle" />
+          {nawyk && (
+            <div className={cn(KARTA, "flex-none", WEJSCIE)}>
+              <div className="flex h-9 items-center justify-between border-b border-black/[.07] px-3.5">
+                <span className="kk">
+                  :: 03 · <b>nawyki</b>
+                </span>
+                <span className="kk">0/1</span>
               </div>
-            ))}
-          </div>
-          {dymek && (
-            <div
-              data-testid="pv-toast"
-              className="absolute top-[300px] left-[150px] z-[3] flex w-[250px] gap-2.5 rounded-xl bg-[#18181b] px-3.5 py-3 text-[#fafafa] shadow-[0_16px_32px_-12px_rgba(0,0,0,.4)]"
-            >
-              <span className="grid size-7 flex-none place-items-center rounded-[8px] bg-[#fde68a] text-[#713f12]">
-                <Bell className="size-3.5" strokeWidth={2.5} />
-              </span>
-              <span>
-                {/* „5 min”, nie 10 jak w makiecie: przypomnienie przychodzi 5 min przed blokiem (decyzja C4) */}
-                <span className="block font-semibold">{`Za 5 min · ${pierwszy.title}`}</span>
-                <span className="mt-0.5 block text-[#a1a1aa]">{`Start o ${godzina(pierwszy.od)}`}</span>
-              </span>
+              <div className="flex h-[38px] items-center gap-2.5 px-3.5 text-[12.5px]">
+                <span className="mr-0.5 size-4 flex-none rounded-[4px] border border-[#8a8a86] bg-white" />
+                <b className="min-w-0 flex-1 truncate font-medium">{nawyk}</b>
+                <span className="max-w-[260px] truncate text-[11px] text-[#6b6b73]">{pora?.phrase}</span>
+              </div>
             </div>
           )}
         </div>

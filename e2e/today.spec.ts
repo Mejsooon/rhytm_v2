@@ -268,11 +268,11 @@ test.describe("Dziś: menu i pierwsze kroki (web)", () => {
     };
     const kroki = web.getByRole("region", { name: "Pierwsze kroki" });
 
-    await kroki.getByRole("checkbox", { name: "Oznacz jako zrobione: Włącz powiadomienia" }).click();
+    await kroki.getByRole("checkbox", { name: "Oznacz jako zrobione: Włącz przypomnienia" }).click();
     await expect.poll(async () => (await profil())?.first_steps).toEqual({ push: true });
     await page.reload();
     await expect(
-      kroki.getByRole("checkbox", { name: "Odznacz: Włącz powiadomienia", exact: true }),
+      kroki.getByRole("checkbox", { name: "Odznacz: Włącz przypomnienia", exact: true }),
     ).toBeVisible();
 
     await kroki.getByRole("button", { name: "Ukryj", exact: true }).click();

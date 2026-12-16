@@ -41,7 +41,7 @@ export async function createConfirmedUser(
   return createUser(email, password, onboarded, false);
 }
 
-// Konto przed zakończeniem onboardingu, ale z zapisanymi krokami 1–4 (onboarding_step = 5) — do zrzutów ekranów
+// Konto przed zakończeniem onboardingu, ale z zapisanymi krokami 1–2 (onboarding_step = 3) — do zrzutów ekranów
 export async function createUserAtOnboardingEnd(
   email: string,
   password: string,
@@ -93,34 +93,16 @@ async function createUser(
         timezone: "Europe/Warsaw",
         week_start: "mon",
         clock: "24",
-        roles: ["studia", "run"],
-        weekly_km_goal: 30,
-        sleep_goal_min: 480,
-        referral_source: "friend",
+        goals: ["train", "learn", "proj"],
+        modules: ["nauka", "projekty"],
+        tracked_sports: { run: { on: false, goal: null }, gym: { on: true, goal: null } },
         pending_pages: [],
-        onboarding_step: 5,
+        onboarding_step: 3,
       })
       .eq("user_id", data.user.id);
     if (blad)
       throw new Error(
         `Nie udało się ustawić profilu onboardingu: ${blad.message}`,
-      );
-    const { error: bladPowiadomien } = await admin
-      .from("notification_settings")
-      .upsert(
-        {
-          user_id: data.user.id,
-          push_enabled: false,
-          before_block_min: 5,
-          renewals_enabled: true,
-          weekly_summary: true,
-          habits_enabled: false,
-        },
-        { onConflict: "user_id" },
-      );
-    if (bladPowiadomien)
-      throw new Error(
-        `Nie udało się ustawić powiadomień: ${bladPowiadomien.message}`,
       );
   }
 

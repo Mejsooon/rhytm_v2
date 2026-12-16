@@ -19,7 +19,7 @@ import { HelpMenu, KLUCZ_NOWOSCI, NOWOSCI } from "./help-menu";
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  firstStepsCount.mockResolvedValue(1);
+  firstStepsCount.mockResolvedValue({ done: 1, total: 5 });
   setFirstStepsHidden.mockResolvedValue({ ok: true });
 });
 
