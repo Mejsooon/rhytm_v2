@@ -97,13 +97,14 @@ const filterCond = z.object({
 const tableView = z.object({
   id: z.string().min(1).max(64),
   name: z.string().trim().min(1).max(60),
+  // Karta otwarta przed wdrożeniem wysyła widoki bez `icon` i `hide_title`
+  icon: pageIconSchema.default(""),
   layout: z.enum(LAYOUTS),
   filters: z.array(filterCond).max(50),
   sort: z.array(sortKey).max(10),
   hidden_field_ids: z.array(z.string().max(64)).max(200),
   group_by: z.string().min(1).max(64).nullable(),
   date_field: z.string().min(1).max(64).nullable(),
-  // Karta otwarta przed wdrożeniem wysyła widoki bez tego klucza
   hide_title: z.boolean().default(false),
 });
 
