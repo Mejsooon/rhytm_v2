@@ -1,10 +1,10 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-16 (Ustawienia i Kosz gotowe na gałęzi, PR 104; czekają na migrację i „scal do main”).
+Ostatnia aktualizacja: 2026-12-16 (Ustawienia i Kosz scalone, PR 104; następne: Logowanie i Onboarding).
 
 ## Następny krok (start w nowym czacie)
 
-**Teraz: Ustawienia i Kosz są gotowe na `feat/ustawienia-data-design` (PR 104)** (spec `specs/2026-12-16-ustawienia-kosz-design.md`, „Do decyzji” 1–14 w `dziennik/2026-12-16.md`). Kolejność: Mejson puszcza migrację `20261230100000_ustawienia_kosz` (`pnpm exec supabase db push --remote`), potem „scal do main”. Następna sekcja: Logowanie i Onboarding.
+**Teraz: Ustawienia i Kosz są scalone (PR 104); czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-16-ustawienia-kosz-design.md`, „Do decyzji” 1–14 w `dziennik/2026-12-16.md`). Migracja `20261230100000_ustawienia_kosz` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia: nawyki i bloki w Koszu nie byłyby widoczne. Następna sekcja: Logowanie i Onboarding.
 
 **Wcześniej: Strony na wzór Notion (kanwa z 16.12) są scalone (PR 100); czekamy, aż Mejson je sprawdzi** (spec `specs/2026-12-16-strony-dokument-design.md`, plan `plans/2026-12-16-strony-dokument.md`, „Do decyzji” 1–12 w `dziennik/2026-12-16.md`). Strona jest dokumentem z blokami, a tabela blokiem „baza danych” z własnymi widokami. Migracja `20261229100000_strony_dokument` jest na produkcji. Po wdrożeniu nie cofać aplikacji: stara wersja nie odczyta dokumentów.
 
