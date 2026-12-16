@@ -6,7 +6,7 @@ const { listOwnIcons, uploadOwnIcon } = vi.hoisted(() => ({ listOwnIcons: vi.fn(
 vi.mock("./own-icons", async (oryginal) => ({ ...(await oryginal<object>()), listOwnIcons, uploadOwnIcon }));
 // Cały zestaw (ok. 2000 przycisków) jsdom rysuje kilka sekund
 vi.mock("lucide-react/dynamic", () => ({ iconNames: ["rocket", "accessibility"], DynamicIcon: () => null }));
-vi.mock("./icon-actions", () => ({ signIcons: async () => ({ ok: true, urls: {} }) }));
+vi.mock("./sign-files", () => ({ signFiles: async () => ({}) }));
 
 import { IconPicker } from "./icon-picker";
 

@@ -4,7 +4,7 @@
 // więc na serwer idzie jedna paczka; adres jest pamiętany przez godzinę, tyle ile żyje podpis.
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
-import { signIcons } from "./icon-actions";
+import { signFiles } from "./sign-files";
 
 const GODZINA = 3_600_000;
 const adresy = new Map<string, { url: string; od: number }>();
@@ -25,9 +25,9 @@ async function wyslij() {
   kolejka.clear();
   for (const path of wszystkie) wDrodze.add(path);
   for (let i = 0; i < wszystkie.length; i += 200) {
-    const wynik = await signIcons(wszystkie.slice(i, i + 200)).catch(() => null);
+    const wynik = await signFiles("page-icons", wszystkie.slice(i, i + 200)).catch(() => ({}));
     const od = Date.now();
-    if (wynik?.ok) for (const [path, url] of Object.entries(wynik.urls)) adresy.set(path, { url, od });
+    for (const [path, url] of Object.entries(wynik)) adresy.set(path, { url, od });
   }
   for (const path of wszystkie) wDrodze.delete(path);
   for (const odswiez of sluchacze) odswiez();

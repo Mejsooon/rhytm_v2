@@ -34,7 +34,6 @@ import {
   fieldConfigSchema,
   fieldNameSchema,
   idSchema,
-  imagePathSchema,
   importNewFieldsSchema,
   importOptionsSchema,
   importRowsSchema,
@@ -940,17 +939,6 @@ export async function fetchLinkTitles(urls: string[]): Promise<{ ok: true; title
   const lista = linksSchema.safeParse(urls);
   if (!lista.success) return { ok: false, message: lista.error.issues[0].message };
   return { ok: true, titles: await linkTitles(lista.data) };
-}
-
-// Adresy zdjęć ważne godzinę (ścieżka → adres); brak ścieżki w wyniku = pliku nie ma
-export async function signImages(paths: string[]): Promise<{ ok: true; urls: Record<string, string> } | Blad> {
-  const { supabase } = await zalogowany();
-  const lista = z.array(imagePathSchema).max(200).safeParse(paths);
-  if (!lista.success) return { ok: false, message: "Nie udało się wczytać zdjęć." };
-  if (!lista.data.length) return { ok: true, urls: {} };
-  const { data, error } = await supabase.storage.from("page-images").createSignedUrls(lista.data, 3600);
-  if (error) return { ok: false, message: "Nie udało się wczytać zdjęć." };
-  return { ok: true, urls: Object.fromEntries(data.flatMap((x) => (x.path && x.signedUrl ? [[x.path, x.signedUrl]] : []))) };
 }
 
 // Komórki wielu wierszy naraz ({id wiersza: {id pola: wartość | null}}); pozostałe komórki zostają

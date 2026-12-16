@@ -3,7 +3,7 @@
 // Wpis treningu siłowego po fakcie (CMGymLog): szablon, data, start i czas trwania, serie zapisywane na bieżąco,
 // „Zapisz trening” z trudnością i notatką. Zakończony trening („Edytuj” z podsumowania) ma „Gotowe” zamiast „Anuluj”.
 // Stan serii trzyma use-gym-store, okna są w gym-dialogs.
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Plus } from "lucide-react";
@@ -83,6 +83,17 @@ const gmm = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStar
 const dataPelna = (iso: string) => `${iso.slice(8)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 const dzienMiesiaca = (iso: string) => `${Number(iso.slice(8, 10))}.${iso.slice(5, 7)}`;
 
+// Pola, które trafiają do bazy dopiero z „Zapisz trening” (serie zapisują się same)
+type Szkic = {
+  dataTxt: string;
+  startTxt: string;
+  // null = nikt nie zmienił, więc po zmianie szablonu idzie za czasem z bazy
+  czasWpisany: string | null;
+  trudnosc: number | null;
+  notatka: string;
+  szablon: boolean;
+};
+
 export function GymLog({
   data,
   initial = null,
@@ -113,13 +124,51 @@ export function GymLog({
   const minutySesji = session.end_local
     ? Math.round((Date.parse(`${session.end_local}Z`) - Date.parse(`${session.start_local}Z`)) / 60000)
     : estimateMinutes(data.templateItems);
-  const [dataTxt, setDataTxt] = useState(() => {
+  const [szkic, setSzkic] = useState<Szkic>(() => {
     const dzien0 = initial?.date ?? dzienSesji;
-    return dataPelna(dzien0 > data.today ? data.today : dzien0);
+    return {
+      dataTxt: dataPelna(dzien0 > data.today ? data.today : dzien0),
+      startTxt: initial?.start ?? startSesji,
+      czasWpisany: null,
+      trudnosc: session.difficulty,
+      notatka: session.note ?? "",
+      szablon: false,
+    };
   });
-  const [startTxt, setStartTxt] = useState(initial?.start ?? startSesji);
-  // null = nikt nie zmienił, więc po zmianie szablonu idzie za czasem z bazy
-  const [czasWpisany, setCzasWpisany] = useState<string | null>(null);
+  const { dataTxt, startTxt, czasWpisany, trudnosc, notatka, szablon } = szkic;
+  // Szkic przeżywa odświeżenie tej karty. Odcisk: nie wraca do treningu zapisanego w międzyczasie gdzie indziej
+  // ani otwartego z innym terminem w adresie.
+  const klucz = `rhytm:wpis-treningu:${session.id}`;
+  const odcisk = JSON.stringify([initial, session.completed && [session.start_local, session.end_local, session.difficulty, session.note]]);
+  const zmien = (patch: Partial<Szkic>) => {
+    const nowy = { ...szkic, ...patch };
+    setSzkic(nowy);
+    try {
+      sessionStorage.setItem(klucz, JSON.stringify({ odcisk, szkic: nowy }));
+    } catch {
+      // Brak miejsca albo zablokowane dane strony: szkic zostaje tylko na ekranie
+    }
+  };
+  const zapomnijSzkic = () => {
+    try {
+      sessionStorage.removeItem(klucz);
+    } catch {
+      // Jak wyżej
+    }
+  };
+  const przywrocSzkic = useEffectEvent(() => {
+    try {
+      const z = JSON.parse(sessionStorage.getItem(klucz) ?? "null") as { odcisk: string; szkic: Szkic } | null;
+      if (z?.odcisk === odcisk) setSzkic(z.szkic);
+    } catch {
+      // Jak wyżej
+    }
+  });
+  useEffect(() => {
+    // Po hydratacji: serwer nie zna szkicu
+    const t = setTimeout(przywrocSzkic);
+    return () => clearTimeout(t);
+  }, []);
   const czasTxt = czasWpisany ?? gmm(minutySesji);
   const dzien = czytajDate(dataTxt);
   const startMin = parseHour(startTxt);
@@ -135,9 +184,6 @@ export function GymLog({
           ? "Start wpisz jako gg:mm, np. 16:00."
           : "Czas trwania wpisz jako g:mm, najwyżej 24 godziny.";
 
-  const [trudnosc, setTrudnosc] = useState<number | null>(session.difficulty);
-  const [notatka, setNotatka] = useState(session.note ?? "");
-  const [szablon, setSzablon] = useState(false);
   const [okno, setOkno] = useState<"dodaj" | "zapisz" | "odrzuc" | null>(null);
   // Szablon wybrany przy wpisanych seriach czeka na potwierdzenie (templateId null = „Pusty”)
   const [zmiana, setZmiana] = useState<{ templateId: string | null } | null>(null);
@@ -257,6 +303,7 @@ export function GymLog({
     });
     if (!w) return;
     if (w.ok) {
+      zapomnijSzkic();
       onDone();
       return;
     }
@@ -275,14 +322,17 @@ export function GymLog({
       if (!(await sklep.flush())) return { ok: false, message: NIEZAPISANE };
       return bezZmian ? { ok: true } : saveGymLog(session.id, { ...termin, difficulty: trudnosc, note: notatka, updateTemplate: false });
     });
-    if (w?.ok) onDone();
-    else if (w) toast.error(w.message);
+    if (w?.ok) {
+      zapomnijSzkic();
+      onDone();
+    } else if (w) toast.error(w.message);
   }
 
   async function anuluj() {
     setCzeka(true);
     const w = await sklep.replaceAll(() => cancelGymLog(session.id));
     if (w.ok) {
+      zapomnijSzkic();
       onCancelled();
       // replace, bo „wstecz” do usuniętego szkicu dałoby stronę 404
       router.replace(powrot);
@@ -423,9 +473,9 @@ export function GymLog({
               <span className="kk mr-1 self-center">
                 :: <b>Dane treningu</b>
               </span>
-              {poleTerminu("Data", "dd.mm.rrrr", dataTxt, dzien === null || dzien > today, setDataTxt)}
-              {poleTerminu("Start", "gg:mm", startTxt, startMin === null, setStartTxt)}
-              {poleTerminu("Czas trwania", "g:mm", czasTxt, minuty === null, setCzasWpisany)}
+              {poleTerminu("Data", "dd.mm.rrrr", dataTxt, dzien === null || dzien > today, (v) => zmien({ dataTxt: v }))}
+              {poleTerminu("Start", "gg:mm", startTxt, startMin === null, (v) => zmien({ startTxt: v }))}
+              {poleTerminu("Czas trwania", "g:mm", czasTxt, minuty === null, (v) => zmien({ czasWpisany: v }))}
               {bladTerminu && (
                 <p id="blad-terminu" role="alert" className={cn(FERR, "min-w-[160px] flex-1 self-center")}>
                   {bladTerminu}
@@ -617,12 +667,12 @@ export function GymLog({
           records={rekordy.map((r) => r.tekst)}
           empty={puste}
           difficulty={trudnosc}
-          onDifficulty={setTrudnosc}
+          onDifficulty={(v) => zmien({ trudnosc: v })}
           note={notatka}
-          onNote={setNotatka}
+          onNote={(v) => zmien({ notatka: v })}
           templateName={session.template_id === null ? null : (data.templateName ?? "")}
           template={szablon}
-          onTemplate={setSzablon}
+          onTemplate={(v) => zmien({ szablon: v })}
           newTemplateName={session.title}
           error={blad}
           pending={pending}

@@ -60,6 +60,7 @@ const otworzZapis = async () => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  sessionStorage.clear();
   for (const a of [...Object.values(akcje), ...Object.values(gym), saveExercise]) a.mockResolvedValue({ ok: true, id: SESJA });
 });
 
@@ -396,5 +397,42 @@ describe("zapis i wyjście", () => {
     await waitFor(() =>
       expect(gym.saveGymLog).toHaveBeenCalledWith(SESJA, { date: "2026-11-19", start: "14:30", durationMin: 54, difficulty: 7, note: "dobra energia", updateTemplate: false }),
     );
+  });
+});
+
+describe("szkic po odświeżeniu karty", () => {
+  const wartosci = () => ["Data", "Start", "Czas trwania"].map((n) => (screen.getByRole("textbox", { name: n }) as HTMLInputElement).value);
+  const wpisz = (name: string, value: string) => fireEvent.change(screen.getByRole("textbox", { name }), { target: { value } });
+
+  it("data, start, czas, trudność i notatka wracają, a po zapisie znikają", async () => {
+    const dane = szkic();
+    const { unmount } = render(<GymView data={dane} />);
+    wpisz("Data", "17.11.2026");
+    wpisz("Start", "18:30");
+    wpisz("Czas trwania", "1:20");
+    const zapis = await otworzZapis();
+    fireEvent.change(zapis.getByRole("textbox"), { target: { value: "ciężko, ale poszło" } });
+    unmount();
+
+    render(<GymView data={dane} />);
+    await waitFor(() => expect(wartosci()).toEqual(["17.11.2026", "18:30", "1:20"]));
+    const drugi = await otworzZapis();
+    expect((drugi.getByRole("textbox") as HTMLTextAreaElement).value).toBe("ciężko, ale poszło");
+    expect(sessionStorage).toHaveLength(1);
+    gym.saveGymLog.mockResolvedValue({ ok: true });
+    await userEvent.click(drugi.getByRole("button", { name: /Zapisz trening/ }));
+    expect(gym.saveGymLog).toHaveBeenCalledWith(SESJA, expect.objectContaining({ date: "2026-11-17", start: "18:30", durationMin: 80, note: "ciężko, ale poszło" }));
+    await waitFor(() => expect(sessionStorage).toHaveLength(0));
+  });
+
+  it("nie wraca do treningu zapisanego w międzyczasie gdzie indziej", async () => {
+    const { unmount } = render(<GymView data={szkic()} />);
+    wpisz("Start", "18:30");
+    unmount();
+    const dane = zakonczony();
+    render(<GymView data={dane} />);
+    await userEvent.click(przycisk("Edytuj"));
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(wartosci()[1]).toBe(dane.session.start_local.slice(11, 16));
   });
 });

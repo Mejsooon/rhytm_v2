@@ -7,7 +7,7 @@ const { akcje, toast } = vi.hoisted(() => ({
   akcje: Object.fromEntries(
     [
       "addColumn", "addOption", "copyRows", "deleteColumn", "deletePageRows", "importRows", "insertRow", "purgePageRows", "reorderFields", "restoreColumn", "restorePageRows", "saveColumn", "saveRowBody",
-      "saveTableSettings", "setRowValues", "signImages", "fillDatabase", "setDatabase", "setRowIcon", "cloneDatabase", "createDatabase", "createSubpage", "openRowContent", "savePageBody", "updatePage", "setFavorite",
+      "saveTableSettings", "setRowValues", "fillDatabase", "setDatabase", "setRowIcon", "cloneDatabase", "createDatabase", "createSubpage", "openRowContent", "savePageBody", "updatePage", "setFavorite",
     ].map((n) => [n, vi.fn()]),
   ) as Record<string, ReturnType<typeof vi.fn>>,
   toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn(), getToasts: vi.fn(() => []) }),
@@ -16,6 +16,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 vi.mock("sonner", () => ({ toast }));
 vi.mock("../actions", () => akcje);
 vi.mock("../doc-actions", () => akcje);
+
+const signFiles = vi.hoisted(() => vi.fn<(bucket: string, paths: string[]) => Promise<Record<string, string>>>());
+vi.mock("../sign-files", () => ({ signFiles }));
 
 import type { LoadedDatabase } from "../load-page";
 import { PageProvider, usePageContext } from "../page-context";
@@ -230,19 +233,19 @@ it("okładki kart: zdjęcia podpisane jedną prośbą, a wygasły adres pobrany 
   obraz("c", "u1/aparat.png");
   obraz("d", "u1/rower.png");
   dane.rows.find((r) => r.id === "e")!.body = [{ id: "t", type: "paragraph", content: [{ type: "text", text: "Koniecznie z mapami", styles: {} }] }];
-  akcje.signImages.mockImplementation(async (paths: string[]) => ({ ok: true, urls: Object.fromEntries(paths.map((p) => [p, `https://x.test/${p}?${akcje.signImages.mock.calls.length}`])) }));
+  signFiles.mockImplementation(async (_, paths) => Object.fromEntries(paths.map((p) => [p, `https://x.test/${p}?${signFiles.mock.calls.length}`])));
   const u = pokaz(dane);
   await u.click(screen.getByRole("button", { name: "Dodaj widok" }));
   await u.click(await screen.findByRole("menuitem", { name: "Karty" }));
   const zdjecia = () => [...document.querySelectorAll("article img")].map((i) => i.getAttribute("src"));
   await waitFor(() => expect(zdjecia()).toEqual(["https://x.test/u1/aparat.png?1", "https://x.test/u1/rower.png?1"]));
-  expect(akcje.signImages.mock.calls).toEqual([[["u1/aparat.png", "u1/rower.png"]]]);
+  expect(signFiles.mock.calls).toEqual([["page-images", ["u1/aparat.png", "u1/rower.png"]]]);
   expect(screen.getByText("Koniecznie z mapami")).toBeTruthy();
   fireEvent.error(document.querySelector("article img")!);
   await waitFor(() => expect(zdjecia()[0]).toBe("https://x.test/u1/aparat.png?2"));
   fireEvent.error(document.querySelector("article img")!);
   await waitFor(() => expect(zdjecia()).toHaveLength(1));
-  expect(akcje.signImages).toHaveBeenCalledTimes(2);
+  expect(signFiles).toHaveBeenCalledTimes(2);
 });
 
 it("„Pokaż tytuł bazy” chowa nazwę tylko w otwartym widoku, a po włączeniu wraca ta sama", async () => {

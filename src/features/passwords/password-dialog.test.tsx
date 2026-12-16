@@ -14,6 +14,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => 
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/features/pages/actions", () => akcje);
 vi.mock("@/features/vault/actions", () => sejf);
+vi.mock("@/features/vault/get-vault", () => sejf);
 vi.mock("./category-actions", () => kategorie);
 // Bez 600 000 iteracji przy każdym odblokowaniu
 vi.mock("@/features/vault/crypto", async (oryginal) => ({ ...(await oryginal<typeof import("@/features/vault/crypto")>()), unwrapDataKey: vi.fn() }));

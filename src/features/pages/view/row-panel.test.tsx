@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const { akcje, toast } = vi.hoisted(() => ({
   akcje: Object.fromEntries(
-    ["deletePageRows", "insertRow", "saveRowBody", "setRowValues", "signImages", "fetchLinkTitles", "openRowContent", "savePageBody", "updatePage", "setFavorite", "setRowIcon", "createDatabase", "cloneDatabase", "createSubpage", "fillDatabase", "setDatabase", "addColumn", "addOption", "copyRows", "deleteColumn", "importRows", "purgePageRows", "reorderFields", "restoreColumn", "restorePageRows", "saveColumn", "saveTableSettings", "deletePage", "restorePage", "duplicatePage"].map((n) => [n, vi.fn()]),
+    ["deletePageRows", "insertRow", "saveRowBody", "setRowValues", "fetchLinkTitles", "openRowContent", "savePageBody", "updatePage", "setFavorite", "setRowIcon", "createDatabase", "cloneDatabase", "createSubpage", "fillDatabase", "setDatabase", "addColumn", "addOption", "copyRows", "deleteColumn", "importRows", "purgePageRows", "reorderFields", "restoreColumn", "restorePageRows", "saveColumn", "saveTableSettings", "deletePage", "restorePage", "duplicatePage"].map((n) => [n, vi.fn()]),
   ) as Record<string, ReturnType<typeof vi.fn>>,
   toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }),
 }));

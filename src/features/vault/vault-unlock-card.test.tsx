@@ -6,6 +6,7 @@ const { toast, sejf } = vi.hoisted(() => ({ toast: vi.fn(), sejf: { getVault: vi
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./actions", () => sejf);
+vi.mock("./get-vault", () => sejf);
 vi.mock("./crypto", async (oryginal) => ({ ...(await oryginal<typeof import("./crypto")>()), unwrapDataKey: vi.fn() }));
 
 import { addFailure, MAX_TRIES } from "./attempts";

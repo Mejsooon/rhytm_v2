@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-import { countSecrets, createVault, getVault, resetVault, rewrapVault } from "./actions";
+import { countSecrets, createVault, resetVault, rewrapVault } from "./actions";
 
 // Materiał o poprawnym kształcie (sól 16 B, iv 12 B, owinięty klucz 48 B)
 const MATERIAL = {
@@ -47,7 +47,6 @@ beforeEach(() => {
 
 describe("bez sesji", () => {
   it.each([
-    ["getVault", () => getVault()],
     ["createVault", () => createVault(MATERIAL)],
     ["rewrapVault", () => rewrapVault(MATERIAL, "x")],
     ["resetVault", () => resetVault()],
@@ -55,38 +54,6 @@ describe("bez sesji", () => {
   ])("%s przekierowuje na /logowanie", async (_nazwa, akcja) => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(akcja()).rejects.toThrow("REDIRECT:/logowanie");
-  });
-});
-
-describe("getVault", () => {
-  it("zwraca materiał aktywnego sejfu z generation i znacznikami czasu", async () => {
-    const w = await getVault();
-    expect(w).toEqual({
-      ok: true,
-      userId: "u1",
-      settings: { lockMin: 5, clearClipboard: true, askOnReveal: false },
-      vault: {
-        kdf: MATERIAL.kdf,
-        wrapped_key: MATERIAL.wrapped_key,
-        wrap_iv: MATERIAL.wrap_iv,
-        generation: 3,
-        created_at: AKTYWNY.created_at,
-        updated_at: AKTYWNY.updated_at,
-      },
-    });
-    expect(vaults.eq).toHaveBeenCalledWith("user_id", "u1");
-  });
-
-  it("brak wiersza albo status reset → vault: null", async () => {
-    vaults = fakeTable({ single: null });
-    expect(await getVault()).toMatchObject({ ok: true, userId: "u1", vault: null });
-    vaults = fakeTable({ single: { ...AKTYWNY, status: "reset" } });
-    expect(await getVault()).toMatchObject({ ok: true, userId: "u1", vault: null });
-  });
-
-  it("błąd bazy → ok:false", async () => {
-    vaults = fakeTable({ error: { message: "boom" } });
-    expect((await getVault()).ok).toBe(false);
   });
 });
 
@@ -178,7 +145,6 @@ describe("komunikaty błędów", () => {
     vaults = fakeTable({ single: AKTYWNY, error: { message: `boom ${sekret} ${MATERIAL.wrapped_key}` } });
     rpc.mockResolvedValue({ data: null, error: { message: `boom ${sekret}` } });
     const wyniki = [
-      await getVault(),
       await createVault(MATERIAL),
       await rewrapVault(MATERIAL, "x"),
       await resetVault(),
