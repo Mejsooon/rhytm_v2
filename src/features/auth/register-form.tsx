@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 
 import { useAuthScene } from "@/components/auth/auth-frame";
 import { GoogleButton } from "@/components/auth/google-button";
@@ -67,9 +67,16 @@ function Formularz({ onLeaveCode }: { onLeaveCode: () => void }) {
   }
 
   function sprawdz(e: FormEvent<HTMLFormElement>) {
-    setProba(true);
-    if (adresOk && hasloOk && regulamin) return;
     e.preventDefault();
+    setProba(true);
+    if (adresOk && hasloOk && regulamin) {
+      if (pending) return;
+      // Bez `action` na formularzu: po niej React resetuje pola, a Radix odznacza wtedy checkboxy.
+    // method="post": klik przed hydratacją nie wstawi hasła do adresu
+      const dane = new FormData(e.currentTarget);
+      startTransition(() => formAction(dane));
+      return;
+    }
     const pole = !adresOk ? "email" : !hasloOk ? "password" : null;
     if (pole) e.currentTarget.querySelector<HTMLInputElement>(`input[name="${pole}"]`)?.focus();
     else document.getElementById(regulaminId)?.focus();
@@ -84,7 +91,7 @@ function Formularz({ onLeaveCode }: { onLeaveCode: () => void }) {
       <GoogleButton />
       <Separator>albo e-mailem</Separator>
 
-      <form action={formAction} noValidate onSubmit={sprawdz} className="flex flex-col gap-4">
+      <form method="post" noValidate onSubmit={sprawdz} className="flex flex-col gap-4">
         <Field
           label="E-mail"
           name="email"
