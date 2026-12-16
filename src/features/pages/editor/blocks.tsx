@@ -18,15 +18,17 @@ import {
   defaultStyleSpecs,
 } from "@blocknote/core";
 import { createReactBlockSpec } from "@blocknote/react";
+import { Download, ZoomIn } from "lucide-react";
 import { toast } from "sonner";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-import { IMG } from "../doc-model";
+import { IMG, type DocBlock } from "../doc-model";
 import { favicon, isLink, linkDomain, linkHref } from "../page-model";
 import { IMAGE_ACCEPT } from "../row-images";
 import { Drawing } from "./block-icon";
 import { useBlockContext } from "./host";
+import { docImages, downloadImage, ImagePreview, useImageUrl, type PageImage } from "./image-preview";
 
 export const ZLY_ADRES = "To nie wygląda na adres strony.";
 const kolory = { textColor: defaultProps.textColor, backgroundColor: defaultProps.backgroundColor };
@@ -77,26 +79,24 @@ const callout = createReactBlockSpec(
 
 // ---------- Zdjęcie ----------
 
-function Zdjecie({ id, url, caption, onCaption }: { id: string; url: string; caption: string; onCaption: (v: string) => void }) {
+// Wciśnięcie myszy zaznaczyłoby blok i przewinęło stronę, a klik trafiłby obok przycisku. Edytor nasłuchuje poza Reactem.
+const bezZaznaczania = (el: HTMLElement | null) => {
+  if (!el) return;
+  const stop = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  el.addEventListener("mousedown", stop);
+  return () => el.removeEventListener("mousedown", stop);
+};
+
+function Zdjecie({ id, url, name, caption, images, onCaption }: { id: string; url: string; name: string; caption: string; images: () => PageImage[]; onCaption: (v: string) => void }) {
   const { host, uploading, upload } = useBlockContext();
   const path = url.startsWith(IMG) ? url.slice(IMG.length) : "";
-  // `src` pamięta, dla której ścieżki jest adres; null = nie udało się go dostać
-  const [adres, setAdres] = useState<{ path: string; src: string | null } | null>(null);
-  const imageUrl = useRef(host.imageUrl);
-  useEffect(() => {
-    imageUrl.current = host.imageUrl;
-  });
-  useEffect(() => {
-    if (!path) return;
-    let aktualne = true;
-    imageUrl
-      .current(path)
-      .catch(() => null)
-      .then((src) => aktualne && setAdres({ path, src }));
-    return () => {
-      aktualne = false;
-    };
-  }, [path]);
+  const [src, onError] = useImageUrl(path);
+  const [podglad, setPodglad] = useState(false);
+  // Ukryty ekran (Activity) nie odmontowuje się, a podgląd rysuje się w body
+  useLayoutEffect(() => () => setPodglad(false), []);
 
   if (!path) {
     const trwa = uploading.has(id);
@@ -119,17 +119,27 @@ function Zdjecie({ id, url, caption, onCaption }: { id: string; url: string; cap
       </label>
     );
   }
-  const gotowe = adres?.path === path ? adres : null;
   return (
     <figure>
-      {gotowe?.src ? (
-        // Podpisany adres z magazynu: next/image nie ma tu czego zmniejszać ani zapamiętać
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={gotowe.src} alt={caption} draggable={false} onError={() => setAdres({ path, src: null })} />
+      {src ? (
+        <>
+          {/* Podpisany adres z magazynu: next/image nie ma tu czego zmniejszać ani zapamiętać */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt={caption} draggable={false} onError={onError} onDoubleClick={() => setPodglad(true)} />
+          <div className="dx-im" ref={bezZaznaczania}>
+            <button type="button" aria-label="Powiększ zdjęcie" title="Powiększ · dwuklik" onClick={() => setPodglad(true)}>
+              <ZoomIn aria-hidden="true" />
+            </button>
+            <button type="button" aria-label="Pobierz zdjęcie" title="Pobierz" onClick={() => void downloadImage(host, { path, name })}>
+              <Download aria-hidden="true" />
+            </button>
+          </div>
+          {podglad && <ImagePreview images={images()} start={id} onClose={() => setPodglad(false)} />}
+        </>
       ) : (
         <div className="dx-dr" role="status">
           <Drawing name="image" size={20} stroke={1.8} />
-          {gotowe ? "Nie udało się wczytać zdjęcia" : "Wczytuję zdjęcie…"}
+          {src === null ? "Nie udało się wczytać zdjęcia" : "Wczytuję zdjęcie…"}
         </div>
       )}
       <input aria-label="Podpis zdjęcia" placeholder="Dodaj podpis" value={caption} maxLength={500} onChange={(e) => onCaption(e.target.value)} />
@@ -141,7 +151,14 @@ const image = createReactBlockSpec(
   { type: "image", propSchema: { url: { default: "" }, caption: { default: "" }, name: { default: "" } }, content: "none" },
   {
     render: ({ block, editor }) => (
-      <Zdjecie id={block.id} url={block.props.url} caption={block.props.caption} onCaption={(caption) => editor.updateBlock(block.id, { props: { caption } })} />
+      <Zdjecie
+        id={block.id}
+        url={block.props.url}
+        name={block.props.name}
+        caption={block.props.caption}
+        images={() => docImages(editor.document as unknown as DocBlock[])}
+        onCaption={(caption) => editor.updateBlock(block.id, { props: { caption } })}
+      />
     ),
     // Adres zdjęcia jest prywatny, na zewnątrz idzie sam podpis
     toExternalHTML: ({ block }) => (block.props.caption ? <p>{block.props.caption}</p> : null),

@@ -34,7 +34,7 @@ export function FormatToolbar() {
     selector: ({ editor: e }) => {
       const b = e.getTextCursorPosition().block;
       const style = e.getActiveStyles() as Record<string, unknown>;
-      return { type: b.type as string, props: b.props as Record<string, unknown>, style, link: e.getSelectedLinkUrl() };
+      return { type: b.type as string, props: b.props as Record<string, unknown>, style, link: e.getSelectedLinkUrl(), calyBlok: "node" in e.prosemirrorState.selection };
     },
   });
 
@@ -56,6 +56,7 @@ export function FormatToolbar() {
     najnowszyLink.current = link;
   });
   useEffect(() => {
+    if (stan.calyBlok) return;
     const dom = editor.domElement;
     const klawisz = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "k") return;
@@ -65,7 +66,7 @@ export function FormatToolbar() {
     };
     dom?.addEventListener("keydown", klawisz, true);
     return () => dom?.removeEventListener("keydown", klawisz, true);
-  }, [editor]);
+  }, [editor, stan.calyBlok]);
 
   // Zmiana typu obejmuje wszystkie zaznaczone bloki z tekstem
   const zamien = (item: string) => {
@@ -83,6 +84,8 @@ export function FormatToolbar() {
   // Wszystkie znaczniki naraz, także link: jeden krok cofania
   const wyczysc = () => editor.transact((tr) => void tr.removeMark(tr.selection.from, tr.selection.to));
 
+  // Zaznaczony cały blok bez tekstu (zdjęcie, baza danych, kreska): nie ma czego formatować
+  if (stan.calyBlok) return null;
   return (
     <div
       className="dx-f"
