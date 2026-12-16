@@ -318,7 +318,12 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
         }}
       >
         {/* Zielone tło bloku z otwartym menu, bez bloków wciętych pod nim; id jest sprawdzone w cleanDoc */}
-        {menu && <style>{`.dx [data-id="${menu.id}"] .bn-block-content:not([data-id="${menu.id}"] .bn-block-group *){border-radius:4px;background:rgba(63,115,80,.1)!important}`}</style>}
+        {/* Tło zaznaczonego bloku wychodzi poza treść: 14 px wokół bazy, 5 px wokół pozostałych; zastępuje tło z editor.css */}
+        {menu && (
+          <style>{`.dx [data-id="${menu.id}"] .bn-block-content:not([data-id="${menu.id}"] .bn-block-group *){
+            ${wybrany?.type === "database" ? "border-radius:2px;box-shadow:0 0 0 14px rgba(63,115,80,.1)" : "border-radius:3px;box-shadow:0 0 0 5px rgba(63,115,80,.1)"};
+            background:rgba(63,115,80,.1)!important;&::after{content:none!important}}`}</style>
+        )}
         <BlockNoteViewRaw
           editor={editor}
           theme="light"

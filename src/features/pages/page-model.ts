@@ -571,7 +571,7 @@ export const VIEW_NAMES: Record<ViewLayout, string> = { table: "Tabela", board: 
 export const LAYOUTS = Object.keys(VIEW_NAMES) as ViewLayout[];
 
 const czyWidok = (x: unknown): x is TableView => !!x && typeof x === "object" && typeof (x as TableView).id === "string";
-const stanWidoku = (v: ViewState): ViewState => ({ layout: v.layout, filters: v.filters, sort: v.sort, hidden_field_ids: v.hidden_field_ids, group_by: v.group_by, date_field: v.date_field });
+const stanWidoku = (v: ViewState): ViewState => ({ layout: v.layout, filters: v.filters, sort: v.sort, hidden_field_ids: v.hidden_field_ids, group_by: v.group_by, date_field: v.date_field, hide_title: v.hide_title });
 
 // Ustawienia bazy: brakujące klucze domyślne, bez śladów po usuniętych kolumnach. Dawny zapis (D 16): „Wszystkie” staje się
 // pierwszym widokiem, a zapisane widoki następnymi; otwarty widok bierze to, co było na ekranie.
@@ -588,6 +588,7 @@ export function readSettings(raw: unknown, fields: PageField[]): TableSettings {
       hidden_field_ids: lista<string>(v.hidden_field_ids).filter((id) => fields.some((f) => f.id === id && !f.isTitle)),
       group_by: kolumna(v.group_by),
       date_field: kolumna(v.date_field),
+      hide_title: v.hide_title === true,
     };
   };
   const zapisane = lista<unknown>(s.views).filter(czyWidok);
@@ -645,6 +646,7 @@ export const newView = (layout: ViewLayout, views: TableView[] = []): TableView 
   hidden_field_ids: [],
   group_by: null,
   date_field: null,
+  hide_title: false,
 });
 
 // Zmiany widoków zwracają to, co trzeba podać do store.setSettings

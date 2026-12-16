@@ -244,3 +244,25 @@ it("okładki kart: zdjęcia podpisane jedną prośbą, a wygasły adres pobrany 
   await waitFor(() => expect(zdjecia()).toHaveLength(1));
   expect(akcje.signImages).toHaveBeenCalledTimes(2);
 });
+
+it("„Pokaż tytuł bazy” chowa nazwę tylko w otwartym widoku, a po włączeniu wraca ta sama", async () => {
+  const u = pokaz(zakupy());
+  const tytul = () => screen.queryByRole("textbox", { name: "Nazwa bazy danych" }) as HTMLInputElement | null;
+  await u.click(screen.getByRole("button", { name: "Ustawienia widoku" }));
+  const przelacznik = screen.getByRole("switch", { name: "Pokaż tytuł bazy" });
+  await u.click(przelacznik);
+  expect(tytul()).toBeNull();
+  await waitFor(() => expect(akcje.saveTableSettings).toHaveBeenCalled());
+  const [, zapisane] = akcje.saveTableSettings.mock.calls.at(-1)!;
+  expect(zapisane.views.map((v: { hide_title: boolean }) => v.hide_title).filter(Boolean)).toHaveLength(1);
+  await u.keyboard("{Escape}");
+
+  const [pierwszy, drugi] = within(screen.getByRole("group", { name: "Widoki" })).getAllByRole("button");
+  await u.click(drugi);
+  expect(tytul()!.value).toBe("Na co zbieram");
+  await u.click(pierwszy);
+  expect(tytul()).toBeNull();
+  await u.click(screen.getByRole("button", { name: "Ustawienia widoku" }));
+  await u.click(screen.getByRole("switch", { name: "Pokaż tytuł bazy" }));
+  expect(tytul()!.value).toBe("Na co zbieram");
+});

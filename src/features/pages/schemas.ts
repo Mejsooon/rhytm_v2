@@ -103,6 +103,8 @@ const tableView = z.object({
   hidden_field_ids: z.array(z.string().max(64)).max(200),
   group_by: z.string().min(1).max(64).nullable(),
   date_field: z.string().min(1).max(64).nullable(),
+  // Karta otwarta przed wdrożeniem wysyła widoki bez tego klucza
+  hide_title: z.boolean().default(false),
 });
 
 // StoredSettings z table-model

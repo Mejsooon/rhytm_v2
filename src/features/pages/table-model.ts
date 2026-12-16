@@ -64,6 +64,8 @@ export type TableView = {
   // Kolumna Tablicy i Kalendarza; null = pierwsza pasująca
   group_by: string | null;
   date_field: string | null;
+  // Nazwa bazy nad zakładkami schowana w tym widoku; sama nazwa zostaje zapisana
+  hide_title: boolean;
 };
 export type ViewState = Omit<TableView, "id" | "name">;
 

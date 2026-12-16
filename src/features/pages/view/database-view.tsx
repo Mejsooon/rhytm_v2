@@ -128,7 +128,7 @@ function Baza({ pelny }: { pelny: DatabaseStore }) {
       // są poza warstwami Tailwinda, stąd `!` przy klasach w tabeli i <div> zamiast <p>.
       className="min-w-0 text-[14px] leading-5 wrap-normal text-[#18181b] caret-[#18181b] outline-none"
     >
-      <Tytul store={store} />
+      {!settings.hide_title && <Tytul store={store} />}
       <div className="flex min-h-[42px] flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
         <ViewTabs
           store={store}

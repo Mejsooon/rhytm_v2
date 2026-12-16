@@ -64,6 +64,9 @@ export function SortButton({ store }: { store: DatabaseStore }) {
   );
 }
 
+const SUWAK =
+  "relative ml-auto h-[18px] w-8 flex-none rounded-full bg-[#8a8a86] transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-3.5 after:rounded-full after:bg-white after:shadow-[0_1px_2px_rgba(0,0,0,.2)] after:transition-transform group-aria-checked:bg-[#3f7350] group-aria-checked:after:translate-x-3.5 motion-reduce:transition-none motion-reduce:after:transition-none";
+
 export function ViewSettings({
   store,
   tree,
@@ -118,6 +121,10 @@ export function ViewSettings({
             />
           </div>
         )}
+        <button type="button" role="switch" aria-checked={!settings.hide_title} onClick={() => store.setSettings({ hide_title: !settings.hide_title })} className={cn(POZYCJA, "group -mx-2 w-auto")}>
+          Pokaż tytuł bazy
+          <span aria-hidden="true" className={SUWAK} />
+        </button>
         {fields.length > 1 && (
           <div className={FLD}>
             <span className={LBL}>Widoczne kolumny</span>
@@ -137,10 +144,7 @@ export function ViewSettings({
                     >
                       <TypeIcon type={f.type} className="text-[#6b6b73]" />
                       <span className="min-w-0 truncate">{f.name}</span>
-                      <span
-                        aria-hidden="true"
-                        className="relative ml-auto h-[18px] w-8 flex-none rounded-full bg-[#8a8a86] transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-3.5 after:rounded-full after:bg-white after:shadow-[0_1px_2px_rgba(0,0,0,.2)] after:transition-transform group-aria-checked:bg-[#3f7350] group-aria-checked:after:translate-x-3.5 motion-reduce:transition-none motion-reduce:after:transition-none"
-                      />
+                      <span aria-hidden="true" className={SUWAK} />
                     </button>
                   );
                 })}
