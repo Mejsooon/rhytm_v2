@@ -17,7 +17,7 @@ import {
   restoreRow,
   type TrashData,
 } from "@/features/pages/actions";
-import { BLAD_ZAPISU, MODUL_JUZ_JEST } from "@/features/pages/messages";
+import { BLAD_ZAPISU } from "@/features/pages/messages";
 import { restoreDatabase, deleteDatabaseForever } from "@/features/pages/doc-actions";
 import { rowsForm, rowsLabel } from "@/features/pages/rows-label";
 import { showLimit } from "@/features/plan/limits";

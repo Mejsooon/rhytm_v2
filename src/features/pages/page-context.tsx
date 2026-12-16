@@ -66,16 +66,31 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
   const [subpages, setSubpages] = useState(() => new Map(data.subpages.map((s) => [s.id, s])));
   const [panel, setPanel] = useState<OpenRow[]>([]);
   const [kolejnosc, setKolejnosc] = useState<ReadonlyMap<string, readonly string[]>>(new Map());
-  // Zmiana zestawu silników musi odświeżyć bloki, które na nie czekają
-  const [zestaw, setZestaw] = useState(0);
 
   const [rejestr] = useState(() => {
     const silniki = new Map<string, DatabaseEngine>();
     // Baza z treści wiersza → id wiersza: po zmianach na serwerze czyta się ją przez ten wiersz
     const wiersze = new Map<string, string>();
     const powstajace = new Set<Promise<unknown>>();
-    return { silniki, wiersze, powstajace };
+    // Numer zestawu silników: jego zmiana odświeża bloki, które na nie czekają
+    let nr = 0;
+    const sluchacze = new Set<() => void>();
+    return {
+      silniki,
+      wiersze,
+      powstajace,
+      zmieniony() {
+        nr += 1;
+        sluchacze.forEach((f) => f());
+      },
+      numer: () => nr,
+      subscribe(f: () => void) {
+        sluchacze.add(f);
+        return () => void sluchacze.delete(f);
+      },
+    };
   });
+  const zestaw = useSyncExternalStore(rejestr.subscribe, rejestr.numer, rejestr.numer);
 
   const [staly] = useState(() => {
     const { silniki, wiersze, powstajace } = rejestr;
@@ -83,11 +98,11 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
 
     function dodaj(db: LoadedDatabase, rowId: string | null, gotowa?: Promise<boolean>) {
       if (rowId) wiersze.set(db.id, rowId);
-      const pobierz = rowId ? () => void wczytajWiersz(rowId) : () => odswiezStrone.current();
+      const pobierz = rowId ? () => void wczytajWiersz(rowId) : () => odswiezStrone();
       silniki.set(db.id, createDatabaseStore(db, data.today, pobierz, gotowa));
     }
     // Ustawiane po renderze, bo router żyje w komponencie
-    const odswiezStrone = { current: () => {} };
+    let odswiezStrone = () => {};
     for (const db of data.databases) dodaj(db, null);
 
     async function wczytajWiersz(rowId: string) {
@@ -103,7 +118,7 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
         if (jest) jest.adopt(db);
         else dodaj(db, rowId);
       }
-      setZestaw((n) => n + 1);
+      rejestr.zmieniony();
       return { databases: w.databases.map((d) => d.id), pages: w.pages };
     }
 
@@ -115,19 +130,22 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
           powstajace.delete(gotowa);
           if (w?.ok) return true;
           silniki.delete(db.id);
-          setZestaw((n) => n + 1);
+          rejestr.zmieniony();
           pokazBlad(w);
           return false;
         });
       powstajace.add(gotowa);
       dodaj(db, place.rowId, gotowa);
-      setZestaw((n) => n + 1);
+      rejestr.zmieniony();
       return gotowa;
     }
 
     return {
       doc,
-      odswiezStrone,
+      odswiez: () => odswiezStrone(),
+      ustawOdswiezanie(f: () => void) {
+        odswiezStrone = f;
+      },
       loadRow: wczytajWiersz,
       newDatabase(place: Place, layout: ViewLayout): string {
         const id = crypto.randomUUID();
@@ -154,14 +172,14 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
         void gotowa.then((ok) => {
           if (!ok) return;
           if (place.rowId) void wczytajWiersz(place.rowId);
-          else odswiezStrone.current();
+          else odswiezStrone();
         });
         return id;
       },
     };
   });
   useLayoutEffect(() => {
-    staly.odswiezStrone.current = odswiez;
+    staly.ustawOdswiezanie(() => odswiez());
   }, [staly]);
 
   // Nowe dane z serwera po odświeżeniu
@@ -177,11 +195,11 @@ export function PageProvider({ data, children }: { data: LoadedPage; children: R
         const jest = rejestr.silniki.get(db.id);
         if (jest) jest.adopt(db);
         else {
-          rejestr.silniki.set(db.id, createDatabaseStore(db, data.today, () => staly.odswiezStrone.current()));
+          rejestr.silniki.set(db.id, createDatabaseStore(db, data.today, staly.odswiez));
           nowe = true;
         }
       }
-      if (nowe) setZestaw((n) => n + 1);
+      if (nowe) rejestr.zmieniony();
     }
     staly.doc.adopt(data);
   }, [data, rejestr, staly]);

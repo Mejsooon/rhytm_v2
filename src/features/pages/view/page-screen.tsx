@@ -4,12 +4,12 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { Copy, Ellipsis, FileText, Image as ImageIcon, Link2, ListTodo, Smile, Star, Table, Trash2 } from "lucide-react";
+import { Copy, Ellipsis, FileText, FoldHorizontal, Image as ImageIcon, Link2, ListTodo, Smile, Star, Table, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { showLimit } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
@@ -179,9 +179,13 @@ function Strona({ data, open, fresh }: { data: LoadedPage; open: OpenRow[]; fres
                   <Copy aria-hidden="true" />
                   Duplikuj
                 </DropdownMenuItem>
-                <DropdownMenuCheckboxItem checked={page.narrow} onCheckedChange={(narrow) => setPage({ narrow })}>
+                <DropdownMenuItem role="menuitemcheckbox" aria-checked={page.narrow} onSelect={() => setPage({ narrow: !page.narrow })}>
+                  <FoldHorizontal aria-hidden="true" />
                   Wąska kolumna
-                </DropdownMenuCheckboxItem>
+                  <span aria-hidden="true" className={cn("ml-auto flex h-[18px] w-8 items-center rounded-full p-0.5 transition-colors", page.narrow ? "justify-end bg-[#3f7350]" : "bg-[#d4d4d8]")}>
+                    <i className="size-3.5 rounded-full bg-white" />
+                  </span>
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={() => void usun()}>
                   <Trash2 aria-hidden="true" />
