@@ -16,46 +16,46 @@ const SAFARI_MAC =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 
 describe("describeUserAgent", () => {
-  it("Chrome na Linuksie", () => {
+  it("Chrome on Linux", () => {
     expect(describeUserAgent(CHROME_LINUX)).toEqual({
       label: "Chrome · Linux",
       mobile: false,
     });
   });
 
-  it("Chrome na Windows", () => {
+  it("Chrome on Windows", () => {
     expect(describeUserAgent(CHROME_WINDOWS)).toEqual({
       label: "Chrome · Windows",
       mobile: false,
     });
   });
 
-  it("Safari na iPhonie jest mobilny", () => {
+  it("Safari on an iPhone is mobile", () => {
     expect(describeUserAgent(SAFARI_IPHONE)).toEqual({
       label: "Safari · iPhone",
       mobile: true,
     });
   });
 
-  it("Firefox na Androidzie jest mobilny", () => {
+  it("Firefox on Android is mobile", () => {
     expect(describeUserAgent(FIREFOX_ANDROID)).toEqual({
       label: "Firefox · Android",
       mobile: true,
     });
   });
 
-  it("Edge wygrywa z Chrome", () => {
+  it("Edge wins over Chrome", () => {
     expect(describeUserAgent(EDGE_WINDOWS).label).toBe("Edge · Windows");
   });
 
-  it("Safari na macOS", () => {
+  it("Safari on macOS", () => {
     expect(describeUserAgent(SAFARI_MAC)).toEqual({
       label: "Safari · macOS",
       mobile: false,
     });
   });
 
-  it("null → Przeglądarka · nieznany system", () => {
+  it("null → unknown browser and system", () => {
     expect(describeUserAgent(null)).toEqual({
       label: "Przeglądarka · nieznany system",
       mobile: false,

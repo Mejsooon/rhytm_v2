@@ -4,7 +4,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
-import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
+import { MONTHS, type IsoDate } from "@/components/controls/calendar-math";
 import { DNI_PELNE } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -82,7 +82,7 @@ export function NextTime({
             className="flex h-[52px] w-12 flex-none flex-col items-center overflow-hidden rounded-[6px] border border-black/[.07] bg-white font-mono"
           >
             <span className="w-full bg-[#3f7350] text-center text-[11px] leading-4 font-semibold tracking-[.06em] text-white uppercase">
-              {MIESIACE[Number(dzien.slice(5, 7)) - 1].slice(0, 3)}
+              {MONTHS[Number(dzien.slice(5, 7)) - 1].slice(0, 3)}
             </span>
             <b className="text-xl leading-[34px] font-semibold tabular-nums">{Number(dzien.slice(8))}</b>
           </div>

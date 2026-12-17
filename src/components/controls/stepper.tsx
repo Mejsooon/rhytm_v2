@@ -1,7 +1,6 @@
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
-// Licznik „−  wartość  +”: przyciski jak .btn.sm.ic (28 px) i osobne pole wartości.
 
 export function Stepper({
   value,
@@ -19,9 +18,7 @@ export function Stepper({
   decDisabled?: boolean;
   incDisabled?: boolean;
   ariaLabel: string;
-  // Szeroki wariant (.igroup z CSettings): jedna ramka na pełną szerokość kolumny, 32 px, przyciski po bokach z linią.
   wide?: boolean;
-  // Wartość czcionką mono (domyślnie tylko zwykły wariant)
   mono?: boolean;
 }) {
   return (
@@ -50,7 +47,6 @@ export function Stepper({
       </Button>
       <span
         className={cn(
-          // Czcionka mono tylko dla zwykłego wariantu (szeroki ma font-sans)
           `inline-flex h-7 min-w-16 items-center justify-center rounded-md border border-field-border bg-white px-3 ${mono ? "font-mono " : ""}text-sm text-foreground shadow-xs`,
           wide === true &&
             "h-full min-w-0 flex-1 rounded-none border-0 px-2 font-sans tabular-nums shadow-none",

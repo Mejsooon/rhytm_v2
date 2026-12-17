@@ -2,7 +2,6 @@
 
 import { cn } from "@/lib/utils";
 
-// Przełącznik wg .sw z coss.css (36×20); włączony jest zielony (brand) z białą gałką
 export function Switch({
   checked,
   onChange,

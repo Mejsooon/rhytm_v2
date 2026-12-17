@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { StatusBadge } from "./status-badge";
 
 describe("StatusBadge", () => {
-  it("ton green: zielone tło i tekst", () => {
+  it("tone green: green background and text", () => {
     render(<StatusBadge tone="green">OK</StatusBadge>);
     expect(screen.getByText("OK")).toHaveClass(
       "bg-success-soft",
@@ -12,12 +12,12 @@ describe("StatusBadge", () => {
     );
   });
 
-  it("ton outline: biała z ramką", () => {
+  it("tone outline: white with a border", () => {
     render(<StatusBadge tone="outline">Out</StatusBadge>);
     expect(screen.getByText("Out")).toHaveClass("border-input", "bg-white");
   });
 
-  it("ton dark: ciemne tło", () => {
+  it("tone dark: dark background", () => {
     render(<StatusBadge tone="dark">Dark</StatusBadge>);
     expect(screen.getByText("Dark")).toHaveClass(
       "bg-primary",
@@ -25,23 +25,23 @@ describe("StatusBadge", () => {
     );
   });
 
-  it("kolorowe tony mają kropkę, neutralne nie", () => {
-    const tony = ["green", "blue", "orange", "red", "gray", "outline", "dark"] as const;
+  it("colored tones have a dot, neutral ones do not", () => {
+    const tones = ["green", "blue", "orange", "red", "gray", "outline", "dark"] as const;
     render(
       <>
-        {tony.map((t) => (
+        {tones.map((t) => (
           <StatusBadge key={t} tone={t}>
             {t}
           </StatusBadge>
         ))}
       </>,
     );
-    for (const t of tony.slice(0, 4)) expect(screen.getByText(t)).toHaveClass("before:size-1.5");
-    for (const t of tony.slice(4)) expect(screen.getByText(t)).not.toHaveClass("before:size-1.5");
+    for (const t of tones.slice(0, 4)) expect(screen.getByText(t)).toHaveClass("before:size-1.5");
+    for (const t of tones.slice(4)) expect(screen.getByText(t)).not.toHaveClass("before:size-1.5");
     expect(screen.getByText("gray")).toHaveClass("bg-subtle", "px-[7px]");
   });
 
-  it("size lg ma 22 px, domyślnie 20 px", () => {
+  it("size lg is 22 px, the default 20 px", () => {
     render(
       <>
         <StatusBadge tone="gray" size="lg">

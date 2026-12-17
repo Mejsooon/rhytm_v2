@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Award, Plus } from "lucide-react";
 
-import { formatDatePl, MIESIACE } from "@/components/controls/calendar-math";
+import { formatDatePl, MONTHS } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { DNI_SKROT } from "@/features/calendar/pl";
@@ -189,7 +189,7 @@ export function CoursesSide({
                   className="relative -mx-2 grid animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both] grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-[#fafafa]"
                 >
                   <span className={cn(KWADRAT, blisko ? "border-[#ecd77d] bg-[#fffbea]" : "border-black/[.07]")}>
-                    <em className="text-[11px] tracking-[.06em] text-muted-foreground uppercase not-italic">{MIESIACE[Number(date.slice(5, 7)) - 1].slice(0, 3)}</em>
+                    <em className="text-[11px] tracking-[.06em] text-muted-foreground uppercase not-italic">{MONTHS[Number(date.slice(5, 7)) - 1].slice(0, 3)}</em>
                     <b className="text-[15px] font-medium">{date.slice(8)}</b>
                   </span>
                   <span className="flex min-w-0 flex-col">

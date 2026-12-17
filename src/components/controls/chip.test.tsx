@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Chip } from "./chip";
 
 describe("Chip", () => {
-  it("domyślnie zaznaczony ma zielone tło marki", () => {
+  it("selected has the green brand background by default", () => {
     render(<Chip selected>Pn</Chip>);
     const chip = screen.getByRole("button", { name: "Pn" });
     expect(chip).toHaveAttribute("aria-pressed", "true");
@@ -13,7 +13,7 @@ describe("Chip", () => {
     expect(chip).not.toHaveClass("bg-white");
   });
 
-  it("variant solid: zaznaczony wypełniony na czarno z białym tekstem", () => {
+  it("variant solid: selected is filled black with white text", () => {
     render(
       <Chip selected variant="solid">
         Pn
@@ -29,7 +29,7 @@ describe("Chip", () => {
     expect(chip).not.toHaveClass("text-foreground");
   });
 
-  it("variant solid bez zaznaczenia wygląda jak zwykły chip", () => {
+  it("variant solid without selection looks like a plain chip", () => {
     render(<Chip variant="solid">Wt</Chip>);
     const chip = screen.getByRole("button", { name: "Wt" });
     expect(chip).toHaveAttribute("aria-pressed", "false");
@@ -37,7 +37,7 @@ describe("Chip", () => {
     expect(chip).not.toHaveClass("bg-primary");
   });
 
-  it("wyłączony wybrany chip nie zmienia tła po najechaniu", () => {
+  it("a disabled selected chip keeps its background on hover", () => {
     render(
       <>
         <Chip selected disabled>
@@ -49,20 +49,19 @@ describe("Chip", () => {
         </Chip>
       </>,
     );
-    const wybrany = screen.getByRole("button", { name: "Pn" });
-    const zwykly = screen.getByRole("button", { name: "Wt" });
-    const pelny = screen.getByRole("button", { name: "Śr" });
-    for (const chip of [wybrany, zwykly, pelny]) {
-      // Tło po najechaniu tylko dla włączonego chipa (bez disabled:hover:bg-white)
+    const selected = screen.getByRole("button", { name: "Pn" });
+    const plain = screen.getByRole("button", { name: "Wt" });
+    const solid = screen.getByRole("button", { name: "Śr" });
+    for (const chip of [selected, plain, solid]) {
       expect(chip.className).not.toContain("disabled:hover:");
       expect(chip.className).not.toMatch(/(^|\s)hover:bg-/);
     }
-    expect(wybrany).toHaveClass("enabled:hover:bg-brand-soft");
-    expect(zwykly).toHaveClass("enabled:hover:bg-panel");
-    expect(pelny).toHaveClass("enabled:hover:bg-primary-hover");
+    expect(selected).toHaveClass("enabled:hover:bg-brand-soft");
+    expect(plain).toHaveClass("enabled:hover:bg-panel");
+    expect(solid).toHaveClass("enabled:hover:bg-primary-hover");
   });
 
-  it("dashed (+ Nowa) jak w makiecie: przerywana ramka, szary tekst, bez cienia", () => {
+  it("dashed as in the mockup: dashed border, gray text, no shadow", () => {
     render(<Chip dashed>+ Nowa</Chip>);
     expect(screen.getByRole("button", { name: "+ Nowa" })).toHaveClass(
       "border-dashed",

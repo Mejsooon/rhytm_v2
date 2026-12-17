@@ -185,7 +185,7 @@ export function TodayView({
     } else if (openOnLoad === "dodaj") {
       // Szybkie dodawanie to okno powłoki (QuickAddHost), z tekstem z okna szukania. Po bieżącym kroku,
       // bo przy pełnym ładowaniu strony efekt powłoki (nasłuch) rusza po efektach ekranu
-      window.setTimeout(() => window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: { tekst: prosba ?? "" } })));
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: { text: prosba ?? "" } })));
     } else if (openOnLoad === "aktywnosc" || openOnLoad === "bieg" || openOnLoad === "sen") {
       setOkno(openOnLoad);
     } else if (openOnLoad === "nawyk") {

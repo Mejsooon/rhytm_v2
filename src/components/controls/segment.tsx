@@ -4,8 +4,6 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// Segment wg .seg z coss.css: szare tło, wybrany przycisk to biała pigułka z cieniem.
-// Przycisk 28 px.
 export function Segment<T extends string>({
   value,
   onChange,
@@ -17,24 +15,23 @@ export function Segment<T extends string>({
   onChange: (v: T) => void;
   options: { value: T; label: string }[];
   ariaLabel: string;
-  // Wariant „fill” (.seg z flex:1 w COnboarding): kontener i przyciski na pełną szerokość kolumny
   fill?: boolean;
 }) {
-  const przyciski = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const buttons = React.useRef<(HTMLButtonElement | null)[]>([]);
 
-  // Strzałki zmieniają wybór i przenoszą fokus (roving tabindex jak w radiogroup)
-  function naKlawisz(e: React.KeyboardEvent, indeks: number) {
-    let cel = indeks;
+  // Arrows change the selection and move focus (roving tabindex, as in a radiogroup)
+  function onKey(e: React.KeyboardEvent, index: number) {
+    let target = index;
     if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-      cel = (indeks + 1) % options.length;
+      target = (index + 1) % options.length;
     } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-      cel = (indeks - 1 + options.length) % options.length;
+      target = (index - 1 + options.length) % options.length;
     } else {
       return;
     }
     e.preventDefault();
-    onChange(options[cel].value);
-    przyciski.current[cel]?.focus();
+    onChange(options[target].value);
+    buttons.current[target]?.focus();
   }
 
   return (
@@ -46,29 +43,29 @@ export function Segment<T extends string>({
         fill && "flex w-full",
       )}
     >
-      {options.map((opcja, i) => {
-        const wybrany = opcja.value === value;
+      {options.map((option, i) => {
+        const selected = option.value === value;
         return (
           <button
-            key={opcja.value}
+            key={option.value}
             ref={(el) => {
-              przyciski.current[i] = el;
+              buttons.current[i] = el;
             }}
             type="button"
             role="radio"
-            aria-checked={wybrany}
-            tabIndex={wybrany ? 0 : -1}
-            onClick={() => onChange(opcja.value)}
-            onKeyDown={(e) => naKlawisz(e, i)}
+            aria-checked={selected}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onChange(option.value)}
+            onKeyDown={(e) => onKey(e, i)}
             className={cn(
               "inline-flex h-7 cursor-pointer items-center justify-center rounded-[7px] border-0 px-2.5 font-medium whitespace-nowrap transition-[box-shadow,background-color,color] duration-150 outline-none focus-visible:shadow-focus",
               fill && "flex-1",
-              wybrany
+              selected
                 ? "bg-white text-foreground shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.06)]"
                 : "bg-transparent text-muted-foreground hover:text-foreground",
             )}
           >
-            <span>{opcja.label}</span>
+            <span>{option.label}</span>
           </button>
         );
       })}

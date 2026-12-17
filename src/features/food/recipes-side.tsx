@@ -1,7 +1,7 @@
 "use client";
 
 // Prawa kolumna przepisów (CMNutritionRecipes, aside): 04 najczęściej gotowane, 05 ostatnio dodane, 06 jak liczymy makro
-import { MIESIACE } from "@/components/controls/calendar-math";
+import { MONTHS } from "@/components/controls/calendar-math";
 import { Progress } from "@/components/ui/progress";
 import { dm } from "@/features/projects/model";
 import { cn } from "@/lib/utils";
@@ -35,7 +35,7 @@ export function RecipesSide({ data, addedId }: { data: FoodData; addedId: string
             {":: 04 · "}
             <b>Najczęściej gotowane</b>
           </span>
-          <span className="kk truncate">{MIESIACE[Number(data.today.slice(5, 7)) - 1]}</span>
+          <span className="kk truncate">{MONTHS[Number(data.today.slice(5, 7)) - 1]}</span>
         </div>
         {top.length > 0 ? (
           <ul className={LISTA}>

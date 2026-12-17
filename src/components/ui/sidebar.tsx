@@ -54,12 +54,11 @@ function SidebarProvider({
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
-  // rhytm: bez trybu mobilnego z arkuszem
+  // rhytm: no mobile mode with a sheet
   const isMobile = false
   const [openMobile, setOpenMobile] = React.useState(false)
 
-  // This is the internal state of the sidebar.
-  // We use openProp and setOpenProp for control from outside the component.
+  // This is the internal state of the sidebar. We use openProp and setOpenProp for control from outside the component.
   const [_open, _setOpen] = React.useState(defaultOpen)
   const open = openProp ?? _open
   const setOpen = React.useCallback(
@@ -70,7 +69,7 @@ function SidebarProvider({
       } else {
         _setOpen(openState)
       }
-      // rhytm: stan zapisuje SidebarStateProvider (ciasteczko rhytm_sidebar), tu bez drugiego ciasteczka
+      // rhytm: SidebarStateProvider saves the state (rhytm_sidebar cookie), so no second cookie here
     },
     [setOpenProp, open]
   )
@@ -80,10 +79,10 @@ function SidebarProvider({
     return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)
   }, [isMobile, setOpen, setOpenMobile])
 
-  // rhytm: bez skrótu Ctrl+B — pasek przełącza Ctrl+\ z SidebarStateProvider (Ctrl+B to pogrubienie w edytorach)
+  // rhytm: no Ctrl+B shortcut; Ctrl+\ from SidebarStateProvider toggles the sidebar (Ctrl+B is bold in editors)
 
-  // We add a state so that we can do data-state="expanded" or "collapsed".
-  // This makes it easier to style the sidebar with Tailwind classes.
+  // We add a state so that we can do data-state="expanded" or "collapsed". This makes it easier to style the sidebar
+  // with Tailwind classes.
   const state = open ? "expanded" : "collapsed"
 
   const contextValue = React.useMemo<SidebarContextProps>(
@@ -153,7 +152,7 @@ function Sidebar({
     )
   }
 
-  // rhytm: próg 800 px zamiast md (jak reszta powłoki), a przy ograniczonym ruchu pasek zwija się bez animacji
+  // rhytm: 800 px breakpoint instead of md (like the rest of the shell), and no animation with reduced motion
   return (
     <div
       className="group peer text-sidebar-foreground block"
@@ -223,7 +222,7 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeftIcon />
-      {/* rhytm: nazwa po polsku */}
+      {/* rhytm: Polish name */}
       <span className="sr-only">Przełącz pasek boczny</span>
     </Button>
   )
@@ -232,7 +231,7 @@ function SidebarTrigger({
 function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   const { toggleSidebar } = useSidebar()
 
-  // rhytm: nazwa i dymek po polsku
+  // rhytm: Polish name and tooltip
   return (
     <button
       data-sidebar="rail"
@@ -557,7 +556,7 @@ function SidebarMenuSkeleton({
 }: React.ComponentProps<"div"> & {
   showIcon?: boolean
 }) {
-  // Stała szerokość zamiast losowej: Math.random w renderze łamie react-hooks/purity i hydratację
+  // rhytm: fixed width instead of a random one: Math.random in render breaks react-hooks/purity and hydration
   const width = "70%"
 
   return (

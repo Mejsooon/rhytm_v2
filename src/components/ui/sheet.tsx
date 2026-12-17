@@ -1,6 +1,6 @@
 "use client";
 
-// Panel boczny z shadcn, tylko z prawej strony; tło, × i klik w toast jak w dialog.tsx.
+// rhytm: the shadcn sheet, right side only; overlay, × and toast clicks as in dialog.tsx.
 import * as React from "react";
 import { XIcon } from "lucide-react";
 import { Dialog as SheetPrimitive } from "radix-ui";
@@ -28,7 +28,7 @@ function SheetContent({
           className,
         )}
         onInteractOutside={(e) => {
-          // Klik w toast („Cofnij”) nie zamyka panelu
+          // A click on a toast ("Cofnij") must not close the panel
           if ((e.target as Element | null)?.closest("[data-sonner-toaster]")) e.preventDefault();
           onInteractOutside?.(e);
         }}

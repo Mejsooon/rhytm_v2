@@ -14,8 +14,8 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser },
     from: () => ({
-      select: (kolumny: string) => {
-        select(kolumny);
+      select: (columns: string) => {
+        select(columns);
         return { eq: () => ({ maybeSingle }) };
       },
     }),
@@ -50,11 +50,11 @@ vi.mock("@/features/plan/limit-dialog", () => ({ LimitDialog: () => null }));
 
 import { AppShell } from "./app-shell";
 
-// Powłoka pod Suspense (async) wywołana bezpośrednio
-async function powloka() {
-  const korzen = AppShell({ children: "treść" });
-  const zawieszona = korzen.props.children.props.children;
-  return zawieszona.type(zawieszona.props);
+// The async shell under Suspense, called directly
+async function shell() {
+  const root = AppShell({ children: "treść" });
+  const suspended = root.props.children.props.children;
+  return suspended.type(suspended.props);
 }
 
 describe("AppShell", () => {
@@ -66,7 +66,7 @@ describe("AppShell", () => {
     });
   });
 
-  it("konto oznaczone do usunięcia → /konto-usuniete (przekierowanie z akcji omija proxy)", async () => {
+  it("an account marked for deletion goes to /konto-usuniete (a redirect from an action skips the proxy)", async () => {
     maybeSingle.mockResolvedValue({
       data: {
         display_name: "Ala",
@@ -75,19 +75,19 @@ describe("AppShell", () => {
       },
       error: null,
     });
-    await expect(powloka()).rejects.toThrow("REDIRECT:/konto-usuniete");
+    await expect(shell()).rejects.toThrow("REDIRECT:/konto-usuniete");
   });
 
-  it("treść ma jasnoszare tło na webie (#fafafa)", async () => {
+  it("the content has a light gray background on the web (#fafafa)", async () => {
     maybeSingle.mockResolvedValue({
       data: { display_name: "Ala", avatar_path: null, deletion_requested_at: null },
       error: null,
     });
-    const { container } = render(await powloka());
+    const { container } = render(await shell());
     expect(container.querySelector("main#tresc")).toHaveClass("bg-[#fafafa]");
   });
 
-  it("konto aktywne → powłoka się renderuje", async () => {
+  it("an active account renders the shell", async () => {
     maybeSingle.mockResolvedValue({
       data: {
         display_name: "Ala",
@@ -96,27 +96,27 @@ describe("AppShell", () => {
       },
       error: null,
     });
-    await expect(powloka()).resolves.toBeTruthy();
-    expect(select).toHaveBeenCalledTimes(2); // profil i osobno plan
+    await expect(shell()).resolves.toBeTruthy();
+    expect(select).toHaveBeenCalledTimes(2); // the profile and, separately, the plan
   });
 
-  it("stara baza (42703) → drugie zapytanie bez kolumny, bez przekierowania", async () => {
+  it("old database (42703): a second query without the column, no redirect", async () => {
     maybeSingle
       .mockResolvedValueOnce({ data: null, error: { code: "42703" } })
       .mockResolvedValueOnce({
         data: { display_name: "Ala", avatar_path: null },
         error: null,
       });
-    await expect(powloka()).resolves.toBeTruthy();
+    await expect(shell()).resolves.toBeTruthy();
     expect(select).toHaveBeenNthCalledWith(2, "display_name, avatar_path");
   });
 
-  it("„Przejdź do treści” prowadzi do <main>, widoczny tylko po fokusie", async () => {
+  it("\"Przejdź do treści\" leads to <main> and is visible only with focus", async () => {
     maybeSingle.mockResolvedValue({
       data: { display_name: "Ala", avatar_path: null, deletion_requested_at: null },
       error: null,
     });
-    render(await powloka());
+    render(await shell());
     const link = screen.getByRole("link", { name: "Przejdź do treści" });
     expect(link).toHaveAttribute("href", "#tresc");
     expect(link).toHaveClass("sr-only", "focus:not-sr-only");
@@ -124,11 +124,11 @@ describe("AppShell", () => {
     expect(screen.getByRole("main")).toHaveAttribute("tabindex", "-1");
   });
 
-  it("pasek dostaje liczniki i plan, bez limitu", async () => {
+  it("the sidebar gets the counts and the plan, without a limit", async () => {
     maybeSingle
       .mockResolvedValueOnce({ data: { display_name: "Ala", avatar_path: null, deletion_requested_at: null }, error: null })
       .mockResolvedValueOnce({ data: { plan: "free" }, error: null });
-    render(await powloka());
+    render(await shell());
     const props = AppSidebar.mock.calls[0][0] as Record<string, unknown>;
     expect(props.counts).toEqual({ kalendarz: 2 });
     expect(props.plan).toBe("free");

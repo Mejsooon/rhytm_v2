@@ -25,7 +25,7 @@ type Pozycja = {
   title: string;
   meta: string;
   href?: string;
-  // Okno na Dziś (quickHref) albo zdarzenie okna (np. rhytm:nowa-strona)
+  // Okno na Dziś (quickHref) albo zdarzenie okna (np. rhytm:new-page)
   akcja?: QuickAction;
   zdarzenie?: string;
 };
@@ -86,9 +86,9 @@ function akcje(): Pozycja[] {
     },
     { zakres: "act", title: "Dodaj posiłek", meta: "przepis albo produkt na dziś", href: "/odzywianie?dodaj=1" },
     { zakres: "act", title: "Nowy wyjazd", meta: "termin, budżet i lista do spakowania", href: "/podroze?nowy=1" },
-    { zakres: "act", title: "Szybkie dodawanie", meta: "bieg, blok, sen… jednym zdaniem", zdarzenie: "rhytm:szybko" },
+    { zakres: "act", title: "Szybkie dodawanie", meta: "bieg, blok, sen… jednym zdaniem", zdarzenie: "rhytm:quick-add" },
     { zakres: "act", title: "Nowy nawyk", meta: "harmonogram i przypomnienie", akcja: "nawyk" },
-    { zakres: "act", title: "Nowa strona", meta: "pusta kartka z tekstem, listami i bazami danych", zdarzenie: "rhytm:nowa-strona" },
+    { zakres: "act", title: "Nowa strona", meta: "pusta kartka z tekstem, listami i bazami danych", zdarzenie: "rhytm:new-page" },
   ];
 }
 
@@ -216,7 +216,7 @@ function Wyniki({ modules, zakresStartowy, zamknij }: { modules: AccountModule[]
     if (n === 0 && e.key === "Enter" && pusto) {
       e.preventDefault();
       zamknij();
-      window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: { tekst: przyciete } }));
+      window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: { text: przyciete } }));
     }
     if (n === 0) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -295,7 +295,7 @@ function Wyniki({ modules, zakresStartowy, zamknij }: { modules: AccountModule[]
               type="button"
               onClick={() => {
                 zamknij();
-                window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: { tekst: przyciete } }));
+                window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: { text: przyciete } }));
               }}
               className="cursor-pointer underline decoration-[#d4d4d8] underline-offset-2"
             >

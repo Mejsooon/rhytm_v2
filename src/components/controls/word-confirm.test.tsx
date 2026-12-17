@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { WordConfirm } from "./word-confirm";
 
-function ustaw(onConfirm = vi.fn()) {
+function setup(onConfirm = vi.fn()) {
   render(
     <WordConfirm
       word="RESETUJ"
@@ -17,8 +17,8 @@ function ustaw(onConfirm = vi.fn()) {
 }
 
 describe("WordConfirm", () => {
-  it("przy niepełnym słowie przycisk ma aria-disabled i nie reaguje", async () => {
-    const onConfirm = ustaw();
+  it("the button has aria-disabled and does nothing while the word is incomplete", async () => {
+    const onConfirm = setup();
     await userEvent.type(screen.getByRole("textbox"), "RESE");
     const btn = screen.getByRole("button", { name: "Zresetuj sejf" });
     expect(btn).toHaveAttribute("aria-disabled", "true");
@@ -26,8 +26,8 @@ describe("WordConfirm", () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it("po poprawnym słowie klik woła onConfirm raz", async () => {
-    const onConfirm = ustaw();
+  it("a click calls onConfirm once after the right word", async () => {
+    const onConfirm = setup();
     await userEvent.type(screen.getByRole("textbox"), "resetuj");
     const btn = screen.getByRole("button", { name: "Zresetuj sejf" });
     expect(btn).toHaveAttribute("aria-disabled", "false");
@@ -35,7 +35,7 @@ describe("WordConfirm", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it("hideButton: brak wbudowanego przycisku, wpisane słowo trafia do onValueChange", async () => {
+  it("hideButton: no built-in button, the typed word goes to onValueChange", async () => {
     const onValueChange = vi.fn();
     render(
       <WordConfirm

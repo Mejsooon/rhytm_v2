@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { LinkExpired } from "@/features/auth/link-expired";
 import { NewPasswordForm } from "@/features/auth/new-password-form";
-import { RECOVERY_COOKIE, znacznikResetuPasuje } from "@/lib/auth/recovery";
+import { RECOVERY_COOKIE, resetMarkerMatches } from "@/lib/auth/recovery";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Nowe hasło — rhytm" };
@@ -21,7 +21,7 @@ async function Ekran() {
   const {
     data: { user },
   } = znacznik ? await supabase.auth.getUser() : { data: { user: null } };
-  const zResetu = user != null && znacznikResetuPasuje(znacznik, user.id);
+  const zResetu = user != null && resetMarkerMatches(znacznik, user.id);
 
   return zResetu ? <NewPasswordForm email={user.email ?? ""} /> : <LinkExpired type="recovery" />;
 }

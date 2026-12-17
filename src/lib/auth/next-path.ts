@@ -1,7 +1,5 @@
-// Dokąd trafia użytkownik tuż po zalogowaniu: konto oznaczone do usunięcia → ekran przywracania,
-// ukończony onboarding → aplikacja, inaczej onboarding.
-// Przekierowanie z Server Action Next renderuje cel w tym samym żądaniu, z pominięciem proxy,
-// więc ekran przywracania trzeba wybrać już tutaj (samo proxy nie wystarczy).
+// Next renders the target of a Server Action redirect in the same request, without the proxy, so the restore screen of
+// an account marked for deletion must be chosen here already.
 export function pathAfterLogin(
   profile: {
     onboarded_at: string | null;

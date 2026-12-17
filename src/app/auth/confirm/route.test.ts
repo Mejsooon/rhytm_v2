@@ -7,7 +7,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { verifyOtp } }),
 }));
 
-import { znacznikResetuPasuje } from "@/lib/auth/recovery";
+import { resetMarkerMatches } from "@/lib/auth/recovery";
 
 import { GET } from "./route";
 
@@ -73,8 +73,8 @@ describe("GET /auth/confirm", () => {
   it("recovery: podpisane ciasteczko rhytm_recovery dla użytkownika z verifyOtp (httpOnly, lax, /, 900 s)", async () => {
     const res = await GET(zadanie("?token_hash=abc&type=recovery"));
     const wartosc = res.cookies.get("rhytm_recovery")?.value;
-    expect(znacznikResetuPasuje(wartosc, "u1")).toBe(true);
-    expect(znacznikResetuPasuje(wartosc, "u2")).toBe(false);
+    expect(resetMarkerMatches(wartosc, "u1")).toBe(true);
+    expect(resetMarkerMatches(wartosc, "u2")).toBe(false);
     const naglowek = res.headers.get("set-cookie") ?? "";
     expect(naglowek).toMatch(/HttpOnly/i);
     expect(naglowek).toMatch(/SameSite=lax/i);

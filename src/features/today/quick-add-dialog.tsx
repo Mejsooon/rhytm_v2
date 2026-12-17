@@ -56,7 +56,7 @@ export function QuickAddDialog({
   onFullForm,
   onClose,
   initialText = "",
-  wczytuje = false,
+  loading: wczytuje = false,
 }: {
   today: IsoDate;
   nowMin: number;
@@ -69,7 +69,7 @@ export function QuickAddDialog({
   // Tekst wpisany wcześniej w oknie szukania
   initialText?: string;
   // Dane okna (dziś, szablony, rodzaje) jeszcze nie doszły: pole działa, zapis i rozpoznanie czekają
-  wczytuje?: boolean;
+  loading?: boolean;
 }) {
   const router = useRouter();
   const [tekst, setTekst] = useState(initialText);

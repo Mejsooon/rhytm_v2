@@ -7,8 +7,6 @@ import { Button } from "./button";
 import { FIELD } from "./field";
 import { matchesWord } from "./match-word";
 
-// Potwierdzenie słowem wg VaultReset.dc.html: przycisk nieaktywny (aria-disabled, bez reakcji
-// na klik), dopóki wpisane słowo się nie zgadza.
 export function WordConfirm({
   word,
   label,
@@ -25,44 +23,41 @@ export function WordConfirm({
   confirmLabel: string;
   onConfirm: () => void;
   destructive?: boolean;
-  // Opcjonalnie sterowane z zewnątrz (np. przycisk potwierdzenia w stopce okna)
+  // Optional control from outside, for example when the confirm button is in the dialog footer
   value?: string;
   onValueChange?: (v: string) => void;
-  // Ukrywa wbudowany przycisk (potwierdza rodzic)
   hideButton?: boolean;
-  // Dodatkowe klasy etykiety (np. czerwony tekst na telefonie w resecie sejfu)
   labelClassName?: string;
 }) {
-  const [lokalne, setLokalne] = React.useState("");
-  const wpisane = value ?? lokalne;
-  const setWpisane = (v: string) => {
-    setLokalne(v);
+  const [local, setLocal] = React.useState("");
+  const typed = value ?? local;
+  const setTyped = (v: string) => {
+    setLocal(v);
     onValueChange?.(v);
   };
-  const zgodne = matchesWord(wpisane, word);
+  const matches = matchesWord(typed, word);
 
-  // Słowo w etykiecie wyróżnione jak w makiecie (mono, szare tło, ramka)
-  const czesci = label.split(word);
+  const parts = label.split(word);
 
   return (
     <div className="flex flex-col gap-3.5">
       <label className={cn("flex flex-col gap-1.5 text-[13px] font-medium", labelClassName)}>
         <span>
-          {czesci.map((czesc, i) => (
+          {parts.map((part, i) => (
             <React.Fragment key={i}>
               {i > 0 && (
                 <span className="rounded-[4px] border border-input bg-muted px-[5px] font-mono">
                   {word}
                 </span>
               )}
-              {czesc}
+              {part}
             </React.Fragment>
           ))}
         </span>
         <input
           type="text"
-          value={wpisane}
-          onChange={(e) => setWpisane(e.target.value)}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
           placeholder={word}
           autoComplete="off"
           className={cn(FIELD, "font-mono")}
@@ -72,9 +67,9 @@ export function WordConfirm({
       <div className="flex justify-end">
         <Button
           variant={destructive ? "destructive" : "primary"}
-          aria-disabled={!zgodne}
+          aria-disabled={!matches}
           onClick={() => {
-            if (zgodne) onConfirm();
+            if (matches) onConfirm();
           }}
         >
           {confirmLabel}

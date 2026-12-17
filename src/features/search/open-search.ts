@@ -1,5 +1,5 @@
 // Otwiera okno szukania (command-menu.tsx) z dowolnego miejsca: pasek boczny, 404, „Szukaj w kalendarzu”.
-export const OPEN_SEARCH_EVENT = "rhytm:szukaj";
+export const OPEN_SEARCH_EVENT = "rhytm:search";
 
 // `zakres`: klucz zakresu okna (np. „cal” — bloki kalendarza); bez niego „Wszystko”
 export function openSearch(zakres?: string) {

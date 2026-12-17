@@ -5,8 +5,7 @@ import { CheckIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-// Checkbox wg .cbx z coss.css (16 px).
-// Etykieta jest osobnym elementem (może zawierać linki), a kwadrat dostaje nazwę przez aria-labelledby.
+// The label is a separate element because it can contain links; aria-labelledby gives the box its name.
 export function Checkbox({
   checked,
   onChange,
@@ -20,7 +19,6 @@ export function Checkbox({
   label?: React.ReactNode;
   ariaLabel?: string;
   disabled?: boolean;
-  // Dodatkowe klasy samego kwadratu
   className?: string;
 }) {
   const labelId = React.useId();
@@ -51,7 +49,7 @@ export function Checkbox({
           id={labelId}
           className="text-sm text-foreground"
           onClick={(e) => {
-            // Klik w link w etykiecie (np. regulamin) nie przełącza pola
+            // A click on a link in the label, such as the terms, does not toggle the box
             if ((e.target as HTMLElement).closest("a")) return;
             if (disabled) return;
             onChange(!checked);

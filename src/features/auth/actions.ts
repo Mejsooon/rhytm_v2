@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { isPasswordPwned } from "@/lib/auth/hibp";
 import { addAttempt, ATTEMPTS_COOKIE, ATTEMPTS_TTL_S, lockSeconds, MAX_ATTEMPTS, readAttempts } from "@/lib/auth/login-attempts";
 import { pathAfterLogin } from "@/lib/auth/next-path";
-import { RECOVERY_COOKIE, znacznikResetuPasuje } from "@/lib/auth/recovery";
+import { RECOVERY_COOKIE, resetMarkerMatches } from "@/lib/auth/recovery";
 import {
   newPasswordSchema,
   resetRequestSchema,
@@ -311,7 +311,7 @@ export async function updatePassword(
   } = await supabase.auth.getUser();
   if (
     !user ||
-    !znacznikResetuPasuje(ciasteczka.get(RECOVERY_COOKIE)?.value, user.id)
+    !resetMarkerMatches(ciasteczka.get(RECOVERY_COOKIE)?.value, user.id)
   ) {
     return { status: "error", message: "Link wygasł. Poproś o nowy." };
   }

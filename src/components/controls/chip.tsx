@@ -2,8 +2,6 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// Chip wg .chip z coss.css (28 px); zaznaczony = zielone tło marki (Northwind).
-// variant="solid": zaznaczony chip wypełniony ciemnym kolorem (jak .bdg), np. dni w szablonach treningów
 export function Chip({
   selected = false,
   variant = "outline",
@@ -22,9 +20,8 @@ export function Chip({
   dotColor?: string;
   onClick?: () => void;
   disabled?: boolean;
-  // Dostępna nazwa, gdy napis na chipie jest skrótem (np. „Pn” → „poniedziałek”)
+  // Accessible name when the chip shows an abbreviation
   ariaLabel?: string;
-  // Dodatkowe klasy i styl (np. kolor kategorii z danych)
   className?: string;
   style?: React.CSSProperties;
   children: React.ReactNode;
@@ -38,10 +35,9 @@ export function Chip({
       onClick={onClick}
       style={style}
       className={cn(
-        // Tło po najechaniu tylko dla włączonego chipa (enabled:hover:…), więc wyłączony nie mruga
+        // enabled:hover only, so a disabled chip does not flash
         "relative inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[8px] border bg-white px-[9px] text-sm font-medium whitespace-nowrap text-foreground shadow-xs transition-[box-shadow,background-color] duration-150 outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-[.64]",
         !selected && "enabled:hover:bg-panel",
-        // Przerywany („+ Nowa” z CBlockDialog): szary tekst, bez cienia
         dashed
           ? "border-dashed border-input text-muted-foreground shadow-none"
           : "border-input",

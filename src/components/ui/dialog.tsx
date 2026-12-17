@@ -49,7 +49,7 @@ function DialogContent({
           className,
         )}
         onInteractOutside={(e) => {
-          // Klik w toast („Cofnij”) nie zamyka okna z wpisanymi danymi
+          // A click on a toast ("Cofnij") must not close a dialog with typed data
           if ((e.target as Element | null)?.closest("[data-sonner-toaster]")) e.preventDefault();
           onInteractOutside?.(e);
         }}
@@ -57,7 +57,6 @@ function DialogContent({
       >
         {children}
         {showCloseButton && (
-          // ✕ jak .btng.ic.sm z makiet: 28 px bez ramki
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"

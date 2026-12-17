@@ -1,11 +1,7 @@
-// Sprawdzenie hasła w Have I Been Pwned (k-anonimowość: do API trafia tylko 5 znaków skrótu).
-// Moduł wyłącznie serwerowy — nie importować z komponentów klienckich.
+// Have I Been Pwned with k-anonymity: only 5 characters of the hash leave the server. Server-only module, do not import
+// it from client components.
 
-/**
- * Zwraca true, gdy hasło występuje w wyciekach.
- * Przy błędzie sieci lub odpowiedzi nie-2xx zwraca false (fail-open) i loguje ostrzeżenie,
- * żeby awaria zewnętrznego API nie blokowała rejestracji.
- */
+/** Fail-open: a network error or a non-2xx response returns false and logs a warning, so that an outage of an external API does not block sign-up. */
 export async function isPasswordPwned(
   password: string,
   fetchFn: typeof fetch = fetch,
@@ -23,8 +19,8 @@ export async function isPasswordPwned(
     const prefix = hash.slice(0, 5);
     const suffix = hash.slice(5);
 
-    // Add-Padding: odpowiedź zawiera wpisy-wypełniacze z licznikiem 0.
-    // Limit 5 s: zawieszone API nie może blokować rejestracji (przekroczenie = błąd sieci → fail-open)
+    // Add-Padding: the response has filler entries with count 0. The 5 s limit keeps a stuck API from blocking sign-up
+    // (a timeout counts as a network error → fail-open)
     const res = await fetchFn(
       `https://api.pwnedpasswords.com/range/${prefix}`,
       {

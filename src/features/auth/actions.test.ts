@@ -70,7 +70,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { addAttempt } from "@/lib/auth/login-attempts";
-import { utworzZnacznikResetu } from "@/lib/auth/recovery";
+import { createResetMarker } from "@/lib/auth/recovery";
 
 import {
   requestPasswordReset,
@@ -488,7 +488,7 @@ describe("updatePassword", () => {
     // Podpisany znacznik z /auth/confirm dla u1
     cookieGet.mockReturnValue({
       name: "rhytm_recovery",
-      value: utworzZnacznikResetu("u1"),
+      value: createResetMarker("u1"),
     });
     isPasswordPwned.mockResolvedValue(false);
     updateUser.mockResolvedValue({ error: null });
@@ -525,7 +525,7 @@ describe("updatePassword", () => {
   it("znacznik innego użytkownika → „Link wygasł”", async () => {
     cookieGet.mockReturnValue({
       name: "rhytm_recovery",
-      value: utworzZnacznikResetu("u2"),
+      value: createResetMarker("u2"),
     });
     expect(await updatePassword({ status: "idle" }, formularz(dane))).toEqual(
       WYGASL,
@@ -536,7 +536,7 @@ describe("updatePassword", () => {
   it("wygasły znacznik (sprzed 16 minut) → „Link wygasł”", async () => {
     cookieGet.mockReturnValue({
       name: "rhytm_recovery",
-      value: utworzZnacznikResetu("u1", Date.now() - 16 * 60_000),
+      value: createResetMarker("u1", Date.now() - 16 * 60_000),
     });
     expect(await updatePassword({ status: "idle" }, formularz(dane))).toEqual(
       WYGASL,

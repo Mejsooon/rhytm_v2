@@ -2,7 +2,6 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// .empty + .empty-ic z coss.css
 export function EmptyState({
   icon,
   title,
@@ -10,7 +9,7 @@ export function EmptyState({
   children,
   className,
   iconClassName,
-  titleAs: Tytul = "p",
+  titleAs: TitleTag = "p",
   titleId,
   titleClassName,
   descriptionClassName,
@@ -20,11 +19,8 @@ export function EmptyState({
   description?: string;
   children?: React.ReactNode;
   className?: string;
-  // Dodatkowe klasy ramki ikony, tytułu i opisu (np. większy pusty stan na ekranie telefonu)
   iconClassName?: string;
-  // Element tytułu: domyślnie akapit; na pełnym ekranie nagłówek (h1/h2)
   titleAs?: "p" | "h1" | "h2";
-  // Id tytułu (np. aria-labelledby formularza)
   titleId?: string;
   titleClassName?: string;
   descriptionClassName?: string;
@@ -46,7 +42,7 @@ export function EmptyState({
           {icon}
         </div>
       ) : null}
-      <Tytul
+      <TitleTag
         id={titleId}
         className={cn(
           "m-0 text-base font-semibold leading-[1.3] text-foreground",
@@ -54,7 +50,7 @@ export function EmptyState({
         )}
       >
         {title}
-      </Tytul>
+      </TitleTag>
       {description ? (
         <p className={cn("m-0 text-sm text-muted-foreground", descriptionClassName)}>
           {description}

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ConfirmDialog } from "./confirm-dialog";
 
 describe("ConfirmDialog", () => {
-  it("ma rolę alertdialog z nazwą z tytułu i opisem", () => {
+  it("has the alertdialog role, named by its title and description", () => {
     render(
       <ConfirmDialog
         open
@@ -21,7 +21,7 @@ describe("ConfirmDialog", () => {
     ).toHaveAccessibleDescription("Opis");
   });
 
-  it("potwierdzenie woła onConfirm, „Anuluj” zamyka okno", async () => {
+  it("confirming calls onConfirm, \"Anuluj\" closes the dialog", async () => {
     const onConfirm = vi.fn();
     const onOpenChange = vi.fn();
     render(
@@ -39,7 +39,7 @@ describe("ConfirmDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("pending blokuje oba przyciski i Esc", async () => {
+  it("pending blocks both buttons and Esc", async () => {
     const onOpenChange = vi.fn();
     render(
       <ConfirmDialog
@@ -57,7 +57,7 @@ describe("ConfirmDialog", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
-  it("okno to karta z promieniem 12 px", () => {
+  it("the dialog is a card with a 12 px radius", () => {
     render(
       <ConfirmDialog
         open
@@ -67,8 +67,8 @@ describe("ConfirmDialog", () => {
         onConfirm={() => {}}
       />,
     );
-    const okno = screen.getByRole("alertdialog");
-    expect(okno).toHaveClass(
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveClass(
       "rounded-xl",
     );
   });

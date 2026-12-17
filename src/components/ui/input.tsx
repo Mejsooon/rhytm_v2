@@ -9,7 +9,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
       type={type}
       data-slot="input"
       className={cn(
-        // rhytm: FIELD ma własny font i wysokość
+        // rhytm: FIELD has its own font and height
         FIELD,
         className,
       )}

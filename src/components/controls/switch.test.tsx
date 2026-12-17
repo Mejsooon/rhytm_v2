@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Switch } from "./switch";
 
 describe("Switch", () => {
-  it("klik i Spacja przełączają; aria-checked odzwierciedla stan", async () => {
+  it("a click and Space toggle it; aria-checked reflects the state", async () => {
     const onChange = vi.fn();
     const { rerender } = render(
       <Switch checked={false} onChange={onChange} ariaLabel="Powiadomienia" />,
@@ -20,7 +20,7 @@ describe("Switch", () => {
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
   });
 
-  it("checked: zielony tor (brand) z białą gałką, wyłączony tor 3:1, rozmiar h-5 w-9", () => {
+  it("checked: green track (brand) with a white knob, unchecked track 3:1, size h-5 w-9", () => {
     const { rerender } = render(
       <Switch checked onChange={() => {}} ariaLabel="X" />,
     );
@@ -35,7 +35,7 @@ describe("Switch", () => {
     expect(screen.getByRole("switch")).toHaveClass("opacity-[.64]");
   });
 
-  it("disabled nie woła onChange", async () => {
+  it("disabled does not call onChange", async () => {
     const onChange = vi.fn();
     render(
       <Switch checked={false} disabled onChange={onChange} ariaLabel="X" />,

@@ -1,14 +1,13 @@
 import { z } from "zod";
 import { PASSWORD_MIN_LENGTH, checkPasswordRules, withoutEmailName } from "./password-rules";
 
-// E-mail zawsze przycinany i zapisywany małymi literami
 const email = z
   .string()
   .trim()
   .toLowerCase()
   .pipe(z.email("Podaj poprawny e-mail"));
 
-// Hasło nowego konta: min. 10 znaków, litery i cyfry (sprawdzenie HIBP robi serwer osobno)
+// The server checks HIBP separately
 const newPassword = z
   .string()
   .min(
@@ -28,14 +27,14 @@ export const signInSchema = z.object({
 export const signUpSchema = z.object({
   email,
   password: newPassword,
-  // Checkbox z formularza przesyła 'on' tylko po zaznaczeniu
+  // A form checkbox sends 'on' only when checked
   tos: z.literal("on", { error: "Zaakceptuj regulamin" }),
 }).refine((v) => withoutEmailName(v.password, v.email), {
   path: ["password"],
   message: "Hasło nie może zawierać nazwy z e-maila",
 });
 
-// Kod z maila potwierdzającego; spacje i myślniki z wklejenia odpadają
+// Drops the spaces and dashes that come with pasting
 export const signupCodeSchema = z.object({
   email,
   code: z

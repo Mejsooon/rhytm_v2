@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DatePicker } from "./date-picker";
 
-function ustaw(value: string | null = "2026-11-20") {
+function setup(value: string | null = "2026-11-20") {
   const onChange = vi.fn();
   render(
     <DatePicker
@@ -17,25 +17,25 @@ function ustaw(value: string | null = "2026-11-20") {
 }
 
 describe("DatePicker", () => {
-  it("wariant „bare” ma widoczny wskaźnik fokusu z klawiatury (jak inne kontrolki)", () => {
+  it("variant \"bare\" has a visible keyboard focus indicator", () => {
     render(
       <DatePicker value={null} onChange={vi.fn()} today="2026-11-16" ariaLabel="Termin" variant="bare" />,
     );
-    const przycisk = screen.getByRole("button", { name: "Termin" });
-    expect(przycisk).toHaveClass(
+    const button = screen.getByRole("button", { name: "Termin" });
+    expect(button).toHaveClass(
       "focus-visible:shadow-focus",
     );
   });
 
-  it("pokazuje datę z dniem tygodnia albo placeholder", () => {
-    ustaw();
+  it("shows the date with its weekday, or the placeholder", () => {
+    setup();
     expect(screen.getByRole("button", { name: "Termin" })).toHaveTextContent(
       /^pt 20\.11\.2026$/,
     );
   });
 
-  it("skróty dni tygodnia: pn wt śr czw pt sob nd", () => {
-    const dni: [string, string][] = [
+  it("weekday abbreviations", () => {
+    const days: [string, string][] = [
       ["2026-11-16", "pn 16.11.2026"],
       ["2026-11-17", "wt 17.11.2026"],
       ["2026-11-18", "śr 18.11.2026"],
@@ -44,22 +44,21 @@ describe("DatePicker", () => {
       ["2026-11-21", "sob 21.11.2026"],
       ["2026-11-22", "nd 22.11.2026"],
     ];
-    for (const [data, tekst] of dni) {
+    for (const [data, text] of days) {
       const { unmount } = render(
         <DatePicker value={data} onChange={vi.fn()} today="2026-11-16" ariaLabel="Termin" />,
       );
       expect(screen.getByRole("button", { name: "Termin" })).toHaveTextContent(
-        new RegExp(`^${tekst}$`),
+        new RegExp(`^${text}$`),
       );
       unmount();
     }
   });
 
-  it("wyzwalacz jak .igroup z CBlockDialog: ikona kalendarza po lewej, tekst sans bez strzałki", () => {
-    ustaw("2026-11-17");
-    const przycisk = screen.getByRole("button", { name: "Termin" });
-    // .igroup: 32 px, ramka input, promień 10 px, cień xs, odstęp 8 px, ikona w kolorze muted
-    expect(przycisk).toHaveClass(
+  it("trigger: calendar icon on the left, sans text without an arrow", () => {
+    setup("2026-11-17");
+    const button = screen.getByRole("button", { name: "Termin" });
+    expect(button).toHaveClass(
       "h-8",
       "gap-2",
       "border-field-border",
@@ -67,53 +66,53 @@ describe("DatePicker", () => {
       "shadow-xs",
       "px-[11px]",
     );
-    const ikony = przycisk.querySelectorAll("svg");
-    expect(ikony).toHaveLength(1);
-    expect(ikony[0]).toHaveAttribute("aria-hidden", "true");
-    expect(przycisk.firstElementChild?.tagName.toLowerCase()).toBe("svg");
-    expect(przycisk.querySelector(".font-mono")).toBeNull();
-    expect(przycisk.className).not.toContain("font-mono");
+    const icons = button.querySelectorAll("svg");
+    expect(icons).toHaveLength(1);
+    expect(icons[0]).toHaveAttribute("aria-hidden", "true");
+    expect(button.firstElementChild?.tagName.toLowerCase()).toBe("svg");
+    expect(button.querySelector(".font-mono")).toBeNull();
+    expect(button.className).not.toContain("font-mono");
   });
 
-  it("className rozszerza wyzwalacz (pełna szerokość w oknie bloku)", () => {
+  it("className extends the trigger (full width in the block dialog)", () => {
     render(
       <DatePicker value="2026-11-17" onChange={vi.fn()} ariaLabel="Termin" className="w-full" />,
     );
     expect(screen.getByRole("button", { name: "Termin" })).toHaveClass("w-full");
   });
 
-  it("rozmiar sm: 28 px, ikona i data z dniem tygodnia sans", () => {
+  it("size sm: 28 px, icon and date with its weekday in sans", () => {
     render(
       <DatePicker value="2026-11-17" onChange={vi.fn()} ariaLabel="Termin" size="sm" />,
     );
-    const przycisk = screen.getByRole("button", { name: "Termin" });
-    expect(przycisk).toHaveClass("h-7");
-    expect(przycisk).toHaveTextContent(/^wt 17\.11\.2026$/);
-    expect(przycisk.querySelector("svg")).not.toBeNull();
-    expect(przycisk.className).not.toContain("font-mono");
+    const button = screen.getByRole("button", { name: "Termin" });
+    expect(button).toHaveClass("h-7");
+    expect(button).toHaveTextContent(/^wt 17\.11\.2026$/);
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(button.className).not.toContain("font-mono");
   });
 
-  it("wariant „bare” (komórka tabeli): sama data bezszeryfowa z cyframi tabelarycznymi, bez ikony (S2Books)", () => {
+  it("variant \"bare\" (table cell): only the date with tabular figures, no icon", () => {
     render(
       <DatePicker value="2026-11-17" onChange={vi.fn()} ariaLabel="Termin" variant="bare" />,
     );
-    const przycisk = screen.getByRole("button", { name: "Termin" });
-    expect(przycisk).toHaveTextContent(/^17\.11\.2026$/);
-    expect(przycisk.querySelector(".font-mono")).toBeNull();
+    const button = screen.getByRole("button", { name: "Termin" });
+    expect(button).toHaveTextContent(/^17\.11\.2026$/);
+    expect(button.querySelector(".font-mono")).toBeNull();
     expect(screen.getByText("17.11.2026")).toHaveClass("tabular-nums", "truncate");
-    expect(przycisk.querySelector("svg")).toBeNull();
+    expect(button.querySelector("svg")).toBeNull();
   });
 
-  it("bez wartości pokazuje placeholder", () => {
-    ustaw(null);
+  it("shows the placeholder without a value", () => {
+    setup(null);
     expect(screen.getByRole("button", { name: "Termin" })).toHaveTextContent(
       "Wybierz datę",
     );
   });
 
-  it("nawigacja między miesiącami, także przez granicę roku", async () => {
+  it("moves between months, also across the year boundary", async () => {
     const u = userEvent.setup();
-    ustaw();
+    setup();
     await u.click(screen.getByRole("button", { name: "Termin" }));
     expect(screen.getByText("listopad 2026")).toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Poprzedni miesiąc" }));
@@ -125,18 +124,18 @@ describe("DatePicker", () => {
     expect(screen.getByText("styczeń 2027")).toBeInTheDocument();
   });
 
-  it("klik dnia woła onChange i zamyka dymek", async () => {
+  it("clicking a day calls onChange and closes the popover", async () => {
     const u = userEvent.setup();
-    const onChange = ustaw();
+    const onChange = setup();
     await u.click(screen.getByRole("button", { name: "Termin" }));
     await u.click(screen.getByRole("button", { name: "25" }));
     expect(onChange).toHaveBeenCalledWith("2026-11-25");
     expect(screen.queryByText("listopad 2026")).not.toBeInTheDocument();
   });
 
-  it("Dziś i Wyczyść", async () => {
+  it("\"Dziś\" and \"Wyczyść\"", async () => {
     const u = userEvent.setup();
-    const onChange = ustaw();
+    const onChange = setup();
     await u.click(screen.getByRole("button", { name: "Termin" }));
     await u.click(screen.getByRole("button", { name: "Dziś" }));
     expect(onChange).toHaveBeenLastCalledWith("2026-11-16");
@@ -145,16 +144,15 @@ describe("DatePicker", () => {
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
 
-  it("oznacza dziś pogrubieniem, a wybrany dzień aria-pressed", async () => {
+  it("marks today in bold and the selected day with aria-pressed", async () => {
     const u = userEvent.setup();
-    ustaw();
+    setup();
     await u.click(screen.getByRole("button", { name: "Termin" }));
-    const dzis = screen.getByRole("button", { name: "16" });
-    expect(dzis).toHaveClass("font-semibold");
-    expect(dzis.className).not.toContain("border-border-strong");
-    // Dni bezszeryfowe 13 px, bez mono
-    expect(dzis).toHaveClass("text-[13px]");
-    expect(dzis.className).not.toContain("font-mono");
+    const today = screen.getByRole("button", { name: "16" });
+    expect(today).toHaveClass("font-semibold");
+    expect(today.className).not.toContain("border-border-strong");
+    expect(today).toHaveClass("text-[13px]");
+    expect(today.className).not.toContain("font-mono");
     expect(screen.getByRole("button", { name: "20" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -166,18 +164,18 @@ describe("DatePicker", () => {
   });
 });
 
-describe("DatePicker — kolory webu (NWCalendar)", () => {
-  it("dziś zielone, wybrany jasnozielony", async () => {
+describe("DatePicker: web colors", () => {
+  it("today is green, the selected day light green", async () => {
     const u = userEvent.setup();
-    ustaw("2026-11-20");
+    setup("2026-11-20");
     await u.click(screen.getByRole("button", { name: "Termin" }));
     expect(screen.getByRole("button", { name: "16" })).toHaveClass("bg-brand", "text-white");
     expect(screen.getByRole("button", { name: "20" })).toHaveClass("bg-[#e3ede5]", "text-brand-foreground");
   });
 
-  it("dziś wybrane: zielone z pierścieniem", async () => {
+  it("today selected: green with a ring", async () => {
     const u = userEvent.setup();
-    ustaw("2026-11-16");
+    setup("2026-11-16");
     await u.click(screen.getByRole("button", { name: "Termin" }));
     expect(screen.getByRole("button", { name: "16" })).toHaveClass(
       "bg-brand",
@@ -186,22 +184,22 @@ describe("DatePicker — kolory webu (NWCalendar)", () => {
   });
 });
 
-describe("DatePicker — wygląd z makiet S2", () => {
-  it("dymek ma 256 px, a dni spoza miesiąca nie są przyciskami", async () => {
+describe("DatePicker: look from the mockups", () => {
+  it("the popover is 256 px wide and days outside the month are not buttons", async () => {
     const u = userEvent.setup();
     render(
       <DatePicker value="2026-11-20" onChange={vi.fn()} today="2026-11-16" ariaLabel="Termin" />,
     );
     await u.click(screen.getByRole("button", { name: "Termin" }));
     expect(screen.getByRole("dialog")).toHaveStyle({ width: "256px" });
-    // Listopad 2026 ma 30 dni: jeden przycisk „1” (bez 1 grudnia) i brak „31”
+    // November 2026 has 30 days: one "1" button (no December 1) and no "31"
     expect(screen.getAllByRole("button", { name: "1" })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "31" })).toBeNull();
   });
 });
 
-describe("DatePicker — max", () => {
-  it("dni po max są zablokowane, wcześniejsze dostępne", async () => {
+describe("DatePicker: max", () => {
+  it("days after max are disabled, earlier ones available", async () => {
     const u = userEvent.setup();
     render(
       <DatePicker
@@ -218,8 +216,8 @@ describe("DatePicker — max", () => {
   });
 });
 
-describe("DatePicker — min", () => {
-  it("dni przed min są zablokowane, późniejsze dostępne", async () => {
+describe("DatePicker: min", () => {
+  it("days before min are disabled, later ones available", async () => {
     const u = userEvent.setup();
     render(
       <DatePicker
@@ -236,7 +234,7 @@ describe("DatePicker — min", () => {
     expect(screen.getByRole("button", { name: "11" })).toBeEnabled();
   });
 
-  it("min i max razem zostawiają tylko dni z zakresu", async () => {
+  it("min and max together leave only the days in range", async () => {
     const u = userEvent.setup();
     const onChange = vi.fn();
     render(
@@ -252,7 +250,7 @@ describe("DatePicker — min", () => {
     await u.click(screen.getByRole("button", { name: "Termin" }));
     expect(screen.getByRole("button", { name: "9" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "15" })).toBeDisabled();
-    // „Dziś” (16.11) leży poza zakresem, więc też jest zablokowane
+    // Today (November 16) is out of range, so it is disabled too
     expect(screen.getByRole("button", { name: "Dziś" })).toBeDisabled();
     await u.click(screen.getByRole("button", { name: "10" }));
     expect(onChange).toHaveBeenCalledWith("2026-11-10");

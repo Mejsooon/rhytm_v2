@@ -1,8 +1,8 @@
 "use client";
 
-// „Szybkie dodawanie” nad każdym ekranem (CMPanelQuick): Ctrl/⌘ ⇧ K albo zdarzenie okna `rhytm:szybko`
-// (z `detail.tekst` jako tekstem startowym) otwiera okno bez zmiany trasy. Dane okna ładuje akcja serwera
-// przy każdym otwarciu (świeże „dziś” i sen); okno widać od razu, a zapis i rozpoznanie czekają na dane.
+// Opens with Ctrl/⌘ ⇧ K or the window event `rhytm:quick-add` (`detail.text` is the initial text), without changing the
+// route. A server action loads fresh data on every opening; the dialog shows right away, while saving and recognition
+// wait for the data.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -11,56 +11,55 @@ import { QuickAddDialog } from "@/features/today/quick-add-dialog";
 import { loadQuickAddData } from "@/features/today/quick-add-data";
 import { quickHref } from "@/features/today/quick-request";
 
-type Dane = Awaited<ReturnType<typeof loadQuickAddData>>;
+type QuickAddData = Awaited<ReturnType<typeof loadQuickAddData>>;
 
 export function QuickAddHost() {
   const router = useRouter();
-  // Numer otwarcia: przyjmujemy tylko odpowiedź bieżącego otwarcia, a nowe otwarcie przemontowuje okno
-  const licznik = useRef(0);
-  // Otwarte okno (numer i tekst startowy) albo null, gdy zamknięte
-  const [okno, setOkno] = useState<{ n: number; tekst: string } | null>(null);
-  const [dane, setDane] = useState<Dane | null>(null);
-  // Otwarte okno dla skrótu (bez czekania na render): ponowne Ctrl ⇧ K nie kasuje wpisanego tekstu
-  const otwarte = useRef(false);
+  // Number of the opening: only the answer to the current one counts, and a new one remounts the dialog
+  const counter = useRef(0);
+  const [opened, setOpened] = useState<{ n: number; text: string } | null>(null);
+  const [data, setData] = useState<QuickAddData | null>(null);
+  // For the shortcut, which cannot wait for a render: Ctrl ⇧ K again must not clear the typed text
+  const openRef = useRef(false);
   useEffect(() => {
-    otwarte.current = okno !== null;
-  }, [okno]);
+    openRef.current = opened !== null;
+  }, [opened]);
 
   useEffect(() => {
-    function otworz(start: string) {
-      otwarte.current = true;
-      const n = ++licznik.current;
-      setOkno({ n, tekst: start });
-      setDane(null);
+    function show(start: string) {
+      openRef.current = true;
+      const n = ++counter.current;
+      setOpened({ n, text: start });
+      setData(null);
       void loadQuickAddData()
-        .catch((): Dane => ({ ok: false, message: "Nie udało się wczytać danych. Spróbuj ponownie." }))
-        .then((wynik) => {
-          if (n === licznik.current) setDane(wynik);
+        .catch((): QuickAddData => ({ ok: false, message: "Nie udało się wczytać danych. Spróbuj ponownie." }))
+        .then((result) => {
+          if (n === counter.current) setData(result);
         });
     }
-    const klawisz = (e: KeyboardEvent) => {
+    const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        if (!otwarte.current) otworz("");
+        if (!openRef.current) show("");
       }
     };
-    const zdarzenie = (e: Event) => otworz((e as CustomEvent<{ tekst?: string }>).detail?.tekst ?? "");
-    window.addEventListener("keydown", klawisz);
-    window.addEventListener("rhytm:szybko", zdarzenie);
+    const onEvent = (e: Event) => show((e as CustomEvent<{ text?: string }>).detail?.text ?? "");
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("rhytm:quick-add", onEvent);
     return () => {
-      window.removeEventListener("keydown", klawisz);
-      window.removeEventListener("rhytm:szybko", zdarzenie);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("rhytm:quick-add", onEvent);
     };
   }, []);
 
-  if (okno === null) return null;
-  if (dane !== null && !dane.ok) {
+  if (opened === null) return null;
+  if (data !== null && !data.ok) {
     return (
-      <Dialog open onOpenChange={(o) => !o && setOkno(null)}>
+      <Dialog open onOpenChange={(o) => !o && setOpened(null)}>
         <DialogContent aria-describedby={undefined} className="top-[120px] translate-y-0 sm:max-w-[620px]">
           <DialogTitle>Szybkie dodawanie</DialogTitle>
           <p role="alert" className="m-0 text-sm text-destructive-foreground">
-            {dane.message}
+            {data.message}
           </p>
         </DialogContent>
       </Dialog>
@@ -68,22 +67,22 @@ export function QuickAddHost() {
   }
   return (
     <QuickAddDialog
-      key={okno.n}
-      // Do przyjścia danych zastępcze wartości: okno ich nie pokazuje ani nie zapisuje (wczytuje)
-      wczytuje={dane === null}
-      today={dane?.today ?? "2000-01-01"}
-      nowMin={dane?.nowMin ?? 0}
-      templates={dane?.templates ?? []}
-      kinds={dane?.kinds ?? []}
-      sleepLogs={dane?.sleepLogs ?? []}
-      initialText={okno.tekst}
-      onClose={() => setOkno(null)}
-      onFullForm={(typ) => {
-        setOkno(null);
-        // Pełny formularz to okno na Dziś (z innych ekranów przejście na Dziś z otwartym oknem)
+      key={opened.n}
+      // Placeholder values until the data arrives: the dialog neither shows nor saves them (loading)
+      loading={data === null}
+      today={data?.today ?? "2000-01-01"}
+      nowMin={data?.nowMin ?? 0}
+      templates={data?.templates ?? []}
+      kinds={data?.kinds ?? []}
+      sleepLogs={data?.sleepLogs ?? []}
+      initialText={opened.text}
+      onClose={() => setOpened(null)}
+      onFullForm={(kind) => {
+        setOpened(null);
+        // The full form is a dialog on the today screen
         router.push(
           quickHref(
-            typ === "run" ? "bieg" : typ === "gym" ? "trening" : typ === "other" ? "aktywnosc" : typ === "sleep" ? "sen" : typ === "habit" ? "nawyk" : "blok",
+            kind === "run" ? "bieg" : kind === "gym" ? "trening" : kind === "other" ? "aktywnosc" : kind === "sleep" ? "sen" : kind === "habit" ? "nawyk" : "blok",
           ),
         );
       }}

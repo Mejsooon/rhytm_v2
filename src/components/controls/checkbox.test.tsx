@@ -4,14 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import { Checkbox } from "./checkbox";
 
 describe("Checkbox", () => {
-  it("niezaznaczony ma obrys 3:1, zaznaczony ciemne wypełnienie", () => {
+  it("unchecked has a 3:1 outline, checked a dark fill", () => {
     const { rerender } = render(<Checkbox checked={false} onChange={() => {}} ariaLabel="X" />);
     expect(screen.getByRole("checkbox")).toHaveClass("border-[#8a8a86]");
     rerender(<Checkbox checked onChange={() => {}} ariaLabel="X" />);
     expect(screen.getByRole("checkbox")).toHaveClass("border-primary", "bg-primary");
   });
 
-  it("klik woła onChange(!checked); aria-checked odzwierciedla stan", async () => {
+  it("a click calls onChange(!checked); aria-checked reflects the state", async () => {
     const onChange = vi.fn();
     const { rerender } = render(
       <Checkbox
@@ -35,7 +35,7 @@ describe("Checkbox", () => {
     expect(onChange).toHaveBeenLastCalledWith(false);
   });
 
-  it("działa z samym ariaLabel", () => {
+  it("works with ariaLabel alone", () => {
     render(
       <Checkbox checked={false} onChange={() => {}} ariaLabel="Zaznacz" />,
     );
@@ -44,7 +44,7 @@ describe("Checkbox", () => {
     ).toBeInTheDocument();
   });
 
-  it("disabled: kwadrat i etykieta nie wołają onChange", async () => {
+  it("disabled: neither the box nor the label calls onChange", async () => {
     const onChange = vi.fn();
     render(
       <Checkbox checked={false} onChange={onChange} label="Zgoda" disabled />,

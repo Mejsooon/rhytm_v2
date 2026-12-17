@@ -1,8 +1,8 @@
-// Kalendarz na samych liczbach — bez `Date` w strefie przeglądarki (Date.UTC tylko do dnia tygodnia).
+// Plain-number calendar: no `Date` in the browser's time zone, Date.UTC only for weekdays.
 
 export type IsoDate = string; // 'YYYY-MM-DD'
 
-export const MIESIACE = [
+export const MONTHS = [
   "styczeń",
   "luty",
   "marzec",
@@ -17,42 +17,42 @@ export const MIESIACE = [
   "grudzień",
 ];
 
-const dwie = (n: number) => String(n).padStart(2, "0");
+const twoDigits = (n: number) => String(n).padStart(2, "0");
 
-// Zawsze 42 komórki (6 tygodni); dni sąsiednich miesięcy mają inMonth = false
+// Always 42 cells (6 weeks); days of the neighboring months have inMonth = false
 export function buildMonthGrid(
   year: number,
   month0: number,
   weekStart: "mon" | "sun",
 ): { date: IsoDate; inMonth: boolean }[] {
-  // Dzień tygodnia 1. dnia miesiąca: 0 = niedziela
-  const dzienTygodnia = new Date(Date.UTC(year, month0, 1)).getUTCDay();
-  const przesuniecie =
-    weekStart === "mon" ? (dzienTygodnia + 6) % 7 : dzienTygodnia;
+  // 0 = Sunday
+  const weekday = new Date(Date.UTC(year, month0, 1)).getUTCDay();
+  const offset =
+    weekStart === "mon" ? (weekday + 6) % 7 : weekday;
 
-  const komorki: { date: IsoDate; inMonth: boolean }[] = [];
+  const cells: { date: IsoDate; inMonth: boolean }[] = [];
   for (let i = 0; i < 42; i++) {
-    // Date.UTC samo normalizuje dni spoza zakresu (ujemne, > długości miesiąca)
-    const d = new Date(Date.UTC(year, month0, 1 - przesuniecie + i));
-    komorki.push({
-      date: `${d.getUTCFullYear()}-${dwie(d.getUTCMonth() + 1)}-${dwie(d.getUTCDate())}`,
+    // Date.UTC normalizes days out of range, negative ones too
+    const d = new Date(Date.UTC(year, month0, 1 - offset + i));
+    cells.push({
+      date: `${d.getUTCFullYear()}-${twoDigits(d.getUTCMonth() + 1)}-${twoDigits(d.getUTCDate())}`,
       inMonth: d.getUTCMonth() === ((month0 % 12) + 12) % 12,
     });
   }
-  return komorki;
+  return cells;
 }
 
 // '2026-11-16' -> '16.11.2026'
 export function formatDatePl(d: IsoDate): string {
-  const [r, m, dzien] = d.split("-");
-  return `${dzien}.${m}.${r}`;
+  const [y, m, day] = d.split("-");
+  return `${day}.${m}.${y}`;
 }
 
 export function monthTitlePl(year: number, month0: number): string {
-  return `${MIESIACE[month0]} ${year}`;
+  return `${MONTHS[month0]} ${year}`;
 }
 
-// Dzisiejsza data w podanej strefie (domyślnie strefa środowiska); 'en-CA' daje format YYYY-MM-DD
+// 'en-CA' gives the YYYY-MM-DD format
 export function todayIso(timeZone?: string, now: Date = new Date()): IsoDate {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone,

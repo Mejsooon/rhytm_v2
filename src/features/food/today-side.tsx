@@ -5,7 +5,7 @@ import { useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { Activity, Plus } from "lucide-react";
 
-import { MIESIACE } from "@/components/controls/calendar-math";
+import { MONTHS } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -175,7 +175,7 @@ function TopRecipes({ data, index, onAdd }: { data: FoodData; index: FoodIndex; 
           {":: 07 · "}
           <b>Najczęściej</b>
         </span>
-        <span className="kk">{zjedzone.length || !lista.length ? MIESIACE[Number(data.today.slice(5, 7)) - 1] : "najnowsze"}</span>
+        <span className="kk">{zjedzone.length || !lista.length ? MONTHS[Number(data.today.slice(5, 7)) - 1] : "najnowsze"}</span>
       </div>
       {lista.length === 0 && (
         <div className={PUSTO}>

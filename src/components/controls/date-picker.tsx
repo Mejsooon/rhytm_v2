@@ -14,14 +14,11 @@ import {
   type IsoDate,
 } from "./calendar-math";
 
-const DNI_PN = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
-const DNI_ND = ["nd", "pn", "wt", "śr", "cz", "pt", "sb"];
-// Skróty dnia tygodnia na wyzwalaczu („wt 17.11.2026” z CBlockDialog.dc.html); indeks = getUTCDay (0 = niedziela)
-const DNI_WYZWALACZ = ["nd", "pn", "wt", "śr", "czw", "pt", "sob"];
+const WEEKDAYS_FROM_MONDAY = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
+const WEEKDAYS_FROM_SUNDAY = ["nd", "pn", "wt", "śr", "cz", "pt", "sb"];
+// Index = getUTCDay (0 = Sunday)
+const TRIGGER_WEEKDAYS = ["nd", "pn", "wt", "śr", "czw", "pt", "sob"];
 
-// Wybór daty wg kalendarza z makiet S2 (S2Books.dc.html): dymek 256 px, nagłówek z miesiącem,
-// siatka 7 kolumn tylko z dniami miesiąca, stopka „Dziś” / „Wyczyść”. Wybór dnia zamyka dymek.
-// Wyzwalacz „box” jak .igroup z CBlockDialog.dc.html: ikona kalendarza po lewej i data sans z dniem tygodnia.
 export function DatePicker({
   value,
   onChange,
@@ -41,59 +38,54 @@ export function DatePicker({
   today?: IsoDate;
   ariaLabel: string;
   placeholder?: string;
-  // Najwcześniejszy dozwolony dzień: wcześniejsze są zablokowane (także „Dziś”, gdy dziś < min)
+  // Earlier days are disabled, also "Dziś" when today < min
   min?: IsoDate;
-  // Najpóźniejszy dozwolony dzień: późniejsze są zablokowane (także „Dziś”, gdy dziś > max)
+  // Later days are disabled, also "Dziś" when today > max
   max?: IsoDate;
-  // „bare”: goły tekst bez ramki i strzałki, krój i cyfry tabelaryczne jak w komórce .td.num z S2Books.dc.html
   variant?: "box" | "bare";
-  // „sm”: przycisk 28 px, ikona 14 px i tekst 12 px sans (btnBase z Books.dc.html, tryb edycji wiersza)
   size?: "md" | "sm";
-  // Dodatkowe klasy wyzwalacza (np. w-full w oknie bloku)
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
-  // Wyświetlany miesiąc; ustawiany przy otwarciu na miesiąc wartości albo dzisiejszy
-  const [widok, setWidok] = React.useState({ rok: 0, miesiac: 0 });
+  const [view, setView] = React.useState({ year: 0, month: 0 });
 
-  // Bieżącą datę liczymy dopiero po otwarciu (po stronie klienta) — `new Date()` w renderze
-  // zamkniętej kontrolki psuje prerender w Next 16
-  const dzis = today ?? (open ? todayIso() : "");
+  // Read the current date only after opening: `new Date()` in the render of a closed control breaks prerendering in
+  // Next 16
+  const currentDay = today ?? (open ? todayIso() : "");
 
-  function zmienOtwarcie(nowe: boolean) {
-    if (nowe) {
-      const [r, m] = (value ?? today ?? todayIso()).split("-").map(Number);
-      setWidok({ rok: r, miesiac: m - 1 });
+  function changeOpen(next: boolean) {
+    if (next) {
+      const [y, m] = (value ?? today ?? todayIso()).split("-").map(Number);
+      setView({ year: y, month: m - 1 });
     }
-    setOpen(nowe);
+    setOpen(next);
   }
 
-  function przesun(o: number) {
-    setWidok((w) => {
-      const n = w.miesiac + o;
-      return { rok: w.rok + Math.floor(n / 12), miesiac: ((n % 12) + 12) % 12 };
+  function shift(o: number) {
+    setView((current) => {
+      const n = current.month + o;
+      return { year: current.year + Math.floor(n / 12), month: ((n % 12) + 12) % 12 };
     });
   }
 
-  function wybierz(d: IsoDate | null) {
+  function choose(d: IsoDate | null) {
     onChange(d);
     setOpen(false);
   }
 
-  // Pełne tygodnie z dniami tego miesiąca; tydzień w całości z następnego miesiąca odpada
-  const siatka = open
-    ? buildMonthGrid(widok.rok, widok.miesiac, weekStart).filter(
-        (_, i, wszystkie) => wszystkie.slice(i - (i % 7), i - (i % 7) + 7).some((c) => c.inMonth),
+  // Full weeks with days of this month; a week entirely in the next month is dropped
+  const grid = open
+    ? buildMonthGrid(view.year, view.month, weekStart).filter(
+        (_, i, all) => all.slice(i - (i % 7), i - (i % 7) + 7).some((c) => c.inMonth),
       )
     : [];
-  // „Dziś” jest blokowane, gdy dzisiejszy dzień leży poza zakresem min–max
-  const dzisPozaZakresem =
-    (min !== undefined && dzis < min) || (max !== undefined && dzis > max);
+  const todayOutOfRange =
+    (min !== undefined && currentDay < min) || (max !== undefined && currentDay > max);
 
   return (
     <ActionPopover
       open={open}
-      onOpenChange={zmienOtwarcie}
+      onOpenChange={changeOpen}
       width={256}
       trigger={
         <button
@@ -104,7 +96,6 @@ export function DatePicker({
             variant === "bare"
               ? "inline-flex min-h-5 cursor-pointer items-center rounded-sm border-0 bg-transparent p-0 font-[inherit] text-[13px] text-foreground outline-none focus-visible:shadow-focus"
               : cn(
-                  // .igroup: ramka input, promień 10 px, cień xs, ikona muted, tekst sans z cyframi tabelarycznymi
                   "inline-flex min-w-0 cursor-pointer items-center rounded-md border border-field-border bg-white bg-clip-padding text-left text-foreground tabular-nums shadow-xs outline-none transition-[box-shadow,border-color] duration-150 focus-visible:shadow-focus aria-expanded:border-ring aria-expanded:shadow-halo",
                   size === "sm"
                     ? "h-7 gap-1.5 px-2 text-xs whitespace-nowrap"
@@ -127,7 +118,7 @@ export function DatePicker({
               <span className="min-w-0 truncate tabular-nums">{formatDatePl(value)}</span>
             ) : (
               <span className="min-w-0 truncate">
-                {`${DNI_WYZWALACZ[new Date(`${value}T00:00:00Z`).getUTCDay()]} ${formatDatePl(value)}`}
+                {`${TRIGGER_WEEKDAYS[new Date(`${value}T00:00:00Z`).getUTCDay()]} ${formatDatePl(value)}`}
               </span>
             )
           ) : (
@@ -141,30 +132,29 @@ export function DatePicker({
           size="sm"
           icon
           aria-label="Poprzedni miesiąc"
-          onClick={() => przesun(-1)}
+          onClick={() => shift(-1)}
         >
           <ChevronLeft aria-hidden="true" className="size-4" />
         </Button>
         <span className="text-sm font-semibold">
-          {monthTitlePl(widok.rok, widok.miesiac)}
+          {monthTitlePl(view.year, view.month)}
         </span>
         <Button
           size="sm"
           icon
           aria-label="Następny miesiąc"
-          onClick={() => przesun(1)}
+          onClick={() => shift(1)}
         >
           <ChevronRight aria-hidden="true" className="size-4" />
         </Button>
       </div>
       <div className="grid grid-cols-7 gap-0.5 pb-1 text-center text-xs font-medium text-muted-foreground">
-        {(weekStart === "mon" ? DNI_PN : DNI_ND).map((d) => (
+        {(weekStart === "mon" ? WEEKDAYS_FROM_MONDAY : WEEKDAYS_FROM_SUNDAY).map((d) => (
           <span key={d}>{d}</span>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-0.5">
-        {siatka.map((c) =>
-          // Dni spoza miesiąca: puste miejsce w siatce (makieta), bez przycisku
+        {grid.map((c) =>
           !c.inMonth ? (
             <span key={c.date} aria-hidden="true" />
           ) : (
@@ -176,17 +166,15 @@ export function DatePicker({
                 (min !== undefined && c.date < min) ||
                 (max !== undefined && c.date > max)
               }
-              onClick={() => wybierz(c.date)}
+              onClick={() => choose(c.date)}
               className={cn(
                 "disabled:cursor-default disabled:text-faint-foreground disabled:hover:bg-transparent",
                 "h-[30px] cursor-pointer rounded-lg border-0 bg-transparent p-0 text-[13px] text-foreground tabular-nums hover:bg-muted",
-                // Dziś: szare tło i pogrubienie (makiety S2), wybrany dzień: czarne tło
-                c.date === dzis && "bg-black/5 font-semibold",
+                c.date === currentDay && "bg-black/5 font-semibold",
                 c.date === value && "bg-primary font-semibold text-primary-foreground hover:bg-primary",
-                // NWCalendar: dziś zielone, wybrany jasnozielony, dziś wybrane zielone z pierścieniem
-                c.date === value && c.date !== dzis && "bg-[#e3ede5] text-brand-foreground hover:bg-[#e3ede5]",
-                c.date === dzis && "bg-brand text-white hover:bg-brand-foreground",
-                c.date === dzis && c.date === value && "shadow-[0_0_0_2px_#fff,0_0_0_4px_#a7c4ae]",
+                c.date === value && c.date !== currentDay && "bg-[#e3ede5] text-brand-foreground hover:bg-[#e3ede5]",
+                c.date === currentDay && "bg-brand text-white hover:bg-brand-foreground",
+                c.date === currentDay && c.date === value && "shadow-[0_0_0_2px_#fff,0_0_0_4px_#a7c4ae]",
               )}
             >
               {Number(c.date.slice(8))}
@@ -198,12 +186,12 @@ export function DatePicker({
         <Button
           variant="ghost"
           size="xs"
-          disabled={dzisPozaZakresem}
-          onClick={() => wybierz(today ?? todayIso())}
+          disabled={todayOutOfRange}
+          onClick={() => choose(today ?? todayIso())}
         >
           Dziś
         </Button>
-        <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={() => wybierz(null)}>
+        <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={() => choose(null)}>
           Wyczyść
         </Button>
       </div>

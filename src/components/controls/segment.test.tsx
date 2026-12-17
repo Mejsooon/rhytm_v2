@@ -4,7 +4,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Segment } from "./segment";
 
-const OPCJE = [
+const OPTIONS = [
   { value: "mon", label: "Pn" },
   { value: "sun", label: "Nd" },
   { value: "sat", label: "Sb" },
@@ -16,7 +16,7 @@ function Wrapper({ onChange }: { onChange?: (v: string) => void }) {
     <Segment
       ariaLabel="Początek tygodnia"
       value={v}
-      options={[...OPCJE]}
+      options={[...OPTIONS]}
       onChange={(n) => {
         setV(n);
         onChange?.(n);
@@ -26,7 +26,7 @@ function Wrapper({ onChange }: { onChange?: (v: string) => void }) {
 }
 
 describe("Segment", () => {
-  it("klik woła onChange i ustawia aria-checked", async () => {
+  it("a click calls onChange and sets aria-checked", async () => {
     const onChange = vi.fn();
     render(<Wrapper onChange={onChange} />);
     expect(
@@ -44,21 +44,21 @@ describe("Segment", () => {
     );
   });
 
-  it("wybrany ma bg-white, a przycisk 28 px (40 px na telefonie)", () => {
+  it("the selected one has bg-white, and a button is 28 px (40 px on a phone)", () => {
     render(<Wrapper />);
-    const wybrany = screen.getByRole("radio", { name: "Pn" });
-    expect(wybrany).toHaveClass("bg-white", "h-7");
+    const selected = screen.getByRole("radio", { name: "Pn" });
+    expect(selected).toHaveClass("bg-white", "h-7");
     expect(screen.getByRole("radio", { name: "Nd" })).not.toHaveClass(
       "bg-white",
     );
   });
 
-  it("szary tor z promieniem 9 px", () => {
+  it("gray track with a 9 px radius", () => {
     render(<Wrapper />);
     expect(screen.getByRole("radiogroup")).toHaveClass("bg-subtle", "rounded-[9px]");
   });
 
-  it("strzałki zmieniają wybór", async () => {
+  it("arrows change the selection", async () => {
     const onChange = vi.fn();
     render(<Wrapper onChange={onChange} />);
     screen.getByRole("radio", { name: "Pn" }).focus();
@@ -68,7 +68,7 @@ describe("Segment", () => {
     expect(onChange).toHaveBeenLastCalledWith("mon");
   });
 
-  it("fill: kontener i przyciski na pełną szerokość, domyślnie bez zmian", () => {
+  it("fill: the container and buttons take the full width, unchanged by default", () => {
     const { rerender } = render(
       <Segment
         ariaLabel="Tydzień"

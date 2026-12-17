@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { Ellipsis, PenLine } from "lucide-react";
 import { toast } from "sonner";
 
-import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
+import { MONTHS, type IsoDate } from "@/components/controls/calendar-math";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { Button } from "@/components/ui/button";
 import {
@@ -205,7 +205,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
   const daty = [...(checks.get(habit.id) ?? [])];
   const miesiace = [addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7), today.slice(0, 7)]
     .filter((m, i) => i === 1 || (poczatek && m >= poczatek.slice(0, 7)))
-    .map((m) => `${MIESIACE[Number(m.slice(5)) - 1].slice(0, 3)} ${daty.filter((d) => d.startsWith(m)).length}`);
+    .map((m) => `${MONTHS[Number(m.slice(5)) - 1].slice(0, 3)} ${daty.filter((d) => d.startsWith(m)).length}`);
   const odPoczatku = poczatek ? `od ${longDate(poczatek, today)}` : "";
   const odczyt = [
     {

@@ -20,16 +20,15 @@ import { loadPlan } from "@/features/plan/load-plan";
 import { loadModules } from "@/features/modules/load-modules";
 import { ModuleGate } from "@/features/modules/module-menu";
 
-// Czyta użytkownika i profil, a potem układa sidebar + <main> .
-// Dane zależą od ciasteczek, więc (cacheComponents) komponent musi stać w Suspense.
-async function Powloka({
+// The data depends on cookies, so with cacheComponents this component must be inside Suspense.
+async function Shell({
   children,
   requireUser,
 }: {
   children: React.ReactNode;
   requireUser: boolean;
 }) {
-  // Odczyt sesji Supabase używa Date.now() — czekamy na żądanie, żeby Next nie traktował go jako prerenderu
+  // Reading the Supabase session uses Date.now(); wait for the request so that Next does not treat it as prerendering
   await connection();
   const supabase = await createClient();
   const {
@@ -37,54 +36,54 @@ async function Powloka({
   } = await supabase.auth.getUser();
 
   if (!user) {
-    // Panel aplikacji bez sesji → logowanie; 404 pokazujemy też gościowi, ale bez powłoki
+    // Guests see the 404 page too, but without the shell
     if (requireUser) redirect("/logowanie");
     return <main className="flex min-w-0 flex-1 flex-col">{children}</main>;
   }
 
-  const { data: zDataUsuniecia, error: bladProfilu } = await supabase
+  const { data: withDeletionDate, error: profileError } = await supabase
     .from("profiles")
     .select("display_name, avatar_path, deletion_requested_at")
     .eq("user_id", user.id)
     .maybeSingle();
-  let profil: { display_name: string | null; avatar_path: string | null } | null =
-    zDataUsuniecia;
-  if (bladProfilu?.code === "42703") {
-    // Stara baza bez kolumny deletion_requested_at: profil bez niej
-    const { data: stary } = await supabase
+  let profile: { display_name: string | null; avatar_path: string | null } | null =
+    withDeletionDate;
+  if (profileError?.code === "42703") {
+    // Old database without the deletion_requested_at column
+    const { data: oldProfile } = await supabase
       .from("profiles")
       .select("display_name, avatar_path")
       .eq("user_id", user.id)
       .maybeSingle();
-    profil = stary;
+    profile = oldProfile;
   }
-  // Konto oznaczone do usunięcia nie wchodzi do aplikacji. Proxy tego pilnuje przy zwykłych żądaniach,
-  // ale przekierowanie z Server Action (np. po logowaniu albo nowym haśle) renderuje stronę z pominięciem proxy
-  if (zDataUsuniecia?.deletion_requested_at) redirect("/konto-usuniete");
+  // The proxy guards regular requests, but a redirect from a Server Action (after signing in or setting a new password)
+  // renders the page without it
+  if (withDeletionDate?.deletion_requested_at) redirect("/konto-usuniete");
 
   const email = user.email ?? "";
   const displayName =
-    profil?.display_name?.trim() || email.split("@")[0] || "Konto";
+    profile?.display_name?.trim() || email.split("@")[0] || "Konto";
 
-  // Wszystko naraz, żeby treść nie czekała na kaskadę odczytów paska
-  const [avatarUrl, strony, plan, moduly, pasek] = await Promise.all([
-    getAvatarUrl(supabase, profil?.avatar_path),
-    // Lista stron do sidebara (przy okazji zakłada strony z onboardingu)
+  // All at once, so the content does not wait for a chain of sidebar reads
+  const [avatarUrl, pages, plan, modules, sidebar] = await Promise.all([
+    getAvatarUrl(supabase, profile?.avatar_path),
+    // Also creates the pages chosen in onboarding
     loadPages(),
     loadPlan(supabase, user.id),
     loadModules(supabase, user.id),
-    // Liczniki to dodatek: nieoczekiwany błąd nie może zatrzymać całej aplikacji
+    // The counts are an extra: an unexpected error must not take down the whole app
     loadSidebar(supabase, user.id).catch(() => ({ counts: {}, pinned: [], habits: null, today: undefined })),
   ]);
-  // Stan paska bocznego z ciasteczka — czytany na serwerze, żeby schowany pasek nie mignął po odświeżeniu
-  const ciasteczka = await cookies();
-  const schowany = ciasteczka.get("rhytm_sidebar")?.value === "collapsed";
-  const zwiniete = ciasteczka.get(SECTIONS_COOKIE)?.value.split(".") ?? [];
+  // Read on the server so that a collapsed sidebar does not flash after a reload
+  const cookieStore = await cookies();
+  const collapsed = cookieStore.get("rhytm_sidebar")?.value === "collapsed";
+  const closed = cookieStore.get(SECTIONS_COOKIE)?.value.split(".") ?? [];
 
   return (
     <VaultProvider>
-      <SidebarStateProvider initialCollapsed={schowany}>
-        {/* WCAG 2.4.1: skok nad pasek boczny, widoczny tylko po fokusie z klawiatury */}
+      <SidebarStateProvider initialCollapsed={collapsed}>
+        {/* WCAG 2.4.1: skips the sidebar, visible only with keyboard focus */}
         <a
           href="#tresc"
           className="sr-only rounded-md bg-primary text-sm font-medium text-primary-foreground no-underline focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-3 focus:py-2"
@@ -93,20 +92,20 @@ async function Powloka({
         </a>
         <AppSidebar
           user={{ displayName, email, avatarUrl }}
-          pages={strony}
+          pages={pages}
           plan={plan}
-          modules={moduly}
-          counts={pasek.counts}
-          pinned={pasek.pinned}
-          habits={pasek.habits}
-          today={pasek.today}
-          closedSections={zwiniete}
+          modules={modules}
+          counts={sidebar.counts}
+          pinned={sidebar.pinned}
+          habits={sidebar.habits}
+          today={sidebar.today}
+          closedSections={closed}
         />
         <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none bg-[#fafafa]">
           <OfflineBar />
-          <ModuleGate modules={moduly}>{children}</ModuleGate>
+          <ModuleGate modules={modules}>{children}</ModuleGate>
         </main>
-        <CommandMenu modules={moduly} />
+        <CommandMenu modules={modules} />
         <QuickAddHost />
         <NewPageHost />
         <LimitDialog />
@@ -126,15 +125,15 @@ export function AppShell({
     <div className="flex min-h-dvh flex-1 bg-white text-foreground">
       <React.Suspense
         fallback={
-          // Szkielet sidebara (web), żeby układ nie skakał podczas ładowania
-          // Gdy ciasteczko mówi „schowany” (data-sidebar ustawia skrypt w layoucie), szkielet ma szerokość szyny 56 px
+          // Keeps the layout still while loading; data-sidebar comes from the script in the layout and narrows the
+          // skeleton to the 56 px rail
           <div
             data-testid="sidebar-skeleton"
             className="w-[240px] flex-none border-r border-border-soft bg-white block [html[data-sidebar=collapsed]_&]:w-14 [html[data-sidebar=collapsed]_&]:bg-panel"
           />
         }
       >
-        <Powloka requireUser={requireUser}>{children}</Powloka>
+        <Shell requireUser={requireUser}>{children}</Shell>
       </React.Suspense>
     </div>
   );

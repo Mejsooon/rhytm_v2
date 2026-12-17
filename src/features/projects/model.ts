@@ -1,5 +1,5 @@
 // Projekty: portfel i strona projektu — typy, kondycja i liczby obu ekranów, czyste funkcje.
-import { formatDatePl, MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
+import { formatDatePl, MONTHS, type IsoDate } from "@/components/controls/calendar-math";
 import { addDays, viewRange, weekdayOf } from "@/features/calendar/view-range";
 import { hm, weekLabel, type Readout } from "@/features/learn/model";
 import { plPlural } from "@/features/sport/model";
@@ -289,7 +289,7 @@ export const timelineMonths = (today: IsoDate): { label: string; left: number }[
   [0, 1, 2, 3].map((i) => {
     const dzien = pierwszyDzien(today, i);
     const [rok, mies] = dzien.split("-").map(Number);
-    return { label: MIESIACE[mies - 1].slice(0, 3) + (mies === 1 ? ` ${rok}` : ""), left: axisPct(timelineAxis(today), dzien) };
+    return { label: MONTHS[mies - 1].slice(0, 3) + (mies === 1 ? ` ${rok}` : ""), left: axisPct(timelineAxis(today), dzien) };
   });
 
 // Oś strony projektu: do terminu albo do końca ostatniego kamienia, jeśli wypada później; nie ma jej, gdy wszystko jest przed startem

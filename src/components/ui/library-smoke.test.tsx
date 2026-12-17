@@ -19,7 +19,7 @@ import { Textarea } from "./textarea";
 import { ToggleGroup, ToggleGroupItem } from "./toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 
-// jsdom nie ma matchMedia (useIsMobile w Sidebar) ani IntersectionObservera (useInView w NumberTicker)
+// jsdom has no matchMedia (useIsMobile in Sidebar) or IntersectionObserver (useInView in NumberTicker)
 vi.stubGlobal("matchMedia", (query: string) => ({
   matches: false,
   media: query,
@@ -35,9 +35,8 @@ vi.stubGlobal(
   },
 );
 
-// Test dymny: komponenty bibliotek (shadcn, Magic UI) renderują się w jsdom
-describe("ui — komponenty bibliotek", () => {
-  it("proste komponenty shadcn", () => {
+describe("ui: library components", () => {
+  it("simple shadcn components", () => {
     render(
       <>
         <Card>
@@ -52,7 +51,7 @@ describe("ui — komponenty bibliotek", () => {
           </CardContent>
         </Card>
         <Button variant="outline" size="sm">Przycisk</Button>
-        <Skeleton data-testid="szkielet" />
+        <Skeleton data-testid="skeleton" />
         <Separator />
         <Table>
           <TableBody>
@@ -66,11 +65,11 @@ describe("ui — komponenty bibliotek", () => {
     expect(screen.getByText("Karta")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Postęp" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Przycisk" })).toBeInTheDocument();
-    expect(screen.getByTestId("szkielet")).toBeInTheDocument();
+    expect(screen.getByTestId("skeleton")).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Komórka" })).toBeInTheDocument();
   });
 
-  it("kontrolki formularza shadcn", () => {
+  it("shadcn form controls", () => {
     render(
       <>
         <Checkbox aria-label="Zrobione" />
@@ -95,7 +94,7 @@ describe("ui — komponenty bibliotek", () => {
     expect(screen.getByRole("combobox", { name: "Godzina" })).toBeInTheDocument();
   });
 
-  it("nakładki shadcn: Tooltip", () => {
+  it("shadcn overlays: Tooltip", () => {
     render(
       <TooltipProvider>
         <Tooltip open>
@@ -107,7 +106,7 @@ describe("ui — komponenty bibliotek", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent("Dymek");
   });
 
-  it("Sidebar z menu", () => {
+  it("Sidebar with a menu", () => {
     render(
       <SidebarProvider>
         <Sidebar collapsible="icon">
@@ -124,23 +123,23 @@ describe("ui — komponenty bibliotek", () => {
     expect(screen.getByRole("button", { name: "Dziś" })).toHaveAttribute("data-active", "true");
   });
 
-  it("Magic UI NumberTicker od razu pokazuje wartość końcową w formacie pl-PL", () => {
-    render(<NumberTicker value={1.5} decimalPlaces={1} data-testid="liczba" />);
-    expect(screen.getByTestId("liczba")).toHaveTextContent("1,5");
-    expect(screen.getByTestId("liczba")).not.toHaveClass("text-black");
+  it("Magic UI NumberTicker shows the final value right away in the pl-PL format", () => {
+    render(<NumberTicker value={1.5} decimalPlaces={1} data-testid="number" />);
+    expect(screen.getByTestId("number")).toHaveTextContent("1,5");
+    expect(screen.getByTestId("number")).not.toHaveClass("text-black");
   });
 
-  it("NumberTicker przy ograniczonym ruchu od razu wpisuje nową wartość", () => {
-    const ruch = window.matchMedia;
+  it("NumberTicker sets a new value at once with reduced motion", () => {
+    const originalMatchMedia = window.matchMedia;
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener() {}, removeEventListener() {} }));
     const { rerender } = render(<NumberTicker value={430} format={(v) => `${Math.floor(v / 60)}:${String(Math.round(v) % 60).padStart(2, "0")}`} data-testid="sen" />);
     expect(screen.getByTestId("sen")).toHaveTextContent("7:10");
     rerender(<NumberTicker value={450} format={(v) => `${Math.floor(v / 60)}:${String(Math.round(v) % 60).padStart(2, "0")}`} data-testid="sen" />);
     expect(screen.getByTestId("sen")).toHaveTextContent("7:30");
-    vi.stubGlobal("matchMedia", ruch);
+    vi.stubGlobal("matchMedia", originalMatchMedia);
   });
 
-  it("Tabs, Switch, Textarea i Calendar (po polsku, tydzień od poniedziałku)", () => {
+  it("Tabs, Switch, Textarea and Calendar (in Polish, week from Monday)", () => {
     render(
       <>
         <Tabs defaultValue="a">

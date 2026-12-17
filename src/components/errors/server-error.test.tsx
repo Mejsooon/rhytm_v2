@@ -22,13 +22,13 @@ afterEach(() => {
 });
 
 describe("ServerError", () => {
-  it("poza powłoką (root error.tsx): okruszki bez dzwonka i przełącznika paska", () => {
+  it("outside the shell (root error.tsx): breadcrumbs without the bell and the sidebar toggle", () => {
     render(<ServerError error={null} retry={() => {}} />);
     expect(screen.queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /pasek boczny/ })).toBeNull();
   });
 
-  it("w powłoce ((app)/error.tsx): przełącznik i dzwonek w nagłówku", () => {
+  it("in the shell ((app)/error.tsx): the toggle and the bell are in the header", () => {
     render(
       <SidebarStateProvider initialCollapsed={false}>
         <ServerError error={null} retry={() => {}} />
@@ -38,7 +38,7 @@ describe("ServerError", () => {
     expect(screen.getByRole("button", { name: /Powiadomienia/ })).toBeInTheDocument();
   });
 
-  it("„Kopiuj” zapisuje tylko digest do schowka i zmienia tekst na „Skopiowano”", async () => {
+  it("\"Kopiuj\" copies only the digest and changes its text", async () => {
     render(<ServerError error={Object.assign(new Error("tajne dane"), { digest: "7f3a-91c2" })} retry={() => {}} />);
     expect(screen.getByText("7f3a-91c2", { exact: false })).toBeInTheDocument();
     await act(async () => {
@@ -48,7 +48,7 @@ describe("ServerError", () => {
     expect(screen.getByRole("button", { name: "Kopiuj kod błędu" })).toHaveTextContent("Skopiowano");
   });
 
-  it("gdy schowek odmawia, zamiast „Skopiowano” jest „Nie udało się”", async () => {
+  it("shows a failure text when the clipboard refuses", async () => {
     writeText.mockRejectedValueOnce(new Error("odmowa"));
     render(<ServerError error={{ digest: "abc" }} retry={() => {}} />);
     await act(async () => {
@@ -57,26 +57,26 @@ describe("ServerError", () => {
     expect(screen.getByRole("button", { name: "Kopiuj kod błędu" })).toHaveTextContent("Nie udało się");
   });
 
-  it("odmontowanie czyści licznik (bez błędu po 900 ms)", () => {
+  it("unmounting clears the timer (no error after 900 ms)", () => {
     const { unmount } = render(<ServerError error={null} retry={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Odśwież" }));
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("bez digestu nie ma pola z kodem", () => {
+  it("has no code field without a digest", () => {
     render(<ServerError error={new Error("x")} retry={() => {}} />);
     expect(screen.queryByLabelText("Kopiuj kod błędu")).toBeNull();
   });
 
-  it("„Odśwież” woła retry, pokazuje „Sprawdzam…” i po chwili komunikat", () => {
+  it("\"Odśwież\" calls retry, shows progress and then a message", () => {
     const retry = vi.fn();
     render(<ServerError error={null} retry={retry} />);
     fireEvent.click(screen.getByRole("button", { name: "Odśwież" }));
     expect(retry).toHaveBeenCalledTimes(1);
-    const sprawdzam = screen.getByRole("button", { name: "Sprawdzam…" });
-    expect(sprawdzam).toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(sprawdzam);
+    const checking = screen.getByRole("button", { name: "Sprawdzam…" });
+    expect(checking).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(checking);
     expect(retry).toHaveBeenCalledTimes(1);
     act(() => {
       vi.advanceTimersByTime(900);
@@ -84,7 +84,7 @@ describe("ServerError", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Nadal nie działa (próba 1). Spróbuj za chwilę.");
   });
 
-  it("druga nieudana próba zwiększa licznik", () => {
+  it("a second failed attempt raises the counter", () => {
     render(<ServerError error={null} retry={() => {}} />);
     for (let i = 0; i < 2; i++) {
       fireEvent.click(screen.getByRole("button", { name: "Odśwież" }));
@@ -95,13 +95,13 @@ describe("ServerError", () => {
     expect(screen.getByRole("status")).toHaveTextContent("próba 2");
   });
 
-  it("„Zgłoś błąd” otwiera okno opinii z kodem", () => {
+  it("\"Zgłoś błąd\" opens the feedback dialog with the code", () => {
     render(<ServerError error={{ digest: "abc-123" }} retry={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Zgłoś błąd" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("abc-123");
   });
 
-  it("nie obiecuje, że niezapisane zmiany zostają w karcie", () => {
+  it("does not promise that unsaved changes stay in the tab", () => {
     render(<ServerError error={null} retry={() => {}} />);
     expect(screen.getByText(/mogły przepaść/)).toBeInTheDocument();
     expect(screen.queryByText(/zostają w tej karcie/)).toBeNull();

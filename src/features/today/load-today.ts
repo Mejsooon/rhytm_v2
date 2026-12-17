@@ -202,7 +202,7 @@ export async function loadToday(
         currency: profile.currency,
       },
       today,
-      { wszystkieTreningi: true },
+      { allWorkouts: true },
     ),
     supabase
       .from("habits")

@@ -6,9 +6,8 @@ import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { FieldError, INPUT } from "./parts";
 
-// Pole hasła z „Pokaż hasło” i ostrzeżeniem o Caps Locku (CMLoginBoard, .pw).
-// data-haslo: po tym znaczniku ludzik obok wie, że ma zasłonić oczy.
-// Pole jest sterowane: React 19 czyści niesterowane pola po akcji formularza.
+// data-password tells the figure next to the form to cover its eyes. The field is controlled because React 19 clears
+// uncontrolled fields after a form action.
 export function PasswordInput({
   name,
   label,
@@ -31,7 +30,7 @@ export function PasswordInput({
   const id = useId();
   const [shown, setShown] = useState(false);
   const [caps, setCaps] = useState(false);
-  const sprawdzCaps = (e: KeyboardEvent) => setCaps(e.getModifierState("CapsLock"));
+  const checkCaps = (e: KeyboardEvent) => setCaps(e.getModifierState("CapsLock"));
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -41,7 +40,7 @@ export function PasswordInput({
         </label>
         {rightLink}
       </div>
-      <div data-haslo="" className="relative">
+      <div data-password="" className="relative">
         <input
           id={id}
           name={name}
@@ -50,8 +49,8 @@ export function PasswordInput({
           placeholder={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          onKeyUp={sprawdzCaps}
-          onKeyDown={sprawdzCaps}
+          onKeyUp={checkCaps}
+          onKeyDown={checkCaps}
           onBlur={() => setCaps(false)}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-blad` : undefined}
@@ -61,7 +60,7 @@ export function PasswordInput({
           type="button"
           aria-label={shown ? "Ukryj hasło" : "Pokaż hasło"}
           aria-pressed={shown}
-          // Kursor zostaje w polu, więc ludzik od razu zerka
+          // Focus stays in the field, so the figure peeks right away
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setShown((v) => !v)}
           className="absolute top-1 right-1 grid size-7 cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus"

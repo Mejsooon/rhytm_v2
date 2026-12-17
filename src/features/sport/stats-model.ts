@@ -1,5 +1,5 @@
 // Główny ekran Sportu: odczyty miesiąca i czas wg sportu (miesiąc + 8 tygodni) — czyste funkcje.
-import { MIESIACE } from "@/components/controls/calendar-math";
+import { MONTHS } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { ACTIVITY_COLORS } from "./activities";
 import { formatKm, formatVolume, plPlural, sessionVolume, sportStatus, type SportClock, type SportItem } from "./model";
@@ -21,7 +21,7 @@ export const MUTED: Record<string, string> = {
 };
 
 const MIEJSCOWNIK = ["styczniu", "lutym", "marcu", "kwietniu", "maju", "czerwcu", "lipcu", "sierpniu", "wrześniu", "październiku", "listopadzie", "grudniu"];
-export const nazwaMiesiaca = (iso: string) => MIESIACE[Number(iso.slice(5, 7)) - 1];
+export const nazwaMiesiaca = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1];
 export const miejscownik = (iso: string) => MIEJSCOWNIK[Number(iso.slice(5, 7)) - 1];
 
 // Czas treningu: zapisany czas, a bez niego długość wpisu

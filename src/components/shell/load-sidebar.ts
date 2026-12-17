@@ -1,5 +1,4 @@
-// Liczby paska bocznego (NWSidebar): liczniki modułów i przypięte nawyki, w jednym miejscu.
-// Każdy licznik czytany osobno: zero albo błąd odczytu = brak licznika (pasek nie może przez nie paść).
+// Every count is read on its own: zero or a read error means no count, and never breaks the sidebar.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
@@ -22,12 +21,12 @@ import type { Database } from "@/types/database";
 
 export type SidebarData = {
   counts: { kalendarz?: number; sport?: number; nawyki?: string; pieniadze?: number; hasla?: number; nauka?: number; projekty?: number; podroze?: number; odzywianie?: number };
-  // seria: wartość z currentStreak (dni albo tygodnie); scheduledToday = można dziś odhaczyć
+  // streak: value from currentStreak (days or weeks); scheduledToday = can be checked today
   pinned: { id: string; name: string; streak: number; doneToday: boolean; scheduledToday: boolean }[];
-  // wszystkie aktywne (niezarchiwizowane) nawyki: lista „Przypnij nawyk” (pusta = nie ma nawyków);
-  // null = nie udało się ich wczytać. Dziś z danych paska: nowo przypięty nawyk nie czeka na serię z serwera.
+  // All habits that are not archived (empty = there are none); null = failed to load. They carry today's data so that a
+  // newly pinned habit does not wait for the server.
   habits: { id: string; name: string; pinned: boolean; doneToday: boolean; scheduledToday: boolean }[] | null;
-  // dziś w strefie użytkownika (data odhaczeń z paska)
+  // today in the user's time zone
   today: IsoDate;
 };
 
@@ -45,17 +44,17 @@ export async function loadSidebar(
     .select("timezone, week_start, clock, currency")
     .eq("user_id", userId)
     .maybeSingle();
-  const profil = {
+  const profile = {
     timezone: safeTimezone(p?.timezone),
     weekStart: (p?.week_start === "sun" ? "sun" : "mon") as "mon" | "sun",
     clock: (p?.clock === "12" ? "12" : "24") as "12" | "24",
     currency: SYMBOLE[p?.currency ?? "PLN"] ?? "zł",
   };
-  const today = todayIso(profil.timezone, now);
-  const koniecTygodnia = addDays(weekStart(today, profil.weekStart), 6);
+  const today = todayIso(profile.timezone, now);
+  const weekEnd = addDays(weekStart(today, profile.weekStart), 6);
 
-  const [kalendarz, nawykiRes, wersjeRes, odhaczeniaRes, subskrypcje, haslaRes, nauka, projekty, przepisy, wyjazdy] = await Promise.all([
-    loadCalendar(supabase, userId, { from: today, to: koniecTygodnia }, profil, today, { wszystkieTreningi: true }).catch(
+  const [calendar, habitsRes, versionsRes, checksRes, subscriptions, passwordsRes, learnCount, projectCount, recipeCount, tripCount] = await Promise.all([
+    loadCalendar(supabase, userId, { from: today, to: weekEnd }, profile, today, { allWorkouts: true }).catch(
       () => null,
     ),
     supabase
@@ -65,10 +64,10 @@ export async function loadSidebar(
       .order("created_at", { ascending: true })
       .order("id", { ascending: true }),
     supabase.from("habit_schedules").select("*").eq("user_id", userId).order("valid_from", { ascending: true }),
-    // odhaczenia od początku tygodnia (licznik z X/tydz.); historia serii przypiętych jest czytana niżej
-    supabase.from("habit_checks").select("habit_id, date").eq("user_id", userId).gte("date", weekStart(today, profil.weekStart)).lte("date", today),
-    loadSubscriptions(supabase, userId, today, profil.timezone).catch(() => null),
-    // Hasła: sama liczba wpisów, bez wartości
+    // checks from the start of the week, for weekly goals; the streak history of pinned habits is read below
+    supabase.from("habit_checks").select("habit_id, date").eq("user_id", userId).gte("date", weekStart(today, profile.weekStart)).lte("date", today),
+    loadSubscriptions(supabase, userId, today, profile.timezone).catch(() => null),
+    // only the number of entries, without values
     supabase
       .from("pages")
       .select("page_blocks(page_rows(count))")
@@ -93,73 +92,73 @@ export async function loadSidebar(
     }),
   ]);
 
-  if (kalendarz) {
-    const bloki = expandOccurrences(kalendarz.blocks, kalendarz.exceptions, today, today).length;
-    if (bloki > 0) counts.kalendarz = bloki;
-    // Liczą się tylko treningi przed Tobą, w toku albo do potwierdzenia (bez zrobionych i niezrobionych)
-    const nowMin = minutesNow(profil.timezone, now);
-    const treningi = kalendarz.sport.filter(
+  if (calendar) {
+    const blocks = expandOccurrences(calendar.blocks, calendar.exceptions, today, today).length;
+    if (blocks > 0) counts.kalendarz = blocks;
+    // Only workouts that are ahead, in progress or to be confirmed count
+    const nowMin = minutesNow(profile.timezone, now);
+    const workouts = calendar.sport.filter(
       (s) =>
         s.date >= today &&
-        s.date <= koniecTygodnia &&
+        s.date <= weekEnd &&
         ["planned", "live", "toConfirm"].includes(sportStatus(s, { today, nowMin })),
     ).length;
-    if (treningi > 0) counts.sport = treningi;
+    if (workouts > 0) counts.sport = workouts;
   }
 
-  if (!nawykiRes.error && !wersjeRes.error && !odhaczeniaRes.error) {
+  if (!habitsRes.error && !versionsRes.error && !checksRes.error) {
     const checks: Checks = new Map();
-    for (const c of odhaczeniaRes.data ?? []) {
-      const daty = checks.get(c.habit_id) ?? new Set<IsoDate>();
-      daty.add(c.date);
-      checks.set(c.habit_id, daty);
+    for (const c of checksRes.data ?? []) {
+      const dates = checks.get(c.habit_id) ?? new Set<IsoDate>();
+      dates.add(c.date);
+      checks.set(c.habit_id, dates);
     }
-    const aktywne = mapHabits(nawykiRes.data ?? [], wersjeRes.data ?? []).filter(
+    const activeHabits = mapHabits(habitsRes.data ?? [], versionsRes.data ?? []).filter(
       (h) => archivedSince(h, today) === null,
     );
-    const naDzis = aktywne.filter((h) => dueToday(h, checks, today, profil.weekStart));
-    if (naDzis.length > 0) counts.nawyki = `${naDzis.filter((h) => checks.get(h.id)?.has(today)).length}/${naDzis.length}`;
-    habits = aktywne.map((h) => ({
+    const dueHabits = activeHabits.filter((h) => dueToday(h, checks, today, profile.weekStart));
+    if (dueHabits.length > 0) counts.nawyki = `${dueHabits.filter((h) => checks.get(h.id)?.has(today)).length}/${dueHabits.length}`;
+    habits = activeHabits.map((h) => ({
       id: h.id,
       name: h.name,
       pinned: h.pinned === true,
       doneToday: checks.get(h.id)?.has(today) ?? false,
       scheduledToday: canCheck(h, today, today),
     }));
-    const przypiete = aktywne.filter((h) => h.pinned);
-    if (przypiete.length > 0) {
-      // PostgREST obcina odpowiedź do 1000 wierszy (wspólnie dla wszystkich przypiętych): czytamy stronami
-      const historia: { habit_id: string; date: IsoDate }[] = [];
-      let bladHistorii = false;
-      for (let od = 0; ; od += 1000) {
+    const pinnedHabits = activeHabits.filter((h) => h.pinned);
+    if (pinnedHabits.length > 0) {
+      // PostgREST cuts a response at 1000 rows, shared by all pinned habits, so read in pages
+      const history: { habit_id: string; date: IsoDate }[] = [];
+      let historyFailed = false;
+      for (let from = 0; ; from += 1000) {
         const { data, error } = await supabase
           .from("habit_checks")
           .select("habit_id, date")
           .eq("user_id", userId)
-          .in("habit_id", przypiete.map((h) => h.id))
+          .in("habit_id", pinnedHabits.map((h) => h.id))
           .gte("date", addDays(today, -366))
           .lte("date", today)
           .order("date", { ascending: true })
           .order("habit_id", { ascending: true })
-          .range(od, od + 999);
+          .range(from, from + 999);
         if (error) {
-          bladHistorii = true;
+          historyFailed = true;
           break;
         }
-        historia.push(...(data ?? []));
+        history.push(...(data ?? []));
         if ((data ?? []).length < 1000) break;
       }
-      const seria: Checks = new Map();
-      for (const c of bladHistorii ? [] : historia) {
-        const daty = seria.get(c.habit_id) ?? new Set<IsoDate>();
-        daty.add(c.date);
-        seria.set(c.habit_id, daty);
+      const streakChecks: Checks = new Map();
+      for (const c of historyFailed ? [] : history) {
+        const dates = streakChecks.get(c.habit_id) ?? new Set<IsoDate>();
+        dates.add(c.date);
+        streakChecks.set(c.habit_id, dates);
       }
-      for (const h of przypiete) {
+      for (const h of pinnedHabits) {
         pinned.push({
           id: h.id,
           name: h.name,
-          streak: currentStreak(h, seria, today, profil.weekStart).value,
+          streak: currentStreak(h, streakChecks, today, profile.weekStart).value,
           doneToday: checks.get(h.id)?.has(today) ?? false,
           scheduledToday: canCheck(h, today, today),
         });
@@ -167,17 +166,17 @@ export async function loadSidebar(
     }
   }
 
-  const aktywneSubskrypcje = subskrypcje ? subsTotals(subskrypcje.subs).active : 0;
-  if (aktywneSubskrypcje > 0) counts.pieniadze = aktywneSubskrypcje;
-  const hasla = (haslaRes.data ?? [])
-    .flatMap((s) => s.page_blocks)
-    .flatMap((b) => b.page_rows)
-    .reduce((suma, w) => suma + w.count, 0);
-  if (hasla > 0) counts.hasla = hasla;
-  if (nauka > 0) counts.nauka = nauka;
-  if (projekty > 0) counts.projekty = projekty;
-  if (wyjazdy > 0) counts.podroze = wyjazdy;
-  if (przepisy > 0) counts.odzywianie = przepisy;
+  const activeSubscriptions = subscriptions ? subsTotals(subscriptions.subs).active : 0;
+  if (activeSubscriptions > 0) counts.pieniadze = activeSubscriptions;
+  const passwordCount = (passwordsRes.data ?? [])
+    .flatMap((page) => page.page_blocks)
+    .flatMap((block) => block.page_rows)
+    .reduce((sum, row) => sum + row.count, 0);
+  if (passwordCount > 0) counts.hasla = passwordCount;
+  if (learnCount > 0) counts.nauka = learnCount;
+  if (projectCount > 0) counts.projekty = projectCount;
+  if (tripCount > 0) counts.podroze = tripCount;
+  if (recipeCount > 0) counts.odzywianie = recipeCount;
 
   return { counts, pinned, habits, today };
 }

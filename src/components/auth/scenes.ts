@@ -1,32 +1,29 @@
-// Sceny panelu obok formularzy konta (CMLoginBoard): co ma pokazać tydzień 3D i jaki tekst stoi nad nim.
 
-// Postawy ludzika
-export type Pose = "stoi" | "siedzi" | "zakrywa" | "zerka" | "macha" | "smutny" | "radosc" | "mysli" | "czeka";
+export type Pose = "stand" | "sit" | "cover" | "peek" | "wave" | "sad" | "joy" | "think" | "wait";
 
-// Cel sceny; płótno samo dochodzi do niego ruchem. Siatki mają 4 rzędy (Trening, Sen, Skupienie, Nawyki) po 7 dni.
+// What the scene should reach; the canvas animates towards it. Grids have 4 rows (training, sleep, focus, habits) of 7
+// days.
 export type WeekTarget = {
   heights: number[][];
-  // 1 = pełny kolor, 0 = szary
+  // 1 = full color, 0 = gray
   colors: number[][];
-  // Na którym klocku stoi ludzik: [dzień, rząd]
+  // Block the figure stands on: [day, row]
   position: [number, number];
   pose: Pose;
-  // Zmiana na wartość różną od 0 to skok i fala przez tydzień
+  // A change to a value other than 0 makes the figure jump and sends a wave through the week
   jump?: number;
-  // Fala wraca co kilka sekund
   celebrate?: boolean;
-  // Błąd w formularzu: ludzik nie reaguje na pola
+  // The form has an error, so the figure ignores the fields
   wrong?: boolean;
-  // Cyfry na klockach zamiast dni tygodnia
+  // Digits on the blocks instead of weekdays
   code?: string;
-  // Klocek z kopertą: [dzień, rząd]
+  // [day, row]
   envelope?: [number, number];
   oldEnvelope?: boolean;
 };
 
 export type AuthScene = {
   title: string;
-  // Ostatnie słowa tytułu na pomarańczowo
   accent?: string;
   text: string;
   note?: string;
@@ -42,16 +39,16 @@ const FULL = [
 const grid = (fn: (row: number, day: number, full: number) => number) =>
   FULL.map((r, row) => r.map((v, day) => fn(row, day, v)));
 const FLAT = (n: number) => grid(() => n);
-const week = (o: Partial<WeekTarget>): WeekTarget => ({ heights: FULL, colors: FLAT(1), position: [2, 2], pose: "siedzi", ...o });
+const week = (o: Partial<WeekTarget>): WeekTarget => ({ heights: FULL, colors: FLAT(1), position: [2, 2], pose: "sit", ...o });
 
-// `left` i `total` w sekundach: dni odzyskują kolor razem z odliczaniem blokady
+// `left` and `total` in seconds: days regain color as the lock counts down
 export function loginScene({ error = false, left = 0, total = 300, jump = false }: { error?: boolean; left?: number; total?: number; jump?: boolean } = {}): AuthScene {
   if (left > 0) {
     const done = (1 - left / total) * 7;
     return {
       title: "Chwila przerwy.",
       text: "Tydzień odzyskuje kolory razem z czasem blokady. Potem spróbujesz jeszcze raz.",
-      week: week({ pose: "czeka", colors: grid((_, day) => (day < done ? 1 : 0)) }),
+      week: week({ pose: "wait", colors: grid((_, day) => (day < done ? 1 : 0)) }),
     };
   }
   return {
@@ -59,17 +56,17 @@ export function loginScene({ error = false, left = 0, total = 300, jump = false 
     accent: "Ciebie.",
     text: "Trening, sen, skupienie i nawyki w jednym miejscu.",
     week: error
-      ? week({ pose: "smutny", wrong: true, heights: grid((row, day, v) => (row === 2 && day === 2 ? 0.12 : v)) })
+      ? week({ pose: "sad", wrong: true, heights: grid((row, day, v) => (row === 2 && day === 2 ? 0.12 : v)) })
       : week({ jump: jump ? 1 : 0 }),
   };
 }
 
-// Każdy spełniony warunek (e-mail, długość hasła, litera z cyfrą, regulamin) układa jeden rząd
+// One row per met condition: e-mail, password length, letter with digit, terms
 export const registerScene = (rows: boolean[]): AuthScene => ({
   title: "Tydzień zaczyna się od ",
   accent: "Ciebie.",
   text: "Na razie jest pusty. Każde wypełnione pole układa nowy rząd.",
-  week: week({ pose: "macha", heights: grid((row, _, v) => (rows[row] ? v : 0)) }),
+  week: week({ pose: "wave", heights: grid((row, _, v) => (rows[row] ? v : 0)) }),
 });
 
 export function codeScene({ code, error = null, expired = false }: { code: string; error?: "short" | "bad" | null; expired?: boolean }): AuthScene {
@@ -77,7 +74,7 @@ export function codeScene({ code, error = null, expired = false }: { code: strin
     return {
       title: "Ten kod już nie działa.",
       text: "Kody wygasają po godzinie. Nowy kod unieważni ten ze starej wiadomości.",
-      week: week({ code: "······", position: [6, 2], pose: "czeka", heights: grid((row, day) => (row === 2 && day < 6 ? 0.3 : 0)), colors: FLAT(0) }),
+      week: week({ code: "······", position: [6, 2], pose: "wait", heights: grid((row, day) => (row === 2 && day < 6 ? 0.3 : 0)), colors: FLAT(0) }),
     };
   }
   const bad = error === "bad";
@@ -89,7 +86,7 @@ export function codeScene({ code, error = null, expired = false }: { code: strin
     week: week({
       code,
       position: [Math.min(6, code.length), 2],
-      pose: error ? "smutny" : "stoi",
+      pose: error ? "sad" : "stand",
       wrong: error !== null,
       heights: grid((row, day) => (row === 2 && day < code.length ? (bad ? 0.3 : 0.7) : 0)),
       colors: FLAT(bad ? 0.25 : 1),
@@ -103,28 +100,27 @@ export const resetScene = (sent: boolean): AuthScene =>
         title: "Mail już leci.",
         text: "Kliknij przycisk w wiadomości. Nie widzisz jej? Zajrzyj do spamu albo do zakładki Oferty.",
         note: "Link działa godzinę i tylko raz. Jeśli to nie Ty, zignoruj wiadomość.",
-        week: week({ colors: FLAT(0), pose: "macha", envelope: [3, 2] }),
+        week: week({ colors: FLAT(0), pose: "wave", envelope: [3, 2] }),
       }
     : {
         title: "Zdarza się każdemu.",
         text: "Reset hasła do konta nie dotyka danych ani sejfu.",
         note: "Ten sam komunikat widzi każdy, więc nikt nie sprawdzi, czy masz u nas konto.",
-        week: week({ colors: FLAT(0), pose: "mysli" }),
+        week: week({ colors: FLAT(0), pose: "think" }),
       };
 
-// Każdy spełniony warunek nowego hasła oddaje kolor jednemu rzędowi
 export const newPasswordScene = (rows: boolean[]): AuthScene => ({
   title: "Ostatni krok.",
   text: "Po zmianie hasła wylogujemy pozostałe urządzenia.",
   note: "Sejf z hasłami zostaje bez zmian. Otworzysz go jak dotąd, swoim hasłem głównym.",
-  week: week({ pose: "stoi", colors: grid((row) => (rows[row] ? 1 : 0)) }),
+  week: week({ pose: "stand", colors: grid((row) => (rows[row] ? 1 : 0)) }),
 });
 
 export const confirmedScene = (): AuthScene => ({
   title: "Konto aktywne.",
   text: "Zostały 2 minuty konfiguracji: cele, pierwszy dzień i jeden nawyk.",
   note: "Wszystko zmienisz później w Ustawieniach.",
-  week: week({ pose: "stoi", celebrate: true }),
+  week: week({ pose: "stand", celebrate: true }),
 });
 
 export const expiredScene = (resent: boolean): AuthScene =>
@@ -132,20 +128,20 @@ export const expiredScene = (resent: boolean): AuthScene =>
     ? {
         title: "Nowy link już leci.",
         text: "Otwórz wiadomość i kliknij przycisk. Link działa godzinę.",
-        week: week({ colors: FLAT(0), envelope: [3, 2], pose: "macha" }),
+        week: week({ colors: FLAT(0), envelope: [3, 2], pose: "wave" }),
       }
     : {
         title: "Ten link już nie działa.",
         text: "Linki są ważne godzinę i działają tylko raz.",
-        week: week({ colors: FLAT(0), envelope: [3, 2], oldEnvelope: true, pose: "czeka" }),
+        week: week({ colors: FLAT(0), envelope: [3, 2], oldEnvelope: true, pose: "wait" }),
       };
 
-// `date` = „25.12”; bez daty (błąd odczytu) zdania bez niej
+// `date` = "25.12"; null after a read error
 export const deletionScene = (date: string | null): AuthScene => ({
   title: "Masz 30 dni na zmianę decyzji.",
   text: date ? `Do ${date} wszystko jest na miejscu. Potem danych nie da się odzyskać.` : "Do tego czasu wszystko jest na miejscu. Potem danych nie da się odzyskać.",
   note: date ? `Konto, wszystkie strony i sejf. Eksport danych zrób przed ${date}.` : "Konto, wszystkie strony i sejf. Eksport danych zrób wcześniej.",
-  week: week({ pose: "smutny", colors: FLAT(0), heights: grid((_row, _day, v) => v * 0.45) }),
+  week: week({ pose: "sad", colors: FLAT(0), heights: grid((_row, _day, v) => v * 0.45) }),
 });
 
 export const restoredScene = (): AuthScene => ({
@@ -154,7 +150,7 @@ export const restoredScene = (): AuthScene => ({
   week: week({ jump: 2 }),
 });
 
-// Scena na wejście, zanim strona poda stan formularza (ten sam tekst w HTML z serwera)
+// Scene before the page reports its form state; the server HTML has the same text
 export function defaultScene(path: string): AuthScene {
   switch (path) {
     case "/rejestracja":

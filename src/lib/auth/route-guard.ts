@@ -1,89 +1,81 @@
-// Czysta logika przekierowań wywoływana z proxy. Zwraca docelową ścieżkę albo null (przepuść).
+// Called from the proxy. Returns the target path, or null to let the request through.
 
-const EKRANY_KONTA = ["/logowanie", "/rejestracja", "/reset-hasla"];
-const PUBLICZNE = [
+const ACCOUNT_SCREENS = ["/logowanie", "/rejestracja", "/reset-hasla"];
+const PUBLIC_PATHS = [
   "/nowe-haslo",
   "/potwierdzono",
   "/link-wygasl",
   "/regulamin",
   "/prywatnosc",
 ];
-// /api/cron/: wywołuje pg_net z Supabase bez sesji; trasa sama sprawdza sekret (Authorization: Bearer)
-const PUBLICZNE_PREFIKSY = ["/auth/", "/dev/", "/api/cron/"];
-const ZAWSZE_PRZEPUSZCZANE_PREFIKSY = ["/icons/", "/_next/"];
-// Konto oznaczone do usunięcia ma dostęp tylko do ekranu przywracania i eksportu danych
-const KONTO_USUNIETE = "/konto-usuniete";
-const DOZWOLONE_PRZY_USUWANIU = [KONTO_USUNIETE, "/api/eksport"];
+// /api/cron/: pg_net from Supabase calls it without a session; the route checks the secret itself (Authorization:
+// Bearer)
+const PUBLIC_PREFIXES = ["/auth/", "/dev/", "/api/cron/"];
+const ALWAYS_ALLOWED_PREFIXES = ["/icons/", "/_next/"];
+// An account marked for deletion can only reach the restore screen and the data export
+const ACCOUNT_DELETED = "/konto-usuniete";
+const ALLOWED_WHILE_DELETING = [ACCOUNT_DELETED, "/api/eksport"];
 
 export function resolveRoute(input: {
   pathname: string;
   isLoggedIn: boolean;
-  // null = nie wiadomo (zapytanie o profil się nie udało) — wtedy nie przekierowujemy według onboardingu
+  // null = unknown (the profile query failed), then no redirects based on onboarding
   isOnboarded: boolean | null;
-  // Data prośby o usunięcie konta (null/brak = konto aktywne albo stara baza bez kolumny)
+  // Date of the deletion request (none = an active account, or an old database without the column)
   deletionRequestedAt?: string | null;
 }): { redirect: string } | null {
   const { pathname, isLoggedIn, isOnboarded } = input;
-  const doUsuniecia = isLoggedIn && input.deletionRequestedAt != null;
-  const domyslnaDlaZalogowanego =
+  const deletionPending = isLoggedIn && input.deletionRequestedAt != null;
+  const homeForUser =
     isOnboarded === false ? "/onboarding" : "/dzis";
 
-  // Zasoby statyczne — nigdy nie przekierowujemy
   if (
     pathname === "/manifest.webmanifest" ||
     pathname === "/sw.js" ||
-    ZAWSZE_PRZEPUSZCZANE_PREFIKSY.some((p) => pathname.startsWith(p))
+    ALWAYS_ALLOWED_PREFIXES.some((p) => pathname.startsWith(p))
   ) {
     return null;
   }
 
-  // Trasy publiczne dla wszystkich (także zalogowanych)
   if (
-    PUBLICZNE.includes(pathname) ||
-    PUBLICZNE_PREFIKSY.some((p) => pathname.startsWith(p)) ||
+    PUBLIC_PATHS.includes(pathname) ||
+    PUBLIC_PREFIXES.some((p) => pathname.startsWith(p)) ||
     pathname === "/auth" ||
     pathname === "/dev"
   ) {
     return null;
   }
 
-  // Konto czeka na usunięcie: wszędzie poza ekranem przywracania i eksportem → /konto-usuniete
-  if (doUsuniecia) {
-    return DOZWOLONE_PRZY_USUWANIU.includes(pathname)
+  if (deletionPending) {
+    return ALLOWED_WHILE_DELETING.includes(pathname)
       ? null
-      : { redirect: KONTO_USUNIETE };
+      : { redirect: ACCOUNT_DELETED };
   }
 
-  // Ekran przywracania bez prośby o usunięcie: niezalogowany → logowanie, zalogowany → aplikacja
-  if (pathname === KONTO_USUNIETE) {
-    return { redirect: isLoggedIn ? domyslnaDlaZalogowanego : "/logowanie" };
+  if (pathname === ACCOUNT_DELETED) {
+    return { redirect: isLoggedIn ? homeForUser : "/logowanie" };
   }
 
-  // Ekrany konta: zalogowany nie ma tu czego szukać
-  if (EKRANY_KONTA.includes(pathname)) {
-    return isLoggedIn ? { redirect: domyslnaDlaZalogowanego } : null;
+  if (ACCOUNT_SCREENS.includes(pathname)) {
+    return isLoggedIn ? { redirect: homeForUser } : null;
   }
 
-  // Strona główna zawsze przekierowuje
   if (pathname === "/") {
-    return { redirect: isLoggedIn ? domyslnaDlaZalogowanego : "/logowanie" };
+    return { redirect: isLoggedIn ? homeForUser : "/logowanie" };
   }
 
-  // Wszystko poniżej wymaga zalogowania
   if (!isLoggedIn) {
     return { redirect: "/logowanie" };
   }
 
-  // Stan onboardingu nieznany: przepuszczamy, zamiast odbijać użytkownika między /dzis a /onboarding
+  // Onboarding state unknown: let through instead of bouncing the user between /dzis and /onboarding
   if (isOnboarded === null) {
     return null;
   }
 
-  // Onboarding: ukończony → aplikacja
   if (pathname === "/onboarding" || pathname.startsWith("/onboarding/")) {
     return isOnboarded ? { redirect: "/dzis" } : null;
   }
 
-  // Reszta aplikacji wymaga ukończonego onboardingu
   return isOnboarded ? null : { redirect: "/onboarding" };
 }

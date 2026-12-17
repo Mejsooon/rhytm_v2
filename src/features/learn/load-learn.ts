@@ -37,7 +37,7 @@ export async function loadBusy(
 ): Promise<BusySlot[]> {
   const od = addDays(today, -1);
   const koniec = addDays(today, dni - 1);
-  const dane = await loadCalendar(supabase, userId, { from: od, to: koniec }, undefined, today, { wszystkieTreningi: true });
+  const dane = await loadCalendar(supabase, userId, { from: od, to: koniec }, undefined, today, { allWorkouts: true });
   return [
     ...expandOccurrences(dane.blocks, dane.exceptions, od, koniec)
       .filter((o) => !pominiete.includes(o.blockId))

@@ -40,7 +40,7 @@ export function AddButton({
   const [menu, setMenu] = useState(false);
   const pozycje: [string, () => void][] = [
     // Jedno okno szybkiego dodawania: to z powłoki (QuickAddHost)
-    ["Szybko dodaj…", () => window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: {} }))],
+    ["Szybko dodaj…", () => window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: {} }))],
     ["Zapisz bieg", () => onWindow("bieg")],
     ["Rozpocznij trening", onGym],
     ["Dodaj aktywność", () => onWindow("aktywnosc")],

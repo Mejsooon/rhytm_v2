@@ -2,7 +2,7 @@
 
 // 02 · Wyzwanie (CMLearnBooks .rch): półka z grzbietami przeczytanych i pustymi miejscami do celu, linia tempa,
 // cel na rok i dwanaście miesięcy.
-import { MIESIACE } from "@/components/controls/calendar-math";
+import { MONTHS } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { MIESIACE_DOP } from "@/features/calendar/pl";
@@ -167,7 +167,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
         {months.map((ksiazki, m) => (
           <li
             key={m}
-            title={`${MIESIACE[m]}: ${ksiazki.map((b) => b.title).join(", ") || (m > biezacy ? "przed Tobą" : "nic nie skończone")}`}
+            title={`${MONTHS[m]}: ${ksiazki.map((b) => b.title).join(", ") || (m > biezacy ? "przed Tobą" : "nic nie skończone")}`}
             className={cn(
               "flex flex-col items-center gap-0.5 rounded-md border border-black/[.07] bg-[#fcfcfb] pt-1.5 pb-[5px]",
               m === biezacy && "border-[#cfe3d5] bg-[#eef5f0]",
@@ -175,7 +175,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
             )}
           >
             <span className={cn("font-mono text-[11px] leading-5 font-medium tracking-[.07em] text-muted-foreground uppercase", m === biezacy && "text-[#2f5239]")}>
-              {MIESIACE[m].slice(0, 3)}
+              {MONTHS[m].slice(0, 3)}
             </span>
             <b className={cn("font-mono text-sm leading-5 font-medium tabular-nums", (m > biezacy || (m < biezacy && ksiazki.length === 0)) && "text-muted-foreground")}>
               {m > biezacy ? "–" : ksiazki.length}

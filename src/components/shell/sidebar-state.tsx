@@ -4,25 +4,22 @@ import * as React from "react";
 
 import { SidebarProvider } from "@/components/ui/sidebar";
 
-type StanPaska = { collapsed: boolean; toggle: () => void };
+type SidebarState = { collapsed: boolean; toggle: () => void };
 
-// null = brak providera, czyli poza powłoką aplikacji (gość na 404, błąd w katalogu głównym)
-const KontekstPaska = React.createContext<StanPaska | null>(null);
+// null = no provider, so outside the app shell (a guest on 404, an error in the root)
+const SidebarContext = React.createContext<SidebarState | null>(null);
 
-// Bez providera (np. testy pojedynczych widoków) pasek jest rozwinięty, a przełącznik nic nie robi
-export function useSidebarState(): StanPaska {
-  return React.useContext(KontekstPaska) ?? { collapsed: false, toggle: () => {} };
+// Without a provider (such as tests of single views) the sidebar is expanded and the toggle does nothing
+export function useSidebarState(): SidebarState {
+  return React.useContext(SidebarContext) ?? { collapsed: false, toggle: () => {} };
 }
 
-// Czy ekran stoi w powłoce aplikacji; dzwonek i zwijanie w górnym pasku mają sens tylko tam
 export function useInShell(): boolean {
-  return React.useContext(KontekstPaska) !== null;
+  return React.useContext(SidebarContext) !== null;
 }
 
-// Stan paska bocznego: początkowa wartość z ciasteczka czytanego na serwerze (bez mignięcia po odświeżeniu),
-// zmiany zapisują ciasteczko rhytm_sidebar, a skrót Ctrl+\ (⌘+\) przełącza pasek z każdego miejsca.
-// Ten stan jest jedynym źródłem prawdy: steruje shadcn SidebarProvider (open / onOpenChange), który ma
-// wyłączone własne ciasteczko i skrót Ctrl+B, a w środku daje TooltipProvider dla dymków szyny.
+// The initial value comes from a cookie read on the server, so nothing flashes after a reload. This state is the only
+// source of truth: it drives the shadcn SidebarProvider, whose own cookie and Ctrl+B shortcut are off.
 export function SidebarStateProvider({
   initialCollapsed,
   children,
@@ -33,24 +30,24 @@ export function SidebarStateProvider({
   const [collapsed, setCollapsed] = React.useState(initialCollapsed);
   const collapsedRef = React.useRef(initialCollapsed);
 
-  // Ciasteczko zapisujemy poza updaterem stanu (updater ma być czysty)
+  // The cookie is saved outside the state updater, which must stay pure
   const toggle = React.useCallback(() => {
-    const nowy = !collapsedRef.current;
-    collapsedRef.current = nowy;
-    document.cookie = `rhytm_sidebar=${nowy ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
-    document.documentElement.dataset.sidebar = nowy ? "collapsed" : "open";
-    setCollapsed(nowy);
+    const next = !collapsedRef.current;
+    collapsedRef.current = next;
+    document.cookie = `rhytm_sidebar=${next ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
+    document.documentElement.dataset.sidebar = next ? "collapsed" : "open";
+    setCollapsed(next);
   }, []);
 
   React.useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
-        // Przytrzymany skrót nie ma migać paskiem w kółko
+        // A held shortcut must not make the sidebar flicker
         if (e.repeat) {
           e.preventDefault();
           return;
         }
-        // Także w polu tekstowym — skrót ma pierwszeństwo, a pole zostaje bez zmian
+        // In a text field too: the shortcut wins and the field stays unchanged
         e.preventDefault();
         toggle();
       }
@@ -59,21 +56,21 @@ export function SidebarStateProvider({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [toggle]);
 
-  const wartosc = React.useMemo(() => ({ collapsed, toggle }), [collapsed, toggle]);
+  const value = React.useMemo(() => ({ collapsed, toggle }), [collapsed, toggle]);
   return (
-    <KontekstPaska.Provider value={wartosc}>
+    <SidebarContext.Provider value={value}>
       <SidebarProvider
         open={!collapsed}
-        // SidebarTrigger i SidebarRail podają nowy stan; przełączamy tylko, gdy różni się od bieżącego
-        onOpenChange={(otwarty) => {
-          if (otwarty === collapsedRef.current) toggle();
+        // SidebarTrigger and SidebarRail pass the new state; switch only when it differs from the current one
+        onOpenChange={(open) => {
+          if (open === collapsedRef.current) toggle();
         }}
-        // Szerokości z makiety: pasek 240 px, szyna 56 px; wrapper zastępuje dotychczasowy wiersz flex powłoki
+        // The wrapper replaces the former flex row of the shell
         style={{ "--sidebar-width": "240px", "--sidebar-width-icon": "56px" } as React.CSSProperties}
         className="min-h-dvh flex-1"
       >
         {children}
       </SidebarProvider>
-    </KontekstPaska.Provider>
+    </SidebarContext.Provider>
   );
 }
