@@ -46,9 +46,9 @@ vi.mock("@/lib/supabase/server", () => ({
     },
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle }) }),
-      // signOut: usunięcie wiersza push tej przeglądarki
+      // signOut: removes the push row of this browser
       delete: () => ({
-        eq: async (kolumna: string, wartosc: string) => pushDelete(kolumna, wartosc),
+        eq: async (column: string, value: string) => pushDelete(column, value),
       }),
     }),
   }),
@@ -62,7 +62,7 @@ vi.mock("next/headers", () => ({
     }),
   cookies: async () => ({ get: cookieGet, set: cookieSet, delete: cookieDelete }),
 }));
-// redirect w Next rzuca wyjątek — odwzorowujemy to, żeby sprawdzić cel
+// In Next, redirect throws; the mock does the same so that the target can be checked
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
@@ -83,13 +83,13 @@ import {
   verifySignupCode,
 } from "./actions";
 
-function formularz(dane: Record<string, string>) {
+function form(data: Record<string, string>) {
   const fd = new FormData();
-  for (const [k, v] of Object.entries(dane)) fd.set(k, v);
+  for (const [k, v] of Object.entries(data)) fd.set(k, v);
   return fd;
 }
 
-const poprawne = {
+const valid = {
   email: "a@b.pl",
   password: "haslo12345",
   "cf-turnstile-response": "tok",
@@ -100,10 +100,10 @@ describe("signIn", () => {
     vi.clearAllMocks();
   });
 
-  it("przekazuje token do Supabase; captcha_failed → „Potwierdź, że nie jesteś botem”", async () => {
+  it("passes the token to Supabase; captcha_failed gives \"Potwierdź, że nie jesteś botem\"", async () => {
     signInWithPassword.mockResolvedValue({ data: { user: null }, error: { code: "captcha_failed", message: "captcha" } });
-    const wynik = await signIn({ status: "idle" }, formularz(poprawne));
-    expect(wynik).toEqual({
+    const result = await signIn({ status: "idle" }, form(valid));
+    expect(result).toEqual({
       status: "error",
       message: "Potwierdź, że nie jesteś botem",
     });
@@ -114,41 +114,41 @@ describe("signIn", () => {
     });
   });
 
-  it("limit prób Supabase → osobny komunikat, bez czerwonych pól", async () => {
+  it("the Supabase rate limit has its own message and no red fields", async () => {
     signInWithPassword.mockResolvedValue({ data: { user: null }, error: { status: 429 } });
-    expect(await signIn({ status: "idle" }, formularz(poprawne))).toEqual({
+    expect(await signIn({ status: "idle" }, form(valid))).toEqual({
       status: "error",
       message: "Za dużo prób, spróbuj za chwilę.",
     });
   });
 
-  it("błąd autoryzacji → „Nieprawidłowy e-mail albo hasło”", async () => {
+  it("an authorization error gives \"Nieprawidłowy e-mail albo hasło\"", async () => {
     signInWithPassword.mockResolvedValue({
       data: { user: null },
       error: { message: "Invalid login" },
     });
-    const wynik = await signIn({ status: "idle" }, formularz(poprawne));
-    expect(wynik).toEqual({
+    const result = await signIn({ status: "idle" }, form(valid));
+    expect(result).toEqual({
       status: "error",
       message: "Nieprawidłowy e-mail albo hasło",
-      fieldErrors: { haslo: "Nieprawidłowy e-mail albo hasło" },
+      fieldErrors: { password: "Nieprawidłowy e-mail albo hasło" },
     });
   });
 
-  it("zły format e-maila → ten sam ogólny komunikat", async () => {
-    const wynik = await signIn(
+  it("a malformed e-mail gives the same general message", async () => {
+    const result = await signIn(
       { status: "idle" },
-      formularz({ ...poprawne, email: "nie-email" }),
+      form({ ...valid, email: "nie-email" }),
     );
-    expect(wynik).toEqual({
+    expect(result).toEqual({
       status: "error",
       message: "Nieprawidłowy e-mail albo hasło",
-      fieldErrors: { haslo: "Nieprawidłowy e-mail albo hasło" },
+      fieldErrors: { password: "Nieprawidłowy e-mail albo hasło" },
     });
     expect(signInWithPassword).not.toHaveBeenCalled();
   });
 
-  it("sukces z ukończonym onboardingiem → /dzis", async () => {
+  it("success with onboarding finished leads to /dzis", async () => {
     signInWithPassword.mockResolvedValue({
       data: { user: { id: "u1" } },
       error: null,
@@ -156,10 +156,10 @@ describe("signIn", () => {
     maybeSingle.mockResolvedValue({
       data: { onboarded_at: "2026-11-16T10:00:00Z" },
     });
-    expect(await signIn({ status: "idle" }, formularz(poprawne))).toEqual({ status: "success", next: "/dzis" });
+    expect(await signIn({ status: "idle" }, form(valid))).toEqual({ status: "success", next: "/dzis" });
   });
 
-  it("konto oznaczone do usunięcia → /konto-usuniete", async () => {
+  it("an account marked for deletion leads to /konto-usuniete", async () => {
     signInWithPassword.mockResolvedValue({
       data: { user: { id: "u1" } },
       error: null,
@@ -171,10 +171,10 @@ describe("signIn", () => {
       },
       error: null,
     });
-    expect(await signIn({ status: "idle" }, formularz(poprawne))).toEqual({ status: "success", next: "/konto-usuniete" });
+    expect(await signIn({ status: "idle" }, form(valid))).toEqual({ status: "success", next: "/konto-usuniete" });
   });
 
-  it("stara baza bez kolumny (42703) → drugie zapytanie, /dzis", async () => {
+  it("an old database without the column (42703) is asked again and leads to /dzis", async () => {
     signInWithPassword.mockResolvedValue({
       data: { user: { id: "u1" } },
       error: null,
@@ -185,21 +185,21 @@ describe("signIn", () => {
         data: { onboarded_at: "2026-11-16T10:00:00Z" },
         error: null,
       });
-    expect(await signIn({ status: "idle" }, formularz(poprawne))).toEqual({ status: "success", next: "/dzis" });
+    expect(await signIn({ status: "idle" }, form(valid))).toEqual({ status: "success", next: "/dzis" });
   });
 
-  it("sukces bez onboardingu → /onboarding", async () => {
+  it("success without onboarding leads to /onboarding", async () => {
     signInWithPassword.mockResolvedValue({
       data: { user: { id: "u1" } },
       error: null,
     });
     maybeSingle.mockResolvedValue({ data: null });
-    expect(await signIn({ status: "idle" }, formularz(poprawne))).toEqual({ status: "success", next: "/onboarding" });
+    expect(await signIn({ status: "idle" }, form(valid))).toEqual({ status: "success", next: "/onboarding" });
   });
 
-  describe("licznik prób", () => {
-    const zle = { data: { user: null }, error: { code: "invalid_credentials", message: "x" } };
-    const ciasteczko = (count: number) => {
+  describe("attempt counter", () => {
+    const wrongPassword = { data: { user: null }, error: { code: "invalid_credentials", message: "x" } };
+    const attemptsCookie = (count: number) => {
       const { value } = addAttempt({ count: count - 1, lockedUntil: 0 });
       cookieGet.mockImplementation((n: string) => (n === "rhytm_proby" ? { name: n, value } : undefined));
     };
@@ -212,49 +212,49 @@ describe("signIn", () => {
       cookieGet.mockReset();
     });
 
-    it("złe hasło liczy próbę i podaje, ile zostało; inny błąd nie liczy", async () => {
-      signInWithPassword.mockResolvedValue(zle);
-      expect((await signIn({ status: "idle" }, formularz(poprawne))).left).toBe(4);
+    it("a wrong password counts as an attempt and says how many are left; another error does not count", async () => {
+      signInWithPassword.mockResolvedValue(wrongPassword);
+      expect((await signIn({ status: "idle" }, form(valid))).left).toBe(4);
       expect(cookieSet).toHaveBeenCalledWith("rhytm_proby", expect.any(String), expect.objectContaining({ httpOnly: true }));
       cookieSet.mockClear();
       signInWithPassword.mockResolvedValue({ data: { user: null }, error: { code: "unexpected_failure" } });
-      expect((await signIn({ status: "idle" }, formularz(poprawne))).left).toBeUndefined();
+      expect((await signIn({ status: "idle" }, form(valid))).left).toBeUndefined();
       expect(cookieSet).not.toHaveBeenCalledWith("rhytm_proby", expect.anything(), expect.anything());
     });
 
-    it("piąta zła próba blokuje, a w czasie blokady Supabase nie jest pytane", async () => {
-      ciasteczko(4);
-      signInWithPassword.mockResolvedValue(zle);
-      expect(await signIn({ status: "idle" }, formularz(poprawne))).toEqual({ status: "error", lockedFor: 300 });
+    it("the fifth wrong attempt locks, and Supabase is not asked during the lock", async () => {
+      attemptsCookie(4);
+      signInWithPassword.mockResolvedValue(wrongPassword);
+      expect(await signIn({ status: "idle" }, form(valid))).toEqual({ status: "error", lockedFor: 300 });
       signInWithPassword.mockClear();
-      ciasteczko(5);
-      expect((await signIn({ status: "idle" }, formularz(poprawne))).lockedFor).toBeGreaterThan(0);
+      attemptsCookie(5);
+      expect((await signIn({ status: "idle" }, form(valid))).lockedFor).toBeGreaterThan(0);
       expect(signInWithPassword).not.toHaveBeenCalled();
     });
 
-    it("sukces kasuje licznik", async () => {
-      ciasteczko(3);
+    it("success clears the counter", async () => {
+      attemptsCookie(3);
       signInWithPassword.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
       maybeSingle.mockResolvedValue({ data: null });
-      await signIn({ status: "idle" }, formularz(poprawne));
+      await signIn({ status: "idle" }, form(valid));
       expect(cookieDelete).toHaveBeenCalledWith("rhytm_proby");
     });
   });
 
-  it("„Nie wylogowuj mnie”: odznaczone ustawia znacznik krótkiej sesji przed logowaniem, zaznaczone go kasuje", async () => {
+  it("\"Nie wylogowuj mnie\": unchecked sets the short session marker before signing in, checked clears it", async () => {
     signInWithPassword.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
     maybeSingle.mockResolvedValue({ data: null });
-    await signIn({ status: "idle" }, formularz(poprawne));
+    await signIn({ status: "idle" }, form(valid));
     expect(cookieSet).toHaveBeenCalledWith("rhytm_krotka_sesja", "1", expect.not.objectContaining({ maxAge: expect.anything() }));
     expect(cookieSet.mock.invocationCallOrder[0]).toBeLessThan(signInWithPassword.mock.invocationCallOrder[0]);
     cookieSet.mockClear();
-    await signIn({ status: "idle" }, formularz({ ...poprawne, remember: "on" }));
+    await signIn({ status: "idle" }, form({ ...valid, remember: "on" }));
     expect(cookieSet).not.toHaveBeenCalled();
     expect(cookieDelete).toHaveBeenCalledWith("rhytm_krotka_sesja");
   });
 });
 
-const rejestracja = {
+const registration = {
   email: "Ala@Przyklad.pl",
   password: "rytm2026dobre",
   tos: "on",
@@ -268,34 +268,34 @@ describe("signUp", () => {
     signUpMock.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
   });
 
-  it("brak zgody na regulamin → błąd pola tos, bez wywołania Supabase", async () => {
-    const bezZgody: Record<string, string> = { ...rejestracja };
-    delete bezZgody.tos;
-    const wynik = await signUp({ status: "idle" }, formularz(bezZgody));
-    expect(wynik.status).toBe("error");
-    expect(wynik.fieldErrors?.tos).toBe("Zaakceptuj regulamin");
+  it("without consent to the terms: an error on the tos field, Supabase is not called", async () => {
+    const withoutConsent: Record<string, string> = { ...registration };
+    delete withoutConsent.tos;
+    const result = await signUp({ status: "idle" }, form(withoutConsent));
+    expect(result.status).toBe("error");
+    expect(result.fieldErrors?.tos).toBe("Zaakceptuj regulamin");
     expect(signUpMock).not.toHaveBeenCalled();
   });
 
-  it("captcha_failed → „Potwierdź, że nie jesteś botem”", async () => {
+  it("captcha_failed gives \"Potwierdź, że nie jesteś botem\"", async () => {
     signUpMock.mockResolvedValue({ data: { user: null }, error: { code: "captcha_failed", message: "captcha" } });
-    const wynik = await signUp({ status: "idle" }, formularz(rejestracja));
-    expect(wynik).toEqual({
+    const result = await signUp({ status: "idle" }, form(registration));
+    expect(result).toEqual({
       status: "error",
       message: "Potwierdź, że nie jesteś botem",
     });
   });
 
-  it("hasło z wycieku → błąd, bez wywołania Supabase", async () => {
+  it("a leaked password gives an error, Supabase is not called", async () => {
     isPasswordPwned.mockResolvedValue(true);
-    const wynik = await signUp({ status: "idle" }, formularz(rejestracja));
-    expect(wynik.status).toBe("error");
-    expect(wynik.message).toContain("wyciek");
+    const result = await signUp({ status: "idle" }, form(registration));
+    expect(result.status).toBe("error");
+    expect(result.message).toContain("wyciek");
     expect(signUpMock).not.toHaveBeenCalled();
   });
 
-  it("sukces → signUp z adresem powrotu, stan success z e-mailem", async () => {
-    const wynik = await signUp({ status: "idle" }, formularz(rejestracja));
+  it("success calls signUp with the return address and gives the success state with the e-mail", async () => {
+    const result = await signUp({ status: "idle" }, form(registration));
     expect(signUpMock).toHaveBeenCalledWith({
       email: "ala@przyklad.pl",
       password: "rytm2026dobre",
@@ -304,10 +304,10 @@ describe("signUp", () => {
         captchaToken: "tok",
       },
     });
-    expect(wynik).toEqual({ status: "success", email: "ala@przyklad.pl" });
+    expect(result).toEqual({ status: "success", email: "ala@przyklad.pl" });
   });
 
-  it("istniejący użytkownik (błąd) daje ten sam stan sukcesu", async () => {
+  it("an existing user (an error) gives the same success state", async () => {
     signUpMock.mockResolvedValue({
       data: { user: null },
       error: {
@@ -315,17 +315,17 @@ describe("signUp", () => {
         message: "User already registered",
       },
     });
-    const wynik = await signUp({ status: "idle" }, formularz(rejestracja));
-    expect(wynik).toEqual({ status: "success", email: "ala@przyklad.pl" });
+    const result = await signUp({ status: "idle" }, form(registration));
+    expect(result).toEqual({ status: "success", email: "ala@przyklad.pl" });
   });
 
-  it("inny błąd Supabase → ogólny komunikat", async () => {
+  it("another Supabase error gives a general message", async () => {
     signUpMock.mockResolvedValue({
       data: { user: null },
       error: { code: "unexpected_failure", message: "boom" },
     });
-    const wynik = await signUp({ status: "idle" }, formularz(rejestracja));
-    expect(wynik).toEqual({
+    const result = await signUp({ status: "idle" }, form(registration));
+    expect(result).toEqual({
       status: "error",
       message: "Nie udało się założyć konta. Spróbuj ponownie.",
     });
@@ -335,13 +335,13 @@ describe("signUp", () => {
 describe("verifySignupCode", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("dobry kod → verifyOtp typu signup i „E-mail potwierdzony”", async () => {
+  it("a good code calls verifyOtp of type signup and leads to \"E-mail potwierdzony\"", async () => {
     verifyOtp.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
     await expect(verifySignupCode("Ala@Przyklad.pl", "482 913")).rejects.toThrow("REDIRECT:/potwierdzono");
     expect(verifyOtp).toHaveBeenCalledWith({ email: "ala@przyklad.pl", token: "482913", type: "signup" });
   });
 
-  it("zły albo wygasły kod → jeden komunikat; niepełny nie pyta Supabase", async () => {
+  it("a wrong or expired code gives one message; an incomplete one does not ask Supabase", async () => {
     verifyOtp.mockResolvedValue({ data: { user: null }, error: { code: "otp_expired" } });
     expect(await verifySignupCode("ala@przyklad.pl", "000000")).toEqual({
       status: "error",
@@ -358,13 +358,13 @@ describe("resendConfirmation", () => {
     vi.clearAllMocks();
   });
 
-  it("zły e-mail → błąd pola, bez wysyłki", async () => {
-    const wynik = await resendConfirmation("nie-email", "tok");
-    expect(wynik.fieldErrors?.email).toBe("Podaj poprawny e-mail");
+  it("a bad e-mail gives a field error and sends nothing", async () => {
+    const result = await resendConfirmation("nie-email", "tok");
+    expect(result.fieldErrors?.email).toBe("Podaj poprawny e-mail");
     expect(resendMock).not.toHaveBeenCalled();
   });
 
-  it("captcha_failed → „Potwierdź, że nie jesteś botem”", async () => {
+  it("captcha_failed gives \"Potwierdź, że nie jesteś botem\"", async () => {
     resendMock.mockResolvedValue({ data: { user: null }, error: { code: "captcha_failed", message: "captcha" } });
     expect(await resendConfirmation("ala@przyklad.pl", null)).toEqual({
       status: "error",
@@ -372,9 +372,9 @@ describe("resendConfirmation", () => {
     });
   });
 
-  it("wysyła ponownie link i zwraca sukces", async () => {
+  it("sends the link again and returns success", async () => {
     resendMock.mockResolvedValue({ error: null });
-    const wynik = await resendConfirmation("ala@przyklad.pl", "tok");
+    const result = await resendConfirmation("ala@przyklad.pl", "tok");
     expect(resendMock).toHaveBeenCalledWith({
       type: "signup",
       email: "ala@przyklad.pl",
@@ -383,10 +383,10 @@ describe("resendConfirmation", () => {
         captchaToken: "tok",
       },
     });
-    expect(wynik.status).toBe("success");
+    expect(result.status).toBe("success");
   });
 
-  it("błąd Supabase nie zdradza stanu konta — też sukces", async () => {
+  it("a Supabase error does not reveal the account state: success as well", async () => {
     resendMock.mockResolvedValue({ error: { message: "x" } });
     expect((await resendConfirmation("ala@przyklad.pl", "tok")).status).toBe(
       "success",
@@ -394,14 +394,14 @@ describe("resendConfirmation", () => {
   });
 });
 
-describe("adres powrotny (NEXT_PUBLIC_SITE_URL)", () => {
+describe("return address (NEXT_PUBLIC_SITE_URL)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resendMock.mockResolvedValue({ error: null });
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it("używa NEXT_PUBLIC_SITE_URL (bez końcowego ukośnika), ignorując nagłówki", async () => {
+  it("uses NEXT_PUBLIC_SITE_URL (without the trailing slash) and ignores the headers", async () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://rhytm.app/");
     await resendConfirmation("a@b.pl", "tok");
     expect(resendMock.mock.calls[0][0].options.emailRedirectTo).toBe(
@@ -409,7 +409,7 @@ describe("adres powrotny (NEXT_PUBLIC_SITE_URL)", () => {
     );
   });
 
-  it("bez zmiennej poza produkcją — zapas z nagłówków", async () => {
+  it("without the variable outside production falls back to the headers", async () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
     await resendConfirmation("a@b.pl", "tok");
     expect(resendMock.mock.calls[0][0].options.emailRedirectTo).toBe(
@@ -417,7 +417,7 @@ describe("adres powrotny (NEXT_PUBLIC_SITE_URL)", () => {
     );
   });
 
-  it("w produkcji bez zmiennej — czytelny błąd, bez wysyłki", async () => {
+  it("in production without the variable throws a clear error and sends nothing", async () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
     vi.stubEnv("NODE_ENV", "production");
     await expect(resendConfirmation("a@b.pl", "tok")).rejects.toThrow(
@@ -433,59 +433,59 @@ describe("requestPasswordReset", () => {
     resetForEmail.mockResolvedValue({ error: null });
   });
 
-  it("wysyła link i zwraca sukces z e-mailem", async () => {
-    const wynik = await requestPasswordReset(
+  it("sends the link and returns success with the e-mail", async () => {
+    const result = await requestPasswordReset(
       { status: "idle" },
-      formularz({ email: " Ala@Przyklad.pl ", "cf-turnstile-response": "tok" }),
+      form({ email: " Ala@Przyklad.pl ", "cf-turnstile-response": "tok" }),
     );
     expect(resetForEmail).toHaveBeenCalledWith("ala@przyklad.pl", {
       redirectTo: "http://localhost:3000/auth/confirm",
       captchaToken: "tok",
     });
-    expect(wynik).toEqual({ status: "success", email: "ala@przyklad.pl" });
+    expect(result).toEqual({ status: "success", email: "ala@przyklad.pl" });
   });
 
-  it("błąd Supabase (np. brak konta) daje ten sam sukces", async () => {
+  it("a Supabase error (such as no account) gives the same success", async () => {
     resetForEmail.mockResolvedValue({ error: { message: "User not found" } });
-    const wynik = await requestPasswordReset(
+    const result = await requestPasswordReset(
       { status: "idle" },
-      formularz({ email: "ala@przyklad.pl", "cf-turnstile-response": "tok" }),
+      form({ email: "ala@przyklad.pl", "cf-turnstile-response": "tok" }),
     );
-    expect(wynik).toEqual({ status: "success", email: "ala@przyklad.pl" });
+    expect(result).toEqual({ status: "success", email: "ala@przyklad.pl" });
   });
 
-  it("captcha_failed → komunikat o bocie", async () => {
+  it("captcha_failed gives the bot message", async () => {
     resetForEmail.mockResolvedValue({ data: { user: null }, error: { code: "captcha_failed", message: "captcha" } });
-    const wynik = await requestPasswordReset(
+    const result = await requestPasswordReset(
       { status: "idle" },
-      formularz({ email: "ala@przyklad.pl" }),
+      form({ email: "ala@przyklad.pl" }),
     );
-    expect(wynik).toEqual({
+    expect(result).toEqual({
       status: "error",
       message: "Potwierdź, że nie jesteś botem",
     });
   });
 
-  it("zły format e-maila → błąd pola", async () => {
-    const wynik = await requestPasswordReset(
+  it("a malformed e-mail gives a field error", async () => {
+    const result = await requestPasswordReset(
       { status: "idle" },
-      formularz({ email: "nie-email", "cf-turnstile-response": "tok" }),
+      form({ email: "nie-email", "cf-turnstile-response": "tok" }),
     );
-    expect(wynik.status).toBe("error");
-    expect(wynik.fieldErrors?.email).toBeTruthy();
+    expect(result.status).toBe("error");
+    expect(result.fieldErrors?.email).toBeTruthy();
     expect(resetForEmail).not.toHaveBeenCalled();
   });
 });
 
 describe("updatePassword", () => {
-  const dane = { password: "rytm2026dobre", confirm: "rytm2026dobre" };
-  const WYGASL = { status: "error", message: "Link wygasł. Poproś o nowy." };
+  const data = { password: "rytm2026dobre", confirm: "rytm2026dobre" };
+  const EXPIRED = { status: "error", message: "Link wygasł. Poproś o nowy." };
 
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("RECOVERY_COOKIE_SECRET", "sekret-testowy");
     getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
-    // Podpisany znacznik z /auth/confirm dla u1
+    // A signed marker from /auth/confirm for u1
     cookieGet.mockReturnValue({
       name: "rhytm_recovery",
       value: createResetMarker("u1"),
@@ -496,86 +496,86 @@ describe("updatePassword", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it("sukces → updateUser, signOut(others), znacznik skasowany (jednorazowy), redirect na /dzis", async () => {
+  it("success: updateUser, signOut(others), the single-use marker cleared, redirect to /dzis", async () => {
     await expect(
-      updatePassword({ status: "idle" }, formularz(dane)),
+      updatePassword({ status: "idle" }, form(data)),
     ).rejects.toThrow("REDIRECT:/dzis");
     expect(updateUser).toHaveBeenCalledWith({ password: "rytm2026dobre" });
     expect(signOutMock).toHaveBeenCalledWith({ scope: "others" });
     expect(cookieDelete).toHaveBeenCalledWith("rhytm_recovery");
   });
 
-  it("bez ciasteczka → „Link wygasł”, bez HIBP i zmiany", async () => {
+  it("without the cookie: \"Link wygasł\", no HIBP and no change", async () => {
     cookieGet.mockReturnValue(undefined);
-    expect(await updatePassword({ status: "idle" }, formularz(dane))).toEqual(
-      WYGASL,
+    expect(await updatePassword({ status: "idle" }, form(data))).toEqual(
+      EXPIRED,
     );
     expect(isPasswordPwned).not.toHaveBeenCalled();
     expect(updateUser).not.toHaveBeenCalled();
   });
 
-  it("podrobione ciasteczko „1” (stary format) → „Link wygasł”, bez HIBP", async () => {
+  it("a forged cookie \"1\" (the old format): \"Link wygasł\", no HIBP", async () => {
     cookieGet.mockReturnValue({ name: "rhytm_recovery", value: "1" });
-    expect(await updatePassword({ status: "idle" }, formularz(dane))).toEqual(
-      WYGASL,
+    expect(await updatePassword({ status: "idle" }, form(data))).toEqual(
+      EXPIRED,
     );
     expect(isPasswordPwned).not.toHaveBeenCalled();
   });
 
-  it("znacznik innego użytkownika → „Link wygasł”", async () => {
+  it("another user's marker: \"Link wygasł\"", async () => {
     cookieGet.mockReturnValue({
       name: "rhytm_recovery",
       value: createResetMarker("u2"),
     });
-    expect(await updatePassword({ status: "idle" }, formularz(dane))).toEqual(
-      WYGASL,
+    expect(await updatePassword({ status: "idle" }, form(data))).toEqual(
+      EXPIRED,
     );
     expect(updateUser).not.toHaveBeenCalled();
   });
 
-  it("wygasły znacznik (sprzed 16 minut) → „Link wygasł”", async () => {
+  it("an expired marker (16 minutes old): \"Link wygasł\"", async () => {
     cookieGet.mockReturnValue({
       name: "rhytm_recovery",
       value: createResetMarker("u1", Date.now() - 16 * 60_000),
     });
-    expect(await updatePassword({ status: "idle" }, formularz(dane))).toEqual(
-      WYGASL,
+    expect(await updatePassword({ status: "idle" }, form(data))).toEqual(
+      EXPIRED,
     );
     expect(isPasswordPwned).not.toHaveBeenCalled();
   });
 
-  it("brak sesji → „Link wygasł”, bez HIBP i zmiany", async () => {
+  it("no session: \"Link wygasł\", no HIBP and no change", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
-    expect(await updatePassword({ status: "idle" }, formularz(dane))).toEqual(
-      WYGASL,
+    expect(await updatePassword({ status: "idle" }, form(data))).toEqual(
+      EXPIRED,
     );
     expect(isPasswordPwned).not.toHaveBeenCalled();
     expect(updateUser).not.toHaveBeenCalled();
   });
 
-  it("niezgodne hasła → błąd pola confirm", async () => {
-    const wynik = await updatePassword(
+  it("passwords that differ give an error on the confirm field", async () => {
+    const result = await updatePassword(
       { status: "idle" },
-      formularz({ password: "rytm2026dobre", confirm: "inne" }),
+      form({ password: "rytm2026dobre", confirm: "inne" }),
     );
-    expect(wynik.fieldErrors?.confirm).toBe("Hasła nie są takie same");
+    expect(result.fieldErrors?.confirm).toBe("Hasła nie są takie same");
     expect(updateUser).not.toHaveBeenCalled();
   });
 
-  it("hasło z wycieku → komunikat, bez zmiany", async () => {
+  it("a leaked password gives a message and changes nothing", async () => {
     isPasswordPwned.mockResolvedValue(true);
-    const wynik = await updatePassword({ status: "idle" }, formularz(dane));
-    expect(wynik).toEqual({
+    const result = await updatePassword({ status: "idle" }, form(data));
+    expect(result).toEqual({
       status: "error",
       message: "To hasło wystąpiło w wyciekach danych. Wybierz inne.",
     });
     expect(updateUser).not.toHaveBeenCalled();
   });
 
-  it("błąd updateUser → ogólny komunikat, bez wylogowania innych sesji i bez kasowania znacznika", async () => {
+  it("an updateUser error gives a general message, keeps other sessions signed in and keeps the marker", async () => {
     updateUser.mockResolvedValue({ error: { message: "boom" } });
-    const wynik = await updatePassword({ status: "idle" }, formularz(dane));
-    expect(wynik).toEqual({
+    const result = await updatePassword({ status: "idle" }, form(data));
+    expect(result).toEqual({
       status: "error",
       message: "Nie udało się zmienić hasła. Spróbuj ponownie.",
     });
@@ -591,8 +591,8 @@ describe("resendLink", () => {
     resetForEmail.mockResolvedValue({ error: null });
   });
 
-  it("signup → resend potwierdzenia", async () => {
-    const wynik = await resendLink("signup", "Ala@Przyklad.pl", "tok");
+  it("signup sends the confirmation again", async () => {
+    const result = await resendLink("signup", "Ala@Przyklad.pl", "tok");
     expect(resendMock).toHaveBeenCalledWith({
       type: "signup",
       email: "ala@przyklad.pl",
@@ -601,20 +601,20 @@ describe("resendLink", () => {
         captchaToken: "tok",
       },
     });
-    expect(wynik.status).toBe("success");
+    expect(result.status).toBe("success");
   });
 
-  it("recovery → resetPasswordForEmail, zawsze sukces", async () => {
+  it("recovery calls resetPasswordForEmail, always success", async () => {
     resetForEmail.mockResolvedValue({ error: { message: "x" } });
-    const wynik = await resendLink("recovery", "ala@przyklad.pl", "tok");
+    const result = await resendLink("recovery", "ala@przyklad.pl", "tok");
     expect(resetForEmail).toHaveBeenCalledWith("ala@przyklad.pl", {
       redirectTo: "http://localhost:3000/auth/confirm",
       captchaToken: "tok",
     });
-    expect(wynik.status).toBe("success");
+    expect(result.status).toBe("success");
   });
 
-  it("recovery: zły e-mail → błąd pola, captcha_failed → komunikat", async () => {
+  it("recovery: a bad e-mail gives a field error, captcha_failed gives a message", async () => {
     expect(
       (await resendLink("recovery", "zle", "tok")).fieldErrors?.email,
     ).toBe("Podaj poprawny e-mail");
@@ -634,7 +634,7 @@ describe("signOut", () => {
     pushDelete.mockResolvedValue({ error: null });
   });
 
-  it("z endpointem push → usuwa wiersz urządzenia przed wylogowaniem", async () => {
+  it("with a push endpoint removes the device row before signing out", async () => {
     const fd = new FormData();
     fd.set("push_endpoint", "https://fcm.googleapis.com/fcm/send/abc");
     await expect(signOut(fd)).rejects.toThrow("REDIRECT:/logowanie");
@@ -647,13 +647,13 @@ describe("signOut", () => {
     );
   });
 
-  it("bez endpointu → samo wylogowanie", async () => {
+  it("without an endpoint only signs out", async () => {
     await expect(signOut(new FormData())).rejects.toThrow("REDIRECT:/logowanie");
     expect(pushDelete).not.toHaveBeenCalled();
     expect(signOutMock).toHaveBeenCalled();
   });
 
-  it("błąd usuwania nie blokuje wylogowania", async () => {
+  it("a failed removal does not block signing out", async () => {
     pushDelete.mockRejectedValue(new Error("sieć"));
     const fd = new FormData();
     fd.set("push_endpoint", "https://fcm.googleapis.com/fcm/send/abc");

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-// Wspólne klasy kroków (CMOnboarding: .inp, .chipb)
 export const INPUT =
   "h-9 w-full min-w-0 rounded-[6px] border border-black/10 bg-white px-3 text-sm text-[#18181b] shadow-xs outline-none placeholder:text-[#6b6b73] focus:border-[#a1a1aa] focus:shadow-[0_0_0_3px_rgba(24,24,27,.06)] aria-invalid:border-[#d92d20] aria-invalid:shadow-[0_0_0_3px_rgba(217,45,32,.12)]";
 

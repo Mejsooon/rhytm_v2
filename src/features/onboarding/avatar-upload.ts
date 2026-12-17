@@ -1,38 +1,38 @@
 import { createClient } from "@/lib/supabase/client";
 
-const MAKS_BAJTOW = 2 * 1024 * 1024;
+const MAX_BYTES = 2 * 1024 * 1024;
 
-// Typ pliku -> rozszerzenie w ścieżce `<uid>/avatar.<ext>` (zgodne z walidacją w actions.ts)
-const ROZSZERZENIA: Record<string, "png" | "jpg" | "webp"> = {
+// File type -> extension in the path `<uid>/avatar.<ext>` (matches the validation in actions.ts)
+const EXTENSIONS: Record<string, "png" | "jpg" | "webp"> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/webp": "webp",
 };
 
-// null = plik OK, w przeciwnym razie komunikat dla użytkownika
+// null = the file is OK, otherwise a message for the user
 export function validateAvatarFile(file: File): string | null {
-  if (!(file.type in ROZSZERZENIA))
+  if (!(file.type in EXTENSIONS))
     return "Wybierz zdjęcie PNG, JPG albo WebP.";
-  if (file.size > MAKS_BAJTOW) return "Plik jest za duży (maks. 2 MB).";
+  if (file.size > MAX_BYTES) return "Plik jest za duży (maks. 2 MB).";
   return null;
 }
 
-// Wgrywa zdjęcie do prywatnego bucketu `avatars` (własny folder), nadpisując poprzednie
+// Uploads the photo to the private `avatars` bucket (the user's own folder), replacing the previous one
 export async function uploadAvatar(
   file: File,
   userId: string,
 ): Promise<{ path: string } | { error: string }> {
-  const blad = { error: "Nie udało się wgrać zdjęcia." };
-  const ext = ROZSZERZENIA[file.type];
-  if (!ext) return blad;
+  const failure = { error: "Nie udało się wgrać zdjęcia." };
+  const ext = EXTENSIONS[file.type];
+  if (!ext) return failure;
   const path = `${userId}/avatar.${ext}`;
   try {
     const { error } = await createClient()
       .storage.from("avatars")
       .upload(path, file, { upsert: true, contentType: file.type });
-    if (error) return blad;
+    if (error) return failure;
     return { path };
   } catch {
-    return blad;
+    return failure;
   }
 }

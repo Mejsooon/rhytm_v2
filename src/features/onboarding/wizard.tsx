@@ -18,234 +18,236 @@ import { StepDay } from "./steps/step-day";
 import { StepGoals } from "./steps/step-goals";
 import { StepHabit } from "./steps/step-habit";
 
-const KROKI = [1, 2, 3] as const;
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+const STEPS = [1, 2, 3] as const;
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
-// Przekierowanie z akcji (koniec onboardingu, wygasła sesja) odrzuca jej obietnicę, a stronę zmienia sam Next: to nie błąd zapisu
-const przekierowanie = (e: unknown) => String((e as { digest?: unknown } | null)?.digest ?? "").startsWith("NEXT_REDIRECT");
+// A redirect from the action (the end of onboarding, an expired session) rejects its promise, and Next itself changes
+// the page: it is not a save error
+const isRedirect = (e: unknown) => String((e as { digest?: unknown } | null)?.digest ?? "").startsWith("NEXT_REDIRECT");
 
-// Krok z adresu /onboarding/N (null poza kreatorem)
-function krokZAdresu(sciezka: string | null): Step | null {
-  const m = sciezka?.match(/^\/onboarding\/([1-3])$/);
+// The step from the address /onboarding/N (null outside the wizard)
+function stepFromPath(pathname: string | null): Step | null {
+  const m = pathname?.match(/^\/onboarding\/([1-3])$/);
   return m ? (Number(m[1]) as Step) : null;
 }
 
-// Strefa, początek tygodnia i zegar z przeglądarki; do zmiany w Ustawieniach
-function ustawieniaPrzegladarki() {
+// Time zone, week start and clock from the browser; they can be changed in the settings
+function browserSettings() {
   const { timeZone, hour12 } = new Intl.DateTimeFormat(navigator.language, { hour: "numeric" }).resolvedOptions();
-  const jezyk = new Intl.Locale(navigator.language) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
-  const pierwszy = (jezyk.getWeekInfo?.() ?? jezyk.weekInfo)?.firstDay;
-  return { timezone: safeTimezone(timeZone), week_start: pierwszy === 7 ? ("sun" as const) : ("mon" as const), clock: hour12 ? ("12" as const) : ("24" as const) };
+  const locale = new Intl.Locale(navigator.language) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+  const firstDay = (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay;
+  return { timezone: safeTimezone(timeZone), week_start: firstDay === 7 ? ("sun" as const) : ("mon" as const), clock: hour12 ? ("12" as const) : ("24" as const) };
 }
 
-// Kreator onboardingu (CMOnboarding): kroki po lewej, podgląd na żywo po prawej.
-// Kroki zmieniają się w przeglądarce (window.history.pushState, Next synchronizuje usePathname), a zapis kroku
-// idzie w tle po kolei; serwer renderuje kreator tylko przy wejściu na adres albo odświeżeniu.
+// The onboarding wizard. Steps change in the browser (window.history.pushState, Next keeps usePathname in sync) and are
+// saved in the background one by one; the server renders the wizard only when entering the address or refreshing.
 export function OnboardingWizard({
-  step: krokSerwera,
-  reached: doszedlSerwer,
+  step: serverStep,
+  reached: serverReached,
   initialDraft,
-  today: dzisSerwera,
-  nowMin: terazSerwera,
+  today: serverToday,
+  nowMin: serverNowMin,
   savedDay = null,
   free,
 }: {
   step: Step;
-  // Najdalszy zapisany krok: do niego można wrócić z paska postępu
+  // The furthest saved step: the progress bar can go back up to it
   reached: Step;
   initialDraft: OnboardingDraft;
-  // Zegar serwera w strefie profilu (ten sam HTML przy hydratacji); potem liczy przeglądarka
+  // The server's clock in the profile's time zone (the same HTML at hydration); then the browser counts
   today: IsoDate;
   nowMin: number;
-  // Dzień bloków zapisanych w kroku 2; null = jeszcze ich nie ma
+  // The day of the blocks saved in step 2; null = none yet
   savedDay?: IsoDate | null;
-  // Plan Free: najwyżej 3 moduły z celów
+  // The Free plan: at most 3 modules from goals
   free: boolean;
 }) {
-  const zAdresu = krokZAdresu(usePathname());
-  const [step, setStep] = React.useState<Step>(krokSerwera);
-  const [reached, setReached] = React.useState<Step>(doszedlSerwer);
-  // Wstecz/Dalej w przeglądarce zmieniają adres: krok idzie za adresem
-  const [ostatniAdres, setOstatniAdres] = React.useState(zAdresu);
-  if (zAdresu !== ostatniAdres) {
-    setOstatniAdres(zAdresu);
-    if (zAdresu !== null && zAdresu !== step) setStep(zAdresu);
+  const pathStep = stepFromPath(usePathname());
+  const [step, setStep] = React.useState<Step>(serverStep);
+  const [reached, setReached] = React.useState<Step>(serverReached);
+  // Back and Forward in the browser change the address: the step follows it
+  const [lastPathStep, setLastPathStep] = React.useState(pathStep);
+  if (pathStep !== lastPathStep) {
+    setLastPathStep(pathStep);
+    if (pathStep !== null && pathStep !== step) setStep(pathStep);
   }
   const [draft, setDraft] = React.useState(initialDraft);
-  // Nieudane „Dalej” w tym kroku: pokazujemy, czego brakuje; każda zmiana to zdejmuje
-  const [proba, setProba] = React.useState<Step | null>(null);
+  // "Dalej" failed on this step: shows what is missing; any change clears it
+  const [triedStep, setTriedStep] = React.useState<Step | null>(null);
   const [error, setError] = React.useState<{ step: Step; message: string } | null>(null);
-  const [konczy, setKonczy] = React.useState(false);
+  const [finishing, setFinishing] = React.useState(false);
 
-  // Zegar: start z serwera, po hydratacji czas przeglądarki. Układany dzień (`day`) rozstrzyga się raz, przy wejściu albo
-  // z zapisanych bloków, żeby ani 20:00, ani północ nie przesunęły gotowego planu.
-  const dzienNa = (today: IsoDate, nowMin: number) => savedDay ?? (nowMin >= EVENING ? addDays(today, 1) : today);
-  const [zegar, setZegar] = React.useState({ today: dzisSerwera, nowMin: terazSerwera, day: dzienNa(dzisSerwera, terazSerwera) });
-  const late = zegar.day > zegar.today;
+  // The clock starts from the server, and after hydration uses the browser's time. The planned day (`day`) is decided
+  // once, on entry or from the saved blocks, so that neither 20:00 nor midnight moves a finished plan.
+  const dayFor = (today: IsoDate, nowMin: number) => savedDay ?? (nowMin >= EVENING ? addDays(today, 1) : today);
+  const [clock, setClock] = React.useState({ today: serverToday, nowMin: serverNowMin, day: dayFor(serverToday, serverNowMin) });
+  const late = clock.day > clock.today;
   React.useEffect(() => {
-    const tik = (pierwszy: boolean) => {
+    const tick = (first: boolean) => {
       const d = new Date();
       const nowMin = d.getHours() * 60 + d.getMinutes();
       const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` as IsoDate;
-      setZegar((z) => ({ today, nowMin, day: pierwszy ? dzienNa(today, nowMin) : z.day }));
+      setClock((c) => ({ today, nowMin, day: first ? dayFor(today, nowMin) : c.day }));
     };
-    tik(true);
-    const t = window.setInterval(() => tik(false), 30_000);
+    tick(true);
+    const t = window.setInterval(() => tick(false), 30_000);
     return () => window.clearInterval(t);
-    // savedDay to stan z wejścia; późniejszy (po zapisie kroku 2) jest tym samym dniem
+    // savedDay is the state from entry; a later one (after saving step 2) is the same day
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function zmien(d: OnboardingDraft) {
+  function change(d: OnboardingDraft) {
     setDraft(d);
-    setProba(null);
+    setTriedStep(null);
   }
 
-  // Przejście do kroku bez serwera; treść wraca na górę, a fokus na jej początek (czytnik ogłasza nowy krok)
-  const tresc = React.useRef<HTMLDivElement>(null);
-  function idz(n: Step) {
+  // Moves to a step without the server; the content scrolls to the top and its start gets the focus (a screen reader
+  // announces the new step)
+  const content = React.useRef<HTMLDivElement>(null);
+  function goTo(n: Step) {
     setStep(n);
     setReached((r) => (n > r ? n : r));
-    setProba(null);
+    setTriedStep(null);
     window.history.pushState(null, "", `/onboarding/${n}`);
-    tresc.current?.scrollTo?.({ top: 0 });
-    tresc.current?.focus({ preventScroll: true });
+    content.current?.scrollTo?.({ top: 0 });
+    content.current?.focus({ preventScroll: true });
   }
 
-  // Zapisy kroków 1–2 w tle, jeden po drugim (bloki potrzebują celów i strefy z kroku 1).
-  // Wartość łańcucha: czy wszystkie dotychczasowe zapisy się udały. Po błędzie kolejne zapisy czekają,
-  // a użytkownik wraca do kroku, którego nie zapisano.
-  const kolejka = React.useRef<Promise<boolean>>(Promise.resolve(true));
-  const nieudany = React.useRef<Step | null>(null);
-  const przeniesiony = React.useRef(false);
-  function zapiszWTle(z: Step, payload: unknown) {
-    // Ponowne „Dalej” z kroku, którego zapis się nie udał (albo wcześniejszego), zaczyna łańcuch od nowa
-    if (nieudany.current !== null && z <= nieudany.current) {
-      nieudany.current = null;
-      kolejka.current = Promise.resolve(true);
+  // Steps 1 and 2 are saved in the background, one after another (blocks need the goals and time zone from step 1). The
+  // value of the chain: whether all saves so far succeeded. After an error later saves wait, and the user returns to
+  // the step that was not saved.
+  const queue = React.useRef<Promise<boolean>>(Promise.resolve(true));
+  const failedStep = React.useRef<Step | null>(null);
+  const redirected = React.useRef(false);
+  function saveInBackground(savedStep: Step, payload: unknown) {
+    // "Dalej" again from the step that failed to save (or an earlier one) starts the chain over
+    if (failedStep.current !== null && savedStep <= failedStep.current) {
+      failedStep.current = null;
+      queue.current = Promise.resolve(true);
     }
-    kolejka.current = kolejka.current.then(async (dotad) => {
-      if (!dotad) return false;
-      const wynik = await saveOnboardingStep(z, payload).catch((e) =>
-        przekierowanie(e) ? null : { ok: false as const, message: BLAD_ZAPISU },
+    queue.current = queue.current.then(async (okSoFar) => {
+      if (!okSoFar) return false;
+      const result = await saveOnboardingStep(savedStep, payload).catch((e) =>
+        isRedirect(e) ? null : { ok: false as const, message: SAVE_ERROR },
       );
-      if (wynik === null) {
-        przeniesiony.current = true;
+      if (result === null) {
+        redirected.current = true;
         return false;
       }
-      if (wynik.ok) return true;
-      nieudany.current = z;
-      setError({ step: z, message: wynik.message });
-      setStep(z);
-      window.history.pushState(null, "", `/onboarding/${z}`);
+      if (result.ok) return true;
+      failedStep.current = savedStep;
+      setError({ step: savedStep, message: result.message });
+      setStep(savedStep);
+      window.history.pushState(null, "", `/onboarding/${savedStep}`);
       return false;
     });
   }
 
-  // Krok 3 czeka na zapisy z tła, potem zapisuje i kończy onboarding (akcja przekierowuje na Dziś)
-  const wToku = React.useRef(false);
-  async function zakoncz(habit: unknown) {
-    if (wToku.current) return;
-    wToku.current = true;
-    setKonczy(true);
+  // Step 3 waits for the background saves, then saves and ends onboarding (the action redirects to /dzis)
+  const inProgress = React.useRef(false);
+  async function finish(habit: unknown) {
+    if (inProgress.current) return;
+    inProgress.current = true;
+    setFinishing(true);
     setError(null);
-    if (await kolejka.current) {
+    if (await queue.current) {
       try {
-        const wynik = await saveOnboardingStep(3, { habit });
-        // Udany zapis przekierowuje: przycisk zostaje nieaktywny do zmiany strony
-        if (wynik.ok) return;
-        setError({ step: 3, message: wynik.message });
+        const result = await saveOnboardingStep(3, { habit });
+        // A successful save redirects: the button stays disabled until the page changes
+        if (result.ok) return;
+        setError({ step: 3, message: result.message });
       } catch (e) {
-        if (przekierowanie(e)) return;
-        setError({ step: 3, message: BLAD_ZAPISU });
+        if (isRedirect(e)) return;
+        setError({ step: 3, message: SAVE_ERROR });
       }
-    } else if (przeniesiony.current) {
+    } else if (redirected.current) {
       return;
-    } else if (nieudany.current !== null) {
-      // Wcześniejszy krok się nie zapisał, a użytkownik przeszedł dalej paskiem postępu
-      setError({ step: nieudany.current, message: BLAD_ZAPISU });
-      idz(nieudany.current);
+    } else if (failedStep.current !== null) {
+      // An earlier step was not saved, and the user moved on with the progress bar
+      setError({ step: failedStep.current, message: SAVE_ERROR });
+      goTo(failedStep.current);
     }
-    wToku.current = false;
-    setKonczy(false);
+    inProgress.current = false;
+    setFinishing(false);
   }
 
-  // Propsy z serwera to tylko stan startowy. Next po każdej akcji (zapis w tle) odświeża trasę i podaje świeży
-  // szkic oraz krok z chwili zapisu: przejęcie ich skasowałoby wybory i cofnęło kreator. Krok idzie za adresem
-  // (przekierowanie serwera też zmienia adres), a z serwera bierzemy tylko dalej osiągnięty krok.
-  const [poprzedniDoszedl, setPoprzedniDoszedl] = React.useState(doszedlSerwer);
-  if (poprzedniDoszedl !== doszedlSerwer) {
-    setPoprzedniDoszedl(doszedlSerwer);
-    if (doszedlSerwer > reached) setReached(doszedlSerwer);
+  // Props from the server are only the initial state. After every action (a background save) Next refreshes the route
+  // and passes a fresh draft and the step from the time of the save: taking them over would erase choices and move the
+  // wizard back. The step follows the address (a server redirect changes it too), and from the server comes only a
+  // further reached step.
+  const [previousReached, setPreviousReached] = React.useState(serverReached);
+  if (previousReached !== serverReached) {
+    setPreviousReached(serverReached);
+    if (serverReached > reached) setReached(serverReached);
   }
 
-  // Next (cacheComponents) chowa trasę w <Activity> i przywraca jej stan. Przy ukryciu czyścimy stan
-  // przejściowy, żeby po powrocie przyciski nie zostały zablokowane po udanym zapisie
+  // Next (cacheComponents) hides the route in <Activity> and restores its state. Hiding clears the transient state, so
+  // that the buttons are not stuck disabled on return after a successful save
   React.useLayoutEffect(() => {
     return () => {
-      wToku.current = false;
-      setKonczy(false);
+      inProgress.current = false;
+      setFinishing(false);
       setError(null);
     };
   }, []);
 
-  function przejdz(nawyk: OnboardingDraft["habit"] | null) {
+  function proceed(habit: OnboardingDraft["habit"] | null) {
     setError(null);
     if (step === 3) {
-      const pora = whenOptions(draft.blocks).find((w) => w.key === draft.when);
-      void zakoncz(nawyk && pora ? { name: nawyk, time: pora.time, frequency: draft.frequency } : null);
+      const when = whenOptions(draft.blocks).find((w) => w.key === draft.when);
+      void finish(habit && when ? { name: habit, time: when.time, frequency: draft.frequency } : null);
       return;
     }
-    // Wcześniejszy krok czeka na poprawkę: zapis tego i tak by nie ruszył
-    if (nieudany.current !== null && step > nieudany.current) {
-      setError({ step: nieudany.current, message: BLAD_ZAPISU });
-      idz(nieudany.current);
+    // An earlier step waits for a fix: saving this one would not start anyway
+    if (failedStep.current !== null && step > failedStep.current) {
+      setError({ step: failedStep.current, message: SAVE_ERROR });
+      goTo(failedStep.current);
       return;
     }
-    zapiszWTle(
+    saveInBackground(
       step,
       step === 1
-        ? { display_name: draft.name, goals: draft.goals, sports: draft.sports, ...ustawieniaPrzegladarki() }
-        : { date: zegar.day, blocks: draft.blocks.map(({ title, category, start, end }) => ({ title, category, start, end })) },
+        ? { display_name: draft.name, goals: draft.goals, sports: draft.sports, ...browserSettings() }
+        : { date: clock.day, blocks: draft.blocks.map(({ title, category, start, end }) => ({ title, category, start, end })) },
     );
-    idz((step + 1) as Step);
+    goTo((step + 1) as Step);
   }
 
-  const mozeDalej = canContinue(step, draft);
-  function dalej() {
-    if (konczy) return;
-    if (!mozeDalej) setProba(step);
-    else przejdz(draft.habit.trim());
+  const ready = canContinue(step, draft);
+  function next() {
+    if (finishing) return;
+    if (!ready) setTriedStep(step);
+    else proceed(draft.habit.trim());
   }
 
-  // Enter poza polami i przyciskami działa jak „Dalej” (⏎ na przycisku)
-  const dalejRef = React.useRef(dalej);
+  // Enter outside fields and buttons works like "Dalej" (⏎ on the button)
+  const nextRef = React.useRef(next);
   React.useEffect(() => {
-    dalejRef.current = dalej;
+    nextRef.current = next;
   });
   React.useEffect(() => {
-    const klawisz = (e: KeyboardEvent) => {
-      const cel = e.target as HTMLElement | null;
-      // Pole własnego bloku obsługuje Enter samo (defaultPrevented)
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      // The own block field handles Enter itself (defaultPrevented)
       if (e.key !== "Enter" || e.defaultPrevented || e.isComposing) return;
-      if (cel === document.body || cel === tresc.current || cel instanceof HTMLInputElement) dalejRef.current();
+      if (target === document.body || target === content.current || target instanceof HTMLInputElement) nextRef.current();
     };
-    document.addEventListener("keydown", klawisz);
-    return () => document.removeEventListener("keydown", klawisz);
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const brakujeBlokow = NEEDED_BLOCKS - draft.blocks.length;
-  const podpowiedz =
-    step === 2 && brakujeBlokow > 0
+  const missingBlocks = NEEDED_BLOCKS - draft.blocks.length;
+  const hint =
+    step === 2 && missingBlocks > 0
       ? draft.blocks.length === 0
         ? `Ułóż ${NEEDED_BLOCKS} bloki`
         : "Jeszcze 1 blok"
-      : step === 3 && !mozeDalej && proba === 3
+      : step === 3 && !ready && triedStep === 3
         ? draft.habit.trim()
           ? "Wybierz, kiedy"
           : "Wybierz nawyk"
         : null;
-  const blad = error?.step === step ? error.message : null;
+  const message = error?.step === step ? error.message : null;
 
   return (
     <div className="grid h-dvh min-h-[600px] w-full flex-none grid-cols-[660px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden bg-white text-sm leading-5 text-[#18181b] max-[1100px]:grid-cols-1">
@@ -260,62 +262,62 @@ export function OnboardingWizard({
         </div>
 
         <ol aria-label="Postęp" className="m-0 grid flex-none list-none grid-cols-3 gap-1.5 p-0">
-          {KROKI.map((k) => {
-            const nazwa = k === 2 && late ? "Twoje jutro" : STEP_NAMES[k - 1];
-            const stan = k === step ? "bg-[#18181b]" : k < step ? "bg-[#3f7350]" : "bg-[#e7e7e4]";
+          {STEPS.map((n) => {
+            const name = n === 2 && late ? "Twoje jutro" : STEP_NAMES[n - 1];
+            const barColor = n === step ? "bg-[#18181b]" : n < step ? "bg-[#3f7350]" : "bg-[#e7e7e4]";
             return (
-              <li key={k} aria-current={k === step ? "step" : undefined} className="min-w-0">
+              <li key={n} aria-current={n === step ? "step" : undefined} className="min-w-0">
                 <button
                   type="button"
-                  aria-label={`Krok ${k}: ${nazwa}`}
-                  disabled={k === step || k > reached || konczy}
-                  onClick={() => idz(k)}
+                  aria-label={`Krok ${n}: ${name}`}
+                  disabled={n === step || n > reached || finishing}
+                  onClick={() => goTo(n)}
                   className="flex w-full cursor-pointer flex-col gap-2 rounded-[2px] border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3f7350] disabled:cursor-default"
                 >
-                  <span className={cn("block h-1 w-full rounded-[1px] transition-colors duration-[400ms]", stan)} />
-                  <span className={cn("kk truncate", k === step ? "text-[#18181b]" : k < step && "text-[#2f5239]")}>{nazwa}</span>
+                  <span className={cn("block h-1 w-full rounded-[1px] transition-colors duration-[400ms]", barColor)} />
+                  <span className={cn("kk truncate", n === step ? "text-[#18181b]" : n < step && "text-[#2f5239]")}>{name}</span>
                 </button>
               </li>
             );
           })}
         </ol>
 
-        <div ref={tresc} tabIndex={-1} className="-mx-2 flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto px-2 py-1 outline-none [scrollbar-width:thin]">
+        <div ref={content} tabIndex={-1} className="-mx-2 flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto px-2 py-1 outline-none [scrollbar-width:thin]">
           <div key={step} className="animate-[rh-rise_.45s_cubic-bezier(.16,1,.3,1)_both] motion-reduce:animate-none">
-            {step === 1 && <StepGoals draft={draft} onChange={zmien} tried={proba === 1} free={free} />}
-            {step === 2 && <StepDay draft={draft} onChange={zmien} nowMin={zegar.nowMin} late={late} />}
-            {step === 3 && <StepHabit draft={draft} onChange={zmien} />}
+            {step === 1 && <StepGoals draft={draft} onChange={change} tried={triedStep === 1} free={free} />}
+            {step === 2 && <StepDay draft={draft} onChange={change} nowMin={clock.nowMin} late={late} />}
+            {step === 3 && <StepHabit draft={draft} onChange={change} />}
           </div>
         </div>
 
         <div data-testid="wizard-footer" className="flex flex-none flex-wrap items-center gap-2 border-t border-black/[.07] pt-4">
-          {blad && (
+          {message && (
             <p role="alert" className="m-0 basis-full text-[13px] text-[#b42318]">
-              {blad}
+              {message}
             </p>
           )}
           {step > 1 && (
-            <Button variant="ghost" disabled={konczy} onClick={() => idz((step - 1) as Step)} className="h-9">
+            <Button variant="ghost" disabled={finishing} onClick={() => goTo((step - 1) as Step)} className="h-9">
               <ArrowLeft size={14} aria-hidden="true" />
               Wstecz
             </Button>
           )}
           <span className="flex-1" />
-          {podpowiedz && (
-            <span role="status" className={cn("text-[13px] whitespace-nowrap text-[#52525b]", proba === step && "text-[#b42318]")}>
-              {podpowiedz}
+          {hint && (
+            <span role="status" className={cn("text-[13px] whitespace-nowrap text-[#52525b]", triedStep === step && "text-[#b42318]")}>
+              {hint}
             </span>
           )}
           {step > 1 && (
-            <Button variant="ghost" disabled={konczy} onClick={() => przejdz(null)} className="h-9">
+            <Button variant="ghost" disabled={finishing} onClick={() => proceed(null)} className="h-9">
               Pomiń na razie
             </Button>
           )}
           <Button
-            aria-disabled={!mozeDalej || konczy}
+            aria-disabled={!ready || finishing}
             onClick={(e) => {
-              // Drugi klik podwójnego kliknięcia trafiłby już w przycisk następnego kroku
-              if (e.detail <= 1) dalej();
+              // The second click of a double click would already hit the button of the next step
+              if (e.detail <= 1) next();
             }}
             className="h-9 rounded-[6px] aria-disabled:cursor-default aria-disabled:opacity-45"
           >
@@ -327,7 +329,7 @@ export function OnboardingWizard({
         </div>
       </main>
 
-      <LivePreview draft={draft} step={step} today={zegar.today} nowMin={zegar.nowMin} late={late} />
+      <LivePreview draft={draft} step={step} today={clock.today} nowMin={clock.nowMin} late={late} />
     </div>
   );
 }

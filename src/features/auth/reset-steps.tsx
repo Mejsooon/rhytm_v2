@@ -12,33 +12,33 @@ import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { requestPasswordReset, resendLink, type AuthFormState } from "./actions";
 import { ResendForm } from "./resend-form";
 
-const POCZATKOWY: AuthFormState = { status: "idle" };
+const INITIAL: AuthFormState = { status: "idle" };
 
-const DoLogowania = () => (
+const BackToLogin = () => (
   <Link href="/logowanie" className={BACK}>
     <BackLabel>Wróć do logowania</BackLabel>
   </Link>
 );
 
-// Kroki 1–2 resetu hasła (CMForgotBoard). Krok 3 to osobna strona /nowe-haslo.
+// Steps 1 and 2 of the password reset. Step 3 is a separate page, /nowe-haslo.
 export function ResetSteps() {
-  return <FreshOnReturn>{() => <Kroki />}</FreshOnReturn>;
+  return <FreshOnReturn>{() => <Steps />}</FreshOnReturn>;
 }
 
-function Kroki() {
-  const [state, formAction, pending] = useActionState(requestPasswordReset, POCZATKOWY);
+function Steps() {
+  const [state, formAction, pending] = useActionState(requestPasswordReset, INITIAL);
   const [email, setEmail] = useState("");
-  const wyslano = state.status === "success";
-  useAuthScene(resetScene(wyslano));
+  const sent = state.status === "success";
+  useAuthScene(resetScene(sent));
 
-  if (wyslano) {
+  if (sent) {
     return (
       <div className="flex flex-col gap-4">
         <ResetProgress step={2} />
         <Head name="reset hasła" meta="krok 2 z 3" title="Sprawdź skrzynkę">
           Jeśli konto z tym adresem istnieje, wysłaliśmy link. Ten sam komunikat widzi każdy, więc nikt nie sprawdzi, czy masz konto.
         </Head>
-        {/* Podgląd wiadomości, której szukać w skrzynce; sam link jest tylko w mailu */}
+        {/* A preview of the message to look for in the inbox; the link itself is only in the e-mail */}
         <div className="flex flex-col gap-2 rounded-lg border border-black/[.07] bg-[#fafaf9] px-4 py-3.5 text-[13px] leading-[18px]">
           <div className="kk flex items-center justify-between">
             <b>rhytm</b>
@@ -49,7 +49,7 @@ function Kroki() {
         </div>
         <span className="kk text-center">Nie widzisz wiadomości? Zajrzyj do spamu.</span>
         <ResendForm onResend={(token) => resendLink("recovery", state.email ?? "", token)} />
-        <DoLogowania />
+        <BackToLogin />
       </div>
     );
   }
@@ -72,13 +72,13 @@ function Kroki() {
           error={state.fieldErrors?.email}
         />
         {state.status === "error" && state.message && <Alert tone="bad">{state.message}</Alert>}
-        {/* Widżet jest zwykle pusty — razem z przyciskiem, żeby nie dodawał odstępu */}
+        {/* The widget is usually empty, so it shares a box with the button and adds no gap */}
         <div>
           <TurnstileWidget resetKey={state} />
           <Submit disabled={pending}>Wyślij link</Submit>
         </div>
       </form>
-      <DoLogowania />
+      <BackToLogin />
     </div>
   );
 }

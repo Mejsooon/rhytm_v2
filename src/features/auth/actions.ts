@@ -20,135 +20,137 @@ import { SHORT_SESSION_COOKIE } from "@/lib/supabase/session-cookie";
 export type AuthFormState = {
   status: "idle" | "error" | "success";
   message?: string;
-  // E-mail, na który wysłano link (stan success rejestracji)
+  // The e-mail the link went to (the success state of registration)
   email?: string;
   fieldErrors?: Partial<Record<string, string>>;
-  // Logowanie: dokąd przejść po sukcesie, ile prób zostało do blokady i ile sekund trwa blokada
+  // Signing in: where to go after success, attempts left before the lock and seconds until the lock ends
   next?: string;
   left?: number;
   lockedFor?: number;
 };
 
-// Jeden komunikat dla każdego błędu logowania — nie zdradzamy, czy konto istnieje
-const BLAD_LOGOWANIA = "Nieprawidłowy e-mail albo hasło";
+// One message for every sign-in error, so that it does not reveal whether the account exists
+const SIGN_IN_ERROR = "Nieprawidłowy e-mail albo hasło";
 
-// Turnstile sprawdza Supabase (Auth → Attack Protection), więc nie da się go ominąć, wołając API bezpośrednio.
-// Token dodaje widżet jako ukryte pole cf-turnstile-response.
-const BLAD_BOTA: AuthFormState = { status: "error", message: "Potwierdź, że nie jesteś botem" };
+// Supabase checks Turnstile (Auth → Attack Protection), so calling the API directly does not get around it. The widget
+// adds the token as the hidden field cf-turnstile-response.
+const BOT_ERROR: AuthFormState = { status: "error", message: "Potwierdź, że nie jesteś botem" };
 
-function tokenZFormularza(formData: FormData): string | undefined {
+function tokenFromForm(formData: FormData): string | undefined {
   const token = formData.get("cf-turnstile-response");
   return typeof token === "string" ? token : undefined;
 }
 
-// „Nie wylogowuj mnie” odznaczone zostawia znacznik krótkiej sesji (session-cookie.ts)
-async function zapamietajSesje(formData: FormData) {
-  const ciasteczka = await cookies();
-  if (formData.get("remember") === "on") ciasteczka.delete(SHORT_SESSION_COOKIE);
-  else ciasteczka.set(SHORT_SESSION_COOKIE, "1", { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+// Unchecked "Nie wylogowuj mnie" leaves the short session marker (session-cookie.ts)
+async function rememberSession(formData: FormData) {
+  const cookieStore = await cookies();
+  if (formData.get("remember") === "on") cookieStore.delete(SHORT_SESSION_COOKIE);
+  else cookieStore.set(SHORT_SESSION_COOKIE, "1", { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
 }
 
 export async function signIn(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  // 1. Walidacja formatu (zod)
+  // 1. Format validation (zod)
   const parsed = signInSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
   });
   if (!parsed.success) {
-    return { status: "error", message: BLAD_LOGOWANIA, fieldErrors: { haslo: BLAD_LOGOWANIA } };
+    return { status: "error", message: SIGN_IN_ERROR, fieldErrors: { password: SIGN_IN_ERROR } };
   }
 
-  // 2. Blokada po 5 złych próbach w tej przeglądarce
-  const ciasteczka = await cookies();
-  const proby = readAttempts(ciasteczka.get(ATTEMPTS_COOKIE)?.value);
-  if (proby.lockedUntil > 0) return { status: "error", lockedFor: lockSeconds(proby) };
+  // 2. The lock after 5 wrong attempts in this browser
+  const cookieStore = await cookies();
+  const attempts = readAttempts(cookieStore.get(ATTEMPTS_COOKIE)?.value);
+  if (attempts.lockedUntil > 0) return { status: "error", lockedFor: lockSeconds(attempts) };
 
-  // 3. „Nie wylogowuj mnie”: znacznik musi być przed logowaniem, bo przy nim zapisują się ciasteczka sesji
-  const produkcja = process.env.NODE_ENV === "production";
-  await zapamietajSesje(formData);
+  // 3. "Nie wylogowuj mnie": the marker must come before signing in, because that is when the session cookies are
+  // written
+  const production = process.env.NODE_ENV === "production";
+  await rememberSession(formData);
 
-  // 4. Logowanie hasłem
+  // 4. Signing in with the password
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({
     ...parsed.data,
-    options: { captchaToken: tokenZFormularza(formData) },
+    options: { captchaToken: tokenFromForm(formData) },
   });
-  if (error?.code === "captcha_failed") return BLAD_BOTA;
-  // Limit prób Supabase: to nie jest informacja o haśle, więc mówimy wprost
+  if (error?.code === "captcha_failed") return BOT_ERROR;
+  // The Supabase rate limit says nothing about the password, so the message can be direct
   if (error?.code === "over_request_rate_limit" || error?.status === 429) {
     return { status: "error", message: "Za dużo prób, spróbuj za chwilę." };
   }
   if (error || !data.user) {
-    // Awaria serwera albo niepotwierdzony e-mail to nie zła próba
-    const licz = error?.code === "invalid_credentials";
-    const nowe = licz ? addAttempt(proby) : null;
-    if (nowe?.value) {
-      ciasteczka.set(ATTEMPTS_COOKIE, nowe.value, { httpOnly: true, path: "/", sameSite: "lax", secure: produkcja, maxAge: ATTEMPTS_TTL_S });
-      if (nowe.lockedUntil > 0) return { status: "error", lockedFor: lockSeconds(nowe) };
+    // A server failure or an unconfirmed e-mail is not a wrong attempt
+    const counts = error?.code === "invalid_credentials";
+    const updated = counts ? addAttempt(attempts) : null;
+    if (updated?.value) {
+      cookieStore.set(ATTEMPTS_COOKIE, updated.value, { httpOnly: true, path: "/", sameSite: "lax", secure: production, maxAge: ATTEMPTS_TTL_S });
+      if (updated.lockedUntil > 0) return { status: "error", lockedFor: lockSeconds(updated) };
     }
-    // fieldErrors: formularz zaznacza hasło na czerwono
+    // fieldErrors: the form marks the password red
     return {
       status: "error",
-      message: BLAD_LOGOWANIA,
-      fieldErrors: { haslo: BLAD_LOGOWANIA },
-      ...(nowe?.value ? { left: MAX_ATTEMPTS - nowe.count } : {}),
+      message: SIGN_IN_ERROR,
+      fieldErrors: { password: SIGN_IN_ERROR },
+      ...(updated?.value ? { left: MAX_ATTEMPTS - updated.count } : {}),
     };
   }
-  ciasteczka.delete(ATTEMPTS_COOKIE);
+  cookieStore.delete(ATTEMPTS_COOKIE);
 
-  // 5. Profil decyduje: ekran przywracania (konto do usunięcia), aplikacja albo onboarding
-  const { data: profil, error: bladProfilu } = await supabase
+  // 5. The profile decides: the restore screen (account marked for deletion), the app or onboarding
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("onboarded_at, deletion_requested_at")
     .eq("user_id", data.user.id)
     .maybeSingle();
-  // Stara baza bez kolumny deletion_requested_at (42703): sam onboarding
-  let profilDoCelu: Parameters<typeof pathAfterLogin>[0] = profil;
-  if (bladProfilu?.code === "42703") {
-    const { data: stary } = await supabase
+  // An old database without the deletion_requested_at column (42703): onboarding only
+  let pathProfile: Parameters<typeof pathAfterLogin>[0] = profile;
+  if (profileError?.code === "42703") {
+    const { data: legacy } = await supabase
       .from("profiles")
       .select("onboarded_at")
       .eq("user_id", data.user.id)
       .maybeSingle();
-    profilDoCelu = stary;
+    pathProfile = legacy;
   }
 
-  // Bez redirect: formularz najpierw pokazuje skok ludzika, potem sam przechodzi dalej
-  return { status: "success", next: pathAfterLogin(profilDoCelu) };
+  // No redirect: the form first shows the mascot's jump, then moves on by itself
+  return { status: "success", next: pathAfterLogin(pathProfile) };
 }
 
-// Adres aplikacji do linków zwrotnych. Źródłem jest NEXT_PUBLIC_SITE_URL (nagłówek Host może podszyć atakujący).
-// Nagłówki są tylko zapasem w dev/CI, gdy zmienna nie jest ustawiona; w produkcji jej brak to błąd konfiguracji.
-async function originZNaglowkow(): Promise<string> {
-  const zKonfiguracji = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(
+// The app address for return links. It comes from NEXT_PUBLIC_SITE_URL, because an attacker can forge the Host header.
+// The headers are only a fallback in dev and CI when the variable is missing; in production a missing one is a
+// configuration error.
+async function siteOrigin(): Promise<string> {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(
     /\/+$/,
     "",
   );
-  if (zKonfiguracji) return zKonfiguracji;
+  if (configured) return configured;
   if (process.env.NODE_ENV === "production") {
     throw new Error(
       "Brak NEXT_PUBLIC_SITE_URL — ustaw adres aplikacji w zmiennych środowiskowych",
     );
   }
-  const naglowki = await headers();
+  const requestHeaders = await headers();
   const host =
-    naglowki.get("x-forwarded-host") ??
-    naglowki.get("host") ??
+    requestHeaders.get("x-forwarded-host") ??
+    requestHeaders.get("host") ??
     "localhost:3000";
   const proto =
-    naglowki.get("x-forwarded-proto") ??
+    requestHeaders.get("x-forwarded-proto") ??
     (host.startsWith("localhost") ? "http" : "https");
   return `${proto}://${host}`;
 }
 
-// Logowanie przez Google: przekierowanie do dostawcy, powrót na /auth/callback
+// Signing in with Google: redirects to the provider, which returns to /auth/callback
 export async function signInWithGoogle(formData: FormData): Promise<never> {
-  const origin = await originZNaglowkow();
+  const origin = await siteOrigin();
 
-  await zapamietajSesje(formData);
+  await rememberSession(formData);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
@@ -160,13 +162,13 @@ export async function signInWithGoogle(formData: FormData): Promise<never> {
   redirect(data.url);
 }
 
-// Rejestracja: zod → HIBP → Supabase (tam kontrola Turnstile).
-// Sukces i „użytkownik już istnieje” dają TEN SAM stan, żeby nie zdradzać, czy e-mail ma konto.
+// Registration: zod → HIBP → Supabase (which checks Turnstile). Success and "the user already exists" give THE SAME
+// state, so that it does not reveal whether the e-mail has an account.
 export async function signUp(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  // 1. Walidacja (zod); błędy pól zwracamy do formularza
+  // 1. Validation (zod); field errors go back to the form
   const parsed = signUpSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -175,13 +177,13 @@ export async function signUp(
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) {
-      const pole = String(issue.path[0]);
-      fieldErrors[pole] ??= issue.message;
+      const field = String(issue.path[0]);
+      fieldErrors[field] ??= issue.message;
     }
     return { status: "error", fieldErrors };
   }
 
-  // 2. Hasło nie może być w wyciekach (serwer sprawdza zawsze, niezależnie od reguły na żywo)
+  // 2. The password must not be in a known leak (the server always checks, whatever the live rules say)
   if (await isPasswordPwned(parsed.data.password)) {
     return {
       status: "error",
@@ -189,22 +191,22 @@ export async function signUp(
     };
   }
 
-  // 3. Konto w Supabase; mail ma kod i link, który wraca na /auth/confirm
-  const origin = await originZNaglowkow();
+  // 3. The account in Supabase; the e-mail has a code and a link that returns to /auth/confirm
+  const origin = await siteOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
       emailRedirectTo: `${origin}/auth/confirm`,
-      captchaToken: tokenZFormularza(formData),
+      captchaToken: tokenFromForm(formData),
     },
   });
-  if (error?.code === "captcha_failed") return BLAD_BOTA;
-  const juzIstnieje =
+  if (error?.code === "captcha_failed") return BOT_ERROR;
+  const alreadyExists =
     error?.code === "user_already_exists" ||
     /already registered/i.test(error?.message ?? "");
-  if (error && !juzIstnieje) {
+  if (error && !alreadyExists) {
     return {
       status: "error",
       message: "Nie udało się założyć konta. Spróbuj ponownie.",
@@ -213,8 +215,8 @@ export async function signUp(
   return { status: "success", email: parsed.data.email };
 }
 
-// Kod z maila potwierdzającego: zakłada sesję i prowadzi na „E-mail potwierdzony”.
-// Supabase odpowiada tak samo na zły i wygasły kod oraz na adres bez konta, więc komunikat jest jeden.
+// The code from the confirmation e-mail: starts a session and leads to "E-mail potwierdzony". Supabase answers the same
+// for a wrong code, an expired one and an address without an account, so there is one message.
 export async function verifySignupCode(email: string, code: string): Promise<AuthFormState> {
   const parsed = signupCodeSchema.safeParse({ email, code });
   if (!parsed.success) return { status: "error", message: "Wpisz wszystkie 6 cyfr." };
@@ -233,12 +235,12 @@ export async function verifySignupCode(email: string, code: string): Promise<Aut
   redirect("/potwierdzono");
 }
 
-// Wspólna kontrola e-maila przy ponownym wysłaniu linku. Zwraca błąd do pokazania albo znormalizowany e-mail.
-function sprawdzEmail(email: string): { blad: AuthFormState } | { email: string } {
+// The shared e-mail check before sending a link again. Returns an error to show or the normalized e-mail.
+function checkEmail(email: string): { error: AuthFormState } | { email: string } {
   const parsed = resetRequestSchema.safeParse({ email });
   if (!parsed.success) {
     return {
-      blad: {
+      error: {
         status: "error",
         fieldErrors: { email: "Podaj poprawny e-mail" },
       },
@@ -247,29 +249,31 @@ function sprawdzEmail(email: string): { blad: AuthFormState } | { email: string 
   return { email: parsed.data.email };
 }
 
-// Ponowne wysłanie linku potwierdzającego. Poza błędem captchy zawsze „sukces” — nie zdradzamy stanu konta.
+// Sends the confirmation link again. Apart from a captcha error it is always "success", so that it does not reveal the
+// account state.
 export async function resendConfirmation(
   email: string,
   turnstileToken: string | null,
 ): Promise<AuthFormState> {
-  const kontrola = sprawdzEmail(email);
-  if ("blad" in kontrola) return kontrola.blad;
+  const checked = checkEmail(email);
+  if ("error" in checked) return checked.error;
 
-  const origin = await originZNaglowkow();
+  const origin = await siteOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.resend({
     type: "signup",
-    email: kontrola.email,
+    email: checked.email,
     options: {
       emailRedirectTo: `${origin}/auth/confirm`,
       captchaToken: turnstileToken ?? undefined,
     },
   });
-  if (error?.code === "captcha_failed") return BLAD_BOTA;
-  return { status: "success", email: kontrola.email };
+  if (error?.code === "captcha_failed") return BOT_ERROR;
+  return { status: "success", email: checked.email };
 }
 
-// Prośba o reset hasła: zod → Supabase. Poza błędem captchy zawsze ten sam sukces, niezależnie od tego, czy konto istnieje.
+// A password reset request: zod → Supabase. Apart from a captcha error it is always the same success, whether or not
+// the account exists.
 export async function requestPasswordReset(
   _prev: AuthFormState,
   formData: FormData,
@@ -284,34 +288,34 @@ export async function requestPasswordReset(
     };
   }
 
-  // Błąd Supabase (np. brak konta, limit) celowo ignorujemy — odpowiedź dla użytkownika jest zawsze taka sama
-  const origin = await originZNaglowkow();
+  // The Supabase error (such as no account or a limit) is ignored on purpose: the user always gets the same answer
+  const origin = await siteOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
     redirectTo: `${origin}/auth/confirm`,
-    captchaToken: tokenZFormularza(formData),
+    captchaToken: tokenFromForm(formData),
   });
-  if (error?.code === "captcha_failed") return BLAD_BOTA;
+  if (error?.code === "captcha_failed") return BOT_ERROR;
   return { status: "success", email: parsed.data.email };
 }
 
-// Nowe hasło po kliknięciu linku z maila. Wymaga sesji ORAZ podpisanego ciasteczka rhytm_recovery
-// (ustawia je tylko /auth/confirm po udanym recovery; HMAC, ten sam użytkownik, najwyżej 15 minut) —
-// samo bycie zalogowanym nie pozwala zmienić hasła bez starego.
-// Po zmianie wylogowujemy pozostałe urządzenia, a bieżące przechodzi do aplikacji.
+// The new password after the link from the e-mail. Needs a session AND the signed rhytm_recovery cookie (set only by
+// /auth/confirm after a successful recovery; HMAC, the same user, at most 15 minutes): being signed in alone does not
+// allow changing the password without the old one. After the change other devices are signed out and this one goes to
+// the app.
 export async function updatePassword(
   _prev: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  // Sesję i znacznik sprawdzamy przed jakimkolwiek zapytaniem do HIBP
-  const ciasteczka = await cookies();
+  // The session and the marker are checked before any request to HIBP
+  const cookieStore = await cookies();
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (
     !user ||
-    !resetMarkerMatches(ciasteczka.get(RECOVERY_COOKIE)?.value, user.id)
+    !resetMarkerMatches(cookieStore.get(RECOVERY_COOKIE)?.value, user.id)
   ) {
     return { status: "error", message: "Link wygasł. Poproś o nowy." };
   }
@@ -323,8 +327,8 @@ export async function updatePassword(
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) {
-      const pole = String(issue.path[0]);
-      fieldErrors[pole] ??= issue.message;
+      const field = String(issue.path[0]);
+      fieldErrors[field] ??= issue.message;
     }
     return { status: "error", fieldErrors };
   }
@@ -346,13 +350,14 @@ export async function updatePassword(
     };
   }
   await supabase.auth.signOut({ scope: "others" });
-  // Znacznik jest jednorazowy
-  ciasteczka.delete(RECOVERY_COOKIE);
+  // The marker works once
+  cookieStore.delete(RECOVERY_COOKIE);
 
   redirect("/dzis");
 }
 
-// Ponowne wysłanie linku (potwierdzenie konta albo reset hasła). Poza błędem e-maila i captchy zawsze „sukces”.
+// Sends a link again (account confirmation or password reset). Apart from e-mail and captcha errors it is always
+// "success".
 export async function resendLink(
   type: "signup" | "recovery",
   email: string,
@@ -361,22 +366,22 @@ export async function resendLink(
   if (type === "signup") {
     return resendConfirmation(email, turnstileToken);
   }
-  const kontrola = sprawdzEmail(email);
-  if ("blad" in kontrola) return kontrola.blad;
+  const checked = checkEmail(email);
+  if ("error" in checked) return checked.error;
 
-  const origin = await originZNaglowkow();
+  const origin = await siteOrigin();
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(kontrola.email, {
+  const { error } = await supabase.auth.resetPasswordForEmail(checked.email, {
     redirectTo: `${origin}/auth/confirm`,
     captchaToken: turnstileToken ?? undefined,
   });
-  if (error?.code === "captcha_failed") return BLAD_BOTA;
-  return { status: "success", email: kontrola.email };
+  if (error?.code === "captcha_failed") return BOT_ERROR;
+  return { status: "success", email: checked.email };
 }
 
-// Wylogowanie: kończy sesję Supabase i wraca na ekran logowania.
-// SignOutForm dokłada endpoint push tej przeglądarki (pole push_endpoint) — usuwamy jego wiersz, zanim sesja
-// zniknie, żeby na wspólnym urządzeniu nie przychodziły powiadomienia wylogowanego konta. Błąd nie blokuje wylogowania.
+// Signing out: ends the Supabase session and returns to the sign-in screen. SignOutForm adds the push endpoint of this
+// browser (the push_endpoint field). Its row is removed before the session is gone, so that a shared device does not
+// get notifications of the signed-out account. An error does not block signing out.
 export async function signOut(formData?: FormData): Promise<never> {
   const supabase = await createClient();
   const endpoint = formData instanceof FormData ? formData.get("push_endpoint") : null;
@@ -384,7 +389,7 @@ export async function signOut(formData?: FormData): Promise<never> {
     try {
       await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
     } catch {
-      // stara baza albo błąd sieci — wylogowujemy mimo to
+      // an old database or a network error: sign out anyway
     }
   }
   await supabase.auth.signOut();

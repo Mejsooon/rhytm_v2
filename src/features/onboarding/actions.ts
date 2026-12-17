@@ -14,74 +14,73 @@ import { safeTimezone } from "@/lib/time/timezones";
 import type { Json } from "@/types/database";
 import { CATEGORY_COLORS, categoriesForGoals, hhmm, modulesForGoals, type CategoryName, type GoalKey, type Sport, type Step } from "./model";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
-// Numer kroku przychodzi z klienta, więc sprawdzamy go przed jakimkolwiek zapisem
-const krokSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+// The step number comes from the client, so it is checked before anything is saved
+const stepSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 
 export type StepResult = { ok: true } | { ok: false; message: string };
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-// Ikony gotowych nawyków (reszta dostaje domyślną)
-const IKONY = { Czytanie: "book", Woda: "water", "Bez telefonu": "phone", Rozciąganie: "act", Spacer: "leaf", Plan: "pen", Zapisać: "pen" } as const;
+// Icons of the suggested habits (others get the default one)
+const ICONS = { Czytanie: "book", Woda: "water", "Bez telefonu": "phone", Rozciąganie: "act", Spacer: "leaf", Plan: "pen", Zapisać: "pen" } as const;
 
-// Dopisuje brakujące kategorie (po nazwie) i zwraca id po nazwie; null = błąd.
-// Bloki z kroku 2 potrzebują kategorii przed zakończeniem kreatora.
-async function zalozKategorie(supabase: Supabase, userId: string, goals: GoalKey[], uzyte: CategoryName[] = []) {
-  const { data: sa, error } = await supabase.from("categories").select("id, name, position").eq("user_id", userId);
+// Adds missing categories (by name) and returns ids by name; null = error. The blocks of step 2 need categories before
+// the wizard ends.
+async function ensureCategories(supabase: Supabase, userId: string, goals: GoalKey[], used: CategoryName[] = []) {
+  const { data: existing, error } = await supabase.from("categories").select("id, name, position").eq("user_id", userId);
   if (error) return null;
-  const brakuje = [...new Set([...categoriesForGoals(goals), ...uzyte])].filter((n) => !sa.some((s) => s.name === n));
-  const od = Math.max(-1, ...sa.map((s) => s.position)) + 1;
-  if (brakuje.length === 0) return new Map(sa.map((k) => [k.name, k.id]));
-  const nowe = await supabase
+  const missing = [...new Set([...categoriesForGoals(goals), ...used])].filter((n) => !existing.some((c) => c.name === n));
+  const nextPosition = Math.max(-1, ...existing.map((c) => c.position)) + 1;
+  if (missing.length === 0) return new Map(existing.map((c) => [c.name, c.id]));
+  const created = await supabase
     .from("categories")
-    .insert(brakuje.map((name, i) => ({ name, color: CATEGORY_COLORS[name], is_system: false, user_id: userId, position: od + i })))
+    .insert(missing.map((name, i) => ({ name, color: CATEGORY_COLORS[name], is_system: false, user_id: userId, position: nextPosition + i })))
     .select("id, name");
-  if (nowe.error) return null;
-  return new Map([...sa, ...nowe.data].map((k) => [k.name, k.id]));
+  if (created.error) return null;
+  return new Map([...existing, ...created.data].map((c) => [c.name, c.id]));
 }
 
-// Sporty z kroku 1: co śledzi „Twój sport” (profiles.tracked_sports) i brakujące rodzaje aktywności. null = błąd.
-// Bez celu „trenować” albo bez wybranego sportu zostają domyślne bieganie i siłownia.
-async function zapiszSporty(supabase: Supabase, userId: string, sports: Sport[]) {
+// Sports from step 1: what "Twój sport" tracks (profiles.tracked_sports) and the missing activity kinds. null = error.
+// Without the "train" goal or a chosen sport the default running and gym stay.
+async function saveSports(supabase: Supabase, userId: string, sports: Sport[]) {
   if (sports.length === 0) return { tracked_sports: {} as Json, km_goal_on: true, workouts_goal_on: true };
-  const inne = sports.filter((s) => s !== "Bieganie" && s !== "Siłownia");
-  if (inne.length > 0) {
-    const { data: sa, error } = await supabase.from("activity_kinds").select("name").eq("user_id", userId);
+  const others = sports.filter((s) => s !== "Bieganie" && s !== "Siłownia");
+  if (others.length > 0) {
+    const { data: existing, error } = await supabase.from("activity_kinds").select("name").eq("user_id", userId);
     if (error) return null;
-    const znane = activityKinds([]);
-    const nowe = inne
-      .filter((s) => !sa.some((k) => k.name.toLowerCase() === s.toLowerCase()))
+    const known = activityKinds([]);
+    const newKinds = others
+      .filter((s) => !existing.some((k) => k.name.toLowerCase() === s.toLowerCase()))
       .map((s, i) => {
-        const znany = znane.find((k) => k.name === s);
-        return { user_id: userId, name: s, color: znany?.color ?? ACTIVITY_COLORS[i % ACTIVITY_COLORS.length], has_distance: znany?.hasDistance ?? false };
+        const match = known.find((k) => k.name === s);
+        return { user_id: userId, name: s, color: match?.color ?? ACTIVITY_COLORS[i % ACTIVITY_COLORS.length], has_distance: match?.hasDistance ?? false };
       });
-    if (nowe.length > 0) {
-      const { error: blad } = await supabase.from("activity_kinds").insert(nowe);
-      // 23505: ten sam rodzaj dodany równolegle (np. drugie kliknięcie), więc cel osiągnięty
-      if (blad && blad.code !== "23505") return null;
+    if (newKinds.length > 0) {
+      const { error: insertError } = await supabase.from("activity_kinds").insert(newKinds);
+      // 23505: the same kind added in parallel (such as a second click), so the goal is met
+      if (insertError && insertError.code !== "23505") return null;
     }
   }
-  const bieg = sports.includes("Bieganie");
-  const silownia = sports.includes("Siłownia");
+  const running = sports.includes("Bieganie");
+  const gym = sports.includes("Siłownia");
   return {
     tracked_sports: {
-      run: { on: bieg, goal: null },
-      gym: { on: silownia, goal: null },
-      ...Object.fromEntries(inne.map((s) => [s.toLowerCase(), { on: true, goal: null }])),
+      run: { on: running, goal: null },
+      gym: { on: gym, goal: null },
+      ...Object.fromEntries(others.map((s) => [s.toLowerCase(), { on: true, goal: null }])),
     } as Json,
-    // Baza wymaga co najmniej jednego celu treningowego
-    ...(bieg || silownia ? { km_goal_on: bieg, workouts_goal_on: silownia } : {}),
+    // The database requires at least one training goal
+    ...(running || gym ? { km_goal_on: running, workouts_goal_on: gym } : {}),
   };
 }
 
-// Zapisuje jeden krok kreatora i podnosi postęp onboarding_step (nigdy go nie cofa).
-// Krok 3 kończy onboarding i przenosi na Dziś.
-export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<StepResult> {
-  const krokParsed = krokSchema.safeParse(krok);
-  if (!krokParsed.success) return { ok: false, message: BLAD_ZAPISU };
-  const step = krokParsed.data;
+// Saves one step of the wizard and raises onboarding_step (never lowers it). Step 3 ends onboarding and leads to /dzis.
+export async function saveOnboardingStep(requestedStep: Step, payload: unknown): Promise<StepResult> {
+  const parsedStep = stepSchema.safeParse(requestedStep);
+  if (!parsedStep.success) return { ok: false, message: SAVE_ERROR };
+  const step = parsedStep.data;
 
   const supabase = await createClient();
   const {
@@ -91,22 +90,22 @@ export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<
 
   const parsed = onboardingStepSchemas[step].safeParse(payload);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Sprawdź dane i spróbuj ponownie." };
-  const blad = { ok: false as const, message: BLAD_ZAPISU };
+  const failure = { ok: false as const, message: SAVE_ERROR };
 
-  // Karta otwarta przed zakończeniem onboardingu nie może nic nadpisać, a tym bardziej zastąpić bloków
-  const { data: profil, error: bladProfilu } = await supabase
+  // A tab opened before onboarding ended must not overwrite anything, let alone replace blocks
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("onboarded_at, goals, timezone, pending_pages, first_steps")
     .eq("user_id", user.id)
     .maybeSingle();
-  if (bladProfilu || !profil) return blad;
-  if (profil.onboarded_at) redirect("/dzis");
-  const cele = (profil.goals ?? []) as GoalKey[];
+  if (profileError || !profile) return failure;
+  if (profile.onboarded_at) redirect("/dzis");
+  const goals = (profile.goals ?? []) as GoalKey[];
 
   if (step === 1) {
     const d = parsed.data as z.infer<(typeof onboardingStepSchemas)[1]>;
-    const sporty = await zapiszSporty(supabase, user.id, d.goals.includes("train") ? d.sports : []);
-    if (!sporty) return blad;
+    const sportFields = await saveSports(supabase, user.id, d.goals.includes("train") ? d.sports : []);
+    if (!sportFields) return failure;
     const { error } = await supabase
       .from("profiles")
       .update({
@@ -116,56 +115,57 @@ export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<
         timezone: d.timezone,
         week_start: d.week_start,
         clock: d.clock,
-        ...sporty,
+        ...sportFields,
       })
       .eq("user_id", user.id);
-    if (error) return limitResult(error) ? { ok: false, message: "W planie Free wybierasz 3 moduły. Odznacz jeden z celów." } : blad;
+    if (error) return limitResult(error) ? { ok: false, message: "W planie Free wybierasz 3 moduły. Odznacz jeden z celów." } : failure;
   } else if (step === 2) {
     const d = parsed.data as z.infer<(typeof onboardingStepSchemas)[2]>;
-    const strefa = safeTimezone(profil.timezone);
-    const dzis = todayIso(strefa);
-    // Wczoraj też: „Dalej” kliknięte tuż po północy zapisuje dzień, który był na ekranie
-    const wczoraj = addDays(dzis, -1);
-    if (d.date < wczoraj || d.date > addDays(dzis, 1)) return blad;
-    // Także kategorie bloków, których cel odznaczono po ułożeniu dnia
-    const kategorie = await zalozKategorie(supabase, user.id, cele, d.blocks.map((b) => b.category));
-    if (!kategorie) return blad;
-    // Ponowny zapis kroku zastępuje jego bloki: najpierw nowe, potem usunięcie starych, żeby błąd w połowie niczego nie zgubił.
-    // Przed końcem onboardingu konto nie ma innych bloków; starsze niż wczoraj (powrót po kilku dniach) zostają.
-    const { data: stare, error: bladOdczytu } = await supabase
+    const timeZone = safeTimezone(profile.timezone);
+    const today = todayIso(timeZone);
+    // Yesterday too: "Dalej" clicked just after midnight saves the day that was on the screen
+    const yesterday = addDays(today, -1);
+    if (d.date < yesterday || d.date > addDays(today, 1)) return failure;
+    // Also the categories of blocks whose goal was unchecked after the day was planned
+    const categories = await ensureCategories(supabase, user.id, goals, d.blocks.map((b) => b.category));
+    if (!categories) return failure;
+    // Saving the step again replaces its blocks: first the new ones go in, then the old ones are removed, so that an
+    // error halfway loses nothing. Before onboarding ends the account has no other blocks; ones older than yesterday (a
+    // return after a few days) stay.
+    const { data: previous, error: readError } = await supabase
       .from("blocks")
       .select("id")
       .eq("user_id", user.id)
-      .gte("start_local", `${wczoraj}T00:00:00`);
-    if (bladOdczytu) return blad;
+      .gte("start_local", `${yesterday}T00:00:00`);
+    if (readError) return failure;
     if (d.blocks.length > 0) {
       const { error } = await supabase.from("blocks").insert(
         d.blocks.map((b) => ({
           user_id: user.id,
           title: b.title,
-          category_id: kategorie.get(b.category) ?? null,
+          category_id: categories.get(b.category) ?? null,
           start_local: `${d.date}T${hhmm(b.start)}:00`,
           duration_min: b.end - b.start,
-          timezone: strefa,
+          timezone: timeZone,
           recurrence: null,
           note: "",
           remind: true,
         })),
       );
-      if (error) return blad;
+      if (error) return failure;
     }
-    if (stare.length > 0) {
-      const { error } = await supabase.from("blocks").delete().eq("user_id", user.id).in("id", stare.map((b) => b.id));
-      if (error) return blad;
+    if (previous.length > 0) {
+      const { error } = await supabase.from("blocks").delete().eq("user_id", user.id).in("id", previous.map((b) => b.id));
+      if (error) return failure;
     }
   } else {
     const { habit } = parsed.data as z.infer<(typeof onboardingStepSchemas)[3]>;
     if (habit) {
-      // Ponowienie po błędzie dalej w tym kroku nie zakłada drugiego takiego nawyku
-      const { data: juz, error } = await supabase.from("habits").select("id").eq("user_id", user.id).eq("name", habit.name).limit(1);
-      if (error) return blad;
-      if (juz.length === 0) {
-        const wynik = await createHabit(
+      // A retry after an error later in this step does not create the same habit again
+      const { data: existing, error } = await supabase.from("habits").select("id").eq("user_id", user.id).eq("name", habit.name).limit(1);
+      if (error) return failure;
+      if (existing.length === 0) {
+        const result = await createHabit(
           {
             name: habit.name,
             schedule:
@@ -176,43 +176,43 @@ export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<
                   : { type: "times_per_week", weekdays: [], timesPerWeek: 3 },
             remindAt: hhmm(habit.time),
             showOnToday: true,
-            icon: Object.entries(IKONY).find(([p]) => habit.name.startsWith(p))?.[1],
+            icon: Object.entries(ICONS).find(([p]) => habit.name.startsWith(p))?.[1],
           },
           { fitToday: true },
         );
-        if (!wynik.ok) return { ok: false, message: wynik.message };
+        if (!result.ok) return { ok: false, message: result.message };
       }
-      // Nawyk ma porę, więc jego przypomnienia są włączone (pod dzwonkiem; push dopiero po zgodzie przeglądarki)
-      const { error: bladPrzypomnien } = await supabase
+      // The habit has a time, so its reminders are on (under the bell; push only after the browser's consent)
+      const { error: remindersError } = await supabase
         .from("notification_settings")
         .upsert({ user_id: user.id, habits_enabled: true }, { onConflict: "user_id" });
-      if (bladPrzypomnien) return blad;
+      if (remindersError) return failure;
     }
     const { count, error } = await supabase.from("blocks").select("id", { count: "exact", head: true }).eq("user_id", user.id);
-    if (error) return blad;
-    if (!(await zalozKategorie(supabase, user.id, cele))) return blad;
-    // „Pierwsze kroki” na Dziś pomijają to, co już jest, i trening, gdy nikt go nie wybrał
-    const pomin = [...((count ?? 0) > 0 ? ["blok"] : []), ...(habit ? ["nawyk"] : []), ...(cele.includes("train") ? [] : ["trening"])];
-    // Subskrypcje są zawsze (dane modułu Pieniądze); widać je dopiero z modułem na koncie
-    const strony = profil.pending_pages ?? [];
-    const { error: bladZapisu } = await supabase
+    if (error) return failure;
+    if (!(await ensureCategories(supabase, user.id, goals))) return failure;
+    // "Pierwsze kroki" on /dzis leave out what is already there, and the workout when nobody chose training
+    const skip = [...((count ?? 0) > 0 ? ["blok"] : []), ...(habit ? ["nawyk"] : []), ...(goals.includes("train") ? [] : ["trening"])];
+    // Subscriptions are always there (data of the money module); they show only once the account has the module
+    const pages = profile.pending_pages ?? [];
+    const { error: profileSaveError } = await supabase
       .from("profiles")
       .update({
-        first_steps: { ...(profil.first_steps as Record<string, Json>), pomin },
-        pending_pages: strony.includes("Subscriptions") ? strony : [...strony, "Subscriptions"],
+        first_steps: { ...(profile.first_steps as Record<string, Json>), pomin: skip },
+        pending_pages: pages.includes("Subscriptions") ? pages : [...pages, "Subscriptions"],
       })
       .eq("user_id", user.id);
-    if (bladZapisu) return blad;
-    const { error: bladKonca } = await supabase.rpc("complete_onboarding", { p_categories: [] });
-    if (bladKonca) return blad;
+    if (profileSaveError) return failure;
+    const { error: finishError } = await supabase.rpc("complete_onboarding", { p_categories: [] });
+    if (finishError) return failure;
     redirect("/dzis");
   }
 
-  // Postęp: onboarding_step = step + 1, tylko gdy obecny jest mniejszy (bez cofania)
-  const { error: bladPostepu } = await supabase
+  // Progress: onboarding_step = step + 1, only when the current one is lower (never back)
+  const { error: progressError } = await supabase
     .from("profiles")
     .update({ onboarding_step: step + 1 })
     .eq("user_id", user.id)
     .lt("onboarding_step", step + 1);
-  return bladPostepu ? blad : { ok: true };
+  return progressError ? failure : { ok: true };
 }

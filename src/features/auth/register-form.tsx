@@ -15,22 +15,21 @@ import { checkPasswordRules, withoutEmailName } from "@/lib/auth/password-rules"
 import { signUp, type AuthFormState } from "./actions";
 import { CodeStep } from "./code-step";
 
-const POCZATKOWY: AuthFormState = { status: "idle" };
+const INITIAL: AuthFormState = { status: "idle" };
 
-// Rejestracja w dwóch krokach: dane konta, potem kod z e-maila (CMRegisterBoard, CMRegisterCodeBoard)
 export function RegisterForm() {
-  const [wizyta, setWizyta] = useState(0);
-  return <Formularz key={wizyta} onLeaveCode={() => setWizyta((n) => n + 1)} />;
+  const [visit, setVisit] = useState(0);
+  return <AccountFields key={visit} onLeaveCode={() => setVisit((n) => n + 1)} />;
 }
 
-// Wyjście z ekranu z kodem czyści rejestrację (Next trzyma ukrytą trasę ze stanem). Sam formularz zostaje wypełniony,
-// żeby przeczytanie regulaminu niczego nie kasowało.
-function Kod({ email, onBack, onLeave }: { email: string; onBack: () => void; onLeave: () => void }) {
-  const wraca = useRef(false);
-  const wyjdz = useRef(onLeave);
+// Leaving the code screen clears the registration (Next keeps the hidden route with its state). The form itself stays
+// filled in, so that reading the terms does not erase anything.
+function CodeScreen({ email, onBack, onLeave }: { email: string; onBack: () => void; onLeave: () => void }) {
+  const goingBack = useRef(false);
+  const leave = useRef(onLeave);
   useLayoutEffect(
     () => () => {
-      if (!wraca.current) wyjdz.current();
+      if (!goingBack.current) leave.current();
     },
     [],
   );
@@ -38,60 +37,60 @@ function Kod({ email, onBack, onLeave }: { email: string; onBack: () => void; on
     <CodeStep
       email={email}
       onBack={() => {
-        wraca.current = true;
+        goingBack.current = true;
         onBack();
       }}
     />
   );
 }
 
-function Formularz({ onLeaveCode }: { onLeaveCode: () => void }) {
-  const regulaminId = useId();
-  const [state, formAction, pending] = useActionState(signUp, POCZATKOWY);
+function AccountFields({ onLeaveCode }: { onLeaveCode: () => void }) {
+  const termsId = useId();
+  const [state, formAction, pending] = useActionState(signUp, INITIAL);
   const [email, setEmail] = useState("");
-  const [haslo, setHaslo] = useState("");
-  const [regulamin, setRegulamin] = useState(false);
-  // Po pierwszej próbie wysłania błędy widać na bieżąco
-  const [proba, setProba] = useState(false);
-  // „Zmień adres e-mail” wraca do formularza z tego samego wyniku
-  const [powrot, setPowrot] = useState<AuthFormState | null>(null);
+  const [password, setPassword] = useState("");
+  const [terms, setTerms] = useState(false);
+  // After the first attempt to send, errors show live
+  const [tried, setTried] = useState(false);
+  // "Zmień adres e-mail" returns to the form from the same result
+  const [returnedFrom, setReturnedFrom] = useState<AuthFormState | null>(null);
 
-  const adres = email.trim();
-  const adresOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adres);
-  const reguly = checkPasswordRules(haslo);
-  const bezNazwy = withoutEmailName(haslo, adres);
-  const hasloOk = reguly.minLength && reguly.lettersAndDigits && bezNazwy;
+  const address = email.trim();
+  const addressOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address);
+  const rules = checkPasswordRules(password);
+  const withoutName = withoutEmailName(password, address);
+  const passwordOk = rules.minLength && rules.lettersAndDigits && withoutName;
 
-  if (state.status === "success" && powrot !== state) {
-    return <Kod email={state.email ?? adres} onBack={() => setPowrot(state)} onLeave={onLeaveCode} />;
+  if (state.status === "success" && returnedFrom !== state) {
+    return <CodeScreen email={state.email ?? address} onBack={() => setReturnedFrom(state)} onLeave={onLeaveCode} />;
   }
 
-  function sprawdz(e: FormEvent<HTMLFormElement>) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setProba(true);
-    if (adresOk && hasloOk && regulamin) {
+    setTried(true);
+    if (addressOk && passwordOk && terms) {
       if (pending) return;
-      // Bez `action` na formularzu: po niej React resetuje pola, a Radix odznacza wtedy checkboxy.
-    // method="post": klik przed hydratacją nie wstawi hasła do adresu
-      const dane = new FormData(e.currentTarget);
-      startTransition(() => formAction(dane));
+      // No `action` on the form: React resets the fields after it, and Radix then unchecks the checkboxes.
+      // method="post": a click before hydration does not put the password in the address
+      const formData = new FormData(e.currentTarget);
+      startTransition(() => formAction(formData));
       return;
     }
-    const pole = !adresOk ? "email" : !hasloOk ? "password" : null;
-    if (pole) e.currentTarget.querySelector<HTMLInputElement>(`input[name="${pole}"]`)?.focus();
-    else document.getElementById(regulaminId)?.focus();
+    const field = !addressOk ? "email" : !passwordOk ? "password" : null;
+    if (field) e.currentTarget.querySelector<HTMLInputElement>(`input[name="${field}"]`)?.focus();
+    else document.getElementById(termsId)?.focus();
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <Scena rows={[adresOk, reguly.minLength, reguly.lettersAndDigits, regulamin]} />
+      <Scene rows={[addressOk, rules.minLength, rules.lettersAndDigits, terms]} />
       <Head name="nowe konto" meta="plan free · bez karty" title="Załóż konto">
         Konfiguracja zajmie około 2 minut.
       </Head>
       <GoogleButton />
       <Separator>albo e-mailem</Separator>
 
-      <form method="post" noValidate onSubmit={sprawdz} className="flex flex-col gap-4">
+      <form method="post" noValidate onSubmit={submit} className="flex flex-col gap-4">
         <Field
           label="E-mail"
           name="email"
@@ -100,35 +99,35 @@ function Formularz({ onLeaveCode }: { onLeaveCode: () => void }) {
           placeholder="ty@przyklad.pl"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          error={proba && !adresOk ? (adres ? "To nie wygląda na adres e-mail." : "Wpisz adres e-mail.") : state.fieldErrors?.email}
+          error={tried && !addressOk ? (address ? "To nie wygląda na adres e-mail." : "Wpisz adres e-mail.") : state.fieldErrors?.email}
         />
         <PasswordInput
           name="password"
           label="Hasło"
           autoComplete="new-password"
           placeholder="min. 10 znaków"
-          value={haslo}
-          onChange={setHaslo}
-          error={proba && !hasloOk ? "Hasło nie spełnia wymagań poniżej." : state.fieldErrors?.password}
+          value={password}
+          onChange={setPassword}
+          error={tried && !passwordOk ? "Hasło nie spełnia wymagań poniżej." : state.fieldErrors?.password}
         />
-        <StrengthBar password={haslo} email={adres} />
+        <StrengthBar password={password} email={address} />
         <Requirements
           items={[
-            ["Co najmniej 10 znaków", reguly.minLength],
-            ["Litera i cyfra", reguly.lettersAndDigits],
-            ["Nie zawiera nazwy z e-maila", bezNazwy],
+            ["Co najmniej 10 znaków", rules.minLength],
+            ["Litera i cyfra", rules.lettersAndDigits],
+            ["Nie zawiera nazwy z e-maila", withoutName],
           ]}
         />
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2.5">
             <Checkbox
-              id={regulaminId}
-              checked={regulamin}
-              aria-invalid={proba && !regulamin ? true : undefined}
-              aria-describedby={proba && !regulamin ? `${regulaminId}-blad` : undefined}
-              onCheckedChange={(v) => setRegulamin(v === true)}
+              id={termsId}
+              checked={terms}
+              aria-invalid={tried && !terms ? true : undefined}
+              aria-describedby={tried && !terms ? `${termsId}-error` : undefined}
+              onCheckedChange={(v) => setTerms(v === true)}
             />
-            <label htmlFor={regulaminId} className="text-[13px] leading-[18px]">
+            <label htmlFor={termsId} className="text-[13px] leading-[18px]">
               Akceptuję{" "}
               <Link href="/regulamin" className="text-[#2f5239] underline">
                 regulamin
@@ -138,9 +137,9 @@ function Formularz({ onLeaveCode }: { onLeaveCode: () => void }) {
                 politykę prywatności
               </Link>
             </label>
-            {regulamin && <input type="hidden" name="tos" value="on" />}
+            {terms && <input type="hidden" name="tos" value="on" />}
           </div>
-          {proba && !regulamin && <FieldError id={`${regulaminId}-blad`}>Zaakceptuj regulamin, żeby założyć konto.</FieldError>}
+          {tried && !terms && <FieldError id={`${termsId}-error`}>Zaakceptuj regulamin, żeby założyć konto.</FieldError>}
         </div>
         <TurnstileWidget status resetKey={state} />
         {state.status === "error" && state.message && <Alert tone="bad">{state.message}</Alert>}
@@ -157,8 +156,8 @@ function Formularz({ onLeaveCode }: { onLeaveCode: () => void }) {
   );
 }
 
-// Osobno, żeby w kroku z kodem scenę podawał tylko CodeStep
-function Scena({ rows }: { rows: boolean[] }) {
+// Separate, so that on the code step only CodeStep sets the scene
+function Scene({ rows }: { rows: boolean[] }) {
   useAuthScene(registerScene(rows));
   return null;
 }

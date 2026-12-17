@@ -18,76 +18,76 @@ import { cn } from "@/lib/utils";
 
 import { signIn, type AuthFormState } from "./actions";
 
-const POCZATKOWY: AuthFormState = { status: "idle" };
-// Blokada trwa tyle sekund (LOCK_S w lib/auth/login-attempts.ts, moduł tylko serwerowy)
-const BLOKADA_S = 300;
-// Tyle trwa skok ludzika przed przejściem do aplikacji
-const SKOK_MS = 600;
+const INITIAL: AuthFormState = { status: "idle" };
+// The lock takes this many seconds (LOCK_S in lib/auth/login-attempts.ts, a server-only module)
+const LOCK_S = 300;
+// How long the mascot jumps before moving on to the app
+const JUMP_MS = 600;
 
-// `lockedFor`: ile sekund zostało z blokady ustawionej przed wejściem na stronę (przy powrocie ta liczba jest już stara;
-// trwającą blokadę i tak odda serwer przy następnej próbie)
+// `lockedFor`: seconds left of a lock set before entering the page (after coming back the number is out of date; the
+// server reports a lock that still holds on the next attempt)
 export function LoginForm({ oauthError = false, lockedFor = 0 }: { oauthError?: boolean; lockedFor?: number }) {
-  return <FreshOnReturn>{(wizyta) => <Formularz oauthError={oauthError && wizyta === 0} lockedFor={wizyta === 0 ? lockedFor : 0} />}</FreshOnReturn>;
+  return <FreshOnReturn>{(visit) => <SignInFields oauthError={oauthError && visit === 0} lockedFor={visit === 0 ? lockedFor : 0} />}</FreshOnReturn>;
 }
 
-function Formularz({ oauthError, lockedFor }: { oauthError: boolean; lockedFor: number }) {
+function SignInFields({ oauthError, lockedFor }: { oauthError: boolean; lockedFor: number }) {
   const router = useRouter();
-  const zapamietajId = useId();
-  const [blokada, zablokuj] = useCountdown(lockedFor);
-  const [state, formAction, pending] = useActionState(async (prev: AuthFormState, dane: FormData) => {
-    const wynik = await signIn(prev, dane);
-    if (wynik.lockedFor) zablokuj(wynik.lockedFor);
-    return wynik;
-  }, POCZATKOWY);
+  const rememberId = useId();
+  const [lockLeft, lock] = useCountdown(lockedFor);
+  const [state, formAction, pending] = useActionState(async (prev: AuthFormState, formData: FormData) => {
+    const result = await signIn(prev, formData);
+    if (result.lockedFor) lock(result.lockedFor);
+    return result;
+  }, INITIAL);
   const [email, setEmail] = useState("");
-  const [haslo, setHaslo] = useState("");
-  const [zapamietaj, setZapamietaj] = useState(true);
-  // Błąd sprawdzany przed wysłaniem (nie zużywa tokenu Turnstile); serwer dalej waliduje po swojemu
-  const [bledy, setBledy] = useState<{ email?: string; haslo?: string }>({});
-  // Pisanie w polu chowa wynik ostatniej próby
-  const [schowany, setSchowany] = useState<AuthFormState | null>(null);
+  const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
+  // Errors found before sending (they do not use up the Turnstile token); the server still validates on its own
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  // Typing in a field hides the result of the last attempt
+  const [dismissed, setDismissed] = useState<AuthFormState | null>(null);
 
-  const zablokowane = blokada > 0;
-  const sukces = state.status === "success";
-  const wynik = state.status === "error" && schowany !== state && !zablokowane ? state : null;
-  const zleDane = wynik?.fieldErrors?.haslo !== undefined;
-  useAuthScene(loginScene({ error: zleDane, left: blokada, total: BLOKADA_S, jump: sukces }));
+  const locked = lockLeft > 0;
+  const succeeded = state.status === "success";
+  const result = state.status === "error" && dismissed !== state && !locked ? state : null;
+  const wrongCredentials = result?.fieldErrors?.password !== undefined;
+  useAuthScene(loginScene({ error: wrongCredentials, left: lockLeft, total: LOCK_S, jump: succeeded }));
 
   useEffect(() => {
-    if (!sukces || !state.next) return;
-    const cel = state.next;
-    const t = setTimeout(() => router.replace(cel), SKOK_MS);
+    if (!succeeded || !state.next) return;
+    const destination = state.next;
+    const t = setTimeout(() => router.replace(destination), JUMP_MS);
     return () => clearTimeout(t);
-  }, [sukces, state, router]);
+  }, [succeeded, state, router]);
 
-  function sprawdz(e: FormEvent<HTMLFormElement>) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const adres = email.trim();
-    const nowe = {
-      email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adres) ? undefined : adres ? "To nie wygląda na adres e-mail." : "Wpisz adres e-mail.",
-      haslo: haslo ? undefined : "Wpisz hasło.",
+    const address = email.trim();
+    const found = {
+      email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address) ? undefined : address ? "To nie wygląda na adres e-mail." : "Wpisz adres e-mail.",
+      password: password ? undefined : "Wpisz hasło.",
     };
-    setBledy(nowe);
-    const pole = nowe.email ? "email" : nowe.haslo ? "password" : null;
-    if (pole) {
-      e.currentTarget.querySelector<HTMLInputElement>(`input[name="${pole}"]`)?.focus();
+    setErrors(found);
+    const field = found.email ? "email" : found.password ? "password" : null;
+    if (field) {
+      e.currentTarget.querySelector<HTMLInputElement>(`input[name="${field}"]`)?.focus();
       return;
     }
-    if (pending || zablokowane || sukces) return;
-    // Bez `action` na formularzu: po niej React resetuje pola, a Radix odznacza wtedy checkboxy.
-    // method="post": klik przed hydratacją nie wstawi hasła do adresu
-    const dane = new FormData(e.currentTarget);
-    startTransition(() => formAction(dane));
+    if (pending || locked || succeeded) return;
+    // No `action` on the form: React resets the fields after it, and Radix then unchecks the checkboxes. method="post":
+    // a click before hydration does not put the password in the address
+    const formData = new FormData(e.currentTarget);
+    startTransition(() => formAction(formData));
   }
 
-  const zostalo = wynik?.left;
+  const attemptsLeft = result?.left;
   return (
     <div className="flex flex-col gap-4">
       <Head name="logowanie" title="Zaloguj się do rhytm">
         Wróć do swojego planu tygodnia.
       </Head>
 
-      {zablokowane && (
+      {locked && (
         <div role="alert" className="flex flex-col gap-3 rounded-lg border border-[#fecdca] p-4">
           <div className="flex items-center gap-3">
             <span className="grid size-9 flex-none place-items-center rounded-md bg-[#7a271a] text-[#fde68a]">
@@ -99,34 +99,34 @@ function Formularz({ oauthError, lockedFor }: { oauthError: boolean; lockedFor: 
             </div>
           </div>
           <span className="text-[13px] leading-[18px] text-[#52525b]">Było 5 nieudanych prób w tej przeglądarce. Odczekaj albo ustaw nowe hasło.</span>
-          {/* Bez ogłaszania każdej sekundy czytnikom ekranu */}
+          {/* Screen readers do not announce every second */}
           <div role="timer" aria-live="off" className="flex items-baseline justify-between gap-3 rounded-md border border-black/[.07] bg-[#fafaf9] px-3 py-2.5">
             <span className="kk">Do odblokowania</span>
-            <span className="font-mono text-[28px] leading-8 font-medium tracking-[-.02em] tabular-nums">{clock(blokada)}</span>
+            <span className="font-mono text-[28px] leading-8 font-medium tracking-[-.02em] tabular-nums">{clock(lockLeft)}</span>
           </div>
           <span aria-hidden="true" className="block h-1 overflow-hidden rounded-[1px] bg-[rgba(180,35,24,.15)]">
-            <span className="block h-full bg-[#b42318]" style={{ width: `${Math.min(100, (blokada / BLOKADA_S) * 100)}%` }} />
+            <span className="block h-full bg-[#b42318]" style={{ width: `${Math.min(100, (lockLeft / LOCK_S) * 100)}%` }} />
           </span>
           <Button asChild variant="outline" className={cn(BTN_WHITE, "h-8 text-[13.5px]")}>
             <Link href="/reset-hasla">Zresetuj hasło</Link>
           </Button>
         </div>
       )}
-      {wynik?.message && (
-        <Alert tone="bad" title={wynik.message}>
-          {zostalo !== undefined && `Po 5 nieudanych próbach zablokujemy logowanie na 5 minut. ${zostalo === 1 ? "Została 1 próba." : `Zostały ${zostalo} próby.`}`}
+      {result?.message && (
+        <Alert tone="bad" title={result.message}>
+          {attemptsLeft !== undefined && `Po 5 nieudanych próbach zablokujemy logowanie na 5 minut. ${attemptsLeft === 1 ? "Została 1 próba." : `Zostały ${attemptsLeft} próby.`}`}
         </Alert>
       )}
-      {oauthError && state.status === "idle" && !zablokowane && <Alert tone="bad" title="Nie udało się zalogować przez Google" />}
+      {oauthError && state.status === "idle" && !locked && <Alert tone="bad" title="Nie udało się zalogować przez Google" />}
 
-      {!zablokowane && (
+      {!locked && (
         <>
-          <GoogleButton remember={zapamietaj} />
+          <GoogleButton remember={remember} />
           <Separator>albo e-mailem</Separator>
         </>
       )}
 
-      <form method="post" noValidate onSubmit={sprawdz} className="flex flex-col gap-4">
+      <form method="post" noValidate onSubmit={submit} className="flex flex-col gap-4">
         <Field
           label="E-mail"
           name="email"
@@ -136,23 +136,23 @@ function Formularz({ oauthError, lockedFor }: { oauthError: boolean; lockedFor: 
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
-            setBledy((b) => ({ ...b, email: undefined }));
-            setSchowany(state);
+            setErrors((prev) => ({ ...prev, email: undefined }));
+            setDismissed(state);
           }}
-          error={bledy.email}
+          error={errors.email}
         />
         <PasswordInput
           name="password"
           label="Hasło"
           autoComplete="current-password"
           placeholder="••••••••"
-          value={haslo}
+          value={password}
           onChange={(v) => {
-            setHaslo(v);
-            setBledy((b) => ({ ...b, haslo: undefined }));
-            setSchowany(state);
+            setPassword(v);
+            setErrors((prev) => ({ ...prev, password: undefined }));
+            setDismissed(state);
           }}
-          error={bledy.haslo ?? (zleDane ? "Sprawdź hasło i adres e-mail." : undefined)}
+          error={errors.password ?? (wrongCredentials ? "Sprawdź hasło i adres e-mail." : undefined)}
           rightLink={
             <Link href="/reset-hasla" className={LINK}>
               Nie pamiętasz hasła?
@@ -160,14 +160,14 @@ function Formularz({ oauthError, lockedFor }: { oauthError: boolean; lockedFor: 
           }
         />
         <div className="flex items-center gap-2.5">
-          <Checkbox id={zapamietajId} checked={zapamietaj} onCheckedChange={(v) => setZapamietaj(v === true)} />
-          <label htmlFor={zapamietajId} className="cursor-pointer text-[13px] leading-[18px]">
+          <Checkbox id={rememberId} checked={remember} onCheckedChange={(v) => setRemember(v === true)} />
+          <label htmlFor={rememberId} className="cursor-pointer text-[13px] leading-[18px]">
             Nie wylogowuj mnie na tym urządzeniu
           </label>
-          {zapamietaj && <input type="hidden" name="remember" value="on" />}
+          {remember && <input type="hidden" name="remember" value="on" />}
         </div>
         <TurnstileWidget status resetKey={state} />
-        <Submit disabled={pending || zablokowane || sukces}>Zaloguj się</Submit>
+        <Submit disabled={pending || locked || succeeded}>Zaloguj się</Submit>
       </form>
 
       <p className="m-0 text-[13px] text-[#52525b]">

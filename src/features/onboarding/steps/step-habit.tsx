@@ -1,33 +1,33 @@
 "use client";
 
-// Krok 3 (CMOnboardingHabit): jeden nawyk. Co, kiedy i jak często składa się w jedno zdanie.
+// Step 3: one habit. What, when and how often make one sentence.
 import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 import { FREQUENCIES, habitIdeas, hhmm, whenOptions, type OnboardingDraft } from "../model";
 import { CHIP, INPUT, StepHeading } from "./parts";
 
-// Strzałki w grupie wyboru: przenoszą fokus i wybór jak w natywnych polach radio
-function strzalki(e: React.KeyboardEvent<HTMLElement>) {
-  const o = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-  if (o === 0) return;
+// Arrow keys in a radio group move the focus and the choice, as in native radio fields
+function onArrowKeys(e: React.KeyboardEvent<HTMLElement>) {
+  const offset = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+  if (offset === 0) return;
   e.preventDefault();
-  const pola = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=radio]")];
-  const i = pola.indexOf(document.activeElement as HTMLElement);
-  const cel = pola[(i + o + pola.length) % pola.length];
-  cel?.focus();
-  cel?.click();
+  const radios = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=radio]")];
+  const i = radios.indexOf(document.activeElement as HTMLElement);
+  const target = radios[(i + offset + radios.length) % radios.length];
+  target?.focus();
+  target?.click();
 }
 
 export function StepHabit({ draft, onChange }: { draft: OnboardingDraft; onChange: (next: OnboardingDraft) => void }) {
-  const gotowe = habitIdeas(draft.goals);
-  // Własny tekst to nawyk spoza listy; po wyborze z listy pole jest puste
-  const [wlasny, setWlasny] = useState(gotowe.includes(draft.habit) ? "" : draft.habit);
-  const pory = whenOptions(draft.blocks);
-  const pora = pory.find((p) => p.key === draft.when);
-  const czesto = FREQUENCIES.find((f) => f.key === draft.frequency)!;
-  const nawyk = draft.habit.trim();
-  const wybrany = wlasny.trim() === "" ? nawyk : null;
+  const ideas = habitIdeas(draft.goals);
+  // Own text is a habit from outside the list; after a choice from the list the field is empty
+  const [custom, setCustom] = useState(ideas.includes(draft.habit) ? "" : draft.habit);
+  const times = whenOptions(draft.blocks);
+  const when = times.find((w) => w.key === draft.when);
+  const frequency = FREQUENCIES.find((f) => f.key === draft.frequency)!;
+  const habit = draft.habit.trim();
+  const selected = custom.trim() === "" ? habit : null;
 
   return (
     <div className="flex flex-col gap-[18px]">
@@ -35,18 +35,18 @@ export function StepHabit({ draft, onChange }: { draft: OnboardingDraft; onChang
         Jedna mała rzecz, do której wrócisz jutro. Najłatwiej pamiętać o niej zaraz po czymś, co już robisz.
       </StepHeading>
 
-      <div role="radiogroup" aria-label="Nawyk" onKeyDown={strzalki} className="grid grid-cols-2 gap-2.5">
-        {gotowe.map((h, i) => {
-          const on = wybrany === h;
+      <div role="radiogroup" aria-label="Nawyk" onKeyDown={onArrowKeys} className="grid grid-cols-2 gap-2.5">
+        {ideas.map((h, i) => {
+          const on = selected === h;
           return (
             <button
               key={h}
               type="button"
               role="radio"
               aria-checked={on}
-              tabIndex={on || (i === 0 && !gotowe.includes(wybrany ?? "")) ? 0 : -1}
+              tabIndex={on || (i === 0 && !ideas.includes(selected ?? "")) ? 0 : -1}
               onClick={() => {
-                setWlasny("");
+                setCustom("");
                 onChange({ ...draft, habit: h });
               }}
               className={cn(
@@ -66,28 +66,28 @@ export function StepHabit({ draft, onChange }: { draft: OnboardingDraft; onChang
         aria-label="Własny nawyk"
         placeholder="Albo wpisz własny, np. Gitara 15 min"
         maxLength={80}
-        value={wlasny}
+        value={custom}
         onChange={(e) => {
-          setWlasny(e.target.value);
+          setCustom(e.target.value);
           onChange({ ...draft, habit: e.target.value });
         }}
       />
 
       <div className="flex flex-col gap-2">
         <span className="kk">Kiedy</span>
-        <div role="radiogroup" aria-label="Kiedy" onKeyDown={strzalki} className="flex flex-wrap gap-1.5">
-          {pory.map((p, i) => (
+        <div role="radiogroup" aria-label="Kiedy" onKeyDown={onArrowKeys} className="flex flex-wrap gap-1.5">
+          {times.map((w, i) => (
             <button
-              key={p.key}
+              key={w.key}
               type="button"
               role="radio"
-              aria-checked={pora === p}
-              tabIndex={pora === p || (!pora && i === 0) ? 0 : -1}
-              title={`Przypomnienie o ${hhmm(p.time)}`}
+              aria-checked={when === w}
+              tabIndex={when === w || (!when && i === 0) ? 0 : -1}
+              title={`Przypomnienie o ${hhmm(w.time)}`}
               className={cn(CHIP, "max-w-full overflow-hidden")}
-              onClick={() => onChange({ ...draft, when: p.key })}
+              onClick={() => onChange({ ...draft, when: w.key })}
             >
-              <span className="truncate">{p.chip}</span>
+              <span className="truncate">{w.chip}</span>
             </button>
           ))}
         </div>
@@ -95,7 +95,7 @@ export function StepHabit({ draft, onChange }: { draft: OnboardingDraft; onChang
 
       <div className="flex flex-col gap-2">
         <span className="kk">Jak często</span>
-        <div role="radiogroup" aria-label="Jak często" onKeyDown={strzalki} className="flex flex-wrap gap-1.5">
+        <div role="radiogroup" aria-label="Jak często" onKeyDown={onArrowKeys} className="flex flex-wrap gap-1.5">
           {FREQUENCIES.map((f) => (
             <button
               key={f.key}
@@ -116,10 +116,10 @@ export function StepHabit({ draft, onChange }: { draft: OnboardingDraft; onChang
         aria-live="polite"
         className={cn(
           "m-0 rounded-[10px] px-5 py-[18px] font-[family-name:var(--font-dm-sans)] text-[21px] leading-[30px] font-medium tracking-[-.015em] break-words",
-          nawyk && pora ? "bg-[#eef4ef] text-[#1d3527]" : "bg-[#f6f6f4] text-[#52525b]",
+          habit && when ? "bg-[#eef4ef] text-[#1d3527]" : "bg-[#f6f6f4] text-[#52525b]",
         )}
       >
-        {nawyk && pora ? `${czesto.start} ${pora.phrase}: ${nawyk}.` : nawyk ? `Kiedy zrobisz „${nawyk}”?` : "Tu powstanie Twoje postanowienie."}
+        {habit && when ? `${frequency.start} ${when.phrase}: ${habit}.` : habit ? `Kiedy zrobisz „${habit}”?` : "Tu powstanie Twoje postanowienie."}
       </p>
     </div>
   );

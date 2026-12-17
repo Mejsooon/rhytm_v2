@@ -8,18 +8,18 @@ import { SignOutForm } from "./sign-out-form";
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc";
 
-function ustawServiceWorker(subskrypcja: unknown) {
+function setServiceWorker(subscription: unknown) {
   Object.defineProperty(navigator, "serviceWorker", {
     configurable: true,
     value: {
       getRegistration: vi.fn(async () => ({
-        pushManager: { getSubscription: vi.fn(async () => subskrypcja) },
+        pushManager: { getSubscription: vi.fn(async () => subscription) },
       })),
     },
   });
 }
 
-function wyslij() {
+function submit() {
   render(
     <SignOutForm>
       <button type="submit">Wyloguj</button>
@@ -34,43 +34,43 @@ describe("SignOutForm", () => {
     signOut.mockResolvedValue(undefined);
   });
   afterEach(() => {
-    // jsdom nie ma service workera — przywracamy brak
+    // jsdom has no service worker, so it is removed again
     delete (navigator as unknown as Record<string, unknown>).serviceWorker;
   });
 
-  it("subskrypcja push → unsubscribe i endpoint w danych akcji", async () => {
+  it("with a push subscription calls unsubscribe and adds the endpoint to the action data", async () => {
     const unsubscribe = vi.fn(async () => true);
-    ustawServiceWorker({ endpoint: ENDPOINT, unsubscribe });
-    wyslij();
+    setServiceWorker({ endpoint: ENDPOINT, unsubscribe });
+    submit();
     await waitFor(() => expect(signOut).toHaveBeenCalled());
     expect(unsubscribe).toHaveBeenCalled();
     const fd = signOut.mock.calls[0][0] as FormData;
     expect(fd.get("push_endpoint")).toBe(ENDPOINT);
   });
 
-  it("nieudane unsubscribe nie blokuje wylogowania", async () => {
-    ustawServiceWorker({
+  it("a failed unsubscribe does not block signing out", async () => {
+    setServiceWorker({
       endpoint: ENDPOINT,
       unsubscribe: vi.fn(async () => {
         throw new Error("x");
       }),
     });
-    wyslij();
+    submit();
     await waitFor(() => expect(signOut).toHaveBeenCalled());
     expect((signOut.mock.calls[0][0] as FormData).get("push_endpoint")).toBe(
       ENDPOINT,
     );
   });
 
-  it("bez service workera → wylogowanie bez endpointu", async () => {
-    wyslij();
+  it("without a service worker signs out without an endpoint", async () => {
+    submit();
     await waitFor(() => expect(signOut).toHaveBeenCalled());
     expect((signOut.mock.calls[0][0] as FormData).get("push_endpoint")).toBeNull();
   });
 
-  it("brak subskrypcji → wylogowanie bez endpointu", async () => {
-    ustawServiceWorker(null);
-    wyslij();
+  it("without a subscription signs out without an endpoint", async () => {
+    setServiceWorker(null);
+    submit();
     await waitFor(() => expect(signOut).toHaveBeenCalled());
     expect((signOut.mock.calls[0][0] as FormData).get("push_endpoint")).toBeNull();
   });
