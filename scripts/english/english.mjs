@@ -182,9 +182,17 @@ const isPropertyName = (id) => {
   );
 };
 
-// Address parameters of a page: `searchParams: Promise<{ dzien?: string }>`
-const isUrlParameter = (node) => {
-  for (let n = node.parent; n; n = n.parent) if (ts.isPropertySignature(n) && n.name !== node && ["params", "searchParams"].includes(n.name.getText())) return true;
+// Address parameters of a page: `searchParams: Promise<{ dzien?: string }>`, also through a type of the same file
+export const isUrlParameter = (node) => {
+  for (let n = node.parent; n; n = n.parent) {
+    if (ts.isPropertySignature(n) && n.name !== node && ["params", "searchParams"].includes(n.name.getText())) return true;
+    if (!ts.isTypeAliasDeclaration(n) && !ts.isInterfaceDeclaration(n)) continue;
+    let used = false;
+    walk(n.getSourceFile(), (id) => {
+      if (id !== n.name && ts.isIdentifier(id) && id.text === n.name.text && ts.isTypeReferenceNode(id.parent)) used ||= isUrlParameter(id);
+    });
+    return used;
+  }
   return false;
 };
 

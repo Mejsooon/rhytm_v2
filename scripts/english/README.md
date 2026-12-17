@@ -30,7 +30,7 @@ The rules are in `CLAUDE.md` ("Kod"). This folder holds the tool, the shared glo
 
 Interface texts, page addresses, database names, `localStorage` keys, the export format, values sent to or read from the database, and old migrations. The list cannot tell those apart from plain code:
 
-- **Names:** glossary names change on their own, also when they are object keys. Put keys that must stay in `keep` in `glossary.json`, for example `"src/app/(app)/podroze": ["dzien"]`, for every folder that uses them. Variables with that name are still renamed. The tool itself refuses only address parameters (`params`, `searchParams`).
+- **Names:** glossary names change on their own, also when they are object keys. Put keys that must stay in `keep` in `glossary.json`, for example `"src/app/(app)/podroze": ["dzien"]`, for every folder that uses them. Variables with that name are still renamed. The tool itself refuses only address parameters: the type of `params` or `searchParams`, inline or declared in the same file.
 - **Strings:** check where a value goes before adding it to the plan.
 
 ## Order

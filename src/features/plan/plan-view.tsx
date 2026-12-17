@@ -17,7 +17,7 @@ const PERIODS = [
   { value: "month", label: "Miesięcznie" },
   { value: "year", label: "Rocznie −17%" },
 ] as const;
-const price = (o: Period) => `${PRICE[o]} / ${o === "month" ? "mies." : "rok"}`;
+const price = (p: Period) => `${PRICE[p]} / ${p === "month" ? "mies." : "rok"}`;
 
 // Not available yet, so they are not promised as part of Pro
 const COMING_SOON = [

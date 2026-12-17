@@ -62,7 +62,6 @@ function formNumber(
   });
 }
 
-
 const weeklyWorkouts = formNumber(1, 14, "Podaj liczbę 1–14.", false).refine(
   (n) => Number.isInteger(n),
   "Podaj liczbę 1–14.",
