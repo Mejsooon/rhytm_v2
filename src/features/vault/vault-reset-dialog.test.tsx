@@ -10,7 +10,7 @@ vi.mock("./actions", () => ({ countSecrets: m.countSecrets }));
 import { logAccess, readAccessLog } from "@/features/passwords/access-log";
 import { VaultResetDialog } from "./vault-reset-dialog";
 
-const zamknij = vi.fn();
+const close = vi.fn();
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
@@ -19,63 +19,63 @@ beforeEach(() => {
   m.countSecrets.mockResolvedValue({ ok: true, passwords: 22, notes: 1 });
   m.reset.mockResolvedValue({ ok: true, cleared: 23 });
 });
-async function pokaz() {
-  render(<VaultResetDialog open onOpenChange={zamknij} />);
+async function show() {
+  render(<VaultResetDialog open onOpenChange={close} />);
   await act(async () => {});
 }
-const wpisz = (value: string) => fireEvent.change(screen.getByLabelText("Wpisz RESETUJ, żeby potwierdzić"), { target: { value } });
-const przycisk = () => screen.getByRole("button", { name: "Zresetuj sejf" });
+const fill = (value: string) => fireEvent.change(screen.getByLabelText("Wpisz RESETUJ, żeby potwierdzić"), { target: { value } });
+const button = () => screen.getByRole("button", { name: "Zresetuj sejf" });
 
-it("liczy osobno hasła i notatki", async () => {
-  await pokaz();
+it("counts passwords and notes separately", async () => {
+  await show();
   expect(screen.getByText("22 hasła i 1 notatka")).toBeInTheDocument();
 });
 
 it.each([
-  ["odmowa", () => m.countSecrets.mockResolvedValue({ ok: false, message: "x" })],
-  ["błąd sieci", () => m.countSecrets.mockRejectedValue(new Error("siec"))],
-])("%s przy liczeniu: „—”, a reset działa", async (_, ustaw) => {
-  ustaw();
-  await pokaz();
+  ["a refusal", () => m.countSecrets.mockResolvedValue({ ok: false, message: "x" })],
+  ["a network error", () => m.countSecrets.mockRejectedValue(new Error("siec"))],
+])("%s while counting: \"—\", and the reset works", async (_, apply) => {
+  apply();
+  await show();
   expect(screen.getByText("—")).toBeInTheDocument();
-  wpisz("RESETUJ");
-  await act(async () => void fireEvent.click(przycisk()));
+  fill("RESETUJ");
+  await act(async () => void fireEvent.click(button()));
   expect(m.reset).toHaveBeenCalledOnce();
 });
 
-it("bez słowa RESETUJ nic nie robi; podwójny klik resetuje raz", async () => {
-  await pokaz();
-  wpisz("RESET");
-  fireEvent.click(przycisk());
+it("without the word \"RESETUJ\" does nothing; a double click resets once", async () => {
+  await show();
+  fill("RESET");
+  fireEvent.click(button());
   expect(m.reset).not.toHaveBeenCalled();
-  wpisz(" resetuj ");
+  fill(" resetuj ");
   await act(async () => {
-    fireEvent.click(przycisk());
-    fireEvent.click(przycisk());
+    fireEvent.click(button());
+    fireEvent.click(button());
   });
   expect(m.reset).toHaveBeenCalledOnce();
 });
 
-it("po resecie: historia tego konta znika, okno się zamyka, dane się odświeżają", async () => {
-  await pokaz();
-  wpisz("RESETUJ");
-  await act(async () => void fireEvent.click(przycisk()));
+it("after the reset: this account's history is gone, the dialog closes, the data refreshes", async () => {
+  await show();
+  fill("RESETUJ");
+  await act(async () => void fireEvent.click(button()));
   expect(readAccessLog("u1", "gh")).toEqual([]);
   expect(readAccessLog("u2", "gh")).toHaveLength(1);
   expect(m.toast).toHaveBeenCalledExactlyOnceWith("Sejf zresetowany · ustaw nowe hasło główne");
-  expect(zamknij).toHaveBeenCalledExactlyOnceWith(false);
+  expect(close).toHaveBeenCalledExactlyOnceWith(false);
   expect(m.refresh).toHaveBeenCalledOnce();
 });
 
-it("nieudany reset: okno zostaje z błędem, historia też, można ponowić", async () => {
+it("a failed reset: the dialog stays with an error, so does the history, and it can be retried", async () => {
   m.reset.mockResolvedValueOnce({ ok: false, message: "Nie udało się połączyć z sejfem. Spróbuj ponownie." });
-  await pokaz();
-  wpisz("RESETUJ");
-  await act(async () => void fireEvent.click(przycisk()));
+  await show();
+  fill("RESETUJ");
+  await act(async () => void fireEvent.click(button()));
   expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się połączyć z sejfem. Spróbuj ponownie.");
   expect(readAccessLog("u1", "gh")).toHaveLength(1);
-  expect(zamknij).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
   expect(m.refresh).not.toHaveBeenCalled();
-  await act(async () => void fireEvent.click(przycisk()));
-  expect(zamknij).toHaveBeenCalledExactlyOnceWith(false);
+  await act(async () => void fireEvent.click(button()));
+  expect(close).toHaveBeenCalledExactlyOnceWith(false);
 });

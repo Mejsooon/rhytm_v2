@@ -1,4 +1,4 @@
-// Rozmyty szkielet pod kartą sejfu (CMPasswords .lk-bg): same kształty, żadnych danych wpisów
+// A blurred skeleton under the vault card: the same shapes, no entry data
 export function VaultBackdrop() {
   return (
     <div aria-hidden="true" className="pointer-events-none flex flex-col gap-4 opacity-60 blur-[5px] select-none">

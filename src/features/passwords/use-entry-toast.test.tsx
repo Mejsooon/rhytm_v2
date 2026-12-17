@@ -10,75 +10,75 @@ vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => ({ ...vault 
 import { Toaster } from "@/components/ui/sonner";
 import { useEntryToast } from "./use-entry-toast";
 
-// Prawdziwy sonner: sprawdzamy to, co widać w komunikatach
-let pokaz: ReturnType<typeof useEntryToast>;
-function Ekran() {
-  const komunikat = useEntryToast();
-  return <button onClick={() => (pokaz = komunikat)}>weź</button>;
+// The real sonner: the test checks what is visible in the messages
+let show: ReturnType<typeof useEntryToast>;
+function Harness() {
+  const message = useEntryToast();
+  return <button onClick={() => (show = message)}>weź</button>;
 }
-const drzewo = (mode: "visible" | "hidden" = "visible") => (
+const tree = (mode: "visible" | "hidden" = "visible") => (
   <>
     <Toaster />
     <Activity mode={mode}>
-      <Ekran />
+      <Harness />
     </Activity>
   </>
 );
 function start() {
-  const { rerender } = render(drzewo());
+  const { rerender } = render(tree());
   fireEvent.click(screen.getByText("weź"));
   return {
-    zablokuj: () => {
-      vault.status = "zablokowany";
-      rerender(drzewo());
+    lock: () => {
+      vault.status = "locked";
+      rerender(tree());
     },
-    ukryj: () => rerender(drzewo("hidden")),
+    hide: () => rerender(tree("hidden")),
   };
 }
-const usunieto = (cofnij: () => Promise<{ ok: true }>) => act(async () => pokaz("Usunięto „GitHub” z sejfu", "Usunięto wpis z sejfu", cofnij));
+const deleted = (undo: () => Promise<{ ok: true }>) => act(async () => show("Usunięto „GitHub” z sejfu", "Usunięto wpis z sejfu", undo));
 
 beforeEach(async () => {
-  vault.status = "odblokowany";
+  vault.status = "unlocked";
   router.refresh.mockClear();
 });
 
-it.each(["zablokuj", "ukryj"] as const)("%s: nazwa wpisu znika z komunikatu, a „Cofnij” działa", async (co) => {
-  const ekran = start();
-  const cofnij = vi.fn(async () => ({ ok: true as const }));
-  await usunieto(cofnij);
+it.each(["lock", "hide"] as const)("%s: the entry name disappears from the message, and \"Cofnij\" works", async (action) => {
+  const tree = start();
+  const undo = vi.fn(async () => ({ ok: true as const }));
+  await deleted(undo);
   expect(await screen.findByText("Usunięto „GitHub” z sejfu")).toBeInTheDocument();
-  ekran[co]();
+  tree[action]();
   expect(await screen.findByText("Usunięto wpis z sejfu")).toBeInTheDocument();
   expect(document.body.textContent).not.toContain("GitHub");
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Cofnij" })));
-  expect(cofnij).toHaveBeenCalledTimes(1);
+  expect(undo).toHaveBeenCalledTimes(1);
   expect(router.refresh).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(screen.queryByText("Usunięto wpis z sejfu")).not.toBeInTheDocument());
 });
 
-it("komunikat bez „Cofnij” po blokadzie od razu traci nazwę i się zamyka", async () => {
-  const ekran = start();
-  await act(async () => pokaz("Skopiowano hasło do GitHub", "Skopiowano"));
+it("a message without \"Cofnij\" loses the name at once after a lock and closes", async () => {
+  const tree = start();
+  await act(async () => show("Skopiowano hasło do GitHub", "Skopiowano"));
   expect(await screen.findByText("Skopiowano hasło do GitHub")).toBeInTheDocument();
-  ekran.zablokuj();
+  tree.lock();
   await waitFor(() => expect(document.body.textContent).not.toContain("GitHub"));
   await waitFor(() => expect(screen.queryByText("Skopiowano")).not.toBeInTheDocument());
 });
 
-it("zapis skończony po blokadzie od początku nie podaje nazwy", async () => {
-  start().zablokuj();
-  await usunieto(async () => ({ ok: true }));
+it("a save finished after a lock does not give the name from the start", async () => {
+  start().lock();
+  await deleted(async () => ({ ok: true }));
   expect(await screen.findByText("Usunięto wpis z sejfu")).toBeInTheDocument();
   expect(document.body.textContent).not.toContain("GitHub");
 });
 
-it("zamknięty wcześniej komunikat nie wraca przy blokadzie", async () => {
-  const ekran = start();
-  await usunieto(async () => ({ ok: true }));
+it("a message closed earlier does not return on a lock", async () => {
+  const tree = start();
+  await deleted(async () => ({ ok: true }));
   await screen.findByText("Usunięto „GitHub” z sejfu");
   act(() => void toast.dismiss());
   await waitFor(() => expect(screen.queryByText("Usunięto „GitHub” z sejfu")).not.toBeInTheDocument());
-  ekran.zablokuj();
+  tree.lock();
   await act(() => new Promise((r) => setTimeout(r, 50)));
   expect(screen.queryByText("Usunięto wpis z sejfu")).not.toBeInTheDocument();
 });

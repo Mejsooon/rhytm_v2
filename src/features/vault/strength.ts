@@ -1,26 +1,24 @@
-// Lokalny miernik siły hasła głównego sejfu. Działa tylko w przeglądarce, hasło nigdzie nie wychodzi.
+// A local strength meter for the master password. It runs only in the browser, the password goes nowhere.
 
-// Minimalna siła, którą akceptuje formularz ustawiania i zmiany hasła („Mocne”)
+// The minimum strength the forms for setting and changing the password accept ("Mocne")
 export const MASTER_MIN_STRENGTH = 3;
 
-// 0 = „Za krótkie”, 1 = „Słabe”, 2 = „Średnie”, 3 = „Mocne”, 4 = „Bardzo mocne”
+// 0 = "Za krótkie", 1 = "Słabe", 2 = "Średnie", 3 = "Mocne", 4 = "Bardzo mocne"
 export function masterPasswordStrength(pw: string): 0 | 1 | 2 | 3 | 4 {
-  // Długość w punktach kodowych (emoji = 1 znak, nie 2 jednostki UTF-16)
-  const dlugosc = [...pw].length;
+  // Length in code points (an emoji = 1 character, not 2 UTF-16 units)
+  const length = [...pw].length;
 
-  // Poniżej 12 znaków hasło jest za krótkie
-  if (dlugosc < 12) return 0;
+  if (length < 12) return 0;
 
-  // Bazowy punkt za spełnienie minimalnej długości
-  let punkty = 1;
-  if (dlugosc >= 16) punkty += 1;
-  if (dlugosc >= 20) punkty += 1;
+  let points = 1;
+  if (length >= 16) points += 1;
+  if (length >= 20) points += 1;
 
-  // Punkt za każdą klasę znaków ponad jedną: małe, wielkie, cyfry, inne
-  const klasy = [/[a-ząćęłńóśźż]/, /[A-ZĄĆĘŁŃÓŚŹŻ]/, /[0-9]/, /[^a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ0-9]/].filter((re) =>
+  // A point for each character class beyond the first: lower case, upper case, digits, others
+  const classes = [/[a-ząćęłńóśźż]/, /[A-ZĄĆĘŁŃÓŚŹŻ]/, /[0-9]/, /[^a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ0-9]/].filter((re) =>
     re.test(pw),
   ).length;
-  if (klasy > 1) punkty += klasy - 1;
+  if (classes > 1) points += classes - 1;
 
-  return Math.min(4, punkty) as 1 | 2 | 3 | 4;
+  return Math.min(4, points) as 1 | 2 | 3 | 4;
 }

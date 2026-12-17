@@ -1,7 +1,8 @@
-// Walidacja materiału sejfu po stronie serwera: tylko kształt (serwer niczego nie odszyfrowuje).
+// Server-side validation of the vault material: the shape only (the server decrypts nothing).
 import { z } from "zod";
 
-// Sól 16 B = 24 znaki base64 z "==", iv 12 B = 16 znaków, owinięty klucz AES-256 (32 B + tag 16 B) = 64 znaki
+// A 16 B salt = 24 base64 characters with "==", a 12 B iv = 16 characters, a wrapped AES-256 key (32 B + a 16 B tag) =
+// 64 characters
 export const vaultMaterialSchema = z.object({
   kdf: z.object({
     alg: z.literal("PBKDF2-SHA-256"),
@@ -12,5 +13,5 @@ export const vaultMaterialSchema = z.object({
   wrap_iv: z.string().regex(/^[A-Za-z0-9+/]{16}$/),
 });
 
-// Znacznik czasu z bazy (updated_at) odesłany z powrotem do optymistycznego porównania
+// A timestamp from the database (updated_at) sent back for the optimistic comparison
 export const updatedAtSchema = z.string().min(1).max(64);

@@ -1,26 +1,26 @@
-// Generator haseł: losowość z WebCrypto, alfabety z makiety (bez znaków łatwych do pomylenia: l, I, O, 0, 1).
+// Password generator: randomness from WebCrypto, alphabets without characters that are easy to confuse (l, I, O, 0, 1).
 export type GeneratorOptions = { length: number; upper: boolean; digits: boolean; symbols: boolean };
 
-// Liczba 0…n-1 (n ≤ 256) bez przewagi początkowych: bajty spoza pełnej wielokrotności n losujemy od nowa
+// A number 0…n-1 (n ≤ 256) that does not favor the first ones: bytes beyond the last full multiple of n are drawn again
 function randomBelow(n: number): number {
-  const bajt = new Uint8Array(1);
-  do crypto.getRandomValues(bajt);
-  while (bajt[0] >= 256 - (256 % n));
-  return bajt[0] % n;
+  const byte = new Uint8Array(1);
+  do crypto.getRandomValues(byte);
+  while (byte[0] >= 256 - (256 % n));
+  return byte[0] % n;
 }
 
-// Długość 8–32. Każdy znak z całego alfabetu, a hasło bez któregoś włączonego zestawu losujemy od nowa:
-// wymuszone miejsca dawałyby przewagę cyfrom i symbolom.
+// Length 8–32. Every character comes from the whole alphabet, and a password without one of the chosen sets is drawn
+// again: forced places would favor digits and symbols.
 export function generatePassword(o: GeneratorOptions): string {
-  const zestawy = [
+  const sets = [
     "abcdefghijkmnopqrstuvwxyz",
     ...(o.upper ? ["ABCDEFGHJKLMNPQRSTUVWXYZ"] : []),
     ...(o.digits ? ["23456789"] : []),
     ...(o.symbols ? ["!#%&*+-_?"] : []),
   ];
-  const alfabet = zestawy.join("");
-  let znaki: string[];
-  do znaki = Array.from({ length: o.length }, () => alfabet[randomBelow(alfabet.length)]);
-  while (!zestawy.every((z) => znaki.some((c) => z.includes(c))));
-  return znaki.join("");
+  const alphabet = sets.join("");
+  let chars: string[];
+  do chars = Array.from({ length: o.length }, () => alphabet[randomBelow(alphabet.length)]);
+  while (!sets.every((set) => chars.some((c) => set.includes(c))));
+  return chars.join("");
 }

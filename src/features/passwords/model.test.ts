@@ -18,11 +18,11 @@ import {
   type PasswordsData,
 } from "./model";
 
-const DZIS = "2026-11-17";
-const SEKRET = { v: 1, g: 1, iv: "iv", ct: "ct" } as const;
-const KATEGORIE = ["Praca", "Studia", "Prywatne"].map((name) => ({ id: name, name }));
+const TODAY = "2026-11-17";
+const SECRET = { v: 1, g: 1, iv: "iv", ct: "ct" } as const;
+const CATEGORIES = ["Praca", "Studia", "Prywatne"].map((name) => ({ id: name, name }));
 
-// BASE z makiety CMPasswords: [serwis, login, hasło, kategoria, notatka, zmienione, 2FA]
+// BASE from the mockup: [service, login, password, category, note, changed, 2FA]
 const BASE = (
   [
     ["GitHub", "mejsooon", "Gh_42!xTr8w-Lp", "Praca", true, "2026-10-02", true],
@@ -37,28 +37,28 @@ const BASE = (
     ["Netflix", "mejson@example.com", "Kanapa2024!", "Prywatne", true, "2025-01-12", false],
   ] as const
 ).map(([service, login, pw, categoryId, note, changed, tfa]) => ({
-  entry: { id: service, version: "1", service, login, url: "", categoryId, password: SEKRET, note: note ? SEKRET : null, changed, tfa } satisfies Entry,
+  entry: { id: service, version: "1", service, login, url: "", categoryId, password: SECRET, note: note ? SECRET : null, changed, tfa } satisfies Entry,
   check: { state: "ok", score: score(pw), length: pw.length, print: `odcisk ${pw}` } satisfies Check,
 }));
-const WPISY: Entry[] = BASE.map((b) => b.entry);
-const WYNIKI: Record<string, Check> = Object.fromEntries(BASE.map((b) => [b.entry.id, b.check]));
+const ENTRIES: Entry[] = BASE.map((b) => b.entry);
+const CHECKS: Record<string, Check> = Object.fromEntries(BASE.map((b) => [b.entry.id, b.check]));
 
-const wpis = (id: string, o: Partial<Entry> = {}): Entry => ({ ...WPISY[0], id, service: id, ...o });
+const entry = (id: string, o: Partial<Entry> = {}): Entry => ({ ...ENTRIES[0], id, service: id, ...o });
 const ok = (o: Partial<Check> = {}): Check => ({ state: "ok", score: 4, length: 14, print: "a", ...o });
-const BRAK: Check = { state: "none", score: 0, length: 0, print: "" };
-const ZEPSUTE: Check = { state: "broken", score: 0, length: 0, print: "" };
-const dane = (o: Partial<PasswordsData> = {}): PasswordsData => ({
+const MISSING: Check = { state: "none", score: 0, length: 0, print: "" };
+const BROKEN: Check = { state: "broken", score: 0, length: 0, print: "" };
+const data = (o: Partial<PasswordsData> = {}): PasswordsData => ({
   blockId: "b",
   fields: { service: "", login: "", password: "", url: "", category: "", note: "", changed: "", tfa: "" },
-  categories: KATEGORIE,
+  categories: CATEGORIES,
   defaultCategoryId: "Prywatne",
-  entries: WPISY,
+  entries: ENTRIES,
   lastAddedCategoryId: null,
-  today: DZIS,
+  today: TODAY,
   timezone: "Europe/Warsaw",
   ...o,
 });
-const ile = (k: Issue) => WPISY.filter((e) => issuesOf(e, WYNIKI, DZIS)[k]).length;
+const count = (k: Issue) => ENTRIES.filter((e) => issuesOf(e, CHECKS, TODAY)[k]).length;
 
 describe("score", () => {
   it.each([
@@ -70,49 +70,49 @@ describe("score", () => {
     ["Uczelnia#2024", 4],
   ])("%s → %i", (pw, s) => expect(score(pw)).toBe(s));
 
-  it("emoji to jeden znak", () => expect(score("🐢🐢🐢🐢")).toBe(0));
+  it("an emoji is one character", () => expect(score("🐢🐢🐢🐢")).toBe(0));
 });
 
-describe("raport", () => {
-  it("liczy przykładowe wpisy z makiety", () => {
-    expect([ile("weak"), ile("reuse"), ile("old"), ile("notfa")]).toEqual([1, 2, 4, 5]);
-    expect(healthOf(WPISY, WYNIKI, DZIS)).toBe(59);
+describe("report", () => {
+  it("counts the sample entries of the mockup", () => {
+    expect([count("weak"), count("reuse"), count("old"), count("notfa")]).toEqual([1, 2, 4, 5]);
+    expect(healthOf(ENTRIES, CHECKS, TODAY)).toBe(59);
   });
 
-  it("hasło jest stare po ponad 365 dniach", () => {
-    const w = { a: ok() };
-    expect(problemOf(wpis("a", { changed: "2025-11-17" }), w, DZIS)).toBeNull();
-    expect(problemOf(wpis("a", { changed: "2025-11-16" }), w, DZIS)).toBe("old");
+  it("a password is old after more than 365 days", () => {
+    const checks = { a: ok() };
+    expect(problemOf(entry("a", { changed: "2025-11-17" }), checks, TODAY)).toBeNull();
+    expect(problemOf(entry("a", { changed: "2025-11-16" }), checks, TODAY)).toBe("old");
   });
 
-  it("z kilku problemów pokazuje pierwszy: słabe, powtórzone, stare", () => {
-    const e = wpis("a", { changed: "2020-01-01" });
-    expect(problemOf(e, { a: ok({ score: 2 }), b: ok() }, DZIS)).toBe("weak");
-    expect(problemOf(e, { a: ok(), b: ok() }, DZIS)).toBe("reuse");
-    expect(problemOf(e, { a: ok(), b: ok({ print: "b" }) }, DZIS)).toBe("old");
+  it("of several problems shows the first: weak, repeated, old", () => {
+    const e = entry("a", { changed: "2020-01-01" });
+    expect(problemOf(e, { a: ok({ score: 2 }), b: ok() }, TODAY)).toBe("weak");
+    expect(problemOf(e, { a: ok(), b: ok() }, TODAY)).toBe("reuse");
+    expect(problemOf(e, { a: ok(), b: ok({ print: "b" }) }, TODAY)).toBe("old");
   });
 
-  it("brak hasła i nieczytelne obniżają wynik, ale nie są słabe, powtórzone ani stare", () => {
-    const wpisy = ["a", "b", "c", "d"].map((id) => wpis(id, { changed: "2020-01-01" }));
-    const w = { a: BRAK, b: BRAK, c: ZEPSUTE, d: ZEPSUTE };
-    expect(wpisy.map((e) => problemOf(e, w, DZIS))).toEqual(["missing", "missing", "broken", "broken"]);
-    for (const e of wpisy) expect(issuesOf(e, w, DZIS)).toEqual({ weak: false, reuse: false, old: false, notfa: false });
-    expect(healthOf(wpisy, w, DZIS)).toBe(15);
+  it("a missing and an unreadable password lower the score, but are not weak, repeated or old", () => {
+    const entries = ["a", "b", "c", "d"].map((id) => entry(id, { changed: "2020-01-01" }));
+    const checks = { a: MISSING, b: MISSING, c: BROKEN, d: BROKEN };
+    expect(entries.map((e) => problemOf(e, checks, TODAY))).toEqual(["missing", "missing", "broken", "broken"]);
+    for (const e of entries) expect(issuesOf(e, checks, TODAY)).toEqual({ weak: false, reuse: false, old: false, notfa: false });
+    expect(healthOf(entries, checks, TODAY)).toBe(15);
   });
 
-  it("pusty sejf i niepełna analiza nie mają wyniku", () => {
-    expect(healthOf([], {}, DZIS)).toBeNull();
-    expect(healthOf(WPISY, {}, DZIS)).toBeNull();
-    expect(problemOf(wpis("a", { changed: "2020-01-01" }), {}, DZIS)).toBeNull();
+  it("an empty vault and an incomplete analysis have no score", () => {
+    expect(healthOf([], {}, TODAY)).toBeNull();
+    expect(healthOf(ENTRIES, {}, TODAY)).toBeNull();
+    expect(problemOf(entry("a", { changed: "2020-01-01" }), {}, TODAY)).toBeNull();
   });
 });
 
 describe("readouts", () => {
-  const skrot = (d: PasswordsData, w: Record<string, Check>, issue: Issue | null = null) =>
-    readouts(d, w, issue).map((r) => `${r.k}: ${r.v}${r.u && ` ${r.u}`} | ${r.d}${r.dEnd ?? ""} | ${r.sub}`);
+  const summary = (d: PasswordsData, checks: Record<string, Check>, issue: Issue | null = null) =>
+    readouts(d, checks, issue).map((r) => `${r.k}: ${r.v}${r.u && ` ${r.u}`} | ${r.d}${r.dEnd ?? ""} | ${r.sub}`);
 
-  it("sześć liczb z makiety", () => {
-    expect(skrot(dane(), WYNIKI, "weak")).toEqual([
+  it("six numbers from the mockup", () => {
+    expect(summary(data(), CHECKS, "weak")).toEqual([
       "Wynik: 59 / 100 | wymaga uwagi | sprawdzane lokalnie",
       "Słabe: 1 wpis | Spotify | filtr włączony · klik czyści",
       "Powtórzone: 2 wpisy | Moodle, Netflix | klik: pokaż w tabeli",
@@ -120,66 +120,66 @@ describe("readouts", () => {
       "Bez 2FA: 5 wpisów | Moodle, Netflix +3 | klik: pokaż w tabeli",
       "Wpisy: 10 w sejfie | 3 kategorie | 4 z notatką",
     ]);
-    expect(readouts(dane(), WYNIKI, null).map((r) => r.issue)).toEqual([null, "weak", "reuse", "old", "notfa", null]);
+    expect(readouts(data(), CHECKS, null).map((r) => r.issue)).toEqual([null, "weak", "reuse", "old", "notfa", null]);
   });
 
-  it("bez kompletu wyników analizy pokazuje „—” zamiast dobrych liczb", () => {
-    const niepelne = Object.fromEntries(Object.entries(WYNIKI).slice(1));
-    for (const w of [{}, niepelne]) expect(readouts(dane(), w, null).map((r) => r.v)).toEqual(["—", "—", "—", "—", "5", "10"]);
+  it("without all the analysis results shows \"—\" instead of good numbers", () => {
+    const incomplete = Object.fromEntries(Object.entries(CHECKS).slice(1));
+    for (const checks of [{}, incomplete]) expect(readouts(data(), checks, null).map((r) => r.v)).toEqual(["—", "—", "—", "—", "5", "10"]);
   });
 
-  it("pusty sejf: wynik „—”, reszta zera", () => {
-    expect(readouts(dane({ entries: [] }), {}, null).map((r) => r.v)).toEqual(["—", "0", "0", "0", "0", "0"]);
+  it("empty vault: the score is \"—\", the rest are zeros", () => {
+    expect(readouts(data({ entries: [] }), {}, null).map((r) => r.v)).toEqual(["—", "0", "0", "0", "0", "0"]);
   });
 });
 
-describe("kategorie", () => {
-  it("nieznana albo pusta: domyślna, potem „Prywatne”, potem pierwsza", () => {
-    expect(effectiveCategory("Praca", KATEGORIE, "Studia")).toBe("Praca");
-    expect(effectiveCategory("nie ma", KATEGORIE, "Studia")).toBe("Studia");
-    expect(effectiveCategory(null, KATEGORIE, "nie ma")).toBe("Prywatne");
+describe("categories", () => {
+  it("unknown or empty: the default one, then \"Prywatne\", then the first", () => {
+    expect(effectiveCategory("Praca", CATEGORIES, "Studia")).toBe("Praca");
+    expect(effectiveCategory("nie ma", CATEGORIES, "Studia")).toBe("Studia");
+    expect(effectiveCategory(null, CATEGORIES, "nie ma")).toBe("Prywatne");
     expect(effectiveCategory(null, [{ id: "1", name: "Praca" }, { id: "2", name: " PRYWATNE " }])).toBe("2");
-    expect(effectiveCategory(null, KATEGORIE.slice(0, 2))).toBe("Praca");
+    expect(effectiveCategory(null, CATEGORIES.slice(0, 2))).toBe("Praca");
   });
 
-  it("zakładki tylko z wpisami; od piątej reszta, a wybrana wchodzi na czwarte miejsce", () => {
+  it("tabs only for categories with entries; from the fifth on they go to the rest, and the selected one takes the fourth place", () => {
     const categories = ["a", "b", "pusta", "c", "d", "e", "f"].map((id) => ({ id, name: id }));
-    const entries = ["a", "a", "b", "c", "d", "e", "f"].map((c, i) => wpis(String(i), { categoryId: c }));
-    const nazwy = (wybrana: string | null) => {
-      const t = categoryTabs(dane({ categories, entries }), wybrana);
+    const entries = ["a", "a", "b", "c", "d", "e", "f"].map((c, i) => entry(String(i), { categoryId: c }));
+    const names = (selected: string | null) => {
+      const t = categoryTabs(data({ categories, entries }), selected);
       return [t.top, t.rest].map((l) => l.map((c) => c.id + c.n).join(" "));
     };
-    expect(nazwy(null)).toEqual(["a2 b1 c1 d1", "e1 f1"]);
-    expect(nazwy("b")).toEqual(["a2 b1 c1 d1", "e1 f1"]);
-    expect(nazwy("f")).toEqual(["a2 b1 c1 f1", "d1 e1"]);
-    expect(nazwy("pusta")).toEqual(["a2 b1 c1 d1", "e1 f1"]);
+    expect(names(null)).toEqual(["a2 b1 c1 d1", "e1 f1"]);
+    expect(names("b")).toEqual(["a2 b1 c1 d1", "e1 f1"]);
+    expect(names("f")).toEqual(["a2 b1 c1 f1", "d1 e1"]);
+    expect(names("pusta")).toEqual(["a2 b1 c1 d1", "e1 f1"]);
   });
 
-  it("nowy wpis: otwarta zakładka, potem ostatnio dodana, potem domyślna", () => {
-    expect(newEntryCategory(dane({ lastAddedCategoryId: "Praca" }), "Studia")).toBe("Studia");
-    expect(newEntryCategory(dane({ lastAddedCategoryId: "Praca" }), null)).toBe("Praca");
-    expect(newEntryCategory(dane({ lastAddedCategoryId: "usunięta" }), "usunięta")).toBe("Prywatne");
+  it("new entry: the open tab, then the last added one, then the default", () => {
+    expect(newEntryCategory(data({ lastAddedCategoryId: "Praca" }), "Studia")).toBe("Studia");
+    expect(newEntryCategory(data({ lastAddedCategoryId: "Praca" }), null)).toBe("Praca");
+    expect(newEntryCategory(data({ lastAddedCategoryId: "usunięta" }), "usunięta")).toBe("Prywatne");
   });
 });
 
 describe("filterEntries", () => {
-  const szukaj = (f: Partial<Parameters<typeof filterEntries>[3]>) =>
-    filterEntries(WPISY, WYNIKI, DZIS, { tab: null, issue: null, q: "", ...f }).map((e) => e.service);
+  const search = (f: Partial<Parameters<typeof filterEntries>[3]>) =>
+    filterEntries(ENTRIES, CHECKS, TODAY, { tab: null, issue: null, q: "", ...f }).map((e) => e.service);
 
-  it("szuka po serwisie i loginie bez wielkości liter, alfabetycznie", () => {
-    expect(szukaj({ q: " GITHUB " })).toEqual(["GitHub"]);
-    expect(szukaj({ q: "S1234" })).toEqual(["Moodle", "USOS"]);
-    expect(szukaj({})).toHaveLength(10);
-    const zolw = [{ ...WPISY[0], id: "z", service: "Żółw łódzki" }];
-    expect(filterEntries(zolw, {}, DZIS, { tab: null, issue: null, q: "zolw lodzki" })).toHaveLength(1);
+  it("searches by service and login regardless of case, alphabetically", () => {
+    expect(search({ q: " GITHUB " })).toEqual(["GitHub"]);
+    expect(search({ q: "S1234" })).toEqual(["Moodle", "USOS"]);
+    expect(search({})).toHaveLength(10);
+    const turtle = [{ ...ENTRIES[0], id: "z", service: "Żółw łódzki" }];
+    expect(filterEntries(turtle, {}, TODAY, { tab: null, issue: null, q: "zolw lodzki" })).toHaveLength(1);
   });
 
-  it("zakładka, problem i szukanie działają razem", () => {
-    expect(szukaj({ tab: "Prywatne", issue: "old" })).toEqual(["Netflix", "Spotify"]);
-    expect(szukaj({ tab: "Prywatne", issue: "old", q: "spot" })).toEqual(["Spotify"]);
+  it("the tab, problem and search work together", () => {
+    expect(search({ tab: "Prywatne", issue: "old" })).toEqual(["Netflix", "Spotify"]);
+    expect(search({ tab: "Prywatne", issue: "old", q: "spot" })).toEqual(["Spotify"]);
   });
 
-  it("zakładka bez wpisów znaczy „Wszystkie”", () => expect(szukaj({ tab: "usunięta" })).toHaveLength(10));
+  it("a tab without entries means \"Wszystkie\"", () => expect(search({ tab: "usunięta" })).toHaveLength(10));
 });
 
 describe("safeHref", () => {
@@ -197,6 +197,6 @@ describe("safeHref", () => {
   );
 });
 
-it("initials jak w makiecie, także z polskimi znakami", () => {
+it("initials as in the mockup, also with Polish letters", () => {
   expect(["GitHub", "OVH", "x-kom", "Łódź", "X", "—"].map(initials)).toEqual(["Gi", "Ov", "Xk", "Łó", "X", "?"]);
 });

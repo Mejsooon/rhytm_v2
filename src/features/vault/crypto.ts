@@ -1,17 +1,17 @@
-// Kryptografia sejfu zero-knowledge (WebCrypto). Hasło główne i klucz danych nigdy nie opuszczają przeglądarki.
-// PBKDF2-SHA-256 (600 000 iteracji, sól 16 B) → klucz owijający AES-GCM-256 → owinięty klucz danych AES-GCM-256.
-// Wartość Sekretu: AES-GCM z nowym IV 12 B przy każdym zapisie.
+// Zero-knowledge vault cryptography (WebCrypto). The master password and the data key never leave the browser.
+// PBKDF2-SHA-256 (600,000 iterations, 16 B salt) → AES-GCM-256 wrapping key → wrapped AES-GCM-256 data key. A secret
+// value: AES-GCM with a new 12 B IV on every save.
 
 export type VaultKdf = { alg: "PBKDF2-SHA-256"; iterations: 600000; salt: string };
 export type VaultMaterial = { kdf: VaultKdf; wrapped_key: string; wrap_iv: string };
 export type SecretValue = { v: 1; g: number; iv: string; ct: string };
 
 const ITERATIONS = 600000;
-// Uwaga: base64 poniżej powstaje przez btoa(String.fromCharCode(...bajty)); spread ma limit argumentów
-// silnika (rzędu 100 tys.), więc dla bardzo długich tekstów (setki KB) trzeba by kodować porcjami.
+// Note: the base64 below comes from btoa(String.fromCharCode(...bytes)); spread is limited by the engine's argument
+// count (around 100 thousand), so very long texts (hundreds of KB) would need encoding in chunks.
 const BASE64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
-// Sprawdza kształt wartości Sekretu: wersja, generacja ≥ 1, iv = 12 B, ct ≥ 16 B (sam tag GCM)
+// Checks the shape of a secret value: version, generation ≥ 1, iv = 12 B, ct ≥ 16 B (the GCM tag alone)
 export function isSecretValue(x: unknown): x is SecretValue {
   if (typeof x !== "object" || x === null) return false;
   const o = x as Record<string, unknown>;
@@ -32,7 +32,7 @@ export function webCryptoAvailable(): boolean {
   );
 }
 
-// Tworzy nowy sejf: losowy klucz danych owinięty kluczem wyprowadzonym z hasła
+// Creates a new vault: a random data key wrapped with a key derived from the password
 export async function createVaultMaterial(
   password: string,
 ): Promise<{ material: VaultMaterial; key: CryptoKey }> {
@@ -50,14 +50,14 @@ export async function createVaultMaterial(
     ["wrapKey", "unwrapKey"],
   );
 
-  // Klucz danych jest extractable tylko na czas owinięcia
+  // The data key is extractable only while it is being wrapped
   const tempKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, [
     "encrypt",
     "decrypt",
   ]);
   const wrapped = await crypto.subtle.wrapKey("raw", tempKey, wrappingKey, { name: "AES-GCM", iv: wrapIv });
 
-  // Zwracany klucz danych jest nieeksportowalny (odwinięty od nowa z extractable:false)
+  // The returned data key cannot be exported (unwrapped again with extractable:false)
   const key = await crypto.subtle.unwrapKey(
     "raw",
     wrapped,
@@ -78,10 +78,10 @@ export async function createVaultMaterial(
   };
 }
 
-// Odwija klucz danych hasłem; null przy złym haśle (tag GCM się nie zgadza) lub uszkodzonym materiale
+// Unwraps the data key with the password; null for a wrong password (the GCM tag does not match) or damaged material
 export async function unwrapDataKey(password: string, material: VaultMaterial): Promise<CryptoKey | null> {
   try {
-    // Materiał pochodzi z niezaufanego serwera: sprawdzamy parametry, zanim ruszymy WebCrypto
+    // The material comes from an untrusted server: its parameters are checked before WebCrypto is used
     if (material.kdf.alg !== "PBKDF2-SHA-256" || material.kdf.iterations !== ITERATIONS) return null;
     if (!BASE64_RE.test(material.kdf.salt) || atob(material.kdf.salt).length !== 16) return null;
     if (!BASE64_RE.test(material.wrap_iv) || atob(material.wrap_iv).length !== 12) return null;
@@ -115,7 +115,7 @@ export async function unwrapDataKey(password: string, material: VaultMaterial): 
   }
 }
 
-// Zmiana hasła głównego: ten sam klucz danych, nowa sól i nowy iv owinięcia; null przy złym starym haśle
+// A change of the master password: the same data key, a new salt and a new wrapping iv; null for a wrong old password
 export async function rewrapVault(
   oldPassword: string,
   newPassword: string,
@@ -123,7 +123,7 @@ export async function rewrapVault(
 ): Promise<VaultMaterial | null> {
   let dataKey: CryptoKey;
   try {
-    // Materiał pochodzi z niezaufanego serwera: sprawdzamy parametry, zanim ruszymy WebCrypto
+    // The material comes from an untrusted server: its parameters are checked before WebCrypto is used
     if (material.kdf.alg !== "PBKDF2-SHA-256" || material.kdf.iterations !== ITERATIONS) return null;
     if (!BASE64_RE.test(material.kdf.salt) || atob(material.kdf.salt).length !== 16) return null;
     if (!BASE64_RE.test(material.wrap_iv) || atob(material.wrap_iv).length !== 12) return null;
@@ -147,7 +147,7 @@ export async function rewrapVault(
       ["wrapKey", "unwrapKey"],
     );
 
-    // extractable:true tylko lokalnie w tej funkcji, żeby móc owinąć ponownie
+    // extractable:true only locally in this function, so that the key can be wrapped again
     dataKey = await crypto.subtle.unwrapKey(
       "raw",
       wrapped,
@@ -161,8 +161,8 @@ export async function rewrapVault(
     return null;
   }
 
-  // Druga połowa (owijanie nowym hasłem) celowo NIE jest w try/catch: błąd WebCrypto ma tu rzucić,
-  // bo null oznacza wyłącznie złe stare hasło albo zły materiał
+  // The second half (wrapping with the new password) is NOT in try/catch on purpose: a WebCrypto error must throw here,
+  // because null means only a wrong old password or bad material
   const newSalt = crypto.getRandomValues(new Uint8Array(16));
   const newIv = crypto.getRandomValues(new Uint8Array(12));
   const newPassKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(newPassword.normalize("NFC")), "PBKDF2", false, [
@@ -184,10 +184,10 @@ export async function rewrapVault(
   };
 }
 
-// Szyfruje tekst kluczem danych; nowy iv 12 B przy każdym wywołaniu; g = vaults.generation
+// Encrypts text with the data key; a new 12 B iv on every call; g = vaults.generation
 export async function encryptSecret(key: CryptoKey, text: string, generation: number): Promise<SecretValue> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  // AAD wiąże szyfrogram z generacją: podmiana g w wartości psuje odszyfrowanie
+  // The AAD ties the ciphertext to the generation: swapping g in the value breaks decryption
   const aad = new TextEncoder().encode(`rhytm-secret:v1:g${generation}`);
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, key, new TextEncoder().encode(text));
   return {
@@ -198,7 +198,7 @@ export async function encryptSecret(key: CryptoKey, text: string, generation: nu
   };
 }
 
-// Odszyfrowuje wartość; null, gdy tag się nie zgadza, klucz jest obcy albo dane są uszkodzone
+// Decrypts a value; null when the tag does not match, the key is foreign or the data is damaged
 export async function decryptSecret(key: CryptoKey, value: SecretValue): Promise<string | null> {
   try {
     const iv = Uint8Array.from(atob(value.iv), (c) => c.charCodeAt(0));

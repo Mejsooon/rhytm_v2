@@ -24,7 +24,9 @@ The rules are in `CLAUDE.md` ("Kod"). This folder holds the tool, the shared glo
 
 **What the list cannot see:** Polish words that are also English ones (`to`, `data`, `ten`, `on`, `pod`, `my`) and one-letter names taken from Polish words (`w` for "wpis", `z` for "zmiany"). Look for them while reading the diff and fix them with a second plan that has `"keepComments": true` and `fileNames`.
 
-**What the tool cannot link:** keys in `CustomEvent` `detail`, `group/name` classes, and `data-*` attributes or ids used in selectors. Rename both ends by hand, and `grep` the whole repo for the old text.
+**What the tool cannot link:** keys in `CustomEvent` `detail`, `group/name` classes, and `data-*` attributes or ids used in selectors. Rename both ends by hand, and `grep` the whole repo for the old text. Keys behind `Record<string, …>` and values of mocked hooks in tests are not linked either.
+
+**What the tool links too well:** a glossary name that is a key of a module not moved yet, such as `zapisz` from `useSave`, changes in every module that uses it. Put it in `keep` for your folders while you work and take it out at the end.
 
 ## Do not translate
 

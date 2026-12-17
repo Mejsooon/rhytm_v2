@@ -1,53 +1,53 @@
-// Licznik błędnych haseł głównych: wspólny dla kart tej przeglądarki, osobny dla konta, bez żadnych sekretów.
-// Chroni przed zgadywaniem przy tym komputerze; kto ma kopię zaszyfrowanych danych, ten go obejdzie.
+// Counter of wrong master passwords: shared by the tabs of this browser, separate for each account, without any
+// secrets. It guards against guessing at this computer; whoever has a copy of the encrypted data can get around it.
 export const MAX_TRIES = 5;
 export const LOCK_MS = 300_000;
 
 export type Attempts = { left: number; until: number | null };
 
-const klucz = (userId: string) => `rhytm-vault-tries:${userId}`;
-// Zastępstwo, gdy localStorage nie przyjmuje zapisu; ma pierwszeństwo, bo w magazynie leży wtedy starszy stan
-const pamiec = new Map<string, Attempts>();
+const storageKey = (userId: string) => `rhytm-vault-tries:${userId}`;
+// Used when localStorage refuses a write; it goes first, because the storage then holds an older state
+const memory = new Map<string, Attempts>();
 
-function zapisz(userId: string, stan: Attempts): Attempts {
+function save(userId: string, state: Attempts): Attempts {
   try {
-    localStorage.setItem(klucz(userId), JSON.stringify(stan));
-    pamiec.delete(userId);
+    localStorage.setItem(storageKey(userId), JSON.stringify(state));
+    memory.delete(userId);
   } catch {
-    pamiec.set(userId, stan);
+    memory.set(userId, state);
   }
-  return stan;
+  return state;
 }
 
 export function readAttempts(userId: string, now = Date.now()): Attempts {
-  let stan: Partial<Attempts> | null | undefined = pamiec.get(userId);
-  if (!stan) {
+  let state: Partial<Attempts> | null | undefined = memory.get(userId);
+  if (!state) {
     try {
-      stan = JSON.parse(localStorage.getItem(klucz(userId)) ?? "null");
+      state = JSON.parse(localStorage.getItem(storageKey(userId)) ?? "null");
     } catch {}
   }
-  if (typeof stan?.until === "number") {
-    if (stan.until > now) {
-      // Cofnięty zegar: nowy koniec trzeba zapisać, inaczej każdy odczyt odsuwałby go dalej
-      return stan.until > now + LOCK_MS ? zapisz(userId, { left: 0, until: now + LOCK_MS }) : { left: 0, until: stan.until };
+  if (typeof state?.until === "number") {
+    if (state.until > now) {
+      // Clock moved back: the new end must be saved, otherwise every read would push it further
+      return state.until > now + LOCK_MS ? save(userId, { left: 0, until: now + LOCK_MS }) : { left: 0, until: state.until };
     }
-    // Miniona blokada znika od razu, żeby nie wróciła po cofnięciu zegara
+    // A past lock is removed at once, so that it does not return after the clock is moved back
     clearAttempts(userId);
-  } else if (Number.isInteger(stan?.left) && stan!.left! > 0 && stan!.left! < MAX_TRIES) {
-    return { left: stan!.left!, until: null };
+  } else if (Number.isInteger(state?.left) && state!.left! > 0 && state!.left! < MAX_TRIES) {
+    return { left: state!.left!, until: null };
   }
   return { left: MAX_TRIES, until: null };
 }
 
 export function addFailure(userId: string, now = Date.now()): Attempts {
-  const stan = readAttempts(userId, now);
-  if (stan.until !== null) return stan;
-  return zapisz(userId, stan.left > 1 ? { left: stan.left - 1, until: null } : { left: 0, until: now + LOCK_MS });
+  const state = readAttempts(userId, now);
+  if (state.until !== null) return state;
+  return save(userId, state.left > 1 ? { left: state.left - 1, until: null } : { left: 0, until: now + LOCK_MS });
 }
 
 export function clearAttempts(userId: string): void {
-  pamiec.delete(userId);
+  memory.delete(userId);
   try {
-    localStorage.removeItem(klucz(userId));
+    localStorage.removeItem(storageKey(userId));
   } catch {}
 }
