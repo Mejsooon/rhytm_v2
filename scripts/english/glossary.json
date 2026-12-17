@@ -15,6 +15,16 @@
       "projekty",
       "podroze",
       "odzywianie"
+    ],
+    "src/features/sport/gym-log.tsx": [
+      "odcisk",
+      "szkic",
+      "dataTxt",
+      "startTxt",
+      "czasWpisany",
+      "trudnosc",
+      "notatka",
+      "szablon"
     ]
   },
   "polish": [
@@ -76,6 +86,7 @@
     "granica",
     "grupa",
     "hasla",
+    "haslo",
     "historia",
     "historii",
     "ikona",
@@ -291,6 +302,7 @@
     "telefon",
     "teraz",
     "testowy",
+    "tlo",
     "tony",
     "trafienia",
     "trakcie",
@@ -522,6 +534,15 @@
     "zmiana": "patch",
     "zmiany": "changes",
     "setZmiany": "setChanges",
-    "zmien": "change"
+    "zmien": "change",
+    "setOkno": "setDialog",
+    "setWybrany": "setSelected",
+    "setWybrana": "setSelected",
+    "setStrona": "setPage",
+    "setOpis": "setDescription",
+    "setFraza": "setQuery",
+    "setTytul": "setTitle",
+    "setKolor": "setColor",
+    "setMiesiac": "setMonth"
   }
 }

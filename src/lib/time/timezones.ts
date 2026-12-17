@@ -1,4 +1,3 @@
-
 const DEFAULT_ZONE = "Europe/Warsaw";
 
 const ZONES: { value: string; city: string }[] = [
@@ -40,12 +39,12 @@ export function timezoneOptions(
   if (
     detected &&
     isValid(detected) &&
-    !list.some((s) => s.value === detected)
+    !list.some((zone) => zone.value === detected)
   ) {
     const city = detected.split("/").pop()!.replace(/_/g, " ");
     list.push({ value: detected, city });
   }
-  return list.map((s) => ({ ...s, offset: utcOffsetLabel(s.value, at) }));
+  return list.map((zone) => ({ ...zone, offset: utcOffsetLabel(zone.value, at) }));
 }
 
 export function safeTimezone(tz: string | undefined | null): string {

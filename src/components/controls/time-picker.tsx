@@ -96,17 +96,17 @@ export function TimePicker({
         {is12h ? (
           <>
             <div className="grid grid-cols-6 gap-[3px]">
-              {HOURS_12.map((g) => (
+              {HOURS_12.map((h) => (
                 <button
-                  key={g}
+                  key={h}
                   type="button"
-                  aria-pressed={Number(g) === (hour % 12 || 12)}
+                  aria-pressed={Number(h) === (hour % 12 || 12)}
                   onClick={() =>
-                    onChange(`${from12h(Number(g), pm)}:${minute}`)
+                    onChange(`${from12h(Number(h), pm)}:${minute}`)
                   }
                   className={CELL}
                 >
-                  {g}
+                  {h}
                 </button>
               ))}
             </div>
@@ -131,15 +131,15 @@ export function TimePicker({
           </>
         ) : (
           <div className="grid grid-cols-6 gap-[3px]">
-            {shownHours.map((g) => (
+            {shownHours.map((h) => (
               <button
-                key={g}
+                key={h}
                 type="button"
-                aria-pressed={g === hourText}
-                onClick={() => onChange(`${g}:${minute}`)}
+                aria-pressed={h === hourText}
+                onClick={() => onChange(`${h}:${minute}`)}
                 className={CELL}
               >
-                {g}
+                {h}
               </button>
             ))}
           </div>

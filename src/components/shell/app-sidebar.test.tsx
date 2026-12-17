@@ -236,11 +236,6 @@ describe("AppSidebar", () => {
     expect(screen.getByRole("link", { name: "Ustawienia" })).not.toHaveAttribute("aria-current");
   });
 
-
-
-
-
-
   describe("pinned habits", () => {
     const water = { id: "h1", name: "Woda 2 l", streak: 9, doneToday: false, scheduledToday: true };
     const run = { id: "h2", name: "Bieganie", streak: 0, doneToday: true, scheduledToday: true };
@@ -685,7 +680,6 @@ describe("AppSidebar", () => {
     await user.click(within(menu).getByRole("menuitem", { name: "Przenieś w dół" }));
     expect(reorderPages).toHaveBeenCalledWith(["b", "a"]);
   });
-
 
   it("the expanded sidebar has no collapsed navigation", () => {
     render(

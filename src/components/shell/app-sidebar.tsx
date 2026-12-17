@@ -641,7 +641,7 @@ export function AppSidebar({
               <SectionList id="sidebar-modules" open={!closed.includes("moduly")}>
                 <SidebarMenu className="gap-0.5">
                   {accountModules.map((m) => {
-                    const removable = MODULE_KEYS.find((k) => k === m.key);
+                    const removableKey = MODULE_KEYS.find((k) => k === m.key);
                     return (
                       <SidebarMenuItem key={m.key} className="group/module relative">
                         <SidebarMenuButton asChild className={itemClass(isActive(m.href))}>
@@ -654,7 +654,7 @@ export function AppSidebar({
                                 <span
                                   className={cn(
                                     COUNT,
-                                    removable && "group-hover/module:invisible group-has-[button:focus-visible]/module:invisible group-has-[button[aria-expanded=true]]/module:invisible",
+                                    removableKey && "group-hover/module:invisible group-has-[button:focus-visible]/module:invisible group-has-[button[aria-expanded=true]]/module:invisible",
                                   )}
                                 >
                                   {countOf(m.key)}
@@ -663,10 +663,10 @@ export function AppSidebar({
                             )}
                           </Link>
                         </SidebarMenuButton>
-                        {removable && (
+                        {removableKey && (
                           <div className="absolute top-1 right-1">
                             <ModuleMenu
-                              moduleKey={removable}
+                              moduleKey={removableKey}
                               label={m.label}
                               modules={modules}
                               plan={plan}

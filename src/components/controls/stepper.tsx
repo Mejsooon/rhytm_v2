@@ -1,7 +1,6 @@
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
-
 export function Stepper({
   value,
   onDec,

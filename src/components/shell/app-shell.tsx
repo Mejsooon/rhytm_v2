@@ -57,8 +57,8 @@ async function Shell({
       .maybeSingle();
     profile = oldProfile;
   }
-  // The proxy guards regular requests, but a redirect from a Server Action (after signing in or setting a new password)
-  // renders the page without it
+  // An account marked for deletion must not enter the app. The proxy guards regular requests, but a redirect from a
+  // Server Action (after signing in or setting a new password) renders the page without it
   if (withDeletionDate?.deletion_requested_at) redirect("/konto-usuniete");
 
   const email = user.email ?? "";

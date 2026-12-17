@@ -156,19 +156,19 @@ export function Dropdown<T extends string>({
             className="flex flex-col gap-px outline-none"
           >
             {options.map((option, i) => {
-              const selected = option.value === value;
+              const isSelected = option.value === value;
               return (
                 <div
                   key={option.value}
                   id={`${baseId}-${i}`}
                   role="option"
-                  aria-selected={selected}
+                  aria-selected={isSelected}
                   onClick={() => choose(i)}
                   onMouseMove={() => setActive(i)}
                   className={cn(
                     "flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 text-left text-sm font-normal text-foreground",
                     i === active && "bg-accent",
-                    selected && "font-medium",
+                    isSelected && "font-medium",
                   )}
                 >
                   {option.node ? (
@@ -191,7 +191,7 @@ export function Dropdown<T extends string>({
                         {option.hint}
                       </span>
                     )}
-                    {selected && (
+                    {isSelected && (
                       <span aria-hidden="true" className="text-success">
                         ✓
                       </span>

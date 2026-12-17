@@ -1,4 +1,3 @@
-
 export type Pose = "stand" | "sit" | "cover" | "peek" | "wave" | "sad" | "joy" | "think" | "wait";
 
 // What the scene should reach; the canvas animates towards it. Grids have 4 rows (training, sleep, focus, habits) of 7
