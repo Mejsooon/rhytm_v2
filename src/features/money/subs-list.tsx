@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
+import { bezOgonkow } from "@/features/pages/table-model";
 import { dzienMies, formatZl, kiedy, liczba, przypomnienie } from "./model";
 import { SUB_KINDS, subsTotals, type Subscription } from "./subscriptions";
 
@@ -100,12 +101,12 @@ export function SubsList({
   const [sort, setSort] = useState({ k: "date", dir: 1 });
   const [rodzajOtwarty, setRodzajOtwarty] = useState(false);
 
-  const fraza = f.query.trim().toLowerCase();
+  const fraza = bezOgonkow(f.query.trim());
   const [, , wZakladce] = ZAKLADKI.find(([k]) => k === f.tab)!;
   const pokazane = subs.filter(
     (s) =>
       wZakladce(s) &&
-      (fraza === "" || s.name.toLowerCase().includes(fraza)) &&
+      (fraza === "" || bezOgonkow(s.name).includes(fraza)) &&
       (f.kinds.length === 0 || f.kinds.includes(s.kind.label)) &&
       (f.kind === null || s.kind.label === f.kind),
   );

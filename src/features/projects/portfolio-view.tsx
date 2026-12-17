@@ -20,6 +20,7 @@ import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
+import { bezOgonkow } from "@/features/pages/table-model";
 import { AddProjectDialog } from "./add-project-dialog";
 import { AreasDialog } from "./areas-dialog";
 import { BEZ_MIEJSCA, seriesLabel } from "./blocks-model";
@@ -222,7 +223,7 @@ export function PortfolioView({ data: zSerwera }: { data: ProjectsData }) {
   const poTerminie = (a: Project, b: Project) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
   const poKondycji = (a: Project, b: Project) => ranga.get(a.id)! - ranga.get(b.id)!;
   const trafione = wObszarze
-    .filter((p) => [p.title, p.repo, nazwaObszaru.get(p.areaId) ?? ""].some((x) => x.toLowerCase().includes(fraza.toLowerCase())))
+    .filter((p) => [p.title, p.repo, nazwaObszaru.get(p.areaId) ?? ""].some((x) => bezOgonkow(x).includes(bezOgonkow(fraza))))
     .sort((a, b) => (sort === "condition" ? poKondycji(a, b) || poTerminie(a, b) : poTerminie(a, b) || poKondycji(a, b)));
   const wiersze = trafione.filter((p) => p.status === zakladka);
 

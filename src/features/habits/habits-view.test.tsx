@@ -198,9 +198,10 @@ describe("nawyk ilościowy", () => {
     expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("c", "2026-11-16", 20);
   });
 
-  it("„Zapisz” bez zmiany ilości w odhaczonym dniu tylko zamyka okienko", async () => {
-    pokaz(dane({ habits: [nawyk("c", "Książka", { goalQty: 20, goalUnit: "min" })], checks: [{ habitId: "c", date: "2026-11-16" }] }));
+  it("„Zapisz” bez zmiany ilości w odhaczonym dniu tylko zamyka okienko; widać w nim zapisane minuty, nie cel", async () => {
+    pokaz(dane({ habits: [nawyk("c", "Książka", { goalQty: 20, goalUnit: "min" })], checks: [{ habitId: "c", date: "2026-11-16" }], progress: [{ habitId: "c", date: "2026-11-16", qty: 45 }] }));
     await userEvent.click(dzien("Książka", "pon. 16.11"));
+    expect(screen.getByLabelText("Zrobiona ilość")).toHaveValue("45");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     expect(screen.queryByLabelText("Zrobiona ilość")).toBeNull();
     expect(akcje.setHabitProgress).not.toHaveBeenCalled();

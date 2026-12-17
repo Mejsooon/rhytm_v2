@@ -84,8 +84,14 @@ describe("TodayHabits", () => {
 
   it("bez nawyków na dziś: „Dodaj nawyk” woła onCreate", async () => {
     const onCreate = vi.fn();
-    renderuj({ habits: [], onCreate });
+    renderuj({ habits: [], allHabits: [], onCreate });
     await userEvent.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
     expect(onCreate).toHaveBeenCalled();
+  });
+
+  it("gdy nawyki są, ale na dziś nic nie zostało, nie mówi „Brak nawyków”", () => {
+    renderuj({ habits: [] });
+    expect(screen.getByText("Na dziś nic nie zostało")).toBeInTheDocument();
+    expect(screen.queryByText("Brak nawyków")).toBeNull();
   });
 });

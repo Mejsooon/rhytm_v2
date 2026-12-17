@@ -74,18 +74,27 @@ export function useSave(flush?: () => Promise<boolean>) {
   return { pending, zapisz };
 }
 
+// Element, do którego wróci fokus po ostatnio otwartym oknie; null = żadne nie jest otwarte
+let powrot: { element: Element | null } | null = null;
+
 // Okno bez własnego przycisku otwierającego: po zamknięciu fokus wraca do elementu sprzed otwarcia
 export function useReturnFocus() {
-  const przed = useRef<Element | null>(null);
+  const przed = useRef<typeof powrot>(null);
   return {
     onOpenAutoFocus: () => {
       // Okno otwarte z menu: pozycja menu zaraz znika, więc fokus wraca do przycisku tego menu
       const menu = document.activeElement?.closest("[role=menu]");
-      przed.current = menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : document.activeElement;
+      // Okno w miejsce poprzedniego („Zaplanuj ten bieg”): kliknięty przycisk zniknął razem z nim, więc przejmuje jego powrót
+      const zamiast = document.activeElement === document.body ? powrot : null;
+      przed.current = zamiast ? { ...zamiast } : { element: menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : document.activeElement };
+      powrot = przed.current;
     },
     onCloseAutoFocus: (e: Event) => {
       e.preventDefault();
-      if (przed.current instanceof HTMLElement) przed.current.focus();
+      // Nowe okno już trzyma fokus
+      if (document.activeElement?.closest("[role=dialog]") && powrot !== przed.current) return;
+      if (powrot === przed.current) powrot = null;
+      if (przed.current?.element instanceof HTMLElement) przed.current.element.focus();
     },
   };
 }

@@ -434,11 +434,9 @@ export function BlockPopover({
                   : null;
               const ilosc = !cel
                 ? 0
-                : done
-                  ? cel.qty
-                  : (progress.find(
-                      (p) => p.habitId === habit.id && p.date === n.date,
-                    )?.qty ?? 0);
+                : (progress.find(
+                    (p) => p.habitId === habit.id && p.date === n.date,
+                  )?.qty ?? (done ? cel.qty : 0));
               const postep = cel
                 ? `${formatQty(ilosc)} z ${formatQty(cel.qty)} ${cel.unit}`
                 : null;

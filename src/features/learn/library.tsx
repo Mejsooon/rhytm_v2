@@ -23,6 +23,7 @@ import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
+import { bezOgonkow } from "@/features/pages/table-model";
 import { deleteBook, patchBook, restoreBook, undoBook, type BookUndo } from "./book-actions";
 import { BookCover } from "./book-cover";
 import { BEZ_AUTORA, BOOK_STATUS, bookPct, tysiace, type Book, type BookStatus, type LearnData } from "./model";
@@ -245,9 +246,9 @@ export function Library({
     }
   }
 
-  const fraza = szukane.trim().toLowerCase();
+  const fraza = bezOgonkow(szukane.trim());
   const pokazane = data.books
-    .filter((b) => (zakladka === "all" || b.status === zakladka) && `${b.title} ${b.author}`.toLowerCase().includes(fraza))
+    .filter((b) => (zakladka === "all" || b.status === zakladka) && bezOgonkow(`${b.title} ${b.author}`).includes(fraza))
     .sort(SORTY[sort].f);
 
   // Książki w trakcie zapisu: drugie kliknięcie w zamykające się menu nie zapisuje drugi raz

@@ -4,6 +4,7 @@ import { addDays } from "@/features/calendar/view-range";
 import type { Readout } from "@/features/learn/model";
 import { plPlural } from "@/features/sport/model";
 import type { SecretValue } from "@/features/vault/crypto";
+import { bezOgonkow } from "@/features/pages/table-model";
 
 export type Category = { id: string; name: string };
 // "broken" = w bazie leży coś, co nie jest szyfrogramem
@@ -174,13 +175,13 @@ export function filterEntries(
   f: { tab: string | null; issue: Issue | null; q: string },
 ): Entry[] {
   const tab = entries.some((e) => e.categoryId === f.tab) ? f.tab : null;
-  const q = f.q.trim().toLowerCase();
+  const q = bezOgonkow(f.q.trim());
   const repeated = repeatedPrints(checks);
   return entries
     .filter(
       (e) =>
         (tab === null || e.categoryId === tab) &&
-        (!q || `${e.service} ${e.login}`.toLowerCase().includes(q)) &&
+        (!q || bezOgonkow(`${e.service} ${e.login}`).includes(q)) &&
         (!f.issue || issuesOf(e, checks, today, repeated)[f.issue]),
     )
     .sort(byService);

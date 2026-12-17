@@ -306,6 +306,17 @@ database.implementation.render = function (this: ThisParameterType<typeof rysujB
 // Kod dostaje kolory jak reszta bloków z tekstem, cytat po Enterze w pustym wraca do akapitu
 const kod = createCodeBlockSpec();
 const cytat = createQuoteBlockSpec();
+// Pole wyboru bierze nazwę z tekstu zadania; w pustym zostaje „Zadanie”
+const zadanie = createCheckListItemBlockSpec();
+const rysujZadanie = zadanie.implementation.render!;
+zadanie.implementation.render = function (this: ThisParameterType<typeof rysujZadanie>, block, editor) {
+  const widok = rysujZadanie.call(this as never, block, editor);
+  widok.contentDOM!.id = `zadanie-${block.id}`;
+  const pole = widok.dom.querySelector("input")!;
+  pole.setAttribute("aria-label", "Zadanie");
+  pole.setAttribute("aria-labelledby", widok.contentDOM!.id);
+  return widok;
+};
 const kolorTekstu = (type: "textColor" | "backgroundColor") =>
   createStyleSpec(
     { type, propSchema: "string" },
@@ -324,7 +335,7 @@ export const schema = BlockNoteSchema.create({
     heading: createHeadingBlockSpec({ levels: [1, 2, 3], allowToggleHeadings: false }),
     bulletListItem: createBulletListItemBlockSpec(),
     numberedListItem: createNumberedListItemBlockSpec(),
-    checkListItem: createCheckListItemBlockSpec(),
+    checkListItem: zadanie,
     toggleListItem: createToggleListItemBlockSpec(),
     callout: callout(),
     quote: { ...cytat, implementation: { ...cytat.implementation, experimental_keyboard: { emptyEnterResets: true } } },

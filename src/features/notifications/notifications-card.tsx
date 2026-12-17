@@ -5,6 +5,8 @@
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
+import { ACCOUNT_MODULES } from "@/features/modules/model";
+import { useAccountModules } from "@/features/modules/modules-context";
 import { useAutosave } from "@/features/settings/autosave";
 import { BTN_S, Foot, hourOptions, Pick, Row, RowError, Section, Toggle } from "@/features/settings/section";
 import { plPlural } from "@/features/sport/model";
@@ -12,7 +14,7 @@ import { describeUserAgent } from "@/lib/user-agent";
 import { saveNotificationSettings, sendTestPush } from "./actions";
 import { DevicesCard, type DeviceItem } from "./devices-card";
 import { HabitRemindersCard, type HabitReminderItem } from "./habit-reminders-card";
-import { KIND_GROUPS, KIND_KEYS, type KindKey } from "./kinds";
+import { KIND_GROUPS, type KindKey } from "./kinds";
 import { usePushDevice, type PushStan } from "./use-push-device";
 
 export type NotificationSettings = Record<KindKey, boolean> & {
@@ -47,6 +49,13 @@ export function NotificationsTab({
     }),
   );
   const wlaczone = (klucze: readonly KindKey[]) => klucze.filter((k) => value[k]).length;
+  // Powiadomienia z modułu spoza konta nie przychodzą, więc ich nie pokazujemy; ustawienia wracają razem z modułem
+  const moduly = useAccountModules();
+  const grupy = KIND_GROUPS.filter((g) => {
+    const modul = ACCOUNT_MODULES.find((m) => m.label === g.module);
+    return !modul || moduly.includes(modul.key);
+  });
+  const rodzaje: KindKey[] = grupy.flatMap((g) => g.kinds.map((k) => k.key));
 
   return (
     <>
@@ -56,10 +65,10 @@ export function NotificationsTab({
         nr="03"
         title="Rodzaje"
         description="Wybierz, o czym chcesz wiedzieć. Bez pusha wybrane powiadomienia i tak znajdziesz pod dzwonkiem."
-        meta={`${wlaczone(KIND_KEYS)} z ${KIND_KEYS.length} wł.`}
+        meta={`${wlaczone(rodzaje)} z ${rodzaje.length} wł.`}
       >
         <RowError>{error}</RowError>
-        {KIND_GROUPS.map((g) => (
+        {grupy.map((g) => (
           <div key={g.module} role="group" aria-label={g.module}>
             <div className="flex h-9 items-center justify-between border-t border-black/[.07] bg-[#fafafa] px-6">
               <span className="kk">

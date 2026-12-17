@@ -63,6 +63,7 @@ export function AgendaView({
   today,
   nowMinutes,
   clock,
+  currency = "zł",
   selectedKey,
   openRenewalKey,
   onBlockClick,
@@ -94,6 +95,8 @@ export function AgendaView({
   // Minuty od północy dziś: od nich zależy status dzisiejszych treningów
   nowMinutes: number;
   clock: "24" | "12";
+  // Symbol waluty z profilu przy kwotach odnowień
+  currency?: string;
   // Wiersz z otwartym dymkiem
   selectedKey: string | null;
   openRenewalKey: string | null;
@@ -226,7 +229,7 @@ export function AgendaView({
                   <span className="w-24 flex-none font-mono text-xs text-[#52525b]">cały dzień</span>
                   <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-[#71717a]" />
                   <b className="min-w-0 flex-1 truncate font-medium">
-                    {o.title + (o.amount !== null ? ` · ${formatMoney(o.amount)} zł` : "")}
+                    {o.title + (o.amount !== null ? ` · ${formatMoney(o.amount)} ${currency}` : "")}
                   </b>
                   <Badge className={`h-[22px] px-2 ${PLAKIETKA.odnowienie}`}>Odnowienie</Badge>
                 </button>

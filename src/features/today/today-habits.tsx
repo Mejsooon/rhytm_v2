@@ -2,7 +2,7 @@
 
 // „04 · Nawyki” wg CMTodayFlow (.hb, .ck, .wd, .d7, .pc; spec makiety §6): odhaczenie, nazwa z podpisem
 // (harmonogram i godzina), ostatnie 7 dni z dzisiejszym kwadratem w obwódce, seria i skuteczność z 30 dni.
-// Bez nawyków: pusty stan z CMEmptyToday. Lista przychodzi gotowa z `todayHabits` (model.ts).
+// Bez nawyków: pusty stan z CMEmptyToday; gdy są, ale nie na dziś albo z celem tygodnia już spełnionym: jedno zdanie. Lista przychodzi gotowa z `todayHabits` (model.ts).
 import Link from "next/link";
 import { useState } from "react";
 import { Check } from "lucide-react";
@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { HabitQtyPopover } from "@/features/habits/habit-qty-popover";
 import type { HabitQty } from "@/features/habits/load-habits";
-import { lastSevenDays, scheduleOn, successRate30, type Checks, type Habit } from "@/features/habits/model";
+import { archivedSince, lastSevenDays, scheduleOn, successRate30, type Checks, type Habit } from "@/features/habits/model";
 import { describeSchedule } from "@/features/habits/text";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -82,7 +82,12 @@ export function TodayHabits({
           Wszystkie →
         </Link>
       </div>
-      {habits.length === 0 ? (
+      {habits.length === 0 && allHabits.some((h) => h.showOnToday && archivedSince(h, today) === null) ? (
+        <p className="m-0 px-6 py-5 text-[13.5px] text-muted-foreground">
+          <b className="block text-[15px] font-semibold text-foreground">Na dziś nic nie zostało</b>
+          Cele tygodnia są spełnione albo dziś nie ma nic w planie.
+        </p>
+      ) : habits.length === 0 ? (
         <div className="flex flex-col items-start gap-1.5 px-6 py-5">
           <b className="text-[15px] font-semibold">Brak nawyków</b>
           <p className="m-0 max-w-[520px] text-[13.5px] text-muted-foreground">

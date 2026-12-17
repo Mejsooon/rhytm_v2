@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { LIMIT_EVENT, LIMIT_INFO, showLimit } from "@/features/plan/limits";
 import { setModule } from "./actions";
 import { ACCOUNT_MODULES, moduleOfHref, type AccountModule } from "./model";
+import { ModulesContext } from "./modules-context";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const LIMIT = LIMIT_INFO.modules.limit;
@@ -154,7 +155,7 @@ export function ModuleMenu({
 export function ModuleGate({ modules, children }: { modules: AccountModule[]; children: React.ReactNode }) {
   const [trwa, startTransition] = React.useTransition();
   const klucz = moduleOfHref(usePathname());
-  if (klucz === null || modules.includes(klucz)) return children;
+  if (klucz === null || modules.includes(klucz)) return <ModulesContext value={modules}>{children}</ModulesContext>;
   const modul = ACCOUNT_MODULES.find((m) => m.key === klucz)!;
   const Ikona = NAV_MODULES.find((n) => n.key === klucz)!.icon;
   return (

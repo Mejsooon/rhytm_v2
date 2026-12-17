@@ -15,7 +15,8 @@ export function dayState(habit: Habit, checks: Checks, progress: HabitQty[], dat
   const done = checks.get(habit.id)?.has(date) ?? false;
   const wPlanie = canCheck(habit, date, today);
   const goal = wPlanie && habit.goalQty && habit.goalUnit ? { qty: habit.goalQty, unit: habit.goalUnit } : null;
-  const qty = goal ? (done ? goal.qty : (progress.find((p) => p.habitId === habit.id && p.date === date)?.qty ?? 0)) : null;
+  const zapisana = progress.find((p) => p.habitId === habit.id && p.date === date)?.qty;
+  const qty = goal ? (zapisana ?? (done ? goal.qty : 0)) : null;
   return {
     done,
     active: wPlanie || done,

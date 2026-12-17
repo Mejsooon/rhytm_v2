@@ -324,4 +324,9 @@ describe("MonthGrid: odnowienia subskrypcji", () => {
       "true",
     );
   });
+
+  it("kwota odnowienia ma walutę z profilu", () => {
+    wyrenderuj([], { renewals: [NETFLIX], currency: "€" });
+    expect(screen.getByRole("button", { name: "Netflix · 43,00 €" })).toBeInTheDocument();
+  });
 });

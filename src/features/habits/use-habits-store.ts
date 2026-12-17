@@ -43,11 +43,11 @@ export function nalozZmiane({ checks, progress }: Dane, z: Zmiana): Dane {
   if (z.done) dni.add(z.date);
   else dni.delete(z.date);
   mapa.set(z.habitId, dni);
-  // Zwykłe odhaczenie i pełny cel kasują częściową ilość, jak akcje serwera
+  // Zwykłe odhaczenie kasuje ilość, jak akcje serwera; wpisana zostaje, także minuty ponad cel
   const reszta = progress.filter((p) => p.habitId !== z.habitId || p.date !== z.date);
   return {
     checks: mapa,
-    progress: z.qty && !z.done ? [...reszta, { habitId: z.habitId, date: z.date, qty: z.qty }] : reszta,
+    progress: z.qty ? [...reszta, { habitId: z.habitId, date: z.date, qty: z.qty }] : reszta,
   };
 }
 

@@ -17,7 +17,7 @@ export function HabitQtyPopover({
   onSave,
 }: {
   habit: { name: string; goalQty: number; goalUnit: string };
-  // Dotychczasowy częściowy postęp
+  // Zapisana ilość; 0 przy odhaczonym dniu = sam cel
   qty: number;
   done: boolean;
   trigger: React.ReactNode;
@@ -28,6 +28,7 @@ export function HabitQtyPopover({
 }) {
   const [open, setOpen] = useState(false);
   const [tekst, setTekst] = useState("");
+  const start = formatQty(done && qty === 0 ? habit.goalQty : qty);
   // Krok przycisków: ćwierć celu (2 l → 0,5; 20 min → 5)
   const krok = Math.max(0.01, Math.round((habit.goalQty / 4) * 100) / 100);
   const liczba = Number(tekst.replace(",", "."));
@@ -46,7 +47,7 @@ export function HabitQtyPopover({
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
-        if (o) setTekst(formatQty(done ? habit.goalQty : qty));
+        if (o) setTekst(start);
       }}
       align={align}
       width={220}
@@ -58,8 +59,7 @@ export function HabitQtyPopover({
         onSubmit={(e) => {
           e.preventDefault();
           if (!poprawna) return;
-          // Odhaczony dzień może mieć zapisane więcej niż podpowiadany cel, więc bez zmiany nic nie nadpisujemy
-          if (done && formatQty(liczba) === formatQty(habit.goalQty)) setOpen(false);
+          if (done && formatQty(liczba) === start) setOpen(false);
           else zapisz(liczba);
         }}
       >
