@@ -206,6 +206,7 @@ export async function loadChecks(
 }
 
 // Minuty odhaczonych dni w postaci ilości: okienko pokazuje „45”, a nie cel „20”. Nawyk, który zmienił jednostkę, odpada.
+// Stoją przed częściowymi, bo przerwany zapis może zostawić w bazie oba wiersze, a ekrany biorą pierwszy.
 export function checkedQty(checks: CheckedDay[], habits: Habit[]): HabitQty[] {
   const minutowe = new Set(habits.filter((h) => isMinutes(h.goalUnit ?? null)).map((h) => h.id));
   return checks.flatMap((c) => (c.minutes && minutowe.has(c.habitId) ? [{ habitId: c.habitId, date: c.date, qty: c.minutes }] : []));
@@ -295,7 +296,7 @@ export async function loadBlockHabits(
   return {
     habits,
     checks,
-    progress: [...progress, ...checkedQty(odhaczenia, habits)],
+    progress: [...checkedQty(odhaczenia, habits), ...progress],
   };
 }
 
@@ -307,6 +308,8 @@ export async function loadHabitsPage(
 ): Promise<HabitsPageData> {
   const profil = await loadProfile(supabase, userId);
   const odSnu = addDays(profil.today, -60);
+  // Tyle dni da się kliknąć w tabeli
+  const odTygodnia = addDays(profil.today, -6);
 
   const [
     nawykiRes,
@@ -336,11 +339,7 @@ export async function loadHabitsPage(
       .eq("user_id", userId)
       .gte("date", odSnu)
       .order("date", { ascending: true }),
-    // Tyle dni da się kliknąć w tabeli
-    loadProgress(supabase, userId, {
-      from: addDays(profil.today, -6),
-      to: profil.today,
-    }),
+    loadProgress(supabase, userId, { from: odTygodnia, to: profil.today }),
     loadSeriesAndPush(supabase, userId, profil.today),
   ]);
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pustą listę
@@ -360,9 +359,9 @@ export async function loadHabitsPage(
     todayCount: habits.filter(
       (h) => h.showOnToday && archivedSince(h, profil.today) === null,
     ).length,
-    checks: odhaczenia,
+    checks: odhaczenia.map(({ habitId, date }) => ({ habitId, date })),
     sleepLogs: mapSleepLogs((senRes.data ?? []) as SleepRow[]),
-    progress: [...progress, ...checkedQty(odhaczenia, habits)],
+    progress: [...checkedQty(odhaczenia.filter((c) => c.date >= odTygodnia), habits), ...progress],
   };
 }
 
@@ -467,6 +466,6 @@ export async function loadHabitDetail(
       date: n.date,
       text: n.text,
     })),
-    progress: [...progress, ...checkedQty(odhaczenia, szczegoly)],
+    progress: [...checkedQty(odhaczenia, szczegoly), ...progress],
   };
 }

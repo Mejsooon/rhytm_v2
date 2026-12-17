@@ -102,7 +102,7 @@ export function CourseSheet({
       <SheetContent
         {...fokus}
         onOpenAutoFocus={(e) => {
-          fokus.onOpenAutoFocus();
+          fokus.onOpenAutoFocus(e);
           // Fokus na panelu, a nie na przełączniku statusu, który strzałką zmieniłby status kursu
           e.preventDefault();
           (e.target as HTMLElement).focus();

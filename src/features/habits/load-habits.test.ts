@@ -182,6 +182,8 @@ describe("loadHabitsPage", () => {
   });
 
   it("minuty odhaczonego dnia wracają jako ilość, ale tylko przy celu w minutach", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-18T10:00:00Z"));
     const dni = [{ habit_id: NAWYK, date: "2026-11-17", minutes: 45 }, { habit_id: NAWYK, date: "2026-11-16", minutes: null }];
     for (const [unit, progress] of [["min", [{ habitId: NAWYK, date: "2026-11-17", qty: 45 }]], ["strony", []]] as const) {
       const t = tabele();
@@ -190,6 +192,7 @@ describe("loadHabitsPage", () => {
       t.habit_checks = fakeTable({ data: dni });
       expect((await loadHabitsPage(klient(t), "u1")).progress).toEqual(progress);
     }
+    vi.useRealTimers();
   });
 
   it("scala ilości z dwóch stron", async () => {

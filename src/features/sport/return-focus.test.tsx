@@ -41,3 +41,43 @@ it("okno otwarte w miejsce poprzedniego trzyma fokus, a po zamknięciu oddaje go
     await waitFor(() => expect(screen.getByRole("button", { name: "Otwórz" })).toHaveFocus());
   }
 });
+
+// Jak zapis projektu, który kończy się pytaniem: przycisk wyłączony na czas zapisu zostawia fokus na stronie
+function Pytanie() {
+  const [okna, setOkna] = useState(0);
+  return (
+    <>
+      <button onClick={() => setOkna(1)}>Otwórz</button>
+      {okna > 0 && (
+        <SportDialog title="Pod spodem" pending={false} actions={null} onClose={() => setOkna(0)}>
+          <button
+            onClick={(e) => {
+              e.currentTarget.blur();
+              setTimeout(() => setOkna(2), 10);
+            }}
+          >
+            Zapisz
+          </button>
+        </SportDialog>
+      )}
+      {okna > 1 && (
+        <SportDialog title="Pytanie" pending={false} actions={null} onClose={() => setOkna(1)}>
+          <input aria-label="Pole" />
+        </SportDialog>
+      )}
+    </>
+  );
+}
+
+it("po zamknięciu okna nad oknem fokus zostaje w oknie pod spodem, a na końcu wraca na ekran", async () => {
+  const user = userEvent.setup();
+  render(<Pytanie />);
+  await user.click(screen.getByRole("button", { name: "Otwórz" }));
+  await user.click(screen.getByRole("button", { name: "Zapisz" }));
+  await screen.findByRole("dialog", { name: "Pytanie" });
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Pytanie" })).toBeNull());
+  await waitFor(() => expect(screen.getByRole("dialog", { name: "Pod spodem" }).contains(document.activeElement)).toBe(true));
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Otwórz" })).toHaveFocus());
+});

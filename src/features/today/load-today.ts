@@ -330,7 +330,7 @@ export async function loadToday(
       eveningSummaryMin: potwierdzanie.eveningSummaryMin,
       autoRoutines: potwierdzanie.autoRoutines,
     },
-    progress: [...progress, ...checkedQty(odhaczenia.filter((c) => c.date >= wczoraj), habits)],
+    progress: [...checkedQty(odhaczenia.filter((c) => c.date >= wczoraj), habits), ...progress],
     templates: szablonyRes.data ?? [],
     activityKinds: rodzajeRes.data ?? [],
     today,

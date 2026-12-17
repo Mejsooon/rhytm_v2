@@ -74,27 +74,37 @@ export function useSave(flush?: () => Promise<boolean>) {
   return { pending, zapisz };
 }
 
-// Element, do którego wróci fokus po ostatnio otwartym oknie; null = żadne nie jest otwarte
-let powrot: { element: Element | null } | null = null;
+// Otwarte okna od wierzchniego: gdzie wróci fokus, ramka okna i okno pod spodem
+type Okno = { powrot: Element | null; ramka: Element; pod: Okno | null };
+let wierzch: Okno | null = null;
 
 // Okno bez własnego przycisku otwierającego: po zamknięciu fokus wraca do elementu sprzed otwarcia
 export function useReturnFocus() {
-  const przed = useRef<typeof powrot>(null);
+  const moje = useRef<Okno | null>(null);
   return {
-    onOpenAutoFocus: () => {
+    onOpenAutoFocus: (e: Event) => {
       // Okno otwarte z menu: pozycja menu zaraz znika, więc fokus wraca do przycisku tego menu
       const menu = document.activeElement?.closest("[role=menu]");
+      const powrot = menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : document.activeElement;
       // Okno w miejsce poprzedniego („Zaplanuj ten bieg”): kliknięty przycisk zniknął razem z nim, więc przejmuje jego powrót
-      const zamiast = document.activeElement === document.body ? powrot : null;
-      przed.current = zamiast ? { ...zamiast } : { element: menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : document.activeElement };
-      powrot = przed.current;
+      const zamiast = wierzch && !wierzch.ramka.isConnected ? wierzch : null;
+      moje.current = {
+        powrot: zamiast && powrot === document.body ? zamiast.powrot : powrot,
+        ramka: e.currentTarget as Element,
+        pod: zamiast ? zamiast.pod : wierzch,
+      };
+      wierzch = moje.current;
     },
     onCloseAutoFocus: (e: Event) => {
       e.preventDefault();
-      // Nowe okno już trzyma fokus
-      if (document.activeElement?.closest("[role=dialog]") && powrot !== przed.current) return;
-      if (powrot === przed.current) powrot = null;
-      if (przed.current?.element instanceof HTMLElement) przed.current.element.focus();
+      const okno = moje.current;
+      // Nowe okno weszło w miejsce tego i już trzyma fokus
+      const zastapione = wierzch !== okno && wierzch?.ramka.isConnected;
+      while (wierzch && !wierzch.ramka.isConnected) wierzch = wierzch.pod;
+      if (!okno || zastapione) return;
+      // Przycisk wyłączony na czas zapisu oddaje fokus stronie: wtedy wraca on do okna pod spodem, a nie za nie
+      const cel = okno.powrot !== document.body && okno.powrot?.isConnected ? okno.powrot : okno.pod?.ramka;
+      if (cel instanceof HTMLElement) cel.focus();
     },
   };
 }
