@@ -269,3 +269,33 @@ it("„Pokaż tytuł bazy” chowa nazwę tylko w otwartym widoku, a po włącze
   await u.click(screen.getByRole("switch", { name: "Pokaż tytuł bazy" }));
   expect(tytul()!.value).toBe("Na co zbieram");
 });
+
+it("własna ikona widoku: zapisuje się w widoku, nie gubi wpisanej nazwy, a po usunięciu wraca ikona układu", async () => {
+  const u = pokaz(zakupy());
+  const zakladka = () => within(screen.getByRole("group", { name: "Widoki" })).getAllByRole("button")[0];
+  const ikona = () => zakladka().querySelector("[data-page-icon]")?.getAttribute("data-page-icon") ?? null;
+  const ostatnie = () => akcje.saveTableSettings.mock.calls.at(-1)![1].views as { name: string; icon: string }[];
+  const stara = zakladka().textContent;
+  expect(ikona()).toBeNull();
+
+  await u.click(zakladka());
+  await u.click(await screen.findByRole("menuitem", { name: "Zmień nazwę" }));
+  const nazwa = await screen.findByRole("textbox", { name: "Nazwa widoku" });
+  await waitFor(() => expect(document.activeElement).toBe(nazwa));
+  await u.clear(nazwa);
+  await u.type(nazwa, "Zakupy");
+  await u.click(screen.getByRole("button", { name: "Zmień ikonę widoku" }));
+  await u.click(document.querySelector<HTMLElement>("[data-id=star]")!);
+  expect(ikona()).toBe("star");
+  expect((screen.getByRole("textbox", { name: "Nazwa widoku" }) as HTMLInputElement).value).toBe("Zakupy");
+  expect(zakladka().textContent).toBe(stara);
+  await u.type(screen.getByRole("textbox", { name: "Nazwa widoku" }), "{Enter}");
+  await waitFor(() => expect(ostatnie()[0]).toMatchObject({ name: "Zakupy", icon: "lucide:star#0" }));
+  expect(ostatnie().slice(1).every((v) => v.icon === "")).toBe(true);
+
+  await u.click(screen.getByRole("button", { name: "Ustawienia widoku" }));
+  await u.click(screen.getByRole("button", { name: "Zmień ikonę widoku" }));
+  await u.click(screen.getByRole("button", { name: "Usuń ikonę" }));
+  expect(ikona()).toBeNull();
+  await waitFor(() => expect(ostatnie()[0].icon).toBe(""));
+});

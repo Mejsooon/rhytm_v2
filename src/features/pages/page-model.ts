@@ -4,6 +4,7 @@
 import { csvToValues, dataZTekstu, liczbaZTekstu, toCsv, type CsvMapping } from "./csv";
 import { FIELD_TYPE_META, formatMoney, isRecurringValue, normalizeValue, optionColor, PAL } from "./fields";
 import type { CellValue, FieldConfig, FieldOption, FieldType, NumberFormat, OptionRole, PageField } from "./fields";
+import { parseIcon } from "./icons";
 import { rowsForm, rowsLabel } from "./rows-label";
 import type { FilterCond, PageRow, SortKey, StoredSettings, TableSettings, TableView, ViewLayout, ViewState } from "./table-model";
 import { bezOgonkow } from "./table-model";
@@ -593,17 +594,17 @@ export function readSettings(raw: unknown, fields: PageField[]): TableSettings {
   };
   const zapisane = lista<unknown>(s.views).filter(czyWidok);
   let views: TableView[];
-  if (s.version === 2) views = zapisane.map((v) => ({ id: v.id, name: v.name, ...stan(v, v.layout) }));
+  if (s.version === 2) views = zapisane.map((v) => ({ id: v.id, name: v.name, icon: parseIcon(v.icon) ? v.icon : "", ...stan(v, v.layout) }));
   else {
     const otwarty = zapisane.find((v) => v.id === s.active_view_id);
     const naEkranie = { filters: s.filters, sort: s.sort, hidden_field_ids: s.hidden_field_ids };
     // Najdawniejszy zapis nie miał all_view: filters i sort należały wtedy do „Wszystkich” także przy otwartym widoku
     const wszystkie = otwarty && s.all_view ? { filters: [], ...obiekt<object>(s.all_view) } : naEkranie;
-    const pierwszy = { id: "all", name: "", ...stan(wszystkie, s.layout) };
+    const pierwszy = { id: "all", name: "", icon: "", ...stan(wszystkie, s.layout) };
     views = [{ ...pierwszy, name: VIEW_NAMES[pierwszy.layout] }];
-    for (const v of zapisane) views.push({ id: v.id, name: uniqueViewName(v.name, views), ...stan(otwarty === v && s.all_view ? naEkranie : v, "table") });
+    for (const v of zapisane) views.push({ id: v.id, name: uniqueViewName(v.name, views), icon: "", ...stan(otwarty === v && s.all_view ? naEkranie : v, "table") });
   }
-  if (!views.length) views = [{ id: "all", name: VIEW_NAMES.table, ...stan({}, "table") }];
+  if (!views.length) views = [{ id: "all", name: VIEW_NAMES.table, icon: "", ...stan({}, "table") }];
   const otwarty = views.find((v) => v.id === s.active_view_id) ?? views[0];
   return {
     ...stanWidoku(otwarty),
@@ -640,6 +641,7 @@ export function uniqueViewName(name: string, views: Pick<TableView, "name">[]): 
 export const newView = (layout: ViewLayout, views: TableView[] = []): TableView => ({
   id: crypto.randomUUID(),
   name: uniqueViewName(VIEW_NAMES[layout], views),
+  icon: "",
   layout,
   filters: [],
   sort: [],
@@ -664,6 +666,9 @@ export function renameView(settings: TableSettings, id: string, name: string): P
   const nazwa = name.trim().slice(0, 40);
   return nazwa ? { views: settings.views.map((v) => (v.id === id ? { ...v, name: nazwa } : v)) } : {};
 }
+export const setViewIcon = (settings: TableSettings, id: string, icon: string): Partial<TableSettings> => ({
+  views: settings.views.map((v) => (v.id === id ? { ...v, icon } : v)),
+});
 // Ostatni widok zostaje
 export function removeView(settings: TableSettings, id: string): Partial<TableSettings> {
   const views = settings.views.filter((v) => v.id !== id);

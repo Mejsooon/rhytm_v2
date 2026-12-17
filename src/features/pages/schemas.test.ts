@@ -9,6 +9,10 @@ it("ustawienia bazy: ukryte kolumny do 200 pozycji, widoków do 30", () => {
   expect(ok([{ ...widok, hidden_field_ids: ["a".repeat(65)] }])).toBe(false);
   expect(ok([{ ...widok, hidden_field_ids: Array(201).fill("a") }])).toBe(false);
   expect(ok(Array(31).fill(widok))).toBe(false);
+  // Bez `icon` wysyła karta otwarta przed wdrożeniem
+  expect(storedSettingsSchema.parse({ version: 2, views: [widok], active_view_id: "w1", column_widths: {} }).views[0].icon).toBe("");
+  expect(ok([{ ...widok, icon: "lucide:star#0" }])).toBe(true);
+  expect(ok([{ ...widok, icon: "https://x.test/a.png" }])).toBe(false);
 });
 
 describe("importOptionsSchema", () => {

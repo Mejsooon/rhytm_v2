@@ -6,16 +6,50 @@ import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import type { DatabaseStore } from "../database-store";
 import { Drawing } from "../editor/block-icon";
-import { duplicateView, LAYOUTS, MAX_VIEWS, removeView, renameView, VIEW_NAMES, type TableSettings, type ViewLayout } from "../page-model";
+import { IconPicker } from "../icon-picker";
+import { PageIcon } from "../page-icon";
+import { duplicateView, LAYOUTS, MAX_VIEWS, removeView, renameView, setViewIcon, VIEW_NAMES, type TableSettings, type ViewLayout } from "../page-model";
+import type { TableView } from "../table-model";
 import { KK, MENU, MENU_OKNO, MENU_USUN, NARZEDZIE, Sliders } from "./parts";
 
 // Kafel układu (.vg button); ten sam w „+” i w ustawieniach widoku
 export const KAFEL =
   "flex h-[58px] cursor-pointer flex-col items-center justify-center gap-[5px] rounded-[7px] border border-black/10 bg-white p-0 text-[13.5px] leading-5 text-[#3f3f46] outline-none hover:bg-black/[.03] focus-visible:shadow-focus aria-checked:border-[#18181b] aria-checked:text-[#18181b] aria-checked:shadow-[inset_0_0_0_1px_#18181b]";
+
+// Przycisk ikony przy nazwie widoku (.vi-b); bez własnej ikony widać ikonę układu.
+// Przesunięcia równają wybór ikony (372 px) do krawędzi okienka, w którym stoi przycisk.
+export function ViewIconButton({ store, view, alignOffset, sideOffset }: { store: DatabaseStore; view: TableView; alignOffset: number; sideOffset: number }) {
+  const [otwarte, setOtwarte] = useState(false);
+  useLayoutEffect(() => () => setOtwarte(false), []);
+  return (
+    <Popover open={otwarte} onOpenChange={setOtwarte}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label="Zmień ikonę widoku"
+          title="Zmień ikonę widoku"
+          className="grid size-9 flex-none cursor-pointer place-items-center rounded-[6px] border border-black/10 bg-white p-0 text-[#52525b] outline-none hover:bg-black/5 focus-visible:shadow-focus aria-expanded:bg-black/5"
+        >
+          <PageIcon icon={view.icon} size={18} empty={<Drawing name={view.layout} size={16} />} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" alignOffset={alignOffset} sideOffset={sideOffset} collisionPadding={8} aria-label="Ikona widoku" className="w-auto border-0 bg-transparent p-0 shadow-none">
+        <IconPicker
+          value={view.icon}
+          onPick={(icon, opcje) => {
+            store.setSettings(setViewIcon(store.settings, view.id, icon));
+            if (!opcje?.keepOpen) setOtwarte(false);
+          }}
+          onClose={() => setOtwarte(false)}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 // onOpen: przejście do innego widoku razem z podaną zmianą ustawień
 export function ViewTabs({ store, onOpen, onAdd, onSettings }: { store: DatabaseStore; onOpen: (patch: Partial<TableSettings>) => void; onAdd: (layout: ViewLayout) => void; onSettings: () => void }) {
@@ -61,7 +95,7 @@ export function ViewTabs({ store, onOpen, onAdd, onSettings }: { store: Database
                       onClick={() => !on && onOpen({ active_view_id: v.id })}
                       className="inline-flex h-[30px] max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-[6px] border-0 bg-transparent px-2.5 text-[14px] leading-5 text-[#52525b] outline-none hover:bg-black/[.04] focus-visible:shadow-focus aria-pressed:bg-black/[.06] aria-pressed:text-[#18181b] [&>svg]:flex-none [&>svg]:text-[#6b6b73] aria-pressed:[&>svg]:text-[#18181b]"
                     >
-                      <Drawing name={v.layout} size={16} />
+                      <PageIcon icon={v.icon} size={16} empty={<Drawing name={v.layout} size={16} />} />
                       <span className="truncate">{v.name}</span>
                     </button>
                   </DropdownMenuTrigger>
@@ -107,7 +141,7 @@ export function ViewTabs({ store, onOpen, onAdd, onSettings }: { store: Database
               align="start"
               sideOffset={6}
               aria-label="Nazwa widoku"
-              className="w-[248px] rounded-[10px] border-black/[.07] p-1.5"
+              className="flex w-[248px] gap-1.5 rounded-[10px] border-black/[.07] p-1.5"
               onEscapeKeyDown={(e) => {
                 e.preventDefault();
                 setNazwa(null);
@@ -117,7 +151,9 @@ export function ViewTabs({ store, onOpen, onAdd, onSettings }: { store: Database
                 if (document.activeElement === document.body) zakladki.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus();
               }}
             >
+              <ViewIconButton store={store} view={v} alignOffset={-7} sideOffset={13} />
               <Input
+                autoFocus
                 aria-label="Nazwa widoku"
                 maxLength={40}
                 value={nazwa?.text ?? ""}
@@ -128,7 +164,7 @@ export function ViewTabs({ store, onOpen, onAdd, onSettings }: { store: Database
                   e.preventDefault();
                   zapiszNazwe();
                 }}
-                className="rounded-[6px] border-black/10 px-2.5 text-[14px]"
+                className="h-9 min-w-0 flex-1 rounded-[6px] border-black/10 px-2.5 text-[14px]"
               />
             </PopoverContent>
           </Popover>

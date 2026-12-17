@@ -15,7 +15,7 @@ import { activeLayout, boardField, dateField, exportCsv, LAYOUTS, renameView, VI
 import { Chips, FLD, LBL, POLE } from "./column-new";
 import { downloadCsv } from "./download-csv";
 import { KK, MENU, MENU_OKNO, NARZEDZIE, OKIENKO, POZYCJA, Sliders, TypeIcon } from "./parts";
-import { KAFEL } from "./view-tabs";
+import { KAFEL, ViewIconButton } from "./view-tabs";
 
 export function SortButton({ store }: { store: DatabaseStore }) {
   const { fields, settings } = store;
@@ -97,11 +97,14 @@ export function ViewSettings({
         </button>
       </PopoverTrigger>
       <PopoverContent aria-label="Ustawienia widoku" align="end" sideOffset={6} collisionPadding={8} className={cn(OKIENKO, "flex w-[332px] flex-col gap-3 p-4")}>
-        <label className={FLD}>
+        <div className={FLD}>
           <span className={LBL}>Widok</span>
-          {/* Nazwa nadana od układu zmienia się razem z nim, więc pole czyta ją wtedy od nowa */}
-          <NazwaWidoku key={`${widok.id} ${widok.layout}`} start={widok.name} onChange={(nazwa) => store.setSettings(renameView(settings, widok.id, nazwa))} />
-        </label>
+          <div className="flex gap-1.5">
+            <ViewIconButton store={store} view={widok} alignOffset={-57} sideOffset={6} />
+            {/* Nazwa nadana od układu zmienia się razem z nim, więc pole czyta ją wtedy od nowa */}
+            <NazwaWidoku key={`${widok.id} ${widok.layout}`} start={widok.name} onChange={(nazwa) => store.setSettings(renameView(settings, widok.id, nazwa))} />
+          </div>
+        </div>
         <div role="radiogroup" aria-label="Układ" className="grid grid-cols-3 gap-1.5">
           {LAYOUTS.map((l) => (
             <button key={l} type="button" role="radio" aria-checked={settings.layout === l} onClick={() => settings.layout !== l && onLayout(l)} className={KAFEL}>

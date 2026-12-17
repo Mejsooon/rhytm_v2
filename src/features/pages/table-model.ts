@@ -57,6 +57,8 @@ export type ViewLayout = "table" | "board" | "cards" | "list" | "calendar";
 export type TableView = {
   id: string;
   name: string;
+  // Własna ikona (zapis z icons.ts); pusta = ikona układu
+  icon: string;
   layout: ViewLayout;
   filters: FilterCond[];
   sort: SortKey[];
@@ -67,7 +69,7 @@ export type TableView = {
   // Nazwa bazy nad zakładkami schowana w tym widoku; sama nazwa zostaje zapisana
   hide_title: boolean;
 };
-export type ViewState = Omit<TableView, "id" | "name">;
+export type ViewState = Omit<TableView, "id" | "name" | "icon">;
 
 // Ustawienia bazy na ekranie: stan otwartego widoku rozłożony na wierzchu, a obok wszystkie widoki.
 // Zmieniaj je przez applySettings (page-model), bo tylko ona trzyma jedno z drugim w zgodzie.
