@@ -94,14 +94,14 @@ describe("CalendarHeader", () => {
       e.preventDefault();
       zdarzenia.push((e as CustomEvent).detail);
     };
-    window.addEventListener("rhytm:szukaj", sluchacz);
+    window.addEventListener("rhytm:search", sluchacz);
     const { onNewBlock } = wyrenderuj();
     expect(screen.getByRole("heading", { level: 1, name: "Kalendarz" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ustawienia kalendarza" })).toBeNull();
     expect(screen.queryByRole("button", { name: /panel kalendarza/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^Szukaj w kalendarzu/ }));
     expect(zdarzenia).toEqual([{ zakres: "cal" }]);
-    window.removeEventListener("rhytm:szukaj", sluchacz);
+    window.removeEventListener("rhytm:search", sluchacz);
     await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     expect(onNewBlock).toHaveBeenCalledTimes(1);
   });

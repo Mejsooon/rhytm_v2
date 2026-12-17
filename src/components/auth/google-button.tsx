@@ -6,18 +6,18 @@ import { Button } from "@/components/ui/button";
 import { signInWithGoogle } from "@/features/auth/actions";
 import { BTN_WHITE } from "./parts";
 
-// „Kontynuuj z Google” to własny <form>, więc Enter w polach obok nigdy go nie wysyła
-// `remember`: „Nie wylogowuj mnie” z formularza obok (rejestracja nie ma tego pola, więc zapamiętuje)
+// A separate <form>, so Enter in the fields next to it never submits it. `remember` comes from the form beside it;
+// sign-up has no such field, so it remembers.
 export function GoogleButton({ remember = true }: { remember?: boolean }) {
   return (
     <form action={signInWithGoogle}>
       {remember && <input type="hidden" name="remember" value="on" />}
-      <Przycisk />
+      <GoogleSubmit />
     </form>
   );
 }
 
-function Przycisk() {
+function GoogleSubmit() {
   const { pending } = useFormStatus();
   return (
     <Button type="submit" variant="outline" disabled={pending} className={BTN_WHITE}>

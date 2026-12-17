@@ -11,32 +11,32 @@ import RootLayout from "@/app/layout";
 import { Toaster } from "./sonner";
 
 describe("Toaster", () => {
-  it("pokazuje toast na dole pośrodku, z odstępem --toast-bottom", async () => {
+  it("shows a toast at the bottom center with the --toast-bottom offset", async () => {
     const { container } = render(<Toaster />);
     act(() => {
       toast.success("Dodano");
     });
     expect(await screen.findByText("Dodano")).toBeInTheDocument();
-    const lista = container.querySelector(
+    const list = container.querySelector(
       "[data-sonner-toaster]",
     ) as HTMLElement;
-    expect(lista).toHaveAttribute("data-y-position", "bottom");
-    expect(lista).toHaveAttribute("data-x-position", "center");
-    expect(lista.style.getPropertyValue("--offset-bottom")).toBe(
+    expect(list).toHaveAttribute("data-y-position", "bottom");
+    expect(list).toHaveAttribute("data-x-position", "center");
+    expect(list.style.getPropertyValue("--offset-bottom")).toBe(
       "var(--toast-bottom)",
     );
-    expect(lista.style.getPropertyValue("--mobile-offset-bottom")).toBe(
+    expect(list.style.getPropertyValue("--mobile-offset-bottom")).toBe(
       "var(--toast-bottom)",
     );
   });
 
-  it("główny layout montuje Toaster w całej aplikacji", () => {
+  it("the root layout mounts Toaster for the whole app", () => {
     const html = renderToStaticMarkup(
       RootLayout({ children: <p>treść</p> } as Parameters<
         typeof RootLayout
       >[0]),
     );
-    // Sonner renderuje region powiadomień (section z aria-label „Notifications …”)
+    // Sonner renders a notification region (a section with aria-label "Notifications …")
     expect(html).toMatch(/<section[^>]*aria-label="Notifications/);
     expect(html).toContain("treść");
   });

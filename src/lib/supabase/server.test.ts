@@ -11,34 +11,34 @@ vi.mock("@supabase/ssr", () => ({
 vi.mock("next/headers", () => ({
   cookies: async () => ({ getAll: () => [], set: () => {} }),
   headers: async () => ({
-    get: (nazwa: string) => (nazwa === "user-agent" ? userAgent : null),
+    get: (name: string) => (name === "user-agent" ? userAgent : null),
   }),
 }));
 
 import { createClient } from "./server";
 
-describe("createClient (serwer)", () => {
+describe("createClient (server)", () => {
   beforeEach(() => {
     createServerClient.mockClear();
     process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "klucz";
   });
 
-  it("przekazuje user-agent przeglądarki do Supabase (sesja w auth.sessions)", async () => {
+  it("passes the browser's user-agent to Supabase (the session in auth.sessions)", async () => {
     userAgent = "Mozilla/5.0 (iPhone) Safari/604.1";
     await createClient();
-    const opcje = createServerClient.mock.calls[0][2] as {
+    const options = createServerClient.mock.calls[0][2] as {
       global?: { headers?: Record<string, string> };
     };
-    expect(opcje.global?.headers?.["User-Agent"]).toBe(userAgent);
+    expect(options.global?.headers?.["User-Agent"]).toBe(userAgent);
   });
 
-  it("bez nagłówka user-agent nie ustawia własnego", async () => {
+  it("sets no user-agent of its own without the header", async () => {
     userAgent = null;
     await createClient();
-    const opcje = createServerClient.mock.calls[0][2] as {
+    const options = createServerClient.mock.calls[0][2] as {
       global?: unknown;
     };
-    expect(opcje.global).toBeUndefined();
+    expect(options.global).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-// rhytm: CLI 4.24.1 wpisuje fałszywą paczkę „cn” — nasze cn z utils
+// rhytm: CLI 4.24.1 inserts a bogus "cn" package; this is our cn from utils
 import { cn } from "@/lib/utils"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"

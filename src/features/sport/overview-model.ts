@@ -1,6 +1,6 @@
 // Wspólne liczenie Sportu: zakresy dat, sumy zrobionych treningów i rekordy.
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { MIESIACE } from "@/components/controls/calendar-math";
+import { MONTHS } from "@/components/controls/calendar-math";
 import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-range";
 import type { SessionSets, SportProfile, TemplateWithItems } from "./load-sport";
 import { epley1rm, formatDuration, weekStats, type ExerciseRow, type SportItem } from "./model";
@@ -54,7 +54,7 @@ export function periodRange(okres: Okres, anchor: IsoDate, weekStart: WeekStart)
         label: `tydz. ${isoWeekNumber(addDays(t, 3))}`,
       });
     }
-    return { from, to, title: `${MIESIACE[m - 1].charAt(0).toUpperCase()}${MIESIACE[m - 1].slice(1)} ${r}`, bins };
+    return { from, to, title: `${MONTHS[m - 1].charAt(0).toUpperCase()}${MONTHS[m - 1].slice(1)} ${r}`, bins };
   }
   return {
     from: `${r}-01-01`,
@@ -63,7 +63,7 @@ export function periodRange(okres: Okres, anchor: IsoDate, weekStart: WeekStart)
     bins: Array.from({ length: 12 }, (_, i) => ({
       from: `${r}-${dwie(i + 1)}-01`,
       to: ostatniDzien(r, i + 1),
-      label: MIESIACE[i].slice(0, 3),
+      label: MONTHS[i].slice(0, 3),
     })),
   };
 }

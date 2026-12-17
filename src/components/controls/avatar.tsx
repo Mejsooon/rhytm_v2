@@ -2,7 +2,6 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// .avatar z coss.css: 32 px, okrągły, inicjały
 export function Avatar({ initials, className }: { initials: string; className?: string }) {
   return (
     <span

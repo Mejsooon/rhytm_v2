@@ -3,13 +3,13 @@
 // 03 · Oś czasu (CMProjects .pf-g): pasek od startu do terminu, wypełnienie = zadania, romb = prognoza, kreska = dziś
 import Link from "next/link";
 
-import { MIESIACE } from "@/components/controls/calendar-math";
+import { MONTHS } from "@/components/controls/calendar-math";
 import { cn } from "@/lib/utils";
 import { axisPct, timeline, timelineAxis, timelineMonths, type Condition, type ProjectsData } from "./model";
 
 const KROPKA: Partial<Record<Condition["key"], string>> = { ok: "bg-[#3f7350]", all: "bg-[#3f7350]", risk: "bg-[#c2410c]", late: "bg-[#b42318]", new: "bg-[#2643a8]" };
 const SIATKA = "grid grid-cols-[168px_minmax(0,1fr)] items-center @min-[1000px]/projekty:grid-cols-[260px_minmax(0,1fr)]";
-const miesiac = (d: string) => `${MIESIACE[Number(d.slice(5, 7)) - 1].slice(0, 3)} ${d.slice(0, 4)}`;
+const miesiac = (d: string) => `${MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)} ${d.slice(0, 4)}`;
 
 // areaId: null = wszystkie obszary
 export function Timeline({ data, areaId }: { data: ProjectsData; areaId: string | null }) {

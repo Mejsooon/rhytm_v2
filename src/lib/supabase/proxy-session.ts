@@ -4,16 +4,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/types/database";
 import { SHORT_SESSION_COOKIE, sessionCookieOptions } from "./session-cookie";
 
-// Odświeża sesję Supabase w proxy (Next 16) i zwraca odpowiedź z zaktualizowanymi cookies.
-// Odpowiedź z tej funkcji trzeba zwrócić z proxy (albo skopiować z niej cookies i nagłówki no-cache).
+// Return this response from the proxy, or copy its cookies and no-cache headers.
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
-  // Nagłówki no-cache (Cache-Control, Expires, Pragma), które Supabase podaje przy zapisie ciasteczek sesji.
-  // Biblioteka przekazuje je tylko przy pierwszym setAll, a odpowiedź tworzymy od nowa przy każdym — więc je zbieramy.
-  // Bez nich CDN mógłby zapamiętać odpowiedź z ciasteczkami jednego użytkownika i podać ją innemu.
-  const naglowkiBezCache: Record<string, string> = {};
-  // GoTrue przy odświeżaniu tokenu nadpisuje user_agent sesji — bez User-Agenta przeglądarki zapisałby UA serwera
-  // i po ~1 h każda sesja w Ustawieniach byłaby „Przeglądarka · nieznany system” (jak w lib/supabase/server.ts)
+  // No-cache headers that Supabase gives with the session cookies. The library passes them only to the first setAll,
+  // while the response is created again on each call, so collect them here. Without them a CDN could store a response
+  // with one user's cookies and serve it to another.
+  const noCacheHeaders: Record<string, string> = {};
+  // GoTrue overwrites the session's user_agent on a token refresh. Without the browser's User-Agent it would save the
+  // server's, and after about an hour every session in the settings would show an unknown browser (as in
+  // lib/supabase/server.ts)
   const userAgent = request.headers.get("user-agent");
 
   const supabase = createServerClient<Database>(
@@ -30,20 +30,20 @@ export async function updateSession(request: NextRequest) {
             request.cookies.set(name, value),
           );
           response = NextResponse.next({ request });
-          const krotka = Boolean(request.cookies.get(SHORT_SESSION_COOKIE)?.value);
+          const shortSession = Boolean(request.cookies.get(SHORT_SESSION_COOKIE)?.value);
           cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, sessionCookieOptions(options, krotka)),
+            response.cookies.set(name, value, sessionCookieOptions(options, shortSession)),
           );
-          Object.assign(naglowkiBezCache, headers);
-          Object.entries(naglowkiBezCache).forEach(([klucz, wartosc]) =>
-            response.headers.set(klucz, wartosc),
+          Object.assign(noCacheHeaders, headers);
+          Object.entries(noCacheHeaders).forEach(([key, value]) =>
+            response.headers.set(key, value),
           );
         },
       },
     },
   );
 
-  // Nie wstawiaj kodu między createServerClient a getUser() — sesja mogłaby się gubić.
+  // No code between createServerClient and getUser(), or sessions could get lost.
   const {
     data: { user },
   } = await supabase.auth.getUser();

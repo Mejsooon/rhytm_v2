@@ -5,16 +5,16 @@ import { expect, test } from "vitest";
 
 import { FreshOnReturn } from "./fresh-on-return";
 
-test("po ukryciu i powrocie trasy formularz zaczyna od nowa", async () => {
-  const ekran = (mode: "visible" | "hidden") => (
+test("starts the form over after the route was hidden and shown again", async () => {
+  const view = (mode: "visible" | "hidden") => (
     <Activity mode={mode}>
-      <FreshOnReturn>{(wizyta) => <input aria-label="Hasło" data-wizyta={wizyta} />}</FreshOnReturn>
+      <FreshOnReturn>{(visit) => <input aria-label="Hasło" data-visit={visit} />}</FreshOnReturn>
     </Activity>
   );
-  const { rerender } = render(ekran("visible"));
+  const { rerender } = render(view("visible"));
   await userEvent.type(screen.getByLabelText("Hasło"), "tajne");
-  rerender(ekran("hidden"));
-  rerender(ekran("visible"));
+  rerender(view("hidden"));
+  rerender(view("visible"));
   expect(screen.getByLabelText("Hasło")).toHaveValue("");
-  expect(screen.getByLabelText("Hasło")).not.toHaveAttribute("data-wizyta", "0");
+  expect(screen.getByLabelText("Hasło")).not.toHaveAttribute("data-visit", "0");
 });

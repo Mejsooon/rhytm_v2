@@ -242,11 +242,11 @@ describe("TodayView — ?szybko=blok", () => {
   it("?szybko=dodaj prosi powłokę o szybkie dodawanie z tekstem z okna szukania", async () => {
     sessionStorage.setItem("rhytm_szybko", "bieg 10 km");
     const sluchacz = vi.fn();
-    window.addEventListener("rhytm:szybko", sluchacz);
+    window.addEventListener("rhytm:quick-add", sluchacz);
     render(<TodayView data={dane()} name="Mejson" openOnLoad="dodaj" />);
     await waitFor(() => expect(sluchacz).toHaveBeenCalledTimes(1));
-    window.removeEventListener("rhytm:szybko", sluchacz);
-    expect(sluchacz.mock.calls[0][0].detail).toEqual({ tekst: "bieg 10 km" });
+    window.removeEventListener("rhytm:quick-add", sluchacz);
+    expect(sluchacz.mock.calls[0][0].detail).toEqual({ text: "bieg 10 km" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(sessionStorage.getItem("rhytm_szybko")).toBeNull();
   });

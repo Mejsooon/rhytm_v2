@@ -1,7 +1,5 @@
 "use client";
 
-// Tydzień w 3D z ludzikiem (CMLoginBoard, wariant „tydzien”): płótno na całym panelu, przeniesione z makiety.
-// `target` to cel sceny; wysokości i kolory dochodzą do niego sprężyście, ludzik patrzy za kursorem i na aktywne pole.
 import { useEffect, useRef } from "react";
 
 import type { Pose, WeekTarget } from "./scenes";
@@ -16,7 +14,7 @@ const ROWS: [string, Rgb][] = [
   ["Nawyki", [134, 207, 160]],
 ];
 const DAYS = ["Pn", "Wt", "Śr", "Cz", "Pt", "Sb", "Nd"];
-// Rzut: przesunięcie na ekranie o jeden dzień, o jeden rząd i wysokość klocka
+// Projection: screen offset of one day, one row, and the block height
 const DAY_VEC: Point = [76, -34];
 const ROW_VEC: Point = [37, 58];
 const BLOCK_H = 67;
@@ -25,17 +23,17 @@ const NIGHT = "#1D3527";
 const GREY: Rgb = [58, 61, 66];
 const ENVELOPE: Rgb = [250, 250, 248];
 
-// Biodro, pochylenie, głowa, dłonie od barku (x, y w dół), stopy, oczy; jednostka = wzrost
+// Hip, lean, head, hands from the shoulder (x, y down), feet, eyes; unit = body height
 const POSES: Record<Pose, number[]> = {
-  stoi: [0.565, 0.05, 0, 0.07, 0.33, -0.05, 0.33, 0.06, 0, -0.07, 0, 1],
-  siedzi: [0.1, -0.1, 0.06, 0.2, 0.26, -0.2, 0.26, 0.3, -0.2, 0.22, -0.22, 1],
-  zakrywa: [0.55, 0.02, 0, 0.11, -0.2, 0.01, -0.19, 0.06, 0, -0.07, 0, 1],
-  zerka: [0.55, 0.06, -0.06, 0.17, -0.06, -0.02, -0.19, 0.06, 0, -0.07, 0, 1.15],
-  macha: [0.57, -0.02, -0.08, 0.27, -0.2, -0.06, 0.33, 0.06, 0, -0.07, 0, 1],
-  smutny: [0.53, 0.26, 0.26, 0.1, 0.34, 0.04, 0.34, 0.06, 0, -0.07, 0, 0.8],
-  radosc: [0.6, -0.04, -0.1, 0.2, -0.3, -0.18, -0.3, 0.12, 0, -0.12, 0, 1.3],
-  mysli: [0.56, 0.04, 0.06, 0.16, -0.04, 0.02, 0.3, 0.06, 0, -0.07, 0, 1],
-  czeka: [0.1, 0.16, 0.22, 0.16, 0.2, 0.06, 0.2, 0.3, -0.2, 0.22, -0.22, 0.8],
+  stand: [0.565, 0.05, 0, 0.07, 0.33, -0.05, 0.33, 0.06, 0, -0.07, 0, 1],
+  sit: [0.1, -0.1, 0.06, 0.2, 0.26, -0.2, 0.26, 0.3, -0.2, 0.22, -0.22, 1],
+  cover: [0.55, 0.02, 0, 0.11, -0.2, 0.01, -0.19, 0.06, 0, -0.07, 0, 1],
+  peek: [0.55, 0.06, -0.06, 0.17, -0.06, -0.02, -0.19, 0.06, 0, -0.07, 0, 1.15],
+  wave: [0.57, -0.02, -0.08, 0.27, -0.2, -0.06, 0.33, 0.06, 0, -0.07, 0, 1],
+  sad: [0.53, 0.26, 0.26, 0.1, 0.34, 0.04, 0.34, 0.06, 0, -0.07, 0, 0.8],
+  joy: [0.6, -0.04, -0.1, 0.2, -0.3, -0.18, -0.3, 0.12, 0, -0.12, 0, 1.3],
+  think: [0.56, 0.04, 0.06, 0.16, -0.04, 0.02, 0.3, 0.06, 0, -0.07, 0, 1],
+  wait: [0.1, 0.16, 0.22, 0.16, 0.2, 0.06, 0.2, 0.3, -0.2, 0.22, -0.22, 0.8],
 };
 const HEAD = "M13,6.5C13,12.92 12.92,13 6.5,13C0.08,13 0,12.92 0,6.5C0,0.08 0.08,0 6.5,0C12.92,0 13,0.08 13,6.5Z";
 
@@ -44,7 +42,7 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 const css = (c: Rgb, m: number) => `rgb(${c.map((v) => Math.round(v * m)).join()})`;
 const grid = (v: number) => ROWS.map(() => DAYS.map(() => v));
 
-// Staw: kolano albo łokieć między punktami A i B przy długościach l1 i l2
+// Knee or elbow between points A and B for limb lengths l1 and l2
 function joint(a: Point, b: Point, l1: number, l2: number, sign: number): [Point, Point] {
   let dx = b[0] - a[0];
   let dy = b[1] - a[1];
@@ -76,7 +74,7 @@ export function WeekScene({ target, className }: { target: WeekTarget; className
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const head = new Path2D(HEAD);
     const rootStyle = getComputedStyle(document.documentElement);
-    // next/font nadaje krojom własne nazwy, więc bierzemy je ze zmiennych
+    // next/font gives typefaces its own names, so read them from the variables
     const sans = rootStyle.getPropertyValue("--font-dm-sans").trim() || "sans-serif";
     const mono = rootStyle.getPropertyValue("--font-geist-mono").trim() || "monospace";
 
@@ -87,7 +85,7 @@ export function WeekScene({ target, className }: { target: WeekTarget; className
       wantedHeights: grid(-1),
       wantedColors: grid(1),
       startAt: grid(0),
-      pose: [...POSES.stoi],
+      pose: [...POSES.stand],
       facing: -1,
       eye: [0, 0] as Point,
       at: [2, 2] as Point,
@@ -107,7 +105,7 @@ export function WeekScene({ target, className }: { target: WeekTarget; className
       const r = canvas.getBoundingClientRect();
       s.mouse = [e.clientX - r.left, e.clientY - r.top];
     };
-    // Przy ograniczonym ruchu ludzik nie śledzi kursora
+    // With reduced motion the figure does not follow the pointer
     if (!still) window.addEventListener("pointermove", onMove);
 
     const project = (x: number, y: number, z: number): Point => [
@@ -138,7 +136,6 @@ export function WeekScene({ target, className }: { target: WeekTarget; className
       ctx.globalAlpha = 1;
     };
 
-    // Rysunek na wierzchu klocka, w jego perspektywie
     const onTop = (x: number, y: number, z: number, draw: () => void) => {
       const [px, py] = project(x + 0.5, y + 0.5, z);
       ctx.save();
@@ -166,7 +163,7 @@ export function WeekScene({ target, className }: { target: WeekTarget; className
         ctx.strokeStyle = color;
         ctx.stroke();
       };
-      // Z `o` rysuje sam obrys, bez niego wypełnienie
+      // With `o` draws only the outline, without it the fill
       const limbs = (o?: string) => {
         const g = o ? 0.03 : 0;
         line([shoulder, ...leftArm], 0.078 + g, o ?? "#3F7350");
@@ -223,7 +220,7 @@ export function WeekScene({ target, className }: { target: WeekTarget; className
       before = t;
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
-      // Panel schowany w wąskim oknie
+      // The panel is hidden in a narrow window
       if (!width || !height) return;
       const dpr = Math.min(2, devicePixelRatio || 1);
       if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
@@ -253,7 +250,7 @@ export function WeekScene({ target, className }: { target: WeekTarget; className
           if (h !== s.wantedHeights[r][d] || k !== s.wantedColors[r][d]) {
             s.wantedHeights[r][d] = h;
             s.wantedColors[r][d] = k;
-            // Klocki ruszają po kolei; cyfry kodu od razu
+            // Blocks start one after another, code digits at once
             s.startAt[r][d] = t + (c.code !== undefined ? 0 : 0.08 + d * 0.045 + r * 0.03);
           }
           if (still) {
@@ -274,7 +271,6 @@ export function WeekScene({ target, className }: { target: WeekTarget; className
           s.colors[r][d] = mix(s.colors[r][d], k, 1 - Math.exp(-dt * 7));
         }
 
-      // Podłoga wokół tygodnia gaśnie ku krawędziom
       for (let d = 11; d >= -5; d--)
         for (let r = -6; r < 9; r++) {
           if (d >= 0 && d < 7 && r >= 0 && r < 4) continue;
@@ -282,7 +278,6 @@ export function WeekScene({ target, className }: { target: WeekTarget; className
           if (q < 1.3) block(d, r, 0, [21, 22, 24], clamp(1.25 - q, 0, 0.9));
         }
 
-      // Ludzik: pozycja (przeskok łukiem), poza, wzrok
       if (c.position[0] !== s.goal?.[0] || c.position[1] !== s.goal?.[1]) {
         s.from = s.goal ? [...s.at] : c.position;
         s.hop = s.goal ? 0 : 9;
@@ -295,21 +290,21 @@ export function WeekScene({ target, className }: { target: WeekTarget; className
       const row = Math.round(s.at[1]);
       const under = s.heights[row]?.[day] || 0;
 
-      // Pole, w którym jest kursor; hasło poznajemy po znaczniku data-haslo na ramce pola
+      // Field with the cursor; data-password on its frame marks a password
       const active = document.activeElement;
-      const field = active instanceof HTMLInputElement && canvas.closest("[data-konto]")?.contains(active) ? active : null;
-      const password = field?.closest("[data-haslo]") != null;
+      const field = active instanceof HTMLInputElement && canvas.closest("[data-account]")?.contains(active) ? active : null;
+      const password = field?.closest("[data-password]") != null;
       let pose = c.pose;
-      if (password && !c.wrong) pose = field?.type === "text" ? "zerka" : "zakrywa";
-      else if (field && !c.wrong && pose !== "macha") pose = "mysli";
-      if (sinceWave < 2.4) pose = "radosc";
+      if (password && !c.wrong) pose = field?.type === "text" ? "peek" : "cover";
+      else if (field && !c.wrong && pose !== "wave") pose = "think";
+      if (sinceWave < 2.4) pose = "joy";
       const ease = still ? 1 : 1 - Math.exp(-dt * 13);
       s.pose = s.pose.map((v, i) => mix(v, POSES[pose][i], ease));
       const shown = [...s.pose];
       if (!still) {
         shown[0] += 0.006 * Math.sin(t * 2.1);
-        if (pose === "macha") shown[3] += 0.07 * Math.sin(t * 9);
-        if (pose === "smutny") shown[2] += 0.05 * Math.sin(t * 2.4);
+        if (pose === "wave") shown[3] += 0.07 * Math.sin(t * 9);
+        if (pose === "sad") shown[2] += 0.05 * Math.sin(t * 2.4);
       }
       const [lx, ground] = project(s.at[0] + 0.5, s.at[1] + 0.5, under);
       const ly = ground - Math.sin(hop * Math.PI) * 46;
@@ -332,10 +327,10 @@ export function WeekScene({ target, className }: { target: WeekTarget; className
         ctx.beginPath();
         ctx.ellipse(lx, ground + 3, 24 - lift * 0.12, 9 - lift * 0.05, 0, 0, 7);
         ctx.fill();
-        person(lx, ly - lift, 186, facing, shown, pose === "zakrywa" || pose === "zerka", t);
+        person(lx, ly - lift, 186, facing, shown, pose === "cover" || pose === "peek", t);
       };
-      // Siedzący i skaczący ludzik jest przed wszystkimi klockami, stojący za klockami bliższych rzędów
-      const last = pose === "siedzi" || pose === "czeka" || hop < 1 || day > 6 || day < 0;
+      // A sitting or jumping figure is in front of all blocks, a standing one behind the blocks of nearer rows
+      const last = pose === "sit" || pose === "wait" || hop < 1 || day > 6 || day < 0;
 
       for (let d = 6; d >= 0; d--)
         for (let r = 0; r < 4; r++) {
@@ -386,7 +381,7 @@ export function WeekScene({ target, className }: { target: WeekTarget; className
         });
       }
     };
-    // requestAnimationFrame sam staje, gdy karta jest schowana
+    // requestAnimationFrame stops by itself in a hidden tab
     draw();
     return () => {
       cancelAnimationFrame(frame);

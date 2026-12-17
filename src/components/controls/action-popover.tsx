@@ -5,7 +5,6 @@ import { Popover } from "radix-ui";
 
 import { cn } from "@/lib/utils";
 
-// Pozycje menu wg coss.css (.mi, .mi.bad, .mi-sep, .mi-lbl).
 export const MENU_ITEM =
   "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-2 text-left text-sm text-foreground no-underline outline-none hover:bg-accent focus-visible:bg-accent";
 export const MENU_ITEM_DANGER =
@@ -14,8 +13,7 @@ export const MENU_SEPARATOR = "-mx-1 my-1 h-px bg-border";
 export const MENU_LABEL =
   "px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground";
 
-// Dymek wg .pop z coss.css: promień 12 px, ramka border, cień shadow-lg, padding 4 px (menu: className="p-1"; domyślnie 10 px dla zawartości).
-// `trigger` musi być pojedynczym elementem (np. <Button>) — Radix przejmuje jego klik.
+// `trigger` must be a single element such as <Button>, because Radix takes over its click.
 export function ActionPopover({
   trigger,
   open,
@@ -35,13 +33,11 @@ export function ActionPopover({
   width?: number;
   align?: "start" | "end";
   side?: "top" | "bottom";
-  // Nazwa dymku (role="dialog") dla czytników ekranu, np. „Dodaj ćwiczenie”
   ariaLabel?: string;
-  // Zwrot fokusu na wyzwalacz po zamknięciu; preventDefault wyłącza go (np. gdy zaraz otwiera się inny dymek)
+  // preventDefault keeps focus off the trigger, for example when another popover opens right away
   onCloseAutoFocus?: (e: Event) => void;
-  // Esc w dymku; preventDefault zostawia go otwarty (np. gdy Esc ma tylko cofnąć wewnętrzny panel)
+  // preventDefault keeps the popover open, for example when Esc should only leave an inner panel
   onEscapeKeyDown?: (e: KeyboardEvent) => void;
-  // Dodatkowe klasy treści; menu z pozycjami MENU_ITEM dają p-1 (jak .pop w coss.css)
   className?: string;
   children: React.ReactNode;
 }) {

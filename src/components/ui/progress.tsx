@@ -10,8 +10,8 @@ function Progress({
   max,
   ...props
 }: React.ComponentProps<typeof ProgressPrimitive.Root>) {
-  // rhytm: value i max idą do Radix (aria-valuenow, aria-valuemax), wypełnienie liczone względem max
-  const procent = ((value || 0) / (max || 100)) * 100
+  // rhytm: value and max go to Radix (aria-valuenow, aria-valuemax), the fill is relative to max
+  const percent = ((value || 0) / (max || 100)) * 100
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
@@ -26,7 +26,7 @@ function Progress({
       <ProgressPrimitive.Indicator
         data-slot="progress-indicator"
         className="h-full w-full flex-1 bg-primary transition-all"
-        style={{ transform: `translateX(-${100 - procent}%)` }}
+        style={{ transform: `translateX(-${100 - percent}%)` }}
       />
     </ProgressPrimitive.Root>
   )

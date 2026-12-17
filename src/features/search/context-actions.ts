@@ -59,7 +59,7 @@ export async function loadSearchContext(): Promise<ContextResult> {
     const godzina = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, profil.clock);
 
     const [kalendarz, nawykiRes, wersjeRes, szablonyRes, stronyRes, subskrypcje, ksiazkiRes, kursyRes, wToku, projektyRes, zadaniaRes, ileProjektow, przepisyRes, ilePrzepisow, wyjazdyRes, ileWyjazdow] = await Promise.all([
-      loadCalendar(supabase, user.id, { from: dzis, to: dzis }, profil, dzis, { wszystkieTreningi: true }),
+      loadCalendar(supabase, user.id, { from: dzis, to: dzis }, profil, dzis, { allWorkouts: true }),
       supabase.from("habits").select("*").eq("user_id", user.id).order("created_at", { ascending: true }),
       supabase.from("habit_schedules").select("*").eq("user_id", user.id).order("valid_from", { ascending: true }),
       supabase

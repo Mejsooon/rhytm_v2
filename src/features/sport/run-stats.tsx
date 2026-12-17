@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { MIESIACE } from "@/components/controls/calendar-math";
+import { MONTHS } from "@/components/controls/calendar-math";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -72,7 +72,7 @@ export function RunStats({ data }: { data: SportData }) {
   const stat = useMemo(() => runStats(items, profile, clock, spokojne), [items, profile, clock, spokojne]);
   const status = (i: SportItem) => sportStatus(i, clock);
   const goalKm = profile.kmGoalOn && profile.weeklyKmGoal > 0 ? profile.weeklyKmGoal : null;
-  const nazwa = MIESIACE[Number(today.slice(5, 7)) - 1];
+  const nazwa = MONTHS[Number(today.slice(5, 7)) - 1];
   const dniMiesiaca = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate();
   const brakBiegow = !items.some((i) => i.kind === "run");
 

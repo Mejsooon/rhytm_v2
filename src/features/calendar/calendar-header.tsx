@@ -12,7 +12,7 @@ import { Button as UiButton } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ModuleHeader } from "@/components/shell/module-header";
-import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
+import { MONTHS, type IsoDate } from "@/components/controls/calendar-math";
 import { openSearch } from "@/features/search/open-search";
 import {
   isoWeekNumber,
@@ -77,7 +77,7 @@ export function CalendarHeader({
   onTogglePages?: () => void;
 }) {
   const [rok, miesiac] = date.split("-").map(Number);
-  const nazwaMiesiaca = MIESIACE[miesiac - 1];
+  const nazwaMiesiaca = MONTHS[miesiac - 1];
   const miesiacWielka =
     nazwaMiesiaca.charAt(0).toUpperCase() + nazwaMiesiaca.slice(1);
   const zakladka = agenda ? "agenda" : view;

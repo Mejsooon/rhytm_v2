@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Button } from "./button";
 
 describe("Button", () => {
-  it("primary ma klasy COSS", () => {
+  it("primary has the COSS classes", () => {
     render(<Button variant="primary">Zaloguj się</Button>);
     expect(screen.getByRole("button")).toHaveClass(
       "bg-primary",
@@ -13,34 +13,34 @@ describe("Button", () => {
     );
   });
 
-  it("md na telefonie ma 44 px", () => {
+  it("md is 44 px on a phone", () => {
     render(<Button>Zmień</Button>);
   });
 
-  it("sm na telefonie ma 40 px", () => {
+  it("sm is 40 px on a phone", () => {
     render(<Button size="sm">Zmień</Button>);
   });
 
-  it("wyłączony przycisk jest nieaktywny i przygaszony", () => {
+  it("a disabled button is inactive and dimmed", () => {
     render(<Button disabled>Zapisz</Button>);
-    const przycisk = screen.getByRole("button");
-    expect(przycisk).toBeDisabled();
-    expect(przycisk).toHaveClass("disabled:opacity-[.64]");
+    const button = screen.getByRole("button");
+    expect(button).toBeDisabled();
+    expect(button).toHaveClass("disabled:opacity-[.64]");
   });
 
-  it("aria-disabled też jest przygaszony", () => {
+  it("aria-disabled is dimmed too", () => {
     render(<Button aria-disabled="true">Zapisz</Button>);
     expect(screen.getByRole("button")).toHaveClass("aria-disabled:opacity-[.64]");
   });
 
-  it("fokus z klawiatury rysuje podwójny pierścień", () => {
+  it("keyboard focus draws a double ring", () => {
     render(<Button>Zmień</Button>);
     expect(screen.getByRole("button")).toHaveClass(
       "focus-visible:shadow-focus",
     );
   });
 
-  it("primary jako link zachowuje jasny tekst", () => {
+  it("primary as a link keeps its light text", () => {
     render(
       <Button asChild variant="primary">
         <a href="/x">X</a>
@@ -51,32 +51,32 @@ describe("Button", () => {
     expect(link).toHaveClass("hover:bg-primary-hover", "hover:text-primary-foreground");
   });
 
-  it("destructive ma kolor tokenu destructive", () => {
+  it("destructive has the destructive token color", () => {
     render(<Button variant="destructive">Usuń konto</Button>);
     expect(screen.getByRole("button")).toHaveClass("bg-destructive-strong", "border-destructive-strong");
   });
 
-  it("destructive-outline ma czerwony tekst", () => {
+  it("destructive-outline has red text", () => {
     render(<Button variant="destructive-outline">Usuń</Button>);
     expect(screen.getByRole("button")).toHaveClass("text-destructive-foreground");
   });
 
-  it("soft ma szare tło", () => {
+  it("soft has a gray background", () => {
     render(<Button variant="soft">Więcej</Button>);
     expect(screen.getByRole("button")).toHaveClass("bg-muted");
   });
 
-  it("ghost jest przezroczysty", () => {
+  it("ghost is transparent", () => {
     render(<Button variant="ghost">Anuluj</Button>);
     expect(screen.getByRole("button")).toHaveClass("bg-transparent");
   });
 
-  it("domyślnie secondary", () => {
+  it("is secondary by default", () => {
     render(<Button>Zmień</Button>);
     expect(screen.getByRole("button")).toHaveClass("border-input", "bg-white");
   });
 
-  it("xs i lg mają wysokości 24 i 36 px", () => {
+  it("xs and lg are 24 and 36 px high", () => {
     render(
       <>
         <Button size="xs">A</Button>
@@ -87,7 +87,7 @@ describe("Button", () => {
     expect(screen.getByRole("button", { name: "B" })).toHaveClass("h-9");
   });
 
-  it("icon jest kwadratowy", () => {
+  it("icon is square", () => {
     render(
       <Button size="sm" icon aria-label="Menu">
         ⋯

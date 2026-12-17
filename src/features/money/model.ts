@@ -1,6 +1,6 @@
 // Pieniądze: kwoty, limity z historią, liczby miesiąca i teksty odczytu obu ekranów — czyste funkcje.
 // Kwoty to całe grosze; złotówki są tylko w bazie i w gotowych tekstach.
-import { formatDatePl, MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
+import { formatDatePl, MONTHS, type IsoDate } from "@/components/controls/calendar-math";
 import { MIESIACE_DOP } from "@/features/calendar/pl";
 import { addDays } from "@/features/calendar/view-range";
 import { shortDate } from "@/features/habits/text";
@@ -568,7 +568,7 @@ export function subsReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
       sub: "wydatków bez podróży",
       tip: {
         rows: [],
-        note: `Stałe płatności zapłacone ${w} podzielone przez wydatki ${MIESIACE_DOP[nrMiesiaca]} bez podróży z pulpitu Pieniądze / ${MIESIACE[nrMiesiaca]}.`,
+        note: `Stałe płatności zapłacone ${w} podzielone przez wydatki ${MIESIACE_DOP[nrMiesiaca]} bez podróży z pulpitu Pieniądze / ${MONTHS[nrMiesiaca]}.`,
       },
     },
   ];

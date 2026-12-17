@@ -1,18 +1,18 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Przechwytujemy opcje cookies przekazane do createServerClient, żeby wywołać setAll jak biblioteka
-type OpcjeCookies = {
+// Captures the cookies options passed to createServerClient, to call setAll the way the library does
+type CookieOptions = {
   setAll: (
     c: { name: string; value: string; options: Record<string, unknown> }[],
     h: Record<string, string>,
   ) => void;
 };
-const { stan, getUser } = vi.hoisted(() => ({
-  stan: {
-    cookies: null as OpcjeCookies | null,
+const { state, getUser } = vi.hoisted(() => ({
+  state: {
+    cookies: null as CookieOptions | null,
     global: undefined as unknown,
-    przyGetUser: (() => {}) as () => void,
+    onGetUser: (() => {}) as () => void,
   },
   getUser: vi.fn(),
 }));
@@ -21,17 +21,17 @@ vi.mock("@supabase/ssr", () => ({
   createServerClient: (
     _url: string,
     _key: string,
-    opcje: { cookies: OpcjeCookies; global?: unknown },
+    options: { cookies: CookieOptions; global?: unknown },
   ) => {
-    stan.cookies = opcje.cookies;
-    stan.global = opcje.global;
+    state.cookies = options.cookies;
+    state.global = options.global;
     return { auth: { getUser } };
   },
 }));
 
 import { updateSession } from "./proxy-session";
 
-const NAGLOWKI_SUPABASE = {
+const SUPABASE_HEADERS = {
   "Cache-Control": "private, no-cache, no-store, must-revalidate, max-age=0",
   Expires: "0",
   Pragma: "no-cache",
@@ -42,65 +42,65 @@ describe("updateSession", () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "http://localhost:54321";
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "klucz";
     getUser.mockImplementation(async () => {
-      stan.przyGetUser();
+      state.onGetUser();
       return { data: { user: { id: "u1" } } };
     });
   });
 
-  it("User-Agent przeglądarki trafia do klienta (GoTrue zapisuje go w sesji przy odświeżeniu tokenu)", async () => {
-    stan.przyGetUser = () => {};
+  it("the browser's User-Agent reaches the client (GoTrue saves it in the session on a token refresh)", async () => {
+    state.onGetUser = () => {};
     await updateSession(
       new NextRequest("http://localhost:3000/dzis", {
         headers: { "user-agent": "Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0" },
       }),
     );
-    expect(stan.global).toEqual({
+    expect(state.global).toEqual({
       headers: { "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0" },
     });
   });
 
-  it("bez nagłówka user-agent → bez nadpisywania nagłówków klienta", async () => {
-    stan.przyGetUser = () => {};
+  it("without a user-agent header the client headers are not overridden", async () => {
+    state.onGetUser = () => {};
     await updateSession(new NextRequest("http://localhost:3000/dzis"));
-    expect(stan.global).toBeUndefined();
+    expect(state.global).toBeUndefined();
   });
 
-  it("nagłówki przekazane do setAll (Cache-Control, Expires, Pragma) trafiają na odpowiedź razem z ciasteczkami", async () => {
-    stan.przyGetUser = () =>
-      stan.cookies!.setAll(
+  it("headers passed to setAll (Cache-Control, Expires, Pragma) go on the response with the cookies", async () => {
+    state.onGetUser = () =>
+      state.cookies!.setAll(
         [{ name: "sb-token", value: "nowy", options: { path: "/" } }],
-        NAGLOWKI_SUPABASE,
+        SUPABASE_HEADERS,
       );
     const { response } = await updateSession(
       new NextRequest("http://localhost:3000/dzis"),
     );
     expect(response.cookies.get("sb-token")?.value).toBe("nowy");
     expect(response.headers.get("cache-control")).toBe(
-      NAGLOWKI_SUPABASE["Cache-Control"],
+      SUPABASE_HEADERS["Cache-Control"],
     );
     expect(response.headers.get("expires")).toBe("0");
     expect(response.headers.get("pragma")).toBe("no-cache");
   });
 
-  it("drugie wywołanie setAll (z pustymi nagłówkami) nie gubi nagłówków z pierwszego", async () => {
-    stan.przyGetUser = () => {
-      stan.cookies!.setAll(
+  it("a second setAll call (with empty headers) keeps the headers from the first", async () => {
+    state.onGetUser = () => {
+      state.cookies!.setAll(
         [{ name: "a", value: "1", options: {} }],
-        NAGLOWKI_SUPABASE,
+        SUPABASE_HEADERS,
       );
-      stan.cookies!.setAll([{ name: "b", value: "2", options: {} }], {});
+      state.cookies!.setAll([{ name: "b", value: "2", options: {} }], {});
     };
     const { response } = await updateSession(
       new NextRequest("http://localhost:3000/dzis"),
     );
     expect(response.cookies.get("b")?.value).toBe("2");
     expect(response.headers.get("cache-control")).toBe(
-      NAGLOWKI_SUPABASE["Cache-Control"],
+      SUPABASE_HEADERS["Cache-Control"],
     );
   });
 
-  it("bez zapisu ciasteczek odpowiedź nie dostaje nagłówków no-cache", async () => {
-    stan.przyGetUser = () => {};
+  it("without a cookie write the response gets no no-cache headers", async () => {
+    state.onGetUser = () => {};
     const { response } = await updateSession(
       new NextRequest("http://localhost:3000/dzis"),
     );

@@ -1,58 +1,56 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// Znacznik „ta sesja przyszła z linku resetu hasła”: ciasteczko podpisane HMAC-SHA256 sekretem serwera.
-// Wartość: `${userId}.${wygasaS}.${podpis}`, podpis = base64url(HMAC(sekret, `${userId}.${wygasaS}`)).
-// Bez sekretu nie da się go podrobić ani przedłużyć, a powiązanie z userId nie pozwala użyć cudzego.
-// (Claim amr w JWT nie wystarcza: verifyOtp z linku daje w GoTrue wpis „otp”, nie „recovery”.)
-// Moduł wyłącznie serwerowy.
+// Marks a session that came from a password reset link: a cookie signed with HMAC-SHA256 and the server secret. Value:
+// `${userId}.${expiresS}.${signature}`, signature = base64url(HMAC(secret, `${userId}.${expiresS}`)). Without the
+// secret nobody can forge or extend it, and the userId keeps it from working for someone else. (The amr claim in the
+// JWT is not enough: for verifyOtp from a link GoTrue writes "otp", not "recovery".) Server-only module.
 
 export const RECOVERY_COOKIE = "rhytm_recovery";
-// Jak długo po kliknięciu linku wolno ustawić nowe hasło bez starego
+// How long after clicking the link a new password can be set without the old one
 export const RECOVERY_TTL_S = 15 * 60;
 
-function sekret(): string {
-  const wartosc = process.env.RECOVERY_COOKIE_SECRET;
-  if (!wartosc) {
+function secret(): string {
+  const value = process.env.RECOVERY_COOKIE_SECRET;
+  if (!value) {
     throw new Error(
       "Brak RECOVERY_COOKIE_SECRET — ustaw sekret (np. `openssl rand -base64 32`) w zmiennych środowiskowych",
     );
   }
-  return wartosc;
+  return value;
 }
 
-// Tworzy wartość ciasteczka dla użytkownika, który właśnie kliknął link resetu (wywołuje /auth/confirm)
-export function utworzZnacznikResetu(
+export function createResetMarker(
   userId: string,
-  teraz: number = Date.now(),
+  now: number = Date.now(),
 ): string {
-  const wygasa = Math.floor(teraz / 1000) + RECOVERY_TTL_S;
-  const podpis = createHmac("sha256", sekret())
-    .update(`${userId}.${wygasa}`)
+  const expires = Math.floor(now / 1000) + RECOVERY_TTL_S;
+  const signature = createHmac("sha256", secret())
+    .update(`${userId}.${expires}`)
     .digest("base64url");
-  return `${userId}.${wygasa}.${podpis}`;
+  return `${userId}.${expires}.${signature}`;
 }
 
-// Sprawdza podpis, ważność i to, że znacznik należy do bieżącego użytkownika (id z getUser())
-export function znacznikResetuPasuje(
-  wartosc: string | undefined,
+// `userId` is the current user's id from getUser()
+export function resetMarkerMatches(
+  value: string | undefined,
   userId: string,
-  teraz: number = Date.now(),
+  now: number = Date.now(),
 ): boolean {
-  const klucz = sekret();
-  const czesci = (wartosc ?? "").split(".");
-  if (czesci.length !== 3) return false;
-  const [id, wygasa, podpis] = czesci;
+  const key = secret();
+  const parts = (value ?? "").split(".");
+  if (parts.length !== 3) return false;
+  const [id, expires, signature] = parts;
 
-  const oczekiwany = createHmac("sha256", klucz)
-    .update(`${id}.${wygasa}`)
+  const expected = createHmac("sha256", key)
+    .update(`${id}.${expires}`)
     .digest();
-  const otrzymany = Buffer.from(podpis, "base64url");
-  // timingSafeEqual wymaga równych długości; porównanie w stałym czasie nie zdradza, ile bajtów się zgadza
+  const received = Buffer.from(signature, "base64url");
+  // timingSafeEqual needs equal lengths; a constant-time comparison does not reveal how many bytes match
   if (
-    otrzymany.length !== oczekiwany.length ||
-    !timingSafeEqual(otrzymany, oczekiwany)
+    received.length !== expected.length ||
+    !timingSafeEqual(received, expected)
   )
     return false;
 
-  return id === userId && Number(wygasa) > teraz / 1000;
+  return id === userId && Number(expires) > now / 1000;
 }

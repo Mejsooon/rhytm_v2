@@ -1,7 +1,7 @@
 "use client";
 
-// „Nowa strona” w powłoce, poza trzymanymi ekranami (<Activity>): zdarzenie rhytm:nowa-strona z „+” paska i szyny oraz z ⌘K
-// od razu zakłada pustą stronę i na nią przechodzi; `?nowa=1` stawia kursor w tytule (r. 8).
+// In the shell, outside the screens kept in <Activity>. Creates an empty page right away on rhytm:new-page; `?nowa=1`
+// puts the cursor in the title.
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
@@ -11,19 +11,19 @@ import { BLAD_ZAPISU } from "@/features/pages/messages";
 
 export function NewPageHost() {
   const router = useRouter();
-  // Drugi klik przed odpowiedzią serwera nie zakłada drugiej strony
-  const trwa = useRef(false);
+  // A second click before the server answers does not create a second page
+  const pending = useRef(false);
   useEffect(() => {
-    async function zaloz() {
-      if (trwa.current) return;
-      trwa.current = true;
-      const wynik = await createBlankPage().catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
-      trwa.current = false;
-      if (wynik.ok) router.push(`/strony/${wynik.id}?nowa=1`);
-      else toast.error(wynik.message);
+    async function createPage() {
+      if (pending.current) return;
+      pending.current = true;
+      const result = await createBlankPage().catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+      pending.current = false;
+      if (result.ok) router.push(`/strony/${result.id}?nowa=1`);
+      else toast.error(result.message);
     }
-    window.addEventListener("rhytm:nowa-strona", zaloz);
-    return () => window.removeEventListener("rhytm:nowa-strona", zaloz);
+    window.addEventListener("rhytm:new-page", createPage);
+    return () => window.removeEventListener("rhytm:new-page", createPage);
   }, [router]);
   return null;
 }

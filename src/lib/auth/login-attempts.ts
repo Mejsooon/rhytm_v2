@@ -1,45 +1,45 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-// Licznik nieudanych logowań w tej przeglądarce: ciasteczko podpisane HMAC-SHA256 sekretem serwera.
-// Wartość: `${ile}.${blokadaDo}.${ostatniaProba}.${podpis}` (czasy w ms).
-// To wygoda (karta z odliczaniem), nie zabezpieczenie: ciasteczko można skasować, więc przed zgadywaniem haseł
-// chronią Turnstile i limity Supabase. Moduł wyłącznie serwerowy.
+// Failed logins in this browser, in a cookie signed with HMAC-SHA256 and the server secret. Value:
+// `${count}.${lockedUntil}.${lastAttempt}.${signature}` (times in ms). This is a convenience (the countdown), not a
+// protection: the cookie can be deleted, so Turnstile and the Supabase limits guard against password guessing.
+// Server-only module.
 
 export const ATTEMPTS_COOKIE = "rhytm_proby";
 export const MAX_ATTEMPTS = 5;
 export const LOCK_S = 5 * 60;
-// Licznik zaczyna się od nowa po tylu sekundach od ostatniej próby
+// The counter starts over this many seconds after the last attempt
 export const ATTEMPTS_TTL_S = 15 * 60;
 
 export type Attempts = { count: number; lockedUntil: number };
 const ZERO: Attempts = { count: 0, lockedUntil: 0 };
 
-// Osobny prefiks: podpis licznika nie pasuje do ciasteczka resetu i odwrotnie
-const podpis = (tresc: string, sekret: string) => createHmac("sha256", sekret).update(`proby:${tresc}`).digest();
+// Own prefix: a counter signature does not fit the reset cookie, and the other way round
+const sign = (payload: string, secret: string) => createHmac("sha256", secret).update(`proby:${payload}`).digest();
 
-// Bez sekretu (lokalnie) licznika po prostu nie ma, a logowanie działa dalej
+// Without the secret (locally) there is no counter, and signing in still works
 export function readAttempts(value: string | undefined, now: number = Date.now()): Attempts {
-  const sekret = process.env.RECOVERY_COOKIE_SECRET;
-  const czesci = (value ?? "").split(".");
-  if (!sekret || czesci.length !== 4) return ZERO;
-  const [ile, doKiedy, kiedy, otrzymany] = czesci;
-  const oczekiwany = podpis(`${ile}.${doKiedy}.${kiedy}`, sekret);
-  const bajty = Buffer.from(otrzymany, "base64url");
-  if (bajty.length !== oczekiwany.length || !timingSafeEqual(bajty, oczekiwany)) return ZERO;
-  const lockedUntil = Number(doKiedy);
-  // Po blokadzie i po długiej przerwie liczymy od nowa
-  if ((lockedUntil > 0 && lockedUntil <= now) || Number(kiedy) + ATTEMPTS_TTL_S * 1000 <= now) return ZERO;
-  return { count: Number(ile), lockedUntil };
+  const secret = process.env.RECOVERY_COOKIE_SECRET;
+  const parts = (value ?? "").split(".");
+  if (!secret || parts.length !== 4) return ZERO;
+  const [count, until, lastAttempt, received] = parts;
+  const expected = sign(`${count}.${until}.${lastAttempt}`, secret);
+  const bytes = Buffer.from(received, "base64url");
+  if (bytes.length !== expected.length || !timingSafeEqual(bytes, expected)) return ZERO;
+  const lockedUntil = Number(until);
+  // Start over after a lock and after a long break
+  if ((lockedUntil > 0 && lockedUntil <= now) || Number(lastAttempt) + ATTEMPTS_TTL_S * 1000 <= now) return ZERO;
+  return { count: Number(count), lockedUntil };
 }
 
-// Kolejna nieudana próba; `value` do ciasteczka (null bez sekretu)
+// `value` goes to the cookie (null without the secret)
 export function addAttempt(before: Attempts, now: number = Date.now()): Attempts & { value: string | null } {
   const count = before.count + 1;
   const lockedUntil = count >= MAX_ATTEMPTS ? now + LOCK_S * 1000 : 0;
-  const sekret = process.env.RECOVERY_COOKIE_SECRET;
-  if (!sekret) return { ...ZERO, value: null };
-  const tresc = `${count}.${lockedUntil}.${now}`;
-  return { count, lockedUntil, value: `${tresc}.${podpis(tresc, sekret).toString("base64url")}` };
+  const secret = process.env.RECOVERY_COOKIE_SECRET;
+  if (!secret) return { ...ZERO, value: null };
+  const payload = `${count}.${lockedUntil}.${now}`;
+  return { count, lockedUntil, value: `${payload}.${sign(payload, secret).toString("base64url")}` };
 }
 
 export const lockSeconds = (a: Attempts, now: number = Date.now()) => Math.max(0, Math.ceil((a.lockedUntil - now) / 1000));

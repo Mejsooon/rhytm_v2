@@ -1,5 +1,5 @@
 // Historia treningów (CMSport „05 Treningi”): filtr tabeli, kolumna „Tydzień” kalendarza i podtytuł ekranu — czyste funkcje.
-import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
+import { MONTHS, type IsoDate } from "@/components/controls/calendar-math";
 import { addDays, isoWeekNumber } from "@/features/calendar/view-range";
 import { formatKm, formatVolume, plPlural, sessionVolume, sportStatus, type SportClock, type SportItem, type SportStatus } from "./model";
 import { stats, wZakresie, type Dane } from "./overview-model";
@@ -129,7 +129,7 @@ export function calendarWeek(items: SportItem[], from: IsoDate, month: string, g
 export function sportSubline(items: SportItem[], today: IsoDate, recordCount: number): string {
   const od = `${today.slice(0, 7)}-01`;
   const s = stats(wZakresie(items, od, `${today.slice(0, 7)}-31`));
-  const miesiac = MIESIACE[Number(today.slice(5, 7)) - 1];
+  const miesiac = MONTHS[Number(today.slice(5, 7)) - 1];
   return [
     `${miesiac.charAt(0).toUpperCase()}${miesiac.slice(1)}: ${formatKm(s.km)} km biegu`,
     plPlural(s.gym, "trening na siłowni", "treningi na siłowni", "treningów na siłowni"),

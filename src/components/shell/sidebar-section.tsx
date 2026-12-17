@@ -3,10 +3,9 @@ import { ChevronDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-// Zwinięte sekcje paska („moduly.strony”); czyta je serwer, żeby lista nie mignęła po odświeżeniu
+// Closed sections ("moduly.strony"); the server reads them so that the list does not flash after a reload
 export const SECTIONS_COOKIE = "rhytm_sekcje";
 
-// Nagłówek sekcji paska (.sb-t): klik zwija i rozwija listę, strzałka pokazuje stan
 export function SectionToggle({ id, open, onToggle, children }: { id: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
     <button
@@ -23,8 +22,8 @@ export function SectionToggle({ id, open, onToggle, children }: { id: string; op
   );
 }
 
-// Lista sekcji (.sb-l). Zwinięta jest niewidoczna także dla klawiatury i czytnika.
-// Wcięcie wewnątrz obcięcia daje miejsce kresce aktywnej pozycji i obwódce fokusu
+// A closed list is also invisible to the keyboard and screen readers. The padding inside the clipped area leaves room
+// for the active line and the focus ring
 export function SectionList({ id, open, children }: { id: string; open: boolean; children: React.ReactNode }) {
   return (
     <div

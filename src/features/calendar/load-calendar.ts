@@ -193,7 +193,7 @@ export async function loadCalendar(
   today?: IsoDate,
   // Dziś liczymy wszystkie treningi, także ukryte w kalendarzu (show_in_calendar = false)
   // zeStatusami: statusy wystąpień i granica historii (tylko /kalendarz; Dziś czyta je sam)
-  opcje: { wszystkieTreningi?: boolean; zeStatusami?: boolean } = {},
+  opcje: { allWorkouts?: boolean; zeStatusami?: boolean } = {},
 ): Promise<Omit<CalendarData, "projects" | "blockProjects">> {
   const { from, to } = range;
   const nastepnyDzien = addDays(to, 1);
@@ -375,7 +375,7 @@ export async function loadCalendar(
   const sesje = (sesjeRes.data ?? []) as SessionRow[];
   const pokazane = sesje.filter(
     (s) =>
-      (opcje.wszystkieTreningi || s.show_in_calendar) &&
+      (opcje.allWorkouts || s.show_in_calendar) &&
       s.start_local >= `${from}T00:00:00` &&
       s.start_local < `${nastepnyDzien}T00:00:00`,
   );

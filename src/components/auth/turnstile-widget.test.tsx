@@ -3,7 +3,7 @@ import { forwardRef, useImperativeHandle } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 const reset = vi.fn();
-let opcje: unknown;
+let options: unknown;
 
 vi.mock("@marsidev/react-turnstile", () => ({
   Turnstile: forwardRef<
@@ -11,7 +11,7 @@ vi.mock("@marsidev/react-turnstile", () => ({
     { options?: unknown }
   >(
     function Turnstile(props, ref) {
-      opcje = props.options;
+      options = props.options;
       useImperativeHandle(ref, () => ({ reset }));
       return <div />;
     },
@@ -21,16 +21,16 @@ vi.mock("@marsidev/react-turnstile", () => ({
 import { TurnstileWidget } from "./turnstile-widget";
 
 describe("TurnstileWidget", () => {
-  it("używa trybu interaction-only / flexible / light", () => {
+  it("uses the interaction-only / flexible / light mode", () => {
     render(<TurnstileWidget />);
-    expect(opcje).toMatchObject({
+    expect(options).toMatchObject({
       appearance: "interaction-only",
       size: "flexible",
       theme: "light",
     });
   });
 
-  it("resetuje widżet po zmianie resetKey, ale nie przy pierwszym renderze", () => {
+  it("resets the widget when resetKey changes, but not on the first render", () => {
     reset.mockClear();
     const { rerender } = render(<TurnstileWidget resetKey={1} />);
     expect(reset).not.toHaveBeenCalled();

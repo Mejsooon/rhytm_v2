@@ -5,7 +5,7 @@ import { Dropdown } from "./dropdown";
 import { FormDialog } from "./form-dialog";
 
 describe("FormDialog", () => {
-  it("tytuł jest nazwą dostępną okna; Escape woła onOpenChange(false)", async () => {
+  it("the title is the accessible name; Escape calls onOpenChange(false)", async () => {
     const onOpenChange = vi.fn();
     render(
       <FormDialog
@@ -26,7 +26,7 @@ describe("FormDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("stopka ma tło i ramkę COSS", () => {
+  it("the footer has the COSS background and border", () => {
     render(
       <FormDialog
         open
@@ -37,32 +37,31 @@ describe("FormDialog", () => {
         <p>Treść</p>
       </FormDialog>,
     );
-    const stopka = screen.getByRole("button", { name: "Zapisz" })
+    const footer = screen.getByRole("button", { name: "Zapisz" })
       .parentElement as HTMLElement;
-    expect(stopka).toHaveClass("border-t", "bg-panel");
+    expect(footer).toHaveClass("border-t", "bg-panel");
   });
 
-  it("✕ jak .btng.ic.sm z makiet: 28 px bez ramki, ikona X", () => {
+  it("close button from the mockups: 28 px, no border, X icon", () => {
     render(
       <FormDialog open onOpenChange={() => {}} title="X">
         <p>Treść</p>
       </FormDialog>,
     );
-    const zamknij = screen.getByRole("button", { name: "Zamknij" });
-    // ghost: przezroczyste tło i ramka, hover accent; sm + icon: 28 × 28 px
-    expect(zamknij).toHaveClass(
+    const closeButton = screen.getByRole("button", { name: "Zamknij" });
+    expect(closeButton).toHaveClass(
       "h-7",
       "w-7",
       "border-transparent",
       "bg-transparent",
       "hover:bg-accent",
     );
-    expect(zamknij.className).not.toContain("border-input");
-    expect(zamknij.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    expect(zamknij).not.toHaveTextContent("✕");
+    expect(closeButton.className).not.toContain("border-input");
+    expect(closeButton.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(closeButton).not.toHaveTextContent("✕");
   });
 
-  it("okno ma promień 14 px", () => {
+  it("the dialog has a 14 px radius", () => {
     render(
       <FormDialog open onOpenChange={() => {}} title="X">
         <p>Treść</p>
@@ -71,7 +70,7 @@ describe("FormDialog", () => {
     expect(screen.getByRole("dialog", { name: "X" })).toHaveClass("rounded-[14px]");
   });
 
-  it("zamknięte nie renderuje okna", () => {
+  it("renders nothing when closed", () => {
     render(
       <FormDialog open={false} onOpenChange={() => {}} title="X">
         <p>Treść</p>
@@ -81,8 +80,8 @@ describe("FormDialog", () => {
   });
 });
 
-describe("FormDialog — nagłówek „actions” (arkusz wiersza)", () => {
-  it("„Anuluj” i przycisk główny w nagłówku są ukryte; ✕ i stopka widoczne", async () => {
+describe("FormDialog: \"actions\" header (row sheet)", () => {
+  it("\"Anuluj\" and the main button in the header are hidden; the close button and the footer are visible", async () => {
     const onCancel = vi.fn();
     render(
       <FormDialog
@@ -103,7 +102,7 @@ describe("FormDialog — nagłówek „actions” (arkusz wiersza)", () => {
     expect(screen.getByRole("button", { name: "Utwórz" })).toBeInTheDocument();
   });
 
-  it("klasy okna i stopki", () => {
+  it("dialog and footer classes", () => {
     render(
       <FormDialog open onOpenChange={() => {}} title="X" footer={<button>Zapisz</button>}>
         <p>Treść</p>
@@ -124,8 +123,8 @@ describe("FormDialog — nagłówek „actions” (arkusz wiersza)", () => {
   });
 });
 
-describe("FormDialog z Dropdown w środku", () => {
-  function Okno({
+describe("FormDialog with a Dropdown inside", () => {
+  function TestDialog({
     onChange,
     onOpenChange,
   }: {
@@ -148,10 +147,10 @@ describe("FormDialog z Dropdown w środku", () => {
     );
   }
 
-  it("klik opcji woła onChange i nie zamyka okna", async () => {
+  it("clicking an option calls onChange and keeps the dialog open", async () => {
     const onChange = vi.fn();
     const onOpenChange = vi.fn();
-    render(<Okno onChange={onChange} onOpenChange={onOpenChange} />);
+    render(<TestDialog onChange={onChange} onOpenChange={onOpenChange} />);
     await userEvent.click(screen.getByRole("button", { name: "Strefa" }));
     await userEvent.click(screen.getByRole("option", { name: "UTC" }));
     expect(onChange).toHaveBeenCalledWith("utc");
@@ -161,26 +160,26 @@ describe("FormDialog z Dropdown w środku", () => {
     ).toBeInTheDocument();
   });
 
-  it("ArrowDown + Enter działa w oknie, okno zostaje otwarte", async () => {
+  it("ArrowDown + Enter works in the dialog, which stays open", async () => {
     const onChange = vi.fn();
     const onOpenChange = vi.fn();
-    render(<Okno onChange={onChange} onOpenChange={onOpenChange} />);
+    render(<TestDialog onChange={onChange} onOpenChange={onOpenChange} />);
     await userEvent.click(screen.getByRole("button", { name: "Strefa" }));
     await userEvent.keyboard("{ArrowDown}{Enter}");
     expect(onChange).toHaveBeenCalledWith("utc");
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
-  it("Escape zamyka tylko listę, nie okno", async () => {
+  it("Escape closes only the list, not the dialog", async () => {
     const onOpenChange = vi.fn();
-    render(<Okno onChange={() => {}} onOpenChange={onOpenChange} />);
+    render(<TestDialog onChange={() => {}} onOpenChange={onOpenChange} />);
     await userEvent.click(screen.getByRole("button", { name: "Strefa" }));
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
-  it("opis jest powiązany z oknem przez aria-describedby", () => {
+  it("aria-describedby links the description to the dialog", () => {
     render(
       <FormDialog
         open
@@ -191,15 +190,15 @@ describe("FormDialog z Dropdown w środku", () => {
         <p>Treść</p>
       </FormDialog>,
     );
-    const okno = screen.getByRole("dialog", { name: "Nowy blok" });
-    const opis = screen.getByText("Podpowiedź do okna");
-    expect(okno).toHaveAttribute("aria-describedby", opis.id);
-    expect(opis.id).not.toBe("");
+    const dialog = screen.getByRole("dialog", { name: "Nowy blok" });
+    const description = screen.getByText("Podpowiedź do okna");
+    expect(dialog).toHaveAttribute("aria-describedby", description.id);
+    expect(description.id).not.toBe("");
   });
 
-  it("bez opisu nie ma aria-describedby ani ostrzeżenia Radix", () => {
-    const blad = vi.spyOn(console, "error").mockImplementation(() => {});
-    const ostrzezenie = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("no aria-describedby and no Radix warning without a description", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
     render(
       <FormDialog open onOpenChange={() => {}} title="Nowy blok">
         <p>Treść</p>
@@ -208,9 +207,9 @@ describe("FormDialog z Dropdown w środku", () => {
     expect(
       screen.getByRole("dialog", { name: "Nowy blok" }),
     ).not.toHaveAttribute("aria-describedby");
-    expect(blad).not.toHaveBeenCalled();
-    expect(ostrzezenie).not.toHaveBeenCalled();
-    blad.mockRestore();
-    ostrzezenie.mockRestore();
+    expect(error).not.toHaveBeenCalled();
+    expect(warning).not.toHaveBeenCalled();
+    error.mockRestore();
+    warning.mockRestore();
   });
 });

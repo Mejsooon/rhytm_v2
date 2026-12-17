@@ -5,7 +5,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 
-import { MIESIACE } from "@/components/controls/calendar-math";
+import { MONTHS } from "@/components/controls/calendar-math";
 import { cn } from "@/lib/utils";
 import { formatMinutes, type SportClock, type SportItem } from "./model";
 import { MUTED, timeBySport } from "./stats-model";
@@ -27,7 +27,7 @@ export function SportTime({
     () => timeBySport(items, weekStart, clock),
     [items, weekStart, clock],
   );
-  const nazwa = MIESIACE[Number(clock.today.slice(5, 7)) - 1];
+  const nazwa = MONTHS[Number(clock.today.slice(5, 7)) - 1];
   const razem = month.reduce((a, s) => a + s.minutes, 0);
   // Najwyższy słupek ma 150 px; przy braku czasu wszystkie zostają puste
   const naj = Math.max(1, ...weeks.map((w) => w.minutes));

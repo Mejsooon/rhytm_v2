@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { SidebarStateProvider, useSidebarState } from "./sidebar-state";
 
-function Sonda() {
+function Probe() {
   const { collapsed, toggle } = useSidebarState();
   return (
     <>
-      <span data-testid="stan">{collapsed ? "schowany" : "rozwiniety"}</span>
+      <span data-testid="state">{collapsed ? "collapsed" : "expanded"}</span>
       <button type="button" onClick={toggle}>
         przełącz
       </button>
@@ -22,77 +22,77 @@ afterEach(() => {
 });
 
 describe("SidebarStateProvider", () => {
-  it("startuje ze stanu z serwera", () => {
+  it("starts with the state from the server", () => {
     render(
       <SidebarStateProvider initialCollapsed>
-        <Sonda />
+        <Probe />
       </SidebarStateProvider>,
     );
-    expect(screen.getByTestId("stan")).toHaveTextContent("schowany");
+    expect(screen.getByTestId("state")).toHaveTextContent("collapsed");
   });
 
-  it("toggle przełącza stan i zapisuje ciasteczko rhytm_sidebar", async () => {
+  it("toggle switches the state and saves the rhytm_sidebar cookie", async () => {
     render(
       <SidebarStateProvider initialCollapsed={false}>
-        <Sonda />
+        <Probe />
       </SidebarStateProvider>,
     );
     await userEvent.click(screen.getByRole("button", { name: "przełącz" }));
-    expect(screen.getByTestId("stan")).toHaveTextContent("schowany");
+    expect(screen.getByTestId("state")).toHaveTextContent("collapsed");
     expect(document.cookie).toContain("rhytm_sidebar=collapsed");
 
     await userEvent.click(screen.getByRole("button", { name: "przełącz" }));
-    expect(screen.getByTestId("stan")).toHaveTextContent("rozwiniety");
+    expect(screen.getByTestId("state")).toHaveTextContent("expanded");
     expect(document.cookie).toContain("rhytm_sidebar=open");
   });
 
-  it("Ctrl+\\ w polu tekstowym przełącza stan i nie zmienia wartości pola", () => {
+  it("Ctrl+\\ in a text field switches the state and keeps the field value", () => {
     render(
       <SidebarStateProvider initialCollapsed={false}>
-        <Sonda />
+        <Probe />
       </SidebarStateProvider>,
     );
-    const pole = screen.getByLabelText("pole");
-    pole.focus();
-    const zdarzenie = fireEvent.keyDown(pole, { key: "\\", ctrlKey: true });
-    // fireEvent zwraca false, gdy ktoś wywołał preventDefault
-    expect(zdarzenie).toBe(false);
-    expect(screen.getByTestId("stan")).toHaveTextContent("schowany");
-    expect(pole).toHaveValue("abc");
+    const field = screen.getByLabelText("pole");
+    field.focus();
+    const notPrevented = fireEvent.keyDown(field, { key: "\\", ctrlKey: true });
+    // fireEvent returns false when someone called preventDefault
+    expect(notPrevented).toBe(false);
+    expect(screen.getByTestId("state")).toHaveTextContent("collapsed");
+    expect(field).toHaveValue("abc");
   });
 
-  it("⌘+\\ (metaKey) też przełącza, a sam \\ nie", () => {
+  it("⌘+\\ (metaKey) switches too, \\ alone does not", () => {
     render(
       <SidebarStateProvider initialCollapsed={false}>
-        <Sonda />
+        <Probe />
       </SidebarStateProvider>,
     );
     fireEvent.keyDown(window, { key: "\\" });
-    expect(screen.getByTestId("stan")).toHaveTextContent("rozwiniety");
+    expect(screen.getByTestId("state")).toHaveTextContent("expanded");
     fireEvent.keyDown(window, { key: "\\", metaKey: true });
-    expect(screen.getByTestId("stan")).toHaveTextContent("schowany");
+    expect(screen.getByTestId("state")).toHaveTextContent("collapsed");
   });
 
-  it("jedno źródło stanu: Ctrl+B (skrót shadcn) nic nie robi, brak ciasteczka sidebar_state", async () => {
+  it("one source of truth: Ctrl+B (the shadcn shortcut) does nothing, no sidebar_state cookie", async () => {
     render(
       <SidebarStateProvider initialCollapsed={false}>
-        <Sonda />
+        <Probe />
       </SidebarStateProvider>,
     );
     expect(fireEvent.keyDown(window, { key: "b", ctrlKey: true })).toBe(true);
-    expect(screen.getByTestId("stan")).toHaveTextContent("rozwiniety");
+    expect(screen.getByTestId("state")).toHaveTextContent("expanded");
     await userEvent.click(screen.getByRole("button", { name: "przełącz" }));
     expect(document.cookie).not.toContain("sidebar_state");
   });
 
-  it("powtórzone zdarzenie (przytrzymany skrót) nie przełącza ponownie", () => {
+  it("a repeated event (held shortcut) does not switch again", () => {
     render(
       <SidebarStateProvider initialCollapsed={false}>
-        <Sonda />
+        <Probe />
       </SidebarStateProvider>,
     );
     fireEvent.keyDown(window, { key: "\\", ctrlKey: true });
     fireEvent.keyDown(window, { key: "\\", ctrlKey: true, repeat: true });
-    expect(screen.getByTestId("stan")).toHaveTextContent("schowany");
+    expect(screen.getByTestId("state")).toHaveTextContent("collapsed");
   });
 });

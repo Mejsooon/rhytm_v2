@@ -12,9 +12,8 @@ type Variant =
   | "destructive-outline";
 type Size = "xs" | "sm" | "md" | "lg";
 
-// Warianty wg coss.css: .btnp, .btn, .btns, .btng, .btnd, .btndo
-const WARIANTY: Record<Variant, string> = {
-  // hover zachowuje jasny tekst, także gdy przycisk jest linkiem <a>
+const VARIANTS: Record<Variant, string> = {
+  // hover keeps the light text, also when the button is an <a>
   primary:
     "bg-primary text-primary-foreground border-primary shadow-[0_1px_2px_rgba(0,0,0,.18)] hover:bg-primary-hover hover:text-primary-foreground",
   secondary:
@@ -28,16 +27,14 @@ const WARIANTY: Record<Variant, string> = {
     "bg-white text-destructive-foreground border-input shadow-xs hover:border-destructive/[.32] hover:bg-destructive/[.04] hover:text-destructive-foreground",
 };
 
-// Wysokości 24/28/32/36 px
-const ROZMIARY: Record<Size, string> = {
+const SIZES: Record<Size, string> = {
   xs: "h-6 gap-1 rounded-[6px] px-[7px] text-xs",
   sm: "h-7 gap-1.5 px-[9px]",
   md: "h-8 gap-2 px-[11px]",
   lg: "h-9 gap-2 px-[13px]",
 };
 
-// Przycisk kwadratowy: szerokość = wysokość
-const IKONA: Record<Size, string> = {
+const ICON_SIZES: Record<Size, string> = {
   xs: "w-6 px-0",
   sm: "w-7 px-0",
   md: "w-8 px-0",
@@ -61,13 +58,13 @@ export function Button({
   const Comp = asChild ? Slot.Root : "button";
   return (
     <Comp
-      // Dla <button> domyślnie type="button" (bez przypadkowego submitu)
+      // type="button" by default, so a <button> never submits a form by accident
       {...(asChild ? {} : { type: type ?? "button" })}
       className={cn(
         "relative inline-flex flex-none cursor-pointer items-center justify-center rounded-md border text-sm leading-none font-medium whitespace-nowrap no-underline transition-[box-shadow,background-color,color] duration-150 outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-[.64] disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:opacity-[.64] aria-disabled:shadow-none [&_svg]:flex-none [&_svg]:opacity-80",
-        WARIANTY[variant],
-        ROZMIARY[size],
-        icon && IKONA[size],
+        VARIANTS[variant],
+        SIZES[size],
+        icon && ICON_SIZES[size],
         className,
       )}
       {...props}

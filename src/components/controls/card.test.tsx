@@ -4,28 +4,28 @@ import { describe, expect, it } from "vitest";
 import { Card, CardFooter, CardHeader } from "./card";
 
 describe("Card", () => {
-  it("karta ma ramkę i promień 12 px", () => {
-    render(<Card data-testid="karta">treść</Card>);
-    expect(screen.getByTestId("karta")).toHaveClass(
+  it("has a border and a 12 px radius", () => {
+    render(<Card data-testid="card">treść</Card>);
+    expect(screen.getByTestId("card")).toHaveClass(
       "rounded-lg",
       "border-border",
       "shadow-card",
     );
   });
 
-  it("Card i CardHeader mają data-slot do układu sekcji Ustawień", () => {
+  it("Card and CardHeader have data-slot for the settings section layout", () => {
     render(
-      <Card data-testid="karta">
-        <CardHeader data-testid="naglowek">n</CardHeader>
+      <Card data-testid="card">
+        <CardHeader data-testid="header">n</CardHeader>
       </Card>,
     );
-    expect(screen.getByTestId("karta")).toHaveAttribute("data-slot", "card");
-    expect(screen.getByTestId("naglowek")).toHaveAttribute("data-slot", "card-header");
+    expect(screen.getByTestId("card")).toHaveAttribute("data-slot", "card");
+    expect(screen.getByTestId("header")).toHaveAttribute("data-slot", "card-header");
   });
 
-  it("CardFooter ma szare tło", () => {
-    render(<CardFooter data-testid="stopka">stopka</CardFooter>);
-    expect(screen.getByTestId("stopka")).toHaveClass(
+  it("CardFooter has a gray background", () => {
+    render(<CardFooter data-testid="footer">stopka</CardFooter>);
+    expect(screen.getByTestId("footer")).toHaveClass(
       "bg-panel",
       "border-t",
     );

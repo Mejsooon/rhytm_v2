@@ -547,7 +547,7 @@ export async function loadMoveBusy(
     const od = day ? addDays(day, -1) : dzis;
     const koniec = addDays(day ?? dzis, day ? 1 : 6);
     const dane = await loadCalendar(supabase, user.id, { from: od, to: koniec }, profil, dzis, {
-      wszystkieTreningi: true,
+      allWorkouts: true,
     });
     return {
       ok: true,

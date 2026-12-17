@@ -10,6 +10,9 @@ const { done, names, known } = glossary;
 const english = new Set([...known, ...Object.values(names).flatMap(words)]);
 const polish = new Set([...glossary.polish, ...Object.keys(names).flatMap(words)].filter((w) => w !== "set" && !english.has(w)));
 
+// `import { zapisz }` of a module that is still Polish: the name changes together with that module
+const isForeignName = (node) => ts.isImportSpecifier(node.parent) && !node.parent.propertyName;
+
 const isPolish = (text) => POLISH_LETTERS.test(text) || words(text).some((w) => polish.has(w));
 
 // Interface text and code quoted in a title or comment may stay Polish
@@ -20,7 +23,7 @@ function polishIn(file, sf = parse(file)) {
   const found = [];
   const report = (node, text) => found.push(`${file}:${sf.getLineAndCharacterOfPosition(node.pos ?? node).line + 1} ${text}`);
   const visit = (node) => {
-    if (ts.isIdentifier(node) && node.parent.name === node && !kept.has(node.text) && isPolish(node.text)) report(node, node.text);
+    if (ts.isIdentifier(node) && node.parent.name === node && !isForeignName(node) && !kept.has(node.text) && isPolish(node.text)) report(node, node.text);
     const title = titleNode(node);
     if (title && isPolish(unquoted(title.text ?? title.getText()))) report(title, title.getText());
     ts.forEachChild(node, visit);
@@ -54,6 +57,11 @@ describe("English code", () => {
   it("reports Polish without Polish letters", () => {
     const sf = parse("x.ts", 'const stan = 1; // bez tekstu\nit("nowy wiersz", () => {});\nconst status = 2; // quotes "stan"\n');
     expect(polishIn("x.ts", sf)).toHaveLength(3);
+  });
+
+  it("accepts names imported from a Polish module, but not Polish aliases", () => {
+    const sf = parse("x.ts", 'import { wpis, entry as zapis } from "./y";\n');
+    expect(polishIn("x.ts", sf)).toHaveLength(1);
   });
 
   it("refuses renames that would run into each other", () => {

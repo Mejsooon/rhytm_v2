@@ -1,9 +1,8 @@
 "use client"
 
-// rhytm: serwer i pierwszy render pokazują wartość końcową (bez skoku od 0 i bez rozjazdu hydratacji)
-// rhytm: animacja tylko przy zmianie wartości (jak licznik w skrypcie makiety CMToday) i tylko przy dozwolonym ruchu
-// rhytm: sprężyna kończy w ok. sekundę (w makietach 650 ms); oryginalna dochodziła do pełnych groszy ponad 7 s
-// rhytm: format pl-PL (przecinek) albo własny `format`, kolor dziedziczony (bez text-black)
+// rhytm: the server and the first render show the final value (no jump from 0, no hydration mismatch) and only a later
+// change animates, if motion is allowed. The spring ends in about a second; the original took over 7 s to settle on the
+// last digits. The format is pl-PL or a custom `format`, and the color is inherited.
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from "react"
 import { useMotionValue, useSpring } from "motion/react"
 
@@ -12,11 +11,11 @@ import { cn } from "@/lib/utils"
 interface NumberTickerProps extends ComponentPropsWithoutRef<"span"> {
   value: number
   decimalPlaces?: number
-  // Tekst dla wartości pośredniej i końcowej, np. 430 → „7:10”
+  // Text for intermediate and final values, for example 430 → "7:10"
   format?: (value: number) => string
 }
 
-const napis = (v: number, decimalPlaces: number, format?: (value: number) => string) =>
+const formatValue = (v: number, decimalPlaces: number, format?: (value: number) => string) =>
   format
     ? format(v)
     : new Intl.NumberFormat("pl-PL", {
@@ -32,18 +31,18 @@ export function NumberTicker({
   ...props
 }: NumberTickerProps) {
   const ref = useRef<HTMLSpanElement>(null)
-  // Tekst z pierwszego renderu zostaje w drzewie Reacta; kolejne wartości wpisujemy przez ref
-  const [poczatek] = useState(() => napis(value, decimalPlaces, format))
+  // The text of the first render stays in the React tree; later values are written through the ref
+  const [initialText] = useState(() => formatValue(value, decimalPlaces, format))
   const motionValue = useMotionValue(value)
   const springValue = useSpring(motionValue, { damping: 35, stiffness: 300 })
 
   useEffect(() => {
     if (motionValue.get() === value) return
-    const ograniczony = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
-    if (ograniczony) {
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+    if (reducedMotion) {
       motionValue.jump(value)
       springValue.jump(value)
-      if (ref.current) ref.current.textContent = napis(value, decimalPlaces, format)
+      if (ref.current) ref.current.textContent = formatValue(value, decimalPlaces, format)
     } else {
       motionValue.set(value)
     }
@@ -52,14 +51,14 @@ export function NumberTicker({
   useEffect(
     () =>
       springValue.on("change", (latest) => {
-        if (ref.current) ref.current.textContent = napis(Number(latest.toFixed(decimalPlaces)), decimalPlaces, format)
+        if (ref.current) ref.current.textContent = formatValue(Number(latest.toFixed(decimalPlaces)), decimalPlaces, format)
       }),
     [springValue, decimalPlaces, format]
   )
 
   return (
     <span ref={ref} className={cn("inline-block tabular-nums", className)} {...props}>
-      {poczatek}
+      {initialText}
     </span>
   )
 }

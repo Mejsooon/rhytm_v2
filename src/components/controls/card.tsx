@@ -2,7 +2,6 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// .card z motywu Northwind: cienka ramka, promień 12 px, bez cienia
 export function Card({ className, children, ...div }: React.ComponentProps<"div">) {
   return (
     <div
@@ -18,7 +17,6 @@ export function Card({ className, children, ...div }: React.ComponentProps<"div"
   );
 }
 
-// .card-h
 export function CardHeader({ className, children, ...div }: React.ComponentProps<"div">) {
   return (
     <div
@@ -31,7 +29,6 @@ export function CardHeader({ className, children, ...div }: React.ComponentProps
   );
 }
 
-// .card-t — poziom nagłówka wybierany propem `as`
 export function CardTitle({
   as: Tag = "h3",
   className,
@@ -48,7 +45,6 @@ export function CardTitle({
   );
 }
 
-// .card-d
 export function CardDescription({ className, children, ...p }: React.ComponentProps<"p">) {
   return (
     <p className={cn("mt-1 mb-0 text-sm text-muted-foreground", className)} {...p}>
@@ -57,7 +53,6 @@ export function CardDescription({ className, children, ...p }: React.ComponentPr
   );
 }
 
-// .card-p
 export function CardContent({ className, children, ...div }: React.ComponentProps<"div">) {
   return (
     <div className={cn("px-6 py-5", className)} {...div}>
@@ -66,7 +61,6 @@ export function CardContent({ className, children, ...div }: React.ComponentProp
   );
 }
 
-// .foot — ta sama konwencja co stopka FormDialog
 export function CardFooter({ className, children, ...div }: React.ComponentProps<"div">) {
   return (
     <div

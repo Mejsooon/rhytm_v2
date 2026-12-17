@@ -2,7 +2,6 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// .kbd z coss.css
 export function Kbd({ children, className, ...kbd }: React.ComponentProps<"kbd">) {
   return (
     <kbd

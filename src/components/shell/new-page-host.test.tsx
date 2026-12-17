@@ -8,26 +8,26 @@ vi.mock("sonner", () => ({ toast }));
 
 import { NewPageHost } from "./new-page-host";
 
-const nowaStrona = () => act(async () => void window.dispatchEvent(new Event("rhytm:nowa-strona")));
+const newPage = () => act(async () => void window.dispatchEvent(new Event("rhytm:new-page")));
 beforeEach(() => vi.clearAllMocks());
 
-it("zakłada jedną stronę mimo podwójnego kliknięcia i na nią przechodzi", async () => {
-  let gotowe!: (w: unknown) => void;
-  createBlankPage.mockReturnValue(new Promise((r) => (gotowe = r)));
+it("creates one page despite a double click and opens it", async () => {
+  let done!: (result: unknown) => void;
+  createBlankPage.mockReturnValue(new Promise((r) => (done = r)));
   render(<NewPageHost />);
-  await nowaStrona();
-  await nowaStrona();
+  await newPage();
+  await newPage();
   expect(createBlankPage).toHaveBeenCalledTimes(1);
-  await act(async () => gotowe({ ok: true, id: "p1" }));
+  await act(async () => done({ ok: true, id: "p1" }));
   expect(push).toHaveBeenCalledExactlyOnceWith("/strony/p1?nowa=1");
 });
 
-it("błąd pokazuje toastem, a następne kliknięcie próbuje znowu", async () => {
+it("shows an error as a toast, and the next click tries again", async () => {
   createBlankPage.mockRejectedValueOnce(new Error("sieć")).mockResolvedValueOnce({ ok: true, id: "p2" });
   render(<NewPageHost />);
-  await nowaStrona();
+  await newPage();
   expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie.");
   expect(push).not.toHaveBeenCalled();
-  await nowaStrona();
+  await newPage();
   expect(push).toHaveBeenCalledWith("/strony/p2?nowa=1");
 });

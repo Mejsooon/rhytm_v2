@@ -7,10 +7,9 @@ import { Dialog } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
-// Okno na środku wg VaultReset.dc.html.
-// phoneHeader="actions" (arkusz wiersza): „Anuluj” i przycisk główny w nagłówku zostały po wersji na telefon
-// i są ukryte (`hidden`), jak dotąd na webie — do decyzji, czy arkusz wiersza ma dostać widoczne „Zapisz”.
-type NaglowekAkcji =
+// phoneHeader="actions" (row sheet): "Anuluj" and the main button in the header come from the phone version and are
+// `hidden`. Still to decide whether the row sheet gets a visible "Zapisz".
+type HeaderActions =
   | { phoneHeader?: "close"; phoneCancel?: undefined; phoneSubmit?: undefined }
   | {
       phoneHeader: "actions";
@@ -33,26 +32,21 @@ export function FormDialog({
   descriptionClassName,
   footerClassName,
   contentClassName,
-}: NaglowekAkcji & {
+}: HeaderActions & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  // Podtytuł pod tytułem (BlockDialog, ScopeDialog, CategoryDialog)
   description?: string;
-  // Szersze okno 560 px (BlockDialog.dc.html) zamiast 460 px
   wide?: boolean;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  // Przycisk w nagłówku po prawej
   headerAction?: React.ReactNode;
-  // Dodatkowe klasy tytułu, podtytułu i stopki
   titleClassName?: string;
   descriptionClassName?: string;
   footerClassName?: string;
-  // Dodatkowe klasy okna (np. szerokość)
   contentClassName?: string;
 }) {
-  const akcje = phoneHeader === "actions";
+  const actions = phoneHeader === "actions";
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -62,7 +56,7 @@ export function FormDialog({
           className={cn(`fixed z-50 flex flex-col bg-white text-sm text-foreground outline-none top-1/2 left-1/2 max-h-[calc(100%-64px)] ${wide ? "w-[min(560px,calc(100%-32px))]" : "w-[min(460px,calc(100%-32px))]"} -translate-x-1/2 -translate-y-1/2 rounded-[14px] bg-clip-padding border border-border shadow-pop`, contentClassName)}
         >
           <div className="flex flex-none items-start justify-between gap-3 px-6 pt-6 pb-4">
-            {akcje && phoneCancel && (
+            {actions && phoneCancel && (
               <Button
                 type="button"
                 variant="ghost"
@@ -93,14 +87,13 @@ export function FormDialog({
                 </Dialog.Description>
               )}
             </div>
-            {/* ✕ jak .btng.ic.sm z makiet: 28 px bez ramki */}
             <Dialog.Close asChild>
               <Button variant="ghost" size="sm" icon aria-label="Zamknij">
                 <XIcon aria-hidden="true" className="size-4" />
               </Button>
             </Dialog.Close>
             {headerAction && <div className="flex-none">{headerAction}</div>}
-            {akcje && phoneSubmit && <div className="hidden">{phoneSubmit}</div>}
+            {actions && phoneSubmit && <div className="hidden">{phoneSubmit}</div>}
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-5">
             {children}

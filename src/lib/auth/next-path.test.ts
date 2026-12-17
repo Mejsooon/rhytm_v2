@@ -2,20 +2,20 @@ import { describe, expect, it } from "vitest";
 import { pathAfterLogin } from "./next-path";
 
 describe("pathAfterLogin", () => {
-  it("brak profilu → onboarding", () => {
+  it("no profile → onboarding", () => {
     expect(pathAfterLogin(null)).toBe("/onboarding");
   });
 
-  it("profil bez onboarded_at → onboarding", () => {
+  it("a profile without onboarded_at → onboarding", () => {
     expect(pathAfterLogin({ onboarded_at: null })).toBe("/onboarding");
   });
 
-  it("ukończony onboarding → /dzis", () => {
+  it("onboarding finished → /dzis", () => {
     expect(pathAfterLogin({ onboarded_at: "2026-11-16T10:00:00Z" })).toBe(
       "/dzis",
     );
   });
-  it("konto oznaczone do usunięcia → /konto-usuniete (także bez onboardingu)", () => {
+  it("an account marked for deletion → /konto-usuniete (also without onboarding)", () => {
     expect(
       pathAfterLogin({
         onboarded_at: "2026-11-16T10:00:00Z",

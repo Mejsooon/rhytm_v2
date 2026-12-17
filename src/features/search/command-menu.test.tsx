@@ -140,18 +140,18 @@ describe("CommandMenu", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("brak wyników: odesłanie do Szybkiego dodawania otwiera okno (rhytm:szybko z frazą)", async () => {
+  it("brak wyników: odesłanie do Szybkiego dodawania otwiera okno (rhytm:quick-add z frazą)", async () => {
     searchAll.mockResolvedValue({ ok: true, groups: [] });
     const sluchacz = vi.fn();
-    window.addEventListener("rhytm:szybko", sluchacz);
+    window.addEventListener("rhytm:quick-add", sluchacz);
     await otworz();
     fireEvent.change(pole(), { target: { value: "bieg 10 km" } });
     await czekaj();
     expect(screen.getByText(/Brak wyników/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Szybkiego dodawania/ }));
-    window.removeEventListener("rhytm:szybko", sluchacz);
+    window.removeEventListener("rhytm:quick-add", sluchacz);
     expect(sluchacz).toHaveBeenCalledTimes(1);
-    expect((sluchacz.mock.calls[0][0] as CustomEvent).detail).toEqual({ tekst: "bieg 10 km" });
+    expect((sluchacz.mock.calls[0][0] as CustomEvent).detail).toEqual({ text: "bieg 10 km" });
     expect(push).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -159,14 +159,14 @@ describe("CommandMenu", () => {
   it("brak wyników: Enter otwiera Szybkie dodawanie z frazą, komunikat poza listą opcji", async () => {
     searchAll.mockResolvedValue({ ok: true, groups: [] });
     const sluchacz = vi.fn();
-    window.addEventListener("rhytm:szybko", sluchacz);
+    window.addEventListener("rhytm:quick-add", sluchacz);
     await otworz();
     fireEvent.change(pole(), { target: { value: "bieg 10 km" } });
     await czekaj();
     expect(within(screen.getByRole("listbox")).queryByText(/Brak wyników/)).toBeNull();
     fireEvent.keyDown(pole(), { key: "Enter" });
-    window.removeEventListener("rhytm:szybko", sluchacz);
-    expect((sluchacz.mock.calls[0]?.[0] as CustomEvent | undefined)?.detail).toEqual({ tekst: "bieg 10 km" });
+    window.removeEventListener("rhytm:quick-add", sluchacz);
+    expect((sluchacz.mock.calls[0]?.[0] as CustomEvent | undefined)?.detail).toEqual({ text: "bieg 10 km" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -182,11 +182,11 @@ describe("CommandMenu", () => {
   it("błąd kontekstu nie blokuje akcji", async () => {
     loadSearchContext.mockRejectedValue(new Error("sieć"));
     const sluchacz = vi.fn();
-    window.addEventListener("rhytm:nowa-strona", sluchacz);
+    window.addEventListener("rhytm:new-page", sluchacz);
     await otworz();
     expect(opcje()).toHaveLength(AKCJE.length);
     fireEvent.click(screen.getAllByRole("option").find((o) => o.textContent?.includes("Nowa strona"))!);
-    window.removeEventListener("rhytm:nowa-strona", sluchacz);
+    window.removeEventListener("rhytm:new-page", sluchacz);
     expect(sluchacz).toHaveBeenCalledTimes(1);
   });
 

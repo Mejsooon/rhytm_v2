@@ -5,80 +5,80 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RECOVERY_COOKIE,
   RECOVERY_TTL_S,
-  utworzZnacznikResetu,
-  znacznikResetuPasuje,
+  createResetMarker,
+  resetMarkerMatches,
 } from "./recovery";
 
-const SEKRET = "sekret-testowy-do-hmac";
-const TERAZ = Date.UTC(2026, 10, 16, 12, 0, 0);
+const SECRET = "sekret-testowy-do-hmac";
+const NOW = Date.UTC(2026, 10, 16, 12, 0, 0);
 const U1 = "11111111-1111-1111-1111-111111111111";
 const U2 = "22222222-2222-2222-2222-222222222222";
 
-describe("znacznik resetu hasła (HMAC)", () => {
-  beforeEach(() => vi.stubEnv("RECOVERY_COOKIE_SECRET", SEKRET));
+describe("password reset marker (HMAC)", () => {
+  beforeEach(() => vi.stubEnv("RECOVERY_COOKIE_SECRET", SECRET));
   afterEach(() => vi.unstubAllEnvs());
 
-  it("nazwa ciasteczka i ważność 15 minut", () => {
+  it("cookie name and 15 minutes of validity", () => {
     expect(RECOVERY_COOKIE).toBe("rhytm_recovery");
     expect(RECOVERY_TTL_S).toBe(900);
   });
 
-  it("format: userId.wygasa.podpis (base64url HMAC-SHA256 z userId.wygasa)", () => {
-    const wartosc = utworzZnacznikResetu(U1, TERAZ);
-    const [id, wygasa, podpis] = wartosc.split(".");
+  it("format: userId.expires.signature (base64url HMAC-SHA256 of userId.expires)", () => {
+    const value = createResetMarker(U1, NOW);
+    const [id, expires, signature] = value.split(".");
     expect(id).toBe(U1);
-    expect(Number(wygasa)).toBe(TERAZ / 1000 + 900);
-    expect(podpis).toBe(
-      createHmac("sha256", SEKRET)
-        .update(`${U1}.${wygasa}`)
+    expect(Number(expires)).toBe(NOW / 1000 + 900);
+    expect(signature).toBe(
+      createHmac("sha256", SECRET)
+        .update(`${U1}.${expires}`)
         .digest("base64url"),
     );
   });
 
-  it("poprawny znacznik dla tego samego użytkownika przed wygaśnięciem → true", () => {
-    const wartosc = utworzZnacznikResetu(U1, TERAZ);
-    expect(znacznikResetuPasuje(wartosc, U1, TERAZ + 899_000)).toBe(true);
+  it("a valid marker for the same user before it expires → true", () => {
+    const value = createResetMarker(U1, NOW);
+    expect(resetMarkerMatches(value, U1, NOW + 899_000)).toBe(true);
   });
 
-  it("podrobiony lub niepodpisany znacznik → false", () => {
-    expect(znacznikResetuPasuje("1", U1, TERAZ)).toBe(false);
-    expect(znacznikResetuPasuje(undefined, U1, TERAZ)).toBe(false);
-    expect(znacznikResetuPasuje("", U1, TERAZ)).toBe(false);
-    const wygasa = TERAZ / 1000 + 900;
-    expect(znacznikResetuPasuje(`${U1}.${wygasa}`, U1, TERAZ)).toBe(false);
-    expect(znacznikResetuPasuje(`${U1}.${wygasa}.zlypodpis`, U1, TERAZ)).toBe(
+  it("a forged or unsigned marker → false", () => {
+    expect(resetMarkerMatches("1", U1, NOW)).toBe(false);
+    expect(resetMarkerMatches(undefined, U1, NOW)).toBe(false);
+    expect(resetMarkerMatches("", U1, NOW)).toBe(false);
+    const expires = NOW / 1000 + 900;
+    expect(resetMarkerMatches(`${U1}.${expires}`, U1, NOW)).toBe(false);
+    expect(resetMarkerMatches(`${U1}.${expires}.zlypodpis`, U1, NOW)).toBe(
       false,
     );
-    // Podpis innym sekretem
-    const obcy = createHmac("sha256", "inny")
-      .update(`${U1}.${wygasa}`)
+    // Signature made with another secret
+    const forged = createHmac("sha256", "inny")
+      .update(`${U1}.${expires}`)
       .digest("base64url");
-    expect(znacznikResetuPasuje(`${U1}.${wygasa}.${obcy}`, U1, TERAZ)).toBe(
+    expect(resetMarkerMatches(`${U1}.${expires}.${forged}`, U1, NOW)).toBe(
       false,
     );
-    // Przedłużony czas wygaśnięcia przy starym podpisie
-    const [, , podpis] = utworzZnacznikResetu(U1, TERAZ).split(".");
+    // A later expiry with the old signature
+    const [, , signature] = createResetMarker(U1, NOW).split(".");
     expect(
-      znacznikResetuPasuje(`${U1}.${wygasa + 3600}.${podpis}`, U1, TERAZ),
+      resetMarkerMatches(`${U1}.${expires + 3600}.${signature}`, U1, NOW),
     ).toBe(false);
   });
 
-  it("znacznik innego użytkownika → false", () => {
-    const wartosc = utworzZnacznikResetu(U2, TERAZ);
-    expect(znacznikResetuPasuje(wartosc, U1, TERAZ)).toBe(false);
+  it("a marker of another user → false", () => {
+    const value = createResetMarker(U2, NOW);
+    expect(resetMarkerMatches(value, U1, NOW)).toBe(false);
   });
 
-  it("wygasły znacznik → false", () => {
-    const wartosc = utworzZnacznikResetu(U1, TERAZ);
-    expect(znacznikResetuPasuje(wartosc, U1, TERAZ + 901_000)).toBe(false);
+  it("an expired marker → false", () => {
+    const value = createResetMarker(U1, NOW);
+    expect(resetMarkerMatches(value, U1, NOW + 901_000)).toBe(false);
   });
 
-  it("brak RECOVERY_COOKIE_SECRET → czytelny błąd (bez zapasowego sekretu)", () => {
+  it("no RECOVERY_COOKIE_SECRET → a clear error (no fallback secret)", () => {
     vi.stubEnv("RECOVERY_COOKIE_SECRET", "");
-    expect(() => utworzZnacznikResetu(U1, TERAZ)).toThrow(
+    expect(() => createResetMarker(U1, NOW)).toThrow(
       /RECOVERY_COOKIE_SECRET/,
     );
-    expect(() => znacznikResetuPasuje("a.b.c", U1, TERAZ)).toThrow(
+    expect(() => resetMarkerMatches("a.b.c", U1, NOW)).toThrow(
       /RECOVERY_COOKIE_SECRET/,
     );
   });

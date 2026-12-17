@@ -8,7 +8,7 @@ import { Check, CircleX, Pencil, Trophy } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { MIESIACE } from "@/components/controls/calendar-math";
+import { MONTHS } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import {
@@ -425,7 +425,7 @@ export function SportSide({
             Rekordy
           </h2>
           <span className="text-xs leading-4 text-[#52525b]">
-            {MIESIACE[Number(today.slice(5, 7)) - 1]}
+            {MONTHS[Number(today.slice(5, 7)) - 1]}
           </span>
         </div>
         {rekordy.length === 0 ? (

@@ -4,8 +4,6 @@ import Link from "next/link";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { HeaderSidebarToggle } from "./header-tools";
 
-// Nagłówek modułu (.nw-top z okruszkami „[przełącznik paska] rhytm / [webParent /] tytuł”; tytuł to h1, 14 px / 500)
-// z dzwonkiem powiadomień po prawej (przed webAction).
 export function ModuleHeader({
   title,
   webParent,
@@ -15,21 +13,15 @@ export function ModuleHeader({
   webAction,
 }: {
   title: string;
-  // Człon okruszków między „rhytm” a tytułem („Moduły”, „Ustawienia”)
   webParent?: string;
-  // Gdy podany, człon nadrzędny jest linkiem (Sport / Bieg)
   webParentHref?: string;
-  // Dopiski tuż za tytułem (CToday: odznaka z datą i „tydz. N”)
   webMeta?: React.ReactNode;
-  // Węzły po prawej przed dzwonkiem (CToday: zegar ze strefą)
   webBefore?: React.ReactNode;
-  // Akcje po prawej stronie nagłówka, za dzwonkiem (np. „Nowy blok”)
   webAction?: React.ReactNode;
 }) {
   return (
-    // .nw-top i .nw-crumb z northwind-2.css: wysokość 56 px, tło białe
     <header className="flex min-h-14 items-center justify-between gap-3 border-b border-border bg-white px-8 py-2">
-      {/* Długi tytuł kończy się wielokropkiem, a przyciski po prawej zostają w jednym wierszu */}
+      {/* A long title ends with an ellipsis, so the buttons on the right stay in one row */}
       <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
         <nav aria-label="Okruszki" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
           <HeaderSidebarToggle />
@@ -65,7 +57,6 @@ export function ModuleHeader({
   );
 }
 
-// Prosty pusty stan modułu — treść dopiszą kolejne etapy
 export function EmptyModule({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 items-center justify-center px-6 py-12 text-center text-sm text-muted-foreground">

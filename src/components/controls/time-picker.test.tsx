@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TimePicker } from "./time-picker";
 
-function ustaw() {
+function setup() {
   const onChange = vi.fn();
   render(
     <TimePicker
@@ -16,9 +16,9 @@ function ustaw() {
 }
 
 describe("TimePicker", () => {
-  it("klik godziny zmienia godzinę i zostawia dymek", async () => {
+  it("clicking an hour changes the hour and keeps the popover open", async () => {
     const u = userEvent.setup();
-    const onChange = ustaw();
+    const onChange = setup();
     await u.click(
       screen.getByRole("button", { name: "Godzina przypomnienia" }),
     );
@@ -27,9 +27,9 @@ describe("TimePicker", () => {
     expect(screen.getByText("Minuty")).toBeInTheDocument();
   });
 
-  it("klik minut zmienia minuty i zamyka", async () => {
+  it("clicking minutes changes the minutes and closes", async () => {
     const u = userEvent.setup();
-    const onChange = ustaw();
+    const onChange = setup();
     await u.click(
       screen.getByRole("button", { name: "Godzina przypomnienia" }),
     );
@@ -38,9 +38,9 @@ describe("TimePicker", () => {
     expect(screen.queryByText("Minuty")).not.toBeInTheDocument();
   });
 
-  it("Gotowe zamyka bez zmian", async () => {
+  it("\"Gotowe\" closes without changes", async () => {
     const u = userEvent.setup();
-    const onChange = ustaw();
+    const onChange = setup();
     await u.click(
       screen.getByRole("button", { name: "Godzina przypomnienia" }),
     );
@@ -49,7 +49,7 @@ describe("TimePicker", () => {
     expect(screen.queryByText("Minuty")).not.toBeInTheDocument();
   });
 
-  it("tryb 12 h: siatka 1–12 i AM/PM, wybór 2 + PM + :30 daje 14:30", async () => {
+  it("12 h mode: a 1–12 grid and AM/PM, picking 2 + PM + :30 gives 14:30", async () => {
     const u = userEvent.setup();
     const onChange = vi.fn();
     const { rerender } = render(
@@ -60,10 +60,9 @@ describe("TimePicker", () => {
         clock="12"
       />,
     );
-    // Przycisk pokazuje godzinę w 12 h
-    const przycisk = screen.getByRole("button", { name: "Od" });
-    expect(przycisk).toHaveTextContent("9:00 AM");
-    await u.click(przycisk);
+    const button = screen.getByRole("button", { name: "Od" });
+    expect(button).toHaveTextContent("9:00 AM");
+    await u.click(button);
     expect(
       screen.queryByRole("button", { name: "13" }),
     ).not.toBeInTheDocument();
@@ -100,7 +99,7 @@ describe("TimePicker", () => {
     expect(onChange).toHaveBeenLastCalledWith("14:30");
   });
 
-  it("tryb 12 h: 12 AM to 00:00, 12 PM to 12:00", async () => {
+  it("12 h mode: 12 AM is 00:00, 12 PM is 12:00", async () => {
     const u = userEvent.setup();
     const onChange = vi.fn();
     render(
@@ -118,7 +117,7 @@ describe("TimePicker", () => {
     expect(onChange).toHaveBeenLastCalledWith("17:15");
   });
 
-  it("allowEndOfDay dodaje „24:00” i pokazuje je na przycisku", async () => {
+  it("allowEndOfDay adds \"24:00\" and shows it on the button", async () => {
     const u = userEvent.setup();
     const onChange = vi.fn();
     const { rerender } = render(
@@ -145,9 +144,9 @@ describe("TimePicker", () => {
     );
   });
 
-  it("bez allowEndOfDay nie ma „24:00”", async () => {
+  it("no \"24:00\" without allowEndOfDay", async () => {
     const u = userEvent.setup();
-    ustaw();
+    setup();
     await u.click(
       screen.getByRole("button", { name: "Godzina przypomnienia" }),
     );
@@ -156,7 +155,7 @@ describe("TimePicker", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("allowEndOfDay w trybie 12 h: opcja i przycisk pokazują 12:00 AM, wartość to 24:00", async () => {
+  it("allowEndOfDay in 12 h mode: the option and the button show 12:00 AM, the value is 24:00", async () => {
     const u = userEvent.setup();
     const onChange = vi.fn();
     const { rerender } = render(
@@ -186,8 +185,8 @@ describe("TimePicker", () => {
   });
 });
 
-describe("TimePicker — disabled", () => {
-  it("wyłączony nie otwiera dymka", async () => {
+describe("TimePicker: disabled", () => {
+  it("a disabled one does not open the popover", async () => {
     const u = userEvent.setup();
     render(
       <TimePicker
@@ -197,19 +196,19 @@ describe("TimePicker — disabled", () => {
         disabled
       />,
     );
-    const przycisk = screen.getByRole("button", { name: "Godzina" });
-    expect(przycisk).toBeDisabled();
-    await u.click(przycisk);
+    const button = screen.getByRole("button", { name: "Godzina" });
+    expect(button).toBeDisabled();
+    await u.click(button);
     expect(screen.queryByText("Minuty")).not.toBeInTheDocument();
   });
 });
 
-describe("TimePicker — wyzwalacz", () => {
-  it("jak .igroup z CBlockDialog: ikona zegara po lewej, godzina sans bez strzałki", () => {
+describe("TimePicker: trigger", () => {
+  it("clock icon on the left, the time in sans without an arrow", () => {
     render(<TimePicker value="10:00" onChange={vi.fn()} ariaLabel="Od" />);
-    const przycisk = screen.getByRole("button", { name: "Od" });
-    expect(przycisk).toHaveTextContent(/^10:00$/);
-    expect(przycisk).toHaveClass(
+    const button = screen.getByRole("button", { name: "Od" });
+    expect(button).toHaveTextContent(/^10:00$/);
+    expect(button).toHaveClass(
       "h-8",
       "gap-2",
       "border-field-border",
@@ -218,21 +217,21 @@ describe("TimePicker — wyzwalacz", () => {
       "px-[11px]",
       "tabular-nums",
     );
-    expect(przycisk.className).not.toContain("font-mono");
-    const ikony = przycisk.querySelectorAll("svg");
-    expect(ikony).toHaveLength(1);
-    expect(ikony[0]).toHaveAttribute("aria-hidden", "true");
-    expect(przycisk.firstElementChild?.tagName.toLowerCase()).toBe("svg");
+    expect(button.className).not.toContain("font-mono");
+    const icons = button.querySelectorAll("svg");
+    expect(icons).toHaveLength(1);
+    expect(icons[0]).toHaveAttribute("aria-hidden", "true");
+    expect(button.firstElementChild?.tagName.toLowerCase()).toBe("svg");
   });
 
-  it("className rozszerza wyzwalacz (pełna szerokość w oknie bloku)", () => {
+  it("className extends the trigger (full width in the block dialog)", () => {
     render(
       <TimePicker value="10:00" onChange={vi.fn()} ariaLabel="Od" className="w-full" />,
     );
     expect(screen.getByRole("button", { name: "Od" })).toHaveClass("w-full");
   });
 
-  it("hours i minuteStep zawężają siatkę (06–23, co 15 min)", async () => {
+  it("hours and minuteStep narrow the grid (06–23, every 15 min)", async () => {
     const u = userEvent.setup();
     render(
       <TimePicker value="15:00" onChange={vi.fn()} ariaLabel="Start" hours={[6, 23]} minuteStep={15} />,
@@ -247,7 +246,7 @@ describe("TimePicker — wyzwalacz", () => {
     ).toHaveLength(4);
   });
 
-  it("footer zastępuje „Gotowe”, a close z footera zamyka dymek", async () => {
+  it("footer replaces \"Gotowe\", and its close argument closes the popover", async () => {
     const u = userEvent.setup();
     render(
       <TimePicker

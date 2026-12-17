@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Stepper } from "./stepper";
 
-function ustaw(over: Partial<Parameters<typeof Stepper>[0]> = {}) {
+function setup(over: Partial<Parameters<typeof Stepper>[0]> = {}) {
   const onDec = vi.fn();
   const onInc = vi.fn();
   render(
@@ -19,13 +19,13 @@ function ustaw(over: Partial<Parameters<typeof Stepper>[0]> = {}) {
 }
 
 describe("Stepper", () => {
-  it("pokazuje wartość", () => {
-    ustaw();
+  it("shows the value", () => {
+    setup();
     expect(screen.getByText("25 km")).toBeInTheDocument();
   });
 
-  it("klik + woła onInc, klik − woła onDec", async () => {
-    const { onDec, onInc } = ustaw();
+  it("clicking + calls onInc, clicking − calls onDec", async () => {
+    const { onDec, onInc } = setup();
     await userEvent.click(
       screen.getByRole("button", { name: "Zwiększ Cel tygodniowy" }),
     );
@@ -36,8 +36,8 @@ describe("Stepper", () => {
     expect(onDec).toHaveBeenCalledTimes(1);
   });
 
-  it("decDisabled i incDisabled wyłączają przyciski", async () => {
-    const { onDec } = ustaw({ decDisabled: true, incDisabled: true });
+  it("decDisabled and incDisabled disable the buttons", async () => {
+    const { onDec } = setup({ decDisabled: true, incDisabled: true });
     const minus = screen.getByRole("button", {
       name: "Zmniejsz Cel tygodniowy",
     });
@@ -49,13 +49,13 @@ describe("Stepper", () => {
     expect(onDec).not.toHaveBeenCalled();
   });
 
-  it("wide: jedna ramka na pełną szerokość, wartość bez font-mono", () => {
-    ustaw({ wide: true });
-    const grupa = screen.getByRole("group", { name: "Cel tygodniowy" });
-    expect(grupa).toHaveClass("h-8", "w-full", "border", "overflow-hidden");
-    const wartosc = screen.getByText("25 km");
-    expect(wartosc).toHaveClass("tabular-nums", "flex-1", "justify-center");
-    expect(wartosc).not.toHaveClass("font-mono");
+  it("wide: one full-width frame, the value without font-mono", () => {
+    setup({ wide: true });
+    const group = screen.getByRole("group", { name: "Cel tygodniowy" });
+    expect(group).toHaveClass("h-8", "w-full", "border", "overflow-hidden");
+    const value = screen.getByText("25 km");
+    expect(value).toHaveClass("tabular-nums", "flex-1", "justify-center");
+    expect(value).not.toHaveClass("font-mono");
     expect(
       screen.getByRole("button", { name: "Zmniejsz Cel tygodniowy" }),
     ).toHaveClass("border-r");
@@ -64,8 +64,8 @@ describe("Stepper", () => {
     ).toHaveClass("border-l");
   });
 
-  it("domyślny wariant bez zmian", () => {
-    ustaw();
+  it("the default variant is unchanged", () => {
+    setup();
     expect(screen.getByRole("group", { name: "Cel tygodniowy" }).className).toBe(
       "flex items-center gap-1.5",
     );

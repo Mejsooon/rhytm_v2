@@ -6,20 +6,19 @@ import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-// Testowy klucz witryny Cloudflare (zawsze przechodzi) — fallback, gdy brak .env.local
-const KLUCZ_TESTOWY = "1x00000000000000000000AA";
+// Cloudflare test key that always passes, for setups without .env.local
+const TEST_SITE_KEY = "1x00000000000000000000AA";
 
-const STAN = {
-  trwa: "Weryfikacja w toku",
-  gotowe: "Weryfikacja zakończona",
-  pytanie: "Potwierdź, że nie jesteś botem",
-  blad: "Weryfikacja nie wyszła, odśwież stronę",
+const STATUS_TEXT = {
+  running: "Weryfikacja w toku",
+  done: "Weryfikacja zakończona",
+  question: "Potwierdź, że nie jesteś botem",
+  error: "Weryfikacja nie wyszła, odśwież stronę",
 } as const;
 
-// Widżet Cloudflare Turnstile. Token trafia do akcji serwerowej przez ukryte pole
-// cf-turnstile-response, które widżet sam dodaje do formularza.
-// Token jest jednorazowy: zmiana `resetKey` (np. nowy wynik akcji) generuje nowy token.
-// Widżet jest niewidoczny, dopóki Cloudflare nie poprosi o interakcję; `status` dokłada wiersz ze stanem (CMLoginBoard, .ts).
+// The widget adds a hidden cf-turnstile-response field with the token to the form. A token works once, so a change of
+// `resetKey` (such as a new action result) asks for a new one. The widget stays invisible until Cloudflare needs an
+// interaction; `status` adds a line with its state.
 export function TurnstileWidget({
   resetKey,
   className,
@@ -30,28 +29,28 @@ export function TurnstileWidget({
   status?: boolean;
 }) {
   const ref = useRef<TurnstileInstance>(null);
-  const pierwszyRender = useRef(true);
-  const [stan, setStan] = useState<keyof typeof STAN>("trwa");
+  const firstRender = useRef(true);
+  const [state, setState] = useState<keyof typeof STATUS_TEXT>("running");
 
   useEffect(() => {
-    if (pierwszyRender.current) {
-      pierwszyRender.current = false;
+    if (firstRender.current) {
+      firstRender.current = false;
       return;
     }
-    // Nowy token dopiero po ponownej weryfikacji
+    // The new token arrives only after another verification
     ref.current?.reset();
-    setStan("trwa");
+    setState("running");
   }, [resetKey]);
 
   return (
     <div className={className}>
       <Turnstile
         ref={ref}
-        siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? KLUCZ_TESTOWY}
-        onSuccess={() => setStan("gotowe")}
-        onExpire={() => setStan("trwa")}
-        onError={() => setStan("blad")}
-        onBeforeInteractive={() => setStan("pytanie")}
+        siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? TEST_SITE_KEY}
+        onSuccess={() => setState("done")}
+        onExpire={() => setState("running")}
+        onError={() => setState("error")}
+        onBeforeInteractive={() => setState("question")}
         options={{
           appearance: "interaction-only",
           size: "flexible",
@@ -61,10 +60,10 @@ export function TurnstileWidget({
       />
       {status && (
         <div role="status" className="kk flex h-8 items-center gap-2 border-y border-black/[.07] px-0.5 tracking-[.06em] text-[#52525b]">
-          <span aria-hidden="true" className={cn("grid size-3.5 place-items-center rounded-[3px]", stan === "gotowe" ? "bg-[#3f7350] text-white" : "border border-[#8a8a86] text-transparent")}>
+          <span aria-hidden="true" className={cn("grid size-3.5 place-items-center rounded-[3px]", state === "done" ? "bg-[#3f7350] text-white" : "border border-[#8a8a86] text-transparent")}>
             <Check className="size-2.5" strokeWidth={3} />
           </span>
-          {STAN[stan]}
+          {STATUS_TEXT[state]}
           <span className="ml-auto text-muted-foreground">Turnstile</span>
         </div>
       )}

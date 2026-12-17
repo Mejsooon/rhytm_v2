@@ -1,35 +1,34 @@
 "use client";
 
-// Pasek „Jesteś offline” (tylko web, bez kolejki zmian). Po powrocie sieci „Znów online.” przez 4 s.
 import * as React from "react";
 
-function subskrybuj(zmiana: () => void) {
-  window.addEventListener("online", zmiana);
-  window.addEventListener("offline", zmiana);
+function subscribe(onChange: () => void) {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
   return () => {
-    window.removeEventListener("online", zmiana);
-    window.removeEventListener("offline", zmiana);
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
   };
 }
 
 export function OfflineBar() {
-  // Na serwerze zakładamy, że jest sieć, żeby HTML się zgadzał
-  const online = React.useSyncExternalStore(subskrybuj, () => navigator.onLine, () => true);
-  const [powrot, setPowrot] = React.useState(false);
-  // Poprzedni stan trzymany w stanie (nie w refie), żeby wykryć przejście offline → online w renderze
-  const [bylOffline, setBylOffline] = React.useState(false);
+  // The server assumes a connection so that the HTML matches
+  const online = React.useSyncExternalStore(subscribe, () => navigator.onLine, () => true);
+  const [backOnline, setBackOnline] = React.useState(false);
+  // Kept in state, not in a ref, to catch the offline → online change during render
+  const [wasOffline, setWasOffline] = React.useState(false);
 
-  if (!online && !bylOffline) setBylOffline(true);
-  if (online && bylOffline) {
-    setBylOffline(false);
-    setPowrot(true);
+  if (!online && !wasOffline) setWasOffline(true);
+  if (online && wasOffline) {
+    setWasOffline(false);
+    setBackOnline(true);
   }
 
   React.useEffect(() => {
-    if (!powrot) return;
-    const timer = window.setTimeout(() => setPowrot(false), 4000);
+    if (!backOnline) return;
+    const timer = window.setTimeout(() => setBackOnline(false), 4000);
     return () => window.clearTimeout(timer);
-  }, [powrot]);
+  }, [backOnline]);
 
   if (!online) {
     return (
@@ -38,7 +37,7 @@ export function OfflineBar() {
       </div>
     );
   }
-  if (powrot) {
+  if (backOnline) {
     return (
       <div role="status" className="mx-6 mt-2 flex-none rounded-[8px] border border-[rgba(63,115,80,.3)] bg-[rgba(63,115,80,.07)] px-3 py-2.5 text-[13.5px] text-[#3f3f46]">
         Znów online.

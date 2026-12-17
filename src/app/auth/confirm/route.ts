@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   RECOVERY_COOKIE,
   RECOVERY_TTL_S,
-  utworzZnacznikResetu,
+  createResetMarker,
 } from "@/lib/auth/recovery";
 import { createClient } from "@/lib/supabase/server";
 
@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
   const userId = data?.user?.id;
   if (!userId) return blad;
   const odpowiedz = NextResponse.redirect(new URL(CEL.recovery, origin));
-  odpowiedz.cookies.set(RECOVERY_COOKIE, utworzZnacznikResetu(userId), {
+  odpowiedz.cookies.set(RECOVERY_COOKIE, createResetMarker(userId), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

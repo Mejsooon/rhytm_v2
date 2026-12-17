@@ -24,6 +24,8 @@ The rules are in `CLAUDE.md` ("Kod"). This folder holds the tool, the shared glo
 
 **What the list cannot see:** Polish words that are also English ones (`to`, `data`, `ten`, `on`, `pod`, `my`) and one-letter names taken from Polish words (`w` for "wpis", `z` for "zmiany"). Look for them while reading the diff and fix them with a second plan that has `"keepComments": true` and `fileNames`.
 
+**What the tool cannot link:** keys in `CustomEvent` `detail`, `group/name` classes, and `data-*` attributes or ids used in selectors. Rename both ends by hand, and `grep` the whole repo for the old text.
+
 ## Do not translate
 
 Interface texts, page addresses, database names, `localStorage` keys, the export format, values sent to or read from the database, and old migrations. The list cannot tell those apart from plain code:

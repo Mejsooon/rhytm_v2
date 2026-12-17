@@ -26,7 +26,7 @@ function RadioGroupItem({
     <RadioGroupPrimitive.Item
       data-slot="radio-group-item"
       className={cn(
-        // rhytm: ramka #8a8a86 (3:1), obszar kliknięcia 28 px
+        // rhytm: #8a8a86 border (3:1), 28 px hit area
         "relative aspect-square size-4 shrink-0 rounded-full border border-[#8a8a86] after:absolute after:-inset-1.5 text-primary shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:ring-destructive/40",
         className
       )}

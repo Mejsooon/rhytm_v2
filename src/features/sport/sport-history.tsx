@@ -6,7 +6,7 @@ import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 
-import { MIESIACE } from "@/components/controls/calendar-math";
+import { MONTHS } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -90,7 +90,7 @@ export function SportHistory({
   const poprzedni = mies === 1 ? `${rok - 1}-12` : `${rok}-${String(mies - 1).padStart(2, "0")}`;
   const nastepny = mies === 12 ? `${rok + 1}-01` : `${rok}-${String(mies + 1).padStart(2, "0")}`;
   const najdalszy = rok * 12 + mies - (Number(clock.today.slice(0, 4)) * 12 + Number(clock.today.slice(5, 7))) >= MIESIACE_W_PRZOD;
-  const nazwaMiesiaca = `${MIESIACE[mies - 1]} ${rok}`;
+  const nazwaMiesiaca = `${MONTHS[mies - 1]} ${rok}`;
   const nav = (
     <span className="inline-flex items-center gap-1">
       <Button asChild variant="ghost" size="icon-xs">

@@ -1,8 +1,7 @@
-// Czysta logika reguł hasła — współdzielona przez formularze (klient) i serwer.
+// Shared by the forms (client) and the server.
 
 export const PASSWORD_MIN_LENGTH = 10;
 
-/** Sprawdza reguły hasła, które da się ocenić lokalnie (bez sieci). */
 export function checkPasswordRules(password: string): {
   minLength: boolean;
   lettersAndDigits: boolean;
@@ -13,16 +12,13 @@ export function checkPasswordRules(password: string): {
   };
 }
 
-/** Hasło nie zawiera części e-maila sprzed „@”. Krótszych niż 3 znaki nie sprawdzamy: „a@b.pl” zabraniałoby litery „a”. */
+/** Names shorter than 3 characters are not checked: "a@b.pl" would forbid the letter "a". */
 export function withoutEmailName(password: string, email: string): boolean {
-  const nazwa = email.trim().toLowerCase().split("@")[0];
-  return password !== "" && (nazwa.length < 3 || !password.toLowerCase().includes(nazwa));
+  const name = email.trim().toLowerCase().split("@")[0];
+  return password !== "" && (name.length < 3 || !password.toLowerCase().includes(name));
 }
 
-/**
- * Siła hasła 0–4 (CMLoginBoard): liczba spełnionych reguł (długość, litery+cyfry, bez nazwy z e-maila)
- * plus 1 punkt za długość ≥ 14 albo znak specjalny. Pusty string = 0.
- */
+/** 0–4: one point per met rule (length, letters with digits, no e-mail name), plus 1 for length ≥ 14 or a special character. */
 export function passwordStrength(
   password: string,
   email: string,

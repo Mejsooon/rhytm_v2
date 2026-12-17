@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OfflineBar } from "./offline-bar";
 
-// jsdom nie zmienia navigator.onLine przy zdarzeniach, więc stan podajemy sami
+// jsdom does not change navigator.onLine on events, so set it by hand
 const onLine = vi.spyOn(navigator, "onLine", "get");
 
 beforeEach(() => {
@@ -13,7 +13,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("OfflineBar", () => {
-  it("online: nic nie pokazuje; offline: komunikat; online: „Znów online.” i po 4 s znika", () => {
+  it("online: shows nothing; offline: a message; online again: a message that disappears after 4 s", () => {
     render(<OfflineBar />);
     expect(screen.queryByRole("status")).toBeNull();
 

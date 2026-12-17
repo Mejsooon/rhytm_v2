@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { ClipboardList, Dumbbell, Search } from "lucide-react";
 import { toast } from "sonner";
 
-import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
+import { MONTHS, type IsoDate } from "@/components/controls/calendar-math";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button as UiButton } from "@/components/ui/button";
 import { minutesNow } from "@/features/calendar/load-calendar";
@@ -514,7 +514,7 @@ export function SportView({
           <div className={cn("flex flex-wrap items-end justify-between gap-4", WEJSCIE)}>
             <div>
               {/* Numer ISO ze środka tygodnia (tydzień od niedzieli zaczyna się w poprzednim) */}
-              <span className="kk">{`:: 01 · Sport · ${MIESIACE[Number(today.slice(5, 7)) - 1]} ${today.slice(0, 4)} · tydz. ${isoWeekNumber(addDays(tydzien.from, 3))}`}</span>
+              <span className="kk">{`:: 01 · Sport · ${MONTHS[Number(today.slice(5, 7)) - 1]} ${today.slice(0, 4)} · tydz. ${isoWeekNumber(addDays(tydzien.from, 3))}`}</span>
               <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
                 Sport<span className="text-[#8a8a86]"> / {weekRange(tydzien.from, tydzien.to)}</span>
               </h2>

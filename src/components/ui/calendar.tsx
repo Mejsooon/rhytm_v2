@@ -30,7 +30,7 @@ function Calendar({
 }) {
   const defaultClassNames = getDefaultClassNames()
 
-  // rhytm: domyślnie po polsku, tydzień od poniedziałku (nadpisywalne propsami locale i weekStartsOn)
+  // rhytm: Polish by default, week from Monday (override with locale and weekStartsOn)
   return (
     <DayPicker
       locale={pl}
@@ -45,8 +45,8 @@ function Calendar({
       captionLayout={captionLayout}
       formatters={{
         formatMonthDropdown: (date) =>
-          date.toLocaleString("pl-PL", { month: "short" }), // rhytm: pl-PL zamiast "default"
-        // rhytm: skróty dni jak w makietach („pn wt śr cz pt sb nd”)
+          date.toLocaleString("pl-PL", { month: "short" }), // rhytm: pl-PL instead of "default"
+        // rhytm: weekday abbreviations from the mockups
         formatWeekdayName: (date) => ["nd", "pn", "wt", "śr", "cz", "pt", "sb"][date.getDay()],
         ...formatters,
       }}

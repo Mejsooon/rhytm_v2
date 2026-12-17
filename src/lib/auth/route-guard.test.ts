@@ -2,147 +2,147 @@ import { describe, expect, it } from "vitest";
 
 import { resolveRoute } from "./route-guard";
 
-const wylogowany = { isLoggedIn: false, isOnboarded: false };
-const bezOnboardingu = { isLoggedIn: true, isOnboarded: false };
-const pelny = { isLoggedIn: true, isOnboarded: true };
+const loggedOut = { isLoggedIn: false, isOnboarded: false };
+const notOnboarded = { isLoggedIn: true, isOnboarded: false };
+const solid = { isLoggedIn: true, isOnboarded: true };
 
 describe("resolveRoute", () => {
-  it("niezalogowany na chronionej trasie → /logowanie", () => {
-    expect(resolveRoute({ pathname: "/dzis", ...wylogowany })).toEqual({
+  it("logged out on a protected route → /logowanie", () => {
+    expect(resolveRoute({ pathname: "/dzis", ...loggedOut })).toEqual({
       redirect: "/logowanie",
     });
   });
 
-  it("zalogowany na ekranie konta → /dzis lub /onboarding", () => {
-    expect(resolveRoute({ pathname: "/logowanie", ...pelny })).toEqual({
+  it("logged in on an account screen → /dzis or /onboarding", () => {
+    expect(resolveRoute({ pathname: "/logowanie", ...solid })).toEqual({
       redirect: "/dzis",
     });
     expect(
-      resolveRoute({ pathname: "/rejestracja", ...bezOnboardingu }),
+      resolveRoute({ pathname: "/rejestracja", ...notOnboarded }),
     ).toEqual({ redirect: "/onboarding" });
-    expect(resolveRoute({ pathname: "/reset-hasla", ...pelny })).toEqual({
+    expect(resolveRoute({ pathname: "/reset-hasla", ...solid })).toEqual({
       redirect: "/dzis",
     });
   });
 
-  it("niezalogowany na ekranie konta → przepuszczony", () => {
-    expect(resolveRoute({ pathname: "/logowanie", ...wylogowany })).toBeNull();
+  it("logged out on an account screen → let through", () => {
+    expect(resolveRoute({ pathname: "/logowanie", ...loggedOut })).toBeNull();
   });
 
-  it("zalogowany bez onboardingu na chronionej trasie → /onboarding", () => {
-    expect(resolveRoute({ pathname: "/kalendarz", ...bezOnboardingu })).toEqual(
+  it("logged in without onboarding on a protected route → /onboarding", () => {
+    expect(resolveRoute({ pathname: "/kalendarz", ...notOnboarded })).toEqual(
       { redirect: "/onboarding" },
     );
   });
 
-  it("zalogowany z onboardingiem na chronionej trasie → przepuszczony", () => {
-    expect(resolveRoute({ pathname: "/kalendarz", ...pelny })).toBeNull();
+  it("logged in with onboarding on a protected route → let through", () => {
+    expect(resolveRoute({ pathname: "/kalendarz", ...solid })).toBeNull();
   });
 
-  it("/onboarding wymaga logowania, ukończony → /dzis", () => {
-    expect(resolveRoute({ pathname: "/onboarding", ...pelny })).toEqual({
+  it("/onboarding needs a login, finished → /dzis", () => {
+    expect(resolveRoute({ pathname: "/onboarding", ...solid })).toEqual({
       redirect: "/dzis",
     });
-    expect(resolveRoute({ pathname: "/onboarding", ...wylogowany })).toEqual({
+    expect(resolveRoute({ pathname: "/onboarding", ...loggedOut })).toEqual({
       redirect: "/logowanie",
     });
     expect(
-      resolveRoute({ pathname: "/onboarding", ...bezOnboardingu }),
+      resolveRoute({ pathname: "/onboarding", ...notOnboarded }),
     ).toBeNull();
   });
 
-  it("/onboarding/[krok]: nieukończony przepuszczony, ukończony → /dzis, nieukończony na /dzis → /onboarding", () => {
+  it("onboarding step: unfinished is let through, finished → /dzis, unfinished on /dzis → /onboarding", () => {
     expect(
-      resolveRoute({ pathname: "/onboarding/3", ...bezOnboardingu }),
+      resolveRoute({ pathname: "/onboarding/3", ...notOnboarded }),
     ).toBeNull();
-    expect(resolveRoute({ pathname: "/onboarding/3", ...pelny })).toEqual({
+    expect(resolveRoute({ pathname: "/onboarding/3", ...solid })).toEqual({
       redirect: "/dzis",
     });
-    expect(resolveRoute({ pathname: "/onboarding/3", ...wylogowany })).toEqual({
+    expect(resolveRoute({ pathname: "/onboarding/3", ...loggedOut })).toEqual({
       redirect: "/logowanie",
     });
-    expect(resolveRoute({ pathname: "/dzis", ...bezOnboardingu })).toEqual({
+    expect(resolveRoute({ pathname: "/dzis", ...notOnboarded })).toEqual({
       redirect: "/onboarding",
     });
-    // prefiks musi być całym segmentem
+    // the prefix must be a whole segment
     expect(
-      resolveRoute({ pathname: "/onboardingx", ...bezOnboardingu }),
+      resolveRoute({ pathname: "/onboardingx", ...notOnboarded }),
     ).toEqual({ redirect: "/onboarding" });
   });
 
-  it("trasy publiczne dla wszystkich", () => {
-    expect(resolveRoute({ pathname: "/nowe-haslo", ...pelny })).toBeNull();
-    expect(resolveRoute({ pathname: "/potwierdzono", ...pelny })).toBeNull();
+  it("public routes are open to everyone", () => {
+    expect(resolveRoute({ pathname: "/nowe-haslo", ...solid })).toBeNull();
+    expect(resolveRoute({ pathname: "/potwierdzono", ...solid })).toBeNull();
     expect(
-      resolveRoute({ pathname: "/link-wygasl", ...wylogowany }),
+      resolveRoute({ pathname: "/link-wygasl", ...loggedOut }),
     ).toBeNull();
     expect(
-      resolveRoute({ pathname: "/auth/confirm", ...wylogowany }),
+      resolveRoute({ pathname: "/auth/confirm", ...loggedOut }),
     ).toBeNull();
-    expect(resolveRoute({ pathname: "/regulamin", ...wylogowany })).toBeNull();
-    expect(resolveRoute({ pathname: "/prywatnosc", ...pelny })).toBeNull();
+    expect(resolveRoute({ pathname: "/regulamin", ...loggedOut })).toBeNull();
+    expect(resolveRoute({ pathname: "/prywatnosc", ...solid })).toBeNull();
     expect(
-      resolveRoute({ pathname: "/dev/kontrolki", ...wylogowany }),
+      resolveRoute({ pathname: "/dev/kontrolki", ...loggedOut }),
     ).toBeNull();
   });
 
-  it("trasa crona bez sesji nie przekierowuje (sama sprawdza sekret)", () => {
+  it("a cron route without a session does not redirect (it checks the secret itself)", () => {
     expect(
-      resolveRoute({ pathname: "/api/cron/powiadomienia", ...wylogowany }),
+      resolveRoute({ pathname: "/api/cron/powiadomienia", ...loggedOut }),
     ).toBeNull();
     expect(
-      resolveRoute({ pathname: "/api/cron/powiadomienia", ...bezOnboardingu }),
+      resolveRoute({ pathname: "/api/cron/powiadomienia", ...notOnboarded }),
     ).toBeNull();
-    // Inne trasy API dalej wymagają sesji
+    // Other API routes still need a session
     expect(
-      resolveRoute({ pathname: "/api/eksport", ...wylogowany }),
+      resolveRoute({ pathname: "/api/eksport", ...loggedOut }),
     ).toEqual({ redirect: "/logowanie" });
   });
 
-  it("zasoby statyczne zawsze przepuszczane", () => {
+  it("static assets are always let through", () => {
     expect(
-      resolveRoute({ pathname: "/manifest.webmanifest", ...wylogowany }),
+      resolveRoute({ pathname: "/manifest.webmanifest", ...loggedOut }),
     ).toBeNull();
     expect(
-      resolveRoute({ pathname: "/icons/icon-192.png", ...wylogowany }),
+      resolveRoute({ pathname: "/icons/icon-192.png", ...loggedOut }),
     ).toBeNull();
-    expect(resolveRoute({ pathname: "/sw.js", ...wylogowany })).toBeNull();
+    expect(resolveRoute({ pathname: "/sw.js", ...loggedOut })).toBeNull();
     expect(
-      resolveRoute({ pathname: "/_next/static/a.js", ...wylogowany }),
+      resolveRoute({ pathname: "/_next/static/a.js", ...loggedOut }),
     ).toBeNull();
   });
 
-  it("nieznany stan onboardingu (błąd zapytania o profil) → bez przekierowań zależnych od onboardingu", () => {
-    const nieznany = { isLoggedIn: true, isOnboarded: null };
-    expect(resolveRoute({ pathname: "/dzis", ...nieznany })).toBeNull();
-    expect(resolveRoute({ pathname: "/onboarding", ...nieznany })).toBeNull();
-    // Ekrany konta i strona główna nadal wymagają celu — wtedy aplikacja
-    expect(resolveRoute({ pathname: "/logowanie", ...nieznany })).toEqual({
+  it("unknown onboarding state (profile query error) → no redirects that depend on onboarding", () => {
+    const unknownState = { isLoggedIn: true, isOnboarded: null };
+    expect(resolveRoute({ pathname: "/dzis", ...unknownState })).toBeNull();
+    expect(resolveRoute({ pathname: "/onboarding", ...unknownState })).toBeNull();
+    // Account screens and the home page still need a target, so the app
+    expect(resolveRoute({ pathname: "/logowanie", ...unknownState })).toEqual({
       redirect: "/dzis",
     });
-    expect(resolveRoute({ pathname: "/", ...nieznany })).toEqual({
+    expect(resolveRoute({ pathname: "/", ...unknownState })).toEqual({
       redirect: "/dzis",
     });
   });
 
-  it("strona główna przekierowuje", () => {
-    expect(resolveRoute({ pathname: "/", ...pelny })).toEqual({
+  it("the home page redirects", () => {
+    expect(resolveRoute({ pathname: "/", ...solid })).toEqual({
       redirect: "/dzis",
     });
-    expect(resolveRoute({ pathname: "/", ...wylogowany })).toEqual({
+    expect(resolveRoute({ pathname: "/", ...loggedOut })).toEqual({
       redirect: "/logowanie",
     });
-    expect(resolveRoute({ pathname: "/", ...bezOnboardingu })).toEqual({
+    expect(resolveRoute({ pathname: "/", ...notOnboarded })).toEqual({
       redirect: "/onboarding",
     });
   });
-  describe("konto oznaczone do usunięcia", () => {
-    const usuwane = {
-      ...pelny,
+  describe("account marked for deletion", () => {
+    const deleting = {
+      ...solid,
       deletionRequestedAt: "2026-11-24T10:00:00Z",
     };
 
-    it("zalogowany z datą → /konto-usuniete z aplikacji, strony głównej, ekranów konta i onboardingu", () => {
+    it("logged in with a date → /konto-usuniete from the app, the home page, account screens and onboarding", () => {
       for (const pathname of [
         "/dzis",
         "/ustawienia/ogolne",
@@ -152,21 +152,21 @@ describe("resolveRoute", () => {
         "/onboarding/2",
         "/api/inne",
       ]) {
-        expect(resolveRoute({ pathname, ...usuwane })).toEqual({
+        expect(resolveRoute({ pathname, ...deleting })).toEqual({
           redirect: "/konto-usuniete",
         });
       }
-      // Także bez ukończonego onboardingu
+      // Also without finished onboarding
       expect(
         resolveRoute({
           pathname: "/onboarding",
-          ...bezOnboardingu,
+          ...notOnboarded,
           deletionRequestedAt: "2026-11-24T10:00:00Z",
         }),
       ).toEqual({ redirect: "/konto-usuniete" });
     });
 
-    it("ekran przywracania, eksport i trasy publiczne przepuszczone", () => {
+    it("the restore screen, the export and public routes are let through", () => {
       for (const pathname of [
         "/konto-usuniete",
         "/api/eksport",
@@ -174,32 +174,32 @@ describe("resolveRoute", () => {
         "/regulamin",
         "/icons/icon-192.png",
       ]) {
-        expect(resolveRoute({ pathname, ...usuwane })).toBeNull();
+        expect(resolveRoute({ pathname, ...deleting })).toBeNull();
       }
     });
 
-    it("/konto-usuniete bez daty → domyślna trasa, niezalogowany → /logowanie", () => {
+    it("/konto-usuniete without a date → the default route, logged out → /logowanie", () => {
       expect(
-        resolveRoute({ pathname: "/konto-usuniete", ...pelny }),
+        resolveRoute({ pathname: "/konto-usuniete", ...solid }),
       ).toEqual({ redirect: "/dzis" });
       expect(
         resolveRoute({
           pathname: "/konto-usuniete",
-          ...pelny,
+          ...solid,
           deletionRequestedAt: null,
         }),
       ).toEqual({ redirect: "/dzis" });
       expect(
-        resolveRoute({ pathname: "/konto-usuniete", ...bezOnboardingu }),
+        resolveRoute({ pathname: "/konto-usuniete", ...notOnboarded }),
       ).toEqual({ redirect: "/onboarding" });
       expect(
-        resolveRoute({ pathname: "/konto-usuniete", ...wylogowany }),
+        resolveRoute({ pathname: "/konto-usuniete", ...loggedOut }),
       ).toEqual({ redirect: "/logowanie" });
-      // Data bez sesji nie ma znaczenia
+      // A date without a session does not matter
       expect(
         resolveRoute({
           pathname: "/dzis",
-          ...wylogowany,
+          ...loggedOut,
           deletionRequestedAt: "2026-11-24T10:00:00Z",
         }),
       ).toEqual({ redirect: "/logowanie" });
