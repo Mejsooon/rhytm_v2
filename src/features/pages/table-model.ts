@@ -51,6 +51,17 @@ export type FilterCond = {
   value?: unknown;
 };
 
+// Grupowanie tabeli; klucze grup opisuje RowGroup (group-model)
+export type Grouping = {
+  field_id: string;
+  dir: "asc" | "desc";
+  // Kolejność ustawiona ręcznie; pusta = według `dir`
+  order: string[];
+  hidden: string[];
+  collapsed: string[];
+  hide_empty: boolean;
+};
+
 export type ViewLayout = "table" | "board" | "cards" | "list" | "calendar";
 
 // Widok bazy (r. 16): każdy ma własny układ, filtr, sortowanie i ukryte kolumny
@@ -68,6 +79,8 @@ export type TableView = {
   date_field: string | null;
   // Nazwa bazy nad zakładkami schowana w tym widoku; sama nazwa zostaje zapisana
   hide_title: boolean;
+  // Tylko w układzie Tabela; Tablica grupuje po `group_by`
+  grouping: Grouping | null;
 };
 export type ViewState = Omit<TableView, "id" | "name" | "icon">;
 

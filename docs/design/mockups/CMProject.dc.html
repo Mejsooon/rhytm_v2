@@ -1131,6 +1131,8 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .pj-lgl li span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pj-lgl li.nw span:last-child{color:#2f5239;font-weight:500}
 /* okno zadania */
+/* kamieni może być dowolnie dużo, z dowolną nazwą: osobne przyciski zawijają się równo, długa nazwa kończy się „…” (17.12) */
+.dlg .chipb{max-width:100%}.ms-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dlg .seg{align-self:flex-start}
 .dlg .seg button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 .dlg .seg button i{width:8px;height:8px;border-radius:2px;flex:none}
@@ -1366,7 +1368,7 @@ dt.sx-kk{letter-spacing:.01em}.tp-ct small{letter-spacing:-.01em}
       <div class="dlg-h"><div><h2 id="zd-t">{{D.title}}</h2><p class="sm mut">{{D.sub}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="dlg-b">
         <label class="fld"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Ustawienia i kosz" aria-label="Nazwa zadania" value="{{D.t}}" aria-invalid="{{D.tInv}}" onInput="{{D.onT}}"><sc-if value="{{D.tErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz nazwę zadania.</span></sc-if></label>
-        <div class="fld"><span class="lbl">Kamień milowy</span><div class="seg" role="radiogroup" aria-label="Kamień milowy"><sc-for list="{{D.ms}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{o.on}}" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for></div></div>
+        <div class="fld"><span class="lbl">Kamień milowy</span><div class="chips" role="radiogroup" aria-label="Kamień milowy"><sc-for list="{{D.ms}}" as="o" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{o.on}}" title="{{o.t}}" onClick="{{o.pick}}"><span class="ms-n">{{o.t}}</span></button></sc-for></div></div>
         <div class="fld"><span class="lbl">Status</span><div class="seg" role="radiogroup" aria-label="Status"><sc-for list="{{D.sts}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{o.on}}" aria-pressed="{{o.on}}" onClick="{{o.pick}}"><i style="{{o.d}}"></i>{{o.t}}</button></sc-for></div></div>
         <div class="fld"><span class="lbl">Priorytet</span><div class="seg" role="radiogroup" aria-label="Priorytet"><sc-for list="{{D.prs}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{o.on}}" aria-pressed="{{o.on}}" onClick="{{o.pick}}"><i style="{{o.d}}"></i>{{o.t}}</button></sc-for></div></div>
         <label class="fld"><span class="lbl">Termin <span class="mut" style="text-transform: none; letter-spacing: 0">opcjonalnie</span></span><input class="inp num" placeholder="dd.mm.rrrr" aria-label="Termin zadania" value="{{D.due}}" aria-invalid="{{D.dueInv}}" onInput="{{D.onDue}}"><sc-if value="{{D.dueErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.dueMsg}}</span></sc-if></label>
@@ -1698,7 +1700,7 @@ class Component extends DCLogic {
       const edit = fx.id && tasks.find((t) => t.id === fx.id);
       D = { title: edit ? 'Zadanie' : 'Nowe zadanie', sub: edit ? 'rhytm v3 · ' + msOf(edit.m).n : 'rhytm v3 · trafi do kolumny wybranego statusu', isEdit: !!edit, saveT: edit ? 'Zapisz' : 'Dodaj zadanie',
         t: fx.t || '', onT: (e) => { fx.t = e.target.value; }, tErr: !!fx.tried && !name, tInv: fx.tried && !name ? 'true' : 'false',
-        ms: MS.map((m) => ({ t: m.sh, on: fx.m === m.id ? 'true' : 'false', pick: () => { fx.m = m.id; re(); } })),
+        ms: MS.map((m) => ({ t: m.n, on: fx.m === m.id ? 'true' : 'false', pick: () => { fx.m = m.id; re(); } })),
         sts: ['todo', 'doing', 'done'].map((k) => ({ t: ST[k], d: 'background:' + STC[k], on: fx.s === k ? 'true' : 'false', pick: () => { fx.s = k; re(); } })),
         prs: ['hi', 'mid', 'lo'].map((k) => ({ t: PR[k][0], d: 'background:' + PR[k][1], on: fx.pr === k ? 'true' : 'false', pick: () => { fx.pr = k; re(); } })),
         due: fx.due || '', onDue: (e) => { fx.due = e.target.value; }, dueErr: !!fx.tried && !dueOk, dueInv: fx.tried && !dueOk ? 'true' : 'false',

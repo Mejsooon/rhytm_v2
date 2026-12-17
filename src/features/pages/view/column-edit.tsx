@@ -146,8 +146,8 @@ export function ColumnEdit({ store, field, onClose }: { store: DatabaseStore; fi
             <Chips label="Format liczby" value={draft.format} options={FORMATY} onChange={(f) => setDraft(draftWithFormat(draft, f))} />
           </div>
           <div className={FLD}>
-            <span className={LBL}>Pod tabelą</span>
-            <Chips label="Podsumowanie pod tabelą" value={draft.sum} options={POD_TABELA.filter((s) => s.id !== "sum" || draft.format !== "percent")} onChange={(sum) => zmien({ sum })} />
+            <span className={LBL}>Pod kolumną</span>
+            <Chips label="Podsumowanie pod kolumną" value={draft.sum} options={POD_TABELA.filter((s) => s.id !== "sum" || draft.format !== "percent")} onChange={(sum) => zmien({ sum })} />
           </div>
           <div className={FLD}>
             <span className={LBL}>Pokaż jako</span>

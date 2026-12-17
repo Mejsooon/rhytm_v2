@@ -6,11 +6,11 @@ import { FIELD_TYPE_META, formatMoney, isRecurringValue, normalizeValue, optionC
 import type { CellValue, FieldConfig, FieldOption, FieldType, NumberFormat, OptionRole, PageField } from "./fields";
 import { parseIcon } from "./icons";
 import { rowsForm, rowsLabel } from "./rows-label";
-import type { FilterCond, PageRow, SortKey, StoredSettings, TableSettings, TableView, ViewLayout, ViewState } from "./table-model";
+import type { FilterCond, Grouping, PageRow, SortKey, StoredSettings, TableSettings, TableView, ViewLayout, ViewState } from "./table-model";
 import { bezOgonkow } from "./table-model";
 
 // Ekrany biorą typy stąd
-export type { CellValue, CsvMapping, FieldConfig, FieldOption, FilterCond, NumberFormat, PageField, PageRow, SortKey, StoredSettings, TableSettings, TableView, ViewLayout, ViewState };
+export type { CellValue, CsvMapping, FieldConfig, FieldOption, FilterCond, Grouping, NumberFormat, PageField, PageRow, SortKey, StoredSettings, TableSettings, TableView, ViewLayout, ViewState };
 export { optionColor, rowsLabel };
 
 const NBSP = " ";
@@ -38,7 +38,7 @@ export const COLUMN_TYPES: { type: PageFieldType; label: string; desc: string; h
   { type: "url", label: "Link", desc: "Adres z ikoną strony", hint: "Adres z ikoną strony, na kartach także jako okładka." },
   { type: "select", label: "Wybór", desc: "Jedna z kilku kategorii", hint: "Tablica może grupować po tej kolumnie." },
   { type: "status", label: "Status", desc: "Etap: np. do sprawdzenia", hint: "Tablica może grupować po tej kolumnie." },
-  { type: "number", label: "Liczba", desc: "Ilość, procent albo kwota", hint: "Kwoty sumują się pod bazą. Liczbę pokażesz też jako pasek albo pierścień." },
+  { type: "number", label: "Liczba", desc: "Ilość, procent albo kwota", hint: "Kwoty sumują się pod kolumną. Liczbę pokażesz też jako pasek albo pierścień." },
   { type: "date", label: "Data", desc: "Dzień, np. termin", hint: "" },
   { type: "checkbox", label: "Checkbox", desc: "Tak / nie, zrobione", hint: "Pole do odhaczania." },
   { type: "rating", label: "Ocena", desc: "Od 1 do 5", hint: "Pięć kwadratów, klik ustawia ocenę." },
@@ -429,7 +429,7 @@ export function filterChip(cond: FilterCond, fields: PageField[]): string | null
 
 export type TreeNode = {
   row: PageRow;
-  // Podwiersze widoczne po rozwinięciu i liczone pod tabelą: wszystkie albo same pasujące do filtra
+  // Podwiersze widoczne po rozwinięciu i liczone pod kolumną: wszystkie albo same pasujące do filtra
   children: PageRow[];
   open: boolean;
 };
@@ -533,33 +533,28 @@ export function sortLabels(field: PageField): [string, string] {
   }
 }
 
-// „Pod tabelą” kolumny: kwoty domyślnie sumą, procenty nigdy sumą (r. 8)
+// „Pod kolumną”: kwoty domyślnie sumą, procenty nigdy sumą (r. 8)
 export function footerKind(config: FieldConfig): "none" | "sum" | "avg" {
   const format = config.number_format ?? "plain";
   const sum = config.sum ?? (isCurrency(format) ? "sum" : "none");
   return format === "percent" && sum === "sum" ? "none" : sum;
 }
 
-// Tekst pod tabelą: „widoczne 3 z 5 · Cena, suma: 34 250 zł”. Podaj tylko widoczne kolumny.
-export function footer(fields: PageField[], tree: PageTree): string {
-  const czesci = tree.narrowed ? [`widoczne ${tree.nodes.length} z ${tree.total}`] : [];
-  for (const f of tree.nodes.length ? fields : []) {
+// Suma albo średnia pod swoją kolumną, po kolei dla podanych kolumn; null = nic pod nią nie stoi
+export function columnSums(fields: PageField[], nodes: TreeNode[], rows: PageRow[]): ({ label: string; text: string } | null)[] {
+  return fields.map((f) => {
     const kind = f.type === "number" ? footerKind(f.config) : "none";
-    if (kind === "none") continue;
+    if (kind === "none") return null;
     // Najmniejsze pozycje, żeby podwiersze nie weszły dwa razy
-    const liczby = tree.nodes
-      .flatMap((n) => (isSummed(n.row, f, tree.rows) ? n.children : [n.row]))
+    const liczby = nodes
+      .flatMap((n) => (isSummed(n.row, f, rows) ? n.children : [n.row]))
       .map((r) => normalizeValue(f, r.values[f.id]))
       .filter((v): v is number => typeof v === "number");
     const suma = liczby.reduce((a, x) => a + x, 0);
     const format = numberFormat(f);
-    czesci.push(
-      kind === "avg"
-        ? `${f.name}, średnia: ${liczby.length ? formatNumber(Math.round((suma / liczby.length) * 10) / 10, format) : "—"}`
-        : `${f.name}, suma: ${formatNumber(suma, format)}`,
-    );
-  }
-  return czesci.join(" · ");
+    if (kind === "sum") return { label: "suma", text: formatNumber(suma, format) };
+    return { label: "średnia", text: liczby.length ? formatNumber(Math.round((suma / liczby.length) * 10) / 10, format) : "—" };
+  });
 }
 
 // ---------- Ustawienia i widoki ----------
@@ -572,7 +567,7 @@ export const VIEW_NAMES: Record<ViewLayout, string> = { table: "Tabela", board: 
 export const LAYOUTS = Object.keys(VIEW_NAMES) as ViewLayout[];
 
 const czyWidok = (x: unknown): x is TableView => !!x && typeof x === "object" && typeof (x as TableView).id === "string";
-const stanWidoku = (v: ViewState): ViewState => ({ layout: v.layout, filters: v.filters, sort: v.sort, hidden_field_ids: v.hidden_field_ids, group_by: v.group_by, date_field: v.date_field, hide_title: v.hide_title });
+const stanWidoku = (v: ViewState): ViewState => ({ layout: v.layout, filters: v.filters, sort: v.sort, hidden_field_ids: v.hidden_field_ids, group_by: v.group_by, date_field: v.date_field, hide_title: v.hide_title, grouping: v.grouping });
 
 // Ustawienia bazy: brakujące klucze domyślne, bez śladów po usuniętych kolumnach. Dawny zapis (D 16): „Wszystkie” staje się
 // pierwszym widokiem, a zapisane widoki następnymi; otwarty widok bierze to, co było na ekranie.
@@ -580,6 +575,13 @@ export function readSettings(raw: unknown, fields: PageField[]): TableSettings {
   const s = obiekt<Record<string, unknown>>(raw);
   const jest = (id: string) => fields.some((f) => f.id === id);
   const kolumna = (id: unknown) => (typeof id === "string" && jest(id) ? id : null);
+  const klucze = (x: unknown) => lista<unknown>(x).filter((k) => typeof k === "string");
+  const grupy = (x: unknown): Grouping | null => {
+    const g = obiekt<Partial<Grouping>>(x);
+    const pole = fields.find((f) => f.id === g.field_id);
+    if (!pole || !canGroup(pole)) return null;
+    return { field_id: pole.id, dir: g.dir === "desc" ? "desc" : "asc", order: klucze(g.order), hidden: klucze(g.hidden), collapsed: klucze(g.collapsed), hide_empty: g.hide_empty !== false };
+  };
   const stan = (x: unknown, layout: unknown): ViewState => {
     const v = obiekt<Partial<ViewState>>(x);
     return {
@@ -590,6 +592,7 @@ export function readSettings(raw: unknown, fields: PageField[]): TableSettings {
       group_by: kolumna(v.group_by),
       date_field: kolumna(v.date_field),
       hide_title: v.hide_title === true,
+      grouping: grupy(v.grouping),
     };
   };
   const zapisane = lista<unknown>(s.views).filter(czyWidok);
@@ -632,6 +635,11 @@ export function viewHits(filters: FilterCond[], fields: PageField[], rows: PageR
   return topRows(rows).filter((r) => [r, ...childrenOf(r.id, rows)].some((x) => rowMatches(x, filters, fields, rows, today))).length;
 }
 
+// Grupować można po ośmiu typach kolumn Stron; sekret i kolumny z dawnych tabel odpadają
+export const canGroup = (field: PageField): boolean => COLUMN_TYPES.some((t) => t.type === field.type);
+// „Ukryj puste grupy” zostaje przy zmianie kolumny
+export const newGrouping = (fieldId: string, old?: Grouping | null): Grouping => ({ field_id: fieldId, dir: "asc", order: [], hidden: [], collapsed: [], hide_empty: old?.hide_empty ?? true });
+
 export const MAX_VIEWS = 30;
 export function uniqueViewName(name: string, views: Pick<TableView, "name">[]): string {
   let nazwa = name;
@@ -649,6 +657,7 @@ export const newView = (layout: ViewLayout, views: TableView[] = []): TableView 
   group_by: null,
   date_field: null,
   hide_title: false,
+  grouping: null,
 });
 
 // Zmiany widoków zwracają to, co trzeba podać do store.setSettings
@@ -930,6 +939,8 @@ export function settingsAfterChange(settings: TableSettings, old: PageField, nex
     ...v,
     sort: v.sort.filter((k) => k.field_id !== old.id),
     filters: tenSam ? v.filters : v.filters.filter((c) => c.field_id !== old.id),
+    // Grupy innego typu mają inne klucze
+    grouping: v.grouping?.field_id === old.id ? newGrouping(old.id, v.grouping) : v.grouping,
   }));
 }
 

@@ -8,7 +8,7 @@ type Ruch = {
   threshold: number;
   // Przy krawędzi ten element jedzie dalej, także gdy mysz stoi
   scroll?: HTMLElement | null;
-  onMove: (x: number) => void;
+  onMove: (x: number, y: number) => void;
   // Tylko po ruchu dłuższym niż próg; cancelled: Esc albo wyjście z ekranu
   onEnd: (cancelled: boolean) => void;
 };
@@ -25,6 +25,7 @@ export function useDrag() {
     if (e.button !== 0) return;
     const { clientX: x0, clientY: y0 } = e;
     let x = x0;
+    let y = y0;
     let ruszyl = false;
     let klatka = 0;
     const nasluch = new AbortController();
@@ -44,20 +45,21 @@ export function useDrag() {
       const bylo = scroll.scrollLeft;
       if (x > ramka.right - 40) scroll.scrollLeft += 12;
       if (x < ramka.left + 40) scroll.scrollLeft -= 12;
-      if (scroll.scrollLeft !== bylo) onMove(x);
+      if (scroll.scrollLeft !== bylo) onMove(x, y);
       klatka = requestAnimationFrame(przewijaj);
     };
     window.addEventListener(
       "pointermove",
       (m) => {
         x = m.clientX;
+        y = m.clientY;
         if (!ruszyl) {
-          if (Math.hypot(x - x0, m.clientY - y0) < threshold) return;
+          if (Math.hypot(x - x0, y - y0) < threshold) return;
           ruszyl = true;
           document.body.style.cursor = cursor;
           przewijaj();
         }
-        onMove(x);
+        onMove(x, y);
       },
       { signal },
     );

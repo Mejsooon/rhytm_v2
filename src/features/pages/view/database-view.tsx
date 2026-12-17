@@ -7,15 +7,14 @@ import { flushSync } from "react-dom";
 import { Search } from "lucide-react";
 
 import type { DatabaseStore } from "../database-store";
+import { groupRows } from "../group-model";
 import {
   activeLayout,
   addView,
   changeLayout,
   childrenOf,
-  footer,
   neededColumn,
   valuesFromFilters,
-  visibleFields,
   visibleTree,
   type CellValue,
   type TableSettings,
@@ -69,12 +68,16 @@ function Baza({ pelny }: { pelny: DatabaseStore }) {
   const szukane = useDeferredValue(query);
   const { filters, sort } = settings;
   const tree = useMemo(() => visibleTree(fields, rows, { query: szukane, filters, sort, expanded, today }), [fields, rows, szukane, filters, sort, expanded, today]);
+  const { grouping } = settings;
+  const grouped = useMemo(() => (widok === "table" ? groupRows(tree, fields, grouping) : null), [widok, tree, fields, grouping]);
+  // Wiersze na ekranie: przy grupowaniu bez schowanych i zwiniętych grup
+  const widoczne = grouped?.tree ?? tree;
   const selected = zaznaczone.widok === settings.active_view_id ? zaznaczone.ids : PUSTY;
   const odznacz = () => setZaznaczone({ widok: "", ids: PUSTY });
   const bodies = useMemo(() => new Map(pelny.rows.map((r) => [r.id, r.body])), [pelny.rows]);
 
   const zglos = useEffectEvent((order: readonly string[]) => ctx.reportOrder(id, order));
-  useEffect(() => zglos(tree.order), [tree.order]);
+  useEffect(() => zglos(widoczne.order), [widoczne.order]);
 
   // Otwarty podwiersz jest widoczny w tabeli, także gdy jego wiersz nadrzędny był zwinięty, a dodany w panelu rozwija swój wiersz
   const wierzch = ctx.panel.at(-1);
@@ -109,7 +112,6 @@ function Baza({ pelny }: { pelny: DatabaseStore }) {
     setQuery("");
     store.setSettings({ filters: [] });
   };
-  const podsumowanie = widok === "table" && rows.length > 0 ? footer(visibleFields(fields, settings), tree) : "";
   const wspolne = { store, tree, panelRowId: otwarty, onOpen: otworz };
 
   return (
@@ -175,6 +177,7 @@ function Baza({ pelny }: { pelny: DatabaseStore }) {
           <ViewSettings
             store={store}
             tree={tree}
+            grouped={grouped}
             open={okienko === "ustawienia"}
             onOpenChange={(o) => setOkienko(o ? "ustawienia" : null)}
             onLayout={(layout) => {
@@ -194,11 +197,12 @@ function Baza({ pelny }: { pelny: DatabaseStore }) {
       {widok === "table" ? (
         <PageGrid
           {...wspolne}
+          grouped={grouped}
           expanded={expanded}
           onExpanded={setExpanded}
           selected={selected}
           onSelected={(ids) => setZaznaczone({ widok: settings.active_view_id, ids })}
-          onAdd={(name) => dodaj({ name })}
+          onAdd={(name, values) => dodaj({ name, values })}
           onClearSearch={wyczysc}
         />
       ) : widok === "calendar" ? (
@@ -212,12 +216,12 @@ function Baza({ pelny }: { pelny: DatabaseStore }) {
       ) : (
         <ListView {...wspolne} onNew={() => nowyWiersz()} />
       )}
-      {podsumowanie && (
+      {widok === "table" && rows.length > 0 && tree.narrowed && (
         <div role="status" className="truncate pt-2 font-mono text-[11.5px] leading-5 text-[#6b6b73]">
-          {podsumowanie}
+          {`widoczne ${tree.nodes.length} z ${tree.total}`}
         </div>
       )}
-      {widok === "table" && <BulkBar store={store} ids={selected} tree={tree} base={ekran} panel={ctx.panel.length > 0} onClear={odznacz} />}
+      {widok === "table" && <BulkBar store={store} ids={selected} tree={widoczne} base={ekran} panel={ctx.panel.length > 0} onClear={odznacz} />}
       <ImportDialog store={store} open={okienko === "import"} onOpenChange={(o) => setOkienko(o ? "import" : null)} />
     </section>
   );

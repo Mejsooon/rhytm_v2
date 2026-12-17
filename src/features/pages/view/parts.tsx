@@ -18,6 +18,10 @@ export const MENU = "min-h-9 cursor-pointer gap-2 rounded-[6px] px-2 text-[13.5p
 export const MENU_USUN = "text-[#b42318]! focus:bg-[#b42318]/[.06]! [&_svg]:text-[#b42318]!";
 export const MENU_OKNO = "w-[248px] rounded-[10px] border-black/[.07] p-1.5 shadow-lg motion-reduce:animate-none!";
 
+// Suwak włącznika; `group` i role="switch" ma przycisk, w którym stoi
+export const SUWAK =
+  "relative ml-auto h-[18px] w-8 flex-none rounded-full bg-[#8a8a86] transition-colors after:absolute after:top-0.5 after:left-0.5 after:size-3.5 after:rounded-full after:bg-white after:shadow-[0_1px_2px_rgba(0,0,0,.2)] after:transition-transform group-aria-checked:bg-[#3f7350] group-aria-checked:after:translate-x-3.5 motion-reduce:transition-none motion-reduce:after:transition-none";
+
 // null = pole bez wartości („brak”)
 export function OptionPill({ option, className }: { option: FieldOption | null; className?: string }) {
   const ton = optionTone(option?.color ?? "");

@@ -54,7 +54,7 @@ export type FieldConfig = {
   color?: number;
   // Pełne wypełnienie paska; brak = największa w kolumnie (procenty: 100)
   max?: number;
-  // „Pod tabelą”; brak = suma dla kwot, nic dla reszty
+  // „Pod kolumną”; brak = suma dla kwot, nic dla reszty
   sum?: "none" | "sum" | "avg";
   // Kolumna z szablonu, którą rozpoznaje program
   role?: FieldRole;

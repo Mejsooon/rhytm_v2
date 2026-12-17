@@ -22,7 +22,7 @@ export const PTASZEK_WIERSZA = cn(
   PTASZEK,
   "absolute top-1/2 left-[26px] z-[1] -mt-2 opacity-0 group-hover/wiersz:opacity-100 group-data-[zaznaczanie=true]/tabela:opacity-100 after:absolute after:-inset-y-3.5 after:-right-1.5 after:-left-1 focus-visible:opacity-100",
 );
-const MALY = "grid h-7 w-6 flex-none cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 outline-none hover:bg-black/[.06] focus-visible:shadow-focus aria-expanded:bg-black/[.06]";
+export const MALY = "grid h-7 w-6 flex-none cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 outline-none hover:bg-black/[.06] focus-visible:shadow-focus aria-expanded:bg-black/[.06]";
 
 type Props = {
   store: DatabaseStore;

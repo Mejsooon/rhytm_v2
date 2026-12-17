@@ -21,6 +21,7 @@ const signFiles = vi.hoisted(() => vi.fn<(bucket: string, paths: string[]) => Pr
 vi.mock("../sign-files", () => ({ signFiles }));
 
 import type { LoadedDatabase } from "../load-page";
+import type { StoredSettings } from "../table-model";
 import { PageProvider, usePageContext } from "../page-context";
 import { filmy, pluginy, pusta, strona, zakupy } from "../test-data";
 import { DatabaseView } from "./database-view";
@@ -298,4 +299,53 @@ it("własna ikona widoku: zapisuje się w widoku, nie gubi wpisanej nazwy, a po 
   await u.click(screen.getByRole("button", { name: "Usuń ikonę" }));
   expect(ikona()).toBeNull();
   await waitFor(() => expect(ostatnie()[0].icon).toBe(""));
+});
+
+it("grupowanie po Status: wiersz dodany w grupie ma jej status, suma jest w każdej, a „Usuń” da się cofnąć", async () => {
+  const u = pokaz(zakupy());
+  const grupy = () => screen.queryAllByRole("button", { name: /^(Zwiń|Rozwiń) grupę: / }).map((b) => b.getAttribute("aria-label"));
+  const sumy = () => [...document.querySelectorAll("[data-suma]")].map((w) => w.textContent!.replaceAll("\u00a0", " "));
+  expect(sumy()).toEqual(["suma40 500 zł"]);
+
+  await u.click(screen.getByRole("button", { name: "Ustawienia widoku" }));
+  await u.click(screen.getByRole("button", { name: /^Grupowanie/ }));
+  await u.click(screen.getByRole("radio", { name: "Status" }));
+  expect(grupy()).toHaveLength(3);
+  expect(sumy().sort()).toEqual(["suma1 450 zł", "suma34 250 zł", "suma4 800 zł"]);
+  // Druga strona okienka ma od razu fokus, a strzałka przestawia grupę
+  await u.click(screen.getByRole("button", { name: "Ukryj grupę: Zbieram" }));
+  expect(grupy()).not.toContain("Zwiń grupę: Zbieram");
+  await u.click(screen.getByRole("button", { name: "Pokaż wszystkie" }));
+  const pierwsza = grupy()[0]!.replace("Zwiń grupę: ", "");
+  screen.getByRole("button", { name: new RegExp(`^Przesuń grupę: ${pierwsza}`) }).focus();
+  await u.keyboard("{ArrowDown}");
+  expect(grupy()[1]).toBe(`Zwiń grupę: ${pierwsza}`);
+  await u.keyboard("{Escape}");
+
+  await u.type(screen.getByRole("textbox", { name: "Nowy wiersz w grupie: Kupione" }), "Namiot{Enter}");
+  expect(akcje.insertRow.mock.calls.at(-1)![1]).toMatchObject({ values: { name: "Namiot", st: "st-kupione" } });
+  await u.click(screen.getByRole("button", { name: "Zwiń grupę: Kupione" }));
+  expect(screen.queryByRole("button", { name: "Zmień nazwę: Namiot" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Zmień nazwę: Aparat" })).toBeTruthy();
+
+  await u.click(screen.getByRole("button", { name: "Ustawienia widoku" }));
+  await u.click(screen.getByRole("button", { name: /^Grupowanie/ }));
+  await u.click(screen.getByRole("button", { name: "Usuń grupowanie" }));
+  expect(grupy()).toEqual([]);
+  await waitFor(() => expect(toast.mock.calls.at(-1)![0]).toBe("Usunięto grupowanie"));
+  cofnij();
+  await waitFor(() => expect(grupy()).toHaveLength(3));
+});
+
+it("zaznaczanie w grupie bierze tylko jej wiersze i nie rusza zaznaczonych gdzie indziej", async () => {
+  const dane = zakupy();
+  (dane.settings as StoredSettings).views[0].grouping = { field_id: "st", dir: "asc", order: ["st-pomysł", "st-zbieram", "st-kupione"], hidden: [], collapsed: [], hide_empty: true };
+  const u = pokaz(dane);
+  const zaznaczone = () => screen.getAllByRole("checkbox", { name: /^Zaznacz: / }).filter((c) => c.getAttribute("aria-checked") === "true").map((c) => c.getAttribute("aria-label")!.slice(9));
+  await u.click(screen.getByRole("checkbox", { name: "Zaznacz: Aparat" }));
+  const [zbieram] = screen.getAllByRole("checkbox", { name: "Zaznacz wiersze w grupie" });
+  await u.click(zbieram);
+  expect(zaznaczone()).toEqual(["Aparat", "Remont mieszkania", "Stanowisko do pracy", "Rower gravel"]);
+  await u.click(zbieram);
+  expect(zaznaczone()).toEqual(["Aparat"]);
 });
