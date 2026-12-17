@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { bezOgonkow } from "@/features/pages/table-model";
 import type { CourseChange } from "./course-model";
 import { COURSE_STATUS, courseInitials, PLATFORM_ICON, type Course, type LearnData } from "./model";
 
@@ -66,7 +67,7 @@ export function CoursesTable({
   }
   const fraza = szukane.trim();
   const wszystkie = data.courses.length;
-  const pokazane = data.courses.filter((c) => c.status === tab && `${c.title} ${c.platform}`.toLowerCase().includes(fraza.toLowerCase()));
+  const pokazane = data.courses.filter((c) => c.status === tab && bezOgonkow(`${c.title} ${c.platform}`).includes(bezOgonkow(fraza)));
 
   return (
     <section aria-labelledby="mk-t" className="@container/kursy min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">

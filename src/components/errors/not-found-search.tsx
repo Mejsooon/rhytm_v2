@@ -1,11 +1,14 @@
 "use client";
 
-// Karta „Czego szukasz?” na 404 (NWNotFound): filtr po tytułach i opisach stron, bez zapytań do serwera.
+// Karta „Czego szukasz?” na 404 (NWNotFound): filtr po tytułach i opisach stron, bez zapytań do serwera i bez modułów spoza konta.
 import * as React from "react";
 import Link from "next/link";
 import { ChevronRight, Search } from "lucide-react";
 
 import { Kbd } from "@/components/controls";
+import { hrefAllowed } from "@/features/modules/model";
+import { useAccountModules } from "@/features/modules/modules-context";
+import { bezOgonkow } from "@/features/pages/table-model";
 
 const STRONY: { tytul: string; opis: string; href: string; kolor: string }[] = [
   { tytul: "Dziś", opis: "plan dnia, podsumowanie", href: "/dzis", kolor: "bg-[#fef3c7] text-[#713f12]" },
@@ -25,8 +28,9 @@ const STRONY: { tytul: string; opis: string; href: string; kolor: string }[] = [
 export function NotFoundSearch() {
   const [fraza, setFraza] = React.useState("");
   const przycieta = fraza.trim();
-  const male = przycieta.toLowerCase();
-  const trafienia = przycieta ? STRONY.filter((s) => `${s.tytul} ${s.opis}`.toLowerCase().includes(male)) : STRONY.slice(0, 6);
+  const moduly = useAccountModules();
+  const strony = STRONY.filter((s) => hrefAllowed(s.href, moduly));
+  const trafienia = przycieta ? strony.filter((s) => bezOgonkow(`${s.tytul} ${s.opis}`).includes(bezOgonkow(przycieta))) : strony.slice(0, 6);
 
   return (
     <section aria-labelledby="nf-t" className="overflow-hidden rounded-lg border border-border bg-white shadow-card">

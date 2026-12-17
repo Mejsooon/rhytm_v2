@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { ModulesContext } from "@/features/modules/modules-context";
 import { NotFoundSearch } from "./not-found-search";
 
 const pole = () => screen.getByRole("searchbox", { name: "Szukaj strony lub modułu" });
@@ -19,6 +20,18 @@ describe("NotFoundSearch", () => {
     const linki = screen.getAllByRole("link");
     expect(linki).toHaveLength(2);
     expect(linki.map((l) => l.getAttribute("href"))).toEqual(["/pieniadze", "/ustawienia/kosz"]);
+  });
+
+  it("nie proponuje modułów spoza konta, a polskie znaki nie są potrzebne", () => {
+    render(
+      <ModulesContext value={["podroze"]}>
+        <NotFoundSearch />
+      </ModulesContext>,
+    );
+    fireEvent.change(pole(), { target: { value: "ksiazki" } });
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    fireEvent.change(pole(), { target: { value: "podroze" } });
+    expect(screen.getByRole("link", { name: /Podróże/ })).toBeInTheDocument();
   });
 
   it("fraza z opisu: „sejf” znajduje Hasła, „bieganie” Sport", () => {

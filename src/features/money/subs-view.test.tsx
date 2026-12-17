@@ -186,7 +186,7 @@ it("włączenie odnowień w kalendarzu włącza też pole ukryte dawnym menu", a
   await userEvent.click(przelacznik);
   expect(toast.error).toHaveBeenCalledWith("Błąd pola");
   expect(saveCalendarSettings).not.toHaveBeenCalled();
-  expect(przelacznik).not.toBeChecked();
+  await waitFor(() => expect(przelacznik).not.toBeChecked());
 
   await userEvent.click(przelacznik);
   expect(updateField).toHaveBeenLastCalledWith("r", { config: { system: true, cycle_field_id: "p", active_field_id: "a", show_in_calendar: true } });

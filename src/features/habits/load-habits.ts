@@ -11,6 +11,7 @@ import type { Database } from "@/types/database";
 import { activeSeries, type BlockSeries } from "./block-items";
 import {
   archivedSince,
+  isMinutes,
   type Checks,
   type Habit,
   type HabitColorKey,
@@ -173,17 +174,20 @@ async function loadSeriesAndPush(
 
 const ROZMIAR_STRONY = 1000;
 
+// Odhaczony dzień; `minutes` przy celu w minutach, bywa większe niż cel
+export type CheckedDay = { habitId: string; date: IsoDate; minutes?: number };
+
 // Odhaczenia, bez filtra cała historia (PostgREST obcina odpowiedź do 1000 wierszy, więc czytamy stronami)
 export async function loadChecks(
   supabase: SupabaseClient<Database>,
   userId: string,
   filtr: { habitIds?: string[]; from?: IsoDate; to?: IsoDate },
-): Promise<Array<{ habitId: string; date: IsoDate }>> {
-  const wynik: Array<{ habitId: string; date: IsoDate }> = [];
+): Promise<CheckedDay[]> {
+  const wynik: CheckedDay[] = [];
   for (let od = 0; ; od += ROZMIAR_STRONY) {
     let zapytanie = supabase
       .from("habit_checks")
-      .select("habit_id, date")
+      .select("habit_id, date, minutes")
       .eq("user_id", userId);
     if (filtr.habitIds) zapytanie = zapytanie.in("habit_id", filtr.habitIds);
     if (filtr.from) zapytanie = zapytanie.gte("date", filtr.from);
@@ -195,10 +199,17 @@ export async function loadChecks(
       .range(od, od + ROZMIAR_STRONY - 1);
     if (error) throw new Error(error.message);
     for (const c of data ?? [])
-      wynik.push({ habitId: c.habit_id, date: c.date });
+      wynik.push({ habitId: c.habit_id, date: c.date, ...(c.minutes && { minutes: Number(c.minutes) }) });
     if ((data ?? []).length < ROZMIAR_STRONY) break;
   }
   return wynik;
+}
+
+// Minuty odhaczonych dni w postaci ilości: okienko pokazuje „45”, a nie cel „20”. Nawyk, który zmienił jednostkę, odpada.
+// Stoją przed częściowymi, bo przerwany zapis może zostawić w bazie oba wiersze, a ekrany biorą pierwszy.
+export function checkedQty(checks: CheckedDay[], habits: Habit[]): HabitQty[] {
+  const minutowe = new Set(habits.filter((h) => isMinutes(h.goalUnit ?? null)).map((h) => h.id));
+  return checks.flatMap((c) => (c.minutes && minutowe.has(c.habitId) ? [{ habitId: c.habitId, date: c.date, qty: c.minutes }] : []));
 }
 
 // Częściowe ilości: wszystkie nawyki z zakresu dni albo cała historia jednego (stronami jak loadChecks)
@@ -281,10 +292,11 @@ export async function loadBlockHabits(
     daty.add(c.date);
     checks.set(c.habitId, daty);
   }
+  const habits = mapHabits(nawykiRes.data ?? [], wersjeRes.data ?? [], powiazania);
   return {
-    habits: mapHabits(nawykiRes.data ?? [], wersjeRes.data ?? [], powiazania),
+    habits,
     checks,
-    progress,
+    progress: [...checkedQty(odhaczenia, habits), ...progress],
   };
 }
 
@@ -296,6 +308,8 @@ export async function loadHabitsPage(
 ): Promise<HabitsPageData> {
   const profil = await loadProfile(supabase, userId);
   const odSnu = addDays(profil.today, -60);
+  // Tyle dni da się kliknąć w tabeli
+  const odTygodnia = addDays(profil.today, -6);
 
   const [
     nawykiRes,
@@ -325,11 +339,7 @@ export async function loadHabitsPage(
       .eq("user_id", userId)
       .gte("date", odSnu)
       .order("date", { ascending: true }),
-    // Tyle dni da się kliknąć w tabeli
-    loadProgress(supabase, userId, {
-      from: addDays(profil.today, -6),
-      to: profil.today,
-    }),
+    loadProgress(supabase, userId, { from: odTygodnia, to: profil.today }),
     loadSeriesAndPush(supabase, userId, profil.today),
   ]);
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pustą listę
@@ -349,9 +359,9 @@ export async function loadHabitsPage(
     todayCount: habits.filter(
       (h) => h.showOnToday && archivedSince(h, profil.today) === null,
     ).length,
-    checks: odhaczenia,
+    checks: odhaczenia.map(({ habitId, date }) => ({ habitId, date })),
     sleepLogs: mapSleepLogs((senRes.data ?? []) as SleepRow[]),
-    progress,
+    progress: [...checkedQty(odhaczenia.filter((c) => c.date >= odTygodnia), habits), ...progress],
   };
 }
 
@@ -440,10 +450,11 @@ export async function loadHabitDetail(
   }
 
   const wersjeDzis = wersjeDzisRes.data ?? [];
+  const szczegoly = mapHabits([nawyk], wersjeRes.data ?? [], powiazaniaRes.data ?? []);
   return {
     ...profil,
     ...serie,
-    habits: mapHabits([nawyk], wersjeRes.data ?? [], powiazaniaRes.data ?? []),
+    habits: szczegoly,
     // Aktywny = obowiązująca dziś (pierwsza z listy) wersja nie jest przerwą
     todayCount: naDzis.filter(
       (id) => wersjeDzis.find((w) => w.habit_id === id)?.schedule_type !== "paused",
@@ -455,6 +466,6 @@ export async function loadHabitDetail(
       date: n.date,
       text: n.text,
     })),
-    progress,
+    progress: [...checkedQty(odhaczenia, szczegoly), ...progress],
   };
 }

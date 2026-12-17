@@ -50,6 +50,7 @@ export function MonthGrid({
   today,
   nowMinutes,
   clock,
+  currency = "zł",
   activeEntryKey,
   activeDay,
   onDayClick,
@@ -85,6 +86,8 @@ export function MonthGrid({
   // Minuty od północy dziś: od nich zależy status dzisiejszych treningów
   nowMinutes: number;
   clock: "24" | "12";
+  // Symbol waluty z profilu przy kwotach odnowień
+  currency?: string;
   // Wpis z otwartym dymkiem i dzień z otwartym „Nowy wpis” dostają obwódkę
   activeEntryKey?: string | null;
   activeDay?: IsoDate | null;
@@ -330,7 +333,7 @@ export function MonthGrid({
                       <CreditCard size={11} aria-hidden="true" className="flex-none" />
                       <span className="min-w-0 truncate">
                         {r.title +
-                          (r.amount !== null ? ` · ${formatMoney(r.amount)} zł` : "")}
+                          (r.amount !== null ? ` · ${formatMoney(r.amount)} ${currency}` : "")}
                       </span>
                     </button>
                   );

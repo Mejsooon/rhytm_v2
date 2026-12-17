@@ -17,6 +17,7 @@ vi.mock("@/features/onboarding/avatar-upload", () => ({ uploadAvatar: vi.fn(), v
 
 import { PlanView } from "@/features/plan/plan-view";
 import { DeleteAccountCard } from "./delete-account-card";
+import { AccountCard } from "./account-card";
 import { GoalsCard } from "./goals-card";
 import { PasswordCard } from "./password-card";
 import { ProfileCard } from "./profile-card";
@@ -120,6 +121,13 @@ describe("okna konta", () => {
     expect(akcje.konto.changePassword).toHaveBeenLastCalledWith({ current: "dobre", next: "NoweHaslo123", repeat: "NoweHaslo123" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Hasło zmienione");
+  });
+
+  it("komunikat o potwierdzonym adresie nie wraca po odświeżeniu: znacznik znika z adresu", () => {
+    window.history.replaceState(null, "", "/ustawienia/konto?email=potwierdzono");
+    render(<AccountCard email="a@test.pl" newEmail={null} hasPassword emailConfirmed />);
+    expect(screen.getByText("Link potwierdzony.")).toBeInTheDocument();
+    expect(window.location.search).toBe("");
   });
 
   it("usunięcie konta wymaga słowa USUŃ", async () => {

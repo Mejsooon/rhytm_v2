@@ -774,6 +774,7 @@ export function CalendarView({
       categories={data.categories}
       statuses={statusy}
       clock={data.profile.clock}
+      currency={data.profile.currency}
       today={today}
       nowMinutes={nowMinutes}
       variant={view === "dzien" ? "day" : "week"}
@@ -993,6 +994,7 @@ export function CalendarView({
             today={today}
             nowMinutes={nowMinutes}
             clock={data.profile.clock}
+            currency={data.profile.currency}
             selectedKey={wybrany}
             openRenewalKey={odnowienie?.key ?? null}
             openSportKey={wybranyTrening?.key ?? null}
@@ -1032,6 +1034,7 @@ export function CalendarView({
                 today={today}
                 nowMinutes={nowMinutes}
                 clock={data.profile.clock}
+                currency={data.profile.currency}
                 activeEntryKey={wybrany}
                 activeDay={okno?.typ === "wpis" ? okno.date : null}
                 // Ponowny klik w ten sam wpis zamyka dymek; wpis zamyka też „Nowy wpis”

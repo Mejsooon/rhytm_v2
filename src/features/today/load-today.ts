@@ -16,6 +16,7 @@ import { loadCalendarSettings } from "@/features/calendar/settings";
 import { addDays } from "@/features/calendar/view-range";
 import { loadMealsToConfirm, type MealToConfirm } from "@/features/food/load-food";
 import {
+  checkedQty,
   loadChecks,
   loadProgress,
   mapHabits,
@@ -106,7 +107,7 @@ export type TodayData = {
   tracked: TrackedSports;
   habits: Habit[];
   checks: Checks;
-  // Częściowy postęp nawyków ilościowych, dziś i wczoraj
+  // Ilości nawyków: częściowe z dziś i wczoraj oraz minuty odhaczonych dni
   progress?: HabitQty[];
   // Ostatnie 60 dni
   sleepLogs: SleepLog[];
@@ -296,6 +297,13 @@ export async function loadToday(
     checks.set(c.habitId, daty);
   }
 
+  const habits = mapHabits(
+    (nawykiRes.data ?? []) as HabitRow[],
+    (wersjeRes.data ?? []) as ScheduleRow[],
+    powiazaniaRes.data ?? [],
+  );
+  const wczoraj = addDays(today, -1);
+
   return {
     trip,
     firstSteps: {
@@ -322,7 +330,7 @@ export async function loadToday(
       eveningSummaryMin: potwierdzanie.eveningSummaryMin,
       autoRoutines: potwierdzanie.autoRoutines,
     },
-    progress,
+    progress: [...checkedQty(odhaczenia.filter((c) => c.date >= wczoraj), habits), ...progress],
     templates: szablonyRes.data ?? [],
     activityKinds: rodzajeRes.data ?? [],
     today,
@@ -344,11 +352,7 @@ export async function loadToday(
       koniecOkna,
     ),
     tracked: trackedWithDefaults(p?.tracked_sports),
-    habits: mapHabits(
-      (nawykiRes.data ?? []) as HabitRow[],
-      (wersjeRes.data ?? []) as ScheduleRow[],
-      powiazaniaRes.data ?? [],
-    ),
+    habits,
     checks,
     sleepLogs: mapSleepLogs((senRes.data ?? []) as SleepRow[]),
     sportItems: kalendarz.sport,

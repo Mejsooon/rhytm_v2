@@ -18,6 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import { paymentText } from "@/features/travel/model";
 import { cn } from "@/lib/utils";
+import { bezOgonkow } from "@/features/pages/table-model";
 import { deleteTransactions, discardTransaction, duplicateTransaction, restoreTransactions } from "./actions";
 import { dzienMies, formatZl, type MoneyData, type Tx } from "./model";
 
@@ -58,12 +59,12 @@ export function TransactionsTable({
   const kwota = (t: Tx) => (t.kind === "expense" ? -t.amount : t.amount);
 
   const kategoria = data.categories.find((c) => c.id === filter.categoryId);
-  const fraza = filter.query.trim().toLowerCase();
+  const fraza = bezOgonkow(filter.query.trim());
   const pasujace = data.txs.filter(
     (t) =>
       (!kategoria || t.categoryId === kategoria.id) &&
       (filter.kind === "all" || t.kind === filter.kind) &&
-      (fraza === "" || opis(t).toLowerCase().includes(fraza)),
+      (fraza === "" || bezOgonkow(opis(t)).includes(fraza)),
   );
   const suma = pasujace.filter((t) => t.kind === "expense" || t.kind === "income").reduce((a, t) => a + kwota(t), 0);
 

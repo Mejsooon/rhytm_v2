@@ -181,6 +181,20 @@ describe("loadHabitsPage", () => {
     expect(t.habit_checks.range).toHaveBeenCalledTimes(2);
   });
 
+  it("minuty odhaczonego dnia wracają jako ilość, ale tylko przy celu w minutach", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-18T10:00:00Z"));
+    const dni = [{ habit_id: NAWYK, date: "2026-11-17", minutes: 45 }, { habit_id: NAWYK, date: "2026-11-16", minutes: null }];
+    for (const [unit, progress] of [["min", [{ habitId: NAWYK, date: "2026-11-17", qty: 45 }]], ["strony", []]] as const) {
+      const t = tabele();
+      const { data } = (await t.habits) as unknown as { data: object[] };
+      t.habits = fakeTable({ data: [{ ...data[0], goal_qty: 20, goal_unit: unit }] });
+      t.habit_checks = fakeTable({ data: dni });
+      expect((await loadHabitsPage(klient(t), "u1")).progress).toEqual(progress);
+    }
+    vi.useRealTimers();
+  });
+
   it("scala ilości z dwóch stron", async () => {
     const t = tabele();
     const strona1 = Array.from({ length: 1000 }, (_, i) => ({ habit_id: NAWYK, date: `d${i}`, qty: 1 }));

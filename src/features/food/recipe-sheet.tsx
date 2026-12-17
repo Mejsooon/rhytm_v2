@@ -63,7 +63,7 @@ export function RecipeSheet({
       <SheetContent
         {...fokus}
         onOpenAutoFocus={(e) => {
-          fokus.onOpenAutoFocus();
+          fokus.onOpenAutoFocus(e);
           // Fokus na panelu, a nie na gwiazdce
           e.preventDefault();
           (e.target as HTMLElement).focus();

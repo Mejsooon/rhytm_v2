@@ -32,6 +32,10 @@ export function AccountCard({
   // Adres, na który wysłaliśmy link w tej wizycie (zanim serwer odświeży new_email)
   const [wyslanoNa, setWyslanoNa] = React.useState<string | null>(null);
   const id = React.useId();
+  // Znacznik z linku znika z adresu: komunikat zostaje do wyjścia ze strony, a nie wraca po odświeżeniu
+  React.useEffect(() => {
+    if (emailConfirmed) window.history.replaceState(null, "", window.location.pathname);
+  }, [emailConfirmed]);
 
   const oczekujacy = wyslanoNa ?? newEmail;
   const blad = probowal && !WZORZEC_EMAIL.test(adres.trim()) ? "To nie wygląda na adres e-mail." : bladSerwera;

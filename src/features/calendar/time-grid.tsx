@@ -84,6 +84,7 @@ export function TimeGrid({
   categories,
   statuses,
   clock,
+  currency = "zł",
   today,
   nowMinutes,
   variant,
@@ -121,6 +122,8 @@ export function TimeGrid({
   // Statusy wystąpień bloków (jak w Dziś) po kluczu; treningi i odnowienia ich nie mają
   statuses: Map<string, TodayBlock>;
   clock: "24" | "12";
+  // Symbol waluty z profilu przy kwotach odnowień
+  currency?: string;
   today: IsoDate;
   nowMinutes: number;
   variant: "week" | "day";
@@ -378,7 +381,7 @@ export function TimeGrid({
                         <CreditCard size={12} aria-hidden="true" className="flex-none" />
                         <span className="min-w-0 truncate">
                           {r.title +
-                            (r.amount !== null ? ` · ${formatMoney(r.amount)} zł` : "")}
+                            (r.amount !== null ? ` · ${formatMoney(r.amount)} ${currency}` : "")}
                         </span>
                       </button>
                     );

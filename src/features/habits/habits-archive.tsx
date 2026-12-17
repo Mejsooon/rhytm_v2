@@ -18,6 +18,7 @@ import { plPlural } from "@/features/sport/model";
 import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import { Wynik } from "@/features/sport/sport-readouts";
 import { cn } from "@/lib/utils";
+import { bezOgonkow } from "@/features/pages/table-model";
 import { setHabitArchived, undoHabitArchive } from "./actions";
 import { DeleteHabitDialog } from "./delete-habit-dialog";
 import { HABIT_PALETTE } from "./habit-icon";
@@ -77,8 +78,8 @@ export function HabitsArchive({
   if (aktualne.length < ukryte.length) setUkryte(aktualne);
 
   const wiersze = archiwum.filter((w) => !aktualne.some((u) => u.id === w.h.id));
-  const fraza = szukaj.trim().toLowerCase();
-  const widoczne = wiersze.filter((w) => w.h.name.toLowerCase().includes(fraza));
+  const fraza = bezOgonkow(szukaj.trim());
+  const widoczne = wiersze.filter((w) => bezOgonkow(w.h.name).includes(fraza));
   const aktywne = data.habits.length - archiwum.length + aktualne.filter((u) => u.przywrocony).length;
   const pelny = plan === "free" && aktywne >= LIMIT_INFO.habits.limit;
   // Tygodnie porównujemy jako 7 dni, jak na pulpicie

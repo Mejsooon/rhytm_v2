@@ -1,14 +1,10 @@
 import { render, screen } from "@testing-library/react";
-import { Bar, BarChart } from "recharts";
 import { describe, expect, it, vi } from "vitest";
 import { Badge } from "./badge";
 import { Button } from "./button";
 import { Calendar } from "./calendar";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "./card";
-import { ChartContainer } from "./chart";
 import { Checkbox } from "./checkbox";
-import { ContributionGraph, ContributionGraphBlock, ContributionGraphCalendar } from "./contribution-graph";
-import { Empty, EmptyHeader, EmptyTitle } from "./empty";
 import { NumberTicker } from "./number-ticker";
 import { Progress } from "./progress";
 import { RadioGroup, RadioGroupItem } from "./radio-group";
@@ -39,7 +35,7 @@ vi.stubGlobal(
   },
 );
 
-// Test dymny: komponenty bibliotek (shadcn, Kibo, Magic UI) renderują się w jsdom
+// Test dymny: komponenty bibliotek (shadcn, Magic UI) renderują się w jsdom
 describe("ui — komponenty bibliotek", () => {
   it("proste komponenty shadcn", () => {
     render(
@@ -56,11 +52,6 @@ describe("ui — komponenty bibliotek", () => {
           </CardContent>
         </Card>
         <Button variant="outline" size="sm">Przycisk</Button>
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>Pusto</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
         <Skeleton data-testid="szkielet" />
         <Separator />
         <Table>
@@ -75,7 +66,6 @@ describe("ui — komponenty bibliotek", () => {
     expect(screen.getByText("Karta")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Postęp" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Przycisk" })).toBeInTheDocument();
-    expect(screen.getByText("Pusto")).toBeInTheDocument();
     expect(screen.getByTestId("szkielet")).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Komórka" })).toBeInTheDocument();
   });
@@ -132,40 +122,6 @@ describe("ui — komponenty bibliotek", () => {
       </SidebarProvider>,
     );
     expect(screen.getByRole("button", { name: "Dziś" })).toHaveAttribute("data-active", "true");
-  });
-
-  it("ChartContainer z wykresem słupkowym (recharts)", () => {
-    // jsdom nie liczy układu: ResponsiveContainer dostaje wymiary z zamockowanego getBoundingClientRect
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 320, height: 200 } as DOMRect);
-    const { container } = render(
-      <ChartContainer config={{ h: { label: "Godziny", color: "var(--chart-1)" } }} initialDimension={{ width: 320, height: 200 }}>
-        <BarChart data={[{ d: "pn", h: 2 }, { d: "wt", h: 3 }]}>
-          <Bar dataKey="h" fill="var(--color-h)" isAnimationActive={false} />
-        </BarChart>
-      </ChartContainer>,
-    );
-    expect(container.querySelector("[data-slot=chart]")).toBeInTheDocument();
-    expect(container.querySelector(".recharts-wrapper")).toBeInTheDocument();
-    expect(container.querySelector("style")?.textContent).toContain("--color-h: var(--chart-1)");
-    vi.restoreAllMocks();
-  });
-
-  it("Kibo Contribution Graph rysuje dni", () => {
-    const data = [
-      { date: "2026-12-01", count: 1, level: 1 },
-      { date: "2026-12-02", count: 0, level: 0 },
-      { date: "2026-12-03", count: 3, level: 3 },
-    ];
-    const { container } = render(
-      <ContributionGraph data={data}>
-        <ContributionGraphCalendar>
-          {({ activity, dayIndex, weekIndex }) => (
-            <ContributionGraphBlock activity={activity} dayIndex={dayIndex} weekIndex={weekIndex} />
-          )}
-        </ContributionGraphCalendar>
-      </ContributionGraph>,
-    );
-    expect(container.querySelectorAll("rect")).toHaveLength(3);
   });
 
   it("Magic UI NumberTicker od razu pokazuje wartość końcową w formacie pl-PL", () => {

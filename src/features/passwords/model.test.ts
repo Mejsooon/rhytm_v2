@@ -170,6 +170,8 @@ describe("filterEntries", () => {
     expect(szukaj({ q: " GITHUB " })).toEqual(["GitHub"]);
     expect(szukaj({ q: "S1234" })).toEqual(["Moodle", "USOS"]);
     expect(szukaj({})).toHaveLength(10);
+    const zolw = [{ ...WPISY[0], id: "z", service: "Żółw łódzki" }];
+    expect(filterEntries(zolw, {}, DZIS, { tab: null, issue: null, q: "zolw lodzki" })).toHaveLength(1);
   });
 
   it("zakładka, problem i szukanie działają razem", () => {
