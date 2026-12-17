@@ -68,6 +68,9 @@ const TABELE: [string, string[], string][] = [
   ["trip_items", ["id"], "*"],
   // Usunięte nawyki i bloki w Koszu; reszta Kosza leży w swoich tabelach
   ["trash_items", ["id"], "*"],
+  ["notifications", ["id"], "*"],
+  // Opinie i zgłoszenia błędów wysłane z „Pomoc i opinie”
+  ["feedback", ["id"], "*"],
   ["vaults", ["user_id"], "*"],
   // Bez kluczy urządzenia (endpoint, p256dh, auth) — poza przeglądarką są bezużyteczne
   [

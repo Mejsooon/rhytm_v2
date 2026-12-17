@@ -61,6 +61,9 @@ export type VaultState = {
   idleLock: React.RefObject<boolean>;
 };
 
+// Karty tej samej przeglądarki: „lock” = zablokowano przyciskiem, „reset” = sejf usunięty. Klucz nigdy tędy nie idzie.
+const KANAL = "rhytm-sejf";
+
 const AKTYWNOSC = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"] as const;
 const NIE_ZAPISANO = "Nie zapisano. Sejf musi być odblokowany.";
 const BLAD_SEJFU = "Nie udało się połączyć z sejfem. Spróbuj ponownie.";
@@ -122,6 +125,13 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     setStatus((s) => (s === "odblokowany" ? "zablokowany" : s));
     odpowiedz(false);
   }, [odpowiedz]);
+
+  // Przycisk blokuje sejf także w pozostałych kartach; sama bezczynność nie, bo w innej karcie ktoś może właśnie pracować
+  const kanalRef = React.useRef<BroadcastChannel | null>(null);
+  const zablokujWszedzie = React.useCallback(() => {
+    lock();
+    kanalRef.current?.postMessage("lock");
+  }, [lock]);
 
   // Stan licznika dla ekranu; ten sam obiekt, gdy nic się nie zmieniło
   const odswiezProby = React.useCallback(() => {
@@ -218,6 +228,35 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       draft.current = null;
     };
   }, [odswiez]);
+
+  React.useEffect(() => {
+    // Blokada unieważnia trwający odczyt sejfu, więc pierwszy trzeba zacząć od nowa, inaczej karta zostałaby na „Wczytywanie…”
+    const zablokuj = () => {
+      lock();
+      if (!zaladowanoRef.current && webCryptoAvailable()) void odswiez();
+    };
+    // Przeglądarka może zachować opuszczoną stronę w pamięci i oddać ją po „wstecz” razem z kluczem
+    const naUkrycie = (e: PageTransitionEvent) => {
+      if (e.persisted) zablokuj();
+    };
+    window.addEventListener("pagehide", naUkrycie);
+    const kanal = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(KANAL);
+    kanalRef.current = kanal;
+    if (kanal)
+      kanal.onmessage = (e: MessageEvent) => {
+        if (e.data !== "reset") return zablokuj();
+        // Z niezapisanym hasłem na ekranie czekamy, aż użytkownik je skopiuje: stary klucz i tak niczego już nie otworzy,
+        // a zapis odrzuci serwer i dopiero wtedy okno zamknie sejf (onStaleGeneration)
+        if (keyRef.current && draft.current) return;
+        lock();
+        void odswiez();
+      };
+    return () => {
+      window.removeEventListener("pagehide", naUkrycie);
+      kanalRef.current = null;
+      kanal?.close();
+    };
+  }, [lock, odswiez]);
 
   // Odliczanie i aktywność działają tylko przy odblokowanym sejfie
   React.useEffect(() => {
@@ -450,6 +489,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       if (!res.ok) return { ok: false as const, message: res.message };
       // Po resecie stary klucz jest bezużyteczny: czyścimy go i wracamy do stanu „brak sejfu”
       lock();
+      kanalRef.current?.postMessage("reset");
       draft.current = null;
       if (userIdRef.current) clearAttempts(userIdRef.current);
       odswiezProby();
@@ -520,7 +560,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       remainingMs,
       setup,
       unlock,
-      lock,
+      lock: zablokujWszedzie,
       encrypt,
       decrypt,
       changePassword,
@@ -540,7 +580,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       takeDraftLoss,
       idleLock,
     }),
-    [status, generation, createdAt, remainingMs, setup, unlock, lock, encrypt, decrypt, changePassword, reset, onStaleGeneration, settings, saveSettings, confirmReveal, cancelReveal, userId, attempts, loadFailed, retry, saveDraft, readDraft, takeDraftLoss],
+    [status, generation, createdAt, remainingMs, setup, unlock, zablokujWszedzie, encrypt, decrypt, changePassword, reset, onStaleGeneration, settings, saveSettings, confirmReveal, cancelReveal, userId, attempts, loadFailed, retry, saveDraft, readDraft, takeDraftLoss],
   );
 
   return (

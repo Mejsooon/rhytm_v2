@@ -8,7 +8,7 @@ import { RhytmLogo } from "@/components/brand/rhytm-logo";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { Button } from "@/components/ui/button";
-import { signOut } from "@/features/auth/actions";
+import { SignOutForm } from "@/features/auth/sign-out-form";
 import { safeTimezone } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { saveOnboardingStep } from "./actions";
@@ -252,11 +252,11 @@ export function OnboardingWizard({
       <main id="tresc" className="flex min-h-0 flex-col gap-5 border-r border-black/[.07] px-11 py-6">
         <div className="flex h-8 flex-none items-center justify-between">
           <RhytmLogo size={26} withWordmark />
-          <form action={signOut}>
+          <SignOutForm>
             <Button type="submit" variant="ghost" size="sm" className="h-8 px-3 text-[13px]">
               Wyloguj
             </Button>
-          </form>
+          </SignOutForm>
         </div>
 
         <ol aria-label="Postęp" className="m-0 grid flex-none list-none grid-cols-3 gap-1.5 p-0">
