@@ -13,12 +13,12 @@ import { safeTimezone } from "@/lib/time/timezones";
 
 // "72,5" -> 72.5, "" -> null, "abc" -> NaN
 export function parseDecimal(raw: string): number | null {
-  const tekst = raw.trim().replace(",", ".");
-  if (tekst === "") return null;
-  return Number(tekst);
+  const text = raw.trim().replace(",", ".");
+  if (text === "") return null;
+  return Number(text);
 }
 
-const bezDuplikatow = (lista: string[]) => new Set(lista).size === lista.length;
+const hasNoDuplicates = (list: string[]) => new Set(list).size === list.length;
 
 const displayName = z
   .string()
@@ -26,7 +26,7 @@ const displayName = z
   .min(1, "Nazwa nie może być pusta.")
   .max(40, "Nazwa może mieć maksymalnie 40 znaków.");
 
-// Strefa musi być prawdziwą strefą IANA (safeTimezone oddaje ją bez zmian tylko wtedy)
+// Must be a real IANA zone: only then does safeTimezone return it unchanged
 const timezone = z
   .string()
   .refine((tz) => safeTimezone(tz) === tz, "Nieznana strefa czasowa.");
@@ -39,7 +39,7 @@ const sleepGoal = z
   .max(660)
   .refine((m) => m % 15 === 0, "Cel snu musi być wielokrotnością 15 minut.");
 
-// Liczba z formularza (tekst z przecinkiem lub liczba); pusty tekst -> null albo błąd
+// Takes text with a comma or a number; empty text gives null or an error
 function formNumber(
   min: number,
   max: number,
@@ -47,24 +47,22 @@ function formNumber(
   optional: boolean,
 ) {
   return z.union([z.string(), z.number()]).transform((raw, ctx) => {
-    const wartosc = typeof raw === "number" ? raw : parseDecimal(raw);
-    if (wartosc === null && optional) return null;
+    const value = typeof raw === "number" ? raw : parseDecimal(raw);
+    if (value === null && optional) return null;
     if (
-      wartosc === null ||
-      !Number.isFinite(wartosc) ||
-      wartosc < min ||
-      wartosc > max
+      value === null ||
+      !Number.isFinite(value) ||
+      value < min ||
+      value > max
     ) {
       ctx.addIssue({ code: "custom", message });
       return z.NEVER;
     }
-    return wartosc;
+    return value;
   });
 }
 
-// Rodzaj tygodniowego celu treningowego: liczba treningów albo kilometrów
 
-// Treningi w tygodniu: tylko liczby całkowite 1–14
 const weeklyWorkouts = formNumber(1, 14, "Podaj liczbę 1–14.", false).refine(
   (n) => Number.isInteger(n),
   "Podaj liczbę 1–14.",
@@ -77,7 +75,7 @@ export const profileSchema = z.object({
   height_cm: formNumber(120, 230, "Podaj liczbę 120–230.", true),
 });
 
-// Ustawienia zapisują tylko zmienione pola
+// Settings save only the changed fields
 export const profilePatchSchema = profileSchema.partial().strict();
 export type ProfilePatch = z.input<typeof profilePatchSchema>;
 
@@ -85,36 +83,36 @@ export const goalsPatchSchema = z
   .object({
     sleep_goal_min: sleepGoal,
     sleep_bedtime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Podaj porę snu w formacie GG:MM."),
-    // Dwa cele treningowe: wyłączony zachowuje liczbę
+    // Two workout goals: switching one off keeps its number
     workouts_goal_on: z.boolean(),
     km_goal_on: z.boolean(),
     weekly_workouts_goal: weeklyWorkouts,
     weekly_km_goal: formNumber(1, 300, "Podaj liczbę 1–300.", false),
     currency: z.enum(["PLN", "EUR", "USD", "GBP"]),
     week_start: weekStart,
-    // Godziny nauki w tygodniu
+    // Study hours per week
     learn_goal_hours: z.number().int().min(1).max(40),
   })
   .partial()
   .strict();
 export type GoalsPatch = z.input<typeof goalsPatchSchema>;
 
-// Minuta osi dnia z onboardingu: 7:00–23:00 co kwadrans
-const minutaOsi = z.number().int().min(DAY_FROM).max(DAY_TO).multipleOf(QUARTER);
+// Day axis in onboarding: 7:00–23:00, every quarter of an hour
+const axisMinute = z.number().int().min(DAY_FROM).max(DAY_TO).multipleOf(QUARTER);
 
-// Kroki onboardingu dostają JSON z klienta (tablice, liczby)
+// The client sends JSON (arrays, numbers)
 export const onboardingStepSchemas = {
   1: z.object({
     display_name: displayName,
-    goals: z.array(z.enum(GOAL_KEYS)).min(1, "Wybierz co najmniej jedną rzecz.").refine(bezDuplikatow, "Cele nie mogą się powtarzać."),
-    sports: z.array(z.enum(SPORTS)).refine(bezDuplikatow, "Sporty nie mogą się powtarzać."),
-    // Z przeglądarki; do zmiany w Ustawieniach
+    goals: z.array(z.enum(GOAL_KEYS)).min(1, "Wybierz co najmniej jedną rzecz.").refine(hasNoDuplicates, "Cele nie mogą się powtarzać."),
+    sports: z.array(z.enum(SPORTS)).refine(hasNoDuplicates, "Sporty nie mogą się powtarzać."),
+    // From the browser; can be changed in Settings
     timezone,
     week_start: weekStart,
     clock: z.enum(["24", "12"]),
   }),
   2: z.object({
-    // Dziś albo (wieczorem) jutro; zakres sprawdza akcja w strefie profilu
+    // Today or (in the evening) tomorrow; the action checks the range in the profile's time zone
     date: z.iso.date(),
     blocks: z
       .array(
@@ -122,14 +120,14 @@ export const onboardingStepSchemas = {
           .object({
             title: z.string().trim().min(1, "Podaj nazwę bloku.").max(120),
             category: z.enum(CATEGORY_NAMES),
-            start: minutaOsi,
-            end: minutaOsi,
+            start: axisMinute,
+            end: axisMinute,
           })
           .refine((b) => b.end > b.start, "Koniec musi być po początku."),
       )
       .max(MAX_BLOCKS, `Maksymalnie ${MAX_BLOCKS} bloków.`),
   }),
-  // null = krok pominięty
+  // null = step skipped
   3: z.object({
     habit: z
       .object({

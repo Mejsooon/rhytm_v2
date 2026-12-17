@@ -100,7 +100,7 @@ describe("CalendarHeader", () => {
     expect(screen.queryByRole("link", { name: "Ustawienia kalendarza" })).toBeNull();
     expect(screen.queryByRole("button", { name: /panel kalendarza/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^Szukaj w kalendarzu/ }));
-    expect(zdarzenia).toEqual([{ zakres: "cal" }]);
+    expect(zdarzenia).toEqual([{ scope: "cal" }]);
     window.removeEventListener("rhytm:search", sluchacz);
     await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     expect(onNewBlock).toHaveBeenCalledTimes(1);

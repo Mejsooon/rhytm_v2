@@ -14,7 +14,7 @@ vi.mock("@/features/today/actions", () => ({ setFirstStepsHidden }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }), usePathname: () => "/kalendarz" }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
-import { HelpMenu, KLUCZ_NOWOSCI, NOWOSCI } from "./help-menu";
+import { HelpMenu, NEWS_STORAGE_KEY, NEWS } from "./help-menu";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -23,22 +23,22 @@ beforeEach(() => {
   setFirstStepsHidden.mockResolvedValue({ ok: true });
 });
 
-async function zMenu(pozycja: string | RegExp) {
+async function openFromMenu(item: string | RegExp) {
   const user = userEvent.setup();
   render(<HelpMenu email="a@example.com" />);
   await user.click(screen.getByRole("button", { name: "Pomoc i opinie" }));
-  await user.click(await screen.findByRole("menuitem", { name: pozycja }));
+  await user.click(await screen.findByRole("menuitem", { name: item }));
   return user;
 }
 
 describe("HelpMenu", () => {
-  it("błąd: dołącza ekran i wersję, a po wysłaniu dziękuje", async () => {
+  it("bug report: attaches the screen and the version, and says thank you after sending", async () => {
     sendFeedback.mockResolvedValue({ ok: true });
-    const user = await zMenu("Zgłoś błąd");
-    const wyslij = screen.getByRole("button", { name: "Wyślij" });
-    expect(wyslij).toBeDisabled();
+    const user = await openFromMenu("Zgłoś błąd");
+    const send = screen.getByRole("button", { name: "Wyślij" });
+    expect(send).toBeDisabled();
     await user.type(screen.getByRole("textbox", { name: "Co się stało?" }), "Nic nie klika");
-    await user.click(wyslij);
+    await user.click(send);
     expect(sendFeedback).toHaveBeenCalledWith({
       kind: "bug",
       message: "Nic nie klika",
@@ -48,9 +48,9 @@ describe("HelpMenu", () => {
     expect(screen.getByText("Jeśli kontakt był zaznaczony, odpiszemy na a@example.com.")).toBeInTheDocument();
   });
 
-  it("przy błędzie zapisu treść zostaje; opinia nie dołącza danych o przeglądarce", async () => {
+  it("keeps the text when saving fails; an opinion carries no browser details", async () => {
     sendFeedback.mockResolvedValue({ ok: false, message: "Nie udało się wysłać. Spróbuj ponownie." });
-    const user = await zMenu("Wyślij opinię");
+    const user = await openFromMenu("Wyślij opinię");
     await user.type(screen.getByRole("textbox", { name: "Co by Ci pomogło?" }), "Tablica");
     await user.click(screen.getByRole("button", { name: "Wyślij" }));
     expect(sendFeedback).toHaveBeenCalledWith(expect.objectContaining({ kind: "idea", context: {} }));
@@ -58,20 +58,20 @@ describe("HelpMenu", () => {
     expect(screen.getByRole("textbox", { name: "Co by Ci pomogło?" })).toHaveValue("Tablica");
   });
 
-  it("„Pierwsze kroki” pokazują licznik, przywracają kartę i prowadzą na Dziś", async () => {
-    await zMenu(/Pierwsze kroki\s*1 \/ 5/);
+  it("first steps show the count, bring the card back and lead to Today", async () => {
+    await openFromMenu(/Pierwsze kroki\s*1 \/ 5/);
     expect(setFirstStepsHidden).toHaveBeenCalledWith(false);
     expect(push).toHaveBeenCalledWith("/dzis");
   });
 
-  it("„?” otwiera skróty, ale nie w polu tekstowym", () => {
+  it("\"?\" opens the shortcuts, but not from a text field", () => {
     render(
       <>
-        <input aria-label="pole" />
+        <input aria-label="field" />
         <HelpMenu email="a@example.com" />
       </>,
     );
-    fireEvent.keyDown(screen.getByRole("textbox", { name: "pole" }), { key: "?" });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "field" }), { key: "?" });
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.keyDown(window, { key: "?" });
     expect(screen.getByRole("dialog", { name: "Skróty klawiszowe" })).toBeInTheDocument();
@@ -80,20 +80,20 @@ describe("HelpMenu", () => {
     expect(screen.getByText("Na macOS zamiast Ctrl użyj ⌘.")).toBeInTheDocument();
   });
 
-  it("lista skrótów zawiera D, W, M w kalendarzu", async () => {
-    await zMenu(/Skróty klawiszowe/);
+  it("the shortcut list has D, W and M for the calendar", async () => {
+    await openFromMenu(/Skróty klawiszowe/);
     expect(screen.getByText("Widok dnia / tygodnia / miesiąca (Kalendarz)")).toBeInTheDocument();
     expect(screen.getByText("D / W / M")).toBeInTheDocument();
   });
 
-  it("Co nowego: pierwszy wpis z NOWOSCI, plakietka Nowe znika po otwarciu", async () => {
+  it("news: shows the first entry of NEWS, and the badge disappears after opening", async () => {
     const user = userEvent.setup();
     render(<HelpMenu email="a@example.com" />);
     await user.click(screen.getByRole("button", { name: "Pomoc i opinie" }));
     expect(await screen.findByText("Nowe")).toBeInTheDocument();
     await user.click(screen.getByRole("menuitem", { name: /Co nowego/ }));
-    expect(screen.getByText(NOWOSCI[0].tytul)).toBeInTheDocument();
-    expect(localStorage.getItem(KLUCZ_NOWOSCI)).toBe(NOWOSCI[0].data);
+    expect(screen.getByText(NEWS[0].title)).toBeInTheDocument();
+    expect(localStorage.getItem(NEWS_STORAGE_KEY)).toBe(NEWS[0].date);
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Pomoc i opinie" }));
     await screen.findByRole("menuitem", { name: /Skróty klawiszowe/ });

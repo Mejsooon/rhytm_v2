@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { occurrenceProgress, type TaskRow } from "./model";
 
-function zadanie(nadpisz: Partial<TaskRow>): TaskRow {
+function task(overrides: Partial<TaskRow>): TaskRow {
   return {
     id: "t",
     user_id: "u1",
@@ -14,20 +14,20 @@ function zadanie(nadpisz: Partial<TaskRow>): TaskRow {
     position: 0,
     created_at: null,
     project_task_id: null,
-    ...nadpisz,
+    ...overrides,
   };
 }
 
 describe("occurrenceProgress", () => {
-  it("liczy tylko zadania danego bloku i daty", () => {
-    const zadania = [
-      zadanie({ block_id: "b1", occurrence_date: "2026-11-17", done: true }),
-      zadanie({ block_id: "b1", occurrence_date: "2026-11-17" }),
-      zadanie({ block_id: "b1", occurrence_date: "2026-11-24", done: true }),
-      zadanie({ block_id: "b2", occurrence_date: "2026-11-17", done: true }),
-      zadanie({ block_id: "b3", occurrence_date: "2026-11-17" }),
+  it("counts only the tasks of the given block and date", () => {
+    const tasks = [
+      task({ block_id: "b1", occurrence_date: "2026-11-17", done: true }),
+      task({ block_id: "b1", occurrence_date: "2026-11-17" }),
+      task({ block_id: "b1", occurrence_date: "2026-11-24", done: true }),
+      task({ block_id: "b2", occurrence_date: "2026-11-17", done: true }),
+      task({ block_id: "b3", occurrence_date: "2026-11-17" }),
     ];
-    expect(occurrenceProgress(zadania, "b1", "2026-11-17")).toEqual({
+    expect(occurrenceProgress(tasks, "b1", "2026-11-17")).toEqual({
       done: 1,
       total: 2,
     });

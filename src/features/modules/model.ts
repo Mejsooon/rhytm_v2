@@ -1,4 +1,5 @@
-// Moduły, które użytkownik dodaje do konta (profiles.modules). Dziś, Kalendarz, Sport, Nawyki i sen oraz Hasła ma każde konto.
+// Modules the user adds to the account (profiles.modules). Every account has Today, Calendar, Sport, Habits and
+// Passwords.
 export const ACCOUNT_MODULES = [
   { key: "pieniadze", label: "Pieniądze", href: "/pieniadze", about: "Wydatki, limity i subskrypcje" },
   { key: "nauka", label: "Nauka", href: "/nauka", about: "Książki i kursy" },
@@ -10,18 +11,16 @@ export const ACCOUNT_MODULES = [
 export type AccountModule = (typeof ACCOUNT_MODULES)[number]["key"];
 export const MODULE_KEYS: AccountModule[] = ACCOUNT_MODULES.map((m) => m.key);
 
-// Moduł, do którego prowadzi adres; null = adres spoza modułów z listy
+// null = the address is outside these modules
 export function moduleOfHref(href: string): AccountModule | null {
   return ACCOUNT_MODULES.find((m) => href === m.href || href.startsWith(`${m.href}/`) || href.startsWith(`${m.href}?`))?.key ?? null;
 }
 
-// Czy adres jest dostępny na koncie z tymi modułami
 export function hrefAllowed(href: string, modules: readonly AccountModule[]): boolean {
-  const modul = moduleOfHref(href);
-  return modul === null || modules.includes(modul);
+  const accountModule = moduleOfHref(href);
+  return accountModule === null || modules.includes(accountModule);
 }
 
-// Grupy wyników szukania bez pozycji z modułów spoza konta; pusta grupa znika
 export function withoutRemovedModules<G extends { items: { href: string }[] }>(groups: G[], modules: readonly AccountModule[]): G[] {
   return groups
     .map((g) => ({ ...g, items: g.items.filter((i) => hrefAllowed(i.href, modules)) }))

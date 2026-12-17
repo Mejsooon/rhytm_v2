@@ -26,7 +26,7 @@ import {
   updateCategory,
 } from "./actions";
 
-const lista = [
+const list = [
   {
     id: "c1000000-0000-4000-8000-000000000001",
     name: "Nauka",
@@ -53,25 +53,25 @@ const lista = [
   },
 ];
 
-let kategorie: ReturnType<typeof fakeTable>;
+let categories: ReturnType<typeof fakeTable>;
 
 beforeEach(() => {
   vi.clearAllMocks();
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   rpc.mockResolvedValue({ error: null });
-  kategorie = fakeTable({ data: [{ id: lista[0].id }], single: lista[0] });
-  from.mockImplementation(() => kategorie);
+  categories = fakeTable({ data: [{ id: list[0].id }], single: list[0] });
+  from.mockImplementation(() => categories);
 });
 
 describe("createCategory", () => {
-  it("bez sesji → redirect na /logowanie", async () => {
+  it("redirects to /logowanie without a session", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(
       createCategory({ name: "X", color: "#0070f3" }),
     ).rejects.toThrow("REDIRECT:/logowanie");
   });
 
-  it("odrzuca pustą nazwę, za długą nazwę i kolor spoza palety", async () => {
+  it("rejects an empty name, a name that is too long and a color outside the palette", async () => {
     expect((await createCategory({ name: "  ", color: "#0070f3" })).ok).toBe(
       false,
     );
@@ -86,14 +86,14 @@ describe("createCategory", () => {
     expect((await createCategory({ name: "Ok", color: "#123456" })).ok).toBe(
       false,
     );
-    expect(kategorie.insert).not.toHaveBeenCalled();
+    expect(categories.insert).not.toHaveBeenCalled();
   });
 
-  it("zapisuje przyciętą nazwę z position = max + 1", async () => {
-    kategorie = fakeTable({ single: { position: 3, id: "nowa" } });
-    const w = await createCategory({ name: " Sport ", color: "#7c3aed" });
-    expect(w.ok).toBe(true);
-    expect(kategorie.insert).toHaveBeenCalledWith(
+  it("saves the trimmed name with position = max + 1", async () => {
+    categories = fakeTable({ single: { position: 3, id: "new" } });
+    const result = await createCategory({ name: " Sport ", color: "#7c3aed" });
+    expect(result.ok).toBe(true);
+    expect(categories.insert).toHaveBeenCalledWith(
       expect.objectContaining({
         user_id: "u1",
         name: "Sport",
@@ -107,29 +107,29 @@ describe("createCategory", () => {
 });
 
 describe("updateCategory / setCategoryHidden / deleteCategory", () => {
-  it("updateCategory zmienia nazwę i kolor własnej kategorii", async () => {
+  it("updateCategory changes the name and color of the user's own category", async () => {
     await updateCategory({
       id: "c1000000-0000-4000-8000-000000000001",
       name: " Studia ",
       color: "#c2410c",
     });
-    expect(kategorie.update).toHaveBeenCalledWith({
+    expect(categories.update).toHaveBeenCalledWith({
       name: "Studia",
       color: "#c2410c",
     });
   });
 
-  it("updateCategory przyjmuje zapisany dawny kolor #0070f3", async () => {
-    const w = await updateCategory({
+  it("updateCategory accepts the saved former color #0070f3", async () => {
+    const result = await updateCategory({
       id: "c1000000-0000-4000-8000-000000000001",
       name: "Studia",
       color: "#0070f3",
     });
-    expect(w.ok).toBe(true);
+    expect(result.ok).toBe(true);
   });
 
-  it("updateCategory na systemowej → ok: false", async () => {
-    kategorie = fakeTable({ data: [{ id: lista[2].id }], single: lista[2] });
+  it("updateCategory on a system category returns ok: false", async () => {
+    categories = fakeTable({ data: [{ id: list[2].id }], single: list[2] });
     expect(
       (
         await updateCategory({
@@ -138,11 +138,11 @@ describe("updateCategory / setCategoryHidden / deleteCategory", () => {
         })
       ).ok,
     ).toBe(false);
-    expect(kategorie.update).not.toHaveBeenCalled();
+    expect(categories.update).not.toHaveBeenCalled();
   });
 
-  it("setCategoryHidden działa także na systemowej", async () => {
-    kategorie = fakeTable({ data: [{ id: lista[2].id }], single: lista[2] });
+  it("setCategoryHidden also works on a system category", async () => {
+    categories = fakeTable({ data: [{ id: list[2].id }], single: list[2] });
     expect(
       (
         await setCategoryHidden({
@@ -151,51 +151,51 @@ describe("updateCategory / setCategoryHidden / deleteCategory", () => {
         })
       ).ok,
     ).toBe(true);
-    expect(kategorie.update).toHaveBeenCalledWith({ hidden: true });
+    expect(categories.update).toHaveBeenCalledWith({ hidden: true });
   });
 
-  it("deleteCategory na systemowej → ok: false, bez delete", async () => {
-    kategorie = fakeTable({ data: [{ id: lista[2].id }], single: lista[2] });
+  it("deleteCategory on a system category returns ok: false and deletes nothing", async () => {
+    categories = fakeTable({ data: [{ id: list[2].id }], single: list[2] });
     expect(
       (await deleteCategory({ id: "c3000000-0000-4000-8000-000000000003" })).ok,
     ).toBe(false);
-    expect(kategorie.delete).not.toHaveBeenCalled();
+    expect(categories.delete).not.toHaveBeenCalled();
   });
 
-  it("deleteCategory usuwa własną", async () => {
+  it("deleteCategory deletes the user's own category", async () => {
     expect(
       (await deleteCategory({ id: "c1000000-0000-4000-8000-000000000001" })).ok,
     ).toBe(true);
-    expect(kategorie.delete).toHaveBeenCalled();
+    expect(categories.delete).toHaveBeenCalled();
   });
 });
 
 describe("moveCategory", () => {
-  it("woła rpc move_category (zamiana atomowo w bazie)", async () => {
-    const w = await moveCategory({ id: lista[0].id, dir: 1 });
-    expect(w.ok).toBe(true);
+  it("calls the move_category rpc (the database swaps both rows at once)", async () => {
+    const result = await moveCategory({ id: list[0].id, dir: 1 });
+    expect(result.ok).toBe(true);
     expect(rpc).toHaveBeenCalledWith("move_category", {
-      p_id: lista[0].id,
+      p_id: list[0].id,
       p_dir: 1,
     });
     expect(revalidatePath).toHaveBeenCalledWith("/kalendarz");
   });
 
-  it("błąd rpc → komunikat", async () => {
+  it("returns a message when the rpc fails", async () => {
     rpc.mockResolvedValue({ error: { message: "boom" } });
-    expect((await moveCategory({ id: lista[0].id, dir: -1 })).ok).toBe(false);
+    expect((await moveCategory({ id: list[0].id, dir: -1 })).ok).toBe(false);
   });
 });
 
-describe("brak dopasowanego wiersza", () => {
-  it("setCategoryHidden / updateCategory / deleteCategory → ok: false", async () => {
-    kategorie = fakeTable({ data: [], single: lista[0] });
+describe("no matching row", () => {
+  it("setCategoryHidden / updateCategory / deleteCategory return ok: false", async () => {
+    categories = fakeTable({ data: [], single: list[0] });
     expect(
-      (await setCategoryHidden({ id: lista[0].id, hidden: true })).ok,
+      (await setCategoryHidden({ id: list[0].id, hidden: true })).ok,
     ).toBe(false);
-    expect((await updateCategory({ id: lista[0].id, name: "Nowa" })).ok).toBe(
+    expect((await updateCategory({ id: list[0].id, name: "Nowa" })).ok).toBe(
       false,
     );
-    expect((await deleteCategory({ id: lista[0].id })).ok).toBe(false);
+    expect((await deleteCategory({ id: list[0].id })).ok).toBe(false);
   });
 });

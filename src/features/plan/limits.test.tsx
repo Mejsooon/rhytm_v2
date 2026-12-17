@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { LimitDialog } from "./limit-dialog";
 import { limitResult, showLimit } from "./limits";
 
-describe("limity planu Free", () => {
-  it("rozpoznaje błąd limitu z bazy, inne błędy pomija", () => {
+describe("Free plan limits", () => {
+  it("recognizes a limit error from the database and ignores other errors", () => {
     expect(limitResult({ message: "limit_free:habits" })).toEqual({
       ok: false,
       message: "Masz już 10 z 10 nawyków",
@@ -17,7 +17,7 @@ describe("limity planu Free", () => {
     expect(limitResult(null)).toBeNull();
   });
 
-  it("showLimit otwiera okno z tytułem i linkiem do planu", () => {
+  it("showLimit opens the dialog with a title and a link to the plan", () => {
     render(<LimitDialog />);
     expect(showLimit({ ok: true })).toBe(false);
     act(() => {

@@ -14,10 +14,10 @@ import {
 } from "@/features/calendar/schemas";
 import { loadOccurrence } from "@/features/calendar/load-occurrence";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-const NIE_ZNALEZIONO = "Nie znaleziono wystąpienia bloku.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const NOT_FOUND = "Nie znaleziono wystąpienia bloku.";
 
-// Dodaje zadanie do wystąpienia bloku. `date` to oryginalna data wystąpienia.
+// `date` is the original date of the occurrence
 export async function addTask(input: {
   blockId: string;
   date: IsoDate;
@@ -35,27 +35,27 @@ export async function addTask(input: {
   if (!parsed.success) {
     return {
       ok: false,
-      message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU,
+      message: parsed.error.issues[0]?.message ?? SAVE_ERROR,
     };
   }
-  const dane = parsed.data;
+  const values = parsed.data;
 
-  // Termin zadania = dzień, na którym wystąpienie jest pokazane (mogło zostać przesunięte)
-  const wczytane = await loadOccurrence(supabase, dane.blockId, dane.date);
-  if (!wczytane) return { ok: false, message: NIE_ZNALEZIONO };
+  // The task is due on the day the occurrence is shown, which may have been moved
+  const loaded = await loadOccurrence(supabase, values.blockId, values.date);
+  if (!loaded) return { ok: false, message: NOT_FOUND };
 
   const { data, error } = await supabase
     .from("tasks")
     .insert({
       user_id: user.id,
-      title: dane.title,
-      block_id: dane.blockId,
-      occurrence_date: dane.date,
-      due_date: wczytane.occurrence.date,
+      title: values.title,
+      block_id: values.blockId,
+      occurrence_date: values.date,
+      due_date: loaded.occurrence.date,
     })
     .select("id")
     .single();
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
@@ -65,7 +65,6 @@ export async function addTask(input: {
   return { ok: true, id: data.id };
 }
 
-// Zaznacza / odznacza zadanie; done_at ustawiamy tylko dla zrobionego
 export async function toggleTask(input: {
   id: string;
   done: boolean;
@@ -77,7 +76,7 @@ export async function toggleTask(input: {
   if (!user) redirect("/logowanie");
 
   const parsed = z.object({ id: idSchema, done: z.boolean() }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
 
   const { data, error } = await supabase
     .from("tasks")
@@ -88,7 +87,7 @@ export async function toggleTask(input: {
     .eq("id", parsed.data.id)
     .select("id");
   if (error || !data || data.length === 0)
-    return { ok: false, message: BLAD_ZAPISU };
+    return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
@@ -114,7 +113,7 @@ export async function renameTask(input: {
   if (!parsed.success) {
     return {
       ok: false,
-      message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU,
+      message: parsed.error.issues[0]?.message ?? SAVE_ERROR,
     };
   }
 
@@ -124,7 +123,7 @@ export async function renameTask(input: {
     .eq("id", parsed.data.id)
     .select("id");
   if (error || !data || data.length === 0)
-    return { ok: false, message: BLAD_ZAPISU };
+    return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
@@ -142,7 +141,7 @@ export async function deleteTask(input: { id: string }): Promise<ActionResult> {
   if (!user) redirect("/logowanie");
 
   const parsed = z.object({ id: idSchema }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
 
   const { data, error } = await supabase
     .from("tasks")
@@ -150,7 +149,7 @@ export async function deleteTask(input: { id: string }): Promise<ActionResult> {
     .eq("id", parsed.data.id)
     .select("id");
   if (error || !data || data.length === 0)
-    return { ok: false, message: BLAD_ZAPISU };
+    return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");

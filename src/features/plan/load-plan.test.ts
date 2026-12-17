@@ -4,16 +4,16 @@ import { fakeTable } from "@/test-utils/fake-supabase";
 import { loadUsage } from "./load-plan";
 
 describe("loadUsage", () => {
-  it("liczy żywe bazy danych na żywych stronach, bez modułów (is_system) i dawnych stron z katalogu", async () => {
-    const bloki = fakeTable({ data: [], count: 2 });
-    const pusta = fakeTable({ data: [], single: null });
-    const supabase = { from: (t: string) => (t === "page_blocks" ? bloki : pusta) };
+  it("counts live databases on live pages, without modules (is_system) and former catalogue pages", async () => {
+    const blocks = fakeTable({ data: [], count: 2 });
+    const empty = fakeTable({ data: [], single: null });
+    const supabase = { from: (t: string) => (t === "page_blocks" ? blocks : empty) };
     expect((await loadUsage(supabase as never, "u1")).pages).toBe(2);
-    expect(bloki.eq).toHaveBeenCalledWith("type", "table");
-    expect(bloki.eq).toHaveBeenCalledWith("pages.is_system", false);
-    expect(bloki.is).toHaveBeenCalledWith("deleted_at", null);
-    expect(bloki.is).toHaveBeenCalledWith("pages.deleted_at", null);
-    // Dawne strony z katalogu nie zajmują miejsca, jak w check_plan_limit
-    expect(bloki.or).toHaveBeenCalledWith("template_key.is.null,template_key.not.in.(books,projects,websites)", { referencedTable: "pages" });
+    expect(blocks.eq).toHaveBeenCalledWith("type", "table");
+    expect(blocks.eq).toHaveBeenCalledWith("pages.is_system", false);
+    expect(blocks.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(blocks.is).toHaveBeenCalledWith("pages.deleted_at", null);
+    // Former catalogue pages take no space, as in check_plan_limit
+    expect(blocks.or).toHaveBeenCalledWith("template_key.is.null,template_key.not.in.(books,projects,websites)", { referencedTable: "pages" });
   });
 });

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/types/database";
 
-// Podpisany adres (1 godz.) zdjęcia z prywatnego bucketu `avatars`; brak ścieżki lub błąd → null (inicjały)
+// Signed for 1 hour; null (initials) without a path or on an error
 export async function getAvatarUrl(
   supabase: SupabaseClient<Database>,
   avatarPath: string | null | undefined,

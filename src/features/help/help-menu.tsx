@@ -1,6 +1,6 @@
 "use client";
 
-// „Pomoc i opinie” w pasku bocznym wg S2Help: menu, okna pomocy i skrót „?” (⌘⇧K obsługuje QuickAddHost).
+// ⌘⇧K is handled by QuickAddHost
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,9 +19,9 @@ import {
 import { setFirstStepsHidden } from "@/features/today/actions";
 import { firstStepsCount } from "./actions";
 import { FeedbackDialog, type FeedbackKind } from "./feedback-dialog";
-import { WERSJA } from "./version";
+import { VERSION } from "./version";
 
-const SKROTY: [string, string][] = [
+const SHORTCUTS: [string, string][] = [
   ["Szukaj", "Ctrl K"],
   ["Szybkie dodawanie", "Ctrl ⇧ K"],
   ["Schowaj pasek boczny", "Ctrl \\"],
@@ -30,93 +30,91 @@ const SKROTY: [string, string][] = [
   ["Ta lista", "?"],
 ];
 
-// „Co nowego”: dopisuj na górze przy większych zmianach
-export const NOWOSCI = [
-  { data: "11.12.2026", tytul: "Nowy ekran Dziś", opis: "Tryby dnia, szybkie dodawanie, przenoszenie bloków i podsumowanie dnia." },
-  { data: "10.12.2026", tytul: "Bez widoku telefonu", opis: "Rhytm jest teraz dopracowywany na laptopa; telefon wróci osobno." },
-  { data: "08.12.2026", tytul: "Dziś z potwierdzaniem bloków", opis: "Zakończone bloki czekają na Twoje „zrobione” lub „pominięte”." },
-  { data: "27.11.2026", tytul: "Kosz i nowe Ustawienia", opis: "Przywracanie usuniętych stron i wierszy, ustawienia sejfu." },
-  { data: "24.11.2026", tytul: "Subskrypcje z odnowieniami w kalendarzu", opis: "Nowy szablon strony. Przypomnienie dzień przed odnowieniem." },
-  { data: "22.11.2026", tytul: "Strony 2.0", opis: "Filtr, sortowanie, karty i podsumowania w każdej tabeli." },
-  { data: "16.11.2026", tytul: "Hasła w zaszyfrowanym sejfie", opis: "Szyfrowanie w przeglądarce hasłem głównym." },
+// Add larger changes at the top: the first date decides whether the badge is shown
+export const NEWS = [
+  { date: "11.12.2026", title: "Nowy ekran Dziś", description: "Tryby dnia, szybkie dodawanie, przenoszenie bloków i podsumowanie dnia." },
+  { date: "10.12.2026", title: "Bez widoku telefonu", description: "Rhytm jest teraz dopracowywany na laptopa; telefon wróci osobno." },
+  { date: "08.12.2026", title: "Dziś z potwierdzaniem bloków", description: "Zakończone bloki czekają na Twoje „zrobione” lub „pominięte”." },
+  { date: "27.11.2026", title: "Kosz i nowe Ustawienia", description: "Przywracanie usuniętych stron i wierszy, ustawienia sejfu." },
+  { date: "24.11.2026", title: "Subskrypcje z odnowieniami w kalendarzu", description: "Nowy szablon strony. Przypomnienie dzień przed odnowieniem." },
+  { date: "22.11.2026", title: "Strony 2.0", description: "Filtr, sortowanie, karty i podsumowania w każdej tabeli." },
+  { date: "16.11.2026", title: "Hasła w zaszyfrowanym sejfie", description: "Szyfrowanie w przeglądarce hasłem głównym." },
 ];
-export const KLUCZ_NOWOSCI = "rhytm_nowosci";
+export const NEWS_STORAGE_KEY = "rhytm_nowosci";
 
-const wPolu = (cel: EventTarget | null) =>
-  cel instanceof HTMLElement && cel.closest("input, textarea, select, [contenteditable='true']") !== null;
+const inTextField = (target: EventTarget | null) =>
+  target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']") !== null;
 
-type Okno = "skroty" | "nowosci" | FeedbackKind | null;
+type HelpDialog = "shortcuts" | "news" | FeedbackKind | null;
 
 export function HelpMenu({ email, compact = false }: { email: string; compact?: boolean }) {
   const router = useRouter();
   const [menu, setMenu] = React.useState(false);
-  const [okno, setOkno] = React.useState<Okno>(null);
-  const [kroki, setKroki] = React.useState<{ done: number; total: number } | null>(null);
-  // Plakietka „Nowe” do pierwszego otwarcia „Co nowego” w tej przeglądarce
-  const [nowe, setNowe] = React.useState(false);
+  const [dialog, setDialog] = React.useState<HelpDialog>(null);
+  const [steps, setSteps] = React.useState<{ done: number; total: number } | null>(null);
+  const [hasNews, setHasNews] = React.useState(false);
 
   React.useEffect(() => {
-    function klawisz(e: KeyboardEvent) {
-      if (wPolu(e.target)) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (inTextField(e.target)) return;
       if (e.key === "?" && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        setOkno("skroty");
+        setDialog("shortcuts");
       }
     }
-    window.addEventListener("keydown", klawisz);
-    return () => window.removeEventListener("keydown", klawisz);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  function przelaczMenu(otwarte: boolean) {
-    setMenu(otwarte);
-    if (!otwarte) return;
+  function toggleMenu(open: boolean) {
+    setMenu(open);
+    if (!open) return;
     try {
-      setNowe(localStorage.getItem(KLUCZ_NOWOSCI) !== NOWOSCI[0].data);
+      setHasNews(localStorage.getItem(NEWS_STORAGE_KEY) !== NEWS[0].date);
     } catch {
-      setNowe(false);
+      setHasNews(false);
     }
     void firstStepsCount()
-      .then(setKroki)
-      .catch(() => setKroki(null));
+      .then(setSteps)
+      .catch(() => setSteps(null));
   }
 
-  function otworz(co: Exclude<Okno, null>) {
+  function openDialog(next: Exclude<HelpDialog, null>) {
     setMenu(false);
-    setOkno(co);
-    if (co !== "nowosci") return;
+    setDialog(next);
+    if (next !== "news") return;
     try {
-      localStorage.setItem(KLUCZ_NOWOSCI, NOWOSCI[0].data);
+      localStorage.setItem(NEWS_STORAGE_KEY, NEWS[0].date);
     } catch {
-      // Bez magazynu plakietka zostaje
+      // Without storage the badge stays
     }
   }
 
-  // Pokazuje schowaną kartę na Dziś i tam prowadzi
-  async function pierwszeKroki() {
+  async function showFirstSteps() {
     setMenu(false);
-    const wynik = await setFirstStepsHidden(false).catch(() => null);
-    if (!wynik?.ok) toast.error("Nie udało się zapisać. Spróbuj ponownie.");
+    const result = await setFirstStepsHidden(false).catch(() => null);
+    if (!result?.ok) toast.error("Nie udało się zapisać. Spróbuj ponownie.");
     router.push("/dzis");
     router.refresh();
   }
 
-  const zamknij = () => setOkno(null);
-  const naglowek = (tytul: string, opis: string) => (
+  const close = () => setDialog(null);
+  const header = (title: string, description: string) => (
     <div className="px-5 pt-5 pb-1 pr-14">
-      <DialogTitle className="font-medium tracking-[-0.01em]">{tytul}</DialogTitle>
-      <p className="m-0 text-[13px] leading-[18px] text-muted-foreground">{opis}</p>
+      <DialogTitle className="font-medium tracking-[-0.01em]">{title}</DialogTitle>
+      <p className="m-0 text-[13px] leading-[18px] text-muted-foreground">{description}</p>
     </div>
   );
-  const stopka = (
+  const footer = (
     <div className="flex justify-end gap-2 border-t border-border-soft px-5 py-3.5">
-      <Button onClick={zamknij}>Zamknij</Button>
+      <Button onClick={close}>Zamknij</Button>
     </div>
   );
-  const pozycja = "h-9 gap-2.5 rounded-md px-2.5 text-sm text-foreground";
+  const itemClass = "h-9 gap-2.5 rounded-md px-2.5 text-sm text-foreground";
 
   return (
     <>
-      <DropdownMenu open={menu} onOpenChange={przelaczMenu}>
+      <DropdownMenu open={menu} onOpenChange={toggleMenu}>
         <DropdownMenuTrigger asChild>
           {compact ? (
             <button
@@ -138,41 +136,41 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
           )}
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="start" aria-label="Pomoc i opinie" className="w-72 rounded-[10px] p-1 shadow-pop">
-          <DropdownMenuItem className={pozycja} onSelect={() => otworz("skroty")}>
+          <DropdownMenuItem className={itemClass} onSelect={() => openDialog("shortcuts")}>
             <Keyboard aria-hidden="true" />
             Skróty klawiszowe
             <Kbd className="ml-auto">?</Kbd>
           </DropdownMenuItem>
-          <DropdownMenuItem className={pozycja} onSelect={() => otworz("nowosci")}>
+          <DropdownMenuItem className={itemClass} onSelect={() => openDialog("news")}>
             <Sparkles aria-hidden="true" />
             Co nowego
-            {nowe && (
+            {hasNews && (
               <span className="ml-auto inline-flex h-[22px] items-center rounded-[4px] bg-[#f6e7a6] px-2 text-xs font-medium text-[#3d3206]">
                 Nowe
               </span>
             )}
           </DropdownMenuItem>
-          <DropdownMenuItem className={pozycja} onSelect={() => void pierwszeKroki()}>
+          <DropdownMenuItem className={itemClass} onSelect={() => void showFirstSteps()}>
             <CircleCheckBig aria-hidden="true" />
             Pierwsze kroki
-            {kroki !== null && kroki.total > 0 && (
+            {steps !== null && steps.total > 0 && (
               <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                {kroki.done} / {kroki.total}
+                {steps.done} / {steps.total}
               </span>
             )}
           </DropdownMenuItem>
           <DropdownMenuSeparator className="mx-1.5 bg-black/[.07]" />
-          <DropdownMenuItem className={pozycja} onSelect={() => otworz("idea")}>
+          <DropdownMenuItem className={itemClass} onSelect={() => openDialog("idea")}>
             <MessageCircle aria-hidden="true" />
             Wyślij opinię
           </DropdownMenuItem>
-          <DropdownMenuItem className={pozycja} onSelect={() => otworz("bug")}>
+          <DropdownMenuItem className={itemClass} onSelect={() => openDialog("bug")}>
             <Bug aria-hidden="true" />
             Zgłoś błąd
           </DropdownMenuItem>
           <DropdownMenuSeparator className="mx-1.5 bg-black/[.07]" />
           <div className="px-2.5 py-1.5 text-xs text-muted-foreground">
-            Rhytm · wersja {WERSJA} ·{" "}
+            Rhytm · wersja {VERSION} ·{" "}
             <Link href="/regulamin" className="underline">
               Regulamin
             </Link>{" "}
@@ -184,46 +182,46 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {okno === "skroty" && (
-        <Dialog open onOpenChange={(o) => !o && zamknij()}>
+      {dialog === "shortcuts" && (
+        <Dialog open onOpenChange={(o) => !o && close()}>
           <DialogContent className="gap-0 p-0 sm:max-w-[520px]" aria-describedby={undefined}>
-            {naglowek("Skróty klawiszowe", "Na macOS zamiast Ctrl użyj ⌘.")}
+            {header("Skróty klawiszowe", "Na macOS zamiast Ctrl użyj ⌘.")}
             <dl className="m-0 mt-2 px-5 pb-2">
-              {SKROTY.map(([nazwa, klawisze]) => (
-                <div key={nazwa} className="flex items-center justify-between gap-3 border-t border-border-soft py-2.5 first:border-t-0">
-                  <dt>{nazwa}</dt>
+              {SHORTCUTS.map(([name, keys]) => (
+                <div key={name} className="flex items-center justify-between gap-3 border-t border-border-soft py-2.5 first:border-t-0">
+                  <dt>{name}</dt>
                   <dd className="m-0">
-                    <Kbd>{klawisze}</Kbd>
+                    <Kbd>{keys}</Kbd>
                   </dd>
                 </div>
               ))}
             </dl>
-            {stopka}
+            {footer}
           </DialogContent>
         </Dialog>
       )}
-      {okno === "nowosci" && (
-        <Dialog open onOpenChange={(o) => !o && zamknij()}>
+      {dialog === "news" && (
+        <Dialog open onOpenChange={(o) => !o && close()}>
           <DialogContent className="gap-0 p-0 sm:max-w-[520px]" aria-describedby={undefined}>
-            {naglowek("Co nowego", "Zmiany w rhytm z ostatnich tygodni.")}
+            {header("Co nowego", "Zmiany w rhytm z ostatnich tygodni.")}
             <ol className="relative m-0 mt-2.5 max-h-[50vh] list-none overflow-y-auto py-0 pr-5 pb-2.5 pl-9 before:absolute before:top-3.5 before:bottom-5 before:left-6 before:w-px before:bg-black/[.07]">
-              {NOWOSCI.map((n) => (
+              {NEWS.map((n) => (
                 <li
-                  key={n.data}
+                  key={n.date}
                   className="relative flex flex-col gap-0.5 pt-2 pb-3 before:absolute before:top-[13px] before:-left-4 before:size-[9px] before:rounded-[3px] before:border-2 before:border-[#3f7350] before:bg-white"
                 >
-                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{n.data}</span>
-                  <b className="font-semibold">{n.tytul}</b>
-                  <span className="text-[13px] leading-[18px] text-muted-foreground">{n.opis}</span>
+                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{n.date}</span>
+                  <b className="font-semibold">{n.title}</b>
+                  <span className="text-[13px] leading-[18px] text-muted-foreground">{n.description}</span>
                 </li>
               ))}
             </ol>
-            {stopka}
+            {footer}
           </DialogContent>
         </Dialog>
       )}
-      {(okno === "idea" || okno === "bug" || okno === "other") && (
-        <FeedbackDialog kind={okno} email={email} onClose={zamknij} />
+      {(dialog === "idea" || dialog === "bug" || dialog === "other") && (
+        <FeedbackDialog kind={dialog} email={email} onClose={close} />
       )}
     </>
   );

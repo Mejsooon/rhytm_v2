@@ -1,2 +1,2 @@
-// Ta sama co w package.json (pilnuje tego version.test.ts)
-export const WERSJA = "0.1.0";
+// Same as in package.json; version.test.ts checks it
+export const VERSION = "0.1.0";

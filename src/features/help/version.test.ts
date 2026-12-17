@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 
 import pkg from "../../../package.json";
-import { WERSJA } from "./version";
+import { VERSION } from "./version";
 
-it("wersja w menu pomocy = wersja z package.json", () => {
-  expect(WERSJA).toBe(pkg.version);
+it("the version in the help menu matches package.json", () => {
+  expect(VERSION).toBe(pkg.version);
 });

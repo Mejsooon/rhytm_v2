@@ -24,9 +24,9 @@ import {
   toggleTask,
 } from "./actions";
 
-const BLAD = "Nie udało się zapisać. Spróbuj ponownie.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
-const blok = {
+const block = {
   id: "b1000000-0000-4000-8000-000000000001",
   user_id: "u1",
   title: "Nauka",
@@ -56,21 +56,21 @@ beforeEach(() => {
         occurrence_date: "2026-11-10",
       },
     }),
-    blocks: fakeTable({ single: blok }),
+    blocks: fakeTable({ single: block }),
     block_exceptions: fakeTable({ data: [] }),
   };
-  from.mockImplementation((nazwa: string) => tables[nazwa]);
+  from.mockImplementation((name: string) => tables[name]);
 });
 
-describe("akcje zadań", () => {
-  it("bez sesji → redirect na /logowanie", async () => {
+describe("task actions", () => {
+  it("redirects to /logowanie without a session", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(
       toggleTask({ id: "f1000000-0000-4000-8000-000000000001", done: true }),
     ).rejects.toThrow("REDIRECT:/logowanie");
   });
 
-  it("toggleTask(done: true) ustawia done_at, false zeruje", async () => {
+  it("toggleTask(done: true) sets done_at, false clears it", async () => {
     await toggleTask({
       id: "f1000000-0000-4000-8000-000000000001",
       done: true,
@@ -87,32 +87,32 @@ describe("akcje zadań", () => {
       done: false,
       done_at: null,
     });
-    for (const trasa of ["/kalendarz", "/dzis", "/nawyki"])
-      expect(revalidatePath).toHaveBeenCalledWith(trasa);
+    for (const route of ["/kalendarz", "/dzis", "/nawyki"])
+      expect(revalidatePath).toHaveBeenCalledWith(route);
   });
 
-  it("każda zmiana zadania odświeża też Projekty", async () => {
+  it("every task change also refreshes the projects", async () => {
     const id = "f1000000-0000-4000-8000-000000000001";
-    for (const akcja of [
-      () => addTask({ blockId: blok.id, date: "2026-11-10", title: "A" }),
+    for (const action of [
+      () => addTask({ blockId: block.id, date: "2026-11-10", title: "A" }),
       () => toggleTask({ id, done: true }),
       () => renameTask({ id, title: "B" }),
       () => deleteTask({ id }),
     ]) {
       revalidatePath.mockClear();
-      expect((await akcja()).ok).toBe(true);
+      expect((await action()).ok).toBe(true);
       expect(revalidatePath).toHaveBeenCalledWith("/projekty");
       expect(revalidatePath).toHaveBeenCalledWith("/projekty/[id]", "page");
     }
   });
 
-  it("addTask przypina do wystąpienia (occurrence_date = oryginalna data)", async () => {
-    const w = await addTask({
+  it("addTask attaches the task to an occurrence (occurrence_date = the original date)", async () => {
+    const result = await addTask({
       blockId: "b1000000-0000-4000-8000-000000000001",
       date: "2026-11-10",
       title: " Kupić mleko ",
     });
-    expect(w.ok).toBe(true);
+    expect(result.ok).toBe(true);
     expect(tables.tasks.insert).toHaveBeenCalledWith(
       expect.objectContaining({
         user_id: "u1",
@@ -124,17 +124,17 @@ describe("akcje zadań", () => {
     );
   });
 
-  it("addTask z pustym tytułem → ok: false, bez insert", async () => {
-    const w = await addTask({
+  it("addTask with an empty title returns ok: false and inserts nothing", async () => {
+    const result = await addTask({
       blockId: "b1000000-0000-4000-8000-000000000001",
       date: "2026-11-10",
       title: "  ",
     });
-    expect(w.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(tables.tasks.insert).not.toHaveBeenCalled();
   });
 
-  it("renameTask przycina tytuł, odrzuca pusty", async () => {
+  it("renameTask trims the title and rejects an empty one", async () => {
     await renameTask({
       id: "f1000000-0000-4000-8000-000000000001",
       title: " Nowy ",
@@ -152,7 +152,7 @@ describe("akcje zadań", () => {
     expect(tables.tasks.update).not.toHaveBeenCalled();
   });
 
-  it("deleteTask usuwa po id", async () => {
+  it("deleteTask deletes by id", async () => {
     expect(
       await deleteTask({ id: "f1000000-0000-4000-8000-000000000001" }),
     ).toEqual({ ok: true });
@@ -163,7 +163,7 @@ describe("akcje zadań", () => {
     );
   });
 
-  it("brak dopasowanego wiersza (RLS / zły id) → ok: false", async () => {
+  it("no matching row (RLS or a wrong id) returns ok: false", async () => {
     tables.tasks = fakeTable({ data: [], single: null });
     expect(
       (
@@ -186,18 +186,18 @@ describe("akcje zadań", () => {
     ).toBe(false);
   });
 
-  it("zły identyfikator → ok: false, bez zapisu", async () => {
+  it("an invalid id returns ok: false and saves nothing", async () => {
     expect((await toggleTask({ id: "t1", done: true })).ok).toBe(false);
     expect(tables.tasks.update).not.toHaveBeenCalled();
   });
 
-  it("błąd bazy → komunikat", async () => {
+  it("returns a message on a database error", async () => {
     tables.tasks = fakeTable({ error: { message: "boom" } });
     expect(
       await toggleTask({
         id: "f1000000-0000-4000-8000-000000000001",
         done: true,
       }),
-    ).toEqual({ ok: false, message: BLAD });
+    ).toEqual({ ok: false, message: SAVE_ERROR });
   });
 });

@@ -19,18 +19,18 @@ vi.mock("next/navigation", () => ({
 
 import { searchAll } from "./actions";
 
-const STRONA = "a1000000-0000-4000-8000-000000000001";
-const STRONA_SYS = "a1000000-0000-4000-8000-000000000002";
-const BLOK_TAB = "a2000000-0000-4000-8000-000000000001";
-const BLOK_SYS = "a2000000-0000-4000-8000-000000000002";
-const POLE = "a3000000-0000-4000-8000-000000000001";
-const POLE_SYS = "a3000000-0000-4000-8000-000000000002";
-const NAWYK = "a5000000-0000-4000-8000-000000000001";
+const PAGE = "a1000000-0000-4000-8000-000000000001";
+const SYSTEM_PAGE = "a1000000-0000-4000-8000-000000000002";
+const TABLE_BLOCK = "a2000000-0000-4000-8000-000000000001";
+const SYSTEM_BLOCK = "a2000000-0000-4000-8000-000000000002";
+const FIELD = "a3000000-0000-4000-8000-000000000001";
+const SYSTEM_FIELD = "a3000000-0000-4000-8000-000000000002";
+const HABIT = "a5000000-0000-4000-8000-000000000001";
 
 type Fake = ReturnType<typeof fakeTable>;
 let tables: Record<string, Fake>;
 
-// Dziś: czwartek 2026-11-26, 10:00 UTC
+// Today: Thursday 2026-11-26, 10:00 UTC
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -60,27 +60,27 @@ beforeEach(() => {
     trip_points: fakeTable({ data: [] }),
     trip_bookings: fakeTable({ data: [] }),
   };
-  from.mockImplementation((nazwa: string) => tables[nazwa]);
+  from.mockImplementation((name: string) => tables[name]);
 });
 
 describe("searchAll", () => {
-  it("fraza krótsza niż 2 znaki daje pusty wynik bez zapytań", async () => {
+  it("a query shorter than 2 characters gives an empty result without requests", async () => {
     expect(await searchAll(" a ")).toEqual({ ok: true, groups: [] });
     expect(from).not.toHaveBeenCalled();
   });
 
-  it("za długa fraza to błąd bez zapytań", async () => {
-    const wynik = await searchAll("a".repeat(81));
-    expect(wynik.ok).toBe(false);
+  it("a query that is too long is an error without requests", async () => {
+    const result = await searchAll("a".repeat(81));
+    expect(result.ok).toBe(false);
     expect(from).not.toHaveBeenCalled();
   });
 
-  it("brak sesji przekierowuje do logowania", async () => {
+  it("redirects to the sign-in page without a session", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(searchAll("mat")).rejects.toThrow("REDIRECT:/logowanie");
   });
 
-  it("escapuje %, _ i \\ we wzorcu ilike", async () => {
+  it("escapes %, _ and \\ in the ilike pattern", async () => {
     await searchAll("50%_a\\b");
     expect(tables.pages.ilike).toHaveBeenCalledWith("title", "%50\\%\\_a\\\\b%");
     expect(tables.blocks.ilike).toHaveBeenCalledWith("title", "%50\\%\\_a\\\\b%");
@@ -88,75 +88,75 @@ describe("searchAll", () => {
     expect(tables.sport_sessions.ilike).toHaveBeenCalledWith("title", "%50\\%\\_a\\\\b%");
   });
 
-  it("każde zapytanie ma user_id i limit 5", async () => {
+  it("every request has user_id and a limit of 5", async () => {
     tables.page_fields = fakeTable({
       data: [
         {
-          id: POLE,
-          block_id: BLOK_TAB,
-          page_blocks: { id: BLOK_TAB, page_id: STRONA, pages: { id: STRONA, title: "Books", is_system: false } },
+          id: FIELD,
+          block_id: TABLE_BLOCK,
+          page_blocks: { id: TABLE_BLOCK, page_id: PAGE, pages: { id: PAGE, title: "Books", is_system: false } },
         },
       ],
     });
-    tables.habits = fakeTable({ data: [{ id: NAWYK, name: "Czytanie", habit_schedules: [] }] });
+    tables.habits = fakeTable({ data: [{ id: HABIT, name: "Czytanie", habit_schedules: [] }] });
     await searchAll("czy");
-    for (const nazwa of ["profiles", "pages", "page_fields", "page_rows", "blocks", "habits", "habit_checks", "sport_sessions", "learn_books", "learn_courses", "projects", "project_tasks", "food_recipes", "trips", "trip_points", "trip_bookings"]) {
-      expect(tables[nazwa].eq, nazwa).toHaveBeenCalledWith("user_id", "u1");
+    for (const name of ["profiles", "pages", "page_fields", "page_rows", "blocks", "habits", "habit_checks", "sport_sessions", "learn_books", "learn_courses", "projects", "project_tasks", "food_recipes", "trips", "trip_points", "trip_bookings"]) {
+      expect(tables[name].eq, name).toHaveBeenCalledWith("user_id", "u1");
     }
-    for (const nazwa of ["pages", "blocks", "habits", "sport_sessions", "page_rows", "learn_books", "learn_courses", "projects", "project_tasks", "food_recipes", "trips", "trip_points", "trip_bookings"]) {
-      expect(tables[nazwa].limit, nazwa).toHaveBeenCalledWith(5);
+    for (const name of ["pages", "blocks", "habits", "sport_sessions", "page_rows", "learn_books", "learn_courses", "projects", "project_tasks", "food_recipes", "trips", "trip_points", "trip_bookings"]) {
+      expect(tables[name].limit, name).toHaveBeenCalledWith(5);
     }
   });
 
-  it("nie przeszukuje Sekretu ani modułu Hasła", async () => {
+  it("never searches the secret field or the passwords module", async () => {
     tables.page_fields = fakeTable({
       data: [
         {
-          id: POLE,
-          block_id: BLOK_TAB,
-          page_blocks: { id: BLOK_TAB, page_id: STRONA, pages: { id: STRONA, title: "Books", is_system: false } },
+          id: FIELD,
+          block_id: TABLE_BLOCK,
+          page_blocks: { id: TABLE_BLOCK, page_id: PAGE, pages: { id: PAGE, title: "Books", is_system: false } },
         },
-        // Gdyby baza zwróciła pole strony systemowej, i tak nie trafia do zapytania o wiersze
+        // Even if the database returned a field of a system page, it must not reach the row query
         {
-          id: POLE_SYS,
-          block_id: BLOK_SYS,
-          page_blocks: { id: BLOK_SYS, page_id: STRONA_SYS, pages: { id: STRONA_SYS, title: "Hasła", is_system: true, template_key: "passwords" } },
+          id: SYSTEM_FIELD,
+          block_id: SYSTEM_BLOCK,
+          page_blocks: { id: SYSTEM_BLOCK, page_id: SYSTEM_PAGE, pages: { id: SYSTEM_PAGE, title: "Hasła", is_system: true, template_key: "passwords" } },
         },
       ],
     });
     await searchAll("git");
     expect(tables.page_fields.neq).toHaveBeenCalledWith("type", "secret");
-    expect(tables.page_rows.in).toHaveBeenCalledWith("block_id", [BLOK_TAB]);
-    const filtr = tables.page_rows.or.mock.calls[0][0] as string;
-    expect(filtr).toContain(POLE);
-    expect(filtr).not.toContain(POLE_SYS);
-    // Kolumna secret nie bierze udziału w żadnym zapytaniu
-    expect(tables.page_rows.select).toHaveBeenCalledWith(`id,block_id,t0:values->>${POLE}`);
+    expect(tables.page_rows.in).toHaveBeenCalledWith("block_id", [TABLE_BLOCK]);
+    const filter = tables.page_rows.or.mock.calls[0][0] as string;
+    expect(filter).toContain(FIELD);
+    expect(filter).not.toContain(SYSTEM_FIELD);
+    // The secret column takes part in no query
+    expect(tables.page_rows.select).toHaveBeenCalledWith(`id,block_id,t0:values->>${FIELD}`);
   });
 
-  it("moduł Pieniądze: znajduje go nazwa i dawna strona Subskrypcje, zawsze jeden wpis", async () => {
-    const modul = { title: "Moduły", items: [{ title: "Pieniądze", meta: "moduł", href: "/pieniadze" }] };
-    for (const fraza of ["Pieni", "pieniadze", "PIENIĄDZE"]) expect([fraza, await searchAll(fraza)]).toEqual([fraza, { ok: true, groups: [modul] }]);
-    tables.pages = fakeTable({ data: [{ id: STRONA_SYS, title: "Subskrypcje", is_system: true, hidden: false, template_key: "subscriptions", page_blocks: [] }] });
-    expect(await searchAll("subskr")).toEqual({ ok: true, groups: [modul] });
+  it("money module: found by its name and by the former subscriptions page, always as one entry", async () => {
+    const moduleGroup = { title: "Moduły", items: [{ title: "Pieniądze", meta: "moduł", href: "/pieniadze" }] };
+    for (const query of ["Pieni", "pieniadze", "PIENIĄDZE"]) expect([query, await searchAll(query)]).toEqual([query, { ok: true, groups: [moduleGroup] }]);
+    tables.pages = fakeTable({ data: [{ id: SYSTEM_PAGE, title: "Subskrypcje", is_system: true, hidden: false, template_key: "subscriptions", page_blocks: [] }] });
+    expect(await searchAll("subskr")).toEqual({ ok: true, groups: [moduleGroup] });
   });
 
-  it("ukryty moduł Pieniądze nie wychodzi po nazwie", async () => {
+  it("a hidden money module is not found by name", async () => {
     tables.page_fields = fakeTable({
-      data: [{ id: POLE, block_id: BLOK_TAB, page_blocks: { id: BLOK_TAB, page_id: STRONA_SYS, pages: { id: STRONA_SYS, title: "Subskrypcje", is_system: true, hidden: true, template_key: "subscriptions" } } }],
+      data: [{ id: FIELD, block_id: TABLE_BLOCK, page_blocks: { id: TABLE_BLOCK, page_id: SYSTEM_PAGE, pages: { id: SYSTEM_PAGE, title: "Subskrypcje", is_system: true, hidden: true, template_key: "subscriptions" } } }],
     });
     expect(await searchAll("pieniądze")).toEqual({ ok: true, groups: [] });
   });
 
-  it("Nauka: moduł pod każdą nazwą z liczbą w toku, błąd licznika chowa tylko liczbę", async () => {
-    const modul = (meta: string) => ({ ok: true, groups: [{ title: "Moduły", items: [{ title: "Nauka", meta, href: "/nauka" }] }] });
+  it("learning: the module under every name with the number in progress; a counter error hides only the number", async () => {
+    const moduleGroup = (meta: string) => ({ ok: true, groups: [{ title: "Moduły", items: [{ title: "Nauka", meta, href: "/nauka" }] }] });
     loadLearnCount.mockResolvedValue(5);
-    for (const fraza of ["nauk", "Książki", "kursy"]) expect([fraza, await searchAll(fraza)]).toEqual([fraza, modul("5 w toku")]);
+    for (const query of ["nauk", "Książki", "kursy"]) expect([query, await searchAll(query)]).toEqual([query, moduleGroup("5 w toku")]);
     loadLearnCount.mockRejectedValue(new Error("x"));
-    expect(await searchAll("nauka")).toEqual(modul("moduł"));
+    expect(await searchAll("nauka")).toEqual(moduleGroup("moduł"));
   });
 
-  it("Nauka: książki po tytule i autorze, kursy z linkiem do panelu; bez usuniętych", async () => {
+  it("learning: books by title and author, courses with a link to the panel; no deleted ones", async () => {
     tables.learn_books = fakeTable({ data: [{ title: "Diuna", author: "Frank Herbert", status: "now" }, { title: "Bez autora", author: "", status: "want" }] });
     tables.learn_courses = fakeTable({ data: [{ id: "c1", title: "Sieci", platform: "Udemy", status: "active" }] });
     expect(await searchAll('a,"b')).toEqual({
@@ -176,18 +176,18 @@ describe("searchAll", () => {
     for (const t of [tables.learn_books, tables.learn_courses]) expect(t.is).toHaveBeenCalledWith("deleted_at", null);
   });
 
-  it("Projekty: moduł z liczbą wszystkich, błąd licznika chowa tylko liczbę", async () => {
-    const modul = (meta: string) => ({ ok: true, groups: [{ title: "Moduły", items: [{ title: "Projekty", meta, href: "/projekty" }] }] });
+  it("projects: the module with the total number; a counter error hides only the number", async () => {
+    const moduleGroup = (meta: string) => ({ ok: true, groups: [{ title: "Moduły", items: [{ title: "Projekty", meta, href: "/projekty" }] }] });
     loadProjectCount.mockResolvedValue(8);
-    expect(await searchAll("Projek")).toEqual(modul("8 projektów"));
+    expect(await searchAll("Projek")).toEqual(moduleGroup("8 projektów"));
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     loadProjectCount.mockRejectedValue(new Error("x"));
-    expect(await searchAll("projekty")).toEqual(modul("moduł"));
+    expect(await searchAll("projekty")).toEqual(moduleGroup("moduł"));
     expect(log).toHaveBeenCalledOnce();
     log.mockRestore();
   });
 
-  it("Projekty: projekty i otwarte zadania żywych, niezakończonych projektów", async () => {
+  it("projects: projects and open tasks of live, unfinished projects", async () => {
     tables.projects = fakeTable({ data: [{ id: "p1", title: "rhytm v3", status: "wip", project_areas: { name: "Własne" } }] });
     tables.project_tasks = fakeTable({ data: [{ id: "z1", title: "Makiety rhytm", projects: { id: "p2", title: "Portfolio" } }] });
     expect(await searchAll("rhytm")).toEqual({
@@ -207,7 +207,7 @@ describe("searchAll", () => {
     expect(tables.project_tasks.neq.mock.calls).toEqual(expect.arrayContaining([["status", "done"], ["projects.status", "done"]]));
   });
 
-  it("Odżywianie: żywe przepisy po nazwie, moduł z liczbą; błąd odczytu idzie do logu", async () => {
+  it("food: live recipes by name, the module with the number; a read error goes to the log", async () => {
     tables.food_recipes = fakeTable({ data: [{ id: "r1", name: "Makaron z tuńczykiem", meal: "lu", time_min: 20 }] });
     expect(await searchAll("makar")).toEqual({
       ok: true,
@@ -224,7 +224,7 @@ describe("searchAll", () => {
     log.mockRestore();
   });
 
-  it("Podróże: wyjazdy (też minione), punkty i rezerwacje po kodzie, bez Kosza; moduł z liczbą nadchodzących", async () => {
+  it("travel: trips (past ones too), points and bookings by code, without the trash; the module with the number of upcoming trips", async () => {
     tables.trips = fakeTable({
       data: [
         { id: "w1", title: "Lizbona", start_date: "2027-02-12", end_date: "2027-02-16" },
@@ -251,7 +251,7 @@ describe("searchAll", () => {
     for (const t of [tables.trips, tables.trip_points, tables.trip_bookings]) expect(t.is).toHaveBeenCalledWith("deleted_at", null);
     for (const t of [tables.trip_points, tables.trip_bookings]) expect(t.is).toHaveBeenCalledWith("trips.deleted_at", null);
 
-    // Błąd (np. baza sprzed migracji) chowa tylko Podróże
+    // An error (such as a database before the migration) hides only travel
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     for (const t of ["trips", "trip_points", "trip_bookings"]) tables[t] = fakeTable({ error: { message: "x" } });
     loadTripCount.mockResolvedValue(2);
@@ -261,58 +261,58 @@ describe("searchAll", () => {
     log.mockRestore();
   });
 
-  it("błąd odczytu Projektów idzie do logu, reszta wyników zostaje", async () => {
+  it("a read error of projects goes to the log and the other results stay", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     tables.exercises = fakeTable({ data: [{ id: "c1", name: "Przysiad" }] });
     tables.projects = fakeTable({ error: { message: "x" } });
     tables.project_tasks = fakeTable({ error: { message: "x" } });
-    const wynik = await searchAll("przy");
-    expect(wynik.ok && wynik.groups.map((g) => g.title)).toEqual(["Sport"]);
+    const result = await searchAll("przy");
+    expect(result.ok && result.groups.map((g) => g.title)).toEqual(["Sport"]);
     expect(log).toHaveBeenCalledTimes(2);
     log.mockRestore();
   });
 
-  it.each([["books", "Książki"], ["projects", "Projekty"]])("wiersze i tytuł dawnej strony „%s” nie wychodzą", async (template_key, title) => {
+  it.each([["books", "Książki"], ["projects", "Projekty"]])("rows and the title of the former \"%s\" page are not found", async (template_key, title) => {
     tables.page_fields = fakeTable({
-      data: [{ id: POLE, block_id: BLOK_TAB, page_blocks: { id: BLOK_TAB, page_id: STRONA, pages: { id: STRONA, title, is_system: false, template_key } } }],
+      data: [{ id: FIELD, block_id: TABLE_BLOCK, page_blocks: { id: TABLE_BLOCK, page_id: PAGE, pages: { id: PAGE, title, is_system: false, template_key } } }],
     });
-    tables.page_rows = fakeTable({ data: [{ id: "r1", block_id: BLOK_TAB, t0: "Dune" }] });
+    tables.page_rows = fakeTable({ data: [{ id: "r1", block_id: TABLE_BLOCK, t0: "Dune" }] });
     expect(await searchAll("dune")).toEqual({ ok: true, groups: [] });
     expect(tables.page_rows.select).not.toHaveBeenCalled();
     expect(tables.pages.or).toHaveBeenCalledWith("template_key.is.null,template_key.not.in.(books,projects)");
   });
 
-  it("gwiazdki są usuwane z frazy (PostgREST traktuje * jak %)", async () => {
+  it("asterisks are removed from the query (PostgREST treats * like %)", async () => {
     await searchAll("a*b");
     expect(tables.pages.ilike).toHaveBeenCalledWith("title", "%ab%");
   });
 
-  it("bez pól tytułowych nie pyta o wiersze", async () => {
+  it("asks for no rows without title fields", async () => {
     await searchAll("git");
     expect(tables.page_rows.select).not.toHaveBeenCalled();
   });
 
-  it("wartość w filtrze or jest w cudzysłowie, a \" i \\ są escapowane", async () => {
+  it("the value in the or filter is quoted, with \" and \\ escaped", async () => {
     tables.page_fields = fakeTable({
-      data: [{ id: POLE, block_id: BLOK_TAB, page_blocks: { id: BLOK_TAB, page_id: STRONA, pages: { id: STRONA, title: "B", is_system: false } } }],
+      data: [{ id: FIELD, block_id: TABLE_BLOCK, page_blocks: { id: TABLE_BLOCK, page_id: PAGE, pages: { id: PAGE, title: "B", is_system: false } } }],
     });
     await searchAll('a,"b)');
-    const filtr = tables.page_rows.or.mock.calls[0][0] as string;
-    expect(filtr).toBe(`values->>${POLE}.ilike."%a,\\"b)%"`);
+    const filter = tables.page_rows.or.mock.calls[0][0] as string;
+    expect(filter).toBe(`values->>${FIELD}.ilike."%a,\\"b)%"`);
   });
 
-  it("grupy: moduły (systemowe i z katalogu z licznikiem wierszy), wiersze, kalendarz, sport (z szablonami i ćwiczeniami), nawyki; puste pomijane", async () => {
+  it("groups: modules, pages with their row count, rows, calendar, sport (with templates and exercises), habits; empty ones are skipped", async () => {
     tables.pages = fakeTable({
       data: [
-        { id: STRONA, title: "Books", is_system: false, page_blocks: [{ page_rows: [{ count: 11 }] }] },
+        { id: PAGE, title: "Books", is_system: false, page_blocks: [{ page_rows: [{ count: 11 }] }] },
         { id: "p2", title: "Pusta", is_system: false, page_blocks: [] },
-        { id: STRONA_SYS, title: "Hasła", is_system: true, page_blocks: [{ page_rows: [{ count: 9 }] }] },
+        { id: SYSTEM_PAGE, title: "Hasła", is_system: true, page_blocks: [{ page_rows: [{ count: 9 }] }] },
       ],
     });
     tables.page_fields = fakeTable({
-      data: [{ id: POLE, block_id: BLOK_TAB, page_blocks: { id: BLOK_TAB, page_id: STRONA, pages: { id: STRONA, title: "Books", is_system: false } } }],
+      data: [{ id: FIELD, block_id: TABLE_BLOCK, page_blocks: { id: TABLE_BLOCK, page_id: PAGE, pages: { id: PAGE, title: "Books", is_system: false } } }],
     });
-    tables.page_rows = fakeTable({ data: [{ id: "r1", block_id: BLOK_TAB, t0: "Dune" }] });
+    tables.page_rows = fakeTable({ data: [{ id: "r1", block_id: TABLE_BLOCK, t0: "Dune" }] });
     tables.blocks = fakeTable({
       data: [
         {
@@ -331,21 +331,21 @@ describe("searchAll", () => {
     tables.habits = fakeTable({
       data: [
         {
-          id: NAWYK,
+          id: HABIT,
           name: "Czytanie",
           remind_at: null,
           show_on_today: true,
           created_at: "2026-11-01T00:00:00Z",
           habit_schedules: [
-            { habit_id: NAWYK, schedule_type: "daily", times_per_week: null, valid_from: "2026-11-01", weekdays: [] },
+            { habit_id: HABIT, schedule_type: "daily", times_per_week: null, valid_from: "2026-11-01", weekdays: [] },
           ],
         },
       ],
     });
     tables.habit_checks = fakeTable({
       data: [
-        { habit_id: NAWYK, date: "2026-11-25" },
-        { habit_id: NAWYK, date: "2026-11-24" },
+        { habit_id: HABIT, date: "2026-11-25" },
+        { habit_id: HABIT, date: "2026-11-24" },
       ],
     });
     tables.sport_sessions = fakeTable({
@@ -360,8 +360,8 @@ describe("searchAll", () => {
     });
     tables.exercises = fakeTable({ data: [{ id: "c1", name: "Wiosłowanie" }] });
 
-    const wynik = await searchAll("ee");
-    expect(wynik).toEqual({
+    const result = await searchAll("ee");
+    expect(result).toEqual({
       ok: true,
       groups: [
         {
@@ -371,12 +371,12 @@ describe("searchAll", () => {
         {
           title: "Strony",
           items: [
-            { title: "Books", meta: "11 wierszy", href: `/strony/${STRONA}` },
+            { title: "Books", meta: "11 wierszy", href: `/strony/${PAGE}` },
             { title: "Pusta", meta: "0 wierszy", href: "/strony/p2" },
           ],
         },
-        // Wiersz otwiera swój panel
-        { title: "Wiersze stron", items: [{ title: "Dune", meta: "w Books", href: `/strony/${STRONA}?wiersz=r1` }] },
+        // A row opens its own panel
+        { title: "Wiersze stron", items: [{ title: "Dune", meta: "w Books", href: `/strony/${PAGE}?wiersz=r1` }] },
         {
           title: "Kalendarz",
           items: [
@@ -392,28 +392,28 @@ describe("searchAll", () => {
             { title: "Wiosłowanie", meta: "ćwiczenie · historia i rekordy", href: "/sport/cwiczenia/c1" },
           ],
         },
-        { title: "Nawyki i sen", items: [{ title: "Czytanie", meta: "seria 2 dni", href: `/nawyki/${NAWYK}` }] },
+        { title: "Nawyki i sen", items: [{ title: "Czytanie", meta: "seria 2 dni", href: `/nawyki/${HABIT}` }] },
       ],
     });
   });
 
-  it("wynik grupy Strony nie przekracza 5 pozycji", async () => {
-    const strony = Array.from({ length: 5 }, (_, i) => ({
+  it("the pages group has at most 5 items", async () => {
+    const pages = Array.from({ length: 5 }, (_, i) => ({
       id: `p${i}`,
       title: `Strona ${i}`,
       is_system: false,
       page_blocks: [],
     }));
-    tables.pages = fakeTable({ data: strony });
+    tables.pages = fakeTable({ data: pages });
     tables.page_fields = fakeTable({
-      data: [{ id: POLE, block_id: BLOK_TAB, page_blocks: { id: BLOK_TAB, page_id: STRONA, pages: { id: STRONA, title: "B", is_system: false } } }],
+      data: [{ id: FIELD, block_id: TABLE_BLOCK, page_blocks: { id: TABLE_BLOCK, page_id: PAGE, pages: { id: PAGE, title: "B", is_system: false } } }],
     });
-    tables.page_rows = fakeTable({ data: [{ id: "r1", block_id: BLOK_TAB, t0: "Strona x" }] });
-    const wynik = await searchAll("stro");
-    expect(wynik.ok && wynik.groups[0].items).toHaveLength(5);
+    tables.page_rows = fakeTable({ data: [{ id: "r1", block_id: TABLE_BLOCK, t0: "Strona x" }] });
+    const result = await searchAll("stro");
+    expect(result.ok && result.groups[0].items).toHaveLength(5);
   });
 
-  it("blok bez przyszłego wystąpienia pokazuje datę ostatniego", async () => {
+  it("a block without a future occurrence shows the date of the last one", async () => {
     tables.blocks = fakeTable({
       data: [
         {
@@ -429,14 +429,14 @@ describe("searchAll", () => {
         },
       ],
     });
-    const wynik = await searchAll("egz");
-    expect(wynik.ok && wynik.groups[0]).toEqual({
+    const result = await searchAll("egz");
+    expect(result.ok && result.groups[0]).toEqual({
       title: "Kalendarz",
       items: [{ title: "Egzamin", meta: "pt 20.11 09:00", href: "/kalendarz?widok=dzien&data=2026-11-20" }],
     });
   });
 
-  it("błąd zapytania daje komunikat", async () => {
+  it("a failed request gives a message", async () => {
     tables.pages = fakeTable({ error: { message: "x" } });
     expect(await searchAll("mat")).toEqual({ ok: false, message: "Nie udało się wyszukać." });
   });

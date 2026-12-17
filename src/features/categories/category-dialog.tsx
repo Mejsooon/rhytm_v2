@@ -1,8 +1,5 @@
 "use client";
 
-// Okno nowej kategorii (albo edycji nazwy i koloru, gdy podano `category`) wg CategoryDialog.dc.html: nazwa, 8 kolorów (zajęte wyblakłe, ale do wyboru),
-// podgląd chipu i bloku, „Dodaj kategorię”. Zapisuje przez createCategory i oddaje nową kategorię
-// wywołującemu — ten sam komponent obsługuje „+ Kategoria” i „+ Nowa” z okna bloku.
 import type { CSSProperties } from "react";
 import { useState } from "react";
 
@@ -19,16 +16,15 @@ export function CategoryDialog({
   onSaved,
   onCancel,
 }: {
-  // Tryb edycji: kategoria własna do zmiany nazwy i koloru (bez niej — tworzenie nowej)
+  // Edit mode; without it the dialog creates a new category
   category?: NewCategory;
-  // Kolory istniejących kategorii: wyblakłe, ale nadal do wyboru
+  // Colors of existing categories: faded, but still selectable
   usedColors?: string[];
   onSaved: (category: NewCategory) => void;
   onCancel: () => void;
 }) {
-  const edycja = category !== undefined;
+  const editing = category !== undefined;
   const [name, setName] = useState(category?.name ?? "");
-  // Domyślnie pierwszy wolny kolor (jak w makiecie, gdzie zajęte są pierwsze cztery)
   const [color, setColor] = useState(
     category?.color ??
       (
@@ -39,28 +35,28 @@ export function CategoryDialog({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
-  const nazwa = name.trim();
+  const trimmedName = name.trim();
 
-  async function zapisz() {
-    if (nazwa === "" || pending) return;
+  async function save() {
+    if (trimmedName === "" || pending) return;
     setPending(true);
     setError("");
-    const wynik = category
-      ? await updateCategory({ id: category.id, name: nazwa, color })
-      : await createCategory({ name: nazwa, color });
+    const result = category
+      ? await updateCategory({ id: category.id, name: trimmedName, color })
+      : await createCategory({ name: trimmedName, color });
     setPending(false);
-    if (!wynik.ok) {
-      setError(wynik.message);
+    if (!result.ok) {
+      setError(result.message);
       return;
     }
-    onSaved({ id: category?.id ?? wynik.id ?? "", name: nazwa, color });
+    onSaved({ id: category?.id ?? result.id ?? "", name: trimmedName, color });
   }
 
   return (
     <FormDialog
       open
-      onOpenChange={(otwarte) => !otwarte && onCancel()}
-      title={edycja ? "Edytuj kategorię" : "Nowa kategoria"}
+      onOpenChange={(open) => !open && onCancel()}
+      title={editing ? "Edytuj kategorię" : "Nowa kategoria"}
       description="Kolor kropki w kalendarzu i w filtrach."
       footer={
         <>
@@ -72,10 +68,10 @@ export function CategoryDialog({
           <Button variant="ghost" onClick={onCancel}>Anuluj</Button>
           <Button
             variant="primary"
-            disabled={nazwa === "" || pending}
-            onClick={zapisz}
+            disabled={trimmedName === "" || pending}
+            onClick={save}
           >
-            {edycja ? "Zapisz" : "Dodaj kategorię"}
+            {editing ? "Zapisz" : "Dodaj kategorię"}
           </Button>
         </>
       }
@@ -97,30 +93,29 @@ export function CategoryDialog({
         </span>
         <div className="flex flex-wrap gap-2">
           {CATEGORY_COLORS.map((c) => {
-            const wybrany = c.hex === color;
-            const zajety = usedColors.includes(c.hex);
+            const selected = c.hex === color;
+            const taken = usedColors.includes(c.hex);
             return (
               <button
                 key={c.hex}
                 type="button"
                 aria-label={c.name}
-                aria-pressed={wybrany}
+                aria-pressed={selected}
                 onClick={() => setColor(c.hex)}
-                // 36 px z makiety (promień 10 px, biała ramka 2 px).
-                // Wybrany: pierścień 2 px w swoim kolorze; fokus jako obrys poza pierścieniem, żeby go nie zasłonić
+                // The focus outline sits outside the ring of the selected color, so it does not cover it
                 className={cn(
                   "size-9 cursor-pointer rounded-md border-2 border-white p-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring focus-visible:outline-solid",
-                  wybrany
-                    ? "shadow-[0_0_0_2px_var(--kolor)]"
+                  selected
+                    ? "shadow-[0_0_0_2px_var(--swatch)]"
                     : "shadow-[inset_0_0_0_1px_rgba(0,0,0,.08),0_1px_2px_rgba(0,0,0,.05)]",
-                  // Zajęty, niewybrany: blaknie tylko kolor pola (nie opacity), żeby obrys fokusu był w pełni widoczny
-                  zajety && !wybrany
-                    ? "bg-[color-mix(in_srgb,var(--kolor)_35%,white)]"
-                    : "bg-(--kolor)",
+                  // Only the fill fades, not the opacity, so the focus outline stays fully visible
+                  taken && !selected
+                    ? "bg-[color-mix(in_srgb,var(--swatch)_35%,white)]"
+                    : "bg-(--swatch)",
                 )}
                 style={
                   {
-                    "--kolor": c.hex,
+                    "--swatch": c.hex,
                   } as CSSProperties
                 }
               />
@@ -131,8 +126,6 @@ export function CategoryDialog({
 
       <div className="flex flex-col gap-1.5 text-[13px] font-medium">
         Podgląd
-        {/* .frame z makiety; chip w stanie
-            wybranym z licznikiem, blok według reguły bloku */}
         <div className="flex items-center gap-3 rounded-lg border-[1.5px] border-black/[.14] bg-white p-3 font-normal">
           <span className="inline-flex h-7 flex-none items-center gap-1.5 rounded-[8px] border border-black/[.18] bg-muted px-[9px] text-sm font-medium whitespace-nowrap text-foreground">
             <span
@@ -140,7 +133,7 @@ export function CategoryDialog({
               className="size-2 rounded-full"
               style={{ background: color }}
             />
-            {nazwa || "Kategoria"}{" "}
+            {trimmedName || "Kategoria"}{" "}
             <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-sm bg-muted px-[5px] text-[11px] tabular-nums">
               0
             </span>
