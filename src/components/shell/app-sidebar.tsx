@@ -288,7 +288,8 @@ export function AppSidebar({
       <Sidebar collapsible="icon" className="border-border-soft">
         <nav
           aria-label="Główna nawigacja (zwinięta)"
-          className="flex h-full flex-col items-center gap-0.5 overflow-y-auto bg-panel px-2.5 py-2 text-foreground"
+          // W niskim oknie szyna nadal się przewija, ale bez suwaka: na wąskim pasku wyglądał jak zbędne przyciski na dole
+          className="flex h-full flex-col items-center gap-0.5 overflow-x-hidden overflow-y-auto bg-panel px-2.5 py-2 text-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <SidebarHeader className="items-center gap-0.5 p-0">
             <span className="grid h-10 flex-none place-items-center">

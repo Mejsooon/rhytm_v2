@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { parseCsv, suggestMapping } from "./csv";
 import {
-  activeLayout, addView, applySettings, boardField, boardLanes, calendarDays, cellText, cellValue, changeLayout, changeWarning, dateField, detectColumns, draftChanged, draftErrors, draftOf, draftWithFormat,
-  draftWithType, duplicateView, editText, endSeason, exportCsv, favicon, filterChip, footer, formatNumber, importPlan, importPreview, isLink, isReady, isRowSelected, linkHref, linkName, meter, movedOrder,
+  activeLayout, addView, applySettings, boardField, boardLanes, calendarDays, cellText, cellValue, columnSums, changeLayout, changeWarning, dateField, detectColumns, draftChanged, draftErrors, draftOf, draftWithFormat,
+  draftWithType, duplicateView, editText, endSeason, exportCsv, favicon, filterChip, formatNumber, importPlan, importPreview, isLink, isReady, isRowSelected, linkHref, linkName, meter, movedOrder,
   neededColumn, newRowValues, nextEpisode, pageFromCsv, parseCell, planColumnChange, readSettings, removeView, renameView, rowProps, settingsAfterChange, storedSettings, toggleRow, valuesFromFilters, viewHits,
   visibleTree, watching,
   type FilterCond, type PageField, type PageRow, type TreeOptions,
@@ -34,17 +34,19 @@ describe("podwiersze i sumy", () => {
     const zero = bez.map((x) => (x.id === "a1" ? { ...x, values: { ...x.values, price: 0 } } : x));
     expect(cellText(cellValue(wiersz("a", zero), pole("price"), zero), pole("price"))).toBe("za darmo");
   });
-  it("pod tabelą każda kwota liczy się raz; filtr liczy tylko pasujące", () => {
-    expect(zwykly(footer(fields, drzewo()))).toBe("Cena, suma: 40 500 zł");
+  const cena = (t: ReturnType<typeof drzewo>) => zwykly(columnSums([pole("price")], t.nodes, t.rows)[0]!.text);
+  it("pod kolumną każda kwota liczy się raz; filtr liczy tylko pasujące", () => {
+    expect(columnSums(fields, drzewo().nodes, rows).map((s) => s?.label ?? null)).toEqual([null, null, null, "suma", null]);
+    expect(cena(drzewo())).toBe("40 500 zł");
     const t = drzewo({ filters: [zbieram] });
     expect(ids(t)).toEqual(["a", "b", "d"]);
-    expect(zwykly(footer(fields, t))).toBe("widoczne 3 z 5 · Cena, suma: 34 250 zł");
+    expect(cena(t)).toBe("34 250 zł");
   });
   it("pasuje tylko podwiersz: nadrzędny zostaje z samymi pasującymi", () => {
     const t = drzewo({ filters: [{ field_id: "st", op: "in", value: ["st-kupione"] }] });
     expect(ids(t)).toEqual(["a", "b", "e"]);
     expect(t.order).toEqual(["a", "a3", "b", "b1", "e"]);
-    expect(zwykly(footer(fields, t))).toContain("7 750 zł");
+    expect(cena(t)).toBe("7 750 zł");
   });
   it("pasek Kuchni to 46% z największej w kolumnie, pierścień liczy od 100%", () => {
     expect(meter(9800, pole("price"), rows)).toMatchObject({ show: "bar", color: "#3f7350" });

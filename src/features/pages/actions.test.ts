@@ -352,7 +352,7 @@ describe("bloki i ustawienia", () => {
     expect(tables.pages.update).not.toHaveBeenCalled();
   });
 
-  const widok = { id: "v1", name: "Tabela", icon: "", layout: "table" as const, filters: [], sort: [{ field_id: POLE_LICZBA, dir: "desc" as const }], hidden_field_ids: [], group_by: null, date_field: null, hide_title: false };
+  const widok = { id: "v1", name: "Tabela", icon: "", layout: "table" as const, filters: [], sort: [{ field_id: POLE_LICZBA, dir: "desc" as const }], hidden_field_ids: [], group_by: null, date_field: null, hide_title: false, grouping: null };
   const nowe = { version: 2 as const, views: [widok], active_view_id: "v1", column_widths: { a: 80, b: 4000 } };
 
   it("saveTableSettings zapisuje widoki i szerokości, a dawne klucze i tytuł zostają", async () => {

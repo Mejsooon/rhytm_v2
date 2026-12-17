@@ -524,7 +524,7 @@ describe("Lista i skrajne dane", () => {
       expect(within(screen.getByRole("article", { name: new RegExp(`Z ${nazwa}`) })).getByText(nazwa)).toBeInTheDocument();
     }
     await user.click(przycisk("Dodaj zadanie"));
-    for (const nazwa of ["Etap 1", "Etap 2", "Testy"]) expect(okno().getByRole("radio", { name: nazwa })).toBeInTheDocument();
+    for (const nazwa of ["Etap 1", "Etap 2", "Testy końcowe"]) expect(okno().getByRole("radio", { name: nazwa })).toBeInTheDocument();
   });
 
   const lista = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("radio", { name: "Lista" }));

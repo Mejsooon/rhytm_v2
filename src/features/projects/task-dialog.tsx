@@ -14,7 +14,7 @@ import { hhmm, parseHour } from "@/features/sport/model";
 import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { OPIS, OptionalDate } from "./add-project-dialog";
-import { dm, milestoneLabel, type Priority, type Project, type ProjectsData, type Task, type TaskStatus } from "./model";
+import { dm, type Priority, type Project, type ProjectsData, type Task, type TaskStatus } from "./model";
 import { taskInputSchema } from "./schemas";
 import type { TaskInput } from "./task-actions";
 import { PRIORITY, STATUSY, TASK_STATUS } from "./tasks-board";
@@ -22,15 +22,35 @@ import { PRIORITY, STATUSY, TASK_STATUS } from "./tasks-board";
 const BEZ_KAMIENIA = "bez";
 const ZLE_GODZINY = "Podaj godziny gg:mm, koniec po początku.";
 
-function Wybor<T extends string>({ nazwa, opcje, value, onChange }: { nazwa: string; opcje: { id: T; label: string; title?: string; color?: string }[]; value: T; onChange: (v: T) => void }) {
+function Wybor<T extends string>({ nazwa, opcje, value, onChange }: { nazwa: string; opcje: { id: T; label: string; color?: string }[]; value: T; onChange: (v: T) => void }) {
   return (
     <div className={FLD}>
       <span className={ETYKIETA}>{nazwa}</span>
-      {/* Przy wielu kamieniach osobne przyciski, bo zawijają się do kolejnych wierszy */}
-      <ToggleGroup type="single" variant="outline" spacing={opcje.length > 4 ? 1 : 0} aria-label={nazwa} value={value} onValueChange={(v) => v && onChange(v as T)} className="max-w-full flex-wrap">
+      <ToggleGroup type="single" variant="outline" spacing={0} aria-label={nazwa} value={value} onValueChange={(v) => v && onChange(v as T)} className="max-w-full flex-wrap">
         {opcje.map((o) => (
-          <ToggleGroupItem key={o.id} value={o.id} title={o.title} className={cn(SEG, "h-[34px] max-w-full gap-[7px]")}>
+          <ToggleGroupItem key={o.id} value={o.id} className={cn(SEG, "h-[34px] max-w-full gap-[7px]")}>
             {o.color && <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: o.color }} />}
+            <span className="truncate">{o.label}</span>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
+  );
+}
+
+// Kamieni bywa dużo i mają dowolne nazwy: osobne przyciski zawijają się równo, a bardzo długa nazwa kończy się „…”
+function WyborKamienia({ opcje, value, onChange }: { opcje: { id: string; label: string }[]; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className={FLD}>
+      <span className={ETYKIETA}>Kamień milowy</span>
+      <ToggleGroup type="single" spacing={1.5} aria-label="Kamień milowy" value={value} onValueChange={(v) => v && onChange(v)} className="w-full flex-wrap">
+        {opcje.map((o) => (
+          <ToggleGroupItem
+            key={o.id}
+            value={o.id}
+            title={o.label}
+            className="h-[30px] max-w-full min-w-0 shrink rounded-[6px] border border-black/10 bg-white px-2.5 text-[13px] font-medium text-[#3f3f46] shadow-[0_1px_2px_rgba(0,0,0,.05)] hover:bg-black/[.04] hover:text-[#3f3f46] data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white"
+          >
             <span className="truncate">{o.label}</span>
           </ToggleGroupItem>
         ))}
@@ -102,7 +122,7 @@ export function TaskDialog({
     if (w?.ok) onClose();
   }
 
-  const kamienie = [...p.milestones.map((m) => ({ id: m.id, label: milestoneLabel(m, p.milestones), title: m.name })), { id: BEZ_KAMIENIA, label: "Bez kamienia" }];
+  const kamienie = [...p.milestones.map((m) => ({ id: m.id, label: m.name })), { id: BEZ_KAMIENIA, label: "Bez kamienia" }];
 
   return (
     <SportDialog
@@ -161,7 +181,7 @@ export function TaskDialog({
           )}
         </div>
 
-        {p.milestones.length > 0 && <Wybor nazwa="Kamień milowy" opcje={kamienie} value={kamien ?? BEZ_KAMIENIA} onChange={(v) => setKamien(v === BEZ_KAMIENIA ? null : v)} />}
+        {p.milestones.length > 0 && <WyborKamienia opcje={kamienie} value={kamien ?? BEZ_KAMIENIA} onChange={(v) => setKamien(v === BEZ_KAMIENIA ? null : v)} />}
         <Wybor nazwa="Status" opcje={STATUSY.map((id) => ({ id, ...TASK_STATUS[id] }))} value={status} onChange={setStatus} />
         <Wybor nazwa="Priorytet" opcje={(Object.keys(PRIORITY) as Priority[]).map((id) => ({ id, ...PRIORITY[id] }))} value={priorytet} onChange={setPriorytet} />
         <OptionalDate name="Termin" label="Termin zadania" hint="opcjonalnie" value={termin} onChange={setTermin} min={p.start ?? undefined} max={max} keep={t?.due} data={data} />

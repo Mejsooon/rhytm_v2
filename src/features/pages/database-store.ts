@@ -184,6 +184,7 @@ const bezKolumny =
       hidden_field_ids: v.hidden_field_ids.filter((x) => x !== id),
       group_by: v.group_by === id ? null : v.group_by,
       date_field: v.date_field === id ? null : v.date_field,
+      grouping: v.grouping?.field_id === id ? null : v.grouping,
     })),
   });
 // Kolumna, jej wartości i ustawienia wracają do stanu `przed`
