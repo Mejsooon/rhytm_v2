@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ import { IconPicker } from "./icon-picker";
 const MOJA = "a1000000-0000-4000-8000-000000000001/b1000000-0000-4000-8000-000000000001.png";
 
 beforeEach(() => {
+  localStorage.clear();
   listOwnIcons.mockResolvedValue([]);
   uploadOwnIcon.mockReset();
 });
@@ -56,6 +57,42 @@ describe("IconPicker", () => {
     await user.type(screen.getByRole("textbox", { name: "Szukaj emoji" }), "zaglowka");
     await user.click(await screen.findByRole("button", { name: "żaglówka" }));
     expect(onPick).toHaveBeenCalledWith("emoji:⛵");
+  });
+
+  it("wybrana ikona i emoji czekają w „Ostatnie” przy następnym otwarciu: najnowsza pierwsza, bez powtórek", async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    const wybierz = async (zakladka: string, nazwa: string) => {
+      const { unmount } = render(<IconPicker value="" onPick={onPick} />);
+      await user.click(screen.getByRole("tab", { name: zakladka }));
+      await user.click((await screen.findAllByRole("button", { name: nazwa }))[0]);
+      unmount();
+    };
+    const ostatnie = () => within(screen.getByRole("region", { name: "Ostatnie" })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    const pierwsze = render(<IconPicker value="" onPick={onPick} />);
+    expect(screen.queryByRole("region", { name: "Ostatnie" })).toBeNull();
+    pierwsze.unmount();
+
+    await wybierz("Ikony", "start");
+    await wybierz("Ikony", "ulubione");
+    await wybierz("Ikony", "start");
+    await wybierz("Emoji", "laptop");
+    render(<IconPicker value="" onPick={onPick} />);
+    expect(ostatnie()).toEqual(["start", "ulubione"]);
+    await user.click(screen.getByRole("radio", { name: "Niebieski" }));
+    await user.click(within(screen.getByRole("region", { name: "Ostatnie" })).getByRole("button", { name: "ulubione" }));
+    expect(onPick).toHaveBeenLastCalledWith("lucide:star#2");
+    await user.type(screen.getByRole("textbox", { name: "Szukaj ikony" }), "rakieta");
+    expect(screen.queryByRole("region", { name: "Ostatnie" })).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Emoji" }));
+    await screen.findByRole("region", { name: "Ostatnie" });
+    expect(ostatnie()).toEqual(["laptop"]);
+  });
+
+  it("uszkodzony zapis „Ostatnie” nie psuje okienka", () => {
+    localStorage.setItem("rhytm:ostatnie-ikony:lucide", '["<b>", 5, "star"]');
+    render(<IconPicker value="" onPick={vi.fn()} />);
+    expect(within(screen.getByRole("region", { name: "Ostatnie" })).getAllByRole("button")).toHaveLength(1);
   });
 
   it("Własna: „Twoje ikony”, wgrany plik od razu jest wybrany, a błąd zostaje na ekranie", async () => {

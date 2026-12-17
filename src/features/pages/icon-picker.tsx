@@ -10,6 +10,7 @@ import { formatIcon, ICON_COLORS, parseIcon } from "./icons";
 import { listOwnIcons, OWN_ICON_ACCEPT, uploadOwnIcon } from "./own-icons";
 import { PageIcon } from "./page-icon";
 import { bezZnakow, ICON_KEYWORDS, IKONY_POLECANE, searchIcons } from "./page-icons";
+import { recentIcons, rememberIcon } from "./recent-icons";
 
 // Jeden przycisk siatki: `id` to nazwa Lucide albo znak emoji
 type Kafel = { id: string; label: string; Ikona?: LucideIcon };
@@ -24,6 +25,7 @@ const ZAKLADKA =
 const PRZYCISK =
   "grid cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 outline-none hover:bg-black/5 focus-visible:shadow-[inset_0_0_0_2px_#3f7350] aria-pressed:bg-black/[.08] aria-pressed:shadow-[inset_0_0_0_1px_#18181b]";
 const PRZEWIJANE = "min-h-0 flex-1 overflow-y-auto px-2.5 pb-2.5";
+const NAGLOWEK = "flex h-[38px] items-end px-1.5 pb-1.5 font-mono text-[11px] leading-5 tracking-[.06em] text-[#6b6b73] uppercase";
 const BRAK = "m-0 px-4 py-3 text-[13px] text-[#52525b]";
 
 // Okienko ikony (CMIconPicker.dc.html): 372 × 352 px z własną ramką i cieniem; położenie daje Popover tego, kto go używa
@@ -109,11 +111,20 @@ export function IconPicker({
               setWybranyKolor(color);
               if (obecna?.kind === "lucide") onPick(formatIcon({ ...obecna, color }), { keepOpen: true });
             }}
-            onPick={(name) => onPick(formatIcon({ kind: "lucide", name, color: kolor }))}
+            onPick={(name) => {
+              rememberIcon("lucide", name);
+              onPick(formatIcon({ kind: "lucide", name, color: kolor }));
+            }}
           />
         </Tabs.Content>
         <Tabs.Content value="emoji" tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
-          <EmojiTab wybrane={obecna?.kind === "emoji" ? obecna.char : null} onPick={(char) => onPick(formatIcon({ kind: "emoji", char }))} />
+          <EmojiTab
+            wybrane={obecna?.kind === "emoji" ? obecna.char : null}
+            onPick={(char) => {
+              rememberIcon("emoji", char);
+              onPick(formatIcon({ kind: "emoji", char }));
+            }}
+          />
         </Tabs.Content>
         <Tabs.Content value="own" tabIndex={-1} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3 outline-none">
           <label
@@ -187,8 +198,27 @@ const Paczka = React.memo(function Paczka({ kafle, wybrany }: { kafle: Kafel[]; 
   );
 });
 
+// Ostatnio wybrane nad całą listą; ikony biorą kolor ustawiony w okienku
+function Ostatnie({ rodzaj, ids, nazwa, wybrana }: { rodzaj: "lucide" | "emoji"; ids: string[]; nazwa: (id: string) => string; wybrana: string | null }) {
+  return (
+    <section aria-label="Ostatnie">
+      <div aria-hidden="true" className={NAGLOWEK}>Ostatnie</div>
+      <div className="grid auto-rows-[38px] grid-cols-9">
+        {ids.map((id) => (
+          <button key={id} type="button" data-id={id} aria-pressed={id === wybrana} aria-label={nazwa(id)} title={nazwa(id)} className={PRZYCISK}>
+            <PageIcon icon={`${rodzaj}:${id}`} size={rodzaj === "emoji" ? 24 : 20} color="currentColor" />
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 const naPaczki = (kafle: Kafel[]) => Array.from({ length: Math.ceil(kafle.length / 54) }, (_, i) => kafle.slice(i * 54, (i + 1) * 54));
 const kliknietyKafel = (e: React.MouseEvent) => (e.target as HTMLElement).closest<HTMLElement>("[data-id]")?.dataset.id;
+
+const SLOWA = new Map(ICON_KEYWORDS);
+const nazwaIkony = (id: string) => SLOWA.get(id)?.split(" ")[0] ?? id;
 
 function Lucide({ wybrana, kolor, onKolor, onPick }: { wybrana: string | null; kolor: number; onKolor: (kolor: number) => void; onPick: (nazwa: string) => void }) {
   const [fraza, setFraza] = React.useState("");
@@ -215,10 +245,9 @@ function Lucide({ wybrana, kolor, onKolor, onPick }: { wybrana: string | null; k
   // Także przy następnym otwarciu okienko pojawia się od razu z polecanymi, a 2000 ikon dorysowuje się w tle
   const zestaw = React.useDeferredValue(ikony, IKONY_POLECANE);
 
-  const paczki = React.useMemo(() => {
-    const slowa = new Map(ICON_KEYWORDS);
-    return naPaczki(searchIcons(szukana, Object.keys(zestaw)).map((id) => ({ id, label: slowa.get(id)?.split(" ")[0] ?? id, Ikona: zestaw[id] })));
-  }, [szukana, zestaw]);
+  const [ostatnie] = React.useState(() => recentIcons("lucide"));
+
+  const paczki = React.useMemo(() => naPaczki(searchIcons(szukana, Object.keys(zestaw)).map((id) => ({ id, label: nazwaIkony(id), Ikona: zestaw[id] }))), [szukana, zestaw]);
 
   return (
     <>
@@ -242,6 +271,12 @@ function Lucide({ wybrana, kolor, onKolor, onPick }: { wybrana: string | null; k
             if (nazwa) onPick(nazwa);
           }}
         >
+          {!szukana.trim() && ostatnie.length > 0 && (
+            <>
+              <Ostatnie rodzaj="lucide" ids={ostatnie} nazwa={nazwaIkony} wybrana={wybrana} />
+              <div aria-hidden="true" className={NAGLOWEK}>Wszystkie</div>
+            </>
+          )}
           {paczki.map((kafle) => (
             <Paczka key={kafle[0].id} kafle={kafle} wybrany={kafle.some((k) => k.id === wybrana) ? wybrana : null} />
           ))}
@@ -258,6 +293,7 @@ function EmojiTab({ wybrane, onPick }: { wybrane: string | null; onPick: (znak: 
   const szukana = React.useDeferredValue(fraza);
   const [emoji, setEmoji] = React.useState(wszystkieEmoji);
   const [blad, setBlad] = React.useState(false);
+  const [ostatnie] = React.useState(() => recentIcons("emoji"));
   React.useEffect(() => {
     if (wszystkieEmoji) return;
     let aktualne = true;
@@ -273,6 +309,7 @@ function EmojiTab({ wybrane, onPick }: { wybrane: string | null; onPick: (znak: 
   }, []);
 
   const zestaw = React.useDeferredValue(emoji, null);
+  const nazwy = React.useMemo(() => new Map((zestaw ?? []).flatMap((g) => g.emoji.map((e) => [e.id, e.label]))), [zestaw]);
   const grupy = React.useMemo(() => {
     const szukane = bezZnakow(szukana);
     return (zestaw ?? []).map((g) => ({ nazwa: g.nazwa, paczki: naPaczki(g.emoji.filter((e) => e.szukane.includes(szukane))) })).filter((g) => g.paczki.length);
@@ -292,9 +329,10 @@ function EmojiTab({ wybrane, onPick }: { wybrane: string | null; onPick: (znak: 
             if (znak) onPick(znak);
           }}
         >
+          {!szukana.trim() && ostatnie.length > 0 && <Ostatnie rodzaj="emoji" ids={ostatnie} nazwa={(id) => nazwy.get(id) ?? id} wybrana={wybrane} />}
           {grupy.map((g) => (
             <section key={g.nazwa} aria-label={g.nazwa}>
-              <div aria-hidden="true" className="flex h-[38px] items-end px-1.5 pb-1.5 font-mono text-[11px] leading-5 tracking-[.06em] text-[#6b6b73] uppercase">
+              <div aria-hidden="true" className={NAGLOWEK}>
                 {g.nazwa}
               </div>
               {g.paczki.map((kafle) => (
