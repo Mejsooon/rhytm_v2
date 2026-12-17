@@ -1,7 +1,5 @@
 "use client";
 
-// Karta „Przypomnienia nawyków” (Ustawienia → Powiadomienia, CMSettingsNotifications):
-// każdy nawyk z godziną przypomnienia albo plakietką „wyłączone” i przełącznikiem.
 import * as React from "react";
 import Link from "next/link";
 
@@ -16,51 +14,49 @@ export type HabitReminderItem = {
   name: string;
   icon: HabitIconKey;
   color: HabitColorKey;
-  schedule: string; // „codziennie”, „pn, śr, pt, nd”, „4× w tygodniu”
-  remindAt: string | null; // 'HH:MM' albo null = wyłączone
+  schedule: string;
+  remindAt: string | null; // HH:MM, null = off
 };
 
-// Godzina włączenia przypomnienia = domyślna godzina okna nawyku (decyzja C14)
-const DOMYSLNA_GODZINA = "20:30";
+const DEFAULT_TIME = "20:30";
 
 export function HabitRemindersCard({
   habits,
   disabled,
 }: {
   habits: HabitReminderItem[];
-  // „Przypomnienia o nawykach” wyłączone: wiersze wyszarzone (C13)
   disabled: boolean;
 }) {
-  // Godziny ustawione w tej wizycie (optymistycznie) i ostatnio zapisane (do cofnięcia przy błędzie)
-  const [godziny, setGodziny] = React.useState<Record<string, string | null>>(
+  // Times set during this visit (optimistic) and the last saved ones, restored on error
+  const [times, setTimes] = React.useState<Record<string, string | null>>(
     {},
   );
-  const zapisane = React.useRef<Record<string, string | null>>({});
-  const [blad, setBlad] = React.useState<string | null>(null);
+  const saved = React.useRef<Record<string, string | null>>({});
+  const [error, setError] = React.useState<string | null>(null);
   const track = useTrackSave();
 
-  async function ustaw(nawyk: HabitReminderItem, wartosc: string | null) {
-    setBlad(null);
-    setGodziny((g) => ({ ...g, [nawyk.id]: wartosc }));
-    let wynik: Awaited<ReturnType<typeof setHabitReminder>>;
+  async function save(habit: HabitReminderItem, value: string | null) {
+    setError(null);
+    setTimes((g) => ({ ...g, [habit.id]: value }));
+    let result: Awaited<ReturnType<typeof setHabitReminder>>;
     try {
-      wynik = await track(setHabitReminder(nawyk.id, wartosc));
+      result = await track(setHabitReminder(habit.id, value));
     } catch {
-      wynik = { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
+      result = { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
     }
-    if (wynik.ok) {
-      zapisane.current[nawyk.id] = wartosc;
+    if (result.ok) {
+      saved.current[habit.id] = value;
       return;
     }
-    const poprzednia =
-      nawyk.id in zapisane.current ? zapisane.current[nawyk.id] : nawyk.remindAt;
-    setGodziny((g) => ({ ...g, [nawyk.id]: poprzednia }));
-    setBlad(wynik.message);
+    const previous =
+      habit.id in saved.current ? saved.current[habit.id] : habit.remindAt;
+    setTimes((g) => ({ ...g, [habit.id]: previous }));
+    setError(result.message);
   }
 
   return (
     <Section
-      testId="karta-przypomnienia-nawykow"
+      testId="habit-reminders-card"
       nr="04"
       title="Przypomnienia nawyków"
       description={disabled ? "Włącz „Przypomnienia nawyków” w Rodzajach, żeby ustawić godziny." : "Każdy nawyk może mieć własną godzinę albo nie przypominać wcale."}
@@ -74,9 +70,9 @@ export function HabitRemindersCard({
         </p>
       ) : (
         habits.map((h) => {
-          const godzina = h.id in godziny ? godziny[h.id] : h.remindAt;
-          // Przy wyłączonych przypomnieniach pokazane jako wyłączone; zapisana godzina zostaje
-          const wlaczone = godzina !== null && !disabled;
+          const time = h.id in times ? times[h.id] : h.remindAt;
+          // With reminders turned off the row shows "off", but the saved time stays
+          const enabled = time !== null && !disabled;
           return (
             <Row
               key={h.id}
@@ -86,24 +82,24 @@ export function HabitRemindersCard({
               muted={disabled}
               icon={<span className="grid size-8 flex-none place-items-center"><HabitIcon icon={h.icon} color={h.color} /></span>}
             >
-              {wlaczone && godzina !== null ? (
+              {enabled && time !== null ? (
                 <Pick
                   label={`${h.name}: godzina przypomnienia`}
-                  value={godzina}
-                  options={hourOptions(0, 1425, 15, godzina)}
+                  value={time}
+                  options={hourOptions(0, 1425, 15, time)}
                   width={92}
                   mono
-                  onChange={(v) => void ustaw(h, v)}
+                  onChange={(v) => void save(h, v)}
                 />
               ) : (
                 <span className="text-xs text-muted-foreground">bez przypomnienia</span>
               )}
-              <Toggle label={`Przypomnienie: ${h.name}`} checked={wlaczone} disabled={disabled} onChange={(v) => void ustaw(h, v ? DOMYSLNA_GODZINA : null)} />
+              <Toggle label={`Przypomnienie: ${h.name}`} checked={enabled} disabled={disabled} onChange={(v) => void save(h, v ? DEFAULT_TIME : null)} />
             </Row>
           );
         })
       )}
-      <RowError>{blad}</RowError>
+      <RowError>{error}</RowError>
     </Section>
   );
 }

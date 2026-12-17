@@ -9,9 +9,9 @@ vi.mock("./push-actions", () => ({ savePushDevice, removePushDevice }));
 
 import { usePushDevice } from "./use-push-device";
 
-// Klucz publiczny VAPID w base64url (bez wypełnienia „=”); bajty 0..64
-const BAJTY = Array.from({ length: 65 }, (_, i) => i);
-const KLUCZ = btoa(String.fromCharCode(...BAJTY))
+// VAPID public key in base64url without "=" padding; bytes 0..64
+const BYTES = Array.from({ length: 65 }, (_, i) => i);
+const PUBLIC_KEY = btoa(String.fromCharCode(...BYTES))
   .replace(/\+/g, "-")
   .replace(/\//g, "_")
   .replace(/=+$/, "");
@@ -21,41 +21,41 @@ const UA_LINUX =
 const UA_IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 
-function subskrypcja(endpoint: string) {
+function subscription(endpoint: string) {
   return {
     endpoint,
-    toJSON: () => ({ endpoint, keys: { p256dh: "klucz-p", auth: "klucz-a" } }),
+    toJSON: () => ({ endpoint, keys: { p256dh: "key-p", auth: "key-a" } }),
     unsubscribe: vi.fn().mockResolvedValue(true),
   };
 }
 
-let istniejaca: ReturnType<typeof subskrypcja> | null;
-let nowa: ReturnType<typeof subskrypcja>;
+let existing: ReturnType<typeof subscription> | null;
+let created: ReturnType<typeof subscription>;
 const subscribe = vi.fn();
 const getSubscription = vi.fn();
 const register = vi.fn();
 const getRegistration = vi.fn();
 const requestPermission = vi.fn();
-let uprawnienie: NotificationPermission;
+let browserPermission: NotificationPermission;
 let standalone: boolean;
 
-function ustawPrzegladarke(opcje: { bezPush?: boolean; ua?: string } = {}) {
+function setUpBrowser(options: { withoutPush?: boolean; ua?: string } = {}) {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
-    opcje.ua ?? UA_LINUX,
+    options.ua ?? UA_LINUX,
   );
   window.matchMedia = vi.fn().mockImplementation(() => ({
     matches: standalone,
   })) as unknown as typeof window.matchMedia;
-  if (opcje.bezPush) return;
+  if (options.withoutPush) return;
 
-  const rejestracja = { pushManager: { getSubscription, subscribe } };
-  getSubscription.mockImplementation(async () => istniejaca);
-  subscribe.mockImplementation(async () => nowa);
-  register.mockResolvedValue(rejestracja);
-  getRegistration.mockResolvedValue(rejestracja);
+  const registration = { pushManager: { getSubscription, subscribe } };
+  getSubscription.mockImplementation(async () => existing);
+  subscribe.mockImplementation(async () => created);
+  register.mockResolvedValue(registration);
+  getRegistration.mockResolvedValue(registration);
   Object.defineProperty(navigator, "serviceWorker", {
     configurable: true,
-    value: { register, getRegistration, ready: Promise.resolve(rejestracja) },
+    value: { register, getRegistration, ready: Promise.resolve(registration) },
   });
   Object.defineProperty(window, "PushManager", {
     configurable: true,
@@ -65,7 +65,7 @@ function ustawPrzegladarke(opcje: { bezPush?: boolean; ua?: string } = {}) {
     configurable: true,
     value: {
       get permission() {
-        return uprawnienie;
+        return browserPermission;
       },
       requestPermission,
     },
@@ -74,10 +74,10 @@ function ustawPrzegladarke(opcje: { bezPush?: boolean; ua?: string } = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY", KLUCZ);
-  istniejaca = null;
-  nowa = subskrypcja("https://fcm.googleapis.com/fcm/send/nowa");
-  uprawnienie = "default";
+  vi.stubEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY", PUBLIC_KEY);
+  existing = null;
+  created = subscription("https://fcm.googleapis.com/fcm/send/nowa");
+  browserPermission = "default";
   standalone = false;
   requestPermission.mockResolvedValue("granted");
   savePushDevice.mockResolvedValue({ ok: true, id: "id-1" });
@@ -87,249 +87,249 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
-  // Bez API push między testami (część testów sprawdza jego brak)
+  // Some tests check the case without the push API
   Reflect.deleteProperty(navigator, "serviceWorker");
   Reflect.deleteProperty(window, "PushManager");
   Reflect.deleteProperty(window, "Notification");
 });
 
-describe("usePushDevice — stan początkowy", () => {
-  it("brak klucza VAPID → nieskonfigurowany", async () => {
+describe("usePushDevice: initial status", () => {
+  it("no VAPID key: unconfigured", async () => {
     vi.stubEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY", "");
-    ustawPrzegladarke();
+    setUpBrowser();
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("nieskonfigurowany"));
+    await waitFor(() => expect(result.current.status).toBe("unconfigured"));
     expect(getRegistration).not.toHaveBeenCalled();
   });
 
-  it("brak serviceWorker/PushManager → nieobslugiwany", async () => {
-    ustawPrzegladarke({ bezPush: true });
+  it("no serviceWorker or PushManager: unsupported", async () => {
+    setUpBrowser({ withoutPush: true });
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("nieobslugiwany"));
+    await waitFor(() => expect(result.current.status).toBe("unsupported"));
   });
 
-  it("iPhone poza ekranem głównym → ios-instalacja", async () => {
-    ustawPrzegladarke({ ua: UA_IPHONE });
+  it("iPhone outside the home screen: ios-install", async () => {
+    setUpBrowser({ ua: UA_IPHONE });
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("ios-instalacja"));
+    await waitFor(() => expect(result.current.status).toBe("ios-install"));
   });
 
-  it("iPhone w Safari bez PushManager → ios-instalacja (nie „nieobsługiwana”)", async () => {
-    ustawPrzegladarke({ ua: UA_IPHONE, bezPush: true });
+  it("iPhone in Safari without PushManager: ios-install, not unsupported", async () => {
+    setUpBrowser({ ua: UA_IPHONE, withoutPush: true });
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("ios-instalacja"));
+    await waitFor(() => expect(result.current.status).toBe("ios-install"));
   });
 
-  it("iPhone z ekranu głównego (standalone) → zwykłe wykrywanie", async () => {
+  it("iPhone from the home screen (standalone): regular detection", async () => {
     standalone = true;
-    ustawPrzegladarke({ ua: UA_IPHONE });
+    setUpBrowser({ ua: UA_IPHONE });
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wylaczony"));
+    await waitFor(() => expect(result.current.status).toBe("off"));
   });
 
-  it("zgoda odrzucona → zablokowany", async () => {
-    uprawnienie = "denied";
-    ustawPrzegladarke();
+  it("permission denied: blocked", async () => {
+    browserPermission = "denied";
+    setUpBrowser();
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("zablokowany"));
+    await waitFor(() => expect(result.current.status).toBe("blocked"));
   });
 
-  it("bez subskrypcji → wylaczony, bez zapisu", async () => {
-    ustawPrzegladarke();
+  it("no subscription: off, nothing saved", async () => {
+    setUpBrowser();
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wylaczony"));
+    await waitFor(() => expect(result.current.status).toBe("off"));
     expect(getRegistration).toHaveBeenCalledWith("/");
     expect(savePushDevice).not.toHaveBeenCalled();
     expect(result.current.endpoint).toBeNull();
   });
 
-  it("istniejąca subskrypcja → wlaczony i odświeżenie zapisu", async () => {
-    uprawnienie = "granted";
-    istniejaca = subskrypcja("https://fcm.googleapis.com/fcm/send/stara");
-    ustawPrzegladarke();
+  it("existing subscription: on, and the server copy is refreshed", async () => {
+    browserPermission = "granted";
+    existing = subscription("https://fcm.googleapis.com/fcm/send/stara");
+    setUpBrowser();
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wlaczony"));
+    await waitFor(() => expect(result.current.status).toBe("on"));
     expect(result.current.endpoint).toBe(
       "https://fcm.googleapis.com/fcm/send/stara",
     );
     expect(savePushDevice).toHaveBeenCalledWith({
       endpoint: "https://fcm.googleapis.com/fcm/send/stara",
-      p256dh: "klucz-p",
-      auth: "klucz-a",
+      p256dh: "key-p",
+      auth: "key-a",
     });
-    expect(result.current.blad).toBeNull();
+    expect(result.current.error).toBeNull();
   });
 
-  it("istniejąca subskrypcja, nieudane odświeżenie → wlaczony z błędem", async () => {
-    uprawnienie = "granted";
-    istniejaca = subskrypcja("https://fcm.googleapis.com/fcm/send/stara");
+  it("existing subscription with a failed refresh: on with an error", async () => {
+    browserPermission = "granted";
+    existing = subscription("https://fcm.googleapis.com/fcm/send/stara");
     savePushDevice.mockResolvedValue({
       ok: false,
       message: "Nie udało się zapisać urządzenia.",
     });
-    ustawPrzegladarke();
+    setUpBrowser();
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wlaczony"));
-    expect(result.current.blad).toBe("Nie udało się zapisać urządzenia.");
+    await waitFor(() => expect(result.current.status).toBe("on"));
+    expect(result.current.error).toBe("Nie udało się zapisać urządzenia.");
   });
 
-  it("błąd service workera przy starcie → wylaczony", async () => {
-    ustawPrzegladarke();
+  it("service worker error at start: off", async () => {
+    setUpBrowser();
     getRegistration.mockRejectedValue(new Error("SecurityError"));
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wylaczony"));
+    await waitFor(() => expect(result.current.status).toBe("off"));
   });
 });
 
-describe("usePushDevice — wlacz()", () => {
-  it("rejestruje /sw.js, subskrybuje z kluczem Uint8Array i zapisuje urządzenie", async () => {
-    ustawPrzegladarke();
+describe("usePushDevice: enable()", () => {
+  it("registers /sw.js, subscribes with a Uint8Array key and saves the device", async () => {
+    setUpBrowser();
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wylaczony"));
+    await waitFor(() => expect(result.current.status).toBe("off"));
 
-    await act(() => result.current.wlacz());
+    await act(() => result.current.enable());
 
     expect(requestPermission).toHaveBeenCalled();
     expect(register).toHaveBeenCalledWith("/sw.js", {
       scope: "/",
       updateViaCache: "none",
     });
-    const opcje = subscribe.mock.calls[0][0];
-    expect(opcje.userVisibleOnly).toBe(true);
-    expect(opcje.applicationServerKey).toBeInstanceOf(Uint8Array);
-    expect(Array.from(opcje.applicationServerKey)).toEqual(BAJTY);
+    const options = subscribe.mock.calls[0][0];
+    expect(options.userVisibleOnly).toBe(true);
+    expect(options.applicationServerKey).toBeInstanceOf(Uint8Array);
+    expect(Array.from(options.applicationServerKey)).toEqual(BYTES);
     expect(savePushDevice).toHaveBeenCalledWith({
       endpoint: "https://fcm.googleapis.com/fcm/send/nowa",
-      p256dh: "klucz-p",
-      auth: "klucz-a",
+      p256dh: "key-p",
+      auth: "key-a",
     });
-    expect(result.current.stan).toBe("wlaczony");
+    expect(result.current.status).toBe("on");
     expect(result.current.endpoint).toBe(
       "https://fcm.googleapis.com/fcm/send/nowa",
     );
-    expect(result.current.zajety).toBe(false);
+    expect(result.current.busy).toBe(false);
   });
 
-  it("błąd zapisu → unsubscribe() i komunikat", async () => {
-    ustawPrzegladarke();
+  it("save error: unsubscribes and shows a message", async () => {
+    setUpBrowser();
     savePushDevice.mockResolvedValue({
       ok: false,
       message: "Nie udało się zapisać urządzenia.",
     });
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wylaczony"));
+    await waitFor(() => expect(result.current.status).toBe("off"));
 
-    await act(() => result.current.wlacz());
+    await act(() => result.current.enable());
 
-    expect(nowa.unsubscribe).toHaveBeenCalled();
-    expect(result.current.blad).toBe("Nie udało się zapisać urządzenia.");
-    expect(result.current.stan).toBe("wylaczony");
+    expect(created.unsubscribe).toHaveBeenCalled();
+    expect(result.current.error).toBe("Nie udało się zapisać urządzenia.");
+    expect(result.current.status).toBe("off");
   });
 
-  it("odmowa zgody → zablokowany bez rejestracji", async () => {
-    ustawPrzegladarke();
+  it("permission refused: blocked without registering", async () => {
+    setUpBrowser();
     requestPermission.mockResolvedValue("denied");
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wylaczony"));
+    await waitFor(() => expect(result.current.status).toBe("off"));
 
-    await act(() => result.current.wlacz());
+    await act(() => result.current.enable());
 
-    expect(result.current.stan).toBe("zablokowany");
+    expect(result.current.status).toBe("blocked");
     expect(register).not.toHaveBeenCalled();
   });
 
-  it("InvalidStateError (subskrypcja ze starym kluczem VAPID) → unsubscribe() starej i druga próba", async () => {
-    ustawPrzegladarke();
+  it("InvalidStateError (subscription with an old VAPID key): unsubscribes the old one and retries", async () => {
+    setUpBrowser();
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wylaczony"));
-    const stara = subskrypcja("https://fcm.googleapis.com/fcm/send/stary-klucz");
-    istniejaca = stara;
+    await waitFor(() => expect(result.current.status).toBe("off"));
+    const stale = subscription("https://fcm.googleapis.com/fcm/send/stary-klucz");
+    existing = stale;
     subscribe
       .mockRejectedValueOnce(new DOMException("inny klucz", "InvalidStateError"))
-      .mockImplementationOnce(async () => nowa);
+      .mockImplementationOnce(async () => created);
 
-    await act(() => result.current.wlacz());
+    await act(() => result.current.enable());
 
-    expect(stara.unsubscribe).toHaveBeenCalled();
+    expect(stale.unsubscribe).toHaveBeenCalled();
     expect(subscribe).toHaveBeenCalledTimes(2);
     expect(savePushDevice).toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: "https://fcm.googleapis.com/fcm/send/nowa" }),
     );
-    expect(result.current.stan).toBe("wlaczony");
-    expect(result.current.blad).toBeNull();
+    expect(result.current.status).toBe("on");
+    expect(result.current.error).toBeNull();
   });
 
-  it("InvalidStateError dwa razy → tylko jedna ponowna próba i komunikat", async () => {
-    ustawPrzegladarke();
+  it("InvalidStateError twice: retries only once and shows a message", async () => {
+    setUpBrowser();
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wylaczony"));
+    await waitFor(() => expect(result.current.status).toBe("off"));
     subscribe.mockRejectedValue(new DOMException("inny klucz", "InvalidStateError"));
 
-    await act(() => result.current.wlacz());
+    await act(() => result.current.enable());
 
     expect(subscribe).toHaveBeenCalledTimes(2);
-    expect(result.current.blad).toBe("Nie udało się włączyć powiadomień.");
-    expect(result.current.stan).toBe("wylaczony");
+    expect(result.current.error).toBe("Nie udało się włączyć powiadomień.");
+    expect(result.current.status).toBe("off");
   });
 
-  it("wyjątek przeglądarki → „Nie udało się włączyć powiadomień.”", async () => {
-    ustawPrzegladarke();
+  it("browser exception: shows a message", async () => {
+    setUpBrowser();
     subscribe.mockRejectedValue(new Error("AbortError"));
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wylaczony"));
+    await waitFor(() => expect(result.current.status).toBe("off"));
 
-    await act(() => result.current.wlacz());
+    await act(() => result.current.enable());
 
-    expect(result.current.blad).toBe("Nie udało się włączyć powiadomień.");
-    expect(result.current.stan).toBe("wylaczony");
+    expect(result.current.error).toBe("Nie udało się włączyć powiadomień.");
+    expect(result.current.status).toBe("off");
   });
 });
 
-describe("usePushDevice — wylacz()", () => {
-  it("usuwa urządzenie na serwerze i robi unsubscribe()", async () => {
-    uprawnienie = "granted";
-    istniejaca = subskrypcja("https://fcm.googleapis.com/fcm/send/stara");
-    ustawPrzegladarke();
+describe("usePushDevice: disable()", () => {
+  it("deletes the device on the server and unsubscribes", async () => {
+    browserPermission = "granted";
+    existing = subscription("https://fcm.googleapis.com/fcm/send/stara");
+    setUpBrowser();
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wlaczony"));
+    await waitFor(() => expect(result.current.status).toBe("on"));
 
-    await act(() => result.current.wylacz());
+    await act(() => result.current.disable());
 
     expect(removePushDevice).toHaveBeenCalledWith(
       "https://fcm.googleapis.com/fcm/send/stara",
     );
-    expect(istniejaca.unsubscribe).toHaveBeenCalled();
-    expect(result.current.stan).toBe("wylaczony");
+    expect(existing.unsubscribe).toHaveBeenCalled();
+    expect(result.current.status).toBe("off");
     expect(result.current.endpoint).toBeNull();
   });
 
-  it("nieudane unsubscribe() po usunięciu na serwerze → wylaczony bez błędu", async () => {
-    uprawnienie = "granted";
-    istniejaca = subskrypcja("https://fcm.googleapis.com/fcm/send/stara");
-    istniejaca.unsubscribe.mockRejectedValue(new Error("brak"));
-    ustawPrzegladarke();
+  it("failed unsubscribe() after the server deletion: off without an error", async () => {
+    browserPermission = "granted";
+    existing = subscription("https://fcm.googleapis.com/fcm/send/stara");
+    existing.unsubscribe.mockRejectedValue(new Error("missing"));
+    setUpBrowser();
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wlaczony"));
+    await waitFor(() => expect(result.current.status).toBe("on"));
 
-    await act(() => result.current.wylacz());
+    await act(() => result.current.disable());
 
     expect(removePushDevice).toHaveBeenCalled();
-    expect(result.current.stan).toBe("wylaczony");
-    expect(result.current.blad).toBeNull();
+    expect(result.current.status).toBe("off");
+    expect(result.current.error).toBeNull();
   });
 
-  it("błąd usuwania → komunikat, subskrypcja zostaje", async () => {
-    uprawnienie = "granted";
-    istniejaca = subskrypcja("https://fcm.googleapis.com/fcm/send/stara");
+  it("deletion error: message, the subscription stays", async () => {
+    browserPermission = "granted";
+    existing = subscription("https://fcm.googleapis.com/fcm/send/stara");
     removePushDevice.mockResolvedValue({ ok: false });
-    ustawPrzegladarke();
+    setUpBrowser();
     const { result } = renderHook(() => usePushDevice());
-    await waitFor(() => expect(result.current.stan).toBe("wlaczony"));
+    await waitFor(() => expect(result.current.status).toBe("on"));
 
-    await act(() => result.current.wylacz());
+    await act(() => result.current.disable());
 
-    expect(istniejaca.unsubscribe).not.toHaveBeenCalled();
-    expect(result.current.blad).toBe("Nie udało się wyłączyć powiadomień.");
-    expect(result.current.stan).toBe("wlaczony");
+    expect(existing.unsubscribe).not.toHaveBeenCalled();
+    expect(result.current.error).toBe("Nie udało się wyłączyć powiadomień.");
+    expect(result.current.status).toBe("on");
   });
 });

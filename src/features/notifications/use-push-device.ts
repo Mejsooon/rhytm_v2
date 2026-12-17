@@ -4,42 +4,40 @@ import { useEffect, useState } from "react";
 
 import { removePushDevice, savePushDevice } from "./push-actions";
 
-// Stan powiadomień push na bieżącym urządzeniu (Ustawienia → Powiadomienia, „Push na tym urządzeniu”).
-// Jedyne miejsce z logiką przeglądarki: service worker, PushManager, zgoda na powiadomienia.
-export type PushStan =
-  | "ladowanie"
-  | "nieskonfigurowany"
-  | "nieobslugiwany"
-  | "ios-instalacja"
-  | "zablokowany"
-  | "wylaczony"
-  | "wlaczony";
+export type PushStatus =
+  | "loading"
+  | "unconfigured"
+  | "unsupported"
+  | "ios-install"
+  | "blocked"
+  | "off"
+  | "on";
 
 export function usePushDevice(): {
-  stan: PushStan;
+  status: PushStatus;
   endpoint: string | null;
-  blad: string | null;
-  zajety: boolean;
-  wlacz: () => Promise<void>;
-  wylacz: () => Promise<void>;
+  error: string | null;
+  busy: boolean;
+  enable: () => Promise<void>;
+  disable: () => Promise<void>;
 } {
-  const [stan, setStan] = useState<PushStan>("ladowanie");
+  const [status, setStatus] = useState<PushStatus>("loading");
   const [endpoint, setEndpoint] = useState<string | null>(null);
-  const [blad, setBlad] = useState<string | null>(null);
-  const [zajety, setZajety] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    // Po odmontowaniu (albo podwójnym efekcie w trybie deweloperskim) wynik jest ignorowany
-    let anulowano = false;
+    // Ignores the result after unmount and after the double effect in development
+    let cancelled = false;
 
-    async function wykryj() {
-      // Kolejność sprawdzeń = kolejność komunikatów w UI: najpierw konfiguracja serwera, potem przeglądarka
-      let wynik: PushStan;
-      let biezacy: string | null = null;
-      let komunikat: string | null = null;
+    async function detect() {
+      // The order of checks is the order of messages: server configuration first, then the browser
+      let result: PushStatus;
+      let current: string | null = null;
+      let message: string | null = null;
 
       const ua = navigator.userAgent;
-      // iPadOS 13+ przedstawia się jak Mac — rozpoznajemy go po ekranie dotykowym
+      // iPadOS 13+ reports itself as a Mac; the touch screen gives it away
       const ios =
         /iPhone|iPad|iPod/.test(ua) ||
         (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
@@ -49,144 +47,141 @@ export function usePushDevice(): {
           true;
 
       if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) {
-        wynik = "nieskonfigurowany";
+        result = "unconfigured";
       } else if (
         !("serviceWorker" in navigator) ||
         !("PushManager" in window) ||
         typeof Notification === "undefined"
       ) {
-        // iPhone poza ekranem głównym nie ma PushManager — wtedy podpowiedź o instalacji zamiast „nieobsługiwana”
-        wynik = ios && !standalone ? "ios-instalacja" : "nieobslugiwany";
+        // An iPhone outside the home screen has no PushManager, so suggest installing instead of "unsupported"
+        result = ios && !standalone ? "ios-install" : "unsupported";
       } else if (ios && !standalone) {
-        wynik = "ios-instalacja";
+        result = "ios-install";
       } else if (Notification.permission === "denied") {
-        wynik = "zablokowany";
+        result = "blocked";
       } else {
         try {
-          const rejestracja =
+          const registration =
             await navigator.serviceWorker.getRegistration("/");
-          const subskrypcja = await rejestracja?.pushManager.getSubscription();
-          if (subskrypcja) {
-            // Istniejąca subskrypcja: odświeżamy klucze i last_seen_at na serwerze
-            const klucze = subskrypcja.toJSON().keys ?? {};
-            const zapis = await savePushDevice({
-              endpoint: subskrypcja.endpoint,
-              p256dh: klucze.p256dh ?? "",
-              auth: klucze.auth ?? "",
+          const subscription = await registration?.pushManager.getSubscription();
+          if (subscription) {
+            const keys = subscription.toJSON().keys ?? {};
+            const saved = await savePushDevice({
+              endpoint: subscription.endpoint,
+              p256dh: keys.p256dh ?? "",
+              auth: keys.auth ?? "",
             });
-            if (!zapis.ok) komunikat = zapis.message;
-            wynik = "wlaczony";
-            biezacy = subskrypcja.endpoint;
+            if (!saved.ok) message = saved.message;
+            result = "on";
+            current = subscription.endpoint;
           } else {
-            wynik = "wylaczony";
+            result = "off";
           }
         } catch {
-          // np. przeglądarka blokuje service workery (tryb prywatny) — przełącznik zamiast wiecznego ładowania
-          wynik = "wylaczony";
+          // E.g. the browser blocks service workers in private mode: show the switch instead of loading forever
+          result = "off";
         }
       }
 
-      if (anulowano) return;
-      setStan(wynik);
-      setEndpoint(biezacy);
-      setBlad(komunikat);
+      if (cancelled) return;
+      setStatus(result);
+      setEndpoint(current);
+      setError(message);
     }
 
-    wykryj();
+    detect();
     return () => {
-      anulowano = true;
+      cancelled = true;
     };
   }, []);
 
-  async function wlacz() {
-    setZajety(true);
-    setBlad(null);
+  async function enable() {
+    setBusy(true);
+    setError(null);
     try {
-      const zgoda = await Notification.requestPermission();
-      if (zgoda !== "granted") {
-        setStan(zgoda === "denied" ? "zablokowany" : "wylaczony");
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setStatus(permission === "denied" ? "blocked" : "off");
         return;
       }
 
-      const rejestracja = await navigator.serviceWorker.register("/sw.js", {
+      const registration = await navigator.serviceWorker.register("/sw.js", {
         scope: "/",
         updateViaCache: "none",
       });
       await navigator.serviceWorker.ready;
 
-      // Klucz VAPID z formatu base64url na bajty, jakich wymaga pushManager.subscribe
-      const klucz = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
-      const base64 = (klucz + "=".repeat((4 - (klucz.length % 4)) % 4))
+      const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
+      const base64 = (key + "=".repeat((4 - (key.length % 4)) % 4))
         .replace(/-/g, "+")
         .replace(/_/g, "/");
-      const surowy = window.atob(base64);
-      const applicationServerKey = new Uint8Array(surowy.length);
-      for (let i = 0; i < surowy.length; i++)
-        applicationServerKey[i] = surowy.charCodeAt(i);
+      const raw = window.atob(base64);
+      const applicationServerKey = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++)
+        applicationServerKey[i] = raw.charCodeAt(i);
 
-      let subskrypcja: PushSubscription;
+      let subscription: PushSubscription;
       try {
-        subskrypcja = await rejestracja.pushManager.subscribe({
+        subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey,
         });
       } catch (e) {
-        // InvalidStateError: przeglądarka ma subskrypcję z innym kluczem VAPID (po rotacji kluczy).
-        // Cofamy starą i próbujemy jeszcze raz (tylko raz); inny błąd idzie dalej.
+        // After a VAPID key rotation the browser still holds a subscription with the old key: drop it and retry once
         if ((e as { name?: unknown } | null)?.name !== "InvalidStateError") throw e;
-        const stara = await rejestracja.pushManager.getSubscription();
-        if (stara) await stara.unsubscribe().catch(() => false);
-        subskrypcja = await rejestracja.pushManager.subscribe({
+        const stale = await registration.pushManager.getSubscription();
+        if (stale) await stale.unsubscribe().catch(() => false);
+        subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey,
         });
       }
-      const klucze = subskrypcja.toJSON().keys ?? {};
-      const zapis = await savePushDevice({
-        endpoint: subskrypcja.endpoint,
-        p256dh: klucze.p256dh ?? "",
-        auth: klucze.auth ?? "",
+      const keys = subscription.toJSON().keys ?? {};
+      const saved = await savePushDevice({
+        endpoint: subscription.endpoint,
+        p256dh: keys.p256dh ?? "",
+        auth: keys.auth ?? "",
       });
-      if (!zapis.ok) {
-        // Bez zapisu na serwerze subskrypcja byłaby martwa, więc ją cofamy
-        await subskrypcja.unsubscribe().catch(() => false);
-        setBlad(zapis.message);
-        setStan("wylaczony");
+      if (!saved.ok) {
+        // Without the server copy the subscription would be dead
+        await subscription.unsubscribe().catch(() => false);
+        setError(saved.message);
+        setStatus("off");
         return;
       }
-      setEndpoint(subskrypcja.endpoint);
-      setStan("wlaczony");
+      setEndpoint(subscription.endpoint);
+      setStatus("on");
     } catch {
-      setBlad("Nie udało się włączyć powiadomień.");
+      setError("Nie udało się włączyć powiadomień.");
     } finally {
-      setZajety(false);
+      setBusy(false);
     }
   }
 
-  async function wylacz() {
-    setZajety(true);
-    setBlad(null);
+  async function disable() {
+    setBusy(true);
+    setError(null);
     try {
-      const rejestracja = await navigator.serviceWorker.getRegistration("/");
-      const subskrypcja = await rejestracja?.pushManager.getSubscription();
-      const doUsuniecia = subskrypcja?.endpoint ?? endpoint;
-      if (doUsuniecia) {
-        const wynik = await removePushDevice(doUsuniecia);
-        if (!wynik.ok) {
-          setBlad("Nie udało się wyłączyć powiadomień.");
+      const registration = await navigator.serviceWorker.getRegistration("/");
+      const subscription = await registration?.pushManager.getSubscription();
+      const toRemove = subscription?.endpoint ?? endpoint;
+      if (toRemove) {
+        const result = await removePushDevice(toRemove);
+        if (!result.ok) {
+          setError("Nie udało się wyłączyć powiadomień.");
           return;
         }
       }
-      // Urządzenie już zniknęło z serwera, więc nieudane unsubscribe() nie jest błędem dla użytkownika
-      if (subskrypcja) await subskrypcja.unsubscribe().catch(() => false);
+      // The server no longer has the device, so a failed unsubscribe() is not an error for the user
+      if (subscription) await subscription.unsubscribe().catch(() => false);
       setEndpoint(null);
-      setStan("wylaczony");
+      setStatus("off");
     } catch {
-      setBlad("Nie udało się wyłączyć powiadomień.");
+      setError("Nie udało się wyłączyć powiadomień.");
     } finally {
-      setZajety(false);
+      setBusy(false);
     }
   }
 
-  return { stan, endpoint, blad, zajety, wlacz, wylacz };
+  return { status, endpoint, error, busy, enable, disable };
 }

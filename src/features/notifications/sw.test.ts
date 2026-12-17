@@ -4,100 +4,100 @@ import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 
-// public/sw.js uruchamiany w osobnym kontekście z udawanym `self` (bez przeglądarki)
-const KOD = readFileSync(join(process.cwd(), "public/sw.js"), "utf8");
+// public/sw.js runs in a separate context with a fake `self`, without a browser
+const SOURCE = readFileSync(join(process.cwd(), "public/sw.js"), "utf8");
 
-type Okno = {
+type FakeWindow = {
   navigate: ReturnType<typeof vi.fn>;
   focus: ReturnType<typeof vi.fn>;
 };
 
-function uruchom(okna: Okno[]) {
-  const sluchacze: Record<string, (e: unknown) => void> = {};
+function run(windows: FakeWindow[]) {
+  const listeners: Record<string, (e: unknown) => void> = {};
   const self = {
     location: { origin: "https://rhytm.example" },
-    addEventListener: (nazwa: string, fn: (e: unknown) => void) => {
-      sluchacze[nazwa] = fn;
+    addEventListener: (name: string, fn: (e: unknown) => void) => {
+      listeners[name] = fn;
     },
     clients: {
-      matchAll: vi.fn(async () => okna),
+      matchAll: vi.fn(async () => windows),
       openWindow: vi.fn(async () => null),
       claim: vi.fn(async () => undefined),
     },
     registration: { showNotification: vi.fn() },
   };
-  runInNewContext(KOD, { self, URL });
+  runInNewContext(SOURCE, { self, URL });
 
-  async function kliknij(url: unknown) {
-    let obietnica: Promise<unknown> = Promise.resolve();
-    sluchacze.notificationclick({
+  async function click(url: unknown) {
+    let promise: Promise<unknown> = Promise.resolve();
+    listeners.notificationclick({
       notification: { close: vi.fn(), data: { url } },
       waitUntil: (p: Promise<unknown>) => {
-        obietnica = p;
+        promise = p;
       },
     });
-    await obietnica;
+    await promise;
   }
-  return { self, sluchacze, kliknij };
+  return { self, listeners, click };
 }
 
-function okno(navigate: () => Promise<unknown>): Okno {
+function fakeWindow(navigate: () => Promise<unknown>): FakeWindow {
   return { navigate: vi.fn(navigate), focus: vi.fn(async () => undefined) };
 }
 
 describe("public/sw.js — notificationclick", () => {
-  it("adres z tej samej domeny → nawigacja otwartej karty i focus", async () => {
-    const karta = okno(async () => ({}));
-    const { self, kliknij } = uruchom([karta]);
-    await kliknij("/nawyki/1?x=1#a");
-    expect(karta.navigate).toHaveBeenCalledWith("/nawyki/1?x=1#a");
-    expect(karta.focus).toHaveBeenCalled();
+  it("same-origin address navigates the open tab and focuses it", async () => {
+    const tab = fakeWindow(async () => ({}));
+    const { self, click } = run([tab]);
+    await click("/nawyki/1?x=1#a");
+    expect(tab.navigate).toHaveBeenCalledWith("/nawyki/1?x=1#a");
+    expect(tab.focus).toHaveBeenCalled();
     expect(self.clients.openWindow).not.toHaveBeenCalled();
   });
 
-  it("obcy adres (open redirect) → /dzis", async () => {
-    const { self, kliknij } = uruchom([]);
-    await kliknij("https://zly.example/phishing");
+  it("foreign address (open redirect) falls back to /dzis", async () => {
+    const { self, click } = run([]);
+    await click("https://zly.example/phishing");
     expect(self.clients.openWindow).toHaveBeenCalledWith("/dzis");
-    await kliknij("//zly.example/x");
+    await click("//zly.example/x");
     expect(self.clients.openWindow).toHaveBeenLastCalledWith("/dzis");
-    await kliknij("javascript:alert(1)");
+    await click("javascript:alert(1)");
     expect(self.clients.openWindow).toHaveBeenLastCalledWith("/dzis");
   });
 
-  it("pełny adres tej samej domeny → tylko ścieżka", async () => {
-    const { self, kliknij } = uruchom([]);
-    await kliknij("https://rhytm.example/kalendarz?widok=dzien&data=2026-12-02");
+  it("full same-origin address is reduced to its path", async () => {
+    const { self, click } = run([]);
+    await click("https://rhytm.example/kalendarz?widok=dzien&data=2026-12-02");
     expect(self.clients.openWindow).toHaveBeenCalledWith(
       "/kalendarz?widok=dzien&data=2026-12-02",
     );
   });
 
-  it("navigate() odrzuca (karta niekontrolowana) → focus i nowe okno", async () => {
-    const karta = okno(async () => {
+  it("when navigate() rejects (uncontrolled tab), focuses it and opens a new window", async () => {
+    const tab = fakeWindow(async () => {
       throw new TypeError("not controlled");
     });
-    const { self, kliknij } = uruchom([karta]);
-    await kliknij("/strony/1");
-    expect(karta.focus).toHaveBeenCalled();
+    const { self, click } = run([tab]);
+    await click("/strony/1");
+    expect(tab.focus).toHaveBeenCalled();
     expect(self.clients.openWindow).toHaveBeenCalledWith("/strony/1");
   });
 
-  it("brak otwartych kart → nowe okno; brak adresu → /dzis", async () => {
-    const { self, kliknij } = uruchom([]);
-    await kliknij(undefined);
+  it("no open tabs opens a new window; no address means /dzis", async () => {
+    const { self, click } = run([]);
+    await click(undefined);
     expect(self.clients.openWindow).toHaveBeenCalledWith("/dzis");
   });
 
-  it("activate przejmuje otwarte karty (clients.claim)", async () => {
-    const { self, sluchacze } = uruchom([]);
-    let obietnica: Promise<unknown> = Promise.resolve();
-    sluchacze.activate({
+  it("activate claims the open tabs (clients.claim)", async () => {
+    const { self, listeners } = run([]);
+    let promise: Promise<unknown> = Promise.resolve();
+    listeners.activate({
       waitUntil: (p: Promise<unknown>) => {
-        obietnica = p;
+        promise = p;
       },
     });
-    await obietnica;
+    await promise;
     expect(self.clients.claim).toHaveBeenCalled();
   });
 });

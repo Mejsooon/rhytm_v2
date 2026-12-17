@@ -378,7 +378,7 @@ test.describe("ustawienia: powiadomienia", () => {
     const id = await zasiejNawyk(userId, { name: "Czytanie" });
 
     await page.goto("/ustawienia/powiadomienia");
-    const karta = page.getByTestId("karta-powiadomienia");
+    const karta = page.getByTestId("notification-channels-card");
     // CI nie ma kluczy VAPID → push nieskonfigurowany, przełącznik zablokowany
     await expect(
       karta.getByText("Push nie jest jeszcze skonfigurowany"),
@@ -393,7 +393,7 @@ test.describe("ustawienia: powiadomienia", () => {
     // Zapis bez „Zapisz”: czekamy na odpowiedź akcji serwera
     const zapis = () => page.waitForResponse(akcjaZapisu);
 
-    const rodzaje = page.getByTestId("karta-rodzaje");
+    const rodzaje = page.getByTestId("notification-kinds-card");
     const odnowienia = rodzaje.getByRole("switch", {
       name: "Odnowienia subskrypcji",
     });
@@ -413,7 +413,7 @@ test.describe("ustawienia: powiadomienia", () => {
       zapis(),
       rodzaje.getByRole("switch", { name: "Przypomnienia nawyków" }).click(),
     ]);
-    const nawyki = page.getByTestId("karta-przypomnienia-nawykow");
+    const nawyki = page.getByTestId("habit-reminders-card");
     await expect(nawyki.getByText("bez przypomnienia")).toBeVisible();
     await Promise.all([
       zapis(),

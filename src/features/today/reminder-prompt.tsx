@@ -13,7 +13,7 @@ const KLUCZ = "rhytm_przypomnienia_pozniej";
 
 export function ReminderPrompt({ title }: { title: string }) {
   const router = useRouter();
-  const { stan, blad, zajety, wlacz } = usePushDevice();
+  const { status: stan, error: blad, busy: zajety, enable: wlacz } = usePushDevice();
   // Do odczytu z przeglądarki pytania nie ma, więc nie mignie komuś, kto je już odłożył
   const [pozniej, setPozniej] = useState(true);
   useEffect(() => {
@@ -27,13 +27,13 @@ export function ReminderPrompt({ title }: { title: string }) {
 
   const [pytano, setPytano] = useState(false);
   useEffect(() => {
-    if (!pytano || stan !== "wlaczony") return;
+    if (!pytano || stan !== "on") return;
     toast("Przypomnienia włączone");
     router.refresh();
   }, [pytano, stan, router]);
 
   // Przeglądarka bez pusha, odmowa albo już włączone: nie ma o co pytać
-  if (pozniej || stan !== "wylaczony") return null;
+  if (pozniej || stan !== "off") return null;
 
   return (
     <div role="group" aria-label="Przypomnienia" className="mx-6 mt-3 mb-3.5 flex items-center gap-2 rounded-[8px] bg-[#eef4ef] py-3 pr-3.5 pl-4">
