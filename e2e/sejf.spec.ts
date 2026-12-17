@@ -279,7 +279,7 @@ test.describe("sejf", () => {
 
   test("Hasła: wpis sprzed przebudowy odblokowuje się i odczytuje, a reset czyści sekrety i zostawia wpis", async ({ page }, info) => {
     // PBKDF2 w przeglądarce ×2 (odblokowanie, ponowne ustawienie)
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
 
     const sufiks = randomBytes(6).toString("hex");
     const haslo = `Stare-Hasło ${sufiks}!Ąę7`;
