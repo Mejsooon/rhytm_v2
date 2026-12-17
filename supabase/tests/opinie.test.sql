@@ -1,7 +1,7 @@
 begin;
-select plan(5);
+select plan(6);
 
--- Opinie: zalogowany dodaje tylko swoje i niczego nie czyta.
+-- Opinie: zalogowany dodaje i czyta (do eksportu) tylko swoje, a niczego nie zmienia.
 insert into auth.users (id, email, raw_user_meta_data)
 values ('00000000-0000-0000-0000-00000000000a', 'a@test.pl', '{"display_name":"A"}'),
        ('00000000-0000-0000-0000-00000000000b', 'b@test.pl', '{"display_name":"B"}');
@@ -25,9 +25,15 @@ select throws_ok(
   $$insert into public.feedback (kind, message) values ('other', '   ')$$,
   '23514', null, 'pusta treść odrzucona'
 );
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
+insert into public.feedback (kind, message) values ('bug', 'Zgłoszenie B');
+select results_eq(
+  $$select f.message from public.feedback as f$$,
+  $$values ('Zgłoszenie B'::text)$$, 'zalogowany czyta tylko swoje zgłoszenia'
+);
 select throws_ok(
-  $$select * from public.feedback$$,
-  '42501', null, 'zalogowany nie czyta zgłoszeń'
+  $$update public.feedback set message = 'x'$$,
+  '42501', null, 'zalogowany nie zmienia zgłoszeń'
 );
 
 reset role;

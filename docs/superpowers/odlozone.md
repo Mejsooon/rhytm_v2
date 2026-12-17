@@ -2,14 +2,6 @@
 
 Lista skrócona 17.12: wpisy sprzed 11.12 dotyczyły głównie telefonu i ekranów sprzed redesignu. Pełna dawna lista jest w historii gita (`git show 7b154691:docs/superpowers/odlozone.md`). Nowe sekcje dopisuj na dole.
 
-## Pakiet 2: bezpieczeństwo i dane (następny)
-
-- Zablokowanie sejfu w jednej karcie nie blokuje pozostałych (`BroadcastChannel`), a karta wrócona z pamięci przeglądarki (bfcache) może być nadal odblokowana (`pagehide`).
-- „Wyloguj” w kreatorze onboardingu (`onboarding/wizard.tsx`) nie wypisuje przeglądarki z powiadomień push; zwykłe wylogowanie (`SignOutForm`) to robi.
-- Eksport danych (`/api/eksport`) nie ma powiadomień (`notifications`) ani zgłoszeń (`feedback`); o zgłoszeniach nie wspomina też polityka prywatności.
-- „Plan na dziś” o 7:30 liczy posiłki z Odżywiania, gdy tego modułu nie ma na koncie (`add_module_notifications`, `x.posilki`). Wymaga migracji.
-- Sprawdzić: czy blok z polem Sekret da się przez API przepiąć na zwykłą stronę (`page_blocks_system_guard`).
-
 ## Osobne decyzje
 
 - **CSP z nonce** (ochrona przed wstrzykniętym kodem, ważna dla sejfu): osobny pakiet przed betą.
@@ -18,6 +10,7 @@ Lista skrócona 17.12: wpisy sprzed 11.12 dotyczyły głównie telefonu i ekran�
 ## Ze starszych wpisów, nadal aktualne
 
 - Brak limitu liczby zgłoszeń na konto (`feedback`).
+- Polityka prywatności to jeszcze zaślepka; w treści uwzględnić zgłoszenia (`feedback`) i powiadomienia.
 - Eksport danych powstaje w pamięci i nie ma limitu wywołań.
 - Przypomnienie oznaczone jako wysłane przepada bez ponowienia, gdy trasa na Vercelu zwróci błąd.
 - Zamknięcie karty w ciągu 5 s od usunięcia bloku: zapis może się przerwać i blok wróci (`use-deferred-delete.ts`, potrzebny `keepalive`).

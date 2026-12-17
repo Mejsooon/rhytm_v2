@@ -895,3 +895,69 @@ it("wylogowanie w innej karcie zabiera klucz", async () => {
   await expect(widok.result.current.encrypt("x")).rejects.toThrow();
   zgloszenia.mockRestore();
 });
+
+describe("kilka kart", () => {
+  // Wiadomość trafia do pozostałych kanałów o tej nazwie, jak w przeglądarce
+  class Kanal {
+    static otwarte = new Set<Kanal>();
+    onmessage: ((e: { data: unknown }) => void) | null = null;
+    constructor(public nazwa: string) {
+      Kanal.otwarte.add(this);
+    }
+    postMessage(data: unknown) {
+      for (const k of Kanal.otwarte) if (k !== this && k.nazwa === this.nazwa) k.onmessage?.({ data });
+    }
+    close() {
+      Kanal.otwarte.delete(this);
+    }
+  }
+  beforeEach(() => {
+    Kanal.otwarte.clear();
+    vi.stubGlobal("BroadcastChannel", Kanal);
+  });
+  const otworz = async () => {
+    const karta = await zamontuj();
+    await act(async () => {
+      await karta.result.current.unlock(HASLO);
+    });
+    expect(karta.result.current.status).toBe("odblokowany");
+    return karta;
+  };
+
+  it("przycisk blokuje sejf we wszystkich kartach", async () => {
+    const [a, b] = [await otworz(), await otworz()];
+    act(() => a.result.current.lock());
+    expect(a.result.current.status).toBe("zablokowany");
+    expect(b.result.current.status).toBe("zablokowany");
+    expect(await b.result.current.decrypt({ v: 1, g: 3, iv: "", ct: "" })).toBeNull();
+  });
+
+  it("bezczynność jednej karty nie blokuje drugiej, w której ktoś pracuje", async () => {
+    const a = await otworz();
+    await act(async () => void vi.advanceTimersByTime(PIEC_MIN - 2000));
+    const b = await otworz();
+    await act(async () => void vi.advanceTimersByTime(4000));
+    expect(a.result.current.status).toBe("zablokowany");
+    expect(b.result.current.status).toBe("odblokowany");
+  });
+
+  it("reset w jednej karcie od razu zabiera klucz i sejf w drugiej", async () => {
+    const [a, b] = [await otworz(), await otworz()];
+    resetVault.mockResolvedValue({ ok: true, cleared: 0 });
+    getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
+    await act(async () => {
+      await a.result.current.reset();
+    });
+    await act(async () => {});
+    expect(b.result.current.status).toBe("brak");
+  });
+
+  it("strona odłożona w pamięci przeglądarki wraca zablokowana", async () => {
+    const a = await otworz();
+    const ukryj = (persisted: boolean) => act(() => void window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted })));
+    ukryj(false);
+    expect(a.result.current.status).toBe("odblokowany");
+    ukryj(true);
+    expect(a.result.current.status).toBe("zablokowany");
+  });
+});

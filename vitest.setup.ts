@@ -9,6 +9,10 @@ if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
 }
 
+// BroadcastChannel z Node łączy pliki testowe biegnące równolegle w jednym procesie: blokada sejfu z jednego psułaby drugi.
+// Test, który go potrzebuje, podstawia własny.
+Object.defineProperty(globalThis, "BroadcastChannel", { value: undefined, configurable: true, writable: true });
+
 // Bez globals RTL nie sprząta sam — odmontuj drzewa po każdym teście
 afterEach(cleanup);
 
