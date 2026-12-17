@@ -6,31 +6,31 @@ import { useEffect, useState } from "react";
 import { Button, FormDialog } from "@/components/controls";
 import { LIMIT_EVENT, LIMIT_INFO, limitTitle, PRICE, type LimitKind } from "./limits";
 
-// Okno limitu planu Free. Otwiera je showLimit().
+// Opened by showLimit()
 export function LimitDialog() {
-  const [rodzaj, setRodzaj] = useState<LimitKind | null>(null);
+  const [kind, setKind] = useState<LimitKind | null>(null);
   useEffect(() => {
-    const otworz = (e: Event) => setRodzaj((e as CustomEvent<LimitKind>).detail);
-    window.addEventListener(LIMIT_EVENT, otworz);
-    return () => window.removeEventListener(LIMIT_EVENT, otworz);
+    const onLimit = (e: Event) => setKind((e as CustomEvent<LimitKind>).detail);
+    window.addEventListener(LIMIT_EVENT, onLimit);
+    return () => window.removeEventListener(LIMIT_EVENT, onLimit);
   }, []);
-  if (!rodzaj) return null;
-  const zamknij = () => setRodzaj(null);
-  const { module, unit, limit } = LIMIT_INFO[rodzaj];
+  if (!kind) return null;
+  const close = () => setKind(null);
+  const { module, unit, limit } = LIMIT_INFO[kind];
 
   return (
     <FormDialog
       open
-      onOpenChange={(o) => !o && zamknij()}
-      title={limitTitle(rodzaj)}
+      onOpenChange={(o) => !o && close()}
+      title={limitTitle(kind)}
       description="To limit planu Free. Pro nie ma limitów w żadnym module."
       footer={
         <>
-          <Button variant="ghost" onClick={zamknij}>
+          <Button variant="ghost" onClick={close}>
             Nie teraz
           </Button>
           <Button asChild variant="primary">
-            <Link href="/ustawienia/plan" onClick={zamknij}>
+            <Link href="/ustawienia/plan" onClick={close}>
               Porównaj plany · {PRICE.month} / mies.
             </Link>
           </Button>

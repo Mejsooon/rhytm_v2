@@ -11,16 +11,16 @@ import { cn } from "@/lib/utils";
 import { LIMIT_INFO, LIMIT_KINDS, PRICE, type LimitKind } from "./limits";
 
 export type Plan = "free" | "pro";
-type Okres = "month" | "year";
+type Period = "month" | "year";
 
-const OKRESY = [
+const PERIODS = [
   { value: "month", label: "Miesięcznie" },
   { value: "year", label: "Rocznie −17%" },
 ] as const;
-const cena = (o: Okres) => `${PRICE[o]} / ${o === "month" ? "mies." : "rok"}`;
+const price = (p: Period) => `${PRICE[p]} / ${p === "month" ? "mies." : "rok"}`;
 
-// Jeszcze nie działają, więc nie obiecujemy ich w zamian za Pro
-const WKROTCE = [
+// Not available yet, so they are not promised as part of Pro
+const COMING_SOON = [
   ["Historia statystyk", "6 mies.", "pełna"],
   ["Import z Garmin i Amazfit", "—", "tak"],
   ["Plany treningowe od trenera", "—", "tak"],
@@ -31,30 +31,30 @@ const TD = "h-11 border-t border-black/[.07] px-4 first:pl-6 last:pr-6";
 const FREE = "w-[150px] text-right font-mono text-[12.5px] tabular-nums";
 const PRO = "w-[170px] text-right font-mono text-[12.5px] tabular-nums";
 
-function Pusto({ tytul, opis, children }: { tytul: string; opis: string; children?: ReactNode }) {
+function EmptyNote({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-1 border-t border-black/[.07] px-6 py-7 text-center text-muted-foreground">
       {children}
-      <b className="mt-1 text-[13px] font-medium text-[#3f3f46]">{tytul}</b>
-      <span className="text-xs">{opis}</span>
+      <b className="mt-1 text-[13px] font-medium text-[#3f3f46]">{title}</b>
+      <span className="text-xs">{description}</span>
     </div>
   );
 }
 
-// „Plan i płatności” (CMSettingsPlan, CMSettingsPlanPro). Płatności jeszcze nie ma: okno zakupu pokazuje cenę i mówi to wprost,
-// a konto Pro nie ma czego odnawiać ani anulować.
+// There are no payments yet: the purchase dialog shows the price and says so, and a Pro account has nothing to renew or
+// cancel
 export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind, number> }) {
-  const [okres, setOkres] = useState<Okres>("month");
-  const [okno, setOkno] = useState(false);
-  // Okno leży nad trasą, a Next chowa trasę razem ze stanem, więc przy wyjściu zamykamy je sami
-  useLayoutEffect(() => () => setOkno(false), []);
+  const [period, setPeriod] = useState<Period>("month");
+  const [dialogOpen, setDialogOpen] = useState(false);
+  // The dialog lies above the route, and Next hides the route together with its state, so close it on leaving
+  useLayoutEffect(() => () => setDialogOpen(false), []);
   const pro = plan === "pro";
-  const naLimicie = LIMIT_KINDS.filter((k) => usage[k] >= LIMIT_INFO[k].limit).length;
+  const atLimitCount = LIMIT_KINDS.filter((k) => usage[k] >= LIMIT_INFO[k].limit).length;
 
   return (
     <>
       <Section
-        testId="karta-plan"
+        testId="plan-card"
         nr="02"
         title="Obecny plan"
         description={pro ? "Wszystkie moduły bez limitów." : "Bez karty i bez limitu czasu. Limity dotyczą liczby modułów i elementów w nich."}
@@ -74,27 +74,27 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
               {pro ? "bez opłat, dopóki płatności nie są aktywne" : "0 zł · na zawsze · bez karty"}
             </span>
           </div>
-          {!pro && <Button onClick={() => setOkno(true)}>Przejdź na Pro</Button>}
+          {!pro && <Button onClick={() => setDialogOpen(true)}>Przejdź na Pro</Button>}
         </div>
       </Section>
 
       <Section
-        testId="karta-limity"
+        testId="limits-card"
         nr="03"
         title={pro ? "Wykorzystanie" : "Limity planu Free"}
         name={pro ? "Wykorzystanie" : "Limity"}
         description={pro ? "Ile elementów masz w modułach. W Pro nie ma limitów." : "Ile miejsca zostało w każdym module. Pro znosi wszystkie limity."}
-        meta={pro ? "bez limitu" : `Free · ${naLimicie} z ${LIMIT_KINDS.length} na limicie`}
+        meta={pro ? "bez limitu" : `Free · ${atLimitCount} z ${LIMIT_KINDS.length} na limicie`}
       >
         {LIMIT_KINDS.map((k) => {
           const { limit, module, unit } = LIMIT_INFO[k];
-          const pelne = !pro && usage[k] >= limit;
+          const atLimit = !pro && usage[k] >= limit;
           return (
             <Row
               key={k}
               title={module}
-              warn={pelne}
-              description={`${unit} · ${pro ? "bez limitu" : pelne ? "limit wykorzystany" : `zostało ${limit - usage[k]}`}`}
+              warn={atLimit}
+              description={`${unit} · ${pro ? "bez limitu" : atLimit ? "limit wykorzystany" : `zostało ${limit - usage[k]}`}`}
             >
               {pro ? (
                 <span aria-hidden="true" className="h-2 w-[200px] rounded-full bg-[repeating-linear-gradient(90deg,#3f7350_0_10px,#6b9a78_10px_20px)]" />
@@ -104,7 +104,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
                   value={Math.min(usage[k], limit)}
                   max={limit}
                   getValueLabel={() => `${usage[k]} z ${limit}`}
-                  className={cn("w-[200px] bg-black/[.06] [&>*]:rounded-full [&>*]:bg-[#3f7350]", pelne && "[&>*]:bg-[#d97706]")}
+                  className={cn("w-[200px] bg-black/[.06] [&>*]:rounded-full [&>*]:bg-[#3f7350]", atLimit && "[&>*]:bg-[#d97706]")}
                 />
               )}
               <b className="w-[76px] text-right font-mono text-[12.5px] font-medium whitespace-nowrap tabular-nums">{pro ? usage[k] : `${usage[k]} / ${limit}`}</b>
@@ -115,12 +115,12 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
 
       {!pro && (
         <Section
-          testId="karta-porownanie"
+          testId="comparison-card"
           nr="04"
           title="Porównaj plany"
           name="Free · Pro"
           description="Rocznie płacisz za 10 miesięcy."
-          meta={<Seg label="Okres rozliczenia" value={okres} onChange={setOkres} options={OKRESY} />}
+          meta={<Seg label="Okres rozliczenia" value={period} onChange={setPeriod} options={PERIODS} />}
         >
           <table className="w-full border-collapse border-t border-black/[.07] text-sm">
             <thead>
@@ -142,7 +142,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
                   Cena
                 </th>
                 <td className={cn(TD, FREE, "text-[#52525b]")}>0 zł</td>
-                <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>{cena(okres)}</td>
+                <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>{price(period)}</td>
               </tr>
               {LIMIT_KINDS.map((k) => (
                 <tr key={k}>
@@ -153,19 +153,19 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
                   <td className={cn(TD, PRO, "bg-[#f6faf7] font-medium text-[#1d3527]")}>bez limitu</td>
                 </tr>
               ))}
-              {WKROTCE.map(([nazwa, free, zPro]) => (
-                <tr key={nazwa}>
+              {COMING_SOON.map(([name, free, inPro]) => (
+                <tr key={name}>
                   <th scope="row" className={cn(TD, "text-left font-normal text-muted-foreground")}>
-                    {nazwa} <span className="text-xs">(wkrótce)</span>
+                    {name} <span className="text-xs">(wkrótce)</span>
                   </th>
                   <td className={cn(TD, FREE, "text-muted-foreground")}>{free}</td>
-                  <td className={cn(TD, PRO, "bg-[#f6faf7] text-muted-foreground")}>{zPro}</td>
+                  <td className={cn(TD, PRO, "bg-[#f6faf7] text-muted-foreground")}>{inPro}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <div className="flex min-h-[72px] items-center justify-end rounded-b-[12px] border-t border-black/[.07] bg-[#fafafa] px-6 py-3">
-            <Button onClick={() => setOkno(true)}>Przejdź na Pro · {cena(okres)}</Button>
+            <Button onClick={() => setDialogOpen(true)}>Przejdź na Pro · {price(period)}</Button>
           </div>
         </Section>
       )}
@@ -175,9 +175,9 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
         title="Metoda płatności"
         description={pro ? "Płatności nie są jeszcze aktywne. Pro działa bez opłat." : "Karta albo BLIK, dodasz ją przy przejściu na Pro."}
       >
-        <Pusto tytul="Brak zapisanej metody płatności" opis="Pojawi się tu po pierwszej płatności.">
+        <EmptyNote title="Brak zapisanej metody płatności" description="Pojawi się tu po pierwszej płatności.">
           <CreditCard aria-hidden="true" className="size-4" />
-        </Pusto>
+        </EmptyNote>
       </Section>
       <Section
         nr={pro ? "05" : "06"}
@@ -185,26 +185,26 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
         description={pro ? "PDF z danymi podanymi przy płatności." : "Do pobrania jako PDF. Dane do faktury podasz przy płatności."}
         meta="0"
       >
-        <Pusto tytul="Brak faktur" opis={pro ? "Pierwsza pojawi się po pierwszej płatności." : "Pierwsza pojawi się po opłaceniu Pro."} />
+        <EmptyNote title="Brak faktur" description={pro ? "Pierwsza pojawi się po pierwszej płatności." : "Pierwsza pojawi się po opłaceniu Pro."} />
       </Section>
 
-      {okno && (
+      {dialogOpen && (
         <SportDialog
           kk=":: Plan · Rhytm Pro"
           title="Przejdź na Rhytm Pro"
           description="Bez limitów w modułach."
           pending={false}
           cancelLabel={null}
-          onClose={() => setOkno(false)}
-          actions={<Button onClick={() => setOkno(false)}>Rozumiem</Button>}
+          onClose={() => setDialogOpen(false)}
+          actions={<Button onClick={() => setDialogOpen(false)}>Rozumiem</Button>}
         >
           <div className="flex flex-col items-start gap-3.5">
-            <Seg label="Okres rozliczenia Pro" value={okres} onChange={setOkres} options={OKRESY} />
+            <Seg label="Okres rozliczenia Pro" value={period} onChange={setPeriod} options={PERIODS} />
             <dl className="m-0 w-full rounded-[8px] border border-black/[.07] text-[13.5px]">
               {[
                 ["Plan", "Rhytm Pro"],
-                ["Okres", okres === "month" ? "miesięcznie" : "rocznie · 12 mies."],
-                ["Cena", PRICE[okres]],
+                ["Okres", period === "month" ? "miesięcznie" : "rocznie · 12 mies."],
+                ["Cena", PRICE[period]],
               ].map(([k, v], i) => (
                 <div key={k} className={cn("flex h-10 items-center justify-between gap-3 border-t border-black/[.07] px-3.5 first:border-t-0", i === 2 && "rounded-b-[8px] bg-[#fafafa]")}>
                   <dt>{k}</dt>

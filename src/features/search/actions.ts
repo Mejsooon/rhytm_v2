@@ -27,9 +27,8 @@ import { rangeText, whenText } from "@/features/travel/model";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime, safeTimezone } from "@/lib/time/timezones";
 
-// Wyszukiwanie globalne (ekran /szukaj): strony i wiersze tabel, bloki kalendarza, nawyki, sport, książki, kursy, projekty i ich zadania, wyjazdy z planem i rezerwacjami, przepisy.
-// Tylko dane zalogowanego użytkownika (RLS + jawny filtr user_id). Sejf: nigdy pola Sekret
-// ani wiersze modułu Hasła — te wiersze nie są nawet pobierane.
+// Only data of the signed-in user (RLS plus an explicit user_id filter). The vault: never secret fields or rows of the
+// passwords module; those rows are not even fetched.
 
 export type SearchItem = { title: string; meta: string; href: string };
 export type SearchGroup = {
@@ -41,24 +40,23 @@ export type SearchResult =
   | { ok: false; message: string };
 
 const LIMIT = 5;
-const MIN_ZNAKOW = 2;
-const MAX_ZNAKOW = 80;
-// Okno szukania najbliższego wystąpienia bloku i zakres odhaczeń do serii
-const DNI_DO_PRZODU = 60;
-const DNI_ODHACZEN = 366;
-const DNI = ["", "pn", "wt", "śr", "czw", "pt", "sob", "nd"];
+const MIN_CHARS = 2;
+const MAX_CHARS = 80;
+// How far ahead to look for the next occurrence of a block, and how many days of checks count towards a streak
+const DAYS_AHEAD = 60;
+const CHECK_DAYS = 366;
+const WEEKDAYS = ["", "pn", "wt", "śr", "czw", "pt", "sob", "nd"];
 
-const frazaSchema = z.string().trim().max(MAX_ZNAKOW, "Fraza jest za długa.");
+const querySchema = z.string().trim().max(MAX_CHARS, "Fraza jest za długa.");
 
 export async function searchAll(q: string): Promise<SearchResult> {
-  const sprawdzona = frazaSchema.safeParse(q);
-  if (!sprawdzona.success) {
-    return { ok: false, message: sprawdzona.error.issues[0]?.message ?? "Nieprawidłowa fraza." };
+  const parsed = querySchema.safeParse(q);
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Nieprawidłowa fraza." };
   }
-  // PostgREST zamienia `*` w ilike na `%` i nie da się go escapować, więc gwiazdki usuwamy z frazy
-  const fraza = sprawdzona.data.replace(/\*/g, "").trim();
-  // Za krótka fraza = stan pusty, bez żadnych zapytań
-  if (fraza.length < MIN_ZNAKOW) return { ok: true, groups: [] };
+  // PostgREST turns `*` in ilike into `%` and it cannot be escaped, so asterisks are removed from the query
+  const query = parsed.data.replace(/\*/g, "").trim();
+  if (query.length < MIN_CHARS) return { ok: true, groups: [] };
 
   const supabase = await createClient();
   const {
@@ -66,20 +64,19 @@ export async function searchAll(q: string): Promise<SearchResult> {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  // Wzorzec ilike: \ % _ są zwykłymi znakami frazy, nie symbolami wieloznacznymi
-  const wzorzec = `%${fraza.replace(/[\\%_]/g, (znak) => `\\${znak}`)}%`;
+  // In ilike \ % _ are ordinary characters of the query, not wildcards
+  const pattern = `%${query.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 
-  // Wartość w cudzysłowie dla .or() (przecinki i nawiasy we frazie nie rozbijają filtra): \ i " poprzedza \
-  const wCudzyslowie = `"${wzorzec.replace(/[\\"]/g, (znak) => `\\${znak}`)}"`;
-  const pasujeNauka = ["nauka", "ksiazki", "kursy"].some((nazwa) => nazwa.includes(bezOgonkow(fraza)));
-  const pasujaProjekty = "projekty".includes(bezOgonkow(fraza));
-  const pasujaPodroze = ["podroze", "wyjazdy"].some((nazwa) => nazwa.includes(bezOgonkow(fraza)));
-  const pasujeOdzywianie = ["odzywianie", "przepisy"].some((nazwa) => nazwa.includes(bezOgonkow(fraza)));
+  // Quoted value for .or(), so commas and brackets in the query do not break the filter: \ goes before \ and "
+  const quotedPattern = `"${pattern.replace(/[\\"]/g, (char) => `\\${char}`)}"`;
+  const matchesLearn = ["nauka", "ksiazki", "kursy"].some((name) => name.includes(bezOgonkow(query)));
+  const matchesProjects = "projekty".includes(bezOgonkow(query));
+  const matchesTravel = ["podroze", "wyjazdy"].some((name) => name.includes(bezOgonkow(query)));
+  const matchesFood = ["odzywianie", "przepisy"].some((name) => name.includes(bezOgonkow(query)));
 
-  // Krok 1: równolegle, każde zapytanie z user_id i limitem
   const [
-    profilWynik, stronyWynik, polaWynik, blokiWynik, nawykiWynik, sportWynik, szablonyWynik, cwiczeniaWynik, ksiazkiWynik, kursyWynik, wToku,
-    projektyWynik, zadaniaWynik, ileProjektow, przepisyWynik, ilePrzepisow, wyjazdyWynik, punktyWynik, rezerwacjeWynik,
+    profileResult, pagesResult, fieldsResult, blocksResult, habitsResult, sportResult, templatesResult, exercisesResult, booksResult, coursesResult, learnCount,
+    projectsResult, tasksResult, projectCount, recipesResult, recipeCount, tripsResult, pointsResult, bookingsResult,
   ] =
     await Promise.all([
       supabase
@@ -87,22 +84,23 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .select("timezone, week_start, clock")
         .eq("user_id", user.id)
         .maybeSingle(),
-      // Strony użytkownika z liczbą wierszy głównych i systemowe (Hasła wyłącznie po tytule i bez licznika wierszy); bez dawnych stron Książek i Projektów
+      // The user's pages with the number of top-level rows, and system pages (passwords only by title, without a row
+      // count); without the former books and projects pages
       supabase
         .from("pages")
         .select("id, title, is_system, hidden, template_key, page_blocks(page_rows(count))")
         .eq("user_id", user.id)
-        // Ukryć można było tylko dawne moduły; strony użytkownika są zawsze
+        // Only former modules could be hidden; the user's pages always count
         .or("hidden.eq.false,is_system.eq.false")
         .or(NOT_MOVED)
         .is("deleted_at", null)
         .is("page_blocks.deleted_at", null)
         .is("page_blocks.page_rows.deleted_at", null)
         .is("page_blocks.page_rows.parent_id", null)
-        .ilike("title", wzorzec)
+        .ilike("title", pattern)
         .order("position", { ascending: true })
         .limit(LIMIT),
-      // Pola tytułowe bloków nieusuniętych na stronach nieusuniętych i nie systemowych; nigdy Sekret
+      // Title fields only; never secret ones
       supabase
         .from("page_fields")
         .select(
@@ -117,14 +115,14 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .from("blocks")
         .select("*, block_exceptions(*)")
         .eq("user_id", user.id)
-        .ilike("title", wzorzec)
+        .ilike("title", pattern)
         .order("start_local", { ascending: false })
         .limit(LIMIT),
       supabase
         .from("habits")
         .select("*, habit_schedules(*)")
         .eq("user_id", user.id)
-        .ilike("name", wzorzec)
+        .ilike("name", pattern)
         .order("name", { ascending: true })
         .limit(LIMIT),
       supabase
@@ -132,21 +130,21 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .select("id, title, type, start_local, runs(distance_km)")
         .eq("user_id", user.id)
         .eq("draft", false)
-        .ilike("title", wzorzec)
+        .ilike("title", pattern)
         .order("start_local", { ascending: false })
         .limit(LIMIT),
       supabase
         .from("workout_templates")
         .select("id, name, workout_template_items(count)")
         .eq("user_id", user.id)
-        .ilike("name", wzorzec)
+        .ilike("name", pattern)
         .order("name", { ascending: true })
         .limit(LIMIT),
       supabase
         .from("exercises")
         .select("id, name")
         .eq("user_id", user.id)
-        .ilike("name", wzorzec)
+        .ilike("name", pattern)
         .order("name", { ascending: true })
         .limit(LIMIT),
       supabase
@@ -154,7 +152,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .select("title, author, status")
         .eq("user_id", user.id)
         .is("deleted_at", null)
-        .or(`title.ilike.${wCudzyslowie},author.ilike.${wCudzyslowie}`)
+        .or(`title.ilike.${quotedPattern},author.ilike.${quotedPattern}`)
         .order("title", { ascending: true })
         .limit(LIMIT),
       supabase
@@ -162,20 +160,20 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .select("id, title, platform, status")
         .eq("user_id", user.id)
         .is("deleted_at", null)
-        .ilike("title", wzorzec)
+        .ilike("title", pattern)
         .order("title", { ascending: true })
         .limit(LIMIT),
-      // Błąd licznika chowa tylko liczbę przy module
-      pasujeNauka ? loadLearnCount(supabase, user.id).catch(() => 0) : 0,
+      // A counter error hides only the number next to the module
+      matchesLearn ? loadLearnCount(supabase, user.id).catch(() => 0) : 0,
       supabase
         .from("projects")
         .select("id, title, status, project_areas(name)")
         .eq("user_id", user.id)
         .is("deleted_at", null)
-        .ilike("title", wzorzec)
+        .ilike("title", pattern)
         .order("title", { ascending: true })
         .limit(LIMIT),
-      // Otwarte zadania żywych, niezakończonych projektów
+      // Open tasks of live, unfinished projects
       supabase
         .from("project_tasks")
         .select("id, title, projects!inner(id, title)")
@@ -184,10 +182,10 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .is("deleted_at", null)
         .is("projects.deleted_at", null)
         .neq("projects.status", "done")
-        .ilike("title", wzorzec)
+        .ilike("title", pattern)
         .order("title", { ascending: true })
         .limit(LIMIT),
-      pasujaProjekty
+      matchesProjects
         ? loadProjectCount(supabase, user.id).catch((e) => {
             console.error("Szukaj: nie udało się policzyć projektów", e);
             return 0;
@@ -198,22 +196,22 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .select("id, name, meal, time_min")
         .eq("user_id", user.id)
         .is("deleted_at", null)
-        .ilike("name", wzorzec)
+        .ilike("name", pattern)
         .order("name", { ascending: true })
         .limit(LIMIT),
-      pasujeOdzywianie
+      matchesFood
         ? loadRecipeCount(supabase, user.id).catch((e) => {
             console.error("Szukaj: nie udało się policzyć przepisów", e);
             return 0;
           })
         : 0,
-      // Wyjazdy także minione, od najnowszych
+      // Past trips too, newest first
       supabase
         .from("trips")
         .select("id, title, start_date, end_date")
         .eq("user_id", user.id)
         .is("deleted_at", null)
-        .or(`title.ilike.${wCudzyslowie},country.ilike.${wCudzyslowie}`)
+        .or(`title.ilike.${quotedPattern},country.ilike.${quotedPattern}`)
         .order("start_date", { ascending: false })
         .limit(LIMIT),
       supabase
@@ -222,7 +220,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .eq("user_id", user.id)
         .is("deleted_at", null)
         .is("trips.deleted_at", null)
-        .or(`title.ilike.${wCudzyslowie},place.ilike.${wCudzyslowie}`)
+        .or(`title.ilike.${quotedPattern},place.ilike.${quotedPattern}`)
         .order("created_at", { ascending: false })
         .limit(LIMIT),
       supabase
@@ -231,291 +229,281 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .eq("user_id", user.id)
         .is("deleted_at", null)
         .is("trips.deleted_at", null)
-        .or(`title.ilike.${wCudzyslowie},code.ilike.${wCudzyslowie}`)
+        .or(`title.ilike.${quotedPattern},code.ilike.${quotedPattern}`)
         .order("created_at", { ascending: false })
         .limit(LIMIT),
     ]);
 
   if (
-    [stronyWynik, polaWynik, blokiWynik, nawykiWynik, sportWynik, szablonyWynik, cwiczeniaWynik, ksiazkiWynik, kursyWynik].some((w) => w.error)
+    [pagesResult, fieldsResult, blocksResult, habitsResult, sportResult, templatesResult, exercisesResult, booksResult, coursesResult].some((r) => r.error)
   ) {
     return { ok: false, message: "Nie udało się wyszukać." };
   }
-  // Błąd Projektów chowa tylko ich wyniki
-  for (const w of [projektyWynik, zadaniaWynik]) if (w.error) console.error("Szukaj: nie udało się przeszukać Projektów", w.error);
-  // Tak samo błąd Odżywiania
-  if (przepisyWynik.error) console.error("Szukaj: nie udało się przeszukać przepisów", przepisyWynik.error);
-  for (const w of [wyjazdyWynik, punktyWynik, rezerwacjeWynik]) if (w.error) console.error("Szukaj: nie udało się przeszukać Podróży", w.error);
+  // Errors of projects, food and travel hide only their own results
+  for (const r of [projectsResult, tasksResult]) if (r.error) console.error("Szukaj: nie udało się przeszukać Projektów", r.error);
+  if (recipesResult.error) console.error("Szukaj: nie udało się przeszukać przepisów", recipesResult.error);
+  for (const r of [tripsResult, pointsResult, bookingsResult]) if (r.error) console.error("Szukaj: nie udało się przeszukać Podróży", r.error);
 
-  const timezone = safeTimezone(profilWynik.data?.timezone);
-  const weekStart = profilWynik.data?.week_start === "sun" ? "sun" : "mon";
-  const clock = profilWynik.data?.clock === "12" ? "12" : "24";
-  const dzis = todayIso(timezone);
+  const timezone = safeTimezone(profileResult.data?.timezone);
+  const weekStart = profileResult.data?.week_start === "sun" ? "sun" : "mon";
+  const clock = profileResult.data?.clock === "12" ? "12" : "24";
+  const today = todayIso(timezone);
 
-  // Krok 2 (zależny od kroku 1): wiersze po polach tytułowych oraz odhaczenia znalezionych nawyków
-  // Strona systemowa jest odrzucana jeszcze raz po stronie serwera aplikacji (obrona w głąb);
-  // wiersze dawnych stron Książek i Projektów są w ich modułach
-  const pola = (polaWynik.data ?? []).filter(
-    (p) =>
-      p.page_blocks &&
-      p.page_blocks.pages &&
-      p.page_blocks.pages.template_key !== "passwords" &&
-      !MOVED_PAGES[p.page_blocks.pages.template_key ?? ""],
+  // The application server rejects the passwords page once more (defense in depth); rows of the former books and
+  // projects pages live in their modules
+  const fields = (fieldsResult.data ?? []).filter(
+    (f) =>
+      f.page_blocks &&
+      f.page_blocks.pages &&
+      f.page_blocks.pages.template_key !== "passwords" &&
+      !MOVED_PAGES[f.page_blocks.pages.template_key ?? ""],
   );
-  const idPolTytulowych = pola.map((p) => p.id);
-  const idBlokow = [...new Set(pola.map((p) => p.block_id))];
-  const nawykiWiersze = nawykiWynik.data ?? [];
-  const idNawykow = nawykiWiersze.map((n) => n.id);
+  const titleFieldIds = fields.map((f) => f.id);
+  const blockIds = [...new Set(fields.map((f) => f.block_id))];
+  const habitRows = habitsResult.data ?? [];
+  const habitIds = habitRows.map((h) => h.id);
 
-  const [wierszeWynik, odhaczeniaWynik, ileWyjazdow] = await Promise.all([
-    idPolTytulowych.length === 0
+  const [rowsResult, checksResult, tripCount] = await Promise.all([
+    titleFieldIds.length === 0
       ? Promise.resolve({ data: [], error: null })
       : supabase
           .from("page_rows")
-          // Tylko wartości pól tytułowych (aliasy t0, t1…), nigdy cały `values` wiersza
-          .select(["id", "block_id", ...idPolTytulowych.map((id, i) => `t${i}:values->>${id}`)].join(","))
+          // Only values of title fields (aliases t0, t1…), never the whole `values` of a row
+          .select(["id", "block_id", ...titleFieldIds.map((id, i) => `t${i}:values->>${id}`)].join(","))
           .eq("user_id", user.id)
           .is("deleted_at", null)
-          .in("block_id", idBlokow)
-          .or(idPolTytulowych.map((id) => `values->>${id}.ilike.${wCudzyslowie}`).join(","))
+          .in("block_id", blockIds)
+          .or(titleFieldIds.map((id) => `values->>${id}.ilike.${quotedPattern}`).join(","))
           .order("updated_at", { ascending: false })
           .limit(LIMIT),
-    idNawykow.length === 0
+    habitIds.length === 0
       ? Promise.resolve({ data: [], error: null })
       : supabase
           .from("habit_checks")
           .select("habit_id, date")
           .eq("user_id", user.id)
-          .in("habit_id", idNawykow)
-          .gte("date", addDays(dzis, -DNI_ODHACZEN))
+          .in("habit_id", habitIds)
+          .gte("date", addDays(today, -CHECK_DAYS))
           .order("date", { ascending: false })
           .limit(1000),
-    pasujaPodroze
-      ? loadTripCount(supabase, user.id, dzis).catch((e) => {
+    matchesTravel
+      ? loadTripCount(supabase, user.id, today).catch((e) => {
           console.error("Szukaj: nie udało się policzyć wyjazdów", e);
           return 0;
         })
       : 0,
   ]);
-  if (wierszeWynik.error || odhaczeniaWynik.error) {
+  if (rowsResult.error || checksResult.error) {
     return { ok: false, message: "Nie udało się wyszukać." };
   }
 
-  const grupy: SearchGroup[] = [];
+  const groups: SearchGroup[] = [];
 
-  // ---------- Moduły, strony użytkownika i ich wiersze ----------
-  const elementyWierszy: SearchItem[] = [];
-  const elementyModulow: SearchItem[] = [];
-  const elementyStron: SearchItem[] = [];
-  // Strona systemowa nazywa się „Subskrypcje”, a moduł „Pieniądze”: znajdują go obie nazwy
-  const ukryty = pola.some(({ page_blocks: { pages: s } }) => s.is_system && s.template_key === "subscriptions" && s.hidden);
-  if ((!ukryty && "pieniadze".includes(bezOgonkow(fraza))) || (stronyWynik.data ?? []).some((s) => s.is_system && s.template_key === "subscriptions")) {
-    elementyModulow.push({ title: "Pieniądze", meta: "moduł", href: "/pieniadze" });
+  const rowItems: SearchItem[] = [];
+  const moduleItems: SearchItem[] = [];
+  const pageItems: SearchItem[] = [];
+  // The system page is called "Subskrypcje" and the module "Pieniądze": both names find it
+  const moneyHidden = fields.some(({ page_blocks: { pages: p } }) => p.is_system && p.template_key === "subscriptions" && p.hidden);
+  if ((!moneyHidden && "pieniadze".includes(bezOgonkow(query))) || (pagesResult.data ?? []).some((p) => p.is_system && p.template_key === "subscriptions")) {
+    moduleItems.push({ title: "Pieniądze", meta: "moduł", href: "/pieniadze" });
   }
-  if (pasujeNauka) elementyModulow.push({ title: "Nauka", meta: wToku > 0 ? `${wToku} w toku` : "moduł", href: "/nauka" });
-  if (pasujaProjekty)
-    elementyModulow.push({
+  if (matchesLearn) moduleItems.push({ title: "Nauka", meta: learnCount > 0 ? `${learnCount} w toku` : "moduł", href: "/nauka" });
+  if (matchesProjects)
+    moduleItems.push({
       title: "Projekty",
-      meta: ileProjektow > 0 ? plPlural(ileProjektow, "projekt", "projekty", "projektów") : "moduł",
+      meta: projectCount > 0 ? plPlural(projectCount, "projekt", "projekty", "projektów") : "moduł",
       href: "/projekty",
     });
-  if (pasujaPodroze)
-    elementyModulow.push({
+  if (matchesTravel)
+    moduleItems.push({
       title: "Podróże",
-      meta: ileWyjazdow > 0 ? plPlural(ileWyjazdow, "nadchodzący", "nadchodzące", "nadchodzących") : "moduł",
+      meta: tripCount > 0 ? plPlural(tripCount, "nadchodzący", "nadchodzące", "nadchodzących") : "moduł",
       href: "/podroze",
     });
-  if (pasujeOdzywianie)
-    elementyModulow.push({
+  if (matchesFood)
+    moduleItems.push({
       title: "Odżywianie",
-      meta: ilePrzepisow > 0 ? plPlural(ilePrzepisow, "przepis", "przepisy", "przepisów") : "moduł",
+      meta: recipeCount > 0 ? plPlural(recipeCount, "przepis", "przepisy", "przepisów") : "moduł",
       href: "/odzywianie",
     });
-  for (const s of stronyWynik.data ?? []) {
-    if (s.is_system) {
-      if (s.template_key !== "subscriptions") elementyModulow.push({ title: s.title, meta: "moduł", href: "/hasla" });
+  for (const p of pagesResult.data ?? []) {
+    if (p.is_system) {
+      if (p.template_key !== "subscriptions") moduleItems.push({ title: p.title, meta: "moduł", href: "/hasla" });
       continue;
     }
-    const wiersze = (s.page_blocks ?? []).reduce(
-      (suma, b) => suma + (b.page_rows ?? []).reduce((n, r) => n + (r.count ?? 0), 0),
+    const rows = (p.page_blocks ?? []).reduce(
+      (sum, b) => sum + (b.page_rows ?? []).reduce((n, r) => n + (r.count ?? 0), 0),
       0,
     );
-    elementyStron.push({
-      title: s.title.trim() === "" ? "Nowa strona" : s.title,
-      meta: rowsLabel(wiersze),
-      href: `/strony/${s.id}`,
+    pageItems.push({
+      title: p.title.trim() === "" ? "Nowa strona" : p.title,
+      meta: rowsLabel(rows),
+      href: `/strony/${p.id}`,
     });
   }
-  for (const w of (wierszeWynik.data ?? []) as unknown as Record<string, unknown>[]) {
-    const polaBloku = pola.filter((p) => p.block_id === w.block_id);
-    // Tytuł wiersza = pierwsze pole tytułowe bloku z tekstem (alias t<n> = n-te pole tytułowe)
-    let tytul = "";
-    for (const p of polaBloku) {
-      const v = w[`t${idPolTytulowych.indexOf(p.id)}`];
+  for (const row of (rowsResult.data ?? []) as unknown as Record<string, unknown>[]) {
+    const blockFields = fields.filter((f) => f.block_id === row.block_id);
+    // Row title = the first title field of the block with text (alias t<n> = the n-th title field)
+    let title = "";
+    for (const f of blockFields) {
+      const v = row[`t${titleFieldIds.indexOf(f.id)}`];
       if (typeof v === "string" && v.trim() !== "") {
-        tytul = v;
+        title = v;
         break;
       }
     }
-    const strona = polaBloku[0]?.page_blocks?.pages;
-    if (tytul === "" || !strona) continue;
-    elementyWierszy.push({
-      title: tytul,
-      meta: `w ${strona.title.trim() === "" ? "Nowa strona" : strona.title}`,
-      href: strona.template_key === "subscriptions" && strona.is_system ? "/pieniadze/subskrypcje" : `/strony/${strona.id}?wiersz=${w.id}`,
+    const page = blockFields[0]?.page_blocks?.pages;
+    if (title === "" || !page) continue;
+    rowItems.push({
+      title,
+      meta: `w ${page.title.trim() === "" ? "Nowa strona" : page.title}`,
+      href: page.template_key === "subscriptions" && page.is_system ? "/pieniadze/subskrypcje" : `/strony/${page.id}?wiersz=${row.id}`,
     });
   }
-  if (elementyModulow.length > 0) grupy.push({ title: "Moduły", items: elementyModulow.slice(0, LIMIT) });
-  if (elementyStron.length > 0) grupy.push({ title: "Strony", items: elementyStron });
-  if (elementyWierszy.length > 0) grupy.push({ title: "Wiersze stron", items: elementyWierszy });
+  if (moduleItems.length > 0) groups.push({ title: "Moduły", items: moduleItems.slice(0, LIMIT) });
+  if (pageItems.length > 0) groups.push({ title: "Strony", items: pageItems });
+  if (rowItems.length > 0) groups.push({ title: "Wiersze stron", items: rowItems });
 
-  // ---------- Kalendarz: najbliższe wystąpienie bloku, a bez przyszłego — ostatnie ----------
-  const elementyKalendarza: SearchItem[] = [];
-  for (const b of blokiWynik.data ?? []) {
-    const { block_exceptions: wyjatki, ...blok } = b;
-    const bloki = [blok as BlockRow];
-    const wyjatkiBloku = (wyjatki ?? []) as ExceptionRow[];
-    const dataStartu = blok.start_local.slice(0, 10);
-    let wystapienie = expandOccurrences(bloki, wyjatkiBloku, dzis, addDays(dzis, DNI_DO_PRZODU))[0];
-    if (!wystapienie) {
-      // Seria zakończona albo blok z przeszłości: ostatnie wystąpienie sprzed dziś
-      const od = dataStartu > addDays(dzis, -400) ? dataStartu : addDays(dzis, -400);
-      const dawne = expandOccurrences(bloki, wyjatkiBloku, od, addDays(dzis, -1));
-      wystapienie = dawne[dawne.length - 1];
+  const calendarItems: SearchItem[] = [];
+  for (const b of blocksResult.data ?? []) {
+    const { block_exceptions: exceptions, ...block } = b;
+    const blocks = [block as BlockRow];
+    const blockExceptions = (exceptions ?? []) as ExceptionRow[];
+    const startDate = block.start_local.slice(0, 10);
+    let occurrence = expandOccurrences(blocks, blockExceptions, today, addDays(today, DAYS_AHEAD))[0];
+    if (!occurrence) {
+      // A finished series or a past block: the last occurrence before today
+      const from = startDate > addDays(today, -400) ? startDate : addDays(today, -400);
+      const past = expandOccurrences(blocks, blockExceptions, from, addDays(today, -1));
+      occurrence = past[past.length - 1];
     }
-    const data = wystapienie?.date ?? dataStartu;
-    const start = wystapienie
-      ? wystapienie.startMin
-      : Number(blok.start_local.slice(11, 13)) * 60 + Number(blok.start_local.slice(14, 16));
-    const czasStartu = formatClockTime(Math.floor(start / 60), start % 60, clock);
-    // Dziś pokazujemy zakres godzin, w inne dni sam początek
-    let czas = czasStartu;
-    if (data === dzis && wystapienie) {
-      const koniec = (start + wystapienie.durationMin) % 1440;
-      czas = `${czasStartu}–${formatClockTime(Math.floor(koniec / 60), koniec % 60, clock)}`;
+    const date = occurrence?.date ?? startDate;
+    const start = occurrence
+      ? occurrence.startMin
+      : Number(block.start_local.slice(11, 13)) * 60 + Number(block.start_local.slice(14, 16));
+    const startTime = formatClockTime(Math.floor(start / 60), start % 60, clock);
+    // Today shows the time range, other days only the start
+    let time = startTime;
+    if (date === today && occurrence) {
+      const end = (start + occurrence.durationMin) % 1440;
+      time = `${startTime}–${formatClockTime(Math.floor(end / 60), end % 60, clock)}`;
     }
-    const dzien =
-      data === dzis ? "dziś" : `${DNI[weekdayOf(data)]} ${data.slice(8, 10)}.${data.slice(5, 7)}`;
-    elementyKalendarza.push({
-      title: blok.title,
-      meta: `${dzien} ${czas}`,
-      href: `/kalendarz?widok=dzien&data=${data}`,
+    const day =
+      date === today ? "dziś" : `${WEEKDAYS[weekdayOf(date)]} ${date.slice(8, 10)}.${date.slice(5, 7)}`;
+    calendarItems.push({
+      title: block.title,
+      meta: `${day} ${time}`,
+      href: `/kalendarz?widok=dzien&data=${date}`,
     });
   }
-  if (elementyKalendarza.length > 0) grupy.push({ title: "Kalendarz", items: elementyKalendarza });
+  if (calendarItems.length > 0) groups.push({ title: "Kalendarz", items: calendarItems });
 
-  // ---------- Sport: najnowsze sesje ----------
-  const elementySportu: SearchItem[] = [];
-  for (const s of sportWynik.data ?? []) {
-    const data = s.start_local.slice(0, 10);
-    const dzien = `${DNI[weekdayOf(data)]} ${data.slice(8, 10)}.${data.slice(5, 7)}`;
-    const bieg = s.type === "run";
+  const sportItems: SearchItem[] = [];
+  for (const s of sportResult.data ?? []) {
+    const date = s.start_local.slice(0, 10);
+    const day = `${WEEKDAYS[weekdayOf(date)]} ${date.slice(8, 10)}.${date.slice(5, 7)}`;
+    const isRun = s.type === "run";
     const km = Array.isArray(s.runs) ? s.runs[0]?.distance_km : s.runs?.distance_km;
-    elementySportu.push({
+    sportItems.push({
       title: s.title,
-      meta: bieg && typeof km === "number" ? `${dzien} · ${formatKm(km)} km` : dzien,
-      href: bieg
-        ? `/sport?miesiac=${data.slice(0, 7)}&bieg=${s.id}`
+      meta: isRun && typeof km === "number" ? `${day} · ${formatKm(km)} km` : day,
+      href: isRun
+        ? `/sport?miesiac=${date.slice(0, 7)}&bieg=${s.id}`
         : s.type === "other"
-          ? `/sport?miesiac=${data.slice(0, 7)}&wybrany=s:${s.id}`
+          ? `/sport?miesiac=${date.slice(0, 7)}&wybrany=s:${s.id}`
           : `/sport/trening/${s.id}`,
     });
   }
-  for (const t of szablonyWynik.data ?? []) {
-    const ile = t.workout_template_items?.[0]?.count ?? 0;
-    const slowo = ile === 1 ? "ćwiczenie" : ile % 10 >= 2 && ile % 10 <= 4 && (ile % 100 < 12 || ile % 100 > 14) ? "ćwiczenia" : "ćwiczeń";
-    elementySportu.push({
+  for (const t of templatesResult.data ?? []) {
+    const count = t.workout_template_items?.[0]?.count ?? 0;
+    const noun = count === 1 ? "ćwiczenie" : count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? "ćwiczenia" : "ćwiczeń";
+    sportItems.push({
       title: `Szablon ${t.name}`,
-      meta: `trening siłowy · ${ile} ${slowo}`,
+      meta: `trening siłowy · ${count} ${noun}`,
       href: `/sport/szablony/${t.id}`,
     });
   }
-  for (const c of cwiczeniaWynik.data ?? []) {
-    elementySportu.push({ title: c.name, meta: "ćwiczenie · historia i rekordy", href: `/sport/cwiczenia/${c.id}` });
+  for (const c of exercisesResult.data ?? []) {
+    sportItems.push({ title: c.name, meta: "ćwiczenie · historia i rekordy", href: `/sport/cwiczenia/${c.id}` });
   }
-  if (elementySportu.length > 0) grupy.push({ title: "Sport", items: elementySportu });
+  if (sportItems.length > 0) groups.push({ title: "Sport", items: sportItems });
 
-  // ---------- Nawyki: bieżąca seria ----------
-  if (nawykiWiersze.length > 0) {
-    const harmonogramy = nawykiWiersze.flatMap((n) => n.habit_schedules ?? []);
-    const nawyki = mapHabits(nawykiWiersze, harmonogramy);
-    const odhaczenia: Checks = new Map();
-    for (const o of odhaczeniaWynik.data ?? []) {
-      const dni = odhaczenia.get(o.habit_id) ?? new Set<string>();
-      dni.add(o.date);
-      odhaczenia.set(o.habit_id, dni);
+  if (habitRows.length > 0) {
+    const schedules = habitRows.flatMap((h) => h.habit_schedules ?? []);
+    const habits = mapHabits(habitRows, schedules);
+    const checks: Checks = new Map();
+    for (const c of checksResult.data ?? []) {
+      const days = checks.get(c.habit_id) ?? new Set<string>();
+      days.add(c.date);
+      checks.set(c.habit_id, days);
     }
-    grupy.push({
+    groups.push({
       title: "Nawyki i sen",
-      items: nawyki.map((n) => {
-        const seria = currentStreak(n, odhaczenia, dzis, weekStart);
+      items: habits.map((h) => {
+        const streak = currentStreak(h, checks, today, weekStart);
         const meta =
-          seria.unit === "weeks"
-            ? `seria ${seria.value} tyg.`
-            : `seria ${seria.value} ${seria.value === 1 ? "dzień" : "dni"}`;
-        return { title: n.name, meta, href: `/nawyki/${n.id}` };
+          streak.unit === "weeks"
+            ? `seria ${streak.value} tyg.`
+            : `seria ${streak.value} ${streak.value === 1 ? "dzień" : "dni"}`;
+        return { title: h.name, meta, href: `/nawyki/${h.id}` };
       }),
     });
   }
 
-  // ---------- Nauka: książki po tytule i autorze, kursy po nazwie ----------
-  const elementyNauki: SearchItem[] = [
-    ...(ksiazkiWynik.data ?? []).map((k) => ({
-      title: k.title,
-      meta: [k.author, BOOK_STATUS[k.status as BookStatus].label].filter(Boolean).join(" · "),
+  const learnItems: SearchItem[] = [
+    ...(booksResult.data ?? []).map((b) => ({
+      title: b.title,
+      meta: [b.author, BOOK_STATUS[b.status as BookStatus].label].filter(Boolean).join(" · "),
       href: "/nauka",
     })),
-    ...(kursyWynik.data ?? []).map((k) => ({
-      title: k.title,
-      meta: `${k.platform} · ${COURSE_STATUS[k.status as Course["status"]]}`,
-      href: `/nauka/kursy?kurs=${k.id}`,
+    ...(coursesResult.data ?? []).map((c) => ({
+      title: c.title,
+      meta: `${c.platform} · ${COURSE_STATUS[c.status as Course["status"]]}`,
+      href: `/nauka/kursy?kurs=${c.id}`,
     })),
   ];
-  if (elementyNauki.length > 0) grupy.push({ title: "Nauka", items: elementyNauki });
+  if (learnItems.length > 0) groups.push({ title: "Nauka", items: learnItems });
 
-  // ---------- Projekty: projekty i otwarte zadania ----------
-  const elementyProjektow: SearchItem[] = [
-    ...(projektyWynik.data ?? []).map((p) => ({
+  const projectItems: SearchItem[] = [
+    ...(projectsResult.data ?? []).map((p) => ({
       title: p.title,
       meta: `${p.project_areas.name} · ${PROJECT_STATUS[p.status as ProjectStatus]}`,
       href: `/projekty/${p.id}`,
     })),
-    ...(zadaniaWynik.data ?? []).map((z) => ({
-      title: z.title,
-      meta: `zadanie · ${z.projects.title}`,
-      href: `/projekty/${z.projects.id}?zadanie=${z.id}`,
+    ...(tasksResult.data ?? []).map((t) => ({
+      title: t.title,
+      meta: `zadanie · ${t.projects.title}`,
+      href: `/projekty/${t.projects.id}?zadanie=${t.id}`,
     })),
   ];
-  if (elementyProjektow.length > 0) grupy.push({ title: "Projekty", items: elementyProjektow });
+  if (projectItems.length > 0) groups.push({ title: "Projekty", items: projectItems });
 
-  // ---------- Podróże: wyjazdy, punkty planu i rezerwacje ----------
-  const elementyPodrozy: SearchItem[] = [
-    ...(wyjazdyWynik.data ?? []).map((w) => ({
-      title: w.title,
-      meta: `${rangeText(w.start_date, w.end_date, true)} · ${whenText({ start: w.start_date, end: w.end_date }, dzis)}`,
-      href: `/podroze/${w.id}`,
+  const travelItems: SearchItem[] = [
+    ...(tripsResult.data ?? []).map((t) => ({
+      title: t.title,
+      meta: `${rangeText(t.start_date, t.end_date, true)} · ${whenText({ start: t.start_date, end: t.end_date }, today)}`,
+      href: `/podroze/${t.id}`,
     })),
-    ...(punktyWynik.data ?? []).map((p) => ({
+    ...(pointsResult.data ?? []).map((p) => ({
       title: p.title,
       meta: `punkt planu · ${p.trips.title}, dzień ${p.day}`,
       href: `/podroze/${p.trips.id}`,
     })),
-    ...(rezerwacjeWynik.data ?? []).map((r) => ({
+    ...(bookingsResult.data ?? []).map((r) => ({
       title: r.title,
       meta: ["rezerwacja", r.trips.title, r.code].filter(Boolean).join(" · "),
       href: `/podroze/${r.trips.id}`,
     })),
   ];
-  if (elementyPodrozy.length > 0) grupy.push({ title: "Podróże", items: elementyPodrozy });
+  if (travelItems.length > 0) groups.push({ title: "Podróże", items: travelItems });
 
-  // ---------- Odżywianie: przepisy ----------
-  const elementyOdzywiania: SearchItem[] = (przepisyWynik.data ?? []).map((p) => ({
-    title: p.name,
-    meta: `${mealOf(p.meal as Meal).label} · ${p.time_min} min`,
-    href: `/odzywianie/przepisy?przepis=${p.id}`,
+  const foodItems: SearchItem[] = (recipesResult.data ?? []).map((r) => ({
+    title: r.name,
+    meta: `${mealOf(r.meal as Meal).label} · ${r.time_min} min`,
+    href: `/odzywianie/przepisy?przepis=${r.id}`,
   }));
-  if (elementyOdzywiania.length > 0) grupy.push({ title: "Odżywianie", items: elementyOdzywiania });
+  if (foodItems.length > 0) groups.push({ title: "Odżywianie", items: foodItems });
 
-  // Moduł usunięty z konta znika też z wyników; limity zapytań zostają, bo to rzadki przypadek
-  return { ok: true, groups: withoutRemovedModules(grupy, await loadModules(supabase, user.id)) };
+  // Results of a module removed from the account are dropped here; query limits stay, because this is rare
+  return { ok: true, groups: withoutRemovedModules(groups, await loadModules(supabase, user.id)) };
 }

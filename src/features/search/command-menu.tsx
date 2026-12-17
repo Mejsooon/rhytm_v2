@@ -1,7 +1,6 @@
 "use client";
 
-// Okno szukania wg CMPanelCmd: nad bieżącym ekranem, Ctrl K / ⌘K, strzałki i Enter.
-// Puste pole = dzisiejszy kontekst (loadSearchContext), fraza 2+ znaków = searchAll; „Szybkie akcje” zawsze.
+// Empty field = today's context (loadSearchContext), a query of 2+ characters = searchAll; quick actions always show
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Search } from "lucide-react";
@@ -15,22 +14,22 @@ import { searchAll, type SearchGroup } from "./actions";
 import { loadSearchContext, type ContextGroup } from "./context-actions";
 import { OPEN_SEARCH_EVENT } from "./open-search";
 
-const MIN_ZNAKOW = 2;
-const OPOZNIENIE_MS = 250;
+const MIN_CHARS = 2;
+const DELAY_MS = 250;
 const KBD = "h-4 rounded-[4px] px-[5px] font-mono text-[11px] font-normal";
 
-type Zakres = "act" | ContextGroup["scope"];
-type Pozycja = {
-  zakres: Zakres;
+type Scope = "act" | ContextGroup["scope"];
+type MenuItem = {
+  scope: Scope;
   title: string;
   meta: string;
   href?: string;
-  // Okno na Dziś (quickHref) albo zdarzenie okna (np. rhytm:new-page)
-  akcja?: QuickAction;
-  zdarzenie?: string;
+  // A dialog on Today (quickHref) or a window event (such as rhytm:new-page)
+  action?: QuickAction;
+  event?: string;
 };
 
-const ZAKRESY: [string, string][] = [
+const SCOPES: [string, string][] = [
   ["all", "Wszystko"],
   ["cal", "Kalendarz"],
   ["sport", "Sport"],
@@ -42,10 +41,9 @@ const ZAKRESY: [string, string][] = [
   ["mod", "Moduły"],
   ["page", "Strony"],
 ];
-// Zakres modułu, którego nie ma na koncie, znika z okna
-const MODUL_ZAKRESU: Record<string, AccountModule> = { learn: "nauka", proj: "projekty", travel: "podroze", food: "odzywianie" };
-// Nazwa grupy, znak i kolory ikony wg CMPanelCmd
-const GRUPY: Record<Zakres, [string, string, string]> = {
+// The scope of a module that is not on the account is hidden
+const SCOPE_MODULES: Record<string, AccountModule> = { learn: "nauka", proj: "projekty", travel: "podroze", food: "odzywianie" };
+const GROUPS: Record<Scope, [string, string, string]> = {
   act: ["Szybkie akcje", "+", "bg-[#f6e7a6] text-[#3d3206]"],
   cal: ["Kalendarz", "▦", "bg-[#eef2fd] text-[#2643a8]"],
   sport: ["Sport", "S", "bg-[#fff1e8] text-[#9a3412]"],
@@ -57,8 +55,7 @@ const GRUPY: Record<Zakres, [string, string, string]> = {
   mod: ["Moduły", "", "bg-[#f3effe] text-[#5b21b6]"],
   page: ["Strony", "", "bg-[#f3effe] text-[#5b21b6]"],
 };
-// Grupy searchAll → zakresy okna
-const ZAKRES_WYNIKU: Record<SearchGroup["title"], Zakres> = {
+const RESULT_SCOPES: Record<SearchGroup["title"], Scope> = {
   Kalendarz: "cal",
   Sport: "sport",
   "Nawyki i sen": "hab",
@@ -71,65 +68,65 @@ const ZAKRES_WYNIKU: Record<SearchGroup["title"], Zakres> = {
   "Wiersze stron": "page",
 };
 
-function akcje(): Pozycja[] {
-  const dzis = new Date();
-  const wczoraj = new Date(dzis.getTime() - 86_400_000);
+function quickActions(): MenuItem[] {
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86_400_000);
   return [
-    { zakres: "act", title: "Dodaj blok", meta: "w kalendarzu, dziś albo na wybrany dzień", akcja: "blok" },
-    { zakres: "act", title: "Zapisz bieg", meta: "dystans, czas, tempo", href: "/sport?nowy=bieg" },
-    { zakres: "act", title: "Zapisz trening na siłowni", meta: "z szablonu albo od zera", akcja: "trening" },
+    { scope: "act", title: "Dodaj blok", meta: "w kalendarzu, dziś albo na wybrany dzień", action: "blok" },
+    { scope: "act", title: "Zapisz bieg", meta: "dystans, czas, tempo", href: "/sport?nowy=bieg" },
+    { scope: "act", title: "Zapisz trening na siłowni", meta: "z szablonu albo od zera", action: "trening" },
     {
-      zakres: "act",
+      scope: "act",
       title: "Zapisz sen",
-      meta: `noc z ${wczoraj.getDate()} na ${dzis.getDate()}.${String(dzis.getMonth() + 1).padStart(2, "0")}`,
+      meta: `noc z ${yesterday.getDate()} na ${today.getDate()}.${String(today.getMonth() + 1).padStart(2, "0")}`,
       href: "/nawyki?nowy=sen",
     },
-    { zakres: "act", title: "Dodaj posiłek", meta: "przepis albo produkt na dziś", href: "/odzywianie?dodaj=1" },
-    { zakres: "act", title: "Nowy wyjazd", meta: "termin, budżet i lista do spakowania", href: "/podroze?nowy=1" },
-    { zakres: "act", title: "Szybkie dodawanie", meta: "bieg, blok, sen… jednym zdaniem", zdarzenie: "rhytm:quick-add" },
-    { zakres: "act", title: "Nowy nawyk", meta: "harmonogram i przypomnienie", akcja: "nawyk" },
-    { zakres: "act", title: "Nowa strona", meta: "pusta kartka z tekstem, listami i bazami danych", zdarzenie: "rhytm:new-page" },
+    { scope: "act", title: "Dodaj posiłek", meta: "przepis albo produkt na dziś", href: "/odzywianie?dodaj=1" },
+    { scope: "act", title: "Nowy wyjazd", meta: "termin, budżet i lista do spakowania", href: "/podroze?nowy=1" },
+    { scope: "act", title: "Szybkie dodawanie", meta: "bieg, blok, sen… jednym zdaniem", event: "rhytm:quick-add" },
+    { scope: "act", title: "Nowy nawyk", meta: "harmonogram i przypomnienie", action: "nawyk" },
+    { scope: "act", title: "Nowa strona", meta: "pusta kartka z tekstem, listami i bazami danych", event: "rhytm:new-page" },
   ];
 }
 
-// `modules`: moduły na koncie; akcji z pozostałych nie pokazujemy
+// `modules`: modules on the account; actions of the other ones are hidden
 export function CommandMenu({ modules = MODULE_KEYS }: { modules?: AccountModule[] }) {
-  const [otwarte, setOtwarte] = React.useState(false);
-  // Zakres przy otwarciu: openSearch("cal") z „Szukaj w kalendarzu”, Ctrl K zawsze „Wszystko”
-  const [zakresStartowy, setZakresStartowy] = React.useState("all");
-  const sciezka = usePathname();
+  const [open, setOpen] = React.useState(false);
+  // openSearch("cal") sets the calendar scope, Ctrl K always starts with everything
+  const [initialScope, setInitialScope] = React.useState("all");
+  const pathname = usePathname();
 
   React.useEffect(() => {
-    function klawisz(e: KeyboardEvent) {
+    function onKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setZakresStartowy("all");
-        setOtwarte((o) => !o);
+        setInitialScope("all");
+        setOpen((o) => !o);
       }
     }
-    const otworz = (e: Event) => {
+    const onOpenSearch = (e: Event) => {
       e.preventDefault();
-      const zakres: unknown = (e as CustomEvent<{ zakres?: unknown } | null>).detail?.zakres;
-      setZakresStartowy(typeof zakres === "string" && ZAKRESY.some(([k]) => k === zakres) ? zakres : "all");
-      setOtwarte(true);
+      const scope: unknown = (e as CustomEvent<{ scope?: unknown } | null>).detail?.scope;
+      setInitialScope(typeof scope === "string" && SCOPES.some(([k]) => k === scope) ? scope : "all");
+      setOpen(true);
     };
-    window.addEventListener("keydown", klawisz);
-    window.addEventListener(OPEN_SEARCH_EVENT, otworz);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener(OPEN_SEARCH_EVENT, onOpenSearch);
     return () => {
-      window.removeEventListener("keydown", klawisz);
-      window.removeEventListener(OPEN_SEARCH_EVENT, otworz);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener(OPEN_SEARCH_EVENT, onOpenSearch);
     };
   }, []);
 
-  // Zmiana ekranu (np. „wstecz”) zamyka okno
-  const [dla, setDla] = React.useState(sciezka);
-  if (dla !== sciezka) {
-    setDla(sciezka);
-    setOtwarte(false);
+  // A screen change (such as "back") closes the dialog
+  const [shownPathname, setShownPathname] = React.useState(pathname);
+  if (shownPathname !== pathname) {
+    setShownPathname(pathname);
+    setOpen(false);
   }
 
   return (
-    <Dialog.Root open={otwarte} onOpenChange={setOtwarte}>
+    <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Dialog.Content
@@ -137,101 +134,98 @@ export function CommandMenu({ modules = MODULE_KEYS }: { modules?: AccountModule
           className="fixed top-[110px] left-1/2 z-50 flex max-h-[calc(100vh-140px)] w-[min(640px,calc(100%-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-[10px] border border-black/[.07] bg-white bg-clip-padding text-sm text-foreground shadow-lg outline-none"
         >
           <Dialog.Title className="sr-only">Szukaj</Dialog.Title>
-          {/* Zawartość montuje się przy otwarciu: każde otwarcie zaczyna od pustego pola i świeżego kontekstu */}
-          <Wyniki modules={modules} zakresStartowy={zakresStartowy} zamknij={() => setOtwarte(false)} />
+          {/* The content mounts on opening, so every opening starts with an empty field and a fresh context */}
+          <SearchPanel modules={modules} initialScope={initialScope} close={() => setOpen(false)} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-function Wyniki({ modules, zakresStartowy, zamknij }: { modules: AccountModule[]; zakresStartowy: string; zamknij: () => void }) {
+function SearchPanel({ modules, initialScope, close }: { modules: AccountModule[]; initialScope: string; close: () => void }) {
   const router = useRouter();
-  const listaId = React.useId();
-  const [fraza, setFraza] = React.useState("");
-  // Wynik razem z frazą, dla której powstał (stary wynik nie udaje nowego)
-  const [wynik, setWynik] = React.useState<{ fraza: string; grupy: SearchGroup[]; blad?: boolean } | null>(null);
-  // Błąd kontekstu = brak kontekstu; akcje działają dalej
-  const [kontekst, setKontekst] = React.useState<ContextGroup[]>([]);
-  const [wybrany, setWybrany] = React.useState(0);
-  const [zakres, setZakres] = React.useState(zakresStartowy);
-  const [stale] = React.useState(() => akcje().filter((a) => !a.href || hrefAllowed(a.href, modules)));
-  const ostatniaFraza = React.useRef("");
+  const listId = React.useId();
+  const [query, setQuery] = React.useState("");
+  // Stored with its query, so an old result cannot pass for a new one
+  const [result, setResult] = React.useState<{ query: string; groups: SearchGroup[]; error?: boolean } | null>(null);
+  // Stays empty on an error; the actions still work
+  const [context, setContext] = React.useState<ContextGroup[]>([]);
+  const [selected, setSelected] = React.useState(0);
+  const [scope, setScope] = React.useState(initialScope);
+  const [fixedActions] = React.useState(() => quickActions().filter((a) => !a.href || hrefAllowed(a.href, modules)));
+  const latestQuery = React.useRef("");
 
-  const przyciete = fraza.trim();
-  const male = przyciete.toLowerCase();
-  const aktualny = wynik?.fraza === przyciete ? wynik : null;
+  const trimmed = query.trim();
+  const lowered = trimmed.toLowerCase();
+  const current = result?.query === trimmed ? result : null;
 
   React.useEffect(() => {
-    let zywy = true;
+    let mounted = true;
     loadSearchContext()
-      .then((o) => zywy && o.ok && setKontekst(o.groups))
+      .then((r) => mounted && r.ok && setContext(r.groups))
       .catch(() => {});
     return () => {
-      zywy = false;
+      mounted = false;
     };
   }, []);
 
   React.useEffect(() => {
-    ostatniaFraza.current = przyciete;
-    if (przyciete.length < MIN_ZNAKOW) return;
+    latestQuery.current = trimmed;
+    if (trimmed.length < MIN_CHARS) return;
     const timer = window.setTimeout(async () => {
-      const odpowiedz = await searchAll(przyciete).catch(() => null);
-      // Odpowiedź na nieaktualną frazę wyrzucamy
-      if (ostatniaFraza.current !== przyciete) return;
-      setWynik({ fraza: przyciete, grupy: odpowiedz?.ok ? odpowiedz.groups : [], blad: !odpowiedz?.ok });
-    }, OPOZNIENIE_MS);
+      const response = await searchAll(trimmed).catch(() => null);
+      // Drop a response to an outdated query
+      if (latestQuery.current !== trimmed) return;
+      setResult({ query: trimmed, groups: response?.ok ? response.groups : [], error: !response?.ok });
+    }, DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [przyciete]);
+  }, [trimmed]);
 
-  const pasuje = (p: Pozycja) => `${p.title} ${p.meta}`.toLowerCase().includes(male);
-  // Fraza 2+ znaków: wyniki serwera; krótsza: kontekst dnia zawężony frazą
-  const dane: Pozycja[] =
-    przyciete.length >= MIN_ZNAKOW
-      ? (aktualny?.grupy ?? []).flatMap((g) => g.items.map((it) => ({ ...it, zakres: ZAKRES_WYNIKU[g.title] })))
-      : kontekst.flatMap((g) => g.items.map((it) => ({ ...it, zakres: g.scope }))).filter(pasuje);
-  // Kolejność grup jak w makiecie: akcje, Kalendarz, Sport, Nawyki, Nauka, Projekty, Podróże, Odżywianie, Moduły, Strony
-  const wszystkie: Pozycja[] = [
-    ...stale.filter(pasuje),
-    ...(["cal", "sport", "hab", "learn", "proj", "travel", "food", "mod", "page"] as const).flatMap((z) => dane.filter((p) => p.zakres === z)),
+  const matches = (item: MenuItem) => `${item.title} ${item.meta}`.toLowerCase().includes(lowered);
+  const data: MenuItem[] =
+    trimmed.length >= MIN_CHARS
+      ? (current?.groups ?? []).flatMap((g) => g.items.map((it) => ({ ...it, scope: RESULT_SCOPES[g.title] })))
+      : context.flatMap((g) => g.items.map((it) => ({ ...it, scope: g.scope }))).filter(matches);
+  const all: MenuItem[] = [
+    ...fixedActions.filter(matches),
+    ...(["cal", "sport", "hab", "learn", "proj", "travel", "food", "mod", "page"] as const).flatMap((key) => data.filter((item) => item.scope === key)),
   ];
-  const wZakresie = (klucz: string) =>
-    wszystkie.filter((p) => klucz === "all" || p.zakres === klucz || p.zakres === "act");
-  const pozycje = wZakresie(zakres);
-  const sel = Math.min(wybrany, Math.max(pozycje.length - 1, 0));
-  // Czekamy na serwer: Enter nie może otworzyć akcji, zanim przyjdą wyniki
-  const czeka = przyciete.length >= MIN_ZNAKOW && !aktualny;
-  const pusto = przyciete !== "" && !czeka && pozycje.length === 0;
+  const inScope = (key: string) =>
+    all.filter((item) => key === "all" || item.scope === key || item.scope === "act");
+  const items = inScope(scope);
+  const activeIndex = Math.min(selected, Math.max(items.length - 1, 0));
+  // Enter must not open an action before the results arrive
+  const waiting = trimmed.length >= MIN_CHARS && !current;
+  const noResults = trimmed !== "" && !waiting && items.length === 0;
 
-  function otworz(p: Pozycja) {
-    zamknij();
-    if (p.akcja) router.push(quickHref(p.akcja));
-    else if (p.zdarzenie) window.dispatchEvent(new CustomEvent(p.zdarzenie, { detail: {} }));
-    else if (p.href) router.push(p.href);
+  function openItem(item: MenuItem) {
+    close();
+    if (item.action) router.push(quickHref(item.action));
+    else if (item.event) window.dispatchEvent(new CustomEvent(item.event, { detail: {} }));
+    else if (item.href) router.push(item.href);
   }
 
-  function naKlawisz(e: React.KeyboardEvent) {
-    const n = pozycje.length;
-    // Brak wyników: Enter jak przycisk „Szybkiego dodawania” (z wpisaną frazą)
-    if (n === 0 && e.key === "Enter" && pusto) {
+  function onKeyDown(e: React.KeyboardEvent) {
+    const n = items.length;
+    if (n === 0 && e.key === "Enter" && noResults) {
       e.preventDefault();
-      zamknij();
-      window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: { text: przyciete } }));
+      close();
+      window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: { text: trimmed } }));
     }
     if (n === 0) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      const nowy = (sel + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
-      setWybrany(nowy);
-      document.getElementById(`${listaId}-${nowy}`)?.scrollIntoView?.({ block: "nearest" });
+      const next = (activeIndex + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
+      setSelected(next);
+      document.getElementById(`${listId}-${next}`)?.scrollIntoView?.({ block: "nearest" });
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (!czeka) otworz(pozycje[sel]);
+      if (!waiting) openItem(items[activeIndex]);
     }
   }
 
-  const liczbyGrup = new Map<Zakres, number>();
-  for (const p of pozycje) liczbyGrup.set(p.zakres, (liczbyGrup.get(p.zakres) ?? 0) + 1);
+  const groupCounts = new Map<Scope, number>();
+  for (const item of items) groupCounts.set(item.scope, (groupCounts.get(item.scope) ?? 0) + 1);
 
   return (
     <>
@@ -242,60 +236,59 @@ function Wyniki({ modules, zakresStartowy, zamknij }: { modules: AccountModule[]
           type="text"
           role="combobox"
           aria-expanded="true"
-          aria-controls={listaId}
-          aria-activedescendant={pozycje.length > 0 ? `${listaId}-${sel}` : undefined}
+          aria-controls={listId}
+          aria-activedescendant={items.length > 0 ? `${listId}-${activeIndex}` : undefined}
           aria-label="Szukaj w Rhytm"
-          value={fraza}
+          value={query}
           maxLength={80}
           onChange={(e) => {
-            setFraza(e.target.value);
-            setWybrany(0);
+            setQuery(e.target.value);
+            setSelected(0);
           }}
-          onKeyDown={naKlawisz}
+          onKeyDown={onKeyDown}
           placeholder="Szukaj bloków, treningów, modułów albo wpisz akcję…"
           className="min-w-0 flex-1 border-0 bg-transparent p-0 text-base leading-6 text-foreground outline-none placeholder:text-faint-foreground"
         />
         <Kbd className={KBD}>esc</Kbd>
       </div>
       <div role="group" aria-label="Zakres" className="flex flex-none flex-wrap gap-1.5 px-3 pt-2.5 pb-1">
-        {ZAKRESY.filter(([klucz]) => !MODUL_ZAKRESU[klucz] || modules.includes(MODUL_ZAKRESU[klucz])).map(([klucz, nazwa]) => {
-          // Licznik jak w makiecie: pozycje samego zakresu („Wszystko” razem z akcjami)
-          const licznik = klucz === "all" ? wszystkie.length : wszystkie.filter((p) => p.zakres === klucz).length;
-          const wlaczony = klucz === zakres;
+        {SCOPES.filter(([key]) => !SCOPE_MODULES[key] || modules.includes(SCOPE_MODULES[key])).map(([key, name]) => {
+          const count = key === "all" ? all.length : all.filter((item) => item.scope === key).length;
+          const pressed = key === scope;
           return (
             <button
-              key={klucz}
+              key={key}
               type="button"
-              aria-pressed={wlaczony}
-              // Pole zostaje aktywne, żeby strzałki i Enter działały po zmianie zakresu
+              aria-pressed={pressed}
+              // Keeps the focus in the field, so arrows and Enter work after a scope change
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
-                setZakres(klucz);
-                setWybrany(0);
+                setScope(key);
+                setSelected(0);
               }}
               className={cn(
                 "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium",
-                wlaczony ? "border-[#18181b] bg-[#18181b] text-white" : "border-black/10 bg-white text-[#3f3f46]",
+                pressed ? "border-[#18181b] bg-[#18181b] text-white" : "border-black/10 bg-white text-[#3f3f46]",
               )}
             >
-              {nazwa}
-              <span className={cn("tabular-nums", wlaczony ? "text-[#d4d4d8]" : "text-muted-foreground")}>{licznik}</span>
+              {name}
+              <span className={cn("tabular-nums", pressed ? "text-[#d4d4d8]" : "text-muted-foreground")}>{count}</span>
             </button>
           );
         })}
       </div>
-      {/* Komunikaty poza listą: listbox zawiera tylko opcje */}
-      {aktualny?.blad && <p className="m-0 px-2 py-3 text-center text-muted-foreground">Nie udało się wyszukać</p>}
-      {pusto && !aktualny?.blad && (
+      {/* Messages stay outside the list: a listbox holds only options */}
+      {current?.error && <p className="m-0 px-2 py-3 text-center text-muted-foreground">Nie udało się wyszukać</p>}
+      {noResults && !current?.error && (
         <div className="flex flex-col items-center gap-1 px-5 py-9 text-center">
-          <b className="font-medium">Brak wyników dla „{przyciete}”</b>
+          <b className="font-medium">Brak wyników dla „{trimmed}”</b>
           <span className="text-[13px] leading-[18px] text-[#52525b]">
             Spróbuj krótszej nazwy albo użyj{" "}
             <button
               type="button"
               onClick={() => {
-                zamknij();
-                window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: { text: przyciete } }));
+                close();
+                window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: { text: trimmed } }));
               }}
               className="cursor-pointer underline decoration-[#d4d4d8] underline-offset-2"
             >
@@ -305,33 +298,33 @@ function Wyniki({ modules, zakresStartowy, zamknij }: { modules: AccountModule[]
           </span>
         </div>
       )}
-      <div id={listaId} role="listbox" aria-label="Wyniki" aria-busy={czeka} className="max-h-[440px] min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-2">
-        {pozycje.map((p, i) => {
-          const [grupa, znak, kolor] = GRUPY[p.zakres];
+      <div id={listId} role="listbox" aria-label="Wyniki" aria-busy={waiting} className="max-h-[440px] min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-2">
+        {items.map((item, i) => {
+          const [group, symbol, color] = GROUPS[item.scope];
           return (
-            <React.Fragment key={`${i}|${p.zakres}|${p.title}`}>
-              {pozycje[i - 1]?.zakres !== p.zakres && (
+            <React.Fragment key={`${i}|${item.scope}|${item.title}`}>
+              {items[i - 1]?.scope !== item.scope && (
                 <div role="presentation" className="flex items-center gap-1.5 px-2 pt-2.5 pb-1 font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase">
-                  {grupa}
-                  <span className="text-muted-foreground tabular-nums">{liczbyGrup.get(p.zakres)}</span>
+                  {group}
+                  <span className="text-muted-foreground tabular-nums">{groupCounts.get(item.scope)}</span>
                 </div>
               )}
               <div
-                id={`${listaId}-${i}`}
+                id={`${listId}-${i}`}
                 role="option"
-                aria-selected={i === sel}
-                onMouseMove={() => setWybrany(i)}
-                onClick={() => otworz(p)}
-                className={cn("flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-black/[.04]", i === sel && "bg-black/[.04]")}
+                aria-selected={i === activeIndex}
+                onMouseMove={() => setSelected(i)}
+                onClick={() => openItem(item)}
+                className={cn("flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-black/[.04]", i === activeIndex && "bg-black/[.04]")}
               >
-                <span aria-hidden="true" className={cn("grid size-[30px] flex-none place-items-center rounded-md text-[13px] font-bold", kolor)}>
-                  {znak || Array.from(p.title)[0]?.toLocaleUpperCase("pl")}
+                <span aria-hidden="true" className={cn("grid size-[30px] flex-none place-items-center rounded-md text-[13px] font-bold", color)}>
+                  {symbol || Array.from(item.title)[0]?.toLocaleUpperCase("pl")}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{p.title}</span>
-                  {p.meta && <span className="block truncate text-xs text-muted-foreground tabular-nums">{p.meta}</span>}
+                  <span className="block truncate font-medium">{item.title}</span>
+                  {item.meta && <span className="block truncate text-xs text-muted-foreground tabular-nums">{item.meta}</span>}
                 </span>
-                {i === sel && <Kbd className={KBD}>↵</Kbd>}
+                {i === activeIndex && <Kbd className={KBD}>↵</Kbd>}
               </div>
             </React.Fragment>
           );

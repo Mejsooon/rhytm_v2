@@ -13,20 +13,20 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: ()
 import { CommandMenu } from "./command-menu";
 import { openSearch } from "./open-search";
 
-const AKCJE = ["Dodaj blok", "Zapisz bieg", "Zapisz trening na siłowni", "Zapisz sen", "Dodaj posiłek", "Nowy wyjazd", "Szybkie dodawanie", "Nowy nawyk", "Nowa strona"];
-const pole = () => screen.getByRole("combobox", { name: /Szukaj/ });
-const opcje = () => screen.queryAllByRole("option").map((o) => o.textContent ?? "");
-const zakres = (nazwa: string) =>
-  within(screen.getByRole("group", { name: "Zakres" })).getByRole("button", { name: new RegExp(`^${nazwa}`) });
-const czekaj = () =>
+const ACTIONS = ["Dodaj blok", "Zapisz bieg", "Zapisz trening na siłowni", "Zapisz sen", "Dodaj posiłek", "Nowy wyjazd", "Szybkie dodawanie", "Nowy nawyk", "Nowa strona"];
+const field = () => screen.getByRole("combobox", { name: /Szukaj/ });
+const options = () => screen.queryAllByRole("option").map((o) => o.textContent ?? "");
+const scopeButton = (name: string) =>
+  within(screen.getByRole("group", { name: "Zakres" })).getByRole("button", { name: new RegExp(`^${name}`) });
+const waitForSearch = () =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(250);
   });
 
-async function otworz() {
+async function openMenu() {
   render(<CommandMenu />);
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-  // kontekst przychodzi z serwera
+  // The context comes from the server
   await act(async () => {});
 }
 
@@ -50,54 +50,54 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("CommandMenu", () => {
-  it("puste pole: grupy kontekstu i Szybkie akcje", async () => {
-    await otworz();
+  it("empty field: context groups and quick actions", async () => {
+    await openMenu();
     expect(loadSearchContext).toHaveBeenCalledTimes(1);
-    for (const t of [...AKCJE, "rhytm — kod", "Woda 2 l", "Pieniądze"]) {
-      expect(opcje().some((o) => o.includes(t)), t).toBe(true);
+    for (const t of [...ACTIONS, "rhytm — kod", "Woda 2 l", "Pieniądze"]) {
+      expect(options().some((o) => o.includes(t)), t).toBe(true);
     }
     expect(searchAll).not.toHaveBeenCalled();
   });
 
-  it("zakres Nawyki pokazuje tylko nawyki i akcje", async () => {
-    await otworz();
-    fireEvent.click(zakres("Nawyki"));
-    expect(zakres("Nawyki")).toHaveAttribute("aria-pressed", "true");
-    expect(opcje()).toHaveLength(AKCJE.length + 1);
-    expect(opcje().some((o) => o.includes("Woda 2 l"))).toBe(true);
-    expect(opcje().some((o) => o.includes("rhytm — kod"))).toBe(false);
+  it("the habits scope shows only habits and actions", async () => {
+    await openMenu();
+    fireEvent.click(scopeButton("Nawyki"));
+    expect(scopeButton("Nawyki")).toHaveAttribute("aria-pressed", "true");
+    expect(options()).toHaveLength(ACTIONS.length + 1);
+    expect(options().some((o) => o.includes("Woda 2 l"))).toBe(true);
+    expect(options().some((o) => o.includes("rhytm — kod"))).toBe(false);
   });
 
-  it("zakres Nauka: wynik wyszukiwania w grupie Nauka otwiera panel kursu", async () => {
+  it("learning scope: a search result opens the course panel", async () => {
     searchAll.mockResolvedValue({ ok: true, groups: [{ title: "Nauka", items: [{ title: "Sieci", meta: "Udemy · W trakcie", href: "/nauka/kursy?kurs=c1" }] }] });
-    await otworz();
-    fireEvent.change(pole(), { target: { value: "sieci" } });
-    await czekaj();
-    fireEvent.click(zakres("Nauka"));
-    expect(opcje()).toHaveLength(1);
-    fireEvent.keyDown(pole(), { key: "Enter" });
+    await openMenu();
+    fireEvent.change(field(), { target: { value: "sieci" } });
+    await waitForSearch();
+    fireEvent.click(scopeButton("Nauka"));
+    expect(options()).toHaveLength(1);
+    fireEvent.keyDown(field(), { key: "Enter" });
     expect(push).toHaveBeenCalledWith("/nauka/kursy?kurs=c1");
   });
 
-  it("zakres Projekty: wynik wyszukiwania otwiera zadanie w projekcie", async () => {
+  it("projects scope: a search result opens the task in its project", async () => {
     searchAll.mockResolvedValue({ ok: true, groups: [{ title: "Projekty", items: [{ title: "Makiety", meta: "zadanie · rhytm v3", href: "/projekty/p1?zadanie=z1" }] }] });
-    await otworz();
-    fireEvent.change(pole(), { target: { value: "makiety" } });
-    await czekaj();
-    fireEvent.click(zakres("Projekty"));
-    expect(opcje()).toHaveLength(1);
-    fireEvent.keyDown(pole(), { key: "Enter" });
+    await openMenu();
+    fireEvent.change(field(), { target: { value: "makiety" } });
+    await waitForSearch();
+    fireEvent.click(scopeButton("Projekty"));
+    expect(options()).toHaveLength(1);
+    fireEvent.keyDown(field(), { key: "Enter" });
     expect(push).toHaveBeenCalledWith("/projekty/p1?zadanie=z1");
   });
 
-  it("zakres Odżywianie: przepis otwiera jego panel, a „Dodaj posiłek” okno dodawania", async () => {
+  it("food scope: a recipe opens its panel, and \"Dodaj posiłek\" opens the add dialog", async () => {
     searchAll.mockResolvedValue({ ok: true, groups: [{ title: "Odżywianie", items: [{ title: "Owsianka", meta: "Śniadanie · 10 min", href: "/odzywianie/przepisy?przepis=r1" }] }] });
-    await otworz();
-    fireEvent.change(pole(), { target: { value: "owsian" } });
-    await czekaj();
-    fireEvent.click(zakres("Odżywianie"));
-    expect(opcje()).toHaveLength(1);
-    fireEvent.keyDown(pole(), { key: "Enter" });
+    await openMenu();
+    fireEvent.change(field(), { target: { value: "owsian" } });
+    await waitForSearch();
+    fireEvent.click(scopeButton("Odżywianie"));
+    expect(options()).toHaveLength(1);
+    fireEvent.keyDown(field(), { key: "Enter" });
     expect(push).toHaveBeenCalledWith("/odzywianie/przepisy?przepis=r1");
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
@@ -106,14 +106,14 @@ describe("CommandMenu", () => {
     expect(push).toHaveBeenCalledWith("/odzywianie?dodaj=1");
   });
 
-  it("zakres Podróże: rezerwacja po kodzie otwiera wyjazd, a „Nowy wyjazd” okno na liście", async () => {
+  it("travel scope: a booking found by code opens the trip, and \"Nowy wyjazd\" opens the dialog on the list", async () => {
     searchAll.mockResolvedValue({ ok: true, groups: [{ title: "Podróże", items: [{ title: "Lot", meta: "rezerwacja · Lizbona · QX7R2M", href: "/podroze/w1" }] }] });
-    await otworz();
-    fireEvent.change(pole(), { target: { value: "qx7" } });
-    await czekaj();
-    fireEvent.click(zakres("Podróże"));
-    expect(opcje()).toHaveLength(1);
-    fireEvent.keyDown(pole(), { key: "Enter" });
+    await openMenu();
+    fireEvent.change(field(), { target: { value: "qx7" } });
+    await waitForSearch();
+    fireEvent.click(scopeButton("Podróże"));
+    expect(options()).toHaveLength(1);
+    fireEvent.keyDown(field(), { key: "Enter" });
     expect(push).toHaveBeenCalledWith("/podroze/w1");
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
@@ -122,82 +122,81 @@ describe("CommandMenu", () => {
     expect(push).toHaveBeenCalledWith("/podroze?nowy=1");
   });
 
-  it("fraza 2+ znaków woła searchAll, akcje filtrowane frazą zostają", async () => {
-    await otworz();
-    fireEvent.change(pole(), { target: { value: "czyt" } });
-    await czekaj();
+  it("a query of 2+ characters calls searchAll, and actions filtered by the query stay", async () => {
+    await openMenu();
+    fireEvent.change(field(), { target: { value: "czyt" } });
+    await waitForSearch();
     expect(searchAll).toHaveBeenCalledWith("czyt");
-    expect(opcje().some((o) => o.includes("Wieczorne czytanie"))).toBe(true);
-    // „Zapisz sen” nie pasuje do „czyt”, kontekst (Woda) znika
-    expect(opcje().some((o) => o.includes("Zapisz sen"))).toBe(false);
-    expect(opcje().some((o) => o.includes("Woda 2 l"))).toBe(false);
+    expect(options().some((o) => o.includes("Wieczorne czytanie"))).toBe(true);
+    expect(options().some((o) => o.includes("Zapisz sen"))).toBe(false);
+    expect(options().some((o) => o.includes("Woda 2 l"))).toBe(false);
 
-    fireEvent.change(pole(), { target: { value: "zapisz" } });
-    await czekaj();
-    expect(opcje().filter((o) => o.includes("Zapisz"))).toHaveLength(3);
-    fireEvent.keyDown(pole(), { key: "Enter" });
+    fireEvent.change(field(), { target: { value: "zapisz" } });
+    await waitForSearch();
+    expect(options().filter((o) => o.includes("Zapisz"))).toHaveLength(3);
+    fireEvent.keyDown(field(), { key: "Enter" });
     expect(push).toHaveBeenCalledWith("/sport?nowy=bieg");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("brak wyników: odesłanie do Szybkiego dodawania otwiera okno (rhytm:quick-add z frazą)", async () => {
+  it("no results: the quick add link sends rhytm:quick-add with the query", async () => {
     searchAll.mockResolvedValue({ ok: true, groups: [] });
-    const sluchacz = vi.fn();
-    window.addEventListener("rhytm:quick-add", sluchacz);
-    await otworz();
-    fireEvent.change(pole(), { target: { value: "bieg 10 km" } });
-    await czekaj();
+    const listener = vi.fn();
+    window.addEventListener("rhytm:quick-add", listener);
+    await openMenu();
+    fireEvent.change(field(), { target: { value: "bieg 10 km" } });
+    await waitForSearch();
     expect(screen.getByText(/Brak wyników/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Szybkiego dodawania/ }));
-    window.removeEventListener("rhytm:quick-add", sluchacz);
-    expect(sluchacz).toHaveBeenCalledTimes(1);
-    expect((sluchacz.mock.calls[0][0] as CustomEvent).detail).toEqual({ text: "bieg 10 km" });
+    window.removeEventListener("rhytm:quick-add", listener);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ text: "bieg 10 km" });
     expect(push).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("brak wyników: Enter otwiera Szybkie dodawanie z frazą, komunikat poza listą opcji", async () => {
+  it("no results: Enter opens quick add with the query, and the message is outside the option list", async () => {
     searchAll.mockResolvedValue({ ok: true, groups: [] });
-    const sluchacz = vi.fn();
-    window.addEventListener("rhytm:quick-add", sluchacz);
-    await otworz();
-    fireEvent.change(pole(), { target: { value: "bieg 10 km" } });
-    await czekaj();
+    const listener = vi.fn();
+    window.addEventListener("rhytm:quick-add", listener);
+    await openMenu();
+    fireEvent.change(field(), { target: { value: "bieg 10 km" } });
+    await waitForSearch();
     expect(within(screen.getByRole("listbox")).queryByText(/Brak wyników/)).toBeNull();
-    fireEvent.keyDown(pole(), { key: "Enter" });
-    window.removeEventListener("rhytm:quick-add", sluchacz);
-    expect((sluchacz.mock.calls[0]?.[0] as CustomEvent | undefined)?.detail).toEqual({ text: "bieg 10 km" });
+    fireEvent.keyDown(field(), { key: "Enter" });
+    window.removeEventListener("rhytm:quick-add", listener);
+    expect((listener.mock.calls[0]?.[0] as CustomEvent | undefined)?.detail).toEqual({ text: "bieg 10 km" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("błąd wyszukiwania: tylko komunikat błędu, bez „Brak wyników”", async () => {
+  it("search error: shows only the error message, without \"Brak wyników\"", async () => {
     searchAll.mockResolvedValue({ ok: false, message: "x" });
-    await otworz();
-    fireEvent.change(pole(), { target: { value: "bieg 10 km" } });
-    await czekaj();
+    await openMenu();
+    fireEvent.change(field(), { target: { value: "bieg 10 km" } });
+    await waitForSearch();
     expect(screen.getByText("Nie udało się wyszukać")).toBeInTheDocument();
     expect(screen.queryByText(/Brak wyników/)).toBeNull();
   });
 
-  it("błąd kontekstu nie blokuje akcji", async () => {
+  it("a context error does not block the actions", async () => {
     loadSearchContext.mockRejectedValue(new Error("sieć"));
-    const sluchacz = vi.fn();
-    window.addEventListener("rhytm:new-page", sluchacz);
-    await otworz();
-    expect(opcje()).toHaveLength(AKCJE.length);
+    const listener = vi.fn();
+    window.addEventListener("rhytm:new-page", listener);
+    await openMenu();
+    expect(options()).toHaveLength(ACTIONS.length);
     fireEvent.click(screen.getAllByRole("option").find((o) => o.textContent?.includes("Nowa strona"))!);
-    window.removeEventListener("rhytm:new-page", sluchacz);
-    expect(sluchacz).toHaveBeenCalledTimes(1);
+    window.removeEventListener("rhytm:new-page", listener);
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it("openSearch(\"cal\") otwiera okno z zakresem „Kalendarz”; Ctrl+K dalej zaczyna od „Wszystko”", async () => {
+  it("openSearch(\"cal\") opens the dialog in the calendar scope; Ctrl+K still starts with everything", async () => {
     render(<CommandMenu />);
     act(() => openSearch("cal"));
-    expect(zakres("Kalendarz")).toHaveAttribute("aria-pressed", "true");
+    expect(scopeButton("Kalendarz")).toHaveAttribute("aria-pressed", "true");
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    expect(zakres("Wszystko")).toHaveAttribute("aria-pressed", "true");
+    expect(scopeButton("Wszystko")).toHaveAttribute("aria-pressed", "true");
     await act(async () => {});
   });
 });

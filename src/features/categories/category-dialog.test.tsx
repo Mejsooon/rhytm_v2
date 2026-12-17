@@ -13,14 +13,14 @@ import { CategoryDialog } from "./category-dialog";
 beforeEach(() => vi.clearAllMocks());
 
 describe("CategoryDialog", () => {
-  it("pusta nazwa blokuje „Dodaj kategorię”", () => {
+  it("an empty name disables \"Dodaj kategorię\"", () => {
     render(<CategoryDialog onSaved={vi.fn()} onCancel={vi.fn()} />);
     expect(
       screen.getByRole("button", { name: "Dodaj kategorię" }),
     ).toBeDisabled();
   });
 
-  it("zapisuje nazwę z wybranym kolorem i oddaje kategorię", async () => {
+  it("saves the name with the chosen color and returns the category", async () => {
     createCategory.mockResolvedValue({ ok: true, id: "k9" });
     const onSaved = vi.fn();
     render(
@@ -46,7 +46,7 @@ describe("CategoryDialog", () => {
     });
   });
 
-  it("domyślnie wybiera pierwszy wolny kolor, zajęty zostaje do wyboru", async () => {
+  it("selects the first free color by default; a taken one can still be chosen", async () => {
     render(
       <CategoryDialog
         usedColors={["#1d4ed8"]}
@@ -65,7 +65,7 @@ describe("CategoryDialog", () => {
     );
   });
 
-  it("zajęty, niewybrany kolor blaknie tylko tłem, bez opacity (obrys fokusu pełny)", () => {
+  it("a taken, unselected color fades only its fill, not the opacity (full focus outline)", () => {
     render(
       <CategoryDialog
         usedColors={["#0e7490"]}
@@ -73,15 +73,15 @@ describe("CategoryDialog", () => {
         onCancel={vi.fn()}
       />,
     );
-    const zajety = screen.getByRole("button", { name: "Morski" });
-    expect(zajety.style.opacity).toBe("");
-    expect(zajety.className).toContain("color-mix");
-    expect(zajety).toHaveClass("focus-visible:outline-ring");
-    const wolny = screen.getByRole("button", { name: "Niebieski" });
-    expect(wolny.className).not.toContain("color-mix");
+    const taken = screen.getByRole("button", { name: "Morski" });
+    expect(taken.style.opacity).toBe("");
+    expect(taken.className).toContain("color-mix");
+    expect(taken).toHaveClass("focus-visible:outline-ring");
+    const free = screen.getByRole("button", { name: "Niebieski" });
+    expect(free.className).not.toContain("color-mix");
   });
 
-  it("błąd akcji pokazuje komunikat i nie zamyka okna", async () => {
+  it("a failed action shows the message and keeps the dialog open", async () => {
     createCategory.mockResolvedValue({ ok: false, message: "Nazwa zajęta." });
     const onSaved = vi.fn();
     render(<CategoryDialog onSaved={onSaved} onCancel={vi.fn()} />);
@@ -93,10 +93,9 @@ describe("CategoryDialog", () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it("Anuluj i ✕ wołają onCancel", async () => {
+  it("\"Anuluj\" and the close button call onCancel", async () => {
     const onCancel = vi.fn();
     render(<CategoryDialog onSaved={vi.fn()} onCancel={onCancel} />);
-    // „Anuluj” bez ramki (ghost, .btng z makiet)
     expect(screen.getByRole("button", { name: "Anuluj" })).toHaveClass("border-transparent", "bg-transparent", "hover:bg-accent");
     expect(screen.getByRole("button", { name: "Anuluj" }).className).not.toContain("border-input");
     await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
@@ -104,7 +103,7 @@ describe("CategoryDialog", () => {
     expect(onCancel).toHaveBeenCalledTimes(2);
   });
 
-  it("tryb edycji: tytuł „Edytuj kategorię”, wartości kategorii i zapis przez updateCategory", async () => {
+  it("edit mode: its own title, the category's values and saving through updateCategory", async () => {
     updateCategory.mockResolvedValue({ ok: true });
     const onSaved = vi.fn();
     render(
@@ -131,7 +130,7 @@ describe("CategoryDialog", () => {
     });
   });
 
-  it("wygląd jak w CCategoryDialog: kolory 36 px z promieniem 10 px, podgląd bloku według reguły bloku", () => {
+  it("color swatches and the block preview use the design sizes", () => {
     render(
       <CategoryDialog
         category={{ id: "k1", name: "Języki", color: "#0e7490" }}
@@ -139,20 +138,18 @@ describe("CategoryDialog", () => {
         onCancel={vi.fn()}
       />,
     );
-    const wybrany = screen.getByRole("button", { name: "Morski" });
-    expect(wybrany).toHaveClass("size-9", "rounded-md", "border-2", "border-white");
-    // Pierścień wybranego koloru w kolorze danych, fokus jako obrys poza nim
-    expect(wybrany).toHaveClass(
-      "shadow-[0_0_0_2px_var(--kolor)]",
+    const selected = screen.getByRole("button", { name: "Morski" });
+    expect(selected).toHaveClass("size-9", "rounded-md", "border-2", "border-white");
+    expect(selected).toHaveClass(
+      "shadow-[0_0_0_2px_var(--swatch)]",
       "focus-visible:outline-ring",
     );
-    const blok = screen.getByText("Angielski").parentElement as HTMLElement;
-    expect(blok.style.background).toBe("rgba(14, 116, 144, 0.07)");
-    expect(blok.style.border).toBe("1px solid rgba(14, 116, 144, 0.3)");
-    expect(blok.style.borderLeft).not.toContain("3px");
-    expect(blok).toHaveClass("rounded-md", "px-3", "py-[7px]", "text-sm");
-    // Podgląd w ramce .frame, chip w stanie wybranym z licznikiem jako odznaka
-    expect(blok.parentElement).toHaveClass("rounded-lg", "border-[1.5px]", "p-3");
+    const block = screen.getByText("Angielski").parentElement as HTMLElement;
+    expect(block.style.background).toBe("rgba(14, 116, 144, 0.07)");
+    expect(block.style.border).toBe("1px solid rgba(14, 116, 144, 0.3)");
+    expect(block.style.borderLeft).not.toContain("3px");
+    expect(block).toHaveClass("rounded-md", "px-3", "py-[7px]", "text-sm");
+    expect(block.parentElement).toHaveClass("rounded-lg", "border-[1.5px]", "p-3");
     expect(screen.getByText("0")).toHaveClass("bg-muted", "rounded-sm", "h-4");
   });
 });

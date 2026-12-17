@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
 
-import { chains, comments, keptNames, parse, readGlossary, titleNode, trackedFiles, words } from "./english.mjs";
+import { chains, comments, isUrlParameter, keptNames, parse, readGlossary, titleNode, trackedFiles, words } from "./english.mjs";
 
 const POLISH_LETTERS = /[ąćęłńóśźż]/i;
 const glossary = readGlossary();
@@ -66,6 +66,17 @@ describe("English code", () => {
 
   it("refuses renames that would run into each other", () => {
     expect(chains({ dane: "data", data: "date", stan: "status" })).toHaveLength(1);
+  });
+
+  it("recognizes address parameters, also behind a type alias", () => {
+    const sf = parse("x.ts", "type Query = Promise<{ a?: string }>;\ntype Other = { b: string };\ntype Props = { searchParams: Query; params: Promise<{ c: string }>; other: Other };\n");
+    const found = [];
+    const visit = (node) => {
+      if (ts.isPropertySignature(node) && isUrlParameter(node.name)) found.push(node.name.text);
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+    expect(found).toEqual(["a", "c"]);
   });
 
   it("splits names into words", () => {

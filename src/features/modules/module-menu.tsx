@@ -1,6 +1,5 @@
 "use client";
 
-// Moduły w pasku bocznym: „+” z listą do dodania, „⋯” z usunięciem z konta i ekran modułu, którego na koncie nie ma.
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -15,24 +14,24 @@ import { setModule } from "./actions";
 import { ACCOUNT_MODULES, moduleOfHref, type AccountModule } from "./model";
 import { ModulesContext } from "./modules-context";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const LIMIT = LIMIT_INFO.modules.limit;
 
-async function dodaj(key: AccountModule, label: string): Promise<boolean> {
-  const wynik = await setModule(key, true).catch(() => null);
-  if (wynik?.ok) {
+async function addModule(key: AccountModule, label: string): Promise<boolean> {
+  const result = await setModule(key, true).catch(() => null);
+  if (result?.ok) {
     toast(`${label}: dodane do konta`);
     return true;
   }
-  if (!showLimit(wynik)) toast.error(wynik?.message ?? BLAD_ZAPISU);
+  if (!showLimit(result)) toast.error(result?.message ?? SAVE_ERROR);
   return false;
 }
 
 export function AddModuleMenu({ modules, plan }: { modules: AccountModule[]; plan?: "free" | "pro" }) {
   const router = useRouter();
-  const [trwa, startTransition] = React.useTransition();
-  const doDodania = ACCOUNT_MODULES.filter((m) => !modules.includes(m.key));
-  const pelne = plan === "free" && modules.length >= LIMIT;
+  const [pending, startTransition] = React.useTransition();
+  const available = ACCOUNT_MODULES.filter((m) => !modules.includes(m.key));
+  const atLimit = plan === "free" && modules.length >= LIMIT;
 
   return (
     <DropdownMenu modal={false}>
@@ -52,39 +51,39 @@ export function AddModuleMenu({ modules, plan }: { modules: AccountModule[]; pla
         <DropdownMenuLabel className="kk px-2 py-1.5 font-normal">
           {plan === "free" ? `Plan Free · ${modules.length} z ${LIMIT} modułów` : "Dostępne moduły"}
         </DropdownMenuLabel>
-        {doDodania.map((m) => {
-          const Ikona = NAV_MODULES.find((n) => n.key === m.key)!.icon;
+        {available.map((m) => {
+          const Icon = NAV_MODULES.find((n) => n.key === m.key)!.icon;
           return (
             <DropdownMenuItem
               key={m.key}
-              disabled={trwa}
+              disabled={pending}
               onSelect={() => {
-                if (pelne) {
+                if (atLimit) {
                   window.dispatchEvent(new CustomEvent(LIMIT_EVENT, { detail: "modules" }));
                   return;
                 }
                 startTransition(async () => {
-                  if (await dodaj(m.key, m.label)) router.push(m.href);
+                  if (await addModule(m.key, m.label)) router.push(m.href);
                 });
               }}
               className="gap-2.5 rounded-[4px] px-2 py-1.5"
             >
-              <Ikona size={16} aria-hidden="true" className="text-muted-foreground" />
+              <Icon size={16} aria-hidden="true" className="text-muted-foreground" />
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-medium">{m.label}</span>
                 <span className="block text-xs text-muted-foreground">{m.about}</span>
               </span>
-              {pelne && <span className="kk rounded-[4px] border border-black/[.1] px-1.5 py-0.5">Pro</span>}
+              {atLimit && <span className="kk rounded-[4px] border border-black/[.1] px-1.5 py-0.5">Pro</span>}
             </DropdownMenuItem>
           );
         })}
-        {doDodania.length === 0 && <p className="m-0 px-2 pb-2 text-[13px] text-muted-foreground">Masz już wszystkie moduły.</p>}
+        {available.length === 0 && <p className="m-0 px-2 pb-2 text-[13px] text-muted-foreground">Masz już wszystkie moduły.</p>}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-// „⋯” przy module w pasku; usunięcie chowa moduł, a dane czekają na ponowne dodanie
+// Removing hides the module; its data waits until the module is added again
 export function ModuleMenu({
   moduleKey,
   label,
@@ -99,22 +98,22 @@ export function ModuleMenu({
   className?: string;
 }) {
   const router = useRouter();
-  const sciezka = usePathname();
-  const [pytanie, setPytanie] = React.useState(false);
-  const [blad, setBlad] = React.useState<string>();
-  const [trwa, startTransition] = React.useTransition();
+  const pathname = usePathname();
+  const [confirming, setConfirming] = React.useState(false);
+  const [error, setError] = React.useState<string>();
+  const [pending, startTransition] = React.useTransition();
 
-  function usun() {
-    setBlad(undefined);
+  function remove() {
+    setError(undefined);
     startTransition(async () => {
-      const wynik = await setModule(moduleKey, false).catch(() => null);
-      if (!wynik?.ok) {
-        setBlad(wynik?.message ?? BLAD_ZAPISU);
+      const result = await setModule(moduleKey, false).catch(() => null);
+      if (!result?.ok) {
+        setError(result?.message ?? SAVE_ERROR);
         return;
       }
-      setPytanie(false);
+      setConfirming(false);
       toast(`${label}: usunięte z konta. Dane czekają.`);
-      if (moduleOfHref(sciezka) === moduleKey) router.push("/dzis");
+      if (moduleOfHref(pathname) === moduleKey) router.push("/dzis");
     });
   }
 
@@ -125,21 +124,21 @@ export function ModuleMenu({
           <Ellipsis size={16} aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44 rounded-[8px] p-1">
-          <DropdownMenuItem onSelect={() => setPytanie(true)} className="h-8 rounded-[4px] px-2 text-[13px]">
+          <DropdownMenuItem onSelect={() => setConfirming(true)} className="h-8 rounded-[4px] px-2 text-[13px]">
             Usuń z konta…
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <ConfirmDialog
-        open={pytanie}
-        onOpenChange={setPytanie}
+        open={confirming}
+        onOpenChange={setConfirming}
         title={`Usunąć moduł „${label}” z konta?`}
         description="Zniknie z paska, szukania, Dziś i Kalendarza, a jego powiadomienia ucichną. Danych nie usuwamy: wrócą, gdy dodasz moduł ponownie."
-        error={blad}
-        pending={trwa}
+        error={error}
+        pending={pending}
         destructive={false}
         confirmLabel="Usuń z konta"
-        onConfirm={usun}
+        onConfirm={remove}
       >
         {plan === "free" && modules.length > LIMIT && (
           <p className="m-0">
@@ -151,23 +150,23 @@ export function ModuleMenu({
   );
 }
 
-// Treść ekranu albo informacja, że tego modułu nie ma na koncie (wejście z zakładki, linku albo ręcznie)
+// A bookmark, a link or a typed address can lead to a module that is not on the account
 export function ModuleGate({ modules, children }: { modules: AccountModule[]; children: React.ReactNode }) {
-  const [trwa, startTransition] = React.useTransition();
-  const klucz = moduleOfHref(usePathname());
-  if (klucz === null || modules.includes(klucz)) return <ModulesContext value={modules}>{children}</ModulesContext>;
-  const modul = ACCOUNT_MODULES.find((m) => m.key === klucz)!;
-  const Ikona = NAV_MODULES.find((n) => n.key === klucz)!.icon;
+  const [pending, startTransition] = React.useTransition();
+  const key = moduleOfHref(usePathname());
+  if (key === null || modules.includes(key)) return <ModulesContext value={modules}>{children}</ModulesContext>;
+  const accountModule = ACCOUNT_MODULES.find((m) => m.key === key)!;
+  const Icon = NAV_MODULES.find((n) => n.key === key)!.icon;
   return (
     <div className="grid flex-1 place-items-center p-6">
       <EmptyState
         titleAs="h1"
-        icon={<Ikona size={18} aria-hidden="true" />}
-        title={`Modułu „${modul.label}” nie ma na Twoim koncie`}
-        description={`${modul.about}. Jeśli był tu wcześniej, jego dane czekają.`}
+        icon={<Icon size={18} aria-hidden="true" />}
+        title={`Modułu „${accountModule.label}” nie ma na Twoim koncie`}
+        description={`${accountModule.about}. Jeśli był tu wcześniej, jego dane czekają.`}
       >
         <div className="mt-2 flex gap-2">
-          <Button variant="primary" disabled={trwa} onClick={() => startTransition(async () => void (await dodaj(klucz, modul.label)))}>
+          <Button variant="primary" disabled={pending} onClick={() => startTransition(async () => void (await addModule(key, accountModule.label)))}>
             Dodaj moduł
           </Button>
           <Button asChild variant="ghost">

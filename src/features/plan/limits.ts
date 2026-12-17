@@ -1,7 +1,7 @@
-// Limity planu Free. Pilnuje ich baza (wyzwalacze rzucają „limit_free:<rodzaj>”); te same liczby ma check_plan_limit.
-// `unit`: co liczymy, do ekranu planu; `many`: dopełniacz do tytułu okna.
+// The database enforces these limits (triggers raise "limit_free:<kind>"); check_plan_limit holds the same numbers.
+// `unit`: what is counted, for the plan screen; `many`: the genitive form for the dialog title.
 export const LIMIT_INFO = {
-  // Pieniądze, Nauka, Projekty, Podróże, Odżywianie; pilnuje wyzwalacz profile_modules_limit
+  // Enforced by the profile_modules_limit trigger
   modules: { limit: 3, module: "Moduły", unit: "moduły do wyboru na koncie", many: "modułów" },
   subscriptions: { limit: 15, module: "Pieniądze", unit: "subskrypcje", many: "subskrypcji" },
   learn: { limit: 10, module: "Nauka", unit: "nieukończone książki i kursy", many: "książek i kursów" },
@@ -9,7 +9,7 @@ export const LIMIT_INFO = {
   passwords: { limit: 25, module: "Hasła", unit: "wpisy w sejfie", many: "wpisów w sejfie" },
   recipes: { limit: 20, module: "Odżywianie", unit: "przepisy", many: "przepisów" },
   trips: { limit: 3, module: "Podróże", unit: "zaplanowane podróże", many: "zaplanowanych podróży" },
-  // Bazy danych w Stronach; samych stron jest dowolnie dużo
+  // Databases in Pages; pages themselves are unlimited
   pages: { limit: 3, module: "Strony", unit: "bazy danych", many: "baz danych" },
   habits: { limit: 10, module: "Nawyki", unit: "aktywne nawyki", many: "nawyków" },
   templates: { limit: 3, module: "Sport", unit: "szablony treningów", many: "szablonów treningów" },
@@ -18,25 +18,25 @@ export const LIMIT_INFO = {
 export type LimitKind = keyof typeof LIMIT_INFO;
 export const LIMIT_KINDS = Object.keys(LIMIT_INFO) as LimitKind[];
 
-// Ceny Pro (decyzja z 16.12): rocznie płaci się za 10 miesięcy
+// A year costs as much as 10 months
 export const PRICE = { month: "19 zł", year: "190 zł" } as const;
 
 export const limitTitle = (k: LimitKind) => `Masz już ${LIMIT_INFO[k].limit} z ${LIMIT_INFO[k].limit} ${LIMIT_INFO[k].many}`;
 
 export const LIMIT_EVENT = "rhytm:limit";
 
-// Błąd zapisu z bazy → wynik akcji serwera z rodzajem limitu (null = inny błąd)
+// null = some other error
 export function limitResult(
   error: { message?: string } | null | undefined,
 ): { ok: false; message: string; limit: LimitKind } | null {
-  const rodzaj = /limit_free:([a-z]+)/.exec(error?.message ?? "")?.[1];
-  if (!rodzaj || !Object.hasOwn(LIMIT_INFO, rodzaj)) return null;
-  return { ok: false, message: limitTitle(rodzaj as LimitKind), limit: rodzaj as LimitKind };
+  const kind = /limit_free:([a-z]+)/.exec(error?.message ?? "")?.[1];
+  if (!kind || !Object.hasOwn(LIMIT_INFO, kind)) return null;
+  return { ok: false, message: limitTitle(kind as LimitKind), limit: kind as LimitKind };
 }
 
-// Klient: wynik z limitem otwiera wspólne okno (LimitDialog w powłoce). true = obsłużone.
-export function showLimit(wynik: { ok: boolean; limit?: LimitKind } | { ok: boolean } | null | undefined): boolean {
-  if (!wynik || !("limit" in wynik) || !wynik.limit) return false;
-  window.dispatchEvent(new CustomEvent(LIMIT_EVENT, { detail: wynik.limit }));
+// true = handled: LimitDialog in the shell opens
+export function showLimit(result: { ok: boolean; limit?: LimitKind } | { ok: boolean } | null | undefined): boolean {
+  if (!result || !("limit" in result) || !result.limit) return false;
+  window.dispatchEvent(new CustomEvent(LIMIT_EVENT, { detail: result.limit }));
   return true;
 }

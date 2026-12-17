@@ -9,16 +9,16 @@ import { createClient } from "@/lib/supabase/server";
 import { idSchema } from "@/features/calendar/schemas";
 import { CATEGORY_COLOR_VALUES } from "./colors";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
-const nazwaSchema = z
+const nameSchema = z
   .string()
   .trim()
   .min(1, "Podaj nazwę kategorii.")
   .max(30, "Nazwa może mieć maksymalnie 30 znaków.");
-const kolorSchema = z
+const colorSchema = z
   .string()
-  .refine((k) => CATEGORY_COLOR_VALUES.includes(k), "Wybierz kolor z palety.");
+  .refine((c) => CATEGORY_COLOR_VALUES.includes(c), "Wybierz kolor z palety.");
 
 export async function createCategory(input: {
   name: string;
@@ -31,17 +31,16 @@ export async function createCategory(input: {
   if (!user) redirect("/logowanie");
 
   const parsed = z
-    .object({ name: nazwaSchema, color: kolorSchema })
+    .object({ name: nameSchema, color: colorSchema })
     .safeParse(input);
   if (!parsed.success) {
     return {
       ok: false,
-      message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU,
+      message: parsed.error.issues[0]?.message ?? SAVE_ERROR,
     };
   }
 
-  // Nowa kategoria ląduje na końcu listy
-  const { data: ostatnia } = await supabase
+  const { data: last } = await supabase
     .from("categories")
     .select("position")
     .eq("user_id", user.id)
@@ -55,19 +54,18 @@ export async function createCategory(input: {
       user_id: user.id,
       name: parsed.data.name,
       color: parsed.data.color,
-      position: (ostatnia?.position ?? 0) + 1,
+      position: (last?.position ?? 0) + 1,
       is_system: false,
     })
     .select("id")
     .single();
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/kalendarz");
   revalidatePath("/ustawienia/kalendarz");
   return { ok: true, id: data.id };
 }
 
-// Zmiana nazwy i koloru — tylko kategorie własne, nie systemowe
 export async function updateCategory(input: {
   id: string;
   name?: string;
@@ -82,45 +80,45 @@ export async function updateCategory(input: {
   const parsed = z
     .object({
       id: idSchema,
-      name: nazwaSchema.optional(),
-      color: kolorSchema.optional(),
+      name: nameSchema.optional(),
+      color: colorSchema.optional(),
     })
     .safeParse(input);
   if (!parsed.success) {
     return {
       ok: false,
-      message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU,
+      message: parsed.error.issues[0]?.message ?? SAVE_ERROR,
     };
   }
-  const dane = parsed.data;
+  const values = parsed.data;
 
-  const { data: kategoria } = await supabase
+  const { data: category } = await supabase
     .from("categories")
     .select("id, is_system")
-    .eq("id", dane.id)
+    .eq("id", values.id)
     .maybeSingle();
-  if (!kategoria || kategoria.is_system) {
+  if (!category || category.is_system) {
     return { ok: false, message: "Tej kategorii nie można edytować." };
   }
 
-  const zmiany: { name?: string; color?: string } = {};
-  if (dane.name !== undefined) zmiany.name = dane.name;
-  if (dane.color !== undefined) zmiany.color = dane.color;
+  const changes: { name?: string; color?: string } = {};
+  if (values.name !== undefined) changes.name = values.name;
+  if (values.color !== undefined) changes.color = values.color;
 
   const { data, error } = await supabase
     .from("categories")
-    .update(zmiany)
-    .eq("id", dane.id)
+    .update(changes)
+    .eq("id", values.id)
     .select("id");
   if (error || !data || data.length === 0)
-    return { ok: false, message: BLAD_ZAPISU };
+    return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/kalendarz");
   revalidatePath("/ustawienia/kalendarz");
   return { ok: true };
 }
 
-// Ukrywanie działa także dla kategorii systemowych
+// Works for system categories too
 export async function setCategoryHidden(input: {
   id: string;
   hidden: boolean;
@@ -134,7 +132,7 @@ export async function setCategoryHidden(input: {
   const parsed = z
     .object({ id: idSchema, hidden: z.boolean() })
     .safeParse(input);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
 
   const { data, error } = await supabase
     .from("categories")
@@ -142,14 +140,14 @@ export async function setCategoryHidden(input: {
     .eq("id", parsed.data.id)
     .select("id");
   if (error || !data || data.length === 0)
-    return { ok: false, message: BLAD_ZAPISU };
+    return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/kalendarz");
   revalidatePath("/ustawienia/kalendarz");
   return { ok: true };
 }
 
-// Zamienia pozycję kategorii z sąsiadem (-1 = wyżej, 1 = niżej); także dla systemowych
+// -1 = up, 1 = down; works for system categories too
 export async function moveCategory(input: {
   id: string;
   dir: -1 | 1;
@@ -163,21 +161,21 @@ export async function moveCategory(input: {
   const parsed = z
     .object({ id: idSchema, dir: z.union([z.literal(-1), z.literal(1)]) })
     .safeParse(input);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
 
-  // Zamiana pozycji w jednej transakcji po stronie bazy (bez wyścigów)
+  // The database swaps both positions in one transaction, so there is no race
   const { error } = await supabase.rpc("move_category", {
     p_id: parsed.data.id,
     p_dir: parsed.data.dir,
   });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/kalendarz");
   revalidatePath("/ustawienia/kalendarz");
   return { ok: true };
 }
 
-// Usuwanie tylko kategorii własnych (bloki tracą kategorię przez ON DELETE SET NULL)
+// Blocks lose the category through ON DELETE SET NULL
 export async function deleteCategory(input: {
   id: string;
 }): Promise<ActionResult> {
@@ -188,14 +186,14 @@ export async function deleteCategory(input: {
   if (!user) redirect("/logowanie");
 
   const parsed = z.object({ id: idSchema }).safeParse(input);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
 
-  const { data: kategoria } = await supabase
+  const { data: category } = await supabase
     .from("categories")
     .select("id, is_system")
     .eq("id", parsed.data.id)
     .maybeSingle();
-  if (!kategoria || kategoria.is_system) {
+  if (!category || category.is_system) {
     return { ok: false, message: "Tej kategorii nie można usunąć." };
   }
 
@@ -205,7 +203,7 @@ export async function deleteCategory(input: {
     .eq("id", parsed.data.id)
     .select("id");
   if (error || !data || data.length === 0)
-    return { ok: false, message: BLAD_ZAPISU };
+    return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/kalendarz");
   revalidatePath("/ustawienia/kalendarz");
