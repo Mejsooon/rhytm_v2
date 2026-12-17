@@ -7,17 +7,16 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { describeUserAgent } from "@/lib/user-agent";
 
-// Urządzenia push (Ustawienia → Powiadomienia). Zapis tylko przez funkcję bazy save_push_subscription,
-// która sprawdza listę dozwolonych serwerów push; odczyt, wyłączenie i usunięcie przez RLS.
-// Stara baza (bez tabeli i funkcji) → komunikaty błędów, nic się nie psuje.
+// Saving goes only through save_push_subscription, which checks the list of allowed push servers; everything else
+// relies on RLS
 
-// Te same limity co w bazie (push_subscriptions_lengths)
-const napis = z.string().min(1).max(1000);
+// Same limits as in the database (push_subscriptions_lengths)
+const text = z.string().min(1).max(1000);
 
-const urzadzenieSchema = z.object({
-  endpoint: napis,
-  p256dh: napis,
-  auth: napis,
+const deviceSchema = z.object({
+  endpoint: text,
+  p256dh: text,
+  auth: text,
 });
 
 export async function savePushDevice(input: {
@@ -25,11 +24,10 @@ export async function savePushDevice(input: {
   p256dh: string;
   auth: string;
 }): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
-  const parsed = urzadzenieSchema.safeParse(input);
+  const parsed = deviceSchema.safeParse(input);
   if (!parsed.success)
     return { ok: false, message: "Nie udało się zapisać urządzenia." };
 
-  // Etykieta liczona na serwerze z nagłówka żądania: „Chrome · Windows”
   const ua = (await headers()).get("user-agent");
   const { label } = describeUserAgent(ua);
 
@@ -43,16 +41,14 @@ export async function savePushDevice(input: {
   if (error || typeof data !== "string")
     return { ok: false, message: "Nie udało się zapisać urządzenia." };
 
-  // Lista urządzeń na zakładce Powiadomienia jest renderowana na serwerze
   revalidatePath("/ustawienia/powiadomienia");
   return { ok: true, id: data };
 }
 
-// Usuwa urządzenie o danym endpoincie (RLS: tylko własne)
 export async function removePushDevice(
   endpoint: string,
 ): Promise<{ ok: boolean }> {
-  const parsed = napis.safeParse(endpoint);
+  const parsed = text.safeParse(endpoint);
   if (!parsed.success) return { ok: false };
 
   const supabase = await createClient();
@@ -66,14 +62,13 @@ export async function removePushDevice(
   return { ok: true };
 }
 
-const wlaczenieSchema = z.object({ id: z.uuid(), enabled: z.boolean() });
+const enabledSchema = z.object({ id: z.uuid(), enabled: z.boolean() });
 
-// Włącza albo wyłącza powiadomienia na jednym z urządzeń (zmienia tylko kolumnę enabled)
 export async function setDeviceEnabled(
   id: string,
   enabled: boolean,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  const parsed = wlaczenieSchema.safeParse({ id, enabled });
+  const parsed = enabledSchema.safeParse({ id, enabled });
   if (!parsed.success)
     return { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
 
@@ -85,7 +80,7 @@ export async function setDeviceEnabled(
     .select("id");
   if (error)
     return { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
-  // Brak wiersza = urządzenie usunięte w międzyczasie (albo cudze — RLS)
+  // The device was deleted in the meantime, or belongs to someone else (RLS)
   if (!data || data.length === 0)
     return { ok: false, message: "To urządzenie zostało już usunięte." };
 

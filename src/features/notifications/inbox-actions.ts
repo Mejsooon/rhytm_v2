@@ -1,6 +1,5 @@
 "use server";
 
-// Centrum powiadomień: oznaczanie jako przeczytane. Odczyt idzie przez GET /api/powiadomienia.
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";

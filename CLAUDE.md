@@ -46,8 +46,11 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
   - jeśli konektor nie działa, migrację uruchamia Mejson (`pnpm exec supabase db push --remote`).
 - **Sekretów** (kluczy, haseł, tokenów) nie wpisuje się w czacie.
 - **Kod:**
-  - płaski, bez funkcji pomocniczych skaczących po plikach;
-  - komentarze i teksty UI po polsku;
+  - **po angielsku** (decyzja Mejsona z 2026-12-17): nazwy plików, funkcji, zmiennych i typów, tytuły testów oraz nowe migracje;
+  - **komentarze** po angielsku i tylko tam, gdzie kod sam nie wyjaśnia powodu (bezpieczeństwo, obejście błędu, znany limit); nie opisują tego, co widać w kodzie;
+  - **funkcje pomocnicze** są w porządku, gdy usuwają powtórzenia albo ułatwiają czytanie;
+  - **po polsku zostają:** teksty w aplikacji, adresy stron (`/dzis`), zapisane dane (klucze `localStorage`, format eksportu) i stare migracje;
+  - **przejście na angielski** idzie po jednym module, narzędziem z `scripts/english` (opis, słownik nazw i kolejność w `scripts/english/README.md`). W module jeszcze nieprzeniesionym nowy kod piszemy od razu po angielsku, ale nie tłumaczymy przy okazji reszty pliku;
   - w SQL aliasy zawsze z jawnym `AS`.
 - **Trailer każdego commita:**
   ```

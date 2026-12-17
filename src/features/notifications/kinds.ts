@@ -1,5 +1,5 @@
-// Rodzaje powiadomień w Ustawieniach, pogrupowane jak moduły (CMSettingsNotifications). Klucz + „_enabled” to kolumna
-// notification_settings; wyjątki: habits, block (before_block_min) i renewals. Godziny pilnuje baza (add_module_notifications).
+// Key + "_enabled" is a notification_settings column, except habits, block (before_block_min) and renewals. The times
+// are set in the database (add_module_notifications).
 export const KIND_GROUPS = [
   {
     module: "Dziś",
@@ -59,6 +59,5 @@ export const KIND_GROUPS = [
 
 export type KindKey = (typeof KIND_GROUPS)[number]["kinds"][number]["key"];
 export const KIND_KEYS: KindKey[] = KIND_GROUPS.flatMap((g) => g.kinds.map((k) => k.key));
-// Rodzaje zapisywane wprost jako „<klucz>_enabled”
 export const FLAG_KEYS = ["today", "summary", "ask", "sport", "week", "records", "streaks", "bedtime", "renewed", "limit", "risk", "meal", "flight", "checkin", "payment"] as const;
 export type FlagColumn = `${(typeof FLAG_KEYS)[number]}_enabled`;

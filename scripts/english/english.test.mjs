@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import ts from "typescript";
+
+import { chains, comments, keptNames, parse, readGlossary, titleNode, trackedFiles, words } from "./english.mjs";
+
+const POLISH_LETTERS = /[ąćęłńóśźż]/i;
+const glossary = readGlossary();
+const { done, names, known } = glossary;
+// Polish words from the glossary, without the ones that also appear in its English side
+const english = new Set([...known, ...Object.values(names).flatMap(words)]);
+const polish = new Set([...glossary.polish, ...Object.keys(names).flatMap(words)].filter((w) => w !== "set" && !english.has(w)));
+
+const isPolish = (text) => POLISH_LETTERS.test(text) || words(text).some((w) => polish.has(w));
+
+// Interface text and code quoted in a title or comment may stay Polish
+const unquoted = (text) => text.replace(/"[^"]*"|`[^`]*`|\/[a-z/-]+/g, "");
+
+function polishIn(file, sf = parse(file)) {
+  const kept = keptNames(file, glossary);
+  const found = [];
+  const report = (node, text) => found.push(`${file}:${sf.getLineAndCharacterOfPosition(node.pos ?? node).line + 1} ${text}`);
+  const visit = (node) => {
+    if (ts.isIdentifier(node) && node.parent.name === node && !kept.has(node.text) && isPolish(node.text)) report(node, node.text);
+    const title = titleNode(node);
+    if (title && isPolish(unquoted(title.text ?? title.getText()))) report(title, title.getText());
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  for (const c of comments(sf)) if (isPolish(unquoted(c.body))) report(c, c.body);
+  return found;
+}
+
+// `done` in glossary.json lists the folders already moved to English
+describe("English code", () => {
+  it.each(done)("%s has no Polish names, test titles or comments", (folder) => {
+    expect(trackedFiles(folder).filter((f) => !f.startsWith("scripts/english")).flatMap((f) => polishIn(f))).toEqual([]);
+  });
+
+  it("joins adjacent comment lines and skips tool directives", () => {
+    const sf = parse("x.ts", "// one\n// two\nconst a = 1; // three\n// eslint-disable-next-line no-console\nconsole.log(a);\n");
+    expect(comments(sf).map((c) => c.body)).toEqual(["one two", "three"]);
+  });
+
+  it("finds comments next to punctuation and in JSX, but not in JSX text", () => {
+    const source = 'const a = {\n  x: 1, // one\n};\nif (a) { // two\n}\nconst b = <p>{/* three */} // text {a.x} /* text */</p>;\ntry {} catch {/* four */}\n';
+    expect(comments(parse("x.tsx", source)).map((c) => [c.body, Boolean(c.jsx)])).toEqual([["one", false], ["two", false], ["three", true], ["four", false]]);
+  });
+
+  it("reads a comment above a tool directive on its own", () => {
+    const sf = parse("x.ts", "// reason\n// eslint-disable-next-line no-console\nconsole.log(1);\n");
+    expect(comments(sf).map((c) => c.body)).toEqual(["reason"]);
+  });
+
+  it("reports Polish without Polish letters", () => {
+    const sf = parse("x.ts", 'const stan = 1; // bez tekstu\nit("nowy wiersz", () => {});\nconst status = 2; // quotes "stan"\n');
+    expect(polishIn("x.ts", sf)).toHaveLength(3);
+  });
+
+  it("refuses renames that would run into each other", () => {
+    expect(chains({ dane: "data", data: "date", stan: "status" })).toHaveLength(1);
+  });
+
+  it("splits names into words", () => {
+    expect(words("setUnreadOnly")).toEqual(["set", "unread", "only"]);
+    expect(words("BLAD_ZAPISU")).toEqual(["blad", "zapisu"]);
+  });
+});

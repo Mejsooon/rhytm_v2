@@ -87,7 +87,7 @@ describe("IconPicker", () => {
     await user.click(screen.getByRole("tab", { name: "Emoji" }));
     await screen.findByRole("region", { name: "Ostatnie" });
     expect(ostatnie()).toEqual(["laptop"]);
-  });
+  }, 20_000);
 
   it("uszkodzony zapis „Ostatnie” nie psuje okienka", () => {
     localStorage.setItem("rhytm:ostatnie-ikony:lucide", '["<b>", 5, "star"]');

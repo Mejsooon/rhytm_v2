@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { sendNotification, setVapidDetails, revalidatePath, baza } = vi.hoisted(
+const { sendNotification, setVapidDetails, revalidatePath, db } = vi.hoisted(
   () => ({
     sendNotification: vi.fn(),
     setVapidDetails: vi.fn(),
     revalidatePath: vi.fn(),
-    baza: {
+    db: {
       user: { id: "u-1" } as { id: string } | null,
-      odczyt: { data: [] as unknown[] | null, error: null as unknown },
+      read: { data: [] as unknown[] | null, error: null as unknown },
       limit: { data: [{ user_id: "u-1" }] as unknown[] | null, error: null as unknown },
-      upsertBlad: null as unknown,
+      upsertError: null as unknown,
       select: vi.fn(),
       eq: vi.fn(),
       del: vi.fn(),
@@ -17,9 +17,9 @@ const { sendNotification, setVapidDetails, revalidatePath, baza } = vi.hoisted(
       upsert: vi.fn(),
       update: vi.fn(),
       or: vi.fn(),
-      nawyk: { data: [{ id: "x" }] as unknown[] | null, error: null as unknown },
-      nawykUpdate: vi.fn(),
-      nawykEq: vi.fn(),
+      habit: { data: [{ id: "x" }] as unknown[] | null, error: null as unknown },
+      habitUpdate: vi.fn(),
+      habitEq: vi.fn(),
     },
   }),
 );
@@ -28,23 +28,23 @@ vi.mock("web-push", () => ({ sendNotification, setVapidDetails }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
-    auth: { getUser: async () => ({ data: { user: baza.user } }) },
-    from: (tabela: string) => {
-      if (tabela === "notification_settings") {
+    auth: { getUser: async () => ({ data: { user: db.user } }) },
+    from: (table: string) => {
+      if (table === "notification_settings") {
         return {
-          upsert: async (wiersz: unknown, opcje: unknown) => {
-            baza.upsert(wiersz, opcje);
-            return { error: baza.upsertBlad };
+          upsert: async (row: unknown, options: unknown) => {
+            db.upsert(row, options);
+            return { error: db.upsertError };
           },
-          update: (zmiana: unknown) => {
-            baza.update(zmiana);
+          update: (patch: unknown) => {
+            db.update(patch);
             return {
-              eq: (kolumna: string, wartosc: unknown) => {
-                baza.eq(kolumna, wartosc);
+              eq: (column: string, value: unknown) => {
+                db.eq(column, value);
                 return {
-                  or: (filtr: string) => {
-                    baza.or(filtr);
-                    return { select: async () => baza.limit };
+                  or: (filter: string) => {
+                    db.or(filter);
+                    return { select: async () => db.limit };
                   },
                 };
               },
@@ -52,35 +52,35 @@ vi.mock("@/lib/supabase/server", () => ({
           },
         };
       }
-      if (tabela === "habits") {
+      if (table === "habits") {
         return {
-          update: (zmiana: unknown) => {
-            baza.nawykUpdate(zmiana);
+          update: (patch: unknown) => {
+            db.habitUpdate(patch);
             return {
-              eq: (kolumna: string, wartosc: unknown) => {
-                baza.nawykEq(kolumna, wartosc);
-                return { select: async () => baza.nawyk };
+              eq: (column: string, value: unknown) => {
+                db.habitEq(column, value);
+                return { select: async () => db.habit };
               },
             };
           },
         };
       }
-      expect(tabela).toBe("push_subscriptions");
+      expect(table).toBe("push_subscriptions");
       return {
-        select: (kolumny: string) => {
-          baza.select(kolumny);
+        select: (columns: string) => {
+          db.select(columns);
           return {
-            eq: async (kolumna: string, wartosc: unknown) => {
-              baza.eq(kolumna, wartosc);
-              return baza.odczyt;
+            eq: async (column: string, value: unknown) => {
+              db.eq(column, value);
+              return db.read;
             },
           };
         },
         delete: () => {
-          baza.del();
+          db.del();
           return {
-            in: async (kolumna: string, wartosci: string[]) => {
-              baza.in(kolumna, wartosci);
+            in: async (column: string, values: string[]) => {
+              db.in(column, values);
               return { error: null };
             },
           };
@@ -92,12 +92,12 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import { saveNotificationSettings, sendTestPush, setHabitReminder } from "./actions";
 
-const KOMPUTER = {
+const DESKTOP = {
   endpoint: "https://fcm.googleapis.com/fcm/send/komputer",
   p256dh: "k1",
   auth: "a1",
 };
-const TELEFON = {
+const PHONE = {
   endpoint: "https://web.push.apple.com/telefon",
   p256dh: "k2",
   auth: "a2",
@@ -109,42 +109,42 @@ describe("sendTestPush", () => {
     process.env.VAPID_SUBJECT = "mailto:test@example.com";
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = "pub";
     process.env.VAPID_PRIVATE_KEY = "priv";
-    baza.odczyt = { data: [KOMPUTER, TELEFON], error: null };
-    baza.user = { id: "u-1" };
-    baza.limit = { data: [{ user_id: "u-1" }], error: null };
-    baza.upsertBlad = null;
+    db.read = { data: [DESKTOP, PHONE], error: null };
+    db.user = { id: "u-1" };
+    db.limit = { data: [{ user_id: "u-1" }], error: null };
+    db.upsertError = null;
     sendNotification.mockResolvedValue({ statusCode: 201 });
   });
 
-  it("bez kluczy VAPID → łagodny komunikat, bez odczytu i wysyłki", async () => {
+  it("without VAPID keys: friendly message, no read and no send", async () => {
     delete process.env.VAPID_PRIVATE_KEY;
     expect(await sendTestPush()).toEqual({
       ok: false,
       message: "Push nie jest jeszcze skonfigurowany.",
     });
-    expect(baza.select).not.toHaveBeenCalled();
+    expect(db.select).not.toHaveBeenCalled();
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
-  it("brak włączonych urządzeń → komunikat", async () => {
-    baza.odczyt = { data: [], error: null };
+  it("no enabled devices: message", async () => {
+    db.read = { data: [], error: null };
     expect(await sendTestPush()).toEqual({
       ok: false,
       message: "Włącz push i co najmniej jedno urządzenie, żeby wysłać test.",
     });
-    expect(baza.eq).toHaveBeenCalledWith("enabled", true);
+    expect(db.eq).toHaveBeenCalledWith("enabled", true);
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
-  it("błąd odczytu (np. stara baza) → komunikat", async () => {
-    baza.odczyt = { data: null, error: { code: "42P01" } };
-    const wynik = await sendTestPush();
-    expect(wynik.ok).toBe(false);
+  it("read error (e.g. old database): message", async () => {
+    db.read = { data: null, error: { code: "42P01" } };
+    const result = await sendTestPush();
+    expect(result.ok).toBe(false);
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
-  it("limit: test w ciągu 30 s → „Spróbuj ponownie za chwilę.” bez wysyłki", async () => {
-    baza.limit = { data: [], error: null };
+  it("limit: a test within 30 s is refused without sending", async () => {
+    db.limit = { data: [], error: null };
     expect(await sendTestPush()).toEqual({
       ok: false,
       message: "Spróbuj ponownie za chwilę.",
@@ -152,58 +152,57 @@ describe("sendTestPush", () => {
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
-  it("limit: znacznik ustawiany atomowo przed wysyłką (warunek na poprzedni test)", async () => {
+  it("limit: the marker is set atomically before sending, conditional on the previous test", async () => {
     await sendTestPush();
-    expect(baza.upsert).toHaveBeenCalledWith(
+    expect(db.upsert).toHaveBeenCalledWith(
       { user_id: "u-1" },
       { onConflict: "user_id", ignoreDuplicates: true },
     );
-    expect(baza.update).toHaveBeenCalledWith({
+    expect(db.update).toHaveBeenCalledWith({
       last_test_push_at: expect.any(String),
     });
-    expect(baza.eq).toHaveBeenCalledWith("user_id", "u-1");
-    const filtr = baza.or.mock.calls[0][0] as string;
-    expect(filtr).toMatch(/^last_test_push_at\.is\.null,last_test_push_at\.lt\./);
-    // Granica = 30 s temu (±5 s)
-    const granica = Date.parse(filtr.split(".lt.")[1]);
-    expect(Math.abs(Date.now() - 30_000 - granica)).toBeLessThan(5_000);
-    expect(baza.update.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(db.eq).toHaveBeenCalledWith("user_id", "u-1");
+    const filter = db.or.mock.calls[0][0] as string;
+    expect(filter).toMatch(/^last_test_push_at\.is\.null,last_test_push_at\.lt\./);
+    const cutoff = Date.parse(filter.split(".lt.")[1]);
+    expect(Math.abs(Date.now() - 30_000 - cutoff)).toBeLessThan(5_000);
+    expect(db.update.mock.invocationCallOrder[0]).toBeLessThan(
       sendNotification.mock.invocationCallOrder[0],
     );
   });
 
-  it("brak urządzeń nie zużywa limitu", async () => {
-    baza.odczyt = { data: [], error: null };
+  it("having no devices does not use up the limit", async () => {
+    db.read = { data: [], error: null };
     await sendTestPush();
-    expect(baza.update).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
   });
 
-  it("błąd zapisu znacznika (np. stara baza) → komunikat bez wysyłki", async () => {
-    baza.limit = { data: null, error: { code: "42703" } };
-    const wynik = await sendTestPush();
-    expect(wynik.ok).toBe(false);
+  it("marker write error (e.g. old database): message, nothing sent", async () => {
+    db.limit = { data: null, error: { code: "42703" } };
+    const result = await sendTestPush();
+    expect(result.ok).toBe(false);
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
-  it("brak sesji → komunikat bez wysyłki", async () => {
-    baza.user = null;
-    const wynik = await sendTestPush();
-    expect(wynik.ok).toBe(false);
+  it("no session: message, nothing sent", async () => {
+    db.user = null;
+    const result = await sendTestPush();
+    expect(result.ok).toBe(false);
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
-  it("dwa urządzenia → sent: 2 i payload testowy", async () => {
+  it("two devices: sent 2 with the test payload", async () => {
     expect(await sendTestPush()).toEqual({ ok: true, sent: 2 });
-    expect(baza.select).toHaveBeenCalledWith("endpoint, p256dh, auth");
+    expect(db.select).toHaveBeenCalledWith("endpoint, p256dh, auth");
     expect(setVapidDetails).toHaveBeenCalledWith(
       "mailto:test@example.com",
       "pub",
       "priv",
     );
     expect(sendNotification).toHaveBeenCalledTimes(2);
-    const [subskrypcja, payload, opcje] = sendNotification.mock.calls[0];
-    expect(subskrypcja).toEqual({
-      endpoint: KOMPUTER.endpoint,
+    const [subscription, payload, options] = sendNotification.mock.calls[0];
+    expect(subscription).toEqual({
+      endpoint: DESKTOP.endpoint,
       keys: { p256dh: "k1", auth: "a1" },
     });
     expect(JSON.parse(payload)).toEqual({
@@ -212,22 +211,22 @@ describe("sendTestPush", () => {
       tag: "test",
       url: "/ustawienia/powiadomienia",
     });
-    expect(opcje).toEqual({ TTL: 3600, timeout: 10000 });
-    expect(baza.del).not.toHaveBeenCalled();
+    expect(options).toEqual({ TTL: 3600, timeout: 10000 });
+    expect(db.del).not.toHaveBeenCalled();
   });
 
-  it("410 z jednego urządzenia → usuwa własny wiersz, wysłane na drugie", async () => {
+  it("410 from one device: its own row is deleted, the other one still gets the push", async () => {
     sendNotification.mockImplementation(async (s: { endpoint: string }) => {
-      if (s.endpoint === TELEFON.endpoint)
+      if (s.endpoint === PHONE.endpoint)
         throw Object.assign(new Error("gone"), { statusCode: 410 });
       return { statusCode: 201 };
     });
     expect(await sendTestPush()).toEqual({ ok: true, sent: 1 });
-    expect(baza.in).toHaveBeenCalledWith("endpoint", [TELEFON.endpoint]);
+    expect(db.in).toHaveBeenCalledWith("endpoint", [PHONE.endpoint]);
     expect(revalidatePath).toHaveBeenCalledWith("/ustawienia/powiadomienia");
   });
 
-  it("wszystkie urządzenia wygasły → komunikat i usunięcie", async () => {
+  it("all devices expired: message and deletion", async () => {
     sendNotification.mockRejectedValue(
       Object.assign(new Error("not found"), { statusCode: 404 }),
     );
@@ -236,13 +235,13 @@ describe("sendTestPush", () => {
       message:
         "Urządzenia przestały przyjmować powiadomienia. Włącz push ponownie na tym urządzeniu.",
     });
-    expect(baza.in).toHaveBeenCalledWith("endpoint", [
-      KOMPUTER.endpoint,
-      TELEFON.endpoint,
+    expect(db.in).toHaveBeenCalledWith("endpoint", [
+      DESKTOP.endpoint,
+      PHONE.endpoint,
     ]);
   });
 
-  it("błąd serwera push (500) → komunikat bez usuwania", async () => {
+  it("push server error (500): message, nothing deleted", async () => {
     sendNotification.mockRejectedValue(
       Object.assign(new Error("boom"), { statusCode: 500 }),
     );
@@ -250,110 +249,110 @@ describe("sendTestPush", () => {
       ok: false,
       message: "Nie udało się wysłać testowego powiadomienia. Spróbuj ponownie.",
     });
-    expect(baza.del).not.toHaveBeenCalled();
+    expect(db.del).not.toHaveBeenCalled();
   });
 });
 
 describe("saveNotificationSettings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    baza.user = { id: "u-1" };
-    baza.upsertBlad = null;
+    db.user = { id: "u-1" };
+    db.upsertError = null;
   });
 
-  it("zapisuje pole upsertem po user_id", async () => {
+  it("upserts a field by user_id", async () => {
     expect(await saveNotificationSettings({ renewals_enabled: false })).toEqual({
       ok: true,
     });
-    expect(baza.upsert).toHaveBeenCalledWith(
+    expect(db.upsert).toHaveBeenCalledWith(
       { user_id: "u-1", renewals_enabled: false },
       { onConflict: "user_id" },
     );
     expect(revalidatePath).toHaveBeenCalledWith("/ustawienia/powiadomienia");
   });
 
-  it.each([5, null])("before_block_min = %s jest przyjmowane", async (v) => {
+  it.each([5, null])("accepts before_block_min = %s", async (v) => {
     expect(await saveNotificationSettings({ before_block_min: v as 5 | null })).toEqual({ ok: true });
-    expect(baza.upsert).toHaveBeenCalledWith(
+    expect(db.upsert).toHaveBeenCalledWith(
       { user_id: "u-1", before_block_min: v },
       { onConflict: "user_id" },
     );
   });
 
-  it("nowe przełączniki: boolean przechodzi, tekst jest odrzucany", async () => {
+  it("new switches: a boolean passes, text is rejected", async () => {
     expect(await saveNotificationSettings({ sport_enabled: false })).toEqual({ ok: true });
-    expect(baza.upsert).toHaveBeenCalledWith(
+    expect(db.upsert).toHaveBeenCalledWith(
       { user_id: "u-1", sport_enabled: false },
       { onConflict: "user_id" },
     );
-    baza.upsert.mockClear();
-    const wynik = await saveNotificationSettings({ sport_enabled: "tak" as unknown as boolean });
-    expect(wynik.ok).toBe(false);
-    expect(baza.upsert).not.toHaveBeenCalled();
+    db.upsert.mockClear();
+    const result = await saveNotificationSettings({ sport_enabled: "yes" as unknown as boolean });
+    expect(result.ok).toBe(false);
+    expect(db.upsert).not.toHaveBeenCalled();
   });
 
-  it("before_block_min = 10 → odrzucone bez zapisu", async () => {
-    const wynik = await saveNotificationSettings({
+  it("before_block_min = 10 is rejected without saving", async () => {
+    const result = await saveNotificationSettings({
       before_block_min: 10 as unknown as 5,
     });
-    expect(wynik).toEqual({
+    expect(result).toEqual({
       ok: false,
       message: "Nie udało się zapisać. Spróbuj ponownie.",
     });
-    expect(baza.upsert).not.toHaveBeenCalled();
+    expect(db.upsert).not.toHaveBeenCalled();
   });
 
-  it("cicha noc: godziny HH:MM co 5 minut", async () => {
+  it("quiet hours: HH:MM in 5 minute steps", async () => {
     expect(
       await saveNotificationSettings({ quiet_from: "22:30", quiet_to: "06:05" }),
     ).toEqual({ ok: true });
-    expect(baza.upsert).toHaveBeenCalledWith(
+    expect(db.upsert).toHaveBeenCalledWith(
       { user_id: "u-1", quiet_from: "22:30", quiet_to: "06:05" },
       { onConflict: "user_id" },
     );
   });
 
   it.each(["22:31", "24:00", "7:00", "22:30:00", "ab:cd", ""])(
-    "quiet_from „%s” → odrzucone",
+    "rejects quiet_from \"%s\"",
     async (v) => {
-      const wynik = await saveNotificationSettings({ quiet_from: v });
-      expect(wynik.ok).toBe(false);
-      expect(baza.upsert).not.toHaveBeenCalled();
+      const result = await saveNotificationSettings({ quiet_from: v });
+      expect(result.ok).toBe(false);
+      expect(db.upsert).not.toHaveBeenCalled();
     },
   );
 
-  it("równe godziny cichej nocy → komunikat bez zapisu", async () => {
+  it("equal quiet hours: message, nothing saved", async () => {
     expect(
       await saveNotificationSettings({ quiet_from: "07:00", quiet_to: "07:00" }),
     ).toEqual({
       ok: false,
       message: "Początek i koniec cichej nocy muszą się różnić.",
     });
-    expect(baza.upsert).not.toHaveBeenCalled();
+    expect(db.upsert).not.toHaveBeenCalled();
   });
 
-  it("nieznane pole albo pusty patch → odrzucone", async () => {
+  it("rejects an unknown field and an empty patch", async () => {
     expect(
       (await saveNotificationSettings({ push_enabled: true } as never)).ok,
     ).toBe(false);
     expect((await saveNotificationSettings({})).ok).toBe(false);
-    expect(baza.upsert).not.toHaveBeenCalled();
+    expect(db.upsert).not.toHaveBeenCalled();
   });
 
-  it("błąd bazy → komunikat", async () => {
-    baza.upsertBlad = { code: "42501" };
+  it("database error: message", async () => {
+    db.upsertError = { code: "42501" };
     expect(await saveNotificationSettings({ habits_enabled: true })).toEqual({
       ok: false,
       message: "Nie udało się zapisać. Spróbuj ponownie.",
     });
   });
 
-  it("brak sesji → komunikat bez zapisu", async () => {
-    baza.user = null;
+  it("no session: message, nothing saved", async () => {
+    db.user = null;
     expect((await saveNotificationSettings({ habits_enabled: true })).ok).toBe(
       false,
     );
-    expect(baza.upsert).not.toHaveBeenCalled();
+    expect(db.upsert).not.toHaveBeenCalled();
   });
 });
 
@@ -361,41 +360,41 @@ describe("setHabitReminder", () => {
   const ID = "7d3f2a4e-1b2c-4d5e-8f90-123456789abc";
   beforeEach(() => {
     vi.clearAllMocks();
-    baza.nawyk = { data: [{ id: ID }], error: null };
+    db.habit = { data: [{ id: ID }], error: null };
   });
 
-  it("godzina → update remind_at i odświeżenie Nawyków", async () => {
+  it("a time updates remind_at and refreshes Habits", async () => {
     expect(await setHabitReminder(ID, "20:30")).toEqual({ ok: true });
-    expect(baza.nawykUpdate).toHaveBeenCalledWith({ remind_at: "20:30" });
-    expect(baza.nawykEq).toHaveBeenCalledWith("id", ID);
+    expect(db.habitUpdate).toHaveBeenCalledWith({ remind_at: "20:30" });
+    expect(db.habitEq).toHaveBeenCalledWith("id", ID);
     expect(revalidatePath).toHaveBeenCalledWith("/nawyki");
     expect(revalidatePath).toHaveBeenCalledWith("/ustawienia/powiadomienia");
   });
 
-  it("null → wyłącza przypomnienie", async () => {
+  it("null turns the reminder off", async () => {
     expect(await setHabitReminder(ID, null)).toEqual({ ok: true });
-    expect(baza.nawykUpdate).toHaveBeenCalledWith({ remind_at: null });
+    expect(db.habitUpdate).toHaveBeenCalledWith({ remind_at: null });
   });
 
   it.each([
-    ["nie-uuid", "20:30"],
+    ["not-a-uuid", "20:30"],
     [ID, "20:31"],
     [ID, "25:00"],
-  ])("zły wpis (%s, %s) → odrzucony bez zapisu", async (id, godz) => {
-    expect((await setHabitReminder(id, godz)).ok).toBe(false);
-    expect(baza.nawykUpdate).not.toHaveBeenCalled();
+  ])("rejects invalid input (%s, %s) without saving", async (id, time) => {
+    expect((await setHabitReminder(id, time)).ok).toBe(false);
+    expect(db.habitUpdate).not.toHaveBeenCalled();
   });
 
-  it("brak wiersza (cudzy albo usunięty) → komunikat", async () => {
-    baza.nawyk = { data: [], error: null };
+  it("no row (someone else’s or deleted): message", async () => {
+    db.habit = { data: [], error: null };
     expect(await setHabitReminder(ID, "20:30")).toEqual({
       ok: false,
       message: "Nie znaleziono nawyku.",
     });
   });
 
-  it("błąd bazy → komunikat", async () => {
-    baza.nawyk = { data: null, error: { code: "x" } };
+  it("database error: message", async () => {
+    db.habit = { data: null, error: { code: "x" } };
     expect(await setHabitReminder(ID, "20:30")).toEqual({
       ok: false,
       message: "Nie udało się zapisać. Spróbuj ponownie.",

@@ -1,7 +1,5 @@
 "use client";
 
-// Zakładka Ustawienia → Powiadomienia (CMSettingsNotifications): Kanały (push, cicha noc, test), Rodzaje według modułów,
-// „Przypomnienia nawyków” i „Urządzenia”. usePushDevice działa raz, w NotificationsTab.
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -15,12 +13,12 @@ import { saveNotificationSettings, sendTestPush } from "./actions";
 import { DevicesCard, type DeviceItem } from "./devices-card";
 import { HabitRemindersCard, type HabitReminderItem } from "./habit-reminders-card";
 import { KIND_GROUPS, type KindKey } from "./kinds";
-import { usePushDevice, type PushStan } from "./use-push-device";
+import { usePushDevice, type PushStatus } from "./use-push-device";
 
 export type NotificationSettings = Record<KindKey, boolean> & {
   quiet: boolean;
-  quietFrom: string; // 'HH:MM'
-  quietTo: string; // 'HH:MM'
+  quietFrom: string; // HH:MM
+  quietTo: string; // HH:MM
 };
 
 export function NotificationsTab({
@@ -37,45 +35,45 @@ export function NotificationsTab({
   timeZone: string;
 }) {
   const push = usePushDevice();
-  const { value, set, error } = useAutosave(settings, ({ quiet, quietFrom, quietTo, habits: nawyki, block, renewals, ...reszta }) =>
+  const { value, set, error } = useAutosave(settings, ({ quiet, quietFrom, quietTo, habits, block, renewals, ...rest }) =>
     saveNotificationSettings({
       ...(quiet !== undefined && { quiet_enabled: quiet }),
       ...(quietFrom !== undefined && { quiet_from: quietFrom }),
       ...(quietTo !== undefined && { quiet_to: quietTo }),
-      ...(nawyki !== undefined && { habits_enabled: nawyki }),
+      ...(habits !== undefined && { habits_enabled: habits }),
       ...(block !== undefined && { before_block_min: block ? 5 : null }),
       ...(renewals !== undefined && { renewals_enabled: renewals }),
-      ...Object.fromEntries(Object.entries(reszta).map(([k, v]) => [`${k}_enabled`, v])),
+      ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [`${k}_enabled`, v])),
     }),
   );
-  const wlaczone = (klucze: readonly KindKey[]) => klucze.filter((k) => value[k]).length;
-  // Powiadomienia z modułu spoza konta nie przychodzą, więc ich nie pokazujemy; ustawienia wracają razem z modułem
-  const moduly = useAccountModules();
-  const grupy = KIND_GROUPS.filter((g) => {
-    const modul = ACCOUNT_MODULES.find((m) => m.label === g.module);
-    return !modul || moduly.includes(modul.key);
+  const countEnabled = (keys: readonly KindKey[]) => keys.filter((k) => value[k]).length;
+  // Removed modules send no notifications, so their kinds are hidden; the settings come back with the module
+  const modules = useAccountModules();
+  const groups = KIND_GROUPS.filter((g) => {
+    const accountModule = ACCOUNT_MODULES.find((m) => m.label === g.module);
+    return !accountModule || modules.includes(accountModule.key);
   });
-  const rodzaje: KindKey[] = grupy.flatMap((g) => g.kinds.map((k) => k.key));
+  const kinds: KindKey[] = groups.flatMap((g) => g.kinds.map((k) => k.key));
 
   return (
     <>
       <Channels push={push} value={value} set={set} devices={devices} timeZone={timeZone} />
       <Section
-        testId="karta-rodzaje"
+        testId="notification-kinds-card"
         nr="03"
         title="Rodzaje"
         description="Wybierz, o czym chcesz wiedzieć. Bez pusha wybrane powiadomienia i tak znajdziesz pod dzwonkiem."
-        meta={`${wlaczone(rodzaje)} z ${rodzaje.length} wł.`}
+        meta={`${countEnabled(kinds)} z ${kinds.length} wł.`}
       >
         <RowError>{error}</RowError>
-        {grupy.map((g) => (
+        {groups.map((g) => (
           <div key={g.module} role="group" aria-label={g.module}>
             <div className="flex h-9 items-center justify-between border-t border-black/[.07] bg-[#fafafa] px-6">
               <span className="kk">
                 <b>{g.module}</b>
               </span>
               <span className="kk">
-                {wlaczone(g.kinds.map((k) => k.key))}/{g.kinds.length}
+                {countEnabled(g.kinds.map((k) => k.key))}/{g.kinds.length}
               </span>
             </div>
             {g.kinds.map((k) => (
@@ -92,14 +90,13 @@ export function NotificationsTab({
   );
 }
 
-// Podpis przełącznika push dla stanów innych niż „włączony”
-const PODPISY: Record<Exclude<PushStan, "wlaczony">, string> = {
-  ladowanie: "Sprawdzam to urządzenie…",
-  wylaczony: "Wyłączone. Przypomnienia zobaczysz tylko pod dzwonkiem",
-  nieskonfigurowany: "Push nie jest jeszcze skonfigurowany",
-  nieobslugiwany: "Ta przeglądarka nie obsługuje powiadomień push",
-  "ios-instalacja": "Na iPhonie push działa po dodaniu rhytm do ekranu głównego",
-  zablokowany: "Zablokowane w przeglądarce. Kliknij kłódkę obok adresu i zezwól na powiadomienia",
+const CAPTIONS: Record<Exclude<PushStatus, "on">, string> = {
+  loading: "Sprawdzam to urządzenie…",
+  off: "Wyłączone. Przypomnienia zobaczysz tylko pod dzwonkiem",
+  unconfigured: "Push nie jest jeszcze skonfigurowany",
+  unsupported: "Ta przeglądarka nie obsługuje powiadomień push",
+  "ios-install": "Na iPhonie push działa po dodaniu rhytm do ekranu głównego",
+  blocked: "Zablokowane w przeglądarce. Kliknij kłódkę obok adresu i zezwól na powiadomienia",
 };
 
 function Channels({
@@ -115,54 +112,54 @@ function Channels({
   devices: DeviceItem[];
   timeZone: string;
 }) {
-  const [test, setTest] = React.useState<{ ok: boolean; tekst: string } | null>(null);
-  const [wysylam, setWysylam] = React.useState(false);
-  const wlaczony = push.stan === "wlaczony";
-  const mozeTest = wlaczony && devices.some((d) => d.enabled);
-  const rowne = value.quietFrom === value.quietTo;
+  const [test, setTest] = React.useState<{ ok: boolean; text: string } | null>(null);
+  const [sending, setSending] = React.useState(false);
+  const isOn = push.status === "on";
+  const canTest = isOn && devices.some((d) => d.enabled);
+  const equalHours = value.quietFrom === value.quietTo;
 
-  // „Chrome · Linux · włączone 12.11.2026”. Urządzenie włączone przed chwilą może jeszcze nie być na liście z serwera.
-  let podpis = push.stan === "wlaczony" ? "" : PODPISY[push.stan];
-  if (wlaczony) {
-    const to = devices.find((d) => d.endpoint === push.endpoint);
-    const data = new Intl.DateTimeFormat("pl-PL", { timeZone, day: "2-digit", month: "2-digit", year: "numeric" }).format(to ? new Date(to.createdAt) : new Date());
-    podpis = `${to?.label ?? describeUserAgent(typeof navigator === "undefined" ? null : navigator.userAgent).label} · włączone ${data}`;
+  // A device enabled a moment ago may not be in the server list yet
+  let caption = push.status === "on" ? "" : CAPTIONS[push.status];
+  if (isOn) {
+    const current = devices.find((d) => d.endpoint === push.endpoint);
+    const enabledOn = new Intl.DateTimeFormat("pl-PL", { timeZone, day: "2-digit", month: "2-digit", year: "numeric" }).format(current ? new Date(current.createdAt) : new Date());
+    caption = `${current?.label ?? describeUserAgent(typeof navigator === "undefined" ? null : navigator.userAgent).label} · włączone ${enabledOn}`;
   }
 
-  // Równych godzin baza nie przyjmie, więc druga przesuwa się o godzinę
-  const zmien = (pole: "quietFrom" | "quietTo", v: string) => {
-    const drugie = pole === "quietFrom" ? "quietTo" : "quietFrom";
-    const przesun = `${String((Number(v.slice(0, 2)) + (pole === "quietFrom" ? 1 : 23)) % 24).padStart(2, "0")}:${v.slice(3)}`;
-    set(v === value[drugie] ? { [pole]: v, [drugie]: przesun } : { quietFrom: value.quietFrom, quietTo: value.quietTo, [pole]: v });
+  // The database rejects equal hours, so the other one moves by an hour
+  const change = (field: "quietFrom" | "quietTo", v: string) => {
+    const other = field === "quietFrom" ? "quietTo" : "quietFrom";
+    const shifted = `${String((Number(v.slice(0, 2)) + (field === "quietFrom" ? 1 : 23)) % 24).padStart(2, "0")}:${v.slice(3)}`;
+    set(v === value[other] ? { [field]: v, [other]: shifted } : { quietFrom: value.quietFrom, quietTo: value.quietTo, [field]: v });
   };
 
-  async function wyslijTest() {
-    setWysylam(true);
+  async function sendTest() {
+    setSending(true);
     setTest(null);
-    const w = await sendTestPush().catch(() => ({ ok: false as const, message: "Nie udało się wysłać testowego powiadomienia. Spróbuj ponownie." }));
-    setTest(w.ok ? { ok: true, tekst: `wysłano na ${plPlural(w.sent, "urządzenie", "urządzenia", "urządzeń")}` } : { ok: false, tekst: w.message });
-    setWysylam(false);
+    const result = await sendTestPush().catch(() => ({ ok: false as const, message: "Nie udało się wysłać testowego powiadomienia. Spróbuj ponownie." }));
+    setTest(result.ok ? { ok: true, text: `wysłano na ${plPlural(result.sent, "urządzenie", "urządzenia", "urządzeń")}` } : { ok: false, text: result.message });
+    setSending(false);
   }
 
   return (
-    <Section testId="karta-powiadomienia" nr="02" title="Kanały" description="Gdzie i kiedy mają do Ciebie docierać powiadomienia.">
-      <Row title="Push na tym urządzeniu" description={podpis}>
+    <Section testId="notification-channels-card" nr="02" title="Kanały" description="Gdzie i kiedy mają do Ciebie docierać powiadomienia.">
+      <Row title="Push na tym urządzeniu" description={caption}>
         <Toggle
           label="Push na tym urządzeniu"
-          checked={wlaczony}
-          disabled={push.zajety || (push.stan !== "wlaczony" && push.stan !== "wylaczony")}
+          checked={isOn}
+          disabled={push.busy || (push.status !== "on" && push.status !== "off")}
           onChange={(v) => {
             setTest(null);
-            void (v ? push.wlacz() : push.wylacz());
+            void (v ? push.enable() : push.disable());
           }}
         />
       </Row>
-      <RowError>{push.blad}</RowError>
+      <RowError>{push.error}</RowError>
       <Row
         label="Cicha noc"
         title="Cicha noc"
         description={
-          value.quiet && !rowne
+          value.quiet && !equalHours
             ? `Od ${value.quietFrom} do ${value.quietTo} bez pusha. Wylot i pora snu przychodzą zawsze`
             : "Wyłączona. Powiadomienia przychodzą o każdej porze"
         }
@@ -174,7 +171,7 @@ function Channels({
           width={92}
           disabled={!value.quiet}
           value={value.quietFrom}
-          onChange={(v) => zmien("quietFrom", v)}
+          onChange={(v) => change("quietFrom", v)}
           options={hourOptions(20 * 60, 26 * 60, 30, value.quietFrom)}
         />
         <span aria-hidden="true" className="font-mono text-muted-foreground">
@@ -186,15 +183,15 @@ function Channels({
           width={92}
           disabled={!value.quiet}
           value={value.quietTo}
-          onChange={(v) => zmien("quietTo", v)}
+          onChange={(v) => change("quietTo", v)}
           options={hourOptions(5 * 60, 10 * 60, 30, value.quietTo)}
         />
       </Row>
       <Foot
-        text={test?.tekst ?? (mozeTest ? "sprawdź, czy powiadomienia docierają" : "włącz push, żeby wysłać test")}
+        text={test?.text ?? (canTest ? "sprawdź, czy powiadomienia docierają" : "włącz push, żeby wysłać test")}
         tone={test ? (test.ok ? "ok" : "bad") : undefined}
       >
-        <Button variant="outline" className={BTN_S} disabled={!mozeTest || wysylam} onClick={() => void wyslijTest()}>
+        <Button variant="outline" className={BTN_S} disabled={!canTest || sending} onClick={() => void sendTest()}>
           Wyślij testowe
         </Button>
       </Foot>

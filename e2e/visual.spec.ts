@@ -286,7 +286,7 @@ test.describe("ekrany z sesją", () => {
     // Stan push wykryty po stronie przeglądarki (w CI bez VAPID: „nieskonfigurowany”)
     await expect(
       page
-        .getByTestId("karta-powiadomienia")
+        .getByTestId("notification-channels-card")
         .getByRole("switch", { name: "Push na tym urządzeniu" }),
     ).toBeDisabled();
     await zrzut(page, "ustawienia-powiadomienia", projekt);
