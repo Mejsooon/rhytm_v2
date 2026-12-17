@@ -230,17 +230,26 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   }, [odswiez]);
 
   React.useEffect(() => {
+    // Blokada unieważnia trwający odczyt sejfu, więc pierwszy trzeba zacząć od nowa, inaczej karta zostałaby na „Wczytywanie…”
+    const zablokuj = () => {
+      lock();
+      if (!zaladowanoRef.current && webCryptoAvailable()) void odswiez();
+    };
     // Przeglądarka może zachować opuszczoną stronę w pamięci i oddać ją po „wstecz” razem z kluczem
     const naUkrycie = (e: PageTransitionEvent) => {
-      if (e.persisted) lock();
+      if (e.persisted) zablokuj();
     };
     window.addEventListener("pagehide", naUkrycie);
     const kanal = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(KANAL);
     kanalRef.current = kanal;
     if (kanal)
       kanal.onmessage = (e: MessageEvent) => {
+        if (e.data !== "reset") return zablokuj();
+        // Z niezapisanym hasłem na ekranie czekamy, aż użytkownik je skopiuje: stary klucz i tak niczego już nie otworzy,
+        // a zapis odrzuci serwer i dopiero wtedy okno zamknie sejf (onStaleGeneration)
+        if (keyRef.current && draft.current) return;
         lock();
-        if (e.data === "reset") void odswiez();
+        void odswiez();
       };
     return () => {
       window.removeEventListener("pagehide", naUkrycie);

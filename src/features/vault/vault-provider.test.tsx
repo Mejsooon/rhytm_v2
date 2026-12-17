@@ -952,6 +952,33 @@ describe("kilka kart", () => {
     expect(b.result.current.status).toBe("brak");
   });
 
+  it("reset w jednej karcie nie kasuje niezapisanego hasła w drugiej", async () => {
+    const [a, b] = [await otworz(), await otworz()];
+    await act(async () => {
+      await b.result.current.saveDraft("jeszcze-niezapisane");
+    });
+    resetVault.mockResolvedValue({ ok: true, cleared: 0 });
+    getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
+    await act(async () => {
+      await a.result.current.reset();
+    });
+    await act(async () => {});
+    expect(await b.result.current.readDraft()).toBe("jeszcze-niezapisane");
+  });
+
+  it("blokada w trakcie pierwszego wczytywania nie zostawia karty na „Wczytywanie…”", async () => {
+    const a = await otworz();
+    const gotowe = await getVault();
+    let oddaj!: (w: unknown) => void;
+    getVault.mockReturnValueOnce(new Promise((r) => (oddaj = r)));
+    const b = await zamontuj();
+    expect(b.result.current.status).toBe("ladowanie");
+    act(() => a.result.current.lock());
+    await act(async () => oddaj(gotowe));
+    await act(async () => {});
+    expect(b.result.current.status).toBe("zablokowany");
+  });
+
   it("strona odłożona w pamięci przeglądarki wraca zablokowana", async () => {
     const a = await otworz();
     const ukryj = (persisted: boolean) => act(() => void window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted })));
