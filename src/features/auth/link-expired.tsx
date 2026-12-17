@@ -10,28 +10,28 @@ import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 
 import { resendLink, type AuthFormState } from "./actions";
 
-// „Link wygasł” (CMEmailConfirmedBoard, stan wygasły). Adresu nie znamy, więc pytamy o e-mail.
-// Po wysłaniu zawsze ten sam tekst — nie zdradzamy, czy adres ma konto.
+// The address is unknown here, so the screen asks for the e-mail. After sending, the text is always the same, so that
+// it does not reveal whether the address has an account.
 export function LinkExpired({ type }: { type: "signup" | "recovery" }) {
   const [email, setEmail] = useState("");
   const [pending, startTransition] = useTransition();
-  const [wynik, setWynik] = useState<AuthFormState>({ status: "idle" });
-  const wyslano = wynik.status === "success";
-  useAuthScene(expiredScene(wyslano));
+  const [result, setResult] = useState<AuthFormState>({ status: "idle" });
+  const sent = result.status === "success";
+  useAuthScene(expiredScene(sent));
 
   return (
     <div className="flex flex-col gap-4">
-      <HeadIcon tone={wyslano ? "ok" : "warn"}>{wyslano ? <MailCheck aria-hidden="true" /> : <Clock aria-hidden="true" />}</HeadIcon>
+      <HeadIcon tone={sent ? "ok" : "warn"}>{sent ? <MailCheck aria-hidden="true" /> : <Clock aria-hidden="true" />}</HeadIcon>
       <Head
         name={type === "recovery" ? "reset hasła" : "potwierdzenie e-maila"}
-        meta={wyslano ? "nowy link wysłany" : "link wygasł"}
-        title={wyslano ? "Sprawdź skrzynkę" : "Link wygasł"}
+        meta={sent ? "nowy link wysłany" : "link wygasł"}
+        title={sent ? "Sprawdź skrzynkę" : "Link wygasł"}
       >
-        {wyslano
+        {sent
           ? "Jeśli konto z tym adresem istnieje, wysłaliśmy nowy link."
           : "Ten link jest za stary albo został już użyty. Wyślemy nowy na Twój adres."}
       </Head>
-      {!wyslano && (
+      {!sent && (
         <>
           <Alert tone="warn" title="Link ważny godzinę">
             Nowy link unieważni poprzedni.
@@ -43,7 +43,7 @@ export function LinkExpired({ type }: { type: "signup" | "recovery" }) {
               e.preventDefault();
               const token = new FormData(e.currentTarget).get("cf-turnstile-response");
               startTransition(async () => {
-                setWynik(
+                setResult(
                   await resendLink(type, email, typeof token === "string" ? token : null).catch(
                     (): AuthFormState => ({ status: "error", message: "Nie udało się wysłać. Spróbuj ponownie." }),
                   ),
@@ -59,11 +59,11 @@ export function LinkExpired({ type }: { type: "signup" | "recovery" }) {
               placeholder="ty@przyklad.pl"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              error={wynik.fieldErrors?.email}
+              error={result.fieldErrors?.email}
             />
-            {wynik.message && <Alert tone="bad">{wynik.message}</Alert>}
+            {result.message && <Alert tone="bad">{result.message}</Alert>}
             <div>
-              <TurnstileWidget resetKey={wynik} />
+              <TurnstileWidget resetKey={result} />
               <Submit hint={false} disabled={pending}>
                 Wyślij nowy link
               </Submit>

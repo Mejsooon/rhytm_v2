@@ -43,8 +43,8 @@ export function Field({ label, error, ...props }: { label: string; error?: strin
       <label htmlFor={id} className="kk">
         {label}
       </label>
-      <input id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-blad` : undefined} className={INPUT} {...props} />
-      {error && <FieldError id={`${id}-blad`}>{error}</FieldError>}
+      <input id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} className={INPUT} {...props} />
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </div>
   );
 }

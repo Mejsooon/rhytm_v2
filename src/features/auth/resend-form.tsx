@@ -7,10 +7,11 @@ import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 
 import type { AuthFormState } from "./actions";
 
-const BLAD = "Nie udało się wysłać. Spróbuj ponownie.";
+const SEND_ERROR = "Nie udało się wysłać. Spróbuj ponownie.";
 
-// Ponowna wysyłka maila: własny formularz z tokenem Turnstile i przerwą 60 s. Pierwszy mail właśnie poszedł, więc
-// odliczanie startuje od razu; przy błędzie nie zaczyna się od nowa. `big`: główny przycisk z tym tekstem, bez przerwy.
+// Sends the e-mail again: its own form with a Turnstile token and a 60 s wait. The first e-mail has just gone out, so
+// the countdown starts at once; an error does not start it over. `big`: the main button with this text, without the
+// wait.
 export function ResendForm({
   onResend,
   onSent,
@@ -20,50 +21,50 @@ export function ResendForm({
   onSent?: () => void;
   big?: string;
 }) {
-  const [przerwa, odlicz] = useCountdown(big ? 0 : 60);
-  const [wysylanie, setWysylanie] = useState(false);
-  const [blad, setBlad] = useState<string | null>(null);
-  // Token jest jednorazowy: po każdej próbie widżet bierze nowy
-  const [proby, setProby] = useState(0);
+  const [wait, startWait] = useCountdown(big ? 0 : 60);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // The token works once: after every attempt the widget takes a new one
+  const [attempts, setAttempts] = useState(0);
 
-  async function ponownie(e: FormEvent<HTMLFormElement>) {
+  async function resend(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (wysylanie || przerwa > 0) return;
+    if (sending || wait > 0) return;
     const token = new FormData(e.currentTarget).get("cf-turnstile-response");
-    setWysylanie(true);
-    setBlad(null);
+    setSending(true);
+    setError(null);
     try {
-      const wynik = await onResend(typeof token === "string" ? token : null);
-      if (wynik.status === "success") {
-        odlicz(60);
+      const result = await onResend(typeof token === "string" ? token : null);
+      if (result.status === "success") {
+        startWait(60);
         onSent?.();
-      } else setBlad(wynik.message ?? wynik.fieldErrors?.email ?? BLAD);
+      } else setError(result.message ?? result.fieldErrors?.email ?? SEND_ERROR);
     } catch {
-      setBlad(BLAD);
+      setError(SEND_ERROR);
     } finally {
-      setWysylanie(false);
-      setProby((n) => n + 1);
+      setSending(false);
+      setAttempts((n) => n + 1);
     }
   }
 
   return (
-    <form onSubmit={ponownie} className="flex flex-col">
-      <TurnstileWidget resetKey={proby} />
+    <form onSubmit={resend} className="flex flex-col">
+      <TurnstileWidget resetKey={attempts} />
       {big ? (
-        <Submit hint={false} disabled={wysylanie}>
+        <Submit hint={false} disabled={sending}>
           {big}
         </Submit>
       ) : (
         <p className="m-0 text-[13px] text-[#52525b]">
           Nie dostałeś wiadomości?{" "}
-          <button type="submit" disabled={przerwa > 0 || wysylanie} className={`${LINK} tabular-nums`}>
-            {przerwa > 0 ? `Wyślij ponownie za ${clock(przerwa)}` : "Wyślij ponownie"}
+          <button type="submit" disabled={wait > 0 || sending} className={`${LINK} tabular-nums`}>
+            {wait > 0 ? `Wyślij ponownie za ${clock(wait)}` : "Wyślij ponownie"}
           </button>
         </p>
       )}
-      {blad && (
+      {error && (
         <div className="mt-2">
-          <FieldError>{blad}</FieldError>
+          <FieldError>{error}</FieldError>
         </div>
       )}
     </form>

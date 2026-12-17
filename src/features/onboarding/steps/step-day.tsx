@@ -1,7 +1,7 @@
 "use client";
 
-// Krok 2 (CMOnboardingToday, CMOnboardingLate): układanie dnia na osi 7–23. Z listy można przeciągnąć albo kliknąć,
-// dolna krawędź bloku zmienia długość, strzałki przesuwają o kwadrans, Delete usuwa.
+// Step 2: planning the day on the 7–23 axis. Suggestions can be dragged or clicked, the bottom edge of a block changes
+// its length, arrow keys move it by a quarter, Delete removes it.
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -28,15 +28,15 @@ import {
 } from "../model";
 import { StepHeading } from "./parts";
 
-// 32 px na godzinę
+// 32 px per hour
 const PX = 32 / 60;
-const GODZINY = [7, 9, 11, 13, 15, 17, 19, 21];
-// Przesunięcie, od którego kliknięcie staje się przeciąganiem
-const PROG_PX = 5;
+const HOURS = [7, 9, 11, 13, 15, 17, 19, 21];
+// The movement from which a click becomes a drag
+const DRAG_THRESHOLD_PX = 5;
 
-type Przeciagany = { title: string; category: CategoryName; duration: number; at: number | null; x: number; y: number; id?: string };
+type Dragged = { title: string; category: CategoryName; duration: number; at: number | null; x: number; y: number; id?: string };
 
-const polozenie = (start: number, end: number, category: CategoryName) =>
+const position = (start: number, end: number, category: CategoryName) =>
   ({
     top: (start - DAY_FROM) * PX + 1,
     height: (end - start) * PX - 2,
@@ -44,7 +44,7 @@ const polozenie = (start: number, end: number, category: CategoryName) =>
     "--lh": `${Math.max(8, Math.min(26, (end - start) * PX - 2))}px`,
   }) as React.CSSProperties;
 
-const BLOK =
+const BLOCK =
   "absolute right-2 left-[58px] z-[2] flex items-start gap-2 overflow-hidden rounded-[5px] border-l-[3px] border-[var(--c)] bg-[color-mix(in_srgb,var(--c)_13%,#fff)] pr-1 pl-[9px] text-[12.5px] leading-[var(--lh)] font-medium text-[#18181b] select-none";
 
 export function StepDay({
@@ -56,157 +56,157 @@ export function StepDay({
   draft: OnboardingDraft;
   onChange: (next: OnboardingDraft) => void;
   nowMin: number;
-  // Wieczorem układamy jutro: cała oś jest wolna
+  // In the evening tomorrow is planned: the whole axis is free
   late: boolean;
 }) {
-  const os = useRef<HTMLDivElement>(null);
-  const [ciagniety, setCiagniety] = useState<Przeciagany | null>(null);
-  const [wlasny, setWlasny] = useState("");
-  const [blad, setBlad] = useState<string | null>(null);
-  // Klik, który kończy przeciąganie na tym samym przycisku, niczego nie dodaje
-  const przeciagnieto = useRef(false);
-  const odepnij = useRef<(() => void) | null>(null);
-  useEffect(() => () => odepnij.current?.(), []);
+  const axis = useRef<HTMLDivElement>(null);
+  const [dragged, setDragged] = useState<Dragged | null>(null);
+  const [custom, setCustom] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  // The click that ends a drag on the same button adds nothing
+  const didDrag = useRef(false);
+  const detach = useRef<(() => void) | null>(null);
+  useEffect(() => () => detach.current?.(), []);
 
   const { blocks } = draft;
   const min = firstFree(late ? null : nowMin);
-  const lista = suggestions(draft.goals, draft.sports, blocks);
+  const list = suggestions(draft.goals, draft.sports, blocks);
 
-  // Po usunięciu fokus wraca na oś, a nie na początek strony
-  function usun(b: DraftBlock) {
-    zapisz(blocks.filter((x) => x.id !== b.id));
-    os.current?.focus();
+  // After a removal the focus returns to the axis, not to the top of the page
+  function remove(b: DraftBlock) {
+    save(blocks.filter((x) => x.id !== b.id));
+    axis.current?.focus();
   }
 
-  const zapisz = (nowe: DraftBlock[]) => onChange({ ...draft, blocks: [...nowe].sort((a, b) => a.start - b.start) });
+  const save = (next: DraftBlock[]) => onChange({ ...draft, blocks: [...next].sort((a, b) => a.start - b.start) });
 
-  function wstaw(s: Suggestion, at: number) {
+  function insert(s: Suggestion, at: number) {
     const start = nearestFree(blocks, at, s.duration, min);
     if (start === null || blocks.length >= MAX_BLOCKS) {
       toast(`Na osi nie ma już miejsca na „${s.title}”.`);
       return;
     }
-    zapisz([...blocks, { id: crypto.randomUUID(), title: s.title, category: s.category, start, end: start + s.duration }]);
+    save([...blocks, { id: crypto.randomUUID(), title: s.title, category: s.category, start, end: start + s.duration }]);
   }
 
-  // Minuta dnia pod kursorem i to, czy kursor jest nad osią
-  function podKursorem(e: PointerEvent | React.PointerEvent) {
-    const r = os.current!.getBoundingClientRect();
+  // The minute of the day under the pointer and whether the pointer is over the axis
+  function underPointer(e: PointerEvent | React.PointerEvent) {
+    const r = axis.current!.getBoundingClientRect();
     return {
-      nad: e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom,
+      over: e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom,
       min: DAY_FROM + (e.clientY - r.top) / PX,
     };
   }
 
-  function sledz(ruch: (e: PointerEvent) => void, koniec: (anulowano: boolean) => void) {
-    const posprzataj = () => {
-      window.removeEventListener("pointermove", ruch);
-      window.removeEventListener("pointerup", pusc);
-      window.removeEventListener("pointercancel", anuluj);
+  function track(onMove: (e: PointerEvent) => void, onEnd: (cancelled: boolean) => void) {
+    const cleanUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", drop);
+      window.removeEventListener("pointercancel", cancel);
       document.body.style.cursor = "";
-      odepnij.current = null;
+      detach.current = null;
     };
-    const pusc = () => {
-      posprzataj();
-      koniec(false);
+    const drop = () => {
+      cleanUp();
+      onEnd(false);
     };
-    const anuluj = () => {
-      posprzataj();
-      koniec(true);
+    const cancel = () => {
+      cleanUp();
+      onEnd(true);
     };
-    window.addEventListener("pointermove", ruch);
-    window.addEventListener("pointerup", pusc);
-    window.addEventListener("pointercancel", anuluj);
-    odepnij.current = posprzataj;
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", drop);
+    window.addEventListener("pointercancel", cancel);
+    detach.current = cleanUp;
   }
 
-  // Z listy: kartka idzie za kursorem, a na osi widać miejsce, w które wpadnie
-  function ciagnijZListy(s: Suggestion, e: React.PointerEvent) {
+  // From the list: a card follows the pointer, and the axis shows where it will land
+  function dragFromList(s: Suggestion, e: React.PointerEvent) {
     if (e.button !== 0) return;
     const [x0, y0] = [e.clientX, e.clientY];
     let at: number | null = null;
-    przeciagnieto.current = false;
-    sledz(
+    didDrag.current = false;
+    track(
       (m) => {
-        if (!przeciagnieto.current && Math.hypot(m.clientX - x0, m.clientY - y0) < PROG_PX) return;
-        przeciagnieto.current = true;
+        if (!didDrag.current && Math.hypot(m.clientX - x0, m.clientY - y0) < DRAG_THRESHOLD_PX) return;
+        didDrag.current = true;
         document.body.style.cursor = "grabbing";
-        const p = podKursorem(m);
-        at = p.nad ? nearestFree(blocks, p.min - s.duration / 2, s.duration, min) : null;
-        setCiagniety({ ...s, at, x: m.clientX, y: m.clientY });
+        const p = underPointer(m);
+        at = p.over ? nearestFree(blocks, p.min - s.duration / 2, s.duration, min) : null;
+        setDragged({ ...s, at, x: m.clientX, y: m.clientY });
       },
-      (anulowano) => {
-        setCiagniety(null);
-        // Klik po puszczeniu przychodzi od razu; potem przycisk znów działa z klawiatury
-        setTimeout(() => (przeciagnieto.current = false));
-        if (!anulowano && at !== null) wstaw(s, at);
+      (cancelled) => {
+        setDragged(null);
+        // The click after the release comes right away; after that the button works from the keyboard again
+        setTimeout(() => (didDrag.current = false));
+        if (!cancelled && at !== null) insert(s, at);
       },
     );
   }
 
-  function ciagnijBlok(b: DraftBlock, e: React.PointerEvent) {
+  function dragBlock(b: DraftBlock, e: React.PointerEvent) {
     if (e.button !== 0) return;
-    const chwyt = podKursorem(e).min - b.start;
+    const grab = underPointer(e).min - b.start;
     const y0 = e.clientY;
     const duration = b.end - b.start;
     let at: number | null = null;
-    sledz(
+    track(
       (m) => {
-        if (at === null && Math.abs(m.clientY - y0) < PROG_PX) return;
+        if (at === null && Math.abs(m.clientY - y0) < DRAG_THRESHOLD_PX) return;
         document.body.style.cursor = "grabbing";
-        at = nearestFree(blocks, podKursorem(m).min - chwyt, duration, min, b.id) ?? b.start;
-        setCiagniety({ title: b.title, category: b.category, duration, at, x: 0, y: 0, id: b.id });
+        at = nearestFree(blocks, underPointer(m).min - grab, duration, min, b.id) ?? b.start;
+        setDragged({ title: b.title, category: b.category, duration, at, x: 0, y: 0, id: b.id });
       },
-      (anulowano) => {
-        setCiagniety(null);
-        if (!anulowano && at !== null) zapisz(blocks.map((x) => (x.id === b.id ? { ...x, start: at!, end: at! + duration } : x)));
+      (cancelled) => {
+        setDragged(null);
+        if (!cancelled && at !== null) save(blocks.map((x) => (x.id === b.id ? { ...x, start: at!, end: at! + duration } : x)));
       },
     );
   }
 
-  function zmienDlugosc(b: DraftBlock, e: React.PointerEvent) {
+  function resize(b: DraftBlock, e: React.PointerEvent) {
     if (e.button !== 0) return;
     e.stopPropagation();
-    sledz(
+    track(
       (m) => {
         document.body.style.cursor = "ns-resize";
-        const end = resizedEnd(blocks, b, podKursorem(m).min);
-        zapisz(blocks.map((x) => (x.id === b.id ? { ...x, end } : x)));
+        const end = resizedEnd(blocks, b, underPointer(m).min);
+        save(blocks.map((x) => (x.id === b.id ? { ...x, end } : x)));
       },
-      (anulowano) => {
-        if (anulowano) zapisz(blocks);
+      (cancelled) => {
+        if (cancelled) save(blocks);
       },
     );
   }
 
-  function klawisz(b: DraftBlock, e: React.KeyboardEvent) {
-    // Klawisze na „Usuń” w bloku nie ruszają bloku
+  function onBlockKeyDown(b: DraftBlock, e: React.KeyboardEvent) {
+    // Keys on the remove button inside the block do not move the block
     if (e.target !== e.currentTarget) return;
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
-      usun(b);
+      remove(b);
       return;
     }
-    const o = e.key === "ArrowDown" ? QUARTER : e.key === "ArrowUp" ? -QUARTER : 0;
-    if (o === 0) return;
+    const offset = e.key === "ArrowDown" ? QUARTER : e.key === "ArrowUp" ? -QUARTER : 0;
+    if (offset === 0) return;
     e.preventDefault();
-    // Shift: dolna krawędź zamiast całego bloku
+    // Shift: the bottom edge instead of the whole block
     if (e.shiftKey) {
-      const end = resizedEnd(blocks, b, b.end + o);
-      zapisz(blocks.map((x) => (x.id === b.id ? { ...x, end } : x)));
+      const end = resizedEnd(blocks, b, b.end + offset);
+      save(blocks.map((x) => (x.id === b.id ? { ...x, end } : x)));
       return;
     }
-    const [start, end] = [b.start + o, b.end + o];
-    if (start >= min && end <= DAY_TO && !overlaps(blocks, start, end, b.id)) zapisz(blocks.map((x) => (x.id === b.id ? { ...x, start, end } : x)));
+    const [start, end] = [b.start + offset, b.end + offset];
+    if (start >= min && end <= DAY_TO && !overlaps(blocks, start, end, b.id)) save(blocks.map((x) => (x.id === b.id ? { ...x, start, end } : x)));
   }
 
-  function dodajWlasny() {
-    if (blocks.length >= MAX_BLOCKS) return setBlad(`Na start wystarczy ${MAX_BLOCKS} bloków.`);
-    const w = parseOwnBlock(wlasny, blocks, min);
-    if (!w.ok) return setBlad(w.message);
-    zapisz([...blocks, { id: crypto.randomUUID(), title: w.title, category: "Dom", start: w.start, end: w.end }]);
-    setWlasny("");
-    setBlad(null);
+  function addCustom() {
+    if (blocks.length >= MAX_BLOCKS) return setError(`Na start wystarczy ${MAX_BLOCKS} bloków.`);
+    const parsed = parseOwnBlock(custom, blocks, min);
+    if (!parsed.ok) return setError(parsed.message);
+    save([...blocks, { id: crypto.randomUUID(), title: parsed.title, category: "Dom", start: parsed.start, end: parsed.end }]);
+    setCustom("");
+    setError(null);
   }
 
   return (
@@ -218,18 +218,18 @@ export function StepDay({
       <div className="grid grid-cols-[212px_minmax(0,1fr)] items-start gap-4">
         <div className="flex flex-col gap-[7px]">
           <span className="kk">Pod Twoje cele</span>
-          {lista.map((s) => (
+          {list.map((s) => (
             <button
               key={s.title}
               type="button"
               title="Przeciągnij na oś albo kliknij"
-              onPointerDown={(e) => ciagnijZListy(s, e)}
+              onPointerDown={(e) => dragFromList(s, e)}
               onClick={() => {
-                if (przeciagnieto.current) {
-                  przeciagnieto.current = false;
+                if (didDrag.current) {
+                  didDrag.current = false;
                   return;
                 }
-                wstaw(s, s.at);
+                insert(s, s.at);
               }}
               className="flex h-[38px] cursor-grab touch-none items-center gap-[9px] rounded-[7px] border border-black/10 bg-white px-2.5 text-left text-[13.5px] font-medium text-[#18181b] shadow-xs outline-none select-none hover:border-black/[.22] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3f7350] active:cursor-grabbing"
             >
@@ -242,31 +242,31 @@ export function StepDay({
             <input
               aria-label="Własny blok: godzina i nazwa"
               placeholder="18:00 Kolacja"
-              value={wlasny}
-              aria-invalid={blad !== null || undefined}
+              value={custom}
+              aria-invalid={error !== null || undefined}
               onChange={(e) => {
-                setWlasny(e.target.value);
-                setBlad(null);
+                setCustom(e.target.value);
+                setError(null);
               }}
               onKeyDown={(e) => {
                 if (e.key !== "Enter") return;
                 e.preventDefault();
-                dodajWlasny();
+                addCustom();
               }}
               className="min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-none placeholder:text-[#6b6b73]"
             />
             <button
               type="button"
               aria-label="Dodaj własny blok"
-              onClick={dodajWlasny}
+              onClick={addCustom}
               className="grid size-7 flex-none cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 text-[#6b6b73] outline-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:outline-2 focus-visible:outline-[#3f7350]"
             >
               <Plus size={16} aria-hidden="true" />
             </button>
           </div>
-          {blad && (
+          {error && (
             <span role="alert" className="text-[12.5px] leading-[17px] text-[#b42318]">
-              {blad}
+              {error}
             </span>
           )}
           <button
@@ -281,13 +281,13 @@ export function StepDay({
         </div>
 
         <div
-          ref={os}
+          ref={axis}
           tabIndex={-1}
           role="group"
           aria-label="Oś dnia"
           className={cn(
             "relative h-[514px] touch-none overflow-hidden outline-none rounded-[10px] border border-black/[.07] bg-white shadow-xs",
-            ciagniety && !ciagniety.id && ciagniety.at !== null && "border-[#3f7350] shadow-[0_0_0_3px_rgba(63,115,80,.14)]",
+            dragged && !dragged.id && dragged.at !== null && "border-[#3f7350] shadow-[0_0_0_3px_rgba(63,115,80,.14)]",
           )}
         >
           {!late && nowMin > DAY_FROM && (
@@ -297,7 +297,7 @@ export function StepDay({
               style={{ height: (Math.min(nowMin, DAY_TO) - DAY_FROM) * PX }}
             />
           )}
-          {GODZINY.map((h) => (
+          {HOURS.map((h) => (
             <div
               key={h}
               aria-hidden="true"
@@ -320,13 +320,13 @@ export function StepDay({
               role="group"
               tabIndex={0}
               aria-label={`${b.title}, ${hhmm(b.start)}–${hhmm(b.end)}. Strzałki przesuwają, Shift i strzałki zmieniają długość, Delete usuwa`}
-              onPointerDown={(e) => ciagnijBlok(b, e)}
-              onKeyDown={(e) => klawisz(b, e)}
-              style={polozenie(b.start, b.end, b.category)}
+              onPointerDown={(e) => dragBlock(b, e)}
+              onKeyDown={(e) => onBlockKeyDown(b, e)}
+              style={position(b.start, b.end, b.category)}
               className={cn(
-                BLOK,
+                BLOCK,
                 "group cursor-grab touch-none outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#3f7350]",
-                ciagniety?.id === b.id && "opacity-35",
+                dragged?.id === b.id && "opacity-35",
               )}
             >
               <em className="flex-none font-mono text-[11px] font-normal text-[#52525b] not-italic">{hhmm(b.start)}</em>
@@ -335,25 +335,25 @@ export function StepDay({
                 type="button"
                 aria-label={`Usuń: ${b.title}`}
                 onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => usun(b)}
+                onClick={() => remove(b)}
                 className="ml-auto grid h-[var(--lh)] w-6 flex-none cursor-pointer place-items-center border-0 bg-transparent p-0 text-[#52525b] opacity-0 outline-none group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#3f7350]"
               >
                 <X size={13} aria-hidden="true" />
               </button>
-              <span aria-hidden="true" onPointerDown={(e) => zmienDlugosc(b, e)} className="absolute inset-x-0 bottom-0 h-[5px] cursor-ns-resize" />
+              <span aria-hidden="true" onPointerDown={(e) => resize(b, e)} className="absolute inset-x-0 bottom-0 h-[5px] cursor-ns-resize" />
             </div>
           ))}
-          {ciagniety && ciagniety.at !== null && (
+          {dragged && dragged.at !== null && (
             <div
               aria-hidden="true"
-              style={polozenie(ciagniety.at, ciagniety.at + ciagniety.duration, ciagniety.category)}
-              className={cn(BLOK, "pointer-events-none opacity-75 outline-[1.5px] -outline-offset-1 outline-[var(--c)] outline-dashed")}
+              style={position(dragged.at, dragged.at + dragged.duration, dragged.category)}
+              className={cn(BLOCK, "pointer-events-none opacity-75 outline-[1.5px] -outline-offset-1 outline-[var(--c)] outline-dashed")}
             >
-              <em className="flex-none font-mono text-[11px] font-normal text-[#52525b] not-italic">{hhmm(ciagniety.at)}</em>
-              <b className="min-w-0 truncate font-medium">{ciagniety.title}</b>
+              <em className="flex-none font-mono text-[11px] font-normal text-[#52525b] not-italic">{hhmm(dragged.at)}</em>
+              <b className="min-w-0 truncate font-medium">{dragged.title}</b>
             </div>
           )}
-          {blocks.length === 0 && !ciagniety && (
+          {blocks.length === 0 && !dragged && (
             <div className="pointer-events-none absolute top-[204px] right-0 left-[52px] px-7 text-center text-[13.5px] leading-5 text-[#52525b]">
               Tu powstanie Twój plan.
               <br />
@@ -363,14 +363,14 @@ export function StepDay({
         </div>
       </div>
 
-      {ciagniety && !ciagniety.id && (
+      {dragged && !dragged.id && (
         <div
           aria-hidden="true"
-          style={{ left: ciagniety.x, top: ciagniety.y }}
+          style={{ left: dragged.x, top: dragged.y }}
           className="pointer-events-none fixed z-[60] flex h-[38px] w-[200px] -translate-x-5 -translate-y-[19px] -rotate-[1.5deg] items-center gap-[9px] rounded-[7px] border border-black/10 bg-white px-2.5 text-[13.5px] font-medium shadow-[0_12px_26px_-8px_rgba(0,0,0,.35)]"
         >
-          <i className="size-2 flex-none rounded-[2px]" style={{ background: CATEGORY_COLORS[ciagniety.category] }} />
-          <span className="truncate">{ciagniety.title}</span>
+          <i className="size-2 flex-none rounded-[2px]" style={{ background: CATEGORY_COLORS[dragged.category] }} />
+          <span className="truncate">{dragged.title}</span>
         </div>
       )}
     </div>

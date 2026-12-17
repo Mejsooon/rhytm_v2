@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const upload = vi.fn();
-// Osobna flaga zamiast rzucania z vi.fn (vitest zgłasza taki wyjątek jako błąd testu mimo catch)
-const stan = { rzuc: false };
+// A separate flag instead of throwing from vi.fn (vitest reports such an exception as a test error despite the catch)
+const state = { fail: false };
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     storage: {
       from: () => ({
         upload: (...a: unknown[]) => {
-          if (stan.rzuc) throw new Error("net");
+          if (state.fail) throw new Error("net");
           return upload(...a);
         },
       }),
@@ -18,28 +18,28 @@ vi.mock("@/lib/supabase/client", () => ({
 
 import { uploadAvatar, validateAvatarFile } from "./avatar-upload";
 
-function plik(rozmiar: number, typ: string, nazwa = "a") {
-  const f = new File(["x"], nazwa, { type: typ });
-  Object.defineProperty(f, "size", { value: rozmiar });
+function fakeFile(size: number, type: string, name = "a") {
+  const f = new File(["x"], name, { type });
+  Object.defineProperty(f, "size", { value: size });
   return f;
 }
 
 const MB = 1024 * 1024;
 
 describe("validateAvatarFile", () => {
-  it("2 MB dokładnie jest OK", () => {
-    expect(validateAvatarFile(plik(2 * MB, "image/png"))).toBeNull();
+  it("exactly 2 MB is OK", () => {
+    expect(validateAvatarFile(fakeFile(2 * MB, "image/png"))).toBeNull();
   });
-  it("2 MB + 1 B to błąd rozmiaru", () => {
-    expect(validateAvatarFile(plik(2 * MB + 1, "image/png"))).toBe(
+  it("2 MB + 1 B is a size error", () => {
+    expect(validateAvatarFile(fakeFile(2 * MB + 1, "image/png"))).toBe(
       "Plik jest za duży (maks. 2 MB).",
     );
   });
-  it("image/webp jest OK", () => {
-    expect(validateAvatarFile(plik(1000, "image/webp"))).toBeNull();
+  it("image/webp is OK", () => {
+    expect(validateAvatarFile(fakeFile(1000, "image/webp"))).toBeNull();
   });
-  it("gif to błąd formatu", () => {
-    expect(validateAvatarFile(plik(1000, "image/gif"))).toBe(
+  it("gif is a format error", () => {
+    expect(validateAvatarFile(fakeFile(1000, "image/gif"))).toBe(
       "Wybierz zdjęcie PNG, JPG albo WebP.",
     );
   });
@@ -48,34 +48,34 @@ describe("validateAvatarFile", () => {
 describe("uploadAvatar", () => {
   beforeEach(() => {
     upload.mockReset();
-    stan.rzuc = false;
+    state.fail = false;
   });
 
   it.each([
     ["image/png", "png"],
     ["image/jpeg", "jpg"],
     ["image/webp", "webp"],
-  ])("%s -> %s, upsert", async (typ, ext) => {
+  ])("%s -> %s, upsert", async (type, ext) => {
     upload.mockResolvedValue({ error: null });
-    const f = plik(10, typ);
-    const wynik = await uploadAvatar(f, "u1");
-    expect(wynik).toEqual({ path: `u1/avatar.${ext}` });
+    const f = fakeFile(10, type);
+    const result = await uploadAvatar(f, "u1");
+    expect(result).toEqual({ path: `u1/avatar.${ext}` });
     expect(upload).toHaveBeenCalledWith(`u1/avatar.${ext}`, f, {
       upsert: true,
-      contentType: typ,
+      contentType: type,
     });
   });
 
-  it("błąd storage -> komunikat", async () => {
+  it("a storage error gives a message", async () => {
     upload.mockResolvedValue({ error: { message: "boom" } });
-    expect(await uploadAvatar(plik(10, "image/png"), "u1")).toEqual({
+    expect(await uploadAvatar(fakeFile(10, "image/png"), "u1")).toEqual({
       error: "Nie udało się wgrać zdjęcia.",
     });
   });
 
-  it("wyjątek -> komunikat", async () => {
-    stan.rzuc = true;
-    expect(await uploadAvatar(plik(10, "image/png"), "u1")).toEqual({
+  it("an exception gives a message", async () => {
+    state.fail = true;
+    expect(await uploadAvatar(fakeFile(10, "image/png"), "u1")).toEqual({
       error: "Nie udało się wgrać zdjęcia.",
     });
   });

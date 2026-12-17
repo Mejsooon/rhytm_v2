@@ -53,7 +53,7 @@ export function PasswordInput({
           onKeyDown={checkCaps}
           onBlur={() => setCaps(false)}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-blad` : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           className={cn(INPUT, "pr-11")}
         />
         <button
@@ -68,7 +68,7 @@ export function PasswordInput({
           {shown ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
         </button>
       </div>
-      {error && <FieldError id={`${id}-blad`}>{error}</FieldError>}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
       {caps && (
         <span role="status" className="kk flex items-center gap-1.5 text-[#b54708]">
           <TriangleAlert aria-hidden="true" className="size-3.5" />

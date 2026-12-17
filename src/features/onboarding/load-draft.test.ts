@@ -2,18 +2,18 @@ import { expect, test } from "vitest";
 
 import { loadDraft } from "./load-draft";
 
-const blok = (title: string, start: string, duration_min: number, kategoria: string | null = "Praca") => ({
+const block = (title: string, start: string, duration_min: number, category: string | null = "Praca") => ({
   id: title,
   title,
   start_local: `2026-12-16T${start}:00`,
   duration_min,
-  categories: kategoria ? { name: kategoria } : null,
+  categories: category ? { name: category } : null,
 });
 
-test("szkic wraca z zapisanych celów, sportów i bloków; starych wartości nie przenosi", () => {
+test("the draft returns from saved goals, sports and blocks; old values are left out", () => {
   const d = loadDraft(
     { display_name: "Ala", goals: ["learn", "student"], tracked_sports: { run: { on: false, goal: null }, gym: { on: true, goal: null }, "pole dance": { on: true, goal: 2 } } },
-    [blok("A", "09:00", 240), blok("Nocny", "23:30", 30), blok("Krzywy", "10:05", 30), blok("B", "18:00", 60, null)],
+    [block("A", "09:00", 240), block("Nocny", "23:30", 30), block("Krzywy", "10:05", 30), block("B", "18:00", 60, null)],
   );
   expect(d).toMatchObject({ name: "Ala", goals: ["learn"], sports: ["Siłownia", "Pole dance"] });
   expect(d.blocks.map((b) => [b.title, b.category, b.start, b.end])).toEqual([
@@ -22,6 +22,6 @@ test("szkic wraca z zapisanych celów, sportów i bloków; starych wartości nie
   ]);
 });
 
-test("nowe konto: pusty szkic, bez domyślnych sportów", () => {
+test("a new account: an empty draft without default sports", () => {
   expect(loadDraft({ display_name: null, goals: null, tracked_sports: {} }, [])).toMatchObject({ name: "", goals: [], sports: [], blocks: [], when: null });
 });
