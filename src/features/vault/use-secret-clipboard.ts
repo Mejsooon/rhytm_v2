@@ -1,83 +1,83 @@
 "use client";
 
-// Kopiowanie sekretu do schowka z czyszczeniem po 30 s, przy blokadzie sejfu i przy wyjściu z ekranu
+// Copies a secret to the clipboard and clears it after 30 s, when the vault locks and when the screen is left
 import { useLayoutEffect, useRef } from "react";
 import { toast } from "sonner";
 
-import { SCHOWEK_MS } from "./clipboard-timeout";
+import { CLIPBOARD_MS } from "./clipboard-timeout";
 import { useVault } from "./vault-provider";
 
-const NIE_SKOPIOWANO = "Nie udało się skopiować.";
+const NOT_COPIED = "Nie udało się skopiować.";
 
-// `read` daje tekst dopiero na żądanie: null = porzucono po cichu, wyjątek = nie da się odczytać.
-// `done` to dopełnienie „Skopiowano …”. Wynik true = tekst jest w schowku.
-// `komunikat` pokazuje ekran, bo tekst może mieć nazwę wpisu, która po blokadzie musi zniknąć.
-export function useSecretClipboard(komunikat: (tekst: string) => void): (read: () => Promise<string | null>, done: string) => Promise<boolean> {
+// `read` gives the text only on demand: null = dropped silently, an exception = it cannot be read. `done` completes
+// "Skopiowano …". The result true = the text is in the clipboard. The screen shows the message through `announce`,
+// because the text may hold an entry name that must disappear after a lock.
+export function useSecretClipboard(announce: (text: string) => void): (read: () => Promise<string | null>, done: string) => Promise<boolean> {
   const { status, settings } = useVault();
-  // Sejf odblokowany i ekran widoczny; czytane po await
-  const otwarty = useRef(false);
-  // Plan czyszczenia nie trzyma skopiowanego tekstu
-  const schowekRef = useRef<{ timer: ReturnType<typeof setTimeout>; wyczysc: (poCzasie?: boolean) => void } | null>(null);
-  const ostatnie = useRef(0);
+  // The vault is unlocked and the screen visible; read after an await
+  const open = useRef(false);
+  // The clearing plan does not hold the copied text
+  const cleanupRef = useRef<{ timer: ReturnType<typeof setTimeout>; clear: (afterTimeout?: boolean) => void } | null>(null);
+  const latest = useRef(0);
 
-  // Sprzątanie działa przy blokadzie, odmontowaniu i schowaniu ekranu w <Activity>. Nowy numer porzuca też kopiowanie
-  // w toku, żeby nie skończyło się po powrocie na ekran.
+  // The cleanup runs on a lock, an unmount and when the screen is hidden in <Activity>. A new number also drops copying
+  // in progress, so that it does not finish after the return to the screen.
   useLayoutEffect(() => {
-    if (status !== "odblokowany") return;
-    otwarty.current = true;
+    if (status !== "unlocked") return;
+    open.current = true;
     return () => {
-      otwarty.current = false;
-      ostatnie.current += 1;
-      schowekRef.current?.wyczysc();
+      open.current = false;
+      latest.current += 1;
+      cleanupRef.current?.clear();
     };
   }, [status]);
 
-  // Schowek da się zapisać tylko z fokusem, więc bez fokusu czekamy jednorazowo na powrót do karty.
-  // Nie sprawdzamy, co w nim jest (readText wymaga uprawnienia), więc czyszczenie nadpisuje go bezwarunkowo.
-  // false = sejf zablokował się albo ekran zniknął w trakcie zapisu do schowka (czyścimy od razu).
-  function zaplanujSchowek(): boolean {
-    if (schowekRef.current) clearTimeout(schowekRef.current.timer);
-    // „Czyść schowek” wyłączone: nic nie planujemy (po blokadzie w trakcie kopiowania czyścimy mimo to)
-    if (!settings.clearClipboard && otwarty.current) {
-      schowekRef.current = null;
+  // The clipboard can be written only with focus, so without it the clearing waits once for the return to the tab. What
+  // is in it is not checked (readText needs a permission), so it is overwritten unconditionally. false = the vault
+  // locked or the screen disappeared during the write (cleared at once).
+  function scheduleClear(): boolean {
+    if (cleanupRef.current) clearTimeout(cleanupRef.current.timer);
+    // "Czyść schowek" turned off: nothing is planned (after a lock during copying it is cleared anyway)
+    if (!settings.clearClipboard && open.current) {
+      cleanupRef.current = null;
       return true;
     }
     const plan = {
-      timer: setTimeout(() => plan.wyczysc(true), SCHOWEK_MS),
-      wyczysc: (poCzasie = false) => {
+      timer: setTimeout(() => plan.clear(true), CLIPBOARD_MS),
+      clear: (afterTimeout = false) => {
         clearTimeout(plan.timer);
-        if (schowekRef.current === plan) schowekRef.current = null;
-        const pusty = async () => {
+        if (cleanupRef.current === plan) cleanupRef.current = null;
+        const writeEmpty = async () => {
           try {
             await navigator.clipboard.writeText("");
-            if (poCzasie) toast("Schowek wyczyszczony");
+            if (afterTimeout) toast("Schowek wyczyszczony");
           } catch {
-            // Schowek niedostępny: nic więcej nie zrobimy
+            // The clipboard is not available: nothing more can be done
           }
         };
-        if (document.hasFocus()) void pusty();
-        else window.addEventListener("focus", () => void pusty(), { once: true });
+        if (document.hasFocus()) void writeEmpty();
+        else window.addEventListener("focus", () => void writeEmpty(), { once: true });
       },
     };
-    schowekRef.current = plan;
-    if (!otwarty.current) plan.wyczysc();
-    return otwarty.current;
+    cleanupRef.current = plan;
+    if (!open.current) plan.clear();
+    return open.current;
   }
 
   return async (read, done) => {
-    const nr = ++ostatnie.current;
-    // Nowsze kopiowanie wygrywa, także gdy starsze odszyfrowuje się dłużej
-    const aktualne = () => nr === ostatnie.current && otwarty.current;
+    const requestId = ++latest.current;
+    // A newer copy wins, also when the older one takes longer to decrypt
+    const isCurrent = () => requestId === latest.current && open.current;
     try {
-      const tekst = await read();
-      if (tekst === null || !aktualne()) return false;
-      await navigator.clipboard.writeText(tekst);
+      const text = await read();
+      if (text === null || !isCurrent()) return false;
+      await navigator.clipboard.writeText(text);
     } catch {
-      if (aktualne()) toast.error(NIE_SKOPIOWANO);
+      if (isCurrent()) toast.error(NOT_COPIED);
       return false;
     }
-    if (!zaplanujSchowek()) return false;
-    komunikat(`Skopiowano ${done}${settings.clearClipboard ? " · schowek wyczyścimy za 30 s" : ""}`);
+    if (!scheduleClear()) return false;
+    announce(`Skopiowano ${done}${settings.clearClipboard ? " · schowek wyczyścimy za 30 s" : ""}`);
     return true;
   };
 }

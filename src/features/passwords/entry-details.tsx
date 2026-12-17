@@ -1,7 +1,7 @@
 "use client";
 
-// Prawa kolumna sejfu (CMPasswords .pw-dl): szczegóły wybranego wpisu i historia dostępu na tym urządzeniu.
-// Odsłonięty tekst żyje tylko w stanie pola. Pola mają klucz z wpisu i wersji, więc kasuje go zmiana wyboru, danych i blokada, a schowanie ekranu osobno.
+// Revealed text lives only in the state of a field. The fields are keyed by entry and version, so a change of the
+// selection, of the data and a lock erase it, and hiding the screen does so separately.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Copy, Dice3, Ellipsis, ExternalLink, Eye, EyeOff, Lock } from "lucide-react";
 
@@ -16,17 +16,17 @@ import { ETYKIETA, FLD } from "@/features/sport/sport-dialog";
 import { useVault } from "@/features/vault/vault-provider";
 import { cn } from "@/lib/utils";
 import { accessTime, readAccessLog, type AccessEvent } from "./access-log";
-import { INICJALY } from "./entries-table";
+import { INITIALS } from "./entries-table";
 import { initials, issuesOf, problemOf, safeHref, SCORE_COLORS, SCORE_LABELS, type Check, type Entry, type PasswordsData, type Problem } from "./model";
 
 const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
-const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
-const RAMKA = "flex min-h-9 items-center gap-0.5 rounded-md border border-black/10 bg-[#fafafa] pr-0.5 pl-3 shadow-[0_1px_2px_rgba(0,0,0,.04)]";
-const IKONA = "size-[30px] flex-none rounded-md text-[#18181b]";
+const HEADER = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
+const FRAME = "flex min-h-9 items-center gap-0.5 rounded-md border border-black/10 bg-[#fafafa] pr-0.5 pl-3 shadow-[0_1px_2px_rgba(0,0,0,.04)]";
+const ICON_BUTTON = "size-[30px] flex-none rounded-md text-[#18181b]";
 const META =
   "flex min-w-0 flex-col gap-1 border-l border-black/[.07] px-2.5 py-2 font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase first:border-l-0";
 const META_B = "truncate font-sans text-[13px] leading-5 font-medium tracking-normal text-[#18181b] normal-case";
-const ZDARZENIA: Record<AccessEvent["kind"], string> = { revealed: "Odszyfrowano tutaj", copied: "Skopiowano hasło", changed: "Zmieniono hasło" };
+const EVENTS: Record<AccessEvent["kind"], string> = { revealed: "Odszyfrowano tutaj", copied: "Skopiowano hasło", changed: "Zmieniono hasło" };
 
 export function EntryDetails({
   data,
@@ -43,7 +43,7 @@ export function EntryDetails({
   data: PasswordsData;
   entry: Entry | null;
   checks: Record<string, Check>;
-  // Rośnie po każdym zapisie w historii dostępu
+  // Grows after every record in the access history
   logVersion: number;
   className: string;
   onCopyLogin: (e: Entry) => void;
@@ -53,17 +53,17 @@ export function EntryDetails({
   onDelete: (e: Entry) => void;
 }) {
   const href = entry && safeHref(entry.url);
-  const nazwa = entry?.service || "Bez nazwy";
+  const name = entry?.service || "Bez nazwy";
   return (
     <aside className="flex min-w-0 flex-col gap-4">
       <section aria-labelledby="dt-t" className={cn(PANEL, "[animation-delay:120ms]", className)}>
-        <div className={NAGLOWEK}>
+        <div className={HEADER}>
           <span id="dt-t" className="kk truncate">
             {":: 03 · "}
-            <b>{entry ? nazwa : "Szczegóły"}</b>
+            <b>{entry ? name : "Szczegóły"}</b>
           </span>
           {entry && (
-            // modal={false}: menu modalne blokowałoby kliknięcia w oknie, które się z niego otwiera
+            // modal={false}: a modal menu would block clicks in the dialog opened from it
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon-sm" aria-label="Akcje" className="flex-none rounded-md text-[#18181b]">
@@ -89,12 +89,12 @@ export function EntryDetails({
         {entry ? (
           <>
             <div className="flex items-center gap-3 border-b border-black/[.07] px-6 py-4">
-              <span aria-hidden="true" className={cn(INICJALY, "size-10 rounded-lg text-sm")}>
+              <span aria-hidden="true" className={cn(INITIALS, "size-10 rounded-lg text-sm")}>
                 {initials(entry.service)}
               </span>
               <div className="min-w-0 flex-1">
                 <h2 className="m-0 flex items-center gap-2 font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-medium tracking-[-.02em]">
-                  <span className="truncate">{nazwa}</span>
+                  <span className="truncate">{name}</span>
                   <span className="inline-flex h-5 flex-none items-center gap-1 rounded-[4px] bg-[#f4f4f5] px-1.5 font-mono text-[11px] tracking-[.06em] text-[#52525b] uppercase">
                     <Lock aria-hidden="true" className="size-2.5" />
                     zaszyfrowane
@@ -115,7 +115,7 @@ export function EntryDetails({
                 )}
               </div>
             </div>
-            <Pola
+            <Fields
               key={`${entry.id} ${entry.version}`}
               data={data}
               entry={entry}
@@ -136,14 +136,14 @@ export function EntryDetails({
 
       {entry && (
         <section aria-labelledby="hs-t" className={cn(PANEL, "[animation-delay:150ms]", className)}>
-          <Historia key={`${entry.id} ${logVersion}`} entry={entry} timezone={data.timezone} />
+          <AccessHistory key={`${entry.id} ${logVersion}`} entry={entry} timezone={data.timezone} />
         </section>
       )}
     </aside>
   );
 }
 
-function Pola({
+function Fields({
   data,
   entry,
   checks,
@@ -162,14 +162,14 @@ function Pola({
 }) {
   const c = checks[entry.id];
   const problem = problemOf(entry, checks, data.today);
-  const brak = entry.password === null || c?.state === "none";
-  const zepsute = entry.password === "broken" || c?.state === "broken";
-  const takieSame = data.entries.filter((e) => e.id !== entry.id && checks[e.id]?.state === "ok" && checks[e.id].print === c?.print);
-  const OSTRZEZENIA: Record<Problem, [tytul: string, opis: string]> = {
+  const missing = entry.password === null || c?.state === "none";
+  const broken = entry.password === "broken" || c?.state === "broken";
+  const duplicates = data.entries.filter((e) => e.id !== entry.id && checks[e.id]?.state === "ok" && checks[e.id].print === c?.print);
+  const WARNINGS: Record<Problem, [title: string, description: string]> = {
     missing: ["Brak hasła", "Ten wpis nie ma hasła. Ustaw nowe."],
     broken: ["Nieczytelne hasło", "Nie da się go odczytać — ustaw nowe hasło."],
     weak: ["Słabe hasło", "Jest za krótkie albo za proste."],
-    reuse: ["Powtórzone hasło", `To samo hasło masz w: ${takieSame.map((e) => e.service || "Bez nazwy").join(", ")}.`],
+    reuse: ["Powtórzone hasło", `To samo hasło masz w: ${duplicates.map((e) => e.service || "Bez nazwy").join(", ")}.`],
     old: ["Stare hasło", `Nie zmieniane od ${plPlural(Math.floor(dniOd(entry.changed, data.today) / 365), "roku", "lat", "lat")}.`],
   };
 
@@ -177,45 +177,45 @@ function Pola({
     <div className="flex flex-col gap-3.5 px-6 pt-4 pb-5">
       <div className={FLD}>
         <span className={cn(ETYKIETA, "leading-5")}>Login</span>
-        <div className={RAMKA}>
+        <div className={FRAME}>
           <span title={entry.login} className="min-w-0 flex-1 truncate text-sm">
             {entry.login || "—"}
           </span>
-          <Button variant="ghost" size="icon-sm" aria-label="Kopiuj login" disabled={!entry.login} className={IKONA} onClick={onCopyLogin}>
+          <Button variant="ghost" size="icon-sm" aria-label="Kopiuj login" disabled={!entry.login} className={ICON_BUTTON} onClick={onCopyLogin}>
             <Copy aria-hidden="true" className="size-3.5" />
           </Button>
         </div>
       </div>
 
       <div className={FLD}>
-        <Sekret
-          etykieta="Hasło"
-          biernik="hasło"
+        <Secret
+          label="Hasło"
+          accusative="hasło"
           mono
-          wartosc={brak ? null : zepsute ? "broken" : entry.password}
-          pusty="—"
-          maska={"•".repeat(Math.min(14, c?.length ?? 14))}
+          value={missing ? null : broken ? "broken" : entry.password}
+          emptyText="—"
+          mask={"•".repeat(Math.min(14, c?.length ?? 14))}
           onRevealed={onRevealed}
         >
-          <Button variant="ghost" size="icon-sm" aria-label="Kopiuj hasło" disabled={brak || zepsute} className={IKONA} onClick={onCopyPassword}>
+          <Button variant="ghost" size="icon-sm" aria-label="Kopiuj hasło" disabled={missing || broken} className={ICON_BUTTON} onClick={onCopyPassword}>
             <Copy aria-hidden="true" className="size-3.5" />
           </Button>
-        </Sekret>
+        </Secret>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
           <Progress
             aria-hidden="true"
             value={(c?.score ?? 0) * 25}
-            style={{ "--sila": SCORE_COLORS[c?.score ?? 0] } as CSSProperties}
-            className="bg-black/[.06] *:data-[slot=progress-indicator]:animate-[rh-fill_.8s_cubic-bezier(.16,1,.3,1)_backwards] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-(--sila)"
+            style={{ "--strength": SCORE_COLORS[c?.score ?? 0] } as CSSProperties}
+            className="bg-black/[.06] *:data-[slot=progress-indicator]:animate-[rh-fill_.8s_cubic-bezier(.16,1,.3,1)_backwards] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-(--strength)"
           />
           <span
             className={cn(
               "font-mono text-[11.5px] leading-4 text-muted-foreground",
               c?.state === "ok" && (c.score >= 3 ? "text-[#2f5239]" : c.score === 2 ? "text-[#c2410c]" : "text-[#b42318]"),
-              brak && "text-[#b42318]",
+              missing && "text-[#b42318]",
             )}
           >
-            {brak ? "brak hasła" : c?.state === "ok" ? `siła: ${SCORE_LABELS[c.score]} · ${c.length} zn.` : "siła: —"}
+            {missing ? "brak hasła" : c?.state === "ok" ? `siła: ${SCORE_LABELS[c.score]} · ${c.length} zn.` : "siła: —"}
           </span>
         </div>
       </div>
@@ -227,8 +227,8 @@ function Pola({
             problem === "reuse" || problem === "old" ? "border-[#fbd9bd] bg-[#fff7ed] text-[#7c2d12]" : "border-[#f6d6d2] bg-[#fff7f6] text-[#7a271a]",
           )}
         >
-          <b className="text-[13px] leading-[18px]">{OSTRZEZENIA[problem][0]}</b>
-          <span className="text-xs leading-4">{OSTRZEZENIA[problem][1]}</span>
+          <b className="text-[13px] leading-[18px]">{WARNINGS[problem][0]}</b>
+          <span className="text-xs leading-4">{WARNINGS[problem][1]}</span>
           <Button size="sm" variant="outline" className="mt-1.5 border-black/10 bg-white text-[13.5px] text-[#18181b] hover:bg-[#f6f6f6] has-[>svg]:px-3" onClick={onGenerate}>
             <Dice3 aria-hidden="true" className="size-3.5" />
             Wygeneruj nowe
@@ -237,7 +237,7 @@ function Pola({
       )}
 
       <div className={FLD}>
-        <Sekret etykieta="Notatka" biernik="notatkę" wartosc={entry.note} pusty="brak" maska="•••••••••••••••" />
+        <Secret label="Notatka" accusative="notatkę" value={entry.note} emptyText="brak" mask="•••••••••••••••" />
       </div>
 
       <div className="grid grid-cols-3 rounded-md border border-black/[.07]">
@@ -258,87 +258,87 @@ function Pola({
   );
 }
 
-// Hasło albo notatka: maska i oczko, które odszyfrowuje na żądanie
-function Sekret({
-  etykieta,
-  biernik,
+// A password or note: a mask and an eye that decrypts on demand
+function Secret({
+  label,
+  accusative,
   mono = false,
-  wartosc,
-  pusty,
-  maska,
+  value,
+  emptyText,
+  mask,
   onRevealed,
   children,
 }: {
-  etykieta: string;
-  // „Pokaż …”
-  biernik: string;
-  // Hasło: znaki w kolorach według rodzaju
+  label: string;
+  // "Pokaż …"
+  accusative: string;
+  // A password: characters colored by kind
   mono?: boolean;
-  wartosc: Entry["password"];
-  pusty: string;
-  maska: string;
+  value: Entry["password"];
+  emptyText: string;
+  mask: string;
   onRevealed?: () => void;
   children?: ReactNode;
 }) {
   const { confirmReveal, decrypt } = useVault();
-  // false = nie da się odczytać
-  const [jawny, setJawny] = useState<string | false | null>(null);
-  // Next chowa opuszczoną trasę w <Activity> razem ze stanem i DOM, więc odsłonięty tekst kasujemy sami.
-  // Nowy numer porzuca też odszyfrowanie w toku.
-  const widok = useRef(0);
+  // false = it cannot be read
+  const [plain, setPlain] = useState<string | false | null>(null);
+  // Next hides a left route in <Activity> with its state and DOM, so the revealed text is erased here. A new number
+  // also drops decryption in progress.
+  const latestRequest = useRef(0);
   useLayoutEffect(
     () => () => {
-      widok.current += 1;
-      setJawny(null);
+      latestRequest.current += 1;
+      setPlain(null);
     },
     [],
   );
-  const widac = typeof jawny === "string";
-  const nieczytelne = wartosc === "broken" || jawny === false;
-  const KROJ = mono && "font-mono text-[13.5px] tracking-[.03em]";
+  const visible = typeof plain === "string";
+  const unreadable = value === "broken" || plain === false;
+  const FONT = mono && "font-mono text-[13.5px] tracking-[.03em]";
 
-  async function przelacz() {
-    if (widac) return setJawny(null);
-    const nr = widok.current;
-    if (wartosc === null || wartosc === "broken" || !(await confirmReveal())) return;
-    const tekst = await decrypt(wartosc).catch(() => null);
-    // Inny wpis, nowe dane, blokada albo wyjście z ekranu w trakcie
-    if (nr !== widok.current) return;
-    setJawny(tekst ?? false);
-    if (tekst !== null) onRevealed?.();
+  async function toggle() {
+    if (visible) return setPlain(null);
+    const requestId = latestRequest.current;
+    if (value === null || value === "broken" || !(await confirmReveal())) return;
+    const text = await decrypt(value).catch(() => null);
+    // Another entry, new data, a lock or leaving the screen in the meantime
+    if (requestId !== latestRequest.current) return;
+    setPlain(text ?? false);
+    if (text !== null) onRevealed?.();
   }
 
   return (
     <>
-      <span className={cn(ETYKIETA, "leading-5")}>{etykieta}</span>
-      <div className={RAMKA}>
-        {widac ? (
-          // Długi tekst się zawija, a spacje zostają; translate="no", żeby nie trafił do tłumacza przeglądarki
-          <span translate="no" className={cn("notranslate max-h-60 min-w-0 flex-1 overflow-y-auto py-1.5 text-sm wrap-anywhere whitespace-pre-wrap", KROJ)}>
+      <span className={cn(ETYKIETA, "leading-5")}>{label}</span>
+      <div className={FRAME}>
+        {visible ? (
+          // Long text wraps and spaces stay; translate="no" keeps it away from the browser's translator
+          <span translate="no" className={cn("notranslate max-h-60 min-w-0 flex-1 overflow-y-auto py-1.5 text-sm wrap-anywhere whitespace-pre-wrap", FONT)}>
             {mono
-              ? [...jawny].map((z, i) => (
-                  <span key={i} className={/\d/.test(z) ? "text-[#2643a8]" : !/\p{L}/u.test(z) ? "text-[#b42318]" : z === z.toLowerCase() ? "text-[#3f3f46]" : undefined}>
-                    {z}
+              ? [...plain].map((item, i) => (
+                  <span key={i} className={/\d/.test(item) ? "text-[#2643a8]" : !/\p{L}/u.test(item) ? "text-[#b42318]" : item === item.toLowerCase() ? "text-[#3f3f46]" : undefined}>
+                    {item}
                   </span>
                 ))
-              : jawny}
+              : plain}
           </span>
         ) : (
-          <span className={cn("min-w-0 flex-1 truncate text-sm", nieczytelne ? "text-[#b42318]" : KROJ)}>
-            {nieczytelne ? "nie da się odczytać" : wartosc === null ? pusty : maska}
+          <span className={cn("min-w-0 flex-1 truncate text-sm", unreadable ? "text-[#b42318]" : FONT)}>
+            {unreadable ? "nie da się odczytać" : value === null ? emptyText : mask}
           </span>
         )}
-        {/* Pusta notatka nie ma oczka, puste hasło ma wyłączone */}
-        {(mono || wartosc !== null) && (
+        {/* An empty note has no eye, an empty password has a disabled one */}
+        {(mono || value !== null) && (
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`${widac ? "Ukryj" : "Pokaż"} ${biernik}`}
-            disabled={wartosc === null || nieczytelne}
-            className={IKONA}
-            onClick={() => void przelacz()}
+            aria-label={`${visible ? "Ukryj" : "Pokaż"} ${accusative}`}
+            disabled={value === null || unreadable}
+            className={ICON_BUTTON}
+            onClick={() => void toggle()}
           >
-            {widac ? <EyeOff aria-hidden="true" className="size-[15px]" /> : <Eye aria-hidden="true" className="size-[15px]" />}
+            {visible ? <EyeOff aria-hidden="true" className="size-[15px]" /> : <Eye aria-hidden="true" className="size-[15px]" />}
           </Button>
         )}
         {children}
@@ -350,22 +350,22 @@ function Sekret({
 const HTH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] text-muted-foreground uppercase first:pl-6 last:pr-6";
 const HTD = "h-10 truncate border-t border-black/[.07] px-3 py-0 text-[13.5px] group-first/h:border-t-0 first:pl-6 last:pr-6";
 
-// Zdarzenia czytane raz: nowy wpis i nowy zapis w historii zmieniają klucz
-function Historia({ entry, timezone }: { entry: Entry; timezone: string }) {
+// The events are read once: a new entry and a new record in the history change the key
+function AccessHistory({ entry, timezone }: { entry: Entry; timezone: string }) {
   const { userId } = useVault();
-  const [zdarzenia] = useState(() => {
-    const teraz = Date.now();
-    return (userId ? readAccessLog(userId, entry.id) : []).map((z) => ({ t: ZDARZENIA[z.kind], w: accessTime(z.at, teraz, timezone) }));
+  const [events] = useState(() => {
+    const now = Date.now();
+    return (userId ? readAccessLog(userId, entry.id) : []).map((item) => ({ t: EVENTS[item.kind], when: accessTime(item.at, now, timezone) }));
   });
-  const wiersze = [...zdarzenia, { t: ZDARZENIA.changed, w: formatDatePl(entry.changed) }];
+  const rows = [...events, { t: EVENTS.changed, when: formatDatePl(entry.changed) }];
   return (
     <>
-      <div className={NAGLOWEK}>
+      <div className={HEADER}>
         <span id="hs-t" className="kk">
           {":: 04 · "}
           <b>Historia dostępu</b>
         </span>
-        <span className="kk">{wiersze.length}</span>
+        <span className="kk">{rows.length}</span>
       </div>
       <table className="w-full table-fixed border-collapse">
         <thead>
@@ -375,13 +375,13 @@ function Historia({ entry, timezone }: { entry: Entry; timezone: string }) {
           </tr>
         </thead>
         <tbody>
-          {wiersze.map((z, i) => (
+          {rows.map((item, i) => (
             <tr key={i} className="group/h hover:bg-[#fcfcfb]">
               <td className={HTD}>
                 <i aria-hidden="true" className="mr-2.5 inline-block size-2 rounded-[2px] bg-[#d4d4d8] align-[1px] group-first/h:bg-[#3f7350]" />
-                {z.t}
+                {item.t}
               </td>
-              <td className={cn(HTD, "text-right font-mono text-[12.5px] text-muted-foreground tabular-nums")}>{z.w}</td>
+              <td className={cn(HTD, "text-right font-mono text-[12.5px] text-muted-foreground tabular-nums")}>{item.when}</td>
             </tr>
           ))}
         </tbody>

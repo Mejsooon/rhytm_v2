@@ -1,70 +1,70 @@
-// Okno hasła na prawdziwym sejfie i prawdziwym szyfrowaniu; podstawione są tylko akcje serwera
+// The password dialog on the real vault and real encryption; only the server actions are stubbed
 import { Activity } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { router, toast, akcje, sejf, kategorie } = vi.hoisted(() => ({
+const { router, toast, actions, vaultActions, categories } = vi.hoisted(() => ({
   router: { refresh: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn(), getToasts: () => [] }),
-  akcje: { addRow: vi.fn(), updateRow: vi.fn(), deleteRow: vi.fn(), restoreRow: vi.fn() },
-  sejf: { getVault: vi.fn(), createVault: vi.fn(), resetVault: vi.fn(), rewrapVault: vi.fn(), saveVaultSettings: vi.fn(), countSecrets: vi.fn() },
-  kategorie: { saveCategory: vi.fn() },
+  actions: { addRow: vi.fn(), updateRow: vi.fn(), deleteRow: vi.fn(), restoreRow: vi.fn() },
+  vaultActions: { getVault: vi.fn(), createVault: vi.fn(), resetVault: vi.fn(), rewrapVault: vi.fn(), saveVaultSettings: vi.fn(), countSecrets: vi.fn() },
+  categories: { saveCategory: vi.fn() },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/hasla" }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("@/features/pages/actions", () => akcje);
-vi.mock("@/features/vault/actions", () => sejf);
-vi.mock("@/features/vault/get-vault", () => sejf);
-vi.mock("./category-actions", () => kategorie);
-// Bez 600 000 iteracji przy każdym odblokowaniu
-vi.mock("@/features/vault/crypto", async (oryginal) => ({ ...(await oryginal<typeof import("@/features/vault/crypto")>()), unwrapDataKey: vi.fn() }));
+vi.mock("@/features/pages/actions", () => actions);
+vi.mock("@/features/vault/actions", () => vaultActions);
+vi.mock("@/features/vault/get-vault", () => vaultActions);
+vi.mock("./category-actions", () => categories);
+// Without 600,000 iterations on every unlock
+vi.mock("@/features/vault/crypto", async (original) => ({ ...(await original<typeof import("@/features/vault/crypto")>()), unwrapDataKey: vi.fn() }));
 
 import { createVaultMaterial, encryptSecret, isSecretValue, unwrapDataKey, type VaultMaterial } from "@/features/vault/crypto";
-import { DOMYSLNE_USTAWIENIA } from "@/features/vault/settings";
+import { DEFAULT_VAULT_SETTINGS } from "@/features/vault/settings";
 import { useVault, VaultProvider, type VaultState } from "@/features/vault/vault-provider";
 import { readAccessLog } from "./access-log";
 import { LoadFailed } from "./load-failed";
 import type { Entry, PasswordsData } from "./model";
 import { PasswordsView } from "./passwords-view";
 
-const STARE = "Stare#Haslo42";
-const NOWE = " zażółć 🐢 ";
-const ZMIENIONY = "Ten wpis zmienił się w innej karcie. Sprawdź go i spróbuj ponownie.";
-const UTRATA = "Sejf założono od nowa w innej karcie. Niezapisanego hasła nie da się odzyskać.";
-const POLA = { service: "f-s", login: "f-l", password: "f-p", url: "f-u", category: "f-k", note: "f-n", changed: "f-z", tfa: "f-2" };
+const OLD_PASSWORD = "Stare#Haslo42";
+const NEW_PASSWORD = " zażółć 🐢 ";
+const ENTRY_CHANGED = "Ten wpis zmienił się w innej karcie. Sprawdź go i spróbuj ponownie.";
+const DRAFT_LOST = "Sejf założono od nowa w innej karcie. Niezapisanego hasła nie da się odzyskać.";
+const FIELDS = { service: "f-s", login: "f-l", password: "f-p", url: "f-u", category: "f-k", note: "f-n", changed: "f-z", tfa: "f-2" };
 
 let material: VaultMaterial;
-let klucz: CryptoKey;
-let wpis: Entry;
+let key: CryptoKey;
+let entry: Entry;
 let moodle: Entry;
 let vault: VaultState;
-function Uchwyt() {
+function VaultHandle() {
   const v = useVault();
-  // eslint-disable-next-line react-hooks/globals -- uchwyt dla testów
+  // eslint-disable-next-line react-hooks/globals -- a handle for the tests
   vault = v;
   return null;
 }
 
 beforeAll(async () => {
-  ({ material, key: klucz } = await createVaultMaterial("Haslo-glowne-123"));
-  const wspolne = { url: "github.com", categoryId: "praca", note: null, changed: "2026-10-02", tfa: true };
-  wpis = { ...wspolne, id: "gh", version: "v-gh", service: "GitHub", login: "mejson", password: await encryptSecret(klucz, STARE, 1), note: await encryptSecret(klucz, "tajna notatka", 1) };
-  moodle = { ...wspolne, id: "mo", version: "v-mo", service: "Moodle", login: "s1", password: await encryptSecret(klucz, "Kanapa2024!", 1) };
+  ({ material, key } = await createVaultMaterial("Haslo-glowne-123"));
+  const shared = { url: "github.com", categoryId: "praca", note: null, changed: "2026-10-02", tfa: true };
+  entry = { ...shared, id: "gh", version: "v-gh", service: "GitHub", login: "mejson", password: await encryptSecret(key, OLD_PASSWORD, 1), note: await encryptSecret(key, "tajna notatka", 1) };
+  moodle = { ...shared, id: "mo", version: "v-mo", service: "Moodle", login: "s1", password: await encryptSecret(key, "Kanapa2024!", 1) };
 }, 30_000);
 
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
-  vi.mocked(unwrapDataKey).mockImplementation(async () => klucz);
-  sejf.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: DOMYSLNE_USTAWIENIA, vault: { ...material, generation: 1, created_at: "2026-11-01T10:00:00Z", updated_at: "w1" } });
-  akcje.addRow.mockResolvedValue({ ok: true, row: { id: "nowy", updatedAt: "v-nowy" } });
-  akcje.updateRow.mockResolvedValue({ ok: true, updatedAt: "v-2" });
-  akcje.deleteRow.mockResolvedValue({ ok: true, updatedAt: "v-3" });
+  vi.mocked(unwrapDataKey).mockImplementation(async () => key);
+  vaultActions.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: DEFAULT_VAULT_SETTINGS, vault: { ...material, generation: 1, created_at: "2026-11-01T10:00:00Z", updated_at: "w1" } });
+  actions.addRow.mockResolvedValue({ ok: true, row: { id: "nowy", updatedAt: "v-nowy" } });
+  actions.updateRow.mockResolvedValue({ ok: true, updatedAt: "v-2" });
+  actions.deleteRow.mockResolvedValue({ ok: true, updatedAt: "v-3" });
 });
 
-const dane = (entries: Entry[] = [wpis, moodle]): PasswordsData => ({
+const data = (entries: Entry[] = [entry, moodle]): PasswordsData => ({
   blockId: "blok",
-  fields: POLA,
+  fields: FIELDS,
   categories: [{ id: "praca", name: "Praca" }, { id: "dom", name: "Prywatne" }],
   defaultCategoryId: "dom",
   entries,
@@ -72,442 +72,443 @@ const dane = (entries: Entry[] = [wpis, moodle]): PasswordsData => ({
   today: "2026-11-17",
   timezone: "Europe/Warsaw",
 });
-async function pokaz(d = dane()) {
-  const ekran = (mode: "visible" | "hidden", x: PasswordsData) => (
+async function show(d = data()) {
+  const tree = (mode: "visible" | "hidden", x: PasswordsData) => (
     <VaultProvider>
-      <Uchwyt />
+      <VaultHandle />
       <Activity mode={mode}>
         <PasswordsView data={x} />
       </Activity>
     </VaultProvider>
   );
-  const w = render(ekran("visible", d));
-  await waitFor(() => expect(vault.status).toBe("zablokowany"));
-  await odblokuj();
-  return { przelacz: (mode: "visible" | "hidden") => act(async () => w.rerender(ekran(mode, d))), odswiez: (x: PasswordsData) => act(async () => w.rerender(ekran("visible", x))) };
+  const result = render(tree("visible", d));
+  await waitFor(() => expect(vault.status).toBe("locked"));
+  await unlock();
+  return { toggle: (mode: "visible" | "hidden") => act(async () => result.rerender(tree(mode, d))), refresh: (x: PasswordsData) => act(async () => result.rerender(tree("visible", x))) };
 }
-const odblokuj = () => act(async () => void (await vault.unlock("Haslo-glowne-123")));
-const zablokuj = () => act(async () => vault.lock());
-const klik = (nazwa: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole("button", { name: nazwa })));
-const okno = () => screen.findByRole("dialog");
-const pole = (nazwa: string) => screen.getByLabelText<HTMLInputElement>(nazwa, { selector: "input, textarea" });
-// Szyfrowanie czeka w kolejce za PBKDF2 z innych plików testów; to ustawia się za szkicem, więc po nim szkic już jest
-const poSzkicu = () => act(async () => void (await vault.encrypt("")));
-async function wpisz(nazwa: string, value: string) {
-  await act(async () => void fireEvent.change(pole(nazwa), { target: { value } }));
-  await poSzkicu();
+const unlock = () => act(async () => void (await vault.unlock("Haslo-glowne-123")));
+const lock = () => act(async () => vault.lock());
+const click = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+const dialog = () => screen.findByRole("dialog");
+const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name, { selector: "input, textarea" });
+// Encryption waits in a queue behind PBKDF2 from other test files; this one lines up after the draft, so once it is
+// done the draft is there
+const afterDraft = () => act(async () => void (await vault.encrypt("")));
+async function fill(name: string, value: string) {
+  await act(async () => void fireEvent.change(field(name), { target: { value } }));
+  await afterDraft();
 }
-async function dodawanie() {
-  await klik("Dodaj hasło");
-  await okno();
-  await poSzkicu();
+async function openAdd() {
+  await click("Dodaj hasło");
+  await dialog();
+  await afterDraft();
 }
-async function edycja(pozycja = "Edytuj") {
-  // Zamknięte przed chwilą okno oddaje fokus w setTimeout(0), a to zamknęłoby dopiero co otwarte menu
+async function openEdit(item = "Edytuj") {
+  // A dialog closed a moment ago gives the focus back in setTimeout(0), which would close a menu that has just opened
   await act(() => new Promise((r) => setTimeout(r)));
   fireEvent.keyDown(screen.getByRole("button", { name: "Akcje" }), { key: "Enter" });
-  await act(async () => void fireEvent.click(await screen.findByRole("menuitem", { name: pozycja })));
+  await act(async () => void fireEvent.click(await screen.findByRole("menuitem", { name: item })));
   await screen.findByRole("heading", { name: "Edytuj hasło" });
 }
-async function wypelnij() {
-  await wpisz("Serwis", " Notion ");
-  await wpisz("Login", " mejson@example.com ");
+async function fillAll() {
+  await fill("Serwis", " Notion ");
+  await fill("Login", " mejson@example.com ");
 }
-const jawne = (v: unknown) => (isSecretValue(v) ? vault.decrypt(v) : v);
-// Żaden argument akcji nie ma jawnego tekstu
-const bezJawnego = (...teksty: string[]) => teksty.forEach((t) => expect(JSON.stringify([akcje.addRow.mock.calls, akcje.updateRow.mock.calls])).not.toContain(t.trim()));
+const decrypted = (v: unknown) => (isSecretValue(v) ? vault.decrypt(v) : v);
+// No argument of an action has plain text
+const expectNoPlainText = (...texts: string[]) => texts.forEach((t) => expect(JSON.stringify([actions.addRow.mock.calls, actions.updateRow.mock.calls])).not.toContain(t.trim()));
 
-describe("nowy wpis", () => {
-  it("wymaga serwisu, loginu i hasła", async () => {
-    await pokaz();
-    await dodawanie();
-    await wpisz("Hasło", "");
-    await klik("Dodaj do sejfu");
+describe("new entry", () => {
+  it("requires a service, login and password", async () => {
+    await show();
+    await openAdd();
+    await fill("Hasło", "");
+    await click("Dodaj do sejfu");
     for (const t of ["Podaj nazwę serwisu.", "Podaj login.", "Wpisz hasło albo je wygeneruj."]) expect(screen.getByText(t)).toBeInTheDocument();
-    expect(akcje.addRow).not.toHaveBeenCalled();
+    expect(actions.addRow).not.toHaveBeenCalled();
   });
 
-  it("podwójne „Dodaj do sejfu”: jeden wpis, hasło co do znaku, wszystkie pola; „Cofnij” usuwa go z wersją zapisu", async () => {
-    await pokaz();
-    await dodawanie();
-    await wypelnij();
-    await wpisz("Hasło", NOWE);
-    const dodaj = screen.getByRole("button", { name: "Dodaj do sejfu" });
+  it("double \"Dodaj do sejfu\": one entry, the password to the letter, all fields; \"Cofnij\" removes it with the saved version", async () => {
+    await show();
+    await openAdd();
+    await fillAll();
+    await fill("Hasło", NEW_PASSWORD);
+    const add = screen.getByRole("button", { name: "Dodaj do sejfu" });
     await act(async () => {
-      fireEvent.click(dodaj);
-      fireEvent.click(dodaj);
-      fireEvent.keyDown(pole("Login"), { key: "Enter" });
+      fireEvent.click(add);
+      fireEvent.click(add);
+      fireEvent.keyDown(field("Login"), { key: "Enter" });
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(akcje.addRow).toHaveBeenCalledOnce();
-    const [blok, values, opcje] = akcje.addRow.mock.lastCall!;
-    expect([blok, opcje]).toEqual(["blok", { strict: true }]);
-    expect(await jawne(values["f-p"])).toBe(NOWE);
+    expect(actions.addRow).toHaveBeenCalledOnce();
+    const [block, values, options] = actions.addRow.mock.lastCall!;
+    expect([block, options]).toEqual(["blok", { strict: true }]);
+    expect(await decrypted(values["f-p"])).toBe(NEW_PASSWORD);
     expect(values).toEqual({ "f-s": "Notion", "f-l": "mejson@example.com", "f-u": "", "f-k": "dom", "f-2": false, "f-n": null, "f-p": expect.anything(), "f-z": expect.stringMatching(/^\d{4}-\d\d-\d\d$/) });
-    bezJawnego(NOWE);
+    expectNoPlainText(NEW_PASSWORD);
     expect(vault.draft.current).toBeNull();
 
     expect(toast.mock.lastCall![0]).toBe("Dodano „Notion” do sejfu");
     await act(() => toast.mock.lastCall![1].action.onClick());
-    expect(akcje.deleteRow).toHaveBeenCalledExactlyOnceWith("nowy", "v-nowy");
+    expect(actions.deleteRow).toHaveBeenCalledExactlyOnceWith("nowy", "v-nowy");
   });
 
-  it("wpisane w trakcie zapisu nie wchodzi do okna, a błąd zostawia treść i pozwala ponowić", async () => {
-    let koniec!: (w: unknown) => void;
-    akcje.addRow.mockReturnValueOnce(new Promise((r) => (koniec = r)));
-    await pokaz();
-    await dodawanie();
-    await wypelnij();
-    await wpisz("Hasło", NOWE);
-    await klik("Dodaj do sejfu");
-    await waitFor(() => expect(akcje.addRow).toHaveBeenCalled());
-    await wpisz("Hasło", "inne");
-    expect(pole("Hasło")).toHaveValue(NOWE);
-    await act(async () => koniec({ ok: false, message: ZMIENIONY }));
-    // Nowy wpis nie ma wersji, więc chodzi o kategorię usuniętą w innej karcie
+  it("what is typed during a save does not enter the dialog, and an error keeps the content and allows a retry", async () => {
+    let end!: (result: unknown) => void;
+    actions.addRow.mockReturnValueOnce(new Promise((r) => (end = r)));
+    await show();
+    await openAdd();
+    await fillAll();
+    await fill("Hasło", NEW_PASSWORD);
+    await click("Dodaj do sejfu");
+    await waitFor(() => expect(actions.addRow).toHaveBeenCalled());
+    await fill("Hasło", "inne");
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    await act(async () => end({ ok: false, message: ENTRY_CHANGED }));
+    // A new entry has no version, so this is about a category removed in another tab
     expect(screen.getByRole("alert").textContent).toBe("Wybrana kategoria już nie istnieje. Wybierz inną.");
     expect(router.refresh).toHaveBeenCalledOnce();
-    expect(pole("Hasło")).toHaveValue(NOWE);
-    await klik("Dodaj do sejfu");
-    await waitFor(() => expect(akcje.addRow).toHaveBeenCalledTimes(2));
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    await click("Dodaj do sejfu");
+    await waitFor(() => expect(actions.addRow).toHaveBeenCalledTimes(2));
   });
 
-  it("to samo hasło w innym serwisie: ostrzeżenie, znika po zmianie", async () => {
-    await pokaz();
-    await dodawanie();
-    await wpisz("Hasło", "Kanapa2024!");
+  it("the same password in another service: a warning, gone after a change", async () => {
+    await show();
+    await openAdd();
+    await fill("Hasło", "Kanapa2024!");
     expect(await screen.findByText("To samo hasło masz już w: Moodle.")).toBeInTheDocument();
-    await wpisz("Hasło", "Kanapa2024!!");
+    await fill("Hasło", "Kanapa2024!!");
     expect(screen.queryByText(/To samo hasło/)).not.toBeInTheDocument();
   });
 
-  it("generator: suwak i zestawy losują nowe, widoczne hasło", async () => {
-    await pokaz();
-    await dodawanie();
-    const pierwsze = pole("Hasło").value;
-    expect(pierwsze).toHaveLength(18);
+  it("generator: the slider and the sets draw a new, visible password", async () => {
+    await show();
+    await openAdd();
+    const first = field("Hasło").value;
+    expect(first).toHaveLength(18);
     await act(async () => void fireEvent.change(screen.getByRole("slider", { name: "Długość hasła" }), { target: { value: "24" } }));
-    expect(pole("Hasło").value).toHaveLength(24);
+    expect(field("Hasło").value).toHaveLength(24);
     expect(screen.getByRole("button", { name: "Ukryj hasło" })).toBeInTheDocument();
-    for (const z of ["Wielkie litery", "Cyfry", "Symbole"]) await klik(z);
-    expect(pole("Hasło").value).toMatch(/^[a-z]{24}$/);
+    for (const item of ["Wielkie litery", "Cyfry", "Symbole"]) await click(item);
+    expect(field("Hasło").value).toMatch(/^[a-z]{24}$/);
   });
 
-  it("nowa kategoria wchodzi do wpisu; Enter w jej nazwie nie zapisuje hasła, a Esc zamyka tylko formularz", async () => {
-    kategorie.saveCategory.mockResolvedValue({ ok: true, id: "bank" });
-    await pokaz();
-    await dodawanie();
-    await wypelnij();
-    await klik("+ Nowa");
-    fireEvent.keyDown(pole("Nowa kategoria"), { key: "Escape" });
+  it("a new category goes into the entry; Enter in its name does not save the password, and Esc closes only the form", async () => {
+    categories.saveCategory.mockResolvedValue({ ok: true, id: "bank" });
+    await show();
+    await openAdd();
+    await fillAll();
+    await click("+ Nowa");
+    fireEvent.keyDown(field("Nowa kategoria"), { key: "Escape" });
     expect(screen.queryByLabelText("Nowa kategoria")).not.toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
-    await klik("+ Nowa");
-    await wpisz("Nowa kategoria", "praca");
-    // Niedodana nazwa zatrzymuje zapis wpisu
-    await klik("Dodaj do sejfu");
-    await act(async () => void fireEvent.keyDown(pole("Nowa kategoria"), { key: "Enter" }));
+    await click("+ Nowa");
+    await fill("Nowa kategoria", "praca");
+    // A name that was not added stops the save of the entry
+    await click("Dodaj do sejfu");
+    await act(async () => void fireEvent.keyDown(field("Nowa kategoria"), { key: "Enter" }));
     expect(screen.getByText("Taka kategoria już jest.")).toBeInTheDocument();
-    await wpisz("Nowa kategoria", "Bankowość");
-    await act(async () => void fireEvent.keyDown(pole("Nowa kategoria"), { key: "Enter" }));
-    expect(kategorie.saveCategory).toHaveBeenCalledExactlyOnceWith({ id: null, name: "Bankowość" });
-    expect(akcje.addRow).not.toHaveBeenCalled();
+    await fill("Nowa kategoria", "Bankowość");
+    await act(async () => void fireEvent.keyDown(field("Nowa kategoria"), { key: "Enter" }));
+    expect(categories.saveCategory).toHaveBeenCalledExactlyOnceWith({ id: null, name: "Bankowość" });
+    expect(actions.addRow).not.toHaveBeenCalled();
     expect(screen.getByRole("radio", { name: "Bankowość" })).toBeChecked();
-    await klik("Dodaj do sejfu");
-    await waitFor(() => expect(akcje.addRow.mock.lastCall?.[1]).toMatchObject({ "f-k": "bank" }));
+    await click("Dodaj do sejfu");
+    await waitFor(() => expect(actions.addRow.mock.lastCall?.[1]).toMatchObject({ "f-k": "bank" }));
   });
 });
 
-describe("jawny tekst w polu i w DOM", () => {
+describe("plain text in the field and in the DOM", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("przed „Pokaż” i po blokadzie odsłoniętych pól nie ma w DOM hasła ani notatki, także po odblokowaniu", async () => {
-    await pokaz();
+  it("before \"Pokaż\" and after a lock of revealed fields the DOM has no password or note, also after unlocking", async () => {
+    await show();
     await screen.findByText(/^siła: \S+ · 13 zn\.$/);
-    const jawny = new RegExp(`${STARE}|Kanapa2024!|tajna notatka`);
-    expect(document.body.innerHTML).not.toMatch(jawny);
-    // Odsłonięte hasło ma każdy znak w osobnym <span>, więc samo innerHTML by go nie znalazło
-    expect(document.body.textContent).not.toMatch(jawny);
-    await klik("Pokaż hasło");
-    await klik("Pokaż notatkę");
-    await waitFor(() => expect(document.body).toHaveTextContent(STARE));
+    const plain = new RegExp(`${OLD_PASSWORD}|Kanapa2024!|tajna notatka`);
+    expect(document.body.innerHTML).not.toMatch(plain);
+    // A revealed password has every character in its own <span>, so innerHTML alone would not find it
+    expect(document.body.textContent).not.toMatch(plain);
+    await click("Pokaż hasło");
+    await click("Pokaż notatkę");
+    await waitFor(() => expect(document.body).toHaveTextContent(OLD_PASSWORD));
     await waitFor(() => expect(document.body).toHaveTextContent("tajna notatka"));
-    await zablokuj();
-    expect(document.body.textContent).not.toMatch(jawny);
-    await odblokuj();
+    await lock();
+    expect(document.body.textContent).not.toMatch(plain);
+    await unlock();
     await screen.findByText(/^siła: \S+ · 13 zn\.$/);
     expect(screen.getByRole("button", { name: "Pokaż hasło" })).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(jawny);
+    expect(document.body.textContent).not.toMatch(plain);
   });
 
-  it("menedżery haseł nie przechwytują pól okna, a zamaskowanego hasła nie da się skopiować ani wyciąć", async () => {
+  it("password managers do not take over the dialog's fields, and a masked password cannot be copied or cut", async () => {
     vi.stubGlobal("CSS", { supports: () => true });
-    await pokaz();
-    await edycja();
-    for (const p of [pole("Login"), pole("Hasło"), pole("Notatka · szyfrowana, opcjonalnie")]) {
+    await show();
+    await openEdit();
+    for (const p of [field("Login"), field("Hasło"), field("Notatka · szyfrowana, opcjonalnie")]) {
       expect(p).toHaveAttribute("autocomplete", "off");
       expect(p).toHaveAttribute("data-1p-ignore");
       expect(p).toHaveAttribute("data-lpignore", "true");
       expect(p).toHaveAttribute("data-bwignore");
       expect(p).not.toHaveAttribute("name");
     }
-    // Maskę daje tylko ta klasa, więc sprawdzamy ją mimo zasady „bez klas CSS”
-    expect(pole("Hasło")).toHaveAttribute("type", "text");
-    expect(pole("Hasło").className).toContain("text-security:disc");
-    expect(fireEvent.copy(pole("Hasło"))).toBe(false);
-    expect(fireEvent.cut(pole("Hasło"))).toBe(false);
-    await act(async () => void fireEvent.click(within(await okno()).getByRole("button", { name: "Pokaż hasło" })));
-    expect(pole("Hasło").className).not.toContain("text-security");
-    expect(fireEvent.copy(pole("Hasło"))).toBe(true);
-    expect(fireEvent.cut(pole("Hasło"))).toBe(true);
+    // Only this class gives the mask, so it is checked despite the "no CSS classes" rule
+    expect(field("Hasło")).toHaveAttribute("type", "text");
+    expect(field("Hasło").className).toContain("text-security:disc");
+    expect(fireEvent.copy(field("Hasło"))).toBe(false);
+    expect(fireEvent.cut(field("Hasło"))).toBe(false);
+    await act(async () => void fireEvent.click(within(await dialog()).getByRole("button", { name: "Pokaż hasło" })));
+    expect(field("Hasło").className).not.toContain("text-security");
+    expect(fireEvent.copy(field("Hasło"))).toBe(true);
+    expect(fireEvent.cut(field("Hasło"))).toBe(true);
   });
 
-  it("przeglądarka bez maskowania CSS: zwykłe pole hasła bez autouzupełniania", async () => {
+  it("a browser without CSS masking: a plain password field without autofill", async () => {
     vi.stubGlobal("CSS", { supports: () => false });
-    await pokaz();
-    await edycja();
-    expect(pole("Hasło")).toHaveAttribute("type", "password");
-    expect(pole("Hasło")).toHaveAttribute("autocomplete", "new-password");
+    await show();
+    await openEdit();
+    expect(field("Hasło")).toHaveAttribute("type", "password");
+    expect(field("Hasło")).toHaveAttribute("autocomplete", "new-password");
   });
 
-  it("błąd szyfrowania: nic nie wychodzi, komunikat nie zdradza treści, a hasło zostaje w oknie", async () => {
-    await pokaz();
-    await edycja();
-    await wpisz("Hasło", NOWE);
-    const spy = vi.spyOn(crypto.subtle, "encrypt").mockRejectedValue(new Error(NOWE));
-    await klik("Zapisz");
+  it("encryption error: nothing goes out, the message does not reveal the content, and the password stays in the dialog", async () => {
+    await show();
+    await openEdit();
+    await fill("Hasło", NEW_PASSWORD);
+    const spy = vi.spyOn(crypto.subtle, "encrypt").mockRejectedValue(new Error(NEW_PASSWORD));
+    await click("Zapisz");
     expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się zapisać");
-    expect(document.body.textContent).not.toContain(NOWE.trim());
-    expect(akcje.updateRow).not.toHaveBeenCalled();
-    expect(pole("Hasło")).toHaveValue(NOWE);
+    expect(document.body.textContent).not.toContain(NEW_PASSWORD.trim());
+    expect(actions.updateRow).not.toHaveBeenCalled();
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
     spy.mockRestore();
   });
 });
 
-describe("zamknięcie", () => {
-  it("nietknięty nowy wpis znika bez pytania, zmienione hasło pyta, „Wróć” zostawia treść", async () => {
-    await pokaz();
-    await dodawanie();
-    await klik("Anuluj");
+describe("closing", () => {
+  it("an untouched new entry goes away without a question, a changed password asks, \"Wróć\" keeps the content", async () => {
+    await show();
+    await openAdd();
+    await click("Anuluj");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(vault.draft.current).toBeNull();
 
-    await dodawanie();
-    await wpisz("Hasło", NOWE);
-    fireEvent.keyDown(pole("Hasło"), { key: "Escape" });
+    await openAdd();
+    await fill("Hasło", NEW_PASSWORD);
+    fireEvent.keyDown(field("Hasło"), { key: "Escape" });
     expect(await screen.findByRole("alertdialog", { name: "Odrzucić nowe hasło?" })).toBeInTheDocument();
-    await klik("Wróć");
-    expect(pole("Hasło")).toHaveValue(NOWE);
-    await klik("Zamknij");
-    await klik("Odrzuć");
+    await click("Wróć");
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    await click("Zamknij");
+    await click("Odrzuć");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(vault.draft.current).toBeNull();
   });
 
-  it("wygenerowane hasło pyta, gdy było pokazane albo wpis ma treść", async () => {
-    await pokaz();
-    await dodawanie();
-    await klik("Pokaż hasło");
-    await klik("Anuluj");
-    await klik("Odrzuć");
-    await dodawanie();
-    await wpisz("Serwis", "Notion");
-    await klik("Anuluj");
+  it("a generated password asks when it was shown or the entry has content", async () => {
+    await show();
+    await openAdd();
+    await click("Pokaż hasło");
+    await click("Anuluj");
+    await click("Odrzuć");
+    await openAdd();
+    await fill("Serwis", "Notion");
+    await click("Anuluj");
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 
-  it("edycja: zmiana samej kategorii nie pyta, nowe hasło z menu pyta", async () => {
-    await pokaz();
-    await edycja();
+  it("edit: a change of the category alone does not ask, a new password from the menu does", async () => {
+    await show();
+    await openEdit();
     await act(async () => void fireEvent.click(screen.getByRole("radio", { name: "Prywatne" })));
-    await klik("Anuluj");
+    await click("Anuluj");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await edycja("Zmień na nowe hasło");
-    expect(pole("Hasło").value).toHaveLength(18);
-    await klik("Anuluj");
+    await openEdit("Zmień na nowe hasło");
+    expect(field("Hasło").value).toHaveLength(18);
+    await click("Anuluj");
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   });
 });
 
-describe("edycja", () => {
-  it("wysyła tylko zmienione pola z wersją, a „Cofnij” stare szyfrogramy z wersją zapisu", async () => {
-    await pokaz();
-    await edycja();
-    expect(pole("Hasło")).toHaveValue(STARE);
-    await wpisz("Hasło", NOWE);
-    await wpisz("Notatka · szyfrowana, opcjonalnie", "");
-    await klik("Zapisz");
-    await waitFor(() => expect(akcje.updateRow).toHaveBeenCalledOnce());
-    const [id, values, opcje] = akcje.updateRow.mock.lastCall!;
-    expect([id, opcje]).toEqual(["gh", { expected: "v-gh", strict: true }]);
+describe("editing", () => {
+  it("sends only changed fields with the version, and \"Cofnij\" the old ciphertexts with the saved version", async () => {
+    await show();
+    await openEdit();
+    expect(field("Hasło")).toHaveValue(OLD_PASSWORD);
+    await fill("Hasło", NEW_PASSWORD);
+    await fill("Notatka · szyfrowana, opcjonalnie", "");
+    await click("Zapisz");
+    await waitFor(() => expect(actions.updateRow).toHaveBeenCalledOnce());
+    const [id, values, options] = actions.updateRow.mock.lastCall!;
+    expect([id, options]).toEqual(["gh", { expected: "v-gh", strict: true }]);
     expect(Object.keys(values).sort()).toEqual(["f-n", "f-p", "f-z"]);
     expect(values["f-n"]).toBeNull();
-    expect(await jawne(values["f-p"])).toBe(NOWE);
-    bezJawnego(NOWE, STARE, "tajna notatka");
-    expect(readAccessLog("u1", "gh").map((z) => z.kind)).toEqual(["changed"]);
+    expect(await decrypted(values["f-p"])).toBe(NEW_PASSWORD);
+    expectNoPlainText(NEW_PASSWORD, OLD_PASSWORD, "tajna notatka");
+    expect(readAccessLog("u1", "gh").map((item) => item.kind)).toEqual(["changed"]);
 
     expect(toast.mock.lastCall![0]).toBe("Zapisano „GitHub”");
     await act(() => toast.mock.lastCall![1].action.onClick());
-    expect(akcje.updateRow).toHaveBeenLastCalledWith("gh", { "f-p": wpis.password, "f-n": wpis.note, "f-z": "2026-10-02" }, { expected: "v-2", strict: true });
+    expect(actions.updateRow).toHaveBeenLastCalledWith("gh", { "f-p": entry.password, "f-n": entry.note, "f-z": "2026-10-02" }, { expected: "v-2", strict: true });
   });
 
-  it("sama zmiana serwisu nie rusza hasła, daty ani historii; bez zmian nic nie wysyła", async () => {
-    await pokaz();
-    await edycja();
-    await wpisz("Serwis", " GitHub ");
-    await klik("Zapisz");
-    expect(akcje.updateRow).not.toHaveBeenCalled();
+  it("a change of the service alone leaves the password, date and history alone; without changes sends nothing", async () => {
+    await show();
+    await openEdit();
+    await fill("Serwis", " GitHub ");
+    await click("Zapisz");
+    expect(actions.updateRow).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await edycja();
-    await wpisz("Serwis", "GitLab");
-    await klik("Zapisz");
-    expect(akcje.updateRow).toHaveBeenCalledExactlyOnceWith("gh", { "f-s": "GitLab" }, { expected: "v-gh", strict: true });
+    await openEdit();
+    await fill("Serwis", "GitLab");
+    await click("Zapisz");
+    expect(actions.updateRow).toHaveBeenCalledExactlyOnceWith("gh", { "f-s": "GitLab" }, { expected: "v-gh", strict: true });
     expect(readAccessLog("u1", "gh")).toEqual([]);
   });
 
-  it("wyczyszczonego hasła nie zapisuje, a wpis po resecie zmienia kategorię bez hasła", async () => {
-    const { odswiez } = await pokaz();
-    await edycja();
-    await wpisz("Hasło", "");
-    await klik("Zapisz");
+  it("does not save a cleared password, and an entry after a reset changes its category without a password", async () => {
+    const { refresh } = await show();
+    await openEdit();
+    await fill("Hasło", "");
+    await click("Zapisz");
     expect(screen.getByText("Wpisz hasło albo je wygeneruj.")).toBeInTheDocument();
-    expect(akcje.updateRow).not.toHaveBeenCalled();
-    await klik("Anuluj");
+    expect(actions.updateRow).not.toHaveBeenCalled();
+    await click("Anuluj");
 
-    await odswiez(dane([{ ...wpis, password: null, note: null }]));
-    await edycja();
+    await refresh(data([{ ...entry, password: null, note: null }]));
+    await openEdit();
     await act(async () => void fireEvent.click(screen.getByRole("radio", { name: "Prywatne" })));
-    await klik("Zapisz");
-    expect(akcje.updateRow).toHaveBeenCalledExactlyOnceWith("gh", { "f-k": "dom" }, { expected: "v-gh", strict: true });
+    await click("Zapisz");
+    expect(actions.updateRow).toHaveBeenCalledExactlyOnceWith("gh", { "f-k": "dom" }, { expected: "v-gh", strict: true });
   });
 
-  it("nieczytelne hasło i notatka: nietknięte, dopóki nie wpiszesz nowych", async () => {
-    const inny = await encryptSecret((await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt"])) as CryptoKey, "obce", 1);
-    await pokaz(dane([{ ...wpis, password: "broken", note: inny }]));
-    await edycja();
+  it("unreadable password and note: untouched until new ones are typed", async () => {
+    const foreign = await encryptSecret((await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt"])) as CryptoKey, "obce", 1);
+    await show(data([{ ...entry, password: "broken", note: foreign }]));
+    await openEdit();
     expect(screen.getAllByText("Nie da się odczytać. Wpisz nową wartość, żeby ją zastąpić.")).toHaveLength(2);
-    expect(pole("Hasło")).toHaveValue("");
-    await wpisz("Login", "inny");
-    await klik("Zapisz");
-    expect(akcje.updateRow).toHaveBeenLastCalledWith("gh", { "f-l": "inny" }, expect.anything());
+    expect(field("Hasło")).toHaveValue("");
+    await fill("Login", "inny");
+    await click("Zapisz");
+    expect(actions.updateRow).toHaveBeenLastCalledWith("gh", { "f-l": "inny" }, expect.anything());
 
-    await edycja();
-    await wpisz("Hasło", NOWE);
-    await wpisz("Notatka · szyfrowana, opcjonalnie", "nowa");
-    await klik("Zapisz");
-    await waitFor(() => expect(akcje.updateRow).toHaveBeenCalledTimes(2));
-    expect(Object.keys(akcje.updateRow.mock.lastCall![1]).sort()).toEqual(["f-n", "f-p", "f-z"]);
-    // Śmiecia spod hasła nie da się odesłać; nieczytelny szyfrogram notatki tak
+    await openEdit();
+    await fill("Hasło", NEW_PASSWORD);
+    await fill("Notatka · szyfrowana, opcjonalnie", "nowa");
+    await click("Zapisz");
+    await waitFor(() => expect(actions.updateRow).toHaveBeenCalledTimes(2));
+    expect(Object.keys(actions.updateRow.mock.lastCall![1]).sort()).toEqual(["f-n", "f-p", "f-z"]);
+    // The garbage under the password cannot be sent back; the unreadable ciphertext of the note can
     await act(() => toast.mock.lastCall![1].action.onClick());
-    expect(akcje.updateRow.mock.lastCall![1]).toEqual({ "f-n": inny });
+    expect(actions.updateRow.mock.lastCall![1]).toEqual({ "f-n": foreign });
   });
 
-  it("„Edytuj” tuż po zapisie i po „Cofnij”, przed odświeżeniem danych: nowe wartości i nowa wersja", async () => {
-    await pokaz();
-    await edycja();
-    await wpisz("Hasło", NOWE);
-    await wpisz("Serwis", "GitLab");
-    await klik("Zapisz");
-    await waitFor(() => expect(akcje.updateRow).toHaveBeenCalledOnce());
-    akcje.updateRow.mockResolvedValue({ ok: true, updatedAt: "v-3" });
-    await edycja();
-    expect(pole("Hasło")).toHaveValue(NOWE);
-    expect(pole("Serwis")).toHaveValue("GitLab");
-    await wpisz("Login", "inny");
-    await klik("Zapisz");
-    expect(akcje.updateRow).toHaveBeenLastCalledWith("gh", { "f-l": "inny" }, { expected: "v-2", strict: true });
+  it("\"Edytuj\" right after a save and after \"Cofnij\", before the data refreshes: new values and the new version", async () => {
+    await show();
+    await openEdit();
+    await fill("Hasło", NEW_PASSWORD);
+    await fill("Serwis", "GitLab");
+    await click("Zapisz");
+    await waitFor(() => expect(actions.updateRow).toHaveBeenCalledOnce());
+    actions.updateRow.mockResolvedValue({ ok: true, updatedAt: "v-3" });
+    await openEdit();
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(field("Serwis")).toHaveValue("GitLab");
+    await fill("Login", "inny");
+    await click("Zapisz");
+    expect(actions.updateRow).toHaveBeenLastCalledWith("gh", { "f-l": "inny" }, { expected: "v-2", strict: true });
 
-    akcje.updateRow.mockResolvedValue({ ok: true, updatedAt: "v-4" });
+    actions.updateRow.mockResolvedValue({ ok: true, updatedAt: "v-4" });
     await act(() => toast.mock.lastCall![1].action.onClick());
-    await edycja();
-    expect(pole("Login")).toHaveValue("mejson");
-    await wpisz("Adres", "x.pl");
-    await klik("Zapisz");
-    expect(akcje.updateRow).toHaveBeenLastCalledWith("gh", { "f-u": "x.pl" }, { expected: "v-4", strict: true });
+    await openEdit();
+    expect(field("Login")).toHaveValue("mejson");
+    await fill("Adres", "x.pl");
+    await click("Zapisz");
+    expect(actions.updateRow).toHaveBeenLastCalledWith("gh", { "f-u": "x.pl" }, { expected: "v-4", strict: true });
   });
 
-  it("wersja z serwera wygrywa z zapamiętaną po zapisie", async () => {
-    const { odswiez } = await pokaz();
-    await edycja();
-    await wpisz("Login", "inny");
-    await klik("Zapisz");
-    await odswiez(dane([{ ...wpis, version: "v-obca", login: "z innej karty" }]));
-    await edycja();
-    expect(pole("Login")).toHaveValue("z innej karty");
+  it("a version from the server wins over the one remembered after a save", async () => {
+    const { refresh } = await show();
+    await openEdit();
+    await fill("Login", "inny");
+    await click("Zapisz");
+    await refresh(data([{ ...entry, version: "v-obca", login: "z innej karty" }]));
+    await openEdit();
+    expect(field("Login")).toHaveValue("z innej karty");
   });
 
-  it("konflikt przy samej notatce każe skopiować notatkę, a przy kategorii nic", async () => {
-    akcje.updateRow.mockResolvedValue({ ok: false, message: ZMIENIONY, code: "conflict" });
-    await pokaz();
-    await edycja();
+  it("a conflict with the note alone tells to copy the note, and with the category nothing", async () => {
+    actions.updateRow.mockResolvedValue({ ok: false, message: ENTRY_CHANGED, code: "conflict" });
+    await show();
+    await openEdit();
     await act(async () => void fireEvent.click(screen.getByRole("radio", { name: "Prywatne" })));
-    await klik("Zapisz");
+    await click("Zapisz");
     expect(screen.getByRole("alert").textContent).toBe("Ten wpis zmienił się albo zniknął w innej karcie. Zamknij okno i otwórz wpis jeszcze raz.");
-    await wpisz("Notatka · szyfrowana, opcjonalnie", "nowa");
-    await klik("Zapisz");
+    await fill("Notatka · szyfrowana, opcjonalnie", "nowa");
+    await click("Zapisz");
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Ten wpis zmienił się albo zniknął w innej karcie. Skopiuj notatkę, zamknij okno i otwórz wpis jeszcze raz."));
   });
 
-  it("konflikt wersji zostawia okno i treść, a ponowny zapis idzie ze starą wersją", async () => {
-    akcje.updateRow.mockResolvedValue({ ok: false, message: ZMIENIONY, code: "conflict" });
-    const { odswiez } = await pokaz();
-    await edycja();
-    await wpisz("Hasło", NOWE);
-    await klik("Zapisz");
+  it("a version conflict keeps the dialog and content, and the next save goes with the old version", async () => {
+    actions.updateRow.mockResolvedValue({ ok: false, message: ENTRY_CHANGED, code: "conflict" });
+    const { refresh } = await show();
+    await openEdit();
+    await fill("Hasło", NEW_PASSWORD);
+    await click("Zapisz");
     expect(await screen.findByRole("alert")).toHaveTextContent("Ten wpis zmienił się albo zniknął w innej karcie. Skopiuj nowe hasło, zamknij okno i otwórz wpis jeszcze raz.");
-    await odswiez(dane([{ ...wpis, version: "v-obca", service: "Obcy" }]));
-    expect(pole("Hasło")).toHaveValue(NOWE);
-    expect(pole("Serwis")).toHaveValue("GitHub");
-    await klik("Zapisz");
-    await waitFor(() => expect(akcje.updateRow).toHaveBeenCalledTimes(2));
-    expect(akcje.updateRow.mock.lastCall![2]).toEqual({ expected: "v-gh", strict: true });
+    await refresh(data([{ ...entry, version: "v-obca", service: "Obcy" }]));
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(field("Serwis")).toHaveValue("GitHub");
+    await click("Zapisz");
+    await waitFor(() => expect(actions.updateRow).toHaveBeenCalledTimes(2));
+    expect(actions.updateRow.mock.lastCall![2]).toEqual({ expected: "v-gh", strict: true });
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it("sejf zresetowany w innej karcie: treść zostaje, blokada dopiero po zamknięciu", async () => {
-    akcje.updateRow.mockResolvedValue({ ok: false, message: "Sejf zmienił się w innej karcie. Odblokuj go ponownie.", code: "stale_generation" });
-    await pokaz();
-    await edycja();
-    await wpisz("Hasło", NOWE);
-    await klik("Zapisz");
+  it("vault reset in another tab: the content stays, the lock comes only after closing", async () => {
+    actions.updateRow.mockResolvedValue({ ok: false, message: "Sejf zmienił się w innej karcie. Odblokuj go ponownie.", code: "stale_generation" });
+    await show();
+    await openEdit();
+    await fill("Hasło", NEW_PASSWORD);
+    await click("Zapisz");
     expect(await screen.findByRole("alert")).toHaveTextContent("Sejf zmienił się w innej karcie.");
-    expect(pole("Hasło")).toHaveValue(NOWE);
-    expect(vault.status).toBe("odblokowany");
-    await klik("Anuluj");
-    await klik("Odrzuć");
-    expect(vault.status).toBe("zablokowany");
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(vault.status).toBe("unlocked");
+    await click("Anuluj");
+    await click("Odrzuć");
+    expect(vault.status).toBe("locked");
     expect(vault.draft.current).toBeNull();
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it("blokada w trakcie odszyfrowywania przy otwieraniu: okno się nie pojawia, także po ponownym odblokowaniu", async () => {
-    await pokaz();
-    const prawdziwe = crypto.subtle.decrypt.bind(crypto.subtle);
-    let pusc!: () => void;
-    const czekaj = new Promise<void>((r) => (pusc = r));
+  it("a lock during decryption on opening: the dialog does not appear, also after unlocking again", async () => {
+    await show();
+    const realDecrypt = crypto.subtle.decrypt.bind(crypto.subtle);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
     const spy = vi.spyOn(crypto.subtle, "decrypt").mockImplementation(async (...a) => {
-      await czekaj;
-      return prawdziwe(...a);
+      await gate;
+      return realDecrypt(...a);
     });
     fireEvent.keyDown(screen.getByRole("button", { name: "Akcje" }), { key: "Enter" });
     await act(async () => void fireEvent.click(await screen.findByRole("menuitem", { name: "Edytuj" })));
-    await zablokuj();
-    await odblokuj();
-    await act(async () => pusc());
+    await lock();
+    await unlock();
+    await act(async () => release());
     spy.mockRestore();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(document.body.innerHTML).not.toContain(STARE);
+    expect(document.body.innerHTML).not.toContain(OLD_PASSWORD);
   });
 });
 
-describe("szkic", () => {
-  it("blokada: hasła nie ma w DOM ani w szkicu, po odblokowaniu okno wraca z treścią i tą samą wersją", async () => {
-    await pokaz();
-    await edycja();
-    await wpisz("Hasło", NOWE);
-    await wpisz("Notatka · szyfrowana, opcjonalnie", "świeża notatka");
-    await zablokuj();
+describe("draft", () => {
+  it("a lock: the password is not in the DOM or in the draft, after unlocking the dialog returns with the content and the same version", async () => {
+    await show();
+    await openEdit();
+    await fill("Hasło", NEW_PASSWORD);
+    await fill("Notatka · szyfrowana, opcjonalnie", "świeża notatka");
+    await lock();
     expect(document.body.innerHTML).not.toMatch(/zażółć|świeża/);
     expect(screen.queryByRole("heading", { name: "Edytuj hasło" })).not.toBeInTheDocument();
     expect(isSecretValue(vault.draft.current)).toBe(true);
@@ -515,108 +516,108 @@ describe("szkic", () => {
     expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toMatch(/zażółć|świeża/);
     expect(toast).toHaveBeenCalledExactlyOnceWith("Sejf się zablokował. Okno wróci po odblokowaniu.");
 
-    await odblokuj();
-    await okno();
-    expect(pole("Hasło")).toHaveValue(NOWE);
-    expect(pole("Notatka · szyfrowana, opcjonalnie")).toHaveValue("świeża notatka");
-    await klik("Zapisz");
-    await waitFor(() => expect(akcje.updateRow).toHaveBeenCalled());
-    expect(akcje.updateRow.mock.lastCall![2]).toEqual({ expected: "v-gh", strict: true });
+    await unlock();
+    await dialog();
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(field("Notatka · szyfrowana, opcjonalnie")).toHaveValue("świeża notatka");
+    await click("Zapisz");
+    await waitFor(() => expect(actions.updateRow).toHaveBeenCalled());
+    expect(actions.updateRow.mock.lastCall![2]).toEqual({ expected: "v-gh", strict: true });
     expect(vault.draft.current).toBeNull();
   });
 
-  it("blokada tuż po otwarciu: wygenerowane, nietknięte hasło też wraca", async () => {
-    await pokaz();
-    await dodawanie();
-    const wygenerowane = pole("Hasło").value;
-    await zablokuj();
-    expect(document.body.innerHTML).not.toContain(wygenerowane);
-    await odblokuj();
-    await okno();
-    expect(pole("Hasło")).toHaveValue(wygenerowane);
+  it("a lock right after opening: a generated, untouched password returns too", async () => {
+    await show();
+    await openAdd();
+    const generated = field("Hasło").value;
+    await lock();
+    expect(document.body.innerHTML).not.toContain(generated);
+    await unlock();
+    await dialog();
+    expect(field("Hasło")).toHaveValue(generated);
   });
 
-  it("wpis zmieniony gdzie indziej przed odblokowaniem: zapis idzie ze starą wersją; usunięty: treść wraca jako nowy wpis", async () => {
-    const { odswiez } = await pokaz();
-    await edycja();
-    await wpisz("Hasło", NOWE);
-    await zablokuj();
-    await odswiez(dane([{ ...wpis, version: "v-obca" }]));
-    await odblokuj();
-    await okno();
-    await klik("Zapisz");
-    await waitFor(() => expect(akcje.updateRow.mock.lastCall?.[2]).toEqual({ expected: "v-gh", strict: true }));
+  it("entry changed elsewhere before unlocking: the save goes with the old version; removed: the content returns as a new entry", async () => {
+    const { refresh } = await show();
+    await openEdit();
+    await fill("Hasło", NEW_PASSWORD);
+    await lock();
+    await refresh(data([{ ...entry, version: "v-obca" }]));
+    await unlock();
+    await dialog();
+    await click("Zapisz");
+    await waitFor(() => expect(actions.updateRow.mock.lastCall?.[2]).toEqual({ expected: "v-gh", strict: true }));
 
-    await edycja();
-    await wpisz("Hasło", NOWE);
-    await zablokuj();
-    await odswiez(dane([moodle]));
-    await odblokuj();
+    await openEdit();
+    await fill("Hasło", NEW_PASSWORD);
+    await lock();
+    await refresh(data([moodle]));
+    await unlock();
     expect(await screen.findByText("Tego wpisu nie ma już w sejfie. Zapis doda nowy.")).toBeInTheDocument();
-    expect(pole("Hasło")).toHaveValue(NOWE);
-    await klik("Dodaj do sejfu");
-    await waitFor(() => expect(akcje.addRow).toHaveBeenCalledOnce());
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    await click("Dodaj do sejfu");
+    await waitFor(() => expect(actions.addRow).toHaveBeenCalledOnce());
   });
 
-  it("sejf założony od nowa w innej karcie w czasie blokady: komunikat, że hasła nie da się odzyskać, raz", async () => {
-    await pokaz();
-    await dodawanie();
-    await wpisz("Hasło", NOWE);
-    await zablokuj();
-    const { material: nowyMaterial, key } = await createVaultMaterial("Nowe-glowne-456");
-    sejf.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: DOMYSLNE_USTAWIENIA, vault: { ...nowyMaterial, generation: 2, created_at: "", updated_at: "w2" } });
-    vi.mocked(unwrapDataKey).mockImplementation(async (_, m) => (m.wrapped_key === nowyMaterial.wrapped_key ? key : null));
+  it("vault created anew in another tab during the lock: a message that the password cannot be recovered, once", async () => {
+    await show();
+    await openAdd();
+    await fill("Hasło", NEW_PASSWORD);
+    await lock();
+    const { material: newMaterial, key } = await createVaultMaterial("Nowe-glowne-456");
+    vaultActions.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: DEFAULT_VAULT_SETTINGS, vault: { ...newMaterial, generation: 2, created_at: "", updated_at: "w2" } });
+    vi.mocked(unwrapDataKey).mockImplementation(async (_, m) => (m.wrapped_key === newMaterial.wrapped_key ? key : null));
     expect(toast.error).not.toHaveBeenCalled();
-    await odblokuj();
-    expect(vault.status).toBe("odblokowany");
+    await unlock();
+    expect(vault.status).toBe("unlocked");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith(UTRATA);
-    await zablokuj();
-    await odblokuj();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(DRAFT_LOST);
+    await lock();
+    await unlock();
     expect(toast.error).toHaveBeenCalledOnce();
   });
 
-  it("sejf usunięty w innej karcie w czasie blokady: ten sam komunikat", async () => {
-    await pokaz();
-    await dodawanie();
-    await wpisz("Hasło", NOWE);
-    await zablokuj();
-    sejf.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: DOMYSLNE_USTAWIENIA, vault: null });
+  it("vault removed in another tab during the lock: the same message", async () => {
+    await show();
+    await openAdd();
+    await fill("Hasło", NEW_PASSWORD);
+    await lock();
+    vaultActions.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: DEFAULT_VAULT_SETTINGS, vault: null });
     vi.mocked(unwrapDataKey).mockResolvedValue(null);
-    await odblokuj();
-    expect(vault.status).toBe("brak");
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith(UTRATA);
+    await unlock();
+    expect(vault.status).toBe("none");
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(DRAFT_LOST);
   });
 
-  it("nieczytelny szkic: komunikat i od razu okno, o które chodziło", async () => {
-    const obcy = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt"]);
-    await pokaz();
-    vault.draft.current = await encryptSecret(obcy, "{}", 1);
-    await edycja();
-    expect(pole("Hasło")).toHaveValue(STARE);
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith(UTRATA);
+  it("unreadable draft: a message and at once the dialog that was asked for", async () => {
+    const foreignKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+    await show();
+    vault.draft.current = await encryptSecret(foreignKey, "{}", 1);
+    await openEdit();
+    expect(field("Hasło")).toHaveValue(OLD_PASSWORD);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(DRAFT_LOST);
   });
 
-  it("blokada w trakcie szyfrowania przy zapisie: nic nie wychodzi, szkic zostaje", async () => {
-    await pokaz();
-    await dodawanie();
-    await wypelnij();
-    await wpisz("Hasło", NOWE);
-    const szyfruj = crypto.subtle.encrypt.bind(crypto.subtle);
-    let pusc!: () => void;
-    const czekaj = new Promise<void>((r) => (pusc = r));
+  it("a lock during encryption on save: nothing goes out, the draft stays", async () => {
+    await show();
+    await openAdd();
+    await fillAll();
+    await fill("Hasło", NEW_PASSWORD);
+    const realEncrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
     const spy = vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...a) => {
-      await czekaj;
-      return szyfruj(...a);
+      await gate;
+      return realEncrypt(...a);
     });
-    await klik("Dodaj do sejfu");
+    await click("Dodaj do sejfu");
     expect(spy).toHaveBeenCalledOnce();
-    await zablokuj();
-    await act(async () => pusc());
-    await odblokuj();
-    await okno();
-    expect(pole("Hasło")).toHaveValue(NOWE);
-    expect(akcje.addRow).not.toHaveBeenCalled();
+    await lock();
+    await act(async () => release());
+    await unlock();
+    await dialog();
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(actions.addRow).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
     spy.mockRestore();
   });
@@ -624,124 +625,124 @@ describe("szkic", () => {
   it.each([
     ["conflict", "Nie zapisano wpisu, bo zmienił się w innej karcie. Okno wróci po odblokowaniu sejfu na ekranie Hasła."],
     ["stale_generation", "Nie zapisano wpisu, bo sejf zmienił się w innej karcie."],
-  ])("%s po zniknięciu okna nie każe z niego kopiować, a okno wraca", async (code, komunikat) => {
-    let koniec!: (w: unknown) => void;
-    akcje.updateRow.mockReturnValueOnce(new Promise((r) => (koniec = r)));
-    await pokaz();
-    await edycja();
-    await wpisz("Hasło", NOWE);
-    await klik("Zapisz");
-    await waitFor(() => expect(akcje.updateRow).toHaveBeenCalled());
-    await zablokuj();
-    await act(async () => koniec({ ok: false, message: ZMIENIONY, code }));
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith(komunikat);
-    await odblokuj();
-    await okno();
-    expect(pole("Hasło")).toHaveValue(NOWE);
+  ])("%s after the dialog is gone does not tell to copy from it, and the dialog returns", async (code, message) => {
+    let end!: (result: unknown) => void;
+    actions.updateRow.mockReturnValueOnce(new Promise((r) => (end = r)));
+    await show();
+    await openEdit();
+    await fill("Hasło", NEW_PASSWORD);
+    await click("Zapisz");
+    await waitFor(() => expect(actions.updateRow).toHaveBeenCalled());
+    await lock();
+    await act(async () => end({ ok: false, message: ENTRY_CHANGED, code }));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(message);
+    await unlock();
+    await dialog();
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
   });
 
-  it("wyjście z ekranu: hasła nie ma w DOM; powrót pyta o hasło główne, „Anuluj” zostawia szkic, a „Dodaj hasło” go nie zastępuje", async () => {
-    sejf.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: { ...DOMYSLNE_USTAWIENIA, askOnReveal: true }, vault: { ...material, generation: 1, created_at: "", updated_at: "w1" } });
-    const { przelacz } = await pokaz();
-    await dodawanie();
-    await wpisz("Hasło", NOWE);
-    await przelacz("hidden");
+  it("leaving the screen: the password is not in the DOM; coming back asks for the master password, \"Anuluj\" keeps the draft, and \"Dodaj hasło\" does not replace it", async () => {
+    vaultActions.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: { ...DEFAULT_VAULT_SETTINGS, askOnReveal: true }, vault: { ...material, generation: 1, created_at: "", updated_at: "w1" } });
+    const { toggle } = await show();
+    await openAdd();
+    await fill("Hasło", NEW_PASSWORD);
+    await toggle("hidden");
     expect(document.body.innerHTML).not.toContain("zażółć");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await przelacz("visible");
-    const pytanie = within(await screen.findByRole("dialog", { name: "Potwierdź hasłem głównym" }));
-    await act(async () => void fireEvent.click(pytanie.getByRole("button", { name: "Anuluj" })));
+    await toggle("visible");
+    const question = within(await screen.findByRole("dialog", { name: "Potwierdź hasłem głównym" }));
+    await act(async () => void fireEvent.click(question.getByRole("button", { name: "Anuluj" })));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(vault.draft.current).not.toBeNull();
 
-    await klik("Dodaj hasło");
-    await wpisz("Hasło główne", "Haslo-glowne-123");
-    await klik("Potwierdź");
+    await click("Dodaj hasło");
+    await fill("Hasło główne", "Haslo-glowne-123");
+    await click("Potwierdź");
     await screen.findByRole("heading", { name: "Dodaj hasło" });
-    expect(pole("Hasło")).toHaveValue(NOWE);
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
   });
 
-  it("wyjście z ekranu zamyka pytanie o hasło główne razem z wpisanym hasłem i niczego nie odsłania", async () => {
-    sejf.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: { ...DOMYSLNE_USTAWIENIA, askOnReveal: true }, vault: { ...material, generation: 1, created_at: "", updated_at: "w1" } });
-    const { przelacz } = await pokaz();
-    await klik("Pokaż hasło");
-    await wpisz("Hasło główne", "Haslo-glowne-123");
-    await przelacz("hidden");
+  it("leaving the screen closes the master password question with the typed password and reveals nothing", async () => {
+    vaultActions.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: { ...DEFAULT_VAULT_SETTINGS, askOnReveal: true }, vault: { ...material, generation: 1, created_at: "", updated_at: "w1" } });
+    const { toggle } = await show();
+    await click("Pokaż hasło");
+    await fill("Hasło główne", "Haslo-glowne-123");
+    await toggle("hidden");
     expect(screen.queryByLabelText("Hasło główne")).not.toBeInTheDocument();
-    await przelacz("visible");
+    await toggle("visible");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(document.body.textContent).not.toContain(STARE);
+    expect(document.body.textContent).not.toContain(OLD_PASSWORD);
   });
 
-  it("nieudane odświeżenie danych zdejmuje ekran, a po ponowieniu okno wraca ze szkicu", async () => {
-    const ekran = (dziala: boolean) => (
+  it("a failed data refresh takes the screen away, and after a retry the dialog returns from the draft", async () => {
+    const tree = (works: boolean) => (
       <VaultProvider>
-        <Uchwyt />
-        {dziala ? <PasswordsView data={dane()} /> : <LoadFailed />}
+        <VaultHandle />
+        {works ? <PasswordsView data={data()} /> : <LoadFailed />}
       </VaultProvider>
     );
-    const { rerender } = render(ekran(true));
-    await waitFor(() => expect(vault.status).toBe("zablokowany"));
-    await odblokuj();
-    await edycja();
-    await wpisz("Hasło", NOWE);
-    await act(async () => rerender(ekran(false)));
+    const { rerender } = render(tree(true));
+    await waitFor(() => expect(vault.status).toBe("locked"));
+    await unlock();
+    await openEdit();
+    await fill("Hasło", NEW_PASSWORD);
+    await act(async () => rerender(tree(false)));
     expect(document.body.innerHTML).not.toContain("zażółć");
-    await klik("Spróbuj ponownie");
+    await click("Spróbuj ponownie");
     expect(router.refresh).toHaveBeenCalledOnce();
-    await act(async () => rerender(ekran(true)));
-    await okno();
-    expect(pole("Hasło")).toHaveValue(NOWE);
-    await klik("Zapisz");
-    await waitFor(() => expect(akcje.updateRow.mock.lastCall?.[2]).toEqual({ expected: "v-gh", strict: true }));
+    await act(async () => rerender(tree(true)));
+    await dialog();
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    await click("Zapisz");
+    await waitFor(() => expect(actions.updateRow.mock.lastCall?.[2]).toEqual({ expected: "v-gh", strict: true }));
   });
 
-  it("powrót na ekran bez „Pytaj o hasło” od razu otwiera okno", async () => {
-    const { przelacz } = await pokaz();
-    await dodawanie();
-    await wpisz("Hasło", NOWE);
-    await przelacz("hidden");
-    await przelacz("visible");
-    await okno();
-    expect(pole("Hasło")).toHaveValue(NOWE);
+  it("coming back to the screen without \"Pytaj o hasło\" opens the dialog at once", async () => {
+    const { toggle } = await show();
+    await openAdd();
+    await fill("Hasło", NEW_PASSWORD);
+    await toggle("hidden");
+    await toggle("visible");
+    await dialog();
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
   });
 
-  it("blokada w trakcie zapisu: po sukcesie okno nie wraca i komunikat nie podaje nazwy", async () => {
-    let koniec!: (w: unknown) => void;
-    akcje.addRow.mockReturnValueOnce(new Promise((r) => (koniec = r)));
-    await pokaz();
-    await dodawanie();
-    await wypelnij();
-    await wpisz("Hasło", NOWE);
-    await klik("Dodaj do sejfu");
-    await waitFor(() => expect(akcje.addRow).toHaveBeenCalled());
-    await zablokuj();
-    // Odblokowany przed odpowiedzią: okno czeka na wynik, więc nie da się dodać wpisu drugi raz
-    await odblokuj();
+  it("a lock during a save: after success the dialog does not return and the message does not give the name", async () => {
+    let end!: (result: unknown) => void;
+    actions.addRow.mockReturnValueOnce(new Promise((r) => (end = r)));
+    await show();
+    await openAdd();
+    await fillAll();
+    await fill("Hasło", NEW_PASSWORD);
+    await click("Dodaj do sejfu");
+    await waitFor(() => expect(actions.addRow).toHaveBeenCalled());
+    await lock();
+    // Unlocked before the answer: the dialog waits for the result, so the entry cannot be added a second time
+    await unlock();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await zablokuj();
-    await act(async () => koniec({ ok: true, row: { id: "nowy", updatedAt: "v-nowy" } }));
+    await lock();
+    await act(async () => end({ ok: true, row: { id: "nowy", updatedAt: "v-nowy" } }));
     expect(toast.mock.lastCall![0]).toBe("Dodano wpis do sejfu");
     expect(vault.draft.current).toBeNull();
-    await odblokuj();
+    await unlock();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("blokada w trakcie zapisu, który się nie udał: komunikat i szkic zostają", async () => {
-    let koniec!: (w: unknown) => void;
-    akcje.addRow.mockReturnValueOnce(new Promise((r) => (koniec = r)));
-    await pokaz();
-    await dodawanie();
-    await wypelnij();
-    await wpisz("Hasło", NOWE);
-    await klik("Dodaj do sejfu");
-    await waitFor(() => expect(akcje.addRow).toHaveBeenCalled());
-    await zablokuj();
-    await act(async () => koniec({ ok: false, message: "Nie udało się zapisać." }));
+  it("a lock during a save that failed: the message and the draft stay", async () => {
+    let end!: (result: unknown) => void;
+    actions.addRow.mockReturnValueOnce(new Promise((r) => (end = r)));
+    await show();
+    await openAdd();
+    await fillAll();
+    await fill("Hasło", NEW_PASSWORD);
+    await click("Dodaj do sejfu");
+    await waitFor(() => expect(actions.addRow).toHaveBeenCalled());
+    await lock();
+    await act(async () => end({ ok: false, message: "Nie udało się zapisać." }));
     expect(toast.error).toHaveBeenCalledExactlyOnceWith("Nie udało się zapisać. Okno wróci po odblokowaniu sejfu na ekranie Hasła.");
-    await odblokuj();
-    await okno();
-    expect(pole("Hasło")).toHaveValue(NOWE);
-    expect(pole("Serwis")).toHaveValue(" Notion ");
+    await unlock();
+    await dialog();
+    expect(field("Hasło")).toHaveValue(NEW_PASSWORD);
+    expect(field("Serwis")).toHaveValue(" Notion ");
   });
 });

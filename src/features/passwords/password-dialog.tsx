@@ -1,6 +1,6 @@
 "use client";
 
-// Okno hasła (CMPasswordAdd): nowy wpis i edycja, generator i szkic. Jawny tekst żyje tylko tutaj i w stanie okna w passwords-view.
+// The password dialog: new entry and edit. Plain text lives only here and in the dialog state in passwords-view.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { Dice3, Eye, EyeOff } from "lucide-react";
@@ -22,26 +22,27 @@ import { useVault } from "@/features/vault/vault-provider";
 import { cn } from "@/lib/utils";
 import { logAccess } from "./access-log";
 import type { Fingerprint } from "./analysis";
-import { CategoryField, focusUnsavedCategory, ID_NOWA_KATEGORIA } from "./category-field";
+import { CategoryField, focusUnsavedCategory, NEW_CATEGORY_ID } from "./category-field";
 import { generatePassword } from "./generator";
 import { score, SCORE_COLORS, SCORE_LABELS, type Check, type Entry, type FieldIds, type PasswordsData } from "./model";
 import type { useEntryToast } from "./use-entry-toast";
 
 export type PasswordForm = { service: string; login: string; url: string; password: string; note: string; categoryId: string; tfa: boolean };
-// Odszyfrowane wartości wpisu z chwili otwarcia: "" = brak, null = nie da się odczytać
+// Decrypted values of the entry from the moment of opening: "" = none, null = cannot be read
 export type Stored = { password: string | null; note: string | null };
-// Wpis po zapisie albo „Cofnij”, zanim przyjdzie z serwera; `stara` to wersja, którą zastąpił
-export type Zapisany = { stara: string; entry: Entry };
+// An entry after a save or "Cofnij", before it arrives from the server; `replaced` is the version it took the place of
+export type SavedEntry = { replaced: string; entry: Entry };
 
 export const GENERATOR = { length: 18, upper: true, digits: true, symbols: true };
-const ZESTAWY = [
+const CHARACTER_SETS = [
   ["upper", "Wielkie litery"],
   ["digits", "Cyfry"],
   ["symbols", "Symbole"],
 ] as const;
-const NIECZYTELNE = "Nie da się odczytać. Wpisz nową wartość, żeby ją zastąpić.";
-// Pola bez autouzupełniania, sprawdzania pisowni i tłumacza przeglądarki; data-* wyłączają 1Password, LastPass, Bitwarden i inne
-const BEZ_MENEDZERA = {
+const UNREADABLE = "Nie da się odczytać. Wpisz nową wartość, żeby ją zastąpić.";
+// Fields without autofill, spell check and the browser's translator; data-* turn off 1Password, LastPass, Bitwarden and
+// others. The field ids stay Polish on purpose: managers also look for "password" in an id.
+const NO_MANAGER = {
   autoComplete: "off",
   spellCheck: false,
   autoCapitalize: "off",
@@ -53,18 +54,19 @@ const BEZ_MENEDZERA = {
   "data-form-type": "other",
 } as const;
 
-function zWartosciami(e: Entry, f: FieldIds, v: Record<string, unknown>, version: string): Entry {
-  const zmienione = (Object.keys(f) as (keyof FieldIds)[]).filter((k) => f[k] in v).map((k) => [k === "category" ? "categoryId" : k, v[f[k]]]);
-  return { ...e, ...Object.fromEntries(zmienione), version };
+function withValues(e: Entry, f: FieldIds, v: Record<string, unknown>, version: string): Entry {
+  const changed = (Object.keys(f) as (keyof FieldIds)[]).filter((k) => f[k] in v).map((k) => [k === "category" ? "categoryId" : k, v[f[k]]]);
+  return { ...e, ...Object.fromEntries(changed), version };
 }
 
-// „Cofnij” powstaje poza komponentem, bo biblioteka komunikatów trzyma je długo po zamknięciu okna i po blokadzie,
-// a funkcja z wnętrza zapisz() trzymałaby razem z nimi jawne hasło i notatkę. Wolno tu przekazać tylko szyfrogramy.
-const cofnijDodanie = (id: string, version?: string) => () => deleteRow(id, version);
-const cofnijEdycje = (entry: Entry, f: FieldIds, poprzednie: Record<string, unknown>, onEntry: (z: Zapisany) => void) => async () => {
-  const w = await updateRow(entry.id, poprzednie, { expected: entry.version, strict: true });
-  if (w.ok) onEntry({ stara: entry.version, entry: zWartosciami(entry, f, poprzednie, w.updatedAt) });
-  return w;
+// The undo functions are made outside the component, because the toast library keeps them long after the dialog closes
+// and the vault locks, and a function from inside save() would keep the plain password and note with them. Only
+// ciphertexts may be passed here.
+const undoAdd = (id: string, version?: string) => () => deleteRow(id, version);
+const undoEdit = (entry: Entry, f: FieldIds, previous: Record<string, unknown>, onEntry: (saved: SavedEntry) => void) => async () => {
+  const result = await updateRow(entry.id, previous, { expected: entry.version, strict: true });
+  if (result.ok) onEntry({ replaced: entry.version, entry: withValues(entry, f, previous, result.updatedAt) });
+  return result;
 };
 
 export function PasswordDialog({
@@ -85,232 +87,234 @@ export function PasswordDialog({
   onEntry,
 }: {
   data: PasswordsData;
-  // Wpis z chwili otwarcia; null = nowy
+  // The entry from the moment of opening; null = new
   entry: Entry | null;
   stored: Stored;
   initial: PasswordForm;
-  // Wersja, od której zaczęła się edycja; w odtworzonym szkicu starsza niż `entry`, gdy wpis zmienił się gdzie indziej
+  // The version the edit started from; in a restored draft older than `entry` when the entry changed elsewhere
   version: string | null;
-  // Hasło widoczne od razu (nowe hasło w edycji)
+  // The password is visible from the start (a new password in an edit)
   reveal: boolean;
-  // Zamknięcie pyta także bez zmian w oknie (odtworzony szkic)
+  // Closing asks even without changes in the dialog (a restored draft)
   asks: boolean;
   notice?: string;
-  // null = raport jeszcze się liczy
+  // null = the report is still being computed
   print: Fingerprint | null;
   checks: Record<string, Check>;
   notify: ReturnType<typeof useEntryToast>;
-  // Trwający zapis, także po zniknięciu okna
-  onSaving: (zapis: Promise<unknown>) => void;
+  // A save in progress, also after the dialog is gone
+  onSaving: (saving: Promise<unknown>) => void;
   onClose: () => void;
   onSaved: (id: string) => void;
-  // Zostaje w „Cofnij” po zamknięciu okna, więc nie może trzymać jawnego tekstu
-  onEntry: (z: Zapisany) => void;
+  // Stays in "Cofnij" after the dialog closes, so it must not hold plain text
+  onEntry: (saved: SavedEntry) => void;
 }) {
   const router = useRouter();
   const { encrypt, draft, saveDraft, onStaleGeneration, userId } = useVault();
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, zapisz: run } = useSave();
   const [form, setForm] = useState(initial);
-  const [widac, setWidac] = useState(reveal);
-  // Raz pokazane hasło mogło już trafić do serwisu
-  const [pokazane, setPokazane] = useState(reveal);
+  const [visible, setVisible] = useState(reveal);
+  // A password shown once may already have gone to the service
+  const [wasShown, setWasShown] = useState(reveal);
   const [generator, setGenerator] = useState(GENERATOR);
-  const [nowaKategoria, setNowaKategoria] = useState(false);
-  const [proba, setProba] = useState(false);
-  const [blad, setBlad] = useState("");
-  const [pytanie, setPytanie] = useState(false);
-  // Sejf założony od nowa w innej karcie: blokujemy go dopiero po zamknięciu okna, żeby treść nie zniknęła
-  const [nieaktualny, setNieaktualny] = useState(false);
-  const [odcisk, setOdcisk] = useState<{ haslo: string; print: string } | null>(null);
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  // The vault was created anew in another tab: it is locked only after the dialog closes, so that the content does not
+  // disappear
+  const [stale, setStale] = useState(false);
+  const [fingerprint, setFingerprint] = useState<{ plainPassword: string; print: string } | null>(null);
 
-  // Blokada i wyjście z ekranu zamykają okno także w trakcie zapisu
-  const otwarte = useRef(false);
+  // A lock and leaving the screen close the dialog also during a save
+  const open = useRef(false);
   useLayoutEffect(() => {
-    otwarte.current = true;
+    open.current = true;
     return () => {
-      otwarte.current = false;
+      open.current = false;
     };
   }, []);
 
-  // Szkic od otwarcia, bo wygenerowane hasło mogło już trafić do serwisu
+  // The draft starts on opening, because a generated password may already have gone to the service
   const entryId = entry?.id ?? null;
   useEffect(() => {
     void saveDraft(JSON.stringify({ entryId, version, form }));
   }, [saveDraft, entryId, version, form]);
 
-  const haslo = form.password;
+  const plainPassword = form.password;
   useEffect(() => {
-    if (!print || !haslo) return;
-    let aktualne = true;
-    print(haslo).then(
-      (p) => aktualne && setOdcisk({ haslo, print: p }),
+    if (!print || !plainPassword) return;
+    let current = true;
+    print(plainPassword).then(
+      (p) => current && setFingerprint({ plainPassword, print: p }),
       () => {},
     );
     return () => {
-      aktualne = false;
+      current = false;
     };
-  }, [print, haslo]);
-  const takieSame =
-    odcisk?.haslo === haslo ? data.entries.filter((e) => e.id !== entryId && checks[e.id]?.state === "ok" && checks[e.id].print === odcisk.print).map((e) => e.service || "Bez nazwy") : [];
+  }, [print, plainPassword]);
+  const duplicates =
+    fingerprint?.plainPassword === plainPassword ? data.entries.filter((e) => e.id !== entryId && checks[e.id]?.state === "ok" && checks[e.id].print === fingerprint.print).map((e) => e.service || "Bez nazwy") : [];
 
-  const noweHaslo = haslo !== (stored.password ?? "");
-  const zle = {
-    // Puste może zostać tylko to, co było puste albo nieczytelne
+  const passwordChanged = plainPassword !== (stored.password ?? "");
+  const invalid = {
+    // Only what was empty or unreadable may stay empty
     service: form.service.trim() === "" && !(entry && entry.service.trim() === ""),
     login: form.login.trim() === "" && !(entry && entry.login.trim() === ""),
-    password: haslo === "" && !(entry && !stored.password),
+    password: plainPassword === "" && !(entry && !stored.password),
   };
-  const sila = score(haslo);
+  const strength = score(plainPassword);
 
-  // Zmiana w trakcie zapisu zginęłaby razem z oknem
-  const zmien = (o: Partial<PasswordForm>) => {
+  // A change during a save would be lost together with the dialog
+  const change = (o: Partial<PasswordForm>) => {
     if (!pending) setForm((f) => ({ ...f, ...o }));
   };
-  const pokaz = (v: boolean) => {
-    setWidac(v);
-    if (v) setPokazane(true);
+  const show = (v: boolean) => {
+    setVisible(v);
+    if (v) setWasShown(true);
   };
-  function generuj(o: typeof GENERATOR) {
+  function generate(o: typeof GENERATOR) {
     if (pending) return;
     setGenerator(o);
-    zmien({ password: generatePassword(o) });
-    pokaz(true);
+    change({ password: generatePassword(o) });
+    show(true);
   }
-  function przelaczKategorie(v: boolean) {
-    setNowaKategoria(v);
-    if (!v) document.getElementById(ID_NOWA_KATEGORIA)?.focus();
+  function toggleCategoryForm(v: boolean) {
+    setAddingCategory(v);
+    if (!v) document.getElementById(NEW_CATEGORY_ID)?.focus();
   }
 
-  function zamknij() {
+  function close() {
     void saveDraft(null);
     onClose();
-    if (nieaktualny) onStaleGeneration();
+    if (stale) onStaleGeneration();
   }
-  // Nowy wpis, którego nikt nie ruszył, znika bez pytania
-  const doStracenia =
-    haslo !== "" && (entry ? noweHaslo : asks || pokazane || haslo !== initial.password || `${form.service}${form.login}${form.url}${form.note}`.trim() !== "");
+  // A new entry nobody touched goes away without a question
+  const hasUnsaved =
+    plainPassword !== "" && (entry ? passwordChanged : asks || wasShown || plainPassword !== initial.password || `${form.service}${form.login}${form.url}${form.note}`.trim() !== "");
 
-  async function zapisz() {
+  async function save() {
     if (pending) return;
-    setProba(true);
-    const pierwsze = zle.service ? "ph-serwis" : zle.login ? "ph-login" : zle.password ? "ph-haslo" : null;
-    if (pierwsze) return document.getElementById(pierwsze)?.focus();
+    setTried(true);
+    const firstInvalid = invalid.service ? "ph-serwis" : invalid.login ? "ph-login" : invalid.password ? "ph-haslo" : null;
+    if (firstInvalid) return document.getElementById(firstInvalid)?.focus();
     if (focusUnsavedCategory()) return;
 
     const { fields: f } = data;
-    // Nowe wartości i te, które przywróci „Cofnij”
+    // New values and those that "Cofnij" restores
     const values: Record<string, unknown> = {};
-    const poprzednie: Record<string, unknown> = {};
+    const previous: Record<string, unknown> = {};
     for (const k of ["service", "login", "url"] as const) {
-      const tekst = form[k].trim();
-      if (entry && (form[k] === entry[k] || tekst === entry[k])) continue;
-      values[f[k]] = tekst;
-      poprzednie[f[k]] = entry?.[k];
+      const text = form[k].trim();
+      if (entry && (form[k] === entry[k] || text === entry[k])) continue;
+      values[f[k]] = text;
+      previous[f[k]] = entry?.[k];
     }
     if (form.categoryId !== entry?.categoryId) {
       values[f.category] = form.categoryId;
-      poprzednie[f.category] = entry?.categoryId;
+      previous[f.category] = entry?.categoryId;
     }
     if (form.tfa !== entry?.tfa) {
       values[f.tfa] = form.tfa;
-      poprzednie[f.tfa] = entry?.tfa;
+      previous[f.tfa] = entry?.tfa;
     }
-    const nowaNotatka = !entry || form.note !== (stored.note ?? "");
-    if (entry && Object.keys(values).length === 0 && !noweHaslo && !nowaNotatka) return zamknij();
+    const noteChanged = !entry || form.note !== (stored.note ?? "");
+    if (entry && Object.keys(values).length === 0 && !passwordChanged && !noteChanged) return close();
 
-    setBlad("");
-    const zapis = wyslij(async () => {
-      const [password, note] = await Promise.all([noweHaslo ? encrypt(haslo) : null, nowaNotatka && form.note !== "" ? encrypt(form.note) : null]);
-      // Blokada albo wyjście w trakcie: okno wróci ze szkicu
-      if (!otwarte.current) return { ok: false as const, message: "" };
-      if (noweHaslo) {
+    setError("");
+    const saving = run(async () => {
+      const [password, note] = await Promise.all([passwordChanged ? encrypt(plainPassword) : null, noteChanged && form.note !== "" ? encrypt(form.note) : null]);
+      // A lock or leaving in the meantime: the dialog returns from the draft
+      if (!open.current) return { ok: false as const, message: "" };
+      if (passwordChanged) {
         values[f.password] = password;
         values[f.changed] = todayIso(data.timezone);
-        // Wartości, która nie jest szyfrogramem, serwer nie przyjmie z powrotem
+        // The server does not take back a value that is not a ciphertext
         if (entry && entry.password !== "broken") {
-          poprzednie[f.password] = entry.password;
-          poprzednie[f.changed] = entry.changed;
+          previous[f.password] = entry.password;
+          previous[f.changed] = entry.changed;
         }
       }
-      if (nowaNotatka) {
+      if (noteChanged) {
         values[f.note] = note;
-        if (entry && entry.note !== "broken") poprzednie[f.note] = entry.note;
+        if (entry && entry.note !== "broken") previous[f.note] = entry.note;
       }
       if (entry) {
-        const w = await updateRow(entry.id, values, { expected: version ?? entry.version, strict: true });
-        return w.ok ? { ok: true as const, id: entry.id, version: w.updatedAt } : w;
+        const result = await updateRow(entry.id, values, { expected: version ?? entry.version, strict: true });
+        return result.ok ? { ok: true as const, id: entry.id, version: result.updatedAt } : result;
       }
-      const w = await addRow(data.blockId, values, { strict: true });
-      return w.ok ? { ok: true as const, id: w.row.id, version: w.row.updatedAt ?? undefined } : w;
+      const result = await addRow(data.blockId, values, { strict: true });
+      return result.ok ? { ok: true as const, id: result.row.id, version: result.row.updatedAt ?? undefined } : result;
     });
-    onSaving(zapis);
-    const w = await zapis;
-    if (!w) return;
+    onSaving(saving);
+    const result = await saving;
+    if (!result) return;
 
-    if (!w.ok) {
-      const kod = "code" in w ? w.code : undefined;
-      const gdzieIndziej = kod !== undefined || w.message === WPIS_ZMIENIONY;
-      // Kolumny są stałe, więc bez konfliktu wersji serwer mógł odrzucić tylko kategorię
-      const bezKategorii = kod === undefined && w.message === WPIS_ZMIENIONY && f.category in values;
-      // Nowe dane, np. lista kategorii; okno zostaje przy swojej wersji
-      if (gdzieIndziej && kod !== "stale_generation") router.refresh();
-      if (!otwarte.current) {
-        // Okna już nie ma, więc nie ma z czego kopiować, a odświeżenie strony skasowałoby szkic
-        const powod = bezKategorii
+    if (!result.ok) {
+      const code = "code" in result ? result.code : undefined;
+      const changedElsewhere = code !== undefined || result.message === WPIS_ZMIENIONY;
+      // The columns are fixed, so without a version conflict the server can have rejected only the category
+      const categoryGone = code === undefined && result.message === WPIS_ZMIENIONY && f.category in values;
+      // New data, such as the list of categories; the dialog keeps its version
+      if (changedElsewhere && code !== "stale_generation") router.refresh();
+      if (!open.current) {
+        // The dialog is gone, so there is nothing to copy from, and reloading the page would erase the draft
+        const reason = categoryGone
           ? "Nie zapisano wpisu, bo wybrana kategoria już nie istnieje."
-          : gdzieIndziej
-            ? `Nie zapisano wpisu, bo ${kod === "stale_generation" ? "sejf " : ""}zmienił się w innej karcie.`
-            : w.message;
-        // Szkicu ze starego sejfu nowy klucz nie odczyta, więc powrotu okna nie obiecujemy
-        if (powod) toast.error(draft.current && kod !== "stale_generation" ? `${powod} Okno wróci po odblokowaniu sejfu na ekranie Hasła.` : powod);
+          : changedElsewhere
+            ? `Nie zapisano wpisu, bo ${code === "stale_generation" ? "sejf " : ""}zmienił się w innej karcie.`
+            : result.message;
+        // The new key cannot read a draft from the old vault, so the dialog's return is not promised
+        if (reason) toast.error(draft.current && code !== "stale_generation" ? `${reason} Okno wróci po odblokowaniu sejfu na ekranie Hasła.` : reason);
         return;
       }
-      if (kod === "stale_generation") setNieaktualny(true);
-      if (bezKategorii) return setBlad("Wybrana kategoria już nie istnieje. Wybierz inną.");
-      // Dane już się odświeżyły; przeładowanie strony skasowałoby szkic, więc go nie radzimy
-      const doSkopiowania = [noweHaslo && haslo !== "" && "nowe hasło", nowaNotatka && form.note !== "" && "notatkę"].filter(Boolean).join(" i ");
-      if (kod === "stale_generation") return setBlad(doSkopiowania ? `${w.message} Najpierw skopiuj ${doSkopiowania} z tego okna.` : w.message);
-      setBlad(gdzieIndziej ? `Ten wpis zmienił się albo zniknął w innej karcie. ${doSkopiowania ? `Skopiuj ${doSkopiowania}, zamknij` : "Zamknij"} okno i otwórz wpis jeszcze raz.` : w.message);
+      if (code === "stale_generation") setStale(true);
+      if (categoryGone) return setError("Wybrana kategoria już nie istnieje. Wybierz inną.");
+      // The data has already refreshed; reloading the page would erase the draft, so it is not advised
+      const toCopy = [passwordChanged && plainPassword !== "" && "nowe hasło", noteChanged && form.note !== "" && "notatkę"].filter(Boolean).join(" i ");
+      if (code === "stale_generation") return setError(toCopy ? `${result.message} Najpierw skopiuj ${toCopy} z tego okna.` : result.message);
+      setError(changedElsewhere ? `Ten wpis zmienił się albo zniknął w innej karcie. ${toCopy ? `Skopiuj ${toCopy}, zamknij` : "Zamknij"} okno i otwórz wpis jeszcze raz.` : result.message);
       return;
     }
 
     void saveDraft(null);
-    const nazwa = form.service.trim() || "Bez nazwy";
+    const name = form.service.trim() || "Bez nazwy";
     if (entry) {
-      if (noweHaslo && userId) logAccess(userId, entry.id, "changed");
-      const stara = version ?? entry.version;
-      const poZapisie = zWartosciami(entry, f, values, w.version ?? stara);
-      onEntry({ stara, entry: poZapisie });
-      notify(`Zapisano „${nazwa}”`, "Zapisano wpis", Object.keys(poprzednie).length === 0 ? undefined : cofnijEdycje(poZapisie, f, poprzednie, onEntry));
+      if (passwordChanged && userId) logAccess(userId, entry.id, "changed");
+      const replaced = version ?? entry.version;
+      const savedEntry = withValues(entry, f, values, result.version ?? replaced);
+      onEntry({ replaced, entry: savedEntry });
+      notify(`Zapisano „${name}”`, "Zapisano wpis", Object.keys(previous).length === 0 ? undefined : undoEdit(savedEntry, f, previous, onEntry));
     } else {
-      notify(`Dodano „${nazwa}” do sejfu`, "Dodano wpis do sejfu", cofnijDodanie(w.id, w.version));
+      notify(`Dodano „${name}” do sejfu`, "Dodano wpis do sejfu", undoAdd(result.id, result.version));
     }
-    onSaved(w.id);
+    onSaved(result.id);
   }
 
-  // Gdzie przeglądarka maskuje zwykłe pole, menedżery haseł go nie przechwytują; gdzie nie, zostaje type="password"
-  const maskaCss = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("-webkit-text-security", "disc");
+  // Where the browser masks a plain field, password managers do not take it over; where it does not, type="password"
+  // stays
+  const cssMask = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("-webkit-text-security", "disc");
 
-  const poleTekstowe = (k: "service" | "url" | "login", id: string, etykieta: string, placeholder: string, komunikat?: string) => {
-    const zlePole = proba && k !== "url" && zle[k];
+  const textField = (k: "service" | "url" | "login", id: string, label: string, placeholder: string, message?: string) => {
+    const fieldInvalid = tried && k !== "url" && invalid[k];
     return (
       <div className={FLD}>
         <label htmlFor={id} className={ETYKIETA}>
-          {etykieta}
+          {label}
         </label>
         <Input
-          {...BEZ_MENEDZERA}
+          {...NO_MANAGER}
           id={id}
           placeholder={placeholder}
           value={form[k]}
-          aria-invalid={zlePole}
-          aria-describedby={zlePole ? `${id}-blad` : undefined}
-          onChange={(e) => zmien({ [k]: e.target.value })}
+          aria-invalid={fieldInvalid}
+          aria-describedby={fieldInvalid ? `${id}-error` : undefined}
+          onChange={(e) => change({ [k]: e.target.value })}
           className={cn(POLE, "font-sans")}
         />
-        {zlePole && (
-          <span id={`${id}-blad`} role="alert" className={FERR}>
-            {komunikat}
+        {fieldInvalid && (
+          <span id={`${id}-error`} role="alert" className={FERR}>
+            {message}
           </span>
         )}
       </div>
@@ -324,38 +328,38 @@ export function PasswordDialog({
         title={entry ? "Edytuj hasło" : "Dodaj hasło"}
         description="Hasło i notatka zostaną zaszyfrowane przed zapisem."
         pending={pending}
-        onClose={() => (doStracenia ? setPytanie(true) : zamknij())}
+        onClose={() => (hasUnsaved ? setConfirming(true) : close())}
         onEscapeKeyDown={(e) => {
-          if (!nowaKategoria) return;
+          if (!addingCategory) return;
           e.preventDefault();
-          przelaczKategorie(false);
+          toggleCategoryForm(false);
         }}
         info={
-          (blad || notice) && (
-            <p role="alert" className={cn(FERR, "mr-auto max-w-[280px]", !blad && "text-[#52525b]")}>
-              {blad || notice}
+          (error || notice) && (
+            <p role="alert" className={cn(FERR, "mr-auto max-w-[280px]", !error && "text-[#52525b]")}>
+              {error || notice}
             </p>
           )
         }
         actions={
-          <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+          <Button className="px-4" disabled={pending} onClick={() => void save()}>
             {entry ? "Zapisz" : "Dodaj do sejfu"}
           </Button>
         }
       >
-        {/* Enter w każdym polu jednoliniowym zapisuje */}
+        {/* Enter in every single-line field saves */}
         <div
           role="presentation"
           className="flex flex-none flex-col gap-3.5"
           onKeyDown={(e) => {
-            if (e.key === "Enter" && e.target instanceof HTMLInputElement) void zapisz();
+            if (e.key === "Enter" && e.target instanceof HTMLInputElement) void save();
           }}
         >
           <div className="grid grid-cols-2 items-start gap-4">
-            {poleTekstowe("service", "ph-serwis", "Serwis", "np. GitHub", "Podaj nazwę serwisu.")}
-            {poleTekstowe("url", "ph-adres", "Adres", "np. github.com")}
+            {textField("service", "ph-serwis", "Serwis", "np. GitHub", "Podaj nazwę serwisu.")}
+            {textField("url", "ph-adres", "Adres", "np. github.com")}
           </div>
-          {poleTekstowe("login", "ph-login", "Login", "e-mail albo nazwa użytkownika", "Podaj login.")}
+          {textField("login", "ph-login", "Login", "e-mail albo nazwa użytkownika", "Podaj login.")}
 
           <div className={FLD}>
             <label htmlFor="ph-haslo" className={ETYKIETA}>
@@ -363,33 +367,33 @@ export function PasswordDialog({
             </label>
             <div className="flex items-center gap-1.5">
               <Input
-                {...BEZ_MENEDZERA}
+                {...NO_MANAGER}
                 id="ph-haslo"
-                type={maskaCss || widac ? "text" : "password"}
-                autoComplete={maskaCss ? "off" : "new-password"}
-                value={haslo}
-                aria-invalid={proba && zle.password}
+                type={cssMask || visible ? "text" : "password"}
+                autoComplete={cssMask ? "off" : "new-password"}
+                value={plainPassword}
+                aria-invalid={tried && invalid.password}
                 aria-describedby="ph-haslo-opis"
-                onChange={(e) => zmien({ password: e.target.value })}
-                // Zamaskowanego tekstu nie da się skopiować ani wyciąć (jak w zwykłym polu hasła)
-                onCopy={(e) => !widac && e.preventDefault()}
-                onCut={(e) => !widac && e.preventDefault()}
-                className={cn(POLE, "notranslate flex-1", !widac && "[-webkit-text-security:disc]")}
+                onChange={(e) => change({ password: e.target.value })}
+                // Masked text cannot be copied or cut (as in an ordinary password field)
+                onCopy={(e) => !visible && e.preventDefault()}
+                onCut={(e) => !visible && e.preventDefault()}
+                className={cn(POLE, "notranslate flex-1", !visible && "[-webkit-text-security:disc]")}
               />
               <Button
                 variant="outline"
                 size="icon"
-                aria-label={widac ? "Ukryj hasło" : "Pokaż hasło"}
+                aria-label={visible ? "Ukryj hasło" : "Pokaż hasło"}
                 className="size-9 flex-none rounded-[6px] border-black/10 bg-white hover:bg-[#f6f6f6]"
-                onClick={() => pokaz(!widac)}
+                onClick={() => show(!visible)}
               >
-                {widac ? <EyeOff aria-hidden="true" className="size-[15px]" /> : <Eye aria-hidden="true" className="size-[15px]" />}
+                {visible ? <EyeOff aria-hidden="true" className="size-[15px]" /> : <Eye aria-hidden="true" className="size-[15px]" />}
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 className="h-9 flex-none rounded-[6px] border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6] has-[>svg]:px-3"
-                onClick={() => generuj(generator)}
+                onClick={() => generate(generator)}
               >
                 <Dice3 aria-hidden="true" className="size-3.5" />
                 Generuj
@@ -399,25 +403,25 @@ export function PasswordDialog({
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
                 <Progress
                   aria-hidden="true"
-                  value={sila * 25}
-                  style={{ "--sila": SCORE_COLORS[sila] } as CSSProperties}
-                  className="bg-black/[.06] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-(--sila)"
+                  value={strength * 25}
+                  style={{ "--strength": SCORE_COLORS[strength] } as CSSProperties}
+                  className="bg-black/[.06] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-(--strength)"
                 />
-                <span className={cn("font-mono text-[11.5px] leading-4 text-muted-foreground", sila >= 3 ? "text-[#2f5239]" : sila === 2 ? "text-[#c2410c]" : sila === 1 && "text-[#b42318]")}>
-                  {haslo ? `siła: ${SCORE_LABELS[sila]} · ${plPlural([...haslo].length, "znak", "znaki", "znaków")}` : "siła hasła"}
+                <span className={cn("font-mono text-[11.5px] leading-4 text-muted-foreground", strength >= 3 ? "text-[#2f5239]" : strength === 2 ? "text-[#c2410c]" : strength === 1 && "text-[#b42318]")}>
+                  {plainPassword ? `siła: ${SCORE_LABELS[strength]} · ${plPlural([...plainPassword].length, "znak", "znaki", "znaków")}` : "siła hasła"}
                 </span>
               </div>
-              {stored.password === null && haslo === "" && <span className="text-xs leading-4 text-[#52525b]">{NIECZYTELNE}</span>}
-              {proba && zle.password && (
+              {stored.password === null && plainPassword === "" && <span className="text-xs leading-4 text-[#52525b]">{UNREADABLE}</span>}
+              {tried && invalid.password && (
                 <span role="alert" className={FERR}>
                   Wpisz hasło albo je wygeneruj.
                 </span>
               )}
             </div>
-            {takieSame.length > 0 && (
+            {duplicates.length > 0 && (
               <span role="alert" className="flex items-start gap-1.5 text-xs leading-4 text-[#c2410c]">
                 <i aria-hidden="true" className="mt-1 size-2 flex-none rounded-[2px] bg-[#c2410c]" />
-                To samo hasło masz już w: {takieSame.join(", ")}.
+                To samo hasło masz już w: {duplicates.join(", ")}.
               </span>
             )}
           </div>
@@ -434,7 +438,7 @@ export function PasswordDialog({
                 max={32}
                 aria-label="Długość hasła"
                 value={generator.length}
-                onChange={(e) => generuj({ ...generator, length: Number(e.target.value) })}
+                onChange={(e) => generate({ ...generator, length: Number(e.target.value) })}
                 className="min-w-0 flex-1 accent-[#3f7350]"
               />
               <b className="w-6 text-right font-medium tabular-nums">{generator.length}</b>
@@ -443,23 +447,23 @@ export function PasswordDialog({
               type="multiple"
               aria-label="Znaki w haśle"
               spacing={1.5}
-              value={ZESTAWY.filter(([k]) => generator[k]).map(([k]) => k)}
-              onValueChange={(v) => generuj({ ...generator, upper: v.includes("upper"), digits: v.includes("digits"), symbols: v.includes("symbols") })}
+              value={CHARACTER_SETS.filter(([k]) => generator[k]).map(([k]) => k)}
+              onValueChange={(v) => generate({ ...generator, upper: v.includes("upper"), digits: v.includes("digits"), symbols: v.includes("symbols") })}
               className="flex-wrap"
             >
-              {ZESTAWY.map(([k, nazwa]) => (
+              {CHARACTER_SETS.map(([k, name]) => (
                 <ToggleGroupItem key={k} value={k} className={CHIP_OKNA}>
-                  {nazwa}
+                  {name}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
           </div>
 
           <div className="grid grid-cols-2 items-start gap-4">
-            <CategoryField categories={data.categories} value={form.categoryId} onChange={(categoryId) => zmien({ categoryId })} adding={nowaKategoria} onAdding={przelaczKategorie} />
+            <CategoryField categories={data.categories} value={form.categoryId} onChange={(categoryId) => change({ categoryId })} adding={addingCategory} onAdding={toggleCategoryForm} />
             <div className={FLD}>
               <span className={ETYKIETA}>2FA</span>
-              <SwitchRow label="Ma logowanie 2-etapowe" checked={form.tfa} onChange={(tfa) => zmien({ tfa })} />
+              <SwitchRow label="Ma logowanie 2-etapowe" checked={form.tfa} onChange={(tfa) => change({ tfa })} />
             </div>
           </div>
 
@@ -467,36 +471,36 @@ export function PasswordDialog({
             <label htmlFor="ph-notatka" className={ETYKIETA}>
               Notatka · szyfrowana, opcjonalnie
             </label>
-            {/* Poza edycją notatka jest zamaskowana, jak w szczegółach */}
+            {/* Outside editing the note is masked, as in the details */}
             <Textarea
-              {...BEZ_MENEDZERA}
+              {...NO_MANAGER}
               id="ph-notatka"
               rows={2}
               placeholder="np. kody zapasowe są w szufladzie"
               value={form.note}
               aria-describedby={stored.note === null && form.note === "" ? "ph-notatka-opis" : undefined}
-              onChange={(e) => zmien({ note: e.target.value })}
+              onChange={(e) => change({ note: e.target.value })}
               className={cn(OPIS, "notranslate min-h-[54px] resize-none not-focus:[-webkit-text-security:disc]")}
             />
             {stored.note === null && form.note === "" && (
               <span id="ph-notatka-opis" className="text-xs leading-4 text-[#52525b]">
-                {NIECZYTELNE}
+                {UNREADABLE}
               </span>
             )}
           </div>
         </div>
       </SportDialog>
 
-      {pytanie && (
+      {confirming && (
         <SportDialog
           alert
           title="Odrzucić nowe hasło?"
           description="Nie jest zapisane w sejfie. Jeśli ustawiono je już w serwisie, skopiuj je przed odrzuceniem."
           cancelLabel="Wróć"
           pending={false}
-          onClose={() => setPytanie(false)}
+          onClose={() => setConfirming(false)}
           actions={
-            <Button className="bg-[#b42318] px-4 text-white hover:bg-[#9b1c13]" onClick={zamknij}>
+            <Button className="bg-[#b42318] px-4 text-white hover:bg-[#9b1c13]" onClick={close}>
               Odrzuć
             </Button>
           }

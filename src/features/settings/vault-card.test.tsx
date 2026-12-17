@@ -262,9 +262,9 @@ describe("VaultCard", () => {
     await zamontuj();
     expect(screen.queryByRole("button", { name: "Zablokuj teraz" })).not.toBeInTheDocument();
     await klik(user, "test-odblokuj");
-    await status("odblokowany");
+    await status("unlocked");
     await klik(user, "Zablokuj teraz");
-    await status("zablokowany");
+    await status("locked");
   });
 
   it("nieobsługiwana przeglądarka: alert bez formularzy", async () => {

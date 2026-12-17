@@ -10,26 +10,26 @@ import {
   webCryptoAvailable,
 } from "./crypto";
 
-// PBKDF2 z 600 000 iteracji trwa chwilę, więc dajemy zapas czasu
+// PBKDF2 with 600,000 iterations takes a while, hence the extra time
 const TIMEOUT = 30_000;
 
-// Dane testowe (nie są prawdziwymi hasłami)
-const HASLO = "testowe-haslo-glowne-1";
-const INNE_HASLO = "zupelnie-inne-haslo-2";
+// Test data (not real passwords)
+const MASTER_PASSWORD = "testowe-haslo-glowne-1";
+const OTHER_PASSWORD = "zupelnie-inne-haslo-2";
 
 function b64Len(s: string): number {
   return atob(s).length;
 }
 
-describe("crypto sejfu", () => {
-  it("webCryptoAvailable zwraca true w środowisku z crypto.subtle", () => {
+describe("vault crypto", () => {
+  it("webCryptoAvailable returns true in an environment with crypto.subtle", () => {
     expect(webCryptoAvailable()).toBe(true);
   });
 
   it(
-    "tworzy materiał z kdf PBKDF2-SHA-256, 600000 iteracji, sól 16 B, iv 12 B",
+    "creates material with the PBKDF2-SHA-256 kdf, 600000 iterations, a 16 B salt and a 12 B iv",
     async () => {
-      const { material } = await createVaultMaterial(HASLO);
+      const { material } = await createVaultMaterial(MASTER_PASSWORD);
       expect(material.kdf.alg).toBe("PBKDF2-SHA-256");
       expect(material.kdf.iterations).toBe(600000);
       expect(b64Len(material.kdf.salt)).toBe(16);
@@ -40,143 +40,143 @@ describe("crypto sejfu", () => {
   );
 
   it(
-    "poprawne hasło odwija klucz, złe zwraca null",
+    "the right password unwraps the key, a wrong one gives null",
     async () => {
-      const { material, key } = await createVaultMaterial(HASLO);
-      const wartosc = await encryptSecret(key, "tajne", 1);
-      const odwiniety = await unwrapDataKey(HASLO, material);
-      expect(odwiniety).not.toBeNull();
-      expect(await decryptSecret(odwiniety!, wartosc)).toBe("tajne");
-      expect(await unwrapDataKey(INNE_HASLO, material)).toBeNull();
+      const { material, key } = await createVaultMaterial(MASTER_PASSWORD);
+      const value = await encryptSecret(key, "tajne", 1);
+      const unwrapped = await unwrapDataKey(MASTER_PASSWORD, material);
+      expect(unwrapped).not.toBeNull();
+      expect(await decryptSecret(unwrapped!, value)).toBe("tajne");
+      expect(await unwrapDataKey(OTHER_PASSWORD, material)).toBeNull();
     },
     TIMEOUT,
   );
 
   it(
-    "szyfruje i odszyfrowuje polskie znaki i emoji; każdy zapis ma inny iv",
+    "encrypts and decrypts Polish letters and emoji; every save has a different iv",
     async () => {
-      const { key } = await createVaultMaterial(HASLO);
-      const tekst = "Zażółć gęślą jaźń 🔐✨";
-      const a = await encryptSecret(key, tekst, 3);
-      const b = await encryptSecret(key, tekst, 3);
+      const { key } = await createVaultMaterial(MASTER_PASSWORD);
+      const text = "Zażółć gęślą jaźń 🔐✨";
+      const a = await encryptSecret(key, text, 3);
+      const b = await encryptSecret(key, text, 3);
       expect(a.v).toBe(1);
       expect(a.g).toBe(3);
       expect(a.iv).not.toBe(b.iv);
       expect(a.ct).not.toBe(b.ct);
-      expect(await decryptSecret(key, a)).toBe(tekst);
-      expect(await decryptSecret(key, b)).toBe(tekst);
+      expect(await decryptSecret(key, a)).toBe(text);
+      expect(await decryptSecret(key, b)).toBe(text);
     },
     TIMEOUT,
   );
 
   it(
-    "decryptSecret zwraca null dla zmienionego ct, obcego klucza i uszkodzonego base64",
+    "decryptSecret returns null for a changed ct, a foreign key and damaged base64",
     async () => {
-      const { key } = await createVaultMaterial(HASLO);
-      const { key: obcy } = await createVaultMaterial(INNE_HASLO);
-      const wartosc = await encryptSecret(key, "tajne", 1);
+      const { key } = await createVaultMaterial(MASTER_PASSWORD);
+      const { key: foreignKey } = await createVaultMaterial(OTHER_PASSWORD);
+      const value = await encryptSecret(key, "tajne", 1);
 
-      // zmieniamy pierwszy bajt szyfrogramu
-      const bajty = Uint8Array.from(atob(wartosc.ct), (c) => c.charCodeAt(0));
-      bajty[0] ^= 0xff;
-      const zmieniony = { ...wartosc, ct: btoa(String.fromCharCode(...bajty)) };
+      // changes the first byte of the ciphertext
+      const bytes = Uint8Array.from(atob(value.ct), (c) => c.charCodeAt(0));
+      bytes[0] ^= 0xff;
+      const tampered = { ...value, ct: btoa(String.fromCharCode(...bytes)) };
 
-      expect(await decryptSecret(key, zmieniony)).toBeNull();
-      expect(await decryptSecret(obcy, wartosc)).toBeNull();
-      expect(await decryptSecret(key, { ...wartosc, ct: "%%%nie-base64%%%" })).toBeNull();
-      expect(await decryptSecret(key, { ...wartosc, iv: "!!!" })).toBeNull();
+      expect(await decryptSecret(key, tampered)).toBeNull();
+      expect(await decryptSecret(foreignKey, value)).toBeNull();
+      expect(await decryptSecret(key, { ...value, ct: "%%%nie-base64%%%" })).toBeNull();
+      expect(await decryptSecret(key, { ...value, iv: "!!!" })).toBeNull();
     },
     TIMEOUT,
   );
 
   it(
-    "rewrapVault: nowe hasło odwija ten sam klucz (stare wartości się odszyfrowują), stare hasło już nie",
+    "rewrapVault: the new password unwraps the same key (old values decrypt), the old password no longer does",
     async () => {
-      const { material, key } = await createVaultMaterial(HASLO);
-      const wartosc = await encryptSecret(key, "tajne", 1);
+      const { material, key } = await createVaultMaterial(MASTER_PASSWORD);
+      const value = await encryptSecret(key, "tajne", 1);
 
-      const nowy = await rewrapVault(HASLO, INNE_HASLO, material);
-      expect(nowy).not.toBeNull();
-      expect(nowy!.kdf.salt).not.toBe(material.kdf.salt);
-      expect(nowy!.kdf.iterations).toBe(600000);
-      expect(b64Len(nowy!.kdf.salt)).toBe(16);
-      expect(b64Len(nowy!.wrap_iv)).toBe(12);
+      const rewrapped = await rewrapVault(MASTER_PASSWORD, OTHER_PASSWORD, material);
+      expect(rewrapped).not.toBeNull();
+      expect(rewrapped!.kdf.salt).not.toBe(material.kdf.salt);
+      expect(rewrapped!.kdf.iterations).toBe(600000);
+      expect(b64Len(rewrapped!.kdf.salt)).toBe(16);
+      expect(b64Len(rewrapped!.wrap_iv)).toBe(12);
 
-      const klucz = await unwrapDataKey(INNE_HASLO, nowy!);
-      expect(klucz).not.toBeNull();
-      expect(await decryptSecret(klucz!, wartosc)).toBe("tajne");
-      expect(await unwrapDataKey(HASLO, nowy!)).toBeNull();
+      const newKey = await unwrapDataKey(OTHER_PASSWORD, rewrapped!);
+      expect(newKey).not.toBeNull();
+      expect(await decryptSecret(newKey!, value)).toBe("tajne");
+      expect(await unwrapDataKey(MASTER_PASSWORD, rewrapped!)).toBeNull();
 
-      // złe stare hasło → null
-      expect(await rewrapVault("zle-stare-haslo", INNE_HASLO, material)).toBeNull();
+      // a wrong old password gives null
+      expect(await rewrapVault("zle-stare-haslo", OTHER_PASSWORD, material)).toBeNull();
     },
     TIMEOUT,
   );
 
   it(
-    "klucz danych jest nieeksportowalny (exportKey rzuca)",
+    "the data key cannot be exported (exportKey throws)",
     async () => {
-      const { material, key } = await createVaultMaterial(HASLO);
+      const { material, key } = await createVaultMaterial(MASTER_PASSWORD);
       await expect(crypto.subtle.exportKey("raw", key)).rejects.toThrow();
-      const odwiniety = await unwrapDataKey(HASLO, material);
-      await expect(crypto.subtle.exportKey("raw", odwiniety!)).rejects.toThrow();
+      const unwrapped = await unwrapDataKey(MASTER_PASSWORD, material);
+      await expect(crypto.subtle.exportKey("raw", unwrapped!)).rejects.toThrow();
       expect(key.extractable).toBe(false);
     },
     TIMEOUT,
   );
 
   it(
-    "materiał z niezaufanego serwera: zły alg, iteracje, sól, iv lub base64 → null",
+    "material from an untrusted server: a wrong alg, iterations, salt, iv or base64 gives null",
     async () => {
-      const { material } = await createVaultMaterial(HASLO);
-      const bajty = (n: number) => btoa("x".repeat(n));
-      const zlePrzypadki = [
+      const { material } = await createVaultMaterial(MASTER_PASSWORD);
+      const bytes = (n: number) => btoa("x".repeat(n));
+      const badCases = [
         { ...material, kdf: { ...material.kdf, iterations: 1000 } },
         { ...material, kdf: { ...material.kdf, alg: "PBKDF2-SHA-1" } },
-        { ...material, kdf: { ...material.kdf, salt: bajty(8) } },
-        { ...material, wrap_iv: bajty(8) },
-        { ...material, wrapped_key: bajty(48) },
+        { ...material, kdf: { ...material.kdf, salt: bytes(8) } },
+        { ...material, wrap_iv: bytes(8) },
+        { ...material, wrapped_key: bytes(48) },
         { ...material, wrapped_key: "%%%" },
         { ...material, kdf: { ...material.kdf, salt: "%%%" } },
         { ...material, wrap_iv: "%%%" },
       ] as unknown as (typeof material)[];
-      for (const m of zlePrzypadki) {
-        expect(await unwrapDataKey(HASLO, m)).toBeNull();
-        expect(await rewrapVault(HASLO, INNE_HASLO, m)).toBeNull();
+      for (const m of badCases) {
+        expect(await unwrapDataKey(MASTER_PASSWORD, m)).toBeNull();
+        expect(await rewrapVault(MASTER_PASSWORD, OTHER_PASSWORD, m)).toBeNull();
       }
     },
     TIMEOUT,
   );
 
   it(
-    "decryptSecret zwraca null dla podmienionego g (AAD)",
+    "decryptSecret returns null for a swapped g (AAD)",
     async () => {
-      const { key } = await createVaultMaterial(HASLO);
-      const wartosc = await encryptSecret(key, "tajne", 1);
-      expect(await decryptSecret(key, { ...wartosc, g: 2 })).toBeNull();
-      expect(await decryptSecret(key, wartosc)).toBe("tajne");
+      const { key } = await createVaultMaterial(MASTER_PASSWORD);
+      const value = await encryptSecret(key, "tajne", 1);
+      expect(await decryptSecret(key, { ...value, g: 2 })).toBeNull();
+      expect(await decryptSecret(key, value)).toBe("tajne");
     },
     TIMEOUT,
   );
 
   it(
-    "hasło utworzone w NFC odblokowuje się wpisane w NFD",
+    "a password created in NFC unlocks when typed in NFD",
     async () => {
       const nfc = "zażółć-gęślą-jaźń-12".normalize("NFC");
       const nfd = nfc.normalize("NFD");
       expect(nfd).not.toBe(nfc);
       const { material, key } = await createVaultMaterial(nfc);
-      const wartosc = await encryptSecret(key, "tajne", 1);
-      const odwiniety = await unwrapDataKey(nfd, material);
-      expect(odwiniety).not.toBeNull();
-      expect(await decryptSecret(odwiniety!, wartosc)).toBe("tajne");
-      const nowy = await rewrapVault(nfd, INNE_HASLO, material);
-      expect(nowy).not.toBeNull();
+      const value = await encryptSecret(key, "tajne", 1);
+      const unwrapped = await unwrapDataKey(nfd, material);
+      expect(unwrapped).not.toBeNull();
+      expect(await decryptSecret(unwrapped!, value)).toBe("tajne");
+      const rewrapped = await rewrapVault(nfd, OTHER_PASSWORD, material);
+      expect(rewrapped).not.toBeNull();
     },
     TIMEOUT,
   );
 
-  it("isSecretValue odrzuca string, brak g, iv innej długości", () => {
+  it("isSecretValue rejects a string, a missing g and an iv of another length", () => {
     const iv12 = btoa("a".repeat(12));
     const ct = btoa("b".repeat(20));
     expect(isSecretValue({ v: 1, g: 1, iv: iv12, ct })).toBe(true);

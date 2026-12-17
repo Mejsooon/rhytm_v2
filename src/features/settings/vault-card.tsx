@@ -7,7 +7,7 @@ import { KeyRound, Lock, LockOpen } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { plPlural } from "@/features/sport/model";
-import { czasBlokady, DOMYSLNE_USTAWIENIA, type VaultSettings } from "@/features/vault/settings";
+import { lockTimeLabel, DEFAULT_VAULT_SETTINGS, type VaultSettings } from "@/features/vault/settings";
 import { masterPasswordStrength, MASTER_MIN_STRENGTH } from "@/features/vault/strength";
 import { useVault } from "@/features/vault/vault-provider";
 import { VaultResetDialog } from "@/features/vault/vault-reset-dialog";
@@ -27,12 +27,12 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
   // Okno leży nad trasą, a Next chowa trasę razem ze stanem, więc przy wyjściu zamykamy je sami
   React.useLayoutEffect(() => () => setReset(false), []);
 
-  // Flaga formularza ustawiania gaśnie, gdy sejf przestaje być „brak” (po utworzeniu), żeby po resecie nie wracał formularz
-  if (status !== "brak" && ustawianie) setUstawianie(false);
-  if (status === "brak" && ustawianie) return <VaultSetup onCancel={() => setUstawianie(false)} />;
+  // Flaga formularza ustawiania gaśnie, gdy sejf przestaje być „none” (po utworzeniu), żeby po resecie nie wracał formularz
+  if (status !== "none" && ustawianie) setUstawianie(false);
+  if (status === "none" && ustawianie) return <VaultSetup onCancel={() => setUstawianie(false)} />;
 
-  const istnieje = status === "zablokowany" || status === "odblokowany";
-  const otwarty = status === "odblokowany";
+  const istnieje = status === "locked" || status === "unlocked";
+  const otwarty = status === "unlocked";
 
   return (
     <>
@@ -41,15 +41,15 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
           {otwarty ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <b className="text-sm font-semibold" role={status === "ladowanie" ? "status" : undefined}>
-            {status === "ladowanie" ? "Wczytywanie…" : status === "brak" ? "Sejf nie jest ustawiony" : otwarty ? "Sejf odblokowany" : istnieje ? "Sejf zablokowany" : "Sejf niedostępny"}
+          <b className="text-sm font-semibold" role={status === "loading" ? "status" : undefined}>
+            {status === "loading" ? "Wczytywanie…" : status === "none" ? "Sejf nie jest ustawiony" : otwarty ? "Sejf odblokowany" : istnieje ? "Sejf zablokowany" : "Sejf niedostępny"}
           </b>
-          {status === "nieobslugiwany" && (
+          {status === "unsupported" && (
             <span role="alert" className="text-[12.5px] text-[#b42318]">
               Sejf wymaga nowoczesnej przeglądarki i połączenia HTTPS.
             </span>
           )}
-          {status === "brak" && <span className="text-[12.5px] text-[#52525b]">Ustaw hasło główne, żeby zapisywać hasła w module Hasła.</span>}
+          {status === "none" && <span className="text-[12.5px] text-[#52525b]">Ustaw hasło główne, żeby zapisywać hasła w module Hasła.</span>}
           {istnieje && (
             <>
               <span className="truncate text-[12.5px] text-[#52525b]">
@@ -60,7 +60,7 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
             </>
           )}
         </div>
-        {status === "brak" && (
+        {status === "none" && (
           <Button size="sm" onClick={() => setUstawianie(true)}>
             Ustaw sejf
           </Button>
@@ -99,7 +99,7 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
 
 // „Blokada i schowek”: każda zmiana zapisuje się od razu na koncie
 function Blokada() {
-  const { settings = DOMYSLNE_USTAWIENIA, saveSettings, status, confirmReveal, cancelReveal } = useVault();
+  const { settings = DEFAULT_VAULT_SETTINGS, saveSettings, status, confirmReveal, cancelReveal } = useVault();
   const track = useTrackSave();
   const [blad, setBlad] = React.useState("");
 
@@ -116,13 +116,13 @@ function Blokada() {
 
   return (
     <Section testId="karta-sejf-blokada" nr="02" title="Blokada i schowek" description="Sejf blokuje się sam. Hasło główne nigdy nie opuszcza urządzenia.">
-      <Row title="Automatyczna blokada" description={`Po ${czasBlokady(settings.lockMin)} bez aktywności`}>
+      <Row title="Automatyczna blokada" description={`Po ${lockTimeLabel(settings.lockMin)} bez aktywności`}>
         <Pick
           label="Automatyczna blokada"
           width={150}
           value={String(settings.lockMin)}
           onChange={(v) => void zapisz({ lockMin: Number(v) as VaultSettings["lockMin"] })}
-          options={czasy.map((m) => ({ value: String(m), label: `Po ${czasBlokady(m)}` }))}
+          options={czasy.map((m) => ({ value: String(m), label: `Po ${lockTimeLabel(m)}` }))}
         />
       </Row>
       <Row title="Blokada po zamknięciu karty" description="Po powrocie trzeba wpisać hasło główne">
@@ -137,7 +137,7 @@ function Blokada() {
           checked={settings.askOnReveal}
           // Wyłączenie też wymaga hasła, inaczej bramkę zdejmie każdy przy odblokowanym komputerze
           onChange={async (askOnReveal) => {
-            if (!askOnReveal && status !== "odblokowany") setBlad("Odblokuj sejf, żeby to wyłączyć.");
+            if (!askOnReveal && status !== "unlocked") setBlad("Odblokuj sejf, żeby to wyłączyć.");
             else if (askOnReveal || (await confirmReveal())) void zapisz({ askOnReveal });
           }}
         />
@@ -173,7 +173,7 @@ function HasloGlowne() {
         text={
           !zmieniono
             ? "min. 12 znaków · zapomnianego hasła głównego nie da się odzyskać"
-            : status === "zablokowany"
+            : status === "locked"
               ? "Hasło główne zmienione. Odblokuj sejf nowym hasłem."
               : "Hasło główne zmienione."
         }

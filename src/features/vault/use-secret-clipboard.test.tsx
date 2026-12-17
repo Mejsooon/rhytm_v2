@@ -11,30 +11,30 @@ vi.mock("./vault-provider", () => ({ useVault: () => ({ ...vault }) }));
 
 import { useSecretClipboard } from "./use-secret-clipboard";
 
-const HASLO = "jawne-haslo-A";
-const haslo = async () => HASLO;
+const MASTER_PASSWORD = "jawne-haslo-A";
+const readPassword = async () => MASTER_PASSWORD;
 
-// Schowek z atrapą zapisu i fokusem okna
-function schowek(focus = true) {
+// A clipboard with a stubbed write and window focus
+function clipboard(focus = true) {
   const writeText = vi.fn<(t: string) => Promise<void>>(async () => {});
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
   vi.spyOn(document, "hasFocus").mockReturnValue(focus);
   return writeText;
 }
-// Wynik odszyfrowania albo zapisu, który przychodzi na polecenie testu
-function odroczony<T>() {
-  let koniec!: (t: T) => void;
-  return { obietnica: new Promise<T>((r) => (koniec = r)), koniec };
+// A result of decryption or of a write that arrives when the test says so
+function deferred<T>() {
+  let resolve!: (t: T) => void;
+  return { promise: new Promise<T>((r) => (resolve = r)), resolve };
 }
-function zablokuj(rerender: () => void) {
-  vault.status = "zablokowany";
+function lock(rerender: () => void) {
+  vault.status = "locked";
   rerender();
 }
 
 describe("useSecretClipboard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vault.status = "odblokowany";
+    vault.status = "unlocked";
     vault.settings = { clearClipboard: true };
   });
   afterEach(() => {
@@ -43,12 +43,12 @@ describe("useSecretClipboard", () => {
     vi.restoreAllMocks();
   });
 
-  it("kopiuje, mówi o czyszczeniu i czyści schowek po 30 s; jawnego tekstu nie ma w komunikacie", async () => {
-    const writeText = schowek();
+  it("copies, announces the clearing and clears the clipboard after 30 s; the message has no plain text", async () => {
+    const writeText = clipboard();
     vi.useFakeTimers();
     const { result } = renderHook(() => useSecretClipboard(toast));
-    await act(async () => expect(await result.current(haslo, "hasło do GitHub")).toBe(true));
-    expect(writeText).toHaveBeenCalledWith(HASLO);
+    await act(async () => expect(await result.current(readPassword, "hasło do GitHub")).toBe(true));
+    expect(writeText).toHaveBeenCalledWith(MASTER_PASSWORD);
     expect(toast).toHaveBeenCalledExactlyOnceWith("Skopiowano hasło do GitHub · schowek wyczyścimy za 30 s");
     act(() => vi.advanceTimersByTime(29_000));
     expect(writeText).toHaveBeenCalledTimes(1);
@@ -57,124 +57,124 @@ describe("useSecretClipboard", () => {
     expect(toast).toHaveBeenLastCalledWith("Schowek wyczyszczony");
   });
 
-  it("wyłączone czyszczenie: komunikat go nie obiecuje, a schowek zostaje także po blokadzie", async () => {
+  it("clearing turned off: the message does not promise it, and the clipboard stays also after a lock", async () => {
     vault.settings = { clearClipboard: false };
-    const writeText = schowek();
+    const writeText = clipboard();
     vi.useFakeTimers();
     const { result, rerender } = renderHook(() => useSecretClipboard(toast));
-    await act(async () => void (await result.current(haslo, "login")));
+    await act(async () => void (await result.current(readPassword, "login")));
     expect(toast).toHaveBeenCalledExactlyOnceWith("Skopiowano login");
     act(() => vi.advanceTimersByTime(60_000));
-    zablokuj(rerender);
-    expect(writeText).toHaveBeenCalledExactlyOnceWith(HASLO);
+    lock(rerender);
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(MASTER_PASSWORD);
   });
 
-  it("blokada w trakcie odszyfrowania: nic nie trafia do schowka", async () => {
-    const writeText = schowek();
-    const { obietnica, koniec } = odroczony<string | null>();
+  it("a lock during decryption: nothing reaches the clipboard", async () => {
+    const writeText = clipboard();
+    const { promise, resolve } = deferred<string | null>();
     const { result, rerender } = renderHook(() => useSecretClipboard(toast));
-    const wynik = result.current(() => obietnica, "hasło");
-    zablokuj(rerender);
-    await act(async () => koniec(HASLO));
-    expect(await wynik).toBe(false);
+    const outcome = result.current(() => promise, "hasło");
+    lock(rerender);
+    await act(async () => resolve(MASTER_PASSWORD));
+    expect(await outcome).toBe(false);
     expect(writeText).not.toHaveBeenCalled();
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])("blokada w trakcie zapisu do schowka czyści go od razu, bez komunikatu (czyszczenie: %s)", async (clearClipboard) => {
+  it.each([true, false])("a lock while writing to the clipboard clears it at once, without a message (clearing: %s)", async (clearClipboard) => {
     vault.settings = { clearClipboard };
-    const writeText = schowek();
-    const { obietnica, koniec } = odroczony<void>();
-    writeText.mockReturnValueOnce(obietnica);
+    const writeText = clipboard();
+    const { promise, resolve } = deferred<void>();
+    writeText.mockReturnValueOnce(promise);
     const { result, rerender } = renderHook(() => useSecretClipboard(toast));
-    let wynik!: Promise<boolean>;
-    await act(async () => void (wynik = result.current(haslo, "hasło")));
-    expect(writeText).toHaveBeenCalledWith(HASLO);
-    zablokuj(rerender);
-    await act(async () => koniec());
-    expect(await wynik).toBe(false);
+    let outcome!: Promise<boolean>;
+    await act(async () => void (outcome = result.current(readPassword, "hasło")));
+    expect(writeText).toHaveBeenCalledWith(MASTER_PASSWORD);
+    lock(rerender);
+    await act(async () => resolve());
+    expect(await outcome).toBe(false);
     expect(writeText).toHaveBeenLastCalledWith("");
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it("blokada i odmontowanie przed upływem 30 s czyszczą schowek od razu", async () => {
-    const writeText = schowek();
+  it("a lock and an unmount before 30 s clear the clipboard at once", async () => {
+    const writeText = clipboard();
     const { result, rerender } = renderHook(() => useSecretClipboard(toast));
-    await act(async () => void (await result.current(haslo, "hasło")));
-    zablokuj(rerender);
-    expect(writeText.mock.calls).toEqual([[HASLO], [""]]);
+    await act(async () => void (await result.current(readPassword, "hasło")));
+    lock(rerender);
+    expect(writeText.mock.calls).toEqual([[MASTER_PASSWORD], [""]]);
 
-    vault.status = "odblokowany";
-    const drugi = renderHook(() => useSecretClipboard(toast));
-    await act(async () => void (await drugi.result.current(haslo, "hasło")));
-    drugi.unmount();
-    expect(writeText.mock.calls).toEqual([[HASLO], [""], [HASLO], [""]]);
+    vault.status = "unlocked";
+    const second = renderHook(() => useSecretClipboard(toast));
+    await act(async () => void (await second.result.current(readPassword, "hasło")));
+    second.unmount();
+    expect(writeText.mock.calls).toEqual([[MASTER_PASSWORD], [""], [MASTER_PASSWORD], [""]]);
   });
 
-  // Next chowa opuszczoną trasę w <Activity>: ten sam hook znika i wraca
-  it("wyjście z ekranu i powrót: schowek czyści się, kopiowanie w toku przepada, a następne działa", async () => {
-    const writeText = schowek();
+  // Next hides a left route in <Activity>: the same hook disappears and comes back
+  it("leaving the screen and coming back: the clipboard is cleared, copying in progress is dropped, and the next one works", async () => {
+    const writeText = clipboard();
     let mode: "visible" | "hidden" = "visible";
-    const wynik = { kopiuj: (() => {}) as unknown as ReturnType<typeof useSecretClipboard> };
-    const Ekran = () => {
-      const kopiuj = useSecretClipboard(toast);
+    const outcome = { copy: (() => {}) as unknown as ReturnType<typeof useSecretClipboard> };
+    const Harness = () => {
+      const copy = useSecretClipboard(toast);
       useEffect(() => {
-        wynik.kopiuj = kopiuj;
+        outcome.copy = copy;
       });
       return null;
     };
-    const drzewo = () => (
+    const tree = () => (
       <Activity mode={mode}>
-        <Ekran />
+        <Harness />
       </Activity>
     );
-    const { rerender } = render(drzewo());
-    const przelacz = (m: typeof mode) => {
+    const { rerender } = render(tree());
+    const toggle = (m: typeof mode) => {
       mode = m;
-      rerender(drzewo());
+      rerender(tree());
     };
-    await act(async () => void (await wynik.kopiuj(haslo, "hasło")));
-    const { obietnica, koniec } = odroczony<string | null>();
-    const wToku = wynik.kopiuj(() => obietnica, "hasło");
-    przelacz("hidden");
-    expect(writeText.mock.calls).toEqual([[HASLO], [""]]);
-    przelacz("visible");
-    await act(async () => koniec(HASLO));
-    expect(await wToku).toBe(false);
+    await act(async () => void (await outcome.copy(readPassword, "hasło")));
+    const { promise, resolve } = deferred<string | null>();
+    const inProgress = outcome.copy(() => promise, "hasło");
+    toggle("hidden");
+    expect(writeText.mock.calls).toEqual([[MASTER_PASSWORD], [""]]);
+    toggle("visible");
+    await act(async () => resolve(MASTER_PASSWORD));
+    expect(await inProgress).toBe(false);
     expect(writeText).toHaveBeenCalledTimes(2);
-    await act(async () => expect(await wynik.kopiuj(haslo, "hasło")).toBe(true));
-    expect(writeText).toHaveBeenLastCalledWith(HASLO);
+    await act(async () => expect(await outcome.copy(readPassword, "hasło")).toBe(true));
+    expect(writeText).toHaveBeenLastCalledWith(MASTER_PASSWORD);
   });
 
-  it("bez fokusu okna czyszczenie czeka na powrót do karty", async () => {
-    const writeText = schowek(false);
+  it("without window focus clearing waits for the return to the tab", async () => {
+    const writeText = clipboard(false);
     vi.useFakeTimers();
     const { result } = renderHook(() => useSecretClipboard(toast));
-    await act(async () => void (await result.current(haslo, "hasło")));
+    await act(async () => void (await result.current(readPassword, "hasło")));
     act(() => vi.advanceTimersByTime(30_000));
     expect(writeText).toHaveBeenCalledTimes(1);
     await act(async () => window.dispatchEvent(new Event("focus")));
     expect(writeText).toHaveBeenLastCalledWith("");
   });
 
-  it("wolniejsze wcześniejsze kopiowanie nie nadpisuje nowszego", async () => {
-    const writeText = schowek();
-    const { obietnica, koniec } = odroczony<string | null>();
+  it("a slower earlier copy does not overwrite a newer one", async () => {
+    const writeText = clipboard();
+    const { promise, resolve } = deferred<string | null>();
     const { result } = renderHook(() => useSecretClipboard(toast));
-    const pierwsze = result.current(() => obietnica, "hasło do A");
+    const first = result.current(() => promise, "hasło do A");
     await act(async () => void (await result.current(async () => "hasło-B", "hasło do B")));
-    await act(async () => koniec(HASLO));
-    expect(await pierwsze).toBe(false);
+    await act(async () => resolve(MASTER_PASSWORD));
+    expect(await first).toBe(false);
     expect(writeText).toHaveBeenCalledExactlyOnceWith("hasło-B");
   });
 
-  it("błąd odszyfrowania albo schowka: komunikat bez treści błędu", async () => {
-    const writeText = schowek();
+  it("a decryption or clipboard error: a message without the error's content", async () => {
+    const writeText = clipboard();
     const { result } = renderHook(() => useSecretClipboard(toast));
-    await act(async () => expect(await result.current(() => Promise.reject(new Error(HASLO)), "hasło")).toBe(false));
+    await act(async () => expect(await result.current(() => Promise.reject(new Error(MASTER_PASSWORD)), "hasło")).toBe(false));
     expect(writeText).not.toHaveBeenCalled();
-    writeText.mockRejectedValueOnce(new Error(HASLO));
-    await act(async () => expect(await result.current(haslo, "hasło")).toBe(false));
+    writeText.mockRejectedValueOnce(new Error(MASTER_PASSWORD));
+    await act(async () => expect(await result.current(readPassword, "hasło")).toBe(false));
     expect(toast.error.mock.calls).toEqual([["Nie udało się skopiować."], ["Nie udało się skopiować."]]);
     expect(toast).not.toHaveBeenCalled();
   });

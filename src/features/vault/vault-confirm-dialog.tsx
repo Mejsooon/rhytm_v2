@@ -1,19 +1,19 @@
 "use client";
 
-// „Pytaj o hasło przy podglądzie”: hasło główne przed pokazaniem albo skopiowaniem sekretu.
-// To bramka na ekranie (ktoś przy odblokowanym komputerze), nie dodatkowe szyfrowanie.
+// "Pytaj o hasło przy podglądzie": the master password before a secret is shown or copied. It is a gate on the screen
+// (someone at an unlocked computer), not extra encryption.
 import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ETYKIETA, FERR, FLD, POLE, SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
-import type { Wynik } from "./vault-provider";
+import type { VaultResult } from "./vault-provider";
 
-export function VaultConfirmDialog({ verify, onDone }: { verify: (password: string) => Promise<Wynik>; onDone: (ok: boolean) => void }) {
-  const [haslo, setHaslo] = useState("");
-  const [blad, setBlad] = useState<string | null>(null);
-  const [trwa, setTrwa] = useState(false);
+export function VaultConfirmDialog({ verify, onDone }: { verify: (password: string) => Promise<VaultResult>; onDone: (ok: boolean) => void }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
   const id = useId();
 
   return (
@@ -22,11 +22,11 @@ export function VaultConfirmDialog({ verify, onDone }: { verify: (password: stri
       kk=":: sejf · potwierdzenie"
       title="Potwierdź hasłem głównym"
       description="To hasło główne sejfu, nie hasło do konta."
-      // Anulować można także w trakcie sprawdzania
+      // It can be cancelled during the check too
       pending={false}
       onClose={() => onDone(false)}
       actions={
-        <Button type="submit" form={id} className="px-4" disabled={haslo === "" || trwa}>
+        <Button type="submit" form={id} className="px-4" disabled={password === "" || pending}>
           Potwierdź
         </Button>
       }
@@ -36,35 +36,35 @@ export function VaultConfirmDialog({ verify, onDone }: { verify: (password: stri
         className={FLD}
         onSubmit={(e) => {
           e.preventDefault();
-          if (haslo === "" || trwa) return;
-          const wpisane = haslo;
-          setHaslo("");
-          setBlad(null);
-          setTrwa(true);
-          void verify(wpisane).then((wynik) => {
-            setTrwa(false);
-            if (wynik.ok) onDone(true);
-            else setBlad(wynik.message);
+          if (password === "" || pending) return;
+          const typed = password;
+          setPassword("");
+          setError(null);
+          setPending(true);
+          void verify(typed).then((result) => {
+            setPending(false);
+            if (result.ok) onDone(true);
+            else setError(result.message);
           });
         }}
       >
         <input type="text" autoComplete="username" value="Sejf rhytm (hasło główne)" readOnly hidden aria-hidden="true" tabIndex={-1} />
-        <label htmlFor={`${id}-haslo`} className={ETYKIETA}>
+        <label htmlFor={`${id}-password`} className={ETYKIETA}>
           Hasło główne
         </label>
         <Input
-          id={`${id}-haslo`}
+          id={`${id}-password`}
           type="password"
           autoComplete="current-password"
-          value={haslo}
-          aria-invalid={blad !== null}
-          aria-describedby={`${id}-blad`}
-          onChange={(e) => setHaslo(e.target.value)}
+          value={password}
+          aria-invalid={error !== null}
+          aria-describedby={`${id}-error`}
+          onChange={(e) => setPassword(e.target.value)}
           className={cn(POLE, "font-sans")}
         />
-        {blad && (
-          <span id={`${id}-blad`} role="alert" className={FERR}>
-            {blad}
+        {error && (
+          <span id={`${id}-error`} role="alert" className={FERR}>
+            {error}
           </span>
         )}
       </form>

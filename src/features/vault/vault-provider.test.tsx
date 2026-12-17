@@ -12,42 +12,42 @@ const { getVault, createVault, rewrapVaultAction, resetVault } = vi.hoisted(() =
 vi.mock("./get-vault", () => ({ getVault }));
 vi.mock("./actions", () => ({ createVault, rewrapVault: rewrapVaultAction, resetVault }));
 
-// unwrapDataKey owinięty w vi.fn, żeby w wybranych testach ręcznie odroczyć odwijanie klucza
+// unwrapDataKey wrapped in vi.fn, so that chosen tests can delay unwrapping the key by hand
 vi.mock("./crypto", async (importOriginal) => {
-  const oryginal = await importOriginal<typeof import("./crypto")>();
-  return { ...oryginal, unwrapDataKey: vi.fn(oryginal.unwrapDataKey) };
+  const original = await importOriginal<typeof import("./crypto")>();
+  return { ...original, unwrapDataKey: vi.fn(original.unwrapDataKey) };
 });
 
 import { createVaultMaterial, unwrapDataKey, type VaultMaterial } from "./crypto";
 import { LOCK_MS, readAttempts } from "./attempts";
 import { useVault, VaultProvider } from "./vault-provider";
 
-const HASLO = "poprawne-haslo-glowne";
-const PIEC_MIN = 5 * 60 * 1000;
-const prawdziweOdwijanie = vi.mocked(unwrapDataKey).getMockImplementation()!;
+const MASTER_PASSWORD = "poprawne-haslo-glowne";
+const FIVE_MIN = 5 * 60 * 1000;
+const realUnwrap = vi.mocked(unwrapDataKey).getMockImplementation()!;
 let material: VaultMaterial;
 let material2: VaultMaterial;
-let kluczTestowy: CryptoKey;
-const HASLO2 = "inne-haslo-glowne-2";
+let testKey: CryptoKey;
+const OTHER_PASSWORD = "inne-haslo-glowne-2";
 
 function wrapper({ children }: { children: React.ReactNode }) {
   return <VaultProvider>{children}</VaultProvider>;
 }
 
-// Renderuje provider i czeka, aż skończy się wstępne getVault
-async function zamontuj() {
-  const widok = renderHook(() => useVault(), { wrapper });
+// Renders the provider and waits until the initial getVault ends
+async function mount() {
+  const view = renderHook(() => useVault(), { wrapper });
   await act(async () => {});
   await act(async () => {});
-  return widok;
+  return view;
 }
 
 beforeAll(async () => {
-  // Prawdziwa kryptografia (PBKDF2 600 000 iteracji): materiał liczymy raz
-  const pierwszy = await createVaultMaterial(HASLO);
-  material = pierwszy.material;
-  kluczTestowy = pierwszy.key;
-  material2 = (await createVaultMaterial(HASLO2)).material;
+  // Real cryptography (PBKDF2, 600,000 iterations): the material is computed once
+  const first = await createVaultMaterial(MASTER_PASSWORD);
+  material = first.material;
+  testKey = first.key;
+  material2 = (await createVaultMaterial(OTHER_PASSWORD)).material;
 }, 30000);
 
 beforeEach(() => {
@@ -68,152 +68,152 @@ afterEach(() => {
   rewrapVaultAction.mockReset();
   resetVault.mockReset();
   localStorage.clear();
-  vi.mocked(unwrapDataKey).mockReset().mockImplementation(prawdziweOdwijanie);
+  vi.mocked(unwrapDataKey).mockReset().mockImplementation(realUnwrap);
 });
 
-// Odpowiedź serwera po zmianie hasła na innym urządzeniu (nowszy materiał, hasło HASLO2)
-const nowszySejf = () => ({
+// The server's answer after a password change on another device (newer material, OTHER_PASSWORD)
+const newerVault = () => ({
   ok: true,
   userId: "u1",
   vault: { ...material2, generation: 3, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-05T10:00:00Z" },
 });
-const BLAD = { ok: false, message: "Nie udało się połączyć z sejfem. Spróbuj ponownie." };
+const VAULT_ERROR = { ok: false, message: "Nie udało się połączyć z sejfem. Spróbuj ponownie." };
 
 describe("VaultProvider", () => {
-  it("po unlock status odblokowany, po 5 min bez aktywności zablokowany", async () => {
-    const widok = await zamontuj();
-    expect(widok.result.current.status).toBe("zablokowany");
-    expect(widok.result.current.generation).toBe(3);
+  it("after unlock the status is unlocked, after 5 min without activity locked", async () => {
+    const view = await mount();
+    expect(view.result.current.status).toBe("locked");
+    expect(view.result.current.generation).toBe(3);
 
-    let wynik: unknown;
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.unlock(HASLO);
+      result = await view.result.current.unlock(MASTER_PASSWORD);
     });
-    expect(wynik).toEqual({ ok: true });
-    expect(widok.result.current.status).toBe("odblokowany");
+    expect(result).toEqual({ ok: true });
+    expect(view.result.current.status).toBe("unlocked");
 
     await act(async () => {
-      vi.advanceTimersByTime(PIEC_MIN - 2000);
+      vi.advanceTimersByTime(FIVE_MIN - 2000);
     });
-    expect(widok.result.current.status).toBe("odblokowany");
+    expect(view.result.current.status).toBe("unlocked");
     await act(async () => {
       vi.advanceTimersByTime(3000);
     });
-    expect(widok.result.current.status).toBe("zablokowany");
-    expect(widok.result.current.idleLock.current).toBe(true);
-    // Kolejna blokada, już z przycisku
+    expect(view.result.current.status).toBe("locked");
+    expect(view.result.current.idleLock.current).toBe(true);
+    // The next lock, this time from the button
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
-    act(() => widok.result.current.lock());
-    expect(widok.result.current.idleLock.current).toBe(false);
+    act(() => view.result.current.lock());
+    expect(view.result.current.idleLock.current).toBe(false);
   });
 
-  it("aktywność (zdarzenie zaufane) resetuje licznik", async () => {
-    // jsdom nie tworzy zdarzeń z isTrusted = true, więc wywołujemy nasłuch bezpośrednio
-    const nasluchy: { typ: string; fn: EventListener }[] = [];
-    const dodaj = window.addEventListener.bind(window);
-    vi.spyOn(window, "addEventListener").mockImplementation((typ, fn, opcje) => {
-      if (typeof fn === "function") nasluchy.push({ typ, fn });
-      dodaj(typ, fn, opcje);
+  it("activity (a trusted event) resets the countdown", async () => {
+    // jsdom does not create events with isTrusted = true, so the listener is called directly
+    const listeners: { type: string; fn: EventListener }[] = [];
+    const addListener = window.addEventListener.bind(window);
+    vi.spyOn(window, "addEventListener").mockImplementation((type, fn, options) => {
+      if (typeof fn === "function") listeners.push({ type, fn });
+      addListener(type, fn, options);
     });
-    const widok = await zamontuj();
+    const view = await mount();
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
     await act(async () => {
       vi.advanceTimersByTime(4 * 60 * 1000);
     });
     act(() => {
-      for (const n of nasluchy.filter((x) => x.typ === "pointerdown")) n.fn({ isTrusted: true } as Event);
+      for (const n of listeners.filter((x) => x.type === "pointerdown")) n.fn({ isTrusted: true } as Event);
     });
     await act(async () => {
       vi.advanceTimersByTime(4 * 60 * 1000);
     });
-    expect(widok.result.current.status).toBe("odblokowany");
+    expect(view.result.current.status).toBe("unlocked");
     await act(async () => {
       vi.advanceTimersByTime(61 * 1000);
     });
-    expect(widok.result.current.status).toBe("zablokowany");
+    expect(view.result.current.status).toBe("locked");
   });
 
-  it("zdarzenie syntetyczne (isTrusted = false) nie resetuje licznika", async () => {
-    const widok = await zamontuj();
+  it("a synthetic event (isTrusted = false) does not reset the countdown", async () => {
+    const view = await mount();
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
     await act(async () => {
       vi.advanceTimersByTime(4 * 60 * 1000);
     });
     act(() => {
-      // dispatchEvent ze skryptu daje isTrusted = false
-      for (const typ of ["pointerdown", "keydown", "wheel", "touchstart", "scroll"]) window.dispatchEvent(new Event(typ));
+      // dispatchEvent from a script gives isTrusted = false
+      for (const type of ["pointerdown", "keydown", "wheel", "touchstart", "scroll"]) window.dispatchEvent(new Event(type));
     });
     await act(async () => {
       vi.advanceTimersByTime(61 * 1000);
     });
-    expect(widok.result.current.status).toBe("zablokowany");
+    expect(view.result.current.status).toBe("locked");
   });
 
-  it("ukryta karta: po powrocie po 6 min od razu zablokowany", async () => {
-    const widok = await zamontuj();
+  it("a hidden tab: locked at once on return after 6 min", async () => {
+    const view = await mount();
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
-    // Skok zegara bez odpalania timerów (uśpiona karta), potem powrót na kartę
+    // The clock jumps without running timers (a sleeping tab), then a return to the tab
     vi.setSystemTime(Date.now() + 6 * 60 * 1000);
-    expect(widok.result.current.status).toBe("odblokowany");
+    expect(view.result.current.status).toBe("unlocked");
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    expect(widok.result.current.status).toBe("zablokowany");
+    expect(view.result.current.status).toBe("locked");
   });
 
-  it("lock czyści klucz (encrypt rzuca)", async () => {
-    const widok = await zamontuj();
+  it("lock clears the key (encrypt throws)", async () => {
+    const view = await mount();
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
-    const szyfrogram = await widok.result.current.encrypt("tajne");
-    expect(szyfrogram.g).toBe(3);
-    expect(await widok.result.current.decrypt(szyfrogram)).toBe("tajne");
+    const ciphertext = await view.result.current.encrypt("tajne");
+    expect(ciphertext.g).toBe(3);
+    expect(await view.result.current.decrypt(ciphertext)).toBe("tajne");
 
     act(() => {
-      widok.result.current.lock();
+      view.result.current.lock();
     });
-    expect(widok.result.current.status).toBe("zablokowany");
-    await expect(widok.result.current.encrypt("tajne")).rejects.toThrow("Nie zapisano. Sejf musi być odblokowany.");
-    expect(await widok.result.current.decrypt(szyfrogram)).toBeNull();
+    expect(view.result.current.status).toBe("locked");
+    await expect(view.result.current.encrypt("tajne")).rejects.toThrow("Nie zapisano. Sejf musi być odblokowany.");
+    expect(await view.result.current.decrypt(ciphertext)).toBeNull();
   });
 
-  it("złe hasło → Nieprawidłowe hasło główne.", async () => {
-    const widok = await zamontuj();
-    let wynik: unknown;
+  it("a wrong password gives \"Nieprawidłowe hasło główne.\"", async () => {
+    const view = await mount();
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.unlock("zle-haslo");
+      result = await view.result.current.unlock("zle-haslo");
     });
-    expect(wynik).toEqual({ ok: false, reason: "wrong", message: "Nieprawidłowe hasło główne. Zostały 4 próby." });
-    expect(widok.result.current.status).toBe("zablokowany");
+    expect(result).toEqual({ ok: false, reason: "wrong", message: "Nieprawidłowe hasło główne. Zostały 4 próby." });
+    expect(view.result.current.status).toBe("locked");
   });
 
-  it("brak WebCrypto → nieobslugiwany", async () => {
+  it("no WebCrypto gives unsupported", async () => {
     vi.stubGlobal("crypto", undefined);
-    const widok = await zamontuj();
-    expect(widok.result.current.status).toBe("nieobslugiwany");
+    const view = await mount();
+    expect(view.result.current.status).toBe("unsupported");
     expect(getVault).not.toHaveBeenCalled();
   });
 
-  it("brak sejfu → status brak", async () => {
+  it("no vault gives the status none", async () => {
     getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
-    const widok = await zamontuj();
-    expect(widok.result.current.status).toBe("brak");
-    expect(widok.result.current.generation).toBeNull();
+    const view = await mount();
+    expect(view.result.current.status).toBe("none");
+    expect(view.result.current.generation).toBeNull();
   });
 
-  it("onStaleGeneration blokuje i odświeża sejf", async () => {
-    const widok = await zamontuj();
+  it("onStaleGeneration locks and refreshes the vault", async () => {
+    const view = await mount();
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
     getVault.mockResolvedValue({
       ok: true,
@@ -221,338 +221,338 @@ describe("VaultProvider", () => {
       vault: { ...material, generation: 4, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-02T10:00:00Z" },
     });
     await act(async () => {
-      widok.result.current.onStaleGeneration();
+      view.result.current.onStaleGeneration();
     });
     await act(async () => {});
-    expect(widok.result.current.status).toBe("zablokowany");
-    expect(widok.result.current.generation).toBe(4);
-    await expect(widok.result.current.encrypt("x")).rejects.toThrow();
+    expect(view.result.current.status).toBe("locked");
+    expect(view.result.current.generation).toBe(4);
+    await expect(view.result.current.encrypt("x")).rejects.toThrow();
   });
 
-  it("reset czyści klucz i wraca do brak", async () => {
+  it("reset clears the key and goes back to none", async () => {
     resetVault.mockResolvedValue({ ok: true, cleared: 2 });
-    const widok = await zamontuj();
+    const view = await mount();
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
-    let wynik: unknown;
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.reset();
+      result = await view.result.current.reset();
     });
-    expect(wynik).toEqual({ ok: true, cleared: 2 });
-    expect(widok.result.current.status).toBe("brak");
-    await expect(widok.result.current.encrypt("x")).rejects.toThrow();
+    expect(result).toEqual({ ok: true, cleared: 2 });
+    expect(view.result.current.status).toBe("none");
+    await expect(view.result.current.encrypt("x")).rejects.toThrow();
   });
 
-  it("changePassword przekazuje updated_at i zapamiętuje nowy", async () => {
+  it("changePassword passes updated_at and remembers the new one", async () => {
     rewrapVaultAction.mockResolvedValue({ ok: true, updated_at: "2026-11-03T10:00:00Z" });
-    const widok = await zamontuj();
+    const view = await mount();
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
-    let wynik: unknown;
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.changePassword(HASLO, "nowe-haslo-glowne");
+      result = await view.result.current.changePassword(MASTER_PASSWORD, "nowe-haslo-glowne");
     });
-    expect(wynik).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true });
     expect(rewrapVaultAction).toHaveBeenCalledTimes(1);
     expect(rewrapVaultAction.mock.calls[0][1]).toBe("2026-11-01T10:00:00Z");
 
     rewrapVaultAction.mockResolvedValue({ ok: true, updated_at: "2026-11-04T10:00:00Z" });
     await act(async () => {
-      await widok.result.current.changePassword("nowe-haslo-glowne", "jeszcze-inne-haslo");
+      await view.result.current.changePassword("nowe-haslo-glowne", "jeszcze-inne-haslo");
     });
     expect(rewrapVaultAction.mock.calls[1][1]).toBe("2026-11-03T10:00:00Z");
   });
 
-  it("changePassword ze złym starym hasłem → Nieprawidłowe hasło główne.", async () => {
-    const widok = await zamontuj();
-    let wynik: unknown;
+  it("changePassword with a wrong old password gives \"Nieprawidłowe hasło główne.\"", async () => {
+    const view = await mount();
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.changePassword("zle", "nowe-haslo-glowne");
+      result = await view.result.current.changePassword("zle", "nowe-haslo-glowne");
     });
-    expect(wynik).toEqual({ ok: false, reason: "wrong", message: "Nieprawidłowe hasło główne. Zostały 4 próby." });
+    expect(result).toEqual({ ok: false, reason: "wrong", message: "Nieprawidłowe hasło główne. Zostały 4 próby." });
     expect(rewrapVaultAction).not.toHaveBeenCalled();
   });
 
-  it("nic nie trafia do localStorage/sessionStorage", async () => {
+  it("nothing reaches localStorage or sessionStorage", async () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
-    const widok = await zamontuj();
+    const view = await mount();
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
-    await widok.result.current.encrypt("tajne");
+    await view.result.current.encrypt("tajne");
     act(() => {
-      widok.result.current.lock();
+      view.result.current.lock();
     });
     expect(setItem).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
   });
 
-  it("zmiana hasła w innej karcie: stare hasło + nowszy updated_at → sukces", async () => {
-    const widok = await zamontuj();
+  it("password changed in another tab: the old password + a newer updated_at gives success", async () => {
+    const view = await mount();
     getVault.mockResolvedValue({
       ok: true,
       userId: "u1",
       vault: { ...material2, generation: 3, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-05T10:00:00Z" },
     });
-    let wynik: unknown;
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.unlock(HASLO2);
+      result = await view.result.current.unlock(OTHER_PASSWORD);
     });
-    expect(wynik).toEqual({ ok: true });
-    expect(widok.result.current.status).toBe("odblokowany");
+    expect(result).toEqual({ ok: true });
+    expect(view.result.current.status).toBe("unlocked");
   });
 
-  it("złe hasło i ten sam updated_at → Nieprawidłowe hasło główne. (bez ponawiania)", async () => {
-    const widok = await zamontuj();
-    let wynik: unknown;
+  it("a wrong password and the same updated_at give \"Nieprawidłowe hasło główne.\" (no retry)", async () => {
+    const view = await mount();
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.unlock(HASLO2);
+      result = await view.result.current.unlock(OTHER_PASSWORD);
     });
-    expect(wynik).toEqual({ ok: false, reason: "wrong", message: "Nieprawidłowe hasło główne. Zostały 4 próby." });
+    expect(result).toEqual({ ok: false, reason: "wrong", message: "Nieprawidłowe hasło główne. Zostały 4 próby." });
   });
 
-  it("changePassword: nowszy updated_at z innym materiałem → sukces z nowym oczekiwanym updated_at", async () => {
+  it("changePassword: a newer updated_at with other material gives success with the new expected updated_at", async () => {
     rewrapVaultAction.mockResolvedValue({ ok: true, updated_at: "2026-11-06T10:00:00Z" });
-    const widok = await zamontuj();
+    const view = await mount();
     getVault.mockResolvedValue({
       ok: true,
       userId: "u1",
       vault: { ...material2, generation: 3, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-05T10:00:00Z" },
     });
-    let wynik: unknown;
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.changePassword(HASLO2, "nowe-haslo-glowne");
+      result = await view.result.current.changePassword(OTHER_PASSWORD, "nowe-haslo-glowne");
     });
-    expect(wynik).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true });
     expect(rewrapVaultAction.mock.calls[0][1]).toBe("2026-11-05T10:00:00Z");
   });
 
-  it("za słabe hasło: setup i changePassword nie wołają serwera", async () => {
-    const widok = await zamontuj();
+  it("a password that is too weak: setup and changePassword do not call the server", async () => {
+    const view = await mount();
     let a: unknown;
     let b: unknown;
     await act(async () => {
-      a = await widok.result.current.setup("krotkie");
-      b = await widok.result.current.changePassword(HASLO, "krotkie");
+      a = await view.result.current.setup("krotkie");
+      b = await view.result.current.changePassword(MASTER_PASSWORD, "krotkie");
     });
-    // „Średnie” (12 znaków, 2 rodzaje) też jest poniżej progu „Mocne”
+    // "Średnie" (12 characters, 2 kinds) is also below the "Mocne" threshold
     let c: unknown;
     await act(async () => {
-      c = await widok.result.current.setup("abcdefghijk1");
+      c = await view.result.current.setup("abcdefghijk1");
     });
     expect(c).toEqual({ ok: false, message: "Hasło główne jest za słabe. Wymagane co najmniej „Mocne”." });
-    const komunikat = "Hasło główne jest za słabe. Wymagane co najmniej „Mocne”.";
-    expect(a).toEqual({ ok: false, message: komunikat });
-    expect(b).toEqual({ ok: false, message: komunikat });
+    const message = "Hasło główne jest za słabe. Wymagane co najmniej „Mocne”.";
+    expect(a).toEqual({ ok: false, message });
+    expect(b).toEqual({ ok: false, message });
     expect(createVault).not.toHaveBeenCalled();
     expect(rewrapVaultAction).not.toHaveBeenCalled();
   });
 
-  it("lock() w trakcie unlock: klucz się nie odradza", async () => {
-    const widok = await zamontuj();
-    let rozwiaz!: (k: CryptoKey) => void;
-    vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (rozwiaz = r)));
-    let obietnica!: Promise<unknown>;
+  it("lock() during unlock: the key does not come back", async () => {
+    const view = await mount();
+    let resolve!: (k: CryptoKey) => void;
+    vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+    let promise!: Promise<unknown>;
     await act(async () => {
-      obietnica = widok.result.current.unlock(HASLO);
+      promise = view.result.current.unlock(MASTER_PASSWORD);
     });
     act(() => {
-      widok.result.current.lock();
+      view.result.current.lock();
     });
-    let wynik: unknown;
+    let result: unknown;
     await act(async () => {
-      rozwiaz(kluczTestowy);
-      wynik = await obietnica;
+      resolve(testKey);
+      result = await promise;
     });
-    expect(wynik).toEqual({ ok: false, message: "Sejf został zablokowany. Spróbuj ponownie." });
-    expect(widok.result.current.status).toBe("zablokowany");
-    await expect(widok.result.current.encrypt("x")).rejects.toThrow();
+    expect(result).toEqual({ ok: false, message: "Sejf został zablokowany. Spróbuj ponownie." });
+    expect(view.result.current.status).toBe("locked");
+    await expect(view.result.current.encrypt("x")).rejects.toThrow();
   });
 
-  it("reset() w trakcie unlock: klucz się nie odradza", async () => {
+  it("reset() during unlock: the key does not come back", async () => {
     resetVault.mockResolvedValue({ ok: true, cleared: 0 });
-    const widok = await zamontuj();
-    let rozwiaz!: (k: CryptoKey) => void;
-    vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (rozwiaz = r)));
-    let obietnica!: Promise<unknown>;
+    const view = await mount();
+    let resolve!: (k: CryptoKey) => void;
+    vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+    let promise!: Promise<unknown>;
     await act(async () => {
-      obietnica = widok.result.current.unlock(HASLO);
+      promise = view.result.current.unlock(MASTER_PASSWORD);
     });
     await act(async () => {
-      await widok.result.current.reset();
+      await view.result.current.reset();
     });
-    let wynik: unknown;
+    let result: unknown;
     await act(async () => {
-      rozwiaz(kluczTestowy);
-      wynik = await obietnica;
+      resolve(testKey);
+      result = await promise;
     });
-    expect(wynik).toMatchObject({ ok: false });
-    expect(widok.result.current.status).toBe("brak");
-    await expect(widok.result.current.encrypt("x")).rejects.toThrow();
+    expect(result).toMatchObject({ ok: false });
+    expect(view.result.current.status).toBe("none");
+    await expect(view.result.current.encrypt("x")).rejects.toThrow();
   });
 
-  it("odmontowanie w trakcie unlock: klucz nie zostaje ustawiony", async () => {
-    const widok = await zamontuj();
-    const encrypt = widok.result.current.encrypt;
-    let rozwiaz!: (k: CryptoKey) => void;
-    vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (rozwiaz = r)));
-    let obietnica!: Promise<unknown>;
+  it("an unmount during unlock: the key is not set", async () => {
+    const view = await mount();
+    const encrypt = view.result.current.encrypt;
+    let resolve!: (k: CryptoKey) => void;
+    vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+    let promise!: Promise<unknown>;
     await act(async () => {
-      obietnica = widok.result.current.unlock(HASLO);
+      promise = view.result.current.unlock(MASTER_PASSWORD);
     });
-    widok.unmount();
-    let wynik: unknown;
+    view.unmount();
+    let result: unknown;
     await act(async () => {
-      rozwiaz(kluczTestowy);
-      wynik = await obietnica;
+      resolve(testKey);
+      result = await promise;
     });
-    expect(wynik).toMatchObject({ ok: false });
+    expect(result).toMatchObject({ ok: false });
     await expect(encrypt("x")).rejects.toThrow();
   });
 
-  it("lock() w trakcie setup: klucz się nie odradza", async () => {
+  it("lock() during setup: the key does not come back", async () => {
     getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
-    const widok = await zamontuj();
-    let rozwiaz!: (r: unknown) => void;
-    createVault.mockImplementationOnce(() => new Promise((r) => (rozwiaz = r)));
-    let obietnica!: Promise<unknown>;
+    const view = await mount();
+    let resolve!: (r: unknown) => void;
+    createVault.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+    let promise!: Promise<unknown>;
     await act(async () => {
-      obietnica = widok.result.current.setup("bardzo-dobre-haslo-123");
-      // createVaultMaterial liczy PBKDF2; czekamy, aż setup dojdzie do createVault
-      while (!rozwiaz) await new Promise((r) => setImmediate(r));
+      promise = view.result.current.setup("bardzo-dobre-haslo-123");
+      // createVaultMaterial runs PBKDF2, so wait until setup reaches createVault
+      while (!resolve) await new Promise((r) => setImmediate(r));
     });
     act(() => {
-      widok.result.current.lock();
+      view.result.current.lock();
     });
-    let wynik: unknown;
+    let result: unknown;
     await act(async () => {
-      rozwiaz({ ok: true, generation: 1 });
-      wynik = await obietnica;
+      resolve({ ok: true, generation: 1 });
+      result = await promise;
     });
-    expect(wynik).toMatchObject({ ok: false });
-    await expect(widok.result.current.encrypt("x")).rejects.toThrow();
+    expect(result).toMatchObject({ ok: false });
+    await expect(view.result.current.encrypt("x")).rejects.toThrow();
   });
 
-  it("zmiana generacji na serwerze przy odblokowanej karcie → zablokowany", async () => {
-    const widok = await zamontuj();
+  it("a changed generation on the server with an unlocked tab gives locked", async () => {
+    const view = await mount();
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
     getVault.mockResolvedValue({
       ok: true,
       userId: "u1",
       vault: { ...material, generation: 4, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-02T10:00:00Z" },
     });
-    // Złe stare hasło wymusza doczytanie sejfu (odswiez) przy odblokowanym kluczu
+    // A wrong old password forces the vault to be read again (refresh) with the key unlocked
     await act(async () => {
-      await widok.result.current.changePassword("zle-haslo-glowne", "nowe-haslo-glowne");
+      await view.result.current.changePassword("zle-haslo-glowne", "nowe-haslo-glowne");
     });
-    expect(widok.result.current.status).toBe("zablokowany");
-    expect(widok.result.current.generation).toBe(4);
-    await expect(widok.result.current.encrypt("x")).rejects.toThrow();
+    expect(view.result.current.status).toBe("locked");
+    expect(view.result.current.generation).toBe(4);
+    await expect(view.result.current.encrypt("x")).rejects.toThrow();
   });
 
   it.each([
-    ["serwer odmawia, bo sejf jest", () => createVault.mockResolvedValue({ ok: false, message: "Sejf już istnieje." })],
-    ["zginęła odpowiedź", () => createVault.mockRejectedValue(new Error("siec"))],
-  ])("setup: %s → zablokowany, do odblokowania", async (_, ustaw) => {
-    const zSejfem = await getVault();
+    ["the server refuses, because the vault exists", () => createVault.mockResolvedValue({ ok: false, message: "Sejf już istnieje." })],
+    ["the answer was lost", () => createVault.mockRejectedValue(new Error("siec"))],
+  ])("setup: %s → locked, ready to unlock", async (_, apply) => {
+    const withVault = await getVault();
     getVault.mockResolvedValueOnce({ ok: true, userId: "u1", vault: null });
-    const widok = await zamontuj();
-    expect(widok.result.current.status).toBe("brak");
-    ustaw();
-    getVault.mockResolvedValue(zSejfem);
-    let wynik: unknown;
+    const view = await mount();
+    expect(view.result.current.status).toBe("none");
+    apply();
+    getVault.mockResolvedValue(withVault);
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.setup("bardzo-dobre-haslo-123");
+      result = await view.result.current.setup("bardzo-dobre-haslo-123");
     });
-    expect(wynik).toEqual({ ok: false, reason: "exists", message: "Sejf już istnieje. Odblokuj go hasłem głównym." });
-    expect(widok.result.current.status).toBe("zablokowany");
+    expect(result).toEqual({ ok: false, reason: "exists", message: "Sejf już istnieje. Odblokuj go hasłem głównym." });
+    expect(view.result.current.status).toBe("locked");
   });
 
-  it("setup: błąd zapisu bez sejfu na serwerze zostawia tworzenie", async () => {
+  it("setup: a save error without a vault on the server leaves the creation screen", async () => {
     getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
     createVault.mockResolvedValue({ ok: false, message: "Nie udało się zapisać." });
-    const widok = await zamontuj();
-    let wynik: unknown;
+    const view = await mount();
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.setup("bardzo-dobre-haslo-123");
+      result = await view.result.current.setup("bardzo-dobre-haslo-123");
     });
-    expect(wynik).toEqual({ ok: false, message: "Nie udało się zapisać." });
-    expect(widok.result.current.status).toBe("brak");
+    expect(result).toEqual({ ok: false, message: "Nie udało się zapisać." });
+    expect(view.result.current.status).toBe("none");
   });
 
-  it("pierwszy getVault rzuca: status ladowanie, unlock ponawia pobranie", async () => {
+  it("the first getVault throws: the status is loading, unlock fetches again", async () => {
     getVault.mockRejectedValueOnce(new Error("siec"));
-    const widok = await zamontuj();
-    expect(widok.result.current.status).toBe("ladowanie");
-    let wynik: unknown;
+    const view = await mount();
+    expect(view.result.current.status).toBe("loading");
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.unlock(HASLO);
+      result = await view.result.current.unlock(MASTER_PASSWORD);
     });
-    expect(wynik).toEqual({ ok: true });
-    expect(widok.result.current.status).toBe("odblokowany");
+    expect(result).toEqual({ ok: true });
+    expect(view.result.current.status).toBe("unlocked");
   });
 
-  it("wyjątek akcji serwerowej → komunikat zamiast rzucenia", async () => {
+  it("an exception in a server action gives a message instead of throwing", async () => {
     resetVault.mockRejectedValue(new Error("siec"));
-    const widok = await zamontuj();
-    let wynik: unknown;
+    const view = await mount();
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.reset();
+      result = await view.result.current.reset();
     });
-    expect(wynik).toEqual({ ok: false, message: "Nie udało się połączyć z sejfem. Spróbuj ponownie." });
+    expect(result).toEqual({ ok: false, message: "Nie udało się połączyć z sejfem. Spróbuj ponownie." });
   });
 
-  it("odmontowanie: wcześniej pobrane encrypt rzuca", async () => {
-    const widok = await zamontuj();
+  it("unmount: an encrypt taken earlier throws", async () => {
+    const view = await mount();
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
-    const encrypt = widok.result.current.encrypt;
-    widok.unmount();
+    const encrypt = view.result.current.encrypt;
+    view.unmount();
     await expect(encrypt("x")).rejects.toThrow();
   });
 });
 
-describe("licznik prób hasła głównego", () => {
-  // Złe hasła bez liczenia PBKDF2: odwinięcie klucza zwraca null
-  async function pomyl(widok: Awaited<ReturnType<typeof zamontuj>>, ile: number) {
-    let wynik: unknown;
-    for (let i = 0; i < ile; i++) {
+describe("master password attempt counter", () => {
+  // Wrong passwords without running PBKDF2: unwrapping the key returns null
+  async function enterWrong(view: Awaited<ReturnType<typeof mount>>, count: number) {
+    let result: unknown;
+    for (let i = 0; i < count; i++) {
       vi.mocked(unwrapDataKey).mockResolvedValueOnce(null);
       await act(async () => {
-        wynik = await widok.result.current.unlock("zle-haslo");
+        result = await view.result.current.unlock("zle-haslo");
       });
     }
-    return wynik;
+    return result;
   }
 
-  it("odmiana liczby prób, piąty błąd blokuje; blokada odmawia wszędzie bez PBKDF2 i bez żądania, po 5 min mija", async () => {
-    const widok = await zamontuj();
-    expect(widok.result.current.userId).toBe("u1");
-    expect(widok.result.current.attempts).toEqual({ left: 5, until: null });
-    await pomyl(widok, 1);
-    expect(widok.result.current.attempts).toEqual({ left: 4, until: null });
-    expect(await pomyl(widok, 3)).toMatchObject({ message: "Nieprawidłowe hasło główne. Została 1 próba." });
-    expect(await pomyl(widok, 1)).toEqual({
+  it("wording of the attempt count, the fifth failure locks; the lock refuses everywhere without PBKDF2 and without a request, and ends after 5 min", async () => {
+    const view = await mount();
+    expect(view.result.current.userId).toBe("u1");
+    expect(view.result.current.attempts).toEqual({ left: 5, until: null });
+    await enterWrong(view, 1);
+    expect(view.result.current.attempts).toEqual({ left: 4, until: null });
+    expect(await enterWrong(view, 3)).toMatchObject({ message: "Nieprawidłowe hasło główne. Została 1 próba." });
+    expect(await enterWrong(view, 1)).toEqual({
       ok: false,
       reason: "wrong",
       message: "Nieprawidłowe hasło główne. Sejf zablokowany na 5 min.",
     });
-    expect(widok.result.current.attempts).toEqual({ left: 0, until: Date.now() + LOCK_MS });
+    expect(view.result.current.attempts).toEqual({ left: 0, until: Date.now() + LOCK_MS });
 
     const pbkdf2 = vi.spyOn(crypto.subtle, "deriveKey");
     vi.mocked(unwrapDataKey).mockClear();
     getVault.mockClear();
     vi.setSystemTime(Date.now() + 55_000);
-    const odmowa = { ok: false, reason: "blocked", message: "Za dużo błędnych prób. Spróbuj za 4:05." };
+    const refusal = { ok: false, reason: "blocked", message: "Za dużo błędnych prób. Spróbuj za 4:05." };
     await act(async () => {
-      expect(await widok.result.current.unlock(HASLO)).toEqual(odmowa);
-      expect(await widok.result.current.changePassword(HASLO, "nowe-haslo-glowne")).toEqual(odmowa);
+      expect(await view.result.current.unlock(MASTER_PASSWORD)).toEqual(refusal);
+      expect(await view.result.current.changePassword(MASTER_PASSWORD, "nowe-haslo-glowne")).toEqual(refusal);
     });
     expect(pbkdf2).not.toHaveBeenCalled();
     expect(unwrapDataKey).not.toHaveBeenCalled();
@@ -561,399 +561,399 @@ describe("licznik prób hasła głównego", () => {
     await act(async () => {
       vi.advanceTimersByTime(LOCK_MS);
     });
-    expect(widok.result.current.attempts).toEqual({ left: 5, until: null });
-    let wynik: unknown;
+    expect(view.result.current.attempts).toEqual({ left: 5, until: null });
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.unlock(HASLO);
+      result = await view.result.current.unlock(MASTER_PASSWORD);
     });
-    expect(wynik).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true });
   });
 
-  it("dobre hasło i reset zerują licznik", async () => {
+  it("a right password and a reset clear the counter", async () => {
     resetVault.mockResolvedValue({ ok: true, cleared: 0 });
-    const widok = await zamontuj();
-    await pomyl(widok, 2);
+    const view = await mount();
+    await enterWrong(view, 2);
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
-    expect(widok.result.current.attempts.left).toBe(5);
+    expect(view.result.current.attempts.left).toBe(5);
     expect(readAttempts("u1").left).toBe(5);
-    act(() => widok.result.current.lock());
-    await pomyl(widok, 5);
+    act(() => view.result.current.lock());
+    await enterWrong(view, 5);
     await act(async () => {
-      await widok.result.current.reset();
+      await view.result.current.reset();
     });
-    expect(widok.result.current.attempts).toEqual({ left: 5, until: null });
+    expect(view.result.current.attempts).toEqual({ left: 5, until: null });
     expect(readAttempts("u1").left).toBe(5);
   });
 
   it.each([
-    ["wyjątek sieci", () => getVault.mockRejectedValue(new Error("siec"))],
-    ["błąd serwera", () => getVault.mockResolvedValue({ ok: false, message: "x" })],
-    ["brak sejfu na serwerze", () => getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null })],
-  ])("ponowny odczyt: %s → błąd sejfu, a nie złe hasło; licznik bez zmian", async (_nazwa, awaria) => {
-    const widok = await zamontuj();
-    awaria();
-    expect(await pomyl(widok, 1)).toEqual(BLAD);
+    ["a network exception", () => getVault.mockRejectedValue(new Error("siec"))],
+    ["a server error", () => getVault.mockResolvedValue({ ok: false, message: "x" })],
+    ["no vault on the server", () => getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null })],
+  ])("reading again: %s → a vault error, not a wrong password; the counter does not change", async (_name, breakReload) => {
+    const view = await mount();
+    breakReload();
+    expect(await enterWrong(view, 1)).toEqual(VAULT_ERROR);
     expect(readAttempts("u1").left).toBe(5);
   });
 
-  it("uszkodzony materiał z serwera: błąd sejfu bez PBKDF2 i bez zabranej próby; po naprawie odblokowuje", async () => {
-    const dobry = await getVault();
-    const zly = { ...dobry, vault: { ...dobry.vault, kdf: { ...material.kdf, iterations: 1 } } };
-    getVault.mockResolvedValue(zly);
-    const widok = await zamontuj();
+  it("damaged material from the server: a vault error without PBKDF2 and without a lost attempt; unlocks after the repair", async () => {
+    const good = await getVault();
+    const broken = { ...good, vault: { ...good.vault, kdf: { ...material.kdf, iterations: 1 } } };
+    getVault.mockResolvedValue(broken);
+    const view = await mount();
     await act(async () => {
-      expect(await widok.result.current.unlock(HASLO)).toEqual(BLAD);
-      expect(await widok.result.current.changePassword(HASLO, "nowe-haslo-glowne")).toEqual(BLAD);
+      expect(await view.result.current.unlock(MASTER_PASSWORD)).toEqual(VAULT_ERROR);
+      expect(await view.result.current.changePassword(MASTER_PASSWORD, "nowe-haslo-glowne")).toEqual(VAULT_ERROR);
     });
     expect(unwrapDataKey).not.toHaveBeenCalled();
-    getVault.mockResolvedValue(dobry);
+    getVault.mockResolvedValue(good);
     await act(async () => {
-      expect(await widok.result.current.unlock(HASLO)).toEqual({ ok: true });
+      expect(await view.result.current.unlock(MASTER_PASSWORD)).toEqual({ ok: true });
     });
-    // Uszkodzony dopiero przy doczytaniu po nieudanej próbie
-    getVault.mockResolvedValue(zly);
-    expect(await pomyl(widok, 1)).toEqual(BLAD);
+    // Damaged only in the read after a failed attempt
+    getVault.mockResolvedValue(broken);
+    expect(await enterWrong(view, 1)).toEqual(VAULT_ERROR);
     expect(readAttempts("u1").left).toBe(5);
   });
 
-  it("wynik z inną kartą jest wspólny: zapis drugiej karty odświeża stan", async () => {
-    const widok = await zamontuj();
+  it("the result is shared with another tab: a save in the second tab refreshes the state", async () => {
+    const view = await mount();
     localStorage.setItem("rhytm-vault-tries:u1", JSON.stringify({ left: 2, until: null }));
     act(() => void window.dispatchEvent(new StorageEvent("storage")));
-    expect(widok.result.current.attempts).toEqual({ left: 2, until: null });
+    expect(view.result.current.attempts).toEqual({ left: 2, until: null });
   });
 
-  it("blokada w trakcie próby: ani zabranej próby, ani zerowania", async () => {
-    const widok = await zamontuj();
-    await pomyl(widok, 2);
-    let rozwiaz!: (k: CryptoKey | null) => void;
-    for (const klucz of [null, kluczTestowy]) {
-      vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (rozwiaz = r)));
-      let obietnica!: Promise<unknown>;
+  it("a lock during an attempt: no lost attempt and no clearing", async () => {
+    const view = await mount();
+    await enterWrong(view, 2);
+    let resolve!: (k: CryptoKey | null) => void;
+    for (const key of [null, testKey]) {
+      vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+      let promise!: Promise<unknown>;
       await act(async () => {
-        obietnica = widok.result.current.unlock("x");
+        promise = view.result.current.unlock("x");
       });
-      act(() => widok.result.current.lock());
+      act(() => view.result.current.lock());
       await act(async () => {
-        rozwiaz(klucz);
-        await obietnica;
+        resolve(key);
+        await promise;
       });
     }
     expect(readAttempts("u1").left).toBe(3);
   });
 
-  describe("pytanie o hasło przy podglądzie", () => {
-    async function odblokowanyZPytaniem() {
+  describe("password question on reveal", () => {
+    async function unlockedWithQuestion() {
       getVault.mockResolvedValue({
         ...(await getVault()),
         settings: { lockMin: 5, clearClipboard: true, askOnReveal: true },
       });
-      const widok = await zamontuj();
-      vi.mocked(unwrapDataKey).mockResolvedValueOnce(kluczTestowy);
+      const view = await mount();
+      vi.mocked(unwrapDataKey).mockResolvedValueOnce(testKey);
       await act(async () => {
-        await widok.result.current.unlock(HASLO);
+        await view.result.current.unlock(MASTER_PASSWORD);
       });
-      return widok;
+      return view;
     }
-    const potwierdz = async (haslo: string) => {
-      fireEvent.change(screen.getByLabelText("Hasło główne"), { target: { value: haslo } });
+    const confirm = async (password: string) => {
+      fireEvent.change(screen.getByLabelText("Hasło główne"), { target: { value: password } });
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Potwierdź" }));
       });
     };
 
-    it("pokazuje złe hasło z liczbą prób, błąd połączenia i blokadę; okno zostaje", async () => {
-      const widok = await odblokowanyZPytaniem();
-      const wynik = vi.fn();
-      await act(async () => void widok.result.current.confirmReveal().then(wynik));
+    it("shows a wrong password with the attempt count, a connection error and the lock; the dialog stays", async () => {
+      const view = await unlockedWithQuestion();
+      const result = vi.fn();
+      await act(async () => void view.result.current.confirmReveal().then(result));
 
       vi.mocked(unwrapDataKey).mockResolvedValue(null);
-      await potwierdz("zle");
+      await confirm("zle");
       expect(screen.getByText("Nieprawidłowe hasło główne. Zostały 4 próby.")).toBeInTheDocument();
       getVault.mockRejectedValueOnce(new Error("siec"));
-      await potwierdz("zle");
-      expect(screen.getByText(BLAD.message)).toBeInTheDocument();
-      for (let i = 0; i < 4; i++) await potwierdz("zle");
+      await confirm("zle");
+      expect(screen.getByText(VAULT_ERROR.message)).toBeInTheDocument();
+      for (let i = 0; i < 4; i++) await confirm("zle");
       expect(screen.getByText("Nieprawidłowe hasło główne. Sejf zablokowany na 5 min.")).toBeInTheDocument();
-      vi.mocked(unwrapDataKey).mockResolvedValue(kluczTestowy);
-      await potwierdz(HASLO);
+      vi.mocked(unwrapDataKey).mockResolvedValue(testKey);
+      await confirm(MASTER_PASSWORD);
       expect(screen.getByText("Za dużo błędnych prób. Spróbuj za 5:00.")).toBeInTheDocument();
-      expect(wynik).not.toHaveBeenCalled();
-      act(() => widok.result.current.lock());
+      expect(result).not.toHaveBeenCalled();
+      act(() => view.result.current.lock());
       await act(async () => {});
-      expect(wynik).toHaveBeenCalledWith(false);
+      expect(result).toHaveBeenCalledWith(false);
     });
 
-    it("hasło zmienione na innym urządzeniu: nowe przechodzi po doczytaniu, licznik bez zmian", async () => {
-      const widok = await odblokowanyZPytaniem();
-      getVault.mockResolvedValue(nowszySejf());
-      const wynik = vi.fn();
-      await act(async () => void widok.result.current.confirmReveal().then(wynik));
-      vi.mocked(unwrapDataKey).mockImplementation(async (_h, m) => (m.wrapped_key === material2.wrapped_key ? kluczTestowy : null));
-      await potwierdz(HASLO2);
-      expect(wynik).toHaveBeenCalledWith(true);
+    it("password changed on another device: the new one passes after a reload, the counter does not change", async () => {
+      const view = await unlockedWithQuestion();
+      getVault.mockResolvedValue(newerVault());
+      const result = vi.fn();
+      await act(async () => void view.result.current.confirmReveal().then(result));
+      vi.mocked(unwrapDataKey).mockImplementation(async (_password, m) => (m.wrapped_key === material2.wrapped_key ? testKey : null));
+      await confirm(OTHER_PASSWORD);
+      expect(result).toHaveBeenCalledWith(true);
       expect(readAttempts("u1").left).toBe(5);
     });
 
-    it("drugie pytanie przy otwartym oknie zaczyna z pustym polem i bez starego błędu", async () => {
-      const widok = await odblokowanyZPytaniem();
-      const pierwsze = vi.fn();
-      await act(async () => void widok.result.current.confirmReveal().then(pierwsze));
+    it("a second question with the dialog open starts with an empty field and without the old error", async () => {
+      const view = await unlockedWithQuestion();
+      const first = vi.fn();
+      await act(async () => void view.result.current.confirmReveal().then(first));
       vi.mocked(unwrapDataKey).mockResolvedValueOnce(null);
-      await potwierdz("zle");
+      await confirm("zle");
       fireEvent.change(screen.getByLabelText("Hasło główne"), { target: { value: "wpisane" } });
-      await act(async () => void widok.result.current.confirmReveal());
-      expect(pierwsze).toHaveBeenCalledWith(false);
+      await act(async () => void view.result.current.confirmReveal());
+      expect(first).toHaveBeenCalledWith(false);
       expect(screen.getByLabelText("Hasło główne")).toHaveValue("");
       expect(screen.queryByText(/Nieprawidłowe hasło główne/)).not.toBeInTheDocument();
     });
 
-    it("sprawdzenie z anulowanego pytania nie odpowiada na następne", async () => {
-      const widok = await odblokowanyZPytaniem();
-      const pierwsze = vi.fn();
-      const drugie = vi.fn();
-      let rozwiaz!: (k: CryptoKey) => void;
-      vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (rozwiaz = r)));
-      await act(async () => void widok.result.current.confirmReveal().then(pierwsze));
-      await potwierdz(HASLO);
+    it("a check from a cancelled question does not answer the next one", async () => {
+      const view = await unlockedWithQuestion();
+      const first = vi.fn();
+      const second = vi.fn();
+      let resolve!: (k: CryptoKey) => void;
+      vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+      await act(async () => void view.result.current.confirmReveal().then(first));
+      await confirm(MASTER_PASSWORD);
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Anuluj" }));
       });
-      await act(async () => void widok.result.current.confirmReveal().then(drugie));
-      await act(async () => rozwiaz(kluczTestowy));
-      expect(pierwsze).toHaveBeenCalledWith(false);
-      expect(drugie).not.toHaveBeenCalled();
+      await act(async () => void view.result.current.confirmReveal().then(second));
+      await act(async () => resolve(testKey));
+      expect(first).toHaveBeenCalledWith(false);
+      expect(second).not.toHaveBeenCalled();
       expect(screen.getByRole("button", { name: "Potwierdź" })).toBeInTheDocument();
     });
   });
 
-  it("changePassword: nowe hasło z innego urządzenia przechodzi, licznik bez zmian", async () => {
+  it("changePassword: a new password from another device passes, the counter does not change", async () => {
     rewrapVaultAction.mockResolvedValue({ ok: true, updated_at: "2026-11-06T10:00:00Z" });
-    const widok = await zamontuj();
-    getVault.mockResolvedValue(nowszySejf());
+    const view = await mount();
+    getVault.mockResolvedValue(newerVault());
     await act(async () => {
-      expect(await widok.result.current.changePassword(HASLO2, "nowe-haslo-glowne")).toEqual({ ok: true });
+      expect(await view.result.current.changePassword(OTHER_PASSWORD, "nowe-haslo-glowne")).toEqual({ ok: true });
     });
     expect(readAttempts("u1").left).toBe(5);
   });
 });
 
-describe("wczytanie, szkic i zmiana konta", () => {
-  const SZKIC = { v: 1, g: 3, iv: "AAAAAAAAAAAAAAAA", ct: "AAAAAAAAAAAAAAAAAAAAAA==" } as const;
+describe("loading, draft and account change", () => {
+  const DRAFT = { v: 1, g: 3, iv: "AAAAAAAAAAAAAAAA", ct: "AAAAAAAAAAAAAAAAAAAAAA==" } as const;
 
-  it("nieudane pierwsze wczytanie → loadFailed, retry() wczytuje", async () => {
+  it("a failed first load sets loadFailed, retry() loads", async () => {
     getVault.mockRejectedValueOnce(new Error("siec")).mockResolvedValueOnce({ ok: false, message: "x" });
-    const widok = await zamontuj();
-    expect(widok.result.current.loadFailed).toBe(true);
-    await act(async () => widok.result.current.retry());
-    expect(widok.result.current.loadFailed).toBe(true);
-    await act(async () => widok.result.current.retry());
-    expect(widok.result.current.loadFailed).toBe(false);
-    expect(widok.result.current.status).toBe("zablokowany");
+    const view = await mount();
+    expect(view.result.current.loadFailed).toBe(true);
+    await act(async () => view.result.current.retry());
+    expect(view.result.current.loadFailed).toBe(true);
+    await act(async () => view.result.current.retry());
+    expect(view.result.current.loadFailed).toBe(false);
+    expect(view.result.current.status).toBe("locked");
   });
 
-  it("nieudane odświeżenie wczytanego sejfu nie jest błędem wczytania", async () => {
-    const widok = await zamontuj();
+  it("a failed refresh of a loaded vault is not a load error", async () => {
+    const view = await mount();
     getVault.mockRejectedValue(new Error("siec"));
-    await act(async () => widok.result.current.onStaleGeneration());
-    expect(widok.result.current.loadFailed).toBe(false);
+    await act(async () => view.result.current.onStaleGeneration());
+    expect(view.result.current.loadFailed).toBe(false);
   });
 
-  it("szkic przeżywa lock(), znika po reset() i po odmontowaniu", async () => {
+  it("the draft survives lock() and is gone after reset() and after an unmount", async () => {
     resetVault.mockResolvedValue({ ok: true, cleared: 0 });
-    const widok = await zamontuj();
-    const szkic = widok.result.current.draft;
-    szkic.current = SZKIC;
-    act(() => widok.result.current.lock());
-    expect(szkic.current).toEqual(SZKIC);
+    const view = await mount();
+    const draft = view.result.current.draft;
+    draft.current = DRAFT;
+    act(() => view.result.current.lock());
+    expect(draft.current).toEqual(DRAFT);
     await act(async () => {
-      await widok.result.current.reset();
+      await view.result.current.reset();
     });
-    expect(szkic.current).toBeNull();
-    szkic.current = SZKIC;
-    widok.unmount();
-    expect(szkic.current).toBeNull();
+    expect(draft.current).toBeNull();
+    draft.current = DRAFT;
+    view.unmount();
+    expect(draft.current).toBeNull();
   });
 
-  it("saveDraft i readDraft: szkic zaszyfrowany, najnowszy wygrywa, null go kasuje także w trakcie szyfrowania", async () => {
-    const widok = await zamontuj();
-    const v = () => widok.result.current;
-    await act(async () => void (await v().unlock(HASLO)));
-    // Pierwsze szyfrowanie kończy się ostatnie
-    const szyfruj = crypto.subtle.encrypt.bind(crypto.subtle);
-    let pusc!: () => void;
-    const czekaj = new Promise<void>((r) => (pusc = r));
+  it("saveDraft and readDraft: the draft is encrypted, the newest wins, null removes it also during encryption", async () => {
+    const view = await mount();
+    const v = () => view.result.current;
+    await act(async () => void (await v().unlock(MASTER_PASSWORD)));
+    // The first encryption ends last
+    const realEncrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
     vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...a) => {
-      await czekaj;
-      return szyfruj(...a);
+      await gate;
+      return realEncrypt(...a);
     });
-    const stary = v().saveDraft("stary");
+    const older = v().saveDraft("stary");
     await v().saveDraft("nowy-tekst");
-    pusc();
-    await stary;
+    release();
+    await older;
     expect(JSON.stringify(v().draft.current)).not.toContain("nowy-tekst");
     expect(v().draft.current).toMatchObject({ v: 1, g: 3 });
     expect(await v().readDraft()).toBe("nowy-tekst");
 
-    const wToku = v().saveDraft("po-zapisie");
+    const inProgress = v().saveDraft("po-zapisie");
     await v().saveDraft(null);
-    await wToku;
+    await inProgress;
     expect(v().draft.current).toBeNull();
 
-    v().draft.current = SZKIC;
+    v().draft.current = DRAFT;
     expect(await v().readDraft()).toBeNull();
     expect(v().draft.current).toBeNull();
   });
 
-  it("blokada w trakcie szyfrowania szkicu zostawia najnowszy, a późniejszy bez klucza go nie unieważnia", async () => {
-    const widok = await zamontuj();
-    const v = () => widok.result.current;
-    await act(async () => void (await v().unlock(HASLO)));
-    const wToku = v().saveDraft("ostatni");
+  it("a lock while encrypting the draft keeps the newest, and a later one without the key does not cancel it", async () => {
+    const view = await mount();
+    const v = () => view.result.current;
+    await act(async () => void (await v().unlock(MASTER_PASSWORD)));
+    const inProgress = v().saveDraft("ostatni");
     await act(async () => {
       v().lock();
-      await Promise.all([wToku, v().saveDraft("za późno")]);
+      await Promise.all([inProgress, v().saveDraft("za późno")]);
     });
     expect(v().draft.current).not.toBeNull();
     expect(await v().readDraft()).toBeNull();
     expect(v().draft.current).not.toBeNull();
-    await act(async () => void (await v().unlock(HASLO)));
+    await act(async () => void (await v().unlock(MASTER_PASSWORD)));
     expect(await v().readDraft()).toBe("ostatni");
   });
 
-  it("reset w trakcie szyfrowania: szkic poprzedniego sejfu nie zostaje", async () => {
+  it("a reset during encryption: the draft of the previous vault does not stay", async () => {
     resetVault.mockResolvedValue({ ok: true, cleared: 0 });
-    const widok = await zamontuj();
-    await act(async () => void (await widok.result.current.unlock(HASLO)));
-    let pusc!: () => void;
-    const czekaj = new Promise<void>((r) => (pusc = r));
-    const szyfruj = crypto.subtle.encrypt.bind(crypto.subtle);
+    const view = await mount();
+    await act(async () => void (await view.result.current.unlock(MASTER_PASSWORD)));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const realEncrypt = crypto.subtle.encrypt.bind(crypto.subtle);
     vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...a) => {
-      await czekaj;
-      return szyfruj(...a);
+      await gate;
+      return realEncrypt(...a);
     });
-    const wToku = widok.result.current.saveDraft("stary sejf");
-    await act(async () => void (await widok.result.current.reset()));
-    pusc();
-    await act(async () => wToku);
-    expect(widok.result.current.draft.current).toBeNull();
+    const inProgress = view.result.current.saveDraft("stary sejf");
+    await act(async () => void (await view.result.current.reset()));
+    release();
+    await act(async () => inProgress);
+    expect(view.result.current.draft.current).toBeNull();
   });
 
-  it("inne konto z tą samą generacją: klucz i szkic poprzedniego znikają, licznik nowego konta", async () => {
-    const widok = await zamontuj();
+  it("another account with the same generation: the previous key and draft are gone, the counter is the new account's", async () => {
+    const view = await mount();
     await act(async () => {
-      await widok.result.current.unlock(HASLO);
+      await view.result.current.unlock(MASTER_PASSWORD);
     });
-    widok.result.current.draft.current = SZKIC;
+    view.result.current.draft.current = DRAFT;
     localStorage.setItem("rhytm-vault-tries:u2", JSON.stringify({ left: 3, until: null }));
-    getVault.mockResolvedValue({ ...nowszySejf(), userId: "u2" });
-    let wynik: unknown;
+    getVault.mockResolvedValue({ ...newerVault(), userId: "u2" });
+    let result: unknown;
     await act(async () => {
-      wynik = await widok.result.current.changePassword("zle", "nowe-haslo-glowne");
+      result = await view.result.current.changePassword("zle", "nowe-haslo-glowne");
     });
-    expect(wynik).toEqual({ ok: false, message: "Sejf został zablokowany. Spróbuj ponownie." });
-    expect(widok.result.current.status).toBe("zablokowany");
-    expect(widok.result.current.userId).toBe("u2");
-    expect(widok.result.current.draft.current).toBeNull();
-    expect(widok.result.current.attempts.left).toBe(3);
+    expect(result).toEqual({ ok: false, message: "Sejf został zablokowany. Spróbuj ponownie." });
+    expect(view.result.current.status).toBe("locked");
+    expect(view.result.current.userId).toBe("u2");
+    expect(view.result.current.draft.current).toBeNull();
+    expect(view.result.current.attempts.left).toBe(3);
     expect(readAttempts("u1").left).toBe(5);
-    await expect(widok.result.current.encrypt("x")).rejects.toThrow();
+    await expect(view.result.current.encrypt("x")).rejects.toThrow();
   });
 
-  it("sejf założony od nowa w trakcie próby: klucz starej generacji nie wchodzi", async () => {
-    const widok = await zamontuj();
-    let rozwiaz!: (k: CryptoKey) => void;
-    vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (rozwiaz = r)));
-    let obietnica!: Promise<unknown>;
+  it("a vault created anew during an attempt: the key of the old generation does not get in", async () => {
+    const view = await mount();
+    let resolve!: (k: CryptoKey) => void;
+    vi.mocked(unwrapDataKey).mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+    let promise!: Promise<unknown>;
     await act(async () => {
-      obietnica = widok.result.current.unlock(HASLO);
+      promise = view.result.current.unlock(MASTER_PASSWORD);
     });
-    getVault.mockResolvedValue({ ...nowszySejf(), vault: { ...nowszySejf().vault, generation: 4 } });
-    await act(async () => widok.result.current.retry());
-    let wynik: unknown;
+    getVault.mockResolvedValue({ ...newerVault(), vault: { ...newerVault().vault, generation: 4 } });
+    await act(async () => view.result.current.retry());
+    let result: unknown;
     await act(async () => {
-      rozwiaz(kluczTestowy);
-      wynik = await obietnica;
+      resolve(testKey);
+      result = await promise;
     });
-    expect(wynik).toMatchObject({ ok: false });
-    expect(widok.result.current.status).toBe("zablokowany");
-    await expect(widok.result.current.encrypt("x")).rejects.toThrow();
+    expect(result).toMatchObject({ ok: false });
+    expect(view.result.current.status).toBe("locked");
+    await expect(view.result.current.encrypt("x")).rejects.toThrow();
   });
 });
 
-it("wylogowanie w innej karcie zabiera klucz", async () => {
-  // jsdom nie umie odświeżyć karty i tylko to zgłasza
-  const zgloszenia = vi.spyOn(console, "error").mockImplementation(() => {});
-  const widok = await zamontuj();
-  await act(async () => void (await widok.result.current.unlock(HASLO)));
-  expect(widok.result.current.status).toBe("odblokowany");
+it("signing out in another tab takes the key away", async () => {
+  // jsdom cannot reload a tab and only reports that
+  const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+  const view = await mount();
+  await act(async () => void (await view.result.current.unlock(MASTER_PASSWORD)));
+  expect(view.result.current.status).toBe("unlocked");
   getVault.mockResolvedValue({ ok: false, signedOut: true });
-  await act(async () => widok.result.current.retry());
-  expect(widok.result.current.status).toBe("zablokowany");
-  await expect(widok.result.current.encrypt("x")).rejects.toThrow();
-  zgloszenia.mockRestore();
+  await act(async () => view.result.current.retry());
+  expect(view.result.current.status).toBe("locked");
+  await expect(view.result.current.encrypt("x")).rejects.toThrow();
+  errorLog.mockRestore();
 });
 
-describe("kilka kart", () => {
-  // Wiadomość trafia do pozostałych kanałów o tej nazwie, jak w przeglądarce
-  class Kanal {
-    static otwarte = new Set<Kanal>();
+describe("several tabs", () => {
+  // A message reaches the other channels of this name, as in a browser
+  class Channel {
+    static open = new Set<Channel>();
     onmessage: ((e: { data: unknown }) => void) | null = null;
-    constructor(public nazwa: string) {
-      Kanal.otwarte.add(this);
+    constructor(public name: string) {
+      Channel.open.add(this);
     }
     postMessage(data: unknown) {
-      for (const k of Kanal.otwarte) if (k !== this && k.nazwa === this.nazwa) k.onmessage?.({ data });
+      for (const k of Channel.open) if (k !== this && k.name === this.name) k.onmessage?.({ data });
     }
     close() {
-      Kanal.otwarte.delete(this);
+      Channel.open.delete(this);
     }
   }
   beforeEach(() => {
-    Kanal.otwarte.clear();
-    vi.stubGlobal("BroadcastChannel", Kanal);
+    Channel.open.clear();
+    vi.stubGlobal("BroadcastChannel", Channel);
   });
-  const otworz = async () => {
-    const karta = await zamontuj();
+  const openTab = async () => {
+    const tab = await mount();
     await act(async () => {
-      await karta.result.current.unlock(HASLO);
+      await tab.result.current.unlock(MASTER_PASSWORD);
     });
-    expect(karta.result.current.status).toBe("odblokowany");
-    return karta;
+    expect(tab.result.current.status).toBe("unlocked");
+    return tab;
   };
 
-  it("przycisk blokuje sejf we wszystkich kartach", async () => {
-    const [a, b] = [await otworz(), await otworz()];
+  it("the button locks the vault in all tabs", async () => {
+    const [a, b] = [await openTab(), await openTab()];
     act(() => a.result.current.lock());
-    expect(a.result.current.status).toBe("zablokowany");
-    expect(b.result.current.status).toBe("zablokowany");
+    expect(a.result.current.status).toBe("locked");
+    expect(b.result.current.status).toBe("locked");
     expect(await b.result.current.decrypt({ v: 1, g: 3, iv: "", ct: "" })).toBeNull();
   });
 
-  it("bezczynność jednej karty nie blokuje drugiej, w której ktoś pracuje", async () => {
-    const a = await otworz();
-    await act(async () => void vi.advanceTimersByTime(PIEC_MIN - 2000));
-    const b = await otworz();
+  it("idleness of one tab does not lock another where someone is working", async () => {
+    const a = await openTab();
+    await act(async () => void vi.advanceTimersByTime(FIVE_MIN - 2000));
+    const b = await openTab();
     await act(async () => void vi.advanceTimersByTime(4000));
-    expect(a.result.current.status).toBe("zablokowany");
-    expect(b.result.current.status).toBe("odblokowany");
+    expect(a.result.current.status).toBe("locked");
+    expect(b.result.current.status).toBe("unlocked");
   });
 
-  it("reset w jednej karcie od razu zabiera klucz i sejf w drugiej", async () => {
-    const [a, b] = [await otworz(), await otworz()];
+  it("a reset in one tab takes the key and the vault away in the other at once", async () => {
+    const [a, b] = [await openTab(), await openTab()];
     resetVault.mockResolvedValue({ ok: true, cleared: 0 });
     getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
     await act(async () => {
       await a.result.current.reset();
     });
     await act(async () => {});
-    expect(b.result.current.status).toBe("brak");
+    expect(b.result.current.status).toBe("none");
   });
 
-  it("reset w jednej karcie nie kasuje niezapisanego hasła w drugiej", async () => {
-    const [a, b] = [await otworz(), await otworz()];
+  it("a reset in one tab does not erase an unsaved password in the other", async () => {
+    const [a, b] = [await openTab(), await openTab()];
     await act(async () => {
       await b.result.current.saveDraft("jeszcze-niezapisane");
     });
@@ -966,25 +966,25 @@ describe("kilka kart", () => {
     expect(await b.result.current.readDraft()).toBe("jeszcze-niezapisane");
   });
 
-  it("blokada w trakcie pierwszego wczytywania nie zostawia karty na „Wczytywanie…”", async () => {
-    const a = await otworz();
-    const gotowe = await getVault();
-    let oddaj!: (w: unknown) => void;
-    getVault.mockReturnValueOnce(new Promise((r) => (oddaj = r)));
-    const b = await zamontuj();
-    expect(b.result.current.status).toBe("ladowanie");
+  it("a lock during the first load does not leave the tab on \"Wczytywanie…\"", async () => {
+    const a = await openTab();
+    const answer = await getVault();
+    let respond!: (result: unknown) => void;
+    getVault.mockReturnValueOnce(new Promise((r) => (respond = r)));
+    const b = await mount();
+    expect(b.result.current.status).toBe("loading");
     act(() => a.result.current.lock());
-    await act(async () => oddaj(gotowe));
+    await act(async () => respond(answer));
     await act(async () => {});
-    expect(b.result.current.status).toBe("zablokowany");
+    expect(b.result.current.status).toBe("locked");
   });
 
-  it("strona odłożona w pamięci przeglądarki wraca zablokowana", async () => {
-    const a = await otworz();
-    const ukryj = (persisted: boolean) => act(() => void window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted })));
-    ukryj(false);
-    expect(a.result.current.status).toBe("odblokowany");
-    ukryj(true);
-    expect(a.result.current.status).toBe("zablokowany");
+  it("a page kept in the browser's memory comes back locked", async () => {
+    const a = await openTab();
+    const hidePage = (persisted: boolean) => act(() => void window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted })));
+    hidePage(false);
+    expect(a.result.current.status).toBe("unlocked");
+    hidePage(true);
+    expect(a.result.current.status).toBe("locked");
   });
 });

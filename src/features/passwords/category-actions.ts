@@ -10,25 +10,25 @@ import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 import type { Category } from "./model";
 
-const BRAK_KATEGORII = "Nie znaleziono kategorii.";
-const ZAJETA = "Taka kategoria już jest.";
-// Komunikaty z funkcji SQL (raise exception 'kod')
-const KOMUNIKATY: Record<string, string> = {
-  category_not_found: BRAK_KATEGORII,
+const CATEGORY_NOT_FOUND = "Nie znaleziono kategorii.";
+const CATEGORY_TAKEN = "Taka kategoria już jest.";
+// Messages for SQL functions (raise exception 'code')
+const MESSAGES: Record<string, string> = {
+  category_not_found: CATEGORY_NOT_FOUND,
   category_name: "Wpisz nazwę kategorii.",
-  category_taken: ZAJETA,
+  category_taken: CATEGORY_TAKEN,
   too_many_categories: "Masz już maksymalną liczbę kategorii (100).",
   last_category: "Ostatniej kategorii nie da się usunąć.",
   category_not_empty: "Ta kategoria ma hasła. Wybierz, dokąd je przenieść.",
 };
 
-// Id opcji to uuid, ale dawne opcje mogły mieć inne
+// An option id is a uuid, but old options may have had other ones
 const idSchema = z.string().min(1).max(100);
-// JS trim zdejmuje też tabulatory i twarde spacje, których SQL (btrim) nie zdejmuje; długość w znakach, jak char_length
+// JS trim also removes tabs and hard spaces, which SQL (btrim) does not; length in characters, like char_length
 const nameSchema = z
   .string()
   .trim()
-  .min(1, KOMUNIKATY.category_name)
+  .min(1, MESSAGES.category_name)
   .refine((n) => [...n].length <= 30, "Nazwa kategorii może mieć maksymalnie 30 znaków.");
 const undoSchema = z.looseObject({
   option: z.looseObject({ id: idSchema, label: z.string() }),
@@ -38,7 +38,7 @@ const undoSchema = z.looseObject({
   rows: z.array(idSchema),
 });
 
-async function zaloguj() {
+async function requireUser() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -47,60 +47,61 @@ async function zaloguj() {
   return { supabase };
 }
 
-function odswiez() {
-  for (const adres of ["/hasla", "/ustawienia/kosz"]) revalidatePath(adres);
+function refresh() {
+  for (const path of ["/hasla", "/ustawienia/kosz"]) revalidatePath(path);
 }
 
-// Nowa kategoria (id null) albo zmiana nazwy. „Cofnij” zmiany = saveCategory z `before`, nowej = deleteCategory(id, null).
+// A new category (id null) or a rename. "Cofnij" of a rename = saveCategory with `before`, of a new one =
+// deleteCategory(id, null).
 export async function saveCategory(i: { id: string | null; name: string }): Promise<ActionResult & { id?: string; before?: Category }> {
-  const { supabase } = await zaloguj();
+  const { supabase } = await requireUser();
   const parsed = z.object({ id: idSchema.nullable(), name: nameSchema }).safeParse(i);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const { id, name } = parsed.data;
 
-  // Poprzednia nazwa do „Cofnij”; odczyt przed zapisem, bo potem już jej nie ma
+  // The previous name for "Cofnij"; read before the save, because it is gone afterwards
   let before: Category | undefined;
   if (id !== null) {
-    const { data: pole, error: bladOdczytu } = await supabase
+    const { data: field, error: readError } = await supabase
       .from("page_fields")
       .select("config, page_blocks!inner(pages!inner(template_key, is_system))")
       .eq("name", "Kategoria")
       .eq("page_blocks.pages.template_key", "passwords")
       .eq("page_blocks.pages.is_system", true)
       .maybeSingle();
-    if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
-    const opcje = ((pole?.config as { options?: { id?: unknown; label?: unknown }[] } | null)?.options ?? []).filter((o) => o.id === id);
-    if (typeof opcje[0]?.label !== "string") return { ok: false, message: BRAK_KATEGORII };
-    before = { id, name: opcje[0].label };
+    if (readError) return { ok: false, message: BLAD_ZAPISU };
+    const options = ((field?.config as { options?: { id?: unknown; label?: unknown }[] } | null)?.options ?? []).filter((o) => o.id === id);
+    if (typeof options[0]?.label !== "string") return { ok: false, message: CATEGORY_NOT_FOUND };
+    before = { id, name: options[0].label };
   }
 
   const { data, error } = await supabase.rpc("save_password_category", { p_id: id, p_name: name });
-  if (error || typeof data !== "string") return { ok: false, message: KOMUNIKATY[error?.message ?? ""] ?? BLAD_ZAPISU };
-  odswiez();
+  if (error || typeof data !== "string") return { ok: false, message: MESSAGES[error?.message ?? ""] ?? BLAD_ZAPISU };
+  refresh();
   return before ? { ok: true, id: data, before } : { ok: true, id: data };
 }
 
-// to: dokąd przenieść wpisy; null tylko przy kategorii bez żywych wpisów (te z Kosza idą do „Prywatne”)
+// to: where to move the entries; null only for a category without live entries (those in the trash go to "Prywatne")
 export async function deleteCategory(id: string, to: string | null): Promise<ActionResult & { undo?: Json }> {
-  const { supabase } = await zaloguj();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_KATEGORII };
+  const { supabase } = await requireUser();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: CATEGORY_NOT_FOUND };
   if (to !== null && (to === id || !idSchema.safeParse(to).success)) return { ok: false, message: "Wybierz kategorię z listy." };
   const { data, error } = await supabase.rpc("delete_password_category", { p_id: id, p_to: to });
-  if (error) return { ok: false, message: KOMUNIKATY[error.message] ?? BLAD_ZAPISU };
-  odswiez();
+  if (error) return { ok: false, message: MESSAGES[error.message] ?? BLAD_ZAPISU };
+  refresh();
   return { ok: true, undo: data };
 }
 
 export async function undoDeleteCategory(undo: Json): Promise<ActionResult> {
-  const { supabase } = await zaloguj();
+  const { supabase } = await requireUser();
   const parsed = undoSchema.safeParse(undo);
   if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
   const { error } = await supabase.rpc("undo_delete_password_category", { p_undo: undo });
   if (error) {
-    // Bez nazwy, bo ten komunikat może zostać na ekranie po blokadzie sejfu
+    // Without the name, because this message may stay on the screen after the vault locks
     if (error.message === "category_taken") return { ok: false, message: "Nie można cofnąć: taka kategoria już jest." };
-    return { ok: false, message: KOMUNIKATY[error.message] ?? BLAD_ZAPISU };
+    return { ok: false, message: MESSAGES[error.message] ?? BLAD_ZAPISU };
   }
-  odswiez();
+  refresh();
   return { ok: true };
 }

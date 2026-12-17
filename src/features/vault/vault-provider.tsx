@@ -6,7 +6,7 @@ import { createVault, resetVault, rewrapVault as rewrapVaultAction, saveVaultSet
 import { addFailure, clearAttempts, MAX_TRIES, readAttempts, type Attempts } from "./attempts";
 import { getVault } from "./get-vault";
 import { vaultMaterialSchema } from "./schemas";
-import { DOMYSLNE_USTAWIENIA, type VaultSettings } from "./settings";
+import { DEFAULT_VAULT_SETTINGS, type VaultSettings } from "./settings";
 import { masterPasswordStrength, MASTER_MIN_STRENGTH } from "./strength";
 import { VaultConfirmDialog } from "./vault-confirm-dialog";
 import {
@@ -20,55 +20,60 @@ import {
   type VaultMaterial,
 } from "./crypto";
 
-// reason tylko przy haśle głównym: „wrong” = złe hasło (próba policzona), „blocked” = 5 minut przerwy po błędnych próbach;
-// „exists” tylko przy tworzeniu = sejf już jest i czeka na odblokowanie; brak reason = każdy inny błąd (sieć, sejf zablokowany w trakcie)
-type Porazka = { ok: false; message: string; reason?: "wrong" | "blocked" | "exists" };
-export type Wynik = { ok: true } | Porazka;
+// reason only for the master password: "wrong" = a wrong password (the attempt was counted), "blocked" = a 5 minute
+// break after failed attempts; "exists" only on creation = the vault is already there and waits to be unlocked; no
+// reason = any other error (network, vault locked in the meantime)
+type Failure = { ok: false; message: string; reason?: "wrong" | "blocked" | "exists" };
+export type VaultResult = { ok: true } | Failure;
 
 export type VaultState = {
-  status: "ladowanie" | "brak" | "zablokowany" | "odblokowany" | "nieobslugiwany";
+  status: "loading" | "none" | "locked" | "unlocked" | "unsupported";
   generation: number | null;
   createdAt: string | null;
   remainingMs: number;
-  setup(password: string): Promise<Wynik>;
-  unlock(password: string): Promise<Wynik>;
+  setup(password: string): Promise<VaultResult>;
+  unlock(password: string): Promise<VaultResult>;
   lock(): void;
   encrypt(text: string): Promise<SecretValue>;
   decrypt(v: SecretValue): Promise<string | null>;
-  changePassword(oldPw: string, newPw: string): Promise<Wynik>;
+  changePassword(oldPw: string, newPw: string): Promise<VaultResult>;
   reset(): Promise<{ ok: true; cleared: number } | { ok: false; message: string }>;
   onStaleGeneration(): void;
   settings: VaultSettings;
-  saveSettings(patch: Partial<VaultSettings>): Promise<Wynik>;
-  // Przy włączonym „Pytaj o hasło przy podglądzie” otwiera okno; false = anulowano albo sejf się zablokował
+  saveSettings(patch: Partial<VaultSettings>): Promise<VaultResult>;
+  // With "Pytaj o hasło przy podglądzie" on, opens a dialog; false = cancelled or the vault locked
   confirmReveal(): Promise<boolean>;
-  // Zamyka to okno jak „Anuluj”; leży nad trasą, więc ekran woła to przy wyjściu, żeby wpisane hasło główne nie zostało
+  // Closes that dialog like "Anuluj"; it lies above the route, so a screen calls this when it is left, and a typed
+  // master password does not stay
   cancelReveal(): void;
   userId: string | null;
   attempts: Attempts;
-  // Pierwsze wczytanie się nie udało (status zostaje „ladowanie”)
+  // The first load failed (the status stays "loading")
   loadFailed: boolean;
   retry(): void;
-  // Szkic okna hasła, tylko zaszyfrowany kluczem sejfu; przeżywa blokadę, znika po resecie i zmianie konta
+  // The draft of the password dialog, only encrypted with the vault key; it survives a lock and is gone after a reset
+  // or an account change
   draft: React.RefObject<SecretValue | null>;
-  // Szyfruje i zapamiętuje szkic, zostaje najnowszy; null = szkic niepotrzebny (zapis albo odrzucenie)
+  // Encrypts and remembers the draft, the newest one stays; null = the draft is no longer needed (saved or discarded)
   saveDraft(text: string | null): Promise<void>;
-  // Jawny szkic; null = nie ma go, sejf jest zamknięty albo szkic był nieczytelny i właśnie zniknął
+  // The plain draft; null = there is none, the vault is closed, or the draft was unreadable and has just been removed
   readDraft(): Promise<string | null>;
-  // Raz true, gdy szkic przepadł bez zapisu i odrzucenia: sejf założono od nowa w innej karcie albo szkicu nie da się odczytać
+  // true once when the draft was lost without being saved or discarded: the vault was created anew in another tab or
+  // the draft cannot be read
   takeDraftLoss(): boolean;
-  // Czy ostatnia blokada przyszła sama po bezczynności (a nie z przycisku albo zmiany sejfu gdzie indziej)
+  // Whether the last lock came by itself after idleness (and not from the button or a vault change elsewhere)
   idleLock: React.RefObject<boolean>;
 };
 
-// Karty tej samej przeglądarki: „lock” = zablokowano przyciskiem, „reset” = sejf usunięty. Klucz nigdy tędy nie idzie.
-const KANAL = "rhytm-sejf";
+// Tabs of the same browser: "lock" = locked with the button, "reset" = the vault was removed. The key never goes this
+// way. The name stays Polish, because tabs with an older version of the app listen to it.
+const CHANNEL = "rhytm-sejf";
 
-const AKTYWNOSC = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"] as const;
-const NIE_ZAPISANO = "Nie zapisano. Sejf musi być odblokowany.";
-const BLAD_SEJFU = "Nie udało się połączyć z sejfem. Spróbuj ponownie.";
-const ZABLOKOWANO = "Sejf został zablokowany. Spróbuj ponownie.";
-const ZA_SLABE = "Hasło główne jest za słabe. Wymagane co najmniej „Mocne”.";
+const ACTIVITY_EVENTS = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"] as const;
+const NOT_SAVED = "Nie zapisano. Sejf musi być odblokowany.";
+const VAULT_ERROR = "Nie udało się połączyć z sejfem. Spróbuj ponownie.";
+const LOCKED = "Sejf został zablokowany. Spróbuj ponownie.";
+const TOO_WEAK = "Hasło główne jest za słabe. Wymagane co najmniej „Mocne”.";
 
 const VaultContext = React.createContext<VaultState | null>(null);
 
@@ -79,7 +84,7 @@ export function useVault(): VaultState {
 }
 
 export function VaultProvider({ children }: { children: React.ReactNode }) {
-  const [status, setStatus] = React.useState<VaultState["status"]>("ladowanie");
+  const [status, setStatus] = React.useState<VaultState["status"]>("loading");
   const [generation, setGeneration] = React.useState<number | null>(null);
   const [createdAt, setCreatedAt] = React.useState<string | null>(null);
   const [remainingMs, setRemainingMs] = React.useState(0);
@@ -88,112 +93,114 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   const [attempts, setAttempts] = React.useState<Attempts>({ left: MAX_TRIES, until: null });
   const [loadFailed, setLoadFailed] = React.useState(false);
   const draft = React.useRef<SecretValue | null>(null);
-  const nrSzkicuRef = React.useRef(0);
-  const szkicPrzepadlRef = React.useRef(false);
+  const draftRequestRef = React.useRef(0);
+  const draftLostRef = React.useRef(false);
   const idleLock = React.useRef(false);
-  const [settings, setSettings] = React.useState<VaultSettings>(DOMYSLNE_USTAWIENIA);
-  // Czas blokady w ref, bo czytają go callbacki i nasłuch aktywności
-  const blokadaMsRef = React.useRef(DOMYSLNE_USTAWIENIA.lockMin * 60_000);
-  // Trwające pytanie o hasło przy podglądzie (null = okno zamknięte)
-  const [pytanie, setPytanie] = React.useState<{ nr: number; resolve: (ok: boolean) => void } | null>(null);
-  const pytanieRef = React.useRef<typeof pytanie>(null);
-  const nrPytaniaRef = React.useRef(0);
-  const odpowiedz = React.useCallback((ok: boolean) => {
-    pytanieRef.current?.resolve(ok);
-    pytanieRef.current = null;
-    setPytanie(null);
+  const [settings, setSettings] = React.useState<VaultSettings>(DEFAULT_VAULT_SETTINGS);
+  // The lock time is in a ref, because callbacks and the activity listener read it
+  const lockMsRef = React.useRef(DEFAULT_VAULT_SETTINGS.lockMin * 60_000);
+  // The current password question on reveal (null = the dialog is closed)
+  const [question, setQuestion] = React.useState<{ requestId: number; resolve: (ok: boolean) => void } | null>(null);
+  const questionRef = React.useRef<typeof question>(null);
+  const questionRequestRef = React.useRef(0);
+  const answer = React.useCallback((ok: boolean) => {
+    questionRef.current?.resolve(ok);
+    questionRef.current = null;
+    setQuestion(null);
   }, []);
 
-  // Klucz danych (nieeksportowalny CryptoKey) tylko w pamięci, nigdy w stanie Reacta ani w magazynie przeglądarki
+  // The data key (a non-exportable CryptoKey) only in memory, never in React state or browser storage
   const keyRef = React.useRef<CryptoKey | null>(null);
   const generationRef = React.useRef<number | null>(null);
-  // Materiał z serwera (owinięty klucz) wraz z updated_at do optymistycznej zmiany hasła
+  // The material from the server (the wrapped key) with updated_at for an optimistic password change
   const materialRef = React.useRef<(VaultMaterial & { updated_at: string }) | null>(null);
   const deadlineRef = React.useRef(0);
-  // Epoka rośnie przy każdej blokadzie/resecie/odmontowaniu: wolne operacje async z starą epoką nie mogą ustawić klucza
-  const epokaRef = React.useRef(0);
-  // Czy pierwsze getVault się udało (przy błędzie sieci status zostaje „ladowanie”)
-  const zaladowanoRef = React.useRef(false);
+  // The epoch grows on every lock, reset and unmount: slow async operations with an old epoch must not set the key
+  const epochRef = React.useRef(0);
+  // Whether the first getVault succeeded (on a network error the status stays "loading")
+  const loadedRef = React.useRef(false);
 
-  // Blokada: czyści referencję do klucza i zatrzymuje odliczanie
+  // Lock: clears the reference to the key and stops the countdown
   const lock = React.useCallback(() => {
-    epokaRef.current += 1;
+    epochRef.current += 1;
     keyRef.current = null;
     idleLock.current = false;
     deadlineRef.current = 0;
     setRemainingMs(0);
-    setStatus((s) => (s === "odblokowany" ? "zablokowany" : s));
-    odpowiedz(false);
-  }, [odpowiedz]);
+    setStatus((s) => (s === "unlocked" ? "locked" : s));
+    answer(false);
+  }, [answer]);
 
-  // Przycisk blokuje sejf także w pozostałych kartach; sama bezczynność nie, bo w innej karcie ktoś może właśnie pracować
-  const kanalRef = React.useRef<BroadcastChannel | null>(null);
-  const zablokujWszedzie = React.useCallback(() => {
+  // The button locks the vault in the other tabs too; idleness alone does not, because someone may be working in
+  // another tab
+  const channelRef = React.useRef<BroadcastChannel | null>(null);
+  const lockEverywhere = React.useCallback(() => {
     lock();
-    kanalRef.current?.postMessage("lock");
+    channelRef.current?.postMessage("lock");
   }, [lock]);
 
-  // Stan licznika dla ekranu; ten sam obiekt, gdy nic się nie zmieniło
-  const odswiezProby = React.useCallback(() => {
+  // The counter state for the screen; the same object when nothing changed
+  const refreshAttempts = React.useCallback(() => {
     if (!userIdRef.current) return;
-    const nowe = readAttempts(userIdRef.current);
-    setAttempts((a) => (a.left === nowe.left && a.until === nowe.until ? a : nowe));
+    const next = readAttempts(userIdRef.current);
+    setAttempts((a) => (a.left === next.left && a.until === next.until ? a : next));
   }, []);
 
-  // Inna karta zapisała błąd albo wyzerowała licznik
+  // Another tab saved a failure or cleared the counter
   React.useEffect(() => {
-    window.addEventListener("storage", odswiezProby);
-    return () => window.removeEventListener("storage", odswiezProby);
-  }, [odswiezProby]);
+    window.addEventListener("storage", refreshAttempts);
+    return () => window.removeEventListener("storage", refreshAttempts);
+  }, [refreshAttempts]);
 
-  // Koniec 5 minut; co sekundę zamiast jednego timera, bo ten gubi się po uśpieniu komputera i zmianie zegara
+  // The end of the 5 minutes; checked every second instead of one timer, which gets lost when the computer sleeps or
+  // the clock changes
   React.useEffect(() => {
     if (attempts.until === null) return;
-    const id = setInterval(odswiezProby, 1000);
+    const id = setInterval(refreshAttempts, 1000);
     return () => clearInterval(id);
-  }, [attempts.until, odswiezProby]);
+  }, [attempts.until, refreshAttempts]);
 
-  // Pobiera sejf z serwera i uzgadnia z nim materiał, generację i status.
-  // Odrzuca odpowiedź, jeśli w międzyczasie zmieniła się epoka; zmiana generacji lub brak sejfu czyści klucz.
-  const odswiez = React.useCallback(async (): Promise<boolean> => {
-    const epoka = epokaRef.current;
+  // Fetches the vault from the server and brings the material, generation and status in line with it. Drops the answer
+  // if the epoch changed in the meantime; a changed generation or a missing vault clears the key.
+  const refresh = React.useCallback(async (): Promise<boolean> => {
+    const epoch = epochRef.current;
     const res = await getVault().catch(() => null);
-    if (epoka !== epokaRef.current) return false;
+    if (epoch !== epochRef.current) return false;
     if (!res?.ok) {
-      // Wylogowanie w innej karcie: klucz znika od razu, a odświeżenie prowadzi na logowanie. Przy pierwszym odczycie
-      // karta jest świeżo wczytana, więc odświeżanie mogłoby się zapętlić.
-      if (res?.signedOut && zaladowanoRef.current) {
+      // Signed out in another tab: the key is gone at once, and a reload leads to the sign-in page. On the first read
+      // the tab has just been loaded, so reloading could loop.
+      if (res?.signedOut && loadedRef.current) {
         lock();
         window.location.reload();
       }
-      if (!zaladowanoRef.current) setLoadFailed(true);
+      if (!loadedRef.current) setLoadFailed(true);
       return false;
     }
-    zaladowanoRef.current = true;
+    loadedRef.current = true;
     setLoadFailed(false);
     if (res.settings) {
       setSettings(res.settings);
-      blokadaMsRef.current = res.settings.lockMin * 60_000;
+      lockMsRef.current = res.settings.lockMin * 60_000;
     }
 
-    // Inne konto (logowanie w drugiej karcie) może mieć ten sam numer generacji, więc sprawdzamy je osobno;
-    // blokuje też bez klucza, żeby unieważnić próbę odblokowania poprzedniego konta
-    const inneKonto = userIdRef.current !== null && userIdRef.current !== res.userId;
-    const innyKlucz = generationRef.current !== null && generationRef.current !== (res.vault?.generation ?? null);
-    // Innemu kontu nie mówimy o szkicu poprzedniego
-    if (inneKonto) szkicPrzepadlRef.current = false;
-    else if (innyKlucz && draft.current) szkicPrzepadlRef.current = true;
-    if (inneKonto || innyKlucz) draft.current = null;
-    if (inneKonto || (innyKlucz && keyRef.current)) lock();
+    // Another account (signed in from a second tab) may have the same generation number, so it is checked separately;
+    // it locks even without a key, to cancel an unlock attempt of the previous account
+    const otherAccount = userIdRef.current !== null && userIdRef.current !== res.userId;
+    const otherKey = generationRef.current !== null && generationRef.current !== (res.vault?.generation ?? null);
+    // Another account is not told about the draft of the previous one
+    if (otherAccount) draftLostRef.current = false;
+    else if (otherKey && draft.current) draftLostRef.current = true;
+    if (otherAccount || otherKey) draft.current = null;
+    if (otherAccount || (otherKey && keyRef.current)) lock();
     userIdRef.current = res.userId;
     setUserId(res.userId);
-    odswiezProby();
+    refreshAttempts();
     if (!res.vault) {
       materialRef.current = null;
       generationRef.current = null;
       setGeneration(null);
       setCreatedAt(null);
-      setStatus("brak");
+      setStatus("none");
       return true;
     }
     materialRef.current = {
@@ -205,150 +212,152 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     generationRef.current = res.vault.generation;
     setGeneration(res.vault.generation);
     setCreatedAt(res.vault.created_at);
-    setStatus(keyRef.current ? "odblokowany" : "zablokowany");
+    setStatus(keyRef.current ? "unlocked" : "locked");
     return true;
-  }, [lock, odswiezProby]);
+  }, [lock, refreshAttempts]);
 
   const retry = React.useCallback(() => {
     setLoadFailed(false);
-    void odswiez();
-  }, [odswiez]);
+    void refresh();
+  }, [refresh]);
 
-  // Start: bez WebCrypto sejf jest nieobsługiwany, inaczej wczytujemy materiał
+  // Start: without WebCrypto the vault is unsupported, otherwise the material is loaded
   React.useEffect(() => {
-    // Status ustawiamy po mikrozadaniu, nie synchronicznie w ciele efektu
+    // The status is set after a microtask, not synchronously in the effect body
     void Promise.resolve().then(() => {
-      if (!webCryptoAvailable()) setStatus("nieobslugiwany");
-      else return odswiez();
+      if (!webCryptoAvailable()) setStatus("unsupported");
+      else return refresh();
     });
     return () => {
-      // Odmontowanie providera też zwalnia klucz i unieważnia trwające operacje
-      epokaRef.current += 1;
+      // Unmounting the provider also releases the key and cancels running operations
+      epochRef.current += 1;
       keyRef.current = null;
       draft.current = null;
     };
-  }, [odswiez]);
+  }, [refresh]);
 
   React.useEffect(() => {
-    // Blokada unieważnia trwający odczyt sejfu, więc pierwszy trzeba zacząć od nowa, inaczej karta zostałaby na „Wczytywanie…”
-    const zablokuj = () => {
+    // A lock cancels a vault read in progress, so the first one must start over, otherwise the tab would stay on
+    // "Wczytywanie…"
+    const lockAndReload = () => {
       lock();
-      if (!zaladowanoRef.current && webCryptoAvailable()) void odswiez();
+      if (!loadedRef.current && webCryptoAvailable()) void refresh();
     };
-    // Przeglądarka może zachować opuszczoną stronę w pamięci i oddać ją po „wstecz” razem z kluczem
-    const naUkrycie = (e: PageTransitionEvent) => {
-      if (e.persisted) zablokuj();
+    // The browser may keep a left page in memory and bring it back with the key after "back"
+    const onPageHide = (e: PageTransitionEvent) => {
+      if (e.persisted) lockAndReload();
     };
-    window.addEventListener("pagehide", naUkrycie);
-    const kanal = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(KANAL);
-    kanalRef.current = kanal;
-    if (kanal)
-      kanal.onmessage = (e: MessageEvent) => {
-        if (e.data !== "reset") return zablokuj();
-        // Z niezapisanym hasłem na ekranie czekamy, aż użytkownik je skopiuje: stary klucz i tak niczego już nie otworzy,
-        // a zapis odrzuci serwer i dopiero wtedy okno zamknie sejf (onStaleGeneration)
+    window.addEventListener("pagehide", onPageHide);
+    const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
+    channelRef.current = channel;
+    if (channel)
+      channel.onmessage = (e: MessageEvent) => {
+        if (e.data !== "reset") return lockAndReload();
+        // With an unsaved password on the screen, wait until the user copies it: the old key opens nothing anyway, the
+        // server rejects the save, and only then the dialog closes the vault (onStaleGeneration)
         if (keyRef.current && draft.current) return;
         lock();
-        void odswiez();
+        void refresh();
       };
     return () => {
-      window.removeEventListener("pagehide", naUkrycie);
-      kanalRef.current = null;
-      kanal?.close();
+      window.removeEventListener("pagehide", onPageHide);
+      channelRef.current = null;
+      channel?.close();
     };
-  }, [lock, odswiez]);
+  }, [lock, refresh]);
 
-  // Odliczanie i aktywność działają tylko przy odblokowanym sejfie
+  // The countdown and activity work only with the vault unlocked
   React.useEffect(() => {
-    if (status !== "odblokowany") return;
-    const sprawdz = () => {
-      const zostalo = deadlineRef.current - Date.now();
-      if (zostalo <= 0) {
+    if (status !== "unlocked") return;
+    const check = () => {
+      const left = deadlineRef.current - Date.now();
+      if (left <= 0) {
         lock();
         idleLock.current = true;
-      } else setRemainingMs(zostalo);
+      } else setRemainingMs(left);
     };
-    const naAktywnosc = (e: Event) => {
-      // Tylko prawdziwa aktywność użytkownika: zdarzenia wysłane skryptem nie przedłużają odblokowania
+    const onActivity = (e: Event) => {
+      // Only real user activity: events sent by a script do not extend the unlock
       if (!e.isTrusted) return;
-      deadlineRef.current = Date.now() + blokadaMsRef.current;
+      deadlineRef.current = Date.now() + lockMsRef.current;
     };
-    // Po powrocie na kartę sprawdzamy czas od razu (w tle timery bywają wstrzymane)
-    const naWidocznosc = () => {
-      if (document.visibilityState === "visible") sprawdz();
+    // On return to the tab the time is checked at once (timers may be paused in the background)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") check();
     };
-    const id = setInterval(sprawdz, 1000);
-    // scroll przewijanych kontenerów nie bąbelkuje, więc nasłuchujemy w fazie przechwytywania
-    for (const nazwa of AKTYWNOSC)
-      window.addEventListener(nazwa, naAktywnosc, nazwa === "scroll" ? { passive: true, capture: true } : { passive: true });
-    document.addEventListener("visibilitychange", naWidocznosc);
+    const id = setInterval(check, 1000);
+    // scroll of scrolled containers does not bubble, so it is listened to in the capture phase
+    for (const name of ACTIVITY_EVENTS)
+      window.addEventListener(name, onActivity, name === "scroll" ? { passive: true, capture: true } : { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       clearInterval(id);
-      for (const nazwa of AKTYWNOSC) window.removeEventListener(nazwa, naAktywnosc, nazwa === "scroll" ? { capture: true } : undefined);
-      document.removeEventListener("visibilitychange", naWidocznosc);
+      for (const name of ACTIVITY_EVENTS) window.removeEventListener(name, onActivity, name === "scroll" ? { capture: true } : undefined);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [status, lock]);
 
   const setup = React.useCallback(
-    async (password: string): Promise<Wynik> => {
-      if (masterPasswordStrength(password) < MASTER_MIN_STRENGTH) return { ok: false, message: ZA_SLABE };
-      if (!webCryptoAvailable()) return { ok: false, message: BLAD_SEJFU };
-      const epoka = epokaRef.current;
-      let blad = BLAD_SEJFU;
+    async (password: string): Promise<VaultResult> => {
+      if (masterPasswordStrength(password) < MASTER_MIN_STRENGTH) return { ok: false, message: TOO_WEAK };
+      if (!webCryptoAvailable()) return { ok: false, message: VAULT_ERROR };
+      const epoch = epochRef.current;
+      let message = VAULT_ERROR;
       try {
-        if (!zaladowanoRef.current) {
-          const zaladowano = await odswiez();
-          if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
-          if (!zaladowano) return { ok: false, message: BLAD_SEJFU };
+        if (!loadedRef.current) {
+          const loaded = await refresh();
+          if (epoch !== epochRef.current) return { ok: false, message: LOCKED };
+          if (!loaded) return { ok: false, message: VAULT_ERROR };
         }
         const { material, key } = await createVaultMaterial(password);
-        if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
+        if (epoch !== epochRef.current) return { ok: false, message: LOCKED };
         const res = await createVault(material);
-        if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
+        if (epoch !== epochRef.current) return { ok: false, message: LOCKED };
         if (res.ok) {
           keyRef.current = key;
           generationRef.current = res.generation;
           setGeneration(res.generation);
-          deadlineRef.current = Date.now() + blokadaMsRef.current;
-          setRemainingMs(blokadaMsRef.current);
-          setStatus("odblokowany");
-          // Doczytujemy created_at i updated_at (do późniejszej zmiany hasła); błąd nie cofa założonego sejfu
-          await odswiez();
+          deadlineRef.current = Date.now() + lockMsRef.current;
+          setRemainingMs(lockMsRef.current);
+          setStatus("unlocked");
+          // Reads created_at and updated_at (for a later password change); an error does not undo the created vault
+          await refresh();
           return { ok: true };
         }
-        blad = res.message;
+        message = res.message;
       } catch {}
-      if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
-      // Sejf mógł powstać w innej karcie albo zginęła sama odpowiedź: wtedy trzeba go odblokować, a nie tworzyć
-      await odswiez();
-      if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
+      if (epoch !== epochRef.current) return { ok: false, message: LOCKED };
+      // The vault may have been created in another tab, or only the answer was lost: then it must be unlocked, not
+      // created
+      await refresh();
+      if (epoch !== epochRef.current) return { ok: false, message: LOCKED };
       if (materialRef.current) return { ok: false, reason: "exists", message: "Sejf już istnieje. Odblokuj go hasłem głównym." };
-      return { ok: false, message: blad };
+      return { ok: false, message };
     },
-    [odswiez],
+    [refresh],
   );
 
-  // Jedna próba hasła głównego dla odblokowania, zmiany hasła i pytania przy podglądzie. `proba` zwraca null przy złym haśle.
-  // Błąd liczy się dopiero po sprawdzeniu z aktualnym materiałem z serwera, więc hasło zmienione na innym
-  // urządzeniu ani błąd sieci nie zabierają prób.
-  // Uszkodzony materiał to błąd sejfu: crypto.ts zwraca dla niego null tak samo jak dla złego hasła.
-  const sprobuj = React.useCallback(
-    async <T,>(proba: (m: VaultMaterial) => Promise<T | null>): Promise<{ ok: true; wynik: T; updatedAt: string } | Porazka> => {
-      const epoka = epokaRef.current;
+  // One attempt of the master password for unlocking, changing the password and the question on reveal. `attempt`
+  // returns null for a wrong password. A failure counts only after a check against the current material from the
+  // server, so a password changed on another device or a network error takes no attempts. Damaged material is a vault
+  // error: crypto.ts returns null for it just as for a wrong password.
+  const tryPassword = React.useCallback(
+    async <T,>(attempt: (m: VaultMaterial) => Promise<T | null>): Promise<{ ok: true; result: T; updatedAt: string } | Failure> => {
+      const epoch = epochRef.current;
       try {
-        // Brak materiału albo uszkodzony: serwer mógł go już naprawić, więc doczytujemy
-        if (!zaladowanoRef.current || !vaultMaterialSchema.safeParse(materialRef.current).success) {
-          const zaladowano = await odswiez();
-          if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
-          if (!zaladowano) return { ok: false, message: BLAD_SEJFU };
+        // No material, or it is damaged: the server may have repaired it already, so read it again
+        if (!loadedRef.current || !vaultMaterialSchema.safeParse(materialRef.current).success) {
+          const loaded = await refresh();
+          if (epoch !== epochRef.current) return { ok: false, message: LOCKED };
+          if (!loaded) return { ok: false, message: VAULT_ERROR };
         }
         let material = materialRef.current;
-        let generacja = generationRef.current;
-        const konto = userIdRef.current;
-        if (!material || !konto || !vaultMaterialSchema.safeParse(material).success) return { ok: false, message: BLAD_SEJFU };
+        let knownGeneration = generationRef.current;
+        const accountId = userIdRef.current;
+        if (!material || !accountId || !vaultMaterialSchema.safeParse(material).success) return { ok: false, message: VAULT_ERROR };
 
-        const { until } = readAttempts(konto);
-        odswiezProby();
+        const { until } = readAttempts(accountId);
+        refreshAttempts();
         if (until !== null) {
           const s = Math.max(1, Math.ceil((until - Date.now()) / 1000));
           return {
@@ -358,59 +367,59 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        let wynik = await proba(material);
-        if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
-        if (wynik === null) {
-          const doczytano = await odswiez();
-          if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
-          const swiezy = materialRef.current;
-          if (!doczytano || !swiezy || !vaultMaterialSchema.safeParse(swiezy).success) return { ok: false, message: BLAD_SEJFU };
-          if (swiezy.updated_at !== material.updated_at) {
-            material = swiezy;
-            generacja = generationRef.current;
-            wynik = await proba(material);
-            if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
+        let result = await attempt(material);
+        if (epoch !== epochRef.current) return { ok: false, message: LOCKED };
+        if (result === null) {
+          const reloaded = await refresh();
+          if (epoch !== epochRef.current) return { ok: false, message: LOCKED };
+          const fresh = materialRef.current;
+          if (!reloaded || !fresh || !vaultMaterialSchema.safeParse(fresh).success) return { ok: false, message: VAULT_ERROR };
+          if (fresh.updated_at !== material.updated_at) {
+            material = fresh;
+            knownGeneration = generationRef.current;
+            result = await attempt(material);
+            if (epoch !== epochRef.current) return { ok: false, message: LOCKED };
           }
         }
-        // Równoległe odświeżenie mogło w trakcie próby przynieść sejf założony od nowa: ten wynik go nie dotyczy
-        if (generacja !== generationRef.current) return { ok: false, message: ZABLOKOWANO };
+        // A parallel refresh may have brought a vault created anew during the attempt: this result is not about it
+        if (knownGeneration !== generationRef.current) return { ok: false, message: LOCKED };
 
-        if (wynik === null) {
-          const { left } = addFailure(konto);
-          odswiezProby();
-          // Po błędzie zostają najwyżej 4 próby, więc „Zostało 5 prób” nie występuje
-          const ile = left === 0 ? "Sejf zablokowany na 5 min." : left === 1 ? "Została 1 próba." : `Zostały ${left} próby.`;
-          return { ok: false, reason: "wrong", message: `Nieprawidłowe hasło główne. ${ile}` };
+        if (result === null) {
+          const { left } = addFailure(accountId);
+          refreshAttempts();
+          // After a failure at most 4 attempts are left, so "Zostało 5 prób" never appears
+          const remaining = left === 0 ? "Sejf zablokowany na 5 min." : left === 1 ? "Została 1 próba." : `Zostały ${left} próby.`;
+          return { ok: false, reason: "wrong", message: `Nieprawidłowe hasło główne. ${remaining}` };
         }
-        clearAttempts(konto);
-        odswiezProby();
-        return { ok: true, wynik, updatedAt: material.updated_at };
+        clearAttempts(accountId);
+        refreshAttempts();
+        return { ok: true, result, updatedAt: material.updated_at };
       } catch {
-        return { ok: false, message: BLAD_SEJFU };
+        return { ok: false, message: VAULT_ERROR };
       }
     },
-    [odswiez, odswiezProby],
+    [refresh, refreshAttempts],
   );
 
   const unlock = React.useCallback(
-    async (password: string): Promise<Wynik> => {
-      const epoka = epokaRef.current;
-      const res = await sprobuj((m) => unwrapDataKey(password, m));
+    async (password: string): Promise<VaultResult> => {
+      const epoch = epochRef.current;
+      const res = await tryPassword((m) => unwrapDataKey(password, m));
       if (!res.ok) return res;
-      if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
-      keyRef.current = res.wynik;
-      deadlineRef.current = Date.now() + blokadaMsRef.current;
-      setRemainingMs(blokadaMsRef.current);
-      setStatus("odblokowany");
+      if (epoch !== epochRef.current) return { ok: false, message: LOCKED };
+      keyRef.current = res.result;
+      deadlineRef.current = Date.now() + lockMsRef.current;
+      setRemainingMs(lockMsRef.current);
+      setStatus("unlocked");
       return { ok: true };
     },
-    [sprobuj],
+    [tryPassword],
   );
 
   const encrypt = React.useCallback(async (text: string): Promise<SecretValue> => {
     const key = keyRef.current;
     const g = generationRef.current;
-    if (!key || g === null) throw new Error(NIE_ZAPISANO);
+    if (!key || g === null) throw new Error(NOT_SAVED);
     return encryptSecret(key, text, g);
   }, []);
 
@@ -422,17 +431,18 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
   const saveDraft = React.useCallback(
     async (text: string | null): Promise<void> => {
-      // Bez klucza nie ruszamy numeru, bo szyfrowanie zaczęte tuż przed blokadą ma jeszcze zapisać swój szkic
+      // Without the key the number stays as it is, because encryption started just before a lock still has to save its
+      // draft
       if (text !== null && !keyRef.current) return;
-      const nr = ++nrSzkicuRef.current;
+      const requestId = ++draftRequestRef.current;
       if (text === null) {
         draft.current = null;
         return;
       }
-      const konto = userIdRef.current;
-      const generacja = generationRef.current;
+      const accountId = userIdRef.current;
+      const knownGeneration = generationRef.current;
       const v = await encrypt(text).catch(() => null);
-      if (v && nr === nrSzkicuRef.current && konto === userIdRef.current && generacja === generationRef.current) draft.current = v;
+      if (v && requestId === draftRequestRef.current && accountId === userIdRef.current && knownGeneration === generationRef.current) draft.current = v;
     },
     [encrypt],
   );
@@ -441,115 +451,115 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     const key = keyRef.current;
     const v = draft.current;
     if (!key || !v) return null;
-    const tekst = await decryptSecret(key, v);
-    // W międzyczasie nowszy szkic, zapis albo reset
+    const text = await decryptSecret(key, v);
+    // A newer draft, a save or a reset in the meantime
     if (draft.current !== v) return null;
-    if (tekst === null) {
+    if (text === null) {
       draft.current = null;
-      szkicPrzepadlRef.current = true;
+      draftLostRef.current = true;
     }
-    return tekst;
+    return text;
   }, []);
 
   const takeDraftLoss = React.useCallback((): boolean => {
-    const przepadl = szkicPrzepadlRef.current;
-    szkicPrzepadlRef.current = false;
-    return przepadl;
+    const lost = draftLostRef.current;
+    draftLostRef.current = false;
+    return lost;
   }, []);
 
   const changePassword = React.useCallback(
-    async (oldPw: string, newPw: string): Promise<Wynik> => {
-      if (masterPasswordStrength(newPw) < MASTER_MIN_STRENGTH) return { ok: false, message: ZA_SLABE };
-      const epoka = epokaRef.current;
-      const stare = await sprobuj((m) => rewrapVault(oldPw, newPw, m));
-      if (!stare.ok) return stare;
-      if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
-      const generacja = generationRef.current;
-      const konto = userIdRef.current;
+    async (oldPw: string, newPw: string): Promise<VaultResult> => {
+      if (masterPasswordStrength(newPw) < MASTER_MIN_STRENGTH) return { ok: false, message: TOO_WEAK };
+      const epoch = epochRef.current;
+      const rewrapped = await tryPassword((m) => rewrapVault(oldPw, newPw, m));
+      if (!rewrapped.ok) return rewrapped;
+      if (epoch !== epochRef.current) return { ok: false, message: LOCKED };
+      const knownGeneration = generationRef.current;
+      const accountId = userIdRef.current;
       try {
-        const res = await rewrapVaultAction(stare.wynik, stare.updatedAt);
-        if (!res.ok) return { ok: false, message: epoka !== epokaRef.current ? ZABLOKOWANO : res.message };
-        // Serwer już zapisał nowe hasło — materiał zapisujemy także po blokadzie w trakcie,
-        // inaczej ponowna próba z tymi samymi hasłami zwróciłaby „Nieprawidłowe hasło główne.”.
-        // Klucz danych się nie zmienia, więc niczego tu nie odblokowujemy. Po resecie albo zmianie konta
-        // w trakcie zapisu materiał jest już cudzy i nie może zastąpić aktualnego.
-        if (generacja === generationRef.current && konto === userIdRef.current)
-          materialRef.current = { ...stare.wynik, updated_at: res.updated_at };
+        const res = await rewrapVaultAction(rewrapped.result, rewrapped.updatedAt);
+        if (!res.ok) return { ok: false, message: epoch !== epochRef.current ? LOCKED : res.message };
+        // The server has already saved the new password, so the material is stored even after a lock in the meantime;
+        // otherwise trying again with the same passwords would give "Nieprawidłowe hasło główne.". The data key does
+        // not change, so nothing is unlocked here. After a reset or an account change during the save the material
+        // belongs to someone else and must not replace the current one.
+        if (knownGeneration === generationRef.current && accountId === userIdRef.current)
+          materialRef.current = { ...rewrapped.result, updated_at: res.updated_at };
         return { ok: true };
       } catch {
-        return { ok: false, message: BLAD_SEJFU };
+        return { ok: false, message: VAULT_ERROR };
       }
     },
-    [sprobuj],
+    [tryPassword],
   );
 
   const reset = React.useCallback(async () => {
     try {
       const res = await resetVault();
       if (!res.ok) return { ok: false as const, message: res.message };
-      // Po resecie stary klucz jest bezużyteczny: czyścimy go i wracamy do stanu „brak sejfu”
+      // After a reset the old key is useless: clear it and go back to the state without a vault
       lock();
-      kanalRef.current?.postMessage("reset");
+      channelRef.current?.postMessage("reset");
       draft.current = null;
       if (userIdRef.current) clearAttempts(userIdRef.current);
-      odswiezProby();
+      refreshAttempts();
       materialRef.current = null;
       generationRef.current = null;
       setGeneration(null);
       setCreatedAt(null);
-      setStatus("brak");
+      setStatus("none");
       return { ok: true as const, cleared: res.cleared };
     } catch {
-      return { ok: false as const, message: BLAD_SEJFU };
+      return { ok: false as const, message: VAULT_ERROR };
     }
-  }, [lock, odswiezProby]);
+  }, [lock, refreshAttempts]);
 
-  // Zapis Sekretu odrzucony z powodu innej generacji: blokujemy i doczytujemy aktualny sejf
+  // Saving a secret was rejected because of another generation: lock and read the current vault
   const onStaleGeneration = React.useCallback(() => {
-    // lock() podbija epokę, więc trwające unlock/setup/changePassword nie ustawią klucza
+    // lock() raises the epoch, so a running unlock, setup or changePassword does not set the key
     lock();
-    void odswiez();
-  }, [lock, odswiez]);
+    void refresh();
+  }, [lock, refresh]);
 
   const saveSettings = React.useCallback(
-    async (patch: Partial<VaultSettings>): Promise<Wynik> => {
-      const przed = settings;
-      const po = { ...przed, ...patch };
-      const ustaw = (s: VaultSettings) => {
+    async (patch: Partial<VaultSettings>): Promise<VaultResult> => {
+      const before = settings;
+      const after = { ...before, ...patch };
+      const apply = (s: VaultSettings) => {
         setSettings(s);
-        blokadaMsRef.current = s.lockMin * 60_000;
-        // Nowy czas liczy się od teraz
-        if (keyRef.current) deadlineRef.current = Date.now() + blokadaMsRef.current;
+        lockMsRef.current = s.lockMin * 60_000;
+        // The new time counts from now
+        if (keyRef.current) deadlineRef.current = Date.now() + lockMsRef.current;
       };
-      ustaw(po);
+      apply(after);
       const res = await saveVaultSettings(patch).catch(() => null);
       if (res?.ok) return { ok: true };
-      ustaw(przed);
-      // Przy kilku zmianach naraz prawdą jest serwer
-      void odswiez();
-      return { ok: false, message: res?.message ?? BLAD_SEJFU };
+      apply(before);
+      // With several changes at once the server is the truth
+      void refresh();
+      return { ok: false, message: res?.message ?? VAULT_ERROR };
     },
-    [settings, odswiez],
+    [settings, refresh],
   );
 
   const confirmReveal = React.useCallback((): Promise<boolean> => {
     if (!keyRef.current) return Promise.resolve(false);
     if (!settings.askOnReveal) return Promise.resolve(true);
-    odpowiedz(false);
+    answer(false);
     return new Promise((resolve) => {
-      pytanieRef.current = { nr: ++nrPytaniaRef.current, resolve };
-      setPytanie(pytanieRef.current);
+      questionRef.current = { requestId: ++questionRequestRef.current, resolve };
+      setQuestion(questionRef.current);
     });
-  }, [settings.askOnReveal, odpowiedz]);
+  }, [settings.askOnReveal, answer]);
 
-  const cancelReveal = React.useCallback(() => odpowiedz(false), [odpowiedz]);
+  const cancelReveal = React.useCallback(() => answer(false), [answer]);
 
-  const sprawdzHaslo = React.useCallback(
-    async (password: string): Promise<Wynik> => {
-      const res = await sprobuj((m) => unwrapDataKey(password, m));
+  const verifyPassword = React.useCallback(
+    async (password: string): Promise<VaultResult> => {
+      const res = await tryPassword((m) => unwrapDataKey(password, m));
       return res.ok ? { ok: true } : res;
     },
-    [sprobuj],
+    [tryPassword],
   );
 
   const value = React.useMemo<VaultState>(
@@ -560,7 +570,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       remainingMs,
       setup,
       unlock,
-      lock: zablokujWszedzie,
+      lock: lockEverywhere,
       encrypt,
       decrypt,
       changePassword,
@@ -580,20 +590,20 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       takeDraftLoss,
       idleLock,
     }),
-    [status, generation, createdAt, remainingMs, setup, unlock, zablokujWszedzie, encrypt, decrypt, changePassword, reset, onStaleGeneration, settings, saveSettings, confirmReveal, cancelReveal, userId, attempts, loadFailed, retry, saveDraft, readDraft, takeDraftLoss],
+    [status, generation, createdAt, remainingMs, setup, unlock, lockEverywhere, encrypt, decrypt, changePassword, reset, onStaleGeneration, settings, saveSettings, confirmReveal, cancelReveal, userId, attempts, loadFailed, retry, saveDraft, readDraft, takeDraftLoss],
   );
 
   return (
     <VaultContext.Provider value={value}>
       {children}
-      {pytanie && (
+      {question && (
         <VaultConfirmDialog
-          // Każde pytanie to nowe okno: bez wpisanego hasła i błędu z poprzedniego
-          key={pytanie.nr}
-          verify={sprawdzHaslo}
-          // Spóźnione sprawdzenie z anulowanego pytania nie może odpowiedzieć na następne
+          // Every question is a new dialog: without the typed password and the error of the previous one
+          key={question.requestId}
+          verify={verifyPassword}
+          // A late check from a cancelled question must not answer the next one
           onDone={(ok) => {
-            if (pytanieRef.current === pytanie) odpowiedz(ok);
+            if (questionRef.current === question) answer(ok);
           }}
         />
       )}

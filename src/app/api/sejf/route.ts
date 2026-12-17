@@ -2,7 +2,7 @@
 // w przeglądarce; hasła głównego ani klucza danych nie widzi.
 import type { VaultMaterial } from "@/features/vault/crypto";
 import type { VaultResponse } from "@/features/vault/get-vault";
-import { DOMYSLNE_USTAWIENIA, type VaultSettings } from "@/features/vault/settings";
+import { DEFAULT_VAULT_SETTINGS, type VaultSettings } from "@/features/vault/settings";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET() {
@@ -24,9 +24,9 @@ export async function GET() {
     ok: true,
     userId: user.id,
     settings: {
-      lockMin: (profil?.vault_lock_min as VaultSettings["lockMin"]) ?? DOMYSLNE_USTAWIENIA.lockMin,
-      clearClipboard: profil?.vault_clear_clipboard ?? DOMYSLNE_USTAWIENIA.clearClipboard,
-      askOnReveal: profil?.vault_ask_on_reveal ?? DOMYSLNE_USTAWIENIA.askOnReveal,
+      lockMin: (profil?.vault_lock_min as VaultSettings["lockMin"]) ?? DEFAULT_VAULT_SETTINGS.lockMin,
+      clearClipboard: profil?.vault_clear_clipboard ?? DEFAULT_VAULT_SETTINGS.clearClipboard,
+      askOnReveal: profil?.vault_ask_on_reveal ?? DEFAULT_VAULT_SETTINGS.askOnReveal,
     },
     vault:
       data?.status === "active"

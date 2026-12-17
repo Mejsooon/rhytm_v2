@@ -2,38 +2,38 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { generatePassword } from "./generator";
 
-// Kolejne „losowe” bajty, a po nich same zera
-const podstawBajty = (bajty: number[]) =>
+// Successive "random" bytes, and after them only zeros
+const stubBytes = (bytes: number[]) =>
   vi.spyOn(crypto, "getRandomValues").mockImplementation((t) => {
-    (t as Uint8Array)[0] = bajty.shift() ?? 0;
+    (t as Uint8Array)[0] = bytes.shift() ?? 0;
     return t;
   });
 afterEach(() => vi.restoreAllMocks());
 
-it("2000 haseł po 8 znaków: każdy włączony zestaw i tylko znaki z alfabetu", () => {
-  const pierwsze = new Set<string>();
+it("2000 passwords of 8 characters: every chosen set and only characters from the alphabet", () => {
+  const firstChars = new Set<string>();
   for (let i = 0; i < 2000; i++) {
-    const h = generatePassword({ length: 8, upper: true, digits: true, symbols: true });
-    expect(h).toMatch(/^[a-km-zA-HJ-NP-Z2-9!#%&*+\-_?]{8}$/);
-    for (const zestaw of [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/]) expect(h).toMatch(zestaw);
-    pierwsze.add(h[0]);
+    const password = generatePassword({ length: 8, upper: true, digits: true, symbols: true });
+    expect(password).toMatch(/^[a-km-zA-HJ-NP-Z2-9!#%&*+\-_?]{8}$/);
+    for (const set of [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/]) expect(password).toMatch(set);
+    firstChars.add(password[0]);
   }
-  // Cyfra i wielka litera bywają też na początku
-  expect([...pierwsze].some((z) => /\d/.test(z)) && [...pierwsze].some((z) => /[A-Z]/.test(z))).toBe(true);
+  // A digit and an upper case letter also happen at the start
+  expect([...firstChars].some((char) => /\d/.test(char)) && [...firstChars].some((char) => /[A-Z]/.test(char))).toBe(true);
 });
 
-it("bez opcji same małe litery, zadana długość", () => {
+it("without options only lower case letters, of the given length", () => {
   expect(generatePassword({ length: 32, upper: false, digits: false, symbols: false })).toMatch(/^[a-km-z]{32}$/);
 });
 
-it("odrzuca bajty, które dałyby przewagę początkowi alfabetu", () => {
-  // 256 % 25 = 6, więc bajty 250–255 trzeba losować od nowa
-  podstawBajty([255, 250, 24]);
+it("rejects bytes that would favor the start of the alphabet", () => {
+  // 256 % 25 = 6, so bytes 250–255 must be drawn again
+  stubBytes([255, 250, 24]);
   expect(generatePassword({ length: 8, upper: false, digits: false, symbols: false })).toBe("zaaaaaaa");
 });
 
-it("hasło bez któregoś zestawu losuje od nowa w całości", () => {
-  // Alfabet: 25 małych liter i cyfry od 25. Pierwsze osiem bajtów to same „a”, bez cyfry
-  podstawBajty([0, 0, 0, 0, 0, 0, 0, 0, 1, 25]);
+it("a password without one of the sets is drawn again as a whole", () => {
+  // The alphabet: 25 lower case letters and digits from 25 on. The first eight bytes are all "a", without a digit
+  stubBytes([0, 0, 0, 0, 0, 0, 0, 0, 1, 25]);
   expect(generatePassword({ length: 8, upper: false, digits: true, symbols: false })).toBe("b2aaaaaa");
 });

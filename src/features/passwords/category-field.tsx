@@ -1,6 +1,5 @@
 "use client";
 
-// Kategoria wpisu (CMPasswords .chips, .gf): wybór z „+ Nowa” w oknie hasła i formularz nazwy, wspólny z oknem „Kategorie”
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -12,13 +11,13 @@ import { cn } from "@/lib/utils";
 import { saveCategory } from "./category-actions";
 import type { Category } from "./model";
 
-export const ID_NOWA_KATEGORIA = "ph-nowa-kategoria";
+export const NEW_CATEGORY_ID = "ph-new-category";
 
-// Wpisana, ale niedodana nazwa przepadłaby przy zapisie wpisu; true = fokus poszedł do jej pola
+// A typed but not added name would be lost when the entry is saved; true = the focus went to its field
 export function focusUnsavedCategory() {
-  const pole = document.getElementById("ct-n");
-  if (!(pole instanceof HTMLInputElement) || pole.value.trim() === "") return false;
-  pole.focus();
+  const field = document.getElementById("ct-n");
+  if (!(field instanceof HTMLInputElement) || field.value.trim() === "") return false;
+  field.focus();
   return true;
 }
 
@@ -29,36 +28,36 @@ export function CategoryForm({
   onCancel,
 }: {
   categories: Category[];
-  // null = nowa
+  // null = new
   category: Category | null;
-  // before: nazwa sprzed zmiany do „Cofnij”
+  // before: the name from before the change, for "Cofnij"
   onSaved: (c: Category, before?: Category) => void;
   onCancel: () => void;
 }) {
-  const [nazwa, setNazwa] = useState(category?.name ?? "");
-  const [proba, setProba] = useState(false);
-  const [bladSerwera, setBladSerwera] = useState("");
-  const { pending, zapisz: wyslij } = useSave();
+  const [name, setName] = useState(category?.name ?? "");
+  const [tried, setTried] = useState(false);
+  const [serverError, setServerError] = useState("");
+  const { pending, zapisz: run } = useSave();
 
-  const wpisana = nazwa.trim();
-  const mala = wpisana.toLowerCase();
-  const bladNazwy =
-    wpisana === ""
+  const typed = name.trim();
+  const lower = typed.toLowerCase();
+  const nameError =
+    typed === ""
       ? "Wpisz nazwę kategorii."
-      : mala === "wszystkie" || categories.some((c) => c.id !== category?.id && c.name.trim().toLowerCase() === mala)
+      : lower === "wszystkie" || categories.some((c) => c.id !== category?.id && c.name.trim().toLowerCase() === lower)
         ? "Taka kategoria już jest."
         : "";
-  const blad = (proba && bladNazwy) || bladSerwera;
+  const error = (tried && nameError) || serverError;
 
-  async function zapisz() {
-    setProba(true);
-    if (bladNazwy) return document.getElementById("ct-n")?.focus();
-    setBladSerwera("");
-    const w = await wyslij(() => saveCategory({ id: category?.id ?? null, name: wpisana }));
-    if (!w) return;
-    if (!w.ok) return setBladSerwera(w.message);
-    const id = category?.id ?? ("id" in w ? w.id : undefined);
-    if (id !== undefined) onSaved({ id, name: wpisana }, "before" in w ? w.before : undefined);
+  async function save() {
+    setTried(true);
+    if (nameError) return document.getElementById("ct-n")?.focus();
+    setServerError("");
+    const result = await run(() => saveCategory({ id: category?.id ?? null, name: typed }));
+    if (!result) return;
+    if (!result.ok) return setServerError(result.message);
+    const id = category?.id ?? ("id" in result ? result.id : undefined);
+    if (id !== undefined) onSaved({ id, name: typed }, "before" in result ? result.before : undefined);
   }
 
   return (
@@ -73,21 +72,21 @@ export function CategoryForm({
           autoComplete="off"
           maxLength={30}
           placeholder="np. Bankowość"
-          value={nazwa}
-          aria-invalid={blad !== ""}
-          aria-describedby={blad ? "ct-blad ct-h" : "ct-h"}
-          onChange={(e) => setNazwa(e.target.value)}
+          value={name}
+          aria-invalid={error !== ""}
+          aria-describedby={error ? "ct-error ct-h" : "ct-h"}
+          onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
-            // Enter w oknie hasła zapisałby cały wpis
+            // Enter in the password dialog would save the whole entry
             e.stopPropagation();
-            void zapisz();
+            void save();
           }}
           className={cn(POLE, "bg-white font-sans")}
         />
-        {blad && (
-          <span id="ct-blad" role="alert" className={FERR}>
-            {blad}
+        {error && (
+          <span id="ct-error" role="alert" className={FERR}>
+            {error}
           </span>
         )}
         <span id="ct-h" className="text-xs leading-4 text-[#52525b]">
@@ -98,7 +97,7 @@ export function CategoryForm({
         <Button size="sm" variant="outline" className="border-black/10 bg-white text-[13.5px]" disabled={pending} onClick={onCancel}>
           Anuluj
         </Button>
-        <Button size="sm" className="text-[13.5px]" disabled={pending} onClick={() => void zapisz()}>
+        <Button size="sm" className="text-[13.5px]" disabled={pending} onClick={() => void save()}>
           {category ? "Zapisz" : "Dodaj"}
         </Button>
       </div>
@@ -116,28 +115,28 @@ export function CategoryField({
   categories: Category[];
   value: string;
   onChange: (id: string) => void;
-  // Otwarty formularz „Nowa kategoria”; stan trzyma okno, bo Escape najpierw zamyka formularz
+  // The form "Nowa kategoria" is open; the dialog holds the state, because Escape closes the form first
   adding: boolean;
   onAdding: (v: boolean) => void;
 }) {
-  // Kategoria dodana w tym oknie, zanim przyjdzie z serwera
-  const [dodane, setDodane] = useState<Category[]>([]);
-  const lista = [...categories, ...dodane.filter((d) => !categories.some((c) => c.id === d.id))];
+  // A category added in this dialog, before it arrives from the server
+  const [added, setAdded] = useState<Category[]>([]);
+  const list = [...categories, ...added.filter((d) => !categories.some((c) => c.id === d.id))];
 
   return (
     <div className={FLD}>
       <span className={ETYKIETA}>Kategoria</span>
       <div className="flex flex-wrap gap-1.5">
-        {/* contents: „+ Nowa” zawija się razem z kategoriami */}
+        {/* contents: "+ Nowa" wraps together with the categories */}
         <ToggleGroup type="single" aria-label="Kategoria" value={value} onValueChange={(v) => v && onChange(v)} spacing={1.5} className="contents">
-          {lista.map((c) => (
+          {list.map((c) => (
             <ToggleGroupItem key={c.id} value={c.id} className={cn(CHIP_OKNA, "max-w-full")}>
               <span className="truncate">{c.name}</span>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
         <Button
-          id={ID_NOWA_KATEGORIA}
+          id={NEW_CATEGORY_ID}
           type="button"
           variant="outline"
           aria-expanded={adding}
@@ -149,10 +148,10 @@ export function CategoryField({
       </div>
       {adding && (
         <CategoryForm
-          categories={lista}
+          categories={list}
           category={null}
           onSaved={(c) => {
-            setDodane((d) => [...d, c]);
+            setAdded((d) => [...d, c]);
             onChange(c.id);
             onAdding(false);
           }}

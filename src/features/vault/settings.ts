@@ -1,4 +1,4 @@
-// Ustawienia sejfu z konta (Ustawienia → Sejf). Osobny plik, bo czyta je serwer (getVault) i przeglądarka.
+// Vault settings from the account. A separate file, because both the server (getVault) and the browser read it.
 import { z } from "zod";
 
 export type VaultSettings = {
@@ -7,7 +7,7 @@ export type VaultSettings = {
   askOnReveal: boolean;
 };
 
-export const DOMYSLNE_USTAWIENIA: VaultSettings = { lockMin: 5, clearClipboard: true, askOnReveal: false };
+export const DEFAULT_VAULT_SETTINGS: VaultSettings = { lockMin: 5, clearClipboard: true, askOnReveal: false };
 
 export const vaultSettingsSchema = z
   .object({
@@ -18,5 +18,5 @@ export const vaultSettingsSchema = z
   .partial()
   .strict();
 
-// „5 min”, „1 h”
-export const czasBlokady = (min: number) => (min === 60 ? "1 h" : `${min} min`);
+// "5 min", "1 h"
+export const lockTimeLabel = (min: number) => (min === 60 ? "1 h" : `${min} min`);

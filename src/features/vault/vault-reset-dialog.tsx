@@ -1,6 +1,5 @@
 "use client";
 
-// Okno resetu sejfu (CMVaultReset), w Hasłach i w Ustawieniach: co zniknie, co zostaje i słowo RESETUJ
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -15,46 +14,46 @@ import { cn } from "@/lib/utils";
 import { countSecrets } from "./actions";
 import { useVault } from "./vault-provider";
 
-const KAFEL = "flex flex-col gap-0.5 rounded-[6px] px-3 py-2.5 text-[13px] leading-[18px]";
-const KAFEL_B = "font-mono text-[11px] leading-4 font-medium tracking-[.06em] uppercase";
+const TILE = "flex flex-col gap-0.5 rounded-[6px] px-3 py-2.5 text-[13px] leading-[18px]";
+const TILE_LABEL = "font-mono text-[11px] leading-4 font-medium tracking-[.06em] uppercase";
 
 export function VaultResetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  return open ? <Okno onClose={() => onOpenChange(false)} /> : null;
+  return open ? <ResetDialog onClose={() => onOpenChange(false)} /> : null;
 }
 
-function Okno({ onClose }: { onClose: () => void }) {
+function ResetDialog({ onClose }: { onClose: () => void }) {
   const { reset, userId } = useVault();
   const router = useRouter();
-  const { pending, zapisz } = useSave();
-  // null = jeszcze nieznane albo nie da się odczytać
-  const [ile, setIle] = useState<{ passwords: number; notes: number } | null>(null);
-  const [wpisane, setWpisane] = useState("");
-  const [blad, setBlad] = useState("");
-  const zgodne = matchesWord(wpisane, "RESETUJ");
+  const { pending, zapisz: save } = useSave();
+  // null = not known yet or cannot be read
+  const [counts, setCounts] = useState<{ passwords: number; notes: number } | null>(null);
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState("");
+  const matches = matchesWord(typed, "RESETUJ");
 
   useEffect(() => {
-    let aktualne = true;
+    let current = true;
     countSecrets().then(
-      (w) => aktualne && w.ok && setIle(w),
+      (result) => current && result.ok && setCounts(result),
       () => {},
     );
     return () => {
-      aktualne = false;
-      // Opuszczona trasa zostaje w <Activity> ze stanem: potwierdzenie trzeba wpisać od nowa
-      setWpisane("");
+      current = false;
+      // A left route stays in <Activity> with its state: the confirmation must be typed again
+      setTyped("");
     };
   }, []);
 
-  async function zresetuj() {
-    if (!zgodne) return;
-    setBlad("");
-    const w = await zapisz(reset);
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
+  async function confirmReset() {
+    if (!matches) return;
+    setError("");
+    const result = await save(reset);
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
     if (userId) clearAccessLog(userId);
     toast("Sejf zresetowany · ustaw nowe hasło główne");
     onClose();
-    // Wpisy z serwera mają jeszcze stare szyfrogramy
+    // Entries from the server still have the old ciphertexts
     router.refresh();
   }
 
@@ -70,9 +69,9 @@ function Okno({ onClose }: { onClose: () => void }) {
       actions={
         <Button
           className="bg-[#b42318] px-4 text-white hover:bg-[#9b1d14] aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-[#b42318]"
-          aria-disabled={!zgodne}
+          aria-disabled={!matches}
           disabled={pending}
-          onClick={() => void zresetuj()}
+          onClick={() => void confirmReset()}
         >
           Zresetuj sejf
         </Button>
@@ -80,12 +79,12 @@ function Okno({ onClose }: { onClose: () => void }) {
     >
       <div className="-mb-3 flex flex-col gap-2">
         <div className="grid grid-cols-2 gap-2">
-          <div className={cn(KAFEL, "bg-[#fdecec] text-[#7a271a]")}>
-            <b className={KAFEL_B}>zostanie usunięte</b>
-            <span>{ile ? `${plPlural(ile.passwords, "hasło", "hasła", "haseł")} i ${plPlural(ile.notes, "notatka", "notatki", "notatek")}` : "—"}</span>
+          <div className={cn(TILE, "bg-[#fdecec] text-[#7a271a]")}>
+            <b className={TILE_LABEL}>zostanie usunięte</b>
+            <span>{counts ? `${plPlural(counts.passwords, "hasło", "hasła", "haseł")} i ${plPlural(counts.notes, "notatka", "notatki", "notatek")}` : "—"}</span>
           </div>
-          <div className={cn(KAFEL, "bg-[#f4f4f5]")}>
-            <b className={KAFEL_B}>zostaje</b>
+          <div className={cn(TILE, "bg-[#f4f4f5]")}>
+            <b className={TILE_LABEL}>zostaje</b>
             <span>serwisy, loginy, adresy i kategorie</span>
           </div>
         </div>
@@ -93,11 +92,11 @@ function Okno({ onClose }: { onClose: () => void }) {
           <span className={ETYKIETA}>
             Wpisz <b className="font-semibold">RESETUJ</b>, żeby potwierdzić
           </span>
-          <Input value={wpisane} autoComplete="off" spellCheck={false} onChange={(e) => setWpisane(e.target.value)} className={POLE} />
+          <Input value={typed} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} className={POLE} />
         </label>
-        {blad && (
+        {error && (
           <p role="alert" className={FERR}>
-            {blad}
+            {error}
           </p>
         )}
       </div>
