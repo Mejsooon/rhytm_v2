@@ -27,12 +27,14 @@ describe("podział na grupy", () => {
   });
   it("ułamki nie mnożą grup, a same zera i liczby ujemne nie psują podziału", () => {
     const z = (ceny: number[]) => grupuj("price", {}, {}, ceny.map((price, i) => ({ ...rows[0], id: `x${i}`, parentId: null, position: i, values: { price } }))).groups.map((g) => g.key);
-    expect(z([0.6, 0.65, 1])).toEqual(["0.6", "1"]);
-    expect(z([0, 0])).toEqual(["0"]);
-    expect(z([-30, 5])).toEqual(["-30", "0"]);
+    expect(z([0.6, 0.65, 1])).toEqual(["0.6:0.2", "1:0.2"]);
+    expect(z([0, 0])).toEqual(["0:0.2"]);
+    expect(z([-30, 5])).toEqual(["-30:10", "0:10"]);
   });
   it("„brak” stoi na końcu w obu kierunkach, chyba że ktoś go przestawi", () => {
     expect(grupuj("term", { dir: "desc" }).groups.map((g) => g.key)).toEqual(["2027-08", "2027-04", "2027-01", ""]);
+    // Miesiąc, którego przy układaniu nie było, nie staje za „brak”
+    expect(grupuj("term", { order: ["2027-08", "2027-01", ""] }).groups.map((g) => g.key)).toEqual(["2027-08", "2027-01", "2027-04", ""]);
     expect(grupuj("term", { order: ["", "2027-04"] }).groups.map((g) => g.key)).toEqual(["", "2027-04", "2027-01", "2027-08"]);
   });
   it("puste, schowane i zwinięte grupy: w tabeli zostają tylko wiersze rozwiniętych", () => {
@@ -61,6 +63,24 @@ describe("oko przy grupie", () => {
     const pusta = toggleGroup(g, groups, "1");
     expect(grupuj("prio", pusta).groups.filter((x) => x.shown).map((x) => x.key)).toEqual([...groups.filter((x) => x.shown || x.key === "1").map((x) => x.key)]);
   });
+});
+
+it("pokazanie grupy pustej przez filtr nie chowa innych grup na stałe", () => {
+  const { groups } = grupuj("st", {}, { filters: [{ field_id: "price", op: "gte", value: 5000 }] });
+  const po = toggleGroup(newGrouping("st"), groups, "st-kupione");
+  expect(grupuj("st", po).tree.order).toEqual(expect.arrayContaining(["a", "b", "c", "d", "e"]));
+});
+
+it("schowany przedział nie rozrasta się po dodaniu dużej kwoty", () => {
+  const maly = grupuj("price").groups[0];
+  const duzy = { ...rows[0], id: "dom", parentId: null, position: 99, values: { price: 600_000 } };
+  expect(grupuj("price", { hidden: [maly.key] }).tree.order).not.toContain("c");
+  expect(grupuj("price", { hidden: [maly.key] }, {}, [...rows, duzy]).tree.order).toContain("c");
+});
+
+it("domena linku nie zależy od wielkości liter", () => {
+  const r = ["Allegro.pl/a", "allegro.pl/b"].map((shop, i) => ({ ...rows[0], id: `x${i}`, parentId: null, position: i, values: { shop } }));
+  expect(grupuj("shop", {}, {}, r).groups.map((g) => g.key)).toEqual(["allegro.pl"]);
 });
 
 describe("zapis grupowania w widoku", () => {

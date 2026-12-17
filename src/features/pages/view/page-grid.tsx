@@ -231,12 +231,14 @@ export function PageGrid({
     if (document.activeElement instanceof HTMLInputElement && document.activeElement.closest("[data-wiersz]")) document.activeElement.blur();
     setPoczatek(nowy);
   });
+  // Otwarte okienko kolumny w nagłówku grupy trzyma okno wierszy w miejscu, inaczej zniknęłoby razem z nagłówkiem
+  const stoi = Boolean(nowaKolumna || edytowana?.miejsce);
   useEffect(() => {
-    if (!duza || !cialo.current) return;
+    if (!duza || stoi || !cialo.current) return;
     const obserwator = new IntersectionObserver((w) => w.some((x) => x.isIntersecting) && przesunOkienko(), { rootMargin: "400px" });
     cialo.current.querySelectorAll("[data-odstep]").forEach((el) => obserwator.observe(el));
     return () => obserwator.disconnect();
-  }, [duza, od]);
+  }, [duza, od, stoi]);
 
   const jakies = (nodes: TreeNode[]) => nodes.some((n) => isRowSelected(n.row, selected) || (n.open && n.children.some((k) => isRowSelected(k, selected))));
 
@@ -263,8 +265,12 @@ export function PageGrid({
     };
   });
 
+  // Wpisane nazwy nowych wierszy ("" = pole pod tabelą, inaczej grupa): pole w dużej tabeli znika po przewinięciu
+  const [szkice, setSzkice] = useState<Record<string, string>>({});
+  const szkic = (pole: string) => ({ nazwa: szkice[pole] ?? "", setNazwa: (f: (stara: string) => string) => setSzkice((s) => ({ ...s, [pole]: f(s[pole] ?? "") })) });
+
   // `miejsce` jak w nowaKolumna; `nodes`: wiersze pod tymi nagłówkami
-  const naglowki = (miejsce: string, nodes: TreeNode[]) => {
+  const naglowki = (miejsce: string, nodes: TreeNode[], grupa?: RowGroup) => {
     const wszystkie = nodes.length > 0 && nodes.every((n) => selected.has(n.row.id));
     const czesc = jakies(nodes);
     return (
@@ -275,7 +281,7 @@ export function PageGrid({
               type="button"
               role="checkbox"
               aria-checked={wszystkie ? true : czesc ? "mixed" : false}
-              aria-label={miejsce ? "Zaznacz wiersze w grupie" : "Zaznacz wszystkie widoczne wiersze"}
+              aria-label={grupa ? `Zaznacz wiersze w grupie: ${grupa.label}` : "Zaznacz wszystkie widoczne wiersze"}
               onClick={() => zaznacz(nodes, wszystkie)}
               className={PTASZEK_WIERSZA}
             >
@@ -443,7 +449,7 @@ export function PageGrid({
           style={{ width: `max(100%, ${szerokosc}px)` }}
         >
           <thead>
-            {naglowki("", grouped ? (grupy[rozwinieta]?.nodes ?? []) : tree.nodes)}
+            {naglowki("", grouped ? (grupy[rozwinieta]?.nodes ?? []) : tree.nodes, grupy[rozwinieta])}
           </thead>
           <tbody ref={cialo} className="[&>tr:first-child>td]:border-t-0 [&>tr[data-kolumny]+tr>td]:border-t-0">
             {od > 0 && <Odstep px={razem(pozycje.slice(0, od))} span={span} />}
@@ -458,12 +464,12 @@ export function PageGrid({
                   </tr>
                 );
               }
-              if (p.rodzaj === "kolumny") return naglowki(`g:${p.grupa.key}`, p.grupa.nodes);
+              if (p.rodzaj === "kolumny") return naglowki(`g:${p.grupa.key}`, p.grupa.nodes, p.grupa);
               if (p.rodzaj === "suma") return wierszSumy(`suma-${p.grupa.key}`, p.grupa.nodes);
               if (p.rodzaj !== "wiersz") {
                 const { key, label, value } = p.grupa;
                 const pole = { label: `Nowy wiersz w grupie: ${label}`, onAdd: (nazwa: string) => onAdd(nazwa, { [grouped!.field.id]: value }) };
-                return <NowyWiersz key={`nowy-w-${key}`} {...pole} store={store} tree={tree} span={span} onClearSearch={onClearSearch} />;
+                return <NowyWiersz key={`nowy-w-${key}`} {...pole} {...szkic(`g:${key}`)} grouped={grouped} store={store} tree={tree} span={span} onClearSearch={onClearSearch} />;
               }
               const { row, children, open } = p.node;
               const wspolne = { store, fields: kolumny, maksima, actions: czynnosci, gap: jestPodwiersz };
@@ -486,7 +492,7 @@ export function PageGrid({
                 </td>
               </tr>
             )}
-            {(!grouped?.canAdd || !grupy.length) && <NowyWiersz store={store} tree={tree} span={span} label="Nowy wiersz" onAdd={onAdd} onClearSearch={onClearSearch} />}
+            {(!grouped?.canAdd || !grupy.length) && <NowyWiersz {...szkic("")} grouped={grouped} store={store} tree={tree} span={span} label="Nowy wiersz" onAdd={onAdd} onClearSearch={onClearSearch} />}
             {!grouped && jestSuma && tree.nodes.length > 0 && wierszSumy("suma", tree.nodes)}
           </tbody>
         </table>
@@ -550,15 +556,25 @@ type PropsNowego = {
   tree: PageTree;
   span: number;
   label: string;
+  grouped: GroupedRows | null;
+  nazwa: string;
+  setNazwa: (zmiana: (stara: string) => string) => void;
   onAdd: (name: string) => ReturnType<DatabaseStore["addRow"]>;
   onClearSearch: () => void;
 };
-function NowyWiersz({ store, tree, span, label, onAdd, onClearSearch }: PropsNowego) {
-  const { fields, rows } = store;
-  const [nazwa, setNazwa] = useState("");
+function NowyWiersz({ store, tree, span, label, grouped, nazwa, setNazwa, onAdd, onClearSearch }: PropsNowego) {
+  const { fields, rows, settings } = store;
   // Dodany wiersz, którego filtr albo szukanie nie pokazuje
   const [dodany, setDodany] = useState<string | null>(null);
   const schowany = tree.narrowed && !tree.nodes.some((n) => n.row.id === dodany) ? rows.find((r) => r.id === dodany) : undefined;
+  // Trafił do zwiniętej albo schowanej grupy, więc tabela się nie zmieniła
+  const grupa = grouped?.groups.find((g) => !(g.shown && g.open) && g.nodes.some((n) => n.row.id === dodany));
+  const wGrupie = grupa && rows.find((r) => r.id === dodany);
+  const pokazGrupe = () => {
+    const bez = (klucze: string[]) => klucze.filter((k) => k !== grupa!.key);
+    const grouping = settings.grouping!;
+    store.setSettings({ grouping: { ...grouping, hidden: bez(grouping.hidden), collapsed: bez(grouping.collapsed) } });
+  };
   return (
     <tr data-szeroki="">
       <td className="p-0" />
@@ -570,12 +586,12 @@ function NowyWiersz({ store, tree, span, label, onAdd, onClearSearch }: PropsNow
             maxLength={500}
             placeholder="Nowy wiersz"
             aria-label={label}
-            onChange={(e) => setNazwa(e.target.value)}
+            onChange={(e) => setNazwa(() => e.target.value)}
             onKeyDown={(e) => {
               if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
               e.preventDefault();
               const w = onAdd(nazwa);
-              setNazwa("");
+              setNazwa(() => "");
               setDodany(w.id);
               // Nieudany zapis oddaje wpisaną nazwę
               void w.saved.then((ok) => !ok && setNazwa((teraz) => teraz || nazwa));
@@ -589,6 +605,14 @@ function NowyWiersz({ store, tree, span, label, onAdd, onClearSearch }: PropsNow
               {`Wiersz „${rowTitle(schowany, fields)}” jest w bazie, ale ukrywa go szukanie albo filtr. `}
               <button type="button" onClick={onClearSearch} className={LINK}>
                 Pokaż wszystkie
+              </button>
+            </>
+          )}
+          {wGrupie && (
+            <>
+              {`Wiersz „${rowTitle(wGrupie, fields)}” jest w ${grupa.shown ? "zwiniętej" : "schowanej"} grupie „${grupa.label}”. `}
+              <button type="button" onClick={pokazGrupe} className={LINK}>
+                Pokaż grupę
               </button>
             </>
           )}

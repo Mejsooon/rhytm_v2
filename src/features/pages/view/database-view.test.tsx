@@ -310,9 +310,9 @@ it("grupowanie po Status: wiersz dodany w grupie ma jej status, suma jest w każ
   await u.click(screen.getByRole("button", { name: "Ustawienia widoku" }));
   await u.click(screen.getByRole("button", { name: /^Grupowanie/ }));
   await u.click(screen.getByRole("radio", { name: "Status" }));
+  expect(screen.getByRole("button", { name: "Wróć" })).toHaveFocus();
   expect(grupy()).toHaveLength(3);
   expect(sumy().sort()).toEqual(["suma1 450 zł", "suma34 250 zł", "suma4 800 zł"]);
-  // Druga strona okienka ma od razu fokus, a strzałka przestawia grupę
   await u.click(screen.getByRole("button", { name: "Ukryj grupę: Zbieram" }));
   expect(grupy()).not.toContain("Zwiń grupę: Zbieram");
   await u.click(screen.getByRole("button", { name: "Pokaż wszystkie" }));
@@ -343,9 +343,21 @@ it("zaznaczanie w grupie bierze tylko jej wiersze i nie rusza zaznaczonych gdzie
   const u = pokaz(dane);
   const zaznaczone = () => screen.getAllByRole("checkbox", { name: /^Zaznacz: / }).filter((c) => c.getAttribute("aria-checked") === "true").map((c) => c.getAttribute("aria-label")!.slice(9));
   await u.click(screen.getByRole("checkbox", { name: "Zaznacz: Aparat" }));
-  const [zbieram] = screen.getAllByRole("checkbox", { name: "Zaznacz wiersze w grupie" });
+  const zbieram = screen.getByRole("checkbox", { name: "Zaznacz wiersze w grupie: Zbieram" });
   await u.click(zbieram);
   expect(zaznaczone()).toEqual(["Aparat", "Remont mieszkania", "Stanowisko do pracy", "Rower gravel"]);
   await u.click(zbieram);
   expect(zaznaczone()).toEqual(["Aparat"]);
+});
+
+it("wiersz dodany do zwiniętej grupy: komunikat mówi, gdzie jest, a „Pokaż grupę” go odsłania", async () => {
+  const dane = zakupy();
+  (dane.settings as StoredSettings).views[0].grouping = { field_id: "name", dir: "asc", order: [], hidden: [], collapsed: ["R"], hide_empty: true };
+  const u = pokaz(dane);
+  await u.type(screen.getByRole("textbox", { name: "Nowy wiersz" }), "Rakieta{Enter}");
+  expect(screen.queryByRole("button", { name: "Zmień nazwę: Rakieta" })).toBeNull();
+  expect(screen.getByText(/Wiersz „Rakieta” jest w zwiniętej grupie „R”/)).toBeTruthy();
+  await u.click(screen.getByRole("button", { name: "Pokaż grupę" }));
+  expect(screen.getByRole("button", { name: "Zmień nazwę: Rakieta" })).toBeTruthy();
+  expect(screen.queryByText(/Wiersz „Rakieta” jest/)).toBeNull();
 });
