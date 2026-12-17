@@ -18,7 +18,7 @@ export function useSecretClipboard(announce: (text: string) => void): (read: () 
   const open = useRef(false);
   // The clearing plan does not hold the copied text
   const cleanupRef = useRef<{ timer: ReturnType<typeof setTimeout>; clear: (afterTimeout?: boolean) => void } | null>(null);
-  const latest = useRef(0);
+  const latestRequest = useRef(0);
 
   // The cleanup runs on a lock, an unmount and when the screen is hidden in <Activity>. A new number also drops copying
   // in progress, so that it does not finish after the return to the screen.
@@ -27,7 +27,7 @@ export function useSecretClipboard(announce: (text: string) => void): (read: () 
     open.current = true;
     return () => {
       open.current = false;
-      latest.current += 1;
+      latestRequest.current += 1;
       cleanupRef.current?.clear();
     };
   }, [status]);
@@ -65,9 +65,9 @@ export function useSecretClipboard(announce: (text: string) => void): (read: () 
   }
 
   return async (read, done) => {
-    const requestId = ++latest.current;
+    const requestId = ++latestRequest.current;
     // A newer copy wins, also when the older one takes longer to decrypt
-    const isCurrent = () => requestId === latest.current && open.current;
+    const isCurrent = () => requestId === latestRequest.current && open.current;
     try {
       const text = await read();
       if (text === null || !isCurrent()) return false;

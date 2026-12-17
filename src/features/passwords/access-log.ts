@@ -21,7 +21,7 @@ function readLog(userId: string): Map<string, AccessEvent[]> {
         id,
         list.flatMap((event: unknown) => {
           if (!Array.isArray(event)) return [];
-          const kind = KINDS.find((r) => r === event[0]);
+          const kind = KINDS.find((k) => k === event[0]);
           return kind && Number.isFinite(event[1]) ? [{ kind, at: event[1] as number }] : [];
         }),
       );

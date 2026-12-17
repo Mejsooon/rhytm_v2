@@ -316,9 +316,9 @@ function Secret({
           // Long text wraps and spaces stay; translate="no" keeps it away from the browser's translator
           <span translate="no" className={cn("notranslate max-h-60 min-w-0 flex-1 overflow-y-auto py-1.5 text-sm wrap-anywhere whitespace-pre-wrap", FONT)}>
             {mono
-              ? [...plain].map((item, i) => (
-                  <span key={i} className={/\d/.test(item) ? "text-[#2643a8]" : !/\p{L}/u.test(item) ? "text-[#b42318]" : item === item.toLowerCase() ? "text-[#3f3f46]" : undefined}>
-                    {item}
+              ? [...plain].map((char, i) => (
+                  <span key={i} className={/\d/.test(char) ? "text-[#2643a8]" : !/\p{L}/u.test(char) ? "text-[#b42318]" : char === char.toLowerCase() ? "text-[#3f3f46]" : undefined}>
+                    {char}
                   </span>
                 ))
               : plain}
@@ -355,9 +355,9 @@ function AccessHistory({ entry, timezone }: { entry: Entry; timezone: string }) 
   const { userId } = useVault();
   const [events] = useState(() => {
     const now = Date.now();
-    return (userId ? readAccessLog(userId, entry.id) : []).map((item) => ({ t: EVENTS[item.kind], when: accessTime(item.at, now, timezone) }));
+    return (userId ? readAccessLog(userId, entry.id) : []).map((item) => ({ label: EVENTS[item.kind], when: accessTime(item.at, now, timezone) }));
   });
-  const rows = [...events, { t: EVENTS.changed, when: formatDatePl(entry.changed) }];
+  const rows = [...events, { label: EVENTS.changed, when: formatDatePl(entry.changed) }];
   return (
     <>
       <div className={HEADER}>
@@ -379,7 +379,7 @@ function AccessHistory({ entry, timezone }: { entry: Entry; timezone: string }) 
             <tr key={i} className="group/h hover:bg-[#fcfcfb]">
               <td className={HTD}>
                 <i aria-hidden="true" className="mr-2.5 inline-block size-2 rounded-[2px] bg-[#d4d4d8] align-[1px] group-first/h:bg-[#3f7350]" />
-                {item.t}
+                {item.label}
               </td>
               <td className={cn(HTD, "text-right font-mono text-[12.5px] text-muted-foreground tabular-nums")}>{item.when}</td>
             </tr>

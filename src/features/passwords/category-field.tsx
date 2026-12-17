@@ -121,7 +121,7 @@ export function CategoryField({
 }) {
   // A category added in this dialog, before it arrives from the server
   const [added, setAdded] = useState<Category[]>([]);
-  const list = [...categories, ...added.filter((d) => !categories.some((c) => c.id === d.id))];
+  const list = [...categories, ...added.filter((a) => !categories.some((c) => c.id === a.id))];
 
   return (
     <div className={FLD}>
@@ -151,7 +151,7 @@ export function CategoryField({
           categories={list}
           category={null}
           onSaved={(c) => {
-            setAdded((d) => [...d, c]);
+            setAdded((prev) => [...prev, c]);
             onChange(c.id);
             onAdding(false);
           }}

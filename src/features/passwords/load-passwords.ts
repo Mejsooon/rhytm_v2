@@ -43,10 +43,10 @@ export async function loadPasswords(): Promise<PasswordsData | null> {
   const fields = {} as FieldIds;
   const pageFields = {} as Record<keyof FieldIds, PageField>;
   for (const [key, name, type] of COLUMNS) {
-    const p = (fieldRows ?? []).find((f) => f.name === name && f.type === type);
-    if (!p) return null;
-    fields[key] = p.id;
-    pageFields[key] = { id: p.id, name: p.name, type, config: p.config as FieldConfig, position: p.position, isTitle: p.is_title };
+    const row = (fieldRows ?? []).find((f) => f.name === name && f.type === type);
+    if (!row) return null;
+    fields[key] = row.id;
+    pageFields[key] = { id: row.id, name: row.name, type, config: row.config as FieldConfig, position: row.position, isTitle: row.is_title };
   }
   const categories: Category[] = (pageFields.category.config.options ?? []).map((o) => ({ id: o.id, name: o.label }));
   const defaultCategoryId = effectiveCategory(undefined, categories, pageFields.category.config.default_option);

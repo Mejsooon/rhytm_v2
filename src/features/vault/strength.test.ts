@@ -44,7 +44,7 @@ describe("masterPasswordStrength", () => {
     expect(masterPasswordStrength("😀".repeat(12))).toBe(1);
   });
 
-  it("the minimum required strength is 2", () => {
+  it("the minimum required strength is 3", () => {
     expect(MASTER_MIN_STRENGTH).toBe(3);
   });
 });

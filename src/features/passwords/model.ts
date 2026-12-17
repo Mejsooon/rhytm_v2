@@ -38,6 +38,7 @@ export type Check = { state: "none" | "broken" | "ok"; score: Score; length: num
 export type Issue = "weak" | "reuse" | "old" | "notfa";
 export type Problem = "missing" | "broken" | "weak" | "reuse" | "old";
 export const SCORE_LABELS = ["brak", "słabe", "średnie", "dobre", "mocne"] as const;
+// Red and orange only for problems, green for a safe password
 export const SCORE_COLORS = ["#e4e4e7", "#b42318", "#c2410c", "#93bb9e", "#3f7350"] as const;
 
 // Length in characters, not UTF-16 units: an emoji counts once
