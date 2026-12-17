@@ -12,6 +12,8 @@ const CODE = /\.(ts|tsx|mjs)$/;
 const toKey = (file) => path.relative(ROOT, file).replaceAll("\\", "/");
 
 export const readGlossary = () => JSON.parse(readFileSync(GLOSSARY, "utf8"));
+// Names a file must not change because something outside the code uses them, from `keep` in the glossary: { path: [names] }
+export const keptNames = (file, { keep } = readGlossary()) => new Set(Object.entries(keep).flatMap(([prefix, names]) => (file.startsWith(prefix) ? names : [])));
 export const trackedFiles = (...paths) =>
   execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--", ...paths], { encoding: "utf8", maxBuffer: 1e8 })
     .split("\n")
@@ -68,31 +70,38 @@ const DIRECTIVE = /eslint-|@ts-|prettier-|webpack|@vitest|istanbul|c8 ignore|#__
 export function comments(sf) {
   const text = sf.text;
   const found = new Map();
-  const add = (ranges) => ranges?.forEach((r) => found.set(r.pos, r));
+  const literals = []; // text that can look like a comment
+  const emptyJsx = new Map(); // {/* comment */}: position after "{" → whole expression
+  const add = (pos) => {
+    for (const range of [...(ts.getLeadingCommentRanges(text, pos) ?? []), ...(ts.getTrailingCommentRanges(text, pos) ?? [])]) found.set(range.pos, range);
+  };
   walk(sf, (node) => {
-    if (ts.isJsxText(node)) return;
-    add(ts.getLeadingCommentRanges(text, node.getFullStart()));
-    add(ts.getTrailingCommentRanges(text, node.getEnd()));
-    // Comments with no node of their own: before a closing bracket or inside {/* */}
-    for (const child of node.getChildren(sf)) if (child.kind <= ts.SyntaxKind.LastToken && child.kind !== ts.SyntaxKind.JsxText) add(ts.getLeadingCommentRanges(text, child.getFullStart()));
+    if (ts.isJsxText(node)) return void literals.push([node.pos, node.end]);
+    if (ts.isJsxExpression(node) && !node.expression) emptyJsx.set(node.getStart() + 1, [node.getStart(), node.getEnd()]);
+    add(node.getFullStart());
+    add(node.getEnd());
+    // Punctuation has no node of its own, and comments hang on it too: `x: 1, // …`, `if (x) { // …`
+    for (const child of node.getChildren(sf)) if (child.kind <= ts.SyntaxKind.LastToken && child.kind !== ts.SyntaxKind.JsxText) add(child.getFullStart());
   });
   const blocks = [];
-  for (const r of [...found.values()].sort((a, b) => a.pos - b.pos)) {
-    const lineStart = text.lastIndexOf("\n", r.pos - 1) + 1;
-    const own = text.slice(lineStart, r.pos).trim() === "";
+  for (const range of [...found.values()].sort((a, b) => a.pos - b.pos)) {
+    if (literals.some(([start, end]) => range.pos >= start && range.pos < end)) continue;
+    const lineStart = text.lastIndexOf("\n", range.pos - 1) + 1;
+    const own = text.slice(lineStart, range.pos).trim() === "";
+    const line = range.kind === ts.SyntaxKind.SingleLineCommentTrivia;
+    const directive = DIRECTIVE.test(text.slice(range.pos, range.end));
     const last = blocks.at(-1);
-    const line = r.kind === ts.SyntaxKind.SingleLineCommentTrivia;
-    if (last?.line && line && own && last.own && /^\r?\n[ \t]*$/.test(text.slice(last.end, r.pos))) last.end = r.end;
-    else blocks.push({ pos: r.pos, end: r.end, line, own, lineStart });
+    if (last?.line && line && own && last.own && !directive && !last.directive && /^\r?\n[ \t]*$/.test(text.slice(last.end, range.pos))) last.end = range.end;
+    else blocks.push({ pos: range.pos, end: range.end, line, own, lineStart, directive });
   }
   return blocks
+    .filter((b) => !b.directive)
     .map((b) => {
-      const raw = text.slice(b.pos, b.end);
-      const jsx = !b.line && text[b.pos - 1] === "{" && text[b.end] === "}";
-      const body = raw.replace(/^\/\*+|\*\/$/g, "").split(/\r?\n/).map((l) => l.replace(/^\s*(\/\/|\*)\s?/, "").trim()).join(" ").trim();
+      const around = emptyJsx.get(b.pos);
+      const jsx = around && around[1] === b.end + 1;
+      const body = text.slice(b.pos, b.end).replace(/^\/\*+|\*\/$/g, "").split(/\r?\n/).map((l) => l.replace(/^\s*(\/\/|\*)\s?/, "").trim()).join(" ").trim();
       return { ...b, jsx, body };
-    })
-    .filter((b) => !DIRECTIVE.test(b.body));
+    });
 }
 
 const lineOf = (sf, pos) => sf.getLineAndCharacterOfPosition(pos).line;
@@ -112,6 +121,7 @@ export function list(paths) {
       if (ts.isIdentifier(node) && isDeclaredName(node) && !ts.isImportSpecifier(node.parent) && foreign(node.text)) {
         const entry = names.get(node.text) ?? { count: 0, where: `${path.basename(file)}: ${lineText(sf, lineOf(sf, node.getStart()))}` };
         entry.count += 1;
+        entry.key ||= isPropertyName(node);
         names.set(node.text, entry);
       }
       if (isCodeString(node) && foreign(node.text)) strings.set(node.text, strings.get(node.text) ?? `${path.basename(file)}: ${lineText(sf, lineOf(sf, node.getStart()))}`);
@@ -122,11 +132,13 @@ export function list(paths) {
     for (const c of comments(sf)) fileOut.push(`C${lineOf(sf, c.pos) + 1} ${c.body}${c.own ? `  ⟶ ${lineText(sf, lineOf(sf, c.end) + 1)}` : "  (end of line)"}`);
     if (fileOut.length) out.push(`\n## ${file}`, ...fileOut);
   }
-  const ready = [...names].filter(([n]) => translated[n]).map(([n]) => n);
+  const ready = [...names].filter(([n]) => translated[n]);
+  const row = ([n, e]) => `${n}${translated[n] ? ` → ${translated[n]}` : ""}${e.key ? " (key)" : ""} ×${e.count}  ${e.where}`;
   return [
-    `# names already in the glossary: ${ready.length}`,
+    `# names already in the glossary: ${ready.length}. They change unless "keep" lists them`,
+    ...ready.map(row),
     "# names",
-    ...[...names].filter(([n]) => !translated[n]).map(([n, e]) => `${n} ×${e.count}  ${e.where}`),
+    ...[...names].filter(([n]) => !translated[n]).map(row),
     "# strings",
     ...[...strings].map(([s, w]) => `${s}  ${w}`),
     ...out,
@@ -170,6 +182,17 @@ const isPropertyName = (id) => {
   );
 };
 
+// Address parameters of a page: `searchParams: Promise<{ dzien?: string }>`
+const isUrlParameter = (node) => {
+  for (let n = node.parent; n; n = n.parent) if (ts.isPropertySignature(n) && n.name !== node && ["params", "searchParams"].includes(n.name.getText())) return true;
+  return false;
+};
+
+// The second pass would turn a → b → c into a → c, so such renames need separate plans
+export function chains(map) {
+  return Object.entries(map).filter(([from, to]) => from !== to && Object.hasOwn(map, to) && map[to] !== to).map(([from, to]) => `rename chain, split it into two plans: ${from} → ${to} → ${map[to]}`);
+}
+
 // A renamed symbol must not capture, or be captured by, another one with the same final name
 function collisions(checker, sf, finalName) {
   const symbols = new Map();
@@ -193,6 +216,8 @@ function collisions(checker, sf, finalName) {
   for (const [symbol, s] of symbols) {
     for (const r of byName.get(s.name) ?? []) {
       if (r.symbol === symbol || !inside(r.node, s.scope)) continue;
+      // Shared before the rename too, such as a type and a value of one name
+      if (s.decl.name?.getText?.() === r.node.text) continue;
       const other = symbols.get(r.symbol).scope;
       if (other !== s.scope && inside(other, s.scope)) continue;
       problems.add(`${toKey(sf.fileName)}:${lineOf(sf, r.node.getStart()) + 1} "${s.name}" (${s.decl.name?.getText?.() ?? "?"} vs ${r.node.text})`);
@@ -223,7 +248,10 @@ export function apply(plan, paths) {
       continue;
     }
     const local = { ...names, ...plan.fileNames?.[file] };
+    for (const chain of chains(local)) problems.add(chain);
+    const kept = keptNames(file);
     walk(sf, (node) => {
+      if (kept.has(node.text) && isPropertyName(node)) return;
       if (!ts.isIdentifier(node) || !isDeclaredName(node) || ts.isImportSpecifier(node.parent) || ts.isImportClause(node.parent)) return;
       if (Object.hasOwn(local, node.text) && local[node.text] !== node.text) queue.push([sf.fileName, node.getStart(), local[node.text]]);
     });
@@ -240,6 +268,11 @@ export function apply(plan, paths) {
         problems.add(`library symbol: ${name} in ${key}`);
         continue;
       }
+      const target = ts.getTokenAtPosition(program.getSourceFile(l.fileName), l.textSpan.start);
+      if (isUrlParameter(target) || (isPropertyName(target) && keptNames(key).has(target.text))) {
+        problems.add(`${key}:${lineOf(target.getSourceFile(), target.getStart()) + 1} "${target.text}" is used outside the code; add it to "keep" in the glossary for every file that uses it`);
+        continue;
+      }
       const spot = at(key).get(l.textSpan.start) ?? { end: l.textSpan.start + l.textSpan.length };
       if (l.prefixText) spot.value = name;
       else if (l.suffixText) spot.prop = name;
@@ -250,9 +283,7 @@ export function apply(plan, paths) {
       }
       at(key).set(l.textSpan.start, spot);
       // An import without an alias takes the new name too, instead of `new as old`
-      const sf = program.getSourceFile(l.fileName);
-      const node = ts.getTokenAtPosition(sf, l.textSpan.start);
-      const specifier = node.parent;
+      const specifier = target.parent;
       if ((l.prefixText || l.suffixText) && (ts.isImportSpecifier(specifier) || ts.isExportSpecifier(specifier)) && !specifier.propertyName) {
         if (!spot.alias) queue.push([l.fileName, l.textSpan.start, name]);
         spot.alias = true;
@@ -316,6 +347,8 @@ export function apply(plan, paths) {
     const push = (node, text) => !taken.has(node.getStart()) && taken.add(node.getStart()) && list.push({ start: node.getStart(), end: node.getEnd(), text });
     walk(sf, (node) => {
       if (ts.isStringLiteralLike(node) && Object.hasOwn(strings, node.text) && !ts.isJsxText(node)) push(node, node.getText()[0] + strings[node.text] + node.getText()[0]);
+      if (ts.isIdentifier(node) && ts.isPropertyAssignment(node.parent) && node.parent.name === node && Object.hasOwn(strings, node.text) && !taken.has(node.getStart()))
+        notes.push(`${file}:${lineOf(sf, node.getStart()) + 1} key "${node.text}" keeps its name, but the string "${node.text}" is renamed`);
       // Keys of vi.mock factories are not linked to the module they replace
       if (ts.isIdentifier(node) && ts.isPropertyAssignment(node.parent) && node.parent.name === node && exported.has(node.text) && mocks(node, plan.importPath, targets.includes(file))) push(node, exported.get(node.text));
       const title = titleNode(node);
@@ -329,13 +362,15 @@ export function apply(plan, paths) {
     }
   }
 
+  const originals = new Map();
   for (const [file, list] of changes) {
     if (!list.length) continue;
     let text = readFileSync(file, "utf8");
+    originals.set(file, text);
     for (const c of list.sort((a, b) => b.start - a.start)) text = text.slice(0, c.start) + c.text + text.slice(c.end);
     writeFileSync(file, text);
   }
-  return { problems: [], notes, files: [...changes].filter(([, l]) => l.length).map(([f]) => f) };
+  return { problems: [], notes, originals };
 }
 
 // `{ dane }` hides a property and a variable under one name. The first pass splits them into `{ dane: inbox }`,
@@ -361,8 +396,24 @@ export function migrate(plan, paths) {
   const { names, fileNames } = plan;
   // Comments survive this pass: they are already in their final form
   const second = apply({ names, fileNames, keepComments: true }, paths);
-  collapseShorthand(new Set([...first.files, ...(second.files ?? [])]).values());
-  return { ...second, files: [...new Set([...first.files, ...(second.files ?? [])])] };
+  if (second.problems.length) {
+    for (const [file, text] of first.originals) writeFileSync(file, text);
+    return { problems: second.problems, notes: second.notes };
+  }
+  const files = [...new Set([...first.originals.keys(), ...second.originals.keys()])];
+  collapseShorthand(files);
+  learn(plan);
+  return { problems: [], notes: [...first.notes, ...second.notes], files };
+}
+
+// The check knows Polish words only from the glossary, so every plan adds its own
+export function learn(plan) {
+  const english = englishWords();
+  const glossary = readGlossary();
+  const maps = [plan.names ?? {}, ...Object.values(plan.fileNames ?? {})];
+  for (const to of maps.flatMap(Object.values)) for (const w of words(to)) english.add(w);
+  glossary.polish = [...new Set([...glossary.polish, ...maps.flatMap(Object.keys).flatMap(words).filter((w) => w.length > 2 && !english.has(w))])].sort();
+  writeFileSync(GLOSSARY, `${JSON.stringify(glossary, null, 2)}\n`);
 }
 
 const WIDTH = 120;

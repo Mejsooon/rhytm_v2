@@ -76,6 +76,7 @@ export async function setHabitReminder(
   if (!parsed.success) return { ok: false, message: SAVE_ERROR };
 
   const supabase = await createClient();
+  // RLS limits the update to the user's own habits
   const { data, error } = await supabase
     .from("habits")
     .update({ remind_at: parsed.data.remindAt })

@@ -229,7 +229,7 @@ function ShellBell() {
                   </span>
                   <span className="flex flex-none items-center gap-2">
                     <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{formatWhen(item.createdAt)}</span>
-                    {/* Kropka zajmuje miejsce także po przeczytaniu, żeby godziny się nie przesuwały */}
+                    {/* The dot keeps its space after reading, so the times stay aligned */}
                     {item.read ? (
                       <span aria-hidden="true" className="size-2" />
                     ) : (
