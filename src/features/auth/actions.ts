@@ -84,8 +84,8 @@ export async function signIn(
   }
   if (error || !data.user) {
     // A server failure or an unconfirmed e-mail is not a wrong attempt
-    const counts = error?.code === "invalid_credentials";
-    const updated = counts ? addAttempt(attempts) : null;
+    const countsAsAttempt = error?.code === "invalid_credentials";
+    const updated = countsAsAttempt ? addAttempt(attempts) : null;
     if (updated?.value) {
       cookieStore.set(ATTEMPTS_COOKIE, updated.value, { httpOnly: true, path: "/", sameSite: "lax", secure: production, maxAge: ATTEMPTS_TTL_S });
       if (updated.lockedUntil > 0) return { status: "error", lockedFor: lockSeconds(updated) };

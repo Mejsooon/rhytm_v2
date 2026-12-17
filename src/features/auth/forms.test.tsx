@@ -25,7 +25,7 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(() => vi.useRealTimers());
 
 describe("signing in", () => {
-  it("without an e-mail or password does not send and puts the cursor in the wrong field", () => {
+  it("without an e-mail or password does not send and puts the cursor in the invalid field", () => {
     render(<LoginForm />);
     click("Zaloguj się");
     expect(screen.getByText("Wpisz adres e-mail.")).toBeInTheDocument();

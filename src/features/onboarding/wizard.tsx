@@ -119,15 +119,15 @@ export function OnboardingWizard({
   const queue = React.useRef<Promise<boolean>>(Promise.resolve(true));
   const failedStep = React.useRef<Step | null>(null);
   const redirected = React.useRef(false);
-  function saveInBackground(savedStep: Step, payload: unknown) {
+  function saveInBackground(stepToSave: Step, payload: unknown) {
     // "Dalej" again from the step that failed to save (or an earlier one) starts the chain over
-    if (failedStep.current !== null && savedStep <= failedStep.current) {
+    if (failedStep.current !== null && stepToSave <= failedStep.current) {
       failedStep.current = null;
       queue.current = Promise.resolve(true);
     }
     queue.current = queue.current.then(async (okSoFar) => {
       if (!okSoFar) return false;
-      const result = await saveOnboardingStep(savedStep, payload).catch((e) =>
+      const result = await saveOnboardingStep(stepToSave, payload).catch((e) =>
         isRedirect(e) ? null : { ok: false as const, message: SAVE_ERROR },
       );
       if (result === null) {
@@ -135,10 +135,10 @@ export function OnboardingWizard({
         return false;
       }
       if (result.ok) return true;
-      failedStep.current = savedStep;
-      setError({ step: savedStep, message: result.message });
-      setStep(savedStep);
-      window.history.pushState(null, "", `/onboarding/${savedStep}`);
+      failedStep.current = stepToSave;
+      setError({ step: stepToSave, message: result.message });
+      setStep(stepToSave);
+      window.history.pushState(null, "", `/onboarding/${stepToSave}`);
       return false;
     });
   }

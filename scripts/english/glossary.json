@@ -68,8 +68,26 @@
       "Dom",
       "Zdrowie"
     ],
-    "src/features/today/first-steps-model": [
+    "src/features/today/first-steps": [
       "pomin",
+      "blok",
+      "nawyk",
+      "trening",
+      "sen"
+    ],
+    "src/features/today/load-today.ts": [
+      "blok",
+      "nawyk",
+      "trening",
+      "sen"
+    ],
+    "src/features/today/today-view.test.tsx": [
+      "blok",
+      "nawyk",
+      "trening",
+      "sen"
+    ],
+    "src/features/today/use-today-store.test.tsx": [
       "blok",
       "nawyk",
       "trening",

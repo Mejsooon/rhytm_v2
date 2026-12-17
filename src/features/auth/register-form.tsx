@@ -71,7 +71,7 @@ function AccountFields({ onLeaveCode }: { onLeaveCode: () => void }) {
     if (addressOk && passwordOk && terms) {
       if (pending) return;
       // No `action` on the form: React resets the fields after it, and Radix then unchecks the checkboxes.
-      // method="post": a click before hydration does not put the password in the address
+      // method="post": a click before hydration does not put the password in the URL
       const formData = new FormData(e.currentTarget);
       startTransition(() => formAction(formData));
       return;

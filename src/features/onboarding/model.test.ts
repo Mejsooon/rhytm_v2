@@ -19,7 +19,7 @@ const block = (id: string, start: number, end: number): DraftBlock => ({ id, tit
 const at = (h: number, m = 0) => h * 60 + m;
 
 describe("goals", () => {
-  it("turn on modules and categories; training, sleep and passwords do not use up the Free plan", () => {
+  it("turn on modules and categories; training, sleep and passwords do not take a module slot on the Free plan", () => {
     expect(modulesForGoals(["train", "sleep", "pass"])).toEqual([]);
     expect(modulesForGoals(["learn", "travel"])).toEqual(["nauka", "podroze"]);
     expect(categoriesForGoals(["train"])).toEqual(["Praca", "Sport", "Dom", "Zdrowie"]);
