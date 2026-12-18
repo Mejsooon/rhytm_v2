@@ -25,7 +25,7 @@ import {
 } from "@/features/habits/load-habits";
 import type { Checks, Habit } from "@/features/habits/model";
 import type { SleepLog } from "@/features/habits/sleep";
-import { SYMBOLE } from "@/features/money/model";
+import { CURRENCY_SYMBOLS } from "@/features/money/model";
 import { MODULE_KEYS } from "@/features/modules/model";
 import { loadSubscriptions, subsTotals, type Subscription } from "@/features/money/subscriptions";
 import type { ActivityKindRow } from "@/features/sport/activities";
@@ -151,7 +151,7 @@ export async function loadToday(
     timezone,
     weekStart: startTygodnia,
     clock: p?.clock === "12" ? "12" : "24",
-    currency: SYMBOLE[p?.currency ?? "PLN"] ?? "zł",
+    currency: CURRENCY_SYMBOLS[p?.currency ?? "PLN"] ?? "zł",
     displayName: p?.display_name ?? null,
     avatarPath: p?.avatar_path ?? null,
     sleepGoalMin: p?.sleep_goal_min ?? DOMYSLNY_CEL_SNU_MIN,

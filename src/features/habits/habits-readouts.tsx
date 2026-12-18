@@ -14,9 +14,9 @@ import type { HabitReadout } from "./overview-model";
 // Ta sama karta służy Pieniądzom: opisy są tam opcjonalne, a kolor linijki pod wynikiem podaje noteTone
 export type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip"> & {
   // v to nazwa, nie liczba; wielkość zależy od szerokości karty, więc karta musi być kontenerem (MoneyReadouts)
-  nazwa?: boolean;
+  isName?: boolean;
   // v to „3:20”, a zmiana ma się przeliczyć
-  czas?: boolean;
+  isTime?: boolean;
   note?: string;
   // końcówka linijki, która się nie ucina
   noteEnd?: string;
@@ -26,7 +26,7 @@ export type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip">
   // Czerwony wynik (Kosz: najbliższy znika za 3 dni albo szybciej)
   alarm?: boolean;
   // Własny pasek zamiast zwykłego (Odżywianie: zjedzone i plan)
-  pasek?: ReactNode;
+  customBar?: ReactNode;
   sub?: string;
   tri?: Readout["tri"];
   tip: { rows: { k: string; v: string }[]; note?: string };
@@ -54,7 +54,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
           )}
         >
           <span className="kk truncate">{r.k}</span>
-          {r.nazwa ? (
+          {r.isName ? (
             <b
               className="truncate leading-9 font-semibold tracking-[-.03em]"
               style={{ fontSize: `clamp(18px, calc(100cqi / ${r.v.length * 0.56}), 28px)` }}
@@ -63,7 +63,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
             </b>
           ) : (
             <span className={cn("flex items-baseline [&_b]:font-mono", r.alarm && "[&_b]:text-[#b42318]")}>
-              <Wynik v={r.v} u={r.u} czas={r.czas} />
+              <Wynik v={r.v} u={r.u} czas={r.isTime} />
               {r.tri && (
                 <span
                   className="ml-3 flex self-center"
@@ -88,7 +88,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
               )}
             />
           )}
-          {r.pasek}
+          {r.customBar}
           {r.note && (
             <span
               className={cn(

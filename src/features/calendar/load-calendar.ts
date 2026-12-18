@@ -20,7 +20,7 @@ import {
   type SportItem,
   type TemplateRow,
 } from "@/features/sport/model";
-import { SYMBOLE } from "@/features/money/model";
+import { CURRENCY_SYMBOLS } from "@/features/money/model";
 import {
   nextRenewal,
   isRecurringValue,
@@ -167,7 +167,7 @@ export async function loadCalendarProfile(
     timezone: safeTimezone(data?.timezone),
     weekStart: data?.week_start === "sun" ? "sun" : "mon",
     clock: data?.clock === "12" ? "12" : "24",
-    currency: SYMBOLE[data?.currency ?? "PLN"] ?? "zł",
+    currency: CURRENCY_SYMBOLS[data?.currency ?? "PLN"] ?? "zł",
   };
 }
 

@@ -11,7 +11,7 @@ import { NumberTicker } from "@/components/ui/number-ticker";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
-import { wMiesiacu } from "@/features/money/model";
+import { inMonth } from "@/features/money/model";
 import { DNI } from "@/features/projects/model";
 import { MENU, POZYCJA } from "@/features/projects/projects-table";
 import { useReturnFocus } from "@/features/sport/sport-dialog";
@@ -76,7 +76,7 @@ export function RecipeSheet({
             <span className="kk block pr-28">{`:: przepis · ${mealOf(r.meal).label}`}</span>
             <SheetTitle className="m-0 mt-1 mb-0.5 font-[family-name:var(--font-dm-sans)] text-xl leading-[26px] tracking-[-.02em] break-words">{r.name}</SheetTitle>
             <SheetDescription className="m-0 font-mono text-[11.5px] leading-5 text-muted-foreground">
-              {`${r.timeMin} min · gotowane ${r.cooked}× ${wMiesiacu(data.today.slice(0, 7))} · ${ingredients(r.items.length)}`}
+              {`${r.timeMin} min · gotowane ${r.cooked}× ${inMonth(data.today.slice(0, 7))} · ${ingredients(r.items.length)}`}
             </SheetDescription>
           </div>
           <span className="absolute top-2.5 right-12 flex items-center gap-1">

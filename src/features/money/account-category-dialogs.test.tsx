@@ -2,10 +2,10 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { router, toast, akcje } = vi.hoisted(() => ({
+const { router, toast, actions } = vi.hoisted(() => ({
   router: { refresh: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
-  akcje: {
+  actions: {
     addTransaction: vi.fn(),
     saveAccount: vi.fn(),
     removeAccount: vi.fn(),
@@ -18,7 +18,7 @@ const { router, toast, akcje } = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("./actions", () => akcje);
+vi.mock("./actions", () => actions);
 
 import { AccountDialog } from "./account-dialog";
 import { CategoryDialog } from "./category-dialog";
@@ -26,252 +26,249 @@ import { MonthView } from "./month-view";
 import { moneyData } from "./test-data";
 import { TransactionDialog } from "./transaction-dialog";
 
-const UNDO = { id: "nowa", correction_id: null };
+const UNDO = { id: "new", correction_id: null };
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const akcja of Object.values(akcje)) akcja.mockResolvedValue({ ok: true, id: "nowa", undo: UNDO });
+  for (const action of Object.values(actions)) action.mockResolvedValue({ ok: true, id: "new", undo: UNDO });
 });
 
-// „Cofnij” z ostatniego komunikatu
-const cofnij = () => act(() => (toast.mock.lastCall![1] as { action: { onClick: () => Promise<void> } }).action.onClick());
-// Intl i formatZl wstawiają twarde spacje
-const zwykle = (s: string) => s.replace(/\s/g, " ");
-const komunikat = () => zwykle(toast.mock.lastCall![0] as string);
-const konto = (id: string) => moneyData().accounts.find((a) => a.id === id)!;
-const kategoria = (id: string) => moneyData().categories.find((c) => c.id === id)!;
-const nazwa = () => screen.getByRole("textbox", { name: "Nazwa" });
+const clickUndo = () => act(() => (toast.mock.lastCall![1] as { action: { onClick: () => Promise<void> } }).action.onClick());
+// Intl and formatMoney insert non-breaking spaces
+const plain = (s: string) => s.replace(/\s/g, " ");
+const message = () => plain(toast.mock.lastCall![0] as string);
+const account = (id: string) => moneyData().accounts.find((a) => a.id === id)!;
+const category = (id: string) => moneyData().categories.find((c) => c.id === id)!;
+const name = () => screen.getByRole("textbox", { name: "Nazwa" });
 const limit = () => screen.getByRole("textbox", { name: "Limit miesięczny (opcjonalnie)" });
-const klik = (user: ReturnType<typeof userEvent.setup>, nazwa: string) => user.click(screen.getByRole("button", { name: nazwa }));
+const click = (user: ReturnType<typeof userEvent.setup>, name: string) => user.click(screen.getByRole("button", { name }));
 
-function otworzKonto(o: Partial<Parameters<typeof AccountDialog>[0]> = {}) {
+function openAccount(o: Partial<Parameters<typeof AccountDialog>[0]> = {}) {
   const onClose = vi.fn();
   const onCorrection = vi.fn();
   render(<AccountDialog data={moneyData()} onClose={onClose} onCorrection={onCorrection} {...o} />);
   return { user: userEvent.setup(), onClose, onCorrection };
 }
-function otworzKategorie(o: Partial<Parameters<typeof CategoryDialog>[0]> = {}) {
+function openCategory(o: Partial<Parameters<typeof CategoryDialog>[0]> = {}) {
   const onClose = vi.fn();
   render(<CategoryDialog data={moneyData()} onClose={onClose} {...o} />);
   return { user: userEvent.setup(), onClose };
 }
 
 describe("AccountDialog", () => {
-  it("zmiana salda 412,65 → 400 pokazuje różnicę −12,65", async () => {
-    const undo = { ...UNDO, correction_id: "korekta" };
-    akcje.saveAccount.mockResolvedValue({ ok: true, id: "karta", undo });
-    const { user, onClose, onCorrection } = otworzKonto({ account: konto("karta") });
-    const saldo = screen.getByRole("textbox", { name: "Saldo teraz" });
-    expect(saldo).toHaveValue("412,65");
-    await user.clear(saldo);
-    await user.type(saldo, "400");
-    expect(zwykle(document.body.textContent!)).toContain("Różnica −12,65 zł zapisze się dziś jako korekta.");
-    await klik(user, "Zapisz zmiany");
-    expect(akcje.saveAccount).toHaveBeenCalledWith({ id: "karta", name: "Karta", kind: "card", bank: "Revolut", isDefault: true, balance: 40000, startDate: null });
-    expect(komunikat()).toBe("Saldo „Karta”: 400,00 zł · korekta −12,65 zł");
-    expect(onCorrection).toHaveBeenCalledWith("korekta");
+  it("changing the balance 412,65 → 400 shows a difference of −12,65", async () => {
+    const undo = { ...UNDO, correction_id: "correction" };
+    actions.saveAccount.mockResolvedValue({ ok: true, id: "card", undo });
+    const { user, onClose, onCorrection } = openAccount({ account: account("card") });
+    const balance = screen.getByRole("textbox", { name: "Saldo teraz" });
+    expect(balance).toHaveValue("412,65");
+    await user.clear(balance);
+    await user.type(balance, "400");
+    expect(plain(document.body.textContent!)).toContain("Różnica −12,65 zł zapisze się dziś jako korekta.");
+    await click(user, "Zapisz zmiany");
+    expect(actions.saveAccount).toHaveBeenCalledWith({ id: "card", name: "Karta", kind: "card", bank: "Revolut", isDefault: true, balance: 40000, startDate: null });
+    expect(message()).toBe("Saldo „Karta”: 400,00 zł · korekta −12,65 zł");
+    expect(onCorrection).toHaveBeenCalledWith("correction");
     expect(onClose).toHaveBeenCalledTimes(1);
-    await cofnij();
-    expect(akcje.undoAccount).toHaveBeenCalledWith(undo);
+    await clickUndo();
+    expect(actions.undoAccount).toHaveBeenCalledWith(undo);
   });
 
-  it("niezmienione saldo się nie wysyła, puste to błąd, a ujemne jest dozwolone", async () => {
-    const { user } = otworzKonto({ account: konto("karta") });
-    const saldo = screen.getByRole("textbox", { name: "Saldo teraz" });
-    await user.clear(saldo);
-    await klik(user, "Zapisz zmiany");
+  it("an unchanged balance is not sent, an empty one is an error, and a negative one is allowed", async () => {
+    const { user } = openAccount({ account: account("card") });
+    const balance = screen.getByRole("textbox", { name: "Saldo teraz" });
+    await user.clear(balance);
+    await click(user, "Zapisz zmiany");
     expect(screen.getByRole("alert")).toHaveTextContent("Wpisz kwotę, np. 1250,40.");
-    expect(akcje.saveAccount).not.toHaveBeenCalled();
-    akcje.saveAccount.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać." });
-    await user.type(saldo, "412,65{Enter}");
-    expect(akcje.saveAccount).toHaveBeenLastCalledWith(expect.objectContaining({ balance: null }));
+    expect(actions.saveAccount).not.toHaveBeenCalled();
+    actions.saveAccount.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać." });
+    await user.type(balance, "412,65{Enter}");
+    expect(actions.saveAccount).toHaveBeenLastCalledWith(expect.objectContaining({ balance: null }));
     expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się zapisać.");
-    await user.clear(saldo);
-    await user.type(saldo, "−50{Enter}");
-    expect(akcje.saveAccount).toHaveBeenLastCalledWith(expect.objectContaining({ balance: -5000 }));
+    await user.clear(balance);
+    await user.type(balance, "−50{Enter}");
+    expect(actions.saveAccount).toHaveBeenLastCalledWith(expect.objectContaining({ balance: -5000 }));
   });
 
-  it("nowe konto bez salda zapisuje null", async () => {
-    const { user } = otworzKonto();
-    await user.type(nazwa(), " karta ");
-    await klik(user, "Dodaj konto");
+  it("a new account without a balance saves null", async () => {
+    const { user } = openAccount();
+    await user.type(name(), " karta ");
+    await click(user, "Dodaj konto");
     expect(screen.getByRole("alert")).toHaveTextContent("Masz już konto o tej nazwie.");
-    await user.clear(nazwa());
-    await user.type(nazwa(), "Portfel");
+    await user.clear(name());
+    await user.type(name(), "Portfel");
     await user.click(screen.getByRole("radio", { name: "Gotówka" }));
-    await klik(user, "Dodaj konto");
-    expect(akcje.saveAccount).toHaveBeenCalledWith({ id: undefined, name: "Portfel", kind: "cash", bank: "", isDefault: false, balance: null, startDate: null });
-    expect(komunikat()).toBe("Dodano konto „Portfel”");
+    await click(user, "Dodaj konto");
+    expect(actions.saveAccount).toHaveBeenCalledWith({ id: undefined, name: "Portfel", kind: "cash", bank: "", isDefault: false, balance: null, startDate: null });
+    expect(message()).toBe("Dodano konto „Portfel”");
   });
 
-  it("pierwsze saldo zapisuje się z wybranym dniem, bez korekty", async () => {
-    const { user } = otworzKonto({ account: { ...konto("karta"), startDate: null, startSetAt: null, balance: null, balanceToday: null } });
+  it("the first balance is saved with the chosen day, without a correction", async () => {
+    const { user } = openAccount({ account: { ...account("card"), startDate: null, startSetAt: null, balance: null, balanceToday: null } });
     await user.type(screen.getByRole("textbox", { name: "Saldo" }), "1 250,40");
     await user.click(screen.getByRole("button", { name: /^Data:/ }));
-    await klik(user, "Wczoraj");
-    await klik(user, "Zapisz zmiany");
-    expect(akcje.saveAccount).toHaveBeenCalledWith(expect.objectContaining({ balance: 125040, startDate: "2026-11-16" }));
-    expect(komunikat()).toBe("Zapisano konto „Karta”");
+    await click(user, "Wczoraj");
+    await click(user, "Zapisz zmiany");
+    expect(actions.saveAccount).toHaveBeenCalledWith(expect.objectContaining({ balance: 125040, startDate: "2026-11-16" }));
+    expect(message()).toBe("Zapisano konto „Karta”");
   });
 
-  it("w zamkniętym miesiącu saldo jest dzisiejsze", () => {
-    otworzKonto({ data: moneyData("2026-10"), account: moneyData("2026-10").accounts[1] });
+  it("in a closed month the balance is today's", () => {
+    openAccount({ data: moneyData("2026-10"), account: moneyData("2026-10").accounts[1] });
     expect(screen.getByRole("textbox", { name: "Saldo dziś, 17.11" })).toHaveValue("412,65");
   });
 
-  it("konta domyślnego nie da się wyłączyć, inne można włączyć", async () => {
-    const { user } = otworzKonto({ account: konto("karta") });
+  it("the default account cannot be switched off, others can be switched on", async () => {
+    const { user } = openAccount({ account: account("card") });
     await user.click(screen.getByRole("switch", { name: "Konto domyślne" }));
     expect(screen.getByRole("switch", { name: "Konto domyślne" })).toBeChecked();
-    await klik(user, "Anuluj");
-    otworzKonto({ account: konto("osobiste") });
-    const drugie = screen.getAllByRole("switch", { name: "Konto domyślne" }).at(-1)!;
-    await user.click(drugie);
-    expect(drugie).toBeChecked();
+    await click(user, "Anuluj");
+    openAccount({ account: account("personal") });
+    const second = screen.getAllByRole("switch", { name: "Konto domyślne" }).at(-1)!;
+    await user.click(second);
+    expect(second).toBeChecked();
   });
 
-  it("konto z transakcjami się archiwizuje, puste usuwa, a ostatnie aktywne zostaje", async () => {
-    akcje.removeAccount.mockResolvedValue({ ok: true, undo: UNDO, archived: true });
-    const { user, onClose } = otworzKonto({ account: konto("karta") });
-    await klik(user, "Archiwizuj");
-    expect(akcje.removeAccount).toHaveBeenCalledWith("karta");
-    expect(komunikat()).toBe("Zarchiwizowano konto „Karta” · transakcje zostają");
+  it("an account with transactions is archived, an empty one is deleted, and the last active one stays", async () => {
+    actions.removeAccount.mockResolvedValue({ ok: true, undo: UNDO, archived: true });
+    const { user, onClose } = openAccount({ account: account("card") });
+    await click(user, "Archiwizuj");
+    expect(actions.removeAccount).toHaveBeenCalledWith("card");
+    expect(message()).toBe("Zarchiwizowano konto „Karta” · transakcje zostają");
     expect(onClose).toHaveBeenCalledTimes(1);
-    await cofnij();
-    expect(akcje.undoAccount).toHaveBeenCalledWith(UNDO);
+    await clickUndo();
+    expect(actions.undoAccount).toHaveBeenCalledWith(UNDO);
   });
 
-  it("puste konto ma „Usuń konto”, a ostatnie aktywne nie ma żadnego z tych przycisków", () => {
-    otworzKonto({ account: { ...konto("karta"), hasTx: false } });
+  it("an empty account has \"Usuń konto\", and the last active one has neither button", () => {
+    openAccount({ account: { ...account("card"), hasTx: false } });
     expect(screen.getByRole("button", { name: "Usuń konto" })).toBeInTheDocument();
-    const accounts = moneyData().accounts.map((a) => ({ ...a, archived: a.id !== "karta" }));
-    otworzKonto({ data: moneyData("2026-11", { accounts }), account: konto("karta") });
+    const accounts = moneyData().accounts.map((a) => ({ ...a, archived: a.id !== "card" }));
+    openAccount({ data: moneyData("2026-11", { accounts }), account: account("card") });
     expect(within(screen.getAllByRole("dialog").at(-1)!).queryByRole("button", { name: /Archiwizuj|Usuń/ })).toBeNull();
   });
 });
 
 describe("CategoryDialog", () => {
-  it("nowa: pierwszy wolny kolor, limit w pełnych złotych, powtórzona nazwa to błąd", async () => {
-    const { user } = otworzKategorie();
+  it("new: first free color, limit in whole zloty, a repeated name is an error", async () => {
+    const { user } = openCategory();
     expect(screen.getByRole("radio", { name: "Kolor malinowy" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Kolor zielony (już używany)" })).not.toBeChecked();
-    await user.type(nazwa(), "TRANSPORT{Enter}");
+    await user.type(name(), "TRANSPORT{Enter}");
     expect(screen.getByRole("alert")).toHaveTextContent("Taka kategoria już jest.");
-    await user.clear(nazwa());
-    await user.type(nazwa(), "Zwierzęta");
+    await user.clear(name());
+    await user.type(name(), "Zwierzęta");
     await user.type(limit(), "9,99{Enter}");
     expect(screen.getByRole("alert")).toHaveTextContent("Podaj kwotę od 10 zł albo zostaw puste.");
-    expect(akcje.saveCategory).not.toHaveBeenCalled();
+    expect(actions.saveCategory).not.toHaveBeenCalled();
     await user.clear(limit());
     await user.type(limit(), "120,60{Enter}");
-    expect(akcje.saveCategory).toHaveBeenCalledWith({ id: undefined, name: "Zwierzęta", color: "#be185d", limit: 12100 });
-    expect(komunikat()).toBe("Dodano kategorię „Zwierzęta”");
-    await cofnij();
-    expect(akcje.undoCategory).toHaveBeenCalledWith(UNDO);
+    expect(actions.saveCategory).toHaveBeenCalledWith({ id: undefined, name: "Zwierzęta", color: "#be185d", limit: 12100 });
+    expect(message()).toBe("Dodano kategorię „Zwierzęta”");
+    await clickUndo();
+    expect(actions.undoCategory).toHaveBeenCalledWith(UNDO);
   });
 
-  it("„Stałe płatności”: nazwa zablokowana, bez „Usuń”, puste pole zostaje automatyczne", async () => {
-    const { user } = otworzKategorie({ category: kategoria("fixed") });
-    expect(nazwa()).toBeDisabled();
+  it("\"Stałe płatności\": name locked, no \"Usuń\", an empty field stays automatic", async () => {
+    const { user } = openCategory({ category: category("fixed") });
+    expect(name()).toBeDisabled();
     expect(limit()).toHaveAttribute("placeholder", "automatyczny");
     expect(screen.queryByRole("button", { name: "Usuń" })).toBeNull();
-    await klik(user, "Zapisz zmiany");
-    expect(akcje.saveCategory).toHaveBeenCalledWith({ id: "fixed", name: "Stałe płatności", color: "#a16207", limit: null });
+    await click(user, "Zapisz zmiany");
+    expect(actions.saveCategory).toHaveBeenCalledWith({ id: "fixed", name: "Stałe płatności", color: "#a16207", limit: null });
   });
 
-  it("w zamkniętym miesiącu pokazuje limit bieżącego i mówi, od kiedy działa zmiana", () => {
-    otworzKategorie({ data: moneyData("2026-10"), category: kategoria("food") });
-    // W październiku było 950
+  it("in a closed month shows the current month's limit and says when the change takes effect", () => {
+    openCategory({ data: moneyData("2026-10"), category: category("food") });
+    // October had 950
     expect(limit()).toHaveValue("1000");
     expect(limit()).toHaveAccessibleDescription(/Zmiana działa od listopada\.$/);
   });
 
-  it("kategoria z transakcjami pyta, dokąd je przenieść", async () => {
-    akcje.deleteCategory.mockResolvedValue({ ok: true, moved: ["t1", "t2"] });
-    // W listopadzie Sport nie ma wydatków, ale ma je w starszych miesiącach
-    const { user, onClose } = otworzKategorie({ category: kategoria("sport") });
-    await klik(user, "Usuń");
-    expect(akcje.deleteCategory).not.toHaveBeenCalled();
+  it("a category with transactions asks where to move them", async () => {
+    actions.deleteCategory.mockResolvedValue({ ok: true, moved: ["t1", "t2"] });
+    // In November Sport has no expenses, but it has some in earlier months
+    const { user, onClose } = openCategory({ category: category("sport") });
+    await click(user, "Usuń");
+    expect(actions.deleteCategory).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Usunąć „Sport i zdrowie”?" })).toHaveAccessibleDescription("Ma 2 transakcje. Wybierz, dokąd je przenieść.");
-    const cele = within(screen.getByRole("radiogroup", { name: "Przenieś do" }));
-    expect(cele.getByRole("radio", { name: "Inne" })).toBeChecked();
-    expect(cele.queryByRole("radio", { name: /Stałe|Sport/ })).toBeNull();
-    // „Wróć” nie zamyka okna
-    await klik(user, "Wróć");
+    const targets = within(screen.getByRole("radiogroup", { name: "Przenieś do" }));
+    expect(targets.getByRole("radio", { name: "Inne" })).toBeChecked();
+    expect(targets.queryByRole("radio", { name: /Stałe|Sport/ })).toBeNull();
+    await click(user, "Wróć");
     expect(onClose).not.toHaveBeenCalled();
-    await klik(user, "Usuń");
+    await click(user, "Usuń");
     await user.click(screen.getByRole("radio", { name: "Transport" }));
-    await klik(user, "Przenieś i usuń");
-    expect(akcje.deleteCategory).toHaveBeenCalledWith("sport", "trans");
-    expect(komunikat()).toBe("Usunięto „Sport i zdrowie” · 2 transakcje w „Transport”");
-    await cofnij();
-    expect(akcje.restoreCategory).toHaveBeenCalledWith("sport", ["t1", "t2"], "trans");
+    await click(user, "Przenieś i usuń");
+    expect(actions.deleteCategory).toHaveBeenCalledWith("sport", "trans");
+    expect(message()).toBe("Usunięto „Sport i zdrowie” · 2 transakcje w „Transport”");
+    await clickUndo();
+    expect(actions.restoreCategory).toHaveBeenCalledWith("sport", ["t1", "t2"], "trans");
   });
 
-  it("kategoria bez transakcji znika od razu", async () => {
-    const pusta = { id: "pusta", name: "Zwierzęta", color: "#0e7490", system: null };
-    akcje.deleteCategory.mockResolvedValue({ ok: true, moved: [] });
-    const { user, onClose } = otworzKategorie({ data: moneyData("2026-11", { categories: [...moneyData().categories, pusta] }), category: pusta });
-    await klik(user, "Usuń");
-    expect(akcje.deleteCategory).toHaveBeenCalledWith("pusta", "misc");
-    expect(komunikat()).toBe("Usunięto kategorię „Zwierzęta”");
+  it("a category without transactions disappears at once", async () => {
+    const empty = { id: "empty", name: "Zwierzęta", color: "#0e7490", system: null };
+    actions.deleteCategory.mockResolvedValue({ ok: true, moved: [] });
+    const { user, onClose } = openCategory({ data: moneyData("2026-11", { categories: [...moneyData().categories, empty] }), category: empty });
+    await click(user, "Usuń");
+    expect(actions.deleteCategory).toHaveBeenCalledWith("empty", "misc");
+    expect(message()).toBe("Usunięto kategorię „Zwierzęta”");
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("nowa kategoria z okna transakcji zostaje wybrana, a kwota nie znika", async () => {
+  it("a new category from the transaction dialog gets selected and the amount stays", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const okno = (data: ReturnType<typeof moneyData>) => <TransactionDialog data={data} onClose={onClose} onSaved={vi.fn()} />;
-    const { rerender } = render(okno(moneyData()));
+    const dialog = (data: ReturnType<typeof moneyData>) => <TransactionDialog data={data} onClose={onClose} onSaved={vi.fn()} />;
+    const { rerender } = render(dialog(moneyData()));
     await user.type(screen.getByRole("textbox", { name: "Kwota" }), "64,90");
     await user.type(screen.getByRole("textbox", { name: "Opis" }), "Karma");
-    await klik(user, "+ Nowa");
-    // Esc zamyka tylko górne okno i oddaje fokus
+    await click(user, "+ Nowa");
     await user.keyboard("{Escape}");
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "+ Nowa" })).toHaveFocus();
-    await klik(user, "+ Nowa");
-    await user.type(nazwa(), "Zwierzęta{Enter}");
+    await click(user, "+ Nowa");
+    await user.type(name(), "Zwierzęta{Enter}");
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole("textbox", { name: "Kwota" })).toHaveValue("64,90");
     expect(screen.getByRole("radio", { name: "Zwierzęta" })).toBeChecked();
-    // „Cofnij” w komunikacie o kategorii nie zamyka okna transakcji
-    const komunikaty = document.body.appendChild(document.createElement("div"));
-    komunikaty.setAttribute("data-sonner-toaster", "");
-    await userEvent.setup({ pointerEventsCheck: 0 }).click(komunikaty);
-    komunikaty.remove();
+    // "Cofnij" in the category toast does not close the transaction dialog
+    const toasts = document.body.appendChild(document.createElement("div"));
+    toasts.setAttribute("data-sonner-toaster", "");
+    await userEvent.setup({ pointerEventsCheck: 0 }).click(toasts);
+    toasts.remove();
     expect(onClose).not.toHaveBeenCalled();
-    // Po odświeżeniu danych nie ma jej dwa razy
+    // After a data refresh it is not there twice
     const { categories } = moneyData();
-    rerender(okno(moneyData("2026-11", { categories: [...categories, { id: "nowa", name: "Zwierzęta", color: "#0e7490", system: null }] })));
+    rerender(dialog(moneyData("2026-11", { categories: [...categories, { id: "new", name: "Zwierzęta", color: "#0e7490", system: null }] })));
     expect(screen.getByRole("radio", { name: "Zwierzęta" })).toBeChecked();
-    await klik(user, "Dodaj transakcję");
-    expect(akcje.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ amount: 6490, description: "Karma", categoryId: "nowa" }));
-    // Cofnięta kategoria znika z danych: wraca domyślna
-    rerender(okno(moneyData()));
+    await click(user, "Dodaj transakcję");
+    expect(actions.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ amount: 6490, description: "Karma", categoryId: "new" }));
+    // An undone category is gone from the data: the default one returns
+    rerender(dialog(moneyData()));
     expect(screen.getByRole("radio", { name: "Jedzenie i zakupy" })).toBeChecked();
   });
 
-  it("Podróże: bez limitu, usuwania i zmiany nazwy; nie można do nich przenieść innej kategorii", async () => {
-    const kategoria = (id: string) => moneyData().categories.find((c) => c.id === id);
-    // Limit z czasów, gdy była to zwykła kategoria, nie wraca przy zmianie koloru
+  it("\"Podróże\": no limit, deleting or renaming; no other category can be moved there", async () => {
+    const category = (id: string) => moneyData().categories.find((c) => c.id === id);
+    // A limit from when it was a regular category does not come back with a color change
     const limits = [{ categoryId: "trip", month: "2026-10", amount: 50000 }];
-    const { user } = otworzKategorie({ data: moneyData("2026-11", { limits }), category: kategoria("trip") });
-    expect(nazwa()).toBeDisabled();
+    const { user } = openCategory({ data: moneyData("2026-11", { limits }), category: category("trip") });
+    expect(name()).toBeDisabled();
     expect(screen.queryByRole("textbox", { name: /Limit/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Usuń" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
-    expect(akcje.saveCategory).toHaveBeenCalledWith({ id: "trip", name: "Podróże", color: "#0e7490", limit: null });
+    expect(actions.saveCategory).toHaveBeenCalledWith({ id: "trip", name: "Podróże", color: "#0e7490", limit: null });
   });
 
-  it("przy usuwaniu kategorii „Podróże” nie są celem", async () => {
-    const { user } = otworzKategorie({ category: moneyData().categories.find((c) => c.id === "fun") });
+  it("\"Podróże\" are not a target when deleting a category", async () => {
+    const { user } = openCategory({ category: moneyData().categories.find((c) => c.id === "fun") });
     await user.click(screen.getByRole("button", { name: "Usuń" }));
     expect(screen.getByRole("radio", { name: "Inne" })).toBeChecked();
     expect(screen.queryByRole("radio", { name: "Podróże" })).toBeNull();
   });
 });
 
-it("usunięta kategoria znika z filtra i nie wraca po Cofnij", async () => {
+it("a deleted category leaves the filter and does not return after \"Cofnij\"", async () => {
   const user = userEvent.setup();
   const { rerender } = render(<MonthView data={moneyData()} />);
   await user.click(screen.getByRole("button", { name: /^Transport/ }));
@@ -281,15 +278,15 @@ it("usunięta kategoria znika z filtra i nie wraca po Cofnij", async () => {
   expect(screen.getByRole("button", { name: /^Transport/ })).toHaveAttribute("aria-pressed", "false");
 });
 
-it("wiersz konta i ołówek kategorii otwierają swoje okna", async () => {
+it("the account row and the category pencil open their dialogs", async () => {
   const user = userEvent.setup();
   render(<MonthView data={moneyData()} />);
   await user.click(screen.getByRole("button", { name: /^Karta, saldo/ }));
   expect(screen.getByRole("dialog", { name: "Konto „Karta”" })).toBeInTheDocument();
   await user.keyboard("{Escape}");
-  await klik(user, "Edytuj kategorię: Rozrywka");
+  await click(user, "Edytuj kategorię: Rozrywka");
   expect(screen.getByRole("dialog", { name: "Kategoria „Rozrywka”" })).toBeInTheDocument();
   await user.keyboard("{Escape}");
-  await klik(user, "Dodaj konto");
+  await click(user, "Dodaj konto");
   expect(screen.getByRole("dialog", { name: "Nowe konto" })).toBeInTheDocument();
 });

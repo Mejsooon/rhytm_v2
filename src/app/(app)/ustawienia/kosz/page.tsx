@@ -4,7 +4,7 @@ import { connection } from "next/server";
 
 import { todayIso } from "@/components/controls/calendar-math";
 import { ModuleHeader } from "@/components/shell/module-header";
-import { SYMBOLE } from "@/features/money/model";
+import { CURRENCY_SYMBOLS } from "@/features/money/model";
 import { loadTrash } from "@/features/pages/actions";
 import { TrashView } from "@/features/settings/trash-list";
 import { trashItems } from "@/features/settings/trash-model";
@@ -37,7 +37,7 @@ async function Kosz() {
   ]);
   return (
     <TrashView
-      items={kosz.ok ? trashItems(kosz, { symbol: SYMBOLE[profil?.currency ?? "PLN"] ?? "zł", clock: profil?.clock === "12" ? "12" : "24" }) : []}
+      items={kosz.ok ? trashItems(kosz, { symbol: CURRENCY_SYMBOLS[profil?.currency ?? "PLN"] ?? "zł", clock: profil?.clock === "12" ? "12" : "24" }) : []}
       restored={{ count: przywrocone.count ?? 0, last: przywrocone.data?.[0]?.title ?? null }}
       now={teraz}
       timeZone={strefa}

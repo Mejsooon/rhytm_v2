@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { Readout } from "@/features/learn/model";
 import { LearnReadouts } from "@/features/learn/readouts";
-import { wMiesiacu } from "@/features/money/model";
+import { inMonth } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
 import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
@@ -43,7 +43,7 @@ function recipesReadout(data: FoodData, library: Product[], index: FoodIndex): R
   const time = average(recipes.map((r) => r.timeMin));
   const dayProtein = dayTarget(data, data.today).p;
   const mealProtein = dayProtein ? dayProtein / 4 : null;
-  const month = wMiesiacu(data.today.slice(0, 7));
+  const month = inMonth(data.today.slice(0, 7));
   const shared = { bar: null, tone: null, rows: [] };
   return [
     {

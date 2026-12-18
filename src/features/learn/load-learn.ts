@@ -6,7 +6,7 @@ import { expandOccurrences, isUpcoming, minutyZStartu, recurrenceDays, type Bloc
 import { addDays } from "@/features/calendar/view-range";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince } from "@/features/habits/model";
-import { SYMBOLE } from "@/features/money/model";
+import { CURRENCY_SYMBOLS } from "@/features/money/model";
 import { sportStatus } from "@/features/sport/model";
 import { buildTodayBlocks } from "@/features/today/status-model";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -218,7 +218,7 @@ export async function loadLearn(supabase: SupabaseClient<Database>, userId: stri
     timezone: safeTimezone(p?.timezone),
     weekStart: p?.week_start === "sun" ? "sun" : "mon",
     clock: p?.clock === "12" ? "12" : "24",
-    currency: SYMBOLE[p?.currency ?? "PLN"] ?? "zł",
+    currency: CURRENCY_SYMBOLS[p?.currency ?? "PLN"] ?? "zł",
   };
   const today = todayIso(profile.timezone);
   const nowMin = minutesNow(profile.timezone);

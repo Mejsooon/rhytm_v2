@@ -5,7 +5,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { minutyZStartu, type BlockRow, type ExceptionRow } from "@/features/calendar/occurrences";
 import { idSchema } from "@/features/calendar/schemas";
 import { addDays } from "@/features/calendar/view-range";
-import { SYMBOLE, toGrosze } from "@/features/money/model";
+import { CURRENCY_SYMBOLS, toCents } from "@/features/money/model";
 import { estimateMinutes } from "@/features/sport/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database, Json } from "@/types/database";
@@ -65,7 +65,7 @@ const toTrip = (t: Wiersz<"trips">): Trip => ({
   start: t.start_date,
   end: t.end_date,
   people: t.people,
-  budget: toGrosze(t.budget),
+  budget: toCents(t.budget),
   stay: t.stay,
   stayAddress: t.stay_address,
   stayAt: miejsce(t.stay_lat, t.stay_lon),
@@ -84,7 +84,7 @@ const toPoint = (p: Wiersz<"trip_points">): TripPoint => ({
   startMin: p.start_min,
   endMin: p.end_min,
   title: p.title,
-  cost: toGrosze(p.cost),
+  cost: toCents(p.cost),
   inCalendar: p.in_calendar,
   place: p.place,
   address: p.address,
@@ -101,7 +101,7 @@ const toBooking = (b: Wiersz<"trip_bookings">): TripBooking => ({
   title: b.title,
   details: b.details,
   code: b.code,
-  price: toGrosze(b.price),
+  price: toCents(b.price),
   per: b.per as TripBooking["per"],
   date: b.date,
   startMin: b.start_min,
@@ -117,7 +117,7 @@ const toItem = (i: Wiersz<"trip_items">): TripItem => ({ id: i.id, grp: i.grp as
 const toPayment = (m: Wiersz<"money_transactions">, zywaRezerwacja: boolean): TripPayment => ({
   id: m.id,
   ...paymentBooking(m.booking_id, zywaRezerwacja),
-  amount: toGrosze(m.amount),
+  amount: toCents(m.amount),
   date: m.date,
   accountId: m.account_id,
   description: m.description,
@@ -187,7 +187,7 @@ export async function loadTripProfile(supabase: Baza, userId: string, now: Date 
     ...localClock(timezone, now),
     weekStart: data?.week_start === "sun" ? "sun" : "mon",
     clock: data?.clock === "12" ? "12" : "24",
-    currency: SYMBOLE[data?.currency ?? "PLN"] ?? "zł",
+    currency: CURRENCY_SYMBOLS[data?.currency ?? "PLN"] ?? "zł",
   };
 }
 

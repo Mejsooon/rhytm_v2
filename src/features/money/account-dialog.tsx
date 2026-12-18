@@ -1,6 +1,5 @@
 "use client";
 
-// Okno konta (CMMoneyAccount): nazwa, typ, podpis, saldo i konto domyślne. Zmiana ustawionego salda zapisuje korektę z dziś.
 import { useState, type KeyboardEvent } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -12,11 +11,11 @@ import { DateField, FERR, FLD, LBL, POLE, SportDialog, SwitchRow, useSave, useUn
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { removeAccount, saveAccount, undoAccount } from "./actions";
-import { dzienMies, formatZl, parseAmount, type Account, type MoneyData } from "./model";
+import { dayMonth, formatMoney, parseAmount, type Account, type MoneyData } from "./model";
 
-const ETYKIETA = cn(LBL, "leading-5");
-const UWAGA = "text-xs leading-4 text-[#52525b]";
-const TYPY: [Account["kind"], string][] = [
+const LABEL = cn(LBL, "leading-5");
+const HINT = "text-xs leading-4 text-[#52525b]";
+const KIND_LABELS: [Account["kind"], string][] = [
   ["own", "Osobiste"],
   ["card", "Karta"],
   ["cash", "Gotówka"],
@@ -30,85 +29,83 @@ export function AccountDialog({
   onCorrection,
 }: {
   data: MoneyData;
-  // Bez konta = nowe
   account?: Account;
   onClose: () => void;
-  // Id zapisanej korekty do podświetlenia w tabeli
   onCorrection?: (id: string) => void;
 }) {
-  const zl = (gr: number) => formatZl(gr, data.currency);
-  // Saldo dzisiejsze także w starszym miesiącu, bo korekta ma datę dzisiejszą
-  const teraz = account?.balanceToday ?? null;
-  const domyslne = account?.id === data.defaultAccountId;
+  const money = (cents: number) => formatMoney(cents, data.currency);
+  // Today's balance in an older month too, because a correction is dated today
+  const currentBalance = account?.balanceToday ?? null;
+  const wasDefault = account?.id === data.defaultAccountId;
 
-  const [nazwa, setNazwa] = useState(account?.name ?? "");
-  const [typ, setTyp] = useState<Account["kind"]>(account?.kind ?? "own");
+  const [name, setName] = useState(account?.name ?? "");
+  const [kind, setKind] = useState<Account["kind"]>(account?.kind ?? "own");
   const [bank, setBank] = useState(account?.bank ?? "");
-  const [saldo, setSaldo] = useState(teraz === null ? "" : (teraz / 100).toFixed(2).replace(".", ","));
-  const [dzien, setDzien] = useState<IsoDate>(data.today);
-  const [glowne, setGlowne] = useState(domyslne);
-  // Błędy pól świecą dopiero po próbie zapisu
-  const [proba, setProba] = useState(false);
-  const [blad, setBlad] = useState("");
-  const { pending, save: wyslij } = useSave();
+  const [balance, setBalance] = useState(currentBalance === null ? "" : (currentBalance / 100).toFixed(2).replace(".", ","));
+  const [day, setDay] = useState<IsoDate>(data.today);
+  const [isDefault, setIsDefault] = useState(wasDefault);
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState("");
+  const { pending, save: send } = useSave();
   const undoToast = useUndoToast();
 
-  const wpisana = nazwa.trim();
-  const zajeta = data.accounts.some((a) => a.id !== account?.id && a.name.trim().toLowerCase() === wpisana.toLowerCase());
-  const puste = saldo.trim() === "";
-  const kwota = parseAmount(saldo);
-  const zleSaldo = puste ? teraz !== null : kwota === null;
-  const roznica = teraz !== null && kwota !== null ? kwota - teraz : 0;
-  const bladNazwy = proba && (wpisana === "" || zajeta);
-  const bladSalda = proba && zleSaldo;
+  const trimmed = name.trim();
+  const taken = data.accounts.some((a) => a.id !== account?.id && a.name.trim().toLowerCase() === trimmed.toLowerCase());
+  const isEmpty = balance.trim() === "";
+  const amount = parseAmount(balance);
+  const balanceInvalid = isEmpty ? currentBalance !== null : amount === null;
+  const difference = currentBalance !== null && amount !== null ? amount - currentBalance : 0;
+  const nameError = tried && (trimmed === "" || taken);
+  const balanceError = tried && balanceInvalid;
 
-  async function zapisz() {
-    setProba(true);
-    if (wpisana === "" || zajeta) return document.getElementById("konto-nazwa")?.focus();
-    if (zleSaldo) return document.getElementById("konto-saldo")?.focus();
-    setBlad("");
-    const w = await wyslij(() =>
+  async function save() {
+    setTried(true);
+    if (trimmed === "" || taken) return document.getElementById("account-name")?.focus();
+    if (balanceInvalid) return document.getElementById("account-balance")?.focus();
+    setError("");
+    const result = await send(() =>
       saveAccount({
         id: account?.id,
-        name: wpisana,
-        kind: typ,
+        name: trimmed,
+        kind,
         bank: bank.trim(),
-        isDefault: glowne,
-        // Niezmienione saldo się nie wysyła: gdyby w międzyczasie doszła transakcja, baza zapisałaby zbędną korektę
-        balance: teraz !== null && roznica === 0 ? null : kwota,
-        startDate: teraz === null && !puste ? dzien : null,
+        isDefault,
+        // An unchanged balance is not sent: if a transaction arrived in the meantime, the database would save a
+        // needless correction
+        balance: currentBalance !== null && difference === 0 ? null : amount,
+        startDate: currentBalance === null && !isEmpty ? day : null,
       }),
     );
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
-    const undo = "undo" in w ? w.undo : undefined;
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
+    const undo = "undo" in result ? result.undo : undefined;
     undoToast(
-      roznica !== 0
-        ? `Saldo „${wpisana}”: ${zl(kwota ?? 0)} · korekta ${roznica > 0 ? "+" : ""}${zl(roznica)}`
-        : `${account ? "Zapisano" : "Dodano"} konto „${wpisana}”`,
+      difference !== 0
+        ? `Saldo „${trimmed}”: ${money(amount ?? 0)} · korekta ${difference > 0 ? "+" : ""}${money(difference)}`
+        : `${account ? "Zapisano" : "Dodano"} konto „${trimmed}”`,
       undo === undefined ? undefined : () => undoAccount(undo),
     );
-    const korekta = (undo as { correction_id?: string | null } | undefined)?.correction_id;
-    if (korekta) onCorrection?.(korekta);
+    const correctionId = (undo as { correction_id?: string | null } | undefined)?.correction_id;
+    if (correctionId) onCorrection?.(correctionId);
     onClose();
   }
 
-  async function usun(a: Account) {
-    setBlad("");
-    const w = await wyslij(() => removeAccount(a.id));
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
-    const undo = "undo" in w ? w.undo : undefined;
-    const archiwum = ("archived" in w ? w.archived : undefined) ?? a.hasTx;
+  async function remove(a: Account) {
+    setError("");
+    const result = await send(() => removeAccount(a.id));
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
+    const undo = "undo" in result ? result.undo : undefined;
+    const archived = ("archived" in result ? result.archived : undefined) ?? a.hasTx;
     undoToast(
-      archiwum ? `Zarchiwizowano konto „${a.name}” · transakcje zostają` : `Usunięto konto „${a.name}”`,
+      archived ? `Zarchiwizowano konto „${a.name}” · transakcje zostają` : `Usunięto konto „${a.name}”`,
       undo === undefined ? undefined : () => undoAccount(undo),
     );
     onClose();
   }
 
-  const poEnterze = (e: KeyboardEvent) => {
-    if (e.key === "Enter") void zapisz();
+  const onEnter = (e: KeyboardEvent) => {
+    if (e.key === "Enter") void save();
   };
 
   return (
@@ -118,52 +115,51 @@ export function AccountDialog({
       pending={pending}
       onClose={onClose}
       info={
-        // Ostatnie aktywne konto musi zostać
         account &&
         data.accounts.filter((a) => !a.archived).length > 1 && (
-          <Button variant="ghost" className="mr-auto px-4 text-[#b42318] hover:text-[#b42318]" disabled={pending} onClick={() => void usun(account)}>
+          <Button variant="ghost" className="mr-auto px-4 text-[#b42318] hover:text-[#b42318]" disabled={pending} onClick={() => void remove(account)}>
             {account.hasTx ? "Archiwizuj" : "Usuń konto"}
           </Button>
         )
       }
       actions={
-        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+        <Button className="px-4" disabled={pending} onClick={() => void save()}>
           {account ? "Zapisz zmiany" : "Dodaj konto"}
         </Button>
       }
     >
       <div className={cn(FLD, "flex-none")}>
-        <label htmlFor="konto-nazwa" className={ETYKIETA}>Nazwa</label>
+        <label htmlFor="account-name" className={LABEL}>Nazwa</label>
         <Input
-          id="konto-nazwa"
+          id="account-name"
           autoComplete="off"
           maxLength={60}
           placeholder="np. Konto osobiste"
-          value={nazwa}
-          aria-invalid={bladNazwy}
-          aria-describedby={bladNazwy ? "konto-nazwa-blad" : undefined}
-          onChange={(e) => setNazwa(e.target.value)}
-          onKeyDown={poEnterze}
+          value={name}
+          aria-invalid={nameError}
+          aria-describedby={nameError ? "account-name-error" : undefined}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={onEnter}
           className={cn(POLE, "font-sans")}
         />
-        {bladNazwy && (
-          <span id="konto-nazwa-blad" role="alert" className={FERR}>
-            {zajeta ? "Masz już konto o tej nazwie." : "Podaj nazwę konta."}
+        {nameError && (
+          <span id="account-name-error" role="alert" className={FERR}>
+            {taken ? "Masz już konto o tej nazwie." : "Podaj nazwę konta."}
           </span>
         )}
       </div>
 
       <div className={cn(FLD, "flex-none")}>
-        <span className={ETYKIETA}>Typ</span>
+        <span className={LABEL}>Typ</span>
         <ToggleGroup
           type="single"
           aria-label="Typ konta"
-          value={typ}
-          onValueChange={(v) => v && setTyp(v as Account["kind"])}
+          value={kind}
+          onValueChange={(v) => v && setKind(v as Account["kind"])}
           spacing={1.5}
           className="w-full flex-wrap"
         >
-          {TYPY.map(([k, t]) => (
+          {KIND_LABELS.map(([k, t]) => (
             <ToggleGroupItem key={k} value={k} className={cn(CHIP, "text-sm font-normal")}>
               {t}
             </ToggleGroupItem>
@@ -172,53 +168,53 @@ export function AccountDialog({
       </div>
 
       <div className={cn(FLD, "flex-none")}>
-        <label htmlFor="konto-bank" className={ETYKIETA}>Bank albo podpis (opcjonalnie)</label>
+        <label htmlFor="account-bank" className={LABEL}>Bank albo podpis (opcjonalnie)</label>
         <Input
-          id="konto-bank"
+          id="account-bank"
           autoComplete="off"
           maxLength={60}
           placeholder="np. PKO"
           value={bank}
           onChange={(e) => setBank(e.target.value)}
-          onKeyDown={poEnterze}
+          onKeyDown={onEnter}
           className={cn(POLE, "font-sans")}
         />
       </div>
 
-      <div className={cn("grid flex-none gap-4", teraz === null && "grid-cols-2")}>
+      <div className={cn("grid flex-none gap-4", currentBalance === null && "grid-cols-2")}>
         <div className={FLD}>
-          <label htmlFor="konto-saldo" className={ETYKIETA}>
-            {teraz === null ? "Saldo" : data.month < data.today.slice(0, 7) ? `Saldo dziś, ${dzienMies(data.today)}` : "Saldo teraz"}
+          <label htmlFor="account-balance" className={LABEL}>
+            {currentBalance === null ? "Saldo" : data.month < data.today.slice(0, 7) ? `Saldo dziś, ${dayMonth(data.today)}` : "Saldo teraz"}
           </label>
           <span className="relative block">
             <Input
-              id="konto-saldo"
+              id="account-balance"
               inputMode="decimal"
               autoComplete="off"
               placeholder="0,00"
-              value={saldo}
-              aria-invalid={bladSalda}
-              aria-describedby={bladSalda ? "konto-saldo-blad" : "konto-saldo-opis"}
-              onChange={(e) => setSaldo(e.target.value)}
-              onKeyDown={poEnterze}
+              value={balance}
+              aria-invalid={balanceError}
+              aria-describedby={balanceError ? "account-balance-error" : "account-balance-hint"}
+              onChange={(e) => setBalance(e.target.value)}
+              onKeyDown={onEnter}
               className={cn(POLE, "pr-9 font-sans")}
             />
             <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground not-italic">
               {data.currency}
             </i>
           </span>
-          {bladSalda && (
-            <span id="konto-saldo-blad" role="alert" className={FERR}>
+          {balanceError && (
+            <span id="account-balance-error" role="alert" className={FERR}>
               Wpisz kwotę, np. 1250,40.
             </span>
           )}
         </div>
-        {teraz === null && (
+        {currentBalance === null && (
           <div className={cn(FLD, "items-start")}>
-            <span className={ETYKIETA}>Stan na dzień</span>
+            <span className={LABEL}>Stan na dzień</span>
             <DateField
-              value={dzien}
-              onChange={setDzien}
+              value={day}
+              onChange={setDay}
               today={data.today}
               weekStart={data.weekStart}
               shortcuts={[
@@ -230,12 +226,12 @@ export function AccountDialog({
           </div>
         )}
       </div>
-      <span id="konto-saldo-opis" className={UWAGA}>
-        {teraz !== null
-          ? roznica !== 0
-            ? `Różnica ${roznica > 0 ? "+" : ""}${zl(roznica)} zapisze się dziś jako korekta. Nie liczy się do wydatków ani budżetów.`
+      <span id="account-balance-hint" className={HINT}>
+        {currentBalance !== null
+          ? difference !== 0
+            ? `Różnica ${difference > 0 ? "+" : ""}${money(difference)} zapisze się dziś jako korekta. Nie liczy się do wydatków ani budżetów.`
             : "Gdy kwota różni się od tej w banku, wpisz prawdziwą. Zapiszemy korektę."
-          : puste
+          : isEmpty
             ? "Możesz pominąć saldo i ustawić je później."
             : "Od tego dnia saldo zmieniają transakcje, odnowienia i przelewy."}
       </span>
@@ -243,14 +239,14 @@ export function AccountDialog({
       <SwitchRow
         end
         label="Konto domyślne"
-        hint={`Zaznaczone od razu przy nowej transakcji.${domyslne ? " Zmienisz to na innym koncie." : ""}`}
-        checked={glowne}
-        disabled={domyslne}
-        onChange={setGlowne}
+        hint={`Zaznaczone od razu przy nowej transakcji.${wasDefault ? " Zmienisz to na innym koncie." : ""}`}
+        checked={isDefault}
+        disabled={wasDefault}
+        onChange={setIsDefault}
       />
-      {blad && (
+      {error && (
         <p role="alert" className={cn(FERR, "flex-none")}>
-          {blad}
+          {error}
         </p>
       )}
     </SportDialog>

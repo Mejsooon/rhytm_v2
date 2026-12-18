@@ -1,7 +1,5 @@
 "use client";
 
-// Prawa kolumna subskrypcji (CMMoneySubs, aside): 04 najbliższe 30 dni, 05 przełączniki Kalendarza i Dziś,
-// 06 wniosek o kilku chmurach naraz.
 import { startTransition, useOptimistic } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -13,14 +11,14 @@ import { plPlural } from "@/features/sport/model";
 import { BLAD_ZAPISU, SwitchRow } from "@/features/sport/sport-dialog";
 import { nazwaMiesiaca } from "@/features/sport/stats-model";
 import { cn } from "@/lib/utils";
-import { dzienMies, formatZl, kiedy, type MoneyData } from "./model";
+import { dayMonth, formatMoney, inDays, type MoneyData } from "./model";
 import { setTodayRenewals } from "./subscription-actions";
 import { SUB_KINDS, subscriptionFields, subsTotals, upcomingRenewals, type Subscription } from "./subscriptions";
 
 const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-// Długa suma przechodzi pod tytuł
-const NAGLOWEK = "flex min-h-14 flex-wrap items-center justify-between gap-x-1 gap-y-1 border-b border-black/[.07] px-6 py-2.5";
-const LICZBA = "text-right font-mono text-[12.5px] font-medium whitespace-nowrap";
+// A long sum moves under the title
+const HEADER = "flex min-h-14 flex-wrap items-center justify-between gap-x-1 gap-y-1 border-b border-black/[.07] px-6 py-2.5";
+const NUMBER = "text-right font-mono text-[12.5px] font-medium whitespace-nowrap";
 
 export function SubsSide({
   data,
@@ -29,39 +27,38 @@ export function SubsSide({
 }: {
   data: MoneyData;
   onPause: (s: Subscription) => void;
-  // Filtruje tabelę po rodzaju „Chmura”
   onShowClouds: () => void;
 }) {
-  const zl = (gr: number) => formatZl(gr, data.currency);
-  // Zmiana widoczna od razu; po odpowiedzi serwera (także z błędem) zostają dane z serwera
-  const [wKalendarzu, setWKalendarzu] = useOptimistic(data.showRenewals);
-  const [naDzis, setNaDzis] = useOptimistic(data.todayRenewals);
+  const money = (cents: number) => formatMoney(cents, data.currency);
+  // The change shows at once; after the server's response (an error too) the server's data stay
+  const [inCalendar, setInCalendar] = useOptimistic(data.showRenewals);
+  const [onToday, setOnToday] = useOptimistic(data.todayRenewals);
 
-  const najblizsze = upcomingRenewals(data.subs.subs, data.today);
+  const upcoming = upcomingRenewals(data.subs.subs, data.today);
 
-  // Bez ceny nie wiadomo, która chmura jest tańsza; roczne liczą się w przeliczeniu na miesiąc
-  const chmury = data.subs.subs
+  // Without a price it is unknown which cloud is cheaper; yearly ones are converted to a month
+  const clouds = data.subs.subs
     .filter((s) => s.active && s.price !== null && s.kind.label === "Chmura")
-    .map((sub) => ({ sub, miesiecznie: subsTotals([sub]).monthly }));
-  const odNajtanszej = [...chmury].sort((a, b) => a.miesiecznie - b.miesiecznie);
-  const tania = odNajtanszej[0]?.sub;
-  const droga = odNajtanszej.at(-1);
+    .map((sub) => ({ sub, monthly: subsTotals([sub]).monthly }));
+  const cheapestFirst = [...clouds].sort((a, b) => a.monthly - b.monthly);
+  const cheapest = cheapestFirst[0]?.sub;
+  const dearest = cheapestFirst.at(-1);
 
   return (
     <aside className="flex min-w-0 flex-col gap-4">
       <section aria-labelledby="up-t" className={cn(PANEL, "[animation-delay:100ms]")}>
-        <div className={NAGLOWEK}>
+        <div className={HEADER}>
           <span id="up-t" className="kk whitespace-nowrap">
             {":: 04 · "}
             <b>Najbliższe 30 dni</b>
           </span>
-          <span className="kk tracking-normal whitespace-nowrap">{`razem ${zl(najblizsze.reduce((a, o) => a + (o.sub.price ?? 0), 0))}`}</span>
+          <span className="kk tracking-normal whitespace-nowrap">{`razem ${money(upcoming.reduce((a, o) => a + (o.sub.price ?? 0), 0))}`}</span>
         </div>
-        {najblizsze.length === 0 ? (
+        {upcoming.length === 0 ? (
           <p className="m-0 px-6 pt-3 pb-4 text-[13px] leading-[18px] text-[#52525b]">Brak odnowień w ciągu 30 dni.</p>
         ) : (
           <ol className="m-0 flex list-none flex-col gap-1 px-4 pt-2 pb-3">
-            {najblizsze.map(({ sub, date, days }) => (
+            {upcoming.map(({ sub, date, days }) => (
               <li
                 key={`${sub.rowId} ${date}`}
                 className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-[#fafafa]"
@@ -79,18 +76,18 @@ export function SubsSide({
                   <b className="truncate text-[13px] leading-[18px] font-medium" title={sub.name}>
                     {sub.name}
                   </b>
-                  <span className="truncate text-xs leading-4 text-[#52525b]">{`${kiedy(days)}${sub.cycle === "year" ? " · roczna" : ""}`}</span>
+                  <span className="truncate text-xs leading-4 text-[#52525b]">{`${inDays(days)}${sub.cycle === "year" ? " · roczna" : ""}`}</span>
                 </span>
-                <b className={LICZBA}>{zl(sub.price ?? 0)}</b>
+                <b className={NUMBER}>{money(sub.price ?? 0)}</b>
               </li>
             ))}
           </ol>
         )}
       </section>
 
-      <section aria-labelledby="kal-t" className={cn(PANEL, "[animation-delay:140ms]")}>
-        <div className={NAGLOWEK}>
-          <span id="kal-t" className="kk whitespace-nowrap">
+      <section aria-labelledby="calendar-t" className={cn(PANEL, "[animation-delay:140ms]")}>
+        <div className={HEADER}>
+          <span id="calendar-t" className="kk whitespace-nowrap">
             {":: 05 · "}
             <b>Kalendarz</b>
           </span>
@@ -104,49 +101,50 @@ export function SubsSide({
         <div className="px-4 pt-2 pb-3 [&_label]:rounded-md [&_label]:border-0 [&_label]:p-2">
           <SwitchRow
             label="Odnowienia w kalendarzu"
-            hint={wKalendarzu ? "w dniu płatności" : "ukryte, lista zostaje tutaj"}
-            checked={wKalendarzu}
+            hint={inCalendar ? "w dniu płatności" : "ukryte, lista zostaje tutaj"}
+            checked={inCalendar}
             onChange={(v) =>
               startTransition(async () => {
-                setWKalendarzu(v);
-                // Pole ukryte dawnym menu kolumny chowa odnowienia i wyłącza powiadomienia mimo ustawienia w profilu
-                const pole = subscriptionFields(data.subs.fields).odnowienie;
-                if (v && pole?.config.show_in_calendar === false) {
-                  const p = await updateField(pole.id, { config: { ...pole.config, show_in_calendar: true } }).catch(() => null);
-                  if (!p?.ok) return void toast.error(p?.message ?? BLAD_ZAPISU);
+                setInCalendar(v);
+                // A field hidden by the old column menu hides renewals and switches off notifications despite the
+                // profile setting
+                const field = subscriptionFields(data.subs.fields).renewalField;
+                if (v && field?.config.show_in_calendar === false) {
+                  const fieldResult = await updateField(field.id, { config: { ...field.config, show_in_calendar: true } }).catch(() => null);
+                  if (!fieldResult?.ok) return void toast.error(fieldResult?.message ?? BLAD_ZAPISU);
                 }
-                const w = await saveCalendarSettings({ showRenewals: v }).catch(() => null);
-                if (w?.ok) toast(v ? "Odnowienia wróciły do kalendarza" : "Odnowienia ukryte w kalendarzu");
-                else toast.error(w?.message ?? BLAD_ZAPISU);
+                const result = await saveCalendarSettings({ showRenewals: v }).catch(() => null);
+                if (result?.ok) toast(v ? "Odnowienia wróciły do kalendarza" : "Odnowienia ukryte w kalendarzu");
+                else toast.error(result?.message ?? BLAD_ZAPISU);
               })
             }
           />
           <SwitchRow
             label="Kartka na ekranie Dziś"
             hint="dzień przed płatnością, np. „Jutro: Netflix”"
-            checked={naDzis}
+            checked={onToday}
             onChange={(v) =>
               startTransition(async () => {
-                setNaDzis(v);
-                const w = await setTodayRenewals(v).catch(() => null);
-                if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+                setOnToday(v);
+                const result = await setTodayRenewals(v).catch(() => null);
+                if (!result?.ok) toast.error(result?.message ?? BLAD_ZAPISU);
               })
             }
           />
         </div>
       </section>
 
-      {chmury.length >= 2 && tania && droga && (
-        <section aria-labelledby="wn-t" className={cn(PANEL, "[animation-delay:180ms]")}>
-          <div className={NAGLOWEK}>
-            <span id="wn-t" className="kk whitespace-nowrap">
+      {clouds.length >= 2 && cheapest && dearest && (
+        <section aria-labelledby="insight-t" className={cn(PANEL, "[animation-delay:180ms]")}>
+          <div className={HEADER}>
+            <span id="insight-t" className="kk whitespace-nowrap">
               {":: 06 · "}
               <b>Wniosek</b>
-              {` · ${chmury.length === 2 ? "dwie chmury" : plPlural(chmury.length, "chmura", "chmury", "chmur")}`}
+              {` · ${clouds.length === 2 ? "dwie chmury" : plPlural(clouds.length, "chmura", "chmury", "chmur")}`}
             </span>
           </div>
           <ul className="m-0 list-none px-6">
-            {chmury.map(({ sub, miesiecznie }) => (
+            {clouds.map(({ sub, monthly }) => (
               <li key={sub.rowId} className="grid h-8 grid-cols-[118px_minmax(0,1fr)_minmax(72px,auto)] items-center gap-3 text-[13px]">
                 <span className="truncate" title={sub.name}>
                   {sub.name}
@@ -154,21 +152,21 @@ export function SubsSide({
                 <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-black/[.06]">
                   <i
                     className="block h-full rounded-full"
-                    style={{ width: `${(miesiecznie / Math.max(1, droga.miesiecznie)) * 100}%`, background: SUB_KINDS.Chmura.dot }}
+                    style={{ width: `${(monthly / Math.max(1, dearest.monthly)) * 100}%`, background: SUB_KINDS.Chmura.dot }}
                   />
                 </span>
-                <b className={LICZBA}>{zl(miesiecznie)}</b>
+                <b className={NUMBER}>{money(monthly)}</b>
               </li>
             ))}
           </ul>
           <p className="mx-6 mt-2 mb-0 text-[13.5px] leading-5 break-words text-[#3f3f46]">
-            {`${chmury.length === 2 ? "Dwie chmury" : "Te chmury"} kosztują razem ${zl(subsTotals(chmury.map((c) => c.sub)).monthly)} miesięcznie. ${droga.sub.name} pewnie wystarczy, ${tania.name} możesz wstrzymać${
-              tania.next ? ` przed odnowieniem ${dzienMies(tania.next)}` : ""
+            {`${clouds.length === 2 ? "Dwie chmury" : "Te chmury"} kosztują razem ${money(subsTotals(clouds.map((c) => c.sub)).monthly)} miesięcznie. ${dearest.sub.name} pewnie wystarczy, ${cheapest.name} możesz wstrzymać${
+              cheapest.next ? ` przed odnowieniem ${dayMonth(cheapest.next)}` : ""
             }.`}
           </p>
           <div className="flex flex-wrap items-center gap-2 px-6 py-4">
-            <Button size="sm" className="max-w-full text-[13.5px]" onClick={() => onPause(tania)}>
-              <span className="truncate">{`Wstrzymaj ${tania.name}`}</span>
+            <Button size="sm" className="max-w-full text-[13.5px]" onClick={() => onPause(cheapest)}>
+              <span className="truncate">{`Wstrzymaj ${cheapest.name}`}</span>
             </Button>
             <Button size="sm" variant="ghost" className="text-[13.5px]" onClick={onShowClouds}>
               Pokaż w tabeli
