@@ -1,6 +1,5 @@
 "use client";
 
-// Panel „03 · Budżety kategorii” (CMMoney .cats): kategoria jako filtr tabeli, wydane wobec limitu z paskiem i okienko limitu.
 import { useState } from "react";
 import Link from "next/link";
 import { Pencil, Plus } from "lucide-react";
@@ -15,12 +14,12 @@ import { FERR, FLD, LBL, POLE, useSave, useUndoToast } from "@/features/sport/sp
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { saveLimit, undoLimit } from "./actions";
-import { dzienMies, formatZl, liczba, parseAmount, type Category, type MoneyData, type MonthStats } from "./model";
+import { dayMonth, formatMoney, formatAmount, parseAmount, type Category, type MoneyData, type MonthStats } from "./model";
 
-type Wiersz = MonthStats["byCategory"][number];
+type CategoryRow = MonthStats["byCategory"][number];
 
-// Tła kafelków kolorów startowych (CATS0 w makiecie); pozostałe kolory palety mają 10% krycia
-const TLA: Record<string, string> = {
+// Tiles of the starting colors (CATS0 in the mockup); other palette colors get 10% opacity
+const TILE_BACKGROUNDS: Record<string, string> = {
   "#3f7350": "#ecf5ee",
   "#a16207": "#fdf6dc",
   "#2643a8": "#eef2fd",
@@ -30,9 +29,9 @@ const TLA: Record<string, string> = {
   "#0e7490": "#e6f4f7",
   "#71717a": "#f4f4f5",
 };
-const NAZWA =
+const NAME =
   "flex min-w-0 items-center gap-2.5 rounded-md border-0 bg-transparent p-0 pr-7 text-left text-[#18181b] no-underline outline-none focus-visible:shadow-focus";
-const ODZNAKA = "ml-auto inline-flex h-[22px] items-center rounded-md px-[9px] font-mono text-[11.5px] font-medium whitespace-nowrap";
+const BADGE = "ml-auto inline-flex h-[22px] items-center rounded-md px-[9px] font-mono text-[11.5px] font-medium whitespace-nowrap";
 
 export function Budgets({
   data,
@@ -44,17 +43,16 @@ export function Budgets({
 }: {
   data: MoneyData;
   stats: MonthStats;
-  // Kategoria, po której filtruje tabela
   selected: string | null;
   onSelect: (id: string | null) => void;
-  // Okno kategorii: bez nich ołówek i „+” się nie pokazują
+  // Without them the pencil and "+" are hidden
   onEditCategory?: (c: Category) => void;
   onAddCategory?: () => void;
 }) {
-  const zl = (gr: number, dec?: 0 | 2) => formatZl(gr, data.currency, dec);
-  const zLimitem = s.byCategory.filter((c) => c.limit !== null).length;
-  // W zamkniętym miesiącu kategoria bez limitu i wydatków nic nie mówi
-  const wiersze = s.byCategory.filter((c) => !s.past || c.limit !== null || c.n > 0);
+  const money = (cents: number, dec?: 0 | 2) => formatMoney(cents, data.currency, dec);
+  const limitedCount = s.byCategory.filter((c) => c.limit !== null).length;
+  // In a closed month a category without a limit and expenses says nothing
+  const rows = s.byCategory.filter((c) => !s.past || c.limit !== null || c.n > 0);
 
   return (
     <section aria-labelledby="bc-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
@@ -62,7 +60,7 @@ export function Budgets({
         <span id="bc-t" className="kk whitespace-nowrap">
           {":: 03 · "}
           <b>Budżety kategorii</b>
-          {zLimitem > 0 ? ` · ${zLimitem - s.over.length} z ${zLimitem} w limicie` : " · bez limitów"}
+          {limitedCount > 0 ? ` · ${limitedCount - s.over.length} z ${limitedCount} w limicie` : " · bez limitów"}
         </span>
         <span className={cn("inline-flex items-center gap-1.5", onAddCategory && "-mr-2")}>
           {selected !== null && (
@@ -79,26 +77,26 @@ export function Budgets({
       </div>
 
       <ul className="m-0 flex list-none flex-col px-3 pt-2 pb-3">
-        {wiersze.map((w) => {
-          const { category: c, spent, limit, auto } = w;
-          const stala = c.system === "fixed";
-          const podroze = c.system === "trip";
-          const wyjazd = podroze && s.trip && s.trip.paid > 0 ? s.trip : null;
-          const miejsca = stala ? 2 : 0;
-          const udzial = limit === null ? 0 : spent / limit;
-          const ponad = limit !== null && spent > limit;
-          const blisko = !stala && !s.past && !ponad && udzial > 0.85;
-          const nazwa = (
+        {rows.map((row) => {
+          const { category: c, spent, limit, auto } = row;
+          const isFixed = c.system === "fixed";
+          const isTravel = c.system === "trip";
+          const trip = isTravel && s.trip && s.trip.paid > 0 ? s.trip : null;
+          const decimals = isFixed ? 2 : 0;
+          const share = limit === null ? 0 : spent / limit;
+          const over = limit !== null && spent > limit;
+          const nearLimit = !isFixed && !s.past && !over && share > 0.85;
+          const label = (
             <>
-              <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-md" style={{ background: TLA[c.color] ?? `${c.color}1a` }}>
+              <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-md" style={{ background: TILE_BACKGROUNDS[c.color] ?? `${c.color}1a` }}>
                 <i className="size-2 rounded-[2px]" style={{ background: c.color }} />
               </span>
               <span className="flex min-w-0 flex-col">
-                <b className="truncate text-[13px] leading-[18px] font-medium">{stala ? `${c.name} →` : c.name}</b>
+                <b className="truncate text-[13px] leading-[18px] font-medium">{isFixed ? `${c.name} →` : c.name}</b>
                 <span className="text-xs leading-4 whitespace-nowrap text-[#52525b]">
-                  {stala
-                    ? `${plPlural(w.n, "odnowienie", "odnowienia", "odnowień")}${s.past ? "" : ` · ${zl(s.fixedLeft)} do ${dzienMies(monthBounds(data.month).to)}`}`
-                    : plPlural(w.n, "transakcja", "transakcje", "transakcji")}
+                  {isFixed
+                    ? `${plPlural(row.n, "odnowienie", "odnowienia", "odnowień")}${s.past ? "" : ` · ${money(s.fixedLeft)} do ${dayMonth(monthBounds(data.month).to)}`}`
+                    : plPlural(row.n, "transakcja", "transakcje", "transakcji")}
                 </span>
               </span>
             </>
@@ -112,13 +110,13 @@ export function Budgets({
                 selected !== null && selected !== c.id && "opacity-50",
               )}
             >
-              {stala ? (
-                <Link href="/pieniadze/subskrypcje" title="Otwórz subskrypcje" className={cn(NAZWA, "[&_b]:underline-offset-3 hover:[&_b]:underline")}>
-                  {nazwa}
+              {isFixed ? (
+                <Link href="/pieniadze/subskrypcje" title="Otwórz subskrypcje" className={cn(NAME, "[&_b]:underline-offset-3 hover:[&_b]:underline")}>
+                  {label}
                 </Link>
               ) : (
-                <button type="button" aria-pressed={selected === c.id} className={cn(NAZWA, "cursor-pointer")} onClick={() => onSelect(selected === c.id ? null : c.id)}>
-                  {nazwa}
+                <button type="button" aria-pressed={selected === c.id} className={cn(NAME, "cursor-pointer")} onClick={() => onSelect(selected === c.id ? null : c.id)}>
+                  {label}
                 </button>
               )}
               {onEditCategory && (
@@ -136,46 +134,46 @@ export function Budgets({
               <div className="flex min-w-0 flex-col gap-1.5">
                 <div className="flex h-[22px] items-baseline gap-1.5">
                   <b className="font-mono text-[13.5px] font-medium whitespace-nowrap">
-                    <NumberTicker value={spent} format={(v) => zl(v, miejsca)} />
+                    <NumberTicker value={spent} format={(v) => money(v, decimals)} />
                   </b>
                   {limit !== null && <span className="text-xs leading-4 text-[#52525b]">/</span>}
-                  {podroze ? (
+                  {isTravel ? (
                     <span title="Podróże mają budżet wyjazdu zamiast limitu miesiąca" className="whitespace-nowrap text-muted-foreground">
                       bez limitu
                     </span>
                   ) : s.past ? (
                     <span title={`Limit ${MIESIACE_DOP[Number(data.month.slice(5)) - 1]}`} className="whitespace-nowrap text-muted-foreground">
-                      {limit === null ? "bez limitu" : zl(limit, miejsca)}
+                      {limit === null ? "bez limitu" : money(limit, decimals)}
                     </span>
                   ) : (
-                    <Limit w={w} currency={data.currency} />
+                    <Limit row={row} currency={data.currency} />
                   )}
                   {limit !== null && (
-                    <span className={cn(ODZNAKA, ponad ? "bg-[#fdecec] text-[#b42318]" : blisko ? "bg-[#fdf4d7] text-[#7a5a06]" : "bg-[#f4f4f5] text-[#52525b]")}>
-                      {/* Poniżej złotówki z groszami, żeby nie wyszło „+0 zł ponad” */}
-                      {ponad
-                        ? `+${zl(spent - limit, spent - limit < 100 ? 2 : 0)} ponad`
+                    <span className={cn(BADGE, over ? "bg-[#fdecec] text-[#b42318]" : nearLimit ? "bg-[#fdf4d7] text-[#7a5a06]" : "bg-[#f4f4f5] text-[#52525b]")}>
+                      {/* Below one zloty with cents, so it does not read "+0 zł ponad" */}
+                      {over
+                        ? `+${money(spent - limit, spent - limit < 100 ? 2 : 0)} ponad`
                         : auto && s.past
                           ? "opłacone"
-                          : `${zl(limit - spent, miejsca)} ${auto ? "do odnowień" : "zostało"}`}
+                          : `${money(limit - spent, decimals)} ${auto ? "do odnowień" : "zostało"}`}
                     </span>
                   )}
-                  {wyjazd && (
+                  {trip && (
                     <Link
-                      href={`/podroze/${wyjazd.id}`}
+                      href={`/podroze/${trip.id}`}
                       title="Otwórz wyjazd"
-                      className={cn(ODZNAKA, "min-w-0 rounded-md bg-[#f4f4f5] text-[#52525b] no-underline outline-none hover:underline focus-visible:shadow-focus")}
+                      className={cn(BADGE, "min-w-0 rounded-md bg-[#f4f4f5] text-[#52525b] no-underline outline-none hover:underline focus-visible:shadow-focus")}
                     >
-                      <span className="truncate">{wyjazd.title}</span>{" "}
-                      <span className="ml-[1ch] flex-none">{`${liczba(wyjazd.paid, 0)} z ${zl(wyjazd.budget, 0)}`}</span>
+                      <span className="truncate">{trip.title}</span>{" "}
+                      <span className="ml-[1ch] flex-none">{`${formatAmount(trip.paid, 0)} z ${money(trip.budget, 0)}`}</span>
                     </Link>
                   )}
                 </div>
-                {wyjazd && (
+                {trip && (
                   <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-black/[.06]">
                     <i
                       className="block h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(.16,1,.3,1)]"
-                      style={{ width: `${Math.min(100, (wyjazd.paid / wyjazd.budget) * 100)}%`, background: wyjazd.paid > wyjazd.budget ? "#d1453b" : c.color }}
+                      style={{ width: `${Math.min(100, (trip.paid / trip.budget) * 100)}%`, background: trip.paid > trip.budget ? "#d1453b" : c.color }}
                     />
                   </div>
                 )}
@@ -184,9 +182,9 @@ export function Budgets({
                     <i
                       className={cn(
                         "block h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(.16,1,.3,1)]",
-                        ponad ? "bg-[#d1453b]" : blisko ? "bg-[#d0a93c]" : "bg-[#3f7350]",
+                        over ? "bg-[#d1453b]" : nearLimit ? "bg-[#d0a93c]" : "bg-[#3f7350]",
                       )}
-                      style={{ width: `${Math.min(100, udzial * 100)}%` }}
+                      style={{ width: `${Math.min(100, share * 100)}%` }}
                     />
                     {!s.past && <span className="absolute inset-y-0 w-0.5 bg-[#18181b] opacity-45" style={{ left: `${(s.day / s.days) * 100}%` }} />}
                   </div>
@@ -200,56 +198,55 @@ export function Budgets({
   );
 }
 
-// Kwota limitu, która otwiera okienko zmiany (.lim, .limp)
-function Limit({ w, currency }: { w: Wiersz; currency: string }) {
-  const [otwarte, setOtwarte] = useState(false);
-  const miejsca = w.category.system === "fixed" ? 2 : 0;
+function Limit({ row, currency }: { row: CategoryRow; currency: string }) {
+  const [open, setOpen] = useState(false);
+  const decimals = row.category.system === "fixed" ? 2 : 0;
   return (
-    <Popover open={otwarte} onOpenChange={setOtwarte}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         title="Zmień limit"
-        aria-label={w.limit === null ? `Ustaw limit: ${w.category.name}` : `Limit ${w.category.name}: ${formatZl(w.limit, currency, miejsca)}, zmień`}
+        aria-label={row.limit === null ? `Ustaw limit: ${row.category.name}` : `Limit ${row.category.name}: ${formatMoney(row.limit, currency, decimals)}, zmień`}
         className="-mx-1 cursor-pointer rounded-[5px] border-0 bg-transparent px-1 whitespace-nowrap text-muted-foreground underline decoration-dotted underline-offset-3 outline-none hover:bg-[#f4f4f5] hover:text-[#18181b] focus-visible:shadow-focus"
       >
-        {w.limit === null ? (
+        {row.limit === null ? (
           "ustaw limit"
         ) : (
-          // inline: podkreślenie przycisku nie przechodzi na inline-block
-          <NumberTicker className="inline normal-nums" value={w.limit} format={(v) => formatZl(v, currency, miejsca)} />
+          // inline: the button's underline does not pass to inline-block
+          <NumberTicker className="inline normal-nums" value={row.limit} format={(v) => formatMoney(v, currency, decimals)} />
         )}
       </PopoverTrigger>
       <PopoverContent
         align="start"
         sideOffset={6}
         alignOffset={4}
-        aria-label={`Limit: ${w.category.name}`}
+        aria-label={`Limit: ${row.category.name}`}
         className="w-[220px] rounded-[12px] border-[#e4e4e7] p-3 shadow-[0_16px_40px_rgba(16,24,40,.16)]"
       >
-        <LimitForm w={w} currency={currency} onClose={() => setOtwarte(false)} />
+        <LimitForm row={row} currency={currency} onClose={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
   );
 }
 
-// Osobno, żeby każde otwarcie zaczynało od obowiązującej kwoty
-function LimitForm({ w: { category: c, limit, auto }, currency, onClose }: { w: Wiersz; currency: string; onClose: () => void }) {
-  // Automatyczny limit zostaje pusty: samo „Zapisz” nie może zamienić go w ręczny
-  const [tekst, setTekst] = useState(limit === null || auto ? "" : String(limit / 100).replace(".", ","));
-  const [blad, setBlad] = useState<string | null>(null);
-  const { pending, save: zapisz } = useSave();
+// Separate, so that every opening starts from the amount in force
+function LimitForm({ row: { category: c, limit, auto }, currency, onClose }: { row: CategoryRow; currency: string; onClose: () => void }) {
+  // An automatic limit stays empty: "Zapisz" alone must not turn it into a manual one
+  const [text, setText] = useState(limit === null || auto ? "" : String(limit / 100).replace(".", ","));
+  const [error, setError] = useState<string | null>(null);
+  const { pending, save } = useSave();
   const undoToast = useUndoToast();
-  const bezKwoty = c.system === "fixed" ? "automatyczny" : "bez limitu";
+  const emptyLabel = c.system === "fixed" ? "automatyczny" : "bez limitu";
 
-  async function zapiszLimit() {
-    const wpisane = tekst.trim() === "" ? null : (parseAmount(tekst) ?? 0);
-    if (wpisane !== null && wpisane < 1000) return setBlad(`Podaj kwotę od 10 ${currency}.`);
-    // Limit jest w pełnych złotych, jak na ekranie
-    const kwota = wpisane === null ? null : Math.round(wpisane / 100) * 100;
-    const wynik = await zapisz(() => saveLimit(c.id, kwota));
-    if (!wynik) return;
-    if (!wynik.ok) return setBlad(wynik.message);
-    const before = "before" in wynik ? wynik.before : undefined;
-    undoToast(`Limit „${c.name}”: ${kwota === null ? bezKwoty : formatZl(kwota, currency, 0)}`, before && (() => undoLimit(c.id, before)));
+  async function submitLimit() {
+    const typed = text.trim() === "" ? null : (parseAmount(text) ?? 0);
+    if (typed !== null && typed < 1000) return setError(`Podaj kwotę od 10 ${currency}.`);
+    // The limit is in whole zloty, as on screen
+    const amount = typed === null ? null : Math.round(typed / 100) * 100;
+    const result = await save(() => saveLimit(c.id, amount));
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
+    const before = "before" in result ? result.before : undefined;
+    undoToast(`Limit „${c.name}”: ${amount === null ? emptyLabel : formatMoney(amount, currency, 0)}`, before && (() => undoLimit(c.id, before)));
     onClose();
   }
 
@@ -258,7 +255,7 @@ function LimitForm({ w: { category: c, limit, auto }, currency, onClose }: { w: 
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        void zapiszLimit();
+        void submitLimit();
       }}
     >
       <label className={FLD}>
@@ -267,13 +264,13 @@ function LimitForm({ w: { category: c, limit, auto }, currency, onClose }: { w: 
           <Input
             inputMode="decimal"
             autoComplete="off"
-            placeholder={bezKwoty}
-            value={tekst}
-            aria-invalid={blad !== null}
-            aria-describedby={blad === null ? undefined : "limit-blad"}
+            placeholder={emptyLabel}
+            value={text}
+            aria-invalid={error !== null}
+            aria-describedby={error === null ? undefined : "limit-error"}
             onChange={(e) => {
-              setTekst(e.target.value);
-              setBlad(null);
+              setText(e.target.value);
+              setError(null);
             }}
             className={cn(POLE, "pr-9")}
           />
@@ -282,9 +279,9 @@ function LimitForm({ w: { category: c, limit, auto }, currency, onClose }: { w: 
           </i>
         </span>
       </label>
-      {blad !== null && (
-        <p id="limit-blad" role="alert" className={cn(FERR, "mt-1")}>
-          {blad}
+      {error !== null && (
+        <p id="limit-error" role="alert" className={cn(FERR, "mt-1")}>
+          {error}
         </p>
       )}
       <div className="mt-1.5 flex justify-between border-t border-[#f0f0f2] pt-2">

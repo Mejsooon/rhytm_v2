@@ -1,6 +1,5 @@
 "use client";
 
-// Okno kategorii (CMMoneyCategory): nazwa, kolor i limit od bieżącego miesiąca, a przy usuwaniu wybór, dokąd przenieść transakcje.
 import { useState, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -14,10 +13,10 @@ import { cn } from "@/lib/utils";
 import { deleteCategory, restoreCategory, saveCategory, undoCategory } from "./actions";
 import { limitOn, parseAmount, type Category, type MoneyData } from "./model";
 
-const ETYKIETA = cn(LBL, "leading-5");
-const UWAGA = "text-xs leading-4 text-[#52525b]";
-// PAL z makiety, te same kolory co w schemas.ts
-const KOLORY: [string, string][] = [
+const LABEL = cn(LBL, "leading-5");
+const HINT = "text-xs leading-4 text-[#52525b]";
+// PAL from the mockup, the same colors as in schemas.ts
+const COLORS: [string, string][] = [
   ["#3f7350", "zielony"],
   ["#2643a8", "granatowy"],
   ["#0e7490", "morski"],
@@ -39,87 +38,85 @@ export function CategoryDialog({
   onSaved,
 }: {
   data: MoneyData;
-  // Bez kategorii = nowa
   category?: Category;
   onClose: () => void;
-  // Cała kategoria, bo na ekranie pojawi się dopiero po odświeżeniu danych
+  // The whole category, because the screen gets it only after a data refresh
   onSaved?: (c: Category) => void;
 }) {
-  const biezacy = data.today.slice(0, 7);
-  const [nazwa, setNazwa] = useState(category?.name ?? "");
-  const [kolor, setKolor] = useState(
+  const currentMonth = data.today.slice(0, 7);
+  const [name, setName] = useState(category?.name ?? "");
+  const [color, setColor] = useState(
     category?.color ??
-      ["#0e7490", "#be185d", "#7c3aed", "#4d7c0f"].find((k) => !data.categories.some((c) => c.color === k)) ??
+      ["#0e7490", "#be185d", "#7c3aed", "#4d7c0f"].find((hex) => !data.categories.some((c) => c.color === hex)) ??
       "#475569",
   );
-  // Limit bieżącego miesiąca, także w zamkniętym: zapis zawsze działa od bieżącego
+  // The current month's limit, also in a closed one: saving always applies from the current month
   const [limit, setLimit] = useState(() => {
-    const obecny = category && category.system !== "trip" ? limitOn(data.limits, category.id, biezacy) : null;
-    return obecny === null ? "" : String(obecny / 100).replace(".", ",");
+    const currentLimit = category && category.system !== "trip" ? limitOn(data.limits, category.id, currentMonth) : null;
+    return currentLimit === null ? "" : String(currentLimit / 100).replace(".", ",");
   });
-  // Krok „Usunąć?” z wyborem kategorii dla transakcji
-  const [przenoszenie, setPrzenoszenie] = useState(false);
-  const inneId = data.categories.find((c) => c.system === "other")?.id ?? "";
-  const [celId, setCelId] = useState(inneId);
-  const [proba, setProba] = useState(false);
-  const [blad, setBlad] = useState("");
-  const { pending, save: wyslij } = useSave();
+  const [moving, setMoving] = useState(false);
+  const otherId = data.categories.find((c) => c.system === "other")?.id ?? "";
+  const [targetId, setTargetId] = useState(otherId);
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState("");
+  const { pending, save: send } = useSave();
   const undoToast = useUndoToast();
 
   const system = category?.system ?? null;
-  const podroze = system === "trip";
-  const wpisana = nazwa.trim();
-  const zajeta = data.categories.some((c) => c.id !== category?.id && c.name.trim().toLowerCase() === wpisana.toLowerCase());
-  const bezLimitu = limit.trim() === "";
-  const kwota = parseAmount(limit);
-  const zlyLimit = !bezLimitu && (kwota === null || kwota < 1000);
-  const bladNazwy = proba && (wpisana === "" || zajeta);
-  const bladLimitu = proba && zlyLimit;
-  // Ze wszystkich miesięcy, nie tylko z oglądanego
+  const isTravel = system === "trip";
+  const trimmed = name.trim();
+  const taken = data.categories.some((c) => c.id !== category?.id && c.name.trim().toLowerCase() === trimmed.toLowerCase());
+  const noLimit = limit.trim() === "";
+  const amount = parseAmount(limit);
+  const limitInvalid = !noLimit && (amount === null || amount < 1000);
+  const nameError = tried && (trimmed === "" || taken);
+  const limitError = tried && limitInvalid;
+  // From all months, not only the viewed one
   const n = category ? data.totals.filter((t) => t.categoryId === category.id).reduce((a, t) => a + t.n, 0) : 0;
 
-  async function zapisz() {
-    setProba(true);
-    if (wpisana === "" || zajeta) return document.getElementById("kat-nazwa")?.focus();
-    if (zlyLimit) return document.getElementById("kat-limit")?.focus();
-    setBlad("");
-    const w = await wyslij(() =>
-      // Limit jest w pełnych złotych, jak w okienku limitu
-      saveCategory({ id: category?.id, name: wpisana, color: kolor, limit: kwota === null ? null : Math.round(kwota / 100) * 100 }),
+  async function save() {
+    setTried(true);
+    if (trimmed === "" || taken) return document.getElementById("category-name")?.focus();
+    if (limitInvalid) return document.getElementById("category-limit")?.focus();
+    setError("");
+    const result = await send(() =>
+      // The limit is in whole zloty, as in the limit popover
+      saveCategory({ id: category?.id, name: trimmed, color, limit: amount === null ? null : Math.round(amount / 100) * 100 }),
     );
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
-    const undo = "undo" in w ? w.undo : undefined;
-    undoToast(`${category ? "Zapisano" : "Dodano"} kategorię „${wpisana}”`, undo === undefined ? undefined : () => undoCategory(undo));
-    if (w.id !== undefined) onSaved?.({ id: w.id, name: wpisana, color: kolor, system });
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
+    const undo = "undo" in result ? result.undo : undefined;
+    undoToast(`${category ? "Zapisano" : "Dodano"} kategorię „${trimmed}”`, undo === undefined ? undefined : () => undoCategory(undo));
+    if (result.id !== undefined) onSaved?.({ id: result.id, name: trimmed, color, system });
     onClose();
   }
 
-  async function usun(c: Category) {
-    setBlad("");
-    const w = await wyslij(() => deleteCategory(c.id, celId));
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
-    const moved = "moved" in w ? w.moved : undefined;
+  async function remove(c: Category) {
+    setError("");
+    const result = await send(() => deleteCategory(c.id, targetId));
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
+    const moved = "moved" in result ? result.moved : undefined;
     undoToast(
       n > 0
-        ? `Usunięto „${c.name}” · ${plPlural(n, "transakcja", "transakcje", "transakcji")} w „${data.categories.find((x) => x.id === celId)?.name}”`
+        ? `Usunięto „${c.name}” · ${plPlural(n, "transakcja", "transakcje", "transakcji")} w „${data.categories.find((x) => x.id === targetId)?.name}”`
         : `Usunięto kategorię „${c.name}”`,
-      moved && (() => restoreCategory(c.id, moved, celId)),
+      moved && (() => restoreCategory(c.id, moved, targetId)),
     );
     onClose();
   }
 
-  const poEnterze = (e: KeyboardEvent) => {
-    if (e.key === "Enter") void zapisz();
+  const onEnter = (e: KeyboardEvent) => {
+    if (e.key === "Enter") void save();
   };
-  const bladSerwera = blad && (
+  const serverError = error && (
     <p role="alert" className={cn(FERR, "flex-none")}>
-      {blad}
+      {error}
     </p>
   );
 
-  if (category && przenoszenie) {
+  if (category && moving) {
     return (
       <SportDialog
         narrow
@@ -129,22 +126,22 @@ export function CategoryDialog({
         onClose={onClose}
         cancelLabel="Wróć"
         onCancel={() => {
-          setBlad("");
-          setPrzenoszenie(false);
+          setError("");
+          setMoving(false);
         }}
         actions={
-          <Button className="bg-[#b42318] px-4 hover:bg-[#912018]" disabled={pending} onClick={() => void usun(category)}>
+          <Button className="bg-[#b42318] px-4 hover:bg-[#912018]" disabled={pending} onClick={() => void remove(category)}>
             Przenieś i usuń
           </Button>
         }
       >
         <div className={cn(FLD, "flex-none")}>
-          <span className={ETYKIETA}>Przenieś do</span>
+          <span className={LABEL}>Przenieś do</span>
           <ToggleGroup
             type="single"
             aria-label="Przenieś do"
-            value={celId}
-            onValueChange={(v) => v && setCelId(v)}
+            value={targetId}
+            onValueChange={(v) => v && setTargetId(v)}
             spacing={1.5}
             className="w-full flex-wrap"
           >
@@ -158,7 +155,7 @@ export function CategoryDialog({
               ))}
           </ToggleGroup>
         </div>
-        {bladSerwera}
+        {serverError}
       </SportDialog>
     );
   }
@@ -177,41 +174,41 @@ export function CategoryDialog({
             variant="ghost"
             className="mr-auto px-4 text-[#b42318] hover:text-[#b42318]"
             disabled={pending}
-            onClick={() => (n > 0 ? setPrzenoszenie(true) : void usun(category))}
+            onClick={() => (n > 0 ? setMoving(true) : void remove(category))}
           >
             Usuń
           </Button>
         )
       }
       actions={
-        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+        <Button className="px-4" disabled={pending} onClick={() => void save()}>
           {category ? "Zapisz zmiany" : "Dodaj kategorię"}
         </Button>
       }
     >
       <div className={cn(FLD, "flex-none")}>
-        <label htmlFor="kat-nazwa" className={ETYKIETA}>Nazwa</label>
+        <label htmlFor="category-name" className={LABEL}>Nazwa</label>
         <Input
-          id="kat-nazwa"
+          id="category-name"
           autoComplete="off"
           maxLength={40}
           placeholder="np. Zwierzęta"
-          value={nazwa}
+          value={name}
           disabled={system !== null}
-          aria-invalid={bladNazwy}
-          aria-describedby={bladNazwy ? "kat-nazwa-blad" : system !== null ? "kat-nazwa-opis" : undefined}
-          onChange={(e) => setNazwa(e.target.value)}
-          onKeyDown={poEnterze}
+          aria-invalid={nameError}
+          aria-describedby={nameError ? "category-name-error" : system !== null ? "category-name-hint" : undefined}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={onEnter}
           className={cn(POLE, "font-sans disabled:bg-[#fafafa] disabled:text-muted-foreground disabled:opacity-100")}
         />
-        {bladNazwy && (
-          <span id="kat-nazwa-blad" role="alert" className={FERR}>
-            {zajeta ? "Taka kategoria już jest." : "Podaj nazwę kategorii."}
+        {nameError && (
+          <span id="category-name-error" role="alert" className={FERR}>
+            {taken ? "Taka kategoria już jest." : "Podaj nazwę kategorii."}
           </span>
         )}
         {system !== null && (
-          <span id="kat-nazwa-opis" className={UWAGA}>
-            {podroze
+          <span id="category-name-hint" className={HINT}>
+            {isTravel
               ? "Stała kategoria: zasilają ją opłacone wyjazdy. Zamiast limitu miesiąca ma budżet wyjazdu."
               : system === "fixed"
                 ? "Stała kategoria: zasilają ją subskrypcje."
@@ -221,74 +218,74 @@ export function CategoryDialog({
       </div>
 
       <div className={cn(FLD, "flex-none")}>
-        <span className={ETYKIETA}>Kolor</span>
+        <span className={LABEL}>Kolor</span>
         <ToggleGroup
           type="single"
           aria-label="Kolor"
-          value={kolor}
-          onValueChange={(v) => v && setKolor(v)}
+          value={color}
+          onValueChange={(v) => v && setColor(v)}
           spacing={1.75}
           className="w-full flex-wrap px-0.5 py-1"
         >
-          {KOLORY.map(([hex, opis]) => {
-            const zajety = data.categories.some((c) => c.color === hex && c.id !== category?.id);
+          {COLORS.map(([hex, label]) => {
+            const busy = data.categories.some((c) => c.color === hex && c.id !== category?.id);
             return (
               <ToggleGroupItem
                 key={hex}
                 value={hex}
-                aria-label={`Kolor ${opis}${zajety ? " (już używany)" : ""}`}
+                aria-label={`Kolor ${label}${busy ? " (już używany)" : ""}`}
                 className={cn(
                   "size-[25px] min-w-0 rounded-[6px] p-0 transition-[box-shadow] focus-visible:opacity-100 data-[state=on]:opacity-100 data-[state=on]:shadow-[0_0_0_2px_#fff,0_0_0_4px_#18181b]",
-                  zajety && "opacity-[.32]",
+                  busy && "opacity-[.32]",
                 )}
-                // Kolor inline przebija tło stanu „on” z ToggleGroup
+                // The inline color beats the "on" background from ToggleGroup
                 style={{ background: hex }}
               />
             );
           })}
         </ToggleGroup>
-        <span className={UWAGA}>Wyblakłe są już zajęte, ale można je wybrać.</span>
+        <span className={HINT}>Wyblakłe są już zajęte, ale można je wybrać.</span>
       </div>
 
-      {!podroze && (
+      {!isTravel && (
         <>
           <div className={cn(FLD, "flex-none")}>
-            <label htmlFor="kat-limit" className={ETYKIETA}>Limit miesięczny (opcjonalnie)</label>
+            <label htmlFor="category-limit" className={LABEL}>Limit miesięczny (opcjonalnie)</label>
             <span className="relative block">
               <Input
-                id="kat-limit"
+                id="category-limit"
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder={system === "fixed" ? "automatyczny" : "bez limitu"}
                 value={limit}
-                aria-invalid={bladLimitu}
-                aria-describedby={bladLimitu ? "kat-limit-blad" : "kat-limit-opis"}
+                aria-invalid={limitError}
+                aria-describedby={limitError ? "category-limit-error" : "category-limit-hint"}
                 onChange={(e) => setLimit(e.target.value)}
-                onKeyDown={poEnterze}
+                onKeyDown={onEnter}
                 className={cn(POLE, "pr-9 font-sans")}
               />
               <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground not-italic">
                 {data.currency}
               </i>
             </span>
-            {bladLimitu && (
-              <span id="kat-limit-blad" role="alert" className={FERR}>
+            {limitError && (
+              <span id="category-limit-error" role="alert" className={FERR}>
                 {`Podaj kwotę od 10 ${data.currency} albo zostaw puste.`}
               </span>
             )}
           </div>
-          <span id="kat-limit-opis" className={UWAGA}>
+          <span id="category-limit-hint" className={HINT}>
             {`${
               system === "fixed"
                 ? "Puste pole: limit liczy się sam z odnowień w tym miesiącu."
-                : bezLimitu
+                : noLimit
                   ? "Bez limitu widać tylko wydaną kwotę, bez paska i ostrzeżeń."
                   : "Limit wchodzi do planu miesiąca i limitu dziennego."
-            }${data.month < biezacy ? ` Zmiana działa od ${MIESIACE_DOP[Number(biezacy.slice(5)) - 1]}.` : ""}`}
+            }${data.month < currentMonth ? ` Zmiana działa od ${MIESIACE_DOP[Number(currentMonth.slice(5)) - 1]}.` : ""}`}
           </span>
         </>
       )}
-      {bladSerwera}
+      {serverError}
     </SportDialog>
   );
 }

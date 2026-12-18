@@ -1,7 +1,5 @@
 "use client";
 
-// Okno „Dodaj / edytuj subskrypcję” (CMMoneySubsAdd): inicjały na żywo, cena i cykl, następne odnowienie, rodzaj,
-// konto, przypomnienie i podsumowanie kosztu.
 import { useState, type KeyboardEvent } from "react";
 
 import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
@@ -14,12 +12,12 @@ import { nextRenewal } from "@/features/pages/fields";
 import { DateField, FERR, FLD, LBL, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
-import { dzienMies, formatZl, parseAmount, type MoneyData } from "./model";
+import { dayMonth, formatMoney, parseAmount, type MoneyData } from "./model";
 import { addSubscription, undoAddSubscription, undoSubscription, updateSubscription, type SubInput } from "./subscription-actions";
 import { initials, SUB_KINDS, subscriptionFields, subsTotals, type Subscription } from "./subscriptions";
 
-const ETYKIETA = cn(LBL, "leading-5");
-const CHIP_OKNA = cn(CHIP, "text-sm font-normal");
+const LABEL = cn(LBL, "leading-5");
+const DIALOG_CHIP = cn(CHIP, "text-sm font-normal");
 
 export function SubscriptionDialog({
   data,
@@ -28,78 +26,76 @@ export function SubscriptionDialog({
   onAdded,
 }: {
   data: MoneyData;
-  // Bez subskrypcji = nowa
   edit?: Subscription;
   onClose: () => void;
   onAdded?: () => void;
 }) {
-  const zl = (gr: number, dec?: 0 | 2) => formatZl(gr, data.currency, dec);
-  const jutro = addDays(data.today, 1);
-  const zaMiesiac = nextRenewal(data.today, "month", jutro);
-  const rodzaje = subscriptionFields(data.subs.fields).kategoria?.config.options ?? [];
-  // Aktywne konta i obecne konto subskrypcji, nawet z archiwum
-  const konta = data.accounts.filter((a) => !a.archived || a.id === edit?.accountId);
+  const money = (cents: number, dec?: 0 | 2) => formatMoney(cents, data.currency, dec);
+  const tomorrow = addDays(data.today, 1);
+  const inOneMonth = nextRenewal(data.today, "month", tomorrow);
+  const kinds = subscriptionFields(data.subs.fields).categoryField?.config.options ?? [];
+  // Also the subscription's current account, even an archived one
+  const accounts = data.accounts.filter((a) => !a.archived || a.id === edit?.accountId);
 
-  const [nazwa, setNazwa] = useState(edit?.name ?? "");
-  const [cena, setCena] = useState(edit?.price ? (edit.price / 100).toFixed(2).replace(".", ",") : "");
-  const [cykl, setCykl] = useState<"month" | "year">(edit?.cycle ?? "month");
-  const [odnowienie, setOdnowienie] = useState<IsoDate | null>(edit ? edit.next : zaMiesiac);
-  const [rodzajId, setRodzajId] = useState(edit ? edit.kind.id : (rodzaje[0]?.id ?? null));
-  // null = bez przypisanego konta: okno pokazuje domyślne, ale go nie zapisuje
-  const [wybraneKonto, setWybraneKonto] = useState(edit ? (konta.find((a) => a.id === edit.accountId)?.id ?? null) : data.defaultAccountId);
-  const kontoId = wybraneKonto ?? data.defaultAccountId;
-  const [przypomnij, setPrzypomnij] = useState(edit?.remind ?? true);
-  // Błędy pól świecą dopiero po próbie zapisu
-  const [proba, setProba] = useState(false);
-  const [blad, setBlad] = useState("");
-  const { pending, save: wyslij } = useSave();
+  const [name, setName] = useState(edit?.name ?? "");
+  const [price, setPrice] = useState(edit?.price ? (edit.price / 100).toFixed(2).replace(".", ",") : "");
+  const [cycle, setCycle] = useState<"month" | "year">(edit?.cycle ?? "month");
+  const [renewalDate, setRenewalDate] = useState<IsoDate | null>(edit ? edit.next : inOneMonth);
+  const [kindId, setKindId] = useState(edit ? edit.kind.id : (kinds[0]?.id ?? null));
+  // null = no assigned account: the dialog shows the default one but does not save it
+  const [pickedAccountId, setPickedAccountId] = useState(edit ? (accounts.find((a) => a.id === edit.accountId)?.id ?? null) : data.defaultAccountId);
+  const accountId = pickedAccountId ?? data.defaultAccountId;
+  const [remind, setRemind] = useState(edit?.remind ?? true);
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState("");
+  const { pending, save: send } = useSave();
   const undoToast = useUndoToast();
 
-  const wpisana = parseAmount(cena);
-  const gr = wpisana !== null && wpisana > 0 ? wpisana : null;
-  // Dzisiejsza data zostaje tylko wtedy, gdy nie zmieniono ani jej, ani cyklu
-  const termin = odnowienie !== null && (odnowienie >= jutro || (odnowienie === edit?.next && cykl === edit.cycle)) ? odnowienie : null;
-  const bezNazwy = proba && nazwa.trim() === "";
-  const bezCeny = proba && gr === null;
-  const bezDaty = proba && termin === null;
+  const parsed = parseAmount(price);
+  const cents = parsed !== null && parsed > 0 ? parsed : null;
+  // Today's date stays only when neither it nor the cycle changed
+  const dueDate = renewalDate !== null && (renewalDate >= tomorrow || (renewalDate === edit?.next && cycle === edit.cycle)) ? renewalDate : null;
+  const noName = tried && name.trim() === "";
+  const noPrice = tried && cents === null;
+  const noDate = tried && dueDate === null;
 
-  const rodzaj = rodzaje.find((r) => r.id === rodzajId);
-  const kolor = SUB_KINDS[rodzaj?.label ?? ""] ?? SUB_KINDS.Inne;
-  // Z konta w archiwum nic nie schodzi: odnowienia bierze wtedy konto domyślne
-  const konto = data.accounts.find((a) => a.id === kontoId && !a.archived) ?? data.accounts.find((a) => a.id === data.defaultAccountId);
+  const kind = kinds.find((r) => r.id === kindId);
+  const color = SUB_KINDS[kind?.label ?? ""] ?? SUB_KINDS.Inne;
+  // Nothing is charged to an archived account: renewals then take the default one
+  const account = data.accounts.find((a) => a.id === accountId && !a.archived) ?? data.accounts.find((a) => a.id === data.defaultAccountId);
 
-  // Wstrzymana nie wchodzi do sumy także po edycji
-  const rocznie = (gr ?? 0) * (cykl === "year" ? 1 : 12);
-  const reszta = subsTotals(data.subs.subs.filter((s) => s.rowId !== edit?.rowId)).yearly;
-  const wszystkie = Math.round((reszta + (edit?.active === false ? 0 : rocznie)) / 12);
+  // A paused one is not in the sum after an edit either
+  const yearly = (cents ?? 0) * (cycle === "year" ? 1 : 12);
+  const rest = subsTotals(data.subs.subs.filter((s) => s.rowId !== edit?.rowId)).yearly;
+  const allMonthly = Math.round((rest + (edit?.active === false ? 0 : yearly)) / 12);
 
-  async function zapisz() {
-    setProba(true);
-    const tytul = nazwa.trim();
-    if (tytul === "") return document.getElementById("sub-nazwa")?.focus();
-    if (gr === null) return document.getElementById("sub-cena")?.focus();
-    if (termin === null) return document.querySelector<HTMLElement>("#sub-data button")?.focus();
-    setBlad("");
-    const wpis: SubInput = { name: tytul, price: gr, cycle: cykl, next: termin, kindId: rodzajId, remind: przypomnij, accountId: wybraneKonto };
+  async function save() {
+    setTried(true);
+    const title = name.trim();
+    if (title === "") return document.getElementById("sub-name")?.focus();
+    if (cents === null) return document.getElementById("sub-price")?.focus();
+    if (dueDate === null) return document.querySelector<HTMLElement>("#sub-date button")?.focus();
+    setError("");
+    const input: SubInput = { name: title, price: cents, cycle, next: dueDate, kindId, remind, accountId: pickedAccountId };
     if (edit) {
-      const w = await wyslij(() => updateSubscription(edit.rowId, wpis));
-      if (!w) return;
-      if (!w.ok) return setBlad(w.message);
-      const undo = "undo" in w ? w.undo : undefined;
-      undoToast(`Zapisano „${tytul}”`, undo && (() => undoSubscription(undo)));
+      const result = await send(() => updateSubscription(edit.rowId, input));
+      if (!result) return;
+      if (!result.ok) return setError(result.message);
+      const undo = "undo" in result ? result.undo : undefined;
+      undoToast(`Zapisano „${title}”`, undo && (() => undoSubscription(undo)));
     } else {
-      const w = await wyslij(() => addSubscription(wpis));
-      if (!w) return;
-      if (!w.ok) return setBlad(w.message);
-      const { id } = w;
-      undoToast(`Dodano „${tytul}” · ${zl(Math.round(rocznie / 12))} / mies.`, id === undefined ? undefined : () => undoAddSubscription(id));
+      const result = await send(() => addSubscription(input));
+      if (!result) return;
+      if (!result.ok) return setError(result.message);
+      const { id } = result;
+      undoToast(`Dodano „${title}” · ${money(Math.round(yearly / 12))} / mies.`, id === undefined ? undefined : () => undoAddSubscription(id));
       onAdded?.();
     }
     onClose();
   }
 
-  const poEnterze = (e: KeyboardEvent) => {
-    if (e.key === "Enter") void zapisz();
+  const onEnter = (e: KeyboardEvent) => {
+    if (e.key === "Enter") void save();
   };
 
   return (
@@ -109,14 +105,14 @@ export function SubscriptionDialog({
       pending={pending}
       onClose={onClose}
       info={
-        blad && (
+        error && (
           <p role="alert" className={cn(FERR, "mr-auto max-w-[260px]")}>
-            {blad}
+            {error}
           </p>
         )
       }
       actions={
-        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+        <Button className="px-4" disabled={pending} onClick={() => void save()}>
           {edit ? "Zapisz zmiany" : "Dodaj"}
         </Button>
       }
@@ -125,28 +121,28 @@ export function SubscriptionDialog({
         <span
           aria-hidden="true"
           className="mt-1 grid size-[52px] flex-none place-items-center rounded-[8px] text-lg font-bold tracking-[-.02em] transition-colors duration-200"
-          style={{ background: kolor.bg, color: kolor.fg }}
+          style={{ background: color.bg, color: color.fg }}
         >
-          {initials(nazwa)}
+          {initials(name)}
         </span>
         <div className={cn(FLD, "flex-1")}>
-          <label htmlFor="sub-nazwa" className={ETYKIETA}>
+          <label htmlFor="sub-name" className={LABEL}>
             Nazwa
           </label>
           <Input
-            id="sub-nazwa"
+            id="sub-name"
             autoComplete="off"
             maxLength={200}
             placeholder="np. Netflix"
-            value={nazwa}
-            aria-invalid={bezNazwy}
-            aria-describedby={bezNazwy ? "sub-nazwa-blad" : undefined}
-            onChange={(e) => setNazwa(e.target.value)}
-            onKeyDown={poEnterze}
+            value={name}
+            aria-invalid={noName}
+            aria-describedby={noName ? "sub-name-error" : undefined}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={onEnter}
             className={cn(POLE, "font-sans")}
           />
-          {bezNazwy && (
-            <span id="sub-nazwa-blad" role="alert" className={FERR}>
+          {noName && (
+            <span id="sub-name-error" role="alert" className={FERR}>
               Podaj nazwę subskrypcji.
             </span>
           )}
@@ -155,40 +151,40 @@ export function SubscriptionDialog({
 
       <div className="grid flex-none grid-cols-2 gap-4">
         <div className={FLD}>
-          <label htmlFor="sub-cena" className={ETYKIETA}>
+          <label htmlFor="sub-price" className={LABEL}>
             Cena
           </label>
           <span className="relative block">
             <Input
-              id="sub-cena"
+              id="sub-price"
               inputMode="decimal"
               autoComplete="off"
               placeholder="0,00"
-              value={cena}
-              aria-invalid={bezCeny}
-              aria-describedby={bezCeny ? "sub-cena-blad" : undefined}
-              onChange={(e) => setCena(e.target.value)}
-              onKeyDown={poEnterze}
+              value={price}
+              aria-invalid={noPrice}
+              aria-describedby={noPrice ? "sub-price-error" : undefined}
+              onChange={(e) => setPrice(e.target.value)}
+              onKeyDown={onEnter}
               className={cn(POLE, "pr-9 font-sans")}
             />
             <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground not-italic">
               {data.currency}
             </i>
           </span>
-          {bezCeny && (
-            <span id="sub-cena-blad" role="alert" className={FERR}>
+          {noPrice && (
+            <span id="sub-price-error" role="alert" className={FERR}>
               Podaj cenę większą od zera, np. 29,99.
             </span>
           )}
         </div>
         <div className={FLD}>
-          <span className={ETYKIETA}>Cykl</span>
+          <span className={LABEL}>Cykl</span>
           <ToggleGroup
             type="single"
             variant="outline"
             aria-label="Cykl płatności"
-            value={cykl}
-            onValueChange={(v) => v && setCykl(v as "month" | "year")}
+            value={cycle}
+            onValueChange={(v) => v && setCycle(v as "month" | "year")}
             className="w-full"
           >
             <ToggleGroupItem value="month" className={cn(SEG, "flex-1")}>
@@ -201,59 +197,59 @@ export function SubscriptionDialog({
         </div>
       </div>
 
-      <div id="sub-data" className={cn(FLD, "flex-none")}>
-        <span className={ETYKIETA}>Następne odnowienie</span>
+      <div id="sub-date" className={cn(FLD, "flex-none")}>
+        <span className={LABEL}>Następne odnowienie</span>
         <div className="flex items-center gap-2.5">
           <DateField
-            value={odnowienie}
-            onChange={setOdnowienie}
+            value={renewalDate}
+            onChange={setRenewalDate}
             today={data.today}
             weekStart={data.weekStart}
             shortcuts={[]}
-            min={jutro}
-            invalid={bezDaty}
-            describedBy={bezDaty ? "sub-data-blad" : undefined}
+            min={tomorrow}
+            invalid={noDate}
+            describedBy={noDate ? "sub-date-error" : undefined}
           />
           <ToggleGroup
             type="single"
             aria-label="Szybki wybór odnowienia"
-            value={odnowienie ?? ""}
-            onValueChange={(v) => v && setOdnowienie(v)}
+            value={renewalDate ?? ""}
+            onValueChange={(v) => v && setRenewalDate(v)}
             spacing={1.5}
           >
             {[
-              ["Jutro", jutro],
+              ["Jutro", tomorrow],
               ["Za tydzień", addDays(data.today, 7)],
-              ["Za miesiąc", zaMiesiac],
+              ["Za miesiąc", inOneMonth],
             ].map(([t, d]) => (
-              <ToggleGroupItem key={t} value={d} className={CHIP_OKNA}>
+              <ToggleGroupItem key={t} value={d} className={DIALOG_CHIP}>
                 {t}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         </div>
-        {bezDaty && (
-          <span id="sub-data-blad" role="alert" className={FERR}>
-            {`Podaj datę od jutra, np. ${formatDatePl(zaMiesiac)}.`}
+        {noDate && (
+          <span id="sub-date-error" role="alert" className={FERR}>
+            {`Podaj datę od jutra, np. ${formatDatePl(inOneMonth)}.`}
           </span>
         )}
       </div>
 
       <div className={cn(FLD, "flex-none")}>
-        <span className={ETYKIETA}>Rodzaj</span>
+        <span className={LABEL}>Rodzaj</span>
         <ToggleGroup
           type="single"
           aria-label="Rodzaj"
-          value={rodzajId ?? ""}
-          onValueChange={(v) => v && setRodzajId(v)}
+          value={kindId ?? ""}
+          onValueChange={(v) => v && setKindId(v)}
           spacing={1.5}
           className="w-full flex-wrap"
         >
-          {rodzaje.map((r) => (
-            <ToggleGroupItem key={r.id} value={r.id} className={cn(CHIP_OKNA, "group/rodzaj max-w-full gap-1.5")}>
+          {kinds.map((r) => (
+            <ToggleGroupItem key={r.id} value={r.id} className={cn(DIALOG_CHIP, "group/kind max-w-full gap-1.5")}>
               <i
                 aria-hidden="true"
-                className="size-2 flex-none rounded-[2px] group-data-[state=on]/rodzaj:shadow-[0_0_0_1.5px_#fff]"
+                className="size-2 flex-none rounded-[2px] group-data-[state=on]/kind:shadow-[0_0_0_1.5px_#fff]"
                 style={{ background: (SUB_KINDS[r.label] ?? SUB_KINDS.Inne).dot }}
               />
               <span className="truncate">{r.label}</span>
@@ -263,18 +259,18 @@ export function SubscriptionDialog({
       </div>
 
       <div className={cn(FLD, "flex-none")}>
-        <span className={ETYKIETA}>Konto</span>
+        <span className={LABEL}>Konto</span>
         <ToggleGroup
           type="single"
           aria-label="Konto"
-          value={kontoId}
-          // Klik w już zaznaczone daje pustą wartość: przypina pokazane konto
-          onValueChange={(v) => setWybraneKonto(v || kontoId)}
+          value={accountId}
+          // A click on the selected one gives an empty value: it assigns the shown account
+          onValueChange={(v) => setPickedAccountId(v || accountId)}
           spacing={1.5}
           className="w-full flex-wrap"
         >
-          {konta.map((a) => (
-            <ToggleGroupItem key={a.id} value={a.id} className={cn(CHIP_OKNA, "max-w-full")}>
+          {accounts.map((a) => (
+            <ToggleGroupItem key={a.id} value={a.id} className={cn(DIALOG_CHIP, "max-w-full")}>
               <span className="truncate">{a.name}</span>
             </ToggleGroupItem>
           ))}
@@ -284,20 +280,20 @@ export function SubscriptionDialog({
       <SwitchRow
         label="Pokaż odnowienie w kalendarzu"
         hint={
-          !przypomnij
+          !remind
             ? "tylko na tej liście"
-            : termin !== null && termin >= jutro
-              ? `przypomnienie ${dzienMies(addDays(termin, -1))}, dzień przed płatnością`
+            : dueDate !== null && dueDate >= tomorrow
+              ? `przypomnienie ${dayMonth(addDays(dueDate, -1))}, dzień przed płatnością`
               : "dzień przed płatnością"
         }
-        checked={przypomnij}
-        onChange={setPrzypomnij}
+        checked={remind}
+        onChange={setRemind}
       />
 
       <p className="m-0 -mt-1.5 flex flex-none items-center gap-2 text-[12.5px] leading-5 text-[#52525b]">
         <i aria-hidden="true" className="size-2 flex-none rounded-[2px] bg-[#a16207]" />
         <span className="min-w-0 [overflow-wrap:anywhere]">
-          {`W budżecie: kategoria ${data.categories.find((c) => c.system === "fixed")?.name ?? "Stałe płatności"} · każde odnowienie to transakcja z konta „${konto?.name}”`}
+          {`W budżecie: kategoria ${data.categories.find((c) => c.system === "fixed")?.name ?? "Stałe płatności"} · każde odnowienie to transakcja z konta „${account?.name}”`}
         </span>
       </p>
 
@@ -308,15 +304,15 @@ export function SubscriptionDialog({
       >
         {(
           [
-            ["Miesięcznie", gr === null ? null : Math.round(rocznie / 12), 2],
-            ["Rocznie", gr === null ? null : rocznie, 0],
-            ["Wszystkie miesięcznie", wszystkie, 2],
+            ["Miesięcznie", cents === null ? null : Math.round(yearly / 12), 2],
+            ["Rocznie", cents === null ? null : yearly, 0],
+            ["Wszystkie miesięcznie", allMonthly, 2],
           ] as const
-        ).map(([t, kwota, dec]) => (
+        ).map(([t, amount, dec]) => (
           <div key={t} className="flex min-w-0 flex-col gap-0.5 bg-[#fafafa] px-3 py-2.5">
             <span className="text-xs leading-4 text-[#52525b]">{t}</span>
             <b className="font-mono text-[15px] leading-5 font-medium tabular-nums">
-              {kwota === null ? "—" : <NumberTicker value={kwota} format={(v) => zl(v, dec)} />}
+              {amount === null ? "—" : <NumberTicker value={amount} format={(v) => money(v, dec)} />}
             </b>
           </div>
         ))}

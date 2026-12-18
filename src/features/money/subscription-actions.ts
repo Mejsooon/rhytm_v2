@@ -17,7 +17,7 @@ import { syncRenewals } from "./renewals-sync";
 import { subInputSchema, subUndoSchema } from "./schemas";
 import { loadSubscriptions, subscriptionFields, type Subscription, type SubscriptionsData } from "./subscriptions";
 
-const BRAK_SUBSKRYPCJI = "Nie znaleziono subskrypcji.";
+const NO_SUBSCRIPTION = "Nie znaleziono subskrypcji.";
 
 export type SubInput = {
   name: string;
@@ -26,13 +26,13 @@ export type SubInput = {
   next: IsoDate;
   kindId: string | null;
   remind: boolean;
-  // null = konto domyślne
+  // null = the default account
   accountId: string | null;
 };
-// Stan sprzed zmiany; at = chwila zmiany (ISO, zegar bazy)
+// The state before the change; at = the moment of the change (ISO, the database's clock)
 export type SubUndo = { rowId: string; at: string; values: Record<string, unknown>; remind: boolean; accountId: string | null };
 
-async function zaloguj() {
+async function authenticate() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -41,35 +41,35 @@ async function zaloguj() {
   return { supabase, userId: user.id };
 }
 
-// Wczytane subskrypcje i dziś ze strefy profilu; null = błąd odczytu albo brak modułu
-async function wczytaj(supabase: SupabaseClient<Database>, userId: string): Promise<{ today: IsoDate; dane: SubscriptionsData } | null> {
-  const { data: profil, error } = await supabase.from("profiles").select("timezone").eq("user_id", userId).maybeSingle();
+// null = a read error or no module
+async function loadData(supabase: SupabaseClient<Database>, userId: string): Promise<{ today: IsoDate; data: SubscriptionsData } | null> {
+  const { data: profile, error } = await supabase.from("profiles").select("timezone").eq("user_id", userId).maybeSingle();
   if (error) return null;
-  const strefa = safeTimezone(profil?.timezone);
-  const today = todayIso(strefa);
-  const dane = await loadSubscriptions(supabase, userId, today, strefa).catch(() => null);
-  return dane && { today, dane };
+  const timeZone = safeTimezone(profile?.timezone);
+  const today = todayIso(timeZone);
+  const data = await loadSubscriptions(supabase, userId, today, timeZone).catch(() => null);
+  return data && { today, data };
 }
 
-// Początek każdej zmiany: zaległe odnowienia zapisują się ze stanem sprzed niej. null = nie udało się, więc bez zmiany.
-async function wczytajIZapiszOdnowienia(supabase: SupabaseClient<Database>, userId: string) {
-  const w = await wczytaj(supabase, userId);
-  if (!w) return null;
-  const zapis = await syncRenewals(supabase, userId, w.today, w.dane).catch(() => ({ ok: false }));
-  return zapis.ok ? w : null;
+// The start of every change: overdue renewals are saved with the state before it. null = it failed, so no change.
+async function loadAndSyncRenewals(supabase: SupabaseClient<Database>, userId: string) {
+  const loaded = await loadData(supabase, userId);
+  if (!loaded) return null;
+  const synced = await syncRenewals(supabase, userId, loaded.today, loaded.data).catch(() => ({ ok: false }));
+  return synced.ok ? loaded : null;
 }
 
-function odswiez() {
+function refresh() {
   revalidatePath("/pieniadze");
   revalidatePath("/pieniadze/subskrypcje");
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
-  // licznik w pasku bocznym
+  // the counter in the sidebar
   revalidatePath("/", "layout");
 }
 
-// Wybrane konto musi być aktywne; z archiwum może zostać tylko to, które subskrypcja już ma
-async function bladKonta(supabase: SupabaseClient<Database>, userId: string, accountId: string | null, obecne: string | null): Promise<string | null> {
+// The chosen account must be active; an archived one may stay only when the subscription already has it
+async function checkAccount(supabase: SupabaseClient<Database>, userId: string, accountId: string | null, currentAccountId: string | null): Promise<string | null> {
   if (accountId === null) return null;
   const { data, error } = await supabase
     .from("money_accounts")
@@ -79,16 +79,15 @@ async function bladKonta(supabase: SupabaseClient<Database>, userId: string, acc
     .is("deleted_at", null)
     .maybeSingle();
   if (error) return BLAD_ZAPISU;
-  return data && (data.archived_at === null || accountId === obecne) ? null : "Wybierz aktywne konto.";
+  return data && (data.archived_at === null || accountId === currentAccountId) ? null : "Wybierz aktywne konto.";
 }
 
-const bladDaty = (today: IsoDate) => `Data od jutra, np. ${formatDatePl(addDays(today, 1))}.`;
+const dateError = (today: IsoDate) => `Data od jutra, np. ${formatDatePl(addDays(today, 1))}.`;
 
-// Zapis zmiany istniejącej subskrypcji; undo ma poprzednie wartości tylko zmienianych pól
-async function zapiszZmiane(
+async function saveChange(
   supabase: SupabaseClient<Database>,
   userId: string,
-  dane: SubscriptionsData,
+  data: SubscriptionsData,
   sub: Subscription,
   values: Record<string, CellValue>,
   remind: boolean,
@@ -101,19 +100,20 @@ async function zapiszZmiane(
     p_remind: remind,
     p_account: accountId,
   });
-  if (error) return { ok: false, message: error.message === "row_not_found" ? BRAK_SUBSKRYPCJI : BLAD_ZAPISU };
-  odswiez();
+  if (error) return { ok: false, message: error.message === "row_not_found" ? NO_SUBSCRIPTION : BLAD_ZAPISU };
+  refresh();
 
-  // Chwila zmiany z zegara bazy, bo z nim porównujemy created_at odnowień; bez niej nie ma „Cofnij”
-  const { data: wiersz } = await supabase.from("page_rows").select("updated_at").eq("id", sub.rowId).eq("user_id", userId).maybeSingle();
-  if (!wiersz?.updated_at) return { ok: true };
-  const przed = dane.rows.find((r) => r.id === sub.rowId)?.values ?? {};
+  // The moment of the change from the database's clock, because renewals' created_at is compared with it; without it
+  // there is no undo
+  const { data: row } = await supabase.from("page_rows").select("updated_at").eq("id", sub.rowId).eq("user_id", userId).maybeSingle();
+  if (!row?.updated_at) return { ok: true };
+  const before = data.rows.find((r) => r.id === sub.rowId)?.values ?? {};
   return {
     ok: true,
     undo: {
       rowId: sub.rowId,
-      at: wiersz.updated_at,
-      values: Object.fromEntries(Object.keys(values).map((id) => [id, przed[id] ?? null])),
+      at: row.updated_at,
+      values: Object.fromEntries(Object.keys(values).map((id) => [id, before[id] ?? null])),
       remind: sub.remind,
       accountId: sub.accountId,
     },
@@ -121,149 +121,149 @@ async function zapiszZmiane(
 }
 
 export async function addSubscription(input: SubInput): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   const parsed = subInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const s = parsed.data;
-  const w = await wczytajIZapiszOdnowienia(supabase, userId);
-  if (!w) return { ok: false, message: BLAD_ZAPISU };
-  if (s.next <= w.today) return { ok: false, message: bladDaty(w.today) };
-  const { tytul, kwota, odnowienie, kategoria, aktywna } = subscriptionFields(w.dane.fields);
-  const rodzaj = kategoria ? normalizeValue(kategoria, s.kindId) : null;
-  // Rodzaj spoza opcji pola (usunięty w innej karcie) to błąd, nie cichy brak rodzaju
-  if (!tytul || !kwota || !odnowienie || rodzaj !== s.kindId) return { ok: false, message: BLAD_ZAPISU };
-  const zleKonto = await bladKonta(supabase, userId, s.accountId, null);
-  if (zleKonto) return { ok: false, message: zleKonto };
+  const loaded = await loadAndSyncRenewals(supabase, userId);
+  if (!loaded) return { ok: false, message: BLAD_ZAPISU };
+  if (s.next <= loaded.today) return { ok: false, message: dateError(loaded.today) };
+  const { titleField, amountField, renewalField, categoryField, activeField } = subscriptionFields(loaded.data.fields);
+  const kind = categoryField ? normalizeValue(categoryField, s.kindId) : null;
+  // A kind outside the field's options (deleted in another tab) is an error, not a silently missing kind
+  if (!titleField || !amountField || !renewalField || kind !== s.kindId) return { ok: false, message: BLAD_ZAPISU };
+  const accountError = await checkAccount(supabase, userId, s.accountId, null);
+  if (accountError) return { ok: false, message: accountError };
 
   const values: Record<string, CellValue> = {
-    [tytul.id]: normalizeValue(tytul, s.name),
-    [kwota.id]: normalizeValue(kwota, { amount: s.price / 100, cycle: s.cycle }),
-    [odnowienie.id]: normalizeValue(odnowienie, s.next),
+    [titleField.id]: normalizeValue(titleField, s.name),
+    [amountField.id]: normalizeValue(amountField, { amount: s.price / 100, cycle: s.cycle }),
+    [renewalField.id]: normalizeValue(renewalField, s.next),
   };
-  if (kategoria) values[kategoria.id] = rodzaj;
-  if (aktywna) values[aktywna.id] = true;
+  if (categoryField) values[categoryField.id] = kind;
+  if (activeField) values[activeField.id] = true;
   const { data, error } = await supabase.rpc("save_money_subscription", {
     p_row: null,
-    p_block: w.dane.blockId,
+    p_block: loaded.data.blockId,
     p_values: values as Json,
     p_remind: s.remind,
     p_account: s.accountId,
   });
   if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
-  odswiez();
+  refresh();
   return { ok: true, id: data };
 }
 
 export async function updateSubscription(rowId: string, input: SubInput): Promise<ActionResult & { undo?: SubUndo }> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   const parsed = subInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const s = parsed.data;
-  const w = await wczytajIZapiszOdnowienia(supabase, userId);
-  if (!w) return { ok: false, message: BLAD_ZAPISU };
-  const sub = w.dane.subs.find((x) => x.rowId === rowId);
-  if (!sub) return { ok: false, message: BRAK_SUBSKRYPCJI };
-  // Zapisana data zostaje bazą odnowień, więc musi być przyszła także przy zmianie samego cyklu
-  const nowaBaza = s.next !== sub.next || s.cycle !== sub.cycle;
-  if (nowaBaza && s.next <= w.today) return { ok: false, message: bladDaty(w.today) };
-  const { tytul, kwota, odnowienie, kategoria } = subscriptionFields(w.dane.fields);
-  const rodzaj = kategoria ? normalizeValue(kategoria, s.kindId) : null;
-  // Rodzaj spoza opcji pola (usunięty w innej karcie) to błąd, nie cichy brak rodzaju
-  if (!tytul || !kwota || !odnowienie || rodzaj !== s.kindId) return { ok: false, message: BLAD_ZAPISU };
-  const zleKonto = await bladKonta(supabase, userId, s.accountId, sub.accountId);
-  if (zleKonto) return { ok: false, message: zleKonto };
+  const loaded = await loadAndSyncRenewals(supabase, userId);
+  if (!loaded) return { ok: false, message: BLAD_ZAPISU };
+  const sub = loaded.data.subs.find((x) => x.rowId === rowId);
+  if (!sub) return { ok: false, message: NO_SUBSCRIPTION };
+  // The saved date stays as the anchor of renewals, so it must be in the future also when only the cycle changes
+  const newAnchor = s.next !== sub.next || s.cycle !== sub.cycle;
+  if (newAnchor && s.next <= loaded.today) return { ok: false, message: dateError(loaded.today) };
+  const { titleField, amountField, renewalField, categoryField } = subscriptionFields(loaded.data.fields);
+  const kind = categoryField ? normalizeValue(categoryField, s.kindId) : null;
+  // A kind outside the field's options (deleted in another tab) is an error, not a silently missing kind
+  if (!titleField || !amountField || !renewalField || kind !== s.kindId) return { ok: false, message: BLAD_ZAPISU };
+  const accountError = await checkAccount(supabase, userId, s.accountId, sub.accountId);
+  if (accountError) return { ok: false, message: accountError };
 
   const values: Record<string, CellValue> = {
-    [tytul.id]: normalizeValue(tytul, s.name),
-    [kwota.id]: normalizeValue(kwota, { amount: s.price / 100, cycle: s.cycle }),
+    [titleField.id]: normalizeValue(titleField, s.name),
+    [amountField.id]: normalizeValue(amountField, { amount: s.price / 100, cycle: s.cycle }),
   };
-  if (kategoria) values[kategoria.id] = rodzaj;
-  // Bez zmiany daty i cyklu baza zostaje, inaczej płatność z 31. przeszłaby na stałe na 28.
-  if (nowaBaza) values[odnowienie.id] = normalizeValue(odnowienie, s.next);
-  return zapiszZmiane(supabase, userId, w.dane, sub, values, s.remind, s.accountId);
+  if (categoryField) values[categoryField.id] = kind;
+  // Without a date or cycle change the anchor stays, otherwise a payment on the 31st would move to the 28th for good
+  if (newAnchor) values[renewalField.id] = normalizeValue(renewalField, s.next);
+  return saveChange(supabase, userId, loaded.data, sub, values, s.remind, s.accountId);
 }
 
 export async function setSubscriptionActive(rowId: string, active: boolean): Promise<ActionResult & { undo?: SubUndo }> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   if (typeof active !== "boolean") return { ok: false, message: BLAD_ZAPISU };
-  const w = await wczytajIZapiszOdnowienia(supabase, userId);
-  const aktywna = w && subscriptionFields(w.dane.fields).aktywna;
-  if (!w || !aktywna) return { ok: false, message: BLAD_ZAPISU };
-  const sub = w.dane.subs.find((x) => x.rowId === rowId);
-  if (!sub) return { ok: false, message: BRAK_SUBSKRYPCJI };
-  return zapiszZmiane(supabase, userId, w.dane, sub, { [aktywna.id]: active }, sub.remind, sub.accountId);
+  const loaded = await loadAndSyncRenewals(supabase, userId);
+  const activeField = loaded && subscriptionFields(loaded.data.fields).activeField;
+  if (!loaded || !activeField) return { ok: false, message: BLAD_ZAPISU };
+  const sub = loaded.data.subs.find((x) => x.rowId === rowId);
+  if (!sub) return { ok: false, message: NO_SUBSCRIPTION };
+  return saveChange(supabase, userId, loaded.data, sub, { [activeField.id]: active }, sub.remind, sub.accountId);
 }
 
 export async function setSubscriptionRemind(rowId: string, remind: boolean): Promise<ActionResult & { undo?: SubUndo }> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   if (typeof remind !== "boolean") return { ok: false, message: BLAD_ZAPISU };
-  const w = await wczytajIZapiszOdnowienia(supabase, userId);
-  if (!w) return { ok: false, message: BLAD_ZAPISU };
-  const sub = w.dane.subs.find((x) => x.rowId === rowId);
-  if (!sub) return { ok: false, message: BRAK_SUBSKRYPCJI };
-  return zapiszZmiane(supabase, userId, w.dane, sub, {}, remind, sub.accountId);
+  const loaded = await loadAndSyncRenewals(supabase, userId);
+  if (!loaded) return { ok: false, message: BLAD_ZAPISU };
+  const sub = loaded.data.subs.find((x) => x.rowId === rowId);
+  if (!sub) return { ok: false, message: NO_SUBSCRIPTION };
+  return saveChange(supabase, userId, loaded.data, sub, {}, remind, sub.accountId);
 }
 
-// Pola, przypomnienie i konto wracają, a odnowienia zapisane po zmianie znikają, w jednym zapisie
+// The fields, reminder and account return, and renewals saved after the change are gone, in one write
 export async function undoSubscription(undo: SubUndo): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   const parsed = subUndoSchema.safeParse(undo);
   if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
   const u = parsed.data;
-  const w = await wczytaj(supabase, userId);
-  if (!w) return { ok: false, message: BLAD_ZAPISU };
-  if (!w.dane.rows.some((r) => r.id === u.rowId)) return { ok: false, message: BRAK_SUBSKRYPCJI };
+  const loaded = await loadData(supabase, userId);
+  if (!loaded) return { ok: false, message: BLAD_ZAPISU };
+  if (!loaded.data.rows.some((r) => r.id === u.rowId)) return { ok: false, message: NO_SUBSCRIPTION };
 
-  const pola = w.dane.fields.filter((f) => f.id in u.values);
+  const fields = loaded.data.fields.filter((f) => f.id in u.values);
   const { error } = await supabase.rpc("undo_money_subscription", {
     p_row: u.rowId,
-    p_values: Object.fromEntries(pola.map((f) => [f.id, normalizeValue(f, u.values[f.id])])) as Json,
+    p_values: Object.fromEntries(fields.map((f) => [f.id, normalizeValue(f, u.values[f.id])])) as Json,
     p_remind: u.remind,
     p_account: u.accountId,
     p_at: u.at,
   });
-  if (error) return { ok: false, message: error.message === "row_not_found" ? BRAK_SUBSKRYPCJI : BLAD_ZAPISU };
-  odswiez();
+  if (error) return { ok: false, message: error.message === "row_not_found" ? NO_SUBSCRIPTION : BLAD_ZAPISU };
+  refresh();
   return { ok: true };
 }
 
-// Kasuje na stałe wiersz dodany przed chwilą, razem z odnowieniem, jeśli zdążyło się zapisać („Cofnij” po północy)
+// Deletes for good a row added a moment ago, together with a renewal if one got saved (undo after midnight)
 export async function undoAddSubscription(rowId: string): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
-  const w = await wczytaj(supabase, userId);
-  if (!w) return { ok: false, message: BLAD_ZAPISU };
-  // Tylko wiersz tabeli modułu, nigdy innej strony
-  if (!w.dane.rows.some((r) => r.id === rowId)) return { ok: false, message: BRAK_SUBSKRYPCJI };
-  const { error: bladOdnowien } = await supabase.from("money_transactions").delete().eq("user_id", userId).eq("subscription_row_id", rowId);
-  if (bladOdnowien) return { ok: false, message: BLAD_ZAPISU };
-  const { error } = await supabase.from("page_rows").delete().eq("id", rowId).eq("block_id", w.dane.blockId).eq("user_id", userId);
+  const { supabase, userId } = await authenticate();
+  const loaded = await loadData(supabase, userId);
+  if (!loaded) return { ok: false, message: BLAD_ZAPISU };
+  // Only a row of the module's table, never of another page
+  if (!loaded.data.rows.some((r) => r.id === rowId)) return { ok: false, message: NO_SUBSCRIPTION };
+  const { error: renewalsError } = await supabase.from("money_transactions").delete().eq("user_id", userId).eq("subscription_row_id", rowId);
+  if (renewalsError) return { ok: false, message: BLAD_ZAPISU };
+  const { error } = await supabase.from("page_rows").delete().eq("id", rowId).eq("block_id", loaded.data.blockId).eq("user_id", userId);
   if (error) return { ok: false, message: BLAD_ZAPISU };
-  odswiez();
+  refresh();
   return { ok: true };
 }
 
-// Do Kosza; „Cofnij” = restoreRow
+// To the trash; undo = restoreRow
 export async function deleteSubscription(rowId: string): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
-  const w = await wczytajIZapiszOdnowienia(supabase, userId);
-  if (!w) return { ok: false, message: BLAD_ZAPISU };
-  if (!w.dane.subs.some((x) => x.rowId === rowId)) return { ok: false, message: BRAK_SUBSKRYPCJI };
+  const { supabase, userId } = await authenticate();
+  const loaded = await loadAndSyncRenewals(supabase, userId);
+  if (!loaded) return { ok: false, message: BLAD_ZAPISU };
+  if (!loaded.data.subs.some((x) => x.rowId === rowId)) return { ok: false, message: NO_SUBSCRIPTION };
   const { error } = await supabase
     .from("page_rows")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", rowId)
     .eq("user_id", userId);
   if (error) return { ok: false, message: BLAD_ZAPISU };
-  odswiez();
+  refresh();
   return { ok: true };
 }
 
-// Karta odnowień na Dziś; to ustawienie profilu, żadna subskrypcja się nie zmienia, więc bez zapisu odnowień
+// It is a profile setting and no subscription changes, so renewals are not saved
 export async function setTodayRenewals(on: boolean): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   if (typeof on !== "boolean") return { ok: false, message: BLAD_ZAPISU };
   const { error } = await supabase.from("profiles").update({ today_show_renewals: on }).eq("user_id", userId);
   if (error) return { ok: false, message: BLAD_ZAPISU };
-  odswiez();
+  refresh();
   return { ok: true };
 }

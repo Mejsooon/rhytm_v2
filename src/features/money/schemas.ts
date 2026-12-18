@@ -1,26 +1,26 @@
-// Walidacja zapisów Pieniędzy (lustro reguł z migracji pieniadze.sql). Kwoty w groszach.
+// Mirrors the rules from the "pieniadze.sql" migration. Amounts in cents.
 import { z } from "zod";
 
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
 import { BLAD_ZAPISU } from "@/features/pages/messages";
 import { rowIdsSchema } from "@/features/pages/schemas";
-import { MAX_WIERSZY, rowKey } from "./statement";
+import { MAX_ROWS, rowKey } from "./statement";
 
 export { idSchema, rowIdsSchema };
 
-const MAKS = 999_999_999;
+const MAX_CENTS = 999_999_999;
 
-// Górną granicę „dziś” (strefa profilu) sprawdza akcja
-export const ZLA_DATA = "Data od 01.01.2000 do dziś.";
-export const ZLA_KWOTA = "Wpisz kwotę większą od zera, np. 24,50.";
-const data = isoDateSchema.refine((d) => d >= "2000-01-01", ZLA_DATA);
+// The action checks the upper bound "today" (the profile's time zone)
+export const INVALID_DATE = "Data od 01.01.2000 do dziś.";
+export const INVALID_AMOUNT = "Wpisz kwotę większą od zera, np. 24,50.";
+const dateSchema = isoDateSchema.refine((d) => d >= "2000-01-01", INVALID_DATE);
 
 export const txInputSchema = z
   .object({
     kind: z.enum(["expense", "income", "transfer"]),
-    // Ujemna tylko przy zwrocie z wyjazdu; że edytowany wpis nim jest, sprawdza akcja
-    amount: z.number().int().min(-MAKS, "Za duża kwota.").max(MAKS, "Za duża kwota.").refine((a) => a !== 0, ZLA_KWOTA),
-    date: data,
+    // Negative only for a trip refund; the action checks that the edited entry is one
+    amount: z.number().int().min(-MAX_CENTS, "Za duża kwota.").max(MAX_CENTS, "Za duża kwota.").refine((a) => a !== 0, INVALID_AMOUNT),
+    date: dateSchema,
     description: z.string().trim().max(200, "Opis może mieć maksymalnie 200 znaków."),
     categoryId: idSchema.nullable(),
     incomeOther: z.boolean(),
@@ -37,7 +37,7 @@ export const txInputSchema = z
       ctx.addIssue({ code: "custom", message: "Wybierz dwa różne konta." });
     }
   })
-  // Pola innych rodzajów mogą zostać w oknie po przełączeniu; baza ich nie przyjmuje
+  // Fields of other kinds may stay in the dialog after switching; the database does not accept them
   .transform((t) => ({
     ...t,
     categoryId: t.kind === "expense" ? t.categoryId : null,
@@ -46,7 +46,7 @@ export const txInputSchema = z
     tripId: t.kind === "expense" ? t.tripId : null,
   }));
 
-export const limitSchema = z.number().int().min(1000, "Podaj kwotę od 10 zł.").max(MAKS, "Za duża kwota.").nullable();
+export const limitSchema = z.number().int().min(1000, "Podaj kwotę od 10 zł.").max(MAX_CENTS, "Za duża kwota.").nullable();
 export const limitUndoSchema = z.object({
   month: z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/),
   entry: z.object({ amount: limitSchema }).nullable(),
@@ -58,14 +58,14 @@ export const accountInputSchema = z.object({
   kind: z.enum(["own", "card", "cash", "savings"]),
   bank: z.string().trim().max(60, "Nazwa banku może mieć maksymalnie 60 znaków."),
   isDefault: z.boolean(),
-  balance: z.number().int().min(-MAKS, "Za duża kwota.").max(MAKS, "Za duża kwota.").nullable(),
-  startDate: data.nullable(),
+  balance: z.number().int().min(-MAX_CENTS, "Za duża kwota.").max(MAX_CENTS, "Za duża kwota.").nullable(),
+  startDate: dateSchema.nullable(),
 });
 
 export const categoryInputSchema = z.object({
   id: idSchema.optional(),
   name: z.string().trim().min(1, "Podaj nazwę kategorii.").max(40, "Nazwa może mieć maksymalnie 40 znaków."),
-  // PAL z makiety CMMoney, ta sama lista co w bazie
+  // PAL from the CMMoney mockup, the same list as in the database
   color: z.enum(
     ["#3f7350", "#2643a8", "#0e7490", "#6366f1", "#7c3aed", "#be185d", "#c2410c", "#b45309", "#a16207", "#4d7c0f", "#475569", "#71717a"],
     { error: "Wybierz kolor z listy." },
@@ -73,9 +73,9 @@ export const categoryInputSchema = z.object({
   limit: limitSchema,
 });
 
-const chwila = z.string().datetime({ offset: true });
+const instant = z.string().datetime({ offset: true });
 
-// Obiekty „Cofnij” wracają z przeglądarki. Tu są pola, które czytają undo_money_account i undo_money_category.
+// Undo objects come back from the browser. Here are the fields read by undo_money_account and undo_money_category.
 export const accountUndoSchema = z
   .object({
     id: idSchema,
@@ -87,11 +87,11 @@ export const accountUndoSchema = z
         bank: z.string(),
         start_amount: z.number().nullable(),
         start_date: isoDateSchema.nullable(),
-        start_set_at: chwila.nullable(),
+        start_set_at: instant.nullable(),
         position: z.number().int(),
-        archived_at: chwila.nullable(),
-        deleted_at: chwila.nullable(),
-        created_at: chwila,
+        archived_at: instant.nullable(),
+        deleted_at: instant.nullable(),
+        created_at: instant,
       })
       .nullable(),
     correction_id: idSchema.nullable(),
@@ -108,32 +108,32 @@ export const categoryUndoSchema = z
   })
   .refine((u) => u.created === (u.before === null));
 
-// Wiersze wyciągu z podglądu: kwota ze znakiem, klucz policzony z tych samych danych co na ekranie
+// Signed amount, the key computed from the same data as on screen
 export const importRowsSchema = z
   .array(
     z
       .object({
-        date: data,
-        amount: z.number().int().min(-MAKS, "Za duża kwota.").max(MAKS, "Za duża kwota.").refine((a) => a !== 0, "Kwota nie może być zerem."),
+        date: dateSchema,
+        amount: z.number().int().min(-MAX_CENTS, "Za duża kwota.").max(MAX_CENTS, "Za duża kwota.").refine((a) => a !== 0, "Kwota nie może być zerem."),
         description: z.string().trim().min(1, "Brak opisu.").max(200, "Opis może mieć maksymalnie 200 znaków."),
         key: z.string(),
         categoryId: idSchema.nullable(),
         transferAccountId: idSchema.nullable(),
       })
-      .refine((w) => w.key === rowKey(w.date, w.amount, w.description), BLAD_ZAPISU)
-      .refine((w) => w.amount > 0 || w.categoryId !== null || w.transferAccountId !== null, "Wybierz kategorię."),
+      .refine((r) => r.key === rowKey(r.date, r.amount, r.description), BLAD_ZAPISU)
+      .refine((r) => r.amount > 0 || r.categoryId !== null || r.transferAccountId !== null, "Wybierz kategorię."),
   )
   .min(1, "Zaznacz co najmniej jedną transakcję.")
-  .max(MAX_WIERSZY, "Wyciąg może mieć maksymalnie 2 000 wierszy.");
+  .max(MAX_ROWS, "Wyciąg może mieć maksymalnie 2 000 wierszy.");
 export const importRangeSchema = z.object({ from: isoDateSchema, to: isoDateSchema });
 
 export const subInputSchema = z.object({
-  // Nazwa trafia do opisu transakcji, a ten ma do 200 znaków
+  // The name goes to a transaction's description, which has up to 200 characters
   name: z.string().trim().min(1, "Podaj nazwę, np. Netflix.").max(200, "Nazwa może mieć maksymalnie 200 znaków."),
-  price: z.number().int().min(1, "Podaj cenę większą od zera, np. 29,99.").max(MAKS, "Za duża kwota."),
+  price: z.number().int().min(1, "Podaj cenę większą od zera, np. 29,99.").max(MAX_CENTS, "Za duża kwota."),
   cycle: z.enum(["month", "year"]),
   next: isoDateSchema,
-  // id opcji pola Kategoria, nie wiersza
+  // the id of an option of the "Kategoria" field, not of a row
   kindId: z.string().nullable(),
   remind: z.boolean(),
   accountId: idSchema.nullable(),
@@ -141,7 +141,7 @@ export const subInputSchema = z.object({
 
 export const subUndoSchema = z.object({
   rowId: idSchema,
-  at: chwila,
+  at: instant,
   values: z.record(z.string(), z.unknown()),
   remind: z.boolean(),
   accountId: idSchema.nullable(),

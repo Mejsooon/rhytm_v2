@@ -2,7 +2,7 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { DNI_SKROT } from "@/features/calendar/pl";
 import { weekdayOf } from "@/features/calendar/view-range";
-import { liczba } from "@/features/money/model";
+import { formatAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
 import { bookingName, dayPoints, dayText, nearestTrip, otherExpenses, rangeText, tripDays, tripZl, unpaid, whenText, type TravelData, type TripSummary } from "./model";
 import { TEMPLATES } from "./packing";
@@ -17,7 +17,7 @@ const rok = (d: IsoDate) => Number(d.slice(0, 4));
 const slowo = (n: number, one: string, few: string, many: string) => plPlural(n, one, few, many).slice(String(n).length + 1);
 export const nocy = (n: number) => plPlural(n, "noc", "noce", "nocy");
 // Kwota bez waluty: „2 973”, a z groszami „12,50”
-export const kwota = (gr: number) => liczba(gr, gr % 100 ? 2 : 0);
+export const kwota = (gr: number) => formatAmount(gr, gr % 100 ? 2 : 0);
 const suma = (t: TripSummary[], z: (t: TripSummary) => number) => t.reduce((a, x) => a + z(x), 0);
 
 // Wyjazdy podzielone na nadchodzące (też trwające) i minione, najbliższy i rok, o którym mówi ekran (r. 2)

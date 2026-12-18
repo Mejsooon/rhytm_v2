@@ -1,5 +1,4 @@
-// Jedna definicja subskrypcji dla Pieniędzy, paska bocznego, Dziś i Ctrl K: wiersze strony systemowej
-// Subskrypcje, ich sumy i odnowienia. Kwoty w groszach.
+// The only definition of a subscription for Money, the sidebar, Today and Ctrl K. Amounts in cents.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
@@ -24,18 +23,18 @@ export type Subscription = {
   name: string;
   initials: string;
   kind: { id: string | null; label: string };
-  // grosze; null też dla ceny 0
+  // null for a price of 0 too
   price: number | null;
   cycle: "month" | "year";
   anchor: IsoDate | null;
   next: IsoDate | null;
   days: number | null;
   active: boolean;
-  // aktywna i 0–7 dni do odnowienia
+  // active and 0–7 days to the renewal
   soon: boolean;
-  // przypomnienia: Kalendarz, powiadomienie i kartka na Dziś
+  // reminders: the calendar, a notification and a card on Today
   remind: boolean;
-  // null = konto domyślne
+  // null = the default account
   accountId: string | null;
   createdOn: IsoDate;
 };
@@ -51,7 +50,7 @@ export type SubscriptionsData = {
   subs: Subscription[];
 };
 
-// CAT z makiety CMMoneySubs; rodzaj spoza listy ma szary kolor „Inne”
+// CAT from the CMMoneySubs mockup; a kind outside the list has the gray of "Inne"
 export const SUB_KINDS: Record<string, { dot: string; bg: string; fg: string }> = {
   Rozrywka: { dot: "#f6e7a6", bg: "#fdf6dc", fg: "#7a5a06" },
   Praca: { dot: "#93bb9e", bg: "#ecf5ee", fg: "#2f5239" },
@@ -62,24 +61,24 @@ export const SUB_KINDS: Record<string, { dot: string; bg: string; fg: string }> 
   Inne: { dot: "#a1a1aa", bg: "#f4f4f5", fg: "#52525b" },
 };
 
-// Zwraca id modułu; bloki z szablonu idą na wypadek, gdyby trzeba go było założyć od zera
+// Blocks from the template are passed in case the module has to be created from scratch
 export function ensureSubscriptionsPage(supabase: SupabaseClient<Database>) {
   return supabase.rpc("ensure_subscriptions_page", {
     p_blocks: buildTemplateBlocks("subscriptions", () => crypto.randomUUID()) as unknown as Json,
   });
 }
 
-// null = moduł nigdy nieotwarty (brak strony systemowej); błąd odczytu rzuca
+// null = the module was never opened (no system page); a read error throws
 export async function loadSubscriptions(
   supabase: SupabaseClient<Database>,
   userId: string,
   today: IsoDate,
   timezone: string,
-  // Id świeżo założonej strony. React zapamiętuje identyczne GET-y w jednym renderze (pasek boczny czyta to samo),
-  // więc bez filtra po id ponowny odczyt dostałby wcześniejszy brak strony.
+  // The id of a page created a moment ago. React memoizes identical GETs in one render (the sidebar reads the same), so
+  // without the id filter a second read would get the earlier missing page.
   pageId?: string,
 ): Promise<SubscriptionsData | null> {
-  let zapytanie = supabase
+  let query = supabase
     .from("pages")
     .select("id, hidden, page_blocks(id, page_fields(id, name, type, config, position, is_title))")
     .eq("user_id", userId)
@@ -89,13 +88,13 @@ export async function loadSubscriptions(
     .eq("page_blocks.type", "table")
     .is("page_blocks.deleted_at", null)
     .order("position", { referencedTable: "page_blocks", ascending: true });
-  if (pageId !== undefined) zapytanie = zapytanie.eq("id", pageId);
-  const { data: strona, error } = await zapytanie.maybeSingle();
+  if (pageId !== undefined) query = query.eq("id", pageId);
+  const { data: page, error } = await query.maybeSingle();
   if (error) throw new Error(error.message);
-  const blok = strona?.page_blocks[0];
-  if (!strona || !blok) return null;
+  const block = page?.page_blocks[0];
+  if (!page || !block) return null;
 
-  const fields: PageField[] = blok.page_fields
+  const fields: PageField[] = block.page_fields
     .map((f) => ({
       id: f.id,
       name: f.name,
@@ -106,49 +105,48 @@ export async function loadSubscriptions(
     }))
     .sort((a, b) => a.position - b.position);
 
-  // PostgREST obcina odpowiedź do 1000 wierszy: czytamy stronami
+  // PostgREST cuts a response at 1000 rows, so this reads in pages
   const rows: SubscriptionRow[] = [];
-  for (let od = 0; ; od += 1000) {
-    const { data, error: blad } = await supabase
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase
       .from("page_rows")
       .select("id, values, position, deleted_at, updated_at, created_at, remind, money_subscriptions(account_id)")
-      .eq("block_id", blok.id)
+      .eq("block_id", block.id)
       .is("deleted_at", null)
       .order("position", { ascending: true })
       .order("id", { ascending: true })
-      .range(od, od + 999);
-    if (blad) throw new Error(blad.message);
-    for (const w of data ?? []) {
+      .range(offset, offset + 999);
+    if (error) throw new Error(error.message);
+    for (const row of data ?? []) {
       rows.push({
-        id: w.id,
-        values: (w.values ?? {}) as Record<string, unknown>,
-        position: w.position,
-        deletedAt: w.deleted_at,
-        updatedAt: w.updated_at,
-        createdAt: w.created_at ?? "",
-        remind: w.remind,
-        accountId: w.money_subscriptions?.account_id ?? null,
+        id: row.id,
+        values: (row.values ?? {}) as Record<string, unknown>,
+        position: row.position,
+        deletedAt: row.deleted_at,
+        updatedAt: row.updated_at,
+        createdAt: row.created_at ?? "",
+        remind: row.remind,
+        accountId: row.money_subscriptions?.account_id ?? null,
       });
     }
     if ((data ?? []).length < 1000) break;
   }
 
-  return { pageId: strona.id, blockId: blok.id, hidden: strona.hidden, fields, rows, subs: readSubscriptions(fields, rows, today, timezone) };
+  return { pageId: page.id, blockId: block.id, hidden: page.hidden, fields, rows, subs: readSubscriptions(fields, rows, today, timezone) };
 }
 
-// Pola modułu po roli; szuka ich tak samo odczyt i zapis subskrypcji
 export function subscriptionFields(fields: PageField[]) {
-  // Kolumny modułu mają config.system; własne kolumny użytkownika tego samego typu nie mogą ich podmienić
-  const pole = (type: FieldType) =>
+  // The module's columns have config.system; the user's own columns of the same type must not replace them
+  const moduleField = (type: FieldType) =>
     fields.find((f) => f.type === type && f.config.system) ?? fields.find((f) => f.type === type);
-  const odnowienie = pole("renewal");
+  const renewalField = moduleField("renewal");
   return {
-    tytul: fields.find((f) => f.isTitle),
-    kwota: pole("recurring"),
-    odnowienie,
-    // Kategoria nie jest kolumną stałą: poznajemy ją po nazwie, a po zmianie nazwy to pierwszy Select
-    kategoria: fields.find((f) => f.type === "select" && f.name === "Kategoria") ?? pole("select"),
-    aktywna: fields.find((f) => f.type === "checkbox" && f.id === odnowienie?.config.active_field_id),
+    titleField: fields.find((f) => f.isTitle),
+    amountField: moduleField("recurring"),
+    renewalField,
+    // The category is not a fixed column: it is recognized by name, and after a rename it is the first select
+    categoryField: fields.find((f) => f.type === "select" && f.name === "Kategoria") ?? moduleField("select"),
+    activeField: fields.find((f) => f.type === "checkbox" && f.id === renewalField?.config.active_field_id),
   };
 }
 
@@ -163,28 +161,28 @@ export const initials = (name: string) =>
     .toUpperCase() || "?";
 
 export function readSubscriptions(fields: PageField[], rows: SubscriptionRow[], today: IsoDate, timezone: string): Subscription[] {
-  const { tytul, kwota, odnowienie, kategoria } = subscriptionFields(fields);
+  const { titleField, amountField, renewalField, categoryField } = subscriptionFields(fields);
 
   return rows
     .filter((r) => r.deletedAt === null)
     .map((r) => {
-      const nazwa = tytul ? normalizeValue(tytul, r.values[tytul.id]) : null;
-      const name = typeof nazwa === "string" ? nazwa.trim() : (tytul?.config.empty_label ?? "Bez nazwy");
-      const cena = kwota ? normalizeValue(kwota, r.values[kwota.id]) : null;
-      const grosze = isRecurringValue(cena) ? Math.round(cena.amount * 100) : 0;
-      const cycle = isRecurringValue(cena) ? cena.cycle : odnowienie ? rowCycle(odnowienie, fields, r.values) : "month";
-      const kotwica = odnowienie ? normalizeValue(odnowienie, r.values[odnowienie.id]) : null;
-      const anchor = typeof kotwica === "string" ? kotwica : null;
+      const titleValue = titleField ? normalizeValue(titleField, r.values[titleField.id]) : null;
+      const name = typeof titleValue === "string" ? titleValue.trim() : (titleField?.config.empty_label ?? "Bez nazwy");
+      const priceValue = amountField ? normalizeValue(amountField, r.values[amountField.id]) : null;
+      const cents = isRecurringValue(priceValue) ? Math.round(priceValue.amount * 100) : 0;
+      const cycle = isRecurringValue(priceValue) ? priceValue.cycle : renewalField ? rowCycle(renewalField, fields, r.values) : "month";
+      const anchorValue = renewalField ? normalizeValue(renewalField, r.values[renewalField.id]) : null;
+      const anchor = typeof anchorValue === "string" ? anchorValue : null;
       const next = anchor ? nextRenewal(anchor, cycle, today) : null;
       const days = next ? Math.round((Date.parse(next) - Date.parse(today)) / 86_400_000) : null;
-      const active = odnowienie ? rowActive(odnowienie, fields, r.values) : true;
-      const opcja = kategoria?.config.options?.find((o) => o.id === r.values[kategoria.id]);
+      const active = renewalField ? rowActive(renewalField, fields, r.values) : true;
+      const option = categoryField?.config.options?.find((o) => o.id === r.values[categoryField.id]);
       return {
         rowId: r.id,
         name,
         initials: initials(name),
-        kind: { id: opcja?.id ?? null, label: opcja?.label ?? "Inne" },
-        price: grosze > 0 ? grosze : null,
+        kind: { id: option?.id ?? null, label: option?.label ?? "Inne" },
+        price: cents > 0 ? cents : null,
         cycle,
         anchor,
         next,
@@ -193,24 +191,24 @@ export function readSubscriptions(fields: PageField[], rows: SubscriptionRow[], 
         soon: active && days !== null && days <= 7,
         remind: r.remind,
         accountId: r.accountId,
-        // dzień w strefie profilu
+        // the day in the profile's time zone
         createdOn: r.createdAt ? todayIso(timezone, new Date(r.createdAt)) : "",
       };
     });
 }
 
-// Sumy aktywnych w groszach: roczne / 12 zaokrąglane dopiero na sumie; next = najbliższa z datą i ceną
+// Yearly / 12 is rounded only on the sum; next = the nearest one with a date and a price
 export function subsTotals(subs: Subscription[]): { monthly: number; yearly: number; active: number; next: Subscription | null } {
-  const aktywne = subs.filter((s) => s.active);
-  const yearly = aktywne.reduce((suma, s) => suma + (s.price ?? 0) * (s.cycle === "year" ? 1 : 12), 0);
+  const active = subs.filter((s) => s.active);
+  const yearly = active.reduce((sum, s) => sum + (s.price ?? 0) * (s.cycle === "year" ? 1 : 12), 0);
   let next: Subscription | null = null;
-  for (const s of aktywne) {
+  for (const s of active) {
     if (s.next !== null && s.price !== null && (next?.next == null || s.next < next.next)) next = s;
   }
-  return { monthly: Math.round(yearly / 12), yearly, active: aktywne.length, next };
+  return { monthly: Math.round(yearly / 12), yearly, active: active.length, next };
 }
 
-// „Najbliższe 30 dni” obu ekranów Pieniędzy: od dziś włącznie; days = za ile dni
+// From today inclusive; days = in how many days
 export function upcomingRenewals(subs: Subscription[], today: IsoDate): { sub: Subscription; date: IsoDate; days: number }[] {
   return renewalsBetween(subs, today, addDays(today, 30)).map((o) => ({
     ...o,
@@ -218,7 +216,6 @@ export function upcomingRenewals(subs: Subscription[], today: IsoDate): { sub: S
   }));
 }
 
-// Odnowienia aktywnych z ceną i datą w zakresie [from, to], rosnąco
 export function renewalsBetween(subs: Subscription[], from: IsoDate, to: IsoDate): { sub: Subscription; date: IsoDate }[] {
   return subs
     .flatMap((sub) =>

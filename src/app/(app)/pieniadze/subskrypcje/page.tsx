@@ -20,7 +20,7 @@ async function Subskrypcje({ searchParams }: { searchParams: Parametry }) {
 
   const { widok } = await searchParams;
   const dane = await loadMoney(supabase, user.id);
-  return <SubsView data={dane} initialView={widok === "karty" ? "karty" : "tabela"} />;
+  return <SubsView data={dane} initialView={widok === "karty" ? "cards" : "table"} />;
 }
 
 export default function SubskrypcjePage({ searchParams }: { searchParams: Parametry }) {

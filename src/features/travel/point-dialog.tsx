@@ -7,7 +7,7 @@ import { MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { liczba } from "@/features/money/model";
+import { formatAmount } from "@/features/money/model";
 import { FERR, FLD, LBL, POLE, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { checkPoint, SUFIKS, type PointCheck, type PointDraft } from "./day-plan";
@@ -41,7 +41,7 @@ export function PointDialog({
     title: p.title,
     start: p.startMin === null ? "" : timeText(p.startMin),
     end: p.endMin === null ? "" : timeText(p.endMin),
-    cost: p.cost ? liczba(p.cost, p.cost % 100 ? 2 : 0) : "",
+    cost: p.cost ? formatAmount(p.cost, p.cost % 100 ? 2 : 0) : "",
   }));
   const [day, setDay] = useState(p.day);
   const [miejsce, setMiejsce] = useState<PickedPlace>({ place: p.place, address: p.address, at: p.at, kind: p.kind, atStay: p.atStay });

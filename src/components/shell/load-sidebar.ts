@@ -10,7 +10,7 @@ import { dueToday } from "@/features/habits/overview-model";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince, canCheck, currentStreak, type Checks } from "@/features/habits/model";
 import { loadLearnCount } from "@/features/learn/load-learn";
-import { SYMBOLE } from "@/features/money/model";
+import { CURRENCY_SYMBOLS } from "@/features/money/model";
 import { loadSubscriptions, subsTotals } from "@/features/money/subscriptions";
 import { loadProjectCount } from "@/features/projects/load-projects";
 import { sportStatus } from "@/features/sport/model";
@@ -48,7 +48,7 @@ export async function loadSidebar(
     timezone: safeTimezone(p?.timezone),
     weekStart: (p?.week_start === "sun" ? "sun" : "mon") as "mon" | "sun",
     clock: (p?.clock === "12" ? "12" : "24") as "12" | "24",
-    currency: SYMBOLE[p?.currency ?? "PLN"] ?? "zł",
+    currency: CURRENCY_SYMBOLS[p?.currency ?? "PLN"] ?? "zł",
   };
   const today = todayIso(profile.timezone, now);
   const weekEnd = addDays(weekStart(today, profile.weekStart), 6);

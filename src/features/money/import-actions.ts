@@ -1,6 +1,5 @@
 "use server";
 
-// Import wyciągu z banku: znane wpisy do podglądu, zapis zaznaczonych wierszy i cofnięcie całego importu.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -10,14 +9,14 @@ import { BLAD_ZAPISU } from "@/features/pages/messages";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
-import { toGrosze } from "./model";
+import { toCents } from "./model";
 import { syncRenewals } from "./renewals-sync";
-import { idSchema, importRangeSchema, importRowsSchema, ZLA_DATA } from "./schemas";
-import { opisKey, type ImportRow, type KnownTx } from "./statement";
+import { idSchema, importRangeSchema, importRowsSchema, INVALID_DATE } from "./schemas";
+import { descriptionKey, type ImportRow, type KnownTx } from "./statement";
 
-const BLAD_ODCZYTU = "Nie udało się sprawdzić zapisanych transakcji. Spróbuj ponownie.";
+const READ_ERROR = "Nie udało się sprawdzić zapisanych transakcji. Spróbuj ponownie.";
 
-async function zaloguj() {
+async function authenticate() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -26,47 +25,49 @@ async function zaloguj() {
   return { supabase, userId: user.id };
 }
 
-function odswiez() {
+function refresh() {
   revalidatePath("/pieniadze");
   revalidatePath("/pieniadze/subskrypcje");
-  // Cofnięty import mógł być już przypisany do wyjazdu
+  // An undone import could already be assigned to a trip
   revalidatePath("/podroze", "layout");
   revalidatePath("/dzis");
 }
 
-// Wpisy z zakresu pliku ± 3 dni, z importu także usunięte i te, którym potem zmieniono datę, a spoza zakresu
-// po jednym najnowszym wydatku na opis (podpowiedź kategorii). Nic nie zapisuje.
+// Entries from the file's range ± 3 days, imported ones also when deleted or re-dated later, and outside the range the
+// latest expense per description (category hint). Saves nothing.
 export async function loadKnown(from: IsoDate, to: IsoDate): Promise<{ ok: true; known: KnownTx[] } | { ok: false; message: string }> {
-  const { supabase, userId } = await zaloguj();
-  if (!importRangeSchema.safeParse({ from, to }).success) return { ok: false, message: BLAD_ODCZYTU };
-  const [od, doDnia] = [addDays(from, -3), addDays(to, 3)];
+  const { supabase, userId } = await authenticate();
+  if (!importRangeSchema.safeParse({ from, to }).success) return { ok: false, message: READ_ERROR };
+  const [start, end] = [addDays(from, -3), addDays(to, 3)];
 
   const known: KnownTx[] = [];
-  const opisy = new Set<string>();
-  // shortcut: czyta całą historię, bo opisy spoza zakresu dają kategorie; przy dziesiątkach tysięcy wpisów przenieść wybór do SQL
-  for (let pierwszy = 0; ; pierwszy += 1000) {
+  const descriptions = new Set<string>();
+  // shortcut: reads the whole history, because descriptions outside the range give categories; with tens of thousands
+  // of entries move the selection to SQL
+  for (let offset = 0; ; offset += 1000) {
     const { data, error } = await supabase
       .from("money_transactions")
       .select("kind, date, description, amount, category_id, account_id, to_account_id, renewal_date, import_key, deleted_at")
       .eq("user_id", userId)
-      // Płatności wyjazdów „poza Pieniędzmi” zna tylko, gdy same przyszły z wyciągu: ten sam plik nie może ich dodać drugi raz
+      // Payments of trips outside money are known only when they came from a statement: the same file must not add them
+      // twice
       .or("outside.eq.false,import_key.not.is.null")
       .order("date", { ascending: false })
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })
-      .range(pierwszy, pierwszy + 999);
-    if (error) return { ok: false, message: BLAD_ODCZYTU };
+      .range(offset, offset + 999);
+    if (error) return { ok: false, message: READ_ERROR };
     for (const t of data) {
-      const zBanku = t.import_key?.split("|");
-      const wZakresie = (t.date >= od && t.date <= doDnia) || (zBanku !== undefined && zBanku[0] >= from && zBanku[0] <= to);
-      const jegoOpisy = t.category_id === null || t.deleted_at !== null ? [] : [opisKey(t.description), ...(zBanku ? [zBanku.slice(2).join("|")] : [])];
-      const nowyOpis = jegoOpisy.some((o) => !opisy.has(o));
-      jegoOpisy.forEach((o) => opisy.add(o));
-      if (!wZakresie && !nowyOpis) continue;
+      const fromBank = t.import_key?.split("|");
+      const inRange = (t.date >= start && t.date <= end) || (fromBank !== undefined && fromBank[0] >= from && fromBank[0] <= to);
+      const ownDescriptions = t.category_id === null || t.deleted_at !== null ? [] : [descriptionKey(t.description), ...(fromBank ? [fromBank.slice(2).join("|")] : [])];
+      const isNewDescription = ownDescriptions.some((d) => !descriptions.has(d));
+      ownDescriptions.forEach((d) => descriptions.add(d));
+      if (!inRange && !isNewDescription) continue;
       known.push({
         kind: t.kind as KnownTx["kind"],
         date: t.date,
-        amount: toGrosze(t.amount),
+        amount: toCents(t.amount),
         description: t.description,
         accountId: t.account_id,
         toAccountId: t.to_account_id,
@@ -80,78 +81,78 @@ export async function loadKnown(from: IsoDate, to: IsoDate): Promise<{ ok: true;
   }
 }
 
-// Wszystkie wiersze jednym zapisem. Minus = wydatek, plus = przychód, a z drugim kontem przelew w stronę zgodną ze znakiem.
+// All rows in one write. Minus = expense, plus = income, and with a second account a transfer the way of the sign.
 export async function importStatement(
   accountId: string,
   rows: (ImportRow & { categoryId: string | null; transferAccountId: string | null })[],
-  // Losuje go okno raz na podgląd: ponowiony zapis po zgubionej odpowiedzi nie dubluje wierszy
+  // The dialog generates it once per preview: a repeated save after a lost response does not duplicate rows
   importId: string,
 ): Promise<ActionResult & { importId?: string; count?: number }> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   const parsed = importRowsSchema.safeParse(rows);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   if (!idSchema.safeParse(importId).success) return { ok: false, message: BLAD_ZAPISU };
-  const { count: juzZapisane, error: bladSprawdzenia } = await supabase
+  const { count: alreadySaved, error: checkError } = await supabase
     .from("money_transactions")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("import_id", importId);
-  if (bladSprawdzenia) return { ok: false, message: BLAD_ZAPISU };
-  if (juzZapisane) {
-    odswiez();
-    return { ok: true, importId, count: juzZapisane };
+  if (checkError) return { ok: false, message: BLAD_ZAPISU };
+  if (alreadySaved) {
+    refresh();
+    return { ok: true, importId, count: alreadySaved };
   }
-  const [profil, konta, kategorie] = await Promise.all([
+  const [profile, accounts, categories] = await Promise.all([
     supabase.from("profiles").select("timezone").eq("user_id", userId).maybeSingle(),
     supabase.from("money_accounts").select("id").eq("user_id", userId).is("archived_at", null).is("deleted_at", null),
     supabase.from("money_categories").select("id").eq("user_id", userId).is("deleted_at", null),
   ]);
-  if (profil.error || konta.error || kategorie.error) return { ok: false, message: BLAD_ZAPISU };
-  const dzis = todayIso(safeTimezone(profil.data?.timezone));
-  if (parsed.data.some((w) => w.date > dzis)) return { ok: false, message: ZLA_DATA };
-  const aktywne = new Set(konta.data.map((k) => k.id));
-  if (!aktywne.has(accountId) || parsed.data.some((w) => w.transferAccountId !== null && (w.transferAccountId === accountId || !aktywne.has(w.transferAccountId)))) {
+  if (profile.error || accounts.error || categories.error) return { ok: false, message: BLAD_ZAPISU };
+  const today = todayIso(safeTimezone(profile.data?.timezone));
+  if (parsed.data.some((r) => r.date > today)) return { ok: false, message: INVALID_DATE };
+  const activeIds = new Set(accounts.data.map((a) => a.id));
+  if (!activeIds.has(accountId) || parsed.data.some((r) => r.transferAccountId !== null && (r.transferAccountId === accountId || !activeIds.has(r.transferAccountId)))) {
     return { ok: false, message: "Wybierz aktywne konto." };
   }
-  const zywe = new Set(kategorie.data.map((k) => k.id));
-  if (parsed.data.some((w) => w.amount < 0 && w.transferAccountId === null && !zywe.has(w.categoryId ?? ""))) {
+  const liveIds = new Set(categories.data.map((c) => c.id));
+  if (parsed.data.some((r) => r.amount < 0 && r.transferAccountId === null && !liveIds.has(r.categoryId ?? ""))) {
     return { ok: false, message: "Wybierz kategorię." };
   }
-  // Okno otwarte od wczoraj: dzisiejsze odnowienie zapisuje się przed wyciągiem
-  const odnowienia = await syncRenewals(supabase, userId, dzis).catch(() => ({ ok: false }));
-  if (!odnowienia.ok) return { ok: false, message: BLAD_ZAPISU };
+  // A dialog open since yesterday: today's renewal is saved before the statement
+  const synced = await syncRenewals(supabase, userId, today).catch(() => ({ ok: false }));
+  if (!synced.ok) return { ok: false, message: BLAD_ZAPISU };
 
   const { error } = await supabase.from("money_transactions").insert(
-    parsed.data.map((w) => {
-      const drugie = w.transferAccountId;
-      const kind = drugie !== null ? "transfer" : w.amount < 0 ? "expense" : "income";
-      const wplyw = drugie !== null && w.amount > 0;
+    parsed.data.map((r) => {
+      const otherAccount = r.transferAccountId;
+      const kind = otherAccount !== null ? "transfer" : r.amount < 0 ? "expense" : "income";
+      const incoming = otherAccount !== null && r.amount > 0;
       return {
         user_id: userId,
         kind,
-        date: w.date,
-        description: w.description,
-        amount: Math.abs(w.amount) / 100,
-        category_id: kind === "expense" ? w.categoryId : null,
+        date: r.date,
+        description: r.description,
+        amount: Math.abs(r.amount) / 100,
+        category_id: kind === "expense" ? r.categoryId : null,
         income_other: false,
-        account_id: wplyw ? drugie : accountId,
-        to_account_id: wplyw ? accountId : drugie,
+        account_id: incoming ? otherAccount : accountId,
+        to_account_id: incoming ? accountId : otherAccount,
         import_id: importId,
-        import_key: w.key,
+        import_key: r.key,
       };
     }),
   );
   if (error) return { ok: false, message: BLAD_ZAPISU };
-  odswiez();
+  refresh();
   return { ok: true, importId, count: parsed.data.length };
 }
 
-// Na stałe, bo usunięte miękko liczyłyby się jako powtórzenia i ten sam plik by nie wszedł
+// For good, because soft-deleted ones would count as duplicates and the same file would not go in
 export async function undoImport(importId: string): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   if (!idSchema.safeParse(importId).success) return { ok: false, message: BLAD_ZAPISU };
   const { error } = await supabase.from("money_transactions").delete().eq("user_id", userId).eq("import_id", importId);
   if (error) return { ok: false, message: BLAD_ZAPISU };
-  odswiez();
+  refresh();
   return { ok: true };
 }

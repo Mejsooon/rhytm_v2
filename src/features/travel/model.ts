@@ -4,7 +4,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { expandOccurrences, type BlockRow, type ExceptionRow } from "@/features/calendar/occurrences";
 import { DNI_SKROT, MIESIACE_DOP } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
-import { formatZl, type Account } from "@/features/money/model";
+import { formatMoney, type Account } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cityCode, cityOfCode } from "./airports";
@@ -151,7 +151,7 @@ const cyfra = (d: IsoDate) => String(Number(d.slice(8)));
 const miesiac = (d: IsoDate) => MIESIACE_DOP[Number(d.slice(5, 7)) - 1];
 
 // „820 zł”, a z groszami „12,50 zł”
-export const tripZl = (gr: number, currency: string) => formatZl(gr, currency, gr % 100 ? 2 : 0);
+export const tripZl = (gr: number, currency: string) => formatMoney(gr, currency, gr % 100 ? 2 : 0);
 // „0,8 km”, „23 km”
 export const kmText = (km: number) => `${km < 9.95 ? km.toFixed(1).replace(".", ",") : String(Math.round(km)).replace(/\B(?=(\d{3})+$)/g, "\u00a0")} km`;
 // „06:35” w formacie zegara z profilu

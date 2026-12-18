@@ -9,7 +9,7 @@ import { ArrowLeft, Check, Pencil, Plus } from "lucide-react";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import type { ReadoutCardItem } from "@/features/habits/habits-readouts";
-import { liczba } from "@/features/money/model";
+import { formatAmount } from "@/features/money/model";
 import { MoneyReadouts } from "@/features/money/readouts";
 import { HEADER, PANEL } from "@/features/projects/portfolio-side";
 import { plPlural } from "@/features/sport/model";
@@ -29,7 +29,7 @@ const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const AKCJA = "h-9 border-black/10 bg-white hover:bg-[#f6f6f6] has-[>svg]:px-4";
 const MIESIACE = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
 const RODZAJ: Record<BookingKind, string> = { flight: "lot", stay: "nocleg", ticket: "bilet", other: "inne" };
-const kwota = (gr: number) => liczba(gr, gr % 100 ? 2 : 0);
+const kwota = (gr: number) => formatAmount(gr, gr % 100 ? 2 : 0);
 const dni = (n: number) => plPlural(n, "dzień", "dni", "dni");
 const punkty = (n: number) => plPlural(n, "punkt", "punkty", "punktów");
 const szablon = (page: TripPage) => (page.data.trip.template ? TEMPLATES[page.data.trip.template].label : null);
@@ -86,9 +86,9 @@ function odczyt(page: TripPage): ReadoutCardItem[] {
     {
       k: "Budżet",
       // Od 10 000 bez groszy, żeby zmieścił się obok budżet; dokładna suma jest w panelu „Budżet”
-      v: m.total >= 1_000_000 ? liczba(m.total, 0) : kwota(m.total),
+      v: m.total >= 1_000_000 ? formatAmount(m.total, 0) : kwota(m.total),
       u: `/ ${kwota(trip.budget)}`,
-      pasek: (
+      customBar: (
         <span role="img" aria-label={`Wydane i zarezerwowane ${zl(m.total)} z ${zl(trip.budget)}`} className="relative block h-2 w-full overflow-hidden rounded-full bg-black/[.06]">
           {czesci.map((s) => (
             <i key={s.background} className="absolute inset-y-0 transition-[left,width] duration-500" style={s} />

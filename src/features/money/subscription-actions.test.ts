@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTable } from "@/test-utils/fake-supabase";
-import { POLA, STREFA, wiersz } from "./test-data";
+import { FIELDS, TIME_ZONE, row } from "./test-data";
 import type { SubscriptionRow } from "./subscriptions";
 
 const { getUser, from, rpc, revalidatePath, loadSubscriptions, syncRenewals } = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath }));
-vi.mock("./subscriptions", async (oryginal) => ({ ...(await oryginal<object>()), loadSubscriptions }));
+vi.mock("./subscriptions", async (original) => ({ ...(await original<object>()), loadSubscriptions }));
 vi.mock("./renewals-sync", () => ({ syncRenewals }));
 
 import {
@@ -35,21 +35,21 @@ import {
 } from "./subscription-actions";
 import { readSubscriptions } from "./subscriptions";
 
-const BLAD = "Nie udało się zapisać. Spróbuj ponownie.";
+const ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const SUB = "a1000000-0000-4000-8000-000000000001";
-const KARTA = "a1000000-0000-4000-8000-000000000002";
-const ZMIANA = "2026-11-17T12:00:00.123456+00:00";
+const CARD = "a1000000-0000-4000-8000-000000000002";
+const CHANGED_AT = "2026-11-17T12:00:00.123456+00:00";
 
-// Płatność z 31. dnia: w listopadzie wypada 30., a baza zostaje 31.
+// A payment on the 31st: in November it falls on the 30th, and the anchor stays the 31st
 const NETFLIX = { n: "Netflix", p: { amount: 43.99, cycle: "month" }, r: "2026-10-31", k: "Rozrywka", a: true };
-const wejscie: SubInput = { name: "Netflix", price: 4900, cycle: "month", next: "2026-11-30", kindId: "Rozrywka", remind: true, accountId: KARTA };
+const input: SubInput = { name: "Netflix", price: 4900, cycle: "month", next: "2026-11-30", kindId: "Rozrywka", remind: true, accountId: CARD };
 
-let tabele: Record<string, ReturnType<typeof fakeTable>>;
-const ustaw = (o: Record<string, unknown> = {}, w: Partial<SubscriptionRow> = {}) => {
-  const rows = [wiersz(SUB, { ...NETFLIX, ...o }, w)];
-  loadSubscriptions.mockResolvedValue({ pageId: "s", blockId: "blok", hidden: false, fields: POLA, rows, subs: readSubscriptions(POLA, rows, "2026-11-17", STREFA) });
+let tables: Record<string, ReturnType<typeof fakeTable>>;
+const setup = (o: Record<string, unknown> = {}, rowPatch: Partial<SubscriptionRow> = {}) => {
+  const rows = [row(SUB, { ...NETFLIX, ...o }, rowPatch)];
+  loadSubscriptions.mockResolvedValue({ pageId: "s", blockId: "block", hidden: false, fields: FIELDS, rows, subs: readSubscriptions(FIELDS, rows, "2026-11-17", TIME_ZONE) });
 };
-const wyslane = () => rpc.mock.calls[0][1];
+const sentArgs = () => rpc.mock.calls[0][1];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -58,131 +58,130 @@ beforeEach(() => {
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   rpc.mockResolvedValue({ data: SUB, error: null });
   syncRenewals.mockResolvedValue({ ok: true });
-  ustaw();
-  tabele = {
-    profiles: fakeTable({ single: { timezone: STREFA } }),
+  setup();
+  tables = {
+    profiles: fakeTable({ single: { timezone: TIME_ZONE } }),
     money_accounts: fakeTable({ single: { archived_at: null } }),
     money_transactions: fakeTable(),
-    page_rows: fakeTable({ data: [{ id: SUB }], single: { updated_at: ZMIANA } }),
+    page_rows: fakeTable({ data: [{ id: SUB }], single: { updated_at: CHANGED_AT } }),
   };
-  from.mockImplementation((t: string) => tabele[t]);
+  from.mockImplementation((t: string) => tables[t]);
 });
 afterEach(() => vi.useRealTimers());
 
-describe("edycja subskrypcji", () => {
-  it("edycja bez zmiany daty i cyklu nie wysyła daty", async () => {
-    expect(await updateSubscription(SUB, wejscie)).toEqual({
+describe("editing a subscription", () => {
+  it("an edit without a date or cycle change does not send the date", async () => {
+    expect(await updateSubscription(SUB, input)).toEqual({
       ok: true,
-      undo: { rowId: SUB, at: ZMIANA, values: { n: "Netflix", p: { amount: 43.99, cycle: "month" }, k: "Rozrywka" }, remind: true, accountId: null },
+      undo: { rowId: SUB, at: CHANGED_AT, values: { n: "Netflix", p: { amount: 43.99, cycle: "month" }, k: "Rozrywka" }, remind: true, accountId: null },
     });
     expect(rpc).toHaveBeenCalledWith("save_money_subscription", {
-      p_row: SUB, p_block: null, p_values: { n: "Netflix", p: { amount: 49, cycle: "month" }, k: "Rozrywka" }, p_remind: true, p_account: KARTA,
+      p_row: SUB, p_block: null, p_values: { n: "Netflix", p: { amount: 49, cycle: "month" }, k: "Rozrywka" }, p_remind: true, p_account: CARD,
     });
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
-    expect(tabele.page_rows.select).toHaveBeenCalledWith("updated_at");
-    expect(tabele.page_rows.eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(tables.page_rows.select).toHaveBeenCalledWith("updated_at");
+    expect(tables.page_rows.eq).toHaveBeenCalledWith("user_id", "u1");
   });
 
-  it("zmiana cyklu zapisuje datę z okna jako bazę", async () => {
-    const w = await updateSubscription(SUB, { ...wejscie, cycle: "year" });
-    expect(wyslane().p_values).toMatchObject({ p: { amount: 49, cycle: "year" }, r: "2026-11-30" });
-    expect(w).toMatchObject({ undo: { values: { r: "2026-10-31" } } });
+  it("a cycle change saves the date from the dialog as the anchor", async () => {
+    const result = await updateSubscription(SUB, { ...input, cycle: "year" });
+    expect(sentArgs().p_values).toMatchObject({ p: { amount: 49, cycle: "year" }, r: "2026-11-30" });
+    expect(result).toMatchObject({ undo: { values: { r: "2026-10-31" } } });
   });
 
-  it("zmieniona data najwcześniej jutro, dzisiejsza bez zmian przechodzi", async () => {
-    expect(await updateSubscription(SUB, { ...wejscie, next: "2026-11-17" })).toEqual({ ok: false, message: "Data od jutra, np. 18.11.2026." });
-    expect((await updateSubscription(SUB, { ...wejscie, next: "2026-11-18" })).ok).toBe(true);
-    ustaw({ r: "2026-10-17" });
-    expect((await updateSubscription(SUB, { ...wejscie, next: "2026-11-17" })).ok).toBe(true);
-    // Sam cykl z dzisiejszą datą też nie: baza zmieniłaby się na dziś
-    expect(await updateSubscription(SUB, { ...wejscie, cycle: "year", next: "2026-11-17" })).toEqual({ ok: false, message: "Data od jutra, np. 18.11.2026." });
+  it("a changed date is tomorrow at the earliest, today's unchanged one passes", async () => {
+    expect(await updateSubscription(SUB, { ...input, next: "2026-11-17" })).toEqual({ ok: false, message: "Data od jutra, np. 18.11.2026." });
+    expect((await updateSubscription(SUB, { ...input, next: "2026-11-18" })).ok).toBe(true);
+    setup({ r: "2026-10-17" });
+    expect((await updateSubscription(SUB, { ...input, next: "2026-11-17" })).ok).toBe(true);
+    // The cycle alone with today's date is rejected too: the anchor would change to today
+    expect(await updateSubscription(SUB, { ...input, cycle: "year", next: "2026-11-17" })).toEqual({ ok: false, message: "Data od jutra, np. 18.11.2026." });
   });
 
-  it("bez przypisanego konta zostaje bez konta i bez sprawdzania", async () => {
-    expect((await updateSubscription(SUB, { ...wejscie, accountId: null })).ok).toBe(true);
-    expect(wyslane().p_account).toBeNull();
+  it("without an assigned account it stays without one and without a check", async () => {
+    expect((await updateSubscription(SUB, { ...input, accountId: null })).ok).toBe(true);
+    expect(sentArgs().p_account).toBeNull();
     expect(from).not.toHaveBeenCalledWith("money_accounts");
   });
 
-  it("nieudany zapis odnowień przerywa edycję", async () => {
+  it("a failed renewal save stops the edit", async () => {
     syncRenewals.mockResolvedValue({ ok: false });
-    expect(await updateSubscription(SUB, wejscie)).toEqual({ ok: false, message: BLAD });
+    expect(await updateSubscription(SUB, input)).toEqual({ ok: false, message: ERROR });
     loadSubscriptions.mockRejectedValue(new Error("sieć"));
-    expect(await updateSubscription(SUB, wejscie)).toEqual({ ok: false, message: BLAD });
+    expect(await updateSubscription(SUB, input)).toEqual({ ok: false, message: ERROR });
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("konto z archiwum zostaje tylko tam, gdzie już było", async () => {
-    tabele.money_accounts = fakeTable({ single: { archived_at: "2026-11-01" } });
-    expect((await updateSubscription(SUB, wejscie)).ok).toBe(false);
-    ustaw({}, { accountId: KARTA });
-    expect((await updateSubscription(SUB, wejscie)).ok).toBe(true);
+  it("an archived account stays only where it already was", async () => {
+    tables.money_accounts = fakeTable({ single: { archived_at: "2026-11-01" } });
+    expect((await updateSubscription(SUB, input)).ok).toBe(false);
+    setup({}, { accountId: CARD });
+    expect((await updateSubscription(SUB, input)).ok).toBe(true);
   });
 });
 
-describe("przełączniki i usuwanie", () => {
-  it("wstrzymanie najpierw zapisuje zaległe odnowienia", async () => {
-    const w = await setSubscriptionActive(SUB, false);
-    expect(syncRenewals).toHaveBeenCalledWith(expect.anything(), "u1", "2026-11-17", expect.objectContaining({ blockId: "blok" }));
+describe("switches and deleting", () => {
+  it("pausing first saves overdue renewals", async () => {
+    const result = await setSubscriptionActive(SUB, false);
+    expect(syncRenewals).toHaveBeenCalledWith(expect.anything(), "u1", "2026-11-17", expect.objectContaining({ blockId: "block" }));
     expect(syncRenewals.mock.invocationCallOrder[0]).toBeLessThan(rpc.mock.invocationCallOrder[0]);
-    expect(wyslane()).toMatchObject({ p_values: { a: false }, p_remind: true, p_account: null });
-    expect(w).toMatchObject({ ok: true, undo: { values: { a: true }, at: ZMIANA } });
+    expect(sentArgs()).toMatchObject({ p_values: { a: false }, p_remind: true, p_account: null });
+    expect(result).toMatchObject({ ok: true, undo: { values: { a: true }, at: CHANGED_AT } });
   });
 
-  it("przypomnienie zmienia tylko przypomnienie", async () => {
+  it("the reminder changes only the reminder", async () => {
     expect(await setSubscriptionRemind(SUB, false)).toMatchObject({ undo: { values: {}, remind: true } });
-    expect(wyslane()).toMatchObject({ p_values: {}, p_remind: false });
+    expect(sentArgs()).toMatchObject({ p_values: {}, p_remind: false });
   });
 
-  it("cofnięcie wznowienia kasuje odnowienie zapisane po nim", async () => {
-    expect(await undoSubscription({ rowId: SUB, at: ZMIANA, values: { a: false, obce: 1 }, remind: true, accountId: null })).toEqual({ ok: true });
+  it("undoing a resume deletes the renewal saved after it", async () => {
+    expect(await undoSubscription({ rowId: SUB, at: CHANGED_AT, values: { a: false, foreign: 1 }, remind: true, accountId: null })).toEqual({ ok: true });
     expect(syncRenewals).not.toHaveBeenCalled();
-    // Pola i odnowienia w jednym zapisie
-    expect(rpc.mock.calls).toEqual([["undo_money_subscription", { p_row: SUB, p_values: { a: false }, p_remind: true, p_account: null, p_at: ZMIANA }]]);
+    expect(rpc.mock.calls).toEqual([["undo_money_subscription", { p_row: SUB, p_values: { a: false }, p_remind: true, p_account: null, p_at: CHANGED_AT }]]);
     expect(from).not.toHaveBeenCalledWith("money_transactions");
   });
 
-  it("usunięcie zapisuje zaległe odnowienia i przenosi do Kosza", async () => {
+  it("deleting saves overdue renewals and moves to the trash", async () => {
     expect(await deleteSubscription(SUB)).toEqual({ ok: true });
     expect(syncRenewals).toHaveBeenCalled();
-    expect(tabele.page_rows.update).toHaveBeenCalledWith({ deleted_at: "2026-11-17T12:00:00.000Z" });
+    expect(tables.page_rows.update).toHaveBeenCalledWith({ deleted_at: "2026-11-17T12:00:00.000Z" });
     syncRenewals.mockResolvedValue({ ok: false });
-    tabele.page_rows.update.mockClear();
-    expect(await deleteSubscription(SUB)).toEqual({ ok: false, message: BLAD });
-    expect(tabele.page_rows.update).not.toHaveBeenCalled();
+    tables.page_rows.update.mockClear();
+    expect(await deleteSubscription(SUB)).toEqual({ ok: false, message: ERROR });
+    expect(tables.page_rows.update).not.toHaveBeenCalled();
   });
 });
 
-describe("dodawanie", () => {
-  it("zapisuje aktywną subskrypcję na końcu tabeli modułu", async () => {
-    expect(await addSubscription({ ...wejscie, name: " Dysk ", kindId: null, next: "2026-11-18" })).toEqual({ ok: true, id: SUB });
+describe("adding", () => {
+  it("saves an active subscription at the end of the module's table", async () => {
+    expect(await addSubscription({ ...input, name: " Dysk ", kindId: null, next: "2026-11-18" })).toEqual({ ok: true, id: SUB });
     expect(rpc).toHaveBeenCalledWith("save_money_subscription", {
-      p_row: null, p_block: "blok", p_values: { n: "Dysk", p: { amount: 49, cycle: "month" }, k: null, r: "2026-11-18", a: true }, p_remind: true, p_account: KARTA,
+      p_row: null, p_block: "block", p_values: { n: "Dysk", p: { amount: 49, cycle: "month" }, k: null, r: "2026-11-18", a: true }, p_remind: true, p_account: CARD,
     });
   });
 
-  it("dzisiejsza data, zerowa cena i pusta nazwa odrzucone", async () => {
-    for (const z of [{ next: "2026-11-17" }, { price: 0 }, { name: " " }]) expect([z, (await addSubscription({ ...wejscie, ...z })).ok]).toEqual([z, false]);
+  it("rejects today's date, a zero price and an empty name", async () => {
+    for (const patch of [{ next: "2026-11-17" }, { price: 0 }, { name: " " }]) expect([patch, (await addSubscription({ ...input, ...patch })).ok]).toEqual([patch, false]);
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("rodzaj spoza opcji pola jest błędem, a nie pustym rodzajem", async () => {
-    expect(await addSubscription({ ...wejscie, kindId: "nie ma" })).toEqual({ ok: false, message: BLAD });
-    expect(await updateSubscription(SUB, { ...wejscie, kindId: "nie ma" })).toEqual({ ok: false, message: BLAD });
+  it("a kind outside the field's options is an error, not an empty kind", async () => {
+    expect(await addSubscription({ ...input, kindId: "nie ma" })).toEqual({ ok: false, message: ERROR });
+    expect(await updateSubscription(SUB, { ...input, kindId: "nie ma" })).toEqual({ ok: false, message: ERROR });
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("cofnięcie kasuje na stałe tylko wiersz modułu", async () => {
-    expect((await undoAddSubscription(KARTA)).ok).toBe(false);
-    expect(tabele.money_transactions.delete).not.toHaveBeenCalled();
-    expect(tabele.page_rows.delete).not.toHaveBeenCalled();
+  it("undo deletes for good only the module's row", async () => {
+    expect((await undoAddSubscription(CARD)).ok).toBe(false);
+    expect(tables.money_transactions.delete).not.toHaveBeenCalled();
+    expect(tables.page_rows.delete).not.toHaveBeenCalled();
     expect(await undoAddSubscription(SUB)).toEqual({ ok: true });
-    expect(tabele.page_rows.delete).toHaveBeenCalled();
-    expect(tabele.page_rows.eq).toHaveBeenCalledWith("block_id", "blok");
+    expect(tables.page_rows.delete).toHaveBeenCalled();
+    expect(tables.page_rows.eq).toHaveBeenCalledWith("block_id", "block");
   });
 
-  it("przełącznik na Dziś zapisuje się w profilu", async () => {
+  it("the Today switch is saved in the profile", async () => {
     expect(await setTodayRenewals(false)).toEqual({ ok: true });
-    expect(tabele.profiles.update).toHaveBeenCalledWith({ today_show_renewals: false });
+    expect(tables.profiles.update).toHaveBeenCalledWith({ today_show_renewals: false });
   });
 });
