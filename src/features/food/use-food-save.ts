@@ -67,13 +67,13 @@ export function useFoodSave(serverData: FoodData) {
     index,
     // text null = no toast. false = not saved (the message was already shown).
     save(ops: EntryOp[], text: string | null): Promise<boolean> {
-      const zId = ops.map((o) => (o.op === "add" || o.op === "duplicate" ? { ...o, newId: crypto.randomUUID() } : o));
-      const result = compute(data, zId);
+      const opsWithIds = ops.map((o) => (o.op === "add" || o.op === "duplicate" ? { ...o, newId: crypto.randomUUID() } : o));
+      const result = compute(data, opsWithIds);
       if (!result.ok) {
         toast.error(result.message);
         return Promise.resolve(false);
       }
-      return run(JSON.stringify(ops), { ops: zId }, () => changeEntries(zId), text, undoEntries);
+      return run(JSON.stringify(ops), { ops: opsWithIds }, () => changeEntries(opsWithIds), text, undoEntries);
     },
     shop(productId: string, shop: { atHome?: boolean; boughtQty?: number }, text: string | null): Promise<boolean> {
       return run(JSON.stringify([productId, shop]), { productId, shop }, () => setShopping(productId, shop), text, undoShopping);

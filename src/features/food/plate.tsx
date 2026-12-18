@@ -41,7 +41,7 @@ export function Plate({
   const missingProtein = target.p === null ? 0 : Math.max(0, target.p - totals.total.p);
   const firstEmpty = MEALS.find((m) => !mealEntries(data.entries, data.today, m.key).length)?.key;
 
-  function row(e: Entry, zGen: string) {
+  function row(e: Entry, genitive: string) {
     const v = entryValue(e, index);
     const eaten = e.status === "eaten";
     const product = e.productId ? index.products.get(e.productId) : undefined;
@@ -86,7 +86,7 @@ export function Plate({
             aria-label={`Usuń z dziś: ${v.name}`}
             title="Usuń"
             className="ml-auto flex size-7 rounded-[6px] text-muted-foreground hover:bg-black/[.04] hover:text-[#b42318]"
-            onClick={() => void save([{ op: "remove", id: e.id }], `Usunięto ${zGen}: ${v.name}`)}
+            onClick={() => void save([{ op: "remove", id: e.id }], `Usunięto ${genitive}: ${v.name}`)}
           >
             <X aria-hidden="true" className="size-[15px]" />
           </Button>

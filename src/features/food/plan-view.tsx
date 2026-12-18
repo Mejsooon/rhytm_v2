@@ -50,7 +50,7 @@ export function PlanView({ data: serverData }: { data: FoodData }) {
   const previousRange = weekRange(data, data.week - 1);
   const avg = weekAverage(days);
 
-  const idz = (week: number) =>
+  const goToWeek = (week: number) =>
     startWeek(() => {
       setShownWeek(week);
       router.push(week ? `/odzywianie/plan?tydzien=${week}` : "/odzywianie/plan", { scroll: false });
@@ -91,18 +91,18 @@ export function PlanView({ data: serverData }: { data: FoodData }) {
               <b>Tydzień</b>
             </span>
             <span className="inline-flex h-8 items-center overflow-hidden rounded-[6px] border border-black/10 bg-white">
-              <button type="button" aria-label="Poprzedni tydzień" className={ARROW} onClick={() => idz(shownWeek - 1)}>
+              <button type="button" aria-label="Poprzedni tydzień" className={ARROW} onClick={() => goToWeek(shownWeek - 1)}>
                 <ChevronLeft aria-hidden="true" className="size-[15px]" />
               </button>
               <b aria-live="polite" className="min-w-[92px] px-1.5 text-center font-mono text-[12.5px] font-medium whitespace-nowrap">
                 {weekRange(data, shownWeek)}
               </b>
-              <button type="button" aria-label="Następny tydzień" aria-disabled={shownWeek >= MAX_WEEKS_AHEAD} className={ARROW} onClick={() => shownWeek < MAX_WEEKS_AHEAD && idz(shownWeek + 1)}>
+              <button type="button" aria-label="Następny tydzień" aria-disabled={shownWeek >= MAX_WEEKS_AHEAD} className={ARROW} onClick={() => shownWeek < MAX_WEEKS_AHEAD && goToWeek(shownWeek + 1)}>
                 <ChevronRight aria-hidden="true" className="size-[15px]" />
               </button>
             </span>
             {shownWeek !== 0 && (
-              <Button variant="outline" size="sm" className={BUTTON} onClick={() => idz(0)}>
+              <Button variant="outline" size="sm" className={BUTTON} onClick={() => goToWeek(0)}>
                 Ten tydzień
               </Button>
             )}
