@@ -3,305 +3,304 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { router, toast, akcje } = vi.hoisted(() => ({
+const { router, toast, actions } = vi.hoisted(() => ({
   router: { refresh: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
-  akcje: { changeProject: vi.fn(), undoProject: vi.fn(), planAttention: vi.fn(), loadProjectBusy: vi.fn() },
+  actions: { changeProject: vi.fn(), undoProject: vi.fn(), planAttention: vi.fn(), loadProjectBusy: vi.fn() },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("./project-actions", () => akcje);
+vi.mock("./project-actions", () => actions);
 vi.mock("./area-actions", () => ({}));
 
 import type { ProjectsData } from "./model";
 import { PortfolioView } from "./portfolio-view";
-import { PROJEKTY, projectsData, projekt, zadanie, ZAJETE } from "./test-data";
+import { PROJECTS, projectsData, makeProject, makeTask, BUSY } from "./test-data";
 
 const UNDO = { id: "u" };
-const BEZ_PYTANIA = { closeOpen: false, removeCalendar: false };
+const NO_QUESTION = { closeOpen: false, removeCalendar: false };
 beforeEach(() => {
   vi.resetAllMocks();
   let v = 0;
-  akcje.changeProject.mockImplementation(async () => ({ ok: true, undo: UNDO, updatedAt: `2026-11-17T15:00:0${++v}+00:00` }));
-  akcje.undoProject.mockResolvedValue({ ok: true });
-  akcje.planAttention.mockResolvedValue({ ok: true, undo: UNDO });
-  akcje.loadProjectBusy.mockResolvedValue({ ok: true, busy: ZAJETE });
+  actions.changeProject.mockImplementation(async () => ({ ok: true, undo: UNDO, updatedAt: `2026-11-17T15:00:0${++v}+00:00` }));
+  actions.undoProject.mockResolvedValue({ ok: true });
+  actions.planAttention.mockResolvedValue({ ok: true, undo: UNDO });
+  actions.loadProjectBusy.mockResolvedValue({ ok: true, busy: BUSY });
 });
 
-type Wynik = { ok: boolean; message?: string; undo?: unknown; updatedAt?: string };
-// Zapis, na który odpowiada test
-function odroczony() {
-  let koniec!: (w: Wynik) => void;
-  const obietnica = new Promise<Wynik>((r) => (koniec = r));
-  return { obietnica, koniec };
+type Result = { ok: boolean; message?: string; undo?: unknown; updatedAt?: string };
+function deferred() {
+  let resolve!: (result: Result) => void;
+  const promise = new Promise<Result>((r) => (resolve = r));
+  return { promise, resolve };
 }
-const pokaz = (o: Parameters<typeof projectsData>[0] = {}) => render(<PortfolioView data={projectsData(o)} />);
-const karta = (nazwa: string | RegExp) => within(screen.getByRole("region", { name: nazwa }));
-const przycisk = (nazwa: string | RegExp) => screen.getByRole("button", { name: nazwa });
-const tablica = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("radio", { name: "Tablica" }));
-const naTablicy = (kolumna: string, tytul: string) => karta(kolumna).queryByRole("article", { name: tytul });
-function przeciagnij(tytul: string, kolumna: string) {
+const show = (o: Parameters<typeof projectsData>[0] = {}) => render(<PortfolioView data={projectsData(o)} />);
+const card = (name: string | RegExp) => within(screen.getByRole("region", { name }));
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const board = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("radio", { name: "Tablica" }));
+const onBoard = (column: string, title: string) => card(column).queryByRole("article", { name: title });
+function drag(title: string, column: string) {
   const dataTransfer = { setData: vi.fn() };
-  fireEvent.dragStart(screen.getByRole("article", { name: tytul }), { dataTransfer });
-  fireEvent.dragOver(screen.getByRole("region", { name: kolumna }), { dataTransfer });
-  fireEvent.drop(screen.getByRole("region", { name: kolumna }), { dataTransfer });
+  fireEvent.dragStart(screen.getByRole("article", { name: title }), { dataTransfer });
+  fireEvent.dragOver(screen.getByRole("region", { name: column }), { dataTransfer });
+  fireEvent.drop(screen.getByRole("region", { name: column }), { dataTransfer });
 }
-const teksty = () => toast.mock.calls.map((c) => c[0]);
+const toastTexts = () => toast.mock.calls.map((c) => c[0]);
 
-describe("Tablica", () => {
-  it("przeciągnięcie na „Wstrzymane” zapisuje stan, a „Cofnij” go oddaje", async () => {
+describe("Board", () => {
+  it("dragging to \"Wstrzymane\" saves the status, and undo returns it", async () => {
     const user = userEvent.setup();
-    const zapis = odroczony();
-    akcje.changeProject.mockReturnValueOnce(zapis.obietnica);
-    pokaz();
-    await tablica(user);
+    const saving = deferred();
+    actions.changeProject.mockReturnValueOnce(saving.promise);
+    show();
+    await board(user);
 
-    przeciagnij("rhytm v3", "Wstrzymane");
-    await user.click(przycisk("Wstrzymaj projekt"));
-    // Karta jest na miejscu przed odpowiedzią serwera
-    expect(naTablicy("Wstrzymane", "rhytm v3")).toBeInTheDocument();
-    expect(naTablicy("W toku", "rhytm v3")).not.toBeInTheDocument();
-    await waitFor(() => expect(akcje.changeProject).toHaveBeenCalledExactlyOnceWith("v3", { kind: "status", to: "hold", leave: BEZ_PYTANIA }, PROJEKTY[0].updatedAt));
+    drag("rhytm v3", "Wstrzymane");
+    await user.click(button("Wstrzymaj projekt"));
+    // The card is in place before the server answers
+    expect(onBoard("Wstrzymane", "rhytm v3")).toBeInTheDocument();
+    expect(onBoard("W toku", "rhytm v3")).not.toBeInTheDocument();
+    await waitFor(() => expect(actions.changeProject).toHaveBeenCalledExactlyOnceWith("v3", { kind: "status", to: "hold", leave: NO_QUESTION }, PROJECTS[0].updatedAt));
 
-    await act(async () => zapis.koniec({ ok: true, undo: UNDO, updatedAt: "2026-11-17T15:00:00+00:00" }));
-    expect(teksty()).toEqual(["Wstrzymano „rhytm v3” · usunięto 2 bloki · został 1 blok"]);
+    await act(async () => saving.resolve({ ok: true, undo: UNDO, updatedAt: "2026-11-17T15:00:00+00:00" }));
+    expect(toastTexts()).toEqual(["Wstrzymano „rhytm v3” · usunięto 2 bloki · został 1 blok"]);
     await act(() => toast.mock.lastCall![1].action.onClick());
-    expect(akcje.undoProject).toHaveBeenCalledExactlyOnceWith(UNDO);
+    expect(actions.undoProject).toHaveBeenCalledExactlyOnceWith(UNDO);
   });
 
-  it("nieudany zapis oddaje kartę i pokazuje błąd", async () => {
+  it("a failed save returns the card and shows the error", async () => {
     const user = userEvent.setup();
-    const zapis = odroczony();
-    akcje.changeProject.mockReturnValueOnce(zapis.obietnica);
-    pokaz();
-    await tablica(user);
+    const saving = deferred();
+    actions.changeProject.mockReturnValueOnce(saving.promise);
+    show();
+    await board(user);
 
-    przeciagnij("NetScope", "W toku");
-    expect(naTablicy("W toku", "NetScope")).toBeInTheDocument();
-    await act(async () => zapis.koniec({ ok: false, message: "Projekt zmienił się w innym oknie. Odśwież stronę." }));
-    expect(naTablicy("Planowane", "NetScope")).toBeInTheDocument();
+    drag("NetScope", "W toku");
+    expect(onBoard("W toku", "NetScope")).toBeInTheDocument();
+    await act(async () => saving.resolve({ ok: false, message: "Projekt zmienił się w innym oknie. Odśwież stronę." }));
+    expect(onBoard("Planowane", "NetScope")).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith("Projekt zmienił się w innym oknie. Odśwież stronę.");
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it("upuszczenie w trakcie zapisu czeka na niego i liczy na jego wersji", async () => {
+  it("a drop during a save waits for it and builds on its version", async () => {
     const user = userEvent.setup();
-    const pierwszy = odroczony();
-    akcje.changeProject.mockReturnValueOnce(pierwszy.obietnica);
-    pokaz();
-    await tablica(user);
+    const first = deferred();
+    actions.changeProject.mockReturnValueOnce(first.promise);
+    show();
+    await board(user);
 
-    przeciagnij("NetScope", "W toku");
-    przeciagnij("NetScope", "Wstrzymane");
-    expect(naTablicy("Wstrzymane", "NetScope")).toBeInTheDocument();
-    await waitFor(() => expect(akcje.changeProject).toHaveBeenCalledTimes(1));
-    await act(async () => pierwszy.koniec({ ok: true, undo: UNDO, updatedAt: "2026-11-17T16:00:00+00:00" }));
-    expect(akcje.changeProject).toHaveBeenLastCalledWith("ns", { kind: "status", to: "hold", leave: BEZ_PYTANIA }, "2026-11-17T16:00:00+00:00");
+    drag("NetScope", "W toku");
+    drag("NetScope", "Wstrzymane");
+    expect(onBoard("Wstrzymane", "NetScope")).toBeInTheDocument();
+    await waitFor(() => expect(actions.changeProject).toHaveBeenCalledTimes(1));
+    await act(async () => first.resolve({ ok: true, undo: UNDO, updatedAt: "2026-11-17T16:00:00+00:00" }));
+    expect(actions.changeProject).toHaveBeenLastCalledWith("ns", { kind: "status", to: "hold", leave: NO_QUESTION }, "2026-11-17T16:00:00+00:00");
   });
 
-  it("karta nie wraca na chwilę do starej kolumny, gdy przychodzą nowe dane", async () => {
+  it("the card does not go back to the old column for a moment when new data arrives", async () => {
     const user = userEvent.setup();
-    const odpowiedz = odroczony();
-    const po = projectsData({ projects: PROJEKTY.map((p) => (p.id === "ns" ? { ...p, status: "hold" as const } : p)) });
-    // Jak w Next: router dostaje obietnicę nowych danych w chwili wywołania akcji
-    let ustaw!: (d: Promise<ProjectsData>) => void;
-    function Ekran() {
+    const respond = deferred();
+    const after = projectsData({ projects: PROJECTS.map((p) => (p.id === "ns" ? { ...p, status: "hold" as const } : p)) });
+    // As in Next: the router gets a promise of new data at the moment the action is called
+    let pushData!: (d: Promise<ProjectsData>) => void;
+    function TestScreen() {
       const [d, setD] = useState<ProjectsData | Promise<ProjectsData>>(() => projectsData());
-      ustaw = setD;
+      pushData = setD;
       return <PortfolioView data={d instanceof Promise ? use(d) : d} />;
     }
-    akcje.changeProject.mockImplementationOnce(() => {
-      startTransition(() => ustaw(odpowiedz.obietnica.then(() => po)));
-      return odpowiedz.obietnica;
+    actions.changeProject.mockImplementationOnce(() => {
+      startTransition(() => pushData(respond.promise.then(() => after)));
+      return respond.promise;
     });
-    render(<Ekran />);
-    await tablica(user);
-    przeciagnij("NetScope", "Wstrzymane");
-    let wStarej = 0;
-    const obserwator = new MutationObserver(() => (wStarej += naTablicy("Planowane", "NetScope") ? 1 : 0));
-    obserwator.observe(document.body, { childList: true, subtree: true });
-    await act(async () => odpowiedz.koniec({ ok: true, undo: UNDO, updatedAt: "2026-11-17T16:00:00+00:00" }));
-    obserwator.disconnect();
-    expect(naTablicy("Wstrzymane", "NetScope")).toBeInTheDocument();
-    expect(wStarej).toBe(0);
+    render(<TestScreen />);
+    await board(user);
+    drag("NetScope", "Wstrzymane");
+    let inOldColumn = 0;
+    const observer = new MutationObserver(() => (inOldColumn += onBoard("Planowane", "NetScope") ? 1 : 0));
+    observer.observe(document.body, { childList: true, subtree: true });
+    await act(async () => respond.resolve({ ok: true, undo: UNDO, updatedAt: "2026-11-17T16:00:00+00:00" }));
+    observer.disconnect();
+    expect(onBoard("Wstrzymane", "NetScope")).toBeInTheDocument();
+    expect(inOldColumn).toBe(0);
   });
 
-  it("upuszczenie na tę samą kolumnę niczego nie zapisuje", async () => {
+  it("a drop on the same column saves nothing", async () => {
     const user = userEvent.setup();
-    pokaz();
-    await tablica(user);
-    przeciagnij("NetScope", "Planowane");
-    expect(akcje.changeProject).not.toHaveBeenCalled();
+    show();
+    await board(user);
+    drag("NetScope", "Planowane");
+    expect(actions.changeProject).not.toHaveBeenCalled();
   });
 });
 
-describe("Menu projektu", () => {
-  it("dwa szybkie kliknięcia to jeden zapis, a wznowienie mówi o stałym bloku", async () => {
+describe("Project menu", () => {
+  it("two quick clicks are one save, and resuming mentions the series", async () => {
     const user = userEvent.setup();
-    const zapis = odroczony();
-    akcje.changeProject.mockReturnValue(zapis.obietnica);
-    pokaz({ projects: [projekt({ id: "a", title: "Sieci", status: "hold", plan: { days: [2, 4], startMin: 1140 } })] });
+    const saving = deferred();
+    actions.changeProject.mockReturnValue(saving.promise);
+    show({ projects: [makeProject({ id: "a", title: "Sieci", status: "hold", plan: { days: [2, 4], startMin: 1140 } })] });
     await user.click(screen.getByRole("tab", { name: /Wstrzymane/ }));
-    await user.click(przycisk("Akcje: Sieci"));
-    const wznow = screen.getByRole("menuitem", { name: "Wznów" });
-    fireEvent.click(wznow);
-    fireEvent.click(wznow);
-    await waitFor(() => expect(akcje.changeProject).toHaveBeenCalledTimes(1));
+    await user.click(button("Akcje: Sieci"));
+    const resume = screen.getByRole("menuitem", { name: "Wznów" });
+    fireEvent.click(resume);
+    fireEvent.click(resume);
+    await waitFor(() => expect(actions.changeProject).toHaveBeenCalledTimes(1));
     expect(screen.getByText("Nic nie jest wstrzymane.")).toBeInTheDocument();
-    await act(async () => zapis.koniec({ ok: true, undo: UNDO }));
-    expect(akcje.changeProject).toHaveBeenCalledTimes(1);
-    expect(teksty()).toEqual(["Wznowiono „Sieci” · bloki: wt i czw, 19:00"]);
+    await act(async () => saving.resolve({ ok: true, undo: UNDO }));
+    expect(actions.changeProject).toHaveBeenCalledTimes(1);
+    expect(toastTexts()).toEqual(["Wznowiono „Sieci” · bloki: wt i czw, 19:00"]);
   });
 
-  it("zakończenie podaje pominięte zadania, a usunięcie los bloków", async () => {
+  it("finishing states the skipped tasks, and deleting what happens to the blocks", async () => {
     const user = userEvent.setup();
-    pokaz();
-    await user.click(przycisk("Akcje: rhytm v3"));
+    show();
+    await user.click(button("Akcje: rhytm v3"));
     await user.click(screen.getByRole("menuitem", { name: "Zakończ projekt" }));
-    await user.click(przycisk("Zakończ projekt"));
-    await waitFor(() => expect(teksty()).toEqual(["Zakończono „rhytm v3” · 14/24 · pominięto 10 · usunięto 2 bloki · został 1 blok"]));
+    await user.click(button("Zakończ projekt"));
+    await waitFor(() => expect(toastTexts()).toEqual(["Zakończono „rhytm v3” · 14/24 · pominięto 10 · usunięto 2 bloki · został 1 blok"]));
 
-    await user.click(przycisk("Akcje: Strona Fanaberia"));
+    await user.click(button("Akcje: Strona Fanaberia"));
     await user.click(screen.getByRole("menuitem", { name: "Usuń projekt" }));
-    await user.click(przycisk("Usuń projekt"));
-    await waitFor(() => expect(teksty()[1]).toBe("Usunięto „Strona Fanaberia” · zostały 2 bloki bez projektu"));
-    expect(akcje.changeProject).toHaveBeenLastCalledWith("fb", { kind: "delete", leave: BEZ_PYTANIA }, expect.any(String));
+    await user.click(button("Usuń projekt"));
+    await waitFor(() => expect(toastTexts()[1]).toBe("Usunięto „Strona Fanaberia” · zostały 2 bloki bez projektu"));
+    expect(actions.changeProject).toHaveBeenLastCalledWith("fb", { kind: "delete", leave: NO_QUESTION }, expect.any(String));
   });
 
-  it("wejście w „W toku” bez miejsca na stały blok mówi o tym w komunikacie", async () => {
+  it("entering \"W toku\" without room for the series says so in the message", async () => {
     const user = userEvent.setup();
-    akcje.changeProject.mockResolvedValue({ ok: true, undo: UNDO, notice: "termin-minal" });
-    pokaz({ projects: [projekt({ id: "a", title: "Sieci", status: "plan", plan: { days: [2], startMin: 1140 } })] });
+    actions.changeProject.mockResolvedValue({ ok: true, undo: UNDO, notice: "due-passed" });
+    show({ projects: [makeProject({ id: "a", title: "Sieci", status: "plan", plan: { days: [2], startMin: 1140 } })] });
     await user.click(screen.getByRole("tab", { name: /Planowane/ }));
-    await user.click(przycisk("Akcje: Sieci"));
+    await user.click(button("Akcje: Sieci"));
     await user.click(screen.getByRole("menuitem", { name: "Zacznij teraz" }));
-    await waitFor(() => expect(teksty()).toEqual(["Zaczynasz „Sieci” · do terminu nie ma już miejsca na stałe bloki"]));
+    await waitFor(() => expect(toastTexts()).toEqual(["Zaczynasz „Sieci” · do terminu nie ma już miejsca na stałe bloki"]));
   });
 });
 
-describe("Tabela", () => {
-  const nazwy = () => within(screen.getByRole("tabpanel")).queryAllByRole("row").slice(1).map((w) => within(w).getByRole("link").textContent);
+describe("Table", () => {
+  const titles = () => within(screen.getByRole("tabpanel")).queryAllByRole("row").slice(1).map((row) => within(row).getByRole("link").textContent);
 
-  it("szuka po nazwie obszaru i sortuje po terminie", async () => {
+  it("searches by area name and sorts by due date", async () => {
     const user = userEvent.setup();
-    pokaz();
-    expect(nazwy()[0]).toMatch(/^Projekt z baz danych/);
-    await user.click(przycisk("Termin"));
-    expect(nazwy().map((n) => n!.slice(0, 9))).toEqual(["Projekt z", "Strona Fa", "rhytm v3W", "Chainlock"]);
+    show();
+    expect(titles()[0]).toMatch(/^Projekt z baz danych/);
+    await user.click(button("Termin"));
+    expect(titles().map((n) => n!.slice(0, 9))).toEqual(["Projekt z", "Strona Fa", "rhytm v3W", "Chainlock"]);
 
     await user.type(screen.getByRole("textbox", { name: "Szukaj projektu" }), "klie");
-    expect(nazwy()).toHaveLength(1);
-    expect(nazwy()[0]).toMatch(/^Strona Fanaberia/);
+    expect(titles()).toHaveLength(1);
+    expect(titles()[0]).toMatch(/^Strona Fanaberia/);
     await user.type(screen.getByRole("textbox", { name: "Szukaj projektu" }), "x");
     expect(screen.getByText("Brak projektów pasujących do „kliex”.")).toBeInTheDocument();
   });
 
-  it("filtr obszaru działa na tabelę i oś, a obszar, który opustoszał, wraca do „Wszystkie”", async () => {
+  it("the area filter works on the table and the timeline, and an area that became empty goes back to \"Wszystkie\"", async () => {
     const user = userEvent.setup();
-    const { rerender } = pokaz();
+    const { rerender } = show();
     await user.click(screen.getByRole("radio", { name: /^Studia/ }));
-    expect(nazwy()).toHaveLength(1);
-    expect(karta(/Oś czasu/).getAllByRole("link")).toHaveLength(1);
+    expect(titles()).toHaveLength(1);
+    expect(card(/Oś czasu/).getAllByRole("link")).toHaveLength(1);
 
-    rerender(<PortfolioView data={projectsData({ projects: PROJEKTY.filter((p) => p.areaId !== "Studia") })} />);
+    rerender(<PortfolioView data={projectsData({ projects: PROJECTS.filter((p) => p.areaId !== "Studia") })} />);
     expect(screen.getByRole("radio", { name: /^Wszystkie/ })).toBeChecked();
-    expect(nazwy()).toHaveLength(3);
+    expect(titles()).toHaveLength(3);
   });
 });
 
-describe("Wymaga uwagi", () => {
-  it("„Zaplanuj w Kalendarzu” tylko proponuje, zapisuje dopiero „Dodaj 2 bloki”, raz mimo dwóch kliknięć", async () => {
+describe("Needs attention", () => {
+  it("\"Zaplanuj w Kalendarzu\" only proposes, \"Dodaj 2 bloki\" is what saves, once despite two clicks", async () => {
     const user = userEvent.setup();
-    pokaz();
-    await user.click(przycisk("Zaplanuj w Kalendarzu"));
-    const propozycje = within(await screen.findByRole("list", { name: "Proponowane wolne terminy" }));
-    expect(propozycje.getAllByRole("listitem").map((x) => x.textContent)).toEqual(["Środa, 18.1120:00–22:00", "Czwartek, 19.1117:00–19:00"]);
-    expect(akcje.planAttention).not.toHaveBeenCalled();
+    show();
+    await user.click(button("Zaplanuj w Kalendarzu"));
+    const proposals = within(await screen.findByRole("list", { name: "Proponowane wolne terminy" }));
+    expect(proposals.getAllByRole("listitem").map((x) => x.textContent)).toEqual(["Środa, 18.1120:00–22:00", "Czwartek, 19.1117:00–19:00"]);
+    expect(actions.planAttention).not.toHaveBeenCalled();
 
-    const zapis = odroczony();
-    akcje.planAttention.mockReturnValueOnce(zapis.obietnica);
-    // Oba kliknięcia, zanim przycisk zdąży się wyłączyć
-    const dodaj = przycisk("Dodaj 2 bloki");
+    const saving = deferred();
+    actions.planAttention.mockReturnValueOnce(saving.promise);
+    // Both clicks before the button manages to disable itself
+    const add = button("Dodaj 2 bloki");
     await act(async () => {
-      dodaj.click();
-      dodaj.click();
+      add.click();
+      add.click();
     });
-    expect(akcje.planAttention).toHaveBeenCalledExactlyOnceWith("dr", [
+    expect(actions.planAttention).toHaveBeenCalledExactlyOnceWith("dr", [
       { date: "2026-11-18", startMin: 1200 },
       { date: "2026-11-19", startMin: 1020 },
     ]);
-    await act(async () => zapis.koniec({ ok: true, undo: UNDO }));
-    // Propozycja znika od razu, także zanim przyjdą dane z blokami
+    await act(async () => saving.resolve({ ok: true, undo: UNDO }));
+    // The proposal disappears at once, also before the data with the blocks arrives
     expect(screen.queryByRole("list", { name: "Proponowane wolne terminy" })).not.toBeInTheDocument();
-    expect(teksty()).toEqual(["Dodano 2 bloki „Projekt z baz danych — drony”: śr. 18.11 20:00, czw. 19.11 17:00"]);
+    expect(toastTexts()).toEqual(["Dodano 2 bloki „Projekt z baz danych — drony”: śr. 18.11 20:00, czw. 19.11 17:00"]);
   });
 
-  it("propozycja zostaje po odświeżeniu danych, znika po zmianie projektu, a nieudany zapis jej nie zabiera", async () => {
+  it("the proposal stays after a data refresh, disappears after a project change, and a failed save does not take it away", async () => {
     const user = userEvent.setup();
-    const { rerender } = pokaz();
-    const nowe = (updatedAt?: string) =>
-      rerender(<PortfolioView data={projectsData({ projects: PROJEKTY.map((p) => ({ ...p, updatedAt: updatedAt ?? p.updatedAt })) })} />);
-    await user.click(przycisk("Zaplanuj w Kalendarzu"));
+    const { rerender } = show();
+    const newData = (updatedAt?: string) =>
+      rerender(<PortfolioView data={projectsData({ projects: PROJECTS.map((p) => ({ ...p, updatedAt: updatedAt ?? p.updatedAt })) })} />);
+    await user.click(button("Zaplanuj w Kalendarzu"));
     await screen.findByRole("button", { name: "Dodaj 2 bloki" });
-    nowe();
-    akcje.planAttention.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać." });
-    await user.click(przycisk("Dodaj 2 bloki"));
+    newData();
+    actions.planAttention.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać." });
+    await user.click(button("Dodaj 2 bloki"));
     expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać.");
-    await waitFor(() => expect(przycisk("Dodaj 2 bloki")).toBeEnabled());
-    nowe("2026-11-17T16:00:00+00:00");
-    expect(przycisk("Zaplanuj w Kalendarzu")).toBeInTheDocument();
+    await waitFor(() => expect(button("Dodaj 2 bloki")).toBeEnabled());
+    newData("2026-11-17T16:00:00+00:00");
+    expect(button("Zaplanuj w Kalendarzu")).toBeInTheDocument();
   });
 
-  it("„Anuluj” wraca do przycisku, a błąd odczytu Kalendarza nie pokazuje terminów", async () => {
+  it("\"Anuluj\" returns to the button, and a calendar read error shows no slots", async () => {
     const user = userEvent.setup();
-    pokaz();
-    await user.click(przycisk("Zaplanuj w Kalendarzu"));
+    show();
+    await user.click(button("Zaplanuj w Kalendarzu"));
     await user.click(await screen.findByRole("button", { name: "Anuluj" }));
-    akcje.loadProjectBusy.mockResolvedValueOnce({ ok: false });
-    await user.click(przycisk("Zaplanuj w Kalendarzu"));
+    actions.loadProjectBusy.mockResolvedValueOnce({ ok: false });
+    await user.click(button("Zaplanuj w Kalendarzu"));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(przycisk("Zaplanuj w Kalendarzu")).toBeInTheDocument();
-    expect(akcje.planAttention).not.toHaveBeenCalled();
+    expect(button("Zaplanuj w Kalendarzu")).toBeInTheDocument();
+    expect(actions.planAttention).not.toHaveBeenCalled();
   });
 
-  it("zadania z blokami, termin, który minął, i brak wolnych miejsc nie dają nic do dodania", async () => {
+  it("tasks with blocks, a due date that has passed and no free slots give nothing to add", async () => {
     const user = userEvent.setup();
-    const blok = (date: string) => ({ blockId: date, rowId: date, date, startMin: 600, endMin: 720, own: true });
-    const zagrozony = { start: "2026-10-01", resumedOn: null };
-    pokaz({
+    const block = (date: string) => ({ blockId: date, rowId: date, date, startMin: 600, endMin: 720, own: true });
+    const atRisk = { start: "2026-10-01", resumedOn: null };
+    show({
       projects: [
-        projekt({ id: "a", title: "Zaplanowany", ...zagrozony, due: "2026-11-20", tasks: [zadanie({ id: "1", block: blok("2026-11-18") }), zadanie({ id: "2", block: blok("2026-11-19") })] }),
-        projekt({ id: "b", title: "Spóźniony", ...zagrozony, due: "2026-11-10", tasks: [zadanie()] }),
-        projekt({ id: "c", title: "Zajęty", ...zagrozony, due: "2026-11-18", tasks: [zadanie()] }),
+        makeProject({ id: "a", title: "Zaplanowany", ...atRisk, due: "2026-11-20", tasks: [makeTask({ id: "1", block: block("2026-11-18") }), makeTask({ id: "2", block: block("2026-11-19") })] }),
+        makeProject({ id: "b", title: "Spóźniony", ...atRisk, due: "2026-11-10", tasks: [makeTask()] }),
+        makeProject({ id: "c", title: "Zajęty", ...atRisk, due: "2026-11-18", tasks: [makeTask()] }),
       ],
     });
-    const uwaga = karta(/Wymaga uwagi/);
-    expect(uwaga.getByText("2 bloki w Kalendarzu · 18.11 i 19.11")).toBeInTheDocument();
-    expect(uwaga.getByText(/termin minął/)).toBeInTheDocument();
+    const attention = card(/Wymaga uwagi/);
+    expect(attention.getByText("2 bloki w Kalendarzu · 18.11 i 19.11")).toBeInTheDocument();
+    expect(attention.getByText(/termin minął/)).toBeInTheDocument();
 
-    akcje.loadProjectBusy.mockResolvedValueOnce({ ok: true, busy: [{ day: "2026-11-18", startMin: 0, endMin: 1440, title: "Wyjazd" }] });
-    await user.click(przycisk("Zaplanuj w Kalendarzu"));
-    expect(await uwaga.findByText(/nie ma już wolnych 2 h/)).toBeInTheDocument();
-    expect(uwaga.queryByRole("button")).not.toBeInTheDocument();
+    actions.loadProjectBusy.mockResolvedValueOnce({ ok: true, busy: [{ day: "2026-11-18", startMin: 0, endMin: 1440, title: "Wyjazd" }] });
+    await user.click(button("Zaplanuj w Kalendarzu"));
+    expect(await attention.findByText(/nie ma już wolnych 2 h/)).toBeInTheDocument();
+    expect(attention.queryByRole("button")).not.toBeInTheDocument();
   });
 });
 
-describe("Puste i niepełne dane", () => {
-  it("puste konto pokazuje teksty i przycisk dodawania", async () => {
+describe("Empty and incomplete data", () => {
+  it("an empty account shows texts and the add button", async () => {
     const user = userEvent.setup();
-    pokaz({ projects: [] });
-    expect(karta(/^:: 02/).getByText("Nie masz projektów w toku.")).toBeInTheDocument();
-    expect(karta(/^:: 02/).getByRole("button", { name: "Dodaj projekt" })).toBeInTheDocument();
-    for (const tekst of ["Brak projektów na osi", "Wszystko idzie na czas", "Brak terminów w projektach w toku."]) expect(screen.getByText(tekst)).toBeInTheDocument();
+    show({ projects: [] });
+    expect(card(/^:: 02/).getByText("Nie masz projektów w toku.")).toBeInTheDocument();
+    expect(card(/^:: 02/).getByRole("button", { name: "Dodaj projekt" })).toBeInTheDocument();
+    for (const text of ["Brak projektów na osi", "Wszystko idzie na czas", "Brak terminów w projektach w toku."]) expect(screen.getByText(text)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/NaN|undefined|null/);
-    await tablica(user);
+    await board(user);
     expect(screen.getAllByText("Przeciągnij tutaj")).toHaveLength(4);
   });
 
-  it("projekt bez dat, kamieni i zadań jest na osi z opisem „bez dat”", () => {
-    pokaz({ projects: [projekt({ title: "Pomysł", status: "plan" })] });
-    expect(karta(/Oś czasu/).getByText("bez dat · dodaj start i termin")).toBeInTheDocument();
-    expect(karta(/Oś czasu/).getByText(/ · bez dat: Pomysł$/)).toBeInTheDocument();
+  it("a project without dates, milestones and tasks is on the timeline described as \"bez dat\"", () => {
+    show({ projects: [makeProject({ title: "Pomysł", status: "plan" })] });
+    expect(card(/Oś czasu/).getByText("bez dat · dodaj start i termin")).toBeInTheDocument();
+    expect(card(/Oś czasu/).getByText(/ · bez dat: Pomysł$/)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/NaN|undefined|null/);
   });
 });

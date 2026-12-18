@@ -1,7 +1,6 @@
 "use client";
 
-// Zakończenie, wstrzymanie i usunięcie projektu (CMProjects .opts, askV): co z otwartymi zadaniami i blokami z Kalendarza.
-// Otwierać tylko, gdy leaveQuestion(project, mode) nie jest null.
+// Open it only when leaveQuestion(project, mode) is not null
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -14,17 +13,16 @@ import { cn } from "@/lib/utils";
 import type { Project } from "./model";
 import { leaveQuestion, type LeaveChoice } from "./project-change";
 
-// Sama odmiana, bez liczby
-const odmiana = (n: number, one: string, few: string, many: string) => plPlural(n, one, few, many).slice(String(n).length + 1);
+const pluralForm = (n: number, one: string, few: string, many: string) => plPlural(n, one, few, many).slice(String(n).length + 1);
 
-const TEKSTY = {
-  done: { tytul: (n: string) => `Zakończyć „${n}”?`, opis: "Wszystkie zadania są zrobione.", przycisk: "Zakończ projekt", powrot: "" },
-  hold: { tytul: (n: string) => `Wstrzymać „${n}”?`, opis: "Zadania zostają, a kondycja przestaje się liczyć.", przycisk: "Wstrzymaj projekt", powrot: " Stały blok wróci po wznowieniu." },
-  plan: { tytul: (n: string) => `Przenieść „${n}” do planowanych?`, opis: "Zadania zostają, a kondycja przestaje się liczyć.", przycisk: "Przenieś projekt", powrot: " Stały blok wróci po „Zacznij teraz”." },
-  delete: { tytul: (n: string) => `Usunąć „${n}”?`, opis: "Projekt zniknie razem z zadaniami i kamieniami.", przycisk: "Usuń projekt", powrot: "" },
+const TEXTS = {
+  done: { title: (n: string) => `Zakończyć „${n}”?`, description: "Wszystkie zadania są zrobione.", button: "Zakończ projekt", back: "" },
+  hold: { title: (n: string) => `Wstrzymać „${n}”?`, description: "Zadania zostają, a kondycja przestaje się liczyć.", button: "Wstrzymaj projekt", back: " Stały blok wróci po wznowieniu." },
+  plan: { title: (n: string) => `Przenieść „${n}” do planowanych?`, description: "Zadania zostają, a kondycja przestaje się liczyć.", button: "Przenieś projekt", back: " Stały blok wróci po „Zacznij teraz”." },
+  delete: { title: (n: string) => `Usunąć „${n}”?`, description: "Projekt zniknie razem z zadaniami i kamieniami.", button: "Usuń projekt", back: "" },
 };
 
-function Wybor({ label, value, onChange, options }: { label: string; value: boolean; onChange: (v: boolean) => void; options: { v: boolean; t: string; d: string }[] }) {
+function Choice({ label, value, onChange, options }: { label: string; value: boolean; onChange: (v: boolean) => void; options: { v: boolean; t: string; d: string }[] }) {
   return (
     <div className={cn(FLD, "flex-none")}>
       <span className={LABEL}>{label}</span>
@@ -54,66 +52,66 @@ export function LeaveDialog({
   onConfirm: (choice: LeaveChoice) => void;
   onCancel: () => void;
 }) {
-  const [wybor, setWybor] = useState<LeaveChoice>({ closeOpen: false, removeCalendar: false });
-  // Nowe dane mogły w międzyczasie zabrać powód pytania
+  const [choice, setChoice] = useState<LeaveChoice>({ closeOpen: false, removeCalendar: false });
+  // New data may have removed the reason for the question in the meantime
   const q = leaveQuestion(p, mode) ?? { open: 0, calendar: 0, own: 0, series: false };
-  const razem = p.tasks.length;
-  const t = TEKSTY[mode];
-  const jeden = q.calendar === 1;
+  const total = p.tasks.length;
+  const t = TEXTS[mode];
+  const single = q.calendar === 1;
 
-  const znika = q.own
-    ? `${odmiana(q.own, "Zniknie", "Znikną", "Zniknie")} ${plPlural(q.own, "przyszły blok", "przyszłe bloki", "przyszłych bloków")} z projektu${q.series ? " i stały blok co tydzień" : ""}.`
+  const removal = q.own
+    ? `${pluralForm(q.own, "Zniknie", "Znikną", "Zniknie")} ${plPlural(q.own, "przyszły blok", "przyszłe bloki", "przyszłych bloków")} z projektu${q.series ? " i stały blok co tydzień" : ""}.`
     : q.series
       ? "Zniknie stały blok co tydzień."
       : "Projekt nie ma własnych przyszłych bloków.";
 
   return (
     <SportDialog
-      title={t.tytul(p.title)}
-      description={mode === "done" && q.open > 0 ? `Zostało ${plPlural(q.open, "otwarte zadanie", "otwarte zadania", "otwartych zadań")} z ${razem}.` : t.opis}
+      title={t.title(p.title)}
+      description={mode === "done" && q.open > 0 ? `Zostało ${plPlural(q.open, "otwarte zadanie", "otwarte zadania", "otwartych zadań")} z ${total}.` : t.description}
       className="w-[min(460px,calc(100vw-32px))]"
       pending={false}
       onClose={onCancel}
       actions={
-        <Button className={cn("px-4", mode === "delete" && "bg-[#b42318] text-white hover:bg-[#9b1c13]")} onClick={() => onConfirm(wybor)}>
-          {t.przycisk}
+        <Button className={cn("px-4", mode === "delete" && "bg-[#b42318] text-white hover:bg-[#9b1c13]")} onClick={() => onConfirm(choice)}>
+          {t.button}
         </Button>
       }
     >
       {q.open > 0 && (
-        <Wybor
+        <Choice
           label="Otwarte zadania"
-          value={wybor.closeOpen}
-          onChange={(closeOpen) => setWybor({ ...wybor, closeOpen })}
+          value={choice.closeOpen}
+          onChange={(closeOpen) => setChoice({ ...choice, closeOpen })}
           options={[
             {
               v: false,
               t: "Zostaw jako niezrobione",
-              d: `Postęp zostaje ${razem - q.open}/${razem}, ${q.open === 1 ? "zadanie będzie oznaczone" : "zadania będą oznaczone"} jako pominięte.`,
+              d: `Postęp zostaje ${total - q.open}/${total}, ${q.open === 1 ? "zadanie będzie oznaczone" : "zadania będą oznaczone"} jako pominięte.`,
             },
-            { v: true, t: "Oznacz wszystkie jako zrobione", d: `Postęp ${razem}/${razem}, z dzisiejszą datą.` },
+            { v: true, t: "Oznacz wszystkie jako zrobione", d: `Postęp ${total}/${total}, z dzisiejszą datą.` },
           ]}
         />
       )}
       {q.calendar > 0 && (
-        <Wybor
+        <Choice
           label={`${plPlural(q.calendar, "blok dodany", "bloki dodane", "bloków dodanych")} w Kalendarzu`}
-          value={wybor.removeCalendar}
-          onChange={(removeCalendar) => setWybor({ ...wybor, removeCalendar })}
+          value={choice.removeCalendar}
+          onChange={(removeCalendar) => setChoice({ ...choice, removeCalendar })}
           options={[
             {
               v: false,
               t: "Zostaw",
               d:
                 mode === "delete"
-                  ? `${jeden ? "Zostanie" : "Zostaną"} w Kalendarzu jako „Bez projektu”.`
-                  : `Nadal ${jeden ? "przypięty" : "przypięte"}, po zrobieniu ${jeden ? "liczy" : "liczą"} się do czasu projektu.`,
+                  ? `${single ? "Zostanie" : "Zostaną"} w Kalendarzu jako „Bez projektu”.`
+                  : `Nadal ${single ? "przypięty" : "przypięte"}, po zrobieniu ${single ? "liczy" : "liczą"} się do czasu projektu.`,
             },
             { v: true, t: "Usuń", d: "W Kalendarzu zostaną tylko minione." },
           ]}
         />
       )}
-      <p className="m-0 text-xs leading-4 text-[#52525b]">{`${znika} Minione i trwające zostają.${q.series ? t.powrot : ""}`}</p>
+      <p className="m-0 text-xs leading-4 text-[#52525b]">{`${removal} Minione i trwające zostają.${q.series ? t.back : ""}`}</p>
     </SportDialog>
   );
 }

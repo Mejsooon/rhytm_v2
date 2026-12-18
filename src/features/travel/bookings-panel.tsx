@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MENU, POZYCJA } from "@/features/projects/projects-table";
+import { MENU, MENU_ITEM } from "@/features/projects/projects-table";
 import { cn } from "@/lib/utils";
 import { DeleteBookingDialog } from "./delete-booking-dialog";
 import { bookingMoney, bookingName, dm, timeText, tripBudget, tripZl, type BookingKind, type TripBooking } from "./model";
@@ -180,24 +180,24 @@ export function BookingsPanel({ page, save, onBooking, highlight }: Pick<TripSid
                       <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-[236px]")}>
                         {m.left > 0 && (
                           <DropdownMenuItem
-                            className={cn(POZYCJA, "flex-col items-start gap-0")}
+                            className={cn(MENU_ITEM, "flex-col items-start gap-0")}
                             onSelect={() => void save.payBooking(b.id, `Opłacone: ${bookingName(b.title)}, ${zl(m.left)}${trip.inMoney ? ` · w Pieniądzach${zKonta}` : ""}`)}
                           >
                             Oznacz jako opłacone
                             <span className="text-xs leading-4 font-normal text-[#52525b]">{`${zl(m.left)}, dziś${zKonta}`}</span>
                           </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem className={POZYCJA} onSelect={() => onBooking(b.id)}>
+                        <DropdownMenuItem className={MENU_ITEM} onSelect={() => onBooking(b.id)}>
                           Edytuj
                         </DropdownMenuItem>
                         {m.net > 0 && (
-                          <DropdownMenuItem className={POZYCJA} onSelect={() => setZwrotId(b.id)}>
+                          <DropdownMenuItem className={MENU_ITEM} onSelect={() => setZwrotId(b.id)}>
                             Zapisz zwrot…
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuSeparator className="-mx-1.5 my-1 bg-[#f0f0f2]" />
                         {/* Pytamy też o w pełni zwróconą: bez pytania z Pieniędzy zniknęłyby wpłata i zwrot */}
-                        <DropdownMenuItem className={cn(POZYCJA, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => (m.last ? setUsuwanaId(b.id) : usun(b, false))}>
+                        <DropdownMenuItem className={cn(MENU_ITEM, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => (m.last ? setUsuwanaId(b.id) : usun(b, false))}>
                           Usuń
                         </DropdownMenuItem>
                       </DropdownMenuContent>

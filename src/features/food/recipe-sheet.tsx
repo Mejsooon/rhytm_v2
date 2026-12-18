@@ -12,8 +12,8 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { wMiesiacu } from "@/features/money/model";
-import { DNI } from "@/features/projects/model";
-import { MENU, POZYCJA } from "@/features/projects/projects-table";
+import { DAYS } from "@/features/projects/model";
+import { MENU, MENU_ITEM } from "@/features/projects/projects-table";
 import { useReturnFocus } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
@@ -89,10 +89,10 @@ export function RecipeSheet({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-[160px]")}>
-                <DropdownMenuItem className={POZYCJA} onSelect={onEdit}>
+                <DropdownMenuItem className={MENU_ITEM} onSelect={onEdit}>
                   Edytuj
                 </DropdownMenuItem>
-                <DropdownMenuItem className={cn(POZYCJA, "text-[#b42318] focus:text-[#b42318]")} onSelect={onDelete}>
+                <DropdownMenuItem className={cn(MENU_ITEM, "text-[#b42318] focus:text-[#b42318]")} onSelect={onDelete}>
                   Usuń
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -198,8 +198,8 @@ export function RecipeSheet({
           <div className="grid grid-cols-[minmax(0,1fr)_132px] items-center gap-2.5">
             <ToggleGroup type="single" aria-label="Dzień planu" value={day} onValueChange={(v) => v && setDay(v)} className={cn(SEG, "w-full")}>
               {days.map((d) => (
-                <ToggleGroupItem key={d} value={d} aria-label={`${DNI[weekdayOf(d)]} ${d.slice(8)}.${d.slice(5, 7)}`} className={cn(SEG_ITEM, SEGMENT)}>
-                  {DNI[weekdayOf(d)].replace(".", "")}
+                <ToggleGroupItem key={d} value={d} aria-label={`${DAYS[weekdayOf(d)]} ${d.slice(8)}.${d.slice(5, 7)}`} className={cn(SEG_ITEM, SEGMENT)}>
+                  {DAYS[weekdayOf(d)].replace(".", "")}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
@@ -209,7 +209,7 @@ export function RecipeSheet({
               onClick={() => {
                 onAdd(
                   { op: "add", date: day, meal, recipeId: r.id, qty: servings },
-                  `W planie: ${DNI[weekdayOf(day)].replace(".", "")} ${day.slice(8)}.${day.slice(5, 7)} · ${mealOf(meal).label} — ${r.name} × ${servings}`,
+                  `W planie: ${DAYS[weekdayOf(day)].replace(".", "")} ${day.slice(8)}.${day.slice(5, 7)} · ${mealOf(meal).label} — ${r.name} × ${servings}`,
                 );
                 onClose();
               }}

@@ -1,6 +1,5 @@
 "use client";
 
-// Plan godzin i stały blok projektu (CMProjects .stp, .bt, blV), wspólne dla okien „Dodaj” i „Edytuj projekt”
 import { useEffect, useRef, useState } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -15,78 +14,78 @@ import { cn } from "@/lib/utils";
 import { seriesLabel, seriesLength, seriesText, seriesValid, suggestSeries } from "./blocks-model";
 import type { ProjectsData, SeriesPlan } from "./model";
 import { loadProjectBusy } from "./project-actions";
-import { BRAK_DNI, ZLA_GODZINA } from "./schemas";
+import { NO_DAYS, BAD_TIME } from "./schemas";
 
-const ID_DNI = "pj-bloki-dni";
-const ID_GODZINY = "pj-bloki-godzina";
-const KROK =
+const DAYS_ID = "pj-blocks-days";
+const TIME_ID = "pj-blocks-time";
+const STEP =
   "grid size-[30px] cursor-pointer place-items-center border-0 bg-white p-0 text-[15px] text-[#3f3f46] outline-none hover:bg-black/[.04] focus-visible:shadow-focus-inset disabled:cursor-default disabled:text-muted-foreground";
 
-// Godzina jako tekst, bo w trakcie wpisywania bywa niepełna
-const naPola = (p: SeriesPlan) => ({ days: p.days, time: hhmm(p.startMin) });
+// The time is text, because it is incomplete while being typed
+const toFields = (p: SeriesPlan) => ({ days: p.days, time: hhmm(p.startMin) });
 
-// saved: stały blok zapisany w projekcie, z długością z Kalendarza, jeśli tam jest; nie idzie już za planem godzin.
-// projectId: okno edycji, bez kolizji z własnym blokiem.
+// saved: the series saved in the project, with the length from the calendar if it is there; it no longer follows the
+// hours plan. projectId: the edit dialog, without clashes with its own block.
 export function useSeries({ saved, enabled, planHours, today, projectId }: { saved: (SeriesPlan & { durationMin?: number }) | null; enabled: boolean; planHours: number; today: IsoDate; projectId?: string }) {
   const [on, setOn] = useState(enabled);
   const [hours, setHours] = useState(planHours);
-  const [pola, setPola] = useState(() => naPola(saved ?? suggestSeries(planHours, [], today)));
-  // null = Kalendarz jeszcze nie odpowiedział albo się nie udało
+  const [fields, setFields] = useState(() => toFields(saved ?? suggestSeries(planHours, [], today)));
+  // null = the calendar has not answered yet or failed
   const [busy, setBusy] = useState<BusySlot[] | null>(null);
-  const wybrane = useRef(saved !== null);
-  const godziny = useRef(planHours);
-  const pytanie = useRef(false);
+  const chosen = useRef(saved !== null);
+  const shownHours = useRef(planHours);
+  const requested = useRef(false);
 
-  function wczytaj() {
-    if (pytanie.current) return;
-    pytanie.current = true;
+  function load() {
+    if (requested.current) return;
+    requested.current = true;
     void loadProjectBusy(projectId)
       .catch(() => null)
-      .then((w) => {
-        // Po błędzie kolejne włączenie próbuje jeszcze raz
-        if (!w?.ok) return void (pytanie.current = false);
-        setBusy(w.busy);
-        if (!wybrane.current) setPola(naPola(suggestSeries(godziny.current, w.busy, today)));
+      .then((result) => {
+        // After an error the next switch-on tries again
+        if (!result?.ok) return void (requested.current = false);
+        setBusy(result.busy);
+        if (!chosen.current) setFields(toFields(suggestSeries(shownHours.current, result.busy, today)));
       });
   }
   useEffect(() => {
-    if (enabled) wczytaj();
-    // Tylko przy otwarciu okna z włączonym blokiem
+    if (enabled) load();
+    // Only when the dialog opens with the series switched on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const startMin = parseHour(pola.time);
-  const plan: SeriesPlan | null = startMin === null ? null : { days: pola.days, startMin };
-  // Blok przesunięty w Kalendarzu blisko północy nie blokuje zapisu innych pól
-  const bezZmian =
+  const startMin = parseHour(fields.time);
+  const plan: SeriesPlan | null = startMin === null ? null : { days: fields.days, startMin };
+  // A block moved close to midnight in the calendar does not block saving other fields
+  const unchanged =
     saved !== null && plan !== null && seriesLabel(saved) === seriesLabel(plan) && seriesLength(planHours, saved.days.length) === seriesLength(hours, plan.days.length);
   return {
     on,
     hours,
-    ...pola,
+    ...fields,
     plan,
     busy,
-    // Nietknięty blok ma długość z Kalendarza, zmieniony dostanie ją z planu
-    durationMin: bezZmian ? saved.durationMin : undefined,
-    // do zapisu; przy błędach okno i tak nie zapisuje
+    // An untouched block has the length from the calendar, a changed one gets it from the plan
+    durationMin: unchanged ? saved.durationMin : undefined,
+    // for the save; with errors the dialog does not save anyway
     value: on ? plan : null,
-    errors: { dni: on && pola.days.length === 0, godzina: on && !bezZmian && (plan === null || !seriesValid(plan, hours).time) },
+    errors: { days: on && fields.days.length === 0, time: on && !unchanged && (plan === null || !seriesValid(plan, hours).time) },
     toggle(v: boolean) {
       setOn(v);
-      if (v) wczytaj();
+      if (v) load();
     },
     setHours(h: number) {
-      godziny.current = h;
+      shownHours.current = h;
       setHours(h);
-      if (!wybrane.current) setPola(naPola(suggestSeries(h, busy ?? [], today)));
+      if (!chosen.current) setFields(toFields(suggestSeries(h, busy ?? [], today)));
     },
-    set(v: Partial<typeof pola>) {
-      wybrane.current = true;
-      setPola({ ...pola, ...v });
+    set(v: Partial<typeof fields>) {
+      chosen.current = true;
+      setFields({ ...fields, ...v });
     },
     focusError() {
-      if (pola.days.length === 0) document.getElementById(ID_DNI)?.querySelector("button")?.focus();
-      else document.getElementById(ID_GODZINY)?.focus();
+      if (fields.days.length === 0) document.getElementById(DAYS_ID)?.querySelector("button")?.focus();
+      else document.getElementById(TIME_ID)?.focus();
     },
   };
 }
@@ -95,13 +94,13 @@ export type Series = ReturnType<typeof useSeries>;
 export function HoursStepper({ series }: { series: Series }) {
   return (
     <span role="group" aria-label="Godzin w tygodniu" className="inline-flex flex-none items-center self-start overflow-hidden rounded-md border border-black/10 bg-white shadow-xs">
-      <button type="button" aria-label="Mniej godzin w tygodniu" disabled={series.hours <= 1} onClick={() => series.setHours(series.hours - 1)} className={KROK}>
+      <button type="button" aria-label="Mniej godzin w tygodniu" disabled={series.hours <= 1} onClick={() => series.setHours(series.hours - 1)} className={STEP}>
         −
       </button>
       <span aria-live="polite" className="grid h-[30px] min-w-12 place-items-center border-x border-black/10 font-mono text-xs tabular-nums">
         {`${series.hours} h`}
       </span>
-      <button type="button" aria-label="Więcej godzin w tygodniu" disabled={series.hours >= 40} onClick={() => series.setHours(series.hours + 1)} className={KROK}>
+      <button type="button" aria-label="Więcej godzin w tygodniu" disabled={series.hours >= 40} onClick={() => series.setHours(series.hours + 1)} className={STEP}>
         +
       </button>
     </span>
@@ -117,17 +116,16 @@ export function SeriesForm({
   data,
 }: {
   series: Series;
-  // Błędy widać dopiero po próbie zapisu
   tried: boolean;
-  // Stan „W toku”: bloki ruszają od razu
+  // Status "W toku": the blocks start right away
   active: boolean;
   start: IsoDate | null;
   due: IsoDate | null;
   data: ProjectsData;
 }) {
-  const opis = series.plan && seriesText(series.plan, series.hours, { active, from: start, due, today: data.today, nowMin: data.nowMin, busy: series.busy, durationMin: series.durationMin });
-  const bezDni = tried && series.errors.dni;
-  const zlaGodzina = tried && series.errors.godzina;
+  const seriesInfo = series.plan && seriesText(series.plan, series.hours, { active, from: start, due, today: data.today, nowMin: data.nowMin, busy: series.busy, durationMin: series.durationMin });
+  const noDays = tried && series.errors.days;
+  const badTime = tried && series.errors.time;
 
   return (
     <div className="flex flex-none flex-col gap-3 rounded-[8px] border border-black/[.07] p-3.5">
@@ -135,10 +133,10 @@ export function SeriesForm({
         <div className={FLD}>
           <span className={LABEL}>Dni</span>
           <ToggleGroup
-            id={ID_DNI}
+            id={DAYS_ID}
             type="multiple"
             aria-label="Dni tygodnia"
-            aria-describedby={bezDni ? `${ID_DNI}-blad` : undefined}
+            aria-describedby={noDays ? `${DAYS_ID}-error` : undefined}
             value={series.days.map(String)}
             onValueChange={(v) => series.set({ days: v.map(Number).sort((a, b) => a - b) })}
             spacing={1.5}
@@ -151,40 +149,40 @@ export function SeriesForm({
           </ToggleGroup>
         </div>
         <div className={FLD}>
-          <label htmlFor={ID_GODZINY} className={LABEL}>
+          <label htmlFor={TIME_ID} className={LABEL}>
             Godzina
           </label>
           <Input
-            id={ID_GODZINY}
+            id={TIME_ID}
             aria-label="Godzina bloków"
             placeholder="gg:mm"
             maxLength={5}
             autoComplete="off"
             value={series.time}
-            aria-invalid={zlaGodzina}
-            aria-describedby={zlaGodzina ? `${ID_GODZINY}-blad` : undefined}
+            aria-invalid={badTime}
+            aria-describedby={badTime ? `${TIME_ID}-error` : undefined}
             onChange={(e) => series.set({ time: e.target.value })}
             className={cn(POLE, "w-[84px] font-sans")}
           />
         </div>
       </div>
-      {bezDni && (
-        <span id={`${ID_DNI}-blad`} role="alert" className={FERR}>
-          {BRAK_DNI}
+      {noDays && (
+        <span id={`${DAYS_ID}-error`} role="alert" className={FERR}>
+          {NO_DAYS}
         </span>
       )}
-      {zlaGodzina && (
-        <span id={`${ID_GODZINY}-blad`} role="alert" className={FERR}>
-          {ZLA_GODZINA}
+      {badTime && (
+        <span id={`${TIME_ID}-error`} role="alert" className={FERR}>
+          {BAD_TIME}
         </span>
       )}
-      {opis?.sum && (
+      {seriesInfo?.sum && (
         <div aria-live="polite" className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <p className="m-0 text-[13px] leading-5 font-medium">{opis.sum}</p>
-            <p className="m-0 text-xs leading-4 text-[#52525b]">{opis.when}</p>
+            <p className="m-0 text-[13px] leading-5 font-medium">{seriesInfo.sum}</p>
+            <p className="m-0 text-xs leading-4 text-[#52525b]">{seriesInfo.when}</p>
           </div>
-          {opis.warn && <p className="m-0 text-xs leading-[18px] text-[#7a5a06]">{opis.warn}</p>}
+          {seriesInfo.warn && <p className="m-0 text-xs leading-[18px] text-[#7a5a06]">{seriesInfo.warn}</p>}
         </div>
       )}
     </div>

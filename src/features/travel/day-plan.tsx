@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { parseAmount } from "@/features/money/model";
-import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
+import { HEADER, PANEL } from "@/features/projects/portfolio-side";
 import { FERR } from "@/features/sport/sport-dialog";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
@@ -133,7 +133,7 @@ export function DayPlan({
 
   return (
     <section id="tp-plan" aria-labelledby="pd-t" className={cn(PANEL, "min-w-0 [animation-delay:120ms]")}>
-      <div className={NAGLOWEK}>
+      <div className={HEADER}>
         <span id="pd-t" className="kk whitespace-nowrap">
           {":: 03 · "}
           <b>Plan dni</b>

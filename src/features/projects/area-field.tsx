@@ -1,6 +1,5 @@
 "use client";
 
-// Obszar projektu (CMProjects .chips, .gf): wybór z „+ Nowy” w oknach projektu i formularz nazwy, wspólny z oknem „Obszary”
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,15 +10,15 @@ import { FERR, FLD, POLE, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { saveArea } from "./area-actions";
 import type { Area } from "./model";
-import { areaInputSchema, ZAJETY_OBSZAR } from "./schemas";
+import { areaInputSchema, AREA_TAKEN } from "./schemas";
 
-export const ID_NOWY_OBSZAR = "pj-nowy-obszar";
+export const NEW_AREA_ID = "pj-new-area";
 
-// Wpisana, ale niedodana nazwa przepadłaby przy zapisie projektu; true = fokus poszedł do jej pola
+// A name that was typed but not added would be lost when the project is saved; true = its field got the focus
 export function focusUnsavedArea() {
-  const pole = document.getElementById("ar-n");
-  if (!(pole instanceof HTMLInputElement) || pole.value.trim() === "") return false;
-  pole.focus();
+  const field = document.getElementById("ar-n");
+  if (!(field instanceof HTMLInputElement) || field.value.trim() === "") return false;
+  field.focus();
   return true;
 }
 
@@ -30,31 +29,30 @@ export function AreaForm({
   onCancel,
 }: {
   areas: Area[];
-  // null = nowy
   area: Area | null;
-  // before: nazwa sprzed zmiany do „Cofnij”
+  // before: the name from before the change, for undo
   onSaved: (a: Area, before?: Area) => void;
   onCancel: () => void;
 }) {
-  const [nazwa, setNazwa] = useState(area?.name ?? "");
-  const [proba, setProba] = useState(false);
-  const [bladSerwera, setBladSerwera] = useState("");
-  const { pending, save: wyslij } = useSave();
+  const [name, setName] = useState(area?.name ?? "");
+  const [tried, setTried] = useState(false);
+  const [serverError, setServerError] = useState("");
+  const { pending, save: send } = useSave();
 
-  const wpisana = nazwa.trim();
-  const zajeta = areas.some((a) => a.id !== area?.id && a.name.toLowerCase() === wpisana.toLowerCase());
-  const bladNazwy = areaInputSchema.shape.name.safeParse(nazwa).error?.issues[0].message ?? (zajeta ? ZAJETY_OBSZAR : "");
-  const blad = (proba && bladNazwy) || bladSerwera;
+  const typed = name.trim();
+  const taken = areas.some((a) => a.id !== area?.id && a.name.toLowerCase() === typed.toLowerCase());
+  const nameError = areaInputSchema.shape.name.safeParse(name).error?.issues[0].message ?? (taken ? AREA_TAKEN : "");
+  const error = (tried && nameError) || serverError;
 
-  async function zapisz() {
-    setProba(true);
-    if (bladNazwy) return document.getElementById("ar-n")?.focus();
-    setBladSerwera("");
-    const w = await wyslij(() => saveArea({ id: area?.id ?? null, name: wpisana }));
-    if (!w) return;
-    if (!w.ok) return setBladSerwera(w.message);
-    const id = area?.id ?? ("id" in w ? w.id : undefined);
-    if (id !== undefined) onSaved({ id, name: wpisana }, "before" in w ? w.before : undefined);
+  async function save() {
+    setTried(true);
+    if (nameError) return document.getElementById("ar-n")?.focus();
+    setServerError("");
+    const result = await send(() => saveArea({ id: area?.id ?? null, name: typed }));
+    if (!result) return;
+    if (!result.ok) return setServerError(result.message);
+    const id = area?.id ?? ("id" in result ? result.id : undefined);
+    if (id !== undefined) onSaved({ id, name: typed }, "before" in result ? result.before : undefined);
   }
 
   return (
@@ -69,21 +67,21 @@ export function AreaForm({
           autoComplete="off"
           maxLength={30}
           placeholder="np. Wolontariat"
-          value={nazwa}
-          aria-invalid={blad !== ""}
-          aria-describedby={blad ? "ar-blad" : undefined}
-          onChange={(e) => setNazwa(e.target.value)}
+          value={name}
+          aria-invalid={error !== ""}
+          aria-describedby={error ? "ar-error" : undefined}
+          onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
-            // Enter w oknie projektu zapisałby cały projekt
+            // In the project dialog Enter would save the whole project
             e.stopPropagation();
-            void zapisz();
+            void save();
           }}
           className={cn(POLE, "bg-white font-sans")}
         />
-        {blad && (
-          <span id="ar-blad" role="alert" className={FERR}>
-            {blad}
+        {error && (
+          <span id="ar-error" role="alert" className={FERR}>
+            {error}
           </span>
         )}
       </div>
@@ -91,7 +89,7 @@ export function AreaForm({
         <Button size="sm" variant="outline" className="border-black/10 bg-white text-[13.5px]" disabled={pending} onClick={onCancel}>
           Anuluj
         </Button>
-        <Button size="sm" className="text-[13.5px]" disabled={pending} onClick={() => void zapisz()}>
+        <Button size="sm" className="text-[13.5px]" disabled={pending} onClick={() => void save()}>
           {area ? "Zapisz" : "Dodaj"}
         </Button>
       </div>
@@ -109,28 +107,28 @@ export function AreaField({
   areas: Area[];
   value: string;
   onChange: (id: string) => void;
-  // Otwarty formularz „Nowy obszar”; stan trzyma okno, bo Escape najpierw zamyka formularz
+  // The dialog holds this state, because Escape closes the form first
   adding: boolean;
   onAdding: (v: boolean) => void;
 }) {
-  // Obszar dodany w tym oknie, zanim przyjdzie z serwera
-  const [dodane, setDodane] = useState<Area[]>([]);
-  const lista = [...areas, ...dodane.filter((d) => !areas.some((a) => a.id === d.id))];
+  // An area added in this dialog, before it arrives from the server
+  const [added, setAdded] = useState<Area[]>([]);
+  const list = [...areas, ...added.filter((d) => !areas.some((a) => a.id === d.id))];
 
   return (
     <div className={FLD}>
       <span className={LABEL}>Obszar</span>
       <div className="flex flex-wrap gap-1.5">
-        {/* contents: „+ Nowy” zawija się razem z obszarami */}
+        {/* contents: "+ Nowy" wraps together with the areas */}
         <ToggleGroup type="single" aria-label="Obszar projektu" value={value} onValueChange={(v) => v && onChange(v)} spacing={1.5} className="contents">
-          {lista.map((a) => (
+          {list.map((a) => (
             <ToggleGroupItem key={a.id} value={a.id} className={cn(DIALOG_CHIP, "max-w-full")}>
               <span className="truncate">{a.name}</span>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
         <Button
-          id={ID_NOWY_OBSZAR}
+          id={NEW_AREA_ID}
           type="button"
           variant="outline"
           aria-expanded={adding}
@@ -142,10 +140,10 @@ export function AreaField({
       </div>
       {adding && (
         <AreaForm
-          areas={lista}
+          areas={list}
           area={null}
           onSaved={(a) => {
-            setDodane((d) => [...d, a]);
+            setAdded((d) => [...d, a]);
             onChange(a.id);
             onAdding(false);
           }}

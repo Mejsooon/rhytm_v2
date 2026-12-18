@@ -5,7 +5,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { Bed, CarFront, Footprints, MapPin } from "lucide-react";
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
+import { HEADER, PANEL } from "@/features/projects/portfolio-side";
 import { plPlural } from "@/features/sport/model";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
@@ -135,7 +135,7 @@ export function RouteMap({
 
   return (
     <section aria-labelledby="mp-t" className={cn(PANEL, "min-w-0 overflow-hidden [animation-delay:90ms]")}>
-      <div className={NAGLOWEK}>
+      <div className={HEADER}>
         <span id="mp-t" className="kk whitespace-nowrap">
           {":: 02 · "}
           <b>Mapa trasy</b>

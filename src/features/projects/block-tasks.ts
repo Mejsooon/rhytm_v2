@@ -1,8 +1,7 @@
 "use server";
 
-// Zadania projektu na liście bloku (CMBlockTasks). Zadanie jest jedno, a wiersz `tasks` tylko na nie wskazuje: odhaczanie
-// i tytuł wiążą wyzwalacze z 20261223100000_projekty.sql. Zadanie stoi najwyżej w jednym nadchodzącym bloku, więc
-// wybranie go w innym przenosi ten sam wiersz.
+// A task exists once and a `tasks` row only points to it: triggers from `20261223100000_projekty.sql` link the check and
+// the title. A task is in at most one upcoming block, so choosing it in another one moves the same row.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -18,34 +17,34 @@ import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { loadProjects } from "./load-projects";
-import { DNI, dm, milestoneLabel, type Project } from "./model";
+import { DAYS, dm, milestoneLabel, type Project } from "./model";
 import { idSchema } from "./schemas";
 
-const BLAD_LISTY = "Nie udało się wczytać zadań projektu.";
-const PO_BLOKU = "Ten blok już się skończył.";
+const LIST_ERROR = "Nie udało się wczytać zadań projektu.";
+const BLOCK_OVER = "Ten blok już się skończył.";
 
-// `sub`: „do 18.11 · teraz pt. 20.11”; moves = zadanie stoi w innym nadchodzącym bloku
+// `sub`: "do 18.11 · teraz pt. 20.11"; moves = the task is in another upcoming block
 export type BlockTaskOption = { id: string; title: string; milestone: string; sub: string; moves: boolean };
-type Wystapienie = { blockId: string; date: IsoDate };
+type OccurrenceRef = { blockId: string; date: IsoDate };
 
-const wierszSchema = z.object({ id: idSchema, block_id: idSchema, occurrence_date: isoDateSchema, due_date: isoDateSchema.nullable() });
+const rowSchema = z.object({ id: idSchema, block_id: idSchema, occurrence_date: isoDateSchema, due_date: isoDateSchema.nullable() });
 const undoSchema = z.object({
   inserted: z.array(idSchema).max(500),
-  moved: z.array(wierszSchema).max(500),
-  deleted: z.array(wierszSchema.extend({ title: z.string().min(1).max(200), position: z.number().int(), project_task_id: idSchema })).max(500),
+  moved: z.array(rowSchema).max(500),
+  deleted: z.array(rowSchema.extend({ title: z.string().min(1).max(200), position: z.number().int(), project_task_id: idSchema })).max(500),
 });
 export type BlockTasksUndo = z.infer<typeof undoSchema>;
 
-const zapisSchema = z.object({
+const saveSchema = z.object({
   blockId: idSchema,
-  // ORYGINALNA data wystąpienia
+  // The ORIGINAL date of the occurrence
   date: isoDateSchema,
   taskIds: z.array(idSchema).max(200),
-  // add: dopina do listy; set: lista zadań projektu ma być dokładnie taka, a zadania innego projektu schodzą z bloku
+  // add: pins to the list; set: the project's list is to be exactly this, and other projects' tasks leave the block
   mode: z.enum(["add", "set"]),
 });
 
-async function zaloguj() {
+async function authenticate() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -54,204 +53,202 @@ async function zaloguj() {
   return { supabase, userId: user.id };
 }
 
-function odswiez() {
-  for (const adres of ["/kalendarz", "/dzis", "/nawyki", "/projekty"]) revalidatePath(adres);
+function refresh() {
+  for (const path of ["/kalendarz", "/dzis", "/nawyki", "/projekty"]) revalidatePath(path);
   revalidatePath("/projekty/[id]", "page");
 }
 
-async function teraz(supabase: SupabaseClient<Database>, userId: string) {
+async function loadNow(supabase: SupabaseClient<Database>, userId: string) {
   const { timezone } = await loadCalendarProfile(supabase, userId);
   return { today: todayIso(timezone), nowMin: minutesNow(timezone) };
 }
 
-// Otwarte zadania żywego projektu: według kamieni, na końcu bez kamienia
-const otwarte = (p: Project) =>
+const openTasks = (p: Project) =>
   p.status !== "wip" && p.status !== "plan"
     ? []
     : [...p.milestones.map((m) => m.id), null].flatMap((m) => p.tasks.filter((t) => t.status !== "done" && t.milestoneId === m));
 
-type Wiersz = { id: string; block_id: string; occurrence_date: string; due_date: string | null; project_task_id: string | null };
+type Row = { id: string; block_id: string; occurrence_date: string; due_date: string | null; project_task_id: string | null };
 
-// Otwarte wiersze z dzisiejszych bloków, które właśnie trwają i nie mają decyzji: takie zadanie też już gdzieś stoi
-async function zTrwajacych<T extends Wiersz>(supabase: SupabaseClient<Database>, wiersze: T[], today: IsoDate, nowMin: number): Promise<T[]> {
-  const dzisiejsze = wiersze.filter((w) => w.due_date === today);
-  if (dzisiejsze.length === 0) return [];
-  const { data: decyzje } = await supabase
+// Open rows from today's blocks that are running right now without a decision: such a task already has its place too
+async function ongoingRows<T extends Row>(supabase: SupabaseClient<Database>, rows: T[], today: IsoDate, nowMin: number): Promise<T[]> {
+  const dueToday = rows.filter((row) => row.due_date === today);
+  if (dueToday.length === 0) return [];
+  const { data: decisions } = await supabase
     .from("block_statuses")
     .select("block_id, occurrence_date")
-    .in("block_id", [...new Set(dzisiejsze.map((w) => w.block_id))])
+    .in("block_id", [...new Set(dueToday.map((row) => row.block_id))])
     .not("status", "is", null);
-  const trwa = await Promise.all(
-    dzisiejsze.map(async (w) => {
-      if (decyzje?.some((d) => d.block_id === w.block_id && d.occurrence_date === w.occurrence_date)) return false;
-      const o = (await loadOccurrence(supabase, w.block_id, w.occurrence_date))?.occurrence;
+  const pending = await Promise.all(
+    dueToday.map(async (row) => {
+      if (decisions?.some((d) => d.block_id === row.block_id && d.occurrence_date === row.occurrence_date)) return false;
+      const o = (await loadOccurrence(supabase, row.block_id, row.occurrence_date))?.occurrence;
       return o !== undefined && o.date === today && o.startMin <= nowMin && nowMin < o.startMin + o.durationMin;
     }),
   );
-  return dzisiejsze.filter((_, i) => trwa[i]);
+  return dueToday.filter((_, i) => pending[i]);
 }
 
-// Lista „Dodaj z projektu”. `at`: wystąpienie edytowanego bloku; `pinned` to jego otwarte zadania z tej listy.
+// `at`: the occurrence of the edited block; `pinned` are its open tasks from this list
 export async function loadBlockTaskOptions(
   projectId: string,
-  at: Wystapienie | null,
+  at: OccurrenceRef | null,
 ): Promise<{ ok: true; options: BlockTaskOption[]; pinned: string[]; today: IsoDate; nowMin: number } | { ok: false; message: string }> {
-  const { supabase, userId } = await zaloguj();
-  if (!idSchema.safeParse(projectId).success) return { ok: false, message: BLAD_LISTY };
+  const { supabase, userId } = await authenticate();
+  if (!idSchema.safeParse(projectId).success) return { ok: false, message: LIST_ERROR };
   try {
-    const dane = await loadProjects(supabase, userId, projectId);
-    const p = dane.projects[0];
-    if (!p) return { ok: false, message: BLAD_LISTY };
-    const zadania = otwarte(p);
-    const { data: wiersze, error } = await supabase
+    const projectData = await loadProjects(supabase, userId, projectId);
+    const p = projectData.projects[0];
+    if (!p) return { ok: false, message: LIST_ERROR };
+    const tasks = openTasks(p);
+    const { data: rows, error } = await supabase
       .from("tasks")
       .select("id, block_id, occurrence_date, due_date, project_task_id")
       .eq("user_id", userId)
       .eq("done", false)
-      .in("project_task_id", zadania.map((t) => t.id))
+      .in("project_task_id", tasks.map((t) => t.id))
       .order("due_date", { ascending: false });
-    if (error) return { ok: false, message: BLAD_LISTY };
-    const tutaj = (w: { block_id: string | null; occurrence_date: string | null }) => at !== null && w.block_id === at.blockId && w.occurrence_date === at.date;
-    const pinned = new Set(wiersze.filter(tutaj).map((w) => w.project_task_id));
-    const trwajace = await zTrwajacych(supabase, wiersze.filter((w) => !tutaj(w)), dane.today, dane.nowMin);
-    const dzien = (d: IsoDate) => `${DNI[weekdayOf(d)]} ${dm(d)}`;
+    if (error) return { ok: false, message: LIST_ERROR };
+    const isHere = (row: { block_id: string | null; occurrence_date: string | null }) => at !== null && row.block_id === at.blockId && row.occurrence_date === at.date;
+    const pinned = new Set(rows.filter(isHere).map((row) => row.project_task_id));
+    const ongoing = await ongoingRows(supabase, rows.filter((row) => !isHere(row)), projectData.today, projectData.nowMin);
+    const dayLabel = (d: IsoDate) => `${DAYS[weekdayOf(d)]} ${dm(d)}`;
     return {
       ok: true,
-      today: dane.today,
-      nowMin: dane.nowMin,
-      pinned: zadania.filter((t) => pinned.has(t.id)).map((t) => t.id),
-      options: zadania.map((t) => {
-        const kamien = p.milestones.find((m) => m.id === t.milestoneId);
-        const gdzie = pinned.has(t.id) ? null : (t.block?.date ?? (trwajace.some((w) => w.project_task_id === t.id) ? dane.today : null));
-        // Miniony blok pamięta niezrobione zadanie, a ono jest znów do zaplanowania
-        const minione = gdzie || pinned.has(t.id) ? undefined : wiersze.find((w) => w.project_task_id === t.id && w.due_date !== null && w.due_date < dane.today);
+      today: projectData.today,
+      nowMin: projectData.nowMin,
+      pinned: tasks.filter((t) => pinned.has(t.id)).map((t) => t.id),
+      options: tasks.map((t) => {
+        const milestone = p.milestones.find((m) => m.id === t.milestoneId);
+        const plannedOn = pinned.has(t.id) ? null : (t.block?.date ?? (ongoing.some((row) => row.project_task_id === t.id) ? projectData.today : null));
+        // A past block remembers a task that was not done, and that task is to be planned again
+        const pastRow = plannedOn || pinned.has(t.id) ? undefined : rows.find((row) => row.project_task_id === t.id && row.due_date !== null && row.due_date < projectData.today);
         return {
           id: t.id,
           title: t.title,
-          milestone: kamien ? milestoneLabel(kamien, p.milestones) : "Bez kamienia",
-          sub: [t.due && `do ${dm(t.due)}`, gdzie ? `teraz ${dzien(gdzie)}` : minione ? `niezrobione ${dzien(minione.due_date!)}` : null].filter(Boolean).join(" · "),
-          moves: gdzie !== null,
+          milestone: milestone ? milestoneLabel(milestone, p.milestones) : "Bez kamienia",
+          sub: [t.due && `do ${dm(t.due)}`, plannedOn ? `teraz ${dayLabel(plannedOn)}` : pastRow ? `niezrobione ${dayLabel(pastRow.due_date!)}` : null].filter(Boolean).join(" · "),
+          moves: plannedOn !== null,
         };
       }),
     };
   } catch (e) {
     console.error("loadBlockTaskOptions", e);
-    return { ok: false, message: BLAD_LISTY };
+    return { ok: false, message: LIST_ERROR };
   }
 }
 
 export async function setBlockTasks(
-  input: z.input<typeof zapisSchema>,
+  input: z.input<typeof saveSchema>,
 ): Promise<{ ok: true; added: number; moved: number; undo: BlockTasksUndo } | { ok: false; message: string }> {
-  const { supabase, userId } = await zaloguj();
-  const parsed = zapisSchema.safeParse(input);
+  const { supabase, userId } = await authenticate();
+  const parsed = saveSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
   const { blockId, date, mode } = parsed.data;
-  const wybrane = new Set(parsed.data.taskIds);
+  const chosen = new Set(parsed.data.taskIds);
 
-  const wczytane = await loadOccurrence(supabase, blockId, date);
-  if (!wczytane) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
-  const { occurrence: o } = wczytane;
-  const { today, nowMin } = await teraz(supabase, userId);
-  const poBloku = o.date < today || (o.date === today && o.startMin + o.durationMin <= nowMin);
+  const loaded = await loadOccurrence(supabase, blockId, date);
+  if (!loaded) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
+  const { occurrence: o } = loaded;
+  const { today, nowMin } = await loadNow(supabase, userId);
+  const isOver = o.date < today || (o.date === today && o.startMin + o.durationMin <= nowMin);
 
-  const [powiazanie, lista] = await Promise.all([
+  const [link, list] = await Promise.all([
     supabase.from("project_blocks").select("project_id").eq("block_id", blockId).maybeSingle(),
     supabase.from("tasks").select("id, block_id, occurrence_date, due_date, title, position, done, project_task_id, project_tasks(project_id)").eq("user_id", userId).eq("block_id", blockId).not("project_task_id", "is", null),
   ]);
-  if (powiazanie.error || lista.error) return { ok: false, message: BLAD_ZAPISU };
-  const projekt = powiazanie.data?.project_id ?? null;
+  if (link.error || list.error) return { ok: false, message: BLAD_ZAPISU };
+  const projectId = link.data?.project_id ?? null;
 
   const undo: BlockTasksUndo = { inserted: [], moved: [], deleted: [] };
-  const naLiscie = lista.data.filter((w) => w.occurrence_date === date);
-  const doDodania = [...wybrane].filter((id) => !naLiscie.some((w) => w.project_task_id === id));
-  let przeniesione = 0;
+  const onList = list.data.filter((row) => row.occurrence_date === date);
+  const toAdd = [...chosen].filter((id) => !onList.some((row) => row.project_task_id === id));
+  let movedCount = 0;
 
-  if (doDodania.length > 0) {
-    if (poBloku) return { ok: false, message: PO_BLOKU };
-    const dane = projekt === null ? null : await loadProjects(supabase, userId, projekt).catch(() => null);
-    const zadania = dane?.projects[0] ? otwarte(dane.projects[0]).filter((t) => doDodania.includes(t.id)) : [];
-    if (zadania.length < doDodania.length) return { ok: false, message: "Lista zadań się zmieniła. Otwórz ją jeszcze raz." };
+  if (toAdd.length > 0) {
+    if (isOver) return { ok: false, message: BLOCK_OVER };
+    const projectData = projectId === null ? null : await loadProjects(supabase, userId, projectId).catch(() => null);
+    const tasks = projectData?.projects[0] ? openTasks(projectData.projects[0]).filter((t) => toAdd.includes(t.id)) : [];
+    if (tasks.length < toAdd.length) return { ok: false, message: "Lista zadań się zmieniła. Otwórz ją jeszcze raz." };
 
-    const { data: otwarteWiersze, error: bladWierszy } = await supabase
+    const { data: openRows, error: rowsError } = await supabase
       .from("tasks")
       .select("id, block_id, occurrence_date, due_date, project_task_id")
       .eq("user_id", userId)
       .eq("done", false)
-      .in("project_task_id", doDodania);
-    if (bladWierszy) return { ok: false, message: BLAD_ZAPISU };
-    const trwajace = await zTrwajacych(supabase, otwarteWiersze, today, nowMin);
-    // Gdzie zadanie stoi teraz: trwający blok i nadchodzące
-    const miejsca = new Map(zadania.map((t) => [t.id, [...trwajace.filter((w) => w.project_task_id === t.id).map((w) => w.id), ...t.future.map((b) => b.rowId)]]));
-    const przenoszone = zadania.filter((t) => miejsca.get(t.id)!.length > 0);
-    const nadmiarowe = przenoszone.flatMap((t) => miejsca.get(t.id)!.slice(1));
-    if (przenoszone.length > 0) {
-      const idy = przenoszone.map((t) => miejsca.get(t.id)![0]);
-      const { data: przed, error } = await supabase.from("tasks").select("id, block_id, occurrence_date, due_date, title, position, project_task_id").in("id", [...idy, ...nadmiarowe]);
+      .in("project_task_id", toAdd);
+    if (rowsError) return { ok: false, message: BLAD_ZAPISU };
+    const ongoing = await ongoingRows(supabase, openRows, today, nowMin);
+    const places = new Map(tasks.map((t) => [t.id, [...ongoing.filter((row) => row.project_task_id === t.id).map((row) => row.id), ...t.future.map((b) => b.rowId)]]));
+    const toMove = tasks.filter((t) => places.get(t.id)!.length > 0);
+    const surplus = toMove.flatMap((t) => places.get(t.id)!.slice(1));
+    if (toMove.length > 0) {
+      const ids = toMove.map((t) => places.get(t.id)![0]);
+      const { data: rowsBefore, error } = await supabase.from("tasks").select("id, block_id, occurrence_date, due_date, title, position, project_task_id").in("id", [...ids, ...surplus]);
       if (error) return { ok: false, message: BLAD_ZAPISU };
-      const { error: blad } = await supabase.from("tasks").update({ block_id: blockId, occurrence_date: date, due_date: o.date }).in("id", idy);
-      if (blad) return { ok: false, message: BLAD_ZAPISU };
-      undo.moved = z.array(wierszSchema).parse(przed.filter((w) => idy.includes(w.id)));
-      przeniesione = idy.length;
-      if (nadmiarowe.length > 0) {
-        const { error: bladUsuniecia } = await supabase.from("tasks").delete().in("id", nadmiarowe);
-        if (bladUsuniecia) return wycofaj(supabase, userId, undo);
-        undo.deleted = undoSchema.shape.deleted.parse(przed.filter((w) => nadmiarowe.includes(w.id)));
+      const { error: moveError } = await supabase.from("tasks").update({ block_id: blockId, occurrence_date: date, due_date: o.date }).in("id", ids);
+      if (moveError) return { ok: false, message: BLAD_ZAPISU };
+      undo.moved = z.array(rowSchema).parse(rowsBefore.filter((row) => ids.includes(row.id)));
+      movedCount = ids.length;
+      if (surplus.length > 0) {
+        const { error: deleteError } = await supabase.from("tasks").delete().in("id", surplus);
+        if (deleteError) return rollBack(supabase, userId, undo);
+        undo.deleted = undoSchema.shape.deleted.parse(rowsBefore.filter((row) => surplus.includes(row.id)));
       }
     }
 
-    const nowe = zadania.filter((t) => miejsca.get(t.id)!.length === 0);
-    if (nowe.length > 0) {
+    const fresh = tasks.filter((t) => places.get(t.id)!.length === 0);
+    if (fresh.length > 0) {
       const { data, error } = await supabase
         .from("tasks")
-        .insert(nowe.map((t) => ({ user_id: userId, title: t.title, block_id: blockId, occurrence_date: date, due_date: o.date, project_task_id: t.id })))
+        .insert(fresh.map((t) => ({ user_id: userId, title: t.title, block_id: blockId, occurrence_date: date, due_date: o.date, project_task_id: t.id })))
         .select("id");
-      if (error) return wycofaj(supabase, userId, undo);
-      undo.inserted = data.map((w) => w.id);
+      if (error) return rollBack(supabase, userId, undo);
+      undo.inserted = data.map((row) => row.id);
     }
   }
 
   if (mode === "set") {
-    // Odznaczone schodzą z tego terminu, a zadania innego projektu z całej reszty bloku. Zrobione i minione zostają.
-    const zbedne = lista.data.filter((w) => {
-      if (w.done || w.project_task_id === null) return false;
-      const ten = w.occurrence_date === date;
-      if (ten ? poBloku : w.due_date === null || w.due_date < today) return false;
-      return w.project_tasks?.project_id !== projekt || (ten && !wybrane.has(w.project_task_id));
+    // Unchecked tasks leave this date, another project's tasks leave the whole rest of the block. Done and past ones
+    // stay.
+    const redundant = list.data.filter((row) => {
+      if (row.done || row.project_task_id === null) return false;
+      const sameDay = row.occurrence_date === date;
+      if (sameDay ? isOver : row.due_date === null || row.due_date < today) return false;
+      return row.project_tasks?.project_id !== projectId || (sameDay && !chosen.has(row.project_task_id));
     });
-    if (zbedne.length > 0) {
-      const { error } = await supabase.from("tasks").delete().in("id", zbedne.map((w) => w.id));
-      if (error) return wycofaj(supabase, userId, undo);
-      undo.deleted.push(...undoSchema.shape.deleted.parse(zbedne));
+    if (redundant.length > 0) {
+      const { error } = await supabase.from("tasks").delete().in("id", redundant.map((row) => row.id));
+      if (error) return rollBack(supabase, userId, undo);
+      undo.deleted.push(...undoSchema.shape.deleted.parse(redundant));
     }
   }
 
-  odswiez();
-  return { ok: true, added: doDodania.length, moved: przeniesione, undo };
+  refresh();
+  return { ok: true, added: toAdd.length, moved: movedCount, undo };
 }
 
-// Błąd w połowie zapisu: oddajemy to, co już poszło, i pokazujemy zwykły błąd
-async function wycofaj(supabase: SupabaseClient<Database>, userId: string, undo: BlockTasksUndo) {
-  await przywroc(supabase, userId, undo);
+// An error halfway through: return what has already been written and show a generic error
+async function rollBack(supabase: SupabaseClient<Database>, userId: string, undo: BlockTasksUndo) {
+  await restoreRows(supabase, userId, undo);
   return { ok: false as const, message: BLAD_ZAPISU };
 }
 
-async function przywroc(supabase: SupabaseClient<Database>, userId: string, undo: BlockTasksUndo): Promise<boolean> {
+async function restoreRows(supabase: SupabaseClient<Database>, userId: string, undo: BlockTasksUndo): Promise<boolean> {
   let ok = true;
-  // Odhaczone w międzyczasie zostaje na liście bloku
+  // A task checked in the meantime stays on the block list
   if (undo.inserted.length > 0) ok = !(await supabase.from("tasks").delete().in("id", undo.inserted).eq("done", false)).error && ok;
-  for (const { id, ...miejsce } of undo.moved) ok = !(await supabase.from("tasks").update(miejsce).eq("id", id)).error && ok;
+  for (const { id, ...place } of undo.moved) ok = !(await supabase.from("tasks").update(place).eq("id", id)).error && ok;
   if (undo.deleted.length > 0)
-    ok = !(await supabase.from("tasks").insert(undo.deleted.map((w) => ({ ...w, user_id: userId })))).error && ok;
+    ok = !(await supabase.from("tasks").insert(undo.deleted.map((row) => ({ ...row, user_id: userId })))).error && ok;
   return ok;
 }
 
-// „Cofnij” po przypięciu, odpięciu i po zapisie okna bloku
 export async function undoBlockTasks(undo: BlockTasksUndo): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   const parsed = undoSchema.safeParse(undo);
   if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
-  const ok = await przywroc(supabase, userId, parsed.data);
-  odswiez();
+  const ok = await restoreRows(supabase, userId, parsed.data);
+  refresh();
   return ok ? { ok: true } : { ok: false, message: BLAD_ZAPISU };
 }
