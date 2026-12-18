@@ -12,7 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { daysBetween } from "@/features/projects/model";
 import { MENU, MENU_ITEM } from "@/features/projects/projects-table";
 import { plPlural } from "@/features/sport/model";
-import { ETYKIETA, FLD } from "@/features/sport/sport-dialog";
+import { LABEL, FLD } from "@/features/sport/sport-dialog";
 import { useVault } from "@/features/vault/vault-provider";
 import { cn } from "@/lib/utils";
 import { accessTime, readAccessLog, type AccessEvent } from "./access-log";
@@ -176,7 +176,7 @@ function Fields({
   return (
     <div className="flex flex-col gap-3.5 px-6 pt-4 pb-5">
       <div className={FLD}>
-        <span className={cn(ETYKIETA, "leading-5")}>Login</span>
+        <span className={cn(LABEL, "leading-5")}>Login</span>
         <div className={FRAME}>
           <span title={entry.login} className="min-w-0 flex-1 truncate text-sm">
             {entry.login || "—"}
@@ -310,7 +310,7 @@ function Secret({
 
   return (
     <>
-      <span className={cn(ETYKIETA, "leading-5")}>{label}</span>
+      <span className={cn(LABEL, "leading-5")}>{label}</span>
       <div className={FRAME}>
         {visible ? (
           // Long text wraps and spaces stay; translate="no" keeps it away from the browser's translator

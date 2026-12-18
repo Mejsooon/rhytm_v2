@@ -14,7 +14,7 @@ import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
 import { useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { useSportClock } from "@/features/sport/use-sport-clock";
-import { dataKrotko } from "@/features/sport/week-model";
+import { shortDay } from "@/features/sport/week-model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { deleteHabit, setHabitArchived, setHabitPinned, setHabitReminder, undoHabitArchive } from "./actions";
@@ -135,7 +135,7 @@ export function HabitsView({
         ? partial
           ? `„${h.name}”: ${partial}`
           : `${value.done ? "Odhaczono" : "Cofnięto"} „${h.name}”`
-        : `„${h.name}”, ${dataKrotko(date)}: ${partial ?? (value.done ? "odhaczone" : "cofnięte")}`,
+        : `„${h.name}”, ${shortDay(date)}: ${partial ?? (value.done ? "odhaczone" : "cofnięte")}`,
       {
         id,
         // The server will not take back checks outside the current plan
@@ -231,7 +231,7 @@ export function HabitsView({
           <div className={cn("flex flex-wrap items-end justify-between gap-4", ENTRANCE)}>
             <div>
               <span className="kk">
-                {`:: 01 · Nawyki i sen · ${dataKrotko(today)} · teraz ${formatClockTime(Math.floor(nowMin / 60), nowMin % 60, clock)}`}
+                {`:: 01 · Nawyki i sen · ${shortDay(today)} · teraz ${formatClockTime(Math.floor(nowMin / 60), nowMin % 60, clock)}`}
               </span>
               <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
                 Nawyki<span className="text-[#8a8a86]"> / i sen</span>

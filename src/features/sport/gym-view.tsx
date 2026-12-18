@@ -1,27 +1,28 @@
 "use client";
 
-// Zakończony trening pokazuje podsumowanie; „Edytuj” otwiera ten sam wpis, „Gotowe” wraca.
 import { useState } from "react";
 
 import { GymLog } from "./gym-log";
 import { GymSummary } from "./gym-summary";
 import type { WorkoutData } from "./load-sport";
 
-// initial: termin z adresu (szybkie dodawanie z godziną), gdy otwarty plan ma inny; plan zmienia dopiero zapis
+// initial: the schedule from the address (quick add with a time) when the opened plan has another one; only saving
+// changes the plan
 export function GymView({ data, initial = null }: { data: WorkoutData; initial?: { date: string; start: string } | null }) {
-  // Wpis zostaje otwarty, aż sam powie, że skończył: trening bywa już zapisany, a okno ma jeszcze błąd do ponowienia
-  const [wpis, setWpis] = useState(!data.session.completed);
-  // Next trzyma ekran w pamięci, więc po „Anuluj” zaplanowany trening otwiera się następnym razem od nowa
-  const [proba, setProba] = useState(0);
-  return data.session.completed && !wpis ? (
-    <GymSummary data={data} onEdit={() => setWpis(true)} />
+  // The log stays open until it says it is done: the workout may already be saved while the dialog still has an error
+  // to retry
+  const [logOpen, setLogOpen] = useState(!data.session.completed);
+  // Next keeps the screen in memory, so after a cancellation the planned workout opens from scratch next time
+  const [attempt, setAttempt] = useState(0);
+  return data.session.completed && !logOpen ? (
+    <GymSummary data={data} onEdit={() => setLogOpen(true)} />
   ) : (
     <GymLog
-      key={`${proba}|${initial?.date}|${initial?.start}`}
+      key={`${attempt}|${initial?.date}|${initial?.start}`}
       data={data}
       initial={data.session.completed ? null : initial}
-      onDone={() => setWpis(false)}
-      onCancelled={() => setProba(proba + 1)}
+      onDone={() => setLogOpen(false)}
+      onCancelled={() => setAttempt(attempt + 1)}
     />
   );
 }

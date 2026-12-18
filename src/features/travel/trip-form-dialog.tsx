@@ -14,7 +14,7 @@ import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { LABEL } from "@/features/learn/genres-dialog";
 import { parseAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
-import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, INPUT, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { createTrip, lookupCity, undoCreateTrip } from "./actions";
@@ -145,7 +145,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
     if (id) router.push(`/podroze/${id}`);
   }
 
-  const pole = { autoComplete: "off", className: cn(POLE, "font-sans") };
+  const pole = { autoComplete: "off", className: cn(INPUT, "font-sans") };
   const polaDat = { full: true, today: data.today, weekStart: data.weekStart, shortcuts: [], className: "w-full" };
   return (
     <SportDialog
@@ -262,7 +262,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
                 aria-invalid={proba && dobryBudzet === null}
                 aria-describedby={proba && dobryBudzet === null ? "nw-budzet-blad" : undefined}
                 onChange={(e) => setBudzet(e.target.value)}
-                className={cn(POLE, "w-full pr-9 font-sans")}
+                className={cn(INPUT, "w-full pr-9 font-sans")}
               />
               <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground">
                 {data.currency}

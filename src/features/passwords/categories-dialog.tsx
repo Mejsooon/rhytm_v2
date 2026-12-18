@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
-import { BLAD_ZAPISU, FLD, SportDialog } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, FLD, SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { deleteCategory, saveCategory, undoDeleteCategory } from "./category-actions";
 import { CategoryForm } from "./category-field";
@@ -63,7 +63,7 @@ export function CategoriesDialog({ data, onClose }: { data: PasswordsData; onClo
     // After a successful removal the row is about to disappear, so it stays blocked until "Cofnij"
     if (!result?.ok) {
       inProgress.current.delete(c.id);
-      toast.error(result?.message ?? BLAD_ZAPISU);
+      toast.error(result?.message ?? SAVE_ERROR);
       // For example a password added in another tab: the fresh list shows that a target must be chosen
       return router.refresh();
     }

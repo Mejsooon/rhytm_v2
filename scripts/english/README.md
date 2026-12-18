@@ -11,6 +11,7 @@ The rules are in `CLAUDE.md` ("Kod"). This folder holds the tool, the shared glo
    |-------|---------|
    | `names` | `{ old: new }` for the whole folder, on top of `glossary.json` |
    | `fileNames` | `{ file: { old: new } }`, wins over `names` in that file |
+   | `at` | `{ file: { line: { old: new } } }`, one declaration, for names with several meanings; wins over `fileNames` |
    | `strings` | `{ old: new }`, code strings inside the folder, such as union members |
    | `testIds` | `{ old: new }`, also replaced in e2e and other modules |
    | `titles` | `{ file: { line: text } }`, test titles by the `T` line numbers |

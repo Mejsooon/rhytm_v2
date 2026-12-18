@@ -1,6 +1,5 @@
 "use client";
 
-// „Filtry” i „Sortuj” nad historią treningów (CMSport .fpop, .spop)
 import { useState } from "react";
 import { ArrowDownUp, Check, ListFilter } from "lucide-react";
 
@@ -21,16 +20,16 @@ import { cn } from "@/lib/utils";
 import { plPlural, SPORT_STATUS_LABEL, type SportStatus } from "./model";
 import { activeFilterCount, type HistoryFilter } from "./sport-table-model";
 
-// .btn.s; zielony, gdy filtr albo sortowanie odbiega od domyślnego
+// Green when a filter or the sorting differs from the default
 const BTN = "border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-3";
 const BTN_ON = "border-[#cfe3d5] bg-[#ecf5ee] text-[#2f5239] hover:bg-[#ecf5ee] hover:text-[#2f5239]";
-const ETYKIETA = "block px-2 pt-1.5 pb-1 text-[11px] leading-4 font-medium text-muted-foreground";
-// .seg z makiety: białe pole z ramką, wybrany szary
+const LABEL = "block px-2 pt-1.5 pb-1 text-[11px] leading-4 font-medium text-muted-foreground";
+// .seg from the mockup: a white box with a border, the selected one gray
 export const SEG = "overflow-hidden rounded-md border border-black/10 bg-white shadow-xs";
 export const SEG_ITEM =
   "h-8 border-l border-black/10 px-3 text-[13.5px] font-medium text-[#52525b] first:border-l-0 hover:bg-black/[.03] hover:text-[#18181b] focus-visible:ring-inset data-[state=on]:bg-black/[.06] data-[state=on]:text-[#18181b]";
 
-const SORTY: { by: HistoryFilter["sort"]["by"]; t: string }[] = [
+const SORTS: { by: HistoryFilter["sort"]["by"]; t: string }[] = [
   { by: "date", t: "Data" },
   { by: "distance", t: "Dystans" },
   { by: "duration", t: "Czas trwania" },
@@ -47,28 +46,27 @@ export function SportFilters({
 }: {
   filter: HistoryFilter;
   onChange: (f: HistoryFilter) => void;
-  // „Wyczyść”: filtry, szukanie i zakładka
   onClear: () => void;
-  // Ile wierszy da dany stan w tej zakładce
+  // How many rows a status gives in this tab
   count: (s: SportStatus) => number;
   resultCount: number;
 }) {
-  const [otwarty, setOtwarty] = useState(false);
-  const aktywne = activeFilterCount(filter);
-  // „Do potwierdzenia” (makieta go nie ma) tylko wtedy, gdy taki trening jest na liście
-  const stany = (["done", "missed", "live", "toConfirm"] as const).filter(
+  const [isOpen, setIsOpen] = useState(false);
+  const activeCount = activeFilterCount(filter);
+  // "Do potwierdzenia" (not in the mockup) only when the list has such a workout
+  const shownStatuses = (["done", "missed", "live", "toConfirm"] as const).filter(
     (s) => s !== "toConfirm" || count(s) > 0 || filter.statuses.includes(s),
   );
 
   return (
-    <Popover open={otwarty} onOpenChange={setOtwarty}>
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="outline" className={cn(BTN, aktywne > 0 && BTN_ON)}>
+        <Button size="sm" variant="outline" className={cn(BTN, activeCount > 0 && BTN_ON)}>
           <ListFilter aria-hidden="true" className="size-3.5" />
           Filtry
-          {aktywne > 0 && (
+          {activeCount > 0 && (
             <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#3f7350] px-1 font-mono text-[11px] text-white tabular-nums">
-              {aktywne}
+              {activeCount}
             </span>
           )}
         </Button>
@@ -81,7 +79,7 @@ export function SportFilters({
       >
         <div className="flex items-center justify-between px-2 py-1">
           <b className="font-semibold">Filtry</b>
-          {aktywne > 0 && (
+          {activeCount > 0 && (
             <button
               type="button"
               onClick={onClear}
@@ -91,7 +89,7 @@ export function SportFilters({
             </button>
           )}
         </div>
-        <span className={ETYKIETA}>Stan</span>
+        <span className={LABEL}>Stan</span>
         <ToggleGroup
           type="multiple"
           aria-label="Stan"
@@ -100,7 +98,7 @@ export function SportFilters({
           onValueChange={(v) => onChange({ ...filter, statuses: v as SportStatus[] })}
           className="flex-wrap px-2 pb-1.5"
         >
-          {stany.map((s) => (
+          {shownStatuses.map((s) => (
             <ToggleGroupItem
               key={s}
               value={s}
@@ -111,7 +109,7 @@ export function SportFilters({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <span className={ETYKIETA}>Wysiłek co najmniej</span>
+        <span className={LABEL}>Wysiłek co najmniej</span>
         <ToggleGroup
           type="single"
           aria-label="Minimalny wysiłek"
@@ -125,15 +123,15 @@ export function SportFilters({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {([["onlyRecords", "Tylko z rekordem"], ["onlyNotes", "Tylko z notatką"]] as const).map(([pole, t]) => (
-          <label key={pole} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-[7px] hover:bg-[#f4f4f5]">
-            <Switch checked={filter[pole]} onCheckedChange={(v) => onChange({ ...filter, [pole]: v })} />
+        {([["onlyRecords", "Tylko z rekordem"], ["onlyNotes", "Tylko z notatką"]] as const).map(([field, t]) => (
+          <label key={field} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-[7px] hover:bg-[#f4f4f5]">
+            <Switch checked={filter[field]} onCheckedChange={(v) => onChange({ ...filter, [field]: v })} />
             {t}
           </label>
         ))}
         <div className="mt-1 flex items-center justify-between border-t border-[#f0f0f2] px-2 pt-2 pb-0.5">
           <span className="font-mono text-xs text-[#52525b] tabular-nums">{plPlural(resultCount, "trening", "treningi", "treningów")}</span>
-          <Button size="sm" className="text-[13.5px]" onClick={() => setOtwarty(false)}>
+          <Button size="sm" className="text-[13.5px]" onClick={() => setIsOpen(false)}>
             Pokaż
           </Button>
         </div>
@@ -143,27 +141,27 @@ export function SportFilters({
 }
 
 export function SportSort({ sort, onChange }: { sort: HistoryFilter["sort"]; onChange: (s: HistoryFilter["sort"]) => void }) {
-  const domyslne = sort.by === "date" && sort.dir === -1;
-  const nazwa = SORTY.find((s) => s.by === sort.by)!.t.toLowerCase();
-  const kierunki = sort.by === "title" ? ["A → Z", "Z → A"] : sort.by === "date" ? ["Najstarsze", "Najnowsze"] : ["Rosnąco", "Malejąco"];
+  const isDefault = sort.by === "date" && sort.dir === -1;
+  const name = SORTS.find((s) => s.by === sort.by)!.t.toLowerCase();
+  const directions = sort.by === "title" ? ["A → Z", "Z → A"] : sort.by === "date" ? ["Najstarsze", "Najnowsze"] : ["Rosnąco", "Malejąco"];
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="outline" className={cn(BTN, !domyslne && BTN_ON)}>
+        <Button size="sm" variant="outline" className={cn(BTN, !isDefault && BTN_ON)}>
           <ArrowDownUp aria-hidden="true" className="size-3.5" />
-          {domyslne ? "Sortuj" : `Sortuj: ${nazwa}`}
+          {isDefault ? "Sortuj" : `Sortuj: ${name}`}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6} className="w-[220px] rounded-[12px] border-black/10 bg-white p-1.5">
-        <DropdownMenuLabel className={ETYKIETA}>Sortuj według</DropdownMenuLabel>
-        {/* Nowe pole zaczyna malejąco, nazwa od A */}
+        <DropdownMenuLabel className={LABEL}>Sortuj według</DropdownMenuLabel>
+        {/* A new field starts descending, the name from A */}
         <DropdownMenuRadioGroup
           value={sort.by}
           onValueChange={(by) => onChange({ by: by as HistoryFilter["sort"]["by"], dir: by === "title" ? 1 : -1 })}
           className="flex flex-col gap-0.5"
         >
-          {SORTY.map((o) => (
+          {SORTS.map((o) => (
             <DropdownMenuRadioItem
               key={o.by}
               value={o.by}
@@ -189,7 +187,7 @@ export function SportSort({ sort, onChange }: { sort: HistoryFilter["sort"]; onC
               onSelect={(e) => e.preventDefault()}
               className="h-8 flex-1 cursor-pointer justify-center rounded-none border-l border-black/10 px-2 text-[13px] font-medium text-[#52525b] first:border-l-0 data-[state=checked]:bg-black/[.06] data-[state=checked]:text-[#18181b] [&>span:first-child]:hidden"
             >
-              {kierunki[i]}
+              {directions[i]}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

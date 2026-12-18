@@ -13,99 +13,99 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { deleteExercise, saveExercise, setExerciseHidden } from "./exercise-actions";
 
 const ID = "d1000000-0000-4000-8000-000000000001";
-const POZ = "f1000000-0000-4000-8000-000000000001";
-const nowe = { name: "Rozciąganie bioder", group: "Nogi", equipment: "", kind: "dur" } as const;
+const ITEM = "f1000000-0000-4000-8000-000000000001";
+const fresh = { name: "Rozciąganie bioder", group: "Nogi", equipment: "", kind: "dur" } as const;
 
 type Fake = ReturnType<typeof fakeTable>;
 let tables: Record<string, Fake>;
-const wlasne = (o: object = {}) => fakeTable({ data: [{ id: ID, name: "Wioślarz" }], single: { id: ID, name: "Wioślarz", kind: "wr", bodyweight: false, ...o } });
+const own = (o: object = {}) => fakeTable({ data: [{ id: ID, name: "Wioślarz" }], single: { id: ID, name: "Wioślarz", kind: "wr", bodyweight: false, ...o } });
 
 beforeEach(() => {
   vi.clearAllMocks();
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
-  tables = { exercises: wlasne(), gym_sets: fakeTable({ data: [] }), workout_template_items: fakeTable({ data: [] }) };
+  tables = { exercises: own(), gym_sets: fakeTable({ data: [] }), workout_template_items: fakeTable({ data: [] }) };
   from.mockImplementation((t: string) => tables[t]);
 });
 
-describe("bez sesji", () => {
+describe("without a session", () => {
   it.each([
-    ["saveExercise", () => saveExercise(nowe)],
+    ["saveExercise", () => saveExercise(fresh)],
     ["setExerciseHidden", () => setExerciseHidden({ id: ID }, true)],
     ["deleteExercise", () => deleteExercise(ID)],
-  ])("%s przekierowuje na /logowanie", async (_n, akcja) => {
+  ])("%s redirects to /logowanie", async (_n, action) => {
     getUser.mockResolvedValue({ data: { user: null } });
-    await expect(akcja()).rejects.toThrow("REDIRECT:/logowanie");
+    await expect(action()).rejects.toThrow("REDIRECT:/logowanie");
   });
 });
 
 describe("saveExercise", () => {
-  it("nowe wymaga nazwy i partii, a zapisuje pomiar z flagą masy ciała", async () => {
-    expect(await saveExercise({ ...nowe, name: " " })).toMatchObject({ ok: false });
-    expect(await saveExercise({ ...nowe, group: "" as "Nogi" })).toEqual({ ok: false, message: "Wybierz partię mięśni." });
+  it("a new one requires a name and a muscle group, and saves the measurement with the bodyweight flag", async () => {
+    expect(await saveExercise({ ...fresh, name: " " })).toMatchObject({ ok: false });
+    expect(await saveExercise({ ...fresh, group: "" as "Nogi" })).toEqual({ ok: false, message: "Wybierz partię mięśni." });
     expect(tables.exercises.insert).not.toHaveBeenCalled();
-    expect(await saveExercise({ ...nowe, kind: "wbw" })).toEqual({ ok: true, id: ID });
+    expect(await saveExercise({ ...fresh, kind: "wbw" })).toEqual({ ok: true, id: ID });
     expect(tables.exercises.insert).toHaveBeenCalledWith({ user_id: "u1", name: "Rozciąganie bioder", kind: "wbw", bodyweight: true, muscle_group: "Nogi", equipment: null });
   });
 
-  it("zajęta nazwa, także z biblioteki, wskazuje pole", async () => {
-    expect(await saveExercise({ ...nowe, id: ID, name: "deska" })).toEqual({ ok: false, message: "Takie ćwiczenie już jest.", field: "name" });
+  it("a taken name, also one from the library, points at the field", async () => {
+    expect(await saveExercise({ ...fresh, id: ID, name: "deska" })).toEqual({ ok: false, message: "Takie ćwiczenie już jest.", field: "name" });
     tables.exercises = fakeTable({ error: { code: "23505", message: "dup" } });
-    expect(await saveExercise(nowe)).toEqual({ ok: false, message: "Takie ćwiczenie już jest.", field: "name" });
+    expect(await saveExercise(fresh)).toEqual({ ok: false, message: "Takie ćwiczenie już jest.", field: "name" });
   });
 
-  it("gotowe zmienia tylko przerwę i notatkę", async () => {
+  it("a built-in one changes only the rest and the note", async () => {
     tables.exercises = fakeTable({ single: { name: "Deska", kind: "dur", bodyweight: false } });
-    expect(await saveExercise({ ...nowe, id: ID, name: "Inna", kind: "wr", restS: 60, note: " mata " })).toEqual({ ok: true, id: ID });
+    expect(await saveExercise({ ...fresh, id: ID, name: "Inna", kind: "wr", restS: 60, note: " mata " })).toEqual({ ok: true, id: ID });
     expect(tables.exercises.update).toHaveBeenCalledWith({ rest_s: 60, note: "mata" });
   });
 
-  it("zapisane serie blokują zmianę pomiaru, ale nie nazwy", async () => {
+  it("completed sets block a change of measurement, but not of the name", async () => {
     tables.gym_sets = fakeTable({ data: [{ id: "s" }] });
-    expect(await saveExercise({ ...nowe, id: ID })).toMatchObject({ ok: false });
+    expect(await saveExercise({ ...fresh, id: ID })).toMatchObject({ ok: false });
     expect(tables.exercises.update).not.toHaveBeenCalled();
-    expect(await saveExercise({ ...nowe, id: ID, kind: "wr" })).toEqual({ ok: true, id: ID });
+    expect(await saveExercise({ ...fresh, id: ID, kind: "wr" })).toEqual({ ok: true, id: ID });
     expect(tables.gym_sets.update).not.toHaveBeenCalled();
   });
 
-  it("zmiana pomiaru czyści niedokończone serie i podmienia cel w szablonach", async () => {
-    tables.workout_template_items = fakeTable({ data: [{ id: POZ, reps_text: "8–12" }] });
-    const kolejnosc: string[] = [];
-    for (const t of ["exercises", "workout_template_items"]) tables[t].update.mockImplementation(() => (kolejnosc.push(t), tables[t]));
-    // Dawne cele wracają do „Cofnij”, a ćwiczenie zapisuje się na końcu
-    expect(await saveExercise({ ...nowe, id: ID })).toEqual({ ok: true, id: ID, targets: [{ id: POZ, repsText: "8–12" }] });
-    expect(kolejnosc).toEqual(["workout_template_items", "exercises"]);
+  it("a change of measurement clears unfinished sets and replaces the target in templates", async () => {
+    tables.workout_template_items = fakeTable({ data: [{ id: ITEM, reps_text: "8–12" }] });
+    const order: string[] = [];
+    for (const t of ["exercises", "workout_template_items"]) tables[t].update.mockImplementation(() => (order.push(t), tables[t]));
+    // The former targets go back for undo, and the exercise is saved last
+    expect(await saveExercise({ ...fresh, id: ID })).toEqual({ ok: true, id: ID, targets: [{ id: ITEM, repsText: "8–12" }] });
+    expect(order).toEqual(["workout_template_items", "exercises"]);
     expect(tables.gym_sets.update).toHaveBeenCalledWith({ weight_kg: null, reps: null, duration_s: null, distance_km: null });
     expect(tables.gym_sets.eq).toHaveBeenCalledWith("done", false);
     expect(tables.workout_template_items.update).toHaveBeenCalledWith({ reps_text: "45 s" });
   });
 
-  it("gdy ćwiczenie się nie zapisze, szablony odzyskują cele, a ponowny zapis robi całość", async () => {
-    tables.workout_template_items = fakeTable({ data: [{ id: POZ, reps_text: "8–12" }] });
-    let pada = true;
-    tables.exercises.update = vi.fn(() => fakeTable({ error: pada ? { code: "x" } : null }));
-    expect(await saveExercise({ ...nowe, id: ID })).toMatchObject({ ok: false });
+  it("when the exercise is not saved, templates get their targets back, and a retry does everything", async () => {
+    tables.workout_template_items = fakeTable({ data: [{ id: ITEM, reps_text: "8–12" }] });
+    let fails = true;
+    tables.exercises.update = vi.fn(() => fakeTable({ error: fails ? { code: "x" } : null }));
+    expect(await saveExercise({ ...fresh, id: ID })).toMatchObject({ ok: false });
     expect(tables.workout_template_items.update.mock.calls).toEqual([[{ reps_text: "45 s" }], [{ reps_text: "8–12" }]]);
-    pada = false;
-    expect(await saveExercise({ ...nowe, id: ID })).toMatchObject({ ok: true, targets: [{ id: POZ, repsText: "8–12" }] });
+    fails = false;
+    expect(await saveExercise({ ...fresh, id: ID })).toMatchObject({ ok: true, targets: [{ id: ITEM, repsText: "8–12" }] });
   });
 
-  it("Cofnij zmiany pomiaru oddaje cele, także gdy po zmianie ćwiczenie stało się gotowe", async () => {
+  it("undoing a change of measurement restores the targets, also when the exercise became built-in after it", async () => {
     tables.exercises = fakeTable({ data: [], single: { name: "Deska", kind: "dur", bodyweight: false } });
-    tables.workout_template_items = fakeTable({ data: [{ id: POZ, reps_text: "45 s" }] });
-    expect(await saveExercise({ ...nowe, id: ID, name: "Deska", kind: "wr", targets: [{ id: POZ, repsText: "8–12" }] })).toMatchObject({ ok: true });
+    tables.workout_template_items = fakeTable({ data: [{ id: ITEM, reps_text: "45 s" }] });
+    expect(await saveExercise({ ...fresh, id: ID, name: "Deska", kind: "wr", targets: [{ id: ITEM, repsText: "8–12" }] })).toMatchObject({ ok: true });
     expect(tables.workout_template_items.update).toHaveBeenCalledWith({ reps_text: "8–12" });
     expect(tables.exercises.update).toHaveBeenCalledWith(expect.objectContaining({ name: "Deska", kind: "wr" }));
   });
 
-  it("własne ćwiczenie o nazwie z biblioteki, ale z innym pomiarem, ma pełną edycję", async () => {
+  it("a custom exercise named like a library one but measured differently can be fully edited", async () => {
     tables.exercises = fakeTable({ data: [], single: { name: "Deska", kind: null, bodyweight: false } });
-    expect(await saveExercise({ ...nowe, id: ID, name: "Deska", group: "Brzuch", kind: "wr" })).toEqual({ ok: true, id: ID });
+    expect(await saveExercise({ ...fresh, id: ID, name: "Deska", group: "Brzuch", kind: "wr" })).toEqual({ ok: true, id: ID });
     expect(tables.exercises.update).toHaveBeenCalledWith(expect.objectContaining({ muscle_group: "Brzuch" }));
   });
 });
 
-describe("ukrywanie i usuwanie", () => {
-  it("gotowe ćwiczenie bez wiersza dostaje go przy ukryciu", async () => {
+describe("hiding and deleting", () => {
+  it("a built-in exercise without a row gets one when hidden", async () => {
     tables.exercises = fakeTable({ data: [], single: { id: ID } });
     tables.exercises.update = vi.fn(() => fakeTable({ data: [{ id: ID }] }));
     expect(await setExerciseHidden({ name: "Deska" }, true)).toEqual({ ok: true, id: ID });
@@ -114,7 +114,7 @@ describe("ukrywanie i usuwanie", () => {
     expect(await setExerciseHidden({ name: "Nieznane" }, true)).toMatchObject({ ok: false });
   });
 
-  it("usuwa tylko nieużyte własne", async () => {
+  it("deletes only unused custom ones", async () => {
     tables.gym_sets = fakeTable({ data: [{ id: "s" }] });
     expect(await deleteExercise(ID)).toMatchObject({ ok: false });
     tables.gym_sets = fakeTable({ data: [] });

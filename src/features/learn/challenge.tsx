@@ -5,14 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { MIESIACE_DOP } from "@/features/calendar/pl";
 import { plPlural } from "@/features/sport/model";
-import { KROK } from "@/features/sport/sport-dialog";
+import { STEP } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { coverGradient } from "./book-cover";
 import { NO_AUTHOR, challenge, type LearnData } from "./model";
 
 const SPINE =
   "relative flex min-w-0 flex-1 cursor-default items-center justify-center py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3f7350]";
-const GOAL_STEP = cn(KROK, "rounded-md border-black/10 font-mono text-[12.5px] shadow-xs");
+const GOAL_STEP = cn(STEP, "rounded-md border-black/10 font-mono text-[12.5px] shadow-xs");
 
 export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: number) => void }) {
   const year = data.today.slice(0, 4);

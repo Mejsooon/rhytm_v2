@@ -47,7 +47,7 @@ import { showLimit } from "@/features/plan/limits";
 import { deleteProjectForever, restoreProject } from "@/features/projects/project-actions";
 import { deleteTask, deleteTaskForever, restoreTask } from "@/features/projects/task-actions";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, LBL, POLE, SportDialog } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog } from "@/features/sport/sport-dialog";
 import { deleteBookingForever, deletePointForever, deleteTripForever, restoreBooking, restorePoint, restoreTrip } from "@/features/travel/actions";
 import { cn } from "@/lib/utils";
 import { BTN_S } from "./section";
@@ -311,7 +311,7 @@ export function TrashView({
                   placeholder="Szukaj w koszu"
                   value={filter.logEntry}
                   onChange={(e) => setFilter((f) => ({ ...f, logEntry: e.target.value }))}
-                  className={cn(POLE, "h-8 w-[220px] pl-8 font-sans text-[13px]")}
+                  className={cn(INPUT, "h-8 w-[220px] pl-8 font-sans text-[13px]")}
                 />
               </span>
             )}
@@ -533,7 +533,7 @@ function EmptyDialog({ items, inside, before, onClose }: { items: TrashItem[]; i
             setTyped(e.target.value);
             setError("");
           }}
-          className={cn(POLE, "w-full")}
+          className={cn(INPUT, "w-full")}
         />
         {error && (
           <p id={`${id}-b`} role="alert" className={FERR}>

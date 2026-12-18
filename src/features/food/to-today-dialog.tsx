@@ -8,9 +8,9 @@ import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ETYKIETA, FERR, FLD, SportDialog } from "@/features/sport/sport-dialog";
+import { LABEL, FERR, FLD, SportDialog } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
-import { dataKrotko } from "@/features/sport/week-model";
+import { shortDay } from "@/features/sport/week-model";
 import { cn } from "@/lib/utils";
 import { AmountField, amountGrams, dec, fmt, MACRO_COLORS, measureHint, parseNumber, portions, startAmount } from "./food-ui";
 import { measureText } from "./measures";
@@ -160,7 +160,7 @@ export function ToTodayDialog({
   return (
     <SportDialog
       narrow
-      kk={`:: dziś · ${dataKrotko(data.today)}`}
+      kk={`:: dziś · ${shortDay(data.today)}`}
       title={(recipe ?? product)!.name}
       description={perServing ? `Przepis · ${fmt(perServing.kcal)} kcal na porcję` : `Produkt · ${fmt(product!.per100.kcal)} kcal / 100 ${product!.unit}`}
       pending={false}
@@ -169,18 +169,18 @@ export function ToTodayDialog({
     >
       <div className="flex flex-col gap-3.5">
         <div className={FLD}>
-          <span className={ETYKIETA}>Posiłek</span>
+          <span className={LABEL}>Posiłek</span>
           <MealSeg label="Posiłek dla dziś" value={meal} onChange={setMeal} item="px-[11px]" />
         </div>
         {recipe && (
           <div className={FLD}>
-            <span className={ETYKIETA}>Porcje · 0,5–10</span>
+            <span className={LABEL}>Porcje · 0,5–10</span>
             <PortionStepper label="Porcje dziś" less="Pół porcji mniej" more="Pół porcji więcej" min={0.5} max={10} step={0.5} value={servings} onChange={setServings} />
           </div>
         )}
         {product && (
           <div className={FLD}>
-            <span className={ETYKIETA}>Ilość</span>
+            <span className={LABEL}>Ilość</span>
             <span className="flex items-center gap-1.5">
               <AmountField product={product} value={amount} onChange={setAmount} label="Ilość produktu" className="flex-1" />
               {product.measure && (

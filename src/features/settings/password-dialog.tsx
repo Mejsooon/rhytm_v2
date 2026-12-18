@@ -6,7 +6,7 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FERR, FLD, LBL, POLE, SportDialog, useSave } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 
 const COLORS = ["#e4e4e7", "#dc2626", "#d97706", "#65a30d", "#3f7350"];
@@ -96,7 +96,7 @@ export function PasswordDialog({
           set(e.target.value);
           setError(null);
         }}
-        className={cn(POLE, "w-full")}
+        className={cn(INPUT, "w-full")}
       />
       {extra}
       {notice && (

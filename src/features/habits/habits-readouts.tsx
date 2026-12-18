@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Wynik, Znaczek } from "@/features/sport/sport-readouts";
+import { ReadoutValue, ChangeBadge } from "@/features/sport/sport-readouts";
 import type { Readout } from "@/features/sport/stats-model";
 import { cn } from "@/lib/utils";
 import type { HabitReadout } from "./overview-model";
@@ -61,7 +61,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
             </b>
           ) : (
             <span className={cn("flex items-baseline [&_b]:font-mono", r.alarm && "[&_b]:text-[#b42318]")}>
-              <Wynik v={r.v} u={r.u} czas={r.isTime} />
+              <ReadoutValue v={r.v} u={r.u} isTime={r.isTime} />
               {r.tri && (
                 <span
                   className="ml-3 flex self-center"
@@ -70,7 +70,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
                   onFocus={() => setOverBadge(true)}
                   onBlur={() => setOverBadge(false)}
                 >
-                  <Znaczek tri={r.tri} />
+                  <ChangeBadge tri={r.tri} />
                 </span>
               )}
             </span>

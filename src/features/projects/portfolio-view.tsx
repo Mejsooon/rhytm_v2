@@ -16,7 +16,7 @@ import { viewRange, weekdayOf } from "@/features/calendar/view-range";
 import { weekLabel } from "@/features/learn/model";
 import { LearnReadouts } from "@/features/learn/readouts";
 import { plPlural } from "@/features/sport/model";
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -138,7 +138,7 @@ export function useProjectSave(data: ProjectsData) {
       if (!result?.ok) {
         // A change of the status alone does not touch foreign tasks, so the question about them belongs to the edit
         // dialog
-        onError(result?.confirmLost ? `${result.message} Zmień to w „Edytuj”.` : (result?.message ?? BLAD_ZAPISU));
+        onError(result?.confirmLost ? `${result.message} Zmień to w „Edytuj”.` : (result?.message ?? SAVE_ERROR));
         // The server refused, so the screen may be showing an outdated project
         if (result) router.refresh();
         return;

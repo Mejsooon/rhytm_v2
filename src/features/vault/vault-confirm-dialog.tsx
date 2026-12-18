@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ETYKIETA, FERR, FLD, POLE, SportDialog } from "@/features/sport/sport-dialog";
+import { LABEL, FERR, FLD, INPUT, SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import type { VaultResult } from "./vault-provider";
 
@@ -49,7 +49,7 @@ export function VaultConfirmDialog({ verify, onDone }: { verify: (password: stri
         }}
       >
         <input type="text" autoComplete="username" value="Sejf rhytm (hasło główne)" readOnly hidden aria-hidden="true" tabIndex={-1} />
-        <label htmlFor={`${id}-password`} className={ETYKIETA}>
+        <label htmlFor={`${id}-password`} className={LABEL}>
           Hasło główne
         </label>
         <Input
@@ -60,7 +60,7 @@ export function VaultConfirmDialog({ verify, onDone }: { verify: (password: stri
           aria-invalid={error !== null}
           aria-describedby={`${id}-error`}
           onChange={(e) => setPassword(e.target.value)}
-          className={cn(POLE, "font-sans")}
+          className={cn(INPUT, "font-sans")}
         />
         {error && (
           <span id={`${id}-error`} role="alert" className={FERR}>

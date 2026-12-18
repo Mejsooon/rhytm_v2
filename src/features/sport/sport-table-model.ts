@@ -1,14 +1,13 @@
-// Historia treningów (CMSport „05 Treningi”): filtr tabeli, kolumna „Tydzień” kalendarza i podtytuł ekranu — czyste funkcje.
 import { MONTHS, type IsoDate } from "@/components/controls/calendar-math";
 import { addDays, isoWeekNumber } from "@/features/calendar/view-range";
 import { formatKm, formatVolume, plPlural, sessionVolume, sportStatus, type SportClock, type SportItem, type SportStatus } from "./model";
-import { stats, wZakresie, type Dane } from "./overview-model";
-import { jestWlasny } from "./week-model";
+import { stats, itemsInRange, type SportDetails } from "./overview-model";
+import { isOwn } from "./week-model";
 
 export type HistoryFilter = {
-  // „own:<nazwa>”: jeden własny sport, gdy w ustawieniach nie ma biegu ani siłowni
+  // "own:<name>": one own sport when the settings have neither running nor gym
   tab: "all" | "run" | "gym" | "other" | `own:${string}`;
-  // Stany do pokazania (puste = wszystkie)
+  // Statuses to show (empty = all)
   statuses: SportStatus[];
   minEffort: 0 | 5 | 7 | 9;
   onlyRecords: boolean;
@@ -17,7 +16,7 @@ export type HistoryFilter = {
   sort: { by: "date" | "distance" | "duration" | "effort" | "title"; dir: 1 | -1 };
 };
 
-export const BEZ_FILTRA: HistoryFilter = {
+export const NO_FILTER: HistoryFilter = {
   tab: "all",
   statuses: [],
   minEffort: 0,
@@ -27,32 +26,31 @@ export const BEZ_FILTRA: HistoryFilter = {
   sort: { by: "date", dir: -1 },
 };
 
-// Małe litery bez ogonków (ł nie rozkłada się w NFD)
-export const prosty = (t: string) =>
+// Lowercase without diacritics ("ł" does not decompose in NFD)
+export const plainText = (t: string) =>
   t.toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/[̀-ͯ]/g, "");
 
-// Zakładka i szukanie w nazwie albo notatce: wspólne dla tabeli i kalendarza
 export function matchesTabAndQuery(i: SportItem, f: Pick<HistoryFilter, "tab" | "query">): boolean {
-  const q = prosty(f.query.trim());
-  return (f.tab === "all" || (f.tab.startsWith("own:") ? jestWlasny(i, f.tab.slice(4)) : i.kind === f.tab)) && (!q || prosty(i.title).includes(q) || prosty(i.note ?? "").includes(q));
+  const q = plainText(f.query.trim());
+  return (f.tab === "all" || (f.tab.startsWith("own:") ? isOwn(i, f.tab.slice(4)) : i.kind === f.tab)) && (!q || plainText(i.title).includes(q) || plainText(i.note ?? "").includes(q));
 }
 
-// Wiersze tabeli: jeden miesiąc, a przy szukaniu cała historia; bez zaplanowanych
+// One month, and the whole history while searching; without planned ones
 export function historyRows(items: SportItem[], f: HistoryFilter, month: string, recordKeys: Set<string>, c: SportClock): SportItem[] {
-  const wszedzie = f.query.trim() !== "";
-  const lista = items.filter((i) => {
-    if (!wszedzie && i.date.slice(0, 7) !== month) return false;
+  const everywhere = f.query.trim() !== "";
+  const list = items.filter((i) => {
+    if (!everywhere && i.date.slice(0, 7) !== month) return false;
     const s = sportStatus(i, c);
     if (s === "planned" || !matchesTabAndQuery(i, f)) return false;
-    // „Zrobione” obejmuje trwające
+    // "Zrobione" covers live ones
     if (f.statuses.length > 0 && !f.statuses.includes(s) && !(s === "live" && f.statuses.includes("done"))) return false;
     if (f.minEffort > 0 && (i.difficulty ?? 0) < f.minEffort) return false;
     if (f.onlyRecords && !recordKeys.has(i.key)) return false;
     return !f.onlyNotes || Boolean(i.note?.trim());
   });
 
-  // Wartość do porównania; null (brak danych) zawsze na końcu
-  const wartosc = (i: SportItem): number | string | null => {
+  // Value to compare; null (no data) always goes last
+  const valueOf = (i: SportItem): number | string | null => {
     switch (f.sort.by) {
       case "title":
         return i.title;
@@ -66,52 +64,52 @@ export function historyRows(items: SportItem[], f: HistoryFilter, month: string,
         return null;
     }
   };
-  const poDacie = (a: SportItem, b: SportItem) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin);
-  return lista.sort((a, b) => {
-    if (f.sort.by === "date") return poDacie(a, b) * f.sort.dir;
-    const x = wartosc(a);
-    const y = wartosc(b);
-    if (x === null || y === null) return x === y ? poDacie(b, a) : x === null ? 1 : -1;
-    const roznica = typeof x === "string" ? x.localeCompare(String(y), "pl") : x - Number(y);
-    return roznica * f.sort.dir || poDacie(b, a);
+  const byDate = (a: SportItem, b: SportItem) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin);
+  return list.sort((a, b) => {
+    if (f.sort.by === "date") return byDate(a, b) * f.sort.dir;
+    const x = valueOf(a);
+    const y = valueOf(b);
+    if (x === null || y === null) return x === y ? byDate(b, a) : x === null ? 1 : -1;
+    const difference = typeof x === "string" ? x.localeCompare(String(y), "pl") : x - Number(y);
+    return difference * f.sort.dir || byDate(b, a);
   });
 }
 
-// Ile grup filtrów jest włączonych (liczba na przycisku „Filtry”)
 export const activeFilterCount = (f: HistoryFilter) =>
   [f.statuses.length > 0, f.minEffort > 0, f.onlyRecords, f.onlyNotes].filter(Boolean).length;
 
-// Siłownia: „13 serii” (bez zapisanych serii liczba z szablonu) i „4 322,5 kg” zrobionego treningu
-export function gymResult(i: SportItem, dane: Dane): { sets: string | null; volume: string | null } {
-  const serie = dane.setsHistory.find((s) => s.sessionId === i.sessionId)?.sets ?? [];
-  const ile = serie.length || (dane.templates.find((t) => t.id === i.templateId)?.items.reduce((a, p) => a + p.sets_count, 0) ?? 0);
-  const zMasaCiala = new Set(dane.exercises.filter((e) => e.bodyweight).map((e) => e.id));
+// "13 serii" (without saved sets the number from the template) and "4 322,5 kg" of a completed workout
+export function gymResult(i: SportItem, details: SportDetails): { sets: string | null; volume: string | null } {
+  const sets = details.setsHistory.find((s) => s.sessionId === i.sessionId)?.sets ?? [];
+  const setCount = sets.length || (details.templates.find((t) => t.id === i.templateId)?.items.reduce((a, p) => a + p.sets_count, 0) ?? 0);
+  const withBodyweight = new Set(details.exercises.filter((e) => e.bodyweight).map((e) => e.id));
   return {
-    sets: ile > 0 ? plPlural(ile, "seria", "serie", "serii") : null,
-    volume: !i.planned && serie.length > 0 ? `${formatVolume(sessionVolume(serie, zMasaCiala, dane.profile.weightKg))} kg` : null,
+    sets: setCount > 0 ? plPlural(setCount, "seria", "serie", "serii") : null,
+    volume: !i.planned && sets.length > 0 ? `${formatVolume(sessionVolume(sets, withBodyweight, details.profile.weightKg))} kg` : null,
   };
 }
 
-// Kolumna „Tydzień” kalendarza: km biegu z dni tego miesiąca (a przy „Twoim sporcie” liczba sesji śledzonych sportów: `own`, z celem pierwszego);
-// pasek (w % celu) tylko przy włączonym celu i nie w przyszłości
+// Km of runs on days of this month (with own sports the number of their sessions: `own`, with the goal of the first
+// one); the bar (in % of the goal) only with the goal on and not in the future
 export function calendarWeek(items: SportItem[], from: IsoDate, month: string, goalKm: number | null, c: SportClock, own?: { names: string[]; goal: number | null }) {
-  const wpisy = wZakresie(items, from, addDays(from, 6)).filter((i) => i.date.slice(0, 7) === month && (!own || jestWlasny(i, own.names)));
-  const zrobione = wpisy.filter((i) => sportStatus(i, c) === "done");
-  const plan = wpisy.filter((i) => ["planned", "live", "toConfirm"].includes(sportStatus(i, c)));
-  const km = (lista: SportItem[]) => lista.reduce((a, i) => a + (i.kind === "run" ? (i.distanceKm ?? 0) : 0), 0);
-  // Pasek porównuje z celem tylko pierwszy sport (jego cel); „N ses.” i opis liczą wszystkie śledzone
-  const ile = (lista: SportItem[]) => (own ? lista.filter((i) => jestWlasny(i, own.names[0])).length : km(lista));
-  const cel = own ? own.goal : goalKm;
+  const entries = itemsInRange(items, from, addDays(from, 6)).filter((i) => i.date.slice(0, 7) === month && (!own || isOwn(i, own.names)));
+  const doneItems = entries.filter((i) => sportStatus(i, c) === "done");
+  const plannedItems = entries.filter((i) => ["planned", "live", "toConfirm"].includes(sportStatus(i, c)));
+  const km = (list: SportItem[]) => list.reduce((a, i) => a + (i.kind === "run" ? (i.distanceKm ?? 0) : 0), 0);
+  // The bar compares only the first sport with the goal (its own one); "N ses." and the description count all tracked
+  // ones
+  const countOf = (list: SportItem[]) => (own ? list.filter((i) => isOwn(i, own.names[0])).length : km(list));
+  const goal = own ? own.goal : goalKm;
   const state = from > c.today ? "future" : addDays(from, 6) < c.today ? "past" : "current";
-  const n = zrobione.length;
-  const m = plan.length;
-  const done = cel ? Math.min(100, (ile(zrobione) / cel) * 100) : 0;
+  const n = doneItems.length;
+  const m = plannedItems.length;
+  const done = goal ? Math.min(100, (countOf(doneItems) / goal) * 100) : 0;
   return {
-    // Numer ISO ze środka tygodnia (tydzień od niedzieli zaczyna się w poprzednim)
+    // ISO number from the middle of the week (a week from Sunday starts in the previous one)
     label: `tydz. ${isoWeekNumber(addDays(from, 3))}`,
     state,
-    value: state === "future" && n + m === 0 ? "—" : own ? `${n} ses.` : `${formatKm(km(zrobione))} km`,
-    bar: cel && state !== "future" ? { done, planned: Math.min(100 - done, (ile(plan) / cel) * 100) } : null,
+    value: state === "future" && n + m === 0 ? "—" : own ? `${n} ses.` : `${formatKm(km(doneItems))} km`,
+    bar: goal && state !== "future" ? { done, planned: Math.min(100 - done, (countOf(plannedItems) / goal) * 100) } : null,
     caption:
       n && m
         ? `${n} zrob. · ${m} w planie`
@@ -125,13 +123,13 @@ export function calendarWeek(items: SportItem[], from: IsoDate, month: string, g
   };
 }
 
-// „Listopad: 42,4 km biegu · 4 treningi na siłowni · 2 inne sporty · 3 rekordy”
+// "Listopad: 42,4 km biegu · 4 treningi na siłowni · 2 inne sporty · 3 rekordy"
 export function sportSubline(items: SportItem[], today: IsoDate, recordCount: number): string {
-  const od = `${today.slice(0, 7)}-01`;
-  const s = stats(wZakresie(items, od, `${today.slice(0, 7)}-31`));
-  const miesiac = MONTHS[Number(today.slice(5, 7)) - 1];
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const s = stats(itemsInRange(items, monthStart, `${today.slice(0, 7)}-31`));
+  const monthName = MONTHS[Number(today.slice(5, 7)) - 1];
   return [
-    `${miesiac.charAt(0).toUpperCase()}${miesiac.slice(1)}: ${formatKm(s.km)} km biegu`,
+    `${monthName.charAt(0).toUpperCase()}${monthName.slice(1)}: ${formatKm(s.km)} km biegu`,
     plPlural(s.gym, "trening na siłowni", "treningi na siłowni", "treningów na siłowni"),
     ...(s.other ? [plPlural(s.other, "inny sport", "inne sporty", "innych sportów")] : []),
     ...(recordCount ? [plPlural(recordCount, "rekord", "rekordy", "rekordów")] : []),

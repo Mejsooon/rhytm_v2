@@ -12,7 +12,7 @@ import { DNI_PELNE } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { sleepMinutes } from "@/features/habits/sleep";
 import { sportStatus } from "@/features/sport/model";
-import { Znaczek } from "@/features/sport/sport-readouts";
+import { ChangeBadge } from "@/features/sport/sport-readouts";
 import { cn } from "@/lib/utils";
 import { dayCounts } from "./flow-model";
 import type { TodayData } from "./load-today";
@@ -322,7 +322,7 @@ export function Readouts({
                     onFocus={() => setNadZnaczkiem(true)}
                     onBlur={() => setNadZnaczkiem(false)}
                   >
-                    <Znaczek tri={r.tri} />
+                    <ChangeBadge tri={r.tri} />
                   </span>
                 )}
               </span>

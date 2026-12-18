@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FERR, FLD, LBL, POLE } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { requestEmailChange } from "./account-actions";
 import { BTN_S, Pill, Row, Section } from "./section";
@@ -122,7 +122,7 @@ export function AccountCard({
                 setAddress(e.target.value);
                 setServerError(null);
               }}
-              className={cn(POLE, "w-full font-sans")}
+              className={cn(INPUT, "w-full font-sans")}
             />
             {error && (
               <p id={`${id}-b`} role="alert" className={FERR}>

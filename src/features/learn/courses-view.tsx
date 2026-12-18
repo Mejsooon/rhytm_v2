@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { plPlural } from "@/features/sport/model";
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { changeCourse, completeNext, dropLessonTime, setLearnGoal, undoCourse, type CourseResult } from "./course-actions";
@@ -111,10 +111,10 @@ export function useCourseActions(data: LearnData) {
       return { ...s, wanted, saved: { ...s.saved, [c.id]: updated && { ...updated, updatedAt: result.updatedAt ?? updated.updatedAt } } };
     });
     if (!result?.ok) {
-      toast.error(result?.message ?? BLAD_ZAPISU);
+      toast.error(result?.message ?? SAVE_ERROR);
       // The server refused, so the screen may be showing a stale course
       if (result) router.refresh();
-      return result ?? { ok: false, message: BLAD_ZAPISU };
+      return result ?? { ok: false, message: SAVE_ERROR };
     }
     const { undo, logIds } = result;
     if (!undo) {
@@ -128,7 +128,7 @@ export function useCourseActions(data: LearnData) {
       // them
       const u = await enqueue(c.id, "", async () => ({ ...(await undoCourse(undo)), updatedAt: "" }));
       if (u?.ok) setState((s) => ({ ...s, saved: Object.fromEntries(Object.entries(s.saved).filter(([id]) => id !== c.id)) }));
-      return u ?? { ok: false, message: BLAD_ZAPISU };
+      return u ?? { ok: false, message: SAVE_ERROR };
     };
     const several = step.kind === "progress" && step.to - c.done > 1;
     const announce = () =>
@@ -141,7 +141,7 @@ export function useCourseActions(data: LearnData) {
               onClick: async () => {
                 const u = await enqueue(c.id, "", () => dropLessonTime(logIds));
                 if (u?.ok) return undoToast("Czas tych lekcji nie jest liczony", undoChange);
-                toast.error(u?.message ?? BLAD_ZAPISU);
+                toast.error(u?.message ?? SAVE_ERROR);
                 announce();
               },
             }
@@ -181,7 +181,7 @@ function useGoal(data: LearnData) {
     }
     pending.current = false;
     setGoal((s) => ({ ...s, hours: confirmed, pending: false }));
-    if (!result?.ok) toast.error(result?.message ?? BLAD_ZAPISU);
+    if (!result?.ok) toast.error(result?.message ?? SAVE_ERROR);
   }
   return [goal.hours ?? data.goalHours, change] as const;
 }

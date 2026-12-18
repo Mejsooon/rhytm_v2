@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MIESIACE_DOP } from "@/features/calendar/pl";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, LBL, POLE, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { deleteCategory, restoreCategory, saveCategory, undoCategory } from "./actions";
@@ -199,7 +199,7 @@ export function CategoryDialog({
           aria-describedby={nameError ? "category-name-error" : system !== null ? "category-name-hint" : undefined}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={onEnter}
-          className={cn(POLE, "font-sans disabled:bg-[#fafafa] disabled:text-muted-foreground disabled:opacity-100")}
+          className={cn(INPUT, "font-sans disabled:bg-[#fafafa] disabled:text-muted-foreground disabled:opacity-100")}
         />
         {nameError && (
           <span id="category-name-error" role="alert" className={FERR}>
@@ -262,7 +262,7 @@ export function CategoryDialog({
                 aria-describedby={limitError ? "category-limit-error" : "category-limit-hint"}
                 onChange={(e) => setLimit(e.target.value)}
                 onKeyDown={onEnter}
-                className={cn(POLE, "pr-9 font-sans")}
+                className={cn(INPUT, "pr-9 font-sans")}
               />
               <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground not-italic">
                 {data.currency}

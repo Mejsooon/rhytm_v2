@@ -5,7 +5,7 @@ import { startTransition, useMemo, useOptimistic, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { changeEntries, setShopping, undoEntries, undoShopping } from "./entry-actions";
 import { allProducts, applyOps, foodIndex, type EntryOp, type FoodData } from "./model";
 
@@ -47,7 +47,7 @@ export function useFoodSave(serverData: FoodData) {
       const result = await write;
       if (lastKey.current === key) lastKey.current = "";
       end(result?.ok === true);
-      if (!result?.ok) toast.error(result?.message ?? BLAD_ZAPISU);
+      if (!result?.ok) toast.error(result?.message ?? SAVE_ERROR);
       else if (text !== null) {
         undoToast(text, () => {
           const u = queue.current.then(() => undo(result.undo));

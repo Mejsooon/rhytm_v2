@@ -9,7 +9,7 @@ import { NumberTicker } from "@/components/ui/number-ticker";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { nextRenewal } from "@/features/pages/fields";
-import { DateField, FERR, FLD, LBL, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, LBL, INPUT, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { dayMonth, formatMoney, parseAmount, type MoneyData } from "./model";
@@ -139,7 +139,7 @@ export function SubscriptionDialog({
             aria-describedby={noName ? "sub-name-error" : undefined}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={onEnter}
-            className={cn(POLE, "font-sans")}
+            className={cn(INPUT, "font-sans")}
           />
           {noName && (
             <span id="sub-name-error" role="alert" className={FERR}>
@@ -165,7 +165,7 @@ export function SubscriptionDialog({
               aria-describedby={noPrice ? "sub-price-error" : undefined}
               onChange={(e) => setPrice(e.target.value)}
               onKeyDown={onEnter}
-              className={cn(POLE, "pr-9 font-sans")}
+              className={cn(INPUT, "pr-9 font-sans")}
             />
             <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground not-italic">
               {data.currency}

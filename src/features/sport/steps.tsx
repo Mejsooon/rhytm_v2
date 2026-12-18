@@ -1,7 +1,5 @@
 "use client";
 
-// Wspólne części okien Sportu w krokach (CMSport .pw): rama z paskiem postępu i dokonanymi wyborami, siedem dni,
-// krok „Jak było?” i kilometry tygodnia. Edycja zostaje w jednym oknie (SportDialog).
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
@@ -12,21 +10,20 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import type { IsoDate } from "./model";
-import { BTN, DateField, FERR, FLD, LBL, RpeScale, trudnoscSlownie, useReturnFocus } from "./sport-dialog";
-import { dataKrotko, liczba } from "./week-model";
+import { BTN, DateField, FERR, FLD, LBL, RpeScale, difficultyText, useReturnFocus } from "./sport-dialog";
+import { shortDay, formatNumber } from "./week-model";
 
-const FOKUS = "focus-visible:border-[#3f7350] focus-visible:ring-0 focus-visible:shadow-[0_0_0_3px_rgba(63,115,80,.25)]";
-// .pw-o: kafelek wyboru; KAFELEK_W to wiersz z kolorową kropką (.pw-o.row)
-export const KAFELEK = cn(
+const FOCUS = "focus-visible:border-[#3f7350] focus-visible:ring-0 focus-visible:shadow-[0_0_0_3px_rgba(63,115,80,.25)]";
+export const TILE = cn(
   "h-auto w-full min-w-0 flex-col items-start justify-start gap-0 rounded-[8px] border border-black/10 bg-white px-3.5 py-3 text-left text-sm leading-5 font-normal whitespace-normal text-[#18181b] transition-colors",
   "hover:border-[#a1a1aa] hover:bg-[#fafaf8] hover:text-[#18181b] data-[state=on]:border-[#18181b] data-[state=on]:bg-[#fafafa] data-[state=on]:text-[#18181b] data-[state=on]:shadow-[inset_0_0_0_1px_#18181b]",
   "[&_b]:font-medium [&_small]:text-[12.5px] [&_small]:leading-[17px] [&_small]:text-muted-foreground",
-  FOKUS,
+  FOCUS,
 );
-export const KAFELEK_W = cn(KAFELEK, "min-h-[42px] flex-row items-center gap-[9px] px-3 py-2 [&_b]:truncate");
-// Przygaszony, ale klikalny: klik mówi, czego brakuje
-export const WYL = "aria-disabled:cursor-not-allowed aria-disabled:opacity-45";
-export const POLE_JEDNOSTKA = "pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground not-italic";
+export const TILE_ROW = cn(TILE, "min-h-[42px] flex-row items-center gap-[9px] px-3 py-2 [&_b]:truncate");
+// Dimmed but clickable: a click says what is missing
+export const MUTED_BUTTON = "aria-disabled:cursor-not-allowed aria-disabled:opacity-45";
+export const INPUT_UNIT = "pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground not-italic";
 
 export function StepDialog({
   kick,
@@ -47,37 +44,37 @@ export function StepDialog({
   kick: string;
   step: number;
   of: number;
-  // Widok wewnątrz kroku (np. „Własny sport”): zmiana też przenosi fokus
+  // A view inside a step: changing it moves focus too
   view?: string;
   title: string;
   sub?: string;
-  // Wybory z poprzednich kroków, po jednym na krok
+  // Choices of the previous steps, one per step
   crumbs?: string[];
-  // Lewa strona stopki zamiast „← Wstecz”
+  // Left side of the footer instead of "← Wstecz"
   left?: ReactNode;
   error?: string;
   actions?: ReactNode;
-  // Trwa zapis: okna nie da się zamknąć ani cofnąć
+  // While saving, the dialog can be neither closed nor taken back
   pending: boolean;
   onStep: (n: number) => void;
   onClose: () => void;
   children: ReactNode;
 }) {
-  const fokus = useReturnFocus();
-  const klucz = `${step}${view}`;
-  const [pierwszy] = useState(klucz);
-  const tresc = useRef<HTMLDivElement>(null);
-  const widziany = useRef(klucz);
-  // Nowy krok: fokus na zaznaczonym wyborze albo na pierwszym polu
+  const focus = useReturnFocus();
+  const stepKey = `${step}${view}`;
+  const [firstKey] = useState(stepKey);
+  const content = useRef<HTMLDivElement>(null);
+  const seen = useRef(stepKey);
+  // New step: focus on the selected choice or the first field
   useEffect(() => {
-    if (widziany.current === klucz) return;
-    widziany.current = klucz;
-    (tresc.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? tresc.current?.querySelector<HTMLElement>("button, input"))?.focus();
-  }, [klucz]);
+    if (seen.current === stepKey) return;
+    seen.current = stepKey;
+    (content.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? content.current?.querySelector<HTMLElement>("button, input"))?.focus();
+  }, [stepKey]);
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent
-        {...fokus}
+        {...focus}
         {...(!sub && { "aria-describedby": undefined })}
         className="flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none"
       >
@@ -111,11 +108,11 @@ export function StepDialog({
           </div>
         )}
         <div
-          key={klucz}
-          ref={tresc}
+          key={stepKey}
+          ref={content}
           className={cn(
             "flex min-h-[236px] flex-col gap-2.5 overflow-y-auto px-5 pt-4 pb-5",
-            klucz !== pierwszy && "*:animate-in *:duration-200 *:fade-in-0 *:slide-in-from-right-3",
+            stepKey !== firstKey && "*:animate-in *:duration-200 *:fade-in-0 *:slide-in-from-right-3",
           )}
         >
           {children}
@@ -142,7 +139,6 @@ export function StepDialog({
   );
 }
 
-// .pw-d i .pw-dn: siedem dni (ostatnie albo najbliższe) z kropką, gdy coś już tam jest, i „Inny dzień” z kalendarzyka
 export function DayPicker({
   value,
   onChange,
@@ -155,42 +151,42 @@ export function DayPicker({
   onChange: (d: IsoDate) => void;
   today: IsoDate;
   weekStart: "mon" | "sun";
-  // true = zapis tego, co było (bez przyszłych dat), false = plan
+  // true = saving what has happened (no future dates), false = a plan
   past: boolean;
-  // Treningi, które już są: zapisane albo zaplanowane
+  // Workouts that already exist: saved or planned
   items: { date: IsoDate; title: string }[];
 }) {
-  const dni = Array.from({ length: 7 }, (_, i) => addDays(today, past ? i - 6 : i));
-  const sasiedni = addDays(today, past ? -1 : 1);
-  const tytuly = (d: IsoDate) => items.filter((i) => i.date === d).map((i) => i.title).join(", ");
-  const daleki = !dni.includes(value);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, past ? i - 6 : i));
+  const neighbor = addDays(today, past ? -1 : 1);
+  const titles = (d: IsoDate) => items.filter((i) => i.date === d).map((i) => i.title).join(", ");
+  const isFar = !days.includes(value);
   return (
     <>
       <ToggleGroup type="single" aria-label="Dzień" value={value} onValueChange={(v) => v && onChange(v)} spacing={1.5} className="grid w-full flex-none grid-cols-7">
-        {dni.map((d) => {
-          const jest = tytuly(d);
-          const napis = `${dataKrotko(d)}${jest ? `, ${past ? "zapisane" : "masz już"}: ${jest}` : ""}`;
+        {days.map((d) => {
+          const existing = titles(d);
+          const dayLabel = `${shortDay(d)}${existing ? `, ${past ? "zapisane" : "masz już"}: ${existing}` : ""}`;
           return (
             <ToggleGroupItem
               key={d}
               value={d}
-              aria-label={napis}
-              title={napis}
+              aria-label={dayLabel}
+              title={dayLabel}
               className={cn(
                 "relative h-auto w-full flex-col gap-0 rounded-[8px] border border-black/10 bg-white px-0 pt-2 pb-3 font-normal text-[#18181b] hover:border-[#a1a1aa] hover:bg-white hover:text-[#18181b]",
                 "data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white data-[state=on]:[&_small]:text-[#d4d4d8]",
-                FOKUS,
+                FOCUS,
               )}
             >
-              <small className="text-xs leading-4 text-muted-foreground">{d === today ? "dziś" : d === sasiedni ? (past ? "wczoraj" : "jutro") : dataKrotko(d).split(" ")[0]}</small>
+              <small className="text-xs leading-4 text-muted-foreground">{d === today ? "dziś" : d === neighbor ? (past ? "wczoraj" : "jutro") : shortDay(d).split(" ")[0]}</small>
               <b className="text-[17px] leading-[22px] font-semibold">{Number(d.slice(8))}</b>
-              {jest && <i aria-hidden="true" className="absolute bottom-[5px] size-[5px] rounded-full bg-[#c2410c]" />}
+              {existing && <i aria-hidden="true" className="absolute bottom-[5px] size-[5px] rounded-full bg-[#c2410c]" />}
             </ToggleGroupItem>
           );
         })}
       </ToggleGroup>
       <div className="flex min-h-7 flex-none items-center justify-between gap-3">
-        <span className="min-w-0 text-xs text-muted-foreground">{tytuly(value) && `Tego dnia ${past ? "zapisane" : "masz już"}: ${tytuly(value)}.`}</span>
+        <span className="min-w-0 text-xs text-muted-foreground">{titles(value) && `Tego dnia ${past ? "zapisane" : "masz już"}: ${titles(value)}.`}</span>
         <DateField
           value={value}
           onChange={onChange}
@@ -198,14 +194,14 @@ export function DayPicker({
           weekStart={weekStart}
           {...(past ? { max: today } : { min: today })}
           label="Inny dzień"
-          text={daleki ? dataKrotko(value) : "Inny dzień"}
+          text={isFar ? shortDay(value) : "Inny dzień"}
           shortcuts={[
             { label: "Dziś", date: today },
-            { label: past ? "Wczoraj" : "Jutro", date: sasiedni },
+            { label: past ? "Wczoraj" : "Jutro", date: neighbor },
           ]}
           className={cn(
             "ml-auto h-7 flex-none gap-1.5 border-0 bg-transparent px-2 text-[13px] font-medium text-[#2f5239] shadow-none hover:bg-black/[.04] hover:text-[#2f5239] has-[>svg]:px-2",
-            daleki && "bg-[#18181b] text-white hover:bg-[#18181b] hover:text-white",
+            isFar && "bg-[#18181b] text-white hover:bg-[#18181b] hover:text-white",
           )}
         />
       </div>
@@ -213,7 +209,7 @@ export function DayPicker({
   );
 }
 
-// Krok „Jak było?”: trudność jest wymagana i na start pusta; `missing` = próba zapisu bez niej
+// The difficulty is required and empty at first; `missing` = an attempt to save without it
 export function HowFields({
   difficulty,
   onDifficulty,
@@ -230,7 +226,6 @@ export function HowFields({
   note: string;
   onNote: (t: string) => void;
   placeholder: string;
-  // Między trudnością a notatką (samopoczucie)
   children?: ReactNode;
   footer?: ReactNode;
 }) {
@@ -256,24 +251,23 @@ export function HowFields({
   );
 }
 
-// Trudność wymagana do zapisu: w krokach i przy zapisie siłowni
 export function RequiredRpe({ value, onChange, missing, ends = false }: { value: number | null; onChange: (n: number | null) => void; missing: boolean; ends?: boolean }) {
-  const blad = useId();
-  const brak = missing && value === null;
+  const errorId = useId();
+  const showError = missing && value === null;
   return (
     <>
       <span className={LBL}>
-        Trudność <span className="text-[#52525b]">· {value === null ? "wybierz od 1 do 10" : trudnoscSlownie(value)}</span>
+        Trudność <span className="text-[#52525b]">· {value === null ? "wybierz od 1 do 10" : difficultyText(value)}</span>
       </span>
-      <RpeScale value={value} onChange={onChange} required invalid={brak} describedBy={brak ? blad : undefined} />
+      <RpeScale value={value} onChange={onChange} required invalid={showError} describedBy={showError ? errorId : undefined} />
       {ends && (
         <span aria-hidden="true" className="-mt-1 flex flex-none justify-between text-xs text-muted-foreground">
           <span>bardzo lekko</span>
           <span>maksymalnie</span>
         </span>
       )}
-      {brak && (
-        <p id={blad} role="alert" className={FERR}>
+      {showError && (
+        <p id={errorId} role="alert" className={FERR}>
           Wybierz trudność, żeby zapisać trening.
         </p>
       )}
@@ -281,7 +275,7 @@ export function RequiredRpe({ value, onChange, missing, ends = false }: { value:
   );
 }
 
-// .pw-g: kilometry tego tygodnia po zapisie i kcal; km null = trening spoza tego tygodnia
+// km null = a workout outside this week
 export function WeekAfter({ km, goal, kcal }: { km: number | null; goal: number | null; kcal: string }) {
   if (km === null && !kcal) return null;
   return (
@@ -289,7 +283,7 @@ export function WeekAfter({ km, goal, kcal }: { km: number | null; goal: number 
       <span className="flex flex-wrap gap-1 text-[13px] leading-5">
         {km !== null && (
           <span>
-            Ten tydzień po zapisie: <b className="font-mono font-semibold tabular-nums">{`${liczba(km)}${goal ? ` z ${liczba(goal)}` : ""} km`}</b>
+            Ten tydzień po zapisie: <b className="font-mono font-semibold tabular-nums">{`${formatNumber(km)}${goal ? ` z ${formatNumber(goal)}` : ""} km`}</b>
           </span>
         )}
         <span className="ml-auto font-mono text-muted-foreground tabular-nums">{kcal}</span>

@@ -1,7 +1,7 @@
 "use client";
 
-// Zegar stanów treningów: start z wartości serwera (ten sam HTML przy hydratacji), potem co pełną minutę; nowa wartość
-// z serwera go zastępuje. Po północy tylko odświeżenie, żeby wczorajszy plan nie stał się przyszłym.
+// Starts from the server value (the same HTML during hydration), then ticks every full minute; a new server value
+// replaces it. After midnight only a refresh, so that yesterday's plan does not become a future one.
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -11,29 +11,29 @@ import type { SportClock } from "./model";
 
 export function useSportClock({ today, nowMin, timezone }: { today: string; nowMin: number; timezone: string }): SportClock {
   const router = useRouter();
-  const [teraz, setTeraz] = useState(nowMin);
-  const [terazDla, setTerazDla] = useState(nowMin);
-  if (terazDla !== nowMin) {
-    setTerazDla(nowMin);
-    setTeraz(nowMin);
+  const [now, setNow] = useState(nowMin);
+  const [nowFor, setNowFor] = useState(nowMin);
+  if (nowFor !== nowMin) {
+    setNowFor(nowMin);
+    setNow(nowMin);
   }
   useEffect(() => {
-    const tik = () => {
+    const tick = () => {
       if (todayIso(timezone) !== today) router.refresh();
-      else setTeraz(minutesNow(timezone));
+      else setNow(minutesNow(timezone));
     };
-    let interwal: number | undefined;
+    let interval: number | undefined;
     const start = window.setTimeout(
       () => {
-        tik();
-        interwal = window.setInterval(tik, 60_000);
+        tick();
+        interval = window.setInterval(tick, 60_000);
       },
       60_000 - (Date.now() % 60_000),
     );
     return () => {
       window.clearTimeout(start);
-      window.clearInterval(interwal);
+      window.clearInterval(interval);
     };
   }, [timezone, today, router]);
-  return useMemo(() => ({ today, nowMin: teraz }), [today, teraz]);
+  return useMemo(() => ({ today, nowMin: now }), [today, now]);
 }

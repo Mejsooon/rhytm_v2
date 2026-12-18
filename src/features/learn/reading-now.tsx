@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { Progress } from "@/components/ui/progress";
 import { plPlural } from "@/features/sport/model";
-import { KROK } from "@/features/sport/sport-dialog";
+import { STEP } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { BookCover } from "./book-cover";
 import { NO_AUTHOR, bookPct, type Book, type LearnData } from "./model";
@@ -17,7 +17,7 @@ import { NO_AUTHOR, bookPct, type Book, type LearnData } from "./model";
 const PAGES_PER_DAY = 25;
 // Constant functions: new ones on every render would restart the counter effects
 const PERCENT = (v: number) => `${v}%`;
-const PAGE_STEP = cn(KROK, "w-auto min-w-8 rounded-md border-black/10 px-2 font-mono text-[12.5px] shadow-xs");
+const PAGE_STEP = cn(STEP, "w-auto min-w-8 rounded-md border-black/10 px-2 font-mono text-[12.5px] shadow-xs");
 const BUTTON = "border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6]";
 
 export function ReadingNow({

@@ -41,12 +41,12 @@ import {
   setLabels,
 } from "./model";
 
-it("historyOrder: po starcie, a przy tym samym starcie po id, w obie strony tak samo", () => {
+it("historyOrder: by start, then by id at the same start, the same both ways", () => {
   const a = { startLocal: "2026-11-17T17:00:00", sessionId: "a" };
   const b = { ...a, sessionId: "b" };
-  const wczesniejszy = { startLocal: "2026-11-16T17:00:00", sessionId: "c" };
-  expect([b, a, wczesniejszy].sort(historyOrder)).toEqual([wczesniejszy, a, b]);
-  expect([a, b, wczesniejszy].sort(historyOrder)).toEqual([wczesniejszy, a, b]);
+  const earlier = { startLocal: "2026-11-16T17:00:00", sessionId: "c" };
+  expect([b, a, earlier].sort(historyOrder)).toEqual([earlier, a, b]);
+  expect([a, b, earlier].sort(historyOrder)).toEqual([earlier, a, b]);
   expect(historyOrder(a, { ...a })).toBe(0);
 });
 
@@ -66,8 +66,8 @@ const set = (o: Partial<GymSetRow>): GymSetRow => ({
   ...o,
 });
 
-describe("tempo i formatowanie", () => {
-  it("formatuje tempo, czas, dystans i ciężar", () => {
+describe("pace and formatting", () => {
+  it("formats pace, duration, distance and weight", () => {
     expect(formatPace(348)).toBe("5:48");
     expect(formatDuration(3725)).toBe("1:02:05");
     expect(formatDuration(2700)).toBe("45:00");
@@ -76,7 +76,7 @@ describe("tempo i formatowanie", () => {
     expect(formatKg(null)).toBe("mc");
   });
 
-  it("formatKg ćwiczenia z masą ciała: „mc” albo „mc + dociążenie”", () => {
+  it("formatKg for a bodyweight exercise: \"mc\" or \"mc + dociążenie\"", () => {
     expect(formatKg(null, true)).toBe("mc");
     expect(formatKg(0, true)).toBe("mc");
     expect(formatKg(5, true)).toBe("mc + 5");
@@ -85,24 +85,24 @@ describe("tempo i formatowanie", () => {
 });
 
 describe("effectiveKg", () => {
-  it("pompki bez dociążenia przy wadze 72 → 72", () => {
+  it("push-ups without added weight at 72 kg → 72", () => {
     expect(effectiveKg(null, true, 72)).toBe(72);
     expect(effectiveKg(0, true, 72)).toBe(72);
   });
-  it("pompki z dociążeniem +5 → 77", () => {
+  it("push-ups with +5 → 77", () => {
     expect(effectiveKg(5, true, 72)).toBe(77);
   });
-  it("brak wagi w profilu → null", () => {
+  it("no weight in the profile → null", () => {
     expect(effectiveKg(null, true, null)).toBeNull();
     expect(effectiveKg(5, true, null)).toBeNull();
   });
-  it("zwykłe ćwiczenie bez zmian", () => {
+  it("a regular exercise is unchanged", () => {
     expect(effectiveKg(60, false, 72)).toBe(60);
     expect(effectiveKg(null, false, 72)).toBeNull();
     expect(effectiveKg(60, false, null)).toBe(60);
   });
 
-  it("formatuje objętość z odstępem tysięcy i przecinkiem", () => {
+  it("formats volume with a thousands space and a decimal comma", () => {
     expect(formatVolume(5640)).toBe("5 640");
     expect(formatVolume(652.5)).toBe("652,5");
     expect(formatVolume(12345.25)).toBe("12 345,3");
@@ -110,12 +110,12 @@ describe("effectiveKg", () => {
   });
 });
 
-describe("1RM i objętość", () => {
-  it("Epley zaokrągla do 0,5", () => {
+describe("1RM and volume", () => {
+  it("Epley rounds to 0.5", () => {
     expect(epley1rm(70, 6)).toBe(84);
     expect(epley1rm(72.5, 5)).toBe(84.5);
   });
-  it("objętość liczy tylko zrobione serie z ciężarem", () => {
+  it("volume counts only completed sets with a weight", () => {
     expect(
       sessionVolume(
         [
@@ -145,20 +145,20 @@ describe("1RM i objętość", () => {
     ).toBe(480);
   });
 
-  it("objętość ćwiczenia z masą ciała: (waga z profilu + dociążenie) × powt.", () => {
-    const serie = [
+  it("volume of a bodyweight exercise: (profile weight + added weight) × reps", () => {
+    const sets = [
       { exercise_id: "pompki", weight_kg: null, reps: 10, done: true },
       { exercise_id: "pompki", weight_kg: 5, reps: 8, done: true },
       { exercise_id: "lawka", weight_kg: 60, reps: 8, done: true },
     ];
-    expect(sessionVolume(serie, new Set(["pompki"]), 72)).toBe(720 + 616 + 480);
-    // Bez wagi w profilu serie z masą ciała to 0
-    expect(sessionVolume(serie, new Set(["pompki"]), null)).toBe(480);
+    expect(sessionVolume(sets, new Set(["pompki"]), 72)).toBe(720 + 616 + 480);
+    // Without a weight in the profile, bodyweight sets count 0
+    expect(sessionVolume(sets, new Set(["pompki"]), null)).toBe(480);
   });
 });
 
 describe("runFormInput", () => {
-  const formularz = {
+  const form = {
     id: null,
     kind: "tempo" as const,
     date: "2026-11-17",
@@ -172,8 +172,8 @@ describe("runFormInput", () => {
     feeling: "good" as const,
   };
 
-  it("poprawny formularz → ładunek saveRun (bez id dla nowego biegu)", () => {
-    expect(runFormInput(formularz)).toEqual({
+  it("a valid form → saveRun input (without an id for a new run)", () => {
+    expect(runFormInput(form)).toEqual({
       ok: true,
       input: {
         kind: "tempo",
@@ -190,14 +190,14 @@ describe("runFormInput", () => {
     });
   });
 
-  it("puste pola → null (bez czasu bieg jest planem), id przy edycji", () => {
-    const wynik = runFormInput({
-      ...formularz,
+  it("empty fields → null (without a duration the run is a plan), id when editing", () => {
+    const result = runFormInput({
+      ...form,
       id: "b1",
       distanceText: " ",
       durationText: "",
     });
-    expect(wynik).toEqual({
+    expect(result).toEqual({
       ok: true,
       input: expect.objectContaining({
         id: "b1",
@@ -207,10 +207,10 @@ describe("runFormInput", () => {
     });
   });
 
-  it("zły zapis i zła godzina → błędy pól, dystans wymagany przy czasie", () => {
+  it("bad text and a bad time → field errors, distance required with a duration", () => {
     expect(
       runFormInput({
-        ...formularz,
+        ...form,
         start: "25:00",
         distanceText: "dużo",
         durationText: "5 min",
@@ -223,17 +223,17 @@ describe("runFormInput", () => {
         start: "Podaj godzinę w formacie GG:MM.",
       },
     });
-    expect(runFormInput({ ...formularz, start: "7:05", distanceText: "" })).toEqual({
+    expect(runFormInput({ ...form, start: "7:05", distanceText: "" })).toEqual({
       ok: false,
       errors: { distanceKm: "Dystans musi być między 0,1 a 100 km." },
     });
-    expect(runFormInput({ ...formularz, start: "7:05" })).toMatchObject({ ok: true, input: { start: "07:05" } });
+    expect(runFormInput({ ...form, start: "7:05" })).toMatchObject({ ok: true, input: { start: "07:05" } });
   });
 });
 
 describe("recordSetIds", () => {
-  it("pierwsza sesja bez rekordu, potem tylko najcięższa seria ponad max", () => {
-    const wynik = recordSetIds(
+  it("the first session has no record, then only the heaviest set above the maximum", () => {
+    const result = recordSetIds(
       [
         {
           sessionId: "s2",
@@ -257,10 +257,10 @@ describe("recordSetIds", () => {
       false,
       null,
     );
-    expect([...wynik]).toEqual(["b1"]);
+    expect([...result]).toEqual(["b1"]);
   });
-  it("sesja tylko z seriami mc nie daje rekordu i nie zmienia maksimum", () => {
-    const wynik = recordSetIds(
+  it("a session with bodyweight sets only gives no record and does not change the maximum", () => {
+    const result = recordSetIds(
       [
         {
           sessionId: "s1",
@@ -285,10 +285,10 @@ describe("recordSetIds", () => {
       false,
       null,
     );
-    expect([...wynik]).toEqual(["c1"]);
+    expect([...result]).toEqual(["c1"]);
   });
-  it("niezrobione serie nie ustalają maksimum ani nie są rekordem", () => {
-    const wynik = recordSetIds(
+  it("sets that are not completed neither set the maximum nor are a record", () => {
+    const result = recordSetIds(
       [
         {
           sessionId: "s1",
@@ -307,13 +307,13 @@ describe("recordSetIds", () => {
       false,
       null,
     );
-    expect(wynik.size).toBe(0);
+    expect(result.size).toBe(0);
   });
 });
 
-describe("historia: tylko zakończone treningi, stała kolejność przy tej samej godzinie", () => {
-  it("recordSetIds pomija niezakończone sesje (ani maksimum, ani rekord)", () => {
-    const wynik = recordSetIds(
+describe("history: only finished workouts, stable order at the same time", () => {
+  it("recordSetIds leaves out unfinished sessions (no maximum, no record)", () => {
+    const result = recordSetIds(
       [
         {
           sessionId: "s1",
@@ -321,7 +321,7 @@ describe("historia: tylko zakończone treningi, stała kolejność przy tej same
           completed: true,
           sets: [set({ id: "a1", weight_kg: 60 })],
         },
-        // Przyszła / niedokończona z odhaczoną serią — nie liczy się
+        // Future / unfinished one with a completed set does not count
         {
           sessionId: "s2",
           startLocal: "2026-11-10T10:00:00",
@@ -339,10 +339,10 @@ describe("historia: tylko zakończone treningi, stała kolejność przy tej same
       false,
       null,
     );
-    expect([...wynik]).toEqual(["c1"]);
+    expect([...result]).toEqual(["c1"]);
   });
 
-  it("recordSetIds przy równym startLocal porządkuje po sessionId (niezależnie od kolejności wejścia)", () => {
+  it("recordSetIds at an equal startLocal orders by sessionId (regardless of the input order)", () => {
     const a = {
       sessionId: "a",
       startLocal: "2026-11-10T10:00:00",
@@ -360,7 +360,7 @@ describe("historia: tylko zakończone treningi, stała kolejność przy tej same
   });
 });
 
-const szablon = (o: Partial<TemplateRow> = {}): TemplateRow => ({
+const template = (o: Partial<TemplateRow> = {}): TemplateRow => ({
   id: "t1",
   user_id: "u",
   name: "Push",
@@ -372,7 +372,7 @@ const szablon = (o: Partial<TemplateRow> = {}): TemplateRow => ({
   ...o,
 });
 
-const pozycja = (o: Partial<SportItem> = {}): SportItem => ({
+const item = (o: Partial<SportItem> = {}): SportItem => ({
   key: "s:1",
   kind: "gym",
   sessionId: "1",
@@ -397,94 +397,94 @@ const pozycja = (o: Partial<SportItem> = {}): SportItem => ({
 });
 
 describe("sportStatus", () => {
-  // Środa 18.11, plan 10:00–11:00
+  // Wednesday 18.11, plan 10:00–11:00
   const o = (nowMin: number) => ({ today: "2026-11-18", nowMin });
-  it("zrobiony trening to done, także ze starym skipped_at", () => {
-    expect(sportStatus(pozycja({ planned: false }), o(0))).toBe("done");
-    expect(sportStatus(pozycja({ planned: false, skippedAt: "2026-11-18T08:00:00Z" }), o(0))).toBe("done");
+  it("a completed workout is done, also with an old skipped_at", () => {
+    expect(sportStatus(item({ planned: false }), o(0))).toBe("done");
+    expect(sportStatus(item({ planned: false, skippedAt: "2026-11-18T08:00:00Z" }), o(0))).toBe("done");
   });
-  it("skipped_at to missed, także w przyszłości", () => {
-    expect(sportStatus(pozycja({ date: "2026-11-20", skippedAt: "2026-11-18T08:00:00Z" }), o(630))).toBe("missed");
+  it("skipped_at means missed, also in the future", () => {
+    expect(sportStatus(item({ date: "2026-11-20", skippedAt: "2026-11-18T08:00:00Z" }), o(630))).toBe("missed");
   });
-  it("dziś przed startem to planned", () => {
-    expect(sportStatus(pozycja(), o(599))).toBe("planned");
+  it("today before the start is planned", () => {
+    expect(sportStatus(item(), o(599))).toBe("planned");
   });
-  it("dziś od startu do końca to live", () => {
-    expect(sportStatus(pozycja(), o(600))).toBe("live");
-    expect(sportStatus(pozycja(), o(659))).toBe("live");
+  it("today from start to end is live", () => {
+    expect(sportStatus(item(), o(600))).toBe("live");
+    expect(sportStatus(item(), o(659))).toBe("live");
   });
-  it("dziś od końca to toConfirm", () => {
-    expect(sportStatus(pozycja(), o(660))).toBe("toConfirm");
+  it("today from the end is toConfirm", () => {
+    expect(sportStatus(item(), o(660))).toBe("toConfirm");
   });
-  it("trening 23:30–00:30 o 00:15 następnego dnia nadal trwa", () => {
-    const nocny = pozycja({ date: "2026-11-17", startMin: 1410 });
-    expect(sportStatus(nocny, { today: "2026-11-17", nowMin: 1439 })).toBe("live");
-    expect(sportStatus(nocny, o(15))).toBe("live");
-    expect(sportStatus(nocny, o(30))).toBe("missed");
-    expect(sportStatus(pozycja({ date: "2026-11-16", startMin: 1410 }), o(15))).toBe("missed");
+  it("a 23:30–00:30 workout is still live at 00:15 the next day", () => {
+    const overnight = item({ date: "2026-11-17", startMin: 1410 });
+    expect(sportStatus(overnight, { today: "2026-11-17", nowMin: 1439 })).toBe("live");
+    expect(sportStatus(overnight, o(15))).toBe("live");
+    expect(sportStatus(overnight, o(30))).toBe("missed");
+    expect(sportStatus(item({ date: "2026-11-16", startMin: 1410 }), o(15))).toBe("missed");
   });
-  it("wcześniejszy dzień to missed, późniejszy to planned", () => {
-    expect(sportStatus(pozycja({ date: "2026-11-17" }), o(0))).toBe("missed");
-    expect(sportStatus(pozycja({ date: "2026-11-19" }), o(1439))).toBe("planned");
+  it("an earlier day is missed, a later one is planned", () => {
+    expect(sportStatus(item({ date: "2026-11-17" }), o(0))).toBe("missed");
+    expect(sportStatus(item({ date: "2026-11-19" }), o(1439))).toBe("planned");
   });
-  it("rozpoczęty i porzucony trening sprzed tygodnia jest niezrobiony", () => {
-    expect(sportStatus(pozycja({ date: "2026-11-11", startedAt: "2026-11-11T09:00:00Z" }), o(600))).toBe("missed");
-    // started_at nie robi z planu treningu w toku
-    expect(sportStatus(pozycja({ startedAt: "2026-11-18T07:00:00Z" }), o(500))).toBe("planned");
+  it("a workout started and abandoned a week ago is missed", () => {
+    expect(sportStatus(item({ date: "2026-11-11", startedAt: "2026-11-11T09:00:00Z" }), o(600))).toBe("missed");
+    // started_at does not make a plan live
+    expect(sportStatus(item({ startedAt: "2026-11-18T07:00:00Z" }), o(500))).toBe("planned");
   });
 });
 
 describe("estimateMinutes", () => {
-  it("5 min + serie × (0,75 min + przerwa)", () => {
+  it("5 min + sets × (0.75 min + rest)", () => {
     expect(estimateMinutes([{ sets_count: 4, rest_s: 120 }, { sets_count: 3, rest_s: 90 }])).toBe(23);
   });
-  it("pusta lista to 60 min", () => {
+  it("an empty list is 60 min", () => {
     expect(estimateMinutes([])).toBe(60);
   });
 });
 
 describe("templateOccurrences", () => {
-  // 2026-11-16 to poniedziałek, 2026-11-19 czwartek
-  const od = "2026-11-16";
-  const doo = "2026-11-22";
-  it("miniony dzień od plan_since jest wystąpieniem, dzień przed nim nie", () => {
-    const w = templateOccurrences([szablon({ plan_since: "2026-11-12" })], [], [], [], "2026-11-01", doo);
-    // pn 9.11 wypada przed plan_since
-    expect(w.map((i) => i.key)).toEqual(["t:t1:2026-11-12", "t:t1:2026-11-16", "t:t1:2026-11-19"]);
-    expect(w[0]).toMatchObject({ startMin: 18 * 60 + 30, planned: true, kind: "gym", title: "Push", sessionId: null });
+  // 2026-11-16 is a Monday, 2026-11-19 a Thursday
+  const from = "2026-11-16";
+  const to = "2026-11-22";
+  it("a past day since plan_since is an occurrence, a day before it is not", () => {
+    const found = templateOccurrences([template({ plan_since: "2026-11-12" })], [], [], [], "2026-11-01", to);
+    // Mon 9.11 falls before plan_since
+    expect(found.map((i) => i.key)).toEqual(["t:t1:2026-11-12", "t:t1:2026-11-16", "t:t1:2026-11-19"]);
+    expect(found[0]).toMatchObject({ startMin: 18 * 60 + 30, planned: true, kind: "gym", title: "Push", sessionId: null });
   });
-  it("każdy szablon ma własne plan_since i własną długość", () => {
-    const w = templateOccurrences(
-      [szablon(), szablon({ id: "t2", plan_since: "2026-11-19" })],
+  it("each template has its own plan_since and its own duration", () => {
+    const found = templateOccurrences(
+      [template(), template({ id: "t2", plan_since: "2026-11-19" })],
       [
         { template_id: "t1", sets_count: 4, rest_s: 120 },
         { template_id: "t1", sets_count: 3, rest_s: 90 },
       ],
       [],
       [],
-      od,
-      doo,
+      from,
+      to,
     );
-    expect(w.map((i) => i.key)).toEqual(["t:t1:2026-11-16", "t:t1:2026-11-19", "t:t2:2026-11-19"]);
-    // Długość z pozycji swojego szablonu, bez pozycji 60 min
-    expect(w.map((i) => i.durationMin)).toEqual([23, 23, 60]);
+    expect(found.map((i) => i.key)).toEqual(["t:t1:2026-11-16", "t:t1:2026-11-19", "t:t2:2026-11-19"]);
+    // Duration from the items of its own template, 60 min without items
+    expect(found.map((i) => i.durationMin)).toEqual([23, 23, 60]);
   });
-  it("dzień z template_skips nie wraca", () => {
+  it("a day from template_skips does not come back", () => {
     const skip: SkipRow = { template_id: "t1", date: "2026-11-16", user_id: "u", trip_id: null };
-    expect(templateOccurrences([szablon()], [], [skip], [], od, doo).map((i) => i.date)).toEqual(["2026-11-19"]);
+    expect(templateOccurrences([template()], [], [skip], [], from, to).map((i) => i.date)).toEqual(["2026-11-19"]);
   });
-  it("sesja z tym template_date zastępuje wystąpienie", () => {
-    const sesja = { id: "s1", template_id: "t1", template_date: "2026-11-19", draft: false } as SessionRow;
-    expect(templateOccurrences([szablon()], [], [], [sesja], od, doo).map((i) => i.date)).toEqual(["2026-11-16"]);
+  it("a session with that template_date replaces the occurrence", () => {
+    const session = { id: "s1", template_id: "t1", template_date: "2026-11-19", draft: false } as SessionRow;
+    expect(templateOccurrences([template()], [], [], [session], from, to).map((i) => i.date)).toEqual(["2026-11-16"]);
   });
-  it("szkic nie zastępuje wystąpienia", () => {
-    const szkic = { id: "s1", template_id: "t1", template_date: "2026-11-19", draft: true } as SessionRow;
-    expect(templateOccurrences([szablon()], [], [], [szkic], od, doo).map((i) => i.date)).toEqual(["2026-11-16", "2026-11-19"]);
+  it("a draft does not replace the occurrence", () => {
+    const draft = { id: "s1", template_id: "t1", template_date: "2026-11-19", draft: true } as SessionRow;
+    expect(templateOccurrences([template()], [], [], [draft], from, to).map((i) => i.date)).toEqual(["2026-11-16", "2026-11-19"]);
   });
 });
 
 describe("sessionItems", () => {
-  const sesja = (o: Partial<SessionRow>): SessionRow => ({
+  const session = (o: Partial<SessionRow>): SessionRow => ({
     started_at: null,
     skipped_at: null,
     skip_reason: null,
@@ -505,16 +505,16 @@ describe("sessionItems", () => {
     created_at: null,
     ...o,
   });
-  it("trening przeniesiony na inny dzień zachowuje dzień planu z szablonu", () => {
-    const [i] = sessionItems([sesja({ type: "gym", template_id: "t1", template_date: "2026-11-12", start_local: "2026-11-16T17:00:00" })], []);
+  it("a workout moved to another day keeps the plan day of its template", () => {
+    const [i] = sessionItems([session({ type: "gym", template_id: "t1", template_date: "2026-11-12", start_local: "2026-11-16T17:00:00" })], []);
     expect(i).toMatchObject({ date: "2026-11-16", templateDate: "2026-11-12" });
   });
 
-  it("siłownia bierze kcal z sesji", () => {
-    expect(sessionItems([sesja({ type: "gym", completed: true, kcal: 370 })], [])[0].kcal).toBe(370);
+  it("gym takes kcal from the session", () => {
+    expect(sessionItems([session({ type: "gym", completed: true, kcal: 370 })], [])[0].kcal).toBe(370);
   });
 
-  const bieg = (o: Partial<RunRow>): RunRow => ({
+  const run = (o: Partial<RunRow>): RunRow => ({
     session_id: "s1",
     user_id: "u",
     kind: "easy",
@@ -526,14 +526,14 @@ describe("sessionItems", () => {
     feeling: null,
     ...o,
   });
-  it("bieg wykonany ma czas z duration_s, plan 60 min, siłownia 90 min", () => {
+  it("a completed run takes its duration from duration_s, a plan is 60 min, gym is 90 min", () => {
     const items = sessionItems(
       [
-        sesja({}),
-        sesja({ id: "s2" }),
-        sesja({ id: "s3", type: "gym", title: "Push" }),
+        session({}),
+        session({ id: "s2" }),
+        session({ id: "s3", type: "gym", title: "Push" }),
       ],
-      [bieg({}), bieg({ session_id: "s2", duration_s: null })],
+      [run({}), run({ session_id: "s2", duration_s: null })],
     );
     expect(items[0]).toMatchObject({
       key: "s:s1",
@@ -552,10 +552,10 @@ describe("sessionItems", () => {
       runKind: null,
     });
   });
-  it("end_local ma pierwszeństwo, ukończony trening nie jest planem", () => {
+  it("end_local comes first, a completed workout is not a plan", () => {
     const items = sessionItems(
       [
-        sesja({
+        session({
           type: "gym",
           completed: true,
           end_local: "2026-11-16T08:15:00",
@@ -565,24 +565,24 @@ describe("sessionItems", () => {
     );
     expect(items[0]).toMatchObject({ planned: false, durationMin: 75 });
   });
-  it("przenosi daty, powód i samopoczucie", () => {
+  it("passes on the dates, reason and feeling", () => {
     const [b, g] = sessionItems(
       [
-        sesja({ end_local: "2026-11-16T08:00:00" }),
-        sesja({ id: "s3", type: "gym", skipped_at: "2026-11-16T09:00:00Z", skip_reason: "tired" }),
+        session({ end_local: "2026-11-16T08:00:00" }),
+        session({ id: "s3", type: "gym", skipped_at: "2026-11-16T09:00:00Z", skip_reason: "tired" }),
       ],
-      [bieg({ feeling: "good" })],
+      [run({ feeling: "good" })],
     );
     expect(b).toMatchObject({ startLocal: "2026-11-16T07:00:00", endLocal: "2026-11-16T08:00:00", feeling: "good", skipReason: null });
     expect(g).toMatchObject({ endLocal: null, feeling: null, skipReason: "tired" });
   });
-  it("trudność: bieg z runs, trening siłowy z sesji", () => {
+  it("difficulty: a run from runs, gym from the session", () => {
     const items = sessionItems(
       [
-        sesja({ difficulty: 9 }),
-        sesja({ id: "s3", type: "gym", completed: true, difficulty: 7 }),
+        session({ difficulty: 9 }),
+        session({ id: "s3", type: "gym", completed: true, difficulty: 7 }),
       ],
-      [bieg({ difficulty: 4 })],
+      [run({ difficulty: 4 })],
     );
     expect(items[0].difficulty).toBe(4);
     expect(items[1].difficulty).toBe(7);
@@ -590,7 +590,7 @@ describe("sessionItems", () => {
 });
 
 describe("weekStats", () => {
-  const bieg = (
+  const run = (
     date: string,
     km: number | null,
     s: number | null,
@@ -617,30 +617,30 @@ describe("weekStats", () => {
     skipReason: null,
     feeling: null,
   });
-  it("sumuje km i tempo wykonanych biegów", () => {
-    const w = weekStats(
+  it("sums km and pace of completed runs", () => {
+    const week = weekStats(
       [
-        bieg("2026-11-16", 10, 3480),
-        bieg("2026-11-18", 6, 2130),
-        bieg("2026-11-20", 5, null, true),
-        bieg("2026-11-23", 9, 3000),
+        run("2026-11-16", 10, 3480),
+        run("2026-11-18", 6, 2130),
+        run("2026-11-20", 5, null, true),
+        run("2026-11-23", 9, 3000),
       ],
       "2026-11-16",
     );
-    expect(w.km).toBe(16);
-    expect(w.paceS).toBe((3480 + 2130) / 16);
-    expect(w.done).toBe(2);
+    expect(week.km).toBe(16);
+    expect(week.paceS).toBe((3480 + 2130) / 16);
+    expect(week.done).toBe(2);
   });
-  it("bez biegów tempo to null", () => {
+  it("without runs the pace is null", () => {
     expect(weekStats([], "2026-11-16").paceS).toBeNull();
   });
 });
 
-describe("weekStats (tydzień od niedzieli)", () => {
-  it("liczy 7 dni od niedzieli zgodnie z wierszem monthGrid", () => {
-    const wiersz = monthGrid("2026-11", "sun")[2]; // 15–21 listopada
-    expect(wiersz[0]).toBe("2026-11-15");
-    expect(wiersz[6]).toBe("2026-11-21");
+describe("weekStats (week from Sunday)", () => {
+  it("counts 7 days from Sunday like the monthGrid row", () => {
+    const weekRow = monthGrid("2026-11", "sun")[2]; // 15–21 November
+    expect(weekRow[0]).toBe("2026-11-15");
+    expect(weekRow[6]).toBe("2026-11-21");
     const b = (date: string): SportItem => ({
       key: date,
       kind: "run",
@@ -663,17 +663,17 @@ describe("weekStats (tydzień od niedzieli)", () => {
       skipReason: null,
       feeling: null,
     });
-    const w = weekStats(
+    const week = weekStats(
       [b("2026-11-14"), b("2026-11-15"), b("2026-11-20"), b("2026-11-22")],
-      wiersz[0],
+      weekRow[0],
     );
-    expect(w.km).toBe(10);
-    expect(w.done).toBe(2);
-    const sob = weekStats([b("2026-11-21"), b("2026-11-22")], wiersz[0]);
-    expect(sob.done).toBe(1);
+    expect(week.km).toBe(10);
+    expect(week.done).toBe(2);
+    const saturdayWeek = weekStats([b("2026-11-21"), b("2026-11-22")], weekRow[0]);
+    expect(saturdayWeek.done).toBe(1);
   });
-  it("bieg bez dystansu nie psuje tempa", () => {
-    const w = weekStats(
+  it("a run without a distance does not spoil the pace", () => {
+    const week = weekStats(
       [
         {
           key: "a",
@@ -722,53 +722,54 @@ describe("weekStats (tydzień od niedzieli)", () => {
       ],
       "2026-11-16",
     );
-    expect(w.paceS).toBe(300);
-    expect(w.km).toBe(5);
+    expect(week.paceS).toBe(300);
+    expect(week.km).toBe(5);
   });
 });
 
 describe("monthGrid", () => {
-  it("6 x 7, start zależny od week_start", () => {
-    const pn = monthGrid("2026-11", "mon");
-    expect(pn).toHaveLength(6);
-    expect(pn[0]).toHaveLength(7);
-    expect(pn[0][0]).toBe("2026-10-26");
-    // 1 listopada 2026 to niedziela, więc przy week_start = sun siatka zaczyna się od niego
+  it("6 x 7, the start depends on week_start", () => {
+    const fromMonday = monthGrid("2026-11", "mon");
+    expect(fromMonday).toHaveLength(6);
+    expect(fromMonday[0]).toHaveLength(7);
+    expect(fromMonday[0][0]).toBe("2026-10-26");
+    // 1 November 2026 is a Sunday, so with week_start = sun the grid starts with it
     expect(monthGrid("2026-11", "sun")[0][0]).toBe("2026-11-01");
     expect(monthGrid("2026-10", "sun")[0][0]).toBe("2026-09-27");
   });
 });
 
 describe("firstReps", () => {
-  it("pierwsza liczba z zapisu powtórzeń", () => {
+  it("the first number of the reps text", () => {
     expect(firstReps("8–10")).toBe(8);
     expect(firstReps("12")).toBe(12);
     expect(firstReps("AMRAP")).toBeNull();
   });
 });
 
-describe("biblioteka ćwiczeń", () => {
-  it("partie ze starych wierszy trafiają na listę z makiety, a „moje” to każda nazwa spoza biblioteki", () => {
-    const wiersz = (name: string, muscle_group: string | null, o: object = {}) =>
+describe("exercise library", () => {
+  it("muscle groups of old rows map to the mockup list, and \"moje\" is every name outside the library", () => {
+    const row = (name: string, muscle_group: string | null, o: object = {}) =>
       ({ id: name, user_id: "u", name, muscle_group, created_at: null, bodyweight: false, kind: null, equipment: null, note: null, rest_s: null, hidden: false, ...o }) as ExerciseRow;
-    const k = exerciseCatalog([wiersz("hip thrust", "pośladki"), wiersz("Rower", "ramiona", { equipment: "Brak / inne", hidden: true })]);
+    const k = exerciseCatalog([row("hip thrust", "pośladki"), row("Rower", "ramiona", { equipment: "Brak / inne", hidden: true })]);
     expect(k.find((c) => c.name === "hip thrust")).toMatchObject({ group: "Nogi", equipment: "Sztanga", own: false });
     expect(k.find((c) => c.name === "Rower")).toMatchObject({ group: "Inne", equipment: "", own: true, hidden: true });
-    // Biblioteka nie dubluje ćwiczenia, które użytkownik już ma
+    // The library does not duplicate an exercise the user already has
     expect(k.filter((c) => c.name.toLowerCase() === "hip thrust")).toHaveLength(1);
     expect(k.find((c) => c.name === "Deska")).toMatchObject({ id: null, kind: "dur" });
-    // Własna „Deska” z ciężarem zostaje „moje”, a starsze „Pompki” bez pomiaru i „Przysiad” z masą ciała są gotowe
-    const stare = exerciseCatalog([wiersz("Deska", "brzuch"), wiersz("Pompki", "klatka", { bodyweight: true }), wiersz("Przysiad", "nogi", { kind: "wbw" })]);
-    expect(["Deska", "Pompki", "Przysiad"].map((n) => stare.find((c) => c.name === n)?.own)).toEqual([true, false, false]);
+    // A custom "Deska" with a weight stays custom, while the older "Pompki" without a measurement and "Przysiad" with
+    // bodyweight are built-in
+    const oldRows = exerciseCatalog([row("Deska", "brzuch"), row("Pompki", "klatka", { bodyweight: true }), row("Przysiad", "nogi", { kind: "wbw" })]);
+    expect(["Deska", "Pompki", "Przysiad"].map((n) => oldRows.find((c) => c.name === n)?.own)).toEqual([true, false, false]);
   });
-  it("biblioteka nie ma duplikatów", () => {
+  it("the library has no duplicates", () => {
     const n = EXERCISE_LIBRARY.map((e) => e.name.toLowerCase());
     expect(new Set(n).size).toBe(n.length);
   });
 });
 
-describe("parseDuration i parseKm", () => {
-  it("czas: mm:ss i h:mm:ss, zły zapis → null", () => {
+describe("parseDuration and parseKm", () => {
+  it("duration: mm:ss and h:mm:ss, bad text → null", () => {
     expect(parseDuration("58:00")).toBe(3480);
     expect(parseDuration("1:02:05")).toBe(3725);
     expect(parseDuration(" 0:56:40 ")).toBe(3400);
@@ -778,7 +779,7 @@ describe("parseDuration i parseKm", () => {
     expect(parseDuration("abc")).toBeNull();
   });
 
-  it("dystans: przecinek lub kropka, zły zapis → null", () => {
+  it("distance: comma or dot, bad text → null", () => {
     expect(parseKm("10,5")).toBe(10.5);
     expect(parseKm("10.5")).toBe(10.5);
     expect(parseKm("8")).toBe(8);
@@ -787,8 +788,8 @@ describe("parseDuration i parseKm", () => {
   });
 });
 
-describe("pola treningu siłowego", () => {
-  it("parseKgInput: przecinek, kropka, puste i „mc” to masa ciała, zły zapis → undefined", () => {
+describe("gym workout fields", () => {
+  it("parseKgInput: comma, dot, empty and \"mc\" mean bodyweight, bad text → undefined", () => {
     expect(parseKgInput("72,5")).toBe(72.5);
     expect(parseKgInput(" 70.25 ")).toBe(70.25);
     expect(parseKgInput("0")).toBe(0);
@@ -800,7 +801,7 @@ describe("pola treningu siłowego", () => {
     expect(parseKgInput("-5")).toBeUndefined();
   });
 
-  it("parseRepsInput: liczby całkowite 0–999, puste → null, zły zapis → undefined", () => {
+  it("parseRepsInput: integers 0–999, empty → null, bad text → undefined", () => {
     expect(parseRepsInput("8")).toBe(8);
     expect(parseRepsInput(" 12 ")).toBe(12);
     expect(parseRepsInput("")).toBeNull();
@@ -810,8 +811,8 @@ describe("pola treningu siłowego", () => {
   });
 });
 
-describe("szablony — przerwa, odmiana, „ostatnio”", () => {
-  it("parseRest: m:ss → sekundy, do 30:00; zły zapis → null", () => {
+describe("templates: rest, plural forms, \"ostatnio\"", () => {
+  it("parseRest: m:ss → seconds, up to 30:00; bad text → null", () => {
     expect(parseRest("2:00")).toBe(120);
     expect(parseRest(" 1:30 ")).toBe(90);
     expect(parseRest("0:45")).toBe(45);
@@ -823,14 +824,14 @@ describe("szablony — przerwa, odmiana, „ostatnio”", () => {
     expect(parseRest("abc")).toBeNull();
   });
 
-  it("formatRest: sekundy → m:ss", () => {
+  it("formatRest: seconds → m:ss", () => {
     expect(formatRest(120)).toBe("2:00");
     expect(formatRest(90)).toBe("1:30");
     expect(formatRest(45)).toBe("0:45");
     expect(formatRest(parseRest("3:05") as number)).toBe("3:05");
   });
 
-  it("plPlural: 1 / 2–4 (bez 12–14) / reszta", () => {
+  it("plPlural: 1 / 2–4 (without 12–14) / the rest", () => {
     const cw = (n: number) => plPlural(n, "ćwiczenie", "ćwiczenia", "ćwiczeń");
     expect(cw(1)).toBe("1 ćwiczenie");
     expect(cw(4)).toBe("4 ćwiczenia");
@@ -841,11 +842,11 @@ describe("szablony — przerwa, odmiana, „ostatnio”", () => {
     expect(plPlural(13, "seria", "serie", "serii")).toBe("13 serii");
   });
 
-  it("formatLastUsed: dzień w strefie profilu, brak → —", () => {
+  it("formatLastUsed: day in the profile time zone, none → —", () => {
     expect(formatLastUsed("2026-11-12T10:00:00.000Z", "Europe/Warsaw")).toBe(
       "czw 12.11",
     );
-    // 23:30 UTC to już piątek w Warszawie
+    // 23:30 UTC is already Friday in Warsaw
     expect(formatLastUsed("2026-11-12T23:30:00+00:00", "Europe/Warsaw")).toBe(
       "pt 13.11",
     );
@@ -854,7 +855,7 @@ describe("szablony — przerwa, odmiana, „ostatnio”", () => {
 });
 
 describe("sportItemHref", () => {
-  it("prowadzi do miesiąca treningu z kluczem w `wybrany`", () => {
+  it("leads to the month of the workout with its key in `wybrany`", () => {
     expect(sportItemHref({ date: "2026-11-19", key: "t:t1:2026-11-19" })).toBe(
       "/sport?miesiac=2026-11&wybrany=t:t1:2026-11-19",
     );
@@ -864,8 +865,8 @@ describe("sportItemHref", () => {
   });
 });
 
-describe("ćwiczenia z masą ciała w historii", () => {
-  const historia = [
+describe("bodyweight exercises in the history", () => {
+  const history = [
     {
       sessionId: "s1",
       startLocal: "2026-11-03T10:00:00",
@@ -883,17 +884,17 @@ describe("ćwiczenia z masą ciała w historii", () => {
     },
   ];
 
-  it("REKORD z efektywnym ciężarem: mc + 5 bije samą mc", () => {
-    expect([...recordSetIds(historia, "e1", true, 72)]).toEqual(["b2"]);
+  it("a record with the effective weight: bodyweight + 5 beats bodyweight alone", () => {
+    expect([...recordSetIds(history, "e1", true, 72)]).toEqual(["b2"]);
   });
 
-  it("bez wagi w profilu nie ma REKORDU", () => {
-    expect(recordSetIds(historia, "e1", true, null).size).toBe(0);
+  it("no records without a weight in the profile", () => {
+    expect(recordSetIds(history, "e1", true, null).size).toBe(0);
   });
 });
 
-describe("typy serii i rodzaje ćwiczeń", () => {
-  const historia = [
+describe("set types and exercise kinds", () => {
+  const history = [
     { sessionId: "a", startLocal: "2026-11-01T10:00:00", completed: true, sets: [set({ id: "a1", session_id: "a", weight_kg: 70 })] },
     {
       sessionId: "b",
@@ -907,31 +908,31 @@ describe("typy serii i rodzaje ćwiczeń", () => {
     },
   ];
 
-  it("rozgrzewka nie liczy się do objętości, drop set tak", () => {
-    expect(sessionVolume(historia[1].sets, new Set(), null)).toBe(90 * 8 + 72.5 * 8);
+  it("a warm-up does not count for volume, a drop set does", () => {
+    expect(sessionVolume(history[1].sets, new Set(), null)).toBe(90 * 8 + 72.5 * 8);
   });
 
-  it("rekord pomija rozgrzewkę i drop set", () => {
-    expect([...recordSetIds(historia, "e1", false, null)]).toEqual(["b3"]);
+  it("a record leaves out the warm-up and the drop set", () => {
+    expect([...recordSetIds(history, "e1", false, null)]).toEqual(["b3"]);
   });
 
-  it("poprzednio to zrobione serie ostatniej wcześniejszej sesji", () => {
-    expect(previousSets(historia, "b", "e1").map((s) => s.id)).toEqual(["a1"]);
-    expect(previousSets(historia, "nowa", "e1").map((s) => s.id)).toEqual(["b1", "b2", "b3"]);
-    expect(previousSets(historia, "a", "e1")).toEqual([]);
+  it("previous sets are the completed sets of the last earlier session", () => {
+    expect(previousSets(history, "b", "e1").map((s) => s.id)).toEqual(["a1"]);
+    expect(previousSets(history, "nowa", "e1").map((s) => s.id)).toEqual(["b1", "b2", "b3"]);
+    expect(previousSets(history, "a", "e1")).toEqual([]);
   });
 
-  it("etykiety: robocze numerowane, reszta literą", () => {
+  it("labels: working sets are numbered, the rest use a letter", () => {
     expect(setLabels([{ set_type: "W" }, { set_type: "N" }, { set_type: "D" }, { set_type: "N" }, { set_type: "F" }])).toEqual(["R", "1", "D", "2", "F"]);
   });
 
-  it("rodzaj: starsze ćwiczenie z masą ciała ma +kg", () => {
+  it("kind: an older bodyweight exercise has +kg", () => {
     expect(kindOf({ kind: null, bodyweight: true })).toBe("wbw");
     expect(kindOf({ kind: null, bodyweight: false })).toBe("wr");
     expect(kindOf({ kind: "dur", bodyweight: false })).toBe("dur");
   });
 
-  it("zapis wyniku serii zależy od rodzaju", () => {
+  it("the text of a set result depends on the kind", () => {
     const s = set({ weight_kg: 72.5, reps: 5, duration_s: 90, distance_km: 5 });
     expect(formatSet(s, "wr")).toBe("72,5 × 5");
     expect(formatSet(s, "wbw")).toBe("+72,5 × 5");

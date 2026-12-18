@@ -11,7 +11,7 @@ import type { Readout } from "@/features/learn/model";
 import { LearnReadouts } from "@/features/learn/readouts";
 import { inMonth } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { FoodPage, ENTRANCE } from "./food-ui";
 import { dayTarget, recipeMacro, type FoodData, type FoodIndex, type Product, type Recipe } from "./model";
@@ -159,7 +159,7 @@ export function RecipesView({ data: serverData, openRecipe = null, openNew = fal
     startTransition(async () => {
       show({ id: r.id, favorite });
       const result = await toggleFavorite(r.id, favorite).catch(() => null);
-      if (!result?.ok) return void toast.error(result?.message ?? BLAD_ZAPISU);
+      if (!result?.ok) return void toast.error(result?.message ?? SAVE_ERROR);
       undoToast(favorite ? `Dodano do ulubionych: ${r.name}` : `Usunięto z ulubionych: ${r.name}`, () => toggleFavorite(r.id, !favorite));
     });
   }
@@ -169,7 +169,7 @@ export function RecipesView({ data: serverData, openRecipe = null, openNew = fal
     startTransition(async () => {
       show({ id: r.id, favorite: null });
       const result = await deleteRecipe(r.id).catch(() => null);
-      if (!result?.ok) return void toast.error(result?.message ?? BLAD_ZAPISU);
+      if (!result?.ok) return void toast.error(result?.message ?? SAVE_ERROR);
       const { undo, removed = 0 } = result;
       undoToast(`Usunięto przepis: ${r.name}${removed ? ` · z planu ${plPlural(removed, "zniknęła", "zniknęły", "zniknęło").split(" ")[1]} ${plPlural(removed, "pozycja", "pozycje", "pozycji")}` : ""}`, () => undoDeleteRecipe(undo));
     });

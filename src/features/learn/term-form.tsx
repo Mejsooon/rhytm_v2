@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { BLAD_ZAPISU, DateField, FERR, FLD, POLE, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, DateField, FERR, FLD, INPUT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -42,7 +42,7 @@ export function useTermActions(data: LearnData) {
   async function send<T extends ActionResult>(t: Pick<Term, "id" | "courseId">, after: TermUpdate["after"], action: () => Promise<T>) {
     const seq = ++counter.current;
     setState((s) => ({ ...s, changes: [...s.changes, { seq, id: t.id, courseId: t.courseId, after, saved: false }] }));
-    const pendingSave = (queue.current.get(t.id) ?? Promise.resolve()).then(action).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+    const pendingSave = (queue.current.get(t.id) ?? Promise.resolve()).then(action).catch(() => ({ ok: false as const, message: SAVE_ERROR }));
     queue.current.set(t.id, pendingSave);
     const result = await pendingSave;
     setState((s) => ({ ...s, changes: result.ok ? s.changes.map((change) => (change.seq === seq ? { ...change, saved: true } : change)) : s.changes.filter((change) => change.seq !== seq) }));
@@ -74,7 +74,7 @@ export function useTermActions(data: LearnData) {
     // The form shows the error (a toast once it is closed). `previous` null = new
     save: async (courseId: string, previous: Term | null, t: TermFields): Promise<ActionResult> => {
       if (!previous) {
-        const result = await saveTerm({ id: null, courseId, ...t }).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+        const result = await saveTerm({ id: null, courseId, ...t }).catch(() => ({ ok: false as const, message: SAVE_ERROR }));
         if (!result.ok) return result;
         const id = "id" in result ? result.id : undefined;
         if (id === undefined) return result;
@@ -173,7 +173,7 @@ export function TermForm({
           aria-invalid={tried && badName}
           aria-describedby={tried && badName ? "tf-name-error" : undefined}
           onChange={(e) => setTypedName(e.target.value)}
-          className={cn(POLE, "font-sans")}
+          className={cn(INPUT, "font-sans")}
         />
         {tried && badName && (
           <span id="tf-name-error" role="alert" className={FERR}>
@@ -208,7 +208,7 @@ export function TermForm({
             aria-invalid={tried && badTime}
             aria-describedby={tried && badTime ? "tf-time-error" : undefined}
             onChange={(e) => setTime(e.target.value)}
-            className={cn(POLE, "font-sans")}
+            className={cn(INPUT, "font-sans")}
           />
         </div>
       </div>

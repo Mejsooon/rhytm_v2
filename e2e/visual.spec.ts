@@ -583,7 +583,7 @@ test.describe("ekrany z sesją", () => {
     await expect(page.getByRole("dialog")).toBeHidden();
 
     await web.getByRole("radio", { name: "Kalendarz" }).click();
-    await expect(web.getByTestId("kalendarz-sportu")).toBeVisible();
+    await expect(web.getByTestId("sport-calendar")).toBeVisible();
     await zrzut(page, "sport-kalendarz", projekt);
 
     // Statystyki biegu

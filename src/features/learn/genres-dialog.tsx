@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { plPlural } from "@/features/sport/model";
-import { BLAD_ZAPISU, FERR, FLD, LBL, POLE, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, FERR, FLD, LBL, INPUT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { deleteGenre, patchBook, restoreGenre, saveGenre } from "./book-actions";
@@ -92,7 +92,7 @@ export function GenreForm({
           onKeyDown={(e) => {
             if (e.key === "Enter") void save();
           }}
-          className={cn(POLE, "bg-white font-sans")}
+          className={cn(INPUT, "bg-white font-sans")}
         />
         {error && (
           <span id="gf-error" role="alert" className={FERR}>
@@ -159,7 +159,7 @@ export function GenresDialog({ data, onClose }: { data: LearnData; onClose: () =
     // After a successful deletion the row is about to disappear, so it stays locked until "Cofnij"
     if (!result?.ok) {
       inFlight.current.delete(g.id);
-      return void toast.error(result?.message ?? BLAD_ZAPISU);
+      return void toast.error(result?.message ?? SAVE_ERROR);
     }
     undoToast(`Usunięto gatunek „${g.name}”${n > 0 ? ` · ${books(n)} bez gatunku` : ""}`, () => {
       inFlight.current.delete(g.id);
@@ -259,7 +259,7 @@ export function FillGenresDialog({ data, onClose }: { data: LearnData; onClose: 
     const result = await patchBook(id, { genreId }).catch(() => null);
     if (result?.ok) return;
     setChoices((s) => (s[id] === genreId ? Object.fromEntries(Object.entries(s).filter(([k]) => k !== id)) : s));
-    toast.error(result?.message ?? BLAD_ZAPISU);
+    toast.error(result?.message ?? SAVE_ERROR);
   }
 
   return (

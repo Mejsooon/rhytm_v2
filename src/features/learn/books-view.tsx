@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { plPlural } from "@/features/sport/model";
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { patchBook, setBookGoal, undoBook, type BookUndo } from "./book-actions";
@@ -83,7 +83,7 @@ export function BooksView({ data: serverData }: { data: LearnData }) {
         wanted: isLast ? Object.fromEntries(Object.entries(s.wanted).filter(([k]) => k !== key)) : s.wanted,
         saved: result?.ok ? { ...s.saved, [key]: sent } : s.saved,
       }));
-      if (isLast && !result?.ok) toast.error(result?.message ?? BLAD_ZAPISU);
+      if (isLast && !result?.ok) toast.error(result?.message ?? SAVE_ERROR);
       if (isLast && result?.ok) onSaved?.(sent, undo);
     }
   }

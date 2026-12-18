@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { Input } from "@/components/ui/input";
 import { profileSchema } from "@/features/profile/schemas";
-import { FERR, FLD, LBL, POLE } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { saveProfile } from "./actions";
 import { useAutosave } from "./autosave";
@@ -62,7 +62,7 @@ export function ProfileCard({
             }}
             // A bad text stays with its message
             onBlur={() => !error && setDraft((prev) => ({ ...prev, [key]: undefined }))}
-            className={cn(POLE, "w-full", key === "name" ? "font-sans" : "pr-9 text-[13px]")}
+            className={cn(INPUT, "w-full", key === "name" ? "font-sans" : "pr-9 text-[13px]")}
           />
           {unit && (
             <em aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-muted-foreground not-italic">

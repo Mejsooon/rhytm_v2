@@ -1,8 +1,8 @@
 "use client";
 
-// Serie treningu siłowego po stronie klienta. Widok = serie z serwera, na nich zmiany czekające na odpowiedź akcji,
-// a na wierzchu teksty pól. Tekst pola znika dopiero, gdy serwer zapisał jego wartość, więc błąd nigdy go nie gubi.
-// Zapisy idą po kolei (jedna kolejka), a `flush` wysyła resztę i mówi, czy wszystko jest w bazie.
+// View = sets from the server, then changes waiting for an action response, and field texts on top. The text of a field
+// disappears only when the server has saved its value, so an error never loses it. Saves go one by one (a single
+// queue), and `flush` sends the rest and says whether everything is in the database.
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -35,7 +35,7 @@ import {
   type SetType,
 } from "./model";
 
-// bodyweight: ćwiczenie z masą ciała — kg serii to dociążenie (waga z profilu + kg)
+// bodyweight: kg of a set is the added weight (profile weight + kg)
 export type GymExercise = {
   id: string;
   name: string;
@@ -44,103 +44,102 @@ export type GymExercise = {
   sets: GymSetRow[];
 };
 export type DraftField = "kg" | "reps" | "time" | "km";
-type Szkic = Partial<Record<DraftField, string>>;
+type Draft = Partial<Record<DraftField, string>>;
 
-// Czas serii: "1:30" albo same sekundy "45"
-const czytajCzas = (tekst: string) => {
-  const t = tekst.trim();
+// "1:30" or seconds alone "45"
+const readTime = (text: string) => {
+  const t = text.trim();
   if (t === "") return null;
   const s = /^\d{1,4}$/.test(t) ? Number(t) : parseDuration(t);
   return s === null || s < 1 || s > 86400 ? undefined : s;
 };
-const czytajKm = (tekst: string) => {
-  if (tekst.trim() === "") return null;
-  const km = parseKm(tekst);
+const readKm = (text: string) => {
+  if (text.trim() === "") return null;
+  const km = parseKm(text);
   return km === null || km <= 0 || km > 300 ? undefined : km;
 };
 
-// Pole formularza → kolumna serii i czytnik (undefined = zły zapis)
-const POLA = {
-  kg: { kolumna: "weight_kg", czytaj: parseKgInput },
-  reps: { kolumna: "reps", czytaj: parseRepsInput },
-  time: { kolumna: "duration_s", czytaj: czytajCzas },
-  km: { kolumna: "distance_km", czytaj: czytajKm },
+// undefined = bad text
+const FIELDS = {
+  kg: { column: "weight_kg", read: parseKgInput },
+  reps: { column: "reps", read: parseRepsInput },
+  time: { column: "duration_s", read: readTime },
+  km: { column: "distance_km", read: readKm },
 } as const;
 
-// Serie i ćwiczenia utworzone na ekranie, zanim serwer nada im id
-const TYMCZASOWE = "tmp-";
-export const isTempId = (id: string) => id.startsWith(TYMCZASOWE);
+// Sets and exercises created on the screen before the server gives them an id
+const TEMP = "tmp-";
+export const isTempId = (id: string) => id.startsWith(TEMP);
 
-type Operacja =
-  | { typ: "zmiana"; setId: string; patch: SetPatch }
-  | { typ: "seria"; setId: string; exerciseId: string }
-  | { typ: "usunSerie"; setIds: string[] }
-  | { typ: "przesun"; exerciseId: string; beforeId: string }
+type Operation =
+  | { type: "change"; setId: string; patch: SetPatch }
+  | { type: "set"; setId: string; exerciseId: string }
+  | { type: "removeSets"; setIds: string[] }
+  | { type: "move"; exerciseId: string; beforeId: string }
   | {
-      typ: "cwiczenie";
+      type: "exercise";
       exerciseId: string;
       name: string;
       setIds: string[];
       sessionId: string;
     };
 
-// zrodlo = dane serwera, przy których zmiana powstała (żeby nie wchłonąć jej drugi raz do nowej bazy);
-// potwierdzona = serwer zapisał zmianę, ale w międzyczasie przyszły nowe dane — zmiana zostaje nałożona
-// aż do kolejnych danych (odświeżenia po tej akcji), żeby ekran nie mignął starą wartością
-type Zmiana = {
+// source = server data the change was made on (so as not to absorb it again into a new base); confirmed = the server
+// saved the change, but new data arrived in the meantime: it stays applied until the next data (the refresh after this
+// action), so that the screen does not flash the old value
+type Change = {
   id: number;
-  op: Operacja;
-  zrodlo: WorkoutData;
-  potwierdzona: boolean;
+  op: Operation;
+  source: WorkoutData;
+  confirmed: boolean;
 };
 
-type Baza = { sets: GymSetRow[]; names: Map<string, string> };
+type Db = { sets: GymSetRow[]; names: Map<string, string> };
 
-type Stan = {
-  zrodlo: WorkoutData; // aktualne dane z serwera
-  baza: Baza; // zrodlo + zmiany potwierdzone, zanim przyszły nowe dane
-  oczekujace: Zmiana[];
-  szkice: Map<string, Szkic>; // id serii → wpisany tekst pól, aż serwer go zapisze
-  notatki: Map<string, string>; // id ćwiczenia → tekst notatki zmieniony na tym ekranie
-  bledy: Set<string>; // id serii i ćwiczeń, których ostatni zapis się nie udał
+type State = {
+  source: WorkoutData; // current server data
+  base: Db; // source + changes confirmed before new data arrived
+  waiting: Change[];
+  drafts: Map<string, Draft>; // set id → typed field texts, until the server saves them
+  notes: Map<string, string>; // exercise id → note text changed on this screen
+  errors: Set<string>; // ids of sets and exercises whose last save failed
 };
 
-// Usunięcie z „Cofnij”: całe ćwiczenie albo jedna seria (exerciseId = null). Ukrywa i usuwa dokładnie serie z setIds:
-// seria cofnięta osobno i ćwiczenie dodane drugi raz zostają.
-type Usuwane = { id: string; exerciseId: string | null; setIds: string[] };
+// A whole exercise or one set (exerciseId = null). Hides and deletes exactly the sets from setIds: a set restored on
+// its own and an exercise added again stay.
+type Deletion = { id: string; exerciseId: string | null; setIds: string[] };
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
-function bazaZ(data: WorkoutData): Baza {
+function baseFrom(data: WorkoutData): Db {
   return {
     sets: data.sets,
     names: new Map(data.exercises.map((e) => [e.id, e.name])),
   };
 }
 
-// Nowa baza z jedną operacją (bez mutowania poprzedniej — React porównuje referencje)
-function nalozOperacje(b: Baza, op: Operacja): Baza {
-  switch (op.typ) {
-    case "zmiana":
+// Does not mutate the previous base: React compares references
+function applyOperation(b: Db, op: Operation): Db {
+  switch (op.type) {
+    case "change":
       return {
         ...b,
         sets: b.sets.map((s) =>
           s.id === op.setId ? { ...s, ...op.patch } : s,
         ),
       };
-    case "seria": {
-      // Pusta seria za ostatnią serią ćwiczenia
-      let ostatnia: GymSetRow | null = null;
+    case "set": {
+      let last: GymSetRow | null = null;
       for (const s of b.sets) {
         if (s.exercise_id !== op.exerciseId) continue;
-        if (ostatnia === null || s.set_no > ostatnia.set_no) ostatnia = s;
+        if (last === null || s.set_no > last.set_no) last = s;
       }
-      // Nowe dane mogą już mieć tę serię (potwierdzona zmiana nałożona do kolejnych danych)
-      if (ostatnia === null || b.sets.some((s) => s.id === op.setId)) return b;
-      const nowa = {
-        ...ostatnia,
+      // New data may already have this set (a confirmed change applied until the next data)
+      if (last === null || b.sets.some((s) => s.id === op.setId)) return b;
+      const newSet = {
+        ...last,
         id: op.setId,
-        set_no: ostatnia.set_no + 1,
+        set_no: last.set_no + 1,
         weight_kg: null,
         reps: null,
         duration_s: null,
@@ -148,29 +147,29 @@ function nalozOperacje(b: Baza, op: Operacja): Baza {
         set_type: "N",
         done: false,
       };
-      return { ...b, sets: [...b.sets, nowa] };
+      return { ...b, sets: [...b.sets, newSet] };
     }
-    case "usunSerie":
+    case "removeSets":
       return { ...b, sets: b.sets.filter((s) => !op.setIds.includes(s.id)) };
-    case "przesun": {
-      const kolejnosc = [...new Set([...b.sets].sort((x, y) => x.exercise_position - y.exercise_position).map((s) => s.exercise_id))].filter(
+    case "move": {
+      const order = [...new Set([...b.sets].sort((x, y) => x.exercise_position - y.exercise_position).map((s) => s.exercise_id))].filter(
         (id) => id !== op.exerciseId,
       );
-      const miejsce = kolejnosc.indexOf(op.beforeId);
-      if (miejsce < 0) return b;
-      kolejnosc.splice(miejsce, 0, op.exerciseId);
-      return { ...b, sets: b.sets.map((s) => ({ ...s, exercise_position: kolejnosc.indexOf(s.exercise_id) + 1 })) };
+      const index = order.indexOf(op.beforeId);
+      if (index < 0) return b;
+      order.splice(index, 0, op.exerciseId);
+      return { ...b, sets: b.sets.map((s) => ({ ...s, exercise_position: order.indexOf(s.exercise_id) + 1 })) };
     }
-    case "cwiczenie": {
-      // Nowe dane z serwera mogą już zawierać to ćwiczenie — wtedy go nie dublujemy
-      const nazwa = op.name.toLowerCase();
+    case "exercise": {
+      // New server data may already contain this exercise: do not duplicate it
+      const name = op.name.toLowerCase();
       if (
         b.sets.some(
-          (s) => (b.names.get(s.exercise_id) ?? "").toLowerCase() === nazwa,
+          (s) => (b.names.get(s.exercise_id) ?? "").toLowerCase() === name,
         )
       )
         return b;
-      const pozycja =
+      const position =
         Math.max(0, ...b.sets.map((s) => s.exercise_position)) + 1;
       const names = new Map(b.names);
       names.set(op.exerciseId, op.name);
@@ -183,7 +182,7 @@ function nalozOperacje(b: Baza, op: Operacja): Baza {
             user_id: "",
             session_id: op.sessionId,
             exercise_id: op.exerciseId,
-            exercise_position: pozycja,
+            exercise_position: position,
             set_no: i + 1,
             weight_kg: null,
             reps: null,
@@ -199,325 +198,323 @@ function nalozOperacje(b: Baza, op: Operacja): Baza {
 }
 
 export function useGymStore(data: WorkoutData) {
-  const [stan, setStan] = useState<Stan>(() => ({
-    zrodlo: data,
-    baza: bazaZ(data),
-    oczekujace: [],
-    szkice: new Map(),
-    notatki: new Map(),
-    bledy: new Set(),
+  const [state, setState] = useState<State>(() => ({
+    source: data,
+    base: baseFrom(data),
+    waiting: [],
+    drafts: new Map(),
+    notes: new Map(),
+    errors: new Set(),
   }));
-  const licznik = useRef(0);
-  // Koniec kolejki zapisów i zapisy, na które czeka flush (true = udany)
-  const kolejka = useRef<Promise<unknown>>(Promise.resolve());
-  const wToku = useRef(new Set<Promise<boolean>>());
-  // Ostatnia wysłana i niepotwierdzona wartość serii albo notatki (po id), żeby nie wysyłać jej drugi raz
-  const wyslane = useRef(new Map<string, string>());
-  // Ostatnio zapisana notatka ćwiczenia: dane z serwera mogą przyjść później
-  const zapisaneNotatki = useRef(new Map<string, string>());
+  const counter = useRef(0);
+  // End of the save queue, and the saves flush waits for (true = succeeded)
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const pendingSaves = useRef(new Set<Promise<boolean>>());
+  // The last sent and unconfirmed value of a set or note (by id), so as not to send it again
+  const sent = useRef(new Map<string, string>());
+  // The last saved note of an exercise: server data may come later
+  const savedNotes = useRef(new Map<string, string>());
   const sessionId = data.session.id;
 
-  // Nowe dane z serwera (inna tożsamość obiektu) stają się bazą — Next 16 (Activity) trzyma ukrytą
-  // trasę w pamięci i nie montuje jej od nowa. Zmiany w toku i szkice pól zostają nałożone na nową bazę;
-  // zmiany już potwierdzone przepadają (razem ze starą bazą albo z listy), bo nowe dane przyszły po ich zapisie.
-  let biezacy = stan;
-  if (stan.zrodlo !== data) {
-    biezacy = {
-      ...stan,
-      zrodlo: data,
-      baza: bazaZ(data),
-      oczekujace: stan.oczekujace.filter((z) => !z.potwierdzona),
+  // New server data (another object identity) becomes the base: Next 16 (Activity) keeps a hidden route in memory and
+  // does not mount it again. Changes in progress and field drafts stay applied on the new base; confirmed changes are
+  // dropped (with the old base or from the list), because the new data came after they were saved.
+  let current = state;
+  if (state.source !== data) {
+    current = {
+      ...state,
+      source: data,
+      base: baseFrom(data),
+      waiting: state.waiting.filter((c) => !c.confirmed),
     };
-    setStan(biezacy);
+    setState(current);
   }
 
-  const odroczone = useDeferredDelete<Usuwane>({
+  const deferred = useDeferredDelete<Deletion>({
     delayMs: 6000,
-    commit: ({ setIds }) => wykonaj({ typ: "usunSerie", setIds }, () => deleteSetsAction(setIds)),
+    commit: ({ setIds }) => run({ type: "removeSets", setIds }, () => deleteSetsAction(setIds)),
   });
-  const ukryte = new Set(odroczone.hidden.flatMap((j) => j.setIds));
+  const hidden = new Set(deferred.hidden.flatMap((j) => j.setIds));
 
-  // Serie po zmianach w toku (bez szkiców) — to porównujemy przy zatwierdzaniu pól
-  const poZmianach = biezacy.oczekujace.reduce(
-    (b, z) => nalozOperacje(b, z.op),
-    biezacy.baza,
+  // Sets after changes in progress (without drafts): committing fields compares with them
+  const afterChanges = current.waiting.reduce(
+    (b, c) => applyOperation(b, c.op),
+    current.base,
   );
-  // Serie widoczne: szkice, które dają się odczytać, liczą się od razu. O „zrobionej” decyduje wynik, jak na serwerze.
-  const sets = poZmianach.sets.flatMap((s) => {
-    if (ukryte.has(s.id)) return [];
-    const wynik = { ...s };
-    for (const [pole, tekst] of Object.entries(biezacy.szkice.get(s.id) ?? {}) as [DraftField, string][]) {
-      const wartosc = POLA[pole].czytaj(tekst);
-      if (wartosc !== undefined) wynik[POLA[pole].kolumna] = wartosc;
+  // Readable drafts count at once. The result decides whether a set is done, as on the server.
+  const sets = afterChanges.sets.flatMap((s) => {
+    if (hidden.has(s.id)) return [];
+    const result = { ...s };
+    for (const [field, text] of Object.entries(current.drafts.get(s.id) ?? {}) as [DraftField, string][]) {
+      const value = FIELDS[field].read(text);
+      if (value !== undefined) result[FIELDS[field].column] = value;
     }
-    return [{ ...wynik, done: [wynik.reps, wynik.duration_s, wynik.distance_km].some((w) => w !== null && w > 0) }];
+    return [{ ...result, done: [result.reps, result.duration_s, result.distance_km].some((v) => v !== null && v > 0) }];
   });
-  const wpisana = (s: GymSetRow) =>
-    [s.weight_kg, s.reps, s.duration_s, s.distance_km].some((w) => w !== null) ||
-    Object.values(biezacy.szkice.get(s.id) ?? {}).some((t) => t.trim() !== "");
+  const isFilled = (s: GymSetRow) =>
+    [s.weight_kg, s.reps, s.duration_s, s.distance_km].some((v) => v !== null) ||
+    Object.values(current.drafts.get(s.id) ?? {}).some((t) => t.trim() !== "");
 
-  // Ćwiczenia w kolejności pozycji, serie po numerze
-  const posortowane = [...sets].sort((a, b) =>
+  const sorted = [...sets].sort((a, b) =>
     a.exercise_position !== b.exercise_position
       ? a.exercise_position - b.exercise_position
       : a.set_no - b.set_no,
   );
-  // Ćwiczenia z masą ciała: flaga z danych serwera (po id, a dla ćwiczenia dodanego na ekranie
-  // po nazwie); nowe ćwiczenie, którego serwer jeszcze nie zwrócił, bierze flagę z biblioteki
+  // The flag comes from server data (by id, and by name for an exercise added on the screen); a new exercise the server
+  // has not returned yet takes the flag from the library
   const bodyweightIds = new Set<string>();
   const exercises: GymExercise[] = [];
-  for (const s of posortowane) {
-    let cwiczenie = exercises.find((e) => e.id === s.exercise_id);
-    if (!cwiczenie) {
-      const name = poZmianach.names.get(s.exercise_id) ?? "";
-      const zBazy =
+  for (const s of sorted) {
+    let exercise = exercises.find((e) => e.id === s.exercise_id);
+    if (!exercise) {
+      const name = afterChanges.names.get(s.exercise_id) ?? "";
+      const fromBase =
         data.exercises.find((e) => e.id === s.exercise_id) ??
         data.exercises.find((e) => e.name.toLowerCase() === name.toLowerCase());
-      const zBiblioteki = fromLibrary(name);
-      const kind: ExerciseKind = zBazy
-        ? kindOf(zBazy)
-        : (zBiblioteki?.kind ?? "wr");
+      const libraryExercise = fromLibrary(name);
+      const kind: ExerciseKind = fromBase
+        ? kindOf(fromBase)
+        : (libraryExercise?.kind ?? "wr");
       const bodyweight = isBodyweightKind(kind);
       if (bodyweight) bodyweightIds.add(s.exercise_id);
-      cwiczenie = { id: s.exercise_id, name, kind, bodyweight, sets: [] };
-      exercises.push(cwiczenie);
+      exercise = { id: s.exercise_id, name, kind, bodyweight, sets: [] };
+      exercises.push(exercise);
     }
-    cwiczenie.sets.push(s);
+    exercise.sets.push(s);
   }
 
-  // Zapisy jeden po drugim: przy szybkich poprawkach tej samej serii w bazie zostaje ostatnia wartość
-  function wKolejce<T extends { ok: boolean }>(akcja: () => Promise<T>) {
-    const praca = kolejka.current.then(akcja).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
-    kolejka.current = praca;
-    const udany = praca.then((w) => w.ok);
-    wToku.current.add(udany);
-    void udany.finally(() => wToku.current.delete(udany));
-    return praca;
+  // Saves go one by one: after quick corrections of the same set the database keeps the last value
+  function enqueue<T extends { ok: boolean }>(action: () => Promise<T>) {
+    const job = queue.current.then(action).catch(() => ({ ok: false as const, message: SAVE_ERROR }));
+    queue.current = job;
+    const succeeded = job.then((r) => r.ok);
+    pendingSaves.current.add(succeeded);
+    void succeeded.finally(() => pendingSaves.current.delete(succeeded));
+    return job;
   }
 
-  // Zmiana widoczna od razu; sukces wchodzi do bazy (o ile baza pochodzi z tych samych danych serwera), błąd ją cofa.
-  // `potwierdzona` podmienia tymczasowe id na id z serwera.
-  async function wykonaj(
-    op: Operacja,
-    wyslij: () => Promise<ActionResult>,
-    potwierdzona: (wynik: ActionResult) => Operacja = () => op,
+  // The change is visible at once; success goes into the base (if the base comes from the same server data), an error
+  // reverts it. `confirmedOp` replaces temporary ids with ids from the server.
+  async function run(
+    op: Operation,
+    send: () => Promise<ActionResult>,
+    confirmedOp: (result: ActionResult) => Operation = () => op,
   ): Promise<ActionResult> {
-    const id = ++licznik.current;
-    const zrodlo = data;
-    setStan((s) => ({ ...s, oczekujace: [...s.oczekujace, { id, op, zrodlo, potwierdzona: false }] }));
-    const wynik = await wKolejce(wyslij);
-    setStan((s) => {
-      const reszta = s.oczekujace.filter((o) => o.id !== id);
-      if (!wynik.ok) return { ...s, oczekujace: reszta };
-      // Sukces przy tych samych danych serwera: zmiana wchodzi do bazy
-      if (s.zrodlo === zrodlo) return { ...s, baza: nalozOperacje(s.baza, potwierdzona(wynik)), oczekujace: reszta };
-      // Sukces po nowych danych: zostaje nałożona (z id z serwera) do następnych danych
-      return { ...s, oczekujace: s.oczekujace.map((o) => (o.id === id ? { ...o, op: potwierdzona(wynik), potwierdzona: true } : o)) };
+    const id = ++counter.current;
+    const source = data;
+    setState((s) => ({ ...s, waiting: [...s.waiting, { id, op, source, confirmed: false }] }));
+    const result = await enqueue(send);
+    setState((s) => {
+      const rest = s.waiting.filter((o) => o.id !== id);
+      if (!result.ok) return { ...s, waiting: rest };
+      // Success with the same server data: the change goes into the base
+      if (s.source === source) return { ...s, base: applyOperation(s.base, confirmedOp(result)), waiting: rest };
+      // Success after new data: it stays applied (with the server id) until the next data
+      return { ...s, waiting: s.waiting.map((o) => (o.id === id ? { ...o, op: confirmedOp(result), confirmed: true } : o)) };
     });
-    return wynik;
+    return result;
   }
-  // Jak wyżej, z toastem po błędzie (zmiany bez własnego miejsca na komunikat)
-  async function wykonajZToastem(...args: Parameters<typeof wykonaj>) {
-    const wynik = await wykonaj(...args);
-    if (!wynik.ok) toast.error(wynik.message);
+  // For changes without a place of their own for the message
+  async function runWithToast(...args: Parameters<typeof run>) {
+    const result = await run(...args);
+    if (!result.ok) toast.error(result.message);
   }
 
-  // Wpisywanie w pole (bez zapisu)
   function setDraft(setId: string, field: DraftField, text: string) {
-    setStan((s) => ({ ...s, szkice: new Map(s.szkice).set(setId, { ...s.szkice.get(setId), [field]: text }) }));
+    setState((s) => ({ ...s, drafts: new Map(s.drafts).set(setId, { ...s.drafts.get(setId), [field]: text }) }));
   }
 
-  // Wyjście z pola, Enter, „Ponów” i flush: wszystkie czytelne pola serii naraz. Nieczytelny tekst zostaje w polu.
-  async function commitSet(setId: string, szkic: Szkic = biezacy.szkice.get(setId) ?? {}) {
-    const seria = poZmianach.sets.find((s) => s.id === setId);
+  // All readable fields of the set at once. Unreadable text stays in the field.
+  async function commitSet(setId: string, draft: Draft = current.drafts.get(setId) ?? {}) {
+    const set = afterChanges.sets.find((s) => s.id === setId);
     const patch: SetPatch = {};
-    for (const [pole, tekst] of Object.entries(szkic) as [DraftField, string][]) {
-      const wartosc = POLA[pole].czytaj(tekst);
-      if (wartosc !== undefined) patch[POLA[pole].kolumna] = wartosc;
+    for (const [field, text] of Object.entries(draft) as [DraftField, string][]) {
+      const value = FIELDS[field].read(text);
+      if (value !== undefined) patch[FIELDS[field].column] = value;
     }
-    if (!seria || isTempId(setId) || Object.keys(patch).length === 0) return;
+    if (!set || isTempId(setId) || Object.keys(patch).length === 0) return;
 
-    // Teksty już zapisane w bazie są zbędne; zmieniony w międzyczasie zostaje
-    const zapisane = (s: Stan): Stan => {
-      const szkice = new Map(s.szkice);
-      const reszta = Object.fromEntries(
-        Object.entries(s.szkice.get(setId) ?? {}).filter(([pole, tekst]) => {
-          const { kolumna, czytaj } = POLA[pole as DraftField];
-          return !(kolumna in patch) || czytaj(tekst) !== patch[kolumna];
+    // Texts already saved are dropped; one changed in the meantime stays
+    const withoutSaved = (s: State): State => {
+      const drafts = new Map(s.drafts);
+      const rest = Object.fromEntries(
+        Object.entries(s.drafts.get(setId) ?? {}).filter(([field, text]) => {
+          const { column, read } = FIELDS[field as DraftField];
+          return !(column in patch) || read(text) !== patch[column];
         }),
       );
-      if (Object.keys(reszta).length > 0) szkice.set(setId, reszta);
-      else szkice.delete(setId);
-      const bledy = new Set(s.bledy);
-      bledy.delete(setId);
-      return { ...s, szkice, bledy };
+      if (Object.keys(rest).length > 0) drafts.set(setId, rest);
+      else drafts.delete(setId);
+      const errors = new Set(s.errors);
+      errors.delete(setId);
+      return { ...s, drafts, errors };
     };
-    const wysylana = wyslane.current.get(setId);
-    // Po błędzie wysyłamy także starą wartość: zapis bez odpowiedzi mógł dojść do bazy
-    if (wysylana === undefined && !biezacy.bledy.has(setId) && Object.entries(patch).every(([k, w]) => w === seria[k as "reps"])) {
-      setStan(zapisane);
+    const sending = sent.current.get(setId);
+    // After an error send the old value too: a save without a response may have reached the database
+    if (sending === undefined && !current.errors.has(setId) && Object.entries(patch).every(([k, v]) => v === set[k as "reps"])) {
+      setState(withoutSaved);
       return;
     }
-    // Serwer ocenia serię po czasie i dystansie naraz
-    if (patch.distance_km === undefined && patch.duration_s !== undefined && seria.distance_km !== null) patch.distance_km = seria.distance_km;
-    if (patch.duration_s === undefined && patch.distance_km !== undefined && seria.duration_s !== null) patch.duration_s = seria.duration_s;
-    const klucz = JSON.stringify(patch);
-    if (wysylana === klucz) return;
-    wyslane.current.set(setId, klucz);
+    // The server judges a set by time and distance together
+    if (patch.distance_km === undefined && patch.duration_s !== undefined && set.distance_km !== null) patch.distance_km = set.distance_km;
+    if (patch.duration_s === undefined && patch.distance_km !== undefined && set.duration_s !== null) patch.duration_s = set.duration_s;
+    const key = JSON.stringify(patch);
+    if (sending === key) return;
+    sent.current.set(setId, key);
 
-    const wynik = await wykonaj({ typ: "zmiana", setId, patch }, () => updateSet(setId, patch));
-    if (wyslane.current.get(setId) === klucz) wyslane.current.delete(setId);
-    setStan((s) => (wynik.ok ? zapisane(s) : { ...s, bledy: new Set(s.bledy).add(setId) }));
+    const result = await run({ type: "change", setId, patch }, () => updateSet(setId, patch));
+    if (sent.current.get(setId) === key) sent.current.delete(setId);
+    setState((s) => (result.ok ? withoutSaved(s) : { ...s, errors: new Set(s.errors).add(setId) }));
   }
 
-  // „Poprzednio”: wartości trafiają w pola i zapisują się jak wpisane ręcznie
   function copyPrevious(setId: string, p: GymSetRow, kind: ExerciseKind) {
-    const liczba = (n: number | null) => (n === null ? "" : formatKg(n));
-    const czas = p.duration_s === null ? "" : formatDuration(p.duration_s);
-    const szkic: Szkic = {
-      ...biezacy.szkice.get(setId),
+    const numberText = (n: number | null) => (n === null ? "" : formatKg(n));
+    const timeText = p.duration_s === null ? "" : formatDuration(p.duration_s);
+    const draft: Draft = {
+      ...current.drafts.get(setId),
       ...(kind === "dur"
-        ? { time: czas }
+        ? { time: timeText }
         : kind === "dist"
-          ? { km: liczba(p.distance_km), time: czas }
-          : { ...(kind !== "bw" && { kg: liczba(p.weight_kg) }), reps: liczba(p.reps) }),
+          ? { km: numberText(p.distance_km), time: timeText }
+          : { ...(kind !== "bw" && { kg: numberText(p.weight_kg) }), reps: numberText(p.reps) }),
     };
-    setStan((s) => ({ ...s, szkice: new Map(s.szkice).set(setId, szkic) }));
-    void commitSet(setId, szkic);
+    setState((s) => ({ ...s, drafts: new Map(s.drafts).set(setId, draft) }));
+    void commitSet(setId, draft);
   }
 
   const setType = (setId: string, set_type: SetType) =>
-    wykonajZToastem({ typ: "zmiana", setId, patch: { set_type } }, () => updateSet(setId, { set_type }));
+    runWithToast({ type: "change", setId, patch: { set_type } }, () => updateSet(setId, { set_type }));
 
-  const noteOf = (exerciseId: string) => biezacy.notatki.get(exerciseId) ?? data.exercises.find((e) => e.id === exerciseId)?.note ?? "";
+  const noteOf = (exerciseId: string) => current.notes.get(exerciseId) ?? data.exercises.find((e) => e.id === exerciseId)?.note ?? "";
   const setNote = (exerciseId: string, text: string) =>
-    setStan((s) => ({ ...s, notatki: new Map(s.notatki).set(exerciseId, text) }));
+    setState((s) => ({ ...s, notes: new Map(s.notes).set(exerciseId, text) }));
   async function commitNote(exerciseId: string) {
-    const note = biezacy.notatki.get(exerciseId);
-    const zapisana = zapisaneNotatki.current.get(exerciseId) ?? data.exercises.find((e) => e.id === exerciseId)?.note ?? "";
-    const wysylana = wyslane.current.get(exerciseId);
-    if (note === undefined || wysylana === note) return;
-    // Po błędzie wysyłamy także starą treść, jak w commitSet
-    if (wysylana === undefined && note === zapisana && !biezacy.bledy.has(exerciseId)) return;
-    wyslane.current.set(exerciseId, note);
-    const wynik = await wKolejce(() => updateExercise(exerciseId, { note }));
-    if (wyslane.current.get(exerciseId) === note) wyslane.current.delete(exerciseId);
-    if (wynik.ok) zapisaneNotatki.current.set(exerciseId, note);
-    setStan((s) => {
-      const bledy = new Set(s.bledy);
-      if (wynik.ok) bledy.delete(exerciseId);
-      else bledy.add(exerciseId);
-      return { ...s, bledy };
+    const note = current.notes.get(exerciseId);
+    const savedNote = savedNotes.current.get(exerciseId) ?? data.exercises.find((e) => e.id === exerciseId)?.note ?? "";
+    const sending = sent.current.get(exerciseId);
+    if (note === undefined || sending === note) return;
+    // After an error send the old text too, as in commitSet
+    if (sending === undefined && note === savedNote && !current.errors.has(exerciseId)) return;
+    sent.current.set(exerciseId, note);
+    const result = await enqueue(() => updateExercise(exerciseId, { note }));
+    if (sent.current.get(exerciseId) === note) sent.current.delete(exerciseId);
+    if (result.ok) savedNotes.current.set(exerciseId, note);
+    setState((s) => {
+      const errors = new Set(s.errors);
+      if (result.ok) errors.delete(exerciseId);
+      else errors.add(exerciseId);
+      return { ...s, errors };
     });
   }
 
   async function addSet(exerciseId: string) {
-    const op: Operacja = { typ: "seria", setId: `${TYMCZASOWE}${++licznik.current}`, exerciseId };
-    await wykonajZToastem(
+    const op: Operation = { type: "set", setId: `${TEMP}${++counter.current}`, exerciseId };
+    await runWithToast(
       op,
       () => addSetAction(sessionId, exerciseId),
-      (wynik) => (wynik.ok && wynik.id ? { ...op, setId: wynik.id } : op),
+      (result) => (result.ok && result.id ? { ...op, setId: result.id } : op),
     );
   }
 
-  function removeExercise({ id, name, sets: serie }: GymExercise) {
-    odroczone.schedule({ id: `${id}:${++licznik.current}`, exerciseId: id, setIds: serie.map((s) => s.id) }, `Usunięto „${name}” z treningu`);
+  function removeExercise({ id, name, sets }: GymExercise) {
+    deferred.schedule({ id: `${id}:${++counter.current}`, exerciseId: id, setIds: sets.map((s) => s.id) }, `Usunięto „${name}” z treningu`);
   }
 
-  // Pusta seria znika od razu, wpisana z „Cofnij”. Ćwiczenie bez serii nie istnieje, więc ostatnia seria usuwa je całe.
+  // An empty set disappears at once, a filled one with undo. An exercise without sets does not exist, so the last set
+  // removes it whole.
   function deleteSet(setId: string) {
-    const cwiczenie = exercises.find((e) => e.sets.some((s) => s.id === setId));
-    const nr = cwiczenie?.sets.findIndex((s) => s.id === setId) ?? -1;
-    if (!cwiczenie || isTempId(setId)) return;
-    if (cwiczenie.sets.length === 1) removeExercise(cwiczenie);
-    else if (wpisana(cwiczenie.sets[nr]))
-      odroczone.schedule({ id: setId, exerciseId: null, setIds: [setId] }, `Usunięto serię ${setLabels(cwiczenie.sets)[nr]} · ${cwiczenie.name}`);
-    else void wykonajZToastem({ typ: "usunSerie", setIds: [setId] }, () => deleteSetsAction([setId]));
+    const exercise = exercises.find((e) => e.sets.some((s) => s.id === setId));
+    const setIndex = exercise?.sets.findIndex((s) => s.id === setId) ?? -1;
+    if (!exercise || isTempId(setId)) return;
+    if (exercise.sets.length === 1) removeExercise(exercise);
+    else if (isFilled(exercise.sets[setIndex]))
+      deferred.schedule({ id: setId, exerciseId: null, setIds: [setId] }, `Usunięto serię ${setLabels(exercise.sets)[setIndex]} · ${exercise.name}`);
+    else void runWithToast({ type: "removeSets", setIds: [setId] }, () => deleteSetsAction([setId]));
   }
 
   async function moveUp(exerciseId: string) {
     const beforeId = exercises[exercises.findIndex((e) => e.id === exerciseId) - 1]?.id;
-    if (beforeId) await wykonajZToastem({ typ: "przesun", exerciseId, beforeId }, () => moveExerciseAction(sessionId, exerciseId, beforeId));
+    if (beforeId) await runWithToast({ type: "move", exerciseId, beforeId }, () => moveExerciseAction(sessionId, exerciseId, beforeId));
   }
 
-  // Nowe ćwiczenie z 3 pustymi seriami; id serii przyjdą z odświeżeniem danych serwera
+  // The set ids come with the refresh of server data
   async function addExercise(name: string) {
-    // Usunięte przed chwilą i dodane znowu: najpierw kończymy usunięcie, bo serwer nie doda ćwiczenia, które jeszcze ma serie
-    const usuwane = odroczone.hidden.some((j) => j.exerciseId && biezacy.baza.names.get(j.exerciseId)?.toLowerCase() === name.toLowerCase());
-    if (usuwane && !(await odroczone.flush())) return;
-    const n = ++licznik.current;
-    const op: Operacja = {
-      typ: "cwiczenie",
-      exerciseId: `${TYMCZASOWE}${n}`,
+    // Removed a moment ago and added again: finish the removal first, because the server does not add an exercise that
+    // still has sets
+    const deleting = deferred.hidden.some((j) => j.exerciseId && current.base.names.get(j.exerciseId)?.toLowerCase() === name.toLowerCase());
+    if (deleting && !(await deferred.flush())) return;
+    const n = ++counter.current;
+    const op: Operation = {
+      type: "exercise",
+      exerciseId: `${TEMP}${n}`,
       name,
-      setIds: [1, 2, 3].map((nr) => `${TYMCZASOWE}${n}-${nr}`),
+      setIds: [1, 2, 3].map((setNo) => `${TEMP}${n}-${setNo}`),
       sessionId,
     };
-    await wykonajZToastem(
+    await runWithToast(
       op,
       () => addExerciseAction(sessionId, name),
-      (wynik) => (wynik.ok && wynik.id ? { ...op, exerciseId: wynik.id } : op),
+      (result) => (result.ok && result.id ? { ...op, exerciseId: result.id } : op),
     );
   }
 
-  // Wszystko, co wpisane, a niewysłane (widoczne serie i notatki)
   function sendDrafts() {
-    for (const s of sets) if (biezacy.szkice.has(s.id)) void commitSet(s.id);
+    for (const s of sets) if (current.drafts.has(s.id)) void commitSet(s.id);
     for (const e of exercises) void commitNote(e.id);
   }
-  const wyslijSzkice = useRef(sendDrafts);
+  const sendDraftsRef = useRef(sendDrafts);
   useEffect(() => {
-    wyslijSzkice.current = sendDrafts;
+    sendDraftsRef.current = sendDrafts;
   });
-  // Ukrycie karty, zamknięcie i przejście na inny ekran bez wyjścia z pola: wysyłamy, co się da
+  // Hiding or closing the tab and going to another screen without leaving the field: send what is possible
   useEffect(() => {
-    const wyslij = () => wyslijSzkice.current();
-    const poUkryciu = () => document.visibilityState === "hidden" && wyslij();
-    window.addEventListener("pagehide", wyslij);
-    document.addEventListener("visibilitychange", poUkryciu);
+    const send = () => sendDraftsRef.current();
+    const onHide = () => document.visibilityState === "hidden" && send();
+    window.addEventListener("pagehide", send);
+    document.addEventListener("visibilitychange", onHide);
     return () => {
-      window.removeEventListener("pagehide", wyslij);
-      document.removeEventListener("visibilitychange", poUkryciu);
-      wyslij();
+      window.removeEventListener("pagehide", send);
+      document.removeEventListener("visibilitychange", onHide);
+      send();
     };
   }, []);
 
-  // Wysyła niewysłane pola i odroczone usunięcia i czeka na wszystkie zapisy w toku. false = coś się nie zapisało
-  // albo w polu jest nieczytelna wartość; teksty zostają w polach.
+  // Sends unsent fields and deferred deletions and waits for all saves in progress. false = something was not saved or
+  // a field has an unreadable value; the texts stay in the fields.
   async function flush(): Promise<boolean> {
     sendDrafts();
-    const usuniecia = odroczone.flush();
-    // Lista przed pierwszym await: zapis, który padnie w trakcie czekania, znika z wToku
-    const wyniki = await Promise.all([usuniecia, ...wToku.current]);
-    return wyniki.every(Boolean) && !sets.some((s) => isInvalid(s.id));
+    const deletions = deferred.flush();
+    // The list before the first await: a save that fails during the wait leaves pendingSaves
+    const results = await Promise.all([deletions, ...pendingSaves.current]);
+    return results.every(Boolean) && !sets.some((s) => isInvalid(s.id));
   }
 
-  // Zmiana całego treningu (inny szablon, anulowanie): po zapisach w toku. Niewysłane pola przepadają dopiero po sukcesie.
-  async function replaceAll(akcja: () => Promise<ActionResult>): Promise<ActionResult> {
-    await odroczone.flush();
-    const wynik = await wKolejce(akcja);
-    if (wynik.ok) {
-      setStan((s) => ({ ...s, szkice: new Map(), bledy: new Set() }));
-      // Ekran może zniknąć, zanim się przerysuje: porzucone teksty nie mogą wtedy wrócić do bazy
-      wyslijSzkice.current = () => {};
+  // Unsent fields are dropped only after success
+  async function replaceAll(action: () => Promise<ActionResult>): Promise<ActionResult> {
+    await deferred.flush();
+    const result = await enqueue(action);
+    if (result.ok) {
+      setState((s) => ({ ...s, drafts: new Map(), errors: new Set() }));
+      // The screen may disappear before it renders again: abandoned texts must not return to the database then
+      sendDraftsRef.current = () => {};
     }
-    return wynik;
+    return result;
   }
 
   const isInvalid = (setId: string, field?: DraftField) =>
-    Object.entries(biezacy.szkice.get(setId) ?? {}).some(
-      ([pole, tekst]) => (!field || pole === field) && POLA[pole as DraftField].czytaj(tekst) === undefined,
+    Object.entries(current.drafts.get(setId) ?? {}).some(
+      ([key, text]) => (!field || key === field) && FIELDS[key as DraftField].read(text) === undefined,
     );
 
   return {
     exercises,
-    drafts: biezacy.szkice,
-    failed: biezacy.bledy,
+    drafts: current.drafts,
+    failed: current.errors,
     volume: sessionVolume(sets, bodyweightIds, data.profile.weightKg),
     doneCount: sets.filter((s) => s.done).length,
     totalCount: sets.length,
-    // Serie z czymkolwiek w polach (także sam ciężar), które przepadną przy odrzuceniu
-    filledCount: sets.filter(wpisana).length,
+    // Sets with anything in their fields (a weight alone too) that are lost when discarding
+    filledCount: sets.filter(isFilled).length,
     isInvalid,
     setDraft,
     commitSet,

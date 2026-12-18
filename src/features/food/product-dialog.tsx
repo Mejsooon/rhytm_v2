@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ETYKIETA, FERR, FLD, POLE, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { LABEL, FERR, FLD, INPUT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
 import { dec, fmt, parseNumber } from "./food-ui";
@@ -150,7 +150,7 @@ export function ProductDialog({
       <div className="flex flex-col gap-3.5">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
           <label className={FLD}>
-            <span className={ETYKIETA}>Nazwa</span>
+            <span className={LABEL}>Nazwa</span>
             <Input
               id="np-name"
               placeholder="np. Twaróg półtłusty"
@@ -161,7 +161,7 @@ export function ProductDialog({
               autoComplete="off"
               value={nameText}
               onChange={(e) => setNameText(e.target.value)}
-              className={cn(POLE, "font-sans")}
+              className={cn(INPUT, "font-sans")}
             />
             {nameError && (
               <span id="np-name-error" role="alert" className={FERR}>
@@ -170,7 +170,7 @@ export function ProductDialog({
             )}
           </label>
           <div className={FLD}>
-            <span className={ETYKIETA}>Wartości na 100</span>
+            <span className={LABEL}>Wartości na 100</span>
             <ToggleGroup type="single" aria-label="Jednostka" value={unit} onValueChange={(v) => v && setUnit(v as Product["unit"])} className={SEG}>
               <ToggleGroupItem value="g" className={cn(SEG_ITEM, "h-[34px] px-[11px] text-sm")}>
                 gramy (g)
@@ -187,7 +187,7 @@ export function ProductDialog({
             const n = parseNumber(text[x.k]);
             return (
               <label key={x.k} className={FLD}>
-                <span className={cn(ETYKIETA, "whitespace-nowrap")}>{`${x.label} / 100 ${unit}`}</span>
+                <span className={cn(LABEL, "whitespace-nowrap")}>{`${x.label} / 100 ${unit}`}</span>
                 <span className="relative block">
                   <Input
                     id={`np-${x.k}`}
@@ -197,7 +197,7 @@ export function ProductDialog({
                     aria-invalid={text[x.k].trim() ? n === null || n > x.max : tried}
                     value={text[x.k]}
                     onChange={(e) => setText({ ...text, [x.k]: e.target.value })}
-                    className={cn(POLE, "pr-11")}
+                    className={cn(INPUT, "pr-11")}
                   />
                   <i className={SUFFIX}>{x.u}</i>
                 </span>
@@ -223,7 +223,7 @@ export function ProductDialog({
         )}
 
         <div className={FLD}>
-          <span className={ETYKIETA}>Miara · opcjonalnie</span>
+          <span className={LABEL}>Miara · opcjonalnie</span>
           <ToggleGroup
             type="single"
             aria-label="Miara produktu"
@@ -258,7 +258,7 @@ export function ProductDialog({
                   aria-invalid={tried && badWeight}
                   value={weight}
                   onChange={(e) => setWeight(e.target.value)}
-                  className={cn(POLE, "pr-8")}
+                  className={cn(INPUT, "pr-8")}
                 />
                 <i className={SUFFIX}>{unit}</i>
               </span>

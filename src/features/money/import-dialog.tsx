@@ -11,7 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { CSV_MAX_BYTES } from "@/features/pages/csv";
 import { plPlural } from "@/features/sport/model";
-import { BLAD_ZAPISU, FERR, FLD, LBL, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, FERR, FLD, LBL, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { importStatement, loadKnown, undoImport } from "./import-actions";
@@ -88,7 +88,7 @@ export function ImportDialog({
     setError("");
     setChecking(true);
     const dates = rows.map((r) => r.date).sort();
-    const response = await loadKnown(dates[0], dates[dates.length - 1]).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+    const response = await loadKnown(dates[0], dates[dates.length - 1]).catch(() => ({ ok: false as const, message: SAVE_ERROR }));
     setChecking(false);
     if (!response.ok) return setError(response.message);
     // A row is from today at the latest, and the search goes 3 days from it; today's renewal is already saved

@@ -7,8 +7,8 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { NumberTicker } from "@/components/ui/number-ticker";
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
-import { nazwaMiesiaca } from "@/features/sport/stats-model";
+import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
+import { monthNameOf } from "@/features/sport/stats-model";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { unarchiveAccount, undoAccount } from "./actions";
@@ -75,7 +75,7 @@ export function MonthSide({
     setRestoring(true);
     const result = await unarchiveAccount(a.id).catch(() => null);
     setRestoring(false);
-    if (!result?.ok) return void toast.error(result?.message ?? BLAD_ZAPISU);
+    if (!result?.ok) return void toast.error(result?.message ?? SAVE_ERROR);
     const { undo } = result;
     undoToast(`Przywrócono konto „${a.name}”`, undo === undefined ? undefined : () => undoAccount(undo));
   }
@@ -94,7 +94,7 @@ export function MonthSide({
           <span id="upcoming-t" className="kk whitespace-nowrap">
             {":: 05 · "}
             <b>{s.past ? "Opłacone płatności" : "Najbliższe płatności"}</b>
-            {` · ${s.past ? nazwaMiesiaca(data.month) : "30 dni"}`}
+            {` · ${s.past ? monthNameOf(data.month) : "30 dni"}`}
           </span>
         </div>
         {payments.length === 0 ? (
@@ -108,7 +108,7 @@ export function MonthSide({
               >
                 <span className="flex size-9 flex-col items-center justify-center rounded-[3px] border border-black/[.07] bg-white font-mono">
                   <b className="text-sm leading-[15px] font-medium">{p.date.slice(8)}</b>
-                  <small className="text-[11px] leading-[11px] tracking-[.06em] text-muted-foreground uppercase">{nazwaMiesiaca(p.date).slice(0, 3)}</small>
+                  <small className="text-[11px] leading-[11px] tracking-[.06em] text-muted-foreground uppercase">{monthNameOf(p.date).slice(0, 3)}</small>
                 </span>
                 <span className="flex min-w-0 flex-col">
                   <b className="truncate text-sm leading-5 font-medium">
@@ -147,7 +147,7 @@ export function MonthSide({
           <span id="dn-t" className="kk whitespace-nowrap">
             {":: 06 · "}
             <b>Na co poszło</b>
-            {` · ${nazwaMiesiaca(data.month)}`}
+            {` · ${monthNameOf(data.month)}`}
           </span>
         </div>
         {breakdown.length === 0 ? (

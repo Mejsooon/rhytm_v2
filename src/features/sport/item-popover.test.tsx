@@ -5,16 +5,16 @@ import { describe, expect, it, vi } from "vitest";
 import { Popover } from "@/components/ui/popover";
 import { ItemPopover } from "./item-popover";
 import type { SportItem } from "./model";
-import { daneSportu, SESJA_PUSH, SZABLON_PUSH } from "./sport-test-data";
+import { sportData, SESSION_PUSH, TEMPLATE_PUSH } from "./sport-test-data";
 
-const PLAN = `t:${SZABLON_PUSH}:2026-11-19`;
-const BIEG_DZIS = "s:a1000000-0000-4000-8000-000000000017";
+const PLAN = `t:${TEMPLATE_PUSH}:2026-11-19`;
+const RUN_TODAY = "s:a1000000-0000-4000-8000-000000000017";
 
-// Wtorek 17.11, 16:20: trwa bieg z 16:00
-function dymek(klucz: string, zmiany: Partial<SportItem> = {}) {
-  const dane = daneSportu();
-  const item = { ...dane.items.find((i) => i.key === klucz)!, ...zmiany };
-  const akcje = {
+// Tuesday 17.11, 16:20: the 16:00 run is live
+function openPopover(key: string, changes: Partial<SportItem> = {}) {
+  const data = sportData();
+  const item = { ...data.items.find((i) => i.key === key)!, ...changes };
+  const actions = {
     onOpen: vi.fn(),
     onDelete: vi.fn(),
     onResult: vi.fn(),
@@ -27,76 +27,76 @@ function dymek(klucz: string, zmiany: Partial<SportItem> = {}) {
   const onClose = vi.fn();
   const { unmount } = render(
     <Popover open>
-      <ItemPopover item={item} dane={dane} clock={{ today: dane.today, nowMin: 16 * 60 + 20 }} record={false} busy={false} onClose={onClose} {...akcje} />
+      <ItemPopover item={item} data={data} clock={{ today: data.today, nowMin: 16 * 60 + 20 }} record={false} busy={false} onClose={onClose} {...actions} />
     </Popover>,
   );
-  const okno = screen.getByRole("dialog", { name: item.title });
-  return { item, unmount, onClose, ...akcje, klik: (nazwa: string) => userEvent.click(within(okno).getByRole("button", { name: nazwa })), okno };
+  const dialog = screen.getByRole("dialog", { name: item.title });
+  return { item, unmount, onClose, ...actions, click: (name: string) => userEvent.click(within(dialog).getByRole("button", { name })), dialog };
 }
 
-describe("dymek treningu", () => {
-  it("niezrobiony z przyszłą datą ma Przywróć do planu, z minioną Przenieś na inny dzień", async () => {
-    const pominiety = { sessionId: "p1", skippedAt: "2026-11-17T10:00:00Z" };
-    const przyszly = dymek(PLAN, pominiety);
-    expect(within(przyszly.okno).queryByRole("button", { name: "Przenieś na inny dzień" })).toBeNull();
-    await przyszly.klik("Przywróć do planu");
-    expect(przyszly.onRestore).toHaveBeenCalledWith(przyszly.item);
-    przyszly.unmount();
+describe("workout popover", () => {
+  it("a missed one with a future date has \"Przywróć do planu\", with a past date \"Przenieś na inny dzień\"", async () => {
+    const skipped = { sessionId: "p1", skippedAt: "2026-11-17T10:00:00Z" };
+    const upcoming = openPopover(PLAN, skipped);
+    expect(within(upcoming.dialog).queryByRole("button", { name: "Przenieś na inny dzień" })).toBeNull();
+    await upcoming.click("Przywróć do planu");
+    expect(upcoming.onRestore).toHaveBeenCalledWith(upcoming.item);
+    upcoming.unmount();
 
-    const miniony = dymek(PLAN, { ...pominiety, date: "2026-11-05" });
-    expect(within(miniony.okno).queryByRole("button", { name: "Przywróć do planu" })).toBeNull();
-    await miniony.klik("Przenieś na inny dzień");
-    expect(miniony.onMove).toHaveBeenCalledWith(miniony.item);
+    const past = openPopover(PLAN, { ...skipped, date: "2026-11-05" });
+    expect(within(past.dialog).queryByRole("button", { name: "Przywróć do planu" })).toBeNull();
+    await past.click("Przenieś na inny dzień");
+    expect(past.onMove).toHaveBeenCalledWith(past.item);
   });
 
-  it("miniony niewpisany dzień szablonu też da się tylko przenieść albo wpisać", () => {
-    const { okno } = dymek(PLAN, { date: "2026-11-05" });
-    expect(within(okno).queryByRole("button", { name: "Przywróć do planu" })).toBeNull();
-    expect(within(okno).getByRole("button", { name: "Przenieś na inny dzień" })).toBeInTheDocument();
-    expect(within(okno).getByRole("button", { name: "Zapisz wynik" })).toBeInTheDocument();
+  it("a past template day without a log can only be moved or logged", () => {
+    const { dialog } = openPopover(PLAN, { date: "2026-11-05" });
+    expect(within(dialog).queryByRole("button", { name: "Przywróć do planu" })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Przenieś na inny dzień" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Zapisz wynik" })).toBeInTheDocument();
   });
 
-  it("trwający: zrobiony, wynik albo niezrobione", async () => {
-    const d = dymek(BIEG_DZIS);
-    await d.klik("Oznacz jako zrobiony");
+  it("live: completed, result or missed", async () => {
+    const d = openPopover(RUN_TODAY);
+    await d.click("Oznacz jako zrobiony");
     expect(d.onResult).toHaveBeenLastCalledWith(d.item, "done");
-    await d.klik("Zapisz wynik");
+    await d.click("Zapisz wynik");
     expect(d.onResult).toHaveBeenLastCalledWith(d.item, "save");
-    await d.klik("Niezrobione");
+    await d.click("Niezrobione");
     expect(d.onMissed).toHaveBeenCalledWith(d.item);
     expect(d.onClose).toHaveBeenCalledTimes(3);
   });
 
-  it("zaplanowany: start, termin i pominięcie", async () => {
-    const d = dymek(PLAN);
-    await d.klik("Zacznij trening");
+  it("planned: start, schedule and skip", async () => {
+    const d = openPopover(PLAN);
+    await d.click("Zacznij trening");
     expect(d.onResult).toHaveBeenCalledWith(d.item, "save");
-    await d.klik("Edytuj");
+    await d.click("Edytuj");
     expect(d.onReschedule).toHaveBeenCalledWith(d.item);
-    await d.klik("Pomiń");
+    await d.click("Pomiń");
     expect(d.onSkip).toHaveBeenCalledWith(d.item);
   });
 
-  it("zrobiony: siłownia prowadzi do podsumowania, Usuń usuwa", async () => {
-    const d = dymek(`s:${SESJA_PUSH}`);
-    expect(within(d.okno).getByRole("link", { name: "Podsumowanie" })).toHaveAttribute("href", `/sport/trening/${SESJA_PUSH}`);
-    await d.klik("Usuń");
+  it("completed: gym leads to the summary, \"Usuń\" deletes", async () => {
+    const d = openPopover(`s:${SESSION_PUSH}`);
+    expect(within(d.dialog).getByRole("link", { name: "Podsumowanie" })).toHaveAttribute("href", `/sport/trening/${SESSION_PUSH}`);
+    await d.click("Usuń");
     expect(d.onDelete).toHaveBeenCalledWith([d.item]);
   });
 
-  it("kcal: plan szablonu z czasu ćwiczeń, zrobiony z wyniku, bez czasu prośba o uzupełnienie", () => {
-    const kcal = (klucz: string, zmiany?: Partial<SportItem>) => {
-      const d = dymek(klucz, zmiany);
-      const tekst = within(d.okno).getByText("Kcal").nextSibling?.textContent;
+  it("kcal: a template plan from its exercises, a completed one from its result, asks for a duration when it is missing", () => {
+    const kcal = (key: string, changes?: Partial<SportItem>) => {
+      const d = openPopover(key, changes);
+      const text = within(d.dialog).getByText("Kcal").nextSibling?.textContent;
       d.unmount();
-      return tekst;
+      return text;
     };
-    // 5 + 4 × 2,75 + 3 × 2,25 = 23 min, a nie 90 min bloku
+    // 5 + 4 × 2.75 + 3 × 2.25 = 23 min, not the 90 min of the block
     expect(kcal(PLAN)).toBe("plan ≈ 110");
-    expect(kcal(BIEG_DZIS)).toBe("—");
-    expect(kcal(BIEG_DZIS, { date: "2026-11-18" })).toBe("plan ≈ 720");
-    expect(kcal(`s:${SESJA_PUSH}`, { kcal: 370 })).toBe("≈ 370");
-    expect(kcal(`s:${SESJA_PUSH}`)).toBe("uzupełnij czas");
-    expect(kcal(`s:${SESJA_PUSH}`, { endLocal: "2026-11-12T17:30:00" })).toBe("≈ 540");
+    expect(kcal(RUN_TODAY)).toBe("—");
+    expect(kcal(RUN_TODAY, { date: "2026-11-18" })).toBe("plan ≈ 720");
+    expect(kcal(`s:${SESSION_PUSH}`, { kcal: 370 })).toBe("≈ 370");
+    expect(kcal(`s:${SESSION_PUSH}`)).toBe("uzupełnij czas");
+    expect(kcal(`s:${SESSION_PUSH}`, { endLocal: "2026-11-12T17:30:00" })).toBe("≈ 540");
   });
 });

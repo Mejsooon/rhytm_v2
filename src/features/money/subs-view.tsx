@@ -18,7 +18,7 @@ import {
 import { restoreRow } from "@/features/pages/actions";
 import { CsvImportDialog } from "@/features/pages/table/csv-import-dialog";
 import { plPlural } from "@/features/sport/model";
-import { BLAD_ZAPISU, BTN, FERR, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, BTN, FERR, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { dayMonth, formatMoney, monthStats, subsLead, subsReadout, type MoneyData } from "./model";
@@ -75,7 +75,7 @@ export function SubsView({
     inFlight.current.add(x.rowId);
     const result = await action().catch(() => null);
     inFlight.current.delete(x.rowId);
-    if (!result?.ok) return void toast.error(result?.message ?? BLAD_ZAPISU);
+    if (!result?.ok) return void toast.error(result?.message ?? SAVE_ERROR);
     const { undo } = result;
     undoToast(text, undo && (() => undoSubscription(undo)));
   }

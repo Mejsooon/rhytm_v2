@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { score, SCORE_COLORS, SCORE_LABELS } from "@/features/passwords/model";
-import { ETYKIETA, FERR, FLD, POLE } from "@/features/sport/sport-dialog";
+import { LABEL, FERR, FLD, INPUT } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { masterPasswordStrength, MASTER_MIN_STRENGTH } from "./strength";
 import { useVault } from "./vault-provider";
@@ -83,7 +83,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
         <span className="text-xs leading-4">Zapomnianego hasła głównego nie da się odzyskać — można tylko zresetować sejf i stracić zapisane hasła.</span>
       </div>
       <div className={FLD}>
-        <label htmlFor={`${id}-password`} className={cn(ETYKIETA, "leading-5")}>
+        <label htmlFor={`${id}-password`} className={cn(LABEL, "leading-5")}>
           Hasło główne
         </label>
         <Input
@@ -95,7 +95,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
           aria-invalid={tried && !strongEnough}
           aria-describedby={`${id}-strength ${id}-requirements`}
           onChange={(e) => setForm({ ...form, password: e.target.value })}
-          className={cn(POLE, "font-sans")}
+          className={cn(INPUT, "font-sans")}
         />
         <div className="mt-0.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
           <Progress
@@ -114,7 +114,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
         </div>
       </div>
       <div className={FLD}>
-        <label htmlFor={`${id}-repeat`} className={cn(ETYKIETA, "leading-5")}>
+        <label htmlFor={`${id}-repeat`} className={cn(LABEL, "leading-5")}>
           Powtórz hasło
         </label>
         <Input
@@ -125,7 +125,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
           aria-invalid={!!repeatError}
           aria-describedby={`${id}-repeat-error`}
           onChange={(e) => setForm({ ...form, repeated: e.target.value })}
-          className={cn(POLE, "font-sans")}
+          className={cn(INPUT, "font-sans")}
         />
         {repeatError && (
           <span id={`${id}-repeat-error`} role={tried ? "alert" : undefined} className={FERR}>

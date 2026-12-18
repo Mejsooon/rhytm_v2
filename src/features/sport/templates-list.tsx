@@ -1,7 +1,5 @@
 "use client";
 
-// Lista szablonów (CMWorkoutTemplates, widok listy): odczyt czterech liczb, plan tygodnia z dniami szablonów
-// i tabela z zakładkami, szukaniem po nazwie i ćwiczeniu oraz menu „Duplikuj” / „Usuń szablon” (z „Cofnij”).
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,182 +20,180 @@ import { openGymLog } from "./gym-actions";
 import { ExerciseIcon } from "./gym-dialogs";
 import type { TemplatesData, TemplateWithItems } from "./load-sport";
 import { estimateMinutes, formatLastUsed, plPlural } from "./model";
-import { BLAD_ZAPISU } from "./sport-dialog";
+import { SAVE_ERROR } from "./sport-dialog";
 import { SEG_ITEM } from "./sport-filters";
-import { prosty } from "./sport-table-model";
+import { plainText } from "./sport-table-model";
 import { weekRange } from "./sport-week";
 import { SportReadouts } from "./sport-readouts";
 import type { Readout } from "./stats-model";
 
-const DNI = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
-const DNI_PELNE = ["", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
-const KARTA = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
-const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
-const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
+const DAYS = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
+const FULL_DAYS = ["", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
+const CARD = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
+const HEADER = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
+const ENTRANCE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "border-t border-black/[.07] px-3 py-2.5 align-middle first:pl-6 last:pr-6";
-const LICZBY = "text-right font-mono text-[12.5px] whitespace-nowrap tabular-nums";
+const NUMBERS = "text-right font-mono text-[12.5px] whitespace-nowrap tabular-nums";
 
-// Odroczone usunięcie szablonu
-type Usuwany = { id: string; name: string };
-const slowo = (n: number, a: string, b: string, c: string) => plPlural(n, a, b, c).replace(/^\d+ /, "");
+type Deletion = { id: string; name: string };
+const wordFor = (n: number, a: string, b: string, c: string) => plPlural(n, a, b, c).replace(/^\d+ /, "");
 
 export function TemplatesList({
   data,
   deleteId,
 }: {
   data: TemplatesData;
-  // ?usun={id} z edytora: tu szablon znika, z „Cofnij” w toaście
+  // `?usun={id}` from the editor: the template disappears here, with undo in the toast
   deleteId: string | null;
 }) {
   const router = useRouter();
   const { profile, today } = data;
 
-  const odroczone = useDeferredDelete<Usuwany>({
+  const deferred = useDeferredDelete<Deletion>({
     delayMs: 6000,
     commit: async ({ id }) => {
       try {
         return await deleteTemplate(id);
       } finally {
-        // Także po błędzie: szablon mógł zniknąć
+        // Also after an error: the template may have been deleted
         router.refresh();
       }
     },
   });
-  const ukryte = useMemo(() => new Set([...odroczone.hidden.map((j) => j.id), ...(deleteId ? [deleteId] : [])]), [odroczone.hidden, deleteId]);
-  const szablony = useMemo(() => data.templates.filter((t) => !ukryte.has(t.id)), [data.templates, ukryte]);
+  const hidden = useMemo(() => new Set([...deferred.hidden.map((j) => j.id), ...(deleteId ? [deleteId] : [])]), [deferred.hidden, deleteId]);
+  const templates = useMemo(() => data.templates.filter((t) => !hidden.has(t.id)), [data.templates, hidden]);
 
-  function usun(t: TemplateWithItems) {
-    odroczone.schedule({ id: t.id, name: t.name }, `Usunięto szablon „${t.name}”`);
+  function remove(t: TemplateWithItems) {
+    deferred.schedule({ id: t.id, name: t.name }, `Usunięto szablon „${t.name}”`);
   }
 
-  // ?usun=: jedno odroczone usunięcie i czysty adres. Po bieżącym kroku, bo w trybie deweloperskim React uruchamia
-  // efekty dwa razy, a odmontowanie wykonuje odroczone usunięcia od razu. Szablonu może już nie być (odświeżony adres).
-  const obsluzoneUsun = useRef<string | null>(null);
+  // `?usun=`: one deferred deletion and a clean address. After the current step, because in development React runs
+  // effects twice, and unmounting performs deferred deletions at once. The template may be gone (refreshed address).
+  const handledDelete = useRef<string | null>(null);
   useEffect(() => {
     if (deleteId === null) {
-      obsluzoneUsun.current = null;
+      handledDelete.current = null;
       return;
     }
-    if (obsluzoneUsun.current === deleteId) return;
+    if (handledDelete.current === deleteId) return;
     const t = window.setTimeout(() => {
-      obsluzoneUsun.current = deleteId;
-      const szablon = data.templates.find((x) => x.id === deleteId);
-      if (szablon) usun(szablon);
+      handledDelete.current = deleteId;
+      const template = data.templates.find((x) => x.id === deleteId);
+      if (template) remove(template);
       router.replace("/sport/szablony", { scroll: false });
     });
     return () => window.clearTimeout(t);
-    // usun woła tylko stabilne `schedule`
+    // remove only calls the stable `schedule`
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deleteId, data.templates, router]);
 
-  const [szukaj, setSzukaj] = useState("");
-  const [zakladka, setZakladka] = useState<"wszystkie" | "z-dniem" | "bez-dnia">("wszystkie");
-  const fraza = prosty(szukaj.trim());
-  const zDniem = szablony.filter((t) => t.weekdays.length > 0);
-  const bezDnia = szablony.filter((t) => t.weekdays.length === 0);
-  const widoczne = (zakladka === "z-dniem" ? zDniem : zakladka === "bez-dnia" ? bezDnia : szablony).filter(
-    (t) => fraza === "" || prosty(t.name).includes(fraza) || t.items.some((i) => prosty(i.exerciseName).includes(fraza)),
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<"all" | "with-day" | "without-day">("all");
+  const query = plainText(search.trim());
+  const withDay = templates.filter((t) => t.weekdays.length > 0);
+  const withoutDay = templates.filter((t) => t.weekdays.length === 0);
+  const visible = (tab === "with-day" ? withDay : tab === "without-day" ? withoutDay : templates).filter(
+    (t) => query === "" || plainText(t.name).includes(query) || t.items.some((i) => plainText(i.exerciseName).includes(query)),
   );
 
-  // Tydzień w kolejności z profilu, z datami bieżącego tygodnia
-  const kolejnosc = profile.weekStart === "mon" ? [1, 2, 3, 4, 5, 6, 7] : [7, 1, 2, 3, 4, 5, 6];
-  const dzis = weekdayOf(today);
-  const poczatekTygodnia = addDays(today, -kolejnosc.indexOf(dzis));
-  const tydzien = kolejnosc.map((d, i) => ({ d, data: addDays(poczatekTygodnia, i), szablony: szablony.filter((t) => t.weekdays.includes(d)) }));
-  const koniecTygodnia = addDays(poczatekTygodnia, 6);
+  const order = profile.weekStart === "mon" ? [1, 2, 3, 4, 5, 6, 7] : [7, 1, 2, 3, 4, 5, 6];
+  const todayWeekday = weekdayOf(today);
+  const weekStartDay = addDays(today, -order.indexOf(todayWeekday));
+  const week = order.map((d, i) => ({ d, date: addDays(weekStartDay, i), templates: templates.filter((t) => t.weekdays.includes(d)) }));
+  const weekEndDay = addDays(weekStartDay, 6);
 
-  // Odczyt: czas liczymy tylko dla szablonów z ćwiczeniami (bez nich nie ma z czego)
-  const dniZPlanem = tydzien.filter((x) => x.szablony.length > 0).length;
-  const wolne = tydzien.filter((x) => x.szablony.length === 0).map((x) => DNI[x.d]);
-  const cwiczen = szablony.reduce((a, t) => a + t.items.length, 0);
-  const serii = szablony.reduce((a, t) => a + t.items.reduce((b, i) => b + i.sets_count, 0), 0);
-  const czasy = szablony.filter((t) => t.items.length > 0).map((t) => ({ nazwa: t.name, min: estimateMinutes(t.items) }));
-  const najdluzszy = czasy.reduce<(typeof czasy)[number] | null>((a, c) => (a === null || c.min > a.min ? c : a), null);
-  const odczyt: Readout[] = [
+  // The time counts only templates with exercises (without them there is nothing to count from)
+  const plannedDays = week.filter((x) => x.templates.length > 0).length;
+  const freeDays = week.filter((x) => x.templates.length === 0).map((x) => DAYS[x.d]);
+  const exerciseCount = templates.reduce((a, t) => a + t.items.length, 0);
+  const setCount = templates.reduce((a, t) => a + t.items.reduce((b, i) => b + i.sets_count, 0), 0);
+  const durations = templates.filter((t) => t.items.length > 0).map((t) => ({ name: t.name, min: estimateMinutes(t.items) }));
+  const longest = durations.reduce<(typeof durations)[number] | null>((a, c) => (a === null || c.min > a.min ? c : a), null);
+  const readoutItems: Readout[] = [
     {
       k: "Szablony",
-      v: String(szablony.length),
-      u: slowo(szablony.length, "szablon", "szablony", "szablonów"),
+      v: String(templates.length),
+      u: wordFor(templates.length, "szablon", "szablony", "szablonów"),
       sub: "",
-      note: `z dniem ${zDniem.length} · bez dnia ${bezDnia.length}`,
+      note: `z dniem ${withDay.length} · bez dnia ${withoutDay.length}`,
     },
     {
       k: "Dni z planem",
-      v: String(dniZPlanem),
+      v: String(plannedDays),
       u: "/ 7 dni",
-      sub: wolne.length > 0 ? `wolne: ${wolne.join(", ")}` : "każdy dzień z planem",
-      bar: { done: (dniZPlanem / 7) * 100, planned: 0 },
+      sub: freeDays.length > 0 ? `wolne: ${freeDays.join(", ")}` : "każdy dzień z planem",
+      bar: { done: (plannedDays / 7) * 100, planned: 0 },
     },
-    { k: "Ćwiczeń razem", v: String(cwiczen), u: "ćw.", sub: "", note: `${plPlural(serii, "seria", "serie", "serii")} we wszystkich` },
+    { k: "Ćwiczeń razem", v: String(exerciseCount), u: "ćw.", sub: "", note: `${plPlural(setCount, "seria", "serie", "serii")} we wszystkich` },
     {
       k: "Śr. czas",
-      v: czasy.length > 0 ? String(Math.round(czasy.reduce((a, c) => a + c.min, 0) / czasy.length)) : "—",
-      u: czasy.length > 0 ? "min" : "",
+      v: durations.length > 0 ? String(Math.round(durations.reduce((a, c) => a + c.min, 0) / durations.length)) : "—",
+      u: durations.length > 0 ? "min" : "",
       sub: "",
-      ...(najdluzszy && { note: `najdłuższy: ${najdluzszy.nazwa} · ${najdluzszy.min} min` }),
+      ...(longest && { note: `najdłuższy: ${longest.name} · ${longest.min} min` }),
     },
   ];
 
-  // „Zapisz trening”: wpis z szablonu na dziś. W dniu szablonu to jego dzisiejsze wystąpienie (serwer oddaje
-  // istniejącą sesję tego dnia zamiast drugiej), w innym dniu zwykły wpis z szablonu.
-  // Ref chroni przed podwójnym kliknięciem przed ponownym renderem.
-  const wToku = useRef(false);
-  const [startuje, setStartuje] = useState<string | null>(null);
-  async function zapiszTrening(klucz: string, t: TemplateWithItems | null) {
-    if (wToku.current) return;
-    wToku.current = true;
-    setStartuje(klucz);
+  // On a template day this is its occurrence of today (the server returns the existing session of that day instead of a
+  // second one), on another day a regular log from the template. The ref protects from a double click before the next
+  // render.
+  const inProgress = useRef(false);
+  const [starting, setStarting] = useState<string | null>(null);
+  async function logWorkout(key: string, t: TemplateWithItems | null) {
+    if (inProgress.current) return;
+    inProgress.current = true;
+    setStarting(key);
     try {
-      const naDzis = t !== null && t.weekdays.includes(dzis) && t.plan_since <= today;
-      const wynik = await openGymLog({ date: today, ...(t && { templateId: t.id }), ...(naDzis && { occurrenceDate: today }) });
-      if (wynik.ok && wynik.id) {
-        // Zostajemy zablokowani aż do przejścia na ekran wpisu
-        router.push(`/sport/trening/${wynik.id}`);
+      const forToday = t !== null && t.weekdays.includes(todayWeekday) && t.plan_since <= today;
+      const result = await openGymLog({ date: today, ...(t && { templateId: t.id }), ...(forToday && { occurrenceDate: today }) });
+      if (result.ok && result.id) {
+        // Stay locked until the log screen opens
+        router.push(`/sport/trening/${result.id}`);
         return;
       }
-      toast.error(wynik.ok ? BLAD_ZAPISU : wynik.message);
+      toast.error(result.ok ? SAVE_ERROR : result.message);
     } catch {
-      toast.error(BLAD_ZAPISU);
+      toast.error(SAVE_ERROR);
     }
-    wToku.current = false;
-    setStartuje(null);
+    inProgress.current = false;
+    setStarting(null);
   }
 
-  // „Duplikuj”: kopia „… (kopia)” bez dni, na koniec listy; limit planu Free obsługuje saveTemplate
-  const kopiuje = useRef(false);
-  async function duplikuj(t: TemplateWithItems) {
-    if (kopiuje.current) return;
-    kopiuje.current = true;
-    const nazwa = `${t.name.slice(0, 52)} (kopia)`;
+  // A copy without days, at the end of the list; saveTemplate handles the Free plan limit
+  const copying = useRef(false);
+  async function duplicate(t: TemplateWithItems) {
+    if (copying.current) return;
+    copying.current = true;
+    const name = `${t.name.slice(0, 52)} (kopia)`;
     try {
-      const wynik = await saveTemplate({
-        name: nazwa,
+      const result = await saveTemplate({
+        name,
         weekdays: [],
         startTime: t.start_time.slice(0, 5),
         items: t.items.map((i) => ({ exerciseName: i.exerciseName, setsCount: i.sets_count, repsText: i.reps_text, restS: i.rest_s })),
       });
-      if (wynik.ok) {
-        const id = wynik.id;
+      if (result.ok) {
+        const id = result.id;
         toast(`Zduplikowano „${t.name}”`, {
           duration: 6000,
           action: {
             label: "Cofnij",
             onClick: async () => {
-              const w = id ? await deleteTemplate(id).catch(() => null) : null;
-              if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+              const result = id ? await deleteTemplate(id).catch(() => null) : null;
+              if (!result?.ok) toast.error(result?.message ?? SAVE_ERROR);
               router.refresh();
             },
           },
         });
         router.refresh();
-      } else if (!showLimit(wynik)) {
-        toast.error(wynik.message);
+      } else if (!showLimit(result)) {
+        toast.error(result.message);
       }
     } catch {
-      toast.error(BLAD_ZAPISU);
+      toast.error(SAVE_ERROR);
     }
-    kopiuje.current = false;
+    copying.current = false;
   }
 
   return (
@@ -220,7 +216,7 @@ export function TemplatesList({
           <Button asChild variant="outline" className="border-black/10 bg-white hover:bg-[#f4f4f5]">
             <Link href="/sport/cwiczenia">Ćwiczenia</Link>
           </Button>
-          <Button variant="outline" className="border-black/10 bg-white hover:bg-[#f4f4f5]" disabled={startuje !== null} onClick={() => void zapiszTrening("bez", null)}>
+          <Button variant="outline" className="border-black/10 bg-white hover:bg-[#f4f4f5]" disabled={starting !== null} onClick={() => void logWorkout("none", null)}>
             Trening bez szablonu
           </Button>
           <Button asChild>
@@ -233,26 +229,26 @@ export function TemplatesList({
       </header>
 
       <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
-        <div className={cn("pb-4", WEJSCIE)}>
+        <div className={cn("pb-4", ENTRANCE)}>
           <span className="kk">:: 01 · Sport · szablony treningów</span>
           <h1 className="m-0 mt-1.5 -mb-1 pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
             Szablony
-            {szablony.length > 0 && (
+            {templates.length > 0 && (
               <span aria-hidden="true" className="text-[#8a8a86]">
                 {" "}
-                / {plPlural(szablony.length, "szablon", "szablony", "szablonów")}
+                / {plPlural(templates.length, "szablon", "szablony", "szablonów")}
               </span>
             )}
           </h1>
-          {szablony.length > 0 && (
+          {templates.length > 0 && (
             <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-              {`${plPlural(szablony.length, "szablon", "szablony", "szablonów")} · ${plPlural(dniZPlanem, "dzień", "dni", "dni")} w tygodniu z planem`}
+              {`${plPlural(templates.length, "szablon", "szablony", "szablonów")} · ${plPlural(plannedDays, "dzień", "dni", "dni")} w tygodniu z planem`}
             </p>
           )}
         </div>
 
-        {szablony.length === 0 ? (
-          <section aria-label="Brak szablonów" className={cn(KARTA, WEJSCIE, "flex flex-col items-center gap-3 px-6 py-16 text-center")}>
+        {templates.length === 0 ? (
+          <section aria-label="Brak szablonów" className={cn(CARD, ENTRANCE, "flex flex-col items-center gap-3 px-6 py-16 text-center")}>
             <span className="grid size-10 place-items-center rounded-lg bg-muted text-foreground">
               <DumbbellIcon aria-hidden="true" className="size-5" />
             </span>
@@ -267,63 +263,63 @@ export function TemplatesList({
           </section>
         ) : (
           <>
-            <div className={cn(WEJSCIE, "mb-4")} style={{ animationDelay: "30ms" }}>
-              <SportReadouts goals={[]} month={odczyt} label="Odczyty szablonów" />
+            <div className={cn(ENTRANCE, "mb-4")} style={{ animationDelay: "30ms" }}>
+              <SportReadouts goals={[]} month={readoutItems} label="Odczyty szablonów" />
             </div>
 
-            <section aria-labelledby="tpl-tydzien" className={cn(KARTA, WEJSCIE)} style={{ animationDelay: "60ms" }}>
-              <div className={NAGLOWEK}>
-                <h2 id="tpl-tydzien" className="kk m-0 font-normal">
-                  :: 02 · <b>Plan tygodnia</b> · {weekRange(poczatekTygodnia, koniecTygodnia)}
+            <section aria-labelledby="tpl-week" className={cn(CARD, ENTRANCE)} style={{ animationDelay: "60ms" }}>
+              <div className={HEADER}>
+                <h2 id="tpl-week" className="kk m-0 font-normal">
+                  :: 02 · <b>Plan tygodnia</b> · {weekRange(weekStartDay, weekEndDay)}
                 </h2>
-                <span className="kk">dni przypisane w szablonach · dziś {DNI_PELNE[dzis]}</span>
+                <span className="kk">dni przypisane w szablonach · dziś {FULL_DAYS[todayWeekday]}</span>
               </div>
               <div className="px-6 py-4">
                 <div className="grid grid-cols-7 overflow-hidden rounded-md border border-black/[.07]">
-                  {tydzien.map((x) => (
+                  {week.map((x) => (
                     <div
                       key={x.d}
-                      data-dzis={x.d === dzis ? "" : undefined}
+                      data-today={x.d === todayWeekday ? "" : undefined}
                       className={cn(
                         "flex min-h-[112px] min-w-0 flex-col gap-2 border-l border-black/[.07] bg-white p-2.5 first:border-l-0",
-                        x.d === dzis && "bg-[#f6faf7] shadow-[inset_0_2px_0_#3f7350]",
+                        x.d === todayWeekday && "bg-[#f6faf7] shadow-[inset_0_2px_0_#3f7350]",
                       )}
                     >
-                      <span className={cn("kk", x.d === dzis && "text-[#2f5239]")}>{`${DNI[x.d]} · ${x.data.slice(8)}.${x.data.slice(5, 7)}`}</span>
-                      {x.szablony.map((t) => (
+                      <span className={cn("kk", x.d === todayWeekday && "text-[#2f5239]")}>{`${DAYS[x.d]} · ${x.date.slice(8)}.${x.date.slice(5, 7)}`}</span>
+                      {x.templates.map((t) => (
                         <span key={t.id} className="block truncate rounded-[4px] border-l-[3px] border-[#3f7350] bg-[#eef1f5] px-2 py-1.5 text-[13px] leading-4 font-medium text-[#334155]">
                           {t.name}
                         </span>
                       ))}
-                      {x.szablony.length === 0 && <span className="kk m-auto">wolne</span>}
+                      {x.templates.length === 0 && <span className="kk m-auto">wolne</span>}
                     </div>
                   ))}
                 </div>
               </div>
             </section>
 
-            <Tabs asChild className="gap-0" value={zakladka} onValueChange={(v) => setZakladka(v as typeof zakladka)}>
-              <section aria-labelledby="tpl-szablony" className={cn(KARTA, WEJSCIE)} style={{ animationDelay: "90ms" }}>
-                <div className={cn(NAGLOWEK, "flex-wrap")}>
+            <Tabs asChild className="gap-0" value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
+              <section aria-labelledby="tpl-templates" className={cn(CARD, ENTRANCE)} style={{ animationDelay: "90ms" }}>
+                <div className={cn(HEADER, "flex-wrap")}>
                   <div className="flex flex-wrap items-center gap-4">
-                    <h2 id="tpl-szablony" className="kk m-0 font-normal">
+                    <h2 id="tpl-templates" className="kk m-0 font-normal">
                       :: 03 · <b>Szablony</b>
                     </h2>
                     <TabsList aria-label="Filtr szablonów" className="h-8 gap-0 overflow-hidden rounded-md border border-black/10 bg-white p-0 shadow-xs group-data-[orientation=horizontal]/tabs:h-8">
                       {(
                         [
-                          ["wszystkie", "Wszystkie", szablony.length],
-                          ["z-dniem", "Z dniem", zDniem.length],
-                          ["bez-dnia", "Bez dnia", bezDnia.length],
+                          ["all", "Wszystkie", templates.length],
+                          ["with-day", "Z dniem", withDay.length],
+                          ["without-day", "Bez dnia", withoutDay.length],
                         ] as const
-                      ).map(([klucz, nazwa, ile]) => (
+                      ).map(([key, name, count]) => (
                         <TabsTrigger
-                          key={klucz}
-                          value={klucz}
+                          key={key}
+                          value={key}
                           className={cn(SEG_ITEM, "flex-none rounded-none border-0 border-l border-black/10 first:border-l-0 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none data-[state=active]:bg-black/[.06] data-[state=active]:text-[#18181b]")}
                         >
-                          {nazwa}
-                          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{ile}</span>
+                          {name}
+                          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{count}</span>
                         </TabsTrigger>
                       ))}
                     </TabsList>
@@ -334,14 +330,14 @@ export function TemplatesList({
                       type="search"
                       aria-label="Szukaj szablonu"
                       placeholder="Szukaj szablonu lub ćwiczenia"
-                      value={szukaj}
-                      onChange={(e) => setSzukaj(e.target.value)}
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
                       className="w-full min-w-0 border-0 bg-transparent text-[13px] text-[#18181b] outline-none"
                     />
                   </label>
                 </div>
 
-                <TabsContent value={zakladka} tabIndex={-1}>
+                <TabsContent value={tab} tabIndex={-1}>
                   <table className="w-full border-collapse text-sm">
                     <thead>
                       <tr>
@@ -357,16 +353,16 @@ export function TemplatesList({
                       </tr>
                     </thead>
                     <tbody>
-                      {widoczne.map((t) => {
-                        const naglowek = `szablon-${t.id}`;
-                        const dni = [...t.weekdays].sort((a, b) => kolejnosc.indexOf(a) - kolejnosc.indexOf(b));
+                      {visible.map((t) => {
+                        const headingId = `template-${t.id}`;
+                        const days = [...t.weekdays].sort((a, b) => order.indexOf(a) - order.indexOf(b));
                         return (
-                          <tr key={t.id} aria-labelledby={naglowek} className="hover:bg-[#fcfcfb]">
+                          <tr key={t.id} aria-labelledby={headingId} className="hover:bg-[#fcfcfb]">
                             <td className={cn(TD, "w-full max-w-0")}>
                               <span className="flex min-w-0 items-center gap-2.5">
                                 <ExerciseIcon name={t.name} group="Szablon" />
                                 <span className="min-w-0">
-                                  <b id={naglowek} className="block truncate font-medium">
+                                  <b id={headingId} className="block truncate font-medium">
                                     {t.name}
                                   </b>
                                   <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">
@@ -385,17 +381,17 @@ export function TemplatesList({
                             </td>
                             <td className={TD}>
                               <span className="flex flex-nowrap gap-1">
-                                {dni.map((d) => (
+                                {days.map((d) => (
                                   <span key={d} className="inline-flex h-[22px] items-center rounded-[4px] bg-[#ecf5ee] px-[7px] font-mono text-[11px] tracking-[.07em] text-[#2f5239] uppercase">
-                                    {DNI[d]}
+                                    {DAYS[d]}
                                   </span>
                                 ))}
-                                {dni.length === 0 && <span className="kk">bez dnia</span>}
+                                {days.length === 0 && <span className="kk">bez dnia</span>}
                               </span>
                             </td>
-                            <td className={cn(TD, LICZBY)}>{t.items.length}</td>
-                            <td className={cn(TD, LICZBY)}>{t.items.reduce((a, i) => a + i.sets_count, 0)}</td>
-                            <td className={cn(TD, LICZBY)}>{t.items.length > 0 ? `ok. ${estimateMinutes(t.items)} min` : "—"}</td>
+                            <td className={cn(TD, NUMBERS)}>{t.items.length}</td>
+                            <td className={cn(TD, NUMBERS)}>{t.items.reduce((a, i) => a + i.sets_count, 0)}</td>
+                            <td className={cn(TD, NUMBERS)}>{t.items.length > 0 ? `ok. ${estimateMinutes(t.items)} min` : "—"}</td>
                             <td className={cn(TD, "font-mono text-[12.5px] whitespace-nowrap text-[#52525b] tabular-nums")}>
                               {t.last_used_at ? `ostatnio ${formatLastUsed(t.last_used_at, profile.timezone).replace(" ", ". ")}` : "jeszcze nieużywany"}
                             </td>
@@ -406,9 +402,9 @@ export function TemplatesList({
                                 </Button>
                                 <Button
                                   size="sm"
-                                  disabled={startuje !== null}
-                                  aria-busy={startuje === t.id ? true : undefined}
-                                  onClick={() => void zapiszTrening(t.id, t)}
+                                  disabled={starting !== null}
+                                  aria-busy={starting === t.id ? true : undefined}
+                                  onClick={() => void logWorkout(t.id, t)}
                                 >
                                   Zapisz trening
                                 </Button>
@@ -422,13 +418,13 @@ export function TemplatesList({
                                     <DropdownMenuItem asChild className="cursor-pointer rounded-[8px] px-2 py-1.5 text-sm font-medium">
                                       <Link href={`/sport/szablony/${t.id}`}>Edytuj</Link>
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem className="cursor-pointer rounded-[8px] px-2 py-1.5 text-sm font-medium" onSelect={() => void duplikuj(t)}>
+                                    <DropdownMenuItem className="cursor-pointer rounded-[8px] px-2 py-1.5 text-sm font-medium" onSelect={() => void duplicate(t)}>
                                       Duplikuj
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
                                       className="cursor-pointer rounded-[8px] px-2 py-1.5 text-sm font-medium text-[#b42318] focus:text-[#b42318]"
-                                      onSelect={() => usun(t)}
+                                      onSelect={() => remove(t)}
                                     >
                                       Usuń szablon
                                     </DropdownMenuItem>
@@ -441,9 +437,9 @@ export function TemplatesList({
                       })}
                     </tbody>
                   </table>
-                  {widoczne.length === 0 && (
+                  {visible.length === 0 && (
                     <p className="m-0 border-t border-black/[.07] px-6 py-4 text-[13px] text-[#52525b]">
-                      {fraza !== "" ? `Nic nie pasuje do „${szukaj.trim()}”.` : "W tej zakładce nie ma szablonów."}
+                      {query !== "" ? `Nic nie pasuje do „${search.trim()}”.` : "W tej zakładce nie ma szablonów."}
                     </p>
                   )}
                 </TabsContent>

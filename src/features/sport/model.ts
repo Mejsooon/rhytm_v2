@@ -1,5 +1,4 @@
-// Sport: tempo, 1RM, objętość, rekordy, wystąpienia szablonów, statystyki tygodnia
-// i siatka miesiąca — czyste funkcje. Daty to 'YYYY-MM-DD', godziny to czas ścienny bez strefy.
+// Pure functions. Dates are 'YYYY-MM-DD', times are wall clock time without a zone.
 import {
   buildMonthGrid,
   type IsoDate,
@@ -31,7 +30,7 @@ export const RUN_KIND_LABEL: Record<RunKind, string> = {
   race: "Zawody",
 };
 
-// Powody niezrobionego treningu i samopoczucie po biegu (lustro check-ów w bazie)
+// Reasons and feelings mirror the checks in the database
 export type SkipReason = "no_time" | "tired" | "injury" | "weather" | "unexpected";
 
 export const SKIP_REASONS: Record<SkipReason, string> = {
@@ -52,13 +51,12 @@ export const FEELINGS: Record<Feeling, string> = {
 };
 
 export type SportItem = {
-  key: string; // s:{id} dla sesji, t:{templateId}:{date} dla wystąpienia szablonu
+  key: string; // s:{id} for a session, t:{templateId}:{date} for a template occurrence
   kind: "run" | "gym" | "other";
-  // Kolor rodzaju innej aktywności
   color?: string;
   sessionId: string | null;
   templateId: string | null;
-  // Dzień planu sesji z szablonu; po przeniesieniu inny niż `date`
+  // Plan day of a session from a template; after a move it differs from `date`
   templateDate?: IsoDate | null;
   date: IsoDate;
   startMin: number;
@@ -66,9 +64,9 @@ export type SportItem = {
   title: string;
   planned: boolean;
   showInCalendar: boolean;
-  // Waga z chwili zrobionego biegu: z niej liczą się jego kcal
+  // Weight at the time of a completed run: its kcal are counted from it
   weightKg?: number | null;
-  // Dokładne czasy sesji; null dla wystąpień szablonu i sesji bez końca
+  // Exact times of the session; null for template occurrences and a session without an end
   startLocal: string | null;
   endLocal: string | null;
   distanceKm: number | null;
@@ -79,29 +77,29 @@ export type SportItem = {
   note: string | null;
   skipReason: SkipReason | null;
   feeling: Feeling | null;
-  // Znaczniki z sport_sessions (brak dla wystąpień szablonu); status liczy sportStatus
+  // Marks from sport_sessions (missing for template occurrences); sportStatus counts the status
   startedAt?: string | null;
   skippedAt?: string | null;
 };
 
 export type SportStatus = "planned" | "live" | "toConfirm" | "done" | "missed";
-// „Teraz” w strefie profilu: dzień i minuty od północy
+// "Now" in the profile time zone: the day and minutes from midnight
 export type SportClock = { today: IsoDate; nowMin: number };
 
-// Jedyny status treningu (Sport, Kalendarz, Dziś, pasek, Ctrl K). `startedAt` nie ma wpływu.
+// The only status of a workout (Sport, Calendar, Today, sidebar, Ctrl K). `startedAt` has no effect.
 export function sportStatus(i: SportItem, c: SportClock): SportStatus {
   if (!i.planned) return "done";
   if (i.skippedAt) return "missed";
-  const koniec = i.startMin + i.durationMin; // po północy przekracza 1440
+  const end = i.startMin + i.durationMin; // exceeds 1440 past midnight
   if (i.date > c.today) return "planned";
   if (i.date === c.today) {
     if (c.nowMin < i.startMin) return "planned";
-    return c.nowMin < koniec ? "live" : "toConfirm";
+    return c.nowMin < end ? "live" : "toConfirm";
   }
-  return i.date === addDays(c.today, -1) && c.nowMin < koniec - 1440 ? "live" : "missed";
+  return i.date === addDays(c.today, -1) && c.nowMin < end - 1440 ? "live" : "missed";
 }
 
-// Nazwa statusu w nazwie dostępnej treningu (Kalendarz) — te same słowa co przy blokach
+// Status in the accessible name of a workout (Calendar), the same words as for blocks
 export const SPORT_STATUS_LABEL: Record<SportStatus, string> = {
   planned: "Zaplanowane",
   live: "Trwa",
@@ -110,7 +108,8 @@ export const SPORT_STATUS_LABEL: Record<SportStatus, string> = {
   missed: "Niezrobione",
 };
 
-// Stan sesji do „Cofnij”; null = sesja powstała w tej akcji, więc cofnięcie ją usuwa (bez template_skips)
+// State of a session for undo; null = the session was created by this action, so undo deletes it (without
+// template_skips)
 export type SessionBefore = {
   startLocal: string;
   endLocal: string | null;
@@ -118,7 +117,7 @@ export type SessionBefore = {
   skippedAt: string | null;
   skipReason: SkipReason | null;
   distanceKm?: number | null;
-  // Przeniesienie przejęło niedokończony wpis: cofnięcie oddaje go jako szkic, razem z seriami
+  // The move took over an unfinished log: undo gives it back as a draft together with its sets
   draft?: boolean;
 } | null;
 
@@ -135,32 +134,32 @@ export function sessionBefore(
   };
 }
 
-const dwie = (n: number) => String(n).padStart(2, "0");
+const pad = (n: number) => String(n).padStart(2, "0");
 
 // 990 -> "16:30"
-export const hhmm = (min: number) => `${dwie(Math.floor(min / 60))}:${dwie(min % 60)}`;
+export const hhmm = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
 
 // 348 -> "5:48"
 export function formatPace(s: number): string {
-  const razem = Math.round(s);
-  return `${Math.floor(razem / 60)}:${dwie(razem % 60)}`;
+  const total = Math.round(s);
+  return `${Math.floor(total / 60)}:${pad(total % 60)}`;
 }
 
 // 277 -> "4 h 37 min", 45 -> "45 min"
 export function formatMinutes(min: number): string {
-  return min >= 60 ? `${Math.floor(min / 60)} h ${dwie(min % 60)} min` : `${min} min`;
+  return min >= 60 ? `${Math.floor(min / 60)} h ${pad(min % 60)} min` : `${min} min`;
 }
 
 // 3725 -> "1:02:05", 2700 -> "45:00"
 export function formatDuration(s: number): string {
-  const razem = Math.round(s);
-  const h = Math.floor(razem / 3600);
-  const m = Math.floor((razem % 3600) / 60);
-  const sek = razem % 60;
-  return h > 0 ? `${h}:${dwie(m)}:${dwie(sek)}` : `${dwie(m)}:${dwie(sek)}`;
+  const total = Math.round(s);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
 }
 
-// Czas wpisany ręcznie: "58:00" (mm:ss), "1:02:05" (h:mm:ss) -> sekundy; zły zapis -> null
+// "58:00" (mm:ss), "1:02:05" (h:mm:ss) -> seconds; bad text -> null
 export function parseDuration(text: string): number | null {
   const m = text
     .trim()
@@ -170,7 +169,7 @@ export function parseDuration(text: string): number | null {
   return Number(m[3]) * 3600 + Number(m[4]) * 60 + Number(m[5]);
 }
 
-// Dystans wpisany ręcznie: "10,5" albo "10.5" -> 10.5; zły zapis -> null
+// "10,5" or "10.5" -> 10.5; bad text -> null
 export function parseKm(text: string): number | null {
   const t = text.trim().replace(",", ".");
   return /^\d+(\.\d{1,3})?$/.test(t) ? Number(t) : null;
@@ -181,8 +180,7 @@ export function formatKm(km: number): string {
   return km.toFixed(1).replace(".", ",");
 }
 
-// 72.5 -> "72,5", null (masa ciała) -> "mc".
-// Ćwiczenie z masą ciała (bodyweight): kg to dociążenie — null/0 -> "mc", 5 -> "mc + 5"
+// 72.5 -> "72,5", null (bodyweight) -> "mc". Bodyweight exercise: kg is the added weight, null/0 -> "mc", 5 -> "mc + 5"
 export function formatKg(kg: number | null, bodyweight = false): string {
   if (bodyweight) {
     if (kg === null || kg === 0) return "mc";
@@ -192,9 +190,9 @@ export function formatKg(kg: number | null, bodyweight = false): string {
   return String(kg).replace(".", ",");
 }
 
-// Efektywny ciężar serii. Zwykłe ćwiczenie: wpisany ciężar (null = bez ciężaru).
-// Ćwiczenie z masą ciała: waga z profilu + dociążenie (null/0 = brak); bez wagi w profilu -> null
-// (seria nie liczy się do objętości, 1RM ani REKORDU).
+// Effective weight of a set. Regular exercise: the entered weight (null = none). Bodyweight exercise: profile weight +
+// added weight (null/0 = none); without a weight in the profile -> null (the set does not count for volume, 1RM or
+// records).
 export function effectiveKg(
   weightKg: number | null,
   bodyweight: boolean,
@@ -205,33 +203,32 @@ export function effectiveKg(
   return profileWeight + (weightKg ?? 0);
 }
 
-// Objętość: 5640 -> "5 640", 652.5 -> "652,5" (do 0,1; odstęp tysięcy jak w makietach)
+// 5640 -> "5 640", 652.5 -> "652,5" (to 0.1, thousands space as in the mockups)
 export function formatVolume(kg: number): string {
-  const [calosc, ulamek] = String(Math.round(kg * 10) / 10).split(".");
-  const zOdstepami = calosc.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  return ulamek ? `${zOdstepami},${ulamek}` : zOdstepami;
+  const [whole, fraction] = String(Math.round(kg * 10) / 10).split(".");
+  const spaced = whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return fraction ? `${spaced},${fraction}` : spaced;
 }
 
-// Godzina wpisana ręcznie: "7:30" -> 450; zły zapis -> null
+// "7:30" -> 450; bad text -> null
 export function parseHour(text: string): number | null {
   const m = text.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
-// Zakres dystansu w oknach biegu (makieta); serwer przyjmuje do 300 km
-export const BLAD_DYSTANSU = "Dystans musi być między 0,1 a 100 km.";
+// Distance range in the run dialogs (mockup); the server accepts up to 300 km
+export const DISTANCE_ERROR = "Dystans musi być między 0,1 a 100 km.";
 export const isRunKm = (km: number | null): km is number => km !== null && km >= 0.1 && km <= 100;
 
-// Zrobiony trening ma datę najpóźniej dzisiejszą (okna i akcje zapisu)
-export const BLAD_PRZYSZLOSCI = "Zrobiony trening nie może być w przyszłości.";
+// A completed workout is dated today at the latest (dialogs and save actions)
+export const FUTURE_ERROR = "Zrobiony trening nie może być w przyszłości.";
 
-// Zmiana szablonu padła w połowie: tylko wtedy ekran pozwala wybrać ten sam szablon jeszcze raz
-export const PRZERWANA_ZMIANA = "Szablon nie zmienił się do końca. Wybierz go jeszcze raz.";
+// The change of template failed halfway: only then does the screen allow picking the same template again
+export const INTERRUPTED_CHANGE = "Szablon nie zmienił się do końca. Wybierz go jeszcze raz.";
 
-// Formularz biegu (RunDialog) → ładunek saveRun albo błędy pól.
-// Puste pole to null (bieg bez czasu jest planem); czas ponad 24 h sprawdza saveRun.
+// An empty field is null (a run without a duration is a plan); saveRun checks a duration over 24 h
 export function runFormInput(form: {
-  id: string | null; // null = nowy bieg
+  id: string | null; // null = new run
   kind: RunKind;
   date: IsoDate;
   start: string;
@@ -242,24 +239,24 @@ export function runFormInput(form: {
   showInCalendar: boolean;
   plannedMin: number | null;
   feeling: Feeling | null;
-  // Dystans edytowanego biegu: bez zmiany przechodzi także spoza zakresu okna
+  // Distance of the edited run: unchanged, it passes also outside the dialog range
   savedKm?: number | null;
 }):
   | { ok: true; input: RunInput }
   | { ok: false; errors: Partial<Record<keyof RunInput, string>> } {
-  const bezDystansu = form.distanceText.trim() === "";
-  const bezCzasu = form.durationText.trim() === "";
+  const noDistance = form.distanceText.trim() === "";
+  const noDuration = form.durationText.trim() === "";
   const km = parseKm(form.distanceText);
-  const sekundy = parseDuration(form.durationText);
+  const seconds = parseDuration(form.durationText);
 
   const start = parseHour(form.start);
 
   const errors: Partial<Record<keyof RunInput, string>> = {};
   if (start === null) errors.start = "Podaj godzinę w formacie GG:MM.";
-  if (!bezCzasu && !sekundy)
+  if (!noDuration && !seconds)
     errors.durationS = "Czas wpisz jako mm:ss albo g:mm:ss, np. 45:52.";
-  // Dystans jest wymagany przy czasie, plan może go nie mieć
-  if (!isRunKm(km) && (km === null || km !== form.savedKm) && !(bezDystansu && bezCzasu)) errors.distanceKm = BLAD_DYSTANSU;
+  // The distance is required with a duration, a plan may have none
+  if (!isRunKm(km) && (km === null || km !== form.savedKm) && !(noDistance && noDuration)) errors.distanceKm = DISTANCE_ERROR;
   if (start === null || Object.keys(errors).length > 0)
     return { ok: false, errors };
 
@@ -267,8 +264,8 @@ export function runFormInput(form: {
     kind: form.kind,
     date: form.date,
     start: hhmm(start),
-    distanceKm: bezDystansu ? null : km,
-    durationS: bezCzasu ? null : sekundy,
+    distanceKm: noDistance ? null : km,
+    durationS: noDuration ? null : seconds,
     difficulty: form.difficulty,
     note: form.note,
     showInCalendar: form.showInCalendar,
@@ -279,13 +276,13 @@ export function runFormInput(form: {
   return { ok: true, input };
 }
 
-// Epley: kg × (1 + powt./30), zaokrąglone do 0,5
+// Epley: kg × (1 + reps/30), rounded to 0.5
 export function epley1rm(weightKg: number, reps: number): number {
   return Math.round(weightKg * (1 + reps / 30) * 2) / 2;
 }
 
-// Σ efektywny ciężar × powt. zrobionych serii; seria bez ciężaru to 0.
-// bodyweightIds: id ćwiczeń z masą ciała; profileWeight: waga z profilu (null = brak)
+// Σ effective weight × reps of completed sets; a set without a weight is 0. bodyweightIds: ids of bodyweight exercises;
+// profileWeight: weight from the profile (null = none)
 export function sessionVolume(
   sets: {
     exercise_id: string;
@@ -297,24 +294,24 @@ export function sessionVolume(
   bodyweightIds: ReadonlySet<string>,
   profileWeight: number | null,
 ): number {
-  let suma = 0;
+  let sum = 0;
   for (const s of sets) {
     const kg = effectiveKg(
       s.weight_kg,
       bodyweightIds.has(s.exercise_id),
       profileWeight,
     );
-    // Seria rozgrzewkowa nie liczy się do objętości (drop set liczy się)
+    // A warm-up set does not count for volume (a drop set does)
     if (s.done && s.set_type !== "W" && kg !== null && s.reps !== null) {
-      suma += kg * s.reps;
+      sum += kg * s.reps;
     }
   }
-  return suma;
+  return sum;
 }
 
-// Historia ćwiczeń (REKORD, „vs ostatnio”, „ost. 3×8”, karta rekordu, szczegóły ćwiczenia) liczy się
-// tylko z zakończonych treningów (completed) — przyszły albo niedokończony trening z odhaczoną serią
-// nie jest „wcześniejszą sesją”. Ekran treningu podaje swój trening jako zakończony (podgląd na żywo).
+// Exercise history (records, comparisons, exercise details) counts only finished workouts (completed): a future or
+// unfinished workout with a completed set is not an earlier session. The workout screen passes its own workout as
+// finished (live preview).
 export type HistorySession = {
   sessionId: string;
   startLocal: string;
@@ -322,7 +319,7 @@ export type HistorySession = {
   sets: GymSetRow[];
 };
 
-// Kolejność sesji w historii: startLocal, przy remisie sessionId (ta sama w każdym widoku)
+// startLocal, on a tie sessionId (the same in every view)
 export function historyOrder(
   a: Pick<HistorySession, "startLocal" | "sessionId">,
   b: Pick<HistorySession, "startLocal" | "sessionId">,
@@ -333,55 +330,54 @@ export function historyOrder(
   return 0;
 }
 
-// Do rekordów i porównań liczą się zrobione serie robocze (N i F) — bez rozgrzewki (W) i drop setów (D)
-const liczySieDoRekordu = (s: { done: boolean; set_type?: string }) =>
+// Records and comparisons count completed working sets (N and F), without warm-ups (W) and drop sets (D)
+const countsForRecord = (s: { done: boolean; set_type?: string }) =>
   s.done && s.set_type !== "W" && s.set_type !== "D";
 
-// REKORD: zrobiona seria z (efektywnym) ciężarem > max ciężaru zrobionych serii tego ćwiczenia
-// we wcześniejszych zakończonych sesjach. Pierwsza sesja nie daje rekordu; w jednej sesji
-// plakietkę dostaje tylko najcięższa seria (przy remisie pierwsza wg set_no).
+// Record: a completed set with an (effective) weight above the maximum of completed sets of this exercise in earlier
+// finished sessions. The first session gives no record; within one session only the heaviest set gets the badge (on a
+// tie the first by set_no).
 export function recordSetIds(
   history: HistorySession[],
   exerciseId: string,
   bodyweight: boolean,
   profileWeight: number | null,
 ): Set<string> {
-  const wynik = new Set<string>();
-  const posortowane = history.filter((h) => h.completed).sort(historyOrder);
-  let poprzedniMax: number | null = null;
+  const result = new Set<string>();
+  const sorted = history.filter((h) => h.completed).sort(historyOrder);
+  let previousMax: number | null = null;
 
-  for (const sesja of posortowane) {
-    const zrobione = sesja.sets
+  for (const session of sorted) {
+    const doneSets = session.sets
       .filter(
         (s) =>
           s.exercise_id === exerciseId &&
-          liczySieDoRekordu(s) &&
+          countsForRecord(s) &&
           effectiveKg(s.weight_kg, bodyweight, profileWeight) !== null,
       )
       .sort((a, b) => a.set_no - b.set_no);
-    if (zrobione.length === 0) continue;
+    if (doneSets.length === 0) continue;
 
-    let najciezsza = zrobione[0];
+    let heaviest = doneSets[0];
     let max = effectiveKg(
-      najciezsza.weight_kg,
+      heaviest.weight_kg,
       bodyweight,
       profileWeight,
     ) as number;
-    for (const s of zrobione) {
+    for (const s of doneSets) {
       const kg = effectiveKg(s.weight_kg, bodyweight, profileWeight) as number;
       if (kg > max) {
-        najciezsza = s;
+        heaviest = s;
         max = kg;
       }
     }
-    if (poprzedniMax !== null && max > poprzedniMax) wynik.add(najciezsza.id);
-    poprzedniMax = poprzedniMax === null ? max : Math.max(poprzedniMax, max);
+    if (previousMax !== null && max > previousMax) result.add(heaviest.id);
+    previousMax = previousMax === null ? max : Math.max(previousMax, max);
   }
-  return wynik;
+  return result;
 }
 
-// Pole „kg” w treningu: "72,5" / "72.5" -> 72.5; puste albo „mc” -> null (masa ciała);
-// zły zapis albo poza 0–1000 (do 0,01) -> undefined
+// "72,5" / "72.5" -> 72.5; empty or "mc" -> null (bodyweight); bad text or outside 0–1000 (to 0.01) -> undefined
 export function parseKgInput(text: string): number | null | undefined {
   const t = text.trim().replace(",", ".");
   if (t === "" || t.toLowerCase() === "mc") return null;
@@ -390,20 +386,20 @@ export function parseKgInput(text: string): number | null | undefined {
   return kg <= 1000 ? kg : undefined;
 }
 
-// Pole „powt.” w treningu: liczba całkowita 0–999; puste -> null; zły zapis -> undefined
+// Integer 0–999; empty -> null; bad text -> undefined
 export function parseRepsInput(text: string): number | null | undefined {
   const t = text.trim();
   if (t === "") return null;
   return /^\d{1,3}$/.test(t) ? Number(t) : undefined;
 }
 
-// "18:30:00" albo "18:30" -> minuty od północy
-const minutyZGodziny = (godzina: string) =>
-  Number(godzina.slice(0, 2)) * 60 + Number(godzina.slice(3, 5));
+// "18:30:00" or "18:30" -> minutes from midnight
+const minutesFromTime = (time: string) =>
+  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
-// Wystąpienia szablonów od plan_since (także minione), w dni z weekdays, bez template_skips
-// i bez dat, na które istnieje już sesja z tego szablonu. Szkic wpisu nie zastępuje wystąpienia.
-// Długość to szacowany czas z pozycji szablonu (`items` wszystkich podanych szablonów).
+// Template occurrences since plan_since (also past ones), on days from weekdays, without template_skips and without
+// dates that already have a session of this template. A draft log does not replace an occurrence. The duration is
+// estimated from template items (`items` of all given templates).
 export function templateOccurrences(
   templates: TemplateRow[],
   items: Pick<TemplateItemRow, "template_id" | "sets_count" | "rest_s">[],
@@ -412,27 +408,27 @@ export function templateOccurrences(
   from: IsoDate,
   to: IsoDate,
 ): SportItem[] {
-  const wynik: SportItem[] = [];
-  const zajete = new Set([
+  const result: SportItem[] = [];
+  const takenDates = new Set([
     ...skips.map((s) => `${s.template_id}:${s.date}`),
     ...sessions.filter((s) => !s.draft).map((s) => `${s.template_id}:${s.template_date}`),
   ]);
 
-  const dlugosci = new Map(templates.map((t) => [t.id, estimateMinutes(items.filter((i) => i.template_id === t.id))]));
+  const durations = new Map(templates.map((t) => [t.id, estimateMinutes(items.filter((i) => i.template_id === t.id))]));
 
-  for (let data = from; data <= to; data = addDays(data, 1)) {
-    const dzien = weekdayOf(data);
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    const weekday = weekdayOf(date);
     for (const t of templates) {
-      if (data < t.plan_since || !t.weekdays.includes(dzien)) continue;
-      if (zajete.has(`${t.id}:${data}`)) continue;
-      wynik.push({
-        key: `t:${t.id}:${data}`,
+      if (date < t.plan_since || !t.weekdays.includes(weekday)) continue;
+      if (takenDates.has(`${t.id}:${date}`)) continue;
+      result.push({
+        key: `t:${t.id}:${date}`,
         kind: "gym",
         sessionId: null,
         templateId: t.id,
-        date: data,
-        startMin: minutyZGodziny(t.start_time),
-        durationMin: dlugosci.get(t.id) ?? 0,
+        date,
+        startMin: minutesFromTime(t.start_time),
+        durationMin: durations.get(t.id) ?? 0,
         title: t.name,
         planned: true,
         showInCalendar: true,
@@ -449,50 +445,49 @@ export function templateOccurrences(
       });
     }
   }
-  return wynik;
+  return result;
 }
 
-// Szacowany czas treningu z szablonu (makieta CMWorkoutTemplates): 5 min + serie × (45 s + przerwa)
+// Mockup CMWorkoutTemplates: 5 min + sets × (45 s + rest)
 export function estimateMinutes(items: { sets_count: number; rest_s: number }[]): number {
   if (items.length === 0) return 60;
-  return Math.round(items.reduce((suma, i) => suma + i.sets_count * (0.75 + i.rest_s / 60), 5));
+  return Math.round(items.reduce((sum, i) => sum + i.sets_count * (0.75 + i.rest_s / 60), 5));
 }
 
-// Sesje (bieg + siłownia) jako elementy kalendarza.
-// Bieg bez duration_s i trening siłowy bez completed to plan.
+// A run without duration_s and a gym workout without completed are plans
 export function sessionItems(
   sessions: SessionRow[],
   runs: RunRow[],
   activities: ActivityRow[] = [],
   customKinds: ActivityKindRow[] = [],
 ): SportItem[] {
-  const biegi = new Map(runs.map((r) => [r.session_id, r]));
-  const inne = new Map(activities.map((a) => [a.session_id, a]));
-  const kolory = new Map(activityKinds(customKinds).map((k) => [k.name.toLowerCase(), k.color]));
+  const runsById = new Map(runs.map((r) => [r.session_id, r]));
+  const others = new Map(activities.map((a) => [a.session_id, a]));
+  const colors = new Map(activityKinds(customKinds).map((k) => [k.name.toLowerCase(), k.color]));
 
   return sessions.map((s) => {
-    const bieg = s.type === "run" ? (biegi.get(s.id) ?? null) : null;
+    const run = s.type === "run" ? (runsById.get(s.id) ?? null) : null;
     const kind: SportItem["kind"] = s.type === "run" ? "run" : s.type === "other" ? "other" : "gym";
-    const inna = kind === "other" ? (inne.get(s.id) ?? null) : null;
+    const activity = kind === "other" ? (others.get(s.id) ?? null) : null;
     const planned =
-      kind === "run" ? !bieg || bieg.duration_s === null : !s.completed;
-    const startMin = minutyZGodziny(s.start_local.slice(11, 16));
+      kind === "run" ? !run || run.duration_s === null : !s.completed;
+    const startMin = minutesFromTime(s.start_local.slice(11, 16));
 
     let durationMin: number;
     if (s.end_local) {
-      const koniec = minutyZGodziny(s.end_local.slice(11, 16));
-      const dni =
+      const end = minutesFromTime(s.end_local.slice(11, 16));
+      const days =
         (Date.parse(s.end_local.slice(0, 10)) -
           Date.parse(s.start_local.slice(0, 10))) /
         86400000;
-      durationMin = dni * 1440 + koniec - startMin;
+      durationMin = days * 1440 + end - startMin;
     } else if (kind === "run") {
       durationMin =
-        bieg && bieg.duration_s !== null
-          ? Math.round(bieg.duration_s / 60)
+        run && run.duration_s !== null
+          ? Math.round(run.duration_s / 60)
           : 60;
     } else if (kind === "other") {
-      durationMin = inna?.duration_s != null ? Math.round(inna.duration_s / 60) : 60;
+      durationMin = activity?.duration_s != null ? Math.round(activity.duration_s / 60) : 60;
     } else {
       durationMin = 90;
     }
@@ -511,23 +506,22 @@ export function sessionItems(
       showInCalendar: s.show_in_calendar,
       startLocal: s.start_local,
       endLocal: s.end_local,
-      distanceKm: (bieg ?? inna)?.distance_km ?? null,
-      durationS: (bieg ?? inna)?.duration_s ?? null,
-      kcal: kind === "gym" ? s.kcal : ((bieg ?? inna)?.kcal ?? null),
-      difficulty: kind === "gym" ? s.difficulty : ((bieg ?? inna)?.difficulty ?? null),
-      ...(kind === "other" && { color: kolory.get(s.title.toLowerCase()) ?? ACTIVITY_COLORS[0] }),
-      ...(bieg && { weightKg: bieg.weight_kg_snapshot }),
-      runKind: bieg ? (bieg.kind as RunKind) : null,
+      distanceKm: (run ?? activity)?.distance_km ?? null,
+      durationS: (run ?? activity)?.duration_s ?? null,
+      kcal: kind === "gym" ? s.kcal : ((run ?? activity)?.kcal ?? null),
+      difficulty: kind === "gym" ? s.difficulty : ((run ?? activity)?.difficulty ?? null),
+      ...(kind === "other" && { color: colors.get(s.title.toLowerCase()) ?? ACTIVITY_COLORS[0] }),
+      ...(run && { weightKg: run.weight_kg_snapshot }),
+      runKind: run ? (run.kind as RunKind) : null,
       note: s.note,
       skipReason: s.skip_reason as SkipReason | null,
-      feeling: (bieg?.feeling ?? null) as Feeling | null,
+      feeling: (run?.feeling ?? null) as Feeling | null,
       startedAt: s.started_at,
       skippedAt: s.skipped_at,
     };
   });
 }
 
-// Podgląd w kalendarzu głównym: kolor kategorii Sport i adres dymku tego treningu na /sport
 export const SPORT_COLOR = "#c2410c";
 
 // { date: "2026-11-19", key: "t:t1:2026-11-19" } -> "/sport?miesiac=2026-11&wybrany=t:t1:2026-11-19"
@@ -535,48 +529,46 @@ export function sportItemHref(item: Pick<SportItem, "date" | "key">): string {
   return `/sport?miesiac=${item.date.slice(0, 7)}&wybrany=${item.key}`;
 }
 
-// Statystyki 7 dni od weekStartDate: km tylko z wykonanych biegów,
-// tempo = Σ czas / Σ km, done = wykonane sesje obu rodzajów.
+// Km only from completed runs, pace = Σ time / Σ km, done = completed sessions of both kinds
 export function weekStats(
   items: SportItem[],
   weekStartDate: IsoDate,
 ): { km: number; paceS: number | null; done: number } {
-  const koniec = addDays(weekStartDate, 6);
+  const weekEnd = addDays(weekStartDate, 6);
   let km = 0;
-  let sekundy = 0;
+  let seconds = 0;
   let done = 0;
 
   for (const i of items) {
-    if (i.date < weekStartDate || i.date > koniec || i.planned) continue;
+    if (i.date < weekStartDate || i.date > weekEnd || i.planned) continue;
     done += 1;
     if (i.kind === "run") {
-      // tempo tylko z biegów z dystansem i czasem naraz
+      // pace only from runs with both distance and duration
       if (i.distanceKm !== null && i.durationS !== null) {
         km += i.distanceKm;
-        sekundy += i.durationS;
+        seconds += i.durationS;
       }
     }
   }
-  return { km, paceS: km > 0 ? sekundy / km : null, done };
+  return { km, paceS: km > 0 ? seconds / km : null, done };
 }
 
-// Siatka miesiąca 6 × 7 dla 'YYYY-MM'
 export function monthGrid(
   month: string,
   weekStart: "mon" | "sun",
 ): IsoDate[][] {
   const [r, m] = month.split("-").map(Number);
-  const dni = buildMonthGrid(r, m - 1, weekStart).map((c) => c.date);
-  return Array.from({ length: 6 }, (_, w) => dni.slice(w * 7, w * 7 + 7));
+  const days = buildMonthGrid(r, m - 1, weekStart).map((c) => c.date);
+  return Array.from({ length: 6 }, (_, w) => days.slice(w * 7, w * 7 + 7));
 }
 
 // "8–10" -> 8, "AMRAP" -> null
 export function firstReps(repsText: string): number | null {
-  const trafienie = repsText.match(/\d+/);
-  return trafienie ? Number(trafienie[0]) : null;
+  const match = repsText.match(/\d+/);
+  return match ? Number(match[0]) : null;
 }
 
-// Przerwa w szablonie wpisywana jako "m:ss": "2:00" -> 120, "0:45" -> 45; do 30:00, zły zapis -> null
+// "2:00" -> 120, "0:45" -> 45; up to 30:00, bad text -> null
 export function parseRest(text: string): number | null {
   const m = text.trim().match(/^(\d{1,2}):([0-5]\d)$/);
   if (!m) return null;
@@ -584,15 +576,15 @@ export function parseRest(text: string): number | null {
   return s <= 1800 ? s : null;
 }
 
-// Przerwa nowego ćwiczenia w szablonie (1:30), też przy „Zapisz jako szablon”
-export const DOMYSLNA_PRZERWA_S = 90;
+// Rest of a new exercise in a template (1:30), also when a workout is saved as a template
+export const DEFAULT_REST_S = 90;
 
 // 120 -> "2:00", 45 -> "0:45"
 export function formatRest(s: number): string {
-  return `${Math.floor(s / 60)}:${dwie(s % 60)}`;
+  return `${Math.floor(s / 60)}:${pad(s % 60)}`;
 }
 
-// Polska odmiana z liczbą: 1 ćwiczenie, 2–4 ćwiczenia (bez 12–14), 5 ćwiczeń
+// Polish plural with a number: "1 ćwiczenie", "2–4 ćwiczenia" (without 12–14), "5 ćwiczeń"
 export function plPlural(
   n: number,
   one: string,
@@ -605,35 +597,35 @@ export function plPlural(
   return `${n} ${j >= 2 && j <= 4 && (d < 12 || d > 14) ? few : many}`;
 }
 
-const DNI_KROTKO = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
+const SHORT_DAYS = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
 
-// „ostatnio: czw 12.11” — chwila last_used_at jako dzień w strefie profilu; brak -> "—"
+// last_used_at as a day in the profile time zone; none -> "—"
 export function formatLastUsed(iso: string | null, timeZone: string): string {
   if (!iso) return "—";
-  const dzien = new Intl.DateTimeFormat("en-CA", {
+  const day = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(new Date(iso));
-  return `${DNI_KROTKO[weekdayOf(dzien)]} ${dzien.slice(8, 10)}.${dzien.slice(5, 7)}`;
+  return `${SHORT_DAYS[weekdayOf(day)]} ${day.slice(8, 10)}.${day.slice(5, 7)}`;
 }
 
 export type ExerciseKind = "wr" | "bw" | "wbw" | "dur" | "dist";
 
-// Rodzaje pomiaru: nazwa, przykład, nagłówki kolumn (a = null: jedna kolumna) i cel serii w szablonie
+// Name, example, column headers (a = null: one column) and the set target in a template
 export const EXERCISE_KINDS: Record<
   ExerciseKind,
-  { label: string; hint: string; a: string | null; b: string; cel: string; celStart: string }
+  { label: string; hint: string; a: string | null; b: string; target: string; targetStart: string }
 > = {
-  wr: { label: "Ciężar i powtórzenia", hint: "np. wyciskanie, przysiad", a: "kg", b: "Powt.", cel: "powt.", celStart: "8–10" },
-  bw: { label: "Masa ciała", hint: "np. pompki, podciąganie", a: null, b: "Powt.", cel: "powt.", celStart: "8–10" },
-  wbw: { label: "Masa ciała z obciążeniem", hint: "np. podciąganie z talerzem", a: "+kg", b: "Powt.", cel: "powt.", celStart: "8–10" },
-  dur: { label: "Czas", hint: "np. deska, rozciąganie", a: null, b: "Czas", cel: "czas", celStart: "45 s" },
-  dist: { label: "Dystans i czas", hint: "np. wioślarz, spacer farmera", a: "km", b: "Czas", cel: "dystans", celStart: "1 km" },
+  wr: { label: "Ciężar i powtórzenia", hint: "np. wyciskanie, przysiad", a: "kg", b: "Powt.", target: "powt.", targetStart: "8–10" },
+  bw: { label: "Masa ciała", hint: "np. pompki, podciąganie", a: null, b: "Powt.", target: "powt.", targetStart: "8–10" },
+  wbw: { label: "Masa ciała z obciążeniem", hint: "np. podciąganie z talerzem", a: "+kg", b: "Powt.", target: "powt.", targetStart: "8–10" },
+  dur: { label: "Czas", hint: "np. deska, rozciąganie", a: null, b: "Czas", target: "czas", targetStart: "45 s" },
+  dist: { label: "Dystans i czas", hint: "np. wioślarz, spacer farmera", a: "km", b: "Czas", target: "dystans", targetStart: "1 km" },
 };
 
-// Rodzaj ćwiczenia; starsze ćwiczenia bez kind: z masą ciała mają kolumnę +kg (nie gubią dociążeń)
+// Older exercises without kind: bodyweight ones have a +kg column (so added weights are not lost)
 export function kindOf(e: { kind: string | null; bodyweight: boolean }): ExerciseKind {
   if (e.kind && e.kind in EXERCISE_KINDS) return e.kind as ExerciseKind;
   return e.bodyweight ? "wbw" : "wr";
@@ -641,7 +633,7 @@ export function kindOf(e: { kind: string | null; bodyweight: boolean }): Exercis
 
 export const isBodyweightKind = (k: ExerciseKind) => k === "bw" || k === "wbw";
 
-// Typy serii w kolejności przełączania kliknięciem numeru
+// In the order a click on the number switches them
 export const SET_TYPES = [
   { value: "N", label: null, name: "robocza" },
   { value: "W", label: "R", name: "rozgrzewkowa" },
@@ -650,21 +642,21 @@ export const SET_TYPES = [
 ] as const;
 export type SetType = (typeof SET_TYPES)[number]["value"];
 
-// Etykiety serii ćwiczenia: robocze numerowane 1, 2, 3…, pozostałe literą
+// Working sets are numbered 1, 2, 3…, the rest use a letter
 export function setLabels(sets: { set_type: string }[]): string[] {
-  let nr = 0;
-  return sets.map((s) => SET_TYPES.find((t) => t.value === s.set_type)?.label ?? String(++nr));
+  let number = 0;
+  return sets.map((s) => SET_TYPES.find((t) => t.value === s.set_type)?.label ?? String(++number));
 }
 
-type WynikSerii = {
+type SetResult = {
   weight_kg: number | null;
   reps: number | null;
   duration_s: number | null;
   distance_km: number | null;
 };
 
-// "72,5 × 5", "+10 × 10", "12 powt.", "1:00", "5,0 km · 25:00"; brak wyniku -> null
-export function formatSet(s: WynikSerii, kind: ExerciseKind): string | null {
+// "72,5 × 5", "+10 × 10", "12 powt.", "1:00", "5,0 km · 25:00"; no result -> null
+export function formatSet(s: SetResult, kind: ExerciseKind): string | null {
   if (kind === "dur") return s.duration_s === null ? null : formatDuration(s.duration_s);
   if (kind === "dist") {
     if (s.distance_km === null) return null;
@@ -677,27 +669,27 @@ export function formatSet(s: WynikSerii, kind: ExerciseKind): string | null {
   return s.weight_kg === null ? `${s.reps} powt.` : `${formatKg(s.weight_kg)} × ${s.reps}`;
 }
 
-// Cel serii w szablonie z pierwszej serii treningu: „2,5 km”, „45 s”, „1:30” albo powtórzenia
-export function seriesTarget(s: Omit<WynikSerii, "weight_kg">): string {
+// "2,5 km", "45 s", "1:30" or reps
+export function seriesTarget(s: Omit<SetResult, "weight_kg">): string {
   if (s.distance_km) return `${formatKg(s.distance_km)} km`;
   if (s.duration_s) return s.duration_s < 60 ? `${s.duration_s} s` : formatRest(s.duration_s);
   return s.reps ? String(s.reps) : "8–10";
 }
 
-// „Poprzednio”: zrobione serie ćwiczenia z ostatniej wcześniejszej zakończonej sesji (po numerze)
+// Completed sets of the exercise from the last earlier finished session (by number)
 export function previousSets(
   history: HistorySession[],
   sessionId: string,
   exerciseId: string,
 ): GymSetRow[] {
-  const biezaca = history.find((h) => h.sessionId === sessionId);
-  let wynik: { h: HistorySession; sets: GymSetRow[] } | null = null;
+  const current = history.find((h) => h.sessionId === sessionId);
+  let latest: { h: HistorySession; sets: GymSetRow[] } | null = null;
   for (const h of history) {
     if (!h.completed || h.sessionId === sessionId) continue;
-    if (biezaca && historyOrder(h, biezaca) >= 0) continue;
-    const zrobione = h.sets.filter((s) => s.exercise_id === exerciseId && s.done);
-    if (zrobione.length === 0) continue;
-    if (wynik === null || historyOrder(h, wynik.h) > 0) wynik = { h, sets: zrobione };
+    if (current && historyOrder(h, current) >= 0) continue;
+    const doneSets = h.sets.filter((s) => s.exercise_id === exerciseId && s.done);
+    if (doneSets.length === 0) continue;
+    if (latest === null || historyOrder(h, latest.h) > 0) latest = { h, sets: doneSets };
   }
-  return wynik ? [...wynik.sets].sort((a, b) => a.set_no - b.set_no) : [];
+  return latest ? [...latest.sets].sort((a, b) => a.set_no - b.set_no) : [];
 }

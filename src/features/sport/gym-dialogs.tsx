@@ -1,6 +1,5 @@
 "use client";
 
-// Okna wpisu siłowni (CMGymLog: pick, fin) i ikona ćwiczenia. Rama i pola z sport-dialog.
 import { useState } from "react";
 import { Check, Search, Trophy } from "lucide-react";
 
@@ -10,11 +9,11 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { bezOgonkow } from "@/features/pages/table-model";
-import { catalogMeta, PARTIE, type CatalogItem } from "./library";
-import { FERR, FLD, LBL, POLE, SportDialog, SwitchRow } from "./sport-dialog";
-import { RequiredRpe, WYL } from "./steps";
+import { catalogMeta, MUSCLE_GROUPS, type CatalogItem } from "./library";
+import { FERR, FLD, LBL, INPUT, SportDialog, SwitchRow } from "./sport-dialog";
+import { RequiredRpe, MUTED_BUTTON } from "./steps";
 
-const KOLORY: Record<string, string> = {
+const COLORS: Record<string, string> = {
   Klatka: "bg-[#fff1e8] text-[#9a3412]",
   Barki: "bg-[#eef2fd] text-[#1d3b8f]",
   Triceps: "bg-[#f3effe] text-[#5b21b6]",
@@ -24,19 +23,17 @@ const KOLORY: Record<string, string> = {
   Inne: "bg-[#f4f4f5] text-[#52525b]",
 };
 
-// .exi.sm: inicjały ćwiczenia w kolorze partii
 export function ExerciseIcon({ name, group, className }: { name: string; group: string; className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={cn("grid size-7 flex-none place-items-center rounded-[8px] text-[11px] font-bold tracking-[.02em]", KOLORY[group] ?? "bg-[#f1f5f9] text-[#334155]", className)}
+      className={cn("grid size-7 flex-none place-items-center rounded-[8px] text-[11px] font-bold tracking-[.02em]", COLORS[group] ?? "bg-[#f1f5f9] text-[#334155]", className)}
     >
       {(name.split(" ").filter((s) => s.length > 2).slice(0, 2).map((s) => s[0]).join("") || name.slice(0, 1)).toUpperCase()}
     </span>
   );
 }
 
-// Ostatni wiersz listy wyboru (tu i w edytorze szablonu): otwiera okno nowego ćwiczenia
 export function NewExerciseRow({ label, hint, hintClass = "text-xs leading-4 text-[#52525b]", onClick }: { label: string; hint: string; hintClass?: string; onClick: () => void }) {
   return (
     <button
@@ -68,18 +65,17 @@ export function ExercisePickDialog({
   inWorkout: string[];
   onClose: () => void;
   onAdd: (names: string[]) => void;
-  // „Utwórz „…”” i „Nowe ćwiczenie”: otwiera okno ćwiczenia z tą nazwą i partią
   onNew: (name: string, group: string) => void;
   selected: string[];
   onSelect: (names: string[]) => void;
 }) {
   const [q, setQ] = useState("");
-  const [filtr, setFiltr] = useState("Wszystkie");
-  const szukane = q.trim().toLowerCase();
-  // Nazwa nowego ćwiczenia; zajętej nie proponujemy
-  const nazwa = catalog.some((p) => p.name.toLowerCase() === szukane) ? "" : q.trim();
-  const wTreningu = new Set(inWorkout.map((n) => n.toLowerCase()));
-  const lista = catalog.filter((p) => !p.hidden && (filtr === "Wszystkie" || p.group === filtr) && bezOgonkow(p.name).includes(bezOgonkow(szukane)));
+  const [filter, setFilter] = useState("Wszystkie");
+  const wanted = q.trim().toLowerCase();
+  // A taken name is not offered
+  const newName = catalog.some((p) => p.name.toLowerCase() === wanted) ? "" : q.trim();
+  const alreadyInWorkout = new Set(inWorkout.map((n) => n.toLowerCase()));
+  const list = catalog.filter((p) => !p.hidden && (filter === "Wszystkie" || p.group === filter) && bezOgonkow(p.name).includes(bezOgonkow(wanted)));
 
   return (
     <SportDialog
@@ -106,32 +102,32 @@ export function ExercisePickDialog({
           className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-foreground outline-none"
         />
       </label>
-      <ToggleGroup type="single" aria-label="Partia mięśni" value={filtr} onValueChange={(v) => v && setFiltr(v)} spacing={1.5} className="flex-none flex-wrap">
-        {["Wszystkie", ...PARTIE].map((p) => (
+      <ToggleGroup type="single" aria-label="Partia mięśni" value={filter} onValueChange={(v) => v && setFilter(v)} spacing={1.5} className="flex-none flex-wrap">
+        {["Wszystkie", ...MUSCLE_GROUPS].map((p) => (
           <ToggleGroupItem key={p} value={p} className={CHIP}>
             {p}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      {/* Stała wysokość, żeby okno nie skakało przy filtrowaniu */}
+      {/* Fixed height, so that the dialog does not jump while filtering */}
       <div role="group" aria-label="Ćwiczenia" className="mt-1 flex h-[320px] flex-none flex-col gap-0.5 overflow-y-auto">
-        {lista.map((p) => {
-          const jest = wTreningu.has(p.name.toLowerCase());
-          const zaznaczone = selected.includes(p.name);
+        {list.map((p) => {
+          const added = alreadyInWorkout.has(p.name.toLowerCase());
+          const checked = selected.includes(p.name);
           return (
             <button
               key={p.name}
               type="button"
               role="checkbox"
-              aria-checked={zaznaczone}
-              aria-disabled={jest}
+              aria-checked={checked}
+              aria-disabled={added}
               onClick={() => {
-                if (!jest) onSelect(zaznaczone ? selected.filter((n) => n !== p.name) : [...selected, p.name]);
+                if (!added) onSelect(checked ? selected.filter((n) => n !== p.name) : [...selected, p.name]);
               }}
               className={cn(
                 "flex w-full flex-none items-center gap-2.5 rounded-[8px] border-0 bg-transparent px-2 py-[7px] text-left outline-none focus-visible:shadow-[inset_0_0_0_2px_#3f7350]",
-                zaznaczone && "bg-[#f6faf7]",
-                jest ? "cursor-default opacity-55" : "cursor-pointer hover:bg-[#f4f4f5]",
+                checked && "bg-[#f6faf7]",
+                added ? "cursor-default opacity-55" : "cursor-pointer hover:bg-[#f4f4f5]",
               )}
             >
               <ExerciseIcon name={p.name} group={p.group} />
@@ -139,21 +135,21 @@ export function ExercisePickDialog({
                 <b className="block truncate text-sm leading-5 font-medium">{p.name}</b>
                 <span className="block truncate text-xs leading-4 text-[#52525b]">{catalogMeta(p)}</span>
               </span>
-              {jest ? (
+              {added ? (
                 <span className="inline-flex h-6 items-center rounded-[4px] bg-[#f4f4f5] px-[9px] text-xs font-medium text-[#52525b]">w treningu</span>
               ) : (
                 <span
                   aria-hidden="true"
-                  className={cn("grid size-4 flex-none place-items-center rounded-[4px] border-[1.5px] border-[#8a8a86] bg-white", zaznaczone && "border-[#18181b] bg-[#18181b] text-white")}
+                  className={cn("grid size-4 flex-none place-items-center rounded-[4px] border-[1.5px] border-[#8a8a86] bg-white", checked && "border-[#18181b] bg-[#18181b] text-white")}
                 >
-                  {zaznaczone && <Check size={12} strokeWidth={3} />}
+                  {checked && <Check size={12} strokeWidth={3} />}
                 </span>
               )}
             </button>
           );
         })}
-        {lista.length === 0 && <p className="m-0 px-2 py-3.5 text-[13px] leading-[18px] text-[#52525b]">{q.trim() ? `Nie ma „${q.trim()}” na liście.` : "Nie ma jeszcze ćwiczeń tej partii."}</p>}
-        <NewExerciseRow label={nazwa ? `Utwórz „${nazwa}”` : "Nowe ćwiczenie"} hint="podasz partię, sprzęt i sposób mierzenia" onClick={() => onNew(nazwa, filtr === "Wszystkie" ? "" : filtr)} />
+        {list.length === 0 && <p className="m-0 px-2 py-3.5 text-[13px] leading-[18px] text-[#52525b]">{q.trim() ? `Nie ma „${q.trim()}” na liście.` : "Nie ma jeszcze ćwiczeń tej partii."}</p>}
+        <NewExerciseRow label={newName ? `Utwórz „${newName}”` : "Nowe ćwiczenie"} hint="podasz partię, sprzęt i sposób mierzenia" onClick={() => onNew(newName, filter === "Wszystkie" ? "" : filter)} />
       </div>
     </SportDialog>
   );
@@ -179,15 +175,14 @@ export function FinishDialog({
 }: {
   description: string;
   stats: [string, string][];
-  // „Wyciskanie na ławce 72,5 kg × 5”
   records: string[];
-  // Serie bez wyniku
+  // Sets without a result
   empty: number;
   difficulty: number | null;
   onDifficulty: (n: number | null) => void;
   note: string;
   onNote: (v: string) => void;
-  // Szablon treningu; null = trening bez szablonu, więc proponujemy nowy
+  // null = a workout without a template, so offer a new one
   templateName: string | null;
   template: boolean;
   onTemplate: (v: boolean) => void;
@@ -197,7 +192,7 @@ export function FinishDialog({
   onCancel: () => void;
   onFinish: () => void;
 }) {
-  const [proba, setProba] = useState(false);
+  const [tried, setTried] = useState(false);
   return (
     <SportDialog
       title="Zapisać trening?"
@@ -214,7 +209,7 @@ export function FinishDialog({
         )
       }
       actions={
-        <Button className={cn("px-4", WYL)} aria-disabled={difficulty === null} disabled={pending} onClick={() => (difficulty === null ? setProba(true) : onFinish())}>
+        <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={difficulty === null} disabled={pending} onClick={() => (difficulty === null ? setTried(true) : onFinish())}>
           Zapisz trening
         </Button>
       }
@@ -236,12 +231,12 @@ export function FinishDialog({
         </div>
       ))}
       {empty > 0 && <p className="m-0 text-xs leading-4 text-[#52525b]">{`Puste serie (${empty}) nie zostaną zapisane.`}</p>}
-      <RequiredRpe value={difficulty} onChange={onDifficulty} missing={proba} />
+      <RequiredRpe value={difficulty} onChange={onDifficulty} missing={tried} />
       <label className={FLD}>
         <span className={LBL}>
           Notatka <span className="text-[#52525b]">opcjonalnie</span>
         </span>
-        <Input className={cn(POLE, "font-sans")} value={note} maxLength={1000} placeholder="samopoczucie, co poprawić" onChange={(e) => onNote(e.target.value)} />
+        <Input className={cn(INPUT, "font-sans")} value={note} maxLength={1000} placeholder="samopoczucie, co poprawić" onChange={(e) => onNote(e.target.value)} />
       </label>
       {templateName !== null ? (
         <SwitchRow

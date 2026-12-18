@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { plPlural } from "@/features/sport/model";
-import { ETYKIETA, FERR, FLD, POLE } from "@/features/sport/sport-dialog";
+import { LABEL, FERR, FLD, INPUT } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { MAX_TRIES } from "./attempts";
 import { lockTimeLabel } from "./settings";
@@ -86,7 +86,7 @@ export function VaultUnlockCard({ count }: { count?: number }) {
         </div>
         <p className={CARD_TEXT}>Wpisz hasło główne sejfu, żeby zobaczyć hasła i notatki. To nie jest hasło do konta.</p>
         <div className={FLD}>
-          <label htmlFor={`${id}-password`} className={cn(ETYKIETA, "leading-5")}>
+          <label htmlFor={`${id}-password`} className={cn(LABEL, "leading-5")}>
             Hasło główne
           </label>
           <div className="flex items-center gap-1.5">
@@ -106,7 +106,7 @@ export function VaultUnlockCard({ count }: { count?: number }) {
               }}
               aria-invalid={error !== null}
               aria-describedby={`${id}-error ${id}-attempts`}
-              className={cn(POLE, "notranslate flex-1 font-sans")}
+              className={cn(INPUT, "notranslate flex-1 font-sans")}
             />
             <Button
               variant="outline"

@@ -13,8 +13,8 @@ import { Progress } from "@/components/ui/progress";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { LIMIT_INFO, showLimit } from "@/features/plan/limits";
 import { plPlural } from "@/features/sport/model";
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
-import { Wynik } from "@/features/sport/sport-readouts";
+import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
+import { ReadoutValue } from "@/features/sport/sport-readouts";
 import { cn } from "@/lib/utils";
 import { bezOgonkow } from "@/features/pages/table-model";
 import { setHabitArchived, undoHabitArchive } from "./actions";
@@ -97,7 +97,7 @@ export function HabitsArchive({
       flushSync(() => reveal(h.id));
       if (document.activeElement === table.current)
         table.current?.querySelector<HTMLElement>(`[data-restore="${h.id}"]`)?.focus({ preventScroll: true });
-      if (!showLimit(result)) toast.error(result?.message ?? BLAD_ZAPISU);
+      if (!showLimit(result)) toast.error(result?.message ?? SAVE_ERROR);
       return;
     }
     const { undo, hiddenFromToday } = result;
@@ -169,7 +169,7 @@ export function HabitsArchive({
               className="flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 first:border-l-0 max-[1100px]:nth-3:border-l-0 max-[1100px]:nth-[n+3]:border-t"
             >
               <span className="kk truncate">{r.k}</span>
-              <Wynik v={String(r.v)} u={r.u} />
+              <ReadoutValue v={String(r.v)} u={r.u} />
               {r.limit && (
                 <>
                   <Progress

@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FERR, POLE, SportDialog } from "@/features/sport/sport-dialog";
+import { FERR, INPUT, SportDialog } from "@/features/sport/sport-dialog";
 import {
   createCategory,
   deleteCategory,
@@ -252,7 +252,7 @@ export function CategoriesCard({
               setNewName(e.target.value);
               setNewError("");
             }}
-            className={cn(POLE, "w-full font-sans")}
+            className={cn(INPUT, "w-full font-sans")}
           />
           {newError && (
             <p id={`${id}-new`} role="alert" className={FERR}>

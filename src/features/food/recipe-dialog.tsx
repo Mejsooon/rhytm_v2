@@ -8,7 +8,7 @@ import { Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ETYKIETA, FERR, FLD, POLE, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { LABEL, FERR, FLD, INPUT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { AmountField, amountGrams, dec, dominant, fmt, measureHint, parseNumber, startAmount, type Amount } from "./food-ui";
 import { plain } from "./library";
@@ -138,7 +138,7 @@ export function RecipeDialog({
         <div className="flex flex-col gap-3.5">
           <div className="grid grid-cols-[minmax(0,1fr)_110px_auto] items-start gap-3">
             <label className={FLD}>
-              <span className={ETYKIETA}>Nazwa</span>
+              <span className={LABEL}>Nazwa</span>
               <Input
                 id="rd-name"
                 placeholder="np. Omlet z twarożkiem"
@@ -149,7 +149,7 @@ export function RecipeDialog({
                 autoComplete="off"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className={cn(POLE, "font-sans")}
+                className={cn(INPUT, "font-sans")}
               />
               {nameError && (
                 <span id="rd-name-error" role="alert" className={FERR}>
@@ -158,7 +158,7 @@ export function RecipeDialog({
               )}
             </label>
             <label className={FLD}>
-              <span className={ETYKIETA}>Czas</span>
+              <span className={LABEL}>Czas</span>
               <span className="relative block">
                 <Input
                   id="rd-time"
@@ -168,7 +168,7 @@ export function RecipeDialog({
                   aria-invalid={tried && minutes === null}
                   value={time}
                   onChange={(e) => setTime(e.target.value)}
-                  className={cn(POLE, "pr-11")}
+                  className={cn(INPUT, "pr-11")}
                 />
                 <i className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-muted-foreground not-italic">min</i>
               </span>
@@ -179,18 +179,18 @@ export function RecipeDialog({
               )}
             </label>
             <div className={FLD}>
-              <span className={ETYKIETA}>Porcje</span>
+              <span className={LABEL}>Porcje</span>
               <PortionStepper label="Porcje z przepisu" less="Mniej porcji w przepisie" more="Więcej porcji w przepisie" min={1} max={8} value={servings} onChange={setServings} />
             </div>
           </div>
 
           <div className={FLD}>
-            <span className={ETYKIETA}>Posiłek</span>
+            <span className={LABEL}>Posiłek</span>
             <MealSeg label="Posiłek" value={meal} onChange={setMeal} item="px-[11px]" />
           </div>
 
           <div className={FLD}>
-            <span className={ETYKIETA}>{`Składniki · ${ingredientsLabel(ingredients.length)} · z bazy produktów`}</span>
+            <span className={LABEL}>{`Składniki · ${ingredientsLabel(ingredients.length)} · z bazy produktów`}</span>
             <div className="relative">
               <label className="flex h-9 items-center gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
                 <Search aria-hidden="true" className="size-3.5 flex-none" />
@@ -325,7 +325,7 @@ export function RecipeDialog({
           </LiveMacro>
 
           <label className={FLD}>
-            <span className={ETYKIETA}>Kroki · każdy w nowej linii</span>
+            <span className={LABEL}>Kroki · każdy w nowej linii</span>
             <Textarea
               aria-label="Kroki przygotowania"
               placeholder="Rozbij jajka…"
@@ -337,7 +337,7 @@ export function RecipeDialog({
           </label>
 
           <div className={FLD}>
-            <span className={ETYKIETA}>Podgląd wiersza w tabeli</span>
+            <span className={LABEL}>Podgląd wiersza w tabeli</span>
             <div className="grid h-[54px] grid-cols-[minmax(0,1fr)_60px_44px_44px_44px_58px_62px] items-center gap-x-1 rounded-[8px] border border-dashed border-black/10 pr-3 pl-6">
               <RecipeName name={title || "Nowy przepis"} meal={meal} items={ingredients.length} />
               <span className={cn(NUMBER, "font-medium text-[#18181b]")}>{rows.length ? fmt(m.kcal) : "—"}</span>

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatAmount } from "@/features/money/model";
-import { FERR, FLD, LBL, POLE, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { checkPoint, SUFIKS, type PointCheck, type PointDraft } from "./day-plan";
 import { blockEnd, dayPoints, dayText, placeKey, timeText, tripDays, type TripPage } from "./model";
@@ -186,7 +186,7 @@ export function PointDialog({
           <label className={LBL} htmlFor="pe-title">
             Co robisz
           </label>
-          <Input {...pole("title")} placeholder="np. Oceanarium" maxLength={120} className={cn(POLE, "font-sans")} />
+          <Input {...pole("title")} placeholder="np. Oceanarium" maxLength={120} className={cn(INPUT, "font-sans")} />
         </div>
         <div className={FLD}>
           <span className={LBL}>Dzień</span>
@@ -210,20 +210,20 @@ export function PointDialog({
             <label className={LBL} htmlFor="pe-start">
               Od
             </label>
-            <Input {...pole("start")} placeholder="09:30" className={POLE} />
+            <Input {...pole("start")} placeholder="09:30" className={INPUT} />
           </div>
           <div className={FLD}>
             <label className={LBL} htmlFor="pe-end">
               Do
             </label>
-            <Input {...pole("end")} placeholder="nieobowiązkowe" className={cn(POLE, "placeholder:font-sans")} />
+            <Input {...pole("end")} placeholder="nieobowiązkowe" className={cn(INPUT, "placeholder:font-sans")} />
           </div>
           <div className={FLD}>
             <label className={LBL} htmlFor="pe-cost">
               Koszt
             </label>
             <span className="relative">
-              <Input {...pole("cost")} inputMode="decimal" placeholder="0" className={cn(POLE, "pr-9")} />
+              <Input {...pole("cost")} inputMode="decimal" placeholder="0" className={cn(INPUT, "pr-9")} />
               <i className={SUFIKS}>{currency}</i>
             </span>
           </div>
