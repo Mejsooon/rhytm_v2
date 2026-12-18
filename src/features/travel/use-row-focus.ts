@@ -1,20 +1,21 @@
 "use client";
 
-// Usuwany wiersz zabiera ze sobą fokus z klawiatury. Zapamiętuje sąsiadów przed usunięciem, a gdy przycisk zniknie,
-// przenosi fokus na taki sam przycisk w następnym albo poprzednim wierszu, a bez sąsiada na element o id `zapas`.
+// A deleted row takes the keyboard focus with it. This remembers the neighbours before the deletion, and when the
+// button is gone, moves the focus to the same button in the next or previous row, or to the element with the id
+// `fallbackId`.
 import { useEffect, useRef } from "react";
 
 export function useRowFocus() {
-  const czeka = useRef<{ znika: Element; sasiedzi: HTMLElement[]; zapas: string } | null>(null);
+  const waiting = useRef<{ vanishing: Element; neighbors: HTMLElement[]; fallbackId: string } | null>(null);
   useEffect(() => {
-    const c = czeka.current;
-    if (!c || c.znika.isConnected) return;
-    czeka.current = null;
-    (c.sasiedzi.find((e) => e.isConnected) ?? document.getElementById(c.zapas))?.focus();
+    const c = waiting.current;
+    if (!c || c.vanishing.isConnected) return;
+    waiting.current = null;
+    (c.neighbors.find((e) => e.isConnected) ?? document.getElementById(c.fallbackId))?.focus();
   });
-  return (znika: Element, wiersze: string, zapas: string) => {
-    const w = [...document.querySelectorAll<HTMLElement>(wiersze)];
-    const i = w.findIndex((e) => e === znika);
-    czeka.current = { znika, sasiedzi: [...w.slice(i + 1), ...w.slice(0, i).reverse()], zapas };
+  return (vanishing: Element, rowSelector: string, fallbackId: string) => {
+    const rows = [...document.querySelectorAll<HTMLElement>(rowSelector)];
+    const i = rows.findIndex((e) => e === vanishing);
+    waiting.current = { vanishing, neighbors: [...rows.slice(i + 1), ...rows.slice(0, i).reverse()], fallbackId };
   };
 }

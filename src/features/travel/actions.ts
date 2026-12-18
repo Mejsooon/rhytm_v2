@@ -44,24 +44,24 @@ import {
   type RefundInput,
 } from "./schemas";
 
-// undo: stan wyjazdu sprzed zapisu, do undoTrip (po createTrip do undoCreateTrip)
+// undo: the trip before the write, for undoTrip (after createTrip for undoCreateTrip)
 export type TripResult = ActionResult & { undo?: Json };
-type Baza = SupabaseClient<Database>;
-type Blad = { ok: false; message: string; limit?: LimitKind };
+type Db = SupabaseClient<Database>;
+type Failure = { ok: false; message: string; limit?: LimitKind };
 
-const BRAK_WYJAZDU = "Nie ma już takiego wyjazdu.";
-const BRAK_PUNKTU = "Nie ma już takiego punktu planu.";
-const BRAK_REZERWACJI = "Nie ma już takiej rezerwacji.";
-const KOMUNIKATY: Record<string, string> = {
-  trip_not_found: BRAK_WYJAZDU,
-  booking_not_found: BRAK_REZERWACJI,
+const NO_TRIP = "Nie ma już takiego wyjazdu.";
+const NO_POINT = "Nie ma już takiego punktu planu.";
+const NO_BOOKING = "Nie ma już takiej rezerwacji.";
+const MESSAGES: Record<string, string> = {
+  trip_not_found: NO_TRIP,
+  booking_not_found: NO_BOOKING,
   payment_not_found: "Zapłata zmieniła się w międzyczasie. Odśwież stronę.",
   points_out_of_range: "Skrócenie wyjazdu usunie punkty planu. Zaznacz zgodę.",
   refund_too_big: "Zwroty nie mogą być większe niż zapłacona kwota.",
 };
-const zBazy = (error: { message: string }): Blad => limitResult(error) ?? { ok: false, message: KOMUNIKATY[error.message] ?? SAVE_ERROR };
+const fromDbError = (error: { message: string }): Failure => limitResult(error) ?? { ok: false, message: MESSAGES[error.message] ?? SAVE_ERROR };
 
-async function zaloguj() {
+async function authenticate() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -70,8 +70,7 @@ async function zaloguj() {
   return { supabase, userId: user.id };
 }
 
-// Wyjazd zmienia Kalendarz, Dziś i Pieniądze; usunięte wiersze trafiają do Kosza
-function odswiez() {
+function refresh() {
   revalidatePath("/podroze", "layout");
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
@@ -79,38 +78,37 @@ function odswiez() {
   revalidatePath("/ustawienia/kosz");
 }
 
-// Wspólny przebieg zmian na stronie wyjazdu: walidacja, stan sprzed zmiany (to jest „Cofnij”), zapis.
-// `zapis` zwraca błąd albo null, gdy się udało.
-async function zmien<S extends z.ZodType>(
+// `write` returns an error, or null on success. The state read before it becomes the undo.
+async function changeTrip<S extends z.ZodType>(
   tripId: string,
   schema: S,
   input: unknown,
-  zapis: (c: { supabase: Baza; userId: string; dane: z.output<S>; stan: TripData; dzis: () => Promise<IsoDate> }) => Promise<Blad | null>,
+  write: (c: { supabase: Db; userId: string; data: z.output<S>; state: TripData; getToday: () => Promise<IsoDate> }) => Promise<Failure | null>,
 ): Promise<TripResult> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
-  if (!idSchema.safeParse(tripId).success) return { ok: false, message: BRAK_WYJAZDU };
+  if (!idSchema.safeParse(tripId).success) return { ok: false, message: NO_TRIP };
   try {
-    const przed = await loadSnapshot(supabase, tripId);
-    if (!przed) return { ok: false, message: BRAK_WYJAZDU };
-    const dzis = async () => (await loadTripProfile(supabase, userId)).today;
-    const blad = await zapis({ supabase, userId, dane: parsed.data, stan: przed.data, dzis });
-    if (blad) return blad;
-    odswiez();
-    return { ok: true, undo: przed.snapshot };
+    const before = await loadSnapshot(supabase, tripId);
+    if (!before) return { ok: false, message: NO_TRIP };
+    const getToday = async () => (await loadTripProfile(supabase, userId)).today;
+    const failure = await write({ supabase, userId, data: parsed.data, state: before.data, getToday });
+    if (failure) return failure;
+    refresh();
+    return { ok: true, undo: before.snapshot };
   } catch {
     return { ok: false, message: SAVE_ERROR };
   }
 }
 
-// Zmiana jednego wiersza; brak wiersza to też błąd
-async function sprawdz(q: PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>, brak: string): Promise<Blad | null> {
+// A missing row is an error too
+async function check(q: PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>, missing: string): Promise<Failure | null> {
   const { data, error } = await q;
-  return error ? zBazy(error) : data?.length ? null : { ok: false, message: brak };
+  return error ? fromDbError(error) : data?.length ? null : { ok: false, message: missing };
 }
 
-const kolumnyWyjazdu = (t: Omit<NewTripInput, "oneOff">) => ({
+const tripColumns = (t: Omit<NewTripInput, "oneOff">) => ({
   title: t.title,
   country: t.country,
   start_date: t.start,
@@ -123,43 +121,43 @@ const kolumnyWyjazdu = (t: Omit<NewTripInput, "oneOff">) => ({
   in_money: t.inMoney,
   keep: t.keep,
 });
-// „Tatry, Polska”: kraj odróżnia miejsca o tej samej nazwie; gdy nie pasuje do celu, liczy się sama nazwa
-async function znajdzCel(title: string, country: string) {
-  const miasto = country ? await findCity(`${title}, ${country}`) : null;
-  return miasto === null ? findCity(title) : miasto;
+// "Tatry, Polska": the country tells places of one name apart; when it does not fit the destination, the name alone
+// counts
+async function findDestination(title: string, country: string) {
+  const city = country ? await findCity(`${title}, ${country}`) : null;
+  return city === null ? findCity(title) : city;
 }
-// „Lizbona” i „Lizbona 2027” to dalej to samo miejsce
-const toSamo = (a: string, b: string) => nameKey(a).includes(nameKey(b)) || nameKey(b).includes(nameKey(a));
+// "Lizbona" and "Lizbona 2027" are still the same place
+const samePlaceName = (a: string, b: string) => nameKey(a).includes(nameKey(b)) || nameKey(b).includes(nameKey(a));
 
-// ---------- Wyjazd ----------
 
-// Nowy wyjazd; nieznane miejsce zostawia go bez znacznika na mapie, ale nie blokuje zapisu
+// An unknown place leaves the trip without a marker, but does not block the save
 export async function createTrip(input: NewTripInput): Promise<TripResult> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   const parsed = newTripSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const t = parsed.data;
   try {
     const { today } = await loadTripProfile(supabase, userId);
-    // Konta i kategoria „Podróże”, zanim pojawi się pierwsza zapłata
-    const pieniadze = await supabase.rpc("ensure_money", { p_month: `${today.slice(0, 7)}-01` });
-    if (pieniadze.error) return zBazy(pieniadze.error);
-    const miasto = await znajdzCel(t.title, t.country);
+    // Accounts and the travel category have to exist before the first payment
+    const moneySetup = await supabase.rpc("ensure_money", { p_month: `${today.slice(0, 7)}-01` });
+    if (moneySetup.error) return fromDbError(moneySetup.error);
+    const city = await findDestination(t.title, t.country);
     const { data, error } = await supabase.rpc("create_trip", {
       p: {
-        ...kolumnyWyjazdu(t),
-        country: t.country || (miasto?.country ?? ""),
+        ...tripColumns(t),
+        country: t.country || (city?.country ?? ""),
         route: `${HOME.code} → ${cityCode(t.title)}`,
-        lat: miasto?.lat ?? null,
-        lon: miasto?.lon ?? null,
-        tz: miasto?.tz ?? null,
+        lat: city?.lat ?? null,
+        lon: city?.lon ?? null,
+        tz: city?.tz ?? null,
         items: templateItems(t.template),
         one_off: t.oneOff,
       },
     });
-    if (error) return zBazy(error);
+    if (error) return fromDbError(error);
     const w = data as { id: string; undo: Json };
-    odswiez();
+    refresh();
     return { ok: true, id: w.id, undo: w.undo };
   } catch {
     return { ok: false, message: SAVE_ERROR };
@@ -167,77 +165,77 @@ export async function createTrip(input: NewTripInput): Promise<TripResult> {
 }
 
 export async function undoCreateTrip(undo: Json): Promise<ActionResult> {
-  const { supabase } = await zaloguj();
+  const { supabase } = await authenticate();
   if (!createUndoSchema.safeParse(undo).success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.rpc("undo_create_trip", { p_undo: undo });
-  if (error) return zBazy(error);
-  odswiez();
+  if (error) return fromDbError(error);
+  refresh();
   return { ok: true };
 }
 
-// Nowy cel albo adres noclegu szuka położenia od nowa. Gdy mapa nie odpowiada, zostaje stare; gdy nie zna miejsca, stare
-// znika tylko wtedy, gdy nazwa naprawdę jest inna (nie sam kraj ani dopisek).
+// A new destination or stay address is looked up again. When the map does not answer, the old position stays; when it
+// does not know the place, the old one goes only if the name really differs (not just the country or an added word).
 export async function updateTrip(tripId: string, input: EditTripInput): Promise<TripResult> {
-  return zmien(tripId, editTripSchema, input, async ({ supabase, dane: t, stan }) => {
-    const stary = stan.trip;
-    const tenSamCel = toSamo(t.title, stary.title);
-    const szukajCelu = t.title !== stary.title || t.country !== stary.country || stary.at === null;
-    const miasto = szukajCelu ? await znajdzCel(t.title, t.country) : undefined;
-    const nowyCel = miasto || (miasto === null && !tenSamCel) ? { at: miasto, tz: miasto?.tz ?? null } : null;
-    const at: LatLon | null = nowyCel ? nowyCel.at : stary.at;
+  return changeTrip(tripId, editTripSchema, input, async ({ supabase, data: t, state }) => {
+    const previous = state.trip;
+    const sameDestination = samePlaceName(t.title, previous.title);
+    const destinationChanged = t.title !== previous.title || t.country !== previous.country || previous.at === null;
+    const city = destinationChanged ? await findDestination(t.title, t.country) : undefined;
+    const newDestination = city || (city === null && !sameDestination) ? { at: city, tz: city?.tz ?? null } : null;
+    const at: LatLon | null = newDestination ? newDestination.at : previous.at;
 
-    const szukajNoclegu = t.stayAddress !== "" && (t.stayAddress !== stary.stayAddress || t.title !== stary.title || stary.stayAt === null);
-    const adres = szukajNoclegu ? await findAddress(`${t.stayAddress}, ${t.title}`, at) : undefined;
-    const zmienNocleg = t.stayAddress === "" || adres || (adres === null && !(tenSamCel && toSamo(t.stayAddress, stary.stayAddress)));
-    const stayAt = zmienNocleg ? (adres ?? null) : stary.stayAt;
-    // Trasa wpisana przez nas idzie za nowym celem, zmieniona ręcznie zostaje. „Lizbona z Olą” to dalej LIS, nie LIZ.
-    const zNazwy = (title: string) => `${tripHome(stary).code} → ${cityCode(title)}`;
-    const route = t.route === stary.route && t.route === zNazwy(stary.title) && (isKnownCity(t.title) || !tenSamCel) ? zNazwy(t.title) : t.route;
+    const stayChanged = t.stayAddress !== "" && (t.stayAddress !== previous.stayAddress || t.title !== previous.title || previous.stayAt === null);
+    const address = stayChanged ? await findAddress(`${t.stayAddress}, ${t.title}`, at) : undefined;
+    const replaceStay = t.stayAddress === "" || address || (address === null && !(sameDestination && samePlaceName(t.stayAddress, previous.stayAddress)));
+    const stayAt = replaceStay ? (address ?? null) : previous.stayAt;
+    // A route we filled in follows the new destination, one changed by hand stays. "Lizbona z Olą" is still LIS, not
+    // LIZ.
+    const routeFor = (title: string) => `${tripHome(previous).code} → ${cityCode(title)}`;
+    const route = t.route === previous.route && t.route === routeFor(previous.title) && (isKnownCity(t.title) || !sameDestination) ? routeFor(t.title) : t.route;
     const { error } = await supabase.rpc("update_trip", {
       p_id: tripId,
       p: {
-        ...kolumnyWyjazdu(t),
+        ...tripColumns(t),
         route,
         stay: t.stay,
         stay_address: t.stayAddress,
         stay_lat: stayAt?.lat ?? null,
         stay_lon: stayAt?.lon ?? null,
-        ...(nowyCel && { lat: at?.lat ?? null, lon: at?.lon ?? null, tz: nowyCel.tz }),
+        ...(newDestination && { lat: at?.lat ?? null, lon: at?.lon ?? null, tz: newDestination.tz }),
         drop_points: t.dropPoints,
       },
-      p_items: t.template === stary.template ? null : templateItems(t.template),
+      p_items: t.template === previous.template ? null : templateItems(t.template),
     });
-    return error && zBazy(error);
+    return error && fromDbError(error);
   });
 }
 
-// Wyjazd do Kosza; payments: co z zapłatami w Pieniądzach, null gdy nic nie zapłacono. „Cofnij” = restoreTrip.
+// payments: what to do with the payments in money, null when nothing was paid
 export async function deleteTrip(tripId: string, payments: "keep" | "remove" | null): Promise<ActionResult> {
-  const { supabase } = await zaloguj();
-  if (!idSchema.safeParse(tripId).success || !["keep", "remove", null].includes(payments)) return { ok: false, message: BRAK_WYJAZDU };
+  const { supabase } = await authenticate();
+  if (!idSchema.safeParse(tripId).success || !["keep", "remove", null].includes(payments)) return { ok: false, message: NO_TRIP };
   const { error } = await supabase.rpc("delete_trip", { p_id: tripId, p_payments: payments });
-  if (error) return zBazy(error);
-  odswiez();
+  if (error) return fromDbError(error);
+  refresh();
   return { ok: true };
 }
 
 export async function restoreTrip(tripId: string): Promise<ActionResult> {
-  const { supabase } = await zaloguj();
-  if (!idSchema.safeParse(tripId).success) return { ok: false, message: BRAK_WYJAZDU };
+  const { supabase } = await authenticate();
+  if (!idSchema.safeParse(tripId).success) return { ok: false, message: NO_TRIP };
   const { error } = await supabase.rpc("restore_trip", { p_id: tripId });
-  if (error) return zBazy(error);
-  odswiez();
+  if (error) return fromDbError(error);
+  refresh();
   return { ok: true };
 }
 
-// ---------- Kosz ----------
 
-// W usuniętym wyjeździe przywrócony element byłby niewidoczny
-const wKoszu = (title: string): Blad => ({ ok: false, message: `Wyjazd „${title}” jest w Koszu. Najpierw przywróć wyjazd.` });
+// An item restored into a deleted trip would be invisible
+const tripInTrash = (title: string): Failure => ({ ok: false, message: `Wyjazd „${title}” jest w Koszu. Najpierw przywróć wyjazd.` });
 
 export async function restorePoint(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_PUNKTU };
+  const { supabase, userId } = await authenticate();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: NO_POINT };
   const { data, error } = await supabase
     .from("trip_points")
     .select("day, trips!inner(title, start_date, end_date, deleted_at)")
@@ -245,87 +243,84 @@ export async function restorePoint(id: string): Promise<ActionResult> {
     .eq("user_id", userId)
     .not("deleted_at", "is", null)
     .maybeSingle();
-  if (error) return zBazy(error);
-  if (!data) return { ok: false, message: BRAK_PUNKTU };
-  const { trips: wyjazd, day } = data;
-  if (wyjazd.deleted_at !== null) return wKoszu(wyjazd.title);
-  // Wyjazd skrócony po usunięciu punktu nie ma już jego dnia (r. 1)
-  const dni = nights({ start: wyjazd.start_date, end: wyjazd.end_date }) + 1;
-  if (day > dni) return { ok: false, message: `Punkt był w dniu ${day}, a wyjazd „${wyjazd.title}” ma teraz ${plPlural(dni, "dzień", "dni", "dni")}. Najpierw wydłuż wyjazd.` };
-  const blad = await sprawdz(supabase.from("trip_points").update({ deleted_at: null }).eq("id", id).eq("user_id", userId).select("id"), BRAK_PUNKTU);
-  if (blad) return blad;
-  odswiez();
+  if (error) return fromDbError(error);
+  if (!data) return { ok: false, message: NO_POINT };
+  const { trips: trip, day } = data;
+  if (trip.deleted_at !== null) return tripInTrash(trip.title);
+  // A trip shortened after the point was deleted no longer has its day
+  const days = nights({ start: trip.start_date, end: trip.end_date }) + 1;
+  if (day > days) return { ok: false, message: `Punkt był w dniu ${day}, a wyjazd „${trip.title}” ma teraz ${plPlural(days, "dzień", "dni", "dni")}. Najpierw wydłuż wyjazd.` };
+  const failure = await check(supabase.from("trip_points").update({ deleted_at: null }).eq("id", id).eq("user_id", userId).select("id"), NO_POINT);
+  if (failure) return failure;
+  refresh();
   return { ok: true };
 }
 
-// Zapłaty usunięte razem z rezerwacją wracają z nią (wyzwalacz trip_booking_back)
+// Payments deleted with the booking come back with it (trigger trip_booking_back)
 export async function restoreBooking(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_REZERWACJI };
+  const { supabase, userId } = await authenticate();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: NO_BOOKING };
   const { data, error } = await supabase.from("trip_bookings").select("trips!inner(title, deleted_at)").eq("id", id).eq("user_id", userId).not("deleted_at", "is", null).maybeSingle();
-  if (error) return zBazy(error);
-  if (!data) return { ok: false, message: BRAK_REZERWACJI };
-  if (data.trips.deleted_at !== null) return wKoszu(data.trips.title);
-  const blad = await sprawdz(supabase.from("trip_bookings").update({ deleted_at: null }).eq("id", id).eq("user_id", userId).select("id"), BRAK_REZERWACJI);
-  if (blad) return blad;
-  odswiez();
+  if (error) return fromDbError(error);
+  if (!data) return { ok: false, message: NO_BOOKING };
+  if (data.trips.deleted_at !== null) return tripInTrash(data.trips.title);
+  const failure = await check(supabase.from("trip_bookings").update({ deleted_at: null }).eq("id", id).eq("user_id", userId).select("id"), NO_BOOKING);
+  if (failure) return failure;
+  refresh();
   return { ok: true };
 }
 
-// Tylko z Kosza. Plan, rezerwacje i listę wyjazdu zabiera kaskada; zapłaty zostawione w Pieniądzach tracą tylko powiązanie.
-async function usunNaZawsze(tabela: "trips" | "trip_points" | "trip_bookings", id: string, brak: string): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: brak };
-  const blad = await sprawdz(supabase.from(tabela).delete().eq("id", id).eq("user_id", userId).not("deleted_at", "is", null).select("id"), brak);
-  if (blad) return blad;
-  odswiez();
+// Only from the trash. The cascade takes the plan, bookings and list of a trip; payments kept in money only lose the
+// link.
+async function deleteForever(table: "trips" | "trip_points" | "trip_bookings", id: string, missing: string): Promise<ActionResult> {
+  const { supabase, userId } = await authenticate();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: missing };
+  const failure = await check(supabase.from(table).delete().eq("id", id).eq("user_id", userId).not("deleted_at", "is", null).select("id"), missing);
+  if (failure) return failure;
+  refresh();
   return { ok: true };
 }
 export async function deleteTripForever(id: string): Promise<ActionResult> {
-  return usunNaZawsze("trips", id, BRAK_WYJAZDU);
+  return deleteForever("trips", id, NO_TRIP);
 }
 export async function deletePointForever(id: string): Promise<ActionResult> {
-  return usunNaZawsze("trip_points", id, BRAK_PUNKTU);
+  return deleteForever("trip_points", id, NO_POINT);
 }
 export async function deleteBookingForever(id: string): Promise<ActionResult> {
-  return usunNaZawsze("trip_bookings", id, BRAK_REZERWACJI);
+  return deleteForever("trip_bookings", id, NO_BOOKING);
 }
 
-// „Cofnij” każdej zmiany na stronie wyjazdu: przywraca stan zwrócony w undo
 export async function undoTrip(snapshot: Json): Promise<ActionResult> {
-  const { supabase } = await zaloguj();
+  const { supabase } = await authenticate();
   if (!snapshotSchema.safeParse(snapshot).success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.rpc("trip_restore", { p_snapshot: snapshot });
-  if (error) return zBazy(error);
-  odswiez();
+  if (error) return fromDbError(error);
+  refresh();
   return { ok: true };
 }
 
-// Przywraca jedno pominięte zajęcie; key ze SkipItem. Klucz dostaje każdy wyjazd z tym dniem, bo nakładający się pominąłby
-// zajęcie dalej.
+// Every trip with that day gets the key, because an overlapping one would go on skipping the activity
 export async function restoreSkipped(tripId: string, key: string): Promise<TripResult> {
-  return zmien(tripId, skipKeySchema, key, async ({ supabase, userId, dane }) => {
-    const dzien = dane.slice(-10);
-    const { data, error } = await supabase.from("trips").select("id, restored").eq("user_id", userId).is("deleted_at", null).lte("start_date", dzien).gte("end_date", dzien);
-    if (error) return zBazy(error);
-    for (const w of data) {
-      if (w.restored.includes(dane)) continue;
-      const blad = await sprawdz(supabase.from("trips").update({ restored: [...w.restored, dane] }).eq("id", w.id).select("id"), BRAK_WYJAZDU);
-      if (blad) return blad;
+  return changeTrip(tripId, skipKeySchema, key, async ({ supabase, userId, data: skipKey }) => {
+    const day = skipKey.slice(-10);
+    const { data, error } = await supabase.from("trips").select("id, restored").eq("user_id", userId).is("deleted_at", null).lte("start_date", day).gte("end_date", day);
+    if (error) return fromDbError(error);
+    for (const row of data) {
+      if (row.restored.includes(skipKey)) continue;
+      const failure = await check(supabase.from("trips").update({ restored: [...row.restored, skipKey] }).eq("id", row.id).select("id"), NO_TRIP);
+      if (failure) return failure;
     }
     return null;
   });
 }
 
-// ---------- Plan dni ----------
 
-const POZA_WYJAZDEM = "Punkt planu musi zostać w dniach wyjazdu.";
+const OUTSIDE_TRIP = "Punkt planu musi zostać w dniach wyjazdu.";
 
-// Nowy punkt (id z przeglądarki) albo zmiana istniejącego
 export async function savePoint(tripId: string, input: PointInput): Promise<TripResult> {
-  return zmien(tripId, pointSchema, input, async ({ supabase, dane: p, stan }) => {
-    if (p.day > nights(stan.trip) + 1) return { ok: false, message: POZA_WYJAZDEM };
-    const kolumny = {
+  return changeTrip(tripId, pointSchema, input, async ({ supabase, data: p, state }) => {
+    if (p.day > nights(state.trip) + 1) return { ok: false, message: OUTSIDE_TRIP };
+    const columns = {
       day: p.day,
       start_min: p.startMin,
       end_min: p.endMin,
@@ -339,90 +334,84 @@ export async function savePoint(tripId: string, input: PointInput): Promise<Trip
       kind: p.kind,
       at_stay: p.atStay,
     };
-    const tabela = supabase.from("trip_points");
-    const stary = stan.points.find((x) => x.id === p.id);
-    // Wybrany dojazd dotyczył starego miejsca
-    return stary
-      ? sprawdz(tabela.update({ ...kolumny, ...(!samePlace(stary, p) && { travel: null }) }).eq("id", p.id).eq("trip_id", tripId).select("id"), BRAK_PUNKTU)
-      : sprawdz(tabela.insert({ ...kolumny, id: p.id, trip_id: tripId }).select("id"), BRAK_PUNKTU);
+    const table = supabase.from("trip_points");
+    const previous = state.points.find((x) => x.id === p.id);
+    // The chosen travel mode was for the old place
+    return previous
+      ? check(table.update({ ...columns, ...(!samePlace(previous, p) && { travel: null }) }).eq("id", p.id).eq("trip_id", tripId).select("id"), NO_POINT)
+      : check(table.insert({ ...columns, id: p.id, trip_id: tripId }).select("id"), NO_POINT);
   });
 }
 
-// Punkt do Kosza
 export async function deletePoint(tripId: string, pointId: string): Promise<TripResult> {
-  return zmien(tripId, idSchema, pointId, ({ supabase, dane }) =>
-    sprawdz(supabase.from("trip_points").update({ deleted_at: new Date().toISOString() }).eq("id", dane).eq("trip_id", tripId).is("deleted_at", null).select("id"), BRAK_PUNKTU),
+  return changeTrip(tripId, idSchema, pointId, ({ supabase, data }) =>
+    check(supabase.from("trip_points").update({ deleted_at: new Date().toISOString() }).eq("id", data).eq("trip_id", tripId).is("deleted_at", null).select("id"), NO_POINT),
   );
 }
 
-// Przeciągnięcie albo zmiana długości w Kalendarzu
 export async function movePoint(tripId: string, pointId: string, to: MoveInput): Promise<TripResult> {
-  return zmien(tripId, moveSchema, to, async ({ supabase, dane, stan }) => {
-    if (dane.day > nights(stan.trip) + 1) return { ok: false, message: POZA_WYJAZDEM };
-    if (!stan.points.some((p) => p.id === pointId)) return { ok: false, message: BRAK_PUNKTU };
-    return sprawdz(supabase.from("trip_points").update({ day: dane.day, start_min: dane.startMin, end_min: dane.endMin }).eq("id", pointId).eq("trip_id", tripId).select("id"), BRAK_PUNKTU);
+  return changeTrip(tripId, moveSchema, to, async ({ supabase, data, state }) => {
+    if (data.day > nights(state.trip) + 1) return { ok: false, message: OUTSIDE_TRIP };
+    if (!state.points.some((p) => p.id === pointId)) return { ok: false, message: NO_POINT };
+    return check(supabase.from("trip_points").update({ day: data.day, start_min: data.startMin, end_min: data.endMin }).eq("id", pointId).eq("trip_id", tripId).select("id"), NO_POINT);
   });
 }
 
-// Wstawia punkt do Kalendarza albo go stamtąd usuwa; punkt zostaje w planie
 export async function setPointCalendar(tripId: string, pointId: string, on: boolean): Promise<TripResult> {
-  return zmien(tripId, idSchema, pointId, async ({ supabase, dane, stan }) => {
-    if (on && stan.points.some((p) => p.id === dane && p.startMin === null)) return { ok: false, message: "Dodaj godzinę startu, żeby punkt trafił do Kalendarza." };
-    return sprawdz(supabase.from("trip_points").update({ in_calendar: on === true }).eq("id", dane).eq("trip_id", tripId).is("deleted_at", null).select("id"), BRAK_PUNKTU);
+  return changeTrip(tripId, idSchema, pointId, async ({ supabase, data, state }) => {
+    if (on && state.points.some((p) => p.id === data && p.startMin === null)) return { ok: false, message: "Dodaj godzinę startu, żeby punkt trafił do Kalendarza." };
+    return check(supabase.from("trip_points").update({ in_calendar: on === true }).eq("id", data).eq("trip_id", tripId).is("deleted_at", null).select("id"), NO_POINT);
   });
 }
 
-// Jak dojechać do punktów; null = domyślnie. Trasa pobierze się potem (loadRoute).
+// null = the default mode. The route is fetched later (loadRoute).
 export async function setTravel(tripId: string, pointIds: string[], travel: Travel | null): Promise<TripResult> {
-  return zmien(tripId, travelSchema, { pointIds, travel }, ({ supabase, dane }) =>
-    sprawdz(supabase.from("trip_points").update({ travel: dane.travel }).in("id", dane.pointIds).eq("trip_id", tripId).is("deleted_at", null).select("id"), BRAK_PUNKTU),
+  return changeTrip(tripId, travelSchema, { pointIds, travel }, ({ supabase, data }) =>
+    check(supabase.from("trip_points").update({ travel: data.travel }).in("id", data.pointIds).eq("trip_id", tripId).is("deleted_at", null).select("id"), NO_POINT),
   );
 }
 
-// ---------- Rezerwacje i pieniądze ----------
 
-// Wpłata do save_trip_booking: istniejąca po id, nowa bez id
-const doBazy = (p: TripPayment, stare: TripPayment[]) => ({
-  ...(stare.some((s) => s.id === p.id) && { id: p.id }),
+// For save_trip_booking: an existing payment with its id, a new one without
+const toDbPayment = (p: TripPayment, existing: TripPayment[]) => ({
+  ...(existing.some((s) => s.id === p.id) && { id: p.id }),
   amount: p.amount / 100,
   date: p.date,
   account_id: p.accountId,
   description: p.description,
 });
 
-// Zapłacić można tylko z aktywnego konta; stara wpłata może zostać na zarchiwizowanym
-async function kontoAktywne(supabase: Baza, userId: string, id: string): Promise<boolean> {
+// Only an active account can pay; an old payment may stay on an archived one
+async function isActiveAccount(supabase: Db, userId: string, id: string): Promise<boolean> {
   const { data, error } = await supabase.from("money_accounts").select("id").eq("user_id", userId).eq("id", id).is("deleted_at", null).is("archived_at", null).maybeSingle();
   if (error) throw new Error(error.message);
   return data !== null;
 }
 
-// Konto do zapłaty jednym kliknięciem i kategoria „Podróże”; zakłada Pieniądze, jeśli ich jeszcze nie ma
-async function kontoIKategoria(supabase: Baza, userId: string, today: IsoDate) {
+async function accountAndCategory(supabase: Db, userId: string, today: IsoDate) {
   const start = await supabase.rpc("ensure_money", { p_month: `${today.slice(0, 7)}-01` });
-  const [ustawienia, kategoria] = await Promise.all([
+  const [settings, category] = await Promise.all([
     supabase.from("money_settings").select("default_account_id").eq("user_id", userId).maybeSingle(),
     supabase.from("money_categories").select("id").eq("user_id", userId).eq("system_key", "trip").is("deleted_at", null).maybeSingle(),
   ]);
-  const blad = start.error ?? ustawienia.error ?? kategoria.error;
-  if (blad) throw new Error(blad.message);
-  return { konto: ustawienia.data?.default_account_id ?? null, kategoria: kategoria.data?.id ?? null };
+  const failure = start.error ?? settings.error ?? category.error;
+  if (failure) throw new Error(failure.message);
+  return { account: settings.data?.default_account_id ?? null, category: category.data?.id ?? null };
 }
 
-// Rezerwacja z okna razem z płatnością; wcześniejsze wpłaty zostają (r. 13)
 export async function saveBooking(tripId: string, input: BookingInput): Promise<TripResult> {
-  return zmien(tripId, bookingSchema, input, async ({ supabase, userId, dane: b, stan, dzis }) => {
-    // Nieznane id = nowa; usuniętej w innej karcie baza nie zapisze
-    const stara = stan.bookings.find((x) => x.id === b.id);
-    const wplaty = stan.payments.filter((p) => p.bookingId === b.id);
-    const problem = bookingProblem(b, stan.trip, await dzis(), stara?.dueDate, stara && bookingMoney(stara, stan.trip.people, wplaty).refunded);
+  return changeTrip(tripId, bookingSchema, input, async ({ supabase, userId, data: b, state, getToday }) => {
+    // Unknown id = a new booking; the database refuses one deleted in another tab
+    const existing = state.bookings.find((x) => x.id === b.id);
+    const payments = state.payments.filter((p) => p.bookingId === b.id);
+    const problem = bookingProblem(b, state.trip, await getToday(), existing?.dueDate, existing && bookingMoney(existing, state.trip.people, payments).refunded);
     if (problem) return { ok: false, message: problem.message };
 
-    const cena = b.price * (b.per === "person" ? stan.trip.people : 1);
-    if (cena > 0 && b.pay.mode !== "due" && !wplaty.some((p) => p.accountId === b.pay.accountId) && !(await kontoAktywne(supabase, userId, b.pay.accountId)))
+    const price = b.price * (b.per === "person" ? state.trip.people : 1);
+    if (price > 0 && b.pay.mode !== "due" && !payments.some((p) => p.accountId === b.pay.accountId) && !(await isActiveAccount(supabase, userId, b.pay.accountId)))
       return { ok: false, message: "Wybierz aktywne konto." };
-    const teraz = new Date().toISOString();
-    const nowe = nextPayments(b, wplaty, cena, b.pay, () => "", teraz);
+    const now = new Date().toISOString();
+    const nextPaid = nextPayments(b, payments, price, b.pay, () => "", now);
     const { error } = await supabase.rpc("save_trip_booking", {
       p: {
         id: b.id,
@@ -440,163 +429,156 @@ export async function saveBooking(tripId: string, input: BookingInput): Promise<
         start2: b.start2,
         end2: b.end2,
         in_calendar: b.inCalendar,
-        // Opłacona pamięta termin: po usunięciu zapłaty w Pieniądzach wraca do opłacenia z przypomnieniem (r. 18–19)
-        due_date: b.pay.mode === "paid" || cena === 0 ? (stara?.dueDate ?? null) : b.dueDate,
-        payments: nowe.map((p) => doBazy(p, wplaty)),
+        // A paid booking remembers its due date: when its payment is deleted in money, it is due again, with a reminder
+        due_date: b.pay.mode === "paid" || price === 0 ? (existing?.dueDate ?? null) : b.dueDate,
+        payments: nextPaid.map((p) => toDbPayment(p, payments)),
       },
     });
-    return error && zBazy(error);
+    return error && fromDbError(error);
   });
 }
 
-// Rezerwacja do Kosza; keep: zapłata zostaje w „Innych wydatkach” (r. 15)
+// keep: the payment stays among other expenses
 export async function deleteBooking(tripId: string, bookingId: string, keep: boolean): Promise<TripResult> {
-  return zmien(tripId, idSchema, bookingId, async ({ supabase, dane, stan }) => {
-    if (!stan.bookings.some((b) => b.id === dane)) return { ok: false, message: BRAK_REZERWACJI };
-    const { error } = await supabase.rpc("delete_trip_booking", { p_id: dane, p_keep: keep === true });
-    return error && zBazy(error);
+  return changeTrip(tripId, idSchema, bookingId, async ({ supabase, data, state }) => {
+    if (!state.bookings.some((b) => b.id === data)) return { ok: false, message: NO_BOOKING };
+    const { error } = await supabase.rpc("delete_trip_booking", { p_id: data, p_keep: keep === true });
+    return error && fromDbError(error);
   });
 }
 
-// „Oznacz jako opłacone”: brakująca reszta dziś z konta domyślnego (r. 12). Tylko dopisuje, a resztę liczy baza, więc
-// wpłata z drugiej karty zostaje i nic nie opłaci się dwa razy.
+// It only adds, and the database counts the rest, so a payment from another tab stays and nothing is paid twice
 export async function payBooking(tripId: string, bookingId: string): Promise<TripResult> {
-  return zmien(tripId, idSchema, bookingId, async ({ supabase, userId, dane, stan, dzis }) => {
-    const b = stan.bookings.find((x) => x.id === dane);
-    if (!b) return { ok: false, message: BRAK_REZERWACJI };
-    const { gross, left, paidIn } = bookingMoney(b, stan.trip.people, stan.payments);
-    // Druga karta już to opłaciła
+  return changeTrip(tripId, idSchema, bookingId, async ({ supabase, userId, data, state, getToday }) => {
+    const b = state.bookings.find((x) => x.id === data);
+    if (!b) return { ok: false, message: NO_BOOKING };
+    const { gross, left, paidIn } = bookingMoney(b, state.trip.people, state.payments);
+    // Another tab has already paid it
     if (left === 0) return null;
-    const today = await dzis();
-    const { konto } = await kontoIKategoria(supabase, userId, today);
-    if (!konto) return { ok: false, message: SAVE_ERROR };
-    const reszta = { up_to: gross / 100, date: today, account_id: konto, description: paidIn ? `${bookingName(b.title)}, reszta` : b.title };
-    const { error } = await supabase.rpc("save_trip_booking", { p: { id: dane, add: [reszta] } });
-    return error && zBazy(error);
+    const today = await getToday();
+    const { account } = await accountAndCategory(supabase, userId, today);
+    if (!account) return { ok: false, message: SAVE_ERROR };
+    const rest = { up_to: gross / 100, date: today, account_id: account, description: paidIn ? `${bookingName(b.title)}, reszta` : b.title };
+    const { error } = await supabase.rpc("save_trip_booking", { p: { id: data, add: [rest] } });
+    return error && fromDbError(error);
   });
 }
 
-// Zwrot dziś na wybrane konto; że nie przekracza wpłat, pilnuje baza (r. 14)
+// The database checks that it does not exceed the payments
 export async function refundBooking(tripId: string, bookingId: string, input: RefundInput): Promise<TripResult> {
-  return zmien(tripId, refundSchema, input, async ({ supabase, userId, dane: z, stan, dzis }) => {
-    const b = stan.bookings.find((x) => x.id === bookingId);
-    if (!b) return { ok: false, message: BRAK_REZERWACJI };
-    if (!(await kontoAktywne(supabase, userId, z.accountId))) return { ok: false, message: "Wybierz aktywne konto." };
-    const zwrot = { id: z.id, amount: -z.amount / 100, date: await dzis(), account_id: z.accountId, description: `${bookingName(b.title)}, zwrot` };
-    const { error } = await supabase.rpc("save_trip_booking", { p: { id: b.id, add: [zwrot] } });
-    return error && zBazy(error);
+  return changeTrip(tripId, refundSchema, input, async ({ supabase, userId, data: refund, state, getToday }) => {
+    const b = state.bookings.find((x) => x.id === bookingId);
+    if (!b) return { ok: false, message: NO_BOOKING };
+    if (!(await isActiveAccount(supabase, userId, refund.accountId))) return { ok: false, message: "Wybierz aktywne konto." };
+    const entry = { id: refund.id, amount: -refund.amount / 100, date: await getToday(), account_id: refund.accountId, description: `${bookingName(b.title)}, zwrot` };
+    const { error } = await supabase.rpc("save_trip_booking", { p: { id: b.id, add: [entry] } });
+    return error && fromDbError(error);
   });
 }
 
-// Pokazuje rezerwację w Kalendarzu albo ją stamtąd usuwa; rezerwacja zostaje
 export async function setBookingCalendar(tripId: string, bookingId: string, on: boolean): Promise<TripResult> {
-  return zmien(tripId, idSchema, bookingId, ({ supabase, dane }) =>
-    sprawdz(supabase.from("trip_bookings").update({ in_calendar: on === true }).eq("id", dane).eq("trip_id", tripId).is("deleted_at", null).select("id"), BRAK_REZERWACJI),
+  return changeTrip(tripId, idSchema, bookingId, ({ supabase, data }) =>
+    check(supabase.from("trip_bookings").update({ in_calendar: on === true }).eq("id", data).eq("trip_id", tripId).is("deleted_at", null).select("id"), NO_BOOKING),
   );
 }
 
-// „Inny wydatek”: bez konta z domyślnego, bez daty dziś (r. 16). Powtórzone id poprawia ten sam wpis.
+// Without an account: the default one, without a date: today. A repeated id updates the same entry.
 export async function addTripExpense(tripId: string, input: ExpenseInput): Promise<TripResult> {
-  return zmien(tripId, expenseSchema, input, async ({ supabase, userId, dane: w, stan, dzis }) => {
-    const today = await dzis();
-    if (w.date !== undefined && w.date > today) return { ok: false, message: "Data zapłaty: dd.mm.rrrr, najpóźniej dziś." };
-    const { konto, kategoria } = await kontoIKategoria(supabase, userId, today);
-    if (w.accountId !== undefined && !(await kontoAktywne(supabase, userId, w.accountId))) return { ok: false, message: "Wybierz aktywne konto." };
-    const account_id = w.accountId ?? konto;
-    if (!account_id || !kategoria) return { ok: false, message: SAVE_ERROR };
+  return changeTrip(tripId, expenseSchema, input, async ({ supabase, userId, data: expense, state, getToday }) => {
+    const today = await getToday();
+    if (expense.date !== undefined && expense.date > today) return { ok: false, message: "Data zapłaty: dd.mm.rrrr, najpóźniej dziś." };
+    const { account, category } = await accountAndCategory(supabase, userId, today);
+    if (expense.accountId !== undefined && !(await isActiveAccount(supabase, userId, expense.accountId))) return { ok: false, message: "Wybierz aktywne konto." };
+    const account_id = expense.accountId ?? account;
+    if (!account_id || !category) return { ok: false, message: SAVE_ERROR };
     const { error } = await supabase.from("money_transactions").upsert({
-      id: w.id, user_id: userId, kind: "expense", date: w.date ?? today, description: w.description, amount: w.amount / 100, category_id: kategoria, account_id, trip_id: tripId, outside: !stan.trip.inMoney,
+      id: expense.id, user_id: userId, kind: "expense", date: expense.date ?? today, description: expense.description, amount: expense.amount / 100, category_id: category, account_id, trip_id: tripId, outside: !state.trip.inMoney,
     });
-    return error && zBazy(error);
+    return error && fromDbError(error);
   });
 }
 
-// Usuwa „inny wydatek”, także w Pieniądzach
 export async function deleteTripExpense(tripId: string, paymentId: string): Promise<TripResult> {
-  return zmien(tripId, idSchema, paymentId, async ({ supabase, dane, stan }) => {
-    const brak = "Nie ma już takiego wydatku.";
-    if (!otherExpenses(stan.payments).some((p) => p.id === dane)) return { ok: false, message: brak };
-    return sprawdz(supabase.from("money_transactions").update({ deleted_at: new Date().toISOString() }).eq("id", dane).eq("trip_id", tripId).is("deleted_at", null).select("id"), brak);
+  return changeTrip(tripId, idSchema, paymentId, async ({ supabase, data, state }) => {
+    const missing = "Nie ma już takiego wydatku.";
+    if (!otherExpenses(state.payments).some((p) => p.id === data)) return { ok: false, message: missing };
+    return check(supabase.from("money_transactions").update({ deleted_at: new Date().toISOString() }).eq("id", data).eq("trip_id", tripId).is("deleted_at", null).select("id"), missing);
   });
 }
 
-// ---------- Do spakowania ----------
 
 export async function toggleItem(tripId: string, itemId: string, done: boolean): Promise<TripResult> {
-  return zmien(tripId, idSchema, itemId, ({ supabase, dane }) =>
-    sprawdz(supabase.from("trip_items").update({ done: done === true }).eq("id", dane).eq("trip_id", tripId).select("id"), "Nie ma już takiej rzeczy na liście."),
+  return changeTrip(tripId, idSchema, itemId, ({ supabase, data }) =>
+    check(supabase.from("trip_items").update({ done: done === true }).eq("id", data).eq("trip_id", tripId).select("id"), "Nie ma już takiej rzeczy na liście."),
   );
 }
 
-// Własna rzecz na końcu listy; id z przeglądarki
 export async function addItem(tripId: string, input: z.input<typeof itemSchema>): Promise<TripResult> {
-  return zmien(tripId, itemSchema, input, async ({ supabase, dane, stan }) => {
-    const { error } = await supabase.from("trip_items").insert({ ...dane, trip_id: tripId, position: Math.max(0, ...stan.items.map((i) => i.position)) + 1 });
-    return error && (error.code === "23505" ? { ok: false, message: `„${dane.title}” jest już na liście.` } : zBazy(error));
+  return changeTrip(tripId, itemSchema, input, async ({ supabase, data, state }) => {
+    const { error } = await supabase.from("trip_items").insert({ ...data, trip_id: tripId, position: Math.max(0, ...state.items.map((i) => i.position)) + 1 });
+    return error && (error.code === "23505" ? { ok: false, message: `„${data.title}” jest już na liście.` } : fromDbError(error));
   });
 }
 
-// Odznacza całą listę
 export async function uncheckItems(tripId: string): Promise<TripResult> {
-  return zmien(tripId, idSchema, tripId, async ({ supabase }) => {
+  return changeTrip(tripId, idSchema, tripId, async ({ supabase }) => {
     const { error } = await supabase.from("trip_items").update({ done: false }).eq("trip_id", tripId).eq("done", true);
-    return error && zBazy(error);
+    return error && fromDbError(error);
   });
 }
 
-// Krok „Sprawdź listę do spakowania” na nowym wyjeździe
 export async function markPackingSeen(tripId: string): Promise<TripResult> {
-  return zmien(tripId, idSchema, tripId, ({ supabase }) => sprawdz(supabase.from("trips").update({ packing_seen: true }).eq("id", tripId).select("id"), BRAK_WYJAZDU));
+  return changeTrip(tripId, idSchema, tripId, ({ supabase }) => check(supabase.from("trips").update({ packing_seen: true }).eq("id", tripId).select("id"), NO_TRIP));
 }
 
-// ---------- Miejsca ----------
 
-// Publiczne serwery map odcinają za zbyt częste pytania cały nasz serwer, więc jedno konto ma limit.
-// shortcut: licznik w pamięci jednego procesu, na Vercel każda instancja liczy osobno; wspólny (tabela albo Redis), gdy limit zacznie przeszkadzać mapom
-const NA_MINUTE = 30;
-const TRAS_NA_MINUTE = 60;
-const pytania = new Map<string, number[]>();
-function zaCzesto(userId: string, limit = NA_MINUTE): boolean {
-  const minuteTemu = Date.now() - 60_000;
-  // Konta bez pytań z ostatniej minuty znikają, żeby lista nie rosła
-  for (const [id, czasy] of pytania) if (czasy[czasy.length - 1] <= minuteTemu) pytania.delete(id);
-  const moje = (pytania.get(userId) ?? []).filter((t) => t > minuteTemu);
-  if (moje.length >= limit) return true;
-  pytania.set(userId, [...moje, Date.now()]);
+// Public map servers cut off our whole server for asking too often, so each account has a limit. shortcut: the counter
+// lives in the memory of one process, so each Vercel instance counts on its own; move it to a table or Redis when the
+// map servers start to object
+const PER_MINUTE = 30;
+const ROUTES_PER_MINUTE = 60;
+const requests = new Map<string, number[]>();
+function tooOften(userId: string, limit = PER_MINUTE): boolean {
+  const minuteAgo = Date.now() - 60_000;
+  // Accounts without recent requests go, so the map does not grow
+  for (const [id, times] of requests) if (times[times.length - 1] <= minuteAgo) requests.delete(id);
+  const own = (requests.get(userId) ?? []).filter((t) => t > minuteAgo);
+  if (own.length >= limit) return true;
+  requests.set(userId, [...own, Date.now()]);
   return false;
 }
 
-// Miejsca do wyboru, najbliższe `near` pierwsze; pusta lista, gdy nic nie ma, mapa nie odpowiada albo pytań jest za dużo.
-// exact: Enter w wyszukiwarce, pyta też dokładniejszy serwer
+// An empty list when nothing is found, the map does not answer or there are too many requests. exact: Enter in the
+// search box, asks the more precise server too
 export async function findPlaces(q: string, near: LatLon | null, exact = false): Promise<Place[]> {
-  const { userId } = await zaloguj();
-  const [pytanie, blisko] = [querySchema.safeParse(q), nearSchema.safeParse(near)];
-  return pytanie.success && blisko.success && !zaCzesto(userId) ? searchPlaces(pytanie.data, blisko.data, exact === true) : [];
+  const { userId } = await authenticate();
+  const [parsedQuery, parsedNear] = [querySchema.safeParse(q), nearSchema.safeParse(near)];
+  return parsedQuery.success && parsedNear.success && !tooOften(userId) ? searchPlaces(parsedQuery.data, parsedNear.data, exact === true) : [];
 }
 
-// Cel wyjazdu do podglądu w oknie „Nowy wyjazd”; wołać po wyjściu z pola
+// Call it when the field loses focus, not while typing
 export async function lookupCity(q: string): Promise<FoundCity | null> {
-  const { userId } = await zaloguj();
-  const pytanie = querySchema.safeParse(q);
-  return pytanie.success && !zaCzesto(userId) ? ((await findCity(pytanie.data)) ?? null) : null;
+  const { userId } = await authenticate();
+  const parsedQuery = querySchema.safeParse(q);
+  return parsedQuery.success && !tooOften(userId) ? ((await findCity(parsedQuery.data)) ?? null) : null;
 }
 
-// Trasa do punktu od poprzedniego miejsca dnia. Położenia bierze z bazy, nie od klienta, i zapisuje wynik przy punkcie.
-// null = nie ma po czym jechać, serwer tras nie odpowiada albo pytań jest za dużo.
+// Positions come from the database, not from the client. null = no road, the route server does not answer or there are
+// too many requests.
 export async function loadRoute(tripId: string, pointId: string): Promise<SavedRoute | null> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   if (!idSchema.safeParse(tripId).success || !idSchema.safeParse(pointId).success) return null;
-  const dane = (await loadSnapshot(supabase, tripId))?.data;
-  const p = dane?.points.find((x) => x.id === pointId);
-  const odcinek = dane && p && dayRoute(dane, p.day).legs.find((l) => l.pointId === pointId);
-  if (!odcinek || odcinek.travel === "straight") return null;
-  if (odcinek.line) return p.route ?? null;
-  // Osobny licznik, żeby trasy nie zabierały miejsca wyszukiwarce
-  if (zaCzesto(`trasy:${userId}`, TRAS_NA_MINUTE)) return null;
-  const trasa = await findRoute(odcinek.travel, odcinek.from, odcinek.to);
-  if (!trasa) return null;
-  const wynik = { key: odcinek.key, ...trasa };
-  // Nieudany zapis nie szkodzi: trasa i tak jest na ekranie, a następnym razem pobierze się znowu
-  await supabase.from("trip_points").update({ route: wynik }).eq("id", pointId).eq("trip_id", tripId);
-  return wynik;
+  const data = (await loadSnapshot(supabase, tripId))?.data;
+  const p = data?.points.find((x) => x.id === pointId);
+  const leg = data && p && dayRoute(data, p.day).legs.find((l) => l.pointId === pointId);
+  if (!leg || leg.travel === "straight") return null;
+  if (leg.line) return p.route ?? null;
+  // A separate counter, so routes do not use up the place search
+  if (tooOften(`routes:${userId}`, ROUTES_PER_MINUTE)) return null;
+  const route = await findRoute(leg.travel, leg.from, leg.to);
+  if (!route) return null;
+  const result = { key: leg.key, ...route };
+  // A failed write does no harm: the route is on screen anyway and is fetched again next time
+  await supabase.from("trip_points").update({ route: result }).eq("id", pointId).eq("trip_id", tripId);
+  return result;
 }

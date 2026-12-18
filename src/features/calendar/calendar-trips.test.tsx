@@ -19,7 +19,7 @@ vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh }) }));
 
 import { skipPreview, type TripData } from "@/features/travel/model";
-import { lizbona, schedule } from "@/features/travel/test-data";
+import { lisbon, schedule } from "@/features/travel/test-data";
 import { CalendarView } from "./calendar-view";
 import type { CalendarData } from "./load-calendar";
 
@@ -27,7 +27,7 @@ const PIATEK = "2027-02-12";
 const CZYTANIE_W_NIEDZIELE = /^Czytanie, Niedziela/;
 
 // Tydzień z makiety: wyjazd 12–16.02, stałe bloki i treningi pominięte poza „Czytaniem”
-function dane(trip: TripData = lizbona()): CalendarData {
+function dane(trip: TripData = lisbon()): CalendarData {
   const plan = schedule();
   const { items } = skipPreview(plan, { from: trip.trip.start, to: trip.trip.end, today: "2026-11-17", keep: trip.trip.keep, bookings: trip.bookings });
   return {

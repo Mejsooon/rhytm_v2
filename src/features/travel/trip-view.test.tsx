@@ -2,9 +2,9 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { toast, akcje } = vi.hoisted(() => ({
+const { toast, actions } = vi.hoisted(() => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }),
-  akcje: Object.fromEntries(
+  actions: Object.fromEntries(
     [
       "addItem", "addTripExpense", "deleteBooking", "deletePoint", "deleteTripExpense", "findPlaces", "loadRoute", "lookupCity", "markPackingSeen", "movePoint", "payBooking", "refundBooking", "saveBooking", "savePoint",
       "setBookingCalendar", "setPointCalendar", "setTravel", "toggleItem", "uncheckItems", "undoTrip", "updateTrip",
@@ -13,308 +13,308 @@ const { toast, akcje } = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("./actions", () => akcje);
+vi.mock("./actions", () => actions);
 
 import { dayRoute, type TripData } from "./model";
 import { placeLabels } from "./route-map";
-import { kopenhaga, lizbona, tripPage } from "./test-data";
+import { copenhagen, lisbon, tripPage } from "./test-data";
 import { TripView, type TripEntry } from "./trip-view";
 
-const ZAPISANE = { ok: true, undo: { trip: "przed" } };
-// Cały ekran wyjazdu z wpisywaniem w formularze: przy równoległych testach 5 s bywa za mało
+const SAVED = { ok: true, undo: { trip: "before" } };
+// The whole trip screen with typing into forms: 5 s can be too little when tests run in parallel
 vi.setConfig({ testTimeout: 15_000 });
 
 beforeEach(() => {
   vi.resetAllMocks();
-  for (const a of Object.values(akcje)) a.mockResolvedValue(ZAPISANE);
-  akcje.findPlaces.mockResolvedValue([]);
-  akcje.loadRoute.mockResolvedValue(null);
+  for (const a of Object.values(actions)) a.mockResolvedValue(SAVED);
+  actions.findPlaces.mockResolvedValue([]);
+  actions.loadRoute.mockResolvedValue(null);
 });
-const pokaz = (data: TripData = lizbona(), entry: TripEntry | null = null) => ({ user: userEvent.setup(), ...render(<TripView page={tripPage(data)} entry={entry} />) });
-const przycisk = (name: string | RegExp) => screen.getByRole("button", { name });
-const okno = () => within(screen.getByRole("dialog"));
-const punkt = (n = 0) => akcje.savePoint.mock.calls[n][1];
+const renderTrip = (data: TripData = lisbon(), entry: TripEntry | null = null) => ({ user: userEvent.setup(), ...render(<TripView page={tripPage(data)} entry={entry} />) });
+const buttonNamed = (name: string | RegExp) => screen.getByRole("button", { name });
+const dialog = () => within(screen.getByRole("dialog"));
+const savedPoint = (n = 0) => actions.savePoint.mock.calls[n][1];
 const fado = () => {
-  const d = lizbona();
+  const d = lisbon();
   d.points.push({ ...d.points[3], id: "fado", title: "Fado w Alfamie", startMin: 1260, endMin: null, at: null, place: "", kind: "see", cost: 0, createdAt: "2026-11-15T10:00:00Z" });
   return d;
 };
 
-it("nowy punkt: zła godzina i koniec przed startem nie zapisują, a „930” to 09:30", async () => {
-  const { user } = pokaz();
-  await user.click(przycisk("Dodaj plan dnia: Dzień 4"));
-  const pole = (n: string) => screen.getByRole("textbox", { name: `Dzień 4: ${n}` });
-  expect(pole("godzina")).toHaveFocus();
-  await user.type(pole("godzina"), "99{Enter}");
+it("new point: a bad time and an end before the start do not save, and “930” is 09:30", async () => {
+  const { user } = renderTrip();
+  await user.click(buttonNamed("Dodaj plan dnia: Dzień 4"));
+  const field = (n: string) => screen.getByRole("textbox", { name: `Dzień 4: ${n}` });
+  expect(field("godzina")).toHaveFocus();
+  await user.type(field("godzina"), "99{Enter}");
   expect(screen.getByRole("alert")).toHaveTextContent("Godzina 00:00–23:59");
-  await user.clear(pole("godzina"));
-  await user.type(pole("godzina"), "930");
-  await user.type(pole("do godziny"), "9{Enter}");
+  await user.clear(field("godzina"));
+  await user.type(field("godzina"), "930");
+  await user.type(field("do godziny"), "9{Enter}");
   expect(screen.getByRole("alert")).toHaveTextContent("„Do” musi być po godzinie startu");
-  await user.clear(pole("do godziny"));
-  await user.type(pole("do godziny"), "11{Enter}");
+  await user.clear(field("do godziny"));
+  await user.type(field("do godziny"), "11{Enter}");
   expect(screen.getByRole("alert")).toHaveTextContent("Wpisz, co planujesz.");
-  await user.type(pole("nowy punkt planu"), "Oceanarium");
-  await user.type(pole("koszt w zł"), "80,50{Enter}");
-  expect(akcje.savePoint).toHaveBeenCalledTimes(1);
-  expect(punkt()).toMatchObject({ day: 4, startMin: 570, endMin: 660, title: "Oceanarium", cost: 8050, at: null, atStay: false });
+  await user.type(field("nowy punkt planu"), "Oceanarium");
+  await user.type(field("koszt w zł"), "80,50{Enter}");
+  expect(actions.savePoint).toHaveBeenCalledTimes(1);
+  expect(savedPoint()).toMatchObject({ day: 4, startMin: 570, endMin: 660, title: "Oceanarium", cost: 8050, at: null, atStay: false });
   await waitFor(() => expect(toast.mock.calls[0][0]).toMatch(/^Dodano „Oceanarium” do dnia 4 · \+80,50\szł do budżetu$/));
 });
 
-it("gdy punkt się nie zapisze, wpisany tekst wraca do formularza", async () => {
-  akcje.savePoint.mockResolvedValue({ ok: false, message: "Brak połączenia" });
-  const { user } = pokaz();
-  await user.click(przycisk("Dodaj punkt: Dzień 2"));
+it("when a point fails to save, the typed text returns to the form", async () => {
+  actions.savePoint.mockResolvedValue({ ok: false, message: "Brak połączenia" });
+  const { user } = renderTrip();
+  await user.click(buttonNamed("Dodaj punkt: Dzień 2"));
   await user.type(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" }), "Oceanarium{Enter}");
   expect(await screen.findByDisplayValue("Oceanarium")).toBeInTheDocument();
   expect(toast.error).toHaveBeenCalledWith("Brak połączenia");
 });
 
-it("inny dzień i ponowne otwarcie tego samego nie gubią wpisanego tekstu", async () => {
-  const { user } = pokaz();
-  await user.click(przycisk("Dodaj punkt: Dzień 2"));
+it("another day and reopening the same one keep the typed text", async () => {
+  const { user } = renderTrip();
+  await user.click(buttonNamed("Dodaj punkt: Dzień 2"));
   await user.type(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" }), "Oceanarium");
   await user.type(screen.getByRole("textbox", { name: "Dzień 2: godzina" }), "930");
-  await user.click(przycisk("Dodaj punkt: Dzień 2"));
+  await user.click(buttonNamed("Dodaj punkt: Dzień 2"));
   expect(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" })).toHaveValue("Oceanarium");
-  // Przycisk w nagłówku otwiera pierwszy pusty dzień
-  await user.click(przycisk("Dodaj punkt planu"));
+  // The header button opens the first empty day
+  await user.click(buttonNamed("Dodaj punkt planu"));
   expect(screen.getByRole("textbox", { name: "Dzień 4: nowy punkt planu" })).toHaveValue("Oceanarium");
   expect(screen.getByRole("textbox", { name: "Dzień 4: godzina" })).toHaveValue("930");
-  // „Anuluj” porzuca szkic
-  await user.click(przycisk("Anuluj"));
-  await user.click(przycisk("Dodaj punkt: Dzień 2"));
+  // Cancel drops the draft
+  await user.click(buttonNamed("Anuluj"));
+  await user.click(buttonNamed("Dodaj punkt: Dzień 2"));
   expect(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" })).toHaveValue("");
 });
 
-it("błąd zapisu nie kasuje otwartego już następnego punktu, a pierwszy podaje w komunikacie", async () => {
-  let odpowiedz!: (x: unknown) => void;
-  akcje.savePoint.mockImplementation(() => new Promise((r) => (odpowiedz = r)));
-  const { user } = pokaz();
-  await user.click(przycisk("Dodaj punkt: Dzień 2"));
+it("a save error does not clear the next point already open and reports the first one in a message", async () => {
+  let respond!: (x: unknown) => void;
+  actions.savePoint.mockImplementation(() => new Promise((r) => (respond = r)));
+  const { user } = renderTrip();
+  await user.click(buttonNamed("Dodaj punkt: Dzień 2"));
   await user.type(screen.getByRole("textbox", { name: "Dzień 2: godzina" }), "930");
   await user.type(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" }), "Oceanarium{Enter}");
-  await user.click(przycisk("Dodaj punkt: Dzień 2"));
+  await user.click(buttonNamed("Dodaj punkt: Dzień 2"));
   await user.type(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" }), "Muzeum");
-  await act(async () => odpowiedz({ ok: false, message: "Brak połączenia" }));
+  await act(async () => respond({ ok: false, message: "Brak połączenia" }));
   expect(screen.getByRole("textbox", { name: "Dzień 2: nowy punkt planu" })).toHaveValue("Muzeum");
   expect(toast.error).toHaveBeenCalledWith("Nie zapisano punktu: Dzień 2 · 930 · Oceanarium", expect.anything());
 });
 
-it("po usunięciu punktu fokus przechodzi na sąsiedni, a w pustym dniu na „Dodaj plan dnia”", async () => {
-  const d = lizbona();
+it("after deleting a point the focus moves to its neighbour, and in an empty day to the add plan button", async () => {
+  const d = lisbon();
   d.points = d.points.filter((p) => p.day !== 2 || p.id === "lis-p4" || p.id === "lis-p5");
-  akcje.deletePoint.mockImplementation(() => new Promise(() => {}));
-  const { user } = pokaz(d);
-  przycisk("Usuń: Belém: klasztor Hieronimitów").focus();
+  actions.deletePoint.mockImplementation(() => new Promise(() => {}));
+  const { user } = renderTrip(d);
+  buttonNamed("Usuń: Belém: klasztor Hieronimitów").focus();
   await user.keyboard("{Enter}");
-  await waitFor(() => expect(przycisk("Usuń: Pastéis de Belém")).toHaveFocus());
+  await waitFor(() => expect(buttonNamed("Usuń: Pastéis de Belém")).toHaveFocus());
   await user.keyboard("{Enter}");
-  await waitFor(() => expect(przycisk("Dodaj plan dnia: Dzień 2")).toHaveFocus());
+  await waitFor(() => expect(buttonNamed("Dodaj plan dnia: Dzień 2")).toHaveFocus());
 });
 
-it("zmiana dnia w oknie przenosi punkt i nie rusza miejsca", async () => {
-  const { user } = pokaz();
-  await user.click(przycisk("Edytuj: Belém: klasztor Hieronimitów"));
-  await user.click(okno().getByRole("radio", { name: /Dzień 4/ }));
-  await user.click(okno().getByRole("button", { name: "Zapisz zmiany" }));
-  expect(punkt()).toMatchObject({ id: "lis-p4", day: 4, startMin: 540, endMin: 690, cost: 3600, place: "Klasztor Hieronimitów", at: lizbona().points[3].at });
+it("changing the day in the dialog moves the point and leaves the place alone", async () => {
+  const { user } = renderTrip();
+  await user.click(buttonNamed("Edytuj: Belém: klasztor Hieronimitów"));
+  await user.click(dialog().getByRole("radio", { name: /Dzień 4/ }));
+  await user.click(dialog().getByRole("button", { name: "Zapisz zmiany" }));
+  expect(savedPoint()).toMatchObject({ id: "lis-p4", day: 4, startMin: 540, endMin: 690, cost: 3600, place: "Klasztor Hieronimitów", at: lisbon().points[3].at });
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(toast.mock.calls[0][0]).toBe("Przeniesiono „Belém: klasztor Hieronimitów” na dzień 4");
 });
 
-it("usunięcie punktu ma „Cofnij”", async () => {
-  const { user } = pokaz();
-  await user.click(przycisk("Usuń: Pastéis de Belém"));
+it("deleting a point has undo", async () => {
+  const { user } = renderTrip();
+  await user.click(buttonNamed("Usuń: Pastéis de Belém"));
   await waitFor(() => expect(toast).toHaveBeenCalled());
-  expect(akcje.deletePoint).toHaveBeenCalledWith("lis", "lis-p5");
+  expect(actions.deletePoint).toHaveBeenCalledWith("lis", "lis-p5");
   await act(async () => toast.mock.calls[0][1].action.onClick());
-  expect(akcje.undoTrip).toHaveBeenCalledWith({ trip: "przed" });
+  expect(actions.undoTrip).toHaveBeenCalledWith({ trip: "before" });
 });
 
-it("miejsce z listy: spóźniona odpowiedź przepada, najbliższe noclegu jest pierwsze, strzałka i Enter wybierają", async () => {
-  const miejsce = (title: string, lat: number) => ({ title, address: "Ulica 1", lat, lon: -9.13, kind: "food" });
-  let spozniona!: (x: unknown) => void;
-  akcje.findPlaces.mockImplementation((q: string) => (q === "Fado w Alfamie" ? new Promise((r) => (spozniona = r)) : Promise.resolve([miejsce("Dalekie", 38.8), miejsce("Clube de Fado", 38.7099)])));
-  const { user } = pokaz(fado());
-  await user.click(przycisk("Dodaj miejsce: Fado w Alfamie"));
-  const szukaj = okno().getByRole("combobox", { name: "Szukaj miejsca" });
-  await waitFor(() => expect(akcje.findPlaces).toHaveBeenCalledTimes(1));
-  await user.clear(szukaj);
-  await user.type(szukaj, "fado");
-  expect((await okno().findAllByRole("option")).map((o) => o.textContent)).toEqual([expect.stringContaining("Clube de Fado"), expect.stringContaining("Dalekie")]);
-  await act(async () => spozniona([miejsce("Spóźnione", 38.71)]));
-  expect(okno().queryByText("Spóźnione")).not.toBeInTheDocument();
-  // Jedno zapytanie na cały wpisany tekst
-  expect(akcje.findPlaces.mock.calls.map((c) => c[0])).toEqual(["Fado w Alfamie", "fado"]);
+it("a place from the list: a late response is dropped, the nearest to the stay is first, arrow and Enter choose", async () => {
+  const placeResult = (title: string, lat: number) => ({ title, address: "Ulica 1", lat, lon: -9.13, kind: "food" });
+  let respondLate!: (x: unknown) => void;
+  actions.findPlaces.mockImplementation((q: string) => (q === "Fado w Alfamie" ? new Promise((r) => (respondLate = r)) : Promise.resolve([placeResult("Dalekie", 38.8), placeResult("Clube de Fado", 38.7099)])));
+  const { user } = renderTrip(fado());
+  await user.click(buttonNamed("Dodaj miejsce: Fado w Alfamie"));
+  const search = dialog().getByRole("combobox", { name: "Szukaj miejsca" });
+  await waitFor(() => expect(actions.findPlaces).toHaveBeenCalledTimes(1));
+  await user.clear(search);
+  await user.type(search, "fado");
+  expect((await dialog().findAllByRole("option")).map((o) => o.textContent)).toEqual([expect.stringContaining("Clube de Fado"), expect.stringContaining("Dalekie")]);
+  await act(async () => respondLate([placeResult("Spóźnione", 38.71)]));
+  expect(dialog().queryByText("Spóźnione")).not.toBeInTheDocument();
+  // One request for the whole typed text
+  expect(actions.findPlaces.mock.calls.map((c) => c[0])).toEqual(["Fado w Alfamie", "fado"]);
   await user.keyboard("{ArrowDown}{Enter}");
-  await user.click(okno().getByRole("button", { name: "Zapisz zmiany" }));
-  expect(punkt()).toMatchObject({ id: "fado", place: "Clube de Fado", address: "Ulica 1", at: { lat: 38.7099, lon: -9.13 }, kind: "food", atStay: false });
+  await user.click(dialog().getByRole("button", { name: "Zapisz zmiany" }));
+  expect(savedPoint()).toMatchObject({ id: "fado", place: "Clube de Fado", address: "Ulica 1", at: { lat: 38.7099, lon: -9.13 }, kind: "food", atStay: false });
 });
 
-it("dokładniejsze szukanie rusza dopiero po Enterze, a nie w trakcie pisania", async () => {
-  akcje.findPlaces.mockImplementation(async (_q: string, _near: unknown, exact: boolean) => (exact ? [{ title: "Ukryty bar", address: "", lat: 38.71, lon: -9.13, kind: "food" }] : []));
-  const { user } = pokaz(fado());
-  await user.click(przycisk("Dodaj miejsce: Fado w Alfamie"));
-  expect(await okno().findByText("Enter: szukaj dokładniej")).toBeInTheDocument();
-  expect(akcje.findPlaces.mock.calls.map((c) => c[2])).toEqual([false]);
-  await user.click(okno().getByRole("combobox", { name: "Szukaj miejsca" }));
+it("the exact search starts only on Enter, not while typing", async () => {
+  actions.findPlaces.mockImplementation(async (_q: string, _near: unknown, exact: boolean) => (exact ? [{ title: "Ukryty bar", address: "", lat: 38.71, lon: -9.13, kind: "food" }] : []));
+  const { user } = renderTrip(fado());
+  await user.click(buttonNamed("Dodaj miejsce: Fado w Alfamie"));
+  expect(await dialog().findByText("Enter: szukaj dokładniej")).toBeInTheDocument();
+  expect(actions.findPlaces.mock.calls.map((c) => c[2])).toEqual([false]);
+  await user.click(dialog().getByRole("combobox", { name: "Szukaj miejsca" }));
   await user.keyboard("{Enter}");
-  expect(await okno().findByRole("option", { name: /Ukryty bar/ })).toBeInTheDocument();
-  expect(akcje.findPlaces.mock.calls.map((c) => [c[0], c[2]])).toEqual([["Fado w Alfamie", false], ["Fado w Alfamie", true]]);
+  expect(await dialog().findByRole("option", { name: /Ukryty bar/ })).toBeInTheDocument();
+  expect(actions.findPlaces.mock.calls.map((c) => [c[0], c[2]])).toEqual([["Fado w Alfamie", false], ["Fado w Alfamie", true]]);
 });
 
-it("Enter po wpisaniu nowej nazwy nigdy nie zatwierdza miejsca z poprzedniej", async () => {
-  let nowe!: (x: unknown) => void;
-  const miejsce = (title: string) => ({ title, address: "Ulica 1", lat: 38.71, lon: -9.13, kind: "food" });
-  akcje.findPlaces.mockImplementation((q: string) => (q === "muzeum" ? new Promise((r) => (nowe = r)) : Promise.resolve([miejsce("Stare miejsce")])));
-  const { user } = pokaz(fado());
-  await user.click(przycisk("Dodaj miejsce: Fado w Alfamie"));
-  await user.click(await okno().findByRole("option", { name: /Stare miejsce/ }));
-  const szukaj = okno().getByRole("combobox", { name: "Szukaj miejsca" });
-  await user.clear(szukaj);
-  await user.type(szukaj, "muzeum{Enter}{ArrowDown}{Enter}");
-  // Okno zostaje, a stary wybór i stare wyniki znikają
-  expect(szukaj).toBeInTheDocument();
-  expect(okno().queryByText("Stare miejsce")).not.toBeInTheDocument();
-  await waitFor(() => expect(akcje.findPlaces).toHaveBeenCalledWith("muzeum", expect.anything(), false));
-  await act(async () => nowe([{ ...miejsce("Muzeum Fado"), lat: 38.72 }]));
+it("Enter after typing a new name never confirms a place from the previous one", async () => {
+  let respondNew!: (x: unknown) => void;
+  const placeResult = (title: string) => ({ title, address: "Ulica 1", lat: 38.71, lon: -9.13, kind: "food" });
+  actions.findPlaces.mockImplementation((q: string) => (q === "muzeum" ? new Promise((r) => (respondNew = r)) : Promise.resolve([placeResult("Stare miejsce")])));
+  const { user } = renderTrip(fado());
+  await user.click(buttonNamed("Dodaj miejsce: Fado w Alfamie"));
+  await user.click(await dialog().findByRole("option", { name: /Stare miejsce/ }));
+  const search = dialog().getByRole("combobox", { name: "Szukaj miejsca" });
+  await user.clear(search);
+  await user.type(search, "muzeum{Enter}{ArrowDown}{Enter}");
+  // The dialog stays, and the old choice and results are gone
+  expect(search).toBeInTheDocument();
+  expect(dialog().queryByText("Stare miejsce")).not.toBeInTheDocument();
+  await waitFor(() => expect(actions.findPlaces).toHaveBeenCalledWith("muzeum", expect.anything(), false));
+  await act(async () => respondNew([{ ...placeResult("Muzeum Fado"), lat: 38.72 }]));
   await user.keyboard("{Enter}{Enter}");
-  await user.click(okno().getByRole("button", { name: "Zapisz zmiany" }));
-  expect(punkt().place).toBe("Muzeum Fado");
+  await user.click(dialog().getByRole("button", { name: "Zapisz zmiany" }));
+  expect(savedPoint().place).toBe("Muzeum Fado");
 });
 
-it("miejsce wskazane na mapie po wpisaniu zatwierdza Enter, także bez wyników", async () => {
-  const { user } = pokaz(fado());
-  await user.click(przycisk("Dodaj miejsce: Fado w Alfamie"));
-  await okno().findByText("Enter: szukaj dokładniej");
-  fireEvent.click(okno().getByRole("group", { name: "Mapa: kliknij, żeby wskazać miejsce" }), { clientX: 300, clientY: 200 });
-  okno().getByRole("combobox", { name: "Szukaj miejsca" }).focus();
+it("Enter confirms a place pointed at on the map after typing, also without results", async () => {
+  const { user } = renderTrip(fado());
+  await user.click(buttonNamed("Dodaj miejsce: Fado w Alfamie"));
+  await dialog().findByText("Enter: szukaj dokładniej");
+  fireEvent.click(dialog().getByRole("group", { name: "Mapa: kliknij, żeby wskazać miejsce" }), { clientX: 300, clientY: 200 });
+  dialog().getByRole("combobox", { name: "Szukaj miejsca" }).focus();
   await user.keyboard("{Enter}");
-  expect(akcje.findPlaces).toHaveBeenCalledTimes(1);
-  expect(okno().getByRole("button", { name: "Zapisz zmiany" })).toBeInTheDocument();
+  expect(actions.findPlaces).toHaveBeenCalledTimes(1);
+  expect(dialog().getByRole("button", { name: "Zapisz zmiany" })).toBeInTheDocument();
 });
 
-it("bez wyników można wskazać miejsce na mapie, a „Wróć” niczego nie zmienia", async () => {
-  akcje.findPlaces.mockRejectedValue(new Error("brak sieci"));
-  const { user } = pokaz(fado());
-  await user.click(przycisk("Dodaj miejsce: Fado w Alfamie"));
-  expect(await okno().findByText("Nic nie znaleźliśmy. Zmień nazwę albo kliknij miejsce na mapie.")).toBeInTheDocument();
-  const mapa = okno().getByRole("group", { name: "Mapa: kliknij, żeby wskazać miejsce" });
-  fireEvent.click(mapa, { clientX: 300, clientY: 200 });
-  expect(okno().getByText(/wskazane na mapie/)).toBeInTheDocument();
-  await user.click(okno().getByRole("button", { name: "Wróć" }));
-  expect(okno().getByText("Bez adresu")).toBeInTheDocument();
+it("without results a place can be pointed at on the map, and back changes nothing", async () => {
+  actions.findPlaces.mockRejectedValue(new Error("brak sieci"));
+  const { user } = renderTrip(fado());
+  await user.click(buttonNamed("Dodaj miejsce: Fado w Alfamie"));
+  expect(await dialog().findByText("Nic nie znaleźliśmy. Zmień nazwę albo kliknij miejsce na mapie.")).toBeInTheDocument();
+  const map = dialog().getByRole("group", { name: "Mapa: kliknij, żeby wskazać miejsce" });
+  fireEvent.click(map, { clientX: 300, clientY: 200 });
+  expect(dialog().getByText(/wskazane na mapie/)).toBeInTheDocument();
+  await user.click(dialog().getByRole("button", { name: "Wróć" }));
+  expect(dialog().getByText("Bez adresu")).toBeInTheDocument();
 
-  await user.click(okno().getByRole("button", { name: "Dodaj miejsce" }));
-  fireEvent.click(okno().getByRole("group", { name: "Mapa: kliknij, żeby wskazać miejsce" }), { clientX: 300, clientY: 200 });
-  await user.click(okno().getByRole("button", { name: "Wybierz miejsce" }));
-  await user.click(okno().getByRole("button", { name: "Zapisz zmiany" }));
-  expect(punkt().place).toBe("Fado w Alfamie");
-  // Środek mapy to nocleg
-  expect(punkt().at.lat).toBeCloseTo(38.7118, 3);
-  expect(punkt().at.lon).toBeCloseTo(-9.13, 3);
+  await user.click(dialog().getByRole("button", { name: "Dodaj miejsce" }));
+  fireEvent.click(dialog().getByRole("group", { name: "Mapa: kliknij, żeby wskazać miejsce" }), { clientX: 300, clientY: 200 });
+  await user.click(dialog().getByRole("button", { name: "Wybierz miejsce" }));
+  await user.click(dialog().getByRole("button", { name: "Zapisz zmiany" }));
+  expect(savedPoint().place).toBe("Fado w Alfamie");
+  // The middle of the map is the stay
+  expect(savedPoint().at.lat).toBeCloseTo(38.7118, 3);
+  expect(savedPoint().at.lon).toBeCloseTo(-9.13, 3);
 });
 
-it("punkt bez miejsca zapisuje się, a usunięte miejsce znika razem z adresem", async () => {
-  const { user } = pokaz();
-  await user.click(przycisk("Edytuj: Pałac Pena"));
-  await user.click(okno().getByRole("button", { name: "Usuń miejsce" }));
-  await user.click(okno().getByRole("button", { name: "Zapisz zmiany" }));
-  expect(punkt()).toMatchObject({ id: "lis-p8", place: "", address: "", at: null, atStay: false });
+it("a point without a place saves, and a removed place goes together with its address", async () => {
+  const { user } = renderTrip();
+  await user.click(buttonNamed("Edytuj: Pałac Pena"));
+  await user.click(dialog().getByRole("button", { name: "Usuń miejsce" }));
+  await user.click(dialog().getByRole("button", { name: "Zapisz zmiany" }));
+  expect(savedPoint()).toMatchObject({ id: "lis-p8", place: "", address: "", at: null, atStay: false });
 });
 
-it("znacznik i pozycja planu zaznaczają się nawzajem, a punkt z innego dnia przełącza mapę", async () => {
-  const { user } = pokaz();
-  await user.click(przycisk(/^Pałac Pena, Dzień 3/));
-  expect(przycisk("Pałac Pena")).toHaveAttribute("aria-pressed", "true");
+it("a marker and a plan row select each other, and a point of another day switches the map", async () => {
+  const { user } = renderTrip();
+  await user.click(buttonNamed(/^Pałac Pena, Dzień 3/));
+  expect(buttonNamed("Pałac Pena")).toHaveAttribute("aria-pressed", "true");
   await user.click(screen.getByRole("radio", { name: "Dzień 1" }));
   expect(screen.queryByRole("button", { name: /^Pałac Pena, Dzień 3/ })).not.toBeInTheDocument();
-  await user.click(przycisk("Pastéis de Belém"));
+  await user.click(buttonNamed("Pastéis de Belém"));
   expect(screen.getByRole("radio", { name: "Dzień 2" })).toBeChecked();
-  expect(przycisk(/^Pastéis de Belém, Dzień 2/)).toHaveAttribute("aria-pressed", "true");
+  expect(buttonNamed(/^Pastéis de Belém, Dzień 2/)).toHaveAttribute("aria-pressed", "true");
 });
 
-it("lot jest tylko do odczytu: ołówek otwiera rezerwację, a kalendarz mówi, gdzie go wyłączyć", async () => {
-  const { user } = pokaz();
+it("a flight is read-only: the pencil opens the booking, and the calendar button says where to turn it off", async () => {
+  const { user } = renderTrip();
   await user.click(screen.getAllByRole("switch", { name: "W Kalendarzu z rezerwacji lotu" })[0]);
   expect(toast).toHaveBeenCalledWith("Ten lot jest w Kalendarzu z rezerwacji. Wyłączysz go tam.");
-  expect(akcje.setBookingCalendar).not.toHaveBeenCalled();
+  expect(actions.setBookingCalendar).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: "Usuń: Lot WAW → LIS" })).not.toBeInTheDocument();
-  await user.click(przycisk("Edytuj rezerwację: Lot WAW → LIS"));
-  expect(okno().getByDisplayValue("Lot WAW ⇄ LIS · TAP")).toBeInTheDocument();
+  await user.click(buttonNamed("Edytuj rezerwację: Lot WAW → LIS"));
+  expect(dialog().getByDisplayValue("Lot WAW ⇄ LIS · TAP")).toBeInTheDocument();
 });
 
-it("„Od czego zacząć” znika po trzech krokach, także po odświeżeniu", async () => {
-  const d = kopenhaga();
-  const { user, unmount } = pokaz(d);
+it("the first steps card is gone after three steps, also after a reload", async () => {
+  const d = copenhagen();
+  const { user, unmount } = renderTrip(d);
   expect(screen.getByRole("region", { name: /Od czego zacząć/ })).toHaveTextContent("0 z 3");
   expect(screen.getByText("Mapa czeka na pierwsze miejsce")).toBeInTheDocument();
-  await user.click(przycisk("Zobacz listę"));
-  expect(akcje.markPackingSeen).toHaveBeenCalledWith("cph");
+  await user.click(buttonNamed("Zobacz listę"));
+  expect(actions.markPackingSeen).toHaveBeenCalledWith("cph");
   unmount();
-  const gotowy = { ...d, trip: { ...d.trip, packingSeen: true }, points: [lizbona().points[0]], bookings: [lizbona().bookings[1]] };
-  pokaz(gotowy);
+  const completed = { ...d, trip: { ...d.trip, packingSeen: true }, points: [lisbon().points[0]], bookings: [lisbon().bookings[1]] };
+  renderTrip(completed);
   expect(screen.queryByRole("region", { name: /Od czego zacząć/ })).not.toBeInTheDocument();
 });
 
-it("wejście z adresu otwiera okno raz i sprząta adres", async () => {
+it("entry from the address opens the dialog once and cleans the address", async () => {
   window.history.replaceState(null, "", "/podroze/lis?okno=punkt&dzien=9");
-  const entry: TripEntry = { okno: "punkt", dzien: 9 };
-  const { user, rerender } = pokaz(lizbona(), entry);
-  // Dzień spoza wyjazdu = ostatni
+  const entry: TripEntry = { dialog: "punkt", day: 9 };
+  const { user, rerender } = renderTrip(lisbon(), entry);
+  // A day outside the trip = the last one
   expect(await screen.findByRole("textbox", { name: "Dzień 5: godzina" })).toBeInTheDocument();
   expect(window.location.search).toBe("");
-  await user.click(przycisk("Anuluj"));
+  await user.click(buttonNamed("Anuluj"));
   rerender(<TripView page={tripPage()} entry={entry} />);
   await act(() => new Promise((r) => setTimeout(r, 5)));
   expect(screen.queryByRole("textbox", { name: "Dzień 5: godzina" })).not.toBeInTheDocument();
-  rerender(<TripView page={tripPage()} entry={{ okno: "edycja", dzien: null }} />);
+  rerender(<TripView page={tripPage()} entry={{ dialog: "edycja", day: null }} />);
   expect(await screen.findByRole("dialog", { name: "Edytuj wyjazd" })).toBeInTheDocument();
 });
 
-it("opisy na mapie nie nachodzą na siebie, na znaczniki ani na krawędź", () => {
+it("labels on the map do not overlap each other, the markers or the edge", () => {
   const m = (x: number, y: number, label = "Miejsce") => ({ x, y, label, half: 12 });
   const size = { w: 600, h: 400 };
   expect(placeLabels([m(300, 200)], size)).toEqual(["right"]);
   expect(placeLabels([m(590, 200)], size)).toEqual(["left"]);
-  // Drugi znacznik stoi na miejscu opisu
+  // The second marker stands where the label would be
   expect(placeLabels([m(300, 200), m(330, 200)], size)).toEqual(["left", "right"]);
-  // W tłoku zostają opisy po obu stronach, reszta się chowa
+  // In a crowd the labels on both sides stay and the rest hide
   expect(placeLabels([m(300, 200), m(302, 203), m(298, 197)], size)).toEqual([null, "right", "left"]);
 });
 
-it("trasy dociągają się po jednej, a gdy serwer milczy, po dwóch próbach zostają proste linie", async () => {
-  akcje.loadRoute.mockImplementation(async (_: string, id: string) => {
-    const leg = [1, 2, 3].flatMap((n) => dayRoute(lizbona(), n).legs).find((l) => l.pointId === id);
+it("routes are fetched one by one, and when the server is silent straight lines stay after two tries", async () => {
+  actions.loadRoute.mockImplementation(async (_: string, id: string) => {
+    const leg = [1, 2, 3].flatMap((n) => dayRoute(lisbon(), n).legs).find((l) => l.pointId === id);
     return id === "lis-p2" ? { key: leg!.key, km: 9.9, min: 14, line: "_p~iF~ps|U_ulLnnqC" } : null;
   });
-  pokaz();
+  renderTrip();
   expect(await screen.findByRole("button", { name: /^Dojazd do: Zameldowanie, spacer po Alfamie\. Samochodem 14 min · 9,9\skm\. Zmień sposób$/ })).toBeVisible();
-  await waitFor(() => expect(akcje.loadRoute).toHaveBeenCalledTimes(3), { timeout: 6000 });
+  await waitFor(() => expect(actions.loadRoute).toHaveBeenCalledTimes(3), { timeout: 6000 });
   await new Promise((r) => setTimeout(r, 1500));
-  expect(akcje.loadRoute).toHaveBeenCalledTimes(3);
+  expect(actions.loadRoute).toHaveBeenCalledTimes(3);
 });
 
-it("sposób dojazdu zmienia się przy odcinku i dla całego dnia naraz", async () => {
-  const { user } = pokaz();
-  await user.click(przycisk(/^Dojazd do: Pastéis de Belém\. Pieszo/));
+it("the travel mode changes at a leg and for the whole day at once", async () => {
+  const { user } = renderTrip();
+  await user.click(buttonNamed(/^Dojazd do: Pastéis de Belém\. Pieszo/));
   await user.click(await screen.findByRole("menuitemradio", { name: "Samochodem" }));
-  expect(akcje.setTravel).toHaveBeenLastCalledWith("lis", ["lis-p5"], "car");
+  expect(actions.setTravel).toHaveBeenLastCalledWith("lis", ["lis-p5"], "car");
   await user.click(screen.getByRole("radio", { name: "Dzień 2" }));
   await user.click(within(screen.getByRole("radiogroup", { name: "Jak się poruszasz: dzień 2" })).getByRole("radio", { name: "Pieszo" }));
-  expect(akcje.setTravel).toHaveBeenLastCalledWith("lis", ["lis-p4", "lis-p5", "lis-p6"], "walk");
+  expect(actions.setTravel).toHaveBeenLastCalledWith("lis", ["lis-p4", "lis-p5", "lis-p6"], "walk");
 });
 
-it("ostatni krok zrobiony na ekranie nie chowa karty „Od czego zacząć”, więc strona nie skacze", () => {
-  const przed = lizbona();
-  przed.items = przed.items.map((i) => ({ ...i, done: false }));
-  const { rerender, unmount } = pokaz(przed);
-  const karta = () => screen.queryByRole("region", { name: /Od czego zacząć/ });
-  expect(karta()).toHaveTextContent("2 z 3");
-  rerender(<TripView page={tripPage(lizbona())} />);
-  expect(karta()).toHaveTextContent("3 z 3");
+it("the last step done on screen does not hide the first steps card, so the page does not jump", () => {
+  const trip = lisbon();
+  trip.items = trip.items.map((i) => ({ ...i, done: false }));
+  const { rerender, unmount } = renderTrip(trip);
+  const stepsCard = () => screen.queryByRole("region", { name: /Od czego zacząć/ });
+  expect(stepsCard()).toHaveTextContent("2 z 3");
+  rerender(<TripView page={tripPage(lisbon())} />);
+  expect(stepsCard()).toHaveTextContent("3 z 3");
   unmount();
-  pokaz(lizbona());
-  expect(karta()).not.toBeInTheDocument();
+  renderTrip(lisbon());
+  expect(stepsCard()).not.toBeInTheDocument();
 });

@@ -6,69 +6,69 @@ import type { Database } from "@/types/database";
 import { loadTodayTrip, loadTrip, loadTripEvents } from "./load-travel";
 import { paymentText, tripBudget } from "./model";
 
-const WYJAZD = "d1000000-0000-4000-8000-000000000001";
-const wyjazd = {
-  id: WYJAZD, user_id: "u1", title: "Lizbona", country: "Portugalia", route: "WAW → LIS", lat: 38.72, lon: -9.14, tz: "Europe/Lisbon", start_date: "2027-02-12", end_date: "2027-02-16", people: 2, budget: 3000.5,
+const TRIP = "d1000000-0000-4000-8000-000000000001";
+const trip = {
+  id: TRIP, user_id: "u1", title: "Lizbona", country: "Portugalia", route: "WAW → LIS", lat: 38.72, lon: -9.14, tz: "Europe/Lisbon", start_date: "2027-02-12", end_date: "2027-02-16", people: 2, budget: 3000.5,
   stay: "", stay_address: "", stay_lat: null, stay_lon: null, template: "city", color: "#c2410c", in_calendar: true, in_money: true, keep: [], restored: [], packing_seen: false, created_at: "2026-11-10T10:00:00Z", deleted_at: null as string | null,
 };
-const punkt = { id: "p1", trip_id: WYJAZD, day: 2, start_min: 600, end_min: null, title: "Belém", cost: 36.5, in_calendar: true, place: "", address: "", lat: null, lon: null, kind: "see", at_stay: false, created_at: "2026-11-10T10:00:00Z", deleted_at: null as string | null };
-const transakcja = { id: "t1", trip_id: WYJAZD, booking_id: null, kind: "expense", amount: 12.5, date: "2026-11-14", account_id: "k", description: "SIM", created_at: "2026-11-14T10:00:00Z", deleted_at: null as string | null };
-const blok = { id: "b1", title: "Długi bieg", start_local: "2026-09-01T09:00:00", duration_min: 90, category_id: "c1", recurrence: { freq: "custom", byWeekday: [6] }, note: null, remind: false, timezone: "Europe/Warsaw", user_id: "u1", created_at: null, updated_at: null };
+const point = { id: "p1", trip_id: TRIP, day: 2, start_min: 600, end_min: null, title: "Belém", cost: 36.5, in_calendar: true, place: "", address: "", lat: null, lon: null, kind: "see", at_stay: false, created_at: "2026-11-10T10:00:00Z", deleted_at: null as string | null };
+const transaction = { id: "t1", trip_id: TRIP, booking_id: null, kind: "expense", amount: 12.5, date: "2026-11-14", account_id: "k", description: "SIM", created_at: "2026-11-14T10:00:00Z", deleted_at: null as string | null };
+const block = { id: "b1", title: "Długi bieg", start_local: "2026-09-01T09:00:00", duration_min: 90, category_id: "c1", recurrence: { freq: "custom", byWeekday: [6] }, note: null, remind: false, timezone: "Europe/Warsaw", user_id: "u1", created_at: null, updated_at: null };
 
-function baza(tabele: Record<string, unknown> = {}, migawka: unknown = null) {
-  const dane: Record<string, unknown> = {
+function fakeDb(tables: Record<string, unknown> = {}, snapshot: unknown = null) {
+  const data: Record<string, unknown> = {
     profiles: { timezone: "Europe/Warsaw", week_start: "mon", clock: "24", currency: "PLN" },
-    trips: [wyjazd],
-    trip_points: [punkt],
-    block_exceptions: [{ block_id: "b1", user_id: "u1", occurrence_date: "2027-02-13", kind: "cancelled", new_duration_min: null, new_start_local: null, new_title: null, trip_id: WYJAZD }],
-    blocks: [blok],
+    trips: [trip],
+    trip_points: [point],
+    block_exceptions: [{ block_id: "b1", user_id: "u1", occurrence_date: "2027-02-13", kind: "cancelled", new_duration_min: null, new_start_local: null, new_title: null, trip_id: TRIP }],
+    blocks: [block],
     categories: [{ id: "c1", color: "#111111" }],
     money_settings: { default_account_id: "k" },
-    ...tabele,
+    ...tables,
   };
-  return { from: (t: string) => fakeTable({ data: dane[t] ?? [] }), rpc: vi.fn(async () => ({ data: migawka, error: null })) } as unknown as SupabaseClient<Database>;
+  return { from: (t: string) => fakeTable({ data: data[t] ?? [] }), rpc: vi.fn(async () => ({ data: snapshot, error: null })) } as unknown as SupabaseClient<Database>;
 }
 
-it("strona wyjazdu: grosze, bez Kosza i bez transakcji innych niż wydatki", async () => {
-  const migawka = {
-    trip: wyjazd,
-    points: [punkt, { ...punkt, id: "p2", deleted_at: "2026-11-16T10:00:00Z" }],
+it("trip page: cents, without the trash and without transactions other than expenses", async () => {
+  const snapshot = {
+    trip,
+    points: [point, { ...point, id: "p2", deleted_at: "2026-11-16T10:00:00Z" }],
     bookings: [],
     items: [],
-    payments: [transakcja, { ...transakcja, id: "t2", deleted_at: "2026-11-16T10:00:00Z" }, { ...transakcja, id: "t3", kind: "income" }],
+    payments: [transaction, { ...transaction, id: "t2", deleted_at: "2026-11-16T10:00:00Z" }, { ...transaction, id: "t3", kind: "income" }],
   };
-  const strona = await loadTrip(baza({}, migawka), "u1", WYJAZD, new Date("2026-11-17T12:00:00Z"));
-  expect(strona).toMatchObject({ today: "2026-11-17", nowMin: 780, currency: "zł", defaultAccountId: "k", data: { trip: { budget: 300050, stayAt: null, at: { lat: 38.72 } }, points: [{ id: "p1", cost: 3650 }], payments: [{ id: "t1", amount: 1250 }] } });
-  expect(await loadTrip(baza({}, { ...migawka, trip: { ...wyjazd, deleted_at: "2026-11-16T10:00:00Z" } }), "u1", WYJAZD)).toBeNull();
-  expect(await loadTrip(baza({}, migawka), "u1", "nie-uuid")).toBeNull();
+  const loadWith = await loadTrip(fakeDb({}, snapshot), "u1", TRIP, new Date("2026-11-17T12:00:00Z"));
+  expect(loadWith).toMatchObject({ today: "2026-11-17", nowMin: 780, currency: "zł", defaultAccountId: "k", data: { trip: { budget: 300050, stayAt: null, at: { lat: 38.72 } }, points: [{ id: "p1", cost: 3650 }], payments: [{ id: "t1", amount: 1250 }] } });
+  expect(await loadTrip(fakeDb({}, { ...snapshot, trip: { ...trip, deleted_at: "2026-11-16T10:00:00Z" } }), "u1", TRIP)).toBeNull();
+  expect(await loadTrip(fakeDb({}, snapshot), "u1", "not-a-uuid")).toBeNull();
 });
 
-it("zapłata po rezerwacji z Kosza jest innym wydatkiem, po przywróceniu znów jej wpłatą; zadania liczone na wystąpienie", async () => {
-  const rezerwacja = (deleted_at: string | null) => ({ id: "r1", trip_id: WYJAZD, kind: "stay", title: "Casa", details: "", code: "", price: 10, per: "group", deleted_at });
-  const strona = async (deleted_at: string | null) => {
-    const migawka = { trip: wyjazd, points: [], bookings: [rezerwacja(deleted_at)], items: [], payments: [{ ...transakcja, booking_id: "r1" }] };
-    const zadania = [1, 2].map(() => ({ block_id: "b1", occurrence_date: "2027-02-13" }));
-    return (await loadTrip(baza({ tasks: zadania }, migawka), "u1", WYJAZD, new Date("2026-11-17T12:00:00Z")))!;
+it("a payment of a booking in the trash is another expense, and its payment again after a restore; tasks are counted per occurrence", async () => {
+  const booking = (deleted_at: string | null) => ({ id: "r1", trip_id: TRIP, kind: "stay", title: "Casa", details: "", code: "", price: 10, per: "group", deleted_at });
+  const loadWith = async (deleted_at: string | null) => {
+    const snapshot = { trip, points: [], bookings: [booking(deleted_at)], items: [], payments: [{ ...transaction, booking_id: "r1" }] };
+    const tasks = [1, 2].map(() => ({ block_id: "b1", occurrence_date: "2027-02-13" }));
+    return (await loadTrip(fakeDb({ tasks }, snapshot), "u1", TRIP, new Date("2026-11-17T12:00:00Z")))!;
   };
-  const wKoszu = await strona("2026-11-16T10:00:00Z");
-  expect(wKoszu.data.payments).toMatchObject([{ bookingId: null, cancelled: true, description: "SIM" }]);
-  expect(paymentText(wKoszu.data.payments[0])).toBe("SIM (odwołane)");
-  expect(tripBudget(wKoszu.data)).toMatchObject({ bookings: 0, other: 1250, total: 1250 });
-  const zywa = await strona(null);
-  expect(zywa.data.payments).toMatchObject([{ bookingId: "r1" }]);
-  expect(tripBudget(zywa.data)).toMatchObject({ bookings: 1000, other: 0 });
-  expect(zywa.schedule.todo).toEqual({ "b1:2027-02-13": 2 });
+  const inTrash = await loadWith("2026-11-16T10:00:00Z");
+  expect(inTrash.data.payments).toMatchObject([{ bookingId: null, cancelled: true, description: "SIM" }]);
+  expect(paymentText(inTrash.data.payments[0])).toBe("SIM (odwołane)");
+  expect(tripBudget(inTrash.data)).toMatchObject({ bookings: 0, other: 1250, total: 1250 });
+  const live = await loadWith(null);
+  expect(live.data.payments).toMatchObject([{ bookingId: "r1" }]);
+  expect(tripBudget(live.data)).toMatchObject({ bookings: 1000, other: 0 });
+  expect(live.schedule.todo).toEqual({ "b1:2027-02-13": 2 });
 });
 
-it("Kalendarz dostaje wpisy z zakresu i pominięte całego wyjazdu", async () => {
-  const w = await loadTripEvents(baza(), "u1", { from: "2027-02-15", to: "2027-02-21" });
-  expect(w.events.map((e) => e.kind)).toEqual(["bar"]);
-  expect(w.skips[WYJAZD]).toEqual([{ key: "b:b1:2027-02-13", date: "2027-02-13", startMin: 540, endMin: 630, title: "Długi bieg", color: "#111111" }]);
+it("the calendar gets entries of the range and everything the trip skips", async () => {
+  const result = await loadTripEvents(fakeDb(), "u1", { from: "2027-02-15", to: "2027-02-21" });
+  expect(result.events.map((e) => e.kind)).toEqual(["bar"]);
+  expect(result.skips[TRIP]).toEqual([{ key: "b:b1:2027-02-13", date: "2027-02-13", startMin: 540, endMin: 630, title: "Długi bieg", color: "#111111" }]);
 });
 
-it("Dziś w trakcie wyjazdu ma datę i zegar celu", async () => {
-  const w = await loadTodayTrip(baza(), "u1", new Date("2027-02-13T23:30:00Z"));
-  // W Warszawie jest już 14.02, 00:30
-  expect(w).toMatchObject({ shift: "−1 h", trip: { today: "2027-02-13", nowMin: 1410, away: true }, card: { day: 2, phase: "on" }, events: [{ title: "Belém" }], skipped: [{ title: "Długi bieg" }] });
-  expect(await loadTodayTrip(baza({ trips: [] }), "u1", new Date("2027-02-13T12:00:00Z"))).toBeNull();
+it("today during a trip has the date and clock of the destination", async () => {
+  const result = await loadTodayTrip(fakeDb(), "u1", new Date("2027-02-13T23:30:00Z"));
+  // In Warsaw it is already 14.02, 00:30
+  expect(result).toMatchObject({ shift: "−1 h", trip: { today: "2027-02-13", nowMin: 1410, away: true }, card: { day: 2, phase: "on" }, events: [{ title: "Belém" }], skipped: [{ title: "Długi bieg" }] });
+  expect(await loadTodayTrip(fakeDb({ trips: [] }), "u1", new Date("2027-02-13T12:00:00Z"))).toBeNull();
 });

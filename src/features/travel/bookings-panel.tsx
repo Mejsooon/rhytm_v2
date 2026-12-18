@@ -1,6 +1,5 @@
 "use client";
 
-// Panel „Rezerwacje” (CMTrip 04): kody, płatności i menu wiersza. Tu stoją też okna zwrotu i usuwania opłaconej rezerwacji.
 import { useLayoutEffect, useState } from "react";
 import { Copy, Ellipsis, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -10,12 +9,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { MENU, MENU_ITEM } from "@/features/projects/projects-table";
 import { cn } from "@/lib/utils";
 import { DeleteBookingDialog } from "./delete-booking-dialog";
-import { bookingMoney, bookingName, dm, timeText, tripBudget, tripZl, type BookingKind, type TripBooking } from "./model";
+import { bookingMoney, bookingName, dm, timeText, tripBudget, tripMoney, type BookingKind, type TripBooking } from "./model";
 import { RefundDialog } from "./refund-dialog";
 import type { TripSideProps } from "./trip-side";
 import { SidePanel } from "./trip-ui";
 
-const TYP: Record<BookingKind, [string, string]> = {
+const KIND_STYLE: Record<BookingKind, [string, string]> = {
   flight: ["LOT", "bg-[#eef2fd] text-[#2643a8]"],
   stay: ["NOC", "bg-[#ecf5ee] text-[#2f5239]"],
   ticket: ["BIL", "bg-[#fff7ed] text-[#c2410c]"],
@@ -26,24 +25,24 @@ const TD = "border-t border-black/[.07] px-3 py-2.5 align-middle first:pl-6 grou
 
 export function BookingsPanel({ page, save, onBooking, highlight }: Pick<TripSideProps, "page" | "save" | "onBooking"> & { highlight: boolean }) {
   const { trip, bookings, payments } = page.data;
-  const zl = (gr: number) => tripZl(gr, page.currency);
-  const [zwrotId, setZwrotId] = useState<string | null>(null);
-  const [usuwanaId, setUsuwanaId] = useState<string | null>(null);
-  // Opuszczony ekran zostaje w <Activity>, więc okna zamykamy sami
+  const money = (cents: number) => tripMoney(cents, page.currency);
+  const [refundId, setRefundId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  // A left screen stays in <Activity>, so we close the dialogs ourselves
   useLayoutEffect(
     () => () => {
-      setZwrotId(null);
-      setUsuwanaId(null);
+      setRefundId(null);
+      setDeletingId(null);
     },
     [],
   );
-  const zwrot = bookings.find((b) => b.id === zwrotId);
-  const usuwana = bookings.find((b) => b.id === usuwanaId);
-  const suma = tripBudget(page.data);
-  const domyslne = page.accounts.find((a) => a.id === page.defaultAccountId)?.name;
-  const zKonta = domyslne ? ` z konta ${domyslne}` : "";
+  const refunding = bookings.find((b) => b.id === refundId);
+  const deleting = bookings.find((b) => b.id === deletingId);
+  const budget = tripBudget(page.data);
+  const defaultAccount = page.accounts.find((a) => a.id === page.defaultAccountId)?.name;
+  const fromAccount = defaultAccount ? ` z konta ${defaultAccount}` : "";
 
-  async function kopiuj(code: string) {
+  async function copy(code: string) {
     try {
       await navigator.clipboard.writeText(code);
       toast(`Skopiowano kod ${code}`);
@@ -51,19 +50,19 @@ export function BookingsPanel({ page, save, onBooking, highlight }: Pick<TripSid
       toast.error("Nie udało się skopiować kodu. Zezwól przeglądarce na schowek i spróbuj ponownie.");
     }
   }
-  function usun(b: TripBooking, keep: boolean) {
+  function remove(b: TripBooking, keep: boolean) {
     const { net } = bookingMoney(b, trip.people, payments);
-    const zaplata = net <= 0 ? "" : keep ? ` · ${zl(net)} zostaje w kosztach` : ` razem z zapłatą ${zl(net)}`;
-    setUsuwanaId(null);
-    void save.deleteBooking(b.id, keep, `Usunięto „${b.title}”${zaplata}`);
+    const paymentNote = net <= 0 ? "" : keep ? ` · ${money(net)} zostaje w kosztach` : ` razem z zapłatą ${money(net)}`;
+    setDeletingId(null);
+    void save.deleteBooking(b.id, keep, `Usunięto „${b.title}”${paymentNote}`);
   }
-  const kiedy = (date: string | null, od: number | null, doo: number | null) =>
-    date === null ? "" : `${dm(date)}${od === null ? "" : ` ${timeText(od, page.clock)}${doo === null ? "" : `–${timeText(doo, page.clock)}`}`}`;
+  const when = (date: string | null, startMin: number | null, endMin: number | null) =>
+    date === null ? "" : `${dm(date)}${startMin === null ? "" : ` ${timeText(startMin, page.clock)}${endMin === null ? "" : `–${timeText(endMin, page.clock)}`}`}`;
 
   return (
     <SidePanel
       id="tp-book"
-      nr="04"
+      number="04"
       title="Rezerwacje"
       count={bookings.length}
       delay={120}
@@ -81,11 +80,11 @@ export function BookingsPanel({ page, save, onBooking, highlight }: Pick<TripSid
       }
       footer={
         <span>
-          opłacone <b>{zl(suma.paidBookings)}</b>
-          {suma.due > 0 && (
+          opłacone <b>{money(budget.paidBookings)}</b>
+          {budget.due > 0 && (
             <>
               {" · do opłacenia "}
-              <b>{zl(suma.due)}</b>
+              <b>{money(budget.due)}</b>
             </>
           )}
         </span>
@@ -108,27 +107,27 @@ export function BookingsPanel({ page, save, onBooking, highlight }: Pick<TripSid
           <tbody>
             {bookings.map((b) => {
               const m = bookingMoney(b, trip.people, payments);
-              const opis = [kiedy(b.date, b.startMin, b.endMin), kiedy(b.date2, b.start2, b.end2), b.details].filter(Boolean).join(" · ") || "bez szczegółów";
-              const stan =
+              const details = [when(b.date, b.startMin, b.endMin), when(b.date2, b.start2, b.end2), b.details].filter(Boolean).join(" · ") || "bez szczegółów";
+              const status =
                 m.left > 0
-                  ? `${zl(m.left)} ${b.dueDate === null ? "do opłacenia" : `do ${dm(b.dueDate)}`}`
+                  ? `${money(m.left)} ${b.dueDate === null ? "do opłacenia" : `do ${dm(b.dueDate)}`}`
                   : m.last
-                    ? `opłacone ${dm(m.last.date)}${m.refunded ? ` · zwrot ${zl(m.refunded)}` : ""}`
+                    ? `opłacone ${dm(m.last.date)}${m.refunded ? ` · zwrot ${money(m.refunded)}` : ""}`
                     : "";
-              const podCena =
+              const priceNote =
                 m.over > 0
-                  ? `nadpłata ${zl(m.over)}`
+                  ? `nadpłata ${money(m.over)}`
                   : m.paidIn > 0 && m.left > 0
-                    ? `wpłacone ${tripZl(m.paidIn, "").trim()}`
+                    ? `wpłacone ${tripMoney(m.paidIn, "").trim()}`
                     : b.price === 0
                       ? "bez dopłaty"
                       : b.per === "person"
-                        ? `${tripZl(b.price, "").trim()} × ${trip.people} os.`
+                        ? `${tripMoney(b.price, "").trim()} × ${trip.people} os.`
                         : "za grupę";
               return (
                 <tr key={b.id} className="group hover:bg-[#fcfcfb]">
                   <td className={TD}>
-                    <span className={cn("grid h-6 w-9 place-items-center rounded-[4px] font-mono text-[11px] font-semibold tracking-[.04em]", TYP[b.kind][1])}>{TYP[b.kind][0]}</span>
+                    <span className={cn("grid h-6 w-9 place-items-center rounded-[4px] font-mono text-[11px] font-semibold tracking-[.04em]", KIND_STYLE[b.kind][1])}>{KIND_STYLE[b.kind][0]}</span>
                   </td>
                   <td className={TD}>
                     <div className="flex min-w-0 flex-col gap-1">
@@ -139,38 +138,38 @@ export function BookingsPanel({ page, save, onBooking, highlight }: Pick<TripSid
                             type="button"
                             aria-label={`Kopiuj kod ${b.code}`}
                             title="Kopiuj kod"
-                            onClick={() => void kopiuj(b.code)}
+                            onClick={() => void copy(b.code)}
                             className="relative inline-flex h-5 max-w-full flex-none after:absolute after:-inset-1 cursor-pointer items-center gap-1 rounded-[4px] border border-black/10 bg-[#fafafa] px-1.5 font-mono text-[11px] tracking-[.04em] text-[#18181b] outline-none hover:border-[#3f7350] hover:bg-[#f0f0ee] focus-visible:shadow-focus"
                           >
                             <Copy aria-hidden="true" className="size-[11px] flex-none" />
                             <span className="truncate">{b.code}</span>
                           </button>
                         )}
-                        <small title={opis} className="min-w-0 truncate text-xs text-muted-foreground">
-                          {opis}
+                        <small title={details} className="min-w-0 truncate text-xs text-muted-foreground">
+                          {details}
                         </small>
                       </div>
-                      {stan && (
+                      {status && (
                         <span
-                          title={stan}
+                          title={status}
                           className={cn(
                             "max-w-full self-start truncate rounded-[6px] px-[9px] text-xs leading-6 font-medium",
                             m.left > 0 ? "bg-[#fdf4d7] text-[#7a5a06]" : "bg-[#ecf5ee] text-[#2f5239]",
                           )}
                         >
-                          {stan}
+                          {status}
                         </span>
                       )}
                     </div>
                   </td>
                   <td className={cn(TD, "text-right font-mono text-[12.5px]")}>
                     <div className="flex flex-col items-end gap-0.5">
-                      <b className="font-medium whitespace-nowrap">{b.price === 0 ? "w cenie" : zl(m.cost)}</b>
-                      <small className={cn("text-[11px]", m.over > 0 ? "text-[#7a5a06]" : "whitespace-nowrap text-muted-foreground")}>{podCena}</small>
+                      <b className="font-medium whitespace-nowrap">{b.price === 0 ? "w cenie" : money(m.cost)}</b>
+                      <small className={cn("text-[11px]", m.over > 0 ? "text-[#7a5a06]" : "whitespace-nowrap text-muted-foreground")}>{priceNote}</small>
                     </div>
                   </td>
                   <td className={cn(TD, "pr-6 pl-0 text-right")}>
-                    {/* modal={false}: menu modalne blokowałoby kliknięcia w oknie, które się z niego otwiera */}
+                    {/* modal={false}: a modal menu would block clicks in the dialog opened from it */}
                     <DropdownMenu modal={false}>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon-sm" aria-label={`Akcje: ${b.title}`} className="size-[30px] text-[#18181b]">
@@ -181,23 +180,23 @@ export function BookingsPanel({ page, save, onBooking, highlight }: Pick<TripSid
                         {m.left > 0 && (
                           <DropdownMenuItem
                             className={cn(MENU_ITEM, "flex-col items-start gap-0")}
-                            onSelect={() => void save.payBooking(b.id, `Opłacone: ${bookingName(b.title)}, ${zl(m.left)}${trip.inMoney ? ` · w Pieniądzach${zKonta}` : ""}`)}
+                            onSelect={() => void save.payBooking(b.id, `Opłacone: ${bookingName(b.title)}, ${money(m.left)}${trip.inMoney ? ` · w Pieniądzach${fromAccount}` : ""}`)}
                           >
                             Oznacz jako opłacone
-                            <span className="text-xs leading-4 font-normal text-[#52525b]">{`${zl(m.left)}, dziś${zKonta}`}</span>
+                            <span className="text-xs leading-4 font-normal text-[#52525b]">{`${money(m.left)}, dziś${fromAccount}`}</span>
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuItem className={MENU_ITEM} onSelect={() => onBooking(b.id)}>
                           Edytuj
                         </DropdownMenuItem>
                         {m.net > 0 && (
-                          <DropdownMenuItem className={MENU_ITEM} onSelect={() => setZwrotId(b.id)}>
+                          <DropdownMenuItem className={MENU_ITEM} onSelect={() => setRefundId(b.id)}>
                             Zapisz zwrot…
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuSeparator className="-mx-1.5 my-1 bg-[#f0f0f2]" />
-                        {/* Pytamy też o w pełni zwróconą: bez pytania z Pieniędzy zniknęłyby wpłata i zwrot */}
-                        <DropdownMenuItem className={cn(MENU_ITEM, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => (m.last ? setUsuwanaId(b.id) : usun(b, false))}>
+                        {/* We ask about a fully refunded one too: otherwise the payment and the refund would vanish from money without a question */}
+                        <DropdownMenuItem className={cn(MENU_ITEM, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => (m.last ? setDeletingId(b.id) : remove(b, false))}>
                           Usuń
                         </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -209,8 +208,8 @@ export function BookingsPanel({ page, save, onBooking, highlight }: Pick<TripSid
           </tbody>
         </table>
       )}
-      {zwrot && <RefundDialog key={zwrot.id} page={page} save={save} booking={zwrot} onClose={() => setZwrotId(null)} />}
-      {usuwana && <DeleteBookingDialog page={page} booking={usuwana} onDelete={(keep) => usun(usuwana, keep)} onClose={() => setUsuwanaId(null)} />}
+      {refunding && <RefundDialog key={refunding.id} page={page} save={save} booking={refunding} onClose={() => setRefundId(null)} />}
+      {deleting && <DeleteBookingDialog page={page} booking={deleting} onDelete={(keep) => remove(deleting, keep)} onClose={() => setDeletingId(null)} />}
     </SidePanel>
   );
 }

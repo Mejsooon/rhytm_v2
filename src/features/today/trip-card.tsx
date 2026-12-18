@@ -17,7 +17,7 @@ import { weekdayOf } from "@/features/calendar/view-range";
 import { parseAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
 import type { TodayTripData } from "@/features/travel/load-travel";
-import { bookingName, dm, flightLegs, hoursText, localClock, nights, pointAt, timeText, tripCard, tripZl, whenText, type TripTodo } from "@/features/travel/model";
+import { bookingName, dm, flightLegs, hoursText, localClock, nights, pointAt, timeText, tripCard, tripMoney, whenText, type TripTodo } from "@/features/travel/model";
 import { useTripSave } from "@/features/travel/use-trip-save";
 import { cn } from "@/lib/utils";
 import { CK } from "./day-flow";
@@ -40,7 +40,7 @@ function useTripCard(trip: TodayTripData, nowMin: number) {
   const save = useTripSave({ data: trip.trip.data, today, defaultAccountId: trip.defaultAccountId });
   const { data } = save;
   const card = tripCard({ ...trip.trip, data, nowMin }, context.timezone);
-  const zl = (gr: number) => tripZl(gr, context.currency);
+  const zl = (gr: number) => tripMoney(gr, context.currency);
   const adres = `/podroze/${data.trip.id}`;
   // Odhaczone tutaj zostają na liście przekreślone do następnego dnia.
   // shortcut: tylko do przeładowania strony, bo baza nie zna dnia spakowania rzeczy

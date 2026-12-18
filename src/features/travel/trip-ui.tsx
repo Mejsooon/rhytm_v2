@@ -1,6 +1,5 @@
 "use client";
 
-// Wspólne części prawej kolumny wyjazdu i jej okien (CMTrip): panel, pole z etykietą, segmenty i wybór konta
 import type { ComponentProps, ReactNode } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -14,14 +13,12 @@ import type { TripPage } from "./model";
 
 export const LINK =
   "ml-auto inline-flex flex-none cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent p-0 font-sans text-[13px] font-medium text-[#3f7350] no-underline underline-offset-3 outline-none hover:underline focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-50";
-// .tp-pv
-export const PODGLAD = "flex items-baseline gap-2.5 rounded-[6px] border border-black/[.07] bg-[#fafaf8] px-3 py-2.5 whitespace-nowrap";
-// .inp w panelach prawej kolumny
-export const POLE_PANELU = cn(INPUT, "h-8 w-full font-sans text-[13.5px]");
+export const PREVIEW = "flex items-baseline gap-2.5 rounded-[6px] border border-black/[.07] bg-[#fafaf8] px-3 py-2.5 whitespace-nowrap";
+export const PANEL_FIELD = cn(INPUT, "h-8 w-full font-sans text-[13.5px]");
 
 export function SidePanel({
   id,
-  nr,
+  number,
   title,
   count,
   right,
@@ -31,12 +28,12 @@ export function SidePanel({
   children,
 }: {
   id: string;
-  nr: string;
+  number: string;
   title: string;
   count?: ReactNode;
   right: ReactNode;
   footer: ReactNode;
-  // Opóźnienie wejścia w ms
+  // In ms
   delay: number;
   highlight?: boolean;
   children: ReactNode;
@@ -50,7 +47,7 @@ export function SidePanel({
     >
       <div className={HEADER}>
         <span id={`${id}-t`} className="kk whitespace-nowrap">
-          :: {nr} · <b className="font-medium text-[#18181b]">{title}</b>
+          :: {number} · <b className="font-medium text-[#18181b]">{title}</b>
           {count !== undefined && <> · {count}</>}
         </span>
         {right}
@@ -63,7 +60,6 @@ export function SidePanel({
   );
 }
 
-// .fld: etykieta, pole i jednostka po prawej
 export function Field({ id, label, unit, className, ...props }: ComponentProps<typeof Input> & { id: string; label: string; unit?: string }) {
   return (
     <div className={FLD}>

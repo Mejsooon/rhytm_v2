@@ -1,103 +1,102 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { akcje, toast } = vi.hoisted(() => ({
-  akcje: { toggleItem: vi.fn(), payBooking: vi.fn(), deletePoint: vi.fn(), updateTrip: vi.fn(), saveBooking: vi.fn(), undoTrip: vi.fn() },
+const { actions, toast } = vi.hoisted(() => ({
+  actions: { toggleItem: vi.fn(), payBooking: vi.fn(), deletePoint: vi.fn(), updateTrip: vi.fn(), saveBooking: vi.fn(), undoTrip: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./actions", () => ({
   addItem: vi.fn(), addTripExpense: vi.fn(), deleteBooking: vi.fn(), deleteTripExpense: vi.fn(), markPackingSeen: vi.fn(), movePoint: vi.fn(), refundBooking: vi.fn(), savePoint: vi.fn(),
-  setBookingCalendar: vi.fn(), setPointCalendar: vi.fn(), uncheckItems: vi.fn(), ...akcje,
+  setBookingCalendar: vi.fn(), setPointCalendar: vi.fn(), uncheckItems: vi.fn(), ...actions,
 }));
 
 import { tripBudget } from "./model";
-import { lizbona, tripPage } from "./test-data";
+import { lisbon, tripPage } from "./test-data";
 import { useTripSave } from "./use-trip-save";
 
 beforeEach(() => vi.resetAllMocks());
 
-// Akcja, która czeka na zwolnienie
-function wstrzymaj(akcja: ReturnType<typeof vi.fn>, wynik: unknown = { ok: true, undo: { trip: "przed" } }) {
-  const zwolnij: (() => void)[] = [];
-  akcja.mockImplementation(() => new Promise((ok) => zwolnij.push(() => ok(wynik))));
-  return zwolnij;
+function holdBack(action: ReturnType<typeof vi.fn>, result: unknown = { ok: true, undo: { trip: "before" } }) {
+  const release: (() => void)[] = [];
+  action.mockImplementation(() => new Promise((ok) => release.push(() => ok(result))));
+  return release;
 }
 
-it("zapłata widać od razu, a „Cofnij” przywraca stan sprzed niej", async () => {
-  const zwolnij = wstrzymaj(akcje.payBooking);
-  akcje.undoTrip.mockResolvedValue({ ok: true });
+it("a payment shows at once, and undo restores the state before it", async () => {
+  const release = holdBack(actions.payBooking);
+  actions.undoTrip.mockResolvedValue({ ok: true });
   const { result } = renderHook(() => useTripSave(tripPage()));
   await act(async () => void result.current.payBooking("lis-casa", "Opłacone"));
   expect(tripBudget(result.current.data)).toMatchObject({ due: 20000, paid: 176900 + 62000, total: 297300 });
-  await act(async () => zwolnij[0]());
-  const [tekst, opcje] = toast.mock.calls[0];
-  expect(tekst).toBe("Opłacone");
-  await act(async () => opcje.action.onClick());
-  expect(akcje.undoTrip).toHaveBeenCalledWith({ trip: "przed" });
+  await act(async () => release[0]());
+  const [text, options] = toast.mock.calls[0];
+  expect(text).toBe("Opłacone");
+  await act(async () => options.action.onClick());
+  expect(actions.undoTrip).toHaveBeenCalledWith({ trip: "before" });
 });
 
-it("drugie kliknięcie w to samo przepada, a zaznacz – odznacz – zaznacz zapisuje się po kolei", async () => {
-  const zwolnij = wstrzymaj(akcje.toggleItem);
+it("a second click on the same thing is dropped, and check – uncheck – check are saved in order", async () => {
+  const release = holdBack(actions.toggleItem);
   const { result } = renderHook(() => useTripSave(tripPage()));
   await act(async () => {
     for (const done of [true, true, false, true]) void result.current.toggleItem("lis-i5", done);
   });
-  for (let i = 0; i < 3; i++) await act(async () => zwolnij[i]());
-  expect(akcje.toggleItem.mock.calls.map((a) => a[2])).toEqual([true, false, true]);
+  for (let i = 0; i < 3; i++) await act(async () => release[i]());
+  expect(actions.toggleItem.mock.calls.map((a) => a[2])).toEqual([true, false, true]);
 });
 
-it("nieudany zapis cofa zmianę na ekranie i mówi dlaczego", async () => {
-  const zwolnij = wstrzymaj(akcje.deletePoint, { ok: false, message: "Nie ma już takiego punktu planu." });
+it("a failed save reverts the change on screen and says why", async () => {
+  const release = holdBack(actions.deletePoint, { ok: false, message: "Nie ma już takiego punktu planu." });
   const { result } = renderHook(() => useTripSave(tripPage()));
-  let wynik: Promise<boolean>;
-  await act(async () => void (wynik = result.current.deletePoint("lis-p1", "Usunięto")));
+  let saving: Promise<boolean>;
+  await act(async () => void (saving = result.current.deletePoint("lis-p1", "Usunięto")));
   expect(result.current.data.points.some((p) => p.id === "lis-p1")).toBe(false);
-  await act(async () => zwolnij[0]());
-  expect(await wynik!).toBe(false);
+  await act(async () => release[0]());
+  expect(await saving!).toBe(false);
   expect(toast.error).toHaveBeenCalledWith("Nie ma już takiego punktu planu.");
   expect(result.current.data.points.some((p) => p.id === "lis-p1")).toBe(true);
 });
 
-it("zmiana szablonu zostawia odhaczone, a skrócenie zabiera punkty z wyciętych dni", async () => {
-  wstrzymaj(akcje.updateTrip);
+it("changing the template keeps checked items, and shortening takes the points of the cut days", async () => {
+  holdBack(actions.updateTrip);
   const { result } = renderHook(() => useTripSave(tripPage()));
-  const { trip } = lizbona();
+  const { trip } = lisbon();
   await act(async () => void result.current.updateTrip({ ...trip, color: "#c2410c", end: "2027-02-14", template: "beach", dropPoints: true }, null));
-  const tytuly = result.current.data.items.map((i) => i.title);
-  expect(tytuly.filter((t) => t === "Paszport")).toHaveLength(1);
-  expect([tytuly.includes("Wygodne buty"), tytuly.includes("Sweter"), tytuly.includes("Klapki")]).toEqual([true, false, true]);
+  const titles = result.current.data.items.map((i) => i.title);
+  expect(titles.filter((t) => t === "Paszport")).toHaveLength(1);
+  expect([titles.includes("Wygodne buty"), titles.includes("Sweter"), titles.includes("Klapki")]).toEqual([true, false, true]);
   expect(Math.max(...result.current.data.points.map((p) => p.day))).toBe(3);
 });
 
-it("nowy zapis chowa poprzedni komunikat, a jego „Cofnij” nie skasuje nowszej zmiany", async () => {
-  const zwolnij = wstrzymaj(akcje.payBooking);
+it("a new save hides the previous toast, and its undo does not wipe the newer change", async () => {
+  const release = holdBack(actions.payBooking);
   const { result } = renderHook(() => useTripSave(tripPage()));
   await act(async () => void result.current.payBooking("lis-casa", "Pierwsza"));
-  await act(async () => zwolnij[0]());
-  const [, pierwszy] = toast.mock.calls[0];
+  await act(async () => release[0]());
+  const [, first] = toast.mock.calls[0];
   toast.dismiss.mockClear();
   await act(async () => void result.current.payBooking("lis-card", "Druga"));
-  expect(toast.dismiss).toHaveBeenCalledWith(pierwszy.id);
-  // Kliknięte w ostatniej chwili, zanim komunikat zniknął
-  await act(async () => pierwszy.action.onClick());
-  await act(async () => zwolnij[1]());
-  expect(akcje.undoTrip).not.toHaveBeenCalled();
-  const [tekst, drugi] = toast.mock.calls[1];
-  expect([tekst, drugi.id === pierwszy.id]).toEqual(["Druga", false]);
-  akcje.undoTrip.mockResolvedValue({ ok: true });
-  await act(async () => drugi.action.onClick());
-  expect(akcje.undoTrip).toHaveBeenCalledTimes(1);
+  expect(toast.dismiss).toHaveBeenCalledWith(first.id);
+  // Clicked at the last moment, before the toast was gone
+  await act(async () => first.action.onClick());
+  await act(async () => release[1]());
+  expect(actions.undoTrip).not.toHaveBeenCalled();
+  const [text, second] = toast.mock.calls[1];
+  expect([text, second.id === first.id]).toEqual(["Druga", false]);
+  actions.undoTrip.mockResolvedValue({ ok: true });
+  await act(async () => second.action.onClick());
+  expect(actions.undoTrip).toHaveBeenCalledTimes(1);
 });
 
-it("nowa rezerwacja ma od razu id, pod którym zapisze ją baza", async () => {
-  wstrzymaj(akcje.saveBooking);
+it("a new booking has the id the database will save it under from the start", async () => {
+  holdBack(actions.saveBooking);
   const { result } = renderHook(() => useTripSave(tripPage()));
-  const pola = lizbona().bookings[1];
-  const nowa = { ...pola, id: "z-przegladarki", pay: { mode: "paid" as const, date: "2026-11-17", accountId: "acc-karta", deposit: 0 } };
-  await act(async () => void result.current.saveBooking(nowa, null));
-  expect(result.current.data.bookings.at(-1)?.id).toBe("z-przegladarki");
-  expect(result.current.data.payments.at(-1)?.bookingId).toBe("z-przegladarki");
-  expect(akcje.saveBooking).toHaveBeenCalledWith("lis", nowa);
+  const base = lisbon().bookings[1];
+  const newBooking = { ...base, id: "from-browser", pay: { mode: "paid" as const, date: "2026-11-17", accountId: "acc-karta", deposit: 0 } };
+  await act(async () => void result.current.saveBooking(newBooking, null));
+  expect(result.current.data.bookings.at(-1)?.id).toBe("from-browser");
+  expect(result.current.data.payments.at(-1)?.bookingId).toBe("from-browser");
+  expect(actions.saveBooking).toHaveBeenCalledWith("lis", newBooking);
 });

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
 import { tripEvents } from "@/features/travel/model";
-import { lizbona } from "@/features/travel/test-data";
+import { lisbon } from "@/features/travel/test-data";
 
 import type { CategoryRow, RenewalItem } from "./load-calendar";
 import { planZSzablonu, trening } from "./fixtures";
@@ -364,7 +364,7 @@ describe("TimeGrid", () => {
   });
 
   it("wcześniejszy wpis wyjazdu przesuwa start przewinięcia, a druga część nocnego lotu nie", () => {
-    const loty = tripBlocks(tripEvents(lizbona(), "2027-02-12", "2027-02-17", { timezone: "Europe/Warsaw", currency: "zł", clock: "24" }));
+    const loty = tripBlocks(tripEvents(lisbon(), "2027-02-12", "2027-02-17", { timezone: "Europe/Warsaw", currency: "zł", clock: "24" }));
     const dni = (d: string) => viewRange("tydzien", d, "mon").days;
     const { unmount } = wyrenderuj({ days: dni("2027-02-12"), tripBlocks: loty.filter((b) => b.date < "2027-02-15") });
     // Wylot 06:35

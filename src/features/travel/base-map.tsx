@@ -1,11 +1,11 @@
 "use client";
 
-// Mapa Podróży: podkład z MapLibre (OpenStreetMap przez OpenFreeMap), a siatka, linie i znaczniki są nasze.
-// Liczymy je tą samą projekcją, więc bez WebGL, bez internetu i w testach zostają na swoich miejscach.
-import { createContext, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type PointerEvent as ZdarzenieWskaznika, type ReactNode } from "react";
+// MapLibre (OpenStreetMap through OpenFreeMap) draws only the base layer; the grid, lines and markers are ours. They
+// use the same projection, so without WebGL, without a network and in tests they stay in place.
+import { createContext, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Maximize2 } from "lucide-react";
-import type { Map as Mapa } from "maplibre-gl";
+import type { Map as MapLibreMap } from "maplibre-gl";
 
 import { cn } from "@/lib/utils";
 import { clampZoom, fitView, mapGrid, mapScale, MAX_ZOOM, project, unproject, type MapBounds, type MapSize, type MapView } from "./map-math";
@@ -15,19 +15,18 @@ import type { LatLon } from "./model";
 export type { MapBounds };
 export type MapLine = { id: string; coords: [lon: number, lat: number][]; color: string; dashed: boolean; dotted?: boolean; dim?: boolean };
 
-const PODPIS = [
+const ATTRIBUTION = [
   ["OpenFreeMap", "https://openfreemap.org"],
   ["© OpenMapTiles", "https://www.openmaptiles.org/"],
   ["© OpenStreetMap", "https://www.openstreetmap.org/copyright"],
 ] as const;
 
-const Widok = createContext<{ view: MapView; size: MapSize } | null>(null);
-// Rozmiar, dopóki przeglądarka go nie zna (jsdom)
-const ZASTEPCZY: MapSize = { w: 600, h: 400 };
-// Rozmiar mapy w pikselach dla elementów wewnątrz <BaseMap>, np. żeby wybrać stronę opisu
-export const useMapSize = (): MapSize => useContext(Widok)?.size ?? ZASTEPCZY;
-// Bieżący widok, także w trakcie przesuwania; null poza mapą
-export const useMapView = (): MapView | null => useContext(Widok)?.view ?? null;
+const ViewContext = createContext<{ view: MapView; size: MapSize } | null>(null);
+// Until the browser knows the size (jsdom)
+const FALLBACK_SIZE: MapSize = { w: 600, h: 400 };
+export const useMapSize = (): MapSize => useContext(ViewContext)?.size ?? FALLBACK_SIZE;
+// null outside the map
+export const useMapView = (): MapView | null => useContext(ViewContext)?.view ?? null;
 
 export function BaseMap({
   style,
@@ -42,65 +41,63 @@ export function BaseMap({
   label,
   children,
 }: {
-  // outline: ląd, woda i siatka bez nazw; streets: ulice i nazwy
+  // outline: land, water and a grid without names; streets: streets and names
   style: "outline" | "streets";
-  // Zmiana obszaru płynnie przesuwa widok
+  // A change moves the view smoothly
   bounds: MapBounds;
   padding?: number;
-  // Przesuwanie, przybliżanie kółkiem i przyciski + −
   interactive?: boolean;
-  // Mapa na przewijanej stronie: kółko przybliża dopiero z Ctrl, a obok + − jest powrót do całego obszaru
+  // A map on a scrolled page: the wheel zooms only with Ctrl, and the buttons include a return to the whole area
   pageScroll?: boolean;
-  // Wygląd linii, podziałki i strzałki N na konturze: mapa wyjazdów (CMTravel) albo mapa trasy (CMTrip)
+  // The look of lines, the scale bar and the north arrow on the outline: the trips map or the route map
   look?: "overview" | "route";
   lines?: MapLine[];
-  // Klik w mapę poza znacznikiem
+  // A click outside the markers
   onClick?: (p: LatLon) => void;
   className?: string;
   label: string;
-  // Znaczniki: <MapMarker>
   children?: ReactNode;
 }) {
-  const pudlo = useRef<HTMLDivElement>(null);
-  const podklad = useRef<HTMLDivElement>(null);
-  const mapa = useRef<Mapa | null>(null);
-  const nacisk = useRef<{ x: number; y: number } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const baseLayer = useRef<HTMLDivElement>(null);
+  const map = useRef<MapLibreMap | null>(null);
+  const press = useRef<{ x: number; y: number } | null>(null);
 
-  // „szer×wys”; pusty na serwerze i przed pierwszym pomiarem
-  const wymiar = useSyncExternalStore(
-    (zmiana) => {
-      const obserwator = new ResizeObserver(zmiana);
-      if (pudlo.current) obserwator.observe(pudlo.current);
-      return () => obserwator.disconnect();
+  // "width×height"; empty on the server and before the first measurement
+  const dimensions = useSyncExternalStore(
+    (onChange) => {
+      const observer = new ResizeObserver(onChange);
+      if (box.current) observer.observe(box.current);
+      return () => observer.disconnect();
     },
-    () => (pudlo.current ? `${pudlo.current.clientWidth}x${pudlo.current.clientHeight}` : ""),
+    () => (box.current ? `${box.current.clientWidth}x${box.current.clientHeight}` : ""),
     () => "",
   );
-  const [w, h] = wymiar.split("x").map(Number);
-  const size = w && h ? { w, h } : ZASTEPCZY;
-  const cel = fitView(bounds, size, padding);
-  const kadr = [cel.lat, cel.lon, cel.zoom].map((n) => n.toFixed(6)).join();
+  const [w, h] = dimensions.split("x").map(Number);
+  const size = w && h ? { w, h } : FALLBACK_SIZE;
+  const target = fitView(bounds, size, padding);
+  const frame = [target.lat, target.lon, target.zoom].map((n) => n.toFixed(6)).join();
 
-  // Widok z MapLibre (kadr null) albo z przycisków bez podkładu (ważny, dopóki kadr się nie zmieni)
-  const [ruch, setRuch] = useState<{ view: MapView; kadr: string | null } | null>(null);
-  const view = ruch && (ruch.kadr === null || ruch.kadr === kadr) ? ruch.view : cel;
+  // The view from MapLibre (frame null) or from the buttons without a base layer (valid until the frame changes)
+  const [moved, setMoved] = useState<{ view: MapView; frame: string | null } | null>(null);
+  const view = moved && (moved.frame === null || moved.frame === frame) ? moved.view : target;
 
   const start = useEffectEvent(() => view);
-  const oddaj = useEffectEvent(() => setRuch((r) => r && { ...r, kadr }));
-  const gotowa = wymiar !== "";
+  const releaseView = useEffectEvent(() => setMoved((r) => r && { ...r, frame }));
+  const ready = dimensions !== "";
 
-  // Podkład powstaje po wejściu na ekran i znika razem z nim, także gdy <Activity> tylko go chowa
+  // The base layer goes away with the screen, also when <Activity> only hides it
   useEffect(() => {
-    if (!gotowa || !podklad.current || !("WebGL2RenderingContext" in window)) return;
-    const container = podklad.current;
-    let koniec = false;
-    let m: Mapa | undefined;
+    if (!ready || !baseLayer.current || !("WebGL2RenderingContext" in window)) return;
+    const container = baseLayer.current;
+    let cancelled = false;
+    let m: MapLibreMap | undefined;
     void import("maplibre-gl")
       .then((gl) => {
-        if (koniec) return;
+        if (cancelled) return;
         gl.setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
         const v = start();
-        const nowa = new gl.Map({
+        const created = new gl.Map({
           container,
           style: MAP_STYLES[style],
           center: [v.lon, v.lat],
@@ -121,95 +118,95 @@ export function BaseMap({
             "CooperativeGesturesHandler.MobileHelpText": "Przesuwaj mapę dwoma palcami",
           },
         });
-        m = nowa;
-        mapa.current = nowa;
-        nowa.keyboard.disableRotation();
-        nowa.touchZoomRotate.disableRotation();
-        // Brak kafelka to nie błąd ekranu
-        nowa.on("error", () => {});
-        let ostatni = "";
-        nowa.on("render", () => {
-          const c = nowa.getCenter();
-          const teraz = { lat: c.lat, lon: c.lng, zoom: nowa.getZoom() };
-          const klucz = JSON.stringify(teraz);
-          if (koniec || klucz === ostatni) return;
-          ostatni = klucz;
-          // W tej samej klatce co podkład, żeby znaczniki nie zostawały w tyle
-          flushSync(() => setRuch({ view: teraz, kadr: null }));
+        m = created;
+        map.current = created;
+        created.keyboard.disableRotation();
+        created.touchZoomRotate.disableRotation();
+        // A missing tile is not an error of the screen
+        created.on("error", () => {});
+        let last = "";
+        created.on("render", () => {
+          const c = created.getCenter();
+          const position = { lat: c.lat, lon: c.lng, zoom: created.getZoom() };
+          const positionKey = JSON.stringify(position);
+          if (cancelled || positionKey === last) return;
+          last = positionKey;
+          // In the same frame as the base layer, so markers do not lag behind
+          flushSync(() => setMoved({ view: position, frame: null }));
         });
       })
-      // Bez WebGL albo bez pliku biblioteki zostaje siatka, linie i znaczniki
+      // Without WebGL or the library file the grid, lines and markers stay
       .catch(() => {});
     return () => {
-      koniec = true;
-      mapa.current = null;
+      cancelled = true;
+      map.current = null;
       m?.remove();
-      oddaj();
+      releaseView();
     };
-  }, [gotowa, style, interactive, pageScroll]);
+  }, [ready, style, interactive, pageScroll]);
 
-  const dojedz = useEffectEvent(() => mapa.current?.easeTo({ center: [cel.lon, cel.lat], zoom: cel.zoom, duration: 500 }));
+  const easeToTarget = useEffectEvent(() => map.current?.easeTo({ center: [target.lon, target.lat], zoom: target.zoom, duration: 500 }));
   useEffect(() => {
-    mapa.current?.resize();
-  }, [wymiar]);
+    map.current?.resize();
+  }, [dimensions]);
   useEffect(() => {
-    dojedz();
-  }, [kadr]);
+    easeToTarget();
+  }, [frame]);
 
-  function przybliz(o: number) {
-    const zoom = clampZoom(view.zoom + o);
-    if (mapa.current) mapa.current.easeTo({ zoom, duration: 200 });
-    else setRuch({ view: { ...view, zoom }, kadr });
+  function zoomBy(delta: number) {
+    const zoom = clampZoom(view.zoom + delta);
+    if (map.current) map.current.easeTo({ zoom, duration: 200 });
+    else setMoved({ view: { ...view, zoom }, frame });
   }
-  function pokazCalosc() {
-    if (mapa.current) mapa.current.easeTo({ center: [cel.lon, cel.lat], zoom: cel.zoom, duration: 500 });
-    else setRuch(null);
+  function showAll() {
+    if (map.current) map.current.easeTo({ center: [target.lon, target.lat], zoom: target.zoom, duration: 500 });
+    else setMoved(null);
   }
 
-  const siatka = style === "outline" ? mapGrid(view, size) : null;
-  const trasa = look === "route";
+  const grid = style === "outline" ? mapGrid(view, size) : null;
+  const isRoute = look === "route";
   return (
     <div
-      ref={pudlo}
+      ref={box}
       role="group"
       aria-label={label}
       className={cn("relative isolate overflow-hidden select-none", style === "outline" ? "bg-[#f4f4f2]" : "bg-[#ebe8e1]", onClick && "cursor-crosshair", className)}
-      onPointerDown={(e) => (nacisk.current = { x: e.clientX, y: e.clientY })}
+      onPointerDown={(e) => (press.current = { x: e.clientX, y: e.clientY })}
       onClick={
         onClick &&
         ((e) => {
-          const n = nacisk.current;
-          // Koniec przeciągania mapy to nie wybór miejsca
-          if ((n && Math.hypot(e.clientX - n.x, e.clientY - n.y) > 4) || (e.target as Element).closest("[data-nad-mapa]")) return;
+          const n = press.current;
+          // The end of a map drag does not choose a place
+          if ((n && Math.hypot(e.clientX - n.x, e.clientY - n.y) > 4) || (e.target as Element).closest("[data-map-overlay]")) return;
           const r = e.currentTarget.getBoundingClientRect();
           onClick(unproject(view, size, { x: e.clientX - r.left, y: e.clientY - r.top }));
         })
       }
     >
       <div
-        ref={podklad}
+        ref={baseLayer}
         className={cn("absolute inset-0 [&_.maplibregl-canvas]:absolute [&_.maplibregl-canvas]:inset-0 [&_.maplibregl-canvas]:outline-none", 
           interactive && "cursor-grab active:cursor-grabbing [&_.maplibregl-canvas:focus-visible]:shadow-[inset_0_0_0_2px_#3f7350]",
           interactive && !pageScroll && "[&_.maplibregl-canvas]:touch-none",
           onClick && "cursor-crosshair",
-          // Podpowiedź „Przytrzymaj Ctrl…” (style jak w arkuszu MapLibre, którego nie wczytujemy)
+          // The "Przytrzymaj Ctrl…" hint (styles from the MapLibre stylesheet, which we do not load)
           "[&_.maplibregl-cooperative-gesture-screen]:pointer-events-none [&_.maplibregl-cooperative-gesture-screen]:absolute [&_.maplibregl-cooperative-gesture-screen]:inset-0 [&_.maplibregl-cooperative-gesture-screen]:grid [&_.maplibregl-cooperative-gesture-screen]:place-items-center [&_.maplibregl-cooperative-gesture-screen]:bg-black/40 [&_.maplibregl-cooperative-gesture-screen]:text-[15px] [&_.maplibregl-cooperative-gesture-screen]:font-medium [&_.maplibregl-cooperative-gesture-screen]:text-white [&_.maplibregl-cooperative-gesture-screen]:opacity-0 [&_.maplibregl-cooperative-gesture-screen]:transition-opacity [&_.maplibregl-cooperative-gesture-screen]:delay-700 [&_.maplibregl-cooperative-gesture-screen]:duration-500 [&_.maplibregl-mobile-message]:hidden [&_.maplibregl-show]:opacity-100! [&_.maplibregl-show]:delay-0! [&_.maplibregl-show]:duration-75!",
         )}
       />
-      {gotowa && (
-        <Widok value={{ view, size }}>
+      {ready && (
+        <ViewContext value={{ view, size }}>
           <svg aria-hidden="true" width={size.w} height={size.h} className="pointer-events-none absolute inset-0">
-            {siatka && (
+            {grid && (
               <g stroke="#18181b" strokeOpacity=".06">
-                <path d={[...siatka.lon.map((l) => `M${l.px.toFixed(1)} 0V${size.h}`), ...siatka.lat.map((l) => `M0 ${l.px.toFixed(1)}H${size.w}`)].join("")} />
+                <path d={[...grid.lon.map((l) => `M${l.px.toFixed(1)} 0V${size.h}`), ...grid.lat.map((l) => `M0 ${l.px.toFixed(1)}H${size.w}`)].join("")} />
               </g>
             )}
-            {siatka && !trasa && (
+            {grid && !isRoute && (
               <g fontSize="11" fill="#56616f" className="font-mono">
-                {siatka.lat.map((l) => l.px > 30 && l.px < size.h - 24 && (
+                {grid.lat.map((l) => l.px > 30 && l.px < size.h - 24 && (
                   <text key={l.at} x={size.w - 6} y={l.px - 4} textAnchor="end">{l.label}</text>
                 ))}
-                {siatka.lon.filter((_, i) => i % 2 === 0).map((l) => l.px > 150 && l.px < size.w - 280 && (
+                {grid.lon.filter((_, i) => i % 2 === 0).map((l) => l.px > 150 && l.px < size.w - 280 && (
                   <text key={l.at} x={l.px + 4} y={size.h - 6}>{l.label}</text>
                 ))}
               </g>
@@ -218,27 +215,27 @@ export function BaseMap({
               const d = `M${l.coords.map(([lon, lat]) => project(view, size, { lat, lon })).map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L")}`;
               return (
                 <g key={l.id} fill="none" strokeLinejoin="round" className="transition-opacity duration-200" opacity={l.dim ? 0.3 : 1}>
-                  {trasa && <path d={d} stroke="#fff" strokeWidth={7} strokeLinecap="round" />}
-                  <path d={d} stroke={l.color} strokeWidth={trasa ? 3 : 1.75} strokeLinecap={trasa && !l.dotted ? "butt" : "round"} strokeDasharray={l.dotted ? "0.1 6" : l.dashed ? (trasa ? "7 5" : "5 5") : undefined} />
+                  {isRoute && <path d={d} stroke="#fff" strokeWidth={7} strokeLinecap="round" />}
+                  <path d={d} stroke={l.color} strokeWidth={isRoute ? 3 : 1.75} strokeLinecap={isRoute && !l.dotted ? "butt" : "round"} strokeDasharray={l.dotted ? "0.1 6" : l.dashed ? (isRoute ? "7 5" : "5 5") : undefined} />
                 </g>
               );
             })}
           </svg>
-          {(style === "outline" || pageScroll) && <Podzialka view={view} trasa={trasa} />}
+          {(style === "outline" || pageScroll) && <ScaleBar view={view} isRoute={isRoute} />}
           <div className="pointer-events-none absolute inset-0">{children}</div>
-        </Widok>
+        </ViewContext>
       )}
       {interactive && (
-        <span data-nad-mapa="" className="absolute top-2.5 right-2.5 z-10 flex flex-col overflow-hidden rounded-[6px] border border-black/10 bg-white shadow-[0_1px_2px_rgba(0,0,0,.1)]">
-          {([["Przybliż", "+", 1], ["Oddal", "−", -1]] as const).map(([nazwa, znak, o]) => (
+        <span data-map-overlay="" className="absolute top-2.5 right-2.5 z-10 flex flex-col overflow-hidden rounded-[6px] border border-black/10 bg-white shadow-[0_1px_2px_rgba(0,0,0,.1)]">
+          {([["Przybliż", "+", 1], ["Oddal", "−", -1]] as const).map(([name, sign, delta]) => (
             <button
-              key={nazwa}
+              key={name}
               type="button"
-              aria-label={nazwa}
+              aria-label={name}
               className="size-[30px] cursor-pointer border-0 border-black/[.07] bg-white text-[17px] leading-none text-[#18181b] outline-none not-first:border-t hover:bg-[#f4f4f5] focus-visible:shadow-focus-inset"
-              onClick={() => przybliz(o)}
+              onClick={() => zoomBy(delta)}
             >
-              {znak}
+              {sign}
             </button>
           ))}
           {pageScroll && (
@@ -247,18 +244,18 @@ export function BaseMap({
               aria-label="Pokaż całość"
               title="Pokaż całość"
               className="grid size-[30px] cursor-pointer place-items-center border-0 border-t border-black/[.07] bg-white text-[#18181b] outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus-inset"
-              onClick={pokazCalosc}
+              onClick={showAll}
             >
               <Maximize2 aria-hidden="true" className="size-3.5" />
             </button>
           )}
         </span>
       )}
-      {/* Pełny podpis to warunek OpenFreeMap */}
-      <span data-nad-mapa="" className="absolute right-0 bottom-0 z-10 flex gap-[.5ch] bg-white/80 px-1.5 py-px text-[11px] leading-4 whitespace-nowrap text-muted-foreground">
-        {PODPIS.map(([nazwa, href]) => (
+      {/* OpenFreeMap requires the full attribution */}
+      <span data-map-overlay="" className="absolute right-0 bottom-0 z-10 flex gap-[.5ch] bg-white/80 px-1.5 py-px text-[11px] leading-4 whitespace-nowrap text-muted-foreground">
+        {ATTRIBUTION.map(([name, href]) => (
           <a key={href} href={href} target="_blank" rel="noreferrer" className="text-inherit no-underline outline-none hover:underline focus-visible:shadow-focus-inset">
-            {nazwa}
+            {name}
           </a>
         ))}
       </span>
@@ -266,14 +263,13 @@ export function BaseMap({
   );
 }
 
-// Podziałka, a na mapie wyjazdów też strzałka N, w układzie z makiety
-function Podzialka({ view, trasa }: { view: MapView; trasa: boolean }) {
+function ScaleBar({ view, isRoute }: { view: MapView; isRoute: boolean }) {
   const { km, px } = mapScale(view);
-  const odleglosc = `${String(km).replace(".", ",").replace(/\B(?=(\d{3})+$)/g, " ")} km`;
-  return trasa ? (
+  const distance = `${String(km).replace(".", ",").replace(/\B(?=(\d{3})+$)/g, " ")} km`;
+  return isRoute ? (
     <div aria-hidden="true" className="pointer-events-none absolute bottom-3.5 left-4 flex flex-col gap-1 font-mono text-[11px] leading-5 text-[#52525b]">
       <i className="block h-1.5 border-[1.5px] border-t-0 border-[#52525b]" style={{ width: px }} />
-      {odleglosc}
+      {distance}
     </div>
   ) : (
     <>
@@ -285,7 +281,7 @@ function Podzialka({ view, trasa }: { view: MapView; trasa: boolean }) {
       <div aria-hidden="true" className="pointer-events-none absolute bottom-[23px] left-4 font-mono text-[11px] leading-3 text-[#52525b]" style={{ width: px }}>
         <span className="flex justify-between">
           <span>0</span>
-          <span>{odleglosc}</span>
+          <span>{distance}</span>
         </span>
         <i className="block h-1.5 border-[1.25px] border-t-0 border-[#52525b]" />
       </div>
@@ -293,7 +289,7 @@ function Podzialka({ view, trasa }: { view: MapView; trasa: boolean }) {
   );
 }
 
-// Dowolny element postawiony w punkcie mapy. Znacznik nie tworzy własnej warstwy, więc z-index dziecka działa między znacznikami.
+// A marker makes no stacking context, so the z-index of the child works between markers
 export function MapMarker({
   at,
   anchor = "center",
@@ -302,37 +298,37 @@ export function MapMarker({
   children,
 }: {
   at: LatLon;
-  // Która część dziecka wskazuje punkt: środek albo dół (pinezka)
+  // Which part of the child points at the place: the centre or the bottom (a pin)
   anchor?: "center" | "bottom";
   draggable?: boolean;
   onDragEnd?: (p: LatLon) => void;
   children: ReactNode;
 }) {
-  const widok = useContext(Widok);
-  const [ciagne, setCiagne] = useState<{ odX: number; odY: number; x: number; y: number } | null>(null);
-  if (!widok) return null;
-  const p = project(widok.view, widok.size, at);
-  const [x, y] = [p.x + (ciagne ? ciagne.x - ciagne.odX : 0), p.y + (ciagne ? ciagne.y - ciagne.odY : 0)];
+  const context = useContext(ViewContext);
+  const [drag, setDrag] = useState<{ fromX: number; fromY: number; x: number; y: number } | null>(null);
+  if (!context) return null;
+  const p = project(context.view, context.size, at);
+  const [x, y] = [p.x + (drag ? drag.x - drag.fromX : 0), p.y + (drag ? drag.y - drag.fromY : 0)];
 
-  const przeciaganie = draggable && {
-    onPointerDown: (e: ZdarzenieWskaznika<HTMLDivElement>) => {
+  const dragHandlers = draggable && {
+    onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
       e.currentTarget.setPointerCapture?.(e.pointerId);
-      setCiagne({ odX: e.clientX, odY: e.clientY, x: e.clientX, y: e.clientY });
+      setDrag({ fromX: e.clientX, fromY: e.clientY, x: e.clientX, y: e.clientY });
     },
-    onPointerMove: (e: ZdarzenieWskaznika<HTMLDivElement>) => ciagne && setCiagne({ ...ciagne, x: e.clientX, y: e.clientY }),
+    onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => drag && setDrag({ ...drag, x: e.clientX, y: e.clientY }),
     onPointerUp: () => {
-      setCiagne(null);
-      if (ciagne && Math.hypot(ciagne.x - ciagne.odX, ciagne.y - ciagne.odY) > 2) onDragEnd?.(unproject(widok.view, widok.size, { x, y }));
+      setDrag(null);
+      if (drag && Math.hypot(drag.x - drag.fromX, drag.y - drag.fromY) > 2) onDragEnd?.(unproject(context.view, context.size, { x, y }));
     },
-    onPointerCancel: () => setCiagne(null),
+    onPointerCancel: () => setDrag(null),
   };
   return (
     <div
-      data-nad-mapa=""
+      data-map-overlay=""
       className={cn("pointer-events-auto absolute flex size-0 justify-center *:flex-none", anchor === "bottom" ? "items-end" : "items-center", draggable && "cursor-grab touch-none active:cursor-grabbing")}
       style={{ left: x.toFixed(1) + "px", top: y.toFixed(1) + "px" }}
-      {...przeciaganie}
+      {...dragHandlers}
     >
       {children}
     </div>
