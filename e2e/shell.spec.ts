@@ -109,7 +109,10 @@ test.describe("powłoka aplikacji", () => {
     ).toBeVisible();
     await expect(nawigacja).toBeHidden();
 
-    await page.keyboard.press("Control+\\");
-    await expect(nawigacja).toBeVisible();
+    // A shortcut pressed before hydration is lost, so press it again; it toggles, so only while still hidden
+    await expect(async () => {
+      if (await nawigacja.isHidden()) await page.keyboard.press("Control+\\");
+      await expect(nawigacja).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
   });
 });
