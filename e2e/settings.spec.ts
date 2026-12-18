@@ -347,7 +347,8 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
 
     await page.goto("/ustawienia/konto");
     const karta = page.getByTestId("export-card");
-    await expect(karta.getByText("Ostatni eksport: nigdy")).toBeVisible();
+    // The streamed page is briefly in the DOM twice, once hidden
+    await expect(karta.getByText("Ostatni eksport: nigdy").filter({ visible: true })).toBeVisible();
     const [pobranie] = await Promise.all([
       page.waitForEvent("download"),
       karta.getByRole("button", { name: "Pobierz .json" }).click(),
