@@ -1,7 +1,6 @@
 "use client";
 
-// Dolne sekcje Dziś (CMTodayFlow .cols / CMEmptyToday .g2; spec makiety §6): „Tydzień” i „Nawyki” w lewej
-// kolumnie, „Wniosek”, „Sen”, odnowienie (i „Wskazówka” nowego konta) w prawej. Nowe konto przesuwa numery o 1.
+// The lower sections of Today. A new account shifts the section numbers by 1.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -34,36 +33,34 @@ export function TodayLower({
   nowMin: number;
   evening: boolean;
   busy: Busy[];
-  // Nowe konto: dwie równe kolumny, numeracja od 04, „Wskazówka”
   fresh: boolean;
   onToggleHabit: (habitId: string, qty?: number) => void;
   onCreateHabit: () => void;
   onSleep: () => void;
-  // „Przenieś na …” z „Wniosku”: okno „Zostaw albo przenieś” z własnym terminem
   onMove: (block: TodayBlock, own: { date: IsoDate; startMin: number }) => void;
 }) {
   const { profile, today, trip } = data;
-  const nr = (n: number) => `0${n + (fresh ? 1 : 0)}`;
-  const godz = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, profile.clock);
-  const koniec = addDays(data.weekStartDate, 6);
-  const tydzien = weekTable(blocks, data.categories, data.weekStartDate, today);
+  const sectionNo = (n: number) => `0${n + (fresh ? 1 : 0)}`;
+  const time = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, profile.clock);
+  const weekEnd = addDays(data.weekStartDate, 6);
+  const week = weekTable(blocks, data.categories, data.weekStartDate, today);
 
-  // „Przenieś na …” = dzisiejszy blok po 18:00 na start najlepszego okna: dziś, jeśli jeszcze zdąży, inaczej jutro.
-  // W trakcie wyjazdu nic nie sugerujemy
-  const wniosek = startInsight(blocks, today);
-  const kandydat = wniosek.candidate && wniosek.best && trip?.trip.mode !== "on" ? wniosek.candidate : null;
-  const cel = kandydat
+  // Today's block after 18:00 goes to the start of the best span: today if there is still time, otherwise tomorrow.
+  // Nothing is suggested during a trip
+  const insight = startInsight(blocks, today);
+  const candidate = insight.candidate && insight.best && trip?.trip.mode !== "on" ? insight.candidate : null;
+  const target = candidate
     ? (() => {
-        const startMin = wniosek.best!.from * 60;
+        const startMin = insight.best!.from * 60;
         const date = !evening && startMin >= nowMin + 15 ? today : addDays(today, 1);
         const free = !busy.some(
-          (z) =>
-            z.day === date &&
-            z.startMin < startMin + kandydat.durationMin &&
-            z.endMin > startMin &&
-            !(z.day === today && z.startMin === kandydat.startMin),
+          (other) =>
+            other.day === date &&
+            other.startMin < startMin + candidate.durationMin &&
+            other.endMin > startMin &&
+            !(other.day === today && other.startMin === candidate.startMin),
         );
-        return { date, startMin, free, label: date === today ? godz(startMin) : `jutro ${godz(startMin)}` };
+        return { date, startMin, free, label: date === today ? time(startMin) : `jutro ${time(startMin)}` };
       })()
     : null;
 
@@ -71,10 +68,10 @@ export function TodayLower({
     <div className={`grid items-start gap-4 max-[1180px]:grid-cols-1 ${fresh ? "grid-cols-2" : "grid-cols-[minmax(0,1fr)_340px]"}`}>
       <div className="flex min-w-0 flex-col gap-4">
         <WeekTable
-          table={tydzien}
-          empty={tydzien.rows.length === 0}
-          range={`${Number(data.weekStartDate.slice(8))}–${Number(koniec.slice(8))}.${koniec.slice(5, 7)}`}
-          num={nr(3)}
+          table={week}
+          empty={week.rows.length === 0}
+          range={`${Number(data.weekStartDate.slice(8))}–${Number(weekEnd.slice(8))}.${weekEnd.slice(5, 7)}`}
+          num={sectionNo(3)}
         />
         <TodayHabits
           habits={todayHabits({ today, weekStart: profile.weekStart, habits: data.habits, checks: data.checks })}
@@ -84,23 +81,23 @@ export function TodayLower({
           onCreate={onCreateHabit}
           today={today}
           clock={profile.clock}
-          num={nr(4)}
+          num={sectionNo(4)}
           progress={data.progress}
         />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         {trip?.trip.mode === "soon" && <TripSoonCard trip={trip} nowMin={nowMin} />}
         <InsightCard
-          insight={wniosek}
-          num={nr(5)}
+          insight={insight}
+          num={sectionNo(5)}
           clock={profile.clock}
-          target={cel}
+          target={target}
           onMove={() => {
-            const b = kandydat && blocks.find((x) => x.blockId === kandydat.blockId && x.origDate === kandydat.origDate);
-            if (b && cel) onMove(b, { date: cel.date, startMin: cel.startMin });
+            const b = candidate && blocks.find((x) => x.blockId === candidate.blockId && x.origDate === candidate.origDate);
+            if (b && target) onMove(b, { date: target.date, startMin: target.startMin });
           }}
         />
-        <SleepChart logs={data.sleepLogs} goalMin={profile.sleepGoalMin} today={today} num={nr(6)} onAdd={onSleep} />
+        <SleepChart logs={data.sleepLogs} goalMin={profile.sleepGoalMin} today={today} num={sectionNo(6)} onAdd={onSleep} />
         {!trip && <RenewalCard renewal={data.renewal} currency={profile.currency} />}
         {fresh && <TipCard />}
       </div>

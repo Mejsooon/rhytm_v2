@@ -1,7 +1,7 @@
 "use client";
 
-// Dodawanie na Dziś: przycisk dzielony „Dodaj blok” z menu „Więcej sposobów dodawania” i okna dodawania
-// (bieg, aktywność, sen, nowy blok, nowy nawyk). Stan okien trzyma today-view; „Szybko dodaj…” otwiera okno powłoki.
+// Adding on Today: the split button with its menu and the dialogs. today-view holds the dialogs' state; "Szybko dodaj…"
+// opens the shell's dialog.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Plus } from "lucide-react";
@@ -23,7 +23,6 @@ import type { TodayData } from "./load-today";
 
 export type AddWindow = "bieg" | "aktywnosc" | "sen" | null;
 
-// .btn.p z makiety CMTodayFlow (36 px, promień 6)
 const BTN_P = "h-9 rounded-md px-4 shadow-none hover:bg-primary/90 has-[>svg]:px-3.5";
 
 export function AddButton({
@@ -33,13 +32,12 @@ export function AddButton({
   onGym,
 }: {
   onBlock: () => void;
-  onWindow: (okno: AddWindow) => void;
+  onWindow: (dialog: AddWindow) => void;
   onHabit: () => void;
   onGym: () => void;
 }) {
   const [menu, setMenu] = useState(false);
-  const pozycje: [string, () => void][] = [
-    // Jedno okno szybkiego dodawania: to z powłoki (QuickAddHost)
+  const items: [string, () => void][] = [
     ["Szybko dodaj…", () => window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: {} }))],
     ["Zapisz bieg", () => onWindow("bieg")],
     ["Rozpocznij trening", onGym],
@@ -48,7 +46,6 @@ export function AddButton({
     ["Nowy nawyk", onHabit],
   ];
   return (
-    // Przycisk dzielony „Dodaj blok” + strzałka z menu (makieta: .btn.p)
     <div className="flex">
       <Button onClick={onBlock} className={`${BTN_P} rounded-r-none`}>
         <Plus size={15} aria-hidden="true" />
@@ -66,17 +63,17 @@ export function AddButton({
           </Button>
         }
       >
-        {pozycje.map(([nazwa, akcja], i) => (
+        {items.map(([name, action], i) => (
           <button
-            key={nazwa}
+            key={name}
             type="button"
             className={MENU_ITEM}
             onClick={() => {
               setMenu(false);
-              akcja();
+              action();
             }}
           >
-            {nazwa}
+            {name}
             {i === 0 && <Kbd className="ml-auto">Ctrl⇧K</Kbd>}
           </button>
         ))}
@@ -87,26 +84,26 @@ export function AddButton({
 
 export function AddDialogs({
   data,
-  zegar,
-  okno,
-  setOkno,
-  nowyBlok,
-  setNowyBlok,
-  nowyNawyk,
-  setNowyNawyk,
+  clockText,
+  dialog,
+  setDialog,
+  newBlock,
+  setNewBlock,
+  newHabit,
+  setNewHabit,
 }: {
   data: TodayData;
-  zegar: string;
-  okno: AddWindow;
-  setOkno: (okno: AddWindow) => void;
-  nowyBlok: BlockDialogInitial | null;
-  setNowyBlok: (b: BlockDialogInitial | null) => void;
-  nowyNawyk: boolean;
-  setNowyNawyk: (o: boolean) => void;
+  clockText: string;
+  dialog: AddWindow;
+  setDialog: (dialog: AddWindow) => void;
+  newBlock: BlockDialogInitial | null;
+  setNewBlock: (b: BlockDialogInitial | null) => void;
+  newHabit: boolean;
+  setNewHabit: (o: boolean) => void;
 }) {
   const router = useRouter();
   const { profile, today } = data;
-  const profilSportu = {
+  const sportProfile = {
     timezone: profile.timezone,
     weekStart: profile.weekStart,
     clock: profile.clock,
@@ -116,35 +113,35 @@ export function AddDialogs({
     kmGoalOn: profile.kmGoalOn,
     weeklyKmGoal: profile.weeklyKmGoal,
   };
-  const zamknij = () => {
-    setOkno(null);
+  const close = () => {
+    setDialog(null);
     router.refresh();
   };
   return (
     <>
-      {okno === "bieg" && (
+      {dialog === "bieg" && (
         <RunSteps
           date={today}
-          start={zegar}
+          start={clockText}
           today={today}
-          profile={profilSportu}
+          profile={sportProfile}
           items={data.sportItems}
-          {...runContext(data.sportItems, profilSportu, today)}
-          // Szablony i plan tygodnia są w Sporcie, więc tam otwiera się okno planowania
+          {...runContext(data.sportItems, sportProfile, today)}
+          // Templates and the week plan are in Sport, so the planning dialog opens there
           onPlan={({ runKind, distanceText }) => {
-            setOkno(null);
+            setDialog(null);
             router.push(`/sport?${new URLSearchParams({ plan: addDays(today, 1), rodzaj: runKind ?? "easy", ...(distanceText && { km: distanceText }) })}`);
           }}
-          onClose={zamknij}
+          onClose={close}
         />
       )}
-      {okno === "aktywnosc" && (
-        <ActivitySteps date={today} start={zegar} today={today} profile={profilSportu} kinds={data.activityKinds} items={data.sportItems} onClose={zamknij} />
+      {dialog === "aktywnosc" && (
+        <ActivitySteps date={today} start={clockText} today={today} profile={sportProfile} kinds={data.activityKinds} items={data.sportItems} onClose={close} />
       )}
-      {okno === "sen" && (
+      {dialog === "sen" && (
         <SleepDialog
           open
-          onOpenChange={(otwarte) => !otwarte && zamknij()}
+          onOpenChange={(open) => !open && close()}
           date={nightToLog(data.sleepLogs, today)}
           logs={data.sleepLogs}
           goalMin={profile.sleepGoalMin}
@@ -152,10 +149,10 @@ export function AddDialogs({
           today={today}
         />
       )}
-      {nowyBlok && (
+      {newBlock && (
         <BlockDialog
           mode="create"
-          initial={nowyBlok}
+          initial={newBlock}
           categories={data.categories}
           projects={data.projects}
           projectCategoryId={data.projectCategoryId}
@@ -163,21 +160,20 @@ export function AddDialogs({
           weekStart={profile.weekStart}
           today={today}
           onSaved={() => {
-            setNowyBlok(null);
-            // Akcje bloku odświeżają tylko /kalendarz, więc Dziś pobiera dane sam
+            setNewBlock(null);
+            // Block actions refresh only /kalendarz, so Today loads the data itself
             router.refresh();
           }}
-          onCancel={() => setNowyBlok(null)}
-          // „Cofnij” w toaście usunął blok: Dziś pobiera dane sam
+          onCancel={() => setNewBlock(null)}
+          // "Cofnij" in the toast deleted the block: Today loads the data itself
           onUndone={() => router.refresh()}
         />
       )}
-      {/* Okno nowego nawyku z modułu Nawyki; akcja odświeża /dzis, a refresh dociąga dane od razu */}
-      {nowyNawyk && (
+      {newHabit && (
         <HabitDialog
           open
           onOpenChange={() => {
-            setNowyNawyk(false);
+            setNewHabit(false);
             router.refresh();
           }}
           weekStart={profile.weekStart}

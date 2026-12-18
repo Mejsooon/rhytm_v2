@@ -27,7 +27,7 @@ import { toast } from "sonner";
 import { activityKinds } from "@/features/sport/activities";
 import { QuickAddDialog } from "./quick-add-dialog";
 
-// Wtorek 17.11.2026
+// Tuesday 17.11.2026
 const props = {
   today: "2026-11-17" as const,
   nowMin: 620,
@@ -45,18 +45,18 @@ describe("QuickAddDialog", () => {
     saveRun.mockResolvedValue({ ok: true });
   });
 
-  it("rozpoznaje sport z listy: typ, dzień, godziny i czas trwania", async () => {
+  it("recognizes a sport from the list: type, day, times and duration", async () => {
     render(<QuickAddDialog {...props} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "pole dance sob 18:00–19:30");
-    const rozumiem = screen.getByTestId("rozumiem");
-    expect(within(rozumiem).getAllByText("Pole dance")).not.toHaveLength(0);
-    expect(within(rozumiem).getByText("sb 21.11")).toBeInTheDocument();
-    expect(within(rozumiem).getByText("18:00–19:30")).toBeInTheDocument();
-    expect(within(rozumiem).getByText("1 h 30 min")).toBeInTheDocument();
+    const understood = screen.getByTestId("recognized");
+    expect(within(understood).getAllByText("Pole dance")).not.toHaveLength(0);
+    expect(within(understood).getByText("sb 21.11")).toBeInTheDocument();
+    expect(within(understood).getByText("18:00–19:30")).toBeInTheDocument();
+    expect(within(understood).getByText("1 h 30 min")).toBeInTheDocument();
     expect(screen.getByText("Zapiszemy jako trening „Pole dance” w Sporcie, w jej kolorze.")).toBeInTheDocument();
   });
 
-  it("Enter zapisuje sport istniejącą akcją aktywności i odświeża stronę", async () => {
+  it("Enter saves the sport with the existing activity action and refreshes the page", async () => {
     render(<QuickAddDialog {...props} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "tenis sob 10–12{Enter}");
     expect(saveActivity).toHaveBeenCalledWith(
@@ -66,14 +66,14 @@ describe("QuickAddDialog", () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
-  it("bieg z dystansem zapisuje zaplanowany bieg", async () => {
+  it("a run with a distance is saved as a planned run", async () => {
     render(<QuickAddDialog {...props} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "bieg 10 km jutro 18:00{Enter}");
     expect(saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-18", start: "18:00", distanceKm: 10 }));
     expect(toast.success).toHaveBeenCalledWith("Dodano: bieg · jutro, śr 18.11, 18:00", { duration: 6000 });
   });
 
-  it("siłownia w przyszłości planuje trening z szablonu, także przez północ", async () => {
+  it("gym in the future plans a workout from a template, also across midnight", async () => {
     planGymSession.mockResolvedValue({ ok: true, id: "plan", before: null });
     render(<QuickAddDialog {...props} templates={[{ id: "t1", name: "Push" }]} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "siłownia push jutro 23:00{Enter}");
@@ -89,39 +89,39 @@ describe("QuickAddDialog", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("siłownia dziś otwiera wpis treningu", async () => {
-    openGymLog.mockResolvedValue({ ok: true, id: "wpis" });
+  it("gym today opens the workout log", async () => {
+    openGymLog.mockResolvedValue({ ok: true, id: "log" });
     render(<QuickAddDialog {...props} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "siłownia dziś 9:00{Enter}");
     expect(openGymLog).toHaveBeenCalledWith({ date: "2026-11-17", start: "09:00", templateId: undefined });
-    expect(push).toHaveBeenCalledWith("/sport/trening/wpis?data=2026-11-17&godzina=09:00");
+    expect(push).toHaveBeenCalledWith("/sport/trening/log?data=2026-11-17&godzina=09:00");
     expect(planGymSession).not.toHaveBeenCalled();
   });
 
-  it("siłownia dziś o późniejszej godzinie to plan, a bez godziny wpis", async () => {
+  it("gym today at a later time is a plan, and without a time a log", async () => {
     planGymSession.mockResolvedValue({ ok: true, id: "plan", before: null });
-    openGymLog.mockResolvedValue({ ok: true, id: "wpis" });
+    openGymLog.mockResolvedValue({ ok: true, id: "log" });
     const { unmount } = render(<QuickAddDialog {...props} />);
-    const pole = () => screen.getByRole("textbox", { name: "Co chcesz dodać?" });
-    await userEvent.type(pole(), "siłownia dziś 18:00–19:15{Enter}");
+    const field = () => screen.getByRole("textbox", { name: "Co chcesz dodać?" });
+    await userEvent.type(field(), "siłownia dziś 18:00–19:15{Enter}");
     expect(planGymSession).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-17", start: "18:00", end: "19:15", endDate: "2026-11-17" }));
     expect(openGymLog).not.toHaveBeenCalled();
     unmount();
     render(<QuickAddDialog {...props} />);
-    await userEvent.type(pole(), "siłownia dziś{Enter}");
+    await userEvent.type(field(), "siłownia dziś{Enter}");
     expect(openGymLog).toHaveBeenCalledWith({ date: "2026-11-17", start: undefined, templateId: undefined });
     expect(planGymSession).toHaveBeenCalledTimes(1);
   });
 
-  it("szybki sen zachowuje pobudki", async () => {
+  it("quick sleep keeps the wake-ups", async () => {
     saveSleepLog.mockResolvedValue({ ok: true });
-    const wpis = { date: "2026-11-17", sleptAt: "23:00", wokeAt: "06:30", feeling: 4, tags: ["Stres"], note: "x", wakeups: 2 };
-    render(<QuickAddDialog {...props} sleepLogs={[wpis]} />);
+    const log = { date: "2026-11-17", sleptAt: "23:00", wokeAt: "06:30", feeling: 4, tags: ["Stres"], note: "x", wakeups: 2 };
+    render(<QuickAddDialog {...props} sleepLogs={[log]} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "sen 23:40–7:10{Enter}");
-    expect(saveSleepLog).toHaveBeenCalledWith({ ...wpis, sleptAt: "23:40", wokeAt: "07:10" });
+    expect(saveSleepLog).toHaveBeenCalledWith({ ...log, sleptAt: "23:40", wokeAt: "07:10" });
   });
 
-  it("nawyk przy pełnej liście na Dziś zapisuje się bez niej i toast o tym mówi", async () => {
+  it("a habit with a full list on Today is saved without it, and the toast says so", async () => {
     createHabit.mockResolvedValue({ ok: true, id: "n", hiddenFromToday: true });
     render(<QuickAddDialog {...props} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "nawyk joga{Enter}");
@@ -132,7 +132,7 @@ describe("QuickAddDialog", () => {
     });
   });
 
-  it("puste pole: bez „Rozpoznane”, „Dodaj” wyłączony, pełny formularz przekazuje typ", async () => {
+  it("empty field: no \"Rozpoznane\", \"Dodaj\" disabled, the full form passes the type", async () => {
     render(<QuickAddDialog {...props} />);
     expect(screen.queryByText("Rozpoznane")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Dodaj" })).toBeDisabled();
@@ -140,7 +140,7 @@ describe("QuickAddDialog", () => {
     expect(props.onFullForm).toHaveBeenCalledWith("block");
   });
 
-  it("blok bez nazwy pokazuje błąd i nic nie zapisuje", async () => {
+  it("a block without a name shows an error and saves nothing", async () => {
     render(<QuickAddDialog {...props} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "blok jutro 9:00{Enter}");
     expect(screen.getByRole("alert")).toHaveTextContent("Dopisz nazwę.");

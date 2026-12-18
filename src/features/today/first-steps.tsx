@@ -1,7 +1,5 @@
 "use client";
 
-// „02 · Pierwsze kroki” na Dziś wg CMEmptyToday (.pn, .st-l, .bdg, .alrt; spec makiety §6), najwyżej 5 kroków.
-// Każdy krok zalicza się z danych albo ręcznie. Na shadcn (Progress, Checkbox, Button).
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,13 +13,11 @@ import type { ActionResult } from "@/lib/action-result";
 import { setFirstStep, setFirstStepsHidden } from "./actions";
 import type { FirstStepKey, FirstStepsState } from "./first-steps-model";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-// .btn.s z makiety (32 px)
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const BTN_S = "h-8 px-3";
 
-// Teksty z CMEmptyToday; `href` = strona,
-// bez niego krok otwiera okno na Dziś.
-const KROKI: { k: FirstStepKey; title: string; sub: string; cta: string; href?: string }[] = [
+// `href` = its page; a step without it opens a dialog on Today
+const STEPS: { k: FirstStepKey; title: string; sub: string; cta: string; href?: string }[] = [
   { k: "blok", title: "Dodaj pierwszy blok", sub: "Zaplanuj czas i wpisz zadania na ten blok.", cta: "Dodaj blok" },
   { k: "nawyk", title: "Utwórz pierwszy nawyk", sub: "Codziennie albo w wybrane dni tygodnia.", cta: "Dodaj nawyk" },
   { k: "sen", title: "Zapisz pierwszą noc", sub: "Godzina zaśnięcia i pobudki.", cta: "Zapisz sen" },
@@ -36,99 +32,99 @@ export function FirstSteps({
 }: {
   done: FirstStepsState;
   num?: string;
-  onOpen: (krok: "blok" | "nawyk" | "sen") => void;
+  onOpen: (step: "blok" | "nawyk" | "sen") => void;
 }) {
   const router = useRouter();
-  // Ręczne kliknięcia widać od razu; po odświeżeniu przychodzą już z serwera
-  const [reczne, setReczne] = useState<Partial<Record<FirstStepKey, boolean>>>({});
-  const [ukryta, setUkryta] = useState(false);
-  const zrobione = (k: FirstStepKey) => reczne[k] ?? done[k] ?? false;
-  const kroki = KROKI.filter((s) => done[s.k] !== undefined);
-  const ile = kroki.filter((s) => zrobione(s.k)).length;
+  // Manual clicks show at once; after a refresh they come from the server
+  const [manual, setManual] = useState<Partial<Record<FirstStepKey, boolean>>>({});
+  const [isHidden, setIsHidden] = useState(false);
+  const isDone = (k: FirstStepKey) => manual[k] ?? done[k] ?? false;
+  const steps = STEPS.filter((s) => done[s.k] !== undefined);
+  const doneCount = steps.filter((s) => isDone(s.k)).length;
 
-  async function zapisz(akcja: () => Promise<ActionResult>, cofnij: () => void) {
-    const wynik = await akcja().catch(() => null);
-    if (wynik?.ok) {
+  async function save(action: () => Promise<ActionResult>, undo: () => void) {
+    const result = await action().catch(() => null);
+    if (result?.ok) {
       router.refresh();
       return;
     }
-    cofnij();
-    toast.error(wynik?.message ?? BLAD_ZAPISU);
+    undo();
+    toast.error(result?.message ?? SAVE_ERROR);
   }
 
-  function ukryj(czy: boolean) {
-    setUkryta(czy);
-    // Bez odświeżenia przy ukrywaniu: pasek z „Pokaż” ma zostać na ekranie
-    void setFirstStepsHidden(czy)
+  function setHidden(hide: boolean) {
+    setIsHidden(hide);
+    // No refresh when hiding: the bar with "Pokaż" has to stay on the screen
+    void setFirstStepsHidden(hide)
       .catch(() => null)
-      .then((wynik) => {
-        if (wynik?.ok) return;
-        setUkryta(!czy);
-        toast.error(wynik?.message ?? BLAD_ZAPISU);
+      .then((result) => {
+        if (result?.ok) return;
+        setIsHidden(!hide);
+        toast.error(result?.message ?? SAVE_ERROR);
       });
   }
 
-  if (ukryta) {
+  if (isHidden) {
     return (
       <div role="status" className="flex items-start gap-2.5 rounded-lg border border-black/[.07] bg-black/[.02] px-3 py-2.5 text-[13.5px] text-[#3f3f46]">
         <span className="flex-1">Lista „Pierwsze kroki” jest ukryta. Wrócisz do niej z menu Pomoc i opinie.</span>
-        <UiButton variant="outline" size="sm" className={BTN_S} onClick={() => ukryj(false)}>
+        <UiButton variant="outline" size="sm" className={BTN_S} onClick={() => setHidden(false)}>
           Pokaż
         </UiButton>
       </div>
     );
   }
 
-  const zostalo = kroki.length - ile;
-  const forma = rowsForm(zostalo);
-  const notatka =
-    zostalo === 0
+  const remaining = steps.length - doneCount;
+  const form = rowsForm(remaining);
+  const note =
+    remaining === 0
       ? "Gotowe. Możesz ukryć tę listę."
-      : `Jeszcze ${zostalo} ${forma === "one" ? "krok" : forma === "few" ? "kroki" : "kroków"} do pełnego ekranu „Dziś”.`;
+      : `Jeszcze ${remaining} ${form === "one" ? "krok" : form === "few" ? "kroki" : "kroków"} do pełnego ekranu „Dziś”.`;
 
   return (
     <section aria-label="Pierwsze kroki" className="min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
         <span className="kk whitespace-nowrap">
-          :: {num} · <b>Pierwsze kroki</b> · <b className="font-mono">{`${ile} z ${kroki.length}`}</b>
+          :: {num} · <b>Pierwsze kroki</b> · <b className="font-mono">{`${doneCount} z ${steps.length}`}</b>
         </span>
-        <UiButton variant="ghost" size="sm" className={BTN_S} onClick={() => ukryj(true)}>
+        <UiButton variant="ghost" size="sm" className={BTN_S} onClick={() => setHidden(true)}>
           Ukryj
         </UiButton>
       </div>
       <div className="flex flex-col gap-2 px-6 py-4">
         <Progress
           aria-label="Postęp pierwszych kroków"
-          value={(100 * ile) / kroki.length}
+          value={(100 * doneCount) / steps.length}
           className="bg-[rgba(63,115,80,.2)] *:data-[slot=progress-indicator]:bg-[#3f7350]"
         />
-        <span className="text-[13px] text-muted-foreground">{notatka}</span>
+        <span className="text-[13px] text-muted-foreground">{note}</span>
       </div>
       <ol className="m-0 list-none p-0">
-        {kroki.map((s) => {
-          const jest = zrobione(s.k);
+        {steps.map((s) => {
+          const checked = isDone(s.k);
           return (
             <li
               key={s.k}
               className="grid min-h-14 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-t border-black/[.07] px-6"
             >
               <Checkbox
-                checked={jest}
-                aria-label={`${jest ? "Odznacz" : "Oznacz jako zrobione"}: ${s.title}`}
+                checked={checked}
+                aria-label={`${checked ? "Odznacz" : "Oznacz jako zrobione"}: ${s.title}`}
                 onCheckedChange={() => {
-                  setReczne((r) => ({ ...r, [s.k]: !jest }));
-                  void zapisz(
-                    () => setFirstStep(s.k, !jest),
-                    () => setReczne((r) => ({ ...r, [s.k]: jest })),
+                  setManual((r) => ({ ...r, [s.k]: !checked }));
+                  void save(
+                    () => setFirstStep(s.k, !checked),
+                    () => setManual((r) => ({ ...r, [s.k]: checked })),
                   );
                 }}
                 className="size-4 cursor-pointer rounded-[4px] bg-white data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white"
               />
               <span className="min-w-0">
-                <b className={`block font-medium ${jest ? "text-muted-foreground" : "text-[#18181b]"}`}>{s.title}</b>
+                <b className={`block font-medium ${checked ? "text-muted-foreground" : "text-[#18181b]"}`}>{s.title}</b>
                 <small className="block text-[12.5px] text-muted-foreground">{s.sub}</small>
               </span>
-              {jest ? (
+              {checked ? (
                 <span className="inline-flex h-[22px] items-center gap-1.5 rounded-[4px] bg-[rgba(63,115,80,.1)] px-2 text-xs font-medium whitespace-nowrap text-[#2f5239]">
                   <i aria-hidden="true" className="size-1.5 rounded-[2px] bg-current" />
                   Zrobione

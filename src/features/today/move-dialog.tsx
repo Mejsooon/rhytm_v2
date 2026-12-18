@@ -1,7 +1,6 @@
 "use client";
 
-// Okno „Zostaw albo przenieś” (CMMoveBlock: .dlg-mv, .rg, .rgi, .tg, .chip, .mv-own; spec makiety §5) na shadcn
-// Dialog, RadioGroup i ToggleGroup. Komponent tylko pokazuje i woła callbacki; zapis podpina rodzic.
+// The "Zostaw albo przenieś" dialog only displays and calls callbacks; the parent does the saving.
 import { useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
@@ -14,21 +13,18 @@ import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { dayChoices, freeStarts, moveProposals, slotShort, type Busy } from "./slots-model";
-import { POWODY, type MissReason, type TodayBlock } from "./status-model";
+import { MISS_REASONS, type MissReason, type TodayBlock } from "./status-model";
 
-const DNI = ["pn", "wt", "śr", "czw", "pt", "sob", "nd"];
-// Godziny startu „Własnego terminu” z makiety; dochodzą do nich wolne starty dnia
-const STARTY = [420, 600, 780, 900, 1050, 1200];
+const DAYS = ["pn", "wt", "śr", "czw", "pt", "sob", "nd"];
+const START_TIMES = [420, 600, 780, 900, 1050, 1200];
 
-// .rgi: karta-opcja z kółkiem; zaznaczona = czarna ramka
 export const RGI =
   "flex cursor-pointer items-start gap-2.5 rounded-lg border border-black/[.07] bg-white px-3 py-2.5 text-left hover:bg-black/[.02] has-focus-visible:shadow-focus has-data-[state=checked]:border-[#18181b]";
 const RGI_B = "block text-sm font-medium whitespace-nowrap";
 const RGI_S = "mt-0.5 block text-[12.5px] whitespace-nowrap text-muted-foreground";
-// .chip: 30 px, wybrany czarny; .chip.free z kropką „wolne w kalendarzu”
 export const CHIP =
   "h-[30px] rounded-md border border-black/10 bg-white px-2.5 text-[13px] text-[#3f3f46] shadow-xs hover:bg-black/[.03] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white";
-export const KROPKA =
+export const DOT =
   "relative pl-5 before:absolute before:top-1/2 before:left-[9px] before:-mt-[3px] before:size-1.5 before:rounded-[2px] before:bg-[#3f7350] data-[state=on]:before:bg-[#86cfa0]";
 
 export function MoveDialog({
@@ -49,75 +45,74 @@ export function MoveDialog({
   nowMin: number;
   clock: "24" | "12";
   categoryName: string | null;
-  // Wejście z „05 · Wniosek”: od razu „Własny termin” z tym dniem i godziną
+  // Entry from "05 · Wniosek": opens on the own slot with this day and time
   initialOwn?: { date: IsoDate; startMin: number };
   onLeave: (reason: MissReason | null) => Promise<void>;
   onMove: (to: { date: IsoDate; startMin: number }, scope: "all" | "rest") => Promise<void>;
   onClose: () => void;
 }) {
-  const [propozycje] = useState(() =>
+  const [proposals] = useState(() =>
     moveProposals({ durationMin: block.durationMin, sameStartMin: block.startMin, busy, today, nowMin, clock }),
   );
-  // „Co przenieść?” tylko, gdy część zadań jest zrobiona, a część nie
-  const czesciowo = block.tasksDone > 0 && block.tasksDone < block.tasksTotal;
-  const [opcja, setOpcja] = useState<"leave" | "move">("move");
-  const [powod, setPowod] = useState<MissReason | null>(null);
-  const [zakres, setZakres] = useState<"all" | "rest">(czesciowo ? "rest" : "all");
-  const [slot, setSlot] = useState<number | "own">(initialOwn || propozycje.length === 0 ? "own" : 0);
-  // Własny termin startuje od pierwszej propozycji (wolne miejsce), bez niej: jutro o tej samej porze
-  const [wlasny, setWlasny] = useState(
-    () => initialOwn ?? propozycje[0] ?? { date: addDays(today, 1), startMin: block.startMin },
+  // "Co przenieść?" only when some tasks are done and some are not
+  const partlyDone = block.tasksDone > 0 && block.tasksDone < block.tasksTotal;
+  const [option, setOption] = useState<"leave" | "move">("move");
+  const [reason, setReason] = useState<MissReason | null>(null);
+  const [scope, setScope] = useState<"all" | "rest">(partlyDone ? "rest" : "all");
+  const [slot, setSlot] = useState<number | "own">(initialOwn || proposals.length === 0 ? "own" : 0);
+  // The own slot starts from the first proposal (a free place), without one: tomorrow at the same time
+  const [own, setOwn] = useState(
+    () => initialOwn ?? proposals[0] ?? { date: addDays(today, 1), startMin: block.startMin },
   );
-  // Zapis w toku: ref blokuje drugi klik w tej samej klatce, stan rysuje `disabled`
-  const wToku = useRef(false);
-  const [zajete, setZajete] = useState(false);
+  // The ref blocks a second click in the same frame, the state renders `disabled`
+  const saving = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const godz = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
+  const time = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
   const h = Math.floor(block.durationMin / 60);
   const m = block.durationMin % 60;
-  const czas = h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
-  const wczoraj = addDays(today, -1);
-  const dzien =
+  const lengthText = h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
+  const yesterday = addDays(today, -1);
+  const dayText =
     block.day === today
       ? "Dziś"
-      : block.day === wczoraj
+      : block.day === yesterday
         ? "Wczoraj"
-        : `${DNI[weekdayOf(block.day) - 1]} ${Number(block.day.slice(8))}.${Number(block.day.slice(5, 7))}`;
-  const opis = [
-    `${dzien} ${godz(block.startMin)}–${godz(block.startMin + block.durationMin)}`,
+        : `${DAYS[weekdayOf(block.day) - 1]} ${Number(block.day.slice(8))}.${Number(block.day.slice(5, 7))}`;
+  const description = [
+    `${dayText} ${time(block.startMin)}–${time(block.startMin + block.durationMin)}`,
     categoryName,
     block.tasksTotal > 0 ? `${block.tasksDone}/${block.tasksTotal} zadań` : null,
   ]
     .filter(Boolean)
     .join(" · ");
 
-  const cel = slot === "own" ? wlasny : propozycje[slot];
-  // Chipy startu: godziny z makiety + wolne starty dnia; kropka = blok mieści się bez nakładania
-  const najwczesniej = wlasny.date === today ? nowMin + 15 : 0;
-  const wolny = (s: number) =>
-    s >= najwczesniej &&
+  const target = slot === "own" ? own : proposals[slot];
+  const earliest = own.date === today ? nowMin + 15 : 0;
+  const isFree = (s: number) =>
+    s >= earliest &&
     s + block.durationMin <= 1440 &&
-    !busy.some((b) => b.day === wlasny.date && b.startMin < s + block.durationMin && b.endMin > s);
-  const starty = [
-    ...new Set([...STARTY, ...freeStarts({ day: wlasny.date, durationMin: block.durationMin, busy, today, nowMin }), wlasny.startMin]),
+    !busy.some((b) => b.day === own.date && b.startMin < s + block.durationMin && b.endMin > s);
+  const starts = [
+    ...new Set([...START_TIMES, ...freeStarts({ day: own.date, durationMin: block.durationMin, busy, today, nowMin }), own.startMin]),
   ]
-    .filter((s) => s >= najwczesniej || s === wlasny.startMin)
+    .filter((s) => s >= earliest || s === own.startMin)
     .sort((a, b) => a - b);
-  const napis =
-    opcja === "leave" ? "Zostaw jako niezrobiony" : `Przenieś na ${slotShort(cel.date, cel.startMin, today, clock)}`;
+  const buttonText =
+    option === "leave" ? "Zostaw jako niezrobiony" : `Przenieś na ${slotShort(target.date, target.startMin, today, clock)}`;
 
-  async function zapisz() {
-    if (wToku.current) return;
-    wToku.current = true;
-    setZajete(true);
+  async function save() {
+    if (saving.current) return;
+    saving.current = true;
+    setSubmitting(true);
     try {
-      if (opcja === "leave") await onLeave(powod);
-      else await onMove({ date: cel.date, startMin: cel.startMin }, czesciowo ? zakres : "all");
+      if (option === "leave") await onLeave(reason);
+      else await onMove({ date: target.date, startMin: target.startMin }, partlyDone ? scope : "all");
     } catch {
-      // Błąd zapisu pokazuje rodzic (toast); tu tylko odblokowujemy przycisk
+      // The parent shows the save error (toast); here only the button is unlocked
     } finally {
-      wToku.current = false;
-      setZajete(false);
+      saving.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -126,12 +121,12 @@ export function MoveDialog({
       <DialogContent className="flex max-h-[calc(100vh-48px)] w-[560px] flex-col gap-2.5 overflow-auto p-6 sm:max-w-[560px]">
         <DialogTitle className="text-lg leading-6 font-medium tracking-[-.01em]">{`${block.title} — niezrobione?`}</DialogTitle>
         <DialogPrimitive.Description className="m-0 mb-1.5 font-mono text-sm text-[#6b6b73] tabular-nums">
-          {opis}
+          {description}
         </DialogPrimitive.Description>
         <RadioGroup
           aria-label="Co zrobić z blokiem"
-          value={opcja}
-          onValueChange={(v) => setOpcja(v as "leave" | "move")}
+          value={option}
+          onValueChange={(v) => setOption(v as "leave" | "move")}
           className="mb-1.5 gap-1.5"
         >
           <label className={RGI}>
@@ -150,37 +145,37 @@ export function MoveDialog({
           </label>
         </RadioGroup>
 
-        {opcja === "leave" ? (
+        {option === "leave" ? (
           <div className="flex flex-col gap-2.5">
             <span className="kk mt-1">Powód (opcjonalnie)</span>
             <ToggleGroup
               type="single"
               aria-label="Powód"
-              value={powod ?? ""}
-              // Drugi klik w wybrany powód odznacza go ("" = bez powodu)
-              onValueChange={(v) => setPowod((v || null) as MissReason | null)}
+              value={reason ?? ""}
+              // A second click on the selected reason clears it ("" = no reason)
+              onValueChange={(v) => setReason((v || null) as MissReason | null)}
               spacing={1.5}
               className="flex-wrap"
             >
-              {(Object.keys(POWODY) as MissReason[]).map((r) => (
+              {(Object.keys(MISS_REASONS) as MissReason[]).map((r) => (
                 <ToggleGroupItem key={r} value={r} className={CHIP}>
-                  {POWODY[r]}
+                  {MISS_REASONS[r]}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
           </div>
         ) : (
           <div className="flex flex-col gap-2.5">
-            {czesciowo && (
+            {partlyDone && (
               <>
                 <span className="kk mt-1">Co przenieść?</span>
                 <ToggleGroup
                   type="single"
                   variant="outline"
                   aria-label="Co przenieść"
-                  value={zakres}
-                  // Pojedynczy ToggleGroup pozwala odznaczyć wybór (""), a zakres musi zostać
-                  onValueChange={(v) => v && setZakres(v as "all" | "rest")}
+                  value={scope}
+                  // A single ToggleGroup allows clearing the choice (""), but a scope must stay
+                  onValueChange={(v) => v && setScope(v as "all" | "rest")}
                   className="self-start"
                 >
                   <ToggleGroupItem value="rest" className="h-8 px-3">
@@ -199,7 +194,7 @@ export function MoveDialog({
               onValueChange={(v) => setSlot(v === "own" ? "own" : Number(v))}
               className="mb-1.5 gap-1.5"
             >
-              {propozycje.map((p, i) => (
+              {proposals.map((p, i) => (
                 <label key={`${p.date}:${p.startMin}`} className={RGI}>
                   <RadioGroupItem value={String(i)} className="mt-0.5" />
                   <span>
@@ -217,14 +212,13 @@ export function MoveDialog({
               </label>
             </RadioGroup>
             {slot === "own" && (
-              // .mv-own: dzień, start z kropkami wolnych miejsc i koniec bloku
               <div className="flex flex-col gap-2.5 rounded-lg border border-black/[.07] bg-black/[.02] p-3">
                 <span className="kk">Dzień</span>
                 <ToggleGroup
                   type="single"
                   aria-label="Dzień"
-                  value={wlasny.date}
-                  onValueChange={(v) => v && setWlasny({ ...wlasny, date: v as IsoDate })}
+                  value={own.date}
+                  onValueChange={(v) => v && setOwn({ ...own, date: v as IsoDate })}
                   spacing={1.5}
                   className="flex-wrap"
                 >
@@ -238,24 +232,24 @@ export function MoveDialog({
                 <ToggleGroup
                   type="single"
                   aria-label="Godzina startu"
-                  value={String(wlasny.startMin)}
-                  onValueChange={(v) => v && setWlasny({ ...wlasny, startMin: Number(v) })}
+                  value={String(own.startMin)}
+                  onValueChange={(v) => v && setOwn({ ...own, startMin: Number(v) })}
                   spacing={1.5}
                   className="flex-wrap"
                 >
-                  {starty.map((s) => (
+                  {starts.map((s) => (
                     <ToggleGroupItem
                       key={s}
                       value={String(s)}
-                      aria-label={`${godz(s)}${wolny(s) ? ", wolne" : ""}`}
-                      className={cn(CHIP, "font-mono tabular-nums", wolny(s) && KROPKA)}
+                      aria-label={`${time(s)}${isFree(s) ? ", wolne" : ""}`}
+                      className={cn(CHIP, "font-mono tabular-nums", isFree(s) && DOT)}
                     >
-                      {godz(s)}
+                      {time(s)}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
                 <span className="font-mono text-xs text-[#52525b] tabular-nums">
-                  {`do ${godz(wlasny.startMin + block.durationMin)} · ${czas}, tyle co blok`}
+                  {`do ${time(own.startMin + block.durationMin)} · ${lengthText}, tyle co blok`}
                 </span>
               </div>
             )}
@@ -266,8 +260,8 @@ export function MoveDialog({
           <Button type="button" variant="outline" onClick={onClose}>
             Anuluj
           </Button>
-          <Button type="button" onClick={zapisz} disabled={zajete}>
-            {napis}
+          <Button type="button" onClick={save} disabled={submitting}>
+            {buttonText}
           </Button>
         </div>
       </DialogContent>

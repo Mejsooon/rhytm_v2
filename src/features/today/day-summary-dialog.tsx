@@ -1,7 +1,6 @@
 "use client";
 
-// Okno „Podsumuj dzień” (CMDaySummary: .dlg-sum, .sm-r, .tg, .chip, .sm-pick, .sm-mv; spec makiety §5) na shadcn
-// Dialog i ToggleGroup. Komponent tylko pokazuje i woła callbacki; zapis podpina rodzic.
+// The "Podsumuj dzień" dialog only displays and calls callbacks; the parent does the saving.
 import { useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
@@ -19,15 +18,15 @@ import { pendingLabel } from "./model";
 import { CHIP } from "./move-dialog";
 import { moveProposals, type Busy, type Proposal } from "./slots-model";
 import type { saveDaySummary } from "./status-actions";
-import { POWODY, pendingBlocks, suggestion, type MissReason, type TodayBlock } from "./status-model";
+import { MISS_REASONS, pendingBlocks, suggestion, type MissReason, type TodayBlock } from "./status-model";
 import { PASTEL } from "./today-stats";
 
-type Pozycja = Parameters<typeof saveDaySummary>[0]["items"][number];
-type Wybor = { s: "done" | "missed" | "move"; reason: MissReason | null; slot: number };
+type SummaryItem = Parameters<typeof saveDaySummary>[0]["items"][number];
+type Choice = { s: "done" | "missed" | "move"; reason: MissReason | null; slot: number };
 
-const DNI = ["pn", "wt", "śr", "czw", "pt", "sob", "nd"];
+const DAYS = ["pn", "wt", "śr", "czw", "pt", "sob", "nd"];
 
-// Posiłek bez wyboru zostaje do potwierdzenia na jutro, więc nie ma go w zapisie
+// A meal without a choice stays to be confirmed tomorrow, so it is not saved
 export type MealChoice = { id: string; status: "eaten" | "skipped" };
 
 export function DaySummaryDialog({
@@ -49,92 +48,89 @@ export function DaySummaryDialog({
   nowMin: number;
   clock: "24" | "12";
   evening: boolean;
-  // Kolor kropki wiersza
   categories?: CategoryRow[];
-  onSave: (items: Pozycja[], meals: MealChoice[]) => Promise<void>;
+  onSave: (items: SummaryItem[], meals: MealChoice[]) => Promise<void>;
   onClose: () => void;
 }) {
-  const lista = pendingBlocks(blocks, today);
-  // Propozycje liczone raz na otwarcie okna (jak w „Zostaw albo przenieś”)
-  const [propozycje] = useState(
+  const list = pendingBlocks(blocks, today);
+  // Proposals are computed once per opening of the dialog
+  const [proposals] = useState(
     () =>
       new Map<string, Proposal[]>(
-        lista.map((b) => [
+        list.map((b) => [
           b.key,
           moveProposals({ durationMin: b.durationMin, sameStartMin: b.startMin, busy, today, nowMin, clock }),
         ]),
       ),
   );
-  const [wybory, setWybory] = useState<Record<string, Wybor>>({});
-  const [posilki, setPosilki] = useState<Record<string, MealChoice["status"] | null>>({});
-  // Wiersz z otwartą listą „Zmień termin” (okno robi się szersze)
-  const [zmiana, setZmiana] = useState<string | null>(null);
-  // Zapis w toku: ref blokuje drugi klik w tej samej klatce, stan rysuje `disabled`
-  const wToku = useRef(false);
-  const [zajete, setZajete] = useState(false);
+  const [choices, setChoices] = useState<Record<string, Choice>>({});
+  const [mealChoices, setMealChoices] = useState<Record<string, MealChoice["status"] | null>>({});
+  const [changingKey, setChangingKey] = useState<string | null>(null);
+  // The ref blocks a second click in the same frame, the state renders `disabled`
+  const saving = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const slotyOf = (b: TodayBlock) => propozycje.get(b.key) ?? [];
-  // Start = domyślny wybór z sugestii; bez wolnych terminów „Przenieś” znika, a start to Niezrobione
-  const wyborOf = (b: TodayBlock): Wybor => {
-    if (wybory[b.key]) return wybory[b.key];
+  const slotsOf = (b: TodayBlock) => proposals.get(b.key) ?? [];
+  // Without free slots "Przenieś" disappears and the default is "Niezrobione"
+  const choiceOf = (b: TodayBlock): Choice => {
+    if (choices[b.key]) return choices[b.key];
     const pick = suggestion(b).pick;
-    return { s: pick === "move" && slotyOf(b).length === 0 ? "missed" : pick, reason: null, slot: 0 };
+    return { s: pick === "move" && slotsOf(b).length === 0 ? "missed" : pick, reason: null, slot: 0 };
   };
-  const ustaw = (b: TodayBlock, zm: Partial<Wybor>) =>
-    setWybory((w) => ({ ...w, [b.key]: { ...(w[b.key] ?? wyborOf(b)), ...zm } }));
+  const update = (b: TodayBlock, patch: Partial<Choice>) =>
+    setChoices((all) => ({ ...all, [b.key]: { ...(all[b.key] ?? choiceOf(b)), ...patch } }));
 
-  const godz = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
-  const wczoraj = addDays(today, -1);
-  const dzien = (d: IsoDate) =>
-    d === today ? "Dziś" : d === wczoraj ? "Wczoraj" : `${DNI[weekdayOf(d) - 1]} ${Number(d.slice(8))}.${Number(d.slice(5, 7))}`;
-  const kolor = (b: TodayBlock) => {
-    const k = categories.find((c) => c.id === b.categoryId);
-    return k ? (PASTEL[k.color.toLowerCase()] ?? "#c4c4cc") : "#c4c4cc";
-  };
-
-  // „ · 2/3 zadań”; z nawykami w bloku: „ · 3/4 zadań i nawyków”
-  const postep = (b: TodayBlock) => {
-    const wszystkie = b.tasksTotal + b.habitsTotal;
-    if (wszystkie === 0) return "";
-    const czego = b.habitsTotal === 0 ? "zadań" : b.tasksTotal === 0 ? "nawyków" : "zadań i nawyków";
-    return ` · ${b.tasksDone + b.habitsDone}/${wszystkie} ${czego}`;
+  const time = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
+  const yesterday = addDays(today, -1);
+  const formatDay = (d: IsoDate) =>
+    d === today ? "Dziś" : d === yesterday ? "Wczoraj" : `${DAYS[weekdayOf(d) - 1]} ${Number(d.slice(8))}.${Number(d.slice(5, 7))}`;
+  const colorOf = (b: TodayBlock) => {
+    const category = categories.find((c) => c.id === b.categoryId);
+    return category ? (PASTEL[category.color.toLowerCase()] ?? "#c4c4cc") : "#c4c4cc";
   };
 
-  const n = lista.length;
-  const wybranePosilki = meals.flatMap((m): MealChoice[] => {
-    const status = posilki[m.id];
+  const progressLabel = (b: TodayBlock) => {
+    const total = b.tasksTotal + b.habitsTotal;
+    if (total === 0) return "";
+    const unit = b.habitsTotal === 0 ? "zadań" : b.tasksTotal === 0 ? "nawyków" : "zadań i nawyków";
+    return ` · ${b.tasksDone + b.habitsDone}/${total} ${unit}`;
+  };
+
+  const n = list.length;
+  const chosenMeals = meals.flatMap((m): MealChoice[] => {
+    const status = mealChoices[m.id];
     return status ? [{ id: m.id, status }] : [];
   });
-  const doZapisu = n + wybranePosilki.length;
-  const czeka = pendingLabel(n, meals.length);
-  const opis = evening
-    ? `${DNI_PELNE[weekdayOf(today)]}, ${Number(today.slice(8))} ${MIESIACE_DOP[Number(today.slice(5, 7)) - 1]} · ${czeka}`
-    : `${czeka} (z dziś i wczoraj)`;
+  const saveCount = n + chosenMeals.length;
+  const pendingText = pendingLabel(n, meals.length);
+  const description = evening
+    ? `${DNI_PELNE[weekdayOf(today)]}, ${Number(today.slice(8))} ${MIESIACE_DOP[Number(today.slice(5, 7)) - 1]} · ${pendingText}`
+    : `${pendingText} (z dziś i wczoraj)`;
 
-  function wszystkoZrobione() {
-    setWybory(Object.fromEntries(lista.map((b) => [b.key, { ...wyborOf(b), s: "done" as const }])));
-    // „Resztę”: posiłek oznaczony już jako pominięty zostaje pominięty
-    setPosilki((p) => Object.fromEntries(meals.map((m) => [m.id, p[m.id] ?? "eaten"])));
+  function markAllDone() {
+    setChoices(Object.fromEntries(list.map((b) => [b.key, { ...choiceOf(b), s: "done" as const }])));
+    // "Resztę": a meal already marked as skipped stays skipped
+    setMealChoices((p) => Object.fromEntries(meals.map((m) => [m.id, p[m.id] ?? "eaten"])));
   }
 
-  async function zapisz() {
-    if (wToku.current) return;
-    wToku.current = true;
-    setZajete(true);
-    const pozycje = lista.map((b): Pozycja => {
-      const w = wyborOf(b);
-      if (w.s === "done") return { blockId: b.blockId, date: b.origDate, status: "done" };
-      if (w.s === "missed") return { blockId: b.blockId, date: b.origDate, status: "missed", reason: w.reason };
-      const cel = slotyOf(b)[w.slot];
-      return { blockId: b.blockId, date: b.origDate, status: "move", to: { date: cel.date, startMin: cel.startMin } };
+  async function save() {
+    if (saving.current) return;
+    saving.current = true;
+    setSubmitting(true);
+    const items = list.map((b): SummaryItem => {
+      const choice = choiceOf(b);
+      if (choice.s === "done") return { blockId: b.blockId, date: b.origDate, status: "done" };
+      if (choice.s === "missed") return { blockId: b.blockId, date: b.origDate, status: "missed", reason: choice.reason };
+      const target = slotsOf(b)[choice.slot];
+      return { blockId: b.blockId, date: b.origDate, status: "move", to: { date: target.date, startMin: target.startMin } };
     });
     try {
-      await onSave(pozycje, wybranePosilki);
+      await onSave(items, chosenMeals);
     } catch {
-      // Błąd zapisu pokazuje rodzic (toast); tu tylko odblokowujemy przycisk
+      // The parent shows the save error (toast); here only the button is unlocked
     } finally {
-      wToku.current = false;
-      setZajete(false);
+      saving.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -143,27 +139,26 @@ export function DaySummaryDialog({
       <DialogContent
         className={cn(
           "flex max-h-[calc(100vh-48px)] w-[560px] flex-col gap-2.5 overflow-auto p-6 transition-[width] duration-300 ease-[cubic-bezier(.16,1,.3,1)] sm:max-w-[calc(100vw-48px)]",
-          zmiana && "w-[900px]",
+          changingKey && "w-[900px]",
         )}
       >
         <DialogTitle className="text-lg leading-6 font-medium tracking-[-.01em]">Podsumuj dzień</DialogTitle>
-        <DialogPrimitive.Description className="m-0 mb-1.5 text-sm text-[#6b6b73]">{opis}</DialogPrimitive.Description>
+        <DialogPrimitive.Description className="m-0 mb-1.5 text-sm text-[#6b6b73]">{description}</DialogPrimitive.Description>
         {n + meals.length === 0 && (
           <p className="my-3 text-sm text-muted-foreground">Nic nie czeka na potwierdzenie.</p>
         )}
         {n > 0 && (
           <ul className="m-0 mt-1 flex list-none flex-col p-0">
-            {lista.map((b) => {
-              const w = wyborOf(b);
-              const sloty = slotyOf(b);
-              const sug = suggestion(b);
-              const cel = sloty[w.slot];
-              const meta = `${dzien(b.day)} ${godz(b.startMin)}–${godz(b.startMin + b.durationMin)}${postep(b)}`;
+            {list.map((b) => {
+              const choice = choiceOf(b);
+              const slots = slotsOf(b);
+              const suggested = suggestion(b);
+              const target = slots[choice.slot];
+              const meta = `${formatDay(b.day)} ${time(b.startMin)}–${time(b.startMin + b.durationMin)}${progressLabel(b)}`;
               return (
-                // .sm-r
                 <li key={b.key} className="flex flex-col gap-2 border-t border-black/[.07] py-3 first:border-t-0">
                   <div className="flex min-w-0 items-baseline gap-2">
-                    <i aria-hidden="true" className="size-2 flex-none self-center rounded-[3px]" style={{ background: kolor(b) }} />
+                    <i aria-hidden="true" className="size-2 flex-none self-center rounded-[3px]" style={{ background: colorOf(b) }} />
                     <b className="font-medium whitespace-nowrap">{b.title}</b>
                     <span className="truncate font-mono text-[11.5px] text-muted-foreground tabular-nums">{meta}</span>
                   </div>
@@ -172,9 +167,9 @@ export function DaySummaryDialog({
                       type="single"
                       variant="outline"
                       aria-label={`Status: ${b.title}`}
-                      value={w.s}
-                      // Pojedynczy ToggleGroup pozwala odznaczyć wybór (""), a status musi zostać
-                      onValueChange={(s) => s && ustaw(b, { s: s as Wybor["s"] })}
+                      value={choice.s}
+                      // A single ToggleGroup allows clearing the choice (""), but a status must stay
+                      onValueChange={(s) => s && update(b, { s: s as Choice["s"] })}
                     >
                       <ToggleGroupItem value="done" className="h-8 px-3">
                         Zrobione
@@ -182,54 +177,54 @@ export function DaySummaryDialog({
                       <ToggleGroupItem value="missed" className="h-8 px-3">
                         Niezrobione
                       </ToggleGroupItem>
-                      {sloty.length > 0 && (
+                      {slots.length > 0 && (
                         <ToggleGroupItem value="move" className="h-8 px-3">
                           Przenieś
                         </ToggleGroupItem>
                       )}
                     </ToggleGroup>
-                    <span className="text-[12.5px] text-muted-foreground">{`Sugestia: ${sug.verdict} — ${sug.detail}`}</span>
+                    <span className="text-[12.5px] text-muted-foreground">{`Sugestia: ${suggested.verdict} — ${suggested.detail}`}</span>
                   </div>
-                  {w.s === "missed" && (
+                  {choice.s === "missed" && (
                     <ToggleGroup
                       type="single"
                       aria-label={`Powód: ${b.title}`}
-                      value={w.reason ?? ""}
-                      // Drugi klik w wybrany powód odznacza go ("" = bez powodu)
-                      onValueChange={(r) => ustaw(b, { reason: (r || null) as MissReason | null })}
+                      value={choice.reason ?? ""}
+                      // A second click on the selected reason clears it ("" = no reason)
+                      onValueChange={(r) => update(b, { reason: (r || null) as MissReason | null })}
                       spacing={1.5}
                       className="flex-wrap"
                     >
-                      {(Object.keys(POWODY) as MissReason[]).map((r) => (
+                      {(Object.keys(MISS_REASONS) as MissReason[]).map((r) => (
                         <ToggleGroupItem key={r} value={r} className={CHIP}>
-                          {POWODY[r]}
+                          {MISS_REASONS[r]}
                         </ToggleGroupItem>
                       ))}
                     </ToggleGroup>
                   )}
-                  {w.s === "move" && cel && zmiana !== b.key && (
+                  {choice.s === "move" && target && changingKey !== b.key && (
                     <div className="flex items-center gap-2 text-[13px]">
                       <span className="kk">Na</span>
-                      <b className="font-medium whitespace-nowrap tabular-nums">{cel.label}</b>
-                      <Button type="button" variant="ghost" size="sm" className="h-8 px-3" onClick={() => setZmiana(b.key)}>
+                      <b className="font-medium whitespace-nowrap tabular-nums">{target.label}</b>
+                      <Button type="button" variant="ghost" size="sm" className="h-8 px-3" onClick={() => setChangingKey(b.key)}>
                         Zmień termin
                       </Button>
                     </div>
                   )}
-                  {w.s === "move" && zmiana === b.key && (
+                  {choice.s === "move" && changingKey === b.key && (
                     <div role="group" aria-label={`Wolne terminy: ${b.title}`} className="grid grid-cols-3 gap-1.5">
-                      {sloty.map((p, i) => (
+                      {slots.map((p, i) => (
                         <button
                           key={`${p.date}:${p.startMin}`}
                           type="button"
-                          aria-pressed={i === w.slot}
+                          aria-pressed={i === choice.slot}
                           onClick={() => {
-                            ustaw(b, { slot: i });
-                            setZmiana(null);
+                            update(b, { slot: i });
+                            setChangingKey(null);
                           }}
                           className={cn(
                             "flex cursor-pointer flex-col items-start gap-0.5 rounded-md border border-black/[.07] bg-white px-2 py-1.5 text-left whitespace-nowrap transition-colors outline-none hover:bg-black/[.03] focus-visible:shadow-focus",
-                            i === w.slot && "border-[#18181b] shadow-[inset_0_0_0_1px_#18181b]",
+                            i === choice.slot && "border-[#18181b] shadow-[inset_0_0_0_1px_#18181b]",
                           )}
                         >
                           <b className="text-[12.5px] font-medium tabular-nums">{p.label}</b>
@@ -244,7 +239,6 @@ export function DaySummaryDialog({
           </ul>
         )}
         {meals.length > 0 && (
-          // .sm-ml
           <div className={cn("flex flex-col", n > 0 && "mt-1 border-t border-black/[.07] pt-3")}>
             <span className="kk">Posiłki do potwierdzenia</span>
             <ul className="m-0 mt-1 flex list-none flex-col p-0">
@@ -258,9 +252,9 @@ export function DaySummaryDialog({
                     type="single"
                     variant="outline"
                     aria-label={`Posiłek: ${m.name}`}
-                    value={posilki[m.id] ?? ""}
-                    // Drugi klik odznacza: posiłek znowu bez decyzji
-                    onValueChange={(s) => setPosilki((p) => ({ ...p, [m.id]: (s || null) as MealChoice["status"] | null }))}
+                    value={mealChoices[m.id] ?? ""}
+                    // A second click clears it: the meal has no decision again
+                    onValueChange={(s) => setMealChoices((p) => ({ ...p, [m.id]: (s || null) as MealChoice["status"] | null }))}
                     className="flex-none"
                   >
                     <ToggleGroupItem value="eaten" className="h-8 px-3">
@@ -277,7 +271,7 @@ export function DaySummaryDialog({
         )}
         <div className="mt-2 flex items-center gap-2">
           {n + meals.length > 0 && (
-            <Button type="button" variant="ghost" onClick={wszystkoZrobione}>
+            <Button type="button" variant="ghost" onClick={markAllDone}>
               Resztę oznacz jako zrobione
             </Button>
           )}
@@ -285,8 +279,8 @@ export function DaySummaryDialog({
           <Button type="button" variant="outline" onClick={onClose}>
             Później
           </Button>
-          <Button type="button" onClick={zapisz} disabled={zajete || doZapisu === 0}>
-            {`Zapisz (${doZapisu})`}
+          <Button type="button" onClick={save} disabled={submitting || saveCount === 0}>
+            {`Zapisz (${saveCount})`}
           </Button>
         </div>
       </DialogContent>

@@ -1,4 +1,3 @@
-// Projekt i kamień przy zadaniu bloku na Dziś (CMTodayFlow .lg-pt); zadanie spoza projektu nie ma odnośnika
 import Link from "next/link";
 
 import type { CalendarData } from "@/features/calendar/load-calendar";

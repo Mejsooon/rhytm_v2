@@ -1,7 +1,7 @@
 "use server";
 
-// Potwierdzanie i przenoszenie wystąpień bloków na Dziś (spec „Dziś v3”: „Zostaw albo przenieś”, „Podsumuj dzień”).
-// `date` to zawsze ORYGINALNA data wystąpienia (klucz w block_statuses, tasks i block_exceptions).
+// Confirming and moving block occurrences on Today. `date` is always the ORIGINAL date of the occurrence (the key in
+// block_statuses, tasks and block_exceptions).
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -17,25 +17,25 @@ import { idSchema, isoDateSchema, zadanieTytul } from "@/features/calendar/schem
 import { awayClock } from "./away-clock";
 import type { MissReason } from "./status-model";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-const NA_KLUCZU = { onConflict: "block_id,occurrence_date" };
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const ON_OCCURRENCE = { onConflict: "block_id,occurrence_date" };
 
-const powod = z.enum(["no_time", "tired", "unexpected", "forgot"]).nullable().optional();
-const termin = z.object({ date: isoDateSchema, startMin: z.number().int().min(0).max(1439) });
+const reasonSchema = z.enum(["no_time", "tired", "unexpected", "forgot"]).nullable().optional();
+const slotSchema = z.object({ date: isoDateSchema, startMin: z.number().int().min(0).max(1439) });
 
 const setBlockStatusSchema = z
   .object({
     blockId: idSchema,
     date: isoDateSchema,
     status: z.enum(["done", "partial", "missed"]).nullable(),
-    reason: powod,
+    reason: reasonSchema,
   })
-  .refine((s) => !s.reason || s.status === "missed", { message: BLAD_ZAPISU });
+  .refine((s) => !s.reason || s.status === "missed", { message: SAVE_ERROR });
 
 const moveOccurrenceSchema = z.object({
   blockId: idSchema,
   date: isoDateSchema,
-  to: termin,
+  to: slotSchema,
   scope: z.enum(["all", "rest"]),
 });
 
@@ -47,19 +47,19 @@ const saveDaySummarySchema = z.object({
           blockId: idSchema,
           date: isoDateSchema,
           status: z.enum(["done", "missed", "move"]),
-          reason: powod,
-          to: termin.optional(),
+          reason: reasonSchema,
+          to: slotSchema.optional(),
         })
         .refine((p) => (!p.reason || p.status === "missed") && (p.status !== "move" || p.to !== undefined), {
-          message: BLAD_ZAPISU,
+          message: SAVE_ERROR,
         }),
     )
     .min(1)
     .max(200),
 });
 
-// Ustawia albo cofa (null) status wystąpienia, które już się zaczęło. Licznika przeniesień nie rusza.
-// „partial” na starej bazie (check bez 'partial', błąd 23514) zapisuje się jako „done” z flagą `fallback`.
+// Sets or clears (null) the status of an occurrence that has already started. Leaves the move counter alone. On an old
+// database (a check without 'partial', error 23514) "partial" is saved as "done" with the `fallback` flag.
 export async function setBlockStatus(input: {
   blockId: string;
   date: IsoDate;
@@ -74,38 +74,38 @@ export async function setBlockStatus(input: {
 
   const parsed = setBlockStatusSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+    return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   }
-  const dane = parsed.data;
+  const data = parsed.data;
 
-  const wczytane = await loadOccurrence(supabase, dane.blockId, dane.date);
-  if (!wczytane) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
-  const { occurrence } = wczytane;
+  const loaded = await loadOccurrence(supabase, data.blockId, data.date);
+  if (!loaded) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
+  const { occurrence } = loaded;
 
-  const { data: profil } = await supabase
+  const { data: profile } = await supabase
     .from("profiles")
     .select("timezone")
     .eq("user_id", user.id)
     .maybeSingle();
-  const strefa = safeTimezone(profil?.timezone);
-  // Dzień i start wystąpienia po ewentualnym przesunięciu; w trakcie wyjazdu rozstrzyga też czas celu
-  const przed = (z: { today: IsoDate; nowMin: number }) => occurrence.date > z.today || (occurrence.date === z.today && z.nowMin < occurrence.startMin);
-  if (przed({ today: todayIso(strefa), nowMin: minutesNow(strefa) }) && przed((await awayClock(supabase, user.id)) ?? { today: "", nowMin: 0 })) {
+  const timezone = safeTimezone(profile?.timezone);
+  // The day and start of the occurrence after a possible move; during a trip the destination time also decides
+  const notStarted = (clock: { today: IsoDate; nowMin: number }) => occurrence.date > clock.today || (occurrence.date === clock.today && clock.nowMin < occurrence.startMin);
+  if (notStarted({ today: todayIso(timezone), nowMin: minutesNow(timezone) }) && notStarted((await awayClock(supabase, user.id)) ?? { today: "", nowMin: 0 })) {
     return { ok: false, message: "Ten blok jeszcze się nie zaczął." };
   }
 
-  const wiersz = {
-    block_id: dane.blockId,
+  const row = {
+    block_id: data.blockId,
     user_id: user.id,
-    occurrence_date: dane.date,
-    status: dane.status,
-    reason: dane.status === "missed" ? (dane.reason ?? null) : null,
-    decided_at: dane.status === null ? null : new Date().toISOString(),
+    occurrence_date: data.date,
+    status: data.status,
+    reason: data.status === "missed" ? (data.reason ?? null) : null,
+    decided_at: data.status === null ? null : new Date().toISOString(),
   };
-  let { error } = await supabase.from("block_statuses").upsert(wiersz, NA_KLUCZU);
-  const fallback = error?.code === "23514" && dane.status === "partial";
-  if (fallback) ({ error } = await supabase.from("block_statuses").upsert({ ...wiersz, status: "done" }, NA_KLUCZU));
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  let { error } = await supabase.from("block_statuses").upsert(row, ON_OCCURRENCE);
+  const fallback = error?.code === "23514" && data.status === "partial";
+  if (fallback) ({ error } = await supabase.from("block_statuses").upsert({ ...row, status: "done" }, ON_OCCURRENCE));
+  if (error) return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
@@ -116,8 +116,8 @@ export async function setBlockStatus(input: {
   return fallback ? { ok: true, fallback: true } : { ok: true };
 }
 
-// Przenosi wystąpienie: cały blok („all”, jak przesunięcie w kalendarzu) albo tylko niezrobione zadania
-// do nowego bloku jednorazowego („rest”, oryginał zostaje zrobiony).
+// Moves an occurrence: the whole block ("all", like a move in the calendar) or only the open tasks to a new one-off
+// block ("rest", the original is marked as done).
 export async function moveOccurrence(input: {
   blockId: string;
   date: IsoDate;
@@ -132,71 +132,70 @@ export async function moveOccurrence(input: {
 
   const parsed = moveOccurrenceSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+    return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   }
-  const dane = parsed.data;
+  const data = parsed.data;
 
-  const wczytane = await loadOccurrence(supabase, dane.blockId, dane.date);
-  if (!wczytane) {
-    // Blok jednorazowy po przeniesieniu ma klucz z nową datą: drugi klik nie jest błędem
-    const juzTam = await loadOccurrence(supabase, dane.blockId, dane.to.date);
-    if (juzTam && !juzTam.occurrence.recurring && juzTam.occurrence.startMin === dane.to.startMin) {
+  const loaded = await loadOccurrence(supabase, data.blockId, data.date);
+  if (!loaded) {
+    // A moved one-off block has a key with the new date: a second click is not an error
+    const alreadyThere = await loadOccurrence(supabase, data.blockId, data.to.date);
+    if (alreadyThere && !alreadyThere.occurrence.recurring && alreadyThere.occurrence.startMin === data.to.startMin) {
       return { ok: true };
     }
     return { ok: false, message: "Nie znaleziono tego wystąpienia." };
   }
-  const { block, occurrence } = wczytane;
+  const { block, occurrence } = loaded;
 
-  // Wystąpienie już stoi w tym terminie (np. drugi klik) — nic do zrobienia
-  if (occurrence.date === dane.to.date && occurrence.startMin === dane.to.startMin) {
+  // The occurrence is already in this slot (such as a second click): nothing to do
+  if (occurrence.date === data.to.date && occurrence.startMin === data.to.startMin) {
     return { ok: true };
   }
 
-  const { data: profil } = await supabase
+  const { data: profile } = await supabase
     .from("profiles")
     .select("timezone")
     .eq("user_id", user.id)
     .maybeSingle();
-  const strefa = safeTimezone(profil?.timezone);
-  const minal = (z: { today: IsoDate; nowMin: number }) => dane.to.date < z.today || (dane.to.date === z.today && dane.to.startMin < z.nowMin);
-  if (minal({ today: todayIso(strefa), nowMin: minutesNow(strefa) }) && minal((await awayClock(supabase, user.id)) ?? { today: "9999-12-31", nowMin: 0 })) {
+  const timezone = safeTimezone(profile?.timezone);
+  const hasPassed = (clock: { today: IsoDate; nowMin: number }) => data.to.date < clock.today || (data.to.date === clock.today && data.to.startMin < clock.nowMin);
+  if (hasPassed({ today: todayIso(timezone), nowMin: minutesNow(timezone) }) && hasPassed((await awayClock(supabase, user.id)) ?? { today: "9999-12-31", nowMin: 0 })) {
     return { ok: false, message: "Wybierz termin w przyszłości." };
   }
 
-  // Licznik przeniesień z wiersza wystąpienia (przed zmianą: blok jednorazowy zmieni datę klucza)
-  const { data: wiersz } = await supabase
+  // The move counter is read before the change, because a one-off block changes the date in its key
+  const { data: row } = await supabase
     .from("block_statuses")
     .select("moves")
-    .eq("block_id", dane.blockId)
-    .eq("occurrence_date", dane.date)
+    .eq("block_id", data.blockId)
+    .eq("occurrence_date", data.date)
     .maybeSingle();
-  const ruchy = (wiersz?.moves ?? 0) + 1;
-  const teraz = new Date().toISOString();
+  const moves = (row?.moves ?? 0) + 1;
+  const now = new Date().toISOString();
 
-  if (dane.scope === "all") {
-    const wynik = await changeOccurrence({
-      blockId: dane.blockId,
-      date: dane.date,
+  if (data.scope === "all") {
+    const result = await changeOccurrence({
+      blockId: data.blockId,
+      date: data.date,
       scope: "this",
-      patch: { date: dane.to.date, startMin: dane.to.startMin },
+      patch: { date: data.to.date, startMin: data.to.startMin },
     });
-    if (!wynik.ok) return wynik;
+    if (!result.ok) return result;
 
-    // Wystąpienie serii zachowuje klucz, blok jednorazowy dostaje nową datę.
-    // Na nowym terminie wystąpienie znów jest zaplanowane, więc status wraca do pustego.
-    // Błąd ignorujemy: blok już przeniesiony, licznik jest drugorzędny.
+    // A series occurrence keeps its key, a one-off block gets the new date. In the new slot the occurrence is planned
+    // again, so the status is cleared. The error is ignored: the block has already moved and the counter is secondary.
     await supabase.from("block_statuses").upsert(
       {
-        block_id: dane.blockId,
+        block_id: data.blockId,
         user_id: user.id,
-        occurrence_date: occurrence.recurring ? dane.date : dane.to.date,
+        occurrence_date: occurrence.recurring ? data.date : data.to.date,
         status: null,
         reason: null,
         decided_at: null,
-        moves: ruchy,
-        moved_at: teraz,
+        moves,
+        moved_at: now,
       },
-      NA_KLUCZU,
+      ON_OCCURRENCE,
     );
 
     revalidatePath("/dzis");
@@ -208,32 +207,32 @@ export async function moveOccurrence(input: {
     return { ok: true };
   }
 
-  // „Tylko niezrobione zadania” ma sens tylko przy części zrobionych (0 < d < t)
-  const { data: zadania, error: bladZadan } = await supabase
+  // Moving only the open tasks makes sense only when some are done (0 < d < t)
+  const { data: tasks, error: tasksError } = await supabase
     .from("tasks")
     .select("id, done")
-    .eq("block_id", dane.blockId)
-    .eq("occurrence_date", dane.date);
-  if (bladZadan || !zadania) return { ok: false, message: BLAD_ZAPISU };
-  const niezrobione = zadania.filter((z) => !z.done).map((z) => z.id);
-  if (niezrobione.length === 0 || niezrobione.length === zadania.length) {
-    return { ok: false, message: BLAD_ZAPISU };
+    .eq("block_id", data.blockId)
+    .eq("occurrence_date", data.date);
+  if (tasksError || !tasks) return { ok: false, message: SAVE_ERROR };
+  const openIds = tasks.filter((t) => !t.done).map((t) => t.id);
+  if (openIds.length === 0 || openIds.length === tasks.length) {
+    return { ok: false, message: SAVE_ERROR };
   }
-  if (dane.to.startMin + occurrence.durationMin > 1440) {
+  if (data.to.startMin + occurrence.durationMin > 1440) {
     return { ok: false, message: "Blok nie może przechodzić przez północ." };
   }
 
-  // Nowy blok należy do projektu oryginału, także z Kosza (po przywróceniu wracają oba)
-  const { data: powiazanie, error: bladPowiazania } = await supabase
+  // The new block belongs to the original's project, also one in Trash (after a restore both come back)
+  const { data: link, error: linkError } = await supabase
     .from("project_blocks")
     .select("project_id, origin")
-    .eq("block_id", dane.blockId)
+    .eq("block_id", data.blockId)
     .maybeSingle();
-  if (bladPowiazania) return { ok: false, message: BLAD_ZAPISU };
+  if (linkError) return { ok: false, message: SAVE_ERROR };
 
-  const hh = String(Math.floor(dane.to.startMin / 60)).padStart(2, "0");
-  const mm = String(dane.to.startMin % 60).padStart(2, "0");
-  const { data: nowy, error: bladBloku } = await supabase
+  const hh = String(Math.floor(data.to.startMin / 60)).padStart(2, "0");
+  const mm = String(data.to.startMin % 60).padStart(2, "0");
+  const { data: newBlock, error: blockError } = await supabase
     .from("blocks")
     .insert({
       user_id: user.id,
@@ -243,49 +242,50 @@ export async function moveOccurrence(input: {
       remind: occurrence.remind,
       duration_min: occurrence.durationMin,
       timezone: block.timezone,
-      start_local: `${dane.to.date}T${hh}:${mm}:00`,
+      start_local: `${data.to.date}T${hh}:${mm}:00`,
       recurrence: null,
     })
     .select("id")
     .single();
-  if (bladBloku || !nowy) return { ok: false, message: BLAD_ZAPISU };
+  if (blockError || !newBlock) return { ok: false, message: SAVE_ERROR };
 
-  // Przed zadaniami: zadanie projektu samo przypięłoby nowy blok jako „calendar”. Stały blok jest jeden, stąd „project”.
-  if (powiazanie) {
-    const { error: bladProjektu } = await supabase.rpc("set_block_project", {
-      p_block: nowy.id,
-      p_project: powiazanie.project_id,
-      p_origin: powiazanie.origin === "series" ? "project" : powiazanie.origin,
+  // Before the tasks: a project task would link the new block itself as "calendar". A project has one
+  // series block, hence "project".
+  if (link) {
+    const { error: projectError } = await supabase.rpc("set_block_project", {
+      p_block: newBlock.id,
+      p_project: link.project_id,
+      p_origin: link.origin === "series" ? "project" : link.origin,
     });
-    if (bladProjektu) {
-      await supabase.from("blocks").delete().eq("id", nowy.id);
-      return { ok: false, message: BLAD_ZAPISU };
+    if (projectError) {
+      await supabase.from("blocks").delete().eq("id", newBlock.id);
+      return { ok: false, message: SAVE_ERROR };
     }
   }
 
-  const { error: bladPrzeniesienia } = await supabase
+  const { error: moveError } = await supabase
     .from("tasks")
-    .update({ block_id: nowy.id, occurrence_date: dane.to.date, due_date: dane.to.date })
-    .in("id", niezrobione);
-  if (bladPrzeniesienia) {
-    // Bez zadań nowy blok byłby pustą kopią (decyzja Mejsona 3)
-    await supabase.from("blocks").delete().eq("id", nowy.id);
-    return { ok: false, message: BLAD_ZAPISU };
+    .update({ block_id: newBlock.id, occurrence_date: data.to.date, due_date: data.to.date })
+    .in("id", openIds);
+  if (moveError) {
+    // Without tasks the new block would be an empty copy
+    await supabase.from("blocks").delete().eq("id", newBlock.id);
+    return { ok: false, message: SAVE_ERROR };
   }
 
-  // Błąd ignorujemy: zadania już przeniesione, ponowienie utworzyłoby drugi blok
+  // The error is ignored: the tasks have already moved and a retry would create a second block
   await supabase.from("block_statuses").upsert(
     {
-      block_id: dane.blockId,
+      block_id: data.blockId,
       user_id: user.id,
-      occurrence_date: dane.date,
+      occurrence_date: data.date,
       status: "done",
       reason: null,
-      decided_at: teraz,
-      moves: ruchy,
-      moved_at: teraz,
+      decided_at: now,
+      moves,
+      moved_at: now,
     },
-    NA_KLUCZU,
+    ON_OCCURRENCE,
   );
 
   revalidatePath("/dzis");
@@ -294,10 +294,10 @@ export async function moveOccurrence(input: {
   revalidatePath("/nauka/kursy");
   revalidatePath("/projekty");
   revalidatePath("/projekty/[id]", "page");
-  return { ok: true, id: nowy.id };
+  return { ok: true, id: newBlock.id };
 }
 
-// Zapis „Podsumuj dzień”: statusy jednym upsertem, potem przeniesienia całych bloków po kolei.
+// Saves the day summary: statuses in one upsert, then moves of whole blocks one by one.
 export async function saveDaySummary(input: {
   items: {
     blockId: string;
@@ -315,13 +315,14 @@ export async function saveDaySummary(input: {
 
   const parsed = saveDaySummarySchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+    return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   }
-  const pozycje = parsed.data.items;
-  const teraz = new Date().toISOString();
+  const items = parsed.data.items;
+  const now = new Date().toISOString();
 
-  // shortcut: statusy bez sprawdzania, czy wystąpienie już się zaczęło (lista pochodzi z „Do potwierdzenia”); RLS pilnuje własności
-  const statusy = pozycje
+  // shortcut: statuses without checking that the occurrence has started (the list comes from the blocks to confirm);
+  // RLS guards ownership
+  const statuses = items
     .filter((p) => p.status !== "move")
     .map((p) => ({
       block_id: p.blockId,
@@ -329,21 +330,21 @@ export async function saveDaySummary(input: {
       occurrence_date: p.date,
       status: p.status as "done" | "missed",
       reason: p.status === "missed" ? (p.reason ?? null) : null,
-      decided_at: teraz,
+      decided_at: now,
     }));
-  if (statusy.length > 0) {
-    const { error } = await supabase.from("block_statuses").upsert(statusy, NA_KLUCZU);
-    if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (statuses.length > 0) {
+    const { error } = await supabase.from("block_statuses").upsert(statuses, ON_OCCURRENCE);
+    if (error) return { ok: false, message: SAVE_ERROR };
   }
 
-  let zapisane = statusy.length;
-  for (const p of pozycje) {
+  let savedCount = statuses.length;
+  for (const p of items) {
     if (p.status !== "move" || !p.to) continue;
-    const wynik = await moveOccurrence({ blockId: p.blockId, date: p.date, to: p.to, scope: "all" });
-    if (!wynik.ok) {
-      return { ok: false, message: `Zapisano ${zapisane} z ${pozycje.length}. Spróbuj ponownie.` };
+    const result = await moveOccurrence({ blockId: p.blockId, date: p.date, to: p.to, scope: "all" });
+    if (!result.ok) {
+      return { ok: false, message: `Zapisano ${savedCount} z ${items.length}. Spróbuj ponownie.` };
     }
-    zapisane++;
+    savedCount++;
   }
 
   revalidatePath("/dzis");
@@ -355,9 +356,8 @@ export async function saveDaySummary(input: {
   return { ok: true };
 }
 
-// ===== Przebieg dnia (Dziś wg „Rhytm Data Design”): Zakończ, Przedłuż, Cofnij, Z szablonu dnia =====
 
-// Stan wiersza block_statuses sprzed zmiany (do „Cofnij”); null = wiersza nie było
+// The block_statuses row from before the change (for undo); null = there was no row
 export type PrevStatus = {
   status: "done" | "partial" | "missed" | null;
   reason: MissReason | null;
@@ -369,61 +369,60 @@ export type PrevStatus = {
 const prevStatusSchema = z
   .object({
     status: z.enum(["done", "partial", "missed"]).nullable(),
-    reason: powod,
+    reason: reasonSchema,
     decidedAt: z.string().max(40).nullable(),
     moves: z.number().int().min(0).max(999),
     movedAt: z.string().max(40).nullable(),
   })
   .nullable();
 
-const kluczWystapienia = z.object({ blockId: idSchema, date: isoDateSchema });
+const occurrenceKeySchema = z.object({ blockId: idSchema, date: isoDateSchema });
 
-const finishBlockSchema = kluczWystapienia.extend({
+const finishBlockSchema = occurrenceKeySchema.extend({
   status: z.enum(["done", "partial", "missed"]),
-  // Niezrobione zadania: przenieś do wystąpienia `to` (jutro / następny blok kategorii) albo usuń
+  // Open tasks: move to the occurrence `to` or delete
   rest: z
     .discriminatedUnion("kind", [
-      z.object({ kind: z.literal("move"), to: kluczWystapienia }),
+      z.object({ kind: z.literal("move"), to: occurrenceKeySchema }),
       z.object({ kind: z.literal("delete") }),
     ])
     .nullable(),
 });
 
-// Zadanie usunięte przy „Zakończ” (do przywrócenia z tym samym id)
-const usunieteZadanie = z.object({
+// A task deleted by finishBlock (to be restored with the same id)
+const deletedTaskSchema = z.object({
   id: idSchema,
   title: zadanieTytul,
   done: z.boolean(),
   done_at: z.string().max(40).nullable(),
   position: z.number().int(),
   due_date: isoDateSchema.nullable(),
-  // Brak w danych z karty sprzed wdrożenia Projektów (tak samo `pinned`)
+  // Missing in data from a tab opened before the Projects deploy (the same for `pinned`)
   project_task_id: idSchema.nullish(),
 });
 
-const undoFinishSchema = kluczWystapienia.extend({
+const undoFinishSchema = occurrenceKeySchema.extend({
   undo: z.object({
     status: prevStatusSchema,
     movedIds: z.array(idSchema).max(200),
     dueDate: isoDateSchema,
-    deleted: z.array(usunieteZadanie).max(200),
-    // Blok bez projektu, który przypięło przeniesione zadanie projektu
+    deleted: z.array(deletedTaskSchema).max(200),
+    // A block without a project that got linked by a moved project task
     pinned: idSchema.nullish(),
   }),
 });
 
 export type FinishUndo = z.infer<typeof undoFinishSchema>["undo"];
 
-const restoreSchema = kluczWystapienia.extend({
-  to: termin.extend({ durationMin: z.number().int().min(5).max(1440) }),
-  // undefined = statusu nie ruszamy
+const restoreSchema = occurrenceKeySchema.extend({
+  to: slotSchema.extend({ durationMin: z.number().int().min(5).max(1440) }),
+  // undefined = the status is left alone
   status: prevStatusSchema.optional(),
 });
 
-const templateSchema = z.object({ items: z.array(kluczWystapienia).min(1).max(50) });
+const templateSchema = z.object({ items: z.array(occurrenceKeySchema).min(1).max(50) });
 
-// Poprzedni wiersz statusu (do „Cofnij”)
-async function poprzedniStatus(
+async function previousStatus(
   supabase: Awaited<ReturnType<typeof createClient>>,
   blockId: string,
   date: IsoDate,
@@ -444,7 +443,7 @@ async function poprzedniStatus(
   };
 }
 
-// „Zakończ”: status wystąpienia + los niezrobionych zadań. Zwraca `undo` dla undoFinishBlock.
+// The occurrence's status and the fate of its open tasks. Returns `undo` for undoFinishBlock.
 export async function finishBlock(input: {
   blockId: string;
   date: IsoDate;
@@ -458,73 +457,73 @@ export async function finishBlock(input: {
   if (!user) redirect("/logowanie");
 
   const parsed = finishBlockSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
-  const dane = parsed.data;
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
+  const data = parsed.data;
 
-  const wczytane = await loadOccurrence(supabase, dane.blockId, dane.date);
-  if (!wczytane) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
+  const loaded = await loadOccurrence(supabase, data.blockId, data.date);
+  if (!loaded) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
 
-  // Cel przeniesienia musi być innym, własnym wystąpieniem (RLS ukrywa cudze bloki)
-  let cel: { blockId: string; date: IsoDate; day: IsoDate } | null = null;
-  if (dane.rest?.kind === "move") {
-    const { to } = dane.rest;
-    if (to.blockId === dane.blockId && to.date === dane.date) return { ok: false, message: BLAD_ZAPISU };
-    const docelowe = await loadOccurrence(supabase, to.blockId, to.date);
-    if (!docelowe) return { ok: false, message: "Nie znaleziono bloku, do którego mają trafić zadania." };
-    cel = { blockId: to.blockId, date: to.date, day: docelowe.occurrence.date };
+  // The target must be another occurrence of the user's own (RLS hides other people's blocks)
+  let target: { blockId: string; date: IsoDate; day: IsoDate } | null = null;
+  if (data.rest?.kind === "move") {
+    const { to } = data.rest;
+    if (to.blockId === data.blockId && to.date === data.date) return { ok: false, message: SAVE_ERROR };
+    const targetOccurrence = await loadOccurrence(supabase, to.blockId, to.date);
+    if (!targetOccurrence) return { ok: false, message: "Nie znaleziono bloku, do którego mają trafić zadania." };
+    target = { blockId: to.blockId, date: to.date, day: targetOccurrence.occurrence.date };
   }
 
-  const { data: zadania, error: bladZadan } = await supabase
+  const { data: tasks, error: tasksError } = await supabase
     .from("tasks")
     .select("id, title, done, done_at, position, due_date, project_task_id")
-    .eq("block_id", dane.blockId)
-    .eq("occurrence_date", dane.date);
-  if (bladZadan || !zadania) return { ok: false, message: BLAD_ZAPISU };
-  const niezrobione = zadania.filter((t) => !t.done);
-  const idy = niezrobione.map((t) => t.id);
+    .eq("block_id", data.blockId)
+    .eq("occurrence_date", data.date);
+  if (tasksError || !tasks) return { ok: false, message: SAVE_ERROR };
+  const openTasks = tasks.filter((t) => !t.done);
+  const openIds = openTasks.map((t) => t.id);
 
-  // Zadanie projektu przypina blok bez projektu (wyzwalacz w bazie): „Cofnij” musi go odpiąć
+  // A project task links a block without a project (a database trigger): undo has to unlink it
   let pinned: string | null = null;
-  if (cel && niezrobione.some((t) => t.project_task_id)) {
-    const { data: powiazanie, error } = await supabase
+  if (target && openTasks.some((t) => t.project_task_id)) {
+    const { data: link, error } = await supabase
       .from("project_blocks")
       .select("block_id")
-      .eq("block_id", cel.blockId)
+      .eq("block_id", target.blockId)
       .maybeSingle();
-    if (error) return { ok: false, message: BLAD_ZAPISU };
-    if (!powiazanie) pinned = cel.blockId;
+    if (error) return { ok: false, message: SAVE_ERROR };
+    if (!link) pinned = target.blockId;
   }
 
-  const status = await poprzedniStatus(supabase, dane.blockId, dane.date);
-  // Status najpierw: tu jest sprawdzenie „blok jeszcze się nie zaczął”
-  const zapis = await setBlockStatus({ blockId: dane.blockId, date: dane.date, status: dane.status });
-  if (!zapis.ok) return zapis;
+  const status = await previousStatus(supabase, data.blockId, data.date);
+  // The status goes first: it checks whether the block has started
+  const saved = await setBlockStatus({ blockId: data.blockId, date: data.date, status: data.status });
+  if (!saved.ok) return saved;
 
-  const undo: FinishUndo = { status, movedIds: [], dueDate: wczytane.occurrence.date, deleted: [], pinned };
-  if (idy.length > 0 && dane.rest) {
-    const { error } = cel
+  const undo: FinishUndo = { status, movedIds: [], dueDate: loaded.occurrence.date, deleted: [], pinned };
+  if (openIds.length > 0 && data.rest) {
+    const { error } = target
       ? await supabase
           .from("tasks")
-          .update({ block_id: cel.blockId, occurrence_date: cel.date, due_date: cel.day })
-          .in("id", idy)
-      : await supabase.from("tasks").delete().in("id", idy);
+          .update({ block_id: target.blockId, occurrence_date: target.date, due_date: target.day })
+          .in("id", openIds)
+      : await supabase.from("tasks").delete().in("id", openIds);
     if (error) {
-      // Bez zadań status nie zgadzałby się z wyborem — wracamy do poprzedniego
+      // Without the tasks the status would not match the choice, so it goes back to the previous one
       await supabase.from("block_statuses").upsert(
         {
-          block_id: dane.blockId,
+          block_id: data.blockId,
           user_id: user.id,
-          occurrence_date: dane.date,
+          occurrence_date: data.date,
           status: status?.status ?? null,
           reason: status?.reason ?? null,
           decided_at: status?.decidedAt ?? null,
         },
-        NA_KLUCZU,
+        ON_OCCURRENCE,
       );
-      return { ok: false, message: BLAD_ZAPISU };
+      return { ok: false, message: SAVE_ERROR };
     }
-    if (cel) undo.movedIds = idy;
-    else undo.deleted = niezrobione;
+    if (target) undo.movedIds = openIds;
+    else undo.deleted = openTasks;
   }
 
   revalidatePath("/dzis");
@@ -533,10 +532,11 @@ export async function finishBlock(input: {
   revalidatePath("/nauka/kursy");
   revalidatePath("/projekty");
   revalidatePath("/projekty/[id]", "page");
-  return { ok: true, ...(zapis.fallback ? { fallback: true as const } : {}), undo, moved: undo.movedIds.length };
+  return { ok: true, ...(saved.fallback ? { fallback: true as const } : {}), undo, moved: undo.movedIds.length };
 }
 
-// „Cofnij” po „Zakończ”: poprzedni status, zadania wracają do wystąpienia, usunięte (zawsze niezrobione) wracają z tym samym id.
+// Undo of finishBlock: the previous status, tasks return to the occurrence, deleted ones (always open) come back with
+// the same id.
 export async function undoFinishBlock(input: { blockId: string; date: IsoDate; undo: FinishUndo }): Promise<ActionResult> {
   const supabase = await createClient();
   const {
@@ -545,7 +545,7 @@ export async function undoFinishBlock(input: { blockId: string; date: IsoDate; u
   if (!user) redirect("/logowanie");
 
   const parsed = undoFinishSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const { blockId, date, undo } = parsed.data;
 
   const { error } = await supabase.from("block_statuses").upsert(
@@ -557,40 +557,40 @@ export async function undoFinishBlock(input: { blockId: string; date: IsoDate; u
       reason: undo.status?.reason ?? null,
       decided_at: undo.status?.decidedAt ?? null,
     },
-    NA_KLUCZU,
+    ON_OCCURRENCE,
   );
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
 
-  // Wracające zadania projektu przypięłyby blok, który był bez projektu
-  const doOdpiecia = undo.pinned ? [undo.pinned] : [];
+  // Returning project tasks would link a block that had no project
+  const toUnpin = undo.pinned ? [undo.pinned] : [];
   if (undo.movedIds.length + undo.deleted.length > 0) {
-    const { data: powiazanie, error: blad } = await supabase
+    const { data: link, error: linkError } = await supabase
       .from("project_blocks")
       .select("block_id")
       .eq("block_id", blockId)
       .maybeSingle();
-    if (blad) return { ok: false, message: BLAD_ZAPISU };
-    if (!powiazanie) doOdpiecia.push(blockId);
+    if (linkError) return { ok: false, message: SAVE_ERROR };
+    if (!link) toUnpin.push(blockId);
   }
 
   if (undo.movedIds.length > 0) {
-    const { error: blad } = await supabase
+    const { error: tasksError } = await supabase
       .from("tasks")
       .update({ block_id: blockId, occurrence_date: date, due_date: undo.dueDate })
       .in("id", undo.movedIds);
-    if (blad) return { ok: false, message: BLAD_ZAPISU };
+    if (tasksError) return { ok: false, message: SAVE_ERROR };
   }
   if (undo.deleted.length > 0) {
-    // RLS: blok musi należeć do użytkownika
-    const { error: blad } = await supabase
+    // RLS: the block must belong to the user
+    const { error: insertError } = await supabase
       .from("tasks")
       .insert(undo.deleted.map((t) => ({ ...t, done: false, done_at: null, user_id: user.id, block_id: blockId, occurrence_date: date })));
-    if (blad) return { ok: false, message: BLAD_ZAPISU };
+    if (insertError) return { ok: false, message: SAVE_ERROR };
   }
-  if (doOdpiecia.length > 0) {
-    // Wyzwalacz przypina jako „calendar”
-    const { error: blad } = await supabase.from("project_blocks").delete().in("block_id", doOdpiecia).eq("origin", "calendar");
-    if (blad) return { ok: false, message: BLAD_ZAPISU };
+  if (toUnpin.length > 0) {
+    // The trigger links as "calendar"
+    const { error: unpinError } = await supabase.from("project_blocks").delete().in("block_id", toUnpin).eq("origin", "calendar");
+    if (unpinError) return { ok: false, message: SAVE_ERROR };
   }
 
   revalidatePath("/dzis");
@@ -602,7 +602,7 @@ export async function undoFinishBlock(input: { blockId: string; date: IsoDate; u
   return { ok: true };
 }
 
-// „Przedłuż o 15 min”: koniec tego wystąpienia (seria się nie zmienia). `undo` → restoreOccurrence({ to: undo }).
+// Moves the end of this occurrence by 15 min (the series does not change). `undo` → restoreOccurrence({ to: undo }).
 export async function extendOccurrence(input: {
   blockId: string;
   date: IsoDate;
@@ -613,19 +613,19 @@ export async function extendOccurrence(input: {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const parsed = kluczWystapienia.safeParse(input);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  const parsed = occurrenceKeySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
 
-  const wczytane = await loadOccurrence(supabase, parsed.data.blockId, parsed.data.date);
-  if (!wczytane) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
-  const { occurrence } = wczytane;
+  const loaded = await loadOccurrence(supabase, parsed.data.blockId, parsed.data.date);
+  if (!loaded) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
+  const { occurrence } = loaded;
 
-  const wynik = await changeOccurrence({
+  const result = await changeOccurrence({
     ...parsed.data,
     scope: "this",
     patch: { durationMin: occurrence.durationMin + 15 },
   });
-  if (!wynik.ok) return wynik;
+  if (!result.ok) return result;
 
   revalidatePath("/dzis");
   return {
@@ -634,9 +634,8 @@ export async function extendOccurrence(input: {
   };
 }
 
-// „Cofnij” po przesunięciu, przedłużeniu albo „Na dziś”: termin wystąpienia (także w przeszłości)
-// i opcjonalnie poprzedni wiersz statusu. `date` = klucz wystąpienia TERAZ (blok jednorazowy po
-// przeniesieniu ma klucz z nową datą).
+// Undo of a move, an extension or "Na dziś": the occurrence's slot (also in the past) and optionally the previous
+// status row. `date` = the CURRENT key of the occurrence (a moved one-off block has a key with the new date).
 export async function restoreOccurrence(input: {
   blockId: string;
   date: IsoDate;
@@ -650,48 +649,48 @@ export async function restoreOccurrence(input: {
   if (!user) redirect("/logowanie");
 
   const parsed = restoreSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
-  const dane = parsed.data;
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
+  const data = parsed.data;
 
-  const wczytane = await loadOccurrence(supabase, dane.blockId, dane.date);
-  if (!wczytane) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
-  const { occurrence } = wczytane;
+  const loaded = await loadOccurrence(supabase, data.blockId, data.date);
+  if (!loaded) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
+  const { occurrence } = loaded;
 
   if (
-    occurrence.date !== dane.to.date ||
-    occurrence.startMin !== dane.to.startMin ||
-    occurrence.durationMin !== dane.to.durationMin
+    occurrence.date !== data.to.date ||
+    occurrence.startMin !== data.to.startMin ||
+    occurrence.durationMin !== data.to.durationMin
   ) {
-    const wynik = await changeOccurrence({
-      blockId: dane.blockId,
-      date: dane.date,
+    const result = await changeOccurrence({
+      blockId: data.blockId,
+      date: data.date,
       scope: "this",
-      patch: dane.to,
+      patch: data.to,
     });
-    if (!wynik.ok) return wynik;
+    if (!result.ok) return result;
   }
 
-  if (dane.status !== undefined) {
-    // Blok jednorazowy zmienia klucz razem z datą
-    const klucz = occurrence.recurring ? dane.date : dane.to.date;
-    const p = dane.status;
+  if (data.status !== undefined) {
+    // A one-off block changes its key together with the date
+    const occurrenceDate = occurrence.recurring ? data.date : data.to.date;
+    const p = data.status;
     const { error } = await supabase.from("block_statuses").upsert(
       {
-        block_id: dane.blockId,
+        block_id: data.blockId,
         user_id: user.id,
-        occurrence_date: klucz,
+        occurrence_date: occurrenceDate,
         status: p?.status ?? null,
         reason: p?.reason ?? null,
         decided_at: p?.decidedAt ?? null,
         moves: p?.moves ?? 0,
         moved_at: p?.movedAt ?? null,
       },
-      NA_KLUCZU,
+      ON_OCCURRENCE,
     );
-    if (error) return { ok: false, message: BLAD_ZAPISU };
-    // Wiersz pod starym kluczem bloku jednorazowego jest już nieaktualny
-    if (klucz !== dane.date) {
-      await supabase.from("block_statuses").delete().eq("block_id", dane.blockId).eq("occurrence_date", dane.date);
+    if (error) return { ok: false, message: SAVE_ERROR };
+    // The row under the old key of a one-off block is no longer valid
+    if (occurrenceDate !== data.date) {
+      await supabase.from("block_statuses").delete().eq("block_id", data.blockId).eq("occurrence_date", data.date);
     }
   }
 
@@ -704,8 +703,8 @@ export async function restoreOccurrence(input: {
   return { ok: true };
 }
 
-// „Z szablonu dnia”: bloki jednorazowe dziś z wybranych wystąpień (te same godziny, nazwy, kategorie
-// i projekty, bez zadań). „Cofnij” = changeOccurrence({ blockId: id, date: dziś, scope: "this", delete: true, discard: true }) dla każdego id.
+// One-off blocks today from the chosen occurrences (the same times, names, categories and projects, without tasks).
+// Undo = changeOccurrence({ blockId: id, date: today, scope: "this", delete: true, discard: true }) for each id.
 export async function insertFromTemplate(input: {
   items: { blockId: string; date: IsoDate }[];
 }): Promise<{ ok: true; ids: string[] } | { ok: false; message: string }> {
@@ -716,37 +715,37 @@ export async function insertFromTemplate(input: {
   if (!user) redirect("/logowanie");
 
   const parsed = templateSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
 
-  const { data: profil } = await supabase
+  const { data: profile } = await supabase
     .from("profiles")
     .select("timezone")
     .eq("user_id", user.id)
     .maybeSingle();
-  const strefa = safeTimezone(profil?.timezone);
-  const dzis = todayIso(strefa);
+  const timezone = safeTimezone(profile?.timezone);
+  const today = todayIso(timezone);
 
-  const { data: powiazania, error: bladPowiazan } = await supabase
+  const { data: links, error: linksError } = await supabase
     .from("project_blocks")
     .select("block_id, project_id, projects!inner(id)")
-    .in("block_id", parsed.data.items.map((k) => k.blockId))
+    .in("block_id", parsed.data.items.map((item) => item.blockId))
     .is("projects.deleted_at", null)
     .in("projects.status", ["wip", "plan"]);
-  if (bladPowiazan || !powiazania) return { ok: false, message: BLAD_ZAPISU };
+  if (linksError || !links) return { ok: false, message: SAVE_ERROR };
 
-  const wiersze = [];
-  const przypiecia: { block_id: string; user_id: string; project_id: string; origin: string }[] = [];
-  for (const k of parsed.data.items) {
-    const wczytane = await loadOccurrence(supabase, k.blockId, k.date);
-    if (!wczytane) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
-    const o = wczytane.occurrence;
+  const rows = [];
+  const pins: { block_id: string; user_id: string; project_id: string; origin: string }[] = [];
+  for (const item of parsed.data.items) {
+    const loaded = await loadOccurrence(supabase, item.blockId, item.date);
+    if (!loaded) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
+    const o = loaded.occurrence;
     const hh = String(Math.floor(o.startMin / 60)).padStart(2, "0");
     const mm = String(o.startMin % 60).padStart(2, "0");
-    // Id nadajemy tutaj, żeby projekt trafił do właściwego bloku
+    // The id is set here so that the project reaches the right block
     const id = crypto.randomUUID();
-    const projekt = powiazania.find((p) => p.block_id === k.blockId);
-    if (projekt) przypiecia.push({ block_id: id, user_id: user.id, project_id: projekt.project_id, origin: "calendar" });
-    wiersze.push({
+    const project = links.find((p) => p.block_id === item.blockId);
+    if (project) pins.push({ block_id: id, user_id: user.id, project_id: project.project_id, origin: "calendar" });
+    rows.push({
       id,
       user_id: user.id,
       title: o.title,
@@ -754,20 +753,20 @@ export async function insertFromTemplate(input: {
       note: o.note,
       remind: o.remind,
       duration_min: o.durationMin,
-      timezone: strefa,
-      start_local: `${dzis}T${hh}:${mm}:00`,
+      timezone,
+      start_local: `${today}T${hh}:${mm}:00`,
       recurrence: null,
     });
   }
 
-  const { data, error } = await supabase.from("blocks").insert(wiersze).select("id");
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  const { data, error } = await supabase.from("blocks").insert(rows).select("id");
+  if (error || !data) return { ok: false, message: SAVE_ERROR };
 
-  if (przypiecia.length > 0) {
-    const { error: bladProjektow } = await supabase.from("project_blocks").insert(przypiecia);
-    if (bladProjektow) {
-      await supabase.from("blocks").delete().in("id", wiersze.map((w) => w.id));
-      return { ok: false, message: BLAD_ZAPISU };
+  if (pins.length > 0) {
+    const { error: pinError } = await supabase.from("project_blocks").insert(pins);
+    if (pinError) {
+      await supabase.from("blocks").delete().in("id", rows.map((row) => row.id));
+      return { ok: false, message: SAVE_ERROR };
     }
   }
 

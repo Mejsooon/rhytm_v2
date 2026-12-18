@@ -51,7 +51,7 @@ import {
 } from "@/features/today/status-actions";
 import {
   buildTodayBlocks,
-  POWODY,
+  MISS_REASONS,
   type MissReason,
   type TodayBlock,
 } from "@/features/today/status-model";
@@ -919,7 +919,7 @@ export function CalendarView({
     }
     setPrzenoszony(null);
     oglos(
-      `„${b.title}” niezrobione${reason ? ` · ${POWODY[reason].toLowerCase()}` : ""}`,
+      `„${b.title}” niezrobione${reason ? ` · ${MISS_REASONS[reason].toLowerCase()}` : ""}`,
       () => void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null),
     );
     router.refresh();

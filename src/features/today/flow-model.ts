@@ -1,5 +1,3 @@
-// „02 · Przebieg dnia” (Dziś wg „Rhytm Data Design”): wiersze tabeli, tryb ekranu, podsumowanie
-// liczb, pasek 06–24, cele „Co z resztą?” i szablon dnia. Reguły: spec makiety §3–4, spec Decyzje 2, 6–8, 10.
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import { minutesNow } from "@/features/calendar/load-calendar";
@@ -31,70 +29,64 @@ export type FlowState =
   | "trip"
   | "tripPast";
 
-// Bloki wyjazdu: własna pozycja filtra i kolor, bo nie mają kategorii użytkownika
-export const TRIP_CATEGORY = { id: "podroze", name: "Podróże", pastel: "#7fb4c2" };
+// Trip blocks have their own filter entry and color, because they have no user category
+export const TRIP_CATEGORY = { id: "travel", name: "Podróże", pastel: "#7fb4c2" };
 
 export type FlowRow = {
   key: string;
   kind: "block" | "habit" | "sleep" | "trip";
   state: FlowState;
-  // Minuty od północy dnia dziś (sen z ostatniej nocy zaczyna się na minusie); nawyk: endMin = startMin
+  // Minutes from midnight of the current day (last night's sleep starts below zero); for a habit endMin = startMin
   startMin: number;
   endMin: number;
-  time: string; // „10:00–12:30”, „08:00”, „wczoraj”, „23:40–07:20”, „od 23:30”
+  time: string;
   title: string;
-  sub: string; // nazwa kategorii, „nawyk” albo opis snu
+  sub: string;
   categoryId: string | null;
-  dur: string; // „2,5 h”, „7:40 h”, „” dla nawyku
-  next: string; // kolumna „co dalej”
-  isNext: boolean; // pierwszy blok w planie, gdy nic nie trwa („następny · za 2:10”)
-  future: boolean; // wiersz po trwającym bloku (szarzejszy)
+  dur: string;
+  next: string;
+  isNext: boolean;
+  future: boolean;
   yesterday: boolean;
   block: TodayBlock | null;
   habitId: string | null;
-  goal?: { qty: number; unit: string }; // cel nawyku ilościowego
+  goal?: { qty: number; unit: string };
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
-// 130 → „2:10”
 const hm = (min: number) => `${Math.floor(min / 60)}:${pad(min % 60)}`;
-// 150 → „2,5 h” (ćwiartki godziny)
-const godziny = (min: number) => `${String(Math.round(min / 15) / 4).replace(".", ",")} h`;
-const zegar = (min: number, clock: "24" | "12") => {
+const hoursLabel = (min: number) => `${String(Math.round(min / 15) / 4).replace(".", ",")} h`;
+const clockText = (min: number, clock: "24" | "12") => {
   const m = ((min % 1440) + 1440) % 1440;
   return formatClockTime(Math.floor(m / 60), m % 60, clock);
 };
-const minutyZ = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
-// Liczby dnia: karta „Bloki dziś”, „Czas w blokach”, lgSum i „Podsumuj dzień N”.
-// Zrobione = zrobione + częściowo; pending liczy też niepotwierdzone z wczoraj.
+// Numbers of the day. done includes partial; pending also counts the unconfirmed ones from yesterday.
 export function dayCounts(blocks: TodayBlock[], today: IsoDate) {
-  const dzis = blocks.filter((b) => b.day === today);
-  const zrobione = dzis.filter((b) => b.status === "done" || b.status === "partial");
-  const wczoraj = blocks.filter((b) => b.day === addDays(today, -1) && b.status === "pending").length;
-  const pendingToday = dzis.filter((b) => b.status === "pending").length;
+  const todayBlocks = blocks.filter((b) => b.day === today);
+  const doneBlocks = todayBlocks.filter((b) => b.status === "done" || b.status === "partial");
+  const pendingYesterday = blocks.filter((b) => b.day === addDays(today, -1) && b.status === "pending").length;
+  const pendingToday = todayBlocks.filter((b) => b.status === "pending").length;
   return {
-    total: dzis.length,
-    done: zrobione.length,
-    running: dzis.filter((b) => b.status === "running").length,
-    planned: dzis.filter((b) => b.status === "planned").length,
-    pending: pendingToday + wczoraj,
-    doneMin: zrobione.reduce((s, b) => s + b.durationMin, 0),
-    planMin: dzis.reduce((s, b) => s + b.durationMin, 0),
+    total: todayBlocks.length,
+    done: doneBlocks.length,
+    running: todayBlocks.filter((b) => b.status === "running").length,
+    planned: todayBlocks.filter((b) => b.status === "planned").length,
+    pending: pendingToday + pendingYesterday,
+    doneMin: doneBlocks.reduce((s, b) => s + b.durationMin, 0),
+    planMin: todayBlocks.reduce((s, b) => s + b.durationMin, 0),
   };
 }
 
-// „2 zrobione · 1 trwa · 3 przed Tobą · 1 do potwierdzenia”; bez bloków dziś: „dzień bez bloków”
-export function lgSum(c: ReturnType<typeof dayCounts>, onTrip = false): string {
+export function summaryLine(c: ReturnType<typeof dayCounts>, onTrip = false): string {
   if (c.total === 0) return onTrip ? "dziś tylko wyjazd" : "dzień bez bloków";
-  const trwa = c.running === 0 ? "" : c.running === 1 ? "1 trwa · " : `${c.running} trwają · `;
-  return `${c.done} zrobione · ${trwa}${c.planned} przed Tobą${c.pending ? ` · ${c.pending} do potwierdzenia` : ""}`;
+  const runningText = c.running === 0 ? "" : c.running === 1 ? "1 trwa · " : `${c.running} trwają · `;
+  return `${c.done} zrobione · ${runningText}${c.planned} przed Tobą${c.pending ? ` · ${c.pending} do potwierdzenia` : ""}`;
 }
 
-// Tryb ekranu z danych i zegara (spec, Decyzja 10). `isNew` = brak bloków, nawyków i snu w ogóle.
-// endedKey: blok, który skończył się < 2 h temu i czeka na decyzję (wiersz „ask”).
-// Ustawienia potwierdzania (Ustawienia → Kalendarz): bez pytania nie ma trybu „ended”,
-// tryb wieczorny od eveningSummaryMin albo wcale. Posiłki do potwierdzenia włączają go także bez bloków do decyzji.
+// `isNew` = no blocks, habits or sleep at all. endedKey: a block that ended less than 2 h ago and waits for a decision
+// (the "ask" row).
 export function flowMode(input: {
   blocks: TodayBlock[];
   today: IsoDate;
@@ -104,40 +96,37 @@ export function flowMode(input: {
   eveningSummary?: boolean;
   eveningSummaryMin?: number;
   meals?: number;
-  // Trwa wyjazd: dzień bez bloków nie jest „wolnym dniem” ani pustym kontem
+  // A trip is on: a day without blocks is neither a free day nor an empty account
   onTrip?: boolean;
 }): { mode: FlowMode; endedKey: string | null; summarized: boolean } {
   const { blocks, today, nowMin, confirmAsk = true, eveningSummary = true, eveningSummaryMin = 1260, meals = 0, onTrip = false } = input;
   const c = dayCounts(blocks, today);
-  const skonczony = blocks
+  const endedBlock = blocks
     .filter((b) => b.day === today && b.status === "pending")
     .filter((b) => b.startMin + b.durationMin <= nowMin && nowMin < b.startMin + b.durationMin + 120)
     .sort((a, b) => b.startMin + b.durationMin - (a.startMin + a.durationMin))[0];
-  // Wszystkie dzisiejsze bloki rozstrzygnięte, nic z wczoraj nie czeka
-  const podsumowany = c.total > 0 && c.running + c.planned + c.pending === 0;
+  const allDecided = c.total > 0 && c.running + c.planned + c.pending === 0;
   if (input.isNew && c.total === 0 && !onTrip) return { mode: "new", endedKey: null, summarized: false };
-  const wieczor = eveningSummary && nowMin >= eveningSummaryMin;
-  if (c.total === 0 && !(wieczor && meals > 0)) return { mode: onTrip ? "day" : "free", endedKey: null, summarized: false };
-  if (wieczor && (c.pending + meals > 0 || podsumowany)) {
+  const isEvening = eveningSummary && nowMin >= eveningSummaryMin;
+  if (c.total === 0 && !(isEvening && meals > 0)) return { mode: onTrip ? "day" : "free", endedKey: null, summarized: false };
+  if (isEvening && (c.pending + meals > 0 || allDecided)) {
     return { mode: "evening", endedKey: null, summarized: c.pending + meals === 0 };
   }
-  // „Koniec bloku” tylko, gdy nic nie trwa (makieta: tryb ended to chwila między blokami)
-  if (confirmAsk && skonczony && c.running === 0) return { mode: "ended", endedKey: skonczony.key, summarized: false };
+  // "ended" only when nothing is running: it is the moment between blocks
+  if (confirmAsk && endedBlock && c.running === 0) return { mode: "ended", endedKey: endedBlock.key, summarized: false };
   return { mode: "day", endedKey: null, summarized: false };
 }
 
-// Wiersze „Przebiegu dnia” posortowane jak w makiecie: wczoraj, sen nocny, bloki i nawyki po godzinie, planowany sen.
 export function flowRows(input: {
   blocks: TodayBlock[];
   categories: CategoryRow[];
   habits: Habit[];
   checks: Checks;
   weekStart: "mon" | "sun";
-  // Nawyki w blokach (habitItemsByOccurrence)
   habitItems?: Map<string, HabitBlockItem[]>;
   sleepLogs: SleepLog[];
   sleepGoalMin: number;
-  sleepBedtime: string; // 'HH:MM'
+  sleepBedtime: string;
   today: IsoDate;
   nowMin: number;
   timezone: string;
@@ -147,15 +136,15 @@ export function flowRows(input: {
   trip?: TodayTripData | null;
 }): FlowRow[] {
   const { today, nowMin, clock } = input;
-  const kategorie = new Map(input.categories.map((c) => [c.id, c.name]));
-  const wiersze: FlowRow[] = [];
-  const pusty = { isNext: false, future: false, yesterday: false, block: null, habitId: null, categoryId: null };
+  const categoryNames = new Map(input.categories.map((c) => [c.id, c.name]));
+  const rows: FlowRow[] = [];
+  const blank = { isNext: false, future: false, yesterday: false, block: null, habitId: null, categoryId: null };
 
-  // 1. Niepotwierdzone z wczoraj (Decyzja 8): znikają po decyzji
+  // Unconfirmed from yesterday: they disappear once decided
   for (const b of input.blocks) {
     if (b.day !== addDays(today, -1) || b.status !== "pending") continue;
-    wiersze.push({
-      ...pusty,
+    rows.push({
+      ...blank,
       key: b.key,
       kind: "block",
       state: "pending",
@@ -163,165 +152,162 @@ export function flowRows(input: {
       endMin: -1,
       time: "wczoraj",
       title: b.title,
-      sub: (b.categoryId && kategorie.get(b.categoryId)) || "",
+      sub: (b.categoryId && categoryNames.get(b.categoryId)) || "",
       categoryId: b.categoryId,
-      dur: godziny(b.durationMin),
+      dur: hoursLabel(b.durationMin),
       next: "potwierdź",
       yesterday: true,
       block: b,
     });
   }
 
-  // 2. Ostatnia noc (Decyzja 7)
-  const noc = input.sleepLogs.find((l) => l.date === today);
-  const cel = input.sleepGoalMin;
-  if (noc) {
-    const dlugosc = sleepMinutes(noc.sleptAt, noc.wokeAt) ?? 0;
-    const pobudka = minutyZ(noc.wokeAt);
-    wiersze.push({
-      ...pusty,
-      key: `sen:${today}`,
+  const night = input.sleepLogs.find((l) => l.date === today);
+  const goal = input.sleepGoalMin;
+  if (night) {
+    const sleptMin = sleepMinutes(night.sleptAt, night.wokeAt) ?? 0;
+    const wakeMin = minutesOf(night.wokeAt);
+    rows.push({
+      ...blank,
+      key: `sleep:${today}`,
       kind: "sleep",
       state: "sleep",
-      startMin: pobudka - dlugosc,
-      endMin: pobudka,
-      time: `${zegar(minutyZ(noc.sleptAt), clock)}–${zegar(pobudka, clock)}`,
+      startMin: wakeMin - sleptMin,
+      endMin: wakeMin,
+      time: `${clockText(minutesOf(night.sleptAt), clock)}–${clockText(wakeMin, clock)}`,
       title: "Sen",
-      sub: dlugosc < cel ? `${cel - dlugosc} min poniżej celu ${hm(cel)}` : `cel ${hm(cel)} osiągnięty`,
-      dur: `${hm(dlugosc)} h`,
+      sub: sleptMin < goal ? `${goal - sleptMin} min poniżej celu ${hm(goal)}` : `cel ${hm(goal)} osiągnięty`,
+      dur: `${hm(sleptMin)} h`,
       next: "",
     });
   }
 
-  // 3. Bloki dziś
   for (const b of input.blocks) {
     if (b.day !== today) continue;
-    const koniec = b.startMin + b.durationMin;
+    const endMin = b.startMin + b.durationMin;
     const state: FlowState =
       b.status === "pending" && input.mode === "ended" && b.key === input.endedKey ? "ask" : b.status;
     let next = "";
     if (state === "done") {
       next = "zrobione";
-      // Zakończone w trakcie bloku: „12 min przed czasem” / „o czasie”
       if (b.decidedAt && todayIso(input.timezone, new Date(b.decidedAt)) === b.day) {
-        const kiedy = minutesNow(input.timezone, new Date(b.decidedAt));
-        if (kiedy >= b.startMin && kiedy <= koniec) {
-          next += koniec - kiedy > 1 ? ` · ${koniec - kiedy} min przed czasem` : " · o czasie";
+        const decidedMin = minutesNow(input.timezone, new Date(b.decidedAt));
+        if (decidedMin >= b.startMin && decidedMin <= endMin) {
+          next += endMin - decidedMin > 1 ? ` · ${endMin - decidedMin} min przed czasem` : " · o czasie";
         }
       }
     } else if (state === "partial") next = "częściowo";
     else if (state === "missed") next = "niezrobione";
     else if (state === "pending") next = "potwierdź";
-    else if (state === "ask") next = `skończył się o ${zegar(koniec, clock)}`;
+    else if (state === "ask") next = `skończył się o ${clockText(endMin, clock)}`;
     else if (state === "planned") next = b.startMin > nowMin ? `za ${hm(b.startMin - nowMin)}` : "";
-    wiersze.push({
-      ...pusty,
+    rows.push({
+      ...blank,
       key: b.key,
       kind: "block",
       state,
       startMin: b.startMin,
-      endMin: koniec,
-      time: `${zegar(b.startMin, clock)}–${zegar(koniec, clock)}`,
+      endMin,
+      time: `${clockText(b.startMin, clock)}–${clockText(endMin, clock)}`,
       title: b.title,
-      sub: (b.categoryId && kategorie.get(b.categoryId)) || "",
+      sub: (b.categoryId && categoryNames.get(b.categoryId)) || "",
       categoryId: b.categoryId,
-      dur: godziny(b.durationMin),
+      dur: hoursLabel(b.durationMin),
       next,
       block: b,
     });
   }
 
-  // 4. Nawyki z godziną (decyzja Mejsona: bez godziny tylko w „04 · Nawyki”)
-  // Nawyk widoczny w dzisiejszym bloku nie ma osobnego wiersza
-  const wBlokach = new Set(
+  // Habits without a time are only in "04 · Nawyki", and one that belongs to today's block has no row of its own
+  const inBlocks = new Set(
     input.blocks.filter((b) => b.day === today).flatMap((b) => (input.habitItems?.get(b.key) ?? []).map((n) => n.habit.id)),
   );
   for (const h of input.habits) {
-    if (!h.remindAt || wBlokach.has(h.id) || !dueToday(h, input.checks, today, input.weekStart)) continue;
-    const start = minutyZ(h.remindAt);
-    const zrobiony = input.checks.get(h.id)?.has(today) ?? false;
-    wiersze.push({
-      ...pusty,
-      key: `nawyk:${h.id}`,
+    if (!h.remindAt || inBlocks.has(h.id) || !dueToday(h, input.checks, today, input.weekStart)) continue;
+    const start = minutesOf(h.remindAt);
+    const isDone = input.checks.get(h.id)?.has(today) ?? false;
+    rows.push({
+      ...blank,
+      key: `habit:${h.id}`,
       kind: "habit",
-      state: zrobiony ? "habitDone" : "habit",
+      state: isDone ? "habitDone" : "habit",
       startMin: start,
       endMin: start,
-      time: zegar(start, clock),
+      time: clockText(start, clock),
       title: h.name,
       sub: "nawyk",
       dur: "",
-      next: zrobiony ? "zrobiony" : start > nowMin ? `za ${hm(start - nowMin)}` : "po czasie",
+      next: isDone ? "zrobiony" : start > nowMin ? `za ${hm(start - nowMin)}` : "po czasie",
       habitId: h.id,
       ...(h.goalQty && h.goalUnit ? { goal: { qty: h.goalQty, unit: h.goalUnit } } : {}),
     });
   }
 
-  // 5. Planowany sen (Decyzja 7); pora po północy idzie na koniec dnia
-  let pora = minutyZ(input.sleepBedtime);
-  if (pora < 720) pora += 1440;
-  wiersze.push({
-    ...pusty,
-    key: `sen-plan:${today}`,
+  // A bedtime after midnight goes to the end of the day
+  let bedtime = minutesOf(input.sleepBedtime);
+  if (bedtime < 720) bedtime += 1440;
+  rows.push({
+    ...blank,
+    key: `sleep-plan:${today}`,
     kind: "sleep",
     state: "sleepPlan",
-    startMin: pora,
-    endMin: pora + cel,
-    time: `od ${zegar(pora, clock)}`,
+    startMin: bedtime,
+    endMin: bedtime + goal,
+    time: `od ${clockText(bedtime, clock)}`,
     title: "Sen",
-    sub: `cel ${hm(cel)} · pobudka ${zegar(pora + cel, clock)}`,
-    dur: `${hm(cel)} h`,
-    next: pora > nowMin ? `za ${hm(pora - nowMin)}` : "",
+    sub: `cel ${hm(goal)} · pobudka ${clockText(bedtime + goal, clock)}`,
+    dur: `${hm(goal)} h`,
+    next: bedtime > nowMin ? `za ${hm(bedtime - nowMin)}` : "",
   });
 
-  // 6. Bloki wyjazdu z Kalendarza (Podróże, r. 33): bez potwierdzania i poza liczbami dnia
+  // Trip blocks: no confirmation, not counted in the day's numbers
   const { trip } = input;
-  const loty = trip ? flightLegs(trip.trip.data, trip.context.timezone) : [];
-  // Zegar i wpis bywają w różnych strefach (przed lądowaniem, po wylocie do domu), więc porównujemy chwile
-  const teraz = trip ? clockInstant({ today, nowMin, timezone: input.timezone }) : 0;
+  const flights = trip ? flightLegs(trip.trip.data, trip.context.timezone) : [];
+  // The clock and the entry can be in different time zones (before landing, after the flight home), so instants are
+  // compared
+  const now = trip ? clockInstant({ today, nowMin, timezone: input.timezone }) : 0;
   for (const e of trip?.events ?? []) {
     if (!trip || e.startMin === null || e.endMin === null) continue;
-    const lot = loty.find((l) => l.bookingId === e.bookingId && l.leg === e.leg);
+    const flight = flights.find((l) => l.bookingId === e.bookingId && l.leg === e.leg);
     const start = planInstant(trip.trip.data, e.date, e.startMin, trip.context.timezone);
-    const chwile = lot ? legInstants(lot) : { start, end: start + e.endMin - e.startMin };
-    const [za, koniec] = [chwile.start - teraz, chwile.end - teraz];
-    wiersze.push({
-      ...pusty,
+    const instants = flight ? legInstants(flight) : { start, end: start + e.endMin - e.startMin };
+    const [startsIn, endsIn] = [instants.start - now, instants.end - now];
+    rows.push({
+      ...blank,
       key: e.key,
       kind: "trip",
-      state: koniec <= 0 ? "tripPast" : "trip",
+      state: endsIn <= 0 ? "tripPast" : "trip",
       startMin: e.startMin,
       endMin: e.endMin,
       time: e.time,
       title: e.title,
       sub: TRIP_CATEGORY.name,
       categoryId: TRIP_CATEGORY.id,
-      dur: lot?.durationMin && e.part !== "second" ? `${hm(lot.durationMin)} h` : godziny(e.endMin - e.startMin),
-      next: za > 0 ? `za ${hm(za)}` : koniec <= 0 ? "za Tobą" : "teraz",
+      dur: flight?.durationMin && e.part !== "second" ? `${hm(flight.durationMin)} h` : hoursLabel(e.endMin - e.startMin),
+      next: startsIn > 0 ? `za ${hm(startsIn)}` : endsIn <= 0 ? "za Tobą" : "teraz",
     });
   }
 
-  // Kolejność jak w makiecie: wczoraj (-1), sen nocny (0), reszta po starcie; nawyk po bloku o tej samej godzinie
-  const klucz = (r: FlowRow) =>
+  // Yesterday, last night's sleep, then by start; a habit goes after a block of the same time
+  const sortKey = (r: FlowRow) =>
     r.yesterday ? -2 : r.state === "sleep" ? -1 : r.kind === "habit" ? r.startMin + 0.01 : r.startMin;
-  wiersze.sort((a, b) => klucz(a) - klucz(b));
+  rows.sort((a, b) => sortKey(a) - sortKey(b));
 
-  // „następny” tylko, gdy nic nie trwa (skrypt makiety); wiersze po trwającym są szarzejsze
-  const trwa = wiersze.some((r) => r.state === "running");
-  const pierwszy = trwa ? undefined : wiersze.find((r) => r.state === "planned" || (r.state === "trip" && r.next !== "teraz"));
-  if (pierwszy) {
-    pierwszy.isNext = true;
-    pierwszy.next = `następny · ${pierwszy.next}`;
+  // "następny" only when nothing is running
+  const hasRunning = rows.some((r) => r.state === "running");
+  const upNext = hasRunning ? undefined : rows.find((r) => r.state === "planned" || (r.state === "trip" && r.next !== "teraz"));
+  if (upNext) {
+    upNext.isNext = true;
+    upNext.next = `następny · ${upNext.next}`;
   }
-  let poTrwajacym = false;
-  for (const r of wiersze) {
-    if (r.state === "running") poTrwajacym = true;
-    else if (poTrwajacym) r.future = true;
+  let afterRunning = false;
+  for (const r of rows) {
+    if (r.state === "running") afterRunning = true;
+    else if (afterRunning) r.future = true;
   }
-  return wiersze;
+  return rows;
 }
 
-// Pasek 06–24: pozycje w % szerokości (06:00 = 0, 24:00 = 100), poza zakresem przycięte.
+// Positions in % of the width (06:00 = 0, 24:00 = 100), clipped outside the range.
 export function flowBar(rows: FlowRow[], nowMin: number) {
   const pos = (a: number, b: number) => {
     const A = Math.min(Math.max(a, 360), 1440);
@@ -340,9 +326,9 @@ export function flowBar(rows: FlowRow[], nowMin: number) {
 
 export type FinishTarget = { blockId: string; date: IsoDate; day: IsoDate; startMin: number; title: string };
 
-// „Co z resztą?” (spec, Decyzja 2): jutro to samo wystąpienie bloku, inaczej pierwszy jutrzejszy blok
-// tej kategorii; „następny” = najbliższe przyszłe wystąpienie bloku tej kategorii. null → opcja wyłączona.
-// shortcut: szuka tylko w oknie danych Dziś (do końca bieżącego miesiąca/tygodnia), dalsze bloki nie są brane pod uwagę
+// Tomorrow is the same occurrence of the block, or else tomorrow's first block of the category; next = the nearest
+// future occurrence of a block of the category. null → the option is disabled. shortcut: looks only inside the Today
+// data window (to the end of the current month or week), later blocks are not considered
 export function finishTargets(input: {
   occurrences: Occurrence[];
   current: { key: string; blockId: string; categoryId: string | null };
@@ -350,25 +336,24 @@ export function finishTargets(input: {
   nowMin: number;
 }): { tomorrow: FinishTarget | null; next: FinishTarget | null } {
   const { occurrences, current, today, nowMin } = input;
-  const jutro = addDays(today, 1);
-  const cel = (o: Occurrence | undefined): FinishTarget | null =>
+  const tomorrow = addDays(today, 1);
+  const toTarget = (o: Occurrence | undefined): FinishTarget | null =>
     o ? { blockId: o.blockId, date: o.key.slice(-10), day: o.date, startMin: o.startMin, title: o.title } : null;
-  const poStarcie = (a: Occurrence, b: Occurrence) => (a.date === b.date ? a.startMin - b.startMin : a.date < b.date ? -1 : 1);
-  const tejKategorii = occurrences
+  const byStart = (a: Occurrence, b: Occurrence) => (a.date === b.date ? a.startMin - b.startMin : a.date < b.date ? -1 : 1);
+  const sameCategory = occurrences
     .filter((o) => o.key !== current.key && current.categoryId !== null && o.categoryId === current.categoryId)
-    .sort(poStarcie);
-  const tenSam = occurrences.find((o) => o.blockId === current.blockId && o.date === jutro && o.key !== current.key);
+    .sort(byStart);
+  const sameBlock = occurrences.find((o) => o.blockId === current.blockId && o.date === tomorrow && o.key !== current.key);
   return {
-    tomorrow: cel(tenSam ?? tejKategorii.find((o) => o.date === jutro)),
-    next: cel(tejKategorii.find((o) => o.date > today || (o.date === today && o.startMin > nowMin))),
+    tomorrow: toTarget(sameBlock ?? sameCategory.find((o) => o.date === tomorrow)),
+    next: toTarget(sameCategory.find((o) => o.date > today || (o.date === today && o.startMin > nowMin))),
   };
 }
 
-// „Z szablonu dnia” (spec, Decyzja 6): wystąpienia z tego samego dnia tygodnia sprzed 7 dni
 export function templateBlocks(occurrences: Occurrence[], today: IsoDate) {
-  const dzien = addDays(today, -7);
+  const weekAgo = addDays(today, -7);
   return occurrences
-    .filter((o) => o.date === dzien)
+    .filter((o) => o.date === weekAgo)
     .sort((a, b) => a.startMin - b.startMin)
     .map((o) => ({
       blockId: o.blockId,

@@ -258,7 +258,7 @@ test.describe("Nauka", () => {
     await expect(okno).toBeHidden();
 
     await page.goto("/dzis");
-    const nawyki = page.getByTestId("web-dzis").getByRole("region", { name: /Nawyki/ });
+    const nawyki = page.getByTestId("web-today").getByRole("region", { name: /Nawyki/ });
     await nawyki.getByRole("button", { name: "Odhacz: Czytanie 20 min" }).click();
     const odhaczenie = poZapisie(page);
     await page.getByRole("dialog", { name: "Ilość: Czytanie 20 min" }).getByRole("button", { name: "Cały cel" }).click();

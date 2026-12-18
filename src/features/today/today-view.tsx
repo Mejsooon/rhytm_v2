@@ -1,9 +1,6 @@
 "use client";
 
-// Ekran Dziś wg „Rhytm Data Design” (CMTodayFlow, CMEmptyToday; spec makiety §1–6): pasek górny, nagłówek
-// „:: 01 · Dziś” z „Podsumuj dzień N”, sześć kart odczytu, „02 · Przebieg dnia” z belką trybu (wieczór, dzień
-// wolny), poniżej tydzień, nawyki, wniosek, sen i odnowienie. Statusy i zadania zmieniają się optymistycznie;
-// każda akcja ma toast z „Cofnij”.
+// The Today screen. Statuses and tasks change optimistically; each action has a toast with "Cofnij".
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,11 +23,11 @@ import { toggleTask } from "@/features/tasks/actions";
 import { awayTimezone } from "@/features/travel/model";
 import { formatClockTime, timezoneOptions } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { DayFlow, przedCzasem } from "./day-flow";
+import { DayFlow, finishTiming } from "./day-flow";
 import { DaySummaryDialog, type MealChoice } from "./day-summary-dialog";
 import { FinishDialog, type FinishChoice } from "./finish-dialog";
 import { FirstSteps } from "./first-steps";
-import { dayCounts, finishTargets, flowBar, flowMode, flowRows, lgSum, templateBlocks } from "./flow-model";
+import { dayCounts, finishTargets, flowBar, flowMode, flowRows, summaryLine, templateBlocks } from "./flow-model";
 import { EveningBanner, FreeDayBanner } from "./free-day";
 import type { TodayData } from "./load-today";
 import { MoveDialog } from "./move-dialog";
@@ -49,111 +46,106 @@ import {
   undoFinishBlock,
   type PrevStatus,
 } from "./status-actions";
-import { buildTodayBlocks, POWODY, type MissReason, type TodayBlock } from "./status-model";
+import { buildTodayBlocks, MISS_REASONS, type MissReason, type TodayBlock } from "./status-model";
 import { AddButton, AddDialogs, type AddWindow } from "./today-add";
 import { TripDayCard } from "./trip-card";
 import { useTodayStore } from "./use-today-store";
 import { TodayLower } from "./today-lower";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-const BEZ_CZESCIOWO = "Zapisano jako zrobiony (częściowo będzie dostępne po aktualizacji)";
-// .btn z makiety CMTodayFlow (36 px, promień 6, obwódka 10%, cień xs) na shadcn Button
-const BTN_OBW = "h-9 rounded-md border-black/10 bg-white px-4 shadow-xs hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-3.5";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const PARTIAL_UNAVAILABLE = "Zapisano jako zrobiony (częściowo będzie dostępne po aktualizacji)";
+const BTN_OUTLINE = "h-9 rounded-md border-black/10 bg-white px-4 shadow-xs hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-3.5";
 const BTN_P = "h-9 rounded-md px-4 shadow-none hover:bg-primary/90 has-[>svg]:px-3.5";
-const MIESIACE_KROTKO = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
+const SHORT_MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 
 export function TodayView({
-  data: daneSerwera,
+  data: serverData,
   name,
   openOnLoad = null,
 }: {
   data: TodayData;
   name: string;
-  // ?szybko=… (⌘K, skróty, ekran Szukaj): od razu otwiera okno
+  // "?szybko=…" (⌘K, shortcuts, the search screen) opens a dialog at once
   openOnLoad?: QuickAction | null;
 }) {
   const router = useRouter();
-  // Dane z optymistycznymi zmianami: statusy bloków, zadania i odhaczenia nawyków zmieniają od razu cały ekran
-  const { data, wToku, applyOptimistic, saveHabit } = useTodayStore(daneSerwera);
+  const { data, pendingItems, applyOptimistic, saveHabit } = useTodayStore(serverData);
   const { profile, today, trip } = data;
   const { timezone } = profile;
-  const wWyjezdzie = trip?.trip.mode === "on";
+  const onTrip = trip?.trip.mode === "on";
 
-  // Jeden zegar dla całego ekranu: start z wartości serwera (ten sam HTML przy hydratacji), potem na początku
-  // każdej pełnej minuty w strefie ekranu; nowa wartość z serwera (odświeżenie) zastępuje zegar.
-  // Po północy dane są z wczoraj → jedno odświeżenie strony. Sekundy odlicza sam „Przebieg dnia”.
-  const [teraz, setTeraz] = useState(data.nowMin);
-  const [terazDla, setTerazDla] = useState(data.nowMin);
-  if (terazDla !== data.nowMin) {
-    setTerazDla(data.nowMin);
-    setTeraz(data.nowMin);
+  // One clock for the whole screen: starts from the server value (the same HTML during hydration), then ticks at the
+  // start of each full minute in the screen's time zone; a new server value replaces it. After midnight the data is
+  // from yesterday → one page refresh.
+  const [now, setNow] = useState(data.nowMin);
+  const [serverNow, setServerNow] = useState(data.nowMin);
+  if (serverNow !== data.nowMin) {
+    setServerNow(data.nowMin);
+    setNow(data.nowMin);
   }
   useEffect(() => {
-    const tik = () => {
-      // Nowy dzień: tylko odświeżenie; zegar zostaje na wczoraj, żeby wczorajsze bloki nie stały się przyszłymi
-      // Wylot albo lądowanie: ekran przechodzi na czas drugiego miejsca
+    const tick = () => {
+      // A new day: only a refresh; the clock stays on yesterday so that yesterday's blocks do not become future ones.
+      // Departure or landing: the screen switches to the time of the other place
       if (todayIso(timezone) !== today || (trip && awayTimezone(trip.trip.data, new Date(), trip.context.timezone) !== trip.trip.timezone)) {
         router.refresh();
         return;
       }
-      setTeraz(minutesNow(timezone));
+      setNow(minutesNow(timezone));
     };
-    let interwal: number | undefined;
+    let interval: number | undefined;
     const start = window.setTimeout(
       () => {
-        tik();
-        interwal = window.setInterval(tik, 60_000);
+        tick();
+        interval = window.setInterval(tick, 60_000);
       },
       60_000 - (Date.now() % 60_000),
     );
     return () => {
       window.clearTimeout(start);
-      window.clearInterval(interwal);
+      window.clearInterval(interval);
     };
   }, [timezone, today, trip, router]);
-  // Okno dodawania otwarte z menu, skrótu albo adresu
-  const [okno, setOkno] = useState<AddWindow>(null);
-  // Otwarte okno nowego bloku (dane startowe) albo null
-  const [nowyBlok, setNowyBlok] = useState<BlockDialogInitial | null>(null);
-  // Otwarte okno nowego nawyku
-  const [nowyNawyk, setNowyNawyk] = useState(false);
-  // Okno „Zostaw albo przenieś” (blok i ewentualny własny termin z „Zaproponuj termin”) i okno „Podsumuj dzień”
-  const [przenoszony, setPrzenoszony] = useState<{ block: TodayBlock; own?: { date: IsoDate; startMin: number } } | null>(null);
-  // (po częściowym zapisie okno zostaje z samą częścią do ponowienia)
-  const [podsumowanie, setPodsumowanie] = useState<"all" | "blocks" | "meals" | null>(null);
-  // Okno „Zakończyć „{blok}”?”: blok, niezrobione zadania i nawyki z chwili otwarcia, sekundy do końca
-  const [konczony, setKonczony] = useState<{
+  const [dialog, setDialog] = useState<AddWindow>(null);
+  const [newBlock, setNewBlock] = useState<BlockDialogInitial | null>(null);
+  const [newHabit, setNewHabit] = useState(false);
+  const [moving, setMoving] = useState<{ block: TodayBlock; own?: { date: IsoDate; startMin: number } } | null>(null);
+  // After a partial save the dialog stays with only the part to retry
+  const [summary, setSummary] = useState<"all" | "blocks" | "meals" | null>(null);
+  // The block, its tasks and habits still open when the dialog opened, seconds to the end
+  const [finishing, setFinishing] = useState<{
     block: TodayBlock;
     tasks: TodayData["tasks"];
     habits: HabitBlockItem[];
     total: number;
     leftSec: number;
   } | null>(null);
-  // Dopiski w „co dalej” po akcji z tej sesji („2 zadania → jutro”), po kluczu wystąpienia
-  const [dopiski, setDopiski] = useState<Record<string, string>>({});
-  // „Później” w trybie „koniec bloku”: klucze bloków, o które zapytamy ponownie (do przeładowania strony)
-  const [pozniej, setPozniej] = useState<string[]>([]);
-  // Rutyny oznaczone automatycznie w tej sesji: klucz wystąpienia → status sprzed (odznaczenie pozycji go przywraca).
-  // Ref, nie stan: odznaczenie może przyjść, zanim zapis „zrobione” wróci z serwera.
-  const autoRutyny = useRef(new Map<string, PrevStatus | null>());
-  // Zakończone zapisy odhaczeń: bloki do sprawdzenia i czy coś nowo odhaczono; `sprawdzone` = ile już przerobiono
-  const [poZapisie, setPoZapisie] = useState<{ klucze: string[]; nowe: boolean }[]>([]);
-  const sprawdzone = useRef(0);
-  // Bloki z nowym odhaczeniem, które czekają na koniec zapisu innej pozycji
-  const swiezoOdhaczone = useRef(new Set<string>());
-  // Numer „Zakończ” dla bloku i bieżące bloki: „Ponów” ze starego zakończenia nie wznawia dawnego wyboru
-  const numerKonca = useRef(new Map<string, number>());
-  const biezaceBloki = useRef<TodayBlock[]>([]);
+  // Notes left by actions of this session ("2 zadania → jutro"), by occurrence key
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  // "Później" after the end of a block: keys of the blocks to ask about again (until the page reloads)
+  const [postponed, setPostponed] = useState<string[]>([]);
+  // Routines marked automatically in this session: occurrence key → the status from before (unchecking an item restores
+  // it). A ref, not state: an uncheck may come before the done save returns from the server.
+  const autoMarked = useRef(new Map<string, PrevStatus | null>());
+  // Finished check saves: the blocks to look at and whether something got newly checked; `processedCount` = how many
+  // are handled
+  const [savedChecks, setSavedChecks] = useState<{ keys: string[]; newlyChecked: boolean }[]>([]);
+  const processedCount = useRef(0);
+  // Blocks with a new check that wait for another item's save to end
+  const freshlyChecked = useRef(new Set<string>());
+  // The number of the block's "Zakończ" and the current blocks: "Ponów" of an old finish does not resume the former
+  // choice
+  const finishAttempts = useRef(new Map<string, number>());
+  const currentBlocks = useRef<TodayBlock[]>([]);
 
-  // „Nowy blok”: dziś, najbliższa pełna godzina (najpóźniej 23:00), 60 min — jak w kalendarzu.
-  // Dzień i godzina liczone w chwili kliknięcia, w strefie profilu (strona mogła być otwarta długo).
-  function otworzNowyBlok(start: number | null = null) {
-    const teraz = minutesNow(profile.timezone);
-    setNowyBlok({
+  // The day and time are taken at the moment of the click, because the page may have been open for long.
+  function openNewBlock(start: number | null = null) {
+    const clickMin = minutesNow(profile.timezone);
+    setNewBlock({
       title: "",
       categoryId: null,
       date: todayIso(profile.timezone),
-      startMin: Math.min(start ?? (Math.floor(teraz / 60) + 1) * 60, 23 * 60),
+      startMin: Math.min(start ?? (Math.floor(clickMin / 60) + 1) * 60, 23 * 60),
       durationMin: 60,
       recurrence: null,
       note: "",
@@ -161,533 +153,519 @@ export function TodayView({
     });
   }
 
-  // Wpis pustego treningu, który właśnie się skończył (menu zamyka się przy kliknięciu, więc nie ma jak kliknąć dwa razy)
-  async function wpiszTrening() {
-    const wynik = await openGymLog({ date: todayIso(timezone) }).catch(() => null);
-    if (wynik?.ok && wynik.id) router.push(`/sport/trening/${wynik.id}`);
-    else toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
+  // The menu closes on a click, so there is no way to click twice
+  async function logWorkout() {
+    const result = await openGymLog({ date: todayIso(timezone) }).catch(() => null);
+    if (result?.ok && result.id) router.push(`/sport/trening/${result.id}`);
+    else toast.error(result && !result.ok ? result.message : SAVE_ERROR);
   }
 
-  // Zegar i miasto (pasek górny; w trakcie wyjazdu cel z różnicą czasu), zakres tygodnia z linkiem do kalendarza
-  const miasto = trip?.trip.away
+  const city = trip?.trip.away
     ? [trip.trip.data.trip.title, trip.shift].filter(Boolean).join(", ")
     : (timezoneOptions(new Date(), timezone).find((o) => o.value === timezone)?.city ?? timezone.split("/").pop()!.replace(/_/g, " "));
-  const zegar = `${String(Math.floor(teraz / 60)).padStart(2, "0")}:${String(teraz % 60).padStart(2, "0")}`;
+  const clockText = `${String(Math.floor(now / 60)).padStart(2, "0")}:${String(now % 60).padStart(2, "0")}`;
 
-  // ?szybko=…: otwieramy okno (także gdy widok już działa), a potem czyścimy adres, żeby odświeżenie
-  // ani „wstecz” nie otwierały go drugi raz.
+  // The address is cleared so that neither a refresh nor going back opens the dialog again.
   useEffect(() => {
     if (!openOnLoad) return;
-    const prosba = takeQuickRequest();
-    /* eslint-disable react-hooks/set-state-in-effect -- otwarcie okna jest reakcją na parametr adresu */
+    const request = takeQuickRequest();
+    /* eslint-disable react-hooks/set-state-in-effect -- opening the dialog reacts to the address parameter */
     if (openOnLoad === "blok") {
-      otworzNowyBlok();
+      openNewBlock();
     } else if (openOnLoad === "dodaj") {
-      // Szybkie dodawanie to okno powłoki (QuickAddHost), z tekstem z okna szukania. Po bieżącym kroku,
-      // bo przy pełnym ładowaniu strony efekt powłoki (nasłuch) rusza po efektach ekranu
-      window.setTimeout(() => window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: { text: prosba ?? "" } })));
+      // Quick add is the shell's dialog (QuickAddHost). After the current step, because on a full page load the shell's
+      // effect (the listener) runs after the screen's effects
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent("rhytm:quick-add", { detail: { text: request ?? "" } })));
     } else if (openOnLoad === "aktywnosc" || openOnLoad === "bieg" || openOnLoad === "sen") {
-      setOkno(openOnLoad);
+      setDialog(openOnLoad);
     } else if (openOnLoad === "nawyk") {
-      setNowyNawyk(true);
-    } else if (prosba !== null) {
-      // Trening zapisuje się od razu, więc tylko na prośbę z aplikacji, nie z samego adresu
-      void wpiszTrening();
+      setNewHabit(true);
+    } else if (request !== null) {
+      // A workout is saved at once, so only on a request from the app, not from the address alone
+      void logWorkout();
     }
     /* eslint-enable react-hooks/set-state-in-effect */
     router.replace("/dzis");
-    // otworzNowyBlok i wpiszTrening czytają tylko strefę profilu i zawsze aktualny zegar
+    // openNewBlock and logWorkout read only the profile time zone and always the current clock
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openOnLoad]);
 
-  // Krok z listy „Pierwsze kroki” bez własnej strony otwiera okno na Dziś
-  function otworzKrok(krok: "blok" | "nawyk" | "sen") {
-    if (krok === "blok") otworzNowyBlok();
-    else if (krok === "sen") setOkno("sen");
-    else setNowyNawyk(true);
+  function openStep(step: "blok" | "nawyk" | "sen") {
+    if (step === "blok") openNewBlock();
+    else if (step === "sen") setDialog("sen");
+    else setNewHabit(true);
   }
 
-  // Lista „Pierwsze kroki” i układ nowego konta (CMEmptyToday): lista widoczna i nic jeszcze nie zrobione
-  const listaKrokow =
+  // The new account layout: the list is visible and nothing is done yet
+  const showSteps =
     !data.firstSteps.hidden && !Object.values(data.firstSteps.done).every(Boolean);
-  const noweKonto = listaKrokow && !data.hasStats;
+  const newAccount = showSteps && !data.hasStats;
 
-  const dzien = weekdayOf(today);
-  const koniecTygodnia = addDays(data.weekStartDate, 6);
-  const zakresTygodnia = `${Number(data.weekStartDate.slice(8))}–${Number(koniecTygodnia.slice(8))} ${MIESIACE_KROTKO[Number(koniecTygodnia.slice(5, 7)) - 1]}`;
-  const dzienTygodnia = Math.round((Date.parse(today) - Date.parse(data.weekStartDate)) / 86_400_000) + 1;
-  const godz = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, profile.clock);
+  const weekday = weekdayOf(today);
+  const weekEnd = addDays(data.weekStartDate, 6);
+  const weekRange = `${Number(data.weekStartDate.slice(8))}–${Number(weekEnd.slice(8))} ${SHORT_MONTHS[Number(weekEnd.slice(5, 7)) - 1]}`;
+  const dayOfWeek = Math.round((Date.parse(today) - Date.parse(data.weekStartDate)) / 86_400_000) + 1;
+  const time = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, profile.clock);
 
-  // Nawyki w blokach z wczoraj i z dziś, liczone z optymistycznych odhaczeń, więc tabela i blok zmieniają się razem
-  const nawykiBlokow = habitItemsByOccurrence({
+  // Computed from the optimistic checks, so the table and the block change together
+  const blockHabits = habitItemsByOccurrence({
     occurrences: data.occurrences.filter((o) => o.date === today || o.date === addDays(today, -1)),
     habits: data.habits,
     checks: data.checks,
     today,
     weekStart: profile.weekStart,
   });
-  // Statusy wystąpień z (optymistycznych) statusów i zadań, na bieżącym zegarze
-  const bloki = buildTodayBlocks({
+  const blocks = buildTodayBlocks({
     occurrences: data.occurrences,
     tasks: data.tasks,
     statuses: data.statuses,
     today,
-    nowMin: teraz,
+    nowMin: now,
     since: data.statusSince,
-    habitItems: nawykiBlokow,
+    habitItems: blockHabits,
   });
   useEffect(() => {
-    biezaceBloki.current = bloki;
+    currentBlocks.current = blocks;
   });
-  const liczby = dayCounts(bloki, today);
-  const tryb = flowMode({
-    blocks: bloki,
+  const counts = dayCounts(blocks, today);
+  const flow = flowMode({
+    blocks,
     today,
-    nowMin: teraz,
-    isNew: noweKonto,
+    nowMin: now,
+    isNew: newAccount,
     confirmAsk: profile.confirmAsk,
     eveningSummary: profile.eveningSummary,
     eveningSummaryMin: profile.eveningSummaryMin,
     meals: data.meals.length,
-    onTrip: wWyjezdzie,
+    onTrip,
   });
-  // Posiłki potwierdza się dopiero wieczorem
-  const posilki = tryb.mode === "evening" ? data.meals : [];
-  const doDecyzji = liczby.pending + posilki.length;
-  const wiersze = flowRows({
-    blocks: bloki,
+  const meals = flow.mode === "evening" ? data.meals : [];
+  const toDecide = counts.pending + meals.length;
+  const rows = flowRows({
+    blocks,
     categories: data.categories,
     habits: data.habits,
     checks: data.checks,
     weekStart: profile.weekStart,
-    habitItems: nawykiBlokow,
+    habitItems: blockHabits,
     sleepLogs: data.sleepLogs,
     sleepGoalMin: profile.sleepGoalMin,
     sleepBedtime: profile.sleepBedtime,
     today,
-    nowMin: teraz,
+    nowMin: now,
     timezone,
     clock: profile.clock,
-    mode: tryb.mode,
-    endedKey: tryb.endedKey && !pozniej.includes(tryb.endedKey) ? tryb.endedKey : null,
+    mode: flow.mode,
+    endedKey: flow.endedKey && !postponed.includes(flow.endedKey) ? flow.endedKey : null,
     trip,
-  }).map((r) => (pozniej.includes(r.key) && r.state === "pending" ? { ...r, next: "potwierdź później" } : r));
+  }).map((r) => (postponed.includes(r.key) && r.state === "pending" ? { ...r, next: "potwierdź później" } : r));
 
-  // Zajęte terminy do propozycji: inne wystąpienia bloków, treningi i dzisiejsze bloki wyjazdu
-  const zajete: Busy[] = [
+  // Taken slots for the proposals
+  const busy: Busy[] = [
     ...data.occurrences
-      .filter((o) => o.key !== przenoszony?.block.key)
+      .filter((o) => o.key !== moving?.block.key)
       .map((o) => ({ day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
     ...data.sportItems
-      .filter((i) => sportStatus(i, { today, nowMin: teraz }) !== "missed")
+      .filter((i) => sportStatus(i, { today, nowMin: now }) !== "missed")
       .map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
     ...(trip?.events ?? []).flatMap((e) => (e.startMin === null || e.endMin === null ? [] : { day: e.date, startMin: e.startMin, endMin: e.endMin })),
   ];
 
-  // Dzień ułożony w onboardingu: plan idzie przed „Pierwszymi krokami”
-  const ulozony = noweKonto && liczby.total > 0;
-  const pierwszy = bloki.filter((b) => b.day === today && b.status === "planned").sort((a, b) => a.startMin - b.startMin)[0];
-  const jutro = data.occurrences.filter((o) => o.date === addDays(today, 1)).sort((a, b) => a.startMin - b.startMin)[0];
-  const nr = (n: number) => `0${n + (noweKonto ? 1 : 0)}`;
+  // A day planned in onboarding: the plan goes before the first steps
+  const planReady = newAccount && counts.total > 0;
+  const firstBlock = blocks.filter((b) => b.day === today && b.status === "planned").sort((a, b) => a.startMin - b.startMin)[0];
+  const tomorrow = data.occurrences.filter((o) => o.date === addDays(today, 1)).sort((a, b) => a.startMin - b.startMin)[0];
+  const sectionNo = (n: number) => `0${n + (newAccount ? 1 : 0)}`;
 
-  // Toast Dziś (6 s) z „Cofnij”, gdy się da
-  function oglos(tekst: string, cofnij: (() => void) | null) {
-    if (cofnij) toast(tekst, { duration: 6000, action: { label: "Cofnij", onClick: cofnij } });
-    else toast(tekst, { duration: 6000 });
+  function announce(text: string, undo: (() => void) | null) {
+    if (undo) toast(text, { duration: 6000, action: { label: "Cofnij", onClick: undo } });
+    else toast(text, { duration: 6000 });
   }
-  // Wynik „Cofnij”: błąd jako toast, potem świeże dane
-  function poCofnieciu(w: { ok: boolean; message?: string } | null) {
-    if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+  function afterUndo(result: { ok: boolean; message?: string } | null) {
+    if (!result?.ok) toast.error(result?.message ?? SAVE_ERROR);
     router.refresh();
   }
-  // Wiersz statusu sprzed zmiany (do „Cofnij”)
-  function poprzedni(b: TodayBlock): PrevStatus | null {
-    const w = data.statuses.find((s) => s.blockId === b.blockId && s.date === b.origDate);
-    return w ? { status: w.status, reason: w.reason, decidedAt: w.decidedAt, moves: w.moves, movedAt: w.movedAt } : null;
+  function previousStatus(b: TodayBlock): PrevStatus | null {
+    const row = data.statuses.find((s) => s.blockId === b.blockId && s.date === b.origDate);
+    return row ? { status: row.status, reason: row.reason, decidedAt: row.decidedAt, moves: row.moves, movedAt: row.movedAt } : null;
   }
 
-  // Status wystąpienia od razu na ekranie; błąd cofa zmianę z toastem (useTodayStore)
-  function zapiszStatus(
+  // The status shows at once; an error reverts it with a toast (useTodayStore)
+  function saveStatus(
     b: TodayBlock,
     status: "done" | "partial" | "missed" | null,
     reason: MissReason | null,
-    poPonowieniu?: () => void,
-    ponow?: () => void,
+    onRetried?: () => void,
+    retry?: () => void,
   ) {
     const decidedAt = status === null ? null : new Date().toISOString();
     return applyOptimistic(
       (d) => ({
         ...d,
         statuses: [
-          ...d.statuses.filter((w) => !(w.blockId === b.blockId && w.date === b.origDate)),
+          ...d.statuses.filter((row) => !(row.blockId === b.blockId && row.date === b.origDate)),
           { blockId: b.blockId, date: b.origDate, status, reason, moves: b.moves, movedAt: b.movedAt, decidedAt },
         ],
       }),
       () => setBlockStatus({ blockId: b.blockId, date: b.origDate, status, reason }),
-      poPonowieniu,
-      { powtarzalna: true, ponow },
+      onRetried,
+      { repeatable: true, retry },
     );
   }
 
-  // ✓ przy bloku do potwierdzenia albo „Pomiń blok” z menu „⋯”
-  async function naStatus(b: TodayBlock, status: "done" | "missed") {
-    const prev = poprzedni(b);
-    const tekst =
+  async function applyStatus(b: TodayBlock, status: "done" | "missed") {
+    const prev = previousStatus(b);
+    const text =
       status === "missed" ? `${b.title} · pominięty` : `${b.title}${b.day < today ? " (wczoraj)" : ""} · zrobione`;
-    const poSukcesie = () => oglos(tekst, () => void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null));
-    if (!(await zapiszStatus(b, status, null, poSukcesie))) return;
-    poSukcesie();
+    const onSuccess = () => announce(text, () => void saveStatus(b, prev?.status ?? null, prev?.reason ?? null));
+    if (!(await saveStatus(b, status, null, onSuccess))) return;
+    onSuccess();
   }
 
-  // Zapis odhaczenia zadania albo nawyku; po nim (też po „Ponów”) efekt poniżej sprawdza rutyny `klucze`
-  async function odhacz(
-    { klucze, nowe }: { klucze: string[]; nowe: boolean },
-    zapis: (ponow: (aktualne: boolean) => void) => Promise<boolean>,
+  // Saves a check of a task or habit; after it (also after "Ponów") the effect below checks the routines in `keys`
+  async function saveCheck(
+    { keys, newlyChecked }: { keys: string[]; newlyChecked: boolean },
+    save: (retry: (isCurrent: boolean) => void) => Promise<boolean>,
   ) {
-    const ok = await zapis((aktualne) => {
-      if (aktualne) void odhacz({ klucze, nowe }, zapis);
+    const ok = await save((isCurrent) => {
+      if (isCurrent) void saveCheck({ keys, newlyChecked }, save);
     });
-    setPoZapisie((p) => [...p, { klucze, nowe: ok && nowe }]);
+    setSavedChecks((p) => [...p, { keys, newlyChecked: ok && newlyChecked }]);
   }
-  // Ustawienie „Rutyny oznaczaj automatycznie”: gdy w trwającym albo czekającym bloku cyklicznym nie ma już otwartej
-  // pozycji, dostaje „zrobione” z toastem i „Cofnij”; otwarta pozycja zdejmuje ten status. Liczy się stan po zapisie,
-  // nie z chwili kliknięcia, więc efekt: widzi już cofnięte błędy i nowsze kliknięcia.
+  // The setting "Rutyny oznaczaj automatycznie": when a running or waiting recurring block has no open item left, it is
+  // marked as done with a toast and "Cofnij"; an open item removes this status. The state after the save counts, not
+  // the one at the click, hence an effect: it already sees reverted errors and newer clicks.
   useEffect(() => {
-    const nowe = poZapisie.slice(sprawdzone.current);
-    sprawdzone.current = poZapisie.length;
-    const mapa = autoRutyny.current;
-    for (const b of bloki.filter((x) => nowe.some((p) => p.klucze.includes(x.key)))) {
-      if (nowe.some((p) => p.nowe && p.klucze.includes(b.key))) swiezoOdhaczone.current.add(b.key);
-      const pozycje = [
+    const recent = savedChecks.slice(processedCount.current);
+    processedCount.current = savedChecks.length;
+    const marks = autoMarked.current;
+    for (const b of blocks.filter((x) => recent.some((p) => p.keys.includes(x.key)))) {
+      if (recent.some((p) => p.newlyChecked && p.keys.includes(b.key))) freshlyChecked.current.add(b.key);
+      const itemIds = [
         ...data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate).map((t) => t.id),
-        ...(nawykiBlokow.get(b.key) ?? []).map((n) => `${n.habit.id}|${n.date}`),
+        ...(blockHabits.get(b.key) ?? []).map((n) => `${n.habit.id}|${n.date}`),
       ];
-      // Inna pozycja jeszcze się zapisuje: sprawdzi jej koniec
-      if (pozycje.some((p) => wToku.has(p))) continue;
-      const odhaczono = swiezoOdhaczone.current.delete(b.key);
-      const otwarte = b.tasksTotal - b.tasksDone + b.habitsTotal - b.habitsDone;
-      if (otwarte > 0 && mapa.has(b.key)) {
-        const prev = mapa.get(b.key);
-        mapa.delete(b.key);
-        // Inną decyzję (np. z Kalendarza) zostawiamy
-        if (b.status !== "missed" && b.status !== "partial") void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null);
+      // Another item is still saving: the end of its save will check this
+      if (itemIds.some((p) => pendingItems.has(p))) continue;
+      const wasChecked = freshlyChecked.current.delete(b.key);
+      const remaining = b.tasksTotal - b.tasksDone + b.habitsTotal - b.habitsDone;
+      if (remaining > 0 && marks.has(b.key)) {
+        const prev = marks.get(b.key);
+        marks.delete(b.key);
+        // Another decision (such as from the calendar) is left alone
+        if (b.status !== "missed" && b.status !== "partial") void saveStatus(b, prev?.status ?? null, prev?.reason ?? null);
       } else if (
-        odhaczono &&
-        otwarte === 0 &&
+        wasChecked &&
+        remaining === 0 &&
         profile.autoRoutines &&
         (b.status === "running" || b.status === "pending") &&
         data.occurrences.some((o) => o.key === b.key && o.recurring)
       ) {
-        void oznaczRutyne(b);
+        void markRoutine(b);
       }
     }
-    // Tylko po zapisie; reszta wartości jest z tego samego renderu
+    // Only after a save; the other values come from the same render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poZapisie]);
-  async function oznaczRutyne(b: TodayBlock) {
-    const mapa = autoRutyny.current;
-    const prev = poprzedni(b);
-    // Wpis przed zapisem: odznaczenie w trakcie zapisu też zdejmie status
-    mapa.set(b.key, prev);
-    const ok = await zapiszStatus(b, "done", null, undefined, () =>
-      // „Ponów” sprawdza blok od nowa: od błędu mogło się coś odznaczyć
-      setPoZapisie((p) => [...p, { klucze: [b.key], nowe: true }]),
+  }, [savedChecks]);
+  async function markRoutine(b: TodayBlock) {
+    const marks = autoMarked.current;
+    const prev = previousStatus(b);
+    // Set before the save: an uncheck during the save also removes the status
+    marks.set(b.key, prev);
+    const ok = await saveStatus(b, "done", null, undefined, () =>
+      // "Ponów" checks the block again: something may have been unchecked since the error
+      setSavedChecks((p) => [...p, { keys: [b.key], newlyChecked: true }]),
     );
     if (!ok) {
-      mapa.delete(b.key);
+      marks.delete(b.key);
       return;
     }
-    // Odznaczone w trakcie zapisu: status już cofnięty, bez toastu
-    if (!mapa.has(b.key)) return;
-    oglos(`${b.title}${b.day < today ? " (wczoraj)" : ""} · zrobione automatycznie`, () => {
-      mapa.delete(b.key);
-      void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null);
+    // Unchecked during the save: the status is already reverted, no toast
+    if (!marks.has(b.key)) return;
+    announce(`${b.title}${b.day < today ? " (wczoraj)" : ""} · zrobione automatycznie`, () => {
+      marks.delete(b.key);
+      void saveStatus(b, prev?.status ?? null, prev?.reason ?? null);
     });
   }
 
-  function odhaczZadanie(taskId: string, done: boolean) {
-    const t = data.tasks.find((z) => z.id === taskId);
-    void odhacz(
-      { klucze: t?.block_id ? [`${t.block_id}:${t.occurrence_date}`] : [], nowe: done && !t?.done },
-      (ponow) => zapiszZadanie(taskId, done, ponow),
+  function checkTask(taskId: string, done: boolean) {
+    const t = data.tasks.find((task) => task.id === taskId);
+    void saveCheck(
+      { keys: t?.block_id ? [`${t.block_id}:${t.occurrence_date}`] : [], newlyChecked: done && !t?.done },
+      (retry) => saveTask(taskId, done, retry),
     );
   }
-  function zapiszZadanie(id: string, done: boolean, ponow?: (aktualne: boolean) => void) {
+  function saveTask(id: string, done: boolean, retry?: (isCurrent: boolean) => void) {
     return applyOptimistic(
       (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done } : t)) }),
       () => toggleTask({ id, done }),
       undefined,
-      { powtarzalna: true, pozycja: id, ponow },
+      { repeatable: true, item: id, retry },
     );
   }
 
-  // Odhaczenie nawyku z tabeli, wiersza albo bloku; klik odwraca to, co widać, qty = wpisana ilość
-  function odhaczNawyk(habitId: string, date: IsoDate, qty?: number) {
-    const nawyk = data.habits.find((h) => h.id === habitId);
-    const cel = nawyk?.goalQty ?? 0;
-    // Minuty ponad cel też się zapisują
-    const ilosc = qty === undefined ? null : isMinutes(nawyk?.goalUnit ?? null) ? qty : Math.min(qty, cel);
-    const bylo = data.checks.get(habitId)?.has(date) ?? false;
-    const done = qty === undefined ? !bylo : qty >= cel;
-    const klucze = [...nawykiBlokow].filter(([, n]) => n.some((x) => x.habit.id === habitId && x.date === date)).map(([k]) => k);
-    void odhacz({ klucze, nowe: done && !bylo }, (ponow) =>
-      saveHabit(habitId, date, { done, qty: ilosc }, ponow),
+  // A click inverts what is visible, qty = the typed amount
+  function checkHabit(habitId: string, date: IsoDate, qty?: number) {
+    const habit = data.habits.find((h) => h.id === habitId);
+    const goal = habit?.goalQty ?? 0;
+    // Minutes above the goal are saved too
+    const savedQty = qty === undefined ? null : isMinutes(habit?.goalUnit ?? null) ? qty : Math.min(qty, goal);
+    const wasDone = data.checks.get(habitId)?.has(date) ?? false;
+    const done = qty === undefined ? !wasDone : qty >= goal;
+    const keys = [...blockHabits].filter(([, n]) => n.some((x) => x.habit.id === habitId && x.date === date)).map(([key]) => key);
+    void saveCheck({ keys, newlyChecked: done && !wasDone }, (retry) =>
+      saveHabit(habitId, date, { done, qty: savedQty }, retry),
     );
   }
 
-  // „Zakończ”: wszystkie zadania i nawyki zrobione → od razu, inaczej okno „Zakończyć…?”
-  function zakoncz(b: TodayBlock, leftSec: number) {
-    numerKonca.current.set(b.key, (numerKonca.current.get(b.key) ?? 0) + 1);
-    const zadania = data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate);
-    const niezrobione = zadania.filter((t) => !t.done);
-    const nawyki = (nawykiBlokow.get(b.key) ?? []).filter((n) => !n.done);
-    if (niezrobione.length + nawyki.length === 0) {
-      void zapiszKoniec(b, "done", null, `${b.title} · zrobione, ${przedCzasem(leftSec)}`, null);
+  function finish(b: TodayBlock, leftSec: number) {
+    finishAttempts.current.set(b.key, (finishAttempts.current.get(b.key) ?? 0) + 1);
+    const tasks = data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate);
+    const openTasks = tasks.filter((t) => !t.done);
+    const openHabits = (blockHabits.get(b.key) ?? []).filter((n) => !n.done);
+    if (openTasks.length + openHabits.length === 0) {
+      void saveFinish(b, "done", null, `${b.title} · zrobione, ${finishTiming(leftSec)}`, null);
     } else {
-      setKonczony({ block: b, tasks: niezrobione, habits: nawyki, total: zadania.length, leftSec });
+      setFinishing({ block: b, tasks: openTasks, habits: openHabits, total: tasks.length, leftSec });
     }
   }
 
-  // Czy „Ponów” może jeszcze wznowić to zakończenie: blok bez decyzji i bez nowszego „Zakończ”
-  function wznawialne(b: TodayBlock) {
-    const numer = numerKonca.current.get(b.key);
+  // Whether "Ponów" may still resume this finish: the block has no decision and no newer "Zakończ"
+  function resumable(b: TodayBlock) {
+    const attempt = finishAttempts.current.get(b.key);
     return () => {
-      const status = biezaceBloki.current.find((x) => x.key === b.key)?.status;
-      return numerKonca.current.get(b.key) === numer && (status === "running" || status === "pending");
+      const status = currentBlocks.current.find((x) => x.key === b.key)?.status;
+      return finishAttempts.current.get(b.key) === attempt && (status === "running" || status === "pending");
     };
   }
 
-  // finishBlock z optymistycznym statusem; „Cofnij” → undoFinishBlock
-  async function zapiszKoniec(
+  async function saveFinish(
     b: TodayBlock,
     status: "done" | "partial" | "missed",
     rest: Parameters<typeof finishBlock>[0]["rest"],
-    tekst: string,
-    dopisek: string | null,
-    // „Cofnij” odznacza też to, co odhaczono w oknie „Zakończyć…?”
-    cofnijOdhaczenia?: () => void,
+    text: string,
+    note: string | null,
+    // "Cofnij" also unchecks what was checked in the dialog
+    undoChecks?: () => void,
   ) {
-    const mozna = wznawialne(b);
-    // Pudełko na wynik akcji z wnętrza applyOptimistic
-    const wynik: { v: Awaited<ReturnType<typeof finishBlock>> | null } = { v: null };
-    // Reszta po udanym zapisie: dopisek, toast z „Cofnij”
-    const poSukcesie = () => {
-      const w = wynik.v;
-      if (!w?.ok) return;
-      if (dopisek) setDopiski((d) => ({ ...d, [b.key]: dopisek }));
-      if (w.fallback) toast(BEZ_CZESCIOWO);
-      oglos(tekst, () => {
-        setDopiski((d) => {
-          const reszta = { ...d };
-          delete reszta[b.key];
-          return reszta;
+    const canResume = resumable(b);
+    // A box for the action's result from inside applyOptimistic
+    const result: { v: Awaited<ReturnType<typeof finishBlock>> | null } = { v: null };
+    const onSuccess = () => {
+      const finished = result.v;
+      if (!finished?.ok) return;
+      if (note) setNotes((d) => ({ ...d, [b.key]: note }));
+      if (finished.fallback) toast(PARTIAL_UNAVAILABLE);
+      announce(text, () => {
+        setNotes((d) => {
+          const remaining = { ...d };
+          delete remaining[b.key];
+          return remaining;
         });
-        cofnijOdhaczenia?.();
-        void undoFinishBlock({ blockId: b.blockId, date: b.origDate, undo: w.undo }).catch(() => null).then(poCofnieciu);
+        undoChecks?.();
+        void undoFinishBlock({ blockId: b.blockId, date: b.origDate, undo: finished.undo }).catch(() => null).then(afterUndo);
       });
       if (rest) router.refresh();
     };
-    const udane = await applyOptimistic(
+    const saved = await applyOptimistic(
       (d) => ({
         ...d,
         statuses: [
-          ...d.statuses.filter((w) => !(w.blockId === b.blockId && w.date === b.origDate)),
+          ...d.statuses.filter((row) => !(row.blockId === b.blockId && row.date === b.origDate)),
           { blockId: b.blockId, date: b.origDate, status, reason: null, moves: b.moves, movedAt: b.movedAt, decidedAt: new Date().toISOString() },
         ],
       }),
-      async () => (wynik.v = await finishBlock({ blockId: b.blockId, date: b.origDate, status, rest })),
+      async () => (result.v = await finishBlock({ blockId: b.blockId, date: b.origDate, status, rest })),
       undefined,
       {
-        powtarzalna: true,
-        ponow: () => {
-          if (mozna()) void zapiszKoniec(b, status, rest, tekst, dopisek, cofnijOdhaczenia);
+        repeatable: true,
+        retry: () => {
+          if (canResume()) void saveFinish(b, status, rest, text, note, undoChecks);
         },
       },
     );
-    if (!udane) return;
-    poSukcesie();
+    if (!saved) return;
+    onSuccess();
   }
 
-  // Zatwierdzenie okna „Zakończyć…?”: najpierw zadania i nawyki odhaczone w oknie, potem status i reszta zadań
-  async function zakonczZOkna(c: FinishChoice) {
-    if (!konczony) return;
-    const { block: b, tasks: niezrobione, habits } = konczony;
-    const mozna = wznawialne(b);
-    setKonczony(null);
-    const nawyki = habits
+  // First the tasks and habits checked in the dialog, then the status and the rest of the tasks
+  async function finishFromDialog(c: FinishChoice) {
+    if (!finishing) return;
+    const { block: b, tasks: openTasks, habits } = finishing;
+    const canResume = resumable(b);
+    setFinishing(null);
+    const checkedHabits = habits
       .filter((n) => c.checkedHabits.includes(n.habit.id))
       .map((n) => ({
         id: n.habit.id,
         date: n.date,
-        // Odhaczenie kasuje częściową ilość, więc „Cofnij” musi ją oddać
+        // A check clears the partial amount, so "Cofnij" has to give it back
         qty: data.progress?.find((p) => p.habitId === n.habit.id && p.date === n.date)?.qty ?? null,
       }));
-    const odhaczenia = [
-      ...c.checked.map((id) => (ponow: (aktualne: boolean) => void) => zapiszZadanie(id, true, ponow)),
-      ...nawyki.map((n) => (ponow: (aktualne: boolean) => void) => saveHabit(n.id, n.date, { done: true, qty: null }, ponow)),
+    const checkOffs = [
+      ...c.checked.map((id) => (retry: (isCurrent: boolean) => void) => saveTask(id, true, retry)),
+      ...checkedHabits.map((n) => (retry: (isCurrent: boolean) => void) => saveHabit(n.id, n.date, { done: true, qty: null }, retry)),
     ];
-    // Odhaczenia od i-tego; błąd zostawia „Ponów”, który dokończa resztę i kończy blok
-    async function odhaczaj(od: number): Promise<void> {
-      for (let i = od; i < odhaczenia.length; i++) {
-        const ok = await odhaczenia[i]((aktualne) => {
-          // Pozycja kliknięta później zostaje, jak jest; dalej idzie reszta
-          if (mozna()) void odhaczaj(aktualne ? i : i + 1);
+    // Checks from the i-th one; an error leaves "Ponów", which completes the rest and ends the block
+    async function runChecks(from: number): Promise<void> {
+      for (let i = from; i < checkOffs.length; i++) {
+        const ok = await checkOffs[i]((isCurrent) => {
+          // An item clicked later stays as it is; the rest goes on
+          if (canResume()) void runChecks(isCurrent ? i : i + 1);
         });
         if (!ok) return;
       }
-      await zakonczBlok();
+      await completeBlock();
     }
-    async function zakonczBlok() {
-      const n = niezrobione.length - c.checked.length;
-      const cele = finishTargets({
+    async function completeBlock() {
+      const n = openTasks.length - c.checked.length;
+      const targets = finishTargets({
         occurrences: data.occurrences,
         current: { key: b.key, blockId: b.blockId, categoryId: b.categoryId },
         today,
-        nowMin: teraz,
+        nowMin: now,
       });
-      const cel = c.rest === "tomorrow" ? cele.tomorrow : c.rest === "next" ? cele.next : null;
-      const rest = n === 0 ? null : c.rest === "drop" ? ({ kind: "delete" } as const) : cel ? ({ kind: "move", to: { blockId: cel.blockId, date: cel.date } } as const) : null;
-      const zadan = n === 1 ? "1 zadanie" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? `${n} zadania` : `${n} zadań`;
-      const dopisek =
-        n === 0 ? null : c.rest === "drop" ? `${zadan} usunięte` : cel ? `${zadan} → ${cel.day === addDays(today, 1) ? "jutro" : DNI_PELNE[weekdayOf(cel.day)].toLowerCase()}` : null;
-      const jako = { partial: "częściowo zrobiony", done: "zrobiony", missed: "niezrobiony" }[c.status];
-      await zapiszKoniec(b, c.status, rest, `${b.title} · ${jako}${dopisek ? ` · ${dopisek}` : ""}`, dopisek, () => {
-        for (const id of c.checked) void zapiszZadanie(id, false);
-        for (const n of nawyki) void saveHabit(n.id, n.date, { done: false, qty: n.qty });
+      const target = c.rest === "tomorrow" ? targets.tomorrow : c.rest === "next" ? targets.next : null;
+      const rest = n === 0 ? null : c.rest === "drop" ? ({ kind: "delete" } as const) : target ? ({ kind: "move", to: { blockId: target.blockId, date: target.date } } as const) : null;
+      const tasksText = n === 1 ? "1 zadanie" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? `${n} zadania` : `${n} zadań`;
+      const note =
+        n === 0 ? null : c.rest === "drop" ? `${tasksText} usunięte` : target ? `${tasksText} → ${target.day === addDays(today, 1) ? "jutro" : DNI_PELNE[weekdayOf(target.day)].toLowerCase()}` : null;
+      const outcome = { partial: "częściowo zrobiony", done: "zrobiony", missed: "niezrobiony" }[c.status];
+      await saveFinish(b, c.status, rest, `${b.title} · ${outcome}${note ? ` · ${note}` : ""}`, note, () => {
+        for (const id of c.checked) void saveTask(id, false);
+        for (const n of checkedHabits) void saveHabit(n.id, n.date, { done: false, qty: n.qty });
       });
     }
-    await odhaczaj(0);
+    await runChecks(0);
   }
 
-  // „Przedłuż o 15 min” (tylko to wystąpienie); „Cofnij” przywraca termin
-  async function przedluz(b: TodayBlock) {
-    const w = await extendOccurrence({ blockId: b.blockId, date: b.origDate }).catch(() => null);
-    if (!w?.ok) {
-      toast.error(w?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void przedluz(b) } });
+  async function extend(b: TodayBlock) {
+    const result = await extendOccurrence({ blockId: b.blockId, date: b.origDate }).catch(() => null);
+    if (!result?.ok) {
+      toast.error(result?.message ?? SAVE_ERROR, { action: { label: "Ponów", onClick: () => void extend(b) } });
       return;
     }
-    oglos(`${b.title} · przedłużony do ${godz(b.startMin + b.durationMin + 15)}`, () =>
-      void restoreOccurrence({ blockId: b.blockId, date: b.origDate, to: w.undo }).catch(() => null).then(poCofnieciu),
+    announce(`${b.title} · przedłużony do ${time(b.startMin + b.durationMin + 15)}`, () =>
+      void restoreOccurrence({ blockId: b.blockId, date: b.origDate, to: result.undo }).catch(() => null).then(afterUndo),
     );
     router.refresh();
   }
 
-  // Szybkie „Przenieś” z wiersza: cały blok na wybraną propozycję; „Cofnij” wraca na stary termin ze starym statusem
-  async function przeniesSzybko(b: TodayBlock, p: Proposal) {
-    const prev = poprzedni(b);
-    const w = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to: { date: p.date, startMin: p.startMin }, scope: "all" }).catch(
+  async function quickMove(b: TodayBlock, p: Proposal) {
+    const prev = previousStatus(b);
+    const result = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to: { date: p.date, startMin: p.startMin }, scope: "all" }).catch(
       () => null,
     );
-    if (!w?.ok) {
-      toast.error(w?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void przeniesSzybko(b, p) } });
+    if (!result?.ok) {
+      toast.error(result?.message ?? SAVE_ERROR, { action: { label: "Ponów", onClick: () => void quickMove(b, p) } });
       return;
     }
-    // Wystąpienie serii zachowuje klucz, blok jednorazowy dostaje nową datę
-    const seria = data.occurrences.find((o) => o.key === b.key)?.recurring ?? false;
-    oglos(`${b.title} → ${p.short}`, () =>
+    // A series occurrence keeps its key, a one-off block gets the new date
+    const isSeries = data.occurrences.find((o) => o.key === b.key)?.recurring ?? false;
+    announce(`${b.title} → ${p.short}`, () =>
       void restoreOccurrence({
         blockId: b.blockId,
-        date: seria ? b.origDate : p.date,
+        date: isSeries ? b.origDate : p.date,
         to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin },
         status: prev,
       })
         .catch(() => null)
-        .then(poCofnieciu),
+        .then(afterUndo),
     );
     router.refresh();
   }
 
-  // „Zostaw jako niezrobiony” z okna: bez optymizmu, błąd zostawia okno otwarte
-  async function zostaw(b: TodayBlock, reason: MissReason | null) {
-    const prev = poprzedni(b);
-    const wynik = await setBlockStatus({ blockId: b.blockId, date: b.origDate, status: "missed", reason }).catch(() => null);
-    if (!wynik?.ok) {
-      toast.error(wynik?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void zostaw(b, reason) } });
+  // Not optimistic: an error leaves the dialog open
+  async function leaveUndone(b: TodayBlock, reason: MissReason | null) {
+    const prev = previousStatus(b);
+    const result = await setBlockStatus({ blockId: b.blockId, date: b.origDate, status: "missed", reason }).catch(() => null);
+    if (!result?.ok) {
+      toast.error(result?.message ?? SAVE_ERROR, { action: { label: "Ponów", onClick: () => void leaveUndone(b, reason) } });
       return;
     }
-    setPrzenoszony(null);
-    oglos(
-      `„${b.title}” niezrobione${reason ? ` · ${POWODY[reason].toLowerCase()}` : ""}`,
-      () => void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null),
+    setMoving(null);
+    announce(
+      `„${b.title}” niezrobione${reason ? ` · ${MISS_REASONS[reason].toLowerCase()}` : ""}`,
+      () => void saveStatus(b, prev?.status ?? null, prev?.reason ?? null),
     );
     router.refresh();
   }
 
-  // Przeniesienie z okna: bez optymizmu, błąd zostawia okno otwarte. „Cofnij” tylko dla całego bloku
-  // (wraca na stary termin ze starym statusem); same niezrobione zadania nie mają akcji odwrotnej.
-  async function przenies(b: TodayBlock, to: { date: IsoDate; startMin: number }, scope: "all" | "rest") {
-    const prev = poprzedni(b);
-    const seria = data.occurrences.find((o) => o.key === b.key)?.recurring ?? false;
-    const wynik = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to, scope }).catch(() => null);
-    if (!wynik?.ok) {
-      toast.error(wynik?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void przenies(b, to, scope) } });
+  // Not optimistic: an error leaves the dialog open. "Cofnij" only for a whole block; moving just the open tasks has no
+  // reverse action.
+  async function move(b: TodayBlock, to: { date: IsoDate; startMin: number }, scope: "all" | "rest") {
+    const prev = previousStatus(b);
+    const isSeries = data.occurrences.find((o) => o.key === b.key)?.recurring ?? false;
+    const result = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to, scope }).catch(() => null);
+    if (!result?.ok) {
+      toast.error(result?.message ?? SAVE_ERROR, { action: { label: "Ponów", onClick: () => void move(b, to, scope) } });
       return;
     }
-    setPrzenoszony(null);
-    oglos(
+    setMoving(null);
+    announce(
       `„${b.title}” przeniesione na ${slotShort(to.date, to.startMin, today, profile.clock)}`,
       scope === "all"
         ? () =>
             void restoreOccurrence({
               blockId: b.blockId,
-              date: seria ? b.origDate : to.date,
+              date: isSeries ? b.origDate : to.date,
               to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin },
               status: prev,
             })
               .catch(() => null)
-              .then(poCofnieciu)
+              .then(afterUndo)
         : null,
     );
     router.refresh();
   }
 
-  // „Podsumuj dzień”: bloki i posiłki osobnymi zapisami, toast z „Cofnij” (statusy, przeniesienia i posiłki), odświeżenie.
-  // Gdy jeden się nie uda, udany zostaje, a okno czeka na ponowienie reszty.
-  async function zapiszPodsumowanie(wszystkie: Parameters<typeof saveDaySummary>[0]["items"], wybrane: MealChoice[]) {
-    const [zapisBlokow, zapisPosilkow] = await Promise.all([
-      wszystkie.length ? saveDaySummary({ items: wszystkie }).catch(() => null) : null,
-      wybrane.length ? changeEntries(wybrane.map((m) => ({ op: "status", ...m }))).catch(() => null) : null,
+  // Blocks and meals are saved separately. When one fails, the other stays saved and the dialog waits to retry the
+  // rest.
+  async function saveSummary(allItems: Parameters<typeof saveDaySummary>[0]["items"], chosenMeals: MealChoice[]) {
+    const [blocksSave, mealsSave] = await Promise.all([
+      allItems.length ? saveDaySummary({ items: allItems }).catch(() => null) : null,
+      chosenMeals.length ? changeEntries(chosenMeals.map((m) => ({ op: "status", ...m }))).catch(() => null) : null,
     ]);
-    const bladBlokow = wszystkie.length > 0 && !zapisBlokow?.ok ? (zapisBlokow?.message ?? BLAD_ZAPISU) : null;
-    const bladPosilkow = wybrane.length > 0 && !zapisPosilkow?.ok ? (zapisPosilkow?.message ?? BLAD_ZAPISU) : null;
-    const items = bladBlokow ? [] : wszystkie;
-    const zapisanePosilki = zapisPosilkow?.ok ? wybrane : [];
-    if (items.length + zapisanePosilki.length === 0) {
-      toast.error(bladBlokow ?? bladPosilkow);
+    const blocksError = allItems.length > 0 && !blocksSave?.ok ? (blocksSave?.message ?? SAVE_ERROR) : null;
+    const mealsError = chosenMeals.length > 0 && !mealsSave?.ok ? (mealsSave?.message ?? SAVE_ERROR) : null;
+    const items = blocksError ? [] : allItems;
+    const savedMeals = mealsSave?.ok ? chosenMeals : [];
+    if (items.length + savedMeals.length === 0) {
+      toast.error(blocksError ?? mealsError);
       return;
     }
-    setPodsumowanie(bladBlokow ? "blocks" : bladPosilkow ? "meals" : null);
-    const ile = (s: string) => items.filter((i) => i.status === s).length;
-    const czesci = ([["done", "zrobione"], ["move", "przeniesione"], ["missed", "niezrobione"]] as const)
-      .filter(([s]) => ile(s) > 0)
-      .map(([s, t]) => `${ile(s)} ${t}`);
+    setSummary(blocksError ? "blocks" : mealsError ? "meals" : null);
+    const countOf = (s: string) => items.filter((i) => i.status === s).length;
+    const parts = ([["done", "zrobione"], ["move", "przeniesione"], ["missed", "niezrobione"]] as const)
+      .filter(([s]) => countOf(s) > 0)
+      .map(([s, t]) => `${countOf(s)} ${t}`);
     for (const [s, t] of [["eaten", "posiłki zjedzone"], ["skipped", "pominięte"]] as const) {
-      const n = zapisanePosilki.filter((m) => m.status === s).length;
-      if (n > 0) czesci.push(`${t}: ${n}`);
+      const n = savedMeals.filter((m) => m.status === s).length;
+      if (n > 0) parts.push(`${t}: ${n}`);
     }
-    // „Cofnij” cofa pełny stan: statusy na „do potwierdzenia”, przeniesione bloki na stary termin
-    const cofniecia: (() => Promise<{ ok: boolean }>)[] = items.map((i) => {
+    // "Cofnij" restores the full state: statuses back to unconfirmed, moved blocks to the old slot
+    const undos: (() => Promise<{ ok: boolean }>)[] = items.map((i) => {
       if (i.status !== "move" || !i.to) return () => setBlockStatus({ blockId: i.blockId, date: i.date, status: null, reason: null });
-      const b = bloki.find((x) => x.blockId === i.blockId && x.origDate === i.date);
-      const seria = data.occurrences.find((o) => o.key === b?.key)?.recurring ?? false;
-      const nowa = i.to.date;
-      const prev = b ? poprzedni(b) : null;
+      const b = blocks.find((x) => x.blockId === i.blockId && x.origDate === i.date);
+      const isSeries = data.occurrences.find((o) => o.key === b?.key)?.recurring ?? false;
+      const newDate = i.to.date;
+      const prev = b ? previousStatus(b) : null;
       return () =>
         b
           ? restoreOccurrence({
               blockId: i.blockId,
-              date: seria ? i.date : nowa,
+              date: isSeries ? i.date : newDate,
               to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin },
               status: prev,
             })
           : Promise.resolve({ ok: true as const });
     });
-    if (zapisPosilkow?.ok) cofniecia.push(() => undoEntries(zapisPosilkow.undo));
-    if (bladBlokow) toast.error(`Posiłki zapisane. Bloki: ${bladBlokow}`);
-    if (bladPosilkow) toast.error(`Bloki zapisane. Posiłki: ${bladPosilkow}`);
-    oglos(`Zapisano podsumowanie: ${czesci.join(", ")}`, () =>
-      void Promise.all(cofniecia.map((c) => c().catch(() => null))).then((wyniki) => {
-        if (wyniki.some((w) => !w?.ok)) toast.error(BLAD_ZAPISU);
+    if (mealsSave?.ok) undos.push(() => undoEntries(mealsSave.undo));
+    if (blocksError) toast.error(`Posiłki zapisane. Bloki: ${blocksError}`);
+    if (mealsError) toast.error(`Bloki zapisane. Posiłki: ${mealsError}`);
+    announce(`Zapisano podsumowanie: ${parts.join(", ")}`, () =>
+      void Promise.all(undos.map((c) => c().catch(() => null))).then((results) => {
+        if (results.some((result) => !result?.ok)) toast.error(SAVE_ERROR);
         router.refresh();
       }),
     );
@@ -696,238 +674,236 @@ export function TodayView({
 
   return (
     <>
-      <div data-testid="web-dzis" className="flex min-w-0 flex-1 flex-col">
-        {/* Pasek górny (.top): okruszki, zegar ze strefą, dzwonek, zakres tygodnia i „Dodaj blok” */}
+      <div data-testid="web-today" className="flex min-w-0 flex-1 flex-col">
         <ModuleHeader
           title="Dziś"
           webBefore={
             <span className="mr-1 inline-flex items-center gap-1.5 text-[13px] leading-[18px] text-[#52525b] tabular-nums">
               <Clock size={14} aria-hidden="true" />
-              {`${zegar} · ${miasto}`}
+              {`${clockText} · ${city}`}
             </span>
           }
           webAction={
             <>
-              <Button asChild variant="outline" className={BTN_OBW}>
+              <Button asChild variant="outline" className={BTN_OUTLINE}>
                 <Link href="/kalendarz">
                   <CalendarDays size={15} aria-hidden="true" />
-                  {zakresTygodnia}
+                  {weekRange}
                 </Link>
               </Button>
-              {noweKonto ? (
-                <Button onClick={() => otworzNowyBlok()} className={BTN_P}>
+              {newAccount ? (
+                <Button onClick={() => openNewBlock()} className={BTN_P}>
                   <Plus size={15} aria-hidden="true" />
                   Dodaj blok
                 </Button>
               ) : (
                 <AddButton
-                  onBlock={() => otworzNowyBlok()}
-                  onWindow={setOkno}
-                  onHabit={() => setNowyNawyk(true)}
-                  onGym={() => void wpiszTrening()}
+                  onBlock={() => openNewBlock()}
+                  onWindow={setDialog}
+                  onHabit={() => setNewHabit(true)}
+                  onGym={() => void logWorkout()}
                 />
               )}
             </>
           }
         />
 
-        {/* .page: padding 24/28/40, sekcje co 16 px */}
         <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
-          {/* 01 · nagłówek (.mh) */}
           <div className="flex animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] items-end justify-between gap-4">
             <div>
               <span className="kk">
-                :: 01 · Dziś · tydz. {isoWeekNumber(today)} · {noweKonto ? "nowe konto" : `dzień ${dzienTygodnia} z 7`}
+                :: 01 · Dziś · tydz. {isoWeekNumber(today)} · {newAccount ? "nowe konto" : `dzień ${dayOfWeek} z 7`}
               </span>
               <h1 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-                {noweKonto ? `Cześć, ${name}!` : `${DNI_PELNE[dzien]} ${today.slice(8)}.${today.slice(5, 7)}`}
-                <span className="text-[#8a8a86]"> / {zegar}</span>
+                {newAccount ? `Cześć, ${name}!` : `${DNI_PELNE[weekday]} ${today.slice(8)}.${today.slice(5, 7)}`}
+                <span className="text-[#8a8a86]"> / {clockText}</span>
               </h1>
-              {noweKonto && (
+              {newAccount && (
                 <p className="m-0 mt-1 text-[#52525b]">
-                  {ulozony
+                  {planReady
                     ? "Dzień jest ułożony. Możesz zaczynać."
-                    : jutro
+                    : tomorrow
                       ? "Jutro masz już ułożone. Dziś możesz odpocząć."
                       : "Kilka kroków i ten ekran pokaże Twój dzień."}
                 </p>
               )}
             </div>
-            {!noweKonto && (
+            {!newAccount && (
               <Button
-                variant={tryb.mode === "evening" && doDecyzji > 0 ? "default" : "outline"}
-                className={tryb.mode === "evening" && doDecyzji > 0 ? BTN_P : BTN_OBW}
+                variant={flow.mode === "evening" && toDecide > 0 ? "default" : "outline"}
+                className={flow.mode === "evening" && toDecide > 0 ? BTN_P : BTN_OUTLINE}
                 aria-haspopup="dialog"
-                onClick={() => setPodsumowanie("all")}
+                onClick={() => setSummary("all")}
               >
                 Podsumuj dzień
-                <span className="kk ml-1">{doDecyzji}</span>
+                <span className="kk ml-1">{toDecide}</span>
               </Button>
             )}
           </div>
 
           <div className="animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:40ms]">
-            <Readouts data={data} blocks={bloki} empty={noweKonto} />
+            <Readouts data={data} blocks={blocks} empty={newAccount} />
           </div>
 
-          {/* Po ukryciu lista zostaje w drzewie, żeby pokazać pasek z „Pokaż” */}
-          <FirstStepsSlot show={listaKrokow}>
-            <div className={cn("animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:80ms]", ulozony && "order-1")}>
-              <FirstSteps done={data.firstSteps.done} onOpen={otworzKrok} num={ulozony ? "03" : "02"} />
+          {/* A hidden list stays in the tree to show the bar with "Pokaż" */}
+          <FirstStepsSlot show={showSteps}>
+            <div className={cn("animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:80ms]", planReady && "order-1")}>
+              <FirstSteps done={data.firstSteps.done} onOpen={openStep} num={planReady ? "03" : "02"} />
             </div>
           </FirstStepsSlot>
 
-          {trip && wWyjezdzie && <TripDayCard trip={trip} nowMin={teraz} />}
+          {trip && onTrip && <TripDayCard trip={trip} nowMin={now} />}
 
           <div className="animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:80ms]">
             <DayFlow
-              rows={wiersze}
-              bar={flowBar(wiersze, teraz)}
-              summary={lgSum(liczby, wWyjezdzie)}
-              nowMin={teraz}
+              rows={rows}
+              bar={flowBar(rows, now)}
+              summary={summaryLine(counts, onTrip)}
+              nowMin={now}
               timezone={timezone}
               clock={profile.clock}
               today={today}
               tasks={data.tasks}
               projectTasks={data.projectTasks}
-              habitItems={nawykiBlokow}
+              habitItems={blockHabits}
               progress={data.progress ?? []}
               categories={data.categories}
-              busy={zajete}
-              notes={dopiski}
-              num={ulozony ? "02" : nr(2)}
-              empty={tryb.mode === "new"}
+              busy={busy}
+              notes={notes}
+              num={planReady ? "02" : sectionNo(2)}
+              empty={flow.mode === "new"}
               skipped={
-                trip && wWyjezdzie && trip.skipped.length > 0
+                trip && onTrip && trip.skipped.length > 0
                   ? { names: [...new Set(trip.skipped.map((s) => s.title))].join(", "), href: `/podroze/${trip.trip.data.trip.id}?okno=edycja` }
                   : null
               }
-              onAdd={() => otworzNowyBlok()}
+              onAdd={() => openNewBlock()}
               banner={
-                ulozony && pierwszy && data.firstSteps.done.push === false ? (
-                  <ReminderPrompt title={pierwszy.title} />
-                ) : tryb.mode === "evening" ? (
+                planReady && firstBlock && data.firstSteps.done.push === false ? (
+                  <ReminderPrompt title={firstBlock.title} />
+                ) : flow.mode === "evening" ? (
                   <EveningBanner
-                    clock={zegar}
-                    pending={liczby.pending}
-                    meals={posilki.length}
-                    tomorrow={jutro ? { time: godz(jutro.startMin), title: jutro.title } : null}
-                    onSummary={() => setPodsumowanie("all")}
+                    clock={clockText}
+                    pending={counts.pending}
+                    meals={meals.length}
+                    tomorrow={tomorrow ? { time: time(tomorrow.startMin), title: tomorrow.title } : null}
+                    onSummary={() => setSummary("all")}
                   />
-                ) : tryb.mode === "free" ? (
-                  // Belka tylko w dniu bez bloków: po dodaniu bloku znika, cofnięcie jest w toaście
+                ) : flow.mode === "free" ? (
+                  // The banner only on a day without blocks: it disappears once a block is added, the undo is in the
+                  // toast
                   <FreeDayBanner
                     today={today}
-                    nowMin={teraz}
+                    nowMin={now}
                     clock={profile.clock}
-                    blocks={bloki}
+                    blocks={blocks}
                     occurrences={data.occurrences}
                     habits={data.habits}
                     checks={data.checks}
                     weekStart={profile.weekStart}
                     categories={data.categories}
                     templates={templateBlocks(data.occurrences, today)}
-                    weekdayName={DNI_PELNE[dzien]}
-                    onAdd={() => otworzNowyBlok()}
+                    weekdayName={DNI_PELNE[weekday]}
+                    onAdd={() => openNewBlock()}
                   />
                 ) : null
               }
-              onToggleHabit={odhaczNawyk}
-              onToggleTask={odhaczZadanie}
-              onConfirm={(b) => void naStatus(b, "done")}
-              onReject={(b) => setPrzenoszony({ block: b })}
-              onFinish={zakoncz}
-              onExtend={(b) => void przedluz(b)}
-              onSkip={(b) => void naStatus(b, "missed")}
-              onMove={(b, p) => void przeniesSzybko(b, p)}
+              onToggleHabit={checkHabit}
+              onToggleTask={checkTask}
+              onConfirm={(b) => void applyStatus(b, "done")}
+              onReject={(b) => setMoving({ block: b })}
+              onFinish={finish}
+              onExtend={(b) => void extend(b)}
+              onSkip={(b) => void applyStatus(b, "missed")}
+              onMove={(b, p) => void quickMove(b, p)}
               onLater={(key) => {
-                setPozniej((p) => [...p, key]);
-                oglos("Później zapytamy ponownie", null);
+                setPostponed((p) => [...p, key]);
+                announce("Później zapytamy ponownie", null);
               }}
             />
           </div>
 
-          <div className={cn(ulozony && "order-2")}>
+          <div className={cn(planReady && "order-2")}>
             <TodayLower
               data={data}
-              blocks={bloki}
-              nowMin={teraz}
-              evening={tryb.mode === "evening"}
-              busy={zajete}
-              fresh={noweKonto}
-              onToggleHabit={(habitId, qty) => odhaczNawyk(habitId, today, qty)}
-              onCreateHabit={() => setNowyNawyk(true)}
-              onSleep={() => setOkno("sen")}
-              onMove={(block, own) => setPrzenoszony({ block, own })}
+              blocks={blocks}
+              nowMin={now}
+              evening={flow.mode === "evening"}
+              busy={busy}
+              fresh={newAccount}
+              onToggleHabit={(habitId, qty) => checkHabit(habitId, today, qty)}
+              onCreateHabit={() => setNewHabit(true)}
+              onSleep={() => setDialog("sen")}
+              onMove={(block, own) => setMoving({ block, own })}
             />
           </div>
         </div>
       </div>
 
-      {konczony && (
+      {finishing && (
         <FinishDialog
-          block={konczony.block}
-          tasks={konczony.tasks}
+          block={finishing.block}
+          tasks={finishing.tasks}
           projectTasks={data.projectTasks}
-          habits={konczony.habits}
+          habits={finishing.habits}
           progress={data.progress ?? []}
-          total={konczony.total}
-          leftSec={konczony.leftSec}
+          total={finishing.total}
+          leftSec={finishing.leftSec}
           targets={finishTargets({
             occurrences: data.occurrences,
-            current: { key: konczony.block.key, blockId: konczony.block.blockId, categoryId: konczony.block.categoryId },
+            current: { key: finishing.block.key, blockId: finishing.block.blockId, categoryId: finishing.block.categoryId },
             today,
-            nowMin: teraz,
+            nowMin: now,
           })}
-          onSubmit={(c) => void zakonczZOkna(c)}
-          onClose={() => setKonczony(null)}
+          onSubmit={(c) => void finishFromDialog(c)}
+          onClose={() => setFinishing(null)}
         />
       )}
-      {przenoszony && (
+      {moving && (
         <MoveDialog
-          block={przenoszony.block}
-          busy={zajete}
+          block={moving.block}
+          busy={busy}
           today={today}
-          nowMin={teraz}
+          nowMin={now}
           clock={profile.clock}
-          categoryName={data.categories.find((c) => c.id === przenoszony.block.categoryId)?.name ?? null}
-          initialOwn={przenoszony.own}
-          onLeave={(reason) => zostaw(przenoszony.block, reason)}
-          onMove={(to, scope) => przenies(przenoszony.block, to, scope)}
-          onClose={() => setPrzenoszony(null)}
+          categoryName={data.categories.find((c) => c.id === moving.block.categoryId)?.name ?? null}
+          initialOwn={moving.own}
+          onLeave={(reason) => leaveUndone(moving.block, reason)}
+          onMove={(to, scope) => move(moving.block, to, scope)}
+          onClose={() => setMoving(null)}
         />
       )}
-      {podsumowanie && (
+      {summary && (
         <DaySummaryDialog
-          blocks={podsumowanie === "meals" ? [] : bloki}
-          meals={podsumowanie === "blocks" ? [] : posilki}
-          busy={zajete}
+          blocks={summary === "meals" ? [] : blocks}
+          meals={summary === "blocks" ? [] : meals}
+          busy={busy}
           today={today}
-          nowMin={teraz}
+          nowMin={now}
           clock={profile.clock}
-          evening={tryb.mode === "evening"}
+          evening={flow.mode === "evening"}
           categories={data.categories}
-          onSave={zapiszPodsumowanie}
-          onClose={() => setPodsumowanie(null)}
+          onSave={saveSummary}
+          onClose={() => setSummary(null)}
         />
       )}
       <AddDialogs
         data={data}
-        zegar={zegar}
-        okno={okno}
-        setOkno={setOkno}
-        nowyBlok={nowyBlok}
-        setNowyBlok={setNowyBlok}
-        nowyNawyk={nowyNawyk}
-        setNowyNawyk={setNowyNawyk}
+        clockText={clockText}
+        dialog={dialog}
+        setDialog={setDialog}
+        newBlock={newBlock}
+        setNewBlock={setNewBlock}
+        newHabit={newHabit}
+        setNewHabit={setNewHabit}
       />
     </>
   );
 }
 
-// Raz pokazana lista zostaje zamontowana do odświeżenia strony (pasek „Pokaż” po ukryciu)
+// A list shown once stays mounted until the page refreshes (the bar with "Pokaż" after hiding)
 function FirstStepsSlot({ show, children }: { show: boolean; children: React.ReactNode }) {
-  const [byla, setByla] = useState(show);
-  if (show && !byla) setByla(true);
-  return byla ? children : null;
+  const [wasShown, setWasShown] = useState(show);
+  if (show && !wasShown) setWasShown(true);
+  return wasShown ? children : null;
 }

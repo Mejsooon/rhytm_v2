@@ -1,20 +1,21 @@
-// „Pierwsze kroki”: krok zrobiony = ręczny wybór użytkownika, a bez niego to, co widać w danych.
+// A step is done by the user's manual choice, and without one by what the data shows. The keys are stored in
+// profiles.first_steps.
 export const FIRST_STEP_KEYS = ["blok", "nawyk", "sen", "trening", "push"] as const;
 
 export type FirstStepKey = (typeof FIRST_STEP_KEYS)[number];
-// Tylko kroki na liście: to, co powstało w onboardingu, nie ma wpisu
+// Only the steps on the list: what was created in onboarding has no entry
 export type FirstStepsState = Partial<Record<FirstStepKey, boolean>>;
 
-// `marks` to profiles.first_steps: ręczne odhaczenia po kluczu i `pomin` z onboardingu
+// `marks` is profiles.first_steps: manual checks by key and `pomin` from onboarding
 export function firstStepsDone(marks: unknown, fromData: Record<FirstStepKey, boolean>): FirstStepsState {
-  const reczne = (marks ?? {}) as Record<string, unknown>;
-  const pomin = Array.isArray(reczne.pomin) ? reczne.pomin : [];
-  const wynik: FirstStepsState = {};
+  const manual = (marks ?? {}) as Record<string, unknown>;
+  const skipped = Array.isArray(manual.pomin) ? manual.pomin : [];
+  const result: FirstStepsState = {};
   for (const k of FIRST_STEP_KEYS) {
-    if (pomin.includes(k)) continue;
-    wynik[k] = typeof reczne[k] === "boolean" ? reczne[k] : fromData[k];
+    if (skipped.includes(k)) continue;
+    result[k] = typeof manual[k] === "boolean" ? manual[k] : fromData[k];
   }
-  // „Sen” doszedł później: konto, które miało wszystkie poprzednie kroki, nie dostaje listy z powrotem
-  if (pomin.length === 0 && wynik.blok && wynik.nawyk && wynik.trening && wynik.push) wynik.sen = true;
-  return wynik;
+  // Sleep was added later: an account that had all the previous steps does not get the list back
+  if (skipped.length === 0 && result.blok && result.nawyk && result.trening && result.push) result.sen = true;
+  return result;
 }

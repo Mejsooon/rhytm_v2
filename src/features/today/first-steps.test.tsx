@@ -22,14 +22,14 @@ describe("FirstSteps", () => {
     setFirstStepsHidden.mockResolvedValue({ ok: true });
   });
 
-  it("klik w pole odhacza krok od razu i zapisuje", async () => {
+  it("a click on the field checks the step at once and saves it", async () => {
     render(<FirstSteps done={done} onOpen={vi.fn()} />);
     await userEvent.click(screen.getByRole("checkbox", { name: "Oznacz jako zrobione: Utwórz pierwszy nawyk" }));
     expect(setFirstStep).toHaveBeenCalledWith("nawyk", true);
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
   });
 
-  it("„Ukryj listę” zostawia pasek z „Pokaż”, który przywraca listę", async () => {
+  it("\"Ukryj listę\" leaves a bar with \"Pokaż\" that brings the list back", async () => {
     render(<FirstSteps done={done} onOpen={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: "Ukryj" }));
     expect(setFirstStepsHidden).toHaveBeenCalledWith(true);
@@ -39,7 +39,7 @@ describe("FirstSteps", () => {
     expect(screen.getByRole("region", { name: "Pierwsze kroki" })).toBeInTheDocument();
   });
 
-  it("niezrobiony krok bez adresu otwiera okno na Dziś", async () => {
+  it("an open step without an address opens a dialog on Today", async () => {
     const onOpen = vi.fn();
     render(<FirstSteps done={done} onOpen={onOpen} />);
     await userEvent.click(screen.getByRole("button", { name: "Zapisz sen" }));

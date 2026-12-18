@@ -1,8 +1,6 @@
 "use client";
 
-// „04 · Nawyki” wg CMTodayFlow (.hb, .ck, .wd, .d7, .pc; spec makiety §6): odhaczenie, nazwa z podpisem
-// (harmonogram i godzina), ostatnie 7 dni z dzisiejszym kwadratem w obwódce, seria i skuteczność z 30 dni.
-// Bez nawyków: pusty stan z CMEmptyToday; gdy są, ale nie na dziś albo z celem tygodnia już spełnionym: jedno zdanie. Lista przychodzi gotowa z `todayHabits` (model.ts).
+// "04 · Nawyki". The list comes ready from `todayHabits` (model.ts).
 import Link from "next/link";
 import { useState } from "react";
 import { Check } from "lucide-react";
@@ -20,8 +18,7 @@ import { cn } from "@/lib/utils";
 import { CK } from "./day-flow";
 import type { TodayHabit } from "./model";
 
-// Litery dni (indeks 0 = pn)
-const LITERY = ["P", "W", "Ś", "C", "P", "S", "N"];
+const LETTERS = ["P", "W", "Ś", "C", "P", "S", "N"];
 const TH = "h-10 px-2 text-[13px] font-medium text-[#18181b] first:pl-6 last:pr-6";
 const TD = "px-2 py-2 first:pl-6 last:pr-6";
 
@@ -39,7 +36,7 @@ export function TodayHabits({
   habits: TodayHabit[];
   allHabits: Habit[];
   checks: Checks;
-  // qty = wpisana ilość nawyku ilościowego
+  // qty = the typed amount of a quantity habit
   onToggle: (habitId: string, qty?: number) => void;
   onCreate: () => void;
   today: IsoDate;
@@ -47,36 +44,34 @@ export function TodayHabits({
   num?: string;
   progress?: HabitQty[];
 }) {
-  const odhaczone = habits.filter((h) => h.done).length;
-  // Licznik zmian odhaczenia z tej sesji: nowy klucz uruchamia animację (pop znacznika i kwadratu, procent),
-  // przy pierwszym renderze 0 = bez animacji (makieta: .ready)
-  const [stan0, setStan0] = useState(() => Object.fromEntries(habits.map((h) => [h.id, h.done])));
-  const [zmiany, setZmiany] = useState<Record<string, number>>({});
-  if (habits.some((h) => stan0[h.id] !== undefined && stan0[h.id] !== h.done) || habits.some((h) => stan0[h.id] === undefined)) {
-    const nowe = { ...zmiany };
-    for (const h of habits) if (stan0[h.id] !== undefined && stan0[h.id] !== h.done) nowe[h.id] = (nowe[h.id] ?? 0) + 1;
-    setZmiany(nowe);
-    setStan0(Object.fromEntries(habits.map((h) => [h.id, h.done])));
+  const doneCount = habits.filter((h) => h.done).length;
+  // Counts the check changes of this session: a new key starts the animation, 0 on the first render = no animation
+  const [lastDone, setLastDone] = useState(() => Object.fromEntries(habits.map((h) => [h.id, h.done])));
+  const [changeCounts, setChangeCounts] = useState<Record<string, number>>({});
+  if (habits.some((h) => lastDone[h.id] !== undefined && lastDone[h.id] !== h.done) || habits.some((h) => lastDone[h.id] === undefined)) {
+    const next = { ...changeCounts };
+    for (const h of habits) if (lastDone[h.id] !== undefined && lastDone[h.id] !== h.done) next[h.id] = (next[h.id] ?? 0) + 1;
+    setChangeCounts(next);
+    setLastDone(Object.fromEntries(habits.map((h) => [h.id, h.done])));
   }
-  const godzina = (h: TodayHabit) => allHabits.find((x) => x.id === h.id)?.remindAt?.slice(0, 5) ?? null;
-  const pokaz = (t: string) => formatClockTime(Number(t.slice(0, 2)), Number(t.slice(3, 5)), clock);
-  // „zostały 2 do 22:45”: najpóźniejsza godzina z nieodhaczonych
-  const zostale = habits.filter((h) => !h.done);
-  const ostatnia = zostale.map(godzina).filter((t): t is string => t !== null).sort().at(-1);
-  const stan =
+  const timeOf = (h: TodayHabit) => allHabits.find((x) => x.id === h.id)?.remindAt?.slice(0, 5) ?? null;
+  const timeText = (t: string) => formatClockTime(Number(t.slice(0, 2)), Number(t.slice(3, 5)), clock);
+  const remaining = habits.filter((h) => !h.done);
+  const latest = remaining.map(timeOf).filter((t): t is string => t !== null).sort().at(-1);
+  const statusText =
     habits.length === 0
       ? ""
-      : zostale.length === 0
+      : remaining.length === 0
         ? " · komplet"
-        : ` · ${zostale.length === 1 ? "został 1" : `zostały ${zostale.length}`}${ostatnia ? ` do ${pokaz(ostatnia)}` : ""}`;
-  const dni = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+        : ` · ${remaining.length === 1 ? "został 1" : `zostały ${remaining.length}`}${latest ? ` do ${timeText(latest)}` : ""}`;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
 
   return (
     <section aria-labelledby="hb-t" className="min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
         <span className="kk whitespace-nowrap" id="hb-t">
-          :: {num} · <b>Nawyki</b> · dziś {odhaczone}/{habits.length}
-          {stan}
+          :: {num} · <b>Nawyki</b> · dziś {doneCount}/{habits.length}
+          {statusText}
         </span>
         <Link href="/nawyki" className="kk underline hover:text-[#18181b]">
           Wszystkie →
@@ -111,7 +106,7 @@ export function TodayHabits({
                 <TableHead className={TH}>Nawyk</TableHead>
                 <TableHead className={cn(TH, "w-[172px] text-center")} aria-label="Ostatnie 7 dni">
                   <span className="mt-1 flex justify-center gap-1.5">
-                    {dni.map((d) => (
+                    {days.map((d) => (
                       <i
                         key={d}
                         className={cn(
@@ -119,7 +114,7 @@ export function TodayHabits({
                           d === today && "font-semibold text-[#18181b]",
                         )}
                       >
-                        {LITERY[weekdayOf(d) - 1]}
+                        {LETTERS[weekdayOf(d) - 1]}
                       </i>
                     ))}
                   </span>
@@ -130,17 +125,17 @@ export function TodayHabits({
             </TableHeader>
             <TableBody>
               {habits.map((h) => {
-                const pelny = allHabits.find((x) => x.id === h.id);
-                const wersja = pelny ? scheduleOn(pelny, today) : null;
-                const opis = wersja ? describeSchedule(wersja) : "";
-                const czas = godzina(h);
-                const pod = czas ? (h.done ? `${opis} · ${pokaz(czas)}` : `do zrobienia · ${pokaz(czas)}`) : "cały dzień";
-                // Dziś zawsze z listy (optymistyczne odhaczenie), poprzednie 6 dni z odhaczeń
-                const siedem = [...(pelny ? lastSevenDays(pelny, checks, today) : []).slice(0, 6).map((s) => s === "done"), h.done];
-                const procent = pelny ? successRate30(pelny, checks, today) : null;
-                const slaby = procent !== null && procent < 70;
-                const zm = zmiany[h.id] ?? 0;
-                const kwadrat = (
+                const full = allHabits.find((x) => x.id === h.id);
+                const schedule = full ? scheduleOn(full, today) : null;
+                const description = schedule ? describeSchedule(schedule) : "";
+                const time = timeOf(h);
+                const subtitle = time ? (h.done ? `${description} · ${timeText(time)}` : `do zrobienia · ${timeText(time)}`) : "cały dzień";
+                // Today always comes from the list (an optimistic check), the previous 6 days from the checks
+                const lastSeven = [...(full ? lastSevenDays(full, checks, today) : []).slice(0, 6).map((s) => s === "done"), h.done];
+                const percent = full ? successRate30(full, checks, today) : null;
+                const weak = percent !== null && percent < 70;
+                const changeCount = changeCounts[h.id] ?? 0;
+                const checkbox = (
                   <button
                     type="button"
                     className={CK}
@@ -149,10 +144,10 @@ export function TodayHabits({
                     onClick={h.goal ? undefined : () => onToggle(h.id)}
                   >
                     <Check
-                      key={zm}
+                      key={changeCount}
                       size={14}
                       aria-hidden="true"
-                      className={cn(zm > 0 && h.done && "animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)]")}
+                      className={cn(changeCount > 0 && h.done && "animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)]")}
                     />
                   </button>
                 );
@@ -164,31 +159,31 @@ export function TodayHabits({
                           habit={{ name: h.name, goalQty: h.goal.qty, goalUnit: h.goal.unit }}
                           qty={progress.find((p) => p.habitId === h.id && p.date === today)?.qty ?? 0}
                           done={h.done}
-                          trigger={kwadrat}
-                          onSave={(ile) => onToggle(h.id, ile)}
+                          trigger={checkbox}
+                          onSave={(amount) => onToggle(h.id, amount)}
                         />
                       ) : (
-                        kwadrat
+                        checkbox
                       )}
                     </TableCell>
                     <TableCell className={cn(TD, "text-[13px] font-medium")}>
                       {h.name}
-                      <small className={cn("block text-xs font-normal text-muted-foreground", !h.done && czas && "text-[#b45309]")}>
-                        {pod}
+                      <small className={cn("block text-xs font-normal text-muted-foreground", !h.done && time && "text-[#b45309]")}>
+                        {subtitle}
                       </small>
                     </TableCell>
                     <TableCell className={cn(TD, "text-center")}>
                       <span
                         role="img"
-                        aria-label={`${h.name}: ${siedem.filter(Boolean).length} z 7 dni`}
+                        aria-label={`${h.name}: ${lastSeven.filter(Boolean).length} z 7 dni`}
                         className="inline-flex gap-1.5"
                       >
-                        {siedem.map((on, i) => (
+                        {lastSeven.map((on, i) => (
                           <i
-                            key={i === 6 ? `d${zm}` : i}
+                            key={i === 6 ? `d${changeCount}` : i}
                             className={cn(
                               "size-4 rounded-[4px] transition-[background] duration-250",
-                              i === 6 && zm > 0 && on && "animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)_.05s]",
+                              i === 6 && changeCount > 0 && on && "animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)_.05s]",
                               on ? "bg-[#3f7350]" : "bg-[#ececea]",
                               i === 6 && "shadow-[0_0_0_2px_#fff,0_0_0_3.5px_#18181b]",
                               i === 6 && !on && "bg-white shadow-[inset_0_0_0_1.5px_#e4e4e7,0_0_0_2px_#fff,0_0_0_3.5px_#18181b]",
@@ -205,22 +200,22 @@ export function TodayHabits({
                       <span className="inline-flex items-center gap-2">
                         <span
                           role="progressbar"
-                          aria-label={`${h.name}: ${procent ?? 0} procent w 30 dni`}
+                          aria-label={`${h.name}: ${percent ?? 0} procent w 30 dni`}
                           aria-valuemin={0}
                           aria-valuemax={100}
-                          aria-valuenow={procent ?? 0}
-                          className={cn("block h-1.5 w-14 overflow-hidden rounded-full bg-[rgba(63,115,80,.2)]", slaby && "bg-[rgba(208,138,42,.2)]")}
+                          aria-valuenow={percent ?? 0}
+                          className={cn("block h-1.5 w-14 overflow-hidden rounded-full bg-[rgba(63,115,80,.2)]", weak && "bg-[rgba(208,138,42,.2)]")}
                         >
-                          <i className={cn("block h-full rounded-full bg-[#3f7350] transition-[width,background] duration-500 ease-[cubic-bezier(.16,1,.3,1)]", slaby && "bg-[#d08a2a]")} style={{ width: `${procent ?? 0}%` }} />
+                          <i className={cn("block h-full rounded-full bg-[#3f7350] transition-[width,background] duration-500 ease-[cubic-bezier(.16,1,.3,1)]", weak && "bg-[#d08a2a]")} style={{ width: `${percent ?? 0}%` }} />
                         </span>
                         <b
-                          key={zm}
+                          key={changeCount}
                           className={cn(
                             "inline-block min-w-[5ch] text-right font-semibold tabular-nums transition-colors",
-                            slaby && "text-[#b45309]",
-                            zm > 0 && "animate-[rh-pc_.4s_cubic-bezier(.34,1.56,.64,1)]",
+                            weak && "text-[#b45309]",
+                            changeCount > 0 && "animate-[rh-pc_.4s_cubic-bezier(.34,1.56,.64,1)]",
                           )}
-                        >{procent === null ? "—" : `${procent}%`}</b>
+                        >{percent === null ? "—" : `${percent}%`}</b>
                       </span>
                     </TableCell>
                   </TableRow>

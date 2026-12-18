@@ -1,7 +1,6 @@
 "use client";
 
-// Okno „Zakończyć „{blok}”?” (CMTodayFlow: .dlg, .rg, .tg, .dlg-ok; spec makiety §3): odhaczanie niezrobionych
-// zadań i nawyków, „Co z resztą?” i „Zapisz blok jako”. Zapis podpina rodzic (today-view).
+// The "Zakończyć „{blok}”?" dialog. The parent (today-view) does the saving.
 import { Fragment, useState } from "react";
 import { Check } from "lucide-react";
 
@@ -19,22 +18,21 @@ import type { CalendarData } from "@/features/calendar/load-calendar";
 import type { TaskRow } from "@/features/tasks/model";
 import { cn } from "@/lib/utils";
 import { ProjectTaskLink } from "./project-task-link";
-import { CK, przedCzasem } from "./day-flow";
+import { CK, finishTiming } from "./day-flow";
 import type { FinishTarget } from "./flow-model";
 import type { TodayBlock } from "./status-model";
 
 export type FinishChoice = {
-  // Zadania odhaczone w oknie (zapisuje rodzic przez toggleTask przed finishBlock)
+  // Tasks checked in the dialog (the parent saves them with toggleTask before finishBlock)
   checked: string[];
-  // Nawyki odhaczone w oknie (zapisuje rodzic na dzień wystąpienia, też przed finishBlock)
+  // Habits checked in the dialog (the parent saves them for the occurrence's day, also before finishBlock)
   checkedHabits: string[];
   rest: "tomorrow" | "next" | "drop";
   status: "done" | "partial" | "missed";
 };
 
-const dzienKrotko = (d: IsoDate) => `${DNI_SKROT[weekdayOf(d)]} ${Number(d.slice(8))}.${d.slice(5, 7)}`;
+const shortDay = (d: IsoDate) => `${DNI_SKROT[weekdayOf(d)]} ${Number(d.slice(8))}.${d.slice(5, 7)}`;
 
-// Okno „Zakończyć „{blok}”?” (makieta: .dlg, .rg, .tg, .dlg-ok)
 export function FinishDialog({
   block,
   tasks,
@@ -48,99 +46,96 @@ export function FinishDialog({
   onClose,
 }: {
   block: TodayBlock;
-  // Niezrobione zadania z chwili otwarcia
   tasks: TaskRow[];
-  // Projekt i kamień zadania (po project_task_id)
   projectTasks?: CalendarData["projectTasks"];
-  // Nieodhaczone nawyki bloku z chwili otwarcia: nie da się ich przenieść, więc nie liczą się do „Co z resztą?”
+  // Habits of the block still unchecked when the dialog opened: they cannot be moved, so they do not count in "Co z
+  // resztą?"
   habits: HabitBlockItem[];
-  // Częściowe ilości nawyków
   progress: HabitQty[];
-  // Wszystkie zadania bloku
   total: number;
   leftSec: number;
   targets: { tomorrow: FinishTarget | null; next: FinishTarget | null };
   onSubmit: (c: FinishChoice) => void;
   onClose: () => void;
 }) {
-  const [odhaczone, setOdhaczone] = useState<string[]>([]);
-  const [odhaczoneNawyki, setOdhaczoneNawyki] = useState<string[]>([]);
-  const [reszta, setReszta] = useState<FinishChoice["rest"]>(
+  const [checkedTasks, setCheckedTasks] = useState<string[]>([]);
+  const [checkedHabits, setCheckedHabits] = useState<string[]>([]);
+  const [rest, setRest] = useState<FinishChoice["rest"]>(
     targets.tomorrow ? "tomorrow" : targets.next ? "next" : "drop",
   );
   const [status, setStatus] = useState<FinishChoice["status"]>("partial");
-  const zostalo = tasks.length - odhaczone.length;
-  const wszystkie = zostalo === 0;
-  const opcje: { v: FinishChoice["rest"]; t: string; m: string; off: boolean }[] = [
+  const remaining = tasks.length - checkedTasks.length;
+  const allDone = remaining === 0;
+  const options: { v: FinishChoice["rest"]; t: string; m: string; off: boolean }[] = [
     {
       v: "tomorrow",
       t: "Przenieś na jutro",
-      m: targets.tomorrow ? `${dzienKrotko(targets.tomorrow.day)} · trafią do zadań dnia` : "Jutro nie ma bloku tej kategorii",
+      m: targets.tomorrow ? `${shortDay(targets.tomorrow.day)} · trafią do zadań dnia` : "Jutro nie ma bloku tej kategorii",
       off: !targets.tomorrow,
     },
     {
       v: "next",
       t: "Dołącz do następnego bloku",
-      m: targets.next ? `${dzienKrotko(targets.next.day)} · ${targets.next.title}` : "Brak następnego bloku tej kategorii",
+      m: targets.next ? `${shortDay(targets.next.day)} · ${targets.next.title}` : "Brak następnego bloku tej kategorii",
       off: !targets.next,
     },
     { v: "drop", t: "Usuń z planu", m: "Zadania znikną, blok zostanie", off: false },
   ];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent aria-describedby="zak-d" className="flex w-[480px] flex-col gap-2.5 sm:max-w-[480px]">
+      <DialogContent aria-describedby="finish-d" className="flex w-[480px] flex-col gap-2.5 sm:max-w-[480px]">
         <DialogTitle className="text-lg leading-6 font-medium tracking-[-.01em]">Zakończyć „{block.title}”?</DialogTitle>
-        <p id="zak-d" className="m-0 mb-1.5 text-sm text-[#6b6b73]">
+        <p id="finish-d" className="m-0 mb-1.5 text-sm text-[#6b6b73]">
           {total === 0
-            ? ["Wszystkie nawyki zrobione", "Został 1 nawyk"][habits.length - odhaczoneNawyki.length] ?? "Zostały nawyki"
-            : wszystkie
+            ? ["Wszystkie nawyki zrobione", "Został 1 nawyk"][habits.length - checkedHabits.length] ?? "Zostały nawyki"
+            : allDone
               ? "Wszystkie zadania zrobione"
-              : `${zostalo} z ${total} zadań niezrobione`}{" "}
-          · kończysz {przedCzasem(leftSec)}.
+              : `${remaining} z ${total} zadań niezrobione`}{" "}
+          · kończysz {finishTiming(leftSec)}.
         </p>
         {[
           {
-            naglowek: "Niezrobione zadania · odhacz, jeśli jednak zrobione",
-            pozycje: tasks.map((t) => ({ id: t.id, tytul: t.title, cel: null, qty: 0, zrodlo: projectTasks?.get(t.project_task_id ?? "") })),
-            wybrane: odhaczone,
-            ustaw: setOdhaczone,
+            heading: "Niezrobione zadania · odhacz, jeśli jednak zrobione",
+            items: tasks.map((t) => ({ id: t.id, title: t.title, goal: null, qty: 0, projectTask: projectTasks?.get(t.project_task_id ?? "") })),
+            selected: checkedTasks,
+            setSelected: setCheckedTasks,
           },
           {
-            naglowek: "Nawyki · odhacz, jeśli zrobione",
-            pozycje: habits.map(({ habit: h, date }) => ({
+            heading: "Nawyki · odhacz, jeśli zrobione",
+            items: habits.map(({ habit: h, date }) => ({
               id: h.id,
-              tytul: h.name,
-              cel: h.goalQty && h.goalUnit ? { qty: h.goalQty, unit: h.goalUnit } : null,
+              title: h.name,
+              goal: h.goalQty && h.goalUnit ? { qty: h.goalQty, unit: h.goalUnit } : null,
               qty: progress.find((p) => p.habitId === h.id && p.date === date)?.qty ?? 0,
-              zrodlo: undefined,
+              projectTask: undefined,
             })),
-            wybrane: odhaczoneNawyki,
-            ustaw: setOdhaczoneNawyki,
+            selected: checkedHabits,
+            setSelected: setCheckedHabits,
           },
         ]
-          .filter((l) => l.pozycje.length > 0)
-          .map(({ naglowek, pozycje, wybrane, ustaw }) => (
-            <Fragment key={naglowek}>
-              <span className="kk">{naglowek}</span>
+          .filter((group) => group.items.length > 0)
+          .map(({ heading, items, selected, setSelected }) => (
+            <Fragment key={heading}>
+              <span className="kk">{heading}</span>
               <ul className="m-0 mb-1.5 flex list-none flex-col gap-2 p-0">
-                {pozycje.map(({ id, tytul, cel, qty, zrodlo }) => {
-                  const on = wybrane.includes(id);
+                {items.map(({ id, title, goal, qty, projectTask }) => {
+                  const on = selected.includes(id);
                   return (
                     <li key={id} className={cn("flex items-center gap-2 text-sm", on && "text-muted-foreground")}>
                       <button
                         type="button"
                         className={CK}
                         aria-pressed={on}
-                        aria-label={`${on ? "Odznacz" : "Odhacz"}: ${tytul}`}
-                        onClick={() => ustaw(on ? wybrane.filter((x) => x !== id) : [...wybrane, id])}
+                        aria-label={`${on ? "Odznacz" : "Odhacz"}: ${title}`}
+                        onClick={() => setSelected(on ? selected.filter((x) => x !== id) : [...selected, id])}
                       >
                         <Check size={14} aria-hidden="true" />
                       </button>
-                      <span className={cn(on && "line-through")}>{tytul}</span>
-                      <ProjectTaskLink source={zrodlo} />
-                      {cel && (
+                      <span className={cn(on && "line-through")}>{title}</span>
+                      <ProjectTaskLink source={projectTask} />
+                      {goal && (
                         <span className="text-xs text-muted-foreground tabular-nums">
-                          {formatQty(on ? cel.qty : qty)} z {formatQty(cel.qty)} {cel.unit}
+                          {formatQty(on ? goal.qty : qty)} z {formatQty(goal.qty)} {goal.unit}
                         </span>
                       )}
                     </li>
@@ -149,7 +144,7 @@ export function FinishDialog({
               </ul>
             </Fragment>
           ))}
-        {wszystkie ? (
+        {allDone ? (
           <p className="m-0 flex items-center gap-2 rounded-lg bg-[rgba(63,115,80,.08)] px-3 py-2.5 text-sm text-[#2f5239]">
             <Check size={14} aria-hidden="true" />
             {total === 0 ? "Blok zapiszemy jako zrobiony." : "Wszystkie zadania zrobione, blok zapiszemy jako zrobiony."}
@@ -159,11 +154,11 @@ export function FinishDialog({
             <span className="kk">Co z resztą?</span>
             <RadioGroup
               aria-label="Co z niezrobionymi zadaniami"
-              value={reszta}
-              onValueChange={(v) => setReszta(v as FinishChoice["rest"])}
+              value={rest}
+              onValueChange={(v) => setRest(v as FinishChoice["rest"])}
               className="mb-1.5 gap-1.5"
             >
-              {opcje.map((o) => (
+              {options.map((o) => (
                 <label
                   key={o.v}
                   className={cn(
@@ -198,8 +193,8 @@ export function FinishDialog({
           <Button variant="outline" onClick={onClose}>
             Wróć
           </Button>
-          <Button onClick={() => onSubmit({ checked: odhaczone, checkedHabits: odhaczoneNawyki, rest: reszta, status: wszystkie ? "done" : status })}>
-            {wszystkie ? "Zakończ jako zrobiony" : "Zakończ blok"}
+          <Button onClick={() => onSubmit({ checked: checkedTasks, checkedHabits, rest, status: allDone ? "done" : status })}>
+            {allDone ? "Zakończ jako zrobiony" : "Zakończ blok"}
           </Button>
         </div>
       </DialogContent>

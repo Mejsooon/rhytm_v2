@@ -197,7 +197,7 @@ test.describe("sport (web)", () => {
     // Dziś: karta „Bieg · tydz.” liczy dzisiejszy bieg
     await page.goto("/dzis");
     await expect(
-      page.getByTestId("web-dzis").getByRole("region", { name: "Odczyt dnia" }),
+      page.getByTestId("web-today").getByRole("region", { name: "Odczyt dnia" }),
     ).toContainText("+10 km dziś");
   });
 

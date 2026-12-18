@@ -1,9 +1,7 @@
 "use client";
 
-// Sześć kart odczytu Dziś (CMTodayFlow: .ro, .ro-c, .ro-v, .pg, .ro-s, .ro-tip; spec makiety §2):
-// bloki dziś, czas w blokach, nawyki, sen, sport w tygodniu i plan tygodnia. Karta ma tabIndex, więc
-// tooltip (shadcn Tooltip) otwiera się też z klawiatury i podpina pod aria-describedby. Dymek to tabelka
-// „etykieta → wartość” z przypisem pod kreską; zmiana planu tygodnia to znaczek z trójkątem przy wyniku.
+// The six number cards of Today. A card has tabIndex, so its tooltip also opens from the keyboard and is linked by
+// aria-describedby.
 import { useState } from "react";
 
 import { Progress } from "@/components/ui/progress";
@@ -20,7 +18,7 @@ import { todayHabits } from "./model";
 import type { TodayBlock } from "./status-model";
 import { weekPlanKpi } from "./today-stats";
 
-type Karta = {
+type ReadoutCard = {
   k: string;
   v: string;
   u: string;
@@ -29,18 +27,16 @@ type Karta = {
   dc: "" | "dn" | "ac" | "up";
   rows: [string, string][];
   note?: string;
-  // Zmiana względem średniej: znaczek przy wyniku z własnym dymkiem (CMTodayFlow .cmp-tri)
   tri?: { dir: "up" | "dn" | "eq"; h: string; d: string };
   aria: string;
 };
 
-const KOLOR = { "": "text-[#52525b]", dn: "text-[#b42318]", ac: "text-[#b54708]", up: "text-[#2f5239]" };
+const TONE = { "": "text-[#52525b]", dn: "text-[#b42318]", ac: "text-[#b54708]", up: "text-[#2f5239]" };
 
-// 3 → „3,0”, 7.5 → „7,5”
 const h1 = (min: number) => (min / 60).toFixed(1).replace(".", ",");
 const hm = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
 const km = (v: number) => String(Math.round(v * 10) / 10).replace(".", ",");
-const lista = (xs: string[]) => xs.join(", ");
+const joined = (xs: string[]) => xs.join(", ");
 
 export function Readouts({
   data,
@@ -52,22 +48,21 @@ export function Readouts({
   empty: boolean;
 }) {
   const { today, profile, weekStartDate } = data;
-  // Dymek karty z dymkiem znaczka zmiany: nad znaczkiem karta milknie (makieta: .ro-c:has(.cmp-tri:hover) .ro-tip)
-  const [kartaOtwarta, setKartaOtwarta] = useState<string | null>(null);
-  const [nadZnaczkiem, setNadZnaczkiem] = useState(false);
-  const wWyjezdzie = data.trip?.trip.mode === "on";
+  // Over the change badge, which has its own tooltip, the card's tooltip stays closed
+  const [openCard, setOpenCard] = useState<string | null>(null);
+  const [overBadge, setOverBadge] = useState(false);
+  const onTrip = data.trip?.trip.mode === "on";
   const c = dayCounts(blocks, today);
-  const dzis = blocks.filter((b) => b.day === today).sort((a, b) => a.startMin - b.startMin);
-  const tytuly = (s: TodayBlock["status"][]) => dzis.filter((b) => s.includes(b.status)).map((b) => b.title);
-  const godz = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-  const zGodzina = (s: TodayBlock["status"][]) =>
-    dzis.filter((b) => s.includes(b.status)).map((b) => `${b.title} ${godz(b.startMin)}`);
+  const todayBlocks = blocks.filter((b) => b.day === today).sort((a, b) => a.startMin - b.startMin);
+  const titlesOf = (s: TodayBlock["status"][]) => todayBlocks.filter((b) => s.includes(b.status)).map((b) => b.title);
+  const time = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+  const titlesWithTime = (s: TodayBlock["status"][]) =>
+    todayBlocks.filter((b) => s.includes(b.status)).map((b) => `${b.title} ${time(b.startMin)}`);
 
-  // 1. Bloki dziś
-  const nastepny = dzis.find((b) => b.status === "planned");
-  const podBloki =
+  const next = todayBlocks.find((b) => b.status === "planned");
+  const blocksHint =
     c.total === 0
-      ? wWyjezdzie
+      ? onTrip
         ? "dziś tylko wyjazd"
         : "wolny dzień"
       : c.running || c.planned
@@ -75,54 +70,50 @@ export function Readouts({
         : c.pending
           ? `${c.pending} do potwierdzenia`
           : "wszystko za Tobą";
-  const wierszeBloki = (
+  const blockRows = (
     [
-      ["Zrobione", tytuly(["done", "partial"])],
-      ["Trwa", tytuly(["running"])],
-      ["Do potwierdzenia", zGodzina(["pending"])],
-      ["Przed Tobą", tytuly(["planned"])],
+      ["Zrobione", titlesOf(["done", "partial"])],
+      ["Trwa", titlesOf(["running"])],
+      ["Do potwierdzenia", titlesWithTime(["pending"])],
+      ["Przed Tobą", titlesOf(["planned"])],
     ] as [string, string[]][]
   )
     .filter(([, t]) => t.length > 0)
-    .map(([n, t]): [string, string] => [n, lista(t)]);
+    .map(([n, t]): [string, string] => [n, joined(t)]);
 
-  // 2. Czas w blokach (tylko zrobione i częściowe)
-  const czekaMin = dzis.filter((b) => b.status === "pending").reduce((s, b) => s + b.durationMin, 0);
-  const czeka = zGodzina(["pending"]);
+  const pendingMin = todayBlocks.filter((b) => b.status === "pending").reduce((s, b) => s + b.durationMin, 0);
+  const pendingTitles = titlesWithTime(["pending"]);
 
-  // 3. Nawyki na dziś
-  const nawyki = todayHabits({ today, weekStart: profile.weekStart, habits: data.habits, checks: data.checks });
-  const zrobioneN = nawyki.filter((h) => h.done);
-  const godzinaNawyku = (id: string) => data.habits.find((h) => h.id === id)?.remindAt?.slice(0, 5);
-  const zostalo = nawyki.length - zrobioneN.length;
+  const habits = todayHabits({ today, weekStart: profile.weekStart, habits: data.habits, checks: data.checks });
+  const doneHabits = habits.filter((h) => h.done);
+  const habitTime = (id: string) => data.habits.find((h) => h.id === id)?.remindAt?.slice(0, 5);
+  const remaining = habits.length - doneHabits.length;
 
-  // 4. Sen z dzisiejszą pobudką i średnia z 14 nocy
-  const noc = data.sleepLogs.find((l) => l.date === today);
-  const senMin = noc ? sleepMinutes(noc.sleptAt, noc.wokeAt) : null;
-  const cel = profile.sleepGoalMin;
-  const noce = data.sleepLogs
+  const night = data.sleepLogs.find((l) => l.date === today);
+  const sleepMin = night ? sleepMinutes(night.sleptAt, night.wokeAt) : null;
+  const goal = profile.sleepGoalMin;
+  const nights = data.sleepLogs
     .filter((l) => l.date > addDays(today, -14) && l.date <= today)
     .map((l) => sleepMinutes(l.sleptAt, l.wokeAt))
     .filter((m): m is number => m !== null);
-  const srednia = noce.length ? Math.round(noce.reduce((s, m) => s + m, 0) / noce.length) : null;
-  // Pierwsza noc nie ma się z czym porównać; poniżej 5 minut to ten sam sen
-  const roznicaSnu = senMin === null || srednia === null || noce.length < 2 ? null : senMin - srednia;
-  const ileSnu = Math.abs(roznicaSnu ?? 0);
+  const average = nights.length ? Math.round(nights.reduce((s, m) => s + m, 0) / nights.length) : null;
+  // The first night has nothing to compare with; under 5 minutes it is the same sleep
+  const sleepDiff = sleepMin === null || average === null || nights.length < 2 ? null : sleepMin - average;
+  const sleepDiffAbs = Math.abs(sleepDiff ?? 0);
 
-  // 5. Sport w tygodniu: bieg → siłownia → pierwsza inna śledzona aktywność (jak dotychczasowa karta KPI)
+  // Run → gym → the first other tracked activity
   const { tracked } = data;
-  const inna = Object.entries(tracked).find(([klucz, w]) => w.on && klucz !== "run" && klucz !== "gym");
-  const sport = tracked.run?.on ? "run" : tracked.gym?.on ? "gym" : (inna?.[0] ?? null);
-  const wTygodniu = data.sportItems.filter(
+  const otherSport = Object.entries(tracked).find(([key, sportSettings]) => sportSettings.on && key !== "run" && key !== "gym");
+  const sport = tracked.run?.on ? "run" : tracked.gym?.on ? "gym" : (otherSport?.[0] ?? null);
+  const thisWeek = data.sportItems.filter(
     (i) => !i.planned && i.date >= weekStartDate && i.date <= addDays(weekStartDate, 6),
   );
-  let sportKarta: Karta | null = null;
+  let sportCard: ReadoutCard | null = null;
   if (sport === "run") {
-    const biegi = wTygodniu.filter((i) => i.kind === "run");
-    const suma = biegi.reduce((s, i) => s + (i.distanceKm ?? 0), 0);
-    const dzisKm = biegi.filter((i) => i.date === today).reduce((s, i) => s + (i.distanceKm ?? 0), 0);
-    const celKm = profile.kmGoalOn ? profile.weeklyKmGoal : null;
-    // Zaplanowane biegi od dziś do końca tygodnia: „Sobota → Długi bieg 14 km”
+    const runs = thisWeek.filter((i) => i.kind === "run");
+    const totalKm = runs.reduce((s, i) => s + (i.distanceKm ?? 0), 0);
+    const todayKm = runs.filter((i) => i.date === today).reduce((s, i) => s + (i.distanceKm ?? 0), 0);
+    const kmGoal = profile.kmGoalOn ? profile.weeklyKmGoal : null;
     const plan = data.sportItems.filter(
       (i) =>
         i.planned &&
@@ -132,66 +123,65 @@ export function Readouts({
         sportStatus(i, { today, nowMin: data.nowMin }) !== "missed",
     );
     const planKm = plan.reduce((s, i) => s + (i.distanceKm ?? 0), 0);
-    sportKarta = {
+    sportCard = {
       k: "Bieg · tydz.",
-      v: km(suma),
-      u: celKm ? `/${celKm} km` : "km",
-      p: celKm ? Math.min(100, Math.round((100 * suma) / celKm)) : 0,
-      d: empty ? "zapisz pierwszy bieg" : dzisKm > 0 ? `+${km(dzisKm)} km dziś` : wWyjezdzie && celKm && suma < celKm ? `zostało ${km(celKm - suma)} km` : "bez biegu dziś",
-      dc: empty || (wWyjezdzie && dzisKm === 0) ? "" : "ac",
+      v: km(totalKm),
+      u: kmGoal ? `/${kmGoal} km` : "km",
+      p: kmGoal ? Math.min(100, Math.round((100 * totalKm) / kmGoal)) : 0,
+      d: empty ? "zapisz pierwszy bieg" : todayKm > 0 ? `+${km(todayKm)} km dziś` : onTrip && kmGoal && totalKm < kmGoal ? `zostało ${km(kmGoal - totalKm)} km` : "bez biegu dziś",
+      dc: empty || (onTrip && todayKm === 0) ? "" : "ac",
       rows: [
-        ...(celKm ? [["Cel tygodnia", `${celKm} km`] as [string, string]] : []),
-        ["Przebiegnięte", `${km(suma)} km`],
+        ...(kmGoal ? [["Cel tygodnia", `${kmGoal} km`] as [string, string]] : []),
+        ["Przebiegnięte", `${km(totalKm)} km`],
         ...plan.map((i): [string, string] => [
           i.date === today ? "Dziś" : DNI_PELNE[weekdayOf(i.date)],
           i.distanceKm ? `${i.title} ${km(i.distanceKm)} km` : i.title,
         ]),
       ],
-      note: !celKm
+      note: !kmGoal
         ? undefined
-        : suma >= celKm
+        : totalKm >= kmGoal
           ? "Cel osiągnięty."
-          : suma + planKm >= celKm
+          : totalKm + planKm >= kmGoal
             ? "Zaplanowane biegi pokrywają cel."
-            : `Po zaplanowanych biegach do celu brakuje ${km(celKm - suma - planKm)} km.`,
-      aria: `${km(suma)}${celKm ? ` z ${celKm}` : ""} km`,
+            : `Po zaplanowanych biegach do celu brakuje ${km(kmGoal - totalKm - planKm)} km.`,
+      aria: `${km(totalKm)}${kmGoal ? ` z ${kmGoal}` : ""} km`,
     };
   } else if (sport !== null) {
-    const treningi = wTygodniu.filter((i) =>
+    const workouts = thisWeek.filter((i) =>
       sport === "gym" ? i.kind === "gym" : i.kind === "other" && i.title.toLowerCase() === sport,
     );
-    const celT = sport === "gym" ? (profile.workoutsGoalOn ? profile.weeklyWorkoutsGoal : null) : tracked[sport].goal;
-    const nazwa = sport === "gym" ? "Siłownia" : sport.charAt(0).toUpperCase() + sport.slice(1);
-    sportKarta = {
-      k: `${nazwa} · tydz.`,
-      v: String(treningi.length),
-      u: celT ? `/${celT} tren.` : "tren.",
-      p: celT ? Math.min(100, Math.round((100 * treningi.length) / celT)) : 0,
-      d: empty ? "zapisz pierwszy trening" : treningi.some((i) => i.date === today) ? "dziś trening" : "bez treningu dziś",
+    const workoutsGoal = sport === "gym" ? (profile.workoutsGoalOn ? profile.weeklyWorkoutsGoal : null) : tracked[sport].goal;
+    const name = sport === "gym" ? "Siłownia" : sport.charAt(0).toUpperCase() + sport.slice(1);
+    sportCard = {
+      k: `${name} · tydz.`,
+      v: String(workouts.length),
+      u: workoutsGoal ? `/${workoutsGoal} tren.` : "tren.",
+      p: workoutsGoal ? Math.min(100, Math.round((100 * workouts.length) / workoutsGoal)) : 0,
+      d: empty ? "zapisz pierwszy trening" : workouts.some((i) => i.date === today) ? "dziś trening" : "bez treningu dziś",
       dc: empty ? "" : "ac",
       rows: [
-        ...(celT ? [["Cel tygodnia", `${celT} tren.`] as [string, string]] : []),
-        ["Zrobione", String(treningi.length)],
-        ["Dziś", treningi.some((i) => i.date === today) ? "trening" : "bez treningu"],
+        ...(workoutsGoal ? [["Cel tygodnia", `${workoutsGoal} tren.`] as [string, string]] : []),
+        ["Zrobione", String(workouts.length)],
+        ["Dziś", workouts.some((i) => i.date === today) ? "trening" : "bez treningu"],
       ],
-      aria: `${treningi.length}${celT ? ` z ${celT}` : ""} treningów`,
+      aria: `${workouts.length}${workoutsGoal ? ` z ${workoutsGoal}` : ""} treningów`,
     };
   }
 
-  // 6. Plan tygodnia
   const plan = weekPlanKpi(blocks, weekStartDate, today);
   const delta = plan.deltaPoints;
 
-  const karty: Karta[] = [
+  const cards: ReadoutCard[] = [
     {
       k: "Bloki dziś",
       v: c.total ? `${c.done}/${c.total}` : "0",
       u: "",
       p: c.total ? Math.round((100 * c.done) / c.total) : 0,
-      d: empty ? (c.total === 0 ? "brak planu" : nastepny ? `następny o ${godz(nastepny.startMin)}` : "na dziś koniec") : podBloki,
+      d: empty ? (c.total === 0 ? "brak planu" : next ? `następny o ${time(next.startMin)}` : "na dziś koniec") : blocksHint,
       dc: "",
-      rows: wierszeBloki,
-      note: wWyjezdzie ? "Bloki wyjazdu i pominięte stałe bloki się tu nie liczą." : wierszeBloki.length ? undefined : "Na dziś nie ma bloków.",
+      rows: blockRows,
+      note: onTrip ? "Bloki wyjazdu i pominięte stałe bloki się tu nie liczą." : blockRows.length ? undefined : "Na dziś nie ma bloków.",
       aria: `${c.done} z ${c.total} bloków`,
     },
     {
@@ -199,75 +189,74 @@ export function Readouts({
       v: h1(c.doneMin),
       u: "h",
       p: c.planMin ? Math.round((100 * c.doneMin) / c.planMin) : 0,
-      d: empty ? (c.planMin ? `w planie ${h1(c.planMin)} h` : "tylko zrobione bloki") : c.planMin ? `z ${h1(c.planMin)} h w planie` : wWyjezdzie ? "dziś tylko wyjazd" : "wolny dzień",
+      d: empty ? (c.planMin ? `w planie ${h1(c.planMin)} h` : "tylko zrobione bloki") : c.planMin ? `z ${h1(c.planMin)} h w planie` : onTrip ? "dziś tylko wyjazd" : "wolny dzień",
       dc: "",
       rows: [
         ["Zrobione", `${h1(c.doneMin)} h`],
         ["W planie", `${h1(c.planMin)} h`],
-        ...(czekaMin ? [["Do potwierdzenia", `+${h1(czekaMin)} h · ${lista(czeka)}`] as [string, string]] : []),
+        ...(pendingMin ? [["Do potwierdzenia", `+${h1(pendingMin)} h · ${joined(pendingTitles)}`] as [string, string]] : []),
       ],
       note: "Liczą się tylko zrobione bloki.",
       aria: `${h1(c.doneMin)} z ${h1(c.planMin)} godziny`,
     },
     {
       k: "Nawyki",
-      v: nawyki.length ? `${zrobioneN.length}/${nawyki.length}` : "—",
+      v: habits.length ? `${doneHabits.length}/${habits.length}` : "—",
       u: "",
-      p: nawyki.length ? Math.round((100 * zrobioneN.length) / nawyki.length) : 0,
-      d: !nawyki.length ? "dodaj pierwszy nawyk" : zostalo ? (empty ? "do odhaczenia dziś" : `${zostalo} zostały na dziś`) : "komplet",
+      p: habits.length ? Math.round((100 * doneHabits.length) / habits.length) : 0,
+      d: !habits.length ? "dodaj pierwszy nawyk" : remaining ? (empty ? "do odhaczenia dziś" : `${remaining} zostały na dziś`) : "komplet",
       dc: "",
       rows: [
-        ...(zrobioneN.length ? [["Zrobione", lista(zrobioneN.map((h) => h.name))] as [string, string]] : []),
-        ...nawyki.filter((h) => !h.done).map((h): [string, string] => [h.name, godzinaNawyku(h.id) ?? "bez godziny"]),
+        ...(doneHabits.length ? [["Zrobione", joined(doneHabits.map((h) => h.name))] as [string, string]] : []),
+        ...habits.filter((h) => !h.done).map((h): [string, string] => [h.name, habitTime(h.id) ?? "bez godziny"]),
       ],
-      aria: `${zrobioneN.length} z ${nawyki.length} nawyków`,
+      aria: `${doneHabits.length} z ${habits.length} nawyków`,
     },
     {
       k: "Sen",
-      v: senMin === null ? "—" : hm(senMin),
-      u: senMin === null ? "" : "h",
-      p: senMin === null ? 0 : Math.min(100, Math.round((100 * senMin) / cel)),
+      v: sleepMin === null ? "—" : hm(sleepMin),
+      u: sleepMin === null ? "" : "h",
+      p: sleepMin === null ? 0 : Math.min(100, Math.round((100 * sleepMin) / goal)),
       d:
-        senMin === null
+        sleepMin === null
           ? "zapisz pierwszą noc"
-          : senMin < cel
-            ? `${cel - senMin} min poniżej celu`
-            : senMin === cel
+          : sleepMin < goal
+            ? `${goal - sleepMin} min poniżej celu`
+            : sleepMin === goal
               ? "cel osiągnięty"
-              : `${senMin - cel} min powyżej celu`,
-      dc: senMin !== null && senMin < cel ? "dn" : "",
+              : `${sleepMin - goal} min powyżej celu`,
+      dc: sleepMin !== null && sleepMin < goal ? "dn" : "",
       tri:
-        roznicaSnu === null
+        sleepDiff === null
           ? undefined
           : {
-              dir: ileSnu < 5 ? "eq" : roznicaSnu > 0 ? "up" : "dn",
-              h: ileSnu < 5 ? "Tyle samo co średnio" : `${ileSnu < 60 ? `${ileSnu} min` : `${hm(ileSnu)} h`} ${roznicaSnu > 0 ? "więcej" : "mniej"} niż średnia`,
-              d: `Ostatnia noc ${hm(senMin!)} h, średnia z ${noce.length} nocy ${hm(srednia!)} h.`,
+              dir: sleepDiffAbs < 5 ? "eq" : sleepDiff > 0 ? "up" : "dn",
+              h: sleepDiffAbs < 5 ? "Tyle samo co średnio" : `${sleepDiffAbs < 60 ? `${sleepDiffAbs} min` : `${hm(sleepDiffAbs)} h`} ${sleepDiff > 0 ? "więcej" : "mniej"} niż średnia`,
+              d: `Ostatnia noc ${hm(sleepMin!)} h, średnia z ${nights.length} nocy ${hm(average!)} h.`,
             },
       rows: [
-        ...(noc
+        ...(night
           ? [
-              ["Zaśnięcie", noc.sleptAt.slice(0, 5)] as [string, string],
-              ["Pobudka", noc.wokeAt.slice(0, 5)] as [string, string],
+              ["Zaśnięcie", night.sleptAt.slice(0, 5)] as [string, string],
+              ["Pobudka", night.wokeAt.slice(0, 5)] as [string, string],
             ]
           : []),
-        ["Cel", `${hm(cel)} h`],
-        ...(srednia !== null
+        ["Cel", `${hm(goal)} h`],
+        ...(average !== null
           ? [
-              [`Średnia z ${noce.length} nocy`, `${hm(srednia)} h`] as [string, string],
-              ["Cel osiągnięty", `${noce.filter((m) => m >= cel).length} z ${noce.length} nocy`] as [string, string],
+              [`Średnia z ${nights.length} nocy`, `${hm(average)} h`] as [string, string],
+              ["Cel osiągnięty", `${nights.filter((m) => m >= goal).length} z ${nights.length} nocy`] as [string, string],
             ]
           : []),
       ],
-      aria: senMin === null ? "brak wpisu snu" : `${Math.floor(senMin / 60)} godzin ${senMin % 60} minut snu`,
+      aria: sleepMin === null ? "brak wpisu snu" : `${Math.floor(sleepMin / 60)} godzin ${sleepMin % 60} minut snu`,
     },
-    ...(sportKarta ? [sportKarta] : []),
+    ...(sportCard ? [sportCard] : []),
     {
       k: "Plan tygodnia",
       v: plan.percent === null ? "—" : String(plan.percent),
       u: plan.percent === null ? "" : "%",
       p: plan.percent ?? 0,
-      // Ze średnią: zmiana przechodzi do znaczka przy wyniku, linijka pod paskiem znika
       d:
         plan.percent === null
           ? "po pierwszym zrobionym bloku"
@@ -298,14 +287,13 @@ export function Readouts({
 
   return (
     <TooltipProvider>
-      {/* .pn.ro: karta z kolumnami oddzielonymi kreską; poniżej 1180 px trzy kolumny */}
       <section
         aria-label="Odczyt dnia"
         className="grid rounded-[12px] border border-black/[.07] bg-white shadow-xs max-[1180px]:grid-cols-3!"
-        style={{ gridTemplateColumns: `repeat(${karty.length}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${cards.length}, minmax(0, 1fr))` }}
       >
-        {karty.map((r) => {
-          const tresc = (
+        {cards.map((r) => {
+          const content = (
             <div
               tabIndex={empty ? undefined : 0}
               className="flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 outline-none first:border-l-0 hover:bg-[#fafaf8] focus-visible:bg-[#fafaf8] focus-visible:shadow-[inset_0_0_0_2px_#1f3a2b]"
@@ -317,10 +305,10 @@ export function Readouts({
                 {r.tri && (
                   <span
                     className="ml-2 flex self-center tracking-normal"
-                    onPointerEnter={() => setNadZnaczkiem(true)}
-                    onPointerLeave={() => setNadZnaczkiem(false)}
-                    onFocus={() => setNadZnaczkiem(true)}
-                    onBlur={() => setNadZnaczkiem(false)}
+                    onPointerEnter={() => setOverBadge(true)}
+                    onPointerLeave={() => setOverBadge(false)}
+                    onFocus={() => setOverBadge(true)}
+                    onBlur={() => setOverBadge(false)}
                   >
                     <ChangeBadge tri={r.tri} />
                   </span>
@@ -331,17 +319,16 @@ export function Readouts({
                 aria-label={r.aria}
                 className="bg-[rgba(63,115,80,.2)] *:data-[slot=progress-indicator]:bg-[#3f7350]"
               />
-              {r.d && <span className={cn("text-[13px] leading-[18px] font-medium", KOLOR[r.dc])}>{r.d}</span>}
+              {r.d && <span className={cn("text-[13px] leading-[18px] font-medium", TONE[r.dc])}>{r.d}</span>}
             </div>
           );
-          // Nowe konto: karty bez tooltipów (spec makiety §2)
-          if (empty) return <div key={r.k} className="contents">{tresc}</div>;
+          if (empty) return <div key={r.k} className="contents">{content}</div>;
           return (
             <Tooltip
               key={r.k}
-              {...(r.tri ? { open: kartaOtwarta === r.k && !nadZnaczkiem, onOpenChange: (o: boolean) => setKartaOtwarta((k) => (o ? r.k : k === r.k ? null : k)) } : {})}
+              {...(r.tri ? { open: openCard === r.k && !overBadge, onOpenChange: (o: boolean) => setOpenCard((openKey) => (o ? r.k : openKey === r.k ? null : openKey)) } : {})}
             >
-              <TooltipTrigger asChild>{tresc}</TooltipTrigger>
+              <TooltipTrigger asChild>{content}</TooltipTrigger>
               <TooltipContent side="bottom" align="start" className="flex max-w-[300px] min-w-[220px] flex-col gap-0.5 text-xs leading-[17px]">
                 <b className="mb-1 font-mono text-[11px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{r.k}</b>
                 {r.rows.map(([k, v], i) => (

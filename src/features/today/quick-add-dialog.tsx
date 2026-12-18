@@ -1,7 +1,5 @@
 "use client";
 
-// Okno „Szybkie dodawanie” wg CMPanelQuick: jedno pole, karta „Rozpoznane”, przykłady.
-// Enter zapisuje istniejącą akcją modułu, Esc zamyka. Otwiera je powłoka (QuickAddHost) nad każdym ekranem.
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -24,8 +22,8 @@ import type { ActionResult } from "@/lib/action-result";
 import { parseQuickAdd, type QuickAdd } from "./quick-add";
 import { showLimit } from "@/features/plan/limits";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-const PRZYKLADY = [
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const EXAMPLES = [
   "bieg 10 km jutro 18:00",
   "siłownia push pt 17:00",
   "tenis sob 10–12",
@@ -34,17 +32,16 @@ const PRZYKLADY = [
   "nawyk woda 2 l",
 ];
 
-// Nazwa, litera i kolor ikony typu wg CMPanelQuick; opis mówi, gdzie naprawdę trafi wpis
-const TYPY: Record<QuickAdd["type"], { nazwa: string; litera: string; kolor: string; opis: string }> = {
-  run: { nazwa: "Bieg", litera: "B", kolor: "bg-[#fff1e8] text-[#9a3412]", opis: "Zapiszemy jako zaplanowany bieg w Sporcie i w kalendarzu. Czas i tempo uzupełnisz po treningu." },
-  gym: { nazwa: "Trening siłowy", litera: "S", kolor: "bg-[#f4f4f5] text-[#3f3f46]", opis: "Zaplanujemy trening. Serie wpiszesz po nim." },
-  other: { nazwa: "Aktywność", litera: "A", kolor: "bg-[#f4f4f5] text-[#3f3f46]", opis: "Zapiszemy jako trening w Sporcie, w jej kolorze." },
-  sleep: { nazwa: "Sen", litera: "Z", kolor: "bg-[#eef2fd] text-[#2643a8]", opis: "Zapiszemy jako ostatnią noc w Nawykach i śnie." },
-  habit: { nazwa: "Nawyk", litera: "N", kolor: "bg-[#ecf5ee] text-[#2f5239]", opis: "Dodamy nowy nawyk do odhaczania na ekranie Dziś." },
-  block: { nazwa: "Blok", litera: "▦", kolor: "bg-[#ecf8f0] text-[#14532d]", opis: "Zapiszemy jako blok w kalendarzu. Kategorię i zadania dodasz w dymku bloku." },
+const TYPES: Record<QuickAdd["type"], { name: string; letter: string; color: string; description: string }> = {
+  run: { name: "Bieg", letter: "B", color: "bg-[#fff1e8] text-[#9a3412]", description: "Zapiszemy jako zaplanowany bieg w Sporcie i w kalendarzu. Czas i tempo uzupełnisz po treningu." },
+  gym: { name: "Trening siłowy", letter: "S", color: "bg-[#f4f4f5] text-[#3f3f46]", description: "Zaplanujemy trening. Serie wpiszesz po nim." },
+  other: { name: "Aktywność", letter: "A", color: "bg-[#f4f4f5] text-[#3f3f46]", description: "Zapiszemy jako trening w Sporcie, w jej kolorze." },
+  sleep: { name: "Sen", letter: "Z", color: "bg-[#eef2fd] text-[#2643a8]", description: "Zapiszemy jako ostatnią noc w Nawykach i śnie." },
+  habit: { name: "Nawyk", letter: "N", color: "bg-[#ecf5ee] text-[#2f5239]", description: "Dodamy nowy nawyk do odhaczania na ekranie Dziś." },
+  block: { name: "Blok", letter: "▦", color: "bg-[#ecf8f0] text-[#14532d]", description: "Zapiszemy jako blok w kalendarzu. Kategorię i zadania dodasz w dymku bloku." },
 };
 
-const gg = (min: number) =>
+const hhmm = (min: number) =>
   `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
 export function QuickAddDialog({
@@ -56,31 +53,30 @@ export function QuickAddDialog({
   onFullForm,
   onClose,
   initialText = "",
-  loading: wczytuje = false,
+  loading = false,
 }: {
   today: IsoDate;
   nowMin: number;
   templates: { id: string; name: string }[];
   kinds: ActivityKind[];
-  // Wpis z dzisiejszej nocy: samopoczucie, tagi i notatka zostają po zmianie godzin
+  // Last night's entry: feeling, tags and note stay after the times change
   sleepLogs: SleepLog[];
-  onFullForm: (typ: QuickAdd["type"]) => void;
+  onFullForm: (type: QuickAdd["type"]) => void;
   onClose: () => void;
-  // Tekst wpisany wcześniej w oknie szukania
   initialText?: string;
-  // Dane okna (dziś, szablony, rodzaje) jeszcze nie doszły: pole działa, zapis i rozpoznanie czekają
+  // The dialog's data has not arrived yet: the field works, saving and recognition wait
   loading?: boolean;
 }) {
   const router = useRouter();
-  const [tekst, setTekst] = useState(initialText);
+  const [text, setText] = useState(initialText);
   const [pending, setPending] = useState(false);
-  const [blad, setBlad] = useState("");
-  // Blokada podwójnego zapisu (dwa Entery, zanim stan pending się odświeży)
-  const zapisuje = useRef(false);
+  const [error, setError] = useState("");
+  // Blocks a double save (two Enters before the pending state updates)
+  const submitting = useRef(false);
 
-  const p = parseQuickAdd(tekst, today, templates, kinds);
-  const typ = TYPY[p.type];
-  // Domyślna godzina: dziś najbliższa pełna, w inne dni 9:00 (blok) albo 18:00 (trening)
+  const p = parseQuickAdd(text, today, templates, kinds);
+  const type = TYPES[p.type];
+  // Default time: today the nearest full hour, on other days 9:00 (block) or 18:00 (workout)
   const start =
     p.startMin ??
     (p.date === today
@@ -88,50 +84,48 @@ export function QuickAddDialog({
       : p.type === "block"
         ? 9 * 60
         : 18 * 60);
-  const dlugosc = p.endMin === null || p.startMin === null ? null : (p.endMin - p.startMin + 1440) % 1440;
-  const czas = dlugosc === null ? "—" : `${Math.floor(dlugosc / 60)} h${dlugosc % 60 ? ` ${dlugosc % 60} min` : ""}`;
+  const lengthMin = p.endMin === null || p.startMin === null ? null : (p.endMin - p.startMin + 1440) % 1440;
+  const lengthText = lengthMin === null ? "—" : `${Math.floor(lengthMin / 60)} h${lengthMin % 60 ? ` ${lengthMin % 60} min` : ""}`;
 
-  // Siłownia później niż teraz to plan; bez godziny albo wcześniej trening już był, więc otwieramy jego wpis
-  const planSilowni = p.date > today || (p.date === today && p.startMin !== null && p.startMin > nowMin);
+  // Gym later than now is a plan; without a time or earlier the workout has already happened, so its log opens
+  const plansGym = p.date > today || (p.date === today && p.startMin !== null && p.startMin > nowMin);
 
-  const nazwa = p.type === "other" ? p.activity!.name : typ.nazwa;
-  // „dziś, wt 17.11”, „jutro, śr 18.11”, „sb 21.11”
-  const dzien =
+  const name = p.type === "other" ? p.activity!.name : type.name;
+  const dayText =
     p.type === "sleep"
       ? "ostatnia noc"
       : `${p.date === today ? "dziś, " : p.date === addDays(today, 1) ? "jutro, " : ""}${DNI_SKROT[weekdayOf(p.date)]} ${p.date.slice(8, 10)}.${p.date.slice(5, 7)}`;
-  const godziny =
+  const timeRange =
     p.type === "habit"
       ? "—"
       : p.type === "sleep"
         ? p.startMin !== null && p.endMin !== null
-          ? `${gg(p.startMin)}–${gg(p.endMin)}`
+          ? `${hhmm(p.startMin)}–${hhmm(p.endMin)}`
           : "—"
         : p.endMin !== null && p.startMin !== null
-          ? `${gg(p.startMin)}–${gg(p.endMin)}`
+          ? `${hhmm(p.startMin)}–${hhmm(p.endMin)}`
           : p.startMin !== null
-            ? gg(p.startMin)
+            ? hhmm(p.startMin)
             : "—";
-  const czwarta: [string, string] =
+  const lastCell: [string, string] =
     p.type === "run"
       ? ["Dystans", p.distanceKm === null ? "—" : `${String(p.distanceKm).replace(".", ",")} km`]
       : p.type === "gym"
         ? ["Szablon", p.template?.name ?? "pusty"]
         : p.type === "habit"
           ? ["Powtarzanie", "codziennie"]
-          : ["Czas trwania", czas];
+          : ["Czas trwania", lengthText];
 
-  const puste = tekst.trim() === "";
-  const etykietaGodzin = p.type === "sleep" ? "Od–do" : p.endMin !== null ? "Godziny" : "Godzina";
-  // Czego nie rozpoznano z tekstu (nawyk nie ma godziny)
-  const braki = [
-    ...(godziny === "—" && p.type !== "habit" ? [etykietaGodzin] : []),
-    ...(czwarta[1] === "—" ? [czwarta[0]] : []),
+  const isEmpty = text.trim() === "";
+  const timeLabel = p.type === "sleep" ? "Od–do" : p.endMin !== null ? "Godziny" : "Godzina";
+  const missing = [
+    ...(timeRange === "—" && p.type !== "habit" ? [timeLabel] : []),
+    ...(lastCell[1] === "—" ? [lastCell[0]] : []),
   ].map((e) => e.toLowerCase());
 
-  async function zapisz() {
-    if (puste || wczytuje || zapisuje.current) return;
-    const brak =
+  async function save() {
+    if (isEmpty || loading || submitting.current) return;
+    const problem =
       (p.type === "block" || p.type === "habit") && p.title === ""
         ? "Dopisz nazwę."
         : p.type === "sleep" && (p.startMin === null || p.endMin === null)
@@ -139,62 +133,62 @@ export function QuickAddDialog({
           : p.type === "block" && p.endMin !== null && p.startMin !== null && p.endMin <= p.startMin
             ? "Blok nie może przechodzić przez północ."
             : "";
-    if (brak) {
-      setBlad(brak);
+    if (problem) {
+      setError(problem);
       return;
     }
-    zapisuje.current = true;
+    submitting.current = true;
     setPending(true);
-    setBlad("");
-    let wynik: ActionResult & { hiddenFromToday?: boolean };
+    setError("");
+    let result: ActionResult & { hiddenFromToday?: boolean };
     try {
       if (p.type === "run") {
-        wynik = await saveRun({ kind: p.runKind, date: p.date, start: gg(start), distanceKm: p.distanceKm, durationS: null, difficulty: null, note: "", showInCalendar: true, plannedMin: null, feeling: null });
+        result = await saveRun({ kind: p.runKind, date: p.date, start: hhmm(start), distanceKm: p.distanceKm, durationS: null, difficulty: null, note: "", showInCalendar: true, plannedMin: null, feeling: null });
       } else if (p.type === "gym") {
-        if (!planSilowni) {
-          const wpis = await openGymLog({ date: p.date, start: p.startMin === null ? undefined : gg(p.startMin), templateId: p.template?.id });
-          if (wpis.ok && wpis.id) {
-            // Może wrócić istniejący plan z inną godziną: wpis pokazuje tę wpisaną
-            router.push(`/sport/trening/${wpis.id}${p.startMin === null ? "" : `?data=${p.date}&godzina=${gg(p.startMin)}`}`);
+        if (!plansGym) {
+          const log = await openGymLog({ date: p.date, start: p.startMin === null ? undefined : hhmm(p.startMin), templateId: p.template?.id });
+          if (log.ok && log.id) {
+            // An existing plan with another time may come back: the log shows the typed one
+            router.push(`/sport/trening/${log.id}${p.startMin === null ? "" : `?data=${p.date}&godzina=${hhmm(p.startMin)}`}`);
             onClose();
             return;
           }
-          wynik = wpis;
+          result = log;
         } else {
-          const koniec = start + (dlugosc || 90);
-          wynik = await planGymSession({
+          const endMin = start + (lengthMin || 90);
+          result = await planGymSession({
             templateId: p.template?.id,
             date: p.date,
-            start: gg(start),
-            end: gg(koniec % 1440),
-            endDate: addDays(p.date, Math.floor(koniec / 1440)),
+            start: hhmm(start),
+            end: hhmm(endMin % 1440),
+            endDate: addDays(p.date, Math.floor(endMin / 1440)),
             showInCalendar: true,
           });
         }
       } else if (p.type === "other") {
-        const k = p.activity!;
-        wynik = await saveActivity({ kind: k.name, color: k.color, hasDistance: k.hasDistance, done: false, date: p.date, start: gg(start), durationS: dlugosc ? dlugosc * 60 : null, distanceKm: k.hasDistance ? p.distanceKm || null : null, difficulty: null, note: "", showInCalendar: true });
+        const activity = p.activity!;
+        result = await saveActivity({ kind: activity.name, color: activity.color, hasDistance: activity.hasDistance, done: false, date: p.date, start: hhmm(start), durationS: lengthMin ? lengthMin * 60 : null, distanceKm: activity.hasDistance ? p.distanceKm || null : null, difficulty: null, note: "", showInCalendar: true });
       } else if (p.type === "sleep") {
-        const wpis = sleepLogs.find((l) => l.date === today);
-        wynik = await saveSleepLog({ date: today, sleptAt: gg(p.startMin!), wokeAt: gg(p.endMin!), feeling: wpis?.feeling ?? null, tags: wpis?.tags ?? [], note: wpis?.note ?? null, wakeups: wpis?.wakeups });
+        const night = sleepLogs.find((l) => l.date === today);
+        result = await saveSleepLog({ date: today, sleptAt: hhmm(p.startMin!), wokeAt: hhmm(p.endMin!), feeling: night?.feeling ?? null, tags: night?.tags ?? [], note: night?.note ?? null, wakeups: night?.wakeups });
       } else if (p.type === "habit") {
-        wynik = await createHabit({ name: p.title, schedule: { type: "daily", weekdays: [], timesPerWeek: null }, remindAt: null, showOnToday: true }, { fitToday: true });
+        result = await createHabit({ name: p.title, schedule: { type: "daily", weekdays: [], timesPerWeek: null }, remindAt: null, showOnToday: true }, { fitToday: true });
       } else {
-        wynik = await createBlock({ title: p.title, categoryId: null, date: p.date, startMin: start, durationMin: dlugosc ?? Math.min(60, 1440 - start), recurrence: null, note: "", remind: true });
+        result = await createBlock({ title: p.title, categoryId: null, date: p.date, startMin: start, durationMin: lengthMin ?? Math.min(60, 1440 - start), recurrence: null, note: "", remind: true });
       }
     } catch {
-      wynik = { ok: false, message: BLAD_ZAPISU };
+      result = { ok: false, message: SAVE_ERROR };
     }
-    zapisuje.current = false;
+    submitting.current = false;
     setPending(false);
-    if (!wynik.ok) {
-      setBlad(wynik.message);
-      showLimit(wynik);
+    if (!result.ok) {
+      setError(result.message);
+      showLimit(result);
       return;
     }
-    toast.success(`Dodano: ${nazwa.toLowerCase()} · ${dzien}${godziny === "—" ? "" : `, ${godziny}`}`, {
+    toast.success(`Dodano: ${name.toLowerCase()} · ${dayText}${timeRange === "—" ? "" : `, ${timeRange}`}`, {
       duration: 6000,
-      description: wynik.hiddenFromToday ? "Bez ekranu Dziś: jest tam już 5 nawyków." : undefined,
+      description: result.hiddenFromToday ? "Bez ekranu Dziś: jest tam już 5 nawyków." : undefined,
     });
     router.refresh();
     onClose();
@@ -211,17 +205,17 @@ export function QuickAddDialog({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void zapisz();
+            void save();
           }}
         >
           <div className="flex items-center gap-2.5 border-b border-black/[.07] px-4 py-3.5">
             <Plus size={18} aria-hidden="true" className="flex-none text-[#52525b]" />
             <input
               autoFocus
-              value={tekst}
+              value={text}
               onChange={(e) => {
-                setTekst(e.target.value);
-                setBlad("");
+                setText(e.target.value);
+                setError("");
               }}
               aria-label="Co chcesz dodać?"
               placeholder="Np. bieg 10 km jutro 7:00"
@@ -231,68 +225,68 @@ export function QuickAddDialog({
             <Kbd>esc</Kbd>
           </div>
 
-          {!puste && wczytuje && (
+          {!isEmpty && loading && (
             <p role="status" className="mx-4 mt-3.5 mb-0 text-[13px] leading-[18px] text-muted-foreground">
               Wczytuję…
             </p>
           )}
-          {!puste && !wczytuje && (
-            <div data-testid="rozumiem" role="status" aria-live="polite" className="mx-4 mt-3.5 rounded-lg border border-black/[.07] bg-black/[.02] px-3.5 py-3">
+          {!isEmpty && !loading && (
+            <div data-testid="recognized" role="status" aria-live="polite" className="mx-4 mt-3.5 rounded-lg border border-black/[.07] bg-black/[.02] px-3.5 py-3">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs text-muted-foreground">Rozpoznane</span>
-                <StatusBadge tone="green">{nazwa}</StatusBadge>
+                <StatusBadge tone="green">{name}</StatusBadge>
               </div>
               <dl className="m-0 grid grid-cols-4 gap-3">
                 {[
-                  ["Typ", nazwa],
-                  ["Dzień", dzien],
-                  [etykietaGodzin, godziny],
-                  czwarta,
-                ].map(([etykieta, wartosc], i) => (
-                  <div key={etykieta} className="min-w-0">
-                    <dt className="font-mono text-[11px] tracking-[.06em] text-muted-foreground uppercase">{etykieta}</dt>
-                    <dd className={`m-0 mt-0.5 flex items-center gap-1.5 overflow-hidden font-semibold text-ellipsis whitespace-nowrap tabular-nums ${wartosc === "—" ? "text-muted-foreground" : ""}`}>
+                  ["Typ", name],
+                  ["Dzień", dayText],
+                  [timeLabel, timeRange],
+                  lastCell,
+                ].map(([label, value], i) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="font-mono text-[11px] tracking-[.06em] text-muted-foreground uppercase">{label}</dt>
+                    <dd className={`m-0 mt-0.5 flex items-center gap-1.5 overflow-hidden font-semibold text-ellipsis whitespace-nowrap tabular-nums ${value === "—" ? "text-muted-foreground" : ""}`}>
                       {i === 0 && (
-                        <span aria-hidden="true" className={`grid size-[22px] flex-none place-items-center rounded-md text-[11px] font-bold ${typ.kolor}`}>
-                          {typ.litera}
+                        <span aria-hidden="true" className={`grid size-[22px] flex-none place-items-center rounded-md text-[11px] font-bold ${type.color}`}>
+                          {type.letter}
                         </span>
                       )}
-                      {wartosc}
+                      {value}
                     </dd>
                   </div>
                 ))}
               </dl>
               <p className="m-0 mt-2.5 text-xs text-muted-foreground">
-                {p.type === "gym" && !planSilowni
+                {p.type === "gym" && !plansGym
                   ? "Otworzymy wpis treningu, w którym dodasz ćwiczenia i serie."
-                  : p.type === "other" && p.activity ? `Zapiszemy jako trening „${p.activity.name}” w Sporcie, w jej kolorze.` : typ.opis}
+                  : p.type === "other" && p.activity ? `Zapiszemy jako trening „${p.activity.name}” w Sporcie, w jej kolorze.` : type.description}
               </p>
-              {braki.length > 0 && (
+              {missing.length > 0 && (
                 <p className="m-0 mt-1.5 text-xs text-warning-foreground">
-                  {`Nie rozpoznano: ${braki.join(", ")}. Dopisz w tekście albo uzupełnij w pełnym formularzu.`}
+                  {`Nie rozpoznano: ${missing.join(", ")}. Dopisz w tekście albo uzupełnij w pełnym formularzu.`}
                 </p>
               )}
             </div>
           )}
-          {puste && (
+          {isEmpty && (
             <p className="mx-4 mt-3.5 mb-0 text-[13px] leading-[18px] text-muted-foreground">
               Napisz, co chcesz dodać: bieg, trening, blok, sen albo nawyk. Dzień i godzinę rozpoznamy z tekstu.
             </p>
           )}
-          {blad && (
+          {error && (
             <p role="alert" className="mx-4 mt-2.5 mb-0 text-[13px] text-destructive-foreground">
-              {blad}
+              {error}
             </p>
           )}
           <div className="px-4 pt-3.5">
             <span className="text-xs text-muted-foreground">Przykłady</span>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {PRZYKLADY.map((x) => (
+              {EXAMPLES.map((x) => (
                 <button
                   key={x}
                   type="button"
-                  aria-pressed={x === tekst}
-                  onClick={() => setTekst(x)}
+                  aria-pressed={x === text}
+                  onClick={() => setText(x)}
                   className="h-7 cursor-pointer rounded-md border border-black/10 bg-white px-2.5 text-[12.5px] font-medium text-[#3f3f46] hover:bg-black/[.04] aria-pressed:bg-black/[.06] aria-pressed:text-foreground"
                 >
                   {x}
@@ -302,14 +296,14 @@ export function QuickAddDialog({
           </div>
 
           <div className="mt-3.5 flex items-center gap-2.5 border-t border-black/[.07] bg-black/[.02] px-3 py-2.5">
-            <Button type="button" variant="ghost" size="sm" className="text-[13.5px] hover:bg-black/[.04]" disabled={wczytuje} onClick={() => onFullForm(p.type)}>
+            <Button type="button" variant="ghost" size="sm" className="text-[13.5px] hover:bg-black/[.04]" disabled={loading} onClick={() => onFullForm(p.type)}>
               Otwórz pełny formularz
             </Button>
             <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
               <Kbd>↵</Kbd> zapisz
             </span>
-            <Button type="submit" size="sm" className="text-[13.5px]" disabled={puste || pending || wczytuje}>
-              {puste || wczytuje ? "Dodaj" : `Dodaj: ${nazwa.toLowerCase()}`}
+            <Button type="submit" size="sm" className="text-[13.5px]" disabled={isEmpty || pending || loading}>
+              {isEmpty || loading ? "Dodaj" : `Dodaj: ${name.toLowerCase()}`}
             </Button>
           </div>
         </form>

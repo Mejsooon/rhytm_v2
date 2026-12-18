@@ -50,7 +50,7 @@ test.describe("powłoka aplikacji", () => {
     // Powłoka dociąga się strumieniem (Suspense) — dopiero po treści modułu <main> jest ostateczny.
     // Wcześniejszy wstrzyknięty element zniknąłby przy podmianie, a strona nie dałaby się przewinąć.
     const tresc = page
-      .getByTestId("web-dzis")
+      .getByTestId("web-today")
       .getByRole("region", { name: "Odczyt dnia" });
     await expect(tresc).toBeVisible();
     const sidebar = page.getByRole("navigation", { name: "Główna nawigacja" });
@@ -104,7 +104,7 @@ test.describe("powłoka aplikacji", () => {
     await page.reload();
     await expect(
       page
-        .getByTestId("web-dzis")
+        .getByTestId("web-today")
         .getByRole("region", { name: "Odczyt dnia" }),
     ).toBeVisible();
     await expect(nawigacja).toBeHidden();

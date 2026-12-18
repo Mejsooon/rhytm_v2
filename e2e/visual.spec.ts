@@ -137,7 +137,7 @@ test.describe("ekrany z sesją", () => {
     await logInViaForm(page, email, haslo);
     await expect(page).toHaveURL(/\/dzis$/);
     await expect(
-      page.getByTestId("web-dzis").getByRole("region", { name: "Odczyt dnia" }),
+      page.getByTestId("web-today").getByRole("region", { name: "Odczyt dnia" }),
     ).toBeVisible();
     await zrzut(page, "dzis", info.project.name);
   });
@@ -203,7 +203,7 @@ test.describe("ekrany z sesją", () => {
     for (let i = 0; i < 4; i++)
       await zasiejSen(userId, i, i % 2 === 0 ? "23:15" : "00:05", "07:00");
     await page.goto("/dzis");
-    const web = page.getByTestId("web-dzis");
+    const web = page.getByTestId("web-today");
     await expect(
       web.getByRole("region", { name: "Odczyt dnia" }),
     ).toBeVisible();

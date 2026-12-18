@@ -7,10 +7,10 @@ import {
   weekTable,
 } from "./today-stats";
 
-// Wtorek 2026-12-08; tydzień pn 12-07 … nd 12-13
-const DZIS = "2026-12-08";
+// Tuesday 2026-12-08; the week Mon 12-07 … Sun 12-13
+const TODAY = "2026-12-08";
 let n = 0;
-function blok(day: string, status: OccStatus, o: Partial<TodayBlock> = {}): TodayBlock {
+function block(day: string, status: OccStatus, o: Partial<TodayBlock> = {}): TodayBlock {
   n += 1;
   return {
     key: `b${n}:${day}`,
@@ -33,20 +33,20 @@ function blok(day: string, status: OccStatus, o: Partial<TodayBlock> = {}): Toda
     ...o,
   };
 }
-const kat = (id: string, color: string, name = id): CategoryRow =>
+const category = (id: string, color: string, name = id): CategoryRow =>
   ({ id, color, name, hidden: false, is_system: false, position: 0, user_id: "u", created_at: null });
 
 describe("weekCounts", () => {
-  it("tydzień od niedzieli pomija sobotę przed zakresem", () => {
-    const bl = [
-      blok("2026-12-05", "done"), // sobota przed
-      blok("2026-12-06", "done"),
-      blok("2026-12-07", "missed"),
-      blok("2026-12-08", "pending"),
-      blok("2026-12-09", "running"),
-      blok("2026-12-10", "planned"),
+  it("a week from Sunday skips the Saturday before the range", () => {
+    const blocks = [
+      block("2026-12-05", "done"), // the Saturday before
+      block("2026-12-06", "done"),
+      block("2026-12-07", "missed"),
+      block("2026-12-08", "pending"),
+      block("2026-12-09", "running"),
+      block("2026-12-10", "planned"),
     ];
-    expect(weekCounts(bl, "2026-12-06", "2026-12-12")).toEqual({
+    expect(weekCounts(blocks, "2026-12-06", "2026-12-12")).toEqual({
       done: 1,
       pending: 1,
       missed: 1,
@@ -54,7 +54,7 @@ describe("weekCounts", () => {
       total: 5,
     });
   });
-  it("pusty tydzień", () => {
+  it("an empty week", () => {
     expect(weekCounts([], "2026-12-07", "2026-12-13")).toEqual({
       done: 0,
       pending: 0,
@@ -65,51 +65,51 @@ describe("weekCounts", () => {
   });
 });
 
-describe("częściowo = zrobione", () => {
-  it("weekCounts liczy partial jako done", () => {
-    expect(weekCounts([blok(DZIS, "partial"), blok(DZIS, "missed")], DZIS, DZIS)).toMatchObject({ done: 1, missed: 1 });
+describe("partial = done", () => {
+  it("weekCounts counts partial as done", () => {
+    expect(weekCounts([block(TODAY, "partial"), block(TODAY, "missed")], TODAY, TODAY)).toMatchObject({ done: 1, missed: 1 });
   });
 });
 
 describe("weekPlanKpi", () => {
-  it("% zrobionych z tych, których termin minął, i różnica do 4 tygodni (łącznie)", () => {
-    const k = weekPlanKpi(
+  it("% done of those past their time, and the difference to 4 weeks (together)", () => {
+    const kpi = weekPlanKpi(
       [
-        blok("2026-12-07", "done"),
-        blok("2026-12-07", "partial"),
-        blok(DZIS, "missed"),
-        blok(DZIS, "planned"),
-        // 4 poprzednie tygodnie: 1 z 2 = 50%
-        blok("2026-11-10", "done"),
-        blok("2026-12-06", "missed"),
-        // Sprzed 4 tygodni — nie liczy się
-        blok("2026-11-08", "missed"),
+        block("2026-12-07", "done"),
+        block("2026-12-07", "partial"),
+        block(TODAY, "missed"),
+        block(TODAY, "planned"),
+        // the 4 previous weeks: 1 of 2 = 50%
+        block("2026-11-10", "done"),
+        block("2026-12-06", "missed"),
+        // From before 4 weeks: not counted
+        block("2026-11-08", "missed"),
       ],
       "2026-12-07",
-      DZIS,
+      TODAY,
     );
-    expect(k).toEqual({ percent: 67, done: 2, ended: 3, avgPercent: 50, deltaPoints: 17 });
+    expect(kpi).toEqual({ percent: 67, done: 2, ended: 3, avgPercent: 50, deltaPoints: 17 });
   });
 
-  it("bez zakończonych bloków → null", () => {
-    expect(weekPlanKpi([blok(DZIS, "planned")], "2026-12-07", DZIS)).toMatchObject({ percent: null, deltaPoints: null });
+  it("without ended blocks → null", () => {
+    expect(weekPlanKpi([block(TODAY, "planned")], "2026-12-07", TODAY)).toMatchObject({ percent: null, deltaPoints: null });
   });
 });
 
 describe("weekTable", () => {
-  it("kategoria × dzień: zrobione i plan w godzinach, Σ, Razem; bez kategorii na końcu jako „Inne”", () => {
+  it("category × day: done and planned in hours, Σ, \"Razem\"; without a category at the end as \"Inne\"", () => {
     const t = weekTable(
       [
-        blok("2026-12-07", "done", { categoryId: "s", durationMin: 120 }),
-        blok("2026-12-07", "missed", { categoryId: "s", durationMin: 60 }),
-        blok(DZIS, "partial", { categoryId: "p", durationMin: 30 }),
-        blok("2026-12-10", "planned", { categoryId: "p", durationMin: 240 }),
-        blok("2026-12-10", "planned", { durationMin: 60 }),
-        blok("2026-12-14", "planned", { categoryId: "s" }),
+        block("2026-12-07", "done", { categoryId: "s", durationMin: 120 }),
+        block("2026-12-07", "missed", { categoryId: "s", durationMin: 60 }),
+        block(TODAY, "partial", { categoryId: "p", durationMin: 30 }),
+        block("2026-12-10", "planned", { categoryId: "p", durationMin: 240 }),
+        block("2026-12-10", "planned", { durationMin: 60 }),
+        block("2026-12-14", "planned", { categoryId: "s" }),
       ],
-      [kat("s", "#1d4ed8", "Studia"), kat("p", "#7c3aed", "Projekty")],
+      [category("s", "#1d4ed8", "Studia"), category("p", "#7c3aed", "Projekty")],
       "2026-12-07",
-      DZIS,
+      TODAY,
     );
     expect(t.days.map((d) => `${d.label}:${d.state}`)).toEqual([
       "pn 7:past",
