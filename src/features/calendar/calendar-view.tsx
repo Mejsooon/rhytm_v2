@@ -252,7 +252,7 @@ export function CalendarView({
       }),
     [visibleOccurrences, data.habits, today, weekStart],
   );
-  const statusByKey = useMemo(
+  const todayBlockByKey = useMemo(
     () =>
       new Map(
         buildTodayBlocks({
@@ -303,12 +303,12 @@ export function CalendarView({
   const openTripEntry = tripEntries.find((e) => e.key === tripEntryKey);
   const openSkipped = shownSkipped.find((s) => s.key === tripEntryKey);
   const popoverTrip = tripCalendar?.trips.find((t) => t.trip.id === (openTripEntry ?? openSkipped)?.tripId);
-  // When the entry is gone (a hidden source, new data) the popover closes and does not come back when it is shown again
   const openTerm = openEntry
     ? terms.find((t) => t.key === openEntry.key)
     : undefined;
   const shownPageDates = layers.showPages ? serverPageDates : [];
   const openPageDate = openEntry && shownPageDates.find((p) => p.key === openEntry.key);
+  // When the entry is gone (a hidden source, new data) the popover closes and does not come back when it is shown again
   if (openEntry && !openRenewal && !openTerm && !openPageDate && !popoverTrip) setOpenEntry(null);
 
   function clickEntry(item: { key: string }, anchor: HTMLElement) {
@@ -361,7 +361,7 @@ export function CalendarView({
       d.trips ? { ...d, trips: { ...d.trips, trips: d.trips.trips.map((t) => (t.trip.id === tripId ? change(t) : t)) } } : d;
 
   // A dragged plan point is saved in the trip plan; the times of a flight or a ticket are changed in the booking
-  function dragTrip(e: TripBlock, result: DragResult) {
+  function dragTripEntry(e: TripBlock, result: DragResult) {
     setOpenEntry(null);
     const { pointId } = e;
     if (!pointId) {
@@ -396,10 +396,10 @@ export function CalendarView({
         () => setPointCalendar(tripId, pointId, false),
       );
     } else if (bookingId) {
-      const lot = tripCalendar?.trips.flatMap((t) => t.bookings).find((b) => b.id === bookingId);
+      const booking = tripCalendar?.trips.flatMap((t) => t.bookings).find((b) => b.id === bookingId);
       void saveTrip(
         // A return booking has one switch, so both flights disappear
-        `Usunięto z Kalendarza. ${e.kind !== "flight" ? "Rezerwacja zostaje w wyjeździe." : lot?.date2 ? "Oba loty zostają w rezerwacjach." : "Lot zostaje w rezerwacjach."}`,
+        `Usunięto z Kalendarza. ${e.kind !== "flight" ? "Rezerwacja zostaje w wyjeździe." : booking?.date2 ? "Oba loty zostają w rezerwacjach." : "Lot zostaje w rezerwacjach."}`,
         patchTrip(tripId, (t) => ({ ...t, bookings: t.bookings.map((b) => (b.id === bookingId ? { ...b, inCalendar: false } : b)) })),
         () => setBookingCalendar(tripId, bookingId, false),
       );
@@ -633,11 +633,12 @@ export function CalendarView({
   const selectedOccurrence = selectedKey
     ? visibleOccurrences.find((o) => o.key === selectedKey)
     : undefined;
-  // The occurrence is gone (a hidden category, a deleted block): the selection is cleared, so the popover does not come
-  // back when the category is shown again. The same selection covers a workout (key s:… or t:…).
+  // The same selection covers a workout (key s:… or t:…)
   const selectedWorkout = selectedKey
     ? workouts.find((i) => i.key === selectedKey)
     : undefined;
+  // The occurrence is gone (a hidden category, a deleted block): the selection is cleared, so the popover does not come
+  // back when the category is shown again
   if (selectedKey && !selectedOccurrence && !selectedWorkout) setSelectedKey(null);
 
   function clickWorkout(item: SportItem, e: React.MouseEvent) {
@@ -734,7 +735,7 @@ export function CalendarView({
       occurrences={gridOccurrences}
       sport={workouts}
       categories={data.categories}
-      statuses={statusByKey}
+      statuses={todayBlockByKey}
       clock={data.profile.clock}
       currency={data.profile.currency}
       today={today}
@@ -763,7 +764,7 @@ export function CalendarView({
       tripDues={dueEntries}
       skipped={shownSkipped}
       onTripClick={clickEntry}
-      onTripDrag={dragTrip}
+      onTripDrag={dragTripEntry}
       onRangeDrag={dragRange}
       onBlockDrag={dragBlock}
       onSlotClick={(day, startMin) => {
@@ -944,7 +945,7 @@ export function CalendarView({
             terms={terms}
             categories={data.categories}
             tasks={data.tasks}
-            statuses={statusByKey}
+            statuses={todayBlockByKey}
             today={today}
             nowMinutes={nowMinutes}
             clock={data.profile.clock}
@@ -982,7 +983,7 @@ export function CalendarView({
                 occurrences={visibleOccurrences}
                 sport={workouts}
                 categories={data.categories}
-                statuses={statusByKey}
+                statuses={todayBlockByKey}
                 today={today}
                 nowMinutes={nowMinutes}
                 clock={data.profile.clock}
@@ -1065,13 +1066,13 @@ export function CalendarView({
           project={data.blockProjects.get(selectedOccurrence.blockId)}
           projectTasks={data.projectTasks}
           clock={data.profile.clock}
-          status={statusByKey.get(selectedOccurrence.key)?.status ?? "planned"}
+          status={todayBlockByKey.get(selectedOccurrence.key)?.status ?? "planned"}
           onConfirm={() => {
-            const b = statusByKey.get(selectedOccurrence.key);
+            const b = todayBlockByKey.get(selectedOccurrence.key);
             if (b) void confirmDone(b);
           }}
           onMissed={() => {
-            const b = statusByKey.get(selectedOccurrence.key);
+            const b = todayBlockByKey.get(selectedOccurrence.key);
             setSelectedKey(null);
             if (b) void openMove(b);
           }}

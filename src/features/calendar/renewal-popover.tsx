@@ -154,13 +154,13 @@ export function RenewalPopover({
           {popoverDay(item.date, today)}
         </span>
         <dl className="mt-3 mb-0 grid grid-cols-2 gap-x-3.5 gap-y-2.5 border-t border-[#f0f0f2] pt-3">
-          {facts.map((p) => (
-            <div key={p.k}>
-              <dt className="text-[11px] text-muted-foreground">{p.k}</dt>
+          {facts.map((fact) => (
+            <div key={fact.k}>
+              <dt className="text-[11px] text-muted-foreground">{fact.k}</dt>
               <dd
-                className={`m-0 mt-0.5 text-[13px] font-medium break-words ${p.isNumber ? "tabular-nums" : ""}`}
+                className={`m-0 mt-0.5 text-[13px] font-medium break-words ${fact.isNumber ? "tabular-nums" : ""}`}
               >
-                {p.v}
+                {fact.v}
               </dd>
             </div>
           ))}

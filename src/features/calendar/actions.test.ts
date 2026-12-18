@@ -370,7 +370,7 @@ describe("changeOccurrence", () => {
     expect(tables.tasks.delete).not.toHaveBeenCalled();
   });
 
-  it("this + delete → tasks deleted, then a cancelled exception", async () => {
+  it("this + delete → a cancelled exception and the tasks deleted", async () => {
     const result = await changeOccurrence({
       blockId: "b1000000-0000-4000-8000-000000000001",
       date: "2026-11-10",

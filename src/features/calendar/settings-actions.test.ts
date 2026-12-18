@@ -50,7 +50,7 @@ describe("saveCalendarSettings: confirming blocks", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/dzis");
   });
 
-  it.each([1110, 1150, 1400])("rejects the summary time %i off the 19:00–23:00 grid of 30 min", async (min) => {
+  it.each([1110, 1150, 1400])("rejects the summary time %i, not a half-hour between 19:00 and 23:00", async (min) => {
     const result = await saveCalendarSettings({ eveningSummaryMin: min });
     expect(result.ok).toBe(false);
     expect(update).not.toHaveBeenCalled();

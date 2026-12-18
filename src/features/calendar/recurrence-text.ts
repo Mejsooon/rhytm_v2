@@ -19,7 +19,7 @@ const ON_WEEKDAY = [
   "w soboty",
   "w niedziele",
 ];
-const SHORT = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
+const WEEKDAYS_SHORT = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
 
 export function describeRecurrence(
   r: Recurrence | null,
@@ -38,10 +38,11 @@ export function describeRecurrence(
 
   if (r.freq !== "custom") return `Jednorazowy blok. ${TASKS_NOTE}`;
 
+  // The mockup has no sentence for custom days, so they are listed
   const weekdays = [...(r.byWeekday ?? [])]
     .filter((n) => n >= 1 && n <= 7)
     .sort((a, b) => a - b)
-    .map((n) => SHORT[n])
+    .map((n) => WEEKDAYS_SHORT[n])
     .join(", ");
   // No days picked: no list, to avoid "w dni: ,"
   if (weekdays === "") return `Co tydzień, ${untilText}. ${TASKS_NOTE}`;

@@ -172,8 +172,8 @@ export function minutesNow(timeZone: string, now: Date = new Date()): number {
     minute: "2-digit",
     hourCycle: "h23",
   }).formatToParts(now);
-  const hour = Number(parts.find((c) => c.type === "hour")?.value ?? 0);
-  const minute = Number(parts.find((c) => c.type === "minute")?.value ?? 0);
+  const hour = Number(parts.find((part) => part.type === "hour")?.value ?? 0);
+  const minute = Number(parts.find((part) => part.type === "minute")?.value ?? 0);
   return hour * 60 + minute;
 }
 
@@ -330,9 +330,9 @@ export async function loadCalendar(
     const pairs = new Set(
       movedIn.map((e) => `${e.block_id}:${e.occurrence_date}`),
     );
-    const knownTasks = new Set(tasks.map((t) => t.id));
+    const knownTaskIds = new Set(tasks.map((t) => t.id));
     for (const task of (data ?? []) as TaskRow[]) {
-      if (knownTasks.has(task.id)) continue;
+      if (knownTaskIds.has(task.id)) continue;
       if (!pairs.has(`${task.block_id}:${task.occurrence_date}`)) continue;
       tasks.push(task);
     }
@@ -428,13 +428,13 @@ async function loadAllRows(
 ) {
   const data: { id: string; block_id: string; values: unknown }[] = [];
   for (let offset = 0; ; offset += 1000) {
-    const liveRows = supabase
+    const liveRowsQuery = supabase
       .from("page_rows")
       .select("id, block_id, values")
       .in("block_id", blockIds)
       .is("deleted_at", null);
     // remind = false: the calendar switch of the subscription is off
-    const page = await (dateFilter ? liveRows.or(dateFilter) : liveRows.eq("remind", true))
+    const page = await (dateFilter ? liveRowsQuery.or(dateFilter) : liveRowsQuery.eq("remind", true))
       .order("id")
       .range(offset, offset + 999);
     if (page.error) return { data: null, error: page.error };
@@ -443,6 +443,7 @@ async function loadAllRows(
   }
 }
 
+// Occurrences are computed for hidden sources too, so that toggling one needs no reload
 export async function loadRenewals(
   supabase: SupabaseClient<Database>,
   userId: string,

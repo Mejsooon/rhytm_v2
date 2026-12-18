@@ -30,7 +30,7 @@ import { weekdayOf } from "./view-range";
 
 const HOUR_HEIGHT = { week: 48, day: 52 };
 const UNCATEGORIZED_COLOR = "#a3a3a3";
-const START_HOUR = 7;
+const INITIAL_SCROLL_HOUR = 7;
 const RUNNING_COLOR = "#3f7350";
 const SELECTED_COLOR = "#18181b";
 const NOW_COLOR = "#d0682a";
@@ -187,7 +187,7 @@ export function TimeGrid({
         nowMinutes < o.startMin + o.durationMin,
     );
     const scrollToMin =
-      runningBlock && days.includes(today) ? runningBlock.startMin : Math.min(START_HOUR * 60, ...tripBlocks.filter((b) => b.part !== "second" && days.includes(b.date)).map((b) => b.startMin));
+      runningBlock && days.includes(today) ? runningBlock.startMin : Math.min(INITIAL_SCROLL_HOUR * 60, ...tripBlocks.filter((b) => b.part !== "second" && days.includes(b.date)).map((b) => b.startMin));
     if (scroller.current) {
       scroller.current.scrollTop = Math.max(0, (scrollToMin / 60) * hourHeight);
       // The e2e tests wait for this scroll: a click or a drag before it would hit another hour
@@ -385,8 +385,8 @@ export function TimeGrid({
           {days.map((day, dayIndex) => {
             const dayBlocks = occurrences.filter((o) => o.date === day);
             const dayWorkouts = sport.filter((i) => i.date === day);
-            const dayTrips = [...tripBlocks.filter((e) => e.date === day), ...skipped.filter((s) => s.date === day)];
-            const layout = layoutDay([...dayBlocks, ...dayWorkouts, ...dayTrips]);
+            const dayTripEntries = [...tripBlocks.filter((e) => e.date === day), ...skipped.filter((s) => s.date === day)];
+            const layout = layoutDay([...dayBlocks, ...dayWorkouts, ...dayTripEntries]);
             const line = day === today ? todayLine : null;
             const pastHeight =
               day < today
@@ -515,7 +515,7 @@ export function TimeGrid({
 
                 <div className="absolute inset-0">
                   {dayBlocks.map((o, blockIndex) => {
-                    const placement = layout.find((u) => u.key === o.key);
+                    const placement = layout.find((item) => item.key === o.key);
                     const column = placement?.col ?? 0;
                     const columnCount = placement?.cols ?? 1;
                     const category = categories.find(
@@ -637,7 +637,7 @@ export function TimeGrid({
                     );
                   })}
                   {dayWorkouts.map((i, workoutIndex) => {
-                    const placement = layout.find((u) => u.key === i.key);
+                    const placement = layout.find((item) => item.key === i.key);
                     const column = placement?.col ?? 0;
                     const columnCount = placement?.cols ?? 1;
                     const duration = Math.min(i.durationMin, 1440 - i.startMin);
@@ -702,27 +702,27 @@ export function TimeGrid({
                       </div>
                     );
                   })}
-                  {dayTrips.map((trip, tripIndex) => {
-                    const placement = layout.find((u) => u.key === trip.key);
+                  {dayTripEntries.map((tripEntry, tripIndex) => {
+                    const placement = layout.find((item) => item.key === tripEntry.key);
                     const columnCount = placement?.cols ?? 1;
-                    const skipped = "training" in trip;
-                    const isPoint = !skipped && trip.kind === "point";
-                    const baseColor = skipped ? (trip.color ?? UNCATEGORIZED_COLOR) : TRIP_COLOR;
+                    const isSkipped = "training" in tripEntry;
+                    const isPoint = !isSkipped && tripEntry.kind === "point";
+                    const baseColor = isSkipped ? (tripEntry.color ?? UNCATEGORIZED_COLOR) : TRIP_COLOR;
                     const color = tint(baseColor);
-                    const duration = trip.durationMin;
-                    const timeRange = skipped
-                      ? `${formatClockTime(Math.floor(trip.startMin / 60), trip.startMin % 60, clock)}–${formatClockTime(Math.floor(trip.endMin / 60), trip.endMin % 60, clock)}`
-                      : trip.time;
+                    const duration = tripEntry.durationMin;
+                    const timeRange = isSkipped
+                      ? `${formatClockTime(Math.floor(tripEntry.startMin / 60), tripEntry.startMin % 60, clock)}–${formatClockTime(Math.floor(tripEntry.endMin / 60), tripEntry.endMin % 60, clock)}`
+                      : tripEntry.time;
                     const height = (duration / 60) * hourHeight - 3;
                     const compact = height < 34;
                     const tight = duration < 30;
                     return (
                       <div
-                        key={trip.key}
-                        data-testid={`trip-${trip.key}`}
-                        className={`absolute box-border px-1 focus-within:z-[2]${enteringClass}${compact ? "" : " pt-px pb-0.5"}${preview?.key === trip.key ? " opacity-40" : ""}`}
+                        key={tripEntry.key}
+                        data-testid={`trip-${tripEntry.key}`}
+                        className={`absolute box-border px-1 focus-within:z-[2]${enteringClass}${compact ? "" : " pt-px pb-0.5"}${preview?.key === tripEntry.key ? " opacity-40" : ""}`}
                         style={{
-                          top: (trip.startMin / 60) * hourHeight,
+                          top: (tripEntry.startMin / 60) * hourHeight,
                           height: (duration / 60) * hourHeight,
                           left: `${((placement?.col ?? 0) / columnCount) * 100}%`,
                           width: `${100 / columnCount}%`,
@@ -733,27 +733,27 @@ export function TimeGrid({
                       >
                         <button
                           type="button"
-                          data-trip-key={trip.key}
+                          data-trip-key={tripEntry.key}
                           aria-haspopup="dialog"
-                          aria-expanded={openRenewalKey === trip.key}
-                          onClick={(e) => onTripClick?.(trip, e.currentTarget)}
+                          aria-expanded={openRenewalKey === tripEntry.key}
+                          onClick={(e) => onTripClick?.(tripEntry, e.currentTarget)}
                           // A skipped item cannot be dragged, and a gesture over it does not select a range
-                          onPointerDown={skipped ? undefined : (e) => startDrag(e, "move", { occurrence: trip })}
-                          title={`${trip.title} ${timeRange}`}
-                          aria-label={`${trip.title}, ${WEEKDAYS[weekdayOf(day)]} ${timeRange}, ${skipped ? "Pominięty" : "Wyjazd"}`}
-                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[6px] px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${compact ? "justify-center py-0" : "py-[5px]"}${skipped ? " opacity-60" : ""}`}
+                          onPointerDown={isSkipped ? undefined : (e) => startDrag(e, "move", { occurrence: tripEntry })}
+                          title={`${tripEntry.title} ${timeRange}`}
+                          aria-label={`${tripEntry.title}, ${WEEKDAYS[weekdayOf(day)]} ${timeRange}, ${isSkipped ? "Pominięty" : "Wyjazd"}`}
+                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[6px] px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${compact ? "justify-center py-0" : "py-[5px]"}${isSkipped ? " opacity-60" : ""}`}
                           style={{
-                            background: skipped ? "#fff" : color.background,
-                            border: `1px ${skipped ? "dashed" : "solid"} ${skipped && trip.training ? baseColor : color.border}`,
+                            background: isSkipped ? "#fff" : color.background,
+                            border: `1px ${isSkipped ? "dashed" : "solid"} ${isSkipped && tripEntry.training ? baseColor : color.border}`,
                             color: color.text,
                             ...(tight ? { borderTopWidth: 0, borderBottomWidth: 0 } : {}),
-                            ...(skipped ? {} : { borderLeftWidth: 3 }),
-                            boxShadow: openRenewalKey === trip.key ? `0 0 0 2px ${SELECTED_COLOR}` : undefined,
+                            ...(isSkipped ? {} : { borderLeftWidth: 3 }),
+                            boxShadow: openRenewalKey === tripEntry.key ? `0 0 0 2px ${SELECTED_COLOR}` : undefined,
                           }}
                         >
                           <span className="flex min-w-0 items-center gap-[5px] text-xs leading-4 font-semibold whitespace-nowrap">
-                            {skipped && trip.training && <Activity size={11} strokeWidth={2.5} aria-hidden="true" className="flex-none" />}
-                            <span className={`min-w-0 truncate${skipped ? " line-through" : ""}`}>{trip.title}</span>
+                            {isSkipped && tripEntry.training && <Activity size={11} strokeWidth={2.5} aria-hidden="true" className="flex-none" />}
+                            <span className={`min-w-0 truncate${isSkipped ? " line-through" : ""}`}>{tripEntry.title}</span>
                           </span>
                           {height >= 40 && (
                             <span className="block truncate font-mono text-[11px] leading-[14px] tabular-nums">
@@ -763,11 +763,11 @@ export function TimeGrid({
                         </button>
                         {isPoint && duration >= 30 && (
                           <div
-                            data-testid={`resize-handle-${trip.key}`}
+                            data-testid={`resize-handle-${tripEntry.key}`}
                             data-resize-handle
                             aria-hidden="true"
                             title="Przeciągnij, żeby zmienić długość"
-                            onPointerDown={(e) => startDrag(e, "resize", { occurrence: trip })}
+                            onPointerDown={(e) => startDrag(e, "resize", { occurrence: tripEntry })}
                             className="absolute right-1 bottom-0 left-1 h-[7px] cursor-ns-resize"
                           />
                         )}

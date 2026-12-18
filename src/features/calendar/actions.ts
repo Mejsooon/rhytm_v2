@@ -55,6 +55,7 @@ export async function createBlock(input: {
   }
   const fields = parsed.data;
 
+  // RLS hides other people's categories, so no row also means "not yours"
   if (fields.categoryId !== null) {
     const { data: category } = await supabase
       .from("categories")
@@ -66,6 +67,7 @@ export async function createBlock(input: {
     }
   }
 
+  // Only the user's own project (RLS hides others), in progress or planned
   if (fields.project) {
     const { data: project, error } = await supabase
       .from("projects")
@@ -189,7 +191,8 @@ export async function changeOccurrence(input: {
     }
   }
 
-  // Any status is allowed, because Undo can bring back a project that is on hold or finished
+  // Any status is allowed, because Undo can bring back a project that is on hold or finished;
+  // RLS still limits it to the user's own ones
   if (patch.project) {
     const { data: project, error } = await supabase
       .from("projects")
@@ -519,7 +522,7 @@ export async function changeOccurrence(input: {
 }
 
 // Busy times for the "leave or move" dialog, as on Today: all occurrences (no category filter) and workouts from today
-// to today+6 in the profile time zone, without the moved occurrence or workout. With `day` (the workout plan dialog)
+// to today+6 in the profile time zone, without the one being moved. With `day` (the workout plan dialog)
 // only that day and its neighbours, because a block can cross midnight.
 export async function loadMoveBusy(
   excludeKey: string | null,

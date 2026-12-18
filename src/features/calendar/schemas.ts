@@ -44,7 +44,7 @@ const durationMin = z
   .max(1440, "Blok może trwać maksymalnie 24 godziny.");
 const categoryId = idSchema.nullable();
 
-export const taskTitle = z
+export const taskTitleSchema = z
   .string()
   .trim()
   .min(1, "Podaj tytuł zadania.")
@@ -60,7 +60,7 @@ export const createBlockSchema = z
     recurrence: recurrenceSchema.nullable(),
     note,
     remind: z.boolean(),
-    tasks: z.array(taskTitle).max(50).optional(),
+    tasks: z.array(taskTitleSchema).max(50).optional(),
     // Only the Projects module creates "series"
     project: z.object({ id: idSchema, origin: z.enum(["project", "calendar"]) }).nullish(),
   })

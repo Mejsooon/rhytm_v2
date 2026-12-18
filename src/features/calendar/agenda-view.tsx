@@ -118,7 +118,7 @@ export function AgendaView({
       entries: [
         ...occurrences.filter((o) => o.date === day).map((o) => ({ type: "block" as const, o, startMin: o.startMin })),
         ...sport.filter((i) => i.date === day).map((i) => ({ type: "sport" as const, i, startMin: i.startMin })),
-        ...[...tripBlocks, ...skipped].filter((trip) => trip.date === day).map((trip) => ({ type: "trip" as const, trip, startMin: trip.startMin })),
+        ...[...tripBlocks, ...skipped].filter((tripEntry) => tripEntry.date === day).map((tripEntry) => ({ type: "trip" as const, tripEntry, startMin: tripEntry.startMin })),
       ].sort((a, b) => a.startMin - b.startMin),
     }));
   const isEmpty = sections.every((s) => s.dayTrips.length === 0 && s.dayTerms.length === 0 && s.dayPageDates.length === 0 && s.dayRenewals.length === 0 && s.entries.length === 0);
@@ -150,20 +150,20 @@ export function AgendaView({
               </span>
             </div>
             <div>
-              {dayTrips.map((trip) => (
+              {dayTrips.map((tripEntry) => (
                 <button
-                  key={trip.key}
+                  key={tripEntry.key}
                   type="button"
-                  data-trip-key={trip.key}
+                  data-trip-key={tripEntry.key}
                   aria-haspopup="dialog"
-                  aria-expanded={openRenewalKey === trip.key}
-                  onClick={(e) => onTripClick?.(trip, e.currentTarget)}
+                  aria-expanded={openRenewalKey === tripEntry.key}
+                  onClick={(e) => onTripClick?.(tripEntry, e.currentTarget)}
                   className={ROW}
                 >
                   <span className="w-24 flex-none font-mono text-xs text-[#52525b]">cały dzień</span>
                   <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: TRIP_COLOR }} />
-                  <b className="min-w-0 flex-1 truncate font-medium">{trip.title}</b>
-                  <Badge className={`h-[22px] px-2 ${BADGE.trip}`}>{trip.state}</Badge>
+                  <b className="min-w-0 flex-1 truncate font-medium">{tripEntry.title}</b>
+                  <Badge className={`h-[22px] px-2 ${BADGE.trip}`}>{tripEntry.state}</Badge>
                 </button>
               ))}
               {dayTerms.map((t) => (
@@ -200,44 +200,44 @@ export function AgendaView({
                   <Badge className="h-[22px] bg-[#eef2fd] px-2 text-[#2643a8]">Data ze Stron</Badge>
                 </button>
               ))}
-              {dayRenewals.map((o) => (
+              {dayRenewals.map((r) => (
                 <button
-                  key={o.key}
+                  key={r.key}
                   type="button"
-                  data-renewal-key={o.key}
+                  data-renewal-key={r.key}
                   aria-haspopup="dialog"
-                  aria-expanded={openRenewalKey === o.key}
-                  onClick={(e) => onRenewalClick(o, e.currentTarget)}
+                  aria-expanded={openRenewalKey === r.key}
+                  onClick={(e) => onRenewalClick(r, e.currentTarget)}
                   className={ROW}
                 >
                   <span className="w-24 flex-none font-mono text-xs text-[#52525b]">cały dzień</span>
                   <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-[#71717a]" />
                   <b className="min-w-0 flex-1 truncate font-medium">
-                    {o.title + (o.amount !== null ? ` · ${formatMoney(o.amount)} ${currency}` : "")}
+                    {r.title + (r.amount !== null ? ` · ${formatMoney(r.amount)} ${currency}` : "")}
                   </b>
                   <Badge className={`h-[22px] px-2 ${BADGE.renewal}`}>Odnowienie</Badge>
                 </button>
               ))}
               {entries.map((entry) => {
                 if (entry.type === "trip") {
-                  const trip = entry.trip;
-                  const skipped = "training" in trip;
-                  const timeRange = skipped ? `${timeText(trip.startMin)}–${timeText(trip.endMin)}` : trip.time;
+                  const tripEntry = entry.tripEntry;
+                  const isSkipped = "training" in tripEntry;
+                  const timeRange = isSkipped ? `${timeText(tripEntry.startMin)}–${timeText(tripEntry.endMin)}` : tripEntry.time;
                   return (
                     <button
-                      key={trip.key}
+                      key={tripEntry.key}
                       type="button"
-                      data-trip-key={trip.key}
+                      data-trip-key={tripEntry.key}
                       aria-haspopup="dialog"
-                      aria-expanded={openRenewalKey === trip.key}
-                      aria-label={`${trip.title}, ${WEEKDAYS[weekdayOf(day)]} ${longDate} ${timeRange}, ${skipped ? "Pominięty" : "Wyjazd"}`}
-                      onClick={(e) => onTripClick?.(trip, e.currentTarget)}
+                      aria-expanded={openRenewalKey === tripEntry.key}
+                      aria-label={`${tripEntry.title}, ${WEEKDAYS[weekdayOf(day)]} ${longDate} ${timeRange}, ${isSkipped ? "Pominięty" : "Wyjazd"}`}
+                      onClick={(e) => onTripClick?.(tripEntry, e.currentTarget)}
                       className={ROW}
                     >
                       <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">{timeRange}</span>
-                      <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: skipped ? (trip.color ?? UNCATEGORIZED_COLOR) : TRIP_COLOR }} />
-                      <b className={`min-w-0 flex-1 truncate font-medium${skipped ? " line-through" : ""}`}>{trip.title}</b>
-                      <Badge className={`h-[22px] px-2 ${skipped ? BADGE.skipped : BADGE.trip}`}>{skipped ? "Pominięty" : "Wyjazd"}</Badge>
+                      <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: isSkipped ? (tripEntry.color ?? UNCATEGORIZED_COLOR) : TRIP_COLOR }} />
+                      <b className={`min-w-0 flex-1 truncate font-medium${isSkipped ? " line-through" : ""}`}>{tripEntry.title}</b>
+                      <Badge className={`h-[22px] px-2 ${isSkipped ? BADGE.skipped : BADGE.trip}`}>{isSkipped ? "Pominięty" : "Wyjazd"}</Badge>
                     </button>
                   );
                 }

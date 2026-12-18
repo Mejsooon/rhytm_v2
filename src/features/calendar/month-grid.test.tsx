@@ -229,7 +229,7 @@ describe("MonthGrid", () => {
   });
 
   describe("workouts", () => {
-    it("a done run is faded, a template plan is dashed; a click leads to /sport", async () => {
+    it("a done run is faded, a template plan is dashed; it links to /sport", async () => {
       const { onDayClick, onEntryClick } = renderUi([], {
         sport: [workout(), templatePlan()],
       });

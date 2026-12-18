@@ -25,7 +25,7 @@ import { formatClockTime } from "@/lib/time/timezones";
 import { WEEKDAYS, MONTHS_GENITIVE } from "./pl";
 import { weekdayOf } from "./view-range";
 
-const STATUS: Record<SportStatus, string> = {
+const STATUS_CLASS: Record<SportStatus, string> = {
   done: "bg-[#ecf5ee] text-[#2f5239]",
   live: "bg-[#ecf5ee] text-[#2f5239]",
   toConfirm: "bg-[#fdf4d7] text-[#7a5a06]",
@@ -122,7 +122,7 @@ export function TrainingPopover({
           {whenText}
         </span>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          <Badge className={`h-6 gap-1.5 px-[9px] ${STATUS[status]}`}>
+          <Badge className={`h-6 gap-1.5 px-[9px] ${STATUS_CLASS[status]}`}>
             <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
             {SPORT_STATUS_LABEL[status]}
           </Badge>

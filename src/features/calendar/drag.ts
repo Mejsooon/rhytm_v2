@@ -39,7 +39,7 @@ export function dragResult(
 
   if (kind === "move") {
     const startMin = snapMinutes(original.startMin + (current.min - start.min));
-    // A block longer than a day is limited to 0 anyway
+    // A block longer than a day always starts at 0
     const maxStart = Math.max(0, DAY_MINUTES - original.durationMin);
     return {
       date: current.date,

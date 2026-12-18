@@ -21,7 +21,7 @@ import {
 import type { Occurrence } from "./occurrences";
 
 // A shorter move is a plain click, not a drag
-const PROG_PX = 4;
+const DRAG_THRESHOLD_PX = 4;
 
 // Everything with a key, start and duration can be dragged: a block and a trip plan point
 type Draggable = Pick<Occurrence, "key" | "startMin" | "durationMin">;
@@ -140,7 +140,7 @@ export function useGridDrag<T extends Draggable>({
         return;
       }
       if (!moved) {
-        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < PROG_PX) return;
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_THRESHOLD_PX) return;
         moved = true;
         didMove.current = true;
       }

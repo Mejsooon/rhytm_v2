@@ -105,7 +105,7 @@ export function MonthGrid({
   type Entry =
     | { type: "block"; o: Occurrence; startMin: number }
     | { type: "sport"; i: SportItem; startMin: number }
-    | { type: "trip"; trip: TripBlock | SkippedItem; startMin: number };
+    | { type: "trip"; tripEntry: TripBlock | SkippedItem; startMin: number };
   const byDay = new Map<IsoDate, Entry[]>();
   for (const o of occurrences) {
     const list = byDay.get(o.date) ?? [];
@@ -117,12 +117,12 @@ export function MonthGrid({
     list.push({ type: "sport", i, startMin: i.startMin });
     byDay.set(i.date, list);
   }
-  for (const trip of [...tripBlocks, ...skipped]) {
-    const list = byDay.get(trip.date) ?? [];
-    list.push({ type: "trip", trip, startMin: trip.startMin });
-    byDay.set(trip.date, list);
+  for (const tripEntry of [...tripBlocks, ...skipped]) {
+    const list = byDay.get(tripEntry.date) ?? [];
+    list.push({ type: "trip", tripEntry, startMin: tripEntry.startMin });
+    byDay.set(tripEntry.date, list);
   }
-  const weekLink = (day: IsoDate, key: string) => ({
+  const weekLinkProps = (day: IsoDate, key: string) => ({
     href: `/kalendarz?widok=tydzien&data=${day}`,
     "data-trip-key": key,
     onClick: (e: React.MouseEvent) => {
@@ -164,7 +164,6 @@ export function MonthGrid({
             const dayTerms = terms.filter((t) => t.date === day);
             // A trip and a due payment are at the top of the day and count towards the limit like renewals
             const dayTrips = [...tripBars.filter((e) => e.date <= day && e.endDate >= day), ...tripDues.filter((e) => e.date === day)];
-            // A table can have many dates on one day
             const dayPageDates = pageDates.filter((p) => p.date === day);
             const limit = dayRenewals.length || dayTerms.length || dayPageDates.length || dayTrips.length ? 2 : 3;
             const moreCount = Math.max(0, entries.length - limit) + Math.max(0, dayPageDates.length - 2);
@@ -240,7 +239,7 @@ export function MonthGrid({
                   return (
                     <Link
                       key={e.key}
-                      {...weekLink(day, e.key)}
+                      {...weekLinkProps(day, e.key)}
                       title={e.title}
                       aria-label={isBar ? `Wyjazd ${e.title}, ${longDate}` : `${e.title}, ${longDate}`}
                       className="box-border flex h-[22px] w-full min-w-0 flex-none items-center rounded-[4px] px-2 text-xs font-medium no-underline outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -271,6 +270,7 @@ export function MonthGrid({
                     </button>
                   );
                 })}
+                {/* At most 2: a table can have many dates on one day */}
                 {dayPageDates.slice(0, 2).map((p) => {
                   const open = openRenewalKey === p.key;
                   return (
@@ -314,23 +314,23 @@ export function MonthGrid({
                 })}
                 {entries.slice(0, limit).map((entry) => {
                   if (entry.type === "trip") {
-                    const trip = entry.trip;
-                    const skipped = "training" in trip;
-                    const baseColor = skipped ? (trip.color ?? UNCATEGORIZED_COLOR) : TRIP_COLOR;
+                    const tripEntry = entry.tripEntry;
+                    const isSkipped = "training" in tripEntry;
+                    const baseColor = isSkipped ? (tripEntry.color ?? UNCATEGORIZED_COLOR) : TRIP_COLOR;
                     const color = tint(baseColor);
-                    const start = formatClockTime(Math.floor(trip.startMin / 60), trip.startMin % 60, clock);
+                    const start = formatClockTime(Math.floor(tripEntry.startMin / 60), tripEntry.startMin % 60, clock);
                     return (
                       <Link
-                        key={trip.key}
-                        {...weekLink(day, trip.key)}
-                        title={`${start} ${trip.title}`}
-                        aria-label={`${trip.title}, ${WEEKDAYS[weekdayOf(day)]} ${longDate} ${skipped ? timeRange(trip.startMin, trip.durationMin) : trip.time}, ${skipped ? "Pominięty" : "Wyjazd"}`}
-                        className={`box-border flex h-[22px] w-full min-w-0 flex-none items-center gap-1.5 rounded-[4px] px-1.5 text-xs font-medium no-underline outline-none transition-shadow duration-150 hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring${skipped ? " opacity-60" : ""}`}
-                        style={{ background: skipped ? "#fff" : color.background, border: `1px ${skipped ? "dashed" : "solid"} ${color.border}`, color: color.text }}
+                        key={tripEntry.key}
+                        {...weekLinkProps(day, tripEntry.key)}
+                        title={`${start} ${tripEntry.title}`}
+                        aria-label={`${tripEntry.title}, ${WEEKDAYS[weekdayOf(day)]} ${longDate} ${isSkipped ? timeRange(tripEntry.startMin, tripEntry.durationMin) : tripEntry.time}, ${isSkipped ? "Pominięty" : "Wyjazd"}`}
+                        className={`box-border flex h-[22px] w-full min-w-0 flex-none items-center gap-1.5 rounded-[4px] px-1.5 text-xs font-medium no-underline outline-none transition-shadow duration-150 hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring${isSkipped ? " opacity-60" : ""}`}
+                        style={{ background: isSkipped ? "#fff" : color.background, border: `1px ${isSkipped ? "dashed" : "solid"} ${color.border}`, color: color.text }}
                       >
                         <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: baseColor }} />
                         <span className="flex-none font-mono text-[11px] font-normal tabular-nums">{start}</span>
-                        <span className={`min-w-0 flex-1 truncate${skipped ? " line-through" : ""}`}>{trip.title}</span>
+                        <span className={`min-w-0 flex-1 truncate${isSkipped ? " line-through" : ""}`}>{tripEntry.title}</span>
                       </Link>
                     );
                   }

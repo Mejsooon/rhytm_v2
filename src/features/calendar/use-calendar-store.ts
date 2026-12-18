@@ -25,7 +25,7 @@ export function useCalendarStore(initial: CalendarData) {
     base: initial,
     queue: [],
   });
-  const count = useRef(0);
+  const lastId = useRef(0);
 
   // New server data (another prop identity) becomes the base: Next 16 (Activity) keeps a hidden route in memory and
   // does not mount it again. Changes whose actions still run are applied on top of the new base and disappear only when
@@ -44,7 +44,7 @@ export function useCalendarStore(initial: CalendarData) {
       // in a queue and the data of an earlier save has already arrived.
       repeatable = false,
     ): Promise<boolean> => {
-      const id = ++count.current;
+      const id = ++lastId.current;
       const source = initial;
       setState((s) => ({
         ...s,
@@ -65,7 +65,7 @@ export function useCalendarStore(initial: CalendarData) {
       }
 
       setState((s) => {
-        const rest = s.queue.filter((o) => o.id !== id);
+        const rest = s.queue.filter((p) => p.id !== id);
         // Success: the change goes into the base if the base comes from the same server data (after a refresh the
         // server already has it); an error: the change disappears
         return succeeded && (repeatable || s.source === source)
@@ -78,6 +78,6 @@ export function useCalendarStore(initial: CalendarData) {
     [initial],
   );
 
-  const data = current.queue.reduce((d, o) => o.change(d), current.base);
+  const data = current.queue.reduce((d, p) => p.change(d), current.base);
   return { data, pending: current.queue.length, applyOptimistic };
 }

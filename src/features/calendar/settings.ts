@@ -10,7 +10,7 @@ export type CalendarSettings = {
   showSport: boolean;
   showRenewals: boolean;
   showPages: boolean;
-  // Works on the Today screen
+  // Asking to confirm finished blocks, on the Today screen
   confirmAsk: boolean;
   eveningSummary: boolean;
   // Minutes from midnight (19:00–23:00 every 30 min)

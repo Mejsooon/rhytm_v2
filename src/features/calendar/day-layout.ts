@@ -2,8 +2,8 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Occurrence } from "./occurrences";
 
 // The free time window: 8:00–20:00
-const DAY_FROM = 8 * 60;
-const DAY_TO = 20 * 60;
+const FREE_FROM = 8 * 60;
+const FREE_TO = 20 * 60;
 
 // Overlapping blocks split the width: each one gets a column `col` out of the group's `cols`. A group is a run of
 // blocks where each one starts before the previous ones end. It also lays out workouts (the key, start and duration are
@@ -56,14 +56,14 @@ export function dayNumbers(
   // Busy minutes are counted once even when blocks overlap
   const intervals = items
     .map((b) => [
-      Math.max(b.startMin, DAY_FROM),
-      Math.min(b.startMin + b.durationMin, DAY_TO),
+      Math.max(b.startMin, FREE_FROM),
+      Math.min(b.startMin + b.durationMin, FREE_TO),
     ])
     .filter(([from, to]) => to > from)
     .sort((a, b) => a[0] - b[0]);
 
   let busy = 0;
-  let end = DAY_FROM;
+  let end = FREE_FROM;
   for (const [from, to] of intervals) {
     const start = Math.max(from, end);
     if (to > start) busy += to - start;
@@ -72,7 +72,7 @@ export function dayNumbers(
 
   return {
     plannedMin,
-    freeMin: DAY_TO - DAY_FROM - busy,
+    freeMin: FREE_TO - FREE_FROM - busy,
     tasksDone: tasks.filter((t) => t.done).length,
     tasksTotal: tasks.length,
   };

@@ -164,7 +164,7 @@ export function BlockPopover({
   const beforeEnd = status === "planned" || status === "running";
   const canAddFromProject = project !== undefined && (project.status === "wip" || project.status === "plan") && beforeEnd;
   // One message at a time: an older Undo could insert a task that is already in another block
-  const undo = (undo: BlockTasksUndo) => ({
+  const undoToastOptions = (undo: BlockTasksUndo) => ({
     id: "project-tasks",
     action: {
       label: "Cofnij",
@@ -213,7 +213,7 @@ export function BlockPopover({
     const outcome = result as Awaited<ReturnType<typeof setBlockTasks>> | null;
     // After an error the list returns with the same selection
     if (!saved || !outcome?.ok) return setPicking(picking);
-    toast(`Przypięto ${tasksText(outcome.added)} do „${o.title}”${outcome.moved > 0 ? ` · z innego bloku: ${outcome.moved}` : ""}`, undo(outcome.undo));
+    toast(`Przypięto ${tasksText(outcome.added)} do „${o.title}”${outcome.moved > 0 ? ` · z innego bloku: ${outcome.moved}` : ""}`, undoToastOptions(outcome.undo));
   }
 
   async function unpin(t: TaskRow) {
@@ -225,7 +225,7 @@ export function BlockPopover({
     const { id, title, position, project_task_id, due_date } = t;
     toast(
       `Odpięto „${title}”, zadanie zostaje w projekcie`,
-      undo({ inserted: [], moved: [], deleted: [{ id, title, position, project_task_id, due_date, block_id: o.blockId, occurrence_date: originalDate }] }),
+      undoToastOptions({ inserted: [], moved: [], deleted: [{ id, title, position, project_task_id, due_date, block_id: o.blockId, occurrence_date: originalDate }] }),
     );
   }
 

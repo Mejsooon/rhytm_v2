@@ -28,7 +28,7 @@ function block(id: string, start: string, recurrence: unknown = null): BlockRow 
   };
 }
 
-const LISTOPAD = { from: "2026-11-01", to: "2026-11-30" };
+const NOVEMBER = { from: "2026-11-01", to: "2026-11-30" };
 
 describe("pickBlocksForRange", () => {
   it("takes a series without until and skips one that ended before the range", () => {
@@ -40,8 +40,8 @@ describe("pickBlocksForRange", () => {
           until: "2026-10-31",
         }),
       ],
-      LISTOPAD.from,
-      LISTOPAD.to,
+      NOVEMBER.from,
+      NOVEMBER.to,
     );
     expect(result.map((b) => b.id)).toEqual(["no-until"]);
   });
@@ -54,8 +54,8 @@ describe("pickBlocksForRange", () => {
           until: "2026-11-01",
         }),
       ],
-      LISTOPAD.from,
-      LISTOPAD.to,
+      NOVEMBER.from,
+      NOVEMBER.to,
     );
     expect(result).toHaveLength(1);
   });
@@ -66,8 +66,8 @@ describe("pickBlocksForRange", () => {
         block("later", "2026-12-01T08:00:00", { freq: "daily" }),
         block("one-off-later", "2026-12-02T08:00:00"),
       ],
-      LISTOPAD.from,
-      LISTOPAD.to,
+      NOVEMBER.from,
+      NOVEMBER.to,
     );
     expect(result).toEqual([]);
   });
@@ -78,8 +78,8 @@ describe("pickBlocksForRange", () => {
         block("in-range", "2026-11-10T08:00:00"),
         block("before", "2026-10-30T08:00:00"),
       ],
-      LISTOPAD.from,
-      LISTOPAD.to,
+      NOVEMBER.from,
+      NOVEMBER.to,
     );
     expect(result.map((b) => b.id)).toEqual(["in-range"]);
   });
@@ -126,7 +126,7 @@ describe("loadCalendar", () => {
         categories: fakeTable({ data: [{ id: "c1" }] }),
       }),
       "u1",
-      LISTOPAD,
+      NOVEMBER,
       profile,
     );
     expect(result.blocks.map((b) => b.id)).toEqual(["no-until"]);
@@ -171,7 +171,7 @@ describe("loadCalendar", () => {
         categories: fakeTable({ data: [] }),
       }),
       "u1",
-      LISTOPAD,
+      NOVEMBER,
       profile,
     );
     expect(result.blocks.map((b) => b.id)).toEqual(["moved"]);
@@ -188,7 +188,7 @@ describe("loadCalendar", () => {
           categories: fakeTable({ data: [] }),
         }),
         "u1",
-        LISTOPAD,
+        NOVEMBER,
         profile,
       ),
     ).rejects.toThrow("boom");
@@ -203,7 +203,7 @@ describe("loadCalendar", () => {
         categories: fakeTable({ data: [] }),
       }),
       "u1",
-      LISTOPAD,
+      NOVEMBER,
       profile,
     );
     expect(blocks.or).toHaveBeenCalledWith(
@@ -265,7 +265,7 @@ describe("loadCalendar", () => {
         categories: fakeTable({ data: [] }),
       }),
       "u1",
-      LISTOPAD,
+      NOVEMBER,
       profile,
     );
     expect(tasks.in).toHaveBeenCalledWith("block_id", ["series"]);
@@ -295,7 +295,7 @@ describe("loadCalendar", () => {
       const result = await loadCalendar(
         client({ ...emptyTables(), block_statuses: statuses }),
         "u1",
-        LISTOPAD,
+        NOVEMBER,
         profile,
         undefined,
         { withStatuses: true },
@@ -320,7 +320,7 @@ describe("loadCalendar", () => {
       const result = await loadCalendar(
         client({ ...emptyTables(), block_statuses: statuses }),
         "u1",
-        LISTOPAD,
+        NOVEMBER,
         profile,
         "2026-11-17",
       );
@@ -333,7 +333,7 @@ describe("loadCalendar", () => {
       const result = await loadCalendar(
         client({ ...emptyTables(), profiles: fakeTable({ single: null }) }),
         "u1",
-        LISTOPAD,
+        NOVEMBER,
         profile,
         "2026-11-17",
         { withStatuses: true },
@@ -348,7 +348,7 @@ describe("loadCalendar", () => {
           profiles: fakeTable({ single: { block_status_since: "2026-11-05" } }),
         }),
         "u1",
-        LISTOPAD,
+        NOVEMBER,
         profile,
         "2026-11-17",
         { withStatuses: true },
@@ -392,7 +392,7 @@ describe("loadCalendar", () => {
           block_statuses: statuses,
         }),
         "u1",
-        LISTOPAD,
+        NOVEMBER,
         profile,
         undefined,
         { withStatuses: true },
@@ -427,7 +427,7 @@ describe("loadCalendar", () => {
           block_statuses: fakeTable({ data: [row] }),
         }),
         "u1",
-        LISTOPAD,
+        NOVEMBER,
         profile,
         undefined,
         { withStatuses: true },
@@ -520,7 +520,7 @@ describe("loadCalendar", () => {
           }),
         }),
         "u1",
-        LISTOPAD,
+        NOVEMBER,
         profile,
         "2026-11-18",
       );
@@ -540,7 +540,7 @@ describe("loadCalendar", () => {
 
     it("loadCalendar skips drafts", async () => {
       const sessions = fakeTable({ data: [] });
-      await loadCalendar(client({ sport_sessions: sessions }), "u1", LISTOPAD, profile, "2026-11-18");
+      await loadCalendar(client({ sport_sessions: sessions }), "u1", NOVEMBER, profile, "2026-11-18");
       expect(sessions.eq).toHaveBeenCalledWith("draft", false);
     });
 

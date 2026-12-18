@@ -64,7 +64,6 @@ function patchWholeSeries(
   if (date === undefined || date === visibleDate)
     return { kind: "updateBlock", patch: rest };
 
-  // The repetition after the change counts (if the patch changes it)
   const rec =
     patch.recurrence !== undefined
       ? patch.recurrence

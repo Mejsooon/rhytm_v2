@@ -57,7 +57,7 @@ describe("parseCalendarParams", () => {
     });
   });
 
-  it("a missing date (30 February) and no parameters", () => {
+  it("a date that does not exist (30 February) and missing parameters", () => {
     expect(parseCalendarParams({ data: "2026-02-30" }, "2026-11-17").date).toBe(
       "2026-11-17",
     );

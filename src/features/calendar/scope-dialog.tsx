@@ -134,9 +134,9 @@ export function ScopeDialog({
               </label>
             ))}
           </RadioGroup>
-          {hints.map((p) => (
-            <p key={p} className="m-0 text-xs text-[#52525b]">
-              {p}
+          {hints.map((hint) => (
+            <p key={hint} className="m-0 text-xs text-[#52525b]">
+              {hint}
             </p>
           ))}
           {note && <span className="text-xs text-[#52525b]">{note}</span>}

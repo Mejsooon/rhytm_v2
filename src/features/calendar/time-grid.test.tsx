@@ -559,7 +559,7 @@ describe("TimeGrid", () => {
       expect(box.style.height).toBe("72px");
     });
 
-    it("a click leads to /sport", () => {
+    it("a workout links to /sport", () => {
       renderUi({ sport: [templatePlan()] });
       expect(screen.getByRole("link", { name: /Push/ })).toHaveAttribute(
         "href",

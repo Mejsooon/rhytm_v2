@@ -235,12 +235,12 @@ export function BlockDialog({
     !(repeat === "custom" && weekdays.length === 0) &&
     !pending;
 
-  // An "only this" exception does not store the category, project, note, reminder or repetition
   const recurring = initial.recurrence !== null;
   const repeatChanged =
     repeat !== initialRepeat ||
     until !== initialUntil ||
     (repeat === "custom" && [...weekdays].sort().join() !== [...initialWeekdays].sort().join());
+  // An "only this" exception does not store the category, project, note, reminder or repetition
   const needsSeriesScope =
     categoryId !== initial.categoryId ||
     projectChanged ||
@@ -340,8 +340,8 @@ export function BlockDialog({
                 onClick: () => {
                   // Tasks first: their rows remember the date the block is on now
                   void (async () => {
-                    const returned = pinResult ? await undoBlockTasks(pinResult.undo) : { ok: true as const };
-                    if (!returned.ok || Object.keys(undoPatch).length === 0) return returned;
+                    const tasksUndone = pinResult ? await undoBlockTasks(pinResult.undo) : { ok: true as const };
+                    if (!tasksUndone.ok || Object.keys(undoPatch).length === 0) return tasksUndone;
                     return changeOccurrence({
                       blockId: initial.blockId ?? "",
                       date: savedDate,
@@ -424,8 +424,8 @@ export function BlockDialog({
               onClick: () => {
                 void (async () => {
                   // Moved tasks return to their blocks before this one disappears together with its list
-                  const returned = pinResult ? await undoBlockTasks(pinResult.undo) : { ok: true as const };
-                  return returned.ok ? changeOccurrence({ blockId: id, date: seriesStart, scope: "all", delete: true, discard: true }) : returned;
+                  const tasksUndone = pinResult ? await undoBlockTasks(pinResult.undo) : { ok: true as const };
+                  return tasksUndone.ok ? changeOccurrence({ blockId: id, date: seriesStart, scope: "all", delete: true, discard: true }) : tasksUndone;
                 })().then((result) => {
                   if (result.ok) onUndone?.();
                   else toast.error(result.message);
@@ -602,7 +602,7 @@ export function BlockDialog({
                     <ChevronDownIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
                   </Button>
                 </PopoverPrimitive.Trigger>
-                {/* .mcal: the popover is outside the dialog box (a portal), so it does not force scrolling */}
+                {/* The popover is outside the dialog box (a portal), so it does not force scrolling */}
                 <PopoverContent align="start" aria-label="Wybierz dzień" className="w-auto rounded-[8px] border-black/[.07] p-2.5 shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]">
                   <Calendar
                     mode="single"
