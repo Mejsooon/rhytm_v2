@@ -93,8 +93,8 @@ test.describe("Odżywianie", () => {
     await page.goto("/odzywianie/plan?tydzien=1");
     await page.getByRole("button", { name: "Skopiuj poprzedni tydzień" }).click();
     await expect(toast(page, /Skopiowano z .*: 1 posiłek/)).toBeVisible();
-    await expect(page.locator("#lista").getByRole("checkbox", { name: "Kupione: Gulasz — składnik" })).toBeVisible();
-    await expect(page.locator("#lista").getByText("150 g")).toBeVisible();
+    await expect(page.locator("#shopping-list").getByRole("checkbox", { name: "Kupione: Gulasz — składnik" })).toBeVisible();
+    await expect(page.locator("#shopping-list").getByText("150 g")).toBeVisible();
     const ile = async () => (await adminClient().from("food_entries").select("id", { count: "exact", head: true }).eq("user_id", userId)).count;
     await expect.poll(ile).toBe(2);
 
