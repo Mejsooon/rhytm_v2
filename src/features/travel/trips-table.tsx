@@ -11,8 +11,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MIESIACE_DOP } from "@/features/calendar/pl";
 import { FOOTER } from "@/features/food/plate";
 import { LINK } from "@/features/learn/courses-side";
-import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
-import { MENU, POZYCJA } from "@/features/projects/projects-table";
+import { HEADER, PANEL } from "@/features/projects/portfolio-side";
+import { MENU, MENU_ITEM } from "@/features/projects/projects-table";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import { kwota, laneText, nocy, onAxis, shortTerm, termText, weekdaysText, yearAxis, type SplitTrips } from "./list-model";
@@ -59,7 +59,7 @@ export function TripsTable({
 
   return (
     <section aria-labelledby="tr-t" className={cn(PANEL, "min-w-0 [animation-delay:120ms]")}>
-      <div className={NAGLOWEK}>
+      <div className={HEADER}>
         <span id="tr-t" className="kk whitespace-nowrap">
           {":: 03 · "}
           <b>Wyjazdy</b>
@@ -230,13 +230,13 @@ export function TripsTable({
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-[200px]")}>
-                            <DropdownMenuItem asChild className={POZYCJA}>
+                            <DropdownMenuItem asChild className={MENU_ITEM}>
                               <Link href={`/podroze/${trip.id}`}>Otwórz wyjazd</Link>
                             </DropdownMenuItem>
-                            <DropdownMenuItem asChild className={POZYCJA}>
+                            <DropdownMenuItem asChild className={MENU_ITEM}>
                               <Link href={`/kalendarz?widok=tydzien&data=${trip.start}`}>Pokaż w Kalendarzu</Link>
                             </DropdownMenuItem>
-                            <DropdownMenuItem className={cn(POZYCJA, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => onDelete(t)}>
+                            <DropdownMenuItem className={cn(MENU_ITEM, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => onDelete(t)}>
                               Usuń wyjazd
                             </DropdownMenuItem>
                           </DropdownMenuContent>

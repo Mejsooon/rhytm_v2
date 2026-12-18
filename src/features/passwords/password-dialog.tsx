@@ -15,7 +15,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
 import { addRow, deleteRow, updateRow } from "@/features/pages/actions";
 import { WPIS_ZMIENIONY } from "@/features/pages/messages";
-import { OPIS } from "@/features/projects/add-project-dialog";
+import { DESCRIPTION } from "@/features/projects/add-project-dialog";
 import { plPlural } from "@/features/sport/model";
 import { FERR, FLD, POLE, SportDialog, SwitchRow, useSave } from "@/features/sport/sport-dialog";
 import { useVault } from "@/features/vault/vault-provider";
@@ -480,7 +480,7 @@ export function PasswordDialog({
               value={form.note}
               aria-describedby={stored.note === null && form.note === "" ? "ph-notatka-opis" : undefined}
               onChange={(e) => change({ note: e.target.value })}
-              className={cn(OPIS, "notranslate min-h-[54px] resize-none not-focus:[-webkit-text-security:disc]")}
+              className={cn(DESCRIPTION, "notranslate min-h-[54px] resize-none not-focus:[-webkit-text-security:disc]")}
             />
             {stored.note === null && form.note === "" && (
               <span id="ph-notatka-opis" className="text-xs leading-4 text-[#52525b]">

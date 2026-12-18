@@ -1,4 +1,3 @@
-// Projekty: portfel i strona projektu — typy, kondycja i liczby obu ekranów, czyste funkcje.
 import { formatDatePl, MONTHS, type IsoDate } from "@/components/controls/calendar-math";
 import { addDays, viewRange, weekdayOf } from "@/features/calendar/view-range";
 import { hm, weekLabel, type Readout } from "@/features/learn/model";
@@ -12,7 +11,7 @@ export const PROJECT_STATUS: Record<ProjectStatus, string> = { plan: "Planowany"
 
 export type Area = { id: string; name: string };
 export type Milestone = { id: string; name: string; from: IsoDate; to: IsoDate };
-// own: jednorazowy blok dodany z projektu tylko z tym zadaniem; okno zadania może go zmienić albo usunąć
+// own: a one-off block added from the project with only this task; the task dialog may change or delete it
 export type TaskBlock = { blockId: string; rowId: string; date: IsoDate; startMin: number; endMin: number; own: boolean };
 export type Task = {
   id: string;
@@ -24,12 +23,11 @@ export type Task = {
   doneOn: IsoDate | null;
   note: string;
   updatedAt: string;
-  // najbliższe przyszłe wystąpienie, które ma to zadanie na liście
+  // the nearest future occurrence that has this task on its list
   block: TaskBlock | null;
-  // wszystkie takie wystąpienia, od najbliższego
   future: TaskBlock[];
 };
-// foreign: na liście wystąpienia jest zadanie spoza projektu
+// foreign: the occurrence's list has a task from outside the project
 export type BlockItem = {
   blockId: string;
   title: string;
@@ -40,10 +38,10 @@ export type BlockItem = {
   origin: "series" | "project" | "calendar";
   foreign: boolean;
 };
-// days: 1 = pn … 7 = nd
+// days: 1 = Monday … 7 = Sunday
 export type SeriesPlan = { days: number[]; startMin: number };
-// day: dzień w serii, date: dzień, na którym wystąpienie naprawdę wypada (inny po przeniesieniu)
-// settled: ma decyzję albo już się zaczęło, więc zostaje przy każdej zmianie; foreign: liczba zadań spoza projektu
+// day: the day in the series, date: the day the occurrence really falls on (different after a move). settled: has a
+// decision or has already started, so it stays with every change; foreign: the number of tasks from outside the project
 export type SeriesDay = { blockId: string; day: IsoDate; date: IsoDate; settled: boolean; foreign: number };
 export type Project = {
   id: string;
@@ -52,33 +50,31 @@ export type Project = {
   status: ProjectStatus;
   start: IsoDate | null;
   due: IsoDate | null;
-  // pusta przy „Zrobiony” = przejęty ze starej tabeli
+  // empty for "Zrobiony" = imported from the old table
   finishedOn: IsoDate | null;
-  // ostatnie wejście w „W toku”
+  // the last time the project entered "W toku"
   resumedOn: IsoDate | null;
   repo: string;
   description: string;
   planHours: number;
-  // od kiedy jaki plan, rosnąco
+  // ascending: which plan applied from when
   planHistory: { from: IsoDate; h: number }[];
-  // stały blok z Kalendarza, tylko przy „wip”; ended: dobiegł do terminu projektu i nie ma już przyszłych wystąpień;
-  // firstDay: początek serii
+  // a series from the calendar, only for "wip"; ended: it reached the project due date and has no future occurrences
   series: (SeriesPlan & { blockId: string; durationMin: number; until: IsoDate | null; ended: boolean; firstDay: IsoDate }) | null;
-  // zapamiętany stały blok; przy „wip” niepusty znaczy „włączony”
+  // the remembered series; for "wip" a non-empty one means "switched on"
   plan: SeriesPlan | null;
   color: number;
   updatedAt: string;
   milestones: Milestone[];
   tasks: Task[];
   future: BlockItem[];
-  // wystąpienia wszystkich bloków `series`, też dawnych, z day albo date od dziś i bez limitu dni:
-  // tylko rozliczone, zaczęte albo z zadaniem spoza projektu
+  // occurrences of all `series` blocks, also old ones, with day or date from today on and without a day limit: only
+  // settled, started or with a task from outside the project
   seriesDays: SeriesDay[];
-  // key: wystąpienie bloku
   doneWeek: { key: string; title: string; date: IsoDate; startMin: number; endMin: number }[];
-  // 6 tygodni rosnąco, minuty; ostatni = bieżący
+  // 6 weeks ascending, in minutes; the last one is the current week
   weeks: { from: IsoDate; done: number }[];
-  // w portfelu pusty
+  // empty in the portfolio
   log: { day: IsoDate; text: string }[];
   logCount: number;
 };
@@ -93,7 +89,6 @@ export type ProjectsData = {
   lastAreaId: string | null;
 };
 
-// Kolor paska czasu i jego tło; pierwsze cztery z makiety CMProjects
 export const PROJECT_COLORS = [
   { col: "#3f7350", tint: "#d5e4d9" },
   { col: "#2643a8", tint: "#d9e0f7" },
@@ -102,96 +97,92 @@ export const PROJECT_COLORS = [
   { col: "#5b3b8c", tint: "#e2daf0" },
   { col: "#be185d", tint: "#f6d9e6" },
 ];
-// WD z makiet; indeks: 1 = pn … 7 = nd
-export const DNI = ["", "pn.", "wt.", "śr.", "czw.", "pt.", "sob.", "nd."];
+// index: 1 = Monday … 7 = Sunday
+export const DAYS = ["", "pn.", "wt.", "śr.", "czw.", "pt.", "sob.", "nd."];
 
-const suma = (n: number[]) => n.reduce((a, b) => a + b, 0);
-export const dniOd = (od: IsoDate, data: IsoDate) => Math.round((Date.parse(data) - Date.parse(od)) / 86_400_000);
-const pozniejszy = (a: IsoDate | null, b: IsoDate | null) => ((a ?? "") > (b ?? "") ? a : b);
+const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
+export const daysBetween = (from: IsoDate, to: IsoDate) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+const later = (a: IsoDate | null, b: IsoDate | null) => ((a ?? "") > (b ?? "") ? a : b);
 export const dm = (d: IsoDate) => formatDatePl(d).slice(0, 5);
-const dni = (n: number) => plPlural(n, "dzień", "dni", "dni");
-const zadan = (n: number) => plPlural(n, "zadanie", "zadania", "zadań");
-const zostalo = (n: number) => `${plPlural(n, "zostało", "zostały", "zostało").split(" ")[1]} ${n}`;
-// 6.5 → „6,5”, 2 → „2”
-export const ulamek = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
-// „dziś”, „jutro”, „za 5 dni”, „3 dni po terminie”
-export const relDays = (n: number) => (n === 0 ? "dziś" : n === 1 ? "jutro" : n < 0 ? `${dni(-n)} po terminie` : `za ${dni(n)}`);
-const wgTerminu = (a: { due: IsoDate | null }, b: { due: IsoDate | null }) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
+const daysText = (n: number) => plPlural(n, "dzień", "dni", "dni");
+const tasksText = (n: number) => plPlural(n, "zadanie", "zadania", "zadań");
+const leftText = (n: number) => `${plPlural(n, "zostało", "zostały", "zostało").split(" ")[1]} ${n}`;
+export const decimal = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
+export const relDays = (n: number) => (n === 0 ? "dziś" : n === 1 ? "jutro" : n < 0 ? `${daysText(-n)} po terminie` : `za ${daysText(n)}`);
+const byDue = (a: { due: IsoDate | null }, b: { due: IsoDate | null }) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
 
 export type Condition = {
   key: "late" | "risk" | "ok" | "new" | "all" | "done" | "none";
   label: string;
-  // zadania na tydzień
-  tempo: number;
+  pace: number;
   closed: number;
   span: number;
-  // początek liczenia: późniejszy z dni start i wejście w „W toku”
+  // the start of counting: the later of the start day and entering "W toku"
   from: IsoDate | null;
   open: number;
   done: number;
   total: number;
   forecast: IsoDate | null;
   slack: number | null;
-  // od kiedy ocenimy tempo; tylko przy „Za wcześnie”
+  // when the pace gets its verdict; only for "Za wcześnie"
   evalOn: IsoDate | null;
 };
 
-// Pierwszy dzień okna tempa
-export const windowStart = (c: Pick<Condition, "from" | "span">, today: IsoDate): IsoDate => pozniejszy(c.from, addDays(today, -c.span))!;
+export const windowStart = (c: Pick<Condition, "from" | "span">, today: IsoDate): IsoDate => later(c.from, addDays(today, -c.span))!;
 
 export function condition(p: Project, today: IsoDate): Condition {
   const total = p.tasks.length;
   const done = p.tasks.filter((t) => t.status === "done").length;
   const open = total - done;
-  const from = pozniejszy(p.start, p.resumedOn);
-  const age = from ? Math.max(0, dniOd(from, today)) : 14;
+  const from = later(p.start, p.resumedOn);
+  const age = from ? Math.max(0, daysBetween(from, today)) : 14;
   const span = Math.max(1, Math.min(14, age));
-  const okno = windowStart({ from, span }, today);
-  const closed = p.tasks.filter((t) => t.doneOn !== null && t.doneOn >= okno).length;
-  const tempo = (closed * 7) / span;
-  const wynik = { tempo, closed, span, from, open, done, total, forecast: null, slack: null, evalOn: null };
+  const windowFrom = windowStart({ from, span }, today);
+  const closed = p.tasks.filter((t) => t.doneOn !== null && t.doneOn >= windowFrom).length;
+  const pace = (closed * 7) / span;
+  const base = { pace, closed, span, from, open, done, total, forecast: null, slack: null, evalOn: null };
 
-  if (p.status === "done") return { ...wynik, key: "done", label: open > 0 ? `Oddany · ${done}/${total}` : "Oddany" };
-  if (p.status !== "wip" || !p.due || total === 0) return { ...wynik, key: "none", label: "—" };
-  if (open === 0) return { ...wynik, key: "all", label: "Gotowy" };
+  if (p.status === "done") return { ...base, key: "done", label: open > 0 ? `Oddany · ${done}/${total}` : "Oddany" };
+  if (p.status !== "wip" || !p.due || total === 0) return { ...base, key: "none", label: "—" };
+  if (open === 0) return { ...base, key: "all", label: "Gotowy" };
   const late = today > p.due;
-  if (from && age < 7 && !late) return { ...wynik, key: "new", label: "Za wcześnie", evalOn: addDays(from, 7) };
+  if (from && age < 7 && !late) return { ...base, key: "new", label: "Za wcześnie", evalOn: addDays(from, 7) };
 
-  const forecast = tempo > 0 ? addDays(today, Math.round((open / tempo) * 7)) : null;
-  const slack = forecast ? dniOd(forecast, p.due) : null;
-  const ocena = late
+  const forecast = pace > 0 ? addDays(today, Math.round((open / pace) * 7)) : null;
+  const slack = forecast ? daysBetween(forecast, p.due) : null;
+  const verdict = late
     ? { key: "late" as const, label: "Po terminie" }
     : slack !== null && slack >= 3
       ? { key: "ok" as const, label: "Na czas" }
       : { key: "risk" as const, label: "Zagrożony" };
-  return { ...wynik, ...ocena, forecast, slack };
+  return { ...base, ...verdict, forecast, slack };
 }
 
 export function conditionTip(c: Condition, p: Project, today: IsoDate): string {
   if (c.key === "done") {
-    const kiedy = p.finishedOn ? ` ${dm(p.finishedOn)}` : "";
-    return `Oddany${kiedy}${c.total ? ` · ${c.done}/${c.total} zadań zamkniętych` : ""}${c.open ? `, pominięte: ${c.open}` : ""}.`;
+    const when = p.finishedOn ? ` ${dm(p.finishedOn)}` : "";
+    return `Oddany${when}${c.total ? ` · ${c.done}/${c.total} zadań zamkniętych` : ""}${c.open ? `, pominięte: ${c.open}` : ""}.`;
   }
   if (p.status === "hold") return "Wstrzymany — kondycji nie liczymy, bloki w Kalendarzu są zwolnione.";
   if (p.status === "plan") {
     if (!p.start) return "Planowany, bez dat — dodaj start i termin.";
-    // dzień startu nie zaczyna projektu sam
+    // the start day does not start the project by itself
     return `Planowany — kondycję policzymy ${p.start > today ? `od startu ${dm(p.start)}` : "po „Zacznij teraz”"}.`;
   }
   if (!p.due) return "Bez terminu — dodaj termin, żeby rhytm policzył kondycję.";
   if (c.total === 0) return "Brak zadań — dodaj je na stronie projektu, żeby policzyć tempo.";
   if (c.key === "all") return "Wszystkie zadania zrobione. Zakończ projekt z menu albo dopisz kolejne.";
   if (c.key === "new") {
-    // Nowy projekt zaczęty dziś ma oba dni równe i to wciąż start
+    // A new project started today has both days equal, and that is still a start
     return `Za mało dni, żeby ocenić tempo. Kondycję policzymy ${dm(c.evalOn!)}, 7 dni po ${c.from === p.start ? "starcie" : "wznowieniu"}. Zostało ${c.open} · termin ${dm(p.due)}.`;
   }
-  const zapas = c.slack === null ? "bez prognozy" : c.slack >= 0 ? `zapas ${dni(c.slack)}` : `brakuje ${dni(-c.slack)}`;
-  return `Tempo z ostatnich ${dni(c.span)}: ${ulamek(c.tempo)} zad./tydz. · zostało ${c.open} · prognoza ${
+  const slackText = c.slack === null ? "bez prognozy" : c.slack >= 0 ? `zapas ${daysText(c.slack)}` : `brakuje ${daysText(-c.slack)}`;
+  return `Tempo z ostatnich ${daysText(c.span)}: ${decimal(c.pace)} zad./tydz. · zostało ${c.open} · prognoza ${
     c.forecast ? dm(c.forecast) : "brak (tempo 0)"
-  } · termin ${dm(p.due)} · ${zapas}`;
+  } · termin ${dm(p.due)} · ${slackText}`;
 }
 
-// Zrobione w tym tygodniu z (zrobione + otwarte z terminem do końca tygodnia, razem z zaległymi)
+// Done this week out of (done + open ones due by the end of the week, together with overdue ones)
 export function weekTasks(p: Project, today: IsoDate, weekStart: "mon" | "sun"): { done: number; planned: number } {
   const { from, to } = viewRange("tydzien", today, weekStart);
   const done = p.tasks.filter((t) => t.doneOn !== null && t.doneOn >= from && t.doneOn <= to).length;
@@ -201,8 +192,8 @@ export function weekTasks(p: Project, today: IsoDate, weekStart: "mon" | "sun"):
 export function currentMilestone(p: Project, today: IsoDate): Milestone | null {
   return (
     p.milestones.find((m) => {
-      const zadania = p.tasks.filter((t) => t.milestoneId === m.id);
-      return zadania.length > 0 ? zadania.some((t) => t.status !== "done") : m.to >= today;
+      const tasks = p.tasks.filter((t) => t.milestoneId === m.id);
+      return tasks.length > 0 ? tasks.some((t) => t.status !== "done") : m.to >= today;
     }) ?? null
   );
 }
@@ -212,9 +203,9 @@ export function milestoneState(
   m: Milestone,
   today: IsoDate,
 ): { done: number; total: number; label: "zrobiony" | "niepełny" | "po terminie" | "w toku" | "zaczęty" | "planowany" } {
-  const zadania = p.tasks.filter((t) => t.milestoneId === m.id);
-  const total = zadania.length;
-  const done = zadania.filter((t) => t.status === "done").length;
+  const tasks = p.tasks.filter((t) => t.milestoneId === m.id);
+  const total = tasks.length;
+  const done = tasks.filter((t) => t.status === "done").length;
   const label =
     total > 0 && done === total
       ? "zrobiony"
@@ -230,9 +221,8 @@ export function milestoneState(
   return { done, total, label };
 }
 
-// Krótka nazwa kamienia z makiety: pierwsze słowo
 const milestoneShort = (m: Pick<Milestone, "name">) => m.name.trim().split(/\s+/)[0];
-// To samo tam, gdzie kamienie trzeba rozróżnić: „Etap 1” i „Etap 2” zostają całe
+// Where milestones have to be told apart: "Etap 1" and "Etap 2" stay whole
 export const milestoneLabel = <T extends { id: string | null; name: string }>(m: T, all: T[]) => (all.some((x) => x.id !== m.id && milestoneShort(x) === milestoneShort(m)) ? m.name : milestoneShort(m));
 
 export function planFor(p: Project, weekFrom: IsoDate): number | null {
@@ -240,86 +230,81 @@ export function planFor(p: Project, weekFrom: IsoDate): number | null {
   return plan ? plan.h * 60 : null;
 }
 
-// Pięć najbliższych: terminy projektów w toku oraz ich otwarte zadania i kamienie, bez minionych
 export function deadlines(d: ProjectsData): { date: IsoDate; title: string; sub: string; days: number; projectId: string }[] {
-  const wToku = d.projects.filter((p) => p.status === "wip");
-  // „jutro 9:00”, „pt. 20.11 9:00”
-  const blok = (b: TaskBlock) => {
-    const dzien = dniOd(d.today, b.date) <= 1 ? relDays(dniOd(d.today, b.date)) : `${DNI[weekdayOf(b.date)]} ${dm(b.date)}`;
-    return ` · blok ${dzien} ${formatClockTime(Math.floor(b.startMin / 60), b.startMin % 60, d.clock).replace(/^0/, "")}`;
+  const active = d.projects.filter((p) => p.status === "wip");
+  const blockText = (b: TaskBlock) => {
+    const day = daysBetween(d.today, b.date) <= 1 ? relDays(daysBetween(d.today, b.date)) : `${DAYS[weekdayOf(b.date)]} ${dm(b.date)}`;
+    return ` · blok ${day} ${formatClockTime(Math.floor(b.startMin / 60), b.startMin % 60, d.clock).replace(/^0/, "")}`;
   };
   return [
-    ...wToku.map((p) => {
+    ...active.map((p) => {
       const open = p.tasks.filter((t) => t.status !== "done").length;
-      const ile = open > 0 ? `${zostalo(open)} ${zadan(open).split(" ")[1]}` : p.tasks.length > 0 ? "wszystko zamknięte" : "bez zadań";
-      return { date: p.due, title: p.title, sub: `termin projektu · ${ile}`, projectId: p.id };
+      const status = open > 0 ? `${leftText(open)} ${tasksText(open).split(" ")[1]}` : p.tasks.length > 0 ? "wszystko zamknięte" : "bez zadań";
+      return { date: p.due, title: p.title, sub: `termin projektu · ${status}`, projectId: p.id };
     }),
-    ...wToku.flatMap((p) =>
+    ...active.flatMap((p) =>
       p.tasks
         .filter((t) => t.status !== "done")
-        .map((t) => ({ date: t.due, title: t.title, sub: `zadanie · ${p.title}${t.block ? blok(t.block) : ""}`, projectId: p.id })),
+        .map((t) => ({ date: t.due, title: t.title, sub: `zadanie · ${p.title}${t.block ? blockText(t.block) : ""}`, projectId: p.id })),
     ),
-    ...wToku.flatMap((p) =>
+    ...active.flatMap((p) =>
       p.milestones
-        // kamień kończący się razem z projektem powtarzałby jego termin
+        // a milestone ending together with the project would repeat its due date
         .filter((m) => m.to !== p.due)
         .map((m) => ({ m, s: milestoneState(p, m, d.today) }))
         .filter(({ s }) => s.label !== "zrobiony")
         .map(({ m, s }) => ({ date: m.to, title: m.name, sub: `kamień · ${p.title}${s.total ? ` · ${s.done}/${s.total}` : ""}`, projectId: p.id })),
     ),
   ]
-    .flatMap((x) => (x.date !== null && x.date >= d.today ? [{ ...x, date: x.date, days: dniOd(d.today, x.date) }] : []))
+    .flatMap((x) => (x.date !== null && x.date >= d.today ? [{ ...x, date: x.date, days: daysBetween(d.today, x.date) }] : []))
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 5);
 }
 
-// Oś od początku dnia `from` do końca dnia `to`
+// From the start of day `from` to the end of day `to`
 export type Axis = { from: IsoDate; to: IsoDate };
-// Miejsce na osi w %, przycięte do jej końców; shift: część doby (0.5 = południe, 1 = koniec dnia)
+// The place on the axis in %, clamped to its ends; shift: part of a day (0.5 = noon, 1 = end of the day)
 export const axisPct = (a: Axis, date: IsoDate, shift = 0): number =>
-  Math.max(0, Math.min(100, ((dniOd(a.from, date) + shift) / (dniOd(a.from, a.to) + 1)) * 100));
+  Math.max(0, Math.min(100, ((daysBetween(a.from, date) + shift) / (daysBetween(a.from, a.to) + 1)) * 100));
 
-const pierwszyDzien = (date: IsoDate, miesiace: number): IsoDate => {
-  const [r, m] = date.split("-").map(Number);
-  return new Date(Date.UTC(r, m - 1 + miesiace, 1)).toISOString().slice(0, 10);
+const firstOfMonth = (date: IsoDate, months: number): IsoDate => {
+  const [year, month] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + months, 1)).toISOString().slice(0, 10);
 };
-// Oś portfela: 4 miesiące od bieżącego
-export const timelineAxis = (today: IsoDate): Axis => ({ from: pierwszyDzien(today, 0), to: addDays(pierwszyDzien(today, 4), -1) });
+export const timelineAxis = (today: IsoDate): Axis => ({ from: firstOfMonth(today, 0), to: addDays(firstOfMonth(today, 4), -1) });
 export const timelineMonths = (today: IsoDate): { label: string; left: number }[] =>
   [0, 1, 2, 3].map((i) => {
-    const dzien = pierwszyDzien(today, i);
-    const [rok, mies] = dzien.split("-").map(Number);
-    return { label: MONTHS[mies - 1].slice(0, 3) + (mies === 1 ? ` ${rok}` : ""), left: axisPct(timelineAxis(today), dzien) };
+    const day = firstOfMonth(today, i);
+    const [year, month] = day.split("-").map(Number);
+    return { label: MONTHS[month - 1].slice(0, 3) + (month === 1 ? ` ${year}` : ""), left: axisPct(timelineAxis(today), day) };
   });
 
-// Oś strony projektu: do terminu albo do końca ostatniego kamienia, jeśli wypada później; nie ma jej, gdy wszystko jest przed startem
+// Up to the due date or the end of the last milestone, if that is later; null when all of it is before the start
 export function projectAxis(p: Project): Axis | null {
   if (!p.start || !p.due) return null;
   const to = p.milestones.reduce((a, m) => (m.to > a ? m.to : a), p.due);
   return to >= p.start ? { from: p.start, to } : null;
 }
 
-// Położenia i szerokości w % osi portfela
 export type TimelineRow = {
   project: Project;
   condition: Condition;
   bar: { left: number; width: number; cutStart: boolean; cutEnd: boolean } | null;
-  // dlaczego nie ma paska; pusty, gdy jest
+  // why there is no bar; empty when there is one
   none: string;
-  // zamknięte zadania, % paska
   fill: number;
   milestones: { id: string; left: number; current: boolean }[];
   forecast: number | null;
-  // od terminu do prognozy, gdy wypada później
+  // from the due date to the forecast, when that is later
   over: { left: number; width: number } | null;
   tip: string;
 };
 
 export function timeline(d: ProjectsData, areaId: string | null): TimelineRow[] {
-  const os = timelineAxis(d.today);
+  const axis = timelineAxis(d.today);
   return d.projects
     .filter((p) => (p.status === "wip" || p.status === "plan") && (areaId === null || p.areaId === areaId))
-    .sort((a, b) => Number(a.status === "plan") - Number(b.status === "plan") || wgTerminu(a, b))
+    .sort((a, b) => Number(a.status === "plan") - Number(b.status === "plan") || byDue(a, b))
     .map((p) => {
       const c = condition(p, d.today);
       const fill = p.status === "plan" || c.total === 0 ? 0 : Math.round((c.done / c.total) * 100);
@@ -327,83 +312,83 @@ export function timeline(d: ProjectsData, areaId: string | null): TimelineRow[] 
         const none = p.status === "wip" && !p.due ? "bez terminu" : p.due ? "bez startu" : "bez dat · dodaj start i termin";
         return { project: p, condition: c, bar: null, none, fill, milestones: [], forecast: null, over: null, tip: "Brak dat — nie ma paska na osi." };
       }
-      // Pasek ma zawsze choć 1% i nie wychodzi poza oś
-      const left = Math.min(99, axisPct(os, p.start));
-      const koniec = axisPct(os, p.due, 1);
-      const forecast = c.forecast ? axisPct(os, c.forecast, 0.5) : null;
-      const biezacy = currentMilestone(p, d.today);
-      const ocena = c.forecast
+      // The bar always has at least 1% and does not leave the axis
+      const left = Math.min(99, axisPct(axis, p.start));
+      const end = axisPct(axis, p.due, 1);
+      const forecast = c.forecast ? axisPct(axis, c.forecast, 0.5) : null;
+      const current = currentMilestone(p, d.today);
+      const verdict = c.forecast
         ? ` · prognoza ${dm(c.forecast)} · ${c.label.toLowerCase()}`
         : c.key === "new"
           ? " · za wcześnie na ocenę"
           : p.status === "plan"
             ? " · planowany"
             : "";
-      const kamienie = p.milestones.length > 0 ? ` · kamienie: ${p.milestones.map((m) => dm(m.to)).join(", ")}` : "";
+      const milestonesText = p.milestones.length > 0 ? ` · kamienie: ${p.milestones.map((m) => dm(m.to)).join(", ")}` : "";
       return {
         project: p,
         condition: c,
-        bar: { left, width: Math.max(1, koniec - left), cutStart: p.start < os.from, cutEnd: p.due > os.to },
+        bar: { left, width: Math.max(1, end - left), cutStart: p.start < axis.from, cutEnd: p.due > axis.to },
         none: "",
         fill,
         milestones: p.milestones
-          .filter((m) => m.to >= os.from && m.to <= os.to)
-          .map((m) => ({ id: m.id, left: axisPct(os, m.to, 0.5), current: m === biezacy })),
+          .filter((m) => m.to >= axis.from && m.to <= axis.to)
+          .map((m) => ({ id: m.id, left: axisPct(axis, m.to, 0.5), current: m === current })),
         forecast,
-        over: forecast !== null && c.forecast! > p.due ? { left: koniec, width: Math.max(0, forecast - koniec) } : null,
-        tip: `${dm(p.start)} → ${dm(p.due)} · ${c.done}/${c.total} zadań${ocena}${kamienie}`,
+        over: forecast !== null && c.forecast! > p.due ? { left: end, width: Math.max(0, forecast - end) } : null,
+        tip: `${dm(p.start)} → ${dm(p.due)} · ${c.done}/${c.total} zadań${verdict}${milestonesText}`,
       };
     });
 }
 
-// Ile zadań zostało na koniec dnia: start, dni, w których liczba się zmienia, i dziś (w oddanym projekcie: dzień oddania)
+// How many tasks are left at the end of a day: the start, days on which the number changes, and today (in a finished
+// project: the finish day)
 export function burndown(p: Project, today: IsoDate): { actual: [IsoDate, number][]; forecastEnd: IsoDate | null } | null {
   if (!p.start || !p.due) return null;
-  const koniec = p.finishedOn ?? today;
+  const end = p.finishedOn ?? today;
   const actual: [IsoDate, number][] = [];
-  if (p.start <= koniec) {
-    let zostaje = p.tasks.length;
-    actual.push([p.start, zostaje]);
+  if (p.start <= end) {
+    let remaining = p.tasks.length;
+    actual.push([p.start, remaining]);
     for (const doneOn of p.tasks.flatMap((t) => t.doneOn ?? []).sort()) {
-      if (doneOn > koniec) break;
-      zostaje -= 1;
-      const ostatni = actual[actual.length - 1];
-      // kilka jednego dnia i zrobione przed startem to jeden punkt
-      if (doneOn <= ostatni[0]) ostatni[1] = zostaje;
-      else actual.push([doneOn, zostaje]);
+      if (doneOn > end) break;
+      remaining -= 1;
+      const last = actual[actual.length - 1];
+      // several on one day and those done before the start are one point
+      if (doneOn <= last[0]) last[1] = remaining;
+      else actual.push([doneOn, remaining]);
     }
-    if (actual[actual.length - 1][0] < koniec) actual.push([koniec, zostaje]);
+    if (actual[actual.length - 1][0] < end) actual.push([end, remaining]);
   }
   return { actual, forecastEnd: condition(p, today).forecast };
 }
 
-// Sześć liczb portfela (CMProjects, tablica ro)
 export function portfolioReadout(d: ProjectsData): Readout[] {
-  const rok = d.today.slice(0, 4);
-  const wToku = d.projects.filter((p) => p.status === "wip").map((p) => ({ p, c: condition(p, d.today), t: weekTasks(p, d.today, d.weekStart) }));
-  const ile = (s: ProjectStatus) => d.projects.filter((p) => p.status === s).length;
-  const zTerminem = wToku.filter((x) => x.p.due).sort((a, b) => wgTerminu(a.p, b.p));
-  const zagrozone = zTerminem.filter((x) => x.c.key === "risk" || x.c.key === "late");
-  const pierwszy = zagrozone[0];
-  const nastepny = zTerminem.find((x) => x.p.due! >= d.today);
-  const dniDoTerminu = nastepny ? dniOd(d.today, nastepny.p.due!) : 0;
-  const zrobione = suma(wToku.map((x) => x.t.done));
-  const zaplanowane = suma(wToku.map((x) => x.t.planned));
-  const czas = suma(wToku.map((x) => x.p.weeks.at(-1)?.done ?? 0));
-  const plan = suma(wToku.map((x) => x.p.planHours)) * 60;
-  const procent = plan ? Math.round((czas / plan) * 100) : 0;
-  const oddane = d.projects.filter((p) => p.status === "done" && p.finishedOn?.slice(0, 4) === rok).sort((a, b) => b.finishedOn!.localeCompare(a.finishedOn!));
-  const ostatni = oddane[0];
+  const year = d.today.slice(0, 4);
+  const active = d.projects.filter((p) => p.status === "wip").map((p) => ({ p, c: condition(p, d.today), t: weekTasks(p, d.today, d.weekStart) }));
+  const count = (s: ProjectStatus) => d.projects.filter((p) => p.status === s).length;
+  const withDue = active.filter((x) => x.p.due).sort((a, b) => byDue(a.p, b.p));
+  const atRisk = withDue.filter((x) => x.c.key === "risk" || x.c.key === "late");
+  const first = atRisk[0];
+  const next = withDue.find((x) => x.p.due! >= d.today);
+  const daysToDue = next ? daysBetween(d.today, next.p.due!) : 0;
+  const doneCount = sum(active.map((x) => x.t.done));
+  const plannedCount = sum(active.map((x) => x.t.planned));
+  const worked = sum(active.map((x) => x.p.weeks.at(-1)?.done ?? 0));
+  const plan = sum(active.map((x) => x.p.planHours)) * 60;
+  const percent = plan ? Math.round((worked / plan) * 100) : 0;
+  const finishedProjects = d.projects.filter((p) => p.status === "done" && p.finishedOn?.slice(0, 4) === year).sort((a, b) => b.finishedOn!.localeCompare(a.finishedOn!));
+  const last = finishedProjects[0];
 
   return [
     {
       k: "W toku",
-      v: String(wToku.length),
+      v: String(active.length),
       u: `z ${d.projects.length}`,
       bar: null,
-      d: `${wToku.filter((x) => x.c.key === "ok").length} na czas`,
+      d: `${active.filter((x) => x.c.key === "ok").length} na czas`,
       tone: null,
-      sub: `${ile("plan")} planowane · ${ile("hold")} wstrz.`,
+      sub: `${count("plan")} planowane · ${count("hold")} wstrz.`,
       rows: [
         { k: "Kondycja z", v: "tempa i dni do terminu" },
         { k: "Tempo z", v: "ostatnich 14 dni" },
@@ -412,88 +397,87 @@ export function portfolioReadout(d: ProjectsData): Readout[] {
     },
     {
       k: "Zagrożone",
-      v: String(zagrozone.length),
+      v: String(atRisk.length),
       u: "",
       bar: null,
-      d: pierwszy ? pierwszy.p.title : "wszystko na czas",
-      dEnd: pierwszy && ` · ${pierwszy.c.forecast ? `prognoza ${dm(pierwszy.c.forecast)}` : "bez prognozy"}`,
-      tone: pierwszy ? "dn" : "up",
-      sub: pierwszy
-        ? `termin ${dm(pierwszy.p.due!)} · ${
-            pierwszy.c.slack === null ? "brak tempa" : pierwszy.c.slack < 0 ? `+${dni(-pierwszy.c.slack)}` : `zapas ${dni(pierwszy.c.slack)}`
+      d: first ? first.p.title : "wszystko na czas",
+      dEnd: first && ` · ${first.c.forecast ? `prognoza ${dm(first.c.forecast)}` : "bez prognozy"}`,
+      tone: first ? "dn" : "up",
+      sub: first
+        ? `termin ${dm(first.p.due!)} · ${
+            first.c.slack === null ? "brak tempa" : first.c.slack < 0 ? `+${daysText(-first.c.slack)}` : `zapas ${daysText(first.c.slack)}`
           }`
         : "",
-      rows: pierwszy ? [{ k: "Projekt", v: pierwszy.p.title }] : [],
+      rows: first ? [{ k: "Projekt", v: first.p.title }] : [],
       note: "Zagrożony: prognoza końca wypada później niż 3 dni przed terminem. Po terminie: termin minął, a zadania są otwarte.",
     },
     {
       k: "Najbliższy termin",
-      v: nastepny ? String(dniDoTerminu) : "—",
-      u: nastepny ? dni(dniDoTerminu).split(" ")[1] : "",
+      v: next ? String(daysToDue) : "—",
+      u: next ? daysText(daysToDue).split(" ")[1] : "",
       bar: null,
-      d: nastepny ? nastepny.p.title : "brak terminów",
-      dEnd: nastepny && ` · ${dm(nastepny.p.due!)}`,
+      d: next ? next.p.title : "brak terminów",
+      dEnd: next && ` · ${dm(next.p.due!)}`,
       tone: null,
-      sub: !nastepny ? "" : nastepny.c.total ? `${zostalo(nastepny.c.open)} · ${nastepny.c.label.toLowerCase()}` : "bez zadań",
-      rows: nastepny
+      sub: !next ? "" : next.c.total ? `${leftText(next.c.open)} · ${next.c.label.toLowerCase()}` : "bez zadań",
+      rows: next
         ? [
-            { k: "Projekt", v: nastepny.p.title },
-            { k: "Termin", v: formatDatePl(nastepny.p.due!) },
-            { k: "Kiedy", v: relDays(dniDoTerminu) },
+            { k: "Projekt", v: next.p.title },
+            { k: "Termin", v: formatDatePl(next.p.due!) },
+            { k: "Kiedy", v: relDays(daysToDue) },
           ]
         : [],
-      note: nastepny ? "" : "Żaden projekt w toku nie ma terminu.",
+      note: next ? "" : "Żaden projekt w toku nie ma terminu.",
     },
     {
       k: "Zadania w tygodniu",
-      v: String(zrobione),
-      u: `/ ${zaplanowane}`,
+      v: String(doneCount),
+      u: `/ ${plannedCount}`,
       bar: null,
-      d: `${zaplanowane ? Math.round((zrobione / zaplanowane) * 100) : 0}% planu tygodnia`,
+      d: `${plannedCount ? Math.round((doneCount / plannedCount) * 100) : 0}% planu tygodnia`,
       tone: null,
-      sub: `zostało ${zaplanowane - zrobione} do ${d.weekStart === "mon" ? "niedzieli" : "soboty"}`,
-      rows: wToku.map((x) => ({ k: x.p.title, v: `${x.t.done}/${x.t.planned}` })),
+      sub: `zostało ${plannedCount - doneCount} do ${d.weekStart === "mon" ? "niedzieli" : "soboty"}`,
+      rows: active.map((x) => ({ k: x.p.title, v: `${x.t.done}/${x.t.planned}` })),
       note: `Zamknięte od ${d.weekStart === "mon" ? "poniedziałku" : "niedzieli"} z zaplanowanych na tydzień.`,
     },
     {
       k: "Czas w tygodniu",
-      v: hm(czas),
+      v: hm(worked),
       u: `/ ${plan / 60} h`,
-      bar: Math.min(100, procent),
-      d: `${procent}% · zostało ${hm(Math.max(0, plan - czas))}`,
+      bar: Math.min(100, percent),
+      d: `${percent}% · zostało ${hm(Math.max(0, plan - worked))}`,
       tone: null,
       sub: "",
-      rows: wToku.map((x) => ({ k: x.p.title, v: `${hm(x.p.weeks.at(-1)?.done ?? 0)}/${hm(x.p.planHours * 60)}` })),
+      rows: active.map((x) => ({ k: x.p.title, v: `${hm(x.p.weeks.at(-1)?.done ?? 0)}/${hm(x.p.planHours * 60)}` })),
       note: "Ze zrobionych bloków w Kalendarzu przypiętych do projektów.",
     },
     {
-      k: `Oddane w ${rok}`,
-      v: String(oddane.length),
+      k: `Oddane w ${year}`,
+      v: String(finishedProjects.length),
       u: "",
       bar: null,
-      d: ostatni ? ostatni.title : "jeszcze żaden",
-      dEnd: ostatni && ` · ${dm(ostatni.finishedOn!)}`,
+      d: last ? last.title : "jeszcze żaden",
+      dEnd: last && ` · ${dm(last.finishedOn!)}`,
       tone: null,
-      sub: ostatni?.tasks.length ? `${ostatni.tasks.filter((t) => t.status === "done").length}/${ostatni.tasks.length} zadań` : "",
-      rows: ostatni ? [{ k: "Projekt", v: ostatni.title }] : [],
-      note: `Projekty oznaczone jako zrobione w ${rok} roku.`,
+      sub: last?.tasks.length ? `${last.tasks.filter((t) => t.status === "done").length}/${last.tasks.length} zadań` : "",
+      rows: last ? [{ k: "Projekt", v: last.title }] : [],
+      note: `Projekty oznaczone jako zrobione w ${year} roku.`,
     },
   ];
 }
 
-// Sześć liczb strony projektu (CMProject, tablica ro). Wiersze i opis „Kondycji” są też dymkiem przy pasku kamieni.
+// The rows and the note of "Kondycja" are also the tooltip next to the milestone bar
 export function projectReadout(p: Project, d: ProjectsData): Readout[] {
   const c = condition(p, d.today);
-  const koniec = c.key === "done" || c.key === "all";
-  const procent = c.total ? Math.round((c.done / c.total) * 100) : 0;
-  const kamien = currentMilestone(p, d.today);
-  const stan = kamien && milestoneState(p, kamien, d.today);
-  const doTerminu = p.due ? dniOd(d.today, p.due) : 0;
-  const godzina = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, d.clock);
+  const finished = c.key === "done" || c.key === "all";
+  const percent = c.total ? Math.round((c.done / c.total) * 100) : 0;
+  const milestone = currentMilestone(p, d.today);
+  const state = milestone && milestoneState(p, milestone, d.today);
+  const daysLeft = p.due ? daysBetween(d.today, p.due) : 0;
+  const clock = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, d.clock);
 
-  // Kondycja
-  const zapas = c.slack === null ? "brak tempa" : dni(Math.abs(c.slack));
-  const kondycjaWiersze = koniec
+  const slackText = c.slack === null ? "brak tempa" : daysText(Math.abs(c.slack));
+  const conditionRows = finished
     ? [
         { k: "Zadania", v: c.open || !c.total ? `${c.done}/${c.total}` : "wszystkie zamknięte" },
         ...(c.open ? [{ k: "Pominięte", v: String(c.open) }] : []),
@@ -509,13 +493,13 @@ export function projectReadout(p: Project, d: ProjectsData): Readout[] {
             { k: "Termin", v: dm(p.due!) },
           ]
         : [
-            { k: "Tempo", v: `${ulamek(c.tempo)} zad./tydz.` },
+            { k: "Tempo", v: `${decimal(c.pace)} zad./tydz.` },
             { k: "Zostało", v: String(c.open) },
             { k: "Prognoza", v: c.forecast ? dm(c.forecast) : "—" },
             { k: "Termin", v: dm(p.due!) },
-            { k: c.slack !== null && c.slack < 0 ? "Spóźnienie" : "Zapas", v: zapas },
+            { k: c.slack !== null && c.slack < 0 ? "Spóźnienie" : "Zapas", v: slackText },
           ];
-  const kondycjaOpis =
+  const conditionNote =
     c.key === "new"
       ? "Za mało dni, żeby ocenić tempo. Kondycję policzymy 7 dni po starcie albo wznowieniu. "
       : c.key !== "none"
@@ -523,9 +507,9 @@ export function projectReadout(p: Project, d: ProjectsData): Readout[] {
         : p.status === "wip"
           ? `${conditionTip(c, p, d.today)} `
           : `Projekt ${PROJECT_STATUS[p.status].toLowerCase()} — rhytm nie ocenia kondycji. `;
-  const kondycja =
+  const conditionSummary =
     c.key === "done"
-      ? { d: c.open ? `pominięto ${zadan(c.open)}` : c.total ? "wszystko zrobione" : "bez zadań", sub: `oddany${p.finishedOn ? ` ${dm(p.finishedOn)}` : ""}` }
+      ? { d: c.open ? `pominięto ${tasksText(c.open)}` : c.total ? "wszystko zrobione" : "bez zadań", sub: `oddany${p.finishedOn ? ` ${dm(p.finishedOn)}` : ""}` }
       : c.key === "all"
         ? { d: "wszystko zrobione", sub: "można zakończyć" }
         : c.key === "none"
@@ -534,48 +518,45 @@ export function projectReadout(p: Project, d: ProjectsData): Readout[] {
             ? { d: "bez oceny", sub: `ocena od ${dm(c.evalOn!)}` }
             : {
                 d: c.forecast ? `prognoza ${dm(c.forecast)}` : "bez prognozy",
-                sub: c.slack === null ? zapas : c.slack < 0 ? `spóźnienie ${zapas}` : `zapas ${zapas} do ${dm(p.due!)}`,
+                sub: c.slack === null ? slackText : c.slack < 0 ? `spóźnienie ${slackText}` : `zapas ${slackText} do ${dm(p.due!)}`,
               };
 
-  // Termin
-  const oddanyPrzed = p.due && p.finishedOn ? dniOd(p.finishedOn, p.due) : null;
-  const termin = !p.due
+  const daysEarly = p.due && p.finishedOn ? daysBetween(p.finishedOn, p.due) : null;
+  const dueText = !p.due
     ? "bez terminu"
     : c.key !== "done"
-      ? relDays(doTerminu)
-      : oddanyPrzed === null
+      ? relDays(daysLeft)
+      : daysEarly === null
         ? "oddany"
-        : oddanyPrzed > 0
-          ? `${dni(oddanyPrzed)} przed czasem`
-          : oddanyPrzed < 0
-            ? `${dni(-oddanyPrzed)} po terminie`
+        : daysEarly > 0
+          ? `${daysText(daysEarly)} przed czasem`
+          : daysEarly < 0
+            ? `${daysText(-daysEarly)} po terminie`
             : "oddany w terminie";
-  const dzien = p.start && p.due && p.due >= p.start && p.start <= d.today && c.key !== "done" ? { nr: dniOd(p.start, d.today) + 1, z: dniOd(p.start, p.due) + 1 } : null;
+  const day = p.start && p.due && p.due >= p.start && p.start <= d.today && c.key !== "done" ? { number: daysBetween(p.start, d.today) + 1, of: daysBetween(p.start, p.due) + 1 } : null;
 
-  // Tempo
-  const okno = windowStart(c, d.today);
-  const potrzeba = p.due && c.open > 0 && !koniec ? `potrzeba ${ulamek(doTerminu > 0 ? c.open / (doTerminu / 7) : c.open)}/tydz.` : "";
+  const windowFrom = windowStart(c, d.today);
+  const needed = p.due && c.open > 0 && !finished ? `potrzeba ${decimal(daysLeft > 0 ? c.open / (daysLeft / 7) : c.open)}/tydz.` : "";
 
-  // Czas i bloki; ostatni z weeks to bieżący tydzień
-  const tydzien = viewRange("tydzien", d.today, d.weekStart);
-  const czas = p.weeks.at(-1)?.done ?? 0;
+  const week = viewRange("tydzien", d.today, d.weekStart);
+  const worked = p.weeks.at(-1)?.done ?? 0;
   const plan = p.planHours * 60;
-  const czasPct = Math.round((czas / plan) * 100);
-  const bloki = [...p.future].sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
-  const blok = bloki[0];
-  const zaIle = blok ? dniOd(d.today, blok.date) : 0;
+  const workedPct = Math.round((worked / plan) * 100);
+  const blocks = [...p.future].sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
+  const block = blocks[0];
+  const daysUntil = block ? daysBetween(d.today, block.date) : 0;
 
   return [
     {
       k: "Postęp",
       v: c.total ? String(c.done) : "—",
       u: c.total ? `/ ${c.total}` : "",
-      bar: procent,
+      bar: percent,
       d: !c.total
         ? "brak zadań"
-        : `${procent}% · ${c.key === "done" && c.open ? plPlural(c.open, "pominięte", "pominięte", "pominiętych") : plPlural(c.open, "otwarte", "otwarte", "otwartych")}`,
+        : `${percent}% · ${c.key === "done" && c.open ? plPlural(c.open, "pominięte", "pominięte", "pominiętych") : plPlural(c.open, "otwarte", "otwarte", "otwartych")}`,
       tone: null,
-      sub: kamien && stan ? `${milestoneLabel(kamien, p.milestones)} ${stan.done}/${stan.total}` : p.milestones.length ? `kamienie ${p.milestones.length}/${p.milestones.length}` : "",
+      sub: milestone && state ? `${milestoneLabel(milestone, p.milestones)} ${state.done}/${state.total}` : p.milestones.length ? `kamienie ${p.milestones.length}/${p.milestones.length}` : "",
       rows: [],
       note: `Zamknięte zadania ${
         p.milestones.length > 1 ? `ze wszystkich ${p.milestones.length} kamieni milowych` : "projektu"
@@ -583,34 +564,34 @@ export function projectReadout(p: Project, d: ProjectsData): Readout[] {
     },
     {
       k: "Kondycja",
-      // wynik „14/24” stoi obok, w „Postępie”
+      // the "14/24" score stands next to it, in "Postęp"
       v: c.label.split(" · ")[0],
       u: "",
       name: true,
       bar: null,
-      ...kondycja,
-      tone: koniec || c.key === "ok" ? "up" : c.key === "risk" || c.key === "late" ? "dn" : null,
-      rows: kondycjaWiersze,
-      note: `${kondycjaOpis}Na czas, gdy prognoza wypada co najmniej 3 dni przed terminem.`,
+      ...conditionSummary,
+      tone: finished || c.key === "ok" ? "up" : c.key === "risk" || c.key === "late" ? "dn" : null,
+      rows: conditionRows,
+      note: `${conditionNote}Na czas, gdy prognoza wypada co najmniej 3 dni przed terminem.`,
     },
     {
       k: "Termin",
       v: p.due ? dm(p.due) : "—",
       u: "",
       bar: null,
-      d: termin,
-      tone: p.due && c.key !== "done" && doTerminu < 0 ? "dn" : null,
-      sub: p.start ? `start ${dm(p.start)}${dzien ? ` · dzień ${dzien.nr} z ${dzien.z}` : ""}` : "",
+      d: dueText,
+      tone: p.due && c.key !== "done" && daysLeft < 0 ? "dn" : null,
+      sub: p.start ? `start ${dm(p.start)}${day ? ` · dzień ${day.number} z ${day.of}` : ""}` : "",
       rows: [
         ...(p.due ? [{ k: "Termin projektu", v: formatDatePl(p.due) }] : []),
         ...(p.start ? [{ k: "Start", v: formatDatePl(p.start) }] : []),
-        ...(dzien ? [{ k: "Dziś", v: `${dzien.nr}. dzień z ${dzien.z}` }] : []),
+        ...(day ? [{ k: "Dziś", v: `${day.number}. dzień z ${day.of}` }] : []),
       ],
       note: p.due ? "" : "Start i termin dodasz w „Edytuj”.",
     },
-    // Poniżej 7 dni tempo nic nie mówi; przy „Po terminie” jest, bo z niego liczy się prognoza
+    // Under 7 days the pace says nothing; it is there for "Po terminie", because the forecast is based on it
     !c.total || (c.span < 7 && c.key !== "new" && c.key !== "late")
-      ? { k: "Tempo", v: "—", u: "", bar: null, d: c.total ? "bez oceny" : "brak zadań", tone: null, sub: potrzeba, rows: [], note: "Tempo to zadania zamknięte w ostatnich 14 dniach, przeliczone na tydzień." }
+      ? { k: "Tempo", v: "—", u: "", bar: null, d: c.total ? "bez oceny" : "brak zadań", tone: null, sub: needed, rows: [], note: "Tempo to zadania zamknięte w ostatnich 14 dniach, przeliczone na tydzień." }
       : c.key === "new"
         ? {
             k: "Tempo",
@@ -619,61 +600,61 @@ export function projectReadout(p: Project, d: ProjectsData): Readout[] {
             bar: null,
             d: "za wcześnie",
             tone: null,
-            sub: potrzeba,
+            sub: needed,
             rows: [
-              { k: `Zamknięte od ${dm(okno)}`, v: String(c.closed) },
+              { k: `Zamknięte od ${dm(windowFrom)}`, v: String(c.closed) },
               { k: "Ocena od", v: dm(c.evalOn!) },
             ],
             note: "Tempo policzymy 7 dni po starcie albo wznowieniu.",
           }
         : {
             k: "Tempo",
-            v: ulamek(c.tempo),
+            v: decimal(c.pace),
             u: "zad./tydz.",
             bar: null,
-            d: `${zadan(c.closed)} w ${dni(c.span)}`,
+            d: `${tasksText(c.closed)} w ${daysText(c.span)}`,
             tone: null,
-            sub: potrzeba,
+            sub: needed,
             rows: [
-              { k: "Okres", v: okno < d.today ? `${dm(okno)}–${dm(addDays(d.today, -1))} i dziś` : "dziś" },
+              { k: "Okres", v: windowFrom < d.today ? `${dm(windowFrom)}–${dm(addDays(d.today, -1))} i dziś` : "dziś" },
               { k: "Zamknięte", v: String(c.closed) },
-              { k: "Podzielone przez", v: `${ulamek(c.span / 7)} tyg.` },
+              { k: "Podzielone przez", v: `${decimal(c.span / 7)} tyg.` },
             ],
             note: "Okno przesuwa się codziennie. Dzisiejszy dzień dolicza zadania, ale nie obniża tempa.",
           },
     {
       k: "Czas w tygodniu",
-      v: hm(czas),
+      v: hm(worked),
       u: `/ ${p.planHours} h`,
-      bar: Math.min(100, czasPct),
-      d: `${czasPct}% · ${czas >= plan ? "plan osiągnięty" : `zostało ${hm(plan - czas)}`}`,
+      bar: Math.min(100, workedPct),
+      d: `${workedPct}% · ${worked >= plan ? "plan osiągnięty" : `zostało ${hm(plan - worked)}`}`,
       tone: null,
-      sub: `tydz. ${weekLabel(tydzien.days.map((date) => ({ date })))}`,
+      sub: `tydz. ${weekLabel(week.days.map((date) => ({ date })))}`,
       rows: [
-        { k: "Wykonane", v: hm(czas) },
-        { k: "Zaplanowane", v: hm(suma(bloki.filter((b) => b.date <= tydzien.to).map((b) => b.endMin - b.startMin))) },
+        { k: "Wykonane", v: hm(worked) },
+        { k: "Zaplanowane", v: hm(sum(blocks.filter((b) => b.date <= week.to).map((b) => b.endMin - b.startMin))) },
         { k: "Plan", v: hm(plan) },
       ],
       note: `Wykonane to zrobione bloki z Kalendarza przypięte do ${p.title}. Zaplanowane jeszcze się nie liczą.`,
     },
-    blok
+    block
       ? {
           k: "Następny blok",
-          v: godzina(blok.startMin),
-          u: zaIle <= 1 ? relDays(zaIle) : DNI[weekdayOf(blok.date)],
+          v: clock(block.startMin),
+          u: daysUntil <= 1 ? relDays(daysUntil) : DAYS[weekdayOf(block.date)],
           bar: null,
-          d: `${p.title} · ${blok.taskTitle ?? blok.title}`,
+          d: `${p.title} · ${block.taskTitle ?? block.title}`,
           tone: "up",
-          sub: `${dm(blok.date)}, ${godzina(blok.startMin)}–${godzina(blok.endMin)} · ${ulamek((blok.endMin - blok.startMin) / 60)} h`,
+          sub: `${dm(block.date)}, ${clock(block.startMin)}–${clock(block.endMin)} · ${decimal((block.endMin - block.startMin) / 60)} h`,
           rows: [
-            { k: blok.taskTitle ? "Zadanie" : "Blok", v: blok.taskTitle ?? blok.title },
-            ...(bloki.length > 1
+            { k: block.taskTitle ? "Zadanie" : "Blok", v: block.taskTitle ?? block.title },
+            ...(blocks.length > 1
               ? [
                   {
                     k: "Kolejne",
-                    v: bloki
+                    v: blocks
                       .slice(1, 3)
-                      .map((b) => `${b.date === d.today ? "dziś" : `${DNI[weekdayOf(b.date)]} ${dm(b.date)}`} ${godzina(b.startMin)}`)
+                      .map((b) => `${b.date === d.today ? "dziś" : `${DAYS[weekdayOf(b.date)]} ${dm(b.date)}`} ${clock(b.startMin)}`)
                       .join(", "),
                   },
                 ]
@@ -685,11 +666,11 @@ export function projectReadout(p: Project, d: ProjectsData): Readout[] {
   ];
 }
 
-// Filtr pokazuje tylko obszary z projektami; od piątego reszta jest pod „Więcej”, wybrany zawsze na wierzchu
+// Only areas with projects; from the fifth on the rest is under "Więcej", the selected one always on top
 export function filterAreas(d: ProjectsData, selected: string | null): { top: Area[]; rest: Area[] } {
-  const pelne = d.areas.filter((a) => d.projects.some((p) => p.areaId === a.id));
-  const top = pelne.slice(0, 4);
-  const wybrany = pelne.find((a) => a.id === selected);
-  if (wybrany && !top.includes(wybrany)) top[3] = wybrany;
-  return { top, rest: pelne.filter((a) => !top.includes(a)) };
+  const nonEmpty = d.areas.filter((a) => d.projects.some((p) => p.areaId === a.id));
+  const top = nonEmpty.slice(0, 4);
+  const selectedArea = nonEmpty.find((a) => a.id === selected);
+  if (selectedArea && !top.includes(selectedArea)) top[3] = selectedArea;
+  return { top, rest: nonEmpty.filter((a) => !top.includes(a)) };
 }

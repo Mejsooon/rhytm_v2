@@ -6,7 +6,7 @@ import { formatDatePl } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MENU, POZYCJA } from "@/features/projects/projects-table";
+import { MENU, MENU_ITEM } from "@/features/projects/projects-table";
 import { cn } from "@/lib/utils";
 import {
   categoryTabs,
@@ -126,7 +126,7 @@ export function EntriesTable({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-[200px]")}>
                 {rest.map((c) => (
-                  <DropdownMenuItem key={c.id} className={cn(POZYCJA, "justify-between")} onSelect={() => onFilter({ tab: c.id })}>
+                  <DropdownMenuItem key={c.id} className={cn(MENU_ITEM, "justify-between")} onSelect={() => onFilter({ tab: c.id })}>
                     <span className="truncate">{c.name}</span>
                     <span className="font-mono text-xs font-normal text-[#52525b]">{c.n}</span>
                   </DropdownMenuItem>

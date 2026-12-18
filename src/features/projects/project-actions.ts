@@ -19,21 +19,22 @@ import { blockLabel, seriesLabel, seriesLength, seriesValid } from "./blocks-mod
 import { loadProjects } from "./load-projects";
 import { PROJECT_COLORS, type Project, type SeriesPlan } from "./model";
 import { newProjectChange, projectChange, type ChangeTime, type ProjectChange, type ProjectInput, type SaveChange } from "./project-change";
-import { idSchema, projectChangeSchema, projectInputSchema, projectUndoSchema, repoOk, slotsSchema, ZLA_GODZINA, ZLE_REPO } from "./schemas";
+import { idSchema, projectChangeSchema, projectInputSchema, projectUndoSchema, repoOk, slotsSchema, BAD_TIME, BAD_REPO } from "./schemas";
 
-const BRAK_PROJEKTU = "Nie znaleziono projektu.";
-const BRAK_OBSZARU = "Wybierz obszar z listy.";
-const PROJEKT_ZMIENIONY = "Projekt zmienił się w innym oknie. Odśwież stronę.";
-const BLOK_ZMIENIONY = "Blok zmienił się w Kalendarzu. Odśwież stronę.";
+const PROJECT_NOT_FOUND = "Nie znaleziono projektu.";
+const AREA_NOT_FOUND = "Wybierz obszar z listy.";
+const PROJECT_CHANGED = "Projekt zmienił się w innym oknie. Odśwież stronę.";
+const BLOCK_CHANGED = "Blok zmienił się w Kalendarzu. Odśwież stronę.";
 
-// undo: dla undoProject; bez niego nic się nie zmieniło. updatedAt: wersja projektu po zapisie (w task-actions wersja zadania), surowy tekst.
-// confirmLost: ile zadań spoza projektu przepadnie; nic nie zapisano, okno pyta i woła jeszcze raz z tą liczbą w acceptLost.
-// notice: projekt zapisany, ale bez stałego bloku, bo termin minął albo jest za blisko.
-export type SaveResult = ActionResult & { id?: string; undo?: Json; updatedAt?: string; confirmLost?: number; notice?: "termin-minal" };
+// undo: for undoProject; without it nothing changed. updatedAt: the project version after the save (in task-actions the
+// task version), raw text. confirmLost: how many tasks from outside the project will be lost; nothing was saved, the
+// dialog asks and calls again with this number in acceptLost. notice: the project was saved, but without the series,
+// because the due date has passed or is too close.
+export type SaveResult = ActionResult & { id?: string; undo?: Json; updatedAt?: string; confirmLost?: number; notice?: "due-passed" };
 
-type Klient = SupabaseClient<Database>;
+type Client = SupabaseClient<Database>;
 
-async function zaloguj() {
+async function authenticate() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -42,38 +43,39 @@ async function zaloguj() {
   return { supabase, userId: user.id };
 }
 
-function odswiez() {
-  for (const adres of ["/projekty", "/kalendarz", "/dzis", "/ustawienia/kosz"]) revalidatePath(adres);
+function refresh() {
+  for (const path of ["/projekty", "/kalendarz", "/dzis", "/ustawienia/kosz"]) revalidatePath(path);
   revalidatePath("/projekty/[id]", "page");
 }
 
-// Chwila w strefie profilu; null przy błędzie odczytu (akcja zwraca wtedy błąd, zamiast liczyć w strefie serwera)
-async function wczytajTeraz(supabase: Klient, userId: string): Promise<ChangeTime | null> {
+// The moment in the profile time zone; null on a read error (the action then returns an error instead of counting in
+// the server's zone)
+async function loadNow(supabase: Client, userId: string): Promise<ChangeTime | null> {
   const { data, error } = await supabase.from("profiles").select("timezone, week_start").eq("user_id", userId).maybeSingle();
   if (error) return null;
   const timezone = safeTimezone(data?.timezone);
   return { timezone, today: todayIso(timezone), nowMin: minutesNow(timezone), weekStart: data?.week_start === "sun" ? "sun" : "mon" };
 }
 
-async function zapisz(supabase: Klient, id: string | null, wersja: string | null, zmiana: SaveChange): Promise<SaveResult> {
-  const { data, error } = await supabase.rpc("save_project", { p_id: id, p_expected: wersja, p_change: zmiana as Json });
+async function saveChange(supabase: Client, id: string | null, version: string | null, change: SaveChange): Promise<SaveResult> {
+  const { data, error } = await supabase.rpc("save_project", { p_id: id, p_expected: version, p_change: change as Json });
   if (error) {
-    const komunikaty: Record<string, string> = {
-      project_changed: PROJEKT_ZMIENIONY,
-      project_not_found: BRAK_PROJEKTU,
-      block_not_found: BLOK_ZMIENIONY,
-      block_not_recurring: BLOK_ZMIENIONY,
+    const messages: Record<string, string> = {
+      project_changed: PROJECT_CHANGED,
+      project_not_found: PROJECT_NOT_FOUND,
+      block_not_found: BLOCK_CHANGED,
+      block_not_recurring: BLOCK_CHANGED,
     };
-    return limitResult(error) ?? { ok: false, message: komunikaty[error.message] ?? BLAD_ZAPISU };
+    return limitResult(error) ?? { ok: false, message: messages[error.message] ?? BLAD_ZAPISU };
   }
-  odswiez();
-  const zapisany = data as { id: string; saved_at: string };
-  return { ok: true, id: zapisany.id, undo: data, updatedAt: zapisany.saved_at };
+  refresh();
+  const saved = data as { id: string; saved_at: string };
+  return { ok: true, id: saved.id, undo: data, updatedAt: saved.saved_at };
 }
 
-// Wspólne dla dodania i edycji. `p` (przy edycji) pozwala zostawić to, co już zapisano: długą nazwę, miniony termin,
-// przejęte repo, stały blok przesunięty w Kalendarzu.
-function bladProjektu(i: ProjectInput, p: Project | null, today: IsoDate): string | null {
+// Shared by adding and editing. `p` (when editing) allows keeping what is already saved: a long name, a past due date,
+// an imported repo, a series moved in the calendar.
+function projectError(i: ProjectInput, p: Project | null, today: IsoDate): string | null {
   if (i.title.length > 120 && i.title !== p?.title) return "Nazwa projektu może mieć maksymalnie 120 znaków.";
   if (i.start !== null && i.due !== null && i.due < i.start) return "Termin nie może być przed startem.";
   if (i.due !== null && i.due !== p?.due && i.due < today) return `Termin nie może być w przeszłości (dziś ${formatDatePl(today)}).`;
@@ -82,7 +84,7 @@ function bladProjektu(i: ProjectInput, p: Project | null, today: IsoDate): strin
     if (p) {
       if (/\s/.test(i.repo)) return "Bez spacji, np. rhytm-v3.";
     } else if (!repoOk(i.repo)) {
-      return ZLE_REPO;
+      return BAD_REPO;
     }
   }
 
@@ -91,115 +93,117 @@ function bladProjektu(i: ProjectInput, p: Project | null, today: IsoDate): strin
     if (i.milestones.some((m) => m.from > m.to || (i.start !== null && m.from < i.start) || (i.due !== null && m.to > i.due)))
       return "Kamienie muszą mieścić się między startem a terminem.";
   } else {
-    for (const [nr, m] of i.milestones.entries()) {
-      if (m.name === "") return `Kamień ${nr + 1}: wpisz nazwę.`;
-      if (m.to < m.from) return `Kamień ${nr + 1}: „do” jest przed „od”.`;
-      if (i.start !== null && m.from < i.start) return `Kamień ${nr + 1}: zaczyna się przed startem projektu.`;
+    for (const [index, m] of i.milestones.entries()) {
+      if (m.name === "") return `Kamień ${index + 1}: wpisz nazwę.`;
+      if (m.to < m.from) return `Kamień ${index + 1}: „do” jest przed „od”.`;
+      if (i.start !== null && m.from < i.start) return `Kamień ${index + 1}: zaczyna się przed startem projektu.`;
     }
     for (const m of p.milestones) {
-      const n = p.tasks.filter((z) => z.milestoneId === m.id).length;
+      const n = p.tasks.filter((task) => task.milestoneId === m.id).length;
       if (n > 0 && !i.milestones.some((x) => x.id === m.id)) return `Kamień „${m.name}” ma ${plPlural(n, "zadanie", "zadania", "zadań")}. Przenieś je do innego kamienia, zanim go usuniesz.`;
     }
   }
-  // Baza po cichu pominęłaby kamień innego projektu
+  // The database would silently skip a milestone of another project
   if (i.milestones.some((m) => m.id !== null && !p?.milestones.some((x) => x.id === m.id))) return BLAD_ZAPISU;
 
-  const dlugosc = (s: SeriesPlan, h: number) => seriesLength(h, s.days.length);
-  const bezZmian = (s: SeriesPlan | null | undefined) =>
-    p && s && i.series && seriesLabel(s) === seriesLabel(i.series) && dlugosc(s, p.planHours) === dlugosc(i.series, i.planHours);
-  if (i.series && !bezZmian(p?.series) && !bezZmian(p?.plan) && !seriesValid(i.series, i.planHours).time) return ZLA_GODZINA;
+  const seriesMinutes = (s: SeriesPlan, h: number) => seriesLength(h, s.days.length);
+  const unchanged = (s: SeriesPlan | null | undefined) =>
+    p && s && i.series && seriesLabel(s) === seriesLabel(i.series) && seriesMinutes(s, p.planHours) === seriesMinutes(i.series, i.planHours);
+  if (i.series && !unchanged(p?.series) && !unchanged(p?.plan) && !seriesValid(i.series, i.planHours).time) return BAD_TIME;
   return null;
 }
 
-// „Cofnij” każdej zmiany, także nowego projektu i usunięcia = undoProject
+// Undoing any change, also a new project and a delete = undoProject
 export async function addProject(i: ProjectInput): Promise<SaveResult> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   const parsed = projectInputSchema.safeParse(i);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
-  const [teraz, obszar, ile] = await Promise.all([
-    wczytajTeraz(supabase, userId),
+  const [now, area, count] = await Promise.all([
+    loadNow(supabase, userId),
     supabase.from("project_areas").select("id").eq("id", parsed.data.areaId).eq("user_id", userId).maybeSingle(),
     supabase.from("projects").select("id", { count: "exact", head: true }).eq("user_id", userId),
   ]);
-  if (!teraz || obszar.error || ile.error) return { ok: false, message: BLAD_ZAPISU };
-  if (!obszar.data) return { ok: false, message: BRAK_OBSZARU };
-  const message = bladProjektu(parsed.data, null, teraz.today);
+  if (!now || area.error || count.error) return { ok: false, message: BLAD_ZAPISU };
+  if (!area.data) return { ok: false, message: AREA_NOT_FOUND };
+  const message = projectError(parsed.data, null, now.today);
   if (message) return { ok: false, message };
-  const { change, notice } = newProjectChange(parsed.data, teraz);
-  const wynik = await zapisz(supabase, null, null, { ...change, project: { ...change.project, color: (ile.count ?? 0) % PROJECT_COLORS.length } });
-  return wynik.ok && notice ? { ...wynik, notice } : wynik;
+  const { change, notice } = newProjectChange(parsed.data, now);
+  const result = await saveChange(supabase, null, null, { ...change, project: { ...change.project, color: (count.count ?? 0) % PROJECT_COLORS.length } });
+  return result.ok && notice ? { ...result, notice } : result;
 }
 
-// seenUpdatedAt: wersja projektu z ekranu. Zmianę liczymy ze świeżego odczytu: zadanie dopisane w Kalendarzu nie zmienia
-// wersji projektu, a decyduje o tym, co przepadnie. acceptLost: na ile zadań jest zgoda; gdy przybyło ich więcej, pyta znowu.
+// seenUpdatedAt: the project version from the screen. The change is computed from a fresh read: a task added in the
+// calendar does not change the project version, yet it decides what will be lost. acceptLost: how many tasks the
+// consent covers; when there are more, it asks again.
 export async function changeProject(id: string, ch: ProjectChange, seenUpdatedAt: string, acceptLost = 0): Promise<SaveResult> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   const parsed = projectChangeSchema.safeParse(ch);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
-  if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_PROJEKTU };
-  const dane = await loadProjects(supabase, userId, id).catch(() => null);
-  if (!dane) return { ok: false, message: BLAD_ZAPISU };
-  const p = dane.projects[0];
-  if (!p) return { ok: false, message: BRAK_PROJEKTU };
-  if (seenUpdatedAt !== p.updatedAt) return { ok: false, message: PROJEKT_ZMIENIONY };
+  if (!idSchema.safeParse(id).success) return { ok: false, message: PROJECT_NOT_FOUND };
+  const data = await loadProjects(supabase, userId, id).catch(() => null);
+  if (!data) return { ok: false, message: BLAD_ZAPISU };
+  const p = data.projects[0];
+  if (!p) return { ok: false, message: PROJECT_NOT_FOUND };
+  if (seenUpdatedAt !== p.updatedAt) return { ok: false, message: PROJECT_CHANGED };
   if (parsed.data.kind === "edit") {
     const { values } = parsed.data;
-    if (!dane.areas.some((a) => a.id === values.areaId)) return { ok: false, message: BRAK_OBSZARU };
-    const message = bladProjektu(values, p, dane.today);
+    if (!data.areas.some((a) => a.id === values.areaId)) return { ok: false, message: AREA_NOT_FOUND };
+    const message = projectError(values, p, data.today);
     if (message) return { ok: false, message };
   }
 
-  const { change, lostTasks, notice } = projectChange(p, parsed.data, dane);
+  const { change, lostTasks, notice } = projectChange(p, parsed.data, data);
   if (Object.keys(change).length === 0) return { ok: true, id, updatedAt: p.updatedAt };
-  // Zapamiętana godzina może pochodzić z Kalendarza, gdzie blok był krótszy niż plan
+  // The remembered time may come from the calendar, where the block was shorter than the plan
   if (change.blocks?.some((b) => b.op === "series" && Number(b.start_local.slice(11, 13)) * 60 + Number(b.start_local.slice(14, 16)) + b.duration_min > 1440))
     return { ok: false, message: "Stały blok wyszedłby za północ. Zmień jego godzinę w „Edytuj”." };
   if (lostTasks > acceptLost) return { ok: false, message: `Z Kalendarza zniknęłyby Twoje zadania wpisane do tych bloków: ${lostTasks}.`, confirmLost: lostTasks };
-  const wynik = await zapisz(supabase, id, p.updatedAt, change);
-  return wynik.ok && notice ? { ...wynik, notice } : wynik;
+  const result = await saveChange(supabase, id, p.updatedAt, change);
+  return result.ok && notice ? { ...result, notice } : result;
 }
 
-// Cofa wynik każdego zapisu z project-actions i task-actions
+// Undoes the result of every save from project-actions and task-actions
 export async function undoProject(undo: Json): Promise<ActionResult> {
-  const { supabase } = await zaloguj();
+  const { supabase } = await authenticate();
   if (!projectUndoSchema.safeParse(undo).success) return { ok: false, message: BLAD_ZAPISU };
   const { error } = await supabase.rpc("undo_project", { p_undo: undo });
   if (error) {
-    const message = error.message === "project_changed" ? "Dane są nowsze, nie można cofnąć." : error.message === "project_not_found" ? BRAK_PROJEKTU : BLAD_ZAPISU;
+    const message = error.message === "project_changed" ? "Dane są nowsze, nie można cofnąć." : error.message === "project_not_found" ? PROJECT_NOT_FOUND : BLAD_ZAPISU;
     return limitResult(error) ?? { ok: false, message };
   }
-  odswiez();
+  refresh();
   return { ok: true };
 }
 
-// Z Kosza; bloków nie odtwarza. „W toku” zaczyna się od nowa, więc tempo liczy się od dziś, a stały blok jest wyłączony.
+// From the trash; does not recreate blocks. "W toku" starts anew, so the pace counts from today and the series is
+// switched off.
 export async function restoreProject(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_PROJEKTU };
-  const [teraz, stary] = await Promise.all([
-    wczytajTeraz(supabase, userId),
+  const { supabase, userId } = await authenticate();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: PROJECT_NOT_FOUND };
+  const [now, old] = await Promise.all([
+    loadNow(supabase, userId),
     supabase.from("projects").select("status").eq("id", id).eq("user_id", userId).not("deleted_at", "is", null).maybeSingle(),
   ]);
-  if (!teraz || stary.error) return { ok: false, message: BLAD_ZAPISU };
-  if (!stary.data) return { ok: false, message: BRAK_PROJEKTU };
+  if (!now || old.error) return { ok: false, message: BLAD_ZAPISU };
+  if (!old.data) return { ok: false, message: PROJECT_NOT_FOUND };
   const { data, error } = await supabase
     .from("projects")
-    .update({ deleted_at: null, ...(stary.data.status === "wip" && { resumed_on: teraz.today, block_plan: null }) })
+    .update({ deleted_at: null, ...(old.data.status === "wip" && { resumed_on: now.today, block_plan: null }) })
     .eq("id", id)
     .eq("user_id", userId)
     .not("deleted_at", "is", null)
     .select("id")
     .maybeSingle();
   if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
-  if (!data) return { ok: false, message: BRAK_PROJEKTU };
-  odswiez();
+  if (!data) return { ok: false, message: PROJECT_NOT_FOUND };
+  refresh();
   return { ok: true };
 }
 
-// Tylko z Kosza, razem z zadaniami, kamieniami i dziennikiem
+// Only from the trash, together with tasks, milestones and the log
 export async function deleteProjectForever(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_PROJEKTU };
+  const { supabase, userId } = await authenticate();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: PROJECT_NOT_FOUND };
   const { data, error } = await supabase
     .from("projects")
     .delete()
@@ -209,53 +213,54 @@ export async function deleteProjectForever(id: string): Promise<ActionResult> {
     .select("id")
     .maybeSingle();
   if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!data) return { ok: false, message: BRAK_PROJEKTU };
-  odswiez();
+  if (!data) return { ok: false, message: PROJECT_NOT_FOUND };
+  refresh();
   return { ok: true };
 }
 
-// „Wymaga uwagi”: bloki po 2 h w podanych terminach (freeSlots), każdy z kolejnym otwartym zadaniem bez bloku.
-// Terminów ponad liczbę takich zadań nie zapisuje.
+// 2 h blocks in the given slots (freeSlots), each with the next open task without a block. Slots beyond the number of
+// such tasks are not saved.
 export async function planAttention(id: string, slots: { date: IsoDate; startMin: number }[]): Promise<SaveResult> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   const parsed = slotsSchema.safeParse(slots);
   if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
-  if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_PROJEKTU };
-  const dane = await loadProjects(supabase, userId, id).catch(() => null);
-  if (!dane) return { ok: false, message: BLAD_ZAPISU };
-  const p = dane.projects[0];
-  if (!p) return { ok: false, message: BRAK_PROJEKTU };
-  if (p.status !== "wip") return { ok: false, message: PROJEKT_ZMIENIONY };
-  if (parsed.data.some((s) => s.date <= dane.today)) return { ok: false, message: "Te terminy już minęły. Odśwież stronę." };
-  const zadania = p.tasks.filter((z) => z.status !== "done" && !z.block).sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  if (!idSchema.safeParse(id).success) return { ok: false, message: PROJECT_NOT_FOUND };
+  const data = await loadProjects(supabase, userId, id).catch(() => null);
+  if (!data) return { ok: false, message: BLAD_ZAPISU };
+  const p = data.projects[0];
+  if (!p) return { ok: false, message: PROJECT_NOT_FOUND };
+  if (p.status !== "wip") return { ok: false, message: PROJECT_CHANGED };
+  if (parsed.data.some((s) => s.date <= data.today)) return { ok: false, message: "Te terminy już minęły. Odśwież stronę." };
+  const tasks = p.tasks.filter((task) => task.status !== "done" && !task.block).sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
   if (parsed.data.some((s) => p.due !== null && s.date > p.due)) return { ok: false, message: "Termin projektu się zmienił. Odśwież stronę." };
-  if (zadania.length === 0) return { ok: false, message: "Wszystkie otwarte zadania mają już bloki." };
-  const pary = parsed.data
+  if (tasks.length === 0) return { ok: false, message: "Wszystkie otwarte zadania mają już bloki." };
+  const pairs = parsed.data
     .sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin)
-    .slice(0, zadania.length)
-    .map((s, i) => ({ ...s, zadanie: zadania[i] }));
-  return zapisz(supabase, id, null, {
-    blocks: pary.map((s) => ({
+    .slice(0, tasks.length)
+    .map((s, i) => ({ ...s, task: tasks[i] }));
+  return saveChange(supabase, id, null, {
+    blocks: pairs.map((s) => ({
       op: "add",
-      task_id: s.zadanie.id,
+      task_id: s.task.id,
       start_local: `${s.date}T${formatClockTime(Math.floor(s.startMin / 60), s.startMin % 60, "24")}`,
       duration_min: 120,
-      timezone: dane.timezone,
+      timezone: data.timezone,
     })),
-    log: pary.map((s) => `blok: ${s.zadanie.title} ${blockLabel({ ...s, endMin: s.startMin + 120 }, dane.today)}`),
+    log: pairs.map((s) => `blok: ${s.task.title} ${blockLabel({ ...s, endMin: s.startMin + 120 }, data.today)}`),
   });
 }
 
-// Zajęte terminy na 60 dni: podpowiedź i ostrzeżenia stałego bloku, wolne terminy. Z projectId (okno edycji) bez jego stałego bloku.
+// Busy slots for 60 days: the suggestion and warnings of the series, free slots. With projectId (the edit dialog)
+// without its own series.
 export async function loadProjectBusy(projectId?: string): Promise<{ ok: true; busy: BusySlot[] } | { ok: false }> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await authenticate();
   if (projectId !== undefined && !idSchema.safeParse(projectId).success) return { ok: false };
   try {
-    const teraz = await wczytajTeraz(supabase, userId);
-    if (!teraz) return { ok: false };
-    const stale = projectId ? await supabase.from("project_blocks").select("block_id").eq("user_id", userId).eq("project_id", projectId).eq("origin", "series") : null;
-    if (stale?.error) return { ok: false };
-    return { ok: true, busy: await loadBusy(supabase, userId, teraz, 60, (stale?.data ?? []).map((x) => x.block_id)) };
+    const now = await loadNow(supabase, userId);
+    if (!now) return { ok: false };
+    const ownSeries = projectId ? await supabase.from("project_blocks").select("block_id").eq("user_id", userId).eq("project_id", projectId).eq("origin", "series") : null;
+    if (ownSeries?.error) return { ok: false };
+    return { ok: true, busy: await loadBusy(supabase, userId, now, 60, (ownSeries?.data ?? []).map((x) => x.block_id)) };
   } catch {
     return { ok: false };
   }

@@ -1,4 +1,3 @@
-// Dane portfela i strony projektu: projekty z zadaniami, czasem i blokami z Kalendarza.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
@@ -16,20 +15,19 @@ import type { BlockItem, Priority, Project, ProjectsData, ProjectStatus, SeriesD
 
 export type ProjectOption = { id: string; title: string; status: ProjectStatus; color: number };
 
-// Licznik „Projekty” w pasku: wszystkie spoza Kosza; błąd odczytu rzuca
 export async function loadProjectCount(supabase: SupabaseClient<Database>, userId: string): Promise<number> {
-  // Pasek liczy równolegle z pierwszym założeniem modułu: bez czekania nie policzyłby przejętych projektów
+  // The sidebar counts in parallel with the first setup of the module: without waiting it would miss the imported
+  // projects
   if (!(await ensureProjects())) throw new Error("Projekty nie są założone");
   const { count, error } = await supabase.from("projects").select("id", { count: "exact", head: true }).eq("user_id", userId).is("deleted_at", null);
   if (error) throw new Error(error.message);
   return count ?? 0;
 }
 
-// Projekty do przypięcia bloku: w toku, potem planowane
 export async function loadProjectOptions(supabase: SupabaseClient<Database>, userId: string): Promise<ProjectOption[]> {
-  // Tylko czekamy: bez modułu lista jest pusta, a Kalendarz ma działać
+  // Only waiting: without the module the list is empty, and the calendar has to work
   await ensureProjects();
-  const projekty = await readAllPages((pierwszy, ostatni) =>
+  const projectRows = await readAllPages((first, last) =>
     supabase
       .from("projects")
       .select("id, title, status, color")
@@ -38,100 +36,99 @@ export async function loadProjectOptions(supabase: SupabaseClient<Database>, use
       .in("status", ["wip", "plan"])
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
-      .range(pierwszy, ostatni),
+      .range(first, last),
   );
-  return projekty.map((p) => ({ ...p, status: p.status as ProjectStatus })).sort((a, b) => Number(a.status === "plan") - Number(b.status === "plan"));
+  return projectRows.map((p) => ({ ...p, status: p.status as ProjectStatus })).sort((a, b) => Number(a.status === "plan") - Number(b.status === "plan"));
 }
 
-// Z projectId jeden projekt z dziennikiem i 6 tygodniami, bez niego wszystkie z bieżącym tygodniem.
-// Nieistniejący projekt daje pustą listę, błąd odczytu rzuca.
+// With projectId one project with its log and 6 weeks, without it all of them with the current week. A missing project
+// gives an empty list, a read error throws.
 export async function loadProjects(supabase: SupabaseClient<Database>, userId: string, projectId?: string): Promise<ProjectsData> {
   if (!(await ensureProjects())) throw new Error("Projekty nie są założone");
 
-  const { data: profil, error: bladProfilu } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("timezone, week_start, clock, block_status_since")
     .eq("user_id", userId)
     .maybeSingle();
-  if (bladProfilu) throw new Error(bladProfilu.message);
-  const timezone = safeTimezone(profil?.timezone);
+  if (profileError) throw new Error(profileError.message);
+  const timezone = safeTimezone(profile?.timezone);
   const today = todayIso(timezone);
   const nowMin = minutesNow(timezone);
-  const puste: ProjectsData = {
+  const empty: ProjectsData = {
     today,
     nowMin,
     timezone,
-    clock: profil?.clock === "12" ? "12" : "24",
-    weekStart: profil?.week_start === "sun" ? "sun" : "mon",
+    clock: profile?.clock === "12" ? "12" : "24",
+    weekStart: profile?.week_start === "sun" ? "sun" : "mon",
     areas: [],
     projects: [],
     lastAreaId: null,
   };
-  // Dowolny tekst z adresu; w zapytaniu byłby błędem bazy
-  if (projectId !== undefined && !idSchema.safeParse(projectId).success) return puste;
+  // Any text from the address; in the query it would be a database error
+  if (projectId !== undefined && !idSchema.safeParse(projectId).success) return empty;
 
-  const tydzien = viewRange("tydzien", today, puste.weekStart).from;
-  const od = projectId ? addDays(tydzien, -35) : tydzien;
+  const weekFrom = viewRange("tydzien", today, empty.weekStart).from;
+  const windowFrom = projectId ? addDays(weekFrom, -35) : weekFrom;
 
-  const [obszary, projekty, zadania, powiazania, wyjatki, decyzje, listy, dziennik] = await Promise.all([
+  const [areas, projectRows, taskRows, links, exceptions, decisions, listRows, logRows] = await Promise.all([
     supabase.from("project_areas").select("id, name").eq("user_id", userId).order("position", { ascending: true }).order("id", { ascending: true }),
-    readAllPages((pierwszy, ostatni) => {
-      const zapytanie = supabase.from("projects").select("*, project_milestones(id, name, start_on, end_on)").eq("user_id", userId).is("deleted_at", null);
-      return (projectId ? zapytanie.eq("id", projectId) : zapytanie)
+    readAllPages((first, last) => {
+      const query = supabase.from("projects").select("*, project_milestones(id, name, start_on, end_on)").eq("user_id", userId).is("deleted_at", null);
+      return (projectId ? query.eq("id", projectId) : query)
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
         .order("position", { referencedTable: "project_milestones", ascending: true })
         .order("id", { referencedTable: "project_milestones", ascending: true })
-        .range(pierwszy, ostatni);
+        .range(first, last);
     }),
-    readAllPages((pierwszy, ostatni) => {
-      const zapytanie = supabase
+    readAllPages((first, last) => {
+      const query = supabase
         .from("project_tasks")
         .select("id, project_id, milestone_id, title, status, priority, due_on, done_on, note, updated_at")
         .eq("user_id", userId)
         .is("deleted_at", null);
-      return (projectId ? zapytanie.eq("project_id", projectId) : zapytanie)
+      return (projectId ? query.eq("project_id", projectId) : query)
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
-        .range(pierwszy, ostatni);
+        .range(first, last);
     }),
-    readAllPages((pierwszy, ostatni) => {
-      const zapytanie = supabase.from("project_blocks").select("project_id, origin, blocks(*)").eq("user_id", userId);
-      return (projectId ? zapytanie.eq("project_id", projectId) : zapytanie).order("block_id", { ascending: true }).range(pierwszy, ostatni);
+    readAllPages((first, last) => {
+      const query = supabase.from("project_blocks").select("project_id, origin, blocks(*)").eq("user_id", userId);
+      return (projectId ? query.eq("project_id", projectId) : query).order("block_id", { ascending: true }).range(first, last);
     }),
-    // Od początku okna bez końca: zadania i przeniesienia w stałym bloku mogą leżeć dowolnie daleko
-    readAllPages((pierwszy, ostatni) =>
+    // From the start of the window without an end: tasks and moves in a series may lie arbitrarily far
+    readAllPages((first, last) =>
       supabase
         .from("block_exceptions")
         .select("*")
         .eq("user_id", userId)
-        .or(`occurrence_date.gte.${od},new_start_local.gte.${od}T00:00:00`)
+        .or(`occurrence_date.gte.${windowFrom},new_start_local.gte.${windowFrom}T00:00:00`)
         .order("block_id", { ascending: true })
         .order("occurrence_date", { ascending: true })
-        .range(pierwszy, ostatni),
+        .range(first, last),
     ),
-    readAllPages((pierwszy, ostatni) =>
+    readAllPages((first, last) =>
       supabase
         .from("block_statuses")
         .select("block_id, occurrence_date, status")
         .eq("user_id", userId)
-        .gte("occurrence_date", od)
+        .gte("occurrence_date", windowFrom)
         .not("status", "is", null)
         .order("occurrence_date", { ascending: true })
         .order("block_id", { ascending: true })
-        .range(pierwszy, ostatni),
+        .range(first, last),
     ),
-    readAllPages((pierwszy, ostatni) =>
+    readAllPages((first, last) =>
       supabase
         .from("tasks")
         .select("*")
         .eq("user_id", userId)
-        .gte("occurrence_date", od)
+        .gte("occurrence_date", windowFrom)
         .order("position", { ascending: true })
         .order("id", { ascending: true })
-        .range(pierwszy, ostatni),
+        .range(first, last),
     ),
-    // Karta pokazuje 6 ostatnich wpisów, resztę liczy baza
     projectId
       ? supabase
           .from("project_log")
@@ -143,57 +140,57 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
           .limit(6)
       : { data: [], count: 0, error: null },
   ]);
-  for (const wynik of [obszary, dziennik]) {
-    if (wynik.error) throw new Error(wynik.error.message);
+  for (const result of [areas, logRows]) {
+    if (result.error) throw new Error(result.error.message);
   }
 
-  // Decyzja i zadania wystąpienia przeniesionego do okna leżą pod jego oryginalną datą, sprzed okna
-  const sprzed = wyjatki.filter((w) => w.occurrence_date < od);
-  if (sprzed.length > 0) {
-    const ich = [...new Set(sprzed.map((w) => w.block_id))];
-    const dni = [...new Set(sprzed.map((w) => w.occurrence_date))];
-    const [dawneDecyzje, dawneListy] = await Promise.all([
-      readAllPages((pierwszy, ostatni) =>
+  // The decision and tasks of an occurrence moved into the window lie under its original date, before the window
+  const beforeWindow = exceptions.filter((row) => row.occurrence_date < windowFrom);
+  if (beforeWindow.length > 0) {
+    const blockIds = [...new Set(beforeWindow.map((row) => row.block_id))];
+    const days = [...new Set(beforeWindow.map((row) => row.occurrence_date))];
+    const [earlierDecisions, earlierListRows] = await Promise.all([
+      readAllPages((first, last) =>
         supabase
           .from("block_statuses")
           .select("block_id, occurrence_date, status")
           .eq("user_id", userId)
-          .in("block_id", ich)
-          .in("occurrence_date", dni)
+          .in("block_id", blockIds)
+          .in("occurrence_date", days)
           .not("status", "is", null)
           .order("occurrence_date", { ascending: true })
           .order("block_id", { ascending: true })
-          .range(pierwszy, ostatni),
+          .range(first, last),
       ),
-      readAllPages((pierwszy, ostatni) =>
+      readAllPages((first, last) =>
         supabase
           .from("tasks")
           .select("*")
           .eq("user_id", userId)
-          .in("block_id", ich)
-          .in("occurrence_date", dni)
+          .in("block_id", blockIds)
+          .in("occurrence_date", days)
           .order("position", { ascending: true })
           .order("id", { ascending: true })
-          .range(pierwszy, ostatni),
+          .range(first, last),
       ),
     ]);
-    decyzje.push(...dawneDecyzje);
-    listy.push(...dawneListy);
+    decisions.push(...earlierDecisions);
+    listRows.push(...earlierListRows);
   }
 
-  // Zadanie projektu może leżeć w bloku innego projektu albo odpiętym w Kalendarzu
-  const znaneZadania = new Set(zadania.map((z) => z.id));
-  const bloki = new Map<string, BlockRow>(powiazania.map((p) => [p.blocks.id, p.blocks]));
-  const brakujace = [...new Set(listy.filter((w) => w.project_task_id && znaneZadania.has(w.project_task_id)).map((w) => w.block_id))].filter((id) => !bloki.has(id));
-  if (brakujace.length > 0) {
-    const inne = await readAllPages((pierwszy, ostatni) =>
-      supabase.from("blocks").select("*").eq("user_id", userId).in("id", brakujace).order("id", { ascending: true }).range(pierwszy, ostatni),
+  // A project task may lie in a block of another project or in one unpinned in the calendar
+  const knownTasks = new Set(taskRows.map((row) => row.id));
+  const blocks = new Map<string, BlockRow>(links.map((p) => [p.blocks.id, p.blocks]));
+  const missing = [...new Set(listRows.filter((row) => row.project_task_id && knownTasks.has(row.project_task_id)).map((row) => row.block_id))].filter((id) => !blocks.has(id));
+  if (missing.length > 0) {
+    const otherBlocks = await readAllPages((first, last) =>
+      supabase.from("blocks").select("*").eq("user_id", userId).in("id", missing).order("id", { ascending: true }).range(first, last),
     );
-    for (const b of inne) bloki.set(b.id, b);
+    for (const b of otherBlocks) blocks.set(b.id, b);
   }
 
-  const zDecyzja = new Set(decyzje.map((s) => `${s.block_id}:${s.occurrence_date}`));
-  const statusy = decyzje.map((s): BlockStatusRow => ({
+  const decided = new Set(decisions.map((s) => `${s.block_id}:${s.occurrence_date}`));
+  const statuses = decisions.map((s): BlockStatusRow => ({
     blockId: s.block_id,
     date: s.occurrence_date,
     status: s.status as BlockStatusRow["status"],
@@ -202,56 +199,56 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
     movedAt: null,
     decidedAt: null,
   }));
-  const przyszle = (o: Occurrence) => isUpcoming(o, today, nowMin, zDecyzja);
-  const wyjatekDnia = new Map(wyjatki.map((w) => [`${w.block_id}:${w.occurrence_date}`, w]));
-  const naLiscie = new Map<string, TaskRow[]>();
-  for (const w of listy) naLiscie.set(`${w.block_id}:${w.occurrence_date}`, [...(naLiscie.get(`${w.block_id}:${w.occurrence_date}`) ?? []), w]);
-  const obce = (o: Occurrence) => (naLiscie.get(o.key) ?? []).filter((w) => w.project_task_id === null).length;
-  // Dni, o których Kalendarz coś pamięta: wyjątek, decyzja albo zadanie
-  const zapisane = new Map<string, Set<IsoDate>>();
-  for (const w of [...wyjatki, ...decyzje, ...listy]) zapisane.set(w.block_id, (zapisane.get(w.block_id) ?? new Set()).add(w.occurrence_date));
-  // Wystąpienie z dnia `day` serii, gdziekolwiek wypada; undefined = odwołane albo spoza serii
-  const wystapienie = (b: BlockRow, day: IsoDate) => {
-    const wyjatek = wyjatekDnia.get(`${b.id}:${day}`);
-    const date = wyjatek?.new_start_local?.slice(0, 10) ?? day;
-    return expandOccurrences([b], wyjatek ? [wyjatek] : [], date, date).find((o) => o.key === `${b.id}:${day}`);
+  const isFuture = (o: Occurrence) => isUpcoming(o, today, nowMin, decided);
+  const exceptionOn = new Map(exceptions.map((row) => [`${row.block_id}:${row.occurrence_date}`, row]));
+  const onList = new Map<string, TaskRow[]>();
+  for (const row of listRows) onList.set(`${row.block_id}:${row.occurrence_date}`, [...(onList.get(`${row.block_id}:${row.occurrence_date}`) ?? []), row]);
+  const foreignTasks = (o: Occurrence) => (onList.get(o.key) ?? []).filter((row) => row.project_task_id === null).length;
+  // Days the calendar remembers something about: an exception, a decision or a task
+  const recordedDays = new Map<string, Set<IsoDate>>();
+  for (const row of [...exceptions, ...decisions, ...listRows]) recordedDays.set(row.block_id, (recordedDays.get(row.block_id) ?? new Set()).add(row.occurrence_date));
+  // The occurrence of series day `day`, wherever it falls; undefined = cancelled or outside the series
+  const occurrenceOn = (b: BlockRow, day: IsoDate) => {
+    const exception = exceptionOn.get(`${b.id}:${day}`);
+    const date = exception?.new_start_local?.slice(0, 10) ?? day;
+    return expandOccurrences([b], exception ? [exception] : [], date, date).find((o) => o.key === `${b.id}:${day}`);
   };
 
-  const projects = projekty.map((r): Project => {
-    const moje = powiazania.filter((p) => p.project_id === r.id);
-    const pochodzenie = new Map(moje.map((p) => [p.blocks.id, p.origin as BlockItem["origin"]]));
-    const stale = moje.filter((p) => p.origin === "series").map((p) => p.blocks);
-    const cykliczne = moje.filter((p) => p.blocks.recurrence !== null).map((p) => p.blocks);
-    const jednorazowe = moje.filter((p) => p.blocks.recurrence === null).map((p) => p.blocks);
+  const projects = projectRows.map((r): Project => {
+    const ownLinks = links.filter((p) => p.project_id === r.id);
+    const originOf = new Map(ownLinks.map((p) => [p.blocks.id, p.origin as BlockItem["origin"]]));
+    const seriesBlocks = ownLinks.filter((p) => p.origin === "series").map((p) => p.blocks);
+    const recurringBlocks = ownLinks.filter((p) => p.blocks.recurrence !== null).map((p) => p.blocks);
+    const oneOffBlocks = ownLinks.filter((p) => p.blocks.recurrence === null).map((p) => p.blocks);
 
-    const tasks = zadania
-      .filter((z) => z.project_id === r.id)
-      .map((z): Task => ({
-        id: z.id,
-        title: z.title,
-        milestoneId: z.milestone_id,
-        status: z.status as TaskStatus,
-        priority: z.priority as Priority,
-        due: z.due_on,
-        doneOn: z.done_on,
-        note: z.note,
-        updatedAt: z.updated_at,
+    const tasks = taskRows
+      .filter((row) => row.project_id === r.id)
+      .map((row): Task => ({
+        id: row.id,
+        title: row.title,
+        milestoneId: row.milestone_id,
+        status: row.status as TaskStatus,
+        priority: row.priority as Priority,
+        due: row.due_on,
+        doneOn: row.done_on,
+        note: row.note,
+        updatedAt: row.updated_at,
         block: null,
         future: [],
       }));
-    const mojeZadania = new Map(tasks.map((t) => [t.id, t]));
-    for (const w of listy) {
-      const t = w.project_task_id === null ? undefined : mojeZadania.get(w.project_task_id);
-      const b = bloki.get(w.block_id);
-      const o = t && b && wystapienie(b, w.occurrence_date);
-      if (!t || !o || !przyszle(o)) continue;
+    const taskById = new Map(tasks.map((t) => [t.id, t]));
+    for (const row of listRows) {
+      const t = row.project_task_id === null ? undefined : taskById.get(row.project_task_id);
+      const b = blocks.get(row.block_id);
+      const o = t && b && occurrenceOn(b, row.occurrence_date);
+      if (!t || !o || !isFuture(o)) continue;
       t.future.push({
         blockId: o.blockId,
-        rowId: w.id,
+        rowId: row.id,
         date: o.date,
         startMin: o.startMin,
         endMin: o.startMin + o.durationMin,
-        own: pochodzenie.get(o.blockId) === "project" && !o.recurring && listy.filter((x) => x.block_id === o.blockId).length === 1,
+        own: originOf.get(o.blockId) === "project" && !o.recurring && listRows.filter((x) => x.block_id === o.blockId).length === 1,
       });
     }
     for (const t of tasks) {
@@ -260,60 +257,60 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
     }
 
     const future = [
-      ...expandOccurrences(cykliczne, wyjatki, today, addDays(today, 28)),
-      ...expandOccurrences(jednorazowe, wyjatki, today, "9999-12-31"),
+      ...expandOccurrences(recurringBlocks, exceptions, today, addDays(today, 28)),
+      ...expandOccurrences(oneOffBlocks, exceptions, today, "9999-12-31"),
     ]
-      .filter(przyszle)
+      .filter(isFuture)
       .sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin)
       .map((o): BlockItem => ({
         blockId: o.blockId,
         title: o.title,
-        taskTitle: (naLiscie.get(o.key) ?? []).flatMap((w) => mojeZadania.get(w.project_task_id ?? "")?.title ?? []).at(0) ?? null,
+        taskTitle: (onList.get(o.key) ?? []).flatMap((row) => taskById.get(row.project_task_id ?? "")?.title ?? []).at(0) ?? null,
         date: o.date,
         startMin: o.startMin,
         endMin: o.startMin + o.durationMin,
-        origin: pochodzenie.get(o.blockId)!,
-        foreign: obce(o) > 0,
+        origin: originOf.get(o.blockId)!,
+        foreign: foreignTasks(o) > 0,
       }));
 
-    const seriesDays = stale.flatMap((b) =>
-      [...new Set([today, ...(zapisane.get(b.id) ?? [])])].sort().flatMap((day): SeriesDay[] => {
-        const o = wystapienie(b, day);
+    const seriesDays = seriesBlocks.flatMap((b) =>
+      [...new Set([today, ...(recordedDays.get(b.id) ?? [])])].sort().flatMap((day): SeriesDay[] => {
+        const o = occurrenceOn(b, day);
         if (!o || (day < today && o.date < today)) return [];
-        const dzien = { blockId: b.id, day, date: o.date, settled: !przyszle(o), foreign: obce(o) };
-        return dzien.settled || dzien.foreign > 0 ? [dzien] : [];
+        const seriesDay = { blockId: b.id, day, date: o.date, settled: !isFuture(o), foreign: foreignTasks(o) };
+        return seriesDay.settled || seriesDay.foreign > 0 ? [seriesDay] : [];
       }),
     );
 
-    // Stały blok: najnowsza żywa seria, a bez niej najnowsza, która dobiegła do terminu projektu. Bez zapamiętanego planu
-    // jest wyłączony, choćby w Kalendarzu zostały wystąpienia z cudzymi zadaniami.
-    const serie = (r.status === "wip" && r.block_plan !== null ? stale.filter((b) => b.recurrence !== null) : [])
+    // The newest live series, and without one the newest that reached the project due date. Without a remembered plan
+    // it is switched off, even if occurrences with foreign tasks remain in the calendar.
+    const seriesList = (r.status === "wip" && r.block_plan !== null ? seriesBlocks.filter((b) => b.recurrence !== null) : [])
       .sort((a, b) => b.start_local.localeCompare(a.start_local))
       .map((b) => {
         const until = (b.recurrence as Recurrence).until ?? null;
-        const swoje = wyjatki.filter((w) => w.block_id === b.id);
-        // Tydzień za ostatnim zapisanym dniem wystarczy: dalej seria ma już tylko zwykłe wystąpienia
-        const ostatni = [today, b.start_local, ...(zapisane.get(b.id) ?? []), ...swoje.map((w) => w.new_start_local ?? "")].sort().at(-1)!.slice(0, 10);
-        const reszta = expandOccurrences([b], swoje, today, addDays(ostatni, 7)).filter(przyszle);
-        const minela = until !== null && until < today;
-        // Odwołane dni też są przed serią: po przedłużeniu mają zostać odwołane
-        const zywa = !minela && (reszta.length > 0 || swoje.some((w) => w.kind === "cancelled" && w.occurrence_date >= today));
-        return { b, until, zywa, ended: !zywa && until !== null && until === r.due_on };
+        const ownExceptions = exceptions.filter((row) => row.block_id === b.id);
+        // A week past the last recorded day is enough: further on the series has only regular occurrences
+        const last = [today, b.start_local, ...(recordedDays.get(b.id) ?? []), ...ownExceptions.map((row) => row.new_start_local ?? "")].sort().at(-1)!.slice(0, 10);
+        const remaining = expandOccurrences([b], ownExceptions, today, addDays(last, 7)).filter(isFuture);
+        const hasEnded = until !== null && until < today;
+        // Cancelled days are still ahead of the series too: they have to stay cancelled after it is extended
+        const alive = !hasEnded && (remaining.length > 0 || ownExceptions.some((row) => row.kind === "cancelled" && row.occurrence_date >= today));
+        return { b, until, alive, ended: !alive && until !== null && until === r.due_on };
       });
-    const stala = serie.find((s) => s.zywa) ?? serie.find((s) => s.ended);
+    const current = seriesList.find((s) => s.alive) ?? seriesList.find((s) => s.ended);
 
-    const zrobione = buildTodayBlocks({
+    const doneBlocks = buildTodayBlocks({
       occurrences: expandOccurrences(
-        moje.map((p) => p.blocks),
-        wyjatki,
-        od,
+        ownLinks.map((p) => p.blocks),
+        exceptions,
+        windowFrom,
         today,
       ),
-      tasks: listy,
-      statuses: statusy,
+      tasks: listRows,
+      statuses,
       today,
       nowMin,
-      since: profil?.block_status_since ?? today,
+      since: profile?.block_status_since ?? today,
     }).filter((b) => b.status === "done" || b.status === "partial");
 
     return {
@@ -329,35 +326,35 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
       description: r.description,
       planHours: r.plan_hours,
       planHistory: r.plan_history as Project["planHistory"],
-      series: stala
+      series: current
         ? {
-            blockId: stala.b.id,
-            days: recurrenceDays(stala.b.recurrence as Recurrence, stala.b.start_local),
-            startMin: minutyZStartu(stala.b.start_local),
-            durationMin: stala.b.duration_min,
-            until: stala.until,
-            ended: !stala.zywa,
-            firstDay: stala.b.start_local.slice(0, 10),
+            blockId: current.b.id,
+            days: recurrenceDays(current.b.recurrence as Recurrence, current.b.start_local),
+            startMin: minutyZStartu(current.b.start_local),
+            durationMin: current.b.duration_min,
+            until: current.until,
+            ended: !current.alive,
+            firstDay: current.b.start_local.slice(0, 10),
           }
         : null,
       plan: r.block_plan as SeriesPlan | null,
       color: r.color,
-      // Surowy tekst z bazy: save_project porównuje mikrosekundy, a Date by je uciął
+      // Raw text from the database: save_project compares microseconds, and Date would cut them off
       updatedAt: r.updated_at,
-      // Aplikacja zapisuje zawsze obie daty; baza dopuszcza puste
+      // The app always writes both dates; the database allows empty ones
       milestones: r.project_milestones.map((m) => ({ id: m.id, name: m.name, from: m.start_on ?? m.end_on ?? today, to: m.end_on ?? m.start_on ?? today })),
       tasks,
       future,
       seriesDays,
-      doneWeek: zrobione.filter((b) => b.day >= tydzien).map((b) => ({ key: b.key, title: b.title, date: b.day, startMin: b.startMin, endMin: b.startMin + b.durationMin })),
+      doneWeek: doneBlocks.filter((b) => b.day >= weekFrom).map((b) => ({ key: b.key, title: b.title, date: b.day, startMin: b.startMin, endMin: b.startMin + b.durationMin })),
       weeks: Array.from({ length: projectId ? 6 : 1 }, (_, i) => {
-        const from = addDays(od, i * 7);
-        return { from, done: zrobione.filter((b) => b.day >= from && b.day < addDays(from, 7)).reduce((suma, b) => suma + b.durationMin, 0) };
+        const from = addDays(windowFrom, i * 7);
+        return { from, done: doneBlocks.filter((b) => b.day >= from && b.day < addDays(from, 7)).reduce((sum, b) => sum + b.durationMin, 0) };
       }),
-      log: dziennik.data ?? [],
-      logCount: dziennik.count ?? 0,
+      log: logRows.data ?? [],
+      logCount: logRows.count ?? 0,
     };
   });
 
-  return { ...puste, areas: obszary.data ?? [], projects, lastAreaId: projects.at(-1)?.areaId ?? null };
+  return { ...empty, areas: areas.data ?? [], projects, lastAreaId: projects.at(-1)?.areaId ?? null };
 }

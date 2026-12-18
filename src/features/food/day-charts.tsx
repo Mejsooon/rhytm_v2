@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { Activity } from "lucide-react";
 
-import { DNI } from "@/features/projects/model";
+import { DAYS } from "@/features/projects/model";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { weekLabel } from "@/features/learn/model";
 import { plPlural } from "@/features/sport/model";
@@ -154,7 +154,7 @@ export function WeekChart({ data, index }: { data: FoodData; index: FoodIndex })
     const t = dayTotals(data.entries, date, data.today, index);
     const { kcal: goal, training } = dayTarget(data, date);
     const workout = (data.trainings[date] ?? []).filter((x) => x.kcal > 0).map((x) => x.title);
-    return { date, name: `${DNI[weekdayOf(date)].replace(".", "")} ${Number(date.slice(8))}`, eaten: t.eaten.kcal, plan: t.plan.kcal, total: t.total.kcal, pending: t.pendingKcal, confirmed: t.pending.length === 0, goal, training, workout };
+    return { date, name: `${DAYS[weekdayOf(date)].replace(".", "")} ${Number(date.slice(8))}`, eaten: t.eaten.kcal, plan: t.plan.kcal, total: t.total.kcal, pending: t.pendingKcal, confirmed: t.pending.length === 0, goal, training, workout };
   });
   const max = Math.ceil(Math.max(...days.map((x) => Math.max(x.goal, x.total + x.pending))) / 1200) * 1200;
   const px = (v: number) => `${((v / max) * H).toFixed(1)}px`;

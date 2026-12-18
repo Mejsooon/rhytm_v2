@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import type { ReadoutCardItem } from "@/features/habits/habits-readouts";
 import { liczba } from "@/features/money/model";
 import { MoneyReadouts } from "@/features/money/readouts";
-import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
+import { HEADER, PANEL } from "@/features/projects/portfolio-side";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import { BookingDialog } from "./booking-dialog";
@@ -267,7 +267,7 @@ export function TripView({ page: zSerwera, entry = null }: { page: TripPage; ent
 
         {pokazKroki && tripState(trip, page.today) !== "past" && (
           <section aria-labelledby="st-t" className={cn(PANEL, "[animation-delay:80ms]")}>
-            <div className={NAGLOWEK}>
+            <div className={HEADER}>
               <span id="st-t" className="kk">
                 {":: "}
                 <b>Od czego zacząć</b>

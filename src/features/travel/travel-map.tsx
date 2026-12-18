@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
 import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
+import { HEADER, PANEL } from "@/features/projects/portfolio-side";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import { BaseMap, MapMarker, useMapSize, useMapView, type MapBounds, type MapLine } from "./base-map";
@@ -48,7 +48,7 @@ export function TravelMap({ split, today, selected, onPick, onAdd }: { split: Sp
 
   return (
     <section aria-labelledby="mp-t" className={cn(PANEL, "min-w-0 [animation-delay:90ms]")}>
-      <div className={NAGLOWEK}>
+      <div className={HEADER}>
         <span id="mp-t" className="kk whitespace-nowrap">
           {":: 02 · "}
           <b>Mapa wyjazdów</b>

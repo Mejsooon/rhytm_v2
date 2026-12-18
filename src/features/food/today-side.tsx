@@ -9,7 +9,7 @@ import { MONTHS } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MENU, POZYCJA } from "@/features/projects/projects-table";
+import { MENU, MENU_ITEM } from "@/features/projects/projects-table";
 import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -209,7 +209,7 @@ function TopRecipes({ data, index, onAdd }: { data: FoodData; index: FoodIndex; 
                 {MEALS.map((m) => {
                   const count = mealEntries(data.entries, data.today, m.key).length;
                   return (
-                    <DropdownMenuItem key={m.key} className={cn(POZYCJA, "flex-col items-start gap-0")} onSelect={() => onAdd(r, m.key)}>
+                    <DropdownMenuItem key={m.key} className={cn(MENU_ITEM, "flex-col items-start gap-0")} onSelect={() => onAdd(r, m.key)}>
                       {m.label}
                       <small className="text-xs leading-4 font-normal text-muted-foreground">{`${formatClockTime(Math.floor(m.startMin / 60), m.startMin % 60, data.clock)} · ${count ? `${count} poz.` : "wolne"}`}</small>
                     </DropdownMenuItem>

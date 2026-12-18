@@ -6,7 +6,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LABEL } from "@/features/learn/genres-dialog";
-import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
+import { HEADER, PANEL } from "@/features/projects/portfolio-side";
 import { FLD, POLE, SEG } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
@@ -48,7 +48,7 @@ export function SidePanel({
       className={cn(PANEL, "scroll-mt-4", highlight && "shadow-[0_0_0_2px_#18181b,0_1px_2px_rgba(0,0,0,.05)]")}
       style={{ animationDelay: `${delay}ms` }}
     >
-      <div className={NAGLOWEK}>
+      <div className={HEADER}>
         <span id={`${id}-t`} className="kk whitespace-nowrap">
           :: {nr} · <b className="font-medium text-[#18181b]">{title}</b>
           {count !== undefined && <> · {count}</>}

@@ -1,6 +1,5 @@
 "use client";
 
-// Okno zadania (CMProjectTask): kamień, status, priorytet, termin, blok w Kalendarzu i notatka
 import { useState } from "react";
 
 import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
@@ -13,21 +12,21 @@ import { LABEL } from "@/features/learn/genres-dialog";
 import { hhmm, parseHour } from "@/features/sport/model";
 import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
-import { OPIS, OptionalDate } from "./add-project-dialog";
+import { DESCRIPTION, OptionalDate } from "./add-project-dialog";
 import { dm, type Priority, type Project, type ProjectsData, type Task, type TaskStatus } from "./model";
 import { taskInputSchema } from "./schemas";
 import type { TaskInput } from "./task-actions";
-import { PRIORITY, STATUSY, TASK_STATUS } from "./tasks-board";
+import { PRIORITY, STATUSES, TASK_STATUS } from "./tasks-board";
 
-const BEZ_KAMIENIA = "bez";
-const ZLE_GODZINY = "Podaj godziny gg:mm, koniec po początku.";
+const NO_MILESTONE = "none";
+const BAD_TIMES = "Podaj godziny gg:mm, koniec po początku.";
 
-function Wybor<T extends string>({ nazwa, opcje, value, onChange }: { nazwa: string; opcje: { id: T; label: string; color?: string }[]; value: T; onChange: (v: T) => void }) {
+function Choice<T extends string>({ name, options, value, onChange }: { name: string; options: { id: T; label: string; color?: string }[]; value: T; onChange: (v: T) => void }) {
   return (
     <div className={FLD}>
-      <span className={LABEL}>{nazwa}</span>
-      <ToggleGroup type="single" variant="outline" spacing={0} aria-label={nazwa} value={value} onValueChange={(v) => v && onChange(v as T)} className="max-w-full flex-wrap">
-        {opcje.map((o) => (
+      <span className={LABEL}>{name}</span>
+      <ToggleGroup type="single" variant="outline" spacing={0} aria-label={name} value={value} onValueChange={(v) => v && onChange(v as T)} className="max-w-full flex-wrap">
+        {options.map((o) => (
           <ToggleGroupItem key={o.id} value={o.id} className={cn(SEG, "h-[34px] max-w-full gap-[7px]")}>
             {o.color && <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: o.color }} />}
             <span className="truncate">{o.label}</span>
@@ -38,13 +37,13 @@ function Wybor<T extends string>({ nazwa, opcje, value, onChange }: { nazwa: str
   );
 }
 
-// Kamieni bywa dużo i mają dowolne nazwy: osobne przyciski zawijają się równo, a bardzo długa nazwa kończy się „…”
-function WyborKamienia({ opcje, value, onChange }: { opcje: { id: string; label: string }[]; value: string; onChange: (v: string) => void }) {
+// There may be many milestones with any names: separate buttons wrap evenly, and a very long name ends with "…"
+function MilestonePicker({ options, value, onChange }: { options: { id: string; label: string }[]; value: string; onChange: (v: string) => void }) {
   return (
     <div className={FLD}>
       <span className={LABEL}>Kamień milowy</span>
       <ToggleGroup type="single" spacing={1.5} aria-label="Kamień milowy" value={value} onValueChange={(v) => v && onChange(v)} className="w-full flex-wrap">
-        {opcje.map((o) => (
+        {options.map((o) => (
           <ToggleGroupItem
             key={o.id}
             value={o.id}
@@ -69,60 +68,59 @@ export function TaskDialog({
   onClose,
 }: {
   project: Project;
-  // Zadanie z chwili otwarcia: pola pochodzą z niego, więc odświeżone dane ich nie zmieniają. null = nowe
+  // The task from when the dialog opened: the fields come from it, so refreshed data does not change them. null = new
   task: Task | null;
   data: ProjectsData;
-  // Kamień nowego zadania
   milestoneId: string | null;
-  // false = nie zapisano, powód idzie do `onError`
+  // false = not saved, the reason goes to `onError`
   onSave: (i: TaskInput, onError: (message: string) => void) => Promise<boolean>;
   onDelete: (t: Task) => void;
   onClose: () => void;
 }) {
-  // Bez minionych i odwróconych dat projektu, bo wtedy nie dałoby się wybrać żadnego dnia
+  // Without past and reversed project dates, because then no day could be picked
   const max = p.due !== null && p.due >= data.today && p.due >= (p.start ?? "") ? p.due : undefined;
-  const pojutrze = addDays(data.today, 2);
+  const dayAfterTomorrow = addDays(data.today, 2);
 
-  const [nazwa, setNazwa] = useState(t?.title ?? "");
-  const [kamien, setKamien] = useState(t ? t.milestoneId : milestoneId);
+  const [name, setName] = useState(t?.title ?? "");
+  const [milestone, setMilestone] = useState(t ? t.milestoneId : milestoneId);
   const [status, setStatus] = useState<TaskStatus>(t?.status ?? "todo");
-  const [priorytet, setPriorytet] = useState<Priority>(t?.priority ?? "mid");
-  const [termin, setTermin] = useState(t?.due ?? null);
-  const [notatka, setNotatka] = useState(t?.note ?? "");
-  const [zBlokiem, setZBlokiem] = useState(Boolean(t?.block));
-  const [dzien, setDzien] = useState<IsoDate>(t?.block?.date ?? (max && max < pojutrze ? max : pojutrze));
-  const [od, setOd] = useState(hhmm(t?.block?.startMin ?? 1080));
-  const [doGodziny, setDoGodziny] = useState(hhmm(t?.block?.endMin ?? 1200));
-  const [proba, setProba] = useState(false);
-  const [blad, setBlad] = useState("");
-  const { pending, save: wyslij } = useSave();
+  const [priority, setPriority] = useState<Priority>(t?.priority ?? "mid");
+  const [due, setDue] = useState(t?.due ?? null);
+  const [note, setNote] = useState(t?.note ?? "");
+  const [withBlock, setWithBlock] = useState(Boolean(t?.block));
+  const [day, setDay] = useState<IsoDate>(t?.block?.date ?? (max && max < dayAfterTomorrow ? max : dayAfterTomorrow));
+  const [startTime, setStartTime] = useState(hhmm(t?.block?.startMin ?? 1080));
+  const [endTime, setEndTime] = useState(hhmm(t?.block?.endMin ?? 1200));
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState("");
+  const { pending, save: send } = useSave();
 
-  const tytul = nazwa.trim();
-  const startMin = parseHour(od);
-  const blok = zBlokiem ? { date: dzien, startMin: startMin ?? -1, endMin: doGodziny.trim() === "24:00" ? 1440 : (parseHour(doGodziny) ?? -1) } : null;
-  const poprawny = taskInputSchema.shape.block.safeParse(blok);
-  const ruszony = blok !== null && !(t?.block && blok.date === t.block.date && blok.startMin === t.block.startMin && blok.endMin === t.block.endMin);
-  // „Teraz” jest z chwili wczytania strony; dokładne sprawdza serwer
-  const miniony = ruszony && startMin !== null && (blok.date < data.today || (blok.date === data.today && startMin <= data.nowMin));
-  const powod = poprawny.error?.issues[0]?.message;
-  const bladBloku = miniony
+  const title = name.trim();
+  const startMin = parseHour(startTime);
+  const block = withBlock ? { date: day, startMin: startMin ?? -1, endMin: endTime.trim() === "24:00" ? 1440 : (parseHour(endTime) ?? -1) } : null;
+  const validBlock = taskInputSchema.shape.block.safeParse(block);
+  const touched = block !== null && !(t?.block && block.date === t.block.date && block.startMin === t.block.startMin && block.endMin === t.block.endMin);
+  // "Now" is from when the page loaded; the server checks the exact one
+  const past = touched && startMin !== null && (block.date < data.today || (block.date === data.today && startMin <= data.nowMin));
+  const reason = validBlock.error?.issues[0]?.message;
+  const blockError = past
     ? `Blok w przeszłości: teraz jest ${dm(data.today)}, ${hhmm(data.nowMin)}.`
-    : powod === ZLE_GODZINY && max
+    : reason === BAD_TIMES && max
       ? `Podaj dzień do ${formatDatePl(max)} i godziny gg:mm, koniec po początku.`
-      : powod;
-  const zlyBlok = proba && bladBloku !== undefined;
+      : reason;
+  const badBlock = tried && blockError !== undefined;
 
-  async function zapisz() {
+  async function save() {
     if (pending) return;
-    setProba(true);
-    if (!tytul) return document.getElementById("zd-nazwa")?.focus();
-    if (bladBloku !== undefined) return document.getElementById("zd-od")?.focus();
-    setBlad("");
-    const w = await wyslij(async () => ({ ok: await onSave({ title: tytul, milestoneId: kamien, status, priority: priorytet, due: termin, note: notatka, block: blok }, setBlad) }));
-    if (w?.ok) onClose();
+    setTried(true);
+    if (!title) return document.getElementById("task-name")?.focus();
+    if (blockError !== undefined) return document.getElementById("task-from")?.focus();
+    setError("");
+    const result = await send(async () => ({ ok: await onSave({ title, milestoneId: milestone, status, priority, due, note, block }, setError) }));
+    if (result?.ok) onClose();
   }
 
-  const kamienie = [...p.milestones.map((m) => ({ id: m.id, label: m.name })), { id: BEZ_KAMIENIA, label: "Bez kamienia" }];
+  const milestoneOptions = [...p.milestones.map((m) => ({ id: m.id, label: m.name })), { id: NO_MILESTONE, label: "Bez kamienia" }];
 
   return (
     <SportDialog
@@ -132,9 +130,9 @@ export function TaskDialog({
       onClose={onClose}
       info={
         <>
-          {blad && (
+          {error && (
             <p role="alert" className={cn(FERR, "w-full")}>
-              {blad}
+              {error}
             </p>
           )}
           {t && (
@@ -145,49 +143,48 @@ export function TaskDialog({
         </>
       }
       actions={
-        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+        <Button className="px-4" disabled={pending} onClick={() => void save()}>
           {t ? "Zapisz" : "Dodaj zadanie"}
         </Button>
       }
     >
-      {/* Enter w każdym polu jednoliniowym zapisuje */}
       <div
         role="presentation"
         className="flex flex-none flex-col gap-2"
         onKeyDown={(e) => {
-          if (e.key === "Enter" && e.target instanceof HTMLInputElement) void zapisz();
+          if (e.key === "Enter" && e.target instanceof HTMLInputElement) void save();
         }}
       >
         <div className={FLD}>
-          <label htmlFor="zd-nazwa" className={LABEL}>
+          <label htmlFor="task-name" className={LABEL}>
             Nazwa
           </label>
           <Input
-            id="zd-nazwa"
+            id="task-name"
             aria-label="Nazwa zadania"
             autoComplete="off"
             maxLength={200}
             placeholder="np. Ustawienia i kosz"
-            value={nazwa}
-            aria-invalid={proba && !tytul}
-            aria-describedby={proba && !tytul ? "zd-nazwa-blad" : undefined}
-            onChange={(e) => setNazwa(e.target.value)}
+            value={name}
+            aria-invalid={tried && !title}
+            aria-describedby={tried && !title ? "task-name-error" : undefined}
+            onChange={(e) => setName(e.target.value)}
             className={cn(POLE, "font-sans")}
           />
-          {proba && !tytul && (
-            <span id="zd-nazwa-blad" role="alert" className={FERR}>
+          {tried && !title && (
+            <span id="task-name-error" role="alert" className={FERR}>
               Wpisz nazwę zadania.
             </span>
           )}
         </div>
 
-        {p.milestones.length > 0 && <WyborKamienia opcje={kamienie} value={kamien ?? BEZ_KAMIENIA} onChange={(v) => setKamien(v === BEZ_KAMIENIA ? null : v)} />}
-        <Wybor nazwa="Status" opcje={STATUSY.map((id) => ({ id, ...TASK_STATUS[id] }))} value={status} onChange={setStatus} />
-        <Wybor nazwa="Priorytet" opcje={(Object.keys(PRIORITY) as Priority[]).map((id) => ({ id, ...PRIORITY[id] }))} value={priorytet} onChange={setPriorytet} />
-        <OptionalDate name="Termin" label="Termin zadania" hint="opcjonalnie" value={termin} onChange={setTermin} min={p.start ?? undefined} max={max} keep={t?.due} data={data} />
+        {p.milestones.length > 0 && <MilestonePicker options={milestoneOptions} value={milestone ?? NO_MILESTONE} onChange={(v) => setMilestone(v === NO_MILESTONE ? null : v)} />}
+        <Choice name="Status" options={STATUSES.map((id) => ({ id, ...TASK_STATUS[id] }))} value={status} onChange={setStatus} />
+        <Choice name="Priorytet" options={(Object.keys(PRIORITY) as Priority[]).map((id) => ({ id, ...PRIORITY[id] }))} value={priority} onChange={setPriority} />
+        <OptionalDate name="Termin" label="Termin zadania" hint="opcjonalnie" value={due} onChange={setDue} min={p.start ?? undefined} max={max} keep={t?.due} data={data} />
 
-        <SwitchRow label="Zaplanuj blok w Kalendarzu" hint={`Liczy się do czasu projektu (plan ${p.planHours} h w tygodniu)`} checked={zBlokiem} onChange={setZBlokiem} />
-        {zBlokiem && (
+        <SwitchRow label="Zaplanuj blok w Kalendarzu" hint={`Liczy się do czasu projektu (plan ${p.planHours} h w tygodniu)`} checked={withBlock} onChange={setWithBlock} />
+        {withBlock && (
           <div className="flex flex-col gap-1.5">
             <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] items-start gap-3">
               <div className={FLD}>
@@ -195,27 +192,27 @@ export function TaskDialog({
                 <DateField
                   full
                   label="Dzień bloku"
-                  value={dzien}
-                  onChange={setDzien}
+                  value={day}
+                  onChange={setDay}
                   today={data.today}
                   weekStart={data.weekStart}
                   min={data.today}
                   max={max}
                   shortcuts={[]}
-                  invalid={zlyBlok}
-                  describedBy={zlyBlok ? "zd-blok-blad" : undefined}
+                  invalid={badBlock}
+                  describedBy={badBlock ? "task-block-error" : undefined}
                   className="w-full"
                 />
               </div>
               {(
                 [
-                  ["zd-od", "Od", "Początek bloku", od, setOd],
-                  ["zd-do", "Do", "Koniec bloku", doGodziny, setDoGodziny],
+                  ["task-from", "Od", "Początek bloku", startTime, setStartTime],
+                  ["task-to", "Do", "Koniec bloku", endTime, setEndTime],
                 ] as const
-              ).map(([id, etykieta, label, value, onChange]) => (
+              ).map(([id, ariaLabel, label, value, onChange]) => (
                 <div key={id} className={FLD}>
                   <label htmlFor={id} className={LABEL}>
-                    {etykieta}
+                    {ariaLabel}
                   </label>
                   <Input
                     id={id}
@@ -224,27 +221,27 @@ export function TaskDialog({
                     maxLength={5}
                     placeholder="gg:mm"
                     value={value}
-                    aria-invalid={zlyBlok}
-                    aria-describedby={zlyBlok ? "zd-blok-blad" : undefined}
+                    aria-invalid={badBlock}
+                    aria-describedby={badBlock ? "task-block-error" : undefined}
                     onChange={(e) => onChange(e.target.value)}
                     className={cn(POLE, "font-sans")}
                   />
                 </div>
               ))}
             </div>
-            {zlyBlok && (
-              <span id="zd-blok-blad" role="alert" className={FERR}>
-                {bladBloku}
+            {badBlock && (
+              <span id="task-block-error" role="alert" className={FERR}>
+                {blockError}
               </span>
             )}
           </div>
         )}
 
         <div className={FLD}>
-          <label htmlFor="zd-notatka" className={LABEL}>
+          <label htmlFor="task-note" className={LABEL}>
             Notatka
           </label>
-          <Textarea id="zd-notatka" maxLength={5000} placeholder="Co trzeba zrobić, linki, ustalenia" value={notatka} onChange={(e) => setNotatka(e.target.value)} className={cn(OPIS, "min-h-[72px]")} />
+          <Textarea id="task-note" maxLength={5000} placeholder="Co trzeba zrobić, linki, ustalenia" value={note} onChange={(e) => setNote(e.target.value)} className={cn(DESCRIPTION, "min-h-[72px]")} />
         </div>
       </div>
     </SportDialog>

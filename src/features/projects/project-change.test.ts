@@ -2,321 +2,321 @@ import { describe, expect, it } from "vitest";
 
 import type { Project, SeriesDay } from "./model";
 import { leaveQuestion, milestoneStarts, newProjectChange, projectChange, type ProjectInput } from "./project-change";
-import { DZIS, projekt, zadania } from "./test-data";
+import { TODAY, makeProject, makeTasks } from "./test-data";
 
-const TERAZ = { today: DZIS, nowMin: 980, timezone: "Europe/Warsaw", weekStart: "mon" as const };
-const TERMIN = "2026-12-15";
-const SERIA = { blockId: "s1", days: [2, 4], startMin: 1140, durationMin: 90, until: TERMIN, ended: false, firstDay: "2026-11-03" };
+const NOW = { today: TODAY, nowMin: 980, timezone: "Europe/Warsaw", weekStart: "mon" as const };
+const DUE = "2026-12-15";
+const SERIES = { blockId: "s1", days: [2, 4], startMin: 1140, durationMin: 90, until: DUE, ended: false, firstDay: "2026-11-03" };
 const PLAN = { days: [2, 4], startMin: 1140 };
-const KAMIENIE = [
+const MILESTONES = [
   { id: "m1", name: "Makiety Data Design", from: "2026-11-01", to: "2026-11-24" },
   { id: "m2", name: "Komponenty w kodzie", from: "2026-11-25", to: "2026-12-05" },
 ];
-const wToku = (o: Partial<Project> = {}) => projekt({ title: "rhytm v3", start: "2026-11-01", due: TERMIN, series: SERIA, plan: PLAN, milestones: KAMIENIE, ...o });
-const wstrzymany = (o: Partial<Project> = {}) => wToku({ status: "hold", series: null, plan: PLAN, ...o });
-const dzien = (o: Partial<SeriesDay>): SeriesDay => ({ blockId: "s1", day: "2026-11-24", date: o.day ?? "2026-11-24", settled: false, foreign: 0, ...o });
-const wartosci = (p: Project, o: Partial<ProjectInput> = {}): ProjectInput => ({
+const active = (o: Partial<Project> = {}) => makeProject({ title: "rhytm v3", start: "2026-11-01", due: DUE, series: SERIES, plan: PLAN, milestones: MILESTONES, ...o });
+const onHold = (o: Partial<Project> = {}) => active({ status: "hold", series: null, plan: PLAN, ...o });
+const seriesDay = (o: Partial<SeriesDay>): SeriesDay => ({ blockId: "s1", day: "2026-11-24", date: o.day ?? "2026-11-24", settled: false, foreign: 0, ...o });
+const values = (p: Project, o: Partial<ProjectInput> = {}): ProjectInput => ({
   title: p.title, areaId: p.areaId, status: p.status, start: p.start, due: p.due, repo: p.repo, description: p.description, planHours: p.planHours,
   series: p.series ? { days: p.series.days, startMin: p.series.startMin } : p.status === "wip" ? null : p.plan, milestones: p.milestones, ...o,
 });
-const edycja = (p: Project, o: Partial<ProjectInput> = {}, leave?: { closeOpen: boolean; removeCalendar: boolean }) =>
-  projectChange(p, { kind: "edit", values: wartosci(p, o), leave }, TERAZ);
-const stan = (p: Project, to: Project["status"], leave?: { closeOpen: boolean; removeCalendar: boolean }) => projectChange(p, { kind: "status", to, leave }, TERAZ);
+const edit = (p: Project, o: Partial<ProjectInput> = {}, leave?: { closeOpen: boolean; removeCalendar: boolean }) =>
+  projectChange(p, { kind: "edit", values: values(p, o), leave }, NOW);
+const changeStatus = (p: Project, to: Project["status"], leave?: { closeOpen: boolean; removeCalendar: boolean }) => projectChange(p, { kind: "status", to, leave }, NOW);
 
-const NOWA = { op: "series", start_local: "2026-11-17T19:00", duration_min: 90, days: [2, 4], until: TERMIN, timezone: "Europe/Warsaw", skip: [], from: null };
-const KONIEC = { op: "end", now: "2026-11-17T16:20", origins: ["series", "project"], keep_foreign: true };
-const KONIEC_SERII = { ...KONIEC, origins: ["series"], keep_foreign: false };
+const NEW_SERIES = { op: "series", start_local: "2026-11-17T19:00", duration_min: 90, days: [2, 4], until: DUE, timezone: "Europe/Warsaw", skip: [], from: null };
+const END = { op: "end", now: "2026-11-17T16:20", origins: ["series", "project"], keep_foreign: true };
+const END_SERIES = { ...END, origins: ["series"], keep_foreign: false };
 
-describe("wejście w „W toku”", () => {
-  it("wznawia stały blok do terminu i liczy tempo od dziś", () => {
-    expect(stan(wstrzymany(), "wip")).toEqual({
-      change: { project: { status: "wip", finished_on: null, resumed_on: DZIS }, blocks: [NOWA], log: ["stan → w toku"] },
+describe("entering \"W toku\"", () => {
+  it("resumes the series until the due date and counts the pace from today", () => {
+    expect(changeStatus(onHold(), "wip")).toEqual({
+      change: { project: { status: "wip", finished_on: null, resumed_on: TODAY }, blocks: [NEW_SERIES], log: ["stan → w toku"] },
       lostTasks: 0,
       notice: null,
     });
   });
 
-  it("start w przyszłości przestawia na dziś, dawnego nie rusza", () => {
-    const planowany = wstrzymany({ status: "plan", start: "2027-01-05", due: "2027-02-15", plan: null });
-    expect(stan(planowany, "wip").change).toMatchObject({ project: { start_on: DZIS }, blocks: [], log: ["start projektu → 17.11", "stan → w toku"] });
-    expect(stan(wstrzymany(), "wip").change.project).not.toHaveProperty("start_on");
+  it("a start in the future moves to today, an old one is not touched", () => {
+    const planned = onHold({ status: "plan", start: "2027-01-05", due: "2027-02-15", plan: null });
+    expect(changeStatus(planned, "wip").change).toMatchObject({ project: { start_on: TODAY }, blocks: [], log: ["start projektu → 17.11", "stan → w toku"] });
+    expect(changeStatus(onHold(), "wip").change.project).not.toHaveProperty("start_on");
   });
 
-  it("omija dni, w których zostało wystąpienie starej serii, i nie zaczyna od takiego", () => {
+  it("skips days that still have an occurrence of the old series, and does not start on one", () => {
     const seriesDays = [
-      dzien({ day: "2026-11-17", settled: true }),
-      dzien({ day: "2026-12-01", foreign: 2 }),
-      // przeniesione z czwartku na wtorek zajmuje oba dni
-      dzien({ day: "2026-11-26", date: "2026-11-24", foreign: 1 }),
+      seriesDay({ day: "2026-11-17", settled: true }),
+      seriesDay({ day: "2026-12-01", foreign: 2 }),
+      // moved from Thursday to Tuesday it occupies both days
+      seriesDay({ day: "2026-11-26", date: "2026-11-24", foreign: 1 }),
     ];
-    const { change, lostTasks } = stan(wstrzymany({ seriesDays }), "wip");
-    expect(change.blocks).toEqual([{ ...NOWA, start_local: "2026-11-19T19:00", skip: ["2026-11-17", "2026-11-24", "2026-11-26", "2026-12-01"] }]);
+    const { change, lostTasks } = changeStatus(onHold({ seriesDays }), "wip");
+    expect(change.blocks).toEqual([{ ...NEW_SERIES, start_local: "2026-11-19T19:00", skip: ["2026-11-17", "2026-11-24", "2026-11-26", "2026-12-01"] }]);
     expect(lostTasks).toBe(0);
   });
 
-  it("po terminie nie zakłada serii i mówi o tym; ostatniego dnia jeszcze zakłada", () => {
-    const po = stan(wstrzymany({ due: "2026-11-16" }), "wip");
-    expect(po).toMatchObject({ change: { project: { status: "wip" }, blocks: [] }, notice: "termin-minal" });
-    expect(stan(wstrzymany({ due: "2026-11-16", plan: null }), "wip").notice).toBeNull();
-    expect(stan(wstrzymany({ due: DZIS }), "wip")).toMatchObject({ change: { blocks: [{ until: DZIS }] }, notice: null });
-    // dzisiejsza godzina minęła, a jutro jest już po terminie
-    expect(stan(wstrzymany({ due: DZIS, plan: { days: [2], startMin: 600 } }), "wip")).toMatchObject({ change: { blocks: [] }, notice: "termin-minal" });
+  it("after the due date creates no series and says so; on the last day it still does", () => {
+    const after = changeStatus(onHold({ due: "2026-11-16" }), "wip");
+    expect(after).toMatchObject({ change: { project: { status: "wip" }, blocks: [] }, notice: "due-passed" });
+    expect(changeStatus(onHold({ due: "2026-11-16", plan: null }), "wip").notice).toBeNull();
+    expect(changeStatus(onHold({ due: TODAY }), "wip")).toMatchObject({ change: { blocks: [{ until: TODAY }] }, notice: null });
+    // today's time has passed, and tomorrow is already after the due date
+    expect(changeStatus(onHold({ due: TODAY, plan: { days: [2], startMin: 600 } }), "wip")).toMatchObject({ change: { blocks: [] }, notice: "due-passed" });
   });
 
-  it("bez terminu seria nie ma końca", () => {
-    expect(stan(wstrzymany({ due: null }), "wip").change.blocks).toEqual([{ ...NOWA, until: null }]);
+  it("without a due date the series has no end", () => {
+    expect(changeStatus(onHold({ due: null }), "wip").change.blocks).toEqual([{ ...NEW_SERIES, until: null }]);
   });
 
-  it("przywrócenie zakończonego czyści datę oddania i nie zakłada bloków", () => {
-    const oddany = wToku({ status: "done", series: null, plan: null, finishedOn: "2026-11-10" });
-    expect(stan(oddany, "wip").change).toEqual({ project: { status: "wip", finished_on: null, resumed_on: DZIS }, blocks: [], log: ["stan → w toku"] });
+  it("restoring a finished project clears the finish date and creates no blocks", () => {
+    const finished = active({ status: "done", series: null, plan: null, finishedOn: "2026-11-10" });
+    expect(changeStatus(finished, "wip").change).toEqual({ project: { status: "wip", finished_on: null, resumed_on: TODAY }, blocks: [], log: ["stan → w toku"] });
   });
 
-  it("ten sam stan nic nie zapisuje", () => {
-    expect(stan(wToku(), "wip")).toEqual({ change: {}, lostTasks: 0, notice: null });
+  it("the same status saves nothing", () => {
+    expect(changeStatus(active(), "wip")).toEqual({ change: {}, lostTasks: 0, notice: null });
   });
 });
 
-describe("wyjście, zakończenie i usunięcie", () => {
-  it("wstrzymanie i „Planowany” kończą bloki projektu i pamiętają żywą serię", () => {
+describe("leaving, finishing and deleting", () => {
+  it("putting on hold and \"Planowany\" end the project's blocks and remember the live series", () => {
     for (const to of ["hold", "plan"] as const) {
-      expect(stan(wToku(), to).change).toEqual({
+      expect(changeStatus(active(), to).change).toEqual({
         project: { status: to, finished_on: null, block_plan: PLAN },
-        blocks: [KONIEC],
+        blocks: [END],
         log: [to === "hold" ? "stan → wstrzymany" : "stan → planowany"],
       });
-      // seria usunięta w Kalendarzu: dawny zapamiętany termin znika
-      expect(stan(wToku({ series: null, plan: PLAN }), to).change.project).toMatchObject({ block_plan: null });
+      // a series deleted in the calendar: the old remembered slot disappears
+      expect(changeStatus(active({ series: null, plan: PLAN }), to).change.project).toMatchObject({ block_plan: null });
     }
   });
 
-  it("zgoda na bloki z Kalendarza usuwa je razem z tymi z obcym zadaniem", () => {
-    expect(stan(wToku(), "hold", { closeOpen: false, removeCalendar: true }).change.blocks).toEqual([
-      { ...KONIEC, origins: ["series", "project", "calendar"], keep_foreign: false },
+  it("consent for calendar blocks deletes them together with those that have a foreign task", () => {
+    expect(changeStatus(active(), "hold", { closeOpen: false, removeCalendar: true }).change.blocks).toEqual([
+      { ...END, origins: ["series", "project", "calendar"], keep_foreign: false },
     ]);
   });
 
-  it("wstrzymany → planowany nie rusza bloków zostawionych w Kalendarzu", () => {
-    expect(stan(wstrzymany(), "plan").change).toEqual({ project: { status: "plan", finished_on: null, block_plan: PLAN }, blocks: [], log: ["stan → planowany"] });
-    // planowany może mieć bloki zadań, więc wstrzymanie je zwalnia
-    expect(stan(wstrzymany({ status: "plan" }), "hold").change.blocks).toEqual([KONIEC]);
+  it("on hold → planned does not touch the blocks left in the calendar", () => {
+    expect(changeStatus(onHold(), "plan").change).toEqual({ project: { status: "plan", finished_on: null, block_plan: PLAN }, blocks: [], log: ["stan → planowany"] });
+    // a planned project may have task blocks, so putting it on hold frees them
+    expect(changeStatus(onHold({ status: "plan" }), "hold").change.blocks).toEqual([END]);
   });
 
-  it("zakończenie zamyka zadania tylko na wybór", () => {
-    const p = wToku({ tasks: [...zadania(14, { doneOn: "2026-11-10" }), ...zadania(10)] });
-    expect(stan(p, "done").change).toEqual({
-      project: { status: "done", finished_on: DZIS, block_plan: null },
-      blocks: [KONIEC],
+  it("finishing closes tasks only when chosen", () => {
+    const p = active({ tasks: [...makeTasks(14, { doneOn: "2026-11-10" }), ...makeTasks(10)] });
+    expect(changeStatus(p, "done").change).toEqual({
+      project: { status: "done", finished_on: TODAY, block_plan: null },
+      blocks: [END],
       log: ["projekt zakończony · 14/24 · pominięto 10"],
     });
-    expect(stan(p, "done", { closeOpen: true, removeCalendar: false }).change).toMatchObject({ close_open: true, log: ["projekt zakończony · 24/24"] });
-    expect(stan(wToku(), "done").change.log).toEqual(["projekt zakończony"]);
-    // zgoda na zamknięcie zadań nie działa poza zakończeniem
-    expect(stan(p, "hold", { closeOpen: true, removeCalendar: false }).change).not.toHaveProperty("close_open");
+    expect(changeStatus(p, "done", { closeOpen: true, removeCalendar: false }).change).toMatchObject({ close_open: true, log: ["projekt zakończony · 24/24"] });
+    expect(changeStatus(active(), "done").change.log).toEqual(["projekt zakończony"]);
+    // the consent to close tasks does not work outside finishing
+    expect(changeStatus(p, "hold", { closeOpen: true, removeCalendar: false }).change).not.toHaveProperty("close_open");
   });
 
-  it("usunięcie kończy te same bloki", () => {
-    expect(projectChange(wToku(), { kind: "delete" }, TERAZ)).toEqual({ change: { project: { deleted_at: "now" }, blocks: [KONIEC] }, lostTasks: 0, notice: null });
-    expect(projectChange(wToku(), { kind: "delete", leave: { closeOpen: false, removeCalendar: true } }, TERAZ).change.blocks).toMatchObject([{ keep_foreign: false }]);
+  it("deleting ends the same blocks", () => {
+    expect(projectChange(active(), { kind: "delete" }, NOW)).toEqual({ change: { project: { deleted_at: "now" }, blocks: [END] }, lostTasks: 0, notice: null });
+    expect(projectChange(active(), { kind: "delete", leave: { closeOpen: false, removeCalendar: true } }, NOW).change.blocks).toMatchObject([{ keep_foreign: false }]);
   });
 });
 
-describe("edycja stałego bloku", () => {
-  it("sam termin przesuwa koniec serii, o ile Kalendarz go nie zmienił", () => {
-    expect(edycja(wToku(), { due: "2027-01-10" }).change.blocks).toEqual([{ op: "until", block: "s1", until: "2027-01-10" }]);
-    expect(edycja(wToku(), { due: null }).change.blocks).toEqual([{ op: "until", block: "s1", until: null }]);
-    expect(edycja(wToku({ series: { ...SERIA, until: "2026-12-01" } }), { due: "2027-01-10" }).change.blocks).toEqual([]);
+describe("editing the series", () => {
+  it("the due date alone moves the end of the series, unless the calendar changed it", () => {
+    expect(edit(active(), { due: "2027-01-10" }).change.blocks).toEqual([{ op: "until", block: "s1", until: "2027-01-10" }]);
+    expect(edit(active(), { due: null }).change.blocks).toEqual([{ op: "until", block: "s1", until: null }]);
+    expect(edit(active({ series: { ...SERIES, until: "2026-12-01" } }), { due: "2027-01-10" }).change.blocks).toEqual([]);
   });
 
-  it("krótszy termin ucina też serię, która w Kalendarzu trwa dłużej albo bez końca", () => {
+  it("an earlier due date also cuts a series that goes on longer or without an end in the calendar", () => {
     for (const until of ["2027-03-01", null]) {
-      const p = wToku({ series: { ...SERIA, until }, seriesDays: [dzien({ day: "2026-12-01", foreign: 2 }), dzien({ foreign: 1 })] });
-      expect(edycja(p, { due: "2026-11-30" })).toMatchObject({ lostTasks: 2, change: { blocks: [{ op: "until", block: "s1", until: "2026-11-30" }] } });
-      // sam opis nie skraca jej do terminu
-      expect(edycja(p, { description: "x" }).change.blocks).toEqual([]);
+      const p = active({ series: { ...SERIES, until }, seriesDays: [seriesDay({ day: "2026-12-01", foreign: 2 }), seriesDay({ foreign: 1 })] });
+      expect(edit(p, { due: "2026-11-30" })).toMatchObject({ lostTasks: 2, change: { blocks: [{ op: "until", block: "s1", until: "2026-11-30" }] } });
+      // the description alone does not shorten it to the due date
+      expect(edit(p, { description: "x" }).change.blocks).toEqual([]);
     }
-    // kończy się wcześniej niż nowy termin: zostaje
-    expect(edycja(wToku({ series: { ...SERIA, until: "2026-11-26" } }), { due: "2026-11-30" }).change.blocks).toEqual([]);
+    // ends earlier than the new due date: it stays
+    expect(edit(active({ series: { ...SERIES, until: "2026-11-26" } }), { due: "2026-11-30" }).change.blocks).toEqual([]);
   });
 
-  it("termin przed pierwszym blokiem usuwa całą serię i mówi o tym", () => {
-    const p = wToku({ series: { ...SERIA, firstDay: "2026-12-01" } });
-    expect(edycja(p, { due: "2026-11-30" })).toMatchObject({ notice: "termin-minal", change: { blocks: [{ op: "until", block: "s1", until: "2026-11-30" }] } });
-    // pierwszy blok jeszcze się mieści, seria już trwa albo jej blok jest rozliczony z góry
-    expect(edycja(p, { due: "2026-12-01" }).notice).toBeNull();
-    expect(edycja(wToku(), { due: "2026-11-18" }).notice).toBeNull();
-    expect(edycja({ ...p, seriesDays: [dzien({ day: "2026-12-01", settled: true })] }, { due: "2026-11-30" }).notice).toBeNull();
+  it("a due date before the first block deletes the whole series and says so", () => {
+    const p = active({ series: { ...SERIES, firstDay: "2026-12-01" } });
+    expect(edit(p, { due: "2026-11-30" })).toMatchObject({ notice: "due-passed", change: { blocks: [{ op: "until", block: "s1", until: "2026-11-30" }] } });
+    // the first block still fits, the series is already running or its block is settled ahead of time
+    expect(edit(p, { due: "2026-12-01" }).notice).toBeNull();
+    expect(edit(active(), { due: "2026-11-18" }).notice).toBeNull();
+    expect(edit({ ...p, seriesDays: [seriesDay({ day: "2026-12-01", settled: true })] }, { due: "2026-11-30" }).notice).toBeNull();
   });
 
-  it("krótszy termin liczy cudze zadania, które przepadną", () => {
-    const p = wToku({
+  it("an earlier due date counts the foreign tasks that will be lost", () => {
+    const p = active({
       seriesDays: [
-        dzien({ day: "2026-11-24", foreign: 1 }),
-        dzien({ day: "2026-12-01", foreign: 2 }),
-        dzien({ day: "2026-12-08", foreign: 4, settled: true }),
-        dzien({ day: "2026-12-10", foreign: 8, blockId: "dawny" }),
+        seriesDay({ day: "2026-11-24", foreign: 1 }),
+        seriesDay({ day: "2026-12-01", foreign: 2 }),
+        seriesDay({ day: "2026-12-08", foreign: 4, settled: true }),
+        seriesDay({ day: "2026-12-10", foreign: 8, blockId: "earlier" }),
       ],
     });
-    expect(edycja(p, { due: "2026-11-30" }).lostTasks).toBe(2);
-    expect(edycja(p, { due: "2027-01-10" }).lostTasks).toBe(0);
+    expect(edit(p, { due: "2026-11-30" }).lostTasks).toBe(2);
+    expect(edit(p, { due: "2027-01-10" }).lostTasks).toBe(0);
   });
 
-  it("inne dni, godzina albo długość zakładają serię od nowa, z zadaniami starej", () => {
-    const nowa = { ...NOWA, from: "s1" };
-    expect(edycja(wToku(), { series: { days: [5, 1], startMin: 1140 } }).change.blocks).toEqual([KONIEC_SERII, { ...nowa, days: [1, 5], start_local: "2026-11-20T19:00" }]);
-    expect(edycja(wToku(), { series: { days: [2, 4], startMin: 1200 } }).change.blocks).toEqual([KONIEC_SERII, { ...nowa, start_local: "2026-11-17T20:00" }]);
-    expect(edycja(wToku(), { planHours: 4 }).change.blocks).toEqual([KONIEC_SERII, { ...nowa, duration_min: 120 }]);
-    // razem z terminem i startem w przyszłości
-    expect(edycja(wToku(), { series: { days: [2, 4], startMin: 1200 }, due: "2027-01-10", start: "2026-12-01" }).change.blocks).toMatchObject([
-      KONIEC_SERII,
+  it("other days, time or length create the series anew, with the tasks of the old one", () => {
+    const takenOver = { ...NEW_SERIES, from: "s1" };
+    expect(edit(active(), { series: { days: [5, 1], startMin: 1140 } }).change.blocks).toEqual([END_SERIES, { ...takenOver, days: [1, 5], start_local: "2026-11-20T19:00" }]);
+    expect(edit(active(), { series: { days: [2, 4], startMin: 1200 } }).change.blocks).toEqual([END_SERIES, { ...takenOver, start_local: "2026-11-17T20:00" }]);
+    expect(edit(active(), { planHours: 4 }).change.blocks).toEqual([END_SERIES, { ...takenOver, duration_min: 120 }]);
+    // together with the due date and a start in the future
+    expect(edit(active(), { series: { days: [2, 4], startMin: 1200 }, due: "2027-01-10", start: "2026-12-01" }).change.blocks).toMatchObject([
+      END_SERIES,
       { start_local: "2026-12-01T20:00", until: "2027-01-10" },
     ]);
   });
 
-  it("bez zmian w serii nie rusza bloków, także po zmianach w Kalendarzu", () => {
-    expect(edycja(wToku(), { description: "Nowy opis" }).change.blocks).toEqual([]);
-    expect(edycja(wToku({ series: { ...SERIA, startMin: 1200, durationMin: 60 } }), { title: "Inna nazwa" }).change.blocks).toEqual([]);
-    expect(edycja(wToku({ series: null }), { planHours: 5 }).change.blocks).toEqual([]);
+  it("without changes in the series does not touch the blocks, also after changes in the calendar", () => {
+    expect(edit(active(), { description: "Nowy opis" }).change.blocks).toEqual([]);
+    expect(edit(active({ series: { ...SERIES, startMin: 1200, durationMin: 60 } }), { title: "Inna nazwa" }).change.blocks).toEqual([]);
+    expect(edit(active({ series: null }), { planHours: 5 }).change.blocks).toEqual([]);
   });
 
-  it("liczy zadania z dni, które wypadają, a rozliczonych dni nie dubluje", () => {
-    const p = wToku({
+  it("counts tasks from days that drop out, and does not duplicate settled days", () => {
+    const p = active({
       seriesDays: [
-        dzien({ day: "2026-11-19", settled: true, foreign: 16 }),
-        dzien({ day: "2026-11-24", foreign: 1 }),
-        dzien({ day: "2026-11-26", foreign: 2 }),
-        // zostało po wstrzymaniu; seria przejmuje zadania tylko z bieżącej
-        dzien({ day: "2026-12-01", foreign: 4, blockId: "dawny" }),
+        seriesDay({ day: "2026-11-19", settled: true, foreign: 16 }),
+        seriesDay({ day: "2026-11-24", foreign: 1 }),
+        seriesDay({ day: "2026-11-26", foreign: 2 }),
+        // left after putting on hold; the series takes over tasks only from the current one
+        seriesDay({ day: "2026-12-01", foreign: 4, blockId: "earlier" }),
       ],
     });
-    const { change, lostTasks } = edycja(p, { series: { days: [2, 5], startMin: 1140 } });
+    const { change, lostTasks } = edit(p, { series: { days: [2, 5], startMin: 1140 } });
     expect(lostTasks).toBe(2 + 4);
     expect(change.blocks![1]).toMatchObject({ skip: ["2026-11-19"] });
-    // sama godzina: wszystkie dni zostają
-    expect(edycja({ ...p, seriesDays: p.seriesDays.slice(0, 3) }, { series: { days: [2, 4], startMin: 1200 } }).lostTasks).toBe(0);
+    // the time alone: all days stay
+    expect(edit({ ...p, seriesDays: p.seriesDays.slice(0, 3) }, { series: { days: [2, 4], startMin: 1200 } }).lostTasks).toBe(0);
   });
 
-  it("dzisiejszy blok, którego nowa godzina już minęła, przepada razem z zadaniem", () => {
-    const p = wToku({ seriesDays: [dzien({ day: DZIS, foreign: 1 })] });
-    expect(edycja(p, { series: { days: [2, 4], startMin: 900 } })).toMatchObject({ lostTasks: 1, change: { blocks: [KONIEC_SERII, { start_local: "2026-11-19T15:00" }] } });
+  it("today's block whose new time has already passed is lost together with its task", () => {
+    const p = active({ seriesDays: [seriesDay({ day: TODAY, foreign: 1 })] });
+    expect(edit(p, { series: { days: [2, 4], startMin: 900 } })).toMatchObject({ lostTasks: 1, change: { blocks: [END_SERIES, { start_local: "2026-11-19T15:00" }] } });
   });
 
-  it("wyłączenie zostawia wystąpienia z cudzymi zadaniami i nie pyta", () => {
-    const p = wToku({ seriesDays: [dzien({ foreign: 3 })] });
-    expect(edycja(p, { series: null })).toMatchObject({ lostTasks: 0, change: { blocks: [{ ...KONIEC_SERII, keep_foreign: true }], log: ["stałe bloki wyłączone"] } });
-    // Zakończenie samo kończy stały blok, więc dziennik o nim nie mówi
-    expect(edycja(p, { status: "done", series: null }).change.log!.join()).not.toContain("stałe bloki");
+  it("switching off leaves occurrences with foreign tasks and does not ask", () => {
+    const p = active({ seriesDays: [seriesDay({ foreign: 3 })] });
+    expect(edit(p, { series: null })).toMatchObject({ lostTasks: 0, change: { blocks: [{ ...END_SERIES, keep_foreign: true }], log: ["stałe bloki wyłączone"] } });
+    // Finishing ends the series by itself, so the log does not mention it
+    expect(edit(p, { status: "done", series: null }).change.log!.join()).not.toContain("stałe bloki");
   });
 
-  it("seria, która dobiegła końca, rusza od nowa po przesunięciu terminu, bez dni wstecz", () => {
-    const zakonczona = (due: string, o: Partial<Project> = {}) => wToku({ due, series: { ...SERIA, until: due, ended: true }, ...o });
-    // ostatni blok był dziś, termin jutro
-    const dzis = zakonczona("2026-11-18", { seriesDays: [dzien({ day: DZIS, settled: true })] });
-    expect(edycja(dzis, { due: "2027-01-10" })).toEqual({
-      change: expect.objectContaining({ blocks: [{ ...NOWA, start_local: "2026-11-19T19:00", until: "2027-01-10", skip: [DZIS] }], log: ["termin projektu → 10.01"] }),
+  it("a series that came to its end starts anew after the due date moves, without days in the past", () => {
+    const endedSeries = (due: string, o: Partial<Project> = {}) => active({ due, series: { ...SERIES, until: due, ended: true }, ...o });
+    // the last block was today, due tomorrow
+    const endedToday = endedSeries("2026-11-18", { seriesDays: [seriesDay({ day: TODAY, settled: true })] });
+    expect(edit(endedToday, { due: "2027-01-10" })).toEqual({
+      change: expect.objectContaining({ blocks: [{ ...NEW_SERIES, start_local: "2026-11-19T19:00", until: "2027-01-10", skip: [TODAY] }], log: ["termin projektu → 10.01"] }),
       lostTasks: 0,
       notice: null,
     });
-    const dawno = zakonczona("2026-11-03");
-    expect(edycja(dawno, { due: null }).change.blocks).toEqual([{ ...NOWA, until: null }]);
-    expect(edycja(dawno, { due: "2027-01-10", series: { days: [3], startMin: 1140 } }).change.blocks).toMatchObject([{ op: "series", days: [3], from: null }]);
-    // bez zmiany terminu i serii, po wyłączeniu i po skróceniu nie ma czego ruszać
-    expect(edycja(dawno, { description: "Nowy opis" })).toMatchObject({ change: { blocks: [], log: ["zapisano dane projektu"] }, notice: null });
-    expect(edycja(dawno, { series: null, due: "2027-01-10" }).change.blocks).toEqual([]);
-    expect(edycja(dzis, { due: DZIS })).toMatchObject({ change: { blocks: [] }, notice: null });
+    const longAgo = endedSeries("2026-11-03");
+    expect(edit(longAgo, { due: null }).change.blocks).toEqual([{ ...NEW_SERIES, until: null }]);
+    expect(edit(longAgo, { due: "2027-01-10", series: { days: [3], startMin: 1140 } }).change.blocks).toMatchObject([{ op: "series", days: [3], from: null }]);
+    // without a change of the due date and series, after switching off and after shortening there is nothing to touch
+    expect(edit(longAgo, { description: "Nowy opis" })).toMatchObject({ change: { blocks: [], log: ["zapisano dane projektu"] }, notice: null });
+    expect(edit(longAgo, { series: null, due: "2027-01-10" }).change.blocks).toEqual([]);
+    expect(edit(endedToday, { due: TODAY })).toMatchObject({ change: { blocks: [] }, notice: null });
   });
 
-  it("wstrzymanie po terminie pamięta plan", () => {
-    const p = wToku({ due: "2026-11-03", series: { ...SERIA, until: "2026-11-03", ended: true }, future: [{ blockId: "b", title: "B", taskTitle: null, date: "2026-11-20", startMin: 540, endMin: 600, origin: "calendar", foreign: false }] });
-    expect(stan(p, "hold").change.project).toMatchObject({ block_plan: PLAN });
+  it("putting on hold after the due date remembers the plan", () => {
+    const p = active({ due: "2026-11-03", series: { ...SERIES, until: "2026-11-03", ended: true }, future: [{ blockId: "b", title: "B", taskTitle: null, date: "2026-11-20", startMin: 540, endMin: 600, origin: "calendar", foreign: false }] });
+    expect(changeStatus(p, "hold").change.project).toMatchObject({ block_plan: PLAN });
     expect(leaveQuestion(p, "hold")).toMatchObject({ series: false });
   });
 
-  it("przy „W toku” zapamiętany plan znaczy „włączony”: zapisuje się włączenie, zmiana i wyłączenie", () => {
-    const plan = (p: Project, o: Partial<ProjectInput>) => edycja(p, o).change.project!.block_plan;
-    const wylaczony = wToku({ series: null, plan: null });
-    expect(plan(wylaczony, { series: PLAN })).toEqual(PLAN);
-    expect(plan(wToku(), { series: { days: [5, 1], startMin: 600 } })).toEqual({ days: [1, 5], startMin: 600 });
-    expect(plan(wToku(), { series: null })).toBeNull();
-    // także gdy seria dobiegła końca i w Kalendarzu nie ma czego ruszać
-    const po = wToku({ due: "2026-11-03", series: { ...SERIA, until: "2026-11-03", ended: true } });
-    expect(edycja(po, { series: null }).change).toMatchObject({ project: { block_plan: null }, blocks: [], log: ["stałe bloki wyłączone"] });
-    // wznowienie z wyłączonym przełącznikiem
-    expect(plan(wstrzymany(), { status: "wip", series: null })).toBeNull();
-    for (const p of [wToku(), wylaczony, wToku({ series: null })]) {
-      expect(edycja(p, { description: "x", due: "2027-01-10" }).change.project).not.toHaveProperty("block_plan");
+  it("for \"W toku\" a remembered plan means \"switched on\": switching on, a change and switching off are saved", () => {
+    const plan = (p: Project, o: Partial<ProjectInput>) => edit(p, o).change.project!.block_plan;
+    const switchedOff = active({ series: null, plan: null });
+    expect(plan(switchedOff, { series: PLAN })).toEqual(PLAN);
+    expect(plan(active(), { series: { days: [5, 1], startMin: 600 } })).toEqual({ days: [1, 5], startMin: 600 });
+    expect(plan(active(), { series: null })).toBeNull();
+    // also when the series came to its end and there is nothing to touch in the calendar
+    const after = active({ due: "2026-11-03", series: { ...SERIES, until: "2026-11-03", ended: true } });
+    expect(edit(after, { series: null }).change).toMatchObject({ project: { block_plan: null }, blocks: [], log: ["stałe bloki wyłączone"] });
+    // resuming with the switch turned off
+    expect(plan(onHold(), { status: "wip", series: null })).toBeNull();
+    for (const p of [active(), switchedOff, active({ series: null })]) {
+      expect(edit(p, { description: "x", due: "2027-01-10" }).change.project).not.toHaveProperty("block_plan");
     }
   });
 
-  it("brak miejsca przed terminem nie kasuje zapamiętanego planu", () => {
-    const p = wToku({ due: "2026-11-18" });
-    const inny = { days: [5], startMin: 1140 };
-    expect(edycja(p, { series: inny })).toMatchObject({ notice: "termin-minal", change: { project: { block_plan: inny } } });
-    expect(stan(wstrzymany({ due: "2026-11-16" }), "wip").change.project).not.toHaveProperty("block_plan");
-    expect(newProjectChange({ ...wartosci(p), series: inny }, TERAZ)).toMatchObject({ notice: "termin-minal", change: { project: { block_plan: inny } } });
+  it("no room before the due date does not erase the remembered plan", () => {
+    const p = active({ due: "2026-11-18" });
+    const otherSeries = { days: [5], startMin: 1140 };
+    expect(edit(p, { series: otherSeries })).toMatchObject({ notice: "due-passed", change: { project: { block_plan: otherSeries } } });
+    expect(changeStatus(onHold({ due: "2026-11-16" }), "wip").change.project).not.toHaveProperty("block_plan");
+    expect(newProjectChange({ ...values(p), series: otherSeries }, NOW)).toMatchObject({ notice: "due-passed", change: { project: { block_plan: otherSeries } } });
   });
 
-  it("seria bez miejsca przed terminem nie trafia do dziennika", () => {
-    const p = wToku({ due: "2026-11-18", series: null });
-    expect(edycja(p, { series: { days: [5], startMin: 1140 } })).toMatchObject({ change: { blocks: [], log: ["zapisano dane projektu"] }, notice: "termin-minal" });
+  it("a series without room before the due date does not get into the log", () => {
+    const p = active({ due: "2026-11-18", series: null });
+    expect(edit(p, { series: { days: [5], startMin: 1140 } })).toMatchObject({ change: { blocks: [], log: ["zapisano dane projektu"] }, notice: "due-passed" });
   });
 
-  it("włączenie w trakcie omija zostawione dni", () => {
-    const p = wToku({ series: null, seriesDays: [dzien({ foreign: 3 })] });
-    expect(edycja(p, { series: PLAN })).toMatchObject({ lostTasks: 0, change: { blocks: [{ ...NOWA, skip: ["2026-11-24"] }] } });
+  it("switching on midway skips the days left behind", () => {
+    const p = active({ series: null, seriesDays: [seriesDay({ foreign: 3 })] });
+    expect(edit(p, { series: PLAN })).toMatchObject({ lostTasks: 0, change: { blocks: [{ ...NEW_SERIES, skip: ["2026-11-24"] }] } });
   });
 
-  it("poza „W toku” termin tylko się zapamiętuje", () => {
-    expect(edycja(wstrzymany(), { series: { days: [5, 1], startMin: 600 } }).change).toMatchObject({
+  it("outside \"W toku\" the series is only remembered", () => {
+    expect(edit(onHold(), { series: { days: [5, 1], startMin: 600 } }).change).toMatchObject({
       project: { block_plan: { days: [1, 5], startMin: 600 } },
       blocks: [],
       log: ["stałe bloki → pn i pt, 10:00"],
     });
-    expect(edycja(wToku(), { status: "hold", series: null }).change).toMatchObject({ project: { block_plan: null }, blocks: [KONIEC] });
+    expect(edit(active(), { status: "hold", series: null }).change).toMatchObject({ project: { block_plan: null }, blocks: [END] });
   });
 });
 
-describe("edycja reszty", () => {
-  it("zapisuje pola i kamienie z pozycjami", () => {
-    const p = wToku();
-    const { change } = edycja(p, { areaId: "a2", repo: "r", description: "o", milestones: [{ id: null, name: "Telefon i wydanie", from: "2026-12-06", to: TERMIN }, KAMIENIE[0]] });
-    expect(change.project).toEqual({ title: "rhytm v3", area_id: "a2", start_on: "2026-11-01", due_on: TERMIN, repo: "r", description: "o", plan_hours: 3 });
+describe("editing the rest", () => {
+  it("saves fields and milestones with positions", () => {
+    const p = active();
+    const { change } = edit(p, { areaId: "a2", repo: "r", description: "o", milestones: [{ id: null, name: "Telefon i wydanie", from: "2026-12-06", to: DUE }, MILESTONES[0]] });
+    expect(change.project).toEqual({ title: "rhytm v3", area_id: "a2", start_on: "2026-11-01", due_on: DUE, repo: "r", description: "o", plan_hours: 3 });
     expect(change.milestones).toEqual([
-      { id: null, name: "Telefon i wydanie", start_on: "2026-12-06", end_on: TERMIN, position: 0 },
+      { id: null, name: "Telefon i wydanie", start_on: "2026-12-06", end_on: DUE, position: 0 },
       { id: "m1", name: "Makiety Data Design", start_on: "2026-11-01", end_on: "2026-11-24", position: 1 },
     ]);
   });
 
-  it("plan godzin obowiązuje od początku tygodnia, wcześniejsze zostają", () => {
-    const p = wToku({ planHistory: [{ from: "2026-11-02", h: 8 }, { from: "2026-11-16", h: 3 }] });
-    expect(edycja(p, { planHours: 5 }).change.project!.plan_history).toEqual([{ from: "2026-11-02", h: 8 }, { from: "2026-11-16", h: 5 }]);
-    expect(projectChange(p, { kind: "edit", values: wartosci(p, { planHours: 5 }) }, { ...TERAZ, weekStart: "sun" }).change.project!.plan_history).toEqual([
+  it("the hours plan applies from the start of the week, earlier ones stay", () => {
+    const p = active({ planHistory: [{ from: "2026-11-02", h: 8 }, { from: "2026-11-16", h: 3 }] });
+    expect(edit(p, { planHours: 5 }).change.project!.plan_history).toEqual([{ from: "2026-11-02", h: 8 }, { from: "2026-11-16", h: 5 }]);
+    expect(projectChange(p, { kind: "edit", values: values(p, { planHours: 5 }) }, { ...NOW, weekStart: "sun" }).change.project!.plan_history).toEqual([
       { from: "2026-11-02", h: 8 },
       { from: "2026-11-15", h: 5 },
     ]);
   });
 
-  it("stan w oknie działa jak w menu, ale nie przestawia wpisanego startu", () => {
-    const p = wstrzymany({ start: "2026-12-01" });
-    expect(edycja(p, { status: "wip" }).change).toMatchObject({
-      project: { status: "wip", resumed_on: DZIS, start_on: "2026-12-01" },
-      blocks: [{ ...NOWA, start_local: "2026-12-01T19:00" }],
+  it("the status in the dialog works as in the menu, but does not move the entered start", () => {
+    const p = onHold({ start: "2026-12-01" });
+    expect(edit(p, { status: "wip" }).change).toMatchObject({
+      project: { status: "wip", resumed_on: TODAY, start_on: "2026-12-01" },
+      blocks: [{ ...NEW_SERIES, start_local: "2026-12-01T19:00" }],
     });
-    const zZadaniem = wToku({ tasks: zadania(1) });
-    expect(edycja(zZadaniem, { status: "done", due: "2026-12-20" }, { closeOpen: true, removeCalendar: false }).change).toMatchObject({
-      project: { status: "done", finished_on: DZIS, block_plan: null },
+    const withTask = active({ tasks: makeTasks(1) });
+    expect(edit(withTask, { status: "done", due: "2026-12-20" }, { closeOpen: true, removeCalendar: false }).change).toMatchObject({
+      project: { status: "done", finished_on: TODAY, block_plan: null },
       close_open: true,
-      blocks: [KONIEC],
+      blocks: [END],
       log: ["termin projektu → 20.12", "projekt zakończony · 1/1"],
     });
-    // zapis zakończonego projektu nie zmienia daty oddania
-    expect(edycja(wToku({ status: "done", series: null, finishedOn: "2026-11-10" }), { description: "x" }).change.project).not.toHaveProperty("finished_on");
+    // saving a finished project does not change the finish date
+    expect(edit(active({ status: "done", series: null, finishedOn: "2026-11-10" }), { description: "x" }).change.project).not.toHaveProperty("finished_on");
   });
 
-  it("dziennik ma teksty z makiety, w kolejności zdarzeń", () => {
-    const { change } = edycja(wToku(), {
+  it("the log has the texts from the mockup, in the order of events", () => {
+    const { change } = edit(active(), {
       title: "rhytm v4", start: "2026-11-03", due: null, planHours: 8, status: "hold", series: { days: [3], startMin: 1200 },
-      milestones: [{ ...KAMIENIE[1], to: "2026-12-10" }, { id: null, name: "Telefon", from: "2026-12-11", to: TERMIN }],
+      milestones: [{ ...MILESTONES[1], to: "2026-12-10" }, { id: null, name: "Telefon", from: "2026-12-11", to: DUE }],
     });
     expect(change.log).toEqual([
       "termin projektu → brak",
@@ -329,64 +329,64 @@ describe("edycja reszty", () => {
       "usunięto kamień: Makiety Data Design",
       "kamień Komponenty → 25.11–10.12",
     ]);
-    expect(edycja(wToku(), { description: "Nowy opis" }).change.log).toEqual(["zapisano dane projektu"]);
-    // kamienie o tym samym pierwszym słowie mają w dzienniku całe nazwy
-    const etapy = KAMIENIE.map((m, i) => ({ ...m, name: `Etap ${i + 1}` }));
-    expect(edycja(wToku({ milestones: etapy }), { milestones: [etapy[0], { ...etapy[1], to: "2026-12-10" }] }).change.log).toEqual(["kamień Etap 2 → 25.11–10.12"]);
+    expect(edit(active(), { description: "Nowy opis" }).change.log).toEqual(["zapisano dane projektu"]);
+    // milestones with the same first word have full names in the log
+    const stages = MILESTONES.map((m, i) => ({ ...m, name: `Etap ${i + 1}` }));
+    expect(edit(active({ milestones: stages }), { milestones: [stages[0], { ...stages[1], to: "2026-12-10" }] }).change.log).toEqual(["kamień Etap 2 → 25.11–10.12"]);
   });
 });
 
-describe("pytanie przed wyjściem", () => {
-  const blok = (origin: "series" | "project" | "calendar", foreign = false) => ({ blockId: "b", title: "B", taskTitle: null, date: "2026-11-20", startMin: 540, endMin: 600, origin, foreign });
+describe("the question before leaving", () => {
+  const block = (origin: "series" | "project" | "calendar", foreign = false) => ({ blockId: "b", title: "B", taskTitle: null, date: "2026-11-20", startMin: 540, endMin: 600, origin, foreign });
 
-  it("nie pyta, gdy nie ma o co", () => {
-    const p = wToku({ future: [blok("series"), blok("project")], tasks: zadania(2) });
-    expect(leaveQuestion({ ...p, tasks: zadania(2, { doneOn: DZIS }) }, "done")).toBeNull();
-    // otwarte zadania liczą się tylko przy zakończeniu
+  it("does not ask when there is nothing to ask about", () => {
+    const p = active({ future: [block("series"), block("project")], tasks: makeTasks(2) });
+    expect(leaveQuestion({ ...p, tasks: makeTasks(2, { doneOn: TODAY }) }, "done")).toBeNull();
+    // open tasks count only when finishing
     for (const to of ["hold", "plan", "delete"] as const) expect(leaveQuestion(p, to)).toBeNull();
     expect(leaveQuestion(p, "done")).toEqual({ open: 2, calendar: 0, own: 1, series: true });
   });
 
-  it("wystąpienie z obcym zadaniem liczy się jak blok z Kalendarza", () => {
-    const p = wToku({ future: [blok("series", true), blok("project", true), blok("project"), blok("calendar"), blok("calendar", true)], series: null });
+  it("an occurrence with a foreign task counts as a calendar block", () => {
+    const p = active({ future: [block("series", true), block("project", true), block("project"), block("calendar"), block("calendar", true)], series: null });
     expect(leaveQuestion(p, "hold")).toEqual({ open: 0, calendar: 4, own: 1, series: false });
   });
 
-  it("nie pyta drugi raz o bloki zostawione przy wstrzymaniu", () => {
-    const p = wstrzymany({ future: [blok("calendar")] });
+  it("does not ask again about blocks left when putting on hold", () => {
+    const p = onHold({ future: [block("calendar")] });
     expect(leaveQuestion(p, "plan")).toBeNull();
     expect(leaveQuestion(p, "delete")).toMatchObject({ calendar: 1 });
   });
 });
 
-describe("nowy projekt", () => {
-  const nowy = (o: Partial<ProjectInput> = {}) => newProjectChange({ ...wartosci(wToku()), milestones: [{ ...KAMIENIE[0], id: null, name: "Start" }], ...o }, TERAZ);
+describe("new project", () => {
+  const addProject = (o: Partial<ProjectInput> = {}) => newProjectChange({ ...values(active()), milestones: [{ ...MILESTONES[0], id: null, name: "Start" }], ...o }, NOW);
 
-  it("„W toku” dostaje serię od razu, a planowany ją pamięta", () => {
-    expect(nowy()).toEqual({ notice: null, change: {
+  it("\"W toku\" gets the series at once, a planned one remembers it", () => {
+    expect(addProject()).toEqual({ notice: null, change: {
       project: {
-        title: "rhytm v3", area_id: "Własne", start_on: "2026-11-01", due_on: TERMIN, repo: "", description: "", plan_hours: 3,
-        status: "wip", plan_history: [{ from: "2026-11-16", h: 3 }], resumed_on: DZIS, block_plan: PLAN,
+        title: "rhytm v3", area_id: "Własne", start_on: "2026-11-01", due_on: DUE, repo: "", description: "", plan_hours: 3,
+        status: "wip", plan_history: [{ from: "2026-11-16", h: 3 }], resumed_on: TODAY, block_plan: PLAN,
       },
       milestones: [{ id: null, name: "Start", start_on: "2026-11-01", end_on: "2026-11-24", position: 0 }],
-      blocks: [NOWA],
+      blocks: [NEW_SERIES],
     } });
-    expect(nowy({ start: "2026-11-24" }).change.blocks).toEqual([{ ...NOWA, start_local: "2026-11-24T19:00" }]);
-    expect(nowy({ status: "plan", due: DZIS, series: { days: [3], startMin: 1140 } })).toMatchObject({ change: { project: { block_plan: { days: [3] } }, blocks: [] }, notice: null });
-    expect(nowy({ series: null })).toMatchObject({ change: { blocks: [] }, notice: null });
-    expect(nowy({ due: DZIS, series: { days: [3], startMin: 1140 } })).toMatchObject({ change: { blocks: [] }, notice: "termin-minal" });
+    expect(addProject({ start: "2026-11-24" }).change.blocks).toEqual([{ ...NEW_SERIES, start_local: "2026-11-24T19:00" }]);
+    expect(addProject({ status: "plan", due: TODAY, series: { days: [3], startMin: 1140 } })).toMatchObject({ change: { project: { block_plan: { days: [3] } }, blocks: [] }, notice: null });
+    expect(addProject({ series: null })).toMatchObject({ change: { blocks: [] }, notice: null });
+    expect(addProject({ due: TODAY, series: { days: [3], startMin: 1140 } })).toMatchObject({ change: { blocks: [] }, notice: "due-passed" });
   });
 });
 
-describe("początki kamieni", () => {
-  const kiedy = (ends: string[], start: string | null) => milestoneStarts(ends.map((to, i) => ({ name: `K${i}`, to })), start).map((m) => [m.from, m.to]);
+describe("milestone starts", () => {
+  const starts = (ends: string[], start: string | null) => milestoneStarts(ends.map((to, i) => ({ name: `K${i}`, to })), start).map((m) => [m.from, m.to]);
 
-  it("dzień po poprzednim, pierwszy od startu", () => {
-    expect(kiedy(["2026-12-08", "2027-01-12"], "2026-11-24")).toEqual([["2026-11-24", "2026-12-08"], ["2026-12-09", "2027-01-12"]]);
+  it("the day after the previous one, the first from the start", () => {
+    expect(starts(["2026-12-08", "2027-01-12"], "2026-11-24")).toEqual([["2026-11-24", "2026-12-08"], ["2026-12-09", "2027-01-12"]]);
   });
 
-  it("nigdy nie zaczyna się po swoim końcu", () => {
-    expect(kiedy(["2026-12-08", "2026-12-01", "2026-12-20"], "2026-12-10")).toEqual([["2026-12-08", "2026-12-08"], ["2026-12-01", "2026-12-01"], ["2026-12-02", "2026-12-20"]]);
-    expect(kiedy(["2026-12-08"], null)).toEqual([["2026-12-08", "2026-12-08"]]);
+  it("never starts after its own end", () => {
+    expect(starts(["2026-12-08", "2026-12-01", "2026-12-20"], "2026-12-10")).toEqual([["2026-12-08", "2026-12-08"], ["2026-12-01", "2026-12-01"], ["2026-12-02", "2026-12-20"]]);
+    expect(starts(["2026-12-08"], null)).toEqual([["2026-12-08", "2026-12-08"]]);
   });
 });

@@ -1,6 +1,5 @@
 "use client";
 
-// Okno „Dodaj projekt” (CMProjects .pf-dlg): dane, kamienie z samą datą końca, stały blok i podgląd na osi czasu
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
 
@@ -14,18 +13,17 @@ import { LABEL } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
 import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
-import { AreaField, focusUnsavedArea, ID_NOWY_OBSZAR } from "./area-field";
-import { BEZ_MIEJSCA, seriesLabel } from "./blocks-model";
-import { axisPct, dm, dniOd, timelineAxis, timelineMonths, type ProjectsData } from "./model";
+import { AreaField, focusUnsavedArea, NEW_AREA_ID } from "./area-field";
+import { NO_ROOM, seriesLabel } from "./blocks-model";
+import { axisPct, dm, daysBetween, timelineAxis, timelineMonths, type ProjectsData } from "./model";
 import { addProject, undoProject } from "./project-actions";
 import { milestoneStarts, type ProjectInput } from "./project-change";
-import { repoOk, ZLE_REPO } from "./schemas";
+import { repoOk, BAD_REPO } from "./schemas";
 import { HoursStepper, SeriesForm, useSeries } from "./series-form";
 
-export const OPIS = "max-h-60 resize-y rounded-[6px] border-black/10 px-2.5 py-2 text-sm leading-5";
-const kamieni = (n: number) => plPlural(n, "kamień", "kamienie", "kamieni");
+export const DESCRIPTION = "max-h-60 resize-y rounded-[6px] border-black/10 px-2.5 py-2 text-sm leading-5";
+const milestonesLabel = (n: number) => plPlural(n, "kamień", "kamienie", "kamieni");
 
-// Start albo termin: data z „Wyczyść”, bo żadna nie jest wymagana
 export function OptionalDate({
   name,
   label,
@@ -38,21 +36,19 @@ export function OptionalDate({
   error,
   data,
 }: {
-  // „Start”, „Termin”
   name: string;
-  // Nazwa dla czytnika, np. „Start projektu”
   label: string;
   hint?: string;
   value: IsoDate | null;
   onChange: (d: IsoDate | null) => void;
   min?: IsoDate;
   max?: IsoDate;
-  // Zapisana data sprzed `min`: po „Wyczyść” można ją wybrać z powrotem
+  // A saved date from before `min`: it can be picked again after "Wyczyść"
   keep?: IsoDate | null;
   error?: string | false;
   data: ProjectsData;
 }) {
-  const id = `pj-${name.toLowerCase()}-blad`;
+  const id = `pj-${name.toLowerCase()}-error`;
   return (
     <div className={FLD}>
       <span className="flex items-baseline justify-between gap-2">
@@ -97,99 +93,97 @@ export function AddProjectDialog({
   onSaved,
 }: {
   data: ProjectsData;
-  // Obszar z filtra; null = „Wszystkie”
   areaId: string | null;
   onClose: () => void;
   onSaved: (p: ProjectInput) => void;
 }) {
-  const [nazwa, setNazwa] = useState("");
-  const [obszar, setObszar] = useState(
+  const [name, setName] = useState("");
+  const [area, setArea] = useState(
     () => (data.areas.find((a) => a.id === (areaId ?? data.lastAreaId)) ?? data.areas.find((a) => a.name === "Własne") ?? data.areas[0])?.id ?? "",
   );
-  const [nowyObszar, setNowyObszar] = useState(false);
-  const [stan, setStan] = useState<"plan" | "wip">("plan");
+  const [addingArea, setAddingArea] = useState(false);
+  const [state, setState] = useState<"plan" | "wip">("plan");
   const [start, setStart] = useState<IsoDate | null>(data.today);
-  const [termin, setTermin] = useState<IsoDate | null>(null);
+  const [due, setDue] = useState<IsoDate | null>(null);
   const [repo, setRepo] = useState("");
-  const [opis, setOpis] = useState("");
-  const [kamienie, setKamienie] = useState<{ key: number; name: string; to: IsoDate | null }[]>([{ key: 0, name: "", to: null }]);
-  const seria = useSeries({ saved: null, enabled: false, planHours: 3, today: data.today });
-  const [proba, setProba] = useState(false);
-  const [blad, setBlad] = useState("");
-  const { pending, save: wyslij } = useSave();
+  const [description, setDescription] = useState("");
+  const [milestones, setMilestones] = useState<{ key: number; name: string; to: IsoDate | null }[]>([{ key: 0, name: "", to: null }]);
+  const series = useSeries({ saved: null, enabled: false, planHours: 3, today: data.today });
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState("");
+  const { pending, save: send } = useSave();
   const undoToast = useUndoToast();
 
-  const tytul = nazwa.trim();
-  // Puste wiersze nie liczą się i nie przeszkadzają
-  const wiersze = kamienie.map((k) => ({
-    ...k,
-    name: k.name.trim(),
-    zly:
-      k.name.trim() === "" && k.to === null
+  const title = name.trim();
+  const rows = milestones.map((m) => ({
+    ...m,
+    name: m.name.trim(),
+    problem:
+      m.name.trim() === "" && m.to === null
         ? null
-        : k.name.trim() === ""
-          ? ("nazwa" as const)
-          : k.to === null
-            ? ("brak" as const)
-            : (start !== null && k.to < start) || (termin !== null && k.to > termin)
-              ? ("zakres" as const)
+        : m.name.trim() === ""
+          ? ("name" as const)
+          : m.to === null
+            ? ("missing" as const)
+            : (start !== null && m.to < start) || (due !== null && m.to > due)
+              ? ("range" as const)
               : null,
   }));
-  const dobre = wiersze.flatMap((k) => (k.name !== "" && k.to !== null && k.zly === null ? [{ key: k.key, name: k.name, to: k.to }] : []));
-  const bledy = {
-    nazwa: tytul === "",
-    daty: start !== null && termin !== null && termin < start,
+  const valid = rows.flatMap((m) => (m.name !== "" && m.to !== null && m.problem === null ? [{ key: m.key, name: m.name, to: m.to }] : []));
+  const errors = {
+    name: title === "",
+    dates: start !== null && due !== null && due < start,
     repo: repo.trim() !== "" && !repoOk(repo.trim()),
-    kamienie: wiersze.some((k) => k.zly),
-    ...seria.errors,
+    milestones: rows.some((m) => m.problem),
+    ...series.errors,
   };
-  const zle = (pole: keyof typeof bledy) => proba && bledy[pole];
-  const bladKamieni = wiersze.some((k) => k.zly === "nazwa")
+  const invalid = (field: keyof typeof errors) => tried && errors[field];
+  const milestoneError = rows.some((m) => m.problem === "name")
     ? "Każdy kamień z datą potrzebuje nazwy."
-    : wiersze.some((k) => k.zly === "brak")
+    : rows.some((m) => m.problem === "missing")
       ? "Wybierz datę każdego kamienia."
       : "Kamienie muszą mieścić się między startem a terminem.";
 
-  function przelaczObszar(v: boolean) {
-    setNowyObszar(v);
-    if (!v) document.getElementById(ID_NOWY_OBSZAR)?.focus();
+  function toggleAddingArea(v: boolean) {
+    setAddingArea(v);
+    if (!v) document.getElementById(NEW_AREA_ID)?.focus();
   }
-  const zmienKamien = (key: number, z: { name?: string; to?: IsoDate }) => setKamienie((l) => l.map((k) => (k.key === key ? { ...k, ...z } : k)));
+  const changeMilestone = (key: number, changes: { name?: string; to?: IsoDate }) => setMilestones((l) => l.map((m) => (m.key === key ? { ...m, ...changes } : m)));
 
-  async function zapisz() {
-    setProba(true);
+  async function save() {
+    setTried(true);
     if (focusUnsavedArea()) return;
-    if (bledy.nazwa) return document.getElementById("pj-nazwa")?.focus();
-    if (bledy.daty) return document.querySelector<HTMLElement>('[aria-label^="Termin projektu"]')?.focus();
-    if (bledy.repo) return document.getElementById("pj-repo")?.focus();
-    const nr = wiersze.findIndex((k) => k.zly);
-    if (nr >= 0) return document.querySelector<HTMLElement>(`[aria-label^="Kamień ${nr + 1} — ${wiersze[nr].zly === "nazwa" ? "nazwa" : "data: "}"]`)?.focus();
-    if (bledy.dni || bledy.godzina) return seria.focusError();
-    setBlad("");
+    if (errors.name) return document.getElementById("pj-name")?.focus();
+    if (errors.dates) return document.querySelector<HTMLElement>('[aria-label^="Termin projektu"]')?.focus();
+    if (errors.repo) return document.getElementById("pj-repo")?.focus();
+    const index = rows.findIndex((m) => m.problem);
+    if (index >= 0) return document.querySelector<HTMLElement>(`[aria-label^="Kamień ${index + 1} — ${rows[index].problem === "name" ? "nazwa" : "data: "}"]`)?.focus();
+    if (errors.days || errors.time) return series.focusError();
+    setError("");
     const values: ProjectInput = {
-      title: tytul,
-      areaId: obszar,
-      status: stan,
+      title,
+      areaId: area,
+      status: state,
       start,
-      due: termin,
+      due,
       repo: repo.trim(),
-      description: opis.trim(),
-      planHours: seria.hours,
-      series: seria.value,
-      milestones: milestoneStarts(dobre, start).map((m) => ({ id: null, ...m })),
+      description: description.trim(),
+      planHours: series.hours,
+      series: series.value,
+      milestones: milestoneStarts(valid, start).map((m) => ({ id: null, ...m })),
     };
-    const w = await wyslij(() => addProject(values));
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
-    const { undo, notice } = "undo" in w ? w : {};
-    const bloki = notice ? BEZ_MIEJSCA : values.series ? ` · bloki: ${seriesLabel(values.series)}${stan === "plan" ? ", od startu" : ""}` : "";
-    undoToast(`Dodano „${tytul}”${dobre.length > 0 ? ` · ${kamieni(dobre.length)}` : ""}${bloki}`, undo === undefined ? undefined : () => undoProject(undo));
+    const result = await send(() => addProject(values));
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
+    const { undo, notice } = "undo" in result ? result : {};
+    const blocks = notice ? NO_ROOM : values.series ? ` · bloki: ${seriesLabel(values.series)}${state === "plan" ? ", od startu" : ""}` : "";
+    undoToast(`Dodano „${title}”${valid.length > 0 ? ` · ${milestonesLabel(valid.length)}` : ""}${blocks}`, undo === undefined ? undefined : () => undoProject(undo));
     onSaved(values);
     onClose();
   }
 
-  const os = timelineAxis(data.today);
-  const pasek = start !== null && termin !== null && termin >= start ? { start, termin, left: Math.min(99, axisPct(os, start)) } : null;
+  const axis = timelineAxis(data.today);
+  const bar = start !== null && due !== null && due >= start ? { start, due, left: Math.min(99, axisPct(axis, start)) } : null;
 
   return (
     <SportDialog
@@ -199,59 +193,58 @@ export function AddProjectDialog({
       pending={pending}
       onClose={onClose}
       onEscapeKeyDown={(e) => {
-        if (!nowyObszar) return;
+        if (!addingArea) return;
         e.preventDefault();
-        przelaczObszar(false);
+        toggleAddingArea(false);
       }}
       info={
-        blad && (
+        error && (
           <p role="alert" className={cn(FERR, "mr-auto max-w-[340px]")}>
-            {blad}
+            {error}
           </p>
         )
       }
       actions={
-        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+        <Button className="px-4" disabled={pending} onClick={() => void save()}>
           Dodaj projekt
         </Button>
       }
     >
-      {/* Enter w każdym polu jednoliniowym zapisuje */}
       <div
         role="presentation"
         className="flex flex-none flex-col gap-3.5"
         onKeyDown={(e) => {
-          if (e.key === "Enter" && e.target instanceof HTMLInputElement) void zapisz();
+          if (e.key === "Enter" && e.target instanceof HTMLInputElement) void save();
         }}
       >
         <div className={FLD}>
-          <label htmlFor="pj-nazwa" className={LABEL}>
+          <label htmlFor="pj-name" className={LABEL}>
             Nazwa
           </label>
           <Input
-            id="pj-nazwa"
+            id="pj-name"
             aria-label="Nazwa projektu"
             autoComplete="off"
             maxLength={120}
             placeholder="np. Projekt z sieci komputerowych"
-            value={nazwa}
-            aria-invalid={zle("nazwa")}
-            aria-describedby={zle("nazwa") ? "pj-nazwa-blad" : undefined}
-            onChange={(e) => setNazwa(e.target.value)}
+            value={name}
+            aria-invalid={invalid("name")}
+            aria-describedby={invalid("name") ? "pj-name-error" : undefined}
+            onChange={(e) => setName(e.target.value)}
             className={cn(POLE, "font-sans")}
           />
-          {zle("nazwa") && (
-            <span id="pj-nazwa-blad" role="alert" className={FERR}>
+          {invalid("name") && (
+            <span id="pj-name-error" role="alert" className={FERR}>
               Podaj nazwę projektu.
             </span>
           )}
         </div>
 
         <div className="grid grid-cols-2 items-start gap-4">
-          <AreaField areas={data.areas} value={obszar} onChange={setObszar} adding={nowyObszar} onAdding={przelaczObszar} />
+          <AreaField areas={data.areas} value={area} onChange={setArea} adding={addingArea} onAdding={toggleAddingArea} />
           <div className={FLD}>
             <span className={LABEL}>Stan</span>
-            <ToggleGroup type="single" variant="outline" aria-label="Stan projektu" value={stan} onValueChange={(v) => v && setStan(v as "plan" | "wip")}>
+            <ToggleGroup type="single" variant="outline" aria-label="Stan projektu" value={state} onValueChange={(v) => v && setState(v as "plan" | "wip")}>
               <ToggleGroupItem value="plan" className={SEG}>
                 Planowany
               </ToggleGroupItem>
@@ -268,10 +261,10 @@ export function AddProjectDialog({
             name="Termin"
             label="Termin projektu"
             hint="opcjonalnie"
-            value={termin}
-            onChange={setTermin}
+            value={due}
+            onChange={setDue}
             min={data.today}
-            error={zle("daty") && "Termin nie może być przed startem."}
+            error={invalid("dates") && "Termin nie może być przed startem."}
             data={data}
           />
         </div>
@@ -287,70 +280,70 @@ export function AddProjectDialog({
             maxLength={500}
             placeholder="nazwa, właściciel/nazwa albo adres"
             value={repo}
-            aria-invalid={zle("repo")}
-            aria-describedby={zle("repo") ? "pj-repo-blad" : undefined}
+            aria-invalid={invalid("repo")}
+            aria-describedby={invalid("repo") ? "pj-repo-error" : undefined}
             onChange={(e) => setRepo(e.target.value)}
             className={POLE}
           />
-          {zle("repo") && (
-            <span id="pj-repo-blad" role="alert" className={FERR}>
-              {ZLE_REPO}
+          {invalid("repo") && (
+            <span id="pj-repo-error" role="alert" className={FERR}>
+              {BAD_REPO}
             </span>
           )}
         </div>
 
         <div className={FLD}>
-          <label htmlFor="pj-opis" className={LABEL}>
+          <label htmlFor="pj-description" className={LABEL}>
             Opis
           </label>
           <Textarea
-            id="pj-opis"
+            id="pj-description"
             aria-label="Opis projektu"
             rows={2}
             maxLength={2000}
             placeholder="Jednym zdaniem: co ma powstać?"
-            value={opis}
-            onChange={(e) => setOpis(e.target.value)}
-            className={cn(OPIS, "min-h-[58px]")}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className={cn(DESCRIPTION, "min-h-[58px]")}
           />
         </div>
 
         <div className={FLD}>
-          <span className={LABEL}>{`Kamienie milowe · ${dobre.length}`}</span>
-          {wiersze.length > 0 && (
+          <span className={LABEL}>{`Kamienie milowe · ${valid.length}`}</span>
+          {rows.length > 0 && (
             <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-              {kamienie.map((k, i) => {
-                const { zly } = wiersze[i];
+              {milestones.map((m, i) => {
+                const { problem } = rows[i];
                 return (
-                  <li key={k.key} className="grid grid-cols-[24px_minmax(0,1fr)_132px_32px] items-center gap-2">
+                  <li key={m.key} className="grid grid-cols-[24px_minmax(0,1fr)_132px_32px] items-center gap-2">
                     <span aria-hidden="true" className="grid size-6 place-items-center rounded border border-black/[.07] text-[11px] text-muted-foreground tabular-nums">
                       {i + 1}
                     </span>
                     <Input
                       aria-label={`Kamień ${i + 1} — nazwa`}
-                      // Wiersz z „Dodaj kamień” czeka na nazwę; pierwszy jest od otwarcia okna
-                      autoFocus={k.key > 0}
+                      // A row from "Dodaj kamień" waits for its name; the first one is there since the dialog opened
+                      autoFocus={m.key > 0}
                       autoComplete="off"
                       maxLength={80}
                       placeholder="Nazwa kamienia"
-                      value={k.name}
-                      aria-invalid={proba && zly === "nazwa"}
-                      aria-describedby={proba && zly ? "pj-kamienie-blad" : undefined}
-                      onChange={(e) => zmienKamien(k.key, { name: e.target.value })}
+                      value={m.name}
+                      aria-invalid={tried && problem === "name"}
+                      aria-describedby={tried && problem ? "pj-milestones-error" : undefined}
+                      onChange={(e) => changeMilestone(m.key, { name: e.target.value })}
                       className={cn(POLE, "font-sans")}
                     />
                     <DateField
                       full
                       label={`Kamień ${i + 1} — data`}
-                      value={k.to}
-                      onChange={(to) => zmienKamien(k.key, { to })}
+                      value={m.to}
+                      onChange={(to) => changeMilestone(m.key, { to })}
                       today={data.today}
                       weekStart={data.weekStart}
                       shortcuts={[]}
-                      invalid={proba && (zly === "brak" || zly === "zakres")}
-                      describedBy={proba && zly ? "pj-kamienie-blad" : undefined}
+                      invalid={tried && (problem === "missing" || problem === "range")}
+                      describedBy={tried && problem ? "pj-milestones-error" : undefined}
                     />
-                    <Button variant="ghost" size="icon-sm" aria-label={`Usuń kamień ${i + 1}`} className="size-8 rounded-md" onClick={() => setKamienie(kamienie.filter((x) => x.key !== k.key))}>
+                    <Button variant="ghost" size="icon-sm" aria-label={`Usuń kamień ${i + 1}`} className="size-8 rounded-md" onClick={() => setMilestones(milestones.filter((x) => x.key !== m.key))}>
                       <X aria-hidden="true" className="size-3.5" />
                     </Button>
                   </li>
@@ -358,16 +351,16 @@ export function AddProjectDialog({
               })}
             </ol>
           )}
-          {zle("kamienie") && (
-            <span id="pj-kamienie-blad" role="alert" className={FERR}>
-              {bladKamieni}
+          {invalid("milestones") && (
+            <span id="pj-milestones-error" role="alert" className={FERR}>
+              {milestoneError}
             </span>
           )}
           <Button
             size="sm"
             variant="outline"
             className="self-start border-black/10 bg-white text-[13.5px] has-[>svg]:px-3"
-            onClick={() => setKamienie([...kamienie, { key: Math.max(0, ...kamienie.map((k) => k.key)) + 1, name: "", to: null }])}
+            onClick={() => setMilestones([...milestones, { key: Math.max(0, ...milestones.map((m) => m.key)) + 1, name: "", to: null }])}
           >
             <Plus aria-hidden="true" className="size-3.5" />
             Dodaj kamień
@@ -379,13 +372,13 @@ export function AddProjectDialog({
           <div className="flex items-center gap-3 rounded-[8px] border border-black/[.07] pr-2 [&>label]:w-auto [&>label]:flex-1 [&>label]:border-0 [&>span]:self-center">
             <SwitchRow
               label="Zaplanuj bloki w Kalendarzu"
-              hint={seria.on ? "Blok cykliczny przypięty do projektu" : `Bez stałych bloków. Plan ${seria.hours} h zostaje, bloki dodasz ręcznie.`}
-              checked={seria.on}
-              onChange={seria.toggle}
+              hint={series.on ? "Blok cykliczny przypięty do projektu" : `Bez stałych bloków. Plan ${series.hours} h zostaje, bloki dodasz ręcznie.`}
+              checked={series.on}
+              onChange={series.toggle}
             />
-            <HoursStepper series={seria} />
+            <HoursStepper series={series} />
           </div>
-          {seria.on && <SeriesForm series={seria} tried={proba} active={stan === "wip"} start={start} due={termin} data={data} />}
+          {series.on && <SeriesForm series={series} tried={tried} active={state === "wip"} start={start} due={due} data={data} />}
         </div>
 
         <div className={FLD}>
@@ -403,31 +396,31 @@ export function AddProjectDialog({
               ))}
             </div>
             <div aria-hidden="true" className="relative h-[22px] overflow-hidden">
-              <span className="absolute inset-y-0 z-3 w-0 border-l border-dashed border-[#18181b]" style={{ left: `${axisPct(os, data.today, data.nowMin / 1440)}%` }} />
-              {pasek && (
+              <span className="absolute inset-y-0 z-3 w-0 border-l border-dashed border-[#18181b]" style={{ left: `${axisPct(axis, data.today, data.nowMin / 1440)}%` }} />
+              {bar && (
                 <>
                   <span
                     className={cn(
                       "absolute top-1/2 -mt-1.5 h-3 rounded-full",
-                      stan === "plan" ? "bg-[repeating-linear-gradient(135deg,rgba(0,0,0,.09)_0_4px,rgba(0,0,0,.035)_4px_8px)]" : "bg-[#d5e4d9]",
+                      state === "plan" ? "bg-[repeating-linear-gradient(135deg,rgba(0,0,0,.09)_0_4px,rgba(0,0,0,.035)_4px_8px)]" : "bg-[#d5e4d9]",
                     )}
-                    style={{ left: `${pasek.left}%`, width: `${Math.max(1, axisPct(os, pasek.termin, 1) - pasek.left)}%` }}
+                    style={{ left: `${bar.left}%`, width: `${Math.max(1, axisPct(axis, bar.due, 1) - bar.left)}%` }}
                   />
-                  {dobre
-                    .filter((k) => k.to >= os.from && k.to <= os.to)
-                    .map((k) => (
+                  {valid
+                    .filter((m) => m.to >= axis.from && m.to <= axis.to)
+                    .map((m) => (
                       <span
-                        key={k.key}
+                        key={m.key}
                         className="absolute top-1/2 z-1 -mt-1 -ml-1 size-2 rounded-[2px] border-[1.5px] border-[#71717a] bg-white"
-                        style={{ left: `${axisPct(os, k.to, 0.5)}%` }}
+                        style={{ left: `${axisPct(axis, m.to, 0.5)}%` }}
                       />
                     ))}
                 </>
               )}
             </div>
             <span className="font-mono text-[11px] leading-5 break-words text-muted-foreground">
-              {pasek
-                ? `${tytul || "Nowy projekt"} · ${dm(pasek.start)} → ${dm(pasek.termin)} · ${plPlural(dniOd(pasek.start, pasek.termin) + 1, "dzień", "dni", "dni")}${dobre.length > 0 ? ` · ${kamieni(dobre.length)}` : ""}`
+              {bar
+                ? `${title || "Nowy projekt"} · ${dm(bar.start)} → ${dm(bar.due)} · ${plPlural(daysBetween(bar.start, bar.due) + 1, "dzień", "dni", "dni")}${valid.length > 0 ? ` · ${milestonesLabel(valid.length)}` : ""}`
                 : "Wpisz start i termin, żeby zobaczyć pasek na osi czasu."}
             </span>
           </div>

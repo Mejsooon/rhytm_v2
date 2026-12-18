@@ -7,14 +7,14 @@ import { Check, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FOOTER } from "@/features/food/plate";
 import { LINK } from "@/features/learn/courses-side";
-import { NAGLOWEK, PANEL, PRZYCISK } from "@/features/projects/portfolio-side";
+import { HEADER, PANEL, BUTTON } from "@/features/projects/portfolio-side";
 import { cn } from "@/lib/utils";
 import { countdown, kwota, nearestTodo, nocy, shortTerm, termText } from "./list-model";
 import { tripZl, type TravelData, type TripSummary } from "./model";
 
 export function NextTrip({ trip: t, data, onAdd }: { trip: TripSummary | null; data: Pick<TravelData, "timezone" | "currency">; onAdd: () => void }) {
   const naglowek = (
-    <div className={NAGLOWEK}>
+    <div className={HEADER}>
       <span id="nx-t" className="kk whitespace-nowrap">
         {":: 04 · "}
         <b>Najbliższy wyjazd</b>
@@ -29,7 +29,7 @@ export function NextTrip({ trip: t, data, onAdd }: { trip: TripSummary | null; d
         <div className="flex flex-col items-start gap-1 px-6 pt-5 pb-6">
           <b className="text-[15px] leading-5 font-medium">Brak nadchodzących wyjazdów</b>
           <span className="text-[13px] leading-5 text-muted-foreground">Minione zostają na mapie i w tabeli.</span>
-          <Button size="sm" variant="outline" className={cn(PRZYCISK, "mt-3")} onClick={onAdd}>
+          <Button size="sm" variant="outline" className={cn(BUTTON, "mt-3")} onClick={onAdd}>
             <Plus aria-hidden="true" className="size-[15px]" />
             Nowy wyjazd
           </Button>

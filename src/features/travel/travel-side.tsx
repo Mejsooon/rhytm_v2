@@ -7,7 +7,7 @@ import { Building2, Mountain, Umbrella } from "lucide-react";
 import { EatBar } from "@/features/food/day-charts";
 import { FOOTER } from "@/features/food/plate";
 import { LINK } from "@/features/learn/courses-side";
-import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
+import { HEADER, PANEL } from "@/features/projects/portfolio-side";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import { kwota, moneyPanel, monthOf, type SplitTrips } from "./list-model";
@@ -27,7 +27,7 @@ export function TravelSide({ split, currency, onAdd }: { split: SplitTrips; curr
   return (
     <>
       <section aria-labelledby="bm-t" className={cn(PANEL, "[animation-delay:150ms]")}>
-        <div className={NAGLOWEK}>
+        <div className={HEADER}>
           <span id="bm-t" className="kk whitespace-nowrap">
             {":: 05 · "}
             <b>Budżet w Pieniądzach</b>
@@ -97,7 +97,7 @@ export function TravelSide({ split, currency, onAdd }: { split: SplitTrips; curr
       </section>
 
       <section aria-labelledby="tp-t" className={cn(PANEL, "[animation-delay:180ms]")}>
-        <div className={NAGLOWEK}>
+        <div className={HEADER}>
           <span id="tp-t" className="kk whitespace-nowrap">
             {":: 06 · "}
             <b>Szablony pakowania</b>

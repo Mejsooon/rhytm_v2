@@ -9,8 +9,8 @@ import { formatDatePl } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
-import { dniOd } from "@/features/projects/model";
-import { MENU, POZYCJA } from "@/features/projects/projects-table";
+import { daysBetween } from "@/features/projects/model";
+import { MENU, MENU_ITEM } from "@/features/projects/projects-table";
 import { plPlural } from "@/features/sport/model";
 import { ETYKIETA, FLD } from "@/features/sport/sport-dialog";
 import { useVault } from "@/features/vault/vault-provider";
@@ -71,14 +71,14 @@ export function EntryDetails({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-[200px]")}>
-                <DropdownMenuItem className={POZYCJA} onSelect={() => onEdit(entry, false)}>
+                <DropdownMenuItem className={MENU_ITEM} onSelect={() => onEdit(entry, false)}>
                   Edytuj
                 </DropdownMenuItem>
-                <DropdownMenuItem className={POZYCJA} onSelect={() => onEdit(entry, true)}>
+                <DropdownMenuItem className={MENU_ITEM} onSelect={() => onEdit(entry, true)}>
                   Zmień na nowe hasło
                 </DropdownMenuItem>
                 <DropdownMenuSeparator className="-mx-1.5 my-1 bg-[#f0f0f2]" />
-                <DropdownMenuItem className={cn(POZYCJA, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => onDelete(entry)}>
+                <DropdownMenuItem className={cn(MENU_ITEM, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => onDelete(entry)}>
                   Usuń
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -170,7 +170,7 @@ function Fields({
     broken: ["Nieczytelne hasło", "Nie da się go odczytać — ustaw nowe hasło."],
     weak: ["Słabe hasło", "Jest za krótkie albo za proste."],
     reuse: ["Powtórzone hasło", `To samo hasło masz w: ${duplicates.map((e) => e.service || "Bez nazwy").join(", ")}.`],
-    old: ["Stare hasło", `Nie zmieniane od ${plPlural(Math.floor(dniOd(entry.changed, data.today) / 365), "roku", "lat", "lat")}.`],
+    old: ["Stare hasło", `Nie zmieniane od ${plPlural(Math.floor(daysBetween(entry.changed, data.today) / 365), "roku", "lat", "lat")}.`],
   };
 
   return (

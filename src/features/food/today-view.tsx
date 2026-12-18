@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { weekdayOf } from "@/features/calendar/view-range";
 import type { ReadoutCardItem } from "@/features/habits/habits-readouts";
 import { MoneyReadouts } from "@/features/money/readouts";
-import { DNI, dm } from "@/features/projects/model";
+import { DAYS, dm } from "@/features/projects/model";
 import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -156,7 +156,7 @@ export function TodayView({ data: serverData, openAdd }: { data: FoodData; openA
   return (
     <FoodPage
       view="today"
-      kicker={`${DNI[weekdayOf(data.today)]} ${dm(data.today)} · ${GOALS[goalOn(data.goals, data.today, data.weightKg).goal].label}`}
+      kicker={`${DAYS[weekdayOf(data.today)]} ${dm(data.today)} · ${GOALS[goalOn(data.goals, data.today, data.weightKg).goal].label}`}
       lead={`${fmt(totals.eaten.kcal)} z ${fmt(target.kcal)} kcal · ${left >= 0 ? `zostało ${fmt(left)}` : `ponad o ${fmt(-left)}`}${fromWorkout}`}
       action={
         <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => setDialog({ tab: "recipe" })}>
