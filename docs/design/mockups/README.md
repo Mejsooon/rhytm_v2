@@ -1,6 +1,6 @@
 # Makiety rhytm (wzorzec wyglądu)
 
-**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 175 ekranów na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
+**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 176 ekranów na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
 
 - Implementacja ma wyglądać i zachowywać się jak te ekrany: czytaj też skrypt na końcu pliku (klasa `Component`), nie tylko zrzut.
 - Pod każdą makietą na kanwie jest notatka „… — z czego się składa” (bloki shadcn / ReUI / Kibo / Magic UI). Notatki są tylko na kanwie (`project/canvas.json`).
@@ -21,6 +21,6 @@
 - **Hasła** (6): `CMPasswords`, `CMVaultLocked`, `CMVaultSetup`, `CMVaultReset`, `CMPasswordAdd`, `CMPasswordCategories`
 - **Odżywianie** (10): `CMNutrition`, `CMNutritionPlan`, `CMNutritionRecipes`, `CMNutritionAdd`, `CMNutritionRecipe`, `CMNutritionRecipeAdd`, `CMNutritionProduct`, `CMNutritionPlanNext`, `CMNutritionPlanCopied`, `CMNutritionPending`
 - **Podróże** (12): `CMTravel`, `CMTrip`, `CMTravelAdd`, `CMTripBooking`, `CMTripPacking`, `CMTripEdit`, `CMTripDeposit`, `CMTripPoint`, `CMTripPlace`, `CMTripNew`, `CMTravelEmpty`, `CMTravelDelete`
-- **Strony** (29, w tym 4 komponenty): `CMPageNew`, `CMPageSlash`, `CMPageFormat`, `CMPageBlock`, `CMPage`, `CMPageEmpty`, `CMPageRows`, `CMPageBoard`, `CMPageCards`, `CMPageList`, `CMPageCal`, `CMPageFilms`, `CMPageWide`, `CMPageViews`, `CMPageViewSet`, `CMPageGroup`, `CMPageFilter`, `CMPageColumn`, `CMPageColumnEdit`, `CMPageNumber`, `CMPageIcon`, `CMPageBulk`, `CMPageImport`, `CMPageRow`, `CMPageRowFull`, `CMEditor`, `CMRowEditor`, `CMDatabase`, `CMIconPicker`
+- **Strony** (30, w tym 5 komponentów; `CMDatabase`, `CMEditor`, `CMRowEditor`, `CMPage` i `CMModules` w wersji z 18.12): `CMPageNew`, `CMPageSlash`, `CMPageFormat`, `CMPageBlock`, `CMPage`, `CMPageEmpty`, `CMPageRows`, `CMPageBoard`, `CMPageCards`, `CMPageList`, `CMPageCal`, `CMPageFilms`, `CMPageWide`, `CMPageViews`, `CMPageViewSet`, `CMPageGroup`, `CMPageFilter`, `CMPageColumn`, `CMPageColumnEdit`, `CMPageNumber`, `CMPageIcon`, `CMPageBulk`, `CMPageImport`, `CMPageRow`, `CMPageRowFull`, `CMEditor`, `CMRowEditor`, `CMDatabase`, `CMIconPicker`, `CMModules`
 - **Ustawienia i Kosz** (9): `CMSettings`, `CMSettingsAccount`, `CMSettingsPlan`, `CMSettingsPlanPro`, `CMSettingsNotifications`, `CMSettingsCalendar`, `CMSettingsVault`, `CMTrash`, `CMTrashEmpty`
 - **Logowanie i Onboarding** (14): `CMOnboarding`, `CMOnboardingToday`, `CMOnboardingHabit`, `CMOnboardingLate`, `CMOnboardingDone`, `CMLoginBoard`, `CMLoginBoardError`, `CMLoginBoardLocked`, `CMRegisterBoard`, `CMRegisterCodeBoard`, `CMRegisterCodeExpiredBoard`, `CMForgotBoard`, `CMEmailConfirmedBoard`, `CMAccountDeletionBoard`

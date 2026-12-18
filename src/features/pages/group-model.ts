@@ -1,6 +1,6 @@
 // Splits the visible top-level rows into groups. Children stay with their parent.
 import type { CellValue, FieldOption, PageField } from "./fields";
-import { cellValue, formatNumber, linkDomain, topRows, type PageTree, type TreeNode } from "./page-model";
+import { cellValue, formatNumber, linkDomain, topRows, type PageRow, type PageTree, type TreeNode } from "./page-model";
 import type { Grouping } from "./table-model";
 
 export type RowGroup = {
@@ -25,6 +25,8 @@ export type GroupedRows = {
   groups: RowGroup[];
   // A new row can be added straight to the group; a letter or a range gives no value
   canAdd: boolean;
+  // The group a top-level row has by its own value
+  keyOf: (row: PageRow) => string;
   // Only rows of open groups: the panel arrows and selection follow them
   tree: PageTree;
 };
@@ -113,6 +115,7 @@ export function groupRows(tree: PageTree, fields: PageField[], grouping: Groupin
   return {
     field,
     groups,
+    keyOf: (row) => keyOf(cellValue(row, field, tree.rows)),
     canAdd: type !== "text" && type !== "number",
     tree: { ...tree, nodes, order: nodes.flatMap((n) => [n.row.id, ...(n.open ? n.children.map((k) => k.id) : [])]) },
   };

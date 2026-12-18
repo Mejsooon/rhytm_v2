@@ -13,6 +13,7 @@ import {
   deletePageRows,
   importRows,
   insertRow,
+  movePageRows,
   purgePageRows,
   reorderFields,
   restoreColumn,
@@ -25,6 +26,7 @@ import {
 import { fillDatabase, setDatabase, setRowIcon } from "./doc-actions";
 import { refTracker, stamp, type DocBlock } from "./doc-model";
 import type { LoadedDatabase } from "./load-page";
+import type { RowMove } from "./row-move";
 import { SAVE_ERROR, TOO_MANY_OPTIONS, TOO_MANY_ROWS } from "./messages";
 import {
   applySettings,
@@ -84,6 +86,8 @@ export type DatabaseStore = State & {
   addRow(row?: { name?: string; parentId?: string | null; values?: Record<string, CellValue> }): { id: string; saved: Promise<boolean> };
   deleteRows(ids: string[]): Promise<boolean>;
   duplicate(ids: string[]): Promise<boolean>;
+  // Takes a ready plan (planMove)
+  moveRows(move: RowMove): Promise<boolean>;
   // Check draftErrors first. `message`: another notice, then without undo.
   addField(draft: ColumnDraft, message?: string): Promise<boolean>;
   // Saves the column popover together with a change of type and values; check draftErrors first
@@ -168,6 +172,15 @@ const removeRows =
     const removedIds = new Set(ids);
     return { ...s, rows: s.rows.filter((r) => !removedIds.has(r.id) && !(r.parentId && removedIds.has(r.parentId))) };
   };
+type Places = Pick<RowMove, "positions" | "parents" | "values">;
+const placeRows =
+  ({ positions, parents, values }: Places): Change =>
+  (s) => ({
+    ...s,
+    rows: setValues(values)(s)
+      .rows.map((r) => (r.id in positions || r.id in parents ? { ...r, position: positions[r.id] ?? r.position, parentId: r.id in parents ? parents[r.id] : r.parentId } : r))
+      .sort(byPosition),
+  });
 // Same as delete_field: the column leaves the table, the rows and the current settings
 const withoutColumn =
   (id: string): Change =>
@@ -553,6 +566,42 @@ export function createDatabaseStore(data: LoadedDatabase, today: string, refresh
         undo: () => {
           const copyIds = copied.map((r) => r.id);
           void run({ kind: "rows", change: removeRows(copyIds), action: () => purgePageRows(blockId, copyIds) });
+        },
+      });
+    },
+
+    moveRows({ ids, positions, parents, values, unsort, toast: message }) {
+      if (ids.length > 500) return tooMany();
+      const { rows, settings } = state;
+      const target = Object.values(parents).find((id) => id !== null);
+      const oldSettings = unsort ? storedSettings(settings) : null;
+      const newSettings = unsort ? storedSettings(applySettings(settings, { sort: [] })) : null;
+      const save = (places: Places, stored: StoredSettings | null, extra: { message?: string; conflicts?: Kind[]; undo?: () => void } = {}) =>
+        run({
+          kind: "rows",
+          ids: target ? [...ids, target] : ids,
+          change: (s) => (stored ? applyStored(stored) : (x: State) => x)(placeRows(places)(s)),
+          action: () => movePageRows(blockId, { ...places, settings: stored }),
+          ...extra,
+        });
+      return save({ positions, parents, values }, newSettings, {
+        message,
+        conflicts: ["rows", "fields", ...(unsort ? (["settings"] as const) : [])],
+        undo: () => {
+          const old = new Map(rows.map((r) => [r.id, r]));
+          // A cell changed since then stays
+          const unchanged = Object.entries(values).filter(([id, v]) => {
+            const now = state.rows.find((r) => r.id === id);
+            return now && Object.entries(v).every(([f, x]) => (now.values[f] ?? null) === x);
+          });
+          void save(
+            {
+              positions: Object.fromEntries(Object.keys(positions).map((id) => [id, old.get(id)!.position])),
+              parents: Object.fromEntries(Object.keys(parents).map((id) => [id, old.get(id)!.parentId])),
+              values: Object.fromEntries(unchanged.map(([id, v]) => [id, Object.fromEntries(Object.keys(v).map((f) => [f, (old.get(id)!.values[f] ?? null) as CellValue]))])),
+            },
+            oldSettings,
+          );
         },
       });
     },

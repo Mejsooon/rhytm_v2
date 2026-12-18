@@ -32,6 +32,7 @@ import { NoMatch, PageGrid } from "./page-grid";
 import { TOOL } from "./parts";
 import { StartBox } from "./start-box";
 import { useKeepFocus } from "./use-keep-focus";
+import { overlaps, useMarquee } from "./use-marquee";
 import { ViewTabs } from "./view-tabs";
 import { SortButton, ViewSettings } from "./view-tools";
 
@@ -75,6 +76,39 @@ function DatabaseContent({ full }: { full: DatabaseStore }) {
   const visible = grouped?.tree ?? tree;
   const selected = selection.view === settings.active_view_id ? selection.ids : EMPTY;
   const clear = () => setSelection({ view: "", ids: EMPTY });
+  const select = (ids: ReadonlySet<string>) => setSelection({ view: settings.active_view_id, ids });
+  // Rows under the rectangle. `places`: every row drawn since the drag started, because a large table takes rows that
+  // are far away off the screen
+  const marquee = useRef<{ old: ReadonlySet<string>; places: Map<string, { top: number; bottom: number }> } | null>(null);
+  useMarquee(root, {
+    canStart(target) {
+      if (layout !== "table") return null;
+      if (root.current?.contains(target) && target.closest("tbody td")) return target.closest("td:first-child button") ? null : "item";
+      return target.closest("button, [role=button], article") ? null : "empty";
+    },
+    onSelect(rect, { from, add }) {
+      const el = root.current!;
+      const { old, places } = (marquee.current ??= { old: selected, places: new Map() });
+      const { top, left, right } = el.getBoundingClientRect();
+      for (const tr of el.querySelectorAll<HTMLElement>("[data-row]")) {
+        const r = tr.getBoundingClientRect();
+        places.set(tr.dataset.row!, { top: r.top - top, bottom: r.bottom - top });
+      }
+      const editor = el.closest(".dx");
+      const otherBlocks = from === "empty" && editor ? [...editor.querySelectorAll(".bn-block-content")].filter((b) => b.closest(".dx") === editor && !b.contains(el)) : [];
+      const hits = otherBlocks.some((b) => overlaps(rect, b.getBoundingClientRect()))
+        ? []
+        : [...places].filter(([, r]) => overlaps(rect, { top: r.top + top, bottom: r.bottom + top, left, right })).map(([rowId]) => rowId);
+      const next = new Set(add ? [...old, ...hits] : hits);
+      // A parent covers its children
+      for (const r of rows) if (r.parentId && next.has(r.parentId)) next.delete(r.id);
+      if (next.size !== selected.size || [...next].some((x) => !selected.has(x))) select(next);
+      if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    },
+    onCancel: () => marquee.current && select(marquee.current.old),
+    onEnd: () => (marquee.current = null),
+    onClickEmpty: () => selected.size > 0 && clear(),
+  });
   const bodies = useMemo(() => new Map(full.rows.map((r) => [r.id, r.body])), [full.rows]);
 
   const reportOrder = useEffectEvent((order: readonly string[]) => ctx.reportOrder(id, order));
@@ -204,7 +238,7 @@ function DatabaseContent({ full }: { full: DatabaseStore }) {
           expanded={expanded}
           onExpanded={setExpanded}
           selected={selected}
-          onSelected={(ids) => setSelection({ view: settings.active_view_id, ids })}
+          onSelected={select}
           onAdd={(name, values) => addRow({ name, values })}
           onClearSearch={clearSearchAndFilters}
         />

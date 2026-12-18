@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Moduły w pasku bocznym (komponent)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+/* sekcja „Moduły” w pasku bocznym: „+” dodaje moduł, trzy kropki przy module usuwają go z konta (18.12). Wiersze biorą wygląd z paska ekranu (.sb-*) */
+.md{position:relative;display:flex;flex-direction:column;gap:2px;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:#18181b}
+.md *{box-sizing:border-box}.md button{font-family:inherit}
+.md .md-pl[aria-expanded="true"]{background:rgba(0,0,0,.06);color:#18181b}
+.md-r{position:relative;flex:none}.md.mo .sb-l>div{overflow:visible}
+.md-d{position:absolute;top:4px;right:4px;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:none;color:#18181b;cursor:pointer;opacity:0}
+.md-d:hover,.md-d[aria-expanded="true"]{background:rgba(0,0,0,.06)}.md-r:hover .md-d,.md-d:focus-visible,.md-d[aria-expanded="true"]{opacity:1}
+.md-r:hover .md-d~.sb-i .sb-c,.md-d:focus-visible~.sb-i .sb-c,.md-d[aria-expanded="true"]~.sb-i .sb-c{visibility:hidden}.md-d{z-index:1}
+.md-m{position:absolute;z-index:46;padding:4px;border:1px solid rgba(0,0,0,.08);border-radius:8px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);animation:md-in .14s ease-out}
+@keyframes md-in{from{opacity:0;transform:translateY(-4px)}}
+.md-m.ad{top:40px;left:202px;width:288px}.md-m.rm{top:30px;right:4px;width:176px}
+.md-m button{display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px;border:0;border-radius:4px;background:none;font-size:13px;line-height:18px;color:#18181b;text-align:left;cursor:pointer}
+.md-m button:hover,.md-m button:focus-visible{background:rgba(0,0,0,.04)}.md-m.rm button{height:32px}
+.md-m svg{flex:none;color:#6b6b73}.md-m button>span{flex:1;min-width:0}.md-m b{display:block;font-weight:500}.md-m small{display:block;font-size:12px;line-height:16px;color:#6b6b73}
+.md-k{display:block;padding:6px 8px;font-family:"Geist Mono",ui-monospace,monospace;font-size:11px;line-height:16px;letter-spacing:.07em;text-transform:uppercase;color:#6b6b73}
+.md-m em{flex:none;padding:1px 6px;border:1px solid rgba(0,0,0,.1);border-radius:4px;font-family:"Geist Mono",ui-monospace,monospace;font-size:11px;font-style:normal;color:#6b6b73}
+.md-m p{margin:0;padding:0 8px 8px;font-size:13px;color:#6b6b73}
+.md-sc{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5)}
+.md-dl{position:fixed;left:50%;top:50%;z-index:81;width:min(400px,calc(100vw - 32px));border:1px solid rgba(0,0,0,.07);border-radius:10px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);transform:translate(-50%,-50%)}
+.md-dl.w{width:min(480px,calc(100vw - 32px))}.md-db{padding:24px 24px 20px}
+.md-dl h2{margin:0;font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.01em}.md-dl p{margin:6px 0 0;color:#52525b}.md-dl p+p{margin-top:10px}.md-dl .s{margin-top:12px;font-size:12px;line-height:17px;color:#6b6b73}
+.md-dl table{width:100%;margin-top:16px;border:1px solid rgba(0,0,0,.08);border-radius:8px;border-spacing:0;font-size:13px}.md-dl th,.md-dl td{padding:8px 14px;text-align:left;font-weight:400}.md-dl thead th{font-size:12px;font-weight:500;color:#6b6b73}.md-dl tbody th,.md-dl tbody td{border-top:1px solid rgba(0,0,0,.06)}
+.md-df{display:flex;justify-content:flex-end;gap:8px;padding:16px 24px;border-top:1px solid rgba(0,0,0,.07);border-radius:0 0 9px 9px;background:rgba(0,0,0,.025)}
+.md-b{display:inline-flex;align-items:center;height:36px;padding:0 16px;border:0;border-radius:6px;background:none;font-size:14px;font-weight:500;color:#18181b;text-decoration:none;cursor:pointer}.md-b:hover{background:rgba(0,0,0,.05)}.md-b.p,.md-b.p:hover{background:#18181b;color:#fff}
+.md button:focus-visible,.md a:focus-visible{outline:2px solid #3f7350;outline-offset:2px}.md-m button:focus-visible{outline-offset:-2px}
+.md-t{position:fixed;left:50%;bottom:24px;z-index:82;padding:12px 16px;border-radius:8px;background:#18181b;color:#fff;font-size:13px;box-shadow:0 12px 30px rgba(0,0,0,.25);transform:translateX(-50%);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.md-m{animation:none}}
+</style>
+</helmet>
+<div class="{{rootC}}" onKeyDown="{{key}}">
+  <div class="sb-g"><button type="button" class="sb-t" aria-expanded="{{open}}" aria-controls="sb-mod" title="{{openT}}" onClick="{{tog}}">Moduły<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="md-pl" id="md-plus" aria-label="Dodaj moduł" title="Dodaj moduł" aria-haspopup="menu" aria-expanded="{{addE}}" onClick="{{addGo}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  <sc-if value="{{addOn}}" hint-placeholder-val="{{false}}"><div class="md-m ad" role="menu" aria-label="Dodaj moduł"><span class="md-k">Plan Free · {{n}} z 3 modułów</span>
+    <sc-for list="{{free}}" as="m" hint-placeholder-count="3"><button type="button" role="menuitem" onClick="{{m.add}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{m.d}}"/></svg><span><b>{{m.t}}</b><small>{{m.a}}</small></span><sc-if value="{{full}}" hint-placeholder-val="{{false}}"><em>Pro</em></sc-if></button></sc-for>
+    <sc-if value="{{none}}" hint-placeholder-val="{{false}}"><p>Masz już wszystkie moduły.</p></sc-if></div></sc-if>
+  <div class="sb-l" id="sb-mod" data-open="{{open}}"><div>
+    <sc-for list="{{mine}}" as="m" hint-placeholder-count="6"><div class="md-r"><sc-if value="{{m.rm}}" hint-placeholder-val="{{true}}"><button type="button" class="md-d" id="{{m.id}}" aria-label="Menu modułu {{m.t}}" aria-haspopup="menu" aria-expanded="{{m.e}}" onClick="{{m.go}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></sc-if><a href="{{m.h}}" class="sb-i" aria-current="{{m.cur}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{m.d}}"/></svg>{{m.t}}<sc-if value="{{m.hasC}}" hint-placeholder-val="{{true}}"><span class="sb-c">{{m.c}}</span></sc-if></a><sc-if value="{{m.o}}" hint-placeholder-val="{{false}}"><div class="md-m rm" role="menu" aria-label="Menu modułu {{m.t}}"><button type="button" role="menuitem" onClick="{{m.ask}}">Usuń z konta…</button></div></sc-if></div></sc-for>
+  </div></div>
+  <sc-if value="{{askOn}}" hint-placeholder-val="{{false}}"><div class="md-sc" onClick="{{no}}"></div><div class="md-dl" role="alertdialog" aria-modal="true" aria-labelledby="md-at" aria-describedby="md-ad"><div class="md-db"><h2 id="md-at">Usunąć moduł „{{askT}}” z konta?</h2><p id="md-ad">Zniknie z paska, szukania, Dziś i Kalendarza, a jego powiadomienia ucichną. Danych nie usuwamy: wrócą, gdy dodasz moduł ponownie.</p><sc-if value="{{over}}" hint-placeholder-val="{{true}}"><p>W planie Free dodasz go z powrotem dopiero, gdy będziesz mieć mniej niż 3 moduły. Teraz masz {{n}}.</p></sc-if></div><div class="md-df"><button type="button" class="md-b" id="md-no" onClick="{{no}}">Anuluj</button><button type="button" class="md-b p" onClick="{{yes}}">Usuń z konta</button></div></div></sc-if>
+  <sc-if value="{{limOn}}" hint-placeholder-val="{{false}}"><div class="md-sc" onClick="{{no}}"></div><div class="md-dl w" role="dialog" aria-modal="true" aria-labelledby="md-lt"><div class="md-db"><h2 id="md-lt">Masz już 3 z 3 modułów</h2><p>To limit planu Free. Pro nie ma limitów w żadnym module.</p><table><thead><tr><th>Moduły</th><th>Free</th><th>Pro</th></tr></thead><tbody><tr><th scope="row">moduły do wyboru na koncie</th><td>3</td><td>bez limitu</td></tr></tbody></table><p class="s">Możesz też zwolnić miejsce: usuń z konta moduł, którego nie używasz. Jego dane zostaną.</p></div><div class="md-df"><button type="button" class="md-b" id="md-no" onClick="{{no}}">Nie teraz</button><a class="md-b p" href="CMSettingsPlan.dc.html">Porównaj plany</a></div></div></sc-if>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div class="md-t" role="status">{{toast}}</div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"text","default":""},"mods":{"default":null},"trips":{"default":null},"demo":{"editor":"text","default":""},"$preview":{"width":240,"height":240}}'>
+// [klucz, nazwa, opis w menu „+”, licznik, ikona]; Hasła ma każde konto, więc nie da się ich usunąć
+const MODS = [
+  ['CMMoney', 'Pieniądze', 'Wydatki, limity i subskrypcje', 12, 'M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'],
+  ['CMPasswords', 'Hasła', '', null, 'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4'],
+  ['CMLearnBooks', 'Nauka', 'Książki i kursy', 5, 'M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0zM22 10v6M6 12.5V16a6 3 0 0 0 12 0v-3.5'],
+  ['CMProjects', 'Projekty', 'Kamienie, zadania i terminy', 8, 'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'],
+  ['CMTravel', 'Podróże', 'Plan, rezerwacje i budżet wyjazdu', 2, 'M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'],
+  ['CMNutrition', 'Odżywianie', 'Kalorie, przepisy i zakupy', 8, 'M12 6.528V3a1 1 0 0 1 1-1h0M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21'],
+];
+const FIXED = 'CMPasswords', LIMIT = 3;
+
+class Component extends DCLogic {
+  componentDidMount() {
+    // klik poza menu je zamyka
+    this._dn = (e) => { const s = this.state || {}; if ((this.demo('menu') || s.menu) && !e.target.closest('.md-m,.md-d,.md-pl')) this.setState({ menu: '' }); };
+    document.addEventListener('mousedown', this._dn, true);
+  }
+  componentWillUnmount() { document.removeEventListener('mousedown', this._dn, true); clearTimeout(this._t); }
+  // plansza z otwartym menu albo oknem; stan użytkownika ma pierwszeństwo
+  demo(k) { const s = this.state || {}, d = (this.props || {}).demo; if (s[k] !== undefined) return s[k]; return k === 'menu' ? (d === 'add' ? '+' : d === 'menu' ? 'CMProjects' : '') : (k === 'ask' && d === 'remove' ? 'CMProjects' : ''); }
+  focus(id) { setTimeout(() => { const e = document.getElementById(id); if (e) e.focus({ preventScroll: true }); }, 30); }
+  renderVals() {
+    const P = this.props || {}, st = this.state || {}, ch = st.ch || {}, menu = this.demo('menu'), ask = this.demo('ask'), lim = !!st.lim;
+    const has = (k) => ch[k] !== undefined ? ch[k] : !P.mods || !!P.mods[k];
+    const n = MODS.filter((m) => m[0] !== FIXED && has(m[0])).length, full = n >= LIMIT;
+    const first = () => setTimeout(() => { const b = document.querySelector('.md-m button'); if (b) b.focus({ preventScroll: true }); }, 30);
+    const show = (k) => { this.setState({ menu: menu === k ? '' : k }); if (menu !== k) first(); };
+    const say = (t, more) => { clearTimeout(this._t); this.setState({ menu: '', ask: '', toast: t, ...more }); this._t = setTimeout(() => this.setState({ toast: '' }), 3500); };
+    const back = () => { const id = ask ? 'md-d-' + ask : 'md-plus'; this.setState({ ask: '', lim: false }); this.focus(id); };
+    const askM = MODS.find((m) => m[0] === ask);
+    return {
+      rootC: 'md' + (menu && menu !== '+' ? ' mo' : ''), open: st.shut ? 'false' : 'true', openT: st.shut ? 'Rozwiń' : 'Zwiń', tog: () => this.setState({ shut: !st.shut, menu: '' }),
+      addE: menu === '+' ? 'true' : 'false', addOn: menu === '+', addGo: () => show('+'), n, full,
+      free: MODS.filter((m) => m[0] !== FIXED && !has(m[0])).map((m) => ({ t: m[1], a: m[2], d: m[4], add: () => { if (full) { this.setState({ menu: '', lim: true }); this.focus('md-no'); return; } say(m[1] + ': dodane do konta', { shut: false, ch: { ...ch, [m[0]]: true } }); this.focus('md-d-' + m[0]); } })),
+      none: !MODS.some((m) => m[0] !== FIXED && !has(m[0])),
+      mine: MODS.filter((m) => has(m[0])).map((m) => { const c = m[0] === 'CMTravel' && P.trips != null ? P.trips : m[3]; return { t: m[1], h: m[0] + '.dc.html', d: m[4], cur: P.active === m[0] ? 'page' : undefined, c, hasC: !P.mods && c != null, rm: m[0] !== FIXED, id: 'md-d-' + m[0], o: menu === m[0], e: menu === m[0] ? 'true' : 'false', go: () => show(m[0]), ask: () => { this.setState({ menu: '', ask: m[0] }); this.focus('md-no'); } }; }),
+      askOn: !!askM, askT: askM ? askM[1] : '', over: n > LIMIT, limOn: lim, no: back, yes: () => { say(askM[1] + ': usunięte z konta. Dane czekają.', { ch: { ...ch, [ask]: false } }); this.focus('md-plus'); },
+      toastOn: !!st.toast, toast: st.toast || '',
+      key: (e) => {
+        if (e.key === 'Escape' && (menu || ask || lim)) { e.preventDefault(); e.stopPropagation(); if (menu) { this.setState({ menu: '' }); this.focus(menu === '+' ? 'md-plus' : 'md-d-' + menu); } else back(); return; }
+        const box = menu ? '.md-m' : ask || lim ? '.md-dl' : '', step = e.key === 'Tab' && box === '.md-dl' ? (e.shiftKey ? -1 : 1) : menu ? { ArrowDown: 1, ArrowUp: -1 }[e.key] : 0;
+        if (!step) return;
+        e.preventDefault(); const l = Array.from(document.querySelectorAll(box + ' button,' + box + ' a')); if (l.length) l[(l.indexOf(document.activeElement) + step + l.length) % l.length].focus();
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

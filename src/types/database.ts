@@ -3091,6 +3091,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: { id: string; title: string | null; page_title: string; rows: number; deleted_at: string }[];
       };
+      move_page_rows: {
+        Args: { p_block_id: string; p_positions: Json; p_parents: Json; p_values: Json; p_settings: Json | null };
+        Returns: undefined;
+      };
       set_row_values: {
         Args: { p_block_id: string; p_values: Json };
         Returns: number;

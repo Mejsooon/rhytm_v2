@@ -40,6 +40,7 @@ import {
   importSchema,
   linksSchema,
   newRowSchema,
+  rowMoveSchema,
   pageIconSchema,
   pageTitleSchema,
   refsSchema,
@@ -954,6 +955,33 @@ export async function setRowValues(blockId: string, values: Record<string, Recor
   }
   const { error } = await supabase.rpc("set_row_values", { p_block_id: id.data, p_values: checkedValues as Json });
   if (error?.message === "row_missing") return MISSING_ROW;
+  return error ? { ok: false, message: SAVE_ERROR } : { ok: true };
+}
+
+// New places, parents, group values and, when the move turns off the sorting, the view settings: all or nothing
+export async function movePageRows(
+  blockId: string,
+  move: { positions: Record<string, number>; parents: Record<string, string | null>; values: Record<string, Record<string, unknown>>; settings: StoredSettings | null },
+): Promise<{ ok: true } | Failure> {
+  const { supabase } = await signedIn();
+  const id = idSchema.safeParse(blockId);
+  const parsed = rowMoveSchema.safeParse(move);
+  if (!id.success || !parsed.success) return { ok: false, message: SAVE_ERROR };
+  const { positions, parents, values, settings } = parsed.data;
+  const checkedValues: Record<string, Record<string, CellValue>> = {};
+  if (Object.keys(values).length) {
+    const fields = await blockFields(supabase, id.data);
+    if (!fields) return { ok: false, message: SAVE_ERROR };
+    for (const [rowId, v] of Object.entries(values)) {
+      const checked = checkValues(fields, v);
+      if (!checked) return STALE;
+      checkedValues[rowId] = checked;
+    }
+  }
+  const { error } = await supabase.rpc("move_page_rows", { p_block_id: id.data, p_positions: positions, p_parents: parents, p_values: checkedValues as Json, p_settings: settings as Json | null });
+  if (error?.message === "row_missing" || error?.message === "parent_in_trash") return MISSING_ROW;
+  // Another tab gave the row children, or the target became a child
+  if (error?.message === "Podwiersz nie może mieć podwierszy") return STALE;
   return error ? { ok: false, message: SAVE_ERROR } : { ok: true };
 }
 

@@ -32,6 +32,7 @@ import { StoreContext } from "./option-menu";
 import { GridRow, SMALL_BUTTON, MARGIN, ROW_CHECKBOX } from "./page-grid-row";
 import { POPOVER, OptionPill, TypeIcon } from "./parts";
 import { useDrag } from "./use-drag";
+import { useRowMove } from "./use-row-move";
 
 // Up to this many items (top-level rows, and with grouping also headers and sums) the table is drawn whole. A larger
 // one draws only WINDOW around the visible place, because with thousands of rows on screen the browser needs seconds
@@ -263,6 +264,14 @@ export function PageGrid({
     };
   });
 
+  const rowMove = useRowMove(tableRef, {
+    store,
+    context: { fields, rows, sort: settings.sort, nodes: (grouped?.tree ?? tree).nodes, grouped },
+    selected,
+    expand: (id) => !expanded.has(id) && onExpanded(new Set(expanded).add(id)),
+  });
+  const [rowActions] = useState(() => ({ ...actions, ...rowMove.actions }));
+
   // Typed names of new rows ("" = the field below the table, otherwise the group): in a large table the field
   // disappears when scrolled away
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -427,77 +436,81 @@ export function PageGrid({
   return (
     <StoreContext value={store}>
       {moveStyle && <style>{moveStyle}</style>}
-      <div
-        ref={tableRef}
-        tabIndex={-1}
-        onScroll={(e) => syncScroll(e.currentTarget, scrollbarRef.current)}
-        // The handles and checkboxes stand on the margin in front of the database
-        className="overflow-x-auto overflow-y-hidden outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{ marginLeft: -MARGIN }}
-      >
-        {aboveTable.map((g) => (
-          <GroupHeader key={g.key} group={g} onToggle={() => toggleCollapsed(g)} />
-        ))}
-        <table
-          data-table={databaseId}
-          data-selecting={someSelected((grouped?.tree ?? tree).nodes)}
-          aria-label={store.title || "Baza danych"}
-          // Collapsed groups only: their headers stay above the table
-          hidden={groups.length > 0 && firstOpen < 0}
-          className="group/table table-fixed border-separate! border-spacing-0 overflow-visible! [&_td]:align-middle! [&_th]:align-middle! text-[14px] leading-5"
-          style={{ width: `max(100%, ${width}px)` }}
+      <div className="relative">
+        <div
+          ref={tableRef}
+          tabIndex={-1}
+          onScroll={(e) => syncScroll(e.currentTarget, scrollbarRef.current)}
+          // The handles and checkboxes stand on the margin in front of the database
+          className="overflow-x-auto overflow-y-hidden outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={{ marginLeft: -MARGIN }}
         >
-          <thead>
-            {headerCells("", grouped ? (groups[firstOpen]?.nodes ?? []) : tree.nodes, groups[firstOpen])}
-          </thead>
-          <tbody ref={bodyRef} className="[&>tr:first-child>td]:border-t-0 [&>tr[data-headers]+tr>td]:border-t-0">
-            {firstShown > 0 && <Spacer px={totalHeight(items.slice(0, firstShown))} span={span} />}
-            {/* flatMap: the row keys are on one list, so sorting moves a row instead of creating it again */}
-            {items.slice(firstShown, lastShown).flatMap((p) => {
-              if (p.kind === "group") {
-                return (
-                  <tr key={`group-${p.group.key}`} data-wide="">
-                    <td colSpan={span + 1} className="p-0 pt-3.5">
-                      <GroupHeader group={p.group} onToggle={() => toggleCollapsed(p.group)} />
-                    </td>
-                  </tr>
-                );
-              }
-              if (p.kind === "columns") return headerCells(`g:${p.group.key}`, p.group.nodes, p.group);
-              if (p.kind === "sum") return sumRow(`sum-${p.group.key}`, p.group.nodes);
-              if (p.kind !== "row") {
-                const { key, label, value } = p.group;
-                const field = { label: `Nowy wiersz w grupie: ${label}`, onAdd: (name: string) => onAdd(name, { [grouped!.field.id]: value }) };
-                return <NewRow key={`new-in-${key}`} {...field} {...draftFor(`g:${key}`)} grouped={grouped} store={store} tree={tree} span={span} onClearSearch={onClearSearch} />;
-              }
-              const { row, children, open } = p.node;
-              const shared = { store, fields: columns, maxima, actions, gap: hasChildren };
-              return [
-                <GridRow key={row.id} {...shared} row={row} kids={childrenOf(row.id, rows)} open={open} selected={isRowSelected(row, selected)} current={panelRowId === row.id} />,
-                ...(open
-                  ? [
-                      ...children.map((child) => <GridRow key={child.id} {...shared} row={child} kids={NO_ROWS} open={false} selected={isRowSelected(child, selected)} current={panelRowId === child.id} />),
-                      <NewChildRow key={`new-${row.id}`} store={store} parent={row} span={span} />,
-                    ]
-                  : []),
-              ];
-            })}
-            {lastShown < items.length && <Spacer px={totalHeight(items.slice(lastShown))} span={span} />}
-            {rows.length > 0 && !tree.nodes.length && !groups.length && (
-              <tr data-wide="">
-                <td className="p-0" />
-                <td colSpan={span} className="p-0">
-                  <NoMatch onClear={onClearSearch} />
-                </td>
-              </tr>
-            )}
-            {(!grouped?.canAdd || !groups.length) && <NewRow {...draftFor("")} grouped={grouped} store={store} tree={tree} span={span} label="Nowy wiersz" onAdd={onAdd} onClearSearch={onClearSearch} />}
-            {!grouped && hasSums && tree.nodes.length > 0 && sumRow("sum", tree.nodes)}
-          </tbody>
-        </table>
+          {aboveTable.map((g) => (
+            <GroupHeader key={g.key} group={g} onToggle={() => toggleCollapsed(g)} />
+          ))}
+          <table
+            data-table={databaseId}
+            data-selecting={someSelected((grouped?.tree ?? tree).nodes)}
+            aria-label={store.title || "Baza danych"}
+            // Collapsed groups only: their headers stay above the table
+            hidden={groups.length > 0 && firstOpen < 0}
+            className="group/table table-fixed border-separate! border-spacing-0 overflow-visible! [&_td]:align-middle! [&_th]:align-middle! text-[14px] leading-5"
+            style={{ width: `max(100%, ${width}px)` }}
+          >
+            <thead>
+              {headerCells("", grouped ? (groups[firstOpen]?.nodes ?? []) : tree.nodes, groups[firstOpen])}
+            </thead>
+            <tbody ref={bodyRef} className="[&>tr:first-child>td]:border-t-0 [&>tr[data-headers]+tr>td]:border-t-0">
+              {firstShown > 0 && <Spacer px={totalHeight(items.slice(0, firstShown))} span={span} />}
+              {/* flatMap: the row keys are on one list, so sorting moves a row instead of creating it again */}
+              {items.slice(firstShown, lastShown).flatMap((p) => {
+                if (p.kind === "group") {
+                  return (
+                    <tr key={`group-${p.group.key}`} data-wide="">
+                      <td colSpan={span + 1} className="p-0 pt-3.5">
+                        <GroupHeader group={p.group} onToggle={() => toggleCollapsed(p.group)} />
+                      </td>
+                    </tr>
+                  );
+                }
+                if (p.kind === "columns") return headerCells(`g:${p.group.key}`, p.group.nodes, p.group);
+                if (p.kind === "sum") return sumRow(`sum-${p.group.key}`, p.group.nodes);
+                if (p.kind !== "row") {
+                  const { key, label, value } = p.group;
+                  const field = { label: `Nowy wiersz w grupie: ${label}`, onAdd: (name: string) => onAdd(name, { [grouped!.field.id]: value }) };
+                  return <NewRow key={`new-in-${key}`} {...field} {...draftFor(`g:${key}`)} grouped={grouped} store={store} tree={tree} span={span} onClearSearch={onClearSearch} />;
+                }
+                const { row, children, open } = p.node;
+                const shared = { store, fields: columns, maxima, actions: rowActions, gap: hasChildren };
+                return [
+                  <GridRow key={row.id} {...shared} row={row} kids={childrenOf(row.id, rows)} open={open} selected={isRowSelected(row, selected)} current={panelRowId === row.id} />,
+                  ...(open
+                    ? [
+                        ...children.map((child) => <GridRow key={child.id} {...shared} row={child} kids={NO_ROWS} open={false} selected={isRowSelected(child, selected)} current={panelRowId === child.id} />),
+                        <NewChildRow key={`new-${row.id}`} store={store} parent={row} span={span} />,
+                      ]
+                    : []),
+                ];
+              })}
+              {lastShown < items.length && <Spacer px={totalHeight(items.slice(lastShown))} span={span} />}
+              {rows.length > 0 && !tree.nodes.length && !groups.length && (
+                <tr data-wide="">
+                  <td className="p-0" />
+                  <td colSpan={span} className="p-0">
+                    <NoMatch onClear={onClearSearch} />
+                  </td>
+                </tr>
+              )}
+              {(!grouped?.canAdd || !groups.length) && <NewRow {...draftFor("")} grouped={grouped} store={store} tree={tree} span={span} label="Nowy wiersz" onAdd={onAdd} onClearSearch={onClearSearch} />}
+              {!grouped && hasSums && tree.nodes.length > 0 && sumRow("sum", tree.nodes)}
+            </tbody>
+          </table>
+        </div>
+        {rowMove.overlay}
       </div>
       <div
         ref={scrollbarRef}
+        data-scrollbar=""
         aria-hidden="true"
         tabIndex={-1}
         onScroll={(e) => syncScroll(e.currentTarget, tableRef.current)}
@@ -622,7 +635,7 @@ function NewRow({ store, tree, span, label, grouped, name, setName, onAdd, onCle
 function NewChildRow({ store, parent, span }: { store: DatabaseStore; parent: PageRow; span: number }) {
   const [name, setName] = useState("");
   return (
-    <tr data-wide="">
+    <tr data-wide="" data-add-child={parent.id}>
       <td className="p-0" />
       <td colSpan={span} className="h-[38px] border-t border-black/[.07] p-0 pl-9">
         <label className="flex w-fit items-center gap-2.5 text-[#8a8a86]">

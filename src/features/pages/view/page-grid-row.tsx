@@ -13,6 +13,7 @@ import { IconPicker } from "../icon-picker";
 import { childrenLabel, endSeason, rowTitle, type PageField, type PageRow } from "../page-model";
 import { CellInput, GridCell, CHECKBOX } from "./grid-cell";
 import { MENU, MENU_PANEL, MENU_DELETE, RowIcon } from "./parts";
+import type { RowMoveActions } from "./use-row-move";
 
 export const MARGIN = 48;
 // The checkbox shows on hover, from the keyboard and when something is selected
@@ -36,7 +37,7 @@ type Props = {
   // The table has children: rows without them keep an empty place for the arrow
   gap: boolean;
   // The same for the whole life of the table
-  actions: { open: (id: string) => void; select: (row: PageRow) => void; expand: (id: string, on: boolean) => void; addSub: (id: string) => void };
+  actions: { open: (id: string) => void; select: (row: PageRow) => void; expand: (id: string, on: boolean) => void; addSub: (id: string) => void } & RowMoveActions;
 };
 
 function Row({ store, row, kids, fields, open, selected, current, gap, actions }: Props) {
@@ -44,16 +45,23 @@ function Row({ store, row, kids, fields, open, selected, current, gap, actions }
   const isTopLevel = row.parentId === null;
   // What to do after the menu closes when focus should move on instead of returning to the handle
   const afterMenu = useRef<(() => void) | null>(null);
+  const [menu, setMenu] = useState(false);
+  useLayoutEffect(() => () => setMenu(false), []);
   return (
     <tr data-row={row.id} className="group/row">
       <td className="relative p-0">
-        <DropdownMenu>
+        <DropdownMenu open={menu} onOpenChange={setMenu}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
               aria-label={`Menu wiersza: ${title}`}
-              title="Menu wiersza"
-              className="absolute top-1/2 left-0.5 grid h-6 w-5 -translate-y-1/2 cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-[#8a8a86] opacity-0 outline-none group-hover/row:opacity-100 hover:bg-black/[.06] hover:text-[#3f3f46] focus-visible:opacity-100 focus-visible:shadow-focus aria-expanded:bg-black/[.06] aria-expanded:text-[#3f3f46] aria-expanded:opacity-100"
+              title="Przeciągnij, żeby przenieść. Kliknij, żeby otworzyć menu"
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+              data-handle=""
+              onPointerDown={(e) => actions.grab(row, e)}
+              onKeyDown={(e) => actions.moveByKey(row, e)}
+              onClick={() => !actions.justDropped() && setMenu(true)}
+              className="absolute top-1/2 left-0.5 grid h-6 w-5 -translate-y-1/2 cursor-grab place-items-center rounded-[5px] border-0 bg-transparent p-0 text-[#8a8a86] opacity-0 outline-none group-hover/row:opacity-100 hover:bg-black/[.06] hover:text-[#3f3f46] focus-visible:opacity-100 focus-visible:shadow-focus aria-expanded:bg-black/[.06] aria-expanded:text-[#3f3f46] aria-expanded:opacity-100"
             >
               <GripVertical aria-hidden="true" className="size-3.5" />
             </button>
@@ -72,9 +80,13 @@ function Row({ store, row, kids, fields, open, selected, current, gap, actions }
             <DropdownMenuItem className={MENU} onSelect={() => (afterMenu.current = () => actions.open(row.id))}>
               Otwórz
             </DropdownMenuItem>
-            {isTopLevel && (
+            {isTopLevel ? (
               <DropdownMenuItem className={MENU} onSelect={() => (afterMenu.current = () => actions.addSub(row.id))}>
                 Dodaj podwiersz
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem className={MENU} onSelect={() => actions.makePlain(row)}>
+                Zmień w zwykły wiersz
               </DropdownMenuItem>
             )}
             <DropdownMenuItem className={MENU} onSelect={() => void store.duplicate([row.id])}>
@@ -195,6 +207,7 @@ function NameCell({ store, row, field, kids, open, gap, actions }: Pick<Props, "
           </button>
           <button
             type="button"
+            data-open=""
             aria-label={`Otwórz: ${title}`}
             onClick={() => actions.open(row.id)}
             // Hidden without hover, but reachable from the keyboard

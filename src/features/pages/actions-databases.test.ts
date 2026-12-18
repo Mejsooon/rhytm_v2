@@ -13,7 +13,7 @@ vi.mock("@/features/money/renewals-sync", () => ({ syncRenewals: vi.fn() }));
 vi.mock("./link-titles", () => ({ linkTitles }));
 
 import {
-  addColumn, addOption, copyRows, deleteColumn, fetchLinkTitles, importRows, insertRow, loadTrash, purgePageRows, restoreColumn, restorePageRows, saveColumn, saveRowBody, setRowValues,
+  addColumn, addOption, copyRows, deleteColumn, fetchLinkTitles, importRows, insertRow, loadTrash, movePageRows, purgePageRows, restoreColumn, restorePageRows, saveColumn, saveRowBody, setRowValues,
 } from "./actions";
 import { draftOf, emptyDraft } from "./page-model";
 
@@ -52,6 +52,18 @@ it("sends every action to sign-in without a session", async () => {
 });
 
 describe("rows", () => {
+  it("a move sends checked values; a bad value, a foreign id and a missing row are rejected", async () => {
+    const move = { positions: { [ROW]: 3 }, parents: { [ROW]: null }, values: { [ROW]: { [STATUS]: "o1" } }, settings: null };
+    expect(await movePageRows(BLOCK, move)).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith("move_page_rows", { p_block_id: BLOCK, p_positions: move.positions, p_parents: move.parents, p_values: move.values, p_settings: null });
+    rpc.mockClear();
+    expect(await movePageRows(BLOCK, { ...move, values: { [ROW]: { [STATUS]: "nie-ma" } } })).toMatchObject({ ok: false, code: "stale" });
+    expect((await movePageRows(BLOCK, { ...move, parents: { x: null } })).ok).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockResolvedValue({ data: null, error: { message: "row_missing" } });
+    expect(await movePageRows(BLOCK, move)).toMatchObject({ ok: false, code: "stale" });
+  });
+
   it("cells: checked values reach the database, bad and unknown ones are rejected", async () => {
     rpc.mockResolvedValue({ data: 1, error: null });
     expect(await setRowValues(BLOCK, { [ROW]: { [PRICE]: 12, [STATUS]: null } })).toEqual({ ok: true });
