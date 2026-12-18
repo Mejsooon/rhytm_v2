@@ -28,7 +28,7 @@ import {
   setLabels,
   type GymSetRow,
 } from "./model";
-import { INPUT } from "./sport-dialog";
+import { POLE } from "./sport-dialog";
 import { isTempId, type DraftField, type GymExercise, type GymStore } from "./use-gym-store";
 
 const BTN_S = "h-8 border-black/10 bg-white px-3 text-[13.5px] hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-3";
@@ -117,7 +117,7 @@ export function ExerciseCard({
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
         }}
-        className={cn(INPUT, "ml-auto h-[30px] w-[84px] text-right text-[13px] placeholder:font-normal placeholder:text-[#737373] placeholder:italic md:text-[13px]")}
+        className={cn(POLE, "ml-auto h-[30px] w-[84px] text-right text-[13px] placeholder:font-normal placeholder:text-[#737373] placeholder:italic md:text-[13px]")}
       />
     );
   }
@@ -187,7 +187,7 @@ export function ExerciseCard({
           value={store.noteOf(id)}
           onChange={(e) => store.setNote(id, e.target.value)}
           onBlur={() => void store.commitNote(id)}
-          className={cn(INPUT, "h-8 border-black/[.07] bg-[#fafafa] font-sans text-[13px] md:text-[13px]")}
+          className={cn(POLE, "h-8 border-black/[.07] bg-[#fafafa] font-sans text-[13px] md:text-[13px]")}
         />
         {store.failed.has(id) && <Unsaved what="Notatka się nie zapisała." onRetry={() => void store.commitNote(id)} />}
         <table className="mt-2 w-full border-collapse text-sm">

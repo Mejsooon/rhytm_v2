@@ -1,7 +1,5 @@
 "use client";
 
-// Okno ćwiczenia (CMExerciseNew): nowe albo edycja, to samo w szablonie, treningu, na stronie „Ćwiczenia” i na stronie
-// ćwiczenia. W gotowym ćwiczeniu zmienia się tylko przerwa i notatka, a po zapisanych seriach nie zmienia się pomiar.
 import { useState, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -15,7 +13,6 @@ import { fromLibrary, MUSCLE_GROUPS, EQUIPMENT, type CatalogItem } from "./libra
 import { DEFAULT_REST_S, EXERCISE_KINDS, formatRest, parseRest, type ExerciseKind } from "./model";
 import { FERR, FLD, LBL, POLE, SportDialog, useSave } from "./sport-dialog";
 
-// Ćwiczenie z katalogu jako dane zapisu (okno i „Cofnij”)
 export const exerciseInput = (c: CatalogItem): ExerciseInput => ({
   ...(c.id && { id: c.id }),
   name: c.name,
@@ -38,25 +35,26 @@ export function ExerciseDialog({
   onSaved,
   onClose,
 }: {
-  // null = nowe ćwiczenie, z wpisaną już nazwą i partią
+  // null = new exercise, with the name and muscle group already filled
   item?: CatalogItem | null;
   name?: string;
   group?: string;
-  // Przerwa, gdy ćwiczenie nie ma własnej
+  // The rest used when the exercise has none of its own
   restS?: number;
-  // Ma zapisane serie, więc pomiar jest zablokowany
+  // Has completed sets, so the measurement is locked
   used?: boolean;
-  // Wszystkie ćwiczenia, także ukryte: nazwa nie może się powtórzyć
+  // All exercises, also hidden ones: a name must not repeat
   catalog: CatalogItem[];
   saveLabel?: string;
-  // Niewysłane wpisy idą przed zapisem; false = nie udały się (komunikat już był)
+  // Unsent values go before the save; false = they failed (the message was already shown)
   flush?: () => Promise<boolean>;
-  // `przed`: stan sprzed edycji, null = nowe ćwiczenie; `targets`: cele serii do „Cofnij”. Okno zamyka wołający.
-  onSaved: (zapisane: CatalogItem, przed: CatalogItem | null, targets?: ExerciseTargets) => void;
+  // `previous`: state before the edit, null = new exercise; `targets`: set targets for undo. The caller closes the
+  // dialog.
+  onSaved: (saved: CatalogItem, previous: CatalogItem | null, targets?: ExerciseTargets) => void;
   onClose: () => void;
 }) {
-  // „Utwórz nowe” z zablokowanej edycji zamienia okno w nowe ćwiczenie
-  const [edytowane, setEdytowane] = useState(item);
+  // "Utwórz nowe" in a locked edit turns the dialog into a new exercise
+  const [edited, setEdited] = useState(item);
   const [f, setF] = useState({
     name: item?.name ?? name.slice(0, 60),
     group: item?.group ?? group,
@@ -65,57 +63,57 @@ export function ExerciseDialog({
     rest: formatRest(item?.restS ?? restS),
     note: item?.note ?? "",
   });
-  const [proba, setProba] = useState(false);
-  const [zSerwera, setZSerwera] = useState<{ field?: "name"; message: string } | null>(null);
-  const { pending, save: wyslij } = useSave(flush);
+  const [tried, setTried] = useState(false);
+  const [serverError, setServerError] = useState<{ field?: "name"; message: string } | null>(null);
+  const { pending, save: send } = useSave(flush);
 
-  const gotowe = edytowane !== null && !edytowane.own;
-  const nazwa = f.name.trim();
-  const taSama = catalog.find((c) => c.name.toLowerCase() === nazwa.toLowerCase() && c.name.toLowerCase() !== edytowane?.name.toLowerCase());
-  const bladNazwy =
-    nazwa === ""
+  const builtIn = edited !== null && !edited.own;
+  const trimmedName = f.name.trim();
+  const sameName = catalog.find((c) => c.name.toLowerCase() === trimmedName.toLowerCase() && c.name.toLowerCase() !== edited?.name.toLowerCase());
+  const nameError =
+    trimmedName === ""
       ? "Wpisz nazwę ćwiczenia."
-      : taSama?.hidden
+      : sameName?.hidden
         ? "Takie ćwiczenie jest ukryte. Przywrócisz je w „Ćwiczeniach”."
-        : taSama || (!gotowe && nazwa.toLowerCase() !== edytowane?.name.toLowerCase() && fromLibrary(nazwa))
+        : sameName || (!builtIn && trimmedName.toLowerCase() !== edited?.name.toLowerCase() && fromLibrary(trimmedName))
           ? "Takie ćwiczenie już jest."
           : "";
-  const przerwa = parseRest(f.rest);
-  const pokazNazwe = proba && bladNazwy ? bladNazwy : zSerwera?.field === "name" ? zSerwera.message : "";
-  const zmien = (z: Partial<typeof f>) => {
-    setF((s) => ({ ...s, ...z }));
-    setZSerwera(null);
+  const rest = parseRest(f.rest);
+  const shownNameError = tried && nameError ? nameError : serverError?.field === "name" ? serverError.message : "";
+  const change = (patch: Partial<typeof f>) => {
+    setF((s) => ({ ...s, ...patch }));
+    setServerError(null);
   };
 
-  async function zapisz() {
-    setProba(true);
-    if (bladNazwy || !f.group || (edytowane && przerwa === null)) return;
-    setZSerwera(null);
-    const nowe: CatalogItem = {
-      id: edytowane?.id ?? null,
-      name: nazwa,
+  async function save() {
+    setTried(true);
+    if (nameError || !f.group || (edited && rest === null)) return;
+    setServerError(null);
+    const newItem: CatalogItem = {
+      id: edited?.id ?? null,
+      name: trimmedName,
       group: f.group,
       equipment: f.equipment,
       kind: f.kind,
-      own: !gotowe,
-      hidden: edytowane?.hidden ?? false,
-      restS: edytowane ? przerwa : null,
+      own: !builtIn,
+      hidden: edited?.hidden ?? false,
+      restS: edited ? rest : null,
       note: f.note.trim(),
     };
-    const w = await wyslij(() => saveExercise(exerciseInput(nowe)));
-    if (!w) return;
-    if (!w.ok) return setZSerwera(w);
-    onSaved({ ...nowe, id: w.id }, edytowane, w.targets);
+    const result = await send(() => saveExercise(exerciseInput(newItem)));
+    if (!result) return;
+    if (!result.ok) return setServerError(result);
+    onSaved({ ...newItem, id: result.id }, edited, result.targets);
   }
   const enter = (e: KeyboardEvent) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    void zapisz();
+    void save();
   };
 
-  const chipy = (etykieta: string, opcje: readonly string[], wartosc: string, ustaw: (v: string) => void) => (
-    <ToggleGroup type="single" aria-label={etykieta} value={wartosc} onValueChange={ustaw} spacing={1.5} className="flex-wrap">
-      {opcje.map((o) => (
+  const chips = (label: string, options: readonly string[], value: string, onPick: (v: string) => void) => (
+    <ToggleGroup type="single" aria-label={label} value={value} onValueChange={onPick} spacing={1.5} className="flex-wrap">
+      {options.map((o) => (
         <ToggleGroupItem key={o} value={o} className={CHIP}>
           {o}
         </ToggleGroupItem>
@@ -125,31 +123,31 @@ export function ExerciseDialog({
 
   return (
     <SportDialog
-      title={gotowe ? f.name : edytowane ? "Edytuj ćwiczenie" : "Nowe ćwiczenie"}
+      title={builtIn ? f.name : edited ? "Edytuj ćwiczenie" : "Nowe ćwiczenie"}
       description={
-        gotowe
+        builtIn
           ? `${[f.group, f.equipment.toLowerCase()].filter(Boolean).join(" · ")}. W gotowym ćwiczeniu zmienisz przerwę i notatkę.`
-          : edytowane
+          : edited
             ? "Zmiana obejmie wszystkie szablony i treningi, także stare."
             : "Zapiszemy je w „Ćwiczeniach”. Użyjesz go w każdym szablonie i treningu."
       }
       pending={pending}
       onClose={onClose}
       info={
-        zSerwera &&
-        !zSerwera.field && (
+        serverError &&
+        !serverError.field && (
           <p role="alert" className={cn(FERR, "mr-auto max-w-[260px]")}>
-            {zSerwera.message}
+            {serverError.message}
           </p>
         )
       }
       actions={
-        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
-          {edytowane ? "Zapisz zmiany" : saveLabel}
+        <Button className="px-4" disabled={pending} onClick={() => void save()}>
+          {edited ? "Zapisz zmiany" : saveLabel}
         </Button>
       }
     >
-      {!gotowe && (
+      {!builtIn && (
         <>
           <label className={FLD}>
             <span className={LBL}>Nazwa</span>
@@ -159,20 +157,20 @@ export function ExerciseDialog({
               placeholder="np. Rozciąganie bioder"
               autoComplete="off"
               value={f.name}
-              aria-invalid={pokazNazwe !== ""}
-              onChange={(e) => zmien({ name: e.target.value })}
+              aria-invalid={shownNameError !== ""}
+              onChange={(e) => change({ name: e.target.value })}
               onKeyDown={enter}
             />
           </label>
-          {pokazNazwe && (
+          {shownNameError && (
             <p role="alert" className={FERR}>
-              {pokazNazwe}
+              {shownNameError}
             </p>
           )}
           <div className="mt-1.5 flex flex-none flex-col gap-2">
             <span className={LBL}>Partia mięśni</span>
-            {chipy("Partia mięśni", MUSCLE_GROUPS, f.group, (v) => v && zmien({ group: v }))}
-            {proba && !f.group && (
+            {chips("Partia mięśni", MUSCLE_GROUPS, f.group, (v) => v && change({ group: v }))}
+            {tried && !f.group && (
               <p role="alert" className={FERR}>
                 Wybierz partię mięśni.
               </p>
@@ -180,11 +178,11 @@ export function ExerciseDialog({
           </div>
           <div className="mt-1.5 flex flex-none flex-col gap-2">
             <span className={LBL}>Sprzęt · opcjonalnie</span>
-            {chipy("Sprzęt", EQUIPMENT, f.equipment, (v) => zmien({ equipment: v }))}
+            {chips("Sprzęt", EQUIPMENT, f.equipment, (v) => change({ equipment: v }))}
           </div>
           <div className="mt-1.5 flex flex-none flex-col gap-2">
             <span className={LBL}>Jak mierzysz serię</span>
-            {edytowane && used ? (
+            {edited && used ? (
               <div className="flex items-center gap-2 rounded-[10px] bg-[#fdf8e4] px-3 py-2.5 text-[13px] leading-[18px] text-[#5c4605]">
                 <span className="flex-1">
                   <b className="font-semibold">{EXERCISE_KINDS[f.kind].label}</b>. Masz już zapisane serie tego ćwiczenia, więc sposobu mierzenia nie zmienisz.
@@ -194,16 +192,16 @@ export function ExerciseDialog({
                   size="sm"
                   className="flex-none border-black/10 bg-white text-[13.5px]"
                   onClick={() => {
-                    setEdytowane(null);
-                    setProba(false);
-                    zmien({ name: "", note: "" });
+                    setEdited(null);
+                    setTried(false);
+                    change({ name: "", note: "" });
                   }}
                 >
                   Utwórz nowe
                 </Button>
               </div>
             ) : (
-              <RadioGroup aria-label="Jak mierzysz serię" value={f.kind} onValueChange={(v) => zmien({ kind: v as ExerciseKind })} className="grid-cols-2 gap-2">
+              <RadioGroup aria-label="Jak mierzysz serię" value={f.kind} onValueChange={(v) => change({ kind: v as ExerciseKind })} className="grid-cols-2 gap-2">
                 {(Object.keys(EXERCISE_KINDS) as ExerciseKind[]).map((k) => (
                   <label key={k} className={cn(RGI, "gap-3 py-[9px] last:col-span-2 has-data-[state=checked]:bg-[#f6faf7]")}>
                     <RadioGroupItem
@@ -221,7 +219,7 @@ export function ExerciseDialog({
           </div>
         </>
       )}
-      {edytowane && (
+      {edited && (
         <>
           <div className="mt-1.5 grid flex-none grid-cols-[130px_1fr] gap-2.5">
             <label className={FLD}>
@@ -231,8 +229,8 @@ export function ExerciseDialog({
                 placeholder="m:ss"
                 autoComplete="off"
                 value={f.rest}
-                aria-invalid={proba && przerwa === null}
-                onChange={(e) => zmien({ rest: e.target.value })}
+                aria-invalid={tried && rest === null}
+                onChange={(e) => change({ rest: e.target.value })}
                 onKeyDown={enter}
               />
             </label>
@@ -244,12 +242,12 @@ export function ExerciseDialog({
                 placeholder="np. ławka na 3. otworze"
                 autoComplete="off"
                 value={f.note}
-                onChange={(e) => zmien({ note: e.target.value })}
+                onChange={(e) => change({ note: e.target.value })}
                 onKeyDown={enter}
               />
             </label>
           </div>
-          {proba && przerwa === null && (
+          {tried && rest === null && (
             <p role="alert" className={FERR}>
               Przerwę wpisz jako m:ss, np. 1:30.
             </p>

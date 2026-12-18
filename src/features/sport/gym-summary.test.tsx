@@ -2,8 +2,8 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { akcje, gym, sesje, router, toast } = vi.hoisted(() => ({
-  akcje: {
+const { actions, gym, sessions, router, toast } = vi.hoisted(() => ({
+  actions: {
     updateSet: vi.fn(),
     addSet: vi.fn(),
     deleteSets: vi.fn(),
@@ -16,16 +16,16 @@ const { akcje, gym, sesje, router, toast } = vi.hoisted(() => ({
     deleteTemplate: vi.fn(),
   },
   gym: { openGymLog: vi.fn(), saveGymLog: vi.fn(), cancelGymLog: vi.fn(), switchDraftTemplate: vi.fn() },
-  sesje: { undoSession: vi.fn(), deleteItems: vi.fn() },
+  sessions: { undoSession: vi.fn(), deleteItems: vi.fn() },
   router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }),
 }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
-vi.mock("./actions", () => akcje);
+vi.mock("./actions", () => actions);
 vi.mock("./gym-actions", () => gym);
-vi.mock("./session-actions", () => sesje);
+vi.mock("./session-actions", () => sessions);
 
 import { workoutData, workoutSet, SESSION, TEMPLATE_PULL } from "./gym-test-data";
 import { GymSummary } from "./gym-summary";
@@ -34,70 +34,70 @@ import type { WorkoutData } from "./load-sport";
 import type { SportItem } from "./model";
 import { TEMPLATE_PUSH, BENCH_PRESS } from "./sport-test-data";
 
-const NOWA = "a1000000-0000-4000-8000-000000000099";
-const przycisk = (name: string | RegExp) => screen.getByRole("button", { name });
+const NEW = "a1000000-0000-4000-8000-000000000099";
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
-// Push z czw. 19.11 (15:00–16:02): wyciskanie 70×6, 70×6, 72,5×5; poprzednio 12.11 maks. 70 kg → rekord +2,5 kg
-function zakonczony(zmiany: Partial<WorkoutData> = {}): WorkoutData {
+// Push on Thu 19.11 (15:00–16:02): bench press 70×6, 70×6, 72.5×5; earlier 12.11 max 70 kg → record +2.5 kg
+function finishedData(changes: Partial<WorkoutData> = {}): WorkoutData {
   const d = workoutData();
   d.session = { ...d.session, completed: true, end_local: "2026-11-19T16:02:00", difficulty: 7, note: "dobra energia" };
   d.sets = d.sets.filter((s) => s.done);
   d.history = d.history.map((h) => (h.sessionId === SESSION ? { ...h, completed: true, sets: d.sets } : h));
-  return { ...d, ...zmiany };
+  return { ...d, ...changes };
 }
-// Pierwszy trening w historii: nie ma z czym porównać
-function pierwszy(): WorkoutData {
-  const d = zakonczony();
+// The first workout in the history: nothing to compare with
+function firstWorkout(): WorkoutData {
+  const d = finishedData();
   return { ...d, history: d.history.filter((h) => h.sessionId === SESSION) };
 }
-const wMenu = async (pozycja: RegExp) => {
-  await userEvent.click(przycisk("Więcej"));
-  await userEvent.click(await screen.findByRole("menuitem", { name: pozycja }));
+const pickInMenu = async (item: RegExp) => {
+  await userEvent.click(button("Więcej"));
+  await userEvent.click(await screen.findByRole("menuitem", { name: item }));
 };
 
 beforeEach(() => {
   vi.resetAllMocks();
-  for (const a of [...Object.values(akcje), ...Object.values(gym), ...Object.values(sesje)]) a.mockResolvedValue({ ok: true, id: NOWA });
+  for (const a of [...Object.values(actions), ...Object.values(gym), ...Object.values(sessions)]) a.mockResolvedValue({ ok: true, id: NEW });
 });
 
-describe("podsumowanie treningu", () => {
-  // Cofnij żyje na ekranie Sportu (sport-view.test: „?usun= i Cofnij zostawia trening”): stąd tylko wyjście z adresem
-  it("Usuń trening przechodzi na ekran Sportu z kluczem treningu, bez wołania serwera", async () => {
-    render(<GymSummary data={zakonczony()} onEdit={() => {}} />);
-    await wMenu(/Usuń trening/);
+describe("workout summary", () => {
+  // The undo lives on the Sport screen (sport-view.test), so here it is only leaving with the address
+  it("\"Usuń trening\" goes to the Sport screen with the workout key, without a server call", async () => {
+    render(<GymSummary data={finishedData()} onEdit={() => {}} />);
+    await pickInMenu(/Usuń trening/);
     expect(router.push).toHaveBeenCalledWith(`/sport?miesiac=2026-11&usun=s:${SESSION}`);
-    expect(sesje.deleteItems).not.toHaveBeenCalled();
+    expect(sessions.deleteItems).not.toHaveBeenCalled();
   });
 
-  it("Duplikuj planuje kopię na wybrany dzień", async () => {
-    render(<GymSummary data={zakonczony()} onEdit={() => {}} />);
-    await wMenu(/Duplikuj na inny dzień/);
-    const okno = within(screen.getByRole("dialog", { name: "Duplikuj na inny dzień" }));
-    // Domyślnie jutro; skrót „Dziś” zmienia dzień
-    await userEvent.click(okno.getByRole("button", { name: /^Data:/ }));
+  it("\"Duplikuj\" plans a copy on the chosen day", async () => {
+    render(<GymSummary data={finishedData()} onEdit={() => {}} />);
+    await pickInMenu(/Duplikuj na inny dzień/);
+    const dialog = within(screen.getByRole("dialog", { name: "Duplikuj na inny dzień" }));
+    // Tomorrow by default; the "Dziś" shortcut changes the day
+    await userEvent.click(dialog.getByRole("button", { name: /^Data:/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Dziś" }));
-    await userEvent.click(okno.getByRole("button", { name: "Duplikuj" }));
-    expect(akcje.copyWorkout).toHaveBeenCalledWith(SESSION, "2026-11-19");
+    await userEvent.click(dialog.getByRole("button", { name: "Duplikuj" }));
+    expect(actions.copyWorkout).toHaveBeenCalledWith(SESSION, "2026-11-19");
     expect(router.push).not.toHaveBeenCalled();
     expect(toast.mock.calls.at(-1)![0]).toContain("Zaplanowano „Push”");
     await act(async () => toast.mock.calls.at(-1)![1].action.onClick());
-    expect(sesje.undoSession).toHaveBeenCalledWith(NOWA, null);
+    expect(sessions.undoSession).toHaveBeenCalledWith(NEW, null);
   });
 
-  it("pierwszy trening nie ma porównania ani znaczka", () => {
-    const { unmount } = render(<GymSummary data={zakonczony()} onEdit={() => {}} />);
+  it("the first workout has no comparison and no badge", () => {
+    const { unmount } = render(<GymSummary data={finishedData()} onEdit={() => {}} />);
     expect(screen.getByRole("img", { name: /więcej niż poprzedni Push/ })).toBeInTheDocument();
     expect(screen.getByText(/poprzedni Push \(12\.11\)/)).toBeInTheDocument();
     unmount();
 
-    render(<GymSummary data={pierwszy()} onEdit={() => {}} />);
+    render(<GymSummary data={firstWorkout()} onEdit={() => {}} />);
     expect(screen.queryByText(/poprzedni/i)).toBeNull();
     expect(screen.queryByRole("img", { name: /niż poprzedni/ })).toBeNull();
     expect(screen.getAllByText("dziś").length).toBeGreaterThan(0);
   });
 
-  it("poprzedni trening bez objętości nie daje porównania ani „pierwszy taki trening”", () => {
-    const d = zakonczony();
+  it("a previous workout without volume gives neither a comparison nor \"pierwszy taki trening\"", () => {
+    const d = finishedData();
     d.history = d.history.map((h) => (h.sessionId === SESSION ? h : { ...h, sets: h.sets.map((s) => ({ ...s, weight_kg: null })) }));
     render(<GymSummary data={d} onEdit={() => {}} />);
     expect(screen.queryByText(/poprzedni Push/)).toBeNull();
@@ -105,84 +105,84 @@ describe("podsumowanie treningu", () => {
     expect(screen.queryByRole("img", { name: /niż poprzedni/ })).toBeNull();
   });
 
-  it("poprzedni trening z innego szablonu nie jest porównywany", () => {
-    const d = zakonczony();
+  it("a previous workout from another template is not compared", () => {
+    const d = finishedData();
     d.history = d.history.map((h) => (h.sessionId === SESSION ? h : { ...h, templateId: TEMPLATE_PULL }));
     render(<GymSummary data={d} onEdit={() => {}} />);
     expect(screen.queryByText(/poprzedni/i)).toBeNull();
     expect(screen.getByText("pierwszy taki trening")).toBeInTheDocument();
   });
 
-  it("bez szablonu porównuje po nazwie", () => {
-    const d = zakonczony({ templateName: null });
+  it("without a template compares by name", () => {
+    const d = finishedData({ templateName: null });
     d.session = { ...d.session, template_id: null };
     d.history = d.history.map((h) => ({ ...h, templateId: null }));
     render(<GymSummary data={d} onEdit={() => {}} />);
     expect(screen.getByRole("img", { name: /więcej niż poprzedni Push/ })).toBeInTheDocument();
   });
 
-  it("ćwiczenie bez wiersza ma nazwę zastępczą", () => {
-    render(<GymSummary data={zakonczony({ exercises: [] })} onEdit={() => {}} />);
+  it("an exercise without a row has a fallback name", () => {
+    render(<GymSummary data={finishedData({ exercises: [] })} onEdit={() => {}} />);
     expect(screen.getAllByText("Usunięte ćwiczenie").length).toBeGreaterThan(0);
   });
 
-  it("pierwszy wynik ćwiczenia nie jest rekordem, a kolejny ma przyrost", () => {
-    const { unmount } = render(<GymSummary data={zakonczony()} onEdit={() => {}} />);
-    const rekordy = within(screen.getByRole("region", { name: /Rekordy/ }));
-    expect(rekordy.getByText("+2,5 kg")).toBeInTheDocument();
+  it("the first result of an exercise is not a record, and the next one shows a gain", () => {
+    const { unmount } = render(<GymSummary data={finishedData()} onEdit={() => {}} />);
+    const records = within(screen.getByRole("region", { name: /Rekordy/ }));
+    expect(records.getByText("+2,5 kg")).toBeInTheDocument();
     unmount();
 
-    render(<GymSummary data={pierwszy()} onEdit={() => {}} />);
+    render(<GymSummary data={firstWorkout()} onEdit={() => {}} />);
     expect(screen.queryByRole("region", { name: /Rekordy/ })).toBeNull();
     expect(screen.queryByText("rekord")).toBeNull();
   });
 
-  it("serie bez wartości nie pojawiają się", () => {
-    const d = zakonczony();
+  it("sets without values are not shown", () => {
+    const d = finishedData();
     d.sets = [...d.sets, workoutSet("puste", SESSION, BENCH_PRESS, 1, 4, null, null, false)];
     render(<GymSummary data={d} onEdit={() => {}} />);
-    const wiersz = within(screen.getByRole("row", { name: /Wyciskanie na ławce/ }));
-    expect(wiersz.getAllByText(/×/)).toHaveLength(3);
+    const row = within(screen.getByRole("row", { name: /Wyciskanie na ławce/ }));
+    expect(row.getAllByText(/×/)).toHaveLength(3);
   });
 
-  it("ćwiczenie rozwija się ze szczegółem z danych", async () => {
-    const d = zakonczony({ templateItems: [{ id: "i1", user_id: "u1", template_id: TEMPLATE_PUSH, exercise_id: BENCH_PRESS, position: 1, sets_count: 3, reps_text: "5–6", rest_s: 150 }] });
+  it("an exercise expands with details from the data", async () => {
+    const d = finishedData({ templateItems: [{ id: "i1", user_id: "u1", template_id: TEMPLATE_PUSH, exercise_id: BENCH_PRESS, position: 1, sets_count: 3, reps_text: "5–6", rest_s: 150 }] });
     render(<GymSummary data={d} onEdit={() => {}} />);
-    await userEvent.click(przycisk("Szczegóły: Wyciskanie na ławce"));
+    await userEvent.click(button("Szczegóły: Wyciskanie na ławce"));
     expect(screen.getByText(/szac\. 1RM 84,5 kg · przerwy 2:30/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /historia i rekordy/ })).toHaveAttribute("href", expect.stringContaining(BENCH_PRESS));
   });
 
-  it("Następny pokazuje cel z ostatniej serii, a bez następnego treningu go nie ma", () => {
-    const pozycje = [{ id: "i1", user_id: "u1", template_id: TEMPLATE_PUSH, exercise_id: BENCH_PRESS, position: 1, sets_count: 3, reps_text: "8", rest_s: 90 }];
+  it("\"Następny\" shows the target from the last set, and is missing without a next workout", () => {
+    const items = [{ id: "i1", user_id: "u1", template_id: TEMPLATE_PUSH, exercise_id: BENCH_PRESS, position: 1, sets_count: 3, reps_text: "8", rest_s: 90 }];
     const next = { key: `t:${TEMPLATE_PUSH}:2026-11-26`, date: "2026-11-26", title: "Push" } as SportItem;
-    const { unmount } = render(<GymSummary data={zakonczony({ templateItems: pozycje, next })} onEdit={() => {}} />);
+    const { unmount } = render(<GymSummary data={finishedData({ templateItems: items, next })} onEdit={() => {}} />);
     expect(within(screen.getByRole("region", { name: /Następny Push/ })).getByText("72,5 × 6")).toBeInTheDocument();
     unmount();
 
-    render(<GymSummary data={zakonczony({ templateItems: pozycje })} onEdit={() => {}} />);
+    render(<GymSummary data={finishedData({ templateItems: items })} onEdit={() => {}} />);
     expect(screen.queryByRole("region", { name: /Następny/ })).toBeNull();
   });
 
-  it("Zapisz kolejny trening otwiera nowy wpis z tego samego szablonu", async () => {
+  it("\"Zapisz kolejny trening\" opens a new log from the same template", async () => {
     gym.openGymLog.mockResolvedValue({ ok: true, id: "nowy" });
-    render(<GymSummary data={zakonczony()} onEdit={() => {}} />);
-    await userEvent.click(przycisk("Zapisz kolejny trening"));
+    render(<GymSummary data={finishedData()} onEdit={() => {}} />);
+    await userEvent.click(button("Zapisz kolejny trening"));
     expect(gym.openGymLog).toHaveBeenCalledWith({ date: "2026-11-19", templateId: TEMPLATE_PUSH });
     expect(router.push).toHaveBeenCalledWith("/sport/trening/nowy");
   });
 
-  it("Zapisz jako szablon zapisuje szablon i da się cofnąć", async () => {
-    render(<GymSummary data={zakonczony()} onEdit={() => {}} />);
-    await wMenu(/Zapisz jako szablon/);
-    expect(akcje.saveSessionAsTemplate).toHaveBeenCalledWith(SESSION, "Push (19.11)");
+  it("\"Zapisz jako szablon\" saves a template and can be undone", async () => {
+    render(<GymSummary data={finishedData()} onEdit={() => {}} />);
+    await pickInMenu(/Zapisz jako szablon/);
+    expect(actions.saveSessionAsTemplate).toHaveBeenCalledWith(SESSION, "Push (19.11)");
     await act(async () => toast.mock.calls.at(-1)![1].action.onClick());
-    expect(akcje.deleteTemplate).toHaveBeenCalledWith(NOWA);
+    expect(actions.deleteTemplate).toHaveBeenCalledWith(NEW);
   });
 
-  it("Edytuj otwiera wpis zakończonego treningu", async () => {
-    render(<GymView data={zakonczony()} />);
-    await userEvent.click(przycisk("Edytuj"));
+  it("\"Edytuj\" opens the log of a finished workout", async () => {
+    render(<GymView data={finishedData()} />);
+    await userEvent.click(button("Edytuj"));
     expect(await screen.findByRole("button", { name: "Gotowe" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edytuj" })).toBeNull();
   });

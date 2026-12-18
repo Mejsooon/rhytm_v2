@@ -19,15 +19,15 @@ import type { ExercisesData } from "./load-sport";
 import type { ExerciseRow } from "./model";
 import { sportData, BENCH_PRESS } from "./sport-test-data";
 
-const moje = (id: string, name: string, o: Partial<ExerciseRow> = {}): ExerciseRow => ({ ...sportData().exercises[0], id, name, muscle_group: "Nogi", equipment: null, kind: "dur", ...o });
+const ownExercise = (id: string, name: string, o: Partial<ExerciseRow> = {}): ExerciseRow => ({ ...sportData().exercises[0], id, name, muscle_group: "Nogi", equipment: null, kind: "dur", ...o });
 
-function dane(zmiany: Partial<ExercisesData> = {}): ExercisesData {
+function data(changes: Partial<ExercisesData> = {}): ExercisesData {
   const s = sportData();
-  return { today: s.today, profile: s.profile, templates: s.templates, setsHistory: s.setsHistory, draftSets: [], exercises: [...s.exercises, moje("m1", "Rozciąganie bioder")], ...zmiany };
+  return { today: s.today, profile: s.profile, templates: s.templates, setsHistory: s.setsHistory, draftSets: [], exercises: [...s.exercises, ownExercise("m1", "Rozciąganie bioder")], ...changes };
 }
-const wiersz = (nazwa: string) => screen.getByRole("row", { name: nazwa });
-const opcje = async (nazwa: string) => userEvent.click(screen.getByRole("button", { name: `Opcje: ${nazwa}` }));
-const cofnij = () => act(async () => m.toast.mock.calls.at(-1)![1].action.onClick());
+const row = (name: string) => screen.getByRole("row", { name });
+const openOptions = async (name: string) => userEvent.click(screen.getByRole("button", { name: `Opcje: ${name}` }));
+const undo = () => act(async () => m.toast.mock.calls.at(-1)![1].action.onClick());
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -37,99 +37,99 @@ beforeEach(() => {
 });
 
 describe("ExercisesView", () => {
-  it("ostatni trening, rekord i szablony; ćwiczenie bez historii nie ma linku do historii", () => {
-    render(<ExercisesView data={dane()} />);
-    expect(wiersz("Wyciskanie na ławce")).toHaveTextContent("12.1172,5 kg × 5Push");
-    expect(within(wiersz("Wyciskanie na ławce")).getByRole("link", { name: "Wyciskanie na ławce" })).toHaveAttribute("href", `/sport/cwiczenia/${BENCH_PRESS}`);
-    expect(within(wiersz("Deska")).queryByRole("link")).toBeNull();
+  it("last workout, record and templates; an exercise without history has no history link", () => {
+    render(<ExercisesView data={data()} />);
+    expect(row("Wyciskanie na ławce")).toHaveTextContent("12.1172,5 kg × 5Push");
+    expect(within(row("Wyciskanie na ławce")).getByRole("link", { name: "Wyciskanie na ławce" })).toHaveAttribute("href", `/sport/cwiczenia/${BENCH_PRESS}`);
+    expect(within(row("Deska")).queryByRole("link")).toBeNull();
   });
 
-  it("użyte ćwiczenie można tylko ukryć, a Cofnij je przywraca", async () => {
-    render(<ExercisesView data={dane()} />);
-    await opcje("Wyciskanie na ławce");
+  it("a used exercise can only be hidden, and \"Cofnij\" brings it back", async () => {
+    render(<ExercisesView data={data()} />);
+    await openOptions("Wyciskanie na ławce");
     expect(screen.queryByRole("menuitem", { name: "Usuń" })).toBeNull();
     await userEvent.click(screen.getByRole("menuitem", { name: /^Ukryj z wyboru/ }));
     expect(m.setExerciseHidden).toHaveBeenCalledWith({ id: BENCH_PRESS }, true);
-    await cofnij();
+    await undo();
     expect(m.setExerciseHidden).toHaveBeenLastCalledWith({ id: BENCH_PRESS }, false);
   });
 
-  it("ukryte są w swojej zakładce z „Przywróć”; podwójny klik zapisuje raz", async () => {
+  it("hidden ones are in their own tab with \"Przywróć\"; a double click saves once", async () => {
     m.setExerciseHidden.mockReturnValue(new Promise(() => {}));
-    render(<ExercisesView data={dane({ exercises: [moje("m1", "Rozciąganie bioder", { hidden: true })] })} />);
+    render(<ExercisesView data={data({ exercises: [ownExercise("m1", "Rozciąganie bioder", { hidden: true })] })} />);
     expect(screen.queryByRole("row", { name: "Rozciąganie bioder" })).toBeNull();
     await userEvent.click(screen.getByRole("tab", { name: /^Ukryte/ }));
     await userEvent.dblClick(screen.getByRole("button", { name: "Przywróć: Rozciąganie bioder" }));
     expect(m.setExerciseHidden.mock.calls).toEqual([[{ id: "m1" }, false]]);
   });
 
-  it("nieużyte własne znika od razu i wraca po Cofnij, bez usuwania na serwerze", async () => {
-    render(<ExercisesView data={dane()} />);
-    await opcje("Rozciąganie bioder");
+  it("an unused custom one disappears at once and comes back after \"Cofnij\", without a server deletion", async () => {
+    render(<ExercisesView data={data()} />);
+    await openOptions("Rozciąganie bioder");
     await userEvent.click(screen.getByRole("menuitem", { name: "Usuń" }));
     expect(screen.queryByRole("row", { name: "Rozciąganie bioder" })).toBeNull();
-    await cofnij();
-    expect(wiersz("Rozciąganie bioder")).toBeInTheDocument();
+    await undo();
+    expect(row("Rozciąganie bioder")).toBeInTheDocument();
     expect(m.deleteExercise).not.toHaveBeenCalled();
   });
 
-  it("nowe ćwiczenie z szukanej nazwy: walidacja, zapis i przejście na „Moje”", async () => {
-    render(<ExercisesView data={dane()} />);
+  it("new exercise from the searched name: validation, save and switch to \"Moje\"", async () => {
+    render(<ExercisesView data={data()} />);
     await userEvent.type(screen.getByRole("searchbox", { name: "Szukaj ćwiczenia" }), "Wioślarz");
     await userEvent.click(screen.getByRole("button", { name: /^Utwórz „Wioślarz”/ }));
-    const okno = within(screen.getByRole("dialog", { name: "Nowe ćwiczenie" }));
-    const nazwa = okno.getByRole("textbox", { name: "Nazwa" });
-    expect(nazwa).toHaveValue("Wioślarz");
-    await userEvent.clear(nazwa);
-    await userEvent.type(nazwa, "deska");
-    await userEvent.click(okno.getByRole("button", { name: "Dodaj ćwiczenie" }));
-    expect(okno.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Takie ćwiczenie już jest.", "Wybierz partię mięśni."]);
+    const dialog = within(screen.getByRole("dialog", { name: "Nowe ćwiczenie" }));
+    const name = dialog.getByRole("textbox", { name: "Nazwa" });
+    expect(name).toHaveValue("Wioślarz");
+    await userEvent.clear(name);
+    await userEvent.type(name, "deska");
+    await userEvent.click(dialog.getByRole("button", { name: "Dodaj ćwiczenie" }));
+    expect(dialog.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Takie ćwiczenie już jest.", "Wybierz partię mięśni."]);
     expect(m.saveExercise).not.toHaveBeenCalled();
-    await userEvent.clear(nazwa);
-    await userEvent.type(nazwa, "Wioślarz");
-    await userEvent.click(okno.getByRole("radio", { name: "Plecy" }));
-    await userEvent.click(okno.getByRole("button", { name: "Dodaj ćwiczenie" }));
+    await userEvent.clear(name);
+    await userEvent.type(name, "Wioślarz");
+    await userEvent.click(dialog.getByRole("radio", { name: "Plecy" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Dodaj ćwiczenie" }));
     expect(screen.getByRole("tab", { name: /^Moje/ })).toHaveAttribute("aria-selected", "true");
-    await cofnij();
+    await undo();
     expect(m.deleteExercise).toHaveBeenCalledWith("n1");
   });
 
-  it("Cofnij po edycji zapisuje stan sprzed zmiany", async () => {
+  it("\"Cofnij\" after an edit saves the state from before the change", async () => {
     m.saveExercise.mockResolvedValue({ ok: true, id: "m1" });
-    render(<ExercisesView data={dane()} />);
+    render(<ExercisesView data={data()} />);
     await userEvent.click(screen.getByRole("button", { name: "Edytuj: Rozciąganie bioder" }));
-    const okno = within(screen.getByRole("dialog", { name: "Edytuj ćwiczenie" }));
-    await userEvent.click(okno.getByRole("radio", { name: "Guma" }));
-    const przerwa = okno.getByRole("textbox", { name: "Przerwa po serii" });
-    await userEvent.clear(przerwa);
-    await userEvent.type(przerwa, "2{Enter}");
-    expect(okno.getByRole("alert")).toHaveTextContent("Przerwę wpisz jako m:ss, np. 1:30.");
-    await userEvent.type(przerwa, ":00{Enter}");
+    const dialog = within(screen.getByRole("dialog", { name: "Edytuj ćwiczenie" }));
+    await userEvent.click(dialog.getByRole("radio", { name: "Guma" }));
+    const rest = dialog.getByRole("textbox", { name: "Przerwa po serii" });
+    await userEvent.clear(rest);
+    await userEvent.type(rest, "2{Enter}");
+    expect(dialog.getByRole("alert")).toHaveTextContent("Przerwę wpisz jako m:ss, np. 1:30.");
+    await userEvent.type(rest, ":00{Enter}");
     expect(m.saveExercise).toHaveBeenCalledWith(expect.objectContaining({ id: "m1", equipment: "Guma", restS: 120 }));
-    await cofnij();
+    await undo();
     expect(m.saveExercise).toHaveBeenLastCalledWith({ id: "m1", name: "Rozciąganie bioder", group: "Nogi", equipment: "", kind: "dur", restS: null, note: "" });
   });
 
-  it("ćwiczenie z niedokończonego wpisu jest użyte: bez „Usuń” i bez zmiany pomiaru; „Utwórz nowe” zaczyna bez notatki", async () => {
-    render(<ExercisesView data={dane({ exercises: [moje("m1", "Rozciąganie bioder", { note: "mata" })], draftSets: [{ exercise_id: "m1", done: true }] })} />);
-    await opcje("Rozciąganie bioder");
+  it("an exercise from an unfinished log is used: no \"Usuń\" and no change of measurement; \"Utwórz nowe\" starts without a note", async () => {
+    render(<ExercisesView data={data({ exercises: [ownExercise("m1", "Rozciąganie bioder", { note: "mata" })], draftSets: [{ exercise_id: "m1", done: true }] })} />);
+    await openOptions("Rozciąganie bioder");
     expect(screen.queryByRole("menuitem", { name: "Usuń" })).toBeNull();
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "Edytuj: Rozciąganie bioder" }));
     await userEvent.click(screen.getByRole("button", { name: "Utwórz nowe" }));
-    const okno = within(screen.getByRole("dialog", { name: "Nowe ćwiczenie" }));
-    await userEvent.type(okno.getByRole("textbox", { name: "Nazwa" }), "Mostek{Enter}");
+    const dialog = within(screen.getByRole("dialog", { name: "Nowe ćwiczenie" }));
+    await userEvent.type(dialog.getByRole("textbox", { name: "Nazwa" }), "Mostek{Enter}");
     expect(m.saveExercise).toHaveBeenCalledWith(expect.objectContaining({ name: "Mostek", group: "Nogi", note: "" }));
   });
 
-  it("Cofnij zmiany pomiaru oddaje serwerowi dawne cele serii", async () => {
+  it("undoing a change of measurement sends the former set targets back to the server", async () => {
     const targets = [{ id: "p1", repsText: "8–12" }];
     m.saveExercise.mockResolvedValue({ ok: true, id: "m1", targets });
-    render(<ExercisesView data={dane()} />);
+    render(<ExercisesView data={data()} />);
     await userEvent.click(screen.getByRole("button", { name: "Edytuj: Rozciąganie bioder" }));
     await userEvent.click(screen.getByRole("radio", { name: /^Masa ciała np\. pompki/ }));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
-    await cofnij();
+    await undo();
     expect(m.saveExercise).toHaveBeenLastCalledWith(expect.objectContaining({ id: "m1", kind: "dur", targets }));
   });
 });
