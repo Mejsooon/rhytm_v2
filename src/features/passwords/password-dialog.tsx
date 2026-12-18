@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
 import { addRow, deleteRow, updateRow } from "@/features/pages/actions";
-import { WPIS_ZMIENIONY } from "@/features/pages/messages";
+import { ROW_CHANGED } from "@/features/pages/messages";
 import { DESCRIPTION } from "@/features/projects/add-project-dialog";
 import { plPlural } from "@/features/sport/model";
 import { FERR, FLD, INPUT, SportDialog, SwitchRow, useSave } from "@/features/sport/sport-dialog";
@@ -252,9 +252,9 @@ export function PasswordDialog({
 
     if (!result.ok) {
       const code = "code" in result ? result.code : undefined;
-      const changedElsewhere = code !== undefined || result.message === WPIS_ZMIENIONY;
+      const changedElsewhere = code !== undefined || result.message === ROW_CHANGED;
       // The columns are fixed, so without a version conflict the server can have rejected only the category
-      const categoryGone = code === undefined && result.message === WPIS_ZMIENIONY && f.category in values;
+      const categoryGone = code === undefined && result.message === ROW_CHANGED && f.category in values;
       // New data, such as the list of categories; the dialog keeps its version
       if (changedElsewhere && code !== "stale_generation") router.refresh();
       if (!open.current) {

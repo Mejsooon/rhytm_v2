@@ -1,6 +1,5 @@
 "use client";
 
-// Jeden wiersz tabeli (CMPageRows): na marginesie uchwyt z menu i pole zaznaczania, potem ikona, nazwa i komórki
 import { memo, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { Check, ChevronRight, FileText, GripVertical, PanelRight } from "lucide-react";
@@ -12,50 +11,49 @@ import type { DatabaseStore } from "../database-store";
 import { hasContent } from "../doc-model";
 import { IconPicker } from "../icon-picker";
 import { childrenLabel, endSeason, rowTitle, type PageField, type PageRow } from "../page-model";
-import { CellInput, GridCell, PTASZEK } from "./grid-cell";
-import { MENU, MENU_OKNO, MENU_USUN, RowIcon } from "./parts";
+import { CellInput, GridCell, CHECKBOX } from "./grid-cell";
+import { MENU, MENU_PANEL, MENU_DELETE, RowIcon } from "./parts";
 
-// Margines przed pierwszą kolumną
-export const MARGINES = 48;
-// Pole zaznaczania widać po najechaniu, z klawiatury i gdy coś jest zaznaczone
-export const PTASZEK_WIERSZA = cn(
-  PTASZEK,
-  "absolute top-1/2 left-[26px] z-[1] -mt-2 opacity-0 group-hover/wiersz:opacity-100 group-data-[zaznaczanie=true]/tabela:opacity-100 after:absolute after:-inset-y-3.5 after:-right-1.5 after:-left-1 focus-visible:opacity-100",
+export const MARGIN = 48;
+// The checkbox shows on hover, from the keyboard and when something is selected
+export const ROW_CHECKBOX = cn(
+  CHECKBOX,
+  "absolute top-1/2 left-[26px] z-[1] -mt-2 opacity-0 group-hover/row:opacity-100 group-data-[selecting=true]/table:opacity-100 after:absolute after:-inset-y-3.5 after:-right-1.5 after:-left-1 focus-visible:opacity-100",
 );
-export const MALY = "grid h-7 w-6 flex-none cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 outline-none hover:bg-black/[.06] focus-visible:shadow-focus aria-expanded:bg-black/[.06]";
+export const SMALL_BUTTON = "grid h-7 w-6 flex-none cursor-pointer place-items-center rounded-[6px] border-0 bg-transparent p-0 outline-none hover:bg-black/[.06] focus-visible:shadow-focus aria-expanded:bg-black/[.06]";
 
 type Props = {
   store: DatabaseStore;
   row: PageRow;
-  // Wszystkie żywe podwiersze
+  // All live children
   kids: PageRow[];
   fields: PageField[];
-  maksima: string;
+  maxima: string;
   open: boolean;
   selected: boolean;
-  // Otwarty w panelu
+  // Open in the panel
   current: boolean;
-  // W tabeli są podwiersze: wiersze bez nich mają puste miejsce na strzałkę
+  // The table has children: rows without them keep an empty place for the arrow
   gap: boolean;
-  // Stałe przez całe życie tabeli
+  // The same for the whole life of the table
   actions: { open: (id: string) => void; select: (row: PageRow) => void; expand: (id: string, on: boolean) => void; addSub: (id: string) => void };
 };
 
-function Wiersz({ store, row, kids, fields, open, selected, current, gap, actions }: Props) {
-  const tytul = rowTitle(row, store.fields);
-  const glowny = row.parentId === null;
-  // Co zrobić po zamknięciu menu, gdy fokus ma iść dalej, a nie wrócić na uchwyt
-  const poMenu = useRef<(() => void) | null>(null);
+function Row({ store, row, kids, fields, open, selected, current, gap, actions }: Props) {
+  const title = rowTitle(row, store.fields);
+  const isTopLevel = row.parentId === null;
+  // What to do after the menu closes when focus should move on instead of returning to the handle
+  const afterMenu = useRef<(() => void) | null>(null);
   return (
-    <tr data-wiersz={row.id} className="group/wiersz">
+    <tr data-row={row.id} className="group/row">
       <td className="relative p-0">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              aria-label={`Menu wiersza: ${tytul}`}
+              aria-label={`Menu wiersza: ${title}`}
               title="Menu wiersza"
-              className="absolute top-1/2 left-0.5 grid h-6 w-5 -translate-y-1/2 cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-[#8a8a86] opacity-0 outline-none group-hover/wiersz:opacity-100 hover:bg-black/[.06] hover:text-[#3f3f46] focus-visible:opacity-100 focus-visible:shadow-focus aria-expanded:bg-black/[.06] aria-expanded:text-[#3f3f46] aria-expanded:opacity-100"
+              className="absolute top-1/2 left-0.5 grid h-6 w-5 -translate-y-1/2 cursor-pointer place-items-center rounded-[5px] border-0 bg-transparent p-0 text-[#8a8a86] opacity-0 outline-none group-hover/row:opacity-100 hover:bg-black/[.06] hover:text-[#3f3f46] focus-visible:opacity-100 focus-visible:shadow-focus aria-expanded:bg-black/[.06] aria-expanded:text-[#3f3f46] aria-expanded:opacity-100"
             >
               <GripVertical aria-hidden="true" className="size-3.5" />
             </button>
@@ -63,133 +61,133 @@ function Wiersz({ store, row, kids, fields, open, selected, current, gap, action
           <DropdownMenuContent
             align="start"
             sideOffset={2}
-            className={cn(MENU_OKNO, "w-[220px] data-[state=closed]:animate-none!")}
+            className={cn(MENU_PANEL, "w-[220px] data-[state=closed]:animate-none!")}
             onCloseAutoFocus={(e) => {
-              if (!poMenu.current) return;
+              if (!afterMenu.current) return;
               e.preventDefault();
-              poMenu.current();
-              poMenu.current = null;
+              afterMenu.current();
+              afterMenu.current = null;
             }}
           >
-            <DropdownMenuItem className={MENU} onSelect={() => (poMenu.current = () => actions.open(row.id))}>
+            <DropdownMenuItem className={MENU} onSelect={() => (afterMenu.current = () => actions.open(row.id))}>
               Otwórz
             </DropdownMenuItem>
-            {glowny && (
-              <DropdownMenuItem className={MENU} onSelect={() => (poMenu.current = () => actions.addSub(row.id))}>
+            {isTopLevel && (
+              <DropdownMenuItem className={MENU} onSelect={() => (afterMenu.current = () => actions.addSub(row.id))}>
                 Dodaj podwiersz
               </DropdownMenuItem>
             )}
             <DropdownMenuItem className={MENU} onSelect={() => void store.duplicate([row.id])}>
               Duplikuj
             </DropdownMenuItem>
-            {glowny && endSeason(row, store.fields) && (
+            {isTopLevel && endSeason(row, store.fields) && (
               <DropdownMenuItem className={MENU} onSelect={() => void store.episode(row.id, "season")}>
                 Koniec sezonu
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem className={cn(MENU, MENU_USUN)} onSelect={() => void store.deleteRows([row.id])}>
+            <DropdownMenuItem className={cn(MENU, MENU_DELETE)} onSelect={() => void store.deleteRows([row.id])}>
               Usuń
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <button type="button" role="checkbox" aria-checked={selected} aria-label={`Zaznacz: ${tytul}`} onClick={() => actions.select(row)} className={PTASZEK_WIERSZA}>
+        <button type="button" role="checkbox" aria-checked={selected} aria-label={`Zaznacz: ${title}`} onClick={() => actions.select(row)} className={ROW_CHECKBOX}>
           {selected && <Check aria-hidden="true" className="size-3" />}
         </button>
       </td>
       {fields.map((f, i) => (
         <td
           key={f.id}
-          // Pole do wpisywania otwiera klik w dowolne miejsce komórki, nie tylko w sam napis
-          onClick={(e) => !(e.target as Element).closest("button, a, input") && e.currentTarget.querySelector<HTMLElement>("[data-edytuj]")?.click()}
-          className={cn("relative h-11 scroll-my-12 truncate border-t border-black/[.07] px-3 has-[[data-edytuj]]:cursor-text", i === 0 && "pl-1.5", selected || current ? "bg-[#f1f6f2]" : "group-hover/wiersz:bg-[#fcfcfb]")}
+          // A click anywhere in the cell opens the edit field, not only on the text
+          onClick={(e) => !(e.target as Element).closest("button, a, input") && e.currentTarget.querySelector<HTMLElement>("[data-edit]")?.click()}
+          className={cn("relative h-11 scroll-my-12 truncate border-t border-black/[.07] px-3 has-[[data-edit]]:cursor-text", i === 0 && "pl-1.5", selected || current ? "bg-[#f1f6f2]" : "group-hover/row:bg-[#fcfcfb]")}
         >
-          {f.isTitle ? <Nazwa {...{ store, row, field: f, kids, open, gap, actions }} /> : <GridCell store={store} row={row} field={f} />}
+          {f.isTitle ? <NameCell {...{ store, row, field: f, kids, open, gap, actions }} /> : <GridCell store={store} row={row} field={f} />}
         </td>
       ))}
-      <td colSpan={2} className={cn("h-11 border-t border-black/[.07] p-0", selected || current ? "bg-[#f1f6f2]" : "group-hover/wiersz:bg-[#fcfcfb]")} />
+      <td colSpan={2} className={cn("h-11 border-t border-black/[.07] p-0", selected || current ? "bg-[#f1f6f2]" : "group-hover/row:bg-[#fcfcfb]")} />
     </tr>
   );
 }
 
-function Nazwa({ store, row, field, kids, open, gap, actions }: Pick<Props, "store" | "row" | "kids" | "open" | "gap" | "actions"> & { field: PageField }) {
-  const [edycja, setEdycja] = useState(false);
-  const [ikony, setIkony] = useState(false);
-  const przycisk = useRef<HTMLButtonElement>(null);
-  const ikona = useRef<HTMLButtonElement>(null);
+function NameCell({ store, row, field, kids, open, gap, actions }: Pick<Props, "store" | "row" | "kids" | "open" | "gap" | "actions"> & { field: PageField }) {
+  const [editing, setEditing] = useState(false);
+  const [pickingIcon, setPickingIcon] = useState(false);
+  const nameButton = useRef<HTMLButtonElement>(null);
+  const iconButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(
     () => () => {
-      setEdycja(false);
-      setIkony(false);
+      setEditing(false);
+      setPickingIcon(false);
     },
     [],
   );
-  const tytul = rowTitle(row, store.fields);
-  const wpisana = typeof row.values[field.id] === "string" ? String(row.values[field.id]) : "";
-  const glowny = row.parentId === null;
-  const tresc = hasContent(row.body);
-  const opisIkony = `${row.icon ? "Zmień" : "Dodaj"} ikonę: ${tytul}`;
+  const title = rowTitle(row, store.fields);
+  const stored = typeof row.values[field.id] === "string" ? String(row.values[field.id]) : "";
+  const isTopLevel = row.parentId === null;
+  const hasBody = hasContent(row.body);
+  const iconLabel = `${row.icon ? "Zmień" : "Dodaj"} ikonę: ${title}`;
   return (
-    <div className={cn("-ml-1 flex min-w-0 items-center gap-1", !glowny && "pl-[52px]")}>
+    <div className={cn("-ml-1 flex min-w-0 items-center gap-1", !isTopLevel && "pl-[52px]")}>
       {kids.length > 0 ? (
-        <button type="button" aria-expanded={open} aria-label={`${open ? "Zwiń" : "Rozwiń"}: ${tytul}, ${childrenLabel(kids.length)}`} onClick={() => actions.expand(row.id, !open)} className={cn(MALY, "text-[#6b6b73] aria-expanded:not-hover:bg-transparent")}>
+        <button type="button" aria-expanded={open} aria-label={`${open ? "Zwiń" : "Rozwiń"}: ${title}, ${childrenLabel(kids.length)}`} onClick={() => actions.expand(row.id, !open)} className={cn(SMALL_BUTTON, "text-[#6b6b73] aria-expanded:not-hover:bg-transparent")}>
           <ChevronRight aria-hidden="true" className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
         </button>
       ) : (
-        glowny && gap && <span className="w-6 flex-none" />
+        isTopLevel && gap && <span className="w-6 flex-none" />
       )}
-      <button ref={ikona} type="button" aria-haspopup="dialog" aria-expanded={ikony} aria-label={opisIkony} title={opisIkony} onClick={() => setIkony(!ikony)} className={MALY}>
-        <RowIcon icon={row.icon} filled={tresc} />
+      <button ref={iconButton} type="button" aria-haspopup="dialog" aria-expanded={pickingIcon} aria-label={iconLabel} title={iconLabel} onClick={() => setPickingIcon(!pickingIcon)} className={SMALL_BUTTON}>
+        <RowIcon icon={row.icon} filled={hasBody} />
       </button>
-      {ikony && (
-        <Popover open onOpenChange={(o) => !o && setIkony(false)}>
-          <PopoverAnchor virtualRef={ikona as RefObject<HTMLButtonElement>} />
+      {pickingIcon && (
+        <Popover open onOpenChange={(o) => !o && setPickingIcon(false)}>
+          <PopoverAnchor virtualRef={iconButton as RefObject<HTMLButtonElement>} />
           <PopoverContent
             align="start"
-            aria-label={`Ikona: ${tytul}`}
+            aria-label={`Ikona: ${title}`}
             onOpenAutoFocus={(e) => e.preventDefault()}
-            // Klik w ikonę zamyka okienko sam
-            onInteractOutside={(e) => ikona.current?.contains(e.target as Node) && e.preventDefault()}
+            // A click on the icon closes the popover itself
+            onInteractOutside={(e) => iconButton.current?.contains(e.target as Node) && e.preventDefault()}
             onCloseAutoFocus={(e) => {
               e.preventDefault();
-              if (document.activeElement === document.body) ikona.current?.focus();
+              if (document.activeElement === document.body) iconButton.current?.focus();
             }}
             className="w-auto border-0 bg-transparent p-0 shadow-none"
           >
             <IconPicker
               value={row.icon}
-              onPick={(icon, opcje) => {
-                if (!opcje?.keepOpen) setIkony(false);
+              onPick={(icon, options) => {
+                if (!options?.keepOpen) setPickingIcon(false);
                 void store.setIcon(row.id, icon);
               }}
-              onClose={() => setIkony(false)}
+              onClose={() => setPickingIcon(false)}
             />
           </PopoverContent>
         </Popover>
       )}
-      {edycja ? (
+      {editing ? (
         <CellInput
           label="Nazwa wiersza"
-          start={wpisana}
+          start={stored}
           placeholder="Bez nazwy"
-          onDone={(tekst, fokus) => {
-            flushSync(() => setEdycja(false));
-            if (fokus) przycisk.current?.focus();
-            if (tekst !== null) void store.setCell(row.id, field.id, tekst.trim() || null);
+          onDone={(text, refocus) => {
+            flushSync(() => setEditing(false));
+            if (refocus) nameButton.current?.focus();
+            if (text !== null) void store.setCell(row.id, field.id, text.trim() || null);
           }}
         />
       ) : (
         <>
           <button
-            ref={przycisk}
+            ref={nameButton}
             type="button"
-            data-fokus=""
-            data-edytuj=""
-            aria-label={`Zmień nazwę: ${tytul}`}
-            onClick={() => setEdycja(true)}
+            data-focus=""
+            data-edit=""
+            aria-label={`Zmień nazwę: ${title}`}
+            onClick={() => setEditing(true)}
             className="flex h-8 min-w-0 flex-1 cursor-text items-center gap-2 rounded-[6px] border-0 bg-transparent px-1 text-left text-[14px] text-[#18181b] outline-none focus-visible:shadow-focus"
           >
-            <b className={cn("min-w-0 truncate", !wpisana ? "font-normal text-[#737373]" : glowny ? "font-medium" : "font-normal")}>{tytul}</b>
-            {row.icon && tresc && (
+            <b className={cn("min-w-0 truncate", !stored ? "font-normal text-[#737373]" : isTopLevel ? "font-medium" : "font-normal")}>{title}</b>
+            {row.icon && hasBody && (
               <span title="Wiersz ma treść" className="flex-none text-[#6b6b73]">
                 <FileText aria-hidden="true" className="size-[13px]" />
               </span>
@@ -197,10 +195,10 @@ function Nazwa({ store, row, field, kids, open, gap, actions }: Pick<Props, "sto
           </button>
           <button
             type="button"
-            aria-label={`Otwórz: ${tytul}`}
+            aria-label={`Otwórz: ${title}`}
             onClick={() => actions.open(row.id)}
-            // Bez najechania schowany, ale dostępny z klawiatury
-            className="inline-flex h-[26px] flex-none cursor-pointer items-center gap-[5px] rounded-[6px] border border-black/10 bg-white px-2 text-[14px] leading-5 text-[#52525b] shadow-xs outline-none not-group-hover/wiersz:not-focus-visible:sr-only hover:bg-[#fafafa] hover:text-[#18181b] focus-visible:shadow-focus"
+            // Hidden without hover, but reachable from the keyboard
+            className="inline-flex h-[26px] flex-none cursor-pointer items-center gap-[5px] rounded-[6px] border border-black/10 bg-white px-2 text-[14px] leading-5 text-[#52525b] shadow-xs outline-none not-group-hover/row:not-focus-visible:sr-only hover:bg-[#fafafa] hover:text-[#18181b] focus-visible:shadow-focus"
           >
             <PanelRight aria-hidden="true" className="size-[13px]" />
             Otwórz
@@ -211,14 +209,14 @@ function Nazwa({ store, row, field, kids, open, gap, actions }: Pick<Props, "sto
   );
 }
 
-// Wiersz renderuje się tylko wtedy, gdy zmieni się coś, co pokazuje: pisanie w jednej komórce nie rusza pozostałych wierszy.
-// Nowy `store` sam tego nie robi: jego funkcje są stałe, a z danych wiersz bierze siebie, swoje podwiersze, kolumny
-// i największe wartości.
+// A row renders only when something it shows changes: typing in one cell does not touch other rows. A new `store` alone
+// does not cause it: its functions are constant, and of the data a row uses itself, its children, the columns and the
+// largest values.
 export const GridRow = memo(
-  Wiersz,
+  Row,
   (a, b) =>
     a.row === b.row &&
-    a.maksima === b.maksima &&
+    a.maxima === b.maxima &&
     a.open === b.open &&
     a.selected === b.selected &&
     a.current === b.current &&

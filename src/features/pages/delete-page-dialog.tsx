@@ -6,14 +6,11 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/controls";
 import { countPageRows, deletePage, restorePage } from "./actions";
 import { rowsForm, rowsLabel } from "./rows-label";
-import { BLAD_ZAPISU, MODUL_JUZ_JEST } from "./messages";
+import { SAVE_ERROR, MODULE_EXISTS } from "./messages";
 import type { PageSummary } from "./load-pages";
 import { showLimit } from "@/features/plan/limits";
 
-// Potwierdzenie usunięcia strony (PageMenu.dc.html, „Po kliknięciu „Usuń stronę””).
-// Liczba wierszy czyta się na świeżo przy otwarciu (licznik z listy stron bywa nieaktualny).
-// Okno czeka na serwer; po sukcesie toast „Usunięto” z „Cofnij” → restorePage.
-// `onDeleteStart` biegnie zaraz po wysłaniu usunięcia, jeszcze przed odpowiedzią serwera.
+// The dialog waits for the server. `onDeleteStart` runs right after the deletion is sent, before the server responds.
 export function DeletePageDialog({
   page,
   open,
@@ -27,50 +24,49 @@ export function DeletePageDialog({
   onDeleteStart?: () => void;
   onDeleted: () => void;
 }) {
-  const [trwa, setTrwa] = React.useState(false);
-  // Świeża liczba wierszy; do czasu odpowiedzi (albo przy błędzie) liczba z listy stron
-  const [liczba, setLiczba] = React.useState<number | null>(null);
-  const [poprzednioOtwarte, setPoprzednioOtwarte] = React.useState(open);
-  if (poprzednioOtwarte !== open) {
-    setPoprzednioOtwarte(open);
-    if (open) setLiczba(null);
+  const [pending, setPending] = React.useState(false);
+  // The count from the page list may be outdated; it is shown until the fresh one arrives (or on an error)
+  const [count, setCount] = React.useState<number | null>(null);
+  const [previouslyOpen, setPreviouslyOpen] = React.useState(open);
+  if (previouslyOpen !== open) {
+    setPreviouslyOpen(open);
+    if (open) setCount(null);
   }
   React.useEffect(() => {
     if (!open) return;
-    let aktualne = true;
+    let active = true;
     countPageRows(page.id)
-      .then((w) => {
-        if (aktualne && w.ok) setLiczba(w.count);
+      .then((result) => {
+        if (active && result.ok) setCount(result.count);
       })
       .catch(() => {});
     return () => {
-      aktualne = false;
+      active = false;
     };
   }, [open, page.id]);
 
-  const tytul = page.title.trim() === "" ? "Nowa strona" : page.title;
-  const wiersze = liczba ?? page.rowCount;
+  const title = page.title.trim() === "" ? "Nowa strona" : page.title;
+  const rowCount = count ?? page.rowCount;
 
-  // „1 wiersz trafi”, „2 wiersze trafią”, „5 wierszy trafi”; strona bez wierszy nie ma czego odmieniać
-  let tresc = "Strona trafi do kosza na 30 dni. Daty z tej strony znikną z kalendarza.";
-  if (wiersze > 0) {
-    const czasownik = rowsForm(wiersze) === "few" ? "trafią" : "trafi";
-    tresc = `${rowsLabel(wiersze)} ${czasownik} do kosza na 30 dni. Daty z tej strony znikną z kalendarza.`;
+  let content = "Strona trafi do kosza na 30 dni. Daty z tej strony znikną z kalendarza.";
+  if (rowCount > 0) {
+    const verb = rowsForm(rowCount) === "few" ? "trafią" : "trafi";
+    content = `${rowsLabel(rowCount)} ${verb} do kosza na 30 dni. Daty z tej strony znikną z kalendarza.`;
   }
 
-  async function usun() {
-    setTrwa(true);
-    let udane = false;
+  async function remove() {
+    setPending(true);
+    let succeeded = false;
     try {
-      const usuwanie = deletePage(page.id);
+      const request = deletePage(page.id);
       onDeleteStart?.();
-      udane = (await usuwanie).ok;
+      succeeded = (await request).ok;
     } catch {
-      udane = false;
+      succeeded = false;
     }
-    setTrwa(false);
-    if (!udane) {
-      toast.error(BLAD_ZAPISU);
+    setPending(false);
+    if (!succeeded) {
+      toast.error(SAVE_ERROR);
       return;
     }
     onOpenChange(false);
@@ -80,11 +76,11 @@ export function DeletePageDialog({
         label: "Cofnij",
         onClick: async () => {
           try {
-            const wynik = await restorePage(page.id);
-            if (wynik.ok || showLimit(wynik)) return;
-            toast.error(wynik.message === MODUL_JUZ_JEST ? MODUL_JUZ_JEST : BLAD_ZAPISU);
+            const result = await restorePage(page.id);
+            if (result.ok || showLimit(result)) return;
+            toast.error(result.message === MODULE_EXISTS ? MODULE_EXISTS : SAVE_ERROR);
           } catch {
-            toast.error(BLAD_ZAPISU);
+            toast.error(SAVE_ERROR);
           }
         },
       },
@@ -95,11 +91,11 @@ export function DeletePageDialog({
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Usunąć stronę „${tytul}”?`}
-      description={tresc}
+      title={`Usunąć stronę „${title}”?`}
+      description={content}
       confirmLabel="Usuń"
-      pending={trwa}
-      onConfirm={usun}
+      pending={pending}
+      onConfirm={remove}
     />
   );
 }

@@ -1,51 +1,51 @@
 "use client";
 
-// Własna ikona (`own:<ścieżka>`) z prywatnego bucketu. Wszystkie ikony na ekranie proszą o adresy naraz,
-// więc na serwer idzie jedna paczka; adres jest pamiętany przez godzinę, tyle ile żyje podpis.
+// All icons on screen ask for their addresses together, so one batch goes to the server; an address is remembered for
+// an hour, as long as its signature lives.
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 import { signFiles } from "./sign-files";
 
-const GODZINA = 3_600_000;
-const adresy = new Map<string, { url: string; od: number }>();
-const kolejka = new Set<string>();
-const wDrodze = new Set<string>();
-const sluchacze = new Set<() => void>();
+const HOUR = 3_600_000;
+const urls = new Map<string, { url: string; since: number }>();
+const queue = new Set<string>();
+const inFlight = new Set<string>();
+const listeners = new Set<() => void>();
 
-function popros(path: string) {
-  const adres = adresy.get(path);
-  // 5 minut zapasu: adres nie wygaśnie w trakcie wczytywania
-  if (wDrodze.has(path) || (adres && Date.now() - adres.od < GODZINA - 300_000)) return;
-  if (!kolejka.size) setTimeout(wyslij, 0);
-  kolejka.add(path);
+function request(path: string) {
+  const entry = urls.get(path);
+  // 5 minutes to spare: the address does not expire while loading
+  if (inFlight.has(path) || (entry && Date.now() - entry.since < HOUR - 300_000)) return;
+  if (!queue.size) setTimeout(send, 0);
+  queue.add(path);
 }
 
-async function wyslij() {
-  const wszystkie = [...kolejka];
-  kolejka.clear();
-  for (const path of wszystkie) wDrodze.add(path);
-  for (let i = 0; i < wszystkie.length; i += 200) {
-    const wynik = await signFiles("page-icons", wszystkie.slice(i, i + 200)).catch(() => ({}));
-    const od = Date.now();
-    for (const [path, url] of Object.entries(wynik)) adresy.set(path, { url, od });
+async function send() {
+  const all = [...queue];
+  queue.clear();
+  for (const path of all) inFlight.add(path);
+  for (let i = 0; i < all.length; i += 200) {
+    const result = await signFiles("page-icons", all.slice(i, i + 200)).catch(() => ({}));
+    const since = Date.now();
+    for (const [path, url] of Object.entries(result)) urls.set(path, { url, since });
   }
-  for (const path of wszystkie) wDrodze.delete(path);
-  for (const odswiez of sluchacze) odswiez();
+  for (const path of all) inFlight.delete(path);
+  for (const notify of listeners) notify();
 }
 
-function sluchaj(odswiez: () => void) {
-  sluchacze.add(odswiez);
-  return () => void sluchacze.delete(odswiez);
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  return () => void listeners.delete(notify);
 }
 
 export function OwnIcon({ path, size }: { path: string; size: number }) {
-  const url = useSyncExternalStore(sluchaj, useCallback(() => adresy.get(path)?.url, [path]), () => undefined);
-  useEffect(() => popros(path), [path]);
+  const url = useSyncExternalStore(subscribe, useCallback(() => urls.get(path)?.url, [path]), () => undefined);
+  useEffect(() => request(path), [path]);
 
-  // Do czasu adresu puste miejsce: rozmiar trzyma ramka w PageIcon
+  // An empty place until the address arrives: the frame in PageIcon keeps the size
   if (!url) return null;
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- podpisany adres z prywatnego bucketu
+    // eslint-disable-next-line @next/next/no-img-element -- a signed address from the private bucket
     <img
       src={url}
       alt=""
@@ -55,11 +55,12 @@ export function OwnIcon({ path, size }: { path: string; size: number }) {
       className="block object-contain"
       style={{ width: size, height: size, borderRadius: size / 6 }}
       onError={() => {
-        const adres = adresy.get(path);
-        // Wygasły podpis: nowy adres. Świeży adres z błędem to brak pliku albo sieci, więc bez pętli
-        if (adres?.url !== url || Date.now() - adres.od < 10_000) return;
-        adresy.delete(path);
-        popros(path);
+        const entry = urls.get(path);
+        // The signature expired: get a new address. A fresh address with an error means no file or no network, so no
+        // loop
+        if (entry?.url !== url || Date.now() - entry.since < 10_000) return;
+        urls.delete(path);
+        request(path);
       }}
     />
   );

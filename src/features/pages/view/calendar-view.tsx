@@ -1,6 +1,5 @@
 "use client";
 
-// Widok Kalendarz (CMPageCal .cl): miesiąc z wierszami w dniach wybranej kolumny z datą
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
@@ -8,51 +7,51 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { DatabaseStore } from "../database-store";
 import { calendarDays, dateField, rowTitle, type CellValue, type PageTree } from "../page-model";
-import { NARZEDZIE } from "./parts";
+import { TOOL } from "./parts";
 
-const DNI = ["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
-const MIESIACE = ["Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"];
+const WEEKDAYS = ["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+const MONTHS = ["Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"];
 
 export function CalendarView({ store, tree, panelRowId, onOpen, onNew }: { store: DatabaseStore; tree: PageTree; panelRowId: string | null; onOpen: (id: string) => void; onNew: (values: Record<string, CellValue>) => void }) {
   const { fields, settings, today } = store;
-  const [miesiac, setMiesiac] = useState(today.slice(0, 7));
-  const pole = dateField(fields, settings);
-  if (!pole) return null;
-  const { days, undated } = calendarDays(miesiac, pole, tree);
-  const [rok, m] = miesiac.split("-").map(Number);
-  const przesun = (o: number) => setMiesiac(new Date(Date.UTC(rok, m - 1 + o, 1)).toISOString().slice(0, 7));
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const field = dateField(fields, settings);
+  if (!field) return null;
+  const { days, undated } = calendarDays(month, field, tree);
+  const [year, m] = month.split("-").map(Number);
+  const shiftMonth = (o: number) => setMonth(new Date(Date.UTC(year, m - 1 + o, 1)).toISOString().slice(0, 7));
 
   return (
     <div className="pt-1">
       <div className="flex min-h-10 items-center gap-3">
-        <b aria-live="polite" className="text-[15px] leading-5 font-semibold">{`${MIESIACE[m - 1]} ${rok}`}</b>
+        <b aria-live="polite" className="text-[15px] leading-5 font-semibold">{`${MONTHS[m - 1]} ${year}`}</b>
         {undated > 0 && <span className="text-[12px] leading-4 text-[#52525b]">Bez daty: {undated}</span>}
         <span className="ml-auto flex items-center gap-0.5">
-          <button type="button" aria-label="Poprzedni miesiąc" title="Poprzedni miesiąc" onClick={() => przesun(-1)} className={NARZEDZIE}>
+          <button type="button" aria-label="Poprzedni miesiąc" title="Poprzedni miesiąc" onClick={() => shiftMonth(-1)} className={TOOL}>
             <ChevronLeft aria-hidden="true" className="size-4" />
           </button>
-          <Button variant="ghost" className="h-8 rounded-[6px] px-3 text-[13.5px] font-normal" onClick={() => setMiesiac(today.slice(0, 7))}>
+          <Button variant="ghost" className="h-8 rounded-[6px] px-3 text-[13.5px] font-normal" onClick={() => setMonth(today.slice(0, 7))}>
             Dziś
           </Button>
-          <button type="button" aria-label="Następny miesiąc" title="Następny miesiąc" onClick={() => przesun(1)} className={NARZEDZIE}>
+          <button type="button" aria-label="Następny miesiąc" title="Następny miesiąc" onClick={() => shiftMonth(1)} className={TOOL}>
             <ChevronRight aria-hidden="true" className="size-4" />
           </button>
         </span>
       </div>
       <div className="grid grid-cols-7 border-l border-black/[.07]">
-        {DNI.map((d) => (
+        {WEEKDAYS.map((d) => (
           <span key={d} aria-hidden="true" className="-ml-px border-b border-black/[.07] px-2 py-1.5 text-right font-mono text-[11px] leading-5 tracking-[.06em] text-[#6b6b73] uppercase">
             {d}
           </span>
         ))}
         {days.map((d) => {
-          const data = d.iso.split("-").reverse().join(".");
+          const dateLabel = d.iso.split("-").reverse().join(".");
           return (
             <div
               key={d.iso}
               role="group"
-              aria-label={data}
-              className={cn("group/dzien relative flex min-h-[98px] min-w-0 flex-col gap-[3px] border-r border-b border-black/[.07] px-[5px] pt-[30px] pb-1.5", d.weekend && "bg-black/[.015]")}
+              aria-label={dateLabel}
+              className={cn("group/day relative flex min-h-[98px] min-w-0 flex-col gap-[3px] border-r border-b border-black/[.07] px-[5px] pt-[30px] pb-1.5", d.weekend && "bg-black/[.015]")}
             >
               <span
                 aria-hidden="true"
@@ -62,10 +61,10 @@ export function CalendarView({ store, tree, panelRowId, onOpen, onNew }: { store
               </span>
               <button
                 type="button"
-                aria-label={`Nowy wiersz: ${data}`}
+                aria-label={`Nowy wiersz: ${dateLabel}`}
                 title="Nowy wiersz tego dnia"
-                onClick={() => onNew({ [pole.id]: d.iso })}
-                className="absolute top-[5px] left-[5px] grid size-[22px] cursor-pointer place-items-center rounded-[5px] border border-black/10 bg-white p-0 text-[#52525b] opacity-0 outline-none group-hover/dzien:opacity-100 after:absolute after:-inset-[3px] focus-visible:opacity-100 focus-visible:shadow-focus"
+                onClick={() => onNew({ [field.id]: d.iso })}
+                className="absolute top-[5px] left-[5px] grid size-[22px] cursor-pointer place-items-center rounded-[5px] border border-black/10 bg-white p-0 text-[#52525b] opacity-0 outline-none group-hover/day:opacity-100 after:absolute after:-inset-[3px] focus-visible:opacity-100 focus-visible:shadow-focus"
               >
                 <Plus aria-hidden="true" className="size-[13px]" />
               </button>
@@ -73,8 +72,8 @@ export function CalendarView({ store, tree, panelRowId, onOpen, onNew }: { store
                 <button
                   key={r.id}
                   type="button"
-                  data-wiersz={r.id}
-                  data-fokus=""
+                  data-row={r.id}
+                  data-focus=""
                   title={rowTitle(r, fields)}
                   onClick={() => onOpen(r.id)}
                   className={cn(

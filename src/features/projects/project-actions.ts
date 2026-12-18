@@ -9,7 +9,7 @@ import { minutesNow } from "@/features/calendar/load-calendar";
 import type { BusySlot } from "@/features/learn/course-model";
 import { loadBusy } from "@/features/learn/load-learn";
 import { limitResult } from "@/features/plan/limits";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import { plPlural } from "@/features/sport/model";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
@@ -66,7 +66,7 @@ async function saveChange(supabase: Client, id: string | null, version: string |
       block_not_found: BLOCK_CHANGED,
       block_not_recurring: BLOCK_CHANGED,
     };
-    return limitResult(error) ?? { ok: false, message: messages[error.message] ?? BLAD_ZAPISU };
+    return limitResult(error) ?? { ok: false, message: messages[error.message] ?? SAVE_ERROR };
   }
   refresh();
   const saved = data as { id: string; saved_at: string };
@@ -104,7 +104,7 @@ function projectError(i: ProjectInput, p: Project | null, today: IsoDate): strin
     }
   }
   // The database would silently skip a milestone of another project
-  if (i.milestones.some((m) => m.id !== null && !p?.milestones.some((x) => x.id === m.id))) return BLAD_ZAPISU;
+  if (i.milestones.some((m) => m.id !== null && !p?.milestones.some((x) => x.id === m.id))) return SAVE_ERROR;
 
   const seriesMinutes = (s: SeriesPlan, h: number) => seriesLength(h, s.days.length);
   const unchanged = (s: SeriesPlan | null | undefined) =>
@@ -117,13 +117,13 @@ function projectError(i: ProjectInput, p: Project | null, today: IsoDate): strin
 export async function addProject(i: ProjectInput): Promise<SaveResult> {
   const { supabase, userId } = await authenticate();
   const parsed = projectInputSchema.safeParse(i);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const [now, area, count] = await Promise.all([
     loadNow(supabase, userId),
     supabase.from("project_areas").select("id").eq("id", parsed.data.areaId).eq("user_id", userId).maybeSingle(),
     supabase.from("projects").select("id", { count: "exact", head: true }).eq("user_id", userId),
   ]);
-  if (!now || area.error || count.error) return { ok: false, message: BLAD_ZAPISU };
+  if (!now || area.error || count.error) return { ok: false, message: SAVE_ERROR };
   if (!area.data) return { ok: false, message: AREA_NOT_FOUND };
   const message = projectError(parsed.data, null, now.today);
   if (message) return { ok: false, message };
@@ -138,10 +138,10 @@ export async function addProject(i: ProjectInput): Promise<SaveResult> {
 export async function changeProject(id: string, ch: ProjectChange, seenUpdatedAt: string, acceptLost = 0): Promise<SaveResult> {
   const { supabase, userId } = await authenticate();
   const parsed = projectChangeSchema.safeParse(ch);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   if (!idSchema.safeParse(id).success) return { ok: false, message: PROJECT_NOT_FOUND };
   const data = await loadProjects(supabase, userId, id).catch(() => null);
-  if (!data) return { ok: false, message: BLAD_ZAPISU };
+  if (!data) return { ok: false, message: SAVE_ERROR };
   const p = data.projects[0];
   if (!p) return { ok: false, message: PROJECT_NOT_FOUND };
   if (seenUpdatedAt !== p.updatedAt) return { ok: false, message: PROJECT_CHANGED };
@@ -165,10 +165,10 @@ export async function changeProject(id: string, ch: ProjectChange, seenUpdatedAt
 // Undoes the result of every save from project-actions and task-actions
 export async function undoProject(undo: Json): Promise<ActionResult> {
   const { supabase } = await authenticate();
-  if (!projectUndoSchema.safeParse(undo).success) return { ok: false, message: BLAD_ZAPISU };
+  if (!projectUndoSchema.safeParse(undo).success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.rpc("undo_project", { p_undo: undo });
   if (error) {
-    const message = error.message === "project_changed" ? "Dane są nowsze, nie można cofnąć." : error.message === "project_not_found" ? PROJECT_NOT_FOUND : BLAD_ZAPISU;
+    const message = error.message === "project_changed" ? "Dane są nowsze, nie można cofnąć." : error.message === "project_not_found" ? PROJECT_NOT_FOUND : SAVE_ERROR;
     return limitResult(error) ?? { ok: false, message };
   }
   refresh();
@@ -184,7 +184,7 @@ export async function restoreProject(id: string): Promise<ActionResult> {
     loadNow(supabase, userId),
     supabase.from("projects").select("status").eq("id", id).eq("user_id", userId).not("deleted_at", "is", null).maybeSingle(),
   ]);
-  if (!now || old.error) return { ok: false, message: BLAD_ZAPISU };
+  if (!now || old.error) return { ok: false, message: SAVE_ERROR };
   if (!old.data) return { ok: false, message: PROJECT_NOT_FOUND };
   const { data, error } = await supabase
     .from("projects")
@@ -194,7 +194,7 @@ export async function restoreProject(id: string): Promise<ActionResult> {
     .not("deleted_at", "is", null)
     .select("id")
     .maybeSingle();
-  if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: PROJECT_NOT_FOUND };
   refresh();
   return { ok: true };
@@ -212,7 +212,7 @@ export async function deleteProjectForever(id: string): Promise<ActionResult> {
     .not("deleted_at", "is", null)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: PROJECT_NOT_FOUND };
   refresh();
   return { ok: true };
@@ -223,10 +223,10 @@ export async function deleteProjectForever(id: string): Promise<ActionResult> {
 export async function planAttention(id: string, slots: { date: IsoDate; startMin: number }[]): Promise<SaveResult> {
   const { supabase, userId } = await authenticate();
   const parsed = slotsSchema.safeParse(slots);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   if (!idSchema.safeParse(id).success) return { ok: false, message: PROJECT_NOT_FOUND };
   const data = await loadProjects(supabase, userId, id).catch(() => null);
-  if (!data) return { ok: false, message: BLAD_ZAPISU };
+  if (!data) return { ok: false, message: SAVE_ERROR };
   const p = data.projects[0];
   if (!p) return { ok: false, message: PROJECT_NOT_FOUND };
   if (p.status !== "wip") return { ok: false, message: PROJECT_CHANGED };

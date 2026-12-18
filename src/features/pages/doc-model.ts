@@ -1,18 +1,15 @@
-// Dokument strony i treść wiersza (r. 1–3, 9, 12): bloki BlockNote zapisane w bazie jako JSON. Czyste funkcje bez edytora.
 
-// Typy bloków i ich props (poza textColor, backgroundColor i textAlignment z BlockNote):
-//   paragraph, bulletListItem, numberedListItem, toggleListItem, quote, divider, codeBlock
-//   heading { level: 1 | 2 | 3 }, checkListItem { checked }
-//   callout { icon }            zapis jak w icons.ts, domyślnie emoji:💡
-//   image { url, caption, name } url: "img:<ścieżka w page-images>", pusty = jeszcze nie wybrane
-//   bookmark { url, title }     url pusty = jeszcze nie wpisany
-//   page { ref }                id strony
-//   database { ref, from }      id bazy (page_blocks.id); from = baza, z której blok ma dopiero powstać jako kopia
+// Block types and their props (besides textColor, backgroundColor and textAlignment from BlockNote): paragraph,
+// bulletListItem, numberedListItem, toggleListItem, quote, divider, codeBlock; heading { level: 1 | 2 | 3 };
+// checkListItem { checked }; callout { icon } as in icons.ts, emoji:💡 by default; image { url, caption, name } with
+// url "img:<path in page-images>", empty = not chosen yet; bookmark { url, title }, empty url = not typed yet; page {
+// ref } = page id; database { ref, from } = database id (page_blocks.id), from = the database this block is about to
+// copy
 export type DocBlock = {
   id: string;
   type: string;
   props?: Record<string, unknown>;
-  // Tekst z formatowaniem (tablica kawałków) albo brak
+  // Formatted text (an array of runs) or nothing
   content?: unknown;
   children?: DocBlock[];
 };
@@ -35,13 +32,12 @@ export const BLOCK_TYPES = [
 ] as const;
 
 export const IMG = "img:";
-// Granice (r. 12); baza sprawdza trochę większe
+// The database checks slightly larger limits
 export const MAX_DOC_BLOCKS = 2000;
 export const MAX_PAGE_BYTES = 1_000_000;
 export const MAX_ROW_BYTES = 500_000;
 export const docBytes = (doc: DocBlock[]): number => new TextEncoder().encode(JSON.stringify(doc)).length;
 
-// Wszystkie bloki po kolei, także zagnieżdżone
 export function* eachBlock(doc: DocBlock[]): Generator<DocBlock> {
   for (const b of doc) {
     yield b;
@@ -49,95 +45,87 @@ export function* eachBlock(doc: DocBlock[]): Generator<DocBlock> {
   }
 }
 
-const blok = (type: string, text = "", props: Record<string, unknown> = {}): DocBlock => ({
+const block = (type: string, text = "", props: Record<string, unknown> = {}): DocBlock => ({
   id: crypto.randomUUID(),
   type,
   props,
   ...(text && { content: [{ type: "text", text, styles: {} }] }),
 });
 
-// ---------- Odczyt dawnych zapisów ----------
 
-// Blok treści wiersza sprzed 16.12
-type DawnyBlok = { id: string; t: "text" | "h" | "todo" | "img" | "link"; v: string; on?: boolean; path?: string; title?: string };
-const dawny = (b: unknown): b is DawnyBlok => typeof b === "object" && b !== null && "t" in b && !("type" in b);
-function zDawnego(b: DawnyBlok): DocBlock {
-  const nowy = (type: string, text: string, props: Record<string, unknown> = {}): DocBlock => ({ ...blok(type, text, props), id: b.id });
+// A row body block from before 16.12.2026
+type LegacyBlock = { id: string; t: "text" | "h" | "todo" | "img" | "link"; v: string; on?: boolean; path?: string; title?: string };
+const isLegacy = (b: unknown): b is LegacyBlock => typeof b === "object" && b !== null && "t" in b && !("type" in b);
+function fromLegacy(b: LegacyBlock): DocBlock {
+  const textBlock = (type: string, text: string, props: Record<string, unknown> = {}): DocBlock => ({ ...block(type, text, props), id: b.id });
   switch (b.t) {
     case "h":
-      return nowy("heading", b.v, { level: 3 });
+      return textBlock("heading", b.v, { level: 3 });
     case "todo":
-      return nowy("checkListItem", b.v, { checked: b.on === true });
+      return textBlock("checkListItem", b.v, { checked: b.on === true });
     case "img":
-      return nowy("image", "", { url: b.path ? IMG + b.path : "", caption: b.v });
+      return textBlock("image", "", { url: b.path ? IMG + b.path : "", caption: b.v });
     case "link":
-      return nowy("bookmark", "", { url: b.title === undefined ? "" : b.v, title: b.title ?? "" });
+      return textBlock("bookmark", "", { url: b.title === undefined ? "" : b.v, title: b.title ?? "" });
     default:
-      return nowy("paragraph", b.v);
+      return textBlock("paragraph", b.v);
   }
 }
 
-// Treść wiersza z bazy
 export function rowDoc(body: unknown): DocBlock[] {
   if (!Array.isArray(body)) return [];
-  return body.map((b) => (dawny(b) ? zDawnego(b) : (b as DocBlock)));
+  return body.map((b) => (isLegacy(b) ? fromLegacy(b) : (b as DocBlock)));
 }
 
-// Dokument strony z bazy (r. 2, 3). `databases` i `pages`: żywe bazy i podstrony należące do tej strony, po kolei;
-// te, których dokument nie wymienia, dochodzą na końcu.
+// `databases` and `pages`: live databases and subpages that belong to this page, in order; the ones the document does
+// not mention are added at the end
 export function pageDoc(body: unknown, description: string, databases: string[], pages: string[]): DocBlock[] {
-  const doc = Array.isArray(body) ? (body as DocBlock[]) : description.trim() ? [{ ...blok("paragraph", description.trim()), id: "opis" }] : [];
+  const doc = Array.isArray(body) ? (body as DocBlock[]) : description.trim() ? [{ ...block("paragraph", description.trim()), id: "opis" }] : [];
   return withOrphans(doc, databases, pages);
 }
-// Id takich bloków są stałe, żeby ponowny odczyt dawał ten sam dokument
+// The ids of these blocks are fixed, so reading again gives the same document
 export function withOrphans(doc: DocBlock[], databases: string[], pages: string[]): DocBlock[] {
-  const sa = docRefs(doc);
+  const present = docRefs(doc);
   return [
     ...doc,
-    ...databases.filter((id) => !sa.has(id)).map((ref) => ({ ...blok("database", "", { ref }), id: ref })),
-    ...pages.filter((id) => !sa.has(id)).map((ref) => ({ ...blok("page", "", { ref }), id: ref })),
+    ...databases.filter((id) => !present.has(id)).map((ref) => ({ ...block("database", "", { ref }), id: ref })),
+    ...pages.filter((id) => !present.has(id)).map((ref) => ({ ...block("page", "", { ref }), id: ref })),
   ];
 }
 
-// ---------- Pytania o treść ----------
 
-// Id baz i stron, do których prowadzą bloki dokumentu
 export function docRefs(doc: DocBlock[]): Set<string> {
-  const wynik = new Set<string>();
-  for (const b of eachBlock(doc)) if ((b.type === "database" || b.type === "page") && typeof b.props?.ref === "string" && b.props.ref) wynik.add(b.props.ref);
-  return wynik;
+  const result = new Set<string>();
+  for (const b of eachBlock(doc)) if ((b.type === "database" || b.type === "page") && typeof b.props?.ref === "string" && b.props.ref) result.add(b.props.ref);
+  return result;
 }
 
-function tekstBloku(b: DocBlock): string {
+function blockText(b: DocBlock): string {
   if (typeof b.content === "string") return b.content;
   if (!Array.isArray(b.content)) return "";
-  // Link ma własną listę kawałków w `content`
-  return b.content.map((k: { text?: string; content?: unknown }) => k.text ?? tekstBloku({ id: "", type: "", content: k.content })).join("");
+  // A link keeps its own list of runs in `content`
+  return b.content.map((k: { text?: string; content?: unknown }) => k.text ?? blockText({ id: "", type: "", content: k.content })).join("");
 }
-// Początek tekstu do karty i podglądu
 export function docText(doc: DocBlock[], max = 150): string {
-  let wynik = "";
+  let result = "";
   for (const b of eachBlock(doc)) {
-    const t = tekstBloku(b).trim();
-    if (t) wynik += (wynik ? " " : "") + t;
-    if (wynik.length >= max) return wynik.slice(0, max);
+    const t = blockText(b).trim();
+    if (t) result += (result ? " " : "") + t;
+    if (result.length >= max) return result.slice(0, max);
   }
-  return wynik;
+  return result;
 }
-// Ścieżka pierwszego zdjęcia albo null
 export function docImage(doc: DocBlock[]): string | null {
   for (const b of eachBlock(doc)) if (b.type === "image" && typeof b.props?.url === "string" && b.props.url.startsWith(IMG)) return b.props.url.slice(IMG.length);
   return null;
 }
-// Czy jest coś poza pustymi akapitami
 export function hasContent(doc: DocBlock[]): boolean {
-  for (const b of eachBlock(doc)) if (b.type !== "paragraph" || tekstBloku(b).trim()) return true;
+  for (const b of eachBlock(doc)) if (b.type !== "paragraph" || blockText(b).trim()) return true;
   return false;
 }
-// Pusta kartka: „Zacznij od” (r. 5)
-export const isBlank = (doc: DocBlock[]): boolean => doc.length === 0 || (doc.length === 1 && doc[0].type === "paragraph" && !doc[0].children?.length && !tekstBloku(doc[0]));
+export const isBlank = (doc: DocBlock[]): boolean => doc.length === 0 || (doc.length === 1 && doc[0].type === "paragraph" && !doc[0].children?.length && !blockText(doc[0]));
 
-// Ten sam zapis niezależnie od kolejności kluczy (baza oddaje je w swojej)
+// The same text whatever the key order (the database returns its own)
 export function stamp(x: unknown): string {
   if (Array.isArray(x)) return `[${x.map(stamp).join(",")}]`;
   if (x && typeof x === "object") {
@@ -150,16 +138,16 @@ export function stamp(x: unknown): string {
   return JSON.stringify(x);
 }
 
-// Które bazy i podstrony zniknęły z dokumentu albo do niego wróciły od otwarcia. Oba zbiory są pełne przy każdym zapisie,
-// więc zapis powtórzony po zerwanej odpowiedzi niczego nie gubi.
-export function refTracker(poczatkowy: DocBlock[]) {
-  const widziane = docRefs(poczatkowy);
-  const usuniete = new Set<string>();
+// Which databases and subpages left the document or returned to it since opening. Both sets are complete on every save,
+// so a save repeated after a lost response loses nothing.
+export function refTracker(initial: DocBlock[]) {
+  const seen = docRefs(initial);
+  const gone = new Set<string>();
   return (doc: DocBlock[]): { removed: string[]; restored: string[] } => {
-    const teraz = docRefs(doc);
-    for (const id of teraz) widziane.add(id);
-    const removed = [...widziane].filter((id) => !teraz.has(id));
-    for (const id of removed) usuniete.add(id);
-    return { removed, restored: [...teraz].filter((id) => usuniete.has(id)) };
+    const now = docRefs(doc);
+    for (const id of now) seen.add(id);
+    const removed = [...seen].filter((id) => !now.has(id));
+    for (const id of removed) gone.add(id);
+    return { removed, restored: [...now].filter((id) => gone.has(id)) };
   };
 }

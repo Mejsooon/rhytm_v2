@@ -7,7 +7,7 @@ import { ChevronRight, Search } from "lucide-react";
 import { Kbd } from "@/components/controls";
 import { hrefAllowed } from "@/features/modules/model";
 import { useAccountModules } from "@/features/modules/modules-context";
-import { bezOgonkow } from "@/features/pages/table-model";
+import { foldText } from "@/features/pages/table-model";
 
 const PAGES: { title: string; description: string; href: string; color: string }[] = [
   { title: "Dziś", description: "plan dnia, podsumowanie", href: "/dzis", color: "bg-[#fef3c7] text-[#713f12]" },
@@ -29,7 +29,7 @@ export function NotFoundSearch() {
   const trimmed = query.trim();
   const modules = useAccountModules();
   const pages = PAGES.filter((p) => hrefAllowed(p.href, modules));
-  const matches = trimmed ? pages.filter((p) => bezOgonkow(`${p.title} ${p.description}`).includes(bezOgonkow(trimmed))) : pages.slice(0, 6);
+  const matches = trimmed ? pages.filter((p) => foldText(`${p.title} ${p.description}`).includes(foldText(trimmed))) : pages.slice(0, 6);
 
   return (
     <section aria-labelledby="nf-t" className="overflow-hidden rounded-lg border border-border bg-white shadow-card">

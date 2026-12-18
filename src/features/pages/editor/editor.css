@@ -1,4 +1,4 @@
-/* Edytor strony: style z makiety CMEditor (.dx*) i poprawki do @blocknote/core/style.css. Wszystko zawężone do .dx i okienek .dx-*. */
+/* Page editor: styles of the design (.dx*) and fixes to @blocknote/core/style.css. Everything is scoped to .dx and the .dx-* popovers. */
 
 .dx {
   position: relative;
@@ -31,7 +31,7 @@
 .dx .bn-inline-content { flex: 1; min-width: 0; overflow-wrap: anywhere; font: inherit; }
 .dx .bn-block-group .bn-block-group { margin-inline-start: 30px; }
 .dx .bn-block-group .bn-block-group .bn-block-outer::before { content: none; }
-/* Zaznaczony blok: jedno tło wokół całego bloku, szersze niż treść; BlockNote maluje osobno każdy element w środku */
+/* A selected block: one background around the whole block, wider than the content; BlockNote paints every element inside separately */
 .dx .bn-block-content.ProseMirror-selectednode > *::after, .dx .ProseMirror-selectednode > .bn-block-content > *::after { content: none; }
 .dx .bn-block-content.ProseMirror-selectednode, .dx .ProseMirror-selectednode > .bn-block-content { position: relative; }
 .dx .bn-block-content.ProseMirror-selectednode::after, .dx .ProseMirror-selectednode > .bn-block-content::after { content: ""; position: absolute; inset: 0; border-radius: 3px; background: var(--bn-block-selection-background); box-shadow: 0 0 0 5px var(--bn-block-selection-background); pointer-events: none; }
@@ -39,12 +39,12 @@
 .dx ::selection { background: rgba(63, 115, 80, 0.2); }
 .dx [data-show-selection] { background: rgba(63, 115, 80, 0.2); }
 
-/* Kolor bloku obejmuje jego wiersz, a nie bloki wcięte pod nim */
+/* The block color covers its own line, not the blocks nested below it */
 .dx .bn-block[data-text-color] { color: inherit; }
 .dx .bn-block[data-background-color] { background: none; }
 .dx .bn-block-content[data-background-color] { border-radius: 4px; }
 
-/* Podpowiedzi w pustych blokach: przy kursorze, a w nagłówkach, kodzie i pustej kartce zawsze */
+/* Hints in empty blocks: at the cursor, and always in headings, code and a blank page */
 .dx .bn-inline-content:has(> .ProseMirror-trailingBreak:only-child)::before { float: left; height: 0; color: #737373; pointer-events: none; }
 .dx .ProseMirror-focused [data-is-empty-and-focused] .bn-inline-content::before { content: "Pisz albo wpisz „/”, żeby dodać blok"; }
 .dx .ProseMirror-focused [data-is-empty-and-focused]:is([data-content-type="bulletListItem"], [data-content-type="numberedListItem"]) .bn-inline-content::before { content: "Lista"; }
@@ -58,8 +58,8 @@
 .dx .bn-editor [data-content-type="heading"][data-level="3"] .bn-inline-content:has(> .ProseMirror-trailingBreak:only-child)::before { content: "Nagłówek 3"; }
 .dx [data-content-type="codeBlock"] .bn-inline-content:has(> .ProseMirror-trailingBreak:only-child)::before { content: "Wklej kod"; }
 
-/* Nagłówki */
-/* Długie selektory muszą wygrać z rozmiarami BlockNote */
+/* Headings */
+/* Long selectors have to win over the BlockNote sizes */
 .dx .bn-block-outer > .bn-block > .bn-block-content[data-content-type="heading"] { padding: 3px 0; font-family: var(--font-dm-sans), var(--font-sans); font-size: 29px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em; }
 .dx .bn-block-outer > .bn-block > .bn-block-content[data-content-type="heading"][data-level="2"] { font-size: 23px; line-height: 30px; letter-spacing: -0.015em; }
 .dx .bn-block-outer > .bn-block > .bn-block-content[data-content-type="heading"][data-level="3"] { font-family: inherit; font-size: 18px; line-height: 26px; letter-spacing: 0; }
@@ -68,11 +68,11 @@
 .dx .bn-block-outer:has(> .bn-block > [data-content-type="heading"][data-level="3"]) { margin-top: 12px; }
 .dx .bn-editor > .bn-block-group > .bn-block-outer:first-child { margin-top: 0; }
 
-/* Tekst */
+/* Text */
 .dx .bn-inline-content a { color: #2f5239; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .dx .bn-inline-content code { padding: 2px 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.06); font-family: var(--font-mono); font-size: 0.86em; color: #b54708; }
 
-/* Listy */
+/* Lists */
 .dx .bn-block-content[data-content-type="bulletListItem"]::before { content: "" !important; flex: none; width: 6px; min-width: 6px; height: 6px; margin: 10px 8px; padding: 0; border-radius: 50%; background: currentColor; }
 .dx.sm .bn-block-content[data-content-type="bulletListItem"]::before { margin-block: 9px; }
 .dx .bn-block-content[data-content-type="numberedListItem"]::before { display: block; flex: none; min-width: 22px; height: auto; padding: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -91,7 +91,7 @@
 .dx .bn-toggle-button[aria-expanded="true"] > svg { transform: rotate(90deg); }
 .dx .bn-toggle-add-block-button { margin: 0; padding: 2px 0 2px 30px; background: none; color: #6b6b73; font-size: 14px; line-height: inherit; cursor: text; }
 
-/* Cytat, wyróżnienie, kod, separator */
+/* Quote, callout, code, divider */
 .dx [data-content-type="quote"] blockquote { padding-left: 14px; border-left: 3px solid #18181b; color: inherit; }
 .dx .bn-block-content[data-content-type="callout"] { margin: 4px 0; padding: 14px 16px; border-radius: 8px; background-color: #f6f5f1; }
 .dx-ci { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 5px; background: none; line-height: 1; cursor: pointer; user-select: none; }
@@ -100,7 +100,7 @@
 .dx .bn-block-content[data-content-type="codeBlock"] > pre { padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 13.5px; line-height: 22px; }
 .dx .bn-block-content[data-content-type="codeBlock"] code { display: block; padding: 0; background: none; font: inherit; color: inherit; white-space: pre-wrap; }
 .dx [data-content-type="divider"] hr { height: 1px; margin: 12px 0; border: 0; background: rgba(0, 0, 0, 0.12); }
-/* Kolory wybrane przez użytkownika wygrywają z kolorami bloku */
+/* Colors chosen by the user win over the block colors */
 .dx .bn-block-content[data-background-color="gray"] { background-color: var(--bn-highlight-gray-background); }
 .dx .bn-block-content[data-background-color="brown"] { background-color: var(--bn-highlight-brown-background); }
 .dx .bn-block-content[data-background-color="orange"] { background-color: var(--bn-highlight-orange-background); }
@@ -116,7 +116,7 @@
 .dx .bn-block-content[data-text-color="blue"] { color: var(--bn-highlight-blue-text); }
 .dx .bn-block-content[data-text-color="red"] { color: var(--bn-highlight-red-text); }
 
-/* Zdjęcie, link, strona, baza */
+/* Image, link, page, database */
 .dx figure { position: relative; flex: 1; min-width: 0; margin: 4px 0; }
 .dx figure img { display: block; width: 100%; border-radius: 8px; }
 .dx-im { position: absolute; top: 8px; right: 8px; display: flex; padding: 2px; border: 1px solid rgba(0, 0, 0, 0.07); border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); opacity: 0; }
@@ -145,7 +145,7 @@ label.dx-dr:hover { background: #f0efe9; }
 button.dx-pg:hover { background: rgba(0, 0, 0, 0.05); }
 button.dx-pg > span:last-child { text-decoration: underline; text-decoration-color: rgba(0, 0, 0, 0.2); text-underline-offset: 3px; }
 .dx-pg > svg { flex: none; color: #8a8a86; }
-.dx-pg.brak { color: #6b6b73; font-weight: 400; cursor: default; }
+.dx-pg.missing { color: #6b6b73; font-weight: 400; cursor: default; }
 .dx .bn-block-content[data-content-type="database"] { margin: 14px 0; padding: 0; }
 .dx-db { flex: 1; min-width: 0; outline: none; }
 .dx-end { min-height: 96px; cursor: text; }
@@ -153,14 +153,14 @@ button.dx-pg > span:last-child { text-decoration: underline; text-decoration-col
 
 .dx button:focus-visible, .dx a:focus-visible, .dx .bn-block-content[data-content-type="checkListItem"] > div > input:focus-visible { outline: 2px solid #3f7350; outline-offset: 1px; }
 
-/* Uchwyt na marginesie */
+/* Handle on the margin */
 .dx-g { display: flex; align-items: center; height: 26px; }
 .dx-g button { display: grid; place-items: center; width: 22px; height: 26px; padding: 0; border: 0; border-radius: 5px; background: none; color: #8a8a86; cursor: pointer; }
 .dx-g button:hover { background: rgba(0, 0, 0, 0.06); color: #3f3f46; }
 .dx-g .hd { cursor: grab; }
 .dx-at { position: absolute; width: 0; height: 0; pointer-events: none; }
 
-/* Okienka: menu „/”, menu bloku, pasek formatowania */
+/* Popovers: slash menu, block menu, formatting toolbar */
 .dx-p { display: flex; flex-direction: column; width: 300px; max-height: 340px; padding: 0; overflow: hidden; border: 1px solid rgba(0, 0, 0, 0.07); border-radius: 10px; background: #fff; box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.16), 0 4px 8px -4px rgba(0, 0, 0, 0.1); color: #18181b; font-family: var(--font-sans); font-size: 14px; line-height: 20px; animation: dx-in 0.14s ease-out both; }
 .dx-bm { width: 260px; max-height: min(340px, var(--radix-dropdown-menu-content-available-height)); }
 @keyframes dx-in {
@@ -189,7 +189,7 @@ button.dx-pg > span:last-child { text-decoration: underline; text-decoration-col
 .dx-f > button:hover, .dx-f > button[aria-expanded="true"] { background: rgba(0, 0, 0, 0.05); }
 .dx-f > button[aria-pressed="true"] { background: #ecf5ee; color: #2f5239; }
 .dx-f .sep { width: 1px; height: 20px; margin: 0 4px; background: rgba(0, 0, 0, 0.1); }
-.dx-f .kol { display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 4px; font-size: 12px; font-weight: 600; }
+.dx-f .swatch { display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 4px; font-size: 12px; font-weight: 600; }
 .dx-f input { width: 250px; height: 30px; padding: 0 8px; border: 0; outline: 0; background: none; font: inherit; }
 .dx-f .dx-p { position: absolute; left: 0; top: calc(100% + 6px); width: 248px; white-space: normal; }
 

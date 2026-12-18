@@ -1,8 +1,6 @@
 "use client";
 
-// Widok Tabela (CMPageRows, CMPageWide): nagłówki z edycją, przesuwaniem i szerokością kolumn, wiersze z podwierszami,
-// pola nowego wiersza, suma pod kolumną i pasek przewijania pod tabelą. Sam wiersz jest w page-grid-row.
-// Przy grupowaniu (CMPageGroup) wszystko stoi w jednej tabeli: nagłówki kolumn są pod każdą rozwiniętą grupą.
+// With grouping everything stands in one table: the column headers are below every open group.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { Check, ChevronRight, Minus, Plus } from "lucide-react";
@@ -31,23 +29,24 @@ import {
 import { ColumnEdit } from "./column-edit";
 import { ColumnNew } from "./column-new";
 import { StoreContext } from "./option-menu";
-import { GridRow, MALY, MARGINES, PTASZEK_WIERSZA } from "./page-grid-row";
-import { OKIENKO, OptionPill, TypeIcon } from "./parts";
+import { GridRow, SMALL_BUTTON, MARGIN, ROW_CHECKBOX } from "./page-grid-row";
+import { POPOVER, OptionPill, TypeIcon } from "./parts";
 import { useDrag } from "./use-drag";
 
-// Do tylu pozycji (wierszy głównych, a przy grupowaniu też nagłówków i sum) tabela jest cała. W większej rysuje się tylko OKNO wokół widocznego miejsca, bo przy tysiącach
-// wierszy na ekranie przeglądarka potrzebuje sekund na każdą zmianę; resztę zastępują puste wiersze tej samej wysokości.
-const CALA = 200;
-const OKNO = 120;
-const ZAPAS = 40;
-type Pozycja = { rodzaj: "wiersz"; node: TreeNode } | { rodzaj: "grupa" | "kolumny" | "nowy" | "suma"; grupa: RowGroup };
-const WYSOKOSC = { grupa: 58, kolumny: 40, nowy: 44, suma: 38 };
-const wysokosc = (p: Pozycja) => (p.rodzaj !== "wiersz" ? WYSOKOSC[p.rodzaj] : 44 + (p.node.open ? p.node.children.length * 44 + 38 : 0));
-const razem = (pozycje: Pozycja[]) => pozycje.reduce((s, p) => s + wysokosc(p), 0);
-const BRAK: PageRow[] = [];
-// Miejsce na „+” za ostatnią kolumną
-const DODAJ = 48;
-const POLE_NOWEGO = "h-8 min-w-0 border-0 bg-transparent p-0 text-[14px] text-[#18181b] outline-none placeholder:text-[#6b6b73]";
+// Up to this many items (top-level rows, and with grouping also headers and sums) the table is drawn whole. A larger
+// one draws only WINDOW around the visible place, because with thousands of rows on screen the browser needs seconds
+// for every change; empty rows of the same height replace the rest.
+const RENDER_ALL = 200;
+const WINDOW = 120;
+const OVERSCAN = 40;
+type GridItem = { kind: "row"; node: TreeNode } | { kind: "group" | "columns" | "new" | "sum"; group: RowGroup };
+const HEIGHTS = { group: 58, columns: 40, new: 44, sum: 38 };
+const heightOf = (p: GridItem) => (p.kind !== "row" ? HEIGHTS[p.kind] : 44 + (p.node.open ? p.node.children.length * 44 + 38 : 0));
+const totalHeight = (items: GridItem[]) => items.reduce((s, p) => s + heightOf(p), 0);
+const NO_ROWS: PageRow[] = [];
+// Room for "+" after the last column
+const ADD_WIDTH = 48;
+const NEW_INPUT = "h-8 min-w-0 border-0 bg-transparent p-0 text-[14px] text-[#18181b] outline-none placeholder:text-[#6b6b73]";
 const LINK = "cursor-pointer rounded-[4px] border-0 bg-transparent p-0 font-medium text-[#3f7350] outline-none hover:underline focus-visible:shadow-focus";
 
 export function PageGrid({
@@ -65,7 +64,7 @@ export function PageGrid({
 }: {
   store: DatabaseStore;
   tree: PageTree;
-  // null = bez grupowania
+  // null = no grouping
   grouped: GroupedRows | null;
   expanded: ReadonlySet<string>;
   onExpanded: (ids: ReadonlySet<string>) => void;
@@ -73,85 +72,84 @@ export function PageGrid({
   onSelected: (ids: ReadonlySet<string>) => void;
   panelRowId: string | null;
   onOpen: (id: string) => void;
-  // Wiersz z pola pod tabelą albo w grupie
   onAdd: (name: string, values?: Record<string, CellValue>) => ReturnType<DatabaseStore["addRow"]>;
   onClearSearch: () => void;
 }) {
-  const { id: bazaId, fields, rows, settings } = store;
-  const kolumny = visibleFields(fields, settings);
-  const jestPodwiersz = rows.some((r) => r.parentId !== null);
-  const szerokosc = MARGINES + kolumny.reduce((s, f) => s + columnWidth(f, settings), 0) + DODAJ;
-  const span = kolumny.length + 2;
-  // Paski liczą się do największej wartości w kolumnie, więc jej zmiana odświeża wszystkie wiersze
-  const maksima = kolumny.map((f) => (f.type === "number" && (f.config.show ?? "num") !== "num" ? columnMax(f, rows) : "")).join("|");
+  const { id: databaseId, fields, rows, settings } = store;
+  const columns = visibleFields(fields, settings);
+  const hasChildren = rows.some((r) => r.parentId !== null);
+  const width = MARGIN + columns.reduce((s, f) => s + columnWidth(f, settings), 0) + ADD_WIDTH;
+  const span = columns.length + 2;
+  // Bars are measured against the largest value in the column, so its change refreshes every row
+  const maxima = columns.map((f) => (f.type === "number" && (f.config.show ?? "num") !== "num" ? columnMax(f, rows) : "")).join("|");
 
-  // ---------- Przewijanie w poziomie ----------
-  const tabela = useRef<HTMLDivElement>(null);
-  const pasek = useRef<HTMLDivElement>(null);
-  // Przewinięcie ustawione przez nas: jego zdarzenie nie wraca do drugiego elementu, bo przerwałoby płynny ruch
+  const tableRef = useRef<HTMLDivElement>(null);
+  const scrollbarRef = useRef<HTMLDivElement>(null);
+  // A scroll position set by us: its event does not go back to the other element, because it would break the smooth
+  // motion
   const echo = useRef<{ el: HTMLElement; left: number } | null>(null);
-  const zsynchronizuj = (z: HTMLElement, drugi: HTMLElement | null) => {
-    if (echo.current?.el === z && Math.abs(echo.current.left - z.scrollLeft) <= 1) {
+  const syncScroll = (source: HTMLElement, other: HTMLElement | null) => {
+    if (echo.current?.el === source && Math.abs(echo.current.left - source.scrollLeft) <= 1) {
       echo.current = null;
       return;
     }
-    if (!drugi || Math.abs(drugi.scrollLeft - z.scrollLeft) <= 1) return;
-    drugi.scrollLeft = z.scrollLeft;
-    echo.current = { el: drugi, left: drugi.scrollLeft };
+    if (!other || Math.abs(other.scrollLeft - source.scrollLeft) <= 1) return;
+    other.scrollLeft = source.scrollLeft;
+    echo.current = { el: other, left: other.scrollLeft };
   };
-  // Nagłówki powtarzają się w grupach, więc okienko wie, w których je otwarto: "" = na górze, inaczej grupa
-  const [nowaKolumna, setNowaKolumna] = useState<string | null>(null);
-  // Nowa kolumna i jej okienko są na końcu, więc tabela tam dojeżdża. Kolumny z importu i z „Cofnij” jej nie ruszają.
-  const dodawana = useRef(false);
-  const ileKolumn = fields.length;
-  const poprzednio = useRef(ileKolumn);
+  // Headers repeat in groups, so the popover knows where it was opened: "" = at the top, otherwise the group
+  const [newColumnAt, setNewColumnAt] = useState<string | null>(null);
+  // A new column and its popover are at the end, so the table scrolls there. Columns from an import and from undo do
+  // not move it.
+  const adding = useRef(false);
+  const columnCount = fields.length;
+  const previousCount = useRef(columnCount);
   useEffect(() => {
-    const dodana = dodawana.current && ileKolumn > poprzednio.current;
-    if (dodana) dodawana.current = false;
-    poprzednio.current = ileKolumn;
-    const el = tabela.current;
-    if (!el || (!dodana && nowaKolumna === null) || el.scrollWidth <= el.clientWidth) return;
+    const wasAdded = adding.current && columnCount > previousCount.current;
+    if (wasAdded) adding.current = false;
+    previousCount.current = columnCount;
+    const el = tableRef.current;
+    if (!el || (!wasAdded && newColumnAt === null) || el.scrollWidth <= el.clientWidth) return;
     el.scrollTo({ left: el.scrollWidth, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [ileKolumn, nowaKolumna]);
+  }, [columnCount, newColumnAt]);
 
-  // ---------- Okienko, przesuwanie i szerokość kolumny ----------
-  const [edytowana, setEdytowana] = useState<{ id: string; miejsce: string; doPrawej: boolean } | null>(null);
-  const [przesuwana, setPrzesuwana] = useState<{ id: string; to: number } | null>(null);
-  const [rozciagana, setRozciagana] = useState<string | null>(null);
+  const [edited, setEdited] = useState<{ id: string; place: string; alignEnd: boolean } | null>(null);
+  const [moving, setMoving] = useState<{ id: string; to: number } | null>(null);
+  const [resizing, setResizing] = useState<string | null>(null);
   const { start, justDropped } = useDrag();
-  // Wyjście ze strony z otwartym okienkiem
+  // The page was left with the popover open
   useLayoutEffect(
     () => () => {
-      setEdytowana(null);
-      setNowaKolumna(null);
+      setEdited(null);
+      setNewColumnAt(null);
     },
     [],
   );
-  // Miejsce docelowe liczy się ze środków nagłówków
-  const chwyc = (f: PageField) => (e: ReactPointerEvent) => {
-    const skad = kolumny.indexOf(f);
-    const wiersz = e.currentTarget.closest("tr");
-    let to = skad;
+  // The target place is counted from the middles of the headers
+  const grab = (f: PageField) => (e: ReactPointerEvent) => {
+    const from = columns.indexOf(f);
+    const headerRow = e.currentTarget.closest("tr");
+    let to = from;
     start(e, {
       cursor: "grabbing",
       threshold: 6,
-      scroll: tabela.current,
+      scroll: tableRef.current,
       onMove(x) {
-        const n = [...(wiersz?.querySelectorAll("th[data-kolumna]") ?? [])].filter((th) => {
+        const n = [...(headerRow?.querySelectorAll("th[data-column]") ?? [])].filter((th) => {
           const r = th.getBoundingClientRect();
           return r.left + r.width / 2 < x;
         }).length;
-        setEdytowana(null);
-        setPrzesuwana((p) => (p?.to === n ? p : { id: f.id, to: n }));
+        setEdited(null);
+        setMoving((p) => (p?.to === n ? p : { id: f.id, to: n }));
         to = n;
       },
       onEnd(cancelled) {
-        setPrzesuwana(null);
-        if (!cancelled) void store.moveField(f.id, to > skad ? to - 1 : to);
+        setMoving(null);
+        if (!cancelled) void store.moveField(f.id, to > from ? to - 1 : to);
       },
     });
   };
-  const rozciagnij = (f: PageField) => (e: ReactPointerEvent<HTMLElement>) => {
+  const resize = (f: PageField) => (e: ReactPointerEvent<HTMLElement>) => {
     e.preventDefault();
     const x0 = e.clientX;
     const w0 = columnWidth(f, settings);
@@ -159,197 +157,198 @@ export function PageGrid({
       cursor: "col-resize",
       threshold: 1,
       onMove(x) {
-        setRozciagana(f.id);
-        setEdytowana(null);
+        setResizing(f.id);
+        setEdited(null);
         store.setWidth(f.id, w0 + x - x0);
       },
       onEnd(cancelled) {
-        setRozciagana(null);
+        setResizing(null);
         if (cancelled) store.setWidth(f.id, settings.column_widths[f.id] ?? null);
       },
     });
   };
-  // Podświetlenie całej kolumny stylem, żeby ruch myszy nie renderował wierszy
-  let stylRuchu = "";
-  if (przesuwana) {
-    const skad = kolumny.findIndex((f) => f.id === przesuwana.id);
-    const kolumna = (n: number) => `[data-tabela="${bazaId}"] tr:not([data-szeroki])>:nth-child(${n + 2})`;
-    stylRuchu = `${kolumna(skad)}{background:#f4f4f5!important}${kolumna(skad)}>*{opacity:.45}`;
-    if (przesuwana.to !== skad && przesuwana.to !== skad + 1) {
-      stylRuchu += przesuwana.to === kolumny.length ? `${kolumna(kolumny.length - 1)}{box-shadow:inset -2px 0 0 #3f7350}` : `${kolumna(przesuwana.to)}{box-shadow:inset 2px 0 0 #3f7350}`;
+  // A style highlights the whole column, so that moving the mouse does not render the rows
+  let moveStyle = "";
+  if (moving) {
+    const from = columns.findIndex((f) => f.id === moving.id);
+    const column = (n: number) => `[data-table="${databaseId}"] tr:not([data-wide])>:nth-child(${n + 2})`;
+    moveStyle = `${column(from)}{background:#f4f4f5!important}${column(from)}>*{opacity:.45}`;
+    if (moving.to !== from && moving.to !== from + 1) {
+      moveStyle += moving.to === columns.length ? `${column(columns.length - 1)}{box-shadow:inset -2px 0 0 #3f7350}` : `${column(moving.to)}{box-shadow:inset 2px 0 0 #3f7350}`;
     }
   }
 
-  // ---------- Wiersze ----------
-  const cialo = useRef<HTMLTableSectionElement>(null);
-  const sumy = (nodes: TreeNode[]) => columnSums(kolumny, nodes, rows);
-  const jestSuma = sumy([]).some(Boolean);
-  // Nagłówki kolumn stoją pod pierwszą rozwiniętą grupą, a każda następna ma własne, jak w Notion
-  const grupy = grouped?.groups.filter((g) => g.shown) ?? [];
-  const rozwinieta = grupy.findIndex((g) => g.open);
-  const nadTabela = rozwinieta < 0 ? grupy : grupy.slice(0, rozwinieta + 1);
-  const pozycje: Pozycja[] = grouped
-    ? grupy.slice(Math.max(0, rozwinieta)).flatMap((grupa, i): Pozycja[] => [
-        ...(i > 0 ? [{ rodzaj: "grupa" as const, grupa }] : []),
-        ...(i > 0 && grupa.open ? [{ rodzaj: "kolumny" as const, grupa }] : []),
-        ...(grupa.open
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const sums = (nodes: TreeNode[]) => columnSums(columns, nodes, rows);
+  const hasSums = sums([]).some(Boolean);
+  // The column headers stand below the first open group, and every next one has its own
+  const groups = grouped?.groups.filter((g) => g.shown) ?? [];
+  const firstOpen = groups.findIndex((g) => g.open);
+  const aboveTable = firstOpen < 0 ? groups : groups.slice(0, firstOpen + 1);
+  const items: GridItem[] = grouped
+    ? groups.slice(Math.max(0, firstOpen)).flatMap((group, i): GridItem[] => [
+        ...(i > 0 ? [{ kind: "group" as const, group }] : []),
+        ...(i > 0 && group.open ? [{ kind: "columns" as const, group }] : []),
+        ...(group.open
           ? [
-              ...grupa.nodes.map((node) => ({ rodzaj: "wiersz" as const, node })),
-              ...(grouped.canAdd ? [{ rodzaj: "nowy" as const, grupa }] : []),
-              ...(jestSuma ? [{ rodzaj: "suma" as const, grupa }] : []),
+              ...group.nodes.map((node) => ({ kind: "row" as const, node })),
+              ...(grouped.canAdd ? [{ kind: "new" as const, group }] : []),
+              ...(hasSums ? [{ kind: "sum" as const, group }] : []),
             ]
           : []),
       ])
-    : tree.nodes.map((node) => ({ rodzaj: "wiersz", node }));
-  const zwin = (g: RowGroup) => {
+    : tree.nodes.map((node) => ({ kind: "row", node }));
+  const toggleCollapsed = (g: RowGroup) => {
     const grouping = settings.grouping!;
     store.setSettings({ grouping: { ...grouping, collapsed: g.open ? [...grouping.collapsed, g.key] : grouping.collapsed.filter((k) => k !== g.key) } });
   };
 
-  const duza = pozycje.length > CALA;
-  const [poczatek, setPoczatek] = useState(0);
-  const od = duza ? Math.min(poczatek, pozycje.length - OKNO) : 0;
-  const doo = duza ? od + OKNO : pozycje.length;
-  // Wiersz otwarty w panelu (⌘K, Kalendarz, strzałki) ma być widoczny w tabeli
-  const [pokazany, setPokazany] = useState<string | null>(null);
-  if (pokazany !== panelRowId) {
-    setPokazany(panelRowId);
-    const i = pozycje.findIndex((p) => p.rodzaj === "wiersz" && (p.node.row.id === panelRowId || p.node.children.some((k) => k.id === panelRowId)));
-    if (i >= 0 && (i < od || i >= doo)) setPoczatek(Math.max(0, i - ZAPAS));
+  const isLarge = items.length > RENDER_ALL;
+  const [windowStart, setWindowStart] = useState(0);
+  const firstShown = isLarge ? Math.min(windowStart, items.length - WINDOW) : 0;
+  const lastShown = isLarge ? firstShown + WINDOW : items.length;
+  // A row open in the panel (⌘K, Calendar, arrows) should be visible in the table
+  const [shownRowId, setShownRowId] = useState<string | null>(null);
+  if (shownRowId !== panelRowId) {
+    setShownRowId(panelRowId);
+    const i = items.findIndex((p) => p.kind === "row" && (p.node.row.id === panelRowId || p.node.children.some((child) => child.id === panelRowId)));
+    if (i >= 0 && (i < firstShown || i >= lastShown)) setWindowStart(Math.max(0, i - OVERSCAN));
   }
   useEffect(() => {
-    if (panelRowId) tabela.current?.querySelector(`[data-wiersz="${panelRowId}"] td:nth-child(2)`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    if (panelRowId) tableRef.current?.querySelector(`[data-row="${panelRowId}"] td:nth-child(2)`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [panelRowId]);
-  // Pusty wiersz zbliża się do ekranu: okienko przechodzi na wiersz, który jest teraz u góry
-  const przesunOkienko = useEffectEvent(() => {
-    let y = -(cialo.current?.getBoundingClientRect().top ?? 0);
+  // An empty row approaches the screen: the window moves to the row now at the top
+  const moveWindow = useEffectEvent(() => {
+    let y = -(bodyRef.current?.getBoundingClientRect().top ?? 0);
     let i = 0;
-    while (i < pozycje.length - 1 && y > 0) y -= wysokosc(pozycje[i++]);
-    const nowy = Math.max(0, i - ZAPAS);
-    if (nowy === od) return;
-    // Pole w komórce zapisuje się przy wyjściu, a za chwilę może zniknąć
-    if (document.activeElement instanceof HTMLInputElement && document.activeElement.closest("[data-wiersz]")) document.activeElement.blur();
-    setPoczatek(nowy);
+    while (i < items.length - 1 && y > 0) y -= heightOf(items[i++]);
+    const nextStart = Math.max(0, i - OVERSCAN);
+    if (nextStart === firstShown) return;
+    // The field in a cell saves on leaving, and in a moment it may disappear
+    if (document.activeElement instanceof HTMLInputElement && document.activeElement.closest("[data-row]")) document.activeElement.blur();
+    setWindowStart(nextStart);
   });
-  // Otwarte okienko kolumny w nagłówku grupy trzyma okno wierszy w miejscu, inaczej zniknęłoby razem z nagłówkiem
-  const stoi = Boolean(nowaKolumna || edytowana?.miejsce);
+  // An open column popover in a group header holds the row window in place, otherwise it would disappear with the
+  // header
+  const isHeld = Boolean(newColumnAt || edited?.place);
   useEffect(() => {
-    if (!duza || stoi || !cialo.current) return;
-    const obserwator = new IntersectionObserver((w) => w.some((x) => x.isIntersecting) && przesunOkienko(), { rootMargin: "400px" });
-    cialo.current.querySelectorAll("[data-odstep]").forEach((el) => obserwator.observe(el));
-    return () => obserwator.disconnect();
-  }, [duza, od, stoi]);
+    if (!isLarge || isHeld || !bodyRef.current) return;
+    const observer = new IntersectionObserver((entries) => entries.some((x) => x.isIntersecting) && moveWindow(), { rootMargin: "400px" });
+    bodyRef.current.querySelectorAll("[data-spacer]").forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [isLarge, firstShown, isHeld]);
 
-  const jakies = (nodes: TreeNode[]) => nodes.some((n) => isRowSelected(n.row, selected) || (n.open && n.children.some((k) => isRowSelected(k, selected))));
+  const someSelected = (nodes: TreeNode[]) => nodes.some((n) => isRowSelected(n.row, selected) || (n.open && n.children.some((child) => isRowSelected(child, selected))));
 
-  // Wiersze pomijają zmianę tych funkcji (memo), więc stan czytają stąd
-  const biezace = useRef({ rows, expanded, selected, onExpanded, onSelected, onOpen });
+  // Rows skip a change of these functions (memo), so they read the state from here
+  const latest = useRef({ rows, expanded, selected, onExpanded, onSelected, onOpen });
   useLayoutEffect(() => {
-    biezace.current = { rows, expanded, selected, onExpanded, onSelected, onOpen };
+    latest.current = { rows, expanded, selected, onExpanded, onSelected, onOpen };
   });
-  const [czynnosci] = useState(() => {
+  const [actions] = useState(() => {
     const expand = (id: string, on: boolean) => {
-      const nowe = new Set(biezace.current.expanded);
-      if (on) nowe.add(id);
-      else nowe.delete(id);
-      biezace.current.onExpanded(nowe);
+      const next = new Set(latest.current.expanded);
+      if (on) next.add(id);
+      else next.delete(id);
+      latest.current.onExpanded(next);
     };
     return {
       expand,
-      open: (id: string) => biezace.current.onOpen(id),
-      select: (row: PageRow) => biezace.current.onSelected(toggleRow(row, biezace.current.selected, biezace.current.rows)),
+      open: (id: string) => latest.current.onOpen(id),
+      select: (row: PageRow) => latest.current.onSelected(toggleRow(row, latest.current.selected, latest.current.rows)),
       addSub(id: string) {
         flushSync(() => expand(id, true));
-        tabela.current?.querySelector<HTMLElement>(`[data-podwiersz="${id}"]`)?.focus();
+        tableRef.current?.querySelector<HTMLElement>(`[data-child="${id}"]`)?.focus();
       },
     };
   });
 
-  // Wpisane nazwy nowych wierszy ("" = pole pod tabelą, inaczej grupa): pole w dużej tabeli znika po przewinięciu
-  const [szkice, setSzkice] = useState<Record<string, string>>({});
-  const szkic = (pole: string) => ({ nazwa: szkice[pole] ?? "", setNazwa: (f: (stara: string) => string) => setSzkice((s) => ({ ...s, [pole]: f(s[pole] ?? "") })) });
+  // Typed names of new rows ("" = the field below the table, otherwise the group): in a large table the field
+  // disappears when scrolled away
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const draftFor = (key: string) => ({ name: drafts[key] ?? "", setName: (f: (old: string) => string) => setDrafts((s) => ({ ...s, [key]: f(s[key] ?? "") })) });
 
-  // `miejsce` jak w nowaKolumna; `nodes`: wiersze pod tymi nagłówkami
-  const naglowki = (miejsce: string, nodes: TreeNode[], grupa?: RowGroup) => {
-    const wszystkie = nodes.length > 0 && nodes.every((n) => selected.has(n.row.id));
-    const czesc = jakies(nodes);
+  // `place` as in newColumnAt; `nodes`: rows below these headers
+  const headerCells = (place: string, nodes: TreeNode[], group?: RowGroup) => {
+    const all = nodes.length > 0 && nodes.every((n) => selected.has(n.row.id));
+    const some = someSelected(nodes);
     return (
-      <tr key={`kolumny-${miejsce}`} data-miejsce={miejsce} data-kolumny="" className="group/wiersz">
-        <td className="relative p-0" style={{ width: MARGINES }}>
+      <tr key={`columns-${place}`} data-place={place} data-headers="" className="group/row">
+        <td className="relative p-0" style={{ width: MARGIN }}>
           {rows.length > 0 && (
             <button
               type="button"
               role="checkbox"
-              aria-checked={wszystkie ? true : czesc ? "mixed" : false}
-              aria-label={grupa ? `Zaznacz wiersze w grupie: ${grupa.label}` : "Zaznacz wszystkie widoczne wiersze"}
-              onClick={() => zaznacz(nodes, wszystkie)}
-              className={PTASZEK_WIERSZA}
+              aria-checked={all ? true : some ? "mixed" : false}
+              aria-label={group ? `Zaznacz wiersze w grupie: ${group.label}` : "Zaznacz wszystkie widoczne wiersze"}
+              onClick={() => select(nodes, all)}
+              className={ROW_CHECKBOX}
             >
-              {wszystkie ? <Check aria-hidden="true" className="size-3" /> : czesc && <Minus aria-hidden="true" className="size-3" />}
+              {all ? <Check aria-hidden="true" className="size-3" /> : some && <Minus aria-hidden="true" className="size-3" />}
             </button>
           )}
         </td>
-        {kolumny.map((f, i) => {
-          const otwarta = edytowana?.id === f.id && edytowana.miejsce === miejsce;
-          const kierunek = settings.sort[0]?.field_id === f.id ? settings.sort[0].dir : null;
+        {columns.map((f, i) => {
+          const isOpen = edited?.id === f.id && edited.place === place;
+          const direction = settings.sort[0]?.field_id === f.id ? settings.sort[0].dir : null;
           return (
             <th
               key={f.id}
-              data-kolumna=""
+              data-column=""
               scope="col"
-              aria-sort={kierunek ? (kierunek === "asc" ? "ascending" : "descending") : undefined}
+              aria-sort={direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
               className={cn("group/th relative h-10 border-b border-black/[.07] px-1 py-0 text-left font-medium whitespace-nowrap", i === 0 && "pl-0")}
               style={{ width: columnWidth(f, settings) }}
             >
-              <Popover open={otwarta} onOpenChange={(o) => !o && setEdytowana(null)}>
+              <Popover open={isOpen} onOpenChange={(o) => !o && setEdited(null)}>
                 <PopoverAnchor asChild>
                   <button
                     type="button"
                     title="Kliknij, żeby edytować. Przeciągnij, żeby przesunąć."
-                    aria-label={`Edytuj kolumnę: ${f.name}${kierunek ? (kierunek === "asc" ? ", sortowanie rosnąco" : ", sortowanie malejąco") : ""}`}
+                    aria-label={`Edytuj kolumnę: ${f.name}${direction ? (direction === "asc" ? ", sortowanie rosnąco" : ", sortowanie malejąco") : ""}`}
                     aria-haspopup="dialog"
-                    aria-expanded={otwarta}
-                    data-naglowek={f.id}
-                    data-fokus=""
-                    onPointerDown={chwyc(f)}
+                    aria-expanded={isOpen}
+                    data-header={f.id}
+                    data-focus=""
+                    onPointerDown={grab(f)}
                     onClick={(e) => {
-                      // Klik po upuszczeniu kolumny
+                      // The click after a column is dropped
                       if (justDropped()) return;
                       const th = e.currentTarget.getBoundingClientRect();
-                      const ramka = tabela.current!.getBoundingClientRect();
-                      setEdytowana(otwarta ? null : { id: f.id, miejsce, doPrawej: (th.left - ramka.left) / ramka.width > 0.6 });
+                      const frame = tableRef.current!.getBoundingClientRect();
+                      setEdited(isOpen ? null : { id: f.id, place, alignEnd: (th.left - frame.left) / frame.width > 0.6 });
                     }}
                     className={cn(
                       i === 0 && "-ml-0.5",
                       "flex h-8 w-full cursor-pointer items-center gap-[7px] overflow-hidden rounded-[6px] border-0 bg-transparent px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] text-[#6b6b73] uppercase outline-none select-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:shadow-[inset_0_0_0_2px_#3f7350] aria-expanded:bg-black/[.06] aria-expanded:text-[#18181b]",
-                      przesuwana && "cursor-grabbing",
+                      moving && "cursor-grabbing",
                     )}
                   >
                     <TypeIcon type={f.type} className="text-[#6b6b73]" />
                     <span className="min-w-0 truncate">{f.name}</span>
-                    {kierunek && (
+                    {direction && (
                       <span aria-hidden="true" className="ml-auto text-[#18181b]">
-                        {kierunek === "asc" ? "↑" : "↓"}
+                        {direction === "asc" ? "↑" : "↓"}
                       </span>
                     )}
                   </button>
                 </PopoverAnchor>
                 <PopoverContent
-                  align={edytowana?.doPrawej ? "end" : "start"}
+                  align={edited?.alignEnd ? "end" : "start"}
                   sideOffset={10}
                   collisionPadding={8}
                   aria-label={`Kolumna „${f.name}”`}
-                  // Klik w ten sam nagłówek zamyka okienko sam
-                  onInteractOutside={(e) => (e.target as Element).closest?.(`[data-naglowek="${f.id}"]`) && e.preventDefault()}
+                  // A click on the same header closes the popover itself
+                  onInteractOutside={(e) => (e.target as Element).closest?.(`[data-header="${f.id}"]`) && e.preventDefault()}
                   onCloseAutoFocus={(e) => {
                     e.preventDefault();
                     if (document.activeElement !== document.body) return;
-                          const te = [...(tabela.current?.querySelectorAll<HTMLElement>(`[data-naglowek="${f.id}"]`) ?? [])];
-                          te.find((el) => el.closest("tr")?.dataset.miejsce === miejsce)?.focus();
+                          const sameHeaders = [...(tableRef.current?.querySelectorAll<HTMLElement>(`[data-header="${f.id}"]`) ?? [])];
+                          sameHeaders.find((el) => el.closest("tr")?.dataset.place === place)?.focus();
                   }}
-                  className={cn(OKIENKO, "w-[288px] p-3")}
+                  className={cn(POPOVER, "w-[288px] p-3")}
                 >
-                  <ColumnEdit store={store} field={f} onClose={() => setEdytowana(null)} />
+                  <ColumnEdit store={store} field={f} onClose={() => setEdited(null)} />
                 </PopoverContent>
               </Popover>
               <span
@@ -361,25 +360,25 @@ export function PageGrid({
                 aria-valuemin={MIN_WIDTH}
                 aria-valuemax={MAX_WIDTH}
                 title="Przeciągnij, żeby zmienić szerokość. Dwuklik przywraca domyślną."
-                onPointerDown={rozciagnij(f)}
+                onPointerDown={resize(f)}
                 onDoubleClick={() => store.setWidth(f.id, null)}
                 onKeyDown={(e) => {
-                  const krok = e.key === "ArrowRight" ? 16 : e.key === "ArrowLeft" ? -16 : 0;
-                  if (!krok) return;
+                  const step = e.key === "ArrowRight" ? 16 : e.key === "ArrowLeft" ? -16 : 0;
+                  if (!step) return;
                   e.preventDefault();
-                  store.setWidth(f.id, columnWidth(f, settings) + krok);
+                  store.setWidth(f.id, columnWidth(f, settings) + step);
                 }}
                 className={cn(
-                  // 14 px: margines nagłówka i początek następnego, więc nie zabiera kliknięcia żadnemu z nich
+                  // 14 px: the edge of this header and the start of the next one, so it takes no click from either
                   "absolute inset-y-0 -right-1 z-[1] w-3.5 cursor-col-resize touch-none outline-none after:absolute after:inset-y-2 after:right-1 after:w-0.5 after:rounded-[1px] group-hover/th:after:bg-black/[.12] hover:after:inset-y-0 hover:after:bg-[#3f7350]! focus-visible:after:inset-y-0 focus-visible:after:bg-[#3f7350]!",
-                  rozciagana === f.id && "after:inset-y-0 after:bg-[#3f7350]!",
+                  resizing === f.id && "after:inset-y-0 after:bg-[#3f7350]!",
                 )}
               />
             </th>
           );
         })}
-        <td className="border-b border-black/[.07] py-0 pr-3 pl-1" style={{ width: DODAJ }}>
-          <Popover open={nowaKolumna === miejsce} onOpenChange={(o) => setNowaKolumna(o ? miejsce : null)}>
+        <td className="border-b border-black/[.07] py-0 pr-3 pl-1" style={{ width: ADD_WIDTH }}>
+          <Popover open={newColumnAt === place} onOpenChange={(o) => setNewColumnAt(o ? place : null)}>
             <PopoverTrigger asChild>
               <button
                 type="button"
@@ -390,8 +389,8 @@ export function PageGrid({
                 <Plus aria-hidden="true" className="size-3.5" />
               </button>
             </PopoverTrigger>
-            <PopoverContent align={szerokosc < 560 ? "start" : "end"} sideOffset={10} collisionPadding={8} aria-label="Nowa kolumna" className={cn(OKIENKO, "w-[400px] p-4")}>
-              <ColumnNew store={store} onAdd={() => (dodawana.current = true)} onClose={() => setNowaKolumna(null)} />
+            <PopoverContent align={width < 560 ? "start" : "end"} sideOffset={10} collisionPadding={8} aria-label="Nowa kolumna" className={cn(POPOVER, "w-[400px] p-4")}>
+              <ColumnNew store={store} onAdd={() => (adding.current = true)} onClose={() => setNewColumnAt(null)} />
             </PopoverContent>
           </Popover>
         </td>
@@ -399,20 +398,20 @@ export function PageGrid({
       </tr>
     );
   };
-  const zaznacz = (nodes: TreeNode[], zdejmij: boolean) => {
-    const nowe = new Set(grouped ? selected : []);
+  const select = (nodes: TreeNode[], deselect: boolean) => {
+    const next = new Set(grouped ? selected : []);
     for (const { row } of nodes) {
-      for (const k of childrenOf(row.id, rows)) nowe.delete(k.id);
-      if (zdejmij) nowe.delete(row.id);
-      else nowe.add(row.id);
+      for (const child of childrenOf(row.id, rows)) next.delete(child.id);
+      if (deselect) next.delete(row.id);
+      else next.add(row.id);
     }
-    onSelected(nowe);
+    onSelected(next);
   };
-  const wierszSumy = (klucz: string, nodes: TreeNode[]) => (
-    <tr key={klucz} data-suma="">
+  const sumRow = (key: string, nodes: TreeNode[]) => (
+    <tr key={key} data-sum="">
       <td className="p-0" />
-      {sumy(nodes).map((s, i) => (
-        <td key={kolumny[i].id} className={cn("h-[38px] border-t border-black/[.07] px-3 py-0 font-mono whitespace-nowrap", i === 0 && "pl-1.5")}>
+      {sums(nodes).map((s, i) => (
+        <td key={columns[i].id} className={cn("h-[38px] border-t border-black/[.07] px-3 py-0 font-mono whitespace-nowrap", i === 0 && "pl-1.5")}>
           {s && (
             <>
               <span className="mr-1.5 text-[11px] tracking-[.06em] text-[#6b6b73] uppercase">{s.label}</span>
@@ -427,98 +426,97 @@ export function PageGrid({
 
   return (
     <StoreContext value={store}>
-      {stylRuchu && <style>{stylRuchu}</style>}
+      {moveStyle && <style>{moveStyle}</style>}
       <div
-        ref={tabela}
+        ref={tableRef}
         tabIndex={-1}
-        onScroll={(e) => zsynchronizuj(e.currentTarget, pasek.current)}
-        // Uchwyty i pola zaznaczania stoją na marginesie przed bazą
+        onScroll={(e) => syncScroll(e.currentTarget, scrollbarRef.current)}
+        // The handles and checkboxes stand on the margin in front of the database
         className="overflow-x-auto overflow-y-hidden outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{ marginLeft: -MARGINES }}
+        style={{ marginLeft: -MARGIN }}
       >
-        {nadTabela.map((g) => (
-          <NaglowekGrupy key={g.key} group={g} onToggle={() => zwin(g)} />
+        {aboveTable.map((g) => (
+          <GroupHeader key={g.key} group={g} onToggle={() => toggleCollapsed(g)} />
         ))}
         <table
-          data-tabela={bazaId}
-          data-zaznaczanie={jakies((grouped?.tree ?? tree).nodes)}
+          data-table={databaseId}
+          data-selecting={someSelected((grouped?.tree ?? tree).nodes)}
           aria-label={store.title || "Baza danych"}
-          // Same zwinięte grupy: zostają ich nagłówki nad tabelą
-          hidden={grupy.length > 0 && rozwinieta < 0}
-          className="group/tabela table-fixed border-separate! border-spacing-0 overflow-visible! [&_td]:align-middle! [&_th]:align-middle! text-[14px] leading-5"
-          style={{ width: `max(100%, ${szerokosc}px)` }}
+          // Collapsed groups only: their headers stay above the table
+          hidden={groups.length > 0 && firstOpen < 0}
+          className="group/table table-fixed border-separate! border-spacing-0 overflow-visible! [&_td]:align-middle! [&_th]:align-middle! text-[14px] leading-5"
+          style={{ width: `max(100%, ${width}px)` }}
         >
           <thead>
-            {naglowki("", grouped ? (grupy[rozwinieta]?.nodes ?? []) : tree.nodes, grupy[rozwinieta])}
+            {headerCells("", grouped ? (groups[firstOpen]?.nodes ?? []) : tree.nodes, groups[firstOpen])}
           </thead>
-          <tbody ref={cialo} className="[&>tr:first-child>td]:border-t-0 [&>tr[data-kolumny]+tr>td]:border-t-0">
-            {od > 0 && <Odstep px={razem(pozycje.slice(0, od))} span={span} />}
-            {/* flatMap: klucze wierszy na jednej liście, więc przy sortowaniu wiersz się przenosi, a nie powstaje od nowa */}
-            {pozycje.slice(od, doo).flatMap((p) => {
-              if (p.rodzaj === "grupa") {
+          <tbody ref={bodyRef} className="[&>tr:first-child>td]:border-t-0 [&>tr[data-headers]+tr>td]:border-t-0">
+            {firstShown > 0 && <Spacer px={totalHeight(items.slice(0, firstShown))} span={span} />}
+            {/* flatMap: the row keys are on one list, so sorting moves a row instead of creating it again */}
+            {items.slice(firstShown, lastShown).flatMap((p) => {
+              if (p.kind === "group") {
                 return (
-                  <tr key={`grupa-${p.grupa.key}`} data-szeroki="">
+                  <tr key={`group-${p.group.key}`} data-wide="">
                     <td colSpan={span + 1} className="p-0 pt-3.5">
-                      <NaglowekGrupy group={p.grupa} onToggle={() => zwin(p.grupa)} />
+                      <GroupHeader group={p.group} onToggle={() => toggleCollapsed(p.group)} />
                     </td>
                   </tr>
                 );
               }
-              if (p.rodzaj === "kolumny") return naglowki(`g:${p.grupa.key}`, p.grupa.nodes, p.grupa);
-              if (p.rodzaj === "suma") return wierszSumy(`suma-${p.grupa.key}`, p.grupa.nodes);
-              if (p.rodzaj !== "wiersz") {
-                const { key, label, value } = p.grupa;
-                const pole = { label: `Nowy wiersz w grupie: ${label}`, onAdd: (nazwa: string) => onAdd(nazwa, { [grouped!.field.id]: value }) };
-                return <NowyWiersz key={`nowy-w-${key}`} {...pole} {...szkic(`g:${key}`)} grouped={grouped} store={store} tree={tree} span={span} onClearSearch={onClearSearch} />;
+              if (p.kind === "columns") return headerCells(`g:${p.group.key}`, p.group.nodes, p.group);
+              if (p.kind === "sum") return sumRow(`sum-${p.group.key}`, p.group.nodes);
+              if (p.kind !== "row") {
+                const { key, label, value } = p.group;
+                const field = { label: `Nowy wiersz w grupie: ${label}`, onAdd: (name: string) => onAdd(name, { [grouped!.field.id]: value }) };
+                return <NewRow key={`new-in-${key}`} {...field} {...draftFor(`g:${key}`)} grouped={grouped} store={store} tree={tree} span={span} onClearSearch={onClearSearch} />;
               }
               const { row, children, open } = p.node;
-              const wspolne = { store, fields: kolumny, maksima, actions: czynnosci, gap: jestPodwiersz };
+              const shared = { store, fields: columns, maxima, actions, gap: hasChildren };
               return [
-                <GridRow key={row.id} {...wspolne} row={row} kids={childrenOf(row.id, rows)} open={open} selected={isRowSelected(row, selected)} current={panelRowId === row.id} />,
+                <GridRow key={row.id} {...shared} row={row} kids={childrenOf(row.id, rows)} open={open} selected={isRowSelected(row, selected)} current={panelRowId === row.id} />,
                 ...(open
                   ? [
-                      ...children.map((k) => <GridRow key={k.id} {...wspolne} row={k} kids={BRAK} open={false} selected={isRowSelected(k, selected)} current={panelRowId === k.id} />),
-                      <NowyPodwiersz key={`nowy-${row.id}`} store={store} parent={row} span={span} />,
+                      ...children.map((child) => <GridRow key={child.id} {...shared} row={child} kids={NO_ROWS} open={false} selected={isRowSelected(child, selected)} current={panelRowId === child.id} />),
+                      <NewChildRow key={`new-${row.id}`} store={store} parent={row} span={span} />,
                     ]
                   : []),
               ];
             })}
-            {doo < pozycje.length && <Odstep px={razem(pozycje.slice(doo))} span={span} />}
-            {rows.length > 0 && !tree.nodes.length && !grupy.length && (
-              <tr data-szeroki="">
+            {lastShown < items.length && <Spacer px={totalHeight(items.slice(lastShown))} span={span} />}
+            {rows.length > 0 && !tree.nodes.length && !groups.length && (
+              <tr data-wide="">
                 <td className="p-0" />
                 <td colSpan={span} className="p-0">
                   <NoMatch onClear={onClearSearch} />
                 </td>
               </tr>
             )}
-            {(!grouped?.canAdd || !grupy.length) && <NowyWiersz {...szkic("")} grouped={grouped} store={store} tree={tree} span={span} label="Nowy wiersz" onAdd={onAdd} onClearSearch={onClearSearch} />}
-            {!grouped && jestSuma && tree.nodes.length > 0 && wierszSumy("suma", tree.nodes)}
+            {(!grouped?.canAdd || !groups.length) && <NewRow {...draftFor("")} grouped={grouped} store={store} tree={tree} span={span} label="Nowy wiersz" onAdd={onAdd} onClearSearch={onClearSearch} />}
+            {!grouped && hasSums && tree.nodes.length > 0 && sumRow("sum", tree.nodes)}
           </tbody>
         </table>
       </div>
       <div
-        ref={pasek}
+        ref={scrollbarRef}
         aria-hidden="true"
         tabIndex={-1}
-        onScroll={(e) => zsynchronizuj(e.currentTarget, tabela.current)}
+        onScroll={(e) => syncScroll(e.currentTarget, tableRef.current)}
         className="overflow-x-auto overflow-y-hidden [&::-webkit-scrollbar]:h-3.5 [&::-webkit-scrollbar-thumb]:rounded-[7px] [&::-webkit-scrollbar-thumb]:border-4 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-white [&::-webkit-scrollbar-thumb]:bg-[#c4c4cc] [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb:hover]:bg-[#8f8f98]"
       >
-        <i className="block h-px" style={{ width: szerokosc - MARGINES }} />
+        <i className="block h-px" style={{ width: width - MARGIN }} />
       </div>
     </StoreContext>
   );
 }
 
-function Odstep({ px, span }: { px: number; span: number }) {
+function Spacer({ px, span }: { px: number; span: number }) {
   return (
-    <tr data-szeroki="" data-odstep="" aria-hidden="true">
+    <tr data-wide="" data-spacer="" aria-hidden="true">
       <td colSpan={span + 1} className="p-0" style={{ height: px }} />
     </tr>
   );
 }
 
-// Szukanie albo filtr nic nie zostawiły; to samo w Kartach, na Liście i na Tablicy
 export function NoMatch({ onClear }: { onClear: () => void }) {
   return (
     <div className="flex h-24 items-center justify-center gap-1 text-[14px] text-[#52525b]">
@@ -530,10 +528,10 @@ export function NoMatch({ onClear }: { onClear: () => void }) {
   );
 }
 
-function NaglowekGrupy({ group: g, onToggle }: { group: RowGroup; onToggle: () => void }) {
+function GroupHeader({ group: g, onToggle }: { group: RowGroup; onToggle: () => void }) {
   return (
     <div className="sticky left-0 flex min-h-11 w-max max-w-full items-center gap-2 pt-2 pb-1 pl-11">
-      <button type="button" aria-expanded={g.open} aria-label={`${g.open ? "Zwiń" : "Rozwiń"} grupę: ${g.label}`} onClick={onToggle} className={cn(MALY, "text-[#6b6b73] aria-expanded:not-hover:bg-transparent")}>
+      <button type="button" aria-expanded={g.open} aria-label={`${g.open ? "Zwiń" : "Rozwiń"} grupę: ${g.label}`} onClick={onToggle} className={cn(SMALL_BUTTON, "text-[#6b6b73] aria-expanded:not-hover:bg-transparent")}>
         <ChevronRight aria-hidden="true" className={cn("size-3.5 transition-transform motion-reduce:transition-none", g.open && "rotate-90")} />
       </button>
       <GroupName group={g} />
@@ -541,7 +539,6 @@ function NaglowekGrupy({ group: g, onToggle }: { group: RowGroup; onToggle: () =
   );
 }
 
-// Plakietka albo napis i liczba wierszy; to samo w ustawieniach grupowania
 export function GroupName({ group: g }: { group: RowGroup }) {
   return (
     <>
@@ -551,67 +548,67 @@ export function GroupName({ group: g }: { group: RowGroup }) {
   );
 }
 
-type PropsNowego = {
+type NewRowProps = {
   store: DatabaseStore;
   tree: PageTree;
   span: number;
   label: string;
   grouped: GroupedRows | null;
-  nazwa: string;
-  setNazwa: (zmiana: (stara: string) => string) => void;
+  name: string;
+  setName: (update: (old: string) => string) => void;
   onAdd: (name: string) => ReturnType<DatabaseStore["addRow"]>;
   onClearSearch: () => void;
 };
-function NowyWiersz({ store, tree, span, label, grouped, nazwa, setNazwa, onAdd, onClearSearch }: PropsNowego) {
+function NewRow({ store, tree, span, label, grouped, name, setName, onAdd, onClearSearch }: NewRowProps) {
   const { fields, rows, settings } = store;
-  // Dodany wiersz, którego filtr albo szukanie nie pokazuje
-  const [dodany, setDodany] = useState<string | null>(null);
-  const schowany = tree.narrowed && !tree.nodes.some((n) => n.row.id === dodany) ? rows.find((r) => r.id === dodany) : undefined;
-  // Trafił do zwiniętej albo schowanej grupy, więc tabela się nie zmieniła
-  const grupa = grouped?.groups.find((g) => !(g.shown && g.open) && g.nodes.some((n) => n.row.id === dodany));
-  const wGrupie = grupa && rows.find((r) => r.id === dodany);
-  const pokazGrupe = () => {
-    const bez = (klucze: string[]) => klucze.filter((k) => k !== grupa!.key);
+  // An added row that a filter or search does not show
+  const [addedId, setAddedId] = useState<string | null>(null);
+  const hiddenRow = tree.narrowed && !tree.nodes.some((n) => n.row.id === addedId) ? rows.find((r) => r.id === addedId) : undefined;
+  // It went to a collapsed or hidden group, so the table did not change
+  const hiddenGroup = grouped?.groups.find((g) => !(g.shown && g.open) && g.nodes.some((n) => n.row.id === addedId));
+  const rowInGroup = hiddenGroup && rows.find((r) => r.id === addedId);
+  const showGroup = () => {
+    const without = (keys: string[]) => keys.filter((k) => k !== hiddenGroup!.key);
     const grouping = settings.grouping!;
-    store.setSettings({ grouping: { ...grouping, hidden: bez(grouping.hidden), collapsed: bez(grouping.collapsed) } });
+    store.setSettings({ grouping: { ...grouping, hidden: without(grouping.hidden), collapsed: without(grouping.collapsed) } });
   };
   return (
-    <tr data-szeroki="">
+    <tr data-wide="">
       <td className="p-0" />
       <td colSpan={span} className="h-11 border-t border-black/[.07] p-0 pl-1.5">
         <label className="sticky left-[54px] flex w-fit items-center gap-3.5 text-[#8a8a86]">
           <Plus aria-hidden="true" className="size-3.5 flex-none" />
           <input
-            value={nazwa}
+            value={name}
             maxLength={500}
             placeholder="Nowy wiersz"
             aria-label={label}
-            onChange={(e) => setNazwa(() => e.target.value)}
+            onChange={(e) => setName(() => e.target.value)}
             onKeyDown={(e) => {
               if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
               e.preventDefault();
-              const w = onAdd(nazwa);
-              setNazwa(() => "");
-              setDodany(w.id);
-              // Nieudany zapis oddaje wpisaną nazwę
-              void w.saved.then((ok) => !ok && setNazwa((teraz) => teraz || nazwa));
+              const result = onAdd(name);
+              setName(() => "");
+              setAddedId(result.id);
+              // A failed save returns the typed name
+              void result.saved.then((ok) => !ok && setName((now) => now || name));
             }}
-            className={cn(POLE_NOWEGO, "w-[320px]")}
+            className={cn(NEW_INPUT, "w-[320px]")}
           />
         </label>
         <span role="status" className="-mt-1.5 mb-2 block pl-[26px] text-[12px] leading-4 text-[#52525b] empty:hidden">
-          {schowany && (
+          {hiddenRow && (
             <>
-              {`Wiersz „${rowTitle(schowany, fields)}” jest w bazie, ale ukrywa go szukanie albo filtr. `}
+              {`Wiersz „${rowTitle(hiddenRow, fields)}” jest w bazie, ale ukrywa go szukanie albo filtr. `}
               <button type="button" onClick={onClearSearch} className={LINK}>
                 Pokaż wszystkie
               </button>
             </>
           )}
-          {wGrupie && (
+          {rowInGroup && (
             <>
-              {`Wiersz „${rowTitle(wGrupie, fields)}” jest w ${grupa.shown ? "zwiniętej" : "schowanej"} grupie „${grupa.label}”. `}
-              <button type="button" onClick={pokazGrupe} className={LINK}>
+              {`Wiersz „${rowTitle(rowInGroup, fields)}” jest w ${hiddenGroup.shown ? "zwiniętej" : "schowanej"} grupie „${hiddenGroup.label}”. `}
+              <button type="button" onClick={showGroup} className={LINK}>
                 Pokaż grupę
               </button>
             </>
@@ -622,30 +619,30 @@ function NowyWiersz({ store, tree, span, label, grouped, nazwa, setNazwa, onAdd,
   );
 }
 
-function NowyPodwiersz({ store, parent, span }: { store: DatabaseStore; parent: PageRow; span: number }) {
-  const [nazwa, setNazwa] = useState("");
+function NewChildRow({ store, parent, span }: { store: DatabaseStore; parent: PageRow; span: number }) {
+  const [name, setName] = useState("");
   return (
-    <tr data-szeroki="">
+    <tr data-wide="">
       <td className="p-0" />
       <td colSpan={span} className="h-[38px] border-t border-black/[.07] p-0 pl-9">
         <label className="flex w-fit items-center gap-2.5 text-[#8a8a86]">
           <Plus aria-hidden="true" className="size-3.5 flex-none" />
           <input
-            data-podwiersz={parent.id}
-            value={nazwa}
+            data-child={parent.id}
+            value={name}
             maxLength={500}
             placeholder="Nowy podwiersz"
             aria-label={`Nowy podwiersz w: ${rowTitle(parent, store.fields)}`}
-            onChange={(e) => setNazwa(e.target.value)}
+            onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
               e.preventDefault();
-              if (!nazwa.trim()) return;
-              const w = store.addRow({ name: nazwa, parentId: parent.id });
-              setNazwa("");
-              void w.saved.then((ok) => !ok && setNazwa((teraz) => teraz || nazwa));
+              if (!name.trim()) return;
+              const result = store.addRow({ name, parentId: parent.id });
+              setName("");
+              void result.saved.then((ok) => !ok && setName((now) => now || name));
             }}
-            className={cn(POLE_NOWEGO, "w-[300px]")}
+            className={cn(NEW_INPUT, "w-[300px]")}
           />
         </label>
       </td>

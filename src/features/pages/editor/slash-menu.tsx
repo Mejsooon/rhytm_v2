@@ -9,32 +9,33 @@ import type { searchMenu } from "./menu";
 
 type Item = ReturnType<typeof searchMenu>[number];
 
-// Menu „/”. Strzałki obsługuje BlockNote, Tab i Enter bez trafień dokładamy tutaj. Id listy i pozycji zna pole edytora (aria-activedescendant).
+// BlockNote handles the arrows; Tab, and Enter without hits, are added here. The editor field knows the ids of the list
+// and its items (aria-activedescendant).
 export function SlashMenu({ items, selectedIndex, onItemClick, loadingState }: SuggestionMenuProps<Item>) {
   const editor = useBlockNoteEditor();
   const { closeMenu } = useExtension(SuggestionMenu);
-  const lista = useRef<HTMLDivElement>(null);
-  const wybrana = selectedIndex === undefined ? undefined : items[selectedIndex];
+  const listRef = useRef<HTMLDivElement>(null);
+  const selected = selectedIndex === undefined ? undefined : items[selectedIndex];
 
   useEffect(() => {
     const dom = editor.domElement;
-    const klawisz = (e: KeyboardEvent) => {
-      if (e.isComposing || (e.key !== "Tab" && !(e.key === "Enter" && !wybrana))) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || (e.key !== "Tab" && !(e.key === "Enter" && !selected))) return;
       e.preventDefault();
       e.stopPropagation();
-      if (wybrana) onItemClick?.(wybrana);
+      if (selected) onItemClick?.(selected);
       else closeMenu();
     };
-    dom?.addEventListener("keydown", klawisz, true);
-    return () => dom?.removeEventListener("keydown", klawisz, true);
-  }, [editor, wybrana, onItemClick, closeMenu]);
+    dom?.addEventListener("keydown", onKeyDown, true);
+    return () => dom?.removeEventListener("keydown", onKeyDown, true);
+  }, [editor, selected, onItemClick, closeMenu]);
   useEffect(() => {
-    lista.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [selectedIndex]);
 
   return (
     <div className="dx-p">
-      <div ref={lista} className="dx-pl" role="listbox" id="bn-suggestion-menu" aria-label="Dodaj blok">
+      <div ref={listRef} className="dx-pl" role="listbox" id="bn-suggestion-menu" aria-label="Dodaj blok">
         {items.map((x, i) => (
           <div key={`${x.group} ${x.id}`} role="presentation">
             {x.group !== items[i - 1]?.group && (

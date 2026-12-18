@@ -26,12 +26,12 @@ beforeEach(() => {
   from.mockImplementation((n: string) => tables[n]);
 });
 
-it("bez sesji akcje odsyłają do logowania", async () => {
+it("without a session the actions send to sign-in", async () => {
   getUser.mockResolvedValue({ data: { user: null } });
-  for (const akcja of [() => createBlankPage(), () => savePageBody(id(1), [], 0, [], []), () => duplicatePage(id(1)), () => restoreDatabase(id(2))]) await expect(akcja()).rejects.toThrow("REDIRECT:/logowanie");
+  for (const action of [() => createBlankPage(), () => savePageBody(id(1), [], 0, [], []), () => duplicatePage(id(1)), () => restoreDatabase(id(2))]) await expect(action()).rejects.toThrow("REDIRECT:/logowanie");
 });
 
-it("pusta strona idzie na koniec listy i odświeża pasek; podstrona zna nadrzędną i wiersz, a paska nie rusza", async () => {
+it("a blank page goes to the end of the list and refreshes the sidebar; a subpage knows its parent and row and leaves the sidebar alone", async () => {
   expect(await createBlankPage()).toEqual({ ok: true, id: id(1) });
   expect(tables.pages.insert).toHaveBeenCalledWith({ title: "", icon: "", body: [], position: 5, parent_id: null, row_id: null });
   expect(revalidatePath).toHaveBeenCalledTimes(1);
@@ -41,37 +41,37 @@ it("pusta strona idzie na koniec listy i odświeża pasek; podstrona zna nadrzę
   expect((await createSubpage("x", null)).ok).toBe(false);
 });
 
-it("dokument: konflikt i brak strony mają kody, limit planu ma rodzaj", async () => {
+it("document: a conflict and a missing page have codes, a plan limit has its kind", async () => {
   rpc.mockResolvedValue({ data: 3, error: null });
   expect(await savePageBody(id(1), [], 2, [id(2)], [])).toEqual({ ok: true, version: 3 });
-  for (const [error, wynik] of [
+  for (const [error, result] of [
     [{ message: "body_conflict" }, { code: "conflict" }],
     [{ code: "P0002", message: "Nie znaleziono strony" }, { code: "stale" }],
     [{ message: "limit_free:pages" }, { limit: "pages" }],
   ] as const) {
     rpc.mockResolvedValue({ data: null, error });
-    expect(await savePageBody(id(1), [], 2, [], [id(2)])).toMatchObject({ ok: false, ...wynik });
+    expect(await savePageBody(id(1), [], 2, [], [id(2)])).toMatchObject({ ok: false, ...result });
   }
 });
 
-it("nagłówek strony: zła ikona i okładka odrzucone", async () => {
+it("page header: a bad icon or cover is rejected", async () => {
   expect(await updatePage(id(1), { title: " Dom ", icon: "emoji:🏠", cover: 5, narrow: true })).toEqual({ ok: true });
   expect(tables.pages.update).toHaveBeenCalledWith({ title: "Dom", icon: "emoji:🏠", cover: 5, narrow: true });
-  for (const zle of [{ icon: "▦" }, { cover: 6 }, { title: "x".repeat(201) }]) expect((await updatePage(id(1), zle)).ok).toBe(false);
+  for (const bad of [{ icon: "▦" }, { cover: 6 }, { title: "x".repeat(201) }]) expect((await updatePage(id(1), bad)).ok).toBe(false);
   expect(tables.pages.update).toHaveBeenCalledTimes(1);
 });
 
-it("tytuł bazy nie rusza jej widoków", async () => {
+it("the database title does not touch its views", async () => {
   expect(await setDatabase(id(2), { title: "Nowy" })).toEqual({ ok: true });
   expect(tables.page_blocks.update).toHaveBeenCalledWith({ content: { title: "Nowy", fresh: true, settings: { version: 2 } } });
 });
 
-it("szablon albo CSV: wartości sprawdzone, kolumny po kolei; baza z wierszami odmawia", async () => {
+it("template or CSV: checked values, columns in order; a database with rows refuses", async () => {
   const [N, C] = [id(10), id(11)];
-  const widok = { id: "v", name: "Tabela", icon: "", layout: "table" as const, filters: [], sort: [], hidden_field_ids: [], group_by: null, date_field: null, hide_title: false, grouping: null };
-  const dane = {
+  const view = { id: "v", name: "Tabela", icon: "", layout: "table" as const, filters: [], sort: [], hidden_field_ids: [], group_by: null, date_field: null, hide_title: false, grouping: null };
+  const data = {
     title: "Zakupy",
-    settings: { version: 2 as const, views: [widok], active_view_id: "v", column_widths: {} },
+    settings: { version: 2 as const, views: [view], active_view_id: "v", column_widths: {} },
     fields: [
       { id: C, name: "Cena", type: "number" as const, config: {}, position: 1, isTitle: false },
       { id: N, name: "Nazwa", type: "text" as const, config: {}, position: 0, isTitle: true },
@@ -79,17 +79,17 @@ it("szablon albo CSV: wartości sprawdzone, kolumny po kolei; baza z wierszami o
     columns: [N, C],
     rows: [{ id: id(20), parentId: null, position: 0, cells: ["Lampa", "dużo"] }],
   };
-  expect(await fillDatabase(id(2), dane)).toEqual({ ok: true });
+  expect(await fillDatabase(id(2), data)).toEqual({ ok: true });
   const { p_fields, p_rows, p_content } = rpc.mock.calls[0][1];
   expect(p_fields.map((f: { name: string }) => f.name)).toEqual(["Nazwa", "Cena"]);
   expect(p_rows).toEqual([{ id: id(20), parent_id: null, position: 0, values: { [N]: "Lampa" } }]);
   expect(p_content).toMatchObject({ title: "Zakupy", fresh: false });
-  expect((await fillDatabase(id(2), { ...dane, fields: [dane.fields[0]] })).ok).toBe(false);
+  expect((await fillDatabase(id(2), { ...data, fields: [data.fields[0]] })).ok).toBe(false);
   rpc.mockResolvedValue({ data: null, error: { message: "database_not_empty" } });
-  expect(await fillDatabase(id(2), dane)).toMatchObject({ ok: false, code: "stale" });
+  expect(await fillDatabase(id(2), data)).toMatchObject({ ok: false, code: "stale" });
 });
 
-it("ikona wiersza, którego już nie ma, i baza, której wiersz jest w Koszu", async () => {
+it("an icon for a row that is gone, and a database whose row is in the trash", async () => {
   tables.page_rows = fakeTable({ data: [] });
   expect(await setRowIcon(id(3), "")).toMatchObject({ ok: false, code: "stale" });
   tables.page_blocks = fakeTable({ error: { message: "parent_in_trash", details: "Kuchnia" } });

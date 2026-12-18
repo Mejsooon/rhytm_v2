@@ -14,11 +14,11 @@ describe("rowsLabel", () => {
     [14, "14 wierszy"],
     [22, "22 wiersze"],
     [112, "112 wierszy"],
-  ])("%i → %s", (n, oczekiwane) => {
-    expect(rowsLabel(n)).toBe(oczekiwane);
+  ])("%i → %s", (n, expected) => {
+    expect(rowsLabel(n)).toBe(expected);
   });
 
-  it("rowsForm rozróżnia trzy formy", () => {
+  it("rowsForm tells three forms apart", () => {
     expect(rowsForm(1)).toBe("one");
     expect(rowsForm(3)).toBe("few");
     expect(rowsForm(13)).toBe("many");

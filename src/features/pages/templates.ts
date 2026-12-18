@@ -1,13 +1,11 @@
-// Szablony modułów (tabele) i dane wstawiane do RPC create_page.
-// Pola, opcje i kolory pochodzą z makiet Books / Projects / Websites.
-import { optionColor, PALETA } from "./fields";
+import { optionColor, PALETTE } from "./fields";
 import type { FieldConfig, FieldType, OptionRole } from "./fields";
 import type { SortKey, StoredTableSettings } from "./table-model";
 
 export const TEMPLATE_KEYS = ["books", "projects", "websites", "subscriptions", "sites", "plugins", "films", "shop", "people", "ideas"] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
-// Dokładnie kształt jsonb, który przyjmuje create_page(p_title, p_icon, p_template_key, p_blocks)
+// Exactly the jsonb shape that create_page(p_title, p_icon, p_template_key, p_blocks) takes
 export type CreatePageBlock = {
   id: string;
   type: "table";
@@ -16,7 +14,7 @@ export type CreatePageBlock = {
   rows: { id?: string; parent_id?: string | null; values: Record<string, unknown> }[];
 };
 
-// Opcja szablonu ma stały klucz; prawdziwe id nadaje buildTemplateBlocks
+// A template option has a fixed key; buildTemplateBlocks gives the real id
 type TemplateOption = { key: string; label: string; color: string; role?: OptionRole };
 
 export type TemplateField = {
@@ -24,36 +22,31 @@ export type TemplateField = {
   name: string;
   type: FieldType;
   is_title?: boolean;
-  // default_option to klucz opcji szablonu, a cycle_field_id i active_field_id to klucze pól szablonu;
-  // buildTemplateBlocks zamienia je na prawdziwe id
+  // default_option is the key of a template option, and cycle_field_id and active_field_id are keys of template fields;
+  // buildTemplateBlocks turns them into real ids
   config?: Omit<FieldConfig, "options"> & { options?: TemplateOption[] };
 };
 
 export type TemplateConfig = {
   name: string;
   icon: string;
-  // Kolor kafla strony (tylko szablony Stron)
   color?: string;
-  // Opis pod tytułem strony (S2Table); w szablonach Stron opis kafla w oknie „Nowa strona”
   desc: string;
-  // Szerokości kolumn z makiety (klucz pola → px)
+  // Field key → px
   widths?: Record<string, number>;
   fields: TemplateField[];
   sort?: { field: string; dir: "asc" | "desc" }[];
 };
 
-// Kolory plakietek z makiet na paletę 8 kolorów kategorii; neutralny szary zostaje #525252
-const NIEBIESKI = PALETA[0];
-const ZIELONY = PALETA[1];
-const POMARANCZ = PALETA[3];
-const SZARY = PALETA[7];
+const BLUE = PALETTE[0];
+const GREEN = PALETTE[1];
+const ORANGE = PALETTE[3];
+const GRAY = PALETTE[7];
 
-// Szablony Stron z makiety CMPageNew
-const opcje = (type: "select" | "status", lista: [key: string, label: string, role?: OptionRole][]): TemplateOption[] =>
-  lista.map(([key, label, role], i) => ({ key, label, color: optionColor(type, i), ...(role && { role }) }));
-const nazwa = (name: string): TemplateField => ({ key: "name", name, type: "text", is_title: true, config: { empty_label: "Bez nazwy" } });
+const templateOptions = (type: "select" | "status", items: [key: string, label: string, role?: OptionRole][]): TemplateOption[] =>
+  items.map(([key, label, role], i) => ({ key, label, color: optionColor(type, i), ...(role && { role }) }));
+const nameField = (name: string): TemplateField => ({ key: "name", name, type: "text", is_title: true, config: { empty_label: "Bez nazwy" } });
 
-// Kolejność kafli w oknie „Nowa strona”
 export const PAGE_TEMPLATE_KEYS = ["sites", "plugins", "films", "shop", "people", "ideas"] as const;
 export type PageTemplateKey = (typeof PAGE_TEMPLATE_KEYS)[number];
 
@@ -71,9 +64,9 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
         type: "status",
         config: {
           options: [
-            { key: "reading", label: "Czytam", color: NIEBIESKI },
-            { key: "read", label: "Przeczytane", color: ZIELONY },
-            { key: "want", label: "Chcę przeczytać", color: SZARY },
+            { key: "reading", label: "Czytam", color: BLUE },
+            { key: "read", label: "Przeczytane", color: GREEN },
+            { key: "want", label: "Chcę przeczytać", color: GRAY },
           ],
           default_option: "want",
         },
@@ -99,10 +92,10 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
         type: "status",
         config: {
           options: [
-            { key: "wip", label: "W toku", color: NIEBIESKI },
-            { key: "todo", label: "Do zrobienia", color: SZARY },
-            { key: "paused", label: "Wstrzymane", color: POMARANCZ },
-            { key: "done", label: "Zrobione", color: ZIELONY },
+            { key: "wip", label: "W toku", color: BLUE },
+            { key: "todo", label: "Do zrobienia", color: GRAY },
+            { key: "paused", label: "Wstrzymane", color: ORANGE },
+            { key: "done", label: "Zrobione", color: GREEN },
           ],
           default_option: "todo",
         },
@@ -113,10 +106,10 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
         type: "select",
         config: {
           options: [
-            { key: "study", label: "Studia", color: SZARY },
-            { key: "own", label: "Własne", color: SZARY },
-            { key: "client", label: "Klient", color: SZARY },
-            { key: "job", label: "Praca", color: SZARY },
+            { key: "study", label: "Studia", color: GRAY },
+            { key: "own", label: "Własne", color: GRAY },
+            { key: "client", label: "Klient", color: GRAY },
+            { key: "job", label: "Praca", color: GRAY },
           ],
           default_option: "own",
         },
@@ -140,10 +133,10 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
         type: "status",
         config: {
           options: [
-            { key: "live", label: "Na żywo", color: ZIELONY },
-            { key: "building", label: "W budowie", color: NIEBIESKI },
-            { key: "quote", label: "Wycena", color: SZARY },
-            { key: "paused", label: "Wstrzymana", color: POMARANCZ },
+            { key: "live", label: "Na żywo", color: GREEN },
+            { key: "building", label: "W budowie", color: BLUE },
+            { key: "quote", label: "Wycena", color: GRAY },
+            { key: "paused", label: "Wstrzymana", color: ORANGE },
           ],
           default_option: "quote",
         },
@@ -154,12 +147,12 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
         type: "select",
         config: {
           options: [
-            { key: "framer", label: "Framer", color: SZARY },
-            { key: "next", label: "Next.js", color: SZARY },
-            { key: "vercel", label: "Vercel", color: SZARY },
-            { key: "netlify", label: "Netlify", color: SZARY },
-            { key: "wordpress", label: "WordPress", color: SZARY },
-            { key: "other", label: "Inny", color: SZARY },
+            { key: "framer", label: "Framer", color: GRAY },
+            { key: "next", label: "Next.js", color: GRAY },
+            { key: "vercel", label: "Vercel", color: GRAY },
+            { key: "netlify", label: "Netlify", color: GRAY },
+            { key: "wordpress", label: "WordPress", color: GRAY },
+            { key: "other", label: "Inny", color: GRAY },
           ],
           default_option: "framer",
         },
@@ -207,13 +200,13 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     desc: "Nazwa, adres, kategoria, ocena, koszt",
     widths: { name: 156, note: 182, rate: 108 },
     fields: [
-      nazwa("Nazwa"),
+      nameField("Nazwa"),
       { key: "url", name: "Adres", type: "url" },
       {
         key: "cat",
         name: "Kategoria",
         type: "select",
-        config: { options: opcje("select", [["sec", "Bezpieczeństwo"], ["design", "Design"], ["tools", "Narzędzia"], ["learn", "Nauka"]]) },
+        config: { options: templateOptions("select", [["sec", "Bezpieczeństwo"], ["design", "Design"], ["tools", "Narzędzia"], ["learn", "Nauka"]]) },
       },
       { key: "rate", name: "Ocena", type: "rating" },
       { key: "cost", name: "Koszt / mies.", type: "number", config: { number_format: "pln" } },
@@ -227,19 +220,19 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     desc: "Nazwa, repozytorium, status, do czego, data",
     widths: { name: 197, st: 160, cat: 161, add: 104, rate: 108 },
     fields: [
-      nazwa("Nazwa"),
+      nameField("Nazwa"),
       { key: "repo", name: "Repozytorium", type: "url" },
       {
         key: "st",
         name: "Status",
         type: "status",
-        config: { options: opcje("status", [["use", "Używam"], ["check", "Do sprawdzenia"], ["drop", "Porzucone"]]), default_option: "check" },
+        config: { options: templateOptions("status", [["use", "Używam"], ["check", "Do sprawdzenia"], ["drop", "Porzucone"]]), default_option: "check" },
       },
       {
         key: "cat",
         name: "Do czego",
         type: "select",
-        config: { options: opcje("select", [["flow", "Workflow"], ["front", "Frontend"], ["sec", "Bezpieczeństwo"], ["data", "Dane"], ["design", "Design"]]) },
+        config: { options: templateOptions("select", [["flow", "Workflow"], ["front", "Frontend"], ["sec", "Bezpieczeństwo"], ["data", "Dane"], ["design", "Design"]]) },
       },
       { key: "add", name: "Dodano", type: "date", config: { role: "added" } },
       { key: "rate", name: "Ocena", type: "rating" },
@@ -252,15 +245,15 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     desc: "Tytuł, typ, status, sezon, odcinek, platforma",
     widths: { name: 146, typ: 90, sez: 83, odc: 104, plat: 120, rate: 104, add: 100 },
     fields: [
-      nazwa("Tytuł"),
-      { key: "typ", name: "Typ", type: "select", config: { role: "kind", options: opcje("select", [["film", "Film"], ["series", "Serial", "series"]]) } },
+      nameField("Tytuł"),
+      { key: "typ", name: "Typ", type: "select", config: { role: "kind", options: templateOptions("select", [["film", "Film"], ["series", "Serial", "series"]]) } },
       {
         key: "st",
         name: "Status",
         type: "status",
         config: {
           role: "status",
-          options: opcje("status", [["watch", "Oglądam", "watching"], ["want", "Do obejrzenia"], ["done", "Obejrzane"], ["drop", "Porzucone"]]),
+          options: templateOptions("status", [["watch", "Oglądam", "watching"], ["want", "Do obejrzenia"], ["done", "Obejrzane"], ["drop", "Porzucone"]]),
           default_option: "want",
         },
       },
@@ -270,7 +263,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
         key: "plat",
         name: "Platforma",
         type: "select",
-        config: { options: opcje("select", [["netflix", "Netflix"], ["hbo", "HBO Max"], ["apple", "Apple TV+"], ["disney", "Disney+"], ["kino", "Kino"]]) },
+        config: { options: templateOptions("select", [["netflix", "Netflix"], ["hbo", "HBO Max"], ["apple", "Apple TV+"], ["disney", "Disney+"], ["kino", "Kino"]]) },
       },
       { key: "rate", name: "Ocena", type: "rating" },
       { key: "add", name: "Dodano", type: "date", config: { role: "added" } },
@@ -282,8 +275,8 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     color: "#2f5239",
     desc: "Rzecz, sklep, kwota, kupione",
     fields: [
-      nazwa("Rzecz"),
-      { key: "shop", name: "Sklep", type: "select", config: { options: opcje("select", [["bie", "Biedronka"], ["lidl", "Lidl"], ["online", "Online"]]) } },
+      nameField("Rzecz"),
+      { key: "shop", name: "Sklep", type: "select", config: { options: templateOptions("select", [["bie", "Biedronka"], ["lidl", "Lidl"], ["online", "Online"]]) } },
       { key: "price", name: "Kwota", type: "number", config: { number_format: "pln" } },
       { key: "done", name: "Kupione", type: "checkbox" },
     ],
@@ -294,7 +287,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     color: "#9a3412",
     desc: "Osoba, link, firma, ostatni kontakt",
     fields: [
-      nazwa("Osoba"),
+      nameField("Osoba"),
       { key: "in", name: "LinkedIn", type: "url" },
       { key: "co", name: "Firma", type: "text" },
       { key: "last", name: "Ostatni kontakt", type: "date" },
@@ -306,57 +299,56 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     color: "#8a6a08",
     desc: "Pomysł, status, ocena, notatka",
     fields: [
-      nazwa("Pomysł"),
-      { key: "st", name: "Status", type: "status", config: { options: opcje("status", [["new", "Nowy"], ["check", "Sprawdzam"], ["no", "Odpada"]]), default_option: "new" } },
+      nameField("Pomysł"),
+      { key: "st", name: "Status", type: "status", config: { options: templateOptions("status", [["new", "Nowy"], ["check", "Sprawdzam"], ["no", "Odpada"]]), default_option: "new" } },
       { key: "rate", name: "Potencjał", type: "rating" },
       { key: "note", name: "Notatka", type: "text" },
     ],
   },
 };
 
-// Nazwy z profiles.pending_pages (onboarding) -> szablon. Zaległe „Books” i „Projects” zostają w kolejce i niczego nie zakładają: mają własne moduły.
+// Names from profiles.pending_pages (onboarding) → template. Leftover "Books" and "Projects" stay in the queue and
+// create nothing: they have their own modules.
 export const PENDING_TO_TEMPLATE: Record<string, TemplateKey> = {
   Subscriptions: "subscriptions",
   Websites: "sites",
 };
 
-// Blok tabeli z szablonu: pola z nowymi id, a ustawienia (sort, szerokości) wskazują te id
 export function buildTemplateBlocks(key: TemplateKey, newId: () => string): CreatePageBlock[] {
   const tpl = TEMPLATES[key];
 
-  // Przejście 1: id wszystkich pól (pole „renewal” wskazuje „active”, które stoi za nim)
-  const idPola: Record<string, string> = {};
-  for (const f of tpl.fields) idPola[f.key] = newId();
+  // Pass 1: ids of all fields (the renewal field points to the active field that comes after it)
+  const fieldIds: Record<string, string> = {};
+  for (const f of tpl.fields) fieldIds[f.key] = newId();
 
-  // Przejście 2: configi z opcjami i odwołaniami do innych pól zamienionymi na id
-  const idOpcji: Record<string, string> = {};
+  // Pass 2: configs with options and references to other fields turned into ids
+  const optionIds: Record<string, string> = {};
   const fields: CreatePageBlock["fields"] = tpl.fields.map((f) => {
-    const { options, default_option, cycle_field_id, active_field_id, ...reszta } = f.config ?? {};
-    const config: FieldConfig = { ...reszta };
+    const { options, default_option, cycle_field_id, active_field_id, ...rest } = f.config ?? {};
+    const config: FieldConfig = { ...rest };
     if (options) {
       config.options = options.map((o) => {
         const id = newId();
-        idOpcji[`${f.key}.${o.key}`] = id;
+        optionIds[`${f.key}.${o.key}`] = id;
         return { id, label: o.label, color: o.color, ...(o.role && { role: o.role }) };
       });
     }
-    if (default_option !== undefined) config.default_option = idOpcji[`${f.key}.${default_option}`];
-    if (cycle_field_id !== undefined) config.cycle_field_id = idPola[cycle_field_id];
-    if (active_field_id !== undefined) config.active_field_id = idPola[active_field_id];
-    return { id: idPola[f.key], name: f.name, type: f.type, config, is_title: f.is_title === true };
+    if (default_option !== undefined) config.default_option = optionIds[`${f.key}.${default_option}`];
+    if (cycle_field_id !== undefined) config.cycle_field_id = fieldIds[cycle_field_id];
+    if (active_field_id !== undefined) config.active_field_id = fieldIds[active_field_id];
+    return { id: fieldIds[f.key], name: f.name, type: f.type, config, is_title: f.is_title === true };
   });
 
-  const sort: SortKey[] = (tpl.sort ?? []).map((s) => ({ field_id: idPola[s.field], dir: s.dir }));
+  const sort: SortKey[] = (tpl.sort ?? []).map((s) => ({ field_id: fieldIds[s.field], dir: s.dir }));
   const settings: StoredTableSettings = {
     sort,
     filters: [],
     hidden_field_ids: [],
     column_summaries: {},
     pinned_cards: [],
-    column_widths: Object.fromEntries(Object.entries(tpl.widths ?? {}).map(([k, px]) => [idPola[k], px])),
+    column_widths: Object.fromEntries(Object.entries(tpl.widths ?? {}).map(([k, px]) => [fieldIds[k], px])),
   };
 
-  // Sama tabela: opis szablonu stoi pod tytułem strony (S2Table), nie w bloku tekstu
   return [{ id: newId(), type: "table", content: { name: tpl.name, settings }, fields, rows: [] }];
 }
 

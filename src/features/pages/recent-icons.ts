@@ -1,24 +1,22 @@
-// „Ostatnie” w okienku ikony: pamięta przeglądarka, osobno ikony Lucide (nazwy) i emoji (znaki), najnowsze na początku
 import { parseIcon } from "./icons";
 
-type Rodzaj = "lucide" | "emoji";
-const klucz = (rodzaj: Rodzaj) => `rhytm:ostatnie-ikony:${rodzaj}`;
-// Dwa rzędy po 9
-const ILE = 18;
+type IconKind = "lucide" | "emoji";
+const storageKey = (kind: IconKind) => `rhytm:ostatnie-ikony:${kind}`;
+const MAX_RECENT = 18;
 
-export function recentIcons(rodzaj: Rodzaj): string[] {
+export function recentIcons(kind: IconKind): string[] {
   try {
-    const zapis: unknown = JSON.parse(localStorage.getItem(klucz(rodzaj)) ?? "[]");
-    return Array.isArray(zapis) ? zapis.filter((id) => typeof id === "string" && parseIcon(`${rodzaj}:${id}`)).slice(0, ILE) : [];
+    const stored: unknown = JSON.parse(localStorage.getItem(storageKey(kind)) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((id) => typeof id === "string" && parseIcon(`${kind}:${id}`)).slice(0, MAX_RECENT) : [];
   } catch {
     return [];
   }
 }
 
-export function rememberIcon(rodzaj: Rodzaj, id: string): void {
+export function rememberIcon(kind: IconKind, id: string): void {
   try {
-    localStorage.setItem(klucz(rodzaj), JSON.stringify([id, ...recentIcons(rodzaj).filter((x) => x !== id)].slice(0, ILE)));
+    localStorage.setItem(storageKey(kind), JSON.stringify([id, ...recentIcons(kind).filter((x) => x !== id)].slice(0, MAX_RECENT)));
   } catch {
-    // Bez localStorage ikona i tak się wybiera, tylko nie trafia do „Ostatnie”
+    // Without localStorage the icon is still chosen, it just does not become a recent one
   }
 }

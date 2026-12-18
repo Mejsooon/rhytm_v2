@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import { createBlankPage } from "@/features/pages/doc-actions";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 
 export function NewPageHost() {
   const router = useRouter();
@@ -17,7 +17,7 @@ export function NewPageHost() {
     async function createPage() {
       if (pending.current) return;
       pending.current = true;
-      const result = await createBlankPage().catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+      const result = await createBlankPage().catch(() => ({ ok: false as const, message: SAVE_ERROR }));
       pending.current = false;
       if (result.ok) router.push(`/strony/${result.id}?nowa=1`);
       else toast.error(result.message);

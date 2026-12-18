@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import { PLATFORMS } from "./model";
 
 export { idSchema };
@@ -41,7 +41,7 @@ export const finishInputSchema = z.object({
 export const bookUndoSchema = z.object({
   id: idSchema,
   // Untrimmed: "Cofnij" returns the title to the letter
-  title: z.string().min(1, BLAD_ZAPISU),
+  title: z.string().min(1, SAVE_ERROR),
   author: z.string(),
   status: z.enum(["now", "want", "read", "drop"]),
   pages: z.number().int().min(1).max(100_000).nullable(),
@@ -77,10 +77,10 @@ const BAD_TIME = "Wpisz godzinę jako gg:mm. Blok musi skończyć się przed pó
 const blockPlanSchema = z
   .object({
     days: z
-      .array(integer(1, 7, BLAD_ZAPISU))
+      .array(integer(1, 7, SAVE_ERROR))
       .min(1, "Wybierz przynajmniej jeden dzień.")
-      .max(7, BLAD_ZAPISU)
-      .refine((d) => new Set(d).size === d.length, BLAD_ZAPISU),
+      .max(7, SAVE_ERROR)
+      .refine((d) => new Set(d).size === d.length, SAVE_ERROR),
     startMin: integer(0, 1439, BAD_TIME),
     durationMin: integer(15, 1440, BAD_LENGTH),
   })
@@ -107,10 +107,10 @@ export const courseInputSchema = z.object({
 
 // Mirrors CourseChange in course-model.ts
 export const courseChangeSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("progress"), to: integer(0, 500, BLAD_ZAPISU) }),
+  z.object({ kind: z.literal("progress"), to: integer(0, 500, SAVE_ERROR) }),
   z.object({ kind: z.literal("status"), to: z.enum(["plan", "active", "fin"]) }),
   z.object({ kind: z.literal("lessons"), lessons }),
-  z.object({ kind: z.literal("removeLesson"), index: integer(0, 499, BLAD_ZAPISU) }),
+  z.object({ kind: z.literal("removeLesson"), index: integer(0, 499, SAVE_ERROR) }),
   z.object({ kind: z.literal("details"), ...courseDetails }),
   z.object({ kind: z.literal("plan"), plan: blockPlanSchema.nullable() }),
   z.object({ kind: z.literal("delete") }),

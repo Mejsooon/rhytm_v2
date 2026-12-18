@@ -1,76 +1,74 @@
-// Pliki „Twoje ikony”: zamiana na mały PNG w przeglądarce i wysłanie do prywatnego bucketu `page-icons` (r. 20).
 import { createClient } from "@/lib/supabase/client";
 
-const TYPY = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
-// Do <input type="file" accept>
-export const OWN_ICON_ACCEPT = TYPY.join(",");
-const BOK = 128;
+const TYPES = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+export const OWN_ICON_ACCEPT = TYPES.join(",");
+const SIZE = 128;
 
-// null = plik w porządku, inaczej komunikat
+// null = the file is fine, otherwise a message
 export function ownIconError(file: File): string | null {
-  if (!TYPY.includes(file.type)) return "Ten plik nie pasuje. Dodaj PNG, JPG, WebP albo SVG.";
+  if (!TYPES.includes(file.type)) return "Ten plik nie pasuje. Dodaj PNG, JPG, WebP albo SVG.";
   if (file.size > 1024 * 1024) return "Plik ma ponad 1 MB. Wybierz mniejszy.";
   return null;
 }
 
-// Najwyżej 128 × 128 px z zachowaniem proporcji. SVG rysuje <img>, więc jego skrypty się nie wykonują,
-// a do magazynu trafiają same piksele.
+// At most 128 × 128 px with the proportions kept. <img> draws the SVG, so its scripts do not run and only pixels reach
+// the storage.
 export async function iconPng(file: File): Promise<Blob | null> {
-  const adres = URL.createObjectURL(file);
+  const url = URL.createObjectURL(file);
   try {
-    const obraz = new Image();
-    await new Promise((ok, zle) => {
-      obraz.onload = ok;
-      obraz.onerror = zle;
-      obraz.src = adres;
+    const image = new Image();
+    await new Promise((ok, reject) => {
+      image.onload = ok;
+      image.onerror = reject;
+      image.src = url;
     });
-    // SVG bez wymiarów może zgłosić 0 × 0
-    const w = obraz.naturalWidth || BOK;
-    const h = obraz.naturalHeight || BOK;
-    // SVG jest ostre w każdym rozmiarze, więc mały powiększamy; zdjęcia tylko zmniejszamy
-    const skala = file.type === "image/svg+xml" ? BOK / Math.max(w, h) : Math.min(1, BOK / Math.max(w, h));
-    const plotno = document.createElement("canvas");
-    plotno.width = Math.max(1, Math.round(w * skala));
-    plotno.height = Math.max(1, Math.round(h * skala));
-    const rysik = plotno.getContext("2d");
-    if (!rysik) return null;
-    rysik.imageSmoothingQuality = "high";
-    rysik.drawImage(obraz, 0, 0, plotno.width, plotno.height);
-    return await new Promise<Blob | null>((gotowe) => plotno.toBlob(gotowe, "image/png"));
+    // An SVG without dimensions may report 0 × 0
+    const width = image.naturalWidth || SIZE;
+    const height = image.naturalHeight || SIZE;
+    // SVG is sharp at any size, so a small one is enlarged; photos are only reduced
+    const scale = file.type === "image/svg+xml" ? SIZE / Math.max(width, height) : Math.min(1, SIZE / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   } catch {
     return null;
   } finally {
-    URL.revokeObjectURL(adres);
+    URL.revokeObjectURL(url);
   }
 }
 
-// Wysyła plik; `path` zapisz jako `own:<path>`
+// Store `path` as `own:<path>`
 export async function uploadOwnIcon(file: File): Promise<{ ok: true; path: string } | { ok: false; message: string }> {
   const message = ownIconError(file);
   if (message) return { ok: false, message };
   const png = await iconPng(file);
   if (!png) return { ok: false, message: "Nie udało się odczytać tego pliku. Wybierz inny." };
-  const blad = { ok: false as const, message: "Nie udało się wgrać ikony. Spróbuj ponownie." };
+  const problem = { ok: false as const, message: "Nie udało się wgrać ikony. Spróbuj ponownie." };
   try {
     const supabase = createClient();
     const { data } = await supabase.auth.getSession();
-    if (!data.session) return blad;
+    if (!data.session) return problem;
     const path = `${data.session.user.id}/${crypto.randomUUID()}.png`;
     const { error } = await supabase.storage.from("page-icons").upload(path, png, { contentType: "image/png" });
-    return error ? blad : { ok: true, path };
+    return error ? problem : { ok: true, path };
   } catch {
-    return blad;
+    return problem;
   }
 }
 
-// Ścieżki ikon użytkownika od najnowszej; bez sieci pusta lista
+// Newest first; an empty list when offline
 export async function listOwnIcons(): Promise<string[]> {
   try {
     const supabase = createClient();
-    const { data: sesja } = await supabase.auth.getSession();
-    if (!sesja.session) return [];
-    const folder = sesja.session.user.id;
-    // shortcut: 200 najnowszych ikon, dalej potrzebne doczytywanie przy przewijaniu
+    const { data: session } = await supabase.auth.getSession();
+    if (!session.session) return [];
+    const folder = session.session.user.id;
+    // shortcut: the 200 newest icons, load more on scroll when someone has more
     const { data } = await supabase.storage.from("page-icons").list(folder, { limit: 200, sortBy: { column: "created_at", order: "desc" } });
     return (data ?? []).filter((p) => p.name.endsWith(".png")).map((p) => `${folder}/${p.name}`);
   } catch {

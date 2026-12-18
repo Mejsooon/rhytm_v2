@@ -1,6 +1,5 @@
 "use client";
 
-// Ekran strony (CMPage): nagłówek z menu, okładka, ikona, tytuł i dokument. Otwarty wiersz bazy jest w panelu obok.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -19,14 +18,14 @@ import { isBlank } from "../doc-model";
 import type { EditorApi } from "../editor/doc-editor";
 import { IconPicker } from "../icon-picker";
 import type { LoadedPage } from "../load-page";
-import { BLAD_ZAPISU } from "../messages";
+import { SAVE_ERROR } from "../messages";
 import { PageProvider, useDoc, usePageContext, type OpenRow } from "../page-context";
 import { PageIcon } from "../page-icon";
 import { formatIcon, parseIcon } from "../icons";
 import { RowPanel } from "./row-panel";
 import { useBlockAnchor, useEditorHost } from "./use-editor-host";
 
-// Edytor dotyka przeglądarki już przy tworzeniu
+// The editor touches the browser already when created
 const DocEditor = dynamic(() => import("../editor/doc-editor").then((m) => m.DocEditor), { ssr: false, loading: () => <div className="min-h-40" aria-busy="true" /> });
 
 export const COVERS = [
@@ -36,82 +35,83 @@ export const COVERS = [
   "linear-gradient(120deg,#e8e4da,#cfc8b8)",
   "linear-gradient(120deg,#5b3b8c,#c0a3e0)",
 ];
-const DODAJ =
+const ADD_BUTTON =
   "inline-flex h-[30px] cursor-pointer items-center gap-[7px] rounded-[6px] px-2 text-[13.5px] text-[#6b6b73] outline-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:ring-2 focus-visible:ring-[#3f7350]";
-const ZACZNIJ =
+const START_BUTTON =
   "inline-flex h-9 cursor-pointer items-center gap-2 rounded-[8px] border border-black/10 bg-white px-3.5 text-sm text-[#3f3f46] outline-none hover:bg-[#fafaf8] hover:text-[#18181b] focus-visible:ring-2 focus-visible:ring-[#3f7350]";
-const OKLADKA = "h-[30px] cursor-pointer bg-white/95 px-3 text-[13px] text-[#3f3f46] outline-none hover:bg-white hover:text-[#18181b] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3f7350]";
+const COVER_BUTTON = "h-[30px] cursor-pointer bg-white/95 px-3 text-[13px] text-[#3f3f46] outline-none hover:bg-white hover:text-[#18181b] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3f7350]";
 
-// open: wiersz z ?wiersz= z drogą do niego; fresh: strona założona przed chwilą, kursor staje w tytule
+// open: the row from `?wiersz=` with the path to it; fresh: a page created a moment ago, the cursor goes to the title
 export function PageScreen({ data, open, fresh }: { data: LoadedPage; open: OpenRow[]; fresh: boolean }) {
   return (
     <PageProvider key={data.page.id} data={data}>
-      <Strona data={data} open={open} fresh={fresh} />
+      <PageContent data={data} open={open} fresh={fresh} />
       <RowPanel />
     </PageProvider>
   );
 }
 
-function Strona({ data, open, fresh }: { data: LoadedPage; open: OpenRow[]; fresh: boolean }) {
+function PageContent({ data, open, fresh }: { data: LoadedPage; open: OpenRow[]; fresh: boolean }) {
   const router = useRouter();
   const ctx = usePageContext();
   const { page, doc, start, status } = useDoc();
   const host = useEditorHost({ rowId: null });
-  const edytor = useRef<EditorApi>(null);
-  const tytul = useRef<HTMLTextAreaElement>(null);
-  const tresc = useRef<HTMLDivElement>(null);
-  useBlockAnchor(tresc);
+  const editor = useRef<EditorApi>(null);
+  const title = useRef<HTMLTextAreaElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  useBlockAnchor(content);
   const [menu, setMenu] = useState(false);
-  const [ikony, setIkony] = useState(false);
-  // cacheComponents trzyma opuszczony ekran w <Activity>, więc okienka zamykamy przy wyjściu
+  const [pickingIcon, setPickingIcon] = useState(false);
+  // cacheComponents keeps a left screen in <Activity>, so popovers are closed on leaving
   useLayoutEffect(
     () => () => {
       setMenu(false);
-      setIkony(false);
+      setPickingIcon(false);
     },
     [],
   );
 
-  // Wejście z adresu działa raz na odpowiedź serwera; potem adres wraca do zwykłego, żeby odświeżenie go nie powtórzyło
-  const obsluzone = useRef<LoadedPage | null>(null);
-  const zAdresu = useEffectEvent(() => {
-    if (obsluzone.current === data) return;
-    obsluzone.current = data;
+  // Entry from an address works once per server response; then the address returns to the plain one, so that a refresh
+  // does not repeat it
+  const handled = useRef<LoadedPage | null>(null);
+  const openFromAddress = useEffectEvent(() => {
+    if (handled.current === data) return;
+    handled.current = data;
     if (!window.location.search) return;
     window.history.replaceState(null, "", window.location.pathname + window.location.hash);
-    if (fresh) tytul.current?.focus();
+    if (fresh) title.current?.focus();
     if (open.length) void ctx.openPath(open);
   });
   useEffect(() => {
-    // Po sprzątaniu z trybu ścisłego, które rusza zaraz po wejściu
-    const t = setTimeout(zAdresu);
+    // After the strict mode cleanup that runs right after entering
+    const t = setTimeout(openFromAddress);
     return () => clearTimeout(t);
   }, [data]);
 
-  const nazwa = page.title || "Nowa strona";
-  const pusta = isBlank(doc);
+  const name = page.title || "Nowa strona";
+  const isEmptyPage = isBlank(doc);
   const { setPage } = ctx.doc;
 
-  async function kopiujLink() {
+  async function copyLink() {
     await navigator.clipboard.writeText(`${window.location.origin}/strony/${page.id}`);
     toast("Skopiowano link do strony", { id: "strona" });
   }
-  async function duplikuj() {
+  async function duplicate() {
     await ctx.saveAll();
-    const w = await duplicatePage(page.id).catch(() => null);
-    if (w?.ok) router.push(`/strony/${w.id}`);
-    else if (!showLimit(w)) toast.error(w?.message ?? BLAD_ZAPISU, { id: "strona-blad" });
+    const result = await duplicatePage(page.id).catch(() => null);
+    if (result?.ok) router.push(`/strony/${result.id}`);
+    else if (!showLimit(result)) toast.error(result?.message ?? SAVE_ERROR, { id: "page-error" });
   }
-  async function usun() {
+  async function remove() {
     await ctx.saveAll();
-    const w = await deletePage(page.id).catch(() => null);
-    if (!w?.ok) {
-      toast.error(w?.message ?? BLAD_ZAPISU, { id: "strona-blad" });
+    const result = await deletePage(page.id).catch(() => null);
+    if (!result?.ok) {
+      toast.error(result?.message ?? SAVE_ERROR, { id: "page-error" });
       return;
     }
     const { id } = page;
     router.push(page.parent ? `/strony/${page.parent.id}` : "/dzis");
-    toast(`„${nazwa}” jest w Koszu`, {
+    toast(`„${name}” jest w Koszu`, {
       id: "strona",
       action: {
         label: "Cofnij",
@@ -120,24 +120,24 @@ function Strona({ data, open, fresh }: { data: LoadedPage; open: OpenRow[]; fres
             .catch(() => null)
             .then((p) => {
               if (p?.ok) router.push(`/strony/${id}`);
-              else if (!showLimit(p)) toast.error(p?.message ?? BLAD_ZAPISU, { id: "strona-blad" });
+              else if (!showLimit(p)) toast.error(p?.message ?? SAVE_ERROR, { id: "page-error" });
             }),
       },
     });
   }
 
-  const ikona = parseIcon(page.icon, page.color);
-  const okienkoIkon = (przycisk: ReactNode) => (
-    <Popover open={ikony} onOpenChange={setIkony}>
-      <PopoverTrigger asChild>{przycisk}</PopoverTrigger>
+  const icon = parseIcon(page.icon, page.color);
+  const iconPopover = (button: ReactNode) => (
+    <Popover open={pickingIcon} onOpenChange={setPickingIcon}>
+      <PopoverTrigger asChild>{button}</PopoverTrigger>
       <PopoverContent align="start" sideOffset={4} aria-label="Ikona strony" className="w-auto border-0 bg-transparent p-0 shadow-none">
         <IconPicker
-          value={ikona ? formatIcon(ikona) : ""}
-          onPick={(icon, opcje) => {
+          value={icon ? formatIcon(icon) : ""}
+          onPick={(icon, options) => {
             setPage({ icon });
-            if (!opcje?.keepOpen) setIkony(false);
+            if (!options?.keepOpen) setPickingIcon(false);
           }}
-          onClose={() => setIkony(false)}
+          onClose={() => setPickingIcon(false)}
         />
       </PopoverContent>
     </Popover>
@@ -146,7 +146,7 @@ function Strona({ data, open, fresh }: { data: LoadedPage; open: OpenRow[]; fres
   return (
     <div className="flex min-h-full min-w-0 flex-col bg-white">
       <ModuleHeader
-        title={nazwa}
+        title={name}
         webParent={page.parent ? page.parent.title || "Nowa strona" : "Strony"}
         webParentHref={page.parent ? `/strony/${page.parent.id}${page.rowId ? `?wiersz=${page.rowId}` : ""}` : undefined}
         webAction={
@@ -171,11 +171,11 @@ function Strona({ data, open, fresh }: { data: LoadedPage; open: OpenRow[]; fres
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem onSelect={() => void kopiujLink()}>
+                <DropdownMenuItem onSelect={() => void copyLink()}>
                   <Link2 aria-hidden="true" />
                   Kopiuj link
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void duplikuj()}>
+                <DropdownMenuItem onSelect={() => void duplicate()}>
                   <Copy aria-hidden="true" />
                   Duplikuj
                 </DropdownMenuItem>
@@ -187,7 +187,7 @@ function Strona({ data, open, fresh }: { data: LoadedPage; open: OpenRow[]; fres
                   </span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => void usun()}>
+                <DropdownMenuItem variant="destructive" onSelect={() => void remove()}>
                   <Trash2 aria-hidden="true" />
                   Przenieś do Kosza
                 </DropdownMenuItem>
@@ -198,22 +198,22 @@ function Strona({ data, open, fresh }: { data: LoadedPage; open: OpenRow[]; fres
       />
 
       {page.cover !== null && (
-        <div className="group/okladka relative h-[184px] flex-none" style={{ background: COVERS[page.cover - 1] }}>
-          <span className="absolute right-6 bottom-3.5 flex gap-px overflow-hidden rounded-[7px] opacity-0 transition-opacity group-focus-within/okladka:opacity-100 group-hover/okladka:opacity-100 motion-reduce:transition-none">
-            <button type="button" className={OKLADKA} onClick={() => setPage({ cover: ((page.cover ?? 0) % COVERS.length) + 1 })}>
+        <div className="group/cover relative h-[184px] flex-none" style={{ background: COVERS[page.cover - 1] }}>
+          <span className="absolute right-6 bottom-3.5 flex gap-px overflow-hidden rounded-[7px] opacity-0 transition-opacity group-focus-within/cover:opacity-100 group-hover/cover:opacity-100 motion-reduce:transition-none">
+            <button type="button" className={COVER_BUTTON} onClick={() => setPage({ cover: ((page.cover ?? 0) % COVERS.length) + 1 })}>
               Zmień okładkę
             </button>
-            <button type="button" className={OKLADKA} onClick={() => setPage({ cover: null })}>
+            <button type="button" className={COVER_BUTTON} onClick={() => setPage({ cover: null })}>
               Usuń
             </button>
           </span>
         </div>
       )}
 
-      <div ref={tresc} className={cn("w-full min-w-0 flex-1 py-10 pr-12 pl-[84px]", page.narrow && "mx-auto max-w-[852px]")}>
-        <div className="group/naglowek relative mb-3.5">
-          {ikona &&
-            okienkoIkon(
+      <div ref={content} className={cn("w-full min-w-0 flex-1 py-10 pr-12 pl-[84px]", page.narrow && "mx-auto max-w-[852px]")}>
+        <div className="group/header relative mb-3.5">
+          {icon &&
+            iconPopover(
               <button
                 type="button"
                 aria-label="Zmień ikonę strony"
@@ -228,26 +228,26 @@ function Strona({ data, open, fresh }: { data: LoadedPage; open: OpenRow[]; fres
             )}
           <div
             className={cn(
-              "-ml-2 flex min-h-[30px] gap-1 opacity-0 transition-opacity group-focus-within/naglowek:opacity-100 group-hover/naglowek:opacity-100 motion-reduce:transition-none",
-              ((pusta && !ikona && page.cover === null) || ikony) && "opacity-100",
+              "-ml-2 flex min-h-[30px] gap-1 opacity-0 transition-opacity group-focus-within/header:opacity-100 group-hover/header:opacity-100 motion-reduce:transition-none",
+              ((isEmptyPage && !icon && page.cover === null) || pickingIcon) && "opacity-100",
             )}
           >
-            {!ikona &&
-              okienkoIkon(
-                <button type="button" className={DODAJ}>
+            {!icon &&
+              iconPopover(
+                <button type="button" className={ADD_BUTTON}>
                   <Smile aria-hidden="true" className="size-3.5" />
                   Dodaj ikonę
                 </button>,
               )}
             {page.cover === null && (
-              <button type="button" className={DODAJ} onClick={() => setPage({ cover: 1 })}>
+              <button type="button" className={ADD_BUTTON} onClick={() => setPage({ cover: 1 })}>
                 <ImageIcon aria-hidden="true" className="size-3.5" />
                 Dodaj okładkę
               </button>
             )}
           </div>
           <textarea
-            ref={tytul}
+            ref={title}
             rows={1}
             value={page.title}
             maxLength={200}
@@ -257,38 +257,38 @@ function Strona({ data, open, fresh }: { data: LoadedPage; open: OpenRow[]; fres
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || (e.key !== "Enter" && !(e.key === "ArrowDown" && e.currentTarget.selectionEnd === e.currentTarget.value.length))) return;
               e.preventDefault();
-              edytor.current?.focusStart();
+              editor.current?.focusStart();
             }}
             className="field-sizing-content block w-full resize-none overflow-hidden bg-transparent p-0 font-[family-name:var(--font-dm-sans)] text-[42px] leading-[52px] font-semibold tracking-[-.03em] text-[#18181b] outline-none placeholder:text-[#737373]"
           />
         </div>
 
         <DocEditor
-          key={start.nr}
-          apiRef={edytor}
+          key={start.revision}
+          apiRef={editor}
           initial={start.doc}
           host={host}
           ariaLabel="Treść strony"
           onChange={ctx.doc.setDoc}
           onTop={() => {
-            tytul.current?.focus();
-            tytul.current?.setSelectionRange(page.title.length, page.title.length);
+            title.current?.focus();
+            title.current?.setSelectionRange(page.title.length, page.title.length);
           }}
         />
 
-        {pusta && (
+        {isEmptyPage && (
           <div className="mt-[120px] flex flex-col gap-2.5">
             <span className="kk text-[#6b6b73]">Zacznij od</span>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={ZACZNIJ} onClick={() => edytor.current?.add("database")}>
+              <button type="button" className={START_BUTTON} onClick={() => editor.current?.add("database")}>
                 <Table aria-hidden="true" className="size-4" />
                 Baza danych
               </button>
-              <button type="button" className={ZACZNIJ} onClick={() => edytor.current?.add("todo")}>
+              <button type="button" className={START_BUTTON} onClick={() => editor.current?.add("todo")}>
                 <ListTodo aria-hidden="true" className="size-4" />
                 Lista zadań
               </button>
-              <button type="button" className={ZACZNIJ} onClick={() => edytor.current?.add("page")}>
+              <button type="button" className={START_BUTTON} onClick={() => editor.current?.add("page")}>
                 <FileText aria-hidden="true" className="size-4" />
                 Podstrona
               </button>

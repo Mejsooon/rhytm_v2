@@ -1,5 +1,5 @@
-// Lista stron głównych użytkownika (pasek boczny); przy okazji
-// zakłada strony z szablonów wybranych w onboardingu (profiles.pending_pages).
+// The list of top-level pages (sidebar); also creates the pages chosen in onboarding from templates
+// (profiles.pending_pages).
 import { cache } from "react";
 import type { Json } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
@@ -17,23 +17,22 @@ import { ensureProjects } from "@/features/projects/ensure-projects";
 
 export type PageSummary = {
   id: string;
-  // Pusta = „Nowa strona”
+  // Empty = "Nowa strona"
   title: string;
-  // Zapis z icons.ts
   icon: string;
-  // Kolor strony sprzed 16.12: tylko dla ikon zapisanych bez koloru
+  // The page color from before 16.12.2026: only for icons stored without a color
   color: string;
   favorite: boolean;
   templateKey: TemplateKey | null;
   position: number;
-  // Wiersze główne (bez podwierszy) w niewykasowanych tabelach strony (0 bez tabel), do okna usuwania
+  // Top-level rows in live tables of the page, for the delete dialog
   rowCount: number;
-  // Wszystkie podstrony, także zagnieżdżone: na nich podświetlona jest ta strona
+  // All subpages, also nested ones: this page is highlighted on them
   children: string[];
 };
 
 
-// cache(): layout i strona /strony w jednym żądaniu dzielą jedno wywołanie
+// cache(): the layout and the /strony page share one call per request
 export const loadPages = cache(async (): Promise<PageSummary[]> => {
   const supabase = await createClient();
   const {
@@ -41,58 +40,59 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
   } = await supabase.auth.getUser();
   if (!user) return [];
 
-  // RPC atomowo zdejmuje nazwy z pending_pages, więc dwa równoległe rendery nie zdublują stron
-  // Nauka i Projekty zakładają się przy pierwszym wejściu do aplikacji, żeby pasek i Ctrl K działały od razu (nie rzucają)
-  const [{ data: zajete }] = await Promise.all([
+  // The RPC takes names off pending_pages atomically, so two parallel renders do not duplicate pages. Learn and
+  // Projects are set up on the first entry to the app, so that the sidebar and Ctrl K work at once (they do not throw)
+  const [{ data: claimed }] = await Promise.all([
     supabase.rpc("claim_pending_pages", {
       p_available: Object.keys(PENDING_TO_TEMPLATE),
     }),
     ensureLearn(),
     ensureProjects(),
   ]);
-  for (const nazwa of zajete ?? []) {
-    const klucz = PENDING_TO_TEMPLATE[nazwa];
-    if (!klucz) continue;
-    const szablon = TEMPLATES[klucz];
-    // Subskrypcje to wbudowany moduł, nie zwykła strona
-    const { error: bladTworzenia } =
-      klucz === "subscriptions"
+  for (const name of claimed ?? []) {
+    const key = PENDING_TO_TEMPLATE[name];
+    if (!key) continue;
+    const template = TEMPLATES[key];
+    // Subscriptions is a built-in module, not a regular page
+    const { error: createError } =
+      key === "subscriptions"
         ? await ensureSubscriptionsPage(supabase)
         : await supabase.rpc("create_page", {
-            p_title: szablon.name,
-            p_icon: szablon.icon,
-            p_template_key: klucz,
-            p_blocks: buildTemplateBlocks(klucz, () => crypto.randomUUID()) as unknown as Json,
-            p_color: szablon.color ?? null,
+            p_title: template.name,
+            p_icon: template.icon,
+            p_template_key: key,
+            p_blocks: buildTemplateBlocks(key, () => crypto.randomUUID()) as unknown as Json,
+            p_color: template.color ?? null,
           });
-    // 23505: moduł tego rodzaju już jest (jeden żywy na konto), więc cel onboardingu osiągnięty
-    if (bladTworzenia && bladTworzenia.code !== "23505") {
-      // Nazwa jest już zdjęta z pending_pages, więc wracamy ją tam, żeby następny render spróbował ponownie
-      console.error("Nie udało się utworzyć strony z onboardingu", nazwa, bladTworzenia);
-      const { data: profil, error: bladProfilu } = await supabase
+    // 23505: a module of this kind already exists (one live per account), so the onboarding goal is met
+    if (createError && createError.code !== "23505") {
+      // The name is already off pending_pages, so it goes back there for the next render to try again
+      console.error("Nie udało się utworzyć strony z onboardingu", name, createError);
+      const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("pending_pages")
         .eq("user_id", user.id)
         .maybeSingle();
-      // Bez odczytanej listy zapis nadpisałby ją samą nazwą (zginęłyby np. Subscriptions) — tylko log
-      if (bladProfilu || !profil) {
-        console.error("Nie udało się odczytać pending_pages, nazwa nie wraca", nazwa, bladProfilu);
+      // Without the current list this save would overwrite it with the single name (losing Subscriptions, for example),
+      // so only a log
+      if (profileError || !profile) {
+        console.error("Nie udało się odczytać pending_pages, nazwa nie wraca", name, profileError);
         continue;
       }
       await supabase
         .from("profiles")
-        .update({ pending_pages: [...(profil.pending_pages ?? []), nazwa] })
+        .update({ pending_pages: [...(profile.pending_pages ?? []), name] })
         .eq("user_id", user.id);
     }
   }
 
-  // Jedno zapytanie: strony z licznikiem wierszy (filtry na osadzonych zasobach tną usunięte bloki i wiersze)
+  // One query: pages with a row counter (filters on embedded resources cut deleted blocks and rows)
   const { data, error } = await supabase
     .from("pages")
     .select("id, title, icon, color, favorite, template_key, position, parent_id, page_blocks(page_rows(count))")
     .eq("user_id", user.id)
     .is("deleted_at", null)
-    // Strona systemowa (moduł Hasła) nie należy do listy stron
+    // The system page (Passwords module) is not on the page list
     .eq("is_system", false)
     .is("page_blocks.deleted_at", null)
     .is("page_blocks.page_rows.deleted_at", null)
@@ -100,12 +100,13 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
     .order("position", { ascending: true });
   if (error || !data) return [];
 
-  const potomkowie = (id: string): string[] => data.filter((s) => s.parent_id === id).flatMap((s) => [s.id, ...potomkowie(s.id)]);
-  // Podstrona bez żywej strony nadrzędnej (np. przywrócona sama z Kosza) zostaje na liście, inaczej nie byłoby jak do niej wejść
-  const glowna = (s: (typeof data)[number]) => !data.some((n) => n.id === s.parent_id);
+  const descendants = (id: string): string[] => data.filter((s) => s.parent_id === id).flatMap((s) => [s.id, ...descendants(s.id)]);
+  // A subpage without a live parent (restored alone from the trash, for example) stays on the list, otherwise there
+  // would be no way to open it
+  const isTopLevel = (s: (typeof data)[number]) => !data.some((n) => n.id === s.parent_id);
 
-  // Dawne strony Książek i Projektów mają własne moduły
-  return data.filter((s) => !MOVED_PAGES[s.template_key ?? ""] && glowna(s)).map((s) => ({
+  // The old Books and Projects pages have their own modules
+  return data.filter((s) => !MOVED_PAGES[s.template_key ?? ""] && isTopLevel(s)).map((s) => ({
     id: s.id,
     title: s.title,
     icon: s.icon,
@@ -116,10 +117,10 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
       : null,
     position: s.position,
     rowCount: (s.page_blocks ?? []).reduce(
-      (suma, b) =>
-        suma + (b.page_rows ?? []).reduce((n, r) => n + (r.count ?? 0), 0),
+      (sum, b) =>
+        sum + (b.page_rows ?? []).reduce((n, r) => n + (r.count ?? 0), 0),
       0,
     ),
-    children: potomkowie(s.id),
+    children: descendants(s.id),
   }));
 });

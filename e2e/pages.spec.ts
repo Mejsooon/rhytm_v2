@@ -191,7 +191,7 @@ test.describe("strony", () => {
     await wpiszKomorke(page, "Kwota", "Farba", "120");
     await wpiszKomorke(page, "Kwota", "Panele", "300");
     await expect(wiersz(page, "Remont")).toContainText("420 zł");
-    await expect(page.locator("tr[data-suma]")).toContainText("420 zł");
+    await expect(page.locator("tr[data-sum]")).toContainText("420 zł");
 
     await page.reload();
     await stronaGotowa(page, "Dom");

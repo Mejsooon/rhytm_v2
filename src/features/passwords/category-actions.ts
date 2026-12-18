@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
@@ -56,7 +56,7 @@ function refresh() {
 export async function saveCategory(i: { id: string | null; name: string }): Promise<ActionResult & { id?: string; before?: Category }> {
   const { supabase } = await requireUser();
   const parsed = z.object({ id: idSchema.nullable(), name: nameSchema }).safeParse(i);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const { id, name } = parsed.data;
 
   // The previous name for "Cofnij"; read before the save, because it is gone afterwards
@@ -69,14 +69,14 @@ export async function saveCategory(i: { id: string | null; name: string }): Prom
       .eq("page_blocks.pages.template_key", "passwords")
       .eq("page_blocks.pages.is_system", true)
       .maybeSingle();
-    if (readError) return { ok: false, message: BLAD_ZAPISU };
+    if (readError) return { ok: false, message: SAVE_ERROR };
     const options = ((field?.config as { options?: { id?: unknown; label?: unknown }[] } | null)?.options ?? []).filter((o) => o.id === id);
     if (typeof options[0]?.label !== "string") return { ok: false, message: CATEGORY_NOT_FOUND };
     before = { id, name: options[0].label };
   }
 
   const { data, error } = await supabase.rpc("save_password_category", { p_id: id, p_name: name });
-  if (error || typeof data !== "string") return { ok: false, message: MESSAGES[error?.message ?? ""] ?? BLAD_ZAPISU };
+  if (error || typeof data !== "string") return { ok: false, message: MESSAGES[error?.message ?? ""] ?? SAVE_ERROR };
   refresh();
   return before ? { ok: true, id: data, before } : { ok: true, id: data };
 }
@@ -87,7 +87,7 @@ export async function deleteCategory(id: string, to: string | null): Promise<Act
   if (!idSchema.safeParse(id).success) return { ok: false, message: CATEGORY_NOT_FOUND };
   if (to !== null && (to === id || !idSchema.safeParse(to).success)) return { ok: false, message: "Wybierz kategorię z listy." };
   const { data, error } = await supabase.rpc("delete_password_category", { p_id: id, p_to: to });
-  if (error) return { ok: false, message: MESSAGES[error.message] ?? BLAD_ZAPISU };
+  if (error) return { ok: false, message: MESSAGES[error.message] ?? SAVE_ERROR };
   refresh();
   return { ok: true, undo: data };
 }
@@ -95,12 +95,12 @@ export async function deleteCategory(id: string, to: string | null): Promise<Act
 export async function undoDeleteCategory(undo: Json): Promise<ActionResult> {
   const { supabase } = await requireUser();
   const parsed = undoSchema.safeParse(undo);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.rpc("undo_delete_password_category", { p_undo: undo });
   if (error) {
     // Without the name, because this message may stay on the screen after the vault locks
     if (error.message === "category_taken") return { ok: false, message: "Nie można cofnąć: taka kategoria już jest." };
-    return { ok: false, message: MESSAGES[error.message] ?? BLAD_ZAPISU };
+    return { ok: false, message: MESSAGES[error.message] ?? SAVE_ERROR };
   }
   refresh();
   return { ok: true };

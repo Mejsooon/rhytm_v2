@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
-import { bezOgonkow } from "@/features/pages/table-model";
+import { foldText } from "@/features/pages/table-model";
 import { catalogMeta, MUSCLE_GROUPS, type CatalogItem } from "./library";
 import { FERR, FLD, LBL, INPUT, SportDialog, SwitchRow } from "./sport-dialog";
 import { RequiredRpe, MUTED_BUTTON } from "./steps";
@@ -75,7 +75,7 @@ export function ExercisePickDialog({
   // A taken name is not offered
   const newName = catalog.some((p) => p.name.toLowerCase() === wanted) ? "" : q.trim();
   const alreadyInWorkout = new Set(inWorkout.map((n) => n.toLowerCase()));
-  const list = catalog.filter((p) => !p.hidden && (filter === "Wszystkie" || p.group === filter) && bezOgonkow(p.name).includes(bezOgonkow(wanted)));
+  const list = catalog.filter((p) => !p.hidden && (filter === "Wszystkie" || p.group === filter) && foldText(p.name).includes(foldText(wanted)));
 
   return (
     <SportDialog

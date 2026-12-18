@@ -2,20 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import { refsToClone } from "./database-refs";
 
-const baza = (id: string, ref: string, from = "") => ({ id, type: "database", props: { ref, from } });
+const databaseBlock = (id: string, ref: string, from = "") => ({ id, type: "database", props: { ref, from } });
 
 describe("refsToClone", () => {
-  it("baza wklejona drugi raz staje się kopią, także gdy stoi wyżej niż oryginał", () => {
-    expect(refsToClone([baza("nowy", "x"), baza("stary", "x")], new Map([["x", "stary"]]))).toEqual([{ blockId: "nowy", from: "x" }]);
+  it("a database pasted a second time becomes a copy, also when it stands above the original", () => {
+    expect(refsToClone([databaseBlock("nowy", "x"), databaseBlock("stary", "x")], new Map([["x", "stary"]]))).toEqual([{ blockId: "nowy", from: "x" }]);
   });
-  it("wycięta i wklejona baza zostaje sobą", () => {
-    expect(refsToClone([baza("nowy", "x")], new Map([["x", "stary"]]))).toEqual([]);
+  it("a database cut and pasted stays itself", () => {
+    expect(refsToClone([databaseBlock("nowy", "x")], new Map([["x", "stary"]]))).toEqual([]);
   });
-  it("baza założona przed chwilą nie jest obca, a baza z innej strony jest", () => {
-    expect(refsToClone([baza("a", "moja"), baza("b", "obca")], new Map([["moja", ""]]))).toEqual([{ blockId: "b", from: "obca" }]);
+  it("a database created a moment ago is not foreign, one from another page is", () => {
+    expect(refsToClone([databaseBlock("a", "moja"), databaseBlock("b", "obca")], new Map([["moja", ""]]))).toEqual([{ blockId: "b", from: "obca" }]);
   });
-  it("blok z samym `from` czeka na kopię, a zagnieżdżone bazy też się liczą", () => {
-    const lista = { id: "l", type: "toggleListItem", children: [baza("w", "x")] };
-    expect(refsToClone([baza("a", "", "z"), baza("s", "x"), lista], new Map([["x", "s"]]))).toEqual([{ blockId: "a", from: "z" }, { blockId: "w", from: "x" }]);
+  it("a block with only `from` waits for its copy, and nested databases count too", () => {
+    const toggle = { id: "l", type: "toggleListItem", children: [databaseBlock("w", "x")] };
+    expect(refsToClone([databaseBlock("a", "", "z"), databaseBlock("s", "x"), toggle], new Map([["x", "s"]]))).toEqual([{ blockId: "a", from: "z" }, { blockId: "w", from: "x" }]);
   });
 });

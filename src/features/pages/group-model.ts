@@ -1,108 +1,109 @@
-// Grupowanie tabeli po kolumnie (CMPageGroup): podział widocznych wierszy głównych na grupy. Podwiersze zostają przy nadrzędnym.
+// Splits the visible top-level rows into groups. Children stay with their parent.
 import type { CellValue, FieldOption, PageField } from "./fields";
 import { cellValue, formatNumber, linkDomain, topRows, type PageTree, type TreeNode } from "./page-model";
 import type { Grouping } from "./table-model";
 
 export type RowGroup = {
-  // Id opcji, „tak”/„nie”, ocena, początek i krok przedziału („0:5000”), „2026-11”, pierwsza litera albo domena; "" = bez wartości
+  // Option id, "tak"/"nie", a rating, the start and step of a range ("0:5000"), "2026-11", a first letter or a domain;
+  // "" = no value
   key: string;
   label: string;
-  // Plakietka Wyboru i Statusu
   option: FieldOption | null;
   nodes: TreeNode[];
-  // Wiersze główne grupy także poza filtrem i szukaniem
+  // Top-level rows of the group, also those outside the filter and search
   total: number;
-  // Grupa stoi w tabeli; schowana okiem albo pusta przy „Ukryj puste grupy” jest tylko w ustawieniach
+  // The group stands in the table; one hidden with the eye, or an empty one when empty groups are hidden, is only in
+  // the settings
   shown: boolean;
   open: boolean;
-  // Wartość nowego wiersza w tej grupie
+  // The value of a new row in this group
   value: CellValue;
 };
 export type GroupedRows = {
   field: PageField;
-  // Wszystkie grupy po kolei, też schowane
+  // All groups in order, hidden ones included
   groups: RowGroup[];
-  // Nowy wiersz da się dodać prosto do grupy; z litery ani przedziału nie wynika wartość
+  // A new row can be added straight to the group; a letter or a range gives no value
   canAdd: boolean;
-  // Same wiersze rozwiniętych grup: po nich chodzą strzałki w panelu i zaznaczanie
+  // Only rows of open groups: the panel arrows and selection follow them
   tree: PageTree;
 };
 
-const MIESIACE = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
+const MONTHS = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
 
-// Najmniejszy okrągły przedział (1, 2, 5, 10…), przy którym wychodzi najwyżej około 5 grup
-function przedzial(liczby: number[]): number {
-  const max = liczby.reduce((m, n) => Math.max(m, Math.abs(n)), 1);
-  const rzad = 10 ** Math.floor(Math.log10(max / 5));
-  return [1, 2, 5].map((x) => x * rzad).find((x) => max / x <= 5) ?? rzad * 10;
+// The smallest round range (1, 2, 5, 10…) that gives about 5 groups at most
+function bucketSize(numbers: number[]): number {
+  const max = numbers.reduce((m, n) => Math.max(m, Math.abs(n)), 1);
+  const magnitude = 10 ** Math.floor(Math.log10(max / 5));
+  return [1, 2, 5].map((x) => x * magnitude).find((x) => max / x <= 5) ?? magnitude * 10;
 }
 
 export function groupRows(tree: PageTree, fields: PageField[], grouping: Grouping | null): GroupedRows | null {
   const field = fields.find((f) => f.id === grouping?.field_id);
   if (!grouping || !field) return null;
   const { type, config } = field;
-  const opcje = type === "select" || type === "status" ? (config.options ?? []) : null;
-  const wartosci = new Map(topRows(tree.rows).map((r) => [r.id, cellValue(r, field, tree.rows)]));
-  const liczby = type === "number" ? [...wartosci.values()].filter((v) => typeof v === "number") : [];
-  const krok = przedzial(liczby);
+  const options = type === "select" || type === "status" ? (config.options ?? []) : null;
+  const values = new Map(topRows(tree.rows).map((r) => [r.id, cellValue(r, field, tree.rows)]));
+  const numbers = type === "number" ? [...values.values()].filter((v) => typeof v === "number") : [];
+  const step = bucketSize(numbers);
 
-  const klucz = (v: CellValue): string => {
+  const keyOf = (v: CellValue): string => {
     if (type === "checkbox") return v === true ? "tak" : "nie";
     if (v === null || v === "") return "";
-    // 0,6 / 0,2 to w komputerze 2,9999999999999996, a 3 × 0,2 to 0,6000000000000001
-    // Krok w kluczu: schowane „0–1 000” nie może po dodaniu dużej kwoty chować „0–20 000”
-    if (type === "number") return `${Math.round(Math.floor(Number(v) / krok + 1e-9) * krok * 1e6) / 1e6}:${krok}`;
+    // In floating point 0.6 / 0.2 is 2.9999999999999996 and 3 × 0.2 is 0.6000000000000001. The step is in the key: a
+    // hidden "0–1 000" must not hide "0–20 000" after a large amount is added
+    if (type === "number") return `${Math.round(Math.floor(Number(v) / step + 1e-9) * step * 1e6) / 1e6}:${step}`;
     if (type === "date") return String(v).slice(0, 7);
     if (type === "url") return linkDomain(String(v)).toLowerCase();
     if (type === "text") return ([...String(v).trim()][0] ?? "").toLocaleUpperCase("pl");
     return String(v);
   };
-  const wGrupach = new Map<string, TreeNode[]>();
+  const byKey = new Map<string, TreeNode[]>();
   for (const n of tree.nodes) {
-    const k = klucz(wartosci.get(n.row.id) ?? null);
-    const grupa = wGrupach.get(k);
-    if (grupa) grupa.push(n);
-    else wGrupach.set(k, [n]);
+    const k = keyOf(values.get(n.row.id) ?? null);
+    const bucket = byKey.get(k);
+    if (bucket) bucket.push(n);
+    else byKey.set(k, [n]);
   }
 
-  // Grupy liczą się ze wszystkich wierszy, więc filtr i szukanie nie zmieniają ich listy
-  const uzyte = new Map<string, number>();
-  for (const v of wartosci.values()) uzyte.set(klucz(v), (uzyte.get(klucz(v)) ?? 0) + 1);
-  const domyslne =
-    opcje?.map((o) => o.id) ??
+  // Groups count all rows, so a filter and search do not change their list
+  const counts = new Map<string, number>();
+  for (const v of values.values()) counts.set(keyOf(v), (counts.get(keyOf(v)) ?? 0) + 1);
+  const defaultKeys =
+    options?.map((o) => o.id) ??
     (type === "checkbox"
       ? ["tak", "nie"]
       : type === "rating"
         ? ["1", "2", "3", "4", "5"]
-        : [...uzyte.keys()].filter(Boolean).sort((a, b) => (type === "number" ? parseFloat(a) - parseFloat(b) : a.localeCompare(b, "pl"))));
-  if (grouping.dir === "desc") domyslne.reverse();
-  // Bez wartości: na końcu w obu kierunkach
-  if (uzyte.has("")) domyslne.push("");
-  const miejsce = new Map(grouping.order.map((k, i) => [k, i]));
-  // Grupa, której przy układaniu jeszcze nie było, staje na końcu, ale przed „brak”
-  const nowe = miejsce.size - (grouping.order.at(-1) === "" ? 1.5 : 0);
-  const klucze = domyslne.sort((a, b) => (miejsce.get(a) ?? nowe) - (miejsce.get(b) ?? nowe));
+        : [...counts.keys()].filter(Boolean).sort((a, b) => (type === "number" ? parseFloat(a) - parseFloat(b) : a.localeCompare(b, "pl"))));
+  if (grouping.dir === "desc") defaultKeys.reverse();
+  // Without a value: last in both directions
+  if (counts.has("")) defaultKeys.push("");
+  const positions = new Map(grouping.order.map((k, i) => [k, i]));
+  // A group that did not exist when the order was set goes last, but before the one without a value
+  const newPosition = positions.size - (grouping.order.at(-1) === "" ? 1.5 : 0);
+  const keys = defaultKeys.sort((a, b) => (positions.get(a) ?? newPosition) - (positions.get(b) ?? newPosition));
 
-  const napis = (k: string): string => {
+  const labelOf = (k: string): string => {
     if (!k) return `${field.name}: brak`;
-    if (opcje) return opcje.find((o) => o.id === k)!.label;
+    if (options) return options.find((o) => o.id === k)!.label;
     if (type === "checkbox") return k === "tak" ? "Zaznaczone" : "Niezaznaczone";
     if (type === "rating") return "★".repeat(Number(k));
-    if (type === "date") return `${MIESIACE[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`;
+    if (type === "date") return `${MONTHS[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`;
     if (type !== "number") return k;
     const format = config.number_format ?? "plain";
-    const od = parseFloat(k);
-    // Procenty zwykle kończą się na 100: ostatnia grupa to wtedy samo „100%”, a nie „100–120%”
-    return format === "percent" && od === 100 && liczby.every((n) => n <= 100) ? "100%" : `${formatNumber(od)}–${formatNumber(od + krok, format)}`;
+    const from = parseFloat(k);
+    // Percentages usually end at 100: the last group is then "100%" alone instead of "100–120%"
+    return format === "percent" && from === 100 && numbers.every((n) => n <= 100) ? "100%" : `${formatNumber(from)}–${formatNumber(from + step, format)}`;
   };
-  const groups = klucze.map((key): RowGroup => {
-    const nodes = wGrupach.get(key) ?? [];
+  const groups = keys.map((key): RowGroup => {
+    const nodes = byKey.get(key) ?? [];
     return {
       key,
-      label: napis(key),
-      option: (key && opcje?.find((o) => o.id === key)) || null,
+      label: labelOf(key),
+      option: (key && options?.find((o) => o.id === key)) || null,
       nodes,
-      total: uzyte.get(key) ?? 0,
+      total: counts.get(key) ?? 0,
       shown: !grouping.hidden.includes(key) && (!grouping.hide_empty || nodes.length > 0),
       open: !grouping.collapsed.includes(key),
       value: type === "checkbox" ? key === "tak" : !key ? null : type === "rating" ? Number(key) : type === "date" ? `${key}-01` : key,
@@ -117,13 +118,13 @@ export function groupRows(tree: PageTree, fields: PageField[], grouping: Groupin
   };
 }
 
-// Oko przy grupie. Pusta grupa schowana przez „Ukryj puste grupy” pokazuje się sama, a pozostałe puste zostają schowane.
-// Grup pustych tylko przez filtr to nie dotyczy: po jego zdjęciu ich wiersze mają wrócić.
+// An empty group hidden by the setting shows up alone, and the other empty ones stay hidden. Groups emptied only by a
+// filter are left out: their rows should return once it is cleared.
 export function toggleGroup(grouping: Grouping, groups: RowGroup[], key: string): Grouping {
   const g = groups.find((x) => x.key === key);
   if (!g) return grouping;
   if (g.shown) return { ...grouping, hidden: [...grouping.hidden, key] };
   if (!grouping.hide_empty || g.nodes.length > 0) return { ...grouping, hidden: grouping.hidden.filter((k) => k !== key) };
-  const puste = groups.filter((x) => x.total === 0 && x.key !== key).map((x) => x.key);
-  return { ...grouping, hide_empty: false, hidden: [...new Set([...grouping.hidden.filter((k) => k !== key), ...puste])] };
+  const emptyKeys = groups.filter((x) => x.total === 0 && x.key !== key).map((x) => x.key);
+  return { ...grouping, hide_empty: false, hidden: [...new Set([...grouping.hidden.filter((k) => k !== key), ...emptyKeys])] };
 }

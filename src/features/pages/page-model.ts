@@ -1,20 +1,18 @@
-// Reguły baz danych w Stronach (docs/superpowers/specs/2026-12-15-strony-design.md; r. N to numery stamtąd, a D N
-// z 2026-12-16-strony-dokument-design.md): wartości, podwiersze,
-// filtry, widoki, kolumny, import i tablica. Czyste funkcje bez bazy i ekranu; używa ich też serwer.
-import { csvToValues, dataZTekstu, liczbaZTekstu, toCsv, type CsvMapping } from "./csv";
-import { FIELD_TYPE_META, formatMoney, isRecurringValue, normalizeValue, optionColor, PAL } from "./fields";
+// Database rules of Pages: values, children, filters, views, columns, import and board. Pure functions without a
+// database or screen; the server uses them too.
+import { csvToValues, parseDate, parseNumber, toCsv, type CsvMapping } from "./csv";
+import { FIELD_TYPE_META, formatMoney, isRecurringValue, normalizeValue, optionColor, OPTION_TONES } from "./fields";
 import type { CellValue, FieldConfig, FieldOption, FieldType, NumberFormat, OptionRole, PageField } from "./fields";
 import { parseIcon } from "./icons";
 import { rowsForm, rowsLabel } from "./rows-label";
 import type { FilterCond, Grouping, PageRow, SortKey, StoredSettings, TableSettings, TableView, ViewLayout, ViewState } from "./table-model";
-import { bezOgonkow } from "./table-model";
+import { foldText } from "./table-model";
 
-// Ekrany biorą typy stąd
 export type { CellValue, CsvMapping, FieldConfig, FieldOption, FilterCond, Grouping, NumberFormat, PageField, PageRow, SortKey, StoredSettings, TableSettings, TableView, ViewLayout, ViewState };
 export { optionColor, rowsLabel };
 
 const NBSP = " ";
-// Kolory paska i pierścienia; config.color to numer na tej liście
+// config.color is an index on this list
 export const NUMBER_COLORS: { color: string; name: string }[] = [
   { color: "#3f7350", name: "Zielony" },
   { color: "#2643a8", name: "Niebieski" },
@@ -22,7 +20,7 @@ export const NUMBER_COLORS: { color: string; name: string }[] = [
   { color: "#7c5cb8", name: "Fioletowy" },
   { color: "#71717a", name: "Szary" },
 ];
-// label: napis na przycisku formatu, unit: dopisek po liczbie
+// label: text on the format button, unit: suffix after the number
 export const NUMBER_FORMAT_META: Record<NumberFormat, { label: string; unit: string }> = {
   plain: { label: "Liczba", unit: "" },
   percent: { label: "%", unit: "%" },
@@ -31,7 +29,6 @@ export const NUMBER_FORMAT_META: Record<NumberFormat, { label: string; unit: str
   usd: { label: "$", unit: `${NBSP}$` },
 };
 
-// Osiem typów kolumn Stron (r. 6) w kolejności z makiety
 export type PageFieldType = Exclude<FieldType, "secret" | "recurring" | "renewal">;
 export const COLUMN_TYPES: { type: PageFieldType; label: string; desc: string; hint: string }[] = [
   { type: "text", label: "Tekst", desc: "Dowolny tekst, notatka", hint: "Zwykła kolumna tekstowa." },
@@ -52,33 +49,30 @@ const isMoney = (field: PageField) => field.type === "number" && isCurrency(numb
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 export const byPosition = (a: PageRow, b: PageRow): number => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-// ---------- Wiersze i podwiersze ----------
 
 type RowIndex = { tops: PageRow[]; kids: Map<string, PageRow[]>; max: WeakMap<PageField, number> };
-// Pamięć na czas życia listy wierszy: komórki pytają o podwiersze i największą wartość setki razy na render
-const indeksy = new WeakMap<readonly PageRow[], RowIndex>();
+// Kept as long as the row list lives: cells ask for children and the largest value hundreds of times per render
+const indexes = new WeakMap<readonly PageRow[], RowIndex>();
 function indexOf(rows: readonly PageRow[]): RowIndex {
-  const gotowy = indeksy.get(rows);
-  if (gotowy) return gotowy;
-  const indeks: RowIndex = { tops: [], kids: new Map(), max: new WeakMap() };
+  const cached = indexes.get(rows);
+  if (cached) return cached;
+  const index: RowIndex = { tops: [], kids: new Map(), max: new WeakMap() };
   for (const r of [...rows].sort(byPosition)) {
     if (r.deletedAt !== null) continue;
-    if (r.parentId === null) indeks.tops.push(r);
+    if (r.parentId === null) index.tops.push(r);
     else {
-      const obok = indeks.kids.get(r.parentId);
-      if (obok) obok.push(r);
-      else indeks.kids.set(r.parentId, [r]);
+      const siblings = index.kids.get(r.parentId);
+      if (siblings) siblings.push(r);
+      else index.kids.set(r.parentId, [r]);
     }
   }
-  indeksy.set(rows, indeks);
-  return indeks;
+  indexes.set(rows, index);
+  return index;
 }
-const BEZ_PODWIERSZY: PageRow[] = [];
+const NO_CHILDREN: PageRow[] = [];
 
-// Wiersze główne po kolei
 export const topRows = (rows: PageRow[]): PageRow[] => indexOf(rows).tops;
-// Podwiersze wiersza po kolei
-export const childrenOf = (rowId: string, rows: PageRow[]): PageRow[] => indexOf(rows).kids.get(rowId) ?? BEZ_PODWIERSZY;
+export const childrenOf = (rowId: string, rows: PageRow[]): PageRow[] => indexOf(rows).kids.get(rowId) ?? NO_CHILDREN;
 
 export const titleField = (fields: PageField[]): PageField | undefined => fields.find((f) => f.isTitle);
 export function rowTitle(row: PageRow, fields: PageField[]): string {
@@ -87,42 +81,40 @@ export function rowTitle(row: PageRow, fields: PageField[]): string {
   return typeof v === "string" && v.trim() ? v : (t?.config.empty_label ?? "Bez nazwy");
 }
 
-// Liczba (poza %) wiersza z podwierszami to ich suma, tylko do odczytu (r. 15)
+// A number (other than %) of a row with children is their sum, read-only
 export const isSummed = (row: PageRow, field: PageField, rows: PageRow[]): boolean =>
   field.type === "number" && numberFormat(field) !== "percent" && childrenOf(row.id, rows).length > 0;
 
-// Wartość na ekranie: suma podwierszy (pusta, gdy żaden nie ma liczby) albo własna
+// The sum of the children (empty when none has a number) or the row's own value
 export function cellValue(row: PageRow, field: PageField, rows: PageRow[]): CellValue {
   if (!isSummed(row, field, rows)) return normalizeValue(field, row.values[field.id]);
-  const liczby = childrenOf(row.id, rows).map((k) => normalizeValue(field, k.values[field.id])).filter((v) => typeof v === "number");
-  return liczby.length ? liczby.reduce((s, n) => s + n, 0) : null;
+  const numbers = childrenOf(row.id, rows).map((child) => normalizeValue(field, child.values[field.id])).filter((v) => typeof v === "number");
+  return numbers.length ? numbers.reduce((s, n) => s + n, 0) : null;
 }
 
-// Zaznaczenie wiersza nadrzędnego obejmuje jego podwiersze (r. 26): w zbiorze jest wtedy samo id nadrzędnego
+// Selecting a parent covers its children: the set then holds only the parent id
 export const isRowSelected = (row: PageRow, selected: ReadonlySet<string>): boolean => selected.has(row.id) || (row.parentId !== null && selected.has(row.parentId));
-// Zaznaczenie po kliknięciu pola przy wierszu
 export function toggleRow(row: PageRow, selected: ReadonlySet<string>, rows: PageRow[]): Set<string> {
-  const nowe = new Set(selected);
-  if (row.parentId !== null && nowe.delete(row.parentId)) {
-    for (const k of childrenOf(row.parentId, rows)) if (k.id !== row.id) nowe.add(k.id);
-    return nowe;
+  const next = new Set(selected);
+  if (row.parentId !== null && next.delete(row.parentId)) {
+    for (const child of childrenOf(row.parentId, rows)) if (child.id !== row.id) next.add(child.id);
+    return next;
   }
-  if (!nowe.delete(row.id)) nowe.add(row.id);
-  for (const k of childrenOf(row.id, rows)) nowe.delete(k.id);
-  return nowe;
+  if (!next.delete(row.id)) next.add(row.id);
+  for (const child of childrenOf(row.id, rows)) next.delete(child.id);
+  return next;
 }
 
-// ---------- Liczby, daty i adresy na ekranie ----------
 
-const tysiace = (calkowite: string) => calkowite.replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
+const groupThousands = (whole: string) => whole.replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
 
-// „21 400 zł”, „45%”, „1 234,5”: najwyżej 2 miejsca, tysiące z twardą spacją
+// "21 400 zł", "45%", "1 234,5": at most 2 places, thousands with a hard space
 export function formatNumber(n: number, format: NumberFormat = "plain"): string {
-  const [calkowite, ulamek] = String(Math.round(n * 100) / 100).split(".");
-  return tysiace(calkowite) + (ulamek ? `,${ulamek}` : "") + NUMBER_FORMAT_META[format].unit;
+  const [whole, fraction] = String(Math.round(n * 100) / 100).split(".");
+  return groupThousands(whole) + (fraction ? `,${fraction}` : "") + NUMBER_FORMAT_META[format].unit;
 }
 
-// Tekst komórki: pusta to „—”, kwota 0 to „za darmo”, data dd.mm.rrrr, opcja swoją nazwą, adres bez „https://”
+// Empty is "—", an amount of 0 is "za darmo", a date is dd.mm.yyyy, an option is its name, an address has no "https://"
 export function cellText(value: CellValue, field: PageField): string {
   if (value === null || value === "") return "—";
   if (field.type === "number") return value === 0 && isMoney(field) ? "za darmo" : formatNumber(value as number, numberFormat(field));
@@ -131,11 +123,11 @@ export function cellText(value: CellValue, field: PageField): string {
   return plainText(value, field);
 }
 
-// Tekst do pola edycji (liczba bez zaokrąglania i bez jednostki); pusta wartość to „”
+// Text for the edit field (a number without rounding or unit); an empty value is ""
 export function editText(value: CellValue, field: PageField): string {
   if (value === null || field.type !== "number") return plainText(value, field);
-  const [calkowite, ulamek] = String(value).split(".");
-  return tysiace(calkowite) + (ulamek ? `,${ulamek}` : "");
+  const [whole, fraction] = String(value).split(".");
+  return groupThousands(whole) + (fraction ? `,${fraction}` : "");
 }
 
 function plainText(value: CellValue, field: PageField): string {
@@ -147,13 +139,13 @@ function plainText(value: CellValue, field: PageField): string {
   return typeof value === "number" ? String(value).replace(".", ",") : String(value);
 }
 
-const LICZBA = /^-?\d[\d\s]*([.,]\d+)?\s*(zł|%|€|\$)?$/i;
+const NUMBER = /^-?\d[\d\s]*([.,]\d+)?\s*(zł|%|€|\$)?$/i;
 function toNumber(x: unknown): number | null {
   if (typeof x === "number") return Number.isFinite(x) ? x : null;
   const s = typeof x === "string" ? x.trim() : "";
-  return LICZBA.test(s) ? Number.parseFloat(s.replace(/[^\d.,-]/g, "").replace(",", ".")) : null;
+  return NUMBER.test(s) ? Number.parseFloat(s.replace(/[^\d.,-]/g, "").replace(",", ".")) : null;
 }
-// „17.11.2026” albo „2026-11-17” → „2026-11-17”; data, której nie ma w kalendarzu, to null
+// "17.11.2026" or "2026-11-17" → "2026-11-17"; a date not in the calendar is null
 function toIso(x: unknown): string | null {
   if (typeof x !== "string") return null;
   const s = x.trim();
@@ -163,7 +155,7 @@ function toIso(x: unknown): string | null {
 }
 
 export type ParsedCell = { ok: true; value: CellValue } | { ok: false; message: string };
-// Tekst wpisany w komórkę Tekst, Link, Liczba albo Data → wartość do zapisu albo komunikat
+// Text typed into a text, link, number or date cell → a value to save or a message
 export function parseCell(field: PageField, text: string): ParsedCell {
   const s = text.trim();
   if (!s) return { ok: true, value: null };
@@ -175,17 +167,17 @@ export function parseCell(field: PageField, text: string): ParsedCell {
     const d = toIso(s);
     return d === null ? { ok: false, message: "Datę wpisz jako dd.mm.rrrr." } : { ok: true, value: d };
   }
-  // Kwotę cykliczną i Datę odnowienia mają tylko kolumny z dawnych tabel; nowych nie da się dodać (r. 6)
+  // Only columns from old tables have a recurring amount or renewal date; new ones cannot be added
   if (field.type === "recurring") {
-    const [kwota, cykl] = s.split("/");
-    const amount = toNumber(kwota);
+    const [amountText, cycle] = s.split("/");
+    const amount = toNumber(amountText);
     if (amount === null || amount < 0) return { ok: false, message: "Kwotę wpisz np. jako 43 zł / mies." };
-    return { ok: true, value: { amount, cycle: /rok/i.test(cykl ?? "") ? "year" : cykl ? "month" : (field.config.default_cycle ?? "month") } };
+    return { ok: true, value: { amount, cycle: /rok/i.test(cycle ?? "") ? "year" : cycle ? "month" : (field.config.default_cycle ?? "month") } };
   }
   return { ok: true, value: s };
 }
 
-// Pasek albo pierścień komórki; null = zwykła liczba albo pusta komórka
+// null = a plain number or an empty cell
 export function meter(value: CellValue, field: PageField, rows: PageRow[]): { show: "bar" | "ring"; percent: number; color: string; label: string } | null {
   const show = field.config.show ?? "num";
   if (field.type !== "number" || show === "num" || typeof value !== "number") return null;
@@ -199,29 +191,28 @@ export function meter(value: CellValue, field: PageField, rows: PageRow[]): { sh
   };
 }
 
-// Pełne wypełnienie, gdy użytkownik nie podał swojego: 100 dla procentów, inaczej największa w wierszach głównych (r. 8)
+// A full bar when the user set none: 100 for percentages, otherwise the largest in top-level rows
 export function columnMax(field: PageField, rows: PageRow[]): number {
   if (numberFormat(field) === "percent") return 100;
   const { tops, max } = indexOf(rows);
-  const znana = max.get(field);
-  if (znana !== undefined) return znana;
+  const known = max.get(field);
+  if (known !== undefined) return known;
   const m = tops.reduce((a, r) => Math.max(a, Number(cellValue(r, field, rows)) || 0), 0);
   max.set(field, m);
   return m;
 }
 
-// Kolory plakietki opcji; opcje dawnych modułów mają kolory spoza PAL i zachowują swój
+// Options of old modules have colors outside OPTION_TONES and keep their own
 export function optionTone(color: string): { background: string; text: string; dot: string } {
-  const pal = PAL.find((p) => p[2] === color) ?? (color === "" || color === "#525252" ? PAL[2] : undefined);
-  return pal ? { background: pal[0], text: pal[1], dot: pal[2] } : { background: `${color}14`, text: color, dot: color };
+  const tone = OPTION_TONES.find((p) => p[2] === color) ?? (color === "" || color === "#525252" ? OPTION_TONES[2] : undefined);
+  return tone ? { background: tone[0], text: tone[1], dot: tone[2] } : { background: `${color}14`, text: color, dot: color };
 }
 
-const ADRES = /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i;
-// Czy tekst wygląda na adres strony („To nie wygląda na adres strony.”)
-export const isLink = (text: string): boolean => ADRES.test(text.trim());
-// Ostrzej, dla wartości z tabeli i pliku: końcówka z liter, więc „12.50” to nie adres
-const adresZKoncowka = (text: string) => isLink(text) && /\.[a-z]{2,}$/i.test(linkDomain(text));
-// Adres do href; null dla pustego i wszystkiego poza http i https
+const ADDRESS = /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i;
+export const isLink = (text: string): boolean => ADDRESS.test(text.trim());
+// Stricter, for values from a table or file: the suffix must be letters, so "12.50" is not an address
+const isStrictLink = (text: string) => isLink(text) && /\.[a-z]{2,}$/i.test(linkDomain(text));
+// null for an empty address and anything other than http and https
 export function linkHref(text: string): string | null {
   const s = text.trim();
   if (!s) return null;
@@ -232,32 +223,30 @@ export function linkHref(text: string): string | null {
     return null;
   }
 }
-// „https://www.ikea.com/pl” → „ikea.com”
 export const linkDomain = (text: string): string => text.trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "").split(/[/?#]/)[0];
-// Nazwa wiersza z samego adresu: „roadmap.sh” → „Roadmap”
+// A row name from the address alone: "roadmap.sh" → "Roadmap"
 export function linkName(text: string): string {
   const s = linkDomain(text).split(".")[0];
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
-const KAFLE = ["#18181b", "#2643a8", "#0e7490", "#5b3b8c", "#9a3412", "#2f5239", "#b42318"];
-// Litera i kolor kafla zamiast ikony strony
+const TILE_COLORS = ["#18181b", "#2643a8", "#0e7490", "#5b3b8c", "#9a3412", "#2f5239", "#b42318"];
 export function favicon(text: string): { letter: string; color: string } {
   const d = linkDomain(text);
   let h = 0;
-  for (const z of d) h = (h * 31 + z.charCodeAt(0)) >>> 0;
-  return { letter: (d[0] ?? "?").toUpperCase(), color: KAFLE[h % KAFLE.length] };
+  for (const char of d) h = (h * 31 + char.charCodeAt(0)) >>> 0;
+  return { letter: (d[0] ?? "?").toUpperCase(), color: TILE_COLORS[h % TILE_COLORS.length] };
 }
 
-// ---------- Nowy wiersz ----------
 
-// Wartości nowego wiersza bez nazwy (r. 14): opcja domyślna, inaczej pierwsza opcja Statusu; „Dodano” z szablonu = dziś
+// Values of a new row without a name: the default option, otherwise the first Status option; "Dodano" from the template
+// = today
 export function newRowValues(fields: PageField[], today: string): Record<string, CellValue> {
   const values: Record<string, CellValue> = {};
   for (const f of fields) {
-    const opcje = f.config.options ?? [];
+    const options = f.config.options ?? [];
     if (f.isTitle) continue;
     if (isPill(f.type)) {
-      const o = opcje.find((x) => x.id === f.config.default_option) ?? (f.type === "status" ? opcje[0] : undefined);
+      const o = options.find((x) => x.id === f.config.default_option) ?? (f.type === "status" ? options[0] : undefined);
       if (o) values[f.id] = o.id;
     } else if (f.type === "date" && f.config.role === "added") values[f.id] = today;
     else if (f.type === "checkbox" && f.config.default_checked) values[f.id] = true;
@@ -265,12 +254,11 @@ export function newRowValues(fields: PageField[], today: string): Record<string,
   return values;
 }
 
-// Wartości, dzięki którym nowy wiersz pasuje do widoku (D 18): pierwsza opcja z każdego warunku „to”
+// Values that make a new row fit the view: the first option of every "is" condition
 export function valuesFromFilters(filters: FilterCond[], fields: PageField[]): Record<string, CellValue> {
   return Object.fromEntries(readyFilters(filters, fields).flatMap((c) => (c.op === "in" && Array.isArray(c.value) && typeof c.value[0] === "string" ? [[c.field_id, c.value[0]]] : [])));
 }
 
-// ---------- Filtry ----------
 
 const OPERATORS: Record<"text" | "pill" | "num" | "date" | "check", { op: FilterCond["op"]; label: string }[]> = {
   text: [
@@ -302,38 +290,35 @@ const OPERATORS: Record<"text" | "pill" | "num" | "date" | "check", { op: Filter
   ],
 };
 export type FilterKind = keyof typeof OPERATORS;
-// Warunki z dawnych widoków, których nie ma już na liście do wyboru
-const DAWNE: { op: FilterCond["op"]; label: string; kind: FilterKind }[] = [
+// Conditions from old views that are no longer offered
+const LEGACY_OPERATORS: { op: FilterCond["op"]; label: string; kind: FilterKind }[] = [
   { op: "not_equals", label: "inne niż", kind: "text" },
   { op: "this_year", label: "w tym roku", kind: "date" },
 ];
 
-// Rodzaj pola wartości w filtrze
 export function filterKind(field: PageField): FilterKind {
   if (isPill(field.type)) return "pill";
   if (field.type === "number" || field.type === "rating") return "num";
   return field.type === "date" ? "date" : field.type === "checkbox" ? "check" : "text";
 }
-// Porównania do wyboru; `current` dokłada dawne, jeśli warunek go używa
+// `current` adds an old comparison when the condition uses it
 export function operators(field: PageField, current?: FilterCond["op"]): { op: FilterCond["op"]; label: string }[] {
   const kind = filterKind(field);
-  return [...OPERATORS[kind], ...DAWNE.filter((d) => d.op === current && d.kind === kind)];
+  return [...OPERATORS[kind], ...LEGACY_OPERATORS.filter((d) => d.op === current && d.kind === kind)];
 }
-// Porównanie bez wartości do wpisania
 export const needsNoValue = (op: FilterCond["op"]): boolean => ["empty", "not_empty", "checked", "unchecked", "this_year"].includes(op);
-// Nowy warunek dla kolumny, jeszcze bez wartości
 export function newCond(field: PageField): FilterCond {
   return { field_id: field.id, op: OPERATORS[filterKind(field)][0].op, value: filterKind(field) === "pill" ? [] : "" };
 }
 
-// Wartość warunku po sprawdzeniu; undefined = warunek jest niedokończony. Liczba i data mogą być jeszcze tekstem z pola.
+// undefined = the condition is unfinished. A number and a date may still be text from the field.
 function condValue(cond: FilterCond, field: PageField): string | number | string[] | null | undefined {
   if (!operators(field, cond.op).some((o) => o.op === cond.op)) return undefined;
   if (needsNoValue(cond.op)) return null;
   const kind = filterKind(field);
   if (kind === "pill") {
-    const wybrane = Array.isArray(cond.value) ? (cond.value as unknown[]) : [];
-    const ids = (field.config.options ?? []).filter((o) => wybrane.includes(o.id)).map((o) => o.id);
+    const chosen = Array.isArray(cond.value) ? (cond.value as unknown[]) : [];
+    const ids = (field.config.options ?? []).filter((o) => chosen.includes(o.id)).map((o) => o.id);
     return ids.length ? ids : undefined;
   }
   if (kind === "num" || cond.op === "within_days") return toNumber(cond.value) ?? undefined;
@@ -341,12 +326,12 @@ function condValue(cond: FilterCond, field: PageField): string | number | string
   return typeof cond.value === "string" && cond.value.trim() ? cond.value.trim() : undefined;
 }
 
-// Czy warunek już filtruje. Niedokończony nic nie zmienia i znika po zamknięciu okienka.
+// An unfinished condition changes nothing and disappears when the popover closes
 export function isReady(cond: FilterCond, fields: PageField[]): boolean {
   const f = fields.find((x) => x.id === cond.field_id);
   return !!f && condValue(cond, f) !== undefined;
 }
-// Same dokończone warunki, z wartością gotową do zapisu
+// Finished conditions only, with values ready to save
 export function readyFilters(filters: FilterCond[], fields: PageField[]): FilterCond[] {
   return filters.flatMap((c) => {
     const f = fields.find((x) => x.id === c.field_id);
@@ -355,50 +340,49 @@ export function readyFilters(filters: FilterCond[], fields: PageField[]): Filter
     return [value === null ? { field_id: c.field_id, op: c.op } : { field_id: c.field_id, op: c.op, value }];
   });
 }
-// Komunikat pod wpisaną, ale błędną wartością warunku; null = w porządku albo jeszcze pusto
+// The message below a typed but wrong condition value; null = fine or still empty
 export function condError(cond: FilterCond, field: PageField): string | null {
   if (filterKind(field) === "pill" || needsNoValue(cond.op) || !String(cond.value ?? "").trim() || condValue(cond, field) !== undefined) return null;
   return filterKind(field) === "date" && cond.op !== "within_days" ? "Datę wpisz jako dd.mm.rrrr." : "Wpisz liczbę.";
 }
 
-// Czy wiersz spełnia wszystkie dokończone warunki
 export function rowMatches(row: PageRow, filters: FilterCond[], fields: PageField[], rows: PageRow[], today: string): boolean {
   return filters.every((c) => {
     const f = fields.find((x) => x.id === c.field_id);
-    const w = f && condValue(c, f);
-    if (!f || w === undefined) return true;
+    const wanted = f && condValue(c, f);
+    if (!f || wanted === undefined) return true;
     const v = cellValue(row, f, rows);
-    const tekst = typeof v === "string" ? v.toLowerCase() : "";
-    const liczba = typeof v === "number" ? v : null;
+    const text = typeof v === "string" ? v.toLowerCase() : "";
+    const numeric = typeof v === "number" ? v : null;
     switch (c.op) {
       case "contains":
-        return tekst.includes(String(w).toLowerCase());
+        return text.includes(String(wanted).toLowerCase());
       case "not_contains":
-        return !tekst.includes(String(w).toLowerCase());
+        return !text.includes(String(wanted).toLowerCase());
       case "not_equals":
-        return v !== null && !sameText(tekst, String(w));
+        return v !== null && !sameText(text, String(wanted));
       case "empty":
         return v === null;
       case "not_empty":
         return v !== null;
       case "in":
-        return (w as string[]).includes(v as string);
+        return (wanted as string[]).includes(v as string);
       case "not_in":
-        return !(w as string[]).includes(v as string);
+        return !(wanted as string[]).includes(v as string);
       case "gte":
-        return liczba !== null && liczba >= (w as number);
+        return numeric !== null && numeric >= (wanted as number);
       case "lte":
-        return liczba !== null && liczba <= (w as number);
+        return numeric !== null && numeric <= (wanted as number);
       case "equals":
-        return liczba === w;
+        return numeric === wanted;
       case "before":
-        return v !== null && tekst < (w as string);
+        return v !== null && text < (wanted as string);
       case "after":
-        return v !== null && tekst >= (w as string);
+        return v !== null && text >= (wanted as string);
       case "within_days":
-        return v !== null && tekst >= today && tekst <= plusDays(today, w as number);
+        return v !== null && text >= today && text <= plusDays(today, wanted as number);
       case "this_year":
-        return tekst.slice(0, 4) === today.slice(0, 4);
+        return text.slice(0, 4) === today.slice(0, 4);
       case "checked":
         return v === true;
       case "unchecked":
@@ -408,85 +392,83 @@ export function rowMatches(row: PageRow, filters: FilterCond[], fields: PageFiel
 }
 function plusDays(iso: string, n: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
-  // Więcej niż 1000 lat to po prostu „zawsze”, a rok musi mieć 4 cyfry
+  // More than 1000 years simply means always, and a year must have 4 digits
   d.setUTCDate(d.getUTCDate() + Math.max(-365_000, Math.min(365_000, Math.trunc(n))));
   return d.toISOString().slice(0, 10);
 }
 
-// Napis na plakietce filtra: „Status: Zbieram”, „Cena co najmniej 2 000 zł”; null = niedokończony
+// Text on the filter chip: "Status: Zbieram", "Cena co najmniej 2 000 zł"; null = unfinished
 export function filterChip(cond: FilterCond, fields: PageField[]): string | null {
   const f = fields.find((x) => x.id === cond.field_id);
-  const w = f && condValue(cond, f);
-  if (!f || w === undefined) return null;
-  if (cond.op === "within_days") return `${f.name} w ciągu ${w} dni`;
-  const opis = operators(f, cond.op).find((o) => o.op === cond.op)!.label;
-  if (w === null) return `${f.name} ${opis}`;
-  const wartosc = Array.isArray(w) ? w.map((id) => plainText(id, f)).join(", ") : f.type === "number" ? formatNumber(w as number, numberFormat(f)) : plainText(w, f);
-  return cond.op === "in" ? `${f.name}: ${wartosc}` : `${f.name} ${opis} ${wartosc}`;
+  const wanted = f && condValue(cond, f);
+  if (!f || wanted === undefined) return null;
+  if (cond.op === "within_days") return `${f.name} w ciągu ${wanted} dni`;
+  const operatorLabel = operators(f, cond.op).find((o) => o.op === cond.op)!.label;
+  if (wanted === null) return `${f.name} ${operatorLabel}`;
+  const shown = Array.isArray(wanted) ? wanted.map((id) => plainText(id, f)).join(", ") : f.type === "number" ? formatNumber(wanted as number, numberFormat(f)) : plainText(wanted, f);
+  return cond.op === "in" ? `${f.name}: ${shown}` : `${f.name} ${operatorLabel} ${shown}`;
 }
 
-// ---------- Widoczne wiersze ----------
 
 export type TreeNode = {
   row: PageRow;
-  // Podwiersze widoczne po rozwinięciu i liczone pod kolumną: wszystkie albo same pasujące do filtra
+  // Children visible when open and counted below the column: all of them, or only those matching the filter
   children: PageRow[];
   open: boolean;
 };
 export type PageTree = {
-  // Widoczne wiersze główne po kolei
   nodes: TreeNode[];
-  // Liczba wszystkich wierszy głównych strony
+  // The number of all top-level rows of the page
   total: number;
-  // Id wierszy widocznych w tabeli po kolei, z rozwiniętymi podwierszami
+  // Ids of the rows visible in the table in order, open children included
   order: string[];
-  // Działa szukanie albo filtr
+  // A search or filter is active
   narrowed: boolean;
-  // Id wierszy i podwierszy, które same pasują (bez nagłówków nad pasującym podwierszem); null = wszystkie
+  // Ids of rows and children that match themselves (without parents shown above a matching child); null = all
   matching: ReadonlySet<string> | null;
-  // Wszystkie wiersze strony (do sum i pasków)
+  // All rows of the page (for sums and bars)
   rows: PageRow[];
 };
 export type TreeOptions = { query: string; filters: FilterCond[]; sort: SortKey[]; expanded: ReadonlySet<string>; today: string };
 
-// Wiersze do pokazania (r. 17, 24). `fields`: wszystkie kolumny, także ukryte, bo filtr i szukanie działają też po nich.
+// `fields`: all columns, hidden ones included, because the filter and search use them too
 export function visibleTree(fields: PageField[], rows: PageRow[], { query, filters, sort, expanded, today }: TreeOptions): PageTree {
-  const q = bezOgonkow(query.trim());
-  const aktywne = filters.filter((c) => isReady(c, fields));
-  const znaleziony = (r: PageRow) =>
+  const q = foldText(query.trim());
+  const active = filters.filter((c) => isReady(c, fields));
+  const matchesQuery = (r: PageRow) =>
     !q ||
     fields.some((f) => {
       const v = cellValue(r, f, rows);
-      if (bezOgonkow(plainText(v, f)).includes(q)) return true;
-      // Liczba także tak, jak ją widać: „9 800 zł”
-      return typeof v === "number" && bezOgonkow(cellText(v, f).replaceAll(NBSP, " ")).includes(q);
+      if (foldText(plainText(v, f)).includes(q)) return true;
+      // A number also as it is shown: "9 800 zł"
+      return typeof v === "number" && foldText(cellText(v, f).replaceAll(NBSP, " ")).includes(q);
     });
-  const pasuje = (r: PageRow) => znaleziony(r) && rowMatches(r, aktywne, fields, rows, today);
+  const matches = (r: PageRow) => matchesQuery(r) && rowMatches(r, active, fields, rows, today);
 
   const tops = topRows(rows);
   const nodes: TreeNode[] = [];
   for (const row of tops) {
     const kids = childrenOf(row.id, rows);
-    const sam = pasuje(row);
-    if (!sam && !kids.some(pasuje)) continue;
-    const tylkoPasujace = aktywne.length > 0 && !sam;
+    const selfMatches = matches(row);
+    if (!selfMatches && !kids.some(matches)) continue;
+    const onlyMatching = active.length > 0 && !selfMatches;
     nodes.push({
       row,
-      children: tylkoPasujace ? kids.filter(pasuje) : kids,
-      open: expanded.has(row.id) || tylkoPasujace || (!!q && kids.some(znaleziony)),
+      children: onlyMatching ? kids.filter(matches) : kids,
+      open: expanded.has(row.id) || onlyMatching || (!!q && kids.some(matchesQuery)),
     });
   }
 
-  const klucze = sort.flatMap((k) => {
+  const sortKeys = sort.flatMap((k) => {
     const field = fields.find((f) => f.id === k.field_id);
     return field ? [{ field, dir: k.dir === "asc" ? 1 : -1 }] : [];
   });
-  if (klucze.length) {
+  if (sortKeys.length) {
     nodes.sort((a, b) => {
-      for (const { field, dir } of klucze) {
+      for (const { field, dir } of sortKeys) {
         const va = sortValue(a.row, field, rows);
         const vb = sortValue(b.row, field, rows);
-        // Puste zawsze na końcu (r. 17)
+        // Empty ones are always last
         if (va === null || vb === null) {
           if (va === vb) continue;
           return va === null ? 1 : -1;
@@ -497,10 +479,10 @@ export function visibleTree(fields: PageField[], rows: PageRow[], { query, filte
       return byPosition(a.row, b.row);
     });
   }
-  const narrowed = !!q || aktywne.length > 0;
+  const narrowed = !!q || active.length > 0;
   return {
     nodes,
-    matching: narrowed ? new Set(nodes.flatMap((n) => [n.row, ...n.children].filter(pasuje).map((r) => r.id))) : null,
+    matching: narrowed ? new Set(nodes.flatMap((n) => [n.row, ...n.children].filter(matches).map((r) => r.id))) : null,
     total: tops.length,
     order: nodes.flatMap((n) => [n.row.id, ...(n.open ? n.children.map((k) => k.id) : [])]),
     narrowed,
@@ -515,7 +497,7 @@ function sortValue(row: PageRow, field: PageField, rows: PageRow[]): number | st
   return isPill(field.type) ? (field.config.options ?? []).findIndex((o) => o.id === v) : (v as number | string);
 }
 
-// Napisy sortowania w okienku kolumny: [rosnąco, malejąco]
+// Sort labels in the column popover: [ascending, descending]
 export function sortLabels(field: PageField): [string, string] {
   switch (field.type) {
     case "text":
@@ -533,118 +515,116 @@ export function sortLabels(field: PageField): [string, string] {
   }
 }
 
-// „Pod kolumną”: kwoty domyślnie sumą, procenty nigdy sumą (r. 8)
+// Amounts are summed by default, percentages never
 export function footerKind(config: FieldConfig): "none" | "sum" | "avg" {
   const format = config.number_format ?? "plain";
   const sum = config.sum ?? (isCurrency(format) ? "sum" : "none");
   return format === "percent" && sum === "sum" ? "none" : sum;
 }
 
-// Suma albo średnia pod swoją kolumną, po kolei dla podanych kolumn; null = nic pod nią nie stoi
+// A sum or average below each of the given columns; null = nothing stands below it
 export function columnSums(fields: PageField[], nodes: TreeNode[], rows: PageRow[]): ({ label: string; text: string } | null)[] {
   return fields.map((f) => {
     const kind = f.type === "number" ? footerKind(f.config) : "none";
     if (kind === "none") return null;
-    // Najmniejsze pozycje, żeby podwiersze nie weszły dwa razy
-    const liczby = nodes
+    // The smallest items, so that children are not counted twice
+    const numbers = nodes
       .flatMap((n) => (isSummed(n.row, f, rows) ? n.children : [n.row]))
       .map((r) => normalizeValue(f, r.values[f.id]))
       .filter((v): v is number => typeof v === "number");
-    const suma = liczby.reduce((a, x) => a + x, 0);
+    const sum = numbers.reduce((a, x) => a + x, 0);
     const format = numberFormat(f);
-    if (kind === "sum") return { label: "suma", text: formatNumber(suma, format) };
-    return { label: "średnia", text: liczby.length ? formatNumber(Math.round((suma / liczby.length) * 10) / 10, format) : "—" };
+    if (kind === "sum") return { label: "suma", text: formatNumber(sum, format) };
+    return { label: "średnia", text: numbers.length ? formatNumber(Math.round((sum / numbers.length) * 10) / 10, format) : "—" };
   });
 }
 
-// ---------- Ustawienia i widoki ----------
 
-const lista = <T>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
-const obiekt = <T extends object>(x: unknown): T => (x && typeof x === "object" && !Array.isArray(x) ? x : {}) as T;
+const asArray = <T>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
+const asObject = <T extends object>(x: unknown): T => (x && typeof x === "object" && !Array.isArray(x) ? x : {}) as T;
 
-// Nazwy układów: zakładki, „+” i ustawienia widoku
 export const VIEW_NAMES: Record<ViewLayout, string> = { table: "Tabela", board: "Tablica", cards: "Karty", list: "Lista", calendar: "Kalendarz" };
 export const LAYOUTS = Object.keys(VIEW_NAMES) as ViewLayout[];
 
-const czyWidok = (x: unknown): x is TableView => !!x && typeof x === "object" && typeof (x as TableView).id === "string";
-const stanWidoku = (v: ViewState): ViewState => ({ layout: v.layout, filters: v.filters, sort: v.sort, hidden_field_ids: v.hidden_field_ids, group_by: v.group_by, date_field: v.date_field, hide_title: v.hide_title, grouping: v.grouping });
+const isView = (x: unknown): x is TableView => !!x && typeof x === "object" && typeof (x as TableView).id === "string";
+const viewStateOf = (v: ViewState): ViewState => ({ layout: v.layout, filters: v.filters, sort: v.sort, hidden_field_ids: v.hidden_field_ids, group_by: v.group_by, date_field: v.date_field, hide_title: v.hide_title, grouping: v.grouping });
 
-// Ustawienia bazy: brakujące klucze domyślne, bez śladów po usuniętych kolumnach. Dawny zapis (D 16): „Wszystkie” staje się
-// pierwszym widokiem, a zapisane widoki następnymi; otwarty widok bierze to, co było na ekranie.
+// Missing keys get defaults, and deleted columns leave no trace. Old format: "Wszystkie" becomes the first view and the
+// saved views come next; the open view takes what was on screen.
 export function readSettings(raw: unknown, fields: PageField[]): TableSettings {
-  const s = obiekt<Record<string, unknown>>(raw);
-  const jest = (id: string) => fields.some((f) => f.id === id);
-  const kolumna = (id: unknown) => (typeof id === "string" && jest(id) ? id : null);
-  const klucze = (x: unknown) => lista<unknown>(x).filter((k) => typeof k === "string");
-  const grupy = (x: unknown): Grouping | null => {
-    const g = obiekt<Partial<Grouping>>(x);
-    const pole = fields.find((f) => f.id === g.field_id);
-    if (!pole || !canGroup(pole)) return null;
-    return { field_id: pole.id, dir: g.dir === "desc" ? "desc" : "asc", order: klucze(g.order), hidden: klucze(g.hidden), collapsed: klucze(g.collapsed), hide_empty: g.hide_empty !== false };
+  const s = asObject<Record<string, unknown>>(raw);
+  const exists = (id: string) => fields.some((f) => f.id === id);
+  const fieldOrNull = (id: unknown) => (typeof id === "string" && exists(id) ? id : null);
+  const stringList = (x: unknown) => asArray<unknown>(x).filter((k) => typeof k === "string");
+  const readGrouping = (x: unknown): Grouping | null => {
+    const g = asObject<Partial<Grouping>>(x);
+    const field = fields.find((f) => f.id === g.field_id);
+    if (!field || !canGroup(field)) return null;
+    return { field_id: field.id, dir: g.dir === "desc" ? "desc" : "asc", order: stringList(g.order), hidden: stringList(g.hidden), collapsed: stringList(g.collapsed), hide_empty: g.hide_empty !== false };
   };
-  const stan = (x: unknown, layout: unknown): ViewState => {
-    const v = obiekt<Partial<ViewState>>(x);
+  const readState = (x: unknown, layout: unknown): ViewState => {
+    const v = asObject<Partial<ViewState>>(x);
     return {
       layout: LAYOUTS.includes(layout as ViewLayout) ? (layout as ViewLayout) : "table",
-      filters: lista<FilterCond>(v.filters).filter((c) => jest(c.field_id)),
-      sort: lista<SortKey>(v.sort).filter((k) => jest(k.field_id)),
-      hidden_field_ids: lista<string>(v.hidden_field_ids).filter((id) => fields.some((f) => f.id === id && !f.isTitle)),
-      group_by: kolumna(v.group_by),
-      date_field: kolumna(v.date_field),
+      filters: asArray<FilterCond>(v.filters).filter((c) => exists(c.field_id)),
+      sort: asArray<SortKey>(v.sort).filter((k) => exists(k.field_id)),
+      hidden_field_ids: asArray<string>(v.hidden_field_ids).filter((id) => fields.some((f) => f.id === id && !f.isTitle)),
+      group_by: fieldOrNull(v.group_by),
+      date_field: fieldOrNull(v.date_field),
       hide_title: v.hide_title === true,
-      grouping: grupy(v.grouping),
+      grouping: readGrouping(v.grouping),
     };
   };
-  const zapisane = lista<unknown>(s.views).filter(czyWidok);
+  const savedViews = asArray<unknown>(s.views).filter(isView);
   let views: TableView[];
-  if (s.version === 2) views = zapisane.map((v) => ({ id: v.id, name: v.name, icon: parseIcon(v.icon) ? v.icon : "", ...stan(v, v.layout) }));
+  if (s.version === 2) views = savedViews.map((v) => ({ id: v.id, name: v.name, icon: parseIcon(v.icon) ? v.icon : "", ...readState(v, v.layout) }));
   else {
-    const otwarty = zapisane.find((v) => v.id === s.active_view_id);
-    const naEkranie = { filters: s.filters, sort: s.sort, hidden_field_ids: s.hidden_field_ids };
-    // Najdawniejszy zapis nie miał all_view: filters i sort należały wtedy do „Wszystkich” także przy otwartym widoku
-    const wszystkie = otwarty && s.all_view ? { filters: [], ...obiekt<object>(s.all_view) } : naEkranie;
-    const pierwszy = { id: "all", name: "", icon: "", ...stan(wszystkie, s.layout) };
-    views = [{ ...pierwszy, name: VIEW_NAMES[pierwszy.layout] }];
-    for (const v of zapisane) views.push({ id: v.id, name: uniqueViewName(v.name, views), icon: "", ...stan(otwarty === v && s.all_view ? naEkranie : v, "table") });
+    const savedOpen = savedViews.find((v) => v.id === s.active_view_id);
+    const onScreen = { filters: s.filters, sort: s.sort, hidden_field_ids: s.hidden_field_ids };
+    // The oldest format had no all_view: filters and sort then belonged to "Wszystkie" even with a view open
+    const allView = savedOpen && s.all_view ? { filters: [], ...asObject<object>(s.all_view) } : onScreen;
+    const firstView = { id: "all", name: "", icon: "", ...readState(allView, s.layout) };
+    views = [{ ...firstView, name: VIEW_NAMES[firstView.layout] }];
+    for (const v of savedViews) views.push({ id: v.id, name: uniqueViewName(v.name, views), icon: "", ...readState(savedOpen === v && s.all_view ? onScreen : v, "table") });
   }
-  if (!views.length) views = [{ id: "all", name: VIEW_NAMES.table, icon: "", ...stan({}, "table") }];
-  const otwarty = views.find((v) => v.id === s.active_view_id) ?? views[0];
+  if (!views.length) views = [{ id: "all", name: VIEW_NAMES.table, icon: "", ...readState({}, "table") }];
+  const openView = views.find((v) => v.id === s.active_view_id) ?? views[0];
   return {
-    ...stanWidoku(otwarty),
+    ...viewStateOf(openView),
     views,
-    active_view_id: otwarty.id,
-    column_widths: Object.fromEntries(Object.entries(obiekt<Record<string, number>>(s.column_widths)).filter(([id]) => jest(id))),
+    active_view_id: openView.id,
+    column_widths: Object.fromEntries(Object.entries(asObject<Record<string, number>>(s.column_widths)).filter(([id]) => exists(id))),
   };
 }
 
-// Jedyna droga zmiany ustawień: klucze widoku trafiają do otwartego widoku, a `views` i `active_view_id` otwierają inny
+// The only way to change settings: view keys go to the open view, while `views` and `active_view_id` open another one
 export function applySettings(settings: TableSettings, patch: Partial<TableSettings>): TableSettings {
-  const { views = settings.views, active_view_id = settings.active_view_id, column_widths = settings.column_widths, ...widoku } = patch;
-  const otwarty = views.find((v) => v.id === active_view_id) ?? views[0];
-  const nowy = { ...otwarty, ...widoku };
-  return { ...stanWidoku(nowy), views: views.map((v) => (v === otwarty ? nowy : v)), active_view_id: nowy.id, column_widths };
+  const { views = settings.views, active_view_id = settings.active_view_id, column_widths = settings.column_widths, ...viewPatch } = patch;
+  const openView = views.find((v) => v.id === active_view_id) ?? views[0];
+  const next = { ...openView, ...viewPatch };
+  return { ...viewStateOf(next), views: views.map((v) => (v === openView ? next : v)), active_view_id: next.id, column_widths };
 }
 export const storedSettings = ({ views, active_view_id, column_widths }: TableSettings): StoredSettings => ({ version: 2, views, active_view_id, column_widths });
-// Ta sama zmiana we wszystkich widokach, np. po usunięciu kolumny
-export function mapViews(settings: TableSettings, zmiana: (v: TableView) => TableView): TableSettings {
-  return applySettings(settings, { views: settings.views.map(zmiana) });
+// The same change in every view, for example after a column is deleted
+export function mapViews(settings: TableSettings, patch: (v: TableView) => TableView): TableSettings {
+  return applySettings(settings, { views: settings.views.map(patch) });
 }
 
-// Liczba wierszy głównych pasujących do warunków (bez szukania), też gdy pasuje tylko podwiersz
+// Top-level rows matching the conditions (without search), also when only a child matches
 export function viewHits(filters: FilterCond[], fields: PageField[], rows: PageRow[], today: string): number {
   return topRows(rows).filter((r) => [r, ...childrenOf(r.id, rows)].some((x) => rowMatches(x, filters, fields, rows, today))).length;
 }
 
-// Grupować można po ośmiu typach kolumn Stron; sekret i kolumny z dawnych tabel odpadają
+// Grouping works on the eight column types of Pages; secrets and columns from old tables are out
 export const canGroup = (field: PageField): boolean => COLUMN_TYPES.some((t) => t.type === field.type);
-// „Ukryj puste grupy” zostaje przy zmianie kolumny
+// Hiding empty groups survives a change of the column
 export const newGrouping = (fieldId: string, old?: Grouping | null): Grouping => ({ field_id: fieldId, dir: "asc", order: [], hidden: [], collapsed: [], hide_empty: old?.hide_empty ?? true });
 
 export const MAX_VIEWS = 30;
 export function uniqueViewName(name: string, views: Pick<TableView, "name">[]): string {
-  let nazwa = name;
-  for (let i = 2; views.some((v) => sameText(v.name, nazwa)); i++) nazwa = `${name} ${i}`;
-  return nazwa;
+  let candidate = name;
+  for (let i = 2; views.some((v) => sameText(v.name, candidate)); i++) candidate = `${name} ${i}`;
+  return candidate;
 }
 export const newView = (layout: ViewLayout, views: TableView[] = []): TableView => ({
   id: crypto.randomUUID(),
@@ -660,57 +640,56 @@ export const newView = (layout: ViewLayout, views: TableView[] = []): TableView 
   grouping: null,
 });
 
-// Zmiany widoków zwracają to, co trzeba podać do store.setSettings
+// View changes return what store.setSettings takes
 export function addView(settings: TableSettings, layout: ViewLayout): Partial<TableSettings> {
   const v = newView(layout, settings.views);
   return { views: [...settings.views, v], active_view_id: v.id };
 }
 export function duplicateView(settings: TableSettings, id: string): Partial<TableSettings> {
   const i = settings.views.findIndex((v) => v.id === id);
-  const kopia = { ...settings.views[i], id: crypto.randomUUID(), name: uniqueViewName(settings.views[i].name, settings.views) };
-  return { views: settings.views.toSpliced(i + 1, 0, kopia), active_view_id: kopia.id };
+  const copy = { ...settings.views[i], id: crypto.randomUUID(), name: uniqueViewName(settings.views[i].name, settings.views) };
+  return { views: settings.views.toSpliced(i + 1, 0, copy), active_view_id: copy.id };
 }
-// Pusta nazwa zostawia starą
+// An empty name keeps the old one
 export function renameView(settings: TableSettings, id: string, name: string): Partial<TableSettings> {
-  const nazwa = name.trim().slice(0, 40);
-  return nazwa ? { views: settings.views.map((v) => (v.id === id ? { ...v, name: nazwa } : v)) } : {};
+  const trimmed = name.trim().slice(0, 40);
+  return trimmed ? { views: settings.views.map((v) => (v.id === id ? { ...v, name: trimmed } : v)) } : {};
 }
 export const setViewIcon = (settings: TableSettings, id: string, icon: string): Partial<TableSettings> => ({
   views: settings.views.map((v) => (v.id === id ? { ...v, icon } : v)),
 });
-// Ostatni widok zostaje
+// The last view stays
 export function removeView(settings: TableSettings, id: string): Partial<TableSettings> {
   const views = settings.views.filter((v) => v.id !== id);
   if (!views.length) return {};
   return { views, active_view_id: settings.active_view_id === id ? views[0].id : settings.active_view_id };
 }
-// Inny układ tego samego widoku; nazwa nadana od układu zmienia się razem z nim
+// Another layout of the same view; a name taken from the layout changes with it
 export function changeLayout(settings: TableSettings, layout: ViewLayout): Partial<TableSettings> {
-  const reszta = settings.views.filter((v) => v.id !== settings.active_view_id);
-  const obecna = settings.views.find((v) => v.id === settings.active_view_id)!.name;
-  const odUkladu = LAYOUTS.some((l) => sameText(VIEW_NAMES[l], obecna.replace(/ \d+$/, "")));
-  const views = settings.views.map((v) => (v.id === settings.active_view_id ? { ...v, layout, name: odUkladu && v.layout !== layout ? uniqueViewName(VIEW_NAMES[layout], reszta) : v.name } : v));
+  const rest = settings.views.filter((v) => v.id !== settings.active_view_id);
+  const current = settings.views.find((v) => v.id === settings.active_view_id)!.name;
+  const namedAfterLayout = LAYOUTS.some((l) => sameText(VIEW_NAMES[l], current.replace(/ \d+$/, "")));
+  const views = settings.views.map((v) => (v.id === settings.active_view_id ? { ...v, layout, name: namedAfterLayout && v.layout !== layout ? uniqueViewName(VIEW_NAMES[layout], rest) : v.name } : v));
   return { views };
 }
-// Kolumna, której widok potrzebuje, a baza jej nie ma (D 17); null = niczego nie brakuje
+// The column the view needs and the database lacks; null = nothing is missing
 export function neededColumn(layout: ViewLayout, fields: PageField[]): ColumnDraft | null {
-  const typ = layout === "board" && !boardField(fields) ? "status" : layout === "calendar" && !dateField(fields) ? "date" : null;
-  if (!typ) return null;
-  let name = typ === "status" ? "Status" : "Data";
-  for (let i = 2; fields.some((f) => sameText(f.name, name)); i++) name = `${typ === "status" ? "Status" : "Data"} ${i}`;
-  return draftWithType({ ...emptyDraft(), name }, typ, null, []);
+  const missingType = layout === "board" && !boardField(fields) ? "status" : layout === "calendar" && !dateField(fields) ? "date" : null;
+  if (!missingType) return null;
+  let name = missingType === "status" ? "Status" : "Data";
+  for (let i = 2; fields.some((f) => sameText(f.name, name)); i++) name = `${missingType === "status" ? "Status" : "Data"} ${i}`;
+  return draftWithType({ ...emptyDraft(), name }, missingType, null, []);
 }
 
-// ---------- Kolumny ----------
 
 export const linkField = (fields: PageField[]): PageField | undefined => fields.find((f) => f.type === "url");
-// Kolumna Tablicy: wybrana w widoku, inaczej Status przed Wyborem (r. 27)
+// The board column: chosen in the view, otherwise Status before a select
 export const boardField = (fields: PageField[], view?: Pick<ViewState, "group_by">): PageField | undefined =>
   fields.find((f) => f.id === view?.group_by && isPill(f.type)) ?? fields.find((f) => f.type === "status") ?? fields.find((f) => f.type === "select");
-// Kolumna Kalendarza: wybrana w widoku, inaczej ta z „Pokaż w Kalendarzu”, inaczej pierwsza Data
+// The calendar column: chosen in the view, otherwise the one shown in the Calendar, otherwise the first date
 export const dateField = (fields: PageField[], view?: Pick<ViewState, "date_field">): PageField | undefined =>
   fields.find((f) => f.id === view?.date_field && f.type === "date") ?? fields.find((f) => f.type === "date" && f.config.show_in_calendar === true) ?? fields.find((f) => f.type === "date");
-// Widok, który da się pokazać: po usunięciu potrzebnej kolumny Tablica i Kalendarz wracają do Tabeli
+// The view that can be shown: after the needed column is deleted, the board and calendar return to the table
 export function activeLayout(settings: TableSettings, fields: PageField[]): ViewLayout {
   const { layout } = settings;
   return (layout === "board" && !boardField(fields, settings)) || (layout === "calendar" && !dateField(fields, settings)) ? "table" : layout;
@@ -728,18 +707,17 @@ export function defaultWidth(field: PageField): number {
 export const columnWidth = (field: PageField, settings: TableSettings): number => settings.column_widths[field.id] ?? defaultWidth(field);
 export const visibleFields = (fields: PageField[], settings: TableSettings): PageField[] => fields.filter((f) => f.isTitle || !settings.hidden_field_ids.includes(f.id));
 
-// Kolejność id wszystkich kolumn po przeniesieniu jednej na miejsce `to` wśród widocznych; ukryte zostają na swoich miejscach
+// The order of all column ids after moving one to place `to` among the visible ones; hidden ones keep their places
 export function movedOrder(fields: PageField[], settings: TableSettings, id: string, to: number): string[] {
-  const widoczne = visibleFields(fields, settings).map((f) => f.id);
-  const nowe = widoczne.filter((x) => x !== id);
-  nowe.splice(Math.max(0, Math.min(to, nowe.length)), 0, id);
+  const visible = visibleFields(fields, settings).map((f) => f.id);
+  const others = visible.filter((x) => x !== id);
+  others.splice(Math.max(0, Math.min(to, others.length)), 0, id);
   let i = 0;
-  return fields.map((f) => (widoczne.includes(f.id) ? nowe[i++] : f.id));
+  return fields.map((f) => (visible.includes(f.id) ? others[i++] : f.id));
 }
 
-// match: wartość w tekście, z której powstała opcja przy zmianie typu na Wybór albo Status
+// match: the text value an option came from when the type changed to select or Status
 export type DraftOption = FieldOption & { match?: string };
-// Kolumna w okienku „Nowa kolumna” i „Edycja kolumny”
 export type ColumnDraft = {
   name: string;
   type: PageFieldType;
@@ -747,11 +725,11 @@ export type ColumnDraft = {
   format: NumberFormat;
   show: "num" | "bar" | "ring";
   color: number;
-  // Tekst z pola „Pełne wypełnienie to”; "" = największa w kolumnie
+  // "" = the largest in the column
   max: string;
   sum: "none" | "sum" | "avg";
   calendar: boolean;
-  // Id opcji z chwili otwarcia okienka: serwer odrzuci zapis, gdy w bazie doszły inne
+  // Option ids from when the popover opened: the server rejects the save when the database has gained others
   known?: string[];
 };
 export const NEW_OPTIONS_TEXT = { status: "Do zrobienia, W trakcie, Gotowe", select: "Praca, Nauka, Dom" };
@@ -773,68 +751,67 @@ export function draftOf(field: PageField): ColumnDraft {
   };
 }
 
-// Trzy domyślne statusy mają kolory od znaczenia, nie od miejsca: zielony tylko dla „Gotowe”
-const KOLOR_STATUSU: Record<string, number> = { "do zrobienia": 2, "w trakcie": 1, gotowe: 0 };
-const makeOptions = (nazwy: string[], type: "select" | "status"): DraftOption[] =>
-  nazwy.map((label, i) => ({ id: crypto.randomUUID(), label, color: (type === "status" && PAL[KOLOR_STATUSU[label.toLowerCase()]]?.[2]) || optionColor(type, i) }));
-// Opcje z listy po przecinku, bez powtórzeń
+// The three default statuses get colors by meaning, not by place: green only for "Gotowe"
+const STATUS_TONES: Record<string, number> = { "do zrobienia": 2, "w trakcie": 1, gotowe: 0 };
+const makeOptions = (names: string[], type: "select" | "status"): DraftOption[] =>
+  names.map((label, i) => ({ id: crypto.randomUUID(), label, color: (type === "status" && OPTION_TONES[STATUS_TONES[label.toLowerCase()]]?.[2]) || optionColor(type, i) }));
+// A comma-separated list without repeats
 export function optionsFromText(text: string, type: "select" | "status"): DraftOption[] {
-  const nazwy = text.split(",").map((x) => x.trim()).filter(Boolean);
-  return makeOptions(nazwy.filter((n, i) => nazwy.findIndex((x) => sameText(x, n)) === i), type);
+  const names = text.split(",").map((x) => x.trim()).filter(Boolean);
+  return makeOptions(names.filter((n, i) => names.findIndex((x) => sameText(x, n)) === i), type);
 }
-// Pusta opcja na koniec listy w okienku
 export function withNewOption(draft: ColumnDraft): ColumnDraft {
   return { ...draft, options: [...draft.options, { id: crypto.randomUUID(), label: "", color: optionColor(draft.type === "status" ? "status" : "select", draft.options.length) }] };
 }
 
-// Zmiana typu w okienku. Wybór i Status biorą opcje z wartości kolumny; `field` null = nowa kolumna.
+// A select and Status take their options from the column values; `field` null = a new column
 export function draftWithType(draft: ColumnDraft, type: PageFieldType, field: PageField | null, rows: PageRow[]): ColumnDraft {
   const d = { ...draft, type };
   if (type !== "select" && type !== "status") return d;
   if (!field) return { ...d, options: draft.options.length ? draft.options : optionsFromText(NEW_OPTIONS_TEXT[type], type) };
   if (isPill(field.type)) return { ...d, options: field.config.options ?? [] };
-  const teksty = new Map<string, string>();
+  const texts = new Map<string, string>();
   for (const r of rows) {
     const v = normalizeValue(field, r.values[field.id]);
     const t = plainText(v, field).trim().slice(0, 60);
-    if (isFilled(v) && t && !teksty.has(t.toLowerCase())) teksty.set(t.toLowerCase(), t);
+    if (isFilled(v) && t && !texts.has(t.toLowerCase())) texts.set(t.toLowerCase(), t);
   }
-  if (!teksty.size) return { ...d, options: makeOptions(type === "status" ? ["Do zrobienia", "W trakcie", "Gotowe"] : ["Opcja 1", "Opcja 2"], type) };
-  return { ...d, options: makeOptions([...teksty.values()], type).map((o) => ({ ...o, match: o.label })) };
+  if (!texts.size) return { ...d, options: makeOptions(type === "status" ? ["Do zrobienia", "W trakcie", "Gotowe"] : ["Opcja 1", "Opcja 2"], type) };
+  return { ...d, options: makeOptions([...texts.values()], type).map((o) => ({ ...o, match: o.label })) };
 }
-// Zmiana formatu liczby: kwota zaczyna się sumować, procenty przestają
+// An amount starts being summed, percentages stop
 export function draftWithFormat(draft: ColumnDraft, format: NumberFormat): ColumnDraft {
   const sum = format === "percent" && draft.sum === "sum" ? "none" : isCurrency(format) && draft.sum === "none" ? "sum" : draft.sum;
   return { ...draft, format, sum };
 }
 
 export const MAX_OPTIONS = 100;
-// Komunikaty przy polach okienka; pusty obiekt = można zapisać
+// An empty object = it can be saved
 export function draftErrors(draft: ColumnDraft, fields: PageField[], fieldId: string | null = null): { name?: string; options?: string; max?: string } {
-  const bledy: { name?: string; options?: string; max?: string } = {};
-  if (!draft.name.trim()) bledy.name = "Wpisz nazwę kolumny.";
-  else if (fields.some((f) => f.id !== fieldId && sameText(f.name, draft.name))) bledy.name = "Taka kolumna już jest.";
+  const errors: { name?: string; options?: string; max?: string } = {};
+  if (!draft.name.trim()) errors.name = "Wpisz nazwę kolumny.";
+  else if (fields.some((f) => f.id !== fieldId && sameText(f.name, draft.name))) errors.name = "Taka kolumna już jest.";
   if (isPill(draft.type)) {
-    const nazwy = draft.options.map((o) => o.label.trim().toLowerCase());
-    if (!nazwy.length) bledy.options = "Dodaj co najmniej jedną opcję.";
-    else if (nazwy.some((n) => !n)) bledy.options = "Wpisz nazwę każdej opcji.";
-    else if (new Set(nazwy).size < nazwy.length) bledy.options = "Dwie opcje mają tę samą nazwę.";
-    else if (nazwy.length > MAX_OPTIONS) bledy.options = `Kolumna może mieć najwyżej ${MAX_OPTIONS} opcji.`;
+    const labels = draft.options.map((o) => o.label.trim().toLowerCase());
+    if (!labels.length) errors.options = "Dodaj co najmniej jedną opcję.";
+    else if (labels.some((n) => !n)) errors.options = "Wpisz nazwę każdej opcji.";
+    else if (new Set(labels).size < labels.length) errors.options = "Dwie opcje mają tę samą nazwę.";
+    else if (labels.length > MAX_OPTIONS) errors.options = `Kolumna może mieć najwyżej ${MAX_OPTIONS} opcji.`;
   }
-  if (draft.type === "number" && draft.show !== "num" && draft.max !== "" && !((toNumber(draft.max) ?? 0) > 0)) bledy.max = "Wpisz liczbę większą od zera.";
-  return bledy;
+  if (draft.type === "number" && draft.show !== "num" && draft.max !== "" && !((toNumber(draft.max) ?? 0) > 0)) errors.max = "Wpisz liczbę większą od zera.";
+  return errors;
 }
 
-// Ustawienia pola z okienka; `stare` zachowuje rolę z szablonu, wartości domyślne i napis pustej nazwy
-export function draftConfig(draft: ColumnDraft, stare: PageField | null): FieldConfig {
-  const tenSam = stare && (stare.type === draft.type || (isPill(stare.type) && isPill(draft.type))) ? stare.config : null;
+// `oldField` keeps the template role, the defaults and the text of an empty name
+export function draftConfig(draft: ColumnDraft, oldField: PageField | null): FieldConfig {
+  const keptConfig = oldField && (oldField.type === draft.type || (isPill(oldField.type) && isPill(draft.type))) ? oldField.config : null;
   const c: FieldConfig = {};
-  if (stare?.config.empty_label !== undefined) c.empty_label = stare.config.empty_label;
-  if (tenSam?.role) c.role = tenSam.role;
-  if (tenSam?.default_checked !== undefined) c.default_checked = tenSam.default_checked;
+  if (oldField?.config.empty_label !== undefined) c.empty_label = oldField.config.empty_label;
+  if (keptConfig?.role) c.role = keptConfig.role;
+  if (keptConfig?.default_checked !== undefined) c.default_checked = keptConfig.default_checked;
   if (isPill(draft.type)) {
     c.options = draft.options.map(({ id, label, color, role }) => ({ id, label: label.trim(), color, ...(role && { role }) }));
-    if (c.options.some((o) => o.id === tenSam?.default_option)) c.default_option = tenSam!.default_option;
+    if (c.options.some((o) => o.id === keptConfig?.default_option)) c.default_option = keptConfig!.default_option;
   }
   if (draft.type === "number") {
     c.number_format = draft.format;
@@ -847,7 +824,6 @@ export function draftConfig(draft: ColumnDraft, stare: PageField | null): FieldC
   if (draft.type === "date" && draft.calendar) c.show_in_calendar = true;
   return c;
 }
-// Nowa kolumna z okienka
 export const fieldFromDraft = (draft: ColumnDraft, id: string, position: number): PageField => ({
   id,
   name: draft.name.trim(),
@@ -856,7 +832,7 @@ export const fieldFromDraft = (draft: ColumnDraft, id: string, position: number)
   position,
   isTitle: false,
 });
-// „Zapisz” pojawia się dopiero po zmianie
+// Saving is offered only after a change
 export function draftChanged(draft: ColumnDraft, field: PageField): boolean {
   const start = draftOf(field);
   if (draft.name !== field.name || draft.type !== field.type) return true;
@@ -864,11 +840,11 @@ export function draftChanged(draft: ColumnDraft, field: PageField): boolean {
   return JSON.stringify(draftConfig(draft, field)) !== JSON.stringify(draftConfig(start, field));
 }
 
-// Odznaczony Checkbox to puste pole: nie ma czego przenosić
+// A cleared checkbox is an empty field: there is nothing to carry over
 const isFilled = (v: CellValue) => v !== null && v !== false;
 
-// Kolumna i wartości po zapisie okienka. `values` ma tylko wiersze, które się zmieniają (null = pole będzie puste);
-// `lost` z `full` wypełnionych pól nie pasuje do nowego typu. Podaj też podwiersze.
+// The column and values after the popover is saved. `values` holds only the rows that change (null = the field will be
+// empty); `lost` of the `full` filled fields do not fit the new type. Pass children too.
 export function planColumnChange(
   field: PageField,
   draft: ColumnDraft,
@@ -877,53 +853,53 @@ export function planColumnChange(
   const values: Record<string, CellValue> = {};
   let lost = 0;
   let full = 0;
-  // Kolumna nazwy zmienia tylko nazwę (r. 11)
+  // The name column changes only its name
   if (field.isTitle) return { field: { ...field, name: draft.name.trim() }, values, lost, full };
-  const nowe: PageField = { ...field, name: draft.name.trim(), type: draft.type, config: draftConfig(draft, field) };
+  const next: PageField = { ...field, name: draft.name.trim(), type: draft.type, config: draftConfig(draft, field) };
   for (const r of rows) {
     const v = normalizeValue(field, r.values[field.id]);
     if (!isFilled(v)) {
-      // Pod nowym typem nie zostaje ani false, ani wartość, której stary typ nie rozumiał
-      if (nowe.type !== field.type && r.values[field.id] !== undefined) values[r.id] = null;
+      // Under the new type neither false nor a value the old type did not understand may stay
+      if (next.type !== field.type && r.values[field.id] !== undefined) values[r.id] = null;
       continue;
     }
     full += 1;
-    const w = converted(v, field, draft);
-    if (w === undefined) lost += 1;
-    if (w !== v) values[r.id] = w ?? null;
+    const result = converted(v, field, draft);
+    if (result === undefined) lost += 1;
+    if (result !== v) values[r.id] = result ?? null;
   }
-  return { field: nowe, values, lost, full };
+  return { field: next, values, lost, full };
 }
-// undefined = wartość nie pasuje do nowego typu
+// undefined = the value does not fit the new type
 function converted(v: CellValue, field: PageField, draft: ColumnDraft): CellValue | undefined {
   const { type } = draft;
-  const tekst = plainText(v, field).trim();
+  const text = plainText(v, field).trim();
   if (isPill(type)) {
     if (isPill(field.type)) return draft.options.some((o) => o.id === v) ? v : undefined;
-    return draft.options.find((o) => sameText(o.match ?? o.label, tekst.slice(0, 60)))?.id;
+    return draft.options.find((o) => sameText(o.match ?? o.label, text.slice(0, 60)))?.id;
   }
   if (type === field.type) return v;
-  const n = field.type === "checkbox" ? 1 : isRecurringValue(v) ? v.amount : toNumber(tekst);
+  const n = field.type === "checkbox" ? 1 : isRecurringValue(v) ? v.amount : toNumber(text);
   switch (type) {
     case "text":
-      return tekst;
+      return text;
     case "url":
-      return adresZKoncowka(tekst) ? tekst : undefined;
+      return isStrictLink(text) ? text : undefined;
     case "date":
-      return toIso(tekst) ?? undefined;
+      return toIso(text) ?? undefined;
     case "checkbox":
-      if (/^(tak|true)$/i.test(tekst)) return true;
-      if (/^(nie|false)$/i.test(tekst)) return false;
+      if (/^(tak|true)$/i.test(text)) return true;
+      if (/^(nie|false)$/i.test(text)) return false;
       return n === null ? undefined : n > 0;
     case "rating":
-      // Ocena 0 to brak oceny, nie strata
+      // A rating of 0 is no rating, not a loss
       return n === null || n < 0 || n > 5 ? undefined : Math.round(n) || null;
     default:
       return n ?? undefined;
   }
 }
 
-// Ostrzeżenie w okienku przed zapisem; "" = nic nie przepadnie
+// The warning before saving; "" = nothing will be lost
 export function changeWarning(field: PageField, draft: ColumnDraft, rows: PageRow[]): string {
   const { lost, full } = planColumnChange(field, draft, rows);
   if (!lost) return "";
@@ -931,130 +907,130 @@ export function changeWarning(field: PageField, draft: ColumnDraft, rows: PageRo
   return `Usunięta opcja była w ${lost} ${lost === 1 ? "wierszu. To pole będzie puste." : "wierszach. Te pola będą puste."}`;
 }
 
-// Ustawienia tabeli po zmianie typu kolumny: jej sortowanie i warunki przestają pasować; null = bez zmian
+// Table settings after a column type change: its sorting and conditions no longer fit; null = no change
 export function settingsAfterChange(settings: TableSettings, old: PageField, next: PageField): TableSettings | null {
   if (old.type === next.type) return null;
-  const tenSam = filterKind(old) === filterKind(next);
+  const sameKind = filterKind(old) === filterKind(next);
   return mapViews(settings, (v) => ({
     ...v,
     sort: v.sort.filter((k) => k.field_id !== old.id),
-    filters: tenSam ? v.filters : v.filters.filter((c) => c.field_id !== old.id),
-    // Grupy innego typu mają inne klucze
+    filters: sameKind ? v.filters : v.filters.filter((c) => c.field_id !== old.id),
+    // Groups of another type have other keys
     grouping: v.grouping?.field_id === old.id ? newGrouping(old.id, v.grouping) : v.grouping,
   }));
 }
 
-// ---------- CSV ----------
 
 export const PARENT_HEADER = "Wiersz nadrzędny";
 export type Csv = { header: string[]; rows: string[][] };
-// Numer kolumny „Wiersz nadrzędny” z naszego eksportu; -1 = nie ma. W dopasowaniu kolumn jej nie pokazuj.
+// The index of the "Wiersz nadrzędny" column of our export; -1 = none. Do not show it when matching columns.
 export const parentColumn = (header: string[]): number => header.findIndex((h) => h.trim() === PARENT_HEADER);
 
-// Plik CSV strony: wiersz główny, pod nim jego podwiersze z nazwą nadrzędnego w dodatkowej kolumnie (r. 25). ids null = cała tabela.
+// A top-level row, then its children with the parent name in an extra column. ids null = the whole table.
 export function exportCsv(title: string, fields: PageField[], rows: PageRow[], ids: readonly string[] | null): { name: string; text: string; count: number } {
-  const wybrane = ids && new Set(ids);
-  const nadrzedny: PageField = { id: "nadrzedny", name: PARENT_HEADER, type: "text", config: {}, position: fields.length, isTitle: false };
-  const poKolei = topRows(rows)
-    .flatMap((r) => [{ r, rodzic: null as string | null }, ...childrenOf(r.id, rows).map((k) => ({ r: k, rodzic: rowTitle(r, fields) }))])
-    .filter(({ r }) => !wybrane || wybrane.has(r.id));
+  const chosen = ids && new Set(ids);
+  const parentField: PageField = { id: "parent", name: PARENT_HEADER, type: "text", config: {}, position: fields.length, isTitle: false };
+  const inOrder = topRows(rows)
+    .flatMap((r) => [{ r, parent: null as string | null }, ...childrenOf(r.id, rows).map((child) => ({ r: child, parent: rowTitle(r, fields) }))])
+    .filter(({ r }) => !chosen || chosen.has(r.id));
   const text = toCsv(
-    poKolei.some((x) => x.rodzic !== null) ? [...fields, nadrzedny] : fields,
-    poKolei.map(({ r, rodzic }) => ({ ...r, values: { ...Object.fromEntries(fields.map((f) => [f.id, cellValue(r, f, rows)])), nadrzedny: rodzic } })),
+    inOrder.some((x) => x.parent !== null) ? [...fields, parentField] : fields,
+    inOrder.map(({ r, parent }) => ({ ...r, values: { ...Object.fromEntries(fields.map((f) => [f.id, cellValue(r, f, rows)])), parent } })),
   );
-  const name = bezOgonkow(title.trim() || "Bez tytułu").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "strona";
-  return { name: `${name}.csv`, text, count: poKolei.length };
+  const name = foldText(title.trim() || "Bez tytułu").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "strona";
+  return { name: `${name}.csv`, text, count: inOrder.length };
 }
 
 export type DetectedColumn = { name: string; type: PageFieldType; format?: NumberFormat; title: boolean; parent: boolean };
-// Kolumny i typy przy zakładaniu strony z pliku (r. 4). Kolumna nazwy to ta z nagłówkiem „Nazwa”, a bez niej pierwsza.
+// Columns and types when creating a page from a file. The name column is the one with the "Nazwa" header, otherwise the
+// first.
 export function detectColumns({ header, rows }: Csv): DetectedColumn[] {
-  const rodzic = parentColumn(header);
-  const nazwa = header.findIndex((h) => /^(nazwa|tytuł|name|title)$/i.test(h.trim()));
-  const tytul = nazwa >= 0 ? nazwa : rodzic === 0 ? 1 : 0;
-  const zajete: string[] = [];
+  const parentIndex = parentColumn(header);
+  const nameIndex = header.findIndex((h) => /^(nazwa|tytuł|name|title)$/i.test(h.trim()));
+  const titleIndex = nameIndex >= 0 ? nameIndex : parentIndex === 0 ? 1 : 0;
+  const taken: string[] = [];
   return header.map((h, i) => {
-    const name = freeName(h.trim().slice(0, 56) || `Kolumna ${i + 1}`, zajete);
-    zajete.push(name);
+    const name = freeName(h.trim().slice(0, 56) || `Kolumna ${i + 1}`, taken);
+    taken.push(name);
     const v = rows.map((r) => (r[i] ?? "").trim()).filter(Boolean);
-    const kazda = (rx: RegExp) => v.every((x) => rx.test(x));
-    const typ = (): Pick<DetectedColumn, "type" | "format"> => {
-      if (i === tytul || i === rodzic || !v.length) return { type: "text" };
-      if (kazda(/^[1-5]$/) && /ocena/i.test(h)) return { type: "rating" };
-      if (v.every((x) => toIso(dataZTekstu(x)) !== null)) return { type: "date" };
-      // Zero na początku i bardzo długie numery to kody, a nie liczby
-      if (v.every((x) => liczbaZTekstu(x) !== null && !/^0\d|\d{16}/.test(x))) {
-        const format = kazda(/(zł|pln)$/i) ? "pln" : kazda(/%$/) ? "percent" : kazda(/(€|eur)$/i) ? "eur" : kazda(/(\$|usd)$/i) ? "usd" : "plain";
+    const all = (rx: RegExp) => v.every((x) => rx.test(x));
+    const detectType = (): Pick<DetectedColumn, "type" | "format"> => {
+      if (i === titleIndex || i === parentIndex || !v.length) return { type: "text" };
+      if (all(/^[1-5]$/) && /ocena/i.test(h)) return { type: "rating" };
+      if (v.every((x) => toIso(parseDate(x)) !== null)) return { type: "date" };
+      // A leading zero and very long numbers are codes, not numbers
+      if (v.every((x) => parseNumber(x) !== null && !/^0\d|\d{16}/.test(x))) {
+        const format = all(/(zł|pln)$/i) ? "pln" : all(/%$/) ? "percent" : all(/(€|eur)$/i) ? "eur" : all(/(\$|usd)$/i) ? "usd" : "plain";
         return { type: "number", format };
       }
-      if (kazda(/^(tak|nie|true|false|yes|no|prawda|fałsz|x|✓)$/i)) return { type: "checkbox" };
-      if (v.every(adresZKoncowka)) return { type: "url" };
-      const rozne = new Set(v.map((x) => x.toLowerCase())).size;
-      return { type: rozne <= 12 && rozne < v.length && v.every((x) => x.length <= 60) ? "select" : "text" };
+      if (all(/^(tak|nie|true|false|yes|no|prawda|fałsz|x|✓)$/i)) return { type: "checkbox" };
+      if (v.every(isStrictLink)) return { type: "url" };
+      const distinct = new Set(v.map((x) => x.toLowerCase())).size;
+      return { type: distinct <= 12 && distinct < v.length && v.every((x) => x.length <= 60) ? "select" : "text" };
     };
-    return { name, title: i === tytul, parent: i === rodzic, ...typ() };
+    return { name, title: i === titleIndex, parent: i === parentIndex, ...detectType() };
   });
 }
-// „Uwagi”, „Uwagi 2”, „Uwagi 3”…
-function freeName(name: string, zajete: string[]): string {
+function freeName(name: string, taken: string[]): string {
   let n = name;
-  for (let i = 2; zajete.some((z) => sameText(z, n)); i++) n = `${name} ${i}`;
+  for (let i = 2; taken.some((other) => sameText(other, n)); i++) n = `${name} ${i}`;
   return n;
 }
 
 export type ImportPlan = {
-  // Pierwszy błąd dopasowania; wtedy nie ma czego dodać
+  // The first matching error; nothing can be added then
   error: string | null;
-  // Nazwy z pliku, które są już w tabeli
+  // Names from the file that are already in the table
   duplicates: string[];
   newFields: PageField[];
-  // Nowe opcje istniejących kolumn (id pola → opcje)
+  // New options of existing columns (field id → options)
   newOptions: Record<string, FieldOption[]>;
   rows: { id: string; parentId: string | null; position: number; values: Record<string, CellValue> }[];
 };
 
-// Które wiersze pliku dojdą i gdzie. parent: numer wiersza z pliku, id wiersza z tabeli albo null (wiersz główny).
+// Which file rows are added and where. parent: the index of a file row, the id of a table row or null (top level).
 type ImportOrder = { error: string | null; duplicates: string[]; map: CsvMapping; order: { i: number; parent: number | string | null }[] };
 function importOrder(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: PageRow[], skip: boolean): ImportOrder {
-  const pusty = { duplicates: [], map: [], order: [] };
-  const kolumnaRodzica = parentColumn(csv.header);
-  const map = mapping.filter((m) => m.column !== kolumnaRodzica && m.target.kind !== "skip");
-  const cele = map.flatMap((m) => (m.target.kind === "field" ? [m.target.field_id] : []));
-  const dwaRazy = cele.find((id, i) => cele.indexOf(id) !== i);
-  if (dwaRazy) return { ...pusty, error: `Kolumna „${fields.find((f) => f.id === dwaRazy)?.name ?? ""}” jest wybrana dwa razy.` };
-  const tytul = titleField(fields);
-  const kolumnaNazwy = map.find((m) => m.target.kind === "field" && m.target.field_id === tytul?.id);
-  if (!tytul || !kolumnaNazwy) return { ...pusty, error: `Wskaż, która kolumna pliku to „${tytul?.name ?? "Nazwa"}”.` };
+  const empty = { duplicates: [], map: [], order: [] };
+  const parentIndex = parentColumn(csv.header);
+  const map = mapping.filter((m) => m.column !== parentIndex && m.target.kind !== "skip");
+  const targets = map.flatMap((m) => (m.target.kind === "field" ? [m.target.field_id] : []));
+  const duplicated = targets.find((id, i) => targets.indexOf(id) !== i);
+  if (duplicated) return { ...empty, error: `Kolumna „${fields.find((f) => f.id === duplicated)?.name ?? ""}” jest wybrana dwa razy.` };
+  const title = titleField(fields);
+  const nameColumn = map.find((m) => m.target.kind === "field" && m.target.field_id === title?.id);
+  if (!title || !nameColumn) return { ...empty, error: `Wskaż, która kolumna pliku to „${title?.name ?? "Nazwa"}”.` };
 
-  const komorka = (i: number, kolumna: number) => (csv.rows[i][kolumna] ?? "").trim().toLowerCase();
-  const nazwaPliku = (i: number) => komorka(i, kolumnaNazwy.column);
-  const rodzicPliku = (i: number) => (kolumnaRodzica >= 0 ? komorka(i, kolumnaRodzica) : "");
-  const glowneStrony = new Map([...topRows(rows)].reverse().map((r) => [rowTitle(r, fields).trim().toLowerCase(), r.id]));
-  const numery = csv.rows.map((_, i) => i).filter((i) => csv.rows[i].some((k) => k.trim() !== ""));
-  // Rodzic z pliku, a gdy go tam nie ma, wiersz z tabeli; bez obu wiersz zostaje główny
-  const glownePliku = new Set(numery.filter((i) => !rodzicPliku(i)).map(nazwaPliku));
-  const podwiersz = (i: number) => rodzicPliku(i) !== "" && (glownePliku.has(rodzicPliku(i)) || glowneStrony.has(rodzicPliku(i)));
+  const cell = (i: number, column: number) => (csv.rows[i][column] ?? "").trim().toLowerCase();
+  const nameAt = (i: number) => cell(i, nameColumn.column);
+  const parentAt = (i: number) => (parentIndex >= 0 ? cell(i, parentIndex) : "");
+  const existingTop = new Map([...topRows(rows)].reverse().map((r) => [rowTitle(r, fields).trim().toLowerCase(), r.id]));
+  const indexes = csv.rows.map((_, i) => i).filter((i) => csv.rows[i].some((cell) => cell.trim() !== ""));
+  // The parent from the file, or from the table when the file has none; without either the row stays at the top level
+  const topInFile = new Set(indexes.filter((i) => !parentAt(i)).map(nameAt));
+  const isChild = (i: number) => parentAt(i) !== "" && (topInFile.has(parentAt(i)) || existingTop.has(parentAt(i)));
 
   const order: ImportOrder["order"] = [];
   const duplicates: string[] = [];
-  const gdzie = new Map<string, number | string>();
-  for (const i of numery.filter((x) => !podwiersz(x))) {
-    const n = nazwaPliku(i);
-    const obecny = n ? glowneStrony.get(n) : undefined;
-    if (obecny) duplicates.push(csv.rows[i][kolumnaNazwy.column].trim());
-    const pominiety = skip && obecny;
-    if (!pominiety) order.push({ i, parent: null });
-    if (!gdzie.has(n)) gdzie.set(n, pominiety || i);
+  const placedRows = new Map<string, number | string>();
+  for (const i of indexes.filter((x) => !isChild(x))) {
+    const n = nameAt(i);
+    const existing = n ? existingTop.get(n) : undefined;
+    if (existing) duplicates.push(csv.rows[i][nameColumn.column].trim());
+    const skipped = skip && existing;
+    if (!skipped) order.push({ i, parent: null });
+    if (!placedRows.has(n)) placedRows.set(n, skipped || i);
   }
-  for (const i of numery.filter(podwiersz)) {
-    const parent = gdzie.get(rodzicPliku(i)) ?? glowneStrony.get(rodzicPliku(i))!;
-    if (skip && typeof parent === "string" && childrenOf(parent, rows).some((k) => sameText(rowTitle(k, fields), nazwaPliku(i)))) continue;
+  for (const i of indexes.filter(isChild)) {
+    const parent = placedRows.get(parentAt(i)) ?? existingTop.get(parentAt(i))!;
+    if (skip && typeof parent === "string" && childrenOf(parent, rows).some((child) => sameText(rowTitle(child, fields), nameAt(i)))) continue;
     order.push({ i, parent });
   }
   return { error: null, duplicates, map, order };
 }
 
-// Podgląd importu w oknie: błąd dopasowania, powtórzone nazwy, liczba wierszy, które dojdą, i ostrzeżenia (numer kolumny pliku → tekst). Nie nadaje id.
+// Import preview: a matching error, repeated names, the number of rows to add, and warnings (file column index → text).
+// Assigns no ids.
 export function importPreview(
   csv: Csv,
   mapping: CsvMapping,
@@ -1063,130 +1039,125 @@ export function importPreview(
   skip: boolean,
 ): { error: string | null; duplicates: string[]; count: number; warnings: Record<number, string> } {
   const { error, duplicates, map, order } = importOrder(csv, mapping, fields, rows, skip);
-  const pliku = order.map((o) => csv.rows[o.i]);
-  const wartosci = csvToValues(pliku, map, fields).rows;
+  const fileRows = order.map((o) => csv.rows[o.i]);
+  const values = csvToValues(fileRows, map, fields).rows;
   const warnings: Record<number, string> = {};
   for (const { column, target } of map) {
     if (target.kind !== "field") continue;
-    const pelne = wartosci.filter((_, i) => (pliku[i][column] ?? "").trim() !== "");
-    const zle = pelne.filter((w) => w[target.field_id] === null).length;
-    if (zle) warnings[column] = `Nie pasuje do typu kolumny: ${zle} z ${pelne.length}. ${zle === 1 ? "To pole będzie puste." : "Te pola będą puste."}`;
+    const filled = values.filter((_, i) => (fileRows[i][column] ?? "").trim() !== "");
+    const failed = filled.filter((values) => values[target.field_id] === null).length;
+    if (failed) warnings[column] = `Nie pasuje do typu kolumny: ${failed} z ${filled.length}. ${failed === 1 ? "To pole będzie puste." : "Te pola będą puste."}`;
   }
   return { error, duplicates, count: order.length, warnings };
 }
 
-// Co doda import (r. 25). skip = „Pomiń wiersze, które już są”.
-// Każde wywołanie nadaje nowe id, więc do store.importRows daj plan policzony raz, przy kliknięciu.
+// What the import adds. skip = leave out rows that are already there. Every call assigns new ids, so give
+// store.importRows a plan computed once, on click.
 export function importPlan(csv: Csv, mapping: CsvMapping, fields: PageField[], rows: PageRow[], skip: boolean): ImportPlan {
   const { error, duplicates, map, order } = importOrder(csv, mapping, fields, rows, skip);
-  const tytul = titleField(fields);
-  if (error || !tytul) return { error, duplicates: [], newFields: [], newOptions: {}, rows: [] };
+  const title = titleField(fields);
+  if (error || !title) return { error, duplicates: [], newFields: [], newOptions: {}, rows: [] };
 
-  const przeczytane = csvToValues(csv.rows, map, fields);
-  // Nowe kolumny dostają id już tutaj, więc wiersze od razu do nich pasują
+  const converted = csvToValues(csv.rows, map, fields);
+  // New columns get their ids here, so the rows fit them at once
   const newFields: PageField[] = [];
-  const idKlucza: Record<string, string> = {};
-  let pozycjaPola = Math.max(-1, ...fields.map((f) => f.position));
+  const idByKey: Record<string, string> = {};
+  let fieldPosition = Math.max(-1, ...fields.map((f) => f.position));
   for (const m of map) {
     if (m.target.kind !== "new") continue;
-    const klucz = `new:${newFields.length}`;
+    const key = `new:${newFields.length}`;
     const { type } = m.target;
-    idKlucza[klucz] = crypto.randomUUID();
+    idByKey[key] = crypto.randomUUID();
     newFields.push({
-      id: idKlucza[klucz],
+      id: idByKey[key],
       name: freeName(m.target.name.slice(0, 56), [...fields, ...newFields].map((f) => f.name)),
       type,
-      config: isPill(type) ? { options: recolored(przeczytane.newOptions[klucz] ?? [], type, 0) } : {},
-      position: ++pozycjaPola,
+      config: isPill(type) ? { options: recolored(converted.newOptions[key] ?? [], type, 0) } : {},
+      position: ++fieldPosition,
       isTitle: false,
     });
   }
   const newOptions: Record<string, FieldOption[]> = {};
   for (const f of fields) {
-    const nowe = przeczytane.newOptions[f.id];
-    if (nowe?.length) newOptions[f.id] = recolored(nowe, f.type, f.config.options?.length ?? 0);
+    const added = converted.newOptions[f.id];
+    if (added?.length) newOptions[f.id] = recolored(added, f.type, f.config.options?.length ?? 0);
   }
 
   const ids = new Map<number, string>();
-  const od = rows.reduce((m, r) => Math.max(m, r.position), -1) + 1;
-  const wynik = order.map(({ i, parent }, n): ImportPlan["rows"][number] => {
+  const firstPosition = rows.reduce((m, r) => Math.max(m, r.position), -1) + 1;
+  const result = order.map(({ i, parent }, n): ImportPlan["rows"][number] => {
     const id = crypto.randomUUID();
     ids.set(i, id);
     const values: Record<string, CellValue> = {};
-    for (const [k, v] of Object.entries(przeczytane.rows[i])) if (v !== null && v !== undefined) values[idKlucza[k] ?? k] = v as CellValue;
-    values[tytul.id] ??= tytul.config.empty_label ?? "Bez nazwy";
-    // Wiersz główny stoi w `order` przed swoimi podwierszami, więc ma już id
-    return { id, parentId: typeof parent === "number" ? ids.get(parent)! : parent, position: od + n, values };
+    for (const [k, v] of Object.entries(converted.rows[i])) if (v !== null && v !== undefined) values[idByKey[k] ?? k] = v as CellValue;
+    values[title.id] ??= title.config.empty_label ?? "Bez nazwy";
+    // A top-level row stands in `order` before its children, so it already has an id
+    return { id, parentId: typeof parent === "number" ? ids.get(parent)! : parent, position: firstPosition + n, values };
   });
-  return { error: null, duplicates, newFields, newOptions, rows: wynik };
+  return { error: null, duplicates, newFields, newOptions, rows: result };
 }
-const recolored = (opcje: FieldOption[], type: FieldType, od: number): FieldOption[] =>
-  opcje.map((o, i) => ({ ...o, color: optionColor(type === "status" ? "status" : "select", od + i) }));
+const recolored = (options: FieldOption[], type: FieldType, startIndex: number): FieldOption[] =>
+  options.map((o, i) => ({ ...o, color: optionColor(type === "status" ? "status" : "select", startIndex + i) }));
 
-// Pola i wiersze nowej strony z pliku CSV (r. 4)
 export function pageFromCsv(csv: Csv): { fields: PageField[]; rows: ImportPlan["rows"] } {
-  const kolumny = detectColumns(csv);
-  const tytul: PageField = {
+  const columns = detectColumns(csv);
+  const title: PageField = {
     id: crypto.randomUUID(),
-    name: kolumny.find((k) => k.title)?.name ?? "Nazwa",
+    name: columns.find((c) => c.title)?.name ?? "Nazwa",
     type: "text",
     config: { empty_label: "Bez nazwy" },
     position: 0,
     isTitle: true,
   };
-  const mapping: CsvMapping = kolumny.map((k, column) => ({
+  const mapping: CsvMapping = columns.map((c, column) => ({
     column,
-    target: k.title ? { kind: "field", field_id: tytul.id } : k.parent ? { kind: "skip" } : { kind: "new", name: k.name, type: k.type },
+    target: c.title ? { kind: "field", field_id: title.id } : c.parent ? { kind: "skip" } : { kind: "new", name: c.name, type: c.type },
   }));
-  const plan = importPlan(csv, mapping, [tytul], [], false);
-  const nowe = kolumny.filter((k) => !k.title && !k.parent);
+  const plan = importPlan(csv, mapping, [title], [], false);
+  const newColumns = columns.filter((c) => !c.title && !c.parent);
   return {
-    fields: [tytul, ...plan.newFields.map((f, i) => (f.type === "number" ? { ...f, config: { number_format: nowe[i].format } } : f))],
+    fields: [title, ...plan.newFields.map((f, i) => (f.type === "number" ? { ...f, config: { number_format: newColumns[i].format } } : f))],
     rows: plan.rows,
   };
 }
 
-// ---------- Filmy i seriale ----------
 
-const rola = (fields: PageField[], role: NonNullable<FieldConfig["role"]>) => fields.find((f) => f.config.role === role);
-const maRole = (row: PageRow, field: PageField | undefined, role: OptionRole) =>
+const fieldWithRole = (fields: PageField[], role: NonNullable<FieldConfig["role"]>) => fields.find((f) => f.config.role === role);
+const hasRole = (row: PageRow, field: PageField | undefined, role: OptionRole) =>
   !!field?.config.options?.some((o) => o.role === role && o.id === row.values[field.id]);
-// Serial, który oglądam (r. 18)
-export const watching = (row: PageRow, fields: PageField[]): boolean => maRole(row, rola(fields, "kind"), "series") && maRole(row, rola(fields, "status"), "watching");
+export const watching = (row: PageRow, fields: PageField[]): boolean => hasRole(row, fieldWithRole(fields, "kind"), "series") && hasRole(row, fieldWithRole(fields, "status"), "watching");
 
 export type EpisodeChange = { values: Record<string, number>; toast: string };
-// „+1 odcinek”; null = przycisku nie ma
+// null = no button
 export function nextEpisode(row: PageRow, fields: PageField[]): EpisodeChange | null {
-  const odcinek = rola(fields, "episode");
-  if (odcinek?.type !== "number" || !watching(row, fields)) return null;
-  const n = (toNumber(row.values[odcinek.id]) ?? 0) + 1;
-  const sezon = rola(fields, "season");
-  return { values: { [odcinek.id]: n }, toast: `${rowTitle(row, fields)} · sezon ${(sezon && toNumber(row.values[sezon.id])) || 1}, odcinek ${n}` };
+  const episode = fieldWithRole(fields, "episode");
+  if (episode?.type !== "number" || !watching(row, fields)) return null;
+  const n = (toNumber(row.values[episode.id]) ?? 0) + 1;
+  const season = fieldWithRole(fields, "season");
+  return { values: { [episode.id]: n }, toast: `${rowTitle(row, fields)} · sezon ${(season && toNumber(row.values[season.id])) || 1}, odcinek ${n}` };
 }
-// „Koniec sezonu”; null = przycisku nie ma
+// null = no button
 export function endSeason(row: PageRow, fields: PageField[]): EpisodeChange | null {
-  const odcinek = rola(fields, "episode");
-  const sezon = rola(fields, "season");
-  if (odcinek?.type !== "number" || sezon?.type !== "number" || !watching(row, fields)) return null;
-  const s = (toNumber(row.values[sezon.id]) || 1) + 1;
-  return { values: { [sezon.id]: s, [odcinek.id]: 1 }, toast: `${rowTitle(row, fields)} · koniec sezonu, teraz sezon ${s}, odcinek 1` };
+  const episode = fieldWithRole(fields, "episode");
+  const season = fieldWithRole(fields, "season");
+  if (episode?.type !== "number" || season?.type !== "number" || !watching(row, fields)) return null;
+  const s = (toNumber(row.values[season.id]) || 1) + 1;
+  return { values: { [season.id]: s, [episode.id]: 1 }, toast: `${rowTitle(row, fields)} · koniec sezonu, teraz sezon ${s}, odcinek 1` };
 }
 
-// ---------- Karty i Tablica ----------
 
-// id "" = wiersze bez opcji
+// id "" = rows without an option
 export type BoardLane = { id: string; label: string; option: FieldOption | null; rows: PageRow[] };
-// Kolumny Tablicy w kolejności opcji; na końcu „Bez statusu” albo „Bez wyboru”, gdy są takie wiersze (r. 27)
-export function boardLanes(pole: PageField, tree: PageTree): BoardLane[] {
-  const lanes: BoardLane[] = (pole.config.options ?? []).map((o) => ({ id: o.id, label: o.label, option: o, rows: [] }));
-  const bez: BoardLane = { id: "", label: pole.type === "status" ? "Bez statusu" : "Bez wyboru", option: null, rows: [] };
-  for (const { row } of tree.nodes) (lanes.find((l) => l.id === row.values[pole.id]) ?? bez).rows.push(row);
-  return bez.rows.length ? [...lanes, bez] : lanes;
+// Board columns in option order; "Bez statusu" or "Bez wyboru" goes last when there are such rows
+export function boardLanes(column: PageField, tree: PageTree): BoardLane[] {
+  const lanes: BoardLane[] = (column.config.options ?? []).map((o) => ({ id: o.id, label: o.label, option: o, rows: [] }));
+  const unassigned: BoardLane = { id: "", label: column.type === "status" ? "Bez statusu" : "Bez wyboru", option: null, rows: [] };
+  for (const { row } of tree.nodes) (lanes.find((l) => l.id === row.values[column.id]) ?? unassigned).rows.push(row);
+  return unassigned.rows.length ? [...lanes, unassigned] : lanes;
 }
 
-// Właściwość pod nazwą na Karcie, Liście i Tablicy: plakietka opcji albo sam tekst
 export type RowProp = { id: string; text: string; option: FieldOption | null };
-// Widoczne kolumny bez nazwy i bez pustych. `skip`: kolumna, po której grupuje Tablica.
+// Visible columns without the name and empty ones. `skip`: the column the board groups by.
 export function rowProps(row: PageRow, fields: PageField[], settings: TableSettings, rows: PageRow[], skip?: string): RowProp[] {
   return visibleFields(fields, settings).flatMap((f): RowProp[] => {
     if (f.isTitle || f.id === skip) return [];
@@ -1196,35 +1167,33 @@ export function rowProps(row: PageRow, fields: PageField[], settings: TableSetti
       const option = f.config.options?.find((o) => o.id === v);
       return option ? [{ id: f.id, text: option.label, option }] : [];
     }
-    const sama = isMoney(f) || numberFormat(f) === "percent";
-    const text = f.type === "rating" ? "★".repeat(Number(v)) : f.type === "checkbox" ? `✓ ${f.name}` : f.type === "number" && !sama ? `${f.name} ${cellText(v, f)}` : cellText(v, f);
+    const bare = isMoney(f) || numberFormat(f) === "percent";
+    const text = f.type === "rating" ? "★".repeat(Number(v)) : f.type === "checkbox" ? `✓ ${f.name}` : f.type === "number" && !bare ? `${f.name} ${cellText(v, f)}` : cellText(v, f);
     return text ? [{ id: f.id, text, option: null }] : [];
   });
 }
 
-// Miesiąc widoku Kalendarz. `month` = „RRRR-MM”; tygodnie od poniedziałku, razem z dniami sąsiednich miesięcy.
+// `month` = "YYYY-MM"; weeks start on Monday and include days of the neighboring months.
 export type CalendarDay = { iso: string; day: number; outside: boolean; weekend: boolean; rows: PageRow[] };
 export function calendarDays(month: string, field: PageField, tree: PageTree): { days: CalendarDay[]; undated: number } {
-  const wszystkie = tree.nodes.flatMap((n) => [n.row, ...n.children]).filter((r) => tree.matching?.has(r.id) ?? true);
-  const wgDnia = new Map<string, PageRow[]>();
+  const matchingRows = tree.nodes.flatMap((n) => [n.row, ...n.children]).filter((r) => tree.matching?.has(r.id) ?? true);
+  const byDay = new Map<string, PageRow[]>();
   let undated = 0;
-  for (const r of wszystkie) {
+  for (const r of matchingRows) {
     const v = normalizeValue(field, r.values[field.id]);
     if (typeof v !== "string") undated += 1;
-    else wgDnia.set(v, [...(wgDnia.get(v) ?? []), r]);
+    else byDay.set(v, [...(byDay.get(v) ?? []), r]);
   }
   const [y, m] = month.split("-").map(Number);
-  const przed = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
-  const ile = Math.ceil((przed + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7) * 7;
-  const days = Array.from({ length: ile }, (_, i): CalendarDay => {
-    const d = new Date(Date.UTC(y, m - 1, 1 - przed + i));
+  const leadingDays = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const dayCount = Math.ceil((leadingDays + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7) * 7;
+  const days = Array.from({ length: dayCount }, (_, i): CalendarDay => {
+    const d = new Date(Date.UTC(y, m - 1, 1 - leadingDays + i));
     const iso = d.toISOString().slice(0, 10);
-    return { iso, day: d.getUTCDate(), outside: d.getUTCMonth() !== m - 1, weekend: i % 7 > 4, rows: wgDnia.get(iso) ?? [] };
+    return { iso, day: d.getUTCDate(), outside: d.getUTCMonth() !== m - 1, weekend: i % 7 > 4, rows: byDay.get(iso) ?? [] };
   });
   return { days, undated };
 }
 
-// ---------- Napisy ----------
 
-// „1 podwiersz”, „3 podwiersze”, „5 podwierszy”
 export const childrenLabel = (n: number): string => `${n} ${{ one: "podwiersz", few: "podwiersze", many: "podwierszy" }[rowsForm(n)]}`;

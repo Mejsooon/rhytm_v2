@@ -22,7 +22,7 @@ import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
-import { bezOgonkow } from "@/features/pages/table-model";
+import { foldText } from "@/features/pages/table-model";
 import { deleteBook, patchBook, restoreBook, undoBook, type BookUndo } from "./book-actions";
 import { BookCover } from "./book-cover";
 import { NO_AUTHOR, BOOK_STATUS, bookPct, thousands, type Book, type BookStatus, type LearnData } from "./model";
@@ -244,9 +244,9 @@ export function Library({
     }
   }
 
-  const query = bezOgonkow(search.trim());
+  const query = foldText(search.trim());
   const shown = data.books
-    .filter((b) => (tab === "all" || b.status === tab) && bezOgonkow(`${b.title} ${b.author}`).includes(query))
+    .filter((b) => (tab === "all" || b.status === tab) && foldText(`${b.title} ${b.author}`).includes(query))
     .sort(SORTS[sort].f);
 
   // Books being saved: a second click in a closing menu does not save again

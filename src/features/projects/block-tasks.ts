@@ -12,7 +12,7 @@ import { loadCalendarProfile, minutesNow } from "@/features/calendar/load-calend
 import { loadOccurrence } from "@/features/calendar/load-occurrence";
 import { isoDateSchema } from "@/features/calendar/schemas";
 import { weekdayOf } from "@/features/calendar/view-range";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
@@ -143,7 +143,7 @@ export async function setBlockTasks(
 ): Promise<{ ok: true; added: number; moved: number; undo: BlockTasksUndo } | { ok: false; message: string }> {
   const { supabase, userId } = await authenticate();
   const parsed = saveSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const { blockId, date, mode } = parsed.data;
   const chosen = new Set(parsed.data.taskIds);
 
@@ -157,7 +157,7 @@ export async function setBlockTasks(
     supabase.from("project_blocks").select("project_id").eq("block_id", blockId).maybeSingle(),
     supabase.from("tasks").select("id, block_id, occurrence_date, due_date, title, position, done, project_task_id, project_tasks(project_id)").eq("user_id", userId).eq("block_id", blockId).not("project_task_id", "is", null),
   ]);
-  if (link.error || list.error) return { ok: false, message: BLAD_ZAPISU };
+  if (link.error || list.error) return { ok: false, message: SAVE_ERROR };
   const projectId = link.data?.project_id ?? null;
 
   const undo: BlockTasksUndo = { inserted: [], moved: [], deleted: [] };
@@ -177,7 +177,7 @@ export async function setBlockTasks(
       .eq("user_id", userId)
       .eq("done", false)
       .in("project_task_id", toAdd);
-    if (rowsError) return { ok: false, message: BLAD_ZAPISU };
+    if (rowsError) return { ok: false, message: SAVE_ERROR };
     const ongoing = await ongoingRows(supabase, openRows, today, nowMin);
     const places = new Map(tasks.map((t) => [t.id, [...ongoing.filter((row) => row.project_task_id === t.id).map((row) => row.id), ...t.future.map((b) => b.rowId)]]));
     const toMove = tasks.filter((t) => places.get(t.id)!.length > 0);
@@ -185,9 +185,9 @@ export async function setBlockTasks(
     if (toMove.length > 0) {
       const ids = toMove.map((t) => places.get(t.id)![0]);
       const { data: rowsBefore, error } = await supabase.from("tasks").select("id, block_id, occurrence_date, due_date, title, position, project_task_id").in("id", [...ids, ...surplus]);
-      if (error) return { ok: false, message: BLAD_ZAPISU };
+      if (error) return { ok: false, message: SAVE_ERROR };
       const { error: moveError } = await supabase.from("tasks").update({ block_id: blockId, occurrence_date: date, due_date: o.date }).in("id", ids);
-      if (moveError) return { ok: false, message: BLAD_ZAPISU };
+      if (moveError) return { ok: false, message: SAVE_ERROR };
       undo.moved = z.array(rowSchema).parse(rowsBefore.filter((row) => ids.includes(row.id)));
       movedCount = ids.length;
       if (surplus.length > 0) {
@@ -231,7 +231,7 @@ export async function setBlockTasks(
 // An error halfway through: return what has already been written and show a generic error
 async function rollBack(supabase: SupabaseClient<Database>, userId: string, undo: BlockTasksUndo) {
   await restoreRows(supabase, userId, undo);
-  return { ok: false as const, message: BLAD_ZAPISU };
+  return { ok: false as const, message: SAVE_ERROR };
 }
 
 async function restoreRows(supabase: SupabaseClient<Database>, userId: string, undo: BlockTasksUndo): Promise<boolean> {
@@ -247,8 +247,8 @@ async function restoreRows(supabase: SupabaseClient<Database>, userId: string, u
 export async function undoBlockTasks(undo: BlockTasksUndo): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   const parsed = undoSchema.safeParse(undo);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
   const ok = await restoreRows(supabase, userId, parsed.data);
   refresh();
-  return ok ? { ok: true } : { ok: false, message: BLAD_ZAPISU };
+  return ok ? { ok: true } : { ok: false, message: SAVE_ERROR };
 }

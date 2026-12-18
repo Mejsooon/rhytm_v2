@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { SAVE_ERROR } from "@/features/pages/messages";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -79,7 +79,7 @@ function refresh() {
 // currentTripId: the trip the entry already has; it may stay even when it is in the trash
 async function checkTransaction(supabase: SupabaseClient<Database>, userId: string, input: TxInput, isNew: boolean, currentTripId: string | null) {
   const parsed = txInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false as const, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false as const, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const t = parsed.data;
   const accountIds = t.toAccountId === null ? [t.accountId] : [t.accountId, t.toAccountId];
   const [today, accounts, category, trip] = await Promise.all([
@@ -92,7 +92,7 @@ async function checkTransaction(supabase: SupabaseClient<Database>, userId: stri
       ? null
       : supabase.from("trips").select("in_money").eq("user_id", userId).eq("id", t.tripId).is("deleted_at", null).maybeSingle(),
   ]);
-  if (today === null || accounts.error || category?.error || trip?.error) return { ok: false as const, message: BLAD_ZAPISU };
+  if (today === null || accounts.error || category?.error || trip?.error) return { ok: false as const, message: SAVE_ERROR };
   if (t.date > today) return { ok: false as const, message: INVALID_DATE };
   // An edit also accepts an archived account: the entry may stay on it, and undo may return to it
   if (accounts.data.length < accountIds.length || (isNew && accounts.data.some((a) => a.archived_at !== null))) {
@@ -133,7 +133,7 @@ async function loadTransaction(
     .eq("outside", false)
     .is("deleted_at", null)
     .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   if (!data) return { ok: false, message: NO_TRANSACTION };
   if (data.kind === "correction") return { ok: false, message: "Korekty salda nie można zmienić." };
   return {
@@ -165,7 +165,7 @@ async function insertTransaction(supabase: SupabaseClient<Database>, userId: str
     .insert({ user_id: userId, ...checked.columns })
     .select("id")
     .single();
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true, id: data.id };
 }
@@ -201,7 +201,7 @@ export async function updateTransaction(id: string, input: TxInput): Promise<Act
     .eq("id", id)
     .eq("user_id", userId);
   // The database guards that booking refunds do not exceed the payments
-  if (error) return { ok: false, message: error.message === "refund_too_big" ? REFUND_TOO_BIG : BLAD_ZAPISU };
+  if (error) return { ok: false, message: error.message === "refund_too_big" ? REFUND_TOO_BIG : SAVE_ERROR };
   refresh();
   return { ok: true, before: previous };
 }
@@ -209,13 +209,13 @@ export async function updateTransaction(id: string, input: TxInput): Promise<Act
 async function setDeletedAt(ids: string[], deletedAt: string | null): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   const parsed = rowIdsSchema.safeParse(ids);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const { error } = await supabase
     .from("money_transactions")
     .update({ deleted_at: deletedAt })
     .eq("user_id", userId)
     .in("id", parsed.data);
-  if (error) return { ok: false, message: error.message === "refund_too_big" ? REFUND_TOO_BIG : BLAD_ZAPISU };
+  if (error) return { ok: false, message: error.message === "refund_too_big" ? REFUND_TOO_BIG : SAVE_ERROR };
   refresh();
   return { ok: true };
 }
@@ -227,9 +227,9 @@ export async function deleteTransactions(ids: string[]): Promise<ActionResult> {
 // Undo of adding and copying: gone at once, without the trash
 export async function discardTransaction(id: string): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: BLAD_ZAPISU };
+  if (!idSchema.safeParse(id).success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.from("money_transactions").delete().eq("id", id).eq("user_id", userId);
-  if (error) return { ok: false, message: error.message === "refund_too_big" ? REFUND_TOO_BIG : BLAD_ZAPISU };
+  if (error) return { ok: false, message: error.message === "refund_too_big" ? REFUND_TOO_BIG : SAVE_ERROR };
   refresh();
   return { ok: true };
 }
@@ -244,7 +244,7 @@ export async function duplicateTransaction(id: string): Promise<ActionResult> {
   const stored = await loadTransaction(supabase, userId, id);
   if (!stored.ok) return stored;
   const today = await todayFor(supabase, userId);
-  if (today === null) return { ok: false, message: BLAD_ZAPISU };
+  if (today === null) return { ok: false, message: SAVE_ERROR };
   return insertTransaction(supabase, userId, { ...stored.tx, date: today }, stored.tx.tripId);
 }
 
@@ -262,11 +262,11 @@ export async function saveLimit(
 ): Promise<ActionResult & { before?: LimitUndo }> {
   const { supabase, userId } = await authenticate();
   const parsed = limitSchema.safeParse(amount);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const today = await todayFor(supabase, userId);
-  if (!idSchema.safeParse(categoryId).success || today === null) return { ok: false, message: BLAD_ZAPISU };
+  if (!idSchema.safeParse(categoryId).success || today === null) return { ok: false, message: SAVE_ERROR };
   const noLimit = await hasNoLimit(supabase, userId, categoryId);
-  if (noLimit !== false) return { ok: false, message: noLimit ? NO_TRAVEL_LIMIT : BLAD_ZAPISU };
+  if (noLimit !== false) return { ok: false, message: noLimit ? NO_TRAVEL_LIMIT : SAVE_ERROR };
   const month = today.slice(0, 7);
 
   const { data: entry, error: readError } = await supabase
@@ -276,14 +276,14 @@ export async function saveLimit(
     .eq("category_id", categoryId)
     .eq("month", `${month}-01`)
     .maybeSingle();
-  if (readError) return { ok: false, message: BLAD_ZAPISU };
+  if (readError) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase
     .from("money_limits")
     .upsert(
       { user_id: userId, category_id: categoryId, month: `${month}-01`, amount: parsed.data === null ? null : parsed.data / 100 },
       { onConflict: "category_id,month" },
     );
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true, before: { month, entry: entry && { amount: entry.amount === null ? null : toCents(entry.amount) } } };
 }
@@ -292,7 +292,7 @@ export async function saveLimit(
 export async function undoLimit(categoryId: string, before: LimitUndo): Promise<ActionResult> {
   const { supabase, userId } = await authenticate();
   const parsed = limitUndoSchema.safeParse(before);
-  if (!idSchema.safeParse(categoryId).success || !parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!idSchema.safeParse(categoryId).success || !parsed.success) return { ok: false, message: SAVE_ERROR };
   const { entry } = parsed.data;
   const month = `${parsed.data.month}-01`;
   const { error } =
@@ -304,7 +304,7 @@ export async function undoLimit(categoryId: string, before: LimitUndo): Promise<
             { user_id: userId, category_id: categoryId, month, amount: entry.amount === null ? null : entry.amount / 100 },
             { onConflict: "category_id,month" },
           );
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   refresh();
   return { ok: true };
 }
@@ -322,10 +322,10 @@ export async function saveAccount(i: {
 }): Promise<ActionResult & { undo?: Json }> {
   const { supabase, userId } = await authenticate();
   const parsed = accountInputSchema.safeParse(i);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const input = parsed.data;
   const today = await todayFor(supabase, userId);
-  if (today === null) return { ok: false, message: BLAD_ZAPISU };
+  if (today === null) return { ok: false, message: SAVE_ERROR };
   if (input.startDate !== null && input.startDate > today) return { ok: false, message: INVALID_DATE };
 
   const { data, error } = await supabase.rpc("save_money_account", {
@@ -340,7 +340,7 @@ export async function saveAccount(i: {
   });
   if (error) {
     if (error.code === "23505") return { ok: false, message: ACCOUNT_TAKEN };
-    return { ok: false, message: error.message === "account_not_found" ? NO_ACCOUNT : BLAD_ZAPISU };
+    return { ok: false, message: error.message === "account_not_found" ? NO_ACCOUNT : SAVE_ERROR };
   }
   refresh();
   return { ok: true, id: (data as { id: string }).id, undo: data };
@@ -354,7 +354,7 @@ export async function removeAccount(id: string): Promise<ActionResult & { undo?:
   const { data, error } = await supabase.rpc("remove_money_account", { p_id: id });
   if (error) {
     if (error.message === "last_account") return { ok: false, message: LAST_ACCOUNT };
-    return { ok: false, message: error.message === "account_not_found" ? NO_ACCOUNT : BLAD_ZAPISU };
+    return { ok: false, message: error.message === "account_not_found" ? NO_ACCOUNT : SAVE_ERROR };
   }
   refresh();
   // deleted_at, not archived_at: an empty archived account has both
@@ -367,11 +367,11 @@ export async function unarchiveAccount(id: string): Promise<ActionResult & { und
   const { supabase, userId } = await authenticate();
   if (!idSchema.safeParse(id).success) return { ok: false, message: NO_ACCOUNT };
   const account = await supabase.from("money_accounts").select("*").eq("id", id).eq("user_id", userId).is("deleted_at", null).maybeSingle();
-  if (account.error) return { ok: false, message: BLAD_ZAPISU };
+  if (account.error) return { ok: false, message: SAVE_ERROR };
   if (!account.data) return { ok: false, message: NO_ACCOUNT };
 
   const { error } = await supabase.from("money_accounts").update({ archived_at: null }).eq("id", id).eq("user_id", userId);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   refresh();
   // The default account did not change, so undo leaves it alone
   return { ok: true, undo: { id, created: false, before: account.data, correction_id: null, default_before: null } };
@@ -379,12 +379,12 @@ export async function unarchiveAccount(id: string): Promise<ActionResult & { und
 
 export async function undoAccount(undo: Json): Promise<ActionResult> {
   const { supabase } = await authenticate();
-  if (!accountUndoSchema.safeParse(undo).success) return { ok: false, message: BLAD_ZAPISU };
+  if (!accountUndoSchema.safeParse(undo).success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.rpc("undo_money_account", { p_undo: undo });
   if (error) {
     if (error.code === "23503") return { ok: false, message: "Nie można cofnąć: są już z nim transakcje." };
     if (error.code === "23505") return { ok: false, message: ACCOUNT_TAKEN };
-    return { ok: false, message: error.message === "last_account" ? LAST_ACCOUNT : BLAD_ZAPISU };
+    return { ok: false, message: error.message === "last_account" ? LAST_ACCOUNT : SAVE_ERROR };
   }
   refresh();
   return { ok: true };
@@ -400,13 +400,13 @@ export async function saveCategory(i: {
 }): Promise<ActionResult & { undo?: Json }> {
   const { supabase, userId } = await authenticate();
   const parsed = categoryInputSchema.safeParse(i);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   const input = parsed.data;
   const today = await todayFor(supabase, userId);
-  if (today === null) return { ok: false, message: BLAD_ZAPISU };
+  if (today === null) return { ok: false, message: SAVE_ERROR };
   if (input.id !== undefined && input.limit !== null) {
     const noLimit = await hasNoLimit(supabase, userId, input.id);
-    if (noLimit !== false) return { ok: false, message: noLimit ? NO_TRAVEL_LIMIT : BLAD_ZAPISU };
+    if (noLimit !== false) return { ok: false, message: noLimit ? NO_TRAVEL_LIMIT : SAVE_ERROR };
   }
 
   const { data, error } = await supabase.rpc("save_money_category", {
@@ -416,18 +416,18 @@ export async function saveCategory(i: {
     p_limit: input.limit === null ? null : input.limit / 100,
     p_month: `${today.slice(0, 7)}-01`,
   });
-  if (error) return { ok: false, message: error.code === "23505" ? CATEGORY_TAKEN : BLAD_ZAPISU };
+  if (error) return { ok: false, message: error.code === "23505" ? CATEGORY_TAKEN : SAVE_ERROR };
   refresh();
   return { ok: true, id: (data as { id: string }).id, undo: data };
 }
 
 export async function undoCategory(undo: Json): Promise<ActionResult> {
   const { supabase } = await authenticate();
-  if (!categoryUndoSchema.safeParse(undo).success) return { ok: false, message: BLAD_ZAPISU };
+  if (!categoryUndoSchema.safeParse(undo).success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.rpc("undo_money_category", { p_undo: undo });
   if (error) {
     if (error.code === "23503") return { ok: false, message: "Nie można cofnąć: są już z nią transakcje." };
-    return { ok: false, message: error.code === "23505" ? CATEGORY_TAKEN : BLAD_ZAPISU };
+    return { ok: false, message: error.code === "23505" ? CATEGORY_TAKEN : SAVE_ERROR };
   }
   refresh();
   return { ok: true };
@@ -436,11 +436,11 @@ export async function undoCategory(undo: Json): Promise<ActionResult> {
 // Transactions move to toId; moved goes back to restoreCategory
 export async function deleteCategory(id: string, toId: string): Promise<ActionResult & { moved?: string[] }> {
   const { supabase } = await authenticate();
-  if (!idSchema.safeParse(id).success || !idSchema.safeParse(toId).success) return { ok: false, message: BLAD_ZAPISU };
+  if (!idSchema.safeParse(id).success || !idSchema.safeParse(toId).success) return { ok: false, message: SAVE_ERROR };
   const { data, error } = await supabase.rpc("delete_money_category", { p_id: id, p_to: toId });
   if (error) {
     if (error.message === "category_not_deletable") return { ok: false, message: "Tej kategorii nie można usunąć." };
-    return { ok: false, message: error.message === "category_target" ? "Wybierz inną kategorię dla transakcji." : BLAD_ZAPISU };
+    return { ok: false, message: error.message === "category_target" ? "Wybierz inną kategorię dla transakcji." : SAVE_ERROR };
   }
   refresh();
   return { ok: true, moved: data };
@@ -449,10 +449,10 @@ export async function deleteCategory(id: string, toId: string): Promise<ActionRe
 export async function restoreCategory(id: string, moved: string[], fromId: string): Promise<ActionResult> {
   const { supabase } = await authenticate();
   if (!idSchema.safeParse(id).success || !idSchema.safeParse(fromId).success || !z.array(idSchema).safeParse(moved).success) {
-    return { ok: false, message: BLAD_ZAPISU };
+    return { ok: false, message: SAVE_ERROR };
   }
   const { error } = await supabase.rpc("restore_money_category", { p_id: id, p_moved: moved, p_from: fromId });
-  if (error) return { ok: false, message: error.code === "23505" ? CATEGORY_TAKEN : BLAD_ZAPISU };
+  if (error) return { ok: false, message: error.code === "23505" ? CATEGORY_TAKEN : SAVE_ERROR };
   refresh();
   return { ok: true };
 }

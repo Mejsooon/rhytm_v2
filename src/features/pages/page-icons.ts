@@ -64,10 +64,9 @@ import {
   Zap,
 } from "lucide-react";
 
-// Zestaw Lucide w okienku ikon. Zapis ikony opisuje icons.ts; nazwa musi należeć do `iconNames` z `lucide-react/dynamic`.
+// The Lucide set of the icon popover. The name must be one of `iconNames` from `lucide-react/dynamic`.
 
-// Polecane ikony (pierwsze w okienku): [nazwa Lucide, polskie słowa do wyszukiwania].
-// Nazwy z mapy emoji → Lucide z migracji 20261123100000 plus kilka ikon z dawnej listy ikon.
+// Recommended icons, first in the popover: [Lucide name, Polish search words]
 export const ICON_KEYWORDS: readonly (readonly [string, string])[] = [
   ["book-open", "książki books czytanie biblioteka książka book"],
   ["book", "książka book czytanie"],
@@ -133,9 +132,9 @@ export const ICON_KEYWORDS: readonly (readonly [string, string])[] = [
   ["flag", "flaga cel"],
 ];
 
-// Statyczne ikony polecane (te z ICON_KEYWORDS): renderują się od pierwszego renderu, bez migania.
-// Reszta zestawu ładuje się dynamicznie (DynamicIcon) w PageIcon.
-export const IKONY_POLECANE: Record<string, LucideIcon> = {
+// Static versions of ICON_KEYWORDS: they render at once, without a flicker. The rest of the set loads dynamically
+// (DynamicIcon) in PageIcon.
+export const RECOMMENDED_ICONS: Record<string, LucideIcon> = {
   "book-open": BookOpen,
   "book": Book,
   "notebook-pen": NotebookPen,
@@ -200,13 +199,12 @@ export const IKONY_POLECANE: Record<string, LucideIcon> = {
   "flag": Flag,
 };
 
-// Bez wielkości liter i polskich znaków („ksiazki” znajduje „książki”)
-export const bezZnakow = (tekst: string) => tekst.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
+export const normalizeQuery = (text: string) => text.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
 
-// Wyszukiwanie w okienku ikon: najpierw trafienia z polskich słów i nazw polecanych ikon, potem z nazw w całym zestawie.
-// Puste zapytanie → polecane, a za nimi cała reszta.
+// First hits from the Polish words and names of recommended icons, then names from the whole set. An empty query →
+// recommended ones, then all the rest.
 export function searchIcons(query: string, all: readonly string[]): string[] {
-  const fraza = bezZnakow(query);
-  const polecane = ICON_KEYWORDS.filter(([nazwa, slowa]) => bezZnakow(`${nazwa} ${slowa}`).includes(fraza)).map(([nazwa]) => nazwa);
-  return [...new Set([...polecane, ...all.filter((nazwa) => nazwa.includes(fraza))])];
+  const needle = normalizeQuery(query);
+  const recommended = ICON_KEYWORDS.filter(([name, words]) => normalizeQuery(`${name} ${words}`).includes(needle)).map(([name]) => name);
+  return [...new Set([...recommended, ...all.filter((name) => name.includes(needle))])];
 }

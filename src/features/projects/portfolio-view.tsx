@@ -20,7 +20,7 @@ import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { bezOgonkow } from "@/features/pages/table-model";
+import { foldText } from "@/features/pages/table-model";
 import { AddProjectDialog } from "./add-project-dialog";
 import { AreasDialog } from "./areas-dialog";
 import { NO_ROOM, seriesLabel } from "./blocks-model";
@@ -222,7 +222,7 @@ export function PortfolioView({ data: serverData }: { data: ProjectsData }) {
   const byDue = (a: Project, b: Project) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
   const byCondition = (a: Project, b: Project) => rank.get(a.id)! - rank.get(b.id)!;
   const matches = inArea
-    .filter((p) => [p.title, p.repo, areaName.get(p.areaId) ?? ""].some((x) => bezOgonkow(x).includes(bezOgonkow(query))))
+    .filter((p) => [p.title, p.repo, areaName.get(p.areaId) ?? ""].some((x) => foldText(x).includes(foldText(query))))
     .sort((a, b) => (sort === "condition" ? byCondition(a, b) || byDue(a, b) : byDue(a, b) || byCondition(a, b)));
   const rows = matches.filter((p) => p.status === tab);
 

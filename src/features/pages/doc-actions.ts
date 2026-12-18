@@ -1,6 +1,5 @@
 "use server";
 
-// Akcje dokumentu strony: treść, nagłówek, podstrony i bazy danych w treści. Wiersze i kolumny baz są w actions.ts.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -12,15 +11,15 @@ import type { DocBlock } from "./doc-model";
 import { normalizeValue } from "./fields";
 import type { CellValue, PageField } from "./fields";
 import { loadRowContent, type LoadedDatabase } from "./load-page";
-import { BLAD_ZAPISU, STRONA_ZMIENIONA, STRONY_NIE_MA, WIERSZA_NIE_MA } from "./messages";
+import { SAVE_ERROR, PAGE_CHANGED, PAGE_GONE, ROW_GONE } from "./messages";
 import type { StoredSettings } from "./page-model";
 import { databasePatchSchema, databaseStartSchema, idSchema, pageBodySchema, pageIconSchema, pagePatchSchema, refsSchema } from "./schemas";
 
-// conflict = ta sama treść zmieniona w innej karcie; stale = strony albo wiersza już nie ma
-type Blad = { ok: false; message: string; code?: "conflict" | "stale"; limit?: LimitKind };
-const NIEZAPISANE: Blad = { ok: false, message: BLAD_ZAPISU };
+// conflict = the same content changed in another tab; stale = the page or row no longer exists
+type Failure = { ok: false; message: string; code?: "conflict" | "stale"; limit?: LimitKind };
+const NOT_SAVED: Failure = { ok: false, message: SAVE_ERROR };
 
-async function zalogowany() {
+async function signedIn() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -29,11 +28,10 @@ async function zalogowany() {
   return { supabase, user };
 }
 
-// ---------- Strona ----------
 
-async function zalozStrone(parent: { pageId: string; rowId: string | null } | null): Promise<{ ok: true; id: string } | Blad> {
-  const { supabase, user } = await zalogowany();
-  const { data: ostatnia, error: bladPozycji } = await supabase
+async function insertPage(parent: { pageId: string; rowId: string | null } | null): Promise<{ ok: true; id: string } | Failure> {
+  const { supabase, user } = await signedIn();
+  const { data: last, error: positionError } = await supabase
     .from("pages")
     .select("position")
     .eq("user_id", user.id)
@@ -41,120 +39,117 @@ async function zalozStrone(parent: { pageId: string; rowId: string | null } | nu
     .order("position", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (bladPozycji) return NIEZAPISANE;
+  if (positionError) return NOT_SAVED;
   const { data, error } = await supabase
     .from("pages")
-    .insert({ title: "", icon: "", body: [], position: (ostatnia?.position ?? -1) + 1, parent_id: parent?.pageId ?? null, row_id: parent?.rowId ?? null })
+    .insert({ title: "", icon: "", body: [], position: (last?.position ?? -1) + 1, parent_id: parent?.pageId ?? null, row_id: parent?.rowId ?? null })
     .select("id")
     .single();
-  return error ? NIEZAPISANE : { ok: true, id: data.id };
+  return error ? NOT_SAVED : { ok: true, id: data.id };
 }
 
-// Pusta kartka z „+” paska i z ⌘K (r. 8)
-export async function createBlankPage(): Promise<{ ok: true; id: string } | Blad> {
-  const w = await zalozStrone(null);
-  if (w.ok) revalidatePath("/", "layout");
-  return w;
+export async function createBlankPage(): Promise<{ ok: true; id: string } | Failure> {
+  const result = await insertPage(null);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
 }
 
-// Podstrona z treści strony albo wiersza; blok z jej id dopisuje edytor. Bez odświeżania: ekran już ją zna.
-export async function createSubpage(pageId: string, rowId: string | null): Promise<{ ok: true; id: string } | Blad> {
-  if (!idSchema.safeParse(pageId).success || (rowId !== null && !idSchema.safeParse(rowId).success)) return NIEZAPISANE;
-  return zalozStrone({ pageId, rowId });
+// The editor adds the block with its id. No refresh: the screen already knows it.
+export async function createSubpage(pageId: string, rowId: string | null): Promise<{ ok: true; id: string } | Failure> {
+  if (!idSchema.safeParse(pageId).success || (rowId !== null && !idSchema.safeParse(rowId).success)) return NOT_SAVED;
+  return insertPage({ pageId, rowId });
 }
 
-export async function updatePage(pageId: string, patch: { title?: string; icon?: string; cover?: number | null; narrow?: boolean }): Promise<{ ok: true } | Blad> {
-  const { supabase, user } = await zalogowany();
+export async function updatePage(pageId: string, patch: { title?: string; icon?: string; cover?: number | null; narrow?: boolean }): Promise<{ ok: true } | Failure> {
+  const { supabase, user } = await signedIn();
   const id = idSchema.safeParse(pageId);
-  const zmiany = pagePatchSchema.safeParse(patch);
-  if (!id.success) return NIEZAPISANE;
-  if (!zmiany.success) return { ok: false, message: zmiany.error.issues[0].message };
-  const { error } = await supabase.from("pages").update(zmiany.data).eq("id", id.data).eq("user_id", user.id);
-  return error ? NIEZAPISANE : { ok: true };
+  const parsed = pagePatchSchema.safeParse(patch);
+  if (!id.success) return NOT_SAVED;
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const { error } = await supabase.from("pages").update(parsed.data).eq("id", id.data).eq("user_id", user.id);
+  return error ? NOT_SAVED : { ok: true };
 }
 
-// Dokument strony z wersją. removed / restored: bazy i podstrony, które zniknęły z treści albo do niej wróciły.
-export async function savePageBody(pageId: string, body: DocBlock[], version: number, removed: string[], restored: string[]): Promise<{ ok: true; version: number } | Blad> {
-  const { supabase } = await zalogowany();
+// removed / restored: databases and subpages that left the content or returned to it
+export async function savePageBody(pageId: string, body: DocBlock[], version: number, removed: string[], restored: string[]): Promise<{ ok: true; version: number } | Failure> {
+  const { supabase } = await signedIn();
   const id = idSchema.safeParse(pageId);
-  const tresc = pageBodySchema.safeParse(body);
+  const content = pageBodySchema.safeParse(body);
   const refs = z.tuple([refsSchema, refsSchema]).safeParse([removed, restored]);
-  if (!id.success || !refs.success || !Number.isInteger(version)) return NIEZAPISANE;
-  if (!tresc.success) return { ok: false, message: tresc.error.issues[0].message };
+  if (!id.success || !refs.success || !Number.isInteger(version)) return NOT_SAVED;
+  if (!content.success) return { ok: false, message: content.error.issues[0].message };
   const { data, error } = await supabase.rpc("save_page_body", {
     p_page_id: id.data,
-    p_body: tresc.data as unknown as Json,
+    p_body: content.data as unknown as Json,
     p_version: version,
     p_removed: refs.data[0],
     p_restored: refs.data[1],
   });
-  if (error?.message === "body_conflict") return { ok: false, message: STRONA_ZMIENIONA, code: "conflict" };
-  if (error?.code === "P0002") return { ok: false, message: STRONY_NIE_MA, code: "stale" };
-  if (error || typeof data !== "number") return limitResult(error) ?? NIEZAPISANE;
+  if (error?.message === "body_conflict") return { ok: false, message: PAGE_CHANGED, code: "conflict" };
+  if (error?.code === "P0002") return { ok: false, message: PAGE_GONE, code: "stale" };
+  if (error || typeof data !== "number") return limitResult(error) ?? NOT_SAVED;
   return { ok: true, version: data };
 }
 
-// Kopia strony ze wszystkimi bazami; podstrony nie są kopiowane (r. 7)
-export async function duplicatePage(pageId: string): Promise<{ ok: true; id: string } | Blad> {
-  const { supabase, user } = await zalogowany();
-  if (!idSchema.safeParse(pageId).success) return NIEZAPISANE;
-  const { data: strona } = await supabase.from("pages").select("title").eq("id", pageId).eq("user_id", user.id).is("deleted_at", null).maybeSingle();
-  if (!strona) return { ok: false, message: STRONY_NIE_MA, code: "stale" };
-  const { data, error } = await supabase.rpc("duplicate_page", { p_page_id: pageId, p_title: `${(strona.title || "Nowa strona").slice(0, 190)} (kopia)` });
-  if (error || !data) return limitResult(error) ?? NIEZAPISANE;
+// Subpages are not copied
+export async function duplicatePage(pageId: string): Promise<{ ok: true; id: string } | Failure> {
+  const { supabase, user } = await signedIn();
+  if (!idSchema.safeParse(pageId).success) return NOT_SAVED;
+  const { data: page } = await supabase.from("pages").select("title").eq("id", pageId).eq("user_id", user.id).is("deleted_at", null).maybeSingle();
+  if (!page) return { ok: false, message: PAGE_GONE, code: "stale" };
+  const { data, error } = await supabase.rpc("duplicate_page", { p_page_id: pageId, p_title: `${(page.title || "Nowa strona").slice(0, 190)} (kopia)` });
+  if (error || !data) return limitResult(error) ?? NOT_SAVED;
   revalidatePath("/", "layout");
   return { ok: true, id: data };
 }
 
-// ---------- Bazy danych ----------
 
-// Nowa baza w treści strony (rowId null) albo wiersza, z jedną kolumną „Nazwa”
-export async function createDatabase(input: { id: string; pageId: string; rowId: string | null; fieldId: string; settings: StoredSettings }): Promise<{ ok: true } | Blad> {
-  const { supabase } = await zalogowany();
-  const dane = z
+// rowId null = the content of the page
+export async function createDatabase(input: { id: string; pageId: string; rowId: string | null; fieldId: string; settings: StoredSettings }): Promise<{ ok: true } | Failure> {
+  const { supabase } = await signedIn();
+  const parsed = z
     .object({ id: idSchema, pageId: idSchema, rowId: idSchema.nullable(), fieldId: idSchema, settings: databaseStartSchema.shape.settings })
     .safeParse(input);
-  if (!dane.success) return NIEZAPISANE;
-  const d = dane.data;
+  if (!parsed.success) return NOT_SAVED;
+  const d = parsed.data;
   const { error } = await supabase.rpc("create_page_database", {
     p_id: d.id,
     p_page_id: d.pageId,
-    // Wygenerowane typy nie znają null w argumentach funkcji
+    // The generated types do not allow null in function arguments
     p_row_id: d.rowId as string,
     p_content: { title: "", fresh: true, settings: d.settings } as unknown as Json,
     p_fields: [{ id: d.fieldId, name: "Nazwa", type: "text", config: {}, is_title: true }],
     p_rows: [],
   });
-  return error ? (limitResult(error) ?? NIEZAPISANE) : { ok: true };
+  return error ? (limitResult(error) ?? NOT_SAVED) : { ok: true };
 }
 
-export async function cloneDatabase(input: { from: string; id: string; pageId: string; rowId: string | null }): Promise<{ ok: true } | Blad> {
-  const { supabase } = await zalogowany();
-  const dane = z.object({ from: idSchema, id: idSchema, pageId: idSchema, rowId: idSchema.nullable() }).safeParse(input);
-  if (!dane.success) return NIEZAPISANE;
-  const d = dane.data;
+export async function cloneDatabase(input: { from: string; id: string; pageId: string; rowId: string | null }): Promise<{ ok: true } | Failure> {
+  const { supabase } = await signedIn();
+  const parsed = z.object({ from: idSchema, id: idSchema, pageId: idSchema, rowId: idSchema.nullable() }).safeParse(input);
+  if (!parsed.success) return NOT_SAVED;
+  const d = parsed.data;
   const { error } = await supabase.rpc("clone_page_database", { p_from: d.from, p_id: d.id, p_page_id: d.pageId, p_row_id: d.rowId as string });
-  return error ? (limitResult(error) ?? NIEZAPISANE) : { ok: true };
+  return error ? (limitResult(error) ?? NOT_SAVED) : { ok: true };
 }
 
-// Tytuł bazy i ramka „Od czego zacząć?”
-export async function setDatabase(blockId: string, patch: { title?: string; fresh?: boolean }): Promise<{ ok: true } | Blad> {
-  const { supabase, user } = await zalogowany();
+export async function setDatabase(blockId: string, patch: { title?: string; fresh?: boolean }): Promise<{ ok: true } | Failure> {
+  const { supabase, user } = await signedIn();
   const id = idSchema.safeParse(blockId);
-  const zmiany = databasePatchSchema.safeParse(patch);
-  if (!id.success) return NIEZAPISANE;
-  if (!zmiany.success) return { ok: false, message: zmiany.error.issues[0].message };
-  const { data: blok, error: bladOdczytu } = await supabase.from("page_blocks").select("content").eq("id", id.data).eq("user_id", user.id).maybeSingle();
-  if (bladOdczytu || !blok) return NIEZAPISANE;
+  const parsed = databasePatchSchema.safeParse(patch);
+  if (!id.success) return NOT_SAVED;
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const { data: block, error: readError } = await supabase.from("page_blocks").select("content").eq("id", id.data).eq("user_id", user.id).maybeSingle();
+  if (readError || !block) return NOT_SAVED;
   const { error } = await supabase
     .from("page_blocks")
-    .update({ content: { ...((blok.content ?? {}) as object), ...zmiany.data } as Json })
+    .update({ content: { ...((block.content ?? {}) as object), ...parsed.data } as Json })
     .eq("id", id.data)
     .eq("user_id", user.id);
-  return error ? NIEZAPISANE : { ok: true };
+  return error ? NOT_SAVED : { ok: true };
 }
 
-// Szablon albo CSV w pustej bazie: zastępuje jej kolumny (r. 15)
+// Replaces the columns of an empty database
 export async function fillDatabase(
   blockId: string,
   input: {
@@ -164,22 +159,22 @@ export async function fillDatabase(
     columns: string[];
     rows: { id: string; parentId: string | null; position: number; cells: unknown[] }[];
   },
-): Promise<{ ok: true } | Blad> {
-  const { supabase } = await zalogowany();
+): Promise<{ ok: true } | Failure> {
+  const { supabase } = await signedIn();
   const id = idSchema.safeParse(blockId);
-  const dane = databaseStartSchema.safeParse(input);
-  if (!id.success) return NIEZAPISANE;
-  if (!dane.success) return { ok: false, message: dane.error.issues[0].message };
-  const { title, settings, fields, columns, rows } = dane.data;
-  const kolumny = columns.flatMap((c) => fields.find((f) => f.id === c) ?? []);
-  if (kolumny.length !== columns.length || fields.filter((f) => f.isTitle).length !== 1) return NIEZAPISANE;
+  const parsed = databaseStartSchema.safeParse(input);
+  if (!id.success) return NOT_SAVED;
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const { title, settings, fields, columns, rows } = parsed.data;
+  const orderedFields = columns.flatMap((c) => fields.find((f) => f.id === c) ?? []);
+  if (orderedFields.length !== columns.length || fields.filter((f) => f.isTitle).length !== 1) return NOT_SAVED;
   const { error } = await supabase.rpc("set_page_database", {
     p_block_id: id.data,
     p_content: { title, fresh: false, settings } as unknown as Json,
     p_fields: fields.toSorted((a, b) => a.position - b.position).map((f) => ({ id: f.id, name: f.name, type: f.type, config: f.config, is_title: f.isTitle })) as unknown as Json,
     p_rows: rows.map((r) => {
       const values: Record<string, CellValue> = {};
-      kolumny.forEach((p, i) => {
+      orderedFields.forEach((p, i) => {
         const v = normalizeValue(p, r.cells[i]);
         if (v !== null) values[p.id] = v;
       });
@@ -187,44 +182,42 @@ export async function fillDatabase(
     }) as Json,
   });
   if (error?.message === "database_not_empty") return { ok: false, message: "Ta baza ma już wiersze. Odśwież stronę.", code: "stale" };
-  return error ? NIEZAPISANE : { ok: true };
+  return error ? NOT_SAVED : { ok: true };
 }
 
-export async function setRowIcon(rowId: string, icon: string): Promise<{ ok: true } | Blad> {
-  const { supabase, user } = await zalogowany();
+export async function setRowIcon(rowId: string, icon: string): Promise<{ ok: true } | Failure> {
+  const { supabase, user } = await signedIn();
   const id = idSchema.safeParse(rowId);
-  const ikona = pageIconSchema.safeParse(icon);
-  if (!id.success || !ikona.success) return NIEZAPISANE;
-  const { data, error } = await supabase.from("page_rows").update({ icon: ikona.data }).eq("id", id.data).eq("user_id", user.id).select("id");
-  if (error) return NIEZAPISANE;
-  return data.length ? { ok: true } : { ok: false, message: WIERSZA_NIE_MA, code: "stale" };
+  const parsedIcon = pageIconSchema.safeParse(icon);
+  if (!id.success || !parsedIcon.success) return NOT_SAVED;
+  const { data, error } = await supabase.from("page_rows").update({ icon: parsedIcon.data }).eq("id", id.data).eq("user_id", user.id).select("id");
+  if (error) return NOT_SAVED;
+  return data.length ? { ok: true } : { ok: false, message: ROW_GONE, code: "stale" };
 }
 
-// Bazy i podstrony z treści otwartego wiersza
-export async function openRowContent(rowId: string): Promise<{ ok: true; databases: LoadedDatabase[]; pages: string[] } | Blad> {
-  await zalogowany();
-  const w = await loadRowContent(rowId);
-  return w ? { ok: true, ...w } : { ok: false, message: "Nie udało się wczytać treści wiersza." };
+export async function openRowContent(rowId: string): Promise<{ ok: true; databases: LoadedDatabase[]; pages: string[] } | Failure> {
+  await signedIn();
+  const result = await loadRowContent(rowId);
+  return result ? { ok: true, ...result } : { ok: false, message: "Nie udało się wczytać treści wiersza." };
 }
 
-// ---------- Kosz ----------
 
-// Baza wraca na koniec dokumentu, w którym była (dokłada ją odczyt, r. 3)
-export async function restoreDatabase(id: string): Promise<{ ok: true } | Blad> {
-  const { supabase, user } = await zalogowany();
-  if (!idSchema.safeParse(id).success) return NIEZAPISANE;
+// The database returns to the end of the document it was in (reading the page adds it)
+export async function restoreDatabase(id: string): Promise<{ ok: true } | Failure> {
+  const { supabase, user } = await signedIn();
+  if (!idSchema.safeParse(id).success) return NOT_SAVED;
   const { error } = await supabase.from("page_blocks").update({ deleted_at: null }).eq("id", id).eq("user_id", user.id);
   if (error?.message === "parent_in_trash") return { ok: false, message: `Najpierw przywróć wiersz „${error.details || "Bez nazwy"}”.` };
-  if (error) return limitResult(error) ?? NIEZAPISANE;
+  if (error) return limitResult(error) ?? NOT_SAVED;
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-export async function deleteDatabaseForever(id: string): Promise<{ ok: true } | Blad> {
-  const { supabase, user } = await zalogowany();
-  if (!idSchema.safeParse(id).success) return NIEZAPISANE;
+export async function deleteDatabaseForever(id: string): Promise<{ ok: true } | Failure> {
+  const { supabase, user } = await signedIn();
+  if (!idSchema.safeParse(id).success) return NOT_SAVED;
   const { error } = await supabase.from("page_blocks").delete().eq("id", id).eq("user_id", user.id).not("deleted_at", "is", null);
-  if (error) return NIEZAPISANE;
+  if (error) return NOT_SAVED;
   revalidatePath("/", "layout");
   return { ok: true };
 }

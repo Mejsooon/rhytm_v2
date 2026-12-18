@@ -32,7 +32,7 @@ for (const e of json('pl/data.json')) {
 }
 
 const zrodlo = `emojibase-data ${json('package.json').version} (pl), licencja MIT, Copyright (c) Miles Johnson, https://github.com/milesj/emojibase/blob/master/LICENSE`
-const linie = [...wynik].map(([nazwa, lista]) => `    { "nazwa": ${JSON.stringify(nazwa)}, "emoji": [\n${lista.sort((a, b) => a.kolejnosc - b.kolejnosc).map((x) => `      ${JSON.stringify(x.wpis)}`).join(',\n')}\n    ] }`)
-writeFileSync('src/features/pages/emoji-pl.json', `{\n  "zrodlo": ${JSON.stringify(zrodlo)},\n  "grupy": [\n${linie.join(',\n')}\n  ]\n}\n`)
+const linie = [...wynik].map(([nazwa, lista]) => `    { "name": ${JSON.stringify(nazwa)}, "emoji": [\n${lista.sort((a, b) => a.kolejnosc - b.kolejnosc).map((x) => `      ${JSON.stringify(x.wpis)}`).join(',\n')}\n    ] }`)
+writeFileSync('src/features/pages/emoji-pl.json', `{\n  "source": ${JSON.stringify(zrodlo)},\n  "groups": [\n${linie.join(',\n')}\n  ]\n}\n`)
 console.log([...wynik].map(([nazwa, lista]) => `${nazwa}: ${lista.length}`).join(', '))
 console.log('Z makiety brakuje:', [...zMakiety.keys()].filter((z) => ![...wynik.values()].flat().some((x) => x.wpis[0] === z)))

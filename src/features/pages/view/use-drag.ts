@@ -1,85 +1,85 @@
-// Przeciąganie wskaźnikiem w bazie danych: kolejność i szerokość kolumn, karty Tablicy. Zdarzenia `drag` przeglądarki odpadają,
-// bo baza stoi w edytorze, który przeciąga nimi całe bloki.
+// Pointer dragging in a database: column order and width, board cards. The browser `drag` events are out, because the
+// database stands in an editor that uses them to drag whole blocks.
 import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 
-type Ruch = {
+type Drag = {
   cursor: string;
-  // Krótszy ruch to zwykły klik
+  // A shorter move is a plain click
   threshold: number;
-  // Przy krawędzi ten element jedzie dalej, także gdy mysz stoi
+  // Near the edge this element keeps scrolling, also when the mouse stands still
   scroll?: HTMLElement | null;
   onMove: (x: number, y: number) => void;
-  // Tylko po ruchu dłuższym niż próg; cancelled: Esc albo wyjście z ekranu
+  // Only after a move longer than the threshold; cancelled: Esc or leaving the screen
   onEnd: (cancelled: boolean) => void;
 };
 
 export function useDrag() {
-  const przerwij = useRef<(() => void) | null>(null);
-  const upuszczono = useRef(0);
-  useLayoutEffect(() => () => przerwij.current?.(), []);
+  const cancelDrag = useRef<(() => void) | null>(null);
+  const droppedAt = useRef(0);
+  useLayoutEffect(() => () => cancelDrag.current?.(), []);
 
-  // Klik zaraz po upuszczeniu kończy ruch, a nie wybiera
-  const justDropped = () => Date.now() - upuszczono.current < 250;
+  // A click right after dropping ends the move instead of choosing
+  const justDropped = () => Date.now() - droppedAt.current < 250;
 
-  function start(e: ReactPointerEvent, { cursor, threshold, scroll, onMove, onEnd }: Ruch) {
+  function start(e: ReactPointerEvent, { cursor, threshold, scroll, onMove, onEnd }: Drag) {
     if (e.button !== 0) return;
     const { clientX: x0, clientY: y0 } = e;
     let x = x0;
     let y = y0;
-    let ruszyl = false;
-    let klatka = 0;
-    const nasluch = new AbortController();
-    const { signal } = nasluch;
-    const zakoncz = (anulowane: boolean) => {
-      nasluch.abort();
-      cancelAnimationFrame(klatka);
-      przerwij.current = null;
-      if (!ruszyl) return;
+    let moved = false;
+    let frameId = 0;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const finish = (cancelled: boolean) => {
+      controller.abort();
+      cancelAnimationFrame(frameId);
+      cancelDrag.current = null;
+      if (!moved) return;
       document.body.style.cursor = "";
-      upuszczono.current = Date.now();
-      onEnd(anulowane);
+      droppedAt.current = Date.now();
+      onEnd(cancelled);
     };
-    const przewijaj = () => {
+    const autoScroll = () => {
       if (!scroll) return;
-      const ramka = scroll.getBoundingClientRect();
-      const bylo = scroll.scrollLeft;
-      if (x > ramka.right - 40) scroll.scrollLeft += 12;
-      if (x < ramka.left + 40) scroll.scrollLeft -= 12;
-      if (scroll.scrollLeft !== bylo) onMove(x, y);
-      klatka = requestAnimationFrame(przewijaj);
+      const rect = scroll.getBoundingClientRect();
+      const previousLeft = scroll.scrollLeft;
+      if (x > rect.right - 40) scroll.scrollLeft += 12;
+      if (x < rect.left + 40) scroll.scrollLeft -= 12;
+      if (scroll.scrollLeft !== previousLeft) onMove(x, y);
+      frameId = requestAnimationFrame(autoScroll);
     };
     window.addEventListener(
       "pointermove",
       (m) => {
         x = m.clientX;
         y = m.clientY;
-        if (!ruszyl) {
+        if (!moved) {
           if (Math.hypot(x - x0, y - y0) < threshold) return;
-          ruszyl = true;
+          moved = true;
           document.body.style.cursor = cursor;
-          przewijaj();
+          autoScroll();
         }
         onMove(x, y);
       },
       { signal },
     );
-    window.addEventListener("pointerup", () => zakoncz(false), { signal });
-    window.addEventListener("pointercancel", () => zakoncz(true), { signal });
-    // Esc przerywa sam ruch: nie zamyka panelu ani nie odznacza wierszy
+    window.addEventListener("pointerup", () => finish(false), { signal });
+    window.addEventListener("pointercancel", () => finish(true), { signal });
+    // Esc stops only the move: it neither closes the panel nor clears the selection
     window.addEventListener(
       "keydown",
       (k) => {
         if (k.key !== "Escape") return;
         k.preventDefault();
         k.stopPropagation();
-        zakoncz(true);
-        // Puszczenie przycisku myszy da jeszcze klik
-        upuszczono.current = Infinity;
-        window.addEventListener("pointerup", () => (upuszczono.current = Date.now()), { once: true });
+        finish(true);
+        // Releasing the mouse button will still give a click
+        droppedAt.current = Infinity;
+        window.addEventListener("pointerup", () => (droppedAt.current = Date.now()), { once: true });
       },
       { signal, capture: true },
     );
-    przerwij.current = () => zakoncz(true);
+    cancelDrag.current = () => finish(true);
   }
   return { start, justDropped };
 }

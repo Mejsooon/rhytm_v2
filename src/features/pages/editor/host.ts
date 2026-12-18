@@ -1,4 +1,4 @@
-// Umowa edytora z ekranem strony albo wiersza i kontekst dla bloków rysowanych w środku dokumentu.
+// The contract between the editor and the page or row screen, and the context for blocks drawn inside the document.
 import { createContext, useContext, type ReactNode } from "react";
 
 import type { DatabaseView } from "./menu";
@@ -6,24 +6,22 @@ import type { DatabaseView } from "./menu";
 export type { DatabaseView };
 export type EditorApi = { focusStart(): void; add(type: "database" | "todo" | "page"): void };
 export type EditorHost = {
-  // Blok bazy; pusty `refId` z ustawionym `from` trwa tylko do zrobienia kopii
+  // An empty `refId` with `from` set lasts only until the copy is made
   renderDatabase(props: { blockId: string; refId: string }): ReactNode;
-  // Nowa pusta baza: id od razu, zapis idzie w tle
+  // Returns the id at once, the save runs in the background
   createDatabase(view: DatabaseView): string;
-  // Kopia istniejącej bazy: id kopii od razu
+  // Returns the id of the copy at once
   cloneDatabase(from: string): string;
-  // Nowa podstrona; null = nie udało się (komunikat już był)
+  // null = it failed (the message was already shown)
   createSubpage(): Promise<string | null>;
   openPage(id: string): void;
-  // Tytuł i ikona strony z bloku „Strona”; null = strony nie ma albo jest w Koszu
+  // null = the page does not exist or is in the trash
   pageInfo(id: string): { title: string; icon: string } | null;
-  // Pełny adres z kotwicą bloku
   blockLink(blockId: string): string;
-  // Podpisany adres zdjęcia dla ścieżki z page-images
   imageUrl(path: string): Promise<string | null>;
-  // Ścieżka wgranego zdjęcia; null = błąd, komunikat już był
+  // The path of the uploaded image; null = an error, the message was already shown
   uploadImage(file: File): Promise<string | null>;
-  // Zmiana bloku w zapisanej treści, gdy edytora nie ma już na ekranie
+  // Changes a block in the saved content when the editor is no longer on screen
   patchBlock(blockId: string, props: Record<string, unknown>): void;
   linkTitle(url: string): Promise<string | null>;
   renderIcon(icon: string, size: number): ReactNode;
@@ -32,17 +30,16 @@ export type EditorHost = {
 
 export type BlockContextValue = {
   host: EditorHost;
-  // Bloki zdjęć, do których właśnie leci plik
   uploading: ReadonlySet<string>;
   upload(blockId: string, file: File): void;
-  // Świeżo wstawiony „Link z podglądem”: jego pole ma dostać kursor
+  // A link block inserted a moment ago: its field should get the cursor
   focusField: string | null;
-  // Menu bloku; miejsce w oknie
+  // The place is given in the window
   openMenu(blockId: string, x: number, y: number): void;
 };
 export const BlockContext = createContext<BlockContextValue | null>(null);
 export function useBlockContext(): BlockContextValue {
-  const wartosc = useContext(BlockContext);
-  if (!wartosc) throw new Error("Blok edytora poza DocEditor");
-  return wartosc;
+  const value = useContext(BlockContext);
+  if (!value) throw new Error("Blok edytora poza DocEditor");
+  return value;
 }
