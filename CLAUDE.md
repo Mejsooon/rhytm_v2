@@ -62,6 +62,11 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
   - Notatki „… — z czego się składa” są tylko w `project/canvas.json` artefaktu.
   - Zrzut makiety (1440 × 900): `PW_CHANNEL=chrome pnpm -s mockups:shots <Nazwa>`.
 - **Komentarze na kanwie:** odpowiadaj w wątku i nie rozwiązuj go. W rozmowie wystarczy jedna krótka linijka.
+- **PRD** (`.agents/prd.md`) mówi, dla kogo jest rhytm, co wchodzi do premiery i po czym poznamy, że się udało.
+  - **Kiedy sprawdzać:** po każdym skończonym kawałku pracy, razem z wpisem do dziennika, i po każdej decyzji Mejsona o produkcie. Pytanie brzmi: czy to zmienia zakres albo kolejność premiery, plany, ceny i limity, odbiorców, cele, żelazne wymagania albo ryzyka? Także wtedy, gdy element z tabeli zakresu zaczął działać na `main`.
+  - **Jeśli tak:** decyzję Mejsona wpisz od razu i powiedz o tym w rozmowie jednym zdaniem. Własny pomysł oznacz **[propozycja]** i zapytaj o zgodę.
+  - **Jeśli nie** (poprawki, wygląd, refaktoryzacja, testy): nic nie zmieniaj i o tym nie pisz.
+  - **Gdzie leży:** tylko w głównym folderze repo (pierwszy wiersz `git worktree list`), poza gitem, bo repo jest publiczne. Nie commituj go i nie przepisuj jego treści do commitów ani pull requestów. Jeśli pliku nie ma, powiedz o tym i nie twórz nowego.
 - **Na koniec etapu** daj Mejsonowi listę „Do decyzji”: rzeczy do potwierdzenia i decyzje podjęte po drodze, każdą z kosztem pomyłki.
 
 ## Technika
