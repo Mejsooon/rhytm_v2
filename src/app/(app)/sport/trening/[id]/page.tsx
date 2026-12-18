@@ -8,14 +8,13 @@ import { loadWorkout } from "@/features/sport/load-sport";
 import { isoDateSchema } from "@/features/sport/schemas";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ id: string }>;
-// ?data&godzina: termin wpisany w szybkim dodawaniu
-type Adres = Promise<{ data?: string; godzina?: string }>;
+type Params = Promise<{ id: string }>;
+// `?data&godzina`: the time entered in quick add
+type Query = Promise<{ data?: string; godzina?: string }>;
 
-const GODZINA = /^([01]\d|2[0-3]):[0-5]\d$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-// Dane zależą od ciasteczek → connection + Suspense (jak /nawyki/[id])
-async function Trening({ params, searchParams }: { params: Parametry; searchParams: Adres }) {
+async function Workout({ params, searchParams }: { params: Params; searchParams: Query }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -24,20 +23,20 @@ async function Trening({ params, searchParams }: { params: Parametry; searchPara
   if (!user) redirect("/logowanie");
 
   const { id } = await params;
-  const dane = await loadWorkout(supabase, user.id, id);
-  // Brak treningu, cudzy albo bieg → 404
-  if (!dane) notFound();
+  const workout = await loadWorkout(supabase, user.id, id);
+  // A missing workout, someone else's or a run
+  if (!workout) notFound();
 
-  const { data, godzina } = await searchParams;
-  const dzien = isoDateSchema.safeParse(data);
-  const initial = dzien.success && godzina && GODZINA.test(godzina) ? { date: dzien.data, start: godzina } : null;
-  return <GymView data={dane} initial={initial} />;
+  const { data: date, godzina: time } = await searchParams;
+  const parsedDate = isoDateSchema.safeParse(date);
+  const initial = parsedDate.success && time && TIME.test(time) ? { date: parsedDate.data, start: time } : null;
+  return <GymView data={workout} initial={initial} />;
 }
 
-export default function TreningPage({ params, searchParams }: { params: Parametry; searchParams: Adres }) {
+export default function WorkoutPage({ params, searchParams }: { params: Params; searchParams: Query }) {
   return (
     <Suspense fallback={<ModuleHeader title="Sport" />}>
-      <Trening params={params} searchParams={searchParams} />
+      <Workout params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

@@ -8,7 +8,7 @@ import { isRunKm, parseKm, RUN_KIND_LABEL, type RunKind } from "@/features/sport
 import { SportView } from "@/features/sport/sport-view";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{
+type Query = Promise<{
   miesiac?: string;
   wybrany?: string;
   nowy?: string;
@@ -25,11 +25,10 @@ type Parametry = Promise<{
   trening?: string;
 }>;
 
-const DATA = /^\d{4}-\d{2}-\d{2}$/;
-const GODZINA = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-// Dane zależą od ciasteczek i adresu → connection + Suspense (jak /kalendarz)
-async function Sport({ searchParams }: { searchParams: Parametry }) {
+async function Sport({ searchParams }: { searchParams: Query }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -37,74 +36,74 @@ async function Sport({ searchParams }: { searchParams: Parametry }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const parametry = await searchParams;
-  // Nowy bieg z kalendarza głównego (/sport?nowy=bieg&data=…) nie niesie `miesiac` — bierzemy go z daty
-  const nowaData =
-    parametry.data && DATA.test(parametry.data) ? parametry.data : null;
-  const miesiac =
-    parametry.miesiac ??
-    (parametry.nowy === "bieg" && nowaData ? nowaData.slice(0, 7) : "");
-  // Zły, zbyt odległy albo brak `miesiac` → loader pokaże bieżący miesiąc
-  const dane = await loadSport(supabase, user.id, miesiac);
+  const query = await searchParams;
+  // A new run from the main calendar (`/sport?nowy=bieg&data=…`) carries no `miesiac`, so it comes from the date
+  const newDate =
+    query.data && DATE.test(query.data) ? query.data : null;
+  const month =
+    query.miesiac ??
+    (query.nowy === "bieg" && newDate ? newDate.slice(0, 7) : "");
+  // For an invalid, too distant or missing `miesiac` the loader shows the current month
+  const data = await loadSport(supabase, user.id, month);
 
-  const runId = parametry.bieg ?? null;
-  // ?nowy=bieg&data&godzina — brak albo zła wartość → null, widok weźmie dziś i teraz
-  const nowyBieg =
-    !runId && parametry.nowy === "bieg"
+  const runId = query.bieg ?? null;
+  // `?nowy=bieg&data&godzina`: a missing or invalid value → null, the view takes today and now
+  const newRun =
+    !runId && query.nowy === "bieg"
       ? {
-          date: nowaData,
+          date: newDate,
           start:
-            parametry.godzina && GODZINA.test(parametry.godzina)
-              ? parametry.godzina
+            query.godzina && TIME.test(query.godzina)
+              ? query.godzina
               : null,
         }
       : null;
 
-  // ?nowy=silownia&data=YYYY-MM-DD&godzina=HH:MM (z kalendarza głównego) → wpis siłowni.
-  // Brak albo zła data / godzina → null: dziś, a bez godziny trening właśnie się skończył.
-  const nowySilowy =
-    parametry.nowy === "silownia"
+  // `?nowy=silownia&data=YYYY-MM-DD&godzina=HH:MM` (from the main calendar) opens a gym entry. A missing or invalid
+  // date or time → null: today, and without a time the workout has just ended.
+  const newGym =
+    query.nowy === "silownia"
       ? {
           date:
-            parametry.data && /^\d{4}-\d{2}-\d{2}$/.test(parametry.data)
-              ? parametry.data
+            query.data && /^\d{4}-\d{2}-\d{2}$/.test(query.data)
+              ? query.data
               : null,
           start:
-            parametry.godzina &&
-            /^([01]\d|2[0-3]):[0-5]\d$/.test(parametry.godzina)
-              ? parametry.godzina
+            query.godzina &&
+            /^([01]\d|2[0-3]):[0-5]\d$/.test(query.godzina)
+              ? query.godzina
               : null,
         }
       : null;
 
-  // ?plan=YYYY-MM-DD&od&do&szablon&trening — powrót z edytora szablonu do okna planu;
-  // z &rodzaj&km — „Zaplanuj ten bieg” z ekranu Dziś
-  const rodzajBiegu =
-    parametry.rodzaj && Object.hasOwn(RUN_KIND_LABEL, parametry.rodzaj) ? (parametry.rodzaj as RunKind) : null;
-  const godzina = (g?: string) => (g && GODZINA.test(g) ? g : undefined);
-  const powrotDoPlanu =
-    parametry.plan && DATA.test(parametry.plan)
+  // `?plan=YYYY-MM-DD&od&do&szablon&trening`: back from the template editor to the plan dialog; with `&rodzaj&km` it is
+  // "Zaplanuj ten bieg" from the Today screen
+  const runKind =
+    query.rodzaj && Object.hasOwn(RUN_KIND_LABEL, query.rodzaj) ? (query.rodzaj as RunKind) : null;
+  const validTime = (time?: string) => (time && TIME.test(time) ? time : undefined);
+  const planBack =
+    query.plan && DATE.test(query.plan)
       ? {
-          date: parametry.plan,
-          start: godzina(parametry.od),
-          end: godzina(parametry.do),
-          templateId: parametry.szablon,
-          itemKey: parametry.trening ?? null,
-          run: rodzajBiegu
-            ? { runKind: rodzajBiegu, distanceText: isRunKm(parseKm(parametry.km ?? "")) ? parametry.km : undefined }
+          date: query.plan,
+          start: validTime(query.od),
+          end: validTime(query.do),
+          templateId: query.szablon,
+          itemKey: query.trening ?? null,
+          run: runKind
+            ? { runKind, distanceText: isRunKm(parseKm(query.km ?? "")) ? query.km : undefined }
             : undefined,
         }
       : null;
 
   return (
     <SportView
-      data={dane}
-      selectedKey={parametry.wybrany ?? null}
-      newGym={nowySilowy}
+      data={data}
+      selectedKey={query.wybrany ?? null}
+      newGym={newGym}
       runId={runId}
-      newRun={nowyBieg}
-      deleteKey={parametry.usun ?? null}
-      planBack={powrotDoPlanu}
+      newRun={newRun}
+      deleteKey={query.usun ?? null}
+      planBack={planBack}
     />
   );
 }
@@ -112,7 +111,7 @@ async function Sport({ searchParams }: { searchParams: Parametry }) {
 export default function SportPage({
   searchParams,
 }: {
-  searchParams: Parametry;
+  searchParams: Query;
 }) {
   return (
     <Suspense fallback={<ModuleHeader title="Sport" />}>

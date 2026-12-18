@@ -11,10 +11,9 @@ import { QUICK_ACTIONS } from "@/features/today/quick-request";
 import { TodayView } from "@/features/today/today-view";
 import { createClient } from "@/lib/supabase/server";
 
-// Zawartość zależy od ciasteczek (profil) → connection + Suspense
-type Parametry = Promise<{ szybko?: string }>;
+type Query = Promise<{ szybko?: string }>;
 
-async function Dzis({ searchParams }: { searchParams: Parametry }) {
+async function Today({ searchParams }: { searchParams: Query }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -22,33 +21,34 @@ async function Dzis({ searchParams }: { searchParams: Parametry }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [dane, projekty] = await Promise.all([
+  const [data, projects] = await Promise.all([
     loadToday(supabase, user.id),
-    // loadToday sięga początku poprzedniego miesiąca (do 61 dni); UTC bywa o dzień dalej niż strefa profilu
+    // loadToday goes back to the start of the previous month (up to 61 days); UTC can be a day ahead of the profile's
+    // time zone
     loadCalendarProjects(supabase, user.id, addDays(todayIso("UTC"), -63)),
   ]);
   const name =
-    dane.profile.displayName?.trim() ||
+    data.profile.displayName?.trim() ||
     (user.email ?? "").split("@")[0] ||
     "Konto";
 
-  // ?szybko=… (⌘K, skróty, ekran Szukaj) — otwiera wybrane okno od razu
-  const parametry = await searchParams;
-  const szybko = QUICK_ACTIONS.find((a) => a === parametry.szybko) ?? null;
+  // `?szybko=` (⌘K, shortcuts) opens the chosen dialog right away
+  const query = await searchParams;
+  const quickAction = QUICK_ACTIONS.find((a) => a === query.szybko) ?? null;
 
   return (
     <TodayView
-      data={{ ...dane, ...projekty }}
+      data={{ ...data, ...projects }}
       name={name}
-      openOnLoad={szybko}
+      openOnLoad={quickAction}
     />
   );
 }
 
-export default function DzisPage({ searchParams }: { searchParams: Parametry }) {
+export default function TodayPage({ searchParams }: { searchParams: Query }) {
   return (
     <Suspense fallback={<ModuleHeader title="Dziś" />}>
-      <Dzis searchParams={searchParams} />
+      <Today searchParams={searchParams} />
     </Suspense>
   );
 }

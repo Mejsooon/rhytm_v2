@@ -7,55 +7,54 @@ import {
 } from "@/lib/auth/recovery";
 import { createClient } from "@/lib/supabase/server";
 
-// Dozwolone typy linków z maili — tylko one trafiają do verifyOtp (żadnych dowolnych wartości z adresu)
-const TYPY = ["signup", "email", "recovery", "email_change"] as const;
-type TypLinku = (typeof TYPY)[number];
+// Allowed types of email links: only these reach verifyOtp (no arbitrary values from the address)
+const LINK_TYPES = ["signup", "email", "recovery", "email_change"] as const;
+type LinkType = (typeof LINK_TYPES)[number];
 
-// Gdzie prowadzi udane potwierdzenie danego typu
-const CEL: Record<TypLinku, string> = {
+const TARGETS: Record<LinkType, string> = {
   signup: "/potwierdzono",
   email: "/potwierdzono",
   recovery: "/nowe-haslo",
   email_change: "/ustawienia/konto?email=potwierdzono",
 };
 
-// Link z maila (szablony w supabase/templates): wymiana token_hash na sesję.
+// Link from an email (templates in supabase/templates): exchanges token_hash for a session
 export async function GET(request: NextRequest) {
   const { origin, searchParams } = request.nextUrl;
   const tokenHash = searchParams.get("token_hash");
-  const typ = TYPY.find((t) => t === searchParams.get("type"));
+  const type = LINK_TYPES.find((t) => t === searchParams.get("type"));
 
-  // Błąd: ekran „Link wygasł”; ponowne wysłanie obsługuje tylko signup i recovery
-  const blad = NextResponse.redirect(
+  // The "Link wygasł" screen; only signup and recovery can be sent again
+  const failure = NextResponse.redirect(
     new URL(
-      `/link-wygasl?type=${typ === "recovery" ? "recovery" : "signup"}`,
+      `/link-wygasl?type=${type === "recovery" ? "recovery" : "signup"}`,
       origin,
     ),
   );
-  if (!tokenHash || !typ) return blad;
+  if (!tokenHash || !type) return failure;
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({
-    type: typ,
+    type,
     token_hash: tokenHash,
   });
-  if (error) return blad;
+  if (error) return failure;
 
-  if (typ !== "recovery") {
-    return NextResponse.redirect(new URL(CEL[typ], origin));
+  if (type !== "recovery") {
+    return NextResponse.redirect(new URL(TARGETS[type], origin));
   }
 
-  // Recovery: podpisany znacznik (HMAC, powiązany z id użytkownika, ważny 15 minut). Tylko z nim /nowe-haslo
-  // pozwala zmienić hasło bez starego — zwykła zalogowana sesja nie wystarczy.
+  // Recovery: a signed marker (HMAC, tied to the user id, valid for 15 minutes). Only with it /nowe-haslo lets the user
+  // change the password without the old one; an ordinary signed-in session is not enough.
   const userId = data?.user?.id;
-  if (!userId) return blad;
-  const odpowiedz = NextResponse.redirect(new URL(CEL.recovery, origin));
-  odpowiedz.cookies.set(RECOVERY_COOKIE, createResetMarker(userId), {
+  if (!userId) return failure;
+  const response = NextResponse.redirect(new URL(TARGETS.recovery, origin));
+  response.cookies.set(RECOVERY_COOKIE, createResetMarker(userId), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     maxAge: RECOVERY_TTL_S,
     path: "/",
   });
-  return odpowiedz;
+  return response;
 }

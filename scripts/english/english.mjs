@@ -282,7 +282,7 @@ export function apply(plan, paths) {
         continue;
       }
       const target = ts.getTokenAtPosition(program.getSourceFile(l.fileName), l.textSpan.start);
-      if (isUrlParameter(target) || (isPropertyName(target) && keptNames(key, glossary).has(target.text))) {
+      if (isPropertyName(target) && (isUrlParameter(target) || keptNames(key, glossary).has(target.text))) {
         problems.add(`${key}:${lineOf(target.getSourceFile(), target.getStart()) + 1} "${target.text}" is used outside the code; add it to "keep" in the glossary for every file that uses it`);
         continue;
       }

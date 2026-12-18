@@ -1,6 +1,6 @@
 import { RhytmLogo } from "@/components/brand/rhytm-logo";
 
-// Tymczasowy placeholder — zostanie zastąpiony przekierowaniami
+// Temporary placeholder, to be replaced by redirects
 export default function Home() {
   return <RhytmLogo withWordmark />;
 }

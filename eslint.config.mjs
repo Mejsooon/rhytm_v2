@@ -12,7 +12,7 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Makiety i dokumentacja nie są kodem aplikacji
+    // Mockups and documentation are not app code
     "docs/**",
   ]),
 ]);

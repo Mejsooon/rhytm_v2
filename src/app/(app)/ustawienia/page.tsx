@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Indeks ustawień był tylko na telefonie; web zaczyna od zakładki „Ogólne”
+// The settings index existed only on the phone; the web starts from the "Ogólne" tab
 export default function Page() {
   redirect("/ustawienia/ogolne");
 }

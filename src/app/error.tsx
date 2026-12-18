@@ -1,6 +1,6 @@
 "use client";
 
-// Błąd poza aplikacją albo w samej powłoce: ten sam ekran bez paska bocznego
+// An error outside the app or in the shell itself: the same screen without the sidebar
 import { ServerError } from "@/components/errors/server-error";
 
 export default function RootError({ error, retry }: { error: unknown; retry: () => void }) {

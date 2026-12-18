@@ -7,10 +7,9 @@ import { loadFood } from "@/features/food/load-food";
 import { RecipesView } from "@/features/food/recipes-view";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ przepis?: string | string[]; nowy?: string | string[] }>;
+type Query = Promise<{ przepis?: string | string[]; nowy?: string | string[] }>;
 
-// Dane zależą od ciasteczek → connection + Suspense (jak /nauka/kursy)
-async function Przepisy({ searchParams }: { searchParams: Parametry }) {
+async function Recipes({ searchParams }: { searchParams: Query }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -18,15 +17,15 @@ async function Przepisy({ searchParams }: { searchParams: Parametry }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  // ?przepis=<id>: panel przepisu (np. z Ctrl K); ?nowy=1: okno nowego przepisu
-  const { przepis, nowy } = await searchParams;
-  return <RecipesView data={await loadFood(supabase, user.id)} openRecipe={typeof przepis === "string" ? przepis : null} openNew={nowy === "1"} />;
+  // `?przepis=<id>` opens the recipe panel (for example from Ctrl K), `?nowy=1` the new recipe dialog
+  const { przepis: recipe, nowy: openNew } = await searchParams;
+  return <RecipesView data={await loadFood(supabase, user.id)} openRecipe={typeof recipe === "string" ? recipe : null} openNew={openNew === "1"} />;
 }
 
-export default function PrzepisyPage({ searchParams }: { searchParams: Parametry }) {
+export default function RecipesPage({ searchParams }: { searchParams: Query }) {
   return (
     <Suspense fallback={<ModuleHeader title="Przepisy" webParent="Odżywianie" webParentHref="/odzywianie" />}>
-      <Przepisy searchParams={searchParams} />
+      <Recipes searchParams={searchParams} />
     </Suspense>
   );
 }

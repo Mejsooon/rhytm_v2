@@ -3,11 +3,11 @@ import { createClient } from "@supabase/supabase-js";
 import * as webpush from "web-push";
 import { z } from "zod";
 
-// Bez `export const runtime`: przy cacheComponents Next używa domyślnie Node.js
-// i odrzuca ten eksport w route handlerze.
+// No `export const runtime`: with cacheComponents Next uses Node.js by default and rejects this export in a route
+// handler
 
-// Wiersze z claim_due_notifications (jeden na parę przypomnienie–urządzenie); limity jak w bazie
-// (push_subscriptions_lengths) z zapasem na treść
+// Rows from claim_due_notifications (one per reminder and device pair); limits as in the database
+// (push_subscriptions_lengths) with room for the text
 const bodySchema = z.object({
   notifications: z
     .array(
@@ -15,7 +15,8 @@ const bodySchema = z.object({
         endpoint: z.string().min(1).max(1000).startsWith("https://"),
         p256dh: z.string().min(1).max(1000),
         auth: z.string().min(1).max(1000),
-        // Rodzaj tylko do logu: nieznany (np. z nowszej bazy) pomijamy wierszem, nie odrzucamy całej paczki
+        // The kind is only for the log: an unknown one (for example from a newer database) skips its row, not the whole
+        // batch
         kind: z.string().min(1).max(50),
         title: z.string().max(300),
         body: z.string().max(1000),
@@ -26,22 +27,22 @@ const bodySchema = z.object({
     .max(1000),
 });
 
-const ZNANE_RODZAJE: string[] = [
+const KNOWN_KINDS: string[] = [
   ...["habit", "block", "renewal", "sport", "renewed", "record", "streak"],
   ...["today", "summary", "ask", "week", "limit", "risk", "meal", "flight", "checkin", "payment", "bedtime"],
 ];
 
-// Ile powiadomień wysyłamy naraz (każde ma własny timeout 10 s)
-const PACZKA = 50;
+// How many notifications are sent at once (each has its own 10 s timeout)
+const BATCH_SIZE = 50;
 
-// Wywoływana przez pg_cron/pg_net (dispatch_notifications w Supabase): body { notifications: [...] },
-// nagłówek Authorization: Bearer <CRON_SECRET>. Odpowiedź { sent, failed, removed }.
-// pg_net czeka na odpowiedź najwyżej 10 s (timeout_milliseconds), ale nie ponawia żądania — przypomnienia są już
-// oznaczone w push_log. Dłuższa wysyłka (wiele paczek) i tak trwa dalej po stronie Vercel, a jej wynik zostaje
-// tylko w logach funkcji; ślad po stronie bazy to net._http_response z błędem timeoutu.
+// Called by pg_cron/pg_net (dispatch_notifications in Supabase): body { notifications: [...] }, header Authorization:
+// Bearer <CRON_SECRET>. Response { sent, failed, removed }. pg_net waits for the response at most 10 s
+// (timeout_milliseconds) but does not repeat the request: the reminders are already marked in push_log. A longer send
+// (many batches) still continues on Vercel, and its result stays only in the function logs; the trace in the database
+// is net._http_response with a timeout error.
 export async function POST(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
-  // Wymagamy dokładnie "Bearer <sekret>"; porównanie w stałym czasie (długość nie jest tajemnicą)
+  // Exactly "Bearer <secret>" is required; compared in constant time (the length is not a secret)
   const header = request.headers.get("authorization") ?? "";
   const tokenBytes = Buffer.from(header);
   const secretBytes = Buffer.from(`Bearer ${cronSecret ?? ""}`);
@@ -63,12 +64,12 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: "bad request" }, { status: 400 });
   }
-  const notifications = parsed.data.notifications.filter((n) => ZNANE_RODZAJE.includes(n.kind));
-  const pominiete = parsed.data.notifications.length - notifications.length;
-  if (pominiete > 0) console.error(`Pominięto powiadomienia o nieznanym rodzaju: ${pominiete}`);
+  const notifications = parsed.data.notifications.filter((n) => KNOWN_KINDS.includes(n.kind));
+  const skipped = parsed.data.notifications.length - notifications.length;
+  if (skipped > 0) console.error(`Pominięto powiadomienia o nieznanym rodzaju: ${skipped}`);
 
-  // Brak konfiguracji zdradzamy dopiero po poprawnym tokenie. Zmienne Supabase sprawdzamy przed wysyłką,
-  // bo bez nich nie da się usunąć wygasłych subskrypcji.
+  // A missing configuration is revealed only after a valid token. The Supabase variables are checked before sending,
+  // because without them expired subscriptions cannot be removed.
   const vapidSubject = process.env.VAPID_SUBJECT;
   const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY;
@@ -88,20 +89,20 @@ export async function POST(request: Request) {
   }
   webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 
-  // Paczkami po PACZKA, żeby setki naraz nie otwierały setek połączeń
+  // In batches, so that hundreds at once do not open hundreds of connections
   const results: PromiseSettledResult<unknown>[] = [];
-  for (let start = 0; start < notifications.length; start += PACZKA) {
-    const paczka = await Promise.allSettled(
-      notifications.slice(start, start + PACZKA).map((n) =>
+  for (let start = 0; start < notifications.length; start += BATCH_SIZE) {
+    const batch = await Promise.allSettled(
+      notifications.slice(start, start + BATCH_SIZE).map((n) =>
         webpush.sendNotification(
           { endpoint: n.endpoint, keys: { p256dh: n.p256dh, auth: n.auth } },
           JSON.stringify({ title: n.title, body: n.body, tag: n.tag, url: n.url }),
-          // timeout: zawieszony serwer push nie może zatrzymać całej wysyłki
+          // timeout: a hung push server must not stop the whole send
           { TTL: 3600, timeout: 10000 },
         ),
       ),
     );
-    results.push(...paczka);
+    results.push(...batch);
   }
 
   let sent = 0;
@@ -115,13 +116,13 @@ export async function POST(request: Request) {
     failed += 1;
     const endpoint = notifications[index].endpoint;
     const statusCode = (result.reason as { statusCode?: number })?.statusCode;
-    // W logach tylko status i origin serwera push — bez kluczy, ścieżki endpointu i treści
+    // Logs contain only the status and the push server's origin, without keys, the endpoint path and the text
     let origin = "unknown";
     try {
       origin = new URL(endpoint).origin;
     } catch {}
     console.error(`Web Push nie powiódł się: status ${statusCode}, ${origin}`);
-    // 404/410 = subskrypcja wygasła albo została cofnięta w przeglądarce
+    // 404/410 = the subscription expired or was revoked in the browser
     if (
       (statusCode === 404 || statusCode === 410) &&
       !expiredEndpoints.includes(endpoint)
@@ -132,7 +133,7 @@ export async function POST(request: Request) {
 
   let removed = 0;
   if (expiredEndpoints.length > 0) {
-    // Klucz publiczny bez sesji (rola anon): remove_push_subscriptions sama sprawdza sekret z Vault
+    // Public key without a session (anon role): remove_push_subscriptions itself checks the secret from Vault
     try {
       const supabase = createClient(supabaseUrl, supabaseKey, {
         auth: { persistSession: false, autoRefreshToken: false },
@@ -147,7 +148,7 @@ export async function POST(request: Request) {
         removed = typeof data === "number" ? data : 0;
       }
     } catch {
-      // Błąd sieci do Supabase nie psuje odpowiedzi: wysyłka już się odbyła
+      // A network error to Supabase does not break the response: the send has already happened
       console.error("Usuwanie wygasłych subskrypcji nie powiodło się: błąd połączenia");
     }
   }

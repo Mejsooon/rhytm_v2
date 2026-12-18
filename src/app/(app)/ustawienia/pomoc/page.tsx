@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Trasa z czasów wersji na telefon; web ma odpowiednik w pasku bocznym i dzwonku
+// A route from the phone version; on the web its content is in the sidebar and under the bell
 export default function Page() {
   redirect("/dzis");
 }

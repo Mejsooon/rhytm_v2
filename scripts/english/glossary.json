@@ -1,6 +1,7 @@
 {
   "done": [
     "scripts/english",
+    "src/app",
     "src/components",
     "src/features/auth",
     "src/features/calendar",
@@ -25,7 +26,9 @@
     "src/features/today",
     "src/features/travel",
     "src/features/vault",
-    "src/lib"
+    "src/lib",
+    "src/proxy",
+    "src/test-utils"
   ],
   "keep": {
     "src/components/shell": [
@@ -236,6 +239,84 @@
     ],
     "src/features/calendar/view-range": [
       "widok"
+    ],
+    "src/app/(app)/dzis": [
+      "szybko"
+    ],
+    "src/app/(app)/kalendarz": [
+      "widok",
+      "nowy",
+      "godzina",
+      "tytul",
+      "projekt"
+    ],
+    "src/app/(app)/nauka/kursy": [
+      "kurs"
+    ],
+    "src/app/(app)/nawyki/page.tsx": [
+      "nowy"
+    ],
+    "src/app/(app)/odzywianie": [
+      "dodaj",
+      "tydzien",
+      "przepis",
+      "nowy"
+    ],
+    "src/app/(app)/pieniadze": [
+      "miesiac",
+      "widok"
+    ],
+    "src/app/(app)/podroze": [
+      "okno",
+      "dzien",
+      "nowy"
+    ],
+    "src/app/(app)/projekty/[id]": [
+      "zadanie"
+    ],
+    "src/app/(app)/sport/page": [
+      "miesiac",
+      "wybrany",
+      "nowy",
+      "godzina",
+      "bieg",
+      "usun",
+      "od",
+      "do",
+      "rodzaj",
+      "szablon",
+      "trening"
+    ],
+    "src/app/(app)/sport/szablony/page": [
+      "usun"
+    ],
+    "src/app/(app)/sport/trening": [
+      "godzina"
+    ],
+    "src/app/(app)/strony": [
+      "wiersz",
+      "nowa"
+    ],
+    "src/app/(app)/ustawienia/[zakladka]": [
+      "zakladka",
+      "ogolne",
+      "kalendarz",
+      "sejf",
+      "powiadomienia"
+    ],
+    "src/app/(auth)/logowanie": [
+      "blad",
+      "konto"
+    ],
+    "src/app/(onboarding)/onboarding/[krok]": [
+      "krok"
+    ],
+    "src/app/api/eksport": [
+      "wersja",
+      "utworzono",
+      "konto",
+      "tabele",
+      "pominiete"
     ]
   },
   "polish": [
@@ -828,6 +909,7 @@
     "krok",
     "kroki",
     "krokow",
+    "kroku",
     "kropka",
     "krotka",
     "krotki",
@@ -898,7 +980,9 @@
     "litera",
     "litery",
     "lizbona",
+    "logi",
     "logowania",
+    "logowanie",
     "lokalna",
     "lokalne",
     "lokalnie",
@@ -908,6 +992,7 @@
     "lotu",
     "loty",
     "lst",
+    "lub",
     "luk",
     "luka",
     "luki",
@@ -915,11 +1000,13 @@
     "ma",
     "macha",
     "makaron",
+    "makieta",
     "makiety",
     "makra",
     "makro",
     "maks",
     "maksima",
+    "maksimum",
     "mala",
     "malejaco",
     "malo",
@@ -937,6 +1024,7 @@
     "mase",
     "maska",
     "menedzera",
+    "metoda",
     "miara",
     "miary",
     "miasta",
@@ -1025,6 +1113,7 @@
     "najwiecej",
     "najwieksza",
     "najwiekszy",
+    "najwyzej",
     "nakoncu",
     "naloz",
     "napis",
@@ -1210,6 +1299,7 @@
     "odzywianie",
     "ogladane",
     "oglos",
+    "ogolne",
     "ogonkow",
     "ograniczony",
     "okienko",
@@ -1267,6 +1357,7 @@
     "oznacz",
     "oznaczenia",
     "oznaczenie",
+    "paczek",
     "paczka",
     "paczki",
     "pada",
@@ -1325,6 +1416,7 @@
     "pld",
     "plik",
     "pliki",
+    "plikow",
     "pliku",
     "plotno",
     "pluginy",
@@ -1367,6 +1459,7 @@
     "podzial",
     "podzialka",
     "pogrupuj",
+    "pojedynczy",
     "pojutrze",
     "pokaz",
     "pokazana",
@@ -1426,6 +1519,7 @@
     "porownaj",
     "porownania",
     "porownanie",
+    "portfel",
     "pory",
     "posilek",
     "posilkami",
@@ -1445,6 +1539,7 @@
     "potwierdzenia",
     "potwierdzona",
     "potwierdzone",
+    "potwierdzono",
     "potwierdzony",
     "powiadom",
     "powiadomienia",
@@ -1802,6 +1897,7 @@
     "silowe",
     "silowni",
     "silownia",
+    "silowy",
     "skad",
     "skala",
     "skladnik",
@@ -1817,6 +1913,7 @@
     "skroc",
     "skrot",
     "skroty",
+    "skrypt",
     "skutecznosc",
     "skutek",
     "slabe",
@@ -1883,6 +1980,7 @@
     "stara",
     "starcie",
     "stare",
+    "starego",
     "starej",
     "startowa",
     "startowy",
@@ -2012,6 +2110,7 @@
     "tlum",
     "toastem",
     "toastu",
+    "tokeny",
     "toku",
     "ton",
     "tony",
@@ -2141,9 +2240,11 @@
     "uzycie",
     "uzyte",
     "uzytkownik",
+    "uzytkownika",
     "uzywany",
     "waga",
     "wagi",
+    "waluta",
     "waluty",
     "warianty",
     "warstwa",
@@ -2178,6 +2279,7 @@
     "wersji",
     "weryfikacja",
     "weryfikacji",
+    "wewnetrzny",
     "wezly",
     "wgraj",
     "wgrane",
@@ -2350,7 +2452,9 @@
     "wysylany",
     "wysylka",
     "wyszedl",
+    "wywolaj",
     "wywolania",
+    "wywolanie",
     "wyzej",
     "wyzwalacz",
     "wyzwanie",
@@ -2422,6 +2526,7 @@
     "zamykana",
     "zaokr",
     "zapamietaj",
+    "zapamietana",
     "zapamietane",
     "zapas",
     "zapis",

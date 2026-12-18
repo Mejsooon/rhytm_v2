@@ -11,8 +11,7 @@ import { trashItems } from "@/features/settings/trash-model";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 
-// Kosz (CMTrash): wszystko, co usunięto w ostatnich 30 dniach
-async function Kosz() {
+async function Trash() {
   await connection();
   const supabase = await createClient();
   const {
@@ -20,36 +19,36 @@ async function Kosz() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  // Przed odczytem, żeby „Opróżnij kosz” nie objęło rzeczy usuniętych w jego trakcie
-  const teraz = new Date().toISOString();
-  const { data: profil } = await supabase.from("profiles").select("timezone, currency, clock").eq("user_id", user.id).maybeSingle();
-  const strefa = safeTimezone(profil?.timezone);
-  const [kosz, przywrocone] = await Promise.all([
+  // Before the read, so "Opróżnij kosz" does not cover things deleted while it runs
+  const now = new Date().toISOString();
+  const { data: profile } = await supabase.from("profiles").select("timezone, currency, clock").eq("user_id", user.id).maybeSingle();
+  const timeZone = safeTimezone(profile?.timezone);
+  const [trash, restored] = await Promise.all([
     loadTrash(),
-    // shortcut: początek miesiąca w UTC, więc przywrócenie z pierwszej godziny miesiąca może wpaść do poprzedniego
+    // shortcut: the month starts in UTC, so a restore from the first hour of the month can fall into the previous one
     supabase
       .from("trash_restores")
       .select("title", { count: "exact" })
       .eq("user_id", user.id)
-      .gte("restored_at", `${todayIso(strefa).slice(0, 7)}-01T00:00:00Z`)
+      .gte("restored_at", `${todayIso(timeZone).slice(0, 7)}-01T00:00:00Z`)
       .order("restored_at", { ascending: false })
       .limit(1),
   ]);
   return (
     <TrashView
-      items={kosz.ok ? trashItems(kosz, { symbol: CURRENCY_SYMBOLS[profil?.currency ?? "PLN"] ?? "zł", clock: profil?.clock === "12" ? "12" : "24" }) : []}
-      restored={{ count: przywrocone.count ?? 0, last: przywrocone.data?.[0]?.title ?? null }}
-      now={teraz}
-      timeZone={strefa}
-      loadError={!kosz.ok}
+      items={trash.ok ? trashItems(trash, { symbol: CURRENCY_SYMBOLS[profile?.currency ?? "PLN"] ?? "zł", clock: profile?.clock === "12" ? "12" : "24" }) : []}
+      restored={{ count: restored.count ?? 0, last: restored.data?.[0]?.title ?? null }}
+      now={now}
+      timeZone={timeZone}
+      loadError={!trash.ok}
     />
   );
 }
 
-export default function KoszPage() {
+export default function TrashPage() {
   return (
     <Suspense fallback={<ModuleHeader title="Kosz" />}>
-      <Kosz />
+      <Trash />
     </Suspense>
   );
 }

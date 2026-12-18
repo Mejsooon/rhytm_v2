@@ -10,13 +10,12 @@ import { OnboardingWizard } from "@/features/onboarding/wizard";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 
-async function Krok({ params }: { params: Promise<{ krok: string }> }) {
-  // Dane zależą od ciasteczek (cacheComponents) — czekamy na żądanie
+async function StepContent({ params }: { params: Promise<{ krok: string }> }) {
   await connection();
-  const { krok } = await params;
-  // Adresy dawnych kroków 4 i 5 prowadzą do miejsca, w którym konto skończyło
-  if (/^[4-5]$/.test(krok)) redirect("/onboarding");
-  const step = /^[1-3]$/.test(krok) ? (Number(krok) as Step) : null;
+  const { krok: stepParam } = await params;
+  // Addresses of the former steps 4 and 5 lead to where the account stopped
+  if (/^[4-5]$/.test(stepParam)) redirect("/onboarding");
+  const step = /^[1-3]$/.test(stepParam) ? (Number(stepParam) as Step) : null;
   if (step === null) notFound();
 
   const supabase = await createClient();
@@ -25,43 +24,44 @@ async function Krok({ params }: { params: Promise<{ krok: string }> }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const { data: profil } = await supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle();
-  if (!profil) redirect("/onboarding");
+  const { data: profile } = await supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle();
+  if (!profile) redirect("/onboarding");
 
-  // Konto po onboardingu nie wraca do kreatora (zapis kroków zmieniłby mu cele i bloki)
-  if (profil.onboarded_at) redirect("/dzis");
+  // An onboarded account does not return to the wizard (saving steps would change its goals and blocks)
+  if (profile.onboarded_at) redirect("/dzis");
 
-  // Nie wolno przeskoczyć kroków, których użytkownik jeszcze nie zapisał
-  const postep = resumeStep(profil.onboarding_step, profil.goals);
-  if (step > postep) redirect(`/onboarding/${postep}`);
+  // Steps the user has not saved yet cannot be skipped
+  const reached = resumeStep(profile.onboarding_step, profile.goals);
+  if (step > reached) redirect(`/onboarding/${reached}`);
 
-  const strefa = safeTimezone(profil.timezone);
-  const dzis = todayIso(strefa);
-  // Dzień kroku 2 wynika z zapisanych bloków, a nie z godziny odświeżenia: plan ułożony o 19:30 nie znika po 20:00
-  const { data: bloki } = await supabase
+  const timeZone = safeTimezone(profile.timezone);
+  const today = todayIso(timeZone);
+  // The day of step 2 comes from the saved blocks, not from the time of the refresh: a plan made at 19:30 does not
+  // disappear after 20:00
+  const { data: blocks } = await supabase
     .from("blocks")
     .select("id, title, start_local, duration_min, categories(name)")
     .eq("user_id", user.id)
-    .gte("start_local", `${dzis}T00:00:00`)
+    .gte("start_local", `${today}T00:00:00`)
     .order("start_local");
 
   return (
     <OnboardingWizard
       step={step}
-      reached={postep}
-      today={dzis}
-      nowMin={minutesNow(strefa)}
-      savedDay={bloki?.[0]?.start_local.slice(0, 10) ?? null}
-      free={profil.plan !== "pro"}
-      initialDraft={loadDraft(profil, bloki ?? [])}
+      reached={reached}
+      today={today}
+      nowMin={minutesNow(timeZone)}
+      savedDay={blocks?.[0]?.start_local.slice(0, 10) ?? null}
+      free={profile.plan !== "pro"}
+      initialDraft={loadDraft(profile, blocks ?? [])}
     />
   );
 }
 
-export default function KrokPage({ params }: { params: Promise<{ krok: string }> }) {
+export default function OnboardingStepPage({ params }: { params: Promise<{ krok: string }> }) {
   return (
     <Suspense fallback={null}>
-      <Krok params={params} />
+      <StepContent params={params} />
     </Suspense>
   );
 }

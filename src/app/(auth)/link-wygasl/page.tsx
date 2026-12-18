@@ -5,17 +5,16 @@ import { LinkExpired } from "@/features/auth/link-expired";
 
 export const metadata: Metadata = { title: "Link wygasł — rhytm" };
 
-// searchParams to dane żądania — czytamy je pod Suspense.
-// Do resendLink trafia tylko znana wartość (recovery albo signup), nigdy surowy parametr.
-async function Ekran({ searchParams }: { searchParams: PageProps<"/link-wygasl">["searchParams"] }) {
+// resendLink gets only a known value (recovery or signup), never the raw parameter
+async function Screen({ searchParams }: { searchParams: PageProps<"/link-wygasl">["searchParams"] }) {
   const { type } = await searchParams;
   return <LinkExpired type={type === "recovery" ? "recovery" : "signup"} />;
 }
 
-export default function LinkWygaslPage(props: PageProps<"/link-wygasl">) {
+export default function LinkExpiredPage(props: PageProps<"/link-wygasl">) {
   return (
     <Suspense fallback={null}>
-      <Ekran searchParams={props.searchParams} />
+      <Screen searchParams={props.searchParams} />
     </Suspense>
   );
 }

@@ -1,5 +1,5 @@
-// Aktywny sejf i jego ustawienia dla VaultProvider (dlaczego GET: get-vault.ts). Serwer zna wyłącznie klucz owinięty
-// w przeglądarce; hasła głównego ani klucza danych nie widzi.
+// The active vault and its settings for VaultProvider (why GET: get-vault.ts). The server knows only the key wrapped in
+// the browser; it never sees the master password or the data key.
 import type { VaultMaterial } from "@/features/vault/crypto";
 import type { VaultResponse } from "@/features/vault/get-vault";
 import { DEFAULT_VAULT_SETTINGS, type VaultSettings } from "@/features/vault/settings";
@@ -12,21 +12,21 @@ export async function GET() {
   } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
 
-  const [sejf, { data: profil }] = await Promise.all([
+  const [vaultRow, { data: profile }] = await Promise.all([
     supabase.from("vaults").select("status, generation, kdf, wrapped_key, wrap_iv, created_at, updated_at").eq("user_id", user.id).maybeSingle(),
-    // Błąd odczytu ustawień = domyślne (sejf ma działać także wtedy)
+    // Settings read error = defaults (the vault must work then too)
     supabase.from("profiles").select("vault_lock_min, vault_clear_clipboard, vault_ask_on_reveal").eq("user_id", user.id).maybeSingle(),
   ]);
-  if (sejf.error) return Response.json({ error: "read failed" }, { status: 500 });
+  if (vaultRow.error) return Response.json({ error: "read failed" }, { status: 500 });
 
-  const { data } = sejf;
-  const odpowiedz: VaultResponse = {
+  const { data } = vaultRow;
+  const body: VaultResponse = {
     ok: true,
     userId: user.id,
     settings: {
-      lockMin: (profil?.vault_lock_min as VaultSettings["lockMin"]) ?? DEFAULT_VAULT_SETTINGS.lockMin,
-      clearClipboard: profil?.vault_clear_clipboard ?? DEFAULT_VAULT_SETTINGS.clearClipboard,
-      askOnReveal: profil?.vault_ask_on_reveal ?? DEFAULT_VAULT_SETTINGS.askOnReveal,
+      lockMin: (profile?.vault_lock_min as VaultSettings["lockMin"]) ?? DEFAULT_VAULT_SETTINGS.lockMin,
+      clearClipboard: profile?.vault_clear_clipboard ?? DEFAULT_VAULT_SETTINGS.clearClipboard,
+      askOnReveal: profile?.vault_ask_on_reveal ?? DEFAULT_VAULT_SETTINGS.askOnReveal,
     },
     vault:
       data?.status === "active"
@@ -40,5 +40,5 @@ export async function GET() {
           }
         : null,
   };
-  return Response.json(odpowiedz, { headers: { "Cache-Control": "no-store" } });
+  return Response.json(body, { headers: { "Cache-Control": "no-store" } });
 }

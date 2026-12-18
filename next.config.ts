@@ -1,12 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // Import CSV wysyła do 5 000 wierszy jedną akcją serwera (plik do 1 MB, po rozbiciu na wartości więcej)
+  // The CSV import sends up to 5,000 rows in one server action (a file up to 1 MB, more once split into values)
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
-  // Zakładka „Kategorie kalendarza” to teraz „Kalendarz”; lista stron i kreator „Nowa strona” to teraz „Więcej”
+  // Old addresses: the "Kategorie kalendarza" tab is now "Kalendarz"; the page list and the "Nowa strona" wizard are
+  // now "Więcej"
   async redirects() {
     return [
       { source: "/ustawienia/kategorie", destination: "/ustawienia/kalendarz", permanent: true },
@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
       { source: "/strony/nowa", destination: "/wiecej", permanent: true },
     ];
   },
-  // Service worker powiadomień push: zawsze świeży (bez cache), żeby poprawki docierały od razu
+  // Push notification service worker: always fresh (no cache), so fixes arrive at once
   async headers() {
     return [
       {

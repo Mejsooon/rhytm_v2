@@ -7,8 +7,7 @@ import { loadSport } from "@/features/sport/load-sport";
 import { RunStats } from "@/features/sport/run-stats";
 import { createClient } from "@/lib/supabase/server";
 
-// Dane zależą od ciasteczek → connection + Suspense (jak /sport). Ekran nie zależy od adresu: bieżący miesiąc, 8 tygodni i cała historia.
-async function Bieg() {
+async function Run() {
   await connection();
   const supabase = await createClient();
   const {
@@ -19,10 +18,10 @@ async function Bieg() {
   return <RunStats data={await loadSport(supabase, user.id, "", { withoutSets: true })} />;
 }
 
-export default function BiegPage() {
+export default function RunPage() {
   return (
     <Suspense fallback={<ModuleHeader title="Bieg" webParent="Sport" webParentHref="/sport" />}>
-      <Bieg />
+      <Run />
     </Suspense>
   );
 }

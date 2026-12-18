@@ -19,38 +19,38 @@ vi.mock("@/features/sport/template-editor", () => ({
   TemplateEditor: () => null,
 }));
 
-import EdycjaSzablonuPage from "./page";
+import EditTemplatePage from "./page";
 
-async function wyrenderujWewnetrzny(id: string) {
-  const suspense = EdycjaSzablonuPage({
+async function renderInner(id: string) {
+  const suspense = EditTemplatePage({
     params: Promise.resolve({ id }),
   }) as ReactElement<{ children: ReactElement }>;
-  const wewnetrzny = suspense.props.children as ReactElement<
+  const inner = suspense.props.children as ReactElement<
     Record<string, unknown>
   > & { type: (p: Record<string, unknown>) => Promise<ReactElement> };
-  return wewnetrzny.type(wewnetrzny.props);
+  return inner.type(inner.props);
 }
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("/sport/szablony/[id]", () => {
-  it("brak albo cudzy szablon → notFound()", async () => {
+  it("missing or someone else's template → notFound()", async () => {
     loadTemplate.mockResolvedValue(null);
-    await expect(wyrenderujWewnetrzny("zly")).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(renderInner("zly")).rejects.toThrow("NEXT_NOT_FOUND");
     expect(loadTemplate).toHaveBeenCalledWith(expect.anything(), "u1", "zly");
   });
 
-  it("istniejący szablon trafia do edytora", async () => {
+  it("an existing template reaches the editor", async () => {
     const template = { id: "t1", items: [] };
     loadTemplate.mockResolvedValue({
       profile: { clock: "24" },
       exercises: [],
       template,
     });
-    const wynik = (await wyrenderujWewnetrzny("t1")) as ReactElement<{
+    const result = (await renderInner("t1")) as ReactElement<{
       data: { template: unknown };
     }>;
-    expect(wynik.props.data.template).toBe(template);
+    expect(result.props.data.template).toBe(template);
     expect(notFound).not.toHaveBeenCalled();
   });
 });

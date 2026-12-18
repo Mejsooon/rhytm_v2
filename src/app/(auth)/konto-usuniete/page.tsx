@@ -9,9 +9,8 @@ import { safeTimezone } from "@/lib/time/timezones";
 
 export const metadata: Metadata = { title: "Konto czeka na usunięcie — rhytm" };
 
-// Dane konta zależą od ciasteczek — czytamy je pod Suspense, ramka stoi w layout.tsx.
-// Proxy wpuszcza tu tylko zalogowanego z prośbą o usunięcie; bez niej wracamy do aplikacji.
-async function Ekran() {
+// The proxy lets in only a signed-in user with a deletion request; without one we go back to the app
+async function Screen() {
   await connection();
   const supabase = await createClient();
   const {
@@ -19,27 +18,27 @@ async function Ekran() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const { data: profil, error } = await supabase
+  const { data: profile, error } = await supabase
     .from("profiles")
     .select("deletion_requested_at, timezone")
     .eq("user_id", user.id)
     .maybeSingle();
-  // Błąd odczytu: zostajemy na ekranie (bez daty), żeby nie odbijać się między proxy a /dzis
-  if (!error && !profil?.deletion_requested_at) redirect("/dzis");
+  // Read error: stay on the screen (without the date), so as not to bounce between the proxy and /dzis
+  if (!error && !profile?.deletion_requested_at) redirect("/dzis");
 
   return (
     <RestoreAccount
       email={user.email ?? ""}
-      requestedAt={profil?.deletion_requested_at ?? ""}
-      timeZone={safeTimezone(profil?.timezone)}
+      requestedAt={profile?.deletion_requested_at ?? ""}
+      timeZone={safeTimezone(profile?.timezone)}
     />
   );
 }
 
-export default function KontoUsunietePage() {
+export default function AccountDeletedPage() {
   return (
     <Suspense fallback={null}>
-      <Ekran />
+      <Screen />
     </Suspense>
   );
 }

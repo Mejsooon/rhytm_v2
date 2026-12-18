@@ -7,10 +7,9 @@ import { loadTemplate } from "@/features/sport/load-sport";
 import { TemplateEditor } from "@/features/sport/template-editor";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ id: string }>;
+type Params = Promise<{ id: string }>;
 
-// Dane zależą od ciasteczek → connection + Suspense (jak /sport/trening/[id])
-async function EdycjaSzablonu({ params }: { params: Parametry }) {
+async function EditTemplate({ params }: { params: Params }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -19,26 +18,26 @@ async function EdycjaSzablonu({ params }: { params: Parametry }) {
   if (!user) redirect("/logowanie");
 
   const { id } = await params;
-  const dane = await loadTemplate(supabase, user.id, id);
-  // Brak szablonu, cudzy albo zły id → 404
-  if (!dane) notFound();
+  const data = await loadTemplate(supabase, user.id, id);
+  // A missing template, someone else's or an invalid id
+  if (!data) notFound();
 
   return (
     <TemplateEditor
       data={{
-        profile: dane.profile,
-        exercises: dane.exercises,
-        template: dane.template,
-        used: dane.used,
+        profile: data.profile,
+        exercises: data.exercises,
+        template: data.template,
+        used: data.used,
       }}
     />
   );
 }
 
-export default function EdycjaSzablonuPage({ params }: { params: Parametry }) {
+export default function EditTemplatePage({ params }: { params: Params }) {
   return (
     <Suspense fallback={<ModuleHeader title="Sport" />}>
-      <EdycjaSzablonu params={params} />
+      <EditTemplate params={params} />
     </Suspense>
   );
 }

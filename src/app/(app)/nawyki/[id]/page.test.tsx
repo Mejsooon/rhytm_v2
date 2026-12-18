@@ -17,28 +17,28 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/features/habits/load-habits", () => ({ loadHabitDetail }));
 vi.mock("@/features/habits/habit-detail", () => ({ HabitDetail: () => null }));
 
-import NawykPage from "./page";
+import HabitPage from "./page";
 
-// Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
-async function wyrenderujWewnetrzny(id: string) {
-  const suspense = NawykPage({
+// The page wraps its data in Suspense; call the inner server component directly
+async function renderInner(id: string) {
+  const suspense = HabitPage({
     params: Promise.resolve({ id }),
   }) as ReactElement<{ children: ReactElement }>;
-  const wewnetrzny = suspense.props.children as ReactElement<
+  const inner = suspense.props.children as ReactElement<
     Record<string, unknown>
   > & {
     type: (p: Record<string, unknown>) => Promise<unknown>;
   };
-  return wewnetrzny.type(wewnetrzny.props);
+  return inner.type(inner.props);
 }
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("/nawyki/[id]", () => {
-  it("nieistniejące id → notFound()", async () => {
+  it("unknown id → notFound()", async () => {
     loadHabitDetail.mockResolvedValue(null);
     await expect(
-      wyrenderujWewnetrzny("00000000-0000-4000-8000-000000000000"),
+      renderInner("00000000-0000-4000-8000-000000000000"),
     ).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalled();
     expect(loadHabitDetail).toHaveBeenCalledWith(
@@ -48,9 +48,9 @@ describe("/nawyki/[id]", () => {
     );
   });
 
-  it("istniejący nawyk renderuje HabitDetail", async () => {
+  it("an existing habit renders HabitDetail", async () => {
     loadHabitDetail.mockResolvedValue({ habits: [] });
-    await expect(wyrenderujWewnetrzny("x")).resolves.toBeTruthy();
+    await expect(renderInner("x")).resolves.toBeTruthy();
     expect(notFound).not.toHaveBeenCalled();
   });
 });

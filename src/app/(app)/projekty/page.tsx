@@ -7,8 +7,7 @@ import { loadProjects } from "@/features/projects/load-projects";
 import { PortfolioView } from "@/features/projects/portfolio-view";
 import { createClient } from "@/lib/supabase/server";
 
-// Dane zależą od ciasteczek (i zakładają moduł przy pierwszym wejściu) → connection + Suspense (jak /nauka)
-async function Portfel() {
+async function Portfolio() {
   await connection();
   const supabase = await createClient();
   const {
@@ -18,10 +17,10 @@ async function Portfel() {
   return <PortfolioView data={await loadProjects(supabase, user.id)} />;
 }
 
-export default function ProjektyPage() {
+export default function ProjectsPage() {
   return (
     <Suspense fallback={<ModuleHeader title="Projekty" />}>
-      <Portfel />
+      <Portfolio />
     </Suspense>
   );
 }

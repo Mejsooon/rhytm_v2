@@ -13,18 +13,18 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { g
 vi.mock("@/features/travel/load-travel", () => ({ loadTrip }));
 vi.mock("@/features/travel/trip-view", () => ({ TripView: () => null }));
 
-import WyjazdPage from "./page";
+import TripPage from "./page";
 
-// Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
-function strona(id: string) {
-  const { children } = (WyjazdPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }) as ReactElement<{ children: ReactElement }>).props;
+// The page wraps its data in Suspense; call the inner server component directly
+function renderPage(id: string) {
+  const { children } = (TripPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }) as ReactElement<{ children: ReactElement }>).props;
   return (children.type as (p: unknown) => Promise<unknown>)(children.props);
 }
 
-it("nieistniejący albo usunięty wyjazd to 404, istniejący się otwiera", async () => {
+it("a missing or deleted trip is a 404, an existing one opens", async () => {
   loadTrip.mockResolvedValueOnce(null);
-  await expect(strona("brak")).rejects.toThrow("NEXT_NOT_FOUND");
+  await expect(renderPage("brak")).rejects.toThrow("NEXT_NOT_FOUND");
   loadTrip.mockResolvedValueOnce({});
-  await expect(strona("p1")).resolves.toBeTruthy();
+  await expect(renderPage("p1")).resolves.toBeTruthy();
   expect(loadTrip).toHaveBeenLastCalledWith(expect.anything(), "u1", "p1");
 });

@@ -1,12 +1,12 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-/* Bez ciemnego motywu: klasy `dark:` z komponentów shadcn działają tylko pod [data-theme=dark], którego nikt nie ustawia
-   (domyślnie Tailwind 4 włącza je przy ciemnym motywie systemu) */
+/* No dark theme: the `dark:` classes of shadcn components work only under [data-theme=dark], which nobody sets
+   (by default Tailwind 4 turns them on with the system's dark theme) */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
-/* Tailwind nie skanuje docs/: przykłady klas w planach (np. `bg-[var(...)]`) dawały błędny CSS i `next dev` padał */
+/* Tailwind does not scan docs/: class examples in the plans (such as `bg-[var(...)]`) produced invalid CSS and broke `next dev` */
 @source not "../../docs";
 
-/* Tokeny COSS UI w motywie Northwind (docs/design/mockups/coss/northwind.css) — tylko jasny motyw */
+/* COSS UI tokens in the Northwind theme (docs/design/mockups/coss/northwind.css), light theme only */
 :root {
   --background: #ffffff;
   --foreground: #18181b;
@@ -27,7 +27,7 @@
   --hover: rgba(0, 0, 0, .04);
   --active: rgba(0, 0, 0, .06);
   --panel: #fafafa;
-  /* Pasek boczny shadcn Sidebar w kolorach makiety CMToday (.sb, .sb-i, .sb-ws, focus 2px #3f7350) */
+  /* shadcn Sidebar in the colors of the CMToday mockup (.sb, .sb-i, .sb-ws, focus 2px #3f7350) */
   --sidebar: #ffffff;
   --sidebar-foreground: #3f3f46;
   --sidebar-primary: #3f7350;
@@ -35,7 +35,7 @@
   --sidebar-accent: #f4f4f5;
   --sidebar-accent-foreground: #18181b;
   --sidebar-ring: #3f7350;
-  /* Wykresy shadcn Charts: 1 = zieleń marki, 2–5 = pastele kategorii z wykresu hero (Studia, Projekty, Sport, Dom) */
+  /* shadcn Charts: 1 = brand green, 2–5 = category pastels from the hero chart (studies, projects, sport, home) */
   --chart-1: #3f7350;
   --chart-2: #8fb0f0;
   --chart-3: #86cfa0;
@@ -67,8 +67,8 @@
   --warning-foreground: #92400e;
   --warning-soft: #fef6e0;
   --warning-border: rgba(245, 158, 11, .28);
-  /* Motyw Northwind (docs/design/mockups/coss/northwind.css, northwind-2.css, a11y.css):
-     dane, limonkowy akcent, zieleń marki i obrys pól 3:1 (WCAG 1.4.11) */
+  /* Northwind theme (docs/design/mockups/coss/northwind.css, northwind-2.css, a11y.css):
+     data, lime accent, brand green and a 3:1 field outline (WCAG 1.4.11) */
   --subtle: #f4f4f5;
   --field-border: rgba(0, 0, 0, .42);
   --data: #6b9a78;
@@ -79,11 +79,11 @@
   --brand-soft: #f1f6f2;
   --brand-foreground: #2f5239;
   --brand-border: #a7c4ae;
-  /* Poziomy heatmapy nawyków (CHabits.dc.html): 1 → jasna zieleń, 2 → średnia (stonowana #86c99f zamiast #4ade80 z makiety — decyzja 2026-11-20); 0 = active, 3 = success */
+  /* Habit heatmap levels (CHabits.dc.html): 1 → light green, 2 → medium (muted #86c99f instead of #4ade80 from the mockup, decision 2026-11-20); 0 = active, 3 = success */
   --heat-1: #bbe5cc;
   --heat-2: #86c99f;
   --radius: 8px;
-  /* Odstęp powiadomień (sonner) od dołu */
+  /* Distance of notifications (sonner) from the bottom */
   --toast-bottom: 24px;
 }
 
@@ -158,13 +158,13 @@
   --color-heat-1: var(--heat-1);
   --color-heat-2: var(--heat-2);
 
-  /* Promienie 6 / 10 / 12 / 16 px */
+  /* Radii 6 / 10 / 12 / 16 px */
   --radius-sm: 6px;
   --radius-md: var(--radius);
   --radius-lg: 12px;
   --radius-xl: 16px;
 
-  /* Cienie COSS */
+  /* COSS shadows */
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, .05);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, .06), 0 4px 6px -4px rgba(0, 0, 0, .06);
   --shadow-btn: 0 1px 2px rgba(0, 0, 0, .04);
@@ -182,11 +182,11 @@
   * {
     @apply border-border;
   }
-  /* Tylko web: węższe okno przewija się w poziomie zamiast łamać układ */
+  /* Web only: a narrower window scrolls sideways instead of breaking the layout */
   html {
     min-width: 800px;
   }
-  /* 14 px na body, nie na html — rem zostaje 16 px (promienie 6/10/12/16 px) */
+  /* 14 px on body, not on html: rem stays 16 px (radii 6/10/12/16 px) */
   body {
     font-size: 14px;
     background: var(--background);
@@ -196,7 +196,7 @@
   }
 }
 
-/* Ograniczony ruch, gdy system o to prosi (WCAG 2.3.3, coss/a11y.css) */
+/* Reduced motion when the system asks for it (WCAG 2.3.3, coss/a11y.css) */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;
@@ -207,8 +207,8 @@
   }
 }
 
-/* Animacje Dziś z makiety CMTodayFlow: rise (wiersze i karty), sgin (segmenty paska 06–24),
-   pulse (ikona trwającego bloku), ring (przycisk „Zakończ”, gdy wszystkie zadania odhaczone) */
+/* Today animations from the CMTodayFlow mockup: rise (rows and cards), sgin (06–24 bar segments),
+   pulse (icon of the running block), ring ("Zakończ" button once all tasks are checked) */
 @keyframes rh-rise {
   from {
     opacity: 0;
@@ -219,7 +219,7 @@
     transform: none;
   }
 }
-/* Menu dnia w kalendarzu Sportu (CMSport mnin) */
+/* Day menu in the sport calendar (CMSport mnin) */
 @keyframes rh-mnin {
   from {
     opacity: 0;
@@ -238,7 +238,7 @@
     transform: scaleX(1);
   }
 }
-/* Słupki „Czas wg sportu” (CMSport): rosną od dołu */
+/* Time-by-sport bars (CMSport) grow from the bottom */
 @keyframes rh-grow {
   from {
     transform: scaleY(0);
@@ -255,7 +255,7 @@
     box-shadow: 0 0 0 6px rgba(208, 104, 42, .08);
   }
 }
-/* Odhaczenie nawyku (CMTodayFlow .hb): znacznik i dzisiejszy kwadrat „wyskakują”, procent podskakuje */
+/* Checking off a habit (CMTodayFlow .hb): the mark and today's square pop out, the percentage jumps */
 @keyframes rh-pop {
   0% {
     transform: scale(.6);
@@ -286,7 +286,7 @@
   }
 }
 
-/* Odhaczenie zadania w dymku bloku kalendarza (CMCalendar .tks li.fl): zielony błysk wiersza */
+/* Checking off a task in the calendar block popover (CMCalendar .tks li.fl): a green flash of the row */
 @keyframes rh-tkfl {
   from {
     background: rgba(63, 115, 80, .14);
@@ -296,14 +296,14 @@
   }
 }
 
-/* Paski postępu Nauki (CMLearnBooks): wypełnienie wjeżdża od zera do swojej wartości */
+/* Learn progress bars (CMLearnBooks): the fill slides from zero to its value */
 @keyframes rh-fill {
   from {
     transform: translateX(-100%);
   }
 }
 
-/* Panel wiersza na Stronach (CMPageRow): wysuwa się z prawej i chowa */
+/* Row panel on pages (CMPageRow): slides in from the right and hides */
 @keyframes rp-in {
   from {
     transform: translateX(100%);
@@ -315,14 +315,14 @@
   }
 }
 
-/* Transakcja dopisana przed chwilą (CMMoney hl): bursztynowy błysk wiersza */
+/* Transaction added a moment ago (CMMoney hl): an amber flash of the row */
 @keyframes rh-hl {
   from {
     background: #fffbea;
   }
 }
 
-/* Etykieta sekcji Dziś („:: 02 · NAZWA · meta”, Rhytm Data Design: .kk); <b> w środku ciemniejszy */
+/* Today section label (":: 02 · NAZWA · meta", Rhytm Data Design: .kk); <b> inside is darker */
 @utility kk {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -337,7 +337,7 @@
   }
 }
 
-/* Wiersz listy z makiet CM-BASE (np. checkboxy w arkuszu wiersza); ostatni bez ramki */
+/* List row from the CM-BASE mockups (for example checkboxes in the row sheet); the last one has no border */
 @utility m-row {
   display: flex;
   align-items: center;

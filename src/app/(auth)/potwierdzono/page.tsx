@@ -7,8 +7,7 @@ import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "E-mail potwierdzony — rhytm" };
 
-// „E-mail potwierdzony” (CMEmailConfirmedBoard). Statyczny — do /onboarding prowadzi zwykły link.
-export default function PotwierdzonoPage() {
+export default function ConfirmedPage() {
   return (
     <div className="flex flex-col gap-4">
       <HeadIcon tone="ok">

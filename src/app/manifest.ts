@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 
-// Manifest PWA: nazwa, ekran startowy i ikony instalowanej aplikacji
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "rhytm",
@@ -21,7 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
         sizes: "512x512",
         type: "image/png",
       },
-      // Ikona maskable: logo mieści się w bezpiecznym obszarze (20% marginesu)
+      // Maskable icon: the logo fits in the safe area (20% margin)
       {
         src: "/icons/maskable-512.png",
         sizes: "512x512",

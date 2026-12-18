@@ -19,28 +19,28 @@ vi.mock("@/features/sport/exercise-detail", () => ({
   ExerciseDetail: () => null,
 }));
 
-import CwiczeniePage from "./page";
+import ExercisePage from "./page";
 
-// Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
-async function wyrenderujWewnetrzny(id: string) {
-  const suspense = CwiczeniePage({
+// The page wraps its data in Suspense; call the inner server component directly
+async function renderInner(id: string) {
+  const suspense = ExercisePage({
     params: Promise.resolve({ id }),
   }) as ReactElement<{ children: ReactElement }>;
-  const wewnetrzny = suspense.props.children as ReactElement<
+  const inner = suspense.props.children as ReactElement<
     Record<string, unknown>
   > & {
     type: (p: Record<string, unknown>) => Promise<unknown>;
   };
-  return wewnetrzny.type(wewnetrzny.props);
+  return inner.type(inner.props);
 }
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("/sport/cwiczenia/[id]", () => {
-  it("brak albo cudze ćwiczenie → notFound()", async () => {
+  it("missing or someone else's exercise → notFound()", async () => {
     loadExercise.mockResolvedValue(null);
     await expect(
-      wyrenderujWewnetrzny("00000000-0000-4000-8000-000000000000"),
+      renderInner("00000000-0000-4000-8000-000000000000"),
     ).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalled();
     expect(loadExercise).toHaveBeenCalledWith(
@@ -50,9 +50,9 @@ describe("/sport/cwiczenia/[id]", () => {
     );
   });
 
-  it("istniejące ćwiczenie renderuje ExerciseDetail", async () => {
+  it("an existing exercise renders ExerciseDetail", async () => {
     loadExercise.mockResolvedValue({ history: [] });
-    await expect(wyrenderujWewnetrzny("x")).resolves.toBeTruthy();
+    await expect(renderInner("x")).resolves.toBeTruthy();
     expect(notFound).not.toHaveBeenCalled();
   });
 });

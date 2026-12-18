@@ -6,11 +6,8 @@ import { AppShell } from "@/components/shell/app-shell";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { NotificationBell } from "@/features/notifications/inbox";
 
-// 404 wg NWNotFound: dwie kolumny z kartą „Czego szukasz?”.
-// Poza grupą (app), więc powłokę dokładamy sami — tylko dla zalogowanego
-// (requireUser=false: gość widzi samą treść).
-// Nagłówek to .topbar + .crumb z makiety (jak ModuleHeader, ale z <nav>,
-// bo ModuleHeader dawałby drugie <h1> obok tytułu 404).
+// Outside the (app) group, so the shell is added here, only for a signed-in user (requireUser=false: a guest sees just
+// the content). The header uses <nav>, because ModuleHeader would add a second <h1> next to the 404 title.
 export default function NotFound() {
   return (
     <AppShell requireUser={false}>

@@ -7,10 +7,9 @@ import { loadMoney } from "@/features/money/load-money";
 import { MonthView } from "@/features/money/month-view";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ miesiac?: string | string[] }>;
+type Query = Promise<{ miesiac?: string | string[] }>;
 
-// Dane zależą od ciasteczek (i zakładają moduł przy pierwszym wejściu) → connection + Suspense (jak /nawyki)
-async function Pieniadze({ searchParams }: { searchParams: Parametry }) {
+async function Money({ searchParams }: { searchParams: Query }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -18,15 +17,15 @@ async function Pieniadze({ searchParams }: { searchParams: Parametry }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const { miesiac } = await searchParams;
-  const dane = await loadMoney(supabase, user.id, typeof miesiac === "string" ? miesiac : undefined);
-  return <MonthView data={dane} />;
+  const { miesiac: month } = await searchParams;
+  const data = await loadMoney(supabase, user.id, typeof month === "string" ? month : undefined);
+  return <MonthView data={data} />;
 }
 
-export default function PieniadzePage({ searchParams }: { searchParams: Parametry }) {
+export default function MoneyPage({ searchParams }: { searchParams: Query }) {
   return (
     <Suspense fallback={<ModuleHeader title="Pieniądze" />}>
-      <Pieniadze searchParams={searchParams} />
+      <Money searchParams={searchParams} />
     </Suspense>
   );
 }

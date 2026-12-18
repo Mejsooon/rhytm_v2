@@ -4,6 +4,6 @@ import { RegisterForm } from "@/features/auth/register-form";
 
 export const metadata: Metadata = { title: "Rejestracja — rhytm" };
 
-export default function RejestracjaPage() {
+export default function RegisterPage() {
   return <RegisterForm />;
 }

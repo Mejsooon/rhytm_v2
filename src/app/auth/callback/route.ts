@@ -3,35 +3,35 @@ import { NextResponse, type NextRequest } from "next/server";
 import { pathAfterLogin } from "@/lib/auth/next-path";
 import { createClient } from "@/lib/supabase/server";
 
-// Powrót z Google: wymiana kodu na sesję, potem przekierowanie wg profilu.
+// Return from Google: exchanges the code for a session, then redirects based on the profile
 export async function GET(request: NextRequest) {
   const { origin, searchParams } = request.nextUrl;
-  const blad = NextResponse.redirect(new URL("/logowanie?blad=oauth", origin));
+  const failure = NextResponse.redirect(new URL("/logowanie?blad=oauth", origin));
 
   const code = searchParams.get("code");
-  if (!code) return blad;
+  if (!code) return failure;
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error || !data.user) return blad;
+  if (error || !data.user) return failure;
 
-  const { data: profil, error: bladProfilu } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("onboarded_at, deletion_requested_at")
     .eq("user_id", data.user.id)
     .maybeSingle();
-  // Stara baza bez kolumny deletion_requested_at (42703): sam onboarding
-  let profilDoCelu: Parameters<typeof pathAfterLogin>[0] = profil;
-  if (bladProfilu?.code === "42703") {
-    const { data: stary } = await supabase
+  // An old database without the deletion_requested_at column (42703): onboarding only
+  let targetProfile: Parameters<typeof pathAfterLogin>[0] = profile;
+  if (profileError?.code === "42703") {
+    const { data: legacyProfile } = await supabase
       .from("profiles")
       .select("onboarded_at")
       .eq("user_id", data.user.id)
       .maybeSingle();
-    profilDoCelu = stary;
+    targetProfile = legacyProfile;
   }
 
   return NextResponse.redirect(
-    new URL(pathAfterLogin(profilDoCelu), origin),
+    new URL(pathAfterLogin(targetProfile), origin),
   );
 }

@@ -1,29 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock klienta: każde from(tabela).select(kolumny).order(...).range(od, do) zapisuje wywołanie
-// i zwraca odpowiedź z mapy `odpowiedzi` (funkcja tabeli i zakresu).
-type Wywolanie = {
-  tabela: string;
-  kolumny: string;
+// Client mock: every from(table).select(columns).order(...).range(start, end) records the call and returns what
+// `respond` gives for the table and the range
+type Call = {
+  table: string;
+  columns: string;
   eq: [string, string][];
   order: string[];
-  od: number;
-  do: number;
+  start: number;
+  end: number;
 };
-const { getUser, stan } = vi.hoisted(() => ({
+const { getUser, state } = vi.hoisted(() => ({
   getUser: vi.fn(),
-  stan: {
-    wywolania: [] as {
-      tabela: string;
-      kolumny: string;
+  state: {
+    calls: [] as {
+      table: string;
+      columns: string;
       eq: [string, string][];
       order: string[];
-      od: number;
-      do: number;
+      start: number;
+      end: number;
     }[],
-    odpowiedz: (() => ({ data: [], error: null })) as (
-      tabela: string,
-      od: number,
+    respond: (() => ({ data: [], error: null })) as (
+      table: string,
+      start: number,
     ) => { data: unknown[] | null; error: { message: string } | null },
   },
 }));
@@ -31,33 +31,33 @@ const { getUser, stan } = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser },
-    from: (tabela: string) => ({
-      select: (kolumny: string) => {
-        const w: Wywolanie = {
-          tabela,
-          kolumny,
+    from: (table: string) => ({
+      select: (columns: string) => {
+        const call: Call = {
+          table,
+          columns,
           eq: [],
           order: [],
-          od: -1,
-          do: -1,
+          start: -1,
+          end: -1,
         };
-        const zapytanie = {
-          eq: (k: string, v: string) => {
-            w.eq.push([k, v]);
-            return zapytanie;
+        const query = {
+          eq: (column: string, value: string) => {
+            call.eq.push([column, value]);
+            return query;
           },
-          order: (k: string) => {
-            w.order.push(k);
-            return zapytanie;
+          order: (column: string) => {
+            call.order.push(column);
+            return query;
           },
-          range: async (od: number, doo: number) => {
-            w.od = od;
-            w.do = doo;
-            stan.wywolania.push(w);
-            return stan.odpowiedz(tabela, od);
+          range: async (start: number, end: number) => {
+            call.start = start;
+            call.end = end;
+            state.calls.push(call);
+            return state.respond(table, start);
           },
         };
-        return zapytanie;
+        return query;
       },
     }),
   }),
@@ -68,9 +68,9 @@ import { GET } from "./route";
 describe("GET /api/eksport", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    stan.wywolania = [];
-    stan.odpowiedz = (tabela, od) =>
-      tabela === "profiles" && od === 0
+    state.calls = [];
+    state.respond = (table, start) =>
+      table === "profiles" && start === 0
         ? { data: [{ user_id: "u1", timezone: "Europe/Warsaw" }], error: null }
         : { data: [], error: null };
     getUser.mockResolvedValue({
@@ -78,34 +78,33 @@ describe("GET /api/eksport", () => {
     });
   });
 
-  it("bez sesji → 401 JSON", async () => {
+  it("without a session → 401 JSON", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
-    const odp = await GET();
-    expect(odp.status).toBe(401);
-    expect(await odp.json()).toEqual({ error: "Brak sesji" });
-    expect(stan.wywolania).toHaveLength(0);
+    const res = await GET();
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "Brak sesji" });
+    expect(state.calls).toHaveLength(0);
   });
 
-  it("nagłówki i kształt JSON", async () => {
+  it("headers and JSON shape", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    // 23:30 UTC 24.11 = 00:30 25.11 w Warszawie → data z profilu
+    // 23:30 UTC on 24 Nov = 00:30 on 25 Nov in Warsaw → the date comes from the profile
     vi.setSystemTime(new Date("2026-11-24T23:30:00Z"));
-    const odp = await GET();
+    const res = await GET();
     vi.useRealTimers();
 
-    expect(odp.status).toBe(200);
-    expect(odp.headers.get("Content-Type")).toBe(
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe(
       "application/json; charset=utf-8",
     );
-    expect(odp.headers.get("Content-Disposition")).toBe(
+    expect(res.headers.get("Content-Disposition")).toBe(
       'attachment; filename="rhytm-export-2026-11-25.json"',
     );
-    expect(odp.headers.get("Cache-Control")).toBe("no-store");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
 
-    const tekst = await odp.text();
-    // Wcięcie 2 spacje
-    expect(tekst).toContain('\n  "format": "rhytm-eksport"');
-    const json = JSON.parse(tekst);
+    const text = await res.text();
+    expect(text).toContain('\n  "format": "rhytm-eksport"');
+    const json = JSON.parse(text);
     expect(json).toMatchObject({
       format: "rhytm-eksport",
       wersja: 1,
@@ -182,71 +181,71 @@ describe("GET /api/eksport", () => {
     ]);
   });
 
-  it("stronicowanie: 1000 + 1 wiersz → zapytania aż do pustej strony", async () => {
-    stan.odpowiedz = (tabela, od) => {
-      if (tabela !== "tasks") return { data: [], error: null };
-      const ile = od === 0 ? 1000 : od === 1000 ? 1 : 0;
+  it("paging: 1000 + 1 rows → queries until an empty page", async () => {
+    state.respond = (table, start) => {
+      if (table !== "tasks") return { data: [], error: null };
+      const count = start === 0 ? 1000 : start === 1000 ? 1 : 0;
       return {
-        data: Array.from({ length: ile }, (_, i) => ({ id: `t${od + i}` })),
+        data: Array.from({ length: count }, (_, i) => ({ id: `t${start + i}` })),
         error: null,
       };
     };
     const json = JSON.parse(await (await GET()).text());
-    const zadania = stan.wywolania.filter((w) => w.tabela === "tasks");
-    expect(zadania.map((w) => [w.od, w.do])).toEqual([
+    const taskCalls = state.calls.filter((call) => call.table === "tasks");
+    expect(taskCalls.map((call) => [call.start, call.end])).toEqual([
       [0, 999],
       [1000, 1999],
       [2000, 2999],
     ]);
-    expect(zadania[0].order).toEqual(["id"]);
+    expect(taskCalls[0].order).toEqual(["id"]);
     expect(json.tabele.tasks).toHaveLength(1001);
   });
 
-  it("każda tabela filtrowana jawnie po user_id zalogowanego", async () => {
+  it("every table is filtered explicitly by the user_id of the signed-in user", async () => {
     await GET();
-    expect(stan.wywolania.length).toBeGreaterThanOrEqual(24);
-    for (const w of stan.wywolania) expect(w.eq).toEqual([["user_id", "u1"]]);
+    expect(state.calls.length).toBeGreaterThanOrEqual(24);
+    for (const call of state.calls) expect(call.eq).toEqual([["user_id", "u1"]]);
   });
 
-  it("niepełna strona nie kończy odczytu — dopiero pusta", async () => {
-    stan.odpowiedz = (tabela, od) =>
-      tabela === "pages"
-        ? { data: od < 1000 ? [{ id: `p${od}` }] : [], error: null }
+  it("an incomplete page does not end the read, only an empty one does", async () => {
+    state.respond = (table, start) =>
+      table === "pages"
+        ? { data: start < 1000 ? [{ id: `p${start}` }] : [], error: null }
         : { data: [], error: null };
     const json = JSON.parse(await (await GET()).text());
     expect(
-      stan.wywolania.filter((w) => w.tabela === "pages").map((w) => w.od),
+      state.calls.filter((call) => call.table === "pages").map((call) => call.start),
     ).toEqual([0, 1000]);
     expect(json.tabele.pages).toEqual([{ id: "p0" }]);
   });
 
-  it("klucz złożony sortowany po wszystkich kolumnach klucza", async () => {
+  it("a composite key is sorted by all its columns", async () => {
     await GET();
     expect(
-      stan.wywolania.find((w) => w.tabela === "habit_checks")?.order,
+      state.calls.find((call) => call.table === "habit_checks")?.order,
     ).toEqual(["habit_id", "date"]);
     expect(
-      stan.wywolania.find((w) => w.tabela === "block_statuses")?.order,
+      state.calls.find((call) => call.table === "block_statuses")?.order,
     ).toEqual(["block_id", "occurrence_date"]);
   });
 
-  it("błąd jednej tabeli → `pominiete`, reszta jest", async () => {
-    stan.odpowiedz = (tabela, od) =>
-      tabela === "push_subscriptions"
+  it("an error in one table → `pominiete`, the rest is there", async () => {
+    state.respond = (table, start) =>
+      table === "push_subscriptions"
         ? { data: null, error: { message: "relation does not exist" } }
-        : { data: od === 0 ? [{ id: "x" }] : [], error: null };
+        : { data: start === 0 ? [{ id: "x" }] : [], error: null };
     const json = JSON.parse(await (await GET()).text());
     expect(json.pominiete).toEqual(["push_subscriptions"]);
     expect(json.tabele.push_subscriptions).toBeUndefined();
     expect(json.tabele.pages).toEqual([{ id: "x" }]);
   });
 
-  it("push_subscriptions bez kluczy urządzenia", async () => {
+  it("push_subscriptions without device keys", async () => {
     await GET();
-    const kolumny = stan.wywolania.find(
-      (w) => w.tabela === "push_subscriptions",
-    )?.kolumny;
-    expect(kolumny).toBe("id, label, enabled, created_at, last_seen_at");
-    expect(kolumny).not.toMatch(/endpoint|p256dh|\bauth\b/);
+    const columns = state.calls.find(
+      (call) => call.table === "push_subscriptions",
+    )?.columns;
+    expect(columns).toBe("id, label, enabled, created_at, last_seen_at");
+    expect(columns).not.toMatch(/endpoint|p256dh|\bauth\b/);
   });
 });

@@ -11,13 +11,13 @@ import { resetMarkerMatches } from "@/lib/auth/recovery";
 
 import { GET } from "./route";
 
-function zadanie(query: string) {
+function request(query: string) {
   return new NextRequest(`http://localhost:3000/auth/confirm${query}`);
 }
 
-function cel(res: Response) {
+function target(res: Response) {
   const location = res.headers.get("location");
-  if (!location) throw new Error("brak nagłówka location");
+  if (!location) throw new Error("no location header");
   const url = new URL(location);
   return url.pathname + url.search;
 }
@@ -33,94 +33,94 @@ describe("GET /auth/confirm", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it("signup → verifyOtp i 307 na /potwierdzono", async () => {
-    const res = await GET(zadanie("?token_hash=abc&type=signup"));
+  it("signup → verifyOtp and 307 to /potwierdzono", async () => {
+    const res = await GET(request("?token_hash=abc&type=signup"));
     expect(verifyOtp).toHaveBeenCalledWith({
       type: "signup",
       token_hash: "abc",
     });
     expect(res.status).toBe(307);
-    expect(cel(res)).toBe("/potwierdzono");
+    expect(target(res)).toBe("/potwierdzono");
   });
 
   it("email → /potwierdzono", async () => {
-    const res = await GET(zadanie("?token_hash=abc&type=email"));
-    expect(cel(res)).toBe("/potwierdzono");
+    const res = await GET(request("?token_hash=abc&type=email"));
+    expect(target(res)).toBe("/potwierdzono");
   });
 
   it("recovery → /nowe-haslo", async () => {
-    const res = await GET(zadanie("?token_hash=abc&type=recovery"));
+    const res = await GET(request("?token_hash=abc&type=recovery"));
     expect(res.status).toBe(307);
-    expect(cel(res)).toBe("/nowe-haslo");
+    expect(target(res)).toBe("/nowe-haslo");
   });
 
-  it("email_change → verifyOtp i /ustawienia/konto?email=potwierdzono", async () => {
-    const res = await GET(zadanie("?token_hash=abc&type=email_change"));
+  it("email_change → verifyOtp and `/ustawienia/konto?email=potwierdzono`", async () => {
+    const res = await GET(request("?token_hash=abc&type=email_change"));
     expect(verifyOtp).toHaveBeenCalledWith({
       type: "email_change",
       token_hash: "abc",
     });
     expect(res.status).toBe(307);
-    expect(cel(res)).toBe("/ustawienia/konto?email=potwierdzono");
+    expect(target(res)).toBe("/ustawienia/konto?email=potwierdzono");
   });
 
-  it("email_change z błędem verifyOtp → /link-wygasl?type=signup", async () => {
+  it("email_change with a verifyOtp error → /link-wygasl?type=signup", async () => {
     verifyOtp.mockResolvedValue({ error: { message: "expired" } });
-    const res = await GET(zadanie("?token_hash=abc&type=email_change"));
-    expect(cel(res)).toBe("/link-wygasl?type=signup");
+    const res = await GET(request("?token_hash=abc&type=email_change"));
+    expect(target(res)).toBe("/link-wygasl?type=signup");
   });
 
-  it("recovery: podpisane ciasteczko rhytm_recovery dla użytkownika z verifyOtp (httpOnly, lax, /, 900 s)", async () => {
-    const res = await GET(zadanie("?token_hash=abc&type=recovery"));
-    const wartosc = res.cookies.get("rhytm_recovery")?.value;
-    expect(resetMarkerMatches(wartosc, "u1")).toBe(true);
-    expect(resetMarkerMatches(wartosc, "u2")).toBe(false);
-    const naglowek = res.headers.get("set-cookie") ?? "";
-    expect(naglowek).toMatch(/HttpOnly/i);
-    expect(naglowek).toMatch(/SameSite=lax/i);
-    expect(naglowek).toMatch(/Path=\//i);
-    expect(naglowek).toMatch(/Max-Age=900/i);
+  it("recovery: signed rhytm_recovery cookie for the user from verifyOtp (httpOnly, lax, /, 900 s)", async () => {
+    const res = await GET(request("?token_hash=abc&type=recovery"));
+    const value = res.cookies.get("rhytm_recovery")?.value;
+    expect(resetMarkerMatches(value, "u1")).toBe(true);
+    expect(resetMarkerMatches(value, "u2")).toBe(false);
+    const header = res.headers.get("set-cookie") ?? "";
+    expect(header).toMatch(/HttpOnly/i);
+    expect(header).toMatch(/SameSite=lax/i);
+    expect(header).toMatch(/Path=\//i);
+    expect(header).toMatch(/Max-Age=900/i);
   });
 
-  it("ciasteczka nie ma dla signup, po błędzie recovery ani bez użytkownika w wyniku", async () => {
-    const ok = await GET(zadanie("?token_hash=abc&type=signup"));
+  it("no cookie for signup, after a recovery error or without a user in the result", async () => {
+    const ok = await GET(request("?token_hash=abc&type=signup"));
     expect(ok.cookies.get("rhytm_recovery")).toBeUndefined();
     verifyOtp.mockResolvedValue({
       data: { user: null, session: null },
       error: { message: "expired" },
     });
-    const zle = await GET(zadanie("?token_hash=abc&type=recovery"));
-    expect(zle.cookies.get("rhytm_recovery")).toBeUndefined();
+    const failed = await GET(request("?token_hash=abc&type=recovery"));
+    expect(failed.cookies.get("rhytm_recovery")).toBeUndefined();
     verifyOtp.mockResolvedValue({
       data: { user: null, session: null },
       error: null,
     });
-    const bezUzytkownika = await GET(zadanie("?token_hash=abc&type=recovery"));
-    expect(bezUzytkownika.cookies.get("rhytm_recovery")).toBeUndefined();
-    expect(cel(bezUzytkownika)).toBe("/link-wygasl?type=recovery");
+    const withoutUser = await GET(request("?token_hash=abc&type=recovery"));
+    expect(withoutUser.cookies.get("rhytm_recovery")).toBeUndefined();
+    expect(target(withoutUser)).toBe("/link-wygasl?type=recovery");
   });
 
-  it("błąd verifyOtp → /link-wygasl?type=signup", async () => {
+  it("verifyOtp error → /link-wygasl?type=signup", async () => {
     verifyOtp.mockResolvedValue({ error: { message: "Token has expired" } });
-    const res = await GET(zadanie("?token_hash=abc&type=signup"));
-    expect(cel(res)).toBe("/link-wygasl?type=signup");
+    const res = await GET(request("?token_hash=abc&type=signup"));
+    expect(target(res)).toBe("/link-wygasl?type=signup");
   });
 
-  it("błąd przy recovery zachowuje type=recovery", async () => {
+  it("an error during recovery keeps type=recovery", async () => {
     verifyOtp.mockResolvedValue({ error: { message: "expired" } });
-    const res = await GET(zadanie("?token_hash=abc&type=recovery"));
-    expect(cel(res)).toBe("/link-wygasl?type=recovery");
+    const res = await GET(request("?token_hash=abc&type=recovery"));
+    expect(target(res)).toBe("/link-wygasl?type=recovery");
   });
 
-  it("brak token_hash → /link-wygasl?type=signup, bez wołania Supabase", async () => {
-    const res = await GET(zadanie("?type=signup"));
-    expect(cel(res)).toBe("/link-wygasl?type=signup");
+  it("missing token_hash → /link-wygasl?type=signup, without calling Supabase", async () => {
+    const res = await GET(request("?type=signup"));
+    expect(target(res)).toBe("/link-wygasl?type=signup");
     expect(verifyOtp).not.toHaveBeenCalled();
   });
 
-  it("nieznany type nie trafia do przekierowania ani do verifyOtp", async () => {
-    const res = await GET(zadanie("?token_hash=abc&type=https://zlosliwy.pl"));
-    expect(cel(res)).toBe("/link-wygasl?type=signup");
+  it("an unknown type reaches neither the redirect nor verifyOtp", async () => {
+    const res = await GET(request("?token_hash=abc&type=https://zlosliwy.pl"));
+    expect(target(res)).toBe("/link-wygasl?type=signup");
     expect(verifyOtp).not.toHaveBeenCalled();
   });
 });
