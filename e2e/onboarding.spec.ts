@@ -51,7 +51,7 @@ test.describe("onboarding", () => {
       .poll(async () => (await admin.from("profiles").select("goals, modules, onboarding_step").eq("user_id", userId).single()).data)
       .toEqual({ goals: ["train", "learn", "proj", "money"], modules: ["pieniadze", "nauka", "projekty"], onboarding_step: 2 });
 
-    // A click inserts into the nearest free place, an own block at its time
+    // A click inserts into the nearest free place, a custom block at its time
     await button(page, /^Siłownia/).click();
     await page.getByLabel("Własny blok: godzina i nazwa").fill("12:00 obiad");
     await page.getByLabel("Własny blok: godzina i nazwa").press("Enter");

@@ -155,7 +155,7 @@ test.describe("Learn", () => {
     await expect(dialog.getByText("3 lekcje", { exact: true })).toBeVisible();
     await dialog.getByRole("radio", { name: "Zaczynam teraz" }).click();
     await dialog.getByRole("switch", { name: "Zaplanuj bloki nauki w Kalendarzu" }).click();
-    // The calendar hint comes from the server; only after it pick an own time: tomorrow at 10:00
+    // The calendar hint comes from the server; only after it pick our own time: tomorrow at 10:00
     await expect(dialog.getByText("Ten termin jest wolny w najbliższych 2 tygodniach.")).toBeVisible();
     const days = dialog.getByRole("toolbar", { name: "Dni tygodnia" });
     for (const name of WEEKDAYS) {

@@ -198,6 +198,9 @@ export const isUrlParameter = (node, seen = new Set()) => {
   return false;
 };
 
+// Only the keys of address parameters stay; a type alias around them can be renamed
+export const mustKeep = (id, kept) => isPropertyName(id) && (isUrlParameter(id) || kept.has(id.text));
+
 // The second pass would turn a → b → c into a → c, so such renames need separate plans
 export function chains(map) {
   return Object.entries(map).filter(([from, to]) => from !== to && Object.hasOwn(map, to) && map[to] !== to).map(([from, to]) => `rename chain, split it into two plans: ${from} → ${to} → ${map[to]}`);
@@ -282,7 +285,7 @@ export function apply(plan, paths) {
         continue;
       }
       const target = ts.getTokenAtPosition(program.getSourceFile(l.fileName), l.textSpan.start);
-      if (isPropertyName(target) && (isUrlParameter(target) || keptNames(key, glossary).has(target.text))) {
+      if (mustKeep(target, keptNames(key, glossary))) {
         problems.add(`${key}:${lineOf(target.getSourceFile(), target.getStart()) + 1} "${target.text}" is used outside the code; add it to "keep" in the glossary for every file that uses it`);
         continue;
       }

@@ -7,7 +7,7 @@ test.describe("Exercises", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
 
-  test("own exercise: added, hidden and restored, and once in a template it cannot be deleted", async ({ page }, info) => {
+  test("custom exercise: added, hidden and restored, and once in a template it cannot be deleted", async ({ page }, info) => {
     test.slow();
     const userId = await createAccount(page, info.project.name);
     const isHidden = async () => (await adminClient().from("exercises").select("hidden").eq("user_id", userId).eq("name", "Spacer farmera").single()).data?.hidden;

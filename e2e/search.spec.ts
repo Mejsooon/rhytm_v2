@@ -204,7 +204,7 @@ test.describe("search", () => {
     await expect(scopes.getByRole("button", { name: /^Wszystko/ })).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("web: \"Pomoc i opinie\" saves an opinion in the database", async ({ page }, info) => {
+  test("web: \"Pomoc i opinie\" saves feedback in the database", async ({ page }, info) => {
     await createPagesAccount(page, info.project.name);
     await page.getByRole("button", { name: "Pomoc i opinie" }).click();
     await page.getByRole("menuitem", { name: "Wyślij opinię" }).click();

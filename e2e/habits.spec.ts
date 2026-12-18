@@ -299,7 +299,7 @@ test.describe("habit in a block (web)", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
 
-  test("a habit checked in its block in the calendar is checked in the habits", async ({ page }, info) => {
+  test("a habit checked in its block in the calendar is also checked on the habits page", async ({ page }, info) => {
     const userId = await createAccount(page, info.project.name);
     const today = warsawToday();
     const blockId = await seedBlock(userId, {

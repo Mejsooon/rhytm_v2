@@ -127,7 +127,7 @@ test.describe("vault", () => {
     await expect(page.getByText("0 z 0 · hasła i notatki nie są przeszukiwane", { exact: true })).toBeVisible();
     checkRequests();
 
-    // The dialog opens with a generated password; type an own one
+    // The dialog opens with a generated password; type our own
     await page.locator("header").getByRole("button", { name: "Dodaj hasło", exact: true }).click();
     const addDialog = page.getByRole("dialog", { name: "Dodaj hasło" });
     const passwordField = addDialog.getByLabel("Hasło", { exact: true });

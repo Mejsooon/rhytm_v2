@@ -69,7 +69,7 @@ const TABLES: [string, string[], string][] = [
   // Deleted habits and blocks in the trash; the rest of the trash lives in its own tables
   ["trash_items", ["id"], "*"],
   ["notifications", ["id"], "*"],
-  // Opinions and bug reports sent from "Pomoc i opinie"
+  // Feedback and bug reports sent from "Pomoc i opinie"
   ["feedback", ["id"], "*"],
   ["vaults", ["user_id"], "*"],
   // Without device keys (endpoint, p256dh, auth): outside the browser they are useless

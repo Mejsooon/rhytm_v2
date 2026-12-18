@@ -36,6 +36,6 @@ Interface texts, page addresses, database names, `localStorage` keys, the export
 - **Names:** glossary names change on their own, also when they are object keys. Put keys that must stay in `keep` in `glossary.json`, for example `"src/app/(app)/podroze": ["dzien"]`, for every folder that uses them. Variables with that name are still renamed. The tool itself refuses only address parameters: the type of `params` or `searchParams`, inline or declared in the same file.
 - **Strings:** check where a value goes before adding it to the plan.
 
-## Order
+## Status
 
-Shared parts first, because every module uses them: `src/components`, `src/lib`. Then `profile`, `tasks`, `modules`, `plan`, `help`, `categories`, `search` together, `auth` and `onboarding`, `vault` and `passwords`, `settings`, `food`, `learn`, `money`, `travel`, `habits`, `today`, `projects`, `calendar`, `pages`, `sport`, and last `src/app` with `e2e`.
+Every folder in `src` and `e2e` is done (the last ones on 2026-12-18) and listed in `done`, so the check covers new code there too. Still Polish: `scripts/` outside this folder, `public/sw.js`, `.github/workflows`, `.env.example`, `supabase/` (old migrations, pgTAP tests, `config.toml`). The tool reads only `.ts`, `.tsx` and `.mjs`; translate comments in other files by hand.

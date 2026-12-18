@@ -92,7 +92,7 @@ test.describe("Projects", () => {
     await dialog.getByLabel("Kamień 2 — nazwa").fill("Raport");
     await pickDate(page, dialog.getByRole("button", { name: /^Kamień 2 — data: / }), shiftDate(today, 14), today);
     await dialog.getByRole("switch", { name: "Zaplanuj bloki w Kalendarzu" }).click();
-    // The hint comes from the server; only after it pick an own time: tomorrow at 10:00, a 3 h plan is one block
+    // The hint comes from the server; only after it pick our own time: tomorrow at 10:00, a 3 h plan is one block
     await expect(dialog.getByText(/termin wolny/)).toBeVisible();
     const days = dialog.getByRole("toolbar", { name: "Dni tygodnia" });
     for (const name of WEEKDAYS) {
@@ -109,7 +109,7 @@ test.describe("Projects", () => {
     const address = page.url();
     for (const name of ["Topologia", "Raport"]) await expect(page.getByRole("button", { name: `Filtruj zadania: ${name}`, exact: true })).toBeVisible();
 
-    // An own task goes into the block a week later
+    // A custom task goes into the block a week later
     const block = (times: string) => page.getByRole("button", { name: new RegExp(`^Sieci, ${weekdayName(tomorrow)} ${times}.*cykliczny$`, "i") });
     const popover = page.getByRole("dialog", { name: "Szczegóły bloku" });
     const task = popover.getByRole("checkbox", { name: "Kupić kabel" });
@@ -333,13 +333,13 @@ test.describe("Projects", () => {
     await expect(page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("link", { name: "Projekt: Portfolio" })).toBeVisible();
   });
 
-  test("former Projects table: statuses, an own area and a row from the trash are in the module once, and the old address leads to it", async ({ page }, info) => {
+  test("former Projects table: statuses, a custom area and a row from the trash are in the module once, and the old address leads to it", async ({ page }, info) => {
     const admin = adminClient();
     const email = uniqueEmail(info.project.name);
     const password = randomPassword();
     const userId = await createConfirmedUser(email, password);
 
-    // Before the first visit: a page from the template with an own area "Hobby" and five rows, the last one in the
+    // Before the first visit: a page from the template with a custom area "Hobby" and five rows, the last one in the
     // trash
     const formerPageId = await seedPage(userId, "projects", "Projekty");
     await seedTables(userId, formerPageId, "projects");

@@ -125,7 +125,7 @@ describe("proxy", () => {
     expect(select).toHaveBeenNthCalledWith(2, "onboarded_at");
   });
 
-  it("old database: second query without onboarding too → /onboarding", async () => {
+  it("old database: the second query finds no onboarding → /onboarding", async () => {
     signedIn();
     maybeSingle
       .mockResolvedValueOnce({ data: null, error: { code: "42703" } })

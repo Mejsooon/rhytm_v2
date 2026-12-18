@@ -42,7 +42,7 @@ test.describe("general settings", () => {
     const card = (name: string) => page.getByTestId(name).filter({ visible: true });
     const save = () => waitForSave(page);
 
-    // There is no picture (uploading one needs Storage)
+    // There is no picture yet
     await expect(card("profile-card").getByText(/Bez zdjęcia pokażemy inicjał/)).toBeVisible();
     await expect(card("profile-card").getByRole("button", { name: "Wgraj zdjęcie" })).toBeVisible();
     await expect(card("profile-card").getByRole("button", { name: "Usuń" })).toHaveCount(0);
