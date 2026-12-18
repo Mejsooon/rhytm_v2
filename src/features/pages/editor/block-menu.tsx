@@ -12,6 +12,8 @@ export const colorStyle = (kind: "text" | "background", c: (typeof COLORS)[numbe
 type Props = {
   type: string;
   props: Record<string, unknown>;
+  // The menu works for several blocks: its name, and whether any of them is text
+  several?: { name: string; text: boolean };
   x: number;
   y: number;
   onClose: () => void;
@@ -25,7 +27,7 @@ type Props = {
 };
 
 // The submenu pages replace the list in the same popover
-export function BlockMenu({ type, props, x, y, onClose, onClosed, onTurn, onColor, onDuplicate, onCopyLink, onRemove }: Props) {
+export function BlockMenu({ type, props, several, x, y, onClose, onClosed, onTurn, onColor, onDuplicate, onCopyLink, onRemove }: Props) {
   const [page, setPage] = useState<"" | "turn" | "color">("");
   const contentRef = useRef<HTMLDivElement>(null);
   const first = useRef(true);
@@ -73,8 +75,8 @@ export function BlockMenu({ type, props, x, y, onClose, onClosed, onTurn, onColo
         <div className="dx-pl" ref={contentRef}>
           {page === "" && (
             <>
-              <span className="dx-k">{blockName(type, props)}</span>
-              {isTextBlock(type) && (
+              <span className="dx-k">{several?.name ?? blockName(type, props)}</span>
+              {(several ? several.text : isTextBlock(type)) && (
                 <>
                   <DropdownMenuItem className="dx-o" onSelect={goTo("turn")}>
                     <i>
@@ -98,12 +100,14 @@ export function BlockMenu({ type, props, x, y, onClose, onClosed, onTurn, onColo
                 </i>
                 Duplikuj<em>Ctrl D</em>
               </DropdownMenuItem>
-              <DropdownMenuItem className="dx-o" onSelect={onCopyLink}>
-                <i>
-                  <Drawing name="bookmark" size={16} />
-                </i>
-                Kopiuj link do bloku
-              </DropdownMenuItem>
+              {!several && (
+                <DropdownMenuItem className="dx-o" onSelect={onCopyLink}>
+                  <i>
+                    <Drawing name="bookmark" size={16} />
+                  </i>
+                  Kopiuj link do bloku
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem className="dx-o dg" onSelect={onRemove}>
                 <i>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -36,6 +36,11 @@ export type BlockContextValue = {
   focusField: string | null;
   // The place is given in the window
   openMenu(blockId: string, x: number, y: number): void;
+  // Several blocks are selected and this is one of them: its handle works for all
+  isSelected(blockId: string): boolean;
+  grabSelected(e: Pick<PointerEvent, "button" | "clientX" | "clientY">): void;
+  // The click after dropping blocks does not open the menu
+  justDropped(): boolean;
 };
 export const BlockContext = createContext<BlockContextValue | null>(null);
 export function useBlockContext(): BlockContextValue {
