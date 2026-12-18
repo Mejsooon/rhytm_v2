@@ -33,8 +33,6 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
   - commit i push tylko na gałęziach `feat/*` albo `docs/*`, nigdy commit na `main` poza merge;
   - scalanie do `main` tylko po słowach Mejsona „scal do main”, przez `git merge --no-ff`, z testami na połączonym kodzie;
   - **Bez pytania (od 2026-11-27):** po zielonych testach lokalnych Claude sam commituje, wypycha gałąź `feat/*` albo `docs/*` i otwiera pull request; czerwone CI poprawia sam. Do `main` scala dopiero po „scal do main”;
-  - **wyjątek: seria autonomiczna z 2026-11-24.** Mejson zlecił projekty Dziś → Subscriptions (pełne, z odnowieniami w kalendarzu) → sprzątanie odłożonych uwag webu → Etap 3 (telefon) bez swojego udziału. W tej serii Claude sam scala do `main` po zielonym CI (lokalne testy + CI na GitHubie) i od razu zaczyna następny projekt. Decyzje, które normalnie należałyby do Mejsona, Claude podejmuje sam i zapisuje w „Do decyzji” z kosztem pomyłki. Mejson z góry potwierdził usunięcie 6 zadań bez bloku w migracji Dziś. Po zakończeniu serii wraca zwykła zasada „scal do main”;
-  - **seria „nowe makiety” od 2026-11-26** (kolejność: Tabele → Kalendarz → Sport i trening siłowy → Dziś, Nawyki i sen → Ustawienia, kosz i nowe ekrany → Telefon → Plan Free/Pro → Trener po decyzji Mejsona). Mejson: „wszystko robisz sam”. Claude sam scala do `main` po zielonym CI, a potem **czeka, aż Mejson sprawdzi pakiet** — następny pakiet zaczyna dopiero na jego sygnał (decyzja z 2026-11-26). Przed pakietem pyta o to, czego nie da się rozstrzygnąć z makiet, zawsze z rekomendacją (pierwsza opcja oznaczona „(Rekomendowane)”);
   - zdalne gałęzie usuwa Mejson.
 - **Od 2026-11-26 migracje na produkcję wykonuje Mejson** (`pnpm exec supabase db push --remote`). Claude pisze migrację z testem pgTAP i podaje Mejsonowi gotowe polecenie oraz kolejność. Kod pakietu z migracją, który nie działa na starej bazie, Claude scala dopiero po potwierdzeniu Mejsona, że migracja przeszła; migracje usuwające dane opisuje wprost przed uruchomieniem. Poniższe zasady konektora są archiwalne.
 - **Migracje (archiwum, do 2026-11-25)** wykonywał Claude przez konektor Supabase (decyzja Mejsona z 2026-11-23). Każda migracja ma test pgTAP w `supabase/tests/`. Zasady:
@@ -76,6 +74,7 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
 
 ## Proces
 
+- **Pytania przed większą zmianą:** Claude pyta o to, czego nie da się rozstrzygnąć z makiet, zawsze z rekomendacją (pierwsza opcja oznaczona „(Rekomendowane)”).
 - **Większe zmiany:** krótki projekt albo spec w `docs/superpowers/specs`, potem plan w `docs/superpowers/plans`, potem wykonanie.
   - Ryzykowne etapy (sejf, migracje danych, dużo plików) idą przez subagent-driven-development: wykonawca i recenzent na każde zadanie, na końcu przegląd całej gałęzi.
   - Małe pakiety Claude robi sam, z jednym przeglądem całej gałęzi na końcu, żeby oszczędzać tokeny.
