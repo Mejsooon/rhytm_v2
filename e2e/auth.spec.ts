@@ -8,28 +8,27 @@ import {
   randomPassword,
   uniqueEmail,
   waitForTurnstile,
-} from "./helpers/konto";
+} from "./helpers/account";
 
-// Wszystkie testy konta potrzebują lokalnego Supabase (supabase start) i Mailpit — w CI ustawia to E2E_SUPABASE=1
-test.describe("konto", () => {
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+// All account tests need a local Supabase (supabase start) and Mailpit; in CI E2E_SUPABASE=1 turns them on
+test.describe("account", () => {
+  test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
 
-  // Po zalogowaniu widać pasek boczny z główną nawigacją
-  async function oczekujNawigacji(page: Page) {
+  async function expectNavigation(page: Page) {
     await expect(
       page.getByRole("navigation", { name: "Główna nawigacja" }),
     ).toBeVisible();
   }
 
-  test("rejestracja → zły kod → kod z maila → onboarding", async ({
+  test("registration → wrong code → code from the email → onboarding", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
+    const password = randomPassword();
 
     await page.goto("/rejestracja");
     await page.locator('input[name="email"]').fill(email);
-    await page.locator('input[name="password"]').fill(haslo);
+    await page.locator('input[name="password"]').fill(password);
     await page.getByRole("checkbox").click();
     await waitForTurnstile(page);
     await page.getByRole("button", { name: "Utwórz konto" }).click();
@@ -38,42 +37,42 @@ test.describe("konto", () => {
       page.getByRole("heading", { name: "Sprawdź skrzynkę" }),
     ).toBeVisible();
 
-    // Kod z Mailpit; najpierw na pewno inny
-    const kod = await latestCodeFor(email);
-    await page.getByLabel("Kod z e-maila").fill(kod === "000000" ? "111111" : "000000");
+    // The code comes from Mailpit; first try one that is certainly different
+    const code = await latestCodeFor(email);
+    await page.getByLabel("Kod z e-maila").fill(code === "000000" ? "111111" : "000000");
     await page.getByRole("button", { name: "Potwierdź e-mail" }).click();
     await expect(page.getByText("Ten kod się nie zgadza.")).toBeVisible();
-    await page.getByLabel("Kod z e-maila").fill(kod);
+    await page.getByLabel("Kod z e-maila").fill(code);
     await page.getByRole("button", { name: "Potwierdź e-mail" }).click();
     await expect(
       page.getByRole("heading", { name: "E-mail potwierdzony" }),
     ).toBeVisible();
 
-    // Dalej → kreator onboardingu od kroku 1 (pełny przebieg kreatora: e2e/onboarding.spec.ts)
+    // The whole wizard is covered in e2e/onboarding.spec.ts
     await page.getByRole("link", { name: "Dalej" }).click();
     await expect(page).toHaveURL(/\/onboarding\/1$/);
   });
 
-  test("logowanie z e-mailem ze spacjami i wielkimi literami", async ({
+  test("sign-in with an email with spaces and capital letters", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
+    const password = randomPassword();
+    await createConfirmedUser(email, password);
 
-    await logInViaForm(page, ` ${email} `, haslo);
+    await logInViaForm(page, ` ${email} `, password);
     await expect(page).toHaveURL(/\/dzis$/);
-    await oczekujNawigacji(page);
+    await expectNavigation(page);
   });
 
-  test("wylogowanie przez dymek konta, potem ponowne logowanie", async ({
+  test("sign-out from the account popover, then signing in again", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
+    const password = randomPassword();
+    await createConfirmedUser(email, password);
 
-    await logInViaForm(page, email, haslo);
+    await logInViaForm(page, email, password);
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page
@@ -83,19 +82,18 @@ test.describe("konto", () => {
     await page.getByRole("button", { name: "Wyloguj się" }).click();
     await expect(page).toHaveURL(/\/logowanie$/);
 
-    // Bez przeładowania strony: formularz jest pusty i od razu działa
+    // Without a page reload: the form is empty and works at once
     await expect(page.locator('input[name="password"]')).toHaveValue("");
     await expect(page.getByRole("button", { name: "Zaloguj się", exact: true })).toBeEnabled();
 
-    // Po wylogowaniu /dzis odsyła z powrotem do logowania
     await page.goto("/dzis");
     await expect(page).toHaveURL(/\/logowanie$/);
 
-    await logInViaForm(page, ` ${email} `, haslo);
+    await logInViaForm(page, ` ${email} `, password);
     await expect(page).toHaveURL(/\/dzis$/);
   });
 
-  test("złe hasło → „Nieprawidłowy e-mail albo hasło”", async ({
+  test("wrong password → \"Nieprawidłowy e-mail albo hasło\"", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
@@ -108,14 +106,14 @@ test.describe("konto", () => {
     await expect(page).toHaveURL(/\/logowanie$/);
   });
 
-  test("pięć złych haseł blokuje logowanie w tej przeglądarce, także po odświeżeniu", async ({ page }, info) => {
+  test("five wrong passwords lock sign-in in this browser, also after a reload", async ({ page }, info) => {
     const email = uniqueEmail(info.project.name);
     await createConfirmedUser(email, randomPassword());
 
     await logInViaForm(page, email, "to-nie-jest-haslo-123");
-    for (const tekst of ["Zostały 4 próby", "Zostały 3 próby", "Zostały 2 próby", "Została 1 próba"]) {
-      await expect(page.getByText(tekst)).toBeVisible();
-      // Każda próba potrzebuje świeżego tokenu Turnstile
+    for (const text of ["Zostały 4 próby", "Zostały 3 próby", "Zostały 2 próby", "Została 1 próba"]) {
+      await expect(page.getByText(text)).toBeVisible();
+      // Every attempt needs a fresh Turnstile token
       await expect(page.getByText("Weryfikacja zakończona")).toBeVisible({ timeout: 20_000 });
       await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
     }
@@ -125,7 +123,7 @@ test.describe("konto", () => {
     await expect(page.getByRole("button", { name: "Zaloguj się", exact: true })).toBeDisabled();
   });
 
-  test("reset hasła: e-mail → link → nowe hasło → /dzis", async ({
+  test("password reset: email → link → new password → /dzis", async ({
     page,
     browser,
     baseURL,
@@ -141,43 +139,43 @@ test.describe("konto", () => {
       page.getByRole("heading", { name: "Sprawdź skrzynkę" }),
     ).toBeVisible();
 
-    // Link resetu ustawia podpisane ciasteczko rhytm_recovery i prowadzi na /nowe-haslo
+    // The reset link sets the signed rhytm_recovery cookie and leads to /nowe-haslo
     await page.goto(await latestLinkFor(email));
     await expect(page).toHaveURL(/\/nowe-haslo$/);
 
-    const noweHaslo = randomPassword();
-    await page.locator('input[name="password"]').fill(noweHaslo);
-    await page.locator('input[name="confirm"]').fill(noweHaslo);
+    const newPassword = randomPassword();
+    await page.locator('input[name="password"]').fill(newPassword);
+    await page.locator('input[name="confirm"]').fill(newPassword);
     await page.getByRole("button", { name: "Zapisz i zaloguj się" }).click();
     await expect(page).toHaveURL(/\/dzis$/);
 
-    // Nowe hasło działa przy kolejnym logowaniu (czysty kontekst = bez sesji)
-    const kontekst = await browser.newContext({
+    // A clean context = no session
+    const context = await browser.newContext({
       baseURL,
       viewport: page.viewportSize(),
     });
-    settleNavigations(kontekst);
-    const druga = await kontekst.newPage();
-    await logInViaForm(druga, email, noweHaslo);
-    await expect(druga).toHaveURL(/\/dzis$/);
-    // Zwykła sesja (logowanie hasłem, bez linku resetu) nie pozwala zmienić hasła bez starego
-    await druga.goto("/nowe-haslo");
+    settleNavigations(context);
+    const secondPage = await context.newPage();
+    await logInViaForm(secondPage, email, newPassword);
+    await expect(secondPage).toHaveURL(/\/dzis$/);
+    // An ordinary session (password sign-in, without the reset link) cannot change the password without the old one
+    await secondPage.goto("/nowe-haslo");
     await expect(
-      druga.getByRole("heading", { name: "Link wygasł" }),
+      secondPage.getByRole("heading", { name: "Link wygasł" }),
     ).toBeVisible();
-    await kontekst.close();
+    await context.close();
   });
 
-  test("drugi raz ten sam link → „Link wygasł” → „Wyślij nowy link”", async ({
+  test("the same link a second time → \"Link wygasł\" → \"Wyślij nowy link\"", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
+    const password = randomPassword();
 
-    // Konto przez formularz, żeby dostać prawdziwy mail potwierdzający
+    // The account goes through the form to get a real confirmation email
     await page.goto("/rejestracja");
     await page.locator('input[name="email"]').fill(email);
-    await page.locator('input[name="password"]').fill(haslo);
+    await page.locator('input[name="password"]').fill(password);
     await page.getByRole("checkbox").click();
     await waitForTurnstile(page);
     await page.getByRole("button", { name: "Utwórz konto" }).click();
@@ -191,7 +189,7 @@ test.describe("konto", () => {
       page.getByRole("heading", { name: "E-mail potwierdzony" }),
     ).toBeVisible();
 
-    // Link jest jednorazowy: drugie użycie kończy się ekranem „Link wygasł”
+    // The link works once
     await page.goto(link);
     await expect(
       page.getByRole("heading", { name: "Link wygasł" }),
@@ -206,14 +204,14 @@ test.describe("konto", () => {
     ).toBeVisible();
   });
 
-  test("„Wyślij nowy link” przy wygasłym linku resetu wysyła nowy mail", async ({
+  test("\"Wyślij nowy link\" for an expired reset link sends a new email", async ({
     page,
   }, info) => {
-    // Dla potwierdzonego konta ponowne wysłanie linku potwierdzającego nic nie wysyła (celowo), więc
-    // wysłanie nowego maila sprawdzamy na linku resetu hasła.
+    // For a confirmed account, sending the confirmation link again sends nothing (on purpose), so the password reset
+    // link checks that a new email goes out
     const email = uniqueEmail(info.project.name);
     await createConfirmedUser(email, randomPassword());
-    const przed = await countMailsFor(email.toLowerCase());
+    const before = await countMailsFor(email.toLowerCase());
 
     await page.goto("/link-wygasl?type=recovery");
     await page.locator('input[name="email"]').fill(email);
@@ -225,23 +223,23 @@ test.describe("konto", () => {
       ),
     ).toBeVisible();
 
-    const link = await latestLinkFor(email, przed + 1);
+    const link = await latestLinkFor(email, before + 1);
     expect(link).toContain("/auth/confirm");
     expect(link).toContain("type=recovery");
   });
 
-  test("/xyz po zalogowaniu → „Tej strony nie ma”", async ({ page }, info) => {
+  test("/xyz after signing in → \"Tej strony nie ma\"", async ({ page }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
+    const password = randomPassword();
+    await createConfirmedUser(email, password);
 
-    await logInViaForm(page, email, haslo);
+    await logInViaForm(page, email, password);
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/xyz");
     await expect(
       page.getByRole("heading", { name: "Tej strony nie ma" }),
     ).toBeVisible();
-    await oczekujNawigacji(page);
+    await expectNavigation(page);
   });
 });

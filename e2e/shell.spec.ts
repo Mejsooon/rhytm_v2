@@ -5,10 +5,10 @@ import {
   logInViaForm,
   randomPassword,
   uniqueEmail,
-} from "./helpers/konto";
+} from "./helpers/account";
 
-// Strony prawne są publiczne — nie potrzebują sesji ani Supabase
-test("/regulamin i /prywatnosc są dostępne bez logowania", async ({ page }) => {
+// Legal pages are public: they need neither a session nor Supabase
+test("/regulamin and /prywatnosc are available without signing in", async ({ page }) => {
   await page.goto("/regulamin");
   await expect(page).toHaveURL(/\/regulamin$/);
   await expect(page.getByRole("heading", { name: "Regulamin" })).toBeVisible();
@@ -20,8 +20,8 @@ test("/regulamin i /prywatnosc są dostępne bez logowania", async ({ page }) =>
   ).toBeVisible();
 });
 
-// Regresja: strony z Suspense nie mogą mieć w HTML drugiej kopii formularza (fallback = ta sama treść)
-test("ekrany konta mają dokładnie jeden formularz", async ({ page }) => {
+// Regression: pages with Suspense must not have a second copy of the form in the HTML (fallback = the same content)
+test("account screens have exactly one form", async ({ page }) => {
   await page.goto("/logowanie");
   await expect(page.locator('input[name="email"]')).toHaveCount(1);
   await expect(
@@ -35,84 +35,85 @@ test("ekrany konta mają dokładnie jeden formularz", async ({ page }) => {
   ).toHaveCount(1);
 });
 
-test.describe("powłoka aplikacji", () => {
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+test.describe("app shell", () => {
+  test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
 
-  test("sidebar zostaje przyklejony do góry przy przewinięciu długiej treści (web)", async ({
+  test("the sidebar stays at the top when long content scrolls (web)", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
-    await logInViaForm(page, email, haslo);
+    const password = randomPassword();
+    await createConfirmedUser(email, password);
+    await logInViaForm(page, email, password);
     await expect(page).toHaveURL(/\/dzis$/);
 
-    // Powłoka dociąga się strumieniem (Suspense) — dopiero po treści modułu <main> jest ostateczny.
-    // Wcześniejszy wstrzyknięty element zniknąłby przy podmianie, a strona nie dałaby się przewinąć.
-    const tresc = page
+    // The shell streams in (Suspense), and <main> is final only once the module content is there. An element injected
+    // earlier would disappear on replacement, and the page would not scroll.
+    const content = page
       .getByTestId("web-today")
       .getByRole("region", { name: "Odczyt dnia" });
-    await expect(tresc).toBeVisible();
+    await expect(content).toBeVisible();
     const sidebar = page.getByRole("navigation", { name: "Główna nawigacja" });
     await expect(sidebar).toBeVisible();
 
-    // Wydłużamy treść, żeby przewijało się okno (sidebar: sticky top-0 h-dvh, przewija się tylko treść)
+    // Make the content longer, so the window scrolls (sidebar: sticky top-0 h-dvh, only the content scrolls)
     await page.evaluate(() => {
-      const wypelniacz = document.createElement("div");
-      wypelniacz.style.height = "3000px";
-      document.querySelector("main")!.appendChild(wypelniacz);
+      const filler = document.createElement("div");
+      filler.style.height = "3000px";
+      document.querySelector("main")!.appendChild(filler);
     });
-    const trescPrzed = (await tresc.boundingBox())!.y;
+    const contentTop = (await content.boundingBox())!.y;
     await page.evaluate(() => window.scrollBy(0, 300));
     await expect
       .poll(() => page.evaluate(() => window.scrollY))
       .toBeGreaterThan(0);
 
-    // Treść się przesunęła, a sidebar został na górze, na pełną wysokość okna
-    expect((await tresc.boundingBox())!.y).toBeLessThan(trescPrzed);
-    const ramka = (await sidebar.boundingBox())!;
-    expect(ramka.y).toBe(0);
-    expect(ramka.height).toBe(900);
+    // The content moved, and the sidebar stayed at the top, at full window height
+    expect((await content.boundingBox())!.y).toBeLessThan(contentTop);
+    const frame = (await sidebar.boundingBox())!;
+    expect(frame.y).toBe(0);
+    expect(frame.height).toBe(900);
   });
 
-  test("pasek boczny chowa się przyciskiem, zostaje schowany po odświeżeniu i wraca przez Ctrl+\\ (web)", async ({
+  test("the sidebar hides with the button, stays hidden after a reload and comes back with Ctrl+\\ (web)", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
-    await logInViaForm(page, email, haslo);
+    const password = randomPassword();
+    await createConfirmedUser(email, password);
+    await logInViaForm(page, email, password);
     await expect(page).toHaveURL(/\/dzis$/);
 
-    const nawigacja = page.getByRole("navigation", {
+    const navigation = page.getByRole("navigation", {
       name: "Główna nawigacja",
       exact: true,
     });
-    await expect(nawigacja).toBeVisible();
+    await expect(navigation).toBeVisible();
 
     await page.getByRole("button", { name: "Schowaj pasek boczny" }).click();
-    await expect(nawigacja).toBeHidden();
-    // Schowany pasek to szyna z ikonami (S2SidebarCollapsed); przycisk „Pokaż pasek boczny” jest w górnym pasku, nie w szynie
-    const szyna = page.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" });
-    await expect(szyna).toBeVisible();
-    await expect(szyna.getByRole("button", { name: /pasek boczny/ })).toHaveCount(0);
+    await expect(navigation).toBeHidden();
+    // The hidden sidebar is a rail with icons (S2SidebarCollapsed); the "Pokaż pasek boczny" button is in the top bar,
+    // not in the rail
+    const rail = page.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" });
+    await expect(rail).toBeVisible();
+    await expect(rail.getByRole("button", { name: /pasek boczny/ })).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Pokaż pasek boczny" }),
     ).toBeVisible();
 
-    // Stan siedzi w ciasteczku czytanym na serwerze — po odświeżeniu pasek dalej schowany
+    // The state lives in a cookie read on the server
     await page.reload();
     await expect(
       page
         .getByTestId("web-today")
         .getByRole("region", { name: "Odczyt dnia" }),
     ).toBeVisible();
-    await expect(nawigacja).toBeHidden();
+    await expect(navigation).toBeHidden();
 
     // A shortcut pressed before hydration is lost, so press it again; it toggles, so only while still hidden
     await expect(async () => {
-      if (await nawigacja.isHidden()) await page.keyboard.press("Control+\\");
-      await expect(nawigacja).toBeVisible({ timeout: 1000 });
+      if (await navigation.isHidden()) await page.keyboard.press("Control+\\");
+      await expect(navigation).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 15_000 });
   });
 });
