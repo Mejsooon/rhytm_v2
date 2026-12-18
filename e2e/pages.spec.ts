@@ -217,9 +217,9 @@ test.describe("strony", () => {
     await expect(wiersz(page, "Context7")).toContainText("02.11.2026");
 
     await stronaGotowa(page, "Pluginy");
-    await menuWiersza(page, "Context7", "Usuń");
+    // Wait for the deletion, otherwise the next wait catches its response and the reload cuts off the undo
+    await zapisz(page, () => menuWiersza(page, "Context7", "Usuń"));
     await expect(nazwaWiersza(page, "Context7")).toHaveCount(0);
-    // „Cofnij” pojawia się dopiero po zapisanym usunięciu
     await zapisz(page, () => cofnij(page).click());
     await expect(page.getByRole("button", { name: "Status, Context7: Używam" })).toBeVisible();
     await page.reload();
