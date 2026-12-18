@@ -1,7 +1,5 @@
 "use client";
 
-// Okno „Inny sport” w trzech krokach (CMSport LG): jaki sport → kiedy i jak długo → jak było. Zapisuje tylko to, co
-// już było; plan powstaje w „Zaplanuj trening”, a edycja zostaje w jednym oknie (ActivityDialog).
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -22,9 +20,9 @@ import { BLAD_ZAPISU, FERR, FLD, LBL, POLE, useSave, useUndoToast } from "./spor
 import { DayPicker, HowFields, KAFELEK_W, POLE_JEDNOSTKA, StepDialog, WeekAfter, WYL } from "./steps";
 import { shortDay } from "./week-model";
 
-const CZASY = [45, 60, 75, 90, 120];
+const DURATIONS = [45, 60, 75, 90, 120];
 
-function Kolory({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   return (
     <ToggleGroup type="single" aria-label="Kolor sportu" value={value} onValueChange={(v) => v && onChange(v)} spacing={2}>
       {ACTIVITY_COLORS.map((c, i) => (
@@ -54,175 +52,173 @@ export function ActivitySteps({
   start: string;
   today: IsoDate;
   profile: SportProfile;
-  // Własne rodzaje i zmienione kolory z bazy
   kinds: ActivityKindRow[];
-  // Kropki przy dniach, w których coś już zapisano
+  // Dots at days that already have something saved
   items: SportItem[];
-  // Odroczone usunięcia idą przed zapisem; false = nie udały się (komunikat już był)
+  // Deferred deletions go before the save; false = they failed (the message was already shown)
   flush?: () => Promise<boolean>;
   onClose: () => void;
 }) {
-  const [krok, setKrok] = useState(1);
-  const [widok, setWidok] = useState<"lista" | "wlasny" | "kolory">("lista");
-  // Sport dodany w tym oknie, zanim przyjdą świeże dane z serwera
-  const [dodany, setDodany] = useState<ActivityKind | null>(null);
-  const [kolory, setKolory] = useState<Record<string, string>>({});
+  const [step, setStep] = useState(1);
+  const [view, setView] = useState<"list" | "custom" | "colors">("list");
+  // A sport added in this dialog, before fresh data comes from the server
+  const [added, setAdded] = useState<ActivityKind | null>(null);
+  const [colors, setColors] = useState<Record<string, string>>({});
   const [sport, setSport] = useState<string | null>(null);
-  const [wlasny, setWlasny] = useState({ name: "", color: ACTIVITY_COLORS[0], hasDistance: false });
-  const [dzien, setDzien] = useState<IsoDate>(date);
-  const [godzina, setGodzina] = useState(start);
-  const [czas, setCzas] = useState("1:00");
+  const [custom, setCustom] = useState({ name: "", color: ACTIVITY_COLORS[0], hasDistance: false });
+  const [day, setDay] = useState<IsoDate>(date);
+  const [time, setTime] = useState(start);
+  const [duration, setDuration] = useState("1:00");
   const [km, setKm] = useState("");
-  const [trudnosc, setTrudnosc] = useState<number | null>(null);
-  const [notatka, setNotatka] = useState("");
-  const [proba, setProba] = useState(false);
-  const [blad, setBlad] = useState("");
-  const { pending, save: wyslij } = useSave(flush);
+  const [difficulty, setDifficulty] = useState<number | null>(null);
+  const [note, setNote] = useState("");
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState("");
+  const { pending, save: send } = useSave(flush);
   const undoToast = useUndoToast();
 
-  const zapisane = activityKinds(kinds);
-  const nowy = dodany && !zapisane.some((k) => k.name.toLowerCase() === dodany.name.toLowerCase()) ? [dodany] : [];
-  const rodzaje = [...zapisane, ...nowy].map((k) => ({ ...k, color: kolory[k.name] ?? k.color }));
-  const wybrany = rodzaje.find((k) => k.name === sport) ?? null;
-  // „Zmień kolory” zaczyna od wybranego sportu
-  const malowany = wybrany ?? rodzaje[0];
+  const saved = activityKinds(kinds);
+  const newKinds = added && !saved.some((k) => k.name.toLowerCase() === added.name.toLowerCase()) ? [added] : [];
+  const allKinds = [...saved, ...newKinds].map((k) => ({ ...k, color: colors[k.name] ?? k.color }));
+  const selected = allKinds.find((k) => k.name === sport) ?? null;
+  const painted = selected ?? allKinds[0];
 
-  const startMin = parseHour(godzina);
-  const sekundy = parseActivityTime(czas);
-  const dystans = wybrany?.hasDistance ? parseKm(km) : null;
-  const zlyDystans = Boolean(wybrany?.hasDistance) && km.trim() !== "" && !dystans;
-  const bladTerminu =
+  const startMin = parseHour(time);
+  const seconds = parseActivityTime(duration);
+  const distance = selected?.hasDistance ? parseKm(km) : null;
+  const badDistance = Boolean(selected?.hasDistance) && km.trim() !== "" && !distance;
+  const scheduleError =
     startMin === null
       ? "Godzina startu jako gg:mm, np. 07:30."
-      : sekundy === null
+      : seconds === null
         ? "Czas trwania jako g:mm, np. 1:15."
-        : zlyDystans
+        : badDistance
           ? "Podaj dystans w kilometrach, np. 25,5."
           : "";
-  const kcal = wybrany && metKcal(wybrany.met, sekundy, profile.weightKg);
+  const kcal = selected && metKcal(selected.met, seconds, profile.weightKg);
 
-  function dodajWlasny() {
-    const name = wlasny.name.trim();
+  function addCustom() {
+    const name = custom.name.trim();
     if (name === "") return;
-    // Nazwa z listy to ten sam sport: zostają jego kolor i dystans
-    const znany = rodzaje.find((k) => k.name.toLowerCase() === name.toLowerCase());
-    if (!znany) {
-      setDodany({ ...wlasny, name, met: 5 });
-      // Od razu na liście, żeby dało się go też zaplanować bez zapisywania treningu
-      void saveKindColor(name, wlasny.color, wlasny.hasDistance)
+    // A listed name is the same sport: it keeps its color and distance
+    const known = allKinds.find((k) => k.name.toLowerCase() === name.toLowerCase());
+    if (!known) {
+      setAdded({ ...custom, name, met: 5 });
+      // Listed at once, so that it can also be planned without saving a workout
+      void saveKindColor(name, custom.color, custom.hasDistance)
         .catch(() => ({ ok: false as const, message: BLAD_ZAPISU }))
-        .then((w) => !w.ok && toast.error(w.message));
+        .then((r) => !r.ok && toast.error(r.message));
     }
-    setSport(znany?.name ?? name);
-    setWidok("lista");
-    setKrok(2);
+    setSport(known?.name ?? name);
+    setView("list");
+    setStep(2);
   }
 
-  async function zmienKolor(k: ActivityKind, color: string) {
-    setKolory((s) => ({ ...s, [k.name]: color }));
-    const w = await saveKindColor(k.name, color).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
-    if (w.ok) return;
-    setKolory((s) => ({ ...s, [k.name]: k.color }));
-    toast.error(w.message);
+  async function changeColor(k: ActivityKind, color: string) {
+    setColors((s) => ({ ...s, [k.name]: color }));
+    const result = await saveKindColor(k.name, color).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+    if (result.ok) return;
+    setColors((s) => ({ ...s, [k.name]: k.color }));
+    toast.error(result.message);
   }
 
-  async function zapisz() {
-    setProba(true);
-    if (!wybrany || startMin === null || sekundy === null || trudnosc === null) return;
-    setBlad("");
-    const w = await wyslij(() =>
+  async function save() {
+    setTried(true);
+    if (!selected || startMin === null || seconds === null || difficulty === null) return;
+    setError("");
+    const result = await send(() =>
       saveActivity({
-        kind: wybrany.name,
-        color: wybrany.color,
-        hasDistance: wybrany.hasDistance,
+        kind: selected.name,
+        color: selected.color,
+        hasDistance: selected.hasDistance,
         done: true,
-        date: dzien,
+        date: day,
         start: hhmm(startMin),
-        durationS: sekundy,
-        distanceKm: dystans,
-        difficulty: trudnosc,
-        note: notatka,
+        durationS: seconds,
+        distanceKm: distance,
+        difficulty,
+        note,
         showInCalendar: true,
       }),
     );
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
-    const { id } = w;
-    undoToast(`Zapisano „${wybrany.name}” · ${shortDay(dzien)}`, id ? () => deleteItems({ sessionIds: [id], occurrences: [] }) : undefined);
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
+    const { id } = result;
+    undoToast(`Zapisano „${selected.name}” · ${shortDay(day)}`, id ? () => deleteItems({ sessionIds: [id], occurrences: [] }) : undefined);
     onClose();
   }
 
-  const lewy = (napis: string, akcja: () => void) => (
-    <Button variant="ghost" className="mr-auto px-4" onClick={akcja}>
-      {napis}
+  const leftButton = (text: string, action: () => void) => (
+    <Button variant="ghost" className="mr-auto px-4" onClick={action}>
+      {text}
     </Button>
   );
   return (
     <StepDialog
       kick="zapisz inny sport"
-      step={krok}
+      step={step}
       of={3}
-      view={krok === 1 ? widok : ""}
-      title={krok === 2 ? "Kiedy i jak długo?" : krok === 3 ? "Jak było?" : widok === "wlasny" ? "Własny sport" : widok === "kolory" ? "Kolory sportów" : "Jaki sport?"}
-      crumbs={[sport ?? "", `${shortDay(dzien)}, ${godzina}${sekundy !== null ? ` · ${durationLabel(sekundy / 60)}` : ""}`].slice(0, krok - 1)}
+      view={step === 1 ? view : ""}
+      title={step === 2 ? "Kiedy i jak długo?" : step === 3 ? "Jak było?" : view === "custom" ? "Własny sport" : view === "colors" ? "Kolory sportów" : "Jaki sport?"}
+      crumbs={[sport ?? "", `${shortDay(day)}, ${time}${seconds !== null ? ` · ${durationLabel(seconds / 60)}` : ""}`].slice(0, step - 1)}
       left={
-        krok > 1
+        step > 1
           ? undefined
-          : widok === "wlasny"
-            ? lewy("← Wszystkie sporty", () => setWidok("lista"))
-            : lewy(widok === "kolory" ? "Gotowe" : "Zmień kolory", () => setWidok(widok === "kolory" ? "lista" : "kolory"))
+          : view === "custom"
+            ? leftButton("← Wszystkie sporty", () => setView("list"))
+            : leftButton(view === "colors" ? "Gotowe" : "Zmień kolory", () => setView(view === "colors" ? "list" : "colors"))
       }
-      error={blad}
+      error={error}
       pending={pending}
       onStep={(n) => {
-        setKrok(n);
-        setWidok("lista");
-        setBlad("");
+        setStep(n);
+        setView("list");
+        setError("");
       }}
       onClose={onClose}
       actions={
-        krok === 3 ? (
-          <Button className={cn("px-4", WYL)} aria-disabled={trudnosc === null} disabled={pending} onClick={() => void zapisz()}>
+        step === 3 ? (
+          <Button className={cn("px-4", WYL)} aria-disabled={difficulty === null} disabled={pending} onClick={() => void save()}>
             Zapisz trening
           </Button>
-        ) : krok === 2 ? (
-          <Button className={cn("px-4", WYL)} aria-disabled={bladTerminu !== ""} onClick={() => bladTerminu === "" && setKrok(3)}>
+        ) : step === 2 ? (
+          <Button className={cn("px-4", WYL)} aria-disabled={scheduleError !== ""} onClick={() => scheduleError === "" && setStep(3)}>
             Dalej
           </Button>
         ) : (
-          widok === "wlasny" && (
-            <Button className={cn("px-4", WYL)} aria-disabled={wlasny.name.trim() === ""} onClick={dodajWlasny}>
+          view === "custom" && (
+            <Button className={cn("px-4", WYL)} aria-disabled={custom.name.trim() === ""} onClick={addCustom}>
               Dodaj sport
             </Button>
           )
         )
       }
     >
-      {krok === 1 && widok !== "wlasny" && (
+      {step === 1 && view !== "custom" && (
         <>
-          <ToggleGroup type="single" aria-label="Sport" value={widok === "kolory" ? malowany.name : (sport ?? "")} spacing={2} className="grid w-full flex-none grid-cols-3">
-            {rodzaje.map((k) => (
+          <ToggleGroup type="single" aria-label="Sport" value={view === "colors" ? painted.name : (sport ?? "")} spacing={2} className="grid w-full flex-none grid-cols-3">
+            {allKinds.map((k) => (
               <ToggleGroupItem
                 key={k.name}
                 value={k.name}
                 className={KAFELEK_W}
                 onClick={() => {
                   setSport(k.name);
-                  // Klik w sport prowadzi dalej, także w już wybrany
-                  if (widok === "lista") setKrok(2);
+                  // A click goes on also for the sport that is already selected
+                  if (view === "list") setStep(2);
                 }}
               >
                 <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: k.color }} />
                 <b>{k.name}</b>
               </ToggleGroupItem>
             ))}
-            {widok === "lista" && (
+            {view === "list" && (
               <Button
                 variant="outline"
                 className={cn(KAFELEK_W, "border-dashed text-[#52525b] shadow-none has-[>svg]:px-3")}
                 onClick={() => {
-                  setWlasny({ ...wlasny, name: "" });
-                  setWidok("wlasny");
+                  setCustom({ ...custom, name: "" });
+                  setView("custom");
                 }}
               >
                 <Plus aria-hidden="true" className="size-[15px] flex-none" />
@@ -230,16 +226,16 @@ export function ActivitySteps({
               </Button>
             )}
           </ToggleGroup>
-          {widok === "kolory" && (
+          {view === "colors" && (
             <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2.5 rounded-[12px] bg-[#fafafa] px-3 py-2.5">
-              <span className={LBL}>{malowany.name}</span>
-              <Kolory value={malowany.color} onChange={(c) => void zmienKolor(malowany, c)} />
+              <span className={LBL}>{painted.name}</span>
+              <ColorPicker value={painted.color} onChange={(c) => void changeColor(painted, c)} />
               <span className="text-xs text-muted-foreground">w kalendarzu i na liście</span>
             </div>
           )}
         </>
       )}
-      {krok === 1 && widok === "wlasny" && (
+      {step === 1 && view === "custom" && (
         <>
           <label className={FLD}>
             <span className={LBL}>Nazwa</span>
@@ -248,74 +244,74 @@ export function ActivitySteps({
               maxLength={40}
               placeholder="np. Kalistenika"
               autoComplete="off"
-              value={wlasny.name}
-              onChange={(e) => setWlasny({ ...wlasny, name: e.target.value })}
-              onKeyDown={(e) => e.key === "Enter" && dodajWlasny()}
+              value={custom.name}
+              onChange={(e) => setCustom({ ...custom, name: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && addCustom()}
             />
           </label>
           <span className={cn(LBL, "mt-2")}>Kolor</span>
-          <Kolory value={wlasny.color} onChange={(color) => setWlasny({ ...wlasny, color })} />
+          <ColorPicker value={custom.color} onChange={(color) => setCustom({ ...custom, color })} />
           <label className="mt-1 flex w-fit cursor-pointer items-center gap-2 text-[13px]">
-            <Checkbox checked={wlasny.hasDistance} onCheckedChange={(v) => setWlasny({ ...wlasny, hasDistance: v === true })} />
+            <Checkbox checked={custom.hasDistance} onCheckedChange={(v) => setCustom({ ...custom, hasDistance: v === true })} />
             Z dystansem
           </label>
         </>
       )}
-      {krok === 2 && (
+      {step === 2 && (
         <>
-          <DayPicker value={dzien} onChange={setDzien} today={today} weekStart={profile.weekStart} past items={items.filter((i) => !i.planned)} />
+          <DayPicker value={day} onChange={setDay} today={today} weekStart={profile.weekStart} past items={items.filter((i) => !i.planned)} />
           <div className="flex flex-none flex-wrap items-end gap-2.5">
             <label className={cn(FLD, "w-[116px]")}>
               <span className={LBL}>Start</span>
-              <Input className={POLE} placeholder="gg:mm" autoComplete="off" value={godzina} aria-invalid={startMin === null} onChange={(e) => setGodzina(e.target.value)} />
+              <Input className={POLE} placeholder="gg:mm" autoComplete="off" value={time} aria-invalid={startMin === null} onChange={(e) => setTime(e.target.value)} />
             </label>
             <label className={cn(FLD, "w-[116px]")}>
               <span className={LBL}>Czas trwania</span>
-              <Input className={POLE} placeholder="g:mm" autoComplete="off" value={czas} aria-invalid={sekundy === null} onChange={(e) => setCzas(e.target.value)} />
+              <Input className={POLE} placeholder="g:mm" autoComplete="off" value={duration} aria-invalid={seconds === null} onChange={(e) => setDuration(e.target.value)} />
             </label>
-            {wybrany?.hasDistance && (
+            {selected?.hasDistance && (
               <label className={cn(FLD, "w-[116px]")}>
                 <span className={LBL}>Dystans</span>
                 <span className="relative block">
-                  <Input className={cn(POLE, "pr-9")} placeholder="0,0" inputMode="decimal" autoComplete="off" value={km} aria-invalid={zlyDystans} onChange={(e) => setKm(e.target.value)} />
+                  <Input className={cn(POLE, "pr-9")} placeholder="0,0" inputMode="decimal" autoComplete="off" value={km} aria-invalid={badDistance} onChange={(e) => setKm(e.target.value)} />
                   <i aria-hidden="true" className={POLE_JEDNOSTKA}>
                     km
                   </i>
                 </span>
               </label>
             )}
-            {startMin !== null && sekundy !== null && (
-              <span className="font-mono text-[13px] leading-9 text-muted-foreground tabular-nums">{`do ${hhmm((startMin + sekundy / 60) % 1440)}`}</span>
+            {startMin !== null && seconds !== null && (
+              <span className="font-mono text-[13px] leading-9 text-muted-foreground tabular-nums">{`do ${hhmm((startMin + seconds / 60) % 1440)}`}</span>
             )}
           </div>
           <ToggleGroup
             type="single"
             aria-label="Czas trwania"
-            value={sekundy === null ? "" : String(sekundy / 60)}
-            onValueChange={(v) => v && setCzas(`${Math.floor(Number(v) / 60)}:${String(Number(v) % 60).padStart(2, "0")}`)}
+            value={seconds === null ? "" : String(seconds / 60)}
+            onValueChange={(v) => v && setDuration(`${Math.floor(Number(v) / 60)}:${String(Number(v) % 60).padStart(2, "0")}`)}
             spacing={1.5}
             className="flex-none flex-wrap"
           >
-            {CZASY.map((c) => (
+            {DURATIONS.map((c) => (
               <ToggleGroupItem key={c} value={String(c)} className={CHIP}>
                 {durationLabel(c)}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          {bladTerminu && (
+          {scheduleError && (
             <p role="alert" className={FERR}>
-              {bladTerminu}
+              {scheduleError}
             </p>
           )}
         </>
       )}
-      {krok === 3 && (
+      {step === 3 && (
         <HowFields
-          difficulty={trudnosc}
-          onDifficulty={setTrudnosc}
-          missing={proba}
-          note={notatka}
-          onNote={setNotatka}
+          difficulty={difficulty}
+          onDifficulty={setDifficulty}
+          missing={tried}
+          note={note}
+          onNote={setNote}
           placeholder={sport === "Tenis" ? "z kim, wynik, co poprawić" : "jak poszło, co poprawić"}
           footer={<WeekAfter km={null} goal={null} kcal={kcal !== null ? `≈ ${kcal} kcal ponad spoczynek` : ""} />}
         />

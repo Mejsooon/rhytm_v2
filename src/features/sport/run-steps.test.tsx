@@ -19,18 +19,18 @@ const { profile, today } = sportData();
 const items = [run("b1", "2026-11-12", { title: "Interwały" })];
 const week = { from: "2026-11-16", km: 10, goal: 25 };
 
-function okno(zmiany: Partial<Parameters<typeof RunSteps>[0]> = {}) {
-  const w = { onClose: vi.fn(), onPlan: vi.fn() };
-  render(<RunSteps date={today} start="07:30" today={today} profile={profile} items={items} week={week} avgPaceS={null} {...w} {...zmiany} />);
-  return w;
+function renderDialog(changes: Partial<Parameters<typeof RunSteps>[0]> = {}) {
+  const calls = { onClose: vi.fn(), onPlan: vi.fn() };
+  render(<RunSteps date={today} start="07:30" today={today} profile={profile} items={items} week={week} avgPaceS={null} {...calls} {...changes} />);
+  return calls;
 }
-const klik = (nazwa: string | RegExp, rola = "button") => userEvent.click(screen.getByRole(rola, { name: nazwa }));
-const wpisz = (pole: string, tekst: string) => userEvent.type(screen.getByRole("textbox", { name: pole }), tekst);
-async function doOceny() {
-  await wpisz("Dystans", "8");
-  await wpisz("Czas", "45:52");
-  await klik("Dalej");
-  await klik("Dalej");
+const click = (name: string | RegExp, role = "button") => userEvent.click(screen.getByRole(role, { name }));
+const fill = (field: string, text: string) => userEvent.type(screen.getByRole("textbox", { name: field }), text);
+async function goToRating() {
+  await fill("Dystans", "8");
+  await fill("Czas", "45:52");
+  await click("Dalej");
+  await click("Dalej");
 }
 
 beforeEach(() => {
@@ -39,30 +39,30 @@ beforeEach(() => {
   m.deleteItems.mockResolvedValue({ ok: true });
 });
 
-describe("Zapisz bieg w krokach", () => {
-  it("bez czasu nie przechodzi dalej, a „Zaplanuj ten bieg” oddaje dystans i rodzaj", async () => {
-    const { onPlan } = okno();
-    await klik("Długi", "radio");
-    await wpisz("Dystans", "12,5");
-    await klik("Dalej");
+describe("Save a run in steps", () => {
+  it("does not go on without a duration, and \"Zaplanuj ten bieg\" passes on the distance and kind", async () => {
+    const { onPlan } = renderDialog();
+    await click("Długi", "radio");
+    await fill("Dystans", "12,5");
+    await click("Dalej");
     expect(screen.getByRole("dialog", { name: "Jaki bieg?" })).toBeInTheDocument();
-    await klik("Zaplanuj ten bieg");
+    await click("Zaplanuj ten bieg");
     expect(onPlan).toHaveBeenCalledWith({ kind: "run", distanceText: "12,5", runKind: "long" });
     expect(m.saveRun).not.toHaveBeenCalled();
   });
 
-  it("zapis wymaga trudności, wysyła wybrany dzień, a Cofnij usuwa bieg", async () => {
-    const { onClose } = okno();
-    await wpisz("Dystans", "8");
-    await wpisz("Czas", "45:52");
-    await klik("Dalej");
-    await klik("czw. 12.11, zapisane: Interwały", "radio");
-    await klik("Dalej");
-    await klik("Zapisz bieg");
+  it("saving requires difficulty, sends the chosen day, and \"Cofnij\" removes the run", async () => {
+    const { onClose } = renderDialog();
+    await fill("Dystans", "8");
+    await fill("Czas", "45:52");
+    await click("Dalej");
+    await click("czw. 12.11, zapisane: Interwały", "radio");
+    await click("Dalej");
+    await click("Zapisz bieg");
     expect(screen.getByRole("alert")).toHaveTextContent("Wybierz trudność, żeby zapisać trening.");
     expect(m.saveRun).not.toHaveBeenCalled();
-    await klik("4", "radio");
-    await klik("Zapisz bieg");
+    await click("4", "radio");
+    await click("Zapisz bieg");
     expect(m.saveRun).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "easy", date: "2026-11-12", start: "07:30", distanceKm: 8, durationS: 2752, difficulty: 4, showInCalendar: true }),
     );
@@ -71,37 +71,37 @@ describe("Zapisz bieg w krokach", () => {
     expect(m.deleteItems).toHaveBeenCalledWith({ sessionIds: ["nowy"], occurrences: [] });
   });
 
-  it("powrót do kroku przez wybór niczego nie kasuje", async () => {
-    okno();
-    await doOceny();
-    await klik("7", "radio");
-    await klik("Zmień: Spokojny, 8 km · 45:52");
+  it("going back to a step through a choice clears nothing", async () => {
+    renderDialog();
+    await goToRating();
+    await click("7", "radio");
+    await click("Zmień: Spokojny, 8 km · 45:52");
     expect(screen.getByRole("textbox", { name: "Czas" })).toHaveValue("45:52");
-    await klik("Dalej");
-    await klik("Dalej");
+    await click("Dalej");
+    await click("Dalej");
     expect(screen.getByRole("radio", { name: "7" })).toBeChecked();
   });
 
-  it("tydzień po zapisie liczy tylko bieg z tego tygodnia", async () => {
-    okno();
-    await doOceny();
+  it("the week after saving counts only a run from this week", async () => {
+    renderDialog();
+    await goToRating();
     expect(screen.getByText("18 z 25 km")).toBeInTheDocument();
-    await klik("Zmień: wt. 17.11, 07:30");
-    await klik(/^sob\. 14\.11/, "radio");
-    await klik("Dalej");
+    await click("Zmień: wt. 17.11, 07:30");
+    await click(/^sob\. 14\.11/, "radio");
+    await click("Dalej");
     expect(screen.queryByText(/Ten tydzień po zapisie/)).toBeNull();
   });
 
-  it("w trakcie zapisu Escape nie zamyka okna, a błąd serwera zostaje widoczny", async () => {
-    let zakoncz: (w: unknown) => void = () => {};
-    m.saveRun.mockReturnValueOnce(new Promise((r) => (zakoncz = r)));
-    const { onClose } = okno();
-    await doOceny();
-    await klik("5", "radio");
-    await klik("Zapisz bieg");
+  it("while saving Escape does not close the dialog, and a server error stays visible", async () => {
+    let finish: (r: unknown) => void = () => {};
+    m.saveRun.mockReturnValueOnce(new Promise((r) => (finish = r)));
+    const { onClose } = renderDialog();
+    await goToRating();
+    await click("5", "radio");
+    await click("Zapisz bieg");
     await userEvent.keyboard("{Escape}");
     expect(onClose).not.toHaveBeenCalled();
-    await act(async () => zakoncz({ ok: false, message: "Brak sieci." }));
+    await act(async () => finish({ ok: false, message: "Brak sieci." }));
     expect(screen.getByRole("alert")).toHaveTextContent("Brak sieci.");
   });
 });

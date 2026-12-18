@@ -26,14 +26,14 @@ const PLAN: Partial<SportItem> = {
   startLocal: "2026-11-17T16:00:00",
   endLocal: "2026-11-17T16:55:00",
 };
-function okno(zmiany: Partial<SportItem> = {}, mode: "save" | "done" = "save") {
+function renderDialog(changes: Partial<SportItem> = {}, mode: "save" | "done" = "save") {
   const onClose = vi.fn();
-  render(<RunResultDialog item={run("b1", "2026-11-17", { ...PLAN, ...zmiany })} mode={mode} data={sportData()} onClose={onClose} />);
+  render(<RunResultDialog item={run("b1", "2026-11-17", { ...PLAN, ...changes })} mode={mode} data={sportData()} onClose={onClose} />);
   return { onClose };
 }
-const dalej = () => userEvent.click(screen.getByRole("button", { name: "Dalej" }));
-const czas = () => screen.getByRole("textbox", { name: "Czas biegu" });
-const dystans = () => screen.getByRole("textbox", { name: "Dystans w kilometrach" });
+const next = () => userEvent.click(screen.getByRole("button", { name: "Dalej" }));
+const durationField = () => screen.getByRole("textbox", { name: "Czas biegu" });
+const distanceField = () => screen.getByRole("textbox", { name: "Dystans w kilometrach" });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -42,14 +42,14 @@ beforeEach(() => {
 });
 
 describe("RunResultDialog", () => {
-  it("wynik 57:20 na 10 km przy planie 55:00 pokazuje wolniej i zapisuje samopoczucie", async () => {
-    const { onClose } = okno();
-    expect(czas()).toHaveValue("55:00");
+  it("a result of 57:20 over 10 km with a plan of 55:00 shows slower and saves the feeling", async () => {
+    const { onClose } = renderDialog();
+    expect(durationField()).toHaveValue("55:00");
     expect(screen.getByText("jak w planie")).toBeInTheDocument();
-    await userEvent.clear(czas());
-    await userEvent.type(czas(), "57:20");
+    await userEvent.clear(durationField());
+    await userEvent.type(durationField(), "57:20");
     expect(screen.getByText("wolniej o 14 s")).toBeInTheDocument();
-    await dalej();
+    await next();
     await userEvent.click(screen.getByRole("radio", { name: "Świetnie" }));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz wynik" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Wybierz trudność, żeby zapisać trening.");
@@ -63,28 +63,28 @@ describe("RunResultDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
-  it("Krótsza trasa daje 80% dystansu i proporcjonalny czas", async () => {
-    okno();
+  it("\"Krótsza trasa\" gives 80% of the distance and a proportional time", async () => {
+    renderDialog();
     await userEvent.click(screen.getByRole("button", { name: "Krótsza trasa" }));
-    expect(dystans()).toHaveValue("8");
-    expect(czas()).toHaveValue("44:00");
+    expect(distanceField()).toHaveValue("8");
+    expect(durationField()).toHaveValue("44:00");
     await userEvent.click(screen.getByRole("button", { name: "Zgodnie z planem" }));
-    expect(dystans()).toHaveValue("10");
-    expect(czas()).toHaveValue("55:00");
+    expect(distanceField()).toHaveValue("10");
+    expect(durationField()).toHaveValue("55:00");
   });
 
-  it("starszy plan bez końca pokazuje sam dystans, bez tempa", async () => {
-    okno({ endLocal: null, durationMin: 60 });
-    expect(czas()).toHaveValue("");
-    await dalej();
+  it("an older plan without an end shows only the distance, without a pace", async () => {
+    renderDialog({ endLocal: null, durationMin: 60 });
+    expect(durationField()).toHaveValue("");
+    await next();
     expect(screen.getByRole("dialog", { name: "Jaki wynik?" })).toBeInTheDocument();
-    await userEvent.type(czas(), "57:20");
+    await userEvent.type(durationField(), "57:20");
     expect(screen.queryByText(/w planie|wolniej|szybciej/)).toBeNull();
   });
 
-  it("Oznacz jako zrobiony ma Cofnij, które oddaje plan razem z pominięciem", async () => {
-    okno({ skippedAt: "2026-11-17T18:00:00+00:00", skipReason: "tired" }, "done");
-    await dalej();
+  it("\"Oznacz jako zrobiony\" has \"Cofnij\", which gives the plan back together with the skip", async () => {
+    renderDialog({ skippedAt: "2026-11-17T18:00:00+00:00", skipReason: "tired" }, "done");
+    await next();
     await userEvent.click(screen.getByRole("radio", { name: "5" }));
     await userEvent.click(screen.getByRole("button", { name: "Oznacz jako zrobiony" }));
     await waitFor(() => expect(m.toast).toHaveBeenCalled());

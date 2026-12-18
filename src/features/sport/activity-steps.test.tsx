@@ -17,16 +17,16 @@ import { ActivitySteps } from "./activity-steps";
 import { sportData } from "./sport-test-data";
 
 const { profile, today } = sportData();
-function okno(zmiany: Partial<Parameters<typeof ActivitySteps>[0]> = {}) {
+function renderDialog(changes: Partial<Parameters<typeof ActivitySteps>[0]> = {}) {
   const onClose = vi.fn();
-  render(<ActivitySteps date={today} start="16:00" today={today} profile={profile} kinds={[]} items={[]} onClose={onClose} {...zmiany} />);
+  render(<ActivitySteps date={today} start="16:00" today={today} profile={profile} kinds={[]} items={[]} onClose={onClose} {...changes} />);
   return { onClose };
 }
-const klik = (nazwa: string, rola = "button") => userEvent.click(screen.getByRole(rola, { name: nazwa }));
-async function zapisz() {
-  await klik("Dalej");
-  await klik("6", "radio");
-  await klik("Zapisz trening");
+const click = (name: string, role = "button") => userEvent.click(screen.getByRole(role, { name }));
+async function save() {
+  await click("Dalej");
+  await click("6", "radio");
+  await click("Zapisz trening");
 }
 
 beforeEach(() => {
@@ -36,18 +36,18 @@ beforeEach(() => {
   m.deleteItems.mockResolvedValue({ ok: true });
 });
 
-describe("Inny sport w krokach", () => {
-  it("klik w sport prowadzi dalej, zapis wymaga trudności, a Cofnij usuwa trening", async () => {
-    const { onClose } = okno();
-    await klik("Tenis", "radio");
-    await klik("1 h 15 min", "radio");
-    await klik("Dalej");
-    await klik("Zapisz trening");
+describe("Another sport in steps", () => {
+  it("a click on a sport goes on, saving requires difficulty, and \"Cofnij\" removes the workout", async () => {
+    const { onClose } = renderDialog();
+    await click("Tenis", "radio");
+    await click("1 h 15 min", "radio");
+    await click("Dalej");
+    await click("Zapisz trening");
     expect(screen.getByRole("alert")).toHaveTextContent("Wybierz trudność");
     expect(m.saveActivity).not.toHaveBeenCalled();
     expect(screen.getByText("≈ 570 kcal ponad spoczynek")).toBeInTheDocument();
-    await klik("6", "radio");
-    await klik("Zapisz trening");
+    await click("6", "radio");
+    await click("Zapisz trening");
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(m.saveActivity).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "Tenis", done: true, durationS: 4500, distanceKm: null, difficulty: 6, color: "#2f5fd0" }),
@@ -56,42 +56,42 @@ describe("Inny sport w krokach", () => {
     expect(m.deleteItems).toHaveBeenCalledWith({ sessionIds: ["a1"], occurrences: [] });
   });
 
-  it("zły czas trwania zatrzymuje na drugim kroku", async () => {
-    okno();
-    await klik("Tenis", "radio");
+  it("a bad duration stops at the second step", async () => {
+    renderDialog();
+    await click("Tenis", "radio");
     await userEvent.clear(screen.getByRole("textbox", { name: "Czas trwania" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Czas trwania" }), "1:75");
     expect(screen.getByRole("alert")).toHaveTextContent("Czas trwania jako g:mm");
-    await klik("Dalej");
+    await click("Dalej");
     expect(screen.getByRole("dialog", { name: "Kiedy i jak długo?" })).toBeInTheDocument();
   });
 
-  it("własny sport trafia na listę od razu, a trening zapisuje się z jego nazwą i kolorem", async () => {
-    okno();
-    await klik("Własny sport");
+  it("a custom sport is listed at once, and the workout is saved with its name and color", async () => {
+    renderDialog();
+    await click("Własny sport");
     await userEvent.type(screen.getByRole("textbox", { name: "Nazwa" }), "Kalistenika");
-    await klik("Kolor 3", "radio");
-    await klik("Dodaj sport");
+    await click("Kolor 3", "radio");
+    await click("Dodaj sport");
     expect(m.saveKindColor).toHaveBeenCalledWith("Kalistenika", "#be185d", false);
-    await zapisz();
+    await save();
     expect(m.saveActivity).toHaveBeenCalledWith(expect.objectContaining({ kind: "Kalistenika", color: "#be185d", hasDistance: false }));
   });
 
-  it("nazwa z listy wpisana jako własny sport zachowuje zapisany kolor i dystans", async () => {
-    okno({ kinds: [{ name: "Rower", color: "#be185d", has_distance: true }] });
-    await klik("Własny sport");
+  it("a listed name typed as a custom sport keeps the saved color and distance", async () => {
+    renderDialog({ kinds: [{ name: "Rower", color: "#be185d", has_distance: true }] });
+    await click("Własny sport");
     await userEvent.type(screen.getByRole("textbox", { name: "Nazwa" }), "rower");
-    await klik("Dodaj sport");
+    await click("Dodaj sport");
     await userEvent.type(screen.getByRole("textbox", { name: "Dystans" }), "20");
-    await zapisz();
+    await save();
     expect(m.saveActivity).toHaveBeenCalledWith(expect.objectContaining({ kind: "Rower", color: "#be185d", hasDistance: true, distanceKm: 20 }));
   });
 
-  it("„Zmień kolory” zapisuje kolor bez treningu, a po błędzie wraca poprzedni", async () => {
+  it("\"Zmień kolory\" saves the color without a workout, and the previous one comes back after an error", async () => {
     m.saveKindColor.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać." });
-    okno();
-    await klik("Zmień kolory");
-    await klik("Kolor 2", "radio");
+    renderDialog();
+    await click("Zmień kolory");
+    await click("Kolor 2", "radio");
     expect(m.saveKindColor).toHaveBeenCalledWith("Tenis", "#0e7490");
     await waitFor(() => expect(screen.getByRole("radio", { name: "Kolor 1" })).toBeChecked());
     expect(m.toast.error).toHaveBeenCalledWith("Nie udało się zapisać.");
