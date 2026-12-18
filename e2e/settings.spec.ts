@@ -128,7 +128,8 @@ test.describe("ustawienia ogólne", () => {
     const linkStary = await latestLinkFor(stary);
     const linkNowy = await latestLinkFor(nowy);
     await page.goto(linkStary);
-    await expect(page).toHaveURL(/\/ustawienia\/konto\?email=potwierdzono$/);
+    // The card removes ?email=potwierdzono from the address right after loading
+    await expect(page).toHaveURL(/\/ustawienia\/konto(\?email=potwierdzono)?$/);
     await expect(
       page
         .getByTestId("email-card").filter({ visible: true })
@@ -137,7 +138,7 @@ test.describe("ustawienia ogólne", () => {
         ),
     ).toBeVisible();
     await page.goto(linkNowy);
-    await expect(page).toHaveURL(/\/ustawienia\/konto\?email=potwierdzono$/);
+    await expect(page).toHaveURL(/\/ustawienia\/konto(\?email=potwierdzono)?$/);
     await expect(
       page.getByTestId("email-card").filter({ visible: true }).getByText(nowy.toLowerCase()),
     ).toBeVisible();

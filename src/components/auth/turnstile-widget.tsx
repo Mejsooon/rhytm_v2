@@ -16,17 +16,22 @@ const STATUS_TEXT = {
   error: "Weryfikacja nie wyszła, odśwież stronę",
 } as const;
 
+// When Cloudflare does not answer, the form must not stay blocked
+const BUSY_MAX_MS = 5000;
+
 // The widget adds a hidden cf-turnstile-response field with the token to the form. A token works once, so a change of
 // `resetKey` (such as a new action result) asks for a new one. The widget stays invisible until Cloudflare needs an
-// interaction; `status` adds a line with its state.
+// interaction; `status` adds a line with its state. `onBusyChange` says when a form should wait for the token.
 export function TurnstileWidget({
   resetKey,
   className,
   status = false,
+  onBusyChange,
 }: {
   resetKey?: unknown;
   className?: string;
   status?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const ref = useRef<TurnstileInstance>(null);
   const firstRender = useRef(true);
@@ -42,6 +47,14 @@ export function TurnstileWidget({
     ref.current?.reset();
     setState("running");
   }, [resetKey]);
+
+  useLayoutEffect(() => {
+    const busy = state === "running";
+    onBusyChange?.(busy);
+    if (!busy) return;
+    const t = setTimeout(() => onBusyChange?.(false), BUSY_MAX_MS);
+    return () => clearTimeout(t);
+  }, [state, resetKey, onBusyChange]);
 
   return (
     <div className={className}>
