@@ -394,8 +394,8 @@ async function accountAndCategory(supabase: Db, userId: string, today: IsoDate) 
     supabase.from("money_settings").select("default_account_id").eq("user_id", userId).maybeSingle(),
     supabase.from("money_categories").select("id").eq("user_id", userId).eq("system_key", "trip").is("deleted_at", null).maybeSingle(),
   ]);
-  const failure = start.error ?? settings.error ?? category.error;
-  if (failure) throw new Error(failure.message);
+  const error = start.error ?? settings.error ?? category.error;
+  if (error) throw new Error(error.message);
   return { account: settings.data?.default_account_id ?? null, category: category.data?.id ?? null };
 }
 
@@ -407,11 +407,11 @@ export async function saveBooking(tripId: string, input: BookingInput): Promise<
     const problem = bookingProblem(b, state.trip, await getToday(), existing?.dueDate, existing && bookingMoney(existing, state.trip.people, payments).refunded);
     if (problem) return { ok: false, message: problem.message };
 
-    const price = b.price * (b.per === "person" ? state.trip.people : 1);
-    if (price > 0 && b.pay.mode !== "due" && !payments.some((p) => p.accountId === b.pay.accountId) && !(await isActiveAccount(supabase, userId, b.pay.accountId)))
+    const gross = b.price * (b.per === "person" ? state.trip.people : 1);
+    if (gross > 0 && b.pay.mode !== "due" && !payments.some((p) => p.accountId === b.pay.accountId) && !(await isActiveAccount(supabase, userId, b.pay.accountId)))
       return { ok: false, message: "Wybierz aktywne konto." };
     const now = new Date().toISOString();
-    const nextPaid = nextPayments(b, payments, price, b.pay, () => "", now);
+    const paymentsAfter = nextPayments(b, payments, gross, b.pay, () => "", now);
     const { error } = await supabase.rpc("save_trip_booking", {
       p: {
         id: b.id,
@@ -430,8 +430,8 @@ export async function saveBooking(tripId: string, input: BookingInput): Promise<
         end2: b.end2,
         in_calendar: b.inCalendar,
         // A paid booking remembers its due date: when its payment is deleted in money, it is due again, with a reminder
-        due_date: b.pay.mode === "paid" || price === 0 ? (existing?.dueDate ?? null) : b.dueDate,
-        payments: nextPaid.map((p) => toDbPayment(p, payments)),
+        due_date: b.pay.mode === "paid" || gross === 0 ? (existing?.dueDate ?? null) : b.dueDate,
+        payments: paymentsAfter.map((p) => toDbPayment(p, payments)),
       },
     });
     return error && fromDbError(error);

@@ -77,11 +77,11 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
   const depositAmount = parseAmount(f.deposit) ?? 0;
 
   // Is a new payment added or an earlier one corrected: the suggested date and account depend on it
-  const newPayment = f.mode !== "due" && (f.mode === "paid" ? gross : depositAmount) > paidBefore;
+  const addsPayment = f.mode !== "due" && (f.mode === "paid" ? gross : depositAmount) > paidBefore;
   const lastPayment = soFar?.last ?? null;
-  const paidOn = f.payDate ?? formatDatePl(lastPayment && !newPayment ? lastPayment.date : today);
+  const paidOn = f.payDate ?? formatDatePl(lastPayment && !addsPayment ? lastPayment.date : today);
   const isActive = (id: string) => page.accounts.some((a) => a.id === id);
-  const accountId = f.account ?? (lastPayment && (isActive(lastPayment.accountId) || !newPayment) ? lastPayment.accountId : (page.defaultAccountId ?? page.accounts[0]?.id ?? ""));
+  const accountId = f.account ?? (lastPayment && (isActive(lastPayment.accountId) || !addsPayment) ? lastPayment.accountId : (page.defaultAccountId ?? page.accounts[0]?.id ?? ""));
   const accountName = page.accounts.find((a) => a.id === accountId)?.name ?? "z archiwum";
 
   const startDate = parseDay(f.date, trip);
@@ -140,19 +140,19 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
     .reduce((a, p) => a + p.amount, 0);
   const reminder = trip.inCalendar ? " Przypomnimy w Kalendarzu dzień przed terminem." : "";
   const moneyNote = (cents: number) => (trip.inMoney ? `W Pieniądzach: −${money(cents)}, kategoria Podróże, konto ${accountName}.` : "");
-  let payment: string;
+  let paymentNote: string;
   if (f.mode === "due") {
     const removal = paidBefore ? `Usunie ${payments.length > 1 ? plPlural(payments.length, "zapisaną płatność", "zapisane płatności", "zapisanych płatności") : "zapisaną zapłatę"} (${money(paidBefore)})${trip.inMoney ? ", także z Pieniędzy" : ""}. ` : "";
-    payment = `${removal}${trip.inMoney ? "W Pieniądzach pojawi się po zapłacie." : ""}${reminder}`.trim();
+    paymentNote = `${removal}${trip.inMoney ? "W Pieniądzach pojawi się po zapłacie." : ""}${reminder}`.trim();
   } else if (f.mode === "deposit") {
-    payment = depositAmount > 0 && depositAmount < gross ? `${depositAmount < paidBefore ? `Zapisane wpłaty (${money(paidBefore)}) zmienią się na ${money(depositAmount)}, zostanie` : `Teraz ${money(depositAmount)}, zostanie`} ${money(gross - depositAmount)}.${reminder}` : "Wpisz kwotę zaliczki.";
+    paymentNote = depositAmount > 0 && depositAmount < gross ? `${depositAmount < paidBefore ? `Zapisane wpłaty (${money(paidBefore)}) zmienią się na ${money(depositAmount)}, zostanie` : `Teraz ${money(depositAmount)}, zostanie`} ${money(gross - depositAmount)}.${reminder}` : "Wpisz kwotę zaliczki.";
   } else if (paidBefore > gross) {
-    payment = `Wpłacone ${money(paidBefore)} zostaje, więc będzie nadpłata. Zwrot zapiszesz w menu rezerwacji.`;
+    paymentNote = `Wpłacone ${money(paidBefore)} zostaje, więc będzie nadpłata. Zwrot zapiszesz w menu rezerwacji.`;
   } else if (paidBefore && toBeAdded) {
-    payment = `Wpłacone ${money(paidBefore)} zostaje, dojdzie reszta ${money(toBeAdded)}. ${moneyNote(toBeAdded)}`.trim();
+    paymentNote = `Wpłacone ${money(paidBefore)} zostaje, dojdzie reszta ${money(toBeAdded)}. ${moneyNote(toBeAdded)}`.trim();
   } else if (payments.filter((p) => p.amount > 0).length > 1) {
-    payment = `Opłacone w kilku wpłatach, razem ${money(paidBefore)}. Data i konto dotyczą ostatniej.`;
-  } else payment = moneyNote(gross);
+    paymentNote = `Opłacone w kilku wpłatach, razem ${money(paidBefore)}. Data i konto dotyczą ostatniej.`;
+  } else paymentNote = moneyNote(gross);
 
   const hasTime = typeof startDate === "string" && typeof startMin === "number" && endMin !== undefined;
   const calendarNote = !hasTime
@@ -272,7 +272,7 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
                 {paymentError}
               </span>
             )}
-            {payment && <span className={cn("text-xs leading-4", f.mode === "due" && paidBefore ? "text-[#b42318]" : "text-[#52525b]")}>{payment}</span>}
+            {paymentNote && <span className={cn("text-xs leading-4", f.mode === "due" && paidBefore ? "text-[#b42318]" : "text-[#52525b]")}>{paymentNote}</span>}
           </div>
         )}
         <div className={PREVIEW} aria-live="polite">

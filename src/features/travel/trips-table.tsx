@@ -22,7 +22,7 @@ export type TripTab = "up" | "past" | "all";
 
 const TH =
   "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
-const TD = "h-[52px] border-t border-black/[.07] px-3 py-0 group-first/w:border-t-0 first:pl-6 last:pr-6 last:pl-0";
+const TD = "h-[52px] border-t border-black/[.07] px-3 py-0 group-first/row:border-t-0 first:pl-6 last:pr-6 last:pl-0";
 const NUMBER = "block truncate font-mono text-[12.5px] leading-5 font-normal tabular-nums";
 const CAPTION = "block truncate text-xs leading-4 text-muted-foreground";
 const monthText = (d: string) => `${MIESIACE_DOP[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
@@ -171,7 +171,7 @@ export function TripsTable({
                     key={trip.id}
                     onClick={() => onSelect(t)}
                     style={{ "--tc": trip.color } as CSSProperties}
-                    className={cn("group/w cursor-pointer", isSelected ? "bg-[#f7f7f5]" : "hover:bg-[#fcfcfb]")}
+                    className={cn("group/row cursor-pointer", isSelected ? "bg-[#f7f7f5]" : "hover:bg-[#fcfcfb]")}
                   >
                     <td className={cn(TD, isSelected && "shadow-[inset_3px_0_0_var(--tc)]")}>
                       <div className="flex min-w-0 items-center gap-2.5">

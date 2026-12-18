@@ -37,8 +37,8 @@ it("trip page: cents, without the trash and without transactions other than expe
     items: [],
     payments: [transaction, { ...transaction, id: "t2", deleted_at: "2026-11-16T10:00:00Z" }, { ...transaction, id: "t3", kind: "income" }],
   };
-  const loadWith = await loadTrip(fakeDb({}, snapshot), "u1", TRIP, new Date("2026-11-17T12:00:00Z"));
-  expect(loadWith).toMatchObject({ today: "2026-11-17", nowMin: 780, currency: "zł", defaultAccountId: "k", data: { trip: { budget: 300050, stayAt: null, at: { lat: 38.72 } }, points: [{ id: "p1", cost: 3650 }], payments: [{ id: "t1", amount: 1250 }] } });
+  const page = await loadTrip(fakeDb({}, snapshot), "u1", TRIP, new Date("2026-11-17T12:00:00Z"));
+  expect(page).toMatchObject({ today: "2026-11-17", nowMin: 780, currency: "zł", defaultAccountId: "k", data: { trip: { budget: 300050, stayAt: null, at: { lat: 38.72 } }, points: [{ id: "p1", cost: 3650 }], payments: [{ id: "t1", amount: 1250 }] } });
   expect(await loadTrip(fakeDb({}, { ...snapshot, trip: { ...trip, deleted_at: "2026-11-16T10:00:00Z" } }), "u1", TRIP)).toBeNull();
   expect(await loadTrip(fakeDb({}, snapshot), "u1", "not-a-uuid")).toBeNull();
 });
@@ -66,7 +66,7 @@ it("the calendar gets entries of the range and everything the trip skips", async
   expect(result.skips[TRIP]).toEqual([{ key: "b:b1:2027-02-13", date: "2027-02-13", startMin: 540, endMin: 630, title: "Długi bieg", color: "#111111" }]);
 });
 
-it("today during a trip has the date and clock of the destination", async () => {
+it("the today screen during a trip has the date and clock of the destination", async () => {
   const result = await loadTodayTrip(fakeDb(), "u1", new Date("2027-02-13T23:30:00Z"));
   // In Warsaw it is already 14.02, 00:30
   expect(result).toMatchObject({ shift: "−1 h", trip: { today: "2027-02-13", nowMin: 1410, away: true }, card: { day: 2, phase: "on" }, events: [{ title: "Belém" }], skipped: [{ title: "Długi bieg" }] });

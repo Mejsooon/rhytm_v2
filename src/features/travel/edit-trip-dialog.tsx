@@ -66,11 +66,11 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
   const lost = term ? lostPoints(d.points, nights(term)) : [];
   const lostDays = [...new Set(lost.map((p) => p.day))].sort((a, b) => a - b);
   const pointsText = plPlural(lost.length, "punkt", "punkty", "punktów");
-  const single = tripDays(trip).find((x) => x.day === lostDays[0]);
-  const warning = lostDays.length === 1 ? `Dzień ${lostDays[0]}${single ? ` (${dayText(single.date)})` : ""} ma ${pointsText} planu.` : `Dni ${lostDays[0]}–${lostDays.at(-1)} mają ${pointsText} planu.`;
+  const firstLostDay = tripDays(trip).find((x) => x.day === lostDays[0]);
+  const warning = lostDays.length === 1 ? `Dzień ${lostDays[0]}${firstLostDay ? ` (${dayText(firstLostDay.date)})` : ""} ma ${pointsText} planu.` : `Dni ${lostDays[0]}–${lostDays.at(-1)} mają ${pointsText} planu.`;
 
   // Bookings keep their dates, so we only warn
-  const outsideTerm = term ? bookingsOutside(d.bookings, term).length : 0;
+  const outsideCount = term ? bookingsOutside(d.bookings, term).length : 0;
 
   const input: EditTripInput | null = term && {
     title,
@@ -90,7 +90,7 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
   };
   const after = tripBudget(input ? applyTrip(d, input) : { ...d, trip: { ...trip, people: f.people } });
   const overBudget = after.total - budget;
-  const activities = term && skipPreview(page.schedule, { from: term.start, to: term.end, today: page.today, keep: f.keep, bookings: d.bookings, tripId: trip.id, restored: trip.restored });
+  const preview = term && skipPreview(page.schedule, { from: term.start, to: term.end, today: page.today, keep: f.keep, bookings: d.bookings, tripId: trip.id, restored: trip.restored });
 
   // What the switch does with money already paid
   const paid = tripBudget(d).paid;
@@ -199,9 +199,9 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
             )}
           </div>
         )}
-        {outsideTerm > 0 && (
+        {outsideCount > 0 && (
           <p role="alert" className="m-0 rounded-[6px] border border-[#fbd9bd] bg-[#fff7ed] px-3 py-2.5 text-[13px] leading-5 font-medium text-[#7c2d12]">
-            {`${plPlural(outsideTerm, "rezerwacja ma datę", "rezerwacje mają daty", "rezerwacji ma daty")} poza nowym terminem. Popraw ${outsideTerm === 1 ? "ją" : "je"} po zapisie.`}
+            {`${plPlural(outsideCount, "rezerwacja ma datę", "rezerwacje mają daty", "rezerwacji ma daty")} poza nowym terminem. Popraw ${outsideCount === 1 ? "ją" : "je"} po zapisie.`}
           </p>
         )}
         <div className={THREE_COLUMNS}>
@@ -251,7 +251,7 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
           <SwitchRow label="Dodaj do Kalendarza" hint="pasek na cały dzień, loty i wybrane punkty planu jako bloki" checked={f.inCalendar} onChange={(inCalendar) => update({ inCalendar })} />
           <SwitchRow label="Kategoria Podróże w Pieniądzach" hint={moneyNote} checked={f.inMoney} onChange={(inMoney) => update({ inMoney })} />
         </div>
-        <KeepPicker preview={activities} value={f.keep} onChange={(keep) => update({ keep })} />
+        <KeepPicker preview={preview} value={f.keep} onChange={(keep) => update({ keep })} />
         <div className={PREVIEW} aria-live="polite">
           <span className="kk">Po zapisie</span>
           <b className="font-mono text-[13px] font-medium">{term ? `${rangeLong(term.start, term.end)} · ${nightsText(nights(term))} · ${plPlural(nights(term) + 1, "dzień", "dni", "dni")}` : "termin do poprawy"}</b>

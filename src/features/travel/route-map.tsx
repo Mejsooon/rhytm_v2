@@ -86,7 +86,7 @@ export function RouteMap({
   });
   // The stay is last: its label has the lowest priority
   if (trip.stayAt) {
-    const [termText, name] = [rangeText(trip.start, trip.end), trip.stay || "Nocleg"];
+    const [term, name] = [rangeText(trip.start, trip.end), trip.stay || "Nocleg"];
     markers.push({
       key: "bed",
       at: trip.stayAt,
@@ -94,8 +94,8 @@ export function RouteMap({
       kind: "bed",
       color: "#18181b",
       label: trip.stay ? `${name} · nocleg` : name,
-      aria: `Nocleg ${trip.stay}, ${termText}`,
-      lines: [[termText, plPlural(nights(trip), "noc", "noce", "nocy"), trip.stayAddress].filter(Boolean).join(" · "), "nocleg na cały wyjazd"],
+      aria: `Nocleg ${trip.stay}, ${term}`,
+      lines: [[term, plPlural(nights(trip), "noc", "noce", "nocy"), trip.stayAddress].filter(Boolean).join(" · "), "nocleg na cały wyjazd"],
     });
   }
 
@@ -249,11 +249,11 @@ function Markers({ items, selected, hovered, onSelect, onHover }: { items: Marke
           onMouseEnter={() => onHover(marker.key)}
           onMouseLeave={() => onHover(null)}
           style={{ "--c": marker.color } as CSSProperties}
-          className={cn("group/zn relative cursor-pointer border-0 bg-transparent p-0 outline-none hover:z-[9] focus-visible:z-[9]", marker.number === null ? "z-[3] size-[30px]" : "z-[2] size-[22px] after:absolute after:-inset-px", active && "z-[9]")}
+          className={cn("group/marker relative cursor-pointer border-0 bg-transparent p-0 outline-none hover:z-[9] focus-visible:z-[9]", marker.number === null ? "z-[3] size-[30px]" : "z-[2] size-[22px] after:absolute after:-inset-px", active && "z-[9]")}
         >
           <span
             className={cn(
-              "grid size-full place-items-center bg-[var(--c)] font-mono text-[11px] leading-none font-semibold text-white shadow-[0_0_0_2px_#fff,0_1px_4px_rgba(0,0,0,.25)] transition-shadow group-hover/zn:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--c)] group-focus-visible/zn:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--c)]",
+              "grid size-full place-items-center bg-[var(--c)] font-mono text-[11px] leading-none font-semibold text-white shadow-[0_0_0_2px_#fff,0_1px_4px_rgba(0,0,0,.25)] transition-shadow group-hover/marker:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--c)] group-focus-visible/marker:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--c)]",
               marker.number === null ? "rounded-[6px]" : "rounded-[4px]",
               active && "shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--c)]",
             )}
@@ -273,7 +273,7 @@ function Markers({ items, selected, hovered, onSelect, onHover }: { items: Marke
           )}
           <span
             className={cn(
-              "pointer-events-none absolute hidden w-max max-w-[240px] flex-col gap-0.5 rounded-[6px] bg-[#18181b] px-3 py-1.5 text-left text-xs leading-4 text-[#d4d4d8] group-hover/zn:flex group-focus-visible/zn:flex",
+              "pointer-events-none absolute hidden w-max max-w-[240px] flex-col gap-0.5 rounded-[6px] bg-[#18181b] px-3 py-1.5 text-left text-xs leading-4 text-[#d4d4d8] group-hover/marker:flex group-focus-visible/marker:flex",
               active && "flex",
               y < 120 ? "top-[calc(100%+10px)]" : "bottom-[calc(100%+10px)]",
               x < 130 ? "-left-1.5" : x > size.w - 130 ? "-right-1.5" : "left-1/2 -translate-x-1/2",

@@ -65,7 +65,7 @@ const STEPS = [30, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005];
 export type GridLine = { at: number; px: number; label: string };
 export function mapGrid(view: MapView, size: MapSize): { lon: GridLine[]; lat: GridLine[] } {
   const perDegree = worldSize(view.zoom) / 360;
-  const step = STEPS.findLast((bezier) => bezier * perDegree >= 60) ?? STEPS[0];
+  const step = STEPS.findLast((degrees) => degrees * perDegree >= 60) ?? STEPS[0];
   const [topLeft, bottomRight] = [unproject(view, size, { x: 0, y: 0 }), unproject(view, size, { x: size.w, y: size.h })];
   const ticks = (min: number, max: number) => {
     const n0 = Math.ceil(min / step);

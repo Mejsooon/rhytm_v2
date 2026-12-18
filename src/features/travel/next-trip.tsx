@@ -38,7 +38,7 @@ export function NextTrip({ trip: t, data, onAdd }: { trip: TripSummary | null; d
 
   const { trip, money } = t;
   const href = `/podroze/${trip.id}`;
-  const countdownText = countdown(t);
+  const daysLeft = countdown(t);
   const parts = [
     { t: "rezerwacje", v: money.bookings, c: trip.color },
     { t: "plan", v: money.plan, c: `color-mix(in srgb, ${trip.color} 50%, #fff)` },
@@ -60,8 +60,8 @@ export function NextTrip({ trip: t, data, onAdd }: { trip: TripSummary | null; d
             <p className="m-0 mt-0.5 truncate text-[12.5px] leading-5">{[trip.country, nightsText(t.nights)].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="flex flex-col items-end">
-            <b className="text-[40px] leading-10 font-semibold tracking-[-.04em] tabular-nums">{countdownText.v}</b>
-            <small className="font-mono text-[11px] leading-5 tracking-[.06em] uppercase">{t.state === "now" ? countdownText.u : `${countdownText.u} do wyjazdu`}</small>
+            <b className="text-[40px] leading-10 font-semibold tracking-[-.04em] tabular-nums">{daysLeft.v}</b>
+            <small className="font-mono text-[11px] leading-5 tracking-[.06em] uppercase">{t.state === "now" ? daysLeft.u : `${daysLeft.u} do wyjazdu`}</small>
           </div>
         </div>
 

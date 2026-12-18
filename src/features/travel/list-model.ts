@@ -114,7 +114,7 @@ export function nearestTodo(t: TripSummary, { timezone, currency }: Pick<TravelD
   const empty = days.filter((d) => !dayPoints(t, d.day, timezone).length);
   const planned = days.filter((d) => !empty.includes(d)).map((d) => d.day);
   const leftItems = t.items.length - t.packed;
-  const otherExpense = otherExpenses(t.payments).filter((p) => p.amount > 0 && p.date < t.trip.start).sort((a, b) => b.amount - a.amount)[0];
+  const largestExpense = otherExpenses(t.payments).filter((p) => p.amount > 0 && p.date < t.trip.start).sort((a, b) => b.amount - a.amount)[0];
   const nextPayment = unpaid(t)[0];
   return [
     !empty.length
@@ -131,7 +131,7 @@ export function nearestTodo(t: TripSummary, { timezone, currency }: Pick<TravelD
       : leftItems
         ? { key: "pack", title: `${plPlural(leftItems, "rzecz", "rzeczy", "rzeczy")} do spakowania`, sub: `spakowane ${t.packed} z ${t.items.length}`, done: false, go: "Lista", anchor: "tp-pack" }
         : { key: "pack", title: "Lista do spakowania", sub: `spakowane ${t.packed} z ${t.items.length}`, done: true, anchor: "tp-pack" },
-    ...(otherExpense ? [{ key: "other", title: otherExpense.description, sub: "opłacone, w innych wydatkach", done: true, value: tripMoney(otherExpense.amount, currency), anchor: "tp-budget" as const }] : []),
+    ...(largestExpense ? [{ key: "other", title: largestExpense.description, sub: "opłacone, w innych wydatkach", done: true, value: tripMoney(largestExpense.amount, currency), anchor: "tp-budget" as const }] : []),
     nextPayment
       ? { key: "pay", title: `${bookingName(nextPayment.booking.title)} do opłacenia`, sub: nextPayment.booking.dueDate ? `termin ${dm(nextPayment.booking.dueDate)}` : tripMoney(nextPayment.left, currency), done: false, go: "Opłać", anchor: "tp-book" }
       : t.bookings.length

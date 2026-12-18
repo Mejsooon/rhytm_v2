@@ -48,7 +48,7 @@ export function PointDialog({
   const [tried, setTried] = useState(false);
   const [pending, setPending] = useState(false);
   // The second step: the place chosen before confirming, and the text the search starts with
-  const [choice, setChoice] = useState<{ value: PickedPlace | null; query: string } | null>(() => (place ? { value: null, query: p.title } : null));
+  const [placeStep, setPlaceStep] = useState<{ value: PickedPlace | null; query: string } | null>(() => (place ? { value: null, query: p.title } : null));
 
   const hasPlace = chosen.atStay || chosen.at !== null;
   const checked = checkPoint(fields);
@@ -60,9 +60,9 @@ export function PointDialog({
   const placeButton = useRef<HTMLButtonElement>(null);
   const wasPickingPlace = useRef(false);
   useEffect(() => {
-    if (!choice && wasPickingPlace.current) placeButton.current?.focus();
-    wasPickingPlace.current = choice !== null;
-  }, [choice]);
+    if (!placeStep && wasPickingPlace.current) placeButton.current?.focus();
+    wasPickingPlace.current = placeStep !== null;
+  }, [placeStep]);
   const dayList = useRef<HTMLDivElement>(null);
   useEffect(() => dayList.current?.querySelector("[data-state=on]")?.scrollIntoView({ block: "nearest" }), []);
 
@@ -96,7 +96,7 @@ export function PointDialog({
     onClose();
   }
 
-  const back = () => setChoice(null);
+  const back = () => setPlaceStep(null);
   function confirm(m: PickedPlace | null) {
     if (!m) return;
     setChosen(m);
@@ -111,8 +111,8 @@ export function PointDialog({
     onChange: (e: { target: { value: string } }) => setFields({ ...fields, [k]: e.target.value }),
   });
 
-  if (choice) {
-    const t = choice.value ? placeText(trip, choice.value) : { title: "Nic nie wybrano", sub: "Wybierz z listy albo kliknij mapę." };
+  if (placeStep) {
+    const t = placeStep.value ? placeText(trip, placeStep.value) : { title: "Nic nie wybrano", sub: "Wybierz z listy albo kliknij mapę." };
     return (
       <SportDialog
         key="dialog"
@@ -130,7 +130,7 @@ export function PointDialog({
           </span>
         }
         actions={
-          <Button aria-disabled={!choice.value} className="h-9 px-4 shadow-none aria-disabled:opacity-50" onClick={() => confirm(choice.value)}>
+          <Button aria-disabled={!placeStep.value} className="h-9 px-4 shadow-none aria-disabled:opacity-50" onClick={() => confirm(placeStep.value)}>
             Wybierz miejsce
           </Button>
         }
@@ -138,9 +138,9 @@ export function PointDialog({
         <PlacePicker
           data={data}
           pointTitle={fields.title.trim()}
-          query={choice.query}
-          value={choice.value}
-          onChange={(value) => setChoice((x) => x && { ...x, value })}
+          query={placeStep.query}
+          value={placeStep.value}
+          onChange={(value) => setPlaceStep((x) => x && { ...x, value })}
           onConfirm={confirm}
         />
       </SportDialog>
@@ -242,7 +242,7 @@ export function PointDialog({
                 {hasPlace ? placeText(trip, chosen).sub : trip.stayAt ? "na mapie stanie przy noclegu" : "bez miejsca nie będzie go na mapie"}
               </small>
             </span>
-            <Button ref={placeButton} type="button" variant="outline" className="h-[30px] border-black/10 bg-white px-3 text-[13px]" onClick={() => setChoice({ value: hasPlace ? chosen : null, query: hasPlace ? "" : fields.title.trim() })}>
+            <Button ref={placeButton} type="button" variant="outline" className="h-[30px] border-black/10 bg-white px-3 text-[13px]" onClick={() => setPlaceStep({ value: hasPlace ? chosen : null, query: hasPlace ? "" : fields.title.trim() })}>
               {hasPlace ? "Zmień" : "Dodaj miejsce"}
             </Button>
             {hasPlace && (

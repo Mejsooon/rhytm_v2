@@ -671,9 +671,9 @@ export function skipPreview(s: Schedule, q: SkipQuery): SkipPreview {
     .flatMap((l) => (l.date === null ? [] : [{ ...l, date: l.date }]))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.start ?? -1) - (b.start ?? -1));
   const departure = flights.find((l) => l.date === q.from)?.start ?? null;
-  const lastDay = flights.at(-1)?.date;
+  const lastFlightDate = flights.at(-1)?.date;
   // The only flight of a one-day trip is the departure, not the return
-  const inbound = q.from < q.to || flights.length > 1 ? flights.find((l) => l.date === lastDay && l.start === null) ?? flights.at(-1) : undefined;
+  const inbound = q.from < q.to || flights.length > 1 ? flights.find((l) => l.date === lastFlightDate && l.start === null) ?? flights.at(-1) : undefined;
   const landing = inbound && (inbound.start !== null && inbound.end !== null && inbound.end < inbound.start ? addDays(inbound.date, 1) : inbound.date) === q.to ? inbound.end : null;
   const stays = (i: SkipItem) => (i.date === q.from && departure !== null && i.endMin <= departure - 120) || (i.date === q.to && landing !== null && i.startMin >= landing);
 
@@ -743,11 +743,11 @@ export function todayTrip(trips: TripData[], now: Date, timezone: string): Today
     const zone = awayTimezone(data, now, timezone);
     return { data, ...localClock(zone, now), timezone: zone, away: zone !== timezone };
   });
-  const minutes = candidates.filter((c) => tripState(c.data.trip, c.today) === "now");
+  const ongoing = candidates.filter((c) => tripState(c.data.trip, c.today) === "now");
   const soon = candidates.filter((c) => tripState(c.data.trip, c.today) === "soon" && daysTo(c.data.trip, c.today) <= 7);
-  const selected = nearestTrip((minutes.length ? minutes : soon).map((c) => c.data), "0000-01-01");
+  const selected = nearestTrip((ongoing.length ? ongoing : soon).map((c) => c.data), "0000-01-01");
   const found = candidates.find((x) => x.data === selected);
-  return found ? { ...found, mode: minutes.length ? "on" : "soon" } : null;
+  return found ? { ...found, mode: ongoing.length ? "on" : "soon" } : null;
 }
 
 export type TripTodo =

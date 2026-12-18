@@ -39,8 +39,8 @@ export function BookingsPanel({ page, save, onBooking, highlight }: Pick<TripSid
   const refunding = bookings.find((b) => b.id === refundId);
   const deleting = bookings.find((b) => b.id === deletingId);
   const budget = tripBudget(page.data);
-  const defaultAccount = page.accounts.find((a) => a.id === page.defaultAccountId)?.name;
-  const fromAccount = defaultAccount ? ` z konta ${defaultAccount}` : "";
+  const defaultAccountName = page.accounts.find((a) => a.id === page.defaultAccountId)?.name;
+  const fromAccountText = defaultAccountName ? ` z konta ${defaultAccountName}` : "";
 
   async function copy(code: string) {
     try {
@@ -180,10 +180,10 @@ export function BookingsPanel({ page, save, onBooking, highlight }: Pick<TripSid
                         {m.left > 0 && (
                           <DropdownMenuItem
                             className={cn(MENU_ITEM, "flex-col items-start gap-0")}
-                            onSelect={() => void save.payBooking(b.id, `Opłacone: ${bookingName(b.title)}, ${money(m.left)}${trip.inMoney ? ` · w Pieniądzach${fromAccount}` : ""}`)}
+                            onSelect={() => void save.payBooking(b.id, `Opłacone: ${bookingName(b.title)}, ${money(m.left)}${trip.inMoney ? ` · w Pieniądzach${fromAccountText}` : ""}`)}
                           >
                             Oznacz jako opłacone
-                            <span className="text-xs leading-4 font-normal text-[#52525b]">{`${money(m.left)}, dziś${fromAccount}`}</span>
+                            <span className="text-xs leading-4 font-normal text-[#52525b]">{`${money(m.left)}, dziś${fromAccountText}`}</span>
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuItem className={MENU_ITEM} onSelect={() => onBooking(b.id)}>

@@ -33,7 +33,7 @@ const daysText = (n: number) => plPlural(n, "dzień", "dni", "dni");
 const pointsText = (n: number) => plPlural(n, "punkt", "punkty", "punktów");
 const templateLabel = (page: TripPage) => (page.data.trip.template ? TEMPLATES[page.data.trip.template].label : null);
 
-// From the address: `?okno=edycja`, `?okno=punkt&dzien=N` or `?okno=lista`, with the same values. Every entry is a new object
+// From the address: `?okno=edycja`, `?okno=punkt&dzien=N` or `?okno=lista`; `dialog` keeps the address values. Every entry is a new object
 // from the server.
 export type TripEntry = { dialog: "edycja" | "punkt" | "lista"; day: number | null };
 type OpenDialog = null | { kind: "booking"; bookingId: string | null; preset?: "flight" } | { kind: "edit" } | { kind: "point"; pointId: string; place?: boolean };
@@ -45,7 +45,7 @@ function readoutItems(page: TripPage): ReadoutCardItem[] {
   const m = tripBudget(data);
   const state = tripState(trip, today);
   const allDays = tripDays(trip);
-  const emptyList = emptyDays(data, timezone).map((d) => d.day);
+  const emptyDayNumbers = emptyDays(data, timezone).map((d) => d.day);
   const packed = items.filter((i) => i.done).length;
   const departure = flightLegs(data, timezone)[0];
   const untilTrip = daysTo(trip, today);
@@ -117,10 +117,10 @@ function readoutItems(page: TripPage): ReadoutCardItem[] {
     },
     {
       k: "Plan",
-      v: String(allDays.length - emptyList.length),
+      v: String(allDays.length - emptyDayNumbers.length),
       u: `z ${allDays.length} ${allDays.length === 1 ? "dnia" : "dni"}`,
-      note: emptyList.length === allDays.length ? "nic nie zaplanowane" : emptyList.length ? `${emptyList.length === 1 ? "dzień" : "dni"} ${emptyList.join(", ")} ${emptyList.length === 1 ? "pusty" : "puste"}` : "wszystkie dni zaplanowane",
-      noteTone: emptyList.length ? "warn" : "up",
+      note: emptyDayNumbers.length === allDays.length ? "nic nie zaplanowane" : emptyDayNumbers.length ? `${emptyDayNumbers.length === 1 ? "dzień" : "dni"} ${emptyDayNumbers.join(", ")} ${emptyDayNumbers.length === 1 ? "pusty" : "puste"}` : "wszystkie dni zaplanowane",
+      noteTone: emptyDayNumbers.length ? "warn" : "up",
       sub: `${pointsText(points.length)} · ${money(m.plan)}`,
       tip: { rows: [], note: "Dni z co najmniej jednym punktem planu albo lotem. Punkty z godziną wyślesz do Kalendarza ikoną przy punkcie." },
     },
@@ -139,10 +139,10 @@ function readoutItems(page: TripPage): ReadoutCardItem[] {
   ];
 }
 
-export function TripView({ page: serverData, entry = null }: { page: TripPage; entry?: TripEntry | null }) {
-  const save = useTripSave(serverData);
-  const data = useRoutes(serverData.data, save.data);
-  const page: TripPage = { ...serverData, data };
+export function TripView({ page: serverPage, entry = null }: { page: TripPage; entry?: TripEntry | null }) {
+  const save = useTripSave(serverPage);
+  const data = useRoutes(serverPage.data, save.data);
+  const page: TripPage = { ...serverPage, data };
   const { trip, points, bookings, items } = page.data;
 
   const [dialog, setDialog] = useState<OpenDialog>(null);

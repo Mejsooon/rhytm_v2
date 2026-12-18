@@ -68,8 +68,8 @@ export function PlacePicker({
 
   const trimmed = q.trim();
   const searching = trimmed.length >= 2;
-  const nearby = trip.stayAt ?? trip.at;
-  const [lat, lon] = [nearby?.lat, nearby?.lon];
+  const searchCenter = trip.stayAt ?? trip.at;
+  const [lat, lon] = [searchCenter?.lat, searchCenter?.lon];
   useEffect(() => {
     if (trimmed.length < 2) return;
     // An answer to an earlier text is dropped
@@ -87,7 +87,7 @@ export function PlacePicker({
   async function searchExact() {
     if (exactQuery === trimmed) return;
     setExactQuery(trimmed);
-    const list = await search(trimmed, nearby, true);
+    const list = await search(trimmed, searchCenter, true);
     setExactQuery((d) => (d === trimmed ? null : d));
     // Something else was typed and answered in the meantime
     setResults((shown) => (shown?.q === trimmed ? { q: trimmed, list, exact: true } : shown));

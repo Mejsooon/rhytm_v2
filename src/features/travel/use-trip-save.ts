@@ -63,13 +63,13 @@ export function applyBooking(d: TripData, input: BookingInput): TripData {
   const { pay, ...fields } = input;
   const bookingId = input.id;
   const existing = d.bookings.find((b) => b.id === bookingId);
-  const saved = { ...fields, dueDate: pay.mode === "paid" ? (existing?.dueDate ?? null) : input.dueDate, createdAt: existing?.createdAt ?? new Date().toISOString() };
+  const nextBooking = { ...fields, dueDate: pay.mode === "paid" ? (existing?.dueDate ?? null) : input.dueDate, createdAt: existing?.createdAt ?? new Date().toISOString() };
   const ownPayments = d.payments.filter((p) => p.bookingId === bookingId);
-  const price = input.price * (input.per === "person" ? d.trip.people : 1);
+  const gross = input.price * (input.per === "person" ? d.trip.people : 1);
   return {
     ...d,
-    bookings: existing ? d.bookings.map((b) => (b === existing ? saved : b)) : [...d.bookings, saved],
-    payments: [...d.payments.filter((p) => p.bookingId !== bookingId), ...nextPayments(saved, ownPayments, price, pay, () => crypto.randomUUID(), new Date().toISOString())],
+    bookings: existing ? d.bookings.map((b) => (b === existing ? nextBooking : b)) : [...d.bookings, nextBooking],
+    payments: [...d.payments.filter((p) => p.bookingId !== bookingId), ...nextPayments(nextBooking, ownPayments, gross, pay, () => crypto.randomUUID(), new Date().toISOString())],
   };
 }
 

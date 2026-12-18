@@ -194,18 +194,18 @@ function Markers({
           onClick={() => onPick(t)}
           style={{ "--tc": t.trip.color } as CSSProperties}
           className={cn(
-            "group/z relative z-3 size-3.5 after:absolute after:-inset-[5px] cursor-pointer rounded-[3px] border-0 bg-(--tc) p-0 shadow-[0_0_0_2px_#fff,0_1px_3px_rgba(0,0,0,.3)] outline-offset-3 outline-[#18181b] hover:z-5 focus-visible:z-5 focus-visible:outline-2 aria-pressed:z-4 aria-pressed:opacity-100 aria-pressed:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--tc)]",
+            "group/marker relative z-3 size-3.5 after:absolute after:-inset-[5px] cursor-pointer rounded-[3px] border-0 bg-(--tc) p-0 shadow-[0_0_0_2px_#fff,0_1px_3px_rgba(0,0,0,.3)] outline-offset-3 outline-[#18181b] hover:z-5 focus-visible:z-5 focus-visible:outline-2 aria-pressed:z-4 aria-pressed:opacity-100 aria-pressed:shadow-[0_0_0_2px_#fff,0_0_0_4px_var(--tc)]",
             t.state === "past" && "opacity-95",
           )}
         >
           <span
             className={cn(
-              "absolute top-1/2 flex h-[22px] w-max max-w-[185px] -translate-y-1/2 rounded-[5px] border border-black/[.07] bg-white px-[7px] text-xs leading-5 font-medium whitespace-nowrap text-[#18181b] shadow-[0_1px_2px_rgba(0,0,0,.06)] group-hover/z:border-black/20 group-aria-pressed/z:border-[#18181b] group-aria-pressed/z:bg-[#18181b] group-aria-pressed/z:text-white",
+              "absolute top-1/2 flex h-[22px] w-max max-w-[185px] -translate-y-1/2 rounded-[5px] border border-black/[.07] bg-white px-[7px] text-xs leading-5 font-medium whitespace-nowrap text-[#18181b] shadow-[0_1px_2px_rgba(0,0,0,.06)] group-hover/marker:border-black/20 group-aria-pressed/marker:border-[#18181b] group-aria-pressed/marker:bg-[#18181b] group-aria-pressed/marker:text-white",
               onLeft ? "right-full mr-1.5" : "left-full ml-1.5",
             )}
           >
             <span className="truncate">{t.trip.title}</span>
-            <small className="ml-[5px] flex-none font-mono text-[11px] font-normal text-muted-foreground group-aria-pressed/z:text-[#a1a1aa]">{whenShort(t)}</small>
+            <small className="ml-[5px] flex-none font-mono text-[11px] font-normal text-muted-foreground group-aria-pressed/marker:text-[#a1a1aa]">{whenShort(t)}</small>
           </span>
         </button>
       </MapMarker>

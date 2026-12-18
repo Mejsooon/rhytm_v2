@@ -152,7 +152,7 @@ describe("flights and local time", () => {
     expect([tzShift({ ...trip, tz: WAW }, WAW), tzShift({ ...trip, tz: null }, WAW)]).toEqual(["", ""]);
   });
 
-  it("today switches to destination time from the landing to the departure", () => {
+  it("the today screen switches to destination time from the landing to the departure", () => {
     const d = lisbon();
     const timezoneAt = (iso: string) => awayTimezone(d, instant(iso), WAW);
     expect(["2027-02-12T10:19:00Z", "2027-02-12T10:20:00Z", "2027-02-16T19:39:00Z", "2027-02-16T19:40:00Z"].map(timezoneAt)).toEqual([WAW, "Europe/Lisbon", "Europe/Lisbon", WAW]);

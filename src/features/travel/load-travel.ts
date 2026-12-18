@@ -297,8 +297,8 @@ export type TripCalendar = {
 export async function loadTripEvents(supabase: Db, userId: string, range: { from: IsoDate; to: IsoDate }, context?: TripContext): Promise<TripCalendar> {
   const { from, to } = range;
   // A flight can land the day after the trip, and the payment reminder is the day before the due date
-  const yesterday = addDays(from, -1);
-  const [profile, inTerm, fromBookings] = await Promise.all([
+  const dayBefore = addDays(from, -1);
+  const [profile, inRange, fromBookings] = await Promise.all([
     context ?? loadTripProfile(supabase, userId),
     fetchAll((first, last) => supabase.from("trips").select("id").eq("user_id", userId).is("deleted_at", null).gte("end_date", from).lte("start_date", to).order("id").range(first, last)),
     fetchAll((first, last) =>
@@ -307,12 +307,12 @@ export async function loadTripEvents(supabase: Db, userId: string, range: { from
         .select("id, trip_id")
         .eq("user_id", userId)
         .is("deleted_at", null)
-        .or(`and(date.gte.${yesterday},date.lte.${to}),and(date2.gte.${yesterday},date2.lte.${to}),and(due_date.gt.${from},due_date.lte.${addDays(to, 1)})`)
+        .or(`and(date.gte.${dayBefore},date.lte.${to}),and(date2.gte.${dayBefore},date2.lte.${to}),and(due_date.gt.${from},due_date.lte.${addDays(to, 1)})`)
         .order("id")
         .range(first, last),
     ),
   ]);
-  const trips = await loadTrips(supabase, userId, [...new Set([...inTerm.map((t) => t.id), ...fromBookings.map((b) => b.trip_id)])]);
+  const trips = await loadTrips(supabase, userId, [...new Set([...inRange.map((t) => t.id), ...fromBookings.map((b) => b.trip_id)])]);
   const tripContext = { timezone: profile.timezone, currency: profile.currency, clock: profile.clock };
   return {
     context: tripContext,

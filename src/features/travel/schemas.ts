@@ -16,9 +16,9 @@ export const BAD_EXPENSE = "Wpisz nazwę i kwotę, np. 25 albo 12,50.";
 const BAD_POINT_TIMES = "„Do” musi być po godzinie startu, np. 11:30.";
 
 const textSchema = (max: number) => z.string().trim().max(max, `Tekst może mieć maksymalnie ${max} znaków.`);
-const minute = z.number().int().min(0).max(1439).nullable();
-const endMinute = z.number().int().min(0).max(1440).nullable();
-const latLon = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).nullable();
+const minuteSchema = z.number().int().min(0).max(1439).nullable();
+const endMinuteSchema = z.number().int().min(0).max(1440).nullable();
+const latLonSchema = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).nullable();
 
 const tripShape = {
   title: z.string().trim().min(1, "Wpisz, dokąd jedziesz.").max(60, "Nazwa może mieć maksymalnie 60 znaków."),
@@ -54,14 +54,14 @@ export const pointSchema = z
   .object({
     id: idSchema,
     day: z.number().int().min(1).max(MAX_NIGHTS + 1),
-    startMin: minute,
-    endMin: endMinute,
+    startMin: minuteSchema,
+    endMin: endMinuteSchema,
     title: z.string().trim().min(1, "Wpisz, co planujesz.").max(120, "Nazwa może mieć maksymalnie 120 znaków."),
     cost: z.number("Koszt w złotych, np. 80 albo 12,50.").int().min(0).max(MAX_AMOUNT, "Za duża kwota."),
     inCalendar: z.boolean(),
     place: textSchema(120),
     address: textSchema(200),
-    at: latLon,
+    at: latLonSchema,
     kind: z.enum(["see", "food", "transit", "air", "bed"]),
     atStay: z.boolean(),
   })
@@ -71,7 +71,7 @@ export const pointSchema = z
 export const travelSchema = z.object({ pointIds: z.array(idSchema).min(1).max(500), travel: z.enum(TRAVELS).nullable() });
 export type MoveInput = Pick<TripPoint, "day" | "startMin" | "endMin">;
 export const moveSchema = z
-  .object({ day: z.number().int().min(1).max(MAX_NIGHTS + 1), startMin: z.number().int().min(0).max(1439), endMin: endMinute })
+  .object({ day: z.number().int().min(1).max(MAX_NIGHTS + 1), startMin: z.number().int().min(0).max(1439), endMin: endMinuteSchema })
   .refine((p) => p.endMin === null || p.endMin > p.startMin, BAD_POINT_TIMES);
 
 // A new booking gets its id in the browser. At price zero `pay` does not count.
@@ -86,11 +86,11 @@ export const bookingSchema = z
     price: z.number(BAD_AMOUNT).int(BAD_AMOUNT).min(0, BAD_AMOUNT).max(MAX_AMOUNT, "Za duża kwota."),
     per: z.enum(["person", "group"]),
     date: isoDateSchema.nullable(),
-    startMin: minute,
-    endMin: endMinute,
+    startMin: minuteSchema,
+    endMin: endMinuteSchema,
     date2: isoDateSchema.nullable(),
-    start2: minute,
-    end2: endMinute,
+    start2: minuteSchema,
+    end2: endMinuteSchema,
     inCalendar: z.boolean(),
     dueDate: isoDateSchema.nullable(),
     pay: z.object({ mode: z.enum(["paid", "deposit", "due"]), date: isoDateSchema, accountId: idSchema, deposit: z.number().int().min(0).max(MAX_AMOUNT) }),
@@ -139,7 +139,7 @@ export const itemSchema = z.object({ id: idSchema, grp: z.enum(PACK_GROUPS), tit
 export const skipKeySchema = z.string().regex(/^[bt]:[0-9a-f-]{36}:\d{4}-\d{2}-\d{2}$/);
 
 export const querySchema = z.string().trim().min(2).max(120);
-export const nearSchema = latLon;
+export const nearSchema = latLonSchema;
 
 // The undo state comes back from the browser; the database checks the ownership and links of its rows
 const rowsSchema = z.array(z.record(z.string(), z.json())).max(5000);

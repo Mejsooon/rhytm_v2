@@ -76,14 +76,14 @@ export function BaseMap({
   const [w, h] = dimensions.split("x").map(Number);
   const size = w && h ? { w, h } : FALLBACK_SIZE;
   const target = fitView(bounds, size, padding);
-  const frame = [target.lat, target.lon, target.zoom].map((n) => n.toFixed(6)).join();
+  const frameKey = [target.lat, target.lon, target.zoom].map((n) => n.toFixed(6)).join();
 
-  // The view from MapLibre (frame null) or from the buttons without a base layer (valid until the frame changes)
-  const [moved, setMoved] = useState<{ view: MapView; frame: string | null } | null>(null);
-  const view = moved && (moved.frame === null || moved.frame === frame) ? moved.view : target;
+  // The view from MapLibre (frameKey null) or from the buttons without a base layer (valid until it changes)
+  const [moved, setMoved] = useState<{ view: MapView; frameKey: string | null } | null>(null);
+  const view = moved && (moved.frameKey === null || moved.frameKey === frameKey) ? moved.view : target;
 
   const start = useEffectEvent(() => view);
-  const releaseView = useEffectEvent(() => setMoved((r) => r && { ...r, frame }));
+  const releaseView = useEffectEvent(() => setMoved((r) => r && { ...r, frameKey }));
   const ready = dimensions !== "";
 
   // The base layer goes away with the screen, also when <Activity> only hides it
@@ -132,7 +132,7 @@ export function BaseMap({
           if (cancelled || positionKey === last) return;
           last = positionKey;
           // In the same frame as the base layer, so markers do not lag behind
-          flushSync(() => setMoved({ view: position, frame: null }));
+          flushSync(() => setMoved({ view: position, frameKey: null }));
         });
       })
       // Without WebGL or the library file the grid, lines and markers stay
@@ -151,12 +151,12 @@ export function BaseMap({
   }, [dimensions]);
   useEffect(() => {
     easeToTarget();
-  }, [frame]);
+  }, [frameKey]);
 
   function zoomBy(delta: number) {
     const zoom = clampZoom(view.zoom + delta);
     if (map.current) map.current.easeTo({ zoom, duration: 200 });
-    else setMoved({ view: { ...view, zoom }, frame });
+    else setMoved({ view: { ...view, zoom }, frameKey });
   }
   function showAll() {
     if (map.current) map.current.easeTo({ center: [target.lon, target.lat], zoom: target.zoom, duration: 500 });
