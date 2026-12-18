@@ -118,6 +118,8 @@ test.describe("onboarding", () => {
     await pasek.getByRole("button", { name: "Menu modułu Projekty" }).click();
     await page.getByRole("menuitem", { name: "Usuń z konta…" }).click();
     await page.getByRole("button", { name: "Usuń z konta", exact: true }).click();
+    // An open dialog hides the sidebar from getByRole, so the link would count as gone before the removal
+    await expect(pasek).toBeVisible();
     await expect(pasek.getByRole("link", { name: /^Projekty/ })).toHaveCount(0);
 
     await pasek.getByRole("button", { name: "Dodaj moduł" }).click();
