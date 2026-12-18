@@ -103,7 +103,7 @@ function DatabaseContent({ full }: { full: DatabaseStore }) {
       // A parent covers its children
       for (const r of rows) if (r.parentId && next.has(r.parentId)) next.delete(r.id);
       if (next.size !== selected.size || [...next].some((x) => !selected.has(x))) select(next);
-      if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
+      if (hits.length && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
     },
     onCancel: () => marquee.current && select(marquee.current.old),
     onEnd: () => (marquee.current = null),

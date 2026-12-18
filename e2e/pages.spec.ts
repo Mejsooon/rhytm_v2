@@ -487,6 +487,46 @@ test.describe("pages", () => {
     await order("Task Master", "Figma MCP", "Superpowers", "Context7");
   });
 
+  test("several blocks: dragging from the text selects them, \"Delete\" takes a database to the trash and \"Cofnij\" gives it back", async ({ page }, info) => {
+    const userId = await createPagesAccount(page, info.project.name);
+    const id = await seedPage(userId, null, "Notatki");
+    await seedTables(userId, id, "plugins");
+    await seedRows(userId, id, PLUGINS);
+    const { data: table } = await adminClient().from("page_blocks").select("id").eq("page_id", id).single();
+    const paragraph = (blockId: string, text: string) => ({ id: blockId, type: "paragraph", props: {}, content: [{ type: "text", text, styles: {} }], children: [] });
+    const body = [paragraph("p1", "Pierwszy akapit"), { id: "baza", type: "database", props: { ref: table!.id, from: "" }, children: [] }, paragraph("p2", "Drugi akapit"), paragraph("p3", "Trzeci akapit")];
+    const { error } = await adminClient().from("pages").update({ body }).eq("id", id);
+    expect(error).toBeNull();
+    await openPage(page, id, "Notatki");
+    const content = pageContent(page);
+    const database = page.getByRole("region", { name: /^Baza danych: / });
+    await expect(rowName(page, "Context7")).toBeVisible();
+
+    const first = (await content.getByText("Pierwszy akapit").boundingBox())!;
+    const second = (await content.getByText("Drugi akapit").boundingBox())!;
+    await page.mouse.move(first.x + 40, first.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(second.x + 60, second.y + 10, { steps: 10 });
+    await page.mouse.up();
+    await page.keyboard.press("Delete");
+    await expect(page.getByText("Usunięto 3 bloki, baza danych jest w Koszu")).toBeVisible();
+    await expect(database).toHaveCount(0);
+    await expect(content.getByText("Trzeci akapit")).toBeVisible();
+    await expectSaved(page);
+    const trashed = async () => (await adminClient().from("page_blocks").select("deleted_at").eq("id", table!.id).single()).data!.deleted_at !== null;
+    await expect.poll(trashed).toBe(true);
+
+    await undo(page).click();
+    await expect(rowName(page, "Context7")).toBeVisible();
+    await expectSaved(page);
+    await expect.poll(trashed).toBe(false);
+    await page.reload();
+    await waitForPage(page, "Notatki");
+    await expect(rowName(page, "Context7")).toBeVisible();
+    const tops = await Promise.all([content.getByText("Pierwszy akapit"), rowName(page, "Context7"), content.getByText("Drugi akapit"), content.getByText("Trzeci akapit")].map(async (l) => (await l.boundingBox())!.y));
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  });
+
   test("trash: a row with subrows is one entry, and a subrow deleted earlier waits for its parent", async ({ page }, info) => {
     const userId = await createPagesAccount(page, info.project.name);
     const id = await seedFromTemplate(page, userId, "shop", "Dom");

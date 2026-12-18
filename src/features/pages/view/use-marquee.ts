@@ -11,6 +11,16 @@ export const overlaps = (a: Rect, b: Rect): boolean => a.top < b.bottom && a.bot
 
 const OWN_DRAG = "a, input, textarea, select, label, header, [role=dialog], [role=menu], [role=listbox], [role=toolbar], [role=separator], [data-scrollbar]";
 
+// Call when the button is released after a drag
+export function swallowClick() {
+  const stop = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  window.addEventListener("click", stop, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener("click", stop, true));
+}
+
 type Marquee = {
   // `content`: the page content or the row panel the press happened in. "empty" = an empty place, "item" = a place that
   // starts a rectangle but is also clickable, null = not for us.
@@ -81,16 +91,8 @@ export function useMarquee(root: RefObject<HTMLElement | null>, { canStart, onSe
         if (cancelled) cancel();
         end();
         // Releasing the button gives a click, which would open a cell
-        const stop = (c: MouseEvent) => {
-          c.preventDefault();
-          c.stopPropagation();
-        };
-        const swallow = () => {
-          window.addEventListener("click", stop, { capture: true, once: true });
-          setTimeout(() => window.removeEventListener("click", stop, true));
-        };
-        if (cancelled) window.addEventListener("pointerup", swallow, { once: true });
-        else swallow();
+        if (cancelled) window.addEventListener("pointerup", swallowClick, { once: true });
+        else swallowClick();
       },
     });
     if (from === "empty" && !add) window.addEventListener("pointerup", () => !box && clickEmpty(), { once: true });

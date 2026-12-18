@@ -69,7 +69,7 @@ export function FormatToolbar() {
 
   const turnSelected = (item: string) => {
     const blocks = editor.getSelection()?.blocks ?? [editor.getTextCursorPosition().block];
-    editor.transact(() => blocks.filter((b) => isTextBlock(b.type)).forEach((b) => turnInto(editor, b.id, item)));
+    editor.transact(() => blocks.filter((b) => isTextBlock(b.type)).forEach((b) => turnInto(editor, [b.id], item)));
     setPanel("");
     editor.focus();
   };

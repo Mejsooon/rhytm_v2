@@ -17,13 +17,14 @@ import { BlockHandle } from "./block-handle";
 import { BlockMenu } from "./block-menu";
 import { schema, type Editor } from "./blocks";
 import { cleanDoc } from "./clean-doc";
-import { duplicate, insertItem, isEmptyText, openToggle, remove, turnInto } from "./commands";
+import { blocksLabel, duplicate, insertItem, isEmptyText, openToggle, remove, setColor, turnInto } from "./commands";
 import { refsToClone } from "./database-refs";
 import { FormatToolbar } from "./format-toolbar";
 import { BlockContext, type EditorApi, type EditorHost } from "./host";
 import { isTextBlock, searchMenu } from "./menu";
 import { afterSpace, HANDLE_OPTIONS, SLASH_OPTIONS, TOOLBAR_OPTIONS } from "./placement";
 import { SlashMenu } from "./slash-menu";
+import { useBlockSelection } from "./use-block-selection";
 
 export type { DatabaseView, EditorApi, EditorHost } from "./host";
 
@@ -117,7 +118,7 @@ function createEditor(initial: DocBlock[], ariaLabel: string): Editor {
 
 export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaLabel }: Props): JSX.Element {
   const container = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number; several: boolean } | null>(null);
   const [uploading, setUploading] = useState<ReadonlySet<string>>(new Set());
   const [focusField, setFocusField] = useState<string | null>(null);
   // Database id → the block that showed it last; includes databases created in this session
@@ -133,6 +134,9 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
     };
     return { ...host, createDatabase: (v) => register(host.createDatabase(v)), cloneDatabase: (from) => register(host.cloneDatabase(from)) };
   }, [host]);
+
+  const moveLine = useRef<HTMLDivElement>(null);
+  const selection = useBlockSelection(container, moveLine, editor, hostWithDatabases);
 
   // Copies databases that stand in the document twice or came from another page. true = the document changed.
   const keepDatabasesUnique = (): boolean => {
@@ -171,7 +175,7 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
   // `x`, `y` in the window → a place in the editor
   const openMenu = (id: string, x: number, y: number) => {
     const box = container.current?.getBoundingClientRect();
-    if (box) setMenu({ id, x: x - box.left, y: y - box.top + 4 });
+    if (box) setMenu({ id, x: x - box.left, y: y - box.top + 4, several: selection.includes(id) });
   };
   useLayoutEffect(() => {
     ACTIONS.set(editor, {
@@ -179,7 +183,7 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
         const r = container.current?.querySelector(`[data-id="${id}"] .bn-block-content`)?.getBoundingClientRect();
         if (r) openMenu(id, r.left - 50, Math.min(r.bottom, r.top + 30));
       },
-      duplicate: (id) => duplicate(editor, hostWithDatabases, id),
+      duplicate: (id) => void duplicate(editor, hostWithDatabases, [id]),
       leaveTop: () => {
         const { block } = editor.getTextCursorPosition();
         const staysInEditor = isTextBlock(block.type)
@@ -296,12 +300,16 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
   };
 
   const selected = menu && editor.getBlock(menu.id);
+  // The menu of one of the selected blocks works for all of them
+  const several = !!menu?.several;
+  const menuIds = several ? selection.all : menu ? [menu.id] : [];
 
   return (
-    <BlockContext value={{ host: hostWithDatabases, uploading, upload: (id, file) => void uploadInto(id, file), focusField, openMenu }}>
+    <BlockContext value={{ host: hostWithDatabases, uploading, upload: (id, file) => void uploadInto(id, file), focusField, openMenu, isSelected: selection.includes, grabSelected: selection.grab, justDropped: selection.justDropped }}>
       <div
         ref={container}
-        className={`dx${small ? " sm" : ""}`}
+        className={`dx${small ? " sm" : ""}${selection.selected.length ? " bsm" : ""}`}
+        {...selection.props}
         onDragOverCapture={aim}
         onDropCapture={drop}
         onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
@@ -316,7 +324,13 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
       >
         {/* Green background of the block with an open menu, without the blocks nested below it; cleanDoc checked the id */}
         {/* The background of a selected block reaches beyond the content: 14 px around a database, 5 px around others; it replaces the one from editor.css */}
-        {menu && (
+        {selection.roots.length > 0 && (
+          <style>{`:is(${selection.roots.map((id) => `.dx [data-id="${id}"]`).join()}){
+            .bn-block-content,.bn-toggle-frame{border-radius:3px;background-image:linear-gradient(rgba(63,115,80,.13),rgba(63,115,80,.13))!important}
+            .bn-toggle-frame .bn-block-content{background-image:none!important}
+            [data-content-type="image"],[data-content-type="bookmark"]{box-shadow:0 0 0 3px rgba(63,115,80,.25)}}`}</style>
+        )}
+        {menu && !several && (
           <style>{`.dx [data-id="${menu.id}"] .bn-block-content:not([data-id="${menu.id}"] .bn-block-group *){
             ${selected?.type === "database" ? "border-radius:2px;box-shadow:0 0 0 14px rgba(63,115,80,.1)" : "border-radius:3px;box-shadow:0 0 0 5px rgba(63,115,80,.1)"};
             background:rgba(63,115,80,.1)!important;&::after{content:none!important}}`}</style>
@@ -347,29 +361,31 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
           <FormattingToolbarController formattingToolbar={FormatToolbar} floatingUIOptions={TOOLBAR_OPTIONS} />
           <SideMenuController sideMenu={BlockHandle} floatingUIOptions={HANDLE_OPTIONS} />
         </BlockNoteViewRaw>
+        <div ref={moveLine} hidden className="dx-ml" aria-hidden="true" />
         {/* The empty space below the content puts the cursor at the end */}
         <div className="dx-end" onMouseDown={(e) => e.preventDefault()} onClick={focusEnd} />
         {menu && selected && (
           <BlockMenu
             type={selected.type}
             props={selected.props}
+            several={several ? { name: blocksLabel(menuIds.length), text: menuIds.some((id) => isTextBlock(editor.getBlock(id)?.type ?? "")) } : undefined}
             x={menu.x}
             y={menu.y}
             onClose={() => setMenu(null)}
-            onClosed={() => editor.focus()}
+            onClosed={() => (several ? container.current?.focus({ preventScroll: true }) : editor.focus())}
             onTurn={(item) => {
-              turnInto(editor, menu.id, item);
-              editor.setTextCursorPosition(menu.id, "end");
+              turnInto(editor, menuIds, item);
+              if (!several) editor.setTextCursorPosition(menu.id, "end");
             }}
-            onColor={(prop, color) => editor.updateBlock(menu.id, { props: { [prop]: color } })}
-            onDuplicate={() => duplicate(editor, hostWithDatabases, menu.id)}
+            onColor={(prop, color) => setColor(editor, menuIds, prop, color)}
+            onDuplicate={() => (several ? selection.duplicateSelected() : void duplicate(editor, hostWithDatabases, menuIds))}
             onCopyLink={() =>
               void navigator.clipboard.writeText(host.blockLink(menu.id)).then(
                 () => toast("Skopiowano link do bloku"),
                 () => toast.error("Nie udało się skopiować linku."),
               )
             }
-            onRemove={() => remove(editor, menu.id)}
+            onRemove={() => (several ? selection.removeSelected() : remove(editor, menuIds))}
           />
         )}
       </div>

@@ -10,14 +10,14 @@ import { blockName } from "./menu";
 
 export function BlockHandle() {
   const editor = useBlockNoteEditor() as unknown as Editor;
-  const { openMenu } = useBlockContext();
+  const { openMenu, isSelected, grabSelected, justDropped } = useBlockContext();
   const sideMenu = useExtension(SideMenuExtension);
   const slashMenu = useExtension(SuggestionMenu);
   const id = useExtensionState(SideMenuExtension, { selector: (s) => s?.blockId });
   const b = id === undefined ? undefined : editor.getBlock(id);
   if (!b) return null;
   return (
-    <div className="dx-g">
+    <div className="dx-g" data-block={b.id}>
       <button
         type="button"
         aria-label="Dodaj blok niżej"
@@ -38,10 +38,13 @@ export function BlockHandle() {
         aria-label={`Menu bloku: ${blockName(b.type, b.props)}`}
         title="Kliknij: menu bloku. Przeciągnij: przenieś."
         aria-haspopup="menu"
-        draggable
+        // Selected blocks may have gaps between them, which the browser drag of the editor cannot carry
+        draggable={!isSelected(b.id)}
+        onPointerDown={(e) => isSelected(b.id) && grabSelected(e)}
         onDragStart={(e) => sideMenu.blockDragStart(e.nativeEvent, b.id)}
         onDragEnd={() => sideMenu.blockDragEnd()}
         onClick={(e) => {
+          if (justDropped()) return;
           const r = e.currentTarget.getBoundingClientRect();
           openMenu(b.id, r.left - 22, r.bottom);
         }}

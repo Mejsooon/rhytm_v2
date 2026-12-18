@@ -22,6 +22,10 @@
   --bn-block-selection-background: rgba(63, 115, 80, 0.1);
   --bn-block-selection-border-color: transparent;
 }
+/* Selected blocks and the line where the moved ones will land */
+.dx:focus { outline: 0; }
+.dx.bsm .bn-editor { user-select: none; -webkit-user-select: none; caret-color: transparent; }
+.dx-ml { position: absolute; z-index: 7; height: 3px; margin-top: -1.5px; border-radius: 2px; background: #3f7350; pointer-events: none; }
 .dx.sm { font-size: 15px; line-height: 24px; }
 .dx .bn-container { position: relative; }
 .dx .bn-editor { padding: 0; font: inherit; }
