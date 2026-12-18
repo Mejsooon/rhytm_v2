@@ -1,6 +1,5 @@
 "use client";
 
-// 03 · Czytam teraz (CMLearnBooks .nowg): okładka, postęp w stronach z −10/+10 i polem, „Skończyłem”.
 import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 
@@ -12,14 +11,14 @@ import { plPlural } from "@/features/sport/model";
 import { KROK } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { BookCover } from "./book-cover";
-import { BEZ_AUTORA, bookPct, type Book, type LearnData } from "./model";
+import { NO_AUTHOR, bookPct, type Book, type LearnData } from "./model";
 
-// Stała z makiety, nie zmierzone tempo (decyzja 4 w specu)
-const STR_DZIENNIE = 25;
-// Stałe funkcje: nowa przy każdym renderze uruchamiałaby efekty licznika
-const PROCENT = (v: number) => `${v}%`;
-const KROK_STRON = cn(KROK, "w-auto min-w-8 rounded-md border-black/10 px-2 font-mono text-[12.5px] shadow-xs");
-const PRZYCISK = "border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6]";
+// A fixed number, not a measured pace
+const PAGES_PER_DAY = 25;
+// Constant functions: new ones on every render would restart the counter effects
+const PERCENT = (v: number) => `${v}%`;
+const PAGE_STEP = cn(KROK, "w-auto min-w-8 rounded-md border-black/10 px-2 font-mono text-[12.5px] shadow-xs");
+const BUTTON = "border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6]";
 
 export function ReadingNow({
   data,
@@ -34,7 +33,7 @@ export function ReadingNow({
   onFinish: (b: Book) => void;
   onAdd: () => void;
 }) {
-  const teraz = data.books.filter((b) => b.status === "now");
+  const now = data.books.filter((b) => b.status === "now");
   return (
     <section aria-labelledby="now-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
@@ -42,24 +41,23 @@ export function ReadingNow({
           {":: 03 · "}
           <b>Czytam teraz</b>
           {" · "}
-          <b>{teraz.length}</b>
+          <b>{now.length}</b>
         </span>
-        <span className="kk truncate">{`postęp w stronach · ${STR_DZIENNIE} str. dziennie`}</span>
+        <span className="kk truncate">{`postęp w stronach · ${PAGES_PER_DAY} str. dziennie`}</span>
       </div>
-      {teraz.length === 0 ? (
+      {now.length === 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
           <p className="m-0 text-[13px] leading-[18px] text-[#52525b]">Nic w trakcie. Zacznij którąś z listy „Do przeczytania”.</p>
           {data.books.length === 0 && (
-            <Button variant="outline" size="sm" className={PRZYCISK} onClick={onAdd}>
+            <Button variant="outline" size="sm" className={BUTTON} onClick={onAdd}>
               <Plus aria-hidden="true" className="size-3.5" />
               Dodaj pierwszą książkę
             </Button>
           )}
         </div>
       ) : (
-        // Karty dzielą całą szerokość: dwie w rzędzie jak w makiecie, na szerokim oknie trzy
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] gap-4 px-6 pt-4 pb-5">
-          {teraz.map((b) => (
+          {now.map((b) => (
             <NowCard key={b.id} book={b} onPage={(page) => onPage(b, page)} onEdit={() => onEdit(b)} onFinish={() => onFinish(b)} />
           ))}
         </div>
@@ -69,15 +67,16 @@ export function ReadingNow({
 }
 
 function NowCard({ book: b, onPage, onEdit, onFinish }: { book: Book; onPage: (page: number) => void; onEdit: () => void; onFinish: () => void }) {
-  // Wpisywana strona; null = pole pokazuje bieżącą. Zapis po Enterze albo wyjściu z pola, żeby „1” z „150” się nie zapisało
-  const [wpis, setWpis] = useState<string | null>(null);
-  const pole = useRef<HTMLInputElement>(null);
+  // The page being typed; null = the field shows the current one. Saved on Enter or leaving the field, so that "1" of
+  // "150" is not saved
+  const [entry, setEntry] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement>(null);
   const pct = bookPct(b) ?? 0;
-  const zostalo = (b.pages ?? 0) - b.page;
+  const left = (b.pages ?? 0) - b.page;
 
-  function zatwierdz() {
-    if (wpis) onPage(Number(wpis));
-    setWpis(null);
+  function commit() {
+    if (entry) onPage(Number(entry));
+    setEntry(null);
   }
 
   return (
@@ -90,7 +89,7 @@ function NowCard({ book: b, onPage, onEdit, onFinish }: { book: Book; onPage: (p
         <b className="truncate text-[15px] leading-5 font-semibold" title={b.title}>
           {b.title}
         </b>
-        <span className="truncate text-xs leading-4 text-[#52525b]">{b.author || BEZ_AUTORA}</span>
+        <span className="truncate text-xs leading-4 text-[#52525b]">{b.author || NO_AUTHOR}</span>
         <div className="mt-auto flex items-baseline justify-between gap-2 pt-2.5 font-mono text-[12.5px] leading-[18px] tabular-nums">
           {b.pages ? (
             <>
@@ -101,7 +100,7 @@ function NowCard({ book: b, onPage, onEdit, onFinish }: { book: Book; onPage: (p
                 {` / ${b.pages} str.`}
               </span>
               <span className="text-[#52525b]">
-                <NumberTicker value={pct} format={PROCENT} />
+                <NumberTicker value={pct} format={PERCENT} />
               </span>
             </>
           ) : (
@@ -116,40 +115,40 @@ function NowCard({ book: b, onPage, onEdit, onFinish }: { book: Book; onPage: (p
         <span className="truncate text-xs leading-4 text-[#52525b]">
           {!b.pages
             ? "bez liczby stron"
-            : zostalo > 0
-              ? `zostało ${zostalo} str. · ok. ${plPlural(Math.ceil(zostalo / STR_DZIENNIE), "dzień", "dni", "dni")}`
+            : left > 0
+              ? `zostało ${left} str. · ok. ${plPlural(Math.ceil(left / PAGES_PER_DAY), "dzień", "dni", "dni")}`
               : "ostatnia strona — kliknij Skończyłem"}
         </span>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {b.pages ? (
             <span className="inline-flex items-center gap-1.5">
-              <Button variant="outline" aria-label="Cofnij o 10 stron" onClick={() => onPage(b.page - 10)} className={KROK_STRON}>
+              <Button variant="outline" aria-label="Cofnij o 10 stron" onClick={() => onPage(b.page - 10)} className={PAGE_STEP}>
                 −10
               </Button>
               <Input
-                ref={pole}
+                ref={field}
                 inputMode="numeric"
                 aria-label={`Aktualna strona: ${b.title}`}
-                value={wpis ?? String(b.page)}
-                onFocus={() => pole.current?.select()}
-                onChange={(e) => setWpis(e.target.value.replace(/\D/g, "").slice(0, 5))}
-                onBlur={zatwierdz}
+                value={entry ?? String(b.page)}
+                onFocus={() => field.current?.select()}
+                onChange={(e) => setEntry(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                onBlur={commit}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") zatwierdz();
-                  if (e.key === "Escape") setWpis(null);
+                  if (e.key === "Enter") commit();
+                  if (e.key === "Escape") setEntry(null);
                 }}
                 className="w-16 rounded-md border-black/10 px-1.5 text-center font-mono text-[13px] tabular-nums"
               />
-              <Button variant="outline" aria-label="Dodaj 10 stron" onClick={() => onPage(b.page + 10)} className={KROK_STRON}>
+              <Button variant="outline" aria-label="Dodaj 10 stron" onClick={() => onPage(b.page + 10)} className={PAGE_STEP}>
                 +10
               </Button>
             </span>
           ) : (
-            <Button variant="outline" size="sm" className={PRZYCISK} onClick={onEdit}>
+            <Button variant="outline" size="sm" className={BUTTON} onClick={onEdit}>
               Podaj liczbę stron
             </Button>
           )}
-          <Button variant="outline" size="sm" className={PRZYCISK} onClick={onFinish}>
+          <Button variant="outline" size="sm" className={BUTTON} onClick={onFinish}>
             Skończyłem
           </Button>
         </div>

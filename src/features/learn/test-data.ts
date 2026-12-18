@@ -1,18 +1,17 @@
-// Dane testowe Nauki z makiet CMLearnBooks i CMLearnCourses (dziś = wtorek 17.11.2026, 16:40).
-// Wspólne dla testów reguł i ekranów oraz stron podglądowych.
+// From the CMLearnBooks and CMLearnCourses mockups (today = Tuesday 17.11.2026, 16:40). Shared by the model tests,
+// screen tests and preview pages.
 import type { Book, Course, Genre, LearnData } from "./model";
 
-export const DZIS = "2026-11-17";
+export const TODAY = "2026-11-17";
 
-// GS z makiety; id = nazwa
-export const GATUNKI: Genre[] = (
+export const GENRES: Genre[] = (
   [
     ["Rozwój", "#6b9a78"], ["Bezpieczeństwo", "#2f5239"], ["Finanse", "#e2b53c"], ["Biznes", "#8ea3e0"], ["Fantastyka", "#c9b3e6"],
     ["Programowanie", "#e9a46b"], ["Historia", "#a8a29e"], ["Kryminał", "#b4534b"], ["Biografia", "#4b86a6"], ["Powieść", "#d58bb0"],
   ] as const
 ).map(([name, color]) => ({ id: name, name, color }));
 
-export const ksiazka = (o: Partial<Book> = {}): Book => ({
+export const makeBook = (o: Partial<Book> = {}): Book => ({
   id: "x",
   title: "Test",
   author: "Autor",
@@ -28,8 +27,7 @@ export const ksiazka = (o: Partial<Book> = {}): Book => ({
   ...o,
 });
 
-// BASE z makiety CMLearnBooks: tytuł, autor, status, strony, strona, ocena, data, gatunek
-export const KSIAZKI: Book[] = (
+export const BOOKS: Book[] = (
   [
     ["Atomic Habits", "James Clear", "now", 320, 142, 0, null, "Rozwój"],
     ["Hacking: The Art of Exploitation", "Jon Erickson", "now", 488, 96, 0, null, "Bezpieczeństwo"],
@@ -45,10 +43,10 @@ export const KSIAZKI: Book[] = (
     ["Mindset", "Carol Dweck", "drop", 320, 88, 0, null, "Rozwój"],
   ] as const
 ).map(([title, author, status, pages, page, rating, finishedOn, genreId], i) =>
-  ksiazka({ id: `b${i + 1}`, title, author, status, pages, page, rating, finishedOn, genreId, createdAt: `2026-10-${String(i + 1).padStart(2, "0")}T12:00:00+00:00` }),
+  makeBook({ id: `b${i + 1}`, title, author, status, pages, page, rating, finishedOn, genreId, createdAt: `2026-10-${String(i + 1).padStart(2, "0")}T12:00:00+00:00` }),
 );
 
-export const kurs = (o: Partial<Course> = {}): Course => ({
+export const makeCourse = (o: Partial<Course> = {}): Course => ({
   id: "k",
   title: "Kurs",
   platform: "Udemy",
@@ -65,11 +63,10 @@ export const kurs = (o: Partial<Course> = {}): Course => ({
   ...o,
 });
 
-const bezNazw = (n: number) => Array.from({ length: n }, () => "");
+const unnamed = (n: number) => Array.from({ length: n }, () => "");
 
-// BASE, L0 i TM0 z makiety CMLearnCourses
-export const KURSY: Course[] = [
-  kurs({
+export const COURSES: Course[] = [
+  makeCourse({
     id: "jpt",
     title: "Jr Penetration Tester",
     platform: "TryHackMe",
@@ -87,7 +84,7 @@ export const KURSY: Course[] = [
     plan: { days: [3], startMin: 1200, durationMin: 45 },
     nextBlock: { date: "2026-11-18", startMin: 1200 },
   }),
-  kurs({
+  makeCourse({
     id: "py",
     title: "Python od podstaw",
     lessons: [
@@ -101,7 +98,7 @@ export const KURSY: Course[] = [
     plan: { days: [5], startMin: 1140, durationMin: 30 },
     nextBlock: { date: "2026-11-20", startMin: 1140 },
   }),
-  kurs({
+  makeCourse({
     id: "net",
     title: "Sieci komputerowe — CCNA 1",
     platform: "Cisco NetAcad",
@@ -121,7 +118,7 @@ export const KURSY: Course[] = [
       { id: "m8", courseId: "net", name: "Test modułu 8", date: "2026-12-09", startMin: null, done: false },
     ],
   }),
-  kurs({
+  makeCourse({
     id: "fr",
     title: "Framer dla projektantów",
     platform: "Inna",
@@ -132,23 +129,22 @@ export const KURSY: Course[] = [
     lessonMin: 25,
     status: "plan",
   }),
-  kurs({ id: "mat", title: "Matematyka dyskretna", platform: "YouTube", lessons: bezNazw(20), status: "plan", due: "2026-11-23" }),
-  kurs({ id: "lin", title: "Linux Fundamentals", platform: "TryHackMe", lessons: bezNazw(9), done: 9, status: "fin", finishedOn: "2026-11-03" }),
-  kurs({ id: "git", title: "Git i GitHub", lessons: bezNazw(18), done: 18, lessonMin: 20, status: "fin", finishedOn: "2026-10-14" }),
+  makeCourse({ id: "mat", title: "Matematyka dyskretna", platform: "YouTube", lessons: unnamed(20), status: "plan", due: "2026-11-23" }),
+  makeCourse({ id: "lin", title: "Linux Fundamentals", platform: "TryHackMe", lessons: unnamed(9), done: 9, status: "fin", finishedOn: "2026-11-03" }),
+  makeCourse({ id: "git", title: "Git i GitHub", lessons: unnamed(18), done: 18, lessonMin: 20, status: "fin", finishedOn: "2026-10-14" }),
 ];
 
-// DAYS z makiety: śr–wt, kursy 2:00 i czytanie 1:20
 export const learnData = (o: Partial<LearnData> = {}): LearnData => ({
-  today: DZIS,
+  today: TODAY,
   nowMin: 1000,
   timezone: "Europe/Warsaw",
   clock: "24",
   weekStart: "mon",
   goalHours: 5,
   bookGoal: 12,
-  books: KSIAZKI,
-  genres: GATUNKI,
-  courses: KURSY,
+  books: BOOKS,
+  genres: GENRES,
+  courses: COURSES,
   week: [
     { date: "2026-11-11", courses: 0, reading: 0 },
     { date: "2026-11-12", courses: 0, reading: 0 },

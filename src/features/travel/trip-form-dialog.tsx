@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DNI_SKROT } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
-import { ETYKIETA } from "@/features/learn/genres-dialog";
+import { LABEL } from "@/features/learn/genres-dialog";
 import { parseAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
 import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
@@ -178,7 +178,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
       >
         <div className="grid grid-cols-2 items-start gap-3">
           <div className={FLD}>
-            <label htmlFor="nw-cel" className={ETYKIETA}>
+            <label htmlFor="nw-cel" className={LABEL}>
               Dokąd
             </label>
             <Input
@@ -199,7 +199,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
             )}
           </div>
           <div className={FLD}>
-            <label htmlFor="nw-kraj" className={ETYKIETA}>
+            <label htmlFor="nw-kraj" className={LABEL}>
               Kraj
             </label>
             <Input id="nw-kraj" {...pole} maxLength={60} placeholder={city?.country || "np. Dania"} value={kraj} onChange={(e) => setKraj(e.target.value)} onBlur={() => void sprawdz()} />
@@ -209,11 +209,11 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
         <div className={FLD}>
           <div className="grid grid-cols-2 items-start gap-3">
             <div className={FLD}>
-              <span className={ETYKIETA}>Wyjazd</span>
+              <span className={LABEL}>Wyjazd</span>
               <DateField {...polaDat} label="Data wyjazdu" value={od} onChange={setOd} invalid={proba && od === null} describedBy={proba && bladDat ? "nw-daty-blad" : undefined} />
             </div>
             <div className={FLD}>
-              <span className={ETYKIETA}>Powrót</span>
+              <span className={LABEL}>Powrót</span>
               <DateField
                 {...polaDat}
                 label="Data powrotu"
@@ -235,7 +235,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
 
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
           <div className={FLD}>
-            <span className={ETYKIETA}>Osoby</span>
+            <span className={LABEL}>Osoby</span>
             <span role="group" aria-label="Liczba osób" className="inline-flex items-center gap-1.5">
               <Button variant="outline" aria-label="Mniej osób" disabled={osoby <= 1} className={KWADRAT} onClick={() => setOsoby(osoby - 1)}>
                 <Minus aria-hidden="true" className="size-3.5" />
@@ -249,7 +249,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
             </span>
           </div>
           <div className={FLD}>
-            <label htmlFor="nw-budzet" className={ETYKIETA}>
+            <label htmlFor="nw-budzet" className={LABEL}>
               Budżet
             </label>
             <span className="relative block">
@@ -280,7 +280,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
         </div>
 
         <div className={FLD}>
-          <span className={ETYKIETA}>Lista do spakowania</span>
+          <span className={LABEL}>Lista do spakowania</span>
           <ToggleGroup type="single" variant="outline" aria-label="Szablon pakowania" value={szablon} onValueChange={(v) => v && setSzablon(v)}>
             {SZABLONY.map((s) => (
               <ToggleGroupItem key={s.value} value={s.value} className={SEG}>
@@ -329,7 +329,7 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
           ))}
 
         <div aria-live="polite" className="flex flex-col gap-2 rounded-[8px] border border-black/[.07] bg-[#fafaf8] px-3.5 py-3">
-          <span className={ETYKIETA}>Podgląd wiersza w tabeli</span>
+          <span className={LABEL}>Podgląd wiersza w tabeli</span>
           <div
             style={{ "--tc": color } as CSSProperties}
             className="grid h-[52px] grid-cols-[minmax(0,1fr)_112px_52px_52px_96px_84px] items-center gap-2.5 rounded-[6px] border border-black/[.07] bg-white px-3 font-mono text-xs leading-5 whitespace-nowrap tabular-nums *:text-right"

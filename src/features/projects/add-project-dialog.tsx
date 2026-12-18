@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LINK } from "@/features/learn/courses-side";
-import { ETYKIETA } from "@/features/learn/genres-dialog";
+import { LABEL } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
 import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
@@ -56,7 +56,7 @@ export function OptionalDate({
   return (
     <div className={FLD}>
       <span className="flex items-baseline justify-between gap-2">
-        <span className={ETYKIETA}>
+        <span className={LABEL}>
           {name}
           {hint && value === null && <span className="text-[#18181b]">{` ${hint}`}</span>}
         </span>
@@ -225,7 +225,7 @@ export function AddProjectDialog({
         }}
       >
         <div className={FLD}>
-          <label htmlFor="pj-nazwa" className={ETYKIETA}>
+          <label htmlFor="pj-nazwa" className={LABEL}>
             Nazwa
           </label>
           <Input
@@ -250,7 +250,7 @@ export function AddProjectDialog({
         <div className="grid grid-cols-2 items-start gap-4">
           <AreaField areas={data.areas} value={obszar} onChange={setObszar} adding={nowyObszar} onAdding={przelaczObszar} />
           <div className={FLD}>
-            <span className={ETYKIETA}>Stan</span>
+            <span className={LABEL}>Stan</span>
             <ToggleGroup type="single" variant="outline" aria-label="Stan projektu" value={stan} onValueChange={(v) => v && setStan(v as "plan" | "wip")}>
               <ToggleGroupItem value="plan" className={SEG}>
                 Planowany
@@ -277,7 +277,7 @@ export function AddProjectDialog({
         </div>
 
         <div className={FLD}>
-          <label htmlFor="pj-repo" className={ETYKIETA}>
+          <label htmlFor="pj-repo" className={LABEL}>
             Repozytorium<span className="text-[#18181b]"> opcjonalnie</span>
           </label>
           <Input
@@ -300,7 +300,7 @@ export function AddProjectDialog({
         </div>
 
         <div className={FLD}>
-          <label htmlFor="pj-opis" className={ETYKIETA}>
+          <label htmlFor="pj-opis" className={LABEL}>
             Opis
           </label>
           <Textarea
@@ -316,7 +316,7 @@ export function AddProjectDialog({
         </div>
 
         <div className={FLD}>
-          <span className={ETYKIETA}>{`Kamienie milowe · ${dobre.length}`}</span>
+          <span className={LABEL}>{`Kamienie milowe · ${dobre.length}`}</span>
           {wiersze.length > 0 && (
             <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
               {kamienie.map((k, i) => {
@@ -375,7 +375,7 @@ export function AddProjectDialog({
         </div>
 
         <div className={FLD}>
-          <span className={ETYKIETA}>Plan czasu</span>
+          <span className={LABEL}>Plan czasu</span>
           <div className="flex items-center gap-3 rounded-[8px] border border-black/[.07] pr-2 [&>label]:w-auto [&>label]:flex-1 [&>label]:border-0 [&>span]:self-center">
             <SwitchRow
               label="Zaplanuj bloki w Kalendarzu"
@@ -389,7 +389,7 @@ export function AddProjectDialog({
         </div>
 
         <div className={FLD}>
-          <span className={ETYKIETA}>Podgląd na osi czasu</span>
+          <span className={LABEL}>Podgląd na osi czasu</span>
           <div className="flex flex-col gap-1.5 rounded-[8px] border border-black/[.07] bg-[#fafaf8] px-3 py-2.5">
             <div aria-hidden="true" className="relative h-3.5">
               {timelineMonths(data.today).map((m) => (

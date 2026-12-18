@@ -6,7 +6,7 @@ import { useState, type ChangeEvent } from "react";
 
 import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
-import { ETYKIETA } from "@/features/learn/genres-dialog";
+import { LABEL } from "@/features/learn/genres-dialog";
 import { parseAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
 import { FERR, FLD, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
@@ -200,7 +200,7 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
         }}
       >
         <div className={FLD}>
-          <span className={ETYKIETA}>Rodzaj</span>
+          <span className={LABEL}>Rodzaj</span>
           <Segment label="Rodzaj rezerwacji" value={f.kind} options={RODZAJE} onChange={(kind) => zmien({ kind })} />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -244,7 +244,7 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
             {...pole("price")}
           />
           <div className={FLD}>
-            <span className={ETYKIETA}>Cena dotyczy</span>
+            <span className={LABEL}>Cena dotyczy</span>
             <Segment label="Cena dotyczy" value={f.per} options={[["group", "za grupę"], ["person", "za osobę"]]} onChange={(per) => zmien({ per })} />
           </div>
         </div>
@@ -256,7 +256,7 @@ export function BookingDialog({ page, save, bookingId, preset, onClose }: Bookin
         {gross > 0 && (
           <div className="flex flex-col gap-3 rounded-[8px] border border-black/[.07] bg-[#fafafa] p-3.5">
             <div className={FLD}>
-              <span className={ETYKIETA}>Płatność</span>
+              <span className={LABEL}>Płatność</span>
               <Segment label="Płatność" value={f.mode} options={[["paid", "Opłacona"], ["deposit", "Zaliczka"], ["due", "Do opłacenia"]]} onChange={(mode) => zmien({ mode })} />
             </div>
             <div className="flex gap-3 *:flex-1">

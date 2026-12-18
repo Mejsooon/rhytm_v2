@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DNI_PELNE, DNI_SKROT } from "@/features/calendar/pl";
 import type { BusySlot } from "@/features/learn/course-model";
-import { CHIP_OKNA, ETYKIETA } from "@/features/learn/genres-dialog";
+import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
 import { hhmm, parseHour } from "@/features/sport/model";
 import { FERR, FLD, POLE } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
@@ -133,7 +133,7 @@ export function SeriesForm({
     <div className="flex flex-none flex-col gap-3 rounded-[8px] border border-black/[.07] p-3.5">
       <div className="flex flex-wrap gap-4">
         <div className={FLD}>
-          <span className={ETYKIETA}>Dni</span>
+          <span className={LABEL}>Dni</span>
           <ToggleGroup
             id={ID_DNI}
             type="multiple"
@@ -144,14 +144,14 @@ export function SeriesForm({
             spacing={1.5}
           >
             {(data.weekStart === "sun" ? [7, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7]).map((d) => (
-              <ToggleGroupItem key={d} value={String(d)} aria-label={DNI_PELNE[d].toLowerCase()} className={cn(CHIP_OKNA, "w-10 px-0")}>
+              <ToggleGroupItem key={d} value={String(d)} aria-label={DNI_PELNE[d].toLowerCase()} className={cn(DIALOG_CHIP, "w-10 px-0")}>
                 {DNI_SKROT[d][0].toUpperCase() + DNI_SKROT[d].slice(1)}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         </div>
         <div className={FLD}>
-          <label htmlFor={ID_GODZINY} className={ETYKIETA}>
+          <label htmlFor={ID_GODZINY} className={LABEL}>
             Godzina
           </label>
           <Input

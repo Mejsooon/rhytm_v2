@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays, viewRange } from "@/features/calendar/view-range";
-import { ETYKIETA } from "@/features/learn/genres-dialog";
+import { LABEL } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
 import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
@@ -177,7 +177,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
         }}
       >
         <div className={FLD}>
-          <label htmlFor="pj-nazwa" className={ETYKIETA}>
+          <label htmlFor="pj-nazwa" className={LABEL}>
             Nazwa
           </label>
           <Input
@@ -202,13 +202,13 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
         <div className="grid grid-cols-2 items-start gap-4">
           <AreaField areas={data.areas} value={obszar} onChange={setObszar} adding={nowyObszar} onAdding={przelaczObszar} />
           <div className={FLD}>
-            <span className={ETYKIETA}>Plan czasu</span>
+            <span className={LABEL}>Plan czasu</span>
             <HoursStepper series={seria} />
           </div>
         </div>
 
         <div className={FLD}>
-          <span className={ETYKIETA}>Stan</span>
+          <span className={LABEL}>Stan</span>
           <ToggleGroup type="single" variant="outline" aria-label="Stan projektu" value={stan} onValueChange={(v) => v && setStan(v as ProjectStatus)}>
             {(["plan", "wip", "hold", "done"] as const).map((s) => (
               <ToggleGroupItem key={s} value={s} className={SEG}>
@@ -220,7 +220,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
 
         {stan !== "done" && (
           <div className={FLD}>
-            <span className={ETYKIETA}>Bloki w Kalendarzu</span>
+            <span className={LABEL}>Bloki w Kalendarzu</span>
             <SwitchRow
               label="Stałe bloki co tydzień"
               hint={
@@ -251,7 +251,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
             data={data}
           />
           <div className={FLD}>
-            <label htmlFor="pj-repo" className={ETYKIETA}>
+            <label htmlFor="pj-repo" className={LABEL}>
               Repozytorium
             </label>
             <Input
@@ -274,7 +274,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
         </div>
 
         <div className={FLD}>
-          <label htmlFor="pj-opis" className={ETYKIETA}>
+          <label htmlFor="pj-opis" className={LABEL}>
             Opis
           </label>
           <Textarea
@@ -289,7 +289,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
         </div>
 
         <div className={FLD}>
-          <span className={ETYKIETA}>Kamienie milowe</span>
+          <span className={LABEL}>Kamienie milowe</span>
           {kamienie.length > 0 && (
             <div className="flex flex-col overflow-hidden rounded-[8px] border border-black/[.07]">
               <div aria-hidden="true" className={cn(SIATKA, "h-8 bg-[#fafafa] font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase")}>

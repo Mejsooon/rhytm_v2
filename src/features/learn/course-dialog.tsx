@@ -1,6 +1,5 @@
 "use client";
 
-// Okno kursu (CMLearnCourses, fx): nowy kurs z listą lekcji i blokami w Kalendarzu oraz edycja danych kursu.
 import { useRef, useState } from "react";
 
 import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
@@ -10,20 +9,20 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { plPlural } from "@/features/sport/model";
 import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
-import { BlocksForm, blocksPlan, blocksValue, ID_DNI, ID_GODZINY, type BlocksValue } from "./blocks-form";
+import { BlocksForm, blocksPlan, blocksValue, DAYS_ID, TIME_ID, type BlocksValue } from "./blocks-form";
 import { addCourse, loadStudyBusy, undoCourse, type CourseResult } from "./course-actions";
 import { cleanLessons, planLabel, suggestPlan, type BusySlot, type CourseChange } from "./course-model";
 import { LINK } from "./courses-side";
-import { CHIP_OKNA, ETYKIETA } from "./genres-dialog";
-import { ID_LISTY, LessonListField, LIMIT_LEKCJI } from "./lesson-list-field";
+import { DIALOG_CHIP, LABEL } from "./genres-dialog";
+import { LIST_ID, LessonListField, LESSON_LIMIT } from "./lesson-list-field";
 import { courseInitials, PLATFORM_ICON, PLATFORMS, type Course, type LearnData, type Platform } from "./model";
 
 const STATUS = {
-  plan: { label: "Planowany", kolor: "bg-[#f4f4f5] text-[#52525b]" },
-  active: { label: "W trakcie", kolor: "bg-[#eef2fd] text-[#2643a8]" },
-  fin: { label: "Ukończony", kolor: "bg-[#ecf5ee] text-[#2f5239]" },
+  plan: { label: "Planowany", color: "bg-[#f4f4f5] text-[#52525b]" },
+  active: { label: "W trakcie", color: "bg-[#eef2fd] text-[#2643a8]" },
+  fin: { label: "Ukończony", color: "bg-[#ecf5ee] text-[#2f5239]" },
 };
-const cyfry = (s: string) => s.replace(/\D/g, "").slice(0, 4);
+const digits = (s: string) => s.replace(/\D/g, "").slice(0, 4);
 
 export function CourseDialog({
   data,
@@ -33,89 +32,88 @@ export function CourseDialog({
   onAdded,
 }: {
   data: LearnData;
-  // null = nowy
   course: Course | null;
   onClose: () => void;
-  // Zapis edycji przez useCourseActions: kolejka kursu, toast z „Cofnij” i komunikat o błędzie
-  onChange: (c: Course, ch: CourseChange, tekst: string) => Promise<CourseResult | null>;
+  // Saves an edit through useCourseActions: the course queue, a toast with "Cofnij" and the error message
+  onChange: (c: Course, ch: CourseChange, text: string) => Promise<CourseResult | null>;
   onAdded?: (id: string, status: "plan" | "active") => void;
 }) {
-  const [nazwa, setNazwa] = useState(course?.title ?? "");
-  const [platforma, setPlatforma] = useState<Platform>(course?.platform ?? "Udemy");
-  const [liczba, setLiczba] = useState("");
-  const [zLista, setZLista] = useState(false);
-  const [lista, setLista] = useState("");
-  const [dlugosc, setDlugosc] = useState(String(course?.lessonMin ?? 30));
-  const [termin, setTermin] = useState<IsoDate | null>(course?.due ?? null);
+  const [name, setName] = useState(course?.title ?? "");
+  const [platform, setPlatform] = useState<Platform>(course?.platform ?? "Udemy");
+  const [countText, setCountText] = useState("");
+  const [fromList, setFromList] = useState(false);
+  const [list, setList] = useState("");
+  const [length, setLength] = useState(String(course?.lessonMin ?? 30));
+  const [due, setDue] = useState<IsoDate | null>(course?.due ?? null);
   const [status, setStatus] = useState<"plan" | "active">("plan");
-  const [zBlokami, setZBlokami] = useState(false);
-  // Termin z makiety do czasu odpowiedzi Kalendarza
-  const [bloki, setBloki] = useState<BlocksValue>({ days: [2, 4], time: "19:00", durationMin: 45 });
-  const [zajete, setZajete] = useState<BusySlot[] | null>(null);
-  // Spóźniona podpowiedź nie zmienia terminu, który użytkownik już wybrał
-  const wybranyTermin = useRef(false);
-  const pytanie = useRef(false);
-  const [proba, setProba] = useState(false);
-  const [blad, setBlad] = useState("");
-  const { pending, save: wyslij } = useSave();
+  const [withBlocks, setWithBlocks] = useState(false);
+  // Default times until the Calendar answers
+  const [blocks, setBlocks] = useState<BlocksValue>({ days: [2, 4], time: "19:00", durationMin: 45 });
+  const [busy, setBusy] = useState<BusySlot[] | null>(null);
+  // A late suggestion does not change times the user has already chosen
+  const blocksChosen = useRef(false);
+  const asked = useRef(false);
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState("");
+  const { pending, save: send } = useSave();
   const undoToast = useUndoToast();
 
-  const tytul = nazwa.trim();
-  const zListy = zLista ? cleanLessons(lista) : [];
-  const ile = course ? course.lessons.length : zLista ? zListy.length : Number(liczba);
-  const ileOk = ile >= 1 && ile <= LIMIT_LEKCJI;
-  const minuty = Number(dlugosc);
-  const plan = zBlokami ? blocksPlan(bloki) : null;
+  const title = name.trim();
+  const parsed = fromList ? cleanLessons(list) : [];
+  const count = course ? course.lessons.length : fromList ? parsed.length : Number(countText);
+  const countOk = count >= 1 && count <= LESSON_LIMIT;
+  const minutes = Number(length);
+  const plan = withBlocks ? blocksPlan(blocks) : null;
 
-  async function przelaczBloki(wlacz: boolean) {
-    setZBlokami(wlacz);
-    if (!wlacz || zajete || pytanie.current) return;
-    pytanie.current = true;
-    const w = await loadStudyBusy().catch(() => null);
-    pytanie.current = false;
-    if (!w?.ok) return;
-    setZajete(w.busy);
-    if (!wybranyTermin.current) setBloki(blocksValue(suggestPlan(w.busy, data.today)));
+  async function toggleBlocks(on: boolean) {
+    setWithBlocks(on);
+    if (!on || busy || asked.current) return;
+    asked.current = true;
+    const result = await loadStudyBusy().catch(() => null);
+    asked.current = false;
+    if (!result?.ok) return;
+    setBusy(result.busy);
+    if (!blocksChosen.current) setBlocks(blocksValue(suggestPlan(result.busy, data.today)));
   }
 
-  const bledy = {
-    nazwa: tytul === "",
-    liczba: !ileOk && !zLista,
-    dlugosc: minuty < 5 || minuty > 480,
-    lista: !ileOk && zLista,
-    dni: zBlokami && bloki.days.length === 0,
-    godzina: zBlokami && plan === null && bloki.days.length > 0,
+  const errors = {
+    name: title === "",
+    countText: !countOk && !fromList,
+    length: minutes < 5 || minutes > 480,
+    list: !countOk && fromList,
+    days: withBlocks && blocks.days.length === 0,
+    time: withBlocks && plan === null && blocks.days.length > 0,
   };
-  const zle = (pole: keyof typeof bledy) => proba && bledy[pole];
+  const invalid = (field: keyof typeof errors) => tried && errors[field];
 
-  async function zapisz() {
-    setProba(true);
-    if (bledy.nazwa) return document.getElementById("ku-nazwa")?.focus();
-    if (bledy.liczba) return document.getElementById("ku-liczba")?.focus();
-    if (bledy.dlugosc) return document.getElementById("ku-dlugosc")?.focus();
-    if (bledy.lista) return document.getElementById(ID_LISTY)?.focus();
-    if (bledy.dni) return document.getElementById(ID_DNI)?.querySelector("button")?.focus();
-    if (bledy.godzina) return document.getElementById(ID_GODZINY)?.focus();
-    setBlad("");
-    const dane = { title: tytul, platform: platforma, lessonMin: minuty, due: termin };
+  async function save() {
+    setTried(true);
+    if (errors.name) return document.getElementById("ku-name")?.focus();
+    if (errors.countText) return document.getElementById("ku-count")?.focus();
+    if (errors.length) return document.getElementById("ku-length")?.focus();
+    if (errors.list) return document.getElementById(LIST_ID)?.focus();
+    if (errors.days) return document.getElementById(DAYS_ID)?.querySelector("button")?.focus();
+    if (errors.time) return document.getElementById(TIME_ID)?.focus();
+    setError("");
+    const details = { title, platform, lessonMin: minutes, due };
 
     if (course) {
-      // Błąd pokazuje już onChange
-      const w = await wyslij(async () => (await onChange(course, { kind: "details", ...dane }, `Zapisano „${tytul}”`)) ?? { ok: false as const });
-      if (w?.ok) onClose();
+      // onChange already shows the error
+      const result = await send(async () => (await onChange(course, { kind: "details", ...details }, `Zapisano „${title}”`)) ?? { ok: false as const });
+      if (result?.ok) onClose();
       return;
     }
-    const w = await wyslij(() => addCourse({ ...dane, lessons: zLista ? zListy : Array.from({ length: ile }, () => ""), status, plan }));
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
-    const { id, undo } = "id" in w ? w : {};
-    const opisBlokow = plan ? ` · bloki: ${planLabel(plan, data.clock)}${status === "plan" ? ", od startu kursu" : ""}` : "";
-    undoToast(`Dodano kurs „${tytul}”${opisBlokow}`, undo === undefined ? undefined : () => undoCourse(undo));
+    const result = await send(() => addCourse({ ...details, lessons: fromList ? parsed : Array.from({ length: count }, () => ""), status, plan }));
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
+    const { id, undo } = "id" in result ? result : {};
+    const blocksText = plan ? ` · bloki: ${planLabel(plan, data.clock)}${status === "plan" ? ", od startu kursu" : ""}` : "";
+    undoToast(`Dodano kurs „${title}”${blocksText}`, undo === undefined ? undefined : () => undoCourse(undo));
     if (id !== undefined) onAdded?.(id, status);
     onClose();
   }
 
-  const odznaka = STATUS[course?.status ?? status];
+  const badge = STATUS[course?.status ?? status];
 
   return (
     <SportDialog
@@ -124,60 +122,60 @@ export function CourseDialog({
       pending={pending}
       onClose={onClose}
       info={
-        blad && (
+        error && (
           <p role="alert" className={cn(FERR, "mr-auto max-w-[260px]")}>
-            {blad}
+            {error}
           </p>
         )
       }
       actions={
-        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+        <Button className="px-4" disabled={pending} onClick={() => void save()}>
           {course ? "Zapisz zmiany" : "Dodaj kurs"}
         </Button>
       }
     >
-      {/* Enter w każdym polu jednoliniowym zapisuje, także w bloku nauki */}
+      {/* Enter saves from every single-line field, also in the study block */}
       <div
         role="presentation"
         className="contents"
         onKeyDown={(e) => {
-          if (e.key === "Enter" && e.target instanceof HTMLInputElement) void zapisz();
+          if (e.key === "Enter" && e.target instanceof HTMLInputElement) void save();
         }}
       >
         <div className={cn(FLD, "flex-none")}>
-          <label htmlFor="ku-nazwa" className={ETYKIETA}>
+          <label htmlFor="ku-name" className={LABEL}>
             Nazwa kursu
           </label>
           <Input
-            id="ku-nazwa"
+            id="ku-name"
             autoComplete="off"
             maxLength={120}
             placeholder="np. Python od podstaw"
-            value={nazwa}
-            aria-invalid={zle("nazwa")}
-            aria-describedby={zle("nazwa") ? "ku-nazwa-blad" : undefined}
-            onChange={(e) => setNazwa(e.target.value)}
+            value={name}
+            aria-invalid={invalid("name")}
+            aria-describedby={invalid("name") ? "ku-name-error" : undefined}
+            onChange={(e) => setName(e.target.value)}
             className={cn(POLE, "font-sans")}
           />
-          {zle("nazwa") && (
-            <span id="ku-nazwa-blad" role="alert" className={FERR}>
+          {invalid("name") && (
+            <span id="ku-name-error" role="alert" className={FERR}>
               Wpisz nazwę kursu.
             </span>
           )}
         </div>
 
         <div className={cn(FLD, "flex-none")}>
-          <span className={ETYKIETA}>Platforma</span>
+          <span className={LABEL}>Platforma</span>
           <ToggleGroup
             type="single"
             aria-label="Platforma"
-            value={platforma}
-            onValueChange={(v) => v && setPlatforma(v as Platform)}
+            value={platform}
+            onValueChange={(v) => v && setPlatform(v as Platform)}
             spacing={1.5}
             className="w-full flex-wrap"
           >
             {PLATFORMS.map((p) => (
-              <ToggleGroupItem key={p} value={p} className={cn(CHIP_OKNA, "group/p gap-1.5")}>
+              <ToggleGroupItem key={p} value={p} className={cn(DIALOG_CHIP, "group/p gap-1.5")}>
                 <i
                   aria-hidden="true"
                   className="size-2 flex-none rounded-[2px] group-data-[state=on]/p:shadow-[0_0_0_1.5px_#fff]"
@@ -192,98 +190,98 @@ export function CourseDialog({
         <div className={cn("grid flex-none items-start gap-4", course ? "grid-cols-2" : "grid-cols-3")}>
           {!course && (
             <div className={FLD}>
-              <label htmlFor="ku-liczba" className={ETYKIETA}>
+              <label htmlFor="ku-count" className={LABEL}>
                 Liczba lekcji
               </label>
               <Input
-                id="ku-liczba"
+                id="ku-count"
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder="np. 20"
-                disabled={zLista}
-                value={zLista ? zListy.length || "" : liczba}
-                aria-invalid={zle("liczba")}
-                aria-describedby={zle("liczba") ? "ku-liczba-blad" : undefined}
-                onChange={(e) => setLiczba(cyfry(e.target.value))}
+                disabled={fromList}
+                value={fromList ? parsed.length || "" : countText}
+                aria-invalid={invalid("countText")}
+                aria-describedby={invalid("countText") ? "ku-count-error" : undefined}
+                onChange={(e) => setCountText(digits(e.target.value))}
                 className={cn(POLE, "font-sans disabled:bg-[#f4f4f5] disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none")}
               />
-              {zle("liczba") && (
-                <span id="ku-liczba-blad" role="alert" className={FERR}>
+              {invalid("countText") && (
+                <span id="ku-count-error" role="alert" className={FERR}>
                   Podaj liczbę od 1 do 500.
                 </span>
               )}
             </div>
           )}
           <div className={FLD}>
-            <label htmlFor="ku-dlugosc" className={ETYKIETA}>
+            <label htmlFor="ku-length" className={LABEL}>
               Długość lekcji
             </label>
             <span className="relative block">
               <Input
-                id="ku-dlugosc"
+                id="ku-length"
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder="np. 30"
-                value={dlugosc}
-                aria-invalid={zle("dlugosc")}
-                aria-describedby={zle("dlugosc") ? "ku-dlugosc-blad" : undefined}
-                onChange={(e) => setDlugosc(cyfry(e.target.value))}
+                value={length}
+                aria-invalid={invalid("length")}
+                aria-describedby={invalid("length") ? "ku-length-error" : undefined}
+                onChange={(e) => setLength(digits(e.target.value))}
                 className={cn(POLE, "pr-10 font-sans")}
               />
               <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground">
                 min
               </span>
             </span>
-            {zle("dlugosc") && (
-              <span id="ku-dlugosc-blad" role="alert" className={FERR}>
+            {invalid("length") && (
+              <span id="ku-length-error" role="alert" className={FERR}>
                 Podaj od 5 do 480 minut.
               </span>
             )}
           </div>
           <div className={FLD}>
             <span className="flex items-baseline justify-between gap-2">
-              <span className={cn(ETYKIETA, "whitespace-nowrap")}>
+              <span className={cn(LABEL, "whitespace-nowrap")}>
                 Ukończ do
-                {termin === null && <span className="text-[#18181b]"> opcjonalnie</span>}
+                {due === null && <span className="text-[#18181b]"> opcjonalnie</span>}
               </span>
-              {termin !== null && (
-                <button type="button" aria-label="Wyczyść „Ukończ do”" className={cn(LINK, "text-xs leading-4")} onClick={() => setTermin(null)}>
+              {due !== null && (
+                <button type="button" aria-label="Wyczyść „Ukończ do”" className={cn(LINK, "text-xs leading-4")} onClick={() => setDue(null)}>
                   Wyczyść
                 </button>
               )}
             </span>
-            {/* Miniony termin edytowanego kursu może zostać, nowego nie da się wybrać */}
-            <DateField value={termin} onChange={setTermin} today={data.today} weekStart={data.weekStart} min={data.today} shortcuts={[]} />
+            {/* A past due date of an edited course may stay, a new one cannot be picked */}
+            <DateField value={due} onChange={setDue} today={data.today} weekStart={data.weekStart} min={data.today} shortcuts={[]} />
           </div>
         </div>
 
         {!course && (
           <>
-            {zLista ? (
+            {fromList ? (
               <>
                 <div className="flex flex-none items-baseline justify-between gap-3">
-                  <span className={ETYKIETA}>Lista lekcji</span>
+                  <span className={LABEL}>Lista lekcji</span>
                   <button
                     type="button"
                     className={LINK}
                     onClick={() => {
-                      if (zListy.length > 0) setLiczba(String(zListy.length));
-                      setZLista(false);
+                      if (parsed.length > 0) setCountText(String(parsed.length));
+                      setFromList(false);
                     }}
                   >
                     Podam samą liczbę
                   </button>
                 </div>
-                <LessonListField value={lista} onChange={setLista} tried={proba} />
+                <LessonListField value={list} onChange={setList} tried={tried} />
               </>
             ) : (
-              <button type="button" className={cn(LINK, "flex-none self-start leading-5")} onClick={() => setZLista(true)}>
+              <button type="button" className={cn(LINK, "flex-none self-start leading-5")} onClick={() => setFromList(true)}>
                 Wklej listę lekcji
               </button>
             )}
 
             <div className={cn(FLD, "flex-none")}>
-              <span className={ETYKIETA}>Status</span>
+              <span className={LABEL}>Status</span>
               <ToggleGroup type="single" variant="outline" aria-label="Status" value={status} onValueChange={(v) => v && setStatus(v as "plan" | "active")}>
                 <ToggleGroupItem value="plan" className={SEG}>
                   Planowany
@@ -297,18 +295,18 @@ export function CourseDialog({
             <SwitchRow
               label="Zaplanuj bloki nauki w Kalendarzu"
               hint="Blok cykliczny z nazwą kursu, kategoria Kursy"
-              checked={zBlokami}
-              onChange={(v) => void przelaczBloki(v)}
+              checked={withBlocks}
+              onChange={(v) => void toggleBlocks(v)}
             />
-            {zBlokami && (
+            {withBlocks && (
               <BlocksForm
-                value={bloki}
+                value={blocks}
                 onChange={(v) => {
-                  wybranyTermin.current = true;
-                  setBloki(v);
+                  blocksChosen.current = true;
+                  setBlocks(v);
                 }}
-                busy={zajete}
-                tried={proba}
+                busy={busy}
+                tried={tried}
                 today={data.today}
                 nowMin={data.nowMin}
                 clock={data.clock}
@@ -320,24 +318,24 @@ export function CourseDialog({
         )}
 
         <div className={cn(FLD, "flex-none")}>
-          <span className={ETYKIETA}>Podgląd wiersza</span>
+          <span className={LABEL}>Podgląd wiersza</span>
           <div role="group" aria-label="Podgląd wiersza" className="flex items-center gap-3 rounded-[8px] border border-black/[.07] bg-[#fafaf8] p-3">
             <span
               aria-hidden="true"
               className="grid size-9 flex-none place-items-center rounded-md text-[13px] font-bold tracking-[-.02em] text-white"
-              style={{ background: PLATFORM_ICON[platforma].color }}
+              style={{ background: PLATFORM_ICON[platform].color }}
             >
-              {courseInitials({ platform: platforma, title: tytul })}
+              {courseInitials({ platform, title })}
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <b className="truncate font-semibold">{tytul || "Nazwa kursu"}</b>
+              <b className="truncate font-semibold">{title || "Nazwa kursu"}</b>
               <span className="truncate text-xs leading-4 text-[#52525b]">
-                {`${platforma} · ${ileOk ? plPlural(ile, "lekcja", "lekcje", "lekcji") : "? lekcji"}${termin ? ` · do ${formatDatePl(termin)}` : ""}`}
+                {`${platform} · ${countOk ? plPlural(count, "lekcja", "lekcje", "lekcji") : "? lekcji"}${due ? ` · do ${formatDatePl(due)}` : ""}`}
               </span>
             </span>
-            <span className={cn("inline-flex h-6 flex-none items-center gap-1.5 rounded-md px-[9px] text-xs font-medium", odznaka.kolor)}>
+            <span className={cn("inline-flex h-6 flex-none items-center gap-1.5 rounded-md px-[9px] text-xs font-medium", badge.color)}>
               <i aria-hidden="true" className="size-1.5 rounded-[2px] bg-current" />
-              {odznaka.label}
+              {badge.label}
             </span>
           </div>
         </div>

@@ -1,6 +1,5 @@
 "use client";
 
-// 04 · Biblioteka (CMLearnBooks .lst): półka albo tabela, zakładki statusów, szukanie, sortowanie i menu „Przenieś do”.
 import { memo, useRef, useState } from "react";
 import { ArrowUpDown, Ellipsis, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -26,34 +25,33 @@ import { cn } from "@/lib/utils";
 import { bezOgonkow } from "@/features/pages/table-model";
 import { deleteBook, patchBook, restoreBook, undoBook, type BookUndo } from "./book-actions";
 import { BookCover } from "./book-cover";
-import { BEZ_AUTORA, BOOK_STATUS, bookPct, tysiace, type Book, type BookStatus, type LearnData } from "./model";
+import { NO_AUTHOR, BOOK_STATUS, bookPct, thousands, type Book, type BookStatus, type LearnData } from "./model";
 import { Stars } from "./stars";
 
-const STATUSY = Object.keys(BOOK_STATUS) as BookStatus[];
-const ZAKLADKI: [BookStatus | "all", string][] = [["all", "Wszystkie"], ...STATUSY.map((s): [BookStatus, string] => [s, BOOK_STATUS[s].label])];
+const STATUSES = Object.keys(BOOK_STATUS) as BookStatus[];
+const TABS: [BookStatus | "all", string][] = [["all", "Wszystkie"], ...STATUSES.map((s): [BookStatus, string] => [s, BOOK_STATUS[s].label])];
 
-// Ocenę i datę widać tylko przy przeczytanych (zostają też po przeniesieniu do innego statusu)
-const ocena = (b: Book) => (b.status === "read" ? b.rating : 0);
-const koniec = (b: Book) => (b.status === "read" ? (b.finishedOn ?? "") : "");
-// SORTS z makiety; „Ostatnio dodane” idzie najpierw statusami, jak tam
-const SORTY = {
+// Rating and date show only for read books (they also stay after a move to another status)
+const rating = (b: Book) => (b.status === "read" ? b.rating : 0);
+const finishedOn = (b: Book) => (b.status === "read" ? (b.finishedOn ?? "") : "");
+const SORTS = {
   recent: {
     t: "Ostatnio dodane",
     f: (a: Book, b: Book) =>
-      STATUSY.indexOf(a.status) - STATUSY.indexOf(b.status) || koniec(b).localeCompare(koniec(a)) || b.createdAt.localeCompare(a.createdAt),
+      STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || finishedOn(b).localeCompare(finishedOn(a)) || b.createdAt.localeCompare(a.createdAt),
   },
   title: { t: "Tytuł A–Z", f: (a: Book, b: Book) => a.title.localeCompare(b.title, "pl") },
-  rating: { t: "Ocena", f: (a: Book, b: Book) => ocena(b) - ocena(a) },
-  date: { t: "Data przeczytania", f: (a: Book, b: Book) => koniec(b).localeCompare(koniec(a)) },
+  rating: { t: "Ocena", f: (a: Book, b: Book) => rating(b) - rating(a) },
+  date: { t: "Data przeczytania", f: (a: Book, b: Book) => finishedOn(b).localeCompare(finishedOn(a)) },
 };
 
 const MENU =
   "flex flex-col gap-0.5 rounded-[12px] border-[#e4e4e7] p-1.5 shadow-[0_16px_40px_rgba(16,24,40,.16)] data-[state=closed]:pointer-events-none data-[state=open]:[animation:rh-mnin_.18s_cubic-bezier(.16,1,.3,1)_both]!";
-const POZYCJA = "gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
+const MENU_ITEM = "gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
 const TH =
   "h-10 border-b border-black/[.07] bg-[#fafafa] px-2.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
 const TD = "h-11 border-t border-black/[.07] px-2.5 py-0 whitespace-nowrap group-first/k:border-t-0 first:pl-6 last:pr-4";
-const LICZBA = "font-mono text-[12.5px] tabular-nums";
+const NUMBER = "font-mono text-[12.5px] tabular-nums";
 
 export function StatusPill({ status }: { status: BookStatus }) {
   const { label, bg, fg } = BOOK_STATUS[status];
@@ -68,22 +66,22 @@ export function StatusPill({ status }: { status: BookStatus }) {
   );
 }
 
-type Wynik = ActionResult & { undo?: BookUndo };
-type Akcje = {
-  zmien: (b: Book, akcja: () => Promise<Wynik>, tekst: string, cofnij: (w: Wynik) => (() => Promise<ActionResult>) | undefined) => Promise<void>;
+type Result = ActionResult & { undo?: BookUndo };
+type BookActions = {
+  change: (b: Book, action: () => Promise<Result>, text: string, undo: (result: Result) => (() => Promise<ActionResult>) | undefined) => Promise<void>;
   onEdit: (b: Book) => void;
   onFinish: (b: Book) => void;
   onRate: (b: Book, n: number) => void;
   onHighlighted?: () => void;
 };
-type Pozycja = { b: Book; dodana: boolean; akcje: Akcje };
-// Setki książek: rysuje się tylko zmieniona. `akcje` pominięte celowo, bo działają na refach, stanie i podanej książce,
-// więc wersja ze starszego renderu robi to samo.
-const bezZmian = (a: Pozycja, b: Pozycja) => a.b === b.b && a.dodana === b.dodana;
+type ItemProps = { b: Book; added: boolean; actions: BookActions };
+// Hundreds of books: only the changed one renders. `actions` is left out on purpose: they work on refs, state and the
+// given book, so the version from an older render does the same.
+const unchanged = (a: ItemProps, b: ItemProps) => a.b === b.b && a.added === b.added;
 
-function MenuKsiazki({ b, akcje, className }: { b: Book; akcje: Akcje; className: string }) {
+function BookMenu({ b, actions, className }: { b: Book; actions: BookActions; className: string }) {
   return (
-    // modal={false}: „Edytuj” i „Przeczytane” otwierają okno, a menu modalne blokowałoby kliknięcia pod nim
+    // modal={false}: "Edytuj" and "Przeczytane" open a dialog, and a modal menu would block the clicks under it
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon-sm" aria-label={`Akcje: ${b.title}`} className={cn("flex-none rounded-md text-[#18181b]", className)}>
@@ -92,14 +90,14 @@ function MenuKsiazki({ b, akcje, className }: { b: Book; akcje: Akcje; className
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-[220px]")}>
         <DropdownMenuLabel className="px-2.5 pt-1.5 pb-0.5 text-xs leading-4 font-normal text-[#52525b]">Przenieś do</DropdownMenuLabel>
-        {STATUSY.filter((s) => s !== b.status).map((s) => (
+        {STATUSES.filter((s) => s !== b.status).map((s) => (
           <DropdownMenuItem
             key={s}
-            className={POZYCJA}
+            className={MENU_ITEM}
             onSelect={() =>
               s === "read"
-                ? akcje.onFinish(b)
-                : void akcje.zmien(
+                ? actions.onFinish(b)
+                : void actions.change(
                     b,
                     () => patchBook(b.id, { status: s }),
                     `„${b.title}” → ${BOOK_STATUS[s].label}`,
@@ -112,12 +110,12 @@ function MenuKsiazki({ b, akcje, className }: { b: Book; akcje: Akcje; className
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator className="-mx-1.5 my-1 bg-[#f0f0f2]" />
-        <DropdownMenuItem className={POZYCJA} onSelect={() => akcje.onEdit(b)}>
+        <DropdownMenuItem className={MENU_ITEM} onSelect={() => actions.onEdit(b)}>
           Edytuj
         </DropdownMenuItem>
         <DropdownMenuItem
-          className={cn(POZYCJA, "text-[#b42318] focus:text-[#b42318]")}
-          onSelect={() => void akcje.zmien(b, () => deleteBook(b.id), `Usunięto „${b.title}”`, () => () => restoreBook(b.id))}
+          className={cn(MENU_ITEM, "text-[#b42318] focus:text-[#b42318]")}
+          onSelect={() => void actions.change(b, () => deleteBook(b.id), `Usunięto „${b.title}”`, () => () => restoreBook(b.id))}
         >
           Usuń
         </DropdownMenuItem>
@@ -126,24 +124,24 @@ function MenuKsiazki({ b, akcje, className }: { b: Book; akcje: Akcje; className
   );
 }
 
-const Karta = memo(function Karta({ b, dodana, akcje }: Pozycja) {
+const BookCard = memo(function BookCard({ b, added, actions }: ItemProps) {
   return (
     <article
       aria-label={b.title}
-      onAnimationEnd={(e) => e.animationName === "rh-hl" && akcje.onHighlighted?.()}
+      onAnimationEnd={(e) => e.animationName === "rh-hl" && actions.onHighlighted?.()}
       className={cn(
         "group/bk relative flex min-w-0 flex-col rounded-[8px]",
-        // Wejście w obu wariantach: po błysku nie odtwarza się drugi raz
-        dodana ? "animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both,rh-hl_1.6s_ease-out]" : "animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both]",
+        // The entrance in both variants: it does not replay after the flash
+        added ? "animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both,rh-hl_1.6s_ease-out]" : "animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both]",
       )}
     >
       <div className="relative mb-2.5 transition-transform duration-200 ease-[cubic-bezier(.16,1,.3,1)] group-hover/bk:-translate-y-[3px]">
         <div className={cn("flex", b.status === "drop" && "opacity-60 grayscale-[.8]")}>
           <BookCover book={b} size="shelf" />
         </div>
-        <MenuKsiazki
+        <BookMenu
           b={b}
-          akcje={akcje}
+          actions={actions}
           className="absolute top-1.5 right-1.5 z-2 size-8 bg-white/92 opacity-0 transition-opacity duration-150 group-hover/bk:opacity-100 hover:bg-white focus-visible:opacity-100 aria-expanded:opacity-100"
         />
       </div>
@@ -155,29 +153,29 @@ const Karta = memo(function Karta({ b, dodana, akcje }: Pozycja) {
       <b className="line-clamp-2 text-[13.5px] leading-[18px] font-semibold break-words" title={b.title}>
         {b.title}
       </b>
-      <span className="truncate text-xs leading-4 text-[#52525b]">{b.author || BEZ_AUTORA}</span>
+      <span className="truncate text-xs leading-4 text-[#52525b]">{b.author || NO_AUTHOR}</span>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <StatusPill status={b.status} />
-        {b.status === "read" && <Stars size="md" value={b.rating} onChange={(n) => akcje.onRate(b, n)} label={`Ocena: ${b.title}`} />}
+        {b.status === "read" && <Stars size="md" value={b.rating} onChange={(n) => actions.onRate(b, n)} label={`Ocena: ${b.title}`} />}
       </div>
     </article>
   );
-}, bezZmian);
+}, unchanged);
 
-const Wiersz = memo(function Wiersz({ b, dodana, akcje }: Pozycja) {
+const TableRow = memo(function TableRow({ b, added, actions }: ItemProps) {
   return (
     <tr
-      onAnimationEnd={(e) => e.animationName === "rh-hl" && akcje.onHighlighted?.()}
-      className={cn("group/k hover:bg-[#fcfcfb]", dodana && "animate-[rh-hl_1.6s_ease-out]")}
+      onAnimationEnd={(e) => e.animationName === "rh-hl" && actions.onHighlighted?.()}
+      className={cn("group/k hover:bg-[#fcfcfb]", added && "animate-[rh-hl_1.6s_ease-out]")}
     >
       <td className={TD}>
         <span className="flex min-w-0 items-center gap-2.5">
           <BookCover book={b} size="row" />
-          <b data-tytul className="min-w-0 truncate font-medium" title={b.title}>
+          <b data-title className="min-w-0 truncate font-medium" title={b.title}>
             {b.title}
           </b>
-          {/* Gdy brakuje miejsca, najpierw skraca się autor */}
-          <span className="min-w-0 shrink-[1000] truncate text-xs leading-4 text-[#52525b]">{b.author || BEZ_AUTORA}</span>
+          {/* When space runs out, the author is shortened first */}
+          <span className="min-w-0 shrink-[1000] truncate text-xs leading-4 text-[#52525b]">{b.author || NO_AUTHOR}</span>
         </span>
       </td>
       <td className={TD}>
@@ -189,28 +187,28 @@ const Wiersz = memo(function Wiersz({ b, dodana, akcje }: Pozycja) {
             <span aria-hidden="true" className="block h-2 w-[52px] overflow-hidden rounded-full bg-black/[.06]">
               <i className="block h-full rounded-full bg-[#3f7350] transition-[width] duration-450" style={{ width: `${bookPct(b) ?? 0}%` }} />
             </span>
-            <span className={LICZBA}>{`${bookPct(b) ?? 0}%`}</span>
+            <span className={NUMBER}>{`${bookPct(b) ?? 0}%`}</span>
           </span>
         ) : (
-          <span className={cn(LICZBA, "text-[#52525b]")}>{b.pages ? `${b.pages} str.` : "—"}</span>
+          <span className={cn(NUMBER, "text-[#52525b]")}>{b.pages ? `${b.pages} str.` : "—"}</span>
         )}
       </td>
       <td className={TD}>
         {b.status === "read" ? (
-          <Stars size="sm" value={b.rating} onChange={(n) => akcje.onRate(b, n)} label={`Ocena: ${b.title}`} />
+          <Stars size="sm" value={b.rating} onChange={(n) => actions.onRate(b, n)} label={`Ocena: ${b.title}`} />
         ) : (
           <span className="text-[#52525b]">—</span>
         )}
       </td>
-      <td className={cn(TD, LICZBA, "text-[#52525b]")}>
-        {koniec(b) ? `${formatDatePl(koniec(b)).slice(0, 6)}${koniec(b).slice(2, 4)}` : "—"}
+      <td className={cn(TD, NUMBER, "text-[#52525b]")}>
+        {finishedOn(b) ? `${formatDatePl(finishedOn(b)).slice(0, 6)}${finishedOn(b).slice(2, 4)}` : "—"}
       </td>
       <td className={cn(TD, "text-right")}>
-        <MenuKsiazki b={b} akcje={akcje} className="align-middle" />
+        <BookMenu b={b} actions={actions} className="align-middle" />
       </td>
     </tr>
   );
-}, bezZmian);
+}, unchanged);
 
 export function Library({
   data,
@@ -222,7 +220,7 @@ export function Library({
   onRate,
 }: {
   data: LearnData;
-  // Książka dodana przed chwilą: pokazuje się we „Wszystkie” i błyska
+  // A book added just now: it shows under "Wszystkie" and flashes
   addedId?: string | null;
   onHighlighted?: () => void;
   onAdd: () => void;
@@ -230,65 +228,65 @@ export function Library({
   onFinish: (b: Book) => void;
   onRate: (b: Book, n: number) => void;
 }) {
-  const [widok, setWidok] = useState<"shelf" | "table">("shelf");
-  const [zakladka, setZakladka] = useState<BookStatus | "all">("all");
-  const [szukane, setSzukane] = useState("");
-  const [sort, setSort] = useState<keyof typeof SORTY>("recent");
+  const [view, setView] = useState<"shelf" | "table">("shelf");
+  const [tab, setTab] = useState<BookStatus | "all">("all");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<keyof typeof SORTS>("recent");
   const undoToast = useUndoToast();
 
-  const [poprzednia, setPoprzednia] = useState(addedId);
-  if (addedId !== poprzednia) {
-    setPoprzednia(addedId);
+  const [previous, setPrevious] = useState(addedId);
+  if (addedId !== previous) {
+    setPrevious(addedId);
     if (addedId !== null) {
-      setZakladka("all");
+      setTab("all");
       setSort("recent");
-      setSzukane("");
+      setSearch("");
     }
   }
 
-  const fraza = bezOgonkow(szukane.trim());
-  const pokazane = data.books
-    .filter((b) => (zakladka === "all" || b.status === zakladka) && bezOgonkow(`${b.title} ${b.author}`).includes(fraza))
-    .sort(SORTY[sort].f);
+  const query = bezOgonkow(search.trim());
+  const shown = data.books
+    .filter((b) => (tab === "all" || b.status === tab) && bezOgonkow(`${b.title} ${b.author}`).includes(query))
+    .sort(SORTS[sort].f);
 
-  // Książki w trakcie zapisu: drugie kliknięcie w zamykające się menu nie zapisuje drugi raz
-  const wToku = useRef(new Set<string>());
-  async function zmien(b: Book, akcja: () => Promise<Wynik>, tekst: string, cofnij: (w: Wynik) => (() => Promise<ActionResult>) | undefined) {
-    if (wToku.current.has(b.id)) return;
-    wToku.current.add(b.id);
-    const w = await akcja().catch(() => null);
-    wToku.current.delete(b.id);
-    if (!w?.ok) return void toast.error(w?.message ?? BLAD_ZAPISU);
-    undoToast(tekst, cofnij(w));
+  // Books being saved: a second click in a closing menu does not save again
+  const inFlight = useRef(new Set<string>());
+  async function change(b: Book, action: () => Promise<Result>, text: string, undo: (result: Result) => (() => Promise<ActionResult>) | undefined) {
+    if (inFlight.current.has(b.id)) return;
+    inFlight.current.add(b.id);
+    const result = await action().catch(() => null);
+    inFlight.current.delete(b.id);
+    if (!result?.ok) return void toast.error(result?.message ?? BLAD_ZAPISU);
+    undoToast(text, undo(result));
   }
 
-  const akcje: Akcje = { zmien, onEdit, onFinish, onRate, onHighlighted };
+  const actions: BookActions = { change, onEdit, onFinish, onRate, onHighlighted };
 
   return (
-    <section aria-labelledby="lib-t" className="@container/lista min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
+    <section aria-labelledby="lib-t" className="@container/library min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-2.5">
         <span id="lib-t" className="kk whitespace-nowrap">
           {":: 04 · "}
           <b>Biblioteka</b>
           {" · "}
-          <b>{pokazane.length}</b>
+          <b>{shown.length}</b>
         </span>
         <div className="flex items-center gap-2">
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button size="sm" variant="outline" className="border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6] has-[>svg]:px-3">
                 <ArrowUpDown aria-hidden="true" className="size-3.5" />
-                {SORTY[sort].t}
+                {SORTS[sort].t}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-[200px]")}>
-              <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as keyof typeof SORTY)}>
-                {Object.entries(SORTY).map(([k, { t }]) => (
+              <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as keyof typeof SORTS)}>
+                {Object.entries(SORTS).map(([k, { t }]) => (
                   <DropdownMenuRadioItem
                     key={k}
                     value={k}
-                    // Znacznik z makiety zamiast kropki shadcn (pierwszy span)
-                    className={cn(POZYCJA, "group/so data-[state=checked]:bg-[#f4f4f5] [&>span:first-child]:hidden")}
+                    // A custom marker instead of the shadcn dot (the first span)
+                    className={cn(MENU_ITEM, "group/so data-[state=checked]:bg-[#f4f4f5] [&>span:first-child]:hidden")}
                   >
                     <i aria-hidden="true" className="size-3.5 flex-none rounded-[4px] border-[1.5px] border-[#8a8a86] group-data-[state=checked]/so:border-4 group-data-[state=checked]/so:border-[#3f7350]" />
                     {t}
@@ -297,7 +295,7 @@ export function Library({
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          <ToggleGroup type="single" aria-label="Widok biblioteki" value={widok} onValueChange={(v) => v && setWidok(v as typeof widok)} className={SEG}>
+          <ToggleGroup type="single" aria-label="Widok biblioteki" value={view} onValueChange={(v) => v && setView(v as typeof view)} className={SEG}>
             <ToggleGroupItem value="shelf" className={cn(SEG_ITEM, "h-7 text-[13px]")}>
               Półka
             </ToggleGroupItem>
@@ -308,10 +306,10 @@ export function Library({
         </div>
       </div>
 
-      <Tabs value={zakladka} onValueChange={(v) => setZakladka(v as typeof zakladka)} className="gap-0">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-3 @min-[740px]/lista:flex-nowrap">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="gap-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-3 @min-[740px]/library:flex-nowrap">
           <TabsList aria-label="Status" className="h-auto! flex-none flex-wrap justify-start gap-0.5 rounded-[9px] bg-[#f0f0f2]">
-            {ZAKLADKI.map(([k, t]) => (
+            {TABS.map(([k, t]) => (
               <TabsTrigger
                 key={k}
                 value={k}
@@ -327,15 +325,15 @@ export function Library({
             <input
               placeholder="Tytuł lub autor"
               aria-label="Szukaj książki"
-              value={szukane}
-              onChange={(e) => setSzukane(e.target.value)}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
               className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
             />
           </label>
         </div>
 
-        <TabsContent value={zakladka}>
-          {pokazane.length === 0 ? (
+        <TabsContent value={tab}>
+          {shown.length === 0 ? (
             <div className="flex flex-col items-center gap-1.5 px-6 py-7 text-center">
               <b>Brak książek</b>
               <span className="text-[13px] leading-[18px] text-[#52525b]">
@@ -348,11 +346,10 @@ export function Library({
                 </Button>
               )}
             </div>
-          ) : widok === "shelf" ? (
-            // Pięć okładek w rzędzie jak w makiecie, na szerszym oknie więcej tej samej wielkości
+          ) : view === "shelf" ? (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-x-5 gap-y-6 px-6 pt-5 pb-6">
-              {pokazane.map((b) => (
-                <Karta key={b.id} b={b} dodana={b.id === addedId} akcje={akcje} />
+              {shown.map((b) => (
+                <BookCard key={b.id} b={b} added={b.id === addedId} actions={actions} />
               ))}
             </div>
           ) : (
@@ -371,8 +368,8 @@ export function Library({
                   </tr>
                 </thead>
                 <tbody>
-                  {pokazane.map((b) => (
-                    <Wiersz key={b.id} b={b} dodana={b.id === addedId} akcje={akcje} />
+                  {shown.map((b) => (
+                    <TableRow key={b.id} b={b} added={b.id === addedId} actions={actions} />
                   ))}
                 </tbody>
               </table>
@@ -382,7 +379,7 @@ export function Library({
       </Tabs>
 
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 border-t border-black/[.07] px-6 font-mono text-[11px] leading-5 text-muted-foreground">
-        <span>{`widoczne ${pokazane.length} z ${data.books.length} · ${tysiace(pokazane.reduce((a, b) => a + (b.pages ?? 0), 0))} str.`}</span>
+        <span>{`widoczne ${shown.length} z ${data.books.length} · ${thousands(shown.reduce((a, b) => a + (b.pages ?? 0), 0))} str.`}</span>
         <span>ocena gwiazdkami tylko dla przeczytanych</span>
       </div>
     </section>

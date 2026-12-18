@@ -6,7 +6,7 @@ import { minutesNow } from "@/features/calendar/load-calendar";
 import { expandOccurrences, isUpcoming, minutyZStartu, recurrenceDays, type BlockRow, type Occurrence, type Recurrence } from "@/features/calendar/occurrences";
 import { idSchema } from "@/features/calendar/schemas";
 import { addDays, viewRange } from "@/features/calendar/view-range";
-import { stronami } from "@/features/learn/load-learn";
+import { readAllPages } from "@/features/learn/load-learn";
 import type { TaskRow } from "@/features/tasks/model";
 import { buildTodayBlocks, type BlockStatusRow } from "@/features/today/status-model";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -29,7 +29,7 @@ export async function loadProjectCount(supabase: SupabaseClient<Database>, userI
 export async function loadProjectOptions(supabase: SupabaseClient<Database>, userId: string): Promise<ProjectOption[]> {
   // Tylko czekamy: bez modułu lista jest pusta, a Kalendarz ma działać
   await ensureProjects();
-  const projekty = await stronami((pierwszy, ostatni) =>
+  const projekty = await readAllPages((pierwszy, ostatni) =>
     supabase
       .from("projects")
       .select("id, title, status, color")
@@ -75,7 +75,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
 
   const [obszary, projekty, zadania, powiazania, wyjatki, decyzje, listy, dziennik] = await Promise.all([
     supabase.from("project_areas").select("id, name").eq("user_id", userId).order("position", { ascending: true }).order("id", { ascending: true }),
-    stronami((pierwszy, ostatni) => {
+    readAllPages((pierwszy, ostatni) => {
       const zapytanie = supabase.from("projects").select("*, project_milestones(id, name, start_on, end_on)").eq("user_id", userId).is("deleted_at", null);
       return (projectId ? zapytanie.eq("id", projectId) : zapytanie)
         .order("created_at", { ascending: true })
@@ -84,7 +84,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
         .order("id", { referencedTable: "project_milestones", ascending: true })
         .range(pierwszy, ostatni);
     }),
-    stronami((pierwszy, ostatni) => {
+    readAllPages((pierwszy, ostatni) => {
       const zapytanie = supabase
         .from("project_tasks")
         .select("id, project_id, milestone_id, title, status, priority, due_on, done_on, note, updated_at")
@@ -95,12 +95,12 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
         .order("id", { ascending: true })
         .range(pierwszy, ostatni);
     }),
-    stronami((pierwszy, ostatni) => {
+    readAllPages((pierwszy, ostatni) => {
       const zapytanie = supabase.from("project_blocks").select("project_id, origin, blocks(*)").eq("user_id", userId);
       return (projectId ? zapytanie.eq("project_id", projectId) : zapytanie).order("block_id", { ascending: true }).range(pierwszy, ostatni);
     }),
     // Od początku okna bez końca: zadania i przeniesienia w stałym bloku mogą leżeć dowolnie daleko
-    stronami((pierwszy, ostatni) =>
+    readAllPages((pierwszy, ostatni) =>
       supabase
         .from("block_exceptions")
         .select("*")
@@ -110,7 +110,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
         .order("occurrence_date", { ascending: true })
         .range(pierwszy, ostatni),
     ),
-    stronami((pierwszy, ostatni) =>
+    readAllPages((pierwszy, ostatni) =>
       supabase
         .from("block_statuses")
         .select("block_id, occurrence_date, status")
@@ -121,7 +121,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
         .order("block_id", { ascending: true })
         .range(pierwszy, ostatni),
     ),
-    stronami((pierwszy, ostatni) =>
+    readAllPages((pierwszy, ostatni) =>
       supabase
         .from("tasks")
         .select("*")
@@ -153,7 +153,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
     const ich = [...new Set(sprzed.map((w) => w.block_id))];
     const dni = [...new Set(sprzed.map((w) => w.occurrence_date))];
     const [dawneDecyzje, dawneListy] = await Promise.all([
-      stronami((pierwszy, ostatni) =>
+      readAllPages((pierwszy, ostatni) =>
         supabase
           .from("block_statuses")
           .select("block_id, occurrence_date, status")
@@ -165,7 +165,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
           .order("block_id", { ascending: true })
           .range(pierwszy, ostatni),
       ),
-      stronami((pierwszy, ostatni) =>
+      readAllPages((pierwszy, ostatni) =>
         supabase
           .from("tasks")
           .select("*")
@@ -186,7 +186,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
   const bloki = new Map<string, BlockRow>(powiazania.map((p) => [p.blocks.id, p.blocks]));
   const brakujace = [...new Set(listy.filter((w) => w.project_task_id && znaneZadania.has(w.project_task_id)).map((w) => w.block_id))].filter((id) => !bloki.has(id));
   if (brakujace.length > 0) {
-    const inne = await stronami((pierwszy, ostatni) =>
+    const inne = await readAllPages((pierwszy, ostatni) =>
       supabase.from("blocks").select("*").eq("user_id", userId).in("id", brakujace).order("id", { ascending: true }).range(pierwszy, ostatni),
     );
     for (const b of inne) bloki.set(b.id, b);

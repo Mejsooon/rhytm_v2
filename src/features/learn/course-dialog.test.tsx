@@ -2,239 +2,239 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { router, toast, akcje } = vi.hoisted(() => ({
+const { router, toast, actions } = vi.hoisted(() => ({
   router: { refresh: vi.fn(), replace: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
-  akcje: {
+  actions: {
     addCourse: vi.fn(), loadStudyBusy: vi.fn(), completeNext: vi.fn(), changeCourse: vi.fn(), undoCourse: vi.fn(), dropLessonTime: vi.fn(),
     setLearnGoal: vi.fn(),
   },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("./course-actions", () => akcje);
+vi.mock("./course-actions", () => actions);
 
 import type { BusySlot } from "./course-model";
 import { CoursesView } from "./courses-view";
-import { kurs, KURSY, learnData } from "./test-data";
+import { makeCourse, COURSES, learnData } from "./test-data";
 
-const UNDO = { id: "nowy" };
+const UNDO = { id: "new" };
 beforeEach(() => {
   vi.resetAllMocks();
-  akcje.addCourse.mockResolvedValue({ ok: true, id: "nowy", undo: UNDO, updatedAt: "v1" });
-  akcje.changeCourse.mockResolvedValue({ ok: true, undo: UNDO, updatedAt: "v1" });
-  akcje.undoCourse.mockResolvedValue({ ok: true });
-  akcje.loadStudyBusy.mockResolvedValue({ ok: true, busy: [] });
+  actions.addCourse.mockResolvedValue({ ok: true, id: "new", undo: UNDO, updatedAt: "v1" });
+  actions.changeCourse.mockResolvedValue({ ok: true, undo: UNDO, updatedAt: "v1" });
+  actions.undoCourse.mockResolvedValue({ ok: true });
+  actions.loadStudyBusy.mockResolvedValue({ ok: true, busy: [] });
 });
 
-const pole = (name: string | RegExp) => screen.getByRole("textbox", { name });
-const przycisk = (name: string | RegExp) => screen.getByRole("button", { name });
-const dzien = przycisk;
-const dodaj = () => within(screen.getByRole("dialog")).getByRole("button", { name: "Dodaj kurs" });
-const bledy = () => screen.getAllByRole("alert").map((e) => e.textContent);
-// Zajęty wtorek 17.11 o podanej godzinie
-const zajete = (startMin: number): BusySlot[] => [{ day: "2026-11-17", startMin, endMin: startMin + 60, title: "Bieg 10 km" }];
+const field = (name: string | RegExp) => screen.getByRole("textbox", { name });
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const day = button;
+const add = () => within(screen.getByRole("dialog")).getByRole("button", { name: "Dodaj kurs" });
+const errors = () => screen.getAllByRole("alert").map((e) => e.textContent);
+// Busy on Tuesday 17.11 at the given time
+const busyAt = (startMin: number): BusySlot[] => [{ day: "2026-11-17", startMin, endMin: startMin + 60, title: "Bieg 10 km" }];
 
-async function otworz(nazwa = "Kryptografia") {
+async function open(name = "Kryptografia") {
   const user = userEvent.setup();
-  const ekran = render(<CoursesView data={learnData()} openCourse={null} />);
+  const view = render(<CoursesView data={learnData()} openCourse={null} />);
   await user.click(screen.getAllByRole("button", { name: "Dodaj kurs" })[0]);
-  if (nazwa) await user.type(pole("Nazwa kursu"), nazwa);
-  return { user, ekran };
+  if (name) await user.type(field("Nazwa kursu"), name);
+  return { user, view };
 }
 
-describe("lista lekcji", () => {
-  it("wklejona ustawia i blokuje liczbę, a zapis niesie nazwy bez numerów i czasów", async () => {
-    const { user } = await otworz();
-    await user.type(pole("Liczba lekcji"), "24");
-    await user.click(przycisk("Wklej listę lekcji"));
-    await user.click(pole("Lista lekcji"));
+describe("lesson list", () => {
+  it("a pasted one sets and locks the count, and the save carries names without numbers and times", async () => {
+    const { user } = await open();
+    await user.type(field("Liczba lekcji"), "24");
+    await user.click(button("Wklej listę lekcji"));
+    await user.click(field("Lista lekcji"));
     await user.paste("1. Wprowadzenie 08:24\n2. Szyfry klasyczne 12:10\n\nLekcja 3\n4. Funkcje skrótu 09:37\n5. TLS");
-    expect(pole("Liczba lekcji")).toHaveValue("5");
-    expect(pole("Liczba lekcji")).toBeDisabled();
+    expect(field("Liczba lekcji")).toHaveValue("5");
+    expect(field("Liczba lekcji")).toBeDisabled();
     expect(screen.getByText("i 2 kolejne")).toBeInTheDocument();
 
-    await user.click(dodaj());
-    expect(akcje.addCourse).toHaveBeenCalledExactlyOnceWith({
+    await user.click(add());
+    expect(actions.addCourse).toHaveBeenCalledExactlyOnceWith({
       title: "Kryptografia", platform: "Udemy", lessonMin: 30, due: null, status: "plan", plan: null,
       lessons: ["Wprowadzenie", "Szyfry klasyczne", "", "Funkcje skrótu", "TLS"],
     });
   });
 
-  it("same czasy to nie lekcje", async () => {
-    const { user } = await otworz();
-    await user.click(przycisk("Wklej listę lekcji"));
-    await user.click(pole("Lista lekcji"));
+  it("times alone are not lessons", async () => {
+    const { user } = await open();
+    await user.click(button("Wklej listę lekcji"));
+    await user.click(field("Lista lekcji"));
     await user.paste("08:24\n12:10\n\n");
-    await user.click(dodaj());
-    expect(bledy()).toEqual(["Wklej przynajmniej jedną lekcję."]);
-    expect(pole("Lista lekcji")).toHaveFocus();
-    expect(akcje.addCourse).not.toHaveBeenCalled();
+    await user.click(add());
+    expect(errors()).toEqual(["Wklej przynajmniej jedną lekcję."]);
+    expect(field("Lista lekcji")).toHaveFocus();
+    expect(actions.addCourse).not.toHaveBeenCalled();
   });
 
-  it("501 lekcji: błąd od razu i brak zapisu", async () => {
-    const { user } = await otworz();
-    await user.click(przycisk("Wklej listę lekcji"));
-    await user.click(pole("Lista lekcji"));
+  it("501 lessons: an error at once and no save", async () => {
+    const { user } = await open();
+    await user.click(button("Wklej listę lekcji"));
+    await user.click(field("Lista lekcji"));
     await user.paste(Array.from({ length: 501 }, (_, i) => `Temat ${i + 1}`).join("\n"));
-    expect(bledy()).toEqual(["Lista ma 501 lekcji, limit to 500."]);
-    await user.click(dodaj());
-    expect(akcje.addCourse).not.toHaveBeenCalled();
+    expect(errors()).toEqual(["Lista ma 501 lekcji, limit to 500."]);
+    await user.click(add());
+    expect(actions.addCourse).not.toHaveBeenCalled();
   });
 
-  it("„Podam samą liczbę” zostawia liczbę z listy", async () => {
-    const { user } = await otworz();
-    await user.click(przycisk("Wklej listę lekcji"));
-    await user.click(pole("Lista lekcji"));
+  it("\"Podam samą liczbę\" keeps the count from the list", async () => {
+    const { user } = await open();
+    await user.click(button("Wklej listę lekcji"));
+    await user.click(field("Lista lekcji"));
     await user.paste("A\nB\nC");
-    await user.click(przycisk("Podam samą liczbę"));
-    expect(pole("Liczba lekcji")).toHaveValue("3");
-    expect(pole("Liczba lekcji")).toBeEnabled();
-    await user.click(dodaj());
-    expect(akcje.addCourse.mock.calls[0][0].lessons).toEqual(["", "", ""]);
+    await user.click(button("Podam samą liczbę"));
+    expect(field("Liczba lekcji")).toHaveValue("3");
+    expect(field("Liczba lekcji")).toBeEnabled();
+    await user.click(add());
+    expect(actions.addCourse.mock.calls[0][0].lessons).toEqual(["", "", ""]);
   });
 });
 
-describe("bloki nauki", () => {
-  async function zBlokami() {
-    const w = await otworz();
-    await w.user.type(pole("Liczba lekcji"), "10");
-    await w.user.click(screen.getByRole("switch", { name: /Zaplanuj bloki/ }));
-    return w;
+describe("study blocks", () => {
+  async function withBlocks() {
+    const result = await open();
+    await result.user.type(field("Liczba lekcji"), "10");
+    await result.user.click(screen.getByRole("switch", { name: /Zaplanuj bloki/ }));
+    return result;
   }
 
-  it("podpowiada wolny termin i zapisuje go", async () => {
-    akcje.loadStudyBusy.mockResolvedValue({ ok: true, busy: [1140, 1080].flatMap(zajete) });
-    const { user } = await zBlokami();
-    await waitFor(() => expect(dzien("poniedziałek")).toHaveAttribute("aria-pressed", "true"));
+  it("suggests free times and saves them", async () => {
+    actions.loadStudyBusy.mockResolvedValue({ ok: true, busy: [1140, 1080].flatMap(busyAt) });
+    const { user } = await withBlocks();
+    await waitFor(() => expect(day("poniedziałek")).toHaveAttribute("aria-pressed", "true"));
     expect(screen.getByText(/jest wolny/)).toBeInTheDocument();
-    await user.click(dodaj());
-    expect(akcje.addCourse.mock.calls[0][0].plan).toEqual({ days: [1, 3], startMin: 1140, durationMin: 45 });
+    await user.click(add());
+    expect(actions.addCourse.mock.calls[0][0].plan).toEqual({ days: [1, 3], startMin: 1140, durationMin: 45 });
     expect(toast.mock.lastCall![0]).toBe("Dodano kurs „Kryptografia” · bloki: pn i śr, 19:00, od startu kursu");
   });
 
-  it("spóźniona zajętość nie zmienia wybranego terminu, tylko ostrzega", async () => {
-    let koniec!: (w: unknown) => void;
-    akcje.loadStudyBusy.mockReturnValue(new Promise((r) => (koniec = r)));
-    const { user } = await zBlokami();
+  it("a late busy answer does not change the chosen times, only warns", async () => {
+    let resolve!: (result: unknown) => void;
+    actions.loadStudyBusy.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { user } = await withBlocks();
     expect(screen.queryByText(/jest wolny/)).toBeNull();
-    await user.click(dzien("czwartek"));
-    await act(async () => koniec({ ok: true, busy: zajete(1140) }));
-    expect(dzien("wtorek")).toHaveAttribute("aria-pressed", "true");
-    expect(dzien("czwartek")).toHaveAttribute("aria-pressed", "false");
+    await user.click(day("czwartek"));
+    await act(async () => resolve({ ok: true, busy: busyAt(1140) }));
+    expect(day("wtorek")).toHaveAttribute("aria-pressed", "true");
+    expect(day("czwartek")).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByText("Wt 19:00 zajmuje „Bieg 10 km”. Możesz zapisać mimo to.")).toBeInTheDocument();
-    await user.click(dodaj());
-    expect(akcje.addCourse.mock.calls[0][0].plan).toEqual({ days: [2], startMin: 1140, durationMin: 45 });
+    await user.click(add());
+    expect(actions.addCourse.mock.calls[0][0].plan).toEqual({ days: [2], startMin: 1140, durationMin: 45 });
   });
 
-  it("bez odpowiedzi Kalendarza zapis działa", async () => {
-    akcje.loadStudyBusy.mockRejectedValue(new Error("sieć"));
-    const { user } = await zBlokami();
+  it("saving works without an answer from the Calendar", async () => {
+    actions.loadStudyBusy.mockRejectedValue(new Error("sieć"));
+    const { user } = await withBlocks();
     expect(screen.queryByText(/jest wolny/)).toBeNull();
-    await user.click(dodaj());
-    expect(akcje.addCourse.mock.calls[0][0].plan).toEqual({ days: [2, 4], startMin: 1140, durationMin: 45 });
+    await user.click(add());
+    expect(actions.addCourse.mock.calls[0][0].plan).toEqual({ days: [2, 4], startMin: 1140, durationMin: 45 });
   });
 
-  it("bez dni nic nie zapisuje", async () => {
-    const { user } = await zBlokami();
-    await user.click(dzien("wtorek"));
-    await user.click(dzien("czwartek"));
-    await user.click(dodaj());
-    expect(bledy()).toEqual(["Wybierz przynajmniej jeden dzień."]);
-    expect(akcje.addCourse).not.toHaveBeenCalled();
+  it("saves nothing without days", async () => {
+    const { user } = await withBlocks();
+    await user.click(day("wtorek"));
+    await user.click(day("czwartek"));
+    await user.click(add());
+    expect(errors()).toEqual(["Wybierz przynajmniej jeden dzień."]);
+    expect(actions.addCourse).not.toHaveBeenCalled();
   });
 
-  it("blok przez północ i zła godzina nie zapisują się", async () => {
-    const { user } = await zBlokami();
-    for (const godzina of ["23:30", "25:00"]) {
-      await user.clear(pole("Godzina"));
-      await user.type(pole("Godzina"), godzina);
-      await user.click(dodaj());
-      expect(bledy()).toEqual(["Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą."]);
-      expect(pole("Godzina")).toHaveFocus();
+  it("a block across midnight and a bad time are not saved", async () => {
+    const { user } = await withBlocks();
+    for (const time of ["23:30", "25:00"]) {
+      await user.clear(field("Godzina"));
+      await user.type(field("Godzina"), time);
+      await user.click(add());
+      expect(errors()).toEqual(["Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą."]);
+      expect(field("Godzina")).toHaveFocus();
     }
-    expect(akcje.addCourse).not.toHaveBeenCalled();
-    // Wyłączone bloki nie blokują zapisu
+    expect(actions.addCourse).not.toHaveBeenCalled();
+    // Switched-off blocks do not stop the save
     await user.click(screen.getByRole("switch", { name: /Zaplanuj bloki/ }));
-    await user.click(dodaj());
-    expect(akcje.addCourse.mock.calls[0][0].plan).toBeNull();
+    await user.click(add());
+    expect(actions.addCourse.mock.calls[0][0].plan).toBeNull();
   });
 });
 
-describe("zapis", () => {
-  it("puste pola: błędy, fokus na pierwszym i brak zapisu", async () => {
-    const { user } = await otworz("");
-    await user.clear(pole("Długość lekcji"));
-    await user.click(dodaj());
-    expect(bledy()).toEqual(["Wpisz nazwę kursu.", "Podaj liczbę od 1 do 500.", "Podaj od 5 do 480 minut."]);
-    expect(pole("Nazwa kursu")).toHaveFocus();
-    expect(akcje.addCourse).not.toHaveBeenCalled();
+describe("saving", () => {
+  it("empty fields: errors, focus on the first one and no save", async () => {
+    const { user } = await open("");
+    await user.clear(field("Długość lekcji"));
+    await user.click(add());
+    expect(errors()).toEqual(["Wpisz nazwę kursu.", "Podaj liczbę od 1 do 500.", "Podaj od 5 do 480 minut."]);
+    expect(field("Nazwa kursu")).toHaveFocus();
+    expect(actions.addCourse).not.toHaveBeenCalled();
   });
 
-  it("podwójny Enter dodaje jeden kurs; zaczęty trafia do „Kontynuuj naukę”, a „Cofnij” go usuwa", async () => {
-    const { user, ekran } = await otworz();
-    await user.type(pole("Liczba lekcji"), "10");
+  it("a double Enter adds one course; a started one goes to \"Kontynuuj naukę\", and \"Cofnij\" removes it", async () => {
+    const { user, view } = await open();
+    await user.type(field("Liczba lekcji"), "10");
     await user.click(screen.getByRole("radio", { name: "Zaczynam teraz" }));
-    fireEvent.keyDown(pole("Nazwa kursu"), { key: "Enter" });
-    fireEvent.keyDown(pole("Nazwa kursu"), { key: "Enter" });
+    fireEvent.keyDown(field("Nazwa kursu"), { key: "Enter" });
+    fireEvent.keyDown(field("Nazwa kursu"), { key: "Enter" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(akcje.addCourse).toHaveBeenCalledTimes(1);
+    expect(actions.addCourse).toHaveBeenCalledTimes(1);
 
-    ekran.rerender(<CoursesView data={learnData({ courses: [...KURSY, kurs({ id: "nowy", title: "Kryptografia" })] })} openCourse={null} />);
+    view.rerender(<CoursesView data={learnData({ courses: [...COURSES, makeCourse({ id: "new", title: "Kryptografia" })] })} openCourse={null} />);
     expect(screen.getByRole("heading", { name: "Kryptografia" })).toBeInTheDocument();
     await act(async () => toast.mock.lastCall![1].action.onClick());
-    expect(akcje.undoCourse).toHaveBeenCalledExactlyOnceWith(UNDO);
+    expect(actions.undoCourse).toHaveBeenCalledExactlyOnceWith(UNDO);
   });
 
-  it("planowany otwiera swoją zakładkę, także gdy szukanie go ukrywa", async () => {
+  it("a planned one opens its tab, also when the search hides it", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<CoursesView data={learnData()} openCourse={null} />);
-    await user.type(pole("Szukaj kursu"), "Python");
-    await user.click(przycisk("Dodaj kurs"));
-    await user.type(pole("Nazwa kursu"), "Kryptografia");
-    await user.type(pole("Liczba lekcji"), "10{Enter}");
-    rerender(<CoursesView data={learnData({ courses: [...KURSY, kurs({ id: "nowy", title: "Kryptografia", status: "plan" })] })} openCourse={null} />);
+    await user.type(field("Szukaj kursu"), "Python");
+    await user.click(button("Dodaj kurs"));
+    await user.type(field("Nazwa kursu"), "Kryptografia");
+    await user.type(field("Liczba lekcji"), "10{Enter}");
+    rerender(<CoursesView data={learnData({ courses: [...COURSES, makeCourse({ id: "new", title: "Kryptografia", status: "plan" })] })} openCourse={null} />);
     expect(await screen.findByRole("button", { name: "Otwórz kurs: Kryptografia" })).toBeInTheDocument();
   });
 
-  it("odmowa serwera zostawia okno z danymi", async () => {
-    akcje.addCourse.mockResolvedValue({ ok: false, message: "Brak sieci" });
-    const { user } = await otworz();
-    await user.type(pole("Liczba lekcji"), "10{Enter}");
+  it("a server refusal leaves the dialog with its data", async () => {
+    actions.addCourse.mockResolvedValue({ ok: false, message: "Brak sieci" });
+    const { user } = await open();
+    await user.type(field("Liczba lekcji"), "10{Enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent("Brak sieci");
-    expect(pole("Nazwa kursu")).toHaveValue("Kryptografia");
+    expect(field("Nazwa kursu")).toHaveValue("Kryptografia");
   });
 });
 
-describe("edycja", () => {
-  async function edytuj(c = kurs({ title: "Git", due: "2026-11-01", updatedAt: "v0" })) {
+describe("editing", () => {
+  async function edit(c = makeCourse({ title: "Git", due: "2026-11-01", updatedAt: "v0" })) {
     const user = userEvent.setup();
     render(<CoursesView data={learnData({ courses: [c] })} openCourse={null} />);
-    await user.click(przycisk("Akcje: Git"));
+    await user.click(button("Akcje: Git"));
     await user.click(screen.getByRole("menuitem", { name: "Edytuj" }));
     return user;
   }
 
-  it("zapisuje dane kursu, a miniony termin może zostać", async () => {
-    const user = await edytuj();
+  it("saves the course details, and a past due date may stay", async () => {
+    const user = await edit();
     expect(screen.queryByRole("textbox", { name: "Liczba lekcji" })).toBeNull();
-    await user.clear(pole("Długość lekcji"));
-    await user.type(pole("Długość lekcji"), "45");
+    await user.clear(field("Długość lekcji"));
+    await user.type(field("Długość lekcji"), "45");
     await user.click(screen.getByRole("radio", { name: "YouTube" }));
-    await user.click(przycisk("Zapisz zmiany"));
-    expect(akcje.changeCourse).toHaveBeenCalledExactlyOnceWith("k", { kind: "details", title: "Git", platform: "YouTube", lessonMin: 45, due: "2026-11-01" }, "v0");
+    await user.click(button("Zapisz zmiany"));
+    expect(actions.changeCourse).toHaveBeenCalledExactlyOnceWith("k", { kind: "details", title: "Git", platform: "YouTube", lessonMin: 45, due: "2026-11-01" }, "v0");
     expect(toast.mock.lastCall![0]).toBe("Zapisano „Git”");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("termin da się usunąć, a nieudany zapis nie zamyka okna", async () => {
-    akcje.changeCourse.mockResolvedValue({ ok: false, message: "Kurs zmienił się w innym oknie. Odśwież stronę." });
-    const user = await edytuj();
-    await user.click(przycisk("Wyczyść „Ukończ do”"));
-    await user.click(przycisk("Zapisz zmiany"));
-    expect(akcje.changeCourse.mock.calls[0][1].due).toBeNull();
+  it("the due date can be removed, and a failed save does not close the dialog", async () => {
+    actions.changeCourse.mockResolvedValue({ ok: false, message: "Kurs zmienił się w innym oknie. Odśwież stronę." });
+    const user = await edit();
+    await user.click(button("Wyczyść „Ukończ do”"));
+    await user.click(button("Zapisz zmiany"));
+    expect(actions.changeCourse.mock.calls[0][1].due).toBeNull();
     expect(toast.error).toHaveBeenCalledWith("Kurs zmienił się w innym oknie. Odśwież stronę.");
     expect(screen.getByRole("dialog", { name: "Edytuj kurs" })).toBeInTheDocument();
-    expect(przycisk("Zapisz zmiany")).toBeEnabled();
+    expect(button("Zapisz zmiany")).toBeEnabled();
   });
 });

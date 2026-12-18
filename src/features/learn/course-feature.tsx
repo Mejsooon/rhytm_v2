@@ -1,6 +1,5 @@
 "use client";
 
-// 02 · Kontynuuj naukę (CMLearnCourses .kn): kafel kursu, następna lekcja, postęp i cztery kolejne lekcje.
 import Link from "next/link";
 import { Calendar, Check } from "lucide-react";
 
@@ -14,10 +13,10 @@ import { cn } from "@/lib/utils";
 import { lessonName } from "./course-model";
 import { blockLabel, courseInitials, PLATFORM_ICON, type Course, type LearnData } from "./model";
 
-// Stała funkcja: nowa przy każdym renderze uruchamiałaby efekty licznika
-const PROCENT = (v: number) => `${v}%`;
+// A constant function: a new one on every render would restart the counter effects
+const PERCENT = (v: number) => `${v}%`;
 const TH = "h-10 bg-[#fafafa] text-left font-mono text-[11px] font-medium tracking-[.07em] text-muted-foreground uppercase first:pl-6 last:pr-6";
-const LICZBA = "font-mono text-[12.5px] tabular-nums";
+const NUMBER = "font-mono text-[12.5px] tabular-nums";
 
 export function CourseFeature({
   data,
@@ -34,7 +33,7 @@ export function CourseFeature({
   onOpen: (c: Course) => void;
   onAdd: () => void;
 }) {
-  const wTrakcie = data.courses.filter((x) => x.status === "active");
+  const active = data.courses.filter((x) => x.status === "active");
   const pct = c ? Math.round((c.done / c.lessons.length) * 100) : 0;
 
   return (
@@ -45,7 +44,7 @@ export function CourseFeature({
           <b>Kontynuuj naukę</b>
         </span>
         {c && (
-          // Przy wielu kursach przyciski schodzą do kolejnych rzędów; linie między nimi to tło w odstępach
+          // With many courses the buttons wrap into more rows; the lines between them are the background in the gaps
           <ToggleGroup
             type="single"
             aria-label="Kurs do kontynuowania"
@@ -53,7 +52,7 @@ export function CourseFeature({
             onValueChange={(v) => v && onPick(v)}
             className={cn(SEG, "min-w-0 flex-wrap gap-px bg-[#e5e5e5] bg-clip-padding")}
           >
-            {wTrakcie.map((x) => (
+            {active.map((x) => (
               <ToggleGroupItem key={x.id} value={x.id} title={x.title} className={cn(SEG_ITEM, "h-7 flex-auto gap-[7px] border-l-0 bg-white px-2.5 text-[13px] hover:bg-[#f7f7f7] data-[state=on]:bg-[#f0f0f0]")}>
                 <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: PLATFORM_ICON[x.platform].color }} />
                 <span className="max-w-[154px] truncate">{x.title}</span>
@@ -94,7 +93,7 @@ export function CourseFeature({
                   {"Następna lekcja · "}
                   <b>{`${c.done + 1} z ${c.lessons.length}`}</b>
                 </span>
-                {/* Klucz z numeru: nowa lekcja wsuwa się w miejsce ukończonej */}
+                {/* Keyed by number: the new lesson slides into the place of the finished one */}
                 <b key={`${c.id}|${c.done}`} title={c.lessons[c.done] || undefined} className="animate-[rh-pc_.35s_cubic-bezier(.16,1,.3,1)] truncate text-sm leading-5 font-semibold">
                   {c.lessons[c.done] ? `Lekcja ${c.done + 1}: ${c.lessons[c.done]}` : lessonName(c, c.done)}
                 </b>
@@ -116,7 +115,7 @@ export function CourseFeature({
                   </b>
                   {` z ${c.lessons.length} · `}
                   <b>
-                    <NumberTicker value={pct} format={PROCENT} />
+                    <NumberTicker value={pct} format={PERCENT} />
                   </b>
                 </span>
               </div>
@@ -142,14 +141,14 @@ export function CourseFeature({
             </thead>
             <tbody>
               {c.lessons.slice(c.done + 1, c.done + 5).map((_, i) => {
-                const nr = c.done + 1 + i;
+                const number = c.done + 1 + i;
                 return (
-                  <tr key={`${c.id}|${nr}`} className="group/l animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both] border-t border-black/[.07] hover:bg-[#fcfcfb]">
-                    <td className={cn(LICZBA, "h-11 pl-6 text-muted-foreground group-first/l:text-[#2f5239]")}>{String(nr + 1).padStart(2, "0")}</td>
-                    <td className="h-11 truncate group-first/l:font-medium" title={lessonName(c, nr)}>
-                      {lessonName(c, nr)}
+                  <tr key={`${c.id}|${number}`} className="group/l animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both] border-t border-black/[.07] hover:bg-[#fcfcfb]">
+                    <td className={cn(NUMBER, "h-11 pl-6 text-muted-foreground group-first/l:text-[#2f5239]")}>{String(number + 1).padStart(2, "0")}</td>
+                    <td className="h-11 truncate group-first/l:font-medium" title={lessonName(c, number)}>
+                      {lessonName(c, number)}
                     </td>
-                    <td className={cn(LICZBA, "h-11 pr-6 text-right whitespace-nowrap")}>{`${c.lessonMin} min`}</td>
+                    <td className={cn(NUMBER, "h-11 pr-6 text-right whitespace-nowrap")}>{`${c.lessonMin} min`}</td>
                   </tr>
                 );
               })}

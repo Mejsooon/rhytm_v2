@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { BlockProject, CalendarData } from "@/features/calendar/load-calendar";
-import { stronami } from "@/features/learn/load-learn";
+import { readAllPages } from "@/features/learn/load-learn";
 import { loadModules } from "@/features/modules/load-modules";
 import type { Database } from "@/types/database";
 import { loadProjectOptions } from "./load-projects";
@@ -24,7 +24,7 @@ export async function loadCalendarProjects(
       console.error("loadCalendarProjects: lista", e);
       return [];
     }),
-    stronami((pierwszy, ostatni) => {
+    readAllPages((pierwszy, ostatni) => {
       const zapytanie = supabase
         .from("project_blocks")
         .select("block_id, origin, projects!inner(id, title, status, color), blocks!inner(id)")
@@ -38,7 +38,7 @@ export async function loadCalendarProjects(
       return [];
     }),
     supabase.from("project_settings").select("category_id").eq("user_id", userId).maybeSingle(),
-    stronami((pierwszy, ostatni) => {
+    readAllPages((pierwszy, ostatni) => {
       const zapytanie = supabase
         .from("tasks")
         .select("project_task_id, project_tasks!inner(project_milestones(name), projects!inner(id, title, status, color))")

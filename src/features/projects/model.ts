@@ -586,7 +586,7 @@ export function projectReadout(p: Project, d: ProjectsData): Readout[] {
       // wynik „14/24” stoi obok, w „Postępie”
       v: c.label.split(" · ")[0],
       u: "",
-      nazwa: true,
+      name: true,
       bar: null,
       ...kondycja,
       tone: koniec || c.key === "ok" ? "up" : c.key === "risk" || c.key === "late" ? "dn" : null,
