@@ -79,7 +79,7 @@ function recipesReadout(data: FoodData, library: Product[], index: FoodIndex): R
       k: "Najczęściej",
       v: first ? word(first.name) : "—",
       u: "",
-      nazwa: true,
+      name: true,
       d: first ? `${first.cooked}× ${month}` : "jeszcze nic",
       sub: second ? `potem ${word(second.name)} ${second.cooked}×` : first ? "" : month,
       rows: [{ k: "Liczone od", v: `1.${data.today.slice(5, 7)}` }],

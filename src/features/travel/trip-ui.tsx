@@ -5,7 +5,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ETYKIETA } from "@/features/learn/genres-dialog";
+import { LABEL } from "@/features/learn/genres-dialog";
 import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
 import { FLD, POLE, SEG } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
@@ -67,7 +67,7 @@ export function SidePanel({
 export function Field({ id, label, unit, className, ...props }: ComponentProps<typeof Input> & { id: string; label: string; unit?: string }) {
   return (
     <div className={FLD}>
-      <label htmlFor={id} className={ETYKIETA}>
+      <label htmlFor={id} className={LABEL}>
         {label}
       </label>
       <span className="relative block">
@@ -109,7 +109,7 @@ export function Segment<T extends string>({
 export function AccountChips({ label, accounts, value, onChange }: { label: string; accounts: TripPage["accounts"]; value: string; onChange: (id: string) => void }) {
   return (
     <div className={FLD}>
-      <span className={ETYKIETA}>{label}</span>
+      <span className={LABEL}>{label}</span>
       <ToggleGroup type="single" aria-label={label} value={value} onValueChange={(v) => v && onChange(v)} spacing={1.5} className="w-full flex-wrap">
         {accounts.map((a) => (
           <ToggleGroupItem key={a.id} value={a.id} className={cn(CHIP, "max-w-full font-medium")}>

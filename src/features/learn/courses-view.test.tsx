@@ -2,268 +2,266 @@ import { act, render, renderHook, screen, waitFor, within } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { router, toast, akcje } = vi.hoisted(() => ({
+const { router, toast, actions } = vi.hoisted(() => ({
   router: { refresh: vi.fn(), replace: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
-  akcje: { completeNext: vi.fn(), changeCourse: vi.fn(), undoCourse: vi.fn(), dropLessonTime: vi.fn(), setLearnGoal: vi.fn() },
+  actions: { completeNext: vi.fn(), changeCourse: vi.fn(), undoCourse: vi.fn(), dropLessonTime: vi.fn(), setLearnGoal: vi.fn() },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("./course-actions", () => akcje);
+vi.mock("./course-actions", () => actions);
 
 import { CoursesView, useCourseActions, useCoursePanel } from "./courses-view";
-import { kurs, KURSY, learnData } from "./test-data";
+import { makeCourse, COURSES, learnData } from "./test-data";
 
 const UNDO = { id: "u" };
-const DANE = learnData();
+const DATA = learnData();
 beforeEach(() => {
   vi.resetAllMocks();
-  // Każdy zapis nadaje kursowi nową wersję: v1, v2…
+  // Every save gives the course a new version: v1, v2…
   let v = 0;
-  const zapis = async () => ({ ok: true, undo: UNDO, updatedAt: `v${++v}` });
-  akcje.completeNext.mockImplementation(zapis);
-  akcje.changeCourse.mockImplementation(zapis);
-  akcje.undoCourse.mockResolvedValue({ ok: true });
-  akcje.dropLessonTime.mockResolvedValue({ ok: true });
-  akcje.setLearnGoal.mockResolvedValue({ ok: true });
+  const saveResult = async () => ({ ok: true, undo: UNDO, updatedAt: `v${++v}` });
+  actions.completeNext.mockImplementation(saveResult);
+  actions.changeCourse.mockImplementation(saveResult);
+  actions.undoCourse.mockResolvedValue({ ok: true });
+  actions.dropLessonTime.mockResolvedValue({ ok: true });
+  actions.setLearnGoal.mockResolvedValue({ ok: true });
 });
 
-type Wynik = { ok: boolean; message?: string; undo?: unknown; updatedAt?: string };
-// Zapis, na który odpowiada test
-function odroczony() {
-  let koniec!: (w: Wynik) => void;
-  const obietnica = new Promise<Wynik>((r) => (koniec = r));
-  return { obietnica, koniec };
+type Result = { ok: boolean; message?: string; undo?: unknown; updatedAt?: string };
+function deferred() {
+  let resolve!: (result: Result) => void;
+  const promise = new Promise<Result>((r) => (resolve = r));
+  return { promise, resolve };
 }
-const pokaz = (o: Parameters<typeof learnData>[0] = {}, openCourse: string | null = null) => render(<CoursesView data={learnData(o)} openCourse={openCourse} />);
-const karta = (nazwa: RegExp) => within(screen.getByRole("region", { name: nazwa }));
-const przycisk = (nazwa: string | RegExp) => screen.getByRole("button", { name: nazwa });
-// Przyciski ostatniego toastu
-const opcje = () => toast.mock.lastCall![1] as { action: { label: string; onClick: () => Promise<void> }; cancel?: { label: string; onClick: () => Promise<void> } };
-const wersja = (id: string) => KURSY.find((c) => c.id === id)!.updatedAt;
+const show = (o: Parameters<typeof learnData>[0] = {}, openCourse: string | null = null) => render(<CoursesView data={learnData(o)} openCourse={openCourse} />);
+const card = (name: RegExp) => within(screen.getByRole("region", { name }));
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const options = () => toast.mock.lastCall![1] as { action: { label: string; onClick: () => Promise<void> }; cancel?: { label: string; onClick: () => Promise<void> } };
+const version = (id: string) => COURSES.find((c) => c.id === id)!.updatedAt;
 
-describe("Ukończ lekcję", () => {
-  it("dwa szybkie kliknięcia: dwa zapisy po kolei i dwie lekcje", async () => {
+describe("finishing a lesson", () => {
+  it("two quick clicks: two saves one after another and two lessons", async () => {
     const user = userEvent.setup();
-    const pierwszy = odroczony();
-    akcje.completeNext.mockReturnValueOnce(pierwszy.obietnica);
-    pokaz();
+    const first = deferred();
+    actions.completeNext.mockReturnValueOnce(first.promise);
+    show();
 
-    await user.dblClick(przycisk("Ukończ lekcję"));
+    await user.dblClick(button("Ukończ lekcję"));
     expect(screen.getByText("Lekcja 17: Burp Suite — Intruder")).toBeInTheDocument();
-    await waitFor(() => expect(akcje.completeNext).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(actions.completeNext).toHaveBeenCalledTimes(1));
 
-    await act(async () => pierwszy.koniec({ ok: true, undo: UNDO, updatedAt: "pierwszy" }));
-    expect(akcje.completeNext.mock.calls).toEqual([["jpt"], ["jpt"]]);
+    await act(async () => first.resolve({ ok: true, undo: UNDO, updatedAt: "first" }));
+    expect(actions.completeNext.mock.calls).toEqual([["jpt"], ["jpt"]]);
     expect(screen.getByText("Lekcja 17: Burp Suite — Intruder")).toBeInTheDocument();
     expect(toast.mock.calls.map((c) => c[0])).toEqual(["Ukończono: Burp Suite — podstawy", "Ukończono: Burp Suite — Repeater"]);
   });
 
-  it("nowe dane między zapisami nie liczą lekcji drugi raz", async () => {
+  it("new data between the saves does not count a lesson twice", async () => {
     const user = userEvent.setup();
-    const drugi = odroczony();
-    akcje.completeNext.mockResolvedValueOnce({ ok: true, undo: UNDO, updatedAt: "v2" }).mockReturnValueOnce(drugi.obietnica);
-    const { rerender } = pokaz();
-    await user.dblClick(przycisk("Ukończ lekcję"));
+    const second = deferred();
+    actions.completeNext.mockResolvedValueOnce({ ok: true, undo: UNDO, updatedAt: "v2" }).mockReturnValueOnce(second.promise);
+    const { rerender } = show();
+    await user.dblClick(button("Ukończ lekcję"));
 
-    const po = (done: number, updatedAt: string) => learnData({ courses: KURSY.map((c) => (c.id === "jpt" ? { ...c, done, updatedAt } : c)) });
-    rerender(<CoursesView data={po(15, "v2")} openCourse={null} />);
+    const after = (done: number, updatedAt: string) => learnData({ courses: COURSES.map((c) => (c.id === "jpt" ? { ...c, done, updatedAt } : c)) });
+    rerender(<CoursesView data={after(15, "v2")} openCourse={null} />);
     expect(screen.getByText(/^Lekcja 17:/)).toBeInTheDocument();
-    rerender(<CoursesView data={po(16, "v3")} openCourse={null} />);
-    await act(async () => drugi.koniec({ ok: true, undo: UNDO, updatedAt: "v3" }));
+    rerender(<CoursesView data={after(16, "v3")} openCourse={null} />);
+    await act(async () => second.resolve({ ok: true, undo: UNDO, updatedAt: "v3" }));
     expect(screen.getByText(/^Lekcja 17:/)).toBeInTheDocument();
   });
 
-  it("nieudany zapis oddaje lekcję i pokazuje błąd", async () => {
+  it("a failed save returns the lesson and shows an error", async () => {
     const user = userEvent.setup();
-    akcje.completeNext.mockResolvedValueOnce({ ok: false, message: "Kurs zmienił się w innym oknie. Odśwież stronę." });
-    pokaz();
-    await user.click(przycisk("Ukończ lekcję"));
+    actions.completeNext.mockResolvedValueOnce({ ok: false, message: "Kurs zmienił się w innym oknie. Odśwież stronę." });
+    show();
+    await user.click(button("Ukończ lekcję"));
     expect(screen.getByText("Lekcja 15: Burp Suite — podstawy")).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith("Kurs zmienił się w innym oknie. Odśwież stronę.");
     expect(router.refresh).toHaveBeenCalled();
   });
 
-  it("ostatnia lekcja kończy kurs i usuwa bloki, „Cofnij” oddaje „W trakcie”", async () => {
+  it("the last lesson ends the course and removes the blocks, \"Cofnij\" returns \"W trakcie\"", async () => {
     const user = userEvent.setup();
-    pokaz({ courses: [kurs({ title: "Git", done: 9, nextBlock: { date: "2026-11-18", startMin: 1200 } })] });
-    await user.click(przycisk("Ukończ lekcję: Git"));
+    show({ courses: [makeCourse({ title: "Git", done: 9, nextBlock: { date: "2026-11-18", startMin: 1200 } })] });
+    await user.click(button("Ukończ lekcję: Git"));
 
     expect(screen.getByText("Nie masz kursu w trakcie")).toBeInTheDocument();
-    expect(karta(/Certyfikaty/).getByText("Git")).toBeInTheDocument();
+    expect(card(/Certyfikaty/).getByText("Git")).toBeInTheDocument();
     expect(toast.mock.lastCall![0]).toBe("Ukończono kurs „Git” — certyfikat dodany, przyszłe bloki usunięte");
 
-    await act(() => opcje().action.onClick());
-    expect(akcje.undoCourse).toHaveBeenCalledExactlyOnceWith(UNDO);
-    expect(przycisk("Ukończ lekcję: Git")).toBeInTheDocument();
-    expect(karta(/Kontynuuj naukę/).getByText("Lekcja 10")).toBeInTheDocument();
+    await act(() => options().action.onClick());
+    expect(actions.undoCourse).toHaveBeenCalledExactlyOnceWith(UNDO);
+    expect(button("Ukończ lekcję: Git")).toBeInTheDocument();
+    expect(card(/Kontynuuj naukę/).getByText("Lekcja 10")).toBeInTheDocument();
   });
 
-  it("bez bloków komunikat o ukończeniu nie wspomina o nich, a bez zmiany nie ma komunikatu", async () => {
+  it("without blocks the finish message does not mention them, and without a change there is no message", async () => {
     const user = userEvent.setup();
-    pokaz({ courses: [kurs({ title: "Git", done: 9 })] });
-    await user.click(przycisk("Ukończ lekcję"));
+    show({ courses: [makeCourse({ title: "Git", done: 9 })] });
+    await user.click(button("Ukończ lekcję"));
     expect(toast.mock.lastCall![0]).toBe("Ukończono kurs „Git” — certyfikat dodany");
 
     toast.mockClear();
-    akcje.completeNext.mockResolvedValueOnce({ ok: true, updatedAt: "v9" });
-    const { result } = renderHook(() => useCourseActions(DANE));
-    await act(async () => void (await result.current.next(KURSY[0])));
+    actions.completeNext.mockResolvedValueOnce({ ok: true, updatedAt: "v9" });
+    const { result } = renderHook(() => useCourseActions(DATA));
+    await act(async () => void (await result.current.next(COURSES[0])));
     expect(toast).not.toHaveBeenCalled();
-    // Ekran pokazywał nieaktualny kurs
+    // The screen was showing a stale course
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("useCourseActions", () => {
-  it("kilka lekcji naraz: „Nie licz czasu” kasuje wpisy z zapisu, a „Cofnij” dalej działa", async () => {
-    akcje.changeCourse.mockResolvedValueOnce({ ok: true, undo: UNDO, updatedAt: "v2", logIds: ["l1", "l2"], grew: 90 });
-    const { result } = renderHook(() => useCourseActions(DANE));
-    await act(async () => void (await result.current.change(KURSY[0], { kind: "progress", to: 16 })));
+  it("several lessons at once: \"Nie licz czasu\" deletes the entries of the save, and \"Cofnij\" still works", async () => {
+    actions.changeCourse.mockResolvedValueOnce({ ok: true, undo: UNDO, updatedAt: "v2", logIds: ["l1", "l2"], grew: 90 });
+    const { result } = renderHook(() => useCourseActions(DATA));
+    await act(async () => void (await result.current.change(COURSES[0], { kind: "progress", to: 16 })));
     expect(toast.mock.lastCall![0]).toBe("Ukończono 2 lekcje · +1 h 30 min dziś");
-    expect([opcje().action.label, opcje().cancel?.label]).toEqual(["Nie licz czasu", "Cofnij"]);
+    expect([options().action.label, options().cancel?.label]).toEqual(["Nie licz czasu", "Cofnij"]);
 
-    await act(() => opcje().action.onClick());
-    expect(akcje.dropLessonTime).toHaveBeenCalledExactlyOnceWith(["l1", "l2"]);
-    expect(opcje().action.label).toBe("Cofnij");
-    await act(() => opcje().action.onClick());
-    expect(akcje.undoCourse).toHaveBeenCalledExactlyOnceWith(UNDO);
+    await act(() => options().action.onClick());
+    expect(actions.dropLessonTime).toHaveBeenCalledExactlyOnceWith(["l1", "l2"]);
+    expect(options().action.label).toBe("Cofnij");
+    await act(() => options().action.onClick());
+    expect(actions.undoCourse).toHaveBeenCalledExactlyOnceWith(UNDO);
   });
 
-  it("nieudane „Nie licz czasu” pokazuje błąd i znów daje „Cofnij”", async () => {
-    akcje.changeCourse.mockResolvedValueOnce({ ok: true, undo: UNDO, updatedAt: "v2", logIds: ["l1", "l2"], grew: 90 });
-    akcje.dropLessonTime.mockResolvedValueOnce({ ok: false, message: "Brak sieci" });
-    const { result } = renderHook(() => useCourseActions(DANE));
-    await act(async () => void (await result.current.change(KURSY[0], { kind: "progress", to: 16 })));
-    const ostatnie = opcje();
+  it("a failed \"Nie licz czasu\" shows an error and offers \"Cofnij\" again", async () => {
+    actions.changeCourse.mockResolvedValueOnce({ ok: true, undo: UNDO, updatedAt: "v2", logIds: ["l1", "l2"], grew: 90 });
+    actions.dropLessonTime.mockResolvedValueOnce({ ok: false, message: "Brak sieci" });
+    const { result } = renderHook(() => useCourseActions(DATA));
+    await act(async () => void (await result.current.change(COURSES[0], { kind: "progress", to: 16 })));
+    const latest = options();
     toast.mockClear();
-    await act(() => ostatnie.action.onClick());
+    await act(() => latest.action.onClick());
     expect(toast.error).toHaveBeenCalledWith("Brak sieci");
-    expect([opcje().action.label, opcje().cancel?.label]).toEqual(["Nie licz czasu", "Cofnij"]);
+    expect([options().action.label, options().cancel?.label]).toEqual(["Nie licz czasu", "Cofnij"]);
   });
 
-  it("jedna lekcja i ukończenie jedną lekcją nie mówią o czasie, nawet gdy serwer go policzył", async () => {
-    akcje.changeCourse.mockResolvedValue({ ok: true, undo: UNDO, updatedAt: "v2", grew: 45 });
-    const dane = learnData({ courses: [KURSY[0], kurs({ title: "Git", done: 9 })] });
-    const { result } = renderHook(() => useCourseActions(dane));
-    await act(async () => void (await result.current.change(KURSY[0], { kind: "progress", to: 15 })));
+  it("one lesson and finishing with one lesson do not mention time, even when the server counted it", async () => {
+    actions.changeCourse.mockResolvedValue({ ok: true, undo: UNDO, updatedAt: "v2", grew: 45 });
+    const data = learnData({ courses: [COURSES[0], makeCourse({ title: "Git", done: 9 })] });
+    const { result } = renderHook(() => useCourseActions(data));
+    await act(async () => void (await result.current.change(COURSES[0], { kind: "progress", to: 15 })));
     expect(toast.mock.lastCall![0]).toBe("Ukończono: Burp Suite — podstawy");
     await act(async () => void (await result.current.change(result.current.courses[1], { kind: "progress", to: 10 })));
     expect(toast.mock.lastCall![0]).toBe("Ukończono kurs „Git” — certyfikat dodany");
   });
 
-  it("po nieudanym zapisie następny z kolejki nie rusza kursu, którego nie widać", async () => {
-    const pierwszy = odroczony();
-    akcje.changeCourse.mockReturnValueOnce(pierwszy.obietnica);
-    const { result } = renderHook(() => useCourseActions(DANE));
+  it("after a failed save the next one in the queue does not touch a course that is not visible", async () => {
+    const first = deferred();
+    actions.changeCourse.mockReturnValueOnce(first.promise);
+    const { result } = renderHook(() => useCourseActions(DATA));
     await act(async () => {
-      void result.current.change(KURSY[0], { kind: "removeLesson", index: 2 });
-      void result.current.change(KURSY[0], { kind: "removeLesson", index: 2 });
-      pierwszy.koniec({ ok: false, message: "Brak sieci" });
+      void result.current.change(COURSES[0], { kind: "removeLesson", index: 2 });
+      void result.current.change(COURSES[0], { kind: "removeLesson", index: 2 });
+      first.resolve({ ok: false, message: "Brak sieci" });
     });
-    // Wersja, której serwer nie zna, więc odmówi
-    expect(akcje.changeCourse.mock.calls[1]).toEqual(["jpt", { kind: "removeLesson", index: 2 }, ""]);
+    // A version the server does not know, so it will refuse
+    expect(actions.changeCourse.mock.calls[1]).toEqual(["jpt", { kind: "removeLesson", index: 2 }, ""]);
   });
 
-  it("„Ukończ lekcję” w kolejce za „Cofnij” nie przywraca wersji następnym zmianom, a bez „Cofnij” ją podaje", async () => {
-    const { result } = renderHook(() => useCourseActions(DANE));
-    const kosz = { kind: "removeLesson", index: 2 } as const;
+  it("\"Ukończ lekcję\" queued after \"Cofnij\" does not give the version back to later changes, and without \"Cofnij\" it does", async () => {
+    const { result } = renderHook(() => useCourseActions(DATA));
+    const trash = { kind: "removeLesson", index: 2 } as const;
     await act(async () => {
-      void result.current.next(KURSY[0]);
-      void result.current.next(KURSY[0]);
-      void result.current.change(KURSY[0], kosz);
+      void result.current.next(COURSES[0]);
+      void result.current.next(COURSES[0]);
+      void result.current.change(COURSES[0], trash);
     });
-    expect(akcje.changeCourse.mock.calls).toEqual([["jpt", kosz, "v2"]]);
+    expect(actions.changeCourse.mock.calls).toEqual([["jpt", trash, "v2"]]);
 
     await act(async () => {
-      void opcje().action.onClick();
-      void result.current.next(KURSY[0]);
-      void result.current.change(KURSY[0], kosz);
+      void options().action.onClick();
+      void result.current.next(COURSES[0]);
+      void result.current.change(COURSES[0], trash);
     });
-    expect(akcje.completeNext).toHaveBeenCalledTimes(3);
-    expect(akcje.changeCourse.mock.calls[1]).toEqual(["jpt", kosz, ""]);
+    expect(actions.completeNext).toHaveBeenCalledTimes(3);
+    expect(actions.changeCourse.mock.calls[1]).toEqual(["jpt", trash, ""]);
   });
 
-  it("zmiana zrobiona w trakcie „Cofnij” jest odrzucana, a po nim liczy się znów wersja z ekranu", async () => {
-    const { result } = renderHook(() => useCourseActions(DANE));
-    await act(async () => void (await result.current.change(KURSY[0], { kind: "removeLesson", index: 0 })));
-    const cofniecie = odroczony();
-    akcje.undoCourse.mockReturnValueOnce(cofniecie.obietnica);
+  it("a change made during \"Cofnij\" is rejected, and after it the version from the screen counts again", async () => {
+    const { result } = renderHook(() => useCourseActions(DATA));
+    await act(async () => void (await result.current.change(COURSES[0], { kind: "removeLesson", index: 0 })));
+    const undoCall = deferred();
+    actions.undoCourse.mockReturnValueOnce(undoCall.promise);
     await act(async () => {
-      void opcje().action.onClick();
+      void options().action.onClick();
       void result.current.change(result.current.courses[0], { kind: "removeLesson", index: 2 });
       void result.current.change(result.current.courses[0], { kind: "status", to: "plan" });
-      // Serwer oddaje wersję sprzed zmiany, którą drugi zapis by przeszedł
-      cofniecie.koniec({ ok: true, updatedAt: wersja("jpt") });
+      // The server returns the version from before the change, which the second save would pass with
+      undoCall.resolve({ ok: true, updatedAt: version("jpt") });
     });
-    expect(akcje.changeCourse.mock.calls[1]).toEqual(["jpt", { kind: "removeLesson", index: 2 }, ""]);
+    expect(actions.changeCourse.mock.calls[1]).toEqual(["jpt", { kind: "removeLesson", index: 2 }, ""]);
 
-    akcje.changeCourse.mockClear();
-    await act(() => opcje().action.onClick());
+    actions.changeCourse.mockClear();
+    await act(() => options().action.onClick());
     await act(async () => void (await result.current.change(result.current.courses[0], { kind: "progress", to: 3 })));
-    expect(akcje.changeCourse).toHaveBeenCalledExactlyOnceWith("jpt", { kind: "progress", to: 3 }, wersja("jpt"));
+    expect(actions.changeCourse).toHaveBeenCalledExactlyOnceWith("jpt", { kind: "progress", to: 3 }, version("jpt"));
   });
 
-  it("kolejne zmiany niosą wersję z poprzedniego zapisu, powtórzona w toku nie idzie drugi raz", async () => {
-    const { result } = renderHook(() => useCourseActions(DANE));
+  it("later changes carry the version from the previous save, a repeated one in progress is not sent twice", async () => {
+    const { result } = renderHook(() => useCourseActions(DATA));
     await act(async () => {
-      void result.current.change(KURSY[0], { kind: "progress", to: 13 });
-      void result.current.change(KURSY[0], { kind: "progress", to: 12 });
-      void result.current.change(KURSY[0], { kind: "progress", to: 12 });
-      // Osobna kolejka innego kursu
-      void result.current.change(KURSY[1], { kind: "status", to: "plan" });
+      void result.current.change(COURSES[0], { kind: "progress", to: 13 });
+      void result.current.change(COURSES[0], { kind: "progress", to: 12 });
+      void result.current.change(COURSES[0], { kind: "progress", to: 12 });
+      // A separate queue of another course
+      void result.current.change(COURSES[1], { kind: "status", to: "plan" });
     });
-    expect(akcje.changeCourse.mock.calls).toEqual(
+    expect(actions.changeCourse.mock.calls).toEqual(
       expect.arrayContaining([
-        ["jpt", { kind: "progress", to: 13 }, wersja("jpt")],
+        ["jpt", { kind: "progress", to: 13 }, version("jpt")],
         ["jpt", { kind: "progress", to: 12 }, expect.stringMatching(/^v/)],
-        ["py", { kind: "status", to: "plan" }, wersja("py")],
+        ["py", { kind: "status", to: "plan" }, version("py")],
       ]),
     );
-    expect(akcje.changeCourse).toHaveBeenCalledTimes(3);
+    expect(actions.changeCourse).toHaveBeenCalledTimes(3);
     expect(result.current.courses.find((c) => c.id === "jpt")).toMatchObject({ done: 12, updatedAt: expect.stringMatching(/^v/) });
   });
 });
 
-describe("Moje kursy", () => {
-  it("„Zacznij” przenosi do „W trakcie” i do „Kontynuuj naukę”", async () => {
+describe("my courses", () => {
+  it("\"Zacznij\" moves to \"W trakcie\" and to \"Kontynuuj naukę\"", async () => {
     const user = userEvent.setup();
-    pokaz();
+    show();
     await user.click(screen.getByRole("tab", { name: /Planowane/ }));
-    await user.click(przycisk("Zacznij: Framer dla projektantów"));
-    expect(akcje.changeCourse).toHaveBeenCalledExactlyOnceWith("fr", { kind: "status", to: "active" }, wersja("fr"));
+    await user.click(button("Zacznij: Framer dla projektantów"));
+    expect(actions.changeCourse).toHaveBeenCalledExactlyOnceWith("fr", { kind: "status", to: "active" }, version("fr"));
     expect(screen.getByRole("tab", { name: /W trakcie/ })).toHaveAttribute("aria-selected", "true");
-    expect(karta(/Kontynuuj naukę/).getByRole("heading", { name: "Framer dla projektantów" })).toBeInTheDocument();
+    expect(card(/Kontynuuj naukę/).getByRole("heading", { name: "Framer dla projektantów" })).toBeInTheDocument();
     expect(toast.mock.lastCall![0]).toBe("Zaczynasz „Framer dla projektantów”");
   });
 
-  it("nieudane „Zacznij” wraca do poprzedniej zakładki i kursu", async () => {
-    akcje.changeCourse.mockRejectedValueOnce(new Error("sieć"));
+  it("a failed \"Zacznij\" returns to the previous tab and course", async () => {
+    actions.changeCourse.mockRejectedValueOnce(new Error("sieć"));
     const user = userEvent.setup();
-    pokaz();
+    show();
     await user.click(screen.getByRole("radio", { name: "Python od podstaw" }));
     await user.click(screen.getByRole("tab", { name: /Planowane/ }));
-    await user.click(przycisk("Zacznij: Framer dla projektantów"));
+    await user.click(button("Zacznij: Framer dla projektantów"));
     expect(toast.error).toHaveBeenCalled();
     expect(screen.getByRole("tab", { name: /Planowane/ })).toHaveAttribute("aria-selected", "true");
-    expect(karta(/Kontynuuj naukę/).getByRole("heading", { name: "Python od podstaw" })).toBeInTheDocument();
+    expect(card(/Kontynuuj naukę/).getByRole("heading", { name: "Python od podstaw" })).toBeInTheDocument();
   });
 
-  it("menu: usunięty kurs znika od razu, „Cofnij” go oddaje", async () => {
+  it("menu: a deleted course disappears at once, \"Cofnij\" returns it", async () => {
     const user = userEvent.setup();
-    pokaz();
-    await user.click(przycisk("Akcje: Jr Penetration Tester"));
+    show();
+    await user.click(button("Akcje: Jr Penetration Tester"));
     await user.click(screen.getByRole("menuitem", { name: "Usuń kurs" }));
-    expect(akcje.changeCourse).toHaveBeenCalledExactlyOnceWith("jpt", { kind: "delete" }, wersja("jpt"));
+    expect(actions.changeCourse).toHaveBeenCalledExactlyOnceWith("jpt", { kind: "delete" }, version("jpt"));
     expect(screen.queryByRole("button", { name: "Otwórz kurs: Jr Penetration Tester" })).toBeNull();
     expect(toast.mock.lastCall![0]).toBe("Usunięto kurs „Jr Penetration Tester” i przyszłe bloki");
-    await act(() => opcje().action.onClick());
-    expect(przycisk("Otwórz kurs: Jr Penetration Tester")).toBeInTheDocument();
+    await act(() => options().action.onClick());
+    expect(button("Otwórz kurs: Jr Penetration Tester")).toBeInTheDocument();
   });
 
-  it("szukanie działa w nazwie i platformie", async () => {
+  it("the search covers the name and the platform", async () => {
     const user = userEvent.setup();
-    pokaz();
+    show();
     await user.type(screen.getByRole("textbox", { name: "Szukaj kursu" }), "udemy");
     expect(screen.getAllByRole("button", { name: /^Otwórz kurs:.*(Python|Jr)/ })).toHaveLength(1);
     await user.type(screen.getByRole("textbox", { name: "Szukaj kursu" }), "x");
@@ -271,71 +269,71 @@ describe("Moje kursy", () => {
   });
 });
 
-describe("Prawa kolumna", () => {
-  it("szybkie kliknięcia celu liczą się od razu, zapisuje się pierwsze i ostatnie, błąd oddaje potwierdzony", async () => {
+describe("right column", () => {
+  it("quick clicks on the goal count at once, the first and the last are saved, an error returns the confirmed one", async () => {
     const user = userEvent.setup();
-    const pierwszy = odroczony();
-    akcje.setLearnGoal.mockReturnValueOnce(pierwszy.obietnica).mockResolvedValueOnce({ ok: false, message: "Brak sieci" });
-    pokaz();
-    for (let i = 0; i < 3; i++) await user.click(przycisk("Zwiększ cel"));
+    const first = deferred();
+    actions.setLearnGoal.mockReturnValueOnce(first.promise).mockResolvedValueOnce({ ok: false, message: "Brak sieci" });
+    show();
+    for (let i = 0; i < 3; i++) await user.click(button("Zwiększ cel"));
     expect(screen.getByText("8 h")).toBeInTheDocument();
-    await act(async () => pierwszy.koniec({ ok: true }));
-    expect(akcje.setLearnGoal.mock.calls).toEqual([[6], [8]]);
+    await act(async () => first.resolve({ ok: true }));
+    expect(actions.setLearnGoal.mock.calls).toEqual([[6], [8]]);
     expect(screen.getByText("6 h")).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith("Brak sieci");
   });
 
-  it("terminy: cztery i „Pokaż wszystkie”, miniony jest „po terminie”", async () => {
+  it("terms: four and \"Pokaż wszystkie\", a past one is \"po terminie\"", async () => {
     const user = userEvent.setup();
-    pokaz({ courses: [...KURSY, kurs({ id: "stary", title: "Stary", due: "2026-11-10" })] });
-    const terminy = karta(/Terminy/);
-    expect(terminy.getAllByRole("listitem")).toHaveLength(4);
-    expect(terminy.getAllByRole("listitem")[0]).toHaveTextContent(/Stary.*po terminie/);
-    await user.click(terminy.getByRole("button", { name: "Pokaż wszystkie (6)" }));
-    expect(terminy.getAllByRole("listitem")).toHaveLength(6);
+    show({ courses: [...COURSES, makeCourse({ id: "old", title: "Stary", due: "2026-11-10" })] });
+    const terms = card(/Terminy/);
+    expect(terms.getAllByRole("listitem")).toHaveLength(4);
+    expect(terms.getAllByRole("listitem")[0]).toHaveTextContent(/Stary.*po terminie/);
+    await user.click(terms.getByRole("button", { name: "Pokaż wszystkie (6)" }));
+    expect(terms.getAllByRole("listitem")).toHaveLength(6);
   });
 
-  it("nowe minuty przeliczają „3:20” na obu kartach", async () => {
-    const { rerender } = pokaz();
+  it("new minutes update \"3:20\" on both cards", async () => {
+    const { rerender } = show();
     expect(screen.getAllByText("3:20")).toHaveLength(2);
-    rerender(<CoursesView data={learnData({ week: DANE.week.map((d, i) => (i === 6 ? { ...d, courses: 75 } : d)) })} openCourse={null} />);
+    rerender(<CoursesView data={learnData({ week: DATA.week.map((d, i) => (i === 6 ? { ...d, courses: 75 } : d)) })} openCourse={null} />);
     await waitFor(() => expect(screen.getAllByText("4:05")).toHaveLength(2), { timeout: 3000 });
   });
 
-  it("bez nawyku czytania prowadzi do jego dodania", () => {
-    pokaz({ readingHabits: [], week: learnData().week.map((d) => ({ ...d, reading: 0 })) });
+  it("without a reading habit it leads to adding one", () => {
+    show({ readingHabits: [], week: learnData().week.map((d) => ({ ...d, reading: 0 })) });
     expect(screen.getByRole("link", { name: "Dodaj nawyk" })).toHaveAttribute("href", "/nawyki?nowy=czytanie");
   });
 });
 
-it("pusty moduł: teksty pustych kart zamiast list", () => {
-  pokaz({ courses: [], books: [] });
+it("an empty module: texts of empty cards instead of lists", () => {
+  show({ courses: [], books: [] });
   expect(screen.getByText("Brak terminów.")).toBeInTheDocument();
   expect(screen.getByText("Ukończ kurs, żeby pojawił się tutaj.")).toBeInTheDocument();
   expect(screen.getByText("Nie masz kursu w trakcie")).toBeInTheDocument();
-  expect(przycisk("Dodaj termin")).toBeDisabled();
+  expect(button("Dodaj termin")).toBeDisabled();
 });
 
-it("?kurs= otwiera panel, zamknięcie czyści adres, a ten sam adres otwiera go drugi raz", () => {
-  const { result, rerender } = renderHook(({ adres }) => useCoursePanel(adres, KURSY), { initialProps: { adres: "net" as string | null } });
+it("a course in the address opens the sheet, closing clears the address, and the same address opens it again", () => {
+  const { result, rerender } = renderHook(({ path }) => useCoursePanel(path, COURSES), { initialProps: { path: "net" as string | null } });
   expect(result.current.panel?.id).toBe("net");
   act(() => result.current.closePanel());
   expect(result.current.panel).toBeUndefined();
   expect(router.replace).toHaveBeenCalledExactlyOnceWith("/nauka/kursy", { scroll: false });
-  rerender({ adres: null });
+  rerender({ path: null });
   act(() => result.current.openPanel("py"));
   act(() => result.current.closePanel());
   expect(router.replace).toHaveBeenCalledTimes(1);
-  rerender({ adres: "net" });
+  rerender({ path: "net" });
   expect(result.current.panel?.id).toBe("net");
 });
 
-it("„Wstecz” do adresu bez ?kurs zamyka panel z adresu, a nieznany kurs czyści adres", () => {
-  const { result, rerender } = renderHook(({ adres }) => useCoursePanel(adres, KURSY), { initialProps: { adres: "net" as string | null } });
-  rerender({ adres: null });
+it("going back to an address without a course closes the sheet from the address, and an unknown course clears the address", () => {
+  const { result, rerender } = renderHook(({ path }) => useCoursePanel(path, COURSES), { initialProps: { path: "net" as string | null } });
+  rerender({ path: null });
   expect(result.current.panel).toBeUndefined();
   expect(router.replace).not.toHaveBeenCalled();
-  rerender({ adres: "nie-ma" });
+  rerender({ path: "missing" });
   expect(result.current.panel).toBeUndefined();
   expect(router.replace).toHaveBeenCalledExactlyOnceWith("/nauka/kursy", { scroll: false });
 });

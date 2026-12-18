@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { CHIP_OKNA, ETYKIETA } from "@/features/learn/genres-dialog";
+import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
 import { BLAD_ZAPISU, FLD, SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
@@ -118,7 +118,7 @@ export function CategoriesDialog({ data, onClose }: { data: PasswordsData; onClo
     >
       {move ? (
         <div className={cn(FLD, "flex-none")}>
-          <span className={ETYKIETA}>Przenieś do</span>
+          <span className={LABEL}>Przenieś do</span>
           <ToggleGroup
             type="single"
             aria-label="Przenieś do"
@@ -128,7 +128,7 @@ export function CategoriesDialog({ data, onClose }: { data: PasswordsData; onClo
             className="w-full flex-wrap"
           >
             {others.map((c) => (
-              <ToggleGroupItem key={c.id} value={c.id} className={cn(CHIP_OKNA, "max-w-full")}>
+              <ToggleGroupItem key={c.id} value={c.id} className={cn(DIALOG_CHIP, "max-w-full")}>
                 <span className="truncate">{c.name}</span>
               </ToggleGroupItem>
             ))}

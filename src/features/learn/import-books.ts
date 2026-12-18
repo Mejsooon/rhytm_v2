@@ -1,10 +1,10 @@
-// Jednorazowe przejęcie książek z dawnej tabeli (strona z szablonu Książki). Każda wartość jest czyszczona osobno:
-// zła daje pustą, żeby jeden wiersz nie zablokował reszty.
+// A one-time import of books from the old table (a page made from the "Książki" template). Every value is cleaned on its
+// own: a bad one becomes empty, so that one row does not block the rest.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { normalizeValue, type FieldType, type PageField } from "@/features/pages/fields";
 import type { BookStatus } from "./model";
 
-// Klucze = kolumny learn_books; resztę uzupełnia ensure_learn
+// Keys = learn_books columns; ensure_learn fills in the rest
 export type NewBook = {
   title: string;
   author: string;
@@ -17,7 +17,7 @@ export type NewBook = {
   deleted_at: string | null;
 };
 
-const STATUSY = new Map<string, BookStatus>([
+const STATUSES = new Map<string, BookStatus>([
   ["Czytam", "now"],
   ["Przeczytane", "read"],
   ["Chcę przeczytać", "want"],
@@ -29,34 +29,34 @@ export function booksFromTable(
   rows: { id: string; values: Record<string, unknown>; createdAt: string; deletedAt: string | null }[],
   pageDeletedAt: string | null,
 ): NewBook[] {
-  const poNazwie = (name: string, type: FieldType) => fields.find((f) => !f.isTitle && f.type === type && f.name.trim() === name);
-  const jedyne = (pola: PageField[]) => (pola.length === 1 ? pola[0] : undefined);
-  const tytul = fields.find((f) => f.isTitle);
-  const autor = poNazwie("Autor", "text");
-  const data = poNazwie("Przeczytana", "date");
-  const status = poNazwie("Status", "status") ?? jedyne(fields.filter((f) => f.type === "status"));
-  const ocena = poNazwie("Ocena", "rating") ?? jedyne(fields.filter((f) => f.type === "rating"));
-  // Postęp poznajemy po procentach, żeby „Liczba stron” nie weszła jako procent
-  const procenty = fields.filter((f) => f.type === "number" && f.config.number_format === "percent");
-  const postep = procenty.find((f) => f.name.trim() === "Postęp") ?? jedyne(procenty);
+  const byName = (name: string, type: FieldType) => fields.find((f) => !f.isTitle && f.type === type && f.name.trim() === name);
+  const single = (fields: PageField[]) => (fields.length === 1 ? fields[0] : undefined);
+  const title = fields.find((f) => f.isTitle);
+  const author = byName("Autor", "text");
+  const date = byName("Przeczytana", "date");
+  const status = byName("Status", "status") ?? single(fields.filter((f) => f.type === "status"));
+  const rating = byName("Ocena", "rating") ?? single(fields.filter((f) => f.type === "rating"));
+  // Progress is recognized by percentages, so that "Liczba stron" does not come in as one
+  const percents = fields.filter((f) => f.type === "number" && f.config.number_format === "percent");
+  const progress = percents.find((f) => f.name.trim() === "Postęp") ?? single(percents);
 
   return rows.map((r) => {
-    const wartosc = (f: PageField | undefined) => (f ? normalizeValue(f, r.values[f.id]) : null);
-    const tekst = (f: PageField | undefined) => String(wartosc(f) ?? "").trim();
-    // Ocena jako zwykła liczba, bo normalizeValue odrzuca oceny niecałkowite
-    const calkowita = (f: PageField | undefined, max: number) => {
-      const n = wartosc(f && { ...f, type: "number" });
+    const value = (f: PageField | undefined) => (f ? normalizeValue(f, r.values[f.id]) : null);
+    const text = (f: PageField | undefined) => String(value(f) ?? "").trim();
+    // The rating as a plain number, because normalizeValue rejects fractional ratings
+    const integer = (f: PageField | undefined, max: number) => {
+      const n = value(f && { ...f, type: "number" });
       return typeof n === "number" && n >= 0 && n <= max ? Math.round(n) : null;
     };
-    const finished_on = wartosc(data) as IsoDate | null;
-    const progress_pct = calkowita(postep, 100);
-    const etykieta = status?.config.options?.find((o) => o.id === wartosc(status))?.label.trim() ?? "";
+    const finished_on = value(date) as IsoDate | null;
+    const progress_pct = integer(progress, 100);
+    const label = status?.config.options?.find((o) => o.id === value(status))?.label.trim() ?? "";
     return {
-      title: tekst(tytul) || "Bez tytułu",
-      author: tekst(autor),
-      status: STATUSY.get(etykieta) ?? (finished_on ? "read" : progress_pct ? "now" : "want"),
+      title: text(title) || "Bez tytułu",
+      author: text(author),
+      status: STATUSES.get(label) ?? (finished_on ? "read" : progress_pct ? "now" : "want"),
       progress_pct,
-      rating: calkowita(ocena, 5) ?? 0,
+      rating: integer(rating, 5) ?? 0,
       finished_on,
       source_row_id: r.id,
       created_at: r.createdAt,

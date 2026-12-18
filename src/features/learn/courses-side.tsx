@@ -1,6 +1,5 @@
 "use client";
 
-// Prawa kolumna kursów (CMLearnCourses, aside): 04 tydzień nauki z celem, 05 terminy, 06 certyfikaty, 07 czytane książki.
 import { useState } from "react";
 import Link from "next/link";
 import { Award, Plus } from "lucide-react";
@@ -14,19 +13,19 @@ import { plPlural } from "@/features/sport/model";
 import { Wynik } from "@/features/sport/sport-readouts";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { BEZ_AUTORA, bookPct, deadlines, hm, hmLong, weekLabel, type Course, type LearnData } from "./model";
+import { NO_AUTHOR, bookPct, deadlines, hm, hmLong, weekLabel, type Course, type LearnData } from "./model";
 
 const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
-const PUSTO = "m-0 px-6 py-4 text-[13px] leading-5 text-muted-foreground";
-const STOPKA = "m-0 flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 whitespace-nowrap text-muted-foreground";
+const HEADER = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
+const EMPTY = "m-0 px-6 py-4 text-[13px] leading-5 text-muted-foreground";
+const FOOTER = "m-0 flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 whitespace-nowrap text-muted-foreground";
 export const LINK =
   "cursor-pointer rounded-sm border-0 bg-transparent p-0 font-sans text-[13px] font-medium text-[#2f5239] no-underline underline-offset-3 outline-none hover:underline focus-visible:shadow-focus";
-const KROK = "grid size-[30px] cursor-pointer place-items-center border-0 bg-white p-0 text-[15px] text-[#3f3f46] outline-none hover:bg-black/[.04] focus-visible:shadow-focus-inset disabled:cursor-default disabled:text-muted-foreground";
-const KWADRAT = "flex h-10 w-10 flex-none flex-col items-center justify-center gap-0.5 rounded-[3px] border font-mono leading-none";
-const PELNY_SLUPEK = 150;
+const STEP = "grid size-[30px] cursor-pointer place-items-center border-0 bg-white p-0 text-[15px] text-[#3f3f46] outline-none hover:bg-black/[.04] focus-visible:shadow-focus-inset disabled:cursor-default disabled:text-muted-foreground";
+const TILE = "flex h-10 w-10 flex-none flex-col items-center justify-center gap-0.5 rounded-[3px] border font-mono leading-none";
+const FULL_BAR = 150;
 
-const zaIle = (dni: number) => (dni < 0 ? "po terminie" : dni === 0 ? "dziś" : dni === 1 ? "jutro" : `za ${plPlural(dni, "dzień", "dni", "dni")}`);
+const dueIn = (days: number) => (days < 0 ? "po terminie" : days === 0 ? "dziś" : days === 1 ? "jutro" : `za ${plPlural(days, "dzień", "dni", "dni")}`);
 
 export function CoursesSide({
   data,
@@ -39,22 +38,22 @@ export function CoursesSide({
   onOpen: (c: Course) => void;
   onAddTerm: () => void;
 }) {
-  const kursy = data.week.reduce((a, d) => a + d.courses, 0);
-  const czytanie = data.week.reduce((a, d) => a + d.reading, 0);
-  const razem = kursy + czytanie;
-  const cel = data.goalHours * 60;
-  const bezNawyku = data.readingHabits.length === 0 && czytanie === 0;
-  const skala = Math.max(PELNY_SLUPEK, ...data.week.map((d) => d.courses + d.reading));
+  const courses = data.week.reduce((a, d) => a + d.courses, 0);
+  const reading = data.week.reduce((a, d) => a + d.reading, 0);
+  const total = courses + reading;
+  const goal = data.goalHours * 60;
+  const noHabit = data.readingHabits.length === 0 && reading === 0;
+  const scale = Math.max(FULL_BAR, ...data.week.map((d) => d.courses + d.reading));
 
-  const [wszystkie, setWszystkie] = useState(false);
-  const terminy = deadlines(data.courses, data.today);
-  const ukonczone = data.courses.filter((c) => c.status === "fin").sort((a, b) => (b.finishedOn ?? "").localeCompare(a.finishedOn ?? ""));
-  const czytane = data.books.filter((b) => b.status === "now");
+  const [all, setAll] = useState(false);
+  const terms = deadlines(data.courses, data.today);
+  const finished = data.courses.filter((c) => c.status === "fin").sort((a, b) => (b.finishedOn ?? "").localeCompare(a.finishedOn ?? ""));
+  const readingBooks = data.books.filter((b) => b.status === "now");
 
   return (
     <aside className="flex min-w-0 flex-col gap-4">
       <section aria-labelledby="wk-t" className={cn(PANEL, "[animation-delay:100ms]")}>
-        <div className={NAGLOWEK}>
+        <div className={HEADER}>
           <span id="wk-t" className="kk whitespace-nowrap">
             {":: 04 · "}
             <b>Nauka w tym tygodniu</b>
@@ -62,22 +61,22 @@ export function CoursesSide({
           <span
             className={cn(
               "inline-flex h-6 items-center rounded-md px-[9px] text-xs font-medium tabular-nums transition-colors duration-300",
-              razem >= cel ? "bg-[#ecf5ee] text-[#2f5239]" : "bg-[#f4f4f5] text-[#52525b]",
+              total >= goal ? "bg-[#ecf5ee] text-[#2f5239]" : "bg-[#f4f4f5] text-[#52525b]",
             )}
           >
-            {`${Math.round((razem / cel) * 100)}%`}
+            {`${Math.round((total / goal) * 100)}%`}
           </span>
         </div>
         <div className="flex items-center justify-between gap-2 px-6 pt-4">
-          <Wynik v={hm(razem)} u={`/ ${data.goalHours} h`} czas />
+          <Wynik v={hm(total)} u={`/ ${data.goalHours} h`} czas />
           <span role="group" aria-label="Cel tygodnia" className="inline-flex items-center overflow-hidden rounded-md border border-black/10 bg-white shadow-xs">
-            <button type="button" aria-label="Zmniejsz cel" disabled={data.goalHours <= 1} onClick={() => onGoal(data.goalHours - 1)} className={KROK}>
+            <button type="button" aria-label="Zmniejsz cel" disabled={data.goalHours <= 1} onClick={() => onGoal(data.goalHours - 1)} className={STEP}>
               −
             </button>
             <span aria-live="polite" className="grid h-[30px] min-w-12 place-items-center border-x border-black/10 font-mono text-xs tabular-nums">
               {`${data.goalHours} h`}
             </span>
-            <button type="button" aria-label="Zwiększ cel" disabled={data.goalHours >= 40} onClick={() => onGoal(data.goalHours + 1)} className={KROK}>
+            <button type="button" aria-label="Zwiększ cel" disabled={data.goalHours >= 40} onClick={() => onGoal(data.goalHours + 1)} className={STEP}>
               +
             </button>
           </span>
@@ -85,40 +84,40 @@ export function CoursesSide({
 
         <div
           role="img"
-          aria-label={`Nauka w 7 dniach do dziś: ${hm(razem)} z ${data.goalHours} h, kursy ${hm(kursy)}, czytanie ${hm(czytanie)}`}
+          aria-label={`Nauka w 7 dniach do dziś: ${hm(total)} z ${data.goalHours} h, kursy ${hm(courses)}, czytanie ${hm(reading)}`}
           className="relative mx-6 mt-4 grid h-[132px] grid-cols-7 gap-2"
         >
-          {/* Norma na dzień; pod słupkami 18 px na dni tygodnia */}
+          {/* 18 px under the bars are for the weekdays */}
           <span
             className="pointer-events-none absolute inset-x-0 z-1 border-t border-dashed border-[#71717a] transition-[bottom] duration-500 ease-[cubic-bezier(.16,1,.3,1)]"
-            style={{ bottom: `calc(18px + (100% - 18px) * ${Math.min(1, cel / 7 / skala).toFixed(4)})` }}
+            style={{ bottom: `calc(18px + (100% - 18px) * ${Math.min(1, goal / 7 / scale).toFixed(4)})` }}
           />
           {data.week.map((d, i) => {
-            const dzis = d.date === data.today;
+            const today = d.date === data.today;
             return (
               <div key={d.date} className="flex h-full min-w-0 flex-col items-center gap-1.5">
                 <span
                   className={cn(
                     "flex w-full flex-1 flex-col-reverse gap-0.5 overflow-hidden rounded-[4px] bg-black/[.035]",
-                    dzis && "shadow-[inset_0_0_0_1px_rgba(63,115,80,.45)]",
+                    today && "shadow-[inset_0_0_0_1px_rgba(63,115,80,.45)]",
                   )}
                 >
                   {[
-                    { min: d.courses, kolor: "#3f7350" },
-                    { min: d.reading, kolor: "#a9c7b2" },
+                    { min: d.courses, color: "#3f7350" },
+                    { min: d.reading, color: "#a9c7b2" },
                   ].map(
-                    ({ min, kolor }, j) =>
+                    ({ min, color }, j) =>
                       min > 0 && (
                         <i
-                          key={kolor}
+                          key={color}
                           className="block w-full flex-none origin-bottom animate-[rh-grow_.7s_cubic-bezier(.16,1,.3,1)_both] rounded-[3px] transition-[height] duration-500 ease-[cubic-bezier(.16,1,.3,1)]"
-                          style={{ height: `${((min / skala) * 100).toFixed(1)}%`, background: kolor, animationDelay: `${200 + i * 50 + j * 80}ms` }}
+                          style={{ height: `${((min / scale) * 100).toFixed(1)}%`, background: color, animationDelay: `${200 + i * 50 + j * 80}ms` }}
                         />
                       ),
                   )}
                 </span>
-                <em className={cn("h-3 font-mono text-[11px] leading-3 tracking-[.06em] uppercase not-italic", dzis ? "font-medium text-[#18181b]" : "text-muted-foreground")}>
-                  {dzis ? "dziś" : DNI_SKROT[weekdayOf(d.date)]}
+                <em className={cn("h-3 font-mono text-[11px] leading-3 tracking-[.06em] uppercase not-italic", today ? "font-medium text-[#18181b]" : "text-muted-foreground")}>
+                  {today ? "dziś" : DNI_SKROT[weekdayOf(d.date)]}
                 </em>
               </div>
             );
@@ -127,12 +126,12 @@ export function CoursesSide({
         <div className="flex gap-3.5 px-6 pt-3.5 pb-4 font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase [&_b]:font-medium [&_b]:text-[#18181b]">
           <span className="inline-flex items-center gap-1.5">
             <i aria-hidden="true" className="size-2 rounded-[2px] bg-[#3f7350]" />
-            Kursy <b>{hm(kursy)}</b>
+            Kursy <b>{hm(courses)}</b>
           </span>
-          {!bezNawyku && (
+          {!noHabit && (
             <span className="inline-flex items-center gap-1.5">
               <i aria-hidden="true" className="size-2 rounded-[2px] bg-[#a9c7b2]" />
-              Czytanie <b>{hm(czytanie)}</b>
+              Czytanie <b>{hm(reading)}</b>
             </span>
           )}
           <span className="inline-flex items-center gap-1.5">
@@ -140,31 +139,31 @@ export function CoursesSide({
             norma
           </span>
         </div>
-        {bezNawyku && (
-          <div className={STOPKA}>
+        {noHabit && (
+          <div className={FOOTER}>
             <span>Czytanie: brak nawyku</span>
             <Link href="/nawyki?nowy=czytanie" className={LINK}>
               Dodaj nawyk
             </Link>
           </div>
         )}
-        <p className={STOPKA}>{`${razem >= cel ? `ponad cel ${hm(razem - cel)}` : `zostało ${hm(cel - razem)}`} · ${weekLabel(data.week)} · z Książkami`}</p>
+        <p className={FOOTER}>{`${total >= goal ? `ponad cel ${hm(total - goal)}` : `zostało ${hm(goal - total)}`} · ${weekLabel(data.week)} · z Książkami`}</p>
       </section>
 
       <section aria-labelledby="tm-t" className={cn(PANEL, "[animation-delay:140ms]")}>
-        <div className={NAGLOWEK}>
+        <div className={HEADER}>
           <span id="tm-t" className="kk whitespace-nowrap">
             {":: 05 · "}
             <b>Terminy</b>
           </span>
           <span className="flex items-center gap-3">
-            <span className="kk">{terminy.length}</span>
+            <span className="kk">{terms.length}</span>
             <Button
               variant="ghost"
               size="icon-sm"
               aria-label="Dodaj termin"
               title="Dodaj termin"
-              // Termin należy do nieukończonego kursu
+              // A term belongs to an unfinished course
               disabled={data.courses.every((c) => c.status === "fin")}
               onClick={onAddTerm}
               className="-my-1.5 -mr-2 size-7 rounded-md text-[#18181b] hover:bg-[#f4f4f5]"
@@ -173,14 +172,14 @@ export function CoursesSide({
             </Button>
           </span>
         </div>
-        {terminy.length === 0 ? (
-          <p className={PUSTO}>Brak terminów.</p>
+        {terms.length === 0 ? (
+          <p className={EMPTY}>Brak terminów.</p>
         ) : (
           <ol className="m-0 flex list-none flex-col gap-1 px-6 pt-2 pb-3">
-            {(wszystkie ? terminy : terminy.slice(0, 4)).map(({ course: c, term, date, startMin, days }) => {
-              const blisko = days >= 0 && days <= 7;
-              const nazwa = term?.name ?? c.title;
-              const opis = term
+            {(all ? terms : terms.slice(0, 4)).map(({ course: c, term, date, startMin, days }) => {
+              const soon = days >= 0 && days <= 7;
+              const name = term?.name ?? c.title;
+              const description = term
                 ? `${c.title}${startMin !== null ? ` · ${formatClockTime(Math.floor(startMin / 60), startMin % 60, data.clock)}` : ""}`
                 : `ukończ kurs · ${c.status === "plan" ? "nie zaczęty" : `zostało ${plPlural(c.lessons.length - c.done, "lekcja", "lekcje", "lekcji")}`}`;
               return (
@@ -188,63 +187,62 @@ export function CoursesSide({
                   key={term?.id ?? c.id}
                   className="relative -mx-2 grid animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both] grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-[#fafafa]"
                 >
-                  <span className={cn(KWADRAT, blisko ? "border-[#ecd77d] bg-[#fffbea]" : "border-black/[.07]")}>
+                  <span className={cn(TILE, soon ? "border-[#ecd77d] bg-[#fffbea]" : "border-black/[.07]")}>
                     <em className="text-[11px] tracking-[.06em] text-muted-foreground uppercase not-italic">{MONTHS[Number(date.slice(5, 7)) - 1].slice(0, 3)}</em>
                     <b className="text-[15px] font-medium">{date.slice(8)}</b>
                   </span>
                   <span className="flex min-w-0 flex-col">
-                    {/* Klika się cały wiersz */}
                     <button
                       type="button"
-                      aria-label={`Otwórz kurs: ${nazwa}, ${opis}`}
-                      title={nazwa}
+                      aria-label={`Otwórz kurs: ${name}, ${description}`}
+                      title={name}
                       onClick={() => onOpen(c)}
                       className="cursor-pointer truncate border-0 bg-transparent p-0 text-left text-sm leading-5 font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:shadow-focus-inset"
                     >
-                      {nazwa}
+                      {name}
                     </button>
-                    <span className="truncate text-xs leading-4 text-[#52525b]">{opis}</span>
+                    <span className="truncate text-xs leading-4 text-[#52525b]">{description}</span>
                   </span>
                   <span
                     className={cn(
                       "inline-flex h-[22px] items-center rounded-md px-2 font-mono text-[11.5px] font-medium whitespace-nowrap",
-                      days < 0 ? "bg-[#fdecec] text-[#b42318]" : blisko ? "bg-[#fdf4d7] text-[#7a5a06]" : "bg-[#f4f4f5] text-[#52525b]",
+                      days < 0 ? "bg-[#fdecec] text-[#b42318]" : soon ? "bg-[#fdf4d7] text-[#7a5a06]" : "bg-[#f4f4f5] text-[#52525b]",
                     )}
                   >
-                    {zaIle(days)}
+                    {dueIn(days)}
                   </span>
                 </li>
               );
             })}
           </ol>
         )}
-        {terminy.length > 4 && (
-          <div className={STOPKA}>
-            <button type="button" aria-expanded={wszystkie} onClick={() => setWszystkie(!wszystkie)} className={LINK}>
-              {wszystkie ? "Pokaż mniej" : `Pokaż wszystkie (${terminy.length})`}
+        {terms.length > 4 && (
+          <div className={FOOTER}>
+            <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={LINK}>
+              {all ? "Pokaż mniej" : `Pokaż wszystkie (${terms.length})`}
             </button>
           </div>
         )}
       </section>
 
       <section aria-labelledby="cf-t" className={cn(PANEL, "[animation-delay:180ms]")}>
-        <div className={NAGLOWEK}>
+        <div className={HEADER}>
           <span id="cf-t" className="kk whitespace-nowrap">
             {":: 06 · "}
             <b>Certyfikaty</b>
-            {` · ${ukonczone.length}`}
+            {` · ${finished.length}`}
           </span>
         </div>
-        {ukonczone.length === 0 ? (
-          <p className={PUSTO}>Ukończ kurs, żeby pojawił się tutaj.</p>
+        {finished.length === 0 ? (
+          <p className={EMPTY}>Ukończ kurs, żeby pojawił się tutaj.</p>
         ) : (
           <ol className="m-0 flex list-none flex-col gap-1 px-6 pt-2 pb-3">
-            {ukonczone.map((c) => (
+            {finished.map((c) => (
               <li
                 key={c.id}
                 className="-mx-2 grid animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both] grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-[#fafafa]"
               >
-                <span aria-hidden="true" className={cn(KWADRAT, "border-[#f0e0b0] bg-[#fdf6e3] text-[#9a7412]")}>
+                <span aria-hidden="true" className={cn(TILE, "border-[#f0e0b0] bg-[#fdf6e3] text-[#9a7412]")}>
                   <Award className="size-4" />
                 </span>
                 <span className="flex min-w-0 flex-col">
@@ -261,20 +259,20 @@ export function CoursesSide({
       </section>
 
       <section aria-labelledby="ct-t" className={cn(PANEL, "[animation-delay:220ms]")}>
-        <div className={NAGLOWEK}>
+        <div className={HEADER}>
           <span id="ct-t" className="kk whitespace-nowrap">
             {":: 07 · "}
             <b>Czytam teraz</b>
-            {` · ${czytane.length}`}
+            {` · ${readingBooks.length}`}
           </span>
         </div>
-        {czytane.length === 0 && <p className={PUSTO}>Nie masz książki w trakcie.</p>}
-        {czytane.map((b, i) => (
+        {readingBooks.length === 0 && <p className={EMPTY}>Nie masz książki w trakcie.</p>}
+        {readingBooks.map((b, i) => (
           <div key={b.id} className={cn("flex flex-col gap-0.5 px-6 py-3", i > 0 && "border-t border-black/[.07]")}>
             <b title={b.title} className="truncate text-sm leading-5 font-medium">
               {b.title}
             </b>
-            <span className="truncate text-xs leading-4 text-[#52525b]">{b.author || BEZ_AUTORA}</span>
+            <span className="truncate text-xs leading-4 text-[#52525b]">{b.author || NO_AUTHOR}</span>
             <span className="mt-1.5 flex items-center gap-2.5">
               <Progress
                 value={bookPct(b) ?? 0}
@@ -287,10 +285,10 @@ export function CoursesSide({
             </span>
           </div>
         ))}
-        <div className={STOPKA}>
+        <div className={FOOTER}>
           <span>
             {"czytanie · "}
-            <b className="font-medium text-[#18181b]">{hmLong(czytanie)}</b>
+            <b className="font-medium text-[#18181b]">{hmLong(reading)}</b>
           </span>
           <Link href="/nauka" className={LINK}>
             Wszystkie książki →

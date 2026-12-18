@@ -9,7 +9,7 @@ import { formatDatePl } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ETYKIETA } from "@/features/learn/genres-dialog";
+import { LABEL } from "@/features/learn/genres-dialog";
 import { parseAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
 import { FERR, FLD, SportDialog, SwitchRow } from "@/features/sport/sport-dialog";
@@ -162,7 +162,7 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
             {...pole("to")}
           />
           <div className={FLD} role="group" aria-label="Osoby">
-            <span className={ETYKIETA}>Osoby</span>
+            <span className={LABEL}>Osoby</span>
             <div className="grid grid-cols-[36px_minmax(0,1fr)_36px] items-center gap-1.5">
               <Button type="button" variant="outline" aria-label="Mniej osób" aria-disabled={f.people <= 1} className={KROK} onClick={() => zmien({ people: Math.max(1, f.people - 1) })}>
                 <Minus aria-hidden="true" className="size-3.5" />
@@ -227,11 +227,11 @@ export function EditTripDialog({ page, save, onClose }: EditTripDialogProps) {
         )}
         <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
           <div className={FLD}>
-            <span className={ETYKIETA}>Szablon pakowania</span>
+            <span className={LABEL}>Szablon pakowania</span>
             <Segment label="Szablon pakowania" value={f.template ?? "none"} options={SZABLONY} onChange={(v) => zmien({ template: v === "none" ? null : v })} />
           </div>
           <div className={FLD}>
-            <span className={ETYKIETA}>Kolor wyjazdu</span>
+            <span className={LABEL}>Kolor wyjazdu</span>
             <ToggleGroup type="single" aria-label="Kolor wyjazdu" value={f.color} onValueChange={(v) => v && zmien({ color: v as typeof f.color })} spacing={2} className="h-9">
               {TRIP_COLORS.map((c) => (
                 <ToggleGroupItem

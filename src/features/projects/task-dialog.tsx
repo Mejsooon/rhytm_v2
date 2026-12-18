@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
-import { ETYKIETA } from "@/features/learn/genres-dialog";
+import { LABEL } from "@/features/learn/genres-dialog";
 import { hhmm, parseHour } from "@/features/sport/model";
 import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
@@ -25,7 +25,7 @@ const ZLE_GODZINY = "Podaj godziny gg:mm, koniec po początku.";
 function Wybor<T extends string>({ nazwa, opcje, value, onChange }: { nazwa: string; opcje: { id: T; label: string; color?: string }[]; value: T; onChange: (v: T) => void }) {
   return (
     <div className={FLD}>
-      <span className={ETYKIETA}>{nazwa}</span>
+      <span className={LABEL}>{nazwa}</span>
       <ToggleGroup type="single" variant="outline" spacing={0} aria-label={nazwa} value={value} onValueChange={(v) => v && onChange(v as T)} className="max-w-full flex-wrap">
         {opcje.map((o) => (
           <ToggleGroupItem key={o.id} value={o.id} className={cn(SEG, "h-[34px] max-w-full gap-[7px]")}>
@@ -42,7 +42,7 @@ function Wybor<T extends string>({ nazwa, opcje, value, onChange }: { nazwa: str
 function WyborKamienia({ opcje, value, onChange }: { opcje: { id: string; label: string }[]; value: string; onChange: (v: string) => void }) {
   return (
     <div className={FLD}>
-      <span className={ETYKIETA}>Kamień milowy</span>
+      <span className={LABEL}>Kamień milowy</span>
       <ToggleGroup type="single" spacing={1.5} aria-label="Kamień milowy" value={value} onValueChange={(v) => v && onChange(v)} className="w-full flex-wrap">
         {opcje.map((o) => (
           <ToggleGroupItem
@@ -159,7 +159,7 @@ export function TaskDialog({
         }}
       >
         <div className={FLD}>
-          <label htmlFor="zd-nazwa" className={ETYKIETA}>
+          <label htmlFor="zd-nazwa" className={LABEL}>
             Nazwa
           </label>
           <Input
@@ -191,7 +191,7 @@ export function TaskDialog({
           <div className="flex flex-col gap-1.5">
             <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] items-start gap-3">
               <div className={FLD}>
-                <span className={ETYKIETA}>Dzień</span>
+                <span className={LABEL}>Dzień</span>
                 <DateField
                   full
                   label="Dzień bloku"
@@ -214,7 +214,7 @@ export function TaskDialog({
                 ] as const
               ).map(([id, etykieta, label, value, onChange]) => (
                 <div key={id} className={FLD}>
-                  <label htmlFor={id} className={ETYKIETA}>
+                  <label htmlFor={id} className={LABEL}>
                     {etykieta}
                   </label>
                   <Input
@@ -241,7 +241,7 @@ export function TaskDialog({
         )}
 
         <div className={FLD}>
-          <label htmlFor="zd-notatka" className={ETYKIETA}>
+          <label htmlFor="zd-notatka" className={LABEL}>
             Notatka
           </label>
           <Textarea id="zd-notatka" maxLength={5000} placeholder="Co trzeba zrobić, linki, ustalenia" value={notatka} onChange={(e) => setNotatka(e.target.value)} className={cn(OPIS, "min-h-[72px]")} />

@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { CHIP_OKNA, ETYKIETA } from "@/features/learn/genres-dialog";
+import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
 import { addRow, deleteRow, updateRow } from "@/features/pages/actions";
 import { WPIS_ZMIENIONY } from "@/features/pages/messages";
 import { OPIS } from "@/features/projects/add-project-dialog";
@@ -299,7 +299,7 @@ export function PasswordDialog({
     const fieldInvalid = tried && k !== "url" && invalid[k];
     return (
       <div className={FLD}>
-        <label htmlFor={id} className={ETYKIETA}>
+        <label htmlFor={id} className={LABEL}>
           {label}
         </label>
         <Input
@@ -362,7 +362,7 @@ export function PasswordDialog({
           {textField("login", "ph-login", "Login", "e-mail albo nazwa użytkownika", "Podaj login.")}
 
           <div className={FLD}>
-            <label htmlFor="ph-haslo" className={ETYKIETA}>
+            <label htmlFor="ph-haslo" className={LABEL}>
               Hasło
             </label>
             <div className="flex items-center gap-1.5">
@@ -428,7 +428,7 @@ export function PasswordDialog({
 
           <div className="flex flex-col gap-2.5 rounded-[8px] border border-black/[.07] bg-[#fafaf8] px-3.5 py-3">
             <div className="flex items-center gap-3">
-              <label htmlFor="ph-dlugosc" className={ETYKIETA}>
+              <label htmlFor="ph-dlugosc" className={LABEL}>
                 Długość
               </label>
               <input
@@ -452,7 +452,7 @@ export function PasswordDialog({
               className="flex-wrap"
             >
               {CHARACTER_SETS.map(([k, name]) => (
-                <ToggleGroupItem key={k} value={k} className={CHIP_OKNA}>
+                <ToggleGroupItem key={k} value={k} className={DIALOG_CHIP}>
                   {name}
                 </ToggleGroupItem>
               ))}
@@ -462,13 +462,13 @@ export function PasswordDialog({
           <div className="grid grid-cols-2 items-start gap-4">
             <CategoryField categories={data.categories} value={form.categoryId} onChange={(categoryId) => change({ categoryId })} adding={addingCategory} onAdding={toggleCategoryForm} />
             <div className={FLD}>
-              <span className={ETYKIETA}>2FA</span>
+              <span className={LABEL}>2FA</span>
               <SwitchRow label="Ma logowanie 2-etapowe" checked={form.tfa} onChange={(tfa) => change({ tfa })} />
             </div>
           </div>
 
           <div className={FLD}>
-            <label htmlFor="ph-notatka" className={ETYKIETA}>
+            <label htmlFor="ph-notatka" className={LABEL}>
               Notatka · szyfrowana, opcjonalnie
             </label>
             {/* Outside editing the note is masked, as in the details */}

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { OPT, RD } from "@/features/calendar/scope-dialog";
-import { ETYKIETA } from "@/features/learn/genres-dialog";
+import { LABEL } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
 import { FLD, SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
@@ -27,7 +27,7 @@ const TEKSTY = {
 function Wybor({ label, value, onChange, options }: { label: string; value: boolean; onChange: (v: boolean) => void; options: { v: boolean; t: string; d: string }[] }) {
   return (
     <div className={cn(FLD, "flex-none")}>
-      <span className={ETYKIETA}>{label}</span>
+      <span className={LABEL}>{label}</span>
       <RadioGroup aria-label={label} value={String(value)} onValueChange={(v) => onChange(v === "true")} className="flex flex-col gap-2">
         {options.map((o) => (
           <label key={o.t} className={cn(OPT, "has-data-[state=checked]:bg-[#f6faf7]")}>

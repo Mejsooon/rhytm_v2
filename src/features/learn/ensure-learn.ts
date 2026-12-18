@@ -1,4 +1,3 @@
-// Zakłada Naukę przy pierwszym wejściu do aplikacji: ustawienia, gatunki i książki z dawnej tabeli (tylko czyta stare strony).
 import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { cache } from "react";
 
@@ -7,63 +6,63 @@ import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 import { booksFromTable, type NewBook } from "./import-books";
 
-// true = moduł jest. Błąd daje log i false, następne wejście spróbuje znowu. cache(): pasek i strona dzielą jedno wywołanie.
+// true = the module exists. An error gives a log entry and false, the next visit tries again. cache(): the sidebar and
+// the page share one call.
 export const ensureLearn = cache(async (): Promise<boolean> => {
   const supabase = await createClient();
   const {
     data: { user },
-    error: bladLogowania,
+    error: authError,
   } = await supabase.auth.getUser();
   if (!user) {
-    if (bladLogowania && !isAuthSessionMissingError(bladLogowania)) console.error("Nauka: nie udało się sprawdzić użytkownika", bladLogowania);
+    if (authError && !isAuthSessionMissingError(authError)) console.error("Nauka: nie udało się sprawdzić użytkownika", authError);
     return false;
   }
 
   try {
-    // Next zapamiętuje identyczne GET-y w jednym renderze, więc loadLearn czyta learn_settings innymi kolumnami niż user_id
-    const { data: jest, error: bladUstawien } = await supabase.from("learn_settings").select("user_id").eq("user_id", user.id).maybeSingle();
-    if (bladUstawien) throw bladUstawien;
-    if (jest) return true;
+    // Next memoizes identical GETs within one render, so loadLearn reads learn_settings with columns other than user_id
+    const { data: existing, error: settingsError } = await supabase.from("learn_settings").select("user_id").eq("user_id", user.id).maybeSingle();
+    if (settingsError) throw settingsError;
+    if (existing) return true;
 
-    // Także strony i tabele z Kosza: ich książki trafiają do Kosza
-    const { data: strony, error: bladStron } = await supabase
+    // Also pages and tables from the trash: their books go to the trash
+    const { data: pages, error: pagesError } = await supabase
       .from("pages")
       .select("id, deleted_at, page_blocks(id, content, position, deleted_at, page_fields(id, name, type, config, position, is_title))")
       .eq("user_id", user.id)
       .eq("template_key", "books")
       .eq("page_blocks.type", "table");
-    if (bladStron) throw bladStron;
+    if (pagesError) throw pagesError;
 
-    let cel: number | null = null;
-    const ksiazki: NewBook[] = [];
-    for (const strona of strony ?? []) {
-      for (const blok of strona.page_blocks.sort((a, b) => a.position - b.position)) {
-        const usunieto = blok.deleted_at ?? strona.deleted_at;
-        const zTabeli = (blok.content as { settings?: { year_goal?: unknown } } | null)?.settings?.year_goal;
-        // Pierwszy poprawny cel wygrywa
-        if (cel === null && usunieto === null && typeof zTabeli === "number" && Number.isInteger(zTabeli) && zTabeli >= 1 && zTabeli <= 1000) cel = zTabeli;
+    let goal: number | null = null;
+    const books: NewBook[] = [];
+    for (const page of pages ?? []) {
+      for (const block of page.page_blocks.sort((a, b) => a.position - b.position)) {
+        const deletedAt = block.deleted_at ?? page.deleted_at;
+        const fromTable = (block.content as { settings?: { year_goal?: unknown } } | null)?.settings?.year_goal;
+        if (goal === null && deletedAt === null && typeof fromTable === "number" && Number.isInteger(fromTable) && fromTable >= 1 && fromTable <= 1000) goal = fromTable;
 
-        const wiersze: Parameters<typeof booksFromTable>[1] = [];
-        // PostgREST obcina odpowiedź do 1000 wierszy: czytamy stronami
-        for (let od = 0; ; od += 1000) {
+        const rows: Parameters<typeof booksFromTable>[1] = [];
+        // PostgREST cuts a response to 1000 rows, so it is read in pages
+        for (let from = 0; ; from += 1000) {
           const { data, error } = await supabase
             .from("page_rows")
             .select("id, values, created_at, deleted_at")
-            .eq("block_id", blok.id)
+            .eq("block_id", block.id)
             .order("id", { ascending: true })
-            .range(od, od + 999);
+            .range(from, from + 999);
           if (error) throw error;
-          for (const w of data) {
-            wiersze.push({
-              id: w.id,
-              values: (w.values ?? {}) as Record<string, unknown>,
-              createdAt: w.created_at ?? new Date().toISOString(),
-              deletedAt: w.deleted_at,
+          for (const row of data) {
+            rows.push({
+              id: row.id,
+              values: (row.values ?? {}) as Record<string, unknown>,
+              createdAt: row.created_at ?? new Date().toISOString(),
+              deletedAt: row.deleted_at,
             });
           }
           if (data.length < 1000) break;
         }
-        const pola = blok.page_fields
+        const fields = block.page_fields
           .map((f) => ({
             id: f.id,
             name: f.name,
@@ -73,11 +72,11 @@ export const ensureLearn = cache(async (): Promise<boolean> => {
             isTitle: f.is_title,
           }))
           .sort((a, b) => a.position - b.position);
-        ksiazki.push(...booksFromTable(pola, wiersze, usunieto));
+        books.push(...booksFromTable(fields, rows, deletedAt));
       }
     }
 
-    const { error } = await supabase.rpc("ensure_learn", { p_goal: cel, p_books: ksiazki as unknown as Json });
+    const { error } = await supabase.rpc("ensure_learn", { p_goal: goal, p_books: books as unknown as Json });
     if (error) throw error;
     return true;
   } catch (e) {

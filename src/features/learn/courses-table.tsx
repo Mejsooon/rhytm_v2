@@ -1,6 +1,5 @@
 "use client";
 
-// 03 · Moje kursy (CMLearnCourses .ct2): zakładki statusów, szukanie, tabela i menu wiersza.
 import { useState } from "react";
 import { Check, Ellipsis, Search } from "lucide-react";
 
@@ -13,21 +12,21 @@ import { bezOgonkow } from "@/features/pages/table-model";
 import type { CourseChange } from "./course-model";
 import { COURSE_STATUS, courseInitials, PLATFORM_ICON, type Course, type LearnData } from "./model";
 
-const STATUSY = Object.keys(COURSE_STATUS) as Course["status"][];
-const PUSTE: Record<Course["status"], string> = {
+const STATUSES = Object.keys(COURSE_STATUS) as Course["status"][];
+const EMPTY_TEXT: Record<Course["status"], string> = {
   active: "Nie masz kursów w trakcie.",
   plan: "Nie masz planowanych kursów.",
   fin: "Jeszcze żaden kurs nie jest ukończony.",
 };
-const POZYCJA = "gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
+const MENU_ITEM = "gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
 const TH =
   "h-10 border-b border-black/[.07] bg-[#fafafa] px-2 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
 const TD = "h-11 border-t border-black/[.07] px-2 py-0 whitespace-nowrap group-first/k:border-t-0 first:pl-6 last:pr-4";
-// Wąska karta: platformę widać w kafelku, następną lekcję w panelu, a przyciski muszą się zmieścić
-const SZEROKO = "@max-[700px]/kursy:hidden";
-const PRZYCISK = "h-7 gap-1.5 border-black/10 bg-white px-2.5 text-[13px] hover:bg-[#f6f6f6] has-[>svg]:px-2.5";
+// A narrow card: the tile shows the platform and the sheet the next lesson, and the buttons must fit
+const WIDE_ONLY = "@max-[700px]/courses:hidden";
+const BUTTON = "h-7 gap-1.5 border-black/10 bg-white px-2.5 text-[13px] hover:bg-[#f6f6f6] has-[>svg]:px-2.5";
 
-function nastepna(c: Course): string {
+function next(c: Course): string {
   if (c.status === "fin") return c.finishedOn ? formatDatePl(c.finishedOn) : "—";
   if (c.status === "plan") return c.due ? `przed ${formatDatePl(c.due).slice(0, 5)}` : "bez terminu";
   return c.lessons[c.done] ? `${c.done + 1}. ${c.lessons[c.done]}` : `Lekcja ${c.done + 1} z ${c.lessons.length}`;
@@ -48,7 +47,7 @@ export function CoursesTable({
 }: {
   data: LearnData;
   tab: Course["status"];
-  // Kurs dodany przed chwilą błyska, także gdy zasłaniało go szukanie
+  // A course added just now flashes, also when the search was hiding it
   addedId: string | null;
   onHighlighted: () => void;
   onTab: (s: Course["status"]) => void;
@@ -59,31 +58,31 @@ export function CoursesTable({
   onEdit: (c: Course) => void;
   onAdd: () => void;
 }) {
-  const [szukane, setSzukane] = useState("");
-  const [poprzedni, setPoprzedni] = useState(addedId);
-  if (addedId !== poprzedni) {
-    setPoprzedni(addedId);
-    if (addedId !== null) setSzukane("");
+  const [search, setSearch] = useState("");
+  const [previous, setPrevious] = useState(addedId);
+  if (addedId !== previous) {
+    setPrevious(addedId);
+    if (addedId !== null) setSearch("");
   }
-  const fraza = szukane.trim();
-  const wszystkie = data.courses.length;
-  const pokazane = data.courses.filter((c) => c.status === tab && bezOgonkow(`${c.title} ${c.platform}`).includes(bezOgonkow(fraza)));
+  const query = search.trim();
+  const all = data.courses.length;
+  const shown = data.courses.filter((c) => c.status === tab && bezOgonkow(`${c.title} ${c.platform}`).includes(bezOgonkow(query)));
 
   return (
-    <section aria-labelledby="mk-t" className="@container/kursy min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
+    <section aria-labelledby="mk-t" className="@container/courses min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
         <span id="mk-t" className="kk whitespace-nowrap">
           {":: 03 · "}
           <b>Moje kursy</b>
-          {` · ${wszystkie}`}
+          {` · ${all}`}
         </span>
         <label className="flex h-8 w-[220px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-muted-foreground shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
           <Search aria-hidden="true" className="size-3.5 flex-none" />
           <input
             placeholder="Szukaj kursu"
             aria-label="Szukaj kursu"
-            value={szukane}
-            onChange={(e) => setSzukane(e.target.value)}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
             className="w-full min-w-0 border-0 bg-transparent px-0.5 text-[13px] text-[#18181b] outline-none placeholder:text-muted-foreground"
           />
         </label>
@@ -92,7 +91,7 @@ export function CoursesTable({
       <Tabs value={tab} onValueChange={(v) => onTab(v as Course["status"])} className="gap-0">
         <div className="border-b border-black/[.07] px-6 py-3">
           <TabsList aria-label="Status kursów" className="h-auto! justify-start gap-0.5 rounded-[9px] bg-[#f0f0f2]">
-            {STATUSY.map((s) => (
+            {STATUSES.map((s) => (
               <TabsTrigger
                 key={s}
                 value={s}
@@ -106,11 +105,11 @@ export function CoursesTable({
         </div>
 
         <TabsContent value={tab}>
-          {pokazane.length === 0 ? (
+          {shown.length === 0 ? (
             <div className="flex flex-col items-center gap-1.5 px-6 py-7 text-center">
               <b>Nic tu nie ma</b>
-              <span className="text-[13px] leading-[18px] text-[#52525b]">{fraza ? `Brak kursów pasujących do „${fraza}”.` : PUSTE[tab]}</span>
-              {wszystkie === 0 && (
+              <span className="text-[13px] leading-[18px] text-[#52525b]">{query ? `Brak kursów pasujących do „${query}”.` : EMPTY_TEXT[tab]}</span>
+              {all === 0 && (
                 <Button size="sm" variant="outline" className="mt-1 border-black/10 bg-white text-[13.5px]" onClick={onAdd}>
                   Dodaj kurs
                 </Button>
@@ -122,10 +121,9 @@ export function CoursesTable({
                 <thead>
                   <tr>
                     <th className={TH}>Nazwa</th>
-                    <th className={cn(TH, SZEROKO, "w-[108px]")}>Platforma</th>
+                    <th className={cn(TH, WIDE_ONLY, "w-[108px]")}>Platforma</th>
                     <th className={cn(TH, "w-[112px]")}>Postęp</th>
-                    {/* Na szerokim oknie więcej miejsca na nazwę lekcji */}
-                    <th className={cn(TH, SZEROKO, "w-[17.5%] @min-[1000px]/kursy:w-[30%]")}>{tab === "fin" ? "Ukończony" : tab === "plan" ? "Start" : "Następna lekcja"}</th>
+                    <th className={cn(TH, WIDE_ONLY, "w-[17.5%] @min-[1000px]/courses:w-[30%]")}>{tab === "fin" ? "Ukończony" : tab === "plan" ? "Start" : "Następna lekcja"}</th>
                     <th className={cn(TH, "w-[61px]")}>Termin</th>
                     <th className={cn(TH, "w-[138px]")}>
                       <span className="sr-only">Akcje</span>
@@ -133,7 +131,7 @@ export function CoursesTable({
                   </tr>
                 </thead>
                 <tbody>
-                  {pokazane.map((c) => {
+                  {shown.map((c) => {
                     const pct = Math.round((c.done / c.lessons.length) * 100);
                     return (
                       <tr
@@ -160,7 +158,7 @@ export function CoursesTable({
                             </b>
                           </button>
                         </td>
-                        <td className={cn(TD, SZEROKO, "text-[13px] text-[#52525b]")}>{c.platform}</td>
+                        <td className={cn(TD, WIDE_ONLY, "text-[13px] text-[#52525b]")}>{c.platform}</td>
                         <td className={TD}>
                           <span className="flex items-center gap-2">
                             <span
@@ -178,20 +176,20 @@ export function CoursesTable({
                             <span className="min-w-8 text-right font-mono text-xs text-[#52525b] tabular-nums">{`${pct}%`}</span>
                           </span>
                         </td>
-                        <td className={cn(TD, SZEROKO, "truncate text-[13px] text-[#52525b]")} title={nastepna(c)}>
-                          {nastepna(c)}
+                        <td className={cn(TD, WIDE_ONLY, "truncate text-[13px] text-[#52525b]")} title={next(c)}>
+                          {next(c)}
                         </td>
                         <td className={cn(TD, "font-mono text-[12.5px] tabular-nums", !c.due && "text-muted-foreground")}>{c.due ? formatDatePl(c.due).slice(0, 5) : "—"}</td>
                         <td className={TD}>
                           <span className="flex items-center justify-end gap-1">
                             {c.status === "active" && (
-                              <Button variant="outline" size="sm" aria-label={`Ukończ lekcję: ${c.title}`} className={PRZYCISK} onClick={() => onNext(c)}>
+                              <Button variant="outline" size="sm" aria-label={`Ukończ lekcję: ${c.title}`} className={BUTTON} onClick={() => onNext(c)}>
                                 <Check aria-hidden="true" className="size-3" strokeWidth={2.5} />
                                 Lekcja
                               </Button>
                             )}
                             {c.status === "plan" && (
-                              <Button variant="outline" size="sm" aria-label={`Zacznij: ${c.title}`} className={PRZYCISK} onClick={() => onStart(c)}>
+                              <Button variant="outline" size="sm" aria-label={`Zacznij: ${c.title}`} className={BUTTON} onClick={() => onStart(c)}>
                                 Zacznij
                               </Button>
                             )}
@@ -201,7 +199,7 @@ export function CoursesTable({
                                 certyfikat
                               </span>
                             )}
-                            {/* modal={false}: „Otwórz kurs” i „Edytuj” otwierają okno, a menu modalne blokowałoby kliknięcia pod nim */}
+                            {/* modal={false}: "Otwórz kurs" and "Edytuj" open a dialog, and a modal menu would block the clicks under it */}
                             <DropdownMenu modal={false}>
                               <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" size="icon-sm" aria-label={`Akcje: ${c.title}`} className="size-7 flex-none rounded-md text-[#18181b]">
@@ -213,22 +211,22 @@ export function CoursesTable({
                                 sideOffset={6}
                                 className="flex w-[210px] flex-col gap-0.5 rounded-[12px] border-[#e4e4e7] p-1.5 shadow-[0_16px_40px_rgba(16,24,40,.16)] data-[state=closed]:pointer-events-none data-[state=open]:[animation:rh-mnin_.18s_cubic-bezier(.16,1,.3,1)_both]!"
                               >
-                                <DropdownMenuItem className={POZYCJA} onSelect={() => onOpen(c)}>
+                                <DropdownMenuItem className={MENU_ITEM} onSelect={() => onOpen(c)}>
                                   Otwórz kurs
                                 </DropdownMenuItem>
-                                <DropdownMenuItem className={POZYCJA} onSelect={() => onEdit(c)}>
+                                <DropdownMenuItem className={MENU_ITEM} onSelect={() => onEdit(c)}>
                                   Edytuj
                                 </DropdownMenuItem>
                                 <DropdownMenuLabel className="px-2 pt-1.5 pb-0.5 text-xs leading-4 font-normal text-[#52525b]">Przenieś do</DropdownMenuLabel>
                                 {(["active", "plan"] as const)
                                   .filter((s) => s !== c.status)
                                   .map((s) => (
-                                    <DropdownMenuItem key={s} className={POZYCJA} onSelect={() => onChange(c, { kind: "status", to: s })}>
+                                    <DropdownMenuItem key={s} className={MENU_ITEM} onSelect={() => onChange(c, { kind: "status", to: s })}>
                                       {COURSE_STATUS[s]}
                                     </DropdownMenuItem>
                                   ))}
                                 <DropdownMenuSeparator className="-mx-1.5 my-1 bg-[#f0f0f2]" />
-                                <DropdownMenuItem className={cn(POZYCJA, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => onChange(c, { kind: "delete" })}>
+                                <DropdownMenuItem className={cn(MENU_ITEM, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => onChange(c, { kind: "delete" })}>
                                   Usuń kurs
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
@@ -246,7 +244,7 @@ export function CoursesTable({
       </Tabs>
 
       <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground">
-        {`${pokazane.length} z ${wszystkie} ${wszystkie === 1 ? "kursu" : "kursów"} · ${COURSE_STATUS[tab].toLowerCase()}${fraza ? ` · szukasz „${fraza}”` : ""}`}
+        {`${shown.length} z ${all} ${all === 1 ? "kursu" : "kursów"} · ${COURSE_STATUS[tab].toLowerCase()}${query ? ` · szukasz „${query}”` : ""}`}
       </p>
     </section>
   );

@@ -1,6 +1,5 @@
 "use client";
 
-// Wspólne dla obu ekranów Nauki (CMLearnBooks, CMLearnCourses): odczyt sześciu liczb i przełącznik widoków.
 import { ModuleSwitch, MoneyReadouts } from "@/features/money/readouts";
 import type { Readout } from "./model";
 
@@ -13,7 +12,7 @@ export function LearnReadouts({ items, label }: { items: Readout[]; label: strin
           k: r.k,
           v: r.v,
           u: r.u,
-          nazwa: r.nazwa,
+          nazwa: r.name,
           czas: /^\d+:\d\d$/.test(r.v),
           bar: r.bar ?? undefined,
           note: r.d,
@@ -27,11 +26,11 @@ export function LearnReadouts({ items, label }: { items: Readout[]; label: strin
   );
 }
 
-const WIDOKI = [
-  ["ksiazki", "Książki", "/nauka"],
-  ["kursy", "Kursy", "/nauka/kursy"],
+const VIEWS = [
+  ["books", "Książki", "/nauka"],
+  ["courses", "Kursy", "/nauka/kursy"],
 ] as const;
 
-export function LearnSwitch({ active }: { active: "ksiazki" | "kursy" }) {
-  return <ModuleSwitch label="Widok modułu Nauka" items={WIDOKI} active={active} />;
+export function LearnSwitch({ active }: { active: "books" | "courses" }) {
+  return <ModuleSwitch label="Widok modułu Nauka" items={VIEWS} active={active} />;
 }
