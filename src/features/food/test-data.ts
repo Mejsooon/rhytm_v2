@@ -1,11 +1,11 @@
-// Dane z makiet Odżywiania (wtorek 17.11.2026, 72 kg, utrzymanie) do testów i podglądu ekranów
+// Data from the Food mockups (Tuesday 17.11.2026, 72 kg, maintenance) for tests and screen previews
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Aisle } from "./library";
 import type { Measure } from "./measures";
 import { entryValue, foodIndex, type Entry, type FoodData, type Meal, type Product, type Recipe, type Training } from "./model";
 
-// [id, nazwa, jednostka, kcal, B, T, W, dział, miara, waga]
-const PRODUKTY: [string, string, "g" | "ml", number, number, number, number, Aisle, Measure | null, number | null][] = [
+// [id, name, unit, kcal, P, F, C, aisle, measure, weight]
+const PRODUCTS: [string, string, "g" | "ml", number, number, number, number, Aisle, Measure | null, number | null][] = [
   ["p-ban", "Banan", "g", 89, 1.1, 0.3, 22.8, "warzywa", "szt.", 120],
   ["p-kur", "Pierś z kurczaka", "g", 110, 23, 1.5, 0, "mieso", null, null],
   ["p-ryz", "Ryż jaśminowy", "g", 352, 7, 0.6, 79, "zboza", null, null],
@@ -40,12 +40,12 @@ const PRODUKTY: [string, string, "g" | "ml", number, number, number, number, Ais
   ["p-pmk", "Pomidorki koktajlowe", "g", 18, 0.9, 0.2, 3.9, "warzywa", null, null],
   ["p-mor", "Masło orzechowe", "g", 600, 25, 50, 16, "inne", null, null],
 ];
-export const products: Product[] = PRODUKTY.map(([id, name, unit, kcal, p, f, c, aisle, measure, weight]) => ({
+export const products: Product[] = PRODUCTS.map(([id, name, unit, kcal, p, f, c, aisle, measure, weight]) => ({
   id, libraryKey: id, name, unit, per100: { kcal, p, f, c }, measure, weight, aisle, createdAt: "2026-11-01T08:00:00Z",
 }));
 
-// [id, nazwa, posiłek, minuty, zjedzone w miesiącu, ulubiony, składniki [produkt, ilość, w mierze], kroki]
-const PRZEPISY: [string, string, Meal, number, number, boolean, [string, number, boolean?][], string[]][] = [
+// [id, name, meal, minutes, eaten this month, favorite, ingredients [product, amount, in measure], steps]
+const RECIPES: [string, string, Meal, number, number, boolean, [string, number, boolean?][], string[]][] = [
   ["ow", "Owsianka proteinowa z bananem", "br", 10, 14, true, [["p-owi", 58], ["p-mle", 287], ["p-odz", 27], ["p-ban", 0.5, true], ["p-cyn", 1, true]], ["Zagotuj mleko i wsyp płatki, gotuj 3 minuty, mieszając.", "Zdejmij z ognia, wmieszaj odżywkę białkową.", "Dodaj pokrojonego banana i posyp cynamonem."]],
   ["skyr", "Skyr z owocami i granolą", "sn", 5, 11, true, [["p-sky", 187], ["p-bor", 50], ["p-gra", 33], ["p-mio", 5]], ["Przełóż skyr do miseczki.", "Dodaj borówki i granolę, polej miodem."]],
   ["kur", "Kurczak teriyaki z ryżem", "lu", 30, 9, true, [["p-kur", 150], ["p-ryz", 79], ["p-ter", 22], ["p-bro", 179], ["p-sez", 10], ["p-oli", 6]], ["Pokrój kurczaka w kostkę i podsmaż na oliwie 6–7 minut.", "Ugotuj ryż, brokuł gotuj na parze 5 minut.", "Wlej sos teriyaki do kurczaka, duś 2 minuty i posyp sezamem."]],
@@ -55,53 +55,53 @@ const PRZEPISY: [string, string, Meal, number, number, boolean, [string, number,
   ["bow", "Bowl z łososiem", "di", 25, 4, false, [["p-los", 120], ["p-rsu", 60], ["p-eda", 38], ["p-ogo", 0.5, true], ["p-soj", 11], ["p-sez", 10]], ["Ugotuj ryż i lekko go przestudź.", "Upiecz łososia 12 minut w 200°C.", "Ułóż w misce ryż, łososia, edamame i ogórek, polej sosem i posyp sezamem."]],
   ["sal", "Sałatka z kurczakiem i fetą", "di", 15, 3, false, [["p-kur", 80], ["p-sal", 150], ["p-fet", 76], ["p-pmk", 115], ["p-oli", 11], ["p-mio", 9]], ["Podsmaż kurczaka i pokrój w paski.", "Wymieszaj sałatę, pomidorki i pokruszoną fetę.", "Dodaj kurczaka i skrop oliwą wymieszaną z miodem."]],
 ];
-export const recipes: Recipe[] = PRZEPISY.map(([id, name, meal, timeMin, cooked, favorite, items, steps], i) => ({
+export const recipes: Recipe[] = RECIPES.map(([id, name, meal, timeMin, cooked, favorite, items, steps], i) => ({
   id, name, meal, timeMin, cooked, favorite, servings: 1, steps, createdAt: `2026-11-0${9 - i}T08:00:00Z`,
   items: items.map(([productId, qty, m]) => ({ productId, qty, inMeasure: m ?? false })),
 }));
 
-let nr = 0;
-// qty: porcje przepisu albo gramy produktu; w = ilość w mierze
-export function entry(date: IsoDate, meal: Meal, id: string, qty: number, status: Entry["status"] = "plan", w: number | null = null): Entry {
-  const przepis = recipes.some((r) => r.id === id);
-  nr += 1;
+let counter = 0;
+// qty: recipe servings or product grams; w = amount in the measure
+export function entry(date: IsoDate, meal: Meal, id: string, qty: number, status: Entry["status"] = "plan", inMeasure: number | null = null): Entry {
+  const recipe = recipes.some((r) => r.id === id);
+  counter += 1;
   return {
-    id: `e${nr}`, date, meal, position: nr, recipeId: przepis ? id : null, productId: przepis ? null : id, qty, measureQty: w, status,
+    id: `e${counter}`, date, meal, position: counter, recipeId: recipe ? id : null, productId: recipe ? null : id, qty, measureQty: inMeasure, status,
     eatenAt: status === "eaten" ? `${date}T09:00:00Z` : null, snap: null, createdAt: `${date}T08:00:00Z`,
   };
 }
 
-const trening = (title: string, kind: Training["kind"], kcal: number, status: Training["status"], startMin: number, durationMin: number): Training => ({
+const workout = (title: string, kind: Training["kind"], kcal: number, status: Training["status"], startMin: number, durationMin: number): Training => ({
   key: `s:${title}`, title, kind, kcal, missing: null, status, startMin, durationMin, href: "/sport",
 });
 
-// Tydzień 16–22.11 z CMNutritionPlan: poniedziałek zjedzony, dziś wtorek, niedziela pusta
-export function foodData(zmiany: Partial<FoodData> = {}): FoodData {
-  const [pn, wt, sr, cz, pt, so] = ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21"];
-  const dane: FoodData = {
-    today: wt, nowMin: 600, weekStart: "mon", clock: "24", week: 0, weightKg: 72,
+// Week 16–22.11 from CMNutritionPlan: Monday eaten, today Tuesday, Sunday empty
+export function foodData(changes: Partial<FoodData> = {}): FoodData {
+  const [mon, tue, wed, thu, fri, sat] = ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21"];
+  const data: FoodData = {
+    today: tue, nowMin: 600, weekStart: "mon", clock: "24", week: 0, weightKg: 72,
     goals: [{ validFrom: "2026-11-01", baseKcal: 2400, goal: "keep", own: false, proteinG: 130, fatG: 70 }],
     products, recipes, gone: { products: [], recipes: [] },
     entries: [
-      entry(pn, "br", "jaj", 1.5, "eaten"), entry(pn, "lu", "kur", 1.5, "eaten"), entry(pn, "sn", "shk", 1, "eaten"), entry(pn, "sn", "p-bor", 150, "eaten"), entry(pn, "di", "bow", 1, "eaten"),
-      entry(wt, "br", "ow", 1, "eaten"), entry(wt, "lu", "kur", 1), entry(wt, "sn", "skyr", 1), entry(wt, "sn", "p-ban", 120, "eaten", 1),
-      entry(sr, "br", "ow", 1.5), entry(sr, "br", "p-bor", 80), entry(sr, "lu", "kur", 1), entry(sr, "sn", "skyr", 1), entry(sr, "di", "sal", 1),
-      entry(cz, "br", "ow", 1), entry(cz, "lu", "mak", 1), entry(cz, "sn", "shk", 1), entry(cz, "di", "kur", 1.5), entry(cz, "di", "p-ryz", 60),
-      entry(pt, "br", "ow", 1), entry(pt, "lu", "kur", 1.5), entry(pt, "sn", "skyr", 1), entry(pt, "di", "sal", 1), entry(pt, "di", "p-kur", 130),
-      entry(so, "br", "ow", 1.5), entry(so, "lu", "kur", 1), entry(so, "lu", "p-ryz", 120), entry(so, "sn", "skyr", 1.5), entry(so, "di", "mak", 1),
+      entry(mon, "br", "jaj", 1.5, "eaten"), entry(mon, "lu", "kur", 1.5, "eaten"), entry(mon, "sn", "shk", 1, "eaten"), entry(mon, "sn", "p-bor", 150, "eaten"), entry(mon, "di", "bow", 1, "eaten"),
+      entry(tue, "br", "ow", 1, "eaten"), entry(tue, "lu", "kur", 1), entry(tue, "sn", "skyr", 1), entry(tue, "sn", "p-ban", 120, "eaten", 1),
+      entry(wed, "br", "ow", 1.5), entry(wed, "br", "p-bor", 80), entry(wed, "lu", "kur", 1), entry(wed, "sn", "skyr", 1), entry(wed, "di", "sal", 1),
+      entry(thu, "br", "ow", 1), entry(thu, "lu", "mak", 1), entry(thu, "sn", "shk", 1), entry(thu, "di", "kur", 1.5), entry(thu, "di", "p-ryz", 60),
+      entry(fri, "br", "ow", 1), entry(fri, "lu", "kur", 1.5), entry(fri, "sn", "skyr", 1), entry(fri, "di", "sal", 1), entry(fri, "di", "p-kur", 130),
+      entry(sat, "br", "ow", 1.5), entry(sat, "lu", "kur", 1), entry(sat, "lu", "p-ryz", 120), entry(sat, "sn", "skyr", 1.5), entry(sat, "di", "mak", 1),
     ],
     trainings: {
-      [pn]: [trening("Push", "gym", 360, "done", 960, 60)],
-      [wt]: [trening("Bieg 10 km", "run", 720, "planned", 1080, 60)],
-      [cz]: [trening("Tenis", "other", 570, "planned", 1080, 75)],
-      [pt]: [trening("Pull", "gym", 290, "planned", 960, 60)],
-      [so]: [trening("Długi bieg 14 km", "run", 1010, "planned", 600, 90)],
+      [mon]: [workout("Push", "gym", 360, "done", 960, 60)],
+      [tue]: [workout("Bieg 10 km", "run", 720, "planned", 1080, 60)],
+      [thu]: [workout("Tenis", "other", 570, "planned", 1080, 75)],
+      [fri]: [workout("Pull", "gym", 290, "planned", 960, 60)],
+      [sat]: [workout("Długi bieg 14 km", "run", 1010, "planned", 600, 90)],
     },
     shopping: ["p-cyn", "p-oli", "p-czo", "p-sez", "p-ter", "p-mio"].map((productId) => ({ productId, atHome: true, boughtQty: 0, boughtAt: null })),
-    ...zmiany,
+    ...changes,
   };
-  // Zjedzone mają migawkę, tak jak w bazie
-  const index = foodIndex(dane);
-  const { entries } = dane;
-  return { ...dane, entries: entries.map((e) => (e.status === "eaten" && !e.snap ? { ...e, snap: entryValue(e, index) } : e)) };
+  // Eaten entries have a snapshot, as in the database
+  const index = foodIndex(data);
+  const { entries } = data;
+  return { ...data, entries: entries.map((e) => (e.status === "eaten" && !e.snap ? { ...e, snap: entryValue(e, index) } : e)) };
 }

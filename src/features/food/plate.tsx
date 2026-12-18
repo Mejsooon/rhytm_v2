@@ -1,6 +1,6 @@
 "use client";
 
-// „Dziś na talerzu” (CMNutrition 02): cztery posiłki dnia z pozycjami, odhaczanie i podpowiedzi na pusty posiłek
+// "Dziś na talerzu" (CMNutrition 02): the day's four meals with entries, ticking off and hints for an empty meal
 import Link from "next/link";
 import { Plus, Sparkle, X } from "lucide-react";
 
@@ -8,15 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { amountText, fmt, mac, MAKRO, MealTile, PANEL, portions, WEJSCIE } from "./food-ui";
+import { amountText, fmt, mac, MACRO_COLORS, MealTile, PANEL, portions, ENTRANCE } from "./food-ui";
 import { entryGrams, entryValue, mealEntries, MEALS, suggestions, type DayTarget, type DayTotals, type Entry, type EntryOp, type FoodData, type FoodIndex, type Meal, type Recipe } from "./model";
 
 const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
 const TD = "h-11 border-t border-black/[.07] px-3 first:pl-6 last:pr-6";
-const LICZBA = "text-right font-mono text-[12.5px] whitespace-nowrap tabular-nums";
-const DODAJ = "h-7 gap-1 border-black/10 bg-white px-2.5 text-[12.5px] hover:bg-[#f6f6f6] has-[>svg]:px-2.5";
+const NUMBER = "text-right font-mono text-[12.5px] whitespace-nowrap tabular-nums";
+const ADD_BUTTON = "h-7 gap-1 border-black/10 bg-white px-2.5 text-[12.5px] hover:bg-[#f6f6f6] has-[>svg]:px-2.5";
 export const LINK = "rounded-sm border-0 bg-transparent p-0 text-[13px] font-medium text-[#3f7350] no-underline underline-offset-2 outline-none hover:text-[#1f3a28] hover:underline focus-visible:shadow-focus";
-export const STOPKA = "m-0 flex items-center gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground";
+export const FOOTER = "m-0 flex items-center gap-1.5 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-muted-foreground";
 
 export function Plate({
   data,
@@ -31,52 +31,52 @@ export function Plate({
   index: FoodIndex;
   target: DayTarget;
   totals: DayTotals;
-  save: (ops: EntryOp[], tekst: string) => Promise<boolean>;
-  // Jedna porcja od razu na talerz
+  save: (ops: EntryOp[], text: string) => Promise<boolean>;
+  // One serving straight onto the plate
   onAddRecipe: (r: Recipe, meal: Meal) => void;
-  // Okno „Dodaj posiłek”; bez posiłku wybiera pierwszy wolny
-  onOpen: (rodzaj: "recipe" | "product", meal?: Meal) => void;
+  // The "Dodaj posiłek" dialog; without a meal it picks the first free one
+  onOpen: (kind: "recipe" | "product", meal?: Meal) => void;
 }) {
   const left = target.kcal - totals.total.kcal;
-  const brakBialka = target.p === null ? 0 : Math.max(0, target.p - totals.total.p);
-  const pierwszyPusty = MEALS.find((m) => !mealEntries(data.entries, data.today, m.key).length)?.key;
+  const missingProtein = target.p === null ? 0 : Math.max(0, target.p - totals.total.p);
+  const firstEmpty = MEALS.find((m) => !mealEntries(data.entries, data.today, m.key).length)?.key;
 
-  function wiersz(e: Entry, zGen: string) {
+  function row(e: Entry, genitive: string) {
     const v = entryValue(e, index);
-    const zjedzone = e.status === "eaten";
-    const produkt = e.productId ? index.products.get(e.productId) : undefined;
-    const etykieta = `${zjedzone ? "Cofnij „zjedzone”" : "Zjedz"}: ${v.name}`;
+    const eaten = e.status === "eaten";
+    const product = e.productId ? index.products.get(e.productId) : undefined;
+    const label = `${eaten ? "Cofnij „zjedzone”" : "Zjedz"}: ${v.name}`;
     return (
       <tr key={e.id} className="hover:bg-[#fcfcfb]">
         <td className={TD}>
           <Checkbox
-            checked={zjedzone}
-            aria-label={etykieta}
-            title={etykieta}
+            checked={eaten}
+            aria-label={label}
+            title={label}
             className="block size-[18px] cursor-pointer bg-white hover:border-[#3f7350] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] *:data-[slot=checkbox-indicator]:animate-[rh-pop_.3s_ease-out]"
             onCheckedChange={() =>
-              void save([{ op: "status", id: e.id, status: zjedzone ? "plan" : "eaten" }], zjedzone ? `Cofnięto „zjedzone”: ${v.name}` : `„${v.name}” zjedzone · +${fmt(v.kcal)} kcal`)
+              void save([{ op: "status", id: e.id, status: eaten ? "plan" : "eaten" }], eaten ? `Cofnięto „zjedzone”: ${v.name}` : `„${v.name}” zjedzone · +${fmt(v.kcal)} kcal`)
             }
           />
         </td>
         <td className={cn(TD, "pl-0")}>
           <div className="flex min-w-0 items-center gap-2.5">
             <MealTile meal={e.recipeId ? (index.recipes.get(e.recipeId)?.meal ?? e.meal) : null} />
-            <b title={v.name} className={cn("truncate font-medium", zjedzone && "text-[#52525b]", e.status === "skipped" && "text-muted-foreground")}>
+            <b title={v.name} className={cn("truncate font-medium", eaten && "text-[#52525b]", e.status === "skipped" && "text-muted-foreground")}>
               {v.name}
             </b>
             {e.status === "skipped" && <span className="kk">pominięte</span>}
           </div>
         </td>
-        <td className={cn(TD, "font-mono text-[12.5px] leading-4 text-[#3f3f46]")}>{e.recipeId ? portions(e.qty) : amountText(entryGrams(e, index), e.measureQty, produkt)}</td>
-        <td className={cn(TD, LICZBA)}>{fmt(v.kcal)}</td>
-        <td className={cn(TD, LICZBA)} style={{ color: MAKRO.p }}>
+        <td className={cn(TD, "font-mono text-[12.5px] leading-4 text-[#3f3f46]")}>{e.recipeId ? portions(e.qty) : amountText(entryGrams(e, index), e.measureQty, product)}</td>
+        <td className={cn(TD, NUMBER)}>{fmt(v.kcal)}</td>
+        <td className={cn(TD, NUMBER)} style={{ color: MACRO_COLORS.p }}>
           {mac(v.p)}
         </td>
-        <td className={cn(TD, LICZBA)} style={{ color: "#8f5f10" }}>
+        <td className={cn(TD, NUMBER)} style={{ color: "#8f5f10" }}>
           {mac(v.f)}
         </td>
-        <td className={cn(TD, LICZBA)} style={{ color: MAKRO.c }}>
+        <td className={cn(TD, NUMBER)} style={{ color: MACRO_COLORS.c }}>
           {mac(v.c)}
         </td>
         <td className={TD}>
@@ -86,7 +86,7 @@ export function Plate({
             aria-label={`Usuń z dziś: ${v.name}`}
             title="Usuń"
             className="ml-auto flex size-7 rounded-[6px] text-muted-foreground hover:bg-black/[.04] hover:text-[#b42318]"
-            onClick={() => void save([{ op: "remove", id: e.id }], `Usunięto ${zGen}: ${v.name}`)}
+            onClick={() => void save([{ op: "remove", id: e.id }], `Usunięto ${genitive}: ${v.name}`)}
           >
             <X aria-hidden="true" className="size-[15px]" />
           </Button>
@@ -96,9 +96,9 @@ export function Plate({
   }
 
   return (
-    <section aria-labelledby="nd-talerz" className={cn(PANEL, "[animation-delay:90ms]", WEJSCIE)}>
+    <section aria-labelledby="nd-plate" className={cn(PANEL, "[animation-delay:90ms]", ENTRANCE)}>
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
-        <span id="nd-talerz" className="kk whitespace-nowrap">
+        <span id="nd-plate" className="kk whitespace-nowrap">
           {":: 02 · "}
           <b>Dziś na talerzu</b>
           {` · ${totals.count}`}
@@ -131,19 +131,19 @@ export function Plate({
           </tr>
         </thead>
         {MEALS.map((m) => {
-          const pozycje = mealEntries(data.entries, data.today, m.key);
-          const liczone = pozycje.filter((e) => e.status !== "skipped");
-          const zjedzone = liczone.filter((e) => e.status === "eaten").length;
-          const kcal = liczone.reduce((a, e) => a + entryValue(e, index).kcal, 0);
-          const pusty = pozycje.length === 0;
-          const propozycje = pusty ? suggestions(data, data.today, m.key, left) : [];
-          const [stan, kolor] = pusty
+          const entryRows = mealEntries(data.entries, data.today, m.key);
+          const counted = entryRows.filter((e) => e.status !== "skipped");
+          const eaten = counted.filter((e) => e.status === "eaten").length;
+          const kcal = counted.reduce((a, e) => a + entryValue(e, index).kcal, 0);
+          const isEmpty = entryRows.length === 0;
+          const suggested = isEmpty ? suggestions(data, data.today, m.key, left) : [];
+          const [state, color] = isEmpty
             ? ["wolne", "text-[#c2410c]"]
-            : !liczone.length
+            : !counted.length
               ? ["pominięte", "text-muted-foreground"]
-              : zjedzone === liczone.length
+              : eaten === counted.length
                 ? ["zjedzone", "text-[#2f5239]"]
-                : [zjedzone ? `zjedzone ${zjedzone}/${liczone.length}` : "w planie", "text-muted-foreground"];
+                : [eaten ? `zjedzone ${eaten}/${counted.length}` : "w planie", "text-muted-foreground"];
           return (
             <tbody key={m.key}>
               <tr>
@@ -152,22 +152,22 @@ export function Plate({
                     <MealTile meal={m.key} kind="slot" />
                     <b className="font-semibold">{m.label}</b>
                     <span className="font-mono text-xs text-muted-foreground tabular-nums">{formatClockTime(Math.floor(m.startMin / 60), m.startMin % 60, data.clock)}</span>
-                    <span className={cn("ml-3 font-mono text-[11px] tracking-[.06em] whitespace-nowrap uppercase", kolor)}>{stan}</span>
-                    <span className="ml-auto font-mono text-[12.5px] whitespace-nowrap tabular-nums">{liczone.length ? `${fmt(kcal)} kcal` : "— kcal"}</span>
-                    <Button variant="outline" aria-label={`Dodaj produkt: ${m.label}`} className={DODAJ} onClick={() => onOpen("product", m.key)}>
+                    <span className={cn("ml-3 font-mono text-[11px] tracking-[.06em] whitespace-nowrap uppercase", color)}>{state}</span>
+                    <span className="ml-auto font-mono text-[12.5px] whitespace-nowrap tabular-nums">{counted.length ? `${fmt(kcal)} kcal` : "— kcal"}</span>
+                    <Button variant="outline" aria-label={`Dodaj produkt: ${m.label}`} className={ADD_BUTTON} onClick={() => onOpen("product", m.key)}>
                       <Plus aria-hidden="true" className="size-[13px]" />
                       produkt
                     </Button>
-                    <Button variant="outline" aria-label={`Dodaj przepis: ${m.label}`} className={DODAJ} onClick={() => onOpen("recipe", m.key)}>
+                    <Button variant="outline" aria-label={`Dodaj przepis: ${m.label}`} className={ADD_BUTTON} onClick={() => onOpen("recipe", m.key)}>
                       <Plus aria-hidden="true" className="size-[13px]" />
                       przepis
                     </Button>
                   </div>
                 </td>
               </tr>
-              {pozycje.map((e) => wiersz(e, `${m.key === "br" ? "ze" : "z"} ${m.gen}`))}
-              {/* Konto bez przepisów: zachęta raz, przy pierwszym pustym posiłku */}
-              {pusty && (data.recipes.length > 0 || m.key === pierwszyPusty) && (
+              {entryRows.map((e) => row(e, `${m.key === "br" ? "ze" : "z"} ${m.gen}`))}
+              {/* An account without recipes: invite once, at the first empty meal */}
+              {isEmpty && (data.recipes.length > 0 || m.key === firstEmpty) && (
                 <tr>
                   <td colSpan={8} className="border-t border-black/[.07] px-6 pt-3 pb-3.5 text-[13px] leading-5 text-[#52525b]">
                     {data.recipes.length === 0 ? (
@@ -177,16 +177,16 @@ export function Plate({
                           Dodaj przepis →
                         </Link>
                       </>
-                    ) : propozycje.length === 0 ? (
+                    ) : suggested.length === 0 ? (
                       "Żaden przepis nie mieści się w zostałych kcal. Dodaj produkt."
                     ) : (
                       <>
                         <div className="mb-2.5 flex items-center gap-2">
                           <Sparkle aria-hidden="true" className="size-3.5 flex-none text-[#3f7350]" />
-                          {`Pasuje do zostałych ${fmt(left)} kcal${brakBialka >= 1 ? ` i dobije białko (brakuje ${fmt(brakBialka)} g)` : ""}`}
+                          {`Pasuje do zostałych ${fmt(left)} kcal${missingProtein >= 1 ? ` i dobije białko (brakuje ${fmt(missingProtein)} g)` : ""}`}
                         </div>
                         <div className="grid grid-cols-3 gap-2">
-                          {propozycje.map(({ recipe: r, macro }) => (
+                          {suggested.map(({ recipe: r, macro }) => (
                             <button
                               key={r.id}
                               type="button"
@@ -215,7 +215,7 @@ export function Plate({
         })}
       </table>
 
-      <p className={STOPKA}>
+      <p className={FOOTER}>
         <span>
           {"z planem "}
           <b className="font-medium text-[#18181b]">{fmt(totals.total.kcal)}</b>

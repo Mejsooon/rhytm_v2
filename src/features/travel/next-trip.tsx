@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Check, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { STOPKA } from "@/features/food/plate";
+import { FOOTER } from "@/features/food/plate";
 import { LINK } from "@/features/learn/courses-side";
 import { NAGLOWEK, PANEL, PRZYCISK } from "@/features/projects/portfolio-side";
 import { cn } from "@/lib/utils";
@@ -120,7 +120,7 @@ export function NextTrip({ trip: t, data, onAdd }: { trip: TripSummary | null; d
           ))}
         </ul>
       </div>
-      <p className={STOPKA}>
+      <p className={FOOTER}>
         {zostalo ? `${zostalo} z ${zadania.length} do zrobienia` : "wszystko gotowe"}
         <Link href={adres} className={cn(LINK, "ml-auto")}>
           Otwórz wyjazd →

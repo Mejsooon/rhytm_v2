@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MEASURES, measureText } from "./measures";
 
-describe("odmiana miar", () => {
+describe("measure forms", () => {
   it.each([
     [1, "kromka", "1 kromka"],
     [2, "kromka", "2 kromki"],
@@ -12,11 +12,11 @@ describe("odmiana miar", () => {
     [1.5, "plaster", "1,5 plastra"],
     [0.5, "szt.", "0,5 szt."],
     [4.999, "puszka", "5 puszek"],
-  ] as const)("%s %s", (n, m, tekst) => {
-    expect(measureText(n, m)).toBe(tekst);
+  ] as const)("%s %s", (n, m, text) => {
+    expect(measureText(n, m)).toBe(text);
   });
 
-  it("dziesięć miar z makiety", () => {
+  it("ten measures from the mockup", () => {
     expect(MEASURES).toHaveLength(10);
   });
 });

@@ -1,10 +1,10 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-18 (kod przechodzi na angielski; `settings`).
+Ostatnia aktualizacja: 2026-12-18 (kod przechodzi na angielski; `food`).
 
 ## Następny krok (start w nowym czacie)
 
-**Teraz: cały kod przechodzi na angielski (decyzja Mejsona z 17.12).** Zasady są w `CLAUDE.md`, a narzędzie, słownik i kolejność modułów w `scripts/english/README.md`. Gotowe: `src/features/notifications` (próba, scalona w PR 112) oraz części wspólne `src/components` i `src/lib` (scalone w PR 113). Potem `profile`, `tasks`, `modules`, `plan`, `help`, `categories` i `search` (scalone w PR 115). Potem `auth` i `onboarding` (scalone w PR 116). Potem `vault` i `passwords` (scalone w PR 117). Potem `settings` (scalone w PR 118). Następne: `food`, potem po jednym module, każdy w świeżej sesji i własnym PR. Electron po tym przejściu.
+**Teraz: cały kod przechodzi na angielski (decyzja Mejsona z 17.12).** Zasady są w `CLAUDE.md`, a narzędzie, słownik i kolejność modułów w `scripts/english/README.md`. Gotowe: `src/features/notifications` (próba, scalona w PR 112) oraz części wspólne `src/components` i `src/lib` (scalone w PR 113). Potem `profile`, `tasks`, `modules`, `plan`, `help`, `categories` i `search` (scalone w PR 115). Potem `auth` i `onboarding` (scalone w PR 116). Potem `vault` i `passwords` (scalone w PR 117). Potem `settings` (scalone w PR 118). Potem `food` (scalone w PR 119). Następne: `learn`, potem po jednym module, każdy w świeżej sesji i własnym PR. Electron po tym przejściu.
 
 **Wcześniej (17.12): sprzątanie odłożonych uwag (od 17.12).** Lista w `odlozone.md` jest skrócona; pakiet 1 (drobiazgi bez migracji) scalony w PR 110, pakiet 2 (bezpieczeństwo i dane) scalony w PR 111 z migracją `20270101100000_plan_dnia_i_zgloszenia.sql`, a po nim Electron. Wcześniej: Strony z grupowaniem i sumami pod kolumną (PR 107–109). Logowanie i Onboarding scalone (PR 105) i sprawdzone przez Mejsona (spec `specs/2026-12-16-logowanie-onboarding-design.md`, „Do decyzji” 1–12 w `dziennik/2026-12-16.md`). Razem z modułami na koncie: plan Free ma 3 z 5. Migracja `20261231100000_moduly_konta` jest na produkcji (ostatnia na liście). Maile idą przez Resend z domeny `rhytm.pl` (OVH); rejestrację kodem i onboarding Mejson sprawdził 16.12 i działają; „Do decyzji” 1–12 czekają. To ostatnia sekcja redesignu webu; następne: jedno sprzątanie `odlozone.md`, potem Electron.
 

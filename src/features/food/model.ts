@@ -1,4 +1,5 @@
-// Odżywianie: typy i reguły. Serwer i ekrany liczą tymi samymi funkcjami; w bazie leżą pozycje i migawki zjedzonych.
+// Food: types and rules. The server and the screens compute with the same functions; the database holds entries and
+// snapshots of eaten ones.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, viewRange } from "@/features/calendar/view-range";
 import type { Burn } from "@/features/sport/kcal";
@@ -12,7 +13,7 @@ export { autoMacro, DEFAULT_KCAL, GOALS, goalKcal, restCarbs, type GoalKind } fr
 
 export type Meal = "br" | "lu" | "sn" | "di";
 export type Macro = { kcal: number; p: number; f: number; c: number };
-// Wartości na 100 g albo 100 ml. id z bazy albo „lib:<klucz>”, gdy produkt jest jeszcze tylko w bibliotece
+// Values per 100 g or 100 ml. id from the database or "lib:<key>" while the product is only in the library
 export type Product = {
   id: string;
   libraryKey: string | null;
@@ -35,10 +36,10 @@ export type Recipe = {
   favorite: boolean;
   items: RecipeItem[];
   createdAt: string;
-  // ile razy zjedzony w tym miesiącu
+  // how many times eaten this month
   cooked: number;
 };
-// qty: porcje przepisu albo g/ml produktu; measureQty: ta sama ilość w mierze, w której ją wpisano
+// qty: recipe servings or g/ml of a product; measureQty: the same amount in the measure it was typed in
 export type Entry = {
   id: string;
   date: IsoDate;
@@ -70,13 +71,13 @@ export type FoodData = {
   nowMin: number;
   weekStart: "mon" | "sun";
   clock: "12" | "24";
-  // oglądany tydzień względem bieżącego
+  // viewed week relative to the current one
   week: number;
   weightKg: number | null;
   goals: Goal[];
   products: Product[];
   recipes: Recipe[];
-  // w Koszu, ale wciąż pokazywane przez stare pozycje
+  // in the Trash, but still shown by old entries
   gone: { products: Product[]; recipes: Recipe[] };
   entries: Entry[];
   trainings: Record<IsoDate, Training[]>;
@@ -84,7 +85,7 @@ export type FoodData = {
 };
 export type FoodIndex = { products: Map<string, Product>; recipes: Map<string, Recipe> };
 
-// Godziny i kolory posiłków z makiety CMNutrition
+// Meal times and colors from the CMNutrition mockup
 export const MEALS: { key: Meal; label: string; acc: string; gen: string; startMin: number; color: string }[] = [
   { key: "br", label: "Śniadanie", acc: "śniadanie", gen: "śniadania", startMin: 480, color: "#d99a1e" },
   { key: "lu", label: "Obiad", acc: "obiad", gen: "obiadu", startMin: 810, color: "#e0662b" },
@@ -93,8 +94,8 @@ export const MEALS: { key: Meal; label: string; acc: string; gen: string; startM
 ];
 export const mealOf = (key: Meal) => MEALS.find((m) => m.key === key)!;
 
-export const MAKS_DNI_WSTECZ = 7;
-export const MAKS_TYGODNI_W_PRZOD = 4;
+export const MAX_DAYS_BACK = 7;
+export const MAX_WEEKS_AHEAD = 4;
 export const ZERO: Macro = { kcal: 0, p: 0, f: 0, c: 0 };
 
 export const plus = (a: Macro, b: Macro): Macro => ({ kcal: a.kcal + b.kcal, p: a.p + b.p, f: a.f + b.f, c: a.c + b.c });
@@ -107,13 +108,13 @@ export function foodIndex(d: Pick<FoodData, "products" | "recipes" | "gone">): F
   };
 }
 
-// Lista do wyboru: własne i używane produkty, potem reszta biblioteki. Poprawiony produkt zastępuje oryginał.
+// The picker list: own and used products, then the rest of the library. An edited product replaces the original.
 export function allProducts(own: Product[]): Product[] {
-  const klucze = new Set(own.map((p) => p.libraryKey));
-  const nazwy = new Set(own.map((p) => p.name.trim().toLowerCase()));
+  const keys = new Set(own.map((p) => p.libraryKey));
+  const byName = new Set(own.map((p) => p.name.trim().toLowerCase()));
   return [
     ...[...own].sort((a, b) => a.name.localeCompare(b.name, "pl")),
-    ...FOOD_LIBRARY.filter((l) => !klucze.has(l.key) && !nazwy.has(l.name.toLowerCase()))
+    ...FOOD_LIBRARY.filter((l) => !keys.has(l.key) && !byName.has(l.name.toLowerCase()))
       .map(
         (l): Product => ({
           id: `lib:${l.key}`,
@@ -131,33 +132,34 @@ export function allProducts(own: Product[]): Product[] {
   ];
 }
 
-// Składnik w g albo ml
+// Ingredient in g or ml
 export const itemGrams = (i: RecipeItem, products: Map<string, Product>) =>
   i.inMeasure ? i.qty * (products.get(i.productId)?.weight ?? 0) : i.qty;
 
-// Makro i gramy na jedną porcję
+// Macro and grams per serving
 export function recipeMacro(r: Pick<Recipe, "items" | "servings">, products: Map<string, Product>): Macro & { grams: number } {
-  let suma = ZERO;
+  let sum = ZERO;
   let grams = 0;
   for (const i of r.items) {
     const p = products.get(i.productId);
     if (!p) continue;
     const g = itemGrams(i, products);
-    suma = plus(suma, times(p.per100, g / 100));
+    sum = plus(sum, times(p.per100, g / 100));
     grams += g;
   }
-  const porcje = r.servings || 1;
-  return { ...times(suma, 1 / porcje), grams: grams / porcje };
+  const servings = r.servings || 1;
+  return { ...times(sum, 1 / servings), grams: grams / servings };
 }
 
-// Ilość produktu w g/ml: wpisana w mierze przelicza się obecną wagą miary, a zjedzona zostaje przy swojej
+// Product amount in g/ml: typed in a measure it converts with the current measure weight, and an eaten one keeps its
+// own
 export function entryGrams(e: Pick<Entry, "productId" | "qty" | "measureQty" | "status">, d: FoodIndex): number {
   if (e.status === "eaten") return e.qty;
-  const waga = e.productId ? d.products.get(e.productId)?.weight : null;
-  return e.measureQty !== null && waga ? e.measureQty * waga : e.qty;
+  const weight = e.productId ? d.products.get(e.productId)?.weight : null;
+  return e.measureQty !== null && weight ? e.measureQty * weight : e.qty;
 }
 
-// Zjedzone z migawki, reszta na żywo z przepisu i produktów. kcal w całości, żeby sumy zgadzały się z wierszami.
+// Eaten from the snapshot, the rest live from the recipe and products. Whole kcal, so totals match the rows.
 export function entryValue(e: Entry, d: FoodIndex): { name: string } & Macro {
   if (e.status === "eaten" && e.snap) return e.snap;
   const r = e.recipeId ? d.recipes.get(e.recipeId) : undefined;
@@ -173,94 +175,95 @@ export function entryValue(e: Entry, d: FoodIndex): { name: string } & Macro {
   return e.snap ?? { name: "Usunięta pozycja", ...ZERO };
 }
 
-// ---------- cele ----------
+// ---------- goals ----------
 
-// Cel obowiązujący danego dnia; sprzed pierwszego zapisu bierze pierwszy
+// The goal valid on a given day; before the first save it takes the first one
 export function goalOn(goals: Goal[], date: IsoDate, kg: number | null): Goal {
-  const rosnaco = [...goals].sort((a, b) => a.validFrom.localeCompare(b.validFrom));
-  const g = rosnaco.findLast((x) => x.validFrom <= date) ?? rosnaco[0] ?? { validFrom: date, baseKcal: DEFAULT_KCAL, goal: "keep" as const, own: false, proteinG: null, fatG: null };
+  const ascending = [...goals].sort((a, b) => a.validFrom.localeCompare(b.validFrom));
+  const g = ascending.findLast((x) => x.validFrom <= date) ?? ascending[0] ?? { validFrom: date, baseKcal: DEFAULT_KCAL, goal: "keep" as const, own: false, proteinG: null, fatG: null };
   return g.proteinG === null || g.fatG === null ? { ...g, ...autoMacro(g.goal, kg) } : g;
 }
 
-// base: kcal celu bez treningu; p, f, c puste = brak wagi. Kcal z treningu idą w węgle (1 g na 4 kcal).
+// base: goal kcal without workouts; p, f, c empty = no weight. Workout kcal go to carbs (1 g per 4 kcal).
 export type DayTarget = { kcal: number; base: number; training: number; p: number | null; f: number | null; c: number | null; baseC: number | null };
 export function dayTarget(d: Pick<FoodData, "goals" | "weightKg" | "trainings">, date: IsoDate): DayTarget {
   const g = goalOn(d.goals, date, d.weightKg);
   const base = goalKcal(g);
   const training = (d.trainings[date] ?? []).reduce((a, t) => a + t.kcal, 0);
-  const wspolne = { kcal: base + training, base, training };
-  if (g.proteinG === null || g.fatG === null) return { ...wspolne, p: null, f: null, c: null, baseC: null };
+  const shared = { kcal: base + training, base, training };
+  if (g.proteinG === null || g.fatG === null) return { ...shared, p: null, f: null, c: null, baseC: null };
   const baseC = Math.max(0, restCarbs(base, g.proteinG, g.fatG));
-  return { ...wspolne, p: g.proteinG, f: g.fatG, baseC, c: baseC + Math.round(training / 4) };
+  return { ...shared, p: g.proteinG, f: g.fatG, baseC, c: baseC + Math.round(training / 4) };
 }
 
-// ---------- dzień ----------
+// ---------- day ----------
 
 export type DayTotals = {
   eaten: Macro;
-  // niezjedzone z dziś i przyszłości
+  // uneaten from today and the future
   plan: Macro;
-  // miniony dzień liczy się ze zjedzonych, reszta razem z planem
+  // a past day counts from eaten, the rest together with the plan
   total: Macro;
-  // niezjedzone i niepominięte z minionego dnia: czekają na potwierdzenie
+  // uneaten and unskipped from a past day: waiting for confirmation
   pending: Entry[];
   pendingKcal: number;
-  // pozycje wliczone do total i ile z nich zjedzono
+  // entries counted in total and how many of them were eaten
   count: number;
   eatenCount: number;
-  // każdy z czterech posiłków ma coś wpisane
+  // each of the four meals has something in it
   full: boolean;
 };
 export function dayTotals(entries: Entry[], date: IsoDate, today: IsoDate, d: FoodIndex): DayTotals {
-  const dnia = entries.filter((e) => e.date === date);
-  const suma = (lista: Entry[]) => lista.reduce<Macro>((a, e) => plus(a, entryValue(e, d)), ZERO);
-  const zjedzone = dnia.filter((e) => e.status === "eaten");
-  const wPlanie = dnia.filter((e) => e.status === "plan");
-  const miniony = date < today;
-  const eaten = suma(zjedzone);
-  const plan = miniony ? ZERO : suma(wPlanie);
+  const dayEntries = entries.filter((e) => e.date === date);
+  const sum = (list: Entry[]) => list.reduce<Macro>((a, e) => plus(a, entryValue(e, d)), ZERO);
+  const eatenEntries = dayEntries.filter((e) => e.status === "eaten");
+  const planned = dayEntries.filter((e) => e.status === "plan");
+  const past = date < today;
+  const eaten = sum(eatenEntries);
+  const plan = past ? ZERO : sum(planned);
   return {
     eaten,
     plan,
     total: plus(eaten, plan),
-    pending: miniony ? wPlanie : [],
-    pendingKcal: miniony ? suma(wPlanie).kcal : 0,
-    count: zjedzone.length + (miniony ? 0 : wPlanie.length),
-    eatenCount: zjedzone.length,
-    full: MEALS.every((m) => dnia.some((e) => e.meal === m.key)),
+    pending: past ? planned : [],
+    pendingKcal: past ? sum(planned).kcal : 0,
+    count: eatenEntries.length + (past ? 0 : planned.length),
+    eatenCount: eatenEntries.length,
+    full: MEALS.every((m) => dayEntries.some((e) => e.meal === m.key)),
   };
 }
 
 export const mealEntries = (entries: Entry[], date: IsoDate, meal: Meal) =>
   entries.filter((e) => e.date === date && e.meal === meal).sort((a, b) => a.position - b.position || a.createdAt.localeCompare(b.createdAt));
 
-// Podpowiedzi na pusty posiłek: mieszczą się w zostałych kcal i nie ma ich dziś; najpierw z tego posiłku, potem białko
+// Hints for an empty meal: they fit the remaining kcal and are not on today's plate; first from this meal, then by
+// protein
 export function suggestions(d: FoodData, date: IsoDate, meal: Meal, left: number): { recipe: Recipe; macro: Macro }[] {
   const products = foodIndex(d).products;
-  const zajete = new Set(d.entries.filter((e) => e.date === date).map((e) => e.recipeId));
+  const usedToday = new Set(d.entries.filter((e) => e.date === date).map((e) => e.recipeId));
   return d.recipes
-    .filter((r) => !zajete.has(r.id))
+    .filter((r) => !usedToday.has(r.id))
     .map((recipe) => ({ recipe, macro: recipeMacro(recipe, products) }))
     .filter((x) => Math.round(x.macro.kcal) <= left)
     .sort((a, b) => Number(b.recipe.meal === meal) - Number(a.recipe.meal === meal) || b.macro.p - a.macro.p)
     .slice(0, 3);
 }
 
-// ---------- tydzień i granice ----------
+// ---------- week and limits ----------
 
 export const weekDays = (today: IsoDate, weekStart: "mon" | "sun", week: number): IsoDate[] =>
   viewRange("tydzien", addDays(today, week * 7), weekStart).days;
 
-// 7 dni wstecz do poprawek, w przód do końca czwartego następnego tygodnia
+// 7 days back for corrections, forward to the end of the fourth next week
 export function canEdit(date: IsoDate, today: IsoDate, weekStart: "mon" | "sun"): boolean {
-  return date >= addDays(today, -MAKS_DNI_WSTECZ) && date <= weekDays(today, weekStart, MAKS_TYGODNI_W_PRZOD)[6];
+  return date >= addDays(today, -MAX_DAYS_BACK) && date <= weekDays(today, weekStart, MAX_WEEKS_AHEAD)[6];
 }
 
-// ---------- zmiany talerza ----------
+// ---------- plate changes ----------
 
-// newId nadaje ekran, żeby nowej pozycji dało się użyć, zanim zapis się skończy.
+// The screen assigns newId, so a new entry can be used before its save finishes.
 export type EntryOp =
-  // eaten: dopisanie zjedzonego posiłku do minionego dnia
+  // eaten: adding an eaten meal to a past day
   | { op: "add"; newId?: string; date: IsoDate; meal: Meal; recipeId?: string; productId?: string; qty: number; measureQty?: number | null; eaten?: boolean }
   | { op: "status"; id: string; status: Entry["status"] }
   | { op: "qty"; id: string; qty: number; measureQty?: number | null }
@@ -268,93 +271,93 @@ export type EntryOp =
   | { op: "duplicate"; newId?: string; id: string; date: IsoDate; meal: Meal }
   | { op: "remove"; id: string };
 
-export const ZAMKNIETY_DZIEN = "Tego dnia nie da się już zmienić.";
-export const NOWY_DZIEN = "Zaczął się nowy dzień. Odśwież stronę i spróbuj ponownie.";
-export const BRAK_POZYCJI = "Tej pozycji już nie ma. Odśwież stronę.";
-export const ZLA_ILOSC = "Podaj ilość od 1 do 2000 g albo do 10 porcji.";
+export const DAY_CLOSED = "Tego dnia nie da się już zmienić.";
+export const NEW_DAY = "Zaczął się nowy dzień. Odśwież stronę i spróbuj ponownie.";
+export const ENTRY_GONE = "Tej pozycji już nie ma. Odśwież stronę.";
+export const BAD_AMOUNT = "Podaj ilość od 1 do 2000 g albo do 10 porcji.";
 
-const dobraIlosc = (e: Pick<Entry, "recipeId">, qty: number) => Number.isFinite(qty) && (e.recipeId ? qty >= 0.5 && qty <= 10 : qty >= 1 && qty <= 2000);
+const validAmount = (e: Pick<Entry, "recipeId">, qty: number) => Number.isFinite(qty) && (e.recipeId ? qty >= 0.5 && qty <= 10 : qty >= 1 && qty <= 2000);
 
-// Zmiany w kolejności, jak na ekranie. Ten sam kod liczy podgląd u użytkownika i zapis na serwerze.
+// Changes in order, as on the screen. The same code computes the preview for the user and the save on the server.
 export function applyOps(
   entries: Entry[],
   ops: EntryOp[],
   ctx: { today: IsoDate; weekStart: "mon" | "sun"; index: FoodIndex; now: string; newId: () => string },
 ): { ok: true; entries: Entry[]; upsert: Entry[]; remove: string[] } | { ok: false; message: string } {
-  const stan = new Map(entries.map((e) => [e.id, e]));
-  const zmienione = new Set<string>();
-  const usuniete = new Set<string>();
-  const wolno = (date: IsoDate) => canEdit(date, ctx.today, ctx.weekStart);
-  const nakoncu = (date: IsoDate, meal: Meal) =>
-    Math.max(-1, ...[...stan.values()].filter((e) => e.date === date && e.meal === meal).map((e) => e.position)) + 1;
-  // Posiłek potwierdzony po fakcie zjedzono do końca tamtego dnia: zużywa zakupy z tego dnia, ale nie późniejsze
-  const zjedz = (e: Entry): Entry => {
+  const state = new Map(entries.map((e) => [e.id, e]));
+  const changed = new Set<string>();
+  const removed = new Set<string>();
+  const editable = (date: IsoDate) => canEdit(date, ctx.today, ctx.weekStart);
+  const nextPosition = (date: IsoDate, meal: Meal) =>
+    Math.max(-1, ...[...state.values()].filter((e) => e.date === date && e.meal === meal).map((e) => e.position)) + 1;
+  // A meal confirmed afterwards was eaten by the end of that day: it uses that day's shopping, but not later purchases
+  const eat = (e: Entry): Entry => {
     const { name, kcal, p, f, c } = entryValue({ ...e, status: "plan" }, ctx.index);
     return { ...e, qty: entryGrams(e, ctx.index), status: "eaten", eatenAt: e.date < ctx.today ? `${e.date}T23:00:00.000Z` : ctx.now, snap: { name, kcal, p, f, c } };
   };
-  const wstaw = (e: Entry) => {
-    stan.set(e.id, e);
-    zmienione.add(e.id);
+  const put = (e: Entry) => {
+    state.set(e.id, e);
+    changed.add(e.id);
   };
 
   for (const op of ops) {
-    if ("newId" in op && op.newId && stan.has(op.newId)) return { ok: false, message: "Ta pozycja jest już zapisana." };
+    if ("newId" in op && op.newId && state.has(op.newId)) return { ok: false, message: "Ta pozycja jest już zapisana." };
     if (op.op === "add") {
-      if (!wolno(op.date)) return { ok: false, message: ZAMKNIETY_DZIEN };
-      // Ekran otwarty przed północą dodaje „na dziś”, które jest już wczoraj
-      if (op.date < ctx.today && !op.eaten) return { ok: false, message: NOWY_DZIEN };
-      const zrodlo = op.recipeId ? ctx.index.recipes.get(op.recipeId) : ctx.index.products.get(op.productId ?? "");
-      if (!zrodlo) return { ok: false, message: op.recipeId ? "Tego przepisu już nie ma." : "Tego produktu już nie ma." };
-      const nowa: Entry = {
-        id: op.newId ?? ctx.newId(), date: op.date, meal: op.meal, position: nakoncu(op.date, op.meal), recipeId: op.recipeId ?? null, productId: op.recipeId ? null : (op.productId ?? null),
+      if (!editable(op.date)) return { ok: false, message: DAY_CLOSED };
+      // A screen opened before midnight adds "for today", which is already yesterday
+      if (op.date < ctx.today && !op.eaten) return { ok: false, message: NEW_DAY };
+      const source = op.recipeId ? ctx.index.recipes.get(op.recipeId) : ctx.index.products.get(op.productId ?? "");
+      if (!source) return { ok: false, message: op.recipeId ? "Tego przepisu już nie ma." : "Tego produktu już nie ma." };
+      const next: Entry = {
+        id: op.newId ?? ctx.newId(), date: op.date, meal: op.meal, position: nextPosition(op.date, op.meal), recipeId: op.recipeId ?? null, productId: op.recipeId ? null : (op.productId ?? null),
         qty: op.qty, measureQty: op.measureQty ?? null, status: "plan", eatenAt: null, snap: null, createdAt: ctx.now,
       };
-      nowa.qty = entryGrams(nowa, ctx.index);
-      if (!dobraIlosc(nowa, nowa.qty)) return { ok: false, message: ZLA_ILOSC };
-      wstaw(op.date < ctx.today ? zjedz(nowa) : nowa);
+      next.qty = entryGrams(next, ctx.index);
+      if (!validAmount(next, next.qty)) return { ok: false, message: BAD_AMOUNT };
+      put(op.date < ctx.today ? eat(next) : next);
       continue;
     }
 
-    const e = stan.get(op.id);
-    if (!e) return { ok: false, message: BRAK_POZYCJI };
-    if (!wolno(e.date)) return { ok: false, message: ZAMKNIETY_DZIEN };
+    const e = state.get(op.id);
+    if (!e) return { ok: false, message: ENTRY_GONE };
+    if (!editable(e.date)) return { ok: false, message: DAY_CLOSED };
 
     if (op.op === "remove") {
-      stan.delete(e.id);
-      zmienione.delete(e.id);
-      usuniete.add(e.id);
+      state.delete(e.id);
+      changed.delete(e.id);
+      removed.add(e.id);
     } else if (op.op === "status") {
       if (op.status === e.status) continue;
-      if (op.status === "eaten") wstaw(zjedz(e));
+      if (op.status === "eaten") put(eat(e));
       else if (!e.recipeId && !e.productId) return { ok: false, message: "Tego przepisu ani produktu już nie ma, więc pozycja zostaje zjedzona." };
-      else wstaw({ ...e, status: op.status, eatenAt: null, snap: null });
+      else put({ ...e, status: op.status, eatenAt: null, snap: null });
     } else if (op.op === "qty") {
-      const nowa = { ...e, qty: op.qty, measureQty: op.measureQty ?? null };
-      // Zjedzona sztuka waży tyle, ile w chwili zjedzenia, choć waga miary mogła się zmienić
-      nowa.qty = e.snap && e.measureQty && nowa.measureQty ? (e.qty * nowa.measureQty) / e.measureQty : entryGrams({ ...nowa, status: "plan" }, ctx.index);
-      if (!dobraIlosc(nowa, nowa.qty)) return { ok: false, message: ZLA_ILOSC };
-      // Zjedzona zachowuje swoje makro, zmienia się tylko ilość
+      const next = { ...e, qty: op.qty, measureQty: op.measureQty ?? null };
+      // An eaten piece weighs what it weighed when eaten, though the measure weight may have changed
+      next.qty = e.snap && e.measureQty && next.measureQty ? (e.qty * next.measureQty) / e.measureQty : entryGrams({ ...next, status: "plan" }, ctx.index);
+      if (!validAmount(next, next.qty)) return { ok: false, message: BAD_AMOUNT };
+      // An eaten entry keeps its macro, only the amount changes
       if (e.snap) {
-        const m = times(e.snap, nowa.qty / e.qty);
-        nowa.snap = { name: e.snap.name, ...m, kcal: Math.round(m.kcal) };
+        const m = times(e.snap, next.qty / e.qty);
+        next.snap = { name: e.snap.name, ...m, kcal: Math.round(m.kcal) };
       }
-      wstaw(nowa);
+      put(next);
     } else {
-      if (op.date < ctx.today) return { ok: false, message: NOWY_DZIEN };
-      if (!wolno(op.date)) return { ok: false, message: ZAMKNIETY_DZIEN };
+      if (op.date < ctx.today) return { ok: false, message: NEW_DAY };
+      if (!editable(op.date)) return { ok: false, message: DAY_CLOSED };
       if (op.op === "move" && e.status === "eaten") return { ok: false, message: "Zjedzonego posiłku nie da się przenieść." };
-      const cel = { date: op.date, meal: op.meal, position: nakoncu(op.date, op.meal) };
-      if (op.op === "move") wstaw({ ...e, ...cel, status: "plan", eatenAt: null, snap: null });
+      const goal = { date: op.date, meal: op.meal, position: nextPosition(op.date, op.meal) };
+      if (op.op === "move") put({ ...e, ...goal, status: "plan", eatenAt: null, snap: null });
       else {
-        if (!e.recipeId && !e.productId) return { ok: false, message: BRAK_POZYCJI };
-        wstaw({ ...e, ...cel, id: op.newId ?? ctx.newId(), status: "plan", eatenAt: null, snap: null, createdAt: ctx.now });
+        if (!e.recipeId && !e.productId) return { ok: false, message: ENTRY_GONE };
+        put({ ...e, ...goal, id: op.newId ?? ctx.newId(), status: "plan", eatenAt: null, snap: null, createdAt: ctx.now });
       }
     }
   }
-  return { ok: true, entries: [...stan.values()], upsert: [...zmienione].map((id) => stan.get(id)!), remove: [...usuniete] };
+  return { ok: true, entries: [...state.values()], upsert: [...changed].map((id) => state.get(id)!), remove: [...removed] };
 }
 
-// „Uzupełnij z poprzedniego”: tylko puste posiłki od dziś, z tego samego dnia tydzień wcześniej
+// "Uzupełnij z poprzedniego": only empty meals from today, from the same day a week earlier
 export function copyGaps(d: FoodData, days: IsoDate[]): { ops: EntryOp[]; meals: number } {
   const recipes = new Set(d.recipes.map((r) => r.id));
   const products = new Set(d.products.map((p) => p.id));
@@ -364,11 +367,11 @@ export function copyGaps(d: FoodData, days: IsoDate[]): { ops: EntryOp[]; meals:
     if (date < d.today) continue;
     for (const { key } of MEALS) {
       if (d.entries.some((e) => e.date === date && e.meal === key)) continue;
-      // Przepis albo produkt z Kosza zostaje w starym tygodniu
-      const wzor = mealEntries(d.entries, addDays(date, -7), key).filter((e) => (e.recipeId ? recipes.has(e.recipeId) : products.has(e.productId ?? "")));
-      if (!wzor.length) continue;
+      // A recipe or product from the Trash stays in the old week
+      const previousEntries = mealEntries(d.entries, addDays(date, -7), key).filter((e) => (e.recipeId ? recipes.has(e.recipeId) : products.has(e.productId ?? "")));
+      if (!previousEntries.length) continue;
       meals++;
-      for (const e of wzor) ops.push({ op: "add", date, meal: key, ...(e.recipeId ? { recipeId: e.recipeId } : { productId: e.productId! }), qty: e.qty, measureQty: e.measureQty });
+      for (const e of previousEntries) ops.push({ op: "add", date, meal: key, ...(e.recipeId ? { recipeId: e.recipeId } : { productId: e.productId! }), qty: e.qty, measureQty: e.measureQty });
     }
   }
   return { ops, meals };

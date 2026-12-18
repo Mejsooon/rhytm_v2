@@ -1,23 +1,23 @@
 "use client";
 
-// Karta „Produkty” (CMNutritionRecipes, :: 03): własne i używane produkty, potem reszta biblioteki.
-// Rysuje się tylko widoczna część listy, a wyniki szukania idą za pisaniem (useDeferredValue).
+// The "Produkty" card (CMNutritionRecipes, :: 03): own and used products, then the rest of the library. Only the
+// visible part of the list renders, and search results follow typing (useDeferredValue).
 import { memo, useDeferredValue, useMemo, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { dec, dominant, fmt, measureHint, PANEL, WEJSCIE } from "./food-ui";
+import { dec, dominant, fmt, measureHint, PANEL, ENTRANCE } from "./food-ui";
 import { plain } from "./library";
 import type { Product, Recipe } from "./model";
-import { DODAJ, LICZBA, NAZWA, NOWY, SearchField, STOPKA, TD, TH } from "./recipes-table";
+import { ADD_BUTTON, NUMBER, NAME_BUTTON, HIGHLIGHT, SearchField, FOOTER, TD, TH } from "./recipes-table";
 
 const NA_START = 10;
-const PORCJA = 50;
+const PAGE = 50;
 
-// „twaróg” → „Twaróg”
-export const wielka = (t: string) => t.trim().replace(/^./, (z) => z.toUpperCase());
+// "twaróg" → "Twaróg"
+export const capitalize = (t: string) => t.trim().replace(/^./, (ch) => ch.toUpperCase());
 
 export function ProductsTable({
   library,
@@ -29,42 +29,42 @@ export function ProductsTable({
 }: {
   library: Product[];
   recipes: Recipe[];
-  // Właśnie dodany produkt stoi na górze, podświetlony
+  // A just added product stands at the top, highlighted
   addedId: string | null;
   onToday: (p: Product) => void;
   onEdit: (p: Product) => void;
-  onNew: (nazwa: string) => void;
+  onNew: (name: string) => void;
 }) {
-  const [stan, setStan] = useState({ dodany: addedId, szukane: "", strony: 0 });
-  if (stan.dodany !== addedId) setStan({ dodany: addedId, szukane: "", strony: 0 });
-  const fraza = useDeferredValue(stan.szukane.trim());
+  const [state, setState] = useState({ added: addedId, search: "", pages: 0 });
+  if (state.added !== addedId) setState({ added: addedId, search: "", pages: 0 });
+  const query = useDeferredValue(state.search.trim());
 
-  const nazwy = useMemo(() => library.map((p) => ({ p, nazwa: plain(p.name) })), [library]);
-  const trafione = useMemo(() => {
-    const szukana = plain(fraza);
-    const lista = nazwy.filter((x) => x.nazwa.includes(szukana)).map((x) => x.p);
-    return addedId ? [...lista.filter((p) => p.id === addedId), ...lista.filter((p) => p.id !== addedId)] : lista;
-  }, [nazwy, fraza, addedId]);
-  const uzycie = useMemo(() => {
-    const wynik = new Map<string, string[]>();
-    for (const r of recipes) for (const i of r.items) wynik.set(i.productId, [...(wynik.get(i.productId) ?? []), r.name]);
-    return wynik;
+  const byName = useMemo(() => library.map((p) => ({ p, name: plain(p.name) })), [library]);
+  const matches = useMemo(() => {
+    const needle = plain(query);
+    const list = byName.filter((x) => x.name.includes(needle)).map((x) => x.p);
+    return addedId ? [...list.filter((p) => p.id === addedId), ...list.filter((p) => p.id !== addedId)] : list;
+  }, [byName, query, addedId]);
+  const usage = useMemo(() => {
+    const result = new Map<string, string[]>();
+    for (const r of recipes) for (const i of r.items) result.set(i.productId, [...(result.get(i.productId) ?? []), r.name]);
+    return result;
   }, [recipes]);
 
-  const widoczne = trafione.slice(0, (fraza ? PORCJA : NA_START) + stan.strony * PORCJA);
-  const jestWiecej = widoczne.length < trafione.length;
+  const visible = matches.slice(0, (query ? PAGE : NA_START) + state.pages * PAGE);
+  const hasMore = visible.length < matches.length;
 
   return (
-    <section aria-labelledby="pr-t" className={cn(PANEL, WEJSCIE, "[animation-delay:120ms]")}>
+    <section aria-labelledby="pr-t" className={cn(PANEL, ENTRANCE, "[animation-delay:120ms]")}>
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
         <span id="pr-t" className="kk whitespace-nowrap">
           {":: 03 · "}
           <b>Produkty</b>
           {` · ${library.length} · na 100 g`}
         </span>
-        <SearchField placeholder="Szukaj produktu" label="Szukaj produktu" value={stan.szukane} onChange={(szukane) => setStan({ ...stan, szukane, strony: 0 })} />
+        <SearchField placeholder="Szukaj produktu" label="Szukaj produktu" value={state.search} onChange={(search) => setState({ ...state, search, pages: 0 })} />
       </div>
-      {trafione.length > 0 ? (
+      {matches.length > 0 ? (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[700px] table-fixed border-collapse text-sm">
             <thead>
@@ -89,8 +89,8 @@ export function ProductsTable({
               </tr>
             </thead>
             <tbody>
-              {widoczne.map((p) => (
-                <Wiersz key={p.id} p={p} wPrzepisach={uzycie.get(p.id)} nowy={p.id === addedId} onToday={onToday} onEdit={onEdit} />
+              {visible.map((p) => (
+                <Row key={p.id} p={p} inRecipes={usage.get(p.id)} isNew={p.id === addedId} onToday={onToday} onEdit={onEdit} />
               ))}
             </tbody>
           </table>
@@ -99,20 +99,20 @@ export function ProductsTable({
         <div className="flex flex-col items-center gap-1.5 px-6 py-7 text-center">
           <b>Nie ma takiego produktu</b>
           <span className="text-[13px] leading-[18px] text-[#52525b]">Dodaj go do bazy — kcal i makro z etykiety.</span>
-          <Button size="sm" variant="outline" className="mt-1 max-w-full border-black/10 bg-white text-[13.5px]" onClick={() => onNew(wielka(fraza))}>
-            <span className="truncate">{`+ Nowy produkt „${fraza}”`}</span>
+          <Button size="sm" variant="outline" className="mt-1 max-w-full border-black/10 bg-white text-[13.5px]" onClick={() => onNew(capitalize(query))}>
+            <span className="truncate">{`+ Nowy produkt „${query}”`}</span>
           </Button>
         </div>
       )}
-      <div className={STOPKA}>
-        <span>{`${widoczne.length} z ${fraza ? trafione.length : library.length} · wartości na 100 g albo 100 ml · klik w wiersz dodaje do dziś`}</span>
-        {(jestWiecej || stan.strony > 0) && (
+      <div className={FOOTER}>
+        <span>{`${visible.length} z ${query ? matches.length : library.length} · wartości na 100 g albo 100 ml · klik w wiersz dodaje do dziś`}</span>
+        {(hasMore || state.pages > 0) && (
           <Button
             variant="ghost"
             className="h-[26px] flex-none rounded-[6px] px-2 font-sans text-[12.5px] text-[#18181b]"
-            onClick={() => setStan({ ...stan, strony: jestWiecej ? stan.strony + 1 : 0 })}
+            onClick={() => setState({ ...state, pages: hasMore ? state.pages + 1 : 0 })}
           >
-            {jestWiecej ? "Pokaż więcej" : "Pokaż mniej"}
+            {hasMore ? "Pokaż więcej" : "Pokaż mniej"}
           </Button>
         )}
       </div>
@@ -120,40 +120,40 @@ export function ProductsTable({
   );
 }
 
-const Wiersz = memo(function Wiersz({
+const Row = memo(function Row({
   p,
-  wPrzepisach,
-  nowy,
+  inRecipes,
+  isNew,
   onToday,
   onEdit,
 }: {
   p: Product;
-  wPrzepisach?: string[];
-  nowy: boolean;
+  inRecipes?: string[];
+  isNew: boolean;
   onToday: (p: Product) => void;
   onEdit: (p: Product) => void;
 }) {
-  const kropka = dominant(p.per100);
-  const miara = measureHint(p);
-  const td = cn(TD, "h-11", nowy && NOWY);
+  const dot = dominant(p.per100);
+  const measure = measureHint(p);
+  const td = cn(TD, "h-11", isNew && HIGHLIGHT);
   return (
-    // Nazwa i „do dziś” nie mają własnej obsługi: klik idzie do wiersza
-    <tr onClick={() => onToday(p)} className={cn("group/w cursor-pointer transition-colors hover:bg-[#fcfcfb]", nowy && WEJSCIE)}>
+    // The name and "do dziś" have no handler of their own: the click goes to the row
+    <tr onClick={() => onToday(p)} className={cn("group/row cursor-pointer transition-colors hover:bg-[#fcfcfb]", isNew && ENTRANCE)}>
       <td className={td}>
         <span className="flex min-w-0 items-center gap-2.5">
-          <i title={kropka.title} className="size-2 flex-none rounded-[2px]" style={{ background: kropka.color }} />
-          <button type="button" title={p.name} className={NAZWA}>
+          <i title={dot.title} className="size-2 flex-none rounded-[2px]" style={{ background: dot.color }} />
+          <button type="button" title={p.name} className={NAME_BUTTON}>
             {p.name}
           </button>
-          <span className="min-w-0 shrink-[6] truncate font-mono text-[11px] text-muted-foreground">{`/ 100 ${p.unit}${miara && ` · ${miara}`}`}</span>
+          <span className="min-w-0 shrink-[6] truncate font-mono text-[11px] text-muted-foreground">{`/ 100 ${p.unit}${measure && ` · ${measure}`}`}</span>
         </span>
       </td>
-      <td className={cn(td, LICZBA, "font-medium text-[#18181b]")}>{fmt(p.per100.kcal)}</td>
-      <td className={cn(td, LICZBA)}>{dec(p.per100.p)}</td>
-      <td className={cn(td, LICZBA)}>{dec(p.per100.f)}</td>
-      <td className={cn(td, LICZBA)}>{dec(p.per100.c)}</td>
-      <td title={wPrzepisach?.join(", ")} className={cn(td, LICZBA, "pr-4", !wPrzepisach && "text-muted-foreground")}>
-        {wPrzepisach ? plPlural(wPrzepisach.length, "przepis", "przepisy", "przepisów") : "—"}
+      <td className={cn(td, NUMBER, "font-medium text-[#18181b]")}>{fmt(p.per100.kcal)}</td>
+      <td className={cn(td, NUMBER)}>{dec(p.per100.p)}</td>
+      <td className={cn(td, NUMBER)}>{dec(p.per100.f)}</td>
+      <td className={cn(td, NUMBER)}>{dec(p.per100.c)}</td>
+      <td title={inRecipes?.join(", ")} className={cn(td, NUMBER, "pr-4", !inRecipes && "text-muted-foreground")}>
+        {inRecipes ? plPlural(inRecipes.length, "przepis", "przepisy", "przepisów") : "—"}
       </td>
       <td className={cn(td, "text-right")}>
         <span className="inline-flex items-center gap-1 align-middle">
@@ -170,7 +170,7 @@ const Wiersz = memo(function Wiersz({
           >
             <Pencil aria-hidden="true" className="size-3.5" />
           </Button>
-          <Button variant="outline" size="sm" aria-label={`Do dziś: ${p.name}`} className={DODAJ}>
+          <Button variant="outline" size="sm" aria-label={`Do dziś: ${p.name}`} className={ADD_BUTTON}>
             <Plus aria-hidden="true" className="size-[13px]" />
             do dziś
           </Button>

@@ -1,7 +1,7 @@
 "use client";
 
-// Okno produktu (CMNutritionRecipes, prodOn): wartości z etykiety na 100 g, ostrzeżenie przy niepasujących kcal i miara.
-// Produkt z biblioteki zapisuje się u użytkownika dopiero po zmianie.
+// Product dialog (CMNutritionRecipes, prodOn): label values per 100 g, a warning when kcal do not match, and the
+// measure. A library product is saved for the user only after a change.
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -10,20 +10,20 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ETYKIETA, FERR, FLD, POLE, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
-import { dec, fmt, numer } from "./food-ui";
+import { dec, fmt, parseNumber } from "./food-ui";
 import { MEASURES, type Measure } from "./measures";
 import type { FoodData, Product } from "./model";
 import { deleteProduct, restoreProduct, saveProduct, undoSaveProduct } from "./product-actions";
 import { HINT } from "./to-today-dialog";
 
-const POLA = [
-  { k: "kcal", nazwa: "kcal", u: "kcal", opis: "Kcal na 100", max: 900 },
-  { k: "p", nazwa: "Białko", u: "g", opis: "Białko na 100", max: 100 },
-  { k: "f", nazwa: "Tłuszcz", u: "g", opis: "Tłuszcz na 100", max: 100 },
-  { k: "c", nazwa: "Węgle", u: "g", opis: "Węglowodany na 100", max: 100 },
+const FIELDS = [
+  { k: "kcal", label: "kcal", u: "kcal", description: "Kcal na 100", max: 900 },
+  { k: "p", label: "Białko", u: "g", description: "Białko na 100", max: 100 },
+  { k: "f", label: "Tłuszcz", u: "g", description: "Tłuszcz na 100", max: 100 },
+  { k: "c", label: "Węgle", u: "g", description: "Węglowodany na 100", max: 100 },
 ] as const;
-const BEZ_MIARY = "bez miary";
-const SUFIKS = "pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-muted-foreground not-italic";
+const NO_MEASURE = "bez miary";
+const SUFFIX = "pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 font-mono text-[11.5px] text-muted-foreground not-italic";
 
 export function ProductDialog({
   data,
@@ -36,86 +36,87 @@ export function ProductDialog({
 }: {
   data: FoodData;
   library: Product[];
-  // null = nowy
+  // null = new
   product: Product | null;
-  // Nazwa wpisana w wyszukiwarce
+  // The name typed in the search
   name?: string;
-  // Otwarte z okna przepisu: po zapisie produkt trafia do składników
+  // Opened from the recipe dialog: after saving, the product goes to the ingredients
   forRecipe?: boolean;
   onSaved: (p: Product) => void;
   onClose: () => void;
 }) {
-  const [nazwa, setNazwa] = useState(product?.name ?? name);
+  const [nameText, setNameText] = useState(product?.name ?? name);
   const [unit, setUnit] = useState<Product["unit"]>(product?.unit ?? "g");
-  const [tekst, setTekst] = useState(() => {
+  const [text, setText] = useState(() => {
     const v = (n: number | undefined) => (n === undefined ? "" : dec(n, 2));
     return { kcal: v(product?.per100.kcal), p: v(product?.per100.p), f: v(product?.per100.f), c: v(product?.per100.c) };
   });
-  const [miara, setMiara] = useState<Measure | null>(product?.measure ?? null);
-  const [waga, setWaga] = useState(product?.weight ? dec(product.weight, 2) : "");
-  const [proba, setProba] = useState(false);
-  const [blad, setBlad] = useState("");
-  const { pending, save: wyslij } = useSave();
+  const [measure, setMeasure] = useState<Measure | null>(product?.measure ?? null);
+  const [weight, setWeight] = useState(product?.weight ? dec(product.weight, 2) : "");
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState("");
+  const { pending, save: submit } = useSave();
   const undoToast = useUndoToast();
 
-  const tytul = nazwa.trim();
-  const zajeta = library.some((p) => p.id !== product?.id && p.name.toLowerCase() === tytul.toLowerCase());
-  const bladNazwy = zajeta ? "Ten produkt już jest w bazie." : proba && !tytul ? "Podaj nazwę produktu." : "";
+  const title = nameText.trim();
+  const nameTaken = library.some((p) => p.id !== product?.id && p.name.toLowerCase() === title.toLowerCase());
+  const nameError = nameTaken ? "Ten produkt już jest w bazie." : tried && !title ? "Podaj nazwę produktu." : "";
 
-  const [kcal, p, f, c] = POLA.map((x) => numer(tekst[x.k]));
-  const liczby = kcal !== null && p !== null && f !== null && c !== null ? { kcal, p, f, c } : null;
-  // Etykiety zaokrąglają, więc suma może minimalnie przekroczyć 100 g (ten sam próg ma serwer)
-  const pozaZakresem = liczby !== null && (POLA.some((x) => liczby[x.k] > x.max) || liczby.p + liczby.f + liczby.c > 100.5);
-  const bladLiczb = pozaZakresem
+  const [kcal, p, f, c] = FIELDS.map((x) => parseNumber(text[x.k]));
+  const numbers = kcal !== null && p !== null && f !== null && c !== null ? { kcal, p, f, c } : null;
+  // Labels round, so the total may slightly exceed 100 g (the server has the same limit)
+  const outOfRange = numbers !== null && (FIELDS.some((x) => numbers[x.k] > x.max) || numbers.p + numbers.f + numbers.c > 100.5);
+  const numbersError = outOfRange
     ? `Na 100 ${unit}: kcal do 900, a białko + tłuszcz + węgle razem najwyżej 100 g.`
-    : proba && !liczby
+    : tried && !numbers
       ? "Wpisz kcal i makro jako liczby (np. 4,7)."
       : "";
-  const dobre = pozaZakresem ? null : liczby;
-  const zMakro = dobre ? 4 * dobre.p + 9 * dobre.f + 4 * dobre.c : 0;
-  const roznica = dobre && zMakro > 0 ? Math.abs(dobre.kcal - zMakro) / zMakro : 0;
-  const ostrzezenie = roznica > 0.15;
+  const valid = outOfRange ? null : numbers;
+  const fromMacro = valid ? 4 * valid.p + 9 * valid.f + 4 * valid.c : 0;
+  const difference = valid && fromMacro > 0 ? Math.abs(valid.kcal - fromMacro) / fromMacro : 0;
+  const warning = difference > 0.15;
 
-  const gramy = numer(waga);
-  const zlaWaga = miara !== null && (gramy === null || gramy < 1 || gramy > 2000);
-  const wMierze = product ? [...data.recipes, ...data.gone.recipes].filter((r) => r.items.some((i) => i.productId === product.id && i.inMeasure)).length : 0;
-  const bladMiary =
-    wMierze > 0 && miara === null
-      ? `Tej miary używają przepisy (${wMierze}). Możesz ją zmienić na inną, ale nie usunąć.`
-      : proba && zlaWaga
+  const grams = parseNumber(weight);
+  const badWeight = measure !== null && (grams === null || grams < 1 || grams > 2000);
+  const measureWeight = product ? [...data.recipes, ...data.gone.recipes].filter((r) => r.items.some((i) => i.productId === product.id && i.inMeasure)).length : 0;
+  const measureError =
+    measureWeight > 0 && measure === null
+      ? `Tej miary używają przepisy (${measureWeight}). Możesz ją zmienić na inną, ale nie usunąć.`
+      : tried && badWeight
         ? `Podaj, ile to ${unit}: od 1 do 2000.`
         : "";
 
-  // Gdzie jest używany, więc czemu nie da się go usunąć. Dalszego planu tu nie widać, tam odmówi serwer.
-  const wlasny = product !== null && !product.id.startsWith("lib:");
-  const wPrzepisach = wlasny ? [...data.recipes, ...data.gone.recipes.map((r) => ({ ...r, name: `${r.name} (w Koszu)` }))].filter((r) => r.items.some((i) => i.productId === product.id)) : [];
-  const wPlanie = wlasny && data.entries.some((e) => e.productId === product.id && e.status === "plan");
-  const uzywany = [...wPrzepisach.map((r) => r.name), ...(wPlanie ? ["plan posiłków"] : [])];
+  // Where it is used, so why it cannot be deleted. The plan further ahead is not visible here; the server refuses
+  // there.
+  const isOwn = product !== null && !product.id.startsWith("lib:");
+  const inRecipes = isOwn ? [...data.recipes, ...data.gone.recipes.map((r) => ({ ...r, name: `${r.name} (w Koszu)` }))].filter((r) => r.items.some((i) => i.productId === product.id)) : [];
+  const planned = isOwn && data.entries.some((e) => e.productId === product.id && e.status === "plan");
+  const usedIn = [...inRecipes.map((r) => r.name), ...(planned ? ["plan posiłków"] : [])];
 
-  async function zapisz() {
-    setProba(true);
-    if (!tytul || zajeta) return document.getElementById("np-nazwa")?.focus();
-    if (!dobre) return document.getElementById(`np-${POLA.find((x) => numer(tekst[x.k]) === null)?.k ?? "kcal"}`)?.focus();
-    if (bladMiary || zlaWaga) return document.getElementById("np-waga")?.focus();
-    setBlad("");
-    const w = await wyslij(() => saveProduct(product?.id ?? null, { name: tytul, unit, ...dobre, measure: miara, weight: miara && gramy }));
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
-    if (!("undo" in w)) return;
-    const { undo, recipes = 0 } = w;
-    const opis = product ? `Zapisano produkt: ${tytul}${recipes ? ` · przeliczone przepisy: ${recipes}` : ""}` : `Dodano produkt: ${tytul}${forRecipe ? " · jest już w składnikach" : ""}`;
-    // Cofnięcie zabrałoby składnik z otwartego przepisu
-    undoToast(opis, forRecipe ? undefined : () => undoSaveProduct(undo));
-    onSaved({ id: undo.id, libraryKey: product?.libraryKey ?? null, name: tytul, unit, per100: dobre, measure: miara, weight: miara && gramy, aisle: product?.aisle ?? "inne", createdAt: null });
+  async function save() {
+    setTried(true);
+    if (!title || nameTaken) return document.getElementById("np-name")?.focus();
+    if (!valid) return document.getElementById(`np-${FIELDS.find((x) => parseNumber(text[x.k]) === null)?.k ?? "kcal"}`)?.focus();
+    if (measureError || badWeight) return document.getElementById("np-weight")?.focus();
+    setError("");
+    const result = await submit(() => saveProduct(product?.id ?? null, { name: title, unit, ...valid, measure, weight: measure && grams }));
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
+    if (!("undo" in result)) return;
+    const { undo, recipes = 0 } = result;
+    const description = product ? `Zapisano produkt: ${title}${recipes ? ` · przeliczone przepisy: ${recipes}` : ""}` : `Dodano produkt: ${title}${forRecipe ? " · jest już w składnikach" : ""}`;
+    // Undo would take the ingredient out of the open recipe
+    undoToast(description, forRecipe ? undefined : () => undoSaveProduct(undo));
+    onSaved({ id: undo.id, libraryKey: product?.libraryKey ?? null, name: title, unit, per100: valid, measure, weight: measure && grams, aisle: product?.aisle ?? "inne", createdAt: null });
     onClose();
   }
 
-  async function usun() {
+  async function remove() {
     if (!product) return;
-    setBlad("");
-    const w = await wyslij(() => deleteProduct(product.id));
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
+    setError("");
+    const result = await submit(() => deleteProduct(product.id));
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
     undoToast(product.libraryKey ? `Usunięto Twoją wersję produktu: ${product.name} · wraca wersja z biblioteki` : `Usunięto produkt: ${product.name}`, () => restoreProduct(product.id));
     onClose();
   }
@@ -134,15 +135,15 @@ export function ProductDialog({
       pending={pending}
       onClose={onClose}
       info={
-        wlasny && (
-          <Button variant="ghost" className="mr-auto px-3 text-[#b42318] hover:text-[#b42318]" disabled={pending || uzywany.length > 0} aria-describedby={uzywany.length ? "np-uzywany" : undefined} onClick={() => void usun()}>
+        isOwn && (
+          <Button variant="ghost" className="mr-auto px-3 text-[#b42318] hover:text-[#b42318]" disabled={pending || usedIn.length > 0} aria-describedby={usedIn.length ? "np-used" : undefined} onClick={() => void remove()}>
             Usuń produkt
           </Button>
         )
       }
       actions={
-        <Button disabled={pending} onClick={() => void zapisz()}>
-          {ostrzezenie ? "Zapisz mimo różnicy" : "Zapisz produkt"}
+        <Button disabled={pending} onClick={() => void save()}>
+          {warning ? "Zapisz mimo różnicy" : "Zapisz produkt"}
         </Button>
       }
     >
@@ -151,20 +152,20 @@ export function ProductDialog({
           <label className={FLD}>
             <span className={ETYKIETA}>Nazwa</span>
             <Input
-              id="np-nazwa"
+              id="np-name"
               placeholder="np. Twaróg półtłusty"
               aria-label="Nazwa produktu"
-              aria-invalid={Boolean(bladNazwy)}
-              aria-describedby={bladNazwy ? "np-nazwa-blad" : undefined}
+              aria-invalid={Boolean(nameError)}
+              aria-describedby={nameError ? "np-name-error" : undefined}
               maxLength={80}
               autoComplete="off"
-              value={nazwa}
-              onChange={(e) => setNazwa(e.target.value)}
+              value={nameText}
+              onChange={(e) => setNameText(e.target.value)}
               className={cn(POLE, "font-sans")}
             />
-            {bladNazwy && (
-              <span id="np-nazwa-blad" role="alert" className={FERR}>
-                {bladNazwy}
+            {nameError && (
+              <span id="np-name-error" role="alert" className={FERR}>
+                {nameError}
               </span>
             )}
           </label>
@@ -182,42 +183,42 @@ export function ProductDialog({
         </div>
 
         <div className="grid grid-cols-4 gap-2.5">
-          {POLA.map((x) => {
-            const n = numer(tekst[x.k]);
+          {FIELDS.map((x) => {
+            const n = parseNumber(text[x.k]);
             return (
               <label key={x.k} className={FLD}>
-                <span className={cn(ETYKIETA, "whitespace-nowrap")}>{`${x.nazwa} / 100 ${unit}`}</span>
+                <span className={cn(ETYKIETA, "whitespace-nowrap")}>{`${x.label} / 100 ${unit}`}</span>
                 <span className="relative block">
                   <Input
                     id={`np-${x.k}`}
                     inputMode="decimal"
                     autoComplete="off"
-                    aria-label={x.opis}
-                    aria-invalid={tekst[x.k].trim() ? n === null || n > x.max : proba}
-                    value={tekst[x.k]}
-                    onChange={(e) => setTekst({ ...tekst, [x.k]: e.target.value })}
+                    aria-label={x.description}
+                    aria-invalid={text[x.k].trim() ? n === null || n > x.max : tried}
+                    value={text[x.k]}
+                    onChange={(e) => setText({ ...text, [x.k]: e.target.value })}
                     className={cn(POLE, "pr-11")}
                   />
-                  <i className={SUFIKS}>{x.u}</i>
+                  <i className={SUFFIX}>{x.u}</i>
                 </span>
               </label>
             );
           })}
         </div>
-        {bladLiczb && (
+        {numbersError && (
           <span role="alert" className={FERR}>
-            {bladLiczb}
+            {numbersError}
           </span>
         )}
-        {ostrzezenie && dobre ? (
+        {warning && valid ? (
           <div role="alert" className="flex flex-col gap-0.5 rounded-[6px] border border-[#fbd9bd] bg-[#fff7ed] px-3 py-2.5 text-[13px] leading-5 text-[#7c2d12]">
             <b className="font-semibold">Kcal nie pasują do makro</b>
-            <span>{`Z makro wychodzi ${fmt(zMakro)} kcal (4·B + 9·T + 4·W), a wpisano ${fmt(dobre.kcal)} — różnica ${Math.round(roznica * 100)}%. Sprawdź etykietę.`}</span>
+            <span>{`Z makro wychodzi ${fmt(fromMacro)} kcal (4·B + 9·T + 4·W), a wpisano ${fmt(valid.kcal)} — różnica ${Math.round(difference * 100)}%. Sprawdź etykietę.`}</span>
           </div>
         ) : (
-          <span className={cn("flex items-center gap-2 font-mono text-[11.5px] leading-5", dobre ? "text-[#2f5239]" : "text-muted-foreground")}>
-            <i aria-hidden="true" className={cn("size-2 flex-none rounded-[2px]", dobre ? "bg-[#3f7350]" : "bg-[#d4d4d8]")} />
-            {dobre ? `Zgadza się z makro: 4·B + 9·T + 4·W = ${fmt(zMakro)} kcal` : "Sprawdzimy, czy kcal pasują do makro (±15%)."}
+          <span className={cn("flex items-center gap-2 font-mono text-[11.5px] leading-5", valid ? "text-[#2f5239]" : "text-muted-foreground")}>
+            <i aria-hidden="true" className={cn("size-2 flex-none rounded-[2px]", valid ? "bg-[#3f7350]" : "bg-[#d4d4d8]")} />
+            {valid ? `Zgadza się z makro: 4·B + 9·T + 4·W = ${fmt(fromMacro)} kcal` : "Sprawdzimy, czy kcal pasują do makro (±15%)."}
           </span>
         )}
 
@@ -227,15 +228,15 @@ export function ProductDialog({
             type="single"
             aria-label="Miara produktu"
             spacing={1.5}
-            value={miara ?? BEZ_MIARY}
+            value={measure ?? NO_MEASURE}
             onValueChange={(v) => {
               if (!v) return;
-              setMiara(v === BEZ_MIARY ? null : (v as Measure));
-              if (v !== BEZ_MIARY) setTimeout(() => document.getElementById("np-waga")?.focus(), 0);
+              setMeasure(v === NO_MEASURE ? null : (v as Measure));
+              if (v !== NO_MEASURE) setTimeout(() => document.getElementById("np-weight")?.focus(), 0);
             }}
             className="w-full flex-wrap gap-1.5"
           >
-            {[BEZ_MIARY, ...MEASURES].map((m) => (
+            {[NO_MEASURE, ...MEASURES].map((m) => (
               <ToggleGroupItem
                 key={m}
                 value={m}
@@ -245,39 +246,39 @@ export function ProductDialog({
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          {miara && (
+          {measure && (
             <label className="flex items-center gap-2.5 text-[13.5px]">
-              {`1 ${miara} to`}
+              {`1 ${measure} to`}
               <span className="relative block w-[120px]">
                 <Input
-                  id="np-waga"
+                  id="np-weight"
                   inputMode="decimal"
                   autoComplete="off"
                   aria-label="Waga miary"
-                  aria-invalid={proba && zlaWaga}
-                  value={waga}
-                  onChange={(e) => setWaga(e.target.value)}
+                  aria-invalid={tried && badWeight}
+                  value={weight}
+                  onChange={(e) => setWeight(e.target.value)}
                   className={cn(POLE, "pr-8")}
                 />
-                <i className={SUFIKS}>{unit}</i>
+                <i className={SUFFIX}>{unit}</i>
               </span>
             </label>
           )}
-          {bladMiary && (
+          {measureError && (
             <span role="alert" className={FERR}>
-              {bladMiary}
+              {measureError}
             </span>
           )}
         </div>
         <span className={HINT}>Miara podpowiada się przy dodawaniu do przepisu i do dziś. Gramy działają zawsze.</span>
-        {uzywany.length > 0 && (
-          <span id="np-uzywany" className={HINT}>
-            {`Nie da się go usunąć, bo jest używany: ${uzywany.slice(0, 3).join(", ")}${uzywany.length > 3 ? ` i ${uzywany.length - 3} więcej` : ""}.`}
+        {usedIn.length > 0 && (
+          <span id="np-used" className={HINT}>
+            {`Nie da się go usunąć, bo jest używany: ${usedIn.slice(0, 3).join(", ")}${usedIn.length > 3 ? ` i ${usedIn.length - 3} więcej` : ""}.`}
           </span>
         )}
-        {blad && (
+        {error && (
           <span role="alert" className={FERR}>
-            {blad}
+            {error}
           </span>
         )}
       </div>

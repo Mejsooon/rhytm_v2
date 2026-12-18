@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Building2, Mountain, Umbrella } from "lucide-react";
 
 import { EatBar } from "@/features/food/day-charts";
-import { STOPKA } from "@/features/food/plate";
+import { FOOTER } from "@/features/food/plate";
 import { LINK } from "@/features/learn/courses-side";
 import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
 import { plPlural } from "@/features/sport/model";
@@ -88,7 +88,7 @@ export function TravelSide({ split, currency, onAdd }: { split: SplitTrips; curr
           )}
           Bez limitu miesiąca, liczy się budżet wyjazdu.
         </p>
-        <p className={STOPKA}>
+        <p className={FOOTER}>
           {`${year - 1}: wydane ${zl(m.before)}`}
           <Link href="/pieniadze" className={cn(LINK, "ml-auto")}>
             Pieniądze →
@@ -125,7 +125,7 @@ export function TravelSide({ split, currency, onAdd }: { split: SplitTrips; curr
             );
           })}
         </ul>
-        <p className={STOPKA}>
+        <p className={FOOTER}>
           wybór przy nowym wyjeździe
           <button type="button" className={cn(LINK, "ml-auto")} onClick={onAdd}>
             Nowy wyjazd →
