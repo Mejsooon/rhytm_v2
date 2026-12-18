@@ -1,7 +1,7 @@
 "use client";
 
-// Usuwanie bloku: cykliczny — okno zakresu; jednorazowy — potwierdzenie „Usunąć blok?”.
-// Dymek bloku usuwa blok jednorazowy od razu z toastem „Cofnij”, więc tu trafia głównie cykliczny.
+// A recurring block asks about the scope, a one-off one for a confirmation. The block popover deletes one-off blocks at
+// once with an Undo toast, so mostly recurring ones get here.
 import { useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/controls";
@@ -14,7 +14,7 @@ import { ScopeDialog } from "./scope-dialog";
 import type { Scope } from "./scope";
 import { weekdayOf } from "./view-range";
 
-const DNI_KROTKO = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
+const WEEKDAYS_SHORT = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
 
 export function DeleteBlockDialog({
   occurrence: o,
@@ -27,79 +27,80 @@ export function DeleteBlockDialog({
   clock: "24" | "12";
   onDeleted: () => void;
   onCancel: () => void;
-  // Odroczone usunięcie z „Cofnij” (5 s): rodzic ukrywa blok i sam woła akcję; bez tego usuwamy od razu
-  onSchedule?: (zakres: Scope) => void;
+  // A delayed delete with Undo (5 s): the parent hides the block and calls the action itself; without this it is
+  // deleted at once
+  onSchedule?: (scope: Scope) => void;
 }) {
   const [pending, setPending] = useState(false);
-  const [blad, setBlad] = useState("");
-  // Blokada podwójnego usunięcia (szybkie dwa kliknięcia)
-  const usuwa = useRef(false);
+  const [error, setError] = useState("");
+  // Guards against a double delete (two quick clicks)
+  const deletingRef = useRef(false);
 
-  // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
-  const dataOryginalna = o.key.slice(o.blockId.length + 1);
+  // The key holds the original date of the occurrence (the block may have been moved)
+  const originalDate = o.key.slice(o.blockId.length + 1);
 
-  async function usun(zakres: Scope) {
+  async function remove(scope: Scope) {
     if (onSchedule) {
-      onSchedule(zakres);
+      onSchedule(scope);
       onDeleted();
       return;
     }
-    if (usuwa.current) return;
-    usuwa.current = true;
+    if (deletingRef.current) return;
+    deletingRef.current = true;
     setPending(true);
-    setBlad("");
-    let wynik: ActionResult;
+    setError("");
+    let result: ActionResult;
     try {
-      wynik = await changeOccurrence({
+      result = await changeOccurrence({
         blockId: o.blockId,
-        date: dataOryginalna,
-        scope: zakres,
+        date: originalDate,
+        scope,
         delete: true,
       });
     } finally {
-      usuwa.current = false;
+      deletingRef.current = false;
       setPending(false);
     }
-    if (!wynik.ok) {
-      setBlad(wynik.message);
+    if (!result.ok) {
+      setError(result.message);
       return;
     }
     onDeleted();
   }
 
   if (o.recurrence) {
-    const koniec = o.startMin + o.durationMin;
+    const end = o.startMin + o.durationMin;
     return (
       <ScopeDialog
         intent="delete"
         subtitle={`„${o.title}” powtarza się ${repeatsText(o.recurrence)}.`}
-        date={dataOryginalna}
-        timeLabel={`${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}–${formatClockTime(Math.floor(koniec / 60), koniec % 60, clock)}`}
+        date={originalDate}
+        timeLabel={`${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}–${formatClockTime(Math.floor(end / 60), end % 60, clock)}`}
         pending={pending}
-        error={blad}
-        onPick={usun}
+        error={error}
+        onPick={remove}
         onCancel={onCancel}
       />
     );
   }
 
-  // Opis jak w makiecie: „„Bieg 10 km” · wt 17.11 · 16:00–17:00” (dzień, w którym blok widać)
-  const czas = Math.min(o.durationMin, 1440 - o.startMin);
-  const koniec = o.startMin + czas;
-  const godziny = `${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}–${formatClockTime(Math.floor(koniec / 60), koniec % 60, clock)}`;
-  const [, miesiac, dzien] = o.date.split("-").map(Number);
-  const opis = `„${o.title}” · ${DNI_KROTKO[weekdayOf(o.date)]} ${dzien}.${String(miesiac).padStart(2, "0")} · ${godziny}`;
+  // The day on which the block is shown, not the original one
+  const duration = Math.min(o.durationMin, 1440 - o.startMin);
+  const end = o.startMin + duration;
+  const timeRange = `${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}–${formatClockTime(Math.floor(end / 60), end % 60, clock)}`;
+  const [, month, day] = o.date.split("-").map(Number);
+  const description = `„${o.title}” · ${WEEKDAYS_SHORT[weekdayOf(o.date)]} ${day}.${String(month).padStart(2, "0")} · ${timeRange}`;
 
   return (
     <ConfirmDialog
       open
-      onOpenChange={(otwarte) => !otwarte && onCancel()}
+      onOpenChange={(open) => !open && onCancel()}
       title="Usunąć blok?"
-      description={opis}
-      error={blad}
+      description={description}
+      error={error}
       confirmLabel="Usuń"
       pending={pending}
-      onConfirm={() => usun("all")}
+      onConfirm={() => remove("all")}
     >
       Trafi do Kosza na 30 dni, razem z zadaniami.
       {onSchedule && " Przez 5 sekund możesz cofnąć."}

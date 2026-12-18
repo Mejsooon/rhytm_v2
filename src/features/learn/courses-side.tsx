@@ -7,7 +7,7 @@ import { Award, Plus } from "lucide-react";
 import { formatDatePl, MONTHS } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { DNI_SKROT } from "@/features/calendar/pl";
+import { WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { plPlural } from "@/features/sport/model";
 import { ReadoutValue } from "@/features/sport/sport-readouts";
@@ -117,7 +117,7 @@ export function CoursesSide({
                   )}
                 </span>
                 <em className={cn("h-3 font-mono text-[11px] leading-3 tracking-[.06em] uppercase not-italic", today ? "font-medium text-[#18181b]" : "text-muted-foreground")}>
-                  {today ? "dziś" : DNI_SKROT[weekdayOf(d.date)]}
+                  {today ? "dziś" : WEEKDAYS_SHORT[weekdayOf(d.date)]}
                 </em>
               </div>
             );

@@ -1,13 +1,12 @@
-// Czysta logika przeciągania w siatce: przyciąganie do 15 minut i wynik gestu.
-// Pointerami zajmuje się use-grid-drag.ts; tu są same liczby, więc łatwo je testować.
+// Pure dragging logic, so that it is easy to test; pointers are handled in use-grid-drag.ts
 import type { IsoDate } from "@/components/controls/calendar-math";
 
-// Krok przyciągania i minimalna długość bloku w minutach
-export const KROK = 15;
-const DOBA = 1440;
+// The snap step and the minimum block duration, in minutes
+export const STEP = 15;
+const DAY_MINUTES = 1440;
 
 export type DragKind = "create" | "move" | "resize";
-// Punkt gestu: dzień kolumny i minuta od północy (może być ułamkowa)
+// The minute from midnight can be a fraction
 export type DragPoint = { date: IsoDate; min: number };
 export type DragResult = {
   date: IsoDate;
@@ -15,13 +14,12 @@ export type DragResult = {
   durationMin: number;
 };
 
-// 487 → 480, 488 → 495
 export function snapMinutes(rawMin: number): number {
-  return Math.round(rawMin / KROK) * KROK;
+  return Math.round(rawMin / STEP) * STEP;
 }
 
-// Wynik gestu: tworzenie zakresem, przesunięcie (zachowuje czas trwania, może zmienić dzień)
-// albo rozciągnięcie dolnej krawędzi. null, gdy brakuje oryginału bloku.
+// Creating a range, moving (keeps the duration, can change the day) or resizing the bottom edge. null when the original
+// block is missing.
 export function dragResult(
   kind: DragKind,
   start: DragPoint,
@@ -29,34 +27,33 @@ export function dragResult(
   original?: { startMin: number; durationMin: number },
 ): DragResult | null {
   if (kind === "create") {
-    // Zakres od punktu startu do bieżącego, w obie strony; minimum jeden krok
-    const a = Math.min(Math.max(snapMinutes(start.min), 0), DOBA);
-    const b = Math.min(Math.max(snapMinutes(current.min), 0), DOBA);
-    const od = Math.min(a, b, DOBA - KROK);
-    const koniec = Math.max(Math.max(a, b), od + KROK);
-    return { date: start.date, startMin: od, durationMin: koniec - od };
+    // From the start point to the current one in either direction; at least one step
+    const a = Math.min(Math.max(snapMinutes(start.min), 0), DAY_MINUTES);
+    const b = Math.min(Math.max(snapMinutes(current.min), 0), DAY_MINUTES);
+    const from = Math.min(a, b, DAY_MINUTES - STEP);
+    const end = Math.max(Math.max(a, b), from + STEP);
+    return { date: start.date, startMin: from, durationMin: end - from };
   }
 
   if (!original) return null;
 
   if (kind === "move") {
     const startMin = snapMinutes(original.startMin + (current.min - start.min));
-    // Start ≥ 0, koniec ≤ 24:00 (blok dłuższy niż doba i tak zostaje przycięty do 0)
-    const maks = Math.max(0, DOBA - original.durationMin);
+    // A block longer than a day always starts at 0
+    const maxStart = Math.max(0, DAY_MINUTES - original.durationMin);
     return {
       date: current.date,
-      startMin: Math.min(Math.max(startMin, 0), maks),
+      startMin: Math.min(Math.max(startMin, 0), maxStart),
       durationMin: original.durationMin,
     };
   }
 
-  // resize: rusza tylko koniec
-  const koniec = snapMinutes(
+  const end = snapMinutes(
     original.startMin + original.durationMin + (current.min - start.min),
   );
   const durationMin = Math.min(
-    Math.max(koniec - original.startMin, KROK),
-    DOBA - original.startMin,
+    Math.max(end - original.startMin, STEP),
+    DAY_MINUTES - original.startMin,
   );
   return { date: start.date, startMin: original.startMin, durationMin };
 }

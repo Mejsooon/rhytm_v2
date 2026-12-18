@@ -133,7 +133,7 @@ async function growth(
   try {
     const [links, calendar] = await Promise.all([
       supabase.from("learn_course_blocks").select("block_id, course_id").eq("user_id", userId).eq("course_id", id),
-      loadCalendar(supabase, userId, { from: today, to: today }, undefined, today, { zeStatusami: true }),
+      loadCalendar(supabase, userId, { from: today, to: today }, undefined, today, { withStatuses: true }),
     ]);
     if (links.error) throw links.error;
     const blocks = doneStudyBlocks(calendar, links.data, null, today, today, nowMin);

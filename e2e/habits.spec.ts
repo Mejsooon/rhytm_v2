@@ -316,7 +316,7 @@ test.describe("nawyk w bloku (web)", () => {
 
     await page.goto(`/kalendarz?widok=dzien&data=${dzis}`);
     await czekajNaSiatke(page);
-    await page.locator("#tresc").getByTestId(`kolumna-${dzis}`).getByRole("button", { name: /Poranna rutyna/ }).click();
+    await page.locator("#tresc").getByTestId(`column-${dzis}`).getByRole("button", { name: /Poranna rutyna/ }).click();
     const wBloku = page
       .getByRole("dialog", { name: "Szczegóły bloku" })
       .getByRole("checkbox", { name: "Czytanie", exact: true });

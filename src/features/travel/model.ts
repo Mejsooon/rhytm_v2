@@ -2,7 +2,7 @@
 // the place), dates YYYY-MM-DD, trip days from 1.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { expandOccurrences, type BlockRow, type ExceptionRow } from "@/features/calendar/occurrences";
-import { DNI_SKROT, MIESIACE_DOP } from "@/features/calendar/pl";
+import { WEEKDAYS_SHORT, MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatMoney, type Account } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
@@ -140,13 +140,13 @@ export const WALK_KM = 2;
 const twoDigits = (n: number) => String(n).padStart(2, "0");
 export const dm = (d: IsoDate) => `${d.slice(8)}.${d.slice(5, 7)}`;
 const dayNumber = (d: IsoDate) => String(Number(d.slice(8)));
-const monthGenitive = (d: IsoDate) => MIESIACE_DOP[Number(d.slice(5, 7)) - 1];
+const monthGenitive = (d: IsoDate) => MONTHS_GENITIVE[Number(d.slice(5, 7)) - 1];
 
 export const tripMoney = (cents: number, currency: string) => formatMoney(cents, currency, cents % 100 ? 2 : 0);
 export const kmText = (km: number) => `${km < 9.95 ? km.toFixed(1).replace(".", ",") : String(Math.round(km)).replace(/\B(?=(\d{3})+$)/g, "\u00a0")} km`;
 export const timeText = (min: number, clock: "12" | "24" = "24") => formatClockTime(Math.floor(min / 60), min % 60, clock);
 export const hoursText = (min: number) => [min >= 60 && `${Math.floor(min / 60)} h`, (min % 60 || !min) && `${min % 60} min`].filter(Boolean).join(" ");
-export const dayText = (d: IsoDate) => `${DNI_SKROT[weekdayOf(d)]} ${dm(d)}`;
+export const dayText = (d: IsoDate) => `${WEEKDAYS_SHORT[weekdayOf(d)]} ${dm(d)}`;
 export const rangeText = (from: IsoDate, to: IsoDate, withYear = false) =>
   `${from === to ? "" : from.slice(0, 7) === to.slice(0, 7) ? `${dayNumber(from)}–` : `${dm(from)}–`}${dm(to)}${withYear ? `.${to.slice(0, 4)}` : ""}`;
 export const rangeLong = (from: IsoDate, to: IsoDate) =>
@@ -701,7 +701,7 @@ export function skipPreview(s: Schedule, q: SkipQuery): SkipPreview {
     .map(([key, list]) => ({
       name: list[0].title.trim(),
       color: list[0].color,
-      when: list.length > 2 ? `${list.length} razy` : list.map((i) => `${DNI_SKROT[weekdayOf(i.date)]} ${timeText(i.startMin)}`).join(", "),
+      when: list.length > 2 ? `${list.length} razy` : list.map((i) => `${WEEKDAYS_SHORT[weekdayOf(i.date)]} ${timeText(i.startMin)}`).join(", "),
       kept: keptNames.has(key),
       todo: countTasks(list),
     }))

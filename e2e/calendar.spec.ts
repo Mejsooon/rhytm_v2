@@ -223,7 +223,7 @@ test.describe("kalendarz (web)", () => {
   }, info) => {
     await zalozKontoKalendarza(page, info.project.name);
     await page.goto(TYDZIEN);
-    const siatka = page.locator("#tresc").getByTestId("przewijanie");
+    const siatka = page.locator("#tresc").getByTestId("grid-scroll");
     await expect(siatka).toBeVisible();
     expect(
       await page.evaluate(
@@ -242,7 +242,7 @@ test.describe("kalendarz (web)", () => {
     );
     // Nagłówek dni zostaje u góry
     const naglowek = (await page
-      .getByTestId(`naglowek-${WTOREK}`)
+      .getByTestId(`day-header-${WTOREK}`)
       .boundingBox())!;
     expect(naglowek.y).toBeGreaterThanOrEqual(ramka.y - 1);
     expect(naglowek.y).toBeLessThan(ramka.y + 10);
@@ -296,12 +296,12 @@ test.describe("kalendarz (web)", () => {
     await page.goto(`/kalendarz?widok=miesiac&data=${WTOREK}`);
     await expect(
       page
-        .getByTestId(`komorka-${WTOREK}`)
+        .getByTestId(`cell-${WTOREK}`)
         .getByRole("button", { name: /Matematyka/ }),
     ).toBeVisible();
     await expect(
       page
-        .getByTestId(`komorka-${SRODA}`)
+        .getByTestId(`cell-${SRODA}`)
         .getByRole("button", { name: /Bieg/ }),
     ).toBeVisible();
     await expect(page.getByRole("tab", { name: "Miesiąc" })).toHaveAttribute("aria-current", "page");
@@ -313,7 +313,7 @@ test.describe("kalendarz (web)", () => {
     await expect(
       page.getByRole("heading", { level: 2, name: "Styczeń 2027" }),
     ).toBeVisible();
-    await expect(page.locator("#tresc").getByTestId("przewijanie").getByRole("button", { name: /Matematyka/ })).toBeVisible();
+    await expect(page.locator("#tresc").getByTestId("grid-scroll").getByRole("button", { name: /Matematyka/ })).toBeVisible();
     await expect(page.getByRole("complementary", { name: "Plan dnia" })).toHaveCount(0);
     await page.getByRole("link", { name: "Następny dzień" }).click();
     await expect(page).toHaveURL(new RegExp(`data=${SRODA}`));

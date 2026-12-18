@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { loadCalendar, minutesNow, type CalendarData, type CalendarProfile } from "@/features/calendar/load-calendar";
-import { expandOccurrences, isUpcoming, minutyZStartu, recurrenceDays, type BlockRow, type Recurrence } from "@/features/calendar/occurrences";
+import { expandOccurrences, isUpcoming, startMinutes, recurrenceDays, type BlockRow, type Recurrence } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince } from "@/features/habits/model";
@@ -130,7 +130,7 @@ export async function loadCoursePlans(
             series && rec
               ? {
                   days: recurrenceDays(rec, series.start_local),
-                  startMin: minutyZStartu(series.start_local),
+                  startMin: startMinutes(series.start_local),
                   durationMin: series.duration_min,
                 }
               : null,
@@ -269,7 +269,7 @@ export async function loadLearn(supabase: SupabaseClient<Database>, userId: stri
       supabase.from("learn_course_blocks").select("block_id, course_id").eq("user_id", userId).order("block_id", { ascending: true }).range(first, last),
     ),
     loadCoursePlans(supabase, userId, today, nowMin),
-    loadCalendar(supabase, userId, { from, to: today }, profile, today, { zeStatusami: true }),
+    loadCalendar(supabase, userId, { from, to: today }, profile, today, { withStatuses: true }),
     // Also archived ones: their minutes of this week did happen
     supabase
       .from("habits")

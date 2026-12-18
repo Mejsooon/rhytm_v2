@@ -3,7 +3,7 @@
 import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DNI_PELNE, DNI_SKROT } from "@/features/calendar/pl";
+import { WEEKDAYS, WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { hhmm, parseHour } from "@/features/sport/model";
 import { FERR, FLD, INPUT } from "@/features/sport/sport-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -75,8 +75,8 @@ export function BlocksForm({
           spacing={1.5}
         >
           {(weekStart === "sun" ? [7, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7]).map((d) => (
-            <ToggleGroupItem key={d} value={String(d)} aria-label={DNI_PELNE[d].toLowerCase()} className={cn(DIALOG_CHIP, "w-10 px-0")}>
-              {capitalize(DNI_SKROT[d])}
+            <ToggleGroupItem key={d} value={String(d)} aria-label={WEEKDAYS[d].toLowerCase()} className={cn(DIALOG_CHIP, "w-10 px-0")}>
+              {capitalize(WEEKDAYS_SHORT[d])}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -137,7 +137,7 @@ export function BlocksForm({
           </p>
           {hits.length > 0 && (
             <p className="m-0 text-xs leading-[18px] text-[#7a5a06]">
-              {`${hits.map((h) => `${capitalize(DNI_SKROT[h.day])} ${time(plan.startMin)} zajmuje „${h.title}”.`).join(" ")} Możesz zapisać mimo to.`}
+              {`${hits.map((h) => `${capitalize(WEEKDAYS_SHORT[h.day])} ${time(plan.startMin)} zajmuje „${h.title}”.`).join(" ")} Możesz zapisać mimo to.`}
             </p>
           )}
           {busy && hits.length === 0 && <p className="m-0 text-xs leading-4 text-[#52525b]">Ten termin jest wolny w najbliższych 2 tygodniach.</p>}

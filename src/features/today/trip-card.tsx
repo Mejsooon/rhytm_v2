@@ -11,7 +11,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { DNI_SKROT } from "@/features/calendar/pl";
+import { WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { parseAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
@@ -28,7 +28,7 @@ const COLUMN = "min-w-0 border-l border-black/[.07] px-6 py-5 first:border-l-0";
 const BTN = "h-8 rounded-md border-black/10 bg-white px-3 shadow-xs";
 const INPUT = "h-8 min-w-0 rounded-md border-[#e4e4e7] bg-white px-2.5 text-[13.5px] md:text-[13.5px] shadow-xs";
 
-const shortDay = (d: IsoDate) => `${DNI_SKROT[weekdayOf(d)]}. ${dm(d)}`;
+const shortDay = (d: IsoDate) => `${WEEKDAYS_SHORT[weekdayOf(d)]}. ${dm(d)}`;
 const todoKey = (todo: TripTodo) => (todo.kind === "pay" ? todo.booking.id : todo.kind === "item" ? todo.item.id : todo.kind);
 
 function useTripCard(trip: TodayTripData, nowMin: number) {

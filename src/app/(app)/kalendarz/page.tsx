@@ -73,7 +73,7 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
   if (kategoria?.error) console.error("Kalendarz: kategoria projektów", kategoria.error);
   // Odnowienia subskrypcji, nawyki z bloków i projekty dokłada tylko ta strona; równolegle z kalendarzem
   const [dane, odnowienia, terminy, daty, nawyki, projekty, wyjazdy, zapamietana] = await Promise.all([
-    loadCalendar(supabase, user.id, zakres, profil, undefined, { zeStatusami: true }),
+    loadCalendar(supabase, user.id, zakres, profil, undefined, { withStatuses: true }),
     // Moduł usunięty z konta nie ma wpisów w Kalendarzu
     moduly.includes("pieniadze") ? loadRenewals(supabase, user.id, zakres) : { items: [], sources: [] },
     moduly.includes("nauka") ? loadTerms(supabase, user.id, zakres) : [],

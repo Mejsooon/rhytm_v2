@@ -2,7 +2,7 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { normalizeSeriesStart } from "@/features/calendar/series-start";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
-import { DNI_SKROT } from "@/features/calendar/pl";
+import { WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import type { Busy } from "@/features/today/slots-model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { BlockPlan, Course, LearnData, Platform } from "./model";
@@ -144,6 +144,6 @@ export function firstPlanDay(plan: BlockPlan, today: IsoDate, nowMin: number): I
 }
 
 export function planLabel(plan: BlockPlan, clock: LearnData["clock"]): string {
-  const days = [...plan.days].sort((a, b) => a - b).map((d) => DNI_SKROT[d]);
+  const days = [...plan.days].sort((a, b) => a - b).map((d) => WEEKDAYS_SHORT[d]);
   return `${[days.slice(0, -1).join(", "), days.at(-1)].filter(Boolean).join(" i ")}, ${formatClockTime(Math.floor(plan.startMin / 60), plan.startMin % 60, clock)}`;
 }

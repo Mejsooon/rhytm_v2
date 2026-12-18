@@ -5,13 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 import { buildMonthGrid } from "@/components/controls/calendar-math";
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
 import type { CategoryRow, RenewalItem } from "./load-calendar";
-import { planZSzablonu, trening } from "./fixtures";
+import { templatePlan, workout } from "./fixtures";
 import { MonthGrid } from "./month-grid";
 import type { Occurrence } from "./occurrences";
 
-const dni = buildMonthGrid(2026, 10, "mon").map((c) => c.date);
+const days = buildMonthGrid(2026, 10, "mon").map((c) => c.date);
 
-const kategorie: CategoryRow[] = [
+const categories: CategoryRow[] = [
   {
     id: "c1",
     name: "Studia",
@@ -24,11 +24,11 @@ const kategorie: CategoryRow[] = [
   },
 ];
 
-function wystapienie(
+function occurrence(
   id: string,
   date: string,
   startMin: number,
-  nadpisz: Partial<Occurrence> = {},
+  overrides: Partial<Occurrence> = {},
 ): Occurrence {
   return {
     key: `${id}:${date}`,
@@ -43,117 +43,117 @@ function wystapienie(
     recurring: false,
     recurrence: null,
     modified: false,
-    ...nadpisz,
+    ...overrides,
   };
 }
 
-function wyrenderuj(
+function renderUi(
   occurrences: Occurrence[],
-  nadpisz: Partial<Parameters<typeof MonthGrid>[0]> = {},
+  overrides: Partial<Parameters<typeof MonthGrid>[0]> = {},
 ) {
   const onDayClick = vi.fn();
   const onEntryClick = vi.fn();
   render(
     <MonthGrid
-      days={dni}
+      days={days}
       month0={10}
       occurrences={occurrences}
-      categories={kategorie}
+      categories={categories}
       statuses={new Map()}
       today="2026-11-17"
       nowMinutes={12 * 60}
       clock="24"
       onDayClick={onDayClick}
       onEntryClick={onEntryClick}
-      {...nadpisz}
+      {...overrides}
     />,
   );
   return { onDayClick, onEntryClick };
 }
 
 describe("MonthGrid", () => {
-  it("pokazuje nagłówki dni od poniedziałku (jak w makiecie, z kropką) i 42 komórki", () => {
-    wyrenderuj([]);
-    const naglowki = screen
-      .getAllByTestId("nazwa-dnia")
+  it("shows day headers from Monday (with a dot, as in the mockup) and 42 cells", () => {
+    renderUi([]);
+    const headers = screen
+      .getAllByTestId("weekday-name")
       .map((e) => e.textContent);
-    expect(naglowki).toEqual(["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."]);
-    expect(screen.getAllByTestId(/^komorka-/)).toHaveLength(42);
+    expect(headers).toEqual(["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."]);
+    expect(screen.getAllByTestId(/^cell-/)).toHaveLength(42);
   });
 
-  it("tydzień od niedzieli: pierwsza kolumna to niedziela", () => {
-    wyrenderuj([], { days: buildMonthGrid(2026, 10, "sun").map((c) => c.date) });
-    expect(screen.getAllByTestId("nazwa-dnia")[0]).toHaveTextContent("niedz.");
-    expect(screen.getAllByTestId(/^komorka-/)[0]).toHaveAttribute("data-day", "2026-11-01");
+  it("a week from Sunday: the first column is Sunday", () => {
+    renderUi([], { days: buildMonthGrid(2026, 10, "sun").map((c) => c.date) });
+    expect(screen.getAllByTestId("weekday-name")[0]).toHaveTextContent("niedz.");
+    expect(screen.getAllByTestId(/^cell-/)[0]).toHaveAttribute("data-day", "2026-11-01");
   });
 
-  it("numer dnia to link do widoku dnia; dziś w czarnym kółku", () => {
-    wyrenderuj([]);
-    const dzis = screen.getByTestId("numer-2026-11-17");
-    expect(dzis).toHaveAttribute("href", "/kalendarz?widok=dzien&data=2026-11-17");
-    expect(dzis).toHaveAccessibleName("Pokaż dzień 17 listopada");
-    expect(dzis).toHaveClass("bg-[#18181b]", "text-white", "rounded-full");
-    expect(screen.getByTestId("numer-2026-11-18")).not.toHaveClass("bg-[#18181b]");
+  it("the day number links to the day view; today is in a black circle", () => {
+    renderUi([]);
+    const todayNumber = screen.getByTestId("day-number-2026-11-17");
+    expect(todayNumber).toHaveAttribute("href", "/kalendarz?widok=dzien&data=2026-11-17");
+    expect(todayNumber).toHaveAccessibleName("Pokaż dzień 17 listopada");
+    expect(todayNumber).toHaveClass("bg-[#18181b]", "text-white", "rounded-full");
+    expect(screen.getByTestId("day-number-2026-11-18")).not.toHaveClass("bg-[#18181b]");
   });
 
-  it("komórka z 3 wpisami pokazuje wszystkie 3 i bez „więcej”", () => {
-    const wpisy = [1, 2, 3].map((i) =>
-      wystapienie(`b${i}`, "2026-11-18", 480 + i * 60),
+  it("a cell with 3 entries shows all 3 and no \"więcej\"", () => {
+    const occurrences = [1, 2, 3].map((i) =>
+      occurrence(`b${i}`, "2026-11-18", 480 + i * 60),
     );
-    wyrenderuj(wpisy);
-    const komorka = screen.getByTestId("komorka-2026-11-18");
+    renderUi(occurrences);
+    const cell = screen.getByTestId("cell-2026-11-18");
     expect(
-      within(komorka).getAllByRole("button", { name: /Wpis/ }),
+      within(cell).getAllByRole("button", { name: /Wpis/ }),
     ).toHaveLength(3);
-    expect(within(komorka).queryByRole("link", { name: /więcej/ })).toBeNull();
+    expect(within(cell).queryByRole("link", { name: /więcej/ })).toBeNull();
   });
 
-  it("komórka z 5 wpisami pokazuje 3 i „+2 więcej”", () => {
-    const wpisy = [1, 2, 3, 4, 5].map((i) =>
-      wystapienie(`b${i}`, "2026-11-18", 480 + i * 60),
+  it("a cell with 5 entries shows 3 and \"+2 więcej\"", () => {
+    const occurrences = [1, 2, 3, 4, 5].map((i) =>
+      occurrence(`b${i}`, "2026-11-18", 480 + i * 60),
     );
-    wyrenderuj(wpisy);
-    const komorka = screen.getByTestId("komorka-2026-11-18");
+    renderUi(occurrences);
+    const cell = screen.getByTestId("cell-2026-11-18");
     expect(
-      within(komorka).getAllByRole("button", { name: /Wpis/ }),
+      within(cell).getAllByRole("button", { name: /Wpis/ }),
     ).toHaveLength(3);
     expect(
-      within(komorka).getByRole("link", { name: "+2 więcej" }),
+      within(cell).getByRole("link", { name: "+2 więcej" }),
     ).toBeInTheDocument();
   });
 
-  it("„+2 więcej” prowadzi do widoku dnia", () => {
-    const wpisy = [1, 2, 3, 4, 5].map((i) =>
-      wystapienie(`b${i}`, "2026-11-18", 480 + i * 60),
+  it("\"+2 więcej\" leads to the day view", () => {
+    const occurrences = [1, 2, 3, 4, 5].map((i) =>
+      occurrence(`b${i}`, "2026-11-18", 480 + i * 60),
     );
-    wyrenderuj(wpisy);
+    renderUi(occurrences);
     expect(screen.getByRole("link", { name: "+2 więcej" })).toHaveAttribute(
       "href",
       "/kalendarz?widok=dzien&data=2026-11-18",
     );
   });
 
-  it("wpis ma godzinę wg zegara profilu, klucz wystąpienia i nazwę dostępną z datą i stanem", () => {
-    wyrenderuj([wystapienie("b1", "2026-11-18", 13 * 60 + 30, { recurring: true })], {
+  it("an entry has the time in the profile clock, the occurrence key and an accessible name with the date and status", () => {
+    renderUi([occurrence("b1", "2026-11-18", 13 * 60 + 30, { recurring: true })], {
       clock: "12",
     });
-    const wpis = screen.getByRole("button", { name: /Wpis b1/ });
-    expect(wpis).toHaveAttribute("data-occurrence-key", "b1:2026-11-18");
-    expect(wpis).toHaveAttribute("title", "1:30 PM Wpis b1");
-    expect(wpis).toHaveTextContent("1:30 PMWpis b1");
-    expect(wpis).toHaveAccessibleName("Wpis b1, Środa 18 listopada 1:30 PM–2:30 PM, Zaplanowane, cykliczny");
+    const entry = screen.getByRole("button", { name: /Wpis b1/ });
+    expect(entry).toHaveAttribute("data-occurrence-key", "b1:2026-11-18");
+    expect(entry).toHaveAttribute("title", "1:30 PM Wpis b1");
+    expect(entry).toHaveTextContent("1:30 PMWpis b1");
+    expect(entry).toHaveAccessibleName("Wpis b1, Środa 18 listopada 1:30 PM–2:30 PM, Zaplanowane, cykliczny");
   });
 
-  it("zaznaczony wpis ma aria-expanded", () => {
-    wyrenderuj([wystapienie("b1", "2026-11-18", 480)], {
+  it("the selected entry has aria-expanded", () => {
+    renderUi([occurrence("b1", "2026-11-18", 480)], {
       activeEntryKey: "b1:2026-11-18",
     });
-    const wpis = screen.getByRole("button", { name: /Wpis b1/ });
-    expect(wpis).toHaveAttribute("aria-expanded", "true");
+    const entry = screen.getByRole("button", { name: /Wpis b1/ });
+    expect(entry).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("miesiąc: ✓/× przy wpisach wg statusu i „zrobione/wszystkie” tylko dla dni przeszłych", () => {
-    const st: [string, OccStatus][] = [
+  it("✓/× on entries by status and the done/total summary only on past days", () => {
+    const statuses: [string, OccStatus][] = [
       ["b1:2026-11-10", "done"],
       ["b2:2026-11-10", "missed"],
       ["b3:2026-11-10", "partial"],
@@ -161,59 +161,58 @@ describe("MonthGrid", () => {
       ["b5:2026-11-17", "done"],
       ["b6:2026-11-18", "planned"],
     ];
-    const wpisy = [
-      wystapienie("b1", "2026-11-10", 480),
-      wystapienie("b2", "2026-11-10", 540),
-      wystapienie("b3", "2026-11-10", 600),
-      wystapienie("b4", "2026-11-10", 420),
-      wystapienie("b5", "2026-11-17", 480),
-      wystapienie("b6", "2026-11-18", 480),
+    const occurrences = [
+      occurrence("b1", "2026-11-10", 480),
+      occurrence("b2", "2026-11-10", 540),
+      occurrence("b3", "2026-11-10", 600),
+      occurrence("b4", "2026-11-10", 420),
+      occurrence("b5", "2026-11-17", 480),
+      occurrence("b6", "2026-11-18", 480),
     ];
-    wyrenderuj(wpisy, {
-      statuses: new Map(st.map(([key, status]) => [key, { key, status } as TodayBlock])),
+    renderUi(occurrences, {
+      statuses: new Map(statuses.map(([key, status]) => [key, { key, status } as TodayBlock])),
     });
-    // Dzień przeszły: 2 z 3 rozstrzygniętych (planned nie liczy się); dziś i przyszłość bez podsumowania
-    expect(screen.getByTestId("podsumowanie-2026-11-10")).toHaveTextContent("2/3");
-    expect(screen.queryByTestId("podsumowanie-2026-11-17")).toBeNull();
-    expect(screen.queryByTestId("podsumowanie-2026-11-18")).toBeNull();
-    // Dni sąsiednich miesięcy bez wpisów nie mają podsumowania
-    expect(screen.queryByTestId("podsumowanie-2026-10-27")).toBeNull();
-    const zrobiony = screen.getByRole("button", { name: /^Wpis b1/ });
-    expect(zrobiony).toHaveTextContent("✓");
-    expect(zrobiony).toHaveAccessibleName(/, Zrobione$/);
+    // A past day: 2 of 3 decided (planned does not count); today and the future have no summary
+    expect(screen.getByTestId("day-summary-2026-11-10")).toHaveTextContent("2/3");
+    expect(screen.queryByTestId("day-summary-2026-11-17")).toBeNull();
+    expect(screen.queryByTestId("day-summary-2026-11-18")).toBeNull();
+    expect(screen.queryByTestId("day-summary-2026-10-27")).toBeNull();
+    const doneEntry = screen.getByRole("button", { name: /^Wpis b1/ });
+    expect(doneEntry).toHaveTextContent("✓");
+    expect(doneEntry).toHaveAccessibleName(/, Zrobione$/);
     expect(screen.getByRole("button", { name: /^Wpis b2/ })).toHaveTextContent("×");
     expect(screen.getByRole("button", { name: /^Wpis b4/ })).not.toHaveTextContent(/[✓×]/);
   });
 
-  it("klik w „+2 więcej” woła onMoreClick", async () => {
+  it("a click on \"+2 więcej\" calls onMoreClick", async () => {
     const onMoreClick = vi.fn();
-    const wpisy = [1, 2, 3, 4, 5].map((i) =>
-      wystapienie(`b${i}`, "2026-11-18", 480 + i * 60),
+    const occurrences = [1, 2, 3, 4, 5].map((i) =>
+      occurrence(`b${i}`, "2026-11-18", 480 + i * 60),
     );
-    wyrenderuj(wpisy, { onMoreClick });
+    renderUi(occurrences, { onMoreClick });
     await userEvent.click(screen.getByRole("link", { name: "+2 więcej" }));
     expect(onMoreClick).toHaveBeenCalled();
   });
 
-  it("klik we wpis woła onEntryClick z kluczem i elementem, nie otwiera „Nowy wpis”", async () => {
-    const { onEntryClick, onDayClick } = wyrenderuj([
-      wystapienie("b1", "2026-11-18", 480),
+  it("a click on an entry calls onEntryClick with the key and the element and does not open \"Nowy wpis\"", async () => {
+    const { onEntryClick, onDayClick } = renderUi([
+      occurrence("b1", "2026-11-18", 480),
     ]);
-    const wpis = screen.getByRole("button", { name: /Wpis b1/ });
-    await userEvent.click(wpis);
-    expect(onEntryClick).toHaveBeenCalledWith("b1:2026-11-18", wpis);
+    const entry = screen.getByRole("button", { name: /Wpis b1/ });
+    await userEvent.click(entry);
+    expect(onEntryClick).toHaveBeenCalledWith("b1:2026-11-18", entry);
     expect(onDayClick).not.toHaveBeenCalled();
   });
 
-  it("klik w pustą część komórki woła onDayClick z datą i komórką", () => {
-    const { onDayClick } = wyrenderuj([]);
-    const komorka = screen.getByTestId("komorka-2026-11-19");
-    fireEvent.click(komorka);
-    expect(onDayClick).toHaveBeenCalledWith("2026-11-19", komorka);
+  it("a click on the empty part of a cell calls onDayClick with the date and the cell", () => {
+    const { onDayClick } = renderUi([]);
+    const cell = screen.getByTestId("cell-2026-11-19");
+    fireEvent.click(cell);
+    expect(onDayClick).toHaveBeenCalledWith("2026-11-19", cell);
   });
 
-  it("przycisk „+” komórki działa z klawiatury i woła onDayClick", async () => {
-    const { onDayClick } = wyrenderuj([]);
+  it("the \"+\" button of a cell works from the keyboard and calls onDayClick", async () => {
+    const { onDayClick } = renderUi([]);
     await userEvent.click(
       screen.getByRole("button", { name: "Nowy wpis 19.11" }),
     );
@@ -221,60 +220,58 @@ describe("MonthGrid", () => {
     expect(onDayClick.mock.calls[0][0]).toBe("2026-11-19");
   });
 
-  it("szarzy dni spoza miesiąca", () => {
-    wyrenderuj([]);
-    expect(screen.getByTestId("komorka-2026-10-26")).toHaveClass("bg-[#fafafa]");
-    expect(screen.getByTestId("numer-2026-10-26")).toHaveClass("text-muted-foreground");
-    expect(screen.getByTestId("komorka-2026-11-10")).not.toHaveClass("bg-[#fafafa]");
-    expect(screen.getByTestId("numer-2026-11-10")).not.toHaveClass("text-muted-foreground");
+  it("grays out days outside the month", () => {
+    renderUi([]);
+    expect(screen.getByTestId("cell-2026-10-26")).toHaveClass("bg-[#fafafa]");
+    expect(screen.getByTestId("day-number-2026-10-26")).toHaveClass("text-muted-foreground");
+    expect(screen.getByTestId("cell-2026-11-10")).not.toHaveClass("bg-[#fafafa]");
+    expect(screen.getByTestId("day-number-2026-11-10")).not.toHaveClass("text-muted-foreground");
   });
 
-  describe("podgląd treningów", () => {
-    it("bieg wykonany jest pełny, plan z szablonu przerywany; klik prowadzi na /sport", async () => {
-      const { onDayClick, onEntryClick } = wyrenderuj([], {
-        sport: [trening(), planZSzablonu()],
+  describe("workouts", () => {
+    it("a done run is faded, a template plan is dashed; it links to /sport", async () => {
+      const { onDayClick, onEntryClick } = renderUi([], {
+        sport: [workout(), templatePlan()],
       });
-      const bieg = within(screen.getByTestId("komorka-2026-11-17")).getByRole(
+      const run = within(screen.getByTestId("cell-2026-11-17")).getByRole(
         "link",
         { name: /^Spokojny/ },
       );
-      // Trening zawsze z przerywaną ramką; wykonany wyblakły
-      expect(bieg.style.border).toBe("1px dashed rgb(194, 65, 12)");
-      expect(bieg).toHaveClass("opacity-[.82]");
-      expect(bieg).toHaveAttribute(
+      expect(run.style.border).toBe("1px dashed rgb(194, 65, 12)");
+      expect(run).toHaveClass("opacity-[.82]");
+      expect(run).toHaveAttribute(
         "href",
         "/sport?miesiac=2026-11&wybrany=s:s1",
       );
-      const plan = within(screen.getByTestId("komorka-2026-11-19")).getByRole(
+      const planned = within(screen.getByTestId("cell-2026-11-19")).getByRole(
         "link",
         { name: /^Push/ },
       );
-      expect(plan.style.border).toBe("1px dashed rgb(194, 65, 12)");
-      expect(plan).toHaveAttribute("data-planned", "true");
-      // Klik w trening nie otwiera „Nowy wpis” ani dymku bloku
-      // jsdom nie przechodzi na inny dokument: blokujemy domyślną nawigację linku
-      plan.addEventListener("click", (e) => e.preventDefault());
-      fireEvent.click(plan);
+      expect(planned.style.border).toBe("1px dashed rgb(194, 65, 12)");
+      expect(planned).toHaveAttribute("data-planned", "true");
+      // jsdom does not navigate to another document: block the default navigation of the link
+      planned.addEventListener("click", (e) => e.preventDefault());
+      fireEvent.click(planned);
       expect(onDayClick).not.toHaveBeenCalled();
       expect(onEntryClick).not.toHaveBeenCalled();
     });
 
-    it("trening liczy się do limitu 3 wpisów i stoi wg godziny", () => {
-      wyrenderuj(
+    it("a workout counts towards the limit of 3 entries and is sorted by time", () => {
+      renderUi(
         [
-          wystapienie("a", "2026-11-17", 360),
-          wystapienie("b", "2026-11-17", 480),
-          wystapienie("c", "2026-11-17", 600),
-          wystapienie("d", "2026-11-17", 720),
+          occurrence("a", "2026-11-17", 360),
+          occurrence("b", "2026-11-17", 480),
+          occurrence("c", "2026-11-17", 600),
+          occurrence("d", "2026-11-17", 720),
         ],
-        { sport: [trening()] },
+        { sport: [workout()] },
       );
-      const komorka = within(screen.getByTestId("komorka-2026-11-17"));
-      // 07:00 trening wchodzi między 06:00 a 08:00, dwa ostatnie bloki trafiają do „+2 więcej”
-      expect(komorka.getByRole("button", { name: /^Wpis a/ })).toBeVisible();
-      expect(komorka.getByRole("link", { name: /^Spokojny/ })).toBeVisible();
-      expect(komorka.queryByText("Wpis c")).not.toBeInTheDocument();
-      expect(komorka.getByText("+2 więcej")).toBeInTheDocument();
+      const cell = within(screen.getByTestId("cell-2026-11-17"));
+      // The 07:00 workout goes between 06:00 and 08:00, the last two blocks go to "+2 więcej"
+      expect(cell.getByRole("button", { name: /^Wpis a/ })).toBeVisible();
+      expect(cell.getByRole("link", { name: /^Spokojny/ })).toBeVisible();
+      expect(cell.queryByText("Wpis c")).not.toBeInTheDocument();
+      expect(cell.getByText("+2 więcej")).toBeInTheDocument();
     });
   });
 });
@@ -294,39 +291,39 @@ const NETFLIX: RenewalItem = {
   categoryLabel: "Rozrywka",
 };
 
-describe("MonthGrid: odnowienia subskrypcji", () => {
-  it("„Netflix · 43,00 zł” stoi na górze dnia; przy odnowieniu 2 wpisy i reszta w „+N więcej”", async () => {
+describe("MonthGrid: subscription renewals", () => {
+  it("\"Netflix · 43,00 zł\" is at the top of the day; with a renewal there are 2 entries and the rest goes to \"+N więcej\"", async () => {
     const onRenewalClick = vi.fn();
-    const wpisy = [1, 2, 3, 4].map((i) =>
-      wystapienie(`b${i}`, "2026-11-21", 480 + i * 60),
+    const occurrences = [1, 2, 3, 4].map((i) =>
+      occurrence(`b${i}`, "2026-11-21", 480 + i * 60),
     );
-    wyrenderuj(wpisy, { renewals: [NETFLIX], onRenewalClick });
-    const komorka = screen.getByTestId("komorka-2026-11-21");
-    const przyciski = within(komorka)
+    renderUi(occurrences, { renewals: [NETFLIX], onRenewalClick });
+    const cell = screen.getByTestId("cell-2026-11-21");
+    const buttons = within(cell)
       .getAllByRole("button")
       .filter((b) => !b.getAttribute("aria-label")?.startsWith("Nowy wpis"));
-    expect(przyciski.map((b) => b.textContent)).toEqual([
+    expect(buttons.map((b) => b.textContent)).toEqual([
       "Netflix · 43,00 zł",
       "09:00Wpis b1",
       "10:00Wpis b2",
     ]);
     expect(
-      within(komorka).getByRole("link", { name: "+2 więcej" }),
+      within(cell).getByRole("link", { name: "+2 więcej" }),
     ).toBeInTheDocument();
-    await userEvent.click(przyciski[0]);
-    expect(onRenewalClick).toHaveBeenCalledWith(NETFLIX, przyciski[0]);
+    await userEvent.click(buttons[0]);
+    expect(onRenewalClick).toHaveBeenCalledWith(NETFLIX, buttons[0]);
   });
 
-  it("otwarte odnowienie ma aria-expanded", () => {
-    wyrenderuj([], { renewals: [NETFLIX], openRenewalKey: NETFLIX.key });
+  it("an open renewal has aria-expanded", () => {
+    renderUi([], { renewals: [NETFLIX], openRenewalKey: NETFLIX.key });
     expect(screen.getByRole("button", { name: "Netflix · 43,00 zł" })).toHaveAttribute(
       "aria-expanded",
       "true",
     );
   });
 
-  it("kwota odnowienia ma walutę z profilu", () => {
-    wyrenderuj([], { renewals: [NETFLIX], currency: "€" });
+  it("the renewal amount has the profile currency", () => {
+    renderUi([], { renewals: [NETFLIX], currency: "€" });
     expect(screen.getByRole("button", { name: "Netflix · 43,00 €" })).toBeInTheDocument();
   });
 });

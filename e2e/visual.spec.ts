@@ -393,11 +393,11 @@ test.describe("ekrany z sesją", () => {
     await page.getByRole("button", { name: "Anuluj" }).click();
 
     await page.goto(`/kalendarz?widok=dzien&data=${WTOREK}`);
-    await expect(page.locator("#tresc").getByTestId("przewijanie")).toBeVisible();
+    await expect(page.locator("#tresc").getByTestId("grid-scroll")).toBeVisible();
     await zrzut(page, "kalendarz-dzien", projekt);
 
     await page.goto(`/kalendarz?widok=miesiac&data=${WTOREK}`);
-    await expect(page.getByTestId(`komorka-${WTOREK}`)).toBeVisible();
+    await expect(page.getByTestId(`cell-${WTOREK}`)).toBeVisible();
     await zrzut(page, "kalendarz-miesiac", projekt);
 
     await page.goto("/ustawienia/kalendarz");
@@ -440,7 +440,7 @@ test.describe("ekrany z sesją", () => {
     await page.goto(`/kalendarz?widok=miesiac&data=${WTOREK}`);
     await expect(
       page
-        .getByTestId("komorka-2027-01-16")
+        .getByTestId("cell-2027-01-16")
         .getByRole("button", { name: "Netflix · 43,00 zł" }),
     ).toBeVisible();
     await zrzut(page, "kalendarz-miesiac-odnowienie", projekt);

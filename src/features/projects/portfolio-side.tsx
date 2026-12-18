@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { MONTHS, type IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { DNI_PELNE } from "@/features/calendar/pl";
+import { WEEKDAYS } from "@/features/calendar/pl";
 import { viewRange, weekdayOf } from "@/features/calendar/view-range";
 import { hm, weekLabel } from "@/features/learn/model";
 import { plPlural } from "@/features/sport/model";
@@ -117,7 +117,7 @@ function Attention({ p, data, pending, onPlan }: { p: Project; data: ProjectsDat
           <ul aria-label="Proponowane wolne terminy" className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px] leading-5">
             {slots.map((s) => (
               <li key={s.date} className="flex justify-between gap-3">
-                <span>{`${DNI_PELNE[weekdayOf(s.date)]}, ${dm(s.date)}`}</span>
+                <span>{`${WEEKDAYS[weekdayOf(s.date)]}, ${dm(s.date)}`}</span>
                 <span className="font-mono tabular-nums">{`${clock(s.startMin)}–${clock(s.startMin + 120)}`}</span>
               </li>
             ))}

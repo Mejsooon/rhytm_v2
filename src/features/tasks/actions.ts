@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   idSchema,
   isoDateSchema,
-  zadanieTytul,
+  taskTitleSchema,
 } from "@/features/calendar/schemas";
 import { loadOccurrence } from "@/features/calendar/load-occurrence";
 
@@ -30,7 +30,7 @@ export async function addTask(input: {
   if (!user) redirect("/logowanie");
 
   const parsed = z
-    .object({ blockId: idSchema, date: isoDateSchema, title: zadanieTytul })
+    .object({ blockId: idSchema, date: isoDateSchema, title: taskTitleSchema })
     .safeParse(input);
   if (!parsed.success) {
     return {
@@ -108,7 +108,7 @@ export async function renameTask(input: {
   if (!user) redirect("/logowanie");
 
   const parsed = z
-    .object({ id: idSchema, title: zadanieTytul })
+    .object({ id: idSchema, title: taskTitleSchema })
     .safeParse(input);
   if (!parsed.success) {
     return {

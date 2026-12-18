@@ -16,8 +16,8 @@ vi.mock("./load-calendar", () => ({
 
 import { loadBlockInsight } from "./insight-actions";
 
-// Codzienny blok 08:00–09:00 od 1 listopada, bez zadań
-const blok = {
+// A daily 08:00–09:00 block from 1 November, without tasks
+const block = {
   id: "b1",
   user_id: "u1",
   title: "Nauka",
@@ -38,35 +38,35 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   loadCalendar.mockResolvedValue({
-    blocks: [blok],
+    blocks: [block],
     exceptions: [],
     tasks: [],
     statuses: [],
-    // Granica historii dziś: wcześniejsze wystąpienia bez zadań liczą się jako zrobione
+    // The history limit is today: earlier occurrences without tasks count as done
     statusSince: "2026-12-11",
   });
 });
 afterEach(() => vi.useRealTimers());
 
 describe("loadBlockInsight", () => {
-  it("bez użytkownika zwraca ok:false", async () => {
+  it("returns ok:false without a user", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     expect(await loadBlockInsight()).toEqual({ ok: false });
     expect(loadCalendar).not.toHaveBeenCalled();
   });
 
-  it("liczy wniosek z 28 dni wystąpień użytkownika ze statusami", async () => {
-    const wynik = await loadBlockInsight();
+  it("computes the insight from 28 days of the user's occurrences with statuses", async () => {
+    const result = await loadBlockInsight();
     expect(loadCalendar).toHaveBeenCalledWith(
       expect.anything(),
       "u1",
       { from: "2026-11-14", to: "2026-12-11" },
       expect.anything(),
       "2026-12-11",
-      { zeStatusami: true },
+      { withStatuses: true },
     );
-    // 27 dni przed dziś zrobionych; dzisiejszy po 9:00 czeka na potwierdzenie
-    expect(wynik).toEqual({
+    // 27 days before today are done; today's one after 9:00 waits for confirmation
+    expect(result).toEqual({
       ok: true,
       insight: expect.objectContaining({
         n: 27,
@@ -78,7 +78,7 @@ describe("loadBlockInsight", () => {
     });
   });
 
-  it("błąd wczytywania daje ok:false", async () => {
+  it("a loading error gives ok:false", async () => {
     loadCalendar.mockRejectedValue(new Error("x"));
     expect(await loadBlockInsight()).toEqual({ ok: false });
   });

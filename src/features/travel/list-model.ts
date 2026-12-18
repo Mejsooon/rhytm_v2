@@ -1,5 +1,5 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { DNI_SKROT } from "@/features/calendar/pl";
+import { WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { formatAmount } from "@/features/money/model";
 import { plPlural } from "@/features/sport/model";
@@ -163,7 +163,7 @@ export function moneyPanel(s: SplitTrips) {
 
 // "pt–wt · lut" or "pt–nd · kwi–maj", a single day "pt · lut"
 export const weekdaysText = (start: IsoDate, end: IsoDate) =>
-  `${DNI_SKROT[weekdayOf(start)]}${start === end ? "" : `–${DNI_SKROT[weekdayOf(end)]}`} · ${monthOf(start)}${start.slice(0, 7) === end.slice(0, 7) ? "" : `–${monthOf(end)}`}`;
+  `${WEEKDAYS_SHORT[weekdayOf(start)]}${start === end ? "" : `–${WEEKDAYS_SHORT[weekdayOf(end)]}`} · ${monthOf(start)}${start.slice(0, 7) === end.slice(0, 7) ? "" : `–${monthOf(end)}`}`;
 export const laneText = (t: TripSummary) => `${t.trip.title} · ${dateRange(t.trip)} · ${nightsText(t.nights)}`;
 export const termText = (t: TripSummary) => rangeText(t.trip.start, t.trip.end, true);
 // For narrow places: a range over two months does not fit with the year, the full one is then in `title`

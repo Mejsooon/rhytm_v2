@@ -6,7 +6,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DNI_PELNE } from "@/features/calendar/pl";
+import { WEEKDAYS } from "@/features/calendar/pl";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { FERR, FLD, LBL } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
@@ -120,7 +120,7 @@ export function HabitDayPanel({
       aria-live="polite"
       className="flex flex-col items-start rounded-lg border border-black/[.07] bg-[#fcfcfb] p-4 outline-none"
     >
-      <span className="kk">{`${DNI_PELNE[weekdayOf(date)]}${date === today ? " · dziś" : ""}`}</span>
+      <span className="kk">{`${WEEKDAYS[weekdayOf(date)]}${date === today ? " · dziś" : ""}`}</span>
       <b className="mt-1 mb-2.5 text-[22px] leading-7 font-semibold tracking-[-.02em]">{longDate(date, today)}</b>
       <DayStatus state={status} />
       {day.active && (

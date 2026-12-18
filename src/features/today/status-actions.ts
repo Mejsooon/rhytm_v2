@@ -13,7 +13,7 @@ import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { changeOccurrence } from "@/features/calendar/actions";
 import { loadOccurrence } from "@/features/calendar/load-occurrence";
 import { minutesNow } from "@/features/calendar/load-calendar";
-import { idSchema, isoDateSchema, zadanieTytul } from "@/features/calendar/schemas";
+import { idSchema, isoDateSchema, taskTitleSchema } from "@/features/calendar/schemas";
 import { awayClock } from "./away-clock";
 import type { MissReason } from "./status-model";
 
@@ -392,7 +392,7 @@ const finishBlockSchema = occurrenceKeySchema.extend({
 // A task deleted by finishBlock (to be restored with the same id)
 const deletedTaskSchema = z.object({
   id: idSchema,
-  title: zadanieTytul,
+  title: taskTitleSchema,
   done: z.boolean(),
   done_at: z.string().max(40).nullable(),
   position: z.number().int(),

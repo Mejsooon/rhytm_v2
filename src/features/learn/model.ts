@@ -1,5 +1,5 @@
 import { formatDatePl, type IsoDate } from "@/components/controls/calendar-math";
-import { DNI_PELNE, DNI_SKROT } from "@/features/calendar/pl";
+import { WEEKDAYS, WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatDuration } from "@/features/habits/text";
 import { formatMinutes, plPlural } from "@/features/sport/model";
@@ -201,7 +201,7 @@ export function weekLabel(week: Pick<StudyDay, "date">[]): string {
   return `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : dayMonth(from)}–${dayMonth(to)}`;
 }
 
-const shortDay = (date: IsoDate, today: IsoDate) => (date === today ? "dziś" : DNI_SKROT[weekdayOf(date)]);
+const shortDay = (date: IsoDate, today: IsoDate) => (date === today ? "dziś" : WEEKDAYS_SHORT[weekdayOf(date)]);
 const quoted = (names: string[]) => names.map((n) => `„${n}”`).join(", ");
 
 export function booksReadout(d: LearnData): Readout[] {
@@ -330,7 +330,7 @@ export function booksReadout(d: LearnData): Readout[] {
 export function blockLabel(b: { date: IsoDate; startMin: number }, d: Pick<LearnData, "today" | "clock">, short = false): string {
   const time = formatClockTime(Math.floor(b.startMin / 60), b.startMin % 60, d.clock);
   if (daysUntil(b.date, d.today) >= 7) return `${dayMonth(b.date)}, ${time}`;
-  return `${short ? `${DNI_SKROT[weekdayOf(b.date)]}.` : DNI_PELNE[weekdayOf(b.date)].toLowerCase()} ${time}`;
+  return `${short ? `${WEEKDAYS_SHORT[weekdayOf(b.date)]}.` : WEEKDAYS[weekdayOf(b.date)].toLowerCase()} ${time}`;
 }
 
 // The last chosen course, and when it is no longer active, the first active one

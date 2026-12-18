@@ -5,8 +5,8 @@ import {
   type ExceptionRow,
 } from "./occurrences";
 
-// Pełny wiersz bloku z sensownymi domyślnymi wartościami
-function blok(nadpisz: Partial<BlockRow>): BlockRow {
+// A full block row with sensible defaults
+function block(overrides: Partial<BlockRow>): BlockRow {
   return {
     id: "b1",
     user_id: "u1",
@@ -20,11 +20,11 @@ function blok(nadpisz: Partial<BlockRow>): BlockRow {
     remind: false,
     created_at: null,
     updated_at: null,
-    ...nadpisz,
+    ...overrides,
   };
 }
 
-function wyjatek(nadpisz: Partial<ExceptionRow>): ExceptionRow {
+function exception(overrides: Partial<ExceptionRow>): ExceptionRow {
   return {
     block_id: "b1",
     user_id: "u1",
@@ -34,27 +34,27 @@ function wyjatek(nadpisz: Partial<ExceptionRow>): ExceptionRow {
     new_duration_min: null,
     new_title: null,
     trip_id: null,
-    ...nadpisz,
+    ...overrides,
   };
 }
 
-const daty = (o: { date: string }[]) => o.map((x) => x.date);
+const datesOf = (o: { date: string }[]) => o.map((x) => x.date);
 
 describe("expandOccurrences", () => {
-  it("weekly: 4 wtorki w listopadzie", () => {
-    const wyniki = expandOccurrences(
-      [blok({ recurrence: { freq: "weekly" } })],
+  it("weekly: 4 Tuesdays in November", () => {
+    const results = expandOccurrences(
+      [block({ recurrence: { freq: "weekly" } })],
       [],
       "2026-11-01",
       "2026-11-30",
     );
-    expect(daty(wyniki)).toEqual([
+    expect(datesOf(results)).toEqual([
       "2026-11-03",
       "2026-11-10",
       "2026-11-17",
       "2026-11-24",
     ]);
-    expect(wyniki[0]).toMatchObject({
+    expect(results[0]).toMatchObject({
       key: "b1:2026-11-03",
       startMin: 480,
       durationMin: 60,
@@ -63,24 +63,24 @@ describe("expandOccurrences", () => {
     });
   });
 
-  it("weekly z until włącznie", () => {
-    const wyniki = expandOccurrences(
-      [blok({ recurrence: { freq: "weekly", until: "2026-11-17" } })],
+  it("weekly with until inclusive", () => {
+    const results = expandOccurrences(
+      [block({ recurrence: { freq: "weekly", until: "2026-11-17" } })],
       [],
       "2026-11-01",
       "2026-11-30",
     );
-    expect(daty(wyniki)).toEqual(["2026-11-03", "2026-11-10", "2026-11-17"]);
+    expect(datesOf(results)).toEqual(["2026-11-03", "2026-11-10", "2026-11-17"]);
   });
 
-  it("weekdays: pn–pt w tygodniu 16–22.11", () => {
-    const wyniki = expandOccurrences(
-      [blok({ recurrence: { freq: "weekdays" } })],
+  it("weekdays: Mon–Fri in the week of 16–22 Nov", () => {
+    const results = expandOccurrences(
+      [block({ recurrence: { freq: "weekdays" } })],
       [],
       "2026-11-16",
       "2026-11-22",
     );
-    expect(daty(wyniki)).toEqual([
+    expect(datesOf(results)).toEqual([
       "2026-11-16",
       "2026-11-17",
       "2026-11-18",
@@ -89,51 +89,51 @@ describe("expandOccurrences", () => {
     ]);
   });
 
-  it("custom [1,3]: poniedziałki i środy", () => {
-    const wyniki = expandOccurrences(
-      [blok({ recurrence: { freq: "custom", byWeekday: [1, 3] } })],
+  it("custom [1,3]: Mondays and Wednesdays", () => {
+    const results = expandOccurrences(
+      [block({ recurrence: { freq: "custom", byWeekday: [1, 3] } })],
       [],
       "2026-11-16",
       "2026-11-22",
     );
-    expect(daty(wyniki)).toEqual(["2026-11-16", "2026-11-18"]);
+    expect(datesOf(results)).toEqual(["2026-11-16", "2026-11-18"]);
   });
 
-  it("daily z until przed startem daje 0 wystąpień", () => {
-    const wyniki = expandOccurrences(
-      [blok({ recurrence: { freq: "daily", until: "2026-10-01" } })],
+  it("daily with until before the start gives 0 occurrences", () => {
+    const results = expandOccurrences(
+      [block({ recurrence: { freq: "daily", until: "2026-10-01" } })],
       [],
       "2026-11-01",
       "2026-11-30",
     );
-    expect(wyniki).toHaveLength(0);
+    expect(results).toHaveLength(0);
   });
 
-  it("daily nie wychodzi przed start_local", () => {
-    const wyniki = expandOccurrences(
-      [blok({ recurrence: { freq: "daily" } })],
+  it("daily does not go before start_local", () => {
+    const results = expandOccurrences(
+      [block({ recurrence: { freq: "daily" } })],
       [],
       "2026-11-01",
       "2026-11-05",
     );
-    expect(daty(wyniki)).toEqual(["2026-11-03", "2026-11-04", "2026-11-05"]);
+    expect(datesOf(results)).toEqual(["2026-11-03", "2026-11-04", "2026-11-05"]);
   });
 
-  it("wyjątek cancelled usuwa wystąpienie", () => {
-    const wyniki = expandOccurrences(
-      [blok({ recurrence: { freq: "weekly" } })],
-      [wyjatek({ occurrence_date: "2026-11-10" })],
+  it("a cancelled exception removes the occurrence", () => {
+    const results = expandOccurrences(
+      [block({ recurrence: { freq: "weekly" } })],
+      [exception({ occurrence_date: "2026-11-10" })],
       "2026-11-01",
       "2026-11-30",
     );
-    expect(daty(wyniki)).toEqual(["2026-11-03", "2026-11-17", "2026-11-24"]);
+    expect(datesOf(results)).toEqual(["2026-11-03", "2026-11-17", "2026-11-24"]);
   });
 
-  it("wyjątek modified nadpisuje start, czas i tytuł", () => {
-    const wyniki = expandOccurrences(
-      [blok({ recurrence: { freq: "weekly" } })],
+  it("a modified exception overrides the start, duration and title", () => {
+    const results = expandOccurrences(
+      [block({ recurrence: { freq: "weekly" } })],
       [
-        wyjatek({
+        exception({
           occurrence_date: "2026-11-17",
           kind: "modified",
           new_start_local: "2026-11-17T09:30:00",
@@ -144,8 +144,8 @@ describe("expandOccurrences", () => {
       "2026-11-17",
       "2026-11-17",
     );
-    expect(wyniki).toHaveLength(1);
-    expect(wyniki[0]).toMatchObject({
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
       date: "2026-11-17",
       startMin: 570,
       durationMin: 30,
@@ -154,25 +154,25 @@ describe("expandOccurrences", () => {
     });
   });
 
-  it("blok jednorazowy poza zakresem nie wchodzi", () => {
+  it("a one-off block outside the range is not included", () => {
     expect(
-      expandOccurrences([blok({})], [], "2026-11-10", "2026-11-30"),
+      expandOccurrences([block({})], [], "2026-11-10", "2026-11-30"),
     ).toHaveLength(0);
     expect(
-      expandOccurrences([blok({})], [], "2026-11-01", "2026-11-30"),
+      expandOccurrences([block({})], [], "2026-11-01", "2026-11-30"),
     ).toHaveLength(1);
   });
 
-  it("jednorazowy blok nie jest recurring", () => {
-    const [o] = expandOccurrences([blok({})], [], "2026-11-01", "2026-11-30");
+  it("a one-off block is not recurring", () => {
+    const [o] = expandOccurrences([block({})], [], "2026-11-01", "2026-11-30");
     expect(o.recurring).toBe(false);
     expect(o.recurrence).toBeNull();
   });
 
-  it("seria zaczęta przed zakresem daje wystąpienia w zakresie", () => {
-    const wyniki = expandOccurrences(
+  it("a series that started before the range gives occurrences in the range", () => {
+    const results = expandOccurrences(
       [
-        blok({
+        block({
           start_local: "2026-01-06T08:00:00",
           recurrence: { freq: "weekly" },
         }),
@@ -181,7 +181,7 @@ describe("expandOccurrences", () => {
       "2026-11-01",
       "2026-11-30",
     );
-    expect(daty(wyniki)).toEqual([
+    expect(datesOf(results)).toEqual([
       "2026-11-03",
       "2026-11-10",
       "2026-11-17",
@@ -189,10 +189,10 @@ describe("expandOccurrences", () => {
     ]);
   });
 
-  it("DST: godzina 08:00 nie przesuwa się przez zmianę czasu", () => {
-    const wiosna = expandOccurrences(
+  it("DST: 08:00 does not shift when the clocks change", () => {
+    const spring = expandOccurrences(
       [
-        blok({
+        block({
           start_local: "2026-03-24T08:00:00",
           recurrence: { freq: "weekly" },
         }),
@@ -201,12 +201,12 @@ describe("expandOccurrences", () => {
       "2026-03-22",
       "2026-04-05",
     );
-    expect(daty(wiosna)).toEqual(["2026-03-24", "2026-03-31"]);
-    expect(wiosna.map((o) => o.startMin)).toEqual([480, 480]);
+    expect(datesOf(spring)).toEqual(["2026-03-24", "2026-03-31"]);
+    expect(spring.map((o) => o.startMin)).toEqual([480, 480]);
 
-    const jesien = expandOccurrences(
+    const autumn = expandOccurrences(
       [
-        blok({
+        block({
           start_local: "2026-10-20T08:00:00",
           recurrence: { freq: "weekly" },
         }),
@@ -215,92 +215,92 @@ describe("expandOccurrences", () => {
       "2026-10-18",
       "2026-11-01",
     );
-    expect(daty(jesien)).toContain("2026-10-27");
-    expect(jesien.every((o) => o.startMin === 480)).toBe(true);
+    expect(datesOf(autumn)).toContain("2026-10-27");
+    expect(autumn.every((o) => o.startMin === 480)).toBe(true);
   });
 
-  it("sortuje po dacie i godzinie", () => {
-    const wyniki = expandOccurrences(
+  it("sorts by date and time", () => {
+    const results = expandOccurrences(
       [
-        blok({ id: "a", start_local: "2026-11-03T10:00:00" }),
-        blok({ id: "b", start_local: "2026-11-03T08:00:00" }),
-        blok({ id: "c", start_local: "2026-11-02T20:00:00" }),
+        block({ id: "a", start_local: "2026-11-03T10:00:00" }),
+        block({ id: "b", start_local: "2026-11-03T08:00:00" }),
+        block({ id: "c", start_local: "2026-11-02T20:00:00" }),
       ],
       [],
       "2026-11-01",
       "2026-11-30",
     );
-    expect(wyniki.map((o) => o.blockId)).toEqual(["c", "b", "a"]);
+    expect(results.map((o) => o.blockId)).toEqual(["c", "b", "a"]);
   });
 });
 
-describe("expandOccurrences — przeniesienia i przypadki brzegowe", () => {
-  const seria = blok({ recurrence: { freq: "weekly" } });
-  const przeniesione = wyjatek({
+describe("expandOccurrences — moves and edge cases", () => {
+  const series = block({ recurrence: { freq: "weekly" } });
+  const moved = exception({
     occurrence_date: "2026-11-17",
     kind: "modified",
     new_start_local: "2026-11-19T09:30:00",
   });
 
-  it("przeniesione na inny dzień pokazuje się na nowej dacie, klucz z oryginalnej", () => {
-    const wyniki = expandOccurrences(
-      [seria],
-      [przeniesione],
+  it("one moved to another day is on the new date with the key of the original one", () => {
+    const results = expandOccurrences(
+      [series],
+      [moved],
       "2026-11-16",
       "2026-11-22",
     );
-    const o = wyniki.find((x) => x.date === "2026-11-19");
+    const o = results.find((x) => x.date === "2026-11-19");
     expect(o).toMatchObject({
       key: "b1:2026-11-17",
       startMin: 570,
       modified: true,
     });
-    expect(wyniki.some((x) => x.date === "2026-11-17")).toBe(false);
+    expect(results.some((x) => x.date === "2026-11-17")).toBe(false);
   });
 
-  it("zakres 18–20.11 zawiera przeniesione, mimo że oryginał (17.11) jest poza zakresem", () => {
-    const wyniki = expandOccurrences(
-      [seria],
-      [przeniesione],
+  it("the range 18–20 Nov includes the moved one although the original (17 Nov) is outside", () => {
+    const results = expandOccurrences(
+      [series],
+      [moved],
       "2026-11-18",
       "2026-11-20",
     );
-    expect(wyniki.map((x) => x.key)).toEqual(["b1:2026-11-17"]);
-    expect(wyniki[0].date).toBe("2026-11-19");
+    expect(results.map((x) => x.key)).toEqual(["b1:2026-11-17"]);
+    expect(results[0].date).toBe("2026-11-19");
   });
 
-  it("zakres 16–17.11 nie zawiera przeniesionego poza zakres", () => {
-    const wyniki = expandOccurrences(
-      [seria],
-      [przeniesione],
+  it("the range 16–17 Nov does not include the one moved out of it", () => {
+    const results = expandOccurrences(
+      [series],
+      [moved],
       "2026-11-16",
       "2026-11-17",
     );
-    expect(wyniki).toHaveLength(0);
+    expect(results).toHaveLength(0);
   });
 
-  it("wyjątek dla dnia, w którym seria nie ma wystąpienia, jest ignorowany", () => {
-    const obce = wyjatek({
+  it("an exception for a day without an occurrence of the series is ignored", () => {
+    const unrelated = exception({
       occurrence_date: "2026-11-18",
       kind: "modified",
       new_start_local: "2026-11-19T09:30:00",
     });
     expect(
-      expandOccurrences([seria], [obce], "2026-11-18", "2026-11-20"),
+      expandOccurrences([series], [unrelated], "2026-11-18", "2026-11-20"),
     ).toHaveLength(0);
   });
 
-  it("nieznana freq nie daje wystąpień", () => {
-    const zle = blok({ recurrence: { freq: "yearly" } as never });
+  it("an unknown freq gives no occurrences", () => {
+    const invalid = block({ recurrence: { freq: "yearly" } as never });
     expect(
-      expandOccurrences([zle], [], "2026-11-01", "2026-11-30"),
+      expandOccurrences([invalid], [], "2026-11-01", "2026-11-30"),
     ).toHaveLength(0);
   });
 
-  it("custom bez byWeekday lub z pustą listą nie daje wystąpień", () => {
+  it("custom without byWeekday or with an empty list gives no occurrences", () => {
     expect(
       expandOccurrences(
-        [blok({ recurrence: { freq: "custom" } })],
+        [block({ recurrence: { freq: "custom" } })],
         [],
         "2026-11-01",
         "2026-11-30",
@@ -308,7 +308,7 @@ describe("expandOccurrences — przeniesienia i przypadki brzegowe", () => {
     ).toHaveLength(0);
     expect(
       expandOccurrences(
-        [blok({ recurrence: { freq: "custom", byWeekday: [] } })],
+        [block({ recurrence: { freq: "custom", byWeekday: [] } })],
         [],
         "2026-11-01",
         "2026-11-30",
@@ -316,10 +316,10 @@ describe("expandOccurrences — przeniesienia i przypadki brzegowe", () => {
     ).toHaveLength(0);
   });
 
-  it("modified z pustymi polami new_* zostawia wartości bloku", () => {
+  it("modified with empty new_* fields keeps the block values", () => {
     const [o] = expandOccurrences(
-      [seria],
-      [wyjatek({ occurrence_date: "2026-11-17", kind: "modified" })],
+      [series],
+      [exception({ occurrence_date: "2026-11-17", kind: "modified" })],
       "2026-11-17",
       "2026-11-17",
     );
@@ -332,11 +332,11 @@ describe("expandOccurrences — przeniesienia i przypadki brzegowe", () => {
     });
   });
 
-  it("modified na bloku jednorazowym", () => {
+  it("modified on a one-off block", () => {
     const [o] = expandOccurrences(
-      [blok({})],
+      [block({})],
       [
-        wyjatek({
+        exception({
           occurrence_date: "2026-11-03",
           kind: "modified",
           new_title: "Nowy",
@@ -354,10 +354,10 @@ describe("expandOccurrences — przeniesienia i przypadki brzegowe", () => {
     });
   });
 
-  it("weekly zaczęte w niedzielę", () => {
-    const wyniki = expandOccurrences(
+  it("weekly starting on a Sunday", () => {
+    const results = expandOccurrences(
       [
-        blok({
+        block({
           start_local: "2026-11-01T08:00:00",
           recurrence: { freq: "weekly" },
         }),
@@ -366,7 +366,7 @@ describe("expandOccurrences — przeniesienia i przypadki brzegowe", () => {
       "2026-11-01",
       "2026-11-30",
     );
-    expect(daty(wyniki)).toEqual([
+    expect(datesOf(results)).toEqual([
       "2026-11-01",
       "2026-11-08",
       "2026-11-15",
@@ -375,13 +375,13 @@ describe("expandOccurrences — przeniesienia i przypadki brzegowe", () => {
     ]);
   });
 
-  it("until równe dacie startu daje jedno wystąpienie", () => {
-    const wyniki = expandOccurrences(
-      [blok({ recurrence: { freq: "daily", until: "2026-11-03" } })],
+  it("until equal to the start date gives one occurrence", () => {
+    const results = expandOccurrences(
+      [block({ recurrence: { freq: "daily", until: "2026-11-03" } })],
       [],
       "2026-11-01",
       "2026-11-30",
     );
-    expect(daty(wyniki)).toEqual(["2026-11-03"]);
+    expect(datesOf(results)).toEqual(["2026-11-03"]);
   });
 });

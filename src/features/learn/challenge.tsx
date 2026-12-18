@@ -3,7 +3,7 @@
 import { MONTHS } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { MIESIACE_DOP } from "@/features/calendar/pl";
+import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { plPlural } from "@/features/sport/model";
 import { STEP } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
@@ -87,7 +87,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
               const b = read.at(i);
               const description = b
                 ? [
-                    `Skończona ${Number(b.finishedOn!.slice(8))} ${MIESIACE_DOP[Number(b.finishedOn!.slice(5, 7)) - 1]}`,
+                    `Skończona ${Number(b.finishedOn!.slice(8))} ${MONTHS_GENITIVE[Number(b.finishedOn!.slice(5, 7)) - 1]}`,
                     b.pages && `${b.pages} str.`,
                     b.rating > 0 && "★".repeat(b.rating),
                   ]

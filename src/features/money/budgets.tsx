@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { MIESIACE_DOP } from "@/features/calendar/pl";
+import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { plPlural } from "@/features/sport/model";
 import { FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { monthBounds } from "@/features/today/model";
@@ -142,7 +142,7 @@ export function Budgets({
                       bez limitu
                     </span>
                   ) : s.past ? (
-                    <span title={`Limit ${MIESIACE_DOP[Number(data.month.slice(5)) - 1]}`} className="whitespace-nowrap text-muted-foreground">
+                    <span title={`Limit ${MONTHS_GENITIVE[Number(data.month.slice(5)) - 1]}`} className="whitespace-nowrap text-muted-foreground">
                       {limit === null ? "bez limitu" : money(limit, decimals)}
                     </span>
                   ) : (

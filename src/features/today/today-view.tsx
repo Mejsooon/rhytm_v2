@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ModuleHeader } from "@/components/shell/module-header";
 import type { BlockDialogInitial } from "@/features/calendar/block-dialog";
 import { minutesNow } from "@/features/calendar/load-calendar";
-import { DNI_PELNE } from "@/features/calendar/pl";
+import { WEEKDAYS } from "@/features/calendar/pl";
 import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-range";
 import { changeEntries, undoEntries } from "@/features/food/entry-actions";
 import { habitItemsByOccurrence, type HabitBlockItem } from "@/features/habits/block-items";
@@ -529,7 +529,7 @@ export function TodayView({
       const rest = n === 0 ? null : c.rest === "drop" ? ({ kind: "delete" } as const) : target ? ({ kind: "move", to: { blockId: target.blockId, date: target.date } } as const) : null;
       const tasksText = n === 1 ? "1 zadanie" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? `${n} zadania` : `${n} zadań`;
       const note =
-        n === 0 ? null : c.rest === "drop" ? `${tasksText} usunięte` : target ? `${tasksText} → ${target.day === addDays(today, 1) ? "jutro" : DNI_PELNE[weekdayOf(target.day)].toLowerCase()}` : null;
+        n === 0 ? null : c.rest === "drop" ? `${tasksText} usunięte` : target ? `${tasksText} → ${target.day === addDays(today, 1) ? "jutro" : WEEKDAYS[weekdayOf(target.day)].toLowerCase()}` : null;
       const outcome = { partial: "częściowo zrobiony", done: "zrobiony", missed: "niezrobiony" }[c.status];
       await saveFinish(b, c.status, rest, `${b.title} · ${outcome}${note ? ` · ${note}` : ""}`, note, () => {
         for (const id of c.checked) void saveTask(id, false);
@@ -715,7 +715,7 @@ export function TodayView({
                 :: 01 · Dziś · tydz. {isoWeekNumber(today)} · {newAccount ? "nowe konto" : `dzień ${dayOfWeek} z 7`}
               </span>
               <h1 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-                {newAccount ? `Cześć, ${name}!` : `${DNI_PELNE[weekday]} ${today.slice(8)}.${today.slice(5, 7)}`}
+                {newAccount ? `Cześć, ${name}!` : `${WEEKDAYS[weekday]} ${today.slice(8)}.${today.slice(5, 7)}`}
                 <span className="text-[#8a8a86]"> / {clockText}</span>
               </h1>
               {newAccount && (
@@ -803,7 +803,7 @@ export function TodayView({
                     weekStart={profile.weekStart}
                     categories={data.categories}
                     templates={templateBlocks(data.occurrences, today)}
-                    weekdayName={DNI_PELNE[weekday]}
+                    weekdayName={WEEKDAYS[weekday]}
                     onAdd={() => openNewBlock()}
                   />
                 ) : null

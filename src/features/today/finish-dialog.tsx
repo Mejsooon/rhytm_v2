@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DNI_SKROT } from "@/features/calendar/pl";
+import { WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { weekdayOf } from "@/features/calendar/view-range";
 import type { HabitBlockItem } from "@/features/habits/block-items";
 import { formatQty } from "@/features/habits/habit-qty-popover";
@@ -31,7 +31,7 @@ export type FinishChoice = {
   status: "done" | "partial" | "missed";
 };
 
-const shortDay = (d: IsoDate) => `${DNI_SKROT[weekdayOf(d)]} ${Number(d.slice(8))}.${d.slice(5, 7)}`;
+const shortDay = (d: IsoDate) => `${WEEKDAYS_SHORT[weekdayOf(d)]} ${Number(d.slice(8))}.${d.slice(5, 7)}`;
 
 export function FinishDialog({
   block,

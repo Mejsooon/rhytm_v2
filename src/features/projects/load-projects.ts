@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { minutesNow } from "@/features/calendar/load-calendar";
-import { expandOccurrences, isUpcoming, minutyZStartu, recurrenceDays, type BlockRow, type Occurrence, type Recurrence } from "@/features/calendar/occurrences";
+import { expandOccurrences, isUpcoming, startMinutes, recurrenceDays, type BlockRow, type Occurrence, type Recurrence } from "@/features/calendar/occurrences";
 import { idSchema } from "@/features/calendar/schemas";
 import { addDays, viewRange } from "@/features/calendar/view-range";
 import { readAllPages } from "@/features/learn/load-learn";
@@ -330,7 +330,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
         ? {
             blockId: current.b.id,
             days: recurrenceDays(current.b.recurrence as Recurrence, current.b.start_local),
-            startMin: minutyZStartu(current.b.start_local),
+            startMin: startMinutes(current.b.start_local),
             durationMin: current.b.duration_min,
             until: current.until,
             ended: !current.alive,

@@ -1,8 +1,7 @@
 "use client";
 
-// Odroczone usunięcie bloku z „Cofnij” (makiety NWDeleteBlockDialog / MNDeleteBlock: „Przez 5 sekund możesz cofnąć”).
-// Blok znika od razu, akcja serwera rusza po `delayMs` albo przy zamknięciu karty i odmontowaniu widoku.
-// Cofnięcie przed upływem czasu anuluje akcję. Błąd akcji przywraca blok i pokazuje toast.
+// The block disappears at once; the server action runs after `delayMs`, or when the tab closes or the view unmounts. An
+// undo before that cancels the action. An action error restores the block and shows a toast.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -14,22 +13,21 @@ import type { Scope } from "./scope";
 export type DeleteJob = {
   id: string;
   blockId: string;
-  // Oryginalna data wystąpienia (z klucza), od której liczy się zakres
+  // The original date of the occurrence (from the key), where the scope starts
   date: IsoDate;
   scope: Scope;
 };
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
-// Czy wystąpienie jest objęte zadaniem usunięcia (zakres „to”, „to i następne”, „wszystkie”)
 export function isHiddenByJob(o: Occurrence, j: DeleteJob): boolean {
   if (o.blockId !== j.blockId) return false;
-  const oryginalna = o.key.slice(o.blockId.length + 1);
+  const originalDate = o.key.slice(o.blockId.length + 1);
   if (j.scope === "all") return true;
-  return j.scope === "following" ? oryginalna >= j.date : oryginalna === j.date;
+  return j.scope === "following" ? originalDate >= j.date : originalDate === j.date;
 }
 
-// Zadanie: dowolny obiekt z `id` (Kalendarz: DeleteJob, Sport: treningi i szkic wpisu)
+// A job is any object with an `id` (Calendar: DeleteJob, Sport: workouts and the entry draft)
 export function useDeferredDelete<J extends { id: string } = DeleteJob>({
   delayMs = 5000,
   commit,
@@ -39,9 +37,9 @@ export function useDeferredDelete<J extends { id: string } = DeleteJob>({
   commit: (job: J) => Promise<ActionResult>;
   onCommitted?: (job: J) => void;
 }) {
-  // Ukryte: oczekujące na akcję i już wykonane (po odświeżeniu danych ich wystąpień i tak nie ma)
+  // Waiting for the action and already done (after a data refresh their occurrences are gone anyway)
   const [hidden, setHidden] = useState<J[]>([]);
-  const czeka = useRef(
+  const waiting = useRef(
     new Map<string, { job: J; timer: ReturnType<typeof setTimeout>; toastId: string | number }>(),
   );
   const commitRef = useRef(commit);
@@ -51,40 +49,40 @@ export function useDeferredDelete<J extends { id: string } = DeleteJob>({
     onCommittedRef.current = onCommitted;
   });
 
-  // Usunięcia już wysłane, żeby flush na nie poczekał; true = udane
-  const wyslane = useRef(new Set<Promise<boolean>>());
+  // Deletes already sent, so that flush waits for them; true = succeeded
+  const sent = useRef(new Set<Promise<boolean>>());
 
   const run = useCallback((id: string) => {
-    const wpis = czeka.current.get(id);
-    if (!wpis) return;
-    clearTimeout(wpis.timer);
-    czeka.current.delete(id);
-    // Toast z „Cofnij” znika razem z wykonaniem usunięcia (sonner wstrzymuje odliczanie przy najechaniu)
-    toast.dismiss(wpis.toastId);
-    const praca = (async () => {
-      let wynik: ActionResult;
+    const entry = waiting.current.get(id);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    waiting.current.delete(id);
+    // The Undo toast disappears when the delete runs (sonner pauses its countdown on hover)
+    toast.dismiss(entry.toastId);
+    const work = (async () => {
+      let result: ActionResult;
       try {
-        wynik = await commitRef.current(wpis.job);
+        result = await commitRef.current(entry.job);
       } catch {
-        wynik = { ok: false, message: BLAD_ZAPISU };
+        result = { ok: false, message: SAVE_ERROR };
       }
-      if (!wynik.ok) {
+      if (!result.ok) {
         setHidden((h) => h.filter((j) => j.id !== id));
-        toast.error(wynik.message || BLAD_ZAPISU);
+        toast.error(result.message || SAVE_ERROR);
         return false;
       }
-      onCommittedRef.current?.(wpis.job);
+      onCommittedRef.current?.(entry.job);
       return true;
     })();
-    wyslane.current.add(praca);
-    void praca.finally(() => wyslane.current.delete(praca));
+    sent.current.add(work);
+    void work.finally(() => sent.current.delete(work));
   }, []);
 
   const undo = useCallback((id: string) => {
-    const wpis = czeka.current.get(id);
-    if (!wpis) return;
-    clearTimeout(wpis.timer);
-    czeka.current.delete(id);
+    const entry = waiting.current.get(id);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    waiting.current.delete(id);
     setHidden((h) => h.filter((j) => j.id !== id));
   }, []);
 
@@ -96,23 +94,22 @@ export function useDeferredDelete<J extends { id: string } = DeleteJob>({
         duration: delayMs,
         action: { label: "Cofnij", onClick: () => undo(job.id) },
       });
-      czeka.current.set(job.id, { job, timer, toastId });
+      waiting.current.set(job.id, { job, timer, toastId });
     },
     [delayMs, run, undo],
   );
 
-  // Wykonuje oczekujące i czeka także na wysłane wcześniej; false = któreś się nie udało (toast już jest)
+  // Also waits for the ones sent earlier; false = one of them failed (its toast is already shown)
   const flush = useCallback(async () => {
-    for (const id of [...czeka.current.keys()]) run(id);
-    return (await Promise.all(wyslane.current)).every(Boolean);
+    for (const id of [...waiting.current.keys()]) run(id);
+    return (await Promise.all(sent.current)).every(Boolean);
   }, [run]);
 
-  // Zamknięcie karty i odmontowanie widoku wykonują oczekujące usunięcia od razu
   useEffect(() => {
-    const naZamkniecie = () => void flush();
-    window.addEventListener("pagehide", naZamkniecie);
+    const onPageHide = () => void flush();
+    window.addEventListener("pagehide", onPageHide);
     return () => {
-      window.removeEventListener("pagehide", naZamkniecie);
+      window.removeEventListener("pagehide", onPageHide);
       void flush();
     };
   }, [flush]);

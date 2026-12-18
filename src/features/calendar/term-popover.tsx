@@ -1,8 +1,5 @@
 "use client";
 
-// Dymek terminu kursu wg CMCalendar.dc.html (open="term", dymek .rnp): plakietka „Termin kursu” w żółtym,
-// nazwa, dzień, lista Kurs / Godzina, dopisek o Nauce i „Otwórz kurs”. Tylko podgląd.
-// Kotwiczenie i zamykanie jak w RenewalPopover.
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
@@ -19,8 +16,7 @@ import { formatClockTime } from "@/lib/time/timezones";
 import type { TermItem } from "./load-calendar";
 import { popoverDay } from "./renewal-popover";
 
-// .btn.s z makiety: 30 px, promień 8 px, 13 px
-const PRZYCISK = "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px]";
+const BUTTON = "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px]";
 
 export function TermPopover({
   item,
@@ -32,7 +28,7 @@ export function TermPopover({
   onClose,
 }: {
   item: TermItem;
-  // Kliknięty znacznik terminu; odłączony od DOM zamyka dymek
+  // The clicked mark; detached from the DOM it closes the popover
   anchor: HTMLElement | null;
   today: IsoDate;
   clock: "24" | "12";
@@ -40,23 +36,23 @@ export function TermPopover({
   align?: "start" | "center" | "end";
   onClose: () => void;
 }) {
-  const kotwica = anchor?.isConnected ? anchor : null;
-  const tresc = useRef<HTMLDivElement>(null);
+  const connectedAnchor = anchor?.isConnected ? anchor : null;
+  const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!kotwica) onClose();
+    if (!connectedAnchor) onClose();
   });
-  if (!kotwica) return null;
+  if (!connectedAnchor) return null;
 
-  const godzina =
+  const time =
     item.startMin === null
       ? "cały dzień"
       : formatClockTime(Math.floor(item.startMin / 60), item.startMin % 60, clock);
 
   return (
-    <Popover open onOpenChange={(otwarty) => !otwarty && onClose()}>
-      <PopoverAnchor virtualRef={{ current: kotwica }} />
+    <Popover open onOpenChange={(open) => !open && onClose()}>
+      <PopoverAnchor virtualRef={{ current: connectedAnchor }} />
       <PopoverContent
-        ref={tresc}
+        ref={content}
         role="dialog"
         aria-label={`Termin kursu ${item.name}`}
         side={side}
@@ -64,21 +60,21 @@ export function TermPopover({
         sideOffset={side === "bottom" ? 6 : 8}
         collisionPadding={12}
         onInteractOutside={(e) => {
-          // Klik w ten sam znacznik zamyka dymek (przełącza go rodzic), nie otwiera od nowa
-          if (e.target instanceof Node && kotwica.contains(e.target))
+          // A click on the same mark closes the popover (the parent toggles it) instead of opening it again
+          if (e.target instanceof Node && connectedAnchor.contains(e.target))
             e.preventDefault();
         }}
         onFocusOutside={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          const aktywny = document.activeElement;
+          const focused = document.activeElement;
           if (
-            kotwica.isConnected &&
-            (aktywny === null ||
-              aktywny === document.body ||
-              tresc.current?.contains(aktywny))
+            connectedAnchor.isConnected &&
+            (focused === null ||
+              focused === document.body ||
+              content.current?.contains(focused))
           )
-            kotwica.focus();
+            connectedAnchor.focus();
         }}
         className="relative flex max-h-(--radix-popover-content-available-height) w-[340px] flex-col overflow-y-auto rounded-[8px] border-black/[.07] p-3.5 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]"
       >
@@ -91,7 +87,6 @@ export function TermPopover({
         >
           <X className="size-3.5" aria-hidden="true" />
         </Button>
-        {/* .pill TMS: żółta z kropką */}
         <Badge className="h-6 gap-1.5 bg-[#fdf6dc] px-[9px] text-[#7a5a06]">
           <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
           Termin kursu
@@ -112,7 +107,7 @@ export function TermPopover({
           <div>
             <dt className="text-[11px] text-muted-foreground">Godzina</dt>
             <dd className="m-0 mt-0.5 text-[13px] font-medium tabular-nums">
-              {godzina}
+              {time}
             </dd>
           </div>
         </dl>
@@ -121,7 +116,7 @@ export function TermPopover({
           zajmują czasu.
         </p>
         <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#f0f0f2] pt-3">
-          <Button variant="outline" size="sm" asChild className={PRZYCISK}>
+          <Button variant="outline" size="sm" asChild className={BUTTON}>
             <Link href={`/nauka/kursy?kurs=${item.courseId}`}>Otwórz kurs</Link>
           </Button>
         </div>

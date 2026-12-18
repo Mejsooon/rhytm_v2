@@ -1,11 +1,8 @@
 "use client";
 
-// Siatka godzin dla widoku tygodnia i dnia (web) wg CMCalendar.dc.html (widoki week i day).
-// Siatka sama jest przewijanym elementem i wypełnia wysokość rodzica (karta w calendar-view); nagłówek
-// dni i „cały dzień” są przyklejone u góry. Cała doba 00–24 o stałej wysokości godziny (tydzień 48 px,
-// dzień 52 px), przewinięta przy montażu do 07:00, wcześniejszego wpisu wyjazdu albo trwającego bloku. Matematyka kliknięć
-// i przeciągania liczy minuty od północy.
-// Pozycje bloków to czas ścienny (startMin), więc nie zależą od stref.
+// The grid is the scrolled element itself and fills the height of its parent (the card in calendar-view); the day
+// header and the all-day row are sticky at its top. Block positions are wall-clock times (startMin), so they do not
+// depend on time zones.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Activity, Check, CreditCard, Flag, Table2, X } from "lucide-react";
@@ -27,23 +24,17 @@ import type { DragResult } from "./drag";
 import type { CategoryRow, PageDate, RenewalItem, TermItem } from "./load-calendar";
 import type { Occurrence } from "./occurrences";
 import { TripBars } from "./trip-bar";
-import { KOLOR_WYJAZDU, type SkippedItem, type TripBar, type TripBlock } from "./trip-model";
+import { TRIP_COLOR, type SkippedItem, type TripBar, type TripBlock } from "./trip-model";
 import { useGridDrag } from "./use-grid-drag";
 import { weekdayOf } from "./view-range";
 
-// Wysokość godziny w px: tydzień 48, dzień 52
-const GODZINA = { week: 48, day: 52 };
-// Blok bez kategorii
-const KOLOR_BRAK = "#a3a3a3";
-// Przy montażu siatka przewija się do tej godziny (gdy nie trwa żaden blok)
-const GODZINA_STARTOWA = 7;
-// Ramka trwającego bloku (makieta .ev.live) i ramka otwartego dymku (.ev[aria-expanded])
-const KOLOR_TRWA = "#3f7350";
-const KOLOR_ZAZNACZENIA = "#18181b";
-// Linia i godzina „teraz” pomarańczowe jak na Dziś
-const KOLOR_TERAZ = "#d0682a";
-// Nazwa statusu w nazwie dostępnej bloku (makieta STX; „Częściowo” jak w oknie zakończenia na Dziś)
-const NAZWA_STATUSU: Record<OccStatus, string> = {
+const HOUR_HEIGHT = { week: 48, day: 52 };
+const UNCATEGORIZED_COLOR = "#a3a3a3";
+const INITIAL_SCROLL_HOUR = 7;
+const RUNNING_COLOR = "#3f7350";
+const SELECTED_COLOR = "#18181b";
+const NOW_COLOR = "#d0682a";
+const STATUS_LABEL: Record<OccStatus, string> = {
   done: "Zrobione",
   partial: "Częściowo",
   missed: "Niezrobione",
@@ -52,30 +43,30 @@ const NAZWA_STATUSU: Record<OccStatus, string> = {
   planned: "Zaplanowane",
 };
 
-// „GMT+1” dla strefy w pokazanym dniu
-function przesuniecie(strefa: string, dzien: IsoDate): string {
+function utcOffset(timeZone: string, day: IsoDate): string {
   return (
-    new Intl.DateTimeFormat("en-GB", { timeZone: strefa, timeZoneName: "shortOffset" })
-      .formatToParts(new Date(`${dzien}T12:00:00Z`))
+    new Intl.DateTimeFormat("en-GB", { timeZone, timeZoneName: "shortOffset" })
+      .formatToParts(new Date(`${day}T12:00:00Z`))
       .find((c) => c.type === "timeZoneName")?.value ?? ""
   );
 }
 
-// Odcień koloru kategorii jak `tint` w makiecie: tło = 8% koloru na bieli, ramka = 26%, tekst = 55% koloru na czerni
-export function odcien(hex: string): { tlo: string; ramka: string; tekst: string } {
-  const n = parseInt(/^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : KOLOR_BRAK.slice(1), 16);
+// The category color as `tint` in the mockup: background = 8% of the color on white, border = 26%, text = 55% of the
+// color on black
+export function tint(hex: string): { background: string; border: string; text: string } {
+  const n = parseInt(/^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : UNCATEGORIZED_COLOR.slice(1), 16);
   const rgb = [n >> 16, (n >> 8) & 255, n & 255];
-  const bialy = (w: number) => `rgb(${rgb.map((c) => Math.round(c + (255 - c) * w)).join(", ")})`;
+  const mixWhite = (share: number) => `rgb(${rgb.map((c) => Math.round(c + (255 - c) * share)).join(", ")})`;
   return {
-    tlo: bialy(0.92),
-    ramka: bialy(0.74),
-    tekst: `rgb(${rgb.map((c) => Math.round(c * 0.55)).join(", ")})`,
+    background: mixWhite(0.92),
+    border: mixWhite(0.74),
+    text: `rgb(${rgb.map((c) => Math.round(c * 0.55)).join(", ")})`,
   };
 }
 
-const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
-// Pełne nazwy dni do nazw dostępnych bloków (makieta: „Tytuł, Wtorek 08:00–10:00, Zaplanowane”)
-const DNI_PELNE = ["", "Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"];
+const WEEKDAYS_SHORT = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+// For the accessible names of blocks
+const WEEKDAYS = ["", "Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"];
 
 export function TimeGrid({
   days,
@@ -114,147 +105,126 @@ export function TimeGrid({
   onTripDrag,
 }: {
   days: IsoDate[];
-  // Wystąpienia widocznych kategorii w zakresie dni
   occurrences: Occurrence[];
-  // Podgląd treningów (tylko do odczytu): klik prowadzi na /sport, bez przeciągania
   sport?: SportItem[];
   categories: CategoryRow[];
-  // Statusy wystąpień bloków (jak w Dziś) po kluczu; treningi i odnowienia ich nie mają
   statuses: Map<string, TodayBlock>;
   clock: "24" | "12";
-  // Symbol waluty z profilu przy kwotach odnowień
   currency?: string;
   today: IsoDate;
   nowMinutes: number;
   variant: "week" | "day";
-  // Klucz wystąpienia z otwartym dymkiem: blok dostaje ciemną ramkę zaznaczenia
+  // The occurrence with an open popover
   selectedKey?: string | null;
-  // Slot, dla którego jest otwarty dymek „Nowy wpis”: duch zostaje na nim mimo ruchu myszy
+  // The slot of the open "Nowy wpis" popover: its ghost stays there when the mouse moves
   activeSlot?: { date: IsoDate; startMin: number } | null;
-  // Element ducha aktywnego slotu — kotwica dymku „Nowy wpis”
+  // The ghost of the active slot is the anchor of the "Nowy wpis" popover
   onSlotAnchor?: (el: HTMLElement | null) => void;
   onSlotClick: (date: IsoDate, startMin: number) => void;
   onBlockClick: (key: string, anchorEl: HTMLElement) => void;
-  // Przeciągnięcie po pustej siatce: zakres do utworzenia bloku
   onRangeDrag?: (range: DragResult) => void;
-  // Przesunięcie albo rozciągnięcie bloku: nowe miejsce wystąpienia
   onBlockDrag?: (occurrence: Occurrence, result: DragResult) => void;
-  // Odnowienia subskrypcji (tylko podgląd) w wierszu „cały dzień”; otwarte ma pierścień
   renewals?: RenewalItem[];
-  // Terminy kursów z Nauki: przed odnowieniami, niezależnie od warstwy; otwarty ma ten sam klucz co odnowienie
+  // Independent of the layer; the open one uses the same key as a renewal
   terms?: TermItem[];
   openRenewalKey?: string | null;
   onRenewalClick?: (item: RenewalItem, anchorEl: HTMLElement) => void;
   onTermClick?: (item: TermItem, anchorEl: HTMLElement) => void;
-  // Daty ze Stron: między terminami a odnowieniami; otwarta ma ten sam klucz co odnowienie
+  // The open one uses the same key as a renewal
   pageDates?: PageDate[];
   onPageDateClick?: (item: PageDate, anchorEl: HTMLElement) => void;
-  // Klik w trening otwiera jego dymek (rodzic); bez tego wpis jest zwykłym linkiem na /sport
+  // A click on a workout opens its popover (in the parent); without it the entry is a plain link to /sport
   openSportKey?: string | null;
   onSportClick?: (item: SportItem, e: React.MouseEvent) => void;
-  // Strefa profilu do etykiety „GMT+1” w rogu siatki
   timeZone?: string;
-  // Domyślna długość nowego bloku (duch pod kursorem)
   blockMin?: number;
-  // Wyjazdy: paski nad siatką, loty, rezerwacje i punkty planu, przypomnienia „Zapłać” i odsłonięte pominięte zajęcia.
-  // Otwarty dymek wskazuje openRenewalKey.
+  // The open popover is given by openRenewalKey
   tripBars?: TripBar[];
   tripBlocks?: TripBlock[];
   tripDues?: TripEvent[];
   skipped?: SkippedItem[];
   onTripClick?: (item: TripEvent | SkippedItem, anchorEl: HTMLElement) => void;
-  // Przesunięcie albo zmiana długości wpisu wyjazdu (o odmowie decyduje rodzic)
+  // The parent decides whether to refuse
   onTripDrag?: (event: TripBlock, result: DragResult) => void;
 }) {
-  const przewijanie = useRef<HTMLDivElement>(null);
-  // Cała doba 00–24 o stałej wysokości godziny; siatka się przewija
-  const wysokoscGodziny = GODZINA[variant];
-  const wysokoscSiatki = 24 * wysokoscGodziny;
-  // Kolumna godzin 64 px w tygodniu i dniu (makieta)
-  const kolumny = `64px repeat(${days.length}, minmax(0, 1fr))`;
-  // Linia „teraz” w dzisiejszej kolumnie (null, gdy dziś poza widokiem albo poza dobą)
-  const liniaDzis = days.includes(today)
+  const scroller = useRef<HTMLDivElement>(null);
+  const hourHeight = HOUR_HEIGHT[variant];
+  const gridHeight = 24 * hourHeight;
+  const gridColumns = `64px repeat(${days.length}, minmax(0, 1fr))`;
+  const todayLine = days.includes(today)
     ? nowLine({ date: today, minutes: nowMinutes }, today)
     : null;
-  // Półgodzina pod kursorem (duch „+ 10:00–11:00”)
-  const [duchMyszy, setDuchMyszy] = useState<{
+  const [hoverSlot, setHoverSlot] = useState<{
     date: IsoDate;
     startMin: number;
   } | null>(null);
-  // Przeciąganie wskaźnikiem: podgląd zakresu/przesunięcia (logika w use-grid-drag.ts)
-  const { podglad, zacznij, tlumKlik } = useGridDrag({
-    korzen: przewijanie,
-    wysokoscGodziny,
+  const { preview, startDrag, suppressClick } = useGridDrag({
+    scroller,
+    hourHeight,
     onRange: onRangeDrag,
-    onBlock: (wpis: Occurrence | TripBlock, wynik) => ("blockId" in wpis ? onBlockDrag?.(wpis, wynik) : onTripDrag?.(wpis, wynik)),
+    onBlock: (entry: Occurrence | TripBlock, result) => ("blockId" in entry ? onBlockDrag?.(entry, result) : onTripDrag?.(entry, result)),
   });
 
-  // Wejście bloków (pop z opóźnieniem) tylko po pierwszym montażu siatki, jak `anim` w makiecie.
-  // Później zamontowany blok (upuszczony w innej kolumnie, Cofnij, podział serii) pojawia się od razu.
-  // Flaga gaśnie dopiero po końcu animacji: zdjęcie klasy w trakcie urwałoby wejście.
-  const [wejscie, setWejscie] = useState(true);
+  // Blocks enter (pop with a delay) only after the first mount of the grid. A block mounted later (dropped in another
+  // column, Undo, a series split) appears at once. The flag goes off only after the animation: removing the class
+  // halfway would cut the entrance.
+  const [entering, setEntering] = useState(true);
   useEffect(() => {
-    const id = window.setTimeout(() => setWejscie(false), 1500);
+    const id = window.setTimeout(() => setEntering(false), 1500);
     return () => window.clearTimeout(id);
   }, []);
-  // Klasy wejścia (makieta: pop .45s cubic-bezier(.16,1,.3,1))
-  const klasyWejscia = wejscie
+  const enteringClass = entering
     ? " animate-in fade-in-0 zoom-in-96 fill-mode-both duration-[450ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:animate-none"
     : "";
 
-  // Przy montażu: do trwającego bloku z dzisiejszej kolumny, a gdy go nie ma — do 07:00 albo do wcześniejszego
-  // wpisu wyjazdu (wylot o świcie). Lądowanie lotu przez północ nie ściąga widoku na początek doby.
+  // On mount: to the running block in today's column, otherwise to 07:00 or an earlier trip entry (a departure at
+  // dawn). The landing of an overnight flight does not pull the view to the start of the day.
   useEffect(() => {
-    const trwajacy = occurrences.find(
+    const runningBlock = occurrences.find(
       (o) =>
         o.date === today &&
         o.startMin <= nowMinutes &&
         nowMinutes < o.startMin + o.durationMin,
     );
-    const odMinuty =
-      trwajacy && days.includes(today) ? trwajacy.startMin : Math.min(GODZINA_STARTOWA * 60, ...tripBlocks.filter((b) => b.part !== "second" && days.includes(b.date)).map((b) => b.startMin));
-    if (przewijanie.current) {
-      przewijanie.current.scrollTop = Math.max(0, (odMinuty / 60) * wysokoscGodziny);
-      // Testy e2e czekają na to przewinięcie: klik czy przeciągnięcie przed nim trafiłby w inną godzinę
-      przewijanie.current.dataset.gotowa = "true";
+    const scrollToMin =
+      runningBlock && days.includes(today) ? runningBlock.startMin : Math.min(INITIAL_SCROLL_HOUR * 60, ...tripBlocks.filter((b) => b.part !== "second" && days.includes(b.date)).map((b) => b.startMin));
+    if (scroller.current) {
+      scroller.current.scrollTop = Math.max(0, (scrollToMin / 60) * hourHeight);
+      // The e2e tests wait for this scroll: a click or a drag before it would hit another hour
+      scroller.current.dataset.ready = "true";
     }
-    // Tylko przy montażu i zmianie dni/wariantu — nie przewijamy na każdy upływ minuty
+    // Only on mount and when the days or the variant change, not every minute
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [days.join(","), variant]);
 
-  // Półgodzina (0–47) pod wskaźnikiem w kolumnie dnia
-  const polgodzinaZ = (e: React.MouseEvent<HTMLElement>) =>
+  const halfHourAt = (e: React.MouseEvent<HTMLElement>) =>
     Math.max(
       0,
       Math.min(
         47,
         Math.floor(
           (e.clientY - e.currentTarget.getBoundingClientRect().top) /
-            (wysokoscGodziny / 2),
+            (hourHeight / 2),
         ),
       ),
     );
 
-  const godziny = Array.from({ length: 24 }, (_, h) => h);
+  const hours = Array.from({ length: 24 }, (_, h) => h);
 
-  // Linia na górze każdej godziny, pod etykietą z osi; co druga ciemniejsza (makieta .cell i .cell:nth-child(2n))
-  const tloLinii = `repeating-linear-gradient(to bottom, #ececef 0 1px, transparent 1px ${wysokoscGodziny}px, rgba(0,0,0,.04) ${wysokoscGodziny}px ${wysokoscGodziny + 1}px, transparent ${wysokoscGodziny + 1}px ${2 * wysokoscGodziny}px)`;
+  const hourLines = `repeating-linear-gradient(to bottom, #ececef 0 1px, transparent 1px ${hourHeight}px, rgba(0,0,0,.04) ${hourHeight}px ${hourHeight + 1}px, transparent ${hourHeight + 1}px ${2 * hourHeight}px)`;
 
   return (
-    // Jedyny przewijany element widoku: wypełnia wysokość rodzica (flex), nagłówek dni
-    // i wiersz „cały dzień” są przyklejone u jego góry
     <div
-      ref={przewijanie}
-      data-testid="przewijanie"
-      className={`min-h-0 min-w-0 flex-1 overflow-auto${podglad ? " select-none" : ""}`}
-      // Kursor całej siatki podczas gestu
+      ref={scroller}
+      data-testid="grid-scroll"
+      className={`min-h-0 min-w-0 flex-1 overflow-auto${preview ? " select-none" : ""}`}
       style={
-        podglad
+        preview
           ? {
               cursor:
-                podglad.kind === "resize"
+                preview.kind === "resize"
                   ? "ns-resize"
-                  : podglad.kind === "move"
+                  : preview.kind === "move"
                     ? "grabbing"
                     : "crosshair",
             }
@@ -263,47 +233,44 @@ export function TimeGrid({
     >
       <div className={variant === "week" ? "min-w-[760px]" : ""}>
         <div className="sticky top-0 z-20 bg-card">
-          {/* Nagłówki dni (.dh) w mono: „PON. 16”; dziś: ciemny dzień tygodnia, numer w czarnym zaokrąglonym kwadracie */}
-          <div className="grid" style={{ gridTemplateColumns: kolumny }}>
+          <div className="grid" style={{ gridTemplateColumns: gridColumns }}>
             <div className="flex items-end justify-end border-b border-black/[.07] px-2 pb-1.5 font-mono text-[11px] text-muted-foreground">
-              {timeZone && przesuniecie(timeZone, days[0])}
+              {timeZone && utcOffset(timeZone, days[0])}
             </div>
-            {days.map((dzien) => {
-              const jestDzis = dzien === today;
+            {days.map((day) => {
+              const isToday = day === today;
               return (
                 <div
-                  key={dzien}
-                  data-testid={`naglowek-${dzien}`}
-                  className={`flex h-[52px] items-center justify-center gap-1.5 border-b border-l border-black/[.07] font-mono text-[11px] tracking-[.06em] uppercase ${jestDzis ? "font-medium text-foreground" : "text-muted-foreground"}`}
+                  key={day}
+                  data-testid={`day-header-${day}`}
+                  className={`flex h-[52px] items-center justify-center gap-1.5 border-b border-l border-black/[.07] font-mono text-[11px] tracking-[.06em] uppercase ${isToday ? "font-medium text-foreground" : "text-muted-foreground"}`}
                 >
-                  <span>{DNI_KROTKO[weekdayOf(dzien)]}</span>
+                  <span>{WEEKDAYS_SHORT[weekdayOf(day)]}</span>
                   <span
-                    data-dzis={jestDzis || undefined}
-                    className={`grid h-[30px] min-w-[30px] place-items-center rounded-[6px] px-[5px] text-sm font-semibold tracking-normal tabular-nums ${jestDzis ? "bg-[#18181b] text-white" : "text-foreground"}`}
+                    data-today={isToday || undefined}
+                    className={`grid h-[30px] min-w-[30px] place-items-center rounded-[6px] px-[5px] text-sm font-semibold tracking-normal tabular-nums ${isToday ? "bg-[#18181b] text-white" : "text-foreground"}`}
                   >
-                    {Number(dzien.split("-")[2])}
+                    {Number(day.split("-")[2])}
                   </span>
                 </div>
               );
             })}
           </div>
-          <TripBars bars={tripBars} columns={kolumny} openKey={openRenewalKey} onClick={onTripClick} />
-          {/* Wiersz „cały dzień” (.ad): terminy kursów, daty ze Stron i odnowienia subskrypcji tego dnia.
-              Powyżej 5 wpisów przewija się komórka (widać pół szóstego), żeby przyklejony wiersz nie zasłonił siatki */}
-          <div className="grid" style={{ gridTemplateColumns: kolumny }}>
+          <TripBars bars={tripBars} columns={gridColumns} openKey={openRenewalKey} onClick={onTripClick} />
+          {/* Above 5 entries the cell scrolls (half of the sixth is visible), so that the sticky row does not cover the grid */}
+          <div className="grid" style={{ gridTemplateColumns: gridColumns }}>
             <div className="flex items-center justify-end border-b border-black/[.07] px-2 text-right font-mono text-[11px] leading-[1.2] tracking-[.06em] text-muted-foreground uppercase">
               dzień
             </div>
-            {days.map((dzien) => (
+            {days.map((day) => (
               <div
-                key={dzien}
-                data-testid={`caly-dzien-${dzien}`}
+                key={day}
+                data-testid={`all-day-${day}`}
                 className="flex max-h-[152px] min-h-[34px] min-w-0 flex-col gap-[3px] overflow-y-auto border-b border-l border-b-black/[.07] border-l-[#f0f0f2] p-1 [&>*]:flex-none"
               >
                 {tripDues
-                  .filter((e) => e.date === dzien)
+                  .filter((e) => e.date === day)
                   .map((e) => (
-                    // „Zapłać 620 zł” dzień przed terminem rezerwacji
                     <button
                       key={e.key}
                       type="button"
@@ -314,47 +281,45 @@ export function TimeGrid({
                       aria-label={e.title}
                       onClick={(ev) => onTripClick?.(e, ev.currentTarget)}
                       className="box-border flex h-6 w-full min-w-0 cursor-pointer items-center overflow-hidden rounded-[4px] border-0 px-2 text-left text-xs font-medium whitespace-nowrap outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-expanded:shadow-[0_0_0_2px_rgba(14,116,144,.3)]"
-                      style={{ background: odcien(KOLOR_WYJAZDU).tlo, color: odcien(KOLOR_WYJAZDU).tekst }}
+                      style={{ background: tint(TRIP_COLOR).background, color: tint(TRIP_COLOR).text }}
                     >
                       <span className="min-w-0 truncate">{`Zapłać ${e.rows[0].v}`}</span>
                     </button>
                   ))}
                 {terms
-                  .filter((t) => t.date === dzien)
+                  .filter((t) => t.date === day)
                   .map((t) => {
-                    const otwarte = openRenewalKey === t.key;
+                    const open = openRenewalKey === t.key;
                     return (
-                      // Znacznik terminu (.chip TMS): żółty, ikona flagi 12 px; odhaczony przekreślony
                       <button
                         key={t.key}
                         type="button"
                         data-term-key={t.key}
-                        aria-expanded={otwarte}
+                        aria-expanded={open}
                         aria-haspopup="dialog"
                         title={`Termin kursu ${t.courseTitle} — tylko podgląd`}
                         onClick={(e) => onTermClick?.(t, e.currentTarget)}
                         className="box-border flex h-6 w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-[4px] border-0 bg-[#fdf6dc] px-2 text-left text-xs font-medium whitespace-nowrap text-[#7a5a06] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        style={{ boxShadow: otwarte ? "0 0 0 2px rgba(122,90,6,.3)" : undefined }}
+                        style={{ boxShadow: open ? "0 0 0 2px rgba(122,90,6,.3)" : undefined }}
                       >
                         <Flag size={12} aria-hidden="true" className="flex-none" />
                         <span className={`min-w-0 truncate ${t.done ? "line-through" : ""}`}>{t.name}</span>
                       </button>
                     );
                   })}
-                {pageDates.filter((p) => p.date === dzien).map((p) => {
-                  const otwarte = openRenewalKey === p.key;
+                {pageDates.filter((p) => p.date === day).map((p) => {
+                  const open = openRenewalKey === p.key;
                   return (
-                    // Data ze Stron (.chip PGC): niebieska, ikona tabeli 12 px
                     <button
                       key={p.key}
                       type="button"
                       data-page-key={p.key}
-                      aria-expanded={otwarte}
+                      aria-expanded={open}
                       aria-haspopup="dialog"
                       title={p.title}
                       onClick={(e) => onPageDateClick?.(p, e.currentTarget)}
                       className="box-border flex h-6 w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-[4px] border-0 bg-[#eef2fd] px-2 text-left text-xs font-medium whitespace-nowrap text-[#2643a8] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      style={{ boxShadow: otwarte ? "0 0 0 2px rgba(38,67,168,.3)" : undefined }}
+                      style={{ boxShadow: open ? "0 0 0 2px rgba(38,67,168,.3)" : undefined }}
                     >
                       <Table2 size={12} aria-hidden="true" className="flex-none" />
                       <span className="min-w-0 truncate">{p.title}</span>
@@ -362,21 +327,20 @@ export function TimeGrid({
                   );
                 })}
                 {renewals
-                  .filter((r) => r.date === dzien)
+                  .filter((r) => r.date === day)
                   .map((r) => {
-                    const otwarte = openRenewalKey === r.key;
+                    const open = openRenewalKey === r.key;
                     return (
-                      // Chip odnowienia (.chip): szare, ikona karty 12 px, „Netflix · 43,00 zł” ucinany wielokropkiem
                       <button
                         key={r.key}
                         type="button"
                         data-renewal-key={r.key}
-                        aria-expanded={otwarte}
+                        aria-expanded={open}
                         aria-haspopup="dialog"
                         title={`Odnowienie ze strony ${r.pageTitle} — tylko podgląd`}
                         onClick={(e) => onRenewalClick?.(r, e.currentTarget)}
                         className="box-border flex h-6 w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-[4px] border-0 bg-[#f4f4f5] px-2 text-left text-xs font-medium whitespace-nowrap text-[#3f3f46] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        style={{ boxShadow: otwarte ? "0 0 0 2px rgba(63,63,70,.3)" : undefined }}
+                        style={{ boxShadow: open ? "0 0 0 2px rgba(63,63,70,.3)" : undefined }}
                       >
                         <CreditCard size={12} aria-hidden="true" className="flex-none" />
                         <span className="min-w-0 truncate">
@@ -391,16 +355,15 @@ export function TimeGrid({
           </div>
         </div>
 
-        <div className="grid" style={{ gridTemplateColumns: kolumny }}>
+        <div className="grid" style={{ gridTemplateColumns: gridColumns }}>
           <div className="relative">
-            {godziny.map((h) => (
+            {hours.map((h) => (
               <div
                 key={h}
                 className="box-border -translate-y-[7px] px-2 text-right font-mono text-[11px] text-muted-foreground tabular-nums"
-                style={{ height: wysokoscGodziny }}
+                style={{ height: hourHeight }}
               >
-                {/* Etykieta siedzi na linii godziny; północ bez etykiety (styka się z nagłówkiem).
-                    Tryb 12h: krótka etykieta „5 PM” (formatClockTime dałby „5:00 PM”) */}
+                {/* Midnight has no label (it touches the header). In the 12h mode formatClockTime would give "5:00 PM" instead of "5 PM". */}
                 {h === 0
                   ? ""
                   : clock === "12"
@@ -408,202 +371,186 @@ export function TimeGrid({
                     : formatClockTime(h, 0, "24")}
               </div>
             ))}
-            {liniaDzis !== null && (
+            {todayLine !== null && (
               <span
-                data-testid="etykieta-teraz"
-                // Godzina „teraz” (.nowt): pomarańczowa, mono 11 px / 500, na białym tle w kolumnie godzin
+                data-testid="now-label"
                 className="pointer-events-none absolute right-1.5 z-[4] -translate-y-1/2 bg-card px-0.5 font-mono text-[11px] font-medium tabular-nums"
-                style={{ top: (liniaDzis / 60) * wysokoscGodziny, color: "#b54708" }}
+                style={{ top: (todayLine / 60) * hourHeight, color: "#b54708" }}
               >
-                {formatClockTime(Math.floor(liniaDzis / 60), liniaDzis % 60, clock)}
+                {formatClockTime(Math.floor(todayLine / 60), todayLine % 60, clock)}
               </span>
             )}
           </div>
 
-          {days.map((dzien, indeksDnia) => {
-            const dnia = occurrences.filter((o) => o.date === dzien);
-            const treningi = sport.filter((i) => i.date === dzien);
-            const wyjazdowe = [...tripBlocks.filter((e) => e.date === dzien), ...skipped.filter((s) => s.date === dzien)];
-            // Bloki, treningi i wpisy wyjazdu dzielą szerokość przy nakładaniu
-            const uklad = layoutDay([...dnia, ...treningi, ...wyjazdowe]);
-            const linia = dzien === today ? liniaDzis : null;
-            // Zakreskowana przeszłość: cały miniony dzień, dziś do „teraz”
-            const przeszlosc =
-              dzien < today
-                ? wysokoscSiatki
-                : dzien === today
-                  ? (nowMinutes / 60) * wysokoscGodziny
+          {days.map((day, dayIndex) => {
+            const dayBlocks = occurrences.filter((o) => o.date === day);
+            const dayWorkouts = sport.filter((i) => i.date === day);
+            const dayTripEntries = [...tripBlocks.filter((e) => e.date === day), ...skipped.filter((s) => s.date === day)];
+            const layout = layoutDay([...dayBlocks, ...dayWorkouts, ...dayTripEntries]);
+            const line = day === today ? todayLine : null;
+            const pastHeight =
+              day < today
+                ? gridHeight
+                : day === today
+                  ? (nowMinutes / 60) * hourHeight
                   : 0;
-            // Aktywny slot (otwarty dymek) ma pierwszeństwo przed duchem myszy, jak w makiecie
-            const duch = podglad
+            const ghost = preview
               ? null
-              : activeSlot?.date === dzien
+              : activeSlot?.date === day
                 ? activeSlot
-                : duchMyszy?.date === dzien
-                  ? duchMyszy
+                : hoverSlot?.date === day
+                  ? hoverSlot
                   : null;
-            const duchAktywny = duch !== null && duch === activeSlot;
+            const isActiveSlot = ghost !== null && ghost === activeSlot;
             return (
               <div
-                key={dzien}
-                data-testid={`kolumna-${dzien}`}
-                data-kolumna={dzien}
+                key={day}
+                data-testid={`column-${day}`}
+                data-column={day}
                 className="relative cursor-pointer border-l border-[#f0f0f2]"
                 style={{
-                  height: wysokoscSiatki,
-                  backgroundImage: tloLinii,
-                  // Dzisiejsza kolumna ma ledwo zielonkawe tło (.day.td)
-                  backgroundColor: dzien === today ? "#fcfdfc" : undefined,
+                  height: gridHeight,
+                  backgroundImage: hourLines,
+                  backgroundColor: day === today ? "#fcfdfc" : undefined,
                 }}
-                // Klik zaraz po przeciągnięciu nie otwiera dymku ani nie wybiera slotu
-                onClickCapture={tlumKlik}
+                // A click right after a drag opens no popover and selects no slot
+                onClickCapture={suppressClick}
                 onPointerDown={(e) => {
-                  // Przeciąganie po pustym miejscu tworzy zakres; bloki i przyciski mają własne gesty
+                  // Dragging on an empty place creates a range; blocks and buttons have their own gestures
                   if (
                     (e.target as HTMLElement).closest(
-                      "button,a,[role=dialog],[data-uchwyt]",
+                      "button,a,[role=dialog],[data-resize-handle]",
                     )
                   )
                     return;
-                  zacznij(e, "create");
+                  startDrag(e, "create");
                 }}
                 onClick={(e) => {
-                  // Klik w blok i w ramkę pustego dnia obsługują własne przyciski
                   if (
                     (e.target as HTMLElement).closest(
-                      "button,a,[role=dialog],[data-uchwyt]",
+                      "button,a,[role=dialog],[data-resize-handle]",
                     )
                   )
                     return;
-                  onSlotClick(dzien, polgodzinaZ(e) * 30);
+                  onSlotClick(day, halfHourAt(e) * 30);
                 }}
                 onMouseMove={(e) => {
                   if (
                     (e.target as HTMLElement).closest(
-                      "button,a,[role=dialog],[data-uchwyt]",
+                      "button,a,[role=dialog],[data-resize-handle]",
                     )
                   ) {
-                    if (duchMyszy) setDuchMyszy(null);
+                    if (hoverSlot) setHoverSlot(null);
                     return;
                   }
-                  const startMin = polgodzinaZ(e) * 30;
+                  const startMin = halfHourAt(e) * 30;
                   if (
-                    duchMyszy?.date !== dzien ||
-                    duchMyszy.startMin !== startMin
+                    hoverSlot?.date !== day ||
+                    hoverSlot.startMin !== startMin
                   ) {
-                    setDuchMyszy({ date: dzien, startMin });
+                    setHoverSlot({ date: day, startMin });
                   }
                 }}
-                onMouseLeave={() => setDuchMyszy(null)}
+                onMouseLeave={() => setHoverSlot(null)}
               >
-                {przeszlosc > 0 && (
+                {pastHeight > 0 && (
                   <div
-                    data-testid={`przeszlosc-${dzien}`}
+                    data-testid={`past-${day}`}
                     aria-hidden="true"
-                    // Ukośne paski (.past) pod blokami, nie łapią wskaźnika
                     className="pointer-events-none absolute top-0 right-0 left-0"
                     style={{
-                      height: przeszlosc,
+                      height: pastHeight,
                       background:
                         "repeating-linear-gradient(135deg, rgba(0,0,0,.018) 0 6px, transparent 6px 12px)",
                     }}
                   />
                 )}
 
-                {linia !== null && (
+                {line !== null && (
                   <div
-                    data-testid="linia-teraz"
-                    // Pomarańczowa linia 2 px (.nowl) z kropką 10 px na lewym końcu, pod blokami (.nowl z-index 1 < .ev 2)
+                    data-testid="now-line"
                     className="pointer-events-none absolute right-0 left-0 border-t-2"
-                    style={{ top: (linia / 60) * wysokoscGodziny, borderColor: KOLOR_TERAZ }}
+                    style={{ top: (line / 60) * hourHeight, borderColor: NOW_COLOR }}
                   >
                     <span
                       className="absolute -top-[6px] -left-[5px] size-2.5 rounded-full"
-                      style={{ background: KOLOR_TERAZ }}
+                      style={{ background: NOW_COLOR }}
                     />
                   </div>
                 )}
 
-                {duch && (
+                {ghost && (
                   <div
-                    ref={duchAktywny ? onSlotAnchor : undefined}
+                    ref={isActiveSlot ? onSlotAnchor : undefined}
                     aria-hidden="true"
-                    // Jak w Dziś: najechanie rgba(0,0,0,.24) / .02; slot z otwartym „Nowym wpisem” .45 / .04.
-                    // Położenie jak bloku: 4 px z boków, 1 px nad i 2 px pod
-                    className={`pointer-events-none absolute box-border border border-dashed font-medium text-soft-foreground tabular-nums ${variant === "week" ? "right-1 left-1 rounded-[6px] px-2 py-1 text-xs" : "right-1 left-1 rounded-[6px] px-3 py-[7px] text-[13px]"} ${duchAktywny ? "border-black/[.45] bg-black/[.04]" : "border-black/[.24] bg-black/[.02]"}`}
+                    className={`pointer-events-none absolute box-border border border-dashed font-medium text-soft-foreground tabular-nums ${variant === "week" ? "right-1 left-1 rounded-[6px] px-2 py-1 text-xs" : "right-1 left-1 rounded-[6px] px-3 py-[7px] text-[13px]"} ${isActiveSlot ? "border-black/[.45] bg-black/[.04]" : "border-black/[.24] bg-black/[.02]"}`}
                     style={{
                       top:
-                        (duch.startMin / 60) * wysokoscGodziny +
+                        (ghost.startMin / 60) * hourHeight +
                         1,
-                      height: (blockMin / 60) * wysokoscGodziny - 3,
+                      height: (blockMin / 60) * hourHeight - 3,
                     }}
                   >
-                    {`+ ${formatClockTime(Math.floor(duch.startMin / 60), duch.startMin % 60, clock)}–${formatClockTime(Math.floor(Math.min(duch.startMin + blockMin, 1440) / 60), Math.min(duch.startMin + blockMin, 1440) % 60, clock)}`}
+                    {`+ ${formatClockTime(Math.floor(ghost.startMin / 60), ghost.startMin % 60, clock)}–${formatClockTime(Math.floor(Math.min(ghost.startMin + blockMin, 1440) / 60), Math.min(ghost.startMin + blockMin, 1440) % 60, clock)}`}
                   </div>
                 )}
 
-                {podglad?.date === dzien && (
+                {preview?.date === day && (
                   <div
-                    data-testid="podglad-przeciagania"
+                    data-testid="drag-preview"
                     aria-hidden="true"
-                    // Zaznaczany zakres i przenoszony blok jak w Dziś: przerywana ramka rgba(0,0,0,.45), tło .04
                     className={`pointer-events-none absolute z-10 box-border overflow-hidden border border-dashed border-black/[.45] bg-black/[.04] font-medium text-soft-foreground tabular-nums ${variant === "week" ? "right-1 left-1 rounded-[6px] px-2 py-1 text-xs" : "right-1 left-1 rounded-[6px] px-3 py-[7px] text-[13px]"}`}
                     style={{
                       top:
-                        (podglad.startMin / 60) * wysokoscGodziny +
+                        (preview.startMin / 60) * hourHeight +
                         1,
                       height:
-                        (podglad.durationMin / 60) * wysokoscGodziny -
+                        (preview.durationMin / 60) * hourHeight -
                         3,
                     }}
                   >
-                    {`${podglad.kind === "create" ? "Nowy blok · " : ""}${formatClockTime(Math.floor(podglad.startMin / 60), podglad.startMin % 60, clock)}–${formatClockTime(Math.floor((podglad.startMin + podglad.durationMin) / 60), (podglad.startMin + podglad.durationMin) % 60, clock)}`}
+                    {`${preview.kind === "create" ? "Nowy blok · " : ""}${formatClockTime(Math.floor(preview.startMin / 60), preview.startMin % 60, clock)}–${formatClockTime(Math.floor((preview.startMin + preview.durationMin) / 60), (preview.startMin + preview.durationMin) % 60, clock)}`}
                   </div>
                 )}
 
                 <div className="absolute inset-0">
-                  {dnia.map((o, indeksBloku) => {
-                    const pozycja = uklad.find((u) => u.key === o.key);
-                    const kolumna = pozycja?.col ?? 0;
-                    const kolumn = pozycja?.cols ?? 1;
-                    const kategoria = categories.find(
-                      (k) => k.id === o.categoryId,
+                  {dayBlocks.map((o, blockIndex) => {
+                    const placement = layout.find((item) => item.key === o.key);
+                    const column = placement?.col ?? 0;
+                    const columnCount = placement?.cols ?? 1;
+                    const category = categories.find(
+                      (c) => c.id === o.categoryId,
                     );
-                    const kolor = odcien(kategoria?.color ?? KOLOR_BRAK);
-                    // Blok nie wychodzi poza dolną krawędź siatki
-                    const czas = Math.min(o.durationMin, 1440 - o.startMin);
-                    const koniec = o.startMin + czas;
-                    const godzinyBloku = `${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}–${formatClockTime(Math.floor(koniec / 60), koniec % 60, clock)}`;
-                    // Wysokość jak w makiecie (bez 3 px odstępu): poniżej 34 px jedna linia z tytułem,
-                    // od 40 px pod tytułem godziny
-                    const wysokosc = (czas / 60) * wysokoscGodziny - 3;
-                    const kompakt = wysokosc < 34;
-                    // Blok krótszy niż 30 min: bez górnej i dolnej ramki, żeby linia tekstu się zmieściła
-                    const ciasny = czas < 30;
-                    const zaznaczony = selectedKey === o.key;
-                    // Status jak w Dziś (klucz `blockId:oryginalna data`)
+                    const color = tint(category?.color ?? UNCATEGORIZED_COLOR);
+                    // A block does not go past the bottom edge of the grid
+                    const duration = Math.min(o.durationMin, 1440 - o.startMin);
+                    const end = o.startMin + duration;
+                    const timeRange = `${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}–${formatClockTime(Math.floor(end / 60), end % 60, clock)}`;
+                    // Without the 3 px gap: below 34 px one line with the title, from 40 px the times under it
+                    const height = (duration / 60) * hourHeight - 3;
+                    const compact = height < 34;
+                    // A block shorter than 30 min has no top and bottom border, so that the line of text fits
+                    const tight = duration < 30;
+                    const isSelected = selectedKey === o.key;
+                    // The key is `blockId:original date`
                     const status = statuses.get(o.key)?.status ?? "planned";
-                    const zrobiony = status === "done";
-                    const trwa = status === "running";
-                    // Rozliczone bloki są przygaszone (makieta .ev.done, .ev.no)
-                    const przygaszony =
-                      zrobiony || status === "missed" || status === "partial";
+                    const isDone = status === "done";
+                    const isRunning = status === "running";
+                    const dimmed =
+                      isDone || status === "missed" || status === "partial";
                     return (
                       <div
                         key={o.key}
-                        data-testid={`blok-${o.key}`}
-                        // Odstępy wg makiety: 4 px z boków, 1 px nad i 2 px pod.
-                        // Krótki blok (kompakt) bez odstępów w pionie: przycisk zajmuje całą wysokość
-                        // Wejście (pop) z opóźnieniem jak w makiecie: 40 ms na kolumnę, 30 ms na blok
-                        data-wejscie={wejscie || undefined}
-                        className={`absolute box-border px-1 focus-within:z-[2]${klasyWejscia} ${zaznaczony ? "z-[1]" : ""}${kompakt ? "" : " pt-px pb-0.5"}${podglad?.key === o.key ? " opacity-40" : ""}`}
+                        data-testid={`block-${o.key}`}
+                        data-entering={entering || undefined}
+                        className={`absolute box-border px-1 focus-within:z-[2]${enteringClass} ${isSelected ? "z-[1]" : ""}${compact ? "" : " pt-px pb-0.5"}${preview?.key === o.key ? " opacity-40" : ""}`}
                         style={{
-                          top: (o.startMin / 60) * wysokoscGodziny,
-                          height: (czas / 60) * wysokoscGodziny,
-                          left: `${(kolumna / kolumn) * 100}%`,
-                          width: `${100 / kolumn}%`,
-                          animationDelay: wejscie
-                            ? `${indeksDnia * 40 + indeksBloku * 30}ms`
+                          top: (o.startMin / 60) * hourHeight,
+                          height: (duration / 60) * hourHeight,
+                          left: `${(column / columnCount) * 100}%`,
+                          width: `${100 / columnCount}%`,
+                          animationDelay: entering
+                            ? `${dayIndex * 40 + blockIndex * 30}ms`
                             : undefined,
                         }}
                       >
@@ -612,39 +559,38 @@ export function TimeGrid({
                           data-occurrence-key={o.key}
                           data-status={status}
                           onClick={(e) => onBlockClick(o.key, e.currentTarget)}
-                          // Przeciągnięcie przesuwa blok; ruch poniżej 4 px zostaje zwykłym klikiem
+                          // A move below 4 px stays a plain click
                           onPointerDown={(e) =>
-                            zacznij(e, "move", { occurrence: o })
+                            startDrag(e, "move", { occurrence: o })
                           }
-                          title={`${o.title} ${godzinyBloku}`}
-                          // Nazwa dostępna wg makiety: tytuł, dzień i godziny, status; seria dopisuje „cykliczny”
-                          aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyBloku}, ${NAZWA_STATUSU[status]}${o.recurring ? ", cykliczny" : ""}`}
-                          // Fokus jako outline z odstępem: inline boxShadow zaznaczenia nie może go zasłonić
-                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[6px] px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${przygaszony ? " opacity-[.82]" : ""}`}
+                          title={`${o.title} ${timeRange}`}
+                          aria-label={`${o.title}, ${WEEKDAYS[weekdayOf(day)]} ${timeRange}, ${STATUS_LABEL[status]}${o.recurring ? ", cykliczny" : ""}`}
+                          // The focus is an outline with an offset, which the inline boxShadow of the selection cannot
+                          // cover
+                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[6px] px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${compact ? "justify-center py-0" : "py-[5px]"}${dimmed ? " opacity-[.82]" : ""}`}
                           style={{
-                            // .ev: tło i ramka w odcieniu kategorii, tekst w ciemnym odcieniu
-                            background: kolor.tlo,
-                            border: `1px solid ${kolor.ramka}`,
-                            color: kolor.tekst,
-                            ...(ciasny
+                            background: color.background,
+                            border: `1px solid ${color.border}`,
+                            color: color.text,
+                            ...(tight
                               ? { borderTopWidth: 0, borderBottomWidth: 0 }
                               : {}),
-                            boxShadow: zaznaczony
-                              ? `0 0 0 2px ${KOLOR_ZAZNACZENIA}`
-                              : trwa
-                                ? `0 0 0 2px ${KOLOR_TRWA}`
+                            boxShadow: isSelected
+                              ? `0 0 0 2px ${SELECTED_COLOR}`
+                              : isRunning
+                                ? `0 0 0 2px ${RUNNING_COLOR}`
                                 : undefined,
                           }}
                         >
                           <span className="flex min-w-0 items-center gap-[5px] text-xs leading-4 font-semibold whitespace-nowrap">
-                            {trwa && (
+                            {isRunning && (
                               <span
                                 aria-hidden="true"
                                 className="size-[7px] flex-none rounded-full"
-                                style={{ background: KOLOR_TRWA }}
+                                style={{ background: RUNNING_COLOR }}
                               />
                             )}
-                            {zrobiony && (
+                            {isDone && (
                               <Check
                                 size={11}
                                 strokeWidth={3}
@@ -661,7 +607,6 @@ export function TimeGrid({
                                 className="flex-none"
                               />
                             )}
-                            {/* „Do potwierdzenia”: żółta kropka przed tytułem (makieta .dot #e2b93b) */}
                             {status === "pending" && (
                               <span
                                 aria-hidden="true"
@@ -670,20 +615,20 @@ export function TimeGrid({
                             )}
                             <span className="min-w-0 truncate">{o.title}</span>
                           </span>
-                          {wysokosc >= 40 && (
+                          {height >= 40 && (
                             <span className="block truncate font-mono text-[11px] leading-[14px] tabular-nums">
-                              {godzinyBloku}
+                              {timeRange}
                             </span>
                           )}
                         </button>
-                        {/* Dolny uchwyt rozciągania (tylko bloki ≥ 30 min, krótsze da się kliknąć i chwycić); klawiatura korzysta z edycji w dymku */}
-                        {czas >= 30 && (
+                        {/* Only for blocks ≥ 30 min, so that shorter ones can be clicked and grabbed; the keyboard uses editing in the popover */}
+                        {duration >= 30 && (
                           <div
-                            data-testid={`uchwyt-${o.key}`}
-                            data-uchwyt
+                            data-testid={`resize-handle-${o.key}`}
+                            data-resize-handle
                             aria-hidden="true"
                             onPointerDown={(e) =>
-                              zacznij(e, "resize", { occurrence: o })
+                              startDrag(e, "resize", { occurrence: o })
                             }
                             className="absolute right-1 bottom-0 left-1 h-1.5 cursor-ns-resize"
                           />
@@ -691,37 +636,35 @@ export function TimeGrid({
                       </div>
                     );
                   })}
-                  {treningi.map((i, indeksTreningu) => {
-                    const pozycja = uklad.find((u) => u.key === i.key);
-                    const kolumna = pozycja?.col ?? 0;
-                    const kolumn = pozycja?.cols ?? 1;
-                    const czas = Math.min(i.durationMin, 1440 - i.startMin);
-                    const koniec = i.startMin + czas;
-                    const godzinyTreningu = `${formatClockTime(Math.floor(i.startMin / 60), i.startMin % 60, clock)}–${formatClockTime(Math.floor(koniec / 60), koniec % 60, clock)}`;
-                    const wysokosc = (czas / 60) * wysokoscGodziny - 3;
-                    const kompakt = wysokosc < 34;
-                    const ciasny = czas < 30;
-                    const kolor = odcien(SPORT_COLOR);
-                    const statusTreningu = sportStatus(i, { today, nowMin: nowMinutes });
-                    const niezrobiony = statusTreningu === "missed";
+                  {dayWorkouts.map((i, workoutIndex) => {
+                    const placement = layout.find((item) => item.key === i.key);
+                    const column = placement?.col ?? 0;
+                    const columnCount = placement?.cols ?? 1;
+                    const duration = Math.min(i.durationMin, 1440 - i.startMin);
+                    const end = i.startMin + duration;
+                    const timeRange = `${formatClockTime(Math.floor(i.startMin / 60), i.startMin % 60, clock)}–${formatClockTime(Math.floor(end / 60), end % 60, clock)}`;
+                    const height = (duration / 60) * hourHeight - 3;
+                    const compact = height < 34;
+                    const tight = duration < 30;
+                    const color = tint(SPORT_COLOR);
+                    const workoutStatus = sportStatus(i, { today, nowMin: nowMinutes });
+                    const isMissed = workoutStatus === "missed";
                     return (
                       <div
                         key={i.key}
                         data-testid={`sport-${i.key}`}
-                        className={`absolute box-border px-1${klasyWejscia}${kompakt ? "" : " pt-px pb-0.5"}`}
+                        className={`absolute box-border px-1${enteringClass}${compact ? "" : " pt-px pb-0.5"}`}
                         style={{
-                          top: (i.startMin / 60) * wysokoscGodziny,
-                          height: (czas / 60) * wysokoscGodziny,
-                          left: `${(kolumna / kolumn) * 100}%`,
-                          width: `${100 / kolumn}%`,
-                          animationDelay: wejscie
-                            ? `${indeksDnia * 40 + (dnia.length + indeksTreningu) * 30}ms`
+                          top: (i.startMin / 60) * hourHeight,
+                          height: (duration / 60) * hourHeight,
+                          left: `${(column / columnCount) * 100}%`,
+                          width: `${100 / columnCount}%`,
+                          animationDelay: entering
+                            ? `${dayIndex * 40 + (dayBlocks.length + workoutIndex) * 30}ms`
                             : undefined,
                         }}
                       >
-                        {/* Link (nie przycisk): kolumna nie zaczyna na nim przeciągania, a klik
-                            otwiera dymek treningu. Trening (.ev.wo): białe tło, przerywana ramka
-                            w kolorze Sportu i ikona aktywności; wykonany wyblakły jak zrobiony blok */}
+                        {/* A link, not a button: the column does not start a drag on it, and a click opens the workout popover */}
                         <Link
                           href={sportItemHref(i)}
                           data-sport-key={i.key}
@@ -729,104 +672,102 @@ export function TimeGrid({
                           aria-expanded={openSportKey === i.key}
                           onClick={(e) => onSportClick?.(i, e)}
                           data-planned={i.planned || undefined}
-                          data-status={statusTreningu}
+                          data-status={workoutStatus}
                           draggable={false}
-                          title={`${i.title} ${godzinyTreningu}`}
-                          aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyTreningu}, ${SPORT_STATUS_LABEL[statusTreningu]}, trening`}
-                          className={`box-border flex h-full w-full flex-col items-stretch gap-px overflow-hidden rounded-[6px] bg-background px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${statusTreningu === "done" || niezrobiony ? " opacity-[.82]" : ""}`}
+                          title={`${i.title} ${timeRange}`}
+                          aria-label={`${i.title}, ${WEEKDAYS[weekdayOf(day)]} ${timeRange}, ${SPORT_STATUS_LABEL[workoutStatus]}, trening`}
+                          className={`box-border flex h-full w-full flex-col items-stretch gap-px overflow-hidden rounded-[6px] bg-background px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${compact ? "justify-center py-0" : "py-[5px]"}${workoutStatus === "done" || isMissed ? " opacity-[.82]" : ""}`}
                           style={{
-                            // Niezrobiony: szary jak niezrobiony blok, z ×
-                            border: `1px dashed ${niezrobiony ? "#a1a1aa" : SPORT_COLOR}`,
-                            color: niezrobiony ? "#52525b" : kolor.tekst,
-                            ...(ciasny
+                            border: `1px dashed ${isMissed ? "#a1a1aa" : SPORT_COLOR}`,
+                            color: isMissed ? "#52525b" : color.text,
+                            ...(tight
                               ? { borderTopWidth: 0, borderBottomWidth: 0 }
                               : {}),
                           }}
                         >
                           <span className="flex min-w-0 items-center gap-[5px] text-xs leading-4 font-semibold whitespace-nowrap">
-                            {niezrobiony ? (
+                            {isMissed ? (
                               <X size={11} strokeWidth={3} color="#b42318" aria-hidden="true" className="flex-none" />
                             ) : (
                               <Activity size={11} strokeWidth={2.5} aria-hidden="true" className="flex-none" />
                             )}
                             <span className="min-w-0 truncate">{i.title}</span>
                           </span>
-                          {wysokosc >= 40 && (
+                          {height >= 40 && (
                             <span className="block truncate font-mono text-[11px] leading-[14px] tabular-nums">
-                              {godzinyTreningu}
+                              {timeRange}
                             </span>
                           )}
                         </Link>
                       </div>
                     );
                   })}
-                  {wyjazdowe.map((w, indeks) => {
-                    const pozycja = uklad.find((u) => u.key === w.key);
-                    const kolumn = pozycja?.cols ?? 1;
-                    const pominiety = "training" in w;
-                    const punkt = !pominiety && w.kind === "point";
-                    const barwa = pominiety ? (w.color ?? KOLOR_BRAK) : KOLOR_WYJAZDU;
-                    const kolor = odcien(barwa);
-                    const czas = w.durationMin;
-                    const godzinyWpisu = pominiety
-                      ? `${formatClockTime(Math.floor(w.startMin / 60), w.startMin % 60, clock)}–${formatClockTime(Math.floor(w.endMin / 60), w.endMin % 60, clock)}`
-                      : w.time;
-                    const wysokosc = (czas / 60) * wysokoscGodziny - 3;
-                    const kompakt = wysokosc < 34;
-                    const ciasny = czas < 30;
+                  {dayTripEntries.map((tripEntry, tripIndex) => {
+                    const placement = layout.find((item) => item.key === tripEntry.key);
+                    const columnCount = placement?.cols ?? 1;
+                    const isSkipped = "training" in tripEntry;
+                    const isPoint = !isSkipped && tripEntry.kind === "point";
+                    const baseColor = isSkipped ? (tripEntry.color ?? UNCATEGORIZED_COLOR) : TRIP_COLOR;
+                    const color = tint(baseColor);
+                    const duration = tripEntry.durationMin;
+                    const timeRange = isSkipped
+                      ? `${formatClockTime(Math.floor(tripEntry.startMin / 60), tripEntry.startMin % 60, clock)}–${formatClockTime(Math.floor(tripEntry.endMin / 60), tripEntry.endMin % 60, clock)}`
+                      : tripEntry.time;
+                    const height = (duration / 60) * hourHeight - 3;
+                    const compact = height < 34;
+                    const tight = duration < 30;
                     return (
                       <div
-                        key={w.key}
-                        data-testid={`wyjazd-${w.key}`}
-                        className={`absolute box-border px-1 focus-within:z-[2]${klasyWejscia}${kompakt ? "" : " pt-px pb-0.5"}${podglad?.key === w.key ? " opacity-40" : ""}`}
+                        key={tripEntry.key}
+                        data-testid={`trip-${tripEntry.key}`}
+                        className={`absolute box-border px-1 focus-within:z-[2]${enteringClass}${compact ? "" : " pt-px pb-0.5"}${preview?.key === tripEntry.key ? " opacity-40" : ""}`}
                         style={{
-                          top: (w.startMin / 60) * wysokoscGodziny,
-                          height: (czas / 60) * wysokoscGodziny,
-                          left: `${((pozycja?.col ?? 0) / kolumn) * 100}%`,
-                          width: `${100 / kolumn}%`,
-                          animationDelay: wejscie
-                            ? `${indeksDnia * 40 + (dnia.length + treningi.length + indeks) * 30}ms`
+                          top: (tripEntry.startMin / 60) * hourHeight,
+                          height: (duration / 60) * hourHeight,
+                          left: `${((placement?.col ?? 0) / columnCount) * 100}%`,
+                          width: `${100 / columnCount}%`,
+                          animationDelay: entering
+                            ? `${dayIndex * 40 + (dayBlocks.length + dayWorkouts.length + tripIndex) * 30}ms`
                             : undefined,
                         }}
                       >
                         <button
                           type="button"
-                          data-trip-key={w.key}
+                          data-trip-key={tripEntry.key}
                           aria-haspopup="dialog"
-                          aria-expanded={openRenewalKey === w.key}
-                          onClick={(e) => onTripClick?.(w, e.currentTarget)}
-                          // Pominięte zajęcie nie daje się przeciągać, a gest nad nim nie zaznacza zakresu
-                          onPointerDown={pominiety ? undefined : (e) => zacznij(e, "move", { occurrence: w })}
-                          title={`${w.title} ${godzinyWpisu}`}
-                          aria-label={`${w.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyWpisu}, ${pominiety ? "Pominięty" : "Wyjazd"}`}
-                          // Wpis wyjazdu (.ev.tr) ma kreskę z lewej; pominięty (.ev.skp): białe tło, przerywana ramka, przekreślony
-                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[6px] px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${pominiety ? " opacity-60" : ""}`}
+                          aria-expanded={openRenewalKey === tripEntry.key}
+                          onClick={(e) => onTripClick?.(tripEntry, e.currentTarget)}
+                          // A skipped item cannot be dragged, and a gesture over it does not select a range
+                          onPointerDown={isSkipped ? undefined : (e) => startDrag(e, "move", { occurrence: tripEntry })}
+                          title={`${tripEntry.title} ${timeRange}`}
+                          aria-label={`${tripEntry.title}, ${WEEKDAYS[weekdayOf(day)]} ${timeRange}, ${isSkipped ? "Pominięty" : "Wyjazd"}`}
+                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[6px] px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${compact ? "justify-center py-0" : "py-[5px]"}${isSkipped ? " opacity-60" : ""}`}
                           style={{
-                            background: pominiety ? "#fff" : kolor.tlo,
-                            border: `1px ${pominiety ? "dashed" : "solid"} ${pominiety && w.training ? barwa : kolor.ramka}`,
-                            color: kolor.tekst,
-                            ...(ciasny ? { borderTopWidth: 0, borderBottomWidth: 0 } : {}),
-                            ...(pominiety ? {} : { borderLeftWidth: 3 }),
-                            boxShadow: openRenewalKey === w.key ? `0 0 0 2px ${KOLOR_ZAZNACZENIA}` : undefined,
+                            background: isSkipped ? "#fff" : color.background,
+                            border: `1px ${isSkipped ? "dashed" : "solid"} ${isSkipped && tripEntry.training ? baseColor : color.border}`,
+                            color: color.text,
+                            ...(tight ? { borderTopWidth: 0, borderBottomWidth: 0 } : {}),
+                            ...(isSkipped ? {} : { borderLeftWidth: 3 }),
+                            boxShadow: openRenewalKey === tripEntry.key ? `0 0 0 2px ${SELECTED_COLOR}` : undefined,
                           }}
                         >
                           <span className="flex min-w-0 items-center gap-[5px] text-xs leading-4 font-semibold whitespace-nowrap">
-                            {pominiety && w.training && <Activity size={11} strokeWidth={2.5} aria-hidden="true" className="flex-none" />}
-                            <span className={`min-w-0 truncate${pominiety ? " line-through" : ""}`}>{w.title}</span>
+                            {isSkipped && tripEntry.training && <Activity size={11} strokeWidth={2.5} aria-hidden="true" className="flex-none" />}
+                            <span className={`min-w-0 truncate${isSkipped ? " line-through" : ""}`}>{tripEntry.title}</span>
                           </span>
-                          {wysokosc >= 40 && (
+                          {height >= 40 && (
                             <span className="block truncate font-mono text-[11px] leading-[14px] tabular-nums">
-                              {godzinyWpisu}
+                              {timeRange}
                             </span>
                           )}
                         </button>
-                        {punkt && czas >= 30 && (
+                        {isPoint && duration >= 30 && (
                           <div
-                            data-testid={`uchwyt-${w.key}`}
-                            data-uchwyt
+                            data-testid={`resize-handle-${tripEntry.key}`}
+                            data-resize-handle
                             aria-hidden="true"
                             title="Przeciągnij, żeby zmienić długość"
-                            onPointerDown={(e) => zacznij(e, "resize", { occurrence: w })}
+                            onPointerDown={(e) => startDrag(e, "resize", { occurrence: tripEntry })}
                             className="absolute right-1 bottom-0 left-1 h-[7px] cursor-ns-resize"
                           />
                         )}

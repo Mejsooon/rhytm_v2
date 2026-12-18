@@ -1,9 +1,7 @@
 "use client";
 
-// Logika wskaźnika dla siatki godzin: tworzenie zakresu, przesuwanie i rozciąganie bloków.
-// Obliczenia minut są w drag.ts (czyste); tu jest tylko obsługa zdarzeń i podgląd gestu.
-// Podczas gestu oryginalny blok zostaje w drzewie (przechwycenie wskaźnika nie ginie przy
-// zmianie kolumny), a pod kursorem rysuje się osobny podgląd.
+// The minutes are computed in drag.ts. During a gesture the original block stays in the tree (the pointer capture
+// survives a column change), and a separate preview is drawn under the pointer.
 import {
   useEffect,
   useRef,
@@ -15,187 +13,186 @@ import {
 import type { IsoDate } from "@/components/controls/calendar-math";
 import {
   dragResult,
-  KROK,
+  STEP,
   type DragKind,
   type DragPoint,
   type DragResult,
 } from "./drag";
 import type { Occurrence } from "./occurrences";
 
-// Ruch krótszy niż tyle pikseli to zwykły klik, nie przeciąganie
-const PROG_PX = 4;
+// A shorter move is a plain click, not a drag
+const DRAG_THRESHOLD_PX = 4;
 
-// Przeciągać da się wszystko, co ma klucz, start i długość: blok i punkt planu wyjazdu
-type Przeciagany = Pick<Occurrence, "key" | "startMin" | "durationMin">;
+// Everything with a key, start and duration can be dragged: a block and a trip plan point
+type Draggable = Pick<Occurrence, "key" | "startMin" | "durationMin">;
 
 export type DragPreview = DragResult & { kind: DragKind; key: string | null };
 
-export function useGridDrag<T extends Przeciagany>({
-  korzen,
-  wysokoscGodziny,
+export function useGridDrag<T extends Draggable>({
+  scroller,
+  hourHeight,
   onRange,
   onBlock,
 }: {
-  // Przewijany kontener siatki: jego prostokąt to „siatka”, poza nią puszczenie anuluje gest
-  korzen: RefObject<HTMLElement | null>;
-  wysokoscGodziny: number;
+  // The scrolled container of the grid: releasing outside its rectangle cancels the gesture
+  scroller: RefObject<HTMLElement | null>;
+  hourHeight: number;
   onRange?: (range: DragResult) => void;
   onBlock?: (item: T, result: DragResult) => void;
 }) {
-  const [podglad, setPodglad] = useState<DragPreview | null>(null);
-  // Najnowsze callbacki (słuchacze okna żyją dłużej niż jeden render)
-  const callbacki = useRef({ onRange, onBlock });
+  const [preview, setPreview] = useState<DragPreview | null>(null);
+  // The latest callbacks (window listeners live longer than one render)
+  const callbacks = useRef({ onRange, onBlock });
   useEffect(() => {
-    callbacki.current = { onRange, onBlock };
+    callbacks.current = { onRange, onBlock };
   });
-  // Po prawdziwym przeciągnięciu przeglądarka wysyła jeszcze klik — ten flag go tłumi
-  const bylRuch = useRef(false);
-  const sprzatanie = useRef<(() => void) | null>(null);
-  // Odmontowanie w trakcie gestu zdejmuje słuchaczy z okna
-  useEffect(() => () => sprzatanie.current?.(), []);
+  // After a real drag the browser still sends a click; this flag suppresses it
+  const didMove = useRef(false);
+  const cleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => cleanup.current?.(), []);
 
-  // Podpiąć pod onClickCapture kolumny: połyka klik zaraz po przeciągnięciu
-  function tlumKlik(e: React.MouseEvent) {
-    if (!bylRuch.current) return;
-    bylRuch.current = false;
+  // For onClickCapture of a column: swallows the click right after a drag
+  function suppressClick(e: React.MouseEvent) {
+    if (!didMove.current) return;
+    didMove.current = false;
     e.preventDefault();
     e.stopPropagation();
   }
 
-  function zacznij(
+  function startDrag(
     e: PointerEvent<HTMLElement>,
     kind: DragKind,
-    opis: { occurrence?: T } = {},
+    target: { occurrence?: T } = {},
   ) {
-    // Tylko główny przycisk; drugi gest w trakcie pierwszego ignorujemy
-    // Dotyk zostaje przewijaniem siatki; przeciągamy myszą i piórem
+    // Only the main button; a second gesture during the first one is ignored. Touch keeps scrolling the grid; dragging
+    // is for a mouse and a pen.
     if (e.pointerType === "touch") return;
-    if (e.button !== 0 || sprzatanie.current) return;
-    const panel = korzen.current;
+    if (e.button !== 0 || cleanup.current) return;
+    const panel = scroller.current;
     if (!panel) return;
     const element = e.currentTarget;
-    const { occurrence } = opis;
-    const oryginal = occurrence && {
+    const { occurrence } = target;
+    const original = occurrence && {
       startMin: occurrence.startMin,
       durationMin: occurrence.durationMin,
     };
 
-    // Dzień kolumny i minuta pod wskaźnikiem; „poza” = wskaźnik poza przewijaną siatką
-    const pozycja = (x: number, y: number): DragPoint & { poza: boolean } => {
-      const kolumny = [
-        ...panel.querySelectorAll<HTMLElement>("[data-kolumna]"),
+    const pointAt = (x: number, y: number): DragPoint & { outside: boolean } => {
+      const columns = [
+        ...panel.querySelectorAll<HTMLElement>("[data-column]"),
       ];
-      const ramka = panel.getBoundingClientRect();
-      // Kolumna, której lewa krawędź jest na lewo od wskaźnika (ostatnia taka)
-      let kolumna = kolumny[0];
-      for (const k of kolumny) {
-        if (x >= k.getBoundingClientRect().left) kolumna = k;
+      const bounds = panel.getBoundingClientRect();
+      // The last column whose left edge is to the left of the pointer
+      let column = columns[0];
+      for (const c of columns) {
+        if (x >= c.getBoundingClientRect().left) column = c;
       }
-      const gora = kolumna.getBoundingClientRect().top;
+      const top = column.getBoundingClientRect().top;
       const min = Math.min(
-        Math.max(((y - gora) / wysokoscGodziny) * 60, 0),
+        Math.max(((y - top) / hourHeight) * 60, 0),
         1440,
       );
       return {
-        date: kolumna.dataset.kolumna as IsoDate,
+        date: column.dataset.column as IsoDate,
         min,
-        // Przed pierwszą kolumną jest gutter z godzinami: to też „poza siatką”
-        poza:
-          x < kolumny[0].getBoundingClientRect().left ||
-          x < ramka.left ||
-          x > ramka.right ||
-          y < ramka.top ||
-          y > ramka.bottom,
+        // Before the first column there is the hour gutter, which is outside the grid too
+        outside:
+          x < columns[0].getBoundingClientRect().left ||
+          x < bounds.left ||
+          x > bounds.right ||
+          y < bounds.top ||
+          y > bounds.bottom,
       };
     };
 
-    const start = pozycja(e.clientX, e.clientY);
+    const start = pointAt(e.clientX, e.clientY);
     const x0 = e.clientX;
     const y0 = e.clientY;
     const pointerId = e.pointerId;
-    let ruszono = false;
-    let anulowano = false;
-    // Blok ani puste miejsce pod nim nie dostają zdarzenia dalej (np. tworzenie pod blokiem)
+    let moved = false;
+    let cancelled = false;
+    // Neither the block nor the empty place under it gets the event (for example creating under a block)
     e.stopPropagation();
     element.setPointerCapture?.(pointerId);
 
-    const koniec = () => {
-      window.removeEventListener("pointermove", przyRuchu);
-      window.removeEventListener("pointerup", przyPuszczeniu);
-      window.removeEventListener("pointercancel", przyAnulowaniu);
-      window.removeEventListener("keydown", przyKlawiszu);
-      window.removeEventListener("blur", przyAnulowaniu);
+    const finish = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("blur", onCancel);
       try {
         element.releasePointerCapture?.(pointerId);
       } catch {
-        // Przechwycenie mogło już zniknąć razem z elementem
+        // The capture may have gone together with the element
       }
-      sprzatanie.current = null;
-      setPodglad(null);
-      // Klik po gestzie przychodzi od razu; gdyby nie przyszedł, flaga nie zostaje na zawsze
-      if (ruszono) setTimeout(() => (bylRuch.current = false), 0);
+      cleanup.current = null;
+      setPreview(null);
+      // The click after a gesture comes at once; if it does not, the flag must not stay forever
+      if (moved) setTimeout(() => (didMove.current = false), 0);
     };
 
-    function przyRuchu(ev: globalThis.PointerEvent) {
-      if (anulowano) return;
-      // Przycisk puszczony poza oknem (pointerup zgubiony): kończymy gest bez zapisu
+    function onMove(ev: globalThis.PointerEvent) {
+      if (cancelled) return;
+      // The button was released outside the window (a lost pointerup): end the gesture without saving
       if (ev.buttons === 0) {
-        przyAnulowaniu();
+        onCancel();
         return;
       }
-      if (!ruszono) {
-        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < PROG_PX) return;
-        ruszono = true;
-        bylRuch.current = true;
+      if (!moved) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_THRESHOLD_PX) return;
+        moved = true;
+        didMove.current = true;
       }
-      const wynik = dragResult(
+      const result = dragResult(
         kind,
         start,
-        pozycja(ev.clientX, ev.clientY),
-        oryginal,
+        pointAt(ev.clientX, ev.clientY),
+        original,
       );
-      setPodglad(wynik && { ...wynik, kind, key: occurrence?.key ?? null });
+      setPreview(result && { ...result, kind, key: occurrence?.key ?? null });
     }
 
-    function przyPuszczeniu(ev: globalThis.PointerEvent) {
-      const biezaca = pozycja(ev.clientX, ev.clientY);
-      let wynik =
-        ruszono && !anulowano && !biezaca.poza
-          ? dragResult(kind, start, biezaca, oryginal)
+    function onUp(ev: globalThis.PointerEvent) {
+      const current = pointAt(ev.clientX, ev.clientY);
+      let result =
+        moved && !cancelled && !current.outside
+          ? dragResult(kind, start, current, original)
           : null;
-      // Ruch bez zmiany dnia i bez pełnego kroku w pionie nie zmienia bloku (stare starty spoza siatki zostają)
+      // A move without a day change and below a full vertical step does not change the block (old starts off the grid
+      // stay)
       if (
         kind !== "create" &&
-        biezaca.date === start.date &&
-        Math.round((biezaca.min - start.min) / KROK) === 0
+        current.date === start.date &&
+        Math.round((current.min - start.min) / STEP) === 0
       ) {
-        wynik = null;
+        result = null;
       }
-      koniec();
-      if (!wynik) return;
-      if (kind === "create") callbacki.current.onRange?.(wynik);
-      else if (occurrence) callbacki.current.onBlock?.(occurrence, wynik);
+      finish();
+      if (!result) return;
+      if (kind === "create") callbacks.current.onRange?.(result);
+      else if (occurrence) callbacks.current.onBlock?.(occurrence, result);
     }
 
-    function przyAnulowaniu() {
-      anulowano = true;
-      koniec();
+    function onCancel() {
+      cancelled = true;
+      finish();
     }
 
-    function przyKlawiszu(ev: KeyboardEvent) {
+    function onKeyDown(ev: KeyboardEvent) {
       if (ev.key !== "Escape") return;
-      // Podgląd znika od razu, a słuchacze zostają do puszczenia przycisku (tłumienie kliku)
-      anulowano = true;
-      setPodglad(null);
+      // The preview disappears at once, and the listeners stay until the button is released (to suppress the click)
+      cancelled = true;
+      setPreview(null);
     }
 
-    window.addEventListener("pointermove", przyRuchu);
-    window.addEventListener("pointerup", przyPuszczeniu);
-    window.addEventListener("pointercancel", przyAnulowaniu);
-    window.addEventListener("keydown", przyKlawiszu);
-    window.addEventListener("blur", przyAnulowaniu);
-    sprzatanie.current = koniec;
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("blur", onCancel);
+    cleanup.current = finish;
   }
 
-  return { podglad, zacznij, tlumKlik };
+  return { preview, startDrag, suppressClick };
 }

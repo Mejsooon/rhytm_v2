@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dayNumbers, layoutDay, nowLine } from "./day-layout";
 import type { Occurrence } from "./occurrences";
 
-function wyst(key: string, startMin: number, durationMin: number): Occurrence {
+function occ(key: string, startMin: number, durationMin: number): Occurrence {
   return {
     key,
     blockId: key,
@@ -20,55 +20,55 @@ function wyst(key: string, startMin: number, durationMin: number): Occurrence {
 }
 
 describe("layoutDay", () => {
-  it("3 nakładające się bloki dzielą szerokość na 3 kolumny", () => {
-    const wynik = layoutDay([
-      wyst("a", 600, 60),
-      wyst("b", 600, 60),
-      wyst("c", 600, 60),
+  it("3 overlapping blocks split the width into 3 columns", () => {
+    const result = layoutDay([
+      occ("a", 600, 60),
+      occ("b", 600, 60),
+      occ("c", 600, 60),
     ]);
-    expect(wynik.map((w) => w.cols)).toEqual([3, 3, 3]);
-    expect(wynik.map((w) => w.col).sort()).toEqual([0, 1, 2]);
+    expect(result.map((p) => p.cols)).toEqual([3, 3, 3]);
+    expect(result.map((p) => p.col).sort()).toEqual([0, 1, 2]);
   });
 
-  it("bloki jeden po drugim nie dzielą szerokości", () => {
-    const wynik = layoutDay([wyst("a", 600, 60), wyst("b", 660, 60)]);
-    expect(wynik).toEqual([
+  it("blocks one after another do not split the width", () => {
+    const result = layoutDay([occ("a", 600, 60), occ("b", 660, 60)]);
+    expect(result).toEqual([
       { key: "a", col: 0, cols: 1 },
       { key: "b", col: 0, cols: 1 },
     ]);
   });
 
-  it("łańcuch nakładań tworzy jedną grupę, ale zwalnia kolumny", () => {
-    // a 10-12, b 11-13 (nakłada się z a), c 12-13 (z b, nie z a) -> c wraca do kolumny 0
-    const wynik = layoutDay([
-      wyst("a", 600, 120),
-      wyst("b", 660, 120),
-      wyst("c", 720, 60),
+  it("a chain of overlaps makes one group but frees columns", () => {
+    // a 10-12, b 11-13 (overlaps a), c 12-13 (overlaps b, not a) -> c returns to column 0
+    const result = layoutDay([
+      occ("a", 600, 120),
+      occ("b", 660, 120),
+      occ("c", 720, 60),
     ]);
-    expect(wynik.find((w) => w.key === "c")).toEqual({
+    expect(result.find((p) => p.key === "c")).toEqual({
       key: "c",
       col: 0,
       cols: 2,
     });
-    expect(wynik.every((w) => w.cols === 2)).toBe(true);
+    expect(result.every((p) => p.cols === 2)).toBe(true);
   });
 });
 
 describe("dayNumbers", () => {
-  it("zaplanowane liczy sumę połączonych przedziałów, wolne z okna 8–20", () => {
-    const n = dayNumbers([wyst("a", 540, 120), wyst("b", 600, 120)], []);
-    expect(n.plannedMin).toBe(240);
-    expect(n.freeMin).toBe(540);
+  it("planned is the sum of durations, free is counted from merged intervals in the 8–20 window", () => {
+    const numbers = dayNumbers([occ("a", 540, 120), occ("b", 600, 120)], []);
+    expect(numbers.plannedMin).toBe(240);
+    expect(numbers.freeMin).toBe(540);
   });
 
-  it("blok 07–09 odejmuje od wolnego tylko 08–09", () => {
-    const n = dayNumbers([wyst("a", 420, 120)], []);
-    expect(n.freeMin).toBe(660);
+  it("a 07–09 block takes only 08–09 from the free time", () => {
+    const numbers = dayNumbers([occ("a", 420, 120)], []);
+    expect(numbers.freeMin).toBe(660);
   });
 
-  it("zadania", () => {
-    const n = dayNumbers([], [{ done: true }, { done: false }, { done: true }]);
-    expect(n).toEqual({
+  it("tasks", () => {
+    const numbers = dayNumbers([], [{ done: true }, { done: false }, { done: true }]);
+    expect(numbers).toEqual({
       plannedMin: 0,
       freeMin: 720,
       tasksDone: 2,
@@ -78,7 +78,7 @@ describe("dayNumbers", () => {
 });
 
 describe("nowLine", () => {
-  it("zwraca minuty dla dzisiejszego dnia, null dla innego", () => {
+  it("returns the minutes for today and null for another day", () => {
     expect(nowLine({ date: "2026-11-17", minutes: 615 }, "2026-11-17")).toBe(
       615,
     );

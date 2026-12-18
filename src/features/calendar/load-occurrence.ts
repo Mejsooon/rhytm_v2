@@ -1,5 +1,5 @@
-// Wczytuje blok i buduje wystąpienie dla ORYGINALNEJ daty (z klucza wystąpienia).
-// Działa na sesji użytkownika, więc RLS ukrywa cudze bloki (wtedy zwracamy null).
+// Loads a block and builds the occurrence for its ORIGINAL date (from the occurrence key). It runs in the user's
+// session, so RLS hides other people's blocks (the result is null then).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Database } from "@/types/database";
@@ -21,26 +21,26 @@ export async function loadOccurrence(
     .maybeSingle();
   if (!block) return null;
 
-  const { data: wyjatki } = await supabase
+  const { data: exceptions } = await supabase
     .from("block_exceptions")
     .select("*")
     .eq("block_id", blockId)
     .eq("occurrence_date", date);
-  const listaWyjatkow = wyjatki ?? [];
+  const exceptionRows = exceptions ?? [];
 
-  // Wystąpienie mogło zostać przeniesione na inny dzień — zakres obejmuje oba dni
-  const nowyStart = listaWyjatkow[0]?.new_start_local;
-  const nowyDzien = nowyStart ? nowyStart.slice(0, 10) : date;
-  const od = nowyDzien < date ? nowyDzien : date;
-  const doDnia = nowyDzien > date ? nowyDzien : date;
+  // The occurrence may have been moved to another day, so the range covers both days
+  const newStart = exceptionRows[0]?.new_start_local;
+  const newDay = newStart ? newStart.slice(0, 10) : date;
+  const from = newDay < date ? newDay : date;
+  const to = newDay > date ? newDay : date;
 
-  const wystapienie = expandOccurrences(
+  const occurrence = expandOccurrences(
     [block],
-    listaWyjatkow,
-    od,
-    doDnia,
+    exceptionRows,
+    from,
+    to,
   ).find((o) => o.key === `${blockId}:${date}`);
-  if (!wystapienie) return null; // data poza serią albo wystąpienie odwołane
+  if (!occurrence) return null; // the date is outside the series or the occurrence is cancelled
 
-  return { block, occurrence: wystapienie };
+  return { block, occurrence };
 }

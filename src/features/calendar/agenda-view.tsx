@@ -1,8 +1,5 @@
 "use client";
 
-// Agenda (web, ?widok=agenda) wg CMCalendar.dc.html (view="agenda"): karta z 7 dniami widocznego tygodnia.
-// Dzień to wiersz siatki 120 px | reszta: z lewej nazwa dnia („Wtorek · dziś”) i data, z prawej wiersze
-// z godziną, kropką kategorii, tytułem, postępem zadań i plakietką stanu. Odnowienia i daty ze Stron jako „cały dzień”.
 import Link from "next/link";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -20,35 +17,32 @@ import type { OccStatus, TodayBlock } from "@/features/today/status-model";
 import type { TripEvent } from "@/features/travel/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { CategoryRow, PageDate, RenewalItem, TermItem } from "./load-calendar";
-import { DNI_PELNE, MIESIACE_DOP } from "./pl";
+import { WEEKDAYS, MONTHS_GENITIVE } from "./pl";
 import type { Occurrence } from "./occurrences";
-import { KOLOR_WYJAZDU, type SkippedItem, type TripBlock } from "./trip-model";
+import { TRIP_COLOR, type SkippedItem, type TripBlock } from "./trip-model";
 import { weekdayOf } from "./view-range";
 
-// Kolor bloku bez kategorii — ten sam co w time-grid i month-grid
-const KOLOR_BRAK = "#a3a3a3";
-// Plakietki stanu z makiety (STS): zrobione i trwa zielone, zaplanowane szare, trening pomarańczowy, odnowienie szare
-const PLAKIETKA = {
-  zielona: "bg-[#ecf5ee] text-[#2f5239]",
-  czesciowa: "bg-[#fbf3e2] text-[#8a6a1f]",
-  czerwona: "bg-[#fdecec] text-[#b42318]",
-  zolta: "bg-[#fdf4d7] text-[#7a5a06]",
-  szara: "bg-[#f4f4f5] text-[#52525b]",
-  trening: "bg-[#fff1e8] text-[#9a3412]",
-  odnowienie: "bg-[#f4f4f5] text-[#3f3f46]",
-  wyjazd: "bg-[#e7f1f4] text-[#155e75]",
-  pominiety: "bg-[#f4f4f5] text-muted-foreground",
+const UNCATEGORIZED_COLOR = "#a3a3a3";
+const BADGE = {
+  green: "bg-[#ecf5ee] text-[#2f5239]",
+  amber: "bg-[#fbf3e2] text-[#8a6a1f]",
+  red: "bg-[#fdecec] text-[#b42318]",
+  yellow: "bg-[#fdf4d7] text-[#7a5a06]",
+  gray: "bg-[#f4f4f5] text-[#52525b]",
+  workout: "bg-[#fff1e8] text-[#9a3412]",
+  renewal: "bg-[#f4f4f5] text-[#3f3f46]",
+  trip: "bg-[#e7f1f4] text-[#155e75]",
+  skipped: "bg-[#f4f4f5] text-muted-foreground",
 };
-const STAN: Record<OccStatus, { nazwa: string; klasa: string }> = {
-  done: { nazwa: "Zrobione", klasa: PLAKIETKA.zielona },
-  partial: { nazwa: "Częściowo", klasa: PLAKIETKA.czesciowa },
-  missed: { nazwa: "Niezrobione", klasa: PLAKIETKA.czerwona },
-  pending: { nazwa: "Do potwierdzenia", klasa: PLAKIETKA.zolta },
-  running: { nazwa: "Trwa", klasa: PLAKIETKA.zielona },
-  planned: { nazwa: "Zaplanowane", klasa: PLAKIETKA.szara },
+const STATUS: Record<OccStatus, { name: string; className: string }> = {
+  done: { name: "Zrobione", className: BADGE.green },
+  partial: { name: "Częściowo", className: BADGE.amber },
+  missed: { name: "Niezrobione", className: BADGE.red },
+  pending: { name: "Do potwierdzenia", className: BADGE.yellow },
+  running: { name: "Trwa", className: BADGE.green },
+  planned: { name: "Zaplanowane", className: BADGE.gray },
 };
-// .ag-i: wiersz na całą szerokość, zaokrąglony, jaśniejszy pod kursorem
-const WIERSZ =
+const ROW =
   "flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-[8px] border-0 bg-transparent px-2.5 py-[7px] text-left text-sm text-foreground no-underline outline-none hover:bg-[#fafafa] aria-expanded:bg-[#f4f4f5] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring";
 
 export function AgendaView({
@@ -79,110 +73,100 @@ export function AgendaView({
   skipped = [],
   onTripClick,
 }: {
-  // Dni agendy (7 dni widocznego tygodnia)
   days: IsoDate[];
-  // Widoczne wystąpienia (bez ukrytych kategorii)
   occurrences: Occurrence[];
   sport: SportItem[];
   renewals: RenewalItem[];
-  // Terminy kursów z Nauki (zawsze widoczne, przed odnowieniami)
   terms?: TermItem[];
   categories: CategoryRow[];
   tasks: TaskRow[];
-  // Status wystąpienia po kluczu (z buildTodayBlocks)
   statuses: Map<string, TodayBlock>;
   today: IsoDate;
-  // Minuty od północy dziś: od nich zależy status dzisiejszych treningów
   nowMinutes: number;
   clock: "24" | "12";
-  // Symbol waluty z profilu przy kwotach odnowień
   currency?: string;
-  // Wiersz z otwartym dymkiem
   selectedKey: string | null;
   openRenewalKey: string | null;
   onBlockClick: (key: string, anchor: HTMLElement) => void;
   onRenewalClick: (item: RenewalItem, anchor: HTMLElement) => void;
   onTermClick?: (item: TermItem, anchor: HTMLElement) => void;
-  // Daty ze Stron: między terminami a odnowieniami; otwarta ma ten sam klucz co odnowienie
+  // Pages dates sit between terms and renewals; the open one uses the same key as a renewal
   pageDates?: PageDate[];
   onPageDateClick?: (item: PageDate, anchor: HTMLElement) => void;
-  // Klik w trening otwiera jego dymek (rodzic); bez tego wiersz jest zwykłym linkiem na /sport
+  // A click on a workout opens its popover (in the parent); without it the row is a plain link to /sport
   openSportKey?: string | null;
   onSportClick?: (item: SportItem, e: React.MouseEvent) => void;
-  // Wyjazdy: wiersz „cały dzień” w każdym dniu, „Zapłać”, wpisy z godziną i odsłonięte pominięte zajęcia
   tripBars?: TripEvent[];
   tripBlocks?: TripBlock[];
   tripDues?: TripEvent[];
   skipped?: SkippedItem[];
   onTripClick?: (item: { key: string }, anchor: HTMLElement) => void;
 }) {
-  const godzina = (min: number) =>
+  const timeText = (min: number) =>
     formatClockTime(Math.floor(min / 60), min % 60, clock);
-  const sekcje = days
-    .map((dzien) => ({
-      dzien,
-      // Klucz paska z dniem: jeden wyjazd ma tu kilka wierszy, a otwarty jest jeden
-      wyjazdy: [
-        ...tripBars.filter((e) => e.date <= dzien && e.endDate >= dzien).map((e) => ({ key: `${e.key}|${dzien}`, title: e.title, stan: "Wyjazd" })),
-        ...tripDues.filter((e) => e.date === dzien).map((e) => ({ key: e.key, title: e.title, stan: "Płatność" })),
+  const sections = days
+    .map((day) => ({
+      day,
+      // The bar key includes the day: one trip has several rows here, and only one of them is open
+      dayTrips: [
+        ...tripBars.filter((e) => e.date <= day && e.endDate >= day).map((e) => ({ key: `${e.key}|${day}`, title: e.title, state: "Wyjazd" })),
+        ...tripDues.filter((e) => e.date === day).map((e) => ({ key: e.key, title: e.title, state: "Płatność" })),
       ],
-      terminy: terms.filter((t) => t.date === dzien),
-      daty: pageDates.filter((p) => p.date === dzien),
-      odnowienia: renewals.filter((r) => r.date === dzien),
-      // Bloki i treningi dnia, godzina rosnąco
-      wpisy: [
-        ...occurrences.filter((o) => o.date === dzien).map((o) => ({ typ: "blok" as const, o, startMin: o.startMin })),
-        ...sport.filter((i) => i.date === dzien).map((i) => ({ typ: "sport" as const, i, startMin: i.startMin })),
-        ...[...tripBlocks, ...skipped].filter((w) => w.date === dzien).map((w) => ({ typ: "wyjazd" as const, w, startMin: w.startMin })),
+      dayTerms: terms.filter((t) => t.date === day),
+      dayPageDates: pageDates.filter((p) => p.date === day),
+      dayRenewals: renewals.filter((r) => r.date === day),
+      entries: [
+        ...occurrences.filter((o) => o.date === day).map((o) => ({ type: "block" as const, o, startMin: o.startMin })),
+        ...sport.filter((i) => i.date === day).map((i) => ({ type: "sport" as const, i, startMin: i.startMin })),
+        ...[...tripBlocks, ...skipped].filter((tripEntry) => tripEntry.date === day).map((tripEntry) => ({ type: "trip" as const, tripEntry, startMin: tripEntry.startMin })),
       ].sort((a, b) => a.startMin - b.startMin),
     }));
-  const pusty = sekcje.every((s) => s.wyjazdy.length === 0 && s.terminy.length === 0 && s.daty.length === 0 && s.odnowienia.length === 0 && s.wpisy.length === 0);
+  const isEmpty = sections.every((s) => s.dayTrips.length === 0 && s.dayTerms.length === 0 && s.dayPageDates.length === 0 && s.dayRenewals.length === 0 && s.entries.length === 0);
 
   return (
-    // Karta .cal.ag: ramka czarna 7%, promień 12 px, przewija się tylko wnętrze
     <div className="min-h-0 flex-1 overflow-y-auto rounded-[12px] border border-black/[.07] bg-card py-2 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
-      {pusty && (
+      {isEmpty && (
         <p className="m-0 px-5 py-10 text-center text-sm text-muted-foreground">
           Brak bloków w tym tygodniu. Kliknij „Dodaj blok”, żeby coś zaplanować.
         </p>
       )}
-      {sekcje.map(({ dzien, wyjazdy, terminy, daty, odnowienia, wpisy }) => {
-        const [r, m, d] = dzien.split("-").map(Number);
-        const dzis = dzien === today;
-        const dataSlownie = `${d} ${MIESIACE_DOP[m - 1]}`;
+      {sections.map(({ day, dayTrips, dayTerms, dayPageDates, dayRenewals, entries }) => {
+        const [y, m, d] = day.split("-").map(Number);
+        const isToday = day === today;
+        const longDate = `${d} ${MONTHS_GENITIVE[m - 1]}`;
         return (
           <section
-            key={dzien}
-            data-testid={`agenda-${dzien}`}
-            aria-current={dzis ? "date" : undefined}
+            key={day}
+            data-testid={`agenda-${day}`}
+            aria-current={isToday ? "date" : undefined}
             className="grid grid-cols-[120px_minmax(0,1fr)] gap-4 border-b border-[#f4f4f5] px-5 py-3 last:border-b-0"
           >
             <div>
-              <h3 className={`m-0 font-mono text-[11px] font-medium tracking-[.07em] uppercase ${dzis ? "text-[#2f5239]" : "text-muted-foreground"}`}>
-                {`${DNI_PELNE[weekdayOf(dzien)]}${dzis ? " · dziś" : ""}`}
+              <h3 className={`m-0 font-mono text-[11px] font-medium tracking-[.07em] uppercase ${isToday ? "text-[#2f5239]" : "text-muted-foreground"}`}>
+                {`${WEEKDAYS[weekdayOf(day)]}${isToday ? " · dziś" : ""}`}
               </h3>
               <span className="text-xs text-[#52525b] tabular-nums">
-                {`${String(d).padStart(2, "0")}.${String(m).padStart(2, "0")}.${r}`}
+                {`${String(d).padStart(2, "0")}.${String(m).padStart(2, "0")}.${y}`}
               </span>
             </div>
             <div>
-              {wyjazdy.map((w) => (
+              {dayTrips.map((tripEntry) => (
                 <button
-                  key={w.key}
+                  key={tripEntry.key}
                   type="button"
-                  data-trip-key={w.key}
+                  data-trip-key={tripEntry.key}
                   aria-haspopup="dialog"
-                  aria-expanded={openRenewalKey === w.key}
-                  onClick={(e) => onTripClick?.(w, e.currentTarget)}
-                  className={WIERSZ}
+                  aria-expanded={openRenewalKey === tripEntry.key}
+                  onClick={(e) => onTripClick?.(tripEntry, e.currentTarget)}
+                  className={ROW}
                 >
                   <span className="w-24 flex-none font-mono text-xs text-[#52525b]">cały dzień</span>
-                  <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: KOLOR_WYJAZDU }} />
-                  <b className="min-w-0 flex-1 truncate font-medium">{w.title}</b>
-                  <Badge className={`h-[22px] px-2 ${PLAKIETKA.wyjazd}`}>{w.stan}</Badge>
+                  <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: TRIP_COLOR }} />
+                  <b className="min-w-0 flex-1 truncate font-medium">{tripEntry.title}</b>
+                  <Badge className={`h-[22px] px-2 ${BADGE.trip}`}>{tripEntry.state}</Badge>
                 </button>
               ))}
-              {terminy.map((t) => (
+              {dayTerms.map((t) => (
                 <button
                   key={t.key}
                   type="button"
@@ -190,17 +174,17 @@ export function AgendaView({
                   aria-haspopup="dialog"
                   aria-expanded={openRenewalKey === t.key}
                   onClick={(e) => onTermClick?.(t, e.currentTarget)}
-                  className={WIERSZ}
+                  className={ROW}
                 >
                   <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">
-                    {t.startMin === null ? "cały dzień" : godzina(t.startMin)}
+                    {t.startMin === null ? "cały dzień" : timeText(t.startMin)}
                   </span>
                   <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-[#7a5a06]" />
                   <b className={`min-w-0 flex-1 truncate font-medium ${t.done ? "line-through" : ""}`}>{t.name}</b>
                   <Badge className="h-[22px] bg-[#fdf6dc] px-2 text-[#7a5a06]">Termin kursu</Badge>
                 </button>
               ))}
-              {daty.map((p) => (
+              {dayPageDates.map((p) => (
                 <button
                   key={p.key}
                   type="button"
@@ -208,7 +192,7 @@ export function AgendaView({
                   aria-haspopup="dialog"
                   aria-expanded={openRenewalKey === p.key}
                   onClick={(e) => onPageDateClick?.(p, e.currentTarget)}
-                  className={WIERSZ}
+                  className={ROW}
                 >
                   <span className="w-24 flex-none font-mono text-xs text-[#52525b]">cały dzień</span>
                   <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-[#2643a8]" />
@@ -216,51 +200,51 @@ export function AgendaView({
                   <Badge className="h-[22px] bg-[#eef2fd] px-2 text-[#2643a8]">Data ze Stron</Badge>
                 </button>
               ))}
-              {odnowienia.map((o) => (
+              {dayRenewals.map((r) => (
                 <button
-                  key={o.key}
+                  key={r.key}
                   type="button"
-                  data-renewal-key={o.key}
+                  data-renewal-key={r.key}
                   aria-haspopup="dialog"
-                  aria-expanded={openRenewalKey === o.key}
-                  onClick={(e) => onRenewalClick(o, e.currentTarget)}
-                  className={WIERSZ}
+                  aria-expanded={openRenewalKey === r.key}
+                  onClick={(e) => onRenewalClick(r, e.currentTarget)}
+                  className={ROW}
                 >
                   <span className="w-24 flex-none font-mono text-xs text-[#52525b]">cały dzień</span>
                   <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-[#71717a]" />
                   <b className="min-w-0 flex-1 truncate font-medium">
-                    {o.title + (o.amount !== null ? ` · ${formatMoney(o.amount)} ${currency}` : "")}
+                    {r.title + (r.amount !== null ? ` · ${formatMoney(r.amount)} ${currency}` : "")}
                   </b>
-                  <Badge className={`h-[22px] px-2 ${PLAKIETKA.odnowienie}`}>Odnowienie</Badge>
+                  <Badge className={`h-[22px] px-2 ${BADGE.renewal}`}>Odnowienie</Badge>
                 </button>
               ))}
-              {wpisy.map((wpis) => {
-                if (wpis.typ === "wyjazd") {
-                  const w = wpis.w;
-                  const pominiety = "training" in w;
-                  const godziny = pominiety ? `${godzina(w.startMin)}–${godzina(w.endMin)}` : w.time;
+              {entries.map((entry) => {
+                if (entry.type === "trip") {
+                  const tripEntry = entry.tripEntry;
+                  const isSkipped = "training" in tripEntry;
+                  const timeRange = isSkipped ? `${timeText(tripEntry.startMin)}–${timeText(tripEntry.endMin)}` : tripEntry.time;
                   return (
                     <button
-                      key={w.key}
+                      key={tripEntry.key}
                       type="button"
-                      data-trip-key={w.key}
+                      data-trip-key={tripEntry.key}
                       aria-haspopup="dialog"
-                      aria-expanded={openRenewalKey === w.key}
-                      aria-label={`${w.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${pominiety ? "Pominięty" : "Wyjazd"}`}
-                      onClick={(e) => onTripClick?.(w, e.currentTarget)}
-                      className={WIERSZ}
+                      aria-expanded={openRenewalKey === tripEntry.key}
+                      aria-label={`${tripEntry.title}, ${WEEKDAYS[weekdayOf(day)]} ${longDate} ${timeRange}, ${isSkipped ? "Pominięty" : "Wyjazd"}`}
+                      onClick={(e) => onTripClick?.(tripEntry, e.currentTarget)}
+                      className={ROW}
                     >
-                      <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">{godziny}</span>
-                      <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: pominiety ? (w.color ?? KOLOR_BRAK) : KOLOR_WYJAZDU }} />
-                      <b className={`min-w-0 flex-1 truncate font-medium${pominiety ? " line-through" : ""}`}>{w.title}</b>
-                      <Badge className={`h-[22px] px-2 ${pominiety ? PLAKIETKA.pominiety : PLAKIETKA.wyjazd}`}>{pominiety ? "Pominięty" : "Wyjazd"}</Badge>
+                      <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">{timeRange}</span>
+                      <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: isSkipped ? (tripEntry.color ?? UNCATEGORIZED_COLOR) : TRIP_COLOR }} />
+                      <b className={`min-w-0 flex-1 truncate font-medium${isSkipped ? " line-through" : ""}`}>{tripEntry.title}</b>
+                      <Badge className={`h-[22px] px-2 ${isSkipped ? BADGE.skipped : BADGE.trip}`}>{isSkipped ? "Pominięty" : "Wyjazd"}</Badge>
                     </button>
                   );
                 }
-                if (wpis.typ === "sport") {
-                  const i = wpis.i;
-                  const statusTreningu = sportStatus(i, { today, nowMin: nowMinutes });
-                  const godziny = `${godzina(i.startMin)}–${godzina(Math.min(i.startMin + i.durationMin, 1440))}`;
+                if (entry.type === "sport") {
+                  const i = entry.i;
+                  const workoutStatus = sportStatus(i, { today, nowMin: nowMinutes });
+                  const timeRange = `${timeText(i.startMin)}–${timeText(Math.min(i.startMin + i.durationMin, 1440))}`;
                   return (
                     <Link
                       key={i.key}
@@ -269,48 +253,46 @@ export function AgendaView({
                       aria-haspopup="dialog"
                       aria-expanded={openSportKey === i.key}
                       onClick={(e) => onSportClick?.(i, e)}
-                      aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${SPORT_STATUS_LABEL[statusTreningu]}, trening`}
-                      className={WIERSZ}
+                      aria-label={`${i.title}, ${WEEKDAYS[weekdayOf(day)]} ${longDate} ${timeRange}, ${SPORT_STATUS_LABEL[workoutStatus]}, trening`}
+                      className={ROW}
                     >
-                      <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">{godziny}</span>
+                      <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">{timeRange}</span>
                       <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: SPORT_COLOR }} />
                       <b className="min-w-0 flex-1 truncate font-medium">{i.title}</b>
-                      {statusTreningu === "missed" ? (
-                        <Badge className={`h-[22px] px-2 ${PLAKIETKA.czerwona}`}>Niezrobione</Badge>
+                      {workoutStatus === "missed" ? (
+                        <Badge className={`h-[22px] px-2 ${BADGE.red}`}>Niezrobione</Badge>
                       ) : (
-                        <Badge className={`h-[22px] px-2 ${PLAKIETKA.trening}`}>Trening</Badge>
+                        <Badge className={`h-[22px] px-2 ${BADGE.workout}`}>Trening</Badge>
                       )}
                     </Link>
                   );
                 }
-                const o = wpis.o;
-                const kolor = categories.find((k) => k.id === o.categoryId)?.color ?? KOLOR_BRAK;
-                const godziny = `${godzina(o.startMin)}–${godzina(Math.min(o.startMin + o.durationMin, 1440))}`;
-                // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
-                const postep = occurrenceProgress(tasks, o.blockId, o.key.slice(o.blockId.length + 1));
-                const blok = statuses.get(o.key);
-                const stan = STAN[blok?.status ?? "planned"];
-                // Wyświetlany postęp liczy zadania i nawyki bloku
-                const zrobione = postep.done + (blok?.habitsDone ?? 0);
-                const wszystkie = postep.total + (blok?.habitsTotal ?? 0);
+                const o = entry.o;
+                const color = categories.find((c) => c.id === o.categoryId)?.color ?? UNCATEGORIZED_COLOR;
+                const timeRange = `${timeText(o.startMin)}–${timeText(Math.min(o.startMin + o.durationMin, 1440))}`;
+                // The key holds the original date of the occurrence (the block may have been moved)
+                const progress = occurrenceProgress(tasks, o.blockId, o.key.slice(o.blockId.length + 1));
+                const block = statuses.get(o.key);
+                const state = STATUS[block?.status ?? "planned"];
+                const doneCount = progress.done + (block?.habitsDone ?? 0);
+                const totalCount = progress.total + (block?.habitsTotal ?? 0);
                 return (
                   <button
                     key={o.key}
                     type="button"
                     data-occurrence-key={o.key}
                     aria-expanded={selectedKey === o.key}
-                    // Nazwa dostępna jak w miesiącu, z postępem zadań i nawyków
-                    aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${stan.nazwa}${o.recurring ? ", cykliczny" : ""}${wszystkie > 0 ? `, ${blok?.habitsTotal ? "zadania i nawyki" : "zadania"} ${zrobione}/${wszystkie}` : ""}`}
+                    aria-label={`${o.title}, ${WEEKDAYS[weekdayOf(day)]} ${longDate} ${timeRange}, ${state.name}${o.recurring ? ", cykliczny" : ""}${totalCount > 0 ? `, ${block?.habitsTotal ? "zadania i nawyki" : "zadania"} ${doneCount}/${totalCount}` : ""}`}
                     onClick={(e) => onBlockClick(o.key, e.currentTarget)}
-                    className={WIERSZ}
+                    className={ROW}
                   >
-                    <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">{godziny}</span>
-                    <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: kolor }} />
+                    <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">{timeRange}</span>
+                    <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: color }} />
                     <b className="min-w-0 flex-1 truncate font-medium">{o.title}</b>
-                    {wszystkie > 0 && (
-                      <span className="flex-none text-xs text-[#52525b] tabular-nums">{`${zrobione}/${wszystkie}`}</span>
+                    {totalCount > 0 && (
+                      <span className="flex-none text-xs text-[#52525b] tabular-nums">{`${doneCount}/${totalCount}`}</span>
                     )}
-                    <Badge className={`h-[22px] px-2 ${stan.klasa}`}>{stan.nazwa}</Badge>
+                    <Badge className={`h-[22px] px-2 ${state.className}`}>{state.name}</Badge>
                   </button>
                 );
               })}

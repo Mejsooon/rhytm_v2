@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { DNI_PELNE } from "@/features/calendar/pl";
+import { WEEKDAYS } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { sleepMinutes } from "@/features/habits/sleep";
 import { sportStatus } from "@/features/sport/model";
@@ -134,7 +134,7 @@ export function Readouts({
         ...(kmGoal ? [["Cel tygodnia", `${kmGoal} km`] as [string, string]] : []),
         ["Przebiegnięte", `${km(totalKm)} km`],
         ...plan.map((i): [string, string] => [
-          i.date === today ? "Dziś" : DNI_PELNE[weekdayOf(i.date)],
+          i.date === today ? "Dziś" : WEEKDAYS[weekdayOf(i.date)],
           i.distanceKm ? `${i.title} ${km(i.distanceKm)} km` : i.title,
         ]),
       ],

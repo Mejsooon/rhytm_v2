@@ -142,7 +142,7 @@ test.describe("Projekty", () => {
     await page.goto(`/kalendarz?widok=dzien&data=${przesunDate(jutro, 21)}`);
     await expect(blok("10:00–13:00")).toBeVisible();
     await page.goto(`/kalendarz?widok=dzien&data=${przesunDate(jutro, 28)}`);
-    await expect(page.locator("#tresc").getByTestId(`kolumna-${przesunDate(jutro, 28)}`)).toBeVisible();
+    await expect(page.locator("#tresc").getByTestId(`column-${przesunDate(jutro, 28)}`)).toBeVisible();
     await expect(blok("10:00–13:00")).toHaveCount(0);
 
     // Inna godzina zakłada nową serię, która przejmuje zadanie

@@ -1,5 +1,5 @@
-// Zakresy widoków kalendarza i nawigacja po datach — same stringi YYYY-MM-DD,
-// arytmetyka dni na UTC-owych Date (bez stref, więc bez przesunięć DST).
+// Plain YYYY-MM-DD strings, with day arithmetic on UTC Dates (no time zones, so no DST shifts). The view names are
+// address values (`?widok=`).
 import {
   buildMonthGrid,
   type IsoDate,
@@ -7,19 +7,18 @@ import {
 
 export type CalendarView = "dzien" | "tydzien" | "miesiac";
 
-const dwie = (n: number) => String(n).padStart(2, "0");
+const twoDigits = (n: number) => String(n).padStart(2, "0");
 
-// Przesuwa datę o n dni (może być ujemne)
 export function addDays(date: IsoDate, n: number): IsoDate {
-  const [r, m, d] = date.split("-").map(Number);
-  const wynik = new Date(Date.UTC(r, m - 1, d + n));
-  return `${wynik.getUTCFullYear()}-${dwie(wynik.getUTCMonth() + 1)}-${dwie(wynik.getUTCDate())}`;
+  const [y, m, d] = date.split("-").map(Number);
+  const result = new Date(Date.UTC(y, m - 1, d + n));
+  return `${result.getUTCFullYear()}-${twoDigits(result.getUTCMonth() + 1)}-${twoDigits(result.getUTCDate())}`;
 }
 
-// Dzień tygodnia daty: 1 = poniedziałek … 7 = niedziela
+// 1 = Monday … 7 = Sunday
 export function weekdayOf(date: IsoDate): number {
-  const [r, m, d] = date.split("-").map(Number);
-  return new Date(Date.UTC(r, m - 1, d)).getUTCDay() || 7;
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay() || 7;
 }
 
 export function viewRange(
@@ -32,20 +31,19 @@ export function viewRange(
   }
 
   if (view === "tydzien") {
-    const dzienTygodnia = weekdayOf(date); // 1 = pn … 7 = nd
-    const cofnij = weekStart === "mon" ? dzienTygodnia - 1 : dzienTygodnia % 7;
-    const from = addDays(date, -cofnij);
+    const weekday = weekdayOf(date); // 1 = Mon … 7 = Sun
+    const daysBack = weekStart === "mon" ? weekday - 1 : weekday % 7;
+    const from = addDays(date, -daysBack);
     const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
     return { from, to: days[6], days };
   }
 
-  // miesiąc: pełna siatka 6 tygodni
-  const [r, m] = date.split("-").map(Number);
-  const days = buildMonthGrid(r, m - 1, weekStart).map((c) => c.date);
+  const [y, m] = date.split("-").map(Number);
+  const days = buildMonthGrid(y, m - 1, weekStart).map((c) => c.date);
   return { from: days[0], to: days[days.length - 1], days };
 }
 
-// Parametry z URL (?widok=...&data=...); byle co zamieniamy na bezpieczne wartości
+// Anything invalid in the address (`?widok=...&data=...`) becomes a safe value
 export function parseCalendarParams(
   sp: { widok?: string; data?: string },
   today: IsoDate,
@@ -57,13 +55,13 @@ export function parseCalendarParams(
 
   let date = today;
   if (sp.data && /^\d{4}-\d{2}-\d{2}$/.test(sp.data)) {
-    const [r, m, d] = sp.data.split("-").map(Number);
-    const sprawdzona = new Date(Date.UTC(r, m - 1, d));
-    // Date.UTC przelicza 2026-02-30 na marzec, więc porównujemy z wejściem
+    const [y, m, d] = sp.data.split("-").map(Number);
+    const parsed = new Date(Date.UTC(y, m - 1, d));
+    // Date.UTC turns 2026-02-30 into March, so compare with the input
     if (
-      sprawdzona.getUTCFullYear() === r &&
-      sprawdzona.getUTCMonth() === m - 1 &&
-      sprawdzona.getUTCDate() === d
+      parsed.getUTCFullYear() === y &&
+      parsed.getUTCMonth() === m - 1 &&
+      parsed.getUTCDate() === d
     ) {
       date = sp.data;
     }
@@ -71,7 +69,7 @@ export function parseCalendarParams(
   return { view, date };
 }
 
-// Strzałki < > : dzień, tydzień albo miesiąc (dzień miesiąca przycięty do jego długości)
+// The day of the month is limited to the length of the new month
 export function shiftDate(
   view: CalendarView,
   date: IsoDate,
@@ -80,18 +78,18 @@ export function shiftDate(
   if (view === "dzien") return addDays(date, dir);
   if (view === "tydzien") return addDays(date, 7 * dir);
 
-  const [r, m, d] = date.split("-").map(Number);
-  const dlugoscNowego = new Date(Date.UTC(r, m - 1 + dir + 1, 0)).getUTCDate();
-  const nowy = new Date(Date.UTC(r, m - 1 + dir, Math.min(d, dlugoscNowego)));
-  return `${nowy.getUTCFullYear()}-${dwie(nowy.getUTCMonth() + 1)}-${dwie(nowy.getUTCDate())}`;
+  const [y, m, d] = date.split("-").map(Number);
+  const newMonthLength = new Date(Date.UTC(y, m - 1 + dir + 1, 0)).getUTCDate();
+  const moved = new Date(Date.UTC(y, m - 1 + dir, Math.min(d, newMonthLength)));
+  return `${moved.getUTCFullYear()}-${twoDigits(moved.getUTCMonth() + 1)}-${twoDigits(moved.getUTCDate())}`;
 }
 
-// Numer tygodnia ISO 8601 (tydzień z pierwszym czwartkiem roku to tydzień 1)
+// ISO 8601 (the week with the first Thursday of the year is week 1)
 export function isoWeekNumber(date: IsoDate): number {
-  const [r, m, d] = date.split("-").map(Number);
-  const dzien = new Date(Date.UTC(r, m - 1, d));
-  const numerDnia = dzien.getUTCDay() || 7; // pn = 1 … nd = 7
-  dzien.setUTCDate(dzien.getUTCDate() + 4 - numerDnia); // czwartek tego tygodnia
-  const poczatekRoku = Date.UTC(dzien.getUTCFullYear(), 0, 1);
-  return Math.ceil(((dzien.getTime() - poczatekRoku) / 86400000 + 1) / 7);
+  const [y, m, d] = date.split("-").map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d));
+  const weekday = day.getUTCDay() || 7; // Mon = 1 … Sun = 7
+  day.setUTCDate(day.getUTCDate() + 4 - weekday); // the Thursday of this week
+  const yearStart = Date.UTC(day.getUTCFullYear(), 0, 1);
+  return Math.ceil(((day.getTime() - yearStart) / 86400000 + 1) / 7);
 }
