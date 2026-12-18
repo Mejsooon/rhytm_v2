@@ -332,8 +332,8 @@ describe("address parameters", () => {
   });
 
   it.each([
-    ["późniejszy dzień", "2026-11-20", "18:30", /^pt\. 20\.11/],
-    ["dziś później", "2026-11-17", "18:30", /^wt\. 17\.11/],
+    ["later day", "2026-11-20", "18:30", /^pt\. 20\.11/],
+    ["later today", "2026-11-17", "18:30", /^wt\. 17\.11/],
   ])("`?nowy=silownia` in the future (%s) opens the plan dialog and clears the address, without a log", async (_n, date, start, dateText) => {
     const data = weekData();
     const { rerender } = renderView(data, { newGym: { date, start } });

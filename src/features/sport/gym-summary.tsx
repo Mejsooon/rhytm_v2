@@ -171,7 +171,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       detail: detail.join(" · "),
       kg,
       inPrevious,
-      volumeOf:
+      volumeText:
         kind === "dur" ? formatDuration(totalTime) : kind === "dist" ? `${formatKm(distance)} km` : kg > 0 ? `${formatVolume(kg)} kg` : bw ? "masa ciała" : "—",
       group: catalog.find((k) => k.name.toLowerCase() === (e?.name ?? "Usunięte ćwiczenie").toLowerCase())?.group ?? "Inne",
     };
@@ -412,7 +412,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                             ))}
                           </div>
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono text-[12.5px] whitespace-nowrap">{c.volumeOf}</td>
+                        <td className="px-3 py-2.5 text-right font-mono text-[12.5px] whitespace-nowrap">{c.volumeText}</td>
                         <td className="py-2.5 pr-4 pl-3 text-right">
                           <button
                             type="button"

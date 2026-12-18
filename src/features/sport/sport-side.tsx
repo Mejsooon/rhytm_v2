@@ -118,7 +118,7 @@ export function SportSide({
 
   // "10,0 km · 5:30 /km · 55:00 · trudność 7/10"
   function resultText(i: SportItem): string {
-    const setsText =
+    const workoutSets =
       details.setsHistory.find((s) => s.sessionId === i.sessionId)?.sets ?? [];
     const withBodyweight = new Set(
       details.exercises.filter((e) => e.bodyweight).map((e) => e.id),
@@ -129,8 +129,8 @@ export function SportSide({
         i.durationS &&
         `${formatPace(i.durationS / i.distanceKm)} /km`,
       i.kind === "gym" &&
-        setsText.length > 0 &&
-        `${plPlural(setsText.length, "seria", "serie", "serii")} · ${formatVolume(sessionVolume(setsText, withBodyweight, details.profile.weightKg))} kg`,
+        workoutSets.length > 0 &&
+        `${plPlural(workoutSets.length, "seria", "serie", "serii")} · ${formatVolume(sessionVolume(workoutSets, withBodyweight, details.profile.weightKg))} kg`,
       i.durationS !== null && formatDuration(i.durationS),
       i.difficulty !== null && `trudność ${i.difficulty}/10`,
     ]

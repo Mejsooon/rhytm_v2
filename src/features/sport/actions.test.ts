@@ -976,8 +976,8 @@ describe("planGymSession: change of workout", () => {
   });
 
   it.each([
-    ["przeniesiona", { completed: false }],
-    ["zrobiona", { completed: true }],
+    ["moved", { completed: false }],
+    ["completed", { completed: true }],
   ])("taken template day (%s session): the new plan is created alongside and leaves it alone", async (_n, state) => {
     const existing = fakeTable({ single: { id: "inna", draft: false, ...state } });
     const alongside = fakeTable({ single: { id: SESSION } });

@@ -199,9 +199,9 @@ describe("openGymLog", () => {
     };
 
     it.each([
-      ["z tego dnia", "2026-11-17"],
-      ["przeniesiony na ten dzień", "2026-11-16"],
-      ["skopiowany", null],
+      ["same day", "2026-11-17"],
+      ["moved to this day", "2026-11-16"],
+      ["copied", null],
     ])("a %s plan is returned unchanged instead of a second workout", async (_n, template_date) => {
       tables.sport_sessions = fakeTable({ data: [session(OTHER, TODAY, { template_date })] });
       expect(await openLog()).toEqual({ ok: true, id: OTHER });

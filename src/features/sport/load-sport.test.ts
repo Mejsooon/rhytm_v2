@@ -26,7 +26,7 @@ function client(tables: Record<string, Fake | Fake[]>) {
       if (!Array.isArray(t)) return t;
       return t.length > 1 ? t.shift() : t[0];
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- atrapa klienta
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- client mock
   } as any;
 }
 
@@ -82,7 +82,7 @@ function base(data: Record<string, Row[]>, errors: Record<string, string> = {}) 
       const keys: [string, number][] = [];
       let range: [number, number] = [0, Infinity];
       let single = false;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- atrapa zapytania
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- query mock
       const q: any = {
         select: () => q,
         eq: (k: string, v: unknown) => {
@@ -124,7 +124,7 @@ function base(data: Record<string, Row[]>, errors: Record<string, string> = {}) 
       };
       return q;
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- atrapa klienta
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- client mock
   } as any;
 }
 
