@@ -1,4 +1,4 @@
-// Miary produktów i ich odmiana: [1, 2–4, 5 i więcej, ułamek]
+// Product measures and their forms: [1, 2–4, 5 and more, fraction]
 const FORMS = {
   "szt.": ["szt.", "szt.", "szt.", "szt."],
   puszka: ["puszka", "puszki", "puszek", "puszki"],
@@ -14,7 +14,7 @@ const FORMS = {
 export type Measure = keyof typeof FORMS;
 export const MEASURES = Object.keys(FORMS) as Measure[];
 
-// „2 kromki”, „0,5 szt.”
+// "2 kromki", "0,5 szt."
 export function measureText(n: number, m: Measure): string {
   const v = Math.round(n * 100) / 100;
   const few = v % 10 >= 2 && v % 10 <= 4 && (v % 100 < 12 || v % 100 > 14);

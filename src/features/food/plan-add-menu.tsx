@@ -1,6 +1,6 @@
 "use client";
 
-// „+” w komórce planu: lista przepisów, a na końcu „Produkt…” z wyszukiwarką i ilością (CMNutritionPlan .np-add)
+// "+" in a plan cell: a list of recipes, and at the end "Produkt…" with search and amount (CMNutritionPlan .np-add)
 import { useLayoutEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -10,29 +10,29 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { AmountField, amountGrams, fmt, measureHint, numer, recipeColor, startAmount, type Amount } from "./food-ui";
+import { AmountField, amountGrams, fmt, measureHint, parseNumber, recipeColor, startAmount, type Amount } from "./food-ui";
 import { plain } from "./library";
 import { mealOf, recipeMacro, type EntryOp, type FoodData, type FoodIndex, type Meal, type Product } from "./model";
-import { addKey, KWADRAT, NAGLOWEK, OKNO, POZYCJA } from "./plan-card-menu";
+import { addKey, SWATCH, HEADER, POPOVER, ITEM } from "./plan-card-menu";
 import { dayShort } from "./plan-model";
 
-type Props = { date: IsoDate; meal: Meal; empty: boolean; data: FoodData; index: FoodIndex; library: Product[]; onSave: (ops: EntryOp[], tekst: string) => void };
+type Props = { date: IsoDate; meal: Meal; empty: boolean; data: FoodData; index: FoodIndex; library: Product[]; onSave: (ops: EntryOp[], text: string) => void };
 
-// Zmiana widoku usuwa kliknięty przycisk, więc fokus przechodzi na pierwszą kontrolkę nowego
-const fokus = (el: HTMLElement | null) => el?.querySelector<HTMLElement>("input, button, a")?.focus({ preventScroll: true });
+// Switching the view removes the clicked button, so focus moves to the first control of the new one
+const focusFirst = (el: HTMLElement | null) => el?.querySelector<HTMLElement>("input, button, a")?.focus({ preventScroll: true });
 
 export function PlanAdd(props: Props) {
   const { date, meal, empty } = props;
-  const [otwarte, setOtwarte] = useState(false);
-  useLayoutEffect(() => () => setOtwarte(false), []);
-  const etykieta = `${dayShort(date)} · ${mealOf(meal).label}`;
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => () => setOpen(false), []);
+  const label = `${dayShort(date)} · ${mealOf(meal).label}`;
   return (
-    <Popover open={otwarte} onOpenChange={setOtwarte}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
           id={addKey(date, meal)}
-          aria-label={`Dodaj do: ${etykieta}`}
+          aria-label={`Dodaj do: ${label}`}
           className={cn(
             "flex flex-none cursor-pointer items-center justify-center gap-1 rounded-[8px] border border-dashed border-black/[.14] bg-transparent text-muted-foreground outline-none hover:border-[#3f7350] hover:bg-[#f5f9f6] hover:text-[#2f5239] focus-visible:shadow-[0_0_0_2px_#3f7350] aria-expanded:border-[#3f7350] aria-expanded:bg-[#f5f9f6] aria-expanded:text-[#2f5239]",
             empty ? "h-[46px] text-sm" : "h-[26px] text-xs",
@@ -42,44 +42,44 @@ export function PlanAdd(props: Props) {
           {empty && "Dodaj"}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" aria-label={`Dodaj do: ${etykieta}`} className={cn(OKNO, "w-[300px]")}>
-        <Wybor {...props} label={etykieta} onDone={() => setOtwarte(false)} />
+      <PopoverContent align="end" aria-label={`Dodaj do: ${label}`} className={cn(POPOVER, "w-[300px]")}>
+        <Picker {...props} label={label} onDone={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
   );
 }
 
-// Treść powstaje przy otwarciu, więc każde otwarcie zaczyna od listy przepisów
-function Wybor({ date, meal, data, index, library, label, onSave, onDone }: Props & { label: string; onDone: () => void }) {
-  const [widok, setWidok] = useState<"recipes" | "product">("recipes");
-  const [szukane, setSzukane] = useState("");
-  const [produkt, setProdukt] = useState<Product | null>(null);
-  const [ilosc, setIlosc] = useState<Amount>({ text: "", inMeasure: false });
-  // Do minionego dnia dopisuje się posiłek już zjedzony
+// The content is created on open, so every open starts from the recipe list
+function Picker({ date, meal, data, index, library, label, onSave, onDone }: Props & { label: string; onDone: () => void }) {
+  const [view, setView] = useState<"recipes" | "product">("recipes");
+  const [search, setSearch] = useState("");
+  const [product, setProduct] = useState<Product | null>(null);
+  const [amount, setAmount] = useState<Amount>({ text: "", inMeasure: false });
+  // A meal added to a past day is already eaten
   const eaten = date < data.today;
 
-  const dodaj = (co: { recipeId: string; qty: number } | { productId: string; qty: number; measureQty: number | null }, nazwa: string) => {
+  const add = (item: { recipeId: string; qty: number } | { productId: string; qty: number; measureQty: number | null }, name: string) => {
     onDone();
-    onSave([{ op: "add", date, meal, ...co, ...(eaten && { eaten }) }], `„${nazwa}” → ${label}${eaten ? " · zjedzone" : ""}`);
+    onSave([{ op: "add", date, meal, ...item, ...(eaten && { eaten }) }], `„${name}” → ${label}${eaten ? " · zjedzone" : ""}`);
   };
 
-  const trafione = useMemo(() => {
-    const fraza = plain(szukane.trim());
-    const pasuje = library.filter((p) => plain(p.name).includes(fraza));
-    return [...pasuje.filter((p) => plain(p.name).startsWith(fraza)), ...pasuje.filter((p) => !plain(p.name).startsWith(fraza))].slice(0, 30);
-  }, [library, szukane]);
+  const matches = useMemo(() => {
+    const query = plain(search.trim());
+    const matching = library.filter((p) => plain(p.name).includes(query));
+    return [...matching.filter((p) => plain(p.name).startsWith(query)), ...matching.filter((p) => !plain(p.name).startsWith(query))].slice(0, 30);
+  }, [library, search]);
 
-  if (widok === "recipes") {
-    // Najpierw przepisy na ten posiłek, potem najczęściej gotowane
-    const przepisy = [...data.recipes].sort((a, b) => Number(b.meal === meal) - Number(a.meal === meal) || b.cooked - a.cooked || a.name.localeCompare(b.name, "pl"));
+  if (view === "recipes") {
+    // Recipes for this meal first, then the most often cooked
+    const recipes = [...data.recipes].sort((a, b) => Number(b.meal === meal) - Number(a.meal === meal) || b.cooked - a.cooked || a.name.localeCompare(b.name, "pl"));
     return (
-      <div ref={fokus} className="flex flex-col gap-0.5">
-        <span className={NAGLOWEK}>{label}</span>
-        {przepisy.length > 0 ? (
+      <div ref={focusFirst} className="flex flex-col gap-0.5">
+        <span className={HEADER}>{label}</span>
+        {recipes.length > 0 ? (
           <div className="flex max-h-[264px] flex-col gap-0.5 overflow-y-auto">
-            {przepisy.map((r) => (
-              <button key={r.id} type="button" className={POZYCJA} onClick={() => dodaj({ recipeId: r.id, qty: 1 }, r.name)}>
-                <i className={KWADRAT} style={{ background: recipeColor(r.id, data.recipes) }} />
+            {recipes.map((r) => (
+              <button key={r.id} type="button" className={ITEM} onClick={() => add({ recipeId: r.id, qty: 1 }, r.name)}>
+                <i className={SWATCH} style={{ background: recipeColor(r.id, data.recipes) }} />
                 <span className="min-w-0 truncate">{r.name}</span>
                 <small className="ml-auto font-mono text-[11px] text-muted-foreground">{`${fmt(recipeMacro(r, index.products).kcal)} kcal`}</small>
               </button>
@@ -88,61 +88,61 @@ function Wybor({ date, meal, data, index, library, label, onSave, onDone }: Prop
         ) : (
           <>
             <p className="m-0 px-1.5 py-1 text-[13px] leading-[18px] text-[#52525b]">Nie masz jeszcze przepisów. Dodaj pierwszy, a wstawisz go tu jednym kliknięciem.</p>
-            <Link href="/odzywianie/przepisy?nowy=1" className={cn(POZYCJA, "font-medium text-[#2f5239]")}>
+            <Link href="/odzywianie/przepisy?nowy=1" className={cn(ITEM, "font-medium text-[#2f5239]")}>
               Dodaj pierwszy przepis
             </Link>
           </>
         )}
         <div className="my-1 h-px flex-none bg-black/[.07]" />
-        <button type="button" className={POZYCJA} onClick={() => setWidok("product")}>
-          <i className={cn(KWADRAT, "bg-[#a1a1aa]")} />
+        <button type="button" className={ITEM} onClick={() => setView("product")}>
+          <i className={cn(SWATCH, "bg-[#a1a1aa]")} />
           Produkt…
         </button>
       </div>
     );
   }
 
-  const gramy = produkt && amountGrams(ilosc, produkt);
+  const grams = product && amountGrams(amount, product);
   return (
     <>
       <div className="flex items-center gap-1">
-        <button type="button" aria-label={produkt ? "Wróć do wyboru produktu" : "Wróć do przepisów"} className={cn(POZYCJA, "w-auto")} onClick={() => (produkt ? setProdukt(null) : setWidok("recipes"))}>
+        <button type="button" aria-label={product ? "Wróć do wyboru produktu" : "Wróć do przepisów"} className={cn(ITEM, "w-auto")} onClick={() => (product ? setProduct(null) : setView("recipes"))}>
           <ArrowLeft aria-hidden="true" className="size-3.5" />
         </button>
-        <span className={NAGLOWEK}>{label}</span>
+        <span className={HEADER}>{label}</span>
       </div>
-      {produkt ? (
+      {product ? (
         <form
-          ref={fokus}
+          ref={focusFirst}
           className="flex flex-col gap-2 px-1.5 pb-1.5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (gramy !== null) dodaj({ productId: produkt.id, qty: gramy, measureQty: ilosc.inMeasure ? numer(ilosc.text) : null }, produkt.name);
+            if (grams !== null) add({ productId: product.id, qty: grams, measureQty: amount.inMeasure ? parseNumber(amount.text) : null }, product.name);
           }}
         >
-          <b className="text-[13px] leading-[18px] font-medium">{produkt.name}</b>
-          <AmountField product={produkt} value={ilosc} onChange={setIlosc} label={`Ilość: ${produkt.name}`} />
+          <b className="text-[13px] leading-[18px] font-medium">{product.name}</b>
+          <AmountField product={product} value={amount} onChange={setAmount} label={`Ilość: ${product.name}`} />
           <div className="flex items-center justify-between gap-2">
-            <span aria-live="polite" className={cn("font-mono text-[11px]", gramy === null ? "text-[#b42318]" : "text-muted-foreground")}>
-              {gramy === null ? "od 1 do 2000 " + produkt.unit : [`${fmt((produkt.per100.kcal * gramy) / 100)} kcal`, measureHint(produkt)].filter(Boolean).join(" · ")}
+            <span aria-live="polite" className={cn("font-mono text-[11px]", grams === null ? "text-[#b42318]" : "text-muted-foreground")}>
+              {grams === null ? "od 1 do 2000 " + product.unit : [`${fmt((product.per100.kcal * grams) / 100)} kcal`, measureHint(product)].filter(Boolean).join(" · ")}
             </span>
-            <Button type="submit" size="sm" disabled={gramy === null}>
+            <Button type="submit" size="sm" disabled={grams === null}>
               Dodaj
             </Button>
           </div>
         </form>
       ) : (
         <>
-          <Input autoFocus type="search" aria-label="Szukaj produktu" placeholder="Szukaj produktu" value={szukane} onChange={(e) => setSzukane(e.target.value)} className="mb-1 h-8 text-[13px]" />
+          <Input autoFocus type="search" aria-label="Szukaj produktu" placeholder="Szukaj produktu" value={search} onChange={(e) => setSearch(e.target.value)} className="mb-1 h-8 text-[13px]" />
           <div className="flex max-h-[232px] flex-col gap-0.5 overflow-y-auto">
-            {trafione.map((p) => (
+            {matches.map((p) => (
               <button
                 key={p.id}
                 type="button"
-                className={POZYCJA}
+                className={ITEM}
                 onClick={() => {
-                  setProdukt(p);
-                  setIlosc(startAmount(p));
+                  setProduct(p);
+                  setAmount(startAmount(p));
                 }}
               >
                 <span className="min-w-0 truncate">{p.name}</span>
@@ -150,7 +150,7 @@ function Wybor({ date, meal, data, index, library, label, onSave, onDone }: Prop
               </button>
             ))}
           </div>
-          {trafione.length === 0 && <p className="m-0 px-1.5 py-1 text-[13px] leading-[18px] text-[#52525b]">{`Nie ma produktu „${szukane.trim()}”. Własny dodasz w Przepisach.`}</p>}
+          {matches.length === 0 && <p className="m-0 px-1.5 py-1 text-[13px] leading-[18px] text-[#52525b]">{`Nie ma produktu „${search.trim()}”. Własny dodasz w Przepisach.`}</p>}
         </>
       )}
     </>

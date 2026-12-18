@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MIESIACE_DOP } from "@/features/calendar/pl";
-import { STOPKA } from "@/features/food/plate";
+import { FOOTER } from "@/features/food/plate";
 import { LINK } from "@/features/learn/courses-side";
 import { NAGLOWEK, PANEL } from "@/features/projects/portfolio-side";
 import { MENU, POZYCJA } from "@/features/projects/projects-table";
@@ -252,7 +252,7 @@ export function TripsTable({
           <p className="m-0 px-6 py-7 text-center text-[13px] leading-5 text-muted-foreground">Brak wyjazdów w tym widoku.</p>
         )}
       </div>
-      <p className={STOPKA}>
+      <p className={FOOTER}>
         {`${plPlural(wiersze.length, "wyjazd", "wyjazdy", "wyjazdów")} · ${nocy(wiersze.reduce((a, t) => a + t.nights, 0))} · budżet ${tripZl(wiersze.reduce((a, t) => a + t.trip.budget, 0), currency)}`}
         <button type="button" className={cn(LINK, "ml-auto")} onClick={onAdd}>
           Nowy wyjazd →

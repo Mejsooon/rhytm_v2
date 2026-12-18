@@ -1,4 +1,4 @@
-// Wspólne dla akcji Odżywiania: sesja, odświeżanie ekranów i produkty z biblioteki.
+// Shared by the Food actions: session, screen refresh and library products.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -8,10 +8,10 @@ import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { FOOD_LIBRARY } from "./library";
 
-export const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+export const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 export type Saved<U> = { ok: true; undo: U } | { ok: false; message: string; limit?: LimitKind };
 
-export async function zaloguj() {
+export async function authenticate() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -20,35 +20,35 @@ export async function zaloguj() {
   return { supabase, userId: user.id };
 }
 
-export function odswiez(kosz = false) {
+export function refresh(trash = false) {
   revalidatePath("/odzywianie", "layout");
   revalidatePath("/dzis");
-  if (kosz) revalidatePath("/ustawienia/kosz");
+  if (trash) revalidatePath("/ustawienia/kosz");
 }
 
-// „lib:<klucz>” → id produktu użytkownika. Produkt z biblioteki zapisuje się przy pierwszym użyciu; null = błąd.
+// "lib:<key>" → the user's product id. A library product is saved on first use; null = error.
 export async function ensureProducts(supabase: SupabaseClient<Database>, userId: string, ids: string[]): Promise<Map<string, string> | null> {
-  const wynik = new Map<string, string>();
-  const wzory = [...new Set(ids)].filter((id) => id.startsWith("lib:")).map((id) => FOOD_LIBRARY.find((l) => `lib:${l.key}` === id));
-  if (wzory.some((l) => !l)) return null;
-  let brakuje = wzory.map((l) => l!);
-  // Druga próba: produkt właśnie dodała inna karta albo użytkownik ma już własny o tej nazwie
-  for (let proba = 0; proba < 2 && brakuje.length; proba++) {
+  const result = new Map<string, string>();
+  const libraryItems = [...new Set(ids)].filter((id) => id.startsWith("lib:")).map((id) => FOOD_LIBRARY.find((l) => `lib:${l.key}` === id));
+  if (libraryItems.some((l) => !l)) return null;
+  let missing = libraryItems.map((l) => l!);
+  // Second attempt: another tab just added the product, or the user already has their own with this name
+  for (let attempt = 0; attempt < 2 && missing.length; attempt++) {
     const { data, error } = await supabase.from("food_products").select("id, name, library_key").eq("user_id", userId).is("deleted_at", null).order("id").range(0, 999);
     if (error) return null;
-    for (const l of brakuje) {
-      const jest = data.find((p) => p.library_key === l.key) ?? data.find((p) => p.name.trim().toLowerCase() === l.name.toLowerCase());
-      if (jest) wynik.set(`lib:${l.key}`, jest.id);
+    for (const l of missing) {
+      const existing = data.find((p) => p.library_key === l.key) ?? data.find((p) => p.name.trim().toLowerCase() === l.name.toLowerCase());
+      if (existing) result.set(`lib:${l.key}`, existing.id);
     }
-    brakuje = brakuje.filter((l) => !wynik.has(`lib:${l.key}`));
-    if (!brakuje.length) break;
-    const { data: nowe, error: blad } = await supabase
+    missing = missing.filter((l) => !result.has(`lib:${l.key}`));
+    if (!missing.length) break;
+    const { data: created, error: insertError } = await supabase
       .from("food_products")
-      .insert(brakuje.map((l) => ({ library_key: l.key, name: l.name, unit: l.unit, kcal: l.kcal, protein: l.p, fat: l.f, carbs: l.c, measure: l.measure, measure_weight: l.weight, aisle: l.aisle })))
+      .insert(missing.map((l) => ({ library_key: l.key, name: l.name, unit: l.unit, kcal: l.kcal, protein: l.p, fat: l.f, carbs: l.c, measure: l.measure, measure_weight: l.weight, aisle: l.aisle })))
       .select("id, library_key");
-    if (blad && blad.code !== "23505") return null;
-    for (const p of nowe ?? []) wynik.set(`lib:${p.library_key}`, p.id);
-    brakuje = brakuje.filter((l) => !wynik.has(`lib:${l.key}`));
+    if (insertError && insertError.code !== "23505") return null;
+    for (const p of created ?? []) result.set(`lib:${p.library_key}`, p.id);
+    missing = missing.filter((l) => !result.has(`lib:${l.key}`));
   }
-  return brakuje.length ? null : wynik;
+  return missing.length ? null : result;
 }

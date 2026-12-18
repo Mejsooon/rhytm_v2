@@ -1,6 +1,6 @@
 "use client";
 
-// Siatka tygodnia: 7 dni × 4 posiłki, przeciąganie kart, nad dniem trening i pasek kcal (CMNutritionPlan .np-wk)
+// Week grid: 7 days × 4 meals, dragging cards, the workout and kcal bar above each day (CMNutritionPlan .np-wk)
 import { Fragment, useState } from "react";
 import { Flame, RotateCcw } from "lucide-react";
 
@@ -9,47 +9,47 @@ import { Button } from "@/components/ui/button";
 import { addDays } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { fmt, MAKRO } from "./food-ui";
+import { fmt, MACRO_COLORS } from "./food-ui";
 import { applyOps, canEdit, copyGaps, entryValue, mealEntries, MEALS, mealOf, type Entry, type EntryOp, type FoodData, type FoodIndex, type Meal, type Product } from "./model";
 import { PlanAdd } from "./plan-add-menu";
 import { PlanCard } from "./plan-card-menu";
 import { dayDate, dayShort, dm, lastDay, TONES, times, toneOf, type PlanDay } from "./plan-model";
 import { plPlural } from "@/features/sport/model";
 
-const KOMORKA = "min-w-0 border-t border-l border-black/[.07]";
-const DZIS = "bg-[#f5f9f6]";
-const NAD = "bg-[#ecf5ee] shadow-[inset_0_0_0_2px_#3f7350]";
-const TEKST = { ok: "text-[#2f5239]", lo: "text-[#c2410c]", hi: "text-[#b42318]" } as const;
+const CELL = "min-w-0 border-t border-l border-black/[.07]";
+const TODAY = "bg-[#f5f9f6]";
+const DROP_TARGET = "bg-[#ecf5ee] shadow-[inset_0_0_0_2px_#3f7350]";
+const TONE_TEXT = { ok: "text-[#2f5239]", lo: "text-[#c2410c]", hi: "text-[#b42318]" } as const;
 
-export function PlanGrid({ data, index, library, days, onSave }: { data: FoodData; index: FoodIndex; library: Product[]; days: PlanDay[]; onSave: (ops: EntryOp[], tekst: string) => void }) {
-  const [karta, setKarta] = useState<Entry | null>(null);
-  const [nad, setNad] = useState<string | null>(null);
+export function PlanGrid({ data, index, library, days, onSave }: { data: FoodData; index: FoodIndex; library: Product[]; days: PlanDay[]; onSave: (ops: EntryOp[], text: string) => void }) {
+  const [card, setCard] = useState<Entry | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
 
-  // Ostatni dzień pusty, a tydzień wcześniej nie: kafel „Uzupełnij jak w zeszłym tygodniu”
-  const ostatni = days[6];
-  const luka = ostatni.empty && days.some((x) => !x.empty) ? copyGaps(data, [ostatni.date]) : null;
-  const kopia = luka?.meals ? applyOps(data.entries, luka.ops, { today: data.today, weekStart: data.weekStart, index, now: "", newId: nowyNumer() }) : null;
+  // The last day is empty but the week before is not: the "Uzupełnij jak w zeszłym tygodniu" tile
+  const last = days[6];
+  const gap = last.empty && days.some((x) => !x.empty) ? copyGaps(data, [last.date]) : null;
+  const copy = gap?.meals ? applyOps(data.entries, gap.ops, { today: data.today, weekStart: data.weekStart, index, now: "", newId: nextPreviewId() }) : null;
 
-  const upusc = (date: IsoDate, meal: Meal) => {
-    const e = karta;
-    setKarta(null);
-    setNad(null);
+  const drop = (date: IsoDate, meal: Meal) => {
+    const e = card;
+    setCard(null);
+    setDropTarget(null);
     if (!e || date < data.today || (e.date === date && e.meal === meal)) return;
     onSave([{ op: "move", id: e.id, date, meal }], `„${entryValue(e, index).name}” → ${dayShort(date)} · ${mealOf(meal).label}`);
   };
-  // `meal` null: kafel pustego dnia, posiłek zostaje ten sam
-  const cel = (date: IsoDate, meal: Meal | null) => ({
+  // `meal` null: the empty-day tile, the meal stays the same
+  const goal = (date: IsoDate, meal: Meal | null) => ({
     onDragOver: (ev: React.DragEvent) => {
-      if (!karta || date < data.today) return;
+      if (!card || date < data.today) return;
       ev.preventDefault();
-      setNad(`${date}${meal}`);
+      setDropTarget(`${date}${meal}`);
     },
     onDragLeave: (ev: React.DragEvent) => {
-      if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setNad(null);
+      if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setDropTarget(null);
     },
     onDrop: (ev: React.DragEvent) => {
       ev.preventDefault();
-      if (karta) upusc(date, meal ?? karta.meal);
+      if (card) drop(date, meal ?? card.meal);
     },
   });
 
@@ -64,73 +64,73 @@ export function PlanGrid({ data, index, library, days, onSave }: { data: FoodDat
             </span>
           </div>
           {days.map((x, i) => (
-            <Naglowek key={x.date} day={x} today={data.today} kolumna={i + 2} />
+            <DayHeader key={x.date} day={x} today={data.today} column={i + 2} />
           ))}
         </div>
 
-        {MEALS.map((m, ri) => (
+        {MEALS.map((m, rowIndex) => (
           <div key={m.key} role="row" className="contents">
-            <div role="rowheader" style={{ gridColumn: 1, gridRow: ri + 2 }} className={cn(KOMORKA, "flex flex-col gap-0.5 border-l-0 py-3 pr-2 pl-6")}>
+            <div role="rowheader" style={{ gridColumn: 1, gridRow: rowIndex + 2 }} className={cn(CELL, "flex flex-col gap-0.5 border-l-0 py-3 pr-2 pl-6")}>
               <b className="text-[13px] leading-5 font-medium whitespace-nowrap">{m.label}</b>
               <span className="font-mono text-[11px] leading-5 text-muted-foreground">{formatClockTime(Math.floor(m.startMin / 60), m.startMin % 60, data.clock)}</span>
             </div>
             {days.map((x, i) => {
-              if (kopia?.ok && x === ostatni)
-                return ri > 0 ? null : (
+              if (copy?.ok && x === last)
+                return rowIndex > 0 ? null : (
                   <div
                     key={x.date}
                     role="gridcell"
                     aria-rowspan={4}
                     aria-label={dayShort(x.date)}
                     style={{ gridColumn: 8, gridRow: "2 / span 4" }}
-                    {...cel(x.date, null)}
-                    className={cn(KOMORKA, "flex flex-col items-center justify-center gap-2.5 px-3 py-4 text-center transition-colors", nad === `${x.date}null` && NAD)}
+                    {...goal(x.date, null)}
+                    className={cn(CELL, "flex flex-col items-center justify-center gap-2.5 px-3 py-4 text-center transition-colors", dropTarget === `${x.date}null` && DROP_TARGET)}
                   >
                     <b className="text-[13px] font-medium">{`${lastDay(data.weekStart).name} pusta`}</b>
                     <p className="m-0 text-xs leading-[17px] text-muted-foreground">
                       {`Zeszła ${lastDay(data.weekStart).name.toLowerCase()} (${dm(addDays(x.date, -7))}):`}
                       <br />
-                      {MEALS.map((y) => kopia.upsert.filter((e) => e.meal === y.key).map((e) => `${entryValue(e, index).name}${e.recipeId && e.qty !== 1 ? ` ${times(e.qty)}` : ""}`).join(", "))
+                      {MEALS.map((y) => copy.upsert.filter((e) => e.meal === y.key).map((e) => `${entryValue(e, index).name}${e.recipeId && e.qty !== 1 ? ` ${times(e.qty)}` : ""}`).join(", "))
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
-                    <span className="font-mono text-[11px] text-muted-foreground">{`${fmt(kopia.upsert.reduce((a, e) => a + entryValue(e, index).kcal, 0))} kcal / ${fmt(x.target.kcal)}`}</span>
+                    <span className="font-mono text-[11px] text-muted-foreground">{`${fmt(copy.upsert.reduce((a, e) => a + entryValue(e, index).kcal, 0))} kcal / ${fmt(x.target.kcal)}`}</span>
                     <Button
                       variant="outline"
                       size="sm"
                       className="h-auto min-h-8 w-full shrink border-black/10 bg-white px-2.5 py-1.5 text-[12.5px] leading-4 whitespace-normal"
-                      onClick={() => onSave(luka!.ops, `${lastDay(data.weekStart).name} uzupełniona jak ${dm(addDays(x.date, -7))}`)}
+                      onClick={() => onSave(gap!.ops, `${lastDay(data.weekStart).name} uzupełniona jak ${dm(addDays(x.date, -7))}`)}
                     >
                       <RotateCcw aria-hidden="true" className="size-3.5" />
                       Uzupełnij jak w zeszłym tygodniu
                     </Button>
                   </div>
                 );
-              const pozycje = mealEntries(data.entries, x.date, m.key);
+              const entryRows = mealEntries(data.entries, x.date, m.key);
               return (
                 <div
                   key={x.date}
                   role="gridcell"
                   aria-label={`${dayShort(x.date)} · ${m.label}`}
-                  style={{ gridColumn: i + 2, gridRow: ri + 2 }}
-                  {...cel(x.date, m.key)}
-                  className={cn(KOMORKA, "flex flex-col gap-1.5 p-2 transition-colors", x.date === data.today && DZIS, nad === `${x.date}${m.key}` && NAD)}
+                  style={{ gridColumn: i + 2, gridRow: rowIndex + 2 }}
+                  {...goal(x.date, m.key)}
+                  className={cn(CELL, "flex flex-col gap-1.5 p-2 transition-colors", x.date === data.today && TODAY, dropTarget === `${x.date}${m.key}` && DROP_TARGET)}
                 >
-                  {pozycje.map((e) => (
+                  {entryRows.map((e) => (
                     <PlanCard
                       key={e.id}
                       entry={e}
                       data={data}
                       index={index}
-                      dragged={karta?.id === e.id}
+                      dragged={card?.id === e.id}
                       onSave={onSave}
-                      onDrag={(co) => {
-                        setKarta(co);
-                        setNad(null);
+                      onDrag={(entry) => {
+                        setCard(entry);
+                        setDropTarget(null);
                       }}
                     />
                   ))}
-                  {canEdit(x.date, data.today, data.weekStart) && <PlanAdd date={x.date} meal={m.key} empty={!pozycje.length} data={data} index={index} library={library} onSave={onSave} />}
+                  {canEdit(x.date, data.today, data.weekStart) && <PlanAdd date={x.date} meal={m.key} empty={!entryRows.length} data={data} index={index} library={library} onSave={onSave} />}
                 </div>
               );
             })}
@@ -138,7 +138,7 @@ export function PlanGrid({ data, index, library, days, onSave }: { data: FoodDat
         ))}
 
         <div role="row" className="contents">
-          <div role="rowheader" style={{ gridColumn: 1, gridRow: 6 }} className={cn(KOMORKA, "flex items-center border-l-0 pl-6 font-mono text-[11px] tracking-[.05em] whitespace-nowrap text-muted-foreground")}>
+          <div role="rowheader" style={{ gridColumn: 1, gridRow: 6 }} className={cn(CELL, "flex items-center border-l-0 pl-6 font-mono text-[11px] tracking-[.05em] whitespace-nowrap text-muted-foreground")}>
             B · T · W
           </div>
           {days.map((x, i) => {
@@ -149,11 +149,11 @@ export function PlanGrid({ data, index, library, days, onSave }: { data: FoodDat
                 role="gridcell"
                 aria-label={`${dayShort(x.date)}: białko ${fmt(t.p)} g, tłuszcz ${fmt(t.f)} g, węglowodany ${fmt(t.c)} g`}
                 style={{ gridColumn: i + 2, gridRow: 6 }}
-                className={cn(KOMORKA, "flex items-center gap-1 overflow-hidden px-2.5 font-mono text-[11px] whitespace-nowrap text-[#52525b]", x.date === data.today && DZIS)}
+                className={cn(CELL, "flex items-center gap-1 overflow-hidden px-2.5 font-mono text-[11px] whitespace-nowrap text-[#52525b]", x.date === data.today && TODAY)}
               >
                 {(["p", "f", "c"] as const).map((k) => (
                   <Fragment key={k}>
-                    <i className="ml-0.5 size-1.5 flex-none rounded-[1px] first:ml-0" style={{ background: MAKRO[k] }} />
+                    <i className="ml-0.5 size-1.5 flex-none rounded-[1px] first:ml-0" style={{ background: MACRO_COLORS[k] }} />
                     {x.totals.count ? fmt(t[k]) : "—"}
                   </Fragment>
                 ))}
@@ -166,22 +166,22 @@ export function PlanGrid({ data, index, library, days, onSave }: { data: FoodDat
   );
 }
 
-// Kolejne id dla podglądu kopii, żeby pozycje się nie nadpisały
-function nowyNumer() {
+// Next ids for the copy preview, so entries do not overwrite each other
+function nextPreviewId() {
   let n = 0;
   return () => `kopia-${++n}`;
 }
 
-function Naglowek({ day: x, today, kolumna }: { day: PlanDay; today: IsoDate; kolumna: number }) {
+function DayHeader({ day: x, today, column }: { day: PlanDay; today: IsoDate; column: number }) {
   const { eaten, total, pending, pendingKcal } = x.totals;
   const need = x.target.kcal;
-  const czeka = pending.length > 0;
-  const ton = toneOf(total.kcal, need);
-  const [pelny, kreska, tlo] = TONES[czeka ? "wait" : ton];
-  const zjedzoneW = Math.min(100, (eaten.kcal / need) * 100);
-  const planW = Math.min(100 - zjedzoneW, ((czeka ? pendingKcal : total.kcal - eaten.kcal) / need) * 100);
-  const miniony = x.date < today;
-  const opisTreningu = x.trainings
+  const waiting = pending.length > 0;
+  const tone = toneOf(total.kcal, need);
+  const [solid, stripe, background] = TONES[waiting ? "wait" : tone];
+  const eatenWidth = Math.min(100, (eaten.kcal / need) * 100);
+  const planW = Math.min(100 - eatenWidth, ((waiting ? pendingKcal : total.kcal - eaten.kcal) / need) * 100);
+  const past = x.date < today;
+  const describeWorkout = x.trainings
     .map((t) =>
       t.missing
         ? `${t.title} · ${t.missing === "time" ? `uzupełnij ${t.kind === "run" ? "dystans" : "czas"} w Sporcie` : "podaj wagę w Profilu"}`
@@ -192,18 +192,18 @@ function Naglowek({ day: x, today, kolumna }: { day: PlanDay; today: IsoDate; ko
     <div
       role="columnheader"
       aria-label={`${dayDate(x.date)}${x.date === today ? ", dziś" : ""}`}
-      style={{ gridColumn: kolumna, gridRow: 1 }}
-      className={cn("flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-2.5 py-3", x.date === today && DZIS)}
+      style={{ gridColumn: column, gridRow: 1 }}
+      className={cn("flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-2.5 py-3", x.date === today && TODAY)}
     >
-      {/* Miniony dzień przygasa, chyba że coś czeka na potwierdzenie */}
-      <div className={cn("flex min-w-0 flex-col gap-1.5", miniony && !czeka && "opacity-95")}>
+      {/* A past day fades, unless something waits for confirmation */}
+      <div className={cn("flex min-w-0 flex-col gap-1.5", past && !waiting && "opacity-95")}>
         <span className="flex h-[18px] items-center justify-between gap-1.5">
           <b className="font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#18181b] uppercase">
             {dayShort(x.date)}
             <span className="ml-1 font-normal text-muted-foreground">{dm(x.date)}</span>
           </b>
           {x.date === today && <span className="inline-flex h-[18px] items-center rounded-[4px] bg-[#18181b] px-1.5 font-mono text-[11px] tracking-[.06em] text-white uppercase">dziś</span>}
-          {czeka && (
+          {waiting && (
             <span
               title={`${plPlural(pending.length, "posiłek", "posiłki", "posiłków")} do potwierdzenia · ${fmt(pendingKcal)} kcal`}
               className="inline-flex h-[18px] items-center rounded-[4px] bg-[#fff1e8] px-1.5 font-mono text-[11px] tracking-[.02em] whitespace-nowrap text-[#9a3412]"
@@ -213,7 +213,7 @@ function Naglowek({ day: x, today, kolumna }: { day: PlanDay; today: IsoDate; ko
           )}
         </span>
         {x.trainings.length ? (
-          <span title={opisTreningu} className="flex h-4 items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap text-[#c2410c]">
+          <span title={describeWorkout} className="flex h-4 items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap text-[#c2410c]">
             <Flame aria-hidden="true" className="size-3 flex-none" />
             <span className="truncate">{x.trainings[0].title}</span>
             {x.trainings.length > 1 && <span className="-ml-0.5 flex-none">{`+${x.trainings.length - 1}`}</span>}
@@ -229,16 +229,16 @@ function Naglowek({ day: x, today, kolumna }: { day: PlanDay; today: IsoDate; ko
         >
           <i
             className="absolute inset-y-0 rounded-full transition-[left,width] duration-500 motion-reduce:transition-none"
-            style={{ left: `${zjedzoneW}%`, width: `${planW}%`, background: `repeating-linear-gradient(135deg,${kreska} 0 3px,${tlo} 3px 6px)` }}
+            style={{ left: `${eatenWidth}%`, width: `${planW}%`, background: `repeating-linear-gradient(135deg,${stripe} 0 3px,${background} 3px 6px)` }}
           />
-          <i className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${zjedzoneW}%`, background: pelny }} />
+          <i className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${eatenWidth}%`, background: solid }} />
         </span>
         <span className="flex items-baseline justify-between gap-1 font-mono text-[11px] leading-5 whitespace-nowrap text-muted-foreground">
           <span>
-            <b className={cn("font-medium text-[#18181b]", total.kcal > 0 && (czeka ? "text-[#52525b]" : TEKST[ton]))}>{total.kcal ? fmt(total.kcal) : "—"}</b>
+            <b className={cn("font-medium text-[#18181b]", total.kcal > 0 && (waiting ? "text-[#52525b]" : TONE_TEXT[tone]))}>{total.kcal ? fmt(total.kcal) : "—"}</b>
             {` / ${fmt(need)}`}
           </span>
-          <span className={cn(!czeka && TEKST[ton])}>{czeka ? `+${fmt(pendingKcal)}` : total.kcal ? `${Math.round((total.kcal / need) * 100)}%` : ""}</span>
+          <span className={cn(!waiting && TONE_TEXT[tone])}>{waiting ? `+${fmt(pendingKcal)}` : total.kcal ? `${Math.round((total.kcal / need) * 100)}%` : ""}</span>
         </span>
       </div>
     </div>

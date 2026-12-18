@@ -1,4 +1,5 @@
-// Cele: kcal i makro. Osobno od model.ts, bo ten ciągnie bibliotekę produktów, a karta „Cele” w Ustawieniach jej nie potrzebuje.
+// Goals: kcal and macro. Separate from model.ts, which pulls in the product library that the Goals card in Settings
+// does not need.
 export type GoalKind = "cut" | "keep" | "bulk";
 
 export const GOALS: Record<GoalKind, { label: string; factor: number; protein: number; fat: number }> = {
@@ -15,5 +16,5 @@ export function autoMacro(goal: GoalKind, kg: number | null): { proteinG: number
 }
 
 export const goalKcal = (g: { baseKcal: number; goal: GoalKind }) => Math.round((g.baseKcal * GOALS[g.goal].factor) / 10) * 10;
-// Węgle to reszta kcal, w dół do 5 g; ujemne = białko i tłuszcz mają więcej kcal niż cel
+// Carbs are the rest of the kcal, rounded down to 5 g; negative = protein and fat have more kcal than the goal
 export const restCarbs = (kcal: number, proteinG: number, fatG: number) => Math.floor((kcal - 4 * proteinG - 9 * fatG) / 20) * 5;

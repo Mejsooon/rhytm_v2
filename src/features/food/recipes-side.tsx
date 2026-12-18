@@ -1,36 +1,36 @@
 "use client";
 
-// Prawa kolumna przepisów (CMNutritionRecipes, aside): 04 najczęściej gotowane, 05 ostatnio dodane, 06 jak liczymy makro
+// Right column of recipes (CMNutritionRecipes, aside): 04 most often cooked, 05 recently added, 06 how we count macro
 import { MONTHS } from "@/components/controls/calendar-math";
 import { Progress } from "@/components/ui/progress";
 import { dm } from "@/features/projects/model";
 import { cn } from "@/lib/utils";
-import { fmt, MealTile, PANEL, WEJSCIE } from "./food-ui";
+import { fmt, MealTile, PANEL, ENTRANCE } from "./food-ui";
 import { mealOf, type FoodData } from "./model";
-import { STOPKA } from "./recipes-table";
+import { FOOTER } from "./recipes-table";
 
-const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
-const LISTA = "m-0 flex list-none flex-col px-3 pt-2 pb-3";
-const POZYCJA = "grid min-h-12 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-black/[.07] px-3 py-1.5 first:border-t-0";
-const PUSTO = "m-0 px-6 py-4 text-[13px] leading-5 text-muted-foreground";
+const HEADER = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
+const LIST = "m-0 flex list-none flex-col px-3 pt-2 pb-3";
+const ITEM = "grid min-h-12 grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-black/[.07] px-3 py-1.5 first:border-t-0";
+const EMPTY = "m-0 px-6 py-4 text-[13px] leading-5 text-muted-foreground";
 
 export function RecipesSide({ data, addedId }: { data: FoodData; addedId: string | null }) {
-  const dzien = Number(data.today.slice(8));
+  const day = Number(data.today.slice(8));
   const top = data.recipes
     .filter((r) => r.cooked > 0)
     .sort((a, b) => b.cooked - a.cooked)
     .slice(0, 5);
-  const ostatnie = [
-    ...data.recipes.map((r) => ({ id: r.id, name: r.name, opis: `przepis · ${mealOf(r.meal).label}`, meal: r.meal, at: r.createdAt })),
-    ...data.products.map((p) => ({ id: p.id, name: p.name, opis: `produkt · ${fmt(p.per100.kcal)} kcal / 100 ${p.unit}`, meal: null, at: p.createdAt ?? "" })),
+  const recent = [
+    ...data.recipes.map((r) => ({ id: r.id, name: r.name, description: `przepis · ${mealOf(r.meal).label}`, meal: r.meal, at: r.createdAt })),
+    ...data.products.map((p) => ({ id: p.id, name: p.name, description: `produkt · ${fmt(p.per100.kcal)} kcal / 100 ${p.unit}`, meal: null, at: p.createdAt ?? "" })),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 5);
 
   return (
     <aside className="flex min-w-0 flex-col gap-4">
-      <section aria-labelledby="top-t" className={cn(PANEL, WEJSCIE, "[animation-delay:100ms]")}>
-        <div className={cn(NAGLOWEK, "gap-2 pr-4")}>
+      <section aria-labelledby="top-t" className={cn(PANEL, ENTRANCE, "[animation-delay:100ms]")}>
+        <div className={cn(HEADER, "gap-2 pr-4")}>
           <span id="top-t" className="kk whitespace-nowrap">
             {":: 04 · "}
             <b>Najczęściej gotowane</b>
@@ -38,9 +38,9 @@ export function RecipesSide({ data, addedId }: { data: FoodData; addedId: string
           <span className="kk truncate">{MONTHS[Number(data.today.slice(5, 7)) - 1]}</span>
         </div>
         {top.length > 0 ? (
-          <ul className={LISTA}>
+          <ul className={LIST}>
             {top.map((r) => (
-              <li key={r.id} className={POZYCJA}>
+              <li key={r.id} className={ITEM}>
                 <MealTile meal={r.meal} tone="soft" />
                 <span className="flex min-w-0 flex-col">
                   <b title={r.name} className="truncate text-[13.5px] leading-5 font-medium">
@@ -57,25 +57,26 @@ export function RecipesSide({ data, addedId }: { data: FoodData; addedId: string
             ))}
           </ul>
         ) : (
-          <p className={PUSTO}>Zjedz posiłek z przepisu, a pojawi się tutaj.</p>
+          <p className={EMPTY}>Zjedz posiłek z przepisu, a pojawi się tutaj.</p>
         )}
-        <p className={STOPKA}>{`z odhaczonych posiłków · ${dzien > 1 ? "1–" : ""}${dzien}.${data.today.slice(5, 7)}`}</p>
+        <p className={FOOTER}>{`z odhaczonych posiłków · ${day > 1 ? "1–" : ""}${day}.${data.today.slice(5, 7)}`}</p>
       </section>
 
-      <section aria-labelledby="new-t" className={cn(PANEL, WEJSCIE, "[animation-delay:140ms]")}>
-        <div className={NAGLOWEK}>
+      <section aria-labelledby="new-t" className={cn(PANEL, ENTRANCE, "[animation-delay:140ms]")}>
+        <div className={HEADER}>
           <span id="new-t" className="kk whitespace-nowrap">
             {":: 05 · "}
             <b>Ostatnio dodane</b>
           </span>
         </div>
-        {ostatnie.length > 0 ? (
-          <ul className={LISTA}>
-            {ostatnie.map((x) => {
-              // shortcut: dzień dodania w UTC, więc tuż po północy widać wczorajszy; dokładniej, gdy FoodData dostanie strefę
-              const dnia = x.at.slice(0, 10);
+        {recent.length > 0 ? (
+          <ul className={LIST}>
+            {recent.map((x) => {
+              // shortcut: the day added is in UTC, so just after midnight it shows yesterday; make it exact when
+              // FoodData gets a timezone
+              const dayEntries = x.at.slice(0, 10);
               return (
-                <li key={x.id} className={cn(POZYCJA, x.id === addedId && "rounded-[6px] bg-[#f3f7f4]")}>
+                <li key={x.id} className={cn(ITEM, x.id === addedId && "rounded-[6px] bg-[#f3f7f4]")}>
                   {x.meal ? (
                     <MealTile meal={x.meal} tone="soft" />
                   ) : (
@@ -87,20 +88,20 @@ export function RecipesSide({ data, addedId }: { data: FoodData; addedId: string
                     <b title={x.name} className="truncate text-[13.5px] leading-5 font-medium">
                       {x.name}
                     </b>
-                    <small className="truncate text-xs leading-4 text-muted-foreground">{x.opis}</small>
+                    <small className="truncate text-xs leading-4 text-muted-foreground">{x.description}</small>
                   </span>
-                  <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">{x.id === addedId || dnia === data.today ? "dziś" : dm(dnia)}</span>
+                  <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">{x.id === addedId || dayEntries === data.today ? "dziś" : dm(dayEntries)}</span>
                 </li>
               );
             })}
           </ul>
         ) : (
-          <p className={PUSTO}>Tu zobaczysz nowe przepisy i produkty.</p>
+          <p className={EMPTY}>Tu zobaczysz nowe przepisy i produkty.</p>
         )}
       </section>
 
-      <section aria-labelledby="how-t" className={cn(PANEL, WEJSCIE, "[animation-delay:180ms]")}>
-        <div className={NAGLOWEK}>
+      <section aria-labelledby="how-t" className={cn(PANEL, ENTRANCE, "[animation-delay:180ms]")}>
+        <div className={HEADER}>
           <span id="how-t" className="kk whitespace-nowrap">
             {":: 06 · "}
             <b>Jak liczymy makro</b>

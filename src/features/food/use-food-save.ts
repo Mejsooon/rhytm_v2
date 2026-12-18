@@ -1,6 +1,6 @@
 "use client";
 
-// Zapis talerza, planu i zakupów: ekran zmienia się od razu, zapisy idą po kolei, a toast ma „Cofnij”.
+// Saving the plate, plan and shopping: the screen changes at once, saves go in order, and the toast has "Cofnij".
 import { startTransition, useMemo, useOptimistic, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -9,74 +9,74 @@ import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import { changeEntries, setShopping, undoEntries, undoShopping } from "./entry-actions";
 import { allProducts, applyOps, foodIndex, type EntryOp, type FoodData } from "./model";
 
-type Zmiana = { ops: EntryOp[] } | { productId: string; shop: { atHome?: boolean; boughtQty?: number } };
+type Change = { ops: EntryOp[] } | { productId: string; shop: { atHome?: boolean; boughtQty?: number } };
 
-// `data`: dane z nałożonymi zmianami, które jeszcze się zapisują. `library`: produkty użytkownika i reszta biblioteki.
-export function useFoodSave(zSerwera: FoodData) {
+// `data`: data with the changes still being saved applied. `library`: the user's products and the rest of the library.
+export function useFoodSave(serverData: FoodData) {
   const router = useRouter();
   const undoToast = useUndoToast();
-  const library = useMemo(() => allProducts(zSerwera.products), [zSerwera.products]);
-  const index = useMemo(() => foodIndex({ ...zSerwera, products: library }), [zSerwera, library]);
+  const library = useMemo(() => allProducts(serverData.products), [serverData.products]);
+  const index = useMemo(() => foodIndex({ ...serverData, products: library }), [serverData, library]);
 
-  const policz = (stan: FoodData, ops: EntryOp[]) =>
-    applyOps(stan.entries, ops, { today: stan.today, weekStart: stan.weekStart, index, now: new Date().toISOString(), newId: () => crypto.randomUUID() });
-  const [data, pokaz] = useOptimistic(zSerwera, (stan: FoodData, z: Zmiana): FoodData => {
-    if ("ops" in z) {
-      const w = policz(stan, z.ops);
-      return w.ok ? { ...stan, entries: w.entries } : stan;
+  const compute = (state: FoodData, ops: EntryOp[]) =>
+    applyOps(state.entries, ops, { today: state.today, weekStart: state.weekStart, index, now: new Date().toISOString(), newId: () => crypto.randomUUID() });
+  const [data, applyOptimistic] = useOptimistic(serverData, (state: FoodData, change: Change): FoodData => {
+    if ("ops" in change) {
+      const result = compute(state, change.ops);
+      return result.ok ? { ...state, entries: result.entries } : state;
     }
-    const stary = stan.shopping.find((s) => s.productId === z.productId) ?? { productId: z.productId, atHome: false, boughtQty: 0, boughtAt: null };
-    const nowy = { ...stary, ...z.shop, ...(z.shop.boughtQty !== undefined && { boughtAt: z.shop.boughtQty > 0 ? new Date().toISOString() : null }) };
-    return { ...stan, shopping: [...stan.shopping.filter((s) => s !== stary), nowy] };
+    const previous = state.shopping.find((s) => s.productId === change.productId) ?? { productId: change.productId, atHome: false, boughtQty: 0, boughtAt: null };
+    const next = { ...previous, ...change.shop, ...(change.shop.boughtQty !== undefined && { boughtAt: change.shop.boughtQty > 0 ? new Date().toISOString() : null }) };
+    return { ...state, shopping: [...state.shopping.filter((s) => s !== previous), next] };
   });
 
-  // Ostatni zapis w kolejce i klucz ostatniej czynności, dopóki trwa: drugie kliknięcie w to samo przepada,
-  // ale „zjedz – cofnij – zjedz” zapisuje się w całości
-  const kolejka = useRef<Promise<unknown>>(Promise.resolve());
-  const ostatnia = useRef("");
+  // The last save in the queue and the key of the last action while it runs: a second click on the same thing is
+  // dropped, but "zjedz – cofnij – zjedz" saves in full
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const lastKey = useRef("");
 
-  function wykonaj<U>(klucz: string, zmiana: Zmiana, akcja: () => Promise<{ ok: true; undo: U } | { ok: false; message: string }>, tekst: string | null, cofnij: (u: U) => ReturnType<typeof undoEntries>) {
-    if (ostatnia.current === klucz) return Promise.resolve(false);
-    ostatnia.current = klucz;
-    const zapis = kolejka.current.then(() => akcja().catch(() => null));
-    kolejka.current = zapis;
-    let koniec!: (ok: boolean) => void;
-    const gotowe = new Promise<boolean>((r) => (koniec = r));
+  function run<U>(key: string, patch: Change, action: () => Promise<{ ok: true; undo: U } | { ok: false; message: string }>, text: string | null, undo: (u: U) => ReturnType<typeof undoEntries>) {
+    if (lastKey.current === key) return Promise.resolve(false);
+    lastKey.current = key;
+    const write = queue.current.then(() => action().catch(() => null));
+    queue.current = write;
+    let end!: (ok: boolean) => void;
+    const done = new Promise<boolean>((r) => (end = r));
     startTransition(async () => {
-      pokaz(zmiana);
-      const w = await zapis;
-      if (ostatnia.current === klucz) ostatnia.current = "";
-      koniec(w?.ok === true);
-      if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
-      else if (tekst !== null) {
-        undoToast(tekst, () => {
-          const u = kolejka.current.then(() => cofnij(w.undo));
-          kolejka.current = u.catch(() => null);
+      applyOptimistic(patch);
+      const result = await write;
+      if (lastKey.current === key) lastKey.current = "";
+      end(result?.ok === true);
+      if (!result?.ok) toast.error(result?.message ?? BLAD_ZAPISU);
+      else if (text !== null) {
+        undoToast(text, () => {
+          const u = queue.current.then(() => undo(result.undo));
+          queue.current = u.catch(() => null);
           return u;
-          // Jeden komunikat naraz: „Cofnij” ze starszego nadpisałoby nowszą zmianę
-        }, undefined, "odzywianie");
+          // One message at a time: "Cofnij" from an older one would overwrite a newer change
+        }, undefined, "food");
       }
       router.refresh();
     });
-    return gotowe;
+    return done;
   }
 
   return {
     data,
     library,
     index,
-    // tekst null = bez toastu. false = nie zapisano (komunikat już był).
-    save(ops: EntryOp[], tekst: string | null): Promise<boolean> {
+    // text null = no toast. false = not saved (the message was already shown).
+    save(ops: EntryOp[], text: string | null): Promise<boolean> {
       const zId = ops.map((o) => (o.op === "add" || o.op === "duplicate" ? { ...o, newId: crypto.randomUUID() } : o));
-      const w = policz(data, zId);
-      if (!w.ok) {
-        toast.error(w.message);
+      const result = compute(data, zId);
+      if (!result.ok) {
+        toast.error(result.message);
         return Promise.resolve(false);
       }
-      return wykonaj(JSON.stringify(ops), { ops: zId }, () => changeEntries(zId), tekst, undoEntries);
+      return run(JSON.stringify(ops), { ops: zId }, () => changeEntries(zId), text, undoEntries);
     },
-    shop(productId: string, shop: { atHome?: boolean; boughtQty?: number }, tekst: string | null): Promise<boolean> {
-      return wykonaj(JSON.stringify([productId, shop]), { productId, shop }, () => setShopping(productId, shop), tekst, undoShopping);
+    shop(productId: string, shop: { atHome?: boolean; boughtQty?: number }, text: string | null): Promise<boolean> {
+      return run(JSON.stringify([productId, shop]), { productId, shop }, () => setShopping(productId, shop), text, undoShopping);
     },
   };
 }

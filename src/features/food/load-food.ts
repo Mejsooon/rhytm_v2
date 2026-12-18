@@ -1,4 +1,4 @@
-// Dane Odżywiania z bazy. Odczyty bez górnej granicy idą stronami (PostgREST obcina odpowiedź do 1000 wierszy).
+// Food data from the database. Reads without an upper bound go in pages (PostgREST cuts a response at 1000 rows).
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
@@ -15,7 +15,7 @@ import type { Measure } from "./measures";
 import {
   entryValue,
   foodIndex,
-  MAKS_TYGODNI_W_PRZOD,
+  MAX_WEEKS_AHEAD,
   mealOf,
   weekDays,
   type Entry,
@@ -28,22 +28,22 @@ import {
   type Training,
 } from "./model";
 import type { EntryRow } from "./schemas";
-import { ZAKUP_DNI } from "./shopping";
+import { PURCHASE_DAYS } from "./shopping";
 
-type Baza = SupabaseClient<Database>;
-const STRONA = 1000;
+type Db = SupabaseClient<Database>;
+const PAGE_SIZE = 1000;
 
-async function wszystkie<T>(strona: (od: number, doo: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
-  const wynik: T[] = [];
-  for (let od = 0; ; od += STRONA) {
-    const { data, error } = await strona(od, od + STRONA - 1);
+async function all<T>(page: (start: number, end: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const result: T[] = [];
+  for (let start = 0; ; start += PAGE_SIZE) {
+    const { data, error } = await page(start, start + PAGE_SIZE - 1);
     if (error) throw new Error(error.message);
-    wynik.push(...(data ?? []));
-    if ((data ?? []).length < STRONA) return wynik;
+    result.push(...(data ?? []));
+    if ((data ?? []).length < PAGE_SIZE) return result;
   }
 }
 
-export async function loadFoodProfile(supabase: Baza, userId: string, now: Date = new Date()) {
+export async function loadFoodProfile(supabase: Db, userId: string, now: Date = new Date()) {
   const { data, error } = await supabase.from("profiles").select("timezone, week_start, clock, weight_kg").eq("user_id", userId).maybeSingle();
   if (error) throw new Error(error.message);
   const timezone = safeTimezone(data?.timezone);
@@ -102,27 +102,27 @@ export const toEntryRow = (e: Entry): EntryRow => ({
   created_at: e.createdAt,
 });
 
-export const loadEntries = async (supabase: Baza, userId: string, from: IsoDate, to: IsoDate): Promise<Entry[]> =>
+export const loadEntries = async (supabase: Db, userId: string, from: IsoDate, to: IsoDate): Promise<Entry[]> =>
   (
-    await wszystkie((od, doo) =>
-      supabase.from("food_entries").select("*").eq("user_id", userId).gte("date", from).lte("date", to).order("date").order("id").range(od, doo),
+    await all((start, end) =>
+      supabase.from("food_entries").select("*").eq("user_id", userId).gte("date", from).lte("date", to).order("date").order("id").range(start, end),
     )
   ).map(toEntry);
 
-// Produkty i przepisy razem z usuniętymi: stare pozycje wciąż je pokazują. `cooked` liczy loadFood.
-export async function loadCatalog(supabase: Baza, userId: string): Promise<Pick<FoodData, "products" | "recipes" | "gone">> {
-  const [produkty, przepisy, skladniki] = await Promise.all([
-    wszystkie((od, doo) => supabase.from("food_products").select("*").eq("user_id", userId).order("id").range(od, doo)),
-    wszystkie((od, doo) => supabase.from("food_recipes").select("*").eq("user_id", userId).order("id").range(od, doo)),
-    wszystkie((od, doo) => supabase.from("food_recipe_items").select("*").eq("user_id", userId).order("recipe_id").order("position").order("id").range(od, doo)),
+// Products and recipes together with deleted ones: old entries still show them. loadFood counts `cooked`.
+export async function loadCatalog(supabase: Db, userId: string): Promise<Pick<FoodData, "products" | "recipes" | "gone">> {
+  const [products, recipes, ingredients] = await Promise.all([
+    all((start, end) => supabase.from("food_products").select("*").eq("user_id", userId).order("id").range(start, end)),
+    all((start, end) => supabase.from("food_recipes").select("*").eq("user_id", userId).order("id").range(start, end)),
+    all((start, end) => supabase.from("food_recipe_items").select("*").eq("user_id", userId).order("recipe_id").order("position").order("id").range(start, end)),
   ]);
-  const wPrzepisie = new Map<string, Recipe["items"]>();
-  for (const s of skladniki) {
-    const lista = wPrzepisie.get(s.recipe_id) ?? [];
-    lista.push({ productId: s.product_id, qty: s.qty, inMeasure: s.in_measure });
-    wPrzepisie.set(s.recipe_id, lista);
+  const byRecipe = new Map<string, Recipe["items"]>();
+  for (const s of ingredients) {
+    const list = byRecipe.get(s.recipe_id) ?? [];
+    list.push({ productId: s.product_id, qty: s.qty, inMeasure: s.in_measure });
+    byRecipe.set(s.recipe_id, list);
   }
-  const przepis = (r: (typeof przepisy)[number]): Recipe => ({
+  const recipe = (r: (typeof recipes)[number]): Recipe => ({
     id: r.id,
     name: r.name,
     meal: r.meal as Meal,
@@ -130,26 +130,26 @@ export async function loadCatalog(supabase: Baza, userId: string): Promise<Pick<
     servings: r.servings,
     steps: r.steps,
     favorite: r.favorite,
-    items: wPrzepisie.get(r.id) ?? [],
+    items: byRecipe.get(r.id) ?? [],
     createdAt: r.created_at,
     cooked: 0,
   });
   return {
-    products: produkty.filter((p) => !p.deleted_at).map(toProduct),
-    recipes: przepisy.filter((r) => !r.deleted_at).map(przepis),
-    gone: { products: produkty.filter((p) => p.deleted_at).map(toProduct), recipes: przepisy.filter((r) => r.deleted_at).map(przepis) },
+    products: products.filter((p) => !p.deleted_at).map(toProduct),
+    recipes: recipes.filter((r) => !r.deleted_at).map(recipe),
+    gone: { products: products.filter((p) => p.deleted_at).map(toProduct), recipes: recipes.filter((r) => r.deleted_at).map(recipe) },
   };
 }
 
-// Treningi dnia z kcal, które dokładają do zapotrzebowania
+// The day's workouts with the kcal they add to the need
 async function loadTrainings(
-  supabase: Baza,
+  supabase: Db,
   userId: string,
   from: IsoDate,
   to: IsoDate,
-  profil: Awaited<ReturnType<typeof loadFoodProfile>>,
+  profile: Awaited<ReturnType<typeof loadFoodProfile>>,
 ): Promise<FoodData["trainings"]> {
-  const [sesjeRes, szablonyRes, pozycjeRes, pominieciaRes, rodzajeRes] = await Promise.all([
+  const [sessionsRes, templatesRes, templateItemsRes, skipsRes, kindsRes] = await Promise.all([
     supabase
       .from("sport_sessions")
       .select("*")
@@ -161,91 +161,91 @@ async function loadTrainings(
     supabase.from("template_skips").select("*").eq("user_id", userId).gte("date", from).lte("date", to),
     supabase.from("activity_kinds").select("name, color, has_distance").eq("user_id", userId),
   ]);
-  for (const w of [sesjeRes, szablonyRes, pozycjeRes, pominieciaRes, rodzajeRes]) if (w.error) throw new Error(w.error.message);
-  const sesje = (sesjeRes.data ?? []) as SessionRow[];
-  const biegi = sesje.filter((s) => s.type === "run").map((s) => s.id);
-  const [biegiRes, aktywnosci] = await Promise.all([
-    biegi.length ? supabase.from("runs").select("*").eq("user_id", userId).in("session_id", biegi) : { data: [], error: null },
-    loadActivities(supabase, userId, sesje),
+  for (const w of [sessionsRes, templatesRes, templateItemsRes, skipsRes, kindsRes]) if (w.error) throw new Error(w.error.message);
+  const sessions = (sessionsRes.data ?? []) as SessionRow[];
+  const runIds = sessions.filter((s) => s.type === "run").map((s) => s.id);
+  const [runsRes, activities] = await Promise.all([
+    runIds.length ? supabase.from("runs").select("*").eq("user_id", userId).in("session_id", runIds) : { data: [], error: null },
+    loadActivities(supabase, userId, sessions),
   ]);
-  if (biegiRes.error) throw new Error(biegiRes.error.message);
+  if (runsRes.error) throw new Error(runsRes.error.message);
 
-  const rodzaje = (rodzajeRes.data ?? []) as ActivityKindRow[];
-  const szablony = (szablonyRes.data ?? []) as TemplateRow[];
+  const kinds = (kindsRes.data ?? []) as ActivityKindRow[];
+  const templates = (templatesRes.data ?? []) as TemplateRow[];
   const items = [
-    ...sessionItems(sesje, (biegiRes.data ?? []) as RunRow[], aktywnosci, rodzaje),
-    ...templateOccurrences(szablony, pozycjeRes.data ?? [], pominieciaRes.data ?? [], sesje, from, to),
+    ...sessionItems(sessions, (runsRes.data ?? []) as RunRow[], activities, kinds),
+    ...templateOccurrences(templates, templateItemsRes.data ?? [], skipsRes.data ?? [], sessions, from, to),
   ];
-  const wynik: Record<IsoDate, Training[]> = {};
+  const result: Record<IsoDate, Training[]> = {};
   for (const i of items.filter((x) => x.date >= from && x.date <= to).sort((a, b) => a.startMin - b.startMin)) {
-    const status = sportStatus(i, profil);
+    const status = sportStatus(i, profile);
     if (status === "missed") continue;
-    (wynik[i.date] ??= []).push({
+    (result[i.date] ??= []).push({
       key: i.key,
       title: i.title,
       kind: i.kind,
-      ...sessionBurn(i, profil, profil.weightKg, rodzaje),
+      ...sessionBurn(i, profile, profile.weightKg, kinds),
       status,
       startMin: i.startMin,
       durationMin: i.durationMin,
       href: sportItemHref(i),
     });
   }
-  return wynik;
+  return result;
 }
 
-// Wszystkie trzy ekrany. Zakres: bieżący miesiąc (liczniki), 31 dni wstecz (zużycie zakupów), oglądany tydzień
-// z poprzednim i następnym oraz 7 dni od dziś. Dawny tydzień czyta się osobno, bez wszystkiego, co było po nim.
-export async function loadFood(supabase: Baza, userId: string, { week = 0, now = new Date() }: { week?: number; now?: Date } = {}): Promise<FoodData> {
-  const profil = await loadFoodProfile(supabase, userId, now);
-  const { today, weekStart } = profil;
-  const tydzien = Number.isInteger(week) ? Math.min(MAKS_TYGODNI_W_PRZOD, Math.max(-520, week)) : 0;
-  const miesiac = `${today.slice(0, 7)}-01`;
-  const biezace = [[miesiac, addDays(today, -ZAKUP_DNI - 1)].sort()[0], [addDays(today, 6), weekDays(today, weekStart, 1)[6]].sort()[1]];
-  const ogladane = [weekDays(today, weekStart, tydzien - 1)[0], weekDays(today, weekStart, tydzien + 1)[6]];
-  const zakresy = ogladane[1] < biezace[0] ? [biezace, ogladane] : [[[biezace[0], ogladane[0]].sort()[0], [biezace[1], ogladane[1]].sort()[1]]];
+// All three screens. Range: the current month (counters), 31 days back (purchase use), the viewed week with the
+// previous and next one, and 7 days from today. An old week is read separately, without everything after it.
+export async function loadFood(supabase: Db, userId: string, { week = 0, now = new Date() }: { week?: number; now?: Date } = {}): Promise<FoodData> {
+  const profile = await loadFoodProfile(supabase, userId, now);
+  const { today, weekStart } = profile;
+  const clampedWeek = Number.isInteger(week) ? Math.min(MAX_WEEKS_AHEAD, Math.max(-520, week)) : 0;
+  const month = `${today.slice(0, 7)}-01`;
+  const currentRange = [[month, addDays(today, -PURCHASE_DAYS - 1)].sort()[0], [addDays(today, 6), weekDays(today, weekStart, 1)[6]].sort()[1]];
+  const viewedRange = [weekDays(today, weekStart, clampedWeek - 1)[0], weekDays(today, weekStart, clampedWeek + 1)[6]];
+  const ranges = viewedRange[1] < currentRange[0] ? [currentRange, viewedRange] : [[[currentRange[0], viewedRange[0]].sort()[0], [currentRange[1], viewedRange[1]].sort()[1]]];
 
-  const [katalog, pozycje, treningi, celeRes, zakupy] = await Promise.all([
+  const [catalog, entryRows, workouts, goalsRes, shopRows] = await Promise.all([
     loadCatalog(supabase, userId),
-    Promise.all(zakresy.map(([from, to]) => loadEntries(supabase, userId, from, to))),
-    Promise.all(zakresy.map(([from, to]) => loadTrainings(supabase, userId, from, to, profil))),
-    supabase.from("food_goals").select("*").eq("user_id", userId).order("valid_from", { ascending: false }).limit(STRONA),
-    wszystkie((od, doo) => supabase.from("food_shopping").select("*").eq("user_id", userId).order("product_id").range(od, doo)),
+    Promise.all(ranges.map(([from, to]) => loadEntries(supabase, userId, from, to))),
+    Promise.all(ranges.map(([from, to]) => loadTrainings(supabase, userId, from, to, profile))),
+    supabase.from("food_goals").select("*").eq("user_id", userId).order("valid_from", { ascending: false }).limit(PAGE_SIZE),
+    all((start, end) => supabase.from("food_shopping").select("*").eq("user_id", userId).order("product_id").range(start, end)),
   ]);
-  if (celeRes.error) throw new Error(celeRes.error.message);
+  if (goalsRes.error) throw new Error(goalsRes.error.message);
 
-  const entries = pozycje.flat();
-  const trainings: FoodData["trainings"] = Object.assign({}, ...treningi);
-  const zjedzone = new Map<string, number>();
-  for (const e of entries) if (e.recipeId && e.status === "eaten" && e.date >= miesiac && e.date <= today) zjedzone.set(e.recipeId, (zjedzone.get(e.recipeId) ?? 0) + 1);
+  const entries = entryRows.flat();
+  const trainings: FoodData["trainings"] = Object.assign({}, ...workouts);
+  const eaten = new Map<string, number>();
+  for (const e of entries) if (e.recipeId && e.status === "eaten" && e.date >= month && e.date <= today) eaten.set(e.recipeId, (eaten.get(e.recipeId) ?? 0) + 1);
 
   return {
-    ...profil,
-    week: tydzien,
-    goals: (celeRes.data ?? []).map(
+    ...profile,
+    week: clampedWeek,
+    goals: (goalsRes.data ?? []).map(
       (g): Goal => ({ validFrom: g.valid_from, baseKcal: g.base_kcal, goal: g.goal as GoalKind, own: g.own, proteinG: g.protein_g, fatG: g.fat_g }),
     ),
-    ...katalog,
-    recipes: katalog.recipes.map((r) => ({ ...r, cooked: zjedzone.get(r.id) ?? 0 })),
+    ...catalog,
+    recipes: catalog.recipes.map((r) => ({ ...r, cooked: eaten.get(r.id) ?? 0 })),
     entries,
     trainings,
-    shopping: zakupy.map((s) => ({ productId: s.product_id, atHome: s.at_home, boughtQty: s.bought_qty, boughtAt: s.bought_at })),
+    shopping: shopRows.map((s) => ({ productId: s.product_id, atHome: s.at_home, boughtQty: s.bought_qty, boughtAt: s.bought_at })),
   };
 }
 
-export async function loadRecipeCount(supabase: Baza, userId: string): Promise<number> {
+export async function loadRecipeCount(supabase: Db, userId: string): Promise<number> {
   const { count, error } = await supabase.from("food_recipes").select("id", { count: "exact", head: true }).eq("user_id", userId).is("deleted_at", null);
   if (error) throw new Error(error.message);
   return count ?? 0;
 }
 
 export type MealToConfirm = { id: string; meal: string; name: string; kcal: number };
-// Niezjedzone i niepominięte posiłki dnia, do „Podsumuj dzień”
-export async function loadMealsToConfirm(supabase: Baza, userId: string, date: IsoDate): Promise<MealToConfirm[]> {
-  const pozycje = (await loadEntries(supabase, userId, date, date)).filter((e) => e.status === "plan");
-  if (!pozycje.length) return [];
+// Uneaten and unskipped meals of the day, for "Podsumuj dzień"
+export async function loadMealsToConfirm(supabase: Db, userId: string, date: IsoDate): Promise<MealToConfirm[]> {
+  const entryRows = (await loadEntries(supabase, userId, date, date)).filter((e) => e.status === "plan");
+  if (!entryRows.length) return [];
   const index = foodIndex(await loadCatalog(supabase, userId));
-  return pozycje
+  return entryRows
     .sort((a, b) => mealOf(a.meal).startMin - mealOf(b.meal).startMin || a.position - b.position)
     .map((e) => {
       const { name, kcal } = entryValue(e, index);

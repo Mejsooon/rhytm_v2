@@ -12,20 +12,20 @@ import { useFoodSave } from "./use-food-save";
 
 beforeEach(() => vi.resetAllMocks());
 
-it("powtórzone kliknięcie przepada, a zjedz – cofnij – zjedz zapisuje się po kolei", async () => {
-  const dane = foodData();
-  const id = dane.entries.find((e) => e.date === dane.today && e.recipeId === "kur")!.id;
-  const zwolnij: (() => void)[] = [];
-  changeEntries.mockImplementation(() => new Promise((ok) => zwolnij.push(() => ok({ ok: true, undo: { upsert: [], remove: [] } }))));
-  const { result } = renderHook(() => useFoodSave(dane));
-  const stan = (status: "eaten" | "plan"): EntryOp[] => [{ op: "status", id, status }];
+it("a repeated click is dropped, and eat – undo – eat saves in order", async () => {
+  const data = foodData();
+  const id = data.entries.find((e) => e.date === data.today && e.recipeId === "kur")!.id;
+  const releases: (() => void)[] = [];
+  changeEntries.mockImplementation(() => new Promise((ok) => releases.push(() => ok({ ok: true, undo: { upsert: [], remove: [] } }))));
+  const { result } = renderHook(() => useFoodSave(data));
+  const state = (status: "eaten" | "plan"): EntryOp[] => [{ op: "status", id, status }];
 
   await act(async () => {
-    void result.current.save(stan("eaten"), "a");
-    void result.current.save(stan("eaten"), "a");
-    void result.current.save(stan("plan"), "b");
-    void result.current.save(stan("eaten"), "c");
+    void result.current.save(state("eaten"), "a");
+    void result.current.save(state("eaten"), "a");
+    void result.current.save(state("plan"), "b");
+    void result.current.save(state("eaten"), "c");
   });
-  for (let i = 0; i < 3; i++) await act(async () => zwolnij[i]());
+  for (let i = 0; i < 3; i++) await act(async () => releases[i]());
   expect(changeEntries.mock.calls.map(([o]) => o[0].status)).toEqual(["eaten", "plan", "eaten"]);
 });

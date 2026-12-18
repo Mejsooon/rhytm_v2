@@ -1,6 +1,6 @@
 "use client";
 
-// Karta „Przepisy” (CMNutritionRecipes, :: 02): zakładki, szukanie także w składnikach i tabela z sortowaniem.
+// The "Przepisy" card (CMNutritionRecipes, :: 02): tabs, search also in ingredients and a sortable table.
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Plus, Search, Star } from "lucide-react";
 
@@ -8,23 +8,23 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { fmt, MAKRO, MealTile, PANEL, WEJSCIE } from "./food-ui";
+import { fmt, MACRO_COLORS, MealTile, PANEL, ENTRANCE } from "./food-ui";
 import { plain } from "./library";
 import { mealOf, recipeMacro, type FoodIndex, type Macro, type Meal, type Recipe } from "./model";
 
-export const skladniki = (n: number) => plPlural(n, "składnik", "składniki", "składników");
+export const ingredients = (n: number) => plPlural(n, "składnik", "składniki", "składników");
 export const TH =
   "h-10 border-b border-black/[.07] bg-[#fafafa] px-1.5 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-4";
-export const TD = "border-t border-black/[.07] px-1.5 py-0 whitespace-nowrap group-first/w:border-t-0 first:pl-6 last:pr-4";
-export const LICZBA = "text-right font-mono text-[12.5px] text-[#3f3f46] tabular-nums";
-export const NOWY = "bg-[#f3f7f4] first:shadow-[inset_3px_0_0_#3f7350]";
-export const STOPKA = "m-0 flex min-h-12 items-center justify-between gap-3 border-t border-black/[.07] px-6 py-2.5 font-mono text-[11.5px] leading-5 text-muted-foreground";
-export const DODAJ = "h-7 gap-1 rounded-[6px] border-black/10 bg-white text-[12.5px] shadow-xs hover:bg-[#f6f6f6] has-[>svg]:px-2";
-// Nazwa jest przyciskiem, a klik w nią obsługuje cały wiersz
-export const NAZWA =
-  "min-w-0 cursor-pointer truncate rounded-sm border-0 bg-transparent p-0 text-left font-medium text-[#18181b] underline-offset-3 outline-none group-hover/w:underline focus-visible:shadow-focus";
+export const TD = "border-t border-black/[.07] px-1.5 py-0 whitespace-nowrap group-first/row:border-t-0 first:pl-6 last:pr-4";
+export const NUMBER = "text-right font-mono text-[12.5px] text-[#3f3f46] tabular-nums";
+export const HIGHLIGHT = "bg-[#f3f7f4] first:shadow-[inset_3px_0_0_#3f7350]";
+export const FOOTER = "m-0 flex min-h-12 items-center justify-between gap-3 border-t border-black/[.07] px-6 py-2.5 font-mono text-[11.5px] leading-5 text-muted-foreground";
+export const ADD_BUTTON = "h-7 gap-1 rounded-[6px] border-black/10 bg-white text-[12.5px] shadow-xs hover:bg-[#f6f6f6] has-[>svg]:px-2";
+// The name is a button, and the whole row handles a click on it
+export const NAME_BUTTON =
+  "min-w-0 cursor-pointer truncate rounded-sm border-0 bg-transparent p-0 text-left font-medium text-[#18181b] underline-offset-3 outline-none group-hover/row:underline focus-visible:shadow-focus";
 
-// Udział białka, tłuszczu i węgli w kcal
+// Share of protein, fat and carbs in kcal
 export function MacroBar({ m, label }: { m: Pick<Macro, "p" | "f" | "c">; label?: string }) {
   return (
     <span {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })} className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-black/[.05]">
@@ -32,7 +32,7 @@ export function MacroBar({ m, label }: { m: Pick<Macro, "p" | "f" | "c">; label?
         <i
           key={k}
           className="block h-full basis-0 transition-[flex-grow] duration-500 ease-[cubic-bezier(.16,1,.3,1)]"
-          style={{ flexGrow: m[k] * kcal, background: MAKRO[k] }}
+          style={{ flexGrow: m[k] * kcal, background: MACRO_COLORS[k] }}
         />
       ))}
     </span>
@@ -75,41 +75,41 @@ export function SearchField({ value, onChange, placeholder, label }: { value: st
   );
 }
 
-// Kafel, nazwa, posiłek i liczba składników; tak samo w podglądzie w oknie przepisu
+// Tile, name, meal and number of ingredients; the same in the preview in the recipe dialog
 export function RecipeName({ name, meal, items, button = false }: { name: string; meal: Meal; items: number; button?: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <MealTile meal={meal} tone="soft" size={32} />
       <span className="flex min-w-0 flex-1 flex-col items-start">
         {button ? (
-          <button type="button" title={name} className={cn(NAZWA, "max-w-full leading-5")}>
+          <button type="button" title={name} className={cn(NAME_BUTTON, "max-w-full leading-5")}>
             {name}
           </button>
         ) : (
           <b className="max-w-full truncate leading-5 font-medium">{name}</b>
         )}
-        <small className="max-w-full truncate text-xs leading-4 text-muted-foreground">{`${mealOf(meal).label} · ${skladniki(items)}`}</small>
+        <small className="max-w-full truncate text-xs leading-4 text-muted-foreground">{`${mealOf(meal).label} · ${ingredients(items)}`}</small>
       </span>
     </span>
   );
 }
 
-const ZAKLADKI: [klucz: Meal | "all" | "fav", nazwa: string][] = [
+const TABS: [key: Meal | "all" | "fav", label: string][] = [
   ["all", "Wszystkie"],
   ...(["br", "lu", "di", "sn"] as const).map((k): [Meal, string] => [k, mealOf(k).label]),
   ["fav", "Ulubione"],
 ];
 
-type Klucz = "name" | "kcal" | "p" | "f" | "c" | "time" | "cooked";
-type Kolumna = [klucz: Klucz, nazwa: string, opis: string, szerokosc: string];
-const PRZED: Kolumna[] = [
+type SortKey = "name" | "kcal" | "p" | "f" | "c" | "time" | "cooked";
+type Column = [key: SortKey, label: string, description: string, width: string];
+const LEADING: Column[] = [
   ["name", "Przepis", "nazwa", ""],
   ["kcal", "kcal", "kcal na porcję", "w-14"],
   ["p", "B", "białko", "w-11"],
   ["f", "T", "tłuszcz", "w-11"],
   ["c", "W", "węglowodany", "w-11"],
 ];
-const PO: Kolumna[] = [
+const TRAILING: Column[] = [
   ["time", "Czas", "czas", "w-[60px]"],
   ["cooked", "Gotow.", "najczęściej gotowane", "w-16"],
 ];
@@ -125,49 +125,49 @@ export function RecipesTable({
 }: {
   recipes: Recipe[];
   index: FoodIndex;
-  // Właśnie dodany przepis: podświetlony, a filtry wracają na początek, żeby było go widać
+  // A just added recipe: highlighted, and the filters go back to the start so it is visible
   addedId: string | null;
   onOpen: (r: Recipe) => void;
   onFavorite: (r: Recipe) => void;
   onToday: (r: Recipe) => void;
   onNew: () => void;
 }) {
-  const [stan, setStan] = useState<{ dodany: string | null; zakladka: Meal | "all" | "fav"; szukane: string }>({ dodany: addedId, zakladka: "all", szukane: "" });
-  if (stan.dodany !== addedId) setStan({ dodany: addedId, zakladka: "all", szukane: "" });
-  const [sort, setSort] = useState<{ k: Klucz; d: 1 | -1 }>({ k: "cooked", d: -1 });
+  const [state, setState] = useState<{ added: string | null; tab: Meal | "all" | "fav"; search: string }>({ added: addedId, tab: "all", search: "" });
+  if (state.added !== addedId) setState({ added: addedId, tab: "all", search: "" });
+  const [sort, setSort] = useState<{ k: SortKey; d: 1 | -1 }>({ k: "cooked", d: -1 });
 
-  const wZakladce = (r: Recipe, z: Meal | "all" | "fav") => z === "all" || (z === "fav" ? r.favorite : r.meal === z);
-  const fraza = plain(stan.szukane.trim());
-  const wiersze = recipes
-    .filter((r) => wZakladce(r, stan.zakladka) && [r.name, ...r.items.map((i) => index.products.get(i.productId)?.name ?? "")].some((t) => plain(t).includes(fraza)))
+  const inTab = (r: Recipe, tab: Meal | "all" | "fav") => tab === "all" || (tab === "fav" ? r.favorite : r.meal === tab);
+  const query = plain(state.search.trim());
+  const rows = recipes
+    .filter((r) => inTab(r, state.tab) && [r.name, ...r.items.map((i) => index.products.get(i.productId)?.name ?? "")].some((t) => plain(t).includes(query)))
     .map((r) => {
       const m = recipeMacro(r, index.products);
       return { r, m, v: { kcal: m.kcal, p: m.p, f: m.f, c: m.c, time: r.timeMin, cooked: r.cooked } };
     })
     .sort((a, b) => (sort.k === "name" ? a.r.name.localeCompare(b.r.name, "pl") : a.v[sort.k] - b.v[sort.k]) * sort.d || b.r.cooked - a.r.cooked);
 
-  const naglowek = ([k, nazwa, opis, szerokosc]: Kolumna) => {
-    const Strzalka = sort.k === k && sort.d > 0 ? ChevronUp : ChevronDown;
+  const header = ([k, name, description, width]: Column) => {
+    const SortIcon = sort.k === k && sort.d > 0 ? ChevronUp : ChevronDown;
     return (
-      <th key={k} scope="col" aria-sort={sort.k !== k ? "none" : sort.d > 0 ? "ascending" : "descending"} className={cn(TH, szerokosc, k !== "name" && "text-right")}>
+      <th key={k} scope="col" aria-sort={sort.k !== k ? "none" : sort.d > 0 ? "ascending" : "descending"} className={cn(TH, width, k !== "name" && "text-right")}>
         <button
           type="button"
-          aria-label={`Sortuj: ${opis}`}
+          aria-label={`Sortuj: ${description}`}
           onClick={() => setSort({ k, d: sort.k === k ? (sort.d > 0 ? -1 : 1) : k === "name" ? 1 : -1 })}
           className={cn(
             "inline-flex h-6 cursor-pointer items-center gap-[3px] rounded-sm border-0 bg-transparent p-0 tracking-[inherit] uppercase outline-none hover:text-[#18181b] focus-visible:shadow-focus",
             sort.k === k ? "text-[#18181b]" : "[&_svg]:opacity-35",
           )}
         >
-          {nazwa}
-          <Strzalka aria-hidden="true" strokeWidth={2.5} className="size-2.5 flex-none" />
+          {name}
+          <SortIcon aria-hidden="true" strokeWidth={2.5} className="size-2.5 flex-none" />
         </button>
       </th>
     );
   };
 
   return (
-    <section aria-labelledby="rc-t" className={cn(PANEL, WEJSCIE, "[animation-delay:80ms]")}>
+    <section aria-labelledby="rc-t" className={cn(PANEL, ENTRANCE, "[animation-delay:80ms]")}>
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
         <span id="rc-t" className="kk whitespace-nowrap">
           {":: 02 · "}
@@ -175,7 +175,7 @@ export function RecipesTable({
           {` · ${recipes.length}`}
         </span>
         {recipes.length > 0 && (
-          <SearchField placeholder="Przepis lub składnik" label="Szukaj przepisu lub składnika" value={stan.szukane} onChange={(szukane) => setStan({ ...stan, szukane })} />
+          <SearchField placeholder="Przepis lub składnik" label="Szukaj przepisu lub składnika" value={state.search} onChange={(search) => setState({ ...state, search })} />
         )}
       </div>
 
@@ -191,37 +191,37 @@ export function RecipesTable({
       ) : (
         <>
           <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-3">
-            <Tabs value={stan.zakladka} onValueChange={(v) => setStan({ ...stan, zakladka: v as Meal | "all" | "fav" })}>
+            <Tabs value={state.tab} onValueChange={(v) => setState({ ...state, tab: v as Meal | "all" | "fav" })}>
               <TabsList aria-label="Posiłek" className="h-auto! justify-start gap-0.5 rounded-[6px] bg-black/[.05]">
-                {ZAKLADKI.map(([k, nazwa]) => (
+                {TABS.map(([k, name]) => (
                   <TabsTrigger
                     key={k}
                     value={k}
-                    aria-controls="rc-lista"
+                    aria-controls="rc-list"
                     className="h-7 flex-none cursor-pointer rounded-[4px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
                   >
-                    {`${nazwa} `}
-                    <span className="font-mono text-[11px] text-muted-foreground">{recipes.filter((r) => wZakladce(r, k)).length}</span>
+                    {`${name} `}
+                    <span className="font-mono text-[11px] text-muted-foreground">{recipes.filter((r) => inTab(r, k)).length}</span>
                   </TabsTrigger>
                 ))}
               </TabsList>
             </Tabs>
             <span className="kk min-w-0 truncate">
-              {/* Na laptopie obok zakładek mieści się tylko sam porządek */}
+              {/* On a laptop only the sort order fits next to the tabs */}
               <span className="max-[1500px]:hidden">{"sortuj: "}</span>
-              <b>{`${[...PRZED, ...PO].find((x) => x[0] === sort.k)![2]} ${sort.d < 0 ? "↓" : "↑"}`}</b>
+              <b>{`${[...LEADING, ...TRAILING].find((x) => x[0] === sort.k)![2]} ${sort.d < 0 ? "↓" : "↑"}`}</b>
             </span>
           </div>
-          <div id="rc-lista" role="tabpanel" aria-label={ZAKLADKI.find((z) => z[0] === stan.zakladka)![1]} className="overflow-x-auto">
-            {wiersze.length > 0 ? (
+          <div id="rc-list" role="tabpanel" aria-label={TABS.find((tab) => tab[0] === state.tab)![1]} className="overflow-x-auto">
+            {rows.length > 0 ? (
               <table className="w-full min-w-[740px] table-fixed border-collapse text-sm">
                 <thead>
                   <tr>
-                    {PRZED.map(naglowek)}
+                    {LEADING.map(header)}
                     <th scope="col" className={cn(TH, "w-[66px]")}>
                       Makro
                     </th>
-                    {PO.map(naglowek)}
+                    {TRAILING.map(header)}
                     <th scope="col" className={cn(TH, "w-12 text-center")}>
                       Ulub.
                     </th>
@@ -231,22 +231,22 @@ export function RecipesTable({
                   </tr>
                 </thead>
                 <tbody>
-                  {wiersze.map(({ r, m }) => {
-                    const td = cn(TD, "h-[52px]", r.id === addedId && NOWY);
+                  {rows.map(({ r, m }) => {
+                    const td = cn(TD, "h-[52px]", r.id === addedId && HIGHLIGHT);
                     return (
-                      <tr key={r.id} onClick={() => onOpen(r)} className={cn("group/w cursor-pointer transition-colors hover:bg-[#fcfcfb]", r.id === addedId && WEJSCIE)}>
+                      <tr key={r.id} onClick={() => onOpen(r)} className={cn("group/row cursor-pointer transition-colors hover:bg-[#fcfcfb]", r.id === addedId && ENTRANCE)}>
                         <td className={td}>
                           <RecipeName button name={r.name} meal={r.meal} items={r.items.length} />
                         </td>
-                        <td className={cn(td, LICZBA, "font-medium text-[#18181b]")}>{fmt(m.kcal)}</td>
-                        <td className={cn(td, LICZBA)}>{fmt(m.p)}</td>
-                        <td className={cn(td, LICZBA)}>{fmt(m.f)}</td>
-                        <td className={cn(td, LICZBA)}>{fmt(m.c)}</td>
+                        <td className={cn(td, NUMBER, "font-medium text-[#18181b]")}>{fmt(m.kcal)}</td>
+                        <td className={cn(td, NUMBER)}>{fmt(m.p)}</td>
+                        <td className={cn(td, NUMBER)}>{fmt(m.f)}</td>
+                        <td className={cn(td, NUMBER)}>{fmt(m.c)}</td>
                         <td className={td}>
                           <MacroBar m={m} label={`Makro na porcję: białko ${fmt(m.p)} g, tłuszcz ${fmt(m.f)} g, węglowodany ${fmt(m.c)} g`} />
                         </td>
-                        <td className={cn(td, LICZBA)}>{`${r.timeMin} min`}</td>
-                        <td className={cn(td, LICZBA)}>{`${r.cooked}×`}</td>
+                        <td className={cn(td, NUMBER)}>{`${r.timeMin} min`}</td>
+                        <td className={cn(td, NUMBER)}>{`${r.cooked}×`}</td>
                         <td className={cn(td, "text-center")}>
                           <FavButton on={r.favorite} label={`${r.favorite ? "Usuń z ulubionych" : "Dodaj do ulubionych"}: ${r.name}`} onClick={() => onFavorite(r)} />
                         </td>
@@ -255,7 +255,7 @@ export function RecipesTable({
                             variant="outline"
                             size="sm"
                             aria-label={`Do dziś: ${r.name}`}
-                            className={DODAJ}
+                            className={ADD_BUTTON}
                             onClick={(e) => {
                               e.stopPropagation();
                               onToday(r);
@@ -277,7 +277,7 @@ export function RecipesTable({
               </div>
             )}
           </div>
-          <p className={STOPKA}>{`${wiersze.length} z ${recipes.length} · makro na 1 porcję, liczone ze składników · klik w wiersz otwiera przepis`}</p>
+          <p className={FOOTER}>{`${rows.length} z ${recipes.length} · makro na 1 porcję, liczone ze składników · klik w wiersz otwiera przepis`}</p>
         </>
       )}
     </section>

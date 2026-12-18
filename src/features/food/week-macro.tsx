@@ -1,24 +1,24 @@
-// „Makro tygodnia”: średnie z dni z planem obok celu i podpowiedzi (CMNutritionPlan :: 04)
+// "Makro tygodnia": averages over days with a plan next to the goal, and hints (CMNutritionPlan :: 04)
 import { Progress } from "@/components/ui/progress";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { PANEL, WEJSCIE } from "./food-ui";
+import { PANEL, ENTRANCE } from "./food-ui";
 import type { FoodData } from "./model";
 import { macroRows, weekAverage, weekComments, type PlanDay } from "./plan-model";
 
 export function WeekMacro({ data, days }: { data: FoodData; days: PlanDay[] }) {
-  const sr = weekAverage(days);
+  const avg = weekAverage(days);
   return (
-    <section aria-labelledby="mk-t" className={cn(PANEL, "[animation-delay:120ms]", WEJSCIE)}>
+    <section aria-labelledby="mk-t" className={cn(PANEL, "[animation-delay:120ms]", ENTRANCE)}>
       <div className="flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5">
         <span id="mk-t" className="kk">
           {":: 04 · "}
           <b>Makro tygodnia</b>
         </span>
-        <span className="kk">{`średnio z ${plPlural(sr.days, "dnia", "dni", "dni")}`}</span>
+        <span className="kk">{`średnio z ${plPlural(avg.days, "dnia", "dni", "dni")}`}</span>
       </div>
       <div className="px-6 py-4">
-        {macroRows(sr).map((m) => (
+        {macroRows(avg).map((m) => (
           <div key={m.label} className="flex flex-col gap-2 border-t border-black/[.07] py-3.5 first:border-t-0 first:pt-1">
             <div className="flex items-baseline justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-sm">
@@ -33,8 +33,8 @@ export function WeekMacro({ data, days }: { data: FoodData; days: PlanDay[] }) {
               <Progress
                 value={Math.min(100, m.pct)}
                 aria-label={`${m.label}: ${m.value} z ${m.goal} ${m.unit}`}
-                style={{ "--pasek": m.color } as React.CSSProperties}
-                className="h-2 rounded-full bg-black/[.06] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-(--pasek) *:data-[slot=progress-indicator]:duration-700"
+                style={{ "--bar": m.color } as React.CSSProperties}
+                className="h-2 rounded-full bg-black/[.06] *:data-[slot=progress-indicator]:rounded-full *:data-[slot=progress-indicator]:bg-(--bar) *:data-[slot=progress-indicator]:duration-700"
               />
             )}
             <span className="text-xs leading-5 text-muted-foreground">{m.note}</span>
