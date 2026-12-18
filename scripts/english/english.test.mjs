@@ -69,7 +69,7 @@ describe("English code", () => {
   });
 
   it("recognizes address parameters, also behind a type alias", () => {
-    const sf = parse("x.ts", "type Query = Promise<{ a?: string }>;\ntype Other = { b: string };\ntype Props = { searchParams: Query; params: Promise<{ c: string }>; other: Other };\n");
+    const sf = parse("x.ts", "type Query = Promise<{ a?: string }>;\ntype Other = { b: string };\ntype Node = { d: string; next: Node | null };\ntype Props = { searchParams: Query; params: Promise<{ c: string }>; other: Other };\n");
     const found = [];
     const visit = (node) => {
       if (ts.isPropertySignature(node) && isUrlParameter(node.name)) found.push(node.name.text);

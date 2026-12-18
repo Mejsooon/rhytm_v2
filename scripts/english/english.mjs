@@ -183,13 +183,15 @@ const isPropertyName = (id) => {
 };
 
 // Address parameters of a page: `searchParams: Promise<{ dzien?: string }>`, also through a type of the same file
-export const isUrlParameter = (node) => {
+export const isUrlParameter = (node, seen = new Set()) => {
   for (let n = node.parent; n; n = n.parent) {
     if (ts.isPropertySignature(n) && n.name !== node && ["params", "searchParams"].includes(n.name.getText())) return true;
     if (!ts.isTypeAliasDeclaration(n) && !ts.isInterfaceDeclaration(n)) continue;
+    if (seen.has(n)) return false; // a type that refers to itself
+    seen.add(n);
     let used = false;
     walk(n.getSourceFile(), (id) => {
-      if (id !== n.name && ts.isIdentifier(id) && id.text === n.name.text && ts.isTypeReferenceNode(id.parent)) used ||= isUrlParameter(id);
+      if (id !== n.name && ts.isIdentifier(id) && id.text === n.name.text && ts.isTypeReferenceNode(id.parent)) used ||= isUrlParameter(id, seen);
     });
     return used;
   }
@@ -234,13 +236,14 @@ function collisions(checker, sf, finalName) {
   return problems;
 }
 
-/** One pass of `migrate`. plan: { names: {old: new}, fileNames: {"file": {old: new}}, strings: {old: new} (inside the paths), testIds: {old: new} (everywhere), importPath, titles: {"file": {line: text}}, comments: {"file": {line: text}} }
+/** One pass of `migrate`. plan: { names: {old: new}, fileNames: {"file": {old: new}}, at: {"file": {line: {old: new}}}, strings: {old: new} (inside the paths), testIds: {old: new} (everywhere), importPath, titles: {"file": {line: text}}, comments: {"file": {line: text}} }
  *  Comments that are not listed are deleted. */
 export function apply(plan, paths) {
   const service = languageService();
   const program = service.getProgram();
   const checker = program.getTypeChecker();
-  const names = { ...readGlossary().names, ...plan.names };
+  const glossary = readGlossary();
+  const names = { ...glossary.names, ...plan.names };
   const targets = trackedFiles(...paths);
   const edits = new Map(); // file → Map(start → {end, text | prop, value})
   const at = (file) => edits.get(file) ?? edits.set(file, new Map()).get(file);
@@ -257,11 +260,13 @@ export function apply(plan, paths) {
     }
     const local = { ...names, ...plan.fileNames?.[file] };
     for (const chain of chains(local)) problems.add(chain);
-    const kept = keptNames(file);
+    const kept = keptNames(file, glossary);
     walk(sf, (node) => {
       if (kept.has(node.text) && isPropertyName(node)) return;
       if (!ts.isIdentifier(node) || !isDeclaredName(node) || ts.isImportSpecifier(node.parent) || ts.isImportClause(node.parent)) return;
-      if (Object.hasOwn(local, node.text) && local[node.text] !== node.text) queue.push([sf.fileName, node.getStart(), local[node.text]]);
+      const exact = plan.at?.[file]?.[lineOf(sf, node.getStart()) + 1];
+      const renames = exact && Object.hasOwn(exact, node.text) ? exact : local;
+      if (Object.hasOwn(renames, node.text) && renames[node.text] !== node.text) queue.push([sf.fileName, node.getStart(), renames[node.text]]);
     });
   }
 
@@ -277,7 +282,7 @@ export function apply(plan, paths) {
         continue;
       }
       const target = ts.getTokenAtPosition(program.getSourceFile(l.fileName), l.textSpan.start);
-      if (isUrlParameter(target) || (isPropertyName(target) && keptNames(key).has(target.text))) {
+      if (isUrlParameter(target) || (isPropertyName(target) && keptNames(key, glossary).has(target.text))) {
         problems.add(`${key}:${lineOf(target.getSourceFile(), target.getStart()) + 1} "${target.text}" is used outside the code; add it to "keep" in the glossary for every file that uses it`);
         continue;
       }
@@ -418,7 +423,7 @@ export function migrate(plan, paths) {
 export function learn(plan) {
   const english = englishWords();
   const glossary = readGlossary();
-  const maps = [plan.names ?? {}, ...Object.values(plan.fileNames ?? {})];
+  const maps = [plan.names ?? {}, ...Object.values(plan.fileNames ?? {}), ...Object.values(plan.at ?? {}).flatMap(Object.values)];
   for (const to of maps.flatMap(Object.values)) for (const w of words(to)) english.add(w);
   glossary.polish = [...new Set([...glossary.polish, ...maps.flatMap(Object.keys).flatMap(words).filter((w) => w.length > 2 && !english.has(w))])].sort();
   writeFileSync(GLOSSARY, `${JSON.stringify(glossary, null, 2)}\n`);
