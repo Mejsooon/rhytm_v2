@@ -118,7 +118,7 @@ function createEditor(initial: DocBlock[], ariaLabel: string): Editor {
 
 export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaLabel }: Props): JSX.Element {
   const container = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number; several: boolean } | null>(null);
   const [uploading, setUploading] = useState<ReadonlySet<string>>(new Set());
   const [focusField, setFocusField] = useState<string | null>(null);
   // Database id → the block that showed it last; includes databases created in this session
@@ -175,7 +175,7 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
   // `x`, `y` in the window → a place in the editor
   const openMenu = (id: string, x: number, y: number) => {
     const box = container.current?.getBoundingClientRect();
-    if (box) setMenu({ id, x: x - box.left, y: y - box.top + 4 });
+    if (box) setMenu({ id, x: x - box.left, y: y - box.top + 4, several: selection.includes(id) });
   };
   useLayoutEffect(() => {
     ACTIONS.set(editor, {
@@ -301,8 +301,8 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
 
   const selected = menu && editor.getBlock(menu.id);
   // The menu of one of the selected blocks works for all of them
-  const several = !!menu && selection.includes(menu.id);
-  const menuIds = several ? selection.selected : menu ? [menu.id] : [];
+  const several = !!menu?.several;
+  const menuIds = several ? selection.all : menu ? [menu.id] : [];
 
   return (
     <BlockContext value={{ host: hostWithDatabases, uploading, upload: (id, file) => void uploadInto(id, file), focusField, openMenu, isSelected: selection.includes, grabSelected: selection.grab, justDropped: selection.justDropped }}>
@@ -368,7 +368,7 @@ export function DocEditor({ initial, small, host, onChange, onTop, apiRef, ariaL
           <BlockMenu
             type={selected.type}
             props={selected.props}
-            several={several ? { name: blocksLabel(selection.count), text: menuIds.some((id) => isTextBlock(editor.getBlock(id)?.type ?? "")) } : undefined}
+            several={several ? { name: blocksLabel(menuIds.length), text: menuIds.some((id) => isTextBlock(editor.getBlock(id)?.type ?? "")) } : undefined}
             x={menu.x}
             y={menu.y}
             onClose={() => setMenu(null)}

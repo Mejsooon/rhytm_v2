@@ -45,6 +45,14 @@ it("a block takes its nested ones, and a whole page comes back after undo", () =
   expect(tree()).toBe("a(a1) b db");
 });
 
+it("undo leaves a block added to the same list in the meantime", () => {
+  const { ed, tree } = start(text("a", [text("a1"), text("a2")]));
+  remove(ed, ["a1", "a2"]);
+  ed.updateBlock("a", { children: [text("new")] } as never);
+  undo();
+  expect(tree()).toBe("a(a1 a2 new)");
+});
+
 it("moves blocks with gaps together, and the database stays in the document all the time", () => {
   const { ed, tree, refs } = start(text("a"), database, text("b"), text("c", [text("c1")]), text("d"));
   const seen: string[][] = [];

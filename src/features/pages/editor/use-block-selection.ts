@@ -21,6 +21,7 @@ export function useBlockSelection(container: RefObject<HTMLDivElement | null>, l
   const [selected, setSelected] = useState(NONE);
   // The selection from before the drag: Shift adds to it and Esc restores it
   const previous = useRef(NONE);
+  const cutToast = useRef<string | number | undefined>(undefined);
   const { start, justDropped } = useDrag();
   useLayoutEffect(() => () => setSelected(NONE), []);
 
@@ -42,6 +43,11 @@ export function useBlockSelection(container: RefObject<HTMLDivElement | null>, l
     if (ids.size && document.activeElement !== container.current) container.current?.focus({ preventScroll: true });
   }
   const restore = () => setSelected(previous.current);
+
+  // What an action takes: the selected blocks with everything nested in them
+  const roots = selected.length ? rootBlocks(editor, selected) : [];
+  const all = [...eachBlock(roots as DocBlock[])].map((b) => b.id);
+  const includes = (id: string) => selected.length > 1 && all.includes(id);
 
   useMarquee(container, {
     canStart: (target) => (target.closest("button, [role=button], article, .dx-g") || (container.current?.contains(target) && target.closest("tbody td")) ? null : "empty"),
@@ -69,14 +75,14 @@ export function useBlockSelection(container: RefObject<HTMLDivElement | null>, l
   const cancelFromText = useEffectEvent(restore);
   const press = useEffectEvent((e: PointerEvent) => {
     const target = e.target;
-    if (!(target instanceof HTMLElement) || e.button !== 0 || target.closest(".dx-p")) return;
+    if (!(target instanceof Element) || e.button !== 0 || target.closest(".dx-p")) return;
     previous.current = selected;
-    const handle = target.closest(".dx-g");
-    if (handle && container.current?.contains(handle) && selected.length > 1) return;
+    const handle = target.closest<HTMLElement>(".dx-g");
+    if (handle && container.current?.contains(handle) && includes(handle.dataset.block!)) return;
     const add = e.shiftKey || e.ctrlKey || e.metaKey;
     if (!add && selected.length) setSelected(NONE);
 
-    if (!target.isContentEditable || target.closest(".dx") !== container.current || !container.current) return;
+    if (!(target instanceof HTMLElement) || !target.isContentEditable || target.closest(".dx") !== container.current || !container.current) return;
     const distance = (el: HTMLElement) => {
       const r = el.getBoundingClientRect();
       return Math.max(r.top - e.clientY, e.clientY - r.bottom, 0);
@@ -118,11 +124,9 @@ export function useBlockSelection(container: RefObject<HTMLDivElement | null>, l
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, []);
 
-  const roots = selected.length ? rootBlocks(editor, selected) : [];
-  const count = [...eachBlock(roots as DocBlock[])].length;
   function write(e: ClipboardEvent): boolean {
     // The browser may send the event to the last place in the text, although focus is on the container
-    if (!selected.length || document.activeElement !== e.currentTarget) return false;
+    if (!roots.length || document.activeElement !== e.currentTarget) return false;
     e.preventDefault();
     e.stopPropagation();
     e.clipboardData.setData("blocknote/html", editor.blocksToFullHTML(roots));
@@ -131,9 +135,10 @@ export function useBlockSelection(container: RefObject<HTMLDivElement | null>, l
     return true;
   }
   const removeSelected = () => {
-    remove(editor, selected);
+    const toastId = remove(editor, selected);
     setSelected(NONE);
     container.current?.focus({ preventScroll: true });
+    return toastId;
   };
   const duplicateSelected = () => setSelected(duplicate(editor, host, selected));
 
@@ -148,13 +153,15 @@ export function useBlockSelection(container: RefObject<HTMLDivElement | null>, l
     };
     // Focus stays here after deleting and moving
     if (mod && key === "z") return run(() => void (e.shiftKey ? editor.redo() : editor.undo()));
-    if (!selected.length) return;
+    if (mod && key === "y") return run(() => void editor.redo());
+    if (!roots.length) return;
     if (key === "escape") run(() => setSelected(NONE));
     else if (key === "delete" || key === "backspace") run(removeSelected);
     else if (mod && key === "d") run(duplicateSelected);
     else if (mod && key === "a") run(() => setSelected([...eachBlock(editor.document as DocBlock[])].map((b) => b.id)));
     else if (key === "enter") {
-      const last = [...eachBlock(editor.document as DocBlock[])].findLast((b) => selected.includes(b.id) && isTextBlock(b.type));
+      // Not a block hidden in a collapsed list
+      const last = contents().map((el) => editor.getBlock(idOf(el))).findLast((b) => b && all.includes(b.id) && isTextBlock(b.type));
       if (last)
         run(() => {
           setSelected(NONE);
@@ -183,7 +190,7 @@ export function useBlockSelection(container: RefObject<HTMLDivElement | null>, l
   function grab(e: Pick<PointerEvent, "button" | "clientX" | "clientY">) {
     const box = container.current;
     if (!box) return;
-    const moved = new Set([...eachBlock(rootBlocks(editor, selected) as DocBlock[])].map((b) => b.id));
+    const moved = new Set(all);
     let place: Place | null = null;
     start(e, {
       cursor: "grabbing",
@@ -212,10 +219,9 @@ export function useBlockSelection(container: RefObject<HTMLDivElement | null>, l
 
   return {
     selected,
-    // What an action takes: with everything nested in the selected blocks
     roots: roots.map((b) => b.id),
-    count,
-    includes: (id: string) => selected.length > 1 && selected.includes(id),
+    all,
+    includes,
     select: setSelected,
     removeSelected,
     duplicateSelected,
@@ -224,8 +230,15 @@ export function useBlockSelection(container: RefObject<HTMLDivElement | null>, l
     props: {
       tabIndex: -1,
       onKeyDown: keys,
-      onCopyCapture: (e: ClipboardEvent) => void (write(e) && toast(`Skopiowano ${blocksLabel(count)}`)),
-      onCutCapture: (e: ClipboardEvent) => write(e) && removeSelected(),
+      onCopyCapture: (e: ClipboardEvent) => void (write(e) && toast(`Skopiowano ${blocksLabel(all.length)}`)),
+      onCutCapture: (e: ClipboardEvent) => {
+        if (write(e)) cutToast.current = removeSelected();
+      },
+      // Undoing a cut after the paste would insert everything a second time
+      onPaste: () => {
+        if (cutToast.current !== undefined) toast.dismiss(cutToast.current);
+        cutToast.current = undefined;
+      },
       onFocus: (e: { target: EventTarget }) => void focusText(e.target),
     },
   };

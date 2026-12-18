@@ -17,7 +17,7 @@ export function BlockHandle() {
   const b = id === undefined ? undefined : editor.getBlock(id);
   if (!b) return null;
   return (
-    <div className="dx-g">
+    <div className="dx-g" data-block={b.id}>
       <button
         type="button"
         aria-label="Dodaj blok niżej"

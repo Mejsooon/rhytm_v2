@@ -113,6 +113,7 @@ function removedText(blocks: Block[]): string {
   return `Usunięto ${blocksLabel(all.length)}${trash}`;
 }
 
+// Returns the id of the toast with undo
 export function remove(ed: Editor, ids: readonly string[]) {
   const blocks = rootBlocks(ed, ids);
   if (!blocks.length) return;
@@ -131,11 +132,16 @@ export function remove(ed: Editor, ids: readonly string[]) {
     const onlyBlock = ed.document.length === 1 && ed.document[0].type === "paragraph" && isEmptyText(ed.document[0]) ? ed.document[0] : null;
     if (after && ed.getBlock(after)) ed.insertBlocks([replacement], after, "before");
     else if (before && ed.getBlock(before)) ed.insertBlocks([replacement], before, "after");
-    else if (parent && ed.getBlock(parent)) ed.updateBlock(parent, { children: [replacement] });
+    else if (parent && ed.getBlock(parent)) {
+      // A block added there since then stays
+      const [first] = ed.getBlock(parent)!.children;
+      if (first) ed.insertBlocks([replacement], first, "before");
+      else ed.updateBlock(parent, { children: [replacement] });
+    }
     else if (onlyBlock) ed.replaceBlocks([onlyBlock], [replacement]);
     else ed.insertBlocks([replacement], ed.document.at(-1)!, "after");
   };
-  toast(removedText(blocks), {
+  return toast(removedText(blocks), {
     action: {
       label: "Cofnij",
       // From the last one, because a block finds its place by the next one
