@@ -1,6 +1,5 @@
 "use client";
 
-// :: 03 Wyjazdy (CMTravel .tv-tl i .tv-tb): oś roku i tabela z menu
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { Ellipsis } from "lucide-react";
@@ -15,19 +14,18 @@ import { HEADER, PANEL } from "@/features/projects/portfolio-side";
 import { MENU, MENU_ITEM } from "@/features/projects/projects-table";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { kwota, laneText, nocy, onAxis, shortTerm, termText, weekdaysText, yearAxis, type SplitTrips } from "./list-model";
-import { dayText, tripZl, whenText, type TripSummary } from "./model";
+import { amountText, laneText, nightsText, onAxis, shortTerm, termText, weekdaysText, yearAxis, type SplitTrips } from "./list-model";
+import { dayText, tripMoney, whenText, type TripSummary } from "./model";
 
-// Kwadrat z kodem miasta w kolorze wyjazdu (--tc)
 export const TILE = "grid size-8 flex-none place-items-center rounded-[6px] bg-(--tc) font-mono text-[11px] font-semibold tracking-[.04em] text-white";
 export type TripTab = "up" | "past" | "all";
 
 const TH =
   "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
-const TD = "h-[52px] border-t border-black/[.07] px-3 py-0 group-first/w:border-t-0 first:pl-6 last:pr-6 last:pl-0";
-const LICZBA = "block truncate font-mono text-[12.5px] leading-5 font-normal tabular-nums";
-const PODPIS = "block truncate text-xs leading-4 text-muted-foreground";
-const miesiac = (d: string) => `${MIESIACE_DOP[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+const TD = "h-[52px] border-t border-black/[.07] px-3 py-0 group-first/row:border-t-0 first:pl-6 last:pr-6 last:pl-0";
+const NUMBER = "block truncate font-mono text-[12.5px] leading-5 font-normal tabular-nums";
+const CAPTION = "block truncate text-xs leading-4 text-muted-foreground";
+const monthText = (d: string) => `${MIESIACE_DOP[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 
 export function TripsTable({
   split,
@@ -47,15 +45,15 @@ export function TripsTable({
   tab: TripTab;
   onTab: (t: TripTab) => void;
   selected: string | null;
-  // Klik na osi: wybiera wyjazd i pokazuje zakładkę, w której jest
+  // Selects the trip and shows the tab it is in
   onPick: (t: TripSummary) => void;
   onSelect: (t: TripSummary) => void;
   onDelete: (t: TripSummary) => void;
   onAdd: () => void;
 }) {
   const { all, up, past } = split;
-  const wiersze = tab === "up" ? up : tab === "past" ? [...past].reverse() : all;
-  const os = yearAxis(today);
+  const rows = tab === "up" ? up : tab === "past" ? [...past].reverse() : all;
+  const axis = yearAxis(today);
 
   return (
     <section aria-labelledby="tr-t" className={cn(PANEL, "min-w-0 [animation-delay:120ms]")}>
@@ -63,7 +61,7 @@ export function TripsTable({
         <span id="tr-t" className="kk whitespace-nowrap">
           {":: 03 · "}
           <b>Wyjazdy</b>
-          {` · ${wiersze.length}`}
+          {` · ${rows.length}`}
         </span>
         <Tabs value={tab} onValueChange={(v) => onTab(v as TripTab)}>
           <TabsList aria-label="Które wyjazdy" className="h-auto! justify-start gap-0.5 rounded-[9px] bg-[#f0f0f2]">
@@ -73,14 +71,14 @@ export function TripsTable({
                 ["past", "Minione", past.length],
                 ["all", "Wszystkie", all.length],
               ] as const
-            ).map(([k, nazwa, n]) => (
+            ).map(([k, label, n]) => (
               <TabsTrigger
                 key={k}
                 value={k}
-                aria-controls="tr-lista"
+                aria-controls="tr-list"
                 className="h-7 flex-none cursor-pointer rounded-[7px] border-0 px-2.5 py-0 text-[#52525b] data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]!"
               >
-                {`${nazwa} `}
+                {`${label} `}
                 <span className="ml-0.5 font-mono text-[11px] text-muted-foreground">{n}</span>
               </TabsTrigger>
             ))}
@@ -88,9 +86,9 @@ export function TripsTable({
         </Tabs>
       </div>
 
-      <div role="group" aria-label={`Oś wyjazdów od ${miesiac(os.from)} do ${miesiac(os.last)}`} className="relative flex flex-col gap-1 border-b border-black/[.07] px-6 pt-3 pb-3.5">
+      <div role="group" aria-label={`Oś wyjazdów od ${monthText(axis.from)} do ${monthText(axis.last)}`} className="relative flex flex-col gap-1 border-b border-black/[.07] px-6 pt-3 pb-3.5">
         <div aria-hidden="true" className="relative mb-0.5 h-[22px] border-b border-black/[.07]">
-          {os.months.map((m) => (
+          {axis.months.map((m) => (
             <span
               key={m.label}
               style={{ left: `${m.left}%` }}
@@ -101,12 +99,12 @@ export function TripsTable({
           ))}
         </div>
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-3 bottom-3.5 z-1">
-          <i className="absolute inset-y-0 w-0 border-l-[1.5px] border-dashed border-[#d0682a]" style={{ left: `${os.pct(today)}%` }}>
+          <i className="absolute inset-y-0 w-0 border-l-[1.5px] border-dashed border-[#d0682a]" style={{ left: `${axis.pct(today)}%` }}>
             <b className="absolute top-[3px] left-1 bg-white px-0.5 font-mono text-[11px] leading-3 font-medium text-[#b54708]">dziś</b>
           </i>
         </div>
-        {onAxis(all, os).map((t) => {
-          const [od, doo] = [os.pct(t.trip.start), os.pct(t.trip.end)];
+        {onAxis(all, axis).map((t) => {
+          const [from, to] = [axis.pct(t.trip.start), axis.pct(t.trip.end)];
           return (
             <button
               key={t.trip.id}
@@ -120,10 +118,10 @@ export function TripsTable({
                 t.state === "past" ? "text-muted-foreground" : "text-[#18181b]",
               )}
             >
-              <i className={cn("absolute top-[7px] h-2.5 rounded-[2px]", t.state === "past" && "opacity-80")} style={{ left: `${od}%`, width: `max(8px, ${doo - od}%)`, background: t.trip.color }} />
+              <i className={cn("absolute top-[7px] h-2.5 rounded-[2px]", t.state === "past" && "opacity-80")} style={{ left: `${from}%`, width: `max(8px, ${to - from}%)`, background: t.trip.color }} />
               <span
                 className="absolute top-0.5 z-2 truncate rounded-[3px] bg-inherit px-1 text-[12.5px] leading-5"
-                style={doo > 70 ? { right: `calc(${100 - od}% + 8px)`, maxWidth: `calc(${od}% - 8px)` } : { left: `calc(${doo}% + 14px)`, maxWidth: `calc(${100 - doo}% - 14px)` }}
+                style={to > 70 ? { right: `calc(${100 - from}% + 8px)`, maxWidth: `calc(${from}% - 8px)` } : { left: `calc(${to}% + 14px)`, maxWidth: `calc(${100 - to}% - 14px)` }}
               >
                 {laneText(t)}
               </span>
@@ -132,8 +130,8 @@ export function TripsTable({
         })}
       </div>
 
-      <div id="tr-lista" role="tabpanel" aria-labelledby="tr-t" className="overflow-x-auto">
-        {wiersze.length > 0 ? (
+      <div id="tr-list" role="tabpanel" aria-labelledby="tr-t" className="overflow-x-auto">
+        {rows.length > 0 ? (
           <table className="w-full min-w-[760px] table-fixed border-collapse text-sm">
             <thead>
               <tr>
@@ -164,18 +162,18 @@ export function TripsTable({
               </tr>
             </thead>
             <tbody>
-              {wiersze.map((t) => {
+              {rows.map((t) => {
                 const { trip, money } = t;
-                const wybrany = selected === trip.id;
+                const isSelected = selected === trip.id;
                 return (
-                  // Klik w wiersz zaznacza wyjazd na mapie; z klawiatury robi to lista obok mapy
+                  // A click on the row selects the trip on the map; the keyboard uses the list next to the map
                   <tr
                     key={trip.id}
                     onClick={() => onSelect(t)}
                     style={{ "--tc": trip.color } as CSSProperties}
-                    className={cn("group/w cursor-pointer", wybrany ? "bg-[#f7f7f5]" : "hover:bg-[#fcfcfb]")}
+                    className={cn("group/row cursor-pointer", isSelected ? "bg-[#f7f7f5]" : "hover:bg-[#fcfcfb]")}
                   >
-                    <td className={cn(TD, wybrany && "shadow-[inset_3px_0_0_var(--tc)]")}>
+                    <td className={cn(TD, isSelected && "shadow-[inset_3px_0_0_var(--tc)]")}>
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span className={cn(TILE, t.state === "past" && "opacity-85")}>{t.code}</span>
                         <span className="flex min-w-0 flex-col">
@@ -187,45 +185,45 @@ export function TripsTable({
                           >
                             {trip.title}
                           </Link>
-                          <small className={PODPIS}>{trip.country || "—"}</small>
+                          <small className={CAPTION}>{trip.country || "—"}</small>
                         </span>
                       </div>
                     </td>
                     <td className={TD}>
-                      <b title={termText(t)} className={LICZBA}>{shortTerm(t)}</b>
-                      <small className={PODPIS}>{weekdaysText(trip.start, trip.end)}</small>
+                      <b title={termText(t)} className={NUMBER}>{shortTerm(t)}</b>
+                      <small className={CAPTION}>{weekdaysText(trip.start, trip.end)}</small>
                     </td>
                     <td className={TD}>
-                      <span className={cn(LICZBA, "text-right")}>{t.nights}</span>
+                      <span className={cn(NUMBER, "text-right")}>{t.nights}</span>
                     </td>
                     <td className={TD}>
-                      <span className={cn(LICZBA, "text-right")}>{trip.people}</span>
+                      <span className={cn(NUMBER, "text-right")}>{trip.people}</span>
                     </td>
                     <td className={TD}>
                       <span aria-hidden="true" className="mb-1.5 block h-2 overflow-hidden rounded-full bg-black/[.06]">
                         <i className="block h-full rounded-full bg-(--tc)" style={{ width: `${Math.max(0, Math.min(100, (money.total / trip.budget) * 100))}%` }} />
                       </span>
-                      <b title={`${kwota(money.total)} / ${kwota(trip.budget)}`} className={cn(LICZBA, "text-xs leading-5")}>
-                        {`${kwota(money.total)} `}
-                        <em className="text-muted-foreground not-italic">{`/ ${kwota(trip.budget)}`}</em>
+                      <b title={`${amountText(money.total)} / ${amountText(trip.budget)}`} className={cn(NUMBER, "text-xs leading-5")}>
+                        {`${amountText(money.total)} `}
+                        <em className="text-muted-foreground not-italic">{`/ ${amountText(trip.budget)}`}</em>
                       </b>
                     </td>
                     <td className={cn(TD, "text-right")}>
-                      <b className={LICZBA}>{t.bookings.length ? tripZl(money.due, currency) : "—"}</b>
-                      <small className={cn(PODPIS, "font-mono text-[11px]")}>{t.bookings.length ? `${t.bookings.length} rezerw.` : "brak"}</small>
+                      <b className={NUMBER}>{t.bookings.length ? tripMoney(money.due, currency) : "—"}</b>
+                      <small className={cn(CAPTION, "font-mono text-[11px]")}>{t.bookings.length ? `${t.bookings.length} rezerw.` : "brak"}</small>
                     </td>
                     <td className={TD}>
-                      <span className={cn(LICZBA, t.state === "past" ? "text-muted-foreground" : "font-medium")}>{whenText(trip, today)}</span>
-                      <small className={PODPIS}>
+                      <span className={cn(NUMBER, t.state === "past" ? "text-muted-foreground" : "font-medium")}>{whenText(trip, today)}</span>
+                      <small className={CAPTION}>
                         {t.state === "soon" ? dayText(trip.start) : t.state === "now" ? "w trakcie" : `${plPlural(-t.daysTo - t.nights, "dzień", "dni", "dni")} temu`}
                       </small>
                     </td>
                     <td className={TD} onClick={(e) => e.stopPropagation()}>
                       <span className="flex justify-end">
-                        {/* modal={false}: menu modalne blokowałoby okno usuwania, które się z niego otwiera */}
+                        {/* modal={false}: a modal menu would block the delete dialog opened from it */}
                         <DropdownMenu modal={false}>
                           <DropdownMenuTrigger asChild>
-                            <Button data-usun={trip.id} variant="ghost" size="icon-sm" aria-label={`Więcej: ${trip.title}`} className="rounded-md text-[#18181b]">
+                            <Button data-remove={trip.id} variant="ghost" size="icon-sm" aria-label={`Więcej: ${trip.title}`} className="rounded-md text-[#18181b]">
                               <Ellipsis aria-hidden="true" />
                             </Button>
                           </DropdownMenuTrigger>
@@ -253,7 +251,7 @@ export function TripsTable({
         )}
       </div>
       <p className={FOOTER}>
-        {`${plPlural(wiersze.length, "wyjazd", "wyjazdy", "wyjazdów")} · ${nocy(wiersze.reduce((a, t) => a + t.nights, 0))} · budżet ${tripZl(wiersze.reduce((a, t) => a + t.trip.budget, 0), currency)}`}
+        {`${plPlural(rows.length, "wyjazd", "wyjazdy", "wyjazdów")} · ${nightsText(rows.reduce((a, t) => a + t.nights, 0))} · budżet ${tripMoney(rows.reduce((a, t) => a + t.trip.budget, 0), currency)}`}
         <button type="button" className={cn(LINK, "ml-auto")} onClick={onAdd}>
           Nowy wyjazd →
         </button>

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Toaster } from "@/components/ui/sonner";
 import type { TravelData } from "./model";
-import { gdansk, lizbona, tatry, travelData } from "./test-data";
+import { gdansk, lisbon, tatras, travelData } from "./test-data";
 import { TravelView } from "./travel-view";
 
 const { actions, push, router } = vi.hoisted(() => {
@@ -28,10 +28,10 @@ beforeEach(() => {
   actions.restoreTrip.mockResolvedValue({ ok: true });
 });
 
-// Komunikaty żyją poza drzewem Reacta
+// Toasts live outside the React tree
 afterEach(() => void toast.dismiss());
 
-function ekran(data: TravelData = travelData()) {
+function renderView(data: TravelData = travelData()) {
   const user = userEvent.setup({ pointerEventsCheck: 0 });
   render(
     <>
@@ -42,19 +42,19 @@ function ekran(data: TravelData = travelData()) {
   return user;
 }
 type U = ReturnType<typeof userEvent.setup>;
-const usun = async (user: U, nazwa: string) => {
-  await user.click(screen.getByRole("button", { name: `Więcej: ${nazwa}` }));
+const remove = async (user: U, name: string) => {
+  await user.click(screen.getByRole("button", { name: `Więcej: ${name}` }));
   await user.click(await screen.findByRole("menuitem", { name: "Usuń wyjazd" }));
 };
-const data = async (user: U, pole: string, miesiecy: number, dzien: RegExp) => {
-  await user.click(screen.getByRole("button", { name: new RegExp(`^${pole}`) }));
-  const okno = within(await screen.findByRole("dialog", { name: "Wybierz datę" }));
-  for (let i = 0; i < miesiecy; i++) await user.click(okno.getByRole("button", { name: /next|nast/i }));
-  await user.click(okno.getByRole("button", { name: dzien }));
+const pickDate = async (user: U, field: string, months: number, day: RegExp) => {
+  await user.click(screen.getByRole("button", { name: new RegExp(`^${field}`) }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Wybierz datę" }));
+  for (let i = 0; i < months; i++) await user.click(dialog.getByRole("button", { name: /next|nast/i }));
+  await user.click(dialog.getByRole("button", { name: day }));
 };
 
-describe("wejście z Ctrl K (?nowy=1)", () => {
-  it("otwiera okno raz i sprząta adres; kolejne wejście otwiera je znowu", async () => {
+describe("entry from Ctrl K (`?nowy=1`)", () => {
+  it("opens the dialog once and cleans the address; the next entry opens it again", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const { rerender } = render(<TravelView data={travelData()} openNew />);
     expect(await screen.findByRole("dialog")).toBeVisible();
@@ -68,53 +68,53 @@ describe("wejście z Ctrl K (?nowy=1)", () => {
   });
 });
 
-describe("usuwanie wyjazdu", () => {
-  it("bez zapłat nie pyta, a „Cofnij” przywraca wyjazd", async () => {
-    const user = ekran();
-    await usun(user, "Tatry");
+describe("deleting a trip", () => {
+  it("without payments it does not ask, and undo restores the trip", async () => {
+    const user = renderView();
+    await remove(user, "Tatry");
     expect(actions.deleteTrip).toHaveBeenCalledWith("tat", null);
     fireEvent.click(await screen.findByRole("button", { name: "Cofnij" }));
     expect(actions.restoreTrip).toHaveBeenCalledWith("tat");
   });
 
-  it("z zapłatami pyta, co z nimi; „Anuluj” niczego nie usuwa", async () => {
-    const user = ekran();
-    await usun(user, "Lizbona");
+  it("with payments it asks what to do with them; cancel deletes nothing", async () => {
+    const user = renderView();
+    await remove(user, "Lizbona");
     await user.click(screen.getByRole("button", { name: "Anuluj" }));
     expect(actions.deleteTrip).not.toHaveBeenCalled();
-    await usun(user, "Lizbona");
+    await remove(user, "Lizbona");
     await user.click(screen.getByRole("button", { name: /zostaw zapłaty/ }));
     expect(actions.deleteTrip).toHaveBeenCalledWith("lis", "keep");
     expect(await screen.findByText(/zapłaty zostają w Pieniądzach/)).toBeVisible();
   });
 
-  it("po usunięciu z klawiatury fokus przechodzi na następny wyjazd, a po ostatnim na „Nowy wyjazd”", async () => {
+  it("after deleting by keyboard the focus moves to the next trip, and after the last one to the new trip button", async () => {
     actions.deleteTrip.mockImplementation(() => new Promise(() => {}));
-    const user = ekran(travelData([tatry(), { ...gdansk(), payments: [], trip: { ...gdansk().trip, start: "2027-05-01", end: "2027-05-02" } }]));
-    const usunKlawiatura = async (nazwa: string) => {
-      screen.getByRole("button", { name: `Więcej: ${nazwa}` }).focus();
+    const user = renderView(travelData([tatras(), { ...gdansk(), payments: [], trip: { ...gdansk().trip, start: "2027-05-01", end: "2027-05-02" } }]));
+    const removeByKeyboard = async (name: string) => {
+      screen.getByRole("button", { name: `Więcej: ${name}` }).focus();
       await user.keyboard("{Enter}");
       (await screen.findByRole("menuitem", { name: "Usuń wyjazd" })).focus();
       await user.keyboard("{Enter}");
     };
-    await usunKlawiatura("Tatry");
+    await removeByKeyboard("Tatry");
     await waitFor(() => expect(screen.getByRole("button", { name: "Więcej: Gdańsk" })).toHaveFocus());
-    await usunKlawiatura("Gdańsk");
+    await removeByKeyboard("Gdańsk");
     await waitFor(() => expect(screen.getByRole("button", { name: "Nowy wyjazd" })).toHaveFocus());
   });
 
-  it("nie pyta o zapłaty wyjazdu poza Pieniędzmi", async () => {
-    const poza = lizbona();
-    poza.trip.inMoney = false;
-    const user = ekran(travelData([poza, tatry()]));
-    await usun(user, "Lizbona");
+  it("does not ask about payments of a trip outside money", async () => {
+    const outsideMoney = lisbon();
+    outsideMoney.trip.inMoney = false;
+    const user = renderView(travelData([outsideMoney, tatras()]));
+    await remove(user, "Lizbona");
     expect(actions.deleteTrip).toHaveBeenCalledWith("lis", null);
   });
 });
 
-describe("nowy wyjazd", () => {
-  it("bez danych pokazuje błędy i nie zapisuje", async () => {
-    const user = ekran(travelData([]));
+describe("new trip", () => {
+  it("without data it shows errors and does not save", async () => {
+    const user = renderView(travelData([]));
     await user.click(screen.getByRole("button", { name: "Zaplanuj pierwszy wyjazd" }));
     await user.type(screen.getByLabelText("Budżet"), "0,50");
     await user.click(screen.getByRole("button", { name: "Utwórz wyjazd" }));
@@ -122,28 +122,28 @@ describe("nowy wyjazd", () => {
     expect(actions.createTrip).not.toHaveBeenCalled();
   });
 
-  it("powrót przed wyjazdem zatrzymuje zapis", async () => {
-    const user = ekran();
+  it("a return before the departure stops the save", async () => {
+    const user = renderView();
     await user.click(screen.getByRole("button", { name: "Nowy wyjazd" }));
     await user.type(screen.getByLabelText("Dokąd"), "Kopenhaga");
     await user.type(screen.getByLabelText("Budżet"), "2500");
-    await data(user, "Data wyjazdu", 0, /\b20 listopada/);
-    await data(user, "Data powrotu", 0, /\b22 listopada/);
-    await data(user, "Data wyjazdu", 0, /\b25 listopada/);
+    await pickDate(user, "Data wyjazdu", 0, /\b20 listopada/);
+    await pickDate(user, "Data powrotu", 0, /\b22 listopada/);
+    await pickDate(user, "Data wyjazdu", 0, /\b25 listopada/);
     await user.click(screen.getByRole("button", { name: "Utwórz wyjazd" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Powrót nie może być wcześniej niż wyjazd.");
     expect(actions.createTrip).not.toHaveBeenCalled();
   });
 
-  it("zapisuje także bez znalezionego miasta, z wyborem dla bloku jednorazowego, i otwiera stronę wyjazdu", async () => {
-    const user = ekran();
+  it("saves also without a found city, with a choice for a one-off block, and opens the trip page", async () => {
+    const user = renderView();
     await user.click(screen.getByRole("button", { name: "Nowy wyjazd" }));
     await user.type(screen.getByLabelText("Dokąd"), "Kopenhaga");
     await user.tab();
     expect(await screen.findByText(/Miasta nie ma w bazie mapy/)).toBeVisible();
     await user.type(screen.getByLabelText("Budżet"), "2 500,50");
-    await data(user, "Data wyjazdu", 5, /\b23 kwietnia/);
-    await data(user, "Data powrotu", 0, /\b26 kwietnia/);
+    await pickDate(user, "Data wyjazdu", 5, /\b23 kwietnia/);
+    await pickDate(user, "Data powrotu", 0, /\b26 kwietnia/);
     await user.click(screen.getByRole("radio", { name: /Przenieś na 27\.04/ }));
     await user.click(screen.getByRole("button", { name: "Utwórz wyjazd" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/podroze/nowy"));
@@ -155,18 +155,18 @@ describe("nowy wyjazd", () => {
   });
 });
 
-describe("wybór wyjazdu", () => {
-  it("klik w znacznik minionego otwiera zakładkę „Minione”", async () => {
-    const user = ekran();
+describe("choosing a trip", () => {
+  it("a click on the marker of a past trip opens the past tab", async () => {
+    const user = renderView();
     await user.click(screen.getByRole("button", { name: "Wybierz wyjazd: Gdańsk, minione" }));
     expect(screen.getByRole("tab", { name: /Minione/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("link", { name: "Gdańsk" })).toHaveAttribute("href", "/podroze/gdn");
   });
 
-  it("wyjazd bez współrzędnych jest na liście i w tabeli, ale bez znacznika", () => {
-    const bez = gdansk();
-    bez.trip.at = null;
-    ekran(travelData([bez]));
+  it("a trip without coordinates is in the list and the table, but has no marker", () => {
+    const unplaced = gdansk();
+    unplaced.trip.at = null;
+    renderView(travelData([unplaced]));
     expect(screen.getByRole("link", { name: "Gdańsk" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Wybierz wyjazd: Gdańsk" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Wybierz wyjazd: Gdańsk, minione" })).toBeNull();

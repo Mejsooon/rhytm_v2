@@ -1,5 +1,5 @@
-// Miasta i kody lotnisk do trasy „WAW → LIS”. Pierwsza nazwa jest polska, kolejne to nazwy oryginalne i angielskie.
-const LOTNISKA: Record<string, string> = {
+// The first name is Polish, the next ones are the original and English names
+const AIRPORTS: Record<string, string> = {
   WAW: "Warszawa, Warsaw",
   KRK: "Kraków, Krakow, Cracow",
   GDN: "Gdańsk, Gdansk",
@@ -122,15 +122,13 @@ const LOTNISKA: Record<string, string> = {
   YYZ: "Toronto",
 };
 
-// Nazwa do porównań: bez wielkości liter, znaków diakrytycznych i skrajnych spacji
 export const nameKey = (s: string) => s.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l").replace(/ø/g, "o").replace(/ı/g, "i");
 
-const PO_NAZWIE = new Map(Object.entries(LOTNISKA).flatMap(([kod, nazwy]) => nazwy.split(", ").map((n) => [nameKey(n), kod])));
+const BY_NAME = new Map(Object.entries(AIRPORTS).flatMap(([code, names]) => names.split(", ").map((n) => [nameKey(n), code])));
 
-export const isKnownCity = (name: string) => PO_NAZWIE.has(nameKey(name));
+export const isKnownCity = (name: string) => BY_NAME.has(nameKey(name));
 
-// Kod celu: znane lotnisko albo trzy pierwsze litery („Tatry” → TAT)
-export const cityCode = (name: string): string => PO_NAZWIE.get(nameKey(name)) ?? (nameKey(name).replace(/[^a-z]/g, "").slice(0, 3).toUpperCase() || "CEL");
+// A known airport, or the first three letters ("Tatry" → TAT)
+export const cityCode = (name: string): string => BY_NAME.get(nameKey(name)) ?? (nameKey(name).replace(/[^a-z]/g, "").slice(0, 3).toUpperCase() || "CEL");
 
-// Polska nazwa miasta z lotniskiem o tym kodzie albo null
-export const cityOfCode = (code: string): string | null => LOTNISKA[code]?.split(", ")[0] ?? null;
+export const cityOfCode = (code: string): string | null => AIRPORTS[code]?.split(", ")[0] ?? null;

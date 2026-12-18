@@ -1,26 +1,26 @@
 import { describe, expect, it } from "vitest";
 
 import { tripEvents, type TripData } from "@/features/travel/model";
-import { lizbona, tatry } from "@/features/travel/test-data";
+import { lisbon, tatras } from "@/features/travel/test-data";
 import { bezDrugiejCzesci, tripBars, tripWhen } from "./trip-model";
 import { addDays, viewRange } from "./view-range";
 
 const C = { timezone: "Europe/Warsaw", currency: "zł", clock: "24" as const };
 const tydzien = (d: string) => viewRange("tydzien", d, "mon").days;
 const paski = (trips: TripData[], days: string[]) => tripBars(trips.flatMap((t) => tripEvents(t, days[0], days[days.length - 1], C)), trips, days, C.timezone);
-const termin = (id: string, start: string, end: string): TripData => ({ ...tatry(), trip: { ...tatry().trip, id, title: id, start, end } });
+const termin = (id: string, start: string, end: string): TripData => ({ ...tatras(), trip: { ...tatras().trip, id, title: id, start: start, end } });
 const dzienSlownie = (d: string) => `Dzień, ${Number(d.slice(8))} lutego`;
 
 describe("tripBars", () => {
   it("ucina pasek na granicy tygodnia i mówi, dokąd trwa", () => {
-    expect(paski([lizbona()], tydzien("2027-02-12"))).toMatchObject([{ col: 4, span: 3, row: 0, cutStart: false, cutEnd: true, text: "godziny lokalne, −1 h · do wt. 16.02 →" }]);
-    expect(paski([lizbona()], tydzien("2027-02-15"))).toMatchObject([{ col: 0, span: 2, row: 0, cutStart: true, cutEnd: false, text: "← od pt. 12.02 · −1 h" }]);
+    expect(paski([lisbon()], tydzien("2027-02-12"))).toMatchObject([{ col: 4, span: 3, row: 0, cutStart: false, cutEnd: true, text: "godziny lokalne, −1 h · do wt. 16.02 →" }]);
+    expect(paski([lisbon()], tydzien("2027-02-15"))).toMatchObject([{ col: 0, span: 2, row: 0, cutStart: true, cutEnd: false, text: "← od pt. 12.02 · −1 h" }]);
     // Środek wyjazdu w widoku dnia: ucięty z obu stron
-    expect(paski([lizbona()], ["2027-02-14"])).toMatchObject([{ col: 0, span: 1, cutStart: true, cutEnd: true, text: "← od pt. 12.02 · −1 h · do wt. 16.02 →" }]);
+    expect(paski([lisbon()], ["2027-02-14"])).toMatchObject([{ col: 0, span: 1, cutStart: true, cutEnd: true, text: "← od pt. 12.02 · −1 h · do wt. 16.02 →" }]);
   });
 
   it("w tej samej strefie nie pisze o godzinach lokalnych", () => {
-    expect(paski([tatry()], tydzien("2027-03-22"))[0].text).toBe("← od niedz. 21.03");
+    expect(paski([tatras()], tydzien("2027-03-22"))[0].text).toBe("← od niedz. 21.03");
     expect(paski([termin("A", "2027-02-09", "2027-02-10")], tydzien("2027-02-09"))[0].text).toBe("9–10.02");
     expect(paski([termin("A", "2027-02-09", "2027-02-09")], tydzien("2027-02-09"))[0].text).toBe("09.02");
   });
@@ -32,7 +32,7 @@ describe("tripBars", () => {
 });
 
 describe("lot przez północ", () => {
-  const wpisy = (od: string, doo: string) => tripEvents(lizbona(), od, doo, C);
+  const wpisy = (od: string, doo: string) => tripEvents(lisbon(), od, doo, C);
 
   it("w miesiącu i agendzie jest jednym wpisem, także gdy zakres zaczyna się od drugiej części", () => {
     const loty = (od: string, doo: string) => bezDrugiejCzesci(wpisy(od, doo), od).filter((e) => e.leg === 2).map((e) => e.date);

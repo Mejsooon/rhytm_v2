@@ -25,7 +25,7 @@ async function Wyjazd({ params, searchParams }: Parametry) {
 
   // ?okno=edycja | ?okno=punkt&dzien=3 | ?okno=lista (linki z Dziś i Kalendarza)
   const { okno, dzien } = await searchParams;
-  const entry: TripEntry | null = okno === "edycja" || okno === "punkt" || okno === "lista" ? { okno, dzien: typeof dzien === "string" && /^\d{1,2}$/.test(dzien) ? Number(dzien) : null } : null;
+  const entry: TripEntry | null = okno === "edycja" || okno === "punkt" || okno === "lista" ? { dialog: okno, day: typeof dzien === "string" && /^\d{1,2}$/.test(dzien) ? Number(dzien) : null } : null;
   return <TripView page={page} entry={entry} />;
 }
 

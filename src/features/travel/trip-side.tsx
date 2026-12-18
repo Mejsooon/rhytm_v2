@@ -1,6 +1,5 @@
 "use client";
 
-// Prawa kolumna wyjazdu (CMTrip, aside): 04 rezerwacje, 05 budżet, 06 do spakowania, 07 w Kalendarzu
 import { useEffect } from "react";
 
 import { BookingsPanel } from "./bookings-panel";
@@ -11,13 +10,13 @@ import { TripCalendarPanel } from "./trip-calendar-panel";
 import type { useTripSave } from "./use-trip-save";
 
 export type TripSideProps = {
-  // Wyjazd z nałożonymi zmianami, które jeszcze się zapisują
+  // The trip with changes that are still being saved
   page: TripPage;
   save: ReturnType<typeof useTripSave>;
-  // null = nowa rezerwacja
+  // null = a new booking
   onBooking: (bookingId: string | null) => void;
   onEdit: () => void;
-  // Panel do podświetlenia i przewinięcia
+  // The panel to highlight and scroll to
   highlight?: "book" | "pack";
 };
 

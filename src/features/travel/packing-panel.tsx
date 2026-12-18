@@ -1,6 +1,5 @@
 "use client";
 
-// Panel „Do spakowania” (CMTrip 06): rzeczy z szablonu i własne, w grupach
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -11,43 +10,43 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { itemNote, PACK_GROUPS, TEMPLATES, type PackGroup } from "./packing";
 import type { TripSideProps } from "./trip-side";
-import { LINK, POLE_PANELU, Segment, SidePanel } from "./trip-ui";
+import { LINK, PANEL_FIELD, Segment, SidePanel } from "./trip-ui";
 
-const SKROTY: Record<PackGroup, string> = { Dokumenty: "Dok.", Ubrania: "Ubr.", Elektronika: "Elek.", Sprzęt: "Sprz." };
+const SHORT_LABELS: Record<PackGroup, string> = { Dokumenty: "Dok.", Ubrania: "Ubr.", Elektronika: "Elek.", Sprzęt: "Sprz." };
 
 export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSideProps, "page" | "save" | "onEdit"> & { highlight: boolean }) {
   const { trip, items } = page.data;
-  const [nowa, setNowa] = useState("");
-  const [grupa, setGrupa] = useState<PackGroup>("Ubrania");
-  const spakowane = items.filter((i) => i.done).length;
-  const grupy = PACK_GROUPS.map((grp) => ({ grp, rzeczy: items.filter((i) => i.grp === grp) })).filter((g) => g.rzeczy.length);
-  // Wąska kolumna ma miejsce na czwarty przycisk tylko wtedy, gdy „Sprzęt” jest na liście (szablon gór)
-  const doWyboru = PACK_GROUPS.filter((g) => g !== "Sprzęt" || grupy.some((x) => x.grp === g));
-  const wybrana = doWyboru.includes(grupa) ? grupa : "Ubrania";
+  const [newItem, setNewItem] = useState("");
+  const [group, setGroup] = useState<PackGroup>("Ubrania");
+  const packed = items.filter((i) => i.done).length;
+  const groups = PACK_GROUPS.map((grp) => ({ grp, items: items.filter((i) => i.grp === grp) })).filter((g) => g.items.length);
+  // The narrow column fits a fourth button only when "Sprzęt" is on the list (the mountain template)
+  const groupOptions = PACK_GROUPS.filter((g) => g !== "Sprzęt" || groups.some((x) => x.grp === g));
+  const selected = groupOptions.includes(group) ? group : "Ubrania";
 
-  async function dodaj() {
-    const title = nowa.trim();
+  async function add() {
+    const title = newItem.trim();
     if (!title) return document.getElementById("pk-n")?.focus();
     if (items.some((i) => i.title.trim().toLowerCase() === title.toLowerCase())) return void toast(`„${title}” jest już na liście`);
-    setNowa("");
-    // Nieudany wpis wraca do pola, chyba że jest w nim już następny
-    if (!(await save.addItem(wybrana, title))) setNowa((n) => n || title);
+    setNewItem("");
+    // A failed entry returns to the field, unless it already holds the next one
+    if (!(await save.addItem(selected, title))) setNewItem((n) => n || title);
   }
 
   return (
     <SidePanel
       id="tp-pack"
-      nr="06"
+      number="06"
       title="Do spakowania"
       delay={180}
       highlight={highlight}
-      right={<span className="kk">{`${spakowane}/${items.length}`}</span>}
+      right={<span className="kk">{`${packed}/${items.length}`}</span>}
       footer={
         <>
           <span>
-            <b>{spakowane}</b> z {items.length} spakowane
+            <b>{packed}</b> z {items.length} spakowane
           </span>
-          <button type="button" className={LINK} disabled={spakowane === 0} onClick={() => void save.uncheckItems("Odznaczono listę pakowania")}>
+          <button type="button" className={LINK} disabled={packed === 0} onClick={() => void save.uncheckItems("Odznaczono listę pakowania")}>
             Odznacz wszystko
           </button>
         </>
@@ -58,10 +57,10 @@ export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSidePro
           <span>
             Szablon <b className="font-medium text-[#18181b]">{trip.template ? TEMPLATES[trip.template].label : "Bez listy"}</b>
           </span>
-          <span role="img" aria-label={`Spakowane ${spakowane} z ${items.length}`} className="block h-2 overflow-hidden rounded-full bg-black/[.06]">
+          <span role="img" aria-label={`Spakowane ${packed} z ${items.length}`} className="block h-2 overflow-hidden rounded-full bg-black/[.06]">
             <i
               className="block h-full rounded-full bg-[#3f7350] transition-[width] duration-500 ease-[cubic-bezier(.16,1,.3,1)]"
-              style={{ width: `${items.length ? (spakowane / items.length) * 100 : 0}%` }}
+              style={{ width: `${items.length ? (packed / items.length) * 100 : 0}%` }}
             />
           </span>
         </div>
@@ -74,14 +73,14 @@ export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSidePro
             .
           </p>
         )}
-        {grupy.map(({ grp, rzeczy }) => (
+        {groups.map(({ grp, items }) => (
           <div key={grp} role="group" aria-label={grp}>
             <div className="mt-2.5 flex h-6 items-center justify-between">
               <span className="kk">{grp}</span>
-              <span className="kk">{`${rzeczy.filter((i) => i.done).length}/${rzeczy.length}`}</span>
+              <span className="kk">{`${items.filter((i) => i.done).length}/${items.length}`}</span>
             </div>
-            {rzeczy.map((i) => {
-              const dopisek = itemNote(i.title, trip.country);
+            {items.map((i) => {
+              const note = itemNote(i.title, trip.country);
               return (
                 <label key={i.id} className="flex min-h-[30px] cursor-pointer items-center gap-2.5 border-t border-black/[.07] text-[13.5px]">
                   <Checkbox
@@ -90,7 +89,7 @@ export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSidePro
                     className="rounded-[3px] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
                   />
                   <span className={cn("min-w-0 flex-1 py-1 leading-5 break-words", i.done && "text-muted-foreground line-through")}>{i.title}</span>
-                  {dopisek && <small className="flex-none font-mono text-[11px] text-muted-foreground">{dopisek}</small>}
+                  {note && <small className="flex-none font-mono text-[11px] text-muted-foreground">{note}</small>}
                 </label>
               );
             })}
@@ -98,11 +97,11 @@ export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSidePro
         ))}
         <form
           noValidate
-          // Z czwartą grupą pole nazwy dostaje własny wiersz
-          className={cn("mt-3 grid gap-1.5", doWyboru.length > 3 ? "grid-cols-[minmax(0,1fr)_auto] *:data-[slot=input]:col-span-2" : "grid-cols-[minmax(0,1fr)_auto_auto]")}
+          // With a fourth group the name field gets its own row
+          className={cn("mt-3 grid gap-1.5", groupOptions.length > 3 ? "grid-cols-[minmax(0,1fr)_auto] *:data-[slot=input]:col-span-2" : "grid-cols-[minmax(0,1fr)_auto_auto]")}
           onSubmit={(e) => {
             e.preventDefault();
-            void dodaj();
+            void add();
           }}
         >
           <Input
@@ -111,11 +110,11 @@ export function PackingPanel({ page, save, onEdit, highlight }: Pick<TripSidePro
             maxLength={80}
             placeholder="Dodaj rzecz"
             aria-label="Nowa rzecz do spakowania"
-            value={nowa}
-            onChange={(e) => setNowa(e.target.value)}
-            className={POLE_PANELU}
+            value={newItem}
+            onChange={(e) => setNewItem(e.target.value)}
+            className={PANEL_FIELD}
           />
-          <Segment label="Grupa" value={wybrana} options={doWyboru.map((g) => [g, SKROTY[g]] as const)} onChange={setGrupa} className="px-2 text-[12.5px]" />
+          <Segment label="Grupa" value={selected} options={groupOptions.map((g) => [g, SHORT_LABELS[g]] as const)} onChange={setGroup} className="px-2 text-[12.5px]" />
           <Button type="submit" variant="outline" size="icon-sm" aria-label="Dodaj rzecz" className="size-8 border-black/10 bg-white hover:bg-[#f4f4f5]">
             <Plus aria-hidden="true" className="size-3.5" />
           </Button>

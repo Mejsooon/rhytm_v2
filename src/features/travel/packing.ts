@@ -1,4 +1,3 @@
-// Szablony pakowania. Liczby z listy wyjazdów: Miasto 9 rzeczy w 3 grupach, Góry 12 w 4, Plaża 10 w 3.
 import { nameKey } from "./airports";
 
 export const PACK_GROUPS = ["Dokumenty", "Ubrania", "Elektronika", "Sprzęt"] as const;
@@ -33,11 +32,10 @@ export const TEMPLATES: Record<Template, { label: string; groups: Partial<Record
   },
 };
 
-// Rzeczy z szablonu w kolejności grup; null = „Bez listy”
 export const templateItems = (template: Template | null): { grp: PackGroup; title: string }[] =>
   template === null ? [] : PACK_GROUPS.flatMap((grp) => (TEMPLATES[template].groups[grp] ?? []).map((title) => ({ grp, title })));
 
-const GNIAZDKA_CEF = new Set(
+const CEF_SOCKETS = new Set(
   (
     "Polska, Albania, Andora, Armenia, Austria, Belgia, Bośnia i Hercegowina, Bułgaria, Chorwacja, Czarnogóra, Czechy, Egipt, Estonia, Finlandia, " +
     "Francja, Grecja, Gruzja, Hiszpania, Holandia, Indonezja, Islandia, Korea Południowa, Kosowo, Litwa, Luksemburg, Łotwa, Macedonia Północna, " +
@@ -47,5 +45,5 @@ const GNIAZDKA_CEF = new Set(
     .map(nameKey),
 );
 
-// Dopisek przy adapterze: „niepotrzebny”, gdy kraj ma gniazdka C, E albo F jak Polska; inaczej pusty
-export const itemNote = (title: string, country: string): string => (nameKey(title) === "adapter" && GNIAZDKA_CEF.has(nameKey(country)) ? "niepotrzebny" : "");
+// "niepotrzebny" when the country has C, E or F sockets like Poland; otherwise empty
+export const itemNote = (title: string, country: string): string => (nameKey(title) === "adapter" && CEF_SOCKETS.has(nameKey(country)) ? "niepotrzebny" : "");

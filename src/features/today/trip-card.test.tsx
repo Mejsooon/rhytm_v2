@@ -13,7 +13,7 @@ vi.mock("@/features/travel/actions", () => ({
   setBookingCalendar: vi.fn(), setPointCalendar: vi.fn(), uncheckItems: vi.fn(), updateTrip: vi.fn(), ...akcje,
 }));
 
-import { lizbona } from "@/features/travel/test-data";
+import { lisbon } from "@/features/travel/test-data";
 import { todayTripData } from "./test-trip";
 import { TripDayCard, TripSoonCard } from "./trip-card";
 
@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   for (const a of Object.values(akcje)) a.mockResolvedValue({ ok: true, undo: { trip: "przed" } });
 });
-const karta = (now: string, data = lizbona()) => {
+const karta = (now: string, data = lisbon()) => {
   const trip = todayTripData(now, data)!;
   const Karta = trip.trip.mode === "soon" ? TripSoonCard : TripDayCard;
   return render(<Karta trip={trip} nowMin={trip.trip.nowMin} />);
@@ -116,7 +116,7 @@ it("dzień bez planu prowadzi do dodania punktu tego dnia", () => {
 });
 
 it("ponad budżet mówi o ile", () => {
-  const d = lizbona();
+  const d = lisbon();
   d.trip.budget = 200000;
   karta(W_TRAKCIE, d);
   expect(within(screen.getByRole("region")).getByText(/^ponad budżet o 973\szł$/)).toBeInTheDocument();

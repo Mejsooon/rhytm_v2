@@ -4,7 +4,7 @@ import type { Occurrence } from "@/features/calendar/occurrences";
 import type { HabitBlockItem } from "@/features/habits/block-items";
 import type { Checks, Habit } from "@/features/habits/model";
 import type { TripData } from "@/features/travel/model";
-import { nowyJork } from "@/features/travel/test-data";
+import { newYork } from "@/features/travel/test-data";
 import type { OccStatus, TodayBlock } from "./status-model";
 import { todayTripData } from "./test-trip";
 import { dayCounts, finishTargets, flowBar, flowMode, flowRows, lgSum, templateBlocks } from "./flow-model";
@@ -348,7 +348,7 @@ describe("bloki wyjazdu", () => {
 
   it("przed lądowaniem punkty celu odliczają się w czasie celu", () => {
     // 15:00 w Warszawie to 09:00 w Nowym Jorku
-    expect(dzien("2027-02-12T14:00:00Z", [], nowyJork()).filter((r) => r.kind === "trip").map((r) => [r.title, r.state, r.next])).toEqual([
+    expect(dzien("2027-02-12T14:00:00Z", [], newYork()).filter((r) => r.kind === "trip").map((r) => [r.title, r.state, r.next])).toEqual([
       ["Taksówka na lotnisko", "tripPast", "za Tobą"],
       ["Lot WAW → JFK", "trip", "teraz"],
       ["Meldunek", "trip", "następny · za 5:30"],

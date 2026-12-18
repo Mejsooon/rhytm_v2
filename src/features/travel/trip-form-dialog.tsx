@@ -1,6 +1,5 @@
 "use client";
 
-// Okno „Nowy wyjazd” (CMTravelAdd): dokąd, daty, osoby, budżet, lista, Kalendarz i Pieniądze, stałe zajęcia i podgląd wiersza
 import { useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
@@ -21,122 +20,122 @@ import { createTrip, lookupCity, undoCreateTrip } from "./actions";
 import { cityCode } from "./airports";
 import type { FoundCity } from "./geo";
 import { KeepPicker } from "./keep-picker";
-import { kwota } from "./list-model";
-import { distanceKm, HOME, MAX_NIGHTS, nights, rangeText, skipPreview, timeText, TRIP_COLORS, tripMode, tripZl, whenText, type TravelData } from "./model";
+import { amountText } from "./list-model";
+import { distanceKm, HOME, MAX_NIGHTS, nights, rangeText, skipPreview, timeText, TRIP_COLORS, tripMode, tripMoney, whenText, type TravelData } from "./model";
 import { templateItems, TEMPLATES, type Template } from "./packing";
 import { TILE } from "./trips-table";
 
-const SZABLONY = [...(Object.keys(TEMPLATES) as Template[]).map((t) => ({ value: t as string, label: TEMPLATES[t].label })), { value: "none", label: "Bez listy" }];
-// Skrót dnia w zdaniu: „sob. 24.04”
-const DZIEN = { ...DNI_SKROT, 6: "sob", 7: "nd" } as Record<number, string>;
+const TEMPLATE_OPTIONS = [...(Object.keys(TEMPLATES) as Template[]).map((t) => ({ value: t as string, label: TEMPLATES[t].label })), { value: "none", label: "Bez listy" }];
+// For a sentence: "sob. 24.04"
+const DAY_SHORT = { ...DNI_SKROT, 6: "sob", 7: "nd" } as Record<number, string>;
 const dm = (d: IsoDate) => `${d.slice(8)}.${d.slice(5, 7)}`;
-const KWADRAT = "size-9 rounded-[6px] border-black/10 bg-white";
+const SQUARE_BUTTON = "size-9 rounded-[6px] border-black/10 bg-white";
 
 export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: () => void }) {
   const router = useRouter();
   const undoToast = useUndoToast();
-  const { pending, save: wyslij } = useSave();
-  const [cel, setCel] = useState("");
-  const [kraj, setKraj] = useState("");
-  const [od, setOd] = useState<IsoDate | null>(null);
-  const [doo, setDoo] = useState<IsoDate | null>(null);
-  const [osoby, setOsoby] = useState(2);
-  const [budzet, setBudzet] = useState("");
-  const [szablon, setSzablon] = useState<string>("city");
-  const [kalendarz, setKalendarz] = useState(true);
-  const [pieniadze, setPieniadze] = useState(true);
+  const { pending, save: send } = useSave();
+  const [destination, setDestination] = useState("");
+  const [country, setCountry] = useState("");
+  const [start, setStart] = useState<IsoDate | null>(null);
+  const [end, setEnd] = useState<IsoDate | null>(null);
+  const [people, setPeople] = useState(2);
+  const [budget, setBudget] = useState("");
+  const [templateValue, setTemplateValue] = useState<string>("city");
+  const [inCalendar, setInCalendar] = useState(true);
+  const [inMoney, setInMoney] = useState(true);
   const [keep, setKeep] = useState(data.lastKeep);
-  // Wybory dla bloków jednorazowych po id; bez wyboru blok zostaje
-  const [jednorazowe, setJednorazowe] = useState<Record<string, string>>({});
-  const [proba, setProba] = useState(false);
-  const [blad, setBlad] = useState("");
-  // Miejsce z mapy dla zapytania `q`; city undefined = jeszcze szukamy
-  const [miejsce, setMiejsce] = useState<{ q: string; city?: FoundCity | null } | null>(null);
-  const ostatnie = useRef("");
+  // By block id; without a choice the block stays
+  const [oneOffActions, setOneOffActions] = useState<Record<string, string>>({});
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState("");
+  // The place for the query `q`; city undefined = still searching
+  const [place, setPlace] = useState<{ q: string; city?: FoundCity | null } | null>(null);
+  const lastQuery = useRef("");
 
-  const tytul = cel.trim();
-  const pytanie = [tytul, kraj.trim()].filter(Boolean).join(", ");
-  const znane = tytul && miejsce?.q === pytanie ? miejsce : null;
-  const city = znane?.city ?? null;
+  const title = destination.trim();
+  const query = [title, country.trim()].filter(Boolean).join(", ");
+  const knownPlace = title && place?.q === query ? place : null;
+  const city = knownPlace?.city ?? null;
 
-  const ileNocy = od && doo ? nights({ start: od, end: doo }) : 0;
-  const bladDat =
-    od === null && doo === null
+  const nightCount = start && end ? nights({ start: start, end }) : 0;
+  const dateError =
+    start === null && end === null
       ? "Wybierz obie daty."
-      : od === null
+      : start === null
         ? "Wybierz datę wyjazdu."
-        : doo === null
+        : end === null
           ? "Wybierz datę powrotu."
-          : doo < od
+          : end < start
             ? "Powrót nie może być wcześniej niż wyjazd."
-            : ileNocy > MAX_NIGHTS
+            : nightCount > MAX_NIGHTS
               ? `Wyjazd może mieć najwyżej ${MAX_NIGHTS} nocy.`
               : "";
-  const termin = od && doo && !bladDat ? { start: od, end: doo } : null;
-  const grosze = parseAmount(budzet);
-  const dobryBudzet = grosze !== null && grosze >= 100 && grosze <= 10_000_000 ? grosze : null;
-  const template = szablon === "none" ? null : (szablon as Template);
-  const podglad = termin && skipPreview(data.schedule, { from: termin.start, to: termin.end, today: data.today, keep });
-  const poPowrocie = termin && addDays(termin.end, 1);
+  const term = start && end && !dateError ? { start, end } : null;
+  const cents = parseAmount(budget);
+  const validBudget = cents !== null && cents >= 100 && cents <= 10_000_000 ? cents : null;
+  const template = templateValue === "none" ? null : (templateValue as Template);
+  const preview = term && skipPreview(data.schedule, { from: term.start, to: term.end, today: data.today, keep });
+  const dayAfter = term && addDays(term.end, 1);
 
-  // Kolor najrzadziej użyty na liście, żeby wyjazdy różniły się na mapie i osi
-  const uzycia = TRIP_COLORS.map((c) => data.trips.filter((t) => t.trip.color === c.value).length);
-  const color = TRIP_COLORS[uzycia.indexOf(Math.min(...uzycia))].value;
-  const daleko = city && distanceKm(HOME, city);
-  const naMapie = !tytul
+  // The least used color of the list, so trips differ on the map and the axis
+  const colorUses = TRIP_COLORS.map((c) => data.trips.filter((t) => t.trip.color === c.value).length);
+  const color = TRIP_COLORS[colorUses.indexOf(Math.min(...colorUses))].value;
+  const distance = city && distanceKm(HOME, city);
+  const mapNote = !title
     ? "Wpisz cel, żeby zobaczyć go na mapie."
-    : !znane
+    : !knownPlace
       ? "Miejsce na mapie sprawdzimy po wyjściu z pola."
-      : znane.city === undefined
+      : knownPlace.city === undefined
         ? "Szukamy miejsca na mapie…"
-        : daleko === null
+        : distance === null
           ? "Miasta nie ma w bazie mapy: wyjazd będzie w tabeli, bez znacznika."
-          : `Na mapie: znacznik ${cityCode(tytul)} · ${kwota(Math.round(daleko) * 100)} km od Warszawy · ${tripMode({ route: "", at: city }, [])}`;
+          : `Na mapie: znacznik ${cityCode(title)} · ${amountText(Math.round(distance) * 100)} km od Warszawy · ${tripMode({ route: "", at: city }, [])}`;
 
-  // Po wyjściu z pola; odpowiedź na starsze pytanie się nie liczy
-  async function sprawdz() {
-    if (tytul.length < 2 || ostatnie.current === pytanie) return;
-    ostatnie.current = pytanie;
-    setMiejsce({ q: pytanie });
-    const znalezione = (await lookupCity(pytanie).catch(() => null)) ?? (pytanie === tytul ? null : await lookupCity(tytul).catch(() => null));
-    if (ostatnie.current === pytanie) setMiejsce({ q: pytanie, city: znalezione });
+  // Called when the field loses focus; an answer to an older query does not count
+  async function lookUp() {
+    if (title.length < 2 || lastQuery.current === query) return;
+    lastQuery.current = query;
+    setPlace({ q: query });
+    const found = (await lookupCity(query).catch(() => null)) ?? (query === title ? null : await lookupCity(title).catch(() => null));
+    if (lastQuery.current === query) setPlace({ q: query, city: found });
   }
 
-  async function zapisz() {
-    setProba(true);
-    if (!tytul) return document.getElementById("nw-cel")?.focus();
-    if (!termin) return document.querySelector<HTMLElement>(`[aria-label^="${od === null ? "Data wyjazdu" : "Data powrotu"}"]`)?.focus();
-    if (dobryBudzet === null) return document.getElementById("nw-budzet")?.focus();
-    setBlad("");
-    const w = await wyslij(() =>
+  async function submit() {
+    setTried(true);
+    if (!title) return document.getElementById("nw-destination")?.focus();
+    if (!term) return document.querySelector<HTMLElement>(`[aria-label^="${start === null ? "Data wyjazdu" : "Data powrotu"}"]`)?.focus();
+    if (validBudget === null) return document.getElementById("nw-budget")?.focus();
+    setError("");
+    const result = await send(() =>
       createTrip({
-        title: tytul,
-        country: kraj.trim(),
-        ...termin,
-        people: osoby,
-        budget: dobryBudzet,
+        title,
+        country: country.trim(),
+        ...term,
+        people,
+        budget: validBudget,
         template,
         color,
-        inCalendar: kalendarz,
-        inMoney: pieniadze,
+        inCalendar,
+        inMoney,
         keep,
-        oneOff: (podglad?.oneOff ?? []).flatMap((b) => {
-          const action = jednorazowe[b.id];
+        oneOff: (preview?.oneOff ?? []).flatMap((b) => {
+          const action = oneOffActions[b.id];
           return action === "move" || action === "delete" ? [{ id: b.id, action }] : [];
         }),
       }),
     );
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
-    const { id, undo } = "undo" in w ? w : {};
-    const pominiete = podglad?.items.length ?? 0;
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
+    const { id, undo } = "undo" in result ? result : {};
+    const skippedCount = preview?.items.length ?? 0;
     undoToast(
-      `Utworzono wyjazd „${tytul}”${kalendarz ? " · w Kalendarzu" : ""}${pieniadze ? " · w Pieniądzach" : ""}${pominiete ? ` · pominięte bloki: ${pominiete}` : ""}`,
+      `Utworzono wyjazd „${title}”${inCalendar ? " · w Kalendarzu" : ""}${inMoney ? " · w Pieniądzach" : ""}${skippedCount ? ` · pominięte bloki: ${skippedCount}` : ""}`,
       undo === undefined
         ? undefined
         : async () => {
             const c = await undoCreateTrip(undo);
-            // Strona cofniętego wyjazdu już nie istnieje
+            // The page of an undone trip no longer exists
             if (c.ok && window.location.pathname === `/podroze/${id}`) router.replace("/podroze");
             return c;
           },
@@ -145,8 +144,8 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
     if (id) router.push(`/podroze/${id}`);
   }
 
-  const pole = { autoComplete: "off", className: cn(INPUT, "font-sans") };
-  const polaDat = { full: true, today: data.today, weekStart: data.weekStart, shortcuts: [], className: "w-full" };
+  const inputProps = { autoComplete: "off", className: cn(INPUT, "font-sans") };
+  const dateFieldProps = { full: true, today: data.today, weekStart: data.weekStart, shortcuts: [], className: "w-full" };
   return (
     <SportDialog
       wide
@@ -156,53 +155,52 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
       pending={pending}
       onClose={onClose}
       info={
-        blad && (
+        error && (
           <p role="alert" className={cn(FERR, "mr-auto max-w-[340px]")}>
-            {blad}
+            {error}
           </p>
         )
       }
       actions={
-        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+        <Button className="px-4" disabled={pending} onClick={() => void submit()}>
           Utwórz wyjazd
         </Button>
       }
     >
-      {/* Enter w każdym polu jednoliniowym zapisuje */}
       <div
         role="presentation"
         className="flex flex-none flex-col gap-3.5"
         onKeyDown={(e) => {
-          if (e.key === "Enter" && e.target instanceof HTMLInputElement) void zapisz();
+          if (e.key === "Enter" && e.target instanceof HTMLInputElement) void submit();
         }}
       >
         <div className="grid grid-cols-2 items-start gap-3">
           <div className={FLD}>
-            <label htmlFor="nw-cel" className={LABEL}>
+            <label htmlFor="nw-destination" className={LABEL}>
               Dokąd
             </label>
             <Input
-              id="nw-cel"
-              {...pole}
+              id="nw-destination"
+              {...inputProps}
               maxLength={60}
               placeholder="np. Kopenhaga"
-              value={cel}
-              aria-invalid={proba && !tytul}
-              aria-describedby={proba && !tytul ? "nw-cel-blad" : undefined}
-              onChange={(e) => setCel(e.target.value)}
-              onBlur={() => void sprawdz()}
+              value={destination}
+              aria-invalid={tried && !title}
+              aria-describedby={tried && !title ? "nw-destination-error" : undefined}
+              onChange={(e) => setDestination(e.target.value)}
+              onBlur={() => void lookUp()}
             />
-            {proba && !tytul && (
-              <span id="nw-cel-blad" role="alert" className={FERR}>
+            {tried && !title && (
+              <span id="nw-destination-error" role="alert" className={FERR}>
                 Wpisz cel wyjazdu.
               </span>
             )}
           </div>
           <div className={FLD}>
-            <label htmlFor="nw-kraj" className={LABEL}>
+            <label htmlFor="nw-country" className={LABEL}>
               Kraj
             </label>
-            <Input id="nw-kraj" {...pole} maxLength={60} placeholder={city?.country || "np. Dania"} value={kraj} onChange={(e) => setKraj(e.target.value)} onBlur={() => void sprawdz()} />
+            <Input id="nw-country" {...inputProps} maxLength={60} placeholder={city?.country || "np. Dania"} value={country} onChange={(e) => setCountry(e.target.value)} onBlur={() => void lookUp()} />
           </div>
         </div>
 
@@ -210,25 +208,25 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
           <div className="grid grid-cols-2 items-start gap-3">
             <div className={FLD}>
               <span className={LABEL}>Wyjazd</span>
-              <DateField {...polaDat} label="Data wyjazdu" value={od} onChange={setOd} invalid={proba && od === null} describedBy={proba && bladDat ? "nw-daty-blad" : undefined} />
+              <DateField {...dateFieldProps} label="Data wyjazdu" value={start} onChange={setStart} invalid={tried && start === null} describedBy={tried && dateError ? "nw-dates-error" : undefined} />
             </div>
             <div className={FLD}>
               <span className={LABEL}>Powrót</span>
               <DateField
-                {...polaDat}
+                {...dateFieldProps}
                 label="Data powrotu"
-                value={doo}
-                onChange={setDoo}
-                min={od ?? undefined}
-                max={od ? addDays(od, MAX_NIGHTS) : undefined}
-                invalid={proba && bladDat !== "" && (od !== null || doo === null)}
-                describedBy={proba && bladDat ? "nw-daty-blad" : undefined}
+                value={end}
+                onChange={setEnd}
+                min={start ?? undefined}
+                max={start ? addDays(start, MAX_NIGHTS) : undefined}
+                invalid={tried && dateError !== "" && (start !== null || end === null)}
+                describedBy={tried && dateError ? "nw-dates-error" : undefined}
               />
             </div>
           </div>
-          {proba && bladDat && (
-            <span id="nw-daty-blad" role="alert" className={FERR}>
-              {bladDat}
+          {tried && dateError && (
+            <span id="nw-dates-error" role="alert" className={FERR}>
+              {dateError}
             </span>
           )}
         </div>
@@ -237,52 +235,52 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
           <div className={FLD}>
             <span className={LABEL}>Osoby</span>
             <span role="group" aria-label="Liczba osób" className="inline-flex items-center gap-1.5">
-              <Button variant="outline" aria-label="Mniej osób" disabled={osoby <= 1} className={KWADRAT} onClick={() => setOsoby(osoby - 1)}>
+              <Button variant="outline" aria-label="Mniej osób" disabled={people <= 1} className={SQUARE_BUTTON} onClick={() => setPeople(people - 1)}>
                 <Minus aria-hidden="true" className="size-3.5" />
               </Button>
               <b aria-live="polite" className="min-w-9 text-center font-mono text-sm font-medium tabular-nums">
-                {osoby}
+                {people}
               </b>
-              <Button variant="outline" aria-label="Więcej osób" disabled={osoby >= 20} className={KWADRAT} onClick={() => setOsoby(osoby + 1)}>
+              <Button variant="outline" aria-label="Więcej osób" disabled={people >= 20} className={SQUARE_BUTTON} onClick={() => setPeople(people + 1)}>
                 <Plus aria-hidden="true" className="size-3.5" />
               </Button>
             </span>
           </div>
           <div className={FLD}>
-            <label htmlFor="nw-budzet" className={LABEL}>
+            <label htmlFor="nw-budget" className={LABEL}>
               Budżet
             </label>
             <span className="relative block">
               <Input
-                id="nw-budzet"
+                id="nw-budget"
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder="np. 2500"
-                value={budzet}
-                aria-invalid={proba && dobryBudzet === null}
-                aria-describedby={proba && dobryBudzet === null ? "nw-budzet-blad" : undefined}
-                onChange={(e) => setBudzet(e.target.value)}
+                value={budget}
+                aria-invalid={tried && validBudget === null}
+                aria-describedby={tried && validBudget === null ? "nw-budget-error" : undefined}
+                onChange={(e) => setBudget(e.target.value)}
                 className={cn(INPUT, "w-full pr-9 font-sans")}
               />
               <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground">
                 {data.currency}
               </span>
             </span>
-            {proba && dobryBudzet === null && (
-              <span id="nw-budzet-blad" role="alert" className={FERR}>
+            {tried && validBudget === null && (
+              <span id="nw-budget-error" role="alert" className={FERR}>
                 {`Wpisz kwotę od 1 do 100 000 ${data.currency}, np. 2500 albo 2 500,50.`}
               </span>
             )}
-            {dobryBudzet !== null && termin && (
-              <span className="text-xs leading-5 text-muted-foreground">{`≈ ${tripZl(Math.round(dobryBudzet / osoby / Math.max(1, ileNocy) / 100) * 100, data.currency)} na osobę za noc`}</span>
+            {validBudget !== null && term && (
+              <span className="text-xs leading-5 text-muted-foreground">{`≈ ${tripMoney(Math.round(validBudget / people / Math.max(1, nightCount) / 100) * 100, data.currency)} na osobę za noc`}</span>
             )}
           </div>
         </div>
 
         <div className={FLD}>
           <span className={LABEL}>Lista do spakowania</span>
-          <ToggleGroup type="single" variant="outline" aria-label="Szablon pakowania" value={szablon} onValueChange={(v) => v && setSzablon(v)}>
-            {SZABLONY.map((s) => (
+          <ToggleGroup type="single" variant="outline" aria-label="Szablon pakowania" value={templateValue} onValueChange={(v) => v && setTemplateValue(v)}>
+            {TEMPLATE_OPTIONS.map((s) => (
               <ToggleGroupItem key={s.value} value={s.value} className={SEG}>
                 {s.label}
               </ToggleGroupItem>
@@ -294,30 +292,30 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
         </div>
 
         <div className="grid grid-cols-2 gap-2 [&>label]:rounded-[6px] [&>label]:border-black/10">
-          <SwitchRow label="Dodaj do Kalendarza" hint={`${termin ? `pasek ${dm(termin.start)}–${dm(termin.end)}` : "pasek na cały dzień"}, loty jako bloki`} checked={kalendarz} onChange={setKalendarz} />
-          <SwitchRow label="Kategoria Podróże" hint={dobryBudzet === null ? "plan budżetu w Pieniądzach" : `plan ${tripZl(dobryBudzet, data.currency)} w Pieniądzach`} checked={pieniadze} onChange={setPieniadze} />
+          <SwitchRow label="Dodaj do Kalendarza" hint={`${term ? `pasek ${dm(term.start)}–${dm(term.end)}` : "pasek na cały dzień"}, loty jako bloki`} checked={inCalendar} onChange={setInCalendar} />
+          <SwitchRow label="Kategoria Podróże" hint={validBudget === null ? "plan budżetu w Pieniądzach" : `plan ${tripMoney(validBudget, data.currency)} w Pieniądzach`} checked={inMoney} onChange={setInMoney} />
         </div>
 
-        <KeepPicker preview={podglad} value={keep} onChange={setKeep} />
+        <KeepPicker preview={preview} value={keep} onChange={setKeep} />
 
-        {poPowrocie &&
-          podglad?.oneOff.map((b) => (
+        {dayAfter &&
+          preview?.oneOff.map((b) => (
             <div key={b.id} className="flex flex-col gap-2 rounded-[8px] border border-[rgba(208,138,42,.35)] bg-[rgba(208,138,42,.06)] p-3 leading-5">
               <span>
-                <b className="font-medium">{`${b.title}, ${DZIEN[weekdayOf(b.date)]}. ${dm(b.date)} o ${timeText(b.startMin, data.clock)}`}</b>
+                <b className="font-medium">{`${b.title}, ${DAY_SHORT[weekdayOf(b.date)]}. ${dm(b.date)} o ${timeText(b.startMin, data.clock)}`}</b>
                 {" wypada w czasie wyjazdu. To blok jednorazowy."}
               </span>
               <ToggleGroup
                 type="single"
                 aria-label={`Co z blokiem ${b.title}`}
-                value={jednorazowe[b.id] ?? "keep"}
-                onValueChange={(v) => v && setJednorazowe({ ...jednorazowe, [b.id]: v })}
+                value={oneOffActions[b.id] ?? "keep"}
+                onValueChange={(v) => v && setOneOffActions({ ...oneOffActions, [b.id]: v })}
                 spacing={1.5}
                 className="flex-wrap"
               >
                 {[
                   ["keep", "Zostaw"],
-                  ["move", `Przenieś na ${dm(poPowrocie)}, ${timeText(b.startMin, data.clock)}`],
+                  ["move", `Przenieś na ${dm(dayAfter)}, ${timeText(b.startMin, data.clock)}`],
                   ["delete", "Usuń"],
                 ].map(([v, t]) => (
                   <ToggleGroupItem key={v} value={v} className={cn(CHIP, "font-medium")}>
@@ -335,19 +333,19 @@ export function TripFormDialog({ data, onClose }: { data: TravelData; onClose: (
             className="grid h-[52px] grid-cols-[minmax(0,1fr)_112px_52px_52px_96px_84px] items-center gap-2.5 rounded-[6px] border border-black/[.07] bg-white px-3 font-mono text-xs leading-5 whitespace-nowrap tabular-nums *:text-right"
           >
             <span className="flex min-w-0 items-center gap-2.5 text-left! font-sans">
-              <span className={TILE}>{tytul ? cityCode(tytul) : "NOW"}</span>
+              <span className={TILE}>{title ? cityCode(title) : "NOW"}</span>
               <span className="flex min-w-0 flex-col">
-                <b className="truncate text-sm leading-5 font-medium">{tytul || "Cel wyjazdu"}</b>
-                <small className="truncate text-xs leading-4 text-muted-foreground">{kraj.trim() || city?.country || "kraj"}</small>
+                <b className="truncate text-sm leading-5 font-medium">{title || "Cel wyjazdu"}</b>
+                <small className="truncate text-xs leading-4 text-muted-foreground">{country.trim() || city?.country || "kraj"}</small>
               </span>
             </span>
-            <span className="text-left!">{termin ? rangeText(termin.start, termin.end, true) : "dd.mm–dd.mm"}</span>
-            <span>{termin ? ileNocy : "—"}</span>
-            <span>{osoby}</span>
-            <span>{dobryBudzet === null ? "—" : tripZl(dobryBudzet, data.currency)}</span>
-            <span>{termin ? whenText(termin, data.today) : "—"}</span>
+            <span className="text-left!">{term ? rangeText(term.start, term.end, true) : "dd.mm–dd.mm"}</span>
+            <span>{term ? nightCount : "—"}</span>
+            <span>{people}</span>
+            <span>{validBudget === null ? "—" : tripMoney(validBudget, data.currency)}</span>
+            <span>{term ? whenText(term, data.today) : "—"}</span>
           </div>
-          <span className="text-xs leading-5 text-muted-foreground">{naMapie}</span>
+          <span className="text-xs leading-5 text-muted-foreground">{mapNote}</span>
         </div>
       </div>
     </SportDialog>

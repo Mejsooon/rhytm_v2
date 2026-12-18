@@ -1,37 +1,36 @@
 "use client";
 
-// Okno „Zapisz zwrot” (CMTrip, RF): od 0,01 do sumy wpłat bez wcześniejszych zwrotów (r. 14)
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { parseAmount } from "@/features/money/model";
 import { FERR, SportDialog } from "@/features/sport/sport-dialog";
-import { bookingMoney, tripZl, type TripBooking, type TripPage } from "./model";
+import { bookingMoney, tripMoney, type TripBooking, type TripPage } from "./model";
 import { AccountChips, Field } from "./trip-ui";
 import type { useTripSave } from "./use-trip-save";
 
 export function RefundDialog({ page, save, booking, onClose }: { page: TripPage; save: ReturnType<typeof useTripSave>; booking: TripBooking; onClose: () => void }) {
   const { trip, payments } = page.data;
-  const zl = (gr: number) => tripZl(gr, page.currency);
-  // Stan z chwili otwarcia: w trakcie zapisu zwrot jest już odjęty
+  const money = (cents: number) => tripMoney(cents, page.currency);
+  // The state as of opening: during the save the refund is already subtracted
   const [m] = useState(() => bookingMoney(booking, trip.people, payments));
-  // Ponowiony zapis po zerwanej odpowiedzi poprawia ten sam zwrot
+  // A retried save after a lost response updates the same refund
   const [id] = useState(() => crypto.randomUUID());
-  const [kwota, setKwota] = useState(tripZl(m.over || m.net, "").replace(/\s/g, ""));
-  // Pieniądze zwykle wracają tam, skąd wyszły; konto z archiwum nie przyjmie zwrotu
-  const [konto, setKonto] = useState(page.accounts.find((a) => a.id === m.last?.accountId)?.id ?? page.defaultAccountId ?? page.accounts[0]?.id ?? "");
-  const [proba, setProba] = useState(false);
+  const [amount, setAmount] = useState(tripMoney(m.over || m.net, "").replace(/\s/g, ""));
+  // Money usually goes back where it came from; an archived account takes no refund
+  const [account, setAccount] = useState(page.accounts.find((a) => a.id === m.last?.accountId)?.id ?? page.defaultAccountId ?? page.accounts[0]?.id ?? "");
+  const [tried, setTried] = useState(false);
   const [pending, setPending] = useState(false);
-  const gr = parseAmount(kwota) ?? 0;
-  const zla = gr <= 0 || gr > m.net;
-  const samaNadplata = m.over > 0 && gr <= m.over;
+  const cents = parseAmount(amount) ?? 0;
+  const invalid = cents <= 0 || cents > m.net;
+  const overpaymentOnly = m.over > 0 && cents <= m.over;
 
-  async function zapisz() {
+  async function submit() {
     if (pending) return;
-    setProba(true);
-    if (zla) return document.getElementById("rf-v")?.focus();
+    setTried(true);
+    if (invalid) return document.getElementById("rf-v")?.focus();
     setPending(true);
-    if (await save.refundBooking(booking.id, { id, amount: gr, accountId: konto }, `Zwrot ${zl(gr)} · ${samaNadplata ? "nadpłata niższa" : "koszt wyjazdu niższy"}`)) onClose();
+    if (await save.refundBooking(booking.id, { id, amount: cents, accountId: account }, `Zwrot ${money(cents)} · ${overpaymentOnly ? "nadpłata niższa" : "koszt wyjazdu niższy"}`)) onClose();
     else setPending(false);
   }
 
@@ -43,7 +42,7 @@ export function RefundDialog({ page, save, booking, onClose }: { page: TripPage;
       pending={pending}
       onClose={onClose}
       actions={
-        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+        <Button className="px-4" disabled={pending} onClick={() => void submit()}>
           Zapisz zwrot
         </Button>
       }
@@ -55,22 +54,22 @@ export function RefundDialog({ page, save, booking, onClose }: { page: TripPage;
             label="Kwota zwrotu"
             unit={page.currency}
             inputMode="decimal"
-            value={kwota}
-            aria-invalid={proba && zla}
-            aria-describedby={proba && zla ? "rf-e" : undefined}
-            onChange={(e) => setKwota(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && void zapisz()}
+            value={amount}
+            aria-invalid={tried && invalid}
+            aria-describedby={tried && invalid ? "rf-e" : undefined}
+            onChange={(e) => setAmount(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && void submit()}
           />
-          {proba && zla && (
+          {tried && invalid && (
             <span id="rf-e" role="alert" className={FERR}>
-              {`Zwrot od 0,01 do ${zl(m.net)}.`}
+              {`Zwrot od 0,01 do ${money(m.net)}.`}
             </span>
           )}
         </div>
-        <AccountChips label="Na konto" accounts={page.accounts} value={konto} onChange={setKonto} />
+        <AccountChips label="Na konto" accounts={page.accounts} value={account} onChange={setAccount} />
         <span className="text-xs leading-4 text-[#52525b]">
-          {samaNadplata
-            ? `Wyrówna nadpłatę ${zl(m.over)}, koszt wyjazdu zostaje bez zmian. To nie przychód.`
+          {overpaymentOnly
+            ? `Wyrówna nadpłatę ${money(m.over)}, koszt wyjazdu zostaje bez zmian. To nie przychód.`
             : trip.inMoney
               ? "Obniży koszt wyjazdu i sumę kategorii Podróże. To nie przychód."
               : "Obniży koszt wyjazdu. To nie przychód."}

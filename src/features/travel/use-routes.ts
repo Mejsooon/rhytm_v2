@@ -1,43 +1,43 @@
 "use client";
 
-// Dociąga brakujące trasy wyjazdu, po jednej: publiczny serwer tras przyjmuje jedno pytanie na sekundę.
-// Pobrana trasa zapisuje się przy punkcie, więc następne wejście już nie pyta.
+// One at a time: the public route server takes one request per second. A fetched route is saved with the point, so the
+// next visit does not ask.
 import { useEffect, useState } from "react";
 
 import { loadRoute } from "./actions";
 import { missingRoutes, type TripData } from "./model";
 import type { SavedRoute } from "./routes";
 
-const PRZERWA_MS = 1000;
-// Serwer tras nie odpowiada: zostają proste linie do następnego wejścia
-const MAKS_BLEDOW = 2;
+const PAUSE_MS = 1000;
+// The route server does not answer: straight lines stay until the next visit
+const MAX_ERRORS = 2;
 
-// saved: stan z serwera (o niego pytamy), shown: to, co widać, razem ze zmianami w drodze
+// saved: the state from the server (which we ask about), shown: what is on screen, with changes on the way
 export function useRoutes(saved: TripData, shown: TripData): TripData {
-  const [trasy, setTrasy] = useState<Record<string, SavedRoute | null>>({});
-  const [bledy, setBledy] = useState(0);
-  const brak = bledy < MAKS_BLEDOW ? missingRoutes(saved).find((b) => !(b.key in trasy)) : undefined;
-  const { key, pointId } = brak ?? {};
+  const [routes, setRoutes] = useState<Record<string, SavedRoute | null>>({});
+  const [errors, setErrors] = useState(0);
+  const nextMissing = errors < MAX_ERRORS ? missingRoutes(saved).find((b) => !(b.key in routes)) : undefined;
+  const { key, pointId } = nextMissing ?? {};
   const tripId = saved.trip.id;
 
   useEffect(() => {
     if (!key || !pointId) return;
-    let aktualne = true;
+    let current = true;
     const t = setTimeout(async () => {
       const r = await loadRoute(tripId, pointId).catch(() => null);
-      if (!aktualne) return;
-      setBledy((n) => (r ? 0 : n + 1));
-      setTrasy((s) => ({ ...s, [key]: r, ...(r && { [r.key]: r }) }));
-    }, Object.keys(trasy).length ? PRZERWA_MS : 0);
+      if (!current) return;
+      setErrors((n) => (r ? 0 : n + 1));
+      setRoutes((s) => ({ ...s, [key]: r, ...(r && { [r.key]: r }) }));
+    }, Object.keys(routes).length ? PAUSE_MS : 0);
     return () => {
-      aktualne = false;
+      current = false;
       clearTimeout(t);
     };
-    // Długość listy zmienia się razem z kluczem
+    // The length of the list changes together with the key
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, pointId, tripId]);
 
-  const nowe = missingRoutes(shown).filter((b) => trasy[b.key]);
-  if (!nowe.length) return shown;
-  return { ...shown, points: shown.points.map((p) => ({ ...p, route: trasy[nowe.find((b) => b.pointId === p.id)?.key ?? ""] ?? p.route })) };
+  const fetched = missingRoutes(shown).filter((b) => routes[b.key]);
+  if (!fetched.length) return shown;
+  return { ...shown, points: shown.points.map((p) => ({ ...p, route: routes[fetched.find((b) => b.pointId === p.id)?.key ?? ""] ?? p.route })) };
 }

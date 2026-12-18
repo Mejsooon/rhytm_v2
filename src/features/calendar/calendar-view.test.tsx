@@ -78,7 +78,7 @@ import { CalendarView } from "./calendar-view";
 import type { Habit } from "@/features/habits/model";
 import type { CalendarData, PageDate, RenewalsData, TermItem } from "./load-calendar";
 import { planZSzablonu, trening } from "./fixtures";
-import { lizbona } from "@/features/travel/test-data";
+import { lisbon } from "@/features/travel/test-data";
 
 function blok(id: string, title: string, categoryId: string) {
   return {
@@ -135,7 +135,7 @@ function dane(): CalendarData {
 
 it("po „Usuń z Kalendarza” fokus wraca na pasek wyjazdu, a odmowa pokazuje komunikat serwera", async () => {
   setPointCalendar.mockResolvedValue({ ok: false, message: "Tego punktu już nie ma." });
-  const data: CalendarData = { ...dane(), trips: { context: { timezone: "Europe/Warsaw", currency: "zł", clock: "24" }, trips: [lizbona()], skips: {} } };
+  const data: CalendarData = { ...dane(), trips: { context: { timezone: "Europe/Warsaw", currency: "zł", clock: "24" }, trips: [lisbon()], skips: {} } };
   render(<CalendarView view="tydzien" date="2027-02-12" today="2026-11-17" nowMinutes={600} data={data} />);
   screen.getByRole("button", { name: /^Zameldowanie/ }).focus();
   await userEvent.keyboard("{Enter}");

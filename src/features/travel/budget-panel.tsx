@@ -1,6 +1,5 @@
 "use client";
 
-// Panel „Budżet” (CMTrip 05): rezerwacje + plan dni + inne wydatki (r. 11) i dopisywanie innych wydatków (r. 16)
 import { useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
@@ -10,59 +9,59 @@ import { Input } from "@/components/ui/input";
 import { parseAmount } from "@/features/money/model";
 import { FERR } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
-import { dm, otherExpenses, paymentText, tripBudget, tripZl } from "./model";
-import { ZLY_WYDATEK } from "./schemas";
+import { dm, otherExpenses, paymentText, tripBudget, tripMoney } from "./model";
+import { BAD_EXPENSE } from "./schemas";
 import type { TripSideProps } from "./trip-side";
-import { LINK, POLE_PANELU, SidePanel } from "./trip-ui";
+import { LINK, PANEL_FIELD, SidePanel } from "./trip-ui";
 import { useRowFocus } from "./use-row-focus";
 
-const PUSTE = { id: "", nazwa: "", kwota: "" };
+const EMPTY_FIELDS = { id: "", name: "", amount: "" };
 
 export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">) {
   const { trip, payments } = page.data;
-  const zl = (gr: number) => tripZl(gr, page.currency);
+  const money = (cents: number) => tripMoney(cents, page.currency);
   const b = tripBudget(page.data);
-  const czesci = [
+  const parts = [
     { t: "Rezerwacje", v: b.bookings, c: "#2f5fd0" },
     { t: "Plan dni", v: b.plan, c: "#3f7350" },
     { t: "Inne wydatki", v: b.other, c: "#a1a1aa" },
   ];
-  // Zwroty zostawione w innych wydatkach mogą dać wartość ujemną, pasek jej nie rysuje
-  const skala = Math.max(trip.budget, czesci.reduce((a, p) => a + Math.max(0, p.v), 0));
-  const wydatki = otherExpenses(payments).sort((x, y) => y.date.localeCompare(x.date) || y.createdAt.localeCompare(x.createdAt));
+  // Refunds left among other expenses can make a negative value, which the bar does not draw
+  const scale = Math.max(trip.budget, parts.reduce((a, p) => a + Math.max(0, p.v), 0));
+  const expenses = otherExpenses(payments).sort((x, y) => y.date.localeCompare(x.date) || y.createdAt.localeCompare(x.createdAt));
 
-  const fokusPoUsunieciu = useRowFocus();
-  const [pola, setPola] = useState(PUSTE);
-  const [proba, setProba] = useState(false);
-  const nazwa = pola.nazwa.trim();
-  const kwota = parseAmount(pola.kwota) ?? 0;
-  const zle = proba && (!nazwa || kwota <= 0);
+  const focusAfterDelete = useRowFocus();
+  const [fields, setFields] = useState(EMPTY_FIELDS);
+  const [tried, setTried] = useState(false);
+  const name = fields.name.trim();
+  const amount = parseAmount(fields.amount) ?? 0;
+  const invalid = tried && (!name || amount <= 0);
 
-  async function dodaj() {
-    if (!nazwa || kwota <= 0) {
-      setProba(true);
-      return document.getElementById(nazwa ? "bd-v" : "bd-n")?.focus();
+  async function add() {
+    if (!name || amount <= 0) {
+      setTried(true);
+      return document.getElementById(name ? "bd-v" : "bd-n")?.focus();
     }
-    // Nieudany wpis wraca do pól ze swoim id: ponowienie po zerwanej odpowiedzi nie doda go drugi raz
-    const wpis = { ...pola, id: pola.id || crypto.randomUUID() };
-    setProba(false);
-    setPola(PUSTE);
+    // A failed entry returns to the fields with its id: a retry after a lost response does not add it twice
+    const entry = { ...fields, id: fields.id || crypto.randomUUID() };
+    setTried(false);
+    setFields(EMPTY_FIELDS);
     document.getElementById("bd-n")?.focus();
-    const ok = await save.addExpense({ id: wpis.id, description: nazwa, amount: kwota }, `Dodano wydatek ${zl(kwota)}${trip.inMoney ? " · jest w Pieniądzach" : ""}`);
-    // Chyba że jest w nich już następny
-    if (!ok) setPola((p) => (p.nazwa || p.kwota ? p : wpis));
+    const ok = await save.addExpense({ id: entry.id, description: name, amount }, `Dodano wydatek ${money(amount)}${trip.inMoney ? " · jest w Pieniądzach" : ""}`);
+    // Unless the fields already hold the next one
+    if (!ok) setFields((p) => (p.name || p.amount ? p : entry));
   }
 
   return (
     <SidePanel
       id="tp-budget"
-      nr="05"
+      number="05"
       title="Budżet"
       delay={150}
-      right={<span className="kk whitespace-nowrap">{`${tripZl(b.total, "").trim()} / ${zl(trip.budget)}`}</span>}
+      right={<span className="kk whitespace-nowrap">{`${tripMoney(b.total, "").trim()} / ${money(trip.budget)}`}</span>}
       footer={
         <>
-          <span>{trip.inMoney ? `w Pieniądzach ${zl(b.paid)}` : "poza Pieniędzmi"}</span>
+          <span>{trip.inMoney ? `w Pieniądzach ${money(b.paid)}` : "poza Pieniędzmi"}</span>
           <Link href="/pieniadze" className={LINK}>
             Pieniądze →
           </Link>
@@ -72,46 +71,46 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
       <div className="flex flex-col gap-2 px-6 py-4">
         <span
           role="img"
-          aria-label={`Rezerwacje ${zl(b.bookings)}, plan ${zl(b.plan)}, inne ${zl(b.other)} z budżetu ${zl(trip.budget)}`}
+          aria-label={`Rezerwacje ${money(b.bookings)}, plan ${money(b.plan)}, inne ${money(b.other)} z budżetu ${money(trip.budget)}`}
           className="mb-1.5 flex h-2 overflow-hidden rounded-full bg-black/[.06]"
         >
-          {czesci.map((p) => (
+          {parts.map((p) => (
             <i
               key={p.t}
               className="h-full transition-[width] duration-500 ease-[cubic-bezier(.16,1,.3,1)]"
-              style={{ width: `${(Math.max(0, p.v) / skala) * 100}%`, background: p.c }}
+              style={{ width: `${(Math.max(0, p.v) / scale) * 100}%`, background: p.c }}
             />
           ))}
         </span>
-        {czesci.map((p) => (
+        {parts.map((p) => (
           <div key={p.t} className="grid h-6 grid-cols-[8px_minmax(0,1fr)_auto] items-center gap-2.5 text-[13.5px]">
             <i aria-hidden="true" className="size-2 rounded-[2px]" style={{ background: p.c }} />
             <span className="truncate text-[#3f3f46]">{p.t}</span>
-            <span className="font-mono text-[12.5px]">{zl(p.v)}</span>
+            <span className="font-mono text-[12.5px]">{money(p.v)}</span>
           </div>
         ))}
         <div className="mt-0.5 flex h-8 items-center justify-between border-t border-black/[.07] text-[13.5px]">
           <span>{b.left >= 0 ? "Zostaje" : "Ponad budżet"}</span>
-          <b className={cn("font-mono text-[12.5px] font-medium", b.left < 0 ? "text-[#b42318]" : "text-[#2f5239]")}>{zl(Math.abs(b.left))}</b>
+          <b className={cn("font-mono text-[12.5px] font-medium", b.left < 0 ? "text-[#b42318]" : "text-[#2f5239]")}>{money(Math.abs(b.left))}</b>
         </div>
         <span className="kk mt-1.5">Inne wydatki</span>
-        {wydatki.map((e) => {
-          const opis = paymentText(e);
-          const skad = [dm(e.date), page.accounts.find((a) => a.id === e.accountId)?.name].filter(Boolean).join(" · ");
+        {expenses.map((e) => {
+          const description = paymentText(e);
+          const source = [dm(e.date), page.accounts.find((a) => a.id === e.accountId)?.name].filter(Boolean).join(" · ");
           return (
             <div key={e.id} className="grid h-8 grid-cols-[minmax(0,1fr)_auto_24px] items-center gap-2.5 border-t border-black/[.07] text-[13.5px]">
-              <span className="truncate" title={`${opis} · ${skad}`}>
-                {opis} <small className="text-[11.5px] text-muted-foreground">{skad}</small>
+              <span className="truncate" title={`${description} · ${source}`}>
+                {description} <small className="text-[11.5px] text-muted-foreground">{source}</small>
               </span>
-              <span className="font-mono text-[12.5px]">{zl(e.amount)}</span>
+              <span className="font-mono text-[12.5px]">{money(e.amount)}</span>
               <button
                 type="button"
-                data-usun="wydatek"
-                aria-label={`Usuń wydatek: ${opis}`}
+                data-remove="expense"
+                aria-label={`Usuń wydatek: ${description}`}
                 title="Usuń"
                 onClick={(ev) => {
-                  fokusPoUsunieciu(ev.currentTarget, "#tp-budget [data-usun]", "bd-n");
-                  void save.deleteExpense(e.id, `Usunięto wydatek „${opis}”`);
+                  focusAfterDelete(ev.currentTarget, "#tp-budget [data-remove]", "bd-n");
+                  void save.deleteExpense(e.id, `Usunięto wydatek „${description}”`);
                 }}
                 className="grid size-6 cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-black/[.04] hover:text-[#b42318] focus-visible:shadow-focus"
               >
@@ -125,7 +124,7 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
           className="mt-1 grid grid-cols-[minmax(0,1fr)_84px_auto] gap-1.5"
           onSubmit={(e) => {
             e.preventDefault();
-            void dodaj();
+            void add();
           }}
         >
           <Input
@@ -134,11 +133,11 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
             maxLength={200}
             placeholder="Nazwa"
             aria-label="Nowy wydatek: nazwa"
-            aria-invalid={zle && !nazwa}
-            aria-describedby={zle ? "bd-e" : undefined}
-            value={pola.nazwa}
-            onChange={(e) => setPola({ ...pola, nazwa: e.target.value })}
-            className={POLE_PANELU}
+            aria-invalid={invalid && !name}
+            aria-describedby={invalid ? "bd-e" : undefined}
+            value={fields.name}
+            onChange={(e) => setFields({ ...fields, name: e.target.value })}
+            className={PANEL_FIELD}
           />
           <span className="relative block">
             <Input
@@ -147,11 +146,11 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
               inputMode="decimal"
               placeholder="0"
               aria-label="Nowy wydatek: kwota"
-              aria-invalid={zle && kwota <= 0}
-              aria-describedby={zle ? "bd-e" : undefined}
-              value={pola.kwota}
-              onChange={(e) => setPola({ ...pola, kwota: e.target.value })}
-              className={cn(POLE_PANELU, "pr-7")}
+              aria-invalid={invalid && amount <= 0}
+              aria-describedby={invalid ? "bd-e" : undefined}
+              value={fields.amount}
+              onChange={(e) => setFields({ ...fields, amount: e.target.value })}
+              className={cn(PANEL_FIELD, "pr-7")}
             />
             <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground">
               {page.currency}
@@ -161,9 +160,9 @@ export function BudgetPanel({ page, save }: Pick<TripSideProps, "page" | "save">
             Dodaj
           </Button>
         </form>
-        {zle && (
+        {invalid && (
           <span id="bd-e" role="alert" className={FERR}>
-            {ZLY_WYDATEK}
+            {BAD_EXPENSE}
           </span>
         )}
       </div>

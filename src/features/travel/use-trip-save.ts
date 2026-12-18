@@ -1,6 +1,5 @@
 "use client";
 
-// Zapis strony wyjazdu i karty na Dziś: ekran zmienia się od razu, zapisy idą po kolei, a toast ma „Cofnij”.
 import { startTransition, useOptimistic, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -32,18 +31,19 @@ import { templateItems, type PackGroup } from "./packing";
 import type { Travel } from "./routes";
 import type { BookingInput, EditTripInput, ExpenseInput, MoveInput, PointInput, RefundInput } from "./schemas";
 
-// „Cofnij” oddaje cały wyjazd sprzed zmiany, więc starsze skasowałoby nowszy zapis. Każdy zapis (tu i w Kalendarzu) chowa
-// więc poprzedni komunikat. Id jest za każdym razem inne, bo sonner gubi komunikat pokazany pod właśnie chowanym.
-let nrToastu = 0;
+// Undo returns the whole trip from before the change, so an older one would wipe a newer save. Every save (here and in
+// the calendar) therefore hides the previous toast. The id differs each time, because sonner loses a toast shown under
+// one that is just being hidden.
+let toastCounter = 0;
 export function nextTripToast(): string {
-  toast.dismiss(`podroze-${nrToastu}`);
-  return `podroze-${++nrToastu}`;
+  toast.dismiss(`podroze-${toastCounter}`);
+  return `podroze-${++toastCounter}`;
 }
-export const isLastTripToast = (id: string) => id === `podroze-${nrToastu}`;
+export const isLastTripToast = (id: string) => id === `podroze-${toastCounter}`;
 
-// Wyjazd po zapisie okna edycji i okna rezerwacji: zmiana na ekranie i podgląd w oknie
+// The same change for the screen and for the preview in the dialogs
 export function applyTrip(d: TripData, input: EditTripInput): TripData {
-  const zostaja = d.items.filter((i) => !i.fromTemplate || i.done);
+  const kept = d.items.filter((i) => !i.fromTemplate || i.done);
   return {
     ...d,
     trip: { ...d.trip, ...input },
@@ -52,131 +52,130 @@ export function applyTrip(d: TripData, input: EditTripInput): TripData {
       input.template === d.trip.template
         ? d.items
         : [
-            ...zostaja,
+            ...kept,
             ...templateItems(input.template)
-              .filter((n) => !zostaja.some((i) => i.title.trim().toLowerCase() === n.title.toLowerCase()))
+              .filter((n) => !kept.some((i) => i.title.trim().toLowerCase() === n.title.toLowerCase()))
               .map((n, i) => ({ id: crypto.randomUUID(), ...n, done: false, fromTemplate: true, position: 1000 + i })),
           ],
   };
 }
 export function applyBooking(d: TripData, input: BookingInput): TripData {
-  const { pay, ...pola } = input;
+  const { pay, ...fields } = input;
   const bookingId = input.id;
-  const stara = d.bookings.find((b) => b.id === bookingId);
-  const nowa = { ...pola, dueDate: pay.mode === "paid" ? (stara?.dueDate ?? null) : input.dueDate, createdAt: stara?.createdAt ?? new Date().toISOString() };
-  const jej = d.payments.filter((p) => p.bookingId === bookingId);
-  const cena = input.price * (input.per === "person" ? d.trip.people : 1);
+  const existing = d.bookings.find((b) => b.id === bookingId);
+  const nextBooking = { ...fields, dueDate: pay.mode === "paid" ? (existing?.dueDate ?? null) : input.dueDate, createdAt: existing?.createdAt ?? new Date().toISOString() };
+  const ownPayments = d.payments.filter((p) => p.bookingId === bookingId);
+  const gross = input.price * (input.per === "person" ? d.trip.people : 1);
   return {
     ...d,
-    bookings: stara ? d.bookings.map((b) => (b === stara ? nowa : b)) : [...d.bookings, nowa],
-    payments: [...d.payments.filter((p) => p.bookingId !== bookingId), ...nextPayments(nowa, jej, cena, pay, () => crypto.randomUUID(), new Date().toISOString())],
+    bookings: existing ? d.bookings.map((b) => (b === existing ? nextBooking : b)) : [...d.bookings, nextBooking],
+    payments: [...d.payments.filter((p) => p.bookingId !== bookingId), ...nextPayments(nextBooking, ownPayments, gross, pay, () => crypto.randomUUID(), new Date().toISOString())],
   };
 }
 
-// `data`: wyjazd z nałożonymi zmianami, które jeszcze się zapisują. Każda zmiana zwraca false, gdy się nie zapisała
-// (komunikat już był). tekst null = bez toastu i bez „Cofnij”.
+// `data`: the trip with changes that are still being saved. Every change resolves to false when it was not saved (the
+// toast has already been shown). message null = no toast and no undo.
 export function useTripSave(page: Pick<TripPage, "data" | "today" | "defaultAccountId">) {
   const router = useRouter();
   const undoToast = useUndoToast();
-  const [data, pokaz] = useOptimistic(page.data, (stan: TripData, zmiana: (d: TripData) => TripData) => zmiana(stan));
-  // Ostatni zapis w kolejce i klucz ostatniej czynności, dopóki trwa: drugie kliknięcie w to samo przepada
-  const kolejka = useRef<Promise<unknown>>(Promise.resolve());
-  const ostatnia = useRef("");
+  const [data, applyPatch] = useOptimistic(page.data, (state: TripData, patch: (d: TripData) => TripData) => patch(state));
+  // The last save in the queue and the key of the running action: a second click on the same thing is dropped
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const lastAction = useRef("");
   const id = page.data.trip.id;
 
-  function zapisz(klucz: unknown[], zmiana: (d: TripData) => TripData, akcja: () => Promise<TripResult>, tekst: string | null): Promise<boolean> {
-    const k = JSON.stringify(klucz);
-    if (ostatnia.current === k) return Promise.resolve(false);
-    ostatnia.current = k;
-    const idToastu = nextTripToast();
-    const zapis = kolejka.current.then(() => akcja().catch(() => null));
-    kolejka.current = zapis;
-    let koniec!: (ok: boolean) => void;
-    const gotowe = new Promise<boolean>((r) => (koniec = r));
+  function run(action: unknown[], patch: (d: TripData) => TripData, send: () => Promise<TripResult>, message: string | null): Promise<boolean> {
+    const actionKey = JSON.stringify(action);
+    if (lastAction.current === actionKey) return Promise.resolve(false);
+    lastAction.current = actionKey;
+    const toastId = nextTripToast();
+    const request = queue.current.then(() => send().catch(() => null));
+    queue.current = request;
+    let settle!: (ok: boolean) => void;
+    const done = new Promise<boolean>((r) => (settle = r));
     startTransition(async () => {
-      pokaz(zmiana);
-      const w = await zapis;
-      if (ostatnia.current === k) ostatnia.current = "";
-      koniec(w?.ok === true);
-      if (!w?.ok) toast.error(w?.message ?? SAVE_ERROR);
-      // Gdy ruszył już następny zapis, komunikat pokaże on
-      else if (tekst !== null && isLastTripToast(idToastu)) {
-        const { undo } = w;
-        const cofnij = undo === undefined ? undefined : async () => {
-          if (!isLastTripToast(idToastu)) return { ok: true as const };
-          const u = kolejka.current.then(() => undoTrip(undo));
-          kolejka.current = u.catch(() => null);
+      applyPatch(patch);
+      const result = await request;
+      if (lastAction.current === actionKey) lastAction.current = "";
+      settle(result?.ok === true);
+      if (!result?.ok) toast.error(result?.message ?? SAVE_ERROR);
+      // When the next save has already started, it shows the toast
+      else if (message !== null && isLastTripToast(toastId)) {
+        const { undo } = result;
+        const undoAction = undo === undefined ? undefined : async () => {
+          if (!isLastTripToast(toastId)) return { ok: true as const };
+          const u = queue.current.then(() => undoTrip(undo));
+          queue.current = u.catch(() => null);
           return u;
         };
-        undoToast(tekst, cofnij, undefined, idToastu);
+        undoToast(message, undoAction, undefined, toastId);
       }
       router.refresh();
     });
-    return gotowe;
+    return done;
   }
 
-  const punkt = (pointId: string, z: Partial<TripPoint>) => (d: TripData): TripData => ({ ...d, points: d.points.map((p) => (p.id === pointId ? { ...p, ...z } : p)) });
-  const wplata = (p: Omit<TripPayment, "createdAt">): TripPayment => ({ ...p, createdAt: new Date().toISOString() });
-  const konto = page.defaultAccountId ?? "";
+  const patchPoint = (pointId: string, change: Partial<TripPoint>) => (d: TripData): TripData => ({ ...d, points: d.points.map((p) => (p.id === pointId ? { ...p, ...change } : p)) });
+  const withCreatedAt = (p: Omit<TripPayment, "createdAt">): TripPayment => ({ ...p, createdAt: new Date().toISOString() });
+  const accountId = page.defaultAccountId ?? "";
 
   return {
     data,
 
-    updateTrip: (input: EditTripInput, tekst: string | null) =>
-      zapisz(["trip", input], (d) => applyTrip(d, input), () => updateTrip(id, input), tekst),
+    updateTrip: (input: EditTripInput, message: string | null) =>
+      run(["trip", input], (d) => applyTrip(d, input), () => updateTrip(id, input), message),
 
-    // Nowy punkt dostaje id z crypto.randomUUID()
-    savePoint: (input: PointInput, tekst: string | null) =>
-      zapisz(["point", input], (d) => (d.points.some((p) => p.id === input.id) ? { ...d, points: d.points.map((p) => (p.id === input.id ? { ...p, ...input, travel: samePlace(p, input) ? p.travel : null } : p)) } : { ...d, points: [...d.points, { ...input, createdAt: new Date().toISOString() }] }), () => savePoint(id, input), tekst),
-    deletePoint: (pointId: string, tekst: string | null) =>
-      zapisz(["point-", pointId], (d) => ({ ...d, points: d.points.filter((p) => p.id !== pointId) }), () => deletePoint(id, pointId), tekst),
-    movePoint: (pointId: string, to: MoveInput, tekst: string | null) => zapisz(["move", pointId, to], punkt(pointId, to), () => movePoint(id, pointId, to), tekst),
-    setPointCalendar: (pointId: string, on: boolean, tekst: string | null) => zapisz(["cal", pointId, on], punkt(pointId, { inCalendar: on }), () => setPointCalendar(id, pointId, on), tekst),
+    savePoint: (input: PointInput, message: string | null) =>
+      run(["point", input], (d) => (d.points.some((p) => p.id === input.id) ? { ...d, points: d.points.map((p) => (p.id === input.id ? { ...p, ...input, travel: samePlace(p, input) ? p.travel : null } : p)) } : { ...d, points: [...d.points, { ...input, createdAt: new Date().toISOString() }] }), () => savePoint(id, input), message),
+    deletePoint: (pointId: string, message: string | null) =>
+      run(["point-", pointId], (d) => ({ ...d, points: d.points.filter((p) => p.id !== pointId) }), () => deletePoint(id, pointId), message),
+    movePoint: (pointId: string, to: MoveInput, message: string | null) => run(["move", pointId, to], patchPoint(pointId, to), () => movePoint(id, pointId, to), message),
+    setPointCalendar: (pointId: string, on: boolean, message: string | null) => run(["cal", pointId, on], patchPoint(pointId, { inCalendar: on }), () => setPointCalendar(id, pointId, on), message),
 
-    setTravel: (pointIds: string[], travel: Travel | null, tekst: string | null) =>
-      zapisz(["travel", pointIds, travel], (d) => ({ ...d, points: d.points.map((p) => (pointIds.includes(p.id) ? { ...p, travel } : p)) }), () => setTravel(id, pointIds, travel), tekst),
+    setTravel: (pointIds: string[], travel: Travel | null, message: string | null) =>
+      run(["travel", pointIds, travel], (d) => ({ ...d, points: d.points.map((p) => (pointIds.includes(p.id) ? { ...p, travel } : p)) }), () => setTravel(id, pointIds, travel), message),
 
-    saveBooking: (input: BookingInput, tekst: string | null) =>
-      zapisz(["booking", input], (d) => applyBooking(d, input), () => saveBooking(id, input), tekst),
-    deleteBooking: (bookingId: string, keep: boolean, tekst: string | null) =>
-      zapisz(["booking-", bookingId, keep], (d) => ({
+    saveBooking: (input: BookingInput, message: string | null) =>
+      run(["booking", input], (d) => applyBooking(d, input), () => saveBooking(id, input), message),
+    deleteBooking: (bookingId: string, keep: boolean, message: string | null) =>
+      run(["booking-", bookingId, keep], (d) => ({
         ...d,
         bookings: d.bookings.filter((b) => b.id !== bookingId),
         payments: d.payments.flatMap((p) => (p.bookingId !== bookingId ? p : keep ? { ...p, bookingId: null, cancelled: true } : [])),
-      }), () => deleteBooking(id, bookingId, keep), tekst),
-    payBooking: (bookingId: string, tekst: string | null) =>
-      zapisz(["pay", bookingId], (d) => {
+      }), () => deleteBooking(id, bookingId, keep), message),
+    payBooking: (bookingId: string, message: string | null) =>
+      run(["pay", bookingId], (d) => {
         const b = d.bookings.find((x) => x.id === bookingId);
         if (!b) return d;
         const { gross, left } = bookingMoney(b, d.trip.people, d.payments);
         if (left === 0) return d;
-        const jej = d.payments.filter((p) => p.bookingId === bookingId);
-        const pay = { mode: "paid" as const, date: page.today, accountId: konto, deposit: 0 };
-        return { ...d, payments: [...d.payments.filter((p) => p.bookingId !== bookingId), ...nextPayments(b, jej, gross, pay, () => crypto.randomUUID(), new Date().toISOString())] };
-      }, () => payBooking(id, bookingId), tekst),
-    refundBooking: (bookingId: string, input: RefundInput, tekst: string | null) =>
-      zapisz(["refund", bookingId, input], (d) => {
+        const ownPayments = d.payments.filter((p) => p.bookingId === bookingId);
+        const pay = { mode: "paid" as const, date: page.today, accountId, deposit: 0 };
+        return { ...d, payments: [...d.payments.filter((p) => p.bookingId !== bookingId), ...nextPayments(b, ownPayments, gross, pay, () => crypto.randomUUID(), new Date().toISOString())] };
+      }, () => payBooking(id, bookingId), message),
+    refundBooking: (bookingId: string, input: RefundInput, message: string | null) =>
+      run(["refund", bookingId, input], (d) => {
         const b = d.bookings.find((x) => x.id === bookingId);
-        return b ? { ...d, payments: [...d.payments, wplata({ id: input.id, bookingId, amount: -input.amount, date: page.today, accountId: input.accountId, description: `${bookingName(b.title)}, zwrot` })] } : d;
-      }, () => refundBooking(id, bookingId, input), tekst),
-    setBookingCalendar: (bookingId: string, on: boolean, tekst: string | null) =>
-      zapisz(["bcal", bookingId, on], (d) => ({ ...d, bookings: d.bookings.map((b) => (b.id === bookingId ? { ...b, inCalendar: on } : b)) }), () => setBookingCalendar(id, bookingId, on), tekst),
+        return b ? { ...d, payments: [...d.payments, withCreatedAt({ id: input.id, bookingId, amount: -input.amount, date: page.today, accountId: input.accountId, description: `${bookingName(b.title)}, zwrot` })] } : d;
+      }, () => refundBooking(id, bookingId, input), message),
+    setBookingCalendar: (bookingId: string, on: boolean, message: string | null) =>
+      run(["bcal", bookingId, on], (d) => ({ ...d, bookings: d.bookings.map((b) => (b.id === bookingId ? { ...b, inCalendar: on } : b)) }), () => setBookingCalendar(id, bookingId, on), message),
 
-    addExpense: (input: ExpenseInput, tekst: string | null) =>
-      zapisz(["expense", input], (d) => ({
+    addExpense: (input: ExpenseInput, message: string | null) =>
+      run(["expense", input], (d) => ({
         ...d,
-        payments: [...d.payments, wplata({ id: input.id, bookingId: null, amount: input.amount, date: input.date ?? page.today, accountId: input.accountId ?? konto, description: input.description })],
-      }), () => addTripExpense(id, input), tekst),
-    deleteExpense: (paymentId: string, tekst: string | null) =>
-      zapisz(["expense-", paymentId], (d) => ({ ...d, payments: d.payments.filter((p) => p.id !== paymentId) }), () => deleteTripExpense(id, paymentId), tekst),
+        payments: [...d.payments, withCreatedAt({ id: input.id, bookingId: null, amount: input.amount, date: input.date ?? page.today, accountId: input.accountId ?? accountId, description: input.description })],
+      }), () => addTripExpense(id, input), message),
+    deleteExpense: (paymentId: string, message: string | null) =>
+      run(["expense-", paymentId], (d) => ({ ...d, payments: d.payments.filter((p) => p.id !== paymentId) }), () => deleteTripExpense(id, paymentId), message),
 
-    toggleItem: (itemId: string, done: boolean, tekst: string | null = null) =>
-      zapisz(["item", itemId, done], (d) => ({ ...d, items: d.items.map((i) => (i.id === itemId ? { ...i, done } : i)) }), () => toggleItem(id, itemId, done), tekst),
-    addItem: (grp: PackGroup, title: string, tekst: string | null = null) => {
-      const nowa = { id: crypto.randomUUID(), grp, title: title.trim() };
-      return zapisz(["item+", grp, title], (d) => ({ ...d, items: [...d.items, { ...nowa, done: false, fromTemplate: false, position: 2000 }] }), () => addItem(id, nowa), tekst);
+    toggleItem: (itemId: string, done: boolean, message: string | null = null) =>
+      run(["item", itemId, done], (d) => ({ ...d, items: d.items.map((i) => (i.id === itemId ? { ...i, done } : i)) }), () => toggleItem(id, itemId, done), message),
+    addItem: (grp: PackGroup, title: string, message: string | null = null) => {
+      const item = { id: crypto.randomUUID(), grp, title: title.trim() };
+      return run(["item+", grp, title], (d) => ({ ...d, items: [...d.items, { ...item, done: false, fromTemplate: false, position: 2000 }] }), () => addItem(id, item), message);
     },
-    uncheckItems: (tekst: string | null) => zapisz(["uncheck"], (d) => ({ ...d, items: d.items.map((i) => ({ ...i, done: false })) }), () => uncheckItems(id), tekst),
-    markPackingSeen: () => zapisz(["seen"], (d) => ({ ...d, trip: { ...d.trip, packingSeen: true } }), () => markPackingSeen(id), null),
+    uncheckItems: (message: string | null) => run(["uncheck"], (d) => ({ ...d, items: d.items.map((i) => ({ ...i, done: false })) }), () => uncheckItems(id), message),
+    markPackingSeen: () => run(["seen"], (d) => ({ ...d, trip: { ...d.trip, packingSeen: true } }), () => markPackingSeen(id), null),
   };
 }
