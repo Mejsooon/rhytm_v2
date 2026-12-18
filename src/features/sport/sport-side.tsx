@@ -1,7 +1,5 @@
 "use client";
 
-// Prawa kolumna ekranu Sport (CMSport .col): „Teraz” / „Następny trening” / „Dziś zrobione”, „Nadchodzące” i „Rekordy”.
-// Czyste dane z propsów; zapisy robi ekran przez wywołania zwrotne.
 import { useState } from "react";
 import Link from "next/link";
 import { Check, CircleX, Pencil, Trophy } from "lucide-react";
@@ -30,30 +28,28 @@ import { sportRecords, type SportDetails } from "./overview-model";
 import { SportIcon, sportColor } from "./sport-icon";
 import { shortDay, DAYS, formatNumber } from "./week-model";
 
-const KARTA =
+const CARD =
   "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
-const NAGLOWEK = "flex items-center justify-between gap-3 px-6 pt-4 pb-3";
-const TYTUL =
+const HEADER = "flex items-center justify-between gap-3 px-6 pt-4 pb-3";
+const CARD_TITLE =
   "m-0 inline-flex items-center gap-2 font-mono text-[11px] leading-4 font-medium tracking-[.07em] text-[#18181b] uppercase";
-// Plakietka stanu (.pill z makiety po nadpisaniu: 4 px, kwadratowa kropka)
-const PLAKIETKA =
+const BADGE =
   "inline-flex h-6 items-center gap-1.5 rounded-[4px] px-[9px] text-xs font-medium whitespace-nowrap before:size-1.5 before:rounded-[2px] before:bg-current";
-const ZIELONA = "bg-[#ecf5ee] text-[#2f5239]";
+const GREEN = "bg-[#ecf5ee] text-[#2f5239]";
 
-// Najpóźniejszy trening z listy (data, potem godzina)
-const najpozniejszy = (lista: SportItem[]): SportItem | undefined =>
-  [...lista].sort((a, b) =>
+const latest = (list: SportItem[]): SportItem | undefined =>
+  [...list].sort((a, b) =>
     a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.startMin - a.startMin,
   )[0];
 
-// „Najdłuższy bieg” → „najdłuższy bieg”, ale „1RM” i „OHP” zostają
-const maleLitery = (t: string) =>
+// "Najdłuższy bieg" → "najdłuższy bieg", while "1RM" and "OHP" stay
+const lowerFirst = (t: string) =>
   /^\p{Lu}{2}/u.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1);
 
 export function SportSide({
   items,
   queue = items,
-  dane,
+  data: details,
   clock,
   busy,
   onResult,
@@ -62,11 +58,10 @@ export function SportSide({
   onReschedule,
 }: {
   items: SportItem[];
-  // Kolejka „Teraz / do potwierdzenia”: wszystkie treningi, także spoza śledzonych sportów (domyślnie `items`)
+  // All workouts, also outside the tracked sports (`items` by default)
   queue?: SportItem[];
-  dane: SportDetails;
+  data: SportDetails;
   clock: SportClock;
-  // Zapis w toku: przyciski zmian zablokowane
   busy: boolean;
   onResult: (item: SportItem, mode: "save" | "done") => void;
   onMissed: (item: SportItem) => void;
@@ -75,58 +70,58 @@ export function SportSide({
 }) {
   const { today } = clock;
 
-  // Liczba serii treningu siłowego: z zapisanych serii, a plan z szablonu
-  function serie(i: SportItem): number {
+  // From the saved sets, and for a plan from the template
+  function setCountOf(i: SportItem): number {
     return (
-      dane.setsHistory.find((s) => s.sessionId === i.sessionId)?.sets.length ||
-      (dane.templates
+      details.setsHistory.find((s) => s.sessionId === i.sessionId)?.sets.length ||
+      (details.templates
         .find((t) => t.id === i.templateId)
         ?.items.reduce((a, p) => a + p.sets_count, 0) ??
         0)
     );
   }
 
-  // Plan treningu: „plan 10 km” (z tempem tylko przy prawdziwym czasie końca), „szablon Push · 13 serii”
-  function plan(i: SportItem, zTempem: boolean): string {
+  // "plan 10 km" (with a pace only when the end time is real), "szablon Push · 13 serii"
+  function planText(i: SportItem, withPace: boolean): string {
     if (i.kind === "gym") {
-      const szablon = dane.templates.find((t) => t.id === i.templateId);
-      const n = serie(i);
+      const template = details.templates.find((t) => t.id === i.templateId);
+      const n = setCountOf(i);
       return [
-        szablon && `szablon ${szablon.name}`,
+        template && `szablon ${template.name}`,
         n > 0 && plPlural(n, "seria", "serie", "serii"),
       ]
         .filter(Boolean)
         .join(" · ");
     }
     if (!i.distanceKm) return "";
-    const tempo =
-      zTempem && i.endLocal !== null
+    const paceText =
+      withPace && i.endLocal !== null
         ? ` w tempie ${formatPace((i.durationMin * 60) / i.distanceKm)}`
         : "";
-    return `plan ${formatNumber(i.distanceKm)} km${tempo}`;
+    return `plan ${formatNumber(i.distanceKm)} km${paceText}`;
   }
 
-  const zakres = (i: SportItem) =>
+  const rangeText = (i: SportItem) =>
     `${hhmm(i.startMin)}–${hhmm((i.startMin + i.durationMin) % 1440)}`;
-  // Meta nadchodzącego: „Bieg · plan 14 km”, „Siłownia · szablon Push · 13 serii”, „Rower · 25 km” albo godziny
-  function metaPlanu(i: SportItem): string {
-    const nazwa =
+  // "Bieg · plan 14 km", "Siłownia · szablon Push · 13 serii", "Rower · 25 km" or the hours
+  function planMeta(i: SportItem): string {
+    const name =
       i.kind === "run" ? "Bieg" : i.kind === "gym" ? "Siłownia" : i.title;
-    const reszta =
+    const rest =
       i.kind === "other"
         ? i.distanceKm !== null
           ? `${formatNumber(i.distanceKm)} km`
-          : zakres(i)
-        : plan(i, false);
-    return [nazwa, reszta].filter(Boolean).join(" · ");
+          : rangeText(i)
+        : planText(i, false);
+    return [name, rest].filter(Boolean).join(" · ");
   }
 
-  // Wynik zrobionego treningu: „10,0 km · 5:30 /km · 55:00 · trudność 7/10”
-  function wynik(i: SportItem): string {
-    const sety =
-      dane.setsHistory.find((s) => s.sessionId === i.sessionId)?.sets ?? [];
-    const zMasaCiala = new Set(
-      dane.exercises.filter((e) => e.bodyweight).map((e) => e.id),
+  // "10,0 km · 5:30 /km · 55:00 · trudność 7/10"
+  function resultText(i: SportItem): string {
+    const setsText =
+      details.setsHistory.find((s) => s.sessionId === i.sessionId)?.sets ?? [];
+    const withBodyweight = new Set(
+      details.exercises.filter((e) => e.bodyweight).map((e) => e.id),
     );
     return [
       i.distanceKm !== null && `${formatKm(i.distanceKm)} km`,
@@ -134,8 +129,8 @@ export function SportSide({
         i.durationS &&
         `${formatPace(i.durationS / i.distanceKm)} /km`,
       i.kind === "gym" &&
-        sety.length > 0 &&
-        `${plPlural(sety.length, "seria", "serie", "serii")} · ${formatVolume(sessionVolume(sety, zMasaCiala, dane.profile.weightKg))} kg`,
+        setsText.length > 0 &&
+        `${plPlural(setsText.length, "seria", "serie", "serii")} · ${formatVolume(sessionVolume(setsText, withBodyweight, details.profile.weightKg))} kg`,
       i.durationS !== null && formatDuration(i.durationS),
       i.difficulty !== null && `trudność ${i.difficulty}/10`,
     ]
@@ -143,40 +138,40 @@ export function SportSide({
       .join(" · ");
   }
 
-  // Trwające mają pierwszeństwo, potem do potwierdzenia; w obrębie grupy najpóźniejszy pierwszy
-  const kolejka = queue
+  // Live ones go first, then those to confirm; within a group the latest first
+  const queued = queue
     .filter((i) => ["live", "toConfirm"].includes(sportStatus(i, clock)))
     .sort((a, b) => {
-      const ga = sportStatus(a, clock) === "live" ? 0 : 1;
-      const gb = sportStatus(b, clock) === "live" ? 0 : 1;
-      if (ga !== gb) return ga - gb;
+      const rankA = sportStatus(a, clock) === "live" ? 0 : 1;
+      const rankB = sportStatus(b, clock) === "live" ? 0 : 1;
+      if (rankA !== rankB) return rankA - rankB;
       return a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.startMin - a.startMin;
     });
-  const [wybranyKlucz, setWybranyKlucz] = useState<string | null>(null);
-  const teraz = kolejka.find((i) => i.key === wybranyKlucz) ?? kolejka[0];
-  const zrobiony = teraz
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const nowItem = queued.find((i) => i.key === pickedKey) ?? queued[0];
+  const doneItem = nowItem
     ? undefined
-    : najpozniejszy(items.filter((i) => !i.planned && i.date === today));
-  const koniec = addDays(today, 14);
-  const wPlanie = items
-    .filter((i) => sportStatus(i, clock) === "planned" && i.date <= koniec)
+    : latest(items.filter((i) => !i.planned && i.date === today));
+  const end = addDays(today, 14);
+  const upcoming = items
+    .filter((i) => sportStatus(i, clock) === "planned" && i.date <= end)
     .sort((a, b) =>
       a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin,
     );
-  const nastepny = teraz || zrobiony ? undefined : wPlanie[0];
-  const rekordy = sportRecords(items, dane)
+  const nextItem = nowItem || doneItem ? undefined : upcoming[0];
+  const records = sportRecords(items, details)
     .filter((r) => r.date.slice(0, 7) === today.slice(0, 7))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
     .slice(0, 4);
 
-  const trwa = teraz ? sportStatus(teraz, clock) === "live" : false;
-  // Minęło od startu; trening z wczoraj, który przechodzi przez północ, liczy od wczorajszej godziny
-  const minelo = teraz
+  const isLive = nowItem ? sportStatus(nowItem, clock) === "live" : false;
+  // Time since the start; yesterday's workout past midnight counts from yesterday's time
+  const elapsed = nowItem
     ? Math.min(
-        teraz.durationMin,
+        nowItem.durationMin,
         Math.max(
           0,
-          clock.nowMin + (teraz.date < today ? 1440 : 0) - teraz.startMin,
+          clock.nowMin + (nowItem.date < today ? 1440 : 0) - nowItem.startMin,
         ),
       )
     : 0;
@@ -186,53 +181,53 @@ export function SportSide({
       aria-label="Teraz, nadchodzące i rekordy"
       className="flex min-w-0 flex-col gap-5"
     >
-      {teraz && (
+      {nowItem && (
         <section
-          aria-labelledby="sport-teraz"
+          aria-labelledby="sport-now"
           className={cn(
-            KARTA,
+            CARD,
             "bg-[linear-gradient(180deg,#f6faf7,#fff_60%)] [animation-delay:100ms]",
           )}
         >
-          <div className={NAGLOWEK}>
-            <h2 id="sport-teraz" className={TYTUL}>
+          <div className={HEADER}>
+            <h2 id="sport-now" className={CARD_TITLE}>
               <span
                 aria-hidden="true"
                 className={cn(
                   "size-2 rounded-full",
-                  trwa ? "animate-pulse bg-[#3f7350]" : "bg-[#b45309]",
+                  isLive ? "animate-pulse bg-[#3f7350]" : "bg-[#b45309]",
                 )}
               />
               Teraz
             </h2>
             <span
               className={cn(
-                PLAKIETKA,
-                trwa ? ZIELONA : "bg-[#fdf4d7] text-[#7a5a06]",
+                BADGE,
+                isLive ? GREEN : "bg-[#fdf4d7] text-[#7a5a06]",
               )}
             >
-              {trwa
-                ? `trwa · do ${hhmm((teraz.startMin + teraz.durationMin) % 1440)}`
+              {isLive
+                ? `trwa · do ${hhmm((nowItem.startMin + nowItem.durationMin) % 1440)}`
                 : SPORT_STATUS_LABEL.toConfirm.toLowerCase()}
             </span>
           </div>
-          <Trening
-            item={teraz}
-            meta={[zakres(teraz), plan(teraz, true)]
+          <WorkoutRow
+            item={nowItem}
+            meta={[rangeText(nowItem), planText(nowItem, true)]
               .filter(Boolean)
               .join(" · ")}
           />
-          {trwa && (
+          {isLive && (
             <>
               <Progress
-                value={minelo}
-                max={teraz.durationMin}
-                aria-label={`Minęło ${minelo} z ${teraz.durationMin} minut`}
+                value={elapsed}
+                max={nowItem.durationMin}
+                aria-label={`Minęło ${elapsed} z ${nowItem.durationMin} minut`}
                 className="mx-6 h-2 w-auto bg-[#e7efe9] *:bg-[#3f7350]"
               />
               <div className="flex justify-between px-6 pt-1.5 font-mono text-xs leading-4 text-[#52525b] tabular-nums">
-                <span>{formatMinutes(minelo)} za Tobą</span>
-                <span>{formatMinutes(teraz.durationMin - minelo)} zostało</span>
+                <span>{formatMinutes(elapsed)} za Tobą</span>
+                <span>{formatMinutes(nowItem.durationMin - elapsed)} zostało</span>
               </div>
             </>
           )}
@@ -241,7 +236,7 @@ export function SportSide({
               size="sm"
               className="flex-1 text-[13.5px]"
               disabled={busy}
-              onClick={() => onResult(teraz, "save")}
+              onClick={() => onResult(nowItem, "save")}
             >
               Zapisz wynik
             </Button>
@@ -250,7 +245,7 @@ export function SportSide({
               variant="outline"
               className="flex-1 border-black/10 text-[13.5px]"
               disabled={busy}
-              onClick={() => onResult(teraz, "done")}
+              onClick={() => onResult(nowItem, "done")}
             >
               Oznacz jako zrobiony
             </Button>
@@ -259,12 +254,12 @@ export function SportSide({
               variant="ghost"
               className="basis-full text-[13.5px] text-[#b42318] hover:text-[#b42318]"
               disabled={busy}
-              onClick={() => onMissed(teraz)}
+              onClick={() => onMissed(nowItem)}
             >
               Oznacz jako niezrobiony
             </Button>
           </div>
-          {kolejka.length > 1 && (
+          {queued.length > 1 && (
             <div className="px-6 pb-4">
               <Button
                 size="sm"
@@ -272,58 +267,58 @@ export function SportSide({
                 className="h-auto p-0 text-[13px] font-normal text-[#52525b]"
                 disabled={busy}
                 onClick={() =>
-                  setWybranyKlucz(kolejka[(kolejka.indexOf(teraz) + 1) % kolejka.length].key)
+                  setPickedKey(queued[(queued.indexOf(nowItem) + 1) % queued.length].key)
                 }
               >
-                {`Jeszcze ${kolejka.length - 1} do potwierdzenia`}
+                {`Jeszcze ${queued.length - 1} do potwierdzenia`}
               </Button>
             </div>
           )}
         </section>
       )}
 
-      {zrobiony && (
+      {doneItem && (
         <section
-          aria-labelledby="sport-zrobione"
+          aria-labelledby="sport-done"
           className={cn(
-            KARTA,
+            CARD,
             "bg-[linear-gradient(180deg,#f6faf7,#fff_60%)] pb-3.5 [animation-delay:100ms]",
           )}
         >
-          <div className={NAGLOWEK}>
-            <h2 id="sport-zrobione" className={TYTUL}>
+          <div className={HEADER}>
+            <h2 id="sport-done" className={CARD_TITLE}>
               Dziś zrobione
             </h2>
-            <span className={cn(PLAKIETKA, ZIELONA)}>zapisano</span>
+            <span className={cn(BADGE, GREEN)}>zapisano</span>
           </div>
-          <Trening item={zrobiony} meta={wynik(zrobiony)} znak="check" />
+          <WorkoutRow item={doneItem} meta={resultText(doneItem)} mark="check" />
         </section>
       )}
 
-      {nastepny && (
+      {nextItem && (
         <section
-          aria-labelledby="sport-nastepny"
+          aria-labelledby="sport-next"
           className={cn(
-            KARTA,
+            CARD,
             "bg-[linear-gradient(180deg,#f6faf7,#fff_60%)] [animation-delay:100ms]",
           )}
         >
-          <div className={NAGLOWEK}>
-            <h2 id="sport-nastepny" className={TYTUL}>
+          <div className={HEADER}>
+            <h2 id="sport-next" className={CARD_TITLE}>
               Następny trening
             </h2>
-            <span className={cn(PLAKIETKA, "bg-[#f4f4f5] text-[#52525b]")}>
-              {shortDay(nastepny.date)}
+            <span className={cn(BADGE, "bg-[#f4f4f5] text-[#52525b]")}>
+              {shortDay(nextItem.date)}
             </span>
           </div>
-          <Trening item={nastepny} meta={metaPlanu(nastepny)} />
+          <WorkoutRow item={nextItem} meta={planMeta(nextItem)} />
           <div className="flex gap-2 px-6 pt-3.5 pb-4">
             <Button
               size="sm"
               variant="outline"
               className="flex-1 border-black/10 text-[13.5px]"
               disabled={busy}
-              onClick={() => onReschedule(nastepny)}
+              onClick={() => onReschedule(nextItem)}
             >
               Edytuj
             </Button>
@@ -332,7 +327,7 @@ export function SportSide({
               variant="ghost"
               className="flex-1 text-[13.5px]"
               disabled={busy}
-              onClick={() => onSkip(nastepny)}
+              onClick={() => onSkip(nextItem)}
             >
               Pomiń
             </Button>
@@ -341,14 +336,14 @@ export function SportSide({
       )}
 
       <section
-        aria-labelledby="sport-nadchodzace"
-        className={cn(KARTA, "[animation-delay:140ms]")}
+        aria-labelledby="sport-upcoming"
+        className={cn(CARD, "[animation-delay:140ms]")}
       >
-        <div className={NAGLOWEK}>
-          <h2 id="sport-nadchodzace" className={TYTUL}>
+        <div className={HEADER}>
+          <h2 id="sport-upcoming" className={CARD_TITLE}>
             Nadchodzące
             <span className="ml-1.5 inline-grid h-5 min-w-5 place-items-center rounded-[4px] bg-[#f4f4f5] px-1.5 text-xs font-medium text-[#52525b] tabular-nums">
-              {wPlanie.length}
+              {upcoming.length}
             </span>
           </h2>
           <Link
@@ -358,14 +353,14 @@ export function SportSide({
             Plan tygodnia
           </Link>
         </div>
-        {wPlanie.length === 0 ? (
+        {upcoming.length === 0 ? (
           <p className="m-0 px-6 pb-4 text-xs leading-4 text-[#52525b]">
             Nic w planie na najbliższe 14 dni. Zaplanuj trening z menu „Dodaj
             trening”.
           </p>
         ) : (
           <ol className="m-0 flex list-none flex-col px-4 pt-2.5 pb-3">
-            {wPlanie.slice(0, 5).map((i, n) => (
+            {upcoming.slice(0, 5).map((i, n) => (
               <li
                 key={i.key}
                 className={cn(
@@ -385,7 +380,7 @@ export function SportSide({
                     {i.title}
                   </b>
                   <span className="truncate font-mono text-xs leading-4 text-[#52525b] tabular-nums">
-                    {metaPlanu(i)}
+                    {planMeta(i)}
                   </span>
                 </span>
                 <span className="flex gap-0.5 opacity-55 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
@@ -417,34 +412,34 @@ export function SportSide({
       </section>
 
       <section
-        aria-labelledby="sport-rekordy"
-        className={cn(KARTA, "[animation-delay:180ms]")}
+        aria-labelledby="sport-records"
+        className={cn(CARD, "[animation-delay:180ms]")}
       >
-        <div className={NAGLOWEK}>
-          <h2 id="sport-rekordy" className={TYTUL}>
+        <div className={HEADER}>
+          <h2 id="sport-records" className={CARD_TITLE}>
             Rekordy
           </h2>
           <span className="text-xs leading-4 text-[#52525b]">
             {MONTHS[Number(today.slice(5, 7)) - 1]}
           </span>
         </div>
-        {rekordy.length === 0 ? (
+        {records.length === 0 ? (
           <p className="m-0 px-6 pb-4 text-xs leading-4 text-[#52525b]">
             W tym miesiącu jeszcze bez rekordów.
           </p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-3 px-4 pt-2.5 pb-4">
-            {rekordy.map((r) => {
-              const wpis = items.find((i) => i.key === r.itemKey);
+            {records.map((r) => {
+              const item = items.find((i) => i.key === r.itemKey);
               const href =
                 r.kind === "run"
                   ? "/sport/bieg"
                   : r.kind === "gym"
                     ? `/sport/cwiczenia/${r.key}`
-                    : wpis
-                      ? sportItemHref(wpis)
+                    : item
+                      ? sportItemHref(item)
                       : "/sport";
-              const tekst = `${r.value} · ${maleLitery(r.label)}`;
+              const text = `${r.value} · ${lowerFirst(r.label)}`;
               const sport =
                 r.kind === "run" ? "bieg" : r.kind === "gym" ? "siłownia" : "";
               return (
@@ -461,14 +456,14 @@ export function SportSide({
                   <span className="flex min-w-0 flex-col">
                     <Link
                       href={href}
-                      title={tekst}
+                      title={text}
                       className="block truncate rounded-sm text-sm leading-5 font-medium text-inherit no-underline outline-none hover:underline focus-visible:shadow-focus"
                     >
-                      {tekst}
+                      {text}
                     </Link>
-                    {wpis && (
+                    {item && (
                       <span className="truncate text-xs leading-4 text-[#52525b]">
-                        {[wpis.title, sport].filter(Boolean).join(" · ")}
+                        {[item.title, sport].filter(Boolean).join(" · ")}
                       </span>
                     )}
                   </span>
@@ -483,20 +478,19 @@ export function SportSide({
   );
 }
 
-// Ikona sportu (albo ptaszek), nazwa i linia meta wspólne dla trzech kart na górze
-function Trening({
+function WorkoutRow({
   item,
   meta,
-  znak,
+  mark,
 }: {
   item: SportItem;
   meta: string;
-  znak?: "check";
+  mark?: "check";
 }) {
   const { bg, ink } = sportColor(item.kind, item.color);
   return (
     <div className="flex items-center gap-3 px-6 pt-3.5 pb-3">
-      {znak === "check" ? (
+      {mark === "check" ? (
         <span
           aria-hidden="true"
           className="grid size-[42px] flex-none place-items-center rounded-md"

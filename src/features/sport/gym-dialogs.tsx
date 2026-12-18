@@ -10,8 +10,8 @@ import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { bezOgonkow } from "@/features/pages/table-model";
 import { catalogMeta, MUSCLE_GROUPS, type CatalogItem } from "./library";
-import { FERR, FLD, LBL, POLE, SportDialog, SwitchRow } from "./sport-dialog";
-import { RequiredRpe, WYL } from "./steps";
+import { FERR, FLD, LBL, INPUT, SportDialog, SwitchRow } from "./sport-dialog";
+import { RequiredRpe, MUTED_BUTTON } from "./steps";
 
 const COLORS: Record<string, string> = {
   Klatka: "bg-[#fff1e8] text-[#9a3412]",
@@ -209,7 +209,7 @@ export function FinishDialog({
         )
       }
       actions={
-        <Button className={cn("px-4", WYL)} aria-disabled={difficulty === null} disabled={pending} onClick={() => (difficulty === null ? setTried(true) : onFinish())}>
+        <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={difficulty === null} disabled={pending} onClick={() => (difficulty === null ? setTried(true) : onFinish())}>
           Zapisz trening
         </Button>
       }
@@ -236,7 +236,7 @@ export function FinishDialog({
         <span className={LBL}>
           Notatka <span className="text-[#52525b]">opcjonalnie</span>
         </span>
-        <Input className={cn(POLE, "font-sans")} value={note} maxLength={1000} placeholder="samopoczucie, co poprawić" onChange={(e) => onNote(e.target.value)} />
+        <Input className={cn(INPUT, "font-sans")} value={note} maxLength={1000} placeholder="samopoczucie, co poprawić" onChange={(e) => onNote(e.target.value)} />
       </label>
       {templateName !== null ? (
         <SwitchRow

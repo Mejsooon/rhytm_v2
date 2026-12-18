@@ -42,7 +42,7 @@ import {
   type IsoDate,
 } from "./model";
 import { undoSession } from "./session-actions";
-import { BLAD_ZAPISU, BTN, DateField, SportDialog, trudnoscSlownie, useUndoToast } from "./sport-dialog";
+import { SAVE_ERROR, BTN, DateField, SportDialog, difficultyText, useUndoToast } from "./sport-dialog";
 import { SportReadouts } from "./sport-readouts";
 import type { Readout } from "./stats-model";
 import { shortDay } from "./week-model";
@@ -220,7 +220,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       k: "Trudność",
       v: session.difficulty === null ? "—" : String(session.difficulty),
       u: session.difficulty === null ? "" : "/ 10",
-      sub: session.difficulty === null ? "" : trudnoscSlownie(session.difficulty),
+      sub: session.difficulty === null ? "" : difficultyText(session.difficulty),
       ...(session.difficulty !== null && { bar: { done: session.difficulty * 10, planned: 0 } }),
     },
     {
@@ -253,7 +253,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
     const templateTitle = `${session.title} (${Number(dd)}.${mm})`;
     const result = await saveSessionAsTemplate(session.id, templateTitle).catch(() => null);
     if (!result?.ok) {
-      if (!showLimit(result)) toast.error(result && !result.ok ? result.message : BLAD_ZAPISU);
+      if (!showLimit(result)) toast.error(result && !result.ok ? result.message : SAVE_ERROR);
       return;
     }
     const id = result.id;
@@ -265,7 +265,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
     const result = await copyWorkout(session.id, copyDay).catch(() => null);
     setWaiting(false);
     if (!result?.ok || !result.id) {
-      if (!showLimit(result)) toast.error(result && !result.ok ? result.message : BLAD_ZAPISU);
+      if (!showLimit(result)) toast.error(result && !result.ok ? result.message : SAVE_ERROR);
       return;
     }
     const id = result.id;
@@ -281,7 +281,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       return;
     }
     setWaiting(false);
-    if (!showLimit(result)) toast.error(result && !result.ok ? result.message : BLAD_ZAPISU);
+    if (!showLimit(result)) toast.error(result && !result.ok ? result.message : SAVE_ERROR);
   }
 
   return (

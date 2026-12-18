@@ -8,7 +8,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { planGymSession } from "./actions";
-import { sessionBefore, type SessionBefore as StanSesji, type SkipReason } from "./model";
+import { sessionBefore, type SessionBefore as SessionState, type SkipReason } from "./model";
 import {
   deleteItemsSchema,
   idSchema,
@@ -25,7 +25,7 @@ const NO_WORKOUT = "Nie znaleziono treningu.";
 const ALREADY_DONE = "Ten trening jest już zapisany jako zrobiony.";
 
 export type SportTarget = { sessionId: string } | { templateId: string; date: IsoDate };
-export type SessionBefore = StanSesji;
+export type SessionBefore = SessionState;
 export type ChangeResult = { ok: true; id: string; before: SessionBefore } | { ok: false; message: string };
 
 type Client = Awaited<ReturnType<typeof createClient>>;

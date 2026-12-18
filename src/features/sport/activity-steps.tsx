@@ -16,8 +16,8 @@ import { metKcal } from "./kcal";
 import type { SportProfile } from "./load-sport";
 import { hhmm, parseHour, parseKm, type IsoDate, type SportItem } from "./model";
 import { deleteItems } from "./session-actions";
-import { BLAD_ZAPISU, FERR, FLD, LBL, POLE, useSave, useUndoToast } from "./sport-dialog";
-import { DayPicker, HowFields, KAFELEK_W, POLE_JEDNOSTKA, StepDialog, WeekAfter, WYL } from "./steps";
+import { SAVE_ERROR, FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
+import { DayPicker, HowFields, TILE_ROW, INPUT_UNIT, StepDialog, WeekAfter, MUTED_BUTTON } from "./steps";
 import { shortDay } from "./week-model";
 
 const DURATIONS = [45, 60, 75, 90, 120];
@@ -106,7 +106,7 @@ export function ActivitySteps({
       setAdded({ ...custom, name, met: 5 });
       // Listed at once, so that it can also be planned without saving a workout
       void saveKindColor(name, custom.color, custom.hasDistance)
-        .catch(() => ({ ok: false as const, message: BLAD_ZAPISU }))
+        .catch(() => ({ ok: false as const, message: SAVE_ERROR }))
         .then((r) => !r.ok && toast.error(r.message));
     }
     setSport(known?.name ?? name);
@@ -116,7 +116,7 @@ export function ActivitySteps({
 
   async function changeColor(k: ActivityKind, color: string) {
     setColors((s) => ({ ...s, [k.name]: color }));
-    const result = await saveKindColor(k.name, color).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+    const result = await saveKindColor(k.name, color).catch(() => ({ ok: false as const, message: SAVE_ERROR }));
     if (result.ok) return;
     setColors((s) => ({ ...s, [k.name]: k.color }));
     toast.error(result.message);
@@ -178,16 +178,16 @@ export function ActivitySteps({
       onClose={onClose}
       actions={
         step === 3 ? (
-          <Button className={cn("px-4", WYL)} aria-disabled={difficulty === null} disabled={pending} onClick={() => void save()}>
+          <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={difficulty === null} disabled={pending} onClick={() => void save()}>
             Zapisz trening
           </Button>
         ) : step === 2 ? (
-          <Button className={cn("px-4", WYL)} aria-disabled={scheduleError !== ""} onClick={() => scheduleError === "" && setStep(3)}>
+          <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={scheduleError !== ""} onClick={() => scheduleError === "" && setStep(3)}>
             Dalej
           </Button>
         ) : (
           view === "custom" && (
-            <Button className={cn("px-4", WYL)} aria-disabled={custom.name.trim() === ""} onClick={addCustom}>
+            <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={custom.name.trim() === ""} onClick={addCustom}>
               Dodaj sport
             </Button>
           )
@@ -201,7 +201,7 @@ export function ActivitySteps({
               <ToggleGroupItem
                 key={k.name}
                 value={k.name}
-                className={KAFELEK_W}
+                className={TILE_ROW}
                 onClick={() => {
                   setSport(k.name);
                   // A click goes on also for the sport that is already selected
@@ -215,7 +215,7 @@ export function ActivitySteps({
             {view === "list" && (
               <Button
                 variant="outline"
-                className={cn(KAFELEK_W, "border-dashed text-[#52525b] shadow-none has-[>svg]:px-3")}
+                className={cn(TILE_ROW, "border-dashed text-[#52525b] shadow-none has-[>svg]:px-3")}
                 onClick={() => {
                   setCustom({ ...custom, name: "" });
                   setView("custom");
@@ -263,18 +263,18 @@ export function ActivitySteps({
           <div className="flex flex-none flex-wrap items-end gap-2.5">
             <label className={cn(FLD, "w-[116px]")}>
               <span className={LBL}>Start</span>
-              <Input className={POLE} placeholder="gg:mm" autoComplete="off" value={time} aria-invalid={startMin === null} onChange={(e) => setTime(e.target.value)} />
+              <Input className={INPUT} placeholder="gg:mm" autoComplete="off" value={time} aria-invalid={startMin === null} onChange={(e) => setTime(e.target.value)} />
             </label>
             <label className={cn(FLD, "w-[116px]")}>
               <span className={LBL}>Czas trwania</span>
-              <Input className={POLE} placeholder="g:mm" autoComplete="off" value={duration} aria-invalid={seconds === null} onChange={(e) => setDuration(e.target.value)} />
+              <Input className={INPUT} placeholder="g:mm" autoComplete="off" value={duration} aria-invalid={seconds === null} onChange={(e) => setDuration(e.target.value)} />
             </label>
             {selected?.hasDistance && (
               <label className={cn(FLD, "w-[116px]")}>
                 <span className={LBL}>Dystans</span>
                 <span className="relative block">
-                  <Input className={cn(POLE, "pr-9")} placeholder="0,0" inputMode="decimal" autoComplete="off" value={km} aria-invalid={badDistance} onChange={(e) => setKm(e.target.value)} />
-                  <i aria-hidden="true" className={POLE_JEDNOSTKA}>
+                  <Input className={cn(INPUT, "pr-9")} placeholder="0,0" inputMode="decimal" autoComplete="off" value={km} aria-invalid={badDistance} onChange={(e) => setKm(e.target.value)} />
+                  <i aria-hidden="true" className={INPUT_UNIT}>
                     km
                   </i>
                 </span>

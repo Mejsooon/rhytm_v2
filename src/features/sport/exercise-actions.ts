@@ -119,7 +119,7 @@ export async function saveExercise(input: ExerciseInput): Promise<ExerciseResult
     // the former ones
     if (EXERCISE_KINDS[kindOf(oldRow)].target !== EXERCISE_KINDS[values.kind].target) {
       oldTargets = (items.data ?? []).map((p) => ({ id: p.id, repsText: p.reps_text }));
-      const newTargets = oldTargets.map(({ id }) => values.targets?.find((t) => t.id === id) ?? { id, repsText: EXERCISE_KINDS[values.kind].celStart });
+      const newTargets = oldTargets.map(({ id }) => values.targets?.find((t) => t.id === id) ?? { id, repsText: EXERCISE_KINDS[values.kind].targetStart });
       if (!(await saveTargets(newTargets))) {
         await saveTargets(oldTargets);
         return { ok: false, message: SAVE_ERROR };

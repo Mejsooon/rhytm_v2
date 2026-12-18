@@ -6,78 +6,78 @@ import type { SportItem } from "./model";
 import { run, sportData, BENCH_PRESS } from "./sport-test-data";
 import { SportSide } from "./sport-side";
 
-const BIEG_DZIS = "a1000000-0000-4000-8000-000000000017";
+const RUN_TODAY = "a1000000-0000-4000-8000-000000000017";
 
-// Wtorek 17.11: bieg 10 km o 16:00 (60 min) i Push w czwartek
-function karta(nowMin: number, items?: (i: SportItem[]) => SportItem[], busy = false) {
-  const dane = sportData();
-  const akcje = { onResult: vi.fn(), onMissed: vi.fn(), onSkip: vi.fn(), onReschedule: vi.fn() };
-  render(<SportSide items={items ? items(dane.items) : dane.items} dane={dane} clock={{ today: dane.today, nowMin }} busy={busy} {...akcje} />);
-  return { dane, ...akcje };
+// Tuesday 17.11: a 10 km run at 16:00 (60 min) and Push on Thursday
+function renderCard(nowMin: number, items?: (i: SportItem[]) => SportItem[], busy = false) {
+  const data = sportData();
+  const actions = { onResult: vi.fn(), onMissed: vi.fn(), onSkip: vi.fn(), onReschedule: vi.fn() };
+  render(<SportSide items={items ? items(data.items) : data.items} data={data} clock={{ today: data.today, nowMin }} busy={busy} {...actions} />);
+  return { data, ...actions };
 }
-const pasek = () => screen.getByRole("progressbar");
+const bar = () => screen.getByRole("progressbar");
 
-describe("karta Teraz", () => {
-  it("po godzinie końca karta pokazuje do potwierdzenia i te same przyciski", async () => {
-    const { onResult, onMissed } = karta(18 * 60);
+describe("the \"Teraz\" card", () => {
+  it("after the end time the card asks for confirmation and keeps the same buttons", async () => {
+    const { onResult, onMissed } = renderCard(18 * 60);
     expect(screen.queryByRole("progressbar")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Zapisz wynik" }));
     await userEvent.click(screen.getByRole("button", { name: "Oznacz jako zrobiony" }));
     await userEvent.click(screen.getByRole("button", { name: "Oznacz jako niezrobiony" }));
-    expect(onResult.mock.calls.map((w) => [w[0].title, w[1]])).toEqual([["Spokojny", "save"], ["Spokojny", "done"]]);
+    expect(onResult.mock.calls.map((c) => [c[0].title, c[1]])).toEqual([["Spokojny", "save"], ["Spokojny", "done"]]);
     expect(onMissed).toHaveBeenCalledOnce();
   });
 
-  it("minutę przed końcem trening jeszcze trwa", () => {
-    karta(16 * 60 + 59);
-    expect(pasek()).toHaveAttribute("aria-valuenow", "59");
-    expect(pasek()).toHaveAttribute("aria-valuemax", "60");
+  it("a minute before the end the workout is still live", () => {
+    renderCard(16 * 60 + 59);
+    expect(bar()).toHaveAttribute("aria-valuenow", "59");
+    expect(bar()).toHaveAttribute("aria-valuemax", "60");
   });
 
-  it("w minucie końca nie ma już postępu", () => {
-    karta(17 * 60);
+  it("in the minute of the end there is no progress any more", () => {
+    renderCard(17 * 60);
     expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.getByRole("button", { name: "Oznacz jako zrobiony" })).toBeInTheDocument();
   });
 
-  it("wczorajszy trening przez północ liczy postęp od wczorajszej godziny", () => {
-    // 23:30–00:30, teraz 00:10
-    karta(10, (i) => [...i, run("noc", "2026-11-16", { title: "Nocny", planned: true, startMin: 23 * 60 + 30, durationMin: 60 })]);
-    expect(pasek()).toHaveAttribute("aria-valuenow", "40");
-    expect(pasek()).toHaveAttribute("aria-valuemax", "60");
-    expect(pasek()).toHaveAccessibleName("Minęło 40 z 60 minut");
+  it("yesterday's workout past midnight counts progress from yesterday's time", () => {
+    // 23:30–00:30, now 00:10
+    renderCard(10, (i) => [...i, run("noc", "2026-11-16", { title: "Nocny", planned: true, startMin: 23 * 60 + 30, durationMin: 60 })]);
+    expect(bar()).toHaveAttribute("aria-valuenow", "40");
+    expect(bar()).toHaveAttribute("aria-valuemax", "60");
+    expect(bar()).toHaveAccessibleName("Minęło 40 z 60 minut");
   });
 
-  it("tempo planu pojawia się tylko przy prawdziwym czasie końca", () => {
-    karta(16 * 60 + 20, (i) => i.map((x) => (x.sessionId === BIEG_DZIS ? { ...x, endLocal: "2026-11-17T17:00:00" } : x)));
+  it("the planned pace appears only with a real end time", () => {
+    renderCard(16 * 60 + 20, (i) => i.map((x) => (x.sessionId === RUN_TODAY ? { ...x, endLocal: "2026-11-17T17:00:00" } : x)));
     expect(screen.getByText(/w tempie 6:00/)).toBeInTheDocument();
   });
 
-  it("bez godziny końca nie ma tempa", () => {
-    karta(16 * 60 + 20);
+  it("without an end time there is no pace", () => {
+    renderCard(16 * 60 + 20);
     expect(screen.queryByText(/w tempie/)).toBeNull();
   });
 
-  it("dwa trwające lub do potwierdzenia: pierwszy trwa, przycisk przełącza na kolejny", async () => {
-    const { onResult } = karta(16 * 60 + 20, (i) => [...i, run("rano", "2026-11-17", { title: "Rano", planned: true, startMin: 8 * 60, durationMin: 60 })]);
-    // pierwszy: trwający (z postępem)
-    expect(pasek()).toBeInTheDocument();
+  it("two live or to confirm: the first is live, the button switches to the next one", async () => {
+    const { onResult } = renderCard(16 * 60 + 20, (i) => [...i, run("rano", "2026-11-17", { title: "Rano", planned: true, startMin: 8 * 60, durationMin: 60 })]);
+    // the first is live (with progress)
+    expect(bar()).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Jeszcze 1 do potwierdzenia" }));
     expect(screen.queryByRole("progressbar")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Zapisz wynik" }));
     expect(onResult.mock.calls[0][0].title).toBe("Rano");
-    // kolejne kliknięcie wraca do trwającego
+    // another click returns to the live one
     await userEvent.click(screen.getByRole("button", { name: "Jeszcze 1 do potwierdzenia" }));
-    expect(pasek()).toBeInTheDocument();
+    expect(bar()).toBeInTheDocument();
   });
 
-  it("z jednym treningiem nie ma przycisku przełączania", () => {
-    karta(16 * 60 + 20);
+  it("with one workout there is no switch button", () => {
+    renderCard(16 * 60 + 20);
     expect(screen.queryByRole("button", { name: /^Jeszcze/ })).toBeNull();
   });
 
-  it("gdy nic nie trwa, karta pokazuje następny trening", async () => {
-    const { onReschedule, onSkip } = karta(12 * 60);
+  it("when nothing is live, the card shows the next workout", async () => {
+    const { onReschedule, onSkip } = renderCard(12 * 60);
     expect(screen.getByRole("heading", { name: "Następny trening" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Teraz" })).toBeNull();
     await userEvent.click(screen.getAllByRole("button", { name: /^Edytuj/ })[0]);
@@ -86,63 +86,63 @@ describe("karta Teraz", () => {
     expect(onSkip.mock.calls[0][0].title).toBe("Spokojny");
   });
 
-  it("po zapisaniu wyniku karta pokazuje Dziś zrobione", () => {
-    karta(18 * 60, (i) =>
-      i.map((x) => (x.sessionId === BIEG_DZIS ? run(BIEG_DZIS, "2026-11-17", { startMin: 16 * 60, durationMin: 60, distanceKm: 10, durationS: 3300, difficulty: 7 }) : x)),
+  it("after saving a result the card shows \"Dziś zrobione\"", () => {
+    renderCard(18 * 60, (i) =>
+      i.map((x) => (x.sessionId === RUN_TODAY ? run(RUN_TODAY, "2026-11-17", { startMin: 16 * 60, durationMin: 60, distanceKm: 10, durationS: 3300, difficulty: 7 }) : x)),
     );
     expect(screen.getByRole("heading", { name: "Dziś zrobione" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Następny trening" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Teraz" })).toBeNull();
   });
 
-  it("gdy zapis trwa, wszystkie przyciski kart i listy są wyłączone", () => {
-    karta(16 * 60 + 20, undefined, true);
-    const przyciski = [
+  it("while saving, all buttons of the cards and lists are disabled", () => {
+    renderCard(16 * 60 + 20, undefined, true);
+    const buttons = [
       ...within(screen.getByRole("region", { name: "Teraz" })).getAllByRole("button"),
       ...within(screen.getByRole("region", { name: /Nadchodzące/ })).getAllByRole("button"),
     ];
-    expect(przyciski.length).toBeGreaterThanOrEqual(5);
-    for (const p of przyciski) expect(p).toBeDisabled();
+    expect(buttons.length).toBeGreaterThanOrEqual(5);
+    for (const p of buttons) expect(p).toBeDisabled();
   });
 });
 
-describe("Nadchodzące i Rekordy", () => {
-  it("pokazuje najwyżej 5 treningów z 14 dni, a licznik wszystkie z zakresu", () => {
+describe("\"Nadchodzące\" and \"Rekordy\"", () => {
+  it("shows at most 5 workouts of 14 days, and the counter all in the range", () => {
     const plan = [18, 19, 20, 21, 22, 23, 24].map((d) => run(`p${d}`, `2026-11-${d}`, { title: `Plan ${d}`, planned: true, distanceKm: 5, startMin: 600 }));
     plan.push(run("daleko", "2026-12-20", { title: "Daleko", planned: true, startMin: 600 }));
-    karta(12 * 60, (i) => [...i, ...plan]);
-    const lista = screen.getByRole("region", { name: /Nadchodzące/ });
-    expect(lista).toHaveTextContent(/Nadchodzące\s*9/);
-    expect(within(lista).getAllByRole("listitem")).toHaveLength(5);
-    expect(within(lista).queryByRole("button", { name: /Daleko/ })).toBeNull();
+    renderCard(12 * 60, (i) => [...i, ...plan]);
+    const list = screen.getByRole("region", { name: /Nadchodzące/ });
+    expect(list).toHaveTextContent(/Nadchodzące\s*9/);
+    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(list).queryByRole("button", { name: /Daleko/ })).toBeNull();
   });
 
-  it("przyciski w liście mają w nazwie trening i dzień", () => {
-    karta(12 * 60);
-    const lista = screen.getByRole("region", { name: /Nadchodzące/ });
-    expect(within(lista).getByRole("button", { name: "Edytuj: Push, czw. 19.11" })).toBeInTheDocument();
-    expect(within(lista).getByRole("button", { name: "Pomiń: Push, czw. 19.11" })).toBeInTheDocument();
+  it("buttons in the list have the workout and day in their name", () => {
+    renderCard(12 * 60);
+    const list = screen.getByRole("region", { name: /Nadchodzące/ });
+    expect(within(list).getByRole("button", { name: "Edytuj: Push, czw. 19.11" })).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: "Pomiń: Push, czw. 19.11" })).toBeInTheDocument();
   });
 
-  it("rekord biegu prowadzi do /sport/bieg, siłowy do ćwiczenia", () => {
-    karta(12 * 60);
-    const rekordy = screen.getByRole("region", { name: /Rekordy/ });
-    expect(rekordy.querySelector('a[href="/sport/bieg"]')).not.toBeNull();
-    expect(rekordy.querySelector(`a[href="/sport/cwiczenia/${BENCH_PRESS}"]`)).not.toBeNull();
+  it("a run record leads to /sport/bieg, a gym one to the exercise", () => {
+    renderCard(12 * 60);
+    const records = screen.getByRole("region", { name: /Rekordy/ });
+    expect(records.querySelector('a[href="/sport/bieg"]')).not.toBeNull();
+    expect(records.querySelector(`a[href="/sport/cwiczenia/${BENCH_PRESS}"]`)).not.toBeNull();
   });
 
-  it("nazwa rekordu zaczyna się małą literą, ale skrót zostaje", () => {
-    karta(12 * 60);
-    const rekordy = screen.getByRole("region", { name: /Rekordy/ });
-    const bieg = rekordy.querySelector('a[href="/sport/bieg"]')!;
-    const sila = rekordy.querySelector(`a[href="/sport/cwiczenia/${BENCH_PRESS}"]`)!;
-    expect(bieg.getAttribute("title")).toMatch(/ · najdłuższy bieg$/);
-    expect(sila.getAttribute("title")).toMatch(/ · wyciskanie na ławce · 1RM$/);
+  it("a record name starts with a lowercase letter, but an acronym stays", () => {
+    renderCard(12 * 60);
+    const records = screen.getByRole("region", { name: /Rekordy/ });
+    const runLink = records.querySelector('a[href="/sport/bieg"]')!;
+    const gymLink = records.querySelector(`a[href="/sport/cwiczenia/${BENCH_PRESS}"]`)!;
+    expect(runLink.getAttribute("title")).toMatch(/ · najdłuższy bieg$/);
+    expect(gymLink.getAttribute("title")).toMatch(/ · wyciskanie na ławce · 1RM$/);
   });
 
-  it("puste konto nie psuje kart", () => {
-    const dane = sportData({ items: [], exercises: [], setsHistory: [], templates: [] });
-    render(<SportSide items={[]} dane={dane} clock={{ today: dane.today, nowMin: 720 }} busy={false} onResult={vi.fn()} onMissed={vi.fn()} onSkip={vi.fn()} onReschedule={vi.fn()} />);
+  it("an empty account does not break the cards", () => {
+    const data = sportData({ items: [], exercises: [], setsHistory: [], templates: [] });
+    render(<SportSide items={[]} data={data} clock={{ today: data.today, nowMin: 720 }} busy={false} onResult={vi.fn()} onMissed={vi.fn()} onSkip={vi.fn()} onReschedule={vi.fn()} />);
     expect(within(screen.getByRole("region", { name: /Rekordy/ })).queryAllByRole("link")).toHaveLength(0);
     expect(within(screen.getByRole("region", { name: /Nadchodzące/ })).queryAllByRole("listitem")).toHaveLength(0);
     expect(document.body.textContent).not.toMatch(/NaN/);

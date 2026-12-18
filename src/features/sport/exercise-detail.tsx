@@ -38,7 +38,7 @@ import {
   setLabels,
   type ExerciseKind,
 } from "./model";
-import { BLAD_ZAPISU, BTN } from "./sport-dialog";
+import { SAVE_ERROR, BTN } from "./sport-dialog";
 import { SportReadouts } from "./sport-readouts";
 
 const DAYS = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "nd."];
@@ -178,7 +178,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
       return;
     }
     setStarting(false);
-    if (!showLimit(result)) toast.error(result && !result.ok ? result.message : BLAD_ZAPISU);
+    if (!showLimit(result)) toast.error(result && !result.ok ? result.message : SAVE_ERROR);
   }
 
   async function toggleBodyweight(enabled: boolean) {
@@ -193,7 +193,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
       return;
     }
     setWithBodyweight(!enabled);
-    toast.error(BLAD_ZAPISU);
+    toast.error(SAVE_ERROR);
   }
 
   return (

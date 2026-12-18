@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { saveExercise, type ExerciseInput, type ExerciseTargets } from "./exercise-actions";
 import { fromLibrary, MUSCLE_GROUPS, EQUIPMENT, type CatalogItem } from "./library";
 import { DEFAULT_REST_S, EXERCISE_KINDS, formatRest, parseRest, type ExerciseKind } from "./model";
-import { FERR, FLD, LBL, POLE, SportDialog, useSave } from "./sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog, useSave } from "./sport-dialog";
 
 export const exerciseInput = (c: CatalogItem): ExerciseInput => ({
   ...(c.id && { id: c.id }),
@@ -152,7 +152,7 @@ export function ExerciseDialog({
           <label className={FLD}>
             <span className={LBL}>Nazwa</span>
             <Input
-              className={cn(POLE, "font-sans")}
+              className={cn(INPUT, "font-sans")}
               maxLength={60}
               placeholder="np. Rozciąganie bioder"
               autoComplete="off"
@@ -225,7 +225,7 @@ export function ExerciseDialog({
             <label className={FLD}>
               <span className={LBL}>Przerwa po serii</span>
               <Input
-                className={POLE}
+                className={INPUT}
                 placeholder="m:ss"
                 autoComplete="off"
                 value={f.rest}
@@ -237,7 +237,7 @@ export function ExerciseDialog({
             <label className={FLD}>
               <span className={LBL}>Notatka · opcjonalnie</span>
               <Input
-                className={cn(POLE, "font-sans")}
+                className={cn(INPUT, "font-sans")}
                 maxLength={500}
                 placeholder="np. ławka na 3. otworze"
                 autoComplete="off"

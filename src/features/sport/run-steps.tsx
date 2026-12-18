@@ -14,9 +14,9 @@ import type { SportProfile } from "./load-sport";
 import { DISTANCE_ERROR, formatDuration, formatPace, hhmm, isRunKm, parseDuration, parseHour, parseKm, type IsoDate, type RunKind, type SportItem } from "./model";
 import { KINDS, PaceBadge } from "./run-dialog";
 import { deleteItems } from "./session-actions";
-import { FERR, FLD, LBL, POLE, useSave, useUndoToast } from "./sport-dialog";
+import { FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
 import type { PlanPrefill } from "./sport-week";
-import { DayPicker, HowFields, KAFELEK_W, POLE_JEDNOSTKA, StepDialog, WeekAfter, WYL } from "./steps";
+import { DayPicker, HowFields, TILE_ROW, INPUT_UNIT, StepDialog, WeekAfter, MUTED_BUTTON } from "./steps";
 import { shortDay, formatNumber } from "./week-model";
 
 export function RunSteps({
@@ -118,11 +118,11 @@ export function RunSteps({
       onClose={onClose}
       actions={
         step < 3 ? (
-          <Button className={cn("px-4", WYL)} aria-disabled={!canContinue} onClick={() => canContinue && setStep(step + 1)}>
+          <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={!canContinue} onClick={() => canContinue && setStep(step + 1)}>
             Dalej
           </Button>
         ) : (
-          <Button className={cn("px-4", WYL)} aria-disabled={difficulty === null} disabled={pending} onClick={() => void save()}>
+          <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={difficulty === null} disabled={pending} onClick={() => void save()}>
             Zapisz bieg
           </Button>
         )
@@ -132,7 +132,7 @@ export function RunSteps({
         <>
           <ToggleGroup type="single" aria-label="Rodzaj biegu" value={kind} onValueChange={(v) => v && setKind(v as RunKind)} spacing={2} className="grid w-full flex-none grid-cols-5">
             {KINDS.map(([k, label]) => (
-              <ToggleGroupItem key={k} value={k} className={cn(KAFELEK_W, "justify-center px-1.5")}>
+              <ToggleGroupItem key={k} value={k} className={cn(TILE_ROW, "justify-center px-1.5")}>
                 <b>{label}</b>
               </ToggleGroupItem>
             ))}
@@ -141,15 +141,15 @@ export function RunSteps({
             <label className={FLD}>
               <span className={LBL}>Dystans</span>
               <span className="relative block">
-                <Input className={cn(POLE, "pr-9")} inputMode="decimal" autoComplete="off" value={distance} aria-invalid={badDistance} onChange={(e) => setDistance(e.target.value)} />
-                <i aria-hidden="true" className={POLE_JEDNOSTKA}>
+                <Input className={cn(INPUT, "pr-9")} inputMode="decimal" autoComplete="off" value={distance} aria-invalid={badDistance} onChange={(e) => setDistance(e.target.value)} />
+                <i aria-hidden="true" className={INPUT_UNIT}>
                   km
                 </i>
               </span>
             </label>
             <label className={FLD}>
               <span className={LBL}>Czas</span>
-              <Input className={POLE} placeholder="mm:ss" autoComplete="off" value={duration} aria-invalid={badDuration} onChange={(e) => setDuration(e.target.value)} />
+              <Input className={INPUT} placeholder="mm:ss" autoComplete="off" value={duration} aria-invalid={badDuration} onChange={(e) => setDuration(e.target.value)} />
             </label>
           </div>
           {(badDistance || badDuration) && (
@@ -192,7 +192,7 @@ export function RunSteps({
           <div className="flex flex-none flex-wrap items-end gap-2.5">
             <label className={cn(FLD, "w-[116px]")}>
               <span className={LBL}>Start</span>
-              <Input className={POLE} placeholder="gg:mm" autoComplete="off" value={time} aria-invalid={startMin === null} onChange={(e) => setTime(e.target.value)} />
+              <Input className={INPUT} placeholder="gg:mm" autoComplete="off" value={time} aria-invalid={startMin === null} onChange={(e) => setTime(e.target.value)} />
             </label>
             {startMin !== null && runResult && (
               <span className="font-mono text-[13px] leading-9 text-muted-foreground tabular-nums">

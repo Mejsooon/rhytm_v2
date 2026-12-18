@@ -7,39 +7,39 @@ import { MonthCalendar } from "./month-calendar";
 import { NO_FILTER } from "./sport-table-model";
 import { sportData } from "./sport-test-data";
 
-function Kalendarz({ zmiany }: { zmiany?: Partial<Parameters<typeof MonthCalendar>[0]> }) {
-  const [wybrany, setWybrany] = useState<string | null>(null);
-  const dane = sportData();
-  const nic = vi.fn();
+function TestCalendar({ changes }: { changes?: Partial<Parameters<typeof MonthCalendar>[0]> }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const data = sportData();
+  const noop = vi.fn();
   return (
     <MonthCalendar
-      items={dane.items}
+      items={data.items}
       filter={NO_FILTER}
-      dane={dane}
-      clock={{ today: dane.today, nowMin: dane.nowMin }}
-      month={dane.month}
+      data={data}
+      clock={{ today: data.today, nowMin: data.nowMin }}
+      month={data.month}
       recordKeys={new Set()}
-      selectedKey={wybrany}
-      onSelect={setWybrany}
+      selectedKey={selected}
+      onSelect={setSelected}
       busy={false}
-      onAdd={nic}
-      onOpen={nic}
-      onDelete={nic}
-      onResult={nic}
-      onReschedule={nic}
-      onSkip={nic}
-      onMissed={nic}
-      onMove={nic}
-      onRestore={nic}
-      {...zmiany}
+      onAdd={noop}
+      onOpen={noop}
+      onDelete={noop}
+      onResult={noop}
+      onReschedule={noop}
+      onSkip={noop}
+      onMissed={noop}
+      onMove={noop}
+      onRestore={noop}
+      {...changes}
     />
   );
 }
-const chip = (nazwa: RegExp) => screen.getByRole("button", { name: nazwa });
+const chip = (name: RegExp) => screen.getByRole("button", { name });
 
-describe("kalendarz miesiąca Sportu", () => {
-  it("Esc zamyka dymek i oddaje fokus treningowi", async () => {
-    render(<Kalendarz />);
+describe("Sport month calendar", () => {
+  it("Esc closes the popover and gives focus back to the workout", async () => {
+    render(<TestCalendar />);
     await userEvent.click(chip(/^Długi bieg, 15 listopada/));
     expect(screen.getByRole("dialog", { name: "Długi bieg" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
@@ -47,35 +47,35 @@ describe("kalendarz miesiąca Sportu", () => {
     await waitFor(() => expect(chip(/^Długi bieg, 15 listopada/)).toHaveFocus());
   });
 
-  it("klik w inny trening otwiera jego dymek i nie zamyka go oddaniem fokusu", async () => {
-    render(<Kalendarz />);
+  it("a click on another workout opens its popover and does not close it by returning focus", async () => {
+    render(<TestCalendar />);
     await userEvent.click(chip(/^Długi bieg, 15 listopada/));
     await userEvent.click(chip(/^Interwały, 10 listopada/));
     await new Promise((r) => setTimeout(r, 50));
-    const okno = screen.getByRole("dialog", { name: "Interwały" });
-    expect(okno).toContainElement(document.activeElement as HTMLElement);
+    const dialog = screen.getByRole("dialog", { name: "Interwały" });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 
-  it("sam klik (przeglądarka zamyka poprzedni dymek, zanim zauważy klik obok) też zostawia nowy dymek", async () => {
-    render(<Kalendarz />);
+  it("click alone (the browser closes the previous popover before it notices the click beside it) keeps the new popover too", async () => {
+    render(<TestCalendar />);
     fireEvent.click(chip(/^Długi bieg, 15 listopada/));
     fireEvent.click(chip(/^Interwały, 10 listopada/));
     await act(() => new Promise((r) => setTimeout(r, 50)));
     expect(screen.getByRole("dialog", { name: "Interwały" })).toBeInTheDocument();
   });
 
-  it("dni spoza miesiąca są bez treningów, a tydzień od niedzieli zaczyna się 25.10", () => {
-    const dane = sportData();
-    dane.profile.weekStart = "sun";
-    const obcy = { ...dane.items[0], key: "s:obcy", date: "2026-10-31", title: "Obcy" };
-    render(<Kalendarz zmiany={{ dane, items: [...dane.items, obcy] }} />);
+  it("days outside the month have no workouts, and a week from Sunday starts on 25.10", () => {
+    const data = sportData();
+    data.profile.weekStart = "sun";
+    const outside = { ...data.items[0], key: "s:outside", date: "2026-10-31", title: "Obcy" };
+    render(<TestCalendar changes={{ data, items: [...data.items, outside] }} />);
     expect(screen.queryByRole("button", { name: /^Obcy/ })).toBeNull();
-    expect(within(screen.getByTestId("kalendarz-sportu")).getAllByText(/^tydz\. /)).toHaveLength(6);
+    expect(within(screen.getByTestId("sport-calendar")).getAllByText(/^tydz\. /)).toHaveLength(6);
   });
 
-  it("trening z dymkiem widać mimo zakładki, ale kolumna „Tydzień” go nie liczy", () => {
-    render(<Kalendarz zmiany={{ filter: { ...NO_FILTER, tab: "gym" }, selectedKey: "s:a1000000-0000-4000-8000-000000000015" }} />);
+  it("a workout with a popover is visible despite the tab, but the \"Tydzień\" column does not count it", () => {
+    render(<TestCalendar changes={{ filter: { ...NO_FILTER, tab: "gym" }, selectedKey: "s:a1000000-0000-4000-8000-000000000015" }} />);
     expect(screen.getByRole("dialog", { name: "Długi bieg" })).toBeInTheDocument();
     expect(screen.queryByText(/12,0 km$/, { selector: "b" })).toBeNull();
     expect(screen.queryByText("2 treningi")).toBeNull();

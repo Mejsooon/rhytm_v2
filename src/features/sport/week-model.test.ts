@@ -71,8 +71,8 @@ describe("weekModel", () => {
   });
 
   it("goal reached: title, no gap, the plan covers the goal", () => {
-    const doneSets = [sportItem({ key: "s:z", date: "2026-11-16", planned: false, distanceKm: 25, durationS: 7000 })];
-    const m = weekModel(doneSets, { ...PROFILE, workoutsGoalOn: false }, CLOCK);
+    const doneItems = [sportItem({ key: "s:z", date: "2026-11-16", planned: false, distanceKm: 25, durationS: 7000 })];
+    const m = weekModel(doneItems, { ...PROFILE, workoutsGoalOn: false }, CLOCK);
     expect(m.title).toBe("Cel tygodnia osiągnięty");
     expect(m.gap).toBeNull();
     expect(m.covered).toBe(true);

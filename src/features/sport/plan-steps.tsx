@@ -18,10 +18,10 @@ import { DISTANCE_ERROR, estimateMinutes, formatPace, hhmm, isRunKm, parseDurati
 import { ClashNote, useDayBusy } from "./plan-busy";
 import { findClash, freeTimes, minutesTo } from "./plan-times";
 import { undoSession } from "./session-actions";
-import { BTN, FERR, FLD, LBL, POLE, useSave, useUndoToast } from "./sport-dialog";
+import { BTN, FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
 import { SportIcon } from "./sport-icon";
 import type { PlanPrefill } from "./sport-week";
-import { DayPicker, KAFELEK, KAFELEK_W, POLE_JEDNOSTKA, StepDialog, WYL } from "./steps";
+import { DayPicker, TILE, TILE_ROW, INPUT_UNIT, StepDialog, MUTED_BUTTON } from "./steps";
 import { shortDay, formatNumber } from "./week-model";
 
 type Kind = SportItem["kind"];
@@ -186,7 +186,7 @@ export function PlanSteps({
       actions={
         <>
           {showRun && (
-            <Button className={cn("px-4", WYL)} aria-disabled={runError !== ""} onClick={() => runError === "" && goToSchedule()}>
+            <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={runError !== ""} onClick={() => runError === "" && goToSchedule()}>
               Dalej
             </Button>
           )}
@@ -204,7 +204,7 @@ export function PlanSteps({
             </Button>
           )}
           {step === 3 && (
-            <Button className={cn("px-4", WYL)} aria-disabled={!scheduleOk} disabled={pending} onClick={() => void save()}>
+            <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={!scheduleOk} disabled={pending} onClick={() => void save()}>
               {scheduleOk ? `Zaplanuj na ${shortDay(day)}, ${hhmm(start)}` : "Zaplanuj"}
             </Button>
           )}
@@ -218,7 +218,7 @@ export function PlanSteps({
               <ToggleGroupItem
                 key={k}
                 value={k}
-                className={cn(KAFELEK, "p-4 [&_b]:text-[15px]")}
+                className={cn(TILE, "p-4 [&_b]:text-[15px]")}
                 onClick={() => {
                   setKind(k);
                   goTo(2);
@@ -252,7 +252,7 @@ export function PlanSteps({
               <ToggleGroupItem
                 key={t?.id ?? "pusty"}
                 value={t?.id ?? "pusty"}
-                className={KAFELEK}
+                className={TILE}
                 onClick={() => {
                   setTemplateId(t?.id ?? null);
                   goToSchedule();
@@ -267,7 +267,7 @@ export function PlanSteps({
           <Link
             href={`/sport/szablony/nowy?${new URLSearchParams({ plan: backParams })}`}
             onClick={onClose}
-            className={cn(KAFELEK, "flex flex-row gap-2.5 border-dashed no-underline outline-none", templates.length % 2 === 1 && "col-span-2")}
+            className={cn(TILE, "flex flex-row gap-2.5 border-dashed no-underline outline-none", templates.length % 2 === 1 && "col-span-2")}
           >
             <Plus aria-hidden="true" className="mt-0.5 size-4 flex-none text-[#52525b]" />
             <span className="flex flex-col">
@@ -284,7 +284,7 @@ export function PlanSteps({
               <ToggleGroupItem
                 key={k.name}
                 value={k.name}
-                className={KAFELEK_W}
+                className={TILE_ROW}
                 onClick={() => {
                   setSport(k.name);
                   goToSchedule();
@@ -303,7 +303,7 @@ export function PlanSteps({
         <>
           <ToggleGroup type="single" aria-label="Rodzaj biegu" value={runKind} onValueChange={(v) => v && setRunKind(v as RunKind)} spacing={2} className="grid w-full flex-none grid-cols-4">
             {RUN_KINDS.map(([k, label]) => (
-              <ToggleGroupItem key={k} value={k} className={KAFELEK_W}>
+              <ToggleGroupItem key={k} value={k} className={TILE_ROW}>
                 <b>{label}</b>
               </ToggleGroupItem>
             ))}
@@ -312,8 +312,8 @@ export function PlanSteps({
             <label className={FLD}>
               <span className={LBL}>Dystans</span>
               <span className="relative block">
-                <Input className={cn(POLE, "pr-9")} inputMode="decimal" autoComplete="off" value={distance} aria-invalid={!isRunKm(km)} onChange={(e) => setDistance(e.target.value)} />
-                <i aria-hidden="true" className={POLE_JEDNOSTKA}>
+                <Input className={cn(INPUT, "pr-9")} inputMode="decimal" autoComplete="off" value={distance} aria-invalid={!isRunKm(km)} onChange={(e) => setDistance(e.target.value)} />
+                <i aria-hidden="true" className={INPUT_UNIT}>
                   km
                 </i>
               </span>
@@ -321,8 +321,8 @@ export function PlanSteps({
             <label className={FLD}>
               <span className={LBL}>Tempo</span>
               <span className="relative block">
-                <Input className={cn(POLE, "pr-11")} placeholder="m:ss" autoComplete="off" value={paceText} aria-invalid={!paceS} onChange={(e) => setPaceText(e.target.value)} />
-                <i aria-hidden="true" className={POLE_JEDNOSTKA}>
+                <Input className={cn(INPUT, "pr-11")} placeholder="m:ss" autoComplete="off" value={paceText} aria-invalid={!paceS} onChange={(e) => setPaceText(e.target.value)} />
+                <i aria-hidden="true" className={INPUT_UNIT}>
                   /km
                 </i>
               </span>
@@ -362,7 +362,7 @@ export function PlanSteps({
                 <ToggleGroupItem
                   key={t.label}
                   value={String(t.startMin)}
-                  className={cn(KAFELEK, "px-3 py-2.5 [&_b]:text-[15px]")}
+                  className={cn(TILE, "px-3 py-2.5 [&_b]:text-[15px]")}
                   onClick={() => {
                     setManual(null);
                     setFreeStart(t.startMin);
@@ -387,7 +387,7 @@ export function PlanSteps({
             <span>albo wpisz</span>
             <Input
               aria-label="Od"
-              className={cn(POLE, "w-[84px]")}
+              className={cn(INPUT, "w-[84px]")}
               placeholder="gg:mm"
               autoComplete="off"
               value={from}
@@ -402,7 +402,7 @@ export function PlanSteps({
             <span aria-hidden="true">–</span>
             <Input
               aria-label="Do"
-              className={cn(POLE, "w-[84px]")}
+              className={cn(INPUT, "w-[84px]")}
               placeholder="gg:mm"
               autoComplete="off"
               value={untilText}

@@ -12,7 +12,7 @@ const b = (date: string, km: number, s: number, changes: Parameters<typeof run>[
   run(`a1000000-0000-4000-8000-${String(++n).padStart(12, "0")}`, date, { distanceKm: km, durationS: s, startMin: 600, ...changes });
 
 describe("runStats", () => {
-  it("easy runs leave out intervals, tempo and races", () => {
+  it("easy runs leave out intervals, threshold runs and races", () => {
     const items = [
       b("2026-11-03", 10, 3600, { runKind: "easy" }),
       b("2026-11-05", 5, 1500, { runKind: "intervals" }),

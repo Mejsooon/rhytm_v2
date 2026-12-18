@@ -20,7 +20,7 @@ import { openGymLog } from "./gym-actions";
 import { ExerciseIcon } from "./gym-dialogs";
 import type { TemplatesData, TemplateWithItems } from "./load-sport";
 import { estimateMinutes, formatLastUsed, plPlural } from "./model";
-import { BLAD_ZAPISU } from "./sport-dialog";
+import { SAVE_ERROR } from "./sport-dialog";
 import { SEG_ITEM } from "./sport-filters";
 import { plainText } from "./sport-table-model";
 import { weekRange } from "./sport-week";
@@ -152,9 +152,9 @@ export function TemplatesList({
         router.push(`/sport/trening/${result.id}`);
         return;
       }
-      toast.error(result.ok ? BLAD_ZAPISU : result.message);
+      toast.error(result.ok ? SAVE_ERROR : result.message);
     } catch {
-      toast.error(BLAD_ZAPISU);
+      toast.error(SAVE_ERROR);
     }
     inProgress.current = false;
     setStarting(null);
@@ -181,7 +181,7 @@ export function TemplatesList({
             label: "Cofnij",
             onClick: async () => {
               const result = id ? await deleteTemplate(id).catch(() => null) : null;
-              if (!result?.ok) toast.error(result?.message ?? BLAD_ZAPISU);
+              if (!result?.ok) toast.error(result?.message ?? SAVE_ERROR);
               router.refresh();
             },
           },
@@ -191,7 +191,7 @@ export function TemplatesList({
         toast.error(result.message);
       }
     } catch {
-      toast.error(BLAD_ZAPISU);
+      toast.error(SAVE_ERROR);
     }
     copying.current = false;
   }

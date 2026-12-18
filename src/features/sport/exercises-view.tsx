@@ -22,7 +22,7 @@ import { ExerciseIcon } from "./gym-dialogs";
 import { exerciseCatalog, MUSCLE_GROUPS, type CatalogItem } from "./library";
 import type { ExercisesData } from "./load-sport";
 import { plPlural } from "./model";
-import { BLAD_ZAPISU, BTN, useUndoToast } from "./sport-dialog";
+import { SAVE_ERROR, BTN, useUndoToast } from "./sport-dialog";
 import { SEG_ITEM } from "./sport-filters";
 import { SportReadouts } from "./sport-readouts";
 import { plainText } from "./sport-table-model";
@@ -116,7 +116,7 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
     inProgress.current = false;
     setWaiting(false);
     if (!result?.ok) {
-      toast.error(result?.message ?? BLAD_ZAPISU);
+      toast.error(result?.message ?? SAVE_ERROR);
       return;
     }
     const { id } = result;

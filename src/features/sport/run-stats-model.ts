@@ -14,7 +14,7 @@ const KIND_LABEL: Record<RunKind | "other", string> = {
   race: "Zawody",
   other: "Inne",
 };
-// Easy runs leave out intervals, tempo and races
+// Easy runs leave out intervals, threshold runs and races
 const HARD_KINDS: (RunKind | null)[] = ["intervals", "tempo", "race"];
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -30,7 +30,7 @@ const capitalize = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 export function runStats(items: SportItem[], p: SportProfile, c: SportClock, easyOnly: boolean) {
   const runs = items.filter((i) => i.kind === "run");
   const status = new Map(runs.map((i) => [i.key, sportStatus(i, c)]));
-  const doneSets = runs.filter((i) => status.get(i.key) === "done");
+  const doneRuns = runs.filter((i) => status.get(i.key) === "done");
   const year = c.today.slice(0, 4);
   const month = c.today.slice(0, 7);
   const previousMonth = shiftPeriod("month", c.today, -1).slice(0, 7);
@@ -54,7 +54,7 @@ export function runStats(items: SportItem[], p: SportProfile, c: SportClock, eas
   const doneInMonth = inMonth.filter((i) => status.get(i.key) === "done");
   const withPace = doneInMonth.filter(hasPace);
   const monthKm = kmOf(doneInMonth);
-  const previousKm = kmOf(doneSets.filter((i) => i.date.slice(0, 7) === previousMonth));
+  const previousKm = kmOf(doneRuns.filter((i) => i.date.slice(0, 7) === previousMonth));
 
   // Points ascend by date, "Spokojne" narrows the points and the average; the average is weighted by distance
   const points = withPace
@@ -111,11 +111,11 @@ export function runStats(items: SportItem[], p: SportProfile, c: SportClock, eas
     },
   ];
 
-  const withDistance = doneSets.filter((i) => i.distanceKm);
+  const withDistance = doneRuns.filter((i) => i.distanceKm);
   const records: { label: string; value: string; when: string }[] = [];
   const longest = [...withDistance].sort((a, b) => b.distanceKm! - a.distanceKm!)[0];
   if (longest) records.push({ label: "Najdłuższy bieg", value: `${formatKm(longest.distanceKm!)} km`, when: shortDate(longest.date, year) });
-  const fastest = [...doneSets.filter(countsForBestPace)].sort((a, b) => pace(a) - pace(b))[0];
+  const fastest = [...doneRuns.filter(countsForBestPace)].sort((a, b) => pace(a) - pace(b))[0];
   if (fastest) records.push({ label: "Najszybsze tempo", value: `${formatPace(pace(fastest))} /km`, when: shortDate(fastest.date, year) });
   const weekTotals = new Map<string, number>();
   for (const i of withDistance) {
@@ -130,12 +130,12 @@ export function runStats(items: SportItem[], p: SportProfile, c: SportClock, eas
     const rangeText = bestFrom.slice(0, 7) === bestTo.slice(0, 7) ? `${Number(bestFrom.slice(8, 10))}–${b}` : `${a}–${b}`;
     records.push({ label: "Najwięcej w tygodniu", value: `${formatKm(r1(bestKm))} km`, when: rangeText });
   }
-  const tenKm = [...doneSets.filter((i) => i.distanceKm && i.durationS && i.distanceKm >= 9.8 && i.distanceKm <= 10.4)].sort((a, b) => a.durationS! - b.durationS!)[0];
+  const tenKm = [...doneRuns.filter((i) => i.distanceKm && i.durationS && i.distanceKm >= 9.8 && i.distanceKm <= 10.4)].sort((a, b) => a.durationS! - b.durationS!)[0];
   if (tenKm) records.push({ label: "Najszybsze 10 km", value: formatDuration(tenKm.durationS!), when: shortDate(tenKm.date, year) });
 
   // Rows with the record badge: the run with the longest distance and the one with the best pace (a single run beat
   // nothing)
-  const recordKeys = doneSets.length > 1 ? [longest?.key, fastest?.key].filter((k): k is string => !!k) : [];
+  const recordKeys = doneRuns.length > 1 ? [longest?.key, fastest?.key].filter((k): k is string => !!k) : [];
 
   const kmByKind = new Map<string, number>();
   for (const i of doneInMonth.filter((x) => x.distanceKm)) {

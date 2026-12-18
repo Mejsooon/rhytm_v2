@@ -18,7 +18,7 @@ import { ExerciseIcon, NewExerciseRow } from "./gym-dialogs";
 import { catalogMeta, EXERCISE_LIBRARY, exerciseCatalog, type CatalogItem } from "./library";
 import type { SportProfile, TemplateWithItems } from "./load-sport";
 import { DEFAULT_REST_S, estimateMinutes, EXERCISE_KINDS, formatLastUsed, formatRest, parseRest, type ExerciseRow } from "./model";
-import { BLAD_ZAPISU } from "./sport-dialog";
+import { SAVE_ERROR } from "./sport-dialog";
 import { SportReadouts } from "./sport-readouts";
 import { plainText } from "./sport-table-model";
 import type { Readout } from "./stats-model";
@@ -133,7 +133,7 @@ export function TemplateEditor({
 
   function add(p: CatalogItem) {
     counter.current += 1;
-    const row = { key: `new-${counter.current}`, name: p.name, sets: 3, reps: EXERCISE_KINDS[p.kind].celStart, rest: formatRest(p.restS ?? DEFAULT_REST_S) };
+    const row = { key: `new-${counter.current}`, name: p.name, sets: 3, reps: EXERCISE_KINDS[p.kind].targetStart, rest: formatRest(p.restS ?? DEFAULT_REST_S) };
     setForm((f) => ({ ...f, rows: [...f.rows, row] }));
     setQ("");
   }
@@ -151,7 +151,7 @@ export function TemplateEditor({
     const targetChanged = EXERCISE_KINDS[previous.kind].target !== EXERCISE_KINDS[saved.kind].target;
     setForm((f) => ({
       ...f,
-      rows: f.rows.map((r) => (r.name.toLowerCase() === previous.name.toLowerCase() ? { ...r, name: saved.name, ...(targetChanged && { reps: EXERCISE_KINDS[saved.kind].celStart }) } : r)),
+      rows: f.rows.map((r) => (r.name.toLowerCase() === previous.name.toLowerCase() ? { ...r, name: saved.name, ...(targetChanged && { reps: EXERCISE_KINDS[saved.kind].targetStart }) } : r)),
     }));
     toast(`Zapisano „${saved.name}”`);
   }
@@ -197,7 +197,7 @@ export function TemplateEditor({
       setError(result.message);
       showLimit(result);
     } catch {
-      setError(BLAD_ZAPISU);
+      setError(SAVE_ERROR);
     }
     setSaving(false);
   }

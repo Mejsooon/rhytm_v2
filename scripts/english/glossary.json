@@ -18,6 +18,7 @@
     "src/features/projects",
     "src/features/search",
     "src/features/settings",
+    "src/features/sport",
     "src/features/tasks",
     "src/features/vault",
     "src/lib"
@@ -194,6 +195,10 @@
     ],
     "src/features/sport/week-model.test": [
       "tenis"
+    ],
+    "src/features/sport/gym-dialogs.tsx": [
+      "Nogi",
+      "Inne"
     ]
   },
   "polish": [

@@ -122,7 +122,7 @@ describe("calendarWeek: the user's own sport", () => {
     expect(calendarWeek(weekItems, "2026-12-07", "2026-12", null, NOW, { names: ["Pole dance", "Joga"], goal: 4 })).toMatchObject({ value: "—", bar: null });
   });
 
-  it("the bar counts only the first sport: a yoga session does not fill the pole dance goal", () => {
+  it("the bar counts only the first sport: a yoga session does not fill the goal of another sport", () => {
     const yoga = item({ key: "j", kind: "other", title: "Joga", date: "2026-12-03", durationS: 3600 });
     const week = calendarWeek([yoga], "2026-11-30", "2026-12", null, NOW, { names: ["Pole dance", "Joga"], goal: 2 });
     expect(week).toMatchObject({ value: "1 ses." });

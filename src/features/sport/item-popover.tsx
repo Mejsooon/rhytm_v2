@@ -1,7 +1,5 @@
 "use client";
 
-// Dymek treningu w kalendarzu Sportu (CMSport .popv): sport, tytuł, termin, stan, fakty, wysiłek, notatka
-// i akcje zależne od stanu. Otwiera go przycisk treningu w kalendarzu (Popover jest w month-calendar).
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
@@ -26,7 +24,6 @@ import type { SportDetails } from "./overview-model";
 import { SportIcon, sportColor } from "./sport-icon";
 import { gymResult } from "./sport-table-model";
 
-// Akcje treningu z historii (tabela i dymek); zapisy robi ekran
 export type HistoryActions = {
   onOpen: (item: SportItem) => void;
   onDelete: (items: SportItem[]) => void;
@@ -38,11 +35,10 @@ export type HistoryActions = {
   onRestore: (item: SportItem) => void;
 };
 
-// .pill z makiety: 4 px, kwadratowa kropka
-export const PLAKIETKA =
+export const BADGE =
   "inline-flex h-6 flex-none items-center gap-1.5 rounded-[4px] px-[9px] text-xs font-medium whitespace-nowrap before:size-1.5 before:rounded-[2px] before:bg-current";
-export const REKORD = "bg-[#fdf4d7] text-[#7a5a06] before:hidden";
-const STAN_PLAKIETKI: Record<SportStatus, { t: string; c: string }> = {
+export const RECORD = "bg-[#fdf4d7] text-[#7a5a06] before:hidden";
+const STATUS_BADGE: Record<SportStatus, { t: string; c: string }> = {
   done: { t: "Zrobiony", c: "bg-[#ecf5ee] text-[#2f5239]" },
   live: { t: "Trwa", c: "bg-[#ecf5ee] text-[#2f5239]" },
   toConfirm: { t: "Do potwierdzenia", c: "bg-[#fdf4d7] text-[#7a5a06]" },
@@ -50,19 +46,18 @@ const STAN_PLAKIETKI: Record<SportStatus, { t: string; c: string }> = {
   missed: { t: "Niezrobiony", c: "bg-[#fdecec] text-[#b42318]" },
 };
 
-const godzina = (min: number, zegar: "24" | "12") => formatClockTime(Math.floor((min % 1440) / 60), min % 60, zegar);
+const timeText = (min: number, clockFormat: "24" | "12") => formatClockTime(Math.floor((min % 1440) / 60), min % 60, clockFormat);
 
-export function StatusPill({ item, status, zegar, className, children }: { item: SportItem; status: SportStatus; zegar: "24" | "12"; className?: string; children?: ReactNode }) {
+export function StatusPill({ item, status, clockFormat, className, children }: { item: SportItem; status: SportStatus; clockFormat: "24" | "12"; className?: string; children?: ReactNode }) {
   return (
-    <span className={cn(PLAKIETKA, STAN_PLAKIETKI[status].c, className)}>
-      {STAN_PLAKIETKI[status].t}
-      {status === "live" && `, do ${godzina(item.startMin + item.durationMin, zegar)}`}
+    <span className={cn(BADGE, STATUS_BADGE[status].c, className)}>
+      {STATUS_BADGE[status].t}
+      {status === "live" && `, do ${timeText(item.startMin + item.durationMin, clockFormat)}`}
       {children}
     </span>
   );
 }
 
-// Pasek wysiłku: od 8 pomarańczowy, od 6 bursztynowy, niżej zielony
 export function EffortBar({ value, className }: { value: number | null; className?: string }) {
   return (
     <span aria-hidden="true" className={cn("block h-1.5 w-14 overflow-hidden rounded-full bg-[#f0f0f2]", className)}>
@@ -75,96 +70,94 @@ export function EffortBar({ value, className }: { value: number | null; classNam
 
 export function ItemPopover({
   item,
-  dane,
+  data: details,
   clock,
   record,
   busy,
   side = "right",
   align = "start",
   onClose,
-  ...akcje
+  ...actions
 }: HistoryActions & {
   item: SportItem;
-  dane: SportDetails;
+  data: SportDetails;
   clock: SportClock;
   record: boolean;
-  // Zapis w toku: przyciski zmian zablokowane
   busy: boolean;
   side?: "left" | "right";
   align?: "start" | "end";
   onClose: () => void;
 }) {
-  const { clock: zegar } = dane.profile;
+  const { clock: clockFormat } = details.profile;
   const status = sportStatus(item, clock);
-  const zrobiony = status === "done";
+  const done = status === "done";
   const { bg, ink } = sportColor(item.kind, item.color);
-  // „wtorek, 17 listopada”
-  const dzien = new Intl.DateTimeFormat("pl-PL", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${item.date}T00:00:00Z`));
-  const notatka = [item.feeling && FEELINGS[item.feeling], item.note?.trim()].filter(Boolean).join(" · ");
+  const dayText = new Intl.DateTimeFormat("pl-PL", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${item.date}T00:00:00Z`));
+  const note = [item.feeling && FEELINGS[item.feeling], item.note?.trim()].filter(Boolean).join(" · ");
 
-  // Zrobiony bez końca i bez czasu ma tylko domyślną długość bloku, więc nie ma czasu do pokazania
-  const czas = zrobiony && (item.durationS !== null || item.endLocal !== null) ? formatDuration(item.durationS ?? item.durationMin * 60) : "—";
-  // Własne sporty mają średnie MET, jak nieznane
-  const spalone = sessionBurn(item, clock, dane.profile.weightKg, []);
+  // A completed one without an end and duration has only the default block length, so there is no time to show
+  const durationText = done && (item.durationS !== null || item.endLocal !== null) ? formatDuration(item.durationS ?? item.durationMin * 60) : "—";
+  // Own sports have an average MET, like unknown ones
+  const burned = sessionBurn(item, clock, details.profile.weightKg, []);
   const kcal =
-    !zrobiony && (status !== "planned" || (item.kind === "run" && item.distanceKm === null))
+    !done && (status !== "planned" || (item.kind === "run" && item.distanceKm === null))
       ? "—"
-      : spalone.missing
-        ? spalone.missing === "time"
+      : burned.missing
+        ? burned.missing === "time"
           ? "uzupełnij czas"
           : "uzupełnij wagę"
-        : `${zrobiony ? "" : "plan "}≈ ${spalone.kcal}`;
-  let fakty: [string, string][];
+        : `${done ? "" : "plan "}≈ ${burned.kcal}`;
+  let facts: [string, string][];
   if (item.kind === "run") {
-    // Tempo planu z długości bloku, a bez końca bloku nieznane
-    const sekundy = zrobiony ? item.durationS : item.endLocal !== null ? item.durationMin * 60 : null;
-    fakty = [
-      ["Dystans", item.distanceKm === null ? "—" : `${zrobiony ? "" : "plan "}${formatKm(item.distanceKm)} km`],
-      ["Tempo", item.distanceKm && sekundy ? `${formatPace(sekundy / item.distanceKm)} /km` : "—"],
-      ["Czas", czas],
+    // The planned pace comes from the block length, unknown without its end
+    const seconds = done ? item.durationS : item.endLocal !== null ? item.durationMin * 60 : null;
+    facts = [
+      ["Dystans", item.distanceKm === null ? "—" : `${done ? "" : "plan "}${formatKm(item.distanceKm)} km`],
+      ["Tempo", item.distanceKm && seconds ? `${formatPace(seconds / item.distanceKm)} /km` : "—"],
+      ["Czas", durationText],
       ["Kcal", kcal],
     ];
   } else if (item.kind === "gym") {
-    const { sets, volume } = gymResult(item, dane);
-    fakty = [
+    const { sets, volume } = gymResult(item, details);
+    facts = [
       ["Serie", sets ?? "—"],
       ["Objętość", volume ?? "—"],
-      ["Czas", czas],
+      ["Czas", durationText],
       ["Kcal", kcal],
     ];
   } else {
-    fakty = [
-      ["Czas", czas],
+    facts = [
+      ["Czas", durationText],
       ["Kcal", kcal],
-      ["Dystans", item.distanceKm === null ? "—" : `${zrobiony ? "" : "plan "}${formatKm(item.distanceKm)} km`],
+      ["Dystans", item.distanceKm === null ? "—" : `${done ? "" : "plan "}${formatKm(item.distanceKm)} km`],
       ["Sport", item.title],
     ];
   }
 
-  // Przyciski wg stanu; pierwszy jest główny, poza zrobionym i niezrobionym
-  const przyciski: { napis: string; akcja: () => void; wyglad?: "default" | "outline" | "ghost" }[] = [];
-  if (zrobiony) {
-    if (item.kind !== "gym") przyciski.push({ napis: "Edytuj", akcja: () => akcje.onOpen(item) });
-    przyciski.push({ napis: "Usuń", akcja: () => akcje.onDelete([item]), wyglad: "ghost" });
+  // The first one is the main button, except for a completed and a missed workout
+  const buttons: { text: string; action: () => void; variant?: "default" | "outline" | "ghost" }[] = [];
+  if (done) {
+    if (item.kind !== "gym") buttons.push({ text: "Edytuj", action: () => actions.onOpen(item) });
+    buttons.push({ text: "Usuń", action: () => actions.onDelete([item]), variant: "ghost" });
   } else if (status === "planned") {
-    przyciski.push(
-      { napis: item.kind === "gym" ? "Zacznij trening" : "Zapisz wynik", akcja: () => akcje.onResult(item, "save"), wyglad: "default" },
-      { napis: "Edytuj", akcja: () => akcje.onReschedule(item) },
-      { napis: "Pomiń", akcja: () => akcje.onSkip(item), wyglad: "ghost" },
+    buttons.push(
+      { text: item.kind === "gym" ? "Zacznij trening" : "Zapisz wynik", action: () => actions.onResult(item, "save"), variant: "default" },
+      { text: "Edytuj", action: () => actions.onReschedule(item) },
+      { text: "Pomiń", action: () => actions.onSkip(item), variant: "ghost" },
     );
   } else if (status === "missed") {
-    przyciski.push(
-      // Tylko trening z przyciskiem „Pomiń” ma dokąd wrócić, i tylko gdy jego dzień jeszcze nie minął
+    buttons.push(
+      // Only a workout with the "Pomiń" button has somewhere to return to, and only while its day has not passed
       item.skippedAt && item.date >= clock.today
-        ? { napis: "Przywróć do planu", akcja: () => akcje.onRestore(item) }
-        : { napis: "Przenieś na inny dzień", akcja: () => akcje.onMove(item) },
-      { napis: "Zapisz wynik", akcja: () => akcje.onResult(item, "save") },
+        ? { text: "Przywróć do planu", action: () => actions.onRestore(item) }
+        : { text: "Przenieś na inny dzień", action: () => actions.onMove(item) },
+      { text: "Zapisz wynik", action: () => actions.onResult(item, "save") },
     );
   } else {
-    przyciski.push(
-      { napis: "Oznacz jako zrobiony", akcja: () => akcje.onResult(item, "done"), wyglad: "default" },
-      { napis: "Zapisz wynik", akcja: () => akcje.onResult(item, "save") },
-      { napis: "Niezrobione", akcja: () => akcje.onMissed(item), wyglad: "ghost" },
+    buttons.push(
+      { text: "Oznacz jako zrobiony", action: () => actions.onResult(item, "done"), variant: "default" },
+      { text: "Zapisz wynik", action: () => actions.onResult(item, "save") },
+      { text: "Niezrobione", action: () => actions.onMissed(item), variant: "ghost" },
     );
   }
 
@@ -175,28 +168,28 @@ export function ItemPopover({
       align={align}
       collisionPadding={12}
       onCloseAutoFocus={(e) => {
-        // Otwarty jest już dymek innego treningu: oddanie fokusu zamknęłoby go od razu
+        // The popover of another workout is already open: giving focus back would close it at once
         if (document.querySelector("[data-slot=popover-content]")) e.preventDefault();
       }}
       className="flex max-h-(--radix-popover-content-available-height) w-[300px] flex-col items-start overflow-y-auto border-black/[.07] p-3.5"
     >
       <div className="flex flex-wrap items-center gap-1.5 pr-7">
         <SportIcon kind={item.kind} color={item.color} className="size-[26px]" />
-        <span className={PLAKIETKA} style={{ background: bg, color: ink }}>
+        <span className={BADGE} style={{ background: bg, color: ink }}>
           {item.kind === "run" ? "Bieg" : item.kind === "gym" ? "Siłownia" : item.title}
         </span>
-        {record && <span className={cn(PLAKIETKA, REKORD)}>rekord</span>}
+        {record && <span className={cn(BADGE, RECORD)}>rekord</span>}
       </div>
       <h3 className="m-0 mt-2 mb-0.5 text-base leading-[22px] font-medium wrap-anywhere">{item.title}</h3>
       <span className="font-mono text-[12.5px] leading-[18px] text-[#52525b] tabular-nums">
-        {`${dzien} · `}
-        <span className="whitespace-nowrap">{`${godzina(item.startMin, zegar)}–${godzina(item.startMin + item.durationMin, zegar)}`}</span>
+        {`${dayText} · `}
+        <span className="whitespace-nowrap">{`${timeText(item.startMin, clockFormat)}–${timeText(item.startMin + item.durationMin, clockFormat)}`}</span>
       </span>
-      <StatusPill item={item} status={status} zegar={zegar} className="mt-2">
+      <StatusPill item={item} status={status} clockFormat={clockFormat} className="mt-2">
         {item.skipReason && ` · ${SKIP_REASONS[item.skipReason].toLowerCase()}`}
       </StatusPill>
       <dl className="m-0 mt-3 grid w-full grid-cols-2 gap-2 rounded-[10px] bg-[#fafafa] p-2.5">
-        {fakty.map(([k, v]) => (
+        {facts.map(([k, v]) => (
           <div key={k} className="min-w-0">
             <dt className="text-[11px] leading-4 text-muted-foreground">{k}</dt>
             <dd className="m-0 mt-px truncate font-mono text-[12.5px] leading-5 font-medium tabular-nums">{v}</dd>
@@ -210,30 +203,30 @@ export function ItemPopover({
           <span className="font-mono tabular-nums">{`${item.difficulty}/10`}</span>
         </div>
       )}
-      {notatka && <p className="m-0 mt-2.5 w-full border-l-2 border-[#e4e4e7] px-2.5 py-2 text-[13px] leading-[18px] wrap-anywhere text-[#3f3f46]">{notatka}</p>}
+      {note && <p className="m-0 mt-2.5 w-full border-l-2 border-[#e4e4e7] px-2.5 py-2 text-[13px] leading-[18px] wrap-anywhere text-[#3f3f46]">{note}</p>}
       <div className="mt-3 flex w-full flex-wrap gap-1.5 border-t border-[#f0f0f2] pt-3">
-        {zrobiony && item.kind === "gym" && (
+        {done && item.kind === "gym" && (
           <Button asChild size="sm" variant="outline" className="border-black/10 text-[13.5px]">
             <Link href={`/sport/trening/${item.sessionId}`}>Podsumowanie</Link>
           </Button>
         )}
-        {przyciski.map(({ napis, akcja, wyglad = "outline" }) => (
+        {buttons.map(({ text, action, variant = "outline" }) => (
           <Button
-            key={napis}
+            key={text}
             size="sm"
-            variant={wyglad}
-            className={cn("border-black/10 text-[13.5px]", napis === "Usuń" && "text-[#b42318] hover:text-[#b42318]")}
+            variant={variant}
+            className={cn("border-black/10 text-[13.5px]", text === "Usuń" && "text-[#b42318] hover:text-[#b42318]")}
             disabled={busy}
             onClick={() => {
               onClose();
-              akcja();
+              action();
             }}
           >
-            {napis}
+            {text}
           </Button>
         ))}
       </div>
-      {/* Na końcu, żeby fokus po otwarciu dostała pierwsza akcja */}
+      {/* At the end, so that the first action gets focus after opening */}
       <Button variant="ghost" size="icon-xs" aria-label="Zamknij" className="absolute top-2.5 right-2.5 size-[26px] text-[#52525b]" onClick={onClose}>
         <X aria-hidden="true" className="size-3.5" />
       </Button>

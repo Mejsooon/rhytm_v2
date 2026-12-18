@@ -92,8 +92,8 @@ export type SportRecord = { key: string; label: string; value: string; date: Iso
 
 // Records of runs and activities with distance (the view adds 1RM of exercises from the set history)
 export function runRecords(items: SportItem[], formatTime: (s: number) => string): SportRecord[] {
-  const doneSets = items.filter((i) => !i.planned && i.distanceKm !== null);
-  const runs = doneSets.filter((i) => i.kind === "run");
+  const doneItems = items.filter((i) => !i.planned && i.distanceKm !== null);
+  const runs = doneItems.filter((i) => i.kind === "run");
   const result: SportRecord[] = [];
   for (const [targetKm, fromKm, toKm] of [[5, 4.9, 5.2], [10, 9.8, 10.4]] as const) {
     const matching = runs.filter((i) => i.distanceKm! >= fromKm && i.distanceKm! <= toKm && i.durationS !== null);
@@ -104,7 +104,7 @@ export function runRecords(items: SportItem[], formatTime: (s: number) => string
   const longest = [...runs].sort((a, b) => b.distanceKm! - a.distanceKm!)[0];
   if (longest) result.push({ key: "long", label: "Najdłuższy bieg", value: km(longest.distanceKm!), date: longest.date, kind: "run", itemKey: longest.key });
   const others = new Map<string, SportItem>();
-  for (const i of doneSets.filter((x) => x.kind === "other")) {
+  for (const i of doneItems.filter((x) => x.kind === "other")) {
     if (i.distanceKm! > (others.get(i.title)?.distanceKm ?? 0)) others.set(i.title, i);
   }
   for (const [name, i] of others) {

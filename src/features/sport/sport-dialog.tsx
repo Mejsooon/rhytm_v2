@@ -1,7 +1,5 @@
 "use client";
 
-// Wspólne części okien Sportu (CMSport .dlg): rama, pole daty z kalendarzykiem, skala trudności, wiersz przełącznika
-// i toast z „Cofnij”.
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarIcon } from "lucide-react";
@@ -21,90 +19,91 @@ import { cn } from "@/lib/utils";
 import type { IsoDate } from "./model";
 import { shortDay } from "./week-model";
 
-export const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-// .lbl, .inp, .ferr, .fld, .seg, .btn z makiety
+export const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+// .lbl, .inp, .ferr, .fld, .seg, .btn from the mockup
 export const LBL = "block font-mono text-[11px] leading-4 font-normal tracking-[.07em] text-muted-foreground uppercase";
-export const POLE =
+export const INPUT =
   "h-9 rounded-[6px] border-black/10 px-2.5 font-mono text-sm tabular-nums aria-[invalid=true]:border-[#d92d20] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(217,45,32,.12)]";
 export const FERR = "m-0 text-xs leading-4 text-[#b42318]";
 export const FLD = "flex min-w-0 flex-col gap-1.5";
 export const SEG = "h-8 px-3 text-sm font-medium text-[#52525b] data-[state=on]:bg-black/[.06] data-[state=on]:text-[#18181b]";
-// Okna Nawyków (CMHabits): .lbl i .seg button ciaśniejsze niż w Sporcie, .stp button
-export const ETYKIETA = cn(LBL, "leading-[14px]");
+// Dialogs of habits (CMHabits) have a tighter .lbl and .seg button than Sport
+export const LABEL = cn(LBL, "leading-[14px]");
 export const SEGMENT = cn(SEG, "h-[34px] text-[13.3px]");
-export const KROK = "size-8 rounded-[8px] border-[#e4e4e7] p-0 text-base font-normal shadow-none hover:bg-[#f4f4f5]";
+export const STEP = "size-8 rounded-[8px] border-[#e4e4e7] p-0 text-base font-normal shadow-none hover:bg-[#f4f4f5]";
 export const BTN = "h-9 border-black/10 bg-white px-4 hover:bg-[#f4f4f5] hover:text-foreground";
 
-// „Cofnij” woła serwer i odświeża ekran; bez `cofnij` sam komunikat
-// `inny`: dodatkowy przycisk obok „Cofnij”; `id`: kolejne wywołanie podmienia ten sam komunikat
+// Undo calls the server and refreshes the screen; without `undo` only the message. `extra`: another button beside undo;
+// `id`: the next call replaces the same message
 export function useUndoToast() {
   const router = useRouter();
-  return (tekst: string, cofnij?: () => Promise<ActionResult>, inny?: { label: string; onClick: () => void }, id?: string) => {
-    const przycisk = cofnij && {
+  return (text: string, undo?: () => Promise<ActionResult>, extra?: { label: string; onClick: () => void }, id?: string) => {
+    const button = undo && {
       label: "Cofnij",
       onClick: async () => {
-        const w = await cofnij().catch(() => null);
-        if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+        const result = await undo().catch(() => null);
+        if (!result?.ok) toast.error(result?.message ?? SAVE_ERROR);
         router.refresh();
       },
     };
-    const opcje = inny ? { action: inny, cancel: przycisk } : przycisk && { action: przycisk };
-    toast(tekst, id === undefined ? opcje : { ...opcje, id });
+    const options = extra ? { action: extra, cancel: button } : button && { action: button };
+    toast(text, id === undefined ? options : { ...options, id });
   };
 }
 
-// Zapis okna: jeden naraz, po odroczonych usunięciach (`flush`: false = nie udały się i komunikat już był, wynik null).
-// Po udanym zapisie okno zostaje zablokowane, bo zaraz się zamknie.
+// One save at a time, after deferred deletions (`flush`: false = they failed and the message was already shown, the
+// result is null). After a successful save the dialog stays locked, because it is about to close.
 export function useSave(flush?: () => Promise<boolean>) {
-  const wToku = useRef(false);
+  const inProgress = useRef(false);
   const [pending, setPending] = useState(false);
-  async function zapisz<T extends { ok: boolean }>(akcja: () => Promise<T>) {
-    if (wToku.current) return null;
-    wToku.current = true;
+  async function save<T extends { ok: boolean }>(action: () => Promise<T>) {
+    if (inProgress.current) return null;
+    inProgress.current = true;
     setPending(true);
-    const w = !flush || (await flush()) ? await akcja().catch(() => ({ ok: false as const, message: BLAD_ZAPISU, field: undefined })) : null;
-    if (!w?.ok) {
-      // Limit planu Free: wspólne okno nad tym, a powód i tak zostaje przy formularzu
-      showLimit(w);
-      wToku.current = false;
+    const result = !flush || (await flush()) ? await action().catch(() => ({ ok: false as const, message: SAVE_ERROR, field: undefined })) : null;
+    if (!result?.ok) {
+      // Free plan limit: a shared dialog above this one, and the reason stays in the form anyway
+      showLimit(result);
+      inProgress.current = false;
       setPending(false);
     }
-    return w;
+    return result;
   }
-  return { pending, save: zapisz };
+  return { pending, save };
 }
 
-// Otwarte okna od wierzchniego: gdzie wróci fokus, ramka okna i okno pod spodem
-type Okno = { powrot: Element | null; ramka: Element; pod: Okno | null };
-let wierzch: Okno | null = null;
+// Open dialogs from the top one: where focus returns, the frame of the dialog and the dialog below
+type OpenDialog = { returnTo: Element | null; frame: Element; below: OpenDialog | null };
+let topDialog: OpenDialog | null = null;
 
-// Okno bez własnego przycisku otwierającego: po zamknięciu fokus wraca do elementu sprzed otwarcia
+// For a dialog without a button of its own: after closing focus returns to the element from before opening
 export function useReturnFocus() {
-  const moje = useRef<Okno | null>(null);
+  const ownDialog = useRef<OpenDialog | null>(null);
   return {
     onOpenAutoFocus: (e: Event) => {
-      // Okno otwarte z menu: pozycja menu zaraz znika, więc fokus wraca do przycisku tego menu
+      // A dialog opened from a menu: the menu item is about to disappear, so focus returns to the button of that menu
       const menu = document.activeElement?.closest("[role=menu]");
-      const powrot = menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : document.activeElement;
-      // Okno w miejsce poprzedniego („Zaplanuj ten bieg”): kliknięty przycisk zniknął razem z nim, więc przejmuje jego powrót
-      const zamiast = wierzch && !wierzch.ramka.isConnected ? wierzch : null;
-      moje.current = {
-        powrot: zamiast && powrot === document.body ? zamiast.powrot : powrot,
-        ramka: e.currentTarget as Element,
-        pod: zamiast ? zamiast.pod : wierzch,
+      const returnTo = menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : document.activeElement;
+      // A dialog in place of the previous one ("Zaplanuj ten bieg"): the clicked button disappeared with it, so take
+      // over its return target
+      const replaced = topDialog && !topDialog.frame.isConnected ? topDialog : null;
+      ownDialog.current = {
+        returnTo: replaced && returnTo === document.body ? replaced.returnTo : returnTo,
+        frame: e.currentTarget as Element,
+        below: replaced ? replaced.below : topDialog,
       };
-      wierzch = moje.current;
+      topDialog = ownDialog.current;
     },
     onCloseAutoFocus: (e: Event) => {
       e.preventDefault();
-      const okno = moje.current;
-      // Nowe okno weszło w miejsce tego i już trzyma fokus
-      const zastapione = wierzch !== okno && wierzch?.ramka.isConnected;
-      while (wierzch && !wierzch.ramka.isConnected) wierzch = wierzch.pod;
-      if (!okno || zastapione) return;
-      // Przycisk wyłączony na czas zapisu oddaje fokus stronie: wtedy wraca on do okna pod spodem, a nie za nie
-      const cel = okno.powrot !== document.body && okno.powrot?.isConnected ? okno.powrot : okno.pod?.ramka;
-      if (cel instanceof HTMLElement) cel.focus();
+      const dialog = ownDialog.current;
+      // A new dialog took the place of this one and already holds focus
+      const takenOver = topDialog !== dialog && topDialog?.frame.isConnected;
+      while (topDialog && !topDialog.frame.isConnected) topDialog = topDialog.below;
+      if (!dialog || takenOver) return;
+      // A button disabled while saving gives focus to the page: then it returns to the dialog below, not behind it
+      const target = dialog.returnTo !== document.body && dialog.returnTo?.isConnected ? dialog.returnTo : dialog.below?.frame;
+      if (target instanceof HTMLElement) target.focus();
     },
   };
 }
@@ -128,35 +127,34 @@ export function SportDialog({
   className,
   children,
 }: {
-  // .sx-kk nad tytułem
   kk?: string;
   title: string;
   description?: string;
-  // Opis z datą i godziną cyframi mono
+  // Description with a date and time in mono digits
   mono?: boolean;
   wide?: boolean;
-  // .dlg.sm2 ze zwykłą treścią
   narrow?: boolean;
-  // Krótkie pytanie o potwierdzenie (.dlg.sm2): bez treści, × tylko na życzenie
+  // A short confirmation question (.dlg.sm2): no content, × only on request
   alert?: boolean;
   closable?: boolean;
-  // null = bez lewego przycisku (okno z samym „Gotowe”)
+  // null = no left button (a dialog with only "Gotowe")
   cancelLabel?: string | null;
-  // Trwa zapis: Esc, ×, klik w tło i „Anuluj” nie zamykają okna, żeby błąd miał gdzie się pokazać
+  // While saving, Esc, ×, a click on the backdrop and "Anuluj" do not close the dialog, so that an error has a place to
+  // show
   pending: boolean;
-  // Stopka: lewa strona i przyciski po „Anuluj”
+  // Footer: left side, and the buttons after "Anuluj"
   info?: ReactNode;
   actions: ReactNode;
   onClose: () => void;
-  // Lewy przycisk stopki, gdy ma tylko wrócić do poprzedniego kroku
+  // For a left footer button that only goes back to the previous step
   onCancel?: () => void;
-  // preventDefault zatrzymuje zamknięcie, np. gdy Escape ma najpierw zamknąć formularz w oknie
+  // preventDefault stops closing, for example when Escape should first close a form inside the dialog
   onEscapeKeyDown?: (e: KeyboardEvent) => void;
-  // Szerokość spoza stałych rozmiarów
+  // A width outside the fixed sizes
   className?: string;
   children?: ReactNode;
 }) {
-  const fokus = useReturnFocus();
+  const focus = useReturnFocus();
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent
@@ -164,7 +162,7 @@ export function SportDialog({
         showCloseButton={closable}
         onEscapeKeyDown={onEscapeKeyDown}
         {...(!description && { "aria-describedby": undefined })}
-        {...fokus}
+        {...focus}
         className={cn(
           "flex max-h-[calc(100vh-48px)] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none",
           alert || narrow ? "w-[min(440px,calc(100vw-32px))]" : wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]",
@@ -195,7 +193,6 @@ export function SportDialog({
   );
 }
 
-// .sel-t.pk + .mcal: przycisk z datą i kalendarzyk ze skrótami („Dziś”, „Wczoraj” albo „Jutro”)
 export function DateField({
   value,
   onChange,
@@ -212,45 +209,45 @@ export function DateField({
   text,
   className,
 }: {
-  // null = jeszcze nie wybrana
+  // null = not chosen yet
   value: IsoDate | null;
   onChange: (d: IsoDate) => void;
   today: IsoDate;
   weekStart: "mon" | "sun";
-  // Pusta lista = skróty stoją w oknie obok pola
+  // Empty list = the shortcuts are in the dialog beside the field
   shortcuts: { label: string; date: IsoDate }[];
-  // Dni poza zakresem są wyłączone
+  // Days outside the range are disabled
   min?: IsoDate;
   max?: IsoDate;
-  // Dzień sprzed `min`, który mimo to można wybrać
+  // A day before `min` that can be chosen anyway
   keep?: IsoDate | null;
   invalid?: boolean;
-  // id komunikatu o błędzie
+  // id of the error message
   describedBy?: string;
-  // Nazwa dla czytnika, gdy w oknie jest kilka dat
+  // Name for screen readers when the dialog has several dates
   label?: string;
-  // dd.mm.rrrr zamiast dnia tygodnia
+  // dd.mm.yyyy instead of the weekday
   full?: boolean;
-  // Napis przycisku zamiast daty („Inny dzień”)
+  // Button text instead of the date ("Inny dzień")
   text?: string;
   className?: string;
 }) {
-  const [otwarty, setOtwarty] = useState(false);
-  const data = (d: IsoDate) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8)));
-  // Rok tylko wtedy, gdy nie jest bieżący
-  const napis =
+  const [isOpen, setIsOpen] = useState(false);
+  const toDate = (d: IsoDate) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8)));
+  // The year only when it is not the current one
+  const buttonText =
     value === null ? "Wybierz" : full ? formatDatePl(value) : `${shortDay(value)}${value.slice(0, 4) === today.slice(0, 4) ? "" : `.${value.slice(0, 4)}`}`;
-  function wybierz(d: IsoDate) {
+  function pick(d: IsoDate) {
     onChange(d);
-    setOtwarty(false);
+    setIsOpen(false);
   }
   return (
-    <Popover open={otwarty} onOpenChange={setOtwarty}>
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverPrimitive.Trigger asChild>
         <Button
           type="button"
           variant="outline"
-          aria-label={`${label}: ${napis}`}
+          aria-label={`${label}: ${buttonText}`}
           aria-invalid={invalid}
           aria-describedby={describedBy}
           className={cn(
@@ -259,20 +256,20 @@ export function DateField({
           )}
         >
           <CalendarIcon aria-hidden="true" className={cn("size-[15px]", text === undefined && "text-muted-foreground")} />
-          {text ?? <b className="font-mono text-[13px] font-semibold tabular-nums">{napis}</b>}
+          {text ?? <b className="font-mono text-[13px] font-semibold tabular-nums">{buttonText}</b>}
         </Button>
       </PopoverPrimitive.Trigger>
       <PopoverContent align="start" aria-label="Wybierz datę" className="w-auto rounded-[8px] border-black/[.07] p-2.5">
         <Calendar
           mode="single"
           required
-          selected={value === null ? undefined : data(value)}
-          defaultMonth={data(value ?? min ?? today)}
-          today={data(today)}
+          selected={value === null ? undefined : toDate(value)}
+          defaultMonth={toDate(value ?? min ?? today)}
+          today={toDate(today)}
           weekStartsOn={weekStart === "sun" ? 0 : 1}
-          disabled={[...(min ? (keep && keep < min ? [{ before: data(keep) }, { after: data(keep), before: data(min) }] : [{ before: data(min) }]) : []), ...(max ? [{ after: data(max) }] : [])]}
+          disabled={[...(min ? (keep && keep < min ? [{ before: toDate(keep) }, { after: toDate(keep), before: toDate(min) }] : [{ before: toDate(min) }]) : []), ...(max ? [{ after: toDate(max) }] : [])]}
           onSelect={(d) =>
-            d && wybierz(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
+            d && pick(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
           }
           className="p-0"
           classNames={{ today: "rounded-md font-semibold text-[#2f5239] shadow-[inset_0_0_0_1px_#3f7350]" }}
@@ -280,7 +277,7 @@ export function DateField({
         {shortcuts.length > 0 && (
           <div className="mt-2 flex gap-1.5 border-t border-[#f0f0f2] pt-2">
             {shortcuts.map((s) => (
-              <Button key={s.label} type="button" variant="outline" size="sm" className="border-black/10 text-[13px]" onClick={() => wybierz(s.date)}>
+              <Button key={s.label} type="button" variant="outline" size="sm" className="border-black/10 text-[13px]" onClick={() => pick(s.date)}>
                 {s.label}
               </Button>
             ))}
@@ -291,7 +288,7 @@ export function DateField({
   );
 }
 
-// .rpe10: 1–4 zielony, 5–7 bursztynowy, 8–10 pomarańczowy; drugi klik zdejmuje wybór
+// .rpe10: 1–4 green, 5–7 amber, 8–10 orange; a second click clears the choice
 export function RpeScale({
   value,
   onChange,
@@ -302,7 +299,7 @@ export function RpeScale({
   value: number | null;
   onChange: (n: number | null) => void;
   required?: boolean;
-  // Próba zapisu bez oceny: czerwone ramki
+  // An attempt to save without a rating: red borders
   invalid?: boolean;
   describedBy?: string;
 }) {
@@ -339,10 +336,9 @@ export function RpeScale({
   );
 }
 
-export const trudnoscSlownie = (n: number | null) =>
+export const difficultyText = (n: number | null) =>
   n === null ? "wybierz" : n <= 3 ? "lekko" : n <= 6 ? "umiarkowanie" : n <= 8 ? "ciężko" : "maksymalnie";
 
-// .swrow: klik w całą kartę przełącza
 export function SwitchRow({
   label,
   hint,
@@ -354,13 +350,13 @@ export function SwitchRow({
   label: string;
   hint?: string;
   checked: boolean;
-  // Zablokowany zostaje w kolejności Tab, żeby czytnik ekranu odczytał z `hint`, dlaczego
+  // A disabled one stays in the Tab order, so that a screen reader reads the reason from `hint`
   disabled?: boolean;
-  // Przełącznik po prawej (CMMoneyAccount)
+  // Switch on the right (CMMoneyAccount)
   end?: boolean;
   onChange: (v: boolean) => void;
 }) {
-  const opis = useId();
+  const hintId = useId();
   return (
     <label
       className={cn(
@@ -371,14 +367,14 @@ export function SwitchRow({
       <Switch
         checked={checked}
         aria-disabled={disabled || undefined}
-        aria-describedby={hint ? opis : undefined}
+        aria-describedby={hint ? hintId : undefined}
         onCheckedChange={disabled ? undefined : onChange}
         aria-label={label}
         className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
       />
       <span>
         <b className="block text-[13px] leading-5 font-medium">{label}</b>
-        {hint && <span id={opis} className="block text-xs leading-4 text-muted-foreground">{hint}</span>}
+        {hint && <span id={hintId} className="block text-xs leading-4 text-muted-foreground">{hint}</span>}
       </span>
     </label>
   );

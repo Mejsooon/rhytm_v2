@@ -37,7 +37,7 @@ import { RUN_KINDS } from "./plan-steps";
 import { findClash, minutesTo } from "./plan-times";
 import { undoRunResult } from "./run-result-dialog";
 import { undoSession } from "./session-actions";
-import { DateField, FERR, FLD, LBL, POLE, SEG, SportDialog, useSave, useUndoToast } from "./sport-dialog";
+import { DateField, FERR, FLD, LBL, INPUT, SEG, SportDialog, useSave, useUndoToast } from "./sport-dialog";
 import type { PlanPrefill } from "./sport-week";
 import { shortDay } from "./week-model";
 
@@ -285,7 +285,7 @@ export function PlanDialog({
               <span className={LBL}>Dystans</span>
               <span className="relative block">
                 <Input
-                  className={cn(POLE, "pr-9")}
+                  className={cn(INPUT, "pr-9")}
                   inputMode="decimal"
                   autoComplete="off"
                   value={distance}
@@ -301,7 +301,7 @@ export function PlanDialog({
               <span className={LBL}>Tempo docelowe</span>
               <span className="relative block">
                 <Input
-                  className={cn(POLE, "pr-11")}
+                  className={cn(INPUT, "pr-11")}
                   placeholder="m:ss"
                   autoComplete="off"
                   value={paceText}
@@ -426,7 +426,7 @@ export function PlanDialog({
         <label className={FLD}>
           <span className={LBL}>Od</span>
           <Input
-            className={POLE}
+            className={INPUT}
             placeholder="gg:mm"
             autoComplete="off"
             value={from}
@@ -447,7 +447,7 @@ export function PlanDialog({
         <label className={FLD}>
           <span className={LBL}>Do</span>
           <Input
-            className={POLE}
+            className={INPUT}
             placeholder="gg:mm"
             autoComplete="off"
             value={untilText}

@@ -27,8 +27,8 @@ import {
 } from "./model";
 import { weekStartOf } from "./overview-model";
 import { undoSession } from "./session-actions";
-import { FERR, LBL, POLE, useSave, useUndoToast } from "./sport-dialog";
-import { HowFields, POLE_JEDNOSTKA, StepDialog, WeekAfter, WYL } from "./steps";
+import { FERR, LBL, INPUT, useSave, useUndoToast } from "./sport-dialog";
+import { HowFields, INPUT_UNIT, StepDialog, WeekAfter, MUTED_BUTTON } from "./steps";
 import { shortDay, formatNumber } from "./week-model";
 
 const ROW = "grid grid-cols-[90px_110px_1fr] items-center gap-3 border-t border-[#f4f4f5] px-3 py-2 first:border-t-0";
@@ -163,11 +163,11 @@ export function RunResultDialog({
       onClose={onClose}
       actions={
         step === 1 ? (
-          <Button className={cn("px-4", WYL)} aria-disabled={!runResult} onClick={() => runResult && setStep(2)}>
+          <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={!runResult} onClick={() => runResult && setStep(2)}>
             Dalej
           </Button>
         ) : (
-          <Button className={cn("px-4", WYL)} aria-disabled={difficulty === null} disabled={pending} onClick={() => void save()}>
+          <Button className={cn("px-4", MUTED_BUTTON)} aria-disabled={difficulty === null} disabled={pending} onClick={() => void save()}>
             {mode === "done" ? "Oznacz jako zrobiony" : "Zapisz wynik"}
           </Button>
         )
@@ -186,7 +186,7 @@ export function RunResultDialog({
               <span role="cell" className="font-mono text-muted-foreground tabular-nums">{planKm !== null ? `${formatKm(planKm)} km` : "—"}</span>
               <span role="cell" className="relative block">
                 <Input
-                  className={cn(POLE, "pr-9")}
+                  className={cn(INPUT, "pr-9")}
                   inputMode="decimal"
                   autoComplete="off"
                   aria-label="Dystans w kilometrach"
@@ -194,7 +194,7 @@ export function RunResultDialog({
                   aria-invalid={badDistance}
                   onChange={(e) => setDistance(e.target.value)}
                 />
-                <i aria-hidden="true" className={POLE_JEDNOSTKA}>
+                <i aria-hidden="true" className={INPUT_UNIT}>
                   km
                 </i>
               </span>
@@ -203,7 +203,7 @@ export function RunResultDialog({
               <span role="rowheader" className={LBL}>Czas</span>
               <span role="cell" className="font-mono text-muted-foreground tabular-nums">{planS !== null ? formatDuration(planS) : "—"}</span>
               <span role="cell">
-                <Input className={POLE} autoComplete="off" aria-label="Czas biegu" placeholder="mm:ss" value={duration} aria-invalid={badDuration} onChange={(e) => setDuration(e.target.value)} />
+                <Input className={INPUT} autoComplete="off" aria-label="Czas biegu" placeholder="mm:ss" value={duration} aria-invalid={badDuration} onChange={(e) => setDuration(e.target.value)} />
               </span>
             </div>
             <div role="row" className={cn(ROW, "min-h-[51px]")}>

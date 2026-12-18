@@ -1,7 +1,7 @@
 "use client";
 
-// Okno niezrobionego treningu (CMSport, .opts i .nz-l): zostaw z powodem albo przenieś na inny dzień; `onlyMove` = samo
-// przeniesienie. Komponent tylko pokazuje i woła callbacki; rodzic zapisuje i po udanym zapisie zamyka okno.
+// The component only shows and calls callbacks; the parent saves and closes the dialog after a successful save.
+// `onlyMove` = only moving.
 import { useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
@@ -15,8 +15,7 @@ import { cn } from "@/lib/utils";
 import { SKIP_REASONS, type IsoDate, type SkipReason, type SportItem, type SportStatus } from "./model";
 import { shortDay } from "./week-model";
 
-// Stan po dacie: „wt. 17.11 · trwa” (to okno i dymek kafelka tygodnia)
-export const STAN: Record<SportStatus, string> = {
+export const STATUS: Record<SportStatus, string> = {
   planned: "w planie",
   live: "trwa",
   toConfirm: "do potwierdzenia",
@@ -24,9 +23,9 @@ export const STAN: Record<SportStatus, string> = {
   missed: "niezrobiony",
 };
 
-const OPCJA = "gap-3 px-3.5 py-3 has-data-[state=checked]:bg-[#fafafa]";
-const OPCJA_B = "block text-sm font-medium";
-const OPCJA_S = "mt-px block text-xs leading-4 text-muted-foreground";
+const OPTION = "gap-3 px-3.5 py-3 has-data-[state=checked]:bg-[#fafafa]";
+const OPTION_TITLE = "block text-sm font-medium";
+const OPTION_HINT = "mt-px block text-xs leading-4 text-muted-foreground";
 
 export function MissedDialog({
   item,
@@ -45,23 +44,23 @@ export function MissedDialog({
   onlyMove: boolean;
   onConfirm: (r: { kind: "leave"; reason: SkipReason | null } | { kind: "move"; date: IsoDate }) => Promise<void>;
   onClose: () => void;
-  // Fokus po zamknięciu oddaje rodzic (okno nie ma własnego przycisku otwierającego)
+  // The parent gives focus back (the dialog has no button of its own that opens it)
   onCloseAutoFocus: (e: Event) => void;
 }) {
-  const [opcja, setOpcja] = useState<"leave" | "move">("move");
-  const [powod, setPowod] = useState<SkipReason | null>(null);
-  const [dzien, setDzien] = useState<IsoDate>((days.find((d) => d.free) ?? days[0]).date);
-  // Ref blokuje drugi klik w tej samej klatce, stan rysuje `disabled`
-  const wToku = useRef(false);
-  const [zapisuje, setZapisuje] = useState(false);
+  const [option, setOption] = useState<"leave" | "move">("move");
+  const [reason, setReason] = useState<SkipReason | null>(null);
+  const [day, setDay] = useState<IsoDate>((days.find((d) => d.free) ?? days[0]).date);
+  // The ref blocks a second click in the same frame, the state draws `disabled`
+  const inProgress = useRef(false);
+  const [saving, setSaving] = useState(false);
 
-  async function zapisz() {
-    if (wToku.current) return;
-    wToku.current = true;
-    setZapisuje(true);
-    await onConfirm(opcja === "leave" ? { kind: "leave", reason: powod } : { kind: "move", date: dzien });
-    wToku.current = false;
-    setZapisuje(false);
+  async function save() {
+    if (inProgress.current) return;
+    inProgress.current = true;
+    setSaving(true);
+    await onConfirm(option === "leave" ? { kind: "leave", reason } : { kind: "move", date: day });
+    inProgress.current = false;
+    setSaving(false);
   }
 
   return (
@@ -75,7 +74,7 @@ export function MissedDialog({
             {onlyMove ? `Przenieś „${item.title}”` : `${item.title} — niezrobiony?`}
           </DialogTitle>
           <DialogPrimitive.Description className="m-0 mt-0.5 font-mono text-[13px] leading-5 text-muted-foreground tabular-nums">
-            {`${shortDay(item.date)} · ${STAN[status]}`}
+            {`${shortDay(item.date)} · ${STATUS[status]}`}
           </DialogPrimitive.Description>
         </div>
 
@@ -83,36 +82,36 @@ export function MissedDialog({
           {!onlyMove && (
             <RadioGroup
               aria-label="Co zrobić z treningiem"
-              value={opcja}
-              onValueChange={(v) => setOpcja(v as "leave" | "move")}
+              value={option}
+              onValueChange={(v) => setOption(v as "leave" | "move")}
               className="gap-2"
             >
-              <label className={cn(RGI, OPCJA)}>
+              <label className={cn(RGI, OPTION)}>
                 <RadioGroupItem value="leave" className="mt-0.5" />
                 <span>
-                  <b className={OPCJA_B}>Zostaw jako niezrobiony</b>{" "}
-                  <small className={OPCJA_S}>Zostanie w historii i w statystykach jako niezrobiony.</small>
+                  <b className={OPTION_TITLE}>Zostaw jako niezrobiony</b>{" "}
+                  <small className={OPTION_HINT}>Zostanie w historii i w statystykach jako niezrobiony.</small>
                 </span>
               </label>
-              <label className={cn(RGI, OPCJA)}>
+              <label className={cn(RGI, OPTION)}>
                 <RadioGroupItem value="move" className="mt-0.5" />
                 <span>
-                  <b className={OPCJA_B}>Przenieś na inny dzień</b>{" "}
-                  <small className={OPCJA_S}>Trening wróci do planu w wybranym dniu.</small>
+                  <b className={OPTION_TITLE}>Przenieś na inny dzień</b>{" "}
+                  <small className={OPTION_HINT}>Trening wróci do planu w wybranym dniu.</small>
                 </span>
               </label>
             </RadioGroup>
           )}
 
-          {opcja === "leave" ? (
+          {option === "leave" ? (
             <>
               <span className="kk mt-2">Powód (opcjonalnie)</span>
               <ToggleGroup
                 type="single"
                 aria-label="Powód"
-                value={powod ?? ""}
-                // Drugi klik w wybrany powód odznacza go ("" = bez powodu)
-                onValueChange={(v) => setPowod((v || null) as SkipReason | null)}
+                value={reason ?? ""}
+                // A second click on the selected reason clears it ("" = no reason)
+                onValueChange={(v) => setReason((v || null) as SkipReason | null)}
                 spacing={1.5}
                 className="flex-wrap"
               >
@@ -129,9 +128,9 @@ export function MissedDialog({
               <ToggleGroup
                 type="single"
                 aria-label="Dzień"
-                value={dzien}
-                // Pojedynczy ToggleGroup pozwala odznaczyć wybór (""), a dzień musi zostać
-                onValueChange={(v) => v && setDzien(v)}
+                value={day}
+                // A single ToggleGroup allows clearing the choice (""), but a day must stay
+                onValueChange={(v) => v && setDay(v)}
                 spacing={1.5}
                 className="flex-wrap"
               >
@@ -142,7 +141,7 @@ export function MissedDialog({
                 ))}
               </ToggleGroup>
               <span className="text-xs leading-4 text-muted-foreground">
-                {days.find((d) => d.date === dzien)?.free ? "Ten dzień jest wolny od treningów." : "Tego dnia masz już inny trening."}
+                {days.find((d) => d.date === day)?.free ? "Ten dzień jest wolny od treningów." : "Tego dnia masz już inny trening."}
               </span>
             </>
           )}
@@ -152,8 +151,8 @@ export function MissedDialog({
           <Button variant="outline" className="border-black/10" onClick={onClose}>
             Anuluj
           </Button>
-          <Button disabled={zapisuje} onClick={() => void zapisz()}>
-            {opcja === "leave" ? "Zostaw jako niezrobiony" : `Przenieś na ${shortDay(dzien)}`}
+          <Button disabled={saving} onClick={() => void save()}>
+            {option === "leave" ? "Zostaw jako niezrobiony" : `Przenieś na ${shortDay(day)}`}
           </Button>
         </div>
       </DialogContent>

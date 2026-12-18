@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { extendRun, undoSession } from "./session-actions";
-import { BLAD_ZAPISU, useUndoToast } from "./sport-dialog";
+import { SAVE_ERROR, useUndoToast } from "./sport-dialog";
 import { formatNumber, type ExtendableRun, type WeekGoal } from "./week-model";
 
 // "plan pokrywa cel" when the extension leaves nothing missing for other goals (it covers km itself)
@@ -20,7 +20,7 @@ export function useExtendRun() {
   return async (item: ExtendableRun, km: number, goals: WeekGoal[]) => {
     const result = await extendRun(item.sessionId, km).catch(() => null);
     if (result?.ok) undoToast(extendText(item, km, goals), () => undoSession(result.id, result.before));
-    else toast.error(result?.message ?? BLAD_ZAPISU);
+    else toast.error(result?.message ?? SAVE_ERROR);
     router.refresh();
     return Boolean(result?.ok);
   };

@@ -584,7 +584,7 @@ export function formatRest(s: number): string {
   return `${Math.floor(s / 60)}:${pad(s % 60)}`;
 }
 
-// Polish plural with a number: 1 ćwiczenie, 2–4 ćwiczenia (without 12–14), 5 ćwiczeń
+// Polish plural with a number: "1 ćwiczenie", "2–4 ćwiczenia" (without 12–14), "5 ćwiczeń"
 export function plPlural(
   n: number,
   one: string,
@@ -616,13 +616,13 @@ export type ExerciseKind = "wr" | "bw" | "wbw" | "dur" | "dist";
 // Name, example, column headers (a = null: one column) and the set target in a template
 export const EXERCISE_KINDS: Record<
   ExerciseKind,
-  { label: string; hint: string; a: string | null; b: string; target: string; celStart: string }
+  { label: string; hint: string; a: string | null; b: string; target: string; targetStart: string }
 > = {
-  wr: { label: "Ciężar i powtórzenia", hint: "np. wyciskanie, przysiad", a: "kg", b: "Powt.", target: "powt.", celStart: "8–10" },
-  bw: { label: "Masa ciała", hint: "np. pompki, podciąganie", a: null, b: "Powt.", target: "powt.", celStart: "8–10" },
-  wbw: { label: "Masa ciała z obciążeniem", hint: "np. podciąganie z talerzem", a: "+kg", b: "Powt.", target: "powt.", celStart: "8–10" },
-  dur: { label: "Czas", hint: "np. deska, rozciąganie", a: null, b: "Czas", target: "czas", celStart: "45 s" },
-  dist: { label: "Dystans i czas", hint: "np. wioślarz, spacer farmera", a: "km", b: "Czas", target: "dystans", celStart: "1 km" },
+  wr: { label: "Ciężar i powtórzenia", hint: "np. wyciskanie, przysiad", a: "kg", b: "Powt.", target: "powt.", targetStart: "8–10" },
+  bw: { label: "Masa ciała", hint: "np. pompki, podciąganie", a: null, b: "Powt.", target: "powt.", targetStart: "8–10" },
+  wbw: { label: "Masa ciała z obciążeniem", hint: "np. podciąganie z talerzem", a: "+kg", b: "Powt.", target: "powt.", targetStart: "8–10" },
+  dur: { label: "Czas", hint: "np. deska, rozciąganie", a: null, b: "Czas", target: "czas", targetStart: "45 s" },
+  dist: { label: "Dystans i czas", hint: "np. wioślarz, spacer farmera", a: "km", b: "Czas", target: "dystans", targetStart: "1 km" },
 };
 
 // Older exercises without kind: bodyweight ones have a +kg column (so added weights are not lost)

@@ -38,7 +38,7 @@ import {
   type GymSetRow,
   type HistorySession,
 } from "./model";
-import { BLAD_ZAPISU, BTN, FERR, LBL, POLE, SEG, SportDialog, useSave } from "./sport-dialog";
+import { SAVE_ERROR, BTN, FERR, LBL, INPUT, SEG, SportDialog, useSave } from "./sport-dialog";
 import { SportReadouts } from "./sport-readouts";
 import type { Readout } from "./stats-model";
 import { isTempId, useGymStore } from "./use-gym-store";
@@ -290,7 +290,7 @@ export function GymLog({
       const hasTemplate = session.template_id !== null;
       const saveResult = await saveGymLog(session.id, { ...schedule, difficulty, note, updateTemplate: updateTemplate && hasTemplate });
       if (!saveResult.ok || !updateTemplate || hasTemplate) return saveResult;
-      const created = await saveSessionAsTemplate(session.id, session.title).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+      const created = await saveSessionAsTemplate(session.id, session.title).catch(() => ({ ok: false as const, message: SAVE_ERROR }));
       if (created.ok) return saveResult;
       showLimit(created);
       return { ok: false, saved: true, message: `Trening jest zapisany, ale szablon nie powstał. ${created.message}` };
@@ -377,7 +377,7 @@ export function GymLog({
     <label className="flex w-[120px] flex-none flex-col gap-1.5">
       <span className={cn(LBL, "leading-[14px]")}>{label}</span>
       <Input
-        className={cn(POLE, "h-8 text-[13px] md:text-[13px]")}
+        className={cn(INPUT, "h-8 text-[13px] md:text-[13px]")}
         autoComplete="off"
         placeholder={hint}
         value={value}

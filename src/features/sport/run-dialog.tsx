@@ -28,14 +28,14 @@ import {
   FERR,
   FLD,
   LBL,
-  POLE,
+  INPUT,
   RpeScale,
   SportDialog,
-  trudnoscSlownie,
+  difficultyText,
   useSave,
   useUndoToast,
 } from "./sport-dialog";
-import { Znaczek } from "./sport-readouts";
+import { ChangeBadge } from "./sport-readouts";
 import { formatNumber } from "./week-model";
 
 // Order and labels of the chips from the mockup; the session title in the database is the full label of the kind
@@ -52,7 +52,7 @@ export function PaceBadge({ paceS, avgPaceS }: { paceS: number; avgPaceS: number
   if (avgPaceS === null) return null;
   const difference = Math.round(paceS - avgPaceS);
   return (
-    <Znaczek
+    <ChangeBadge
       side="top"
       tri={{
         dir: difference < 0 ? "up" : difference > 0 ? "dn" : "eq",
@@ -233,7 +233,7 @@ export function RunDialog({
         <label className={FLD}>
           <span className={LBL}>Start</span>
           <Input
-            className={POLE}
+            className={INPUT}
             placeholder="gg:mm"
             autoComplete="off"
             value={time}
@@ -248,7 +248,7 @@ export function RunDialog({
           <span className={LBL}>Dystans</span>
           <span className="relative block">
             <Input
-              className={cn(POLE, "pr-9")}
+              className={cn(INPUT, "pr-9")}
               inputMode="decimal"
               autoComplete="off"
               value={distance}
@@ -266,7 +266,7 @@ export function RunDialog({
         <label className={FLD}>
           <span className={LBL}>Czas</span>
           <Input
-            className={POLE}
+            className={INPUT}
             placeholder="g:mm:ss"
             autoComplete="off"
             value={duration}
@@ -321,7 +321,7 @@ export function RunDialog({
       {!noDuration && (
         <>
           <span className={cn(LBL, "mt-1")}>
-            Trudność <span className="text-[#52525b]">· {trudnoscSlownie(difficulty)}</span>
+            Trudność <span className="text-[#52525b]">· {difficultyText(difficulty)}</span>
           </span>
           <RpeScale
             value={difficulty}

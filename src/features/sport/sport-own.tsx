@@ -1,5 +1,4 @@
-// Karta „Twój sport: <nazwa>” (CMSport .polec): zamiast „Czas wg sportu” i statystyk biegu, gdy w ustawieniach
-// nie ma biegu ani siłowni. Ostatnia sesja z notatką, średnia długość i trudność sesji miesiąca.
+// Replaces the time by sport and run stats when the settings have neither running nor gym
 import Link from "next/link";
 
 import { formatMinutes, plPlural } from "./model";
@@ -10,15 +9,15 @@ import { shortDay, formatNumber } from "./week-model";
 export function SportOwn({ name, color, summary }: { name: string; color?: string; summary: ReturnType<typeof ownSummary> }) {
   const { bg, ink } = sportColor("other", color);
   const { last, count, avgMin, avgDifficulty, lastDifficulty } = summary;
-  const kafelki = [
-    { k: "Ostatnia sesja", v: last ? (last.note ?? "bez notatki") : "—", sub: last ? shortDay(last.date) : "jeszcze bez sesji", dluga: true },
+  const tiles = [
+    { k: "Ostatnia sesja", v: last ? (last.note ?? "bez notatki") : "—", sub: last ? shortDay(last.date) : "jeszcze bez sesji", isLong: true },
     { k: "Śr. sesja", v: avgMin === null ? "—" : formatMinutes(avgMin), sub: `${plPlural(count, "sesja", "sesje", "sesji")} w ${summary.monthIn}` },
     { k: "Śr. trudność", v: avgDifficulty === null ? "—" : `${formatNumber(avgDifficulty)}/10`, sub: lastDifficulty === null ? "brak ocen" : `ostatnio ${lastDifficulty}/10` },
   ];
   return (
-    <section aria-labelledby="sport-wlasny" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
+    <section aria-labelledby="sport-own" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex items-center justify-between gap-3 px-6 pt-4 pb-3">
-        <h2 id="sport-wlasny" className="kk m-0">
+        <h2 id="sport-own" className="kk m-0">
           Twój sport: {name}
         </h2>
         <Link
@@ -29,10 +28,10 @@ export function SportOwn({ name, color, summary }: { name: string; color?: strin
         </Link>
       </div>
       <div className="grid grid-cols-3 gap-3 px-[18px] pb-3.5">
-        {kafelki.map(({ k, v, sub, longName: dluga }) => (
+        {tiles.map(({ k, v, sub, isLong }) => (
           <div key={k} className="flex min-w-0 flex-col gap-0.5 rounded-[12px] p-3" style={{ background: bg }}>
             <span className="text-xs text-muted-foreground">{k}</span>
-            <b className={dluga ? "line-clamp-2 text-base leading-5 font-semibold" : "text-base leading-5 font-semibold tabular-nums"} style={{ color: ink }}>
+            <b className={isLong ? "line-clamp-2 text-base leading-5 font-semibold" : "text-base leading-5 font-semibold tabular-nums"} style={{ color: ink }}>
               {v}
             </b>
             <span className="font-mono text-xs text-muted-foreground tabular-nums">{sub}</span>

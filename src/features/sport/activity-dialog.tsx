@@ -12,7 +12,7 @@ import { saveActivity, type ActivityInput } from "./activity-actions";
 import type { SportProfile } from "./load-sport";
 import { FUTURE_ERROR, hhmm, parseHour, parseKm, type IsoDate, type SportItem } from "./model";
 import { undoSession } from "./session-actions";
-import { DateField, FERR, FLD, LBL, POLE, RpeScale, SportDialog, useSave, useUndoToast } from "./sport-dialog";
+import { DateField, FERR, FLD, LBL, INPUT, RpeScale, SportDialog, useSave, useUndoToast } from "./sport-dialog";
 import { shortDay, formatNumber } from "./week-model";
 
 const GYM_WIDE =
@@ -203,7 +203,7 @@ export function ActivityDialog({
         <label className={FLD}>
           <span className={LBL}>Start</span>
           <Input
-            className={POLE}
+            className={INPUT}
             placeholder="gg:mm"
             autoComplete="off"
             value={time}
@@ -217,7 +217,7 @@ export function ActivityDialog({
         <label className={FLD}>
           <span className={LBL}>Czas trwania</span>
           <Input
-            className={POLE}
+            className={INPUT}
             placeholder="g:mm"
             autoComplete="off"
             value={duration}
@@ -237,7 +237,7 @@ export function ActivityDialog({
             <span className={LBL}>Dystans</span>
             <span className="relative block">
               <Input
-                className={cn(POLE, "pr-9")}
+                className={cn(INPUT, "pr-9")}
                 placeholder="0,0"
                 inputMode="decimal"
                 autoComplete="off"
