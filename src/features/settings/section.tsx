@@ -1,6 +1,7 @@
 "use client";
 
-// Wspólne części Ustawień wg CMSettings: sekcja z opisem po lewej, panel z wierszami 56 px, stopka i kontrolki.
+// Shared parts of the settings: a section with a description on the left, a panel with 56 px rows, a footer and
+// controls.
 import * as React from "react";
 import { ChevronsUpDown, Minus, Plus } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
@@ -10,10 +11,9 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
-// .btn.s i .btn.s.dng
 export const BTN_S = "h-8 border-black/10 bg-white px-3 text-[13.5px] hover:bg-[#f6f6f6] hover:text-[#18181b]";
 export const BTN_DNG = cn(BTN_S, "border-[#f3d4d2] text-[#b42318] hover:bg-[#fef2f2] hover:text-[#b42318]");
-const LINIA = "border-black/[.07]";
+const LINE = "border-black/[.07]";
 
 export function Section({
   title,
@@ -26,10 +26,10 @@ export function Section({
 }: {
   title: string;
   description: React.ReactNode;
-  // Numer w etykiecie „:: 02 · NAZWA”
+  // The number in the label ":: 02 · NAZWA"
   nr: string;
   name?: string;
-  // Po prawej w nagłówku panelu
+  // On the right in the panel header
   meta?: React.ReactNode;
   testId?: string;
   children: React.ReactNode;
@@ -39,7 +39,7 @@ export function Section({
     <section
       aria-labelledby={id}
       data-testid={testId}
-      className={cn("grid grid-cols-[260px_minmax(0,1fr)] gap-x-10 border-t py-6 first:border-t-0 first:pt-1", LINIA)}
+      className={cn("grid grid-cols-[260px_minmax(0,1fr)] gap-x-10 border-t py-6 first:border-t-0 first:pt-1", LINE)}
     >
       <div>
         <h3 id={id} className="m-0 mb-1.5 font-[family-name:var(--font-dm-sans)] text-base leading-[22px] font-medium tracking-[-.01em]">
@@ -47,7 +47,7 @@ export function Section({
         </h3>
         <p className="m-0 text-[13.5px] leading-5 text-[#52525b]">{description}</p>
       </div>
-      <div className={cn("min-w-0 rounded-[12px] border bg-white shadow-xs", LINIA)}>
+      <div className={cn("min-w-0 rounded-[12px] border bg-white shadow-xs", LINE)}>
         <div className="flex min-h-12 items-center justify-between gap-3 px-6 py-2">
           <span className="kk">
             :: {nr} · <b>{name}</b>
@@ -60,7 +60,7 @@ export function Section({
   );
 }
 
-// .srw: etykieta i opis po lewej, kontrolka po prawej
+// Label and description on the left, the control on the right
 export function Row({
   title,
   description,
@@ -73,15 +73,15 @@ export function Row({
   title: React.ReactNode;
   description?: React.ReactNode;
   icon?: React.ReactNode;
-  // Bursztynowy opis (limit wykorzystany)
+  // An amber description (limit used up)
   warn?: boolean;
   muted?: boolean;
-  // Nazwa wiersza jako grupy, gdy ma kilka kontrolek
+  // The row name as a group, when it has several controls
   label?: string;
   children?: React.ReactNode;
 }) {
   return (
-    <div role={label ? "group" : undefined} aria-label={label} className={cn("flex min-h-14 items-center gap-4 border-t px-6 py-2", LINIA)}>
+    <div role={label ? "group" : undefined} aria-label={label} className={cn("flex min-h-14 items-center gap-4 border-t px-6 py-2", LINE)}>
       {icon}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className={cn("truncate text-sm leading-5 font-medium", muted && "text-muted-foreground")}>{title}</div>
@@ -92,7 +92,7 @@ export function Row({
   );
 }
 
-// .sp-ic: kwadrat z inicjałami albo ikoną
+// A square with initials or an icon
 export function RowIcon({ color = "#3f3f46", background = "#f4f4f5", children }: { color?: string; background?: string; children: React.ReactNode }) {
   return (
     <span
@@ -105,10 +105,10 @@ export function RowIcon({ color = "#3f3f46", background = "#f4f4f5", children }:
   );
 }
 
-// .st-ft: mono po lewej, akcja po prawej
+// Mono text on the left, an action on the right
 export function Foot({ text, tone, danger = false, children }: { text: React.ReactNode; tone?: "ok" | "bad"; danger?: boolean; children?: React.ReactNode }) {
   return (
-    <div className={cn("flex min-h-[52px] items-center justify-between gap-3 rounded-b-[12px] border-t bg-[#fafafa] px-6 py-2", LINIA, danger && "bg-[#fef6f6]")}>
+    <div className={cn("flex min-h-[52px] items-center justify-between gap-3 rounded-b-[12px] border-t bg-[#fafafa] px-6 py-2", LINE, danger && "bg-[#fef6f6]")}>
       <span
         role="status"
         className={cn(
@@ -124,11 +124,11 @@ export function Foot({ text, tone, danger = false, children }: { text: React.Rea
   );
 }
 
-// Błąd zapisu pod wierszami karty
+// A save error under the card's rows
 export function RowError({ children }: { children?: React.ReactNode }) {
   if (!children) return null;
   return (
-    <p role="alert" className={cn("m-0 border-t px-6 py-2.5 text-[13px] leading-[18px] text-[#b42318]", LINIA)}>
+    <p role="alert" className={cn("m-0 border-t px-6 py-2.5 text-[13px] leading-[18px] text-[#b42318]", LINE)}>
       {children}
     </p>
   );
@@ -169,7 +169,7 @@ export function Seg<T extends string>({
       aria-label={label}
       value={value}
       disabled={disabled}
-      // Pusta wartość = klik w zaznaczoną; zawsze coś musi być wybrane
+      // An empty value = a click on the selected one; something must always be selected
       onValueChange={(v) => v && onChange?.(v as T)}
       className="overflow-hidden rounded-[6px] border border-black/10 bg-white shadow-xs"
     >
@@ -189,7 +189,6 @@ export function Seg<T extends string>({
   );
 }
 
-// .stp3
 export function Step({
   label,
   value,
@@ -207,11 +206,11 @@ export function Step({
   onDec: () => void;
   onInc: () => void;
 }) {
-  const przycisk =
+  const buttonClass =
     "grid h-full w-8 cursor-pointer place-items-center border-0 bg-white p-0 text-[#3f3f46] outline-none hover:bg-black/[.04] focus-visible:shadow-focus-inset disabled:cursor-default disabled:opacity-40 disabled:hover:bg-white";
   return (
     <span role="group" aria-label={label} className="inline-flex h-8 w-fit items-center overflow-hidden rounded-[6px] border border-black/10 bg-white shadow-xs">
-      <button type="button" aria-label={`${label}: mniej`} disabled={decDisabled} onClick={onDec} className={przycisk}>
+      <button type="button" aria-label={`${label}: mniej`} disabled={decDisabled} onClick={onDec} className={buttonClass}>
         <Minus aria-hidden="true" className="size-3.5" />
       </button>
       <b
@@ -223,14 +222,13 @@ export function Step({
       >
         {value}
       </b>
-      <button type="button" aria-label={`${label}: więcej`} disabled={incDisabled} onClick={onInc} className={przycisk}>
+      <button type="button" aria-label={`${label}: więcej`} disabled={incDisabled} onClick={onInc} className={buttonClass}>
         <Plus aria-hidden="true" className="size-3.5" />
       </button>
     </span>
   );
 }
 
-// .dd: lista rozwijana
 export function Pick<T extends string>({
   label,
   value,
@@ -280,7 +278,7 @@ export function Pick<T extends string>({
   );
 }
 
-// .swi: kwadratowy przełącznik 36 × 20
+// A square 36 × 20 switch
 export function Toggle({ label, checked, disabled = false, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
     <Switch
@@ -293,12 +291,12 @@ export function Toggle({ label, checked, disabled = false, onChange }: { label: 
   );
 }
 
-// Godziny „HH:MM” co `step` minut; `extra` to zapisana godzina spoza siatki
+// Times "HH:MM" every `step` minutes; `extra` is a saved time outside the grid
 export function hourOptions(fromMin: number, toMin: number, step: number, extra?: string) {
-  const lista = Array.from({ length: Math.floor((toMin - fromMin) / step) + 1 }, (_, i) => {
+  const list = Array.from({ length: Math.floor((toMin - fromMin) / step) + 1 }, (_, i) => {
     const m = (fromMin + i * step) % 1440;
     return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   });
-  const pelna = extra && !lista.includes(extra) ? [extra, ...lista] : lista;
-  return pelna.map((t) => ({ value: t, label: t }));
+  const full = extra && !list.includes(extra) ? [extra, ...list] : list;
+  return full.map((t) => ({ value: t, label: t }));
 }

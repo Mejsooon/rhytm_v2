@@ -123,7 +123,7 @@ export function PlanDialog({
   const kolizja = terminOk && zajete ? findClash(zajete, dzien, start, dlugosc) : undefined;
 
   const [blad, setBlad] = useState<{ bieg: boolean; message: string } | null>(null);
-  const { pending, zapisz: wyslij } = useSave(flush);
+  const { pending, save: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
   async function zapiszPlan(

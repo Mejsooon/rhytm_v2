@@ -81,7 +81,7 @@ export function PlanSteps({
     prefill.start ? { od: prefill.start, do: "" } : null,
   );
   const [blad, setBlad] = useState("");
-  const { pending, zapisz: wyslij } = useSave(flush);
+  const { pending, save: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
   const wybrany = templates.find((t) => t.id === szablon) ?? null;

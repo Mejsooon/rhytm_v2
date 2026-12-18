@@ -58,7 +58,7 @@ export function ActivityDialog({
   const [trudnosc, setTrudnosc] = useState<number | null>(item.difficulty);
   const [notatka, setNotatka] = useState(item.note ?? "");
   const [blad, setBlad] = useState<{ pole: "data" | "termin" | "dystans" | "trudnosc" | null; tekst: string } | null>(null);
-  const { pending, zapisz: wyslij } = useSave(flush);
+  const { pending, save: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
   const znany = rodzaje.find((k) => k.name.toLowerCase() === rodzaj.toLowerCase());

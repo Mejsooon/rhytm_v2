@@ -77,7 +77,7 @@ export function ActivitySteps({
   const [notatka, setNotatka] = useState("");
   const [proba, setProba] = useState(false);
   const [blad, setBlad] = useState("");
-  const { pending, zapisz: wyslij } = useSave(flush);
+  const { pending, save: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
   const zapisane = activityKinds(kinds);

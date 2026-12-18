@@ -14,14 +14,14 @@ import { deleteTransactionForever, emptyTrash, noteRestore, restoreTrashItem } f
 
 const ID = "7d3f2a4e-1b2c-4d5e-8f90-123456789abc";
 
-describe("Kosz: akcje", () => {
+describe("trash: actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
     rpc.mockResolvedValue({ error: null });
   });
 
-  it("restoreTrashItem: limit planu wraca z rodzajem, a brak migawki z powodem", async () => {
+  it("restoreTrashItem: a plan limit returns with its kind, and a missing snapshot with a reason", async () => {
     rpc.mockResolvedValueOnce({ error: { message: "limit_free:habits" } });
     expect(await restoreTrashItem(ID)).toMatchObject({ ok: false, limit: "habits" });
     rpc.mockResolvedValueOnce({ error: { code: "P0002", message: "trash_item_not_found" } });
@@ -31,28 +31,28 @@ describe("Kosz: akcje", () => {
     expect(rpc).toHaveBeenCalledTimes(3);
   });
 
-  it("deleteTransactionForever rusza tylko własną transakcję z Kosza, która nie jest odnowieniem", async () => {
-    const tabela = fakeTable({ data: [] });
-    from.mockReturnValue(tabela);
+  it("deleteTransactionForever touches only an own transaction in the trash that is not a renewal", async () => {
+    const table = fakeTable({ data: [] });
+    from.mockReturnValue(table);
     expect((await deleteTransactionForever(ID)).ok).toBe(false);
-    expect(tabela.eq).toHaveBeenCalledWith("user_id", "u1");
-    expect(tabela.not).toHaveBeenCalledWith("deleted_at", "is", null);
-    expect(tabela.is).toHaveBeenCalledWith("renewal_date", null);
+    expect(table.eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(table.not).toHaveBeenCalledWith("deleted_at", "is", null);
+    expect(table.is).toHaveBeenCalledWith("renewal_date", null);
   });
 
-  it("emptyTrash wymaga chwili w ISO", async () => {
+  it("emptyTrash requires an ISO moment", async () => {
     expect((await emptyTrash("wczoraj")).ok).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
     expect(await emptyTrash("2026-12-16T12:00:00.000Z")).toEqual({ ok: true });
     expect(rpc).toHaveBeenCalledWith("empty_trash", { p_before: "2026-12-16T12:00:00.000Z" });
   });
 
-  it("noteRestore: błąd dziennika nie rzuca", async () => {
+  it("noteRestore: a log error does not throw", async () => {
     from.mockReturnValue(fakeTable({ data: null, error: { message: "x" } }));
     expect(await noteRestore("Medytacja")).toEqual({ id: null });
   });
 
-  it("bez sesji przekierowuje", async () => {
+  it("without a session redirects", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(emptyTrash("2026-12-16T12:00:00Z")).rejects.toThrow("REDIRECT:/logowanie");
   });

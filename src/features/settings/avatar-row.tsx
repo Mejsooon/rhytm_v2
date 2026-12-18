@@ -10,7 +10,7 @@ import {
 import { removeAvatar, saveAvatar } from "./actions";
 import { BTN_S } from "./section";
 
-// Wiersz „Zdjęcie profilowe” u góry karty Profil (CMSettings.dc.html), zapis od razu po wyborze pliku.
+// The profile photo row at the top of the profile card, saved right after a file is chosen.
 export function AvatarRow({
   userId,
   avatarUrl,
@@ -20,89 +20,89 @@ export function AvatarRow({
   avatarUrl: string | null;
   displayName: string;
 }) {
-  const wejscie = React.useRef<HTMLInputElement>(null);
-  // Lokalny podgląd tuż po wgraniu; "usunieto" = zdjęcie z serwera już nieaktualne
-  const [podglad, setPodglad] = React.useState<string | null>(null);
-  const [usunieto, setUsunieto] = React.useState(false);
-  const [pracuje, setPracuje] = React.useState(false);
-  const [blad, setBlad] = React.useState("");
-  const [zapisano, setZapisano] = React.useState(false);
+  const fileInput = React.useRef<HTMLInputElement>(null);
+  // A local preview right after the upload; `removed` = the photo from the server is out of date
+  const [preview, setPreview] = React.useState<string | null>(null);
+  const [removed, setRemoved] = React.useState(false);
+  const [working, setWorking] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const [saved, setSaved] = React.useState(false);
 
-  // Zwolnienie adresu podglądu przy zamianie na nowy i przy odmontowaniu
+  // Releases the preview address when it is replaced and on unmount
   React.useEffect(() => {
     return () => {
-      if (podglad) URL.revokeObjectURL(podglad);
+      if (preview) URL.revokeObjectURL(preview);
     };
-  }, [podglad]);
+  }, [preview]);
 
-  const zrodlo = usunieto ? podglad : (podglad ?? avatarUrl);
-  const maZdjecie = Boolean(zrodlo);
-  const inicjal = (Array.from(displayName.trim())[0] ?? "?").toLocaleUpperCase(
+  const source = removed ? preview : (preview ?? avatarUrl);
+  const hasPhoto = Boolean(source);
+  const initial = (Array.from(displayName.trim())[0] ?? "?").toLocaleUpperCase(
     "pl",
   );
 
-  async function wybierzPlik(e: React.ChangeEvent<HTMLInputElement>) {
-    const plik = e.target.files?.[0];
-    // Pozwala wybrać ten sam plik drugi raz
+  async function pickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    // Allows choosing the same file a second time
     e.target.value = "";
-    if (!plik || pracuje) return;
+    if (!file || working) return;
 
-    setZapisano(false);
-    const komunikat = validateAvatarFile(plik);
-    if (komunikat) {
-      setBlad(komunikat);
+    setSaved(false);
+    const notice = validateAvatarFile(file);
+    if (notice) {
+      setError(notice);
       return;
     }
 
-    setPracuje(true);
-    setBlad("");
+    setWorking(true);
+    setError("");
     try {
-      const wgrane = await uploadAvatar(plik, userId);
-      if ("error" in wgrane) {
-        setBlad(wgrane.error);
+      const uploaded = await uploadAvatar(file, userId);
+      if ("error" in uploaded) {
+        setError(uploaded.error);
         return;
       }
-      const wynik = await saveAvatar(wgrane.path);
-      if (!wynik.ok) {
-        setBlad(wynik.error);
+      const result = await saveAvatar(uploaded.path);
+      if (!result.ok) {
+        setError(result.error);
         return;
       }
-      setPodglad(URL.createObjectURL(plik));
-      setUsunieto(false);
-      setZapisano(true);
+      setPreview(URL.createObjectURL(file));
+      setRemoved(false);
+      setSaved(true);
     } catch {
-      setBlad("Nie udało się wgrać zdjęcia.");
+      setError("Nie udało się wgrać zdjęcia.");
     } finally {
-      setPracuje(false);
+      setWorking(false);
     }
   }
 
-  async function usun() {
-    if (pracuje) return;
-    setPracuje(true);
-    setBlad("");
-    setZapisano(false);
+  async function remove() {
+    if (working) return;
+    setWorking(true);
+    setError("");
+    setSaved(false);
     try {
-      const wynik = await removeAvatar();
-      if (!wynik.ok) {
-        setBlad(wynik.error);
+      const result = await removeAvatar();
+      if (!result.ok) {
+        setError(result.error);
         return;
       }
-      setPodglad(null);
-      setUsunieto(true);
+      setPreview(null);
+      setRemoved(true);
     } catch {
-      setBlad("Nie udało się usunąć zdjęcia.");
+      setError("Nie udało się usunąć zdjęcia.");
     } finally {
-      setPracuje(false);
+      setWorking(false);
     }
   }
 
   return (
     <div className="box-border flex min-h-[72px] items-center gap-4 border-t border-black/[.07] px-6 py-3">
-      {zrodlo ? (
+      {source ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={zrodlo}
+          src={source}
           alt=""
           className="size-12 flex-none rounded-lg object-cover"
         />
@@ -111,32 +111,32 @@ export function AvatarRow({
           aria-hidden="true"
           className="mono flex size-12 flex-none items-center justify-center rounded-lg bg-[#71717a] text-[15px] font-medium text-white"
         >
-          {inicjal}
+          {initial}
         </span>
       )}
       <span className="min-w-0 flex-1">
         <span className="block text-sm leading-5 font-medium">
           Zdjęcie profilowe
         </span>
-        {blad ? (
+        {error ? (
           <span role="alert" className="block text-[13px] leading-5 text-[#b42318]">
-            {blad}
+            {error}
           </span>
         ) : (
           <span role="status" className="block text-[13px] leading-5 text-[#6b6b6b]">
-            {zapisano
+            {saved
               ? "Zapisano zdjęcie"
-              : maZdjecie
+              : hasPhoto
                 ? "JPG albo PNG, do 2 MB"
                 : "JPG albo PNG, do 2 MB. Bez zdjęcia pokażemy inicjał."}
           </span>
         )}
       </span>
-      {maZdjecie && (
+      {hasPhoto && (
         <Button
           variant="ghost"
-          disabled={pracuje}
-          onClick={usun}
+          disabled={working}
+          onClick={remove}
           className={`${BTN_S} text-[#b42318] hover:text-[#b42318]`}
         >
           Usuń
@@ -144,19 +144,19 @@ export function AvatarRow({
       )}
       <Button
         variant="outline"
-        disabled={pracuje}
-        onClick={() => wejscie.current?.click()}
+        disabled={working}
+        onClick={() => fileInput.current?.click()}
         className={BTN_S}
       >
-        {maZdjecie ? "Zmień" : "Wgraj zdjęcie"}
+        {hasPhoto ? "Zmień" : "Wgraj zdjęcie"}
       </Button>
       <input
-        ref={wejscie}
+        ref={fileInput}
         type="file"
         accept="image/png,image/jpeg,image/webp"
         className="hidden"
         aria-label="Wybierz zdjęcie profilowe"
-        onChange={wybierzPlik}
+        onChange={pickFile}
       />
     </div>
   );

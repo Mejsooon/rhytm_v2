@@ -24,7 +24,7 @@ export function VaultResetDialog({ open, onOpenChange }: { open: boolean; onOpen
 function ResetDialog({ onClose }: { onClose: () => void }) {
   const { reset, userId } = useVault();
   const router = useRouter();
-  const { pending, zapisz: save } = useSave();
+  const { pending, save } = useSave();
   // null = not known yet or cannot be read
   const [counts, setCounts] = useState<{ passwords: number; notes: number } | null>(null);
   const [typed, setTyped] = useState("");

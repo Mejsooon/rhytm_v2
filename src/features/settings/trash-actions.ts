@@ -1,6 +1,7 @@
 "use server";
 
-// Kosz: nawyki i bloki z migawek, transakcje, dziennik przywróceń i opróżnianie. Resztę przywracają akcje modułów.
+// Trash: habits and blocks from snapshots, transactions, the restore log and emptying. The modules' own actions restore
+// the rest.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -10,10 +11,10 @@ import { limitResult } from "@/features/plan/limits";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-const NIE_MA = "Tej pozycji nie ma już w Koszu.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const NOT_IN_TRASH = "Tej pozycji nie ma już w Koszu.";
 
-async function zaloguj() {
+async function requireUser() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -22,38 +23,38 @@ async function zaloguj() {
   return { supabase, userId: user.id };
 }
 
-// Nawyk i blok wracają do Dziś, Kalendarza i pasków, więc odświeżamy cały układ
+// A habit and a block return to /dzis, the calendar and the sidebar, so the whole layout is refreshed
 export async function restoreTrashItem(id: string): Promise<ActionResult> {
-  const { supabase } = await zaloguj();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: NIE_MA };
+  const { supabase } = await requireUser();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: NOT_IN_TRASH };
   const { error } = await supabase.rpc("restore_trash_item", { p_id: id });
-  if (error) return limitResult(error) ?? { ok: false, message: error.code === "P0002" ? NIE_MA : BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: error.code === "P0002" ? NOT_IN_TRASH : SAVE_ERROR };
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
 export async function trashBlock(id: string): Promise<ActionResult> {
-  const { supabase } = await zaloguj();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: BLAD_ZAPISU };
+  const { supabase } = await requireUser();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.rpc("trash_block", { p_id: id });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
 export async function deleteTrashItem(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: NIE_MA };
+  const { supabase, userId } = await requireUser();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: NOT_IN_TRASH };
   const { data, error } = await supabase.from("trash_items").delete().eq("id", id).eq("user_id", userId).select("id");
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (data.length === 0) return { ok: false, message: NIE_MA };
+  if (error) return { ok: false, message: SAVE_ERROR };
+  if (data.length === 0) return { ok: false, message: NOT_IN_TRASH };
   revalidatePath("/ustawienia/kosz");
   return { ok: true };
 }
 
 export async function deleteTransactionForever(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await zaloguj();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: NIE_MA };
+  const { supabase, userId } = await requireUser();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: NOT_IN_TRASH };
   const { data, error } = await supabase
     .from("money_transactions")
     .delete()
@@ -62,33 +63,33 @@ export async function deleteTransactionForever(id: string): Promise<ActionResult
     .not("deleted_at", "is", null)
     .is("renewal_date", null)
     .select("id");
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (data.length === 0) return { ok: false, message: NIE_MA };
+  if (error) return { ok: false, message: SAVE_ERROR };
+  if (data.length === 0) return { ok: false, message: NOT_IN_TRASH };
   revalidatePath("/ustawienia/kosz");
   return { ok: true };
 }
 
-// Dziennik przywróceń do liczby „Przywrócone”; jego błąd nie psuje przywrócenia
+// The restore log for the "Przywrócone" count; its error does not break the restore
 export async function noteRestore(title: string): Promise<{ id: string | null }> {
-  const { supabase, userId } = await zaloguj();
-  const nazwa = z.string().trim().min(1).safeParse(title);
-  if (!nazwa.success) return { id: null };
-  const { data } = await supabase.from("trash_restores").insert({ user_id: userId, title: nazwa.data.slice(0, 300) }).select("id").maybeSingle();
+  const { supabase, userId } = await requireUser();
+  const name = z.string().trim().min(1).safeParse(title);
+  if (!name.success) return { id: null };
+  const { data } = await supabase.from("trash_restores").insert({ user_id: userId, title: name.data.slice(0, 300) }).select("id").maybeSingle();
   revalidatePath("/ustawienia/kosz");
   return { id: data?.id ?? null };
 }
 
 export async function forgetRestore(id: string): Promise<void> {
-  const { supabase, userId } = await zaloguj();
+  const { supabase, userId } = await requireUser();
   if (!idSchema.safeParse(id).success) return;
   await supabase.from("trash_restores").delete().eq("id", id).eq("user_id", userId);
   revalidatePath("/ustawienia/kosz");
 }
 
-// before: chwila wczytania ekranu, więc rzecz usunięta później w innej karcie zostaje
+// before: the moment the screen loaded, so something deleted later in another tab stays
 export async function emptyTrash(before: string): Promise<ActionResult> {
-  const { supabase } = await zaloguj();
-  if (!z.iso.datetime({ offset: true }).safeParse(before).success) return { ok: false, message: BLAD_ZAPISU };
+  const { supabase } = await requireUser();
+  if (!z.iso.datetime({ offset: true }).safeParse(before).success) return { ok: false, message: SAVE_ERROR };
   const { error } = await supabase.rpc("empty_trash", { p_before: before });
   if (error) return { ok: false, message: "Nie udało się opróżnić kosza. Spróbuj ponownie." };
   revalidatePath("/ustawienia/kosz");

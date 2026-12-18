@@ -525,7 +525,7 @@ function ListEdit({ course, zmien, onClose }: { course: Course; zmien: Zmien; on
   // Z tych lekcji powstaje tekst, więc nie może nadpisać nowszych; zmiana postępu albo statusu nie przeszkadza
   const [otwarte] = useState({ lekcje: course.lessons, wersja: course.updatedAt });
   const [proba, setProba] = useState(false);
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
   const lekcje = cleanLessons(tekst);
   const n = lekcje.length;
   const ostrzezenie =
@@ -576,7 +576,7 @@ function BlocksEdit({ data, course, zmien, onClose }: { data: LearnData; course:
   // Spóźniona podpowiedź nie zmienia terminu, który już jest albo który użytkownik wybrał
   const wybrany = useRef(course.plan !== null);
   const [proba, setProba] = useState(false);
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
 
   useEffect(() => document.getElementById(ID_DNI)?.querySelector("button")?.focus(), []);
 

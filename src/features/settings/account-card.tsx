@@ -1,6 +1,5 @@
 "use client";
 
-// Karta „E-mail” (Ustawienia → Konto i bezpieczeństwo): adres i zmiana przez link
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -10,8 +9,8 @@ import { cn } from "@/lib/utils";
 import { requestEmailChange } from "./account-actions";
 import { BTN_S, Pill, Row, Section } from "./section";
 
-// Ten sam wzorzec co w makiecie; dokładną walidację robi serwer
-const WZORZEC_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// The same pattern as in the mockup; the server does the exact validation
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export function AccountCard({
   email,
@@ -24,69 +23,70 @@ export function AccountCard({
   hasPassword: boolean;
   emailConfirmed: boolean;
 }) {
-  const [edytuje, setEdytuje] = React.useState(false);
-  const [adres, setAdres] = React.useState("");
-  const [probowal, setProbowal] = React.useState(false);
-  const [bladSerwera, setBladSerwera] = React.useState<string | null>(null);
-  const [wysylam, setWysylam] = React.useState(false);
-  // Adres, na który wysłaliśmy link w tej wizycie (zanim serwer odświeży new_email)
-  const [wyslanoNa, setWyslanoNa] = React.useState<string | null>(null);
+  const [editing, setEditing] = React.useState(false);
+  const [address, setAddress] = React.useState("");
+  const [tried, setTried] = React.useState(false);
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const [sending, setSending] = React.useState(false);
+  // The address the link was sent to in this visit (before the server refreshes new_email)
+  const [sentTo, setSentTo] = React.useState<string | null>(null);
   const id = React.useId();
-  // Znacznik z linku znika z adresu: komunikat zostaje do wyjścia ze strony, a nie wraca po odświeżeniu
+  // The marker from the link leaves the address: the message stays until the page is left and does not return after a
+  // refresh
   React.useEffect(() => {
     if (emailConfirmed) window.history.replaceState(null, "", window.location.pathname);
   }, [emailConfirmed]);
 
-  const oczekujacy = wyslanoNa ?? newEmail;
-  const blad = probowal && !WZORZEC_EMAIL.test(adres.trim()) ? "To nie wygląda na adres e-mail." : bladSerwera;
+  const pendingEmail = sentTo ?? newEmail;
+  const error = tried && !EMAIL_PATTERN.test(address.trim()) ? "To nie wygląda na adres e-mail." : serverError;
 
-  let podpis = "Zmiana wymaga potwierdzenia na nowym adresie";
-  if (!hasPassword) podpis = "Konto Google — adres zmienisz w Google";
-  if (oczekujacy) podpis = `Wysłaliśmy link na ${oczekujacy}. Adres zmieni się po kliknięciu w link.`;
-  if (wyslanoNa) podpis = `Kliknij link w obu wiadomościach: na obecnym adresie i na ${wyslanoNa}.`;
+  let caption = "Zmiana wymaga potwierdzenia na nowym adresie";
+  if (!hasPassword) caption = "Konto Google — adres zmienisz w Google";
+  if (pendingEmail) caption = `Wysłaliśmy link na ${pendingEmail}. Adres zmieni się po kliknięciu w link.`;
+  if (sentTo) caption = `Kliknij link w obu wiadomościach: na obecnym adresie i na ${sentTo}.`;
 
-  async function wyslij() {
-    setProbowal(true);
-    setBladSerwera(null);
-    if (!WZORZEC_EMAIL.test(adres.trim())) return;
-    setWysylam(true);
+  async function submit() {
+    setTried(true);
+    setServerError(null);
+    if (!EMAIL_PATTERN.test(address.trim())) return;
+    setSending(true);
     try {
-      const wynik = await requestEmailChange(adres);
-      if (wynik.ok) {
-        setWyslanoNa(adres.trim().toLowerCase());
-        zamknij();
+      const result = await requestEmailChange(address);
+      if (result.ok) {
+        setSentTo(address.trim().toLowerCase());
+        close();
       } else {
-        setBladSerwera(wynik.message);
+        setServerError(result.message);
       }
     } catch {
-      setBladSerwera("Nie udało się wysłać linku. Spróbuj ponownie.");
+      setServerError("Nie udało się wysłać linku. Spróbuj ponownie.");
     } finally {
-      setWysylam(false);
+      setSending(false);
     }
   }
 
-  function zamknij() {
-    setEdytuje(false);
-    setAdres("");
-    setProbowal(false);
-    setBladSerwera(null);
+  function close() {
+    setEditing(false);
+    setAddress("");
+    setTried(false);
+    setServerError(null);
   }
 
   return (
     <Section
-      testId="karta-email"
+      testId="email-card"
       nr="02"
       title="E-mail"
       description="Na ten adres logujesz się. Tu przychodzą też linki do zmiany hasła i adresu."
       meta={
-        <Pill tone={oczekujacy ? "warn" : "ok"} dot>
-          {oczekujacy ? "czeka na potwierdzenie" : "potwierdzony"}
+        <Pill tone={pendingEmail ? "warn" : "ok"} dot>
+          {pendingEmail ? "czeka na potwierdzenie" : "potwierdzony"}
         </Pill>
       }
     >
-      <Row title={email} description={podpis}>
-        {hasPassword && !edytuje && (
-          <Button variant="outline" className={BTN_S} onClick={() => setEdytuje(true)}>
+      <Row title={email} description={caption}>
+        {hasPassword && !editing && (
+          <Button variant="outline" className={BTN_S} onClick={() => setEditing(true)}>
             Zmień e-mail
           </Button>
         )}
@@ -96,13 +96,13 @@ export function AccountCard({
           {newEmail ? "Link potwierdzony. Kliknij jeszcze link na drugim adresie." : "Link potwierdzony."}
         </p>
       )}
-      {edytuje && (
+      {editing && (
         <form
           className="flex flex-col gap-2.5 rounded-b-[12px] border-t border-black/[.07] bg-[#fcfcfb] px-6 py-4"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            void wyslij();
+            void submit();
           }}
         >
           <div className={FLD}>
@@ -115,26 +115,26 @@ export function AccountCard({
               type="email"
               autoComplete="email"
               placeholder="np. jan@domena.pl"
-              value={adres}
-              aria-invalid={blad ? true : undefined}
-              aria-describedby={blad ? `${id}-b` : undefined}
+              value={address}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${id}-b` : undefined}
               onChange={(e) => {
-                setAdres(e.target.value);
-                setBladSerwera(null);
+                setAddress(e.target.value);
+                setServerError(null);
               }}
               className={cn(POLE, "w-full font-sans")}
             />
-            {blad && (
+            {error && (
               <p id={`${id}-b`} role="alert" className={FERR}>
-                {blad}
+                {error}
               </p>
             )}
           </div>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" className={BTN_S} onClick={zamknij}>
+            <Button type="button" variant="outline" className={BTN_S} onClick={close}>
               Anuluj
             </Button>
-            <Button type="submit" size="sm" className="text-[13.5px]" disabled={wysylam}>
+            <Button type="submit" size="sm" className="text-[13.5px]" disabled={sending}>
               Wyślij link potwierdzający
             </Button>
           </div>

@@ -6,8 +6,8 @@ const {
   signOut,
   resetPasswordForEmail,
   rpc,
-  maHaslo,
-  weryfikacja,
+  hasPassword,
+  verification,
   revalidatePath,
   isPasswordPwned,
 } = vi.hoisted(() => ({
@@ -16,8 +16,8 @@ const {
   signOut: vi.fn(),
   resetPasswordForEmail: vi.fn(),
   rpc: vi.fn(),
-  maHaslo: vi.fn(),
-  weryfikacja: vi.fn(),
+  hasPassword: vi.fn(),
+  verification: vi.fn(),
   revalidatePath: vi.fn(),
   isPasswordPwned: vi.fn(),
 }));
@@ -56,14 +56,14 @@ describe("requestEmailChange", () => {
     updateUser.mockResolvedValue({ error: null });
   });
 
-  it("bez sesji → przekierowanie na /logowanie", async () => {
+  it("without a session: redirect to /logowanie", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(requestEmailChange("nowy@example.com")).rejects.toThrow(
       "REDIRECT:/logowanie",
     );
   });
 
-  it("zły format → komunikat, bez updateUser", async () => {
+  it("a bad format gives a message, no updateUser", async () => {
     expect(await requestEmailChange("to-nie-adres")).toEqual({
       ok: false,
       message: "To nie wygląda na adres e-mail.",
@@ -71,7 +71,7 @@ describe("requestEmailChange", () => {
     expect(updateUser).not.toHaveBeenCalled();
   });
 
-  it("ten sam adres (także wielkimi literami) → „To już jest Twój adres.”", async () => {
+  it("the same address (also in upper case) gives \"To już jest Twój adres.\"", async () => {
     expect(await requestEmailChange("  ALA@example.com ")).toEqual({
       ok: false,
       message: "To już jest Twój adres.",
@@ -79,7 +79,7 @@ describe("requestEmailChange", () => {
     expect(updateUser).not.toHaveBeenCalled();
   });
 
-  it("zajęty adres", async () => {
+  it("an address that is taken", async () => {
     updateUser.mockResolvedValue({
       error: { code: "email_exists", status: 422, message: "x" },
     });
@@ -90,7 +90,7 @@ describe("requestEmailChange", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("limit wysyłki", async () => {
+  it("sending limit", async () => {
     updateUser.mockResolvedValue({
       error: { code: "over_email_send_rate_limit", status: 429, message: "x" },
     });
@@ -100,7 +100,7 @@ describe("requestEmailChange", () => {
     });
   });
 
-  it("inny błąd", async () => {
+  it("another error", async () => {
     updateUser.mockResolvedValue({
       error: { code: "unexpected_failure", status: 500, message: "x" },
     });
@@ -110,7 +110,7 @@ describe("requestEmailChange", () => {
     });
   });
 
-  it("sukces → updateUser z przyciętym adresem małymi literami i revalidatePath", async () => {
+  it("success: updateUser with the trimmed lower case address and revalidatePath", async () => {
     expect(await requestEmailChange("  Nowy@Example.com ")).toEqual({
       ok: true,
     });
@@ -119,12 +119,12 @@ describe("requestEmailChange", () => {
   });
 });
 
-const UZYTKOWNIK_Z_HASLEM = {
+const USER_WITH_PASSWORD = {
   id: "u1",
   email: "ala@example.com",
   identities: [{ provider: "email" }],
 };
-const DOBRE = {
+const GOOD = {
   current: "Stare-Haslo-123",
   next: "Nowe-Haslo-456",
   repeat: "Nowe-Haslo-456",
@@ -133,66 +133,66 @@ const DOBRE = {
 describe("changePassword", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getUser.mockResolvedValue({ data: { user: UZYTKOWNIK_Z_HASLEM } });
+    getUser.mockResolvedValue({ data: { user: USER_WITH_PASSWORD } });
     isPasswordPwned.mockResolvedValue(false);
-    maHaslo.mockResolvedValue({ data: true, error: null });
-    weryfikacja.mockResolvedValue({ data: true, error: null });
-    // my_has_password i verify_my_password z osobnych mocków
-    rpc.mockImplementation((nazwa: string) =>
-      nazwa === "my_has_password" ? maHaslo() : weryfikacja(),
+    hasPassword.mockResolvedValue({ data: true, error: null });
+    verification.mockResolvedValue({ data: true, error: null });
+    // my_has_password and verify_my_password from separate mocks
+    rpc.mockImplementation((name: string) =>
+      name === "my_has_password" ? hasPassword() : verification(),
     );
     updateUser.mockResolvedValue({ error: null });
     signOut.mockResolvedValue({ error: null });
   });
 
-  it("konto bez hasła (my_has_password → false) → komunikat, bez weryfikacji", async () => {
-    maHaslo.mockResolvedValue({ data: false, error: null });
-    expect(await changePassword(DOBRE)).toEqual({
+  it("an account without a password (my_has_password → false) gives a message, no verification", async () => {
+    hasPassword.mockResolvedValue({ data: false, error: null });
+    expect(await changePassword(GOOD)).toEqual({
       ok: false,
       message: "To konto loguje się przez Google. Ustaw hasło linkiem z maila.",
     });
-    expect(weryfikacja).not.toHaveBeenCalled();
+    expect(verification).not.toHaveBeenCalled();
   });
 
-  it("konto Google z hasłem ustawionym linkiem (bez tożsamości email) może zmienić hasło", async () => {
+  it("a Google account with a password set by a link (no email identity) can change the password", async () => {
     getUser.mockResolvedValue({
       data: {
-        user: { ...UZYTKOWNIK_Z_HASLEM, identities: [{ provider: "google" }] },
+        user: { ...USER_WITH_PASSWORD, identities: [{ provider: "google" }] },
       },
     });
-    expect(await changePassword(DOBRE)).toEqual({ ok: true });
+    expect(await changePassword(GOOD)).toEqual({ ok: true });
   });
 
-  it("stara baza bez my_has_password → tożsamości (samo Google = komunikat)", async () => {
-    maHaslo.mockResolvedValue({
+  it("an old database without my_has_password uses identities (Google only = message)", async () => {
+    hasPassword.mockResolvedValue({
       data: null,
       error: { code: "PGRST202", message: "x" },
     });
     getUser.mockResolvedValue({
       data: {
-        user: { ...UZYTKOWNIK_Z_HASLEM, identities: [{ provider: "google" }] },
+        user: { ...USER_WITH_PASSWORD, identities: [{ provider: "google" }] },
       },
     });
-    expect(await changePassword(DOBRE)).toEqual({
+    expect(await changePassword(GOOD)).toEqual({
       ok: false,
       message: "To konto loguje się przez Google. Ustaw hasło linkiem z maila.",
     });
   });
 
-  it("za krótkie nowe hasło → komunikat schematu", async () => {
-    const wynik = await changePassword({
-      ...DOBRE,
+  it("a new password that is too short gives the schema message", async () => {
+    const result = await changePassword({
+      ...GOOD,
       next: "krotkie1",
       repeat: "krotkie1",
     });
-    expect(wynik).toEqual({
+    expect(result).toEqual({
       ok: false,
       message: "Hasło musi mieć co najmniej 10 znaków",
     });
-    expect(weryfikacja).not.toHaveBeenCalled();
+    expect(verification).not.toHaveBeenCalled();
   });
 
-  it("nowe = obecne → komunikat", async () => {
+  it("new = current gives a message", async () => {
     expect(
       await changePassword({
         current: "Nowe-Haslo-456",
@@ -203,21 +203,21 @@ describe("changePassword", () => {
       ok: false,
       message: "Nowe hasło musi różnić się od obecnego.",
     });
-    expect(weryfikacja).not.toHaveBeenCalled();
+    expect(verification).not.toHaveBeenCalled();
   });
 
-  it("hasło z wycieku → komunikat, bez rpc", async () => {
+  it("a leaked password gives a message, no rpc", async () => {
     isPasswordPwned.mockResolvedValue(true);
-    expect(await changePassword(DOBRE)).toEqual({
+    expect(await changePassword(GOOD)).toEqual({
       ok: false,
       message: "To hasło wystąpiło w wyciekach danych. Wybierz inne.",
     });
-    expect(weryfikacja).not.toHaveBeenCalled();
+    expect(verification).not.toHaveBeenCalled();
   });
 
-  it("złe obecne hasło (rpc → false)", async () => {
-    weryfikacja.mockResolvedValue({ data: false, error: null });
-    expect(await changePassword(DOBRE)).toEqual({
+  it("a wrong current password (rpc → false)", async () => {
+    verification.mockResolvedValue({ data: false, error: null });
+    expect(await changePassword(GOOD)).toEqual({
       ok: false,
       message: "Obecne hasło jest nieprawidłowe.",
     });
@@ -227,49 +227,49 @@ describe("changePassword", () => {
     expect(updateUser).not.toHaveBeenCalled();
   });
 
-  it("za dużo prób", async () => {
-    weryfikacja.mockResolvedValue({
+  it("too many attempts", async () => {
+    verification.mockResolvedValue({
       data: null,
       error: { code: "P0001", message: "za_duzo_prob" },
     });
-    expect(await changePassword(DOBRE)).toEqual({
+    expect(await changePassword(GOOD)).toEqual({
       ok: false,
       message: "Za dużo nieudanych prób. Spróbuj za 15 minut.",
     });
   });
 
-  it("stara baza bez funkcji (PGRST202)", async () => {
-    weryfikacja.mockResolvedValue({
+  it("an old database without the function (PGRST202)", async () => {
+    verification.mockResolvedValue({
       data: null,
       error: { code: "PGRST202", message: "Could not find the function" },
     });
-    expect(await changePassword(DOBRE)).toEqual({
+    expect(await changePassword(GOOD)).toEqual({
       ok: false,
       message: "Zmiana hasła będzie dostępna za chwilę. Spróbuj później.",
     });
     expect(updateUser).not.toHaveBeenCalled();
   });
 
-  it("błąd wylogowania innych → bez komunikatu sukcesu", async () => {
+  it("a failed sign-out of others gives no success message", async () => {
     signOut.mockResolvedValue({ error: { status: 500, message: "x" } });
-    expect(await changePassword(DOBRE)).toEqual({
+    expect(await changePassword(GOOD)).toEqual({
       ok: false,
       message:
         "Hasło zmienione, ale nie udało się wylogować innych urządzeń. Użyj „Wyloguj wszystkie inne”.",
     });
   });
 
-  it("błąd updateUser → komunikat, bez wylogowania innych", async () => {
+  it("an updateUser error gives a message, others stay signed in", async () => {
     updateUser.mockResolvedValue({ error: { status: 500, message: "x" } });
-    expect(await changePassword(DOBRE)).toEqual({
+    expect(await changePassword(GOOD)).toEqual({
       ok: false,
       message: "Nie udało się zmienić hasła. Spróbuj ponownie.",
     });
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it("sukces → updateUser z datą zmiany, wylogowanie innych i revalidatePath", async () => {
-    expect(await changePassword(DOBRE)).toEqual({ ok: true });
+  it("success: updateUser with the change date, others signed out and revalidatePath", async () => {
+    expect(await changePassword(GOOD)).toEqual({ ok: true });
     expect(updateUser).toHaveBeenCalledWith({
       password: "Nowe-Haslo-456",
       data: { password_changed_at: expect.any(String) },
@@ -296,7 +296,7 @@ describe("sendSetPasswordLink", () => {
     resetPasswordForEmail.mockResolvedValue({ error: null });
   });
 
-  it("wysyła link resetu na adres konta z powrotem do /auth/confirm", async () => {
+  it("sends the reset link to the account address, returning to /auth/confirm", async () => {
     expect(await sendSetPasswordLink("tok")).toEqual({
       ok: true,
       email: "ala@example.com",
@@ -307,7 +307,7 @@ describe("sendSetPasswordLink", () => {
     });
   });
 
-  it("błąd → komunikat", async () => {
+  it("an error gives a message", async () => {
     resetPasswordForEmail.mockResolvedValue({
       error: { status: 500, message: "x" },
     });
@@ -318,25 +318,25 @@ describe("sendSetPasswordLink", () => {
   });
 });
 
-describe("signOutOtherSessions i revokeSession", () => {
+describe("signOutOtherSessions and revokeSession", () => {
   const ID = "11111111-1111-4111-8111-111111111111";
   beforeEach(() => {
     vi.clearAllMocks();
     signOut.mockResolvedValue({ error: null });
   });
 
-  it("„Wyloguj wszystkie inne” → signOut others", async () => {
+  it("\"Wyloguj wszystkie inne\" calls signOut others", async () => {
     expect(await signOutOtherSessions()).toEqual({ ok: true });
     expect(signOut).toHaveBeenCalledWith({ scope: "others" });
   });
 
-  it("revokeSession → rpc revoke_my_session", async () => {
+  it("revokeSession calls rpc revoke_my_session", async () => {
     rpc.mockResolvedValue({ data: true, error: null });
     expect(await revokeSession(ID)).toEqual({ ok: true });
     expect(rpc).toHaveBeenCalledWith("revoke_my_session", { p_session_id: ID });
   });
 
-  it("revokeSession z false → „Ta sesja już wygasła.”", async () => {
+  it("revokeSession with false gives \"Ta sesja już wygasła.\"", async () => {
     rpc.mockResolvedValue({ data: false, error: null });
     expect(await revokeSession(ID)).toEqual({
       ok: false,
@@ -344,7 +344,7 @@ describe("signOutOtherSessions i revokeSession", () => {
     });
   });
 
-  it("revokeSession: JWT bez session_id (brak_sesji) → ogólny komunikat", async () => {
+  it("revokeSession: a JWT without session_id (`brak_sesji`) gives a general message", async () => {
     rpc.mockResolvedValue({
       data: null,
       error: { code: "P0001", message: "brak_sesji" },
@@ -355,12 +355,12 @@ describe("signOutOtherSessions i revokeSession", () => {
     });
   });
 
-  it("signOutOtherSessions z błędem → ok: false", async () => {
+  it("signOutOtherSessions with an error gives ok: false", async () => {
     signOut.mockResolvedValue({ error: { status: 500, message: "x" } });
     expect(await signOutOtherSessions()).toEqual({ ok: false });
   });
 
-  it("revokeSession z błędnym id → bez rpc", async () => {
+  it("revokeSession with a bad id makes no rpc", async () => {
     expect(await revokeSession("nie-uuid")).toEqual({
       ok: false,
       message: "Ta sesja już wygasła.",

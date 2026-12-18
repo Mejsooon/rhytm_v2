@@ -105,9 +105,9 @@ async function Ogolne() {
         saved={{
           sleep: profil?.sleep_goal_min ?? 480,
           bed: (profil?.sleep_bedtime ?? "23:00").slice(0, 5),
-          trOn: profil?.workouts_goal_on ?? true,
+          workoutsOn: profil?.workouts_goal_on ?? true,
           // Brak liczby treningów (konta sprzed celu treningowego) = 3
-          tr: profil?.weekly_workouts_goal ?? 3,
+          workouts: profil?.weekly_workouts_goal ?? 3,
           week: profil?.week_start === "sun" ? "sun" : "mon",
           learn: profil?.learn_goal_hours ?? 5,
         }}
@@ -126,7 +126,7 @@ async function Ogolne() {
         kinds={activityKinds(rodzaje ?? []).map((k) => ({ name: k.name, color: k.color }))}
       />
       <AppearanceCard clock={clock} currency={waluta === "EUR" || waluta === "USD" || waluta === "GBP" ? waluta : "PLN"} />
-      <Section testId="karta-kosz" nr="06" title="Kosz" description="Usunięte nawyki, wpisy z modułów i bloki znikają na dobre po 30 dniach.">
+      <Section testId="trash-card" nr="06" title="Kosz" description="Usunięte nawyki, wpisy z modułów i bloki znikają na dobre po 30 dniach.">
         <Row
           title={!kosz.ok ? "Nie udało się wczytać kosza" : wKoszu.length === 0 ? "Kosz jest pusty" : `${plPlural(wKoszu.length, "element", "elementy", "elementów")} w koszu`}
           description={wKoszu.length > 0 && `Najbliższy zniknie ${leftLabel(daysLeft(wKoszu[0].deletedAt, new Date().getTime()))}`}
@@ -222,7 +222,7 @@ async function Sejf() {
     .is("page_blocks.deleted_at", null)
     .eq("page_blocks.pages.is_system", true)
     .eq("page_blocks.pages.template_key", "passwords");
-  return <VaultCard liczbaHasel={error ? undefined : (count ?? 0)} />;
+  return <VaultCard passwordCount={error ? undefined : (count ?? 0)} />;
 }
 
 // Powiadomienia: ustawienia, urządzenia push i przypomnienia nawyków (dane zależą od ciasteczek → connection + Suspense)

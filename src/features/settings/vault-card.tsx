@@ -1,6 +1,6 @@
 "use client";
 
-// Zakładka Ustawienia → Sejf (CMSettingsVault): pasek stanu, blokada i schowek, hasło główne i reset.
+// The vault settings tab: status bar, lock and clipboard, master password and reset.
 import * as React from "react";
 import Link from "next/link";
 import { KeyRound, Lock, LockOpen } from "lucide-react";
@@ -17,32 +17,34 @@ import { useTrackSave } from "./autosave";
 import { PasswordDialog } from "./password-dialog";
 import { BTN_DNG, BTN_S, Foot, Pick, Pill, Row, RowError, Section, Toggle } from "./section";
 
-const SILA = ["Za krótkie", "Słabe", "Średnie", "Mocne", "Bardzo mocne"];
-const CZASY = [1, 5, 15, 30] as const;
+const STRENGTH_LABELS = ["Za krótkie", "Słabe", "Średnie", "Mocne", "Bardzo mocne"];
+const LOCK_TIMES = [1, 5, 15, 30] as const;
 
-export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
+export function VaultCard({ passwordCount }: { passwordCount?: number }) {
   const { status, lock } = useVault();
-  const [ustawianie, setUstawianie] = React.useState(false);
+  const [settingUp, setSettingUp] = React.useState(false);
   const [reset, setReset] = React.useState(false);
-  // Okno leży nad trasą, a Next chowa trasę razem ze stanem, więc przy wyjściu zamykamy je sami
+  // The dialog lies above the route, and Next hides the route with its state, so it is closed here when the screen is
+  // left
   React.useLayoutEffect(() => () => setReset(false), []);
 
-  // Flaga formularza ustawiania gaśnie, gdy sejf przestaje być „none” (po utworzeniu), żeby po resecie nie wracał formularz
-  if (status !== "none" && ustawianie) setUstawianie(false);
-  if (status === "none" && ustawianie) return <VaultSetup onCancel={() => setUstawianie(false)} />;
+  // The setup form flag goes off when the vault is no longer "none" (after creation), so that the form does not return
+  // after a reset
+  if (status !== "none" && settingUp) setSettingUp(false);
+  if (status === "none" && settingUp) return <VaultSetup onCancel={() => setSettingUp(false)} />;
 
-  const istnieje = status === "locked" || status === "unlocked";
-  const otwarty = status === "unlocked";
+  const exists = status === "locked" || status === "unlocked";
+  const unlocked = status === "unlocked";
 
   return (
     <>
-      <section aria-label="Stan sejfu" data-testid="karta-sejf" className="mb-5 flex min-h-16 items-center gap-4 rounded-[12px] border border-black/[.07] bg-white py-2.5 pr-4 pl-3 shadow-xs">
-        <span aria-hidden="true" className={cn("grid size-9 flex-none place-items-center rounded-[8px] bg-[#f4f4f5] text-[#52525b]", otwarty && "bg-[#1d3527] text-[#f6e7a6]")}>
-          {otwarty ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
+      <section aria-label="Stan sejfu" data-testid="vault-card" className="mb-5 flex min-h-16 items-center gap-4 rounded-[12px] border border-black/[.07] bg-white py-2.5 pr-4 pl-3 shadow-xs">
+        <span aria-hidden="true" className={cn("grid size-9 flex-none place-items-center rounded-[8px] bg-[#f4f4f5] text-[#52525b]", unlocked && "bg-[#1d3527] text-[#f6e7a6]")}>
+          {unlocked ? <LockOpen className="size-4" /> : <Lock className="size-4" />}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <b className="text-sm font-semibold" role={status === "loading" ? "status" : undefined}>
-            {status === "loading" ? "Wczytywanie…" : status === "none" ? "Sejf nie jest ustawiony" : otwarty ? "Sejf odblokowany" : istnieje ? "Sejf zablokowany" : "Sejf niedostępny"}
+            {status === "loading" ? "Wczytywanie…" : status === "none" ? "Sejf nie jest ustawiony" : unlocked ? "Sejf odblokowany" : exists ? "Sejf zablokowany" : "Sejf niedostępny"}
           </b>
           {status === "unsupported" && (
             <span role="alert" className="text-[12.5px] text-[#b42318]">
@@ -50,10 +52,10 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
             </span>
           )}
           {status === "none" && <span className="text-[12.5px] text-[#52525b]">Ustaw hasło główne, żeby zapisywać hasła w module Hasła.</span>}
-          {istnieje && (
+          {exists && (
             <>
               <span className="truncate text-[12.5px] text-[#52525b]">
-                {liczbaHasel !== undefined && `${plPlural(liczbaHasel, "hasło", "hasła", "haseł")} · `}
+                {passwordCount !== undefined && `${plPlural(passwordCount, "hasło", "hasła", "haseł")} · `}
                 szyfrowanie odporne na komputery kwantowe · tylko Ty znasz klucz
               </span>
               <span className="kk tracking-[.05em]">AES-256-GCM · PBKDF2</span>
@@ -61,16 +63,16 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
           )}
         </div>
         {status === "none" && (
-          <Button size="sm" onClick={() => setUstawianie(true)}>
+          <Button size="sm" onClick={() => setSettingUp(true)}>
             Ustaw sejf
           </Button>
         )}
-        {istnieje && (
+        {exists && (
           <>
             <Button asChild variant="outline" className={BTN_S}>
-              <Link href="/hasla">{otwarty ? "Otwórz Hasła" : "Odblokuj"}</Link>
+              <Link href="/hasla">{unlocked ? "Otwórz Hasła" : "Odblokuj"}</Link>
             </Button>
-            {otwarty && (
+            {unlocked && (
               <Button variant="outline" className={BTN_S} onClick={lock}>
                 Zablokuj teraz
               </Button>
@@ -79,11 +81,11 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
         )}
       </section>
 
-      {istnieje && (
+      {exists && (
         <div>
-          <Blokada />
-          <HasloGlowne />
-          <Section testId="karta-sejf-strefa" nr="04" title="Zresetuj sejf" description="Usuwa wszystkie hasła i notatki; serwisy, loginy i adresy zostają.">
+          <LockSettings />
+          <MasterPassword />
+          <Section testId="vault-reset-card" nr="04" title="Zresetuj sejf" description="Usuwa wszystkie hasła i notatki; serwisy, loginy i adresy zostają.">
             <Row title="Reset sejfu" description="Potrzebny, gdy nie pamiętasz hasła głównego">
               <Button variant="outline" className={BTN_DNG} onClick={() => setReset(true)}>
                 Zresetuj sejf…
@@ -97,72 +99,73 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
   );
 }
 
-// „Blokada i schowek”: każda zmiana zapisuje się od razu na koncie
-function Blokada() {
+// Lock and clipboard: every change is saved on the account at once
+function LockSettings() {
   const { settings = DEFAULT_VAULT_SETTINGS, saveSettings, status, confirmReveal, cancelReveal } = useVault();
   const track = useTrackSave();
-  const [blad, setBlad] = React.useState("");
+  const [error, setError] = React.useState("");
 
-  // Okno z pytaniem leży nad trasą, więc przy wyjściu z ekranu zamykamy je sami
+  // The question dialog lies above the route, so it is closed here when the screen is left
   React.useLayoutEffect(() => cancelReveal, [cancelReveal]);
 
-  async function zapisz(patch: Partial<VaultSettings>) {
-    const wynik = await track(saveSettings(patch));
-    setBlad(wynik.ok ? "" : wynik.message);
+  async function save(patch: Partial<VaultSettings>) {
+    const result = await track(saveSettings(patch));
+    setError(result.ok ? "" : result.message);
   }
 
-  // Dawny wybór „1 h” zostaje na liście, dopóki ktoś go używa
-  const czasy = settings.lockMin === 60 ? [...CZASY, 60 as const] : CZASY;
+  // The old "1 h" choice stays on the list while someone uses it
+  const lockTimes = settings.lockMin === 60 ? [...LOCK_TIMES, 60 as const] : LOCK_TIMES;
 
   return (
-    <Section testId="karta-sejf-blokada" nr="02" title="Blokada i schowek" description="Sejf blokuje się sam. Hasło główne nigdy nie opuszcza urządzenia.">
+    <Section testId="vault-lock-card" nr="02" title="Blokada i schowek" description="Sejf blokuje się sam. Hasło główne nigdy nie opuszcza urządzenia.">
       <Row title="Automatyczna blokada" description={`Po ${lockTimeLabel(settings.lockMin)} bez aktywności`}>
         <Pick
           label="Automatyczna blokada"
           width={150}
           value={String(settings.lockMin)}
-          onChange={(v) => void zapisz({ lockMin: Number(v) as VaultSettings["lockMin"] })}
-          options={czasy.map((m) => ({ value: String(m), label: `Po ${lockTimeLabel(m)}` }))}
+          onChange={(v) => void save({ lockMin: Number(v) as VaultSettings["lockMin"] })}
+          options={lockTimes.map((m) => ({ value: String(m), label: `Po ${lockTimeLabel(m)}` }))}
         />
       </Row>
       <Row title="Blokada po zamknięciu karty" description="Po powrocie trzeba wpisać hasło główne">
         <Pill tone="gray">zawsze włączona</Pill>
       </Row>
       <Row title="Czyść schowek" description="Skopiowane hasło znika ze schowka po 30 s">
-        <Toggle label="Czyść schowek" checked={settings.clearClipboard} onChange={(clearClipboard) => void zapisz({ clearClipboard })} />
+        <Toggle label="Czyść schowek" checked={settings.clearClipboard} onChange={(clearClipboard) => void save({ clearClipboard })} />
       </Row>
       <Row title="Pytaj o hasło przy podglądzie" description="Także gdy sejf jest odblokowany; dotyczy też kopiowania">
         <Toggle
           label="Pytaj o hasło przy podglądzie"
           checked={settings.askOnReveal}
-          // Wyłączenie też wymaga hasła, inaczej bramkę zdejmie każdy przy odblokowanym komputerze
+          // Turning it off also requires the password, otherwise anyone at an unlocked computer could remove the gate
           onChange={async (askOnReveal) => {
-            if (!askOnReveal && status !== "unlocked") setBlad("Odblokuj sejf, żeby to wyłączyć.");
-            else if (askOnReveal || (await confirmReveal())) void zapisz({ askOnReveal });
+            if (!askOnReveal && status !== "unlocked") setError("Odblokuj sejf, żeby to wyłączyć.");
+            else if (askOnReveal || (await confirmReveal())) void save({ askOnReveal });
           }}
         />
       </Row>
-      <RowError>{blad}</RowError>
+      <RowError>{error}</RowError>
     </Section>
   );
 }
 
-function HasloGlowne() {
+function MasterPassword() {
   const { status, changePassword } = useVault();
-  const [okno, setOkno] = React.useState(false);
-  // Next chowa opuszczoną trasę razem ze stanem, a okno leży nad trasą, więc przy wyjściu zamykamy je sami
-  React.useLayoutEffect(() => () => setOkno(false), []);
-  const [zmieniono, setZmieniono] = React.useState(false);
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  // Next hides a left route with its state, and the dialog lies above the route, so it is closed here when the screen
+  // is left
+  React.useLayoutEffect(() => () => setDialogOpen(false), []);
+  const [changed, setChanged] = React.useState(false);
 
   return (
-    <Section testId="karta-sejf-haslo" nr="03" title="Hasło główne" description="Inne niż hasło do konta. Zapisane sekrety zostają bez zmian.">
-      <Row title="Hasło główne" description={zmieniono ? "Ostatnia zmiana: przed chwilą" : "Stare kopie zapasowe nadal otwiera stare hasło"}>
+    <Section testId="vault-password-card" nr="03" title="Hasło główne" description="Inne niż hasło do konta. Zapisane sekrety zostają bez zmian.">
+      <Row title="Hasło główne" description={changed ? "Ostatnia zmiana: przed chwilą" : "Stare kopie zapasowe nadal otwiera stare hasło"}>
         <Button
           variant="outline"
           className={BTN_S}
           onClick={() => {
-            setZmieniono(false);
-            setOkno(true);
+            setChanged(false);
+            setDialogOpen(true);
           }}
         >
           <KeyRound aria-hidden="true" className="size-3.5" />
@@ -171,15 +174,15 @@ function HasloGlowne() {
       </Row>
       <Foot
         text={
-          !zmieniono
+          !changed
             ? "min. 12 znaków · zapomnianego hasła głównego nie da się odzyskać"
             : status === "locked"
               ? "Hasło główne zmienione. Odblokuj sejf nowym hasłem."
               : "Hasło główne zmienione."
         }
-        tone={zmieniono ? "ok" : undefined}
+        tone={changed ? "ok" : undefined}
       />
-      {okno && (
+      {dialogOpen && (
         <PasswordDialog
           texts={{
             kk: ":: Sejf · hasło główne",
@@ -194,16 +197,16 @@ function HasloGlowne() {
           min={12}
           minStrength={MASTER_MIN_STRENGTH}
           strength={masterPasswordStrength}
-          strengthLabels={SILA}
+          strengthLabels={STRENGTH_LABELS}
           onSubmit={async (current, next) => {
-            const w = await changePassword(current, next);
-            return w.ok ? { ok: true } : { ok: false, message: w.message, current: w.reason === "wrong" };
+            const result = await changePassword(current, next);
+            return result.ok ? { ok: true } : { ok: false, message: result.message, current: result.reason === "wrong" };
           }}
           onDone={() => {
-            setOkno(false);
-            setZmieniono(true);
+            setDialogOpen(false);
+            setChanged(true);
           }}
-          onClose={() => setOkno(false)}
+          onClose={() => setDialogOpen(false)}
         />
       )}
     </Section>

@@ -111,7 +111,7 @@ export function PasswordDialog({
 }) {
   const router = useRouter();
   const { encrypt, draft, saveDraft, onStaleGeneration, userId } = useVault();
-  const { pending, zapisz: run } = useSave();
+  const { pending, save: run } = useSave();
   const [form, setForm] = useState(initial);
   const [visible, setVisible] = useState(reveal);
   // A password shown once may already have gone to the service

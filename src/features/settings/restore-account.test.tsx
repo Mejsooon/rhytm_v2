@@ -12,7 +12,7 @@ describe("RestoreAccount", () => {
     vi.clearAllMocks();
   });
 
-  it("prośba po 03:41 UTC → usunięcie przy purge następnego dnia po 30 dniach", () => {
+  it("a request after 03:41 UTC: deletion at the purge of the next day after 30 days", () => {
     render(
       <RestoreAccount
         email="ala@example.com"
@@ -23,7 +23,7 @@ describe("RestoreAccount", () => {
     expect(screen.getByText("25.12.2026")).toBeInTheDocument();
   });
 
-  it("prośba przed 03:41 UTC → purge tego samego dnia po 30 dniach", () => {
+  it("a request before 03:41 UTC: purge on the same day after 30 days", () => {
     render(
       <RestoreAccount
         email="ala@example.com"
@@ -34,7 +34,7 @@ describe("RestoreAccount", () => {
     expect(screen.getByText("24.12.2026")).toBeInTheDocument();
   });
 
-  it("data w strefie z profilu", () => {
+  it("the date in the profile's time zone", () => {
     render(
       <RestoreAccount
         email="ala@example.com"
@@ -42,11 +42,11 @@ describe("RestoreAccount", () => {
         timeZone="Pacific/Kiritimati"
       />,
     );
-    // 25.12 03:41 UTC = 25.12 17:41 w UTC+14
+    // 25.12 03:41 UTC = 25.12 17:41 in UTC+14
     expect(screen.getByText("25.12.2026")).toBeInTheDocument();
   });
 
-  it("niepoprawna data → tekst bez daty", () => {
+  it("a bad date: text without a date", () => {
     render(
       <RestoreAccount email="ala@example.com" requestedAt="" timeZone="UTC" />,
     );
@@ -55,7 +55,7 @@ describe("RestoreAccount", () => {
     );
   });
 
-  it("„Przywróć konto” woła akcję i pokazuje jej błąd", async () => {
+  it("\"Przywróć konto\" calls the action and shows its error", async () => {
     restoreAccount.mockResolvedValue({
       ok: false,
       message: "Nie udało się przywrócić konta. Spróbuj ponownie.",
@@ -75,7 +75,7 @@ describe("RestoreAccount", () => {
     );
   });
 
-  it("wyjątek akcji → ogólny komunikat", async () => {
+  it("an action exception gives a general message", async () => {
     restoreAccount.mockRejectedValue(new Error("sieć"));
     const user = userEvent.setup();
     render(

@@ -1,7 +1,7 @@
 "use client";
 
-// Karta „Sesje” (Ustawienia → Konto i bezpieczeństwo): bieżąca sesja z plakietką, inne z „Wyloguj”,
-// w stopce „Wyloguj wszystkie inne”.
+// The sessions card: the current session with a badge, the others with "Wyloguj", and "Wyloguj wszystkie inne" in the
+// footer.
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -30,37 +30,37 @@ export function SessionsCard({
   currentMobile: boolean;
   timeZone: string;
 }) {
-  // Sesje wylogowane w tej wizycie (zanim serwer odświeży listę)
-  const [usuniete, setUsuniete] = React.useState<string[]>([]);
-  const [wszystkieInne, setWszystkieInne] = React.useState(false);
-  const [komunikat, setKomunikat] = React.useState<{
+  // Sessions signed out in this visit (before the server refreshes the list)
+  const [removed, setRemoved] = React.useState<string[]>([]);
+  const [allOthersOut, setAllOthersOut] = React.useState(false);
+  const [notice, setNotice] = React.useState<{
     ok: boolean;
-    tekst: string;
+    text: string;
   } | null>(null);
-  const [pracuje, setPracuje] = React.useState(false);
+  const [working, setWorking] = React.useState(false);
 
-  // Bieżąca: z listy z bazy, a gdy jej tam nie ma (błąd odczytu) — z nagłówka user-agent
-  const biezaca = sessions.find((s) => s.current) ?? {
-    id: "biezaca",
+  // The current one: from the database list, and when it is not there (a read error), from the user-agent header
+  const current = sessions.find((s) => s.current) ?? {
+    id: "current",
     label: currentLabel,
     mobile: currentMobile,
     lastActiveAt: "",
     current: true,
   };
-  const inne = wszystkieInne
+  const others = allOthersOut
     ? []
-    : sessions.filter((s) => !s.current && !usuniete.includes(s.id));
-  // Lista bez bieżącej (JWT bez session_id): nie wiadomo, który wiersz to ta przeglądarka,
-  // więc żaden wiersz nie dostaje „Wyloguj” (baza i tak odmówi: brak_sesji)
-  const bezRozpoznania =
+    : sessions.filter((s) => !s.current && !removed.includes(s.id));
+  // A list without the current one (a JWT without session_id): it is unknown which row is this browser, so no row gets
+  // "Wyloguj" (the database would refuse anyway: `brak_sesji`)
+  const unrecognized =
     sessions.length > 0 && !sessions.some((s) => s.current);
-  // Przy błędzie odczytu nie wiemy, czy są inne sesje — przycisk zostaje aktywny
-  const brakInnych = inne.length === 0 && (!loadError || wszystkieInne);
+  // After a read error it is unknown whether there are other sessions, so the button stays enabled
+  const noOthers = others.length === 0 && (!loadError || allOthersOut);
 
-  // Odmiana: 1 aktywna sesja, 2–4 aktywne sesje (bez 12–14), reszta aktywnych sesji.
-  // Bez rozpoznania bieżąca jest jednym z wierszy listy — nie liczymy jej drugi raz
-  const n = bezRozpoznania ? Math.max(1, inne.length) : inne.length + 1;
-  const liczba =
+  // Polish plural: "1 aktywna sesja", "2–4 aktywne sesje" (not 12–14), otherwise "aktywnych sesji". Without recognition the
+  // current one is one of the list's rows, so it is not counted twice
+  const n = unrecognized ? Math.max(1, others.length) : others.length + 1;
+  const figure =
     n === 1
       ? "1 aktywna sesja"
       : `${n}${
@@ -69,99 +69,99 @@ export function SessionsCard({
             : " aktywnych sesji"
         }`;
 
-  // Ostatnia aktywność w strefie z profilu: „dziś 08:02”, „wczoraj 21:14”, „12.11 08:02”
-  const dzien = new Intl.DateTimeFormat("en-CA", {
+  // Last activity in the profile's time zone: "dziś 08:02", "wczoraj 21:14", "12.11 08:02"
+  const dayFormat = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   });
-  const godzina = new Intl.DateTimeFormat("pl-PL", {
+  const timeFormat = new Intl.DateTimeFormat("pl-PL", {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
   });
-  const dzis = dzien.format(new Date());
-  const [r, m, d] = dzis.split("-").map(Number);
-  const wczoraj = new Date(Date.UTC(r, m - 1, d - 1))
+  const today = dayFormat.format(new Date());
+  const [year, month, day] = today.split("-").map(Number);
+  const yesterday = new Date(Date.UTC(year, month - 1, day - 1))
     .toISOString()
     .slice(0, 10);
 
-  async function wylogujWszystkie() {
-    if (brakInnych || pracuje) return;
-    setPracuje(true);
+  async function signOutOthers() {
+    if (noOthers || working) return;
+    setWorking(true);
     try {
-      const wynik = await signOutOtherSessions();
-      if (wynik.ok) {
-        setWszystkieInne(true);
-        setKomunikat({
+      const result = await signOutOtherSessions();
+      if (result.ok) {
+        setAllOthersOut(true);
+        setNotice({
           ok: true,
-          tekst: "Wylogowano wszystkie inne urządzenia",
+          text: "Wylogowano wszystkie inne urządzenia",
         });
       } else {
-        setKomunikat({
+        setNotice({
           ok: false,
-          tekst: "Nie udało się wylogować innych sesji. Spróbuj ponownie.",
+          text: "Nie udało się wylogować innych sesji. Spróbuj ponownie.",
         });
       }
     } catch {
-      setKomunikat({
+      setNotice({
         ok: false,
-        tekst: "Nie udało się wylogować innych sesji. Spróbuj ponownie.",
+        text: "Nie udało się wylogować innych sesji. Spróbuj ponownie.",
       });
     } finally {
-      setPracuje(false);
+      setWorking(false);
     }
   }
 
-  async function wyloguj(sesja: SessionItem) {
-    if (pracuje) return;
-    setPracuje(true);
+  async function signOut(session: SessionItem) {
+    if (working) return;
+    setWorking(true);
     try {
-      const wynik = await revokeSession(sesja.id);
-      if (wynik.ok) {
-        setUsuniete((u) => [...u, sesja.id]);
-        setKomunikat({ ok: true, tekst: `Wylogowano: ${sesja.label}` });
+      const result = await revokeSession(session.id);
+      if (result.ok) {
+        setRemoved((prev) => [...prev, session.id]);
+        setNotice({ ok: true, text: `Wylogowano: ${session.label}` });
       } else {
-        // Wygasła sesja i tak znika z listy
-        if (wynik.message === "Ta sesja już wygasła.")
-          setUsuniete((u) => [...u, sesja.id]);
-        setKomunikat({ ok: false, tekst: wynik.message });
+        // An expired session disappears from the list anyway
+        if (result.message === "Ta sesja już wygasła.")
+          setRemoved((prev) => [...prev, session.id]);
+        setNotice({ ok: false, text: result.message });
       }
     } catch {
-      setKomunikat({
+      setNotice({
         ok: false,
-        tekst: "Nie udało się wylogować sesji. Spróbuj ponownie.",
+        text: "Nie udało się wylogować sesji. Spróbuj ponownie.",
       });
     } finally {
-      setPracuje(false);
+      setWorking(false);
     }
   }
 
-  const ikona = (mobile: boolean) => <RowIcon>{mobile ? "TEL" : "PC"}</RowIcon>;
-  const ile = inne.length;
+  const icon = (mobile: boolean) => <RowIcon>{mobile ? "TEL" : "PC"}</RowIcon>;
+  const count = others.length;
   return (
-    <Section testId="karta-sesje" nr="04" title="Sesje" description="Urządzenia i przeglądarki, na których jesteś zalogowany." meta={liczba}>
-      <Row title={biezaca.label} description="teraz" icon={ikona(biezaca.mobile)}>
+    <Section testId="sessions-card" nr="04" title="Sesje" description="Urządzenia i przeglądarki, na których jesteś zalogowany." meta={figure}>
+      <Row title={current.label} description="teraz" icon={icon(current.mobile)}>
         <Pill tone="ok" dot>
           Ta sesja
         </Pill>
       </Row>
-      {inne.map((s) => {
-        const kiedy = new Date(s.lastActiveAt);
-        let podpis = "";
-        if (!Number.isNaN(kiedy.getTime())) {
-          const dzienSesji = dzien.format(kiedy);
-          const hh = godzina.format(kiedy);
-          if (dzienSesji === dzis) podpis = `dziś ${hh}`;
-          else if (dzienSesji === wczoraj) podpis = `wczoraj ${hh}`;
-          else podpis = `${dzienSesji.slice(8, 10)}.${dzienSesji.slice(5, 7)} ${hh}`;
+      {others.map((s) => {
+        const lastActive = new Date(s.lastActiveAt);
+        let caption = "";
+        if (!Number.isNaN(lastActive.getTime())) {
+          const sessionDay = dayFormat.format(lastActive);
+          const hh = timeFormat.format(lastActive);
+          if (sessionDay === today) caption = `dziś ${hh}`;
+          else if (sessionDay === yesterday) caption = `wczoraj ${hh}`;
+          else caption = `${sessionDay.slice(8, 10)}.${sessionDay.slice(5, 7)} ${hh}`;
         }
         return (
-          <Row key={s.id} title={s.label} description={podpis} icon={ikona(s.mobile)}>
-            {!bezRozpoznania && (
-              <Button variant="outline" className={BTN_S} aria-label={`Wyloguj: ${s.label}`} disabled={pracuje} onClick={() => void wyloguj(s)}>
+          <Row key={s.id} title={s.label} description={caption} icon={icon(s.mobile)}>
+            {!unrecognized && (
+              <Button variant="outline" className={BTN_S} aria-label={`Wyloguj: ${s.label}`} disabled={working} onClick={() => void signOut(s)}>
                 Wyloguj
               </Button>
             )}
@@ -170,12 +170,12 @@ export function SessionsCard({
       })}
       <Foot
         text={
-          komunikat?.tekst ??
-          (loadError ? "Nie udało się wczytać listy sesji." : ile === 0 ? "brak innych sesji" : plPlural(ile, "inna sesja", "inne sesje", "innych sesji"))
+          notice?.text ??
+          (loadError ? "Nie udało się wczytać listy sesji." : count === 0 ? "brak innych sesji" : plPlural(count, "inna sesja", "inne sesje", "innych sesji"))
         }
-        tone={komunikat ? (komunikat.ok ? "ok" : "bad") : loadError ? "bad" : undefined}
+        tone={notice ? (notice.ok ? "ok" : "bad") : loadError ? "bad" : undefined}
       >
-        <Button variant="outline" className={BTN_S} disabled={brakInnych || pracuje} onClick={() => void wylogujWszystkie()}>
+        <Button variant="outline" className={BTN_S} disabled={noOthers || working} onClick={() => void signOutOthers()}>
           Wyloguj wszystkie inne
         </Button>
       </Foot>

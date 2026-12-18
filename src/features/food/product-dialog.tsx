@@ -55,7 +55,7 @@ export function ProductDialog({
   const [waga, setWaga] = useState(product?.weight ? dec(product.weight, 2) : "");
   const [proba, setProba] = useState(false);
   const [blad, setBlad] = useState("");
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
   const undoToast = useUndoToast();
 
   const tytul = nazwa.trim();

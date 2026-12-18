@@ -26,13 +26,13 @@ vi.mock("next/navigation", () => ({
 import { fakeTable } from "@/test-utils/fake-supabase";
 import { removeAvatar, saveAvatar, saveClock, saveGoals, saveProfile, saveTrackedSports } from "./actions";
 
-const profil = {
+const profile = {
   display_name: "  Ala  ",
   timezone: "Europe/Warsaw",
   weight_kg: 72.5,
   height_cm: "",
 };
-const cele = {
+const goals = {
   sleep_goal_min: 480,
   workouts_goal_on: true,
   km_goal_on: true,
@@ -42,7 +42,7 @@ const cele = {
   week_start: "mon" as const,
 };
 
-describe("ustawienia: akcje", () => {
+describe("settings: actions", () => {
   const update = vi.fn();
   const eq = vi.fn();
 
@@ -54,18 +54,18 @@ describe("ustawienia: akcje", () => {
     eq.mockResolvedValue({ error: null });
   });
 
-  it("saveProfile z wagą 20 → błąd pola, bez update", async () => {
-    const wynik = await saveProfile({ ...profil, weight_kg: 20 });
-    expect(wynik).toEqual({
+  it("saveProfile with weight 20 gives a field error, no update", async () => {
+    const result = await saveProfile({ ...profile, weight_kg: 20 });
+    expect(result).toEqual({
       ok: false,
       message: "Podaj liczbę 30–250.",
     });
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("saveProfile z poprawnymi danymi → update z przyciętą nazwą i odświeżeniem layoutu", async () => {
-    const wynik = await saveProfile(profil);
-    expect(wynik).toEqual({ ok: true });
+  it("saveProfile with valid data updates with the trimmed name and refreshes the layout", async () => {
+    const result = await saveProfile(profile);
+    expect(result).toEqual({ ok: true });
     expect(from).toHaveBeenCalledWith("profiles");
     expect(update).toHaveBeenCalledWith({
       display_name: "Ala",
@@ -77,7 +77,7 @@ describe("ustawienia: akcje", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
   });
 
-  it("saveClock zapisuje format godziny i odświeża layout", async () => {
+  it("saveClock saves the time format and refreshes the layout", async () => {
     expect(await saveClock("12")).toEqual({ ok: true });
     expect(from).toHaveBeenCalledWith("profiles");
     expect(update).toHaveBeenCalledWith({ clock: "12" });
@@ -85,97 +85,97 @@ describe("ustawienia: akcje", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
   });
 
-  it("saveClock z nieznanym formatem → błąd walidacji, bez update", async () => {
-    const wynik = await saveClock("13" as never);
-    expect(wynik.ok).toBe(false);
+  it("saveClock with an unknown format gives a validation error, no update", async () => {
+    const result = await saveClock("13" as never);
+    expect(result.ok).toBe(false);
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("saveClock: błąd bazy → ok: false", async () => {
+  it("saveClock: a database error gives ok: false", async () => {
     eq.mockResolvedValue({ error: { message: "x" } });
     expect(await saveClock("24")).toEqual({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("saveProfile: zmieniona waga przelicza cele makro, ta sama nie; nieudane przeliczenie oddaje starą wagę", async () => {
+  it("saveProfile: a changed weight recomputes macro goals, the same one does not; a failed recompute restores the old weight", async () => {
     refreshGoalAfterWeight.mockResolvedValue({ ok: true });
     from.mockReturnValue(Object.assign(fakeTable({ data: null, single: { weight_kg: 72.5 } }), { update }));
-    expect(await saveProfile(profil)).toEqual({ ok: true });
+    expect(await saveProfile(profile)).toEqual({ ok: true });
     expect(refreshGoalAfterWeight).not.toHaveBeenCalled();
-    expect(await saveProfile({ ...profil, weight_kg: 80 })).toEqual({ ok: true });
+    expect(await saveProfile({ ...profile, weight_kg: 80 })).toEqual({ ok: true });
     expect(refreshGoalAfterWeight).toHaveBeenCalledOnce();
 
     refreshGoalAfterWeight.mockResolvedValue({ ok: false, message: "x" });
-    expect((await saveProfile({ ...profil, weight_kg: 80 })).ok).toBe(false);
+    expect((await saveProfile({ ...profile, weight_kg: 80 })).ok).toBe(false);
     expect(update).toHaveBeenLastCalledWith({ weight_kg: 72.5 });
   });
 
-  it("saveProfile bez sesji → przekierowanie do logowania", async () => {
+  it("saveProfile without a session redirects to sign-in", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
-    await expect(saveProfile(profil)).rejects.toThrow("REDIRECT:/logowanie");
+    await expect(saveProfile(profile)).rejects.toThrow("REDIRECT:/logowanie");
   });
 
-  it("saveProfile: błąd bazy → ok: false z komunikatem ogólnym", async () => {
+  it("saveProfile: a database error gives ok: false with a general message", async () => {
     eq.mockResolvedValue({ error: { message: "x" } });
-    const wynik = await saveProfile(profil);
-    expect(wynik).toEqual({
+    const result = await saveProfile(profile);
+    expect(result).toEqual({
       ok: false,
       message: "Nie udało się zapisać. Spróbuj ponownie.",
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("saveGoals z km 0 → błąd pola, bez update", async () => {
-    const wynik = await saveGoals({ ...cele, weekly_km_goal: 0 });
-    expect(wynik).toEqual({
+  it("saveGoals with 0 km gives a field error, no update", async () => {
+    const result = await saveGoals({ ...goals, weekly_km_goal: 0 });
+    expect(result).toEqual({
       ok: false,
       message: "Podaj liczbę 1–300.",
     });
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("saveGoals z 15 treningami → błąd pola, bez update", async () => {
-    const wynik = await saveGoals({ ...cele, weekly_workouts_goal: 15 });
-    expect(wynik).toEqual({
+  it("saveGoals with 15 workouts gives a field error, no update", async () => {
+    const result = await saveGoals({ ...goals, weekly_workouts_goal: 15 });
+    expect(result).toEqual({
       ok: false,
       message: "Podaj liczbę 1–14.",
     });
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("saveGoals zapisuje tylko podane pola, a km z przecinkiem zamienia na liczbę", async () => {
+  it("saveGoals saves only the given fields and turns km with a comma into a number", async () => {
     expect(await saveGoals({ weekly_km_goal: "22,5" })).toEqual({ ok: true });
     expect(update).toHaveBeenCalledWith({ weekly_km_goal: 22.5 });
     expect(await saveGoals({ sleep_bedtime: "22:30" })).toEqual({ ok: true });
     expect(update).toHaveBeenLastCalledWith({ sleep_bedtime: "22:30" });
   });
 
-  it("saveGoals: nieznane pole odrzucone, a brak obu celów tłumaczy powód z bazy", async () => {
+  it("saveGoals: an unknown field is refused, and missing both goals explains the database reason", async () => {
     expect((await saveGoals({ plan: "pro" } as never)).ok).toBe(false);
     expect(update).not.toHaveBeenCalled();
     eq.mockResolvedValue({ error: { message: 'violates check constraint "profiles_training_goal_on_check"' } });
     expect(await saveGoals({ km_goal_on: false })).toEqual({ ok: false, message: "Zostaw cel treningów albo kilometrów biegu." });
   });
 
-  it("saveGoals zapisuje cel nauki, gdy go podano", async () => {
-    expect(await saveGoals({ ...cele, learn_goal_hours: 7 })).toEqual({ ok: true });
-    expect(update).toHaveBeenCalledWith({ ...cele, learn_goal_hours: 7 });
+  it("saveGoals saves the learning goal when given", async () => {
+    expect(await saveGoals({ ...goals, learn_goal_hours: 7 })).toEqual({ ok: true });
+    expect(update).toHaveBeenCalledWith({ ...goals, learn_goal_hours: 7 });
   });
 
-  it("saveGoals z poprawnymi danymi → update celów", async () => {
-    const wynik = await saveGoals(cele);
-    expect(wynik).toEqual({ ok: true });
-    expect(update).toHaveBeenCalledWith(cele);
+  it("saveGoals with valid data updates the goals", async () => {
+    const result = await saveGoals(goals);
+    expect(result).toEqual({ ok: true });
+    expect(update).toHaveBeenCalledWith(goals);
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
   });
 
-  describe("zdjęcie profilowe", () => {
+  describe("profile photo", () => {
     const select = vi.fn();
     const selectEq = vi.fn();
     const maybeSingle = vi.fn();
 
     beforeEach(() => {
-      // from("profiles"): select("avatar_path").eq().maybeSingle() oraz update().eq()
+      // from("profiles"): select("avatar_path").eq().maybeSingle() and update().eq()
       from.mockReturnValue({ select, update });
       select.mockReturnValue({ eq: selectEq });
       selectEq.mockReturnValue({ maybeSingle });
@@ -186,17 +186,17 @@ describe("ustawienia: akcje", () => {
       remove.mockResolvedValue({ error: null });
     });
 
-    it("saveAvatar: obca ścieżka lub traversal → błąd, bez zapisu i usuwania", async () => {
-      const zle = [
+    it("saveAvatar: a foreign path or traversal gives an error, nothing saved or removed", async () => {
+      const bad = [
         "u2/avatar.png",
         "u1/../u2/avatar.png",
         "u1/avatar.gif",
         "u1/x/avatar.png",
         "../u1/avatar.png",
       ];
-      for (const sciezka of zle) {
-        const wynik = await saveAvatar(sciezka);
-        expect(wynik).toEqual({
+      for (const pathname of bad) {
+        const result = await saveAvatar(pathname);
+        expect(result).toEqual({
           ok: false,
           error: "Nie udało się wgrać zdjęcia.",
         });
@@ -205,16 +205,16 @@ describe("ustawienia: akcje", () => {
       expect(remove).not.toHaveBeenCalled();
     });
 
-    it("saveAvatar: poprawna ścieżka → update avatar_path i odświeżenie layoutu", async () => {
-      const wynik = await saveAvatar("u1/avatar.png");
-      expect(wynik).toEqual({ ok: true });
+    it("saveAvatar: a valid path updates avatar_path and refreshes the layout", async () => {
+      const result = await saveAvatar("u1/avatar.png");
+      expect(result).toEqual({ ok: true });
       expect(update).toHaveBeenCalledWith({ avatar_path: "u1/avatar.png" });
       expect(eq).toHaveBeenCalledWith("user_id", "u1");
       expect(remove).not.toHaveBeenCalled();
       expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
     });
 
-    it("saveAvatar: to samo rozszerzenie co poprzednie → nie usuwa pliku", async () => {
+    it("saveAvatar: the same extension as before keeps the file", async () => {
       maybeSingle.mockResolvedValue({
         data: { avatar_path: "u1/avatar.png" },
         error: null,
@@ -223,62 +223,62 @@ describe("ustawienia: akcje", () => {
       expect(remove).not.toHaveBeenCalled();
     });
 
-    it("saveAvatar: inne rozszerzenie niż poprzednie → usuwa stary plik", async () => {
+    it("saveAvatar: another extension than before removes the old file", async () => {
       maybeSingle.mockResolvedValue({
         data: { avatar_path: "u1/avatar.png" },
         error: null,
       });
-      const wynik = await saveAvatar("u1/avatar.jpg");
-      expect(wynik).toEqual({ ok: true });
+      const result = await saveAvatar("u1/avatar.jpg");
+      expect(result).toEqual({ ok: true });
       expect(remove).toHaveBeenCalledWith(["u1/avatar.png"]);
       expect(update).toHaveBeenCalledWith({ avatar_path: "u1/avatar.jpg" });
     });
 
-    it("saveAvatar: błąd bazy → ok: false, bez odświeżenia", async () => {
+    it("saveAvatar: a database error gives ok: false, no refresh", async () => {
       eq.mockResolvedValue({ error: { message: "x" } });
-      const wynik = await saveAvatar("u1/avatar.png");
-      expect(wynik).toEqual({
+      const result = await saveAvatar("u1/avatar.png");
+      expect(result).toEqual({
         ok: false,
         error: "Nie udało się wgrać zdjęcia.",
       });
       expect(revalidatePath).not.toHaveBeenCalled();
     });
 
-    it("saveAvatar bez sesji → przekierowanie do logowania", async () => {
+    it("saveAvatar without a session redirects to sign-in", async () => {
       getUser.mockResolvedValue({ data: { user: null } });
       await expect(saveAvatar("u1/avatar.png")).rejects.toThrow(
         "REDIRECT:/logowanie",
       );
     });
 
-    it("removeAvatar: usuwa plik z bucketu i zeruje avatar_path", async () => {
+    it("removeAvatar: removes the file from the bucket and clears avatar_path", async () => {
       maybeSingle.mockResolvedValue({
         data: { avatar_path: "u1/avatar.webp" },
         error: null,
       });
-      const wynik = await removeAvatar();
-      expect(wynik).toEqual({ ok: true });
+      const result = await removeAvatar();
+      expect(result).toEqual({ ok: true });
       expect(remove).toHaveBeenCalledWith(["u1/avatar.webp"]);
       expect(update).toHaveBeenCalledWith({ avatar_path: null });
       expect(eq).toHaveBeenCalledWith("user_id", "u1");
       expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
     });
 
-    it("removeAvatar: błąd usuwania pliku → ok: false, avatar_path bez zmian", async () => {
+    it("removeAvatar: a failed file removal gives ok: false, avatar_path unchanged", async () => {
       maybeSingle.mockResolvedValue({
         data: { avatar_path: "u1/avatar.webp" },
         error: null,
       });
       remove.mockResolvedValue({ error: { message: "x" } });
-      const wynik = await removeAvatar();
-      expect(wynik).toEqual({
+      const result = await removeAvatar();
+      expect(result).toEqual({
         ok: false,
         error: "Nie udało się usunąć zdjęcia.",
       });
       expect(update).not.toHaveBeenCalled();
     });
 
-    it("removeAvatar bez sesji → przekierowanie do logowania", async () => {
+    it("removeAvatar without a session redirects to sign-in", async () => {
       getUser.mockResolvedValue({ data: { user: null } });
       await expect(removeAvatar()).rejects.toThrow("REDIRECT:/logowanie");
     });
@@ -297,32 +297,32 @@ describe("saveTrackedSports", () => {
     eq.mockResolvedValue({ error: null });
   });
 
-  it("zapisuje śledzone sporty i odświeża layout", async () => {
-    const sporty = { run: { on: true, goal: null }, "pole dance": { on: true, goal: 2 } };
-    expect(await saveTrackedSports(sporty)).toEqual({ ok: true });
+  it("saves tracked sports and refreshes the layout", async () => {
+    const sports = { run: { on: true, goal: null }, "pole dance": { on: true, goal: 2 } };
+    expect(await saveTrackedSports(sports)).toEqual({ ok: true });
     expect(from).toHaveBeenCalledWith("profiles");
-    expect(update).toHaveBeenCalledWith({ tracked_sports: sporty });
+    expect(update).toHaveBeenCalledWith({ tracked_sports: sports });
     expect(eq).toHaveBeenCalledWith("user_id", "u1");
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
   });
 
-  it("odrzuca zaznaczenie bez żadnego sportu", async () => {
-    const wynik = await saveTrackedSports({ run: { on: false, goal: null }, gym: { on: false, goal: null } });
-    expect(wynik).toEqual({ ok: false, message: "Zaznacz co najmniej jeden sport." });
+  it("refuses a selection without any sport", async () => {
+    const result = await saveTrackedSports({ run: { on: false, goal: null }, gym: { on: false, goal: null } });
+    expect(result).toEqual({ ok: false, message: "Zaznacz co najmniej jeden sport." });
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("odrzuca cel 0 i 15", async () => {
+  it("refuses goals 0 and 15", async () => {
     for (const goal of [0, 15]) {
-      const wynik = await saveTrackedSports({ tenis: { on: true, goal } });
-      expect(wynik.ok).toBe(false);
+      const result = await saveTrackedSports({ tenis: { on: true, goal } });
+      expect(result.ok).toBe(false);
     }
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("odrzuca zbyt długą nazwę sportu", async () => {
-    const wynik = await saveTrackedSports({ ["x".repeat(41)]: { on: true, goal: null } });
-    expect(wynik.ok).toBe(false);
+  it("refuses a sport name that is too long", async () => {
+    const result = await saveTrackedSports({ ["x".repeat(41)]: { on: true, goal: null } });
+    expect(result.ok).toBe(false);
     expect(update).not.toHaveBeenCalled();
   });
 });

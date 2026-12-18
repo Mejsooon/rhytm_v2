@@ -57,7 +57,7 @@ function SleepForm({ onOpenChange, date: dataStartowa, logs, goalMin, clock, tod
   // Błąd godzin jest ogłaszany dopiero po próbie zapisu, nie w trakcie pisania
   const [proba, setProba] = useState(false);
   const [blad, setBlad] = useState("");
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
   const undoToast = useUndoToast();
 
   // Każda noc pokazuje swój szkic albo zapisany wpis. Między nocami bez wpisu wpisane wartości przechodzą dalej

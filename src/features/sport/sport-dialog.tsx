@@ -71,7 +71,7 @@ export function useSave(flush?: () => Promise<boolean>) {
     }
     return w;
   }
-  return { pending, zapisz };
+  return { pending, save: zapisz };
 }
 
 // Otwarte okna od wierzchniego: gdzie wróci fokus, ramka okna i okno pod spodem

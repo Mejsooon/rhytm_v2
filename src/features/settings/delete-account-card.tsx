@@ -1,6 +1,7 @@
 "use client";
 
-// Karta „Usuń konto”: oś trzech etapów i okno z potwierdzeniem słowem USUŃ. Konto da się przywrócić przez 30 dni (decyzja C2).
+// The delete account card: a three-stage timeline and a dialog confirmed with the word "USUŃ". The account can be
+// restored for 30 days (decision C2).
 import * as React from "react";
 import { unstable_rethrow } from "next/navigation";
 
@@ -12,54 +13,55 @@ import { cn } from "@/lib/utils";
 import { requestAccountDeletion } from "./account-actions";
 import { BTN_DNG, Foot, Section } from "./section";
 
-const ETAPY = [
-  { kiedy: "Od razu", opis: "Konto wyłączone. Wylogujemy Cię wszędzie i usuniemy zdjęcie profilowe." },
-  { kiedy: "Przez 30 dni", opis: "Zaloguj się, a konto wróci ze wszystkimi danymi." },
-  { kiedy: "Po 30 dniach", opis: "Strony, sejf i dane modułów znikną na stałe." },
+const STAGES = [
+  { when: "Od razu", note: "Konto wyłączone. Wylogujemy Cię wszędzie i usuniemy zdjęcie profilowe." },
+  { when: "Przez 30 dni", note: "Zaloguj się, a konto wróci ze wszystkimi danymi." },
+  { when: "Po 30 dniach", note: "Strony, sejf i dane modułów znikną na stałe." },
 ];
 
 export function DeleteAccountCard() {
-  const [okno, setOkno] = React.useState(false);
-  // Okno leży nad trasą, a Next chowa trasę razem ze stanem, więc przy wyjściu zamykamy je sami
-  React.useLayoutEffect(() => () => setOkno(false), []);
-  const [slowo, setSlowo] = React.useState("");
-  const [blad, setBlad] = React.useState<string | null>(null);
-  const [trwa, startTransition] = React.useTransition();
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  // The dialog lies above the route, and Next hides the route with its state, so it is closed here when the screen is
+  // left
+  React.useLayoutEffect(() => () => setDialogOpen(false), []);
+  const [word, setWord] = React.useState("");
+  const [error, setError] = React.useState<string | null>(null);
+  const [pending, startTransition] = React.useTransition();
   const id = React.useId();
-  // Jak w makiecie: trim + wielkie litery („ usuń ” też przechodzi)
-  const zgodne = matchesWord(slowo, "USUŃ");
+  // As in the mockup: trimmed and upper case (" usuń " passes too)
+  const matches = matchesWord(word, "USUŃ");
 
-  function usun() {
-    if (!zgodne || trwa) return;
-    setBlad(null);
+  function remove() {
+    if (!matches || pending) return;
+    setError(null);
     startTransition(async () => {
       try {
-        // Sukces kończy się przekierowaniem na /logowanie?konto=usuniete
-        const wynik = await requestAccountDeletion(slowo);
-        if (wynik && !wynik.ok) setBlad(wynik.message);
+        // Success ends with a redirect to `/logowanie?konto=usuniete`
+        const result = await requestAccountDeletion(word);
+        if (result && !result.ok) setError(result.message);
       } catch (e) {
-        // Przekierowanie z akcji obsługuje Next; tu zostaje błąd sieci
+        // Next handles the redirect from the action; what is left here is a network error
         unstable_rethrow(e);
-        setBlad("Nie udało się usunąć konta. Spróbuj ponownie.");
+        setError("Nie udało się usunąć konta. Spróbuj ponownie.");
       }
     });
   }
 
   return (
-    <Section testId="karta-usun-konto" nr="06" title="Usuń konto" description="Masz 30 dni na zmianę decyzji. Potem danych nie da się odzyskać.">
+    <Section testId="delete-account-card" nr="06" title="Usuń konto" description="Masz 30 dni na zmianę decyzji. Potem danych nie da się odzyskać.">
       <ol aria-label="Co się stanie po usunięciu konta" className="m-0 grid list-none grid-cols-3 gap-4 border-t border-black/[.07] px-6 py-5">
-        {ETAPY.map((e, i) => (
+        {STAGES.map((e, i) => (
           <li
-            key={e.kiedy}
+            key={e.when}
             className={cn(
               "relative flex min-w-0 flex-col gap-1 border-t-2 border-[#e4e4e7] pt-4 before:absolute before:-top-2 before:left-0 before:size-3.5 before:rounded-[2px] before:border-2 before:border-[#a1a1aa] before:bg-white before:content-['']",
               i === 0 && "border-[#b42318] before:border-[#b42318]",
             )}
           >
             <span className="kk">
-              <b>{e.kiedy}</b>
+              <b>{e.when}</b>
             </span>
-            <span className="text-[12.5px] leading-[17px] text-muted-foreground">{e.opis}</span>
+            <span className="text-[12.5px] leading-[17px] text-muted-foreground">{e.note}</span>
           </li>
         ))}
       </ol>
@@ -68,25 +70,25 @@ export function DeleteAccountCard() {
           variant="outline"
           className={BTN_DNG}
           onClick={() => {
-            setSlowo("");
-            setBlad(null);
-            setOkno(true);
+            setWord("");
+            setError(null);
+            setDialogOpen(true);
           }}
         >
           Usuń konto…
         </Button>
       </Foot>
-      {okno && (
+      {dialogOpen && (
         <SportDialog
           kk=":: Konto · usunięcie"
           title="Usunąć konto?"
           description="Konto zostanie wyłączone od razu. Przez 30 dni możesz je przywrócić, logując się."
           narrow
           closable={false}
-          pending={trwa}
-          onClose={() => setOkno(false)}
+          pending={pending}
+          onClose={() => setDialogOpen(false)}
           actions={
-            <Button variant="destructive" className="bg-[#b42318] hover:bg-[#912018]" disabled={!zgodne || trwa} onClick={usun}>
+            <Button variant="destructive" className="bg-[#b42318] hover:bg-[#912018]" disabled={!matches || pending} onClick={remove}>
               Usuń konto
             </Button>
           }
@@ -95,7 +97,7 @@ export function DeleteAccountCard() {
             className={FLD}
             onSubmit={(e) => {
               e.preventDefault();
-              usun();
+              remove();
             }}
           >
             <label htmlFor={id} className={LBL}>
@@ -104,18 +106,18 @@ export function DeleteAccountCard() {
             <Input
               id={id}
               autoComplete="off"
-              value={slowo}
-              aria-invalid={(slowo !== "" && !zgodne) || undefined}
-              aria-describedby={blad ? `${id}-b` : undefined}
+              value={word}
+              aria-invalid={(word !== "" && !matches) || undefined}
+              aria-describedby={error ? `${id}-b` : undefined}
               onChange={(e) => {
-                setSlowo(e.target.value);
-                setBlad(null);
+                setWord(e.target.value);
+                setError(null);
               }}
               className={cn(POLE, "w-full")}
             />
-            {blad && (
+            {error && (
               <p id={`${id}-b`} role="alert" className={FERR}>
-                {blad}
+                {error}
               </p>
             )}
           </form>

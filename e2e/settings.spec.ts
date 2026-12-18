@@ -42,10 +42,10 @@ test.describe("ustawienia ogólne", () => {
     const zapis = () => poZapisie(page);
 
     // Karta Profil: zdjęcia nie ma (samo wgrywanie wymaga Storage, którego CI nie ma)
-    await expect(karta("karta-profil").getByText(/Bez zdjęcia pokażemy inicjał/)).toBeVisible();
-    await expect(karta("karta-profil").getByRole("button", { name: "Wgraj zdjęcie" })).toBeVisible();
-    await expect(karta("karta-profil").getByRole("button", { name: "Usuń" })).toHaveCount(0);
-    await Promise.all([zapis(), karta("karta-profil").getByLabel("Wyświetlana nazwa").fill("Nowa Nazwa")]);
+    await expect(karta("profile-card").getByText(/Bez zdjęcia pokażemy inicjał/)).toBeVisible();
+    await expect(karta("profile-card").getByRole("button", { name: "Wgraj zdjęcie" })).toBeVisible();
+    await expect(karta("profile-card").getByRole("button", { name: "Usuń" })).toHaveCount(0);
+    await Promise.all([zapis(), karta("profile-card").getByLabel("Wyświetlana nazwa").fill("Nowa Nazwa")]);
     await expect(page.getByText("Zapisano · przed chwilą")).toBeVisible();
 
     // Cel snu 8 h → „+” → 8 h 15 min, treningi 3 → 4
@@ -58,21 +58,21 @@ test.describe("ustawienia ogólne", () => {
 
     // Sport: wyłączone bieganie nie ma celu kilometrów; ostatniego sportu nie da się wyłączyć
     await expect(licznik("Kilometry biegu w tygodniu")).toContainText("25 km");
-    const bieganie = karta("karta-sport").getByRole("switch", { name: "Bieganie" });
+    const bieganie = karta("sport-card").getByRole("switch", { name: "Bieganie" });
     await Promise.all([zapis(), bieganie.click()]);
     await expect(licznik("Kilometry biegu w tygodniu")).toHaveCount(0);
 
     // Po odświeżeniu wszystko z bazy, nazwa także w pasku bocznym
     await page.reload();
-    await expect(karta("karta-profil").getByLabel("Wyświetlana nazwa")).toHaveValue("Nowa Nazwa");
+    await expect(karta("profile-card").getByLabel("Wyświetlana nazwa")).toHaveValue("Nowa Nazwa");
     await expect(page.getByRole("navigation", { name: "Główna nawigacja" }).getByText("Nowa Nazwa")).toBeVisible();
     await expect(licznik("Cel snu")).toContainText("8 h 15 min");
     await expect(licznik("Treningi w tygodniu")).toContainText("4 treningi");
     await expect(bieganie).toHaveAttribute("aria-checked", "false");
 
     // Waga poza zakresem: komunikat przy polu i brak zapisu
-    await karta("karta-profil").getByLabel("Waga").fill("20");
-    await expect(karta("karta-profil").getByText("Podaj liczbę 30–250.")).toBeVisible();
+    await karta("profile-card").getByLabel("Waga").fill("20");
+    await expect(karta("profile-card").getByText("Podaj liczbę 30–250.")).toBeVisible();
     await page.waitForTimeout(1500);
     const { data } = await adminClient().from("profiles").select("weight_kg, sleep_goal_min").eq("user_id", userId).single();
     expect(data).toEqual({ weight_kg: null, sleep_goal_min: 495 });
@@ -87,7 +87,7 @@ test.describe("ustawienia ogólne", () => {
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/ogolne");
-    const karta = page.getByTestId("karta-wyglad");
+    const karta = page.getByTestId("appearance-card");
     const g24 = karta.getByRole("radio", { name: "24 h", exact: true });
     const g12 = karta.getByRole("radio", { name: "12 h", exact: true });
     await expect(g24).toHaveAttribute("aria-checked", "true");
@@ -98,7 +98,7 @@ test.describe("ustawienia ogólne", () => {
 
     await page.reload();
     await expect(
-      page.getByTestId("karta-wyglad").getByRole("radio", { name: "12 h", exact: true }),
+      page.getByTestId("appearance-card").getByRole("radio", { name: "12 h", exact: true }),
     ).toHaveAttribute("aria-checked", "true");
     const { data } = await adminClient().from("profiles").select("clock").eq("user_id", userId).single();
     expect(data?.clock).toBe("12");
@@ -115,7 +115,7 @@ test.describe("ustawienia ogólne", () => {
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/konto");
-    const karta = page.getByTestId("karta-email").filter({ visible: true });
+    const karta = page.getByTestId("email-card").filter({ visible: true });
     await expect(karta.getByText(stary.toLowerCase())).toBeVisible();
     await karta.getByRole("button", { name: "Zmień e-mail" }).click();
     await karta.getByLabel("Nowy e-mail").fill(nowy);
@@ -130,7 +130,7 @@ test.describe("ustawienia ogólne", () => {
     await expect(page).toHaveURL(/\/ustawienia\/konto\?email=potwierdzono$/);
     await expect(
       page
-        .getByTestId("karta-email").filter({ visible: true })
+        .getByTestId("email-card").filter({ visible: true })
         .getByText(
           "Link potwierdzony. Kliknij jeszcze link na drugim adresie.",
         ),
@@ -138,7 +138,7 @@ test.describe("ustawienia ogólne", () => {
     await page.goto(linkNowy);
     await expect(page).toHaveURL(/\/ustawienia\/konto\?email=potwierdzono$/);
     await expect(
-      page.getByTestId("karta-email").filter({ visible: true }).getByText(nowy.toLowerCase()),
+      page.getByTestId("email-card").filter({ visible: true }).getByText(nowy.toLowerCase()),
     ).toBeVisible();
   });
 
@@ -152,7 +152,7 @@ test.describe("ustawienia ogólne", () => {
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/konto");
-    const karta = page.getByTestId("karta-usun-konto").filter({ visible: true });
+    const karta = page.getByTestId("delete-account-card").filter({ visible: true });
     await expect(
       karta.getByText(/Masz 30 dni na zmianę decyzji|usunięte na stałe po 30 dniach/).filter({ visible: true }),
     ).toBeVisible();
@@ -199,7 +199,7 @@ test.describe("ustawienia ogólne", () => {
     );
     await page.goto("/ustawienia/konto");
     await expect(
-      page.getByTestId("karta-email").filter({ visible: true }).getByText(email.toLowerCase()),
+      page.getByTestId("email-card").filter({ visible: true }).getByText(email.toLowerCase()),
     ).toBeVisible();
     await page.goto("/konto-usuniete");
     await expect(page).toHaveURL(/\/dzis$/);
@@ -239,7 +239,7 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/konto");
-    const karta = page.getByTestId("karta-haslo").filter({ visible: true });
+    const karta = page.getByTestId("password-card").filter({ visible: true });
     await karta.getByRole("button", { name: "Zmień hasło…" }).click();
     const okno = page.getByRole("dialog", { name: "Zmień hasło do konta" });
     const nowe = randomPassword();
@@ -296,7 +296,7 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
     await expect(windows.strona).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/konto");
-    const sesje = page.getByTestId("karta-sesje");
+    const sesje = page.getByTestId("sessions-card");
     await expect(sesje.getByText("3 aktywne sesje")).toBeVisible();
     await expect(sesje.getByText("Ta sesja", { exact: true })).toBeVisible();
     await expect(sesje.getByText("Safari · iPhone")).toBeVisible();
@@ -311,11 +311,11 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
     ).toBeVisible();
     await page.reload();
     await expect(
-      page.getByTestId("karta-sesje").getByText("Safari · iPhone"),
+      page.getByTestId("sessions-card").getByText("Safari · iPhone"),
     ).toHaveCount(0);
 
     // Wszystkie inne
-    const sesje2 = page.getByTestId("karta-sesje");
+    const sesje2 = page.getByTestId("sessions-card");
     await sesje2
       .getByRole("button", { name: "Wyloguj wszystkie inne" })
       .click();
@@ -323,7 +323,7 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
       sesje2.getByText("Wylogowano wszystkie inne urządzenia"),
     ).toBeVisible();
     await page.reload();
-    const sesje3 = page.getByTestId("karta-sesje");
+    const sesje3 = page.getByTestId("sessions-card");
     await expect(sesje3.getByText("1 aktywna sesja")).toBeVisible();
     await expect(sesje3.getByText("Firefox · Windows")).toHaveCount(0);
     await expect(
@@ -346,7 +346,7 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/konto");
-    const karta = page.getByTestId("karta-eksport");
+    const karta = page.getByTestId("export-card");
     await expect(karta.getByText("Ostatni eksport: nigdy")).toBeVisible();
     const [pobranie] = await Promise.all([
       page.waitForEvent("download"),
