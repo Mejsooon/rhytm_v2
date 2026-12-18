@@ -21,14 +21,14 @@ vi.mock("next/cache", () => ({ revalidatePath }));
 import { changeOccurrence, createBlock, loadMoveBusy } from "./actions";
 import { expandOccurrences } from "./occurrences";
 
-const BLAD = "Nie udało się zapisać. Spróbuj ponownie.";
-const ID_BLOKU = "b1000000-0000-4000-8000-000000000001";
-const PROJEKT = "a1000000-0000-4000-8000-000000000001";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const BLOCK_ID = "b1000000-0000-4000-8000-000000000001";
+const PROJECT_ID = "a1000000-0000-4000-8000-000000000001";
 
-const wejscie = {
+const input = {
   title: "Nauka",
   categoryId: null,
-  date: "2026-11-17", // wtorek
+  date: "2026-11-17", // Tuesday
   startMin: 480,
   durationMin: 60,
   recurrence: null,
@@ -36,8 +36,8 @@ const wejscie = {
   remind: true,
 };
 
-// Cykliczny blok dzienny od 1 listopada
-const blok = {
+// A daily series from 1 November
+const block = {
   id: "b1000000-0000-4000-8000-000000000001",
   user_id: "u1",
   title: "Nauka",
@@ -70,52 +70,52 @@ beforeEach(() => {
     tasks: fakeTable(),
     block_exceptions: fakeTable({ data: [] }),
     block_statuses: fakeTable(),
-    projects: fakeTable({ single: { id: PROJEKT } }),
+    projects: fakeTable({ single: { id: PROJECT_ID } }),
   };
-  from.mockImplementation((nazwa: string) => tables[nazwa]);
-  rpc.mockResolvedValue({ data: "nowy", error: null });
+  from.mockImplementation((name: string) => tables[name]);
+  rpc.mockResolvedValue({ data: "new", error: null });
 });
 
 describe("createBlock", () => {
-  it("bez sesji przekierowuje na /logowanie", async () => {
+  it("redirects to /logowanie without a session", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
-    await expect(createBlock(wejscie)).rejects.toThrow("REDIRECT:/logowanie");
+    await expect(createBlock(input)).rejects.toThrow("REDIRECT:/logowanie");
   });
 
-  it("until przed datą startu → ok: false, bez insert", async () => {
-    const w = await createBlock({
-      ...wejscie,
+  it("until before the start date → ok: false, no insert", async () => {
+    const result = await createBlock({
+      ...input,
       recurrence: { freq: "daily", until: "2026-11-16" },
     });
-    expect(w).toEqual({
+    expect(result).toEqual({
       ok: false,
       message: "Koniec powtarzania nie może być przed początkiem.",
     });
     expect(tables.blocks.insert).not.toHaveBeenCalled();
   });
 
-  it("pusty tytuł i za krótki czas → ok: false, bez insert", async () => {
-    expect((await createBlock({ ...wejscie, title: "  " })).ok).toBe(false);
-    expect((await createBlock({ ...wejscie, durationMin: 10 })).ok).toBe(false);
+  it("an empty title or too short a duration → ok: false, no insert", async () => {
+    expect((await createBlock({ ...input, title: "  " })).ok).toBe(false);
+    expect((await createBlock({ ...input, durationMin: 10 })).ok).toBe(false);
     expect(tables.blocks.insert).not.toHaveBeenCalled();
   });
 
-  it("kategoria systemowa → ok: false, bez insert", async () => {
+  it("a system category → ok: false, no insert", async () => {
     tables.categories = fakeTable({
       single: { id: "c1000000-0000-4000-8000-000000000001", is_system: true },
     });
-    const w = await createBlock({
-      ...wejscie,
+    const result = await createBlock({
+      ...input,
       categoryId: "c1000000-0000-4000-8000-000000000001",
     });
-    expect(w.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(tables.blocks.insert).not.toHaveBeenCalled();
   });
 
-  it("poprawny blok → insert ze strefą z profilu, revalidate", async () => {
+  it("a valid block → insert with the profile time zone, revalidate", async () => {
     tables.profiles = fakeTable({ single: { timezone: "Europe/Berlin" } });
-    const w = await createBlock(wejscie);
-    expect(w).toEqual({ ok: true, id: "b1000000-0000-4000-8000-000000000001" });
+    const result = await createBlock(input);
+    expect(result).toEqual({ ok: true, id: "b1000000-0000-4000-8000-000000000001" });
     expect(tables.blocks.insert).toHaveBeenCalledWith(
       expect.objectContaining({
         user_id: "u1",
@@ -128,27 +128,26 @@ describe("createBlock", () => {
         remind: true,
       }),
     );
-    for (const trasa of ["/kalendarz", "/dzis", "/nawyki", "/nauka", "/nauka/kursy", "/projekty"])
-      expect(revalidatePath).toHaveBeenCalledWith(trasa);
+    for (const route of ["/kalendarz", "/dzis", "/nawyki", "/nauka", "/nauka/kursy", "/projekty"])
+      expect(revalidatePath).toHaveBeenCalledWith(route);
     expect(revalidatePath).toHaveBeenCalledWith("/projekty/[id]", "page");
   });
 
-  it("błąd zapisu → komunikat", async () => {
+  it("a save error → message", async () => {
     tables.blocks = fakeTable({ error: { message: "boom" } });
-    expect(await createBlock(wejscie)).toEqual({ ok: false, message: BLAD });
+    expect(await createBlock(input)).toEqual({ ok: false, message: SAVE_ERROR });
   });
 
-  it("weekdays zaczęte w sobotę startuje w najbliższy poniedziałek", async () => {
+  it("weekdays starting on a Saturday begin on the next Monday", async () => {
     await createBlock({
-      ...wejscie,
-      date: "2026-11-21", // sobota
+      ...input,
+      date: "2026-11-21", // Saturday
       recurrence: { freq: "weekdays" },
       tasks: ["A"],
     });
     expect(tables.blocks.insert).toHaveBeenCalledWith(
       expect.objectContaining({ start_local: "2026-11-23T08:00:00" }),
     );
-    // zadanie ląduje w pierwszym prawdziwym wystąpieniu
     expect(tables.tasks.insert).toHaveBeenCalledWith([
       expect.objectContaining({
         occurrence_date: "2026-11-23",
@@ -157,8 +156,8 @@ describe("createBlock", () => {
     ]);
   });
 
-  it("tasks: ['A','B'] wstawia 2 zadania z occurrence_date = date", async () => {
-    await createBlock({ ...wejscie, tasks: ["A", "B"] });
+  it("tasks: ['A','B'] inserts 2 tasks with occurrence_date = date", async () => {
+    await createBlock({ ...input, tasks: ["A", "B"] });
     expect(tables.tasks.insert).toHaveBeenCalledWith([
       expect.objectContaining({
         user_id: "u1",
@@ -175,118 +174,118 @@ describe("createBlock", () => {
     ]);
   });
 
-  it("projekt → blok przypięty z podanym pochodzeniem; tylko projekty w toku i planowane spoza Kosza", async () => {
-    const w = await createBlock({ ...wejscie, project: { id: PROJEKT, origin: "project" } });
-    expect(w.ok).toBe(true);
+  it("project → the block is linked with the given origin; only projects in progress or planned and outside the Trash", async () => {
+    const result = await createBlock({ ...input, project: { id: PROJECT_ID, origin: "project" } });
+    expect(result.ok).toBe(true);
     expect(tables.projects.is).toHaveBeenCalledWith("deleted_at", null);
     expect(tables.projects.in).toHaveBeenCalledWith("status", ["wip", "plan"]);
-    expect(rpc).toHaveBeenCalledWith("set_block_project", { p_block: ID_BLOKU, p_project: PROJEKT, p_origin: "project" });
+    expect(rpc).toHaveBeenCalledWith("set_block_project", { p_block: BLOCK_ID, p_project: PROJECT_ID, p_origin: "project" });
   });
 
-  it("bez projektu nie rusza powiązań", async () => {
-    await createBlock(wejscie);
-    await createBlock({ ...wejscie, project: null });
+  it("without a project the links stay untouched", async () => {
+    await createBlock(input);
+    await createBlock({ ...input, project: null });
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("cudzy, usunięty albo zakończony projekt → błąd, bez insert", async () => {
+  it("someone else's, a deleted or a finished project → error, no insert", async () => {
     tables.projects = fakeTable({ single: null });
-    const w = await createBlock({ ...wejscie, project: { id: PROJEKT, origin: "calendar" } });
-    expect(w).toEqual({ ok: false, message: "Wybierz inny projekt." });
+    const result = await createBlock({ ...input, project: { id: PROJECT_ID, origin: "calendar" } });
+    expect(result).toEqual({ ok: false, message: "Wybierz inny projekt." });
     expect(tables.blocks.insert).not.toHaveBeenCalled();
   });
 
-  it("pochodzenie „series” przy tworzeniu → odrzucone", async () => {
-    const w = await createBlock({ ...wejscie, project: { id: PROJEKT, origin: "series" as never } });
-    expect(w.ok).toBe(false);
+  it("the \"series\" origin is rejected when creating", async () => {
+    const result = await createBlock({ ...input, project: { id: PROJECT_ID, origin: "series" as never } });
+    expect(result.ok).toBe(false);
     expect(tables.blocks.insert).not.toHaveBeenCalled();
   });
 
-  it("błąd powiązania z projektem → blok skasowany, komunikat", async () => {
+  it("an error linking the project → the block is deleted, message", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "x" } });
-    const w = await createBlock({ ...wejscie, project: { id: PROJEKT, origin: "calendar" } });
-    expect(w).toEqual({ ok: false, message: BLAD });
+    const result = await createBlock({ ...input, project: { id: PROJECT_ID, origin: "calendar" } });
+    expect(result).toEqual({ ok: false, message: SAVE_ERROR });
     expect(tables.blocks.delete).toHaveBeenCalled();
-    expect(tables.blocks.eq).toHaveBeenCalledWith("id", ID_BLOKU);
+    expect(tables.blocks.eq).toHaveBeenCalledWith("id", BLOCK_ID);
   });
 });
 
-describe("changeOccurrence: projekt", () => {
-  const zmien = (scope: "this" | "following" | "all", project: { id: string; origin: "series" | "project" | "calendar" } | null | undefined) =>
-    changeOccurrence({ blockId: ID_BLOKU, date: "2026-11-10", scope, patch: { title: "Inny", ...(project === undefined ? {} : { project }) } });
+describe("changeOccurrence: project", () => {
+  const change = (scope: "this" | "following" | "all", project: { id: string; origin: "series" | "project" | "calendar" } | null | undefined) =>
+    changeOccurrence({ blockId: BLOCK_ID, date: "2026-11-10", scope, patch: { title: "Inny", ...(project === undefined ? {} : { project }) } });
 
   beforeEach(() => {
-    tables.blocks = fakeTable({ data: [{ id: blok.id }], single: blok });
+    tables.blocks = fakeTable({ data: [{ id: block.id }], single: block });
   });
 
-  it("wszystkie → przypięcie z pochodzeniem, potem zmiana bloku", async () => {
-    expect((await zmien("all", { id: PROJEKT, origin: "series" })).ok).toBe(true);
-    expect(rpc).toHaveBeenCalledWith("set_block_project", { p_block: ID_BLOKU, p_project: PROJEKT, p_origin: "series" });
+  it("all → linked with the origin, then the block is changed", async () => {
+    expect((await change("all", { id: PROJECT_ID, origin: "series" })).ok).toBe(true);
+    expect(rpc).toHaveBeenCalledWith("set_block_project", { p_block: BLOCK_ID, p_project: PROJECT_ID, p_origin: "series" });
     expect(rpc.mock.invocationCallOrder[0]).toBeLessThan(tables.blocks.update.mock.invocationCallOrder[0]);
     expect(tables.blocks.update.mock.calls[0][0]).not.toHaveProperty("project");
   });
 
-  it("project: null odpina", async () => {
-    expect((await zmien("all", null)).ok).toBe(true);
-    expect(rpc).toHaveBeenCalledWith("set_block_project", { p_block: ID_BLOKU, p_project: null, p_origin: null });
+  it("project: null unlinks", async () => {
+    expect((await change("all", null)).ok).toBe(true);
+    expect(rpc).toHaveBeenCalledWith("set_block_project", { p_block: BLOCK_ID, p_project: null, p_origin: null });
   });
 
-  it("zmiana innych pól nie rusza projektu", async () => {
-    expect((await zmien("all", undefined)).ok).toBe(true);
+  it("changing other fields leaves the project alone", async () => {
+    expect((await change("all", undefined)).ok).toBe(true);
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("błąd przypięcia → blok i zadania nietknięte, więc ponowienie nie przesunie serii drugi raz", async () => {
-    tables.blocks = fakeTable({ data: [{ id: blok.id }], single: { ...blok, recurrence: { freq: "weekly" }, start_local: "2026-12-07T08:00:00" } });
+  it("a linking error → block and tasks untouched, so a retry does not move the series twice", async () => {
+    tables.blocks = fakeTable({ data: [{ id: block.id }], single: { ...block, recurrence: { freq: "weekly" }, start_local: "2026-12-07T08:00:00" } });
     rpc.mockResolvedValue({ data: null, error: { message: "x" } });
-    const w = await changeOccurrence({
-      blockId: ID_BLOKU,
+    const result = await changeOccurrence({
+      blockId: BLOCK_ID,
       date: "2026-12-14",
       scope: "all",
-      patch: { date: "2026-12-21", project: { id: PROJEKT, origin: "calendar" } },
+      patch: { date: "2026-12-21", project: { id: PROJECT_ID, origin: "calendar" } },
     });
-    expect(w).toEqual({ ok: false, message: BLAD });
+    expect(result).toEqual({ ok: false, message: SAVE_ERROR });
     expect(rpc).toHaveBeenCalledOnce();
     expect(tables.blocks.update).not.toHaveBeenCalled();
     expect(tables.tasks.delete).not.toHaveBeenCalled();
   });
 
-  it("koniec powtarzania przed początkiem → projekt nietknięty", async () => {
-    const w = await changeOccurrence({
-      blockId: ID_BLOKU,
+  it("repetition ending before it starts → the project is untouched", async () => {
+    const result = await changeOccurrence({
+      blockId: BLOCK_ID,
       date: "2026-11-10",
       scope: "all",
-      patch: { recurrence: { freq: "daily", until: "2026-10-01" }, project: { id: PROJEKT, origin: "calendar" } },
+      patch: { recurrence: { freq: "daily", until: "2026-10-01" }, project: { id: PROJECT_ID, origin: "calendar" } },
     });
-    expect(w.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("błąd odczytu projektu → zwykły błąd zapisu, bez zmian (także przy tworzeniu)", async () => {
+  it("an error reading the project → the plain save error, no changes (also when creating)", async () => {
     tables.projects = fakeTable({ error: { message: "x" } });
-    expect(await zmien("all", { id: PROJEKT, origin: "calendar" })).toEqual({ ok: false, message: BLAD });
-    expect(await createBlock({ ...wejscie, project: { id: PROJEKT, origin: "calendar" } })).toEqual({ ok: false, message: BLAD });
+    expect(await change("all", { id: PROJECT_ID, origin: "calendar" })).toEqual({ ok: false, message: SAVE_ERROR });
+    expect(await createBlock({ ...input, project: { id: PROJECT_ID, origin: "calendar" } })).toEqual({ ok: false, message: SAVE_ERROR });
     expect(tables.blocks.update).not.toHaveBeenCalled();
     expect(tables.blocks.insert).not.toHaveBeenCalled();
   });
 
-  it("to i następne → projekt idzie do podziału serii, bez osobnego zapisu", async () => {
-    const project = { id: PROJEKT, origin: "calendar" as const };
-    await zmien("following", project);
-    await zmien("following", null);
+  it("this and following → the project goes into the series split, without a separate save", async () => {
+    const project = { id: PROJECT_ID, origin: "calendar" as const };
+    await change("following", project);
+    await change("following", null);
     expect(rpc).toHaveBeenCalledTimes(2);
     expect(rpc).toHaveBeenNthCalledWith(1, "split_block_series", expect.objectContaining({ p_patch: { title: "Inny", project } }));
     expect(rpc).toHaveBeenNthCalledWith(2, "split_block_series", expect.objectContaining({ p_patch: { title: "Inny", project: null } }));
   });
 
-  it("tylko to wystąpienie serii → projekt pominięty", async () => {
-    expect((await zmien("this", { id: PROJEKT, origin: "calendar" })).ok).toBe(true);
+  it("only this occurrence of a series → the project is skipped", async () => {
+    expect((await change("this", { id: PROJECT_ID, origin: "calendar" })).ok).toBe(true);
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("cudzy albo usunięty projekt → błąd, bez zapisu", async () => {
+  it("someone else's or a deleted project → error, nothing saved", async () => {
     tables.projects = fakeTable({ single: null });
-    expect(await zmien("all", { id: PROJEKT, origin: "calendar" })).toEqual({ ok: false, message: "Wybierz inny projekt." });
+    expect(await change("all", { id: PROJECT_ID, origin: "calendar" })).toEqual({ ok: false, message: "Wybierz inny projekt." });
     expect(tables.projects.is).toHaveBeenCalledWith("deleted_at", null);
     expect(tables.blocks.update).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
@@ -295,10 +294,10 @@ describe("changeOccurrence: projekt", () => {
 
 describe("changeOccurrence", () => {
   beforeEach(() => {
-    tables.blocks = fakeTable({ data: [{ id: blok.id }], single: blok });
+    tables.blocks = fakeTable({ data: [{ id: block.id }], single: block });
   });
 
-  it("bez sesji przekierowuje na /logowanie", async () => {
+  it("redirects to /logowanie without a session", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(
       changeOccurrence({
@@ -310,14 +309,14 @@ describe("changeOccurrence", () => {
     ).rejects.toThrow("REDIRECT:/logowanie");
   });
 
-  it("this + zmiana tytułu → upsert wyjątku", async () => {
-    const w = await changeOccurrence({
+  it("this + a title change → upserts an exception", async () => {
+    const result = await changeOccurrence({
       blockId: "b1000000-0000-4000-8000-000000000001",
       date: "2026-11-10",
       scope: "this",
       patch: { title: "Inny" },
     });
-    expect(w.ok).toBe(true);
+    expect(result.ok).toBe(true);
     expect(tables.block_exceptions.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         block_id: "b1000000-0000-4000-8000-000000000001",
@@ -329,28 +328,28 @@ describe("changeOccurrence", () => {
     );
   });
 
-  it("this + wartości równe serii (cofnięcie zmiany) → wyjątek usunięty, zadania na oryginalnym dniu", async () => {
-    const w = await changeOccurrence({
+  it("this + values equal to the series (a change undone) → the exception is deleted, tasks on the original day", async () => {
+    const result = await changeOccurrence({
       blockId: "b1000000-0000-4000-8000-000000000001",
       date: "2026-11-10",
       scope: "this",
       patch: { title: "Nauka", startMin: 480, durationMin: 60 },
     });
-    expect(w.ok).toBe(true);
+    expect(result.ok).toBe(true);
     expect(tables.block_exceptions.upsert).not.toHaveBeenCalled();
     expect(tables.block_exceptions.delete).toHaveBeenCalled();
     expect(tables.block_exceptions.eq).toHaveBeenCalledWith("occurrence_date", "2026-11-10");
     expect(tables.tasks.update).toHaveBeenCalledWith({ due_date: "2026-11-10" });
   });
 
-  it("following w środku serii → rpc split_block_series", async () => {
-    const w = await changeOccurrence({
+  it("following in the middle of a series → rpc split_block_series", async () => {
+    const result = await changeOccurrence({
       blockId: "b1000000-0000-4000-8000-000000000001",
       date: "2026-11-10",
       scope: "following",
       patch: { title: "Inny" },
     });
-    expect(w.ok).toBe(true);
+    expect(result.ok).toBe(true);
     expect(rpc).toHaveBeenCalledWith("split_block_series", {
       p_block_id: "b1000000-0000-4000-8000-000000000001",
       p_from: "2026-11-10",
@@ -359,26 +358,26 @@ describe("changeOccurrence", () => {
     });
   });
 
-  it("this + delete: gdy odwołanie padnie, zadania zostają", async () => {
+  it("this + delete: when the cancellation fails, the tasks stay", async () => {
     tables.block_exceptions = fakeTable({ error: { message: "x" } });
-    const w = await changeOccurrence({
+    const result = await changeOccurrence({
       blockId: "b1000000-0000-4000-8000-000000000001",
       date: "2026-11-10",
       scope: "this",
       delete: true,
     });
-    expect(w.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(tables.tasks.delete).not.toHaveBeenCalled();
   });
 
-  it("this + delete → zadania usunięte, potem wyjątek cancelled", async () => {
-    const w = await changeOccurrence({
+  it("this + delete → tasks deleted, then a cancelled exception", async () => {
+    const result = await changeOccurrence({
       blockId: "b1000000-0000-4000-8000-000000000001",
       date: "2026-11-10",
       scope: "this",
       delete: true,
     });
-    expect(w.ok).toBe(true);
+    expect(result.ok).toBe(true);
     expect(tables.tasks.delete).toHaveBeenCalled();
     expect(tables.tasks.eq).toHaveBeenCalledWith(
       "occurrence_date",
@@ -395,38 +394,37 @@ describe("changeOccurrence", () => {
     );
   });
 
-  it("all + delete → blok do Kosza; discard → usunięty od razu", async () => {
-    const usun = { blockId: "b1000000-0000-4000-8000-000000000001", date: "2026-11-10", scope: "all" as const, delete: true };
+  it("all + delete → the block goes to the Trash; discard → deleted at once", async () => {
+    const removal = { blockId: "b1000000-0000-4000-8000-000000000001", date: "2026-11-10", scope: "all" as const, delete: true };
     rpc.mockResolvedValueOnce({ data: null, error: null });
-    expect((await changeOccurrence(usun)).ok).toBe(true);
-    expect(rpc).toHaveBeenCalledWith("trash_block", { p_id: usun.blockId });
+    expect((await changeOccurrence(removal)).ok).toBe(true);
+    expect(rpc).toHaveBeenCalledWith("trash_block", { p_id: removal.blockId });
     expect(tables.blocks.delete).not.toHaveBeenCalled();
-    await changeOccurrence({ ...usun, discard: true });
+    await changeOccurrence({ ...removal, discard: true });
     expect(tables.blocks.delete).toHaveBeenCalled();
   });
 
-  it("wynik mówi, gdzie jest teraz edytowane wystąpienie", async () => {
-    const blokId = "b1000000-0000-4000-8000-000000000001";
-    const zmien = (date: string, patch: object, o = {}) => {
-      tables.blocks = fakeTable({ data: [{ id: blokId }], single: { ...blok, recurrence: { freq: "weekly" }, start_local: "2026-11-03T08:00:00", ...o } });
-      return changeOccurrence({ blockId: blokId, date, scope: "all", patch });
+  it("the result says where the edited occurrence is now", async () => {
+    const blockId = "b1000000-0000-4000-8000-000000000001";
+    const change = (date: string, patch: object, o = {}) => {
+      tables.blocks = fakeTable({ data: [{ id: blockId }], single: { ...block, recurrence: { freq: "weekly" }, start_local: "2026-11-03T08:00:00", ...o } });
+      return changeOccurrence({ blockId, date, scope: "all", patch });
     };
-    // Seria z wtorków przesunięta na środy
-    expect(await zmien("2026-11-10", { date: "2026-11-11" })).toEqual({ ok: true, date: "2026-11-11" });
-    // Seria bez powtarzania staje się blokiem z dnia swojego początku
-    expect(await zmien("2026-11-10", { recurrence: null })).toEqual({ ok: true, date: "2026-11-03" });
-    // Wzór bez tego dnia: najbliższy dzień nowej serii
-    expect(await zmien("2026-11-10", { recurrence: { freq: "custom", byWeekday: [5] } })).toEqual({ ok: true, date: "2026-11-13" });
-    // Sobotni blok jednorazowy w dni robocze
-    expect(await zmien("2026-11-21", { recurrence: { freq: "weekdays" } }, { recurrence: null, start_local: "2026-11-21T08:00:00" })).toEqual({ ok: true, date: "2026-11-23" });
-    expect(await zmien("2026-11-10", { title: "Inny" })).toEqual({ ok: true });
+    // A Tuesday series moved to Wednesdays
+    expect(await change("2026-11-10", { date: "2026-11-11" })).toEqual({ ok: true, date: "2026-11-11" });
+    // A series without repetition becomes a block on the day it started
+    expect(await change("2026-11-10", { recurrence: null })).toEqual({ ok: true, date: "2026-11-03" });
+    // The pattern has no such day: the nearest day of the new series
+    expect(await change("2026-11-10", { recurrence: { freq: "custom", byWeekday: [5] } })).toEqual({ ok: true, date: "2026-11-13" });
+    // A one-off Saturday block turned into weekdays
+    expect(await change("2026-11-21", { recurrence: { freq: "weekdays" } }, { recurrence: null, start_local: "2026-11-21T08:00:00" })).toEqual({ ok: true, date: "2026-11-23" });
+    expect(await change("2026-11-10", { title: "Inny" })).toEqual({ ok: true });
   });
 
-  it("all z nową powtarzalnością weekdays normalizuje datę startu", async () => {
-    // blok zaczyna się w sobotę 2026-11-21
+  it("all with a new weekdays repetition normalizes the start date", async () => {
     tables.blocks = fakeTable({
-      data: [{ id: blok.id }],
-      single: { ...blok, start_local: "2026-11-21T08:00:00" },
+      data: [{ id: block.id }],
+      single: { ...block, start_local: "2026-11-21T08:00:00" },
     });
     await changeOccurrence({
       blockId: "b1000000-0000-4000-8000-000000000001",
@@ -442,43 +440,43 @@ describe("changeOccurrence", () => {
     );
   });
 
-  it("wynik przechodzący przez północ → ok: false, bez zapisu", async () => {
-    const w = await changeOccurrence({
+  it("a result that crosses midnight → ok: false, nothing saved", async () => {
+    const result = await changeOccurrence({
       blockId: "b1000000-0000-4000-8000-000000000001",
       date: "2026-11-10",
       scope: "this",
       patch: { startMin: 1400, durationMin: 60 },
     });
-    expect(w.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(tables.block_exceptions.upsert).not.toHaveBeenCalled();
   });
 
-  it("following z nowym weekdays od soboty → odrzucone, bez rpc", async () => {
-    // 2026-11-14 to sobota
-    const w = await changeOccurrence({
+  it("following with new weekdays from a Saturday → rejected, no rpc", async () => {
+    // 2026-11-14 is a Saturday
+    const result = await changeOccurrence({
       blockId: "b1000000-0000-4000-8000-000000000001",
       date: "2026-11-14",
       scope: "following",
       patch: { recurrence: { freq: "weekdays" } },
     });
-    expect(w).toEqual({
+    expect(result).toEqual({
       ok: false,
       message: "Nowe powtarzanie musi obejmować ten dzień.",
     });
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("all ze zmianą powtarzalności usuwa zadania spoza nowej serii", async () => {
+  it("all with a changed repetition deletes tasks outside the new series", async () => {
     tables.tasks = fakeTable({
       data: [
         {
           id: "f1000000-0000-4000-8000-000000000001",
           occurrence_date: "2026-11-10",
-        }, // wtorek
+        }, // Tuesday
         {
           id: "f2000000-0000-4000-8000-000000000002",
           occurrence_date: "2026-11-14",
-        }, // sobota
+        }, // Saturday
       ],
     });
     await changeOccurrence({
@@ -494,10 +492,10 @@ describe("changeOccurrence", () => {
     ]);
   });
 
-  it("blok jednorazowy przesunięty na inny dzień → zadania idą z nim, delete niewołane", async () => {
+  it("a one-off block moved to another day → its tasks go with it, delete not called", async () => {
     tables.blocks = fakeTable({
-      data: [{ id: blok.id }],
-      single: { ...blok, recurrence: null, start_local: "2026-11-10T08:00:00" },
+      data: [{ id: block.id }],
+      single: { ...block, recurrence: null, start_local: "2026-11-10T08:00:00" },
     });
     tables.tasks = fakeTable({
       data: [
@@ -507,33 +505,33 @@ describe("changeOccurrence", () => {
         },
       ],
     });
-    const w = await changeOccurrence({
-      blockId: blok.id,
+    const result = await changeOccurrence({
+      blockId: block.id,
       date: "2026-11-10",
       scope: "all",
       patch: { date: "2026-11-12" },
     });
-    expect(w.ok).toBe(true);
+    expect(result.ok).toBe(true);
     expect(tables.tasks.update).toHaveBeenCalledWith({
       occurrence_date: "2026-11-12",
       due_date: "2026-11-12",
     });
-    expect(tables.tasks.eq).toHaveBeenCalledWith("block_id", blok.id);
+    expect(tables.tasks.eq).toHaveBeenCalledWith("block_id", block.id);
     expect(tables.tasks.delete).not.toHaveBeenCalled();
   });
 
-  it("zmiana bloku, której nikt nie widzi (0 wierszy) → ok: false", async () => {
-    tables.blocks = fakeTable({ data: [], single: blok });
-    const w = await changeOccurrence({
+  it("changing a block nobody can see (0 rows) → ok: false", async () => {
+    tables.blocks = fakeTable({ data: [], single: block });
+    const result = await changeOccurrence({
       blockId: "b1000000-0000-4000-8000-000000000001",
       date: "2026-11-10",
       scope: "all",
       patch: { title: "X" },
     });
-    expect(w.ok).toBe(false);
+    expect(result.ok).toBe(false);
   });
 
-  it("niemożliwa data i zły id → ok: false", async () => {
+  it("an impossible date or a bad id → ok: false", async () => {
     expect(
       (
         await changeOccurrence({
@@ -556,35 +554,35 @@ describe("changeOccurrence", () => {
     ).toBe(false);
   });
 
-  it("nieistniejący blok → ok: false", async () => {
+  it("a missing block → ok: false", async () => {
     tables.blocks = fakeTable({ data: null, single: null });
-    const w = await changeOccurrence({
+    const result = await changeOccurrence({
       blockId: "e0000000-0000-4000-8000-000000000000",
       date: "2026-11-10",
       scope: "this",
       delete: true,
     });
-    expect(w.ok).toBe(false);
+    expect(result.ok).toBe(false);
   });
 
-  it("błąd rpc → komunikat", async () => {
+  it("an rpc error → message", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
-    const w = await changeOccurrence({
+    const result = await changeOccurrence({
       blockId: "b1000000-0000-4000-8000-000000000001",
       date: "2026-11-10",
       scope: "following",
       delete: true,
     });
-    expect(w).toEqual({ ok: false, message: BLAD });
+    expect(result).toEqual({ ok: false, message: SAVE_ERROR });
   });
-  it("all ze zmianą dnia w serii codziennej → błąd, bez zapisu", async () => {
-    const w = await changeOccurrence({
-      blockId: blok.id,
+  it("all with a day change in a daily series → error, nothing saved", async () => {
+    const result = await changeOccurrence({
+      blockId: block.id,
       date: "2026-11-10",
       scope: "all",
       patch: { date: "2026-11-11" },
     });
-    expect(w).toEqual({
+    expect(result).toEqual({
       ok: false,
       message:
         "Zmiana dnia działa dla tego wystąpienia albo dla całej serii tygodniowej.",
@@ -592,23 +590,23 @@ describe("changeOccurrence", () => {
     expect(tables.blocks.update).not.toHaveBeenCalled();
   });
 
-  it("all ze zmianą dnia w serii własnej obraca dni tygodnia", async () => {
-    // pn + śr od pn 2026-11-02; śr 11.11 → czw 12.11 (+1)
+  it("all with a day change in a custom series rotates the weekdays", async () => {
+    // Mon + Wed from Mon 2026-11-02; Wed 11 Nov → Thu 12 Nov (+1)
     tables.blocks = fakeTable({
-      data: [{ id: blok.id }],
+      data: [{ id: block.id }],
       single: {
-        ...blok,
+        ...block,
         start_local: "2026-11-02T08:00:00",
         recurrence: { freq: "custom", byWeekday: [1, 3] },
       },
     });
-    const w = await changeOccurrence({
-      blockId: blok.id,
+    const result = await changeOccurrence({
+      blockId: block.id,
       date: "2026-11-11",
       scope: "all",
       patch: { date: "2026-11-12" },
     });
-    expect(w.ok).toBe(true);
+    expect(result.ok).toBe(true);
     expect(tables.blocks.update).toHaveBeenCalledWith(
       expect.objectContaining({
         start_local: "2026-11-03T08:00:00",
@@ -617,44 +615,44 @@ describe("changeOccurrence", () => {
     );
   });
 
-  it("all ze zmianą dnia w serii tygodniowej przesuwa start, powtarzanie bez zmian", async () => {
+  it("all with a day change in a weekly series moves the start, repetition unchanged", async () => {
     tables.blocks = fakeTable({
-      data: [{ id: blok.id }],
+      data: [{ id: block.id }],
       single: {
-        ...blok,
+        ...block,
         start_local: "2026-11-03T08:00:00",
         recurrence: { freq: "weekly" },
       },
     });
     await changeOccurrence({
-      blockId: blok.id,
+      blockId: block.id,
       date: "2026-11-10",
       scope: "all",
       patch: { date: "2026-11-12" },
     });
-    const zmiany = tables.blocks.update.mock.calls[0][0];
-    expect(zmiany.start_local).toBe("2026-11-05T08:00:00");
-    expect(zmiany.recurrence).toBeUndefined();
+    const changes = tables.blocks.update.mock.calls[0][0];
+    expect(changes.start_local).toBe("2026-11-05T08:00:00");
+    expect(changes.recurrence).toBeUndefined();
   });
 
-  it("przesunięcie serii kasuje wyjątki z dni spoza nowego wzorca", async () => {
+  it("moving a series deletes exceptions on days outside the new pattern", async () => {
     tables.blocks = fakeTable({
-      data: [{ id: blok.id }],
+      data: [{ id: block.id }],
       single: {
-        ...blok,
+        ...block,
         start_local: "2026-11-03T08:00:00",
         recurrence: { freq: "weekly" },
       },
     });
-    // Wyjątki wtorkowe (stary dzień); po przesunięciu na czwartki żaden nie pasuje
+    // Exceptions on Tuesdays (the old day); after the move to Thursday none of them matches
     tables.block_exceptions = fakeTable({
       data: [
-        { block_id: blok.id, occurrence_date: "2026-11-17", kind: "cancelled" },
-        { block_id: blok.id, occurrence_date: "2026-11-24", kind: "modified" },
+        { block_id: block.id, occurrence_date: "2026-11-17", kind: "cancelled" },
+        { block_id: block.id, occurrence_date: "2026-11-24", kind: "modified" },
       ],
     });
     await changeOccurrence({
-      blockId: blok.id,
+      blockId: block.id,
       date: "2026-11-10",
       scope: "all",
       patch: { date: "2026-11-12" },
@@ -666,72 +664,72 @@ describe("changeOccurrence", () => {
     ]);
   });
 
-  it("this z innym dniem przenosi termin zadań wystąpienia na nowy dzień", async () => {
-    const w = await changeOccurrence({
-      blockId: blok.id,
+  it("this with another day moves the due date of the occurrence's tasks to the new day", async () => {
+    const result = await changeOccurrence({
+      blockId: block.id,
       date: "2026-11-10",
       scope: "this",
       patch: { date: "2026-11-16" },
     });
-    expect(w.ok).toBe(true);
+    expect(result.ok).toBe(true);
     expect(tables.tasks.update).toHaveBeenCalledWith({
       due_date: "2026-11-16",
     });
-    expect(tables.tasks.eq).toHaveBeenCalledWith("block_id", blok.id);
+    expect(tables.tasks.eq).toHaveBeenCalledWith("block_id", block.id);
     expect(tables.tasks.eq).toHaveBeenCalledWith(
       "occurrence_date",
       "2026-11-10",
     );
   });
 
-  it("following z until przed dniem podziału → błąd, bez rpc", async () => {
-    const w = await changeOccurrence({
-      blockId: blok.id,
+  it("following with until before the split day → error, no rpc", async () => {
+    const result = await changeOccurrence({
+      blockId: block.id,
       date: "2026-11-10",
       scope: "following",
       patch: { recurrence: { freq: "daily", until: "2026-11-09" } },
     });
-    expect(w).toEqual({
+    expect(result).toEqual({
       ok: false,
       message: "Koniec powtarzania nie może być przed początkiem.",
     });
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("all z until przed startem serii → błąd, bez zapisu", async () => {
-    const w = await changeOccurrence({
-      blockId: blok.id,
+  it("all with until before the series start → error, nothing saved", async () => {
+    const result = await changeOccurrence({
+      blockId: block.id,
       date: "2026-11-10",
       scope: "all",
       patch: { recurrence: { freq: "daily", until: "2026-10-31" } },
     });
-    expect(w).toEqual({
+    expect(result).toEqual({
       ok: false,
       message: "Koniec powtarzania nie może być przed początkiem.",
     });
     expect(tables.blocks.update).not.toHaveBeenCalled();
   });
 
-  it("following ze zmianą dnia na środkowym wystąpieniu → błąd, bez rpc", async () => {
-    const w = await changeOccurrence({
-      blockId: blok.id,
+  it("following with a day change on a middle occurrence → error, no rpc", async () => {
+    const result = await changeOccurrence({
+      blockId: block.id,
       date: "2026-11-10",
       scope: "following",
       patch: { date: "2026-11-11" },
     });
-    expect(w.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
   });
-  it("all zamieniające serię w blok jednorazowy kasuje wszystkie wyjątki (blok zostaje widoczny)", async () => {
-    // Seria wtorkowa od 3.11; odwołane 24.11. Z 17.11: „Nie”, dzień 24.11, „Wszystkie”.
-    const seria = {
-      ...blok,
+  it("all turning a series into a one-off block deletes every exception (the block stays visible)", async () => {
+    // A Tuesday series from 3 Nov with 24 Nov cancelled. Edited from 17 Nov: no repetition, day 24 Nov, "all".
+    const series = {
+      ...block,
       start_local: "2026-11-03T08:00:00",
       recurrence: { freq: "weekly" },
     };
-    tables.blocks = fakeTable({ data: [{ id: blok.id }], single: seria });
-    const odwolanie = {
-      block_id: blok.id,
+    tables.blocks = fakeTable({ data: [{ id: block.id }], single: series });
+    const cancellation = {
+      block_id: block.id,
       user_id: "u1",
       occurrence_date: "2026-11-24",
       kind: "cancelled",
@@ -740,87 +738,86 @@ describe("changeOccurrence", () => {
       new_title: null,
       trip_id: null,
     };
-    tables.block_exceptions = fakeTable({ data: [odwolanie] });
-    const w = await changeOccurrence({
-      blockId: blok.id,
+    tables.block_exceptions = fakeTable({ data: [cancellation] });
+    const result = await changeOccurrence({
+      blockId: block.id,
       date: "2026-11-17",
       scope: "all",
       patch: { date: "2026-11-24", recurrence: null },
     });
-    expect(w.ok).toBe(true);
-    const zmiany = tables.blocks.update.mock.calls[0][0];
-    expect(zmiany).toEqual(
+    expect(result.ok).toBe(true);
+    const changes = tables.blocks.update.mock.calls[0][0];
+    expect(changes).toEqual(
       expect.objectContaining({
         recurrence: null,
         start_local: "2026-11-24T08:00:00",
       }),
     );
-    // Wszystkie wyjątki bloku: delete po block_id, bez zawężania do dat
     expect(tables.block_exceptions.delete).toHaveBeenCalled();
     expect(tables.block_exceptions.eq).toHaveBeenCalledWith(
       "block_id",
-      blok.id,
+      block.id,
     );
     expect(tables.block_exceptions.in).not.toHaveBeenCalled();
-    // Bez wyjątków blok jednorazowy jest widoczny 24.11 (ze starym odwołaniem byłby ukryty)
-    const poZapisie = { ...seria, ...zmiany };
+    // Without exceptions the one-off block is visible on 24 Nov (the old cancellation would hide it)
+    const afterSave = { ...series, ...changes };
     expect(
-      expandOccurrences([poZapisie], [], "2026-11-24", "2026-11-24"),
+      expandOccurrences([afterSave], [], "2026-11-24", "2026-11-24"),
     ).toHaveLength(1);
     expect(
-      expandOccurrences([poZapisie], [odwolanie], "2026-11-24", "2026-11-24"),
+      expandOccurrences([afterSave], [cancellation], "2026-11-24", "2026-11-24"),
     ).toHaveLength(0);
   });
 });
 
-describe("changeOccurrence — statusy idą za blokiem", () => {
+describe("changeOccurrence — statuses follow the block", () => {
   beforeEach(() => {
-    tables.blocks = fakeTable({ data: [{ id: blok.id }], single: blok });
+    tables.blocks = fakeTable({ data: [{ id: block.id }], single: block });
   });
 
-  it("split serii od 10.12 → statusy od 10.12 przechodzą do nowej serii", async () => {
-    const w = await changeOccurrence({
-      blockId: blok.id,
+  it("splitting a series from 10 Dec → statuses from 10 Dec move to the new series", async () => {
+    const result = await changeOccurrence({
+      blockId: block.id,
       date: "2026-12-10",
       scope: "following",
       patch: { title: "Inny" },
     });
-    expect(w.ok).toBe(true);
-    expect(tables.block_statuses.update).toHaveBeenCalledWith({ block_id: "nowy" });
-    expect(tables.block_statuses.eq).toHaveBeenCalledWith("block_id", blok.id);
+    expect(result.ok).toBe(true);
+    expect(tables.block_statuses.update).toHaveBeenCalledWith({ block_id: "new" });
+    expect(tables.block_statuses.eq).toHaveBeenCalledWith("block_id", block.id);
     expect(tables.block_statuses.gte).toHaveBeenCalledWith("occurrence_date", "2026-12-10");
   });
 
-  it("blok jednorazowy z 08.12 na 09.12 → status pod nową datą", async () => {
+  it("a one-off block moved from 8 Dec to 9 Dec → the status is stored under the new date", async () => {
     tables.blocks = fakeTable({
-      data: [{ id: blok.id }],
-      single: { ...blok, recurrence: null, start_local: "2026-12-08T08:00:00" },
+      data: [{ id: block.id }],
+      single: { ...block, recurrence: null, start_local: "2026-12-08T08:00:00" },
     });
-    const w = await changeOccurrence({
-      blockId: blok.id,
+    const result = await changeOccurrence({
+      blockId: block.id,
       date: "2026-12-08",
       scope: "this",
       patch: { date: "2026-12-09", startMin: 600 },
     });
-    expect(w.ok).toBe(true);
+    expect(result.ok).toBe(true);
     expect(tables.block_statuses.update).toHaveBeenCalledWith({ occurrence_date: "2026-12-09" });
-    expect(tables.block_statuses.eq).toHaveBeenCalledWith("block_id", blok.id);
+    expect(tables.block_statuses.eq).toHaveBeenCalledWith("block_id", block.id);
     expect(tables.block_statuses.eq).toHaveBeenCalledWith("occurrence_date", "2026-12-08");
   });
 
-  it("błąd przepięcia statusu nie psuje zmiany w kalendarzu", async () => {
+  it("an error moving the status does not break the calendar change", async () => {
     tables.blocks = fakeTable({
-      data: [{ id: blok.id }],
-      single: { ...blok, recurrence: null, start_local: "2026-12-08T08:00:00" },
+      data: [{ id: block.id }],
+      single: { ...block, recurrence: null, start_local: "2026-12-08T08:00:00" },
     });
     tables.block_statuses = fakeTable({ error: { message: "x" } });
-    const w = await changeOccurrence({
-      blockId: blok.id,
+    const result = await changeOccurrence({
+      blockId: block.id,
       date: "2026-12-08",
       scope: "this",
       patch: { date: "2026-12-09" },
     });
-    expect(w).toMatchObject({ ok: true });
+    expect(result).toMatchObject({ ok: true });
   });
 });
 
@@ -829,10 +826,10 @@ describe("loadMoveBusy", () => {
     vi.useRealTimers();
   });
 
-  it("termin pominiętego treningu jest wolny w propozycjach", async () => {
+  it("the time of a skipped workout is free in the suggestions", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-17T12:00:00Z"));
-    const sesja = (id: string, start: string, pominieta: boolean) => ({
+    const session = (id: string, start: string, skipped: boolean) => ({
       id,
       user_id: "u1",
       type: "gym",
@@ -846,12 +843,12 @@ describe("loadMoveBusy", () => {
       note: null,
       difficulty: null,
       draft: false,
-      skipped_at: pominieta ? "2026-11-17T09:00:00Z" : null,
+      skipped_at: skipped ? "2026-11-17T09:00:00Z" : null,
       skip_reason: null,
       started_at: null,
     });
     tables.sport_sessions = fakeTable({
-      data: [sesja("s1", "2026-11-17T08:00:00", true), sesja("s2", "2026-11-18T08:00:00", false)],
+      data: [session("s1", "2026-11-17T08:00:00", true), session("s2", "2026-11-18T08:00:00", false)],
     });
     tables.blocks = fakeTable({ data: [] });
     tables.runs = fakeTable({ data: [] });
@@ -863,10 +860,9 @@ describe("loadMoveBusy", () => {
       ok: true,
       busy: [{ title: "Push", day: "2026-11-18", startMin: 480, endMin: 570 }],
     });
-    // Okno planu: wybrany dzień z sąsiednimi, bez przenoszonego treningu
     expect(await loadMoveBusy(null, "2026-11-19")).toEqual({ ok: true, busy: [expect.objectContaining({ title: "Push", day: "2026-11-18" })] });
     expect(await loadMoveBusy(null, "2026-12-30")).toEqual({ ok: true, busy: [] });
     expect(await loadMoveBusy("s:s2", "2026-11-18")).toEqual({ ok: true, busy: [] });
-    expect(await loadMoveBusy(null, "jutro")).toEqual({ ok: false });
+    expect(await loadMoveBusy(null, "tomorrow")).toEqual({ ok: false });
   });
 });

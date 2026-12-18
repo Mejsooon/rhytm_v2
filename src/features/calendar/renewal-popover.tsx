@@ -1,9 +1,5 @@
 "use client";
 
-// Dymek odnowienia subskrypcji wg CMCalendar.dc.html (open="renewal"): plakietka „Odnowienie”, nazwa,
-// termin, lista Kwota / Cykl / Następne odnowienie / kategoria, dopisek o module Pieniądze
-// i stopka „Otwórz w Subskrypcjach” / „Ukryj odnowienia”. Tylko podgląd: odnowienia nie da się edytować w kalendarzu.
-// Kotwiczenie jak w BlockPopover (Radix Popover przy klikniętym wpisie); Esc, „Zamknij” i klik obok zamykają.
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
@@ -20,8 +16,7 @@ import { formatMoney } from "@/features/pages/fields";
 import type { RenewalItem } from "./load-calendar";
 import { addDays, weekdayOf } from "./view-range";
 
-// Termin jak w makiecie: „sobota, 21 listopada”, a jutro „jutro, śr. 18 listopada”
-const DNI = [
+const WEEKDAYS = [
   "",
   "poniedziałek",
   "wtorek",
@@ -31,8 +26,8 @@ const DNI = [
   "sobota",
   "niedziela",
 ];
-const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
-const MIESIACE = [
+const WEEKDAYS_SHORT = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+const MONTHS = [
   "",
   "stycznia",
   "lutego",
@@ -47,15 +42,13 @@ const MIESIACE = [
   "listopada",
   "grudnia",
 ];
-// Dzień w dymku odnowienia i terminu kursu
 export function popoverDay(date: IsoDate, today: IsoDate): string {
-  const [, miesiac, dzien] = date.split("-").map(Number);
+  const [, month, day] = date.split("-").map(Number);
   return date === addDays(today, 1)
-    ? `jutro, ${DNI_KROTKO[weekdayOf(date)]} ${dzien} ${MIESIACE[miesiac]}`
-    : `${DNI[weekdayOf(date)]}, ${dzien} ${MIESIACE[miesiac]}`;
+    ? `jutro, ${WEEKDAYS_SHORT[weekdayOf(date)]} ${day} ${MONTHS[month]}`
+    : `${WEEKDAYS[weekdayOf(date)]}, ${day} ${MONTHS[month]}`;
 }
-// .btn.s z makiety: 30 px, promień 8 px, 13 px
-const PRZYCISK = "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px]";
+const BUTTON = "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px]";
 
 export function RenewalPopover({
   item,
@@ -68,50 +61,47 @@ export function RenewalPopover({
   onHide,
 }: {
   item: RenewalItem;
-  // Kliknięty wpis odnowienia; odłączony od DOM (np. po odświeżeniu) zamyka dymek
+  // The clicked renewal entry; detached from the DOM (for example after a refresh) it closes the popover
   anchor: HTMLElement | null;
   today: IsoDate;
-  // Symbol waluty z profilu
   currency: string;
-  // Tydzień i dzień: pod wpisem, wyśrodkowany; miesiąc: obok wpisu, jak dymek bloku
   side?: "bottom" | "right";
   align?: "start" | "center" | "end";
   onClose: () => void;
-  // „Ukryj odnowienia”: wyłącza warstwę (rodzic pokazuje toast z „Cofnij”)
   onHide?: () => void;
 }) {
-  const kotwica = anchor?.isConnected ? anchor : null;
-  const tresc = useRef<HTMLDivElement>(null);
+  const connectedAnchor = anchor?.isConnected ? anchor : null;
+  const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!kotwica) onClose();
+    if (!connectedAnchor) onClose();
   });
-  if (!kotwica) return null;
+  if (!connectedAnchor) return null;
 
-  const [, miesiacN, dzienN] = item.next.split("-").map(Number);
-  const pola = [
+  const [, nextMonth, nextDay] = item.next.split("-").map(Number);
+  const facts = [
     {
       k: "Kwota",
       v: item.amount !== null ? `${formatMoney(item.amount)} ${currency}` : "—",
-      liczba: true,
+      isNumber: true,
     },
     {
       k: "Cykl",
       v: item.cycle === "month" ? "co miesiąc" : "co rok",
-      liczba: false,
+      isNumber: false,
     },
     {
       k: "Następne odnowienie",
-      v: `${dzienN} ${MIESIACE[miesiacN]}`,
-      liczba: true,
+      v: `${nextDay} ${MONTHS[nextMonth]}`,
+      isNumber: true,
     },
-    { k: item.categoryName, v: item.categoryLabel ?? "—", liczba: false },
+    { k: item.categoryName, v: item.categoryLabel ?? "—", isNumber: false },
   ];
 
   return (
-    <Popover open onOpenChange={(otwarty) => !otwarty && onClose()}>
-      <PopoverAnchor virtualRef={{ current: kotwica }} />
+    <Popover open onOpenChange={(open) => !open && onClose()}>
+      <PopoverAnchor virtualRef={{ current: connectedAnchor }} />
       <PopoverContent
-        ref={tresc}
+        ref={content}
         role="dialog"
         aria-label={`Odnowienie ${item.title}`}
         side={side}
@@ -119,26 +109,26 @@ export function RenewalPopover({
         sideOffset={side === "bottom" ? 6 : 8}
         collisionPadding={12}
         onInteractOutside={(e) => {
-          // Klik w ten sam wpis zamyka dymek (przełącza go rodzic), nie otwiera od nowa
-          if (e.target instanceof Node && kotwica.contains(e.target))
+          // A click on the same entry closes the popover (the parent toggles it) instead of opening it again
+          if (e.target instanceof Node && connectedAnchor.contains(e.target))
             e.preventDefault();
         }}
-        // Fokus przeniesiony gdzie indziej (np. dymek bloku oddaje go swojemu blokowi) nie zamyka
-        // podglądu; zamyka go klik obok, Esc i „Zamknij”
+        // Focus moved elsewhere (for example a block popover returning it to its block) does not close it; a click
+        // outside, Esc and "Zamknij" do
         onFocusOutside={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          // Fokus wraca na wpis, gdy był w dymku albo nigdzie (Esc, „Zamknij”); klik w inny blok zostawia go tam
-          const aktywny = document.activeElement;
+          // The focus returns to the entry when it was in the popover or nowhere (Esc, "Zamknij"); a click on another
+          // block leaves it there
+          const focused = document.activeElement;
           if (
-            kotwica.isConnected &&
-            (aktywny === null ||
-              aktywny === document.body ||
-              tresc.current?.contains(aktywny))
+            connectedAnchor.isConnected &&
+            (focused === null ||
+              focused === document.body ||
+              content.current?.contains(focused))
           )
-            kotwica.focus();
+            connectedAnchor.focus();
         }}
-        // .popv.rnp: 340 px, padding 14 px, promień 8 px, ramka czarna 7%, cień shadow-lg
         className="relative flex max-h-(--radix-popover-content-available-height) w-[340px] flex-col overflow-y-auto rounded-[8px] border-black/[.07] p-3.5 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]"
       >
         <Button
@@ -150,7 +140,6 @@ export function RenewalPopover({
         >
           <X className="size-3.5" aria-hidden="true" />
         </Button>
-        {/* .pill w kolorze odnowień z kropką */}
         <Badge className="h-6 gap-1.5 bg-[#f4f4f5] px-[9px] text-[#3f3f46]">
           <span
             aria-hidden="true"
@@ -164,13 +153,12 @@ export function RenewalPopover({
         <span className="text-[13px] leading-[18px] text-[#52525b] tabular-nums">
           {popoverDay(item.date, today)}
         </span>
-        {/* .rn-l: siatka 2 kolumn, kreska #f0f0f2 nad nią */}
         <dl className="mt-3 mb-0 grid grid-cols-2 gap-x-3.5 gap-y-2.5 border-t border-[#f0f0f2] pt-3">
-          {pola.map((p) => (
+          {facts.map((p) => (
             <div key={p.k}>
               <dt className="text-[11px] text-muted-foreground">{p.k}</dt>
               <dd
-                className={`m-0 mt-0.5 text-[13px] font-medium break-words ${p.liczba ? "tabular-nums" : ""}`}
+                className={`m-0 mt-0.5 text-[13px] font-medium break-words ${p.isNumber ? "tabular-nums" : ""}`}
               >
                 {p.v}
               </dd>
@@ -181,17 +169,16 @@ export function RenewalPopover({
           Odnowienia pochodzą z modułu Pieniądze — w kalendarzu tylko je
           widać.
         </p>
-        {/* .pf: kreska #f0f0f2, odstęp 6 px */}
         <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#f0f0f2] pt-3">
-          <Button variant="outline" size="sm" asChild className={PRZYCISK}>
-            {/* Strona systemowa przekierowuje do Pieniędzy, zwykła strona z szablonu otwiera się u siebie */}
+          <Button variant="outline" size="sm" asChild className={BUTTON}>
+            {/* A system page redirects to Money, a regular page made from the template opens on its own */}
             <Link href={`/strony/${item.pageId}`}>Otwórz w Subskrypcjach</Link>
           </Button>
           <Button
             variant="ghost"
             size="sm"
             onClick={onHide}
-            className={`${PRZYCISK} hover:bg-[#f4f4f5]`}
+            className={`${BUTTON} hover:bg-[#f4f4f5]`}
           >
             Ukryj odnowienia
           </Button>

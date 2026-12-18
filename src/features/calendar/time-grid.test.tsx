@@ -7,15 +7,15 @@ import { tripEvents } from "@/features/travel/model";
 import { lisbon } from "@/features/travel/test-data";
 
 import type { CategoryRow, RenewalItem } from "./load-calendar";
-import { planZSzablonu, trening } from "./fixtures";
+import { templatePlan, workout } from "./fixtures";
 import type { Occurrence } from "./occurrences";
 import { TimeGrid } from "./time-grid";
 import { tripBlocks } from "./trip-model";
 import { viewRange } from "./view-range";
 
-function wystapienie(nadpisz: Partial<Occurrence>): Occurrence {
-  const blockId = nadpisz.blockId ?? "b1";
-  const date = nadpisz.date ?? "2026-11-17";
+function occurrence(overrides: Partial<Occurrence>): Occurrence {
+  const blockId = overrides.blockId ?? "b1";
+  const date = overrides.date ?? "2026-11-17";
   return {
     key: `${blockId}:${date}`,
     blockId,
@@ -29,11 +29,11 @@ function wystapienie(nadpisz: Partial<Occurrence>): Occurrence {
     recurring: false,
     recurrence: null,
     modified: false,
-    ...nadpisz,
+    ...overrides,
   };
 }
 
-const kategorie: CategoryRow[] = [
+const categories: CategoryRow[] = [
   {
     id: "c1",
     name: "Studia",
@@ -46,7 +46,7 @@ const kategorie: CategoryRow[] = [
   },
 ];
 
-const TYDZIEN = [
+const WEEK = [
   "2026-11-16",
   "2026-11-17",
   "2026-11-18",
@@ -56,14 +56,14 @@ const TYDZIEN = [
   "2026-11-22",
 ];
 
-function wyrenderuj(over: Partial<Parameters<typeof TimeGrid>[0]> = {}) {
+function renderUi(over: Partial<Parameters<typeof TimeGrid>[0]> = {}) {
   const onSlotClick = vi.fn();
   const onBlockClick = vi.fn();
-  const wynik = render(
+  const result = render(
     <TimeGrid
-      days={TYDZIEN}
+      days={WEEK}
       occurrences={[]}
-      categories={kategorie}
+      categories={categories}
       statuses={new Map()}
       clock="24"
       today="2026-11-17"
@@ -74,27 +74,27 @@ function wyrenderuj(over: Partial<Parameters<typeof TimeGrid>[0]> = {}) {
       {...over}
     />,
   );
-  return { ...wynik, onSlotClick, onBlockClick };
+  return { ...result, onSlotClick, onBlockClick };
 }
 
-// Statusy jak z buildTodayBlocks: tylko pola, których siatka używa
-function statusy(wpisy: [string, OccStatus][]): Map<string, TodayBlock> {
+// Statuses as from buildTodayBlocks: only the fields the grid uses
+function statuses(entries: [string, OccStatus][]): Map<string, TodayBlock> {
   return new Map(
-    wpisy.map(([key, status]) => [key, { key, status } as TodayBlock]),
+    entries.map(([key, status]) => [key, { key, status } as TodayBlock]),
   );
 }
 
-describe("TimeGrid: statusy", () => {
-  it("blok niezrobiony i zrobiony są oznaczone (aria) wg statusu", () => {
-    wyrenderuj({
+describe("TimeGrid: statuses", () => {
+  it("missed and done blocks are marked (aria) by status", () => {
+    renderUi({
       occurrences: [
-        wystapienie({ blockId: "n1", title: "Gotowe" }),
-        wystapienie({ blockId: "n2", title: "Pominięte", startMin: 600 }),
-        wystapienie({ blockId: "n3", title: "Czeka", startMin: 720 }),
-        wystapienie({ blockId: "n4", title: "Połowa", startMin: 840 }),
-        wystapienie({ blockId: "n5", title: "Potem", date: "2026-11-18" }),
+        occurrence({ blockId: "n1", title: "Gotowe" }),
+        occurrence({ blockId: "n2", title: "Pominięte", startMin: 600 }),
+        occurrence({ blockId: "n3", title: "Czeka", startMin: 720 }),
+        occurrence({ blockId: "n4", title: "Połowa", startMin: 840 }),
+        occurrence({ blockId: "n5", title: "Potem", date: "2026-11-18" }),
       ],
-      statuses: statusy([
+      statuses: statuses([
         ["n1:2026-11-17", "done"],
         ["n2:2026-11-17", "missed"],
         ["n3:2026-11-17", "pending"],
@@ -110,18 +110,18 @@ describe("TimeGrid: statusy", () => {
   });
 });
 
-describe("TimeGrid: wejście bloków", () => {
-  it("bloki z pierwszego renderu wchodzą z animacją, a blok zamontowany później (np. po upuszczeniu) już bez niej", () => {
+describe("TimeGrid: block entrance", () => {
+  it("blocks from the first render enter with an animation, and a block mounted later (for example after a drop) does not", () => {
     vi.useFakeTimers();
     try {
-      const { rerender } = wyrenderuj({ occurrences: [wystapienie({ blockId: "a1" })] });
-      expect(screen.getByTestId("blok-a1:2026-11-17")).toHaveAttribute("data-wejscie", "true");
+      const { rerender } = renderUi({ occurrences: [occurrence({ blockId: "a1" })] });
+      expect(screen.getByTestId("block-a1:2026-11-17")).toHaveAttribute("data-entering", "true");
       act(() => vi.advanceTimersByTime(2000));
       rerender(
         <TimeGrid
-          days={TYDZIEN}
-          occurrences={[wystapienie({ blockId: "a1" }), wystapienie({ blockId: "a2", date: "2026-11-18" })]}
-          categories={kategorie}
+          days={WEEK}
+          occurrences={[occurrence({ blockId: "a1" }), occurrence({ blockId: "a2", date: "2026-11-18" })]}
+          categories={categories}
           statuses={new Map()}
           clock="24"
           today="2026-11-17"
@@ -131,7 +131,7 @@ describe("TimeGrid: wejście bloków", () => {
           onBlockClick={vi.fn()}
         />,
       );
-      expect(screen.getByTestId("blok-a2:2026-11-18")).not.toHaveAttribute("data-wejscie");
+      expect(screen.getByTestId("block-a2:2026-11-18")).not.toHaveAttribute("data-entering");
     } finally {
       vi.useRealTimers();
     }
@@ -139,20 +139,20 @@ describe("TimeGrid: wejście bloków", () => {
 });
 
 describe("TimeGrid", () => {
-  it("blok 08:00–09:30 ma top = 8 godzin i wysokość 1,5 h (48 px na godzinę w tygodniu)", () => {
-    wyrenderuj({
-      occurrences: [wystapienie({ title: "Algebra", durationMin: 90 })],
+  it("a 08:00–09:30 block has top = 8 hours and a height of 1.5 h (48 px per hour in the week)", () => {
+    renderUi({
+      occurrences: [occurrence({ title: "Algebra", durationMin: 90 })],
     });
-    const pole = screen.getByTestId("blok-b1:2026-11-17");
-    expect(pole.style.top).toBe("384px");
-    expect(pole.style.height).toBe("72px");
+    const box = screen.getByTestId("block-b1:2026-11-17");
+    expect(box.style.top).toBe("384px");
+    expect(box.style.height).toBe("72px");
   });
 
-  it("zaznaczony blok leży nad sąsiadami (z-[1]), fokus podnosi go wyżej (z-[2]), plan treningu ma bg-background", () => {
-    wyrenderuj({
+  it("the selected block is above its neighbours (z-[1]), focus raises it higher (z-[2]), a workout plan has bg-background", () => {
+    renderUi({
       occurrences: [
-        wystapienie({ blockId: "a", title: "A", durationMin: 30 }),
-        wystapienie({
+        occurrence({ blockId: "a", title: "A", durationMin: 30 }),
+        occurrence({
           blockId: "b",
           title: "B",
           startMin: 510,
@@ -160,106 +160,106 @@ describe("TimeGrid", () => {
         }),
       ],
       selectedKey: "a:2026-11-17",
-      sport: [planZSzablonu()],
+      sport: [templatePlan()],
     });
-    const zaznaczony = screen.getByTestId("blok-a:2026-11-17");
-    expect(zaznaczony).toHaveClass("z-[1]", "focus-within:z-[2]");
-    const inny = screen.getByTestId("blok-b:2026-11-17");
-    expect(inny).not.toHaveClass("z-[1]");
-    expect(inny).toHaveClass("focus-within:z-[2]");
-    const plan = screen.getByRole("link", { name: /Push/ });
-    expect(plan).toHaveClass("bg-background");
-    expect(plan.style.background).toBe("");
+    const selected = screen.getByTestId("block-a:2026-11-17");
+    expect(selected).toHaveClass("z-[1]", "focus-within:z-[2]");
+    const other = screen.getByTestId("block-b:2026-11-17");
+    expect(other).not.toHaveClass("z-[1]");
+    expect(other).toHaveClass("focus-within:z-[2]");
+    const planned = screen.getByRole("link", { name: /Push/ });
+    expect(planned).toHaveClass("bg-background");
+    expect(planned.style.background).toBe("");
   });
 
-  it("w widoku dnia godzina ma 52 px", () => {
-    wyrenderuj({
+  it("in the day view an hour is 52 px", () => {
+    renderUi({
       days: ["2026-11-17"],
       variant: "day",
-      occurrences: [wystapienie({ title: "Algebra", durationMin: 90 })],
+      occurrences: [occurrence({ title: "Algebra", durationMin: 90 })],
     });
-    const pole = screen.getByTestId("blok-b1:2026-11-17");
-    expect(pole.style.top).toBe("416px");
-    expect(pole.style.height).toBe("78px");
+    const box = screen.getByTestId("block-b1:2026-11-17");
+    expect(box.style.top).toBe("416px");
+    expect(box.style.height).toBe("78px");
   });
 
-  it("trzy nakładające się bloki dzielą szerokość na 3", () => {
-    wyrenderuj({
+  it("three overlapping blocks split the width into 3", () => {
+    renderUi({
       occurrences: [
-        wystapienie({ blockId: "a", title: "A" }),
-        wystapienie({ blockId: "b", title: "B" }),
-        wystapienie({ blockId: "c", title: "C" }),
+        occurrence({ blockId: "a", title: "A" }),
+        occurrence({ blockId: "b", title: "B" }),
+        occurrence({ blockId: "c", title: "C" }),
       ],
     });
     for (const id of ["a", "b", "c"]) {
       expect(
-        parseFloat(screen.getByTestId(`blok-${id}:2026-11-17`).style.width),
+        parseFloat(screen.getByTestId(`block-${id}:2026-11-17`).style.width),
       ).toBeCloseTo(100 / 3, 3);
     }
     expect(
-      parseFloat(screen.getByTestId("blok-b:2026-11-17").style.left),
+      parseFloat(screen.getByTestId("block-b:2026-11-17").style.left),
     ).toBeCloseTo(100 / 3, 3);
   });
 
-  it("blok 23:00–24:00 kończy się na dolnej krawędzi siatki", () => {
-    wyrenderuj({
-      occurrences: [wystapienie({ startMin: 23 * 60, durationMin: 60 })],
+  it("a 23:00–24:00 block ends at the bottom edge of the grid", () => {
+    renderUi({
+      occurrences: [occurrence({ startMin: 23 * 60, durationMin: 60 })],
     });
-    const pole = screen.getByTestId("blok-b1:2026-11-17");
-    const kolumna = screen.getByTestId("kolumna-2026-11-17");
-    expect(parseInt(pole.style.top) + parseInt(pole.style.height)).toBe(
+    const box = screen.getByTestId("block-b1:2026-11-17");
+    const column = screen.getByTestId("column-2026-11-17");
+    expect(parseInt(box.style.top) + parseInt(box.style.height)).toBe(
       24 * 48,
     );
-    expect(kolumna.style.height).toBe(`${24 * 48}px`);
+    expect(column.style.height).toBe(`${24 * 48}px`);
   });
 
-  it("linia „teraz” jest tylko w kolumnie dziś", () => {
-    wyrenderuj();
-    const linie = screen.getAllByTestId("linia-teraz");
-    expect(linie).toHaveLength(1);
-    expect(screen.getByTestId("kolumna-2026-11-17")).toContainElement(linie[0]);
-    expect(linie[0].style.top).toBe(`${(600 / 60) * 48}px`);
+  it("the now line is only in today's column", () => {
+    renderUi();
+    const lines = screen.getAllByTestId("now-line");
+    expect(lines).toHaveLength(1);
+    expect(screen.getByTestId("column-2026-11-17")).toContainElement(lines[0]);
+    expect(lines[0].style.top).toBe(`${(600 / 60) * 48}px`);
   });
 
-  it("tydzień z dziś też ma etykietę „teraz”, tydzień bez dziś nie", () => {
-    const { unmount } = wyrenderuj();
-    expect(screen.getByTestId("etykieta-teraz")).toHaveTextContent("10:00");
+  it("a week with today also has the now label, a week without today does not", () => {
+    const { unmount } = renderUi();
+    expect(screen.getByTestId("now-label")).toHaveTextContent("10:00");
     unmount();
-    wyrenderuj({ days: ["2026-11-23", "2026-11-24"] });
-    expect(screen.queryByTestId("etykieta-teraz")).not.toBeInTheDocument();
+    renderUi({ days: ["2026-11-23", "2026-11-24"] });
+    expect(screen.queryByTestId("now-label")).not.toBeInTheDocument();
   });
 
-  it("w tygodniu bez dziś nie ma linii „teraz”", () => {
-    wyrenderuj({ days: ["2026-11-23", "2026-11-24"] });
-    expect(screen.queryByTestId("linia-teraz")).not.toBeInTheDocument();
+  it("a week without today has no now line", () => {
+    renderUi({ days: ["2026-11-23", "2026-11-24"] });
+    expect(screen.queryByTestId("now-line")).not.toBeInTheDocument();
   });
 
-  it("clock 12 pokazuje etykiety „5 PM”", () => {
-    wyrenderuj({ clock: "12" });
+  it("clock 12 shows \"5 PM\" labels", () => {
+    renderUi({ clock: "12" });
     expect(screen.getByText("5 PM")).toBeInTheDocument();
     expect(screen.getByText("1 AM")).toBeInTheDocument();
-    // Północ nie ma etykiety (styka się z przyklejonym nagłówkiem)
+    // Midnight has no label (it touches the sticky header)
     expect(screen.queryByText("12 AM")).not.toBeInTheDocument();
   });
 
-  it("clock 24 pokazuje etykiety „17:00”", () => {
-    wyrenderuj();
+  it("clock 24 shows \"17:00\" labels", () => {
+    renderUi();
     expect(screen.getByText("17:00")).toBeInTheDocument();
   });
 
-  it("nazwa dostępna bloku wg makiety: tytuł, dzień i godziny, status, „cykliczny” dla serii", () => {
-    wyrenderuj({
+  it("the accessible name of a block as in the mockup: title, day and times, status, \"cykliczny\" for a series", () => {
+    renderUi({
       nowMinutes: 8 * 60 + 30,
       occurrences: [
-        wystapienie({ blockId: "n1", title: "Teraz", recurring: true, recurrence: { freq: "weekly" } }),
-        wystapienie({ blockId: "n2", title: "Gotowe", startMin: 720 }),
-        wystapienie({ blockId: "n3", title: "Później", date: "2026-11-18" }),
+        occurrence({ blockId: "n1", title: "Teraz", recurring: true, recurrence: { freq: "weekly" } }),
+        occurrence({ blockId: "n2", title: "Gotowe", startMin: 720 }),
+        occurrence({ blockId: "n3", title: "Później", date: "2026-11-18" }),
       ],
-      statuses: statusy([
+      statuses: statuses([
         ["n1:2026-11-17", "running"],
         ["n2:2026-11-17", "done"],
       ]),
-      sport: [trening(), planZSzablonu()],
+      sport: [workout(), templatePlan()],
     });
     expect(
       screen.getByRole("button", { name: "Teraz, Wtorek 08:00–09:00, Trwa, cykliczny" }),
@@ -278,13 +278,13 @@ describe("TimeGrid", () => {
     ).toBeInTheDocument();
   });
 
-  it("status treningu z jednego źródła: trwa, do potwierdzenia, niezrobiony", () => {
-    wyrenderuj({
+  it("the workout status comes from one source: running, to confirm, missed", () => {
+    renderUi({
       nowMinutes: 8 * 60 + 30,
       sport: [
-        trening({ key: "s:a", title: "Teraz", planned: true, startMin: 8 * 60, durationMin: 60 }),
-        trening({ key: "s:b", title: "Po", planned: true, startMin: 6 * 60, durationMin: 60 }),
-        trening({ key: "s:c", title: "Pominięty", planned: true, startMin: 9 * 60, durationMin: 60, skippedAt: "2026-11-17T06:00:00Z" }),
+        workout({ key: "s:a", title: "Teraz", planned: true, startMin: 8 * 60, durationMin: 60 }),
+        workout({ key: "s:b", title: "Po", planned: true, startMin: 6 * 60, durationMin: 60 }),
+        workout({ key: "s:c", title: "Pominięty", planned: true, startMin: 9 * 60, durationMin: 60, skippedAt: "2026-11-17T06:00:00Z" }),
       ],
     });
     expect(screen.getByRole("link", { name: /^Teraz, .*, Trwa, trening$/ })).toBeInTheDocument();
@@ -292,17 +292,17 @@ describe("TimeGrid", () => {
     expect(screen.getByRole("link", { name: /^Pominięty, .*, Niezrobione, trening$/ })).toBeInTheDocument();
   });
 
-  it("blok bez kategorii jest szary", () => {
-    wyrenderuj({ occurrences: [wystapienie({ categoryId: null })] });
-    // #a3a3a3: ramka 26% na bieli
+  it("a block without a category is gray", () => {
+    renderUi({ occurrences: [occurrence({ categoryId: null })] });
+    // #a3a3a3: a 26% border on white
     expect(
       screen.getByRole("button", { name: /Blok/ }).style.borderTop,
     ).toContain("231, 231, 231");
   });
 
-  it("klik w blok woła onBlockClick z kluczem i elementem, a nie onSlotClick", async () => {
-    const { onBlockClick, onSlotClick } = wyrenderuj({
-      occurrences: [wystapienie({ title: "Algebra" })],
+  it("a click on a block calls onBlockClick with the key and element, not onSlotClick", async () => {
+    const { onBlockClick, onSlotClick } = renderUi({
+      occurrences: [occurrence({ title: "Algebra" })],
     });
     await userEvent.click(screen.getByRole("button", { name: /Algebra/ }));
     expect(onBlockClick).toHaveBeenCalledWith(
@@ -312,111 +312,111 @@ describe("TimeGrid", () => {
     expect(onSlotClick).not.toHaveBeenCalled();
   });
 
-  it("klik w puste pole kolumny woła onSlotClick z dniem i pełną pół-godziną", () => {
-    const { onSlotClick } = wyrenderuj();
-    const kolumna = screen.getByTestId("kolumna-2026-11-18");
-    // jsdom zwraca top = 0, więc clientY to wprost przesunięcie: 100 px / 24 px = 4. półgodzina = 02:00
-    fireEvent.click(kolumna, { clientY: 100 });
+  it("a click on the empty part of a column calls onSlotClick with the day and the half-hour", () => {
+    const { onSlotClick } = renderUi();
+    const column = screen.getByTestId("column-2026-11-18");
+    // jsdom returns top = 0, so clientY is the offset itself: 100 px / 24 px = the 4th half-hour = 02:00
+    fireEvent.click(column, { clientY: 100 });
     expect(onSlotClick).toHaveBeenCalledWith("2026-11-18", 120);
   });
 
-  it("najechanie na pustą kolumnę pokazuje ducha z godziną i zakresem godziny", () => {
-    wyrenderuj();
-    // 100 px / 24 px = 4. półgodzina = 02:00
-    fireEvent.mouseMove(screen.getByTestId("kolumna-2026-11-18"), {
+  it("hovering over an empty column shows a ghost with the time and an hour range", () => {
+    renderUi();
+    // 100 px / 24 px = the 4th half-hour = 02:00
+    fireEvent.mouseMove(screen.getByTestId("column-2026-11-18"), {
       clientY: 100,
     });
     expect(screen.getByText("+ 02:00–03:00")).toBeInTheDocument();
-    fireEvent.mouseLeave(screen.getByTestId("kolumna-2026-11-18"));
+    fireEvent.mouseLeave(screen.getByTestId("column-2026-11-18"));
     expect(screen.queryByText("+ 02:00–03:00")).not.toBeInTheDocument();
   });
 
-  it("aktywny slot zostaje z duchem mimo opuszczenia kolumny i oddaje element jako kotwicę", () => {
+  it("the active slot keeps its ghost after leaving the column and passes the element as the anchor", () => {
     const onSlotAnchor = vi.fn();
-    wyrenderuj({
+    renderUi({
       activeSlot: { date: "2026-11-18", startMin: 600 },
       onSlotAnchor,
     });
     expect(screen.getByText("+ 10:00–11:00")).toBeInTheDocument();
     expect(onSlotAnchor).toHaveBeenCalledWith(expect.any(HTMLElement));
-    fireEvent.mouseLeave(screen.getByTestId("kolumna-2026-11-18"));
+    fireEvent.mouseLeave(screen.getByTestId("column-2026-11-18"));
     expect(screen.getByText("+ 10:00–11:00")).toBeInTheDocument();
   });
 
-  it("przewija siatkę na montażu do 07:00", () => {
-    wyrenderuj();
-    expect(screen.getByTestId("przewijanie").scrollTop).toBe(7 * 48);
+  it("scrolls the grid to 07:00 on mount", () => {
+    renderUi();
+    expect(screen.getByTestId("grid-scroll").scrollTop).toBe(7 * 48);
   });
 
-  it("cała doba ma stałą wysokość godziny (tydzień 48 px, dzień 52 px) i przewija się, zamiast rozciągać się na ekran", () => {
-    wyrenderuj();
-    expect(screen.getByTestId("kolumna-2026-11-17").style.height).toBe(`${24 * 48}px`);
+  it("the whole day has a fixed hour height (week 48 px, day 52 px) and scrolls instead of stretching to the screen", () => {
+    renderUi();
+    expect(screen.getByTestId("column-2026-11-17").style.height).toBe(`${24 * 48}px`);
     expect(screen.getByText("07:00")).toBeInTheDocument();
     expect(screen.getByText("23:00")).toBeInTheDocument();
-    // Znacznik gotowości dla e2e: ustawiany po początkowym przewinięciu
-    expect(screen.getByTestId("przewijanie")).toHaveAttribute("data-gotowa", "true");
+    // The ready mark for e2e: set after the initial scroll
+    expect(screen.getByTestId("grid-scroll")).toHaveAttribute("data-ready", "true");
   });
 
-  it("widok dnia: godzina ma 52 px, a start przewinięcia to 07:00", () => {
-    wyrenderuj({ days: ["2026-11-17"], variant: "day" });
-    expect(screen.getByTestId("kolumna-2026-11-17").style.height).toBe(`${24 * 52}px`);
-    expect(screen.getByTestId("przewijanie").scrollTop).toBe(7 * 52);
+  it("day view: an hour is 52 px and the scroll starts at 07:00", () => {
+    renderUi({ days: ["2026-11-17"], variant: "day" });
+    expect(screen.getByTestId("column-2026-11-17").style.height).toBe(`${24 * 52}px`);
+    expect(screen.getByTestId("grid-scroll").scrollTop).toBe(7 * 52);
   });
 
-  it("wcześniejszy wpis wyjazdu przesuwa start przewinięcia, a druga część nocnego lotu nie", () => {
-    const loty = tripBlocks(tripEvents(lisbon(), "2027-02-12", "2027-02-17", { timezone: "Europe/Warsaw", currency: "zł", clock: "24" }));
-    const dni = (d: string) => viewRange("tydzien", d, "mon").days;
-    const { unmount } = wyrenderuj({ days: dni("2027-02-12"), tripBlocks: loty.filter((b) => b.date < "2027-02-15") });
-    // Wylot 06:35
-    expect(screen.getByTestId("przewijanie").scrollTop).toBeCloseTo((395 / 60) * 48);
+  it("an earlier trip entry moves the scroll start, and the second part of an overnight flight does not", () => {
+    const flights = tripBlocks(tripEvents(lisbon(), "2027-02-12", "2027-02-17", { timezone: "Europe/Warsaw", currency: "zł", clock: "24" }));
+    const weekDays = (d: string) => viewRange("tydzien", d, "mon").days;
+    const { unmount } = renderUi({ days: weekDays("2027-02-12"), tripBlocks: flights.filter((b) => b.date < "2027-02-15") });
+    // Departure at 06:35
+    expect(screen.getByTestId("grid-scroll").scrollTop).toBeCloseTo((395 / 60) * 48);
     unmount();
-    wyrenderuj({ days: dni("2027-02-17"), tripBlocks: loty.filter((b) => b.date >= "2027-02-15") });
-    expect(screen.getByTestId("przewijanie").scrollTop).toBe(7 * 48);
+    renderUi({ days: weekDays("2027-02-17"), tripBlocks: flights.filter((b) => b.date >= "2027-02-15") });
+    expect(screen.getByTestId("grid-scroll").scrollTop).toBe(7 * 48);
   });
 
-  it("przewija do trwającego bloku zamiast do 07:00", () => {
-    wyrenderuj({
+  it("scrolls to the running block instead of 07:00", () => {
+    renderUi({
       nowMinutes: 14 * 60 + 30,
-      occurrences: [wystapienie({ startMin: 14 * 60, durationMin: 120 })],
+      occurrences: [occurrence({ startMin: 14 * 60, durationMin: 120 })],
     });
-    expect(screen.getByTestId("przewijanie").scrollTop).toBe(14 * 48);
+    expect(screen.getByTestId("grid-scroll").scrollTop).toBe(14 * 48);
   });
 
-  it("przeszłość jest zakreskowana: miniony dzień cały, dziś do „teraz”, przyszłość wcale", () => {
-    wyrenderuj();
-    expect(screen.getByTestId("przeszlosc-2026-11-16").style.height).toBe(`${24 * 48}px`);
-    expect(screen.getByTestId("przeszlosc-2026-11-17").style.height).toBe(`${10 * 48}px`);
-    expect(screen.queryByTestId("przeszlosc-2026-11-18")).not.toBeInTheDocument();
+  it("the past is hatched: a whole past day, today up to now, the future not at all", () => {
+    renderUi();
+    expect(screen.getByTestId("past-2026-11-16").style.height).toBe(`${24 * 48}px`);
+    expect(screen.getByTestId("past-2026-11-17").style.height).toBe(`${10 * 48}px`);
+    expect(screen.queryByTestId("past-2026-11-18")).not.toBeInTheDocument();
   });
 
-  it("nagłówek dni i wiersz całodniowych „dzień” są przyklejone wewnątrz przewijanej siatki", () => {
-    wyrenderuj();
-    const przewijanie = screen.getByTestId("przewijanie");
-    const przyklejony = screen
-      .getByTestId("naglowek-2026-11-17")
+  it("the day header and the all-day row are sticky inside the scrolled grid", () => {
+    renderUi();
+    const scroller = screen.getByTestId("grid-scroll");
+    const sticky = screen
+      .getByTestId("day-header-2026-11-17")
       .closest(".sticky");
-    expect(przyklejony).not.toBeNull();
-    expect(przewijanie.contains(przyklejony)).toBe(true);
-    expect(przyklejony).toHaveTextContent(/dzień/);
+    expect(sticky).not.toBeNull();
+    expect(scroller.contains(sticky)).toBe(true);
+    expect(sticky).toHaveTextContent(/dzień/);
   });
 
-  it("widok dnia: ten sam nagłówek „wt. 17” i blok z tytułem i godzinami", () => {
-    wyrenderuj({
+  it("day view: the same \"wt. 17\" header and a block with the title and times", () => {
+    renderUi({
       days: ["2026-11-17"],
       variant: "day",
-      occurrences: [wystapienie({ title: "Algebra" })],
+      occurrences: [occurrence({ title: "Algebra" })],
     });
-    const naglowek = screen.getByTestId("naglowek-2026-11-17");
-    expect(naglowek).toHaveTextContent("wt.17");
-    expect(naglowek.querySelector("[data-dzis]")).toBeInTheDocument();
-    expect(screen.getByTestId("caly-dzien-2026-11-17")).toBeInTheDocument();
-    expect(screen.getByTestId("blok-b1:2026-11-17")).toHaveTextContent(
+    const header = screen.getByTestId("day-header-2026-11-17");
+    expect(header).toHaveTextContent("wt.17");
+    expect(header.querySelector("[data-today]")).toBeInTheDocument();
+    expect(screen.getByTestId("all-day-2026-11-17")).toBeInTheDocument();
+    expect(screen.getByTestId("block-b1:2026-11-17")).toHaveTextContent(
       "Algebra08:00–09:00",
     );
   });
 
-  it("pusty dzień w widoku dnia nie ma ramki „Brak bloków w tym dniu” ani przycisku „Dodaj blok” w siatce", () => {
-    wyrenderuj({
+  it("an empty day in the day view has no \"Brak bloków w tym dniu\" box and no \"Dodaj blok\" button in the grid", () => {
+    renderUi({
       days: ["2026-11-17"],
       variant: "day",
     });
@@ -424,16 +424,16 @@ describe("TimeGrid", () => {
     expect(screen.queryByRole("button", { name: "Dodaj blok" })).not.toBeInTheDocument();
   });
 
-  it("krótkie bloki (15 i 30 min) mają tylko tytuł w jednej linii i atrybut title", () => {
-    wyrenderuj({
+  it("short blocks (15 and 30 min) have only the title in one line and the title attribute", () => {
+    renderUi({
       occurrences: [
-        wystapienie({
+        occurrence({
           blockId: "k1",
           title: "Kwadrans",
           startMin: 600,
           durationMin: 15,
         }),
-        wystapienie({
+        occurrence({
           blockId: "k2",
           title: "Pół godziny",
           startMin: 720,
@@ -441,26 +441,26 @@ describe("TimeGrid", () => {
         }),
       ],
     });
-    const k1 = screen.getByRole("button", { name: /Kwadrans/ });
-    expect(k1).toHaveTextContent(/^Kwadrans$/);
-    expect(k1).toHaveClass("justify-center");
-    expect(k1).toHaveAttribute("title", "Kwadrans 10:00–10:15");
+    const quarterBlock = screen.getByRole("button", { name: /Kwadrans/ });
+    expect(quarterBlock).toHaveTextContent(/^Kwadrans$/);
+    expect(quarterBlock).toHaveClass("justify-center");
+    expect(quarterBlock).toHaveAttribute("title", "Kwadrans 10:00–10:15");
     expect(screen.getByRole("button", { name: /Pół godziny/ })).toHaveAttribute(
       "title",
       "Pół godziny 12:00–12:30",
     );
   });
 
-  it("tytuł w jednej linii ucina się wielokropkiem; godziny od 40 px wysokości", () => {
-    wyrenderuj({
+  it("a one-line title is cut with an ellipsis; times from a height of 40 px", () => {
+    renderUi({
       occurrences: [
-        wystapienie({
+        occurrence({
           blockId: "t1",
           title: "Trzy kwadranse",
           startMin: 600,
           durationMin: 45,
         }),
-        wystapienie({
+        occurrence({
           blockId: "t2",
           title: "Godzina",
           startMin: 720,
@@ -468,24 +468,24 @@ describe("TimeGrid", () => {
         }),
       ],
     });
-    // 45 min w tygodniu = 33 px: sam tytuł
+    // 45 min in the week = 33 px: only the title
     expect(
       screen.getByRole("button", { name: /Trzy kwadranse/ }),
     ).toHaveTextContent(/^Trzy kwadranse$/);
-    const godzina = screen.getByRole("button", { name: /Godzina/ });
-    expect(godzina).toHaveTextContent("Godzina12:00–13:00");
-    const linia = godzina.firstElementChild as HTMLElement;
-    expect(linia.className).toContain("whitespace-nowrap");
-    expect(linia.lastElementChild?.className).toContain("truncate");
-    expect((godzina.querySelector(".tabular-nums") as HTMLElement).className).toContain("leading-[14px]");
+    const hourBlock = screen.getByRole("button", { name: /Godzina/ });
+    expect(hourBlock).toHaveTextContent("Godzina12:00–13:00");
+    const titleLine = hourBlock.firstElementChild as HTMLElement;
+    expect(titleLine.className).toContain("whitespace-nowrap");
+    expect(titleLine.lastElementChild?.className).toContain("truncate");
+    expect((hourBlock.querySelector(".tabular-nums") as HTMLElement).className).toContain("leading-[14px]");
   });
 
-  it("dzień: blok 45 min (36 px) nie jest kompaktowy, ale godzin jeszcze nie ma (próg 40 px)", () => {
-    wyrenderuj({
+  it("day: a 45 min block (36 px) is not compact but has no times yet (the 40 px threshold)", () => {
+    renderUi({
       days: ["2026-11-17"],
       variant: "day",
       occurrences: [
-        wystapienie({
+        occurrence({
           title: "Trzy kwadranse",
           startMin: 600,
           durationMin: 45,
@@ -498,85 +498,85 @@ describe("TimeGrid", () => {
     expect(screen.getByRole("button", { name: /Trzy kwadranse/ })).toHaveClass("py-[5px]");
   });
 
-  it("w trakcie przeciągania po pustej siatce pokazuje podgląd zakresu, a puszczenie wywołuje onRangeDrag", () => {
+  it("dragging on the empty grid shows a preview of the range, and releasing calls onRangeDrag", () => {
     const onRangeDrag = vi.fn();
-    wyrenderuj({ onRangeDrag });
-    // Przewijana siatka ma w jsdom zerowy prostokąt (puszczenie byłoby „poza siatką”)
-    const przewijanie = screen.getByTestId("przewijanie");
-    przewijanie.getBoundingClientRect = () => new DOMRect(0, 0, 800, 2000);
-    const kolumna = screen.getByTestId("kolumna-2026-11-18");
-    // Bez układu w jsdom wszystkie kolumny mają left = 0, więc dzień wybiera ostatnia kolumna;
-    // sprawdzamy tylko podgląd i wywołanie
-    fireEvent.pointerDown(kolumna, {
+    renderUi({ onRangeDrag });
+    // In jsdom the scrolled grid has an empty rectangle (releasing would be outside the grid)
+    const scroller = screen.getByTestId("grid-scroll");
+    scroller.getBoundingClientRect = () => new DOMRect(0, 0, 800, 2000);
+    const column = screen.getByTestId("column-2026-11-18");
+    // Without layout in jsdom all columns have left = 0, so the last one picks the day; only the preview and the call
+    // are checked
+    fireEvent.pointerDown(column, {
       clientX: 10,
       clientY: 480,
       button: 0,
       pointerId: 1,
     });
-    fireEvent.pointerMove(kolumna, {
+    fireEvent.pointerMove(column, {
       buttons: 1,
       clientX: 10,
       clientY: 528,
       pointerId: 1,
     });
-    expect(screen.getByTestId("podglad-przeciagania")).toHaveTextContent(
+    expect(screen.getByTestId("drag-preview")).toHaveTextContent(
       "Nowy blok · 10:00–11:00",
     );
-    fireEvent.pointerUp(kolumna, { clientX: 10, clientY: 528, pointerId: 1 });
+    fireEvent.pointerUp(column, { clientX: 10, clientY: 528, pointerId: 1 });
     expect(onRangeDrag).toHaveBeenCalledWith(
       expect.objectContaining({ startMin: 600, durationMin: 60 }),
     );
     expect(
-      screen.queryByTestId("podglad-przeciagania"),
+      screen.queryByTestId("drag-preview"),
     ).not.toBeInTheDocument();
   });
 
-  it("blok ma dolny uchwyt rozciągania, a przyciski bloków nadal się klikają", async () => {
-    const { onBlockClick } = wyrenderuj({
-      occurrences: [wystapienie({ title: "Algebra" })],
+  it("a block has a bottom resize handle, and block buttons still work", async () => {
+    const { onBlockClick } = renderUi({
+      occurrences: [occurrence({ title: "Algebra" })],
     });
-    expect(screen.getByTestId("uchwyt-b1:2026-11-17")).toBeInTheDocument();
+    expect(screen.getByTestId("resize-handle-b1:2026-11-17")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Algebra/ }));
     expect(onBlockClick).toHaveBeenCalled();
   });
 
-  describe("podgląd treningów", () => {
-    it("trening ma przerywaną ramkę w kolorze Sportu, białe tło i ikonę; wykonany jest wyblakły", () => {
-      wyrenderuj({ sport: [trening(), planZSzablonu()] });
-      const bieg = screen.getByRole("link", { name: /Spokojny/ });
-      expect(bieg.style.borderTop).toBe("1px dashed rgb(194, 65, 12)");
-      expect(bieg).toHaveClass("bg-background", "opacity-[.82]");
-      expect(bieg.querySelector("svg.lucide-activity")).not.toBeNull();
-      expect(bieg).not.toHaveAttribute("data-planned");
-      const plan = screen.getByRole("link", { name: /Push/ });
-      expect(plan.style.borderTop).toBe("1px dashed rgb(194, 65, 12)");
-      expect(plan).not.toHaveClass("opacity-[.82]");
-      expect(plan).toHaveAttribute("data-planned", "true");
-      expect(plan).toHaveTextContent("18:30–20:00");
-      // 18:30 w tygodniu (48 px / h) i 1,5 h
-      const pole = screen.getByTestId("sport-t:t1:2026-11-19");
-      expect(pole.style.top).toBe("888px");
-      expect(pole.style.height).toBe("72px");
+  describe("workouts", () => {
+    it("a workout has a dashed border in the Sport color, a white background and an icon; a done one is faded", () => {
+      renderUi({ sport: [workout(), templatePlan()] });
+      const run = screen.getByRole("link", { name: /Spokojny/ });
+      expect(run.style.borderTop).toBe("1px dashed rgb(194, 65, 12)");
+      expect(run).toHaveClass("bg-background", "opacity-[.82]");
+      expect(run.querySelector("svg.lucide-activity")).not.toBeNull();
+      expect(run).not.toHaveAttribute("data-planned");
+      const planned = screen.getByRole("link", { name: /Push/ });
+      expect(planned.style.borderTop).toBe("1px dashed rgb(194, 65, 12)");
+      expect(planned).not.toHaveClass("opacity-[.82]");
+      expect(planned).toHaveAttribute("data-planned", "true");
+      expect(planned).toHaveTextContent("18:30–20:00");
+      // 18:30 in the week (48 px / h) and 1.5 h
+      const box = screen.getByTestId("sport-t:t1:2026-11-19");
+      expect(box.style.top).toBe("888px");
+      expect(box.style.height).toBe("72px");
     });
 
-    it("klik prowadzi do dymku treningu na /sport", () => {
-      wyrenderuj({ sport: [planZSzablonu()] });
+    it("a click leads to /sport", () => {
+      renderUi({ sport: [templatePlan()] });
       expect(screen.getByRole("link", { name: /Push/ })).toHaveAttribute(
         "href",
         "/sport?miesiac=2026-11&wybrany=t:t1:2026-11-19",
       );
     });
 
-    it("trening nie otwiera „Nowy wpis” i nie da się go przeciągnąć", () => {
+    it("a workout does not open \"Nowy wpis\" and cannot be dragged", () => {
       const onBlockDrag = vi.fn();
       const onRangeDrag = vi.fn();
-      const { onSlotClick } = wyrenderuj({
-        sport: [trening()],
+      const { onSlotClick } = renderUi({
+        sport: [workout()],
         onBlockDrag,
         onRangeDrag,
       });
-      const przewijanie = screen.getByTestId("przewijanie");
-      przewijanie.getBoundingClientRect = () => new DOMRect(0, 0, 800, 2000);
+      const scroller = screen.getByTestId("grid-scroll");
+      scroller.getBoundingClientRect = () => new DOMRect(0, 0, 800, 2000);
       const link = screen.getByRole("link", { name: /Spokojny/ });
       fireEvent.pointerDown(link, {
         clientX: 10,
@@ -591,23 +591,23 @@ describe("TimeGrid", () => {
         pointerId: 1,
       });
       expect(
-        screen.queryByTestId("podglad-przeciagania"),
+        screen.queryByTestId("drag-preview"),
       ).not.toBeInTheDocument();
       fireEvent.pointerUp(link, { clientX: 10, clientY: 480, pointerId: 1 });
       expect(onBlockDrag).not.toHaveBeenCalled();
       expect(onRangeDrag).not.toHaveBeenCalled();
-      expect(screen.queryByTestId("uchwyt-s:s1")).not.toBeInTheDocument();
-      // jsdom nie przechodzi na inny dokument: blokujemy domyślną nawigację linku
+      expect(screen.queryByTestId("resize-handle-s:s1")).not.toBeInTheDocument();
+      // jsdom does not navigate to another document: block the default navigation of the link
       link.addEventListener("click", (e) => e.preventDefault());
       fireEvent.click(link);
       expect(onSlotClick).not.toHaveBeenCalled();
     });
 
-    it("dzień z samym treningiem pokazuje go w siatce", () => {
-      wyrenderuj({
+    it("a day with only a workout shows it in the grid", () => {
+      renderUi({
         days: ["2026-11-17"],
         variant: "day",
-        sport: [trening()],
+        sport: [workout()],
       });
       expect(screen.getByRole("link", { name: /Spokojny/ })).toHaveTextContent(
         "07:00–07:58",
@@ -631,44 +631,44 @@ const NETFLIX: RenewalItem = {
   categoryLabel: "Rozrywka",
 };
 
-describe("TimeGrid: odnowienia subskrypcji", () => {
-  it("tydzień: „Netflix · 43,00 zł” w wierszu „cały dzień” soboty; klik woła onRenewalClick z kotwicą", async () => {
+describe("TimeGrid: subscription renewals", () => {
+  it("week: \"Netflix · 43,00 zł\" in Saturday's all-day row; a click calls onRenewalClick with the anchor", async () => {
     const onRenewalClick = vi.fn();
-    wyrenderuj({ renewals: [NETFLIX], onRenewalClick });
-    const sobota = screen.getByTestId("caly-dzien-2026-11-21");
-    const wpis = within(sobota).getByRole("button", {
+    renderUi({ renewals: [NETFLIX], onRenewalClick });
+    const saturday = screen.getByTestId("all-day-2026-11-21");
+    const entry = within(saturday).getByRole("button", {
       name: "Netflix · 43,00 zł",
     });
-    expect(wpis).toHaveAttribute(
+    expect(entry).toHaveAttribute(
       "title",
       "Odnowienie ze strony Subscriptions — tylko podgląd",
     );
-    expect(wpis).toHaveAttribute("aria-expanded", "false");
-    expect(wpis.querySelector("svg.lucide-credit-card")).not.toBeNull();
+    expect(entry).toHaveAttribute("aria-expanded", "false");
+    expect(entry.querySelector("svg.lucide-credit-card")).not.toBeNull();
     expect(
-      within(screen.getByTestId("caly-dzien-2026-11-20")).queryByRole("button"),
+      within(screen.getByTestId("all-day-2026-11-20")).queryByRole("button"),
     ).toBeNull();
-    await userEvent.click(wpis);
-    expect(onRenewalClick).toHaveBeenCalledWith(NETFLIX, wpis);
+    await userEvent.click(entry);
+    expect(onRenewalClick).toHaveBeenCalledWith(NETFLIX, entry);
   });
 
-  it("bez kwoty sam tytuł; otwarte ma aria-expanded", () => {
-    wyrenderuj({
+  it("only the title without an amount; the open one has aria-expanded", () => {
+    renderUi({
       renewals: [{ ...NETFLIX, amount: null }],
       openRenewalKey: NETFLIX.key,
     });
-    const wpis = screen.getByRole("button", { name: "Netflix" });
-    expect(wpis).toHaveAttribute("aria-expanded", "true");
+    const entry = screen.getByRole("button", { name: "Netflix" });
+    expect(entry).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("dzień: wpis w wierszu „cały dzień” jak w tygodniu", () => {
-    wyrenderuj({
+  it("day: an entry in the all-day row as in the week", () => {
+    renderUi({
       days: ["2026-11-21"],
       variant: "day",
       renewals: [NETFLIX],
     });
     expect(
-      within(screen.getByTestId("caly-dzien-2026-11-21")).getByRole("button", {
+      within(screen.getByTestId("all-day-2026-11-21")).getByRole("button", {
         name: "Netflix · 43,00 zł",
       }),
     ).toBeInTheDocument();

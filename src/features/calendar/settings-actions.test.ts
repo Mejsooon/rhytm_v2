@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
 
 import { saveCalendarSettings } from "./settings-actions";
 
-describe("saveCalendarSettings: potwierdzanie bloków", () => {
+describe("saveCalendarSettings: confirming blocks", () => {
   const update = vi.fn();
   const eq = vi.fn();
 
@@ -30,15 +30,15 @@ describe("saveCalendarSettings: potwierdzanie bloków", () => {
     eq.mockResolvedValue({ error: null });
   });
 
-  it("zapisuje nowe pola w kolumnach profilu", async () => {
-    const wynik = await saveCalendarSettings({
+  it("saves the new fields in the profile columns", async () => {
+    const result = await saveCalendarSettings({
       showPages: false,
       confirmAsk: false,
       eveningSummary: false,
       eveningSummaryMin: 1200,
       autoRoutines: false,
     });
-    expect(wynik).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true });
     expect(update).toHaveBeenCalledWith({
       calendar_show_pages: false,
       confirm_ask: false,
@@ -47,13 +47,12 @@ describe("saveCalendarSettings: potwierdzanie bloków", () => {
       auto_routines: false,
     });
     expect(eq).toHaveBeenCalledWith("user_id", "u1");
-    // Ustawienia wpływają na Dziś
     expect(revalidatePath).toHaveBeenCalledWith("/dzis");
   });
 
-  it.each([1110, 1150, 1400])("odrzuca godzinę podsumowania %i spoza siatki 19:00–23:00 co 30 min", async (min) => {
-    const wynik = await saveCalendarSettings({ eveningSummaryMin: min });
-    expect(wynik.ok).toBe(false);
+  it.each([1110, 1150, 1400])("rejects the summary time %i off the 19:00–23:00 grid of 30 min", async (min) => {
+    const result = await saveCalendarSettings({ eveningSummaryMin: min });
+    expect(result.ok).toBe(false);
     expect(update).not.toHaveBeenCalled();
   });
 });

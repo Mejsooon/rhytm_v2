@@ -1,7 +1,6 @@
 "use client";
 
-// Stan kalendarza po stronie klienta z optymistycznymi zmianami.
-// Dane = dane z serwera z nałożonymi zmianami, które jeszcze czekają na odpowiedź akcji.
+// Data = the server data with the changes that still wait for their action applied on top
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ActionResult } from "@/lib/action-result";
@@ -9,76 +8,76 @@ import type { CalendarData } from "./load-calendar";
 
 export type CalendarChange = (data: CalendarData) => CalendarData;
 
-// zrodlo = dane serwera, przy których zmiana powstała (żeby nie wchłonąć jej drugi raz do nowej bazy)
-type Oczekujaca = { id: number; zmiana: CalendarChange; zrodlo: CalendarData };
+// source = the server data the change was made on, so that it is not merged into a newer base a second time
+type PendingChange = { id: number; change: CalendarChange; source: CalendarData };
 
-type Stan = {
-  zrodlo: CalendarData; // aktualne dane z serwera
-  baza: CalendarData; // zrodlo + zmiany potwierdzone, zanim przyszły nowe dane
-  oczekujace: Oczekujaca[];
+type State = {
+  source: CalendarData; // the current server data
+  base: CalendarData; // source + the changes confirmed before new data arrived
+  queue: PendingChange[];
 };
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
 export function useCalendarStore(initial: CalendarData) {
-  const [stan, setStan] = useState<Stan>({
-    zrodlo: initial,
-    baza: initial,
-    oczekujace: [],
+  const [state, setState] = useState<State>({
+    source: initial,
+    base: initial,
+    queue: [],
   });
-  const licznik = useRef(0);
+  const count = useRef(0);
 
-  // Nowe dane z serwera (inna tożsamość propsa) stają się bazą — Next 16 (Activity) trzyma
-  // ukrytą trasę w pamięci i nie montuje jej od nowa. Zmiany, których akcje jeszcze trwają,
-  // zostają nałożone na nową bazę i znikają dopiero, gdy ich własna akcja się zakończy.
-  let biezacy = stan;
-  if (stan.zrodlo !== initial) {
-    biezacy = { zrodlo: initial, baza: initial, oczekujace: stan.oczekujace };
-    setStan(biezacy);
+  // New server data (another prop identity) becomes the base: Next 16 (Activity) keeps a hidden route in memory and
+  // does not mount it again. Changes whose actions still run are applied on top of the new base and disappear only when
+  // their own action ends.
+  let current = state;
+  if (state.source !== initial) {
+    current = { source: initial, base: initial, queue: state.queue };
+    setState(current);
   }
 
   const applyOptimistic = useCallback(
     async (
-      zmiana: CalendarChange,
-      akcja: () => Promise<ActionResult>,
-      // Zmiana, którą można nałożyć drugi raz bez skutku: wchodzi też do nowszych danych serwera.
-      // Potrzebne, gdy zapis czekał w kolejce, a dane z wcześniejszego zapisu już przyszły.
-      powtarzalna = false,
+      change: CalendarChange,
+      action: () => Promise<ActionResult>,
+      // A change that can be applied twice without effect also goes into newer server data. Needed when the save waited
+      // in a queue and the data of an earlier save has already arrived.
+      repeatable = false,
     ): Promise<boolean> => {
-      const id = ++licznik.current;
-      const zrodlo = initial;
-      setStan((s) => ({
+      const id = ++count.current;
+      const source = initial;
+      setState((s) => ({
         ...s,
-        oczekujace: [...s.oczekujace, { id, zmiana, zrodlo }],
+        queue: [...s.queue, { id, change, source }],
       }));
 
-      let udane = false;
-      // Nowszy wybór zastąpił ten zapis: zmiana znika bez toastu, wynik ogłosi ten nowszy
-      let zastapiona = false;
-      let komunikat = BLAD_ZAPISU;
+      let succeeded = false;
+      // A newer choice replaced this save: the change disappears without a toast, the newer one reports the result
+      let superseded = false;
+      let message = SAVE_ERROR;
       try {
-        const wynik = await akcja();
-        udane = wynik.ok;
-        zastapiona = "superseded" in wynik;
-        if (!wynik.ok && wynik.message) komunikat = wynik.message;
+        const result = await action();
+        succeeded = result.ok;
+        superseded = "superseded" in result;
+        if (!result.ok && result.message) message = result.message;
       } catch {
-        udane = false;
+        succeeded = false;
       }
 
-      setStan((s) => {
-        const reszta = s.oczekujace.filter((o) => o.id !== id);
-        // Sukces: zmiana wchodzi do bazy, o ile baza pochodzi z tych samych danych serwera
-        // (po odświeżeniu serwer już ją zawiera); błąd: zmiana znika (cofnięcie)
-        return udane && (powtarzalna || s.zrodlo === zrodlo)
-          ? { ...s, baza: zmiana(s.baza), oczekujace: reszta }
-          : { ...s, oczekujace: reszta };
+      setState((s) => {
+        const rest = s.queue.filter((o) => o.id !== id);
+        // Success: the change goes into the base if the base comes from the same server data (after a refresh the
+        // server already has it); an error: the change disappears
+        return succeeded && (repeatable || s.source === source)
+          ? { ...s, base: change(s.base), queue: rest }
+          : { ...s, queue: rest };
       });
-      if (!udane && !zastapiona) toast.error(komunikat);
-      return udane;
+      if (!succeeded && !superseded) toast.error(message);
+      return succeeded;
     },
     [initial],
   );
 
-  const data = biezacy.oczekujace.reduce((d, o) => o.zmiana(d), biezacy.baza);
-  return { data, pending: biezacy.oczekujace.length, applyOptimistic };
+  const data = current.queue.reduce((d, o) => o.change(d), current.base);
+  return { data, pending: current.queue.length, applyOptimistic };
 }

@@ -172,7 +172,7 @@ test.describe("Nauka", () => {
     // Kalendarz w drugiej karcie: w pierwszej zostaje toast z „Cofnij”
     const kalendarz = await page.context().newPage();
     const blok = kalendarz.getByRole("button", { name: new RegExp(`^Kryptografia, ${dzienJutra} 10:00.*cykliczny$`, "i") });
-    const pustyDzien = kalendarz.locator("#tresc").getByTestId(`kolumna-${jutro}`);
+    const pustyDzien = kalendarz.locator("#tresc").getByTestId(`column-${jutro}`);
     await kalendarz.goto(`/kalendarz?widok=dzien&data=${jutro}`);
     await expect(blok).toBeVisible();
 
@@ -236,7 +236,7 @@ test.describe("Nauka", () => {
     await expect(panel.getByRole("button", { name: "Edytuj termin: Test modułu 1" })).toBeVisible();
 
     await page.goto(`/kalendarz?widok=dzien&data=${dzis}`);
-    await page.getByTestId(`caly-dzien-${dzis}`).getByRole("button", { name: "Test modułu 1" }).click();
+    await page.getByTestId(`all-day-${dzis}`).getByRole("button", { name: "Test modułu 1" }).click();
     const dymek = page.getByRole("dialog", { name: "Termin kursu Test modułu 1" });
     await expect(dymek).toContainText("SQL od podstaw");
     await expect(dymek).toContainText("18:00");

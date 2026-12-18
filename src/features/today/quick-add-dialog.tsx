@@ -10,7 +10,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { createBlock } from "@/features/calendar/actions";
-import { DNI_SKROT } from "@/features/calendar/pl";
+import { WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { createHabit, saveSleepLog } from "@/features/habits/actions";
 import type { SleepLog } from "@/features/habits/sleep";
@@ -94,7 +94,7 @@ export function QuickAddDialog({
   const dayText =
     p.type === "sleep"
       ? "ostatnia noc"
-      : `${p.date === today ? "dziś, " : p.date === addDays(today, 1) ? "jutro, " : ""}${DNI_SKROT[weekdayOf(p.date)]} ${p.date.slice(8, 10)}.${p.date.slice(5, 7)}`;
+      : `${p.date === today ? "dziś, " : p.date === addDays(today, 1) ? "jutro, " : ""}${WEEKDAYS_SHORT[weekdayOf(p.date)]} ${p.date.slice(8, 10)}.${p.date.slice(5, 7)}`;
   const timeRange =
     p.type === "habit"
       ? "—"

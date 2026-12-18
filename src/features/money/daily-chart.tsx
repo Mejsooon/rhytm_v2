@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Activity } from "lucide-react";
 
 import { NumberTicker } from "@/components/ui/number-ticker";
-import { MIESIACE_DOP } from "@/features/calendar/pl";
+import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { cn } from "@/lib/utils";
 import { formatMoney, type MoneyData, type MonthStats } from "./model";
 
@@ -18,7 +18,7 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
   const money = (cents: number, dec?: 0 | 2) => formatMoney(cents, data.currency, dec);
   const limit = s.dayLimit;
   const travelId = data.categories.find((c) => c.system === "trip")?.id;
-  const monthGenitive = MIESIACE_DOP[Number(data.month.slice(5)) - 1];
+  const monthGenitive = MONTHS_GENITIVE[Number(data.month.slice(5)) - 1];
   const ofIncome = s.income > 0 ? Math.max(0, Math.round(((s.spent - s.fromSavings) / s.income) * 100)) : null;
 
   // In a closed month against the sum of limits, in the current one against the plan for today

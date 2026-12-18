@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ScopeDialog } from "./scope-dialog";
 
-function wyrenderuj(
+function renderUi(
   extra: Partial<React.ComponentProps<typeof ScopeDialog>> = {},
 ) {
   const onPick = vi.fn();
@@ -22,13 +22,13 @@ function wyrenderuj(
   return { onPick, onCancel };
 }
 
-describe("ScopeDialog (web)", () => {
-  it("tytuł i opis zmiany z makiety, 3 karty RadioGroup z opisami i zdanie o zadaniach", () => {
-    wyrenderuj();
-    const okno = screen.getByRole("dialog", {
+describe("ScopeDialog", () => {
+  it("the title and description from the mockup, 3 RadioGroup cards with descriptions and the sentence about tasks", () => {
+    renderUi();
+    const dialog = screen.getByRole("dialog", {
       name: "Zapisać zmianę w bloku cyklicznym?",
     });
-    expect(okno).toHaveAccessibleDescription(
+    expect(dialog).toHaveAccessibleDescription(
       "„rhytm — kod” powtarza się co tydzień · nowa godzina: 11:00–13:30.",
     );
     expect(
@@ -45,22 +45,22 @@ describe("ScopeDialog (web)", () => {
     ).toBeInTheDocument();
   });
 
-  it("„To i następne” + „Zapisz” woła onPick('following')", async () => {
-    const { onPick } = wyrenderuj();
+  it("\"To i następne\" + \"Zapisz\" calls onPick('following')", async () => {
+    const { onPick } = renderUi();
     await userEvent.click(screen.getByLabelText(/To i następne/));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     expect(onPick).toHaveBeenCalledWith("following");
   });
 
-  it("Anuluj woła onCancel i nie wybiera zakresu", async () => {
-    const { onPick, onCancel } = wyrenderuj();
+  it("Cancel calls onCancel and picks no scope", async () => {
+    const { onPick, onCancel } = renderUi();
     await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
     expect(onCancel).toHaveBeenCalled();
     expect(onPick).not.toHaveBeenCalled();
   });
 
-  it("disableThis wyłącza „Tylko to wystąpienie”, pokazuje podpowiedź i wybiera „To i następne”", async () => {
-    const { onPick } = wyrenderuj({
+  it("disableThis disables \"Tylko to wystąpienie\", shows the hint and selects \"To i następne\"", async () => {
+    const { onPick } = renderUi({
       disableThis:
         "Kategoria, notatka i przypomnienie zmieniają się dla całej serii.",
     });
@@ -75,8 +75,8 @@ describe("ScopeDialog (web)", () => {
     expect(onPick).toHaveBeenCalledWith("following");
   });
 
-  it("usuwanie: własny tytuł i czerwony przycisk „Usuń”; błąd widać w oknie", async () => {
-    const { onPick } = wyrenderuj({
+  it("deleting: its own title and a red \"Usuń\" button; an error is shown in the dialog", async () => {
+    const { onPick } = renderUi({
       intent: "delete",
       error: "Nie udało się zapisać. Spróbuj ponownie.",
     });
@@ -91,14 +91,14 @@ describe("ScopeDialog (web)", () => {
         "Zadania z usuniętych wystąpień zostaną usunięte razem z nimi.",
       ),
     ).toBeInTheDocument();
-    const usun = screen.getByRole("button", { name: "Usuń" });
-    expect(usun).toHaveAttribute("data-variant", "destructive");
-    await userEvent.click(usun);
+    const deleteButton = screen.getByRole("button", { name: "Usuń" });
+    expect(deleteButton).toHaveAttribute("data-variant", "destructive");
+    await userEvent.click(deleteButton);
     expect(onPick).toHaveBeenCalledWith("this");
   });
 
-  it("przeciągnięcie: „Przenieść blok cykliczny?” i „Przenieś”", async () => {
-    const { onPick } = wyrenderuj({ intent: "move" });
+  it("dragging: \"Przenieść blok cykliczny?\" and \"Przenieś\"", async () => {
+    const { onPick } = renderUi({ intent: "move" });
     expect(
       screen.getByRole("dialog", { name: "Przenieść blok cykliczny?" }),
     ).toBeInTheDocument();
@@ -106,22 +106,22 @@ describe("ScopeDialog (web)", () => {
     expect(onPick).toHaveBeenCalledWith("this");
   });
 
-  it("disableAll i disableFollowing z tą samą podpowiedzią: wybór „Tylko to”, podpowiedź raz", async () => {
-    const podpowiedz =
+  it("disableAll and disableFollowing with the same hint: \"Tylko to\" selected, the hint shown once", async () => {
+    const hint =
       "Zmiana dnia działa dla tego wystąpienia albo dla całej serii tygodniowej.";
-    const { onPick } = wyrenderuj({
-      disableFollowing: podpowiedz,
-      disableAll: podpowiedz,
+    const { onPick } = renderUi({
+      disableFollowing: hint,
+      disableAll: hint,
     });
     expect(screen.getByLabelText(/To i następne/)).toBeDisabled();
     expect(screen.getByLabelText(/Wszystkie wystąpienia/)).toBeDisabled();
-    expect(screen.getAllByText(podpowiedz)).toHaveLength(1);
+    expect(screen.getAllByText(hint)).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     expect(onPick).toHaveBeenCalledWith("this");
   });
 
-  it("wszystkie opcje wyłączone: zapis niedostępny", () => {
-    wyrenderuj({ disableThis: "A", disableFollowing: "B", disableAll: "B" });
+  it("all options disabled: saving is not available", () => {
+    renderUi({ disableThis: "A", disableFollowing: "B", disableAll: "B" });
     expect(screen.getByRole("button", { name: "Zapisz" })).toBeDisabled();
   });
 });

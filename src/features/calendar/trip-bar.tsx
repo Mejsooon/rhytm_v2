@@ -1,11 +1,9 @@
 "use client";
 
-// Rząd „wyjazd” nad siatką godzin wg CMCalendar.dc.html (.trrow, .trbar): jeden pasek na wyjazd, ucięty na granicy
-// zakresu ze strzałką. Nachodzące wyjazdy stoją w kolejnych rzędach (tripBars).
 import { Plane } from "lucide-react";
 
 import type { TripEvent } from "@/features/travel/model";
-import { terminDlugo, type TripBar } from "./trip-model";
+import { longDateRange, type TripBar } from "./trip-model";
 
 export function TripBars({
   bars,
@@ -14,7 +12,7 @@ export function TripBars({
   onClick,
 }: {
   bars: TripBar[];
-  // grid-template-columns siatki: kolumna godzin i dni
+  // The grid-template-columns of the grid: the hour column and the days
   columns: string;
   openKey: string | null;
   onClick?: (event: TripEvent, anchor: HTMLElement) => void;
@@ -31,7 +29,7 @@ export function TripBars({
           aria-haspopup="dialog"
           aria-expanded={openKey === p.event.key}
           title={`${p.event.title}: ${p.text}`}
-          aria-label={`Wyjazd ${p.event.title}, ${terminDlugo(p.event)}, cały dzień`}
+          aria-label={`Wyjazd ${p.event.title}, ${longDateRange(p.event)}, cały dzień`}
           onClick={(e) => onClick?.(p.event, e.currentTarget)}
           className={`flex h-[26px] min-w-0 cursor-pointer items-center gap-[7px] overflow-hidden border-0 bg-[#0e7490] px-2.5 text-left text-xs whitespace-nowrap text-white outline-none hover:bg-[#155e75] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-expanded:shadow-[0_0_0_2px_#18181b] ${p.cutStart ? "" : "ml-1 rounded-l-[4px]"} ${p.cutEnd ? "" : "mr-1 rounded-r-[4px]"}`}
           style={{ gridColumn: `${p.col + 2} / span ${p.span}`, gridRow: p.row + 1 }}

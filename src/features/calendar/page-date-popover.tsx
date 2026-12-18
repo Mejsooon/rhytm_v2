@@ -1,8 +1,5 @@
 "use client";
 
-// Dymek daty ze Stron wg CMCalendar.dc.html (RN.isP, dymek .rnp): plakietka „Data ze Stron” w niebieskim,
-// nazwa wiersza, dzień, lista Strona / Kolumna i stopka „Otwórz w Stronach” / „Ukryj daty ze Stron”. Tylko podgląd.
-// Kotwiczenie i zamykanie jak w RenewalPopover.
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
@@ -18,8 +15,7 @@ import {
 import type { PageDate } from "./load-calendar";
 import { popoverDay } from "./renewal-popover";
 
-// .btn.s z makiety: 30 px, promień 8 px, 13 px
-const PRZYCISK = "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px]";
+const BUTTON = "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px]";
 
 export function PageDatePopover({
   item,
@@ -31,27 +27,26 @@ export function PageDatePopover({
   onHide,
 }: {
   item: PageDate;
-  // Kliknięty wpis; odłączony od DOM zamyka dymek
+  // The clicked entry; detached from the DOM it closes the popover
   anchor: HTMLElement | null;
   today: IsoDate;
   side?: "bottom" | "right";
   align?: "start" | "center" | "end";
   onClose: () => void;
-  // „Ukryj daty ze Stron”: wyłącza warstwę (rodzic pokazuje toast z „Cofnij”)
   onHide: () => void;
 }) {
-  const kotwica = anchor?.isConnected ? anchor : null;
-  const tresc = useRef<HTMLDivElement>(null);
+  const connectedAnchor = anchor?.isConnected ? anchor : null;
+  const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!kotwica) onClose();
+    if (!connectedAnchor) onClose();
   });
-  if (!kotwica) return null;
+  if (!connectedAnchor) return null;
 
   return (
-    <Popover open onOpenChange={(otwarty) => !otwarty && onClose()}>
-      <PopoverAnchor virtualRef={{ current: kotwica }} />
+    <Popover open onOpenChange={(open) => !open && onClose()}>
+      <PopoverAnchor virtualRef={{ current: connectedAnchor }} />
       <PopoverContent
-        ref={tresc}
+        ref={content}
         role="dialog"
         aria-label={`Data ze Stron ${item.title}`}
         side={side}
@@ -59,21 +54,21 @@ export function PageDatePopover({
         sideOffset={side === "bottom" ? 6 : 8}
         collisionPadding={12}
         onInteractOutside={(e) => {
-          // Klik w ten sam wpis zamyka dymek (przełącza go rodzic), nie otwiera od nowa
-          if (e.target instanceof Node && kotwica.contains(e.target))
+          // A click on the same entry closes the popover (the parent toggles it) instead of opening it again
+          if (e.target instanceof Node && connectedAnchor.contains(e.target))
             e.preventDefault();
         }}
         onFocusOutside={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          const aktywny = document.activeElement;
+          const focused = document.activeElement;
           if (
-            kotwica.isConnected &&
-            (aktywny === null ||
-              aktywny === document.body ||
-              tresc.current?.contains(aktywny))
+            connectedAnchor.isConnected &&
+            (focused === null ||
+              focused === document.body ||
+              content.current?.contains(focused))
           )
-            kotwica.focus();
+            connectedAnchor.focus();
         }}
         className="relative flex max-h-(--radix-popover-content-available-height) w-[340px] flex-col overflow-y-auto rounded-[8px] border-black/[.07] p-3.5 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]"
       >
@@ -86,7 +81,6 @@ export function PageDatePopover({
         >
           <X className="size-3.5" aria-hidden="true" />
         </Button>
-        {/* .pill PGC: niebieska z kropką */}
         <Badge className="h-6 gap-1.5 bg-[#eef2fd] px-[9px] text-[#2643a8]">
           <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
           Data ze Stron
@@ -116,14 +110,14 @@ export function PageDatePopover({
           czasu.
         </p>
         <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#f0f0f2] pt-3">
-          <Button variant="outline" size="sm" asChild className={PRZYCISK}>
+          <Button variant="outline" size="sm" asChild className={BUTTON}>
             <Link href={`/strony/${item.pageId}?wiersz=${item.rowId}`}>Otwórz w Stronach</Link>
           </Button>
           <Button
             variant="ghost"
             size="sm"
             onClick={onHide}
-            className={`${PRZYCISK} hover:bg-[#f4f4f5]`}
+            className={`${BUTTON} hover:bg-[#f4f4f5]`}
           >
             Ukryj daty ze Stron
           </Button>

@@ -8,7 +8,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DNI_PELNE, MIESIACE_DOP } from "@/features/calendar/pl";
+import { WEEKDAYS, MONTHS_GENITIVE } from "@/features/calendar/pl";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import type { MealToConfirm } from "@/features/food/load-food";
@@ -104,7 +104,7 @@ export function DaySummaryDialog({
   const saveCount = n + chosenMeals.length;
   const pendingText = pendingLabel(n, meals.length);
   const description = evening
-    ? `${DNI_PELNE[weekdayOf(today)]}, ${Number(today.slice(8))} ${MIESIACE_DOP[Number(today.slice(5, 7)) - 1]} · ${pendingText}`
+    ? `${WEEKDAYS[weekdayOf(today)]}, ${Number(today.slice(8))} ${MONTHS_GENITIVE[Number(today.slice(5, 7)) - 1]} · ${pendingText}`
     : `${pendingText} (z dziś i wczoraj)`;
 
   function markAllDone() {

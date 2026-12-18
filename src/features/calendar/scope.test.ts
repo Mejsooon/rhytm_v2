@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { planScopeChange } from "./scope";
 import { expandOccurrences, type BlockRow } from "./occurrences";
 
-function blok(nadpisz: Partial<BlockRow>): BlockRow {
+function block(overrides: Partial<BlockRow>): BlockRow {
   return {
     id: "b1",
     user_id: "u1",
@@ -16,45 +16,45 @@ function blok(nadpisz: Partial<BlockRow>): BlockRow {
     remind: false,
     created_at: null,
     updated_at: null,
-    ...nadpisz,
+    ...overrides,
   };
 }
 
-// Wystąpienie bloku w danym dniu (z prawdziwego rozwijania)
-function wystapienie(b: BlockRow, data: string) {
-  const w = expandOccurrences([b], [], data, data)[0];
-  if (!w) throw new Error("brak wystąpienia " + data);
-  return w;
+// An occurrence of a block on the given day (really expanded)
+function occurrence(b: BlockRow, date: string) {
+  const found = expandOccurrences([b], [], date, date)[0];
+  if (!found) throw new Error("brak wystąpienia " + date);
+  return found;
 }
 
 describe("planScopeChange", () => {
-  it("blok jednorazowy + this + patch -> updateBlock", () => {
-    const b = blok({});
+  it("a one-off block + this + patch -> updateBlock", () => {
+    const b = block({});
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-03"),
+      occurrence: occurrence(b, "2026-11-03"),
       scope: "this",
       patch: { title: "Nowy" },
     });
     expect(plan).toEqual({ kind: "updateBlock", patch: { title: "Nowy" } });
   });
 
-  it("blok jednorazowy + usunięcie -> deleteBlock", () => {
-    const b = blok({});
+  it("a one-off block + delete -> deleteBlock", () => {
+    const b = block({});
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-03"),
+      occurrence: occurrence(b, "2026-11-03"),
       scope: "following",
       delete: true,
     });
     expect(plan).toEqual({ kind: "deleteBlock" });
   });
 
-  it("cykliczny + this + przesunięcie na 09:00 -> wyjątek modified", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
+  it("recurring + this + a move to 09:00 -> a modified exception", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-17"),
+      occurrence: occurrence(b, "2026-11-17"),
       scope: "this",
       patch: { startMin: 540 },
     });
@@ -72,39 +72,39 @@ describe("planScopeChange", () => {
     });
   });
 
-  it("cykliczny + this z wartościami równymi serii (np. cofnięcie) -> deleteException", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
-    // Wystąpienie wcześniej zmienione wyjątkiem; patch wraca do tytułu, godziny i długości serii
-    const zmienione = { ...wystapienie(b, "2026-11-17"), title: "Inny", startMin: 600, durationMin: 30 };
+  it("recurring + this with values equal to the series (for example an undo) -> deleteException", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
+    // An occurrence changed earlier by an exception; the patch returns to the series title, time and duration
+    const changed = { ...occurrence(b, "2026-11-17"), title: "Inny", startMin: 600, durationMin: 30 };
     const plan = planScopeChange({
       block: b,
-      occurrence: zmienione,
+      occurrence: changed,
       scope: "this",
       patch: { title: "Blok", startMin: 480, durationMin: 60 },
     });
     expect(plan).toEqual({ kind: "deleteException", date: "2026-11-17" });
   });
 
-  it("cykliczny + this z prawdziwą zmianą dalej zapisuje wyjątek", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
+  it("recurring + this with a real change still saves an exception", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-17"),
+      occurrence: occurrence(b, "2026-11-17"),
       scope: "this",
       patch: { title: "Blok", startMin: 480, durationMin: 45 },
     });
     expect(plan.kind).toBe("upsertException");
   });
 
-  it("wyjątek używa ORYGINALNEJ daty z klucza, gdy wystąpienie było przeniesione", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
-    const przeniesione = {
-      ...wystapienie(b, "2026-11-17"),
+  it("the exception uses the ORIGINAL date from the key when the occurrence was moved", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
+    const moved = {
+      ...occurrence(b, "2026-11-17"),
       date: "2026-11-18",
     };
     const plan = planScopeChange({
       block: b,
-      occurrence: przeniesione,
+      occurrence: moved,
       scope: "this",
       patch: { title: "X" },
     });
@@ -115,20 +115,20 @@ describe("planScopeChange", () => {
     }
   });
 
-  it("cykliczny + this + usunięcie -> deleteTasksAndCancel", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
+  it("recurring + this + delete -> deleteTasksAndCancel", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-17"),
+      occurrence: occurrence(b, "2026-11-17"),
       scope: "this",
       delete: true,
     });
     expect(plan).toEqual({ kind: "deleteTasksAndCancel", date: "2026-11-17" });
   });
 
-  it("following na pierwszym wystąpieniu -> updateBlock / deleteBlock", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
-    const o = wystapienie(b, "2026-11-03");
+  it("following on the first occurrence -> updateBlock / deleteBlock", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
+    const o = occurrence(b, "2026-11-03");
     expect(
       planScopeChange({
         block: b,
@@ -147,26 +147,26 @@ describe("planScopeChange", () => {
     ).toEqual({ kind: "deleteBlock" });
   });
 
-  it("pierwsze wystąpienie liczone, gdy data startu nie pasuje do serii (weekdays)", () => {
-    // 2026-11-01 to niedziela, pierwsze wystąpienie weekdays to poniedziałek 2026-11-02
-    const b = blok({
+  it("the first occurrence is computed when the start date does not match the series (weekdays)", () => {
+    // 2026-11-01 is a Sunday, the first weekdays occurrence is Monday 2026-11-02
+    const b = block({
       start_local: "2026-11-01T08:00:00",
       recurrence: { freq: "weekdays" },
     });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-02"),
+      occurrence: occurrence(b, "2026-11-02"),
       scope: "following",
       delete: true,
     });
     expect(plan).toEqual({ kind: "deleteBlock" });
   });
 
-  it("following na środkowym -> split z from i kluczami SQL", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
+  it("following on a middle one -> split with from and SQL keys", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-17"),
+      occurrence: occurrence(b, "2026-11-17"),
       scope: "following",
       patch: {
         title: "Nowy",
@@ -188,11 +188,11 @@ describe("planScopeChange", () => {
     });
   });
 
-  it("following + usunięcie na środkowym -> split z delete", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
+  it("following + delete on a middle one -> split with delete", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-17"),
+      occurrence: occurrence(b, "2026-11-17"),
       scope: "following",
       delete: true,
     });
@@ -204,33 +204,33 @@ describe("planScopeChange", () => {
     });
   });
 
-  it("all ze zmianą godziny -> updateBlock z nową godziną", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
+  it("all with a time change -> updateBlock with the new time", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-17"),
+      occurrence: occurrence(b, "2026-11-17"),
       scope: "all",
       patch: { startMin: 600 },
     });
     expect(plan).toEqual({ kind: "updateBlock", patch: { startMin: 600 } });
   });
 
-  it("all + usunięcie -> deleteBlock", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
+  it("all + delete -> deleteBlock", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-17"),
+      occurrence: occurrence(b, "2026-11-17"),
       scope: "all",
       delete: true,
     });
     expect(plan).toEqual({ kind: "deleteBlock" });
   });
 
-  it("all ze zmianą dnia o +1 -> updateBlock z datą startu serii przesuniętą o +1 dzień", () => {
-    const b = blok({ recurrence: { freq: "weekly" } }); // start 2026-11-03 (wt)
+  it("all with a day change of +1 -> updateBlock with the series start moved by +1 day", () => {
+    const b = block({ recurrence: { freq: "weekly" } }); // starts on 2026-11-03 (Tue)
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-17"),
+      occurrence: occurrence(b, "2026-11-17"),
       scope: "all",
       patch: { date: "2026-11-18", title: "X" },
     });
@@ -240,22 +240,22 @@ describe("planScopeChange", () => {
     });
   });
 
-  it("all bez zmiany dnia nie dokłada daty do patcha", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
+  it("all without a day change adds no date to the patch", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-17"),
+      occurrence: occurrence(b, "2026-11-17"),
       scope: "all",
       patch: { date: "2026-11-17", title: "X" },
     });
     expect(plan).toEqual({ kind: "updateBlock", patch: { title: "X" } });
   });
 
-  it("following na pierwszym wystąpieniu ze zmianą dnia przesuwa start serii", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
+  it("following on the first occurrence with a day change moves the series start", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-03"),
+      occurrence: occurrence(b, "2026-11-03"),
       scope: "following",
       patch: { date: "2026-11-05" },
     });
@@ -265,11 +265,11 @@ describe("planScopeChange", () => {
     });
   });
 
-  it("blok jednorazowy zachowuje datę z patcha bez zmian", () => {
-    const b = blok({});
+  it("a one-off block keeps the date from the patch", () => {
+    const b = block({});
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-03"),
+      occurrence: occurrence(b, "2026-11-03"),
       scope: "all",
       patch: { date: "2026-11-09" },
     });
@@ -278,11 +278,11 @@ describe("planScopeChange", () => {
       patch: { date: "2026-11-09" },
     });
   });
-  it("all ze zmianą dnia w serii codziennej -> odrzucone", () => {
-    const b = blok({ recurrence: { freq: "daily" } });
+  it("all with a day change in a daily series -> rejected", () => {
+    const b = block({ recurrence: { freq: "daily" } });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-17"),
+      occurrence: occurrence(b, "2026-11-17"),
       scope: "all",
       patch: { date: "2026-11-18" },
     });
@@ -293,29 +293,29 @@ describe("planScopeChange", () => {
     });
   });
 
-  it("following na pierwszym wystąpieniu dni roboczych ze zmianą dnia -> odrzucone", () => {
-    const b = blok({
+  it("following on the first weekdays occurrence with a day change -> rejected", () => {
+    const b = block({
       start_local: "2026-11-02T08:00:00",
       recurrence: { freq: "weekdays" },
     });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-02"),
+      occurrence: occurrence(b, "2026-11-02"),
       scope: "following",
       patch: { date: "2026-11-03" },
     });
     expect(plan.kind).toBe("reject");
   });
 
-  it("all ze zmianą dnia w serii własnej obraca dni tygodnia (z zawinięciem)", () => {
-    // pn + nd, start pn 2026-11-02; przesunięcie o +1: wt + pn
-    const b = blok({
+  it("all with a day change in a custom series rotates the weekdays (with wrapping)", () => {
+    // Mon + Sun, starts Mon 2026-11-02; a shift of +1: Tue + Mon
+    const b = block({
       start_local: "2026-11-02T08:00:00",
       recurrence: { freq: "custom", byWeekday: [1, 7], until: "2026-12-31" },
     });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-09"),
+      occurrence: occurrence(b, "2026-11-09"),
       scope: "all",
       patch: { date: "2026-11-10" },
     });
@@ -328,14 +328,14 @@ describe("planScopeChange", () => {
     });
   });
 
-  it("all ze zmianą dnia w serii własnej o -1 zawija pn na nd", () => {
-    const b = blok({
+  it("all with a day change of -1 in a custom series wraps Mon to Sun", () => {
+    const b = block({
       start_local: "2026-11-02T08:00:00",
       recurrence: { freq: "custom", byWeekday: [1, 3] },
     });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-04"),
+      occurrence: occurrence(b, "2026-11-04"),
       scope: "all",
       patch: { date: "2026-11-03" },
     });
@@ -348,11 +348,11 @@ describe("planScopeChange", () => {
     });
   });
 
-  it("all ze zmianą dnia w serii tygodniowej przesuwa tylko start (bez recurrence)", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
+  it("all with a day change in a weekly series moves only the start (no recurrence)", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-10"),
+      occurrence: occurrence(b, "2026-11-10"),
       scope: "all",
       patch: { date: "2026-11-12" },
     });
@@ -362,46 +362,46 @@ describe("planScopeChange", () => {
     });
   });
 
-  it("all na przeniesionym wystąpieniu liczy przesunięcie od widocznej daty", () => {
-    // Wystąpienie z wt 17.11 przeniesione na śr 18.11; użytkownik przesuwa je na czw 19.11
-    const b = blok({ recurrence: { freq: "weekly" } }); // start wt 2026-11-03
-    const przeniesione = {
-      ...wystapienie(b, "2026-11-17"),
+  it("all on a moved occurrence counts the shift from the visible date", () => {
+    // The occurrence of Tue 17 Nov moved to Wed 18 Nov; the user moves it to Thu 19 Nov
+    const b = block({ recurrence: { freq: "weekly" } }); // starts on Tue 2026-11-03
+    const moved = {
+      ...occurrence(b, "2026-11-17"),
       date: "2026-11-18",
     };
     const plan = planScopeChange({
       block: b,
-      occurrence: przeniesione,
+      occurrence: moved,
       scope: "all",
       patch: { date: "2026-11-19" },
     });
-    // +1 dzień od widocznej daty (nie +2 od oryginalnej)
+    // +1 day from the visible date (not +2 from the original one)
     expect(plan).toEqual({
       kind: "updateBlock",
       patch: { date: "2026-11-04" },
     });
   });
 
-  it("all na przeniesionym wystąpieniu z datą równą widocznej nie przesuwa serii", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
-    const przeniesione = {
-      ...wystapienie(b, "2026-11-17"),
+  it("all on a moved occurrence with the date equal to the visible one does not move the series", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
+    const moved = {
+      ...occurrence(b, "2026-11-17"),
       date: "2026-11-18",
     };
     const plan = planScopeChange({
       block: b,
-      occurrence: przeniesione,
+      occurrence: moved,
       scope: "all",
       patch: { date: "2026-11-18", title: "X" },
     });
     expect(plan).toEqual({ kind: "updateBlock", patch: { title: "X" } });
   });
 
-  it("following ze zmianą dnia na środkowym wystąpieniu -> odrzucone (zamiast cichego pominięcia)", () => {
-    const b = blok({ recurrence: { freq: "weekly" } });
+  it("following with a day change on a middle occurrence -> rejected (instead of silently skipped)", () => {
+    const b = block({ recurrence: { freq: "weekly" } });
     const plan = planScopeChange({
       block: b,
-      occurrence: wystapienie(b, "2026-11-17"),
+      occurrence: occurrence(b, "2026-11-17"),
       scope: "following",
       patch: { date: "2026-11-18", title: "X" },
     });

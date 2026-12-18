@@ -1,5 +1,3 @@
-// Wczytywanie danych kalendarza dla zakresu dat (blok, wyjątki, zadania, kategorie, profil)
-// oraz podglądu treningów (sesje i wystąpienia szablonów, tylko do odczytu).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -42,7 +40,7 @@ export type CalendarProfile = {
   timezone: string;
   weekStart: "mon" | "sun";
   clock: "24" | "12";
-  // symbol, np. „zł”
+  // a symbol, such as "zł"
   currency: string;
 };
 
@@ -52,42 +50,40 @@ export type CalendarData = {
   tasks: TaskRow[];
   categories: CategoryRow[];
   profile: CalendarProfile;
-  // Treningi do podglądu (bez szkiców): sesje z show_in_calendar i wystąpienia szablonów od plan_since,
-  // także minione (status liczy sportStatus), rosnąco
+  // Without drafts: sessions with show_in_calendar and template occurrences from plan_since, past ones too (sportStatus
+  // computes the status), ascending
   sport: SportItem[];
-  // Statusy wystąpień zakresu (po oryginalnej dacie) i granica historii: starsze wystąpienia mają status pochodny
+  // Under the original date; occurrences older than statusSince have a derived status
   statuses: BlockStatusRow[];
   statusSince: IsoDate;
-  // Odnowienia subskrypcji (tylko web /kalendarz; loadCalendar ich nie wczytuje, dokłada je loadRenewals)
+  // Only on /kalendarz: loadCalendar does not load them, loadRenewals adds them
   renewals?: RenewalsData;
-  // Nawyki powiązane z blokami (tylko strona /kalendarz; dokłada je loadBlockHabits)
+  // Only on /kalendarz: added by loadBlockHabits
   habits?: BlockHabits;
-  // Wyjazdy z wpisami w zakresie i ich pominięte zajęcia (tylko strona /kalendarz; dokłada je loadTripEvents)
+  // Only on /kalendarz: added by loadTripEvents
   trips?: Pick<TripCalendar, "context" | "trips" | "skips">;
-  // Projekty do wyboru w oknie bloku i projekt każdego przypiętego bloku (po id bloku), oba bez Kosza.
-  // Nie ma ich w loadCalendar: dokładają je strony /kalendarz i /dzis (loadCalendarProjects)
+  // Without the Trash. loadCalendar does not have them: /kalendarz and /dzis add them (loadCalendarProjects)
   projects: ProjectOption[];
   blockProjects: Map<string, BlockProject>;
-  // Kategoria, przy której okno bloku pokazuje pole „Projekt”; null = rozpoznajemy ją po nazwie
+  // The category for which the block dialog shows the project field; null = recognized by its name
   projectCategoryId?: string | null;
-  // Skąd jest zadanie na liście bloku (po project_task_id): kamień i projekt, bez Kosza
+  // Where a task on the block list comes from (by project_task_id), without the Trash
   projectTasks?: Map<string, { milestone: string | null; project: ProjectOption }>;
 };
 
 export type BlockProject = ProjectOption & { origin: "series" | "project" | "calendar" };
 
-// Źródło odnowień = pole Data odnowienia; przełącza je pozycja w menu „Kategorie” (show_in_calendar)
+// A source is a renewal date field
 export type RenewalSource = {
   fieldId: string;
   pageId: string;
   config: FieldConfig;
-  // Tytuł strony; przy kilku polach odnowienia na stronie „Tytuł · Nazwa pola”
+  // The page title; with several renewal fields on a page "Title · Field name"
   name: string;
   // config.show_in_calendar !== false
   shown: boolean;
 };
 
-// Jedno wystąpienie odnowienia w zakresie widoku (tylko podgląd)
 export type RenewalItem = {
   // `${fieldId}:${rowId}:${date}`
   key: string;
@@ -95,19 +91,18 @@ export type RenewalItem = {
   pageId: string;
   pageTitle: string;
   rowId: string;
-  // To wystąpienie i następne po nim (data + 1 cykl)
+  // `next` is the date plus one cycle
   date: IsoDate;
   next: IsoDate;
-  // Tytuł wiersza (pusty → empty_label pola tytułowego)
+  // The row title (empty → the empty_label of the title field)
   title: string;
   amount: number | null;
   cycle: Cycle;
-  // Nazwa pierwszego pola Select/Status tabeli albo „Kategoria” i etykieta wybranej opcji
+  // The name of the table's first Select/Status field or "Kategoria", and the label of the selected option
   categoryName: string;
   categoryLabel: string | null;
 };
 
-// Termin kursu z Nauki w zakresie widoku (tylko podgląd, bez czasu w planie)
 export type TermItem = {
   // `term:${id}`
   key: string;
@@ -116,12 +111,11 @@ export type TermItem = {
   courseTitle: string;
   name: string;
   date: IsoDate;
-  // Minuty od północy; null = cały dzień
+  // Minutes from midnight; null = all day
   startMin: number | null;
   done: boolean;
 };
 
-// Data z kolumny strony z włączonym „Pokaż w Kalendarzu” (tylko podgląd, cały dzień)
 export type PageDate = {
   // `page:${fieldId}:${rowId}`
   key: string;
@@ -130,30 +124,29 @@ export type PageDate = {
   pageTitle: string;
   fieldId: string;
   fieldName: string;
-  // Nazwa wiersza (pusta → empty_label pola tytułowego)
+  // The row name (empty → the empty_label of the title field)
   title: string;
   date: IsoDate;
 };
 
 export type RenewalsData = { items: RenewalItem[]; sources: RenewalSource[] };
 
-// Bloki, które mogą mieć wystąpienia w zakresie: jednorazowe z dniem w zakresie
-// oraz serie zaczęte do końca zakresu, których `until` nie wypada przed jego początkiem
+// Blocks that can have occurrences in the range: one-off ones with a day in the range, and series that started by its
+// end and whose `until` is not before its start
 export function pickBlocksForRange(
   blocks: BlockRow[],
   from: IsoDate,
   to: IsoDate,
 ): BlockRow[] {
-  return blocks.filter((blok) => {
-    const dataStartu = blok.start_local.slice(0, 10);
-    if (dataStartu > to) return false;
-    const rec = blok.recurrence as Recurrence | null;
-    if (!rec) return dataStartu >= from;
+  return blocks.filter((block) => {
+    const startDate = block.start_local.slice(0, 10);
+    if (startDate > to) return false;
+    const rec = block.recurrence as Recurrence | null;
+    if (!rec) return startDate >= from;
     return rec.until === undefined || rec.until >= from;
   });
 }
 
-// Profil użytkownika z bezpiecznymi wartościami domyślnymi
 export async function loadCalendarProfile(
   supabase: SupabaseClient<Database>,
   userId: string,
@@ -171,17 +164,17 @@ export async function loadCalendarProfile(
   };
 }
 
-// Minuty od północy w podanej strefie (liczone na serwerze, żeby nie rozjechać hydracji)
+// Computed on the server to avoid a hydration mismatch
 export function minutesNow(timeZone: string, now: Date = new Date()): number {
-  const czesci = new Intl.DateTimeFormat("en-GB", {
+  const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
   }).formatToParts(now);
-  const godzina = Number(czesci.find((c) => c.type === "hour")?.value ?? 0);
-  const minuta = Number(czesci.find((c) => c.type === "minute")?.value ?? 0);
-  return godzina * 60 + minuta;
+  const hour = Number(parts.find((c) => c.type === "hour")?.value ?? 0);
+  const minute = Number(parts.find((c) => c.type === "minute")?.value ?? 0);
+  return hour * 60 + minute;
 }
 
 export async function loadCalendar(
@@ -189,42 +182,42 @@ export async function loadCalendar(
   userId: string,
   range: { from: IsoDate; to: IsoDate },
   profile?: CalendarProfile,
-  // „Dziś” do wystąpień szablonów; domyślnie z profilu (parametr dla testów)
+  // "Today" for template occurrences; from the profile by default
   today?: IsoDate,
-  // Dziś liczymy wszystkie treningi, także ukryte w kalendarzu (show_in_calendar = false)
-  // zeStatusami: statusy wystąpień i granica historii (tylko /kalendarz; Dziś czyta je sam)
-  opcje: { allWorkouts?: boolean; zeStatusami?: boolean } = {},
+  // allWorkouts: Today counts every workout, also those hidden in the calendar. withStatuses: occurrence statuses and
+  // the history limit (Today reads them itself).
+  options: { allWorkouts?: boolean; withStatuses?: boolean } = {},
 ): Promise<Omit<CalendarData, "projects" | "blockProjects">> {
   const { from, to } = range;
-  const nastepnyDzien = addDays(to, 1);
+  const nextDay = addDays(to, 1);
 
   const [
-    blokiRes,
-    wyjatkiRes,
-    zadaniaRes,
-    kategorieRes,
-    sesjeRes,
-    szablonyRes,
-    pozycjeRes,
-    pominieciaRes,
-    statusyRes,
-    granicaRes,
-    profil,
+    blocksResult,
+    exceptionsResult,
+    tasksResult,
+    categoriesResult,
+    sessionsResult,
+    templatesResult,
+    templateItemsResult,
+    skipsResult,
+    statusesResult,
+    statusSinceResult,
+    loadedProfile,
   ] = await Promise.all([
     supabase
       .from("blocks")
       .select("*")
       .eq("user_id", userId)
       .lte("start_local", `${to}T23:59:59`)
-      // Jednorazowe tylko od początku zakresu; serie mogą zaczynać się dowolnie wcześniej
+      // One-off blocks only from the start of the range; a series can start at any earlier time
       .or(`recurrence.not.is.null,start_local.gte.${from}T00:00:00`),
-    // Wyjątki z oryginalną datą w zakresie ORAZ takie, które przenoszą wystąpienie do zakresu z zewnątrz
+    // Exceptions with the original date in the range AND those that move an occurrence into it from outside
     supabase
       .from("block_exceptions")
       .select("*")
       .eq("user_id", userId)
       .or(
-        `and(occurrence_date.gte.${from},occurrence_date.lte.${to}),and(new_start_local.gte.${from}T00:00:00,new_start_local.lt.${nastepnyDzien}T00:00:00)`,
+        `and(occurrence_date.gte.${from},occurrence_date.lte.${to}),and(new_start_local.gte.${from}T00:00:00,new_start_local.lt.${nextDay}T00:00:00)`,
       ),
     supabase
       .from("tasks")
@@ -239,15 +232,15 @@ export async function loadCalendar(
       .select("*")
       .eq("user_id", userId)
       .order("position", { ascending: true }),
-    // Sesje ze startem w zakresie oraz sesje z szablonu na dzień z zakresu (te tylko
-    // zastępują wystąpienie szablonu, nawet gdy trening przeniesiono na inny dzień)
+    // Sessions that start in the range and template sessions for a day in the range (the latter only replace the
+    // template occurrence, even when the workout was moved to another day)
     supabase
       .from("sport_sessions")
       .select("*")
       .eq("user_id", userId)
       .eq("draft", false)
       .or(
-        `and(start_local.gte.${from}T00:00:00,start_local.lt.${nastepnyDzien}T00:00:00),and(template_date.gte.${from},template_date.lte.${to})`,
+        `and(start_local.gte.${from}T00:00:00,start_local.lt.${nextDay}T00:00:00),and(template_date.gte.${from},template_date.lte.${to})`,
       )
       .order("start_local", { ascending: true }),
     supabase.from("workout_templates").select("*").eq("user_id", userId),
@@ -258,7 +251,7 @@ export async function loadCalendar(
       .eq("user_id", userId)
       .gte("date", from)
       .lte("date", to),
-    opcje.zeStatusami
+    options.withStatuses
       ? supabase
           .from("block_statuses")
           .select("block_id, occurrence_date, status, reason, moves, moved_at, decided_at")
@@ -266,7 +259,7 @@ export async function loadCalendar(
           .gte("occurrence_date", from)
           .lte("occurrence_date", to)
       : Promise.resolve({ data: [], error: null }),
-    opcje.zeStatusami
+    options.withStatuses
       ? supabase
           .from("profiles")
           .select("block_status_since")
@@ -276,128 +269,124 @@ export async function loadCalendar(
     profile ? Promise.resolve(profile) : loadCalendarProfile(supabase, userId),
   ]);
 
-  // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty kalendarz
-  for (const wynik of [
-    blokiRes,
-    wyjatkiRes,
-    zadaniaRes,
-    kategorieRes,
-    sesjeRes,
-    szablonyRes,
-    pozycjeRes,
-    pominieciaRes,
-    statusyRes,
-    granicaRes,
+  // A query error must reach the route's error boundary instead of showing an empty calendar
+  for (const result of [
+    blocksResult,
+    exceptionsResult,
+    tasksResult,
+    categoriesResult,
+    sessionsResult,
+    templatesResult,
+    templateItemsResult,
+    skipsResult,
+    statusesResult,
+    statusSinceResult,
   ]) {
-    if (wynik.error) throw new Error(wynik.error.message);
+    if (result.error) throw new Error(result.error.message);
   }
 
-  const exceptions = (wyjatkiRes.data ?? []) as ExceptionRow[];
+  const exceptions = (exceptionsResult.data ?? []) as ExceptionRow[];
   const blocks = pickBlocksForRange(
-    (blokiRes.data ?? []) as BlockRow[],
+    (blocksResult.data ?? []) as BlockRow[],
     from,
     to,
   );
 
-  // Wyjątek przenoszący wystąpienie do zakresu może należeć do bloku spoza wybranych
-  const znane = new Set(blocks.map((b) => b.id));
-  const brakujace = [
+  // An exception that moves an occurrence into the range can belong to a block that was not picked
+  const knownIds = new Set(blocks.map((b) => b.id));
+  const missingIds = [
     ...new Set(
-      exceptions.map((w) => w.block_id).filter((id) => !znane.has(id)),
+      exceptions.map((e) => e.block_id).filter((id) => !knownIds.has(id)),
     ),
   ];
-  if (brakujace.length > 0) {
+  if (missingIds.length > 0) {
     const { data, error } = await supabase
       .from("blocks")
       .select("*")
       .eq("user_id", userId)
-      .in("id", brakujace);
+      .in("id", missingIds);
     if (error) throw new Error(error.message);
     blocks.push(...((data ?? []) as BlockRow[]));
   }
 
-  // Zadania wystąpień przeniesionych do zakresu z dnia spoza niego. Nowe przeniesienia zmieniają
-  // due_date zadań, ale starsze dane mają termin z oryginalnego dnia — dociągamy je po parze
-  // (blok, oryginalna data).
-  const tasks = (zadaniaRes.data ?? []) as TaskRow[];
-  const spozaZakresu = exceptions.filter(
-    (w) =>
-      w.kind === "modified" &&
-      (w.occurrence_date < from || w.occurrence_date > to),
+  // Tasks of occurrences moved into the range from a day outside it. New moves change the due_date of tasks, but older
+  // data keeps the original day, so they are loaded by the (block, original date) pair.
+  const tasks = (tasksResult.data ?? []) as TaskRow[];
+  const movedIn = exceptions.filter(
+    (e) =>
+      e.kind === "modified" &&
+      (e.occurrence_date < from || e.occurrence_date > to),
   );
-  if (spozaZakresu.length > 0) {
+  if (movedIn.length > 0) {
     const { data, error } = await supabase
       .from("tasks")
       .select("*")
       .eq("user_id", userId)
-      .in("block_id", [...new Set(spozaZakresu.map((w) => w.block_id))])
+      .in("block_id", [...new Set(movedIn.map((e) => e.block_id))])
       .in("occurrence_date", [
-        ...new Set(spozaZakresu.map((w) => w.occurrence_date)),
+        ...new Set(movedIn.map((e) => e.occurrence_date)),
       ]);
     if (error) throw new Error(error.message);
-    const pary = new Set(
-      spozaZakresu.map((w) => `${w.block_id}:${w.occurrence_date}`),
+    const pairs = new Set(
+      movedIn.map((e) => `${e.block_id}:${e.occurrence_date}`),
     );
-    const znaneZadania = new Set(tasks.map((t) => t.id));
-    for (const zadanie of (data ?? []) as TaskRow[]) {
-      if (znaneZadania.has(zadanie.id)) continue;
-      if (!pary.has(`${zadanie.block_id}:${zadanie.occurrence_date}`)) continue;
-      tasks.push(zadanie);
+    const knownTasks = new Set(tasks.map((t) => t.id));
+    for (const task of (data ?? []) as TaskRow[]) {
+      if (knownTasks.has(task.id)) continue;
+      if (!pairs.has(`${task.block_id}:${task.occurrence_date}`)) continue;
+      tasks.push(task);
     }
     tasks.sort((a, b) => a.position - b.position);
   }
 
-  // Statusy wystąpień przeniesionych do zakresu z dnia spoza niego (status leży pod oryginalną datą),
-  // dociągane po parze (blok, oryginalna data) jak zadania wyżej
-  const wierszeStatusow = [...(statusyRes.data ?? [])];
-  if (opcje.zeStatusami && spozaZakresu.length > 0) {
+  // The status of a moved occurrence is under its original date, so it is loaded by the same pair as the tasks above
+  const statusRows = [...(statusesResult.data ?? [])];
+  if (options.withStatuses && movedIn.length > 0) {
     const { data, error } = await supabase
       .from("block_statuses")
       .select("block_id, occurrence_date, status, reason, moves, moved_at, decided_at")
       .eq("user_id", userId)
-      .in("block_id", [...new Set(spozaZakresu.map((w) => w.block_id))])
+      .in("block_id", [...new Set(movedIn.map((e) => e.block_id))])
       .in("occurrence_date", [
-        ...new Set(spozaZakresu.map((w) => w.occurrence_date)),
+        ...new Set(movedIn.map((e) => e.occurrence_date)),
       ]);
     if (error) throw new Error(error.message);
-    const pary = new Set(
-      spozaZakresu.map((w) => `${w.block_id}:${w.occurrence_date}`),
+    const pairs = new Set(
+      movedIn.map((e) => `${e.block_id}:${e.occurrence_date}`),
     );
-    wierszeStatusow.push(
-      ...(data ?? []).filter((w) =>
-        pary.has(`${w.block_id}:${w.occurrence_date}`),
+    statusRows.push(
+      ...(data ?? []).filter((s) =>
+        pairs.has(`${s.block_id}:${s.occurrence_date}`),
       ),
     );
   }
 
-  // Podgląd treningów: sesje ze startem w zakresie i show_in_calendar (biegi z danymi biegu)
-  // oraz wystąpienia szablonów od plan_since, także minione (Ruling „Wystąpienia z szablonów”)
-  const sesje = (sesjeRes.data ?? []) as SessionRow[];
-  const pokazane = sesje.filter(
+  const sessions = (sessionsResult.data ?? []) as SessionRow[];
+  const shown = sessions.filter(
     (s) =>
-      (opcje.allWorkouts || s.show_in_calendar) &&
+      (options.allWorkouts || s.show_in_calendar) &&
       s.start_local >= `${from}T00:00:00` &&
-      s.start_local < `${nastepnyDzien}T00:00:00`,
+      s.start_local < `${nextDay}T00:00:00`,
   );
-  const idBiegow = pokazane.filter((s) => s.type === "run").map((s) => s.id);
-  let biegi: RunRow[] = [];
-  if (idBiegow.length > 0) {
+  const runIds = shown.filter((s) => s.type === "run").map((s) => s.id);
+  let runs: RunRow[] = [];
+  if (runIds.length > 0) {
     const { data, error } = await supabase
       .from("runs")
       .select("*")
       .eq("user_id", userId)
-      .in("session_id", idBiegow);
+      .in("session_id", runIds);
     if (error) throw new Error(error.message);
-    biegi = (data ?? []) as RunRow[];
+    runs = (data ?? []) as RunRow[];
   }
-  const aktywnosci = await loadActivities(supabase, userId, pokazane);
+  const activities = await loadActivities(supabase, userId, shown);
   const sport = [
-    ...sessionItems(pokazane, biegi, aktywnosci),
+    ...sessionItems(shown, runs, activities),
     ...templateOccurrences(
-      (szablonyRes.data ?? []) as TemplateRow[],
-      pozycjeRes.data ?? [],
-      (pominieciaRes.data ?? []) as SkipRow[],
-      sesje,
+      (templatesResult.data ?? []) as TemplateRow[],
+      templateItemsResult.data ?? [],
+      (skipsResult.data ?? []) as SkipRow[],
+      sessions,
       from,
       to,
     ),
@@ -409,51 +398,48 @@ export async function loadCalendar(
     blocks,
     exceptions,
     tasks,
-    categories: (kategorieRes.data ?? []) as CategoryRow[],
-    profile: profil,
+    categories: (categoriesResult.data ?? []) as CategoryRow[],
+    profile: loadedProfile,
     sport,
-    statuses: wierszeStatusow.map((w) => ({
-      blockId: w.block_id,
-      date: w.occurrence_date,
-      // Wartości pilnują check-i w bazie
-      status: w.status as BlockStatusRow["status"],
-      reason: w.reason as MissReason | null,
-      moves: w.moves,
-      movedAt: w.moved_at,
-      decidedAt: w.decided_at,
+    statuses: statusRows.map((s) => ({
+      blockId: s.block_id,
+      date: s.occurrence_date,
+      // The values are guarded by checks in the database
+      status: s.status as BlockStatusRow["status"],
+      reason: s.reason as MissReason | null,
+      moves: s.moves,
+      movedAt: s.moved_at,
+      decidedAt: s.decided_at,
     })),
-    // Brak profilu → wszystko do dziś pochodne (jak w Dziś)
+    // No profile → everything up to today is derived (as on Today)
     statusSince:
-      granicaRes.data?.block_status_since ??
+      statusSinceResult.data?.block_status_since ??
       today ??
-      todayIso(profil.timezone),
+      todayIso(loadedProfile.timezone),
   };
 }
 
-// Odnowienia subskrypcji w zakresie: wszystkie pola Data odnowienia użytkownika (strony i bloki
-// nieusunięte, bez dawnych stron Książek i Projektów), ich tabele i wiersze. Wystąpienia liczone są dla wszystkich
-// źródeł, także ukrytych, więc przełączenie widoczności nie wymaga ponownego wczytania.
-// PostgREST oddaje najwyżej 1000 wierszy na zapytanie, więc czytamy stronami
-async function wszystkieWiersze(
+// PostgREST returns at most 1000 rows per query, so rows are read in pages
+async function loadAllRows(
   supabase: SupabaseClient<Database>,
-  idBlokow: string[],
-  // Warunek .or() dat ze Stron; bez niego wiersze odnowień
-  daty?: string,
+  blockIds: string[],
+  // The .or() condition for Pages dates; without it, renewal rows
+  dateFilter?: string,
 ) {
   const data: { id: string; block_id: string; values: unknown }[] = [];
-  for (let od = 0; ; od += 1000) {
-    const zywe = supabase
+  for (let offset = 0; ; offset += 1000) {
+    const liveRows = supabase
       .from("page_rows")
       .select("id, block_id, values")
-      .in("block_id", idBlokow)
+      .in("block_id", blockIds)
       .is("deleted_at", null);
-    // remind = false: „w kalendarzu” wyłączone przy subskrypcji
-    const strona = await (daty ? zywe.or(daty) : zywe.eq("remind", true))
+    // remind = false: the calendar switch of the subscription is off
+    const page = await (dateFilter ? liveRows.or(dateFilter) : liveRows.eq("remind", true))
       .order("id")
-      .range(od, od + 999);
-    if (strona.error) return { data: null, error: strona.error };
-    data.push(...(strona.data ?? []));
-    if ((strona.data?.length ?? 0) < 1000) return { data, error: null };
+      .range(offset, offset + 999);
+    if (page.error) return { data: null, error: page.error };
+    data.push(...(page.data ?? []));
+    if ((page.data?.length ?? 0) < 1000) return { data, error: null };
   }
 }
 
@@ -462,7 +448,7 @@ export async function loadRenewals(
   userId: string,
   range: { from: IsoDate; to: IsoDate },
 ): Promise<RenewalsData> {
-  const polaRes = await supabase
+  const renewalFieldsResult = await supabase
     .from("page_fields")
     .select(
       "id, block_id, name, config, page_blocks!inner(id, page_id, deleted_at, pages!inner(id, title, deleted_at, template_key))",
@@ -472,9 +458,9 @@ export async function loadRenewals(
     .is("page_blocks.deleted_at", null)
     .is("page_blocks.pages.deleted_at", null)
     .or(NOT_MOVED, { referencedTable: "page_blocks.pages" });
-  if (polaRes.error) throw new Error(polaRes.error.message);
+  if (renewalFieldsResult.error) throw new Error(renewalFieldsResult.error.message);
 
-  type PoleOdnowienia = {
+  type RenewalField = {
     id: string;
     block_id: string;
     name: string;
@@ -485,25 +471,24 @@ export async function loadRenewals(
       pages: { id: string; title: string };
     };
   };
-  const odnowienia = (polaRes.data ?? []) as unknown as PoleOdnowienia[];
-  if (odnowienia.length === 0) return { items: [], sources: [] };
+  const renewalFields = (renewalFieldsResult.data ?? []) as unknown as RenewalField[];
+  if (renewalFields.length === 0) return { items: [], sources: [] };
 
-  const idBlokow = [...new Set(odnowienia.map((p) => p.block_id))];
-  const [wszystkiePolaRes, wierszeRes] = await Promise.all([
+  const blockIds = [...new Set(renewalFields.map((p) => p.block_id))];
+  const [fieldsResult, rowsResult] = await Promise.all([
     supabase
       .from("page_fields")
       .select("id, block_id, name, type, config, position, is_title")
-      .in("block_id", idBlokow),
-    wszystkieWiersze(supabase, idBlokow),
+      .in("block_id", blockIds),
+    loadAllRows(supabase, blockIds),
   ]);
-  if (wszystkiePolaRes.error) throw new Error(wszystkiePolaRes.error.message);
-  if (wierszeRes.error) throw new Error(wierszeRes.error.message);
+  if (fieldsResult.error) throw new Error(fieldsResult.error.message);
+  if (rowsResult.error) throw new Error(rowsResult.error.message);
 
-  // Pola bloków w kształcie modelu stron (PageField), posortowane po pozycji
-  const polaBloku = new Map<string, PageField[]>();
-  for (const f of wszystkiePolaRes.data ?? []) {
-    const lista = polaBloku.get(f.block_id) ?? [];
-    lista.push({
+  const fieldsByBlock = new Map<string, PageField[]>();
+  for (const f of fieldsResult.data ?? []) {
+    const fields = fieldsByBlock.get(f.block_id) ?? [];
+    fields.push({
       id: f.id,
       name: f.name,
       type: f.type as FieldType,
@@ -511,22 +496,22 @@ export async function loadRenewals(
       position: f.position,
       isTitle: f.is_title,
     });
-    polaBloku.set(f.block_id, lista);
+    fieldsByBlock.set(f.block_id, fields);
   }
-  for (const lista of polaBloku.values()) {
-    lista.sort((a, b) => a.position - b.position);
+  for (const fields of fieldsByBlock.values()) {
+    fields.sort((a, b) => a.position - b.position);
   }
 
-  // Ile pól odnowienia ma każda strona (przy kilku nazwa źródła dostaje nazwę pola)
-  const naStronie = new Map<string, number>();
-  for (const p of odnowienia) {
+  // With several renewal fields on a page the source name includes the field name
+  const countByPage = new Map<string, number>();
+  for (const p of renewalFields) {
     const id = p.page_blocks.page_id;
-    naStronie.set(id, (naStronie.get(id) ?? 0) + 1);
+    countByPage.set(id, (countByPage.get(id) ?? 0) + 1);
   }
 
   const sources: RenewalSource[] = [];
   const items: RenewalItem[] = [];
-  for (const p of odnowienia) {
+  for (const p of renewalFields) {
     const pageId = p.page_blocks.page_id;
     const pageTitle = p.page_blocks.pages.title.trim() || "Nowa strona";
     const config = (p.config ?? {}) as FieldConfig;
@@ -535,14 +520,14 @@ export async function loadRenewals(
       pageId,
       config,
       name:
-        (naStronie.get(pageId) ?? 0) > 1
+        (countByPage.get(pageId) ?? 0) > 1
           ? `${pageTitle} · ${p.name}`
           : pageTitle,
       shown: config.show_in_calendar !== false,
     });
 
-    const pola = polaBloku.get(p.block_id) ?? [];
-    const pole = pola.find((f) => f.id === p.id) ?? {
+    const fields = fieldsByBlock.get(p.block_id) ?? [];
+    const field = fields.find((f) => f.id === p.id) ?? {
       id: p.id,
       name: p.name,
       type: "renewal" as const,
@@ -550,44 +535,44 @@ export async function loadRenewals(
       position: 0,
       isTitle: false,
     };
-    const tytulowe = pola.find((f) => f.isTitle);
-    const kwotowe = config.cycle_field_id
-      ? pola.find((f) => f.id === config.cycle_field_id && f.type === "recurring")
+    const titleField = fields.find((f) => f.isTitle);
+    const amountField = config.cycle_field_id
+      ? fields.find((f) => f.id === config.cycle_field_id && f.type === "recurring")
       : undefined;
-    const kategorii = pola.find(
+    const categoryField = fields.find(
       (f) => f.type === "select" || f.type === "status",
     );
 
-    for (const w of wierszeRes.data ?? []) {
-      if (w.block_id !== p.block_id) continue;
-      const values = (w.values ?? {}) as Record<string, unknown>;
-      if (!rowActive(pole, pola, values)) continue;
-      const kotwica = normalizeValue(pole, values[pole.id]);
-      if (typeof kotwica !== "string") continue;
-      const cykl = rowCycle(pole, pola, values);
-      const kwota = kwotowe ? normalizeValue(kwotowe, values[kwotowe.id]) : null;
-      const surowyTytul = tytulowe ? values[tytulowe.id] : undefined;
-      const tytul =
-        typeof surowyTytul === "string" && surowyTytul.trim() !== ""
-          ? surowyTytul.trim()
-          : (tytulowe?.config.empty_label ?? "Bez nazwy");
-      const opcja = kategorii
-        ? kategorii.config.options?.find((o) => o.id === values[kategorii.id])
+    for (const row of rowsResult.data ?? []) {
+      if (row.block_id !== p.block_id) continue;
+      const values = (row.values ?? {}) as Record<string, unknown>;
+      if (!rowActive(field, fields, values)) continue;
+      const anchorDate = normalizeValue(field, values[field.id]);
+      if (typeof anchorDate !== "string") continue;
+      const cycle = rowCycle(field, fields, values);
+      const amount = amountField ? normalizeValue(amountField, values[amountField.id]) : null;
+      const rawTitle = titleField ? values[titleField.id] : undefined;
+      const title =
+        typeof rawTitle === "string" && rawTitle.trim() !== ""
+          ? rawTitle.trim()
+          : (titleField?.config.empty_label ?? "Bez nazwy");
+      const option = categoryField
+        ? categoryField.config.options?.find((o) => o.id === values[categoryField.id])
         : undefined;
-      for (const data of renewalDates(kotwica, cykl, range.from, range.to)) {
+      for (const date of renewalDates(anchorDate, cycle, range.from, range.to)) {
         items.push({
-          key: `${p.id}:${w.id}:${data}`,
+          key: `${p.id}:${row.id}:${date}`,
           fieldId: p.id,
           pageId,
           pageTitle,
-          rowId: w.id,
-          date: data,
-          next: nextRenewal(kotwica, cykl, addDays(data, 1)),
-          title: tytul,
-          amount: isRecurringValue(kwota) ? kwota.amount : null,
-          cycle: cykl,
-          categoryName: kategorii?.name ?? "Kategoria",
-          categoryLabel: opcja?.label ?? null,
+          rowId: row.id,
+          date,
+          next: nextRenewal(anchorDate, cycle, addDays(date, 1)),
+          title,
+          amount: isRecurringValue(amount) ? amount.amount : null,
+          cycle,
+          categoryName: categoryField?.name ?? "Kategoria",
+          categoryLabel: option?.label ?? null,
         });
       }
     }
@@ -604,7 +589,7 @@ export async function loadRenewals(
   return { items, sources };
 }
 
-// Terminy nieusuniętych kursów w zakresie widoku. Błąd odczytu nie psuje Kalendarza: pusta lista i log.
+// A read error does not break the calendar: an empty list and a log
 export async function loadTerms(
   supabase: SupabaseClient<Database>,
   userId: string,
@@ -637,16 +622,16 @@ export async function loadTerms(
   }));
 }
 
-// Daty ze Stron w zakresie widoku: kolumny „Data” z włączonym „Pokaż w Kalendarzu” na zwykłych stronach spoza Kosza.
-// Podwiersze też; podwiersz pod wierszem z Kosza sam jest w Koszu (wyzwalacze page_rows_parent_guard i _children_follow).
-// Błąd odczytu nie psuje Kalendarza: pusta lista i log.
+// Date columns with "Pokaż w Kalendarzu" on, on regular pages outside the Trash. Subrows too; a subrow of a row in the
+// Trash is in the Trash itself (the page_rows_parent_guard and _children_follow triggers). A read error does not break
+// the calendar: an empty list and a log.
 export async function loadPageDates(
   supabase: SupabaseClient<Database>,
   userId: string,
   range: { from: IsoDate; to: IsoDate },
 ): Promise<PageDate[]> {
-  // Kolumny dat razem z tytułowymi (nazwa wiersza)
-  const { data: pola, error } = await supabase
+  // Date columns together with the title ones (the row name)
+  const { data: fields, error } = await supabase
     .from("page_fields")
     .select(
       "id, block_id, name, type, config, is_title, page_blocks!inner(deleted_at, pages!inner(id, title, deleted_at, is_system, template_key))",
@@ -661,28 +646,28 @@ export async function loadPageDates(
     console.error("loadPageDates", error);
     return [];
   }
-  const daty = (pola ?? []).filter(
+  const dateFields = (fields ?? []).filter(
     (p) => p.type === "date" && (p.config as FieldConfig | null)?.show_in_calendar === true,
   );
-  if (daty.length === 0) return [];
+  if (dateFields.length === 0) return [];
 
-  const wiersze = await wszystkieWiersze(
+  const rowsResult = await loadAllRows(
     supabase,
-    [...new Set(daty.map((p) => p.block_id))],
-    daty
+    [...new Set(dateFields.map((p) => p.block_id))],
+    dateFields
       .map((p) => `and(values->>${p.id}.gte.${range.from},values->>${p.id}.lte.${range.to})`)
       .join(","),
   );
-  if (wiersze.error) {
-    console.error("loadPageDates", wiersze.error);
+  if (rowsResult.error) {
+    console.error("loadPageDates", rowsResult.error);
     return [];
   }
 
   const items: PageDate[] = [];
-  for (const p of daty) {
-    const strona = p.page_blocks.pages;
-    const tytulowe = pola.find((f) => f.is_title && f.block_id === p.block_id);
-    const pole: PageField = {
+  for (const p of dateFields) {
+    const page = p.page_blocks.pages;
+    const titleField = fields.find((f) => f.is_title && f.block_id === p.block_id);
+    const field: PageField = {
       id: p.id,
       name: p.name,
       type: "date",
@@ -690,24 +675,24 @@ export async function loadPageDates(
       position: 0,
       isTitle: false,
     };
-    for (const w of wiersze.data) {
-      if (w.block_id !== p.block_id) continue;
-      const values = (w.values ?? {}) as Record<string, unknown>;
-      const date = normalizeValue(pole, values[p.id]);
-      // Wiersz z dwiema kolumnami dat przychodzi, gdy w zakresie jest choć jedna
+    for (const row of rowsResult.data) {
+      if (row.block_id !== p.block_id) continue;
+      const values = (row.values ?? {}) as Record<string, unknown>;
+      const date = normalizeValue(field, values[p.id]);
+      // A row with two date columns comes when at least one of them is in the range
       if (typeof date !== "string" || date < range.from || date > range.to) continue;
-      const nazwa = tytulowe && values[tytulowe.id];
+      const rowName = titleField && values[titleField.id];
       items.push({
-        key: `page:${p.id}:${w.id}`,
-        rowId: w.id,
-        pageId: strona.id,
-        pageTitle: strona.title.trim() || "Nowa strona",
+        key: `page:${p.id}:${row.id}`,
+        rowId: row.id,
+        pageId: page.id,
+        pageTitle: page.title.trim() || "Nowa strona",
         fieldId: p.id,
         fieldName: p.name,
         title:
-          typeof nazwa === "string" && nazwa.trim() !== ""
-            ? nazwa.trim()
-            : ((tytulowe?.config as FieldConfig | null | undefined)?.empty_label ?? "Bez nazwy"),
+          typeof rowName === "string" && rowName.trim() !== ""
+            ? rowName.trim()
+            : ((titleField?.config as FieldConfig | null | undefined)?.empty_label ?? "Bez nazwy"),
         date,
       });
     }

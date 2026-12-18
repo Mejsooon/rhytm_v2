@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { minutyZStartu, type BlockRow, type ExceptionRow } from "@/features/calendar/occurrences";
+import { startMinutes, type BlockRow, type ExceptionRow } from "@/features/calendar/occurrences";
 import { idSchema } from "@/features/calendar/schemas";
 import { addDays } from "@/features/calendar/view-range";
 import { CURRENCY_SYMBOLS, toCents } from "@/features/money/model";
@@ -205,7 +205,7 @@ const toTemplates = (templates: Row<"workout_templates">[], templateItems: { tem
     name: t.name,
     weekdays: t.weekdays,
     planSince: t.plan_since,
-    startMin: minutyZStartu(`2000-01-01T${t.start_time}`),
+    startMin: startMinutes(`2000-01-01T${t.start_time}`),
     durationMin: estimateMinutes(templateItems.filter((p) => p.template_id === t.id)),
   }));
 

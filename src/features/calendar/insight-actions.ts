@@ -8,8 +8,8 @@ import { loadCalendar, loadCalendarProfile, minutesNow } from "./load-calendar";
 import { expandOccurrences } from "./occurrences";
 import { addDays } from "./view-range";
 
-// Ostrzeżenie o porze w oknie bloku: ten sam wniosek co „05 · Wniosek” na Dziś,
-// z wystąpień ze statusami z ostatnich 28 dni (dziś−27..dziś) w strefie profilu
+// The time of day warning in the block dialog: the same insight as on Today, from occurrences with statuses in the last
+// 28 days in the profile time zone
 export async function loadBlockInsight(): Promise<{ ok: true; insight: StartInsight } | { ok: false }> {
   try {
     const supabase = await createClient();
@@ -17,21 +17,21 @@ export async function loadBlockInsight(): Promise<{ ok: true; insight: StartInsi
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return { ok: false };
-    const profil = await loadCalendarProfile(supabase, user.id);
-    const dzis = todayIso(profil.timezone);
-    const od = addDays(dzis, -27);
-    const dane = await loadCalendar(supabase, user.id, { from: od, to: dzis }, profil, dzis, {
-      zeStatusami: true,
+    const profile = await loadCalendarProfile(supabase, user.id);
+    const today = todayIso(profile.timezone);
+    const from = addDays(today, -27);
+    const calendar = await loadCalendar(supabase, user.id, { from, to: today }, profile, today, {
+      withStatuses: true,
     });
-    const bloki = buildTodayBlocks({
-      occurrences: expandOccurrences(dane.blocks, dane.exceptions, od, dzis),
-      tasks: dane.tasks,
-      statuses: dane.statuses,
-      today: dzis,
-      nowMin: minutesNow(profil.timezone),
-      since: dane.statusSince,
+    const blocks = buildTodayBlocks({
+      occurrences: expandOccurrences(calendar.blocks, calendar.exceptions, from, today),
+      tasks: calendar.tasks,
+      statuses: calendar.statuses,
+      today,
+      nowMin: minutesNow(profile.timezone),
+      since: calendar.statusSince,
     });
-    return { ok: true, insight: startInsight(bloki, dzis) };
+    return { ok: true, insight: startInsight(blocks, today) };
   } catch (e) {
     console.error("loadBlockInsight", e);
     return { ok: false };

@@ -5,14 +5,14 @@ import { dragResult, snapMinutes } from "./drag";
 const D = "2026-11-17";
 
 describe("snapMinutes", () => {
-  it("zaokrągla do kroku 15 minut", () => {
+  it("rounds to a 15-minute step", () => {
     expect(snapMinutes(487)).toBe(480);
     expect(snapMinutes(488)).toBe(495);
   });
 });
 
-describe("dragResult — tworzenie", () => {
-  it("zakres od 600 do 640 obejmuje ostatni skok: 600–645", () => {
+describe("dragResult — creating", () => {
+  it("a range from 600 to 640 includes the last step: 600–645", () => {
     expect(
       dragResult("create", { date: D, min: 600 }, { date: D, min: 640 }),
     ).toEqual({
@@ -22,7 +22,7 @@ describe("dragResult — tworzenie", () => {
     });
   });
 
-  it("przeciągnięcie w górę (640 → 600) daje ten sam zakres 600–645", () => {
+  it("dragging up (640 → 600) gives the same range 600–645", () => {
     expect(
       dragResult("create", { date: D, min: 640 }, { date: D, min: 600 }),
     ).toEqual({
@@ -32,7 +32,7 @@ describe("dragResult — tworzenie", () => {
     });
   });
 
-  it("bez ruchu daje minimum 15 minut", () => {
+  it("no move gives the minimum of 15 minutes", () => {
     expect(
       dragResult("create", { date: D, min: 600 }, { date: D, min: 601 }),
     ).toEqual({
@@ -42,18 +42,18 @@ describe("dragResult — tworzenie", () => {
     });
   });
 
-  it("nie wychodzi poza 24:00", () => {
-    const wynik = dragResult(
+  it("does not go past 24:00", () => {
+    const result = dragResult(
       "create",
       { date: D, min: 1400 },
       { date: D, min: 1440 },
     );
-    expect(wynik).toEqual({ date: D, startMin: 1395, durationMin: 45 });
+    expect(result).toEqual({ date: D, startMin: 1395, durationMin: 45 });
   });
 });
 
-describe("dragResult — przesuwanie", () => {
-  it("blok 60 min z 1410 zostaje przycięty do 1380 (koniec 24:00)", () => {
+describe("dragResult — moving", () => {
+  it("a 60 min block from 1410 is limited to 1380 (the end at 24:00)", () => {
     expect(
       dragResult(
         "move",
@@ -64,7 +64,7 @@ describe("dragResult — przesuwanie", () => {
     ).toEqual({ date: D, startMin: 1380, durationMin: 60 });
   });
 
-  it("przesunięcie o godzinę w dół", () => {
+  it("moving an hour down", () => {
     expect(
       dragResult(
         "move",
@@ -75,7 +75,7 @@ describe("dragResult — przesuwanie", () => {
     ).toEqual({ date: D, startMin: 540, durationMin: 30 });
   });
 
-  it("start nie spada poniżej 0", () => {
+  it("the start does not go below 0", () => {
     expect(
       dragResult(
         "move",
@@ -86,7 +86,7 @@ describe("dragResult — przesuwanie", () => {
     ).toEqual({ date: D, startMin: 0, durationMin: 60 });
   });
 
-  it("przesunięcie na inny dzień zachowuje czas trwania", () => {
+  it("moving to another day keeps the duration", () => {
     expect(
       dragResult(
         "move",
@@ -97,15 +97,15 @@ describe("dragResult — przesuwanie", () => {
     ).toEqual({ date: "2026-11-19", startMin: 480, durationMin: 90 });
   });
 
-  it("bez oryginału zwraca null", () => {
+  it("returns null without the original", () => {
     expect(
       dragResult("move", { date: D, min: 500 }, { date: D, min: 560 }),
     ).toBeNull();
   });
 });
 
-describe("dragResult — rozciąganie", () => {
-  it("wydłuża koniec, start zostaje", () => {
+describe("dragResult — resizing", () => {
+  it("extends the end, the start stays", () => {
     expect(
       dragResult(
         "resize",
@@ -116,7 +116,7 @@ describe("dragResult — rozciąganie", () => {
     ).toEqual({ date: D, startMin: 480, durationMin: 120 });
   });
 
-  it("poniżej 15 minut daje 15", () => {
+  it("below 15 minutes gives 15", () => {
     expect(
       dragResult(
         "resize",
@@ -127,7 +127,7 @@ describe("dragResult — rozciąganie", () => {
     ).toEqual({ date: D, startMin: 480, durationMin: 15 });
   });
 
-  it("koniec nie przekracza 24:00", () => {
+  it("the end does not go past 24:00", () => {
     expect(
       dragResult(
         "resize",

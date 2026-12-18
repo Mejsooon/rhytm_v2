@@ -1,9 +1,9 @@
-// Dane testowe wspólne dla testów widoków kalendarza (nie trafia do bundla aplikacji).
+// Shared test data, not part of the app bundle
 import type { SportItem } from "@/features/sport/model";
 import type { CategoryRow, RenewalItem } from "./load-calendar";
 import type { Occurrence } from "./occurrences";
 
-export function kategoria(
+export function category(
   id: string,
   name: string,
   color: string,
@@ -20,7 +20,7 @@ export function kategoria(
   };
 }
 
-export function wystapienie(
+export function occurrence(
   key: string,
   date: string,
   startMin: number,
@@ -44,8 +44,7 @@ export function wystapienie(
   };
 }
 
-// Podgląd treningu: domyślnie wykonany bieg 07:00, 58 min
-export function trening(nadpisz: Partial<SportItem> = {}): SportItem {
+export function workout(overrides: Partial<SportItem> = {}): SportItem {
   return {
     key: "s:s1",
     kind: "run",
@@ -67,13 +66,12 @@ export function trening(nadpisz: Partial<SportItem> = {}): SportItem {
     endLocal: null,
     skipReason: null,
     feeling: null,
-    ...nadpisz,
+    ...overrides,
   };
 }
 
-// Plan z szablonu „Push” (czwartek 18:30, 90 min)
-export function planZSzablonu(nadpisz: Partial<SportItem> = {}): SportItem {
-  return trening({
+export function templatePlan(overrides: Partial<SportItem> = {}): SportItem {
+  return workout({
     key: "t:t1:2026-11-19",
     kind: "gym",
     sessionId: null,
@@ -86,12 +84,11 @@ export function planZSzablonu(nadpisz: Partial<SportItem> = {}): SportItem {
     distanceKm: null,
     durationS: null,
     runKind: null,
-    ...nadpisz,
+    ...overrides,
   });
 }
 
-// Odnowienie subskrypcji: domyślnie Netflix 43,00 zł / mies. w sobotę 21.11.2026
-export function odnowienie(nadpisz: Partial<RenewalItem> = {}): RenewalItem {
+export function renewal(overrides: Partial<RenewalItem> = {}): RenewalItem {
   return {
     key: "f-ren:r1:2026-11-21",
     fieldId: "f-ren",
@@ -105,6 +102,6 @@ export function odnowienie(nadpisz: Partial<RenewalItem> = {}): RenewalItem {
     cycle: "month",
     categoryName: "Kategoria",
     categoryLabel: "Rozrywka",
-    ...nadpisz,
+    ...overrides,
   };
 }

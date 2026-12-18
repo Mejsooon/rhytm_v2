@@ -32,7 +32,7 @@ describe("useDeferredDelete", () => {
     return renderHook(() => useDeferredDelete({ commit, onCommitted }));
   }
 
-  it("po 5 s wykonuje usunięcie, a do tego czasu blok jest ukryty bez wołania akcji", async () => {
+  it("deletes after 5 s, and until then the block is hidden without calling the action", async () => {
     const { result } = hook();
     act(() => result.current.schedule(job("a"), "Usunięto „Fryzjer”"));
     expect(result.current.hidden).toHaveLength(1);
@@ -48,13 +48,13 @@ describe("useDeferredDelete", () => {
     expect(result.current.hidden).toHaveLength(1);
   });
 
-  it("toast z „Cofnij” trwa tyle co odliczanie; Cofnij przed upływem anuluje akcję i przywraca blok", async () => {
+  it("the Undo toast lasts as long as the countdown; Undo before it ends cancels the action and restores the block", async () => {
     const { result } = hook();
     act(() => result.current.schedule(job("a"), "Usunięto „Fryzjer”"));
-    const [tekst, opcje] = toast.mock.calls[0] as unknown as [string, { duration: number; action: { label: string; onClick: () => void } }];
-    expect(tekst).toBe("Usunięto „Fryzjer”");
-    expect(opcje).toMatchObject({ duration: 5000, action: { label: "Cofnij" } });
-    act(() => opcje.action.onClick());
+    const [text, options] = toast.mock.calls[0] as unknown as [string, { duration: number; action: { label: string; onClick: () => void } }];
+    expect(text).toBe("Usunięto „Fryzjer”");
+    expect(options).toMatchObject({ duration: 5000, action: { label: "Cofnij" } });
+    act(() => options.action.onClick());
     expect(result.current.hidden).toHaveLength(0);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000);
@@ -62,7 +62,7 @@ describe("useDeferredDelete", () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it("dwa zadania mają niezależne odliczanie i osobne Cofnij", async () => {
+  it("two jobs have separate countdowns and separate Undo", async () => {
     const { result } = hook();
     act(() => result.current.schedule(job("a"), "A"));
     await act(async () => {
@@ -78,7 +78,7 @@ describe("useDeferredDelete", () => {
     expect(commit).toHaveBeenCalledWith(job("b", { blockId: "b2" }));
   });
 
-  it("błąd akcji po 5 s przywraca blok i pokazuje toast błędu", async () => {
+  it("an action error after 5 s restores the block and shows an error toast", async () => {
     commit.mockResolvedValue({ ok: false, message: "Nie udało się zapisać." });
     const { result } = hook();
     act(() => result.current.schedule(job("a"), "A"));
@@ -89,7 +89,7 @@ describe("useDeferredDelete", () => {
     expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać.");
   });
 
-  it("wyjątek akcji też przywraca blok", async () => {
+  it("an exception in the action also restores the block", async () => {
     commit.mockRejectedValue(new Error("sieć"));
     const { result } = hook();
     act(() => result.current.schedule(job("a"), "A"));
@@ -100,7 +100,7 @@ describe("useDeferredDelete", () => {
     expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie.");
   });
 
-  it("sukces woła onCommitted (odświeżenie danych)", async () => {
+  it("a success calls onCommitted (a data refresh)", async () => {
     const onCommitted = vi.fn();
     const { result } = hook(onCommitted);
     act(() => result.current.schedule(job("a"), "A"));
@@ -110,7 +110,7 @@ describe("useDeferredDelete", () => {
     expect(onCommitted).toHaveBeenCalledWith(job("a"));
   });
 
-  it("po wykonaniu usunięcia (upływ czasu albo flush) toast z „Cofnij” jest zamykany, żeby nie dało się kliknąć za późno", async () => {
+  it("once the delete runs (the time is up or flush) the Undo toast is closed, so that it cannot be clicked too late", async () => {
     const { result } = hook();
     act(() => result.current.schedule(job("a"), "A"));
     await act(async () => {
@@ -125,7 +125,7 @@ describe("useDeferredDelete", () => {
     expect(toast.dismiss).toHaveBeenCalledWith("toast-1");
   });
 
-  it("flush wykonuje oczekujące od razu i nic nie odpala drugi raz", async () => {
+  it("flush runs the waiting ones at once and starts nothing twice", async () => {
     const { result } = hook();
     act(() => result.current.schedule(job("a"), "A"));
     await act(async () => {
@@ -138,24 +138,24 @@ describe("useDeferredDelete", () => {
     expect(commit).toHaveBeenCalledTimes(1);
   });
 
-  it("flush czeka też na usunięcie już wysłane i mówi, czy wszystko się udało", async () => {
-    let zakoncz: (w: { ok: false; message: string }) => void = () => {};
-    commit.mockReturnValueOnce(new Promise((r) => (zakoncz = r)));
+  it("flush also waits for a delete already sent and says whether everything succeeded", async () => {
+    let finish: (result: { ok: false; message: string }) => void = () => {};
+    commit.mockReturnValueOnce(new Promise((r) => (finish = r)));
     const { result } = hook();
     act(() => result.current.schedule(job("a"), "A"));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
-    let wynik: boolean | null = null;
-    void result.current.flush().then((w) => (wynik = w));
+    let outcome: boolean | null = null;
+    void result.current.flush().then((r) => (outcome = r));
     await act(async () => {});
-    expect(wynik).toBeNull();
-    await act(async () => zakoncz({ ok: false, message: "Błąd" }));
-    expect(wynik).toBe(false);
+    expect(outcome).toBeNull();
+    await act(async () => finish({ ok: false, message: "Błąd" }));
+    expect(outcome).toBe(false);
     expect(await result.current.flush()).toBe(true);
   });
 
-  it("odmontowanie flushuje oczekujące, zamknięcie karty (pagehide) też", async () => {
+  it("unmounting flushes the waiting ones, and so does closing the tab (pagehide)", async () => {
     const a = hook();
     act(() => a.result.current.schedule(job("a"), "A"));
     a.unmount();
@@ -187,16 +187,16 @@ describe("isHiddenByJob", () => {
     recurrence: null,
     modified: false,
   });
-  it("„to wystąpienie” ukrywa tylko ten klucz (po oryginalnej dacie)", () => {
+  it("\"this\" hides only that key (by the original date)", () => {
     const j = job("a", { scope: "this", date: "2026-11-17" });
     expect(isHiddenByJob(o("b1:2026-11-17"), j)).toBe(true);
     expect(isHiddenByJob(o("b1:2026-11-18"), j)).toBe(false);
     expect(isHiddenByJob(o("b2:2026-11-17", "b2"), j)).toBe(false);
   });
-  it("„to i następne” ukrywa od daty, „wszystkie” cały blok", () => {
-    const nast = job("a", { scope: "following", date: "2026-11-17" });
-    expect(isHiddenByJob(o("b1:2026-11-16"), nast)).toBe(false);
-    expect(isHiddenByJob(o("b1:2026-11-24"), nast)).toBe(true);
+  it("\"following\" hides from the date, \"all\" the whole block", () => {
+    const following = job("a", { scope: "following", date: "2026-11-17" });
+    expect(isHiddenByJob(o("b1:2026-11-16"), following)).toBe(false);
+    expect(isHiddenByJob(o("b1:2026-11-24"), following)).toBe(true);
     expect(isHiddenByJob(o("b1:2026-11-01"), job("a", { scope: "all" }))).toBe(true);
   });
 });

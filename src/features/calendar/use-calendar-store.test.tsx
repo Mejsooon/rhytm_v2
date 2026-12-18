@@ -7,7 +7,7 @@ vi.mock("sonner", () => ({ toast: { error: toastError } }));
 import type { CalendarData } from "./load-calendar";
 import { useCalendarStore } from "./use-calendar-store";
 
-function dane(hidden = false): CalendarData {
+function calendarData(hidden = false): CalendarData {
   return {
     projects: [],
     blockProjects: new Map(),
@@ -33,7 +33,7 @@ function dane(hidden = false): CalendarData {
   };
 }
 
-const ukryj = (d: CalendarData): CalendarData => ({
+const hideFirst = (d: CalendarData): CalendarData => ({
   ...d,
   categories: d.categories.map((c) => ({ ...c, hidden: true })),
 });
@@ -41,33 +41,33 @@ const ukryj = (d: CalendarData): CalendarData => ({
 beforeEach(() => vi.clearAllMocks());
 
 describe("useCalendarStore", () => {
-  it("zmiana optymistyczna jest widoczna od razu, zanim akcja się zakończy", async () => {
-    const poczatkowe = dane();
-    const { result } = renderHook(() => useCalendarStore(poczatkowe));
-    let zakoncz!: (v: { ok: true }) => void;
-    const akcja = () => new Promise<{ ok: true }>((r) => (zakoncz = r));
+  it("an optimistic change is visible at once, before the action ends", async () => {
+    const initial = calendarData();
+    const { result } = renderHook(() => useCalendarStore(initial));
+    let finish!: (v: { ok: true }) => void;
+    const action = () => new Promise<{ ok: true }>((r) => (finish = r));
 
-    let obietnica!: Promise<boolean>;
+    let promise!: Promise<boolean>;
     act(() => {
-      obietnica = result.current.applyOptimistic(ukryj, akcja);
+      promise = result.current.applyOptimistic(hideFirst, action);
     });
     expect(result.current.data.categories[0].hidden).toBe(true);
     expect(result.current.pending).toBe(1);
 
     await act(async () => {
-      zakoncz({ ok: true });
-      await obietnica;
+      finish({ ok: true });
+      await promise;
     });
     expect(result.current.data.categories[0].hidden).toBe(true);
     expect(result.current.pending).toBe(0);
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it("po odrzuceniu akcji stan wraca i jest toast", async () => {
-    const poczatkowe = dane();
-    const { result } = renderHook(() => useCalendarStore(poczatkowe));
+  it("after a refused action the state returns and there is a toast", async () => {
+    const initial = calendarData();
+    const { result } = renderHook(() => useCalendarStore(initial));
     await act(async () => {
-      const ok = await result.current.applyOptimistic(ukryj, async () => ({
+      const ok = await result.current.applyOptimistic(hideFirst, async () => ({
         ok: false as const,
         message: "Wybierz inną kategorię.",
       }));
@@ -75,15 +75,14 @@ describe("useCalendarStore", () => {
     });
     expect(result.current.data.categories[0].hidden).toBe(false);
     expect(result.current.pending).toBe(0);
-    // Komunikat serwera mówi, co poprawić
     expect(toastError).toHaveBeenCalledWith("Wybierz inną kategorię.");
   });
 
-  it("wyjątek rzucony przez akcję też cofa zmianę", async () => {
-    const poczatkowe = dane();
-    const { result } = renderHook(() => useCalendarStore(poczatkowe));
+  it("an exception thrown by the action also reverts the change", async () => {
+    const initial = calendarData();
+    const { result } = renderHook(() => useCalendarStore(initial));
     await act(async () => {
-      await result.current.applyOptimistic(ukryj, async () => {
+      await result.current.applyOptimistic(hideFirst, async () => {
         throw new Error("sieć");
       });
     });
@@ -91,9 +90,9 @@ describe("useCalendarStore", () => {
     expect(toastError).toHaveBeenCalledTimes(1);
   });
 
-  it("nowe dane z serwera zostawiają zmiany w toku, aż ich akcje się zakończą", async () => {
-    const dwie = (hidden1: boolean): CalendarData => {
-      const d = dane(hidden1);
+  it("new server data keeps the pending changes until their actions end", async () => {
+    const twoCategories = (hidden1: boolean): CalendarData => {
+      const d = calendarData(hidden1);
       return {
         ...d,
         categories: [
@@ -102,7 +101,7 @@ describe("useCalendarStore", () => {
         ],
       };
     };
-    const ukryjId =
+    const hideById =
       (id: string) =>
       (d: CalendarData): CalendarData => ({
         ...d,
@@ -110,69 +109,69 @@ describe("useCalendarStore", () => {
           c.id === id ? { ...c, hidden: true } : c,
         ),
       });
-    let wejscie = dwie(false);
-    const { result, rerender } = renderHook(() => useCalendarStore(wejscie));
-    let koniec1!: (v: { ok: true }) => void;
-    let koniec2!: (v: { ok: true }) => void;
+    let input = twoCategories(false);
+    const { result, rerender } = renderHook(() => useCalendarStore(input));
+    let finishFirst!: (v: { ok: true }) => void;
+    let finishSecond!: (v: { ok: true }) => void;
     let p1!: Promise<boolean>;
     let p2!: Promise<boolean>;
     act(() => {
       p1 = result.current.applyOptimistic(
-        ukryjId("c1"),
-        () => new Promise((r) => (koniec1 = r)),
+        hideById("c1"),
+        () => new Promise((r) => (finishFirst = r)),
       );
       p2 = result.current.applyOptimistic(
-        ukryjId("c2"),
-        () => new Promise((r) => (koniec2 = r)),
+        hideById("c2"),
+        () => new Promise((r) => (finishSecond = r)),
       );
     });
     expect(result.current.pending).toBe(2);
 
-    // Pierwsza akcja się kończy i serwer wysyła nowe dane (c1 już ukryta)
+    // The first action ends and the server sends new data (c1 already hidden)
     await act(async () => {
-      koniec1({ ok: true });
+      finishFirst({ ok: true });
       await p1;
     });
-    wejscie = dwie(true);
+    input = twoCategories(true);
     rerender();
     expect(result.current.data.categories[0].hidden).toBe(true);
-    // Druga zmiana nadal widoczna, choć dane serwera jej jeszcze nie mają
+    // The second change is still visible although the server data does not have it yet
     expect(result.current.data.categories[1].hidden).toBe(true);
     expect(result.current.pending).toBe(1);
 
     await act(async () => {
-      koniec2({ ok: true });
+      finishSecond({ ok: true });
       await p2;
     });
     expect(result.current.pending).toBe(0);
 
-    // Odświeżenie wywołane przez tę akcję przynosi dane z obiema zmianami
-    wejscie = {
-      ...dwie(true),
-      categories: dwie(true).categories.map((c) => ({ ...c, hidden: true })),
+    // The refresh caused by this action brings data with both changes
+    input = {
+      ...twoCategories(true),
+      categories: twoCategories(true).categories.map((c) => ({ ...c, hidden: true })),
     };
     rerender();
     expect(result.current.data.categories[1].hidden).toBe(true);
   });
 
-  it("zmiana w toku przeżywa nowe dane, a po błędzie jej akcji znika", async () => {
-    let wejscie = dane();
-    const { result, rerender } = renderHook(() => useCalendarStore(wejscie));
-    let blad!: (v: { ok: false; message: string }) => void;
+  it("a pending change survives new data and disappears after its action fails", async () => {
+    let input = calendarData();
+    const { result, rerender } = renderHook(() => useCalendarStore(input));
+    let fail!: (v: { ok: false; message: string }) => void;
     let p!: Promise<boolean>;
     act(() => {
       p = result.current.applyOptimistic(
-        ukryj,
-        () => new Promise((r) => (blad = r)),
+        hideFirst,
+        () => new Promise((r) => (fail = r)),
       );
     });
-    wejscie = dane(false); // nowa tożsamość
+    input = calendarData(false); // a new identity
     rerender();
     expect(result.current.data.categories[0].hidden).toBe(true);
     expect(result.current.pending).toBe(1);
 
     await act(async () => {
-      blad({ ok: false, message: "x" });
+      fail({ ok: false, message: "x" });
       await p;
     });
     expect(result.current.data.categories[0].hidden).toBe(false);
@@ -182,16 +181,16 @@ describe("useCalendarStore", () => {
   it.each([
     [false, false],
     [true, true],
-  ])("dane przyszły w trakcie zapisu, powtarzalna = %s: zmiana zostaje = %s", async (powtarzalna, zostaje) => {
-    const { result, rerender } = renderHook(({ d }) => useCalendarStore(d), { initialProps: { d: dane() } });
-    let zakoncz!: (v: { ok: true }) => void;
+  ])("data arrived during the save, repeatable = %s: the change stays = %s", async (repeatable, stays) => {
+    const { result, rerender } = renderHook(({ d }) => useCalendarStore(d), { initialProps: { d: calendarData() } });
+    let finish!: (v: { ok: true }) => void;
     act(() => {
-      void result.current.applyOptimistic(ukryj, () => new Promise((r) => (zakoncz = r)), powtarzalna);
+      void result.current.applyOptimistic(hideFirst, () => new Promise((r) => (finish = r)), repeatable);
     });
-    // Dane z wcześniejszego zapisu, jeszcze bez tej zmiany
-    rerender({ d: dane() });
+    // Data of an earlier save, still without this change
+    rerender({ d: calendarData() });
     expect(result.current.data.categories[0].hidden).toBe(true);
-    await act(async () => zakoncz({ ok: true }));
-    expect(result.current.data.categories[0].hidden).toBe(zostaje);
+    await act(async () => finish({ ok: true }));
+    expect(result.current.data.categories[0].hidden).toBe(stays);
   });
 });

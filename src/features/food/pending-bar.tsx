@@ -4,7 +4,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import { DNI_PELNE } from "@/features/calendar/pl";
+import { WEEKDAYS } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { dm } from "@/features/projects/model";
 import { plPlural } from "@/features/sport/model";
@@ -30,7 +30,7 @@ export function PendingBar({ data, index, save }: { data: FoodData; index: FoodI
             {`Wczoraj ${plPlural(entryRows.length, "posiłek czeka", "posiłki czekają", "posiłków czeka")} na potwierdzenie`}
           </b>
           <span className="text-[13px] leading-[18px] text-[#52525b]">
-            {`${DNI_PELNE[weekdayOf(yesterday)].toLowerCase()}, ${dm(yesterday)} · było coś innego? `}
+            {`${WEEKDAYS[weekdayOf(yesterday)].toLowerCase()}, ${dm(yesterday)} · było coś innego? `}
             <Link href={plan} className="rounded-sm text-inherit underline underline-offset-2 outline-none focus-visible:shadow-focus">
               Popraw w Planie
             </Link>

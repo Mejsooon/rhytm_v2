@@ -5,7 +5,7 @@ import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { MIESIACE_DOP } from "@/features/calendar/pl";
+import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { plPlural } from "@/features/sport/model";
 import { FERR, FLD, LBL, INPUT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
@@ -281,7 +281,7 @@ export function CategoryDialog({
                 : noLimit
                   ? "Bez limitu widać tylko wydaną kwotę, bez paska i ostrzeżeń."
                   : "Limit wchodzi do planu miesiąca i limitu dziennego."
-            }${data.month < currentMonth ? ` Zmiana działa od ${MIESIACE_DOP[Number(currentMonth.slice(5)) - 1]}.` : ""}`}
+            }${data.month < currentMonth ? ` Zmiana działa od ${MONTHS_GENITIVE[Number(currentMonth.slice(5)) - 1]}.` : ""}`}
           </span>
         </>
       )}

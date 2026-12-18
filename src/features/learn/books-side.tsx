@@ -6,7 +6,7 @@ import { Pencil } from "lucide-react";
 import { formatDatePl } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { DNI_SKROT } from "@/features/calendar/pl";
+import { WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -36,7 +36,7 @@ export function BooksSide({ data, onEditGenres, onFillGenres }: { data: LearnDat
   // From the seventh day on, a weekday alone would mean the nearest one, so the date stays
   const when = ({ nextBlock: block, due }: Course) => {
     if (block) {
-      const day = block.date < addDays(data.today, 7) ? `${DNI_SKROT[weekdayOf(block.date)]}.` : `${formatDatePl(block.date).slice(0, 5)},`;
+      const day = block.date < addDays(data.today, 7) ? `${WEEKDAYS_SHORT[weekdayOf(block.date)]}.` : `${formatDatePl(block.date).slice(0, 5)},`;
       return `lekcja ${day} ${formatClockTime(Math.floor(block.startMin / 60), block.startMin % 60, data.clock)}`;
     }
     return due ? `do ${formatDatePl(due).slice(0, 5)}` : "bez terminu";

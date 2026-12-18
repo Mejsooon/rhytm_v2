@@ -1,5 +1,5 @@
-// Stałe tekstowe: dni tygodnia i miesiące w dopełniaczu (indeks dnia: 1 = pn … 7 = nd).
-export const DNI_PELNE = [
+// Weekday index: 1 = Mon … 7 = Sun
+export const WEEKDAYS = [
   "",
   "Poniedziałek",
   "Wtorek",
@@ -9,8 +9,8 @@ export const DNI_PELNE = [
   "Sobota",
   "Niedziela",
 ];
-export const DNI_SKROT = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
-export const MIESIACE_DOP = [
+export const WEEKDAYS_SHORT = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
+export const MONTHS_GENITIVE = [
   "stycznia",
   "lutego",
   "marca",
@@ -24,5 +24,4 @@ export const MIESIACE_DOP = [
   "listopada",
   "grudnia",
 ];
-// Kolor bloku bez kategorii
-export const KOLOR_BRAK = "#a3a3a3";
+export const UNCATEGORIZED_COLOR = "#a3a3a3";

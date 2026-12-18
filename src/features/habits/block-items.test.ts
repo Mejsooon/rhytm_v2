@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kategoria, wystapienie } from "@/features/calendar/fixtures";
+import { category, occurrence } from "@/features/calendar/fixtures";
 import type { BlockRow } from "@/features/calendar/occurrences";
 import { activeSeries, habitItemsByOccurrence } from "./block-items";
 import type { Checks, Habit, ScheduleVersion } from "./model";
@@ -27,7 +27,7 @@ function makeHabit(o: Partial<Habit> = {}): Habit {
 
 // An occurrence of block b1: the original date from its key and the day it lies on
 const occurrenceOf = (original: string, date = original, startMin = 480) =>
-  wystapienie(`b1:${original}`, date, startMin, 60, "Rutyna", null);
+  occurrence(`b1:${original}`, date, startMin, 60, "Rutyna", null);
 
 function itemsFor(
   occurrences: ReturnType<typeof occurrenceOf>[],
@@ -139,7 +139,7 @@ describe("activeSeries", () => {
         block("workdays", "2026-11-02T08:00:00", { freq: "weekdays" }),
         block("custom-days", "2026-12-01T12:00:00", { freq: "custom", byWeekday: [2, 4] }),
       ],
-      [kategoria("c1", "Dom", "#123456")],
+      [category("c1", "Dom", "#123456")],
       TODAY,
     );
     expect(series).toEqual([

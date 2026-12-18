@@ -2,7 +2,7 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import {
-  minutyZStartu,
+  startMinutes,
   type BlockRow,
   type Occurrence,
   type Recurrence,
@@ -114,7 +114,7 @@ export function activeSeries(
     result.push({
       id: b.id,
       title: b.title,
-      startMin: minutyZStartu(b.start_local),
+      startMin: startMinutes(b.start_local),
       durationMin: b.duration_min,
       color: categories.find((category) => category.id === b.category_id)?.color ?? null,
       weekdays,

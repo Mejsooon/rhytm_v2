@@ -1,5 +1,5 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { MIESIACE_DOP } from "@/features/calendar/pl";
+import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import {
   archivedSince,
   longestStreak,
@@ -68,7 +68,7 @@ export function shortDate(date: IsoDate): string {
 // "1 października", in another year than today "1 października 2025"
 export function longDate(date: IsoDate, today: IsoDate): string {
   const year = date.slice(0, 4);
-  return `${Number(date.slice(8))} ${MIESIACE_DOP[Number(date.slice(5, 7)) - 1]}${year === today.slice(0, 4) ? "" : ` ${year}`}`;
+  return `${Number(date.slice(8))} ${MONTHS_GENITIVE[Number(date.slice(5, 7)) - 1]}${year === today.slice(0, 4) ? "" : ` ${year}`}`;
 }
 
 // "20–31 października", "28 września – 3 października"; a single day as just its date

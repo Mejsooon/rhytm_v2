@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { trening } from "@/features/calendar/fixtures";
+import { workout } from "@/features/calendar/fixtures";
 import { Readouts } from "./readouts";
 import type { TodayData } from "./load-today";
 
@@ -26,7 +26,7 @@ function todayData(sportItems: TodayData["sportItems"]): TodayData {
 describe("Readouts", () => {
   it("a workout missed today does not count in the planned km on Today", async () => {
     const run = (key: string, date: string, skippedAt: string | null) =>
-      trening({ key, date, planned: true, distanceKm: 8, startMin: 18 * 60, durationMin: 60, skippedAt });
+      workout({ key, date, planned: true, distanceKm: 8, startMin: 18 * 60, durationMin: 60, skippedAt });
     render(
       <Readouts
         data={todayData([run("s:a", "2026-11-19", "2026-11-19T08:00:00Z"), run("s:b", "2026-11-21", null)])}

@@ -1,8 +1,5 @@
 "use client";
 
-// Okno zakresu zmiany: tylko to wystąpienie / to i następne / wszystkie.
-// Używane przy edycji, przeciąganiu i usuwaniu wystąpienia bloku cyklicznego.
-// shadcn Dialog z RadioGroup w kartach wg CMCalendar open="scope".
 import { useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
@@ -14,13 +11,12 @@ import { cn } from "@/lib/utils";
 import type { Scope } from "./scope";
 import { weekdayOf } from "./view-range";
 
-// .opt / .rd z CMCalendar (jak w MoveDialog): karta-opcja, zaznaczona = zielona ramka i tło
 export const OPT =
   "flex w-full cursor-pointer items-start gap-3 rounded-[8px] border border-black/[.07] bg-white px-3.5 py-3 text-left text-foreground hover:border-[#c4c4cc] has-focus-visible:shadow-focus has-disabled:cursor-not-allowed has-disabled:opacity-[.64] has-data-[state=checked]:border-[#18181b]";
 export const RD =
   "mt-0.5 size-4 border-[1.5px] bg-white shadow-none focus-visible:ring-0 disabled:opacity-100 data-[state=checked]:border-[5px] data-[state=checked]:border-[#3f7350] [&_svg]:hidden";
-const DNI_WEB = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
-const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
+const WEEKDAYS_SHORT = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+const MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 
 export function ScopeDialog({
   subtitle,
@@ -36,85 +32,78 @@ export function ScopeDialog({
   onPick,
   onCancel,
 }: {
-  // Podtytuł, np. „rhytm — kod” · co tydzień we wtorki
   subtitle: string;
-  // Data wystąpienia (oryginalna) i jego godziny „10:00–12:30” do opisów opcji
+  // The original date of the occurrence and its times, for the option descriptions
   date: IsoDate;
   timeLabel: string;
-  // „move”: przeciągnięcie bloku w siatce (tylko web)
   intent?: "edit" | "delete" | "move";
-  // Powód, dla którego „Tylko to wystąpienie” jest niedostępne (wyjątki nie przechowują kategorii,
-  // notatki ani przypomnienia)
+  // Why "only this" is not available (exceptions do not store the category, note or reminder)
   disableThis?: string;
-  // Powód, dla którego „To i następne” jest niedostępne (zmiana dnia poza pierwszym wystąpieniem)
+  // Why "following" is not available (a day change away from the first occurrence)
   disableFollowing?: string;
-  // Powód, dla którego „Wszystkie wystąpienia” jest niedostępne (zmiana dnia serii codziennej
-  // albo dni roboczych)
+  // Why "all" is not available (a day change of a daily or weekdays series)
   disableAll?: string;
-  // Dodatkowa podpowiedź o skutku zmiany (np. projekt dolicza minione bloki)
+  // An extra hint about the effect of the change (for example that the project also counts past blocks)
   note?: string;
   error?: string;
   pending?: boolean;
   onPick: (scope: Scope) => void;
   onCancel: () => void;
 }) {
-  // Domyślnie pierwsza dostępna opcja
-  const [wybrany, setWybrany] = useState<Scope>(
+  const [selected, setSelected] = useState<Scope>(
     !disableThis ? "this" : !disableFollowing ? "following" : "all",
   );
-  const wszystkieWylaczone = Boolean(
+  const allDisabled = Boolean(
     disableThis && disableFollowing && disableAll,
   );
 
-  // „wt 17.11” z daty i dnia tygodnia
-  const [, miesiac, dzien] = date.split("-");
-  const dniTygodnia = ["nd", "pn", "wt", "śr", "cz", "pt", "sb"];
-  const dzienTygodnia = dniTygodnia[new Date(`${date}T12:00:00Z`).getUTCDay()];
-  const krotko = `${Number(dzien)}.${miesiac}`;
+  const [, month, day] = date.split("-");
+  const weekdayNames = ["nd", "pn", "wt", "śr", "cz", "pt", "sb"];
+  const weekday = weekdayNames[new Date(`${date}T12:00:00Z`).getUTCDay()];
+  const shortDate = `${Number(day)}.${month}`;
 
-  const opcje: {
+  const options: {
     value: Scope;
-    tytul: string;
-    opis: string;
-    wylaczona: boolean;
+    title: string;
+    description: string;
+    disabled: boolean;
   }[] = [
     {
       value: "this",
-      tytul: "Tylko to wystąpienie",
-      opis: `${dzienTygodnia} ${krotko} · ${timeLabel}. Inne tygodnie zostają bez zmian.`,
-      wylaczona: Boolean(disableThis),
+      title: "Tylko to wystąpienie",
+      description: `${weekday} ${shortDate} · ${timeLabel}. Inne tygodnie zostają bez zmian.`,
+      disabled: Boolean(disableThis),
     },
     {
       value: "following",
-      tytul: "To i następne",
-      opis: `Od ${krotko} w przód. Wcześniejsze wystąpienia zostają.`,
-      wylaczona: Boolean(disableFollowing),
+      title: "To i następne",
+      description: `Od ${shortDate} w przód. Wcześniejsze wystąpienia zostają.`,
+      disabled: Boolean(disableFollowing),
     },
     {
       value: "all",
-      tytul: "Wszystkie wystąpienia",
-      opis:
+      title: "Wszystkie wystąpienia",
+      description:
         intent === "delete"
           ? "Usunie całą serię, także przeszłe tygodnie."
           : "Zmieni całą serię, także przeszłe tygodnie.",
-      wylaczona: Boolean(disableAll),
+      disabled: Boolean(disableAll),
     },
   ];
 
-  // Podpowiedzi bez powtórzeń (ta sama może dotyczyć dwóch opcji)
-  const podpowiedzi = [
+  // Without repeats: the same hint can apply to two options
+  const hints = [
     ...new Set([disableThis, disableFollowing, disableAll].filter(Boolean)),
   ];
 
-  // „wt. 17 lis” jak dayTxt z makiety
-  const dzienMiesiaca = `${Number(dzien)} ${MIESIACE[Number(miesiac) - 1]}`;
-  const opisy: Record<Scope, string> = {
-    this: `${DNI_WEB[weekdayOf(date)]} ${dzienMiesiaca}`,
-    following: `od ${dzienMiesiaca} w przód`,
+  const dayAndMonth = `${Number(day)} ${MONTHS[Number(month) - 1]}`;
+  const descriptions: Record<Scope, string> = {
+    this: `${WEEKDAYS_SHORT[weekdayOf(date)]} ${dayAndMonth}`,
+    following: `od ${dayAndMonth} w przód`,
     all: "także te wcześniejsze",
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onCancel()}>
+    <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)] sm:max-w-none">
         <div className="flex-none px-5 pt-5 pr-14 pb-1">
           <DialogTitle className="m-0 mb-0.5 text-lg leading-6 tracking-[-.01em]">
@@ -131,27 +120,27 @@ export function ScopeDialog({
         <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-5 py-3.5">
           <RadioGroup
             aria-label="Których wystąpień dotyczy"
-            value={wybrany}
-            onValueChange={(v) => setWybrany(v as Scope)}
+            value={selected}
+            onValueChange={(v) => setSelected(v as Scope)}
             className="flex flex-col gap-2"
           >
-            {opcje.map((o) => (
+            {options.map((o) => (
               <label key={o.value} className={OPT}>
-                <RadioGroupItem value={o.value} disabled={o.wylaczona} className={RD} />
+                <RadioGroupItem value={o.value} disabled={o.disabled} className={RD} />
                 <span>
-                  <b className="block font-medium">{o.tytul}</b>{" "}
-                  <span className="mt-px block text-xs leading-4 text-muted-foreground">{opisy[o.value]}</span>
+                  <b className="block font-medium">{o.title}</b>{" "}
+                  <span className="mt-px block text-xs leading-4 text-muted-foreground">{descriptions[o.value]}</span>
                 </span>
               </label>
             ))}
           </RadioGroup>
-          {podpowiedzi.map((p) => (
+          {hints.map((p) => (
             <p key={p} className="m-0 text-xs text-[#52525b]">
               {p}
             </p>
           ))}
           {note && <span className="text-xs text-[#52525b]">{note}</span>}
-          {/* Makieta obiecuje, że zadania nie przepadają; akcje je usuwają, więc zostaje prawdziwy opis */}
+          {/* The mockup promises that tasks are not lost; the actions delete them, so the true description stays */}
           <span className="text-xs text-[#52525b]">
             {intent === "delete"
               ? "Zadania z usuniętych wystąpień zostaną usunięte razem z nimi."
@@ -175,8 +164,8 @@ export function ScopeDialog({
           <UiButton
             type="button"
             variant={intent === "delete" ? "destructive" : "default"}
-            disabled={pending || wszystkieWylaczone}
-            onClick={() => onPick(wybrany)}
+            disabled={pending || allDisabled}
+            onClick={() => onPick(selected)}
             className={cn(
               "h-9 rounded-[6px] px-4",
               intent === "delete" ? "bg-[#b42318] hover:bg-[#9b1c13]" : "hover:bg-[#27272a]",

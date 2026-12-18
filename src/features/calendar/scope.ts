@@ -1,5 +1,4 @@
-// Planowanie zmiany bloku z zakresem: tylko to / to i następne / wszystkie.
-// Funkcja jest czysta — zwraca plan, a warstwa zapisu (server actions) go wykonuje.
+// Pure: returns a plan that the server actions carry out
 import type { IsoDate } from "@/components/controls/calendar-math";
 import {
   expandOccurrences,
@@ -21,7 +20,8 @@ export type BlockPatch = {
   startMin?: number;
   durationMin?: number;
   recurrence?: Recurrence | null;
-  // null odpina; bez pola projekt i jego pochodzenie zostają. Przy „Tylko to” w serii pomijany, jak kategoria.
+  // null unlinks; without the field the project and its origin stay. Skipped, like the category, for "only this" in a
+  // series.
   project?: { id: string; origin: "series" | "project" | "calendar" } | null;
 };
 
@@ -29,7 +29,7 @@ export type ScopePlan =
   | { kind: "upsertException"; row: Omit<ExceptionRow, "trip_id"> }
   | { kind: "updateBlock"; patch: BlockPatch }
   | { kind: "deleteBlock" }
-  // patch ma nazwy kluczy jak w SQL split_block_series (snake_case, start_time 'HH:MM')
+  // The patch uses the keys of the split_block_series SQL (snake_case, start_time 'HH:MM')
   | {
       kind: "split";
       from: IsoDate;
@@ -37,68 +37,66 @@ export type ScopePlan =
       delete: boolean;
     }
   | { kind: "deleteTasksAndCancel"; date: IsoDate }
-  // „Tylko to” z wartościami równymi serii: wyjątek znika, żeby nie zamrażał wystąpienia
+  // "Only this" with values equal to the series: the exception goes away, so that it does not freeze the occurrence
   | { kind: "deleteException"; date: IsoDate }
-  // Zmiana niemożliwa (np. inny dzień dla serii codziennej) — akcja zwraca komunikat
+  // An impossible change (for example another day for a daily series): the action returns the message
   | { kind: "reject"; message: string };
 
-// Komunikaty odrzuconej zmiany dnia (te same podpowiedzi pokazuje okno zakresu)
-export const ZMIANA_DNIA_TYLKO_TYGODNIOWA =
+// The scope dialog shows the same hints
+export const DAY_CHANGE_WEEKLY_ONLY =
   "Zmiana dnia działa dla tego wystąpienia albo dla całej serii tygodniowej.";
-export const ZMIANA_DNIA_NIE_DLA_NASTEPNYCH =
+export const DAY_CHANGE_NOT_FOLLOWING =
   "Zmiana dnia działa dla tego wystąpienia albo dla całej serii.";
 
-// Zmiana dnia wystąpienia przy „Wszystkie” (albo „To i następne” na pierwszym wystąpieniu).
-// Przesunięcie liczymy od WIDOCZNEJ daty wystąpienia (tej, którą użytkownik widział i przesunął).
-// - co tydzień: data startu serii rusza o tyle samo dni (seria przechodzi na nowy dzień tygodnia);
-// - własne: start rusza i dni tygodnia obracają się o tyle samo (z zawinięciem nd → pn);
-// - codziennie / dni robocze: odrzucamy, bo wzorzec i tak wróciłby blok na stare miejsce;
-// - nowe „bez powtarzania”: blok staje się jednorazowy w wybranym dniu.
-// Bez zmiany dnia data w patchu nie jest potrzebna.
-function patchCalejSerii(
+// A day change with "all" (or "following" on the first occurrence). The shift is counted from the VISIBLE date of the
+// occurrence, the one the user saw and moved. Weekly: the series start moves by the same number of days. Custom: the
+// start moves and the weekdays rotate by the same number (wrapping Sun → Mon). Daily and weekdays: rejected, because
+// the pattern would bring the block back to its old place. A new "no repetition": the block becomes a one-off one on
+// the picked day.
+function patchWholeSeries(
   block: BlockRow,
-  dataWidoczna: IsoDate,
+  visibleDate: IsoDate,
   patch: BlockPatch,
 ):
   | { kind: "updateBlock"; patch: BlockPatch }
   | { kind: "reject"; message: string } {
-  const { date, ...reszta } = patch;
-  if (date === undefined || date === dataWidoczna)
-    return { kind: "updateBlock", patch: reszta };
+  const { date, ...rest } = patch;
+  if (date === undefined || date === visibleDate)
+    return { kind: "updateBlock", patch: rest };
 
-  // Liczy się powtarzanie po zmianie (jeśli patch je zmienia)
+  // The repetition after the change counts (if the patch changes it)
   const rec =
     patch.recurrence !== undefined
       ? patch.recurrence
       : (block.recurrence as Recurrence | null);
-  if (rec === null) return { kind: "updateBlock", patch: { ...reszta, date } };
+  if (rec === null) return { kind: "updateBlock", patch: { ...rest, date } };
   if (rec.freq === "daily" || rec.freq === "weekdays") {
-    return { kind: "reject", message: ZMIANA_DNIA_TYLKO_TYGODNIOWA };
+    return { kind: "reject", message: DAY_CHANGE_WEEKLY_ONLY };
   }
 
-  const dni = Math.round(
+  const shift = Math.round(
     (Date.parse(`${date}T00:00:00Z`) -
-      Date.parse(`${dataWidoczna}T00:00:00Z`)) /
+      Date.parse(`${visibleDate}T00:00:00Z`)) /
       86_400_000,
   );
-  const nowyStart = addDays(block.start_local.slice(0, 10), dni);
+  const newStart = addDays(block.start_local.slice(0, 10), shift);
   if (rec.freq === "weekly")
-    return { kind: "updateBlock", patch: { ...reszta, date: nowyStart } };
+    return { kind: "updateBlock", patch: { ...rest, date: newStart } };
 
-  // Własne: dni tygodnia obracamy tylko, gdy użytkownik sam ich nie zmienił w tym patchu
+  // Custom: the weekdays are rotated only when the user did not change them in this patch
   if (patch.recurrence !== undefined) {
-    return { kind: "updateBlock", patch: { ...reszta, date: nowyStart } };
+    return { kind: "updateBlock", patch: { ...rest, date: newStart } };
   }
-  // 1 = pn … 7 = nd; ((d - 1 + dni) mod 7) + 1, także dla ujemnych dni
-  const obrocone = (rec.byWeekday ?? [])
-    .map((d) => ((((d - 1 + dni) % 7) + 7) % 7) + 1)
+  // 1 = Mon … 7 = Sun; ((d - 1 + shift) mod 7) + 1, also for a negative shift
+  const rotated = (rec.byWeekday ?? [])
+    .map((d) => ((((d - 1 + shift) % 7) + 7) % 7) + 1)
     .sort((a, b) => a - b);
   return {
     kind: "updateBlock",
     patch: {
-      ...reszta,
-      date: nowyStart,
-      recurrence: { ...rec, byWeekday: obrocone },
+      ...rest,
+      date: newStart,
+      recurrence: { ...rec, byWeekday: rotated },
     },
   };
 }
@@ -112,95 +110,90 @@ export function planScopeChange(input: {
 }): ScopePlan {
   const { block, occurrence, scope } = input;
   const patch = input.patch ?? {};
-  const usun = input.delete === true;
+  const deleting = input.delete === true;
 
-  // Oryginalna data wystąpienia siedzi w kluczu (`date` może być dniem, na który je przesunięto).
-  // Wyjątki, zadania i split_block_series używają właśnie tej oryginalnej daty.
-  const dataOryginalna = occurrence.key.slice(-10);
+  // The key holds the original date of the occurrence (`date` can be the day it was moved to). Exceptions, tasks and
+  // split_block_series use the original one.
+  const originalDate = occurrence.key.slice(-10);
 
-  // Blok jednorazowy: zakres nie ma znaczenia, zawsze zmieniamy cały blok
   if (block.recurrence === null) {
-    return usun ? { kind: "deleteBlock" } : { kind: "updateBlock", patch };
+    return deleting ? { kind: "deleteBlock" } : { kind: "updateBlock", patch };
   }
 
-  // Zakres "to wystąpienie"
   if (scope === "this") {
-    if (usun) {
-      return { kind: "deleteTasksAndCancel", date: dataOryginalna };
+    if (deleting) {
+      return { kind: "deleteTasksAndCancel", date: originalDate };
     }
-    const dzien = patch.date ?? occurrence.date;
-    const minuty = patch.startMin ?? occurrence.startMin;
-    const hh = String(Math.floor(minuty / 60)).padStart(2, "0");
-    const mm = String(minuty % 60).padStart(2, "0");
-    const nowyStart = `${dzien}T${hh}:${mm}:00`;
-    const nowyCzas = patch.durationMin ?? occurrence.durationMin;
-    const nowyTytul = patch.title ?? occurrence.title;
-    // Wynik równy serii (np. cofnięcie zmiany): usuwamy wyjątek zamiast zapisywać kopię serii,
-    // inaczej późniejsza zmiana „Wszystkie wystąpienia” omijałaby to wystąpienie
+    const day = patch.date ?? occurrence.date;
+    const startMin = patch.startMin ?? occurrence.startMin;
+    const hours = String(Math.floor(startMin / 60)).padStart(2, "0");
+    const minutes = String(startMin % 60).padStart(2, "0");
+    const newStart = `${day}T${hours}:${minutes}:00`;
+    const newDuration = patch.durationMin ?? occurrence.durationMin;
+    const newTitle = patch.title ?? occurrence.title;
+    // A result equal to the series (for example an undo): delete the exception instead of saving a copy of the series,
+    // otherwise a later "all" change would skip this occurrence
     if (
-      nowyStart === `${dataOryginalna}T${block.start_local.slice(11, 16)}:00` &&
-      nowyCzas === block.duration_min &&
-      nowyTytul === block.title
+      newStart === `${originalDate}T${block.start_local.slice(11, 16)}:00` &&
+      newDuration === block.duration_min &&
+      newTitle === block.title
     ) {
-      return { kind: "deleteException", date: dataOryginalna };
+      return { kind: "deleteException", date: originalDate };
     }
     return {
       kind: "upsertException",
       row: {
         block_id: block.id,
         user_id: block.user_id,
-        occurrence_date: dataOryginalna,
+        occurrence_date: originalDate,
         kind: "modified",
-        new_start_local: nowyStart,
-        new_duration_min: nowyCzas,
-        new_title: nowyTytul,
+        new_start_local: newStart,
+        new_duration_min: newDuration,
+        new_title: newTitle,
       },
     };
   }
 
-  // Zakres "wszystkie": zmiana całej serii (zmiana dnia przesuwa serię — patrz patchCalejSerii)
   if (scope === "all") {
-    if (usun) return { kind: "deleteBlock" };
-    return patchCalejSerii(block, occurrence.date, patch);
+    if (deleting) return { kind: "deleteBlock" };
+    return patchWholeSeries(block, occurrence.date, patch);
   }
 
-  // Zakres "to i następne": sprawdzamy, czy to pierwsze wystąpienie serii.
-  // Pierwsze wystąpienie liczymy z rozwijania (data startu nie musi pasować do serii).
-  const dataStartu = block.start_local.slice(0, 10);
-  const pierwsze = expandOccurrences(
+  // The first occurrence comes from expanding the series, because the start date does not have to match the pattern
+  const startDate = block.start_local.slice(0, 10);
+  const first = expandOccurrences(
     [block],
     [],
-    dataStartu,
-    addDays(dataStartu, 14),
+    startDate,
+    addDays(startDate, 14),
   )[0];
-  const czyPierwsze = pierwsze !== undefined && pierwsze.key === occurrence.key;
+  const isFirst = first !== undefined && first.key === occurrence.key;
 
-  // Dla pierwszego wystąpienia "to i następne" = cała seria (SQL nie dzieli na pierwszym)
-  if (czyPierwsze) {
-    if (usun) return { kind: "deleteBlock" };
-    return patchCalejSerii(block, occurrence.date, patch);
+  // For the first occurrence "following" is the whole series (the SQL does not split at the first one)
+  if (isFirst) {
+    if (deleting) return { kind: "deleteBlock" };
+    return patchWholeSeries(block, occurrence.date, patch);
   }
 
-  // Środkowe wystąpienie nie może zmienić dnia (nowa seria startuje w dniu tego wystąpienia)
-  if (!usun && patch.date !== undefined && patch.date !== occurrence.date) {
-    return { kind: "reject", message: ZMIANA_DNIA_NIE_DLA_NASTEPNYCH };
+  // A middle occurrence cannot change the day (the new series starts on the day of this occurrence)
+  if (!deleting && patch.date !== undefined && patch.date !== occurrence.date) {
+    return { kind: "reject", message: DAY_CHANGE_NOT_FOLLOWING };
   }
 
-  // Środkowe wystąpienie: dzielimy serię; patch zapisujemy kluczami SQL
   const patchSql: Record<string, unknown> = {};
   if (patch.title !== undefined) patchSql.title = patch.title;
   if (patch.categoryId !== undefined) patchSql.category_id = patch.categoryId;
   if (patch.note !== undefined) patchSql.note = patch.note;
   if (patch.remind !== undefined) patchSql.remind = patch.remind;
   if (patch.startMin !== undefined) {
-    const hh = String(Math.floor(patch.startMin / 60)).padStart(2, "0");
-    const mm = String(patch.startMin % 60).padStart(2, "0");
-    patchSql.start_time = `${hh}:${mm}`;
+    const hours = String(Math.floor(patch.startMin / 60)).padStart(2, "0");
+    const minutes = String(patch.startMin % 60).padStart(2, "0");
+    patchSql.start_time = `${hours}:${minutes}`;
   }
   if (patch.durationMin !== undefined)
     patchSql.duration_min = patch.durationMin;
   if (patch.recurrence !== undefined) patchSql.recurrence = patch.recurrence;
   if (patch.project !== undefined) patchSql.project = patch.project;
 
-  return { kind: "split", from: dataOryginalna, patch: patchSql, delete: usun };
+  return { kind: "split", from: originalDate, patch: patchSql, delete: deleting };
 }

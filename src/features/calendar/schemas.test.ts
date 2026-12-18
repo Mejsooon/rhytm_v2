@@ -6,7 +6,7 @@ import {
   recurrenceSchema,
 } from "./schemas";
 
-const poprawny = {
+const valid = {
   title: "Nauka",
   categoryId: null,
   date: "2026-11-17",
@@ -18,19 +18,19 @@ const poprawny = {
 };
 
 describe("recurrenceSchema", () => {
-  it("custom bez dni tygodnia jest odrzucony", () => {
+  it("custom without weekdays is rejected", () => {
     expect(
       recurrenceSchema.safeParse({ freq: "custom", byWeekday: [] }).success,
     ).toBe(false);
     expect(recurrenceSchema.safeParse({ freq: "custom" }).success).toBe(false);
   });
-  it("custom z dniami i weekly przechodzą", () => {
+  it("custom with days and weekly pass", () => {
     expect(
       recurrenceSchema.safeParse({ freq: "custom", byWeekday: [1, 3] }).success,
     ).toBe(true);
     expect(recurrenceSchema.safeParse({ freq: "weekly" }).success).toBe(true);
   });
-  it("dzień tygodnia spoza 1–7 jest odrzucony", () => {
+  it("a weekday outside 1–7 is rejected", () => {
     expect(
       recurrenceSchema.safeParse({ freq: "custom", byWeekday: [0] }).success,
     ).toBe(false);
@@ -38,21 +38,21 @@ describe("recurrenceSchema", () => {
 });
 
 describe("createBlockSchema", () => {
-  it("przycina tytuł, pustą notatkę zamienia na null", () => {
-    const w = createBlockSchema.parse({ ...poprawny, title: "  Nauka  " });
-    expect(w.title).toBe("Nauka");
-    expect(w.note).toBeNull();
+  it("trims the title, turns an empty note into null", () => {
+    const parsed = createBlockSchema.parse({ ...valid, title: "  Nauka  " });
+    expect(parsed.title).toBe("Nauka");
+    expect(parsed.note).toBeNull();
   });
-  it("odrzuca pusty tytuł, za krótki czas i przejście przez północ", () => {
+  it("rejects an empty title, too short a duration and crossing midnight", () => {
     expect(
-      createBlockSchema.safeParse({ ...poprawny, title: "  " }).success,
+      createBlockSchema.safeParse({ ...valid, title: "  " }).success,
     ).toBe(false);
     expect(
-      createBlockSchema.safeParse({ ...poprawny, durationMin: 10 }).success,
+      createBlockSchema.safeParse({ ...valid, durationMin: 10 }).success,
     ).toBe(false);
     expect(
       createBlockSchema.safeParse({
-        ...poprawny,
+        ...valid,
         startMin: 1400,
         durationMin: 60,
       }).success,
@@ -61,14 +61,14 @@ describe("createBlockSchema", () => {
 });
 
 describe("blockPatchSchema", () => {
-  it("pozwala na częściowy patch, odrzuca zły czas trwania", () => {
+  it("allows a partial patch, rejects a bad duration", () => {
     expect(blockPatchSchema.safeParse({ title: "Nowy" }).success).toBe(true);
     expect(blockPatchSchema.safeParse({ durationMin: 5 }).success).toBe(false);
   });
 });
 
 describe("isoDateSchema", () => {
-  it("odrzuca niemożliwe daty, przyjmuje prawdziwe", () => {
+  it("rejects impossible dates, accepts real ones", () => {
     expect(isoDateSchema.safeParse("2026-13-45").success).toBe(false);
     expect(isoDateSchema.safeParse("2026-02-30").success).toBe(false);
     expect(isoDateSchema.safeParse("2026-02-28").success).toBe(true);

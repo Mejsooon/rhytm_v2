@@ -1,4 +1,3 @@
-// Ustawienia kalendarza i warstwy zapisane w profilu (Ustawienia → Kalendarz, chipy warstw w pasku).
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/types/database";
@@ -10,17 +9,16 @@ export type CalendarSettings = {
   weekNumbers: boolean;
   showSport: boolean;
   showRenewals: boolean;
-  // Daty z kolumn Stron z włączonym „Pokaż w Kalendarzu”
   showPages: boolean;
-  // Potwierdzanie bloków (działa na ekranie Dziś)
+  // Works on the Today screen
   confirmAsk: boolean;
   eveningSummary: boolean;
-  // Początek trybu wieczornego w minutach od północy (19:00–23:00 co 30 min)
+  // Minutes from midnight (19:00–23:00 every 30 min)
   eveningSummaryMin: number;
   autoRoutines: boolean;
 };
 
-export const DOMYSLNE_USTAWIENIA: CalendarSettings = {
+export const DEFAULT_SETTINGS: CalendarSettings = {
   view: "tydzien",
   blockMin: 60,
   weekNumbers: true,
@@ -33,8 +31,8 @@ export const DOMYSLNE_USTAWIENIA: CalendarSettings = {
   autoRoutines: true,
 };
 
-// Nazwy widoku w bazie
-export const WIDOK_W_BAZIE = { dzien: "day", tydzien: "week", miesiac: "month" } as const;
+// The keys are address values (`?widok=`), the values are stored in the database
+export const DB_VIEW = { dzien: "day", tydzien: "week", miesiac: "month" } as const;
 
 export async function loadCalendarSettings(
   supabase: SupabaseClient<Database>,
@@ -47,8 +45,8 @@ export async function loadCalendarSettings(
     )
     .eq("user_id", userId)
     .maybeSingle();
-  // Błąd (np. kolumny K2 jeszcze bez migracji w trakcie wdrożenia) też daje domyślne, a nie wywraca ekranu
-  if (!data) return DOMYSLNE_USTAWIENIA;
+  // An error also gives the defaults instead of breaking the screen
+  if (!data) return DEFAULT_SETTINGS;
   return {
     view: data.calendar_view === "day" ? "dzien" : data.calendar_view === "month" ? "miesiac" : "tydzien",
     blockMin: ([30, 45, 90] as const).find((m) => m === data.calendar_block_min) ?? 60,

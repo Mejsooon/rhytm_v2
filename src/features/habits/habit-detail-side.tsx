@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 
 import { MONTHS, type IsoDate } from "@/components/controls/calendar-math";
-import { DNI_PELNE } from "@/features/calendar/pl";
+import { WEEKDAYS } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -52,7 +52,7 @@ export function NextTime({
     : weekly
       ? "Dowolny dzień"
       : day
-        ? `${DNI_PELNE[weekdayOf(day)]}, ${longDate(day, today)}`
+        ? `${WEEKDAYS[weekdayOf(day)]}, ${longDate(day, today)}`
         : "Brak dni w planie";
   const hint = isArchived
     ? "Przywróć nawyk z menu, żeby wrócił do planu."
@@ -62,7 +62,7 @@ export function NextTime({
         ? "To dziś, jeszcze nieodhaczony."
         : isPlanned(habit, today)
           ? "Dziś już odhaczony."
-          : `Dziś (${DNI_PELNE[weekdayOf(today)].toLowerCase()}) nie ma go w planie, więc seria się nie psuje.`;
+          : `Dziś (${WEEKDAYS[weekdayOf(today)].toLowerCase()}) nie ma go w planie, więc seria się nie psuje.`;
 
   return (
     <section aria-labelledby="nx-t" className={cn(PANEL, "border-[#cfe0d4]")}>

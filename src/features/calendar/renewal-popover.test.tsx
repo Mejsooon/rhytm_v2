@@ -20,7 +20,7 @@ const NETFLIX: RenewalItem = {
   categoryLabel: "Rozrywka",
 };
 
-function kotwica() {
+function makeAnchor() {
   const el = document.createElement("button");
   el.textContent = "Netflix · 43,00 zł";
   document.body.appendChild(el);
@@ -28,24 +28,24 @@ function kotwica() {
 }
 
 describe("RenewalPopover", () => {
-  it("pokazuje treść z makiety CMCalendar (open=renewal)", () => {
+  it("shows the content from the CMCalendar mockup (open=renewal)", () => {
     render(
       <RenewalPopover
         item={NETFLIX}
-        anchor={kotwica()}
+        anchor={makeAnchor()}
         today="2026-11-15"
         currency="zł"
         onClose={() => {}}
       />,
     );
-    const dymek = screen.getByRole("dialog", { name: "Odnowienie Netflix" });
-    expect(dymek).toHaveTextContent("Odnowienie");
-    expect(dymek).toHaveTextContent("sobota, 21 listopada");
-    expect(dymek).toHaveTextContent("Kwota43,00 zł");
-    expect(dymek).toHaveTextContent("Cyklco miesiąc");
-    expect(dymek).toHaveTextContent("Następne odnowienie21 grudnia");
-    expect(dymek).toHaveTextContent("KategoriaRozrywka");
-    expect(dymek).toHaveTextContent(
+    const popover = screen.getByRole("dialog", { name: "Odnowienie Netflix" });
+    expect(popover).toHaveTextContent("Odnowienie");
+    expect(popover).toHaveTextContent("sobota, 21 listopada");
+    expect(popover).toHaveTextContent("Kwota43,00 zł");
+    expect(popover).toHaveTextContent("Cyklco miesiąc");
+    expect(popover).toHaveTextContent("Następne odnowienie21 grudnia");
+    expect(popover).toHaveTextContent("KategoriaRozrywka");
+    expect(popover).toHaveTextContent(
       "Odnowienia pochodzą z modułu Pieniądze — w kalendarzu tylko je widać.",
     );
     expect(
@@ -53,17 +53,17 @@ describe("RenewalPopover", () => {
     ).toHaveAttribute("href", "/strony/p1");
   });
 
-  it("kwota w walucie z profilu", () => {
-    render(<RenewalPopover item={NETFLIX} anchor={kotwica()} today="2026-11-15" currency="€" onClose={() => {}} />);
+  it("the amount in the profile currency", () => {
+    render(<RenewalPopover item={NETFLIX} anchor={makeAnchor()} today="2026-11-15" currency="€" onClose={() => {}} />);
     expect(screen.getByRole("dialog", { name: "Odnowienie Netflix" })).toHaveTextContent("Kwota43,00 €");
   });
 
-  it("jutro: „jutro, sob. 21 listopada”; „Ukryj odnowienia” woła onHide", async () => {
+  it("tomorrow: \"jutro, sob. 21 listopada\"; \"Ukryj odnowienia\" calls onHide", async () => {
     const onHide = vi.fn();
     render(
       <RenewalPopover
         item={NETFLIX}
-        anchor={kotwica()}
+        anchor={makeAnchor()}
         today="2026-11-20"
         currency="zł"
         onClose={() => {}}
@@ -75,7 +75,7 @@ describe("RenewalPopover", () => {
     expect(onHide).toHaveBeenCalled();
   });
 
-  it("bez kwoty i kategorii kreski; cykl roczny", () => {
+  it("dashes without an amount and a category; a yearly cycle", () => {
     render(
       <RenewalPopover
         item={{
@@ -85,50 +85,50 @@ describe("RenewalPopover", () => {
           cycle: "year",
           next: "2027-11-21",
         }}
-        anchor={kotwica()}
+        anchor={makeAnchor()}
         today="2026-11-25"
         currency="zł"
         onClose={() => {}}
       />,
     );
-    const dymek = screen.getByRole("dialog", { name: "Odnowienie Netflix" });
-    expect(dymek).toHaveTextContent("Kwota—");
-    expect(dymek).toHaveTextContent("Kategoria—");
-    expect(dymek).toHaveTextContent("Cyklco rok");
+    const popover = screen.getByRole("dialog", { name: "Odnowienie Netflix" });
+    expect(popover).toHaveTextContent("Kwota—");
+    expect(popover).toHaveTextContent("Kategoria—");
+    expect(popover).toHaveTextContent("Cyklco rok");
   });
 
-  it.each(["Zamknij", "Esc"])("%s zamyka dymek", async (sposob) => {
+  it.each(["Zamknij", "Esc"])("%s closes the popover", async (method) => {
     const onClose = vi.fn();
     const user = userEvent.setup();
     render(
       <RenewalPopover
         item={NETFLIX}
-        anchor={kotwica()}
+        anchor={makeAnchor()}
         today="2026-11-15"
         currency="zł"
         onClose={onClose}
       />,
     );
     expect(onClose).not.toHaveBeenCalled();
-    if (sposob === "Zamknij")
+    if (method === "Zamknij")
       await user.click(screen.getByRole("button", { name: "Zamknij" }));
     else await user.keyboard("{Escape}");
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
-  it("Esc oddaje fokus wpisowi odnowienia", async () => {
+  it("Esc returns the focus to the renewal entry", async () => {
     const user = userEvent.setup();
-    const wpis = kotwica();
+    const anchor = makeAnchor();
     const { rerender } = render(
-      <RenewalPopover item={NETFLIX} anchor={wpis} today="2026-11-15" currency="zł" onClose={() => {}} />,
+      <RenewalPopover item={NETFLIX} anchor={anchor} today="2026-11-15" currency="zł" onClose={() => {}} />,
     );
     await user.keyboard("{Escape}");
-    // Rodzic po onClose odmontowuje dymek
+    // The parent unmounts the popover after onClose
     rerender(<></>);
-    await waitFor(() => expect(wpis).toHaveFocus());
+    await waitFor(() => expect(anchor).toHaveFocus());
   });
 
-  it("bez kotwicy w DOM zamyka się sam", async () => {
+  it("closes itself when the anchor is not in the DOM", async () => {
     const onClose = vi.fn();
     render(
       <RenewalPopover

@@ -20,7 +20,7 @@ vi.mock("@/features/projects/block-tasks", () => ({ setBlockTasks, undoBlockTask
 import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
 import type { CategoryRow } from "./load-calendar";
 
-function kategoria(
+function category(
   id: string,
   name: string,
   color: string,
@@ -37,13 +37,13 @@ function kategoria(
     created_at: null,
   };
 }
-const KATEGORIE = [
-  kategoria("c1", "Studia", "#0070f3"),
-  kategoria("c2", "Projekty", "#15803d"),
-  kategoria("c3", "Sport", "#c2410c", true),
+const CATEGORIES = [
+  category("c1", "Studia", "#0070f3"),
+  category("c2", "Projekty", "#15803d"),
+  category("c3", "Sport", "#c2410c", true),
 ];
 
-const NOWY: BlockDialogInitial = {
+const NEW_BLOCK: BlockDialogInitial = {
   title: "",
   categoryId: null,
   date: "2026-11-17",
@@ -54,8 +54,8 @@ const NOWY: BlockDialogInitial = {
   remind: true,
 };
 
-const CYKLICZNY: BlockDialogInitial = {
-  ...NOWY,
+const RECURRING: BlockDialogInitial = {
+  ...NEW_BLOCK,
   title: "rhytm — kod",
   categoryId: "c2",
   durationMin: 150,
@@ -64,9 +64,9 @@ const CYKLICZNY: BlockDialogInitial = {
   occurrenceDate: "2026-11-17",
 };
 
-function wyrenderuj(
+function renderUi(
   mode: "create" | "edit" = "create",
-  initial: BlockDialogInitial = NOWY,
+  initial: BlockDialogInitial = NEW_BLOCK,
 ) {
   const onSaved = vi.fn();
   const onCancel = vi.fn();
@@ -74,7 +74,7 @@ function wyrenderuj(
     <BlockDialog
       mode={mode}
       initial={initial}
-      categories={KATEGORIE}
+      categories={CATEGORIES}
       projects={[]}
       clock="24"
       weekStart="mon"
@@ -86,14 +86,14 @@ function wyrenderuj(
   return { onSaved, onCancel };
 }
 
-async function powtarzaj(nazwa: RegExp) {
+async function pickRecurrence(name: RegExp) {
   await userEvent.click(screen.getByRole("combobox", { name: /^Powtarzanie: / }));
-  await userEvent.click(await screen.findByRole("option", { name: nazwa }));
+  await userEvent.click(await screen.findByRole("option", { name }));
 }
-const wiecejOpcji = () => userEvent.click(screen.getByRole("button", { name: /^Więcej opcji/ }));
+const openMoreOptions = () => userEvent.click(screen.getByRole("button", { name: /^Więcej opcji/ }));
 
-// Wniosek z 4 tygodni: 10–13 kończysz w 90%, po 18:00 w 55%
-const WNIOSEK = {
+// Insight from 4 weeks: 90% finished at 10–13, 55% after 18:00
+const INSIGHT = {
   n: 40,
   doneCount: 30,
   ready: true,
@@ -107,57 +107,57 @@ beforeEach(() => {
   loadBlockInsight.mockResolvedValue({ ok: false });
 });
 
-describe("zadania z projektu w oknie bloku", () => {
+describe("project tasks in the block dialog", () => {
   const project = { id: "p1", title: "rhytm v3", status: "wip" as const, color: 0, origin: "calendar" as const };
   const UNDO = { inserted: ["n1"], moved: [], deleted: [] };
-  const opcja = (id: string, title: string) => ({ id, title, milestone: "Makiety", sub: "", moves: false });
+  const option = (id: string, title: string) => ({ id, title, milestone: "Makiety", sub: "", moves: false });
   beforeEach(() => {
-    loadBlockTaskOptions.mockResolvedValue({ ok: true, options: [opcja("z1", "Wykresy"), opcja("z2", "Projekty")], pinned: [], today: "2026-11-17", nowMin: 0 });
+    loadBlockTaskOptions.mockResolvedValue({ ok: true, options: [option("z1", "Wykresy"), option("z2", "Projekty")], pinned: [], today: "2026-11-17", nowMin: 0 });
     setBlockTasks.mockResolvedValue({ ok: true, added: 1, moved: 0, undo: UNDO });
     undoBlockTasks.mockResolvedValue({ ok: true });
     changeOccurrence.mockResolvedValue({ ok: true });
-    createBlock.mockResolvedValue({ ok: true, id: "nowy" });
+    createBlock.mockResolvedValue({ ok: true, id: "new" });
   });
-  async function zaznacz(nazwa: string) {
+  async function selectTask(name: string) {
     await userEvent.click(await screen.findByRole("button", { name: /^Zadania z projektu: / }));
-    await userEvent.click(await screen.findByRole("checkbox", { name: nazwa }));
+    await userEvent.click(await screen.findByRole("checkbox", { name }));
     await userEvent.keyboard("{Escape}");
   }
 
-  it("nowy blok cykliczny: zadania trafiają do pierwszego terminu, a Cofnij najpierw je oddaje", async () => {
-    // Wtorek, seria w środy: pierwszy termin to 18.11
-    wyrenderuj("create", { ...NOWY, title: "Kod", categoryId: "c2", project, recurrence: { freq: "custom", byWeekday: [3] } });
-    await zaznacz("Wykresy");
+  it("a new recurring block: tasks go to the first occurrence, and Undo returns them first", async () => {
+    // Tuesday with a Wednesday series: the first occurrence is on 18 Nov
+    renderUi("create", { ...NEW_BLOCK, title: "Kod", categoryId: "c2", project, recurrence: { freq: "custom", byWeekday: [3] } });
+    await selectTask("Wykresy");
     await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
-    await waitFor(() => expect(setBlockTasks).toHaveBeenCalledWith({ blockId: "nowy", date: "2026-11-18", taskIds: ["z1"], mode: "set" }));
+    await waitFor(() => expect(setBlockTasks).toHaveBeenCalledWith({ blockId: "new", date: "2026-11-18", taskIds: ["z1"], mode: "set" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining("rhytm v3 · 1 zadanie"), expect.anything()));
     await act(async () => toast.mock.calls[0][1].action.onClick());
     expect(undoBlockTasks).toHaveBeenCalledWith(UNDO);
-    expect(changeOccurrence).toHaveBeenCalledWith(expect.objectContaining({ blockId: "nowy", delete: true, discard: true }));
+    expect(changeOccurrence).toHaveBeenCalledWith(expect.objectContaining({ blockId: "new", delete: true, discard: true }));
   });
 
-  it("w serii sama zmiana zadań nie pyta o zakres i nie zmienia bloku", async () => {
-    const { onSaved } = wyrenderuj("edit", { ...CYKLICZNY, project });
-    await zaznacz("Projekty");
+  it("in a series a change of tasks alone does not ask about the scope and does not change the block", async () => {
+    const { onSaved } = renderUi("edit", { ...RECURRING, project });
+    await selectTask("Projekty");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(setBlockTasks).toHaveBeenCalledWith({ blockId: "b1", date: "2026-11-17", taskIds: ["z2"], mode: "set" });
     expect(changeOccurrence).not.toHaveBeenCalled();
   });
 
-  it("zmiana powtarzania przenosi przypięte zadania na termin z serwera, choć nikt ich nie ruszał", async () => {
-    loadBlockTaskOptions.mockResolvedValue({ ok: true, options: [opcja("z1", "Wykresy")], pinned: ["z1"], today: "2026-11-17", nowMin: 0 });
+  it("changing the repetition moves pinned tasks to the date from the server even if nobody touched them", async () => {
+    loadBlockTaskOptions.mockResolvedValue({ ok: true, options: [option("z1", "Wykresy")], pinned: ["z1"], today: "2026-11-17", nowMin: 0 });
     changeOccurrence.mockResolvedValue({ ok: true, date: "2026-11-18" });
-    wyrenderuj("edit", { ...CYKLICZNY, recurrence: null, project });
+    renderUi("edit", { ...RECURRING, recurrence: null, project });
     await screen.findByRole("button", { name: "Zadania z projektu: Wykresy" });
-    await powtarzaj(/^Co tydzień/);
+    await pickRecurrence(/^Co tydzień/);
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     await waitFor(() => expect(setBlockTasks).toHaveBeenCalledWith({ blockId: "b1", date: "2026-11-18", taskIds: ["z1"], mode: "set" }));
   });
 
-  it("bez zmian w zadaniach zapis bloku ich nie rusza; zmiana kategorii odpina projekt i jego zadania", async () => {
-    const JEDNORAZOWY = { ...CYKLICZNY, recurrence: null, project };
-    const { onSaved } = wyrenderuj("edit", JEDNORAZOWY);
+  it("without task changes the block save leaves them alone; a category change unlinks the project and its tasks", async () => {
+    const ONE_OFF = { ...RECURRING, recurrence: null, project };
+    const { onSaved } = renderUi("edit", ONE_OFF);
     await screen.findByRole("button", { name: /^Zadania z projektu: / });
     await userEvent.type(screen.getByRole("textbox", { name: "Tytuł" }), "!");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
@@ -168,9 +168,9 @@ describe("zadania z projektu w oknie bloku", () => {
     await waitFor(() => expect(setBlockTasks).toHaveBeenCalledWith({ blockId: "b1", date: "2026-11-17", taskIds: [], mode: "set" }));
   });
 
-  it("miniony blok nie pokazuje pola", async () => {
-    loadBlockTaskOptions.mockResolvedValue({ ok: true, options: [opcja("z1", "Wykresy")], pinned: [], today: "2026-11-17", nowMin: 900 });
-    wyrenderuj("edit", { ...CYKLICZNY, project });
+  it("a past block does not show the field", async () => {
+    loadBlockTaskOptions.mockResolvedValue({ ok: true, options: [option("z1", "Wykresy")], pinned: [], today: "2026-11-17", nowMin: 900 });
+    renderUi("edit", { ...RECURRING, project });
     await waitFor(() => expect(loadBlockTaskOptions).toHaveBeenCalled());
     await act(async () => {});
     expect(screen.queryByRole("button", { name: /^Zadania z projektu: / })).toBeNull();
@@ -178,8 +178,8 @@ describe("zadania z projektu w oknie bloku", () => {
 });
 
 describe("BlockDialog", () => {
-  it("pokazuje dzień, od i do z initial; kategorie bez systemowych", () => {
-    wyrenderuj();
+  it("shows the day, start and end from initial; categories without the system ones", () => {
+    renderUi();
     expect(
       screen.getByRole("dialog", { name: "Nowy blok" }),
     ).toBeInTheDocument();
@@ -192,15 +192,14 @@ describe("BlockDialog", () => {
     expect(screen.getByRole("button", { name: "Do" })).toHaveTextContent(
       "11:00",
     );
-    // Kategorie: ToggleGroup chipów (radio) z kropką
     expect(
       within(screen.getByRole("radiogroup", { name: "Kategoria" })).getByRole("radio", { name: "Studia" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Sport" })).not.toBeInTheDocument();
   });
 
-  it("pusty tytuł: „Dodaj blok” pokazuje błąd pola i nic nie zapisuje", async () => {
-    wyrenderuj();
+  it("an empty title: \"Dodaj blok\" shows a field error and saves nothing", async () => {
+    renderUi();
     expect(screen.queryByText("Podaj tytuł bloku.")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     expect(screen.getByText("Podaj tytuł bloku.")).toBeInTheDocument();
@@ -210,8 +209,8 @@ describe("BlockDialog", () => {
     expect(screen.queryByText("Podaj tytuł bloku.")).not.toBeInTheDocument();
   });
 
-  it("zmiana „od” przesuwa „do” z zachowaniem czasu trwania", async () => {
-    wyrenderuj("create", { ...NOWY, durationMin: 90 });
+  it("changing the start moves the end and keeps the duration", async () => {
+    renderUi("create", { ...NEW_BLOCK, durationMin: 90 });
     await userEvent.click(screen.getByRole("button", { name: "Od" }));
     await userEvent.click(screen.getByRole("button", { name: "12" }));
     await userEvent.click(screen.getByRole("button", { name: ":00" }));
@@ -223,8 +222,8 @@ describe("BlockDialog", () => {
     );
   });
 
-  it("„do” nie później niż „od” blokuje zapis i pokazuje komunikat", async () => {
-    wyrenderuj("create", { ...NOWY, title: "X" });
+  it("an end not later than the start blocks saving and shows a message", async () => {
+    renderUi("create", { ...NEW_BLOCK, title: "X" });
     await userEvent.click(screen.getByRole("button", { name: "Do" }));
     await userEvent.click(screen.getByRole("button", { name: "09" }));
     await userEvent.click(screen.getByRole("button", { name: ":00" }));
@@ -234,10 +233,9 @@ describe("BlockDialog", () => {
     expect(screen.getByRole("button", { name: "Dodaj blok" })).toBeDisabled();
   });
 
-  it("„W wybrane dni” bez dni blokuje zapis", async () => {
-    wyrenderuj("create", { ...NOWY, title: "X" });
-    await powtarzaj(/W wybrane dni/);
-    // Dni tygodnia: ToggleGroup type="multiple" (przyciski z aria-pressed); domyślnie dzień daty (wt)
+  it("\"W wybrane dni\" without days blocks saving", async () => {
+    renderUi("create", { ...NEW_BLOCK, title: "X" });
+    await pickRecurrence(/W wybrane dni/);
     expect(screen.getByRole("button", { name: "Wtorek" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(screen.getByRole("button", { name: "Wtorek" }));
     expect(screen.getByRole("button", { name: "Dodaj blok" })).toBeDisabled();
@@ -245,9 +243,9 @@ describe("BlockDialog", () => {
     expect(screen.getByRole("button", { name: "Dodaj blok" })).toBeEnabled();
   });
 
-  it("podsumowanie „Co tydzień” z datą końca to zdanie z makiety", () => {
-    wyrenderuj("create", {
-      ...NOWY,
+  it("the weekly summary with an end date is the sentence from the mockup", () => {
+    renderUi("create", {
+      ...NEW_BLOCK,
       recurrence: { freq: "weekly", until: "2027-01-31" },
     });
     expect(
@@ -257,19 +255,19 @@ describe("BlockDialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("podsumowanie zmienia się na żywo z wyborem powtarzania", async () => {
-    wyrenderuj();
+  it("the summary changes live with the repetition", async () => {
+    renderUi();
     expect(screen.queryByText(/Każde powtórzenie/)).not.toBeInTheDocument();
-    await powtarzaj(/W dni robocze/);
+    await pickRecurrence(/W dni robocze/);
     expect(screen.getByText(/^Pon–pt, bez końca\./)).toBeInTheDocument();
   });
 
-  it("zapis nowego bloku woła createBlock z danymi i onSaved", async () => {
+  it("saving a new block calls createBlock with the data and onSaved", async () => {
     createBlock.mockResolvedValue({ ok: true, id: "b9" });
-    const { onSaved } = wyrenderuj();
+    const { onSaved } = renderUi();
     await userEvent.type(screen.getByLabelText("Tytuł"), "  Algebra ");
     await userEvent.click(screen.getByRole("radio", { name: "Studia" }));
-    await wiecejOpcji();
+    await openMoreOptions();
     await userEvent.type(screen.getByLabelText(/Notatka/), "Rozdział 3");
     await userEvent.click(
       screen.getByRole("switch", { name: "Przypomnienie" }),
@@ -292,9 +290,9 @@ describe("BlockDialog", () => {
     );
   });
 
-  it("Enter w tytule zapisuje blok, a pusty tytuł tylko pokazuje błąd", async () => {
+  it("Enter in the title saves the block, and an empty title only shows an error", async () => {
     createBlock.mockResolvedValue({ ok: true, id: "b9" });
-    const { onSaved } = wyrenderuj();
+    const { onSaved } = renderUi();
     await userEvent.type(screen.getByLabelText("Tytuł"), "{Enter}");
     expect(screen.getByText("Podaj tytuł bloku.")).toBeInTheDocument();
     expect(createBlock).not.toHaveBeenCalled();
@@ -303,25 +301,25 @@ describe("BlockDialog", () => {
     expect(createBlock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: "Algebra", remind: true }));
   });
 
-  it("zwinięcie „Więcej opcji” nie gubi notatki, a blok z notatką otwiera się rozwinięty", async () => {
+  it("collapsing \"Więcej opcji\" keeps the note, and a block with a note opens expanded", async () => {
     changeOccurrence.mockResolvedValue({ ok: true });
-    wyrenderuj("edit", { ...NOWY, title: "X", note: "stara", blockId: "b1", occurrenceDate: "2026-11-17" });
+    renderUi("edit", { ...NEW_BLOCK, title: "X", note: "old", blockId: "b1", occurrenceDate: "2026-11-17" });
     await userEvent.type(screen.getByLabelText(/Notatka/), "!");
-    await wiecejOpcji();
+    await openMoreOptions();
     expect(screen.queryByLabelText(/Notatka/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
-    expect(changeOccurrence).toHaveBeenCalledWith(expect.objectContaining({ patch: { note: "stara!" } }));
+    expect(changeOccurrence).toHaveBeenCalledWith(expect.objectContaining({ patch: { note: "old!" } }));
   });
 
-  it("„Cofnij” w toaście po dodaniu usuwa nowy blok i woła onUndone", async () => {
+  it("Undo in the toast after adding deletes the new block and calls onUndone", async () => {
     createBlock.mockResolvedValue({ ok: true, id: "b9" });
     changeOccurrence.mockResolvedValue({ ok: true });
     const onUndone = vi.fn();
     render(
       <BlockDialog
         mode="create"
-        initial={{ ...NOWY, title: "Algebra", recurrence: { freq: "weekdays" }, date: "2026-11-21" }}
-        categories={KATEGORIE}
+        initial={{ ...NEW_BLOCK, title: "Algebra", recurrence: { freq: "weekdays" }, date: "2026-11-21" }}
+        categories={CATEGORIES}
         projects={[]}
         clock="24"
         weekStart="mon"
@@ -333,12 +331,12 @@ describe("BlockDialog", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     await waitFor(() => expect(toast).toHaveBeenCalled());
-    const [tekst, opcje] = toast.mock.calls[0];
-    expect(tekst).toBe("Dodano „Algebra” · sob. 21 lis 10:00 · powtarza się");
-    // To samo id co toast edycji: późniejsza edycja albo przeciągnięcie zabiera to „Cofnij”
-    expect(opcje.id).toBe("edycja-bloku-b9");
-    opcje.action.onClick();
-    // Seria dni roboczych z soboty startuje w poniedziałek: usuwamy cały blok od tego dnia
+    const [text, options] = toast.mock.calls[0];
+    expect(text).toBe("Dodano „Algebra” · sob. 21 lis 10:00 · powtarza się");
+    // The same id as the edit toast: a later edit or drag takes this Undo away
+    expect(options.id).toBe("edit-block-b9");
+    options.action.onClick();
+    // A weekdays series from a Saturday starts on Monday: the whole block is deleted from that day
     expect(changeOccurrence).toHaveBeenCalledWith({
       blockId: "b9",
       date: "2026-11-23",
@@ -348,14 +346,14 @@ describe("BlockDialog", () => {
     await waitFor(() => expect(onUndone).toHaveBeenCalled());
   });
 
-  it("zapis w ukrytej kategorii pokazuje toast, bo blok zniknie z kalendarza", async () => {
+  it("saving in a hidden category shows a toast, because the block disappears from the calendar", async () => {
     createBlock.mockResolvedValue({ ok: true, id: "b9" });
     const onSaved = vi.fn();
     render(
       <BlockDialog
         mode="create"
-        initial={NOWY}
-        categories={[{ ...KATEGORIE[0], hidden: true }, KATEGORIE[1]]}
+        initial={NEW_BLOCK}
+        categories={[{ ...CATEGORIES[0], hidden: true }, CATEGORIES[1]]}
         projects={[]}
         clock="24"
         weekStart="mon"
@@ -374,12 +372,12 @@ describe("BlockDialog", () => {
     );
   });
 
-  it("błąd akcji pokazuje komunikat i nie zamyka okna", async () => {
+  it("an action error shows a message and keeps the dialog open", async () => {
     createBlock.mockResolvedValue({
       ok: false,
       message: "Nowe powtarzanie musi obejmować ten dzień.",
     });
-    const { onSaved } = wyrenderuj("create", { ...NOWY, title: "X" });
+    const { onSaved } = renderUi("create", { ...NEW_BLOCK, title: "X" });
     await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     expect(
       await screen.findByText("Nowe powtarzanie musi obejmować ten dzień."),
@@ -387,9 +385,9 @@ describe("BlockDialog", () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it("„+ Nowa” otwiera okno kategorii; po dodaniu wraca okno bloku z nową kategorią i tytułem", async () => {
+  it("\"+ Nowa\" opens the category dialog; after adding, the block dialog returns with the new category and the title", async () => {
     createCategory.mockResolvedValue({ ok: true, id: "c9" });
-    wyrenderuj();
+    renderUi();
     await userEvent.type(screen.getByLabelText("Tytuł"), "Hiszpański");
     await userEvent.click(screen.getByRole("button", { name: "+ Nowa" }));
     expect(
@@ -409,8 +407,8 @@ describe("BlockDialog", () => {
     );
   });
 
-  it("Anuluj w oknie kategorii wraca do okna bloku", async () => {
-    wyrenderuj("create", { ...NOWY, title: "Zostaje" });
+  it("Cancel in the category dialog returns to the block dialog", async () => {
+    renderUi("create", { ...NEW_BLOCK, title: "Zostaje" });
     await userEvent.click(screen.getByRole("button", { name: "+ Nowa" }));
     await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
     expect(
@@ -419,9 +417,9 @@ describe("BlockDialog", () => {
     expect(screen.getByLabelText("Tytuł")).toHaveValue("Zostaje");
   });
 
-  it("edycja bloku cyklicznego: „Zapisz zmiany” otwiera zakres; „To i następne” woła changeOccurrence", async () => {
+  it("editing a recurring block: \"Zapisz zmiany\" opens the scope step; \"To i następne\" calls changeOccurrence", async () => {
     changeOccurrence.mockResolvedValue({ ok: true });
-    const { onSaved } = wyrenderuj("edit", CYKLICZNY);
+    const { onSaved } = renderUi("edit", RECURRING);
     expect(
       screen.getByRole("dialog", { name: "Edytuj blok" }),
     ).toBeInTheDocument();
@@ -447,8 +445,8 @@ describe("BlockDialog", () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
 
-  it("Anuluj w oknie zakresu nic nie zapisuje i wraca do formularza", async () => {
-    wyrenderuj("edit", CYKLICZNY);
+  it("Cancel in the scope step saves nothing and returns to the form", async () => {
+    renderUi("edit", RECURRING);
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
     expect(changeOccurrence).not.toHaveBeenCalled();
@@ -457,8 +455,8 @@ describe("BlockDialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("zmiana kategorii, notatki lub przypomnienia wyłącza „Tylko to wystąpienie”", async () => {
-    wyrenderuj("edit", CYKLICZNY);
+  it("a change of category, note or reminder disables \"Tylko to wystąpienie\"", async () => {
+    renderUi("edit", RECURRING);
     await userEvent.click(screen.getByRole("radio", { name: "Studia" }));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(screen.getByLabelText(/Tylko to wystąpienie/)).toBeDisabled();
@@ -469,8 +467,8 @@ describe("BlockDialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("sama zmiana godzin zostawia „Tylko to wystąpienie” dostępne", async () => {
-    wyrenderuj("edit", CYKLICZNY);
+  it("a change of times alone keeps \"Tylko to wystąpienie\" available", async () => {
+    renderUi("edit", RECURRING);
     await userEvent.click(screen.getByRole("button", { name: "Od" }));
     await userEvent.click(screen.getByRole("button", { name: "11" }));
     await userEvent.click(screen.getByRole("button", { name: ":00" }));
@@ -478,14 +476,14 @@ describe("BlockDialog", () => {
     expect(screen.getByLabelText(/Tylko to wystąpienie/)).toBeEnabled();
   });
 
-  it("„Cofnij” po edycji bloku jednorazowego zapisuje z powrotem poprzednie wartości", async () => {
+  it("Undo after editing a one-off block saves the previous values back", async () => {
     changeOccurrence.mockResolvedValue({ ok: true });
     const onUndone = vi.fn();
     render(
       <BlockDialog
         mode="edit"
-        initial={{ ...NOWY, title: "Algebra", categoryId: "c1", note: "stara", blockId: "b2", occurrenceDate: "2026-11-17" }}
-        categories={KATEGORIE}
+        initial={{ ...NEW_BLOCK, title: "Algebra", categoryId: "c1", note: "old", blockId: "b2", occurrenceDate: "2026-11-17" }}
+        categories={CATEGORIES}
         projects={[]}
         clock="24"
         weekStart="mon"
@@ -501,11 +499,11 @@ describe("BlockDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Jutro" }));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     await waitFor(() => expect(toast).toHaveBeenCalled());
-    const [tekst, opcje] = toast.mock.calls[0];
-    expect(tekst).toBe("Zapisano „Algebra!”");
+    const [text, options] = toast.mock.calls[0];
+    expect(text).toBe("Zapisano „Algebra!”");
     changeOccurrence.mockClear();
-    opcje.action.onClick();
-    // Blok jednorazowy po przesunięciu ma wystąpienie pod nową datą
+    options.action.onClick();
+    // A moved one-off block has its occurrence under the new date
     expect(changeOccurrence).toHaveBeenCalledWith({
       blockId: "b2",
       date: "2026-11-18",
@@ -515,19 +513,19 @@ describe("BlockDialog", () => {
     await waitFor(() => expect(onUndone).toHaveBeenCalled());
   });
 
-  it("„Cofnij” po zmianie „Tylko to wystąpienie” przywraca wyjątek pod oryginalną datą", async () => {
+  it("Undo after \"Tylko to wystąpienie\" restores the exception under the original date", async () => {
     changeOccurrence.mockResolvedValue({ ok: true });
-    wyrenderuj("edit", CYKLICZNY);
+    renderUi("edit", RECURRING);
     await userEvent.click(screen.getByRole("button", { name: "Od" }));
     await userEvent.click(screen.getByRole("button", { name: "11" }));
     await userEvent.click(screen.getByRole("button", { name: ":00" }));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect(toast).toHaveBeenCalled());
-    const [tekst, opcje] = toast.mock.calls[0];
-    expect(tekst).toBe("Zapisano „rhytm — kod” · tylko wt. 17 lis");
+    const [text, options] = toast.mock.calls[0];
+    expect(text).toBe("Zapisano „rhytm — kod” · tylko wt. 17 lis");
     changeOccurrence.mockClear();
-    opcje.action.onClick();
+    options.action.onClick();
     expect(changeOccurrence).toHaveBeenCalledWith({
       blockId: "b1",
       date: "2026-11-17",
@@ -536,34 +534,34 @@ describe("BlockDialog", () => {
     });
   });
 
-  it("toast edycji ma jedno id na blok, więc nowa edycja zastępuje stare „Cofnij”", async () => {
+  it("the edit toast has one id per block, so a new edit replaces the old Undo", async () => {
     changeOccurrence.mockResolvedValue({ ok: true });
-    wyrenderuj("edit", { ...NOWY, title: "Algebra", blockId: "b2", occurrenceDate: "2026-11-17" });
+    renderUi("edit", { ...NEW_BLOCK, title: "Algebra", blockId: "b2", occurrenceDate: "2026-11-17" });
     await userEvent.type(screen.getByLabelText("Tytuł"), "!");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(toast.mock.calls[0][1]).toEqual(expect.objectContaining({ id: "edycja-bloku-b2" }));
+    expect(toast.mock.calls[0][1]).toEqual(expect.objectContaining({ id: "edit-block-b2" }));
   });
 
   it.each([
     ["To i następne", "following"],
     ["Wszystkie wystąpienia", "all"],
-  ])("„%s”: toast bez „Cofnij” (podział serii albo usunięte zadania)", async (opcja) => {
+  ])("%s: a toast without Undo (a split series or deleted tasks)", async (option) => {
     changeOccurrence.mockResolvedValue({ ok: true });
-    wyrenderuj("edit", CYKLICZNY);
+    renderUi("edit", RECURRING);
     await userEvent.clear(screen.getByLabelText("Tytuł"));
     await userEvent.type(screen.getByLabelText("Tytuł"), "rhytm — UI");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
-    await userEvent.click(screen.getByLabelText(new RegExp(opcja)));
+    await userEvent.click(screen.getByLabelText(new RegExp(option)));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(toast.mock.calls[0][1]).toEqual({ id: "edycja-bloku-b1", action: undefined });
+    expect(toast.mock.calls[0][1]).toEqual({ id: "edit-block-b1", action: undefined });
   });
 
-  it("edycja bloku jednorazowego zapisuje od razu, bez okna zakresu", async () => {
+  it("editing a one-off block saves at once, without the scope step", async () => {
     changeOccurrence.mockResolvedValue({ ok: true });
-    wyrenderuj("edit", {
-      ...NOWY,
+    renderUi("edit", {
+      ...NEW_BLOCK,
       title: "Algebra",
       blockId: "b2",
       occurrenceDate: "2026-11-17",
@@ -578,31 +576,30 @@ describe("BlockDialog", () => {
     });
   });
 
-  it("Dzień: dymek z kalendarzem i skrótami Dziś / Jutro; Od / Do co 15 minut z długością bloku", async () => {
-    wyrenderuj("create", { ...NOWY, durationMin: 90 });
+  it("day: a popover with a calendar and the Today / Tomorrow shortcuts; start and end every 15 minutes with the block duration", async () => {
+    renderUi("create", { ...NEW_BLOCK, durationMin: 90 });
     expect(screen.getByText("1 h 30 min")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Dzień" }));
     expect(screen.getByRole("dialog", { name: "Wybierz dzień" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Jutro" }));
     expect(screen.getByRole("button", { name: "Dzień" })).toHaveTextContent("śr. 18 lis");
     await userEvent.click(screen.getByRole("button", { name: "Do" }));
-    // Krok minut 15: :00 :15 :30 :45; stopka z długością bloku
     expect(screen.getByRole("button", { name: ":45" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: ":05" })).not.toBeInTheDocument();
     expect(screen.getByText("Długość: 1 h 30 min")).toBeInTheDocument();
   });
 
-  it("Anuluj i ✕ wołają onCancel", async () => {
-    const { onCancel } = wyrenderuj();
+  it("Cancel and ✕ call onCancel", async () => {
+    const { onCancel } = renderUi();
     await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
     await userEvent.click(screen.getByRole("button", { name: "Zamknij" }));
     expect(onCancel).toHaveBeenCalledTimes(2);
   });
 
-  it("blok 23:00–24:00 pokazuje „Do” 24:00 i zapisuje 60 minut", async () => {
+  it("a 23:00–24:00 block shows 24:00 as the end and saves 60 minutes", async () => {
     createBlock.mockResolvedValue({ ok: true });
-    wyrenderuj("create", {
-      ...NOWY,
+    renderUi("create", {
+      ...NEW_BLOCK,
       title: "Noc",
       startMin: 23 * 60,
       durationMin: 60,
@@ -616,9 +613,9 @@ describe("BlockDialog", () => {
     );
   });
 
-  it("edycja bloku 23:00–24:00 pokazuje 24:00", () => {
-    wyrenderuj("edit", {
-      ...NOWY,
+  it("editing a 23:00–24:00 block shows 24:00", () => {
+    renderUi("edit", {
+      ...NEW_BLOCK,
       title: "Noc",
       startMin: 1380,
       durationMin: 60,
@@ -630,9 +627,9 @@ describe("BlockDialog", () => {
     );
   });
 
-  it("zmiana dnia + „Wszystkie wystąpienia” przekazuje nową datę w patchu", async () => {
+  it("a day change with \"Wszystkie wystąpienia\" passes the new date in the patch", async () => {
     changeOccurrence.mockResolvedValue({ ok: true });
-    wyrenderuj("edit", CYKLICZNY);
+    renderUi("edit", RECURRING);
     await userEvent.click(screen.getByRole("button", { name: "Dzień" }));
     await userEvent.click(screen.getByRole("button", { name: /18 listopada/ }));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
@@ -649,18 +646,18 @@ describe("BlockDialog", () => {
     );
   });
 
-  it("podwójne kliknięcie „Dodaj blok” woła createBlock raz", async () => {
-    let koniec: (v: { ok: true }) => void = () => {};
-    createBlock.mockReturnValue(new Promise((r) => (koniec = r)));
-    wyrenderuj("create", { ...NOWY, title: "X" });
-    const zapisz = screen.getByRole("button", { name: "Dodaj blok" });
-    await userEvent.dblClick(zapisz);
+  it("a double click on \"Dodaj blok\" calls createBlock once", async () => {
+    let finish: (v: { ok: true }) => void = () => {};
+    createBlock.mockReturnValue(new Promise((r) => (finish = r)));
+    renderUi("create", { ...NEW_BLOCK, title: "X" });
+    const saveButton = screen.getByRole("button", { name: "Dodaj blok" });
+    await userEvent.dblClick(saveButton);
     expect(createBlock).toHaveBeenCalledTimes(1);
-    koniec({ ok: true });
+    finish({ ok: true });
   });
 
-  it("zmiana dnia poza pierwszym wystąpieniem wyłącza „To i następne” z podpowiedzią", async () => {
-    wyrenderuj("edit", CYKLICZNY);
+  it("a day change away from the first occurrence disables \"To i następne\" with a hint", async () => {
+    renderUi("edit", RECURRING);
     await userEvent.click(screen.getByRole("button", { name: "Dzień" }));
     await userEvent.click(screen.getByRole("button", { name: /18 listopada/ }));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
@@ -673,16 +670,16 @@ describe("BlockDialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("zmiana dnia na pierwszym wystąpieniu zostawia „To i następne” dostępne", async () => {
-    wyrenderuj("edit", { ...CYKLICZNY, firstOccurrence: true });
+  it("a day change on the first occurrence keeps \"To i następne\" available", async () => {
+    renderUi("edit", { ...RECURRING, firstOccurrence: true });
     await userEvent.click(screen.getByRole("button", { name: "Dzień" }));
     await userEvent.click(screen.getByRole("button", { name: /18 listopada/ }));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(screen.getByLabelText(/To i następne/)).toBeEnabled();
   });
-  it("zmiana dnia w serii codziennej wyłącza „To i następne” i „Wszystkie” z podpowiedzią", async () => {
-    wyrenderuj("edit", {
-      ...CYKLICZNY,
+  it("a day change in a daily series disables \"To i następne\" and \"Wszystkie\" with a hint", async () => {
+    renderUi("edit", {
+      ...RECURRING,
       recurrence: { freq: "daily" },
       firstOccurrence: true,
     });
@@ -699,42 +696,41 @@ describe("BlockDialog", () => {
     ).toBeInTheDocument();
   });
 
-  describe("ostrzeżenie o porze", () => {
-    it("start ≥ 18:00 przy insight.ready i evening → ostrzeżenie z „Ustaw HH:MM–HH:MM”, klik ustawia godziny", async () => {
-      loadBlockInsight.mockResolvedValue({ ok: true, insight: WNIOSEK });
-      wyrenderuj("create", { ...NOWY, startMin: 19 * 60, durationMin: 90 });
+  describe("time of day warning", () => {
+    it("a start ≥ 18:00 with insight.ready and evening → a warning with \"Ustaw HH:MM–HH:MM\", and a click sets the times", async () => {
+      loadBlockInsight.mockResolvedValue({ ok: true, insight: INSIGHT });
+      renderUi("create", { ...NEW_BLOCK, startMin: 19 * 60, durationMin: 90 });
       const hint = await screen.findByRole("status");
       expect(hint).toHaveTextContent("55%");
       expect(hint).toHaveTextContent("90%");
       await userEvent.click(within(hint).getByRole("button", { name: "Ustaw 10:00–11:30" }));
       expect(screen.getByRole("button", { name: "Od" })).toHaveTextContent("10:00");
       expect(screen.getByRole("button", { name: "Do" })).toHaveTextContent("11:30");
-      // Po przestawieniu start leży w najlepszym oknie
       expect(screen.getByRole("status")).toHaveTextContent(/^Dobra pora/);
     });
 
-    it("start w najlepszym oknie → „Dobra pora…”", async () => {
-      loadBlockInsight.mockResolvedValue({ ok: true, insight: WNIOSEK });
-      wyrenderuj("create", { ...NOWY, startMin: 11 * 60 });
+    it("a start in the best window → \"Dobra pora…\"", async () => {
+      loadBlockInsight.mockResolvedValue({ ok: true, insight: INSIGHT });
+      renderUi("create", { ...NEW_BLOCK, startMin: 11 * 60 });
       const hint = await screen.findByRole("status");
       expect(hint).toHaveTextContent(/^Dobra pora/);
       expect(within(hint).queryByRole("button")).not.toBeInTheDocument();
     });
 
-    it("bez ready → nic", async () => {
-      loadBlockInsight.mockResolvedValue({ ok: true, insight: { ...WNIOSEK, ready: false } });
-      wyrenderuj("create", { ...NOWY, startMin: 19 * 60 });
+    it("without ready → nothing", async () => {
+      loadBlockInsight.mockResolvedValue({ ok: true, insight: { ...INSIGHT, ready: false } });
+      renderUi("create", { ...NEW_BLOCK, startMin: 19 * 60 });
       await waitFor(() => expect(loadBlockInsight).toHaveBeenCalled());
       await act(async () => {});
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
 
-    it("wieczór kończony równie dobrze jak najlepsze okno → bez ostrzeżenia", async () => {
+    it("evenings finished as often as the best window → no warning", async () => {
       loadBlockInsight.mockResolvedValue({
         ok: true,
-        insight: { ...WNIOSEK, evening: { done: 9, n: 10, rate: 90 } },
+        insight: { ...INSIGHT, evening: { done: 9, n: 10, rate: 90 } },
       });
-      wyrenderuj("create", { ...NOWY, startMin: 19 * 60 });
+      renderUi("create", { ...NEW_BLOCK, startMin: 19 * 60 });
       await waitFor(() => expect(loadBlockInsight).toHaveBeenCalled());
       await act(async () => {});
       expect(screen.queryByRole("status")).not.toBeInTheDocument();

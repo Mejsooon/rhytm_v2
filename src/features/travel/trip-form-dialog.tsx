@@ -8,7 +8,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DNI_SKROT } from "@/features/calendar/pl";
+import { WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { LABEL } from "@/features/learn/genres-dialog";
 import { parseAmount } from "@/features/money/model";
@@ -27,7 +27,7 @@ import { TILE } from "./trips-table";
 
 const TEMPLATE_OPTIONS = [...(Object.keys(TEMPLATES) as Template[]).map((t) => ({ value: t as string, label: TEMPLATES[t].label })), { value: "none", label: "Bez listy" }];
 // For a sentence: "sob. 24.04"
-const DAY_SHORT = { ...DNI_SKROT, 6: "sob", 7: "nd" } as Record<number, string>;
+const DAY_SHORT = { ...WEEKDAYS_SHORT, 6: "sob", 7: "nd" } as Record<number, string>;
 const dm = (d: IsoDate) => `${d.slice(8)}.${d.slice(5, 7)}`;
 const SQUARE_BUTTON = "size-9 rounded-[6px] border-black/10 bg-white";
 

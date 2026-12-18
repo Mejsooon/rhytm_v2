@@ -1,7 +1,5 @@
 "use client";
 
-// Dymek „Nowy wpis” wg Calendar.dc.html: data i godzina slotu oraz wybór Blok / Bieg / Siłownia.
-// Kotwicą jest duch slotu w siatce. Bieg i Siłownia to linki do strony Sport (okno biegu / wpis siłowni, a w przyszłości okno planu).
 import Link from "next/link";
 import { X } from "lucide-react";
 
@@ -15,12 +13,10 @@ import {
 import { formatClockTime } from "@/lib/time/timezones";
 import { weekdayOf } from "./view-range";
 
-const DNI_KROTKO = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
-// Pozycja .mi z CToday: 44 px wysokości, ghost Button wyrównany do lewej
-const OPCJA =
+const WEEKDAYS_SHORT = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
+const OPTION =
   "h-auto min-h-11 w-full justify-start gap-2 rounded-sm px-2 text-left font-normal text-foreground no-underline hover:bg-accent focus-visible:bg-accent [&_svg:not([class*='size-'])]:size-[15px]";
-// Kafelek ikony 28 px, promień 8 px
-const KAFELEK = "grid size-7 flex-none place-items-center rounded-[8px]";
+const TILE = "grid size-7 flex-none place-items-center rounded-[8px]";
 
 export function NewEntryPopover({
   anchor,
@@ -36,23 +32,23 @@ export function NewEntryPopover({
   date: IsoDate;
   startMin: number;
   clock: "24" | "12";
-  // "end" otwiera dymek w górę (dolne wiersze siatki miesiąca)
+  // "end" opens the popover upwards (the bottom rows of the month)
   align?: "start" | "end";
-  // Dziś: slot na całą szerokość osi, więc dymek pod slotem
+  // Today: the slot takes the full width of the axis, so the popover goes below it
   side?: "right" | "bottom";
   onBlock: () => void;
   onClose: () => void;
 }) {
   if (!anchor) return null;
 
-  const [, miesiac, dzien] = date.split("-");
-  const kiedy = `${DNI_KROTKO[weekdayOf(date)]} ${Number(dzien)}.${miesiac} · ${formatClockTime(Math.floor(startMin / 60), startMin % 60, clock)}`;
-  // Adresy Sportu zawsze z godziną 24 h
-  const godzina24 = `${String(Math.floor(startMin / 60)).padStart(2, "0")}:${String(startMin % 60).padStart(2, "0")}`;
-  const parametry = `data=${date}&godzina=${godzina24}`;
+  const [, month, day] = date.split("-");
+  const whenText = `${WEEKDAYS_SHORT[weekdayOf(date)]} ${Number(day)}.${month} · ${formatClockTime(Math.floor(startMin / 60), startMin % 60, clock)}`;
+  // Sport addresses always use the 24 h time
+  const time24 = `${String(Math.floor(startMin / 60)).padStart(2, "0")}:${String(startMin % 60).padStart(2, "0")}`;
+  const params = `data=${date}&godzina=${time24}`;
 
   return (
-    <Popover open onOpenChange={(otwarty) => !otwarty && onClose()}>
+    <Popover open onOpenChange={(open) => !open && onClose()}>
       <PopoverAnchor virtualRef={{ current: anchor }} />
       <PopoverContent
         role="dialog"
@@ -61,7 +57,7 @@ export function NewEntryPopover({
         align={align}
         sideOffset={10}
         collisionPadding={12}
-        // Klik w siatkę przełącza wpis w kalendarzu (onSlotClick), więc nie zamykamy go tu dwa razy
+        // A click on the grid toggles the entry in the calendar (onSlotClick), so it is not closed here a second time
         onInteractOutside={(e) => {
           if (
             e.target instanceof Node &&
@@ -69,13 +65,12 @@ export function NewEntryPopover({
           )
             e.preventDefault();
         }}
-        // .pop z paddingiem 4 px i odstępem 1 px między pozycjami
         className="flex w-[270px] flex-col gap-px rounded-lg border-border p-1 text-sm shadow-lg"
       >
         <div className="flex items-center gap-2 pt-1 pr-1 pb-2 pl-2">
           <span className="text-sm font-semibold">Nowy wpis</span>
           <span className="text-xs text-muted-foreground tabular-nums">
-            {kiedy}
+            {whenText}
           </span>
           <Button
             variant="ghost"
@@ -87,10 +82,10 @@ export function NewEntryPopover({
             <X className="size-3.5" aria-hidden="true" />
           </Button>
         </div>
-        <Button variant="ghost" onClick={onBlock} className={OPCJA}>
+        <Button variant="ghost" onClick={onBlock} className={OPTION}>
           <span
             aria-hidden="true"
-            className={`${KAFELEK} bg-success-soft text-success`}
+            className={`${TILE} bg-success-soft text-success`}
           >
             <svg
               width="15"
@@ -112,11 +107,11 @@ export function NewEntryPopover({
             </span>
           </span>
         </Button>
-        <Button variant="ghost" asChild className={OPCJA}>
-          <Link href={`/sport?nowy=bieg&${parametry}`}>
+        <Button variant="ghost" asChild className={OPTION}>
+          <Link href={`/sport?nowy=bieg&${params}`}>
             <span
               aria-hidden="true"
-              className={`${KAFELEK} bg-warning/10 text-warning-foreground`}
+              className={`${TILE} bg-warning/10 text-warning-foreground`}
             >
               <svg
                 width="15"
@@ -139,11 +134,11 @@ export function NewEntryPopover({
             </span>
           </Link>
         </Button>
-        <Button variant="ghost" asChild className={OPCJA}>
-          <Link href={`/sport?nowy=silownia&${parametry}`}>
+        <Button variant="ghost" asChild className={OPTION}>
+          <Link href={`/sport?nowy=silownia&${params}`}>
             <span
               aria-hidden="true"
-              className={`${KAFELEK} bg-black/5 text-soft-foreground`}
+              className={`${TILE} bg-black/5 text-soft-foreground`}
             >
               <svg
                 width="15"

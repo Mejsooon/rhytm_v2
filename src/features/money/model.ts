@@ -1,6 +1,6 @@
 // Amounts are whole cents; zloty exist only in the database and in finished texts.
 import { formatDatePl, MONTHS, type IsoDate } from "@/components/controls/calendar-math";
-import { MIESIACE_DOP } from "@/features/calendar/pl";
+import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { addDays } from "@/features/calendar/view-range";
 import { shortDate } from "@/features/habits/text";
 import { plPlural } from "@/features/sport/model";
@@ -488,7 +488,7 @@ export function subsReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
       v: formatAmount(totals.monthly),
       u,
       ...(added.length > 0 && {
-        note: `+${money(added.reduce((a, x) => a + perMonth(x), 0), 0)} od ${MIESIACE_DOP[(monthIndex + 11) % 12]}`,
+        note: `+${money(added.reduce((a, x) => a + perMonth(x), 0), 0)} od ${MONTHS_GENITIVE[(monthIndex + 11) % 12]}`,
         sub: added[0].name,
       }),
       tip: { rows: [{ k: "Aktywne miesięczne", v: money(monthlySum) }, { k: "Roczne rozłożone na 12", v: money(yearlySum / 12) }], note: "Wstrzymane się nie liczą." },
@@ -557,7 +557,7 @@ export function subsReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
       sub: "wydatków bez podróży",
       tip: {
         rows: [],
-        note: `Stałe płatności zapłacone ${monthText} podzielone przez wydatki ${MIESIACE_DOP[monthIndex]} bez podróży z pulpitu Pieniądze / ${MONTHS[monthIndex]}.`,
+        note: `Stałe płatności zapłacone ${monthText} podzielone przez wydatki ${MONTHS_GENITIVE[monthIndex]} bez podróży z pulpitu Pieniądze / ${MONTHS[monthIndex]}.`,
       },
     },
   ];

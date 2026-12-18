@@ -1,17 +1,16 @@
-// Walidacja danych z formularzy kalendarza (lustro reguł z migracji calendar.sql).
+// Mirrors the rules from the calendar.sql migration
 import { z } from "zod";
 
-// Id wiersza w bazie (uuid)
 export const idSchema = z.string().uuid("Nieprawidłowy identyfikator.");
 
-// Data RRRR-MM-DD, która naprawdę istnieje (odrzuca np. 2026-13-45 i 2026-02-30)
+// A date that really exists (rejects for example 2026-13-45 and 2026-02-30)
 export const isoDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Nieprawidłowa data.")
   .refine((d) => {
-    const data = new Date(`${d}T00:00:00Z`);
+    const parsed = new Date(`${d}T00:00:00Z`);
     return (
-      !Number.isNaN(data.getTime()) && data.toISOString().slice(0, 10) === d
+      !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === d
     );
   }, "Nieprawidłowa data.");
 
@@ -28,25 +27,24 @@ export const recurrenceSchema = z
     { message: "Wybierz przynajmniej jeden dzień tygodnia." },
   );
 
-// Pola współdzielone: tytuł 1–120 po trim, notatka do 2000 znaków, czas 15–1440 min
-const tytul = z
+const title = z
   .string()
   .trim()
   .min(1, "Podaj tytuł.")
   .max(120, "Tytuł może mieć maksymalnie 120 znaków.");
-const notatka = z
+const note = z
   .string()
   .max(2000, "Notatka może mieć maksymalnie 2000 znaków.")
   .transform((n) => (n.trim() === "" ? null : n));
 const start = z.number().int().min(0).max(1439);
-const czas = z
+const durationMin = z
   .number()
   .int()
   .min(15, "Blok musi trwać co najmniej 15 minut.")
   .max(1440, "Blok może trwać maksymalnie 24 godziny.");
-const idKategorii = idSchema.nullable();
+const categoryId = idSchema.nullable();
 
-export const zadanieTytul = z
+export const taskTitle = z
   .string()
   .trim()
   .min(1, "Podaj tytuł zadania.")
@@ -54,16 +52,16 @@ export const zadanieTytul = z
 
 export const createBlockSchema = z
   .object({
-    title: tytul,
-    categoryId: idKategorii,
+    title,
+    categoryId,
     date: isoDateSchema,
     startMin: start,
-    durationMin: czas,
+    durationMin,
     recurrence: recurrenceSchema.nullable(),
-    note: notatka,
+    note,
     remind: z.boolean(),
-    tasks: z.array(zadanieTytul).max(50).optional(),
-    // „series” zakłada tylko moduł Projekty
+    tasks: z.array(taskTitle).max(50).optional(),
+    // Only the Projects module creates "series"
     project: z.object({ id: idSchema, origin: z.enum(["project", "calendar"]) }).nullish(),
   })
   .refine((b) => b.startMin + b.durationMin <= 1440, {
@@ -79,15 +77,15 @@ export const createBlockSchema = z
   );
 
 export const blockPatchSchema = z.object({
-  title: tytul.optional(),
-  categoryId: idKategorii.optional(),
-  note: notatka.nullable().optional(),
+  title: title.optional(),
+  categoryId: categoryId.optional(),
+  note: note.nullable().optional(),
   remind: z.boolean().optional(),
   date: isoDateSchema.optional(),
   startMin: start.optional(),
-  durationMin: czas.optional(),
+  durationMin: durationMin.optional(),
   recurrence: recurrenceSchema.nullable().optional(),
-  // „series” wraca tu przez „Cofnij”
+  // "series" comes back here through Undo
   project: z.object({ id: idSchema, origin: z.enum(["series", "project", "calendar"]) }).nullable().optional(),
 });
 
@@ -97,6 +95,6 @@ export const changeOccurrenceSchema = z.object({
   scope: z.enum(["this", "following", "all"]),
   patch: blockPatchSchema.optional(),
   delete: z.boolean().optional(),
-  // „Cofnij” dodania: cały blok znika z pominięciem Kosza
+  // Undo of an add: the whole block disappears and skips the Trash
   discard: z.boolean().optional(),
 });

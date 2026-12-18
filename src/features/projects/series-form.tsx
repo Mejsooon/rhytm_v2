@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DNI_PELNE, DNI_SKROT } from "@/features/calendar/pl";
+import { WEEKDAYS, WEEKDAYS_SHORT } from "@/features/calendar/pl";
 import type { BusySlot } from "@/features/learn/course-model";
 import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
 import { hhmm, parseHour } from "@/features/sport/model";
@@ -142,8 +142,8 @@ export function SeriesForm({
             spacing={1.5}
           >
             {(data.weekStart === "sun" ? [7, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7]).map((d) => (
-              <ToggleGroupItem key={d} value={String(d)} aria-label={DNI_PELNE[d].toLowerCase()} className={cn(DIALOG_CHIP, "w-10 px-0")}>
-                {DNI_SKROT[d][0].toUpperCase() + DNI_SKROT[d].slice(1)}
+              <ToggleGroupItem key={d} value={String(d)} aria-label={WEEKDAYS[d].toLowerCase()} className={cn(DIALOG_CHIP, "w-10 px-0")}>
+                {WEEKDAYS_SHORT[d][0].toUpperCase() + WEEKDAYS_SHORT[d].slice(1)}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>

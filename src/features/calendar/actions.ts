@@ -18,18 +18,16 @@ import { changeOccurrenceSchema, createBlockSchema, isoDateSchema } from "./sche
 import { normalizeSeriesStart } from "./series-start";
 import { expandOccurrences, type Recurrence } from "./occurrences";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-const ZLY_PROJEKT = "Wybierz inny projekt.";
-const BLAD_UNTIL = "Koniec powtarzania nie może być przed początkiem.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const INVALID_PROJECT = "Wybierz inny projekt.";
+const UNTIL_ERROR = "Koniec powtarzania nie może być przed początkiem.";
 
-// 480 → "08:00:00"
-function godzinaZMinut(minuty: number): string {
-  const hh = String(Math.floor(minuty / 60)).padStart(2, "0");
-  const mm = String(minuty % 60).padStart(2, "0");
-  return `${hh}:${mm}:00`;
+function timeFromMinutes(minutes: number): string {
+  const hours = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const minutesText = String(minutes % 60).padStart(2, "0");
+  return `${hours}:${minutesText}:00`;
 }
 
-// Tworzy blok (jednorazowy albo serię). Zadania trafiają do pierwszego wystąpienia.
 export async function createBlock(input: {
   title: string;
   categoryId: string | null;
@@ -52,91 +50,89 @@ export async function createBlock(input: {
   if (!parsed.success) {
     return {
       ok: false,
-      message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU,
+      message: parsed.error.issues[0]?.message ?? SAVE_ERROR,
     };
   }
-  const dane = parsed.data;
+  const fields = parsed.data;
 
-  // Kategoria musi istnieć (RLS ukrywa cudze) i nie może być systemowa
-  if (dane.categoryId !== null) {
-    const { data: kategoria } = await supabase
+  if (fields.categoryId !== null) {
+    const { data: category } = await supabase
       .from("categories")
       .select("id, is_system")
-      .eq("id", dane.categoryId)
+      .eq("id", fields.categoryId)
       .maybeSingle();
-    if (!kategoria || kategoria.is_system) {
+    if (!category || category.is_system) {
       return { ok: false, message: "Wybierz inną kategorię." };
     }
   }
 
-  // Nowy blok przypinamy tylko do własnego, żywego projektu w toku albo planowanego (RLS ukrywa cudze)
-  if (dane.project) {
-    const { data: projekt, error } = await supabase
+  if (fields.project) {
+    const { data: project, error } = await supabase
       .from("projects")
       .select("id")
-      .eq("id", dane.project.id)
+      .eq("id", fields.project.id)
       .is("deleted_at", null)
       .in("status", ["wip", "plan"])
       .maybeSingle();
-    if (error) return { ok: false, message: BLAD_ZAPISU };
-    if (!projekt) return { ok: false, message: ZLY_PROJEKT };
+    if (error) return { ok: false, message: SAVE_ERROR };
+    if (!project) return { ok: false, message: INVALID_PROJECT };
   }
 
-  const { data: profil } = await supabase
+  const { data: profile } = await supabase
     .from("profiles")
     .select("timezone")
     .eq("user_id", user.id)
     .maybeSingle();
-  const strefa = safeTimezone(profil?.timezone);
+  const timeZone = safeTimezone(profile?.timezone);
 
-  // Seria nie może zaczynać się w dniu, który do niej nie należy
-  const dataStartu = normalizeSeriesStart(dane.date, dane.recurrence);
+  // A series cannot start on a day that does not belong to it
+  const startDate = normalizeSeriesStart(fields.date, fields.recurrence);
 
-  const { data: blok, error } = await supabase
+  const { data: block, error } = await supabase
     .from("blocks")
     .insert({
       user_id: user.id,
-      title: dane.title,
-      category_id: dane.categoryId,
-      note: dane.note,
-      start_local: `${dataStartu}T${godzinaZMinut(dane.startMin)}`,
-      duration_min: dane.durationMin,
-      timezone: strefa,
-      recurrence: dane.recurrence as Json | null,
-      remind: dane.remind,
+      title: fields.title,
+      category_id: fields.categoryId,
+      note: fields.note,
+      start_local: `${startDate}T${timeFromMinutes(fields.startMin)}`,
+      duration_min: fields.durationMin,
+      timezone: timeZone,
+      recurrence: fields.recurrence as Json | null,
+      remind: fields.remind,
     })
     .select("id")
     .single();
-  if (error || !blok) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !block) return { ok: false, message: SAVE_ERROR };
 
-  if (dane.project) {
-    const { error: blad } = await supabase.rpc("set_block_project", {
-      p_block: blok.id,
-      p_project: dane.project.id,
-      p_origin: dane.project.origin,
+  if (fields.project) {
+    const { error } = await supabase.rpc("set_block_project", {
+      p_block: block.id,
+      p_project: fields.project.id,
+      p_origin: fields.project.origin,
     });
-    if (blad) {
-      // Nie zostawiamy bloku bez projektu, o który prosił użytkownik
-      await supabase.from("blocks").delete().eq("id", blok.id);
-      return { ok: false, message: BLAD_ZAPISU };
+    if (error) {
+      // Do not leave a block without the project the user asked for
+      await supabase.from("blocks").delete().eq("id", block.id);
+      return { ok: false, message: SAVE_ERROR };
     }
   }
 
-  if (dane.tasks && dane.tasks.length > 0) {
-    const { error: blad } = await supabase.from("tasks").insert(
-      dane.tasks.map((tytul, i) => ({
+  if (fields.tasks && fields.tasks.length > 0) {
+    const { error } = await supabase.from("tasks").insert(
+      fields.tasks.map((title, i) => ({
         user_id: user.id,
-        title: tytul,
-        block_id: blok.id,
-        occurrence_date: dataStartu,
-        due_date: dataStartu,
+        title,
+        block_id: block.id,
+        occurrence_date: startDate,
+        due_date: startDate,
         position: i,
       })),
     );
-    if (blad) {
-      // Nie zostawiamy bloku bez zadań, o które prosił użytkownik
-      await supabase.from("blocks").delete().eq("id", blok.id);
-      return { ok: false, message: BLAD_ZAPISU };
+    if (error) {
+      // Do not leave a block without the tasks the user asked for
+      await supabase.from("blocks").delete().eq("id", block.id);
+      return { ok: false, message: SAVE_ERROR };
     }
   }
 
@@ -147,11 +143,11 @@ export async function createBlock(input: {
   revalidatePath("/nauka/kursy");
   revalidatePath("/projekty");
   revalidatePath("/projekty/[id]", "page");
-  return { ok: true, id: blok.id };
+  return { ok: true, id: block.id };
 }
 
-// Zmienia albo usuwa wystąpienie bloku w wybranym zakresie. `date` to ORYGINALNA data wystąpienia.
-// W wyniku `id` nowej serii po podziale i `date`, gdy to wystąpienie ma teraz inną oryginalną datę.
+// Changes or deletes a block occurrence in the given scope. `date` is the ORIGINAL date of the occurrence. The result
+// has the `id` of the new series after a split, and `date` when this occurrence now has another original date.
 export async function changeOccurrence(input: {
   blockId: string;
   date: IsoDate;
@@ -170,55 +166,54 @@ export async function changeOccurrence(input: {
   if (!parsed.success) {
     return {
       ok: false,
-      message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU,
+      message: parsed.error.issues[0]?.message ?? SAVE_ERROR,
     };
   }
-  const dane = parsed.data;
-  const patch: BlockPatch = dane.patch ?? {};
+  const fields = parsed.data;
+  const patch: BlockPatch = fields.patch ?? {};
 
-  const wczytane = await loadOccurrence(supabase, dane.blockId, dane.date);
-  if (!wczytane) {
+  const loaded = await loadOccurrence(supabase, fields.blockId, fields.date);
+  if (!loaded) {
     return { ok: false, message: "Nie znaleziono tego wystąpienia." };
   }
-  const { block, occurrence } = wczytane;
+  const { block, occurrence } = loaded;
 
-  // Nowa kategoria: musi być własna i nie systemowa
   if (patch.categoryId) {
-    const { data: kategoria } = await supabase
+    const { data: category } = await supabase
       .from("categories")
       .select("id, is_system")
       .eq("id", patch.categoryId)
       .maybeSingle();
-    if (!kategoria || kategoria.is_system) {
+    if (!category || category.is_system) {
       return { ok: false, message: "Wybierz inną kategorię." };
     }
   }
 
-  // Nowy projekt: własny i spoza Kosza. Stan dowolny, bo „Cofnij” może oddać też wstrzymany albo zakończony.
+  // Any status is allowed, because Undo can bring back a project that is on hold or finished
   if (patch.project) {
-    const { data: projekt, error } = await supabase
+    const { data: project, error } = await supabase
       .from("projects")
       .select("id")
       .eq("id", patch.project.id)
       .is("deleted_at", null)
       .maybeSingle();
-    if (error) return { ok: false, message: BLAD_ZAPISU };
-    if (!projekt) return { ok: false, message: ZLY_PROJEKT };
+    if (error) return { ok: false, message: SAVE_ERROR };
+    if (!project) return { ok: false, message: INVALID_PROJECT };
   }
 
-  // Wyjątki nie mają ograniczenia w bazie, więc pilnujemy północy tutaj (przed planowaniem).
-  // Dla "tylko to" liczy się wystąpienie, dla pozostałych zakresów — sam blok.
-  if (dane.delete !== true) {
-    const minutyBloku =
+  // The database does not limit exceptions, so midnight is checked here, before planning. "Only this" looks at the
+  // occurrence, the other scopes at the block itself.
+  if (fields.delete !== true) {
+    const blockStartMin =
       Number(block.start_local.slice(11, 13)) * 60 +
       Number(block.start_local.slice(14, 16));
-    const bazowyStart =
-      dane.scope === "this" ? occurrence.startMin : minutyBloku;
-    const bazowyCzas =
-      dane.scope === "this" ? occurrence.durationMin : block.duration_min;
-    const wynikowyStart = patch.startMin ?? bazowyStart;
-    const wynikowyCzas = patch.durationMin ?? bazowyCzas;
-    if (wynikowyStart + wynikowyCzas > 1440) {
+    const baseStart =
+      fields.scope === "this" ? occurrence.startMin : blockStartMin;
+    const baseDuration =
+      fields.scope === "this" ? occurrence.durationMin : block.duration_min;
+    const finalStart = patch.startMin ?? baseStart;
+    const finalDuration = patch.durationMin ?? baseDuration;
+    if (finalStart + finalDuration > 1440) {
       return { ok: false, message: "Blok nie może przechodzić przez północ." };
     }
   }
@@ -226,9 +221,9 @@ export async function changeOccurrence(input: {
   const plan = planScopeChange({
     block,
     occurrence,
-    scope: dane.scope,
+    scope: fields.scope,
     patch,
-    delete: dane.delete,
+    delete: fields.delete,
   });
 
   if (plan.kind === "reject") {
@@ -239,19 +234,19 @@ export async function changeOccurrence(input: {
     const { error } = await supabase
       .from("block_exceptions")
       .upsert(plan.row, { onConflict: "block_id,occurrence_date" });
-    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (error) return { ok: false, message: SAVE_ERROR };
 
-    // Termin zadań wystąpienia idzie za wystąpieniem: przeniesione na inny dzień — nowy dzień,
-    // przeniesione z powrotem — znowu oryginalny. Dzięki temu zadania są w tygodniu, w którym widać blok.
-    const nowyDzien = (
+    // The due date of an occurrence's tasks follows the occurrence: the new day after a move, the original one after
+    // moving back. This keeps the tasks in the week where the block is shown.
+    const newDay = (
       plan.row.new_start_local ?? plan.row.occurrence_date
     ).slice(0, 10);
-    const { error: bladZadan } = await supabase
+    const { error: tasksError } = await supabase
       .from("tasks")
-      .update({ due_date: nowyDzien })
+      .update({ due_date: newDay })
       .eq("block_id", plan.row.block_id)
       .eq("occurrence_date", plan.row.occurrence_date);
-    if (bladZadan) return { ok: false, message: BLAD_ZAPISU };
+    if (tasksError) return { ok: false, message: SAVE_ERROR };
   }
 
   if (plan.kind === "deleteException") {
@@ -260,46 +255,45 @@ export async function changeOccurrence(input: {
       .delete()
       .eq("block_id", block.id)
       .eq("occurrence_date", plan.date);
-    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (error) return { ok: false, message: SAVE_ERROR };
 
-    // Zadania wracają na oryginalny dzień wystąpienia (jak przy przeniesieniu z powrotem)
-    const { error: bladZadan } = await supabase
+    // The tasks return to the original day of the occurrence, as when it is moved back
+    const { error: tasksError } = await supabase
       .from("tasks")
       .update({ due_date: plan.date })
       .eq("block_id", block.id)
       .eq("occurrence_date", plan.date);
-    if (bladZadan) return { ok: false, message: BLAD_ZAPISU };
+    if (tasksError) return { ok: false, message: SAVE_ERROR };
   }
 
   if (plan.kind === "deleteBlock") {
-    // Do Kosza z zadaniami, statusami i powiązaniami; cofnięte dodanie znika od razu (zadania usuwa klucz obcy)
-    if (dane.discard) {
-      const { data: usuniete, error } = await supabase.from("blocks").delete().eq("id", block.id).select("id");
-      if (error || !usuniete || usuniete.length === 0) return { ok: false, message: BLAD_ZAPISU };
+    // To the Trash with tasks, statuses and links; undoing an add deletes at once (a foreign key removes the tasks)
+    if (fields.discard) {
+      const { data: deleted, error } = await supabase.from("blocks").delete().eq("id", block.id).select("id");
+      if (error || !deleted || deleted.length === 0) return { ok: false, message: SAVE_ERROR };
     } else {
       const { error } = await supabase.rpc("trash_block", { p_id: block.id });
-      if (error) return { ok: false, message: BLAD_ZAPISU };
+      if (error) return { ok: false, message: SAVE_ERROR };
       revalidatePath("/ustawienia/kosz");
     }
   }
 
-  // Seria podzielona od tego dnia: id nowego bloku wraca w wyniku
-  let noweId: string | null = null;
-  let nowaData: IsoDate = dane.date;
+  let newId: string | null = null;
+  let newDate: IsoDate = fields.date;
   if (plan.kind === "split") {
-    // Nowe powtarzanie musi obejmować dzień, od którego dzielimy serię
-    const noweRec = patch.recurrence;
+    // The new repetition must include the day the series is split at
+    const newRecurrence = patch.recurrence;
     if (
       !plan.delete &&
-      noweRec?.until !== undefined &&
-      noweRec.until < plan.from
+      newRecurrence?.until !== undefined &&
+      newRecurrence.until < plan.from
     ) {
-      return { ok: false, message: BLAD_UNTIL };
+      return { ok: false, message: UNTIL_ERROR };
     }
     if (
       !plan.delete &&
-      noweRec &&
-      normalizeSeriesStart(plan.from, noweRec) !== plan.from
+      newRecurrence &&
+      normalizeSeriesStart(plan.from, newRecurrence) !== plan.from
     ) {
       return {
         ok: false,
@@ -312,25 +306,25 @@ export async function changeOccurrence(input: {
       p_patch: plan.patch as Json,
       p_delete: plan.delete,
     });
-    if (error) return { ok: false, message: BLAD_ZAPISU };
-    noweId = data;
-    nowaData = patch.date ?? dane.date;
+    if (error) return { ok: false, message: SAVE_ERROR };
+    newId = data;
+    newDate = patch.date ?? fields.date;
 
-    // Statusy wystąpień od dnia podziału idą do nowej serii. Błąd ignorujemy:
-    // status jest drugorzędny wobec zmiany w kalendarzu.
-    if (noweId) {
+    // Statuses from the split day on move to the new series. The error is ignored: the status matters less than the
+    // calendar change.
+    if (newId) {
       await supabase
         .from("block_statuses")
-        .update({ block_id: noweId })
+        .update({ block_id: newId })
         .eq("block_id", block.id)
         .gte("occurrence_date", plan.from);
     }
   }
 
   if (plan.kind === "deleteTasksAndCancel") {
-    // Najpierw odwołanie, potem zadania: gdy drugi zapis padnie, zostają ukryte zadania,
-    // a nie żywe wystąpienie z utraconą listą
-    const { error: blad1 } = await supabase.from("block_exceptions").upsert(
+    // Cancel first, then the tasks: if the second save fails, hidden tasks are left over instead of a live occurrence
+    // that lost its list
+    const { error: exceptionError } = await supabase.from("block_exceptions").upsert(
       {
         block_id: block.id,
         user_id: block.user_id,
@@ -339,178 +333,176 @@ export async function changeOccurrence(input: {
       },
       { onConflict: "block_id,occurrence_date" },
     );
-    if (blad1) return { ok: false, message: BLAD_ZAPISU };
+    if (exceptionError) return { ok: false, message: SAVE_ERROR };
 
-    const { error: blad2 } = await supabase
+    const { error: tasksError } = await supabase
       .from("tasks")
       .delete()
       .eq("block_id", block.id)
       .eq("occurrence_date", plan.date);
-    if (blad2) return { ok: false, message: BLAD_ZAPISU };
+    if (tasksError) return { ok: false, message: SAVE_ERROR };
   }
 
   if (plan.kind === "updateBlock") {
     const p = plan.patch;
-    const dataBloku = block.start_local.slice(0, 10);
-    const minutyBloku =
+    const blockDate = block.start_local.slice(0, 10);
+    const blockStartMin =
       Number(block.start_local.slice(11, 13)) * 60 +
       Number(block.start_local.slice(14, 16));
 
-    const nowyStart = p.startMin ?? minutyBloku;
+    const newStart = p.startMin ?? blockStartMin;
 
-    const zmiany: Database["public"]["Tables"]["blocks"]["Update"] = {
+    const changes: Database["public"]["Tables"]["blocks"]["Update"] = {
       updated_at: new Date().toISOString(),
     };
-    if (p.title !== undefined) zmiany.title = p.title;
-    if (p.categoryId !== undefined) zmiany.category_id = p.categoryId;
-    if (p.note !== undefined) zmiany.note = p.note;
-    if (p.remind !== undefined) zmiany.remind = p.remind;
-    if (p.durationMin !== undefined) zmiany.duration_min = p.durationMin;
+    if (p.title !== undefined) changes.title = p.title;
+    if (p.categoryId !== undefined) changes.category_id = p.categoryId;
+    if (p.note !== undefined) changes.note = p.note;
+    if (p.remind !== undefined) changes.remind = p.remind;
+    if (p.durationMin !== undefined) changes.duration_min = p.durationMin;
     if (p.recurrence !== undefined)
-      zmiany.recurrence = p.recurrence as Json | null;
+      changes.recurrence = p.recurrence as Json | null;
 
-    // Start zmieniamy, gdy ruszył dzień, godzina albo powtarzalność
     const rec =
       p.recurrence !== undefined
         ? p.recurrence
         : (block.recurrence as Recurrence | null);
-    let dataStartu = dataBloku;
+    let startDate = blockDate;
     if (
       p.date !== undefined ||
       p.startMin !== undefined ||
       p.recurrence !== undefined
     ) {
-      // Seria nie może zaczynać się w dniu, który do niej nie należy („duch” na starcie)
-      dataStartu = normalizeSeriesStart(p.date ?? dataBloku, rec);
-      zmiany.start_local = `${dataStartu}T${godzinaZMinut(nowyStart)}`;
+      // A series cannot start on a day that does not belong to it
+      startDate = normalizeSeriesStart(p.date ?? blockDate, rec);
+      changes.start_local = `${startDate}T${timeFromMinutes(newStart)}`;
     }
-    if (rec?.until !== undefined && rec.until < dataStartu) {
-      return { ok: false, message: BLAD_UNTIL };
+    if (rec?.until !== undefined && rec.until < startDate) {
+      return { ok: false, message: UNTIL_ERROR };
     }
 
-    // Projekt przed blokiem: po błędzie ponowienie nie może przesunąć serii drugi raz
+    // The project goes before the block: a retry after an error must not move the series twice
     if (p.project !== undefined) {
-      const { error: bladProjektu } = await supabase.rpc("set_block_project", {
+      const { error: projectError } = await supabase.rpc("set_block_project", {
         p_block: block.id,
         p_project: p.project?.id ?? null,
         p_origin: p.project?.origin ?? null,
       });
-      if (bladProjektu) return { ok: false, message: BLAD_ZAPISU };
+      if (projectError) return { ok: false, message: SAVE_ERROR };
     }
 
-    const { data: zmienione, error } = await supabase
+    const { data: updated, error } = await supabase
       .from("blocks")
-      .update(zmiany)
+      .update(changes)
       .eq("id", block.id)
       .select("id");
-    if (error || !zmienione || zmienione.length === 0) {
-      return { ok: false, message: BLAD_ZAPISU };
+    if (error || !updated || updated.length === 0) {
+      return { ok: false, message: SAVE_ERROR };
     }
 
-    // Gdzie jest teraz edytowane wystąpienie: seria przesuwa się o tyle dni, o ile jej początek, a dzień spoza nowego
-    // wzoru przechodzi na najbliższy, który do niego należy
-    if (rec === null) nowaData = dataStartu;
+    // Where the edited occurrence is now: the series moves by as many days as its start, and a day outside the new
+    // pattern goes to the nearest one that belongs to it
+    if (rec === null) newDate = startDate;
     else {
-      const przesunieta = addDays(dane.date, Math.round((Date.parse(p.date ?? dataBloku) - Date.parse(dataBloku)) / 86_400_000));
-      const seria = { ...block, start_local: zmiany.start_local ?? block.start_local, recurrence: rec as Json };
-      nowaData = expandOccurrences([seria], [], przesunieta, addDays(przesunieta, 7))[0]?.key.slice(-10) ?? przesunieta;
+      const shifted = addDays(fields.date, Math.round((Date.parse(p.date ?? blockDate) - Date.parse(blockDate)) / 86_400_000));
+      const series = { ...block, start_local: changes.start_local ?? block.start_local, recurrence: rec as Json };
+      newDate = expandOccurrences([series], [], shifted, addDays(shifted, 7))[0]?.key.slice(-10) ?? shifted;
     }
 
-    // Zadania z datami, które nie są już wystąpieniami zmienionej serii, są usuwane
-    // (zadanie nie istnieje poza blokiem).
-    if (zmiany.start_local !== undefined || zmiany.recurrence !== undefined) {
-      const { data: zadania } = await supabase
+    // Tasks on dates that are no longer occurrences of the changed series are deleted (a task does not exist without
+    // its block)
+    if (changes.start_local !== undefined || changes.recurrence !== undefined) {
+      const { data: tasks } = await supabase
         .from("tasks")
         .select("id, occurrence_date")
         .eq("block_id", block.id);
-      const przypiete = zadania ?? [];
-      // Blok jednorazowy przesunięty na inny dzień: zadania idą z nim
-      const przesunietyJednorazowy =
+      const pinned = tasks ?? [];
+      const oneOffMoved =
         block.recurrence === null &&
-        zmiany.recurrence === undefined &&
-        dataStartu !== dataBloku;
-      if (przesunietyJednorazowy) {
-        // Status idzie za blokiem pod nową datę. Błąd ignorujemy:
-        // status jest drugorzędny wobec zmiany w kalendarzu.
+        changes.recurrence === undefined &&
+        startDate !== blockDate;
+      if (oneOffMoved) {
+        // The status follows the block to the new date. The error is ignored: the status matters less than the calendar
+        // change.
         await supabase
           .from("block_statuses")
-          .update({ occurrence_date: dataStartu })
+          .update({ occurrence_date: startDate })
           .eq("block_id", block.id)
-          .eq("occurrence_date", dataBloku);
-        if (przypiete.length > 0) {
-          const { error: bladPrzesuniecia } = await supabase
+          .eq("occurrence_date", blockDate);
+        if (pinned.length > 0) {
+          const { error: moveError } = await supabase
             .from("tasks")
-            .update({ occurrence_date: dataStartu, due_date: dataStartu })
+            .update({ occurrence_date: startDate, due_date: startDate })
             .eq("block_id", block.id);
-          if (bladPrzesuniecia) return { ok: false, message: BLAD_ZAPISU };
+          if (moveError) return { ok: false, message: SAVE_ERROR };
         }
-      } else if (przypiete.length > 0) {
-        const daty = przypiete.map((z) => z.occurrence_date).sort();
-        const nowyBlok = {
+      } else if (pinned.length > 0) {
+        const dates = pinned.map((t) => t.occurrence_date).sort();
+        const newBlock = {
           ...block,
-          start_local: zmiany.start_local ?? block.start_local,
+          start_local: changes.start_local ?? block.start_local,
           recurrence:
-            zmiany.recurrence === undefined
+            changes.recurrence === undefined
               ? block.recurrence
-              : zmiany.recurrence,
+              : changes.recurrence,
         };
-        const dniSerii = new Set(
-          expandOccurrences([nowyBlok], [], daty[0], daty[daty.length - 1]).map(
+        const seriesDays = new Set(
+          expandOccurrences([newBlock], [], dates[0], dates[dates.length - 1]).map(
             (o) => o.key.slice(-10),
           ),
         );
-        const doUsuniecia = przypiete
-          .filter((z) => !dniSerii.has(z.occurrence_date))
-          .map((z) => z.id);
-        if (doUsuniecia.length > 0) {
-          const { error: bladUsuniecia } = await supabase
+        const toDelete = pinned
+          .filter((t) => !seriesDays.has(t.occurrence_date))
+          .map((t) => t.id);
+        if (toDelete.length > 0) {
+          const { error: deleteError } = await supabase
             .from("tasks")
             .delete()
-            .in("id", doUsuniecia);
-          if (bladUsuniecia) return { ok: false, message: BLAD_ZAPISU };
+            .in("id", toDelete);
+          if (deleteError) return { ok: false, message: SAVE_ERROR };
         }
       }
 
-      // Seria zamieniona w blok jednorazowy: kasujemy WSZYSTKIE wyjątki (jak split w SQL),
-      // bo odwołanie z dnia bloku by go ukryło, a zmiana nadpisałaby jego godzinę i tytuł
-      const jednorazowy = zmiany.recurrence === null;
-      if (jednorazowy) {
-        const { error: bladWyjatkow } = await supabase
+      // A series turned into a one-off block loses ALL its exceptions (like the split in SQL): a cancellation on the
+      // block's day would hide it, and a change would overwrite its time and title
+      const becameOneOff = changes.recurrence === null;
+      if (becameOneOff) {
+        const { error: exceptionsError } = await supabase
           .from("block_exceptions")
           .delete()
           .eq("block_id", block.id);
-        if (bladWyjatkow) return { ok: false, message: BLAD_ZAPISU };
+        if (exceptionsError) return { ok: false, message: SAVE_ERROR };
       }
 
-      // Wyjątki z dni, które nie należą już do serii (np. po przesunięciu na inny dzień tygodnia),
-      // kasujemy — i odwołane, i zmienione — żeby nie wróciły przy kolejnej zmianie serii
-      const { data: wyjatki } = await supabase
+      // Exceptions on days that no longer belong to the series are deleted, both cancelled and modified, so that they
+      // do not come back with the next change of the series
+      const { data: exceptions } = await supabase
         .from("block_exceptions")
         .select("occurrence_date")
         .eq("block_id", block.id);
-      if (!jednorazowy && wyjatki && wyjatki.length > 0) {
-        const daty = wyjatki.map((w) => w.occurrence_date).sort();
-        const nowyBlok = {
+      if (!becameOneOff && exceptions && exceptions.length > 0) {
+        const dates = exceptions.map((e) => e.occurrence_date).sort();
+        const newBlock = {
           ...block,
-          start_local: zmiany.start_local ?? block.start_local,
+          start_local: changes.start_local ?? block.start_local,
           recurrence:
-            zmiany.recurrence === undefined
+            changes.recurrence === undefined
               ? block.recurrence
-              : zmiany.recurrence,
+              : changes.recurrence,
         };
-        const dniSerii = new Set(
-          expandOccurrences([nowyBlok], [], daty[0], daty[daty.length - 1]).map(
+        const seriesDays = new Set(
+          expandOccurrences([newBlock], [], dates[0], dates[dates.length - 1]).map(
             (o) => o.key.slice(-10),
           ),
         );
-        const sieroty = daty.filter((d) => !dniSerii.has(d));
-        if (sieroty.length > 0) {
-          const { error: bladWyjatkow } = await supabase
+        const orphans = dates.filter((d) => !seriesDays.has(d));
+        if (orphans.length > 0) {
+          const { error: exceptionsError } = await supabase
             .from("block_exceptions")
             .delete()
             .eq("block_id", block.id)
-            .in("occurrence_date", sieroty);
-          if (bladWyjatkow) return { ok: false, message: BLAD_ZAPISU };
+            .in("occurrence_date", orphans);
+          if (exceptionsError) return { ok: false, message: SAVE_ERROR };
         }
       }
     }
@@ -523,12 +515,12 @@ export async function changeOccurrence(input: {
   revalidatePath("/nauka/kursy");
   revalidatePath("/projekty");
   revalidatePath("/projekty/[id]", "page");
-  return { ok: true, ...(noweId && { id: noweId }), ...(nowaData !== dane.date && { date: nowaData }) };
+  return { ok: true, ...(newId && { id: newId }), ...(newDate !== fields.date && { date: newDate }) };
 }
 
-// Zajęte terminy dla okna „Zostaw albo przenieś” z kalendarza: jak na Dziś — wszystkie wystąpienia
-// (bez filtra kategorii) i treningi od dziś do dziś+6 w strefie profilu, bez przenoszonego wystąpienia albo treningu.
-// Z `day` (okno planu treningu) tylko ten dzień i sąsiednie, bo blok może przechodzić przez północ.
+// Busy times for the "leave or move" dialog, as on Today: all occurrences (no category filter) and workouts from today
+// to today+6 in the profile time zone, without the moved occurrence or workout. With `day` (the workout plan dialog)
+// only that day and its neighbours, because a block can cross midnight.
 export async function loadMoveBusy(
   excludeKey: string | null,
   day?: IsoDate,
@@ -541,23 +533,23 @@ export async function loadMoveBusy(
   if ((excludeKey !== null && typeof excludeKey !== "string") || (day !== undefined && !isoDateSchema.safeParse(day).success))
     return { ok: false };
   try {
-    const profil = await loadCalendarProfile(supabase, user.id);
-    const dzis = todayIso(profil.timezone);
-    const nowMin = minutesNow(profil.timezone);
-    const od = day ? addDays(day, -1) : dzis;
-    const koniec = addDays(day ?? dzis, day ? 1 : 6);
-    const dane = await loadCalendar(supabase, user.id, { from: od, to: koniec }, profil, dzis, {
+    const profile = await loadCalendarProfile(supabase, user.id);
+    const today = todayIso(profile.timezone);
+    const nowMin = minutesNow(profile.timezone);
+    const from = day ? addDays(day, -1) : today;
+    const end = addDays(day ?? today, day ? 1 : 6);
+    const calendar = await loadCalendar(supabase, user.id, { from, to: end }, profile, today, {
       allWorkouts: true,
     });
     return {
       ok: true,
       busy: [
-        ...expandOccurrences(dane.blocks, dane.exceptions, od, koniec)
+        ...expandOccurrences(calendar.blocks, calendar.exceptions, from, end)
           .filter((o) => o.key !== excludeKey)
           .map((o) => ({ title: o.title, day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
-        // Niezrobiony trening nie zajmuje terminu
-        ...dane.sport
-          .filter((i) => sportStatus(i, { today: dzis, nowMin }) !== "missed" && i.key !== excludeKey)
+        // A missed workout does not take up time
+        ...calendar.sport
+          .filter((i) => sportStatus(i, { today, nowMin }) !== "missed" && i.key !== excludeKey)
           .map((i) => ({ title: i.title, day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
       ],
     };

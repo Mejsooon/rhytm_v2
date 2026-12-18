@@ -7,7 +7,7 @@ import { Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MIESIACE_DOP } from "@/features/calendar/pl";
+import { MONTHS_GENITIVE } from "@/features/calendar/pl";
 import { FOOTER } from "@/features/food/plate";
 import { LINK } from "@/features/learn/courses-side";
 import { HEADER, PANEL } from "@/features/projects/portfolio-side";
@@ -25,7 +25,7 @@ const TH =
 const TD = "h-[52px] border-t border-black/[.07] px-3 py-0 group-first/row:border-t-0 first:pl-6 last:pr-6 last:pl-0";
 const NUMBER = "block truncate font-mono text-[12.5px] leading-5 font-normal tabular-nums";
 const CAPTION = "block truncate text-xs leading-4 text-muted-foreground";
-const monthText = (d: string) => `${MIESIACE_DOP[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+const monthText = (d: string) => `${MONTHS_GENITIVE[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 
 export function TripsTable({
   split,

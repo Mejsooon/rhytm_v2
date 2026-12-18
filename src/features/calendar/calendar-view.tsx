@@ -1,8 +1,5 @@
 "use client";
 
-// Klientowy korzeń kalendarza: nagłówek z warstwami i wybrany widok.
-// Web: tydzień i dzień to siatka godzin, miesiąc to MonthGrid, ?widok=agenda to AgendaView (7 dni tygodnia).
-// Kalendarz wypełnia całe okno: strona się nie przewija, przewija się tylko siatka.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,7 +25,7 @@ import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
 import { BlockPopover } from "./block-popover";
 import { CalendarHeader } from "./calendar-header";
 import { toast } from "sonner";
-import { DOMYSLNE_USTAWIENIA, type CalendarSettings } from "./settings";
+import { DEFAULT_SETTINGS, type CalendarSettings } from "./settings";
 import { saveCalendarSettings } from "./settings-actions";
 import { DeleteBlockDialog } from "./delete-block-dialog";
 import type { DragResult } from "./drag";
@@ -61,13 +58,13 @@ import { PageDatePopover } from "./page-date-popover";
 import { RenewalPopover } from "./renewal-popover";
 import { TermPopover } from "./term-popover";
 import { TrainingPopover } from "./training-popover";
-import { bezDrugiejCzesci, terminDlugo, tripBars, tripBlocks, type SkippedItem, type TripBlock } from "./trip-model";
+import { withoutSecondPart, longDateRange, tripBars, tripBlocks, type SkippedItem, type TripBlock } from "./trip-model";
 import { TripPopover } from "./trip-popover";
 import { ScopeDialog } from "./scope-dialog";
 import {
   planScopeChange,
-  ZMIANA_DNIA_NIE_DLA_NASTEPNYCH,
-  ZMIANA_DNIA_TYLKO_TYGODNIOWA,
+  DAY_CHANGE_NOT_FOLLOWING,
+  DAY_CHANGE_WEEKLY_ONLY,
   type BlockPatch,
   type Scope,
 } from "./scope";
@@ -76,392 +73,367 @@ import { useCalendarStore, type CalendarChange } from "./use-calendar-store";
 import { isHiddenByJob, useDeferredDelete } from "./use-deferred-delete";
 import { viewRange, weekdayOf, type CalendarView } from "./view-range";
 
-// Krótkie nazwy dni (makieta): toast „przeniesiony na czw. 09:00” i okno zakresu „nowy dzień: czw.”
-const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+const WEEKDAYS_SHORT = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 
-function godzina(minuty: number): string {
-  const h = String(Math.floor(minuty / 60)).padStart(2, "0");
-  const m = String(minuty % 60).padStart(2, "0");
+function timeText(minutes: number): string {
+  const h = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const m = String(minutes % 60).padStart(2, "0");
   return `${h}:${m}`;
 }
 
-// Bez odnowień (stała, żeby tożsamość danych nie zmieniała się co render)
-const BEZ_ODNOWIEN: RenewalsData = { items: [], sources: [] };
+// A constant, so that the identity of the data does not change on every render
+const NO_RENEWALS: RenewalsData = { items: [], sources: [] };
 
-// Otwarte okno kalendarza; okna nie zmieniają adresu, więc widok i data zostają jak były
-type Okno =
-  | { typ: "wpis"; date: IsoDate; startMin: number }
+type OpenDialog =
+  | { type: "entry"; date: IsoDate; startMin: number }
   | {
-      typ: "blok";
+      type: "block";
       mode: "create" | "edit";
       initial: BlockDialogInitial;
     }
-  | { typ: "usun"; occurrence: Occurrence }
-  // Przeciągnięty blok cykliczny czeka na wybór zakresu zmiany
-  | { typ: "przeciagniecie"; occurrence: Occurrence; wynik: DragResult };
+  | { type: "delete"; occurrence: Occurrence }
+  // A dragged recurring block waits for the scope of the change
+  | { type: "drag"; occurrence: Occurrence; result: DragResult };
 
 export function CalendarView({
   view,
   date,
-  today: dzisSerwera,
-  nowMinutes: terazSerwera,
-  data: daneSerwera,
+  today: serverToday,
+  nowMinutes: serverNow,
+  data: serverData,
   newBlock = null,
-  renewals: odnowieniaSerwera = BEZ_ODNOWIEN,
-  terms: terminy = [],
-  pageDates: datyStron = [],
-  settings = DOMYSLNE_USTAWIENIA,
+  renewals: serverRenewals = NO_RENEWALS,
+  terms = [],
+  pageDates: serverPageDates = [],
+  settings = DEFAULT_SETTINGS,
   agenda = false,
 }: {
   view: CalendarView;
   date: IsoDate;
   today: IsoDate;
-  // Aktualna godzina w strefie profilu, liczona na serwerze; użyją jej widoki z linią „teraz”
   nowMinutes: number;
   data: CalendarData;
-  // ?nowy=blok&data&godzina&tytul albo ?projekt=<id> (z projektem i kategorią) — okno nowego bloku otwarte od razu
   newBlock?: { date: IsoDate; startMin: number; title: string; categoryId?: string | null; project?: BlockProject } | null;
-  // Odnowienia subskrypcji z loadRenewals (dzień, tydzień, miesiąc)
   renewals?: RenewalsData;
-  // Terminy kursów z loadTerms: zawsze widoczne, niezależnie od warstwy „Odnowienia”
   terms?: TermItem[];
-  // Daty ze Stron z loadPageDates (warstwa „Strony”)
   pageDates?: PageDate[];
-  // Ustawienia i warstwy z profilu
   settings?: CalendarSettings;
-  // ?widok=agenda (zakładka „Agenda”); `view` daje wtedy zakres danych i krok strzałek
   agenda?: boolean;
 }) {
   const router = useRouter();
-  // Warstwy przełączają się od razu; nowe dane z serwera (Activity trzyma stan trasy) je zastępują
-  const [warstwy, setWarstwy] = useState(settings);
-  const [warstwyDla, setWarstwyDla] = useState(settings);
-  if (warstwyDla !== settings) {
-    setWarstwyDla(settings);
-    setWarstwy(settings);
+  const [layers, setLayers] = useState(settings);
+  const [layersFor, setLayersFor] = useState(settings);
+  if (layersFor !== settings) {
+    setLayersFor(settings);
+    setLayers(settings);
   }
-  // `wartosc` podaje „Cofnij” po „Ukryj odnowienia” i „Ukryj daty ze Stron” (domknięcie toastu widzi stare warstwy)
-  async function przelaczWarstwe(
-    pole: "showSport" | "showRenewals" | "showPages",
-    wartosc = !warstwy[pole],
+  // `value` is passed by Undo after "Ukryj odnowienia" and "Ukryj daty ze Stron" (the toast closure sees the old
+  // layers)
+  async function toggleLayer(
+    setting: "showSport" | "showRenewals" | "showPages",
+    value = !layers[setting],
   ) {
-    setWarstwy((w) => ({ ...w, [pole]: wartosc }));
-    let udane = false;
+    setLayers((current) => ({ ...current, [setting]: value }));
+    let saved = false;
     try {
-      udane = (await saveCalendarSettings({ [pole]: wartosc })).ok;
+      saved = (await saveCalendarSettings({ [setting]: value })).ok;
     } catch {}
-    if (!udane) {
-      setWarstwy((w) => ({ ...w, [pole]: !wartosc }));
+    if (!saved) {
+      setLayers((current) => ({ ...current, [setting]: !value }));
       toast.error("Nie udało się zapisać. Spróbuj ponownie.");
     }
   }
-  // „Ukryj…” w dymku: wpis, na który wróciłby fokus, znika razem z warstwą, więc fokus bierze jej przełącznik w nagłówku
-  function ukryjWarstwe(pole: "showRenewals" | "showPages", nazwa: string) {
-    setOdnowienie(null);
-    void przelaczWarstwe(pole, false);
-    toast(`Ukryto warstwę „${nazwa}”`, { action: { label: "Cofnij", onClick: () => void przelaczWarstwe(pole, true) } });
-    window.setTimeout(() => document.querySelector<HTMLElement>(`[role="switch"][aria-label="${nazwa}"]`)?.focus());
+  // The entry the focus would return to disappears with its layer, so the focus goes to the layer switch in the header
+  function hideLayer(setting: "showRenewals" | "showPages", name: string) {
+    setOpenEntry(null);
+    void toggleLayer(setting, false);
+    toast(`Ukryto warstwę „${name}”`, { action: { label: "Cofnij", onClick: () => void toggleLayer(setting, true) } });
+    window.setTimeout(() => document.querySelector<HTMLElement>(`[role="switch"][aria-label="${name}"]`)?.focus());
   }
-  // Odnowienia siedzą w danych magazynu, żeby przełączanie źródła było optymistyczne jak kategorie
-  const wejscie = useMemo(
-    () => ({ ...daneSerwera, renewals: odnowieniaSerwera }),
-    [daneSerwera, odnowieniaSerwera],
+  // Renewals are part of the store data, so that toggling a source is optimistic like a category
+  const storeData = useMemo(
+    () => ({ ...serverData, renewals: serverRenewals }),
+    [serverData, serverRenewals],
   );
-  const { data, applyOptimistic } = useCalendarStore(wejscie);
-  // Usunięcie bloku z „Cofnij” przez 5 s: blok znika od razu, akcja rusza po czasie
-  const odroczone = useDeferredDelete({
+  const { data, applyOptimistic } = useCalendarStore(storeData);
+  const deferredDelete = useDeferredDelete({
     commit: (j) => changeOccurrence({ blockId: j.blockId, date: j.date, scope: j.scope, delete: true }),
   });
   const { weekStart } = data.profile;
 
-  // Zegar: start z wartości serwera (bez rozjazdu hydracji), potem co minutę w strefie profilu.
-  // Po północy „dziś” przechodzi na nowy dzień. Nowe wartości z serwera zastępują zegar.
-  const [zegar, setZegar] = useState({
-    today: dzisSerwera,
-    nowMinutes: terazSerwera,
+  // The clock starts from the server value (no hydration mismatch), then ticks every minute in the profile time zone
+  const [now, setNow] = useState({
+    today: serverToday,
+    nowMinutes: serverNow,
   });
-  const [zegarDla, setZegarDla] = useState(`${dzisSerwera}|${terazSerwera}`);
-  if (zegarDla !== `${dzisSerwera}|${terazSerwera}`) {
-    setZegarDla(`${dzisSerwera}|${terazSerwera}`);
-    setZegar({ today: dzisSerwera, nowMinutes: terazSerwera });
+  const [nowFor, setNowFor] = useState(`${serverToday}|${serverNow}`);
+  if (nowFor !== `${serverToday}|${serverNow}`) {
+    setNowFor(`${serverToday}|${serverNow}`);
+    setNow({ today: serverToday, nowMinutes: serverNow });
   }
-  const strefa = data.profile.timezone;
+  const timeZone = data.profile.timezone;
   useEffect(() => {
     const id = window.setInterval(() => {
-      setZegar({ today: todayIso(strefa), nowMinutes: minutesNow(strefa) });
+      setNow({ today: todayIso(timeZone), nowMinutes: minutesNow(timeZone) });
     }, 60_000);
     return () => window.clearInterval(id);
-  }, [strefa]);
-  const { today, nowMinutes } = zegar;
-  // Agenda to 7 dni widocznego tygodnia; inne widoki wg view-range
-  const zakres = useMemo(
+  }, [timeZone]);
+  const { today, nowMinutes } = now;
+  const range = useMemo(
     () => viewRange(agenda ? "tydzien" : view, date, weekStart),
     [agenda, view, date, weekStart],
   );
 
-  // Wybrany blok: klucz wystąpienia i element, przy którym otwiera się dymek
-  const [wybrany, setWybrany] = useState<string | null>(null);
-  // Otwarte odnowienie, termin kursu, data ze Stron albo wpis wyjazdu (klucze się nie krzyżują): klucz i kliknięty wpis (kotwica dymku)
-  const [odnowienie, setOdnowienie] = useState<{
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  // The open renewal, course term, Pages date or trip entry (their keys do not overlap) with the clicked element, which
+  // is the popover anchor
+  const [openEntry, setOpenEntry] = useState<{
     key: string;
     anchor: HTMLElement;
   } | null>(null);
-  // Przejście na inną stronę (np. „Otwórz wyjazd”) zamyka dymki: <Activity> trzyma opuszczony ekran razem ze stanem
+  // Going to another page (for example "Otwórz wyjazd") closes the popovers: <Activity> keeps the screen left behind
+  // together with its state
   useLayoutEffect(
     () => () => {
-      setWybrany(null);
-      setOdnowienie(null);
+      setSelectedKey(null);
+      setOpenEntry(null);
     },
     [],
   );
-  // Okno nowego wpisu / bloku / kategorii / usuwania (naraz tylko jedno) i kotwica dymku „Nowy wpis”
-  const [okno, setOkno] = useState<Okno | null>(null);
-  const [kotwicaWpisu, setKotwicaWpisu] = useState<HTMLElement | null>(null);
-  // Miejsce, w którym blok stoi po puszczeniu, zanim zapis się skończy (albo „Anuluj” go cofnie)
-  // Blok w oknie „Zostaw albo przenieś” (z „Niezrobione” w dymku)
-  // busy: zajęte terminy z serwera (dziś..dziś+6, wszystkie kategorie), wczytane przy otwarciu okna
-  const [przenoszony, setPrzenoszony] = useState<{ block: TodayBlock; busy: Busy[] } | null>(null);
-  const [podgladBloku, setPodgladBloku] = useState<
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const [entryAnchor, setEntryAnchor] = useState<HTMLElement | null>(null);
+  // The block in the "leave or move" dialog; busy: busy times from the server (today to today+6, all categories)
+  const [moving, setMoving] = useState<{ block: TodayBlock; busy: Busy[] } | null>(null);
+  const [blockPreview, setBlockPreview] = useState<
     ({ key: string } & DragResult) | null
   >(null);
-  // Nowe dane serwera (np. po podziale serii) zastępują podgląd (stan ustawiany w renderze)
-  const [daneDla, setDaneDla] = useState(daneSerwera);
-  if (daneDla !== daneSerwera) {
-    setDaneDla(daneSerwera);
-    setPodgladBloku(null);
+  // New server data (for example after a series split) replaces the preview
+  const [dataFor, setDataFor] = useState(serverData);
+  if (dataFor !== serverData) {
+    setDataFor(serverData);
+    setBlockPreview(null);
   }
-  // Zmiana widoku albo dnia zamyka dymek (stan ustawiany w renderze, jak w store)
-  const [widokDla, setWidokDla] = useState(`${view}|${date}|${agenda}`);
-  if (widokDla !== `${view}|${date}|${agenda}`) {
-    setWidokDla(`${view}|${date}|${agenda}`);
-    setWybrany(null);
-    setOdnowienie(null);
-    setOkno((o) => (o?.typ === "wpis" ? null : o));
+  const [viewFor, setViewFor] = useState(`${view}|${date}|${agenda}`);
+  if (viewFor !== `${view}|${date}|${agenda}`) {
+    setViewFor(`${view}|${date}|${agenda}`);
+    setSelectedKey(null);
+    setOpenEntry(null);
+    setDialog((current) => (current?.type === "entry" ? null : current));
   }
 
-  const wystapienia = useMemo(
+  const occurrences = useMemo(
     () =>
-      expandOccurrences(data.blocks, data.exceptions, zakres.from, zakres.to),
-    [data.blocks, data.exceptions, zakres.from, zakres.to],
+      expandOccurrences(data.blocks, data.exceptions, range.from, range.to),
+    [data.blocks, data.exceptions, range.from, range.to],
   );
 
-  const ukryte = useMemo(
-    () => new Set(data.categories.filter((k) => k.hidden).map((k) => k.id)),
+  const hiddenCategories = useMemo(
+    () => new Set(data.categories.filter((c) => c.hidden).map((c) => c.id)),
     [data.categories],
   );
-  // Stała tożsamość między renderami (zależność statusów poniżej)
-  const widoczne = useMemo(
+  // A stable identity between renders, because the statuses below depend on it
+  const visibleOccurrences = useMemo(
     () =>
-      wystapienia.filter(
+      occurrences.filter(
         (o) =>
-          (!o.categoryId || !ukryte.has(o.categoryId)) &&
-          !odroczone.hidden.some((j) => isHiddenByJob(o, j)),
+          (!o.categoryId || !hiddenCategories.has(o.categoryId)) &&
+          !deferredDelete.hidden.some((j) => isHiddenByJob(o, j)),
       ),
-    [wystapienia, ukryte, odroczone.hidden],
+    [occurrences, hiddenCategories, deferredDelete.hidden],
   );
-  // Nawyki w widocznych wystąpieniach, zawsze z bieżących odhaczeń
-  const nawykiBlokow = useMemo(
+  const blockHabits = useMemo(
     () =>
       habitItemsByOccurrence({
-        occurrences: widoczne,
+        occurrences: visibleOccurrences,
         habits: data.habits?.habits ?? [],
         checks: data.habits?.checks ?? new Map(),
         today,
         weekStart,
       }),
-    [widoczne, data.habits, today, weekStart],
+    [visibleOccurrences, data.habits, today, weekStart],
   );
-  // Status każdego widocznego wystąpienia (jak w Dziś), po kluczu `blockId:origDate`.
-  // Siatka dostaje go jako prop `statuses`, dymek bloku jako odznakę.
-  const statusy = useMemo(
+  const statusByKey = useMemo(
     () =>
       new Map(
         buildTodayBlocks({
-          occurrences: widoczne,
+          occurrences: visibleOccurrences,
           tasks: data.tasks,
           statuses: data.statuses,
           today,
           nowMin: nowMinutes,
           since: data.statusSince,
-          habitItems: nawykiBlokow,
+          habitItems: blockHabits,
         }).map((b) => [b.key, b]),
       ),
-    [widoczne, data.tasks, data.statuses, today, nowMinutes, data.statusSince, nawykiBlokow],
+    [visibleOccurrences, data.tasks, data.statuses, today, nowMinutes, data.statusSince, blockHabits],
   );
-  // Warstwa „Treningi” chowa tylko wpisy z modułu Sport, nie bloki
-  const treningi = warstwy.showSport ? data.sport : [];
+  const workouts = layers.showSport ? data.sport : [];
 
-  // Odnowienia widocznych źródeł (ukrycie źródła chowa je bez ponownego wczytania)
-  const zrodla = data.renewals?.sources ?? [];
-  const pokazaneZrodla = new Set(
-    zrodla.filter((z) => z.shown).map((z) => z.fieldId),
+  const sources = data.renewals?.sources ?? [];
+  const shownSources = new Set(
+    sources.filter((s) => s.shown).map((s) => s.fieldId),
   );
-  const odnowienia = (data.renewals?.items ?? []).filter(
-    (i) => warstwy.showRenewals && pokazaneZrodla.has(i.fieldId),
+  const renewals = (data.renewals?.items ?? []).filter(
+    (i) => layers.showRenewals && shownSources.has(i.fieldId),
   );
-  const otwarteOdnowienie = odnowienie
-    ? odnowienia.find((i) => i.key === odnowienie.key)
+  const openRenewal = openEntry
+    ? renewals.find((i) => i.key === openEntry.key)
     : undefined;
-  // Wyjazdy: wpisy w zakresie i zajęcia, które pomijają (bez ukrytych kategorii i wyłączonej warstwy „Treningi”)
-  const wyjazdy = data.trips;
-  const wpisyWyjazdow = useMemo(
-    () => wyjazdy?.trips.flatMap((t) => tripEvents(t, zakres.from, zakres.to, wyjazdy.context)) ?? [],
-    [wyjazdy, zakres.from, zakres.to],
+  const tripCalendar = data.trips;
+  const tripEntries = useMemo(
+    () => tripCalendar?.trips.flatMap((t) => tripEvents(t, range.from, range.to, tripCalendar.context)) ?? [],
+    [tripCalendar, range.from, range.to],
   );
-  const paskiWyjazdow = wpisyWyjazdow.filter((e) => e.kind === "bar");
-  const zaplac = wpisyWyjazdow.filter((e) => e.kind === "due");
-  const blokiWyjazdow = tripBlocks(wpisyWyjazdow);
-  const pominiete = Object.entries(wyjazdy?.skips ?? {}).flatMap(([tripId, lista]) =>
-    lista.flatMap((s): SkippedItem[] => {
-      const [rodzaj, id] = s.key.split(":");
-      const training = rodzaj === "t";
-      const kategoria = data.blocks.find((b) => b.id === id)?.category_id;
-      if (training ? !warstwy.showSport : kategoria && ukryte.has(kategoria)) return [];
-      return [{ ...s, tripId, training, durationMin: s.endMin - s.startMin, categoryName: data.categories.find((k) => k.id === kategoria)?.name ?? null }];
+  const tripBarEntries = tripEntries.filter((e) => e.kind === "bar");
+  const dueEntries = tripEntries.filter((e) => e.kind === "due");
+  const tripEntryBlocks = tripBlocks(tripEntries);
+  const skippedItems = Object.entries(tripCalendar?.skips ?? {}).flatMap(([tripId, items]) =>
+    items.flatMap((s): SkippedItem[] => {
+      const [kind, id] = s.key.split(":");
+      const training = kind === "t";
+      const categoryId = data.blocks.find((b) => b.id === id)?.category_id;
+      if (training ? !layers.showSport : categoryId && hiddenCategories.has(categoryId)) return [];
+      return [{ ...s, tripId, training, durationMin: s.endMin - s.startMin, categoryName: data.categories.find((c) => c.id === categoryId)?.name ?? null }];
     }),
   );
-  // Wyjazdy z odsłoniętymi pominiętymi zajęciami („Pokaż pominięte” w dymku paska)
-  const [odsloniete, setOdsloniete] = useState<string[]>([]);
-  const pokazanePominiete = pominiete.filter((s) => odsloniete.includes(s.tripId) && s.date >= zakres.from && s.date <= zakres.to);
-  // W agendzie klucz paska ma dopisany dzień („trip:<id>|<data>”)
-  const kluczWyjazdu = odnowienie?.key.split("|")[0];
-  const otwartyWpis = wpisyWyjazdow.find((e) => e.key === kluczWyjazdu);
-  const otwartyPominiety = pokazanePominiete.find((s) => s.key === kluczWyjazdu);
-  const wyjazdDymku = wyjazdy?.trips.find((t) => t.trip.id === (otwartyWpis ?? otwartyPominiety)?.tripId);
-  // Odnowienie zniknęło (ukryte źródło, nowe dane): dymek się zamyka i nie wraca po ponownym pokazaniu
-  const otwartyTermin = odnowienie
-    ? terminy.find((t) => t.key === odnowienie.key)
+  const [revealedTrips, setRevealedTrips] = useState<string[]>([]);
+  const shownSkipped = skippedItems.filter((s) => revealedTrips.includes(s.tripId) && s.date >= range.from && s.date <= range.to);
+  // In the agenda the bar key has the day added ("trip:<id>|<date>")
+  const tripEntryKey = openEntry?.key.split("|")[0];
+  const openTripEntry = tripEntries.find((e) => e.key === tripEntryKey);
+  const openSkipped = shownSkipped.find((s) => s.key === tripEntryKey);
+  const popoverTrip = tripCalendar?.trips.find((t) => t.trip.id === (openTripEntry ?? openSkipped)?.tripId);
+  // When the entry is gone (a hidden source, new data) the popover closes and does not come back when it is shown again
+  const openTerm = openEntry
+    ? terms.find((t) => t.key === openEntry.key)
     : undefined;
-  const daty = warstwy.showPages ? datyStron : [];
-  const otwartaData = odnowienie && daty.find((p) => p.key === odnowienie.key);
-  if (odnowienie && !otwarteOdnowienie && !otwartyTermin && !otwartaData && !wyjazdDymku) setOdnowienie(null);
+  const shownPageDates = layers.showPages ? serverPageDates : [];
+  const openPageDate = openEntry && shownPageDates.find((p) => p.key === openEntry.key);
+  if (openEntry && !openRenewal && !openTerm && !openPageDate && !popoverTrip) setOpenEntry(null);
 
-  // Klik w odnowienie: zamyka dymek bloku i „Nowy wpis”; ponowny klik w ten sam wpis zamyka dymek
-  function kliknieteOdnowienie(item: { key: string }, anchor: HTMLElement) {
-    setWybrany(null);
-    setOkno((o) => (o?.typ === "wpis" ? null : o));
-    setOdnowienie((w) =>
-      w?.key === item.key ? null : { key: item.key, anchor },
+  function clickEntry(item: { key: string }, anchor: HTMLElement) {
+    setSelectedKey(null);
+    setDialog((current) => (current?.type === "entry" ? null : current));
+    setOpenEntry((current) =>
+      current?.key === item.key ? null : { key: item.key, anchor },
     );
   }
 
-  // Wpis wyjazdu kliknięty w miesiącu: link prowadzi do tygodnia i tam otwiera się jego dymek (jak w makiecie)
-  const poPrzejsciu = useRef<string | null>(null);
+  // A trip entry clicked in the month: the link leads to the week, where its popover opens
+  const openAfterNavigation = useRef<string | null>(null);
   useEffect(() => {
-    const klucz = poPrzejsciu.current;
-    if (klucz === null || view === "miesiac") return;
-    poPrzejsciu.current = null;
-    const wpis = document.querySelector<HTMLElement>(`[data-trip-key="${klucz}"]`);
-    if (!wpis) return;
-    wpis.scrollIntoView?.({ block: "center" });
-    setOdnowienie({ key: klucz, anchor: wpis });
+    const key = openAfterNavigation.current;
+    if (key === null || view === "miesiac") return;
+    openAfterNavigation.current = null;
+    const entry = document.querySelector<HTMLElement>(`[data-trip-key="${key}"]`);
+    if (!entry) return;
+    entry.scrollIntoView?.({ block: "center" });
+    setOpenEntry({ key, anchor: entry });
   }, [view, date]);
 
-  // Zapisy wyjazdów idą po kolei, a toast jest jeden: „Cofnij” oddaje cały wyjazd sprzed ostatniej zmiany
+  // Trip saves run in order and there is one toast: Undo restores the whole trip from before the last change
   const undoToast = useUndoToast();
-  const kolejkaWyjazdow = useRef<Promise<unknown>>(Promise.resolve());
-  async function zapiszWyjazd(tekst: string, zmiana: CalendarChange, akcja: () => Promise<TripResult>) {
-    const wKolejce = <T,>(zapis: () => Promise<T>): Promise<T> => {
-      const wynik = kolejkaWyjazdow.current.then(zapis);
-      kolejkaWyjazdow.current = wynik.catch(() => null);
-      return wynik;
+  const tripQueue = useRef<Promise<unknown>>(Promise.resolve());
+  async function saveTrip(text: string, change: CalendarChange, action: () => Promise<TripResult>) {
+    const enqueue = <T,>(save: () => Promise<T>): Promise<T> => {
+      const result = tripQueue.current.then(save);
+      tripQueue.current = result.catch(() => null);
+      return result;
     };
-    setOdnowienie(null);
-    const idToastu = nextTripToast();
+    setOpenEntry(null);
+    const toastId = nextTripToast();
     let undo: Json | undefined;
-    const udane = await applyOptimistic(
-      zmiana,
+    const saved = await applyOptimistic(
+      change,
       () =>
-        wKolejce(async () => {
-          const w = await akcja();
-          if (w.ok) undo = w.undo;
-          return w;
+        enqueue(async () => {
+          const result = await action();
+          if (result.ok) undo = result.undo;
+          return result;
         }),
       true,
     );
-    if (udane && isLastTripToast(idToastu)) undoToast(tekst, undo === undefined ? undefined : async () => (isLastTripToast(idToastu) ? wKolejce(() => undoTrip(undo!)) : { ok: true }), undefined, idToastu);
+    if (saved && isLastTripToast(toastId)) undoToast(text, undo === undefined ? undefined : async () => (isLastTripToast(toastId) ? enqueue(() => undoTrip(undo!)) : { ok: true }), undefined, toastId);
   }
-  const zmienWyjazd =
-    (tripId: string, zmiana: (t: TripData) => TripData): CalendarChange =>
+  const patchTrip =
+    (tripId: string, change: (t: TripData) => TripData): CalendarChange =>
     (d) =>
-      d.trips ? { ...d, trips: { ...d.trips, trips: d.trips.trips.map((t) => (t.trip.id === tripId ? zmiana(t) : t)) } } : d;
+      d.trips ? { ...d, trips: { ...d.trips, trips: d.trips.trips.map((t) => (t.trip.id === tripId ? change(t) : t)) } } : d;
 
-  // Przeciągnięty punkt planu zapisuje się w planie (r. 22); godziny lotu i biletu zmienia się w rezerwacji
-  function przeciagnietyWyjazd(e: TripBlock, wynik: DragResult) {
-    setOdnowienie(null);
+  // A dragged plan point is saved in the trip plan; the times of a flight or a ticket are changed in the booking
+  function dragTrip(e: TripBlock, result: DragResult) {
+    setOpenEntry(null);
     const { pointId } = e;
     if (!pointId) {
       toast(e.kind === "flight" ? "Godziny lotu zmienisz w rezerwacji." : "Godziny zmienisz w rezerwacji.");
       return;
     }
-    if (wynik.date === e.date && wynik.startMin === e.startMin && wynik.durationMin === e.durationMin) return;
-    const wyjazd = wyjazdy?.trips.find((t) => t.trip.id === e.tripId);
-    if (!wyjazd) return;
-    const { trip } = wyjazd;
-    const dzien = tripDays(trip).find((d) => d.date === wynik.date);
-    if (!dzien) {
-      toast(`Punkt planu musi zostać w dniach wyjazdu, ${terminDlugo({ date: trip.start, endDate: trip.end })}.`);
+    if (result.date === e.date && result.startMin === e.startMin && result.durationMin === e.durationMin) return;
+    const tripData = tripCalendar?.trips.find((t) => t.trip.id === e.tripId);
+    if (!tripData) return;
+    const { trip } = tripData;
+    const tripDay = tripDays(trip).find((d) => d.date === result.date);
+    if (!tripDay) {
+      toast(`Punkt planu musi zostać w dniach wyjazdu, ${longDateRange({ date: trip.start, endDate: trip.end })}.`);
       return;
     }
-    const to = { day: dzien.day, startMin: wynik.startMin, endMin: wynik.startMin + wynik.durationMin };
-    const zegarowo = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, data.profile.clock);
-    const przesuniety = wynik.date !== e.date || wynik.startMin !== e.startMin;
-    void zapiszWyjazd(
-      `„${e.title}” · ${przesuniety ? `${DNI_KROTKO[weekdayOf(wynik.date)]} ` : ""}${zegarowo(to.startMin)}–${zegarowo(to.endMin)} · w planie wyjazdu też`,
-      zmienWyjazd(trip.id, (t) => ({ ...t, points: t.points.map((p) => (p.id === pointId ? { ...p, ...to } : p)) })),
+    const to = { day: tripDay.day, startMin: result.startMin, endMin: result.startMin + result.durationMin };
+    const clockText = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, data.profile.clock);
+    const moved = result.date !== e.date || result.startMin !== e.startMin;
+    void saveTrip(
+      `„${e.title}” · ${moved ? `${WEEKDAYS_SHORT[weekdayOf(result.date)]} ` : ""}${clockText(to.startMin)}–${clockText(to.endMin)} · w planie wyjazdu też`,
+      patchTrip(trip.id, (t) => ({ ...t, points: t.points.map((p) => (p.id === pointId ? { ...p, ...to } : p)) })),
       () => movePoint(trip.id, pointId, to),
     );
   }
 
-  // „Usuń z Kalendarza”: punkt zostaje w planie, rezerwacja w wyjeździe
-  function usunZKalendarza(e: TripEvent) {
+  function removeFromCalendar(e: TripEvent) {
     const { tripId, pointId, bookingId } = e;
     if (pointId) {
-      void zapiszWyjazd(
+      void saveTrip(
         "Usunięto z Kalendarza. Punkt zostaje w planie wyjazdu.",
-        zmienWyjazd(tripId, (t) => ({ ...t, points: t.points.map((p) => (p.id === pointId ? { ...p, inCalendar: false } : p)) })),
+        patchTrip(tripId, (t) => ({ ...t, points: t.points.map((p) => (p.id === pointId ? { ...p, inCalendar: false } : p)) })),
         () => setPointCalendar(tripId, pointId, false),
       );
     } else if (bookingId) {
-      const lot = wyjazdy?.trips.flatMap((t) => t.bookings).find((b) => b.id === bookingId);
-      void zapiszWyjazd(
-        // Rezerwacja w dwie strony ma jeden przełącznik, więc znikają oba loty
+      const lot = tripCalendar?.trips.flatMap((t) => t.bookings).find((b) => b.id === bookingId);
+      void saveTrip(
+        // A return booking has one switch, so both flights disappear
         `Usunięto z Kalendarza. ${e.kind !== "flight" ? "Rezerwacja zostaje w wyjeździe." : lot?.date2 ? "Oba loty zostają w rezerwacjach." : "Lot zostaje w rezerwacjach."}`,
-        zmienWyjazd(tripId, (t) => ({ ...t, bookings: t.bookings.map((b) => (b.id === bookingId ? { ...b, inCalendar: false } : b)) })),
+        patchTrip(tripId, (t) => ({ ...t, bookings: t.bookings.map((b) => (b.id === bookingId ? { ...b, inCalendar: false } : b)) })),
         () => setBookingCalendar(tripId, bookingId, false),
       );
     }
   }
 
-  // Wystąpienie wraca z danymi serwera (zdejmuje je baza), więc na ekranie nic nie zgadujemy
-  function przywrocPominiety(s: SkippedItem) {
-    void zapiszWyjazd(
-      `„${s.title}” wraca do planu · ${DNI_KROTKO[weekdayOf(s.date)]} ${s.date.slice(8)}.${s.date.slice(5, 7)}`,
+  // The occurrence returns with the server data (the database removes the exception), so nothing is guessed on screen
+  function restoreSkippedItem(s: SkippedItem) {
+    void saveTrip(
+      `„${s.title}” wraca do planu · ${WEEKDAYS_SHORT[weekdayOf(s.date)]} ${s.date.slice(8)}.${s.date.slice(5, 7)}`,
       (d) => d,
       () => restoreSkipped(s.tripId, s.key),
     );
   }
 
-  // Nowa kategoria od razu trafia do danych, żeby była od razu w menu „Kategorie”. To wiersz zastępczy
-  // (user_id i position przybliżone): po zapisie akcja odświeża stronę i dane z serwera z tym samym
-  // id zastępują go prawdziwym wierszem.
-  function dodajKategorie(nowa: NewCategory) {
+  // The new category goes into the data at once as a stand-in row (user_id and position are approximate). After the
+  // save the action refreshes the page and the real row with the same id replaces it.
+  function addCategory(newCategory: NewCategory) {
     void applyOptimistic(
       (d) =>
-        d.categories.some((k) => k.id === nowa.id)
+        d.categories.some((c) => c.id === newCategory.id)
           ? d
           : {
               ...d,
               categories: [
                 ...d.categories,
                 {
-                  id: nowa.id,
-                  name: nowa.name,
-                  color: nowa.color,
+                  id: newCategory.id,
+                  name: newCategory.name,
+                  color: newCategory.color,
                   hidden: false,
                   is_system: false,
                   position:
-                    Math.max(0, ...d.categories.map((k) => k.position)) + 1,
+                    Math.max(0, ...d.categories.map((c) => c.position)) + 1,
                   user_id: d.categories[0]?.user_id ?? "",
                   created_at: null,
                 },
@@ -471,72 +443,70 @@ export function CalendarView({
     );
   }
 
-  // Na siatce blok czekający na zakres albo zapis stoi już na nowym miejscu
-  const naSiatce = podgladBloku
-    ? widoczne.map((o) =>
-        o.key === podgladBloku.key
+  const gridOccurrences = blockPreview
+    ? visibleOccurrences.map((o) =>
+        o.key === blockPreview.key
           ? {
               ...o,
-              date: podgladBloku.date,
-              startMin: podgladBloku.startMin,
-              durationMin: podgladBloku.durationMin,
+              date: blockPreview.date,
+              startMin: blockPreview.startMin,
+              durationMin: blockPreview.durationMin,
             }
           : o,
       )
-    : widoczne;
+    : visibleOccurrences;
 
-  // Start serii zawsze należy do serii, więc pierwsze wystąpienie ma datę startu bloku
-  function pierwszeWystapienie(o: Occurrence): boolean {
+  // The start of a series always belongs to it, so the first occurrence has the block's start date
+  function isFirstOccurrence(o: Occurrence): boolean {
     return (
       data.blocks.find((b) => b.id === o.blockId)?.start_local.slice(0, 10) ===
       o.key.slice(o.blockId.length + 1)
     );
   }
 
-  // Zapis przesunięcia/rozciągnięcia: blok od razu stoi na nowym miejscu, błąd cofa i daje toast
-  function zapiszPrzeciagniecie(
+  function saveDrag(
     o: Occurrence,
-    zakres: Scope,
-    wynik: DragResult,
+    scope: Scope,
+    result: DragResult,
   ) {
-    // Przeciągnięcie nie ma własnego toastu: chowamy „Cofnij” po wcześniejszej edycji tego bloku
-    // (id jak w BlockDialog), żeby nie nadpisało nowego położenia
-    toast.dismiss(`edycja-bloku-${o.blockId}`);
-    // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
-    const dataOryginalna = o.key.slice(o.blockId.length + 1);
+    // A drag has no toast of its own: hide the Undo of an earlier edit of this block (the id as in BlockDialog), so
+    // that it cannot overwrite the new place
+    toast.dismiss(`edit-block-${o.blockId}`);
+    // The key holds the original date of the occurrence (the block may have been moved)
+    const originalDate = o.key.slice(o.blockId.length + 1);
     const patch: BlockPatch = {};
-    if (wynik.date !== o.date) patch.date = wynik.date;
-    if (wynik.startMin !== o.startMin) patch.startMin = wynik.startMin;
-    if (wynik.durationMin !== o.durationMin)
-      patch.durationMin = wynik.durationMin;
+    if (result.date !== o.date) patch.date = result.date;
+    if (result.startMin !== o.startMin) patch.startMin = result.startMin;
+    if (result.durationMin !== o.durationMin)
+      patch.durationMin = result.durationMin;
 
-    // Optymistyczna zmiana z tego samego planu, który wykona akcja; podział serii
-    // zostaje do odświeżenia danych (do tego czasu blok trzyma podgląd)
-    const blok = data.blocks.find((b) => b.id === o.blockId);
-    const plan = blok
-      ? planScopeChange({ block: blok, occurrence: o, scope: zakres, patch })
+    // The optimistic change comes from the same plan that the action runs; a series split waits for refreshed data
+    // (until then the block keeps the preview)
+    const block = data.blocks.find((b) => b.id === o.blockId);
+    const plan = block
+      ? planScopeChange({ block, occurrence: o, scope, patch })
       : null;
-    const zmiana: CalendarChange = (d) => {
+    const change: CalendarChange = (d) => {
       if (plan?.kind === "updateBlock") {
         const p = plan.patch;
-        // Jednorazowy blok na inny dzień: status i zadania idą za nim (jak w actions.ts)
-        const staraData = blok?.start_local.slice(0, 10);
-        const przeniesiony =
-          !o.recurring && !!p.date && !!staraData && p.date !== staraData;
+        // A one-off block on another day: its status and tasks follow it (as in actions.ts)
+        const oldDate = block?.start_local.slice(0, 10);
+        const moved =
+          !o.recurring && !!p.date && !!oldDate && p.date !== oldDate;
         return {
           ...d,
-          statuses: przeniesiony
-            ? d.statuses.map((w) =>
-                w.blockId === o.blockId && w.date === staraData
-                  ? { ...w, date: p.date! }
-                  : w,
+          statuses: moved
+            ? d.statuses.map((s) =>
+                s.blockId === o.blockId && s.date === oldDate
+                  ? { ...s, date: p.date! }
+                  : s,
               )
             : d.statuses,
-          tasks: przeniesiony
-            ? d.tasks.map((z) =>
-                z.block_id === o.blockId
-                  ? { ...z, occurrence_date: p.date!, due_date: p.date! }
-                  : z,
+          tasks: moved
+            ? d.tasks.map((t) =>
+                t.block_id === o.blockId
+                  ? { ...t, occurrence_date: p.date!, due_date: p.date! }
+                  : t,
               )
             : d.tasks,
           blocks: d.blocks.map((b) =>
@@ -547,10 +517,10 @@ export function CalendarView({
                   start_local: `${p.date ?? b.start_local.slice(0, 10)}T${
                     p.startMin === undefined
                       ? b.start_local.slice(11, 19)
-                      : `${godzina(p.startMin)}:00`
+                      : `${timeText(p.startMin)}:00`
                   }`,
                   duration_min: p.durationMin ?? b.duration_min,
-                  // Seria własna przesunięta na inny dzień ma obrócone dni tygodnia
+                  // A custom series moved to another day has its weekdays rotated
                   recurrence:
                     p.recurrence === undefined ? b.recurrence : p.recurrence,
                 },
@@ -561,7 +531,7 @@ export function CalendarView({
         return {
           ...d,
           exceptions: d.exceptions.filter(
-            (w) => !(w.block_id === o.blockId && w.occurrence_date === plan.date),
+            (e) => !(e.block_id === o.blockId && e.occurrence_date === plan.date),
           ),
         };
       }
@@ -570,10 +540,10 @@ export function CalendarView({
           ...d,
           exceptions: [
             ...d.exceptions.filter(
-              (w) =>
+              (e) =>
                 !(
-                  w.block_id === plan.row.block_id &&
-                  w.occurrence_date === plan.row.occurrence_date
+                  e.block_id === plan.row.block_id &&
+                  e.occurrence_date === plan.row.occurrence_date
                 ),
             ),
             { ...plan.row, trip_id: null },
@@ -583,54 +553,51 @@ export function CalendarView({
       return d;
     };
 
-    return applyOptimistic(zmiana, () =>
+    return applyOptimistic(change, () =>
       changeOccurrence({
         blockId: o.blockId,
-        date: dataOryginalna,
-        scope: zakres,
+        date: originalDate,
+        scope,
         patch,
       }),
-    ).then((udane) => {
-      // Podział serii nie ma zmiany optymistycznej: podgląd zostaje do nowych danych serwera
-      if (!udane || plan?.kind !== "split") setPodgladBloku(null);
-      return udane;
+    ).then((saved) => {
+      // A series split has no optimistic change: the preview stays until new server data
+      if (!saved || plan?.kind !== "split") setBlockPreview(null);
+      return saved;
     });
   }
 
-  // Puszczony blok: bez zmiany nic się nie dzieje, jednorazowy zapisuje się od razu,
-  // cykliczny najpierw pyta o zakres (podgląd zostaje na nowym miejscu)
-  function przeciagnietyBlok(o: Occurrence, wynik: DragResult) {
-    setWybrany(null);
+  function dragBlock(o: Occurrence, result: DragResult) {
+    setSelectedKey(null);
     if (
-      wynik.date === o.date &&
-      wynik.startMin === o.startMin &&
-      wynik.durationMin === o.durationMin
+      result.date === o.date &&
+      result.startMin === o.startMin &&
+      result.durationMin === o.durationMin
     )
       return;
     if (!o.recurring) {
-      // Otwarty dymek „Nowy wpis” zamyka się razem z ruchem
-      setOkno((w) => (w?.typ === "wpis" ? null : w));
-      // Blok jednorazowy ma klucz z bieżącą datą: po przeniesieniu to `blockId:nowa data`
-      const przeniesiony: Occurrence = {
+      setDialog((current) => (current?.type === "entry" ? null : current));
+      // A one-off block has its current date in the key: after a move it is `blockId:new date`
+      const moved: Occurrence = {
         ...o,
-        ...wynik,
-        key: `${o.blockId}:${wynik.date}`,
+        ...result,
+        key: `${o.blockId}:${result.date}`,
       };
-      void zapiszPrzeciagniecie(o, "all", wynik).then((udane) => {
-        if (!udane) return;
-        // Id jak w BlockDialog: kolejna edycja, przeciągnięcie albo usunięcie tego bloku chowa „Cofnij”
-        // Uchwyt rozciągania zmienia tylko koniec: toast mówi o nowej godzinie końca
-        const koniec = wynik.startMin + wynik.durationMin;
+      void saveDrag(o, "all", result).then((saved) => {
+        if (!saved) return;
+        // The id as in BlockDialog: the next edit, drag or delete of this block hides this Undo. The resize handle
+        // changes only the end, so the toast gives the new end time.
+        const end = result.startMin + result.durationMin;
         toast(
-          wynik.date === o.date && wynik.startMin === o.startMin
-            ? `„${o.title}” do ${formatClockTime(Math.floor(koniec / 60), koniec % 60, data.profile.clock)}`
-            : `„${o.title}” przeniesiony na ${DNI_KROTKO[weekdayOf(wynik.date)]} ${formatClockTime(Math.floor(wynik.startMin / 60), wynik.startMin % 60, data.profile.clock)}`,
+          result.date === o.date && result.startMin === o.startMin
+            ? `„${o.title}” do ${formatClockTime(Math.floor(end / 60), end % 60, data.profile.clock)}`
+            : `„${o.title}” przeniesiony na ${WEEKDAYS_SHORT[weekdayOf(result.date)]} ${formatClockTime(Math.floor(result.startMin / 60), result.startMin % 60, data.profile.clock)}`,
           {
-            id: `edycja-bloku-${o.blockId}`,
+            id: `edit-block-${o.blockId}`,
             action: {
               label: "Cofnij",
               onClick: () =>
-                void zapiszPrzeciagniecie(przeniesiony, "all", {
+                void saveDrag(moved, "all", {
                   date: o.date,
                   startMin: o.startMin,
                   durationMin: o.durationMin,
@@ -641,22 +608,21 @@ export function CalendarView({
       });
       return;
     }
-    setPodgladBloku({ key: o.key, ...wynik });
-    setOkno({ typ: "przeciagniecie", occurrence: o, wynik });
+    setBlockPreview({ key: o.key, ...result });
+    setDialog({ type: "drag", occurrence: o, result });
   }
 
-  // Przeciągnięty zakres na pustej siatce otwiera okno nowego bloku z tym zakresem
-  function przeciagnietyZakres(zakres: DragResult) {
-    setWybrany(null);
-    setOkno({
-      typ: "blok",
+  function dragRange(range: DragResult) {
+    setSelectedKey(null);
+    setDialog({
+      type: "block",
       mode: "create",
       initial: {
         title: "",
         categoryId: null,
-        date: zakres.date,
-        startMin: zakres.startMin,
-        durationMin: zakres.durationMin,
+        date: range.date,
+        startMin: range.startMin,
+        durationMin: range.durationMin,
         recurrence: null,
         note: "",
         remind: true,
@@ -664,32 +630,29 @@ export function CalendarView({
     });
   }
 
-  const wybraneWystapienie = wybrany
-    ? widoczne.find((o) => o.key === wybrany)
+  const selectedOccurrence = selectedKey
+    ? visibleOccurrences.find((o) => o.key === selectedKey)
     : undefined;
-  // Wystąpienie zniknęło (ukryta kategoria, usunięty blok): wybór się czyści,
-  // więc dymek nie wraca po ponownym pokazaniu kategorii
-  // Ten sam wybór obejmuje trening (klucz s:… albo t:…): dymek treningu otwiera się przy jego wpisie
-  const wybranyTrening = wybrany
-    ? treningi.find((i) => i.key === wybrany)
+  // The occurrence is gone (a hidden category, a deleted block): the selection is cleared, so the popover does not come
+  // back when the category is shown again. The same selection covers a workout (key s:… or t:…).
+  const selectedWorkout = selectedKey
+    ? workouts.find((i) => i.key === selectedKey)
     : undefined;
-  if (wybrany && !wybraneWystapienie && !wybranyTrening) setWybrany(null);
+  if (selectedKey && !selectedOccurrence && !selectedWorkout) setSelectedKey(null);
 
-  // Klik w trening: zamyka dymek odnowienia i „Nowy wpis”; ponowny klik w ten sam wpis zamyka dymek
-  function kliknietyTrening(item: SportItem, e: React.MouseEvent) {
-    // Ctrl/⌘/Shift/Alt + klik zostaje zwykłym linkiem (nowa karta)
+  function clickWorkout(item: SportItem, e: React.MouseEvent) {
+    // Ctrl/⌘/Shift/Alt + click stays a plain link (a new tab)
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    setOdnowienie(null);
-    setOkno((o) => (o?.typ === "wpis" ? null : o));
-    setWybrany((w) => (w === item.key ? null : item.key));
+    setOpenEntry(null);
+    setDialog((current) => (current?.type === "entry" ? null : current));
+    setSelectedKey((current) => (current === item.key ? null : item.key));
   }
 
-  // Edycja i usuwanie bloku z dymku
-  function edytuj(o: Occurrence) {
-    setWybrany(null);
-    setOkno({
-      typ: "blok",
+  function editBlock(o: Occurrence) {
+    setSelectedKey(null);
+    setDialog({
+      type: "block",
       mode: "edit",
       initial: {
         title: o.title,
@@ -702,151 +665,146 @@ export function CalendarView({
         remind: o.remind,
         project: data.blockProjects.get(o.blockId),
         blockId: o.blockId,
-        // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
+        // The key holds the original date of the occurrence (the block may have been moved)
         occurrenceDate: o.key.slice(o.blockId.length + 1),
-        firstOccurrence: pierwszeWystapienie(o),
+        firstOccurrence: isFirstOccurrence(o),
       },
     });
   }
 
-  function usunBlok(o: Occurrence) {
-    setWybrany(null);
-    setOkno({ typ: "usun", occurrence: o });
+  function deleteBlock(o: Occurrence) {
+    setSelectedKey(null);
+    setDialog({ type: "delete", occurrence: o });
   }
 
-  // ?nowy=blok i ?projekt=: okno nowego bloku otwiera się raz na dany adres (Next 16 Activity trzyma trasę
-  // w pamięci, więc ref zeruje się dopiero, gdy parametry znikną z adresu). 
-  const obsluzonyNowyBlok = useRef<string | null>(null);
+  // `?nowy=blok` and `?projekt=`: the dialog opens once per address (Next 16 Activity keeps the route in memory, so the
+  // ref is reset only when the parameters leave the address)
+  const handledNewBlock = useRef<string | null>(null);
   useEffect(() => {
     if (newBlock === null) {
-      obsluzonyNowyBlok.current = null;
+      handledNewBlock.current = null;
       return;
     }
-    // Godzina i dzień przy ?projekt= liczą się od teraz, więc nie mogą otwierać okna od nowa
-    const klucz = newBlock.project?.id ?? `${newBlock.date}|${newBlock.startMin}|${newBlock.title}`;
-    if (obsluzonyNowyBlok.current === klucz) return;
-    obsluzonyNowyBlok.current = klucz;
-    setWybrany(null);
-    setOkno({
-      typ: "blok",
+    // With `?projekt=` the time and day are counted from now, so they must not open the dialog again
+    const key = newBlock.project?.id ?? `${newBlock.date}|${newBlock.startMin}|${newBlock.title}`;
+    if (handledNewBlock.current === key) return;
+    handledNewBlock.current = key;
+    setSelectedKey(null);
+    setDialog({
+      type: "block",
       mode: "create",
       initial: {
         title: newBlock.title,
         categoryId: newBlock.categoryId ?? null,
         date: newBlock.date,
         startMin: newBlock.startMin,
-        // Blok nie przechodzi przez północ
-        durationMin: Math.min(warstwy.blockMin, 1440 - newBlock.startMin),
+        // A block does not cross midnight
+        durationMin: Math.min(layers.blockMin, 1440 - newBlock.startMin),
         recurrence: null,
         note: "",
-        // Z projektu bez przypomnienia, jak w makiecie
         remind: !newBlock.project,
         project: newBlock.project,
       },
     });
-  }, [newBlock, warstwy.blockMin]);
+  }, [newBlock, layers.blockMin]);
 
-  // Zamknięcie okna bloku (zapis albo anulowanie). Gdy adres ma ?nowy=blok albo ?projekt=, znikają z niego
-  // nowy, godzina, tytul i projekt; widok i data zostają (kalendarz zostaje na dniu nowego bloku).
-  function zamknijOknoBloku() {
-    setOkno(null);
+  // When the address has `?nowy=blok` or `?projekt=`, the new block parameters leave it; `widok` and `data` stay, so
+  // the calendar stays on the day of the new block
+  function closeBlockDialog() {
+    setDialog(null);
     if (newBlock === null) return;
-    const parametry = new URLSearchParams(window.location.search);
-    parametry.delete("nowy");
-    parametry.delete("godzina");
-    parametry.delete("tytul");
-    parametry.delete("projekt");
-    const reszta = parametry.toString();
-    router.replace(`/kalendarz${reszta ? `?${reszta}` : ""}`, {
+    const params = new URLSearchParams(window.location.search);
+    params.delete("nowy");
+    params.delete("godzina");
+    params.delete("tytul");
+    params.delete("projekt");
+    const rest = params.toString();
+    router.replace(`/kalendarz${rest ? `?${rest}` : ""}`, {
       scroll: false,
     });
   }
 
-  // Dymki w dwóch dolnych wierszach siatki miesiąca wyrównują się do dołu komórki i rosną w górę
-  const wyrownanie = (dzien: IsoDate) =>
-    view === "miesiac" && zakres.days.indexOf(dzien) >= 28 ? "end" : "start";
+  // Popovers in the two bottom rows of the month align to the bottom of the cell and grow upwards
+  const popoverAlign = (day: IsoDate) =>
+    view === "miesiac" && range.days.indexOf(day) >= 28 ? "end" : "start";
 
-  const siatka = (
+  const timeGrid = (
     <TimeGrid
-      days={zakres.days}
-      occurrences={naSiatce}
-      sport={treningi}
+      days={range.days}
+      occurrences={gridOccurrences}
+      sport={workouts}
       categories={data.categories}
-      statuses={statusy}
+      statuses={statusByKey}
       clock={data.profile.clock}
       currency={data.profile.currency}
       today={today}
       nowMinutes={nowMinutes}
       variant={view === "dzien" ? "day" : "week"}
-      blockMin={warstwy.blockMin}
+      blockMin={layers.blockMin}
       timeZone={data.profile.timezone}
-      selectedKey={wybrany}
-      // Ponowny klik w ten sam blok zamyka dymek; blok zamyka dymek odnowienia
+      selectedKey={selectedKey}
       onBlockClick={(key) => {
-        setOdnowienie(null);
-        setWybrany((w) => (w === key ? null : key));
+        setOpenEntry(null);
+        setSelectedKey((current) => (current === key ? null : key));
       }}
-      renewals={odnowienia}
-      terms={terminy}
-      openRenewalKey={odnowienie?.key ?? null}
-      onRenewalClick={kliknieteOdnowienie}
-      onTermClick={kliknieteOdnowienie}
-      pageDates={daty}
-      onPageDateClick={kliknieteOdnowienie}
-      openSportKey={wybranyTrening?.key ?? null}
-      onSportClick={kliknietyTrening}
-      activeSlot={okno?.typ === "wpis" ? okno : null}
-      onSlotAnchor={setKotwicaWpisu}
-      tripBars={tripBars(paskiWyjazdow, wyjazdy?.trips ?? [], zakres.days, data.profile.timezone)}
-      tripBlocks={blokiWyjazdow}
-      tripDues={zaplac}
-      skipped={pokazanePominiete}
-      onTripClick={kliknieteOdnowienie}
-      onTripDrag={przeciagnietyWyjazd}
-      onRangeDrag={przeciagnietyZakres}
-      onBlockDrag={przeciagnietyBlok}
-      // Klik w ten sam slot zamyka dymek, w inny przenosi go
-      onSlotClick={(dzien, startMin) => {
-        setWybrany(null);
-        setOdnowienie(null);
-        setOkno((o) =>
-          o?.typ === "wpis" && o.date === dzien && o.startMin === startMin
+      renewals={renewals}
+      terms={terms}
+      openRenewalKey={openEntry?.key ?? null}
+      onRenewalClick={clickEntry}
+      onTermClick={clickEntry}
+      pageDates={shownPageDates}
+      onPageDateClick={clickEntry}
+      openSportKey={selectedWorkout?.key ?? null}
+      onSportClick={clickWorkout}
+      activeSlot={dialog?.type === "entry" ? dialog : null}
+      onSlotAnchor={setEntryAnchor}
+      tripBars={tripBars(tripBarEntries, tripCalendar?.trips ?? [], range.days, data.profile.timezone)}
+      tripBlocks={tripEntryBlocks}
+      tripDues={dueEntries}
+      skipped={shownSkipped}
+      onTripClick={clickEntry}
+      onTripDrag={dragTrip}
+      onRangeDrag={dragRange}
+      onBlockDrag={dragBlock}
+      onSlotClick={(day, startMin) => {
+        setSelectedKey(null);
+        setOpenEntry(null);
+        setDialog((current) =>
+          current?.type === "entry" && current.date === day && current.startMin === startMin
             ? null
-            : { typ: "wpis", date: dzien, startMin },
+            : { type: "entry", date: day, startMin },
         );
       }}
     />
   );
 
-  // Usunięcie z „Cofnij”: blok znika od razu, akcja rusza po 5 s (dymek, arkusz szczegółów i arkusz edycji)
-  function planujUsuniecie(o: Occurrence, zakres: Scope) {
-    const oryginalna = o.key.slice(o.blockId.length + 1) as IsoDate;
-    const dzien = `${oryginalna.slice(8, 10)}.${oryginalna.slice(5, 7)}`;
-    odroczone.schedule(
-      { id: `${o.key}:${zakres}:${Date.now()}`, blockId: o.blockId, date: oryginalna, scope: zakres },
-      zakres === "all" && !o.recurrence
+  function scheduleDelete(o: Occurrence, scope: Scope) {
+    const originalDate = o.key.slice(o.blockId.length + 1) as IsoDate;
+    const dayText = `${originalDate.slice(8, 10)}.${originalDate.slice(5, 7)}`;
+    deferredDelete.schedule(
+      { id: `${o.key}:${scope}:${Date.now()}`, blockId: o.blockId, date: originalDate, scope },
+      scope === "all" && !o.recurrence
         ? `Usunięto „${o.title}”`
-        : zakres === "all"
+        : scope === "all"
           ? `Usunięto wszystkie „${o.title}”`
-          : zakres === "following"
-            ? `Usunięto „${o.title}” od ${dzien}`
-            : `Usunięto „${o.title}” z ${dzien}`,
+          : scope === "following"
+            ? `Usunięto „${o.title}” od ${dayText}`
+            : `Usunięto „${o.title}” z ${dayText}`,
     );
   }
 
-  // Dziś (w widoku dnia: wybrany dzień) i najbliższa pełna godzina, 60 min; po 23:00 zostaje 23:00
-  function nowyBlokDzis() {
-    setWybrany(null);
+  function newBlockToday() {
+    setSelectedKey(null);
     const start = Math.min((Math.floor(nowMinutes / 60) + 1) * 60, 23 * 60);
-    setOkno({
-      typ: "blok",
+    setDialog({
+      type: "block",
       mode: "create",
       initial: {
         title: "",
         categoryId: null,
         date: view === "dzien" ? date : today,
         startMin: start,
-        durationMin: Math.min(warstwy.blockMin, 1440 - start),
+        durationMin: Math.min(layers.blockMin, 1440 - start),
         recurrence: null,
         note: "",
         remind: true,
@@ -854,111 +812,108 @@ export function CalendarView({
     });
   }
 
-  // Statusy jak na Dziś (today-view): optymistycznie, toast 6 s z „Cofnij”, potem świeże dane
-  const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-  function oglos(tekst: string, cofnij: (() => void) | null) {
-    if (cofnij) toast(tekst, { duration: 6000, action: { label: "Cofnij", onClick: cofnij } });
-    else toast(tekst, { duration: 6000 });
+  const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+  function announce(text: string, undo: (() => void) | null) {
+    if (undo) toast(text, { duration: 6000, action: { label: "Cofnij", onClick: undo } });
+    else toast(text, { duration: 6000 });
   }
-  function poCofnieciu(w: { ok: boolean; message?: string } | null) {
-    if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+  function afterUndo(result: { ok: boolean; message?: string } | null) {
+    if (!result?.ok) toast.error(result?.message ?? SAVE_ERROR);
     router.refresh();
   }
-  // Wiersz statusu sprzed zmiany (do „Cofnij”)
-  function poprzedni(b: TodayBlock) {
-    const w = data.statuses.find((s) => s.blockId === b.blockId && s.date === b.origDate);
-    return w ? { status: w.status, reason: w.reason, decidedAt: w.decidedAt, moves: w.moves, movedAt: w.movedAt } : null;
+  // The status row from before the change, for Undo
+  function previousStatus(b: TodayBlock) {
+    const row = data.statuses.find((s) => s.blockId === b.blockId && s.date === b.origDate);
+    return row ? { status: row.status, reason: row.reason, decidedAt: row.decidedAt, moves: row.moves, movedAt: row.movedAt } : null;
   }
-  async function zapiszStatus(b: TodayBlock, status: "done" | "missed" | "partial" | null, reason: MissReason | null) {
+  async function saveStatus(b: TodayBlock, status: "done" | "missed" | "partial" | null, reason: MissReason | null) {
     const decidedAt = status === null ? null : new Date().toISOString();
-    const udane = await applyOptimistic(
+    const saved = await applyOptimistic(
       (d) => ({
         ...d,
         statuses: [
-          ...d.statuses.filter((w) => !(w.blockId === b.blockId && w.date === b.origDate)),
+          ...d.statuses.filter((s) => !(s.blockId === b.blockId && s.date === b.origDate)),
           { blockId: b.blockId, date: b.origDate, status, reason, moves: b.moves, movedAt: b.movedAt, decidedAt },
         ],
       }),
       () => setBlockStatus({ blockId: b.blockId, date: b.origDate, status, reason }),
     );
-    if (udane) router.refresh();
-    return udane;
+    if (saved) router.refresh();
+    return saved;
   }
-  // Odhaczenie nawyku (albo jego ilość) na dzień wystąpienia; wygrywa ostatni klik
-  const kolejkaNawykow = useRef<DayQueue>(new Map());
-  async function zmienNawyk({ habit, date: dzien, done }: HabitBlockItem, ilosc?: number) {
-    const cel = habit.goalQty ?? 0;
-    const zmiana = {
+  const habitQueue = useRef<DayQueue>(new Map());
+  async function changeHabit({ habit, date: day, done }: HabitBlockItem, amount?: number) {
+    const goal = habit.goalQty ?? 0;
+    const change = {
       habitId: habit.id,
-      date: dzien,
-      done: ilosc === undefined ? !done : ilosc >= cel,
-      // Minuty ponad cel też się zapisują
-      qty: ilosc === undefined ? null : isMinutes(habit.goalUnit ?? null) ? ilosc : Math.min(ilosc, cel),
+      date: day,
+      done: amount === undefined ? !done : amount >= goal,
+      // Minutes above the goal are saved too
+      qty: amount === undefined ? null : isMinutes(habit.goalUnit ?? null) ? amount : Math.min(amount, goal),
     };
-    const udane = await applyOptimistic(
-      (d) => (d.habits ? { ...d, habits: { ...d.habits, ...applyChange(d.habits, zmiana) } } : d),
-      () => saveDay(kolejkaNawykow.current, zmiana),
+    const saved = await applyOptimistic(
+      (d) => (d.habits ? { ...d, habits: { ...d.habits, ...applyChange(d.habits, change) } } : d),
+      () => saveDay(habitQueue.current, change),
       true,
     );
-    // Pasek boczny ma własne liczby nawyków
-    if (udane) router.refresh();
+    // The sidebar has its own habit counts
+    if (saved) router.refresh();
   }
-  // „Zrobione” w dymku bloku „Do potwierdzenia”
-  async function potwierdz(b: TodayBlock) {
-    const prev = poprzedni(b);
-    if (!(await zapiszStatus(b, "done", null))) return;
-    oglos(`„${b.title}” — zrobione`, () => void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null));
+  async function confirmDone(b: TodayBlock) {
+    const prev = previousStatus(b);
+    if (!(await saveStatus(b, "done", null))) return;
+    announce(`„${b.title}” — zrobione`, () => void saveStatus(b, prev?.status ?? null, prev?.reason ?? null));
   }
-  // „Zostaw jako niezrobiony” z okna: bez optymizmu, błąd zostawia okno otwarte
-  async function zostaw(b: TodayBlock, reason: MissReason | null) {
-    const prev = poprzedni(b);
-    const wynik = await setBlockStatus({ blockId: b.blockId, date: b.origDate, status: "missed", reason }).catch(() => null);
-    if (!wynik?.ok) {
-      toast.error(wynik?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void zostaw(b, reason) } });
+  // Not optimistic: an error keeps the dialog open
+  async function leaveMissed(b: TodayBlock, reason: MissReason | null) {
+    const prev = previousStatus(b);
+    const result = await setBlockStatus({ blockId: b.blockId, date: b.origDate, status: "missed", reason }).catch(() => null);
+    if (!result?.ok) {
+      toast.error(result?.message ?? SAVE_ERROR, { action: { label: "Ponów", onClick: () => void leaveMissed(b, reason) } });
       return;
     }
-    setPrzenoszony(null);
-    oglos(
+    setMoving(null);
+    announce(
       `„${b.title}” niezrobione${reason ? ` · ${MISS_REASONS[reason].toLowerCase()}` : ""}`,
-      () => void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null),
+      () => void saveStatus(b, prev?.status ?? null, prev?.reason ?? null),
     );
     router.refresh();
   }
-  // Przeniesienie z okna; „Cofnij” tylko dla całego bloku (stary termin ze starym statusem)
-  async function przenies(b: TodayBlock, to: { date: IsoDate; startMin: number }, scope: "all" | "rest") {
-    const prev = poprzedni(b);
-    // Wystąpienie serii zachowuje klucz, blok jednorazowy dostaje nową datę
-    const seria = wystapienia.find((o) => o.key === b.key)?.recurring ?? false;
-    const wynik = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to, scope }).catch(() => null);
-    if (!wynik?.ok) {
-      toast.error(wynik?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void przenies(b, to, scope) } });
+  // Undo only for a whole block (the old time with the old status)
+  async function moveBlock(b: TodayBlock, to: { date: IsoDate; startMin: number }, scope: "all" | "rest") {
+    const prev = previousStatus(b);
+    // An occurrence of a series keeps its key, a one-off block gets the new date
+    const recurring = occurrences.find((o) => o.key === b.key)?.recurring ?? false;
+    const result = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to, scope }).catch(() => null);
+    if (!result?.ok) {
+      toast.error(result?.message ?? SAVE_ERROR, { action: { label: "Ponów", onClick: () => void moveBlock(b, to, scope) } });
       return;
     }
-    setPrzenoszony(null);
-    oglos(
+    setMoving(null);
+    announce(
       `„${b.title}” przeniesione na ${slotShort(to.date, to.startMin, today, data.profile.clock)}`,
       scope === "all"
         ? () =>
             void restoreOccurrence({
               blockId: b.blockId,
-              date: seria ? b.origDate : to.date,
+              date: recurring ? b.origDate : to.date,
               to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin },
               status: prev,
             })
               .catch(() => null)
-              .then(poCofnieciu)
+              .then(afterUndo)
         : null,
     );
     router.refresh();
   }
-  // „Niezrobione”: okno otwiera się dopiero z zajętymi terminami z serwera (propozycje sięgają dziś+6)
-  async function otworzPrzeniesienie(b: TodayBlock) {
-    const wynik = await loadMoveBusy(b.key).catch(() => null);
-    if (!wynik?.ok) {
+  // The dialog opens only with the busy times from the server (suggestions reach today+6)
+  async function openMove(b: TodayBlock) {
+    const result = await loadMoveBusy(b.key).catch(() => null);
+    if (!result?.ok) {
       toast.error("Nie udało się wczytać kalendarza. Spróbuj ponownie.");
       return;
     }
-    setPrzenoszony({ block: b, busy: wynik.busy });
+    setMoving({ block: b, busy: result.busy });
   }
 
   return (
@@ -970,111 +925,105 @@ export function CalendarView({
           today={today}
           weekStart={weekStart}
           agenda={agenda}
-          showSport={warstwy.showSport}
-          showRenewals={warstwy.showRenewals}
-          showPages={warstwy.showPages}
-          onToggleSport={() => void przelaczWarstwe("showSport")}
-          onToggleRenewals={() => void przelaczWarstwe("showRenewals")}
-          onTogglePages={() => void przelaczWarstwe("showPages")}
-          onNewBlock={nowyBlokDzis}
+          showSport={layers.showSport}
+          showRenewals={layers.showRenewals}
+          showPages={layers.showPages}
+          onToggleSport={() => void toggleLayer("showSport")}
+          onToggleRenewals={() => void toggleLayer("showRenewals")}
+          onTogglePages={() => void toggleLayer("showPages")}
+          onNewBlock={newBlockToday}
         />
-        {/* Web (.page): siatka wypełnia resztę okna, pod nią podpowiedź z makiety */}
         <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-7 pb-8">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {agenda && (
           <AgendaView
-            days={zakres.days}
-            occurrences={widoczne}
-            sport={treningi}
-            renewals={odnowienia}
-            terms={terminy}
+            days={range.days}
+            occurrences={visibleOccurrences}
+            sport={workouts}
+            renewals={renewals}
+            terms={terms}
             categories={data.categories}
             tasks={data.tasks}
-            statuses={statusy}
+            statuses={statusByKey}
             today={today}
             nowMinutes={nowMinutes}
             clock={data.profile.clock}
             currency={data.profile.currency}
-            selectedKey={wybrany}
-            openRenewalKey={odnowienie?.key ?? null}
-            openSportKey={wybranyTrening?.key ?? null}
-            onSportClick={kliknietyTrening}
-            // Ten sam dymek co w tygodniu; ponowny klik w ten sam wiersz zamyka dymek
+            selectedKey={selectedKey}
+            openRenewalKey={openEntry?.key ?? null}
+            openSportKey={selectedWorkout?.key ?? null}
+            onSportClick={clickWorkout}
             onBlockClick={(key) => {
-              setOdnowienie(null);
-              setWybrany((w) => (w === key ? null : key));
+              setOpenEntry(null);
+              setSelectedKey((current) => (current === key ? null : key));
             }}
-            onRenewalClick={kliknieteOdnowienie}
-            onTermClick={kliknieteOdnowienie}
-            pageDates={daty}
-            onPageDateClick={kliknieteOdnowienie}
-            tripBars={paskiWyjazdow}
-            tripBlocks={bezDrugiejCzesci(blokiWyjazdow, zakres.from)}
-            tripDues={zaplac}
-            skipped={pokazanePominiete}
-            onTripClick={kliknieteOdnowienie}
+            onRenewalClick={clickEntry}
+            onTermClick={clickEntry}
+            pageDates={shownPageDates}
+            onPageDateClick={clickEntry}
+            tripBars={tripBarEntries}
+            tripBlocks={withoutSecondPart(tripEntryBlocks, range.from)}
+            tripDues={dueEntries}
+            skipped={shownSkipped}
+            onTripClick={clickEntry}
           />
         )}
         {!agenda && view !== "miesiac" && (
-          // Karta siatki (.cal): zaokrąglona ramka, przewija się tylko jej wnętrze
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-black/[.07] bg-card shadow-[0_1px_2px_rgba(0,0,0,.05)]">
-            {siatka}
+            {timeGrid}
           </div>
         )}
         {!agenda && view === "miesiac" && (
           <>
             <div className="min-h-0 flex-1 overflow-y-auto">
               <MonthGrid
-                days={zakres.days}
+                days={range.days}
                 month0={Number(date.slice(5, 7)) - 1}
-                occurrences={widoczne}
-                sport={treningi}
+                occurrences={visibleOccurrences}
+                sport={workouts}
                 categories={data.categories}
-                statuses={statusy}
+                statuses={statusByKey}
                 today={today}
                 nowMinutes={nowMinutes}
                 clock={data.profile.clock}
                 currency={data.profile.currency}
-                activeEntryKey={wybrany}
-                activeDay={okno?.typ === "wpis" ? okno.date : null}
-                // Ponowny klik w ten sam wpis zamyka dymek; wpis zamyka też „Nowy wpis”
-                weekNumbers={warstwy.weekNumbers}
+                activeEntryKey={selectedKey}
+                activeDay={dialog?.type === "entry" ? dialog.date : null}
+                weekNumbers={layers.weekNumbers}
                 onEntryClick={(key) => {
-                  setOdnowienie(null);
-                  setOkno((o) => (o?.typ === "wpis" ? null : o));
-                  setWybrany((w) => (w === key ? null : key));
+                  setOpenEntry(null);
+                  setDialog((current) => (current?.type === "entry" ? null : current));
+                  setSelectedKey((current) => (current === key ? null : key));
                 }}
-                // „+N więcej” przechodzi do dnia, więc otwarte dymki znikają
                 onMoreClick={() => {
-                  setWybrany(null);
-                  setOdnowienie(null);
-                  setOkno((o) => (o?.typ === "wpis" ? null : o));
+                  setSelectedKey(null);
+                  setOpenEntry(null);
+                  setDialog((current) => (current?.type === "entry" ? null : current));
                 }}
-                renewals={odnowienia}
-                terms={terminy}
-                openRenewalKey={odnowienie?.key ?? null}
-                onRenewalClick={kliknieteOdnowienie}
-                onTermClick={kliknieteOdnowienie}
-                pageDates={daty}
-                onPageDateClick={kliknieteOdnowienie}
-                tripBars={paskiWyjazdow}
-                tripBlocks={bezDrugiejCzesci(blokiWyjazdow, zakres.from)}
-                tripDues={zaplac}
-                skipped={pokazanePominiete}
+                renewals={renewals}
+                terms={terms}
+                openRenewalKey={openEntry?.key ?? null}
+                onRenewalClick={clickEntry}
+                onTermClick={clickEntry}
+                pageDates={shownPageDates}
+                onPageDateClick={clickEntry}
+                tripBars={tripBarEntries}
+                tripBlocks={withoutSecondPart(tripEntryBlocks, range.from)}
+                tripDues={dueEntries}
+                skipped={shownSkipped}
                 onTripClick={(key) => {
-                  poPrzejsciu.current = key;
+                  openAfterNavigation.current = key;
                 }}
-                openSportKey={wybranyTrening?.key ?? null}
-                onSportClick={kliknietyTrening}
-                // Klik w komórkę: „Nowy wpis” z tym dniem i 09:00; ponowny klik zamyka
-                onDayClick={(dzien, kotwica) => {
-                  setWybrany(null);
-                  setOdnowienie(null);
-                  setKotwicaWpisu(kotwica);
-                  setOkno((o) =>
-                    o?.typ === "wpis" && o.date === dzien
+                openSportKey={selectedWorkout?.key ?? null}
+                onSportClick={clickWorkout}
+                onDayClick={(day, anchor) => {
+                  setSelectedKey(null);
+                  setOpenEntry(null);
+                  setEntryAnchor(anchor);
+                  setDialog((current) =>
+                    current?.type === "entry" && current.date === day
                       ? null
-                      : { typ: "wpis", date: dzien, startMin: 540 },
+                      : { type: "entry", date: day, startMin: 540 },
                   );
                 }}
               />
@@ -1082,18 +1031,17 @@ export function CalendarView({
           </>
         )}
         </div>
-        {/* Podpowiedź z makiety (tylko przy siatce) i informacja o ukrytych kategoriach (web nie ma ich filtrów) */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {!agenda && (
             <p className="m-0">
-              {paskiWyjazdow.length > 0 && view !== "miesiac"
+              {tripBarEntries.length > 0 && view !== "miesiac"
                 ? "Bloki z wyjazdu: przeciągnij, żeby zmienić godzinę, albo złap dolną krawędź, żeby zmienić długość. Plan wyjazdu zmieni się razem z nimi."
                 : "Przeciągnij blok, żeby zmienić dzień lub godzinę (blok cykliczny zapyta o zakres). Kliknij puste pole, żeby dodać blok."}
             </p>
           )}
-          {ukryte.size > 0 && (
+          {hiddenCategories.size > 0 && (
             <p className="m-0">
-              {`Ukryte kategorie: ${ukryte.size} · `}
+              {`Ukryte kategorie: ${hiddenCategories.size} · `}
               <Link href="/ustawienia/kalendarz" className="font-medium text-foreground underline underline-offset-2">
                 Pokaż w ustawieniach
               </Link>
@@ -1102,46 +1050,45 @@ export function CalendarView({
         </div>
         </div>
       </div>
-      {wybrany && wybraneWystapienie && (
+      {selectedKey && selectedOccurrence && (
         <BlockPopover
-          // Klucz: przejście z bloku na blok otwiera dymek od nowa, z animacją wejścia (makieta)
-          key={wybraneWystapienie.key}
-          occurrence={wybraneWystapienie}
+          // The key makes the popover open anew, with its entrance animation, when going from block to block
+          key={selectedOccurrence.key}
+          occurrence={selectedOccurrence}
           tasks={data.tasks}
-          habits={nawykiBlokow.get(wybraneWystapienie.key) ?? []}
+          habits={blockHabits.get(selectedOccurrence.key) ?? []}
           progress={data.habits?.progress ?? []}
-          onToggleHabit={(n, ilosc) => void zmienNawyk(n, ilosc)}
+          onToggleHabit={(item, amount) => void changeHabit(item, amount)}
           category={data.categories.find(
-            (k) => k.id === wybraneWystapienie.categoryId,
+            (c) => c.id === selectedOccurrence.categoryId,
           )}
-          project={data.blockProjects.get(wybraneWystapienie.blockId)}
+          project={data.blockProjects.get(selectedOccurrence.blockId)}
           projectTasks={data.projectTasks}
           clock={data.profile.clock}
-          status={statusy.get(wybraneWystapienie.key)?.status ?? "planned"}
+          status={statusByKey.get(selectedOccurrence.key)?.status ?? "planned"}
           onConfirm={() => {
-            const b = statusy.get(wybraneWystapienie.key);
-            if (b) void potwierdz(b);
+            const b = statusByKey.get(selectedOccurrence.key);
+            if (b) void confirmDone(b);
           }}
           onMissed={() => {
-            const b = statusy.get(wybraneWystapienie.key);
-            setWybrany(null);
-            if (b) void otworzPrzeniesienie(b);
+            const b = statusByKey.get(selectedOccurrence.key);
+            setSelectedKey(null);
+            if (b) void openMove(b);
           }}
-          align={wyrownanie(wybraneWystapienie.date)}
-          // Wiersze agendy są na całą szerokość karty: dymek pod wierszem
+          align={popoverAlign(selectedOccurrence.date)}
+          // Agenda rows take the full width of the card: the popover opens below the row
           side={agenda ? "bottom" : "right"}
           applyOptimistic={applyOptimistic}
-          onEdit={() => edytuj(wybraneWystapienie)}
-          // Web: blok jednorazowy znika od razu (toast z „Cofnij”), cykliczny pyta o zakres
+          onEdit={() => editBlock(selectedOccurrence)}
           onDelete={() => {
-            if (wybraneWystapienie.recurrence) usunBlok(wybraneWystapienie);
+            if (selectedOccurrence.recurrence) deleteBlock(selectedOccurrence);
             else {
-              setWybrany(null);
-              // „Cofnij” po wcześniejszej edycji tego bloku nie ma już czego cofać
-              toast.dismiss(`edycja-bloku-${wybraneWystapienie.blockId}`);
-              planujUsuniecie(wybraneWystapienie, "all");
-              // Blok, na który wróciłby fokus, zniknął: fokus na „Cofnij” w najnowszym toaście
-              // (sonner montuje go po chwili, najnowszy ma data-index 0)
+              setSelectedKey(null);
+              // The Undo of an earlier edit of this block has nothing to undo any more
+              toast.dismiss(`edit-block-${selectedOccurrence.blockId}`);
+              scheduleDelete(selectedOccurrence, "all");
+              // The block the focus would return to is gone: focus the Undo in the newest toast (sonner mounts it a
+              // moment later, the newest one has data-index 0)
               window.setTimeout(() =>
                 document
                   .querySelector<HTMLElement>(
@@ -1151,196 +1098,191 @@ export function CalendarView({
               );
             }
           }}
-          // Zamyka tylko własny wybór: spóźnione zamknięcie po kliku w inny wpis nie kasuje nowego dymku
-          onClose={() => setWybrany((w) => (w === wybraneWystapienie.key ? null : w))}
+          // Closes only its own selection: a late close after a click on another entry does not clear the new popover
+          onClose={() => setSelectedKey((current) => (current === selectedOccurrence.key ? null : current))}
         />
       )}
-      {wybranyTrening && (
+      {selectedWorkout && (
         <TrainingPopover
-          // Klucz: przejście z treningu na trening otwiera dymek od nowa, z animacją wejścia
-          key={wybranyTrening.key}
-          item={wybranyTrening}
-          status={sportStatus(wybranyTrening, { today, nowMin: nowMinutes })}
+          key={selectedWorkout.key}
+          item={selectedWorkout}
+          status={sportStatus(selectedWorkout, { today, nowMin: nowMinutes })}
           anchor={document.querySelector<HTMLElement>(
-            `[data-sport-key="${wybranyTrening.key}"]`,
+            `[data-sport-key="${selectedWorkout.key}"]`,
           )}
           clock={data.profile.clock}
-          align={wyrownanie(wybranyTrening.date)}
-          // Wiersze agendy są na całą szerokość karty: dymek pod wierszem
+          align={popoverAlign(selectedWorkout.date)}
+          // Agenda rows take the full width of the card: the popover opens below the row
           side={agenda ? "bottom" : "right"}
-          onClose={() => setWybrany((w) => (w === wybranyTrening.key ? null : w))}
+          onClose={() => setSelectedKey((current) => (current === selectedWorkout.key ? null : current))}
         />
       )}
-      {przenoszony && (
+      {moving && (
         <MoveDialog
-          block={przenoszony.block}
-          busy={przenoszony.busy}
+          block={moving.block}
+          busy={moving.busy}
           today={today}
           nowMin={nowMinutes}
           clock={data.profile.clock}
-          categoryName={data.categories.find((k) => k.id === przenoszony.block.categoryId)?.name ?? null}
-          onLeave={(reason) => zostaw(przenoszony.block, reason)}
-          onMove={(to, scope) => przenies(przenoszony.block, to, scope)}
-          onClose={() => setPrzenoszony(null)}
+          categoryName={data.categories.find((c) => c.id === moving.block.categoryId)?.name ?? null}
+          onLeave={(reason) => leaveMissed(moving.block, reason)}
+          onMove={(to, scope) => moveBlock(moving.block, to, scope)}
+          onClose={() => setMoving(null)}
         />
       )}
-      {odnowienie && otwarteOdnowienie && (
+      {openEntry && openRenewal && (
         <RenewalPopover
-          key={otwarteOdnowienie.key}
-          item={otwarteOdnowienie}
-          anchor={odnowienie.anchor}
+          key={openRenewal.key}
+          item={openRenewal}
+          anchor={openEntry.anchor}
           today={today}
           currency={data.profile.currency}
-          // Tydzień i dzień: pod wpisem (makieta); miesiąc: obok wpisu, jak dymek bloku
           side={view === "miesiac" ? "right" : "bottom"}
           align={
-            view === "miesiac" ? wyrownanie(otwarteOdnowienie.date) : "center"
+            view === "miesiac" ? popoverAlign(openRenewal.date) : "center"
           }
-          onClose={() => setOdnowienie(null)}
-          onHide={() => ukryjWarstwe("showRenewals", "Odnowienia")}
+          onClose={() => setOpenEntry(null)}
+          onHide={() => hideLayer("showRenewals", "Odnowienia")}
         />
       )}
-      {odnowienie && otwartyTermin && (
+      {openEntry && openTerm && (
         <TermPopover
-          key={otwartyTermin.key}
-          item={otwartyTermin}
-          anchor={odnowienie.anchor}
+          key={openTerm.key}
+          item={openTerm}
+          anchor={openEntry.anchor}
           today={today}
           clock={data.profile.clock}
           side={view === "miesiac" ? "right" : "bottom"}
-          align={view === "miesiac" ? wyrownanie(otwartyTermin.date) : "center"}
-          // Zamknięcie spóźnione (klik w inny termin już otworzył następny dymek) nie zamyka nowego
-          onClose={() => setOdnowienie((w) => (w?.key === otwartyTermin.key ? null : w))}
+          align={view === "miesiac" ? popoverAlign(openTerm.date) : "center"}
+          // A late close (a click on another term has already opened the next popover) does not close the new one
+          onClose={() => setOpenEntry((current) => (current?.key === openTerm.key ? null : current))}
         />
       )}
-      {odnowienie && otwartaData && (
+      {openEntry && openPageDate && (
         <PageDatePopover
-          key={otwartaData.key}
-          item={otwartaData}
-          anchor={odnowienie.anchor}
+          key={openPageDate.key}
+          item={openPageDate}
+          anchor={openEntry.anchor}
           today={today}
           side={view === "miesiac" ? "right" : "bottom"}
-          align={view === "miesiac" ? wyrownanie(otwartaData.date) : "center"}
-          onClose={() => setOdnowienie((w) => (w?.key === otwartaData.key ? null : w))}
-          onHide={() => ukryjWarstwe("showPages", "Strony")}
+          align={view === "miesiac" ? popoverAlign(openPageDate.date) : "center"}
+          onClose={() => setOpenEntry((current) => (current?.key === openPageDate.key ? null : current))}
+          onHide={() => hideLayer("showPages", "Strony")}
         />
       )}
-      {odnowienie && wyjazdy && wyjazdDymku && (otwartyWpis || otwartyPominiety) && (
+      {openEntry && tripCalendar && popoverTrip && (openTripEntry || openSkipped) && (
         <TripPopover
-          key={odnowienie.key}
-          item={otwartyWpis ? { typ: "wpis", event: otwartyWpis } : { typ: "pominiety", skip: otwartyPominiety! }}
-          data={wyjazdDymku}
-          context={wyjazdy.context}
-          skippedCount={pominiete.filter((s) => s.tripId === wyjazdDymku.trip.id).length}
-          skippedShown={odsloniete.includes(wyjazdDymku.trip.id)}
+          key={openEntry.key}
+          item={openTripEntry ? { type: "entry", event: openTripEntry } : { type: "skipped", skip: openSkipped! }}
+          data={popoverTrip}
+          context={tripCalendar.context}
+          skippedCount={skippedItems.filter((s) => s.tripId === popoverTrip.trip.id).length}
+          skippedShown={revealedTrips.includes(popoverTrip.trip.id)}
           onToggleSkipped={() => {
-            const { id } = wyjazdDymku.trip;
-            setOdnowienie(null);
-            setOdsloniete((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id]));
+            const { id } = popoverTrip.trip;
+            setOpenEntry(null);
+            setRevealedTrips((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
           }}
-          onRemove={usunZKalendarza}
-          onRestore={przywrocPominiety}
-          anchor={odnowienie.anchor}
-          // Pasek, „Zapłać” i wiersze agendy: pod wpisem; wpisy w siatce: obok
-          side={agenda || otwartyWpis?.startMin === null ? "bottom" : "right"}
-          onClose={() => setOdnowienie((w) => (w?.key === odnowienie.key ? null : w))}
+          onRemove={removeFromCalendar}
+          onRestore={restoreSkippedItem}
+          anchor={openEntry.anchor}
+          side={agenda || openTripEntry?.startMin === null ? "bottom" : "right"}
+          onClose={() => setOpenEntry((current) => (current?.key === openEntry.key ? null : current))}
         />
       )}
-      {okno?.typ === "wpis" && (
+      {dialog?.type === "entry" && (
         <NewEntryPopover
-          anchor={kotwicaWpisu}
-          date={okno.date}
-          startMin={okno.startMin}
+          anchor={entryAnchor}
+          date={dialog.date}
+          startMin={dialog.startMin}
           clock={data.profile.clock}
-          align={wyrownanie(okno.date)}
+          align={popoverAlign(dialog.date)}
           onBlock={() =>
-            setOkno({
-              typ: "blok",
+            setDialog({
+              type: "block",
               mode: "create",
               initial: {
                 title: "",
                 categoryId: null,
-                date: okno.date,
-                startMin: okno.startMin,
-                // Blok nie przechodzi przez północ
-                durationMin: Math.min(warstwy.blockMin, 1440 - okno.startMin),
+                date: dialog.date,
+                startMin: dialog.startMin,
+                // A block does not cross midnight
+                durationMin: Math.min(layers.blockMin, 1440 - dialog.startMin),
                 recurrence: null,
                 note: "",
                 remind: true,
               },
             })
           }
-          onClose={() => setOkno(null)}
+          onClose={() => setDialog(null)}
         />
       )}
-      {okno?.typ === "blok" && (
+      {dialog?.type === "block" && (
         <BlockDialog
-          mode={okno.mode}
-          initial={okno.initial}
+          mode={dialog.mode}
+          initial={dialog.initial}
           categories={data.categories}
           projects={data.projects}
           projectCategoryId={data.projectCategoryId}
           clock={data.profile.clock}
           weekStart={weekStart}
           today={today}
-          onCategoryCreated={dodajKategorie}
-          onSaved={zamknijOknoBloku}
-          onCancel={zamknijOknoBloku}
-          // „Cofnij” w toaście: siatka od razu pobiera świeże dane
+          onCategoryCreated={addCategory}
+          onSaved={closeBlockDialog}
+          onCancel={closeBlockDialog}
           onUndone={() => router.refresh()}
         />
       )}
-      {okno?.typ === "przeciagniecie" && (
+      {dialog?.type === "drag" && (
         <ScopeDialog
           intent="move"
-          // Opis jak w makiecie: „„X” powtarza się co tydzień · nowa godzina: 11:00–13:30.”
           subtitle={`${[
-            `„${okno.occurrence.title}” powtarza się ${okno.occurrence.recurrence ? repeatsText(okno.occurrence.recurrence) : "co tydzień"}`,
-            okno.wynik.date !== okno.occurrence.date
-              ? `nowy dzień: ${DNI_KROTKO[weekdayOf(okno.wynik.date)]}`
+            `„${dialog.occurrence.title}” powtarza się ${dialog.occurrence.recurrence ? repeatsText(dialog.occurrence.recurrence) : "co tydzień"}`,
+            dialog.result.date !== dialog.occurrence.date
+              ? `nowy dzień: ${WEEKDAYS_SHORT[weekdayOf(dialog.result.date)]}`
               : null,
-            `nowa godzina: ${formatClockTime(Math.floor(okno.wynik.startMin / 60), okno.wynik.startMin % 60, data.profile.clock)}–${formatClockTime(Math.floor((okno.wynik.startMin + okno.wynik.durationMin) / 60), (okno.wynik.startMin + okno.wynik.durationMin) % 60, data.profile.clock)}`,
+            `nowa godzina: ${formatClockTime(Math.floor(dialog.result.startMin / 60), dialog.result.startMin % 60, data.profile.clock)}–${formatClockTime(Math.floor((dialog.result.startMin + dialog.result.durationMin) / 60), (dialog.result.startMin + dialog.result.durationMin) % 60, data.profile.clock)}`,
           ]
             .filter(Boolean)
             .join(" · ")}.`}
-          date={okno.occurrence.key.slice(okno.occurrence.blockId.length + 1)}
-          timeLabel={`${formatClockTime(Math.floor(okno.occurrence.startMin / 60), okno.occurrence.startMin % 60, data.profile.clock)}–${formatClockTime(Math.floor((okno.occurrence.startMin + okno.occurrence.durationMin) / 60), (okno.occurrence.startMin + okno.occurrence.durationMin) % 60, data.profile.clock)}`}
-          // Inny dzień: seria codzienna i dni robocze tylko „Tylko to”; inne serie „To i następne”
-          // tylko na pierwszym wystąpieniu (zasady jak w planScopeChange)
+          date={dialog.occurrence.key.slice(dialog.occurrence.blockId.length + 1)}
+          timeLabel={`${formatClockTime(Math.floor(dialog.occurrence.startMin / 60), dialog.occurrence.startMin % 60, data.profile.clock)}–${formatClockTime(Math.floor((dialog.occurrence.startMin + dialog.occurrence.durationMin) / 60), (dialog.occurrence.startMin + dialog.occurrence.durationMin) % 60, data.profile.clock)}`}
+          // Another day: a daily or weekdays series allows only "only this", other series allow "following" only on the
+          // first occurrence (the same rules as in planScopeChange)
           disableFollowing={
-            okno.wynik.date === okno.occurrence.date
+            dialog.result.date === dialog.occurrence.date
               ? undefined
-              : okno.occurrence.recurrence?.freq === "daily" ||
-                  okno.occurrence.recurrence?.freq === "weekdays"
-                ? ZMIANA_DNIA_TYLKO_TYGODNIOWA
-                : !pierwszeWystapienie(okno.occurrence)
-                  ? ZMIANA_DNIA_NIE_DLA_NASTEPNYCH
+              : dialog.occurrence.recurrence?.freq === "daily" ||
+                  dialog.occurrence.recurrence?.freq === "weekdays"
+                ? DAY_CHANGE_WEEKLY_ONLY
+                : !isFirstOccurrence(dialog.occurrence)
+                  ? DAY_CHANGE_NOT_FOLLOWING
                   : undefined
           }
           disableAll={
-            okno.wynik.date !== okno.occurrence.date &&
-            (okno.occurrence.recurrence?.freq === "daily" ||
-              okno.occurrence.recurrence?.freq === "weekdays")
-              ? ZMIANA_DNIA_TYLKO_TYGODNIOWA
+            dialog.result.date !== dialog.occurrence.date &&
+            (dialog.occurrence.recurrence?.freq === "daily" ||
+              dialog.occurrence.recurrence?.freq === "weekdays")
+              ? DAY_CHANGE_WEEKLY_ONLY
               : undefined
           }
-          onPick={(zakres) => {
-            setOkno(null);
-            zapiszPrzeciagniecie(okno.occurrence, zakres, okno.wynik);
+          onPick={(scope) => {
+            setDialog(null);
+            saveDrag(dialog.occurrence, scope, dialog.result);
           }}
           onCancel={() => {
-            setOkno(null);
-            setPodgladBloku(null);
+            setDialog(null);
+            setBlockPreview(null);
           }}
         />
       )}
-      {okno?.typ === "usun" && (
+      {dialog?.type === "delete" && (
         <DeleteBlockDialog
-          occurrence={okno.occurrence}
+          occurrence={dialog.occurrence}
           clock={data.profile.clock}
-          onDeleted={() => setOkno(null)}
-          onCancel={() => setOkno(null)}
-          onSchedule={(zakres) => planujUsuniecie(okno.occurrence, zakres)}
+          onDeleted={() => setDialog(null)}
+          onCancel={() => setDialog(null)}
+          onSchedule={(scope) => scheduleDelete(dialog.occurrence, scope)}
         />
       )}
     </>

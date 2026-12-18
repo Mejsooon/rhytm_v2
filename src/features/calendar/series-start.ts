@@ -1,5 +1,5 @@
-// Data startu serii nie może być "duchem": dla weekdays i custom przesuwamy ją
-// na pierwszy dzień, który naprawdę należy do serii (np. sobota → poniedziałek).
+// The start date has to belong to the series: for weekdays and custom it moves to the first day that does (for example
+// Saturday → Monday)
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Recurrence } from "./occurrences";
 import { addDays, weekdayOf } from "./view-range";
@@ -13,16 +13,16 @@ export function normalizeSeriesStart(
     return date;
   }
 
-  // Maksymalnie 7 dni do przodu wystarczy, żeby trafić w dzień serii
-  let dzien = date;
+  // At most 7 days ahead are enough to hit a day of the series
+  let day = date;
   for (let i = 0; i < 7; i++) {
-    const dzienTygodnia = weekdayOf(dzien);
-    const pasuje =
+    const weekday = weekdayOf(day);
+    const matches =
       recurrence.freq === "weekdays"
-        ? dzienTygodnia <= 5
-        : (recurrence.byWeekday ?? []).includes(dzienTygodnia);
-    if (pasuje) return dzien;
-    dzien = addDays(dzien, 1);
+        ? weekday <= 5
+        : (recurrence.byWeekday ?? []).includes(weekday);
+    if (matches) return day;
+    day = addDays(day, 1);
   }
-  return date; // custom bez dni — walidacja zod i tak tego nie przepuści
+  return date; // custom without days; the zod validation does not let it through anyway
 }
