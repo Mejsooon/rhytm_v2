@@ -108,7 +108,7 @@ describe("loadSubscriptions", () => {
   it("reads only the system page, rows in pages of 1000", async () => {
     const pages = fakeTable({ single: page });
     const result = await loadSubscriptions(
-      client(pages, fakeTable({ pages: [Array.from({ length: 1000 }, (_, i) => dbRow(`w${i}`)), [dbRow("ost")]] })),
+      client(pages, fakeTable({ pages: [Array.from({ length: 1000 }, (_, i) => dbRow(`w${i}`)), [dbRow("last")]] })),
       "u1",
       TODAY,
       TIME_ZONE,
@@ -117,7 +117,7 @@ describe("loadSubscriptions", () => {
     expect(pages.eq).toHaveBeenCalledWith("user_id", "u1");
     expect(result).toMatchObject({ pageId: "s", blockId: "b", hidden: false });
     expect(result?.subs).toHaveLength(1001);
-    expect(result?.subs[1000]).toMatchObject({ rowId: "ost", price: 4300, accountId: "k1" });
+    expect(result?.subs[1000]).toMatchObject({ rowId: "last", price: 4300, accountId: "k1" });
   });
 
   it("without the system page null, and a read error throws (it is not \"no module\")", async () => {

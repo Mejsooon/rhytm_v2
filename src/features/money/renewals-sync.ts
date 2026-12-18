@@ -1,4 +1,5 @@
-// Called on entering Money and before every subscription change, with the current price and account.
+// Saves missing renewals as transactions with the current price and account. Called on entering Money and before every
+// subscription change.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { IsoDate } from "@/components/controls/calendar-math";

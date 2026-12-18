@@ -24,6 +24,7 @@ describe("reading the file", () => {
   it("Windows-1250: \"Żabka, Łódź\"", () => {
     const text = "Data;Opis;Kwota\n2026-11-05;Żabka, Łódź;-24,50";
     expect(decodeStatement(cp1250(text))).toBe(text);
+    // UTF-8 with a BOM
     expect(decodeStatement(new TextEncoder().encode(`﻿${text}`).buffer as ArrayBuffer)).toBe(text);
   });
 

@@ -35,7 +35,7 @@ beforeEach(() => {
   tables = {
     money_settings: fakeTable({ single: { default_account_id: "card", renewals_from: "2026-12-01" } }),
     money_accounts: fakeTable({ data: [{ id: "card" }, { id: "personal" }] }),
-    money_categories: fakeTable({ single: { id: "stale" } }),
+    money_categories: fakeTable({ single: { id: "fixed" } }),
     money_transactions: fakeTable(),
   };
   loadSubscriptions.mockResolvedValue({ subs: [sub()] });
@@ -47,16 +47,16 @@ describe("syncRenewals", () => {
     expect(rpc).toHaveBeenCalledWith("ensure_money", { p_month: "2027-03-01" });
     expect(tables.money_transactions.upsert).toHaveBeenCalledTimes(1);
     expect(tables.money_transactions.upsert).toHaveBeenCalledWith(
-      ["2026-12-31", "2027-01-31", "2027-02-28", "2027-03-31"].map((data) => ({
+      ["2026-12-31", "2027-01-31", "2027-02-28", "2027-03-31"].map((date) => ({
         user_id: "u1",
         kind: "expense",
-        date: data,
+        date,
         description: "Netflix",
         amount: 43.99,
-        category_id: "stale",
+        category_id: "fixed",
         account_id: "card",
         subscription_row_id: "s1",
-        renewal_date: data,
+        renewal_date: date,
       })),
       { onConflict: "subscription_row_id,renewal_date", ignoreDuplicates: true },
     );

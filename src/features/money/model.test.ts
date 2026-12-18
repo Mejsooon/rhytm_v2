@@ -54,7 +54,7 @@ describe("amounts", () => {
 });
 
 describe("monthStats", () => {
-  it("November: 97213 left, 112787 spent, fixed 34397 of 41696, daily limit 5733, 83 PLN ahead of the pace, 5 of 6 within the limit", () => {
+  it("November: 97213 left, 112787 spent, fixed 34397 of 41696, daily limit 5733, 83 PLN under the plan, 5 of 6 within the limit", () => {
     const { s } = withStats(moneyData());
     expect(s).toMatchObject({ past: false, day: 17, days: 30, daysLeft: 13, income: 210000, spent: 112787, left: 97213, fixedPaid: 34397, fixedLeft: 7299, limitSum: 213696, paced: 112787, dayLimit: 5733 });
     expect(s.byCategory.find((c) => c.category.id === "fixed")).toMatchObject({ spent: 34397, n: 6, limit: 41696, auto: true });
@@ -187,10 +187,10 @@ describe("month readout", () => {
   it("a payment from an archived account shows the default one", () => {
     const b = moneyData();
     const subs = b.subs.subs.map((x) => (x.name === "Netflix" ? { ...x, accountId: "personal" } : x));
-    const z1 = { ...b, subs: { ...b.subs, subs } };
-    expect(monthReadout(z1, monthStats(z1))[4].sub).toBe("18.11 · konto osobiste");
-    const z2 = { ...z1, accounts: b.accounts.map((a) => (a.id === "personal" ? { ...a, archived: true } : a)) };
-    expect(monthReadout(z2, monthStats(z2))[4].sub).toBe("18.11 · karta");
+    const personalAccount = { ...b, subs: { ...b.subs, subs } };
+    expect(monthReadout(personalAccount, monthStats(personalAccount))[4].sub).toBe("18.11 · konto osobiste");
+    const archivedAccount = { ...personalAccount, accounts: b.accounts.map((a) => (a.id === "personal" ? { ...a, archived: true } : a)) };
+    expect(monthReadout(archivedAccount, monthStats(archivedAccount))[4].sub).toBe("18.11 · karta");
   });
 
   it("lead of the current month, a closed one and one without limits", () => {

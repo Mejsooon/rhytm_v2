@@ -48,7 +48,7 @@ const names = () =>
     .getAllByRole("button", { name: /^Akcje: / })
     .map((b) => b.getAttribute("aria-label")!.slice(7));
 const text = () => list().textContent!.replace(/\s/g, " ");
-const zMenu = async (user: ReturnType<typeof userEvent.setup>, name: string, item: string) => {
+const pickFromMenu = async (user: ReturnType<typeof userEvent.setup>, name: string, item: string) => {
   await user.click(screen.getByRole("button", { name: `Akcje: ${name}` }));
   await user.click(screen.getByRole("menuitem", { name: item }));
 };
@@ -133,7 +133,7 @@ it("the footer sum counts only the active ones shown", async () => {
 
 it("\"Wstrzymaj\" in the delete dialog does not delete", async () => {
   const user = openView();
-  await zMenu(user, "Netflix", "Usuń");
+  await pickFromMenu(user, "Netflix", "Usuń");
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Wstrzymaj" }));
   expect(actions.setSubscriptionActive).toHaveBeenCalledWith("s1", false);
   expect(actions.deleteSubscription).not.toHaveBeenCalled();
@@ -143,7 +143,7 @@ it("\"Wstrzymaj\" in the delete dialog does not delete", async () => {
 it("\"Usuń\": an error stays in the dialog, and \"Cofnij\" restores the row", async () => {
   actions.deleteSubscription.mockResolvedValueOnce({ ok: false, message: "Nie znaleziono subskrypcji." });
   const user = openView();
-  await zMenu(user, "Netflix", "Usuń");
+  await pickFromMenu(user, "Netflix", "Usuń");
   const dialog = within(screen.getByRole("alertdialog"));
   await user.click(dialog.getByRole("button", { name: "Usuń" }));
   expect(dialog.getByRole("alert")).toHaveTextContent("Nie znaleziono subskrypcji.");
@@ -156,7 +156,7 @@ it("\"Usuń\": an error stays in the dialog, and \"Cofnij\" restores the row", a
 it("without a state to undo the toast has no \"Cofnij\"", async () => {
   actions.setSubscriptionRemind.mockResolvedValue({ ok: true });
   const user = openView();
-  await zMenu(user, "Netflix", "Nie pokazuj w kalendarzu");
+  await pickFromMenu(user, "Netflix", "Nie pokazuj w kalendarzu");
   expect(actions.setSubscriptionRemind).toHaveBeenCalledWith("s1", false);
   expect(toast).toHaveBeenCalledWith("„Netflix”: usunięto z kalendarza", undefined);
 });
@@ -194,7 +194,7 @@ it("switching on renewals in the calendar also switches on the field hidden by t
 it("\"Edytuj\" opens the dialog with that subscription, and an added one returns to the \"Wszystkie\" tab", async () => {
   actions.addSubscription.mockResolvedValue({ ok: true, id: "new" });
   const user = openView();
-  await zMenu(user, "Spotify", "Edytuj");
+  await pickFromMenu(user, "Spotify", "Edytuj");
   expect(screen.getByLabelText("Nazwa")).toHaveValue("Spotify");
   await user.click(screen.getByRole("button", { name: "Anuluj" }));
   await user.click(screen.getByRole("tab", { name: /^Wstrzymane/ }));

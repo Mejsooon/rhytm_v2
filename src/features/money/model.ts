@@ -186,10 +186,10 @@ export function monthStats(d: MoneyData): MonthStats {
     const categorySpent = sum(own);
     return { category, spent: categorySpent, n: own.length, ...categoryLimit(d, category, d.month, categorySpent) };
   });
-  const zLimitem = byCategory.filter((c) => c.limit !== null);
-  const variable = zLimitem.filter((c) => c.category.system !== "fixed");
-  const limitSum = zLimitem.reduce((a, c) => a + (c.limit ?? 0), 0);
-  const paced = zLimitem.reduce((a, c) => a + c.spent, 0);
+  const withLimit = byCategory.filter((c) => c.limit !== null);
+  const variable = withLimit.filter((c) => c.category.system !== "fixed");
+  const limitSum = withLimit.reduce((a, c) => a + (c.limit ?? 0), 0);
+  const paced = withLimit.reduce((a, c) => a + c.spent, 0);
   const expected = variable.length > 0 ? Math.round((limitSum * day) / days) : null;
   const unlimited = new Set(byCategory.filter((c) => c.limit === null).map((c) => c.category.id));
 
@@ -224,7 +224,7 @@ export function monthStats(d: MoneyData): MonthStats {
         txs,
       };
     }),
-    over: zLimitem.flatMap((c) => (c.spent > (c.limit ?? 0) ? [{ category: c.category, by: c.spent - (c.limit ?? 0) }] : [])),
+    over: withLimit.flatMap((c) => (c.spent > (c.limit ?? 0) ? [{ category: c.category, by: c.spent - (c.limit ?? 0) }] : [])),
   };
 }
 

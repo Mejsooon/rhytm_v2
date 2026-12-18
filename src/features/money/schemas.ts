@@ -13,14 +13,14 @@ const MAX_CENTS = 999_999_999;
 // The action checks the upper bound "today" (the profile's time zone)
 export const INVALID_DATE = "Data od 01.01.2000 do dziś.";
 export const INVALID_AMOUNT = "Wpisz kwotę większą od zera, np. 24,50.";
-const data = isoDateSchema.refine((d) => d >= "2000-01-01", INVALID_DATE);
+const dateSchema = isoDateSchema.refine((d) => d >= "2000-01-01", INVALID_DATE);
 
 export const txInputSchema = z
   .object({
     kind: z.enum(["expense", "income", "transfer"]),
     // Negative only for a trip refund; the action checks that the edited entry is one
     amount: z.number().int().min(-MAX_CENTS, "Za duża kwota.").max(MAX_CENTS, "Za duża kwota.").refine((a) => a !== 0, INVALID_AMOUNT),
-    date: data,
+    date: dateSchema,
     description: z.string().trim().max(200, "Opis może mieć maksymalnie 200 znaków."),
     categoryId: idSchema.nullable(),
     incomeOther: z.boolean(),
@@ -59,7 +59,7 @@ export const accountInputSchema = z.object({
   bank: z.string().trim().max(60, "Nazwa banku może mieć maksymalnie 60 znaków."),
   isDefault: z.boolean(),
   balance: z.number().int().min(-MAX_CENTS, "Za duża kwota.").max(MAX_CENTS, "Za duża kwota.").nullable(),
-  startDate: data.nullable(),
+  startDate: dateSchema.nullable(),
 });
 
 export const categoryInputSchema = z.object({
@@ -113,7 +113,7 @@ export const importRowsSchema = z
   .array(
     z
       .object({
-        date: data,
+        date: dateSchema,
         amount: z.number().int().min(-MAX_CENTS, "Za duża kwota.").max(MAX_CENTS, "Za duża kwota.").refine((a) => a !== 0, "Kwota nie może być zerem."),
         description: z.string().trim().min(1, "Brak opisu.").max(200, "Opis może mieć maksymalnie 200 znaków."),
         key: z.string(),

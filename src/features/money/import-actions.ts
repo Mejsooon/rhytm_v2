@@ -85,7 +85,7 @@ export async function loadKnown(from: IsoDate, to: IsoDate): Promise<{ ok: true;
 export async function importStatement(
   accountId: string,
   rows: (ImportRow & { categoryId: string | null; transferAccountId: string | null })[],
-  // The dialog draws it once per preview: a repeated save after a lost response does not duplicate rows
+  // The dialog generates it once per preview: a repeated save after a lost response does not duplicate rows
   importId: string,
 ): Promise<ActionResult & { importId?: string; count?: number }> {
   const { supabase, userId } = await authenticate();

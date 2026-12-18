@@ -207,7 +207,7 @@ export function tripMoneyData(month: "2026-11" | "2026-10" = "2026-11", o: Parti
       { id: "lis", title: "Lizbona", start: "2027-02-12", end: "2027-02-16", budget: 300000, paid: 176900 },
       { id: "tat", title: "Tatry", start: "2027-03-21", end: "2027-03-23", budget: 120000, paid: 0 },
     ],
-    due: [{ id: "card", tripId: "lis", tripTitle: "Lizbona", name: "Lisboa Card", date: "2026-12-10", amount: 20000 }],
+    due: [{ id: "lisboa", tripId: "lis", tripTitle: "Lizbona", name: "Lisboa Card", date: "2026-12-10", amount: 20000 }],
     ...o,
   };
 }

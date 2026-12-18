@@ -105,7 +105,7 @@ describe("loadMoney", () => {
 
   it("a payment left after a trashed booking is no longer its payment", async () => {
     const payment = (id: string, deleted_at: string | null) => dbRow(id, { trip_id: "lis", booking_id: "casa", trip_bookings: { deleted_at } });
-    tables.money_transactions = fakeTable({ data: [payment("live", null), payment("po", "2026-11-16T10:00:00Z")] });
+    tables.money_transactions = fakeTable({ data: [payment("live", null), payment("left", "2026-11-16T10:00:00Z")] });
     expect((await load()).txs.map((t) => [t.bookingId, t.cancelled ?? false])).toEqual([["casa", false], [null, true]]);
   });
 
@@ -136,7 +136,7 @@ describe("loadMoney", () => {
   });
 
   it("reads transactions over 1000 rows in pages", async () => {
-    tables.money_transactions = fakeTable({ pages: [Array.from({ length: 1000 }, (_, i) => dbRow(`t${i}`)), [dbRow("ost")]] });
+    tables.money_transactions = fakeTable({ pages: [Array.from({ length: 1000 }, (_, i) => dbRow(`t${i}`)), [dbRow("last")]] });
     expect((await load()).txs).toHaveLength(1001);
   });
 
