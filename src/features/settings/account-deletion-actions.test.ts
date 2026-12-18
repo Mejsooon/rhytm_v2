@@ -1,51 +1,52 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Usuwanie i przywracanie konta (requestAccountDeletion, restoreAccount) — osobny plik, bo potrzebuje from() i storage
-const { getUser, signOut, revalidatePath, zapytania, wynikiProfilu, remove } =
+// Deleting and restoring the account (requestAccountDeletion, restoreAccount): a separate file, because it needs from()
+// and storage
+const { getUser, signOut, revalidatePath, queries, profileResults, remove } =
   vi.hoisted(() => ({
     getUser: vi.fn(),
     signOut: vi.fn(),
     revalidatePath: vi.fn(),
-    // Każde wywołanie from(): tabela, operacja i jej argumenty
-    zapytania: [] as {
-      tabela: string;
-      operacja: string;
-      wartosci?: unknown;
+    // Every from() call: the table, the operation and its arguments
+    queries: [] as {
+      table: string;
+      operation: string;
+      values?: unknown;
       eq?: [string, unknown];
     }[],
-    // Wyniki kolejnych update().select().maybeSingle() na profiles
-    wynikiProfilu: vi.fn(),
+    // Results of successive update().select().maybeSingle() on profiles
+    profileResults: vi.fn(),
     remove: vi.fn(),
   }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser, signOut },
-    from: (tabela: string) => ({
-      update: (wartosci: unknown) => {
-        const wpis: (typeof zapytania)[number] = {
-          tabela,
-          operacja: "update",
-          wartosci,
+    from: (table: string) => ({
+      update: (values: unknown) => {
+        const query: (typeof queries)[number] = {
+          table,
+          operation: "update",
+          values,
         };
-        zapytania.push(wpis);
+        queries.push(query);
         return {
-          eq: (kolumna: string, wartosc: unknown) => {
-            wpis.eq = [kolumna, wartosc];
-            const wynik = Promise.resolve({ data: null, error: null });
-            return Object.assign(wynik, {
-              select: () => ({ maybeSingle: wynikiProfilu }),
+          eq: (column: string, value: unknown) => {
+            query.eq = [column, value];
+            const result = Promise.resolve({ data: null, error: null });
+            return Object.assign(result, {
+              select: () => ({ maybeSingle: profileResults }),
             });
           },
         };
       },
       delete: () => {
-        const wpis: (typeof zapytania)[number] = { tabela, operacja: "delete" };
-        zapytania.push(wpis);
+        const query: (typeof queries)[number] = { table, operation: "delete" };
+        queries.push(query);
         return {
-          eq: async (kolumna: string, wartosc: unknown) => {
-            wpis.eq = [kolumna, wartosc];
-            // Stara baza: tabela push_subscriptions jeszcze nie istnieje
+          eq: async (column: string, value: unknown) => {
+            query.eq = [column, value];
+            // An old database: the push_subscriptions table does not exist yet
             return { error: { code: "42P01" } };
           },
         };
@@ -67,32 +68,32 @@ import { requestAccountDeletion, restoreAccount } from "./account-actions";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  zapytania.length = 0;
+  queries.length = 0;
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   signOut.mockResolvedValue({ error: null });
   remove.mockResolvedValue({ error: null });
 });
 
 describe("requestAccountDeletion", () => {
-  it("złe słowo → komunikat bez zapisu i bez wylogowania", async () => {
+  it("a wrong word gives a message, nothing is saved and nobody is signed out", async () => {
     expect(await requestAccountDeletion("usun")).toEqual({
       ok: false,
       message: "Wpisz USUŃ, żeby potwierdzić.",
     });
-    expect(zapytania).toEqual([]);
+    expect(queries).toEqual([]);
     expect(getUser).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it("bez sesji → /logowanie", async () => {
+  it("without a session: /logowanie", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(requestAccountDeletion("USUŃ")).rejects.toThrow(
       "REDIRECT:/logowanie",
     );
   });
 
-  it("błąd zapisu (np. stara baza) → komunikat, bez usuwania urządzeń, zdjęcia i wylogowania", async () => {
-    wynikiProfilu.mockResolvedValue({
+  it("a save error (such as an old database) gives a message, no device, photo or sign-out changes", async () => {
+    profileResults.mockResolvedValue({
       data: null,
       error: { code: "42703" },
     });
@@ -100,13 +101,13 @@ describe("requestAccountDeletion", () => {
       ok: false,
       message: "Nie udało się usunąć konta. Spróbuj ponownie.",
     });
-    expect(zapytania).toHaveLength(1);
+    expect(queries).toHaveLength(1);
     expect(remove).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it("zero zmienionych wierszy → ten sam komunikat", async () => {
-    wynikiProfilu.mockResolvedValue({ data: null, error: null });
+  it("zero changed rows gives the same message", async () => {
+    profileResults.mockResolvedValue({ data: null, error: null });
     expect(await requestAccountDeletion("USUŃ")).toEqual({
       ok: false,
       message: "Nie udało się usunąć konta. Spróbuj ponownie.",
@@ -114,8 +115,8 @@ describe("requestAccountDeletion", () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it("sukces („ usuń ” małymi literami) → zapis, urządzenia push, zdjęcie, wylogowanie wszędzie i /logowanie?konto=usuniete", async () => {
-    wynikiProfilu.mockResolvedValue({
+  it("success (\" usuń \" in lower case): save, push devices, photo, sign-out everywhere and /logowanie?konto=usuniete", async () => {
+    profileResults.mockResolvedValue({
       data: { avatar_path: "u1/zdjecie.webp" },
       error: null,
     });
@@ -123,33 +124,33 @@ describe("requestAccountDeletion", () => {
       "REDIRECT:/logowanie?konto=usuniete",
     );
 
-    expect(zapytania[0]).toMatchObject({
-      tabela: "profiles",
-      operacja: "update",
+    expect(queries[0]).toMatchObject({
+      table: "profiles",
+      operation: "update",
       eq: ["user_id", "u1"],
     });
     expect(
-      typeof (zapytania[0].wartosci as { deletion_requested_at: unknown })
+      typeof (queries[0].values as { deletion_requested_at: unknown })
         .deletion_requested_at,
     ).toBe("string");
-    // Błąd usuwania urządzeń (brak tabeli) nie przerywa
-    expect(zapytania[1]).toEqual({
-      tabela: "push_subscriptions",
-      operacja: "delete",
+    // A failed device removal (no table) does not stop anything
+    expect(queries[1]).toEqual({
+      table: "push_subscriptions",
+      operation: "delete",
       eq: ["user_id", "u1"],
     });
     expect(remove).toHaveBeenCalledWith(["u1/zdjecie.webp"]);
-    expect(zapytania[2]).toEqual({
-      tabela: "profiles",
-      operacja: "update",
-      wartosci: { avatar_path: null },
+    expect(queries[2]).toEqual({
+      table: "profiles",
+      operation: "update",
+      values: { avatar_path: null },
       eq: ["user_id", "u1"],
     });
     expect(signOut).toHaveBeenCalledWith({ scope: "global" });
   });
 
-  it("błąd usuwania pliku zdjęcia → avatar_path zostaje, wylogowanie i przekierowanie dalej", async () => {
-    wynikiProfilu.mockResolvedValue({
+  it("a failed photo file removal keeps avatar_path, signs out and redirects anyway", async () => {
+    profileResults.mockResolvedValue({
       data: { avatar_path: "u1/zdjecie.webp" },
       error: null,
     });
@@ -158,12 +159,12 @@ describe("requestAccountDeletion", () => {
       "REDIRECT:/logowanie?konto=usuniete",
     );
     expect(remove).toHaveBeenCalledWith(["u1/zdjecie.webp"]);
-    expect(zapytania).toHaveLength(2);
+    expect(queries).toHaveLength(2);
     expect(signOut).toHaveBeenCalledWith({ scope: "global" });
   });
 
-  it("bez zdjęcia → bez Storage", async () => {
-    wynikiProfilu.mockResolvedValue({
+  it("without a photo: no Storage", async () => {
+    profileResults.mockResolvedValue({
       data: { avatar_path: null },
       error: null,
     });
@@ -171,34 +172,34 @@ describe("requestAccountDeletion", () => {
       "REDIRECT:/logowanie?konto=usuniete",
     );
     expect(remove).not.toHaveBeenCalled();
-    expect(zapytania).toHaveLength(2);
+    expect(queries).toHaveLength(2);
     expect(signOut).toHaveBeenCalledWith({ scope: "global" });
   });
 });
 
 describe("restoreAccount", () => {
-  it("sukces → deletion_requested_at = null, ekran zostaje", async () => {
-    wynikiProfilu.mockResolvedValue({ data: { user_id: "u1" }, error: null });
+  it("success: deletion_requested_at = null, the screen stays", async () => {
+    profileResults.mockResolvedValue({ data: { user_id: "u1" }, error: null });
     expect(await restoreAccount()).toEqual({ ok: true });
-    expect(zapytania).toEqual([
+    expect(queries).toEqual([
       {
-        tabela: "profiles",
-        operacja: "update",
-        wartosci: { deletion_requested_at: null },
+        table: "profiles",
+        operation: "update",
+        values: { deletion_requested_at: null },
         eq: ["user_id", "u1"],
       },
     ]);
   });
 
-  it("błąd → komunikat", async () => {
-    wynikiProfilu.mockResolvedValue({ data: null, error: { code: "500" } });
+  it("an error gives a message", async () => {
+    profileResults.mockResolvedValue({ data: null, error: { code: "500" } });
     expect(await restoreAccount()).toEqual({
       ok: false,
       message: "Nie udało się przywrócić konta. Spróbuj ponownie.",
     });
   });
 
-  it("bez sesji → /logowanie", async () => {
+  it("without a session: /logowanie", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(restoreAccount()).rejects.toThrow("REDIRECT:/logowanie");
   });

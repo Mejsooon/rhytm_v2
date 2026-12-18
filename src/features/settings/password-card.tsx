@@ -1,6 +1,6 @@
 "use client";
 
-// Karta „Hasło do konta”. Konto tylko z Google dostaje zamiast okna link do ustawienia hasła.
+// The account password card. A Google-only account gets a link to set a password instead of the dialog.
 import * as React from "react";
 import { KeyRound } from "lucide-react";
 
@@ -10,69 +10,70 @@ import { changePassword, sendSetPasswordLink } from "./account-actions";
 import { PasswordDialog } from "./password-dialog";
 import { BTN_S, Foot, Row, Section } from "./section";
 
-// Siła wg makiety: długość, wielkie i małe litery, cyfra, znak specjalny albo 16 znaków
+// Strength as in the mockup: length, upper and lower case, a digit, a special character or 16 characters
 export const accountPasswordStrength = (p: string) =>
   Number(p.length >= 10) + Number(/[A-Z]/.test(p) && /[a-z]/.test(p)) + Number(/\d/.test(p)) + Number(/[^A-Za-z0-9]/.test(p) || p.length >= 16);
-const SILA = ["Słabe", "Słabe", "Średnie", "Dobre", "Silne"];
-const OPIS = "Hasło do konta nie otwiera sejfu — sejf ma osobne hasło główne.";
+const STRENGTH_LABELS = ["Słabe", "Słabe", "Średnie", "Dobre", "Silne"];
+const DESCRIPTION = "Hasło do konta nie otwiera sejfu — sejf ma osobne hasło główne.";
 
 export function PasswordCard({ hasPassword, email }: { hasPassword: boolean; email: string }) {
-  const [okno, setOkno] = React.useState(false);
-  // Next chowa opuszczoną trasę razem ze stanem, a okno leży nad trasą, więc przy wyjściu zamykamy je sami
-  React.useLayoutEffect(() => () => setOkno(false), []);
-  const [zmienione, setZmienione] = React.useState(false);
-  // Wariant Google: wynik wysyłki linku
-  const [link, setLink] = React.useState<{ ok: boolean; tekst: string } | null>(null);
-  const [wysylam, setWysylam] = React.useState(false);
-  // Token Turnstile jest jednorazowy: po każdej próbie widżet bierze nowy
-  const [proby, setProby] = React.useState(0);
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  // Next hides a left route with its state, and the dialog lies above the route, so it is closed here when the screen
+  // is left
+  React.useLayoutEffect(() => () => setDialogOpen(false), []);
+  const [changed, setChanged] = React.useState(false);
+  // The Google variant: the result of sending the link
+  const [linkResult, setLink] = React.useState<{ ok: boolean; text: string } | null>(null);
+  const [sending, setSending] = React.useState(false);
+  // The Turnstile token works once: after every attempt the widget takes a new one
+  const [attempts, setAttempts] = React.useState(0);
 
   if (!hasPassword) {
-    const wyslijLink = async (token: string | null) => {
-      setWysylam(true);
+    const sendLink = async (token: string | null) => {
+      setSending(true);
       setLink(null);
       try {
-        const wynik = await sendSetPasswordLink(token);
-        setLink(wynik.ok ? { ok: true, tekst: `Link wysłany na ${wynik.email}.` } : { ok: false, tekst: wynik.message });
+        const result = await sendSetPasswordLink(token);
+        setLink(result.ok ? { ok: true, text: `Link wysłany na ${result.email}.` } : { ok: false, text: result.message });
       } catch {
-        setLink({ ok: false, tekst: "Nie udało się wysłać linku. Spróbuj ponownie." });
+        setLink({ ok: false, text: "Nie udało się wysłać linku. Spróbuj ponownie." });
       } finally {
-        setWysylam(false);
-        setProby((n) => n + 1);
+        setSending(false);
+        setAttempts((n) => n + 1);
       }
     };
     return (
-      <Section testId="karta-haslo" nr="03" title="Hasło do konta" description={OPIS}>
+      <Section testId="password-card" nr="03" title="Hasło do konta" description={DESCRIPTION}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             const token = new FormData(e.currentTarget).get("cf-turnstile-response");
-            if (!wysylam) void wyslijLink(typeof token === "string" ? token : null);
+            if (!sending) void sendLink(typeof token === "string" ? token : null);
           }}
         >
           <Row title="Ustaw hasło do konta" description={`Logujesz się przez Google. Wyślemy link do ustawienia hasła na ${email}.`}>
-            <Button type="submit" variant="outline" className={BTN_S} disabled={wysylam}>
+            <Button type="submit" variant="outline" className={BTN_S} disabled={sending}>
               Wyślij link
             </Button>
           </Row>
           <div className="px-6 [&:not(:empty)]:pb-3">
-            <TurnstileWidget resetKey={proby} />
+            <TurnstileWidget resetKey={attempts} />
           </div>
-          {link && <Foot text={link.tekst} tone={link.ok ? "ok" : "bad"} />}
+          {linkResult && <Foot text={linkResult.text} tone={linkResult.ok ? "ok" : "bad"} />}
         </form>
       </Section>
     );
   }
 
   return (
-    <Section testId="karta-haslo" nr="03" title="Hasło do konta" description={OPIS}>
-      <Row title="Hasło" description={zmienione ? "Ostatnia zmiana: przed chwilą" : "Po zmianie wylogujemy inne urządzenia"}>
+    <Section testId="password-card" nr="03" title="Hasło do konta" description={DESCRIPTION}>
+      <Row title="Hasło" description={changed ? "Ostatnia zmiana: przed chwilą" : "Po zmianie wylogujemy inne urządzenia"}>
         <Button
           variant="outline"
           className={BTN_S}
           onClick={() => {
-            setZmienione(false);
-            setOkno(true);
+            setChanged(false);
+            setDialogOpen(true);
           }}
         >
           <KeyRound aria-hidden="true" className="size-3.5" />
@@ -80,10 +81,10 @@ export function PasswordCard({ hasPassword, email }: { hasPassword: boolean; ema
         </Button>
       </Row>
       <Foot
-        text={zmienione ? "Hasło zmienione. Wylogowaliśmy inne urządzenia." : "min. 10 znaków · po zmianie wylogujemy inne urządzenia"}
-        tone={zmienione ? "ok" : undefined}
+        text={changed ? "Hasło zmienione. Wylogowaliśmy inne urządzenia." : "min. 10 znaków · po zmianie wylogujemy inne urządzenia"}
+        tone={changed ? "ok" : undefined}
       />
-      {okno && (
+      {dialogOpen && (
         <PasswordDialog
           texts={{
             kk: ":: Konto · hasło",
@@ -96,16 +97,16 @@ export function PasswordCard({ hasPassword, email }: { hasPassword: boolean; ema
           }}
           min={10}
           strength={accountPasswordStrength}
-          strengthLabels={SILA}
+          strengthLabels={STRENGTH_LABELS}
           onSubmit={async (current, next) => {
-            const w = await changePassword({ current, next, repeat: next });
-            return w.ok ? { ok: true } : { ok: false, message: w.message, current: /^Obecne hasło/.test(w.message) };
+            const result = await changePassword({ current, next, repeat: next });
+            return result.ok ? { ok: true } : { ok: false, message: result.message, current: /^Obecne hasło/.test(result.message) };
           }}
           onDone={() => {
-            setOkno(false);
-            setZmienione(true);
+            setDialogOpen(false);
+            setChanged(true);
           }}
-          onClose={() => setOkno(false)}
+          onClose={() => setDialogOpen(false)}
         />
       )}
     </Section>

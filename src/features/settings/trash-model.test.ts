@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { TrashData } from "@/features/pages/actions";
 import { daysLeft, filterTrash, leftLabel, trashItems, trashTabs } from "./trash-model";
 
-const PUSTY: TrashData = { pages: [], databases: [], rows: [], learn: [], projects: [], travel: [], food: [], habits: [], blocks: [], transactions: [] };
+const EMPTY: TrashData = { pages: [], databases: [], rows: [], learn: [], projects: [], travel: [], food: [], habits: [], blocks: [], transactions: [] };
 const O = { symbol: "zł", clock: "24" as const };
-const dane: TrashData = {
-  ...PUSTY,
+const data: TrashData = {
+  ...EMPTY,
   pages: [{ id: "s", title: " ", subpages: 2, deletedAt: "2026-12-10T10:00:00Z" }],
   databases: [{ id: "b", title: "Filmy", pageTitle: "Dom", rows: 5, deletedAt: "2026-12-09T10:00:00Z" }],
   rows: [
@@ -22,36 +22,36 @@ const dane: TrashData = {
   transactions: [{ id: "t", title: "Kino", amount: -1038, category: "Rozrywka", deletedAt: "2026-12-03T10:00:00Z" }],
 };
 
-describe("Kosz: model", () => {
-  const items = trashItems(dane, O);
-  const opis = (id: string) => items.find((i) => i.id === id);
+describe("trash: model", () => {
+  const items = trashItems(data, O);
+  const note = (id: string) => items.find((i) => i.id === id);
 
-  it("ustawia od najszybciej znikających i przypisuje wiersze modułów do ich modułów", () => {
+  it("orders from the soonest to disappear and assigns module rows to their modules", () => {
     expect(items.map((i) => i.id)).toEqual(["n", "t", "k2", "k1", "w3", "w2", "w1", "b", "s"]);
-    expect(opis("w2")?.module).toBe("hasla");
-    expect(opis("w3")?.module).toBe("pieniadze");
-    expect(opis("w1")).toMatchObject({ module: "strony", detail: "Wiersz · Strona · Pluginy" });
+    expect(note("w2")?.module).toBe("hasla");
+    expect(note("w3")?.module).toBe("pieniadze");
+    expect(note("w1")).toMatchObject({ module: "strony", detail: "Wiersz · Strona · Pluginy" });
   });
 
-  it("opisuje pozycje: strona bez nazwy, baza, blok, seria, transakcja", () => {
-    expect(opis("s")).toMatchObject({ title: "Nowa strona", detail: "Strona · 2 podstrony", inside: 2 });
-    expect(opis("b")).toMatchObject({ detail: "Baza danych · Strona · Dom · 5 wierszy", inside: 5 });
-    expect(opis("k1")).toMatchObject({ title: "Basen · 14.11, 18:00–19:00", detail: "Blok w Kalendarzu · Sport" });
-    expect(opis("k2")).toMatchObject({ title: "Rutyna · cykliczny, 07:00–07:30", detail: "Blok w Kalendarzu · 3 zadania" });
-    expect(opis("t")?.detail).toBe("Transakcja · −1 038,00 zł · Rozrywka");
+  it("describes items: a page without a name, a database, a block, a series, a transaction", () => {
+    expect(note("s")).toMatchObject({ title: "Nowa strona", detail: "Strona · 2 podstrony", inside: 2 });
+    expect(note("b")).toMatchObject({ detail: "Baza danych · Strona · Dom · 5 wierszy", inside: 5 });
+    expect(note("k1")).toMatchObject({ title: "Basen · 14.11, 18:00–19:00", detail: "Blok w Kalendarzu · Sport" });
+    expect(note("k2")).toMatchObject({ title: "Rutyna · cykliczny, 07:00–07:30", detail: "Blok w Kalendarzu · 3 zadania" });
+    expect(note("t")?.detail).toBe("Transakcja · −1 038,00 zł · Rozrywka");
   });
 
-  it("filtruje po module i tekście, a zakładki mają tylko moduły z pozycjami", () => {
+  it("filters by module and text, and the tabs have only modules with items", () => {
     expect(filterTrash(items, { module: "kalendarz", query: "" })).toHaveLength(2);
     expect(filterTrash(items, { module: "all", query: " rozRYWKA " }).map((i) => i.id)).toEqual(["t"]);
-    expect(trashTabs(items).map((z) => `${z.module}:${z.count}`)).toEqual(["nawyki:1", "kalendarz:2", "pieniadze:2", "hasla:1", "strony:3"]);
+    expect(trashTabs(items).map((tab) => `${tab.module}:${tab.count}`)).toEqual(["nawyki:1", "kalendarz:2", "pieniadze:2", "hasla:1", "strony:3"]);
   });
 
-  it("liczy dni do zniknięcia", () => {
-    const teraz = Date.parse("2026-12-16T12:00:00Z");
-    expect(daysLeft("2026-12-16T11:00:00Z", teraz)).toBe(30);
-    expect(daysLeft("2026-11-18T10:00:00Z", teraz)).toBe(2);
-    expect(daysLeft("2026-11-01T10:00:00Z", teraz)).toBe(0);
+  it("counts the days until an item disappears", () => {
+    const now = Date.parse("2026-12-16T12:00:00Z");
+    expect(daysLeft("2026-12-16T11:00:00Z", now)).toBe(30);
+    expect(daysLeft("2026-11-18T10:00:00Z", now)).toBe(2);
+    expect(daysLeft("2026-11-01T10:00:00Z", now)).toBe(0);
     expect([0, 1, 2].map(leftLabel)).toEqual(["dziś w nocy", "jutro", "za 2 dni"]);
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
-// Kosz (CMTrash): sześć liczb, zakładki modułów, szukanie i tabela od najszybciej znikających.
-// „Przywróć” od razu i z „Cofnij”, „Usuń na zawsze” po pytaniu, opróżnienie po wpisaniu OPRÓŻNIJ.
+// Trash: six readouts, module tabs, search and a table from the soonest to disappear. "Przywróć" at once with "Cofnij",
+// "Usuń na zawsze" after a question, emptying after typing OPRÓŻNIJ.
 import * as React from "react";
 import {
   BookOpen,
@@ -52,63 +52,64 @@ import { deleteBookingForever, deletePointForever, deleteTripForever, restoreBoo
 import { cn } from "@/lib/utils";
 import { BTN_S } from "./section";
 import { deleteTransactionForever, deleteTrashItem, emptyTrash, forgetRestore, noteRestore, restoreTrashItem, trashBlock } from "./trash-actions";
-import { daysLeft, DNI_W_KOSZU, filterTrash, leftLabel, TRASH_MODULES, trashTabs, type TrashFilter, type TrashItem, type TrashKind } from "./trash-model";
+import { daysLeft, DAYS_IN_TRASH, filterTrash, leftLabel, TRASH_MODULES, trashTabs, type TrashFilter, type TrashItem, type TrashKind } from "./trash-model";
 
-type Wynik = { ok: boolean; message?: string };
-type Akcja = (id: string) => Promise<Wynik>;
+type Outcome = { ok: boolean; message?: string };
+type Action = (id: string) => Promise<Outcome>;
 
-// cofnij: ponowne usunięcie zaraz po przywróceniu (30 dni liczy się wtedy od nowa). Bez niego, gdy samo usunięcie w module
-// pyta o coś jeszcze (wyjazd: zapłaty, projekt: bloki). skutek: ciąg dalszy zdania „… zniknie ze wszystkich urządzeń”.
-const AKCJE: Record<TrashKind, { Ikona: LucideIcon; przywroc: Akcja; cofnij?: Akcja; usun: Akcja; skutek: string }> = {
+// undo: deleting again right after a restore (the 30 days then count from the start). Missing where deleting in the
+// module asks for something more (trip: payments, project: blocks). effect: the rest of the sentence "… zniknie ze
+// wszystkich urządzeń".
+const ACTIONS: Record<TrashKind, { ItemIcon: LucideIcon; restore: Action; revert?: Action; remove: Action; effect: string }> = {
   page: {
-    Ikona: FileText,
-    przywroc: (id) => restorePage(id, true),
-    cofnij: deletePage,
-    usun: deletePageForever,
-    skutek: "razem z podstronami, bazami danych i ich wierszami",
+    ItemIcon: FileText,
+    restore: (id) => restorePage(id, true),
+    revert: deletePage,
+    remove: deletePageForever,
+    effect: "razem z podstronami, bazami danych i ich wierszami",
   },
-  database: { Ikona: Database, przywroc: restoreDatabase, usun: deleteDatabaseForever, skutek: "razem ze wszystkimi wierszami i ich treścią" },
-  row: { Ikona: Rows3, przywroc: (id) => restoreRow(id), cofnij: (id) => deleteRow(id), usun: deleteRowForever, skutek: "razem z podwierszami i treścią" },
-  password: { Ikona: KeyRound, przywroc: (id) => restoreRow(id), cofnij: (id) => deleteRow(id), usun: deleteRowForever, skutek: "razem z hasłem i notatką" },
-  subscription: { Ikona: Repeat, przywroc: (id) => restoreRow(id), cofnij: (id) => deleteRow(id), usun: deleteRowForever, skutek: "a zapisane płatności zostaną" },
-  book: { Ikona: BookOpen, przywroc: restoreBook, cofnij: deleteBook, usun: deleteBookForever, skutek: "" },
+  database: { ItemIcon: Database, restore: restoreDatabase, remove: deleteDatabaseForever, effect: "razem ze wszystkimi wierszami i ich treścią" },
+  row: { ItemIcon: Rows3, restore: (id) => restoreRow(id), revert: (id) => deleteRow(id), remove: deleteRowForever, effect: "razem z podwierszami i treścią" },
+  password: { ItemIcon: KeyRound, restore: (id) => restoreRow(id), revert: (id) => deleteRow(id), remove: deleteRowForever, effect: "razem z hasłem i notatką" },
+  subscription: { ItemIcon: Repeat, restore: (id) => restoreRow(id), revert: (id) => deleteRow(id), remove: deleteRowForever, effect: "a zapisane płatności zostaną" },
+  book: { ItemIcon: BookOpen, restore: restoreBook, revert: deleteBook, remove: deleteBookForever, effect: "" },
   course: {
-    Ikona: GraduationCap,
-    przywroc: restoreCourse,
-    cofnij: (id) => changeCourse(id, { kind: "delete" }),
-    usun: deleteCourseForever,
-    skutek: "razem z lekcjami i terminami, a czas nauki zostanie",
+    ItemIcon: GraduationCap,
+    restore: restoreCourse,
+    revert: (id) => changeCourse(id, { kind: "delete" }),
+    remove: deleteCourseForever,
+    effect: "razem z lekcjami i terminami, a czas nauki zostanie",
   },
-  project: { Ikona: Folder, przywroc: restoreProject, usun: deleteProjectForever, skutek: "razem z kamieniami, zadaniami i dziennikiem, a jego bloki zostaną w Kalendarzu" },
-  task: { Ikona: SquareCheck, przywroc: restoreTask, cofnij: deleteTask, usun: deleteTaskForever, skutek: "" },
+  project: { ItemIcon: Folder, restore: restoreProject, remove: deleteProjectForever, effect: "razem z kamieniami, zadaniami i dziennikiem, a jego bloki zostaną w Kalendarzu" },
+  task: { ItemIcon: SquareCheck, restore: restoreTask, revert: deleteTask, remove: deleteTaskForever, effect: "" },
   trip: {
-    Ikona: Plane,
-    przywroc: restoreTrip,
-    usun: deleteTripForever,
-    skutek: "razem z planem dni, rezerwacjami i listą do spakowania. Zapłaty, które zostały w Pieniądzach, zostaną",
+    ItemIcon: Plane,
+    restore: restoreTrip,
+    remove: deleteTripForever,
+    effect: "razem z planem dni, rezerwacjami i listą do spakowania. Zapłaty, które zostały w Pieniądzach, zostaną",
   },
-  point: { Ikona: MapPin, przywroc: restorePoint, usun: deletePointForever, skutek: "" },
-  booking: { Ikona: Ticket, przywroc: restoreBooking, usun: deleteBookingForever, skutek: "razem z kodem" },
-  recipe: { Ikona: Utensils, przywroc: restoreRecipe, cofnij: deleteRecipe, usun: deleteRecipeForever, skutek: "a zjedzone posiłki zostaną" },
-  product: { Ikona: Wheat, przywroc: restoreProduct, cofnij: deleteProduct, usun: deleteProductForever, skutek: "a zjedzone posiłki zostaną" },
-  habit: { Ikona: ListChecks, przywroc: restoreTrashItem, cofnij: deleteHabit, usun: deleteTrashItem, skutek: "razem z odhaczeniami i notatkami" },
-  block: { Ikona: CalendarDays, przywroc: restoreTrashItem, cofnij: trashBlock, usun: deleteTrashItem, skutek: "razem z zadaniami" },
+  point: { ItemIcon: MapPin, restore: restorePoint, remove: deletePointForever, effect: "" },
+  booking: { ItemIcon: Ticket, restore: restoreBooking, remove: deleteBookingForever, effect: "razem z kodem" },
+  recipe: { ItemIcon: Utensils, restore: restoreRecipe, revert: deleteRecipe, remove: deleteRecipeForever, effect: "a zjedzone posiłki zostaną" },
+  product: { ItemIcon: Wheat, restore: restoreProduct, revert: deleteProduct, remove: deleteProductForever, effect: "a zjedzone posiłki zostaną" },
+  habit: { ItemIcon: ListChecks, restore: restoreTrashItem, revert: deleteHabit, remove: deleteTrashItem, effect: "razem z odhaczeniami i notatkami" },
+  block: { ItemIcon: CalendarDays, restore: restoreTrashItem, revert: trashBlock, remove: deleteTrashItem, effect: "razem z zadaniami" },
   transaction: {
-    Ikona: CreditCard,
-    przywroc: (id) => restoreTransactions([id]),
-    cofnij: (id) => deleteTransactions([id]),
-    usun: deleteTransactionForever,
-    skutek: "",
+    ItemIcon: CreditCard,
+    restore: (id) => restoreTransactions([id]),
+    revert: (id) => deleteTransactions([id]),
+    remove: deleteTransactionForever,
+    effect: "",
   },
 };
 
-const elementy = (n: number) => plPlural(n, "element", "elementy", "elementów");
-// Samo słowo w dobrej formie, bo liczba stoi obok większym pismem
-const slowo = (n: number, jeden: string, kilka: string, wiele: string) => plPlural(n, jeden, kilka, wiele).replace(/^\S+\s/, "");
+const itemCount = (n: number) => plPlural(n, "element", "elementy", "elementów");
+// Only the word in the right form, because the number stands next to it in a larger font
+const wordForm = (n: number, one: string, few: string, many: string) => plPlural(n, one, few, many).replace(/^\S+\s/, "");
 
-function Ikona({ item, className }: { item: TrashItem; className?: string }) {
+function ItemIcon({ item, className }: { item: TrashItem; className?: string }) {
   const { color, background } = TRASH_MODULES[item.module];
-  const I = AKCJE[item.kind].Ikona;
+  const I = ACTIONS[item.kind].ItemIcon;
   return (
     <span aria-hidden="true" style={{ color, background }} className={cn("grid size-7 flex-none place-items-center rounded-[6px]", className)}>
       <I className="size-3.5" />
@@ -117,74 +118,75 @@ function Ikona({ item, className }: { item: TrashItem; className?: string }) {
 }
 
 export function TrashView({
-  items: zSerwera,
+  items: serverItems,
   restored,
   now,
   timeZone = "Europe/Warsaw",
   loadError = false,
 }: {
   items: TrashItem[];
-  // Przywrócone w tym miesiącu: ile i co ostatnio
+  // Restored this month: how many and what was last
   restored: { count: number; last: string | null };
-  // Chwila wczytania (ISO): od niej liczą się dni, a „Opróżnij kosz” nie rusza tego, co usunięto później
+  // The moment of loading (ISO): days count from it, and "Opróżnij kosz" does not touch what was deleted later
   now: string;
   timeZone?: string;
   loadError?: boolean;
 }) {
-  // Pozycje przywrócone albo usunięte w tej wizycie: znikają od razu, przy błędzie wracają
-  const [zdjete, setZdjete] = React.useState<ReadonlySet<string>>(new Set());
-  // Next zachowuje stan trasy, więc po nowych danych z serwera ta sama pozycja może wrócić do Kosza
-  const [dla, setDla] = React.useState(zSerwera);
-  if (dla !== zSerwera) {
-    setDla(zSerwera);
-    setZdjete(new Set());
+  // Items restored or deleted in this visit: they disappear at once and come back on an error
+  const [hidden, setHidden] = React.useState<ReadonlySet<string>>(new Set());
+  // Next keeps the route state, so after new data from the server the same item may come back to the trash
+  const [itemsFor, setItemsFor] = React.useState(serverItems);
+  if (itemsFor !== serverItems) {
+    setItemsFor(serverItems);
+    setHidden(new Set());
   }
-  const [filtr, setFiltr] = React.useState<TrashFilter>({ module: "all", query: "" });
-  const [usuwana, setUsuwana] = React.useState<TrashItem | null>(null);
-  const [oproznianie, setOproznianie] = React.useState(false);
-  // Okno leży nad trasą, a Next chowa trasę razem ze stanem, więc przy wyjściu zamykamy je sami
+  const [filter, setFilter] = React.useState<TrashFilter>({ module: "all", query: "" });
+  const [deleting, setDeleting] = React.useState<TrashItem | null>(null);
+  const [emptying, setEmptying] = React.useState(false);
+  // The dialog lies above the route, and Next hides the route with its state, so it is closed here when the screen is
+  // left
   React.useLayoutEffect(
     () => () => {
-      setUsuwana(null);
-      setOproznianie(false);
+      setDeleting(null);
+      setEmptying(false);
     },
     [],
   );
 
-  const items = zSerwera.filter((i) => !zdjete.has(i.id));
-  const zakladki = trashTabs(items);
-  // Zakładka modułu bez pozycji znika, więc wraca „Wszystkie”
-  const modul = zakladki.some((z) => z.module === filtr.module) ? filtr.module : "all";
-  const widoczne = filterTrash(items, { ...filtr, module: modul });
-  const wSrodku = items.reduce((s, i) => s + i.inside, 0);
-  const teraz = Date.parse(now);
-  const dni = (i: TrashItem) => daysLeft(i.deletedAt, teraz);
-  const data = (iso: string) => new Intl.DateTimeFormat("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric", timeZone }).format(new Date(iso));
+  const items = serverItems.filter((i) => !hidden.has(i.id));
+  const tabs = trashTabs(items);
+  // A module tab without items disappears, so "Wszystkie" comes back
+  const activeModule = tabs.some((prev) => prev.module === filter.module) ? filter.module : "all";
+  const visible = filterTrash(items, { ...filter, module: activeModule });
+  const insideCount = items.reduce((s, i) => s + i.inside, 0);
+  const nowMs = Date.parse(now);
+  const daysOf = (i: TrashItem) => daysLeft(i.deletedAt, nowMs);
+  const formatDate = (iso: string) => new Intl.DateTimeFormat("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric", timeZone }).format(new Date(iso));
 
-  async function wykonaj(i: TrashItem, akcja: Akcja) {
-    setZdjete((z) => new Set(z).add(i.id));
-    const w = await akcja(i.id).catch(() => null);
-    if (w?.ok) return true;
-    setZdjete((z) => new Set([...z].filter((id) => id !== i.id)));
-    // Powód z serwera, np. nadrzędny w Koszu albo zajęta nazwa
-    if (!showLimit(w)) toast.error(w?.message ?? BLAD_ZAPISU);
+  async function run(i: TrashItem, action: Action) {
+    setHidden((prev) => new Set(prev).add(i.id));
+    const result = await action(i.id).catch(() => null);
+    if (result?.ok) return true;
+    setHidden((prev) => new Set([...prev].filter((id) => id !== i.id)));
+    // The reason from the server, such as a parent in the trash or a taken name
+    if (!showLimit(result)) toast.error(result?.message ?? BLAD_ZAPISU);
     return false;
   }
 
-  async function przywroc(i: TrashItem) {
-    const { przywroc: akcja, cofnij } = AKCJE[i.kind];
-    if (!(await wykonaj(i, akcja))) return;
-    const wpis = noteRestore(i.title).catch(() => ({ id: null }));
+  async function restore(i: TrashItem) {
+    const { restore: action, revert } = ACTIONS[i.kind];
+    if (!(await run(i, action))) return;
+    const query = noteRestore(i.title).catch(() => ({ id: null }));
     toast.success(
       `Przywrócono „${i.title}” do modułu ${TRASH_MODULES[i.module].name}`,
-      cofnij && {
+      revert && {
         action: {
           label: "Cofnij",
           onClick: () =>
             void (async () => {
-              const w = await cofnij(i.id).catch(() => null);
-              if (!w?.ok) return toast.error(w?.message ?? BLAD_ZAPISU);
-              const { id } = await wpis;
+              const result = await revert(i.id).catch(() => null);
+              if (!result?.ok) return toast.error(result?.message ?? BLAD_ZAPISU);
+              const { id } = await query;
               if (id) await forgetRestore(id).catch(() => undefined);
             })(),
         },
@@ -192,7 +194,7 @@ export function TrashView({
     );
   }
 
-  const naglowek = (
+  const header = (
     <ModuleHeader
       title="Kosz"
       webAction={
@@ -200,7 +202,7 @@ export function TrashView({
           variant="outline"
           disabled={items.length === 0}
           className="border-black/10 bg-white text-[#b42318] hover:bg-[#fef2f2] hover:text-[#b42318]"
-          onClick={() => setOproznianie(true)}
+          onClick={() => setEmptying(true)}
         >
           <Trash2 aria-hidden="true" className="size-3.5" />
           Opróżnij kosz
@@ -211,26 +213,26 @@ export function TrashView({
   if (loadError)
     return (
       <>
-        {naglowek}
+        {header}
         <p role="alert" className="m-0 px-7 pt-6 text-[13px] text-[#b42318]">
           Nie udało się wczytać kosza. Odśwież stronę.
         </p>
       </>
     );
 
-  const pierwszy = items.at(0);
-  const najwiecej = [...zakladki].sort((a, b) => b.count - a.count).at(0);
-  const najwiekszy = items.reduce<TrashItem | null>((a, i) => (i.inside > (a?.inside ?? 0) ? i : a), null);
-  const wkrotce = items.filter((i) => dni(i) <= 3).length;
+  const first = items.at(0);
+  const most = [...tabs].sort((a, b) => b.count - a.count).at(0);
+  const largest = items.reduce<TrashItem | null>((a, i) => (i.inside > (a?.inside ?? 0) ? i : a), null);
+  const soon = items.filter((i) => daysOf(i) <= 3).length;
 
   return (
     <>
-      {naglowek}
+      {header}
       <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
         <div>
           <span className="kk">:: 01 · Kosz · 30 dni</span>
           <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
-            Kosz<span className="text-[#8a8a86]"> / {elementy(items.length)}</span>
+            Kosz<span className="text-[#8a8a86]"> / {itemCount(items.length)}</span>
           </h2>
           <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">Usunięte rzeczy znikają na dobre po 30 dniach.</p>
         </div>
@@ -241,53 +243,53 @@ export function TrashView({
             {
               k: "Elementy",
               v: String(items.length),
-              u: slowo(items.length, "element", "elementy", "elementów"),
-              note: wkrotce ? `${wkrotce} ${slowo(wkrotce, "zniknie", "znikną", "zniknie")} w ciągu 3 dni` : "nic nie znika wkrótce",
+              u: wordForm(items.length, "element", "elementy", "elementów"),
+              note: soon ? `${soon} ${wordForm(soon, "zniknie", "znikną", "zniknie")} w ciągu 3 dni` : "nic nie znika wkrótce",
               sub: "każdy leży tu do 30 dni",
               tip: { rows: [], note: "Wszystko, co usunięto w ostatnich 30 dniach, ze wszystkich modułów i stron." },
             },
             {
               k: "Najbliższy",
-              v: pierwszy ? String(dni(pierwszy)) : "—",
-              u: pierwszy ? slowo(dni(pierwszy), "dzień", "dni", "dni") : "",
-              bar: pierwszy ? (dni(pierwszy) / DNI_W_KOSZU) * 100 : undefined,
+              v: first ? String(daysOf(first)) : "—",
+              u: first ? wordForm(daysOf(first), "dzień", "dni", "dni") : "",
+              bar: first ? (daysOf(first) / DAYS_IN_TRASH) * 100 : undefined,
               barTone: true,
-              note: pierwszy?.title ?? "nic nie czeka",
-              noteTone: pierwszy && dni(pierwszy) <= 3 ? "down" : undefined,
-              alarm: pierwszy && dni(pierwszy) <= 3,
+              note: first?.title ?? "nic nie czeka",
+              noteTone: first && daysOf(first) <= 3 ? "down" : undefined,
+              alarm: first && daysOf(first) <= 3,
               tip: { rows: [], note: "Ten element zniknie pierwszy. Przywróć go, jeśli jeszcze go potrzebujesz." },
             },
             {
               k: "Z modułów",
-              v: String(zakladki.length),
-              u: slowo(zakladki.length, "moduł", "moduły", "modułów"),
-              note: najwiecej ? `${TRASH_MODULES[najwiecej.module].name} ×${najwiecej.count}` : "brak",
-              sub: najwiecej && "najwięcej z jednego",
+              v: String(tabs.length),
+              u: wordForm(tabs.length, "moduł", "moduły", "modułów"),
+              note: most ? `${TRASH_MODULES[most.module].name} ×${most.count}` : "brak",
+              sub: most && "najwięcej z jednego",
               tip: {
-                rows: zakladki.map((z) => ({ k: TRASH_MODULES[z.module].name, v: String(z.count) })),
+                rows: tabs.map((prev) => ({ k: TRASH_MODULES[prev.module].name, v: String(prev.count) })),
                 note: "Z ilu modułów pochodzą elementy w koszu.",
               },
             },
             {
               k: "Najstarszy",
-              v: pierwszy ? data(pierwszy.deletedAt).slice(0, 5) : "—",
-              u: pierwszy ? data(pierwszy.deletedAt).slice(6) : "",
-              note: pierwszy?.title ?? "brak",
-              sub: pierwszy && `${plPlural(DNI_W_KOSZU - dni(pierwszy), "dzień", "dni", "dni")} w koszu`,
+              v: first ? formatDate(first.deletedAt).slice(0, 5) : "—",
+              u: first ? formatDate(first.deletedAt).slice(6) : "",
+              note: first?.title ?? "brak",
+              sub: first && `${plPlural(DAYS_IN_TRASH - daysOf(first), "dzień", "dni", "dni")} w koszu`,
               tip: { rows: [], note: "Element, który leży w koszu najdłużej." },
             },
             {
               k: "W środku",
-              v: String(wSrodku),
-              u: slowo(wSrodku, "wpis", "wpisy", "wpisów"),
-              note: najwiekszy?.title ?? "brak wpisów",
-              sub: najwiekszy ? `najwięcej: ${najwiekszy.inside}` : undefined,
+              v: String(insideCount),
+              u: wordForm(insideCount, "wpis", "wpisy", "wpisów"),
+              note: largest?.title ?? "brak wpisów",
+              sub: largest ? `najwięcej: ${largest.inside}` : undefined,
               tip: { rows: [], note: "Wiersze, zadania, odhaczenia i notatki zapisane w usuniętych elementach. Znikną razem z nimi." },
             },
             {
               k: "Przywrócone",
               v: String(restored.count),
-              u: slowo(restored.count, "element", "elementy", "elementów"),
+              u: wordForm(restored.count, "element", "elementy", "elementów"),
               note: restored.last ?? "jeszcze nic",
               sub: restored.last ? "ostatnio przywrócony" : "w tym miesiącu",
               tip: { rows: [], note: "Ile elementów wróciło z kosza w tym miesiącu." },
@@ -295,9 +297,9 @@ export function TrashView({
           ]}
         />
 
-        <section aria-labelledby="kosz-lista" className="min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
+        <section aria-labelledby="trash-list" className="min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
           <div className="flex min-h-14 items-center justify-between gap-3 px-6 py-2.5">
-            <span id="kosz-lista" className="kk">
+            <span id="trash-list" className="kk">
               :: 02 · <b>Elementy</b> · {items.length}
             </span>
             {items.length > 0 && (
@@ -307,8 +309,8 @@ export function TrashView({
                   type="search"
                   aria-label="Szukaj w koszu"
                   placeholder="Szukaj w koszu"
-                  value={filtr.query}
-                  onChange={(e) => setFiltr((f) => ({ ...f, query: e.target.value }))}
+                  value={filter.query}
+                  onChange={(e) => setFilter((f) => ({ ...f, query: e.target.value }))}
                   className={cn(POLE, "h-8 w-[220px] pl-8 font-sans text-[13px]")}
                 />
               </span>
@@ -325,12 +327,12 @@ export function TrashView({
           ) : (
             <>
               <div className="flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-2.5">
-                <Tabs value={modul} onValueChange={(v) => setFiltr((f) => ({ ...f, module: v as TrashFilter["module"] }))}>
+                <Tabs value={activeModule} onValueChange={(v) => setFilter((f) => ({ ...f, module: v as TrashFilter["module"] }))}>
                   <TabsList aria-label="Moduł" className="h-auto! flex-wrap justify-start gap-0.5 rounded-[9px] bg-[#f0f0f2]">
-                    {[{ module: "all" as const, count: items.length }, ...zakladki].map((z) => (
-                      <TabsTrigger key={z.module} value={z.module} className="h-7 flex-none rounded-[7px] px-2.5 text-[#52525b]">
-                        {z.module === "all" ? "Wszystkie" : TRASH_MODULES[z.module].name}
-                        <span className="text-[11px] text-muted-foreground tabular-nums">{z.count}</span>
+                    {[{ module: "all" as const, count: items.length }, ...tabs].map((prev) => (
+                      <TabsTrigger key={prev.module} value={prev.module} className="h-7 flex-none rounded-[7px] px-2.5 text-[#52525b]">
+                        {prev.module === "all" ? "Wszystkie" : TRASH_MODULES[prev.module].name}
+                        <span className="text-[11px] text-muted-foreground tabular-nums">{prev.count}</span>
                       </TabsTrigger>
                     ))}
                   </TabsList>
@@ -339,13 +341,13 @@ export function TrashView({
                   sortuj: <b>najszybciej znikające</b>
                 </span>
               </div>
-              {widoczne.length === 0 ? (
+              {visible.length === 0 ? (
                 <div className="flex items-center justify-center gap-3 border-t border-black/[.07] px-6 py-10 text-[13.5px] text-[#52525b]">
-                  {`Nic nie pasuje do „${filtr.query.trim()}”.`}
+                  {`Nic nie pasuje do „${filter.query.trim()}”.`}
                   <button
                     type="button"
                     className="cursor-pointer border-0 bg-transparent p-0 font-medium text-foreground underline outline-none focus-visible:shadow-focus"
-                    onClick={() => setFiltr({ module: "all", query: "" })}
+                    onClick={() => setFilter({ module: "all", query: "" })}
                   >
                     Wyczyść filtry
                   </button>
@@ -373,14 +375,14 @@ export function TrashView({
                       </tr>
                     </thead>
                     <tbody className="[&>tr:first-child>td]:border-t-0">
-                      {widoczne.map((i) => {
+                      {visible.map((i) => {
                         const { name, color, background } = TRASH_MODULES[i.module];
-                        const n = dni(i);
+                        const n = daysOf(i);
                         return (
                           <tr key={i.id} className="hover:bg-[#fcfcfb] [&>td]:h-11 [&>td]:border-t [&>td]:border-black/[.07] [&>td]:px-3 [&>td]:py-1">
                             <td className="pl-6!">
                               <div className="flex min-w-0 items-center gap-3">
-                                <Ikona item={i} />
+                                <ItemIcon item={i} />
                                 <div className="flex min-w-0 flex-col">
                                   <b className="truncate leading-[18px] font-medium">{i.title}</b>
                                   <span className="truncate text-xs leading-4 text-muted-foreground">{i.detail}</span>
@@ -393,13 +395,13 @@ export function TrashView({
                                 {name}
                               </span>
                             </td>
-                            <td className="font-mono text-[12.5px] text-[#52525b] tabular-nums">{data(i.deletedAt)}</td>
+                            <td className="font-mono text-[12.5px] text-[#52525b] tabular-nums">{formatDate(i.deletedAt)}</td>
                             <td>
                               <div className="flex items-center gap-2.5">
                                 <span aria-hidden="true" className="h-1.5 w-24 flex-none overflow-hidden rounded-full bg-black/[.06]">
                                   <i
                                     className="block h-full rounded-full"
-                                    style={{ width: `${(n / DNI_W_KOSZU) * 100}%`, background: n <= 3 ? "#dc2626" : n <= 10 ? "#d97706" : "#a1a1aa" }}
+                                    style={{ width: `${(n / DAYS_IN_TRASH) * 100}%`, background: n <= 3 ? "#dc2626" : n <= 10 ? "#d97706" : "#a1a1aa" }}
                                   />
                                 </span>
                                 <span className={cn("font-mono text-[12.5px] whitespace-nowrap text-[#52525b] tabular-nums", n <= 3 && "font-medium text-[#b42318]")}>
@@ -409,7 +411,7 @@ export function TrashView({
                             </td>
                             <td className="pr-6!">
                               <div className="flex items-center justify-end gap-1">
-                                <Button variant="outline" className={BTN_S} aria-label={`Przywróć: ${i.title}`} onClick={() => void przywroc(i)}>
+                                <Button variant="outline" className={BTN_S} aria-label={`Przywróć: ${i.title}`} onClick={() => void restore(i)}>
                                   <Undo2 aria-hidden="true" className="size-3.5" />
                                   Przywróć
                                 </Button>
@@ -419,7 +421,7 @@ export function TrashView({
                                   aria-label={`Usuń na zawsze: ${i.title}`}
                                   title="Usuń na zawsze"
                                   className="text-[#52525b] hover:bg-[#fef2f2] hover:text-[#b42318]"
-                                  onClick={() => setUsuwana(i)}
+                                  onClick={() => setDeleting(i)}
                                 >
                                   <Trash2 aria-hidden="true" className="size-3.5" />
                                 </Button>
@@ -432,9 +434,9 @@ export function TrashView({
                   </table>
                   <div className="flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 text-muted-foreground">
                     <span className="font-mono text-[11.5px]">
-                      {widoczne.length === items.length
-                        ? `${elementy(items.length)} · ${plPlural(wSrodku, "wpis", "wpisy", "wpisów")} w środku`
-                        : `widoczne ${widoczne.length} z ${items.length}`}
+                      {visible.length === items.length
+                        ? `${itemCount(items.length)} · ${plPlural(insideCount, "wpis", "wpisy", "wpisów")} w środku`
+                        : `widoczne ${visible.length} z ${items.length}`}
                     </span>
                     <span className="text-[13px]">przywrócony element wraca na swoje miejsce w module</span>
                   </div>
@@ -445,22 +447,22 @@ export function TrashView({
         </section>
       </div>
 
-      {usuwana && (
+      {deleting && (
         <SportDialog
           alert
           kk=":: kosz · usuń na zawsze"
           title="Usunąć na zawsze?"
-          description={`„${usuwana.title}” zniknie ze wszystkich urządzeń${AKCJE[usuwana.kind].skutek ? `, ${AKCJE[usuwana.kind].skutek}` : ""}. Tego nie da się cofnąć.`}
+          description={`„${deleting.title}” zniknie ze wszystkich urządzeń${ACTIONS[deleting.kind].effect ? `, ${ACTIONS[deleting.kind].effect}` : ""}. Tego nie da się cofnąć.`}
           pending={false}
-          onClose={() => setUsuwana(null)}
+          onClose={() => setDeleting(null)}
           actions={
             <Button
               variant="destructive"
               className="bg-[#b42318] hover:bg-[#912018]"
               onClick={() => {
-                const i = usuwana;
-                setUsuwana(null);
-                void wykonaj(i, AKCJE[i.kind].usun).then((ok) => ok && toast.success(`Usunięto na zawsze: „${i.title}”`));
+                const i = deleting;
+                setDeleting(null);
+                void run(i, ACTIONS[i.kind].remove).then((ok) => ok && toast.success(`Usunięto na zawsze: „${i.title}”`));
               }}
             >
               Usuń na zawsze
@@ -468,27 +470,27 @@ export function TrashView({
           }
         />
       )}
-      {oproznianie && <EmptyDialog items={items} inside={wSrodku} before={now} onClose={() => setOproznianie(false)} />}
+      {emptying && <EmptyDialog items={items} inside={insideCount} before={now} onClose={() => setEmptying(false)} />}
     </>
   );
 }
 
 function EmptyDialog({ items, inside, before, onClose }: { items: TrashItem[]; inside: number; before: string; onClose: () => void }) {
-  const [wpisane, setWpisane] = React.useState("");
-  const [blad, setBlad] = React.useState("");
+  const [typed, setTyped] = React.useState("");
+  const [error, setError] = React.useState("");
   const [pending, setPending] = React.useState(false);
   const id = React.useId();
-  const zgodne = matchesWord(wpisane, "OPRÓŻNIJ");
+  const matches = matchesWord(typed, "OPRÓŻNIJ");
 
-  async function oproznij(e?: React.FormEvent) {
+  async function empty(e?: React.FormEvent) {
     e?.preventDefault();
     if (pending) return;
-    if (!zgodne) return setBlad("Wpisz dokładnie słowo OPRÓŻNIJ.");
+    if (!matches) return setError("Wpisz dokładnie słowo OPRÓŻNIJ.");
     setPending(true);
-    const w = await emptyTrash(before).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+    const result = await emptyTrash(before).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
     setPending(false);
-    if (!w.ok) return setBlad(w.message);
-    toast.success(`Kosz opróżniony: ${elementy(items.length)} usunięto na zawsze`);
+    if (!result.ok) return setError(result.message);
+    toast.success(`Kosz opróżniony: ${itemCount(items.length)} usunięto na zawsze`);
     onClose();
   }
 
@@ -498,11 +500,11 @@ function EmptyDialog({ items, inside, before, onClose }: { items: TrashItem[]; i
       closable={false}
       kk=":: kosz · opróżnij"
       title="Opróżnić kosz?"
-      description={`${elementy(items.length)} zniknie na zawsze${inside ? `, razem z ${inside} ${inside === 1 ? "wpisem" : "wpisami"} w środku` : ""}. Tego nie da się cofnąć.`}
+      description={`${itemCount(items.length)} zniknie na zawsze${inside ? `, razem z ${inside} ${inside === 1 ? "wpisem" : "wpisami"} w środku` : ""}. Tego nie da się cofnąć.`}
       pending={pending}
       onClose={onClose}
       actions={
-        <Button variant="destructive" className="bg-[#b42318] hover:bg-[#912018]" disabled={!zgodne || pending} onClick={() => void oproznij()}>
+        <Button variant="destructive" className="bg-[#b42318] hover:bg-[#912018]" disabled={!matches || pending} onClick={() => void empty()}>
           Opróżnij kosz
         </Button>
       }
@@ -510,32 +512,32 @@ function EmptyDialog({ items, inside, before, onClose }: { items: TrashItem[]; i
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {items.slice(0, 3).map((i) => (
           <li key={i.id} className="flex min-w-0 items-center gap-2.5 text-[13px]">
-            <Ikona item={i} className="size-6" />
+            <ItemIcon item={i} className="size-6" />
             <span className="min-w-0 flex-1 truncate font-medium">{i.title}</span>
             <span className="text-xs text-muted-foreground">{TRASH_MODULES[i.module].name}</span>
           </li>
         ))}
       </ul>
-      {items.length > 3 && <span className="text-xs text-muted-foreground">i jeszcze {elementy(items.length - 3)}</span>}
-      <form className={cn(FLD, "mt-1")} onSubmit={(e) => void oproznij(e)}>
+      {items.length > 3 && <span className="text-xs text-muted-foreground">i jeszcze {itemCount(items.length - 3)}</span>}
+      <form className={cn(FLD, "mt-1")} onSubmit={(e) => void empty(e)}>
         <label htmlFor={id} className={LBL}>
           Wpisz OPRÓŻNIJ, żeby potwierdzić
         </label>
         <Input
           id={id}
           autoComplete="off"
-          value={wpisane}
-          aria-invalid={blad !== "" || undefined}
-          aria-describedby={blad ? `${id}-b` : undefined}
+          value={typed}
+          aria-invalid={error !== "" || undefined}
+          aria-describedby={error ? `${id}-b` : undefined}
           onChange={(e) => {
-            setWpisane(e.target.value);
-            setBlad("");
+            setTyped(e.target.value);
+            setError("");
           }}
           className={cn(POLE, "w-full")}
         />
-        {blad && (
+        {error && (
           <p id={`${id}-b`} role="alert" className={FERR}>
-            {blad}
+            {error}
           </p>
         )}
       </form>

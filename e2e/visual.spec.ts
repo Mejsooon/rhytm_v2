@@ -402,7 +402,7 @@ test.describe("ekrany z sesją", () => {
     await page.goto("/ustawienia/kalendarz");
     await expect(
       page
-        .getByTestId("karta-kategorie")
+        .getByTestId("categories-card")
         .getByRole("heading", { name: "Kategorie" }),
     ).toBeVisible();
     await zrzut(page, "ustawienia-kategorie", projekt);

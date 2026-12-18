@@ -1,33 +1,33 @@
 "use client";
 
-// „Wygląd i region”: działa format godziny i waluta. Motyw, język i format daty czekają na swoje etapy (decyzja Mejsona z 16.12:
-// wiersze są widoczne, nieaktywne i mają dopisek „wkrótce”).
+// The time format and currency work. Theme, language and date format wait for their stages (Mejson's decision of 16.12:
+// the rows are visible, disabled and marked "wkrótce").
 import { saveClock, saveGoals } from "./actions";
 import { useAutosave } from "./autosave";
 import { Pick, Pill, Row, RowError, Section, Seg } from "./section";
 
-const WALUTY = [
+const CURRENCIES = [
   { value: "PLN", label: "PLN — złoty" },
   { value: "EUR", label: "EUR — euro" },
   { value: "USD", label: "USD — dolar" },
   { value: "GBP", label: "GBP — funt" },
 ] as const;
-export type Currency = (typeof WALUTY)[number]["value"];
+export type Currency = (typeof CURRENCIES)[number]["value"];
 
 export function AppearanceCard({ clock, currency }: { clock: "24" | "12"; currency: Currency }) {
   const { value, set, error } = useAutosave<{ clock: "24" | "12"; currency: Currency }>({ clock, currency }, async (p) => {
     if (p.clock !== undefined) {
-      const w = await saveClock(p.clock);
-      if (!w.ok) return w;
+      const result = await saveClock(p.clock);
+      if (!result.ok) return result;
     }
     return p.currency === undefined ? { ok: true } : saveGoals({ currency: p.currency });
   });
-  const wkrotce = <Pill tone="gray">wkrótce</Pill>;
+  const soon = <Pill tone="gray">wkrótce</Pill>;
 
   return (
-    <Section testId="karta-wyglad" nr="05" title="Wygląd i region" description="Zmiany działają od razu na tym koncie.">
+    <Section testId="appearance-card" nr="05" title="Wygląd i region" description="Zmiany działają od razu na tym koncie.">
       <Row title="Motyw" description="Na razie tylko jasny" muted>
-        {wkrotce}
+        {soon}
         <Seg
           label="Motyw"
           disabled
@@ -40,7 +40,7 @@ export function AppearanceCard({ clock, currency }: { clock: "24" | "12"; curren
         />
       </Row>
       <Row title="Język" description="Interfejs, e-maile i powiadomienia" muted>
-        {wkrotce}
+        {soon}
         <Pick label="Język" disabled value="pl" options={[{ value: "pl", label: "Polski" }]} />
       </Row>
       <Row title="Format godziny" description={`Na przykład ${value.clock === "24" ? "21:30" : "9:30 PM"}`}>
@@ -56,7 +56,7 @@ export function AppearanceCard({ clock, currency }: { clock: "24" | "12"; curren
         />
       </Row>
       <Row title="Format daty" description="Na przykład 17.11.2026" muted>
-        {wkrotce}
+        {soon}
         <Seg
           label="Format daty"
           mono
@@ -69,7 +69,7 @@ export function AppearanceCard({ clock, currency }: { clock: "24" | "12"; curren
         />
       </Row>
       <Row title="Waluta" description="Pieniądze i Podróże">
-        <Pick label="Waluta" value={value.currency} onChange={(v) => set({ currency: v })} options={WALUTY} />
+        <Pick label="Waluta" value={value.currency} onChange={(v) => set({ currency: v })} options={CURRENCIES} />
       </Row>
       <RowError>{error}</RowError>
     </Section>

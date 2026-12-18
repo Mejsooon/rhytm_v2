@@ -11,7 +11,7 @@ import {
   vi,
 } from "vitest";
 
-// Okno resetu sejfu odświeża dane strony routerem
+// The vault reset dialog refreshes the page data with the router
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }), usePathname: () => "/hasla" }));
 
 const { getVault, createVault, rewrapVaultAction, resetVault, countSecrets, saveVaultSettings } =
@@ -24,7 +24,7 @@ const { getVault, createVault, rewrapVaultAction, resetVault, countSecrets, save
     countSecrets: vi.fn(),
   }));
 
-// Akcje serwerowe są mockowane, kryptografia (PBKDF2, AES-GCM) jest prawdziwa
+// Server actions are mocked, the cryptography (PBKDF2, AES-GCM) is real
 vi.mock("@/features/vault/get-vault", () => ({ getVault }));
 vi.mock("@/features/vault/actions", () => ({
   createVault,
@@ -34,13 +34,13 @@ vi.mock("@/features/vault/actions", () => ({
   saveVaultSettings,
 }));
 
-// webCryptoAvailable owinięte w vi.fn, żeby w jednym teście wymusić „nieobsługiwany”
+// webCryptoAvailable wrapped in vi.fn, so that one test can force "unsupported"
 vi.mock("@/features/vault/crypto", async (importOriginal) => {
-  const oryginal =
+  const original =
     await importOriginal<typeof import("@/features/vault/crypto")>();
   return {
-    ...oryginal,
-    webCryptoAvailable: vi.fn(oryginal.webCryptoAvailable),
+    ...original,
+    webCryptoAvailable: vi.fn(original.webCryptoAvailable),
   };
 });
 
@@ -53,11 +53,11 @@ import {
 import { useVault, VaultProvider } from "@/features/vault/vault-provider";
 import { VaultCard } from "./vault-card";
 
-const STARE = "Stare-haslo-glowne-1";
-const NOWE = "Nowe-haslo-glowne-22";
+const OLD_PASSWORD = "Stare-haslo-glowne-1";
+const NEW_PASSWORD = "Nowe-haslo-glowne-22";
 let material: VaultMaterial;
 
-function zSejfem() {
+function withVault() {
   getVault.mockResolvedValue({
     ok: true,
     userId: "u1",
@@ -70,35 +70,36 @@ function zSejfem() {
   });
 }
 
-// Mały komponent testowy: odblokowuje sejf prawdziwym unlock podanym hasłem (karta nie ma własnego pola odblokowania)
-function Odblokuj({ haslo, etykieta }: { haslo: string; etykieta: string }) {
+// A small test component: unlocks the vault with the real unlock and the given password (the card has no unlock field
+// of its own)
+function Unlock({ password, label }: { password: string; label: string }) {
   const { unlock } = useVault();
-  const [blad, setBlad] = React.useState("");
+  const [error, setError] = React.useState("");
   return (
     <>
       <button
         onClick={() =>
-          void unlock(haslo).then((w) => setBlad(w.ok ? "" : w.message))
+          void unlock(password).then((result) => setError(result.ok ? "" : result.message))
         }
       >
-        {etykieta}
+        {label}
       </button>
-      <span data-testid={`blad-${etykieta}`}>{blad}</span>
+      <span data-testid={`blad-${label}`}>{error}</span>
     </>
   );
 }
 
-// Pokazuje status providera (osobno, żeby nie dublować go przy kilku przyciskach)
-function StatusProvidera() {
+// Shows the provider status (separately, so that it is not repeated next to several buttons)
+function ProviderStatus() {
   const { status } = useVault();
   return <span data-testid="status">{status}</span>;
 }
 
-async function zamontuj() {
+async function mount() {
   render(
     <VaultProvider>
-      <Odblokuj haslo={STARE} etykieta="test-odblokuj" />
-      <StatusProvidera />
+      <Unlock password={OLD_PASSWORD} label="test-odblokuj" />
+      <ProviderStatus />
       <VaultCard />
     </VaultProvider>,
   );
@@ -107,7 +108,7 @@ async function zamontuj() {
 }
 
 beforeAll(async () => {
-  material = (await createVaultMaterial(STARE)).material;
+  material = (await createVaultMaterial(OLD_PASSWORD)).material;
 }, 30000);
 
 beforeEach(() => {
@@ -121,157 +122,157 @@ afterEach(() => {
   rewrapVaultAction.mockReset();
   resetVault.mockReset();
   localStorage.clear();
-  // Przywraca prawdziwe webCryptoAvailable po teście „nieobsługiwany”
+  // Restores the real webCryptoAvailable after the "unsupported" test
   vi.mocked(webCryptoAvailable).mockRestore();
 });
 
 
 describe("VaultCard", () => {
-  const status = (tekst: string) => waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent(tekst), { timeout: 10000 });
-  const klik = (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) => user.click(screen.getByRole("button", { name }));
-  async function wypelnij(user: ReturnType<typeof userEvent.setup>, obecne: string, nowe: string) {
-    const okno = within(screen.getByRole("dialog"));
-    await user.clear(okno.getByLabelText("Obecne hasło główne"));
-    await user.type(okno.getByLabelText("Obecne hasło główne"), obecne);
-    for (const pole of ["Nowe hasło główne", "Powtórz"]) {
-      await user.clear(okno.getByLabelText(pole));
-      await user.type(okno.getByLabelText(pole), nowe);
+  const status = (text: string) => waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent(text), { timeout: 10000 });
+  const click = (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) => user.click(screen.getByRole("button", { name }));
+  async function fill(user: ReturnType<typeof userEvent.setup>, current: string, next: string) {
+    const dialogOpen = within(screen.getByRole("dialog"));
+    await user.clear(dialogOpen.getByLabelText("Obecne hasło główne"));
+    await user.type(dialogOpen.getByLabelText("Obecne hasło główne"), current);
+    for (const field of ["Nowe hasło główne", "Powtórz"]) {
+      await user.clear(dialogOpen.getByLabelText(field));
+      await user.type(dialogOpen.getByLabelText(field), next);
     }
-    await user.click(okno.getByRole("button", { name: "Zmień hasło główne" }));
+    await user.click(dialogOpen.getByRole("button", { name: "Zmień hasło główne" }));
   }
 
-  it("blokada i schowek: zapis od razu, błąd cofa wybór", async () => {
-    zSejfem();
+  it("lock and clipboard: saved at once, an error reverts the choice", async () => {
+    withVault();
     const user = userEvent.setup();
-    await zamontuj();
-    const schowek = screen.getByRole("switch", { name: "Czyść schowek" });
+    await mount();
+    const clipboard = screen.getByRole("switch", { name: "Czyść schowek" });
     saveVaultSettings.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać." });
-    await user.click(schowek);
-    await waitFor(() => expect(schowek).toBeChecked());
+    await user.click(clipboard);
+    await waitFor(() => expect(clipboard).toBeChecked());
     expect(screen.getByText("Nie udało się zapisać.")).toBeInTheDocument();
     saveVaultSettings.mockResolvedValueOnce({ ok: true });
-    await user.click(schowek);
+    await user.click(clipboard);
     expect(saveVaultSettings).toHaveBeenLastCalledWith({ clearClipboard: false });
-    await waitFor(() => expect(schowek).not.toBeChecked());
+    await waitFor(() => expect(clipboard).not.toBeChecked());
   });
 
-  it("wyłączenie pytania przy podglądzie wymaga odblokowanego sejfu", async () => {
-    zSejfem();
+  it("turning off the question on reveal requires an unlocked vault", async () => {
+    withVault();
     const user = userEvent.setup();
-    await zamontuj();
-    const pytaj = screen.getByRole("switch", { name: "Pytaj o hasło przy podglądzie" });
+    await mount();
+    const ask = screen.getByRole("switch", { name: "Pytaj o hasło przy podglądzie" });
     saveVaultSettings.mockResolvedValue({ ok: true });
-    await user.click(pytaj);
-    await waitFor(() => expect(pytaj).toBeChecked());
-    await user.click(pytaj);
+    await user.click(ask);
+    await waitFor(() => expect(ask).toBeChecked());
+    await user.click(ask);
     expect(screen.getByText("Odblokuj sejf, żeby to wyłączyć.")).toBeInTheDocument();
-    expect(pytaj).toBeChecked();
+    expect(ask).toBeChecked();
     expect(saveVaultSettings).toHaveBeenCalledTimes(1);
   });
 
-  it("wyjście z Ustawień zamyka okno z hasłami głównymi", async () => {
-    zSejfem();
+  it("leaving the settings closes the master password dialog", async () => {
+    withVault();
     const user = userEvent.setup();
-    const Trasa = ({ mode }: { mode: "visible" | "hidden" }) => (
+    const Route = ({ mode }: { mode: "visible" | "hidden" }) => (
       <VaultProvider>
         <React.Activity mode={mode}>
           <VaultCard />
         </React.Activity>
       </VaultProvider>
     );
-    const { rerender } = render(<Trasa mode="visible" />);
+    const { rerender } = render(<Route mode="visible" />);
     await user.click(await screen.findByRole("button", { name: "Zmień hasło główne…" }));
-    await user.type(screen.getByLabelText("Obecne hasło główne"), STARE);
-    rerender(<Trasa mode="hidden" />);
+    await user.type(screen.getByLabelText("Obecne hasło główne"), OLD_PASSWORD);
+    rerender(<Route mode="hidden" />);
     await act(async () => {});
-    rerender(<Trasa mode="visible" />);
+    rerender(<Route mode="visible" />);
     await act(async () => {});
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    await klik(user, "Zmień hasło główne…");
+    await click(user, "Zmień hasło główne…");
     expect(screen.getByLabelText("Obecne hasło główne")).toHaveValue("");
   });
 
-  it("wyjście z Ustawień zamyka pytanie o hasło główne", async () => {
+  it("leaving the settings closes the master password question", async () => {
     const user = userEvent.setup();
-    zSejfem();
+    withVault();
     getVault.mockResolvedValue({ ...(await getVault()), settings: { lockMin: 5, clearClipboard: true, askOnReveal: true } });
-    const ekran = (mode: "visible" | "hidden") => (
+    const tree = (mode: "visible" | "hidden") => (
       <VaultProvider>
-        <Odblokuj haslo={STARE} etykieta="test-odblokuj" />
+        <Unlock password={OLD_PASSWORD} label="test-odblokuj" />
         <React.Activity mode={mode}>
           <VaultCard />
         </React.Activity>
       </VaultProvider>
     );
-    const { rerender } = render(ekran("visible"));
+    const { rerender } = render(tree("visible"));
     await user.click(screen.getByRole("button", { name: "test-odblokuj" }));
     await screen.findByText("Sejf odblokowany");
     await user.click(screen.getByRole("switch", { name: "Pytaj o hasło przy podglądzie" }));
     expect(screen.getByRole("dialog", { name: "Potwierdź hasłem głównym" })).toBeInTheDocument();
-    await act(async () => rerender(ekran("hidden")));
+    await act(async () => rerender(tree("hidden")));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(saveVaultSettings).not.toHaveBeenCalled();
   }, 30000);
 
-  it("bez sejfu: „Ustaw sejf” otwiera tworzenie, a pozostałych kart nie ma", async () => {
+  it("without a vault: \"Ustaw sejf\" opens creation, and the other cards are not there", async () => {
     getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
     const user = userEvent.setup();
-    await zamontuj();
-    expect(screen.queryByTestId("karta-sejf-haslo")).not.toBeInTheDocument();
-    await klik(user, "Ustaw sejf");
-    expect(screen.queryByTestId("karta-sejf")).not.toBeInTheDocument();
+    await mount();
+    expect(screen.queryByTestId("vault-password-card")).not.toBeInTheDocument();
+    await click(user, "Ustaw sejf");
+    expect(screen.queryByTestId("vault-card")).not.toBeInTheDocument();
   });
 
-  it("zmiana hasła: za słabe nie wychodzi, złe obecne wraca przy polu, po dobrej stare już nie odblokowuje", async () => {
-    zSejfem();
+  it("password change: a too weak one does not go out, a wrong current one returns at the field, after a good one the old one no longer unlocks", async () => {
+    withVault();
     rewrapVaultAction.mockResolvedValue({ ok: true, updated_at: "2026-11-21T11:00:00Z" });
     const user = userEvent.setup();
-    await zamontuj();
-    await klik(user, "Zmień hasło główne…");
-    await wypelnij(user, STARE, "aaaaaaaaaaaaa");
+    await mount();
+    await click(user, "Zmień hasło główne…");
+    await fill(user, OLD_PASSWORD, "aaaaaaaaaaaaa");
     expect(screen.getByRole("dialog")).toHaveTextContent("Za słabe. Potrzebne co najmniej „Mocne”.");
-    await wypelnij(user, "Zle-haslo-glowne-9", NOWE);
+    await fill(user, "Zle-haslo-glowne-9", NEW_PASSWORD);
     await waitFor(() => expect(screen.getByLabelText("Obecne hasło główne")).toHaveAccessibleDescription(/Nieprawidłowe hasło główne\. Zostały 4 próby/), { timeout: 10000 });
     expect(rewrapVaultAction).not.toHaveBeenCalled();
-    await wypelnij(user, STARE, NOWE);
+    await fill(user, OLD_PASSWORD, NEW_PASSWORD);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 10000 });
     expect(screen.getByText("Hasło główne zmienione. Odblokuj sejf nowym hasłem.")).toBeInTheDocument();
-    // Nowe hasło nie wychodzi z przeglądarki, a zapisany materiał otwiera tylko ono
-    expect(JSON.stringify(rewrapVaultAction.mock.calls)).not.toContain(NOWE);
-    const zapisane = rewrapVaultAction.mock.calls[0][0] as VaultMaterial;
-    expect(await unwrapDataKey(STARE, zapisane)).toBeNull();
-    expect(await unwrapDataKey(NOWE, zapisane)).not.toBeNull();
+    // The new password does not leave the browser, and only it opens the saved material
+    expect(JSON.stringify(rewrapVaultAction.mock.calls)).not.toContain(NEW_PASSWORD);
+    const savedRef = rewrapVaultAction.mock.calls[0][0] as VaultMaterial;
+    expect(await unwrapDataKey(OLD_PASSWORD, savedRef)).toBeNull();
+    expect(await unwrapDataKey(NEW_PASSWORD, savedRef)).not.toBeNull();
   }, 40000);
 
-  it("reset po wpisaniu RESETUJ wraca do „Ustaw sejf”, a nie do formularza tworzenia", async () => {
-    zSejfem();
+  it("a reset after typing \"RESETUJ\" returns to \"Ustaw sejf\", not to the creation form", async () => {
+    withVault();
     resetVault.mockResolvedValue({ ok: true, cleared: 3 });
     const user = userEvent.setup();
-    await zamontuj();
-    await klik(user, "Zresetuj sejf…");
-    const okno = within(screen.getByRole("alertdialog"));
+    await mount();
+    await click(user, "Zresetuj sejf…");
+    const dialogOpen = within(screen.getByRole("alertdialog"));
     getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
-    await user.type(okno.getByRole("textbox"), "RESETUJ");
-    await user.click(okno.getByRole("button", { name: /Zresetuj/ }));
+    await user.type(dialogOpen.getByRole("textbox"), "RESETUJ");
+    await user.click(dialogOpen.getByRole("button", { name: /Zresetuj/ }));
     expect(await screen.findByRole("button", { name: "Ustaw sejf" })).toBeInTheDocument();
   });
 
-  it("„Zablokuj teraz” jest tylko przy otwartym sejfie i go zamyka", async () => {
-    zSejfem();
+  it("\"Zablokuj teraz\" is there only with the vault open and closes it", async () => {
+    withVault();
     const user = userEvent.setup();
-    await zamontuj();
+    await mount();
     expect(screen.queryByRole("button", { name: "Zablokuj teraz" })).not.toBeInTheDocument();
-    await klik(user, "test-odblokuj");
+    await click(user, "test-odblokuj");
     await status("unlocked");
-    await klik(user, "Zablokuj teraz");
+    await click(user, "Zablokuj teraz");
     await status("locked");
   });
 
-  it("nieobsługiwana przeglądarka: alert bez formularzy", async () => {
+  it("an unsupported browser: an alert without forms", async () => {
     vi.mocked(webCryptoAvailable).mockReturnValue(false);
-    zSejfem();
-    await zamontuj();
+    withVault();
+    await mount();
     expect(screen.getByRole("alert")).toHaveTextContent("Sejf wymaga nowoczesnej przeglądarki");
-    expect(screen.queryByTestId("karta-sejf-haslo")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("vault-password-card")).not.toBeInTheDocument();
   });
 });

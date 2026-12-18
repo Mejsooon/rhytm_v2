@@ -1,7 +1,7 @@
 "use client";
 
-// Treść ekranu konta zaplanowanego do usunięcia (/konto-usuniete, CMAccountDeletionBoard): data trwałego usunięcia,
-// „Przywróć konto” i pobranie danych. „Wyloguj się” jest w nagłówku ramki konta.
+// The content of the screen of an account scheduled for deletion (/konto-usuniete): the date of final deletion,
+// "Przywróć konto" and the data download. "Wyloguj się" is in the header of the account frame.
 import { Check, Download } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -11,37 +11,37 @@ import { BTN_L, BTN_WHITE, FieldError, Head, HeadIcon } from "@/components/auth/
 import { deletionScene, restoredScene } from "@/components/auth/scenes";
 import { Button } from "@/components/ui/button";
 import { restoreAccount } from "./account-actions";
-import { terminUsuniecia } from "./deletion-date";
+import { deletionDate } from "./deletion-date";
 
 export function RestoreAccount({ email, requestedAt, timeZone }: { email: string; requestedAt: string; timeZone: string }) {
-  const [blad, setBlad] = useState<string | null>(null);
-  const [przywrocone, setPrzywrocone] = useState(false);
-  const [trwa, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [restored, setRestored] = useState(false);
+  const [pending, startTransition] = useTransition();
 
-  // Daty po polsku w strefie z profilu: „25.12.2026” i „25.12”; null przy błędzie odczytu
-  const usuniecie = terminUsuniecia(requestedAt);
-  const data =
-    usuniecie === null
+  // Dates in Polish in the profile's time zone: "25.12.2026" and "25.12"; null on a read error
+  const deletion = deletionDate(requestedAt);
+  const dateText =
+    deletion === null
       ? null
-      : new Intl.DateTimeFormat("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric", timeZone }).format(new Date(usuniecie));
-  const dzien = data?.slice(0, 5) ?? null;
-  useAuthScene(przywrocone ? restoredScene() : deletionScene(dzien));
+      : new Intl.DateTimeFormat("pl-PL", { day: "2-digit", month: "2-digit", year: "numeric", timeZone }).format(new Date(deletion));
+  const dayText = dateText?.slice(0, 5) ?? null;
+  useAuthScene(restored ? restoredScene() : deletionScene(dayText));
 
-  function przywroc() {
-    setBlad(null);
+  function restore() {
+    setError(null);
     startTransition(async () => {
       try {
-        const wynik = await restoreAccount();
-        if (wynik.ok) setPrzywrocone(true);
-        else setBlad(wynik.message);
+        const result = await restoreAccount();
+        if (result.ok) setRestored(true);
+        else setError(result.message);
       } catch (e) {
         unstable_rethrow(e);
-        setBlad("Nie udało się przywrócić konta. Spróbuj ponownie.");
+        setError("Nie udało się przywrócić konta. Spróbuj ponownie.");
       }
     });
   }
 
-  if (przywrocone) {
+  if (restored) {
     return (
       <div className="flex flex-col gap-4">
         <HeadIcon tone="ok">
@@ -51,7 +51,7 @@ export function RestoreAccount({ email, requestedAt, timeZone }: { email: string
           Usunięcie anulowane. Strony, treningi, nawyki i sejf są na miejscu.
         </Head>
         <Button asChild className={BTN_L}>
-          {/* Pełne przeładowanie: pamięć przeglądarki z czasu blokady konta odpada */}
+          {/* A full reload: the browser's memory from the time the account was blocked is dropped */}
           <a href="/dzis">Przejdź do aplikacji</a>
         </Button>
       </div>
@@ -62,10 +62,10 @@ export function RestoreAccount({ email, requestedAt, timeZone }: { email: string
     <div className="flex flex-col gap-4">
       <Head name="konto" meta="zaplanowane usunięcie" title="Konto zaplanowane do usunięcia">
         Konto <b className="break-all">{email}</b> zostanie usunięte na stałe
-        {data && (
+        {dateText && (
           <>
             {" "}
-            <b className="font-mono tabular-nums">{data}</b>
+            <b className="font-mono tabular-nums">{dateText}</b>
           </>
         )}
         . Do tego czasu nic nie znika i możesz je przywrócić jednym kliknięciem.
@@ -75,17 +75,17 @@ export function RestoreAccount({ email, requestedAt, timeZone }: { email: string
           <div key={t} role="listitem" className="flex min-h-10 items-center justify-between gap-3 border-t border-black/[.07] px-3 py-2 first:border-t-0">
             <span>{t}</span>
             <span className="kk inline-flex h-[22px] items-center rounded-[4px] border border-black/10 px-2 whitespace-nowrap text-[#52525b]">
-              {dzien ? `do ${dzien}` : "zachowane"}
+              {dayText ? `do ${dayText}` : "zachowane"}
             </span>
           </div>
         ))}
       </div>
-      {blad && <FieldError>{blad}</FieldError>}
-      <Button className={BTN_L} disabled={trwa} onClick={przywroc}>
+      {error && <FieldError>{error}</FieldError>}
+      <Button className={BTN_L} disabled={pending} onClick={restore}>
         Przywróć konto
       </Button>
       <Button asChild variant="outline" className={BTN_WHITE}>
-        {/* Trasa API, nie strona — zwykły link z pobraniem pliku */}
+        {/* An API route, not a page: a plain link that downloads the file */}
         <a href="/api/eksport" download>
           <Download aria-hidden="true" />
           Eksportuj dane (JSON)

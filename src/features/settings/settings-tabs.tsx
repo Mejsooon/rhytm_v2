@@ -3,7 +3,7 @@ import { Bell, Calendar, CreditCard, Lock, Settings, Shield } from "lucide-react
 
 import { cn } from "@/lib/utils";
 
-// short: końcówka tytułu „Ustawienia / ogólne”
+// short: the end of the title "Ustawienia / ogólne"
 export const SETTINGS_TABS = [
   { slug: "ogolne", label: "Ogólne", short: "ogólne", Icon: Settings, description: "Profil, cele, sport oraz wygląd i region aplikacji." },
   { slug: "konto", label: "Konto i bezpieczeństwo", short: "konto", Icon: Shield, description: "E-mail, hasło, zalogowane urządzenia i Twoje dane." },
@@ -15,23 +15,23 @@ export const SETTINGS_TABS = [
 
 export type SettingsTabSlug = (typeof SETTINGS_TABS)[number]["slug"];
 
-// Zakładki ustawień (CMSettings .stb): mono, aktywna z kreską; przy planie odznaka Free albo Pro
+// Settings tabs: the active one is underlined; the plan tab has a Free or Pro badge
 export function SettingsTabs({ active, plan }: { active: SettingsTabSlug; plan?: "free" | "pro" }) {
   return (
     <nav aria-label="Sekcje ustawień" className="-mt-1 flex gap-0.5 overflow-x-auto border-b border-black/[.07] [scrollbar-width:none]">
       {SETTINGS_TABS.map(({ slug, label, Icon }) => {
-        const aktywna = slug === active;
+        const isActive = slug === active;
         return (
           <Link
             key={slug}
             href={`/ustawienia/${slug}`}
-            aria-current={aktywna ? "page" : undefined}
+            aria-current={isActive ? "page" : undefined}
             className={cn(
               "relative inline-flex h-11 flex-none items-center gap-2 px-3 font-mono text-[11.5px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase no-underline outline-none after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:scale-x-0 after:bg-[#18181b] after:transition-transform after:duration-250 hover:text-foreground focus-visible:shadow-focus-inset",
-              aktywna && "text-foreground after:scale-x-100",
+              isActive && "text-foreground after:scale-x-100",
             )}
           >
-            <Icon aria-hidden="true" className={cn("size-[15px] opacity-70", aktywna && "text-[#2f5239] opacity-100")} />
+            <Icon aria-hidden="true" className={cn("size-[15px] opacity-70", isActive && "text-[#2f5239] opacity-100")} />
             {label}
             {slug === "plan" && plan && (
               <span

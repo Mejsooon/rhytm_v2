@@ -13,10 +13,11 @@ import { createClient } from "@/lib/supabase/server";
 
 export type AccountResult = { ok: true } | { ok: false; message: string };
 
-// Adres zawsze przycinany i zapisywany małymi literami
-const adresSchema = z.string().trim().toLowerCase().pipe(z.email());
+// The address is always trimmed and saved in lower case
+const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
 
-// Zmiana e-maila: Supabase wysyła link na obecny i na nowy adres (double_confirm_changes), zmiana wchodzi po obu kliknięciach
+// E-mail change: Supabase sends a link to the current and the new address (double_confirm_changes), and the change
+// takes effect after both clicks
 export async function requestEmailChange(
   email: string,
 ): Promise<AccountResult> {
@@ -26,7 +27,7 @@ export async function requestEmailChange(
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const parsed = adresSchema.safeParse(email);
+  const parsed = emailSchema.safeParse(email);
   if (!parsed.success)
     return { ok: false, message: "To nie wygląda na adres e-mail." };
   if (parsed.data === (user.email ?? "").toLowerCase())
@@ -34,10 +35,10 @@ export async function requestEmailChange(
 
   const { error } = await supabase.auth.updateUser({ email: parsed.data });
   if (error) {
-    const kod = error.code ?? "";
-    if (kod === "email_exists")
+    const code = error.code ?? "";
+    if (code === "email_exists")
       return { ok: false, message: "Ten adres jest już zajęty." };
-    if (error.status === 429 || kod.includes("rate_limit"))
+    if (error.status === 429 || code.includes("rate_limit"))
       return { ok: false, message: "Za dużo prób. Spróbuj za chwilę." };
     return {
       ok: false,
@@ -49,7 +50,7 @@ export async function requestEmailChange(
   return { ok: true };
 }
 
-// Zmiana hasła do konta (Ustawienia → Konto i bezpieczeństwo). Haseł nigdy nie logujemy.
+// Changes the account password. Passwords are never logged.
 export async function changePassword(input: {
   current: string;
   next: string;
@@ -61,20 +62,21 @@ export async function changePassword(input: {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  // 1. Konto bez hasła (samo Google) nie ma czego sprawdzić. Hasło ustawione linkiem nie dodaje
-  // tożsamości „email”, więc pytamy bazę; stara baza bez funkcji → tożsamości jak dotąd
-  const { data: maHaslo, error: bladHasla } =
+  // 1. An account without a password (Google only) has nothing to check. A password set by a link adds no "email"
+  // identity, so the database is asked; an old database without the function falls back to identities as before
+  const { data: hasPassword, error: hasPasswordError } =
     await supabase.rpc("my_has_password");
-  const zHaslem = bladHasla
+  const withPassword = hasPasswordError
     ? (user.identities ?? []).some((t) => t.provider === "email")
-    : maHaslo === true;
-  if (!zHaslem)
+    : hasPassword === true;
+  if (!withPassword)
     return {
       ok: false,
       message: "To konto loguje się przez Google. Ustaw hasło linkiem z maila.",
     };
 
-  // 2. Format: obecne wpisane, nowe min. 10 znaków z literami i cyframi, powtórzone, inne niż obecne
+  // 2. Format: the current one typed, the new one at least 10 characters with letters and digits, repeated, different
+  // from the current
   const current = typeof input?.current === "string" ? input.current : "";
   if (!current) return { ok: false, message: "Wpisz obecne hasło." };
   const parsed = newPasswordSchema.safeParse({
@@ -92,25 +94,26 @@ export async function changePassword(input: {
       message: "Nowe hasło musi różnić się od obecnego.",
     };
 
-  // 3. Hasło z wycieków (HIBP, k-anonimowość)
+  // 3. A leaked password (HIBP, k-anonymity)
   if (await isPasswordPwned(parsed.data.password))
     return {
       ok: false,
       message: "To hasło wystąpiło w wyciekach danych. Wybierz inne.",
     };
 
-  // 4. Obecne hasło sprawdza baza (limit 5 prób / 15 min); stara baza nie ma funkcji (PGRST202)
-  const { data: zgodne, error: bladWeryfikacji } = await supabase.rpc(
+  // 4. The database checks the current password (limit of 5 attempts / 15 min); an old database lacks the function
+  // (PGRST202)
+  const { data: matches, error: verifyError } = await supabase.rpc(
     "verify_my_password",
     { p_password: current },
   );
-  if (bladWeryfikacji) {
-    if (bladWeryfikacji.code === "PGRST202")
+  if (verifyError) {
+    if (verifyError.code === "PGRST202")
       return {
         ok: false,
         message: "Zmiana hasła będzie dostępna za chwilę. Spróbuj później.",
       };
-    if ((bladWeryfikacji.message ?? "").includes("za_duzo_prob"))
+    if ((verifyError.message ?? "").includes("za_duzo_prob"))
       return {
         ok: false,
         message: "Za dużo nieudanych prób. Spróbuj za 15 minut.",
@@ -120,10 +123,10 @@ export async function changePassword(input: {
       message: "Nie udało się zmienić hasła. Spróbuj ponownie.",
     };
   }
-  if (zgodne !== true)
+  if (matches !== true)
     return { ok: false, message: "Obecne hasło jest nieprawidłowe." };
 
-  // 5. Nowe hasło + data zmiany (podpis „zmienione DD.MM.RRRR” w Ogólnych)
+  // 5. The new password + the change date (the caption "zmienione DD.MM.RRRR" in the general settings)
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.password,
     data: { password_changed_at: new Date().toISOString() },
@@ -134,13 +137,13 @@ export async function changePassword(input: {
       message: "Nie udało się zmienić hasła. Spróbuj ponownie.",
     };
 
-  // 6. Inne urządzenia tracą sesję, ta zostaje; błąd wylogowania nie może wyglądać jak pełny sukces
-  const { error: bladWylogowania } = await supabase.auth.signOut({
+  // 6. Other devices lose their session, this one stays; a sign-out error must not look like full success
+  const { error: signOutError } = await supabase.auth.signOut({
     scope: "others",
   });
   revalidatePath("/ustawienia/konto");
   revalidatePath("/ustawienia/ogolne");
-  if (bladWylogowania)
+  if (signOutError)
     return {
       ok: false,
       message:
@@ -149,7 +152,7 @@ export async function changePassword(input: {
   return { ok: true };
 }
 
-// Konto tylko z Google: link do ustawienia hasła (dalej istniejący ekran /nowe-haslo)
+// Google-only account: a link to set a password (on the existing /nowe-haslo screen)
 export async function sendSetPasswordLink(
   turnstileToken: string | null,
 ): Promise<
@@ -167,7 +170,7 @@ export async function sendSetPasswordLink(
       message: "Nie udało się wysłać linku. Spróbuj ponownie.",
     };
 
-  // Adres aplikacji: NEXT_PUBLIC_SITE_URL; nagłówkom żądania ufamy tylko poza produkcją (jak w auth/actions.ts)
+  // The app address: NEXT_PUBLIC_SITE_URL; request headers are trusted only outside production (as in auth/actions.ts)
   let origin = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
   if (!origin && process.env.NODE_ENV === "production")
     return {
@@ -175,15 +178,15 @@ export async function sendSetPasswordLink(
       message: "Nie udało się wysłać linku. Spróbuj ponownie.",
     };
   if (!origin) {
-    const naglowki = await headers();
+    const requestHeaders = await headers();
     const host =
-      naglowki.get("x-forwarded-host") ??
-      naglowki.get("host") ??
+      requestHeaders.get("x-forwarded-host") ??
+      requestHeaders.get("host") ??
       "localhost:3000";
-    const protokol =
-      naglowki.get("x-forwarded-proto") ??
+    const protocol =
+      requestHeaders.get("x-forwarded-proto") ??
       (host.startsWith("localhost") ? "http" : "https");
-    origin = `${protokol}://${host}`;
+    origin = `${protocol}://${host}`;
   }
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -203,7 +206,7 @@ export async function sendSetPasswordLink(
   return { ok: true, email };
 }
 
-// „Wyloguj wszystkie inne”: kończy wszystkie sesje poza bieżącą
+// "Wyloguj wszystkie inne": ends every session except the current one
 export async function signOutOtherSessions(): Promise<{ ok: boolean }> {
   const supabase = await createClient();
   const { error } = await supabase.auth.signOut({ scope: "others" });
@@ -211,8 +214,8 @@ export async function signOutOtherSessions(): Promise<{ ok: boolean }> {
   return { ok: !error };
 }
 
-// „Wyloguj” jednej innej sesji: funkcja w bazie usuwa własny wiersz auth.sessions
-// (token dostępu tamtej sesji działa jeszcze do wygaśnięcia, ≤ 1 h — decyzja C8)
+// Signs out one other session: a database function removes its own auth.sessions row (that session's access token still
+// works until it expires, at most 1 h; decision C8)
 export async function revokeSession(id: string): Promise<AccountResult> {
   const parsed = z.uuid().safeParse(id);
   if (!parsed.success) return { ok: false, message: "Ta sesja już wygasła." };
@@ -220,7 +223,7 @@ export async function revokeSession(id: string): Promise<AccountResult> {
   const { data, error } = await supabase.rpc("revoke_my_session", {
     p_session_id: parsed.data,
   });
-  // Każdy błąd (także brak_sesji: JWT bez session_id) → ogólny komunikat, nic nie usunięto
+  // Any error (also brak_sesji: a JWT without session_id) gives a general message, nothing was removed
   if (error)
     return {
       ok: false,
@@ -231,12 +234,12 @@ export async function revokeSession(id: string): Promise<AccountResult> {
   return { ok: true };
 }
 
-// „Usuń konto” (Ogólne): konto oznaczone do usunięcia, trwale usuwa je po 30 dniach pg_cron
-// (purge_deleted_accounts). Do tego czasu wystarczy się zalogować i przywrócić konto na /konto-usuniete.
+// Deleting the account: the account is marked for deletion, and pg_cron (purge_deleted_accounts) removes it for good
+// after 30 days. Until then signing in and restoring it on /konto-usuniete is enough.
 export async function requestAccountDeletion(
   word: string,
 ): Promise<{ ok: false; message: string }> {
-  // Słowo sprawdzamy ponownie na serwerze (wielkość liter i spacje na brzegach bez znaczenia)
+  // The word is checked again on the server (case and spaces at the ends do not matter)
   if (typeof word !== "string" || !matchesWord(word, "USUŃ"))
     return { ok: false, message: "Wpisz USUŃ, żeby potwierdzić." };
 
@@ -246,43 +249,43 @@ export async function requestAccountDeletion(
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  // Datę i tak nadaje wyzwalacz (now()). Zero zmienionych wierszy albo stara baza bez kolumny = błąd
-  const { data: profil, error } = await supabase
+  // The trigger sets the date anyway (now()). Zero changed rows or an old database without the column = an error
+  const { data: profile, error } = await supabase
     .from("profiles")
     .update({ deletion_requested_at: new Date().toISOString() })
     .eq("user_id", user.id)
     .select("avatar_path")
     .maybeSingle();
-  if (error || !profil)
+  if (error || !profile)
     return {
       ok: false,
       message: "Nie udało się usunąć konta. Spróbuj ponownie.",
     };
 
-  // Dalsze kroki bez sprawdzania błędów: konto jest już oznaczone.
-  // Urządzenia push przestają dostawać powiadomienia (tabela może jeszcze nie istnieć — klient bez typów)
+  // The next steps do not check errors: the account is already marked. Push devices stop getting notifications (the
+  // table may not exist yet, hence the untyped client)
   const db = supabase as unknown as SupabaseClient;
   await db.from("push_subscriptions").delete().eq("user_id", user.id);
 
-  // Zdjęcie profilowe usuwamy od razu: SQL w pg_cron nie usunie pliku ze Storage (decyzja C16).
-  // Ścieżkę zerujemy tylko po udanym usunięciu pliku — inaczej plik zostałby bez śladu w profilu
-  if (profil.avatar_path) {
-    const { error: bladPliku } = await supabase.storage
+  // The profile photo is removed at once: SQL in pg_cron cannot remove a file from Storage (decision C16). The path is
+  // cleared only after the file is removed, otherwise the file would be left with no trace in the profile
+  if (profile.avatar_path) {
+    const { error: fileError } = await supabase.storage
       .from("avatars")
-      .remove([profil.avatar_path]);
-    if (!bladPliku)
+      .remove([profile.avatar_path]);
+    if (!fileError)
       await supabase
         .from("profiles")
         .update({ avatar_path: null })
         .eq("user_id", user.id);
   }
 
-  // Wylogowanie ze wszystkich urządzeń
+  // Signs out on all devices
   await supabase.auth.signOut({ scope: "global" });
   redirect("/logowanie?konto=usuniete");
 }
 
-// „Przywróć konto” (/konto-usuniete): zdejmuje oznaczenie i wraca do aplikacji
+// Restores the account (/konto-usuniete): removes the mark and returns to the app
 export async function restoreAccount(): Promise<{ ok: true } | { ok: false; message: string }> {
   const supabase = await createClient();
   const {
@@ -302,7 +305,7 @@ export async function restoreAccount(): Promise<{ ok: true } | { ok: false; mess
       message: "Nie udało się przywrócić konta. Spróbuj ponownie.",
     };
 
-  // Bez rewalidacji: odświeżyłaby ten ekran, a on bez prośby o usunięcie od razu przenosi na Dziś,
-  // zanim widać „Konto przywrócone”. Do aplikacji prowadzi pełne przeładowanie, więc nic starego nie zostaje.
+  // No revalidation: it would refresh this screen, which without a deletion request moves straight to /dzis before
+  // "Konto przywrócone" is visible. The app opens with a full reload, so nothing old stays.
   return { ok: true };
 }

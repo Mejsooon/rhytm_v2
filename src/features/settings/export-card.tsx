@@ -1,8 +1,7 @@
 "use client";
 
-// Karta „Eksport danych” (Ustawienia → Konto i bezpieczeństwo, CMSettingsAccount):
-// GET /api/eksport → plik .json pobierany przez tymczasowy <a download>.
-// Ostatni eksport pamięta przeglądarka (localStorage, decyzja C9).
+// The data export card: GET /api/eksport → a .json file downloaded through a temporary <a download>. The browser
+// remembers the last export (localStorage, decision C9).
 import * as React from "react";
 import { Download } from "lucide-react";
 
@@ -10,113 +9,113 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { BTN_S, Row, RowError, Section } from "./section";
 
-const KLUCZ = "rhytm-ostatni-eksport";
+const STORAGE_KEY = "rhytm-ostatni-eksport";
 
-type Stan =
-  | { typ: "spoczynek" }
-  | { typ: "pracuje" }
-  | { typ: "gotowe"; nazwa: string; rozmiar: string }
-  | { typ: "blad" };
+type Status =
+  | { kind: "idle" }
+  | { kind: "working" }
+  | { kind: "done"; name: string; size: string }
+  | { kind: "error" };
 
 export function ExportCard() {
-  const [stan, setStan] = React.useState<Stan>({ typ: "spoczynek" });
-  // Zapis ostatniego eksportu z localStorage: useSyncExternalStore daje null na serwerze i przy hydratacji
-  // (bez rozjazdu HTML ani setState w efekcie), potem wartość z przeglądarki
-  const zapis = React.useSyncExternalStore(
-    (powiadom) => {
-      window.addEventListener("storage", powiadom);
-      return () => window.removeEventListener("storage", powiadom);
+  const [status, setStatus] = React.useState<Status>({ kind: "idle" });
+  // The last export record from localStorage: useSyncExternalStore gives null on the server and at hydration (no HTML
+  // mismatch and no setState in an effect), then the browser's value
+  const stored = React.useSyncExternalStore(
+    (notify) => {
+      window.addEventListener("storage", notify);
+      return () => window.removeEventListener("storage", notify);
     },
     () => {
       try {
-        return localStorage.getItem(KLUCZ);
+        return localStorage.getItem(STORAGE_KEY);
       } catch {
         return null;
       }
     },
     () => null,
   );
-  // Data ostatniego eksportu (DD.MM.RRRR); uszkodzony wpis = „nigdy”
-  let ostatni: string | null = null;
+  // The date of the last export (DD.MM.RRRR); a damaged record = "nigdy"
+  let last: string | null = null;
   try {
-    const at = (JSON.parse(zapis ?? "null") as { at?: unknown } | null)?.at;
+    const at = (JSON.parse(stored ?? "null") as { at?: unknown } | null)?.at;
     const data = typeof at === "string" ? new Date(at) : null;
     if (data && !Number.isNaN(data.getTime()))
-      ostatni = new Intl.DateTimeFormat("pl-PL", {
+      last = new Intl.DateTimeFormat("pl-PL", {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
       }).format(data);
   } catch {
-    ostatni = null;
+    last = null;
   }
 
-  async function pobierz() {
-    if (stan.typ === "pracuje") return;
-    setStan({ typ: "pracuje" });
+  async function download() {
+    if (status.kind === "working") return;
+    setStatus({ kind: "working" });
     try {
-      const odp = await fetch("/api/eksport", { cache: "no-store" });
-      if (!odp.ok) throw new Error(`eksport ${odp.status}`);
-      const plik = await odp.blob();
+      const response = await fetch("/api/eksport", { cache: "no-store" });
+      if (!response.ok) throw new Error(`eksport ${response.status}`);
+      const file = await response.blob();
 
-      // Nazwa z Content-Disposition (data w strefie profilu liczy serwer)
-      const naglowek = odp.headers.get("Content-Disposition") ?? "";
-      const nazwa =
-        /filename="([^"]+)"/.exec(naglowek)?.[1] ??
+      // The name from Content-Disposition (the server computes the date in the profile's time zone)
+      const header = response.headers.get("Content-Disposition") ?? "";
+      const name =
+        /filename="([^"]+)"/.exec(header)?.[1] ??
         `rhytm-export-${new Date().toISOString().slice(0, 10)}.json`;
 
-      // Rozmiar: „340 KB” albo „2,4 MB” (polski przecinek)
-      const rozmiar =
-        plik.size < 1024 * 1024
-          ? `${Math.max(1, Math.round(plik.size / 1024))} KB`
-          : `${(plik.size / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+      // Size: "340 KB" or "2,4 MB" (Polish decimal comma)
+      const size =
+        file.size < 1024 * 1024
+          ? `${Math.max(1, Math.round(file.size / 1024))} KB`
+          : `${(file.size / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 
-      const adres = URL.createObjectURL(plik);
+      const address = URL.createObjectURL(file);
       const link = document.createElement("a");
-      link.href = adres;
-      link.download = nazwa;
+      link.href = address;
+      link.download = name;
       document.body.appendChild(link);
       link.click();
       link.remove();
-      // Zwolnienie po chwili: część przeglądarek zaczyna pobieranie asynchronicznie
-      setTimeout(() => URL.revokeObjectURL(adres), 1000);
+      // Released after a moment: some browsers start the download asynchronously
+      setTimeout(() => URL.revokeObjectURL(address), 1000);
 
       try {
         localStorage.setItem(
-          KLUCZ,
+          STORAGE_KEY,
           JSON.stringify({
-            name: nazwa,
-            size: rozmiar,
+            name,
+            size,
             at: new Date().toISOString(),
           }),
         );
       } catch {
-        // Bez localStorage eksport i tak się udał
+        // Without localStorage the export still succeeded
       }
-      setStan({ typ: "gotowe", nazwa, rozmiar });
+      setStatus({ kind: "done", name, size });
     } catch {
-      setStan({ typ: "blad" });
+      setStatus({ kind: "error" });
     }
   }
 
-  let tekst = `Ostatni eksport: ${ostatni ?? "nigdy"}`;
-  if (stan.typ === "pracuje") tekst = "Przygotowuję plik…";
-  if (stan.typ === "gotowe") tekst = `Pobrano ${stan.nazwa} · ${stan.rozmiar}`;
+  let text = `Ostatni eksport: ${last ?? "nigdy"}`;
+  if (status.kind === "working") text = "Przygotowuję plik…";
+  if (status.kind === "done") text = `Pobrano ${status.name} · ${status.size}`;
 
   return (
-    <Section testId="karta-eksport" nr="05" title="Eksport danych" description="Wszystkie moduły i strony jako JSON. Hasła z sejfu zostają zaszyfrowane.">
-      <Row title="Pełna kopia konta" description={<span role="status">{tekst}</span>}>
+    <Section testId="export-card" nr="05" title="Eksport danych" description="Wszystkie moduły i strony jako JSON. Hasła z sejfu zostają zaszyfrowane.">
+      <Row title="Pełna kopia konta" description={<span role="status">{text}</span>}>
         <Button
           variant="outline"
-          className={cn(BTN_S, stan.typ === "gotowe" && "border-[#cfe3d5] bg-[#f6faf7] text-[#2f5239]")}
-          disabled={stan.typ === "pracuje"}
-          onClick={() => void pobierz()}
+          className={cn(BTN_S, status.kind === "done" && "border-[#cfe3d5] bg-[#f6faf7] text-[#2f5239]")}
+          disabled={status.kind === "working"}
+          onClick={() => void download()}
         >
           <Download aria-hidden="true" className="size-3.5" />
-          {stan.typ === "gotowe" ? "Pobierz ponownie" : "Pobierz .json"}
+          {status.kind === "done" ? "Pobierz ponownie" : "Pobierz .json"}
         </Button>
       </Row>
-      <RowError>{stan.typ === "blad" && "Nie udało się przygotować eksportu. Spróbuj ponownie."}</RowError>
+      <RowError>{status.kind === "error" && "Nie udało się przygotować eksportu. Spróbuj ponownie."}</RowError>
     </Section>
   );
 }

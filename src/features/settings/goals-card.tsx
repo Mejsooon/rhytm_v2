@@ -10,53 +10,53 @@ import { hourOptions, Pick, Row, RowError, Section, Seg, Step } from "./section"
 export type GoalsValues = {
   sleep: number;
   bed: string;
-  // Cel treningów: przełącznik i liczba; wyłączony można mieć tylko przy włączonych kilometrach (Twój sport)
-  trOn: boolean;
-  tr: number;
+  // Workout goal: a switch and a number; it can be off only with kilometers on (the sport card)
+  workoutsOn: boolean;
+  workouts: number;
   week: "mon" | "sun";
-  // Cel nauki w godzinach na tydzień
+  // Learning goal in hours per week
   learn: number;
 };
-// Odżywianie: kcal bez treningów, cel, makro własne albo liczone z wagi i białko z tłuszczem (g) dla własnych
+// Food: kcal without workouts, the goal, own or weight-based macros, and protein with fat (g) for own ones
 export type FoodGoalValues = { kcal: number; goal: GoalKind; ownMacro: boolean; protein: number; fat: number };
 
-const CELE_ODZYWIANIA = (Object.keys(GOALS) as GoalKind[]).map((value) => ({ value, label: GOALS[value].label }));
-const tysiace = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const FOOD_GOALS = (Object.keys(GOALS) as GoalKind[]).map((value) => ({ value, label: GOALS[value].label }));
+const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
-// weightKg: zapisana waga z Profilu, z niej liczą się automatyczne cele makro
+// weightKg: the weight saved in the profile, the automatic macro goals are computed from it
 export function GoalsCard({ saved, food, weightKg }: { saved: GoalsValues; food: FoodGoalValues; weightKg: number | null }) {
-  const cele = useAutosave<GoalsValues>(saved, (p) =>
+  const goals = useAutosave<GoalsValues>(saved, (p) =>
     saveGoals({
       ...(p.sleep !== undefined && { sleep_goal_min: p.sleep }),
       ...(p.bed !== undefined && { sleep_bedtime: p.bed }),
-      ...(p.trOn !== undefined && { workouts_goal_on: p.trOn }),
-      ...(p.tr !== undefined && { weekly_workouts_goal: p.tr }),
+      ...(p.workoutsOn !== undefined && { workouts_goal_on: p.workoutsOn }),
+      ...(p.workouts !== undefined && { weekly_workouts_goal: p.workouts }),
       ...(p.week !== undefined && { week_start: p.week }),
       ...(p.learn !== undefined && { learn_goal_hours: p.learn }),
     }),
   );
-  // Cel odżywiania to jeden wiersz na dzień, więc zawsze idzie w całości
-  const jedzenie = useAutosave<FoodGoalValues>(food, (p) => {
+  // The food goal is one row per day, so it always goes as a whole
+  const foodGoal = useAutosave<FoodGoalValues>(food, (p) => {
     const g = { ...food, ...p };
     return saveFoodGoal({ baseKcal: g.kcal, goal: g.goal, own: g.ownMacro, proteinG: g.protein, fatG: g.fat });
   });
-  const { value, set } = cele;
-  const j = jedzenie.value;
-  const zmienJedzenie = (patch: Partial<FoodGoalValues>) => jedzenie.set({ ...j, ...patch });
+  const { value, set } = goals;
+  const foodValue = foodGoal.value;
+  const changeFood = (patch: Partial<FoodGoalValues>) => foodGoal.set({ ...foodValue, ...patch });
 
-  // Makro: automatyczne z wagi, własne z pól; węgle to zawsze reszta kcal
-  const auto = autoMacro(j.goal, weightKg);
-  const makro = j.ownMacro ? { proteinG: j.protein, fatG: j.fat } : auto;
-  const kcalDnia = goalKcal({ baseKcal: j.kcal, goal: j.goal });
-  const wegle = makro && restCarbs(kcalDnia, makro.proteinG, makro.fatG);
-  const procent = Math.round((GOALS[j.goal].factor - 1) * 100);
-  const naKg = (g: number) => (weightKg ? `${(g / weightKg).toFixed(1).replace(".", ",")} g na kg` : "");
+  // Macros: automatic from the weight, own from the fields; carbs are always the rest of the kcal
+  const auto = autoMacro(foodValue.goal, weightKg);
+  const macro = foodValue.ownMacro ? { proteinG: foodValue.protein, fatG: foodValue.fat } : auto;
+  const dayKcal = goalKcal({ baseKcal: foodValue.kcal, goal: foodValue.goal });
+  const carbs = macro && restCarbs(dayKcal, macro.proteinG, macro.fatG);
+  const percent = Math.round((GOALS[foodValue.goal].factor - 1) * 100);
+  const perKg = (g: number) => (weightKg ? `${(g / weightKg).toFixed(1).replace(".", ",")} g na kg` : "");
 
-  // „Własne” zaczyna od policzonych liczb, a powrót do automatycznych zostawia je na później
-  const zmienMakro = (own: boolean) => zmienJedzenie(own && auto ? { ownMacro: true, protein: auto.proteinG, fat: auto.fatG } : { ownMacro: own });
+  // "Własne" starts from the computed numbers, and going back to automatic keeps them for later
+  const changeMacro = (own: boolean) => changeFood(own && auto ? { ownMacro: true, protein: auto.proteinG, fat: auto.fatG } : { ownMacro: own });
 
   return (
-    <Section testId="karta-cele" nr="03" title="Cele" description="Pokazywane na ekranie Dziś, w Sporcie, Nauce, Odżywianiu i przy śnie.">
+    <Section testId="goals-card" nr="03" title="Cele" description="Pokazywane na ekranie Dziś, w Sporcie, Nauce, Odżywianiu i przy śnie.">
       <Row title="Cel snu" description="Pierścień snu na ekranie Dziś liczy się do tej wartości">
         <Step
           label="Cel snu"
@@ -73,11 +73,11 @@ export function GoalsCard({ saved, food, weightKg }: { saved: GoalsValues; food:
       <Row title="Treningi w tygodniu" description="Wszystkie zaznaczone w „Twój sport”">
         <Step
           label="Treningi w tygodniu"
-          value={value.trOn ? plPlural(value.tr, "trening", "treningi", "treningów") : "bez celu"}
-          decDisabled={!value.trOn || value.tr <= 1}
-          incDisabled={value.trOn && value.tr >= 14}
-          onDec={() => set({ tr: value.tr - 1 })}
-          onInc={() => set(value.trOn ? { tr: value.tr + 1 } : { trOn: true })}
+          value={value.workoutsOn ? plPlural(value.workouts, "trening", "treningi", "treningów") : "bez celu"}
+          decDisabled={!value.workoutsOn || value.workouts <= 1}
+          incDisabled={value.workoutsOn && value.workouts >= 14}
+          onDec={() => set({ workouts: value.workouts - 1 })}
+          onInc={() => set(value.workoutsOn ? { workouts: value.workouts + 1 } : { workoutsOn: true })}
         />
       </Row>
       <Row title="Cel nauki w tygodniu" description="Wspólny dla Książek i Kursów">
@@ -93,69 +93,69 @@ export function GoalsCard({ saved, food, weightKg }: { saved: GoalsValues; food:
       <Row title="Zapotrzebowanie podstawowe" description="bez treningów, kcal z nich dochodzą same">
         <Step
           label="Zapotrzebowanie podstawowe"
-          value={`${tysiace(j.kcal)} kcal`}
-          decDisabled={j.kcal <= 1200}
-          incDisabled={j.kcal >= 5000}
-          onDec={() => zmienJedzenie({ kcal: Math.max(1200, j.kcal - 50) })}
-          onInc={() => zmienJedzenie({ kcal: Math.min(5000, j.kcal + 50) })}
+          value={`${thousands(foodValue.kcal)} kcal`}
+          decDisabled={foodValue.kcal <= 1200}
+          incDisabled={foodValue.kcal >= 5000}
+          onDec={() => changeFood({ kcal: Math.max(1200, foodValue.kcal - 50) })}
+          onInc={() => changeFood({ kcal: Math.min(5000, foodValue.kcal + 50) })}
         />
-        <Seg label="Cel odżywiania" value={j.goal} onChange={(goal) => zmienJedzenie({ goal })} options={CELE_ODZYWIANIA} />
+        <Seg label="Cel odżywiania" value={foodValue.goal} onChange={(goal) => changeFood({ goal })} options={FOOD_GOALS} />
       </Row>
       <Row
         title="Cele makro"
         description={
-          j.ownMacro
+          foodValue.ownMacro
             ? "Ustawiasz białko i tłuszcz, węgle to reszta kcal"
-            : makro
+            : macro
               ? "Z wagi, kcal i celu, węgle to reszta kcal"
               : "Podaj wagę w Profilu, a policzymy cele"
         }
       >
         <Seg
           label="Cele makro"
-          value={j.ownMacro ? "own" : "auto"}
-          onChange={(m) => zmienMakro(m === "own")}
+          value={foodValue.ownMacro ? "own" : "auto"}
+          onChange={(m) => changeMacro(m === "own")}
           options={[
             { value: "auto", label: "Licz automatycznie" },
             { value: "own", label: "Własne" },
           ]}
         />
       </Row>
-      {makro && wegle !== null && (
+      {macro && carbs !== null && (
         <div className="grid grid-cols-4 border-t border-black/[.07] bg-[#fafafa]">
           {(
             [
-              { nazwa: "Kcal na dzień", liczba: tysiace(kcalDnia), opis: `${procent ? `${procent > 0 ? "+" : "−"}${Math.abs(procent)}% · ` : ""}bez treningu` },
-              { nazwa: "Białko", pole: "protein", max: 400, liczba: `${makro.proteinG} g`, g: makro.proteinG, opis: naKg(makro.proteinG) },
-              { nazwa: "Tłuszcz", pole: "fat", max: 250, liczba: `${makro.fatG} g`, g: makro.fatG, opis: naKg(makro.fatG) },
-              { nazwa: "Węgle", liczba: `${Math.max(0, wegle)} g`, opis: "plus 1 g na 4 kcal treningu" },
-            ] as { nazwa: string; pole?: "protein" | "fat"; max?: number; liczba: string; g?: number; opis: string }[]
-          ).map(({ nazwa, pole, max = 0, liczba, g = 0, opis }) => (
-            <div key={nazwa} className="flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-4 py-3.5 first:border-l-0 first:pl-6">
-              <span className="kk">{nazwa}</span>
-              {pole && j.ownMacro ? (
+              { name: "Kcal na dzień", figure: thousands(dayKcal), note: `${percent ? `${percent > 0 ? "+" : "−"}${Math.abs(percent)}% · ` : ""}bez treningu` },
+              { name: "Białko", field: "protein", max: 400, figure: `${macro.proteinG} g`, g: macro.proteinG, note: perKg(macro.proteinG) },
+              { name: "Tłuszcz", field: "fat", max: 250, figure: `${macro.fatG} g`, g: macro.fatG, note: perKg(macro.fatG) },
+              { name: "Węgle", figure: `${Math.max(0, carbs)} g`, note: "plus 1 g na 4 kcal treningu" },
+            ] as { name: string; field?: "protein" | "fat"; max?: number; figure: string; g?: number; note: string }[]
+          ).map(({ name, field, max = 0, figure, g = 0, note }) => (
+            <div key={name} className="flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-4 py-3.5 first:border-l-0 first:pl-6">
+              <span className="kk">{name}</span>
+              {field && foodValue.ownMacro ? (
                 <Step
-                  label={nazwa}
+                  label={name}
                   narrow
-                  value={liczba}
+                  value={figure}
                   decDisabled={g <= 5}
                   incDisabled={g >= max}
-                  onDec={() => zmienJedzenie({ [pole]: Math.max(5, g - 5) })}
-                  onInc={() => zmienJedzenie({ [pole]: Math.min(max, g + 5) })}
+                  onDec={() => changeFood({ [field]: Math.max(5, g - 5) })}
+                  onInc={() => changeFood({ [field]: Math.min(max, g + 5) })}
                 />
               ) : (
-                <b className="font-mono text-xl leading-8 font-semibold tracking-[-.02em] tabular-nums">{liczba}</b>
+                <b className="font-mono text-xl leading-8 font-semibold tracking-[-.02em] tabular-nums">{figure}</b>
               )}
-              <span className="text-[12.5px] leading-[17px] text-muted-foreground">{opis}</span>
+              <span className="text-[12.5px] leading-[17px] text-muted-foreground">{note}</span>
             </div>
           ))}
         </div>
       )}
-      {makro && wegle !== null && wegle < 50 && (
+      {macro && carbs !== null && carbs < 50 && (
         <p role="alert" className="m-0 border-t border-black/[.07] bg-[#fdf8e4] px-6 py-2.5 text-[13px] leading-[18px] text-[#5c4608]">
-          {wegle < 0
+          {carbs < 0
             ? "Białko i tłuszcz mają razem więcej kcal niż cel dnia. Zmniejsz je albo podnieś kcal."
-            : `Na węgle zostaje tylko ${wegle} g. Zmniejsz białko albo tłuszcz, jeśli to nie jest celowe.`}
+            : `Na węgle zostaje tylko ${carbs} g. Zmniejsz białko albo tłuszcz, jeśli to nie jest celowe.`}
         </p>
       )}
       <p className="m-0 border-t border-black/[.07] px-6 py-2.5 text-[12.5px] leading-[17px] text-muted-foreground">
@@ -172,7 +172,7 @@ export function GoalsCard({ saved, food, weightKg }: { saved: GoalsValues; food:
           ]}
         />
       </Row>
-      <RowError>{cele.error || jedzenie.error}</RowError>
+      <RowError>{goals.error || foodGoal.error}</RowError>
     </Section>
   );
 }

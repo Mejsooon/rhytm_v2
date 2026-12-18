@@ -1,28 +1,27 @@
 "use client";
 
-// Karty „Widok” i „Potwierdzanie bloków” (CMSettingsCalendar)
 import type { CalendarSettings } from "@/features/calendar/settings";
 import { saveCalendarSettings } from "@/features/calendar/settings-actions";
 import { useAutosave } from "./autosave";
 import { hourOptions, Pick, Row, RowError, Section, Seg, Toggle } from "./section";
 
-const OPIS_WIDOKU = {
+const VIEW_DESCRIPTIONS = {
   dzien: "Jeden dzień z dokładną siatką",
   tydzien: "Siedem dni obok siebie",
   miesiac: "Cały miesiąc z chipami bloków",
 } as const;
 
-const naGodzine = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+const toClock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
 export function CalendarSettingsCard({ settings }: { settings: CalendarSettings }) {
   const { value, set, error } = useAutosave(settings, saveCalendarSettings);
-  const godzina = naGodzine(value.eveningSummaryMin);
+  const time = toClock(value.eveningSummaryMin);
 
   return (
     <>
-      <Section testId="karta-widok" nr="02" title="Widok" description="Jak Kalendarz otwiera się po wejściu.">
+      <Section testId="view-card" nr="02" title="Widok" description="Jak Kalendarz otwiera się po wejściu.">
         <RowError>{error}</RowError>
-        <Row title="Widok domyślny" description={OPIS_WIDOKU[value.view]}>
+        <Row title="Widok domyślny" description={VIEW_DESCRIPTIONS[value.view]}>
           <Seg
             label="Widok domyślny"
             value={value.view}
@@ -59,7 +58,7 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
         </Row>
       </Section>
       <Section
-        testId="karta-potwierdzanie"
+        testId="confirmation-card"
         nr="03"
         title="Potwierdzanie bloków"
         description="Blok liczy się jako zrobiony dopiero, gdy to potwierdzisz. Niepotwierdzone nie wchodzą do statystyk."
@@ -69,7 +68,7 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
         </Row>
         <Row
           title="Wieczorne podsumowanie dnia"
-          description={value.eveningSummary ? `O ${godzina} — ile bloków zrobione, co przenieść na jutro` : "Wyłączone"}
+          description={value.eveningSummary ? `O ${time} — ile bloków zrobione, co przenieść na jutro` : "Wyłączone"}
         >
           <Toggle label="Wieczorne podsumowanie" checked={value.eveningSummary} onChange={(eveningSummary) => set({ eveningSummary })} />
           <Pick
@@ -77,7 +76,7 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
             mono
             width={92}
             disabled={!value.eveningSummary}
-            value={godzina}
+            value={time}
             onChange={(v) => set({ eveningSummaryMin: Number(v.slice(0, 2)) * 60 + Number(v.slice(3)) })}
             options={hourOptions(1140, 1380, 30)}
           />

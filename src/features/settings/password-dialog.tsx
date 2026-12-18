@@ -1,7 +1,7 @@
 "use client";
 
-// Okno zmiany hasła (CMSettings, wspólne dla hasła do konta i hasła głównego sejfu).
-// Hasła żyją tylko w polach: znikają po wysłaniu i zamknięciu okna (przy wyjściu z ekranu zamyka je karta).
+// The password change dialog, shared by the account password and the vault master password. The passwords live only in
+// the fields: they are gone after sending and closing the dialog (the card closes it when the screen is left).
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { FERR, FLD, LBL, POLE, SportDialog, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 
-const KOLORY = ["#e4e4e7", "#dc2626", "#d97706", "#65a30d", "#3f7350"];
+const COLORS = ["#e4e4e7", "#dc2626", "#d97706", "#65a30d", "#3f7350"];
 
 export type PasswordDialogTexts = {
   kk: string;
@@ -19,7 +19,7 @@ export type PasswordDialogTexts = {
   next: string;
   repeat: string;
   submit: string;
-  // Nazwa wpisu dla menedżera haseł, gdy to nie hasło do konta
+  // The entry name for a password manager when it is not the account password
   username?: string;
 };
 
@@ -35,73 +35,73 @@ export function PasswordDialog({
 }: {
   texts: PasswordDialogTexts;
   min: number;
-  // Najniższa dopuszczalna siła 0–4
+  // The lowest allowed strength 0–4
   minStrength?: number;
   strength: (p: string) => number;
   strengthLabels: readonly string[];
-  // current: błąd dotyczy obecnego hasła
+  // current: the error is about the current password
   onSubmit: (current: string, next: string) => Promise<{ ok: true } | { ok: false; message: string; current?: boolean }>;
   onDone: () => void;
   onClose: () => void;
 }) {
-  const [obecne, setObecne] = React.useState("");
-  const [nowe, setNowe] = React.useState("");
-  const [powtorz, setPowtorz] = React.useState("");
-  const [proba, setProba] = React.useState(false);
-  const [blad, setBlad] = React.useState<{ tekst: string; obecne: boolean } | null>(null);
-  const { pending, zapisz } = useSave();
+  const [current, setCurrent] = React.useState("");
+  const [next, setNext] = React.useState("");
+  const [repeat, setRepeat] = React.useState("");
+  const [tried, setTried] = React.useState(false);
+  const [error, setError] = React.useState<{ text: string; current: boolean } | null>(null);
+  const { pending, zapisz: saveRef } = useSave();
   const id = React.useId();
 
-  const sila = strength(nowe);
-  const krotkie = nowe.length < min;
-  const slabe = !krotkie && sila < minStrength;
-  const bledy = {
-    obecne: blad?.obecne ? blad.tekst : proba && !obecne ? "Wpisz obecne hasło." : "",
-    nowe: !proba ? "" : krotkie ? `Min. ${min} znaków.` : slabe ? `Za słabe. Potrzebne co najmniej „${strengthLabels[minStrength]}”.` : nowe === obecne ? "Nowe hasło musi różnić się od obecnego." : "",
-    powtorz: proba && powtorz !== nowe ? "Hasła się różnią." : "",
+  const score = strength(next);
+  const tooShort = next.length < min;
+  const tooWeak = !tooShort && score < minStrength;
+  const errors = {
+    current: error?.current ? error.text : tried && !current ? "Wpisz obecne hasło." : "",
+    next: !tried ? "" : tooShort ? `Min. ${min} znaków.` : tooWeak ? `Za słabe. Potrzebne co najmniej „${strengthLabels[minStrength]}”.` : next === current ? "Nowe hasło musi różnić się od obecnego." : "",
+    repeat: tried && repeat !== next ? "Hasła się różnią." : "",
   };
 
-  async function wyslij(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setProba(true);
-    setBlad(null);
-    if (!obecne) return document.getElementById(`${id}-0`)?.focus();
-    if (krotkie || slabe || nowe === obecne) return document.getElementById(`${id}-1`)?.focus();
-    if (powtorz !== nowe) return document.getElementById(`${id}-2`)?.focus();
-    const w = await zapisz(() => onSubmit(obecne, nowe));
-    if (!w) return;
-    setObecne("");
-    if (w.ok) {
-      setNowe("");
-      setPowtorz("");
+    setTried(true);
+    setError(null);
+    if (!current) return document.getElementById(`${id}-0`)?.focus();
+    if (tooShort || tooWeak || next === current) return document.getElementById(`${id}-1`)?.focus();
+    if (repeat !== next) return document.getElementById(`${id}-2`)?.focus();
+    const result = await saveRef(() => onSubmit(current, next));
+    if (!result) return;
+    setCurrent("");
+    if (result.ok) {
+      setNext("");
+      setRepeat("");
       return onDone();
     }
-    setBlad({ tekst: w.message, obecne: "current" in w && w.current === true });
-    setProba(false);
+    setError({ text: result.message, current: "current" in result && result.current === true });
+    setTried(false);
   }
 
-  const pole = (nr: 0 | 1 | 2, etykieta: string, value: string, set: (v: string) => void, komunikat: string, dodatek?: React.ReactNode) => (
+  const field = (nr: 0 | 1 | 2, label: string, value: string, set: (v: string) => void, notice: string, extra?: React.ReactNode) => (
     <div className={FLD}>
       <label htmlFor={`${id}-${nr}`} className={LBL}>
-        {etykieta}
+        {label}
       </label>
       <Input
         id={`${id}-${nr}`}
         type="password"
         autoComplete={nr === 0 ? "current-password" : "new-password"}
         value={value}
-        aria-invalid={komunikat !== "" || undefined}
-        aria-describedby={cn(komunikat && `${id}-b${nr}`, nr === 1 && `${id}-sila`) || undefined}
+        aria-invalid={notice !== "" || undefined}
+        aria-describedby={cn(notice && `${id}-b${nr}`, nr === 1 && `${id}-sila`) || undefined}
         onChange={(e) => {
           set(e.target.value);
-          setBlad(null);
+          setError(null);
         }}
         className={cn(POLE, "w-full")}
       />
-      {dodatek}
-      {komunikat && (
+      {extra}
+      {notice && (
         <p id={`${id}-b${nr}`} role="alert" className={FERR}>
-          {komunikat}
+          {notice}
         </p>
       )}
     </div>
@@ -121,32 +121,32 @@ export function PasswordDialog({
         </Button>
       }
     >
-      <form id={`${id}-f`} onSubmit={(e) => void wyslij(e)} className="flex flex-col gap-3.5">
-        {/* Osobny wpis w menedżerze haseł, nie pod kontem */}
+      <form id={`${id}-f`} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3.5">
+        {/* A separate entry in the password manager, not under the account */}
         {texts.username && <input type="text" autoComplete="username" value={texts.username} readOnly hidden aria-hidden="true" tabIndex={-1} />}
-        {pole(0, texts.current, obecne, setObecne, bledy.obecne)}
-        {pole(
+        {field(0, texts.current, current, setCurrent, errors.current)}
+        {field(
           1,
           texts.next,
-          nowe,
-          setNowe,
-          bledy.nowe,
+          next,
+          setNext,
+          errors.next,
           <>
             <span aria-hidden="true" className="mt-0.5 grid grid-cols-4 gap-1">
               {[0, 1, 2, 3].map((i) => (
-                <i key={i} className="h-1 rounded-[2px] transition-colors duration-300" style={{ background: nowe && i < Math.max(1, sila) ? KOLORY[Math.max(1, sila)] : KOLORY[0] }} />
+                <i key={i} className="h-1 rounded-[2px] transition-colors duration-300" style={{ background: next && i < Math.max(1, score) ? COLORS[Math.max(1, score)] : COLORS[0] }} />
               ))}
             </span>
             <span id={`${id}-sila`} aria-live="polite" className="flex justify-between gap-3 text-xs text-muted-foreground">
-              <span>{!nowe ? "Wpisz nowe hasło" : krotkie ? `Za krótkie, min. ${min} znaków` : strengthLabels[sila]}</span>
-              <span className="font-mono text-[11px] tabular-nums">{nowe.length} zn.</span>
+              <span>{!next ? "Wpisz nowe hasło" : tooShort ? `Za krótkie, min. ${min} znaków` : strengthLabels[score]}</span>
+              <span className="font-mono text-[11px] tabular-nums">{next.length} zn.</span>
             </span>
           </>,
         )}
-        {pole(2, texts.repeat, powtorz, setPowtorz, bledy.powtorz)}
-        {blad && !blad.obecne && (
+        {field(2, texts.repeat, repeat, setRepeat, errors.repeat)}
+        {error && !error.current && (
           <p role="alert" className={FERR}>
-            {blad.tekst}
+            {error.text}
           </p>
         )}
       </form>

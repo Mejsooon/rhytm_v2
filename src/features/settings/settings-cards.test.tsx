@@ -2,17 +2,17 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const akcje = vi.hoisted(() => {
+const actions = vi.hoisted(() => {
   const ok = () => vi.fn(async () => ({ ok: true }) as { ok: true } | { ok: false; message: string });
   return {
-    ustawienia: { saveProfile: ok(), saveGoals: ok(), saveTrackedSports: ok(), saveClock: ok(), saveAvatar: ok(), removeAvatar: ok() },
-    jedzenie: { saveFoodGoal: ok() },
-    konto: { changePassword: ok(), sendSetPasswordLink: ok(), requestAccountDeletion: ok() },
+    settings: { saveProfile: ok(), saveGoals: ok(), saveTrackedSports: ok(), saveClock: ok(), saveAvatar: ok(), removeAvatar: ok() },
+    food: { saveFoodGoal: ok() },
+    account: { changePassword: ok(), sendSetPasswordLink: ok(), requestAccountDeletion: ok() },
   };
 });
-vi.mock("./actions", () => akcje.ustawienia);
-vi.mock("./account-actions", () => akcje.konto);
-vi.mock("@/features/food/goal-actions", () => akcje.jedzenie);
+vi.mock("./actions", () => actions.settings);
+vi.mock("./account-actions", () => actions.account);
+vi.mock("@/features/food/goal-actions", () => actions.food);
 vi.mock("@/features/onboarding/avatar-upload", () => ({ uploadAvatar: vi.fn(), validateAvatarFile: vi.fn() }));
 
 import { PlanView } from "@/features/plan/plan-view";
@@ -23,124 +23,124 @@ import { PasswordCard } from "./password-card";
 import { ProfileCard } from "./profile-card";
 import { SportCard } from "./sport-card";
 
-const klik = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
-const zapis = () => act(() => vi.advanceTimersByTimeAsync(600));
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const saving = () => act(() => vi.advanceTimersByTimeAsync(600));
 
-describe("karty z autozapisem", () => {
+describe("autosaving cards", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();
   });
   afterEach(() => vi.useRealTimers());
 
-  it("Profil: błędna waga nie zapisuje się i zostaje w polu, poprawna idzie sama", async () => {
+  it("Profile: a bad weight is not saved and stays in the field, a good one is saved by itself", async () => {
     render(<ProfileCard saved={{ name: "Ala", tz: "Europe/Warsaw", kg: "72", cm: "" }} userId="u1" avatarUrl={null} timezones={[]} />);
-    const waga = screen.getByLabelText(/Waga/);
-    fireEvent.change(waga, { target: { value: "20" } });
-    await zapis();
+    const weight = screen.getByLabelText(/Waga/);
+    fireEvent.change(weight, { target: { value: "20" } });
+    await saving();
     expect(screen.getByRole("alert")).toHaveTextContent("Podaj liczbę 30–250.");
-    expect(waga).toHaveValue("20");
-    expect(akcje.ustawienia.saveProfile).not.toHaveBeenCalled();
-    fireEvent.change(waga, { target: { value: "80,5" } });
-    await zapis();
-    expect(akcje.ustawienia.saveProfile).toHaveBeenCalledExactlyOnceWith({ weight_kg: "80,5" });
+    expect(weight).toHaveValue("20");
+    expect(actions.settings.saveProfile).not.toHaveBeenCalled();
+    fireEvent.change(weight, { target: { value: "80,5" } });
+    await saving();
+    expect(actions.settings.saveProfile).toHaveBeenCalledExactlyOnceWith({ weight_kg: "80,5" });
   });
 
-  it("Profil: zapisana, oczyszczona wartość nie zmienia tekstu w trakcie pisania, dopiero po wyjściu z pola", async () => {
-    const karta = (name: string) => <ProfileCard saved={{ name, tz: "Europe/Warsaw", kg: "72", cm: "" }} userId="u1" avatarUrl={null} timezones={[]} />;
-    const { rerender } = render(karta("Ala"));
-    const nazwa = screen.getByLabelText("Wyświetlana nazwa");
-    fireEvent.change(nazwa, { target: { value: "Jan " } });
-    await zapis();
-    rerender(karta("Jan"));
-    expect(nazwa).toHaveValue("Jan ");
-    fireEvent.blur(nazwa);
-    expect(nazwa).toHaveValue("Jan");
+  it("Profile: the saved, cleaned value does not change the text while typing, only after leaving the field", async () => {
+    const card = (name: string) => <ProfileCard saved={{ name, tz: "Europe/Warsaw", kg: "72", cm: "" }} userId="u1" avatarUrl={null} timezones={[]} />;
+    const { rerender } = render(card("Ala"));
+    const name = screen.getByLabelText("Wyświetlana nazwa");
+    fireEvent.change(name, { target: { value: "Jan " } });
+    await saving();
+    rerender(card("Jan"));
+    expect(name).toHaveValue("Jan ");
+    fireEvent.blur(name);
+    expect(name).toHaveValue("Jan");
   });
 
-  const CELE = { sleep: 480, bed: "23:00", trOn: true, tr: 3, week: "mon" as const, learn: 5 };
-  const JEDZENIE = { kcal: 2400, goal: "keep" as const, ownMacro: false, protein: 130, fat: 70 };
+  const GOALS = { sleep: 480, bed: "23:00", workoutsOn: true, workouts: 3, week: "mon" as const, learn: 5 };
+  const FOOD = { kcal: 2400, goal: "keep" as const, ownMacro: false, protein: 130, fat: 70 };
 
-  it("Cele: zapisuje tylko zmienione pole, a cel odżywiania w całości", async () => {
-    render(<GoalsCard saved={CELE} food={JEDZENIE} weightKg={72} />);
-    klik("Cel snu: więcej");
-    await zapis();
-    expect(akcje.ustawienia.saveGoals).toHaveBeenCalledExactlyOnceWith({ sleep_goal_min: 495 });
-    expect(akcje.jedzenie.saveFoodGoal).not.toHaveBeenCalled();
-    klik("Zapotrzebowanie podstawowe: mniej");
-    await zapis();
-    expect(akcje.jedzenie.saveFoodGoal).toHaveBeenCalledWith({ baseKcal: 2350, goal: "keep", own: false, proteinG: 130, fatG: 70 });
+  it("Goals: saves only the changed field, and the food goal as a whole", async () => {
+    render(<GoalsCard saved={GOALS} food={FOOD} weightKg={72} />);
+    click("Cel snu: więcej");
+    await saving();
+    expect(actions.settings.saveGoals).toHaveBeenCalledExactlyOnceWith({ sleep_goal_min: 495 });
+    expect(actions.food.saveFoodGoal).not.toHaveBeenCalled();
+    click("Zapotrzebowanie podstawowe: mniej");
+    await saving();
+    expect(actions.food.saveFoodGoal).toHaveBeenCalledWith({ baseKcal: 2350, goal: "keep", own: false, proteinG: 130, fatG: 70 });
   });
 
-  it("Cele: „Własne” zaczyna od liczb policzonych z wagi", async () => {
-    render(<GoalsCard saved={CELE} food={{ ...JEDZENIE, protein: 10, fat: 10 }} weightKg={80} />);
+  it("Goals: \"Własne\" starts from the numbers computed from the weight", async () => {
+    render(<GoalsCard saved={GOALS} food={{ ...FOOD, protein: 10, fat: 10 }} weightKg={80} />);
     fireEvent.click(screen.getByRole("radio", { name: "Własne" }));
-    await zapis();
-    expect(akcje.jedzenie.saveFoodGoal).toHaveBeenCalledWith(expect.objectContaining({ own: true, proteinG: 145, fatG: 80 }));
+    await saving();
+    expect(actions.food.saveFoodGoal).toHaveBeenCalledWith(expect.objectContaining({ own: true, proteinG: 145, fatG: 80 }));
   });
 
-  it("Twój sport: ostatniego sportu nie da się wyłączyć, a km poniżej 1 wyłącza cel", async () => {
+  it("Your sport: the last sport cannot be turned off, and km below 1 turns the goal off", async () => {
     render(<SportCard saved={{ run: { on: true, goal: null }, gym: { on: false, goal: null } }} run={{ kmOn: true, km: 1 }} kinds={[{ name: "Joga", color: "#7c3aed" }]} />);
     fireEvent.click(screen.getByRole("switch", { name: "Bieganie" }));
-    await zapis();
-    expect(akcje.ustawienia.saveTrackedSports).not.toHaveBeenCalled();
+    await saving();
+    expect(actions.settings.saveTrackedSports).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("Zostaw co najmniej jeden sport.");
-    klik("Kilometry biegu w tygodniu: mniej");
-    klik("Joga");
-    await zapis();
-    expect(akcje.ustawienia.saveGoals).toHaveBeenCalledWith({ km_goal_on: false });
-    expect(akcje.ustawienia.saveTrackedSports).toHaveBeenCalledWith(expect.objectContaining({ joga: { on: true, goal: null } }));
+    click("Kilometry biegu w tygodniu: mniej");
+    click("Joga");
+    await saving();
+    expect(actions.settings.saveGoals).toHaveBeenCalledWith({ km_goal_on: false });
+    expect(actions.settings.saveTrackedSports).toHaveBeenCalledWith(expect.objectContaining({ joga: { on: true, goal: null } }));
   });
 });
 
-describe("okna konta", () => {
+describe("account dialogs", () => {
   const user = userEvent.setup();
   beforeEach(() => vi.clearAllMocks());
 
-  it("zmiana hasła: różne hasła nie wychodzą, złe obecne wraca przy polu, sukces zamyka okno", async () => {
-    akcje.konto.changePassword.mockResolvedValueOnce({ ok: false, message: "Obecne hasło jest nieprawidłowe." });
+  it("password change: different passwords do not go out, a wrong current one returns at the field, success closes the dialog", async () => {
+    actions.account.changePassword.mockResolvedValueOnce({ ok: false, message: "Obecne hasło jest nieprawidłowe." });
     render(<PasswordCard hasPassword email="a@test.pl" />);
     await user.click(screen.getByRole("button", { name: "Zmień hasło…" }));
-    const okno = screen.getByRole("dialog");
-    const wyslij = within(okno).getByRole("button", { name: "Zmień hasło" });
-    await user.type(within(okno).getByLabelText("Obecne hasło"), "stare");
-    await user.type(within(okno).getByLabelText("Nowe hasło"), "NoweHaslo123");
-    await user.type(within(okno).getByLabelText("Powtórz nowe"), "Inne");
-    await user.click(wyslij);
-    expect(okno).toHaveTextContent("Hasła się różnią.");
-    expect(akcje.konto.changePassword).not.toHaveBeenCalled();
+    const dialogOpen = screen.getByRole("dialog");
+    const submit = within(dialogOpen).getByRole("button", { name: "Zmień hasło" });
+    await user.type(within(dialogOpen).getByLabelText("Obecne hasło"), "stare");
+    await user.type(within(dialogOpen).getByLabelText("Nowe hasło"), "NoweHaslo123");
+    await user.type(within(dialogOpen).getByLabelText("Powtórz nowe"), "Inne");
+    await user.click(submit);
+    expect(dialogOpen).toHaveTextContent("Hasła się różnią.");
+    expect(actions.account.changePassword).not.toHaveBeenCalled();
 
-    await user.clear(within(okno).getByLabelText("Powtórz nowe"));
-    await user.type(within(okno).getByLabelText("Powtórz nowe"), "NoweHaslo123");
-    await user.click(wyslij);
-    expect(within(okno).getByLabelText("Obecne hasło")).toHaveAccessibleDescription("Obecne hasło jest nieprawidłowe.");
-    expect(within(okno).getByLabelText("Obecne hasło")).toHaveValue("");
+    await user.clear(within(dialogOpen).getByLabelText("Powtórz nowe"));
+    await user.type(within(dialogOpen).getByLabelText("Powtórz nowe"), "NoweHaslo123");
+    await user.click(submit);
+    expect(within(dialogOpen).getByLabelText("Obecne hasło")).toHaveAccessibleDescription("Obecne hasło jest nieprawidłowe.");
+    expect(within(dialogOpen).getByLabelText("Obecne hasło")).toHaveValue("");
 
-    await user.type(within(okno).getByLabelText("Obecne hasło"), "dobre");
-    await user.click(wyslij);
-    expect(akcje.konto.changePassword).toHaveBeenLastCalledWith({ current: "dobre", next: "NoweHaslo123", repeat: "NoweHaslo123" });
+    await user.type(within(dialogOpen).getByLabelText("Obecne hasło"), "dobre");
+    await user.click(submit);
+    expect(actions.account.changePassword).toHaveBeenLastCalledWith({ current: "dobre", next: "NoweHaslo123", repeat: "NoweHaslo123" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Hasło zmienione");
   });
 
-  it("komunikat o potwierdzonym adresie nie wraca po odświeżeniu: znacznik znika z adresu", () => {
+  it("the confirmed address message does not return after a refresh: the marker leaves the address", () => {
     window.history.replaceState(null, "", "/ustawienia/konto?email=potwierdzono");
     render(<AccountCard email="a@test.pl" newEmail={null} hasPassword emailConfirmed />);
     expect(screen.getByText("Link potwierdzony.")).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });
 
-  it("usunięcie konta wymaga słowa USUŃ", async () => {
+  it("deleting the account requires the word \"USUŃ\"", async () => {
     render(<DeleteAccountCard />);
     await user.click(screen.getByRole("button", { name: "Usuń konto…" }));
-    const usun = screen.getByRole("button", { name: "Usuń konto" });
-    expect(usun).toBeDisabled();
+    const remove = screen.getByRole("button", { name: "Usuń konto" });
+    expect(remove).toBeDisabled();
     await user.type(screen.getByRole("textbox"), " usuń ");
-    await user.click(usun);
-    expect(akcje.konto.requestAccountDeletion).toHaveBeenCalledOnce();
+    await user.click(remove);
+    expect(actions.account.requestAccountDeletion).toHaveBeenCalledOnce();
   });
 
-  it("plan: „Przejdź na Pro” pokazuje cenę okresu i mówi, że płatności jeszcze nie ma; Pro nie ma przycisku zakupu", async () => {
+  it("plan: \"Przejdź na Pro\" shows the period price and says payments are not there yet; Pro has no buy button", async () => {
     const usage = { modules: 2, subscriptions: 2, learn: 1, projects: 8, passwords: 0, recipes: 0, trips: 0, pages: 1, habits: 4, templates: 0 };
     const { rerender } = render(<PlanView plan="free" usage={usage} />);
     expect(screen.getByText("Free · 1 z 10 na limicie")).toBeInTheDocument();

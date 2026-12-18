@@ -8,11 +8,11 @@ import { refreshGoalAfterWeight } from "@/features/food/goal-actions";
 import { goalsPatchSchema, profilePatchSchema, type GoalsPatch, type ProfilePatch } from "@/features/profile/schemas";
 import { createClient } from "@/lib/supabase/server";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
 export type SaveOutcome = { ok: true } | { ok: false; message: string };
 
-// Autozapis: przychodzą tylko zmienione pola
+// Autosave: only the changed fields arrive
 export async function saveProfile(input: ProfilePatch): Promise<SaveOutcome> {
   const supabase = await createClient();
   const {
@@ -21,27 +21,28 @@ export async function saveProfile(input: ProfilePatch): Promise<SaveOutcome> {
   if (!user) redirect("/logowanie");
 
   const parsed = profilePatchSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
-  const zmiana = parsed.data;
-  if (Object.keys(zmiana).length === 0) return { ok: true };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
+  const patch = parsed.data;
+  if (Object.keys(patch).length === 0) return { ok: true };
 
-  const { data: stary, error: bladOdczytu } = await supabase.from("profiles").select("weight_kg").eq("user_id", user.id).maybeSingle();
-  if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
-  const { error } = await supabase.from("profiles").update(zmiana).eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  const { data: previous, error: readError } = await supabase.from("profiles").select("weight_kg").eq("user_id", user.id).maybeSingle();
+  if (readError) return { ok: false, message: SAVE_ERROR };
+  const { error } = await supabase.from("profiles").update(patch).eq("user_id", user.id);
+  if (error) return { ok: false, message: SAVE_ERROR };
 
-  // Nowa waga zmienia automatyczne cele makro od dziś. Gdy się nie uda, wraca stara waga i karta pokazuje błąd.
-  const stara = stary?.weight_kg ?? null;
-  if (zmiana.weight_kg !== undefined && stara !== zmiana.weight_kg && !(await refreshGoalAfterWeight(stara).catch(() => null))?.ok) {
-    await supabase.from("profiles").update({ weight_kg: stara }).eq("user_id", user.id);
-    return { ok: false, message: BLAD_ZAPISU };
+  // A new weight changes the automatic macro goals from today. If that fails, the old weight comes back and the card
+  // shows an error.
+  const previousWeight = previous?.weight_kg ?? null;
+  if (patch.weight_kg !== undefined && previousWeight !== patch.weight_kg && !(await refreshGoalAfterWeight(previousWeight).catch(() => null))?.ok) {
+    await supabase.from("profiles").update({ weight_kg: previousWeight }).eq("user_id", user.id);
+    return { ok: false, message: SAVE_ERROR };
   }
 
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-// Cele, waluta i początek tygodnia: też tylko zmienione pola, bo zapisują je dwie karty (Cele i Twój sport)
+// Goals, currency and week start: also only the changed fields, because two cards save them (goals and sport)
 export async function saveGoals(input: GoalsPatch): Promise<SaveOutcome> {
   const supabase = await createClient();
   const {
@@ -50,18 +51,18 @@ export async function saveGoals(input: GoalsPatch): Promise<SaveOutcome> {
   if (!user) redirect("/logowanie");
 
   const parsed = goalsPatchSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
   if (Object.keys(parsed.data).length === 0) return { ok: true };
 
   const { error } = await supabase.from("profiles").update(parsed.data).eq("user_id", user.id);
-  // Baza pilnuje, żeby treningi albo kilometry były włączone
-  if (error) return { ok: false, message: error.message.includes("profiles_training_goal_on_check") ? "Zostaw cel treningów albo kilometrów biegu." : BLAD_ZAPISU };
+  // The database makes sure that workouts or kilometers stay on
+  if (error) return { ok: false, message: error.message.includes("profiles_training_goal_on_check") ? "Zostaw cel treningów albo kilometrów biegu." : SAVE_ERROR };
 
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-// Format godziny (Wygląd i region): tylko 24 h albo 12 h
+// Time format: only 24 h or 12 h
 export async function saveClock(
   clock: "24" | "12",
 ): Promise<SaveOutcome> {
@@ -75,13 +76,13 @@ export async function saveClock(
     return { ok: false, message: "Wybierz format 24 h albo 12 h." };
 
   const { error } = await supabase.from("profiles").update({ clock }).eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-const sportySchema = z
+const sportsSchema = z
   .record(
     z.string().min(1).max(40),
     z.object({
@@ -89,11 +90,11 @@ const sportySchema = z
       goal: z.number().int().min(1).max(14).nullable(),
     }),
   )
-  .refine((s) => Object.values(s).some((w) => w.on), {
+  .refine((s) => Object.values(s).some((sport) => sport.on), {
     message: "Zaznacz co najmniej jeden sport.",
   });
 
-// „Twój sport”: śledzone sporty i cele sesji w tygodniu (klucz: run, gym albo nazwa małymi literami)
+// Tracked sports and session goals per week (key: run, gym or a lower case name)
 export async function saveTrackedSports(
   input: Record<string, { on: boolean; goal: number | null }>,
 ): Promise<SaveOutcome> {
@@ -103,15 +104,15 @@ export async function saveTrackedSports(
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const parsed = sportySchema.safeParse(input);
+  const parsed = sportsSchema.safeParse(input);
   if (!parsed.success)
-    return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+    return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
 
   const { error } = await supabase
     .from("profiles")
     .update({ tracked_sports: parsed.data })
     .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return { ok: false, message: SAVE_ERROR };
 
   revalidatePath("/", "layout");
   return { ok: true };
@@ -119,9 +120,9 @@ export async function saveTrackedSports(
 
 export type AvatarResult = { ok: true } | { ok: false; error: string };
 
-// Zapisuje ścieżkę zdjęcia wgranego już przez przeglądarkę do bucketu `avatars`
+// Saves the path of a photo the browser has already uploaded to the `avatars` bucket
 export async function saveAvatar(path: string): Promise<AvatarResult> {
-  const blad: AvatarResult = {
+  const failure: AvatarResult = {
     ok: false,
     error: "Nie udało się wgrać zdjęcia.",
   };
@@ -131,16 +132,16 @@ export async function saveAvatar(path: string): Promise<AvatarResult> {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  // Tylko własny plik `<uid>/avatar.<ext>` (user.id to UUID, więc bez znaków specjalnych w regexie)
+  // Only the user's own file `<uid>/avatar.<ext>` (user.id is a UUID, so no special characters in the regex)
   if (
     typeof path !== "string" ||
     !new RegExp(`^${user.id}/avatar\\.(png|jpg|jpeg|webp)$`).test(path)
   ) {
-    return blad;
+    return failure;
   }
 
-  // Poprzednia ścieżka — do posprzątania, gdy zmieniło się rozszerzenie (np. png → jpg)
-  const { data: stary } = await supabase
+  // The previous path, to clean up when the extension changed (such as png → jpg)
+  const { data: previous } = await supabase
     .from("profiles")
     .select("avatar_path")
     .eq("user_id", user.id)
@@ -150,20 +151,20 @@ export async function saveAvatar(path: string): Promise<AvatarResult> {
     .from("profiles")
     .update({ avatar_path: path })
     .eq("user_id", user.id);
-  if (error) return blad;
+  if (error) return failure;
 
-  // Błąd sprzątania pomijamy — nowe zdjęcie jest już zapisane
-  if (stary?.avatar_path && stary.avatar_path !== path) {
-    await supabase.storage.from("avatars").remove([stary.avatar_path]);
+  // A cleanup error is skipped: the new photo is already saved
+  if (previous?.avatar_path && previous.avatar_path !== path) {
+    await supabase.storage.from("avatars").remove([previous.avatar_path]);
   }
 
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-// Usuwa plik zdjęcia z bucketu i czyści avatar_path (wracają inicjały)
+// Removes the photo file from the bucket and clears avatar_path (the initials come back)
 export async function removeAvatar(): Promise<AvatarResult> {
-  const blad: AvatarResult = {
+  const failure: AvatarResult = {
     ok: false,
     error: "Nie udało się usunąć zdjęcia.",
   };
@@ -173,24 +174,24 @@ export async function removeAvatar(): Promise<AvatarResult> {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const { data: profil } = await supabase
+  const { data: profile } = await supabase
     .from("profiles")
     .select("avatar_path")
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (profil?.avatar_path) {
-    const { error: bladPliku } = await supabase.storage
+  if (profile?.avatar_path) {
+    const { error: fileError } = await supabase.storage
       .from("avatars")
-      .remove([profil.avatar_path]);
-    if (bladPliku) return blad;
+      .remove([profile.avatar_path]);
+    if (fileError) return failure;
   }
 
   const { error } = await supabase
     .from("profiles")
     .update({ avatar_path: null })
     .eq("user_id", user.id);
-  if (error) return blad;
+  if (error) return failure;
 
   revalidatePath("/", "layout");
   return { ok: true };
