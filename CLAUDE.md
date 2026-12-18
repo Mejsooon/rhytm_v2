@@ -46,11 +46,11 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
   - jeśli konektor nie działa, migrację uruchamia Mejson (`pnpm exec supabase db push --remote`).
 - **Sekretów** (kluczy, haseł, tokenów) nie wpisuje się w czacie.
 - **Kod:**
-  - **po angielsku** (decyzja Mejsona z 2026-12-17): nazwy plików, funkcji, zmiennych i typów, tytuły testów oraz nowe migracje;
+  - **po angielsku** (decyzja Mejsona z 2026-12-17): nazwy plików, funkcji, zmiennych i typów, wewnętrzne identyfikatory (`id`, `data-*`, grupy CSS), tytuły testów oraz nowe migracje. Nazwy czytelne i pełne, jednoliterowe tylko w krótkich funkcjach;
   - **komentarze** po angielsku i tylko tam, gdzie kod sam nie wyjaśnia powodu (bezpieczeństwo, obejście błędu, znany limit); nie opisują tego, co widać w kodzie;
   - **funkcje pomocnicze** są w porządku, gdy usuwają powtórzenia albo ułatwiają czytanie;
-  - **po polsku zostają:** teksty w aplikacji, adresy stron (`/dzis`), zapisane dane (klucze `localStorage`, format eksportu) i stare migracje;
-  - **przejście na angielski** idzie po jednym module, narzędziem z `scripts/english` (opis, słownik nazw i kolejność w `scripts/english/README.md`). W module jeszcze nieprzeniesionym nowy kod piszemy od razu po angielsku, ale nie tłumaczymy przy okazji reszty pliku;
+  - **po polsku zostają:** teksty w aplikacji, adresy stron i ich parametry (`/dzis`, `?widok=`), zapisane dane (wartości w bazie, klucze `localStorage` i `sessionStorage`, format eksportu) i stare migracje;
+  - **przejście na angielski zakończone 2026-12-18** (PR 112–137): cały kod w `src` i `e2e` jest po angielsku. Pilnuje tego test `scripts/english/english.test.mjs`. Gdy zgłosi słowo, które ma zostać po polsku (adres, wartość z bazy, nazwa własna), dopisz je do `keep` w `scripts/english/glossary.json`. Folder nowego modułu dopisz tam do `done`, inaczej test go nie sprawdza;
   - w SQL aliasy zawsze z jawnym `AS`.
 - **Trailer każdego commita:**
   ```
@@ -58,7 +58,7 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
   Claude-Session: <link do bieżącej sesji>
   ```
 - **Makiety na kanwie „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`, od 2026-12-10) są wiążące w sprawach wyglądu i wygrywają z planem. Stara kanwa „Rhytm — Web Design” (`9944efef-…`) to archiwum.
-  - Kopia całej kanwy (114 ekranów) leży w `docs/design/mockups`; przy zmianach na kanwie podmień pliki 1:1 (bez zamian ścieżek). Opis i lista sekcji: `docs/design/mockups/README.md`.
+  - Kopia całej kanwy leży w `docs/design/mockups`; przy zmianach na kanwie podmień pliki 1:1 (bez zamian ścieżek). Opis i lista sekcji: `docs/design/mockups/README.md`.
   - Notatki „… — z czego się składa” są tylko w `project/canvas.json` artefaktu.
   - Zrzut makiety (1440 × 900): `PW_CHANNEL=chrome pnpm -s mockups:shots <Nazwa>`.
 - **Komentarze na kanwie:** odpowiadaj w wątku i nie rozwiązuj go. W rozmowie wystarczy jedna krótka linijka.
@@ -70,9 +70,9 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
 - **Next.js 16 ma zmiany łamiące.** Przy wątpliwościach czytaj `node_modules/next/dist/docs/`.
 - **Lokalnie** uruchamiasz `pnpm -s test`, `pnpm -s typecheck` i `pnpm -s lint`.
 - **e2e i pgTAP działają tylko w CI na GitHubie,** bo lokalnie nie ma Dockera.
-  - Artefaktów CI (zrzutów) nie da się pobrać z sesji, czytaj logi przez `gh run view <id> --log-failed`.
-  - GraphQL w `gh` jest zablokowany.
-- **Niestabilne testy e2e:** pakiet sprzątania (24.11) ustabilizował kliknięcia w siatkę kalendarza i testy przy północy (`e2e/helpers/calendar.ts`: `waitForGrid`, `clickSlot`). Krok `supabase/setup-cli` w CI czasem pada na limicie GitHuba („rate limit exceeded”) — to nie błąd kodu. Przed uznaniem błędu uruchom ponownie (`gh run rerun <id> --failed`).
+  - Logi: `gh run view <id> --log-failed`. Artefakty (zrzuty i ślady nieudanych testów): `gh run download <id> -n e2e-wyniki-<część>`.
+  - Testy e2e importują `test` i `expect` z `./helpers/test`, nie z `@playwright/test`: wspólne `test` po `goto` i `reload` czeka, aż zniknie ukryta kopia strumieniowanej strony. Własny `browser.newContext()` wymaga `settleNavigations(context)`.
+- **Niestabilne testy e2e:** pakiet sprzątania (24.11) ustabilizował kliknięcia w siatkę kalendarza i testy przy północy (`e2e/helpers/calendar.ts`: `waitForGrid`, `clickSlot`). Zadania w CI czasem padają, zanim ruszą testy: limit GitHuba („rate limit exceeded”), zajęty port 54324 („address already in use”) albo brak połączenia z github.com — to nie błąd kodu. Przed uznaniem błędu uruchom ponownie (`gh run rerun <id> --failed`).
 
 ## Proces
 
