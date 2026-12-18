@@ -1,26 +1,27 @@
-// Prośba o otwarcie okna na Dziś (z ⌘K, skrótów i pełnego formularza szybkiego dodawania). Znacznik
-// w sessionStorage sprawia, że sam adres otwarty z zewnątrz nie utworzy treningu.
+// A request to open a dialog on Today (from ⌘K, shortcuts and the full form of quick add). The marker in sessionStorage
+// means that the address alone, opened from outside, does not create a workout. The action names are used in the
+// address ("?szybko=").
 export const QUICK_ACTIONS = ["blok", "dodaj", "trening", "aktywnosc", "nawyk", "bieg", "sen"] as const;
 
 export type QuickAction = (typeof QUICK_ACTIONS)[number];
 
-const KLUCZ = "rhytm_szybko";
+const STORAGE_KEY = "rhytm_szybko";
 
-export function quickHref(akcja: QuickAction, tekst = ""): string {
+export function quickHref(action: QuickAction, text = ""): string {
   try {
-    sessionStorage.setItem(KLUCZ, tekst);
+    sessionStorage.setItem(STORAGE_KEY, text);
   } catch {
-    // Zablokowany magazyn: okno się otworzy, bez tekstu
+    // Storage blocked: the dialog opens without the text
   }
-  return `/dzis?szybko=${akcja}`;
+  return `/dzis?szybko=${action}`;
 }
 
-// Tekst prośby albo null, gdy nikt w aplikacji o nic nie prosił
+// The text of the request, or null when nobody in the app asked for anything
 export function takeQuickRequest(): string | null {
   try {
-    const tekst = sessionStorage.getItem(KLUCZ);
-    sessionStorage.removeItem(KLUCZ);
-    return tekst;
+    const text = sessionStorage.getItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
+    return text;
   } catch {
     return null;
   }

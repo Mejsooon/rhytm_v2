@@ -5,13 +5,13 @@ import type { Busy } from "./slots-model";
 import type { TodayBlock } from "./status-model";
 import { MoveDialog } from "./move-dialog";
 
-// Wtorek 2026-11-17, 21:30 — blok z wieczoru do potwierdzenia
-const DZIS = "2026-11-17";
-const NAUKA: TodayBlock = {
+// Tuesday 2026-11-17, 21:30: an evening block to confirm
+const TODAY = "2026-11-17";
+const STUDY: TodayBlock = {
   key: "b1:2026-11-17",
   blockId: "b1",
-  origDate: DZIS,
-  day: DZIS,
+  origDate: TODAY,
+  day: TODAY,
   startMin: 18 * 60 + 30,
   durationMin: 90,
   title: "Nauka do kolokwium",
@@ -27,7 +27,7 @@ const NAUKA: TodayBlock = {
   decidedAt: null,
 };
 
-// Śr 18.11: wolne 15:00–16:30, 17:30–19:00, 20:00–21:30; czw–pn zajęte 18:00–20:00 (ta sama pora nigdzie)
+// Wed 18.11: free 15:00–16:30, 17:30–19:00, 20:00–21:30; Thu–Mon taken 18:00–20:00 (the same time is free nowhere)
 const h = (g: number, m = 0) => g * 60 + m;
 const BUSY: Busy[] = [
   { day: "2026-11-18", startMin: h(7), endMin: h(15) },
@@ -41,11 +41,11 @@ const BUSY: Busy[] = [
   })),
 ];
 
-function okno(o: Partial<Parameters<typeof MoveDialog>[0]> = {}) {
+function renderDialog(o: Partial<Parameters<typeof MoveDialog>[0]> = {}) {
   const p = {
-    block: NAUKA,
+    block: STUDY,
     busy: BUSY,
-    today: DZIS,
+    today: TODAY,
     nowMin: h(21, 30),
     clock: "24" as const,
     categoryName: "Studia",
@@ -59,10 +59,10 @@ function okno(o: Partial<Parameters<typeof MoveDialog>[0]> = {}) {
 }
 
 describe("MoveDialog", () => {
-  it("tytuł, opis, domyślnie przeniesienie niezrobionych zadań na pierwszą propozycję", () => {
-    const p = okno();
-    const dlg = screen.getByRole("dialog", { name: "Nauka do kolokwium — niezrobione?" });
-    expect(within(dlg).getByText("Dziś 18:30–20:00 · Studia · 2/4 zadań")).toBeInTheDocument();
+  it("title, description, by default open tasks move to the first proposal", () => {
+    const p = renderDialog();
+    const dialog = screen.getByRole("dialog", { name: "Nauka do kolokwium — niezrobione?" });
+    expect(within(dialog).getByText("Dziś 18:30–20:00 · Studia · 2/4 zadań")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Przenieś na inny termin/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: /Zostaw jako niezrobiony/ })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByText("Co przenieść?")).toBeInTheDocument();
@@ -72,42 +72,41 @@ describe("MoveDialog", () => {
     expect(p.onMove).toHaveBeenCalledWith({ date: "2026-11-18", startMin: h(15) }, "rest");
   });
 
-  it("„Cały blok” przenosi całość", () => {
-    const p = okno();
+  it("\"Cały blok\" moves the whole block", () => {
+    const p = renderDialog();
     fireEvent.click(screen.getByRole("radio", { name: "Cały blok" }));
     fireEvent.click(screen.getByRole("button", { name: "Przenieś na śr 18.11, 15:00" }));
     expect(p.onMove).toHaveBeenCalledWith({ date: "2026-11-18", startMin: h(15) }, "all");
   });
 
-  it("blok bez zadań: bez „Co przenieść?”, zapis całego bloku; opis bez zadań i z wczoraj", () => {
-    const p = okno({ block: { ...NAUKA, day: "2026-11-16", tasksDone: 0, tasksTotal: 0 }, categoryName: null });
+  it("a block without tasks: no \"Co przenieść?\", the whole block is saved; description without tasks and from yesterday", () => {
+    const p = renderDialog({ block: { ...STUDY, day: "2026-11-16", tasksDone: 0, tasksTotal: 0 }, categoryName: null });
     expect(screen.getByText("Wczoraj 18:30–20:00")).toBeInTheDocument();
     expect(screen.queryByText("Co przenieść?")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Przenieś na śr 18.11, 15:00" }));
     expect(p.onMove).toHaveBeenCalledWith({ date: "2026-11-18", startMin: h(15) }, "all");
   });
 
-  it("zostaw z powodem; drugi klik powodu odznacza", () => {
-    const p = okno();
+  it("leave with a reason; a second click clears the reason", () => {
+    const p = renderDialog();
     fireEvent.click(screen.getByRole("radio", { name: /Zostaw jako niezrobiony/ }));
     expect(screen.getByText("Zostanie w historii i w statystykach jako niezrobiony.")).toBeInTheDocument();
     expect(screen.getByText("Powód (opcjonalnie)")).toBeInTheDocument();
     expect(screen.queryByText("Co przenieść?")).not.toBeInTheDocument();
-    // Powody to ToggleGroup shadcn (radio w radiogroup), drugi klik odznacza
-    const zmeczenie = within(screen.getByRole("radiogroup", { name: "Powód" })).getByRole("radio", { name: "Zmęczenie" });
-    fireEvent.click(zmeczenie);
-    expect(zmeczenie).toHaveAttribute("aria-checked", "true");
-    const zapisz = screen.getByRole("button", { name: "Zostaw jako niezrobiony" });
-    expect(zapisz).toHaveAttribute("data-slot", "button");
+    const tired = within(screen.getByRole("radiogroup", { name: "Powód" })).getByRole("radio", { name: "Zmęczenie" });
+    fireEvent.click(tired);
+    expect(tired).toHaveAttribute("aria-checked", "true");
+    const saveButton = screen.getByRole("button", { name: "Zostaw jako niezrobiony" });
+    expect(saveButton).toHaveAttribute("data-slot", "button");
     expect(screen.getByRole("button", { name: "Anuluj" })).toHaveAttribute("data-slot", "button");
-    fireEvent.click(zapisz);
+    fireEvent.click(saveButton);
     expect(p.onLeave).toHaveBeenLastCalledWith("tired");
-    fireEvent.click(zmeczenie);
-    expect(zmeczenie).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(tired);
+    expect(tired).toHaveAttribute("aria-checked", "false");
   });
 
-  it("zostaw bez powodu → null", async () => {
-    const p = okno();
+  it("leave without a reason → null", async () => {
+    const p = renderDialog();
     fireEvent.click(screen.getByRole("radio", { name: /Zostaw jako niezrobiony/ }));
     fireEvent.click(screen.getByRole("radio", { name: "Zmęczenie" }));
     fireEvent.click(screen.getByRole("radio", { name: "Zmęczenie" }));
@@ -117,12 +116,12 @@ describe("MoveDialog", () => {
     expect(p.onLeave).toHaveBeenCalledWith(null);
   });
 
-  it("własny termin: dzień i start z chipów (kropka = wolne), zapis na wybrany termin", () => {
-    const p = okno();
+  it("own slot: day and start from the chips (dot = free), saved to the chosen slot", () => {
+    const p = renderDialog();
     fireEvent.click(screen.getByRole("radio", { name: /Własny termin/ }));
     expect(screen.getByRole("radio", { name: "jutro, śr 18.11" })).toHaveAttribute("aria-checked", "true");
-    const starty = within(screen.getByRole("radiogroup", { name: "Godzina startu" })).getAllByRole("radio");
-    expect(starty.filter((s) => s.getAttribute("aria-label")?.endsWith(", wolne")).map((s) => s.textContent)).toEqual([
+    const starts = within(screen.getByRole("radiogroup", { name: "Godzina startu" })).getAllByRole("radio");
+    expect(starts.filter((s) => s.getAttribute("aria-label")?.endsWith(", wolne")).map((s) => s.textContent)).toEqual([
       "15:00",
       "17:30",
       "20:00",
@@ -133,39 +132,39 @@ describe("MoveDialog", () => {
     expect(p.onMove).toHaveBeenCalledWith({ date: "2026-11-18", startMin: h(20) }, "rest");
   });
 
-  it("initialOwn zaznacza własny termin z tym dniem i godziną", () => {
-    okno({ initialOwn: { date: "2026-11-20", startMin: h(9) } });
+  it("initialOwn selects the own slot with that day and time", () => {
+    renderDialog({ initialOwn: { date: "2026-11-20", startMin: h(9) } });
     expect(screen.getByRole("radio", { name: /Własny termin/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: "pt 20.11" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("button", { name: "Przenieś na pt 20.11, 09:00" })).toBeInTheDocument();
   });
 
-  it("zapis zablokowany w trakcie onMove; dwa kliki w jednej klatce → jeden zapis", () => {
+  it("saving is blocked while onMove runs; two clicks in one frame → one save", () => {
     const onMove = vi.fn(() => new Promise<void>(() => {}));
-    okno({ onMove });
-    const zapisz = screen.getByRole("button", { name: "Przenieś na śr 18.11, 15:00" });
+    renderDialog({ onMove });
+    const saveButton = screen.getByRole("button", { name: "Przenieś na śr 18.11, 15:00" });
     act(() => {
-      zapisz.click();
-      zapisz.click();
+      saveButton.click();
+      saveButton.click();
     });
     expect(onMove).toHaveBeenCalledTimes(1);
-    expect(zapisz).toBeDisabled();
+    expect(saveButton).toBeDisabled();
   });
 
-  it("odrzucony zapis odblokowuje przycisk", async () => {
-    let odrzuc: (e: Error) => void = () => {};
-    const onLeave = vi.fn(() => new Promise<void>((_, r) => (odrzuc = r)));
-    okno({ onLeave });
+  it("a rejected save unlocks the button", async () => {
+    let reject: (e: Error) => void = () => {};
+    const onLeave = vi.fn(() => new Promise<void>((_, r) => (reject = r)));
+    renderDialog({ onLeave });
     fireEvent.click(screen.getByRole("radio", { name: /Zostaw jako niezrobiony/ }));
-    const zapisz = screen.getByRole("button", { name: "Zostaw jako niezrobiony" });
-    fireEvent.click(zapisz);
-    expect(zapisz).toBeDisabled();
-    await act(async () => odrzuc(new Error("sieć")));
-    expect(zapisz).toBeEnabled();
+    const saveButton = screen.getByRole("button", { name: "Zostaw jako niezrobiony" });
+    fireEvent.click(saveButton);
+    expect(saveButton).toBeDisabled();
+    await act(async () => reject(new Error("sieć")));
+    expect(saveButton).toBeEnabled();
   });
 
-  it("Anuluj zamyka", () => {
-    const p = okno();
+  it("\"Anuluj\" closes", () => {
+    const p = renderDialog();
     fireEvent.click(screen.getByRole("button", { name: "Anuluj" }));
     expect(p.onClose).toHaveBeenCalled();
   });

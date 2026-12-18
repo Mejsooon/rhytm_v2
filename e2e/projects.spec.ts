@@ -198,7 +198,7 @@ test.describe("Projekty", () => {
 
     // Na Dziś zadanie ma odnośnik do projektu
     await page.goto("/dzis");
-    const plan = page.getByTestId("web-dzis").getByRole("list", { name: "Plan dnia w kolejności godzin" });
+    const plan = page.getByTestId("web-today").getByRole("list", { name: "Plan dnia w kolejności godzin" });
     await plan.getByRole("button", { name: /^Laboratorium/ }).click();
     await expect(plan.getByRole("button", { name: "Odznacz: Raport", exact: true })).toBeVisible();
     await expect(plan.getByRole("link", { name: "Sieci", exact: true })).toHaveAttribute("href", `/projekty/${id}`);
@@ -222,7 +222,7 @@ test.describe("Projekty", () => {
 
     // Dziś w drugiej karcie: w pierwszej zostaje toast z „Cofnij”
     const dzisiaj = await page.context().newPage();
-    const plan = dzisiaj.getByTestId("web-dzis").getByRole("list", { name: "Plan dnia w kolejności godzin" });
+    const plan = dzisiaj.getByTestId("web-today").getByRole("list", { name: "Plan dnia w kolejności godzin" });
     const naDzis = async (stan: "Odhacz" | "Odznacz") => {
       await dzisiaj.goto("/dzis");
       await plan.getByRole("button", { name: /^Bazy danych/ }).click();
@@ -419,7 +419,7 @@ test.describe("Projekty", () => {
     };
 
     await page.goto("/dzis");
-    const plan = page.getByTestId("web-dzis").getByRole("list", { name: "Plan dnia w kolejności godzin" });
+    const plan = page.getByTestId("web-today").getByRole("list", { name: "Plan dnia w kolejności godzin" });
     await plan.getByRole("button", { name: "Zakończ", exact: true }).click();
     const okno = page.getByRole("dialog", { name: "Zakończyć „Kodowanie”?" });
     await expect(okno.getByRole("radio", { name: /^Przenieś na jutro/ })).toBeChecked();

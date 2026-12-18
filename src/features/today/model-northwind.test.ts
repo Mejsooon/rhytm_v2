@@ -12,44 +12,44 @@ const d = (s: string) => s as IsoDate;
 
 describe("blockStatus", () => {
   const base = { day: d("2026-11-17"), today: d("2026-11-17"), startMin: 600, durationMin: 60, tasksDone: 0, tasksTotal: 0 };
-  it("blok w przyszłości jest zaplanowany", () => {
+  it("a future block is planned", () => {
     expect(blockStatus({ ...base, nowMin: 500 })).toBe("planned");
     expect(blockStatus({ ...base, day: d("2026-11-18"), nowMin: 900 })).toBe("planned");
   });
-  it("blok trwający teraz jest w toku", () => {
+  it("a block running now is in progress", () => {
     expect(blockStatus({ ...base, nowMin: 630 })).toBe("running");
   });
-  it("blok z zadaniami, żadne zrobione, po czasie, jest pominięty", () => {
+  it("a block with tasks, none done, past its time, is skipped", () => {
     expect(blockStatus({ ...base, nowMin: 700, tasksTotal: 3 })).toBe("skipped");
     expect(blockStatus({ ...base, day: d("2026-11-16"), nowMin: 0, tasksTotal: 2 })).toBe("skipped");
   });
-  it("blok bez zadań po czasie jest zrobiony", () => {
+  it("a block without tasks past its time is done", () => {
     expect(blockStatus({ ...base, nowMin: 700 })).toBe("done");
   });
-  it("blok z częścią zadań zrobionych po czasie jest zrobiony", () => {
+  it("a block with some tasks done past its time is done", () => {
     expect(blockStatus({ ...base, nowMin: 700, tasksDone: 1, tasksTotal: 3 })).toBe("done");
   });
-  it("blok kończący się o północy jest w toku o 23:59", () => {
+  it("a block ending at midnight is in progress at 23:59", () => {
     expect(blockStatus({ ...base, startMin: 1380, durationMin: 60, nowMin: 1439 })).toBe("running");
   });
 });
 
 describe("trackedWithDefaults", () => {
-  it("brak klucza: bieg i siłownia włączone, reszta wyłączona", () => {
+  it("no key: run and gym on, the rest off", () => {
     const t = trackedWithDefaults({});
     expect(t.run.on).toBe(true);
     expect(t.gym.on).toBe(true);
     expect(t["tenis"]).toBeUndefined();
   });
-  it("śmieci w danych są ignorowane", () => {
+  it("junk in the data is ignored", () => {
     expect(trackedWithDefaults(null).run.on).toBe(true);
     expect(trackedWithDefaults([1]).gym.on).toBe(true);
-    expect(trackedWithDefaults({ tenis: { on: "tak" } })["tenis"]).toBeUndefined();
+    expect(trackedWithDefaults({ tenis: { on: "yes" } })["tenis"]).toBeUndefined();
   });
 });
 
 describe("dayBlocksFrom", () => {
-  const wyst = (date: string, key: string): Occurrence => ({
+  const occurrence = (date: string, key: string): Occurrence => ({
     key,
     blockId: "b1",
     date: d(date),
@@ -63,14 +63,14 @@ describe("dayBlocksFrom", () => {
     recurrence: null,
     modified: false,
   });
-  const zad = (done: boolean, occ: string) =>
+  const task = (done: boolean, occ: string) =>
     ({ id: Math.random().toString(), block_id: "b1", occurrence_date: occ, done }) as unknown as TaskRow;
-  it("postęp zadań liczy się po oryginalnej dacie wystąpienia, także po przesunięciu", () => {
-    const wynik = dayBlocksFrom(
-      [wyst("2026-11-04", "b1:2026-11-03")],
-      [zad(true, "2026-11-03"), zad(false, "2026-11-03"), zad(true, "2026-11-04")],
+  it("task progress is counted by the original date of the occurrence, also after a move", () => {
+    const result = dayBlocksFrom(
+      [occurrence("2026-11-04", "b1:2026-11-03")],
+      [task(true, "2026-11-03"), task(false, "2026-11-03"), task(true, "2026-11-04")],
     );
-    expect(wynik).toEqual([
+    expect(result).toEqual([
       { day: "2026-11-04", startMin: 540, durationMin: 90, tasksDone: 1, tasksTotal: 2, title: "Nauka" },
     ]);
   });

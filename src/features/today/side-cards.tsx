@@ -1,7 +1,5 @@
 "use client";
 
-// Prawa kolumna Dziś (CMTodayFlow / CMEmptyToday; spec makiety §6): „05 · Wniosek” (najlepsza pora startu
-// kontra bloki po 18:00, z „Skąd to wiem?”), karta odnowienia subskrypcji i „Wskazówka” nowego konta.
 import Link from "next/link";
 import { Popover as PopoverPrimitive } from "radix-ui";
 
@@ -16,17 +14,17 @@ import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import type { StartInsight } from "./insight-model";
 
-const KARTA = "min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs";
-const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
-const WIERSZ = "grid grid-cols-[84px_minmax(0,1fr)_40px] items-center gap-2 font-mono text-[11px] text-[#52525b]";
-const ZIELONY = "bg-[rgba(63,115,80,.2)] *:data-[slot=progress-indicator]:bg-[#3f7350]";
-const POMARANCZ = "bg-[rgba(208,138,42,.2)] *:data-[slot=progress-indicator]:bg-[#d08a2a]";
+const CARD = "min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs";
+const HEADER = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
+const ROW = "grid grid-cols-[84px_minmax(0,1fr)_40px] items-center gap-2 font-mono text-[11px] text-[#52525b]";
+const GREEN = "bg-[rgba(63,115,80,.2)] *:data-[slot=progress-indicator]:bg-[#3f7350]";
+const ORANGE = "bg-[rgba(208,138,42,.2)] *:data-[slot=progress-indicator]:bg-[#d08a2a]";
 
 export function InsightCard({
   insight,
   num = "05",
   clock,
-  // Termin dla przycisku „Przenieś…” (dziś albo jutro o początku najlepszego okna); null = bez przycisku
+  // The slot for the "Przenieś…" button; null = no button
   target,
   onMove,
 }: {
@@ -37,8 +35,8 @@ export function InsightCard({
   onMove: () => void;
 }) {
   const { best, evening, candidate } = insight;
-  const godz = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
-  const jak = (
+  const time = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
+  const explanation = (
     <Popover>
       <PopoverPrimitive.Trigger asChild>
         <Button variant="ghost" size="sm" aria-haspopup="dialog" className="h-8 px-3">
@@ -56,49 +54,49 @@ export function InsightCard({
 
   if (!insight.ready) {
     return (
-      <section aria-labelledby="wn-t" className={KARTA}>
-        <div className={NAGLOWEK}>
-          <span className="kk whitespace-nowrap" id="wn-t">
+      <section aria-labelledby="today-insight-t" className={CARD}>
+        <div className={HEADER}>
+          <span className="kk whitespace-nowrap" id="today-insight-t">
             :: {num} · <b>Wniosek</b> · zbieramy dane
           </span>
           <span className="kk">n = {insight.doneCount}</span>
         </div>
         <div className="flex flex-col gap-2.5 px-6 py-4">
-          <div className={WIERSZ}>
+          <div className={ROW}>
             <span>bloki</span>
-            <Progress value={(100 * Math.min(20, insight.doneCount)) / 20} aria-label="Zrobione bloki" className={ZIELONY} />
+            <Progress value={(100 * Math.min(20, insight.doneCount)) / 20} aria-label="Zrobione bloki" className={GREEN} />
             <b className="text-right font-semibold text-[#18181b]">{insight.doneCount}/20</b>
           </div>
           <p className="m-0 text-[13px] text-muted-foreground">
             Po 20 zrobionych blokach (zwykle ok. 2 tygodni) pokażemy, o jakiej porze kończysz je najczęściej i co warto
             przesunąć.
           </p>
-          <div>{jak}</div>
+          <div>{explanation}</div>
         </div>
       </section>
     );
   }
 
   return (
-    <section aria-labelledby="wn-t" className={KARTA}>
-      <div className={NAGLOWEK}>
-        <span className="kk whitespace-nowrap" id="wn-t">
+    <section aria-labelledby="today-insight-t" className={CARD}>
+      <div className={HEADER}>
+        <span className="kk whitespace-nowrap" id="today-insight-t">
           :: {num} · <b>Wniosek</b> · 4 tyg.
         </span>
         <span className="kk">n = {insight.n}</span>
       </div>
       <div className="flex flex-col gap-2.5 px-6 py-4">
         {best && (
-          <div className={WIERSZ}>
+          <div className={ROW}>
             <span>{`start ${best.from}–${best.to}`}</span>
-            <Progress value={best.rate} aria-label={`Start ${best.from}–${best.to}: ${best.rate} procent`} className={ZIELONY} />
+            <Progress value={best.rate} aria-label={`Start ${best.from}–${best.to}: ${best.rate} procent`} className={GREEN} />
             <b className="text-right font-semibold text-[#18181b]">{best.rate}%</b>
           </div>
         )}
         {evening && (
-          <div className={WIERSZ}>
+          <div className={ROW}>
             <span>po 18:00</span>
-            <Progress value={evening.rate} aria-label={`Po 18:00: ${evening.rate} procent`} className={POMARANCZ} />
+            <Progress value={evening.rate} aria-label={`Po 18:00: ${evening.rate} procent`} className={ORANGE} />
             <b className="text-right font-semibold text-[#b54708]">{evening.rate}%</b>
           </div>
         )}
@@ -113,26 +111,25 @@ export function InsightCard({
                 </TooltipTrigger>
                 <TooltipContent side="bottom" align="start" className="flex max-w-65 flex-col gap-0.5 text-xs leading-4">
                   <b className="font-mono text-[11px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">Sugestia</b>
-                  {`„${candidate.title}” stoi dziś na ${godz(candidate.startMin)}${evening ? ` — w porze, w której kończysz ${evening.rate}% bloków` : ""}.`}
-                  {target.free && ` ${target.label.charAt(0).toUpperCase() + target.label.slice(1)}–${godz(target.startMin + candidate.durationMin)} jest wolne.`}
+                  {`„${candidate.title}” stoi dziś na ${time(candidate.startMin)}${evening ? ` — w porze, w której kończysz ${evening.rate}% bloków` : ""}.`}
+                  {target.free && ` ${target.label.charAt(0).toUpperCase() + target.label.slice(1)}–${time(target.startMin + candidate.durationMin)} jest wolne.`}
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
           )}
-          {jak}
+          {explanation}
         </div>
       </div>
     </section>
   );
 }
 
-// Karta-link odnowienia subskrypcji (.rn): dziś albo jutro; bez niego nic
 export function RenewalCard({ renewal, currency }: { renewal: Subscription | null; currency: string }) {
   if (!renewal) return null;
   return (
     <Link
       href="/pieniadze/subskrypcje"
-      className={cn(KARTA, "flex items-center justify-between gap-2 px-4 py-3 text-[13px] text-inherit no-underline hover:border-black/[.14] hover:text-inherit")}
+      className={cn(CARD, "flex items-center justify-between gap-2 px-4 py-3 text-[13px] text-inherit no-underline hover:border-black/[.14] hover:text-inherit")}
     >
       <span>
         <span className="kk">{renewal.days === 0 ? "Dziś" : "Jutro"} · odnowienie</span>
@@ -146,7 +143,7 @@ export function RenewalCard({ renewal, currency }: { renewal: Subscription | nul
 
 export function TipCard() {
   return (
-    <div role="note" aria-label="Wskazówka" className={cn(KARTA, "block px-6 py-4")}>
+    <div role="note" aria-label="Wskazówka" className={cn(CARD, "block px-6 py-4")}>
       <span className="kk">Wskazówka</span>
       <p className="m-0 mt-1.5 text-[13px]">
         Wciśnij{" "}

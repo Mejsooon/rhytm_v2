@@ -9,7 +9,7 @@ import type { TaskRow } from "@/features/tasks/model";
 import type { TodayData } from "./load-today";
 import { useTodayStore, type TodayChange } from "./use-today-store";
 
-function zadanie(id: string, done: boolean): TaskRow {
+function task(id: string, done: boolean): TaskRow {
   return {
     id,
     user_id: "u1",
@@ -25,7 +25,7 @@ function zadanie(id: string, done: boolean): TaskRow {
   };
 }
 
-function dane(tasks: TaskRow[]): TodayData {
+function todayData(tasks: TaskRow[]): TodayData {
   return {
     trip: null,
     meals: [],
@@ -73,7 +73,7 @@ function dane(tasks: TaskRow[]): TodayData {
   };
 }
 
-const odhacz: TodayChange = (d) => ({
+const check: TodayChange = (d) => ({
   ...d,
   tasks: d.tasks.map((t) => (t.id === "t1" ? { ...t, done: true } : t)),
 });
@@ -81,39 +81,38 @@ const odhacz: TodayChange = (d) => ({
 beforeEach(() => vi.clearAllMocks());
 
 describe("useTodayStore", () => {
-  it("zmiana jest widoczna od razu, a po sukcesie zostaje", async () => {
-    let zakoncz: (v: { ok: true }) => void = () => {};
-    // Stała tożsamość danych — nowe dane przy każdym renderze to „nowy serwer”
-    const d = dane([zadanie("t1", false)]);
+  it("a change shows at once and stays after success", async () => {
+    let finish: (v: { ok: true }) => void = () => {};
+    // The same data object: new data on every render would mean a new server state
+    const d = todayData([task("t1", false)]);
     const { result } = renderHook(() => useTodayStore(d));
-    let obietnica: Promise<boolean> = Promise.resolve(false);
+    let promise: Promise<boolean> = Promise.resolve(false);
     act(() => {
-      obietnica = result.current.applyOptimistic(
-        odhacz,
-        () => new Promise((r) => (zakoncz = r)),
+      promise = result.current.applyOptimistic(
+        check,
+        () => new Promise((r) => (finish = r)),
       );
     });
     expect(result.current.data.tasks[0].done).toBe(true);
     await act(async () => {
-      zakoncz({ ok: true });
-      await obietnica;
+      finish({ ok: true });
+      await promise;
     });
     expect(result.current.data.tasks[0].done).toBe(true);
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it("błąd akcji cofa zmianę i pokazuje toast", async () => {
-    // Stała tożsamość danych — nowe dane przy każdym renderze to „nowy serwer”
-    const d = dane([zadanie("t1", false)]);
+  it("an action error reverts the change and shows a toast", async () => {
+    const d = todayData([task("t1", false)]);
     const { result } = renderHook(() => useTodayStore(d));
-    let udane = true;
+    let saved = true;
     await act(async () => {
-      udane = await result.current.applyOptimistic(odhacz, async () => ({
+      saved = await result.current.applyOptimistic(check, async () => ({
         ok: false,
         message: "x",
       }));
     });
-    expect(udane).toBe(false);
+    expect(saved).toBe(false);
     expect(result.current.data.tasks[0].done).toBe(false);
     expect(toastError).toHaveBeenCalledWith(
       "Nie udało się zapisać. Spróbuj ponownie.",
@@ -121,30 +120,29 @@ describe("useTodayStore", () => {
     );
   });
 
-  it("Ponów po nowych danych serwera nakłada zmianę dokładnie raz i jej nie gubi", async () => {
-    const dodaj: TodayChange = (d) => ({ ...d, tasks: [...d.tasks, zadanie("t2", false)] });
-    const akcja = vi.fn().mockResolvedValueOnce({ ok: false, message: "x" }).mockResolvedValue({ ok: true });
-    const d1 = dane([zadanie("t1", false)]);
+  it("\"Ponów\" after new server data applies the change exactly once and does not lose it", async () => {
+    const addTask: TodayChange = (d) => ({ ...d, tasks: [...d.tasks, task("t2", false)] });
+    const action = vi.fn().mockResolvedValueOnce({ ok: false, message: "x" }).mockResolvedValue({ ok: true });
+    const d1 = todayData([task("t1", false)]);
     const { result, rerender } = renderHook(({ d }) => useTodayStore(d), { initialProps: { d: d1 } });
     await act(async () => {
-      await result.current.applyOptimistic(dodaj, akcja);
+      await result.current.applyOptimistic(addTask, action);
     });
     expect(result.current.data.tasks).toHaveLength(1);
-    // Przed kliknięciem „Ponów” przychodzą nowe dane serwera (np. po router.refresh innej akcji)
-    rerender({ d: dane([zadanie("t1", false)]) });
-    const ponow = toastError.mock.calls.at(-1)![1].action.onClick as () => void;
+    // New server data arrives before the click on "Ponów" (such as router.refresh of another action)
+    rerender({ d: todayData([task("t1", false)]) });
+    const retry = toastError.mock.calls.at(-1)![1].action.onClick as () => void;
     await act(async () => {
-      ponow();
+      retry();
     });
     expect(result.current.data.tasks.map((t) => t.id)).toEqual(["t1", "t2"]);
   });
 
-  it("wyjątek akcji też cofa zmianę", async () => {
-    // Stała tożsamość danych — nowe dane przy każdym renderze to „nowy serwer”
-    const d = dane([zadanie("t1", false)]);
+  it("an exception in the action also reverts the change", async () => {
+    const d = todayData([task("t1", false)]);
     const { result } = renderHook(() => useTodayStore(d));
     await act(async () => {
-      await result.current.applyOptimistic(odhacz, async () => {
+      await result.current.applyOptimistic(check, async () => {
         throw new Error("sieć");
       });
     });
@@ -152,61 +150,61 @@ describe("useTodayStore", () => {
     expect(toastError).toHaveBeenCalledTimes(1);
   });
 
-  it("nowe dane z serwera zastępują bazę, a trwająca zmiana zostaje nałożona", async () => {
-    let zakoncz: (v: { ok: true }) => void = () => {};
+  it("new server data replaces the base, and a change in progress stays applied", async () => {
+    let finish: (v: { ok: true }) => void = () => {};
     const { result, rerender } = renderHook(
       ({ d }: { d: TodayData }) => useTodayStore(d),
-      { initialProps: { d: dane([zadanie("t1", false)]) } },
+      { initialProps: { d: todayData([task("t1", false)]) } },
     );
     act(() => {
       void result.current.applyOptimistic(
-        odhacz,
-        () => new Promise((r) => (zakoncz = r)),
+        check,
+        () => new Promise((r) => (finish = r)),
       );
     });
-    rerender({ d: dane([zadanie("t1", false), zadanie("t2", false)]) });
+    rerender({ d: todayData([task("t1", false), task("t2", false)]) });
     expect(result.current.data.tasks.map((t) => [t.id, t.done])).toEqual([
       ["t1", true],
       ["t2", false],
     ]);
-    await act(async () => zakoncz({ ok: true }));
+    await act(async () => finish({ ok: true }));
   });
 });
 
-describe("useTodayStore: nawyki", () => {
-  const DZIS = "2026-11-17";
-  const odhaczony = (d: TodayData) => d.checks.get("h1")?.has(DZIS) ?? false;
-  const wybor = (done: boolean) => ({ done, qty: null });
+describe("useTodayStore: habits", () => {
+  const TODAY = "2026-11-17";
+  const isChecked = (d: TodayData) => d.checks.get("h1")?.has(TODAY) ?? false;
+  const choice = (done: boolean) => ({ done, qty: null });
 
-  it("szybkie kliknięcia idą po kolei i zostaje ostatni wybór, także gdy dane z pierwszego już przyszły", async () => {
-    const koniec: ((w: { ok: boolean }) => void)[] = [];
-    setHabitCheck.mockImplementation(() => new Promise((r) => koniec.push(r)));
-    const { result, rerender } = renderHook(({ d }) => useTodayStore(d), { initialProps: { d: dane([]) } });
+  it("quick clicks go one after another and the last choice stays, also when the first one's data has already arrived", async () => {
+    const finishers: ((result: { ok: boolean }) => void)[] = [];
+    setHabitCheck.mockImplementation(() => new Promise((r) => finishers.push(r)));
+    const { result, rerender } = renderHook(({ d }) => useTodayStore(d), { initialProps: { d: todayData([]) } });
     act(() => {
-      void result.current.saveHabit("h1", DZIS, wybor(true));
-      void result.current.saveHabit("h1", DZIS, wybor(false));
+      void result.current.saveHabit("h1", TODAY, choice(true));
+      void result.current.saveHabit("h1", TODAY, choice(false));
     });
     expect(setHabitCheck).toHaveBeenCalledTimes(1);
-    await act(async () => koniec[0]({ ok: true }));
-    rerender({ d: { ...dane([]), checks: new Map([["h1", new Set([DZIS])]]) } });
-    expect(odhaczony(result.current.data)).toBe(false);
-    await act(async () => koniec[1]({ ok: true }));
-    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", DZIS, false);
-    expect(odhaczony(result.current.data)).toBe(false);
+    await act(async () => finishers[0]({ ok: true }));
+    rerender({ d: { ...todayData([]), checks: new Map([["h1", new Set([TODAY])]]) } });
+    expect(isChecked(result.current.data)).toBe(false);
+    await act(async () => finishers[1]({ ok: true }));
+    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", TODAY, false);
+    expect(isChecked(result.current.data)).toBe(false);
   });
 
-  it("„Ponów” zapisuje nieudany wybór, ale nie przywraca go po nowszym kliknięciu", async () => {
-    const d = dane([]);
+  it("\"Ponów\" saves the failed choice but does not restore it after a newer click", async () => {
+    const d = todayData([]);
     const { result } = renderHook(() => useTodayStore(d));
     setHabitCheck.mockReset().mockResolvedValueOnce({ ok: false, message: "x" }).mockResolvedValue({ ok: true });
-    await act(async () => void (await result.current.saveHabit("h1", DZIS, wybor(true))));
-    expect(odhaczony(result.current.data)).toBe(false);
-    const ponow = toastError.mock.calls[0][1].action.onClick as () => void;
-    await act(async () => ponow());
-    expect(odhaczony(result.current.data)).toBe(true);
-    await act(async () => void (await result.current.saveHabit("h1", DZIS, wybor(false))));
-    await act(async () => ponow());
+    await act(async () => void (await result.current.saveHabit("h1", TODAY, choice(true))));
+    expect(isChecked(result.current.data)).toBe(false);
+    const retry = toastError.mock.calls[0][1].action.onClick as () => void;
+    await act(async () => retry());
+    expect(isChecked(result.current.data)).toBe(true);
+    await act(async () => void (await result.current.saveHabit("h1", TODAY, choice(false))));
+    await act(async () => retry());
     expect(setHabitCheck).toHaveBeenCalledTimes(3);
-    expect(odhaczony(result.current.data)).toBe(false);
+    expect(isChecked(result.current.data)).toBe(false);
   });
 });

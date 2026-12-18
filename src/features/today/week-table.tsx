@@ -1,12 +1,9 @@
 "use client";
 
-// „03 · Tydzień” wg CMTodayFlow (.wk; spec makiety §6): godziny w blokach, kategoria × dzień, Σ i „Razem”.
-// Dni minione i dziś: zrobione albo zrobione/plan; przyszłe: sam plan na szaro; pusto: kropka.
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { PASTEL, type WeekCell, type WeekTable as WeekTableData } from "./today-stats";
 
-// 3.5 → „3,5”, 4 → „4”; Σ zawsze z jedną cyfrą po przecinku
 const h = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
 const h1 = (n: number) => n.toFixed(1).replace(".", ",");
 const TH = "h-10 px-2 text-center text-[13px] font-medium text-[#18181b] first:pl-6 first:text-left last:pr-6";
@@ -18,37 +15,35 @@ export function WeekTable({
   num = "03",
 }: {
   table: WeekTableData;
-  // „16–22.11”
   range: string;
-  // Nowe konto: pusty stan zamiast tabeli
   empty?: boolean;
   num?: string;
 }) {
-  const komorka = (c: WeekCell, stan: "past" | "today" | "plan", suma = false) => {
+  const cellView = (c: WeekCell, state: "past" | "today" | "plan", isSum = false) => {
     if (c.plan === 0 && c.done === 0) return { v: "·", cls: "text-muted-foreground" };
-    if (stan === "plan") return { v: h(c.plan), cls: "text-muted-foreground" };
-    return { v: c.done >= c.plan ? h(c.done) : `${h(c.done)}/${h(c.plan)}`, cls: suma ? "font-semibold" : "" };
+    if (state === "plan") return { v: h(c.plan), cls: "text-muted-foreground" };
+    return { v: c.done >= c.plan ? h(c.done) : `${h(c.done)}/${h(c.plan)}`, cls: isSum ? "font-semibold" : "" };
   };
-  const wiersz = (key: string, nazwa: React.ReactNode, cells: WeekCell[], sum: WeekCell, razem = false) => (
-    <TableRow key={key} className={cn("hover:bg-black/[.02]", razem && "border-t border-black/[.12]")}>
-      <TableCell className={cn("py-2 pr-2 pl-6 text-[12.5px] whitespace-nowrap", razem && "pt-1.5")}>{nazwa}</TableCell>
+  const row = (key: string, name: React.ReactNode, cells: WeekCell[], sum: WeekCell, isTotal = false) => (
+    <TableRow key={key} className={cn("hover:bg-black/[.02]", isTotal && "border-t border-black/[.12]")}>
+      <TableCell className={cn("py-2 pr-2 pl-6 text-[12.5px] whitespace-nowrap", isTotal && "pt-1.5")}>{name}</TableCell>
       {cells.map((c, i) => {
-        const k = komorka(c, table.days[i].state, razem);
+        const view = cellView(c, table.days[i].state, isTotal);
         return (
-          <TableCell key={table.days[i].day} className={cn("p-2 text-center", razem && "pt-1.5")}>
+          <TableCell key={table.days[i].day} className={cn("p-2 text-center", isTotal && "pt-1.5")}>
             <span
               className={cn(
                 "grid h-7 place-items-center rounded-[4px] font-mono text-xs text-[#18181b] tabular-nums",
-                k.cls,
+                view.cls,
                 table.days[i].state === "today" && "bg-[#f1f1ee] font-semibold",
               )}
             >
-              {k.v}
+              {view.v}
             </span>
           </TableCell>
         );
       })}
-      <TableCell className={cn("py-2 pr-6 pl-2 text-right font-mono text-xs whitespace-nowrap tabular-nums", razem && "pt-1.5 font-semibold")}>
+      <TableCell className={cn("py-2 pr-6 pl-2 text-right font-mono text-xs whitespace-nowrap tabular-nums", isTotal && "pt-1.5 font-semibold")}>
         {h1(sum.done)}
         <em className="text-muted-foreground not-italic"> / {h1(sum.plan)}</em>
       </TableCell>
@@ -92,7 +87,7 @@ export function WeekTable({
             </TableHeader>
             <TableBody>
               {table.rows.map((r) =>
-                wiersz(
+                row(
                   r.key,
                   <>
                     <i
@@ -106,7 +101,7 @@ export function WeekTable({
                   r.sum,
                 ),
               )}
-              {wiersz("razem", "Razem", table.total.cells, table.total.sum, true)}
+              {row("total", "Razem", table.total.cells, table.total.sum, true)}
             </TableBody>
           </Table>
         </div>

@@ -7,15 +7,15 @@ import type { TripData } from "@/features/travel/model";
 import { newYork } from "@/features/travel/test-data";
 import type { OccStatus, TodayBlock } from "./status-model";
 import { todayTripData } from "./test-trip";
-import { dayCounts, finishTargets, flowBar, flowMode, flowRows, lgSum, templateBlocks } from "./flow-model";
+import { dayCounts, finishTargets, flowBar, flowMode, flowRows, summaryLine, templateBlocks } from "./flow-model";
 
-// Wtorek 17.11.2026, 16:20 w Warszawie (UTC+1)
-const DZIS = "2026-11-17";
-const WCZORAJ = "2026-11-16";
-const TERAZ = 980;
+// Tuesday 17.11.2026, 16:20 in Warsaw (UTC+1)
+const TODAY = "2026-11-17";
+const YESTERDAY = "2026-11-16";
+const NOW = 980;
 
 let n = 0;
-function blok(day: string, status: OccStatus, o: Partial<TodayBlock> = {}): TodayBlock {
+function block(day: string, status: OccStatus, o: Partial<TodayBlock> = {}): TodayBlock {
   n += 1;
   return {
     key: `b${n}:${day}`,
@@ -38,7 +38,7 @@ function blok(day: string, status: OccStatus, o: Partial<TodayBlock> = {}): Toda
     ...o,
   };
 }
-const nawyk = (id: string, name: string, remindAt: string | null): Habit => ({
+const habit = (id: string, name: string, remindAt: string | null): Habit => ({
   id,
   name,
   remindAt,
@@ -50,20 +50,20 @@ const nawyk = (id: string, name: string, remindAt: string | null): Habit => ({
   links: [],
   schedules: [{ validFrom: "2026-01-01", type: "daily", weekdays: [], timesPerWeek: null }],
 });
-const studia = { id: "studia", name: "Studia", color: "#1d4ed8" } as CategoryRow;
+const studies = { id: "studies", name: "Studia", color: "#1d4ed8" } as CategoryRow;
 
-function wiersze(blocks: TodayBlock[], o: { nowMin?: number; mode?: "day" | "ended"; endedKey?: string | null; habitItems?: Map<string, HabitBlockItem[]>; habits?: Habit[]; checks?: Checks } = {}) {
+function rowsFor(blocks: TodayBlock[], o: { nowMin?: number; mode?: "day" | "ended"; endedKey?: string | null; habitItems?: Map<string, HabitBlockItem[]>; habits?: Habit[]; checks?: Checks } = {}) {
   return flowRows({
     blocks,
-    categories: [studia],
-    habits: o.habits ?? [nawyk("h1", "Suplementy", "08:00"), nawyk("h2", "Czytanie 20 min", "21:30"), nawyk("h3", "Bez słodyczy", null)],
-    checks: o.checks ?? new Map([["h1", new Set([DZIS])]]),
+    categories: [studies],
+    habits: o.habits ?? [habit("h1", "Suplementy", "08:00"), habit("h2", "Czytanie 20 min", "21:30"), habit("h3", "Bez słodyczy", null)],
+    checks: o.checks ?? new Map([["h1", new Set([TODAY])]]),
     weekStart: "mon",
-    sleepLogs: [{ date: DZIS, sleptAt: "23:40", wokeAt: "07:20", wakeups: null, feeling: null, tags: [], note: null }],
+    sleepLogs: [{ date: TODAY, sleptAt: "23:40", wokeAt: "07:20", wakeups: null, feeling: null, tags: [], note: null }],
     sleepGoalMin: 480,
     sleepBedtime: "23:30",
-    today: DZIS,
-    nowMin: o.nowMin ?? TERAZ,
+    today: TODAY,
+    nowMin: o.nowMin ?? NOW,
     timezone: "Europe/Warsaw",
     clock: "24",
     mode: o.mode ?? "day",
@@ -73,45 +73,45 @@ function wiersze(blocks: TodayBlock[], o: { nowMin?: number; mode?: "day" | "end
 }
 
 describe("flowRows", () => {
-  it("nawyk z dzisiejszego bloku nie ma osobnego wiersza; z wczorajszego bloku dalej go ma", () => {
-    const dzis = blok(DZIS, "planned");
-    const wczoraj = blok(WCZORAJ, "pending");
-    const pozycja = (id: string, date: string) => [{ habit: nawyk(id, id, "08:00"), date, done: false, canToggle: true }];
-    const r = wiersze([dzis, wczoraj], {
-      habitItems: new Map([[dzis.key, pozycja("h1", DZIS)], [wczoraj.key, pozycja("h2", WCZORAJ)]]),
+  it("a habit from today's block has no row of its own; one from yesterday's block still has it", () => {
+    const todayBlock = block(TODAY, "planned");
+    const yesterday = block(YESTERDAY, "pending");
+    const habitItem = (id: string, date: string) => [{ habit: habit(id, id, "08:00"), date, done: false, canToggle: true }];
+    const r = rowsFor([todayBlock, yesterday], {
+      habitItems: new Map([[todayBlock.key, habitItem("h1", TODAY)], [yesterday.key, habitItem("h2", YESTERDAY)]]),
     });
-    expect(r.filter((w) => w.kind === "habit").map((w) => w.habitId)).toEqual(["h2"]);
+    expect(r.filter((row) => row.kind === "habit").map((row) => row.habitId)).toEqual(["h2"]);
   });
 
-  it("X/tydz. z celem spełnionym w tym tygodniu nie ma wiersza „po czasie”; odhaczony dziś zostaje", () => {
-    const raz: Habit = {
-      ...nawyk("x", "Siłownia", "08:00"),
+  it("X times a week with the goal met this week has no overdue row; one checked today stays", () => {
+    const weekly: Habit = {
+      ...habit("x", "Siłownia", "08:00"),
       schedules: [{ validFrom: "2026-01-01", type: "times_per_week", weekdays: [], timesPerWeek: 1 }],
     };
-    const co = (dzien: string) =>
-      wiersze([], { habits: [raz], checks: new Map([["x", new Set([dzien])]]) })
-        .filter((w) => w.kind === "habit")
-        .map((w) => w.next);
-    expect(co(WCZORAJ)).toEqual([]);
-    expect(co(DZIS)).toEqual(["zrobiony"]);
-    // niedziela 15.11 to poprzedni tydzień
-    expect(co("2026-11-15")).toEqual(["po czasie"]);
+    const nextOf = (day: string) =>
+      rowsFor([], { habits: [weekly], checks: new Map([["x", new Set([day])]]) })
+        .filter((row) => row.kind === "habit")
+        .map((row) => row.next);
+    expect(nextOf(YESTERDAY)).toEqual([]);
+    expect(nextOf(TODAY)).toEqual(["zrobiony"]);
+    // Sunday 15.11 belongs to the previous week
+    expect(nextOf("2026-11-15")).toEqual(["po czasie"]);
   });
 
-  it("kolejność: wczoraj, sen, bloki i nawyki po godzinie, planowany sen; teksty „co dalej”", () => {
-    const rano = blok(DZIS, "done", {
+  it("order: yesterday, sleep, blocks and habits by time, planned sleep; the \"what next\" texts", () => {
+    const morning = block(TODAY, "done", {
       title: "rhytm — kod",
       startMin: 600,
       durationMin: 150,
-      categoryId: "studia",
-      decidedAt: "2026-11-17T11:18:00Z", // 12:18 lokalnie
+      categoryId: "studies",
+      decidedAt: "2026-11-17T11:18:00Z", // 12:18 local time
     });
-    const bieg = blok(DZIS, "running", { title: "Bieg", startMin: 960, durationMin: 60 });
-    const nauka = blok(DZIS, "planned", { title: "Nauka", startMin: 1110, durationMin: 90 });
-    const zly = blok(DZIS, "missed", { startMin: 780, reason: "no_time" });
-    const mat = blok(WCZORAJ, "pending", { title: "Matematyka", durationMin: 90 });
-    const r = wiersze([nauka, bieg, zly, rano, mat]);
-    expect(r.map((w) => w.time)).toEqual([
+    const run = block(TODAY, "running", { title: "Bieg", startMin: 960, durationMin: 60 });
+    const study = block(TODAY, "planned", { title: "Nauka", startMin: 1110, durationMin: 90 });
+    const missed = block(TODAY, "missed", { startMin: 780, reason: "no_time" });
+    const maths = block(YESTERDAY, "pending", { title: "Matematyka", durationMin: 90 });
+    const r = rowsFor([study, run, missed, morning, maths]);
+    expect(r.map((row) => row.time)).toEqual([
       "wczoraj",
       "23:40–07:20",
       "08:00",
@@ -122,7 +122,7 @@ describe("flowRows", () => {
       "21:30",
       "od 23:30",
     ]);
-    expect(r.map((w) => w.next)).toEqual([
+    expect(r.map((row) => row.next)).toEqual([
       "potwierdź",
       "",
       "zrobiony",
@@ -137,126 +137,126 @@ describe("flowRows", () => {
     expect(r[1].dur).toBe("7:40 h");
     expect(r[3]).toMatchObject({ sub: "Studia", dur: "2,5 h", state: "done" });
     expect(r[8]).toMatchObject({ sub: "cel 8:00 · pobudka 07:30", dur: "8:00 h", state: "sleepPlan" });
-    // Nawyk bez godziny nie wchodzi do przebiegu; trwa → bez „następny”, wiersze po nim szarzejsze
-    expect(r.some((w) => w.title === "Bez słodyczy")).toBe(false);
-    expect(r.some((w) => w.isNext)).toBe(false);
-    expect(r.filter((w) => w.future).map((w) => w.time)).toEqual(["18:30–20:00", "21:30", "od 23:30"]);
+    // A habit without a time is not in the flow; something is running → no "next", the rows after it are greyed
+    expect(r.some((row) => row.title === "Bez słodyczy")).toBe(false);
+    expect(r.some((row) => row.isNext)).toBe(false);
+    expect(r.filter((row) => row.future).map((row) => row.time)).toEqual(["18:30–20:00", "21:30", "od 23:30"]);
   });
 
-  it("nic nie trwa → pierwszy blok w planie to „następny”", () => {
-    const r = wiersze([blok(DZIS, "planned", { startMin: 1110 }), blok(DZIS, "planned", { startMin: 1200 })]);
-    const plan = r.filter((w) => w.state === "planned");
+  it("nothing is running → the first planned block is next", () => {
+    const r = rowsFor([block(TODAY, "planned", { startMin: 1110 }), block(TODAY, "planned", { startMin: 1200 })]);
+    const plan = r.filter((row) => row.state === "planned");
     expect(plan[0]).toMatchObject({ isNext: true, next: "następny · za 2:10" });
     expect(plan[1].isNext).toBe(false);
   });
 
-  it("tryb „ended”: blok, który się skończył, ma stan ask i „skończył się o 17:00”", () => {
-    const bieg = blok(DZIS, "pending", { startMin: 960, durationMin: 60 });
-    const r = wiersze([bieg], { nowMin: 1025, mode: "ended", endedKey: bieg.key });
-    expect(r.find((w) => w.key === bieg.key)).toMatchObject({ state: "ask", next: "skończył się o 17:00" });
+  it("\"ended\" mode: the block that has ended is in the ask state with \"skończył się o 17:00\"", () => {
+    const run = block(TODAY, "pending", { startMin: 960, durationMin: 60 });
+    const r = rowsFor([run], { nowMin: 1025, mode: "ended", endedKey: run.key });
+    expect(r.find((row) => row.key === run.key)).toMatchObject({ state: "ask", next: "skończył się o 17:00" });
   });
 });
 
 describe("flowMode", () => {
-  const tryb = (blocks: TodayBlock[], nowMin: number, isNew = false) => flowMode({ blocks, today: DZIS, nowMin, isNew });
+  const modeFor = (blocks: TodayBlock[], nowMin: number, isNew = false) => flowMode({ blocks, today: TODAY, nowMin, isNew });
 
-  it("nowe konto, dzień wolny", () => {
-    expect(tryb([], TERAZ, true).mode).toBe("new");
-    expect(tryb([blok(WCZORAJ, "done")], TERAZ).mode).toBe("free");
+  it("new account, free day", () => {
+    expect(modeFor([], NOW, true).mode).toBe("new");
+    expect(modeFor([block(YESTERDAY, "done")], NOW).mode).toBe("free");
   });
 
-  it("blok skończył się 5 min temu i czeka → ended; po 2 h → day", () => {
-    const b = blok(DZIS, "pending", { startMin: 960, durationMin: 60 });
-    expect(tryb([b], 1025)).toEqual({ mode: "ended", endedKey: b.key, summarized: false });
-    expect(tryb([b], 1140).mode).toBe("day");
+  it("a block ended 5 min ago and waits → ended; after 2 h → day", () => {
+    const b = block(TODAY, "pending", { startMin: 960, durationMin: 60 });
+    expect(modeFor([b], 1025)).toEqual({ mode: "ended", endedKey: b.key, summarized: false });
+    expect(modeFor([b], 1140).mode).toBe("day");
   });
 
-  it("skończony blok czeka, ale inny trwa → day, a skończony jest „pending” z „potwierdź”", () => {
-    const wyklad = blok(DZIS, "pending", { startMin: 780, durationMin: 90 });
-    const bieg = blok(DZIS, "running", { startMin: 960, durationMin: 60 });
-    const t = tryb([wyklad, bieg], TERAZ);
+  it("an ended block waits but another one is running → day, and the ended one is pending with \"potwierdź\"", () => {
+    const lecture = block(TODAY, "pending", { startMin: 780, durationMin: 90 });
+    const run = block(TODAY, "running", { startMin: 960, durationMin: 60 });
+    const t = modeFor([lecture, run], NOW);
     expect(t).toEqual({ mode: "day", endedKey: null, summarized: false });
-    const w = wiersze([wyklad, bieg], { mode: "day", endedKey: t.endedKey }).find((r) => r.key === wyklad.key)!;
-    expect(w).toMatchObject({ state: "pending", next: "potwierdź" });
+    const row = rowsFor([lecture, run], { mode: "day", endedKey: t.endedKey }).find((r) => r.key === lecture.key)!;
+    expect(row).toMatchObject({ state: "pending", next: "potwierdź" });
   });
 
-  it("po 21:00 z blokami do decyzji → evening; wszystko rozstrzygnięte → podsumowany", () => {
-    expect(tryb([blok(DZIS, "pending", { startMin: 1110 })], 1325)).toEqual({
+  it("after 21:00 with blocks to decide → evening; everything decided → summarized", () => {
+    expect(modeFor([block(TODAY, "pending", { startMin: 1110 })], 1325)).toEqual({
       mode: "evening",
       endedKey: null,
       summarized: false,
     });
-    expect(tryb([blok(DZIS, "done"), blok(DZIS, "missed")], 1325)).toMatchObject({ mode: "evening", summarized: true });
-    // Blok w planie po 21:00 i nic do decyzji → zwykły dzień
-    expect(tryb([blok(DZIS, "planned", { startMin: 1350 })], 1325).mode).toBe("day");
+    expect(modeFor([block(TODAY, "done"), block(TODAY, "missed")], 1325)).toMatchObject({ mode: "evening", summarized: true });
+    // A planned block after 21:00 and nothing to decide → a regular day
+    expect(modeFor([block(TODAY, "planned", { startMin: 1350 })], 1325).mode).toBe("day");
   });
 
-  it("posiłki do potwierdzenia po 21:00 → evening, także bez bloków do decyzji i w dniu bez bloków", () => {
-    const zPosilkami = (blocks: TodayBlock[], nowMin: number, eveningSummary = true) => flowMode({ blocks, today: DZIS, nowMin, isNew: false, eveningSummary, meals: 2 });
-    expect(zPosilkami([blok(DZIS, "done")], 1325)).toEqual({ mode: "evening", endedKey: null, summarized: false });
-    expect(zPosilkami([blok(DZIS, "planned", { startMin: 1350 })], 1325).mode).toBe("evening");
-    expect(zPosilkami([], 1325).mode).toBe("evening");
-    expect(zPosilkami([], 1200).mode).toBe("free");
-    expect(zPosilkami([blok(DZIS, "done")], 1325, false).mode).toBe("day");
+  it("meals to confirm after 21:00 → evening, also without blocks to decide and on a day without blocks", () => {
+    const withMeals = (blocks: TodayBlock[], nowMin: number, eveningSummary = true) => flowMode({ blocks, today: TODAY, nowMin, isNew: false, eveningSummary, meals: 2 });
+    expect(withMeals([block(TODAY, "done")], 1325)).toEqual({ mode: "evening", endedKey: null, summarized: false });
+    expect(withMeals([block(TODAY, "planned", { startMin: 1350 })], 1325).mode).toBe("evening");
+    expect(withMeals([], 1325).mode).toBe("evening");
+    expect(withMeals([], 1200).mode).toBe("free");
+    expect(withMeals([block(TODAY, "done")], 1325, false).mode).toBe("day");
   });
 
-  describe("ustawienia potwierdzania", () => {
-    const zUstawieniami = (blocks: TodayBlock[], nowMin: number, u: { confirmAsk?: boolean; eveningSummary?: boolean; eveningSummaryMin?: number }) =>
-      flowMode({ ...u, blocks, today: DZIS, nowMin, isNew: false });
+  describe("confirmation settings", () => {
+    const withSettings = (blocks: TodayBlock[], nowMin: number, settings: { confirmAsk?: boolean; eveningSummary?: boolean; eveningSummaryMin?: number }) =>
+      flowMode({ ...settings, blocks, today: TODAY, nowMin, isNew: false });
 
-    it("confirmAsk: false → brak trybu „ended”, blok czeka jako „potwierdź”", () => {
-      const b = blok(DZIS, "pending", { startMin: 960, durationMin: 60 });
-      expect(zUstawieniami([b], 1025, { confirmAsk: false })).toEqual({ mode: "day", endedKey: null, summarized: false });
+    it("confirmAsk: false → no \"ended\" mode, the block waits with \"potwierdź\"", () => {
+      const b = block(TODAY, "pending", { startMin: 960, durationMin: 60 });
+      expect(withSettings([b], 1025, { confirmAsk: false })).toEqual({ mode: "day", endedKey: null, summarized: false });
     });
 
-    it("eveningSummaryMin: 1200 → tryb wieczorny od 20:00", () => {
-      const b = blok(DZIS, "pending", { startMin: 1080 });
-      expect(zUstawieniami([b], 1199, { eveningSummaryMin: 1200 }).mode).not.toBe("evening");
-      expect(zUstawieniami([b], 1200, { eveningSummaryMin: 1200 }).mode).toBe("evening");
+    it("eveningSummaryMin: 1200 → evening mode from 20:00", () => {
+      const b = block(TODAY, "pending", { startMin: 1080 });
+      expect(withSettings([b], 1199, { eveningSummaryMin: 1200 }).mode).not.toBe("evening");
+      expect(withSettings([b], 1200, { eveningSummaryMin: 1200 }).mode).toBe("evening");
     });
 
-    it("eveningSummary: false → brak trybu wieczornego", () => {
-      expect(zUstawieniami([blok(DZIS, "done"), blok(DZIS, "missed")], 1325, { eveningSummary: false }).mode).toBe("day");
+    it("eveningSummary: false → no evening mode", () => {
+      expect(withSettings([block(TODAY, "done"), block(TODAY, "missed")], 1325, { eveningSummary: false }).mode).toBe("day");
     });
   });
 });
 
-describe("dayCounts i lgSum", () => {
-  it("częściowo liczy się jako zrobione, niepotwierdzone z wczoraj do potwierdzenia", () => {
+describe("dayCounts and summaryLine", () => {
+  it("partial counts as done, unconfirmed from yesterday counts as to be confirmed", () => {
     const c = dayCounts(
       [
-        blok(DZIS, "done", { durationMin: 90 }),
-        blok(DZIS, "partial", { durationMin: 90 }),
-        blok(DZIS, "running"),
-        blok(DZIS, "planned"),
-        blok(DZIS, "planned"),
-        blok(WCZORAJ, "pending"),
+        block(TODAY, "done", { durationMin: 90 }),
+        block(TODAY, "partial", { durationMin: 90 }),
+        block(TODAY, "running"),
+        block(TODAY, "planned"),
+        block(TODAY, "planned"),
+        block(YESTERDAY, "pending"),
       ],
-      DZIS,
+      TODAY,
     );
     expect(c).toMatchObject({ total: 5, done: 2, running: 1, planned: 2, pending: 1, doneMin: 180, planMin: 360 });
-    expect(lgSum(c)).toBe("2 zrobione · 1 trwa · 2 przed Tobą · 1 do potwierdzenia");
-    expect(lgSum(dayCounts([], DZIS))).toBe("dzień bez bloków");
+    expect(summaryLine(c)).toBe("2 zrobione · 1 trwa · 2 przed Tobą · 1 do potwierdzenia");
+    expect(summaryLine(dayCounts([], TODAY))).toBe("dzień bez bloków");
   });
 });
 
 describe("flowBar", () => {
-  it("bloki i sen w % paska 06–24, nawyki jako znaczniki, znacznik teraz", () => {
-    const pasek = flowBar(wiersze([blok(DZIS, "planned", { startMin: 960, durationMin: 108 })]), TERAZ);
-    const blokSeg = pasek.segments.find((s) => s.kind === "block")!;
-    expect(blokSeg.left).toBeCloseTo((600 / 1080) * 100);
-    expect(blokSeg.width).toBeCloseTo(10);
-    // Ostatnia noc widoczna od 06:00 do 07:20, planowany sen 23:30–24:00
-    expect(pasek.segments.filter((s) => s.kind === "sleep").map((s) => Math.round(s.width * 1080) / 100)).toEqual([80, 30]);
-    expect(pasek.habits.map((h) => [h.title, h.done])).toEqual([
+  it("blocks and sleep in % of the 06–24 bar, habits as markers, the now marker", () => {
+    const bar = flowBar(rowsFor([block(TODAY, "planned", { startMin: 960, durationMin: 108 })]), NOW);
+    const blockSegment = bar.segments.find((s) => s.kind === "block")!;
+    expect(blockSegment.left).toBeCloseTo((600 / 1080) * 100);
+    expect(blockSegment.width).toBeCloseTo(10);
+    // Last night is visible from 06:00 to 07:20, planned sleep 23:30–24:00
+    expect(bar.segments.filter((s) => s.kind === "sleep").map((s) => Math.round(s.width * 1080) / 100)).toEqual([80, 30]);
+    expect(bar.habits.map((h) => [h.title, h.done])).toEqual([
       ["Suplementy", true],
       ["Czytanie 20 min", false],
     ]);
-    expect(pasek.now).toBeCloseTo((620 / 1080) * 100);
+    expect(bar.now).toBeCloseTo((620 / 1080) * 100);
   });
 });
 
-function wyst(blockId: string, date: string, o: Partial<Occurrence> = {}): Occurrence {
+function occurrence(blockId: string, date: string, o: Partial<Occurrence> = {}): Occurrence {
   return {
     key: `${blockId}:${date}`,
     blockId,
@@ -275,80 +275,80 @@ function wyst(blockId: string, date: string, o: Partial<Occurrence> = {}): Occur
 }
 
 describe("finishTargets", () => {
-  const current = { key: "bieg:2026-11-17", blockId: "bieg", categoryId: "sport" };
+  const current = { key: "run:2026-11-17", blockId: "run", categoryId: "sport" };
 
-  it("jutro to samo wystąpienie bloku; następny = najbliższy blok tej kategorii", () => {
+  it("tomorrow is the same occurrence of the block; next = the nearest block of this category", () => {
     const t = finishTargets({
       occurrences: [
-        wyst("bieg", DZIS),
-        wyst("silownia", "2026-11-18", { startMin: 420 }),
-        wyst("bieg", "2026-11-18"),
-        wyst("nauka", DZIS, { startMin: 1110, categoryId: "studia" }),
+        occurrence("run", TODAY),
+        occurrence("gym", "2026-11-18", { startMin: 420 }),
+        occurrence("run", "2026-11-18"),
+        occurrence("study", TODAY, { startMin: 1110, categoryId: "studies" }),
       ],
       current,
-      today: DZIS,
-      nowMin: TERAZ,
+      today: TODAY,
+      nowMin: NOW,
     });
-    expect(t.tomorrow).toMatchObject({ blockId: "bieg", date: "2026-11-18" });
-    expect(t.next).toMatchObject({ blockId: "silownia", day: "2026-11-18", startMin: 420 });
+    expect(t.tomorrow).toMatchObject({ blockId: "run", date: "2026-11-18" });
+    expect(t.next).toMatchObject({ blockId: "gym", day: "2026-11-18", startMin: 420 });
   });
 
-  it("jutro bez tego bloku → pierwszy jutrzejszy tej kategorii; brak → null", () => {
+  it("tomorrow without this block → tomorrow's first one of this category; none → null", () => {
     const t = finishTargets({
-      occurrences: [wyst("bieg", DZIS), wyst("dlugi", "2026-11-21", { title: "Długi bieg 14 km" })],
+      occurrences: [occurrence("run", TODAY), occurrence("long", "2026-11-21", { title: "Długi bieg 14 km" })],
       current,
-      today: DZIS,
-      nowMin: TERAZ,
+      today: TODAY,
+      nowMin: NOW,
     });
     expect(t.tomorrow).toBeNull();
     expect(t.next).toMatchObject({ title: "Długi bieg 14 km", day: "2026-11-21" });
-    // Przeniesione wystąpienie: klucz trzyma oryginalną datę
+    // A moved occurrence: the key keeps the original date
     const p = finishTargets({
-      occurrences: [wyst("silownia", "2026-11-15", { date: "2026-11-18" })],
+      occurrences: [occurrence("gym", "2026-11-15", { date: "2026-11-18" })],
       current,
-      today: DZIS,
-      nowMin: TERAZ,
+      today: TODAY,
+      nowMin: NOW,
     });
     expect(p.tomorrow).toMatchObject({ date: "2026-11-15", day: "2026-11-18" });
   });
 });
 
 describe("templateBlocks", () => {
-  it("wystąpienia z tego samego dnia sprzed tygodnia, po godzinie", () => {
+  it("occurrences from the same day a week earlier, by time", () => {
     const t = templateBlocks(
-      [wyst("b", "2026-11-10", { startMin: 900 }), wyst("a", "2026-11-10", { startMin: 480 }), wyst("c", "2026-11-11")],
-      DZIS,
+      [occurrence("b", "2026-11-10", { startMin: 900 }), occurrence("a", "2026-11-10", { startMin: 480 }), occurrence("c", "2026-11-11")],
+      TODAY,
     );
     expect(t.map((x) => x.blockId)).toEqual(["a", "b"]);
     expect(t[0]).toMatchObject({ date: "2026-11-10", startMin: 480, durationMin: 60 });
   });
 });
 
-describe("bloki wyjazdu", () => {
-  const dzien = (now: string, blocks: TodayBlock[] = [], data?: TripData) => {
+describe("trip blocks", () => {
+  const rowsAt = (now: string, blocks: TodayBlock[] = [], data?: TripData) => {
     const trip = todayTripData(now, data)!;
     const { today, nowMin, timezone } = trip.trip;
     return flowRows({ blocks, categories: [], habits: [], checks: new Map(), weekStart: "mon", sleepLogs: [], sleepGoalMin: 480, sleepBedtime: "23:30", today, nowMin, timezone, clock: "24", mode: "day", endedKey: null, trip });
   };
-  const opis = (now: string, blocks?: TodayBlock[]) => dzien(now, blocks).filter((r) => r.kind === "trip").map((r) => [r.time, r.title, r.dur, r.next]);
+  const tripRowsAt = (now: string, blocks?: TodayBlock[]) => rowsAt(now, blocks).filter((r) => r.kind === "trip").map((r) => [r.time, r.title, r.dur, r.next]);
 
-  it("stoją w kolejności godzin bez potwierdzania, a „następny” liczy się razem z nimi", () => {
-    const czytanie = blok("2027-02-14", "planned", { startMin: 1200 });
-    const r = dzien("2027-02-14T11:20:00Z", [czytanie]);
+  it("stand in time order without confirmation, and \"next\" is counted together with them", () => {
+    const reading = block("2027-02-14", "planned", { startMin: 1200 });
+    const r = rowsAt("2027-02-14T11:20:00Z", [reading]);
     expect(r.map((x) => [x.title, x.state, x.next])).toEqual([
       ["Pociąg do Sintry", "tripPast", "za Tobą"],
       ["Pałac Pena", "trip", "następny · za 0:40"],
-      [czytanie.title, "planned", "za 8:40"],
+      [reading.title, "planned", "za 8:40"],
       ["Sen", "sleepPlan", "za 12:10"],
     ]);
-    // Wcześniejszy zwykły blok wyprzedza blok wyjazdu
-    expect(dzien("2027-02-14T11:20:00Z", [blok("2027-02-14", "planned", { startMin: 690 })]).find((x) => x.isNext)?.kind).toBe("block");
+    // An earlier regular block goes before the trip block
+    expect(rowsAt("2027-02-14T11:20:00Z", [block("2027-02-14", "planned", { startMin: 690 })]).find((x) => x.isNext)?.kind).toBe("block");
     expect(flowBar(r, 680).segments.filter((s) => s.kind === "trip")).toHaveLength(2);
   });
 
-  it("przed lądowaniem punkty celu odliczają się w czasie celu", () => {
-    // 15:00 w Warszawie to 09:00 w Nowym Jorku
-    expect(dzien("2027-02-12T14:00:00Z", [], newYork()).filter((r) => r.kind === "trip").map((r) => [r.title, r.state, r.next])).toEqual([
+  it("before landing the points at the destination count down in destination time", () => {
+    // 15:00 in Warsaw is 09:00 in New York
+    expect(rowsAt("2027-02-12T14:00:00Z", [], newYork()).filter((r) => r.kind === "trip").map((r) => [r.title, r.state, r.next])).toEqual([
       ["Taksówka na lotnisko", "tripPast", "za Tobą"],
       ["Lot WAW → JFK", "trip", "teraz"],
       ["Meldunek", "trip", "następny · za 5:30"],
@@ -356,18 +356,18 @@ describe("bloki wyjazdu", () => {
     ]);
   });
 
-  it("lot ma prawdziwy czas trwania i trwa do lądowania, choć u celu jest wcześniej", () => {
-    expect(opis("2027-02-12T04:10:00Z")[0]).toEqual(["06:35–10:20", "Lot WAW → LIS", "4:45 h", "następny · za 1:25"]);
-    // 10:40 w Warszawie: do lądowania (11:20 czasu warszawskiego) zostało 40 minut
-    expect(opis("2027-02-12T09:40:00Z")[0][3]).toBe("teraz");
-    expect(opis("2027-02-12T10:30:00Z")[0][3]).toBe("za Tobą");
+  it("a flight has its real duration and lasts until landing, although it is earlier at the destination", () => {
+    expect(tripRowsAt("2027-02-12T04:10:00Z")[0]).toEqual(["06:35–10:20", "Lot WAW → LIS", "4:45 h", "następny · za 1:25"]);
+    // 10:40 in Warsaw: 40 minutes left until landing (11:20 Warsaw time)
+    expect(tripRowsAt("2027-02-12T09:40:00Z")[0][3]).toBe("teraz");
+    expect(tripRowsAt("2027-02-12T10:30:00Z")[0][3]).toBe("za Tobą");
   });
 
-  it("dzień z samym wyjazdem nie jest wolny ani pusty i nie ma bloków do policzenia", () => {
-    const pusty = { blocks: [], today: "2027-02-12", nowMin: 600 };
-    expect(flowMode({ ...pusty, isNew: false, onTrip: true }).mode).toBe("day");
-    expect(flowMode({ ...pusty, isNew: true, onTrip: true }).mode).toBe("day");
-    expect(flowMode({ ...pusty, isNew: false }).mode).toBe("free");
-    expect(lgSum(dayCounts([], "2027-02-12"), true)).toBe("dziś tylko wyjazd");
+  it("a day with only a trip is neither free nor empty and has no blocks to count", () => {
+    const emptyDay = { blocks: [], today: "2027-02-12", nowMin: 600 };
+    expect(flowMode({ ...emptyDay, isNew: false, onTrip: true }).mode).toBe("day");
+    expect(flowMode({ ...emptyDay, isNew: true, onTrip: true }).mode).toBe("day");
+    expect(flowMode({ ...emptyDay, isNew: false }).mode).toBe("free");
+    expect(summaryLine(dayCounts([], "2027-02-12"), true)).toBe("dziś tylko wyjazd");
   });
 });

@@ -1,5 +1,5 @@
-// Parser okna „Szybko dodaj” (skrypt makiety S2QuickAdd): z jednego zdania wyciąga typ, dzień,
-// godziny i dystans. Czysta funkcja; daty to 'YYYY-MM-DD', godziny to minuty od północy.
+// Parser of the quick add dialog: reads the type, day, times and distance from one sentence. Dates are 'YYYY-MM-DD',
+// times are minutes from midnight.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import type { ActivityKind } from "@/features/sport/activities";
@@ -8,19 +8,18 @@ import { parseQuickRun } from "./model";
 export type QuickAdd = {
   type: "run" | "gym" | "other" | "sleep" | "habit" | "block";
   date: IsoDate;
-  // null = w tekście nie było godziny
+  // null = no time in the text
   startMin: number | null;
   endMin: number | null;
   distanceKm: number | null;
   runKind: ReturnType<typeof parseQuickRun>["kind"];
   template: { id: string; name: string } | null;
   activity: ActivityKind | null;
-  // Nazwa bloku albo nawyku: tekst bez słów sterujących, dni i godzin
+  // Name of the block or habit: the text without control words, days and times
   title: string;
 };
 
-// Skróty dni jak w makiecie; indeks 1 = poniedziałek
-const DNI: [string, number][] = [
+const WEEKDAYS: [string, number][] = [
   ["pn", 1],
   ["wt", 2],
   ["śr", 3],
@@ -30,11 +29,11 @@ const DNI: [string, number][] = [
   ["nd", 7],
 ];
 
-// „8”, „8:30” → minuty; poza zakresem doby → null
-function minuty(tekst: string): number | null {
-  const [h, m = "0"] = tekst.split(":");
-  const wynik = Number(h) * 60 + Number(m);
-  return Number(h) > 23 || Number(m) > 59 ? null : wynik;
+// "8", "8:30" → minutes; outside the day → null
+function parseMinutes(text: string): number | null {
+  const [h, m = "0"] = text.split(":");
+  const result = Number(h) * 60 + Number(m);
+  return Number(h) > 23 || Number(m) > 59 ? null : result;
 }
 
 export function parseQuickAdd(
@@ -43,47 +42,47 @@ export function parseQuickAdd(
   templates: { id: string; name: string }[],
   kinds: ActivityKind[],
 ): QuickAdd {
-  const maly = ` ${text.toLowerCase()} `;
-  const slowo = (s: string) => maly.includes(` ${s} `);
+  const lower = ` ${text.toLowerCase()} `;
+  const hasWord = (s: string) => lower.includes(` ${s} `);
 
   let date = today;
-  if (slowo("jutro")) date = addDays(today, 1);
-  for (const [skrot, nr] of DNI) {
-    // Następny taki dzień po dziś (w „dzisiejszy” dzień tygodnia = za tydzień)
-    if (slowo(skrot)) date = addDays(today, ((nr - weekdayOf(today) + 6) % 7) + 1);
+  if (hasWord("jutro")) date = addDays(today, 1);
+  for (const [abbreviation, weekday] of WEEKDAYS) {
+    // The next such day after today (today's weekday = in a week)
+    if (hasWord(abbreviation)) date = addDays(today, ((weekday - weekdayOf(today) + 6) % 7) + 1);
   }
 
-  const zakres = maly.match(/(\d{1,2}(?::\d{2})?)\s?[–-]\s?(\d{1,2}(?::\d{2})?)/);
-  const jedna = maly.match(/\d{1,2}:\d{2}/);
+  const range = lower.match(/(\d{1,2}(?::\d{2})?)\s?[–-]\s?(\d{1,2}(?::\d{2})?)/);
+  const single = lower.match(/\d{1,2}:\d{2}/);
   let startMin: number | null = null;
   let endMin: number | null = null;
-  if (zakres) {
-    const od = minuty(zakres[1]);
-    const doKtorej = minuty(zakres[2]);
-    if (od !== null && doKtorej !== null) {
-      startMin = od;
-      endMin = doKtorej;
+  if (range) {
+    const from = parseMinutes(range[1]);
+    const to = parseMinutes(range[2]);
+    if (from !== null && to !== null) {
+      startMin = from;
+      endMin = to;
     }
-  } else if (jedna) {
-    startMin = minuty(jedna[0]);
+  } else if (single) {
+    startMin = parseMinutes(single[0]);
   }
 
-  // Całe słowa: szablon „A” nie może łapać każdego tekstu z literą „a”
-  const template = templates.find((t) => slowo(t.name.toLowerCase())) ?? null;
-  const activity = kinds.find((k) => slowo(k.name.toLowerCase())) ?? null;
-  const blok = maly.startsWith(" blok ");
-  const nawyk = maly.startsWith(" nawyk ");
-  const type: QuickAdd["type"] = blok
+  // Whole words: a template called "A" must not match every text with the letter "a"
+  const template = templates.find((t) => hasWord(t.name.toLowerCase())) ?? null;
+  const activity = kinds.find((k) => hasWord(k.name.toLowerCase())) ?? null;
+  const isBlock = lower.startsWith(" blok ");
+  const isHabit = lower.startsWith(" nawyk ");
+  const type: QuickAdd["type"] = isBlock
     ? "block"
-    : nawyk
+    : isHabit
       ? "habit"
-      : /bieg/.test(maly)
+      : /bieg/.test(lower)
         ? "run"
-        : /siłown|silown|trening/.test(maly)
+        : /siłown|silown|trening/.test(lower)
           ? "gym"
           : activity
             ? "other"
-            : slowo("sen")
+            : hasWord("sen")
               ? "sleep"
               : template
                 ? "gym"
@@ -94,7 +93,7 @@ export function parseQuickAdd(
     .replace(/^\s*(blok|nawyk)(\s+|$)/i, "")
     .replace(/(\d{1,2}(:\d{2})?)\s?[–-]\s?(\d{1,2}(:\d{2})?)|\d{1,2}:\d{2}/g, "")
     .split(/\s+/)
-    .filter((s) => s !== "" && s.toLowerCase() !== "jutro" && s.toLowerCase() !== "dziś" && !DNI.some(([d]) => d === s.toLowerCase()))
+    .filter((s) => s !== "" && s.toLowerCase() !== "jutro" && s.toLowerCase() !== "dziś" && !WEEKDAYS.some(([d]) => d === s.toLowerCase()))
     .join(" ");
 
   return {

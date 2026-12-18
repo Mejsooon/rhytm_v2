@@ -1,7 +1,7 @@
 "use client";
 
-// „Z szablonu dnia” (spec, Decyzja 6): bloki z tego samego dnia tygodnia sprzed 7 dni, domyślnie wszystkie;
-// „Wstaw (N)” tworzy bloki jednorazowe dziś (insertFromTemplate), toast z „Cofnij” usuwa je z powrotem.
+// Blocks from the same weekday 7 days earlier, all selected by default. Inserting creates one-off blocks today
+// (insertFromTemplate), and "Cofnij" in the toast deletes them.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
@@ -21,9 +21,8 @@ import { blocksCountLabel } from "./model";
 import { insertFromTemplate } from "./status-actions";
 import { PASTEL } from "./today-stats";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-// „jak w zeszły wtorek” (indeks 0 = pn)
-const ZESZLY = ["zeszły poniedziałek", "zeszły wtorek", "zeszłą środę", "zeszły czwartek", "zeszły piątek", "zeszłą sobotę", "zeszłą niedzielę"];
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const LAST_WEEKDAYS = ["zeszły poniedziałek", "zeszły wtorek", "zeszłą środę", "zeszły czwartek", "zeszły piątek", "zeszłą sobotę", "zeszłą niedzielę"];
 
 export function TemplateDialog({
   items,
@@ -41,35 +40,35 @@ export function TemplateDialog({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const [wybrane, setWybrane] = useState<string[]>(() => items.map((i) => i.blockId + i.date));
-  const [zajete, setZajete] = useState(false);
-  const godz = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
-  const kolor = (categoryId: string | null) => {
-    const k = categories.find((c) => c.id === categoryId);
-    return k ? (PASTEL[k.color.toLowerCase()] ?? "#c4c4cc") : "#c4c4cc";
+  const [selected, setSelected] = useState<string[]>(() => items.map((i) => i.blockId + i.date));
+  const [submitting, setSubmitting] = useState(false);
+  const time = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
+  const colorOf = (categoryId: string | null) => {
+    const category = categories.find((c) => c.id === categoryId);
+    return category ? (PASTEL[category.color.toLowerCase()] ?? "#c4c4cc") : "#c4c4cc";
   };
-  const n = wybrane.length;
+  const n = selected.length;
 
-  async function wstaw() {
-    setZajete(true);
-    const w = await insertFromTemplate({
-      items: items.filter((i) => wybrane.includes(i.blockId + i.date)).map((i) => ({ blockId: i.blockId, date: i.date })),
+  async function insert() {
+    setSubmitting(true);
+    const result = await insertFromTemplate({
+      items: items.filter((i) => selected.includes(i.blockId + i.date)).map((i) => ({ blockId: i.blockId, date: i.date })),
     }).catch(() => null);
-    setZajete(false);
-    if (!w?.ok) {
-      toast.error(w?.message ?? BLAD_ZAPISU);
+    setSubmitting(false);
+    if (!result?.ok) {
+      toast.error(result?.message ?? SAVE_ERROR);
       return;
     }
     onClose();
-    toast(`Wstawiono ${blocksCountLabel(w.ids.length)} z szablonu „${weekdayName}”`, {
+    toast(`Wstawiono ${blocksCountLabel(result.ids.length)} z szablonu „${weekdayName}”`, {
       duration: 6000,
       action: {
         label: "Cofnij",
         onClick: () =>
           void Promise.all(
-            w.ids.map((id) => changeOccurrence({ blockId: id, date: today, scope: "this", delete: true, discard: true }).catch(() => null)),
-          ).then((wyniki) => {
-            if (wyniki.some((x) => !x?.ok)) toast.error(BLAD_ZAPISU);
+            result.ids.map((id) => changeOccurrence({ blockId: id, date: today, scope: "this", delete: true, discard: true }).catch(() => null)),
+          ).then((results) => {
+            if (results.some((x) => !x?.ok)) toast.error(SAVE_ERROR);
             router.refresh();
           }),
       },
@@ -82,12 +81,12 @@ export function TemplateDialog({
       <DialogContent className="flex w-[480px] flex-col gap-2.5 p-6 sm:max-w-[480px]">
         <DialogTitle className="text-lg leading-6 font-medium tracking-[-.01em]">{`Szablon „${weekdayName}”`}</DialogTitle>
         <DialogPrimitive.Description className="m-0 mb-1.5 text-sm text-[#6b6b73]">
-          {`${blocksCountLabel(items.length)} jak w ${ZESZLY[weekdayOf(today) - 1]}. Wybierz, które wstawić.`}
+          {`${blocksCountLabel(items.length)} jak w ${LAST_WEEKDAYS[weekdayOf(today) - 1]}. Wybierz, które wstawić.`}
         </DialogPrimitive.Description>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {items.map((i) => {
             const id = i.blockId + i.date;
-            const on = wybrane.includes(id);
+            const on = selected.includes(id);
             return (
               <li key={id} className="flex items-center gap-2.5 text-sm">
                 <button
@@ -95,14 +94,14 @@ export function TemplateDialog({
                   className={CK}
                   aria-pressed={on}
                   aria-label={`${on ? "Odznacz" : "Zaznacz"}: ${i.title}`}
-                  onClick={() => setWybrane(on ? wybrane.filter((x) => x !== id) : [...wybrane, id])}
+                  onClick={() => setSelected(on ? selected.filter((x) => x !== id) : [...selected, id])}
                 >
                   <Check size={14} aria-hidden="true" />
                 </button>
                 <span className="w-[92px] font-mono text-[12.5px] text-[#52525b] tabular-nums">
-                  {godz(i.startMin)}–{godz(i.startMin + i.durationMin)}
+                  {time(i.startMin)}–{time(i.startMin + i.durationMin)}
                 </span>
-                <i aria-hidden="true" className="size-2 flex-none rounded-[3px]" style={{ background: kolor(i.categoryId) }} />
+                <i aria-hidden="true" className="size-2 flex-none rounded-[3px]" style={{ background: colorOf(i.categoryId) }} />
                 <span className="truncate">{i.title}</span>
               </li>
             );
@@ -112,7 +111,7 @@ export function TemplateDialog({
           <Button variant="outline" onClick={onClose}>
             Anuluj
           </Button>
-          <Button onClick={() => void wstaw()} disabled={n === 0 || zajete}>
+          <Button onClick={() => void insert()} disabled={n === 0 || submitting}>
             {`Wstaw (${n})`}
           </Button>
         </div>

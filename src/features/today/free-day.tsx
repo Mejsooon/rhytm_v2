@@ -1,8 +1,7 @@
 "use client";
 
-// Belki trybów nad tabelą „Przebiegu dnia” (CMTodayFlow: .ban, .ban-l; spec makiety §4, spec Decyzje 5–6):
-// wieczór („Czas na podsumowanie” / „Dzień podsumowany”) i dzień wolny („Wolny dzień”, „Z szablonu dnia”,
-// „Podpowiedzi na dziś” z „Na dziś ⇄ Dodane”). Dzień wolny sam zapisuje zmiany i pokazuje toasty z „Cofnij”.
+// The mode banners above "Przebieg dnia": evening and free day. The free day saves its changes itself and shows toasts
+// with "Cofnij".
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -24,8 +23,8 @@ import { TemplateDialog } from "./template-dialog";
 import { PASTEL } from "./today-stats";
 import type { templateBlocks } from "./flow-model";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-const BELKA = "mx-6 mb-2 rounded-lg border px-4 py-3.5";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const BANNER = "mx-6 mb-2 rounded-lg border px-4 py-3.5";
 const BTN = "h-9 rounded-md px-4";
 
 export function EveningBanner({
@@ -35,34 +34,31 @@ export function EveningBanner({
   tomorrow,
   onSummary,
 }: {
-  // „22:05”
   clock: string;
   pending: number;
-  // Posiłki z dziś bez odhaczenia
   meals: number;
-  // Pierwszy jutrzejszy blok („Jutro o 07:00: Poranna rutyna.”)
   tomorrow: { time: string; title: string } | null;
   onSummary: () => void;
 }) {
-  const gotowe = pending + meals === 0;
-  const ile = pendingLabel(pending, meals);
-  const czeka = `${ile[0].toLocaleUpperCase("pl")}${ile.slice(1)}. Zajmie to minutę.`;
+  const settled = pending + meals === 0;
+  const label = pendingLabel(pending, meals);
+  const pendingText = `${label[0].toLocaleUpperCase("pl")}${label.slice(1)}. Zajmie to minutę.`;
   return (
     <div
       className={cn(
-        BELKA,
-        gotowe ? "border-[rgba(63,115,80,.3)] bg-[rgba(63,115,80,.06)]" : "border-[rgba(208,104,42,.3)] bg-[rgba(208,104,42,.05)]",
+        BANNER,
+        settled ? "border-[rgba(63,115,80,.3)] bg-[rgba(63,115,80,.06)]" : "border-[rgba(208,104,42,.3)] bg-[rgba(208,104,42,.05)]",
       )}
     >
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-col gap-0.5">
-          <span className={cn("kk", gotowe ? "text-[#2f5239]" : "text-[#b45309]")}>Koniec dnia · {clock}</span>
-          <b className="text-base font-semibold tracking-[-.01em]">{gotowe ? "Dzień podsumowany" : "Czas na podsumowanie"}</b>
+          <span className={cn("kk", settled ? "text-[#2f5239]" : "text-[#b45309]")}>Koniec dnia · {clock}</span>
+          <b className="text-base font-semibold tracking-[-.01em]">{settled ? "Dzień podsumowany" : "Czas na podsumowanie"}</b>
           <p className="m-0 text-[13.5px] text-[#52525b]">
-            {gotowe ? `Dobranoc.${tomorrow ? ` Jutro o ${tomorrow.time}: ${tomorrow.title}.` : ""}` : czeka}
+            {settled ? `Dobranoc.${tomorrow ? ` Jutro o ${tomorrow.time}: ${tomorrow.title}.` : ""}` : pendingText}
           </p>
         </div>
-        {!gotowe && (
+        {!settled && (
           <Button className={cn(BTN, "shadow-none")} onClick={onSummary}>
             Podsumuj dzień
           </Button>
@@ -96,78 +92,78 @@ export function FreeDayBanner({
   weekStart: "mon" | "sun";
   categories: CategoryRow[];
   templates: ReturnType<typeof templateBlocks>;
-  // „Wtorek”
   weekdayName: string;
   onAdd: () => void;
 }) {
   const router = useRouter();
-  // Podpowiedzi liczone raz: po „Na dziś” blok jest już dziś i model by go nie zaproponował, a wiersz ma zostać z „Dodane”
-  const [podpowiedzi] = useState(() =>
+  // Suggestions are computed once: after "Na dziś" the block is already on today and the model would not suggest it,
+  // but the row has to stay with "Dodane"
+  const [suggestions] = useState(() =>
     todaySuggestions({ blocks, habits, checks, weekStart, today, nowMin }).map((s) => ({
       s,
       b: blocks.find((b) => b.key === s.key) ?? null,
-      seria: occurrences.find((o) => o.key === s.key)?.recurring ?? false,
+      isSeries: occurrences.find((o) => o.key === s.key)?.recurring ?? false,
     })),
   );
-  // Dodane z tej sesji: „Cofnij” dla każdej podpowiedzi
-  const [dodane, setDodane] = useState<Record<string, () => Promise<ActionResult>>>({});
-  const [szablon, setSzablon] = useState(false);
-  const [zajete, setZajete] = useState<string | null>(null);
+  // Added in this session: the undo of each suggestion
+  const [added, setAdded] = useState<Record<string, () => Promise<ActionResult>>>({});
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
-  const godz = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
-  const zostalo = Math.max(0, 1380 - nowMin);
-  const ile = `${Math.floor(zostalo / 60) ? `${Math.floor(zostalo / 60)} h ` : ""}${zostalo % 60} min`;
-  const kolor = (categoryId: string | null, nawyk: boolean) => {
-    if (nawyk) return "#3f7350";
-    const k = categories.find((c) => c.id === categoryId);
-    return k ? (PASTEL[k.color.toLowerCase()] ?? "#c4c4cc") : "#c4c4cc";
+  const time = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
+  const minutesLeft = Math.max(0, 1380 - nowMin);
+  const timeLeft = `${Math.floor(minutesLeft / 60) ? `${Math.floor(minutesLeft / 60)} h ` : ""}${minutesLeft % 60} min`;
+  const colorOf = (categoryId: string | null, isHabit: boolean) => {
+    if (isHabit) return "#3f7350";
+    const category = categories.find((c) => c.id === categoryId);
+    return category ? (PASTEL[category.color.toLowerCase()] ?? "#c4c4cc") : "#c4c4cc";
   };
 
-  // Toast przekazuje odwrotność wprost: jego domknięcie ma stan sprzed dodania, a belka mogła już zniknąć
-  async function cofnij(key: string, tytul: string, odwrot = dodane[key]) {
-    if (!odwrot) return;
-    setZajete(key);
-    const w = await odwrot().catch(() => null);
-    setZajete(null);
-    if (!w?.ok) {
-      toast.error(w?.message ?? BLAD_ZAPISU);
+  // The toast passes the undo directly: its closure holds the state from before adding, and the banner may be gone
+  async function undo(key: string, title: string, revert = added[key]) {
+    if (!revert) return;
+    setBusyKey(key);
+    const result = await revert().catch(() => null);
+    setBusyKey(null);
+    if (!result?.ok) {
+      toast.error(result?.message ?? SAVE_ERROR);
       return;
     }
-    setDodane((d) => {
-      const reszta = { ...d };
-      delete reszta[key];
-      return reszta;
+    setAdded((d) => {
+      const rest = { ...d };
+      delete rest[key];
+      return rest;
     });
-    toast(`„${tytul}” usunięte z dziś`, { duration: 6000 });
+    toast(`„${title}” usunięte z dziś`, { duration: 6000 });
     router.refresh();
   }
 
-  async function naDzis(p: (typeof podpowiedzi)[number]) {
-    const { s, b, seria } = p;
-    setZajete(s.key);
-    let odwrot: (() => Promise<ActionResult>) | null = null;
+  async function moveToToday(p: (typeof suggestions)[number]) {
+    const { s, b, isSeries } = p;
+    setBusyKey(s.key);
+    let revert: (() => Promise<ActionResult>) | null = null;
     if (s.block && b) {
-      const w = await moveOccurrence({ ...s.block, to: { date: today, startMin: s.startMin }, scope: "all" }).catch(() => null);
-      if (w?.ok) {
-        const blok = s.block;
-        const poprzedni = {
+      const result = await moveOccurrence({ ...s.block, to: { date: today, startMin: s.startMin }, scope: "all" }).catch(() => null);
+      if (result?.ok) {
+        const block = s.block;
+        const previous = {
           status: b.status === "done" || b.status === "partial" || b.status === "missed" ? b.status : null,
           reason: b.reason,
           decidedAt: b.decidedAt,
           moves: b.moves,
           movedAt: b.movedAt,
         };
-        // Wystąpienie serii zachowuje klucz, blok jednorazowy dostaje dzisiejszą datę
-        odwrot = () =>
+        // A series occurrence keeps its key, a one-off block gets today's date
+        revert = () =>
           restoreOccurrence({
-            blockId: blok.blockId,
-            date: seria ? blok.date : today,
+            blockId: block.blockId,
+            date: isSeries ? block.date : today,
             to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin },
-            status: poprzedni,
+            status: previous,
           });
-      } else toast.error(w?.message ?? BLAD_ZAPISU);
+      } else toast.error(result?.message ?? SAVE_ERROR);
     } else {
-      const w = await createBlock({
+      const result = await createBlock({
         title: s.title,
         categoryId: null,
         date: today,
@@ -177,31 +173,31 @@ export function FreeDayBanner({
         note: "",
         remind: true,
       }).catch(() => null);
-      if (w?.ok && w.id) {
-        const id = w.id;
-        odwrot = () => changeOccurrence({ blockId: id, date: today, scope: "this", delete: true, discard: true });
-      } else toast.error((w && !w.ok && w.message) || BLAD_ZAPISU);
+      if (result?.ok && result.id) {
+        const id = result.id;
+        revert = () => changeOccurrence({ blockId: id, date: today, scope: "this", delete: true, discard: true });
+      } else toast.error((result && !result.ok && result.message) || SAVE_ERROR);
     }
-    setZajete(null);
-    if (!odwrot) return;
-    const cofniecie = odwrot;
-    setDodane((d) => ({ ...d, [s.key]: cofniecie }));
-    toast(`„${s.title}” na dziś, ${godz(s.startMin)}–${godz(s.startMin + s.durationMin)}`, {
+    setBusyKey(null);
+    if (!revert) return;
+    const revertAdded = revert;
+    setAdded((d) => ({ ...d, [s.key]: revertAdded }));
+    toast(`„${s.title}” na dziś, ${time(s.startMin)}–${time(s.startMin + s.durationMin)}`, {
       duration: 6000,
-      action: { label: "Cofnij", onClick: () => void cofnij(s.key, s.title, cofniecie) },
+      action: { label: "Cofnij", onClick: () => void undo(s.key, s.title, revertAdded) },
     });
     router.refresh();
   }
 
   return (
-    <div className={cn(BELKA, "border-black/[.07] bg-black/[.02]")}>
+    <div className={cn(BANNER, "border-black/[.07] bg-black/[.02]")}>
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-col gap-0.5">
-          <span className="kk">Dziś bez bloków · {godz(nowMin)}</span>
+          <span className="kk">Dziś bez bloków · {time(nowMin)}</span>
           <b className="text-base font-semibold tracking-[-.01em]">Wolny dzień</b>
           <p className="m-0 text-[13.5px] text-[#52525b]">
-            {zostalo > 0
-              ? `Nic nie zaplanowane. Odpocznij albo wstaw coś w wolny czas — od teraz do 23:00 masz ${ile}.`
+            {minutesLeft > 0
+              ? `Nic nie zaplanowane. Odpocznij albo wstaw coś w wolny czas — od teraz do 23:00 masz ${timeLeft}.`
               : "Nic nie zaplanowane. Odpocznij."}
           </p>
         </div>
@@ -209,34 +205,34 @@ export function FreeDayBanner({
           <Button className={cn(BTN, "shadow-none")} onClick={onAdd}>
             Dodaj blok
           </Button>
-          <Button variant="outline" className={BTN} disabled={templates.length === 0} onClick={() => setSzablon(true)}>
+          <Button variant="outline" className={BTN} disabled={templates.length === 0} onClick={() => setTemplateOpen(true)}>
             Z szablonu dnia
           </Button>
         </div>
       </div>
-      {podpowiedzi.length > 0 && (
+      {suggestions.length > 0 && (
         <>
           <span className="kk mt-3.5 mb-1.5 block">Podpowiedzi na dziś</span>
           <ul className="m-0 flex list-none flex-col border-t border-black/[.07] p-0">
-            {podpowiedzi.map((p) => {
-              const on = p.s.key in dodane;
+            {suggestions.map((p) => {
+              const on = p.s.key in added;
               return (
                 <li
                   key={p.s.key}
                   className="grid min-h-11 grid-cols-[8px_minmax(0,180px)_minmax(0,1fr)_auto] items-center gap-3 border-b border-black/[.07] text-sm last:border-b-0"
                 >
-                  <i aria-hidden="true" className="size-2 rounded-[3px]" style={{ background: kolor(p.s.categoryId, p.s.habitId !== null) }} />
+                  <i aria-hidden="true" className="size-2 rounded-[3px]" style={{ background: colorOf(p.s.categoryId, p.s.habitId !== null) }} />
                   <b className="truncate font-medium">{p.s.title}</b>
                   <span className={cn("font-mono text-xs text-muted-foreground", on && "text-[#2f5239]")}>
-                    {on ? `dodane na dziś · ${godz(p.s.startMin)}–${godz(p.s.startMin + p.s.durationMin)}` : p.s.meta}
+                    {on ? `dodane na dziś · ${time(p.s.startMin)}–${time(p.s.startMin + p.s.durationMin)}` : p.s.meta}
                   </span>
                   <Button
                     variant="outline"
                     size="sm"
                     aria-pressed={on}
-                    disabled={zajete === p.s.key}
+                    disabled={busyKey === p.s.key}
                     className="h-8 px-3 aria-pressed:border-[rgba(63,115,80,.35)] aria-pressed:bg-[rgba(63,115,80,.08)] aria-pressed:text-[#2f5239]"
-                    onClick={() => void (on ? cofnij(p.s.key, p.s.title) : naDzis(p))}
+                    onClick={() => void (on ? undo(p.s.key, p.s.title) : moveToToday(p))}
                   >
                     {on ? "Dodane" : "Na dziś"}
                   </Button>
@@ -246,14 +242,14 @@ export function FreeDayBanner({
           </ul>
         </>
       )}
-      {szablon && (
+      {templateOpen && (
         <TemplateDialog
           items={templates}
           categories={categories}
           clock={clock}
           today={today}
           weekdayName={weekdayName}
-          onClose={() => setSzablon(false)}
+          onClose={() => setTemplateOpen(false)}
         />
       )}
     </div>

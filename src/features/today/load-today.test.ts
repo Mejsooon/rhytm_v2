@@ -2,28 +2,28 @@ import { describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 import { loadToday } from "./load-today";
 
-type Wynik = Parameters<typeof fakeTable>[0] & { count?: number };
+type Result = Parameters<typeof fakeTable>[0] & { count?: number };
 
-// Atrapa klienta: każde `from(tabela)` tworzy nowe zapytanie (kolejne wywołania tej samej
-// tabeli dostają kolejne wyniki z listy), a wszystkie zapytania są zapamiętane do asercji.
-function klient(tabele: Record<string, Wynik[]>) {
-  const zapytania: { tabela: string; q: ReturnType<typeof fakeTable> }[] = [];
-  const licznik: Record<string, number> = {};
+// Fake client: each `from(table)` makes a new query (later calls for the same table get later results from the list),
+// and all queries are kept for assertions.
+function fakeClient(tables: Record<string, Result[]>) {
+  const queries: { table: string; q: ReturnType<typeof fakeTable> }[] = [];
+  const callCounts: Record<string, number> = {};
   const supabase = {
-    from: (tabela: string) => {
-      const i = licznik[tabela] ?? 0;
-      licznik[tabela] = i + 1;
-      const lista = tabele[tabela] ?? [];
-      const wynik = lista[Math.min(i, lista.length - 1)] ?? { data: [] };
-      const q = fakeTable(wynik as never);
-      zapytania.push({ tabela, q });
+    from: (table: string) => {
+      const i = callCounts[table] ?? 0;
+      callCounts[table] = i + 1;
+      const list = tables[table] ?? [];
+      const result = list[Math.min(i, list.length - 1)] ?? { data: [] };
+      const q = fakeTable(result as never);
+      queries.push({ table, q });
       return q;
     },
   } as never;
-  return { supabase, zapytania };
+  return { supabase, queries };
 }
 
-const PROFIL = {
+const PROFILE = {
   single: {
     timezone: "Europe/Warsaw",
     week_start: "mon",
@@ -40,10 +40,10 @@ const PROFIL = {
   },
 };
 
-// Czwartek 19.11.2026, 11:30 w Warszawie
-const TERAZ = new Date("2026-11-19T10:30:00Z");
+// Thursday 19.11.2026, 11:30 in Warsaw
+const NOW = new Date("2026-11-19T10:30:00Z");
 
-const zadanie = (o: Record<string, unknown>) => ({
+const task = (o: Record<string, unknown>) => ({
   id: "t",
   user_id: "u1",
   title: "z",
@@ -55,7 +55,7 @@ const zadanie = (o: Record<string, unknown>) => ({
   ...o,
 });
 
-const sesja = (o: Record<string, unknown>) => ({
+const session = (o: Record<string, unknown>) => ({
   id: "s1",
   user_id: "u1",
   type: "gym",
@@ -73,14 +73,14 @@ const sesja = (o: Record<string, unknown>) => ({
 });
 
 describe("loadToday", () => {
-  it("składa profil, dziś, teraz i początek tygodnia wg week_start", async () => {
-    // Drugie zapytanie profilu (potwierdzanie bloków) bez wiersza → domyślne
-    const { supabase } = klient({ profiles: [PROFIL, { data: null }] });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik.today).toBe("2026-11-19");
-    expect(wynik.nowMin).toBe(11 * 60 + 30);
-    expect(wynik.weekStartDate).toBe("2026-11-16");
-    expect(wynik.profile).toEqual({
+  it("puts together the profile, today, now and the week start by week_start", async () => {
+    // The second profile query (confirmation settings) without a row → defaults
+    const { supabase } = fakeClient({ profiles: [PROFILE, { data: null }] });
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result.today).toBe("2026-11-19");
+    expect(result.nowMin).toBe(11 * 60 + 30);
+    expect(result.weekStartDate).toBe("2026-11-16");
+    expect(result.profile).toEqual({
       timezone: "Europe/Warsaw",
       weekStart: "mon",
       clock: "24",
@@ -101,15 +101,15 @@ describe("loadToday", () => {
     });
   });
 
-  it("mapuje potwierdzanie bloków z profilu", async () => {
-    const { supabase } = klient({
+  it("maps the block confirmation settings from the profile", async () => {
+    const { supabase } = fakeClient({
       profiles: [
-        PROFIL,
+        PROFILE,
         { single: { confirm_ask: false, evening_summary: false, evening_summary_min: 1200, auto_routines: false } },
       ],
     });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik.profile).toMatchObject({
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result.profile).toMatchObject({
       confirmAsk: false,
       eveningSummary: false,
       eveningSummaryMin: 1200,
@@ -117,12 +117,12 @@ describe("loadToday", () => {
     });
   });
 
-  it("brak kolumn potwierdzania (wdrożenie przed migracją) → domyślne, bez błędu ekranu", async () => {
-    const { supabase } = klient({
-      profiles: [PROFIL, { error: { message: "column profiles.confirm_ask does not exist" } }],
+  it("missing confirmation columns (deploy before the migration) → defaults, no screen error", async () => {
+    const { supabase } = fakeClient({
+      profiles: [PROFILE, { error: { message: "column profiles.confirm_ask does not exist" } }],
     });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik.profile).toMatchObject({
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result.profile).toMatchObject({
       confirmAsk: true,
       eveningSummary: true,
       eveningSummaryMin: 1260,
@@ -130,86 +130,86 @@ describe("loadToday", () => {
     });
   });
 
-  it("domyślny cel km to 25, gdy profil go nie ma", async () => {
-    const { supabase } = klient({
-      profiles: [{ single: { ...PROFIL.single, weekly_km_goal: null } }],
+  it("the default km goal is 25 when the profile has none", async () => {
+    const { supabase } = fakeClient({
+      profiles: [{ single: { ...PROFILE.single, weekly_km_goal: null } }],
     });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik.profile.weeklyKmGoal).toBe(25);
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result.profile.weeklyKmGoal).toBe(25);
   });
 
-  it("tydzień od niedzieli, gdy week_start = sun", async () => {
-    const { supabase } = klient({
-      profiles: [{ single: { ...PROFIL.single, week_start: "sun" } }],
+  it("the week starts on Sunday when week_start = sun", async () => {
+    const { supabase } = fakeClient({
+      profiles: [{ single: { ...PROFILE.single, week_start: "sun" } }],
     });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik.weekStartDate).toBe("2026-11-15");
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result.weekStartDate).toBe("2026-11-15");
   });
 
-  it("zakresy zapytań to poprzedni i bieżący miesiąc plus tydzień, a każde zapytanie jest filtrowane user_id", async () => {
-    const { supabase, zapytania } = klient({ profiles: [PROFIL] });
-    await loadToday(supabase, "u1", TERAZ);
+  it("queries cover the previous and current month plus the week, and each is filtered by user_id", async () => {
+    const { supabase, queries } = fakeClient({ profiles: [PROFILE] });
+    await loadToday(supabase, "u1", NOW);
 
-    for (const { tabela, q } of zapytania) {
-      expect(q.eq, `tabela ${tabela}`).toHaveBeenCalledWith("user_id", "u1");
+    for (const { table, q } of queries) {
+      expect(q.eq, `tabela ${table}`).toHaveBeenCalledWith("user_id", "u1");
     }
 
-    const odhaczenia = zapytania.find((z) => z.tabela === "habit_checks")!.q;
-    // Odhaczenia bez granic dat — seria nawyku potrzebuje całej historii
-    expect(odhaczenia.gte).not.toHaveBeenCalled();
-    expect(odhaczenia.lte).not.toHaveBeenCalled();
-    const sen = zapytania.find((z) => z.tabela === "sleep_logs")!.q;
-    expect(sen.gte).toHaveBeenCalledWith("date", "2026-09-20");
-    expect(sen.lte).toHaveBeenCalledWith("date", "2026-11-22");
-    const blokiTydzien = zapytania.filter((z) => z.tabela === "blocks")[0].q;
-    // Okno: od początku poprzedniego miesiąca do końca bieżącego (podsumowanie „Miesiąc”)
-    expect(blokiTydzien.lte).toHaveBeenCalledWith(
+    const checks = queries.find((query) => query.table === "habit_checks")!.q;
+    // Checks without date limits: a habit streak needs the whole history
+    expect(checks.gte).not.toHaveBeenCalled();
+    expect(checks.lte).not.toHaveBeenCalled();
+    const sleep = queries.find((query) => query.table === "sleep_logs")!.q;
+    expect(sleep.gte).toHaveBeenCalledWith("date", "2026-09-20");
+    expect(sleep.lte).toHaveBeenCalledWith("date", "2026-11-22");
+    const weekBlocks = queries.filter((query) => query.table === "blocks")[0].q;
+    // The window: from the start of the previous month to the end of the current one
+    expect(weekBlocks.lte).toHaveBeenCalledWith(
       "start_local",
       "2026-11-30T23:59:59",
     );
-    expect(blokiTydzien.or).toHaveBeenCalledWith(
+    expect(weekBlocks.or).toHaveBeenCalledWith(
       "recurrence.not.is.null,start_local.gte.2026-10-01T00:00:00",
     );
   });
 
-  it("hasStats: dzień ułożony w onboardingu to jeszcze nowe konto, a wczorajszy blok już nie", async () => {
-    const zBlokiem = async (start_local: string) => {
-      const blok = { id: "b1", title: "Praca", start_local, duration_min: 60, recurrence: null, category_id: null };
-      const { supabase } = klient({ profiles: [PROFIL], blocks: [{ data: [blok] }, { count: 1 }] });
-      const dane = await loadToday(supabase, "u1", TERAZ);
-      return { dane, dzis: dane.today };
+  it("hasStats: a day planned in onboarding is still a new account, yesterday's block is not", async () => {
+    const withBlock = async (start_local: string) => {
+      const block = { id: "b1", title: "Praca", start_local, duration_min: 60, recurrence: null, category_id: null };
+      const { supabase } = fakeClient({ profiles: [PROFILE], blocks: [{ data: [block] }, { count: 1 }] });
+      const data = await loadToday(supabase, "u1", NOW);
+      return { data, today: data.today };
     };
-    const { dane, dzis } = await zBlokiem("2099-01-01T09:00:00");
-    expect(dane.hasStats).toBe(false);
-    expect((await zBlokiem(`${dzis}T09:00:00`)).dane.hasStats).toBe(false);
-    expect((await zBlokiem("2026-11-01T09:00:00")).dane.hasStats).toBe(true);
+    const { data, today } = await withBlock("2099-01-01T09:00:00");
+    expect(data.hasStats).toBe(false);
+    expect((await withBlock(`${today}T09:00:00`)).data.hasStats).toBe(false);
+    expect((await withBlock("2026-11-01T09:00:00")).data.hasStats).toBe(true);
   });
 
-  it("hasStats: niezapisany wpis siłowni się nie liczy", async () => {
-    const { supabase, zapytania } = klient({ profiles: [PROFIL] });
-    await loadToday(supabase, "u1", TERAZ);
-    const licznik = zapytania.find((z) => z.tabela === "sport_sessions" && z.q.select.mock.calls[0]?.[1]?.count === "exact");
-    expect(licznik?.q.eq).toHaveBeenCalledWith("draft", false);
+  it("hasStats: an unsaved gym log does not count", async () => {
+    const { supabase, queries } = fakeClient({ profiles: [PROFILE] });
+    await loadToday(supabase, "u1", NOW);
+    const countQuery = queries.find((query) => query.table === "sport_sessions" && query.q.select.mock.calls[0]?.[1]?.count === "exact");
+    expect(countQuery?.q.eq).toHaveBeenCalledWith("draft", false);
   });
 
-  it("zwraca śledzone sporty z domyślnymi i z profilu", async () => {
-    const { supabase } = klient({ profiles: [PROFIL] });
-    const domyslne = await loadToday(supabase, "u1", TERAZ);
-    expect(domyslne.tracked).toEqual({
+  it("returns tracked sports with the defaults and from the profile", async () => {
+    const { supabase } = fakeClient({ profiles: [PROFILE] });
+    const defaults = await loadToday(supabase, "u1", NOW);
+    expect(defaults.tracked).toEqual({
       run: { on: true, goal: null },
       gym: { on: true, goal: null },
     });
-    const { supabase: s2 } = klient({
-      profiles: [{ single: { ...PROFIL.single, tracked_sports: { "pole dance": { on: true, goal: 2 }, run: { on: false, goal: null } } } }],
+    const { supabase: s2 } = fakeClient({
+      profiles: [{ single: { ...PROFILE.single, tracked_sports: { "pole dance": { on: true, goal: 2 }, run: { on: false, goal: null } } } }],
     });
-    const wlasne = await loadToday(s2, "u1", TERAZ);
-    expect(wlasne.tracked.run.on).toBe(false);
-    expect(wlasne.tracked["pole dance"]).toEqual({ on: true, goal: 2 });
+    const custom = await loadToday(s2, "u1", NOW);
+    expect(custom.tracked.run.on).toBe(false);
+    expect(custom.tracked["pole dance"]).toEqual({ on: true, goal: 2 });
   });
 
-  it("occurrences: wystąpienia bloków z całego okna danych", async () => {
-    const { supabase } = klient({
-      profiles: [PROFIL],
+  it("occurrences: block occurrences of the whole data window", async () => {
+    const { supabase } = fakeClient({
+      profiles: [PROFILE],
       blocks: [
         {
           data: [
@@ -233,36 +233,36 @@ describe("loadToday", () => {
       tasks: [
         {
           data: [
-            zadanie({ id: "z1", block_id: "b1", occurrence_date: "2026-11-03", due_date: "2026-11-03", done: true }),
-            zadanie({ id: "z2", block_id: "b1", occurrence_date: "2026-11-03", due_date: "2026-11-03", done: false }),
+            task({ id: "z1", block_id: "b1", occurrence_date: "2026-11-03", due_date: "2026-11-03", done: true }),
+            task({ id: "z2", block_id: "b1", occurrence_date: "2026-11-03", due_date: "2026-11-03", done: false }),
           ],
         },
       ],
     });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik.occurrences.map((o) => [o.blockId, o.date])).toEqual([["b1", "2026-11-03"]]);
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result.occurrences.map((o) => [o.blockId, o.date])).toEqual([["b1", "2026-11-03"]]);
   });
 
-  it("zadania: jedno zapytanie, bez zaległych i bez daty", async () => {
-    const { supabase, zapytania } = klient({
-      profiles: [PROFIL],
+  it("tasks: one query, without overdue and undated ones", async () => {
+    const { supabase, queries } = fakeClient({
+      profiles: [PROFILE],
       tasks: [
         {
           data: [
-            zadanie({ id: "t-tydz", due_date: "2026-11-18" }),
-            zadanie({ id: "t-czw", due_date: "2026-11-19" }),
+            task({ id: "t-week", due_date: "2026-11-18" }),
+            task({ id: "t-thu", due_date: "2026-11-19" }),
           ],
         },
       ],
     });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik.tasks.map((t) => t.id).sort()).toEqual(["t-czw", "t-tydz"]);
-    expect(zapytania.filter((z) => z.tabela === "tasks")).toHaveLength(1);
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result.tasks.map((t) => t.id).sort()).toEqual(["t-thu", "t-week"]);
+    expect(queries.filter((query) => query.table === "tasks")).toHaveLength(1);
   });
 
-  it("nawyki z odhaczeniami tygodnia zamienione na mapę, sen z tygodnia", async () => {
-    const { supabase } = klient({
-      profiles: [PROFIL],
+  it("habits with the week's checks turned into a map, sleep of the week", async () => {
+    const { supabase } = fakeClient({
+      profiles: [PROFILE],
       habits: [
         {
           data: [
@@ -313,15 +313,15 @@ describe("loadToday", () => {
         },
       ],
     });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik.habits).toHaveLength(1);
-    expect(wynik.habits[0].schedules[0].type).toBe("daily");
-    expect([...(wynik.checks.get("h1") ?? [])]).toEqual([
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result.habits).toHaveLength(1);
+    expect(result.habits[0].schedules[0].type).toBe("daily");
+    expect([...(result.checks.get("h1") ?? [])]).toEqual([
       "2026-10-05",
       "2026-11-17",
       "2026-11-18",
     ]);
-    expect(wynik.sleepLogs).toEqual([
+    expect(result.sleepLogs).toEqual([
       {
         date: "2026-11-19",
         sleptAt: "23:00",
@@ -333,43 +333,43 @@ describe("loadToday", () => {
     ]);
   });
 
-  it("nawyki mają powiązania z blokami, a ilości daty (od wczoraj: wczorajszy blok bywa na Dziś)", async () => {
-    const { supabase, zapytania } = klient({
-      profiles: [PROFIL],
+  it("habits have links to blocks, and amounts have dates (from yesterday: yesterday's block can be on Today)", async () => {
+    const { supabase, queries } = fakeClient({
+      profiles: [PROFILE],
       habits: [{ data: [{ id: "h1", name: "Woda", remind_at: null, show_on_today: true, created_at: "", goal_qty: 2 }] }],
       habit_blocks: [{ data: [{ habit_id: "h1", block_id: "b1", valid_from: "2026-11-01", valid_to: null }] }],
       habit_progress: [{ data: [{ habit_id: "h1", date: "2026-11-18", qty: 1.5 }] }],
     });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik.habits[0].links).toEqual([{ blockId: "b1", from: "2026-11-01", to: null }]);
-    expect(wynik.progress).toEqual([{ habitId: "h1", date: "2026-11-18", qty: 1.5 }]);
-    const ilosci = zapytania.find((z) => z.tabela === "habit_progress")!.q;
-    expect(ilosci.gte).toHaveBeenCalledWith("date", "2026-11-18");
-    expect(ilosci.lte).toHaveBeenCalledWith("date", "2026-11-19");
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result.habits[0].links).toEqual([{ blockId: "b1", from: "2026-11-01", to: null }]);
+    expect(result.progress).toEqual([{ habitId: "h1", date: "2026-11-18", qty: 1.5 }]);
+    const quantities = queries.find((query) => query.table === "habit_progress")!.q;
+    expect(quantities.gte).toHaveBeenCalledWith("date", "2026-11-18");
+    expect(quantities.lte).toHaveBeenCalledWith("date", "2026-11-19");
   });
 
-  it("sport: na Dziś liczymy też treningi ukryte w kalendarzu", async () => {
-    const { supabase } = klient({
-      profiles: [PROFIL],
+  it("sport: Today also counts workouts hidden in the calendar", async () => {
+    const { supabase } = fakeClient({
+      profiles: [PROFILE],
       sport_sessions: [
         {
           data: [
-            sesja({ id: "widoczna" }),
-            sesja({ id: "ukryta", show_in_calendar: false }),
+            session({ id: "visible" }),
+            session({ id: "hidden", show_in_calendar: false }),
           ],
         },
       ],
     });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik.sportItems.map((i) => i.key)).toEqual([
-      "s:widoczna",
-      "s:ukryta",
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result.sportItems.map((i) => i.key)).toEqual([
+      "s:visible",
+      "s:hidden",
     ]);
   });
 
-  it("wystąpienia bloków z dziś i kategorie", async () => {
-    const { supabase } = klient({
-      profiles: [PROFIL],
+  it("today's block occurrences and the categories", async () => {
+    const { supabase } = fakeClient({
+      profiles: [PROFILE],
       blocks: [
         {
           data: [
@@ -392,14 +392,14 @@ describe("loadToday", () => {
       ],
       categories: [{ data: [{ id: "c1", name: "Studia", color: "#123456" }] }],
     });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik.occurrencesToday.map((o) => o.blockId)).toEqual(["b1"]);
-    expect(wynik.categories.map((k) => k.id)).toEqual(["c1"]);
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result.occurrencesToday.map((o) => o.blockId)).toEqual(["b1"]);
+    expect(result.categories.map((k) => k.id)).toEqual(["c1"]);
   });
 
-  it("statusy wystąpień z okna danych, granica historii i pora snu z profilu", async () => {
-    const { supabase, zapytania } = klient({
-      profiles: [{ single: { ...PROFIL.single, block_status_since: "2026-11-10", sleep_bedtime: "23:30:00" } }],
+  it("occurrence statuses of the data window, the history boundary and the bedtime from the profile", async () => {
+    const { supabase, queries } = fakeClient({
+      profiles: [{ single: { ...PROFILE.single, block_status_since: "2026-11-10", sleep_bedtime: "23:30:00" } }],
       block_statuses: [
         {
           data: [
@@ -417,8 +417,8 @@ describe("loadToday", () => {
         },
       ],
     });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik.statuses[0]).toEqual({
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result.statuses[0]).toEqual({
       blockId: "b1",
       date: "2026-11-18",
       status: "done",
@@ -427,16 +427,16 @@ describe("loadToday", () => {
       movedAt: null,
       decidedAt: "2026-11-18T20:00:00Z",
     });
-    expect(wynik.statusSince).toBe("2026-11-10");
-    expect(wynik.profile.sleepBedtime).toBe("23:30");
-    const statusy = zapytania.filter((z) => z.tabela === "block_statuses");
-    expect(statusy).toHaveLength(1);
-    expect(statusy[0].q.gte).toHaveBeenCalledWith("occurrence_date", "2026-10-01");
-    expect(statusy[0].q.lte).toHaveBeenCalledWith("occurrence_date", "2026-11-30");
+    expect(result.statusSince).toBe("2026-11-10");
+    expect(result.profile.sleepBedtime).toBe("23:30");
+    const statuses = queries.filter((query) => query.table === "block_statuses");
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0].q.gte).toHaveBeenCalledWith("occurrence_date", "2026-10-01");
+    expect(statuses[0].q.lte).toHaveBeenCalledWith("occurrence_date", "2026-11-30");
   });
 
-  describe("kartka odnowienia", () => {
-    const STRONA = {
+  describe("renewal card", () => {
+    const PAGE = {
       id: "s",
       hidden: false,
       page_blocks: [
@@ -450,7 +450,7 @@ describe("loadToday", () => {
         },
       ],
     };
-    const wiersz = (id: string, r: string, remind = true) => ({
+    const row = (id: string, r: string, remind = true) => ({
       id,
       values: { n: id, p: { amount: 43, cycle: "month" }, r },
       position: 0,
@@ -459,68 +459,68 @@ describe("loadToday", () => {
       remind,
       money_subscriptions: null,
     });
-    const kartka = async (wiersze: unknown[], strona: object = {}, profil: object = {}) =>
+    const renewalName = async (rows: unknown[], page: object = {}, profile: object = {}) =>
       (
         await loadToday(
-          klient({
-            profiles: [{ single: { ...PROFIL.single, ...profil } }, { data: null }],
-            pages: [{ single: { ...STRONA, ...strona } }, { data: [] }],
-            page_rows: [{ data: wiersze }],
+          fakeClient({
+            profiles: [{ single: { ...PROFILE.single, ...profile } }, { data: null }],
+            pages: [{ single: { ...PAGE, ...page } }, { data: [] }],
+            page_rows: [{ data: rows }],
           }).supabase,
           "u1",
-          TERAZ,
+          NOW,
         )
       ).renewal?.name ?? null;
 
-    it("tylko dziś albo jutro, najbliższa z włączonym przypomnieniem", async () => {
-      expect(await kartka([wiersz("Jutro", "2026-11-20"), wiersz("Dziś", "2026-11-19")])).toBe("Dziś");
-      expect(await kartka([wiersz("Jutro", "2026-11-20"), wiersz("Dziś", "2026-11-19", false)])).toBe("Jutro");
-      expect(await kartka([wiersz("Pojutrze", "2026-11-21")])).toBeNull();
+    it("only today or tomorrow, the nearest one with the reminder on", async () => {
+      expect(await renewalName([row("Jutro", "2026-11-20"), row("Dziś", "2026-11-19")])).toBe("Dziś");
+      expect(await renewalName([row("Jutro", "2026-11-20"), row("Dziś", "2026-11-19", false)])).toBe("Jutro");
+      expect(await renewalName([row("Pojutrze", "2026-11-21")])).toBeNull();
     });
 
-    it("bez kartki, gdy moduł ukryty, wyłączona w ustawieniach albo odczyt się nie udał", async () => {
-      expect(await kartka([wiersz("Dziś", "2026-11-19")], { hidden: true })).toBeNull();
-      expect(await kartka([wiersz("Dziś", "2026-11-19")], {}, { today_show_renewals: false })).toBeNull();
-      const { supabase } = klient({ profiles: [PROFIL], pages: [{ error: { message: "x" } }, { data: [] }] });
-      expect((await loadToday(supabase, "u1", TERAZ)).renewal).toBeNull();
+    it("no card when the module is hidden, it is off in settings or the read failed", async () => {
+      expect(await renewalName([row("Dziś", "2026-11-19")], { hidden: true })).toBeNull();
+      expect(await renewalName([row("Dziś", "2026-11-19")], {}, { today_show_renewals: false })).toBeNull();
+      const { supabase } = fakeClient({ profiles: [PROFILE], pages: [{ error: { message: "x" } }, { data: [] }] });
+      expect((await loadToday(supabase, "u1", NOW)).renewal).toBeNull();
     });
   });
 
-  it("błąd zapytania o statusy rzuca wyjątek", async () => {
-    const { supabase } = klient({
-      profiles: [PROFIL],
-      block_statuses: [{ error: { message: "statusy" } }],
+  it("an error of the statuses query throws", async () => {
+    const { supabase } = fakeClient({
+      profiles: [PROFILE],
+      block_statuses: [{ error: { message: "statuses" } }],
     });
-    await expect(loadToday(supabase, "u1", TERAZ)).rejects.toThrow("statusy");
+    await expect(loadToday(supabase, "u1", NOW)).rejects.toThrow("statuses");
   });
 
-  it("błąd zapytania rzuca wyjątek", async () => {
-    const { supabase } = klient({
-      profiles: [PROFIL],
+  it("a query error throws", async () => {
+    const { supabase } = fakeClient({
+      profiles: [PROFILE],
       habits: [{ error: { message: "boom" } }],
     });
-    await expect(loadToday(supabase, "u1", TERAZ)).rejects.toThrow("boom");
+    await expect(loadToday(supabase, "u1", NOW)).rejects.toThrow("boom");
   });
 });
 
-describe("loadToday: wyjazd", () => {
-  const wyjazd = {
+describe("loadToday: trip", () => {
+  const trip = {
     id: "w1", title: "Tokio", country: "Japonia", route: "WAW → NRT", lat: 35.7, lon: 139.7, tz: "Asia/Tokyo", start_date: "2026-11-18", end_date: "2026-11-25", people: 1, budget: 5000,
     stay: "", stay_address: "", stay_lat: null, stay_lon: null, template: null, color: "#c2410c", in_calendar: true, in_money: true, keep: [], restored: [], packing_seen: false, created_at: "2026-11-01T10:00:00Z", deleted_at: null,
   };
 
-  it("w trakcie liczy dzień, zegar i strefę ekranu u celu", async () => {
-    const { supabase } = klient({ profiles: [PROFIL], trips: [{ data: [wyjazd] }] });
-    // 22:30 w Warszawie to już 20.11, 06:30 w Tokio
-    const wynik = await loadToday(supabase, "u1", new Date("2026-11-19T21:30:00Z"));
-    expect(wynik).toMatchObject({ today: "2026-11-20", nowMin: 390, profile: { timezone: "Asia/Tokyo" }, trip: { shift: "+8 h" } });
+  it("during a trip counts the day, clock and time zone of the screen at the destination", async () => {
+    const { supabase } = fakeClient({ profiles: [PROFILE], trips: [{ data: [trip] }] });
+    // 22:30 in Warsaw is already 20.11, 06:30 in Tokyo
+    const result = await loadToday(supabase, "u1", new Date("2026-11-19T21:30:00Z"));
+    expect(result).toMatchObject({ today: "2026-11-20", nowMin: 390, profile: { timezone: "Asia/Tokyo" }, trip: { shift: "+8 h" } });
   });
 
-  it("błąd odczytu wyjazdu chowa tylko kartę", async () => {
+  it("a trip read error hides only the card", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { supabase } = klient({ profiles: [PROFIL], trips: [{ error: { message: "brak tabeli" } }] });
-    const wynik = await loadToday(supabase, "u1", TERAZ);
-    expect(wynik).toMatchObject({ trip: null, today: "2026-11-19", profile: { timezone: "Europe/Warsaw" } });
+    const { supabase } = fakeClient({ profiles: [PROFILE], trips: [{ error: { message: "brak tabeli" } }] });
+    const result = await loadToday(supabase, "u1", NOW);
+    expect(result).toMatchObject({ trip: null, today: "2026-11-19", profile: { timezone: "Europe/Warsaw" } });
     expect(log).toHaveBeenCalled();
     log.mockRestore();
   });

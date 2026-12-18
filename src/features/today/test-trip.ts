@@ -1,4 +1,4 @@
-// Wyjazd na Dziś do testów: to, co zwraca loadTodayTrip dla podanej chwili (strefa profilu: Warszawa)
+// A trip on Today for tests: what loadTodayTrip returns at the given moment (profile time zone: Warsaw)
 import type { TodayTripData } from "@/features/travel/load-travel";
 import { todayTrip, tripCard, tripEvents, tzShift, type TripData } from "@/features/travel/model";
 import { lisbon, travelBase } from "@/features/travel/test-data";

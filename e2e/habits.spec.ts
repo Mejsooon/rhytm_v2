@@ -343,11 +343,11 @@ test.describe("Dziś: nawyki na dziś (web)", () => {
     await zalozKontoNawykow(page, info.project.name);
     await page.goto("/dzis");
     const nawyki = page
-      .getByTestId("web-dzis")
+      .getByTestId("web-today")
       .getByRole("region", { name: /· Nawyki · / });
 
     await page
-      .getByTestId("web-dzis")
+      .getByTestId("web-today")
       .getByRole("button", { name: "Dodaj nawyk", exact: true })
       .first()
       .click();

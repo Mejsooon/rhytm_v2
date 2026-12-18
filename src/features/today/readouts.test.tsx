@@ -6,8 +6,8 @@ import { trening } from "@/features/calendar/fixtures";
 import { Readouts } from "./readouts";
 import type { TodayData } from "./load-today";
 
-// Czwartek 19.11.2026, 12:00; tydzień od poniedziałku 16.11
-function dane(sportItems: TodayData["sportItems"]): TodayData {
+// Thursday 19.11.2026, 12:00; the week from Monday 16.11
+function todayData(sportItems: TodayData["sportItems"]): TodayData {
   return {
     profile: { kmGoalOn: true, weeklyKmGoal: 25, workoutsGoalOn: false, weeklyWorkoutsGoal: 3, sleepGoalMin: 480 },
     today: "2026-11-19",
@@ -24,12 +24,12 @@ function dane(sportItems: TodayData["sportItems"]): TodayData {
 }
 
 describe("Readouts", () => {
-  it("pominięty dziś trening nie liczy się do km w planie na Dziś", async () => {
-    const bieg = (key: string, date: string, skippedAt: string | null) =>
+  it("a workout missed today does not count in the planned km on Today", async () => {
+    const run = (key: string, date: string, skippedAt: string | null) =>
       trening({ key, date, planned: true, distanceKm: 8, startMin: 18 * 60, durationMin: 60, skippedAt });
     render(
       <Readouts
-        data={dane([bieg("s:a", "2026-11-19", "2026-11-19T08:00:00Z"), bieg("s:b", "2026-11-21", null)])}
+        data={todayData([run("s:a", "2026-11-19", "2026-11-19T08:00:00Z"), run("s:b", "2026-11-21", null)])}
         blocks={[]}
         empty={false}
       />,
@@ -37,7 +37,7 @@ describe("Readouts", () => {
     await userEvent.click(screen.getByText("Bieg · tydz.").closest("[tabindex]")!);
     await userEvent.tab({ shift: true });
     await userEvent.tab();
-    // 25 − 0 przebiegniętych − 8 zaplanowanych (pominięty nie wlicza się)
+    // 25 − 0 run − 8 planned (the missed one is left out)
     expect((await screen.findAllByText(/do celu brakuje 17 km/))[0]).toBeInTheDocument();
   });
 });

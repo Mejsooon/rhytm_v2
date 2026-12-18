@@ -1,9 +1,7 @@
 "use client";
 
-// Stan ekranu Dziś po stronie klienta z optymistycznymi zmianami (wzorzec jak useCalendarStore).
-// Plan dnia („x/y” bloków), dymek bloku i kafelki telefonu liczą się z tych samych `data.tasks`,
-// więc jedno odhaczenie zmienia od razu wszystkie miejsca. Odhaczenia nawyków (web i telefon)
-// zmieniają `data.checks` — listę nawyków, ich wiersze w „Przebiegu dnia” i pozycje w blokach.
+// Client state of the Today screen with optimistic changes (the pattern of useCalendarStore). All places count from the
+// same `data.tasks` and `data.checks`, so one check changes them at once.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -13,125 +11,124 @@ import type { TodayData } from "./load-today";
 
 export type TodayChange = (data: TodayData) => TodayData;
 
-// zrodlo = dane serwera, przy których zmiana powstała (żeby nie wchłonąć jej drugi raz do nowej bazy)
-// pozycja = zadanie (id) albo nawyk (nawyk|dzień), którego dotyczy zapis
-type Oczekujaca = { id: number; zmiana: TodayChange; zrodlo: TodayData; pozycja?: string };
+// source = the server data the change was made on (so that it does not enter a new base twice); item = the task (id) or
+// habit (habit|day) the save is about
+type PendingChange = { id: number; change: TodayChange; source: TodayData; item?: string };
 
-type Stan = {
-  zrodlo: TodayData; // aktualne dane z serwera
-  baza: TodayData; // zrodlo + zmiany potwierdzone, zanim przyszły nowe dane
-  oczekujace: Oczekujaca[];
+type State = {
+  source: TodayData;
+  base: TodayData; // source + changes confirmed before new data arrived
+  pending: PendingChange[];
 };
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
 export function useTodayStore(initial: TodayData) {
-  const [stan, setStan] = useState<Stan>({
-    zrodlo: initial,
-    baza: initial,
-    oczekujace: [],
+  const [state, setState] = useState<State>({
+    source: initial,
+    base: initial,
+    pending: [],
   });
-  const licznik = useRef(0);
-  // Numer ostatniej zmiany pozycji: „Ponów” ze starszego toastu nie przywraca wyboru, który już zmieniono
-  const ostatnie = useRef(new Map<string, number>());
-  // Najnowsze dane serwera: „Ponów” z toastu może przyjść po router.refresh, a domknięcie trzyma starsze
-  const aktualne = useRef(initial);
+  const lastId = useRef(0);
+  // The number of the item's last change: "Ponów" of an older toast does not restore a choice changed since
+  const latestIds = useRef(new Map<string, number>());
+  // "Ponów" in a toast may come after router.refresh, and the closure holds older data
+  const latest = useRef(initial);
   useEffect(() => {
-    aktualne.current = initial;
+    latest.current = initial;
   }, [initial]);
 
-  // Nowe dane z serwera (np. po router.refresh) stają się bazą — Next 16 (Activity) nie montuje
-  // trasy od nowa. Zmiany, których akcje jeszcze trwają, zostają nałożone na nową bazę.
-  let biezacy = stan;
-  if (stan.zrodlo !== initial) {
-    biezacy = { zrodlo: initial, baza: initial, oczekujace: stan.oczekujace };
-    setStan(biezacy);
+  // New server data (such as after router.refresh) becomes the base: Next 16 (Activity) does not mount the route again.
+  // Changes whose actions are still running stay applied on the new base.
+  let current = state;
+  if (state.source !== initial) {
+    current = { source: initial, base: initial, pending: state.pending };
+    setState(current);
   }
 
   const applyOptimistic = useCallback(
-    async function zastosuj(
-      zmiana: TodayChange,
-      akcja: () => Promise<ActionResult>,
-      // Co zrobić po udanym „Ponów” (toast z „Cofnij” itp.); wołający robi to sam po udanym pierwszym razie
-      poPonowieniu?: () => void,
-      // powtarzalna: zmianę można nałożyć drugi raz bez skutku, więc wchodzi też do nowszych danych serwera
-      // (inaczej przepada, gdy dane z wcześniejszego zapisu przyszły w trakcie tego); ponow: własne „Ponów”;
-      // aktualne = false, gdy tę pozycję kliknięto później i starego wyboru nie wolno już zapisać
-      { powtarzalna = false, ponow, pozycja }: { powtarzalna?: boolean; ponow?: (aktualne: boolean) => void; pozycja?: string } = {},
+    async function apply(
+      change: TodayChange,
+      action: () => Promise<ActionResult>,
+      // What to do after a successful "Ponów"; after a successful first try the caller does it itself
+      onRetried?: () => void,
+      // repeatable: applying the change again changes nothing, so it also enters newer server data (otherwise it
+      // is lost when the data of an earlier save arrived during this one); retry: a custom "Ponów"; isCurrent = false
+      // when the item was clicked later and the old choice must not be saved
+      { repeatable = false, retry, item }: { repeatable?: boolean; retry?: (isCurrent: boolean) => void; item?: string } = {},
     ): Promise<boolean> {
-      const id = ++licznik.current;
-      if (pozycja) ostatnie.current.set(pozycja, id);
-      const zrodlo = aktualne.current;
-      setStan((s) => ({
+      const id = ++lastId.current;
+      if (item) latestIds.current.set(item, id);
+      const source = latest.current;
+      setState((s) => ({
         ...s,
-        oczekujace: [...s.oczekujace, { id, zmiana, zrodlo, pozycja }],
+        pending: [...s.pending, { id, change, source, item }],
       }));
 
-      let udane = false;
-      // Nowszy wybór zastąpił ten zapis: zmiana znika bez toastu, wynik ogłosi ten nowszy
-      let zastapiona = false;
+      let saved = false;
+      // A newer choice replaced this save: the change disappears without a toast, the newer one announces the result
+      let superseded = false;
       try {
-        const wynik = await akcja();
-        udane = wynik.ok;
-        zastapiona = "superseded" in wynik;
+        const result = await action();
+        saved = result.ok;
+        superseded = "superseded" in result;
       } catch {
-        udane = false;
+        saved = false;
       }
 
-      setStan((s) => {
-        const reszta = s.oczekujace.filter((o) => o.id !== id);
-        // Sukces: zmiana wchodzi do bazy, o ile baza pochodzi z tych samych danych serwera albo zmiana jest powtarzalna;
-        // błąd: zmiana znika (cofnięcie) i jest toast
-        return udane && (powtarzalna || s.zrodlo === zrodlo)
-          ? { ...s, baza: zmiana(s.baza), oczekujace: reszta }
-          : { ...s, oczekujace: reszta };
+      setState((s) => {
+        const remaining = s.pending.filter((o) => o.id !== id);
+        // Success: the change enters the base if the base comes from the same server data or the change is repeatable;
+        // error: the change disappears and a toast shows
+        return saved && (repeatable || s.source === source)
+          ? { ...s, base: change(s.base), pending: remaining }
+          : { ...s, pending: remaining };
       });
-      if (!udane && !zastapiona) {
-        toast.error(BLAD_ZAPISU, {
+      if (!saved && !superseded) {
+        toast.error(SAVE_ERROR, {
           action: {
             label: "Ponów",
             onClick: () => {
-              const najnowsza = !pozycja || ostatnie.current.get(pozycja) === id;
-              if (ponow) ponow(najnowsza);
-              else if (najnowsza)
-                void zastosuj(zmiana, akcja, poPonowieniu, { powtarzalna, pozycja }).then((ok) => ok && poPonowieniu?.());
+              const isNewest = !item || latestIds.current.get(item) === id;
+              if (retry) retry(isNewest);
+              else if (isNewest)
+                void apply(change, action, onRetried, { repeatable, item }).then((ok) => ok && onRetried?.());
             },
           },
         });
       }
-      return udane;
+      return saved;
     },
     [],
   );
 
-  const data = biezacy.oczekujace.reduce((d, o) => o.zmiana(d), biezacy.baza);
+  const data = current.pending.reduce((d, o) => o.change(d), current.base);
 
-  // Zadania i nawyki, których zapis jeszcze trwa
-  const wToku = new Set(biezacy.oczekujace.map((o) => o.pozycja));
+  const pendingItems = new Set(current.pending.map((o) => o.item));
 
-  // Odhaczenia nawyków: zapisy jednego dnia idą po kolei, wygrywa ostatni wybór
-  const kolejka = useRef<DayQueue>(new Map());
+  // Habit checks: the saves of one day go one after another, the last choice wins
+  const queue = useRef<DayQueue>(new Map());
 
-  // true = zapisane albo zastąpione nowszym wyborem tego dnia; ponow jak w applyOptimistic
+  // true = saved or replaced by a newer choice of that day; retry as in applyOptimistic
   async function saveHabit(
     habitId: string,
     date: IsoDate,
     value: DayValue,
-    ponow?: (aktualne: boolean) => void,
+    retry?: (isCurrent: boolean) => void,
   ): Promise<boolean> {
-    let zastapiony = false;
-    const udane = await applyOptimistic(
+    let superseded = false;
+    const saved = await applyOptimistic(
       (d) => ({ ...d, ...applyChange({ checks: d.checks, progress: d.progress ?? [] }, { ...value, habitId, date }) }),
       async () => {
-        const wynik = await saveDay(kolejka.current, { ...value, habitId, date });
-        zastapiony = "superseded" in wynik;
-        return wynik;
+        const result = await saveDay(queue.current, { ...value, habitId, date });
+        superseded = "superseded" in result;
+        return result;
       },
       undefined,
-      { powtarzalna: true, pozycja: `${habitId}|${date}`, ponow },
+      { repeatable: true, item: `${habitId}|${date}`, retry },
     );
-    return udane || zastapiony;
+    return saved || superseded;
   }
 
-  return { data, wToku, applyOptimistic, saveHabit };
+  return { data, pendingItems, applyOptimistic, saveHabit };
 }

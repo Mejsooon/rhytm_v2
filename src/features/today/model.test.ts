@@ -8,11 +8,11 @@ import {
   weekStart,
 } from "./model";
 
-// 2026-11-18 to środa; tydzień od pn: 16–22.11, od nd: 15–21.11
-const DZIS = "2026-11-18";
-const PN = "2026-11-16";
+// 2026-11-18 is a Wednesday; the week from Monday: 16–22.11, from Sunday: 15–21.11
+const TODAY = "2026-11-18";
+const MONDAY = "2026-11-16";
 
-function nawyk(id: string, validFrom: string): Habit {
+function habit(id: string, validFrom: string): Habit {
   return {
     id,
     name: id,
@@ -27,11 +27,11 @@ function nawyk(id: string, validFrom: string): Habit {
   };
 }
 
-describe("weekStart i isoWeekNumber", () => {
-  it("początek tygodnia od pn i od nd, numer ISO", () => {
+describe("weekStart and isoWeekNumber", () => {
+  it("week start from Monday and from Sunday, the ISO number", () => {
     expect(weekStart("2026-11-18", "mon")).toBe("2026-11-16");
     expect(weekStart("2026-11-18", "sun")).toBe("2026-11-15");
-    // niedziela przy tygodniu od pn należy do tygodnia, który się kończy
+    // with weeks from Monday, a Sunday belongs to the week that is ending
     expect(weekStart("2026-11-22", "mon")).toBe("2026-11-16");
     expect(weekStart("2026-11-22", "sun")).toBe("2026-11-22");
     expect(isoWeekNumber("2026-11-17")).toBe(47);
@@ -39,7 +39,7 @@ describe("weekStart i isoWeekNumber", () => {
 });
 
 describe("parseQuickRun", () => {
-  it("dystans przed km i rodzaj ze słów", () => {
+  it("the distance before km and the kind from words", () => {
     expect(parseQuickRun("8 km spokojnie")).toEqual({
       distanceKm: 8,
       kind: "easy",
@@ -60,11 +60,11 @@ describe("parseQuickRun", () => {
       distanceKm: 21.1,
       kind: "race",
     });
-    // kilka słów rodzaju: wygrywa to, które jest pierwsze w tekście
+    // several kind words: the first one in the text wins
     expect(parseQuickRun("tempo potem spokojnie").kind).toBe("tempo");
     expect(parseQuickRun("spokojnie, potem tempo").kind).toBe("easy");
     expect(parseQuickRun("12 km długi z interwałami").kind).toBe("long");
-    // liczba bez „km” nie jest dystansem
+    // a number without "km" is not a distance
     expect(parseQuickRun("bieg o 7")).toEqual({
       distanceKm: null,
       kind: "easy",
@@ -73,8 +73,8 @@ describe("parseQuickRun", () => {
 });
 
 describe("todayHabits", () => {
-  const tpt: Habit = {
-    ...nawyk("x", "2026-01-01"),
+  const twiceWeekly: Habit = {
+    ...habit("x", "2026-01-01"),
     schedules: [
       {
         validFrom: "2026-01-01",
@@ -84,9 +84,9 @@ describe("todayHabits", () => {
       },
     ],
   };
-  // środa 18.11 ma numer 3; nawyk tylko pn
-  const tylkoPn: Habit = {
-    ...nawyk("pn", "2026-01-01"),
+  // Wednesday 18.11 is number 3; a Monday-only habit
+  const mondaysOnly: Habit = {
+    ...habit("pn", "2026-01-01"),
     schedules: [
       {
         validFrom: "2026-01-01",
@@ -96,22 +96,22 @@ describe("todayHabits", () => {
       },
     ],
   };
-  const przyszly = nawyk("p", "2026-12-01");
+  const future = habit("p", "2026-12-01");
 
-  it("zaplanowane dziś + X/tydz., w kolejności wejścia, z passą i etykietą", () => {
-    const codzienny = nawyk("d", "2026-01-01");
-    const wynik = todayHabits({
-      today: DZIS,
+  it("scheduled today + X times a week, in input order, with the streak and label", () => {
+    const daily = habit("d", "2026-01-01");
+    const result = todayHabits({
+      today: TODAY,
       weekStart: "mon",
-      habits: [codzienny, tylkoPn, tpt, przyszly],
+      habits: [daily, mondaysOnly, twiceWeekly, future],
       checks: new Map([
-        ["d", new Set(["2026-11-15", "2026-11-16", "2026-11-17", DZIS])],
+        ["d", new Set(["2026-11-15", "2026-11-16", "2026-11-17", TODAY])],
         ["x", new Set(["2026-11-17"])],
       ]),
     });
-    expect(wynik.map((h) => h.id)).toEqual(["d", "x"]);
-    // 18, 17, 16, 15 odhaczone; 14 nie → passa 4 (dziś odhaczone)
-    expect(wynik[0]).toEqual({
+    expect(result.map((h) => h.id)).toEqual(["d", "x"]);
+    // 18, 17, 16, 15 checked; 14 not → streak 4 (checked today)
+    expect(result[0]).toEqual({
       id: "d",
       name: "d",
       done: true,
@@ -119,8 +119,8 @@ describe("todayHabits", () => {
       streakLabel: "4 dni z rzędu",
       hot: true,
     });
-    // X/tydz.: 1 odhaczenie z 2 w bieżącym tygodniu (niespełniony nie przerywa), wcześniej brak
-    expect(wynik[1]).toMatchObject({
+    // X times a week: 1 check of 2 in the current week (not met, but it does not break the streak), none before
+    expect(result[1]).toMatchObject({
       done: false,
       streak: { value: 0, unit: "weeks" },
       streakLabel: "zacznij passę",
@@ -128,73 +128,73 @@ describe("todayHabits", () => {
     });
   });
 
-  it("etykiety: 1 dzień, tygodnie, próg „hot” przy 3", () => {
-    const d = nawyk("d", "2026-01-01");
-    const jeden = todayHabits({
-      today: DZIS,
+  it("labels: 1 day, weeks, the \"hot\" threshold at 3", () => {
+    const d = habit("d", "2026-01-01");
+    const one = todayHabits({
+      today: TODAY,
       weekStart: "mon",
       habits: [d],
       checks: new Map([["d", new Set(["2026-11-17"])]]),
     })[0];
-    expect(jeden.streakLabel).toBe("1 dzień z rzędu");
-    expect(jeden.hot).toBe(false);
-    const trzy = todayHabits({
-      today: DZIS,
+    expect(one.streakLabel).toBe("1 dzień z rzędu");
+    expect(one.hot).toBe(false);
+    const three = todayHabits({
+      today: TODAY,
       weekStart: "mon",
       habits: [d],
       checks: new Map([
         ["d", new Set(["2026-11-15", "2026-11-16", "2026-11-17"])],
       ]),
     })[0];
-    expect(trzy.streakLabel).toBe("3 dni z rzędu");
-    expect(trzy.hot).toBe(true);
-    // X/tydz. spełnione w bieżącym tygodniu (pn i dziś) → 1 tydzień
-    const tyg = todayHabits({
-      today: DZIS,
+    expect(three.streakLabel).toBe("3 dni z rzędu");
+    expect(three.hot).toBe(true);
+    // X times a week met in the current week (Monday and today) → 1 week
+    const weeks = todayHabits({
+      today: TODAY,
       weekStart: "mon",
-      habits: [tpt],
-      checks: new Map([["x", new Set(["2026-11-16", DZIS])]]),
+      habits: [twiceWeekly],
+      checks: new Map([["x", new Set(["2026-11-16", TODAY])]]),
     })[0];
-    expect(tyg.streak).toEqual({ value: 1, unit: "weeks" });
-    expect(tyg.streakLabel).toBe("1 tyg. z rzędu");
+    expect(weeks.streak).toEqual({ value: 1, unit: "weeks" });
+    expect(weeks.streakLabel).toBe("1 tyg. z rzędu");
   });
 
-  it("X/tydz. z celem spełnionym w tym tygodniu znika, chyba że jest odhaczony dziś", () => {
-    const lista = (...dni: string[]) =>
-      todayHabits({ today: DZIS, weekStart: "mon", habits: [tpt], checks: new Map([["x", new Set(dni)]]) }).map((h) => h.done);
-    expect(lista("2026-11-16", "2026-11-17")).toEqual([]);
-    expect(lista("2026-11-16", "2026-11-17", DZIS)).toEqual([true]);
-    // niedziela 15.11 to poprzedni tydzień
-    expect(lista("2026-11-15", "2026-11-17")).toEqual([false]);
+  it("X times a week with the goal met this week disappears, unless checked today", () => {
+    const doneOn = (...days: string[]) =>
+      todayHabits({ today: TODAY, weekStart: "mon", habits: [twiceWeekly], checks: new Map([["x", new Set(days)]]) }).map((h) => h.done);
+    expect(doneOn("2026-11-16", "2026-11-17")).toEqual([]);
+    expect(doneOn("2026-11-16", "2026-11-17", TODAY)).toEqual([true]);
+    // Sunday 15.11 belongs to the previous week
+    expect(doneOn("2026-11-15", "2026-11-17")).toEqual([false]);
   });
 
-  it("pomija nawyki z wyłączonym „pokaż na Dziś”", () => {
-    const wynik = todayHabits({
-      today: DZIS,
+  it("skips habits with \"pokaż na Dziś\" off", () => {
+    const result = todayHabits({
+      today: TODAY,
       weekStart: "mon",
       habits: [
-        nawyk("a", "2026-01-01"),
-        { ...nawyk("b", "2026-01-01"), showOnToday: false },
-        { ...tpt, showOnToday: false },
+        habit("a", "2026-01-01"),
+        { ...habit("b", "2026-01-01"), showOnToday: false },
+        { ...twiceWeekly, showOnToday: false },
       ],
       checks: new Map(),
     });
-    expect(wynik.map((h) => h.id)).toEqual(["a"]);
+    expect(result.map((h) => h.id)).toEqual(["a"]);
   });
 
-  it("dzień zaplanowany tylko w poniedziałek pojawia się w poniedziałek", () => {
-    const wynik = todayHabits({
-      today: PN,
+  it("a habit scheduled only on Monday shows on Monday", () => {
+    const result = todayHabits({
+      today: MONDAY,
       weekStart: "mon",
-      habits: [tylkoPn],
+      habits: [mondaysOnly],
       checks: new Map(),
     });
-    expect(wynik.map((h) => h.id)).toEqual(["pn"]);
+    expect(result.map((h) => h.id)).toEqual(["pn"]);
   });
 });
 
 describe("blocksCountLabel", () => {
-  it("odmiana", () => {
+  it("plural forms", () => {
     expect(
       [0, 1, 2, 4, 5, 11, 12, 14, 15, 21, 22, 24, 25, 112].map(
         blocksCountLabel,

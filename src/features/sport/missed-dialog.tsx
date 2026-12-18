@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
-import { CHIP, KROPKA, RGI } from "@/features/today/move-dialog";
+import { CHIP, DOT, RGI } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { SKIP_REASONS, type IsoDate, type SkipReason, type SportItem, type SportStatus } from "./model";
 import { shortDay } from "./week-model";
@@ -135,7 +135,7 @@ export function MissedDialog({
                 className="flex-wrap"
               >
                 {days.map((d) => (
-                  <ToggleGroupItem key={d.date} value={d.date} className={cn(CHIP, d.free && KROPKA)}>
+                  <ToggleGroupItem key={d.date} value={d.date} className={cn(CHIP, d.free && DOT)}>
                     {`${d.date === addDays(today, 1) ? "jutro, " : ""}${shortDay(d.date)}`}
                   </ToggleGroupItem>
                 ))}

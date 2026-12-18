@@ -74,7 +74,7 @@ test.describe("Dziś (web)", () => {
     page,
   }, info) => {
     const { blokId, wczoraj } = await zalozPelneDzis(page, info.project.name);
-    const web = page.getByTestId("web-dzis");
+    const web = page.getByTestId("web-today");
 
     // Licznik dokładnie 1 (nie np. 10)
     await expect(web.getByRole("button", { name: /^Podsumuj dzień\s*1$/ })).toBeVisible();
@@ -93,7 +93,7 @@ test.describe("Dziś (web)", () => {
 
   test("✗ → „Zostaw jako niezrobiony” z powodem → „niezrobione” w bazie", async ({ page }, info) => {
     const { blokId, wczoraj } = await zalozPelneDzis(page, info.project.name);
-    const web = page.getByTestId("web-dzis");
+    const web = page.getByTestId("web-today");
 
     await web.getByRole("button", { name: "Niezrobione: Matematyka", exact: true }).click();
     const okno = page.getByRole("dialog", { name: "Matematyka — niezrobione?" });
@@ -108,7 +108,7 @@ test.describe("Dziś (web)", () => {
     page,
   }, info) => {
     const { blokId, wczoraj } = await zalozPelneDzis(page, info.project.name);
-    const web = page.getByTestId("web-dzis");
+    const web = page.getByTestId("web-today");
 
     const odrzuc = web.getByRole("button", { name: "Niezrobione: Matematyka", exact: true });
     await odrzuc.click();
@@ -136,7 +136,7 @@ test.describe("Dziś (web)", () => {
     const { userId, blokId, wczoraj } = await zalozPelneDzis(page, info.project.name);
     const fizyka = await zasiejBlok(userId, { title: "Fizyka", date: wczoraj, startMin: 480, durationMin: 60 });
     await page.reload();
-    const web = page.getByTestId("web-dzis");
+    const web = page.getByTestId("web-today");
 
     await web.getByRole("button", { name: /^Podsumuj dzień\s*2$/ }).click();
     const okno = page.getByRole("dialog", { name: "Podsumuj dzień" });
@@ -175,7 +175,7 @@ test.describe("Dziś (web)", () => {
     await page.reload();
 
     // Trwający blok jest w „Przebiegu dnia” rozwinięty na start
-    const lista = page.getByTestId("web-dzis").getByRole("list", { name: "Plan dnia w kolejności godzin" });
+    const lista = page.getByTestId("web-today").getByRole("list", { name: "Plan dnia w kolejności godzin" });
     await expect(lista.getByRole("button", { name: /^Fizyka/ })).toHaveAttribute("aria-expanded", "true");
     await expect(lista.getByRole("button", { name: /^(Odhacz|Odznacz): (Zadania z fizyki|Notatki z wykładu)$/ })).toHaveCount(2);
 
@@ -200,7 +200,7 @@ test.describe("Dziś (web)", () => {
     page,
   }, info) => {
     await zalozPelneDzis(page, info.project.name);
-    const web = page.getByTestId("web-dzis");
+    const web = page.getByTestId("web-today");
     // Sekcja „04 · Nawyki”: nazwa regionu z etykiety, w niej licznik „dziś n/m”
     const nawyki = web.getByRole("region", { name: /· Nawyki · / });
     const czytanie = nawyki.getByRole("button", { name: /^(Odhacz|Odznacz): Czytanie$/ });
@@ -222,7 +222,7 @@ test.describe("Dziś (web)", () => {
     page,
   }, info) => {
     const { userId } = await zalozPelneDzis(page, info.project.name);
-    const web = page.getByTestId("web-dzis");
+    const web = page.getByTestId("web-today");
 
     // Pierwszy to przycisk paska górnego; dziś bez bloków jest też „Dodaj blok” w belce „Wolny dzień”
     await web.getByRole("button", { name: "Dodaj blok", exact: true }).first().click();
@@ -256,7 +256,7 @@ test.describe("Dziś: menu i pierwsze kroki (web)", () => {
   }, info) => {
     const userId = await zalozKontoNawykow(page, info.project.name);
     await page.goto("/dzis");
-    const web = page.getByTestId("web-dzis");
+    const web = page.getByTestId("web-today");
     // Zapis sprawdzamy w bazie: strona wysyła też inne POST-y, więc czekanie na odpowiedź
     // potrafiło złapać nie ten i odświeżenie ucinało zapis
     const profil = async () => {
@@ -290,7 +290,7 @@ test.describe("Dziś: menu i pierwsze kroki (web)", () => {
     const userId = await zalozKontoNawykow(page, info.project.name);
     await page.goto("/dzis");
     await expect(
-      page.getByTestId("web-dzis").getByRole("region", { name: "Odczyt dnia" }),
+      page.getByTestId("web-today").getByRole("region", { name: "Odczyt dnia" }),
     ).toBeVisible();
     const okno = page.getByRole("dialog", { name: "Szybkie dodawanie" });
     // Skrót działa dopiero po hydratacji, a nagłówek widać już z HTML serwera
@@ -299,7 +299,7 @@ test.describe("Dziś: menu i pierwsze kroki (web)", () => {
       await expect(okno).toBeVisible({ timeout: 1000 });
     }).toPass();
     await okno.getByLabel("Co chcesz dodać?").fill("bieg 10 km jutro 18:00");
-    await expect(okno.getByTestId("rozumiem")).toContainText("10 km");
+    await expect(okno.getByTestId("recognized")).toContainText("10 km");
     await okno.getByLabel("Co chcesz dodać?").press("Enter");
     await expect(okno).toBeHidden();
     await expect

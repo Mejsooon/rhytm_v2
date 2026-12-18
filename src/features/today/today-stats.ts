@@ -1,11 +1,10 @@
-// Statystyki dnia i tygodnia na Dziś z potwierdzonych statusów bloków (spec „Dziś v3”).
-// Niepotwierdzone bloki to „do potwierdzenia”: ani zrobione, ani niezrobione.
+// Day and week statistics of Today from the confirmed block statuses. Unconfirmed blocks are neither done nor undone.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import type { TodayBlock } from "./status-model";
 
-// Kolor kategorii → pastel (pasek Przebiegu dnia, kropki, tabela tygodnia); reszta → #c4c4cc
+// Category color → pastel; others → #c4c4cc
 export const PASTEL: Record<string, string> = {
   "#1d4ed8": "#8fb0f0",
   "#15803d": "#86cfa0",
@@ -15,45 +14,43 @@ export const PASTEL: Record<string, string> = {
   "#b91c1c": "#f09a9a",
   "#0e7490": "#7cc8d4",
 };
-const KOLOR_INNE = "#d4d4d8";
+const OTHER_COLOR = "#d4d4d8";
 
 export function weekCounts(blocks: TodayBlock[], from: IsoDate, to: IsoDate) {
-  const w = { done: 0, pending: 0, missed: 0, planned: 0, total: 0 };
+  const counts = { done: 0, pending: 0, missed: 0, planned: 0, total: 0 };
   for (const b of blocks) {
     if (b.day < from || b.day > to) continue;
-    w.total += 1;
-    if (b.status === "running" || b.status === "planned") w.planned += 1;
-    // Częściowo liczy się jako zrobione (makieta: „zrobione = done + part”)
-    else if (b.status === "partial") w.done += 1;
-    else w[b.status] += 1;
+    counts.total += 1;
+    if (b.status === "running" || b.status === "planned") counts.planned += 1;
+    // Partial counts as done
+    else if (b.status === "partial") counts.done += 1;
+    else counts[b.status] += 1;
   }
-  return w;
+  return counts;
 }
 
-// Procent zrobionych wśród zakończonych (done + missed + pending) w zakresie dni
 function endedShare(blocks: TodayBlock[], from: IsoDate, to: IsoDate) {
   const c = weekCounts(blocks, from, to);
   const ended = c.done + c.missed + c.pending;
   return { done: c.done, ended, percent: ended > 0 ? Math.round((100 * c.done) / ended) : null };
 }
 
-// Karta „Plan tygodnia %” (spec, Decyzja 9): % zrobionych (z częściowymi) wśród bloków, których termin
-// minął w tym tygodniu, i różnica do średniej z 4 poprzednich tygodni (łącznie, nie średnia procentów).
-// shortcut: 4 tygodnie wstecz mogą wyjść poza okno danych Dziś (początek poprzedniego miesiąca) — wtedy liczy z tego, co jest
+// % done (with partial) of this week's blocks past their time, and the difference to the 4 previous weeks (together,
+// not an average of percentages). shortcut: 4 weeks back may go beyond the Today data window (the start of the previous
+// month); then it counts what is there
 export function weekPlanKpi(blocks: TodayBlock[], weekStartDate: IsoDate, today: IsoDate) {
-  const biezacy = endedShare(blocks, weekStartDate, today);
-  const srednia = endedShare(blocks, addDays(weekStartDate, -28), addDays(weekStartDate, -1));
+  const current = endedShare(blocks, weekStartDate, today);
+  const average = endedShare(blocks, addDays(weekStartDate, -28), addDays(weekStartDate, -1));
   return {
-    percent: biezacy.percent,
-    done: biezacy.done,
-    ended: biezacy.ended,
-    avgPercent: srednia.percent,
-    deltaPoints: biezacy.percent !== null && srednia.percent !== null ? biezacy.percent - srednia.percent : null,
+    percent: current.percent,
+    done: current.done,
+    ended: current.ended,
+    avgPercent: average.percent,
+    deltaPoints: current.percent !== null && average.percent !== null ? current.percent - average.percent : null,
   };
 }
 
-// Skróty dni jak w nagłówku tabeli „03 · Tydzień” w makiecie
-const DNI_TABELI = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
+const TABLE_DAYS = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
 
 export type WeekCell = { done: number; plan: number };
 export type WeekTable = {
@@ -62,42 +59,42 @@ export type WeekTable = {
   total: { cells: WeekCell[]; sum: WeekCell };
 };
 
-// „03 · Tydzień”: godziny w blokach kategoria × dzień. plan = wszystkie wystąpienia dnia,
-// done = zrobione i częściowo. Wiersze kategorii z planem w tygodniu (malejąco), bez kategorii → „Inne”.
+// Hours in blocks, category × day. plan = all occurrences of the day, done = done and partial. Category rows with a
+// plan this week (descending), without a category → "Inne".
 export function weekTable(
   blocks: TodayBlock[],
   categories: CategoryRow[],
   from: IsoDate,
   today: IsoDate,
 ): WeekTable {
-  const dni = Array.from({ length: 7 }, (_, i) => addDays(from, i));
-  const znane = new Map(categories.map((c) => [c.id, c]));
-  const puste = () => dni.map(() => ({ done: 0, plan: 0 }));
-  const wiersze = new Map<string, WeekCell[]>();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
+  const known = new Map(categories.map((c) => [c.id, c]));
+  const emptyCells = () => days.map(() => ({ done: 0, plan: 0 }));
+  const cellsByKey = new Map<string, WeekCell[]>();
   for (const b of blocks) {
-    const i = dni.indexOf(b.day);
+    const i = days.indexOf(b.day);
     if (i < 0) continue;
-    const key = b.categoryId && znane.has(b.categoryId) ? b.categoryId : "inne";
-    const komorki = wiersze.get(key) ?? puste();
-    komorki[i].plan += b.durationMin / 60;
-    if (b.status === "done" || b.status === "partial") komorki[i].done += b.durationMin / 60;
-    wiersze.set(key, komorki);
+    const key = b.categoryId && known.has(b.categoryId) ? b.categoryId : "other";
+    const cells = cellsByKey.get(key) ?? emptyCells();
+    cells[i].plan += b.durationMin / 60;
+    if (b.status === "done" || b.status === "partial") cells[i].done += b.durationMin / 60;
+    cellsByKey.set(key, cells);
   }
-  const suma = (k: WeekCell[]) => k.reduce((s, c) => ({ done: s.done + c.done, plan: s.plan + c.plan }), { done: 0, plan: 0 });
-  const rows = [...wiersze.entries()]
+  const sumCells = (cells: WeekCell[]) => cells.reduce((s, c) => ({ done: s.done + c.done, plan: s.plan + c.plan }), { done: 0, plan: 0 });
+  const rows = [...cellsByKey.entries()]
     .map(([key, cells]) => {
-      const c = znane.get(key);
-      return { key, name: c?.name ?? "Inne", color: c?.color ?? KOLOR_INNE, cells, sum: suma(cells) };
+      const c = known.get(key);
+      return { key, name: c?.name ?? "Inne", color: c?.color ?? OTHER_COLOR, cells, sum: sumCells(cells) };
     })
-    .sort((a, b) => (a.key === "inne" ? 1 : b.key === "inne" ? -1 : b.sum.plan - a.sum.plan));
-  const totalCells = dni.map((_, i) => suma(rows.map((r) => r.cells[i])));
+    .sort((a, b) => (a.key === "other" ? 1 : b.key === "other" ? -1 : b.sum.plan - a.sum.plan));
+  const totalCells = days.map((_, i) => sumCells(rows.map((r) => r.cells[i])));
   return {
-    days: dni.map((day) => ({
+    days: days.map((day) => ({
       day,
-      label: `${DNI_TABELI[weekdayOf(day) - 1]} ${Number(day.slice(8))}`,
+      label: `${TABLE_DAYS[weekdayOf(day) - 1]} ${Number(day.slice(8))}`,
       state: day < today ? "past" : day === today ? "today" : "plan",
     })),
     rows,
-    total: { cells: totalCells, sum: suma(totalCells) },
+    total: { cells: totalCells, sum: sumCells(totalCells) },
   };
 }
