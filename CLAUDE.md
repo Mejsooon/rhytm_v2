@@ -60,6 +60,7 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
   - Notatki „… — z czego się składa” są tylko w `project/canvas.json` artefaktu.
   - Zrzut makiety (1440 × 900): `PW_CHANNEL=chrome pnpm -s mockups:shots <Nazwa>`.
 - **Komentarze na kanwie:** odpowiadaj w wątku i nie rozwiązuj go. W rozmowie wystarczy jedna krótka linijka.
+- **Styl na zewnątrz** (strona, filmy, rolki, reklamy, kampanie): przed pracą przeczytaj `.agents/styl-strony.md` (w głównym folderze repo, poza gitem), obejrzyj dział „05 · Strona i styl” w artefakcie „Rhytm Branding” (`447c3e32-34cd-4cf4-8524-234c4ff5e957`, plansze 32–47) i żywą stronę. Aplikacja ma własne, cichsze zasady: tam wiążące są makiety.
 - **Na koniec etapu** daj Mejsonowi listę „Do decyzji”: rzeczy do potwierdzenia i decyzje podjęte po drodze, każdą z kosztem pomyłki.
 
 ## Technika
