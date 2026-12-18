@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test, type Browser } from "@playwright/test";
+import type { Browser } from "@playwright/test";
+import { expect, settleNavigations, test } from "./helpers/test";
 
 import {
   adminClient,
@@ -217,6 +218,7 @@ async function drugaPrzegladarka(
     viewport: { width: 1440, height: 900 },
     userAgent,
   });
+  settleNavigations(kontekst);
   const strona = await kontekst.newPage();
   return { kontekst, strona };
 }
@@ -347,8 +349,7 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
 
     await page.goto("/ustawienia/konto");
     const karta = page.getByTestId("export-card");
-    // The streamed page is briefly in the DOM twice, once hidden
-    await expect(karta.getByText("Ostatni eksport: nigdy").filter({ visible: true })).toBeVisible();
+    await expect(karta.getByText("Ostatni eksport: nigdy")).toBeVisible();
     const [pobranie] = await Promise.all([
       page.waitForEvent("download"),
       karta.getByRole("button", { name: "Pobierz .json" }).click(),

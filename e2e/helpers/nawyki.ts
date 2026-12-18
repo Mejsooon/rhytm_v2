@@ -5,7 +5,8 @@ import {
   randomPassword,
   uniqueEmail,
 } from "./konto";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
 
 // Nawyki zawsze pracują na „dziś” (brak nawigacji po datach), a czasu serwera nie da się podmienić.
 // Dlatego dane zasiewamy względem prawdziwego dziś w strefie profilu (konta testowe mają domyślne Europe/Warsaw)
