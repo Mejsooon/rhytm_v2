@@ -23,7 +23,7 @@ test.describe("nawyki i sen (web)", () => {
   }, info) => {
     await zalozKontoNawykow(page, info.project.name);
     await page.goto("/nawyki");
-    const web = page.getByTestId("web-nawyki");
+    const web = page.getByTestId("web-habits");
 
     // Na nowym koncie przycisk jest w nagłówku i w pustym stanie
     await web.getByRole("button", { name: "Dodaj nawyk", exact: true }).first().click();
@@ -59,7 +59,7 @@ test.describe("nawyki i sen (web)", () => {
     const userId = await zalozKontoNawykow(page, info.project.name);
     const id = await zasiejNawyk(userId, { name: "Czytanie" });
     await page.goto(`/nawyki/${id}`);
-    const web = page.getByTestId("web-nawyk");
+    const web = page.getByTestId("web-habit");
 
     // Oś harmonogramu: od najnowszej wersji
     const wersje = web.getByRole("region", { name: /· Harmonogram/ }).getByRole("listitem");
@@ -100,7 +100,7 @@ test.describe("nawyki i sen (web)", () => {
     // Kalendarz startuje na bieżącym miesiącu; gdy wczoraj to poprzedni miesiąc, cofamy się o jeden
     const otworz = async () => {
       await page.goto(`/nawyki/${id}`);
-      const web = page.getByTestId("web-nawyk");
+      const web = page.getByTestId("web-habit");
       if (wczoraj.slice(0, 7) !== dzis.slice(0, 7)) {
         await web.getByRole("button", { name: "Poprzedni miesiąc" }).click();
       }
@@ -138,7 +138,7 @@ test.describe("nawyki i sen (web)", () => {
   }, info) => {
     await zalozKontoNawykow(page, info.project.name);
     await page.goto("/nawyki");
-    const web = page.getByTestId("web-nawyki");
+    const web = page.getByTestId("web-habits");
     await web.getByRole("button", { name: "Wpis snu", exact: true }).click();
     const okno = page.getByRole("dialog", { name: "Wpis snu" });
     await okno.getByLabel("Zaśnięcie", { exact: true }).fill("23:30");
@@ -157,7 +157,7 @@ test.describe("nawyki i sen (web)", () => {
   }, info) => {
     const userId = await zalozKontoNawykow(page, info.project.name);
     await page.goto("/nawyki");
-    const web = page.getByTestId("web-nawyki");
+    const web = page.getByTestId("web-habits");
     // Odczyt u góry też ma „Ostatnia noc”, ale jako grupę
     const noc = web.getByRole("region", { name: /· Ostatnia noc/ });
 
@@ -203,13 +203,13 @@ test.describe("nawyki i sen (web)", () => {
     await page.goto("/nawyki");
     await expect(
       page
-        .getByTestId("web-nawyki")
+        .getByTestId("web-habits")
         .getByRole("link", { name: "Do usunięcia" }),
     ).toBeVisible();
 
     await page.goto(`/nawyki/${id}`);
     await page
-      .getByTestId("web-nawyk")
+      .getByTestId("web-habit")
       .getByRole("button", { name: "Więcej akcji" })
       .click();
     await page.getByRole("menuitem", { name: "Usuń nawyk…" }).click();
@@ -219,7 +219,7 @@ test.describe("nawyki i sen (web)", () => {
     await okno.getByRole("button", { name: "Usuń nawyk", exact: true }).click();
 
     await expect(page).toHaveURL(/\/nawyki$/);
-    const web = page.getByTestId("web-nawyki");
+    const web = page.getByTestId("web-habits");
     await expect(web.getByText("Dodaj pierwszy nawyk albo wpis snu")).toBeVisible();
     await expect(web.getByRole("link", { name: "Do usunięcia" })).toHaveCount(
       0,
@@ -242,7 +242,7 @@ test.describe("nawyki: archiwum i ilość (web)", () => {
     const userId = await zalozKontoNawykow(page, info.project.name);
     await zasiejNawyk(userId, { name: "Medytacja" });
     await page.goto("/nawyki");
-    const web = page.getByTestId("web-nawyki");
+    const web = page.getByTestId("web-habits");
 
     await web.getByRole("button", { name: "Akcje: Medytacja" }).click();
     // Wiersz i licznik zmieniają się od razu, a archiwum czyta bazę: najpierw zapis
@@ -268,7 +268,7 @@ test.describe("nawyki: archiwum i ilość (web)", () => {
   }, info) => {
     await zalozKontoNawykow(page, info.project.name);
     await page.goto("/nawyki");
-    const web = page.getByTestId("web-nawyki");
+    const web = page.getByTestId("web-habits");
     await web.getByRole("button", { name: "Dodaj nawyk", exact: true }).first().click();
     const okno = page.getByRole("dialog", { name: "Nowy nawyk" });
     await okno.getByLabel("Nazwa").fill("Woda");
@@ -327,7 +327,7 @@ test.describe("nawyk w bloku (web)", () => {
     await zapis;
 
     await page.goto("/nawyki");
-    const tabela = page.getByTestId("web-nawyki").getByRole("region", { name: /· Nawyki · / });
+    const tabela = page.getByTestId("web-habits").getByRole("region", { name: /· Nawyki · / });
     await expect(tabela.getByRole("row", { name: /Czytanie/ }).getByRole("checkbox")).toBeChecked();
     await expect(tabela).toHaveAccessibleName(/dziś 1 z 1/);
   });

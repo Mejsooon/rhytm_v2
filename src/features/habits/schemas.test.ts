@@ -6,14 +6,14 @@ import {
   TAG_LABELS,
 } from "./schemas";
 
-const nawyk = {
+const habit = {
   name: "Czytanie",
   schedule: { type: "daily" as const, weekdays: [], timesPerWeek: null },
   remindAt: null,
   showOnToday: true,
 };
 
-const sen = {
+const sleep = {
   date: "2026-11-18",
   sleptAt: "23:30",
   wokeAt: "07:00",
@@ -23,113 +23,113 @@ const sen = {
 };
 
 describe("habitInputSchema", () => {
-  it("ikona i kolor tylko z listy", () => {
-    const ok = (o: object) =>
-      habitInputSchema.safeParse({ ...nawyk, ...o }).success;
+  it("icon and color only from the list", () => {
+    const ok = (fields: object) =>
+      habitInputSchema.safeParse({ ...habit, ...fields }).success;
     expect(ok({ icon: "water", color: "lupek" })).toBe(true);
     expect(ok({ icon: "rakieta" })).toBe(false);
     expect(ok({ color: "#fff" })).toBe(false);
   });
 
-  it("odrzuca pustą nazwę", () => {
-    expect(habitInputSchema.safeParse({ ...nawyk, name: "   " }).success).toBe(
+  it("rejects an empty name", () => {
+    expect(habitInputSchema.safeParse({ ...habit, name: "   " }).success).toBe(
       false,
     );
   });
 
-  it("odrzuca times_per_week 0 i 8, przyjmuje 1 i 7", () => {
-    const wersja = (n: number) => ({
-      ...nawyk,
+  it("rejects times_per_week 0 and 8, accepts 1 and 7", () => {
+    const version = (n: number) => ({
+      ...habit,
       schedule: {
         type: "times_per_week" as const,
         weekdays: [],
         timesPerWeek: n,
       },
     });
-    expect(habitInputSchema.safeParse(wersja(0)).success).toBe(false);
-    expect(habitInputSchema.safeParse(wersja(8)).success).toBe(false);
-    expect(habitInputSchema.safeParse(wersja(1)).success).toBe(true);
-    expect(habitInputSchema.safeParse(wersja(7)).success).toBe(true);
+    expect(habitInputSchema.safeParse(version(0)).success).toBe(false);
+    expect(habitInputSchema.safeParse(version(8)).success).toBe(false);
+    expect(habitInputSchema.safeParse(version(1)).success).toBe(true);
+    expect(habitInputSchema.safeParse(version(7)).success).toBe(true);
   });
 
-  it("odrzuca weekdays bez dni i z dniem spoza 1..7", () => {
-    const wersja = (dni: number[]) => ({
-      ...nawyk,
+  it("rejects weekdays without days and with a day outside 1..7", () => {
+    const version = (weekdays: number[]) => ({
+      ...habit,
       schedule: {
         type: "weekdays" as const,
-        weekdays: dni,
+        weekdays,
         timesPerWeek: null,
       },
     });
-    expect(habitInputSchema.safeParse(wersja([])).success).toBe(false);
-    expect(habitInputSchema.safeParse(wersja([0, 1])).success).toBe(false);
-    expect(habitInputSchema.safeParse(wersja([8])).success).toBe(false);
+    expect(habitInputSchema.safeParse(version([])).success).toBe(false);
+    expect(habitInputSchema.safeParse(version([0, 1])).success).toBe(false);
+    expect(habitInputSchema.safeParse(version([8])).success).toBe(false);
   });
 
-  it("weekdays z 7 dniami zapisuje jako daily, a dni sortuje i usuwa duplikaty", () => {
-    const siedem = habitInputSchema.parse({
-      ...nawyk,
+  it("weekdays with 7 days are saved as daily, and the days are sorted without duplicates", () => {
+    const seven = habitInputSchema.parse({
+      ...habit,
       schedule: {
         type: "weekdays",
         weekdays: [7, 6, 5, 4, 3, 2, 1],
         timesPerWeek: null,
       },
     });
-    expect(siedem.schedule).toEqual({
+    expect(seven.schedule).toEqual({
       type: "daily",
       weekdays: [],
       timesPerWeek: null,
     });
 
-    const kilka = habitInputSchema.parse({
-      ...nawyk,
+    const several = habitInputSchema.parse({
+      ...habit,
       schedule: { type: "weekdays", weekdays: [5, 1, 5], timesPerWeek: null },
     });
-    expect(kilka.schedule.weekdays).toEqual([1, 5]);
+    expect(several.schedule.weekdays).toEqual([1, 5]);
   });
 
-  it("czyści dni i X dla typów, które ich nie używają", () => {
-    const w = habitInputSchema.parse({
-      ...nawyk,
+  it("clears the days and X for types that do not use them", () => {
+    const result = habitInputSchema.parse({
+      ...habit,
       schedule: { type: "daily", weekdays: [1, 2], timesPerWeek: 3 },
     });
-    expect(w.schedule).toEqual({
+    expect(result.schedule).toEqual({
       type: "daily",
       weekdays: [],
       timesPerWeek: null,
     });
   });
 
-  it("sprawdza format godziny przypomnienia", () => {
+  it("checks the format of the reminder time", () => {
     expect(
-      habitInputSchema.safeParse({ ...nawyk, remindAt: "07:30" }).success,
+      habitInputSchema.safeParse({ ...habit, remindAt: "07:30" }).success,
     ).toBe(true);
     expect(
-      habitInputSchema.safeParse({ ...nawyk, remindAt: "25:00" }).success,
+      habitInputSchema.safeParse({ ...habit, remindAt: "25:00" }).success,
     ).toBe(false);
   });
 });
 
 describe("sleepInputSchema", () => {
-  it("pobudki: 0–9, null albo pominięte", () => {
+  it("wakeups: 0–9, null or omitted", () => {
     const ok = (wakeups: unknown) =>
-      sleepInputSchema.safeParse({ ...sen, wakeups }).success;
+      sleepInputSchema.safeParse({ ...sleep, wakeups }).success;
     expect([0, 9, null, undefined].map(ok)).toEqual([true, true, true, true]);
     expect([-1, 10, 1.5, "2"].map(ok)).toEqual([false, false, false, false]);
   });
 
-  it("przyjmuje poprawny wpis", () => {
-    expect(sleepInputSchema.safeParse(sen).success).toBe(true);
+  it("accepts a valid entry", () => {
+    expect(sleepInputSchema.safeParse(sleep).success).toBe(true);
   });
 
-  it("odrzuca nieznany tag, przyjmuje wszystkie stałe i każdy ma podpis", () => {
+  it("rejects an unknown tag, accepts all the fixed ones, and each has a label", () => {
     expect(
-      sleepInputSchema.safeParse({ ...sen, tags: ["Pizza"] }).success,
+      sleepInputSchema.safeParse({ ...sleep, tags: ["Pizza"] }).success,
     ).toBe(false);
     expect(
-      sleepInputSchema.safeParse({ ...sen, tags: [...SLEEP_TAGS] }).success,
+      sleepInputSchema.safeParse({ ...sleep, tags: [...SLEEP_TAGS] }).success,
     ).toBe(true);
-    // Wartości w bazie zostają, zmienia się tylko podpis
+    // The values in the database stay, only the label changes
     expect(SLEEP_TAGS.map((t) => TAG_LABELS[t])).toEqual([
       "Kawa po 16:00",
       "Ekran w łóżku",
@@ -145,28 +145,28 @@ describe("sleepInputSchema", () => {
     ]);
   });
 
-  it("odrzuca równe godziny z właściwym komunikatem", () => {
-    const w = sleepInputSchema.safeParse({
-      ...sen,
+  it("rejects equal times with the right message", () => {
+    const result = sleepInputSchema.safeParse({
+      ...sleep,
       sleptAt: "07:00",
       wokeAt: "07:00",
     });
-    expect(w.success).toBe(false);
-    expect(w.error?.issues[0]?.message).toBe(
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe(
       "Godziny zaśnięcia i pobudki muszą się różnić.",
     );
   });
 
-  it("odrzuca ocenę poza 1..5 i zbyt długą notatkę", () => {
-    expect(sleepInputSchema.safeParse({ ...sen, feeling: 6 }).success).toBe(
+  it("rejects a rating outside 1..5 and a too long note", () => {
+    expect(sleepInputSchema.safeParse({ ...sleep, feeling: 6 }).success).toBe(
       false,
     );
     expect(
-      sleepInputSchema.safeParse({ ...sen, note: "x".repeat(1001) }).success,
+      sleepInputSchema.safeParse({ ...sleep, note: "x".repeat(1001) }).success,
     ).toBe(false);
   });
 
-  it("pustą notatkę zamienia na null", () => {
-    expect(sleepInputSchema.parse({ ...sen, note: "  " }).note).toBeNull();
+  it("turns an empty note into null", () => {
+    expect(sleepInputSchema.parse({ ...sleep, note: "  " }).note).toBeNull();
   });
 });

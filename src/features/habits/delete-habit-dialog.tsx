@@ -1,6 +1,5 @@
 "use client";
 
-// Potwierdzenie usunięcia nawyku (CMHabitDetail .dlg.sm2), w archiwum z polem zgody (CMHabitsArchive .cfm).
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -23,36 +22,34 @@ export function DeleteHabitDialog({
 }: {
   habitId: string;
   name: string;
-  // Ile historii zniknie
   checks: number;
   notes?: number;
-  // Blok, do którego nawyk dziś należy
   blockTitle?: string;
-  // Archiwum: usunąć można dopiero po zaznaczeniu „Rozumiem, historia zniknie”
+  // Archive: deleting is possible only after ticking the consent box
   consent?: boolean;
-  // Brak = nawyk już jest w archiwum
+  // Missing = the habit is already archived
   onArchive?: () => Promise<{ ok: boolean }>;
-  // Po usunięciu okno zostaje zablokowane; zamyka je ekran (przejściem albo sam)
+  // The dialog stays locked after deleting; the screen closes it (by navigation or on its own)
   onDeleted: () => void;
   onClose: () => void;
 }) {
-  const [blad, setBlad] = useState("");
-  const [zgoda, setZgoda] = useState(false);
-  const zablokowane = consent && !zgoda;
-  const { pending, save: zapisz } = useSave();
+  const [error, setError] = useState("");
+  const [agreed, setAgreed] = useState(false);
+  const blocked = consent && !agreed;
+  const { pending, save } = useSave();
 
-  async function usun() {
-    if (zablokowane) return;
-    setBlad("");
-    const w = await zapisz(() => (consent ? discardHabit(habitId) : deleteHabit(habitId)));
-    if (!w) return;
-    if (!w.ok) return setBlad(w.message);
+  async function remove() {
+    if (blocked) return;
+    setError("");
+    const result = await save(() => (consent ? discardHabit(habitId) : deleteHabit(habitId)));
+    if (!result) return;
+    if (!result.ok) return setError(result.message);
     onDeleted();
   }
 
-  async function archiwizuj(akcja: () => Promise<{ ok: boolean }>) {
-    const w = await zapisz(akcja);
-    if (w?.ok) onClose();
+  async function archive(action: () => Promise<{ ok: boolean }>) {
+    const result = await save(action);
+    if (result?.ok) onClose();
   }
 
   return (
@@ -74,15 +71,15 @@ export function DeleteHabitDialog({
       actions={
         <>
           {onArchive && (
-            <Button variant="outline" className={BTN} disabled={pending} onClick={() => void archiwizuj(onArchive)}>
+            <Button variant="outline" className={BTN} disabled={pending} onClick={() => void archive(onArchive)}>
               Archiwizuj
             </Button>
           )}
           <Button
             className="bg-[#b42318] px-4 text-white hover:bg-[#9a1c12] aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-[#b42318]"
-            aria-disabled={zablokowane || undefined}
+            aria-disabled={blocked || undefined}
             disabled={pending}
-            onClick={() => void usun()}
+            onClick={() => void remove()}
           >
             {consent ? "Usuń na zawsze" : "Usuń nawyk"}
           </Button>
@@ -92,17 +89,17 @@ export function DeleteHabitDialog({
       {consent && (
         <label className="-mt-2 -mb-2.5 flex cursor-pointer items-center gap-2 self-start text-[13px] leading-5">
           <Checkbox
-            checked={zgoda}
+            checked={agreed}
             disabled={pending}
-            onCheckedChange={(v) => setZgoda(v === true)}
+            onCheckedChange={(v) => setAgreed(v === true)}
             className="size-[18px] shadow-none data-[state=checked]:border-[#b42318] data-[state=checked]:bg-[#b42318]"
           />
           Rozumiem, historia zniknie
         </label>
       )}
-      {blad && (
+      {error && (
         <p role="alert" className={cn(FERR, consent && "mt-2.5")}>
-          {blad}
+          {error}
         </p>
       )}
     </SportDialog>

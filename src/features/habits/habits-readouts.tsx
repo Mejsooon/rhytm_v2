@@ -1,7 +1,5 @@
 "use client";
 
-// Odczyt nawyków i snu (CMHabits .sx-ro): sześć liczb z dymkiem „etykieta → wartość” po najechaniu i fokusie,
-// znaczek zmiany obok wyniku z własnym dymkiem.
 import { useState, type ReactNode } from "react";
 
 import { Progress } from "@/components/ui/progress";
@@ -11,41 +9,41 @@ import type { Readout } from "@/features/sport/stats-model";
 import { cn } from "@/lib/utils";
 import type { HabitReadout } from "./overview-model";
 
-// Ta sama karta służy Pieniądzom: opisy są tam opcjonalne, a kolor linijki pod wynikiem podaje noteTone
+// Money uses the same card: descriptions are optional there, and noteTone sets the color of the line under the result
 export type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip"> & {
-  // v to nazwa, nie liczba; wielkość zależy od szerokości karty, więc karta musi być kontenerem (MoneyReadouts)
+  // v is a name, not a number; its size depends on the card width, so the card must be a container (MoneyReadouts)
   isName?: boolean;
-  // v to „3:20”, a zmiana ma się przeliczyć
+  // v is "3:20" and a change should count up
   isTime?: boolean;
   note?: string;
-  // końcówka linijki, która się nie ucina
+  // the end of the line that is never cut
   noteEnd?: string;
   noteTone?: "up" | "down" | "warn";
-  // Pasek w kolorze linijki pod wynikiem zamiast zielonego
+  // The bar takes the color of the line under the result instead of green
   barTone?: boolean;
-  // Czerwony wynik (Kosz: najbliższy znika za 3 dni albo szybciej)
+  // A red result (trash: the next item disappears in 3 days or sooner)
   alarm?: boolean;
-  // Własny pasek zamiast zwykłego (Odżywianie: zjedzone i plan)
+  // A custom bar instead of the usual one (Food: eaten and planned)
   customBar?: ReactNode;
   sub?: string;
   tri?: Readout["tri"];
   tip: { rows: { k: string; v: string }[]; note?: string };
-  // Karta jest przyciskiem (Hasła: filtr tabeli)
+  // The card is a button (Passwords: table filter)
   onClick?: () => void;
   pressed?: boolean;
 };
 
-const OPIS = "truncate text-[13px] leading-5 text-[#52525b]";
+const CAPTION = "truncate text-[13px] leading-5 text-[#52525b]";
 
 export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) {
-  // Nad znaczkiem zmiany dymek karty milknie (makieta: .sx-roc:has(.cmp-tri:hover) .ro-tip)
-  const [otwarta, setOtwarta] = useState(false);
-  const [nadZnaczkiem, setNadZnaczkiem] = useState(false);
-  const Karta = r.onClick ? "button" : "div";
+  // Over the change badge the card tooltip goes quiet
+  const [open, setOpen] = useState(false);
+  const [overBadge, setOverBadge] = useState(false);
+  const Wrapper = r.onClick ? "button" : "div";
   return (
-    <Tooltip open={otwarta && !nadZnaczkiem} onOpenChange={setOtwarta}>
+    <Tooltip open={open && !overBadge} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
-        <Karta
+        <Wrapper
           {...(r.onClick ? { type: "button" as const, onClick: r.onClick, "aria-pressed": r.pressed } : { tabIndex: 0, role: "group", "aria-label": r.k })}
           className={cn(
             "flex min-w-0 cursor-default flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 outline-none first:rounded-l-[11px] first:border-l-0 last:rounded-r-[11px] hover:bg-[#fafaf8] focus-visible:bg-[#fafaf8] focus-visible:shadow-[inset_0_0_0_2px_#1f3a2b]",
@@ -67,10 +65,10 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
               {r.tri && (
                 <span
                   className="ml-3 flex self-center"
-                  onPointerEnter={() => setNadZnaczkiem(true)}
-                  onPointerLeave={() => setNadZnaczkiem(false)}
-                  onFocus={() => setNadZnaczkiem(true)}
-                  onBlur={() => setNadZnaczkiem(false)}
+                  onPointerEnter={() => setOverBadge(true)}
+                  onPointerLeave={() => setOverBadge(false)}
+                  onFocus={() => setOverBadge(true)}
+                  onBlur={() => setOverBadge(false)}
                 >
                   <Znaczek tri={r.tri} />
                 </span>
@@ -92,7 +90,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
           {r.note && (
             <span
               className={cn(
-                OPIS,
+                CAPTION,
                 r.noteEnd && "flex",
                 r.k === "Ostatnia noc" && (r.note.startsWith("−") ? "text-[#b42318]" : "text-[#2f5239]"),
                 r.noteTone && { up: "text-[#2f5239]", down: "text-[#b42318]", warn: "text-[#c2410c]" }[r.noteTone],
@@ -102,20 +100,20 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
               {r.noteEnd && <span className="flex-none whitespace-pre">{r.noteEnd}</span>}
             </span>
           )}
-          {/* Sam podpis bez drugiej linijki jest ciemniejszy, jak w makiecie */}
+          {/* A caption without a second line is darker */}
           {r.sub && (
-            <span className={cn("flex min-w-0", r.note || r.tri ? "text-xs leading-5 text-muted-foreground" : OPIS, r.pressed && "text-[#18181b]")}>
+            <span className={cn("flex min-w-0", r.note || r.tri ? "text-xs leading-5 text-muted-foreground" : CAPTION, r.pressed && "text-[#18181b]")}>
               <span className="truncate">{r.sub}</span>
               {r.subEnd && <span className="flex-none whitespace-pre">{r.subEnd}</span>}
             </span>
           )}
-        </Karta>
+        </Wrapper>
       </TooltipTrigger>
       <TooltipContent
         side="bottom"
         align={last ? "end" : "start"}
         alignOffset={12}
-        // Radix dolicza 10 px strzałki: dymek zachodzi 6 px na kartę, jak w makiecie
+        // Radix adds 10 px for the arrow: the tooltip overlaps the card by 6 px
         sideOffset={-16}
         className="flex max-w-[300px] min-w-[220px] flex-col gap-0.5 text-xs leading-4"
       >

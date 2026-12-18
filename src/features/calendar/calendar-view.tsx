@@ -14,7 +14,7 @@ import {
   type HabitBlockItem,
 } from "@/features/habits/block-items";
 import { isMinutes } from "@/features/habits/model";
-import { nalozZmiane, zapiszDzien, type KolejkaDni } from "@/features/habits/use-habits-store";
+import { applyChange, saveDay, type DayQueue } from "@/features/habits/use-habits-store";
 import { sportStatus, type SportItem } from "@/features/sport/model";
 import { useUndoToast } from "@/features/sport/sport-dialog";
 import { movePoint, restoreSkipped, setBookingCalendar, setPointCalendar, undoTrip, type TripResult } from "@/features/travel/actions";
@@ -885,7 +885,7 @@ export function CalendarView({
     return udane;
   }
   // Odhaczenie nawyku (albo jego ilość) na dzień wystąpienia; wygrywa ostatni klik
-  const kolejkaNawykow = useRef<KolejkaDni>(new Map());
+  const kolejkaNawykow = useRef<DayQueue>(new Map());
   async function zmienNawyk({ habit, date: dzien, done }: HabitBlockItem, ilosc?: number) {
     const cel = habit.goalQty ?? 0;
     const zmiana = {
@@ -896,8 +896,8 @@ export function CalendarView({
       qty: ilosc === undefined ? null : isMinutes(habit.goalUnit ?? null) ? ilosc : Math.min(ilosc, cel),
     };
     const udane = await applyOptimistic(
-      (d) => (d.habits ? { ...d, habits: { ...d.habits, ...nalozZmiane(d.habits, zmiana) } } : d),
-      () => zapiszDzien(kolejkaNawykow.current, zmiana),
+      (d) => (d.habits ? { ...d, habits: { ...d.habits, ...applyChange(d.habits, zmiana) } } : d),
+      () => saveDay(kolejkaNawykow.current, zmiana),
       true,
     );
     // Pasek boczny ma własne liczby nawyków

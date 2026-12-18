@@ -2,21 +2,21 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { router, toast, akcje } = vi.hoisted(() => ({
+const { router, toast, actions } = vi.hoisted(() => ({
   router: { refresh: vi.fn(), push: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
-  akcje: { setHabitArchived: vi.fn(), undoHabitArchive: vi.fn(), discardHabit: vi.fn() },
+  actions: { setHabitArchived: vi.fn(), undoHabitArchive: vi.fn(), discardHabit: vi.fn() },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("./actions", () => akcje);
+vi.mock("./actions", () => actions);
 
 import { LIMIT_EVENT } from "@/features/plan/limits";
 import { HabitsArchive } from "./habits-archive";
 import type { HabitsPageData } from "./load-habits";
 import type { Habit } from "./model";
 
-const nawyk = (id: string, name: string, archiwum?: string): Habit => ({
+const makeHabit = (id: string, name: string, archivedOn?: string): Habit => ({
   id,
   name,
   remindAt: null,
@@ -28,11 +28,11 @@ const nawyk = (id: string, name: string, archiwum?: string): Habit => ({
   links: [],
   schedules: [
     { validFrom: "2025-09-01", type: "daily", weekdays: [], timesPerWeek: null },
-    ...(archiwum ? [{ validFrom: archiwum, type: "paused" as const, weekdays: [], timesPerWeek: null }] : []),
+    ...(archivedOn ? [{ validFrom: archivedOn, type: "paused" as const, weekdays: [], timesPerWeek: null }] : []),
   ],
 });
 
-function dane(aktywne = 6, wArchiwum = [nawyk("med", "Medytacja", "2026-11-02"), nawyk("cw", "Ćwiczenia", "2025-10-18")]): HabitsPageData {
+function pageData(activeCount = 6, archived = [makeHabit("med", "Medytacja", "2026-11-02"), makeHabit("cw", "Ćwiczenia", "2025-10-18")]): HabitsPageData {
   return {
     today: "2026-11-17",
     nowMin: 980,
@@ -40,7 +40,7 @@ function dane(aktywne = 6, wArchiwum = [nawyk("med", "Medytacja", "2026-11-02"),
     weekStart: "mon",
     clock: "24",
     sleepGoalMin: 480,
-    habits: [...Array.from({ length: aktywne }, (_, i) => nawyk(`a${i}`, `Aktywny ${i}`)), ...wArchiwum],
+    habits: [...Array.from({ length: activeCount }, (_, i) => makeHabit(`a${i}`, `Aktywny ${i}`)), ...archived],
     checks: ["2026-10-30", "2026-10-31", "2026-11-01"].map((date) => ({ habitId: "med", date })),
     sleepLogs: [],
     progress: [],
@@ -50,118 +50,118 @@ function dane(aktywne = 6, wArchiwum = [nawyk("med", "Medytacja", "2026-11-02"),
   };
 }
 
-const wiersz = (nazwa: string) => screen.queryByRole("link", { name: nazwa });
-const przywroc = (nazwa: string) => userEvent.click(screen.getByRole("button", { name: `Przywróć „${nazwa}”` }));
-const karta = (nazwa: string) => screen.getByRole("group", { name: nazwa });
-const tabela = () => screen.getByRole("region", { name: /Archiwum/ });
+const row = (name: string) => screen.queryByRole("link", { name });
+const restore = (name: string) => userEvent.click(screen.getByRole("button", { name: `Przywróć „${name}”` }));
+const card = (name: string) => screen.getByRole("group", { name });
+const table = () => screen.getByRole("region", { name: /Archiwum/ });
 
-// Liczby bez animacji, żeby nowa wartość była od razu
+// Numbers without animation, so that a new value is there at once
 vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener() {}, removeEventListener() {} }));
 
 beforeEach(() => {
   vi.clearAllMocks();
-  akcje.setHabitArchived.mockResolvedValue({ ok: true, undo: { day: "2026-11-17" } });
-  akcje.undoHabitArchive.mockResolvedValue({ ok: true });
-  akcje.discardHabit.mockResolvedValue({ ok: true });
+  actions.setHabitArchived.mockResolvedValue({ ok: true, undo: { day: "2026-11-17" } });
+  actions.undoHabitArchive.mockResolvedValue({ ok: true });
+  actions.discardHabit.mockResolvedValue({ ok: true });
 });
 
-describe("archiwum nawyków", () => {
-  it("szukanie bez wielkości liter i spacji na brzegach, z polskimi znakami", async () => {
-    render(<HabitsArchive data={dane()} plan="free" />);
-    const pole = screen.getByRole("textbox", { name: "Szukaj w archiwum" });
-    await userEvent.type(pole, "  ćWIcz ");
-    expect(wiersz("Ćwiczenia")).toBeInTheDocument();
-    expect(wiersz("Medytacja")).toBeNull();
-    await userEvent.clear(pole);
-    await userEvent.type(pole, "joga");
+describe("habit archive", () => {
+  it("search ignores case and surrounding spaces and handles Polish letters", async () => {
+    render(<HabitsArchive data={pageData()} plan="free" />);
+    const field = screen.getByRole("textbox", { name: "Szukaj w archiwum" });
+    await userEvent.type(field, "  ćWIcz ");
+    expect(row("Ćwiczenia")).toBeInTheDocument();
+    expect(row("Medytacja")).toBeNull();
+    await userEvent.clear(field);
+    await userEvent.type(field, "joga");
     expect(screen.getByRole("status")).toHaveTextContent("„joga”");
   });
 
-  it("przywrócenie widać od razu, „Cofnij” oddaje wiersz; po nowych danych wiersz nie zostaje ukryty", async () => {
-    const { rerender } = render(<HabitsArchive data={dane()} plan="free" />);
-    await przywroc("Medytacja");
-    expect(akcje.setHabitArchived).toHaveBeenCalledWith("med", false, { fitToday: true });
-    expect(wiersz("Medytacja")).toBeNull();
-    expect(within(karta("W archiwum")).getByText("1")).toBeInTheDocument();
-    expect(within(karta("Limit Free")).getByText("7")).toBeInTheDocument();
-    expect(tabela()).toHaveFocus();
+  it("restoring shows at once, the undo brings the row back; after new data the row does not stay hidden", async () => {
+    const { rerender } = render(<HabitsArchive data={pageData()} plan="free" />);
+    await restore("Medytacja");
+    expect(actions.setHabitArchived).toHaveBeenCalledWith("med", false, { fitToday: true });
+    expect(row("Medytacja")).toBeNull();
+    expect(within(card("W archiwum")).getByText("1")).toBeInTheDocument();
+    expect(within(card("Limit Free")).getByText("7")).toBeInTheDocument();
+    expect(table()).toHaveFocus();
 
     await act(async () => toast.mock.calls[0][1].action.onClick());
-    expect(akcje.undoHabitArchive).toHaveBeenCalledWith("med", { day: "2026-11-17" });
-    expect(wiersz("Medytacja")).toBeInTheDocument();
+    expect(actions.undoHabitArchive).toHaveBeenCalledWith("med", { day: "2026-11-17" });
+    expect(row("Medytacja")).toBeInTheDocument();
 
-    // Przywrócony, odświeżony i zarchiwizowany ponownie na innym ekranie
-    await przywroc("Medytacja");
-    rerender(<HabitsArchive data={dane(6, [nawyk("med", "Medytacja"), nawyk("cw", "Ćwiczenia", "2025-10-18")])} plan="free" />);
-    expect(within(karta("Limit Free")).getByText("7")).toBeInTheDocument();
-    rerender(<HabitsArchive data={dane()} plan="free" />);
-    expect(wiersz("Medytacja")).toBeInTheDocument();
+    // Restored, refreshed and archived again on another screen
+    await restore("Medytacja");
+    rerender(<HabitsArchive data={pageData(6, [makeHabit("med", "Medytacja"), makeHabit("cw", "Ćwiczenia", "2025-10-18")])} plan="free" />);
+    expect(within(card("Limit Free")).getByText("7")).toBeInTheDocument();
+    rerender(<HabitsArchive data={pageData()} plan="free" />);
+    expect(row("Medytacja")).toBeInTheDocument();
   });
 
-  it("nieudane przywrócenie oddaje wiersz z komunikatem", async () => {
-    akcje.setHabitArchived.mockResolvedValue({ ok: false, message: "Nie wyszło." });
-    render(<HabitsArchive data={dane()} plan="free" />);
-    await przywroc("Medytacja");
+  it("a failed restore brings the row back with a message", async () => {
+    actions.setHabitArchived.mockResolvedValue({ ok: false, message: "Nie wyszło." });
+    render(<HabitsArchive data={pageData()} plan="free" />);
+    await restore("Medytacja");
     expect(toast.error).toHaveBeenCalledWith("Nie wyszło.");
-    expect(wiersz("Medytacja")).toBeInTheDocument();
+    expect(row("Medytacja")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Przywróć „Medytacja”" })).toHaveFocus();
   });
 
-  it("pełna lista na Dziś: toast mówi, czy nawyk został schowany, czy dalej tam jest", async () => {
-    akcje.setHabitArchived.mockResolvedValueOnce({ ok: true, hiddenFromToday: true }).mockResolvedValueOnce({ ok: true, hiddenFromToday: false });
-    render(<HabitsArchive data={dane()} plan="free" />);
-    await przywroc("Medytacja");
+  it("full today list: the toast says whether the habit was hidden or is still there", async () => {
+    actions.setHabitArchived.mockResolvedValueOnce({ ok: true, hiddenFromToday: true }).mockResolvedValueOnce({ ok: true, hiddenFromToday: false });
+    render(<HabitsArchive data={pageData()} plan="free" />);
+    await restore("Medytacja");
     expect(toast.mock.lastCall![0]).toMatch(/Nie pokazujemy go na Dziś/);
-    await przywroc("Ćwiczenia");
+    await restore("Ćwiczenia");
     expect(toast.mock.lastCall![0]).toMatch(/Widać go też na Dziś/);
   });
 
-  it("dwa szybkie przywrócenia przy jednym wolnym miejscu: drugie otwiera okno limitu", async () => {
+  it("two quick restores with one free place: the second one opens the limit dialog", async () => {
     const limit = vi.fn();
     window.addEventListener(LIMIT_EVENT, limit);
-    akcje.setHabitArchived.mockReturnValue(new Promise(() => {}));
-    render(<HabitsArchive data={dane(9)} plan="free" />);
-    await przywroc("Medytacja");
-    await przywroc("Ćwiczenia");
-    expect(akcje.setHabitArchived).toHaveBeenCalledOnce();
+    actions.setHabitArchived.mockReturnValue(new Promise(() => {}));
+    render(<HabitsArchive data={pageData(9)} plan="free" />);
+    await restore("Medytacja");
+    await restore("Ćwiczenia");
+    expect(actions.setHabitArchived).toHaveBeenCalledOnce();
     expect(limit).toHaveBeenCalledOnce();
-    expect(wiersz("Ćwiczenia")).toBeInTheDocument();
+    expect(row("Ćwiczenia")).toBeInTheDocument();
     window.removeEventListener(LIMIT_EVENT, limit);
   });
 
-  it("pełny limit Free otwiera okno limitu i nic nie zmienia; Pro przywraca", async () => {
+  it("a full Free limit opens the limit dialog and changes nothing; Pro restores", async () => {
     const limit = vi.fn();
     window.addEventListener(LIMIT_EVENT, limit);
-    const { rerender } = render(<HabitsArchive data={dane(10)} plan="free" />);
-    await przywroc("Medytacja");
+    const { rerender } = render(<HabitsArchive data={pageData(10)} plan="free" />);
+    await restore("Medytacja");
     expect(limit).toHaveBeenCalledOnce();
-    expect(akcje.setHabitArchived).not.toHaveBeenCalled();
-    expect(wiersz("Medytacja")).toBeInTheDocument();
+    expect(actions.setHabitArchived).not.toHaveBeenCalled();
+    expect(row("Medytacja")).toBeInTheDocument();
 
-    rerender(<HabitsArchive data={dane(10)} plan="pro" />);
+    rerender(<HabitsArchive data={pageData(10)} plan="pro" />);
     expect(screen.queryByRole("progressbar")).toBeNull();
-    expect(karta("Aktywne nawyki")).toHaveTextContent("bez limitu w Pro");
-    await przywroc("Medytacja");
-    expect(akcje.setHabitArchived).toHaveBeenCalledOnce();
+    expect(card("Aktywne nawyki")).toHaveTextContent("bez limitu w Pro");
+    await restore("Medytacja");
+    expect(actions.setHabitArchived).toHaveBeenCalledOnce();
     window.removeEventListener(LIMIT_EVENT, limit);
   });
 
-  it("usuwanie na zawsze dopiero po zgodzie; wiersz znika, bez „Cofnij”", async () => {
-    render(<HabitsArchive data={dane()} plan="free" />);
+  it("permanent deletion only after consent; the row disappears, no undo", async () => {
+    render(<HabitsArchive data={pageData()} plan="free" />);
     await userEvent.click(screen.getByRole("button", { name: "Usuń na zawsze „Medytacja”" }));
-    const okno = screen.getByRole("alertdialog");
-    expect(okno).toHaveTextContent("3 odhaczenia");
-    const usun = within(okno).getByRole("button", { name: "Usuń na zawsze" });
-    expect(usun).toHaveAttribute("aria-disabled", "true");
-    await userEvent.click(usun);
-    expect(akcje.discardHabit).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("3 odhaczenia");
+    const deleteButton = within(dialog).getByRole("button", { name: "Usuń na zawsze" });
+    expect(deleteButton).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(deleteButton);
+    expect(actions.discardHabit).not.toHaveBeenCalled();
 
-    await userEvent.click(within(okno).getByRole("checkbox", { name: "Rozumiem, historia zniknie" }));
-    await userEvent.click(usun);
-    expect(akcje.discardHabit).toHaveBeenCalledWith("med");
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Rozumiem, historia zniknie" }));
+    await userEvent.click(deleteButton);
+    expect(actions.discardHabit).toHaveBeenCalledWith("med");
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(wiersz("Medytacja")).toBeNull();
+    expect(row("Medytacja")).toBeNull();
     expect(toast.mock.calls[0][1]?.action).toBeUndefined();
-    await vi.waitFor(() => expect(tabela()).toHaveFocus());
+    await vi.waitFor(() => expect(table()).toHaveFocus());
   });
 });

@@ -460,7 +460,7 @@ test.describe("Kosz", () => {
 
     const usun = async () => {
       await page.goto(`/nawyki/${id}`);
-      await page.getByTestId("web-nawyk").getByRole("button", { name: "Więcej akcji" }).click();
+      await page.getByTestId("web-habit").getByRole("button", { name: "Więcej akcji" }).click();
       await page.getByRole("menuitem", { name: "Usuń nawyk…" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Usuń nawyk", exact: true }).click();
       await expect(page).toHaveURL(/\/nawyki$/);

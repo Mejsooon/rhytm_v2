@@ -1,8 +1,7 @@
 "use client";
 
-// Odhaczenia i ilości nawyków po stronie klienta z optymistycznymi zmianami (wzór: use-calendar-store).
-// Stan = dane z serwera z nałożonymi zmianami, które jeszcze czekają na odpowiedź akcji. Zapisy jednego dnia
-// nawyku idą po kolei i wygrywa ostatni wybór, więc kolejność odpowiedzi serwera nie ma znaczenia.
+// State = server data with the changes that still wait for the action response applied on top. Saves of one habit day
+// go in order and the last choice wins, so the order of server responses does not matter.
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -12,133 +11,133 @@ import { setHabitCheck, setHabitProgress } from "./actions";
 import type { HabitQty, HabitsPageData } from "./load-habits";
 import type { Checks } from "./model";
 
-// Stan dnia: qty = ilość nawyku ilościowego (setHabitProgress), null = zwykłe odhaczenie (setHabitCheck)
-// undoes = zapis, który „Cofnij” odwraca: znów odhaczony dzień dostaje minuty, które tamten zdjął
+// qty = the amount of a habit with an amount goal (setHabitProgress), null = an ordinary check (setHabitCheck). undoes
+// = the save that the undo reverts: a day checked again gets the minutes which that save removed
 export type DayValue = { done: boolean; qty: number | null; undoes?: Promise<{ removedMinutes?: number }> };
-type Zmiana = DayValue & { habitId: string; date: IsoDate };
-type Dane = { checks: Checks; progress: HabitQty[] };
+type Change = DayValue & { habitId: string; date: IsoDate };
+type Data = { checks: Checks; progress: HabitQty[] };
 
-type Stan = Dane & {
-  zrodlo: HabitsPageData["checks"]; // aktualne odhaczenia z serwera
-  oczekujace: Zmiana[]; // najwyżej jedna na dzień nawyku
+type State = Data & {
+  source: HabitsPageData["checks"]; // the current checks from the server
+  pending: Change[]; // at most one per habit day
 };
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 
-// Lista wierszy z serwera → mapa nawyk → zbiór dat
-function doMapy(lista: HabitsPageData["checks"]): Checks {
-  const mapa: Checks = new Map();
-  for (const { habitId, date } of lista) {
-    const dni = mapa.get(habitId) ?? new Set<IsoDate>();
-    dni.add(date);
-    mapa.set(habitId, dni);
+function toChecks(list: HabitsPageData["checks"]): Checks {
+  const map: Checks = new Map();
+  for (const { habitId, date } of list) {
+    const dates = map.get(habitId) ?? new Set<IsoDate>();
+    dates.add(date);
+    map.set(habitId, dates);
   }
-  return mapa;
+  return map;
 }
 
-// Nowy stan z jedną zmianą (bez mutowania poprzedniego — React porównuje referencje)
-export function nalozZmiane({ checks, progress }: Dane, z: Zmiana): Dane {
-  const mapa = new Map(checks);
-  const dni = new Set(checks.get(z.habitId) ?? []);
-  if (z.done) dni.add(z.date);
-  else dni.delete(z.date);
-  mapa.set(z.habitId, dni);
-  // Zwykłe odhaczenie kasuje ilość, jak akcje serwera; wpisana zostaje, także minuty ponad cel
-  const reszta = progress.filter((p) => p.habitId !== z.habitId || p.date !== z.date);
+// Does not mutate the previous state, because React compares references
+export function applyChange({ checks, progress }: Data, change: Change): Data {
+  const map = new Map(checks);
+  const dates = new Set(checks.get(change.habitId) ?? []);
+  if (change.done) dates.add(change.date);
+  else dates.delete(change.date);
+  map.set(change.habitId, dates);
+  // An ordinary check deletes the amount, as the server actions do; an entered one stays, also minutes above the goal
+  const rest = progress.filter((p) => p.habitId !== change.habitId || p.date !== change.date);
   return {
-    checks: mapa,
-    progress: z.qty ? [...reszta, { habitId: z.habitId, date: z.date, qty: z.qty }] : reszta,
+    checks: map,
+    progress: change.qty ? [...rest, { habitId: change.habitId, date: change.date, qty: change.qty }] : rest,
   };
 }
 
-// Kolejka zapisów: klucz nawyk|dzień → wybór, który czeka na koniec trwającego zapisu
-type Wpis = { czeka: { zmiana: Zmiana; koniec: (w: WynikDnia) => void } | null };
-export type KolejkaDni = Map<string, Wpis>;
-// superseded = jest nowszy wybór tego dnia, więc ten nie ma już nic do ogłoszenia (bez toastu)
-export type WynikDnia = (ActionResult & { removedMinutes?: number }) | { ok: false; message: string; superseded: true };
-const ZASTAPIONY = { ok: false, message: "", superseded: true } as const;
+// The key "habit|day" → the choice that waits for the running save to finish
+type Entry = { waiting: { change: Change; resolve: (result: DayResult) => void } | null };
+export type DayQueue = Map<string, Entry>;
+// superseded = there is a newer choice for this day, so this one has nothing left to announce (no toast)
+export type DayResult = (ActionResult & { removedMinutes?: number }) | { ok: false; message: string; superseded: true };
+const SUPERSEDED = { ok: false, message: "", superseded: true } as const;
 
-// Zapis dnia nawyku, wspólny dla Nawyków, Kalendarza i Dziś: zapisy jednego dnia idą po kolei,
-// a z czekających kliknięć wysyła się tylko najnowsze.
-export function zapiszDzien(kolejka: KolejkaDni, zmiana: Zmiana): Promise<WynikDnia> {
-  const klucz = `${zmiana.habitId}|${zmiana.date}`;
-  return new Promise((koniec) => {
-    const trwa = kolejka.get(klucz);
-    if (trwa) {
-      trwa.czeka?.koniec(ZASTAPIONY);
-      trwa.czeka = { zmiana, koniec };
+// Shared by Habits, the calendar and the today screen: saves of one day go in order, and of the waiting clicks only the
+// newest is sent.
+export function saveDay(queue: DayQueue, change: Change): Promise<DayResult> {
+  const key = `${change.habitId}|${change.date}`;
+  return new Promise((resolve) => {
+    const running = queue.get(key);
+    if (running) {
+      running.waiting?.resolve(SUPERSEDED);
+      running.waiting = { change, resolve };
       return;
     }
-    const wpis: Wpis = { czeka: { zmiana, koniec } };
-    kolejka.set(klucz, wpis);
+    const entry: Entry = { waiting: { change, resolve } };
+    queue.set(key, entry);
     void (async () => {
-      for (let t = wpis.czeka; t; t = wpis.czeka) {
-        wpis.czeka = null;
-        const { habitId, date, done, qty, undoes } = t.zmiana;
-        // Cofany zapis tego dnia już się skończył (szedł wcześniej w tej kolejce), więc to nie czeka na sieć
-        const minuty = undoes && (await undoes).removedMinutes;
-        let wynik: WynikDnia;
+      for (let next = entry.waiting; next; next = entry.waiting) {
+        entry.waiting = null;
+        const { habitId, date, done, qty, undoes } = next.change;
+        // The save being undone has already finished (it went earlier in this queue), so this does not wait for the
+        // network
+        const minutes = undoes && (await undoes).removedMinutes;
+        let result: DayResult;
         try {
-          // Przekierowanie na logowanie może oddać pusty wynik
-          wynik = (await (qty !== null
+          // A redirect to the login page may return an empty result
+          result = (await (qty !== null
             ? setHabitProgress(habitId, date, qty)
-            : minuty === undefined
+            : minutes === undefined
               ? setHabitCheck(habitId, date, done)
-              : setHabitCheck(habitId, date, done, minuty))) ?? {
+              : setHabitCheck(habitId, date, done, minutes))) ?? {
             ok: false,
-            message: BLAD_ZAPISU,
+            message: SAVE_ERROR,
           };
         } catch {
-          wynik = { ok: false, message: BLAD_ZAPISU };
+          result = { ok: false, message: SAVE_ERROR };
         }
-        t.koniec(!wynik.ok && wpis.czeka ? ZASTAPIONY : wynik);
+        next.resolve(!result.ok && entry.waiting ? SUPERSEDED : result);
       }
-      kolejka.delete(klucz);
+      queue.delete(key);
     })();
   });
 }
 
 export function useHabitsStore(data: HabitsPageData) {
-  const [stan, setStan] = useState<Stan>(() => ({
-    zrodlo: data.checks,
-    checks: doMapy(data.checks),
+  const [state, setState] = useState<State>(() => ({
+    source: data.checks,
+    checks: toChecks(data.checks),
     progress: data.progress,
-    oczekujace: [],
+    pending: [],
   }));
-  const kolejka = useRef<KolejkaDni>(new Map());
+  const queue = useRef<DayQueue>(new Map());
 
-  // Nowe dane z serwera (inna tożsamość tablicy) stają się bazą — Next 16 (Activity) trzyma
-  // ukrytą trasę w pamięci i nie montuje jej od nowa. Zmiany w toku zostają nałożone na nową bazę.
-  // Zmiany już zakończone przepadają razem ze starą bazą — to bezpieczne, bo serwer zapisał je
-  // przed odświeżeniem (revalidatePath po akcji), więc nowe dane już je zawierają.
-  let biezacy = stan;
-  if (stan.zrodlo !== data.checks) {
-    biezacy = { zrodlo: data.checks, checks: doMapy(data.checks), progress: data.progress, oczekujace: stan.oczekujace };
-    setStan(biezacy);
+  // New server data (another array identity) becomes the base: Next 16 (Activity) keeps a hidden route in memory and
+  // does not mount it again. Running changes stay applied on the new base. Finished ones go away with the old base,
+  // which is safe, because the server saved them before the refresh (revalidatePath after the action), so the new data
+  // already have them.
+  let current = state;
+  if (state.source !== data.checks) {
+    current = { source: data.checks, checks: toChecks(data.checks), progress: data.progress, pending: state.pending };
+    setState(current);
   }
-  const { checks, progress } = biezacy.oczekujace.reduce<Dane>(nalozZmiane, biezacy);
+  const { checks, progress } = current.pending.reduce<Data>(applyChange, current);
 
-  // ok = zapisane albo zastąpione nowszym wyborem; błąd cofa zmianę i pokazuje toast
-  async function save(habitId: string, date: IsoDate, wartosc: DayValue): Promise<{ ok: boolean; removedMinutes?: number }> {
-    const zmiana: Zmiana = { ...wartosc, habitId, date };
-    setStan((s) => ({
+  // ok = saved or replaced by a newer choice; an error reverts the change and shows a toast
+  async function save(habitId: string, date: IsoDate, value: DayValue): Promise<{ ok: boolean; removedMinutes?: number }> {
+    const change: Change = { ...value, habitId, date };
+    setState((s) => ({
       ...s,
-      oczekujace: [...s.oczekujace.filter((o) => o.habitId !== habitId || o.date !== date), zmiana],
+      pending: [...s.pending.filter((o) => o.habitId !== habitId || o.date !== date), change],
     }));
-    const wynik = await zapiszDzien(kolejka.current, zmiana);
-    // Zapisana zmiana wchodzi do bazy, także nowszej: serwer ma już tę wartość
-    setStan((s) => ({
+    const result = await saveDay(queue.current, change);
+    // A saved change enters the base, even if the base is newer by now: the server already has this value
+    setState((s) => ({
       ...s,
-      ...(wynik.ok && nalozZmiane(s, zmiana)),
-      oczekujace: s.oczekujace.filter((o) => o !== zmiana),
+      ...(result.ok && applyChange(s, change)),
+      pending: s.pending.filter((o) => o !== change),
     }));
-    if (wynik.ok) return wynik;
-    if ("superseded" in wynik) return { ok: true };
-    toast.error(BLAD_ZAPISU);
+    if (result.ok) return result;
+    if ("superseded" in result) return { ok: true };
+    toast.error(SAVE_ERROR);
     return { ok: false };
   }
 
-  // Klik odwraca to, co użytkownik właśnie widzi
+  // A click reverses what the user sees right now
   const toggle = (habitId: string, date: IsoDate) =>
     save(habitId, date, { done: !(checks.get(habitId)?.has(date) ?? false), qty: null });
 

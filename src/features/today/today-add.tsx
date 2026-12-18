@@ -185,7 +185,7 @@ export function AddDialogs({
           today={today}
           series={activeSeries(data.blocks, data.categories, today)}
           archived={archivedChoices(data.habits, data.checks, today, profile.weekStart)}
-          naDzisTeraz={data.habits.filter((h) => h.showOnToday && archivedSince(h, today) === null).length}
+          othersOnToday={data.habits.filter((h) => h.showOnToday && archivedSince(h, today) === null).length}
         />
       )}
     </>

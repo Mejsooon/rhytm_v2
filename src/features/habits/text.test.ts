@@ -3,7 +3,7 @@ import type { Habit } from "./model";
 import { archivedChoices, describeSchedule, formatDuration, longRange, streakLabel, streakUnit } from "./text";
 
 describe("describeSchedule", () => {
-  it("teksty jak w makietach", () => {
+  it("the texts from the designs", () => {
     expect(
       describeSchedule({
         validFrom: "2026-11-01",
@@ -41,7 +41,7 @@ describe("formatDuration", () => {
 });
 
 describe("streakLabel", () => {
-  it("odmiana dni i tygodnie", () => {
+  it("inflected days, and weeks", () => {
     expect(streakLabel({ value: 1, unit: "days" })).toBe("1 dzień");
     expect(streakLabel({ value: 2, unit: "days" })).toBe("2 dni");
     expect(streakLabel({ value: 12, unit: "days" })).toBe("12 dni");
@@ -52,7 +52,7 @@ describe("streakLabel", () => {
 });
 
 describe("archivedChoices", () => {
-  it("tylko nawyki z archiwum, z liczbą odhaczeń i najdłuższą serią", () => {
+  it("only archived habits, with the number of checks and the longest streak", () => {
     const habit = (id: string, paused: boolean): Habit => ({
       id,
       name: id,
@@ -79,18 +79,18 @@ describe("archivedChoices", () => {
   });
 });
 
-it("streakUnit: dni, razy i tygodnie wg harmonogramu", () => {
+it("streakUnit: days, times and weeks by schedule", () => {
   expect([0, 1, 2].map((n) => streakUnit("daily", n))).toEqual(["dni", "dzień", "dni"]);
   expect([1, 5].map((n) => streakUnit("weekdays", n))).toEqual(["raz", "razy"]);
   expect(streakUnit("times_per_week", 1)).toBe("tyg.");
 });
 
 describe("longRange", () => {
-  it("ten sam miesiąc, dwa miesiące, inny rok i jeden dzień", () => {
-    const r = (od: string, koniec: string) => longRange(od, koniec, "2026-11-17");
-    expect(r("2026-10-20", "2026-10-31")).toBe("20–31 października");
-    expect(r("2026-09-28", "2026-10-03")).toBe("28 września – 3 października");
-    expect(r("2025-12-28", "2026-01-03")).toBe("28 grudnia 2025 – 3 stycznia");
-    expect(r("2026-11-16", "2026-11-16")).toBe("16 listopada");
+  it("the same month, two months, another year and a single day", () => {
+    const range = (from: string, to: string) => longRange(from, to, "2026-11-17");
+    expect(range("2026-10-20", "2026-10-31")).toBe("20–31 października");
+    expect(range("2026-09-28", "2026-10-03")).toBe("28 września – 3 października");
+    expect(range("2025-12-28", "2026-01-03")).toBe("28 grudnia 2025 – 3 stycznia");
+    expect(range("2026-11-16", "2026-11-16")).toBe("16 listopada");
   });
 });

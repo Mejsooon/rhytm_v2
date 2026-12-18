@@ -489,7 +489,7 @@ test.describe("ekrany z sesją", () => {
       );
 
     await page.goto("/nawyki");
-    const web = page.getByTestId("web-nawyki");
+    const web = page.getByTestId("web-habits");
     await expect(web.getByRole("link", { name: "Woda 2 l" })).toBeVisible();
     await zrzut(page, "nawyki", projekt);
 
@@ -515,7 +515,7 @@ test.describe("ekrany z sesją", () => {
     await page.goto(`/nawyki/${woda}`);
     await expect(
       page
-        .getByTestId("web-nawyk")
+        .getByTestId("web-habit")
         .getByRole("heading", { name: "Woda 2 l", level: 1 }),
     ).toBeVisible();
     await zrzut(page, "nawyk-szczegoly", projekt);

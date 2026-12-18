@@ -1,6 +1,5 @@
 "use client";
 
-// „03 · Notatki” (CMHabitDetail .sx-ht): wszystkie notatki nawyku; klik w datę pokazuje jej dzień w kalendarzu.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { cn } from "@/lib/utils";
 import { DayStatus, type HabitNote } from "./habit-day-panel";
@@ -18,7 +17,7 @@ export function HabitNotes({
 }: {
   habit: Habit;
   checks: Checks;
-  // Od najnowszej
+  // Newest first
   notes: HabitNote[];
   today: IsoDate;
   onDate: (date: IsoDate) => void;
@@ -44,17 +43,17 @@ export function HabitNotes({
           </thead>
           <tbody>
             {notes.map((n) => {
-              const dzien = `${n.date.slice(8)}.${n.date.slice(5, 7)}${n.date.slice(0, 4) === today.slice(0, 4) ? "" : `.${n.date.slice(0, 4)}`}`;
+              const dayText = `${n.date.slice(8)}.${n.date.slice(5, 7)}${n.date.slice(0, 4) === today.slice(0, 4) ? "" : `.${n.date.slice(0, 4)}`}`;
               return (
                 <tr key={n.id} className="group/w hover:bg-[#fafafa]">
                   <td className={cn(TD, "pr-0")}>
                     <button
                       type="button"
-                      aria-label={`Pokaż dzień ${dzien}`}
+                      aria-label={`Pokaż dzień ${dayText}`}
                       onClick={() => onDate(n.date)}
                       className="cursor-pointer rounded-sm border-0 bg-transparent p-0 text-sm text-[#18181b] tabular-nums underline decoration-black/20 underline-offset-[3px] outline-none hover:decoration-[#18181b] focus-visible:shadow-focus"
                     >
-                      {dzien}
+                      {dayText}
                     </button>
                   </td>
                   <td className={cn(TD, "truncate pl-0")} title={n.text}>

@@ -1,7 +1,7 @@
 "use client";
 
-// Okno nowego i edytowanego nawyku (CMHabits .dlg.wide, HD0). Zapis nieoptymistyczny: w trakcie zapisu okno jest
-// zablokowane, błąd zostaje w oknie, a sukces zamyka je i pokazuje toast z „Cofnij”.
+// Saving is not optimistic: the dialog is locked meanwhile, an error stays in it, and success closes it and shows a
+// toast with an undo.
 import { useState } from "react";
 import Link from "next/link";
 import { RotateCcw } from "lucide-react";
@@ -31,32 +31,30 @@ import {
   type HabitIconKey,
   type ScheduleType,
 } from "./model";
-import { describeSchedule, restoredNote, SKROTY_DNI } from "./text";
+import { describeSchedule, restoredNote, WEEKDAYS_SHORT } from "./text";
 
-const TRYBY: [ScheduleType, string][] = [
+const SCHEDULE_TYPES: [ScheduleType, string][] = [
   ["daily", "Codziennie"],
   ["weekdays", "Wybrane dni"],
   ["times_per_week", "X razy w tygodniu"],
 ];
-// Indeks 0 = poniedziałek
-const PELNE = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
+// Index 0 = Monday
+const WEEKDAY_NAMES = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
 
-const KARTA =
+const CARD =
   "h-auto flex-1 shrink flex-col items-start justify-start gap-px rounded-[8px] border border-black/[.07] bg-white px-3.5 py-3 text-left text-sm leading-5 whitespace-normal text-[#18181b] hover:border-[#c4c4cc] hover:bg-white hover:text-[#18181b] data-[state=on]:border-[#18181b] data-[state=on]:bg-[#f6faf7] data-[state=on]:text-[#18181b]";
 
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  // Podany nawyk = tryb edycji
+  // A given habit = edit mode
   habit?: Habit;
   weekStart: "mon" | "sun";
   clock: "24" | "12";
   today: IsoDate;
-  // Trwające serie bloków do wyboru
   series: BlockSeries[];
-  // Nawyki z archiwum: ta sama nazwa w nowym nawyku proponuje przywrócenie
+  // Archived habits: the same name in a new habit offers restoring
   archived: { id: string; name: string; note: string }[];
-  // Podpowiedź z pustego stanu wypełnia nowe okno
   preset?: {
     name: string;
     icon: HabitIconKey;
@@ -65,137 +63,135 @@ type Props = {
     countsReading?: boolean;
     remindAt?: string;
   };
-  // Ile innych nawyków jest już pokazywanych na Dziś (limit TODAY_LIMIT)
-  naDzisTeraz: number;
+  othersOnToday: number;
 };
 
 export function HabitDialog({ open, ...props }: Props) {
-  // Formularz montujemy dopiero przy otwarciu, więc każde otwarcie zaczyna od świeżych wartości
+  // The form mounts only when the dialog opens, so every opening starts with fresh values
   return open ? <HabitForm {...props} /> : null;
 }
 
-function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archived, preset, naDzisTeraz }: Omit<Props, "open">) {
-  // Edycja: wartości z wersji obowiązującej dziś (gdy wszystkie są z przyszłości — pierwsza)
-  const wersja = habit ? (activeVersion(habit, today) ?? habit.schedules[0] ?? null) : null;
-  const powiazanie = habit ? linkOn(habit, today) : null;
-  // Seria spoza listy już się skończyła: nawyk jest wtedy osobno na liście
-  const blokTeraz = series.find((s) => s.id === powiazanie?.blockId)?.id ?? null;
+function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archived, preset, othersOnToday }: Omit<Props, "open">) {
+  // The version that applies today (the first one when all are in the future)
+  const version = habit ? (activeVersion(habit, today) ?? habit.schedules[0] ?? null) : null;
+  const link = habit ? linkOn(habit, today) : null;
+  // A series that is not on the list has already ended: the habit is then separate on the list
+  const currentBlockId = series.find((s) => s.id === link?.blockId)?.id ?? null;
 
   const [name, setName] = useState(habit?.name ?? preset?.name ?? "");
-  const [ikona, setIkona] = useState<HabitIconKey>(habit?.icon ?? preset?.icon ?? "act");
-  const [kolor, setKolor] = useState<HabitColorKey>(habit?.color ?? preset?.color ?? "szalwia");
-  const celStart = habit ? habit.goalQty : preset?.goal?.qty;
-  const [cel, setCel] = useState(celStart ? "ilosc" : "zrobione");
-  const [ilosc, setIlosc] = useState(celStart ? String(celStart).replace(".", ",") : "20");
-  const [jednostka, setJednostka] = useState(habit?.goalUnit ?? preset?.goal?.unit ?? "min");
-  const [czytanie, setCzytanie] = useState(habit?.countsReading ?? preset?.countsReading ?? false);
-  const [tryb, setTryb] = useState<ScheduleType>(wersja?.type ?? "daily");
-  const [dni, setDni] = useState<number[]>(wersja?.type === "weekdays" ? wersja.weekdays : [1, 2, 3, 4, 5]);
-  const [razy, setRazy] = useState(wersja?.timesPerWeek ?? 3);
-  const [wBloku, setWBloku] = useState(blokTeraz !== null);
-  const [blok, setBlok] = useState(blokTeraz ?? series[0]?.id ?? null);
-  const [przypomnienie, setPrzypomnienie] = useState(habit ? habit.remindAt !== null : true);
-  const [godzina, setGodzina] = useState(habit?.remindAt ?? preset?.remindAt ?? "08:00");
-  const [naDzis, setNaDzis] = useState(habit?.showOnToday ?? naDzisTeraz < TODAY_LIMIT);
-  // Puste pola świecą na czerwono dopiero po próbie zapisu
-  const [proba, setProba] = useState(false);
-  const [blad, setBlad] = useState("");
-  const { pending, save: wyslij } = useSave();
+  const [icon, setIcon] = useState<HabitIconKey>(habit?.icon ?? preset?.icon ?? "act");
+  const [color, setColor] = useState<HabitColorKey>(habit?.color ?? preset?.color ?? "szalwia");
+  const initialGoal = habit ? habit.goalQty : preset?.goal?.qty;
+  const [goalMode, setGoalMode] = useState(initialGoal ? "amount" : "done");
+  const [amountText, setAmountText] = useState(initialGoal ? String(initialGoal).replace(".", ",") : "20");
+  const [unit, setUnit] = useState(habit?.goalUnit ?? preset?.goal?.unit ?? "min");
+  const [reading, setReading] = useState(habit?.countsReading ?? preset?.countsReading ?? false);
+  const [scheduleType, setScheduleType] = useState<ScheduleType>(version?.type ?? "daily");
+  const [days, setDays] = useState<number[]>(version?.type === "weekdays" ? version.weekdays : [1, 2, 3, 4, 5]);
+  const [times, setTimes] = useState(version?.timesPerWeek ?? 3);
+  const [inBlock, setInBlock] = useState(currentBlockId !== null);
+  const [blockId, setBlockId] = useState(currentBlockId ?? series[0]?.id ?? null);
+  const [reminderOn, setReminderOn] = useState(habit ? habit.remindAt !== null : true);
+  const [time, setTime] = useState(habit?.remindAt ?? preset?.remindAt ?? "08:00");
+  const [showOnToday, setShowOnToday] = useState(habit?.showOnToday ?? othersOnToday < TODAY_LIMIT);
+  // Empty fields turn red only after an attempt to save
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState("");
+  const { pending, save: send } = useSave();
   const undoToast = useUndoToast();
 
-  const nazwa = name.trim();
-  const liczba = Number(ilosc.replace(",", "."));
-  const zlaIlosc = cel === "ilosc" && !(liczba > 0);
-  const zlaJednostka = cel === "ilosc" && jednostka.trim() === "";
-  const wMinutach = cel === "ilosc" && isMinutes(jednostka);
-  const bezDni = tryb === "weekdays" && dni.length === 0;
-  const minuty = parseHour(godzina);
-  const zlaGodzina = przypomnienie && minuty === null;
-  const godzinaTekst = minuty === null ? "" : formatClockTime(Math.floor(minuty / 60), minuty % 60, clock);
+  const trimmedName = name.trim();
+  const amount = Number(amountText.replace(",", "."));
+  const badAmount = goalMode === "amount" && !(amount > 0);
+  const badUnit = goalMode === "amount" && unit.trim() === "";
+  const inMinutes = goalMode === "amount" && isMinutes(unit);
+  const noDays = scheduleType === "weekdays" && days.length === 0;
+  const minutes = parseHour(time);
+  const badTime = reminderOn && minutes === null;
+  const timeText = minutes === null ? "" : formatClockTime(Math.floor(minutes / 60), minutes % 60, clock);
 
-  const planowany = (d: IsoDate) => tryb !== "weekdays" || dni.includes(weekdayOf(d));
-  const opisDni = describeSchedule({ validFrom: today, type: "weekdays", weekdays: dni, timesPerWeek: null });
-  const harmonogram =
-    tryb === "times_per_week"
-      ? `${razy}× w tygodniu`
-      : tryb === "daily" || dni.length === 7
+  const isScheduled = (d: IsoDate) => scheduleType !== "weekdays" || days.includes(weekdayOf(d));
+  const daysText = describeSchedule({ validFrom: today, type: "weekdays", weekdays: days, timesPerWeek: null });
+  const scheduleText =
+    scheduleType === "times_per_week"
+      ? `${times}× w tygodniu`
+      : scheduleType === "daily" || days.length === 7
         ? "Codziennie"
-        : bezDni
+        : noDays
           ? "wybierz dni"
-          : opisDni.replaceAll(", ", " · ");
-  // Dni od pierwszego dnia tygodnia z profilu
-  const tydzien = weekStart === "sun" ? [7, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7];
+          : daysText.replaceAll(", ", " · ");
+  const weekOrder = weekStart === "sun" ? [7, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7];
 
-  const wybranaSeria = wBloku ? series.find((s) => s.id === blok) : undefined;
-  const blokNieObejmuje = wybranaSeria && tydzien.some((n) => (tryb !== "weekdays" || dni.includes(n)) && !wybranaSeria.weekdays.includes(n));
-  // Limit dotyczy tylko włączenia: nawyk już pokazywany na Dziś niczego nie traci
-  const pelneDzis = !naDzis && !habit?.showOnToday && naDzisTeraz >= TODAY_LIMIT;
-  const zArchiwum = habit ? undefined : archived.find((a) => a.name.trim().toLowerCase() === nazwa.toLowerCase());
+  const selectedSeries = inBlock ? series.find((s) => s.id === blockId) : undefined;
+  const blockMissesDays = selectedSeries && weekOrder.some((n) => (scheduleType !== "weekdays" || days.includes(n)) && !selectedSeries.weekdays.includes(n));
+  // The limit concerns only turning on: a habit already shown on today loses nothing
+  const todayFull = !showOnToday && !habit?.showOnToday && othersOnToday >= TODAY_LIMIT;
+  const archivedMatch = habit ? undefined : archived.find((a) => a.name.trim().toLowerCase() === trimmedName.toLowerCase());
 
-  // Zapis pomija harmonogram nawyku z archiwum (inaczej by go po cichu przywrócił); blok zapisuje się normalnie
-  const wArchiwum = habit !== undefined && archivedSince(habit, today) !== null;
-  const pierwszyRaz = [1, 2, 3, 4, 5, 6].map((n) => addDays(today, n)).find(planowany);
-  const stopka = bezDni
+  // Saving skips the schedule of an archived habit (it would restore it silently); the block is saved as usual
+  const isArchived = habit !== undefined && archivedSince(habit, today) !== null;
+  const firstTime = [1, 2, 3, 4, 5, 6].map((n) => addDays(today, n)).find(isScheduled);
+  const footer = noDays
     ? "Brakuje dni harmonogramu"
-    : wArchiwum
+    : isArchived
       ? "Nawyk jest w archiwum"
-      : planowany(today)
-        ? `Dziś (${PELNE[weekdayOf(today) - 1]}) już w planie`
-        : `Pierwszy raz: ${pierwszyRaz ? PELNE[weekdayOf(pierwszyRaz) - 1] : ""}`;
+      : isScheduled(today)
+        ? `Dziś (${WEEKDAY_NAMES[weekdayOf(today) - 1]}) już w planie`
+        : `Pierwszy raz: ${firstTime ? WEEKDAY_NAMES[weekdayOf(firstTime) - 1] : ""}`;
 
-  async function zapisz() {
-    setProba(true);
-    const brakuje = !nazwa ? "nawyk-nazwa" : zlaIlosc ? "nawyk-ilosc" : zlaJednostka ? "nawyk-jednostka" : zlaGodzina ? "nawyk-godzina" : null;
-    if (brakuje) return document.getElementById(brakuje)?.focus();
-    if (bezDni) return;
-    setBlad("");
-    const wybranyBlok = wBloku ? blok : null;
-    const dane = {
-      name: nazwa,
+  async function save() {
+    setTried(true);
+    const missingField = !trimmedName ? "habit-name" : badAmount ? "habit-amount" : badUnit ? "habit-unit" : badTime ? "habit-time" : null;
+    if (missingField) return document.getElementById(missingField)?.focus();
+    if (noDays) return;
+    setError("");
+    const selectedBlockId = inBlock ? blockId : null;
+    const input = {
+      name: trimmedName,
       schedule: {
-        type: tryb,
-        weekdays: tryb === "weekdays" ? dni : [],
-        timesPerWeek: tryb === "times_per_week" ? razy : null,
+        type: scheduleType,
+        weekdays: scheduleType === "weekdays" ? days : [],
+        timesPerWeek: scheduleType === "times_per_week" ? times : null,
       },
-      remindAt: przypomnienie && minuty !== null ? hhmm(minuty) : null,
-      showOnToday: naDzis,
-      // Przy nowym zwykłym nawyku nie wysyłamy celu; przy edycji null go czyści
-      goal: cel === "ilosc" ? { qty: liczba, unit: jednostka.trim() } : habit?.goalQty ? null : undefined,
-      // Przy innej jednostce niż minuty przełącznika nie ma, więc nie zapisujemy go jako włączony
-      countsReading: wMinutach && czytanie,
-      icon: ikona,
-      color: kolor,
-      // Niezmieniony blok zostaje nietknięty, razem z powiązaniami od przyszłej daty
-      blockId: wybranyBlok === blokTeraz ? undefined : wybranyBlok,
+      remindAt: reminderOn && minutes !== null ? hhmm(minutes) : null,
+      showOnToday,
+      // A new simple habit sends no goal; in an edit null clears it
+      goal: goalMode === "amount" ? { qty: amount, unit: unit.trim() } : habit?.goalQty ? null : undefined,
+      // With a unit other than minutes there is no switch, so it is not saved as on
+      countsReading: inMinutes && reading,
+      icon,
+      color,
+      // An unchanged block is left alone, together with links from a future date
+      blockId: selectedBlockId === currentBlockId ? undefined : selectedBlockId,
     };
     if (habit) {
-      const w = await wyslij(() => updateHabit(habit.id, dane));
-      if (!w) return;
-      if (!w.ok) return setBlad(w.message);
-      const { undo } = w;
-      undoToast(`Zapisano zmiany w „${nazwa}”`, undo && (() => undoHabitEdit(habit.id, undo)));
+      const result = await send(() => updateHabit(habit.id, input));
+      if (!result) return;
+      if (!result.ok) return setError(result.message);
+      const { undo } = result;
+      undoToast(`Zapisano zmiany w „${trimmedName}”`, undo && (() => undoHabitEdit(habit.id, undo)));
     } else {
-      const w = await wyslij(() => createHabit(dane));
-      if (!w) return;
-      if (!w.ok) {
-        showLimit(w);
-        return setBlad(w.message);
+      const result = await send(() => createHabit(input));
+      if (!result) return;
+      if (!result.ok) {
+        showLimit(result);
+        return setError(result.message);
       }
-      const { id } = w;
-      undoToast(`Dodano „${nazwa}”${planowany(today) ? ", jest już na dziś" : ""}`, id ? () => discardHabit(id) : undefined);
+      const { id } = result;
+      undoToast(`Dodano „${trimmedName}”${isScheduled(today) ? ", jest już na dziś" : ""}`, id ? () => discardHabit(id) : undefined);
     }
     onOpenChange(false);
   }
 
-  async function przywroc(a: { id: string; name: string }) {
-    setBlad("");
-    const w = await wyslij(() => setHabitArchived(a.id, false, { fitToday: true }));
-    if (!w) return;
-    if (!w.ok) {
-      showLimit(w);
-      return setBlad(w.message);
+  async function restore(a: { id: string; name: string }) {
+    setError("");
+    const result = await send(() => setHabitArchived(a.id, false, { fitToday: true }));
+    if (!result) return;
+    if (!result.ok) {
+      showLimit(result);
+      return setError(result.message);
     }
-    const { undo, hiddenFromToday } = w;
+    const { undo, hiddenFromToday } = result;
     undoToast(
       `Przywrócono „${a.name}” z historią${restoredNote(hiddenFromToday)}`,
       undo && (() => undoHabitArchive(a.id, undo)),
@@ -211,37 +207,37 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
       pending={pending}
       onClose={() => onOpenChange(false)}
       info={
-        blad ? (
+        error ? (
           <p role="alert" className={cn(FERR, "mr-auto max-w-[360px]")}>
-            {blad}
+            {error}
           </p>
         ) : (
-          <span className="mr-auto text-xs text-[#52525b]">{stopka}</span>
+          <span className="mr-auto text-xs text-[#52525b]">{footer}</span>
         )
       }
       actions={
-        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+        <Button className="px-4" disabled={pending} onClick={() => void save()}>
           {habit ? "Zapisz zmiany" : "Dodaj nawyk"}
         </Button>
       }
     >
       <div className="flex flex-none items-start gap-3.5">
         <span className="mt-1">
-          <HabitIcon icon={ikona} color={kolor} size="lg" />
+          <HabitIcon icon={icon} color={color} size="lg" />
         </span>
         <label className={cn(FLD, "flex-1")}>
           <span className={ETYKIETA}>Nazwa</span>
           <Input
-            id="nawyk-nazwa"
+            id="habit-name"
             className={cn(POLE, "font-sans")}
             placeholder="np. Woda 2 l, Czytanie 20 min"
             autoComplete="off"
             maxLength={80}
             value={name}
-            aria-invalid={proba && !nazwa}
+            aria-invalid={tried && !trimmedName}
             onChange={(e) => setName(e.target.value)}
           />
-          {proba && !nazwa && (
+          {tried && !trimmedName && (
             <span role="alert" className={FERR}>
               Wpisz nazwę nawyku.
             </span>
@@ -249,18 +245,18 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
         </label>
       </div>
 
-      {zArchiwum && (
+      {archivedMatch && (
         <div
           role="status"
           className="flex flex-none items-center gap-2 rounded-[10px] border border-[#d3ddfa] bg-[#eef2fd] py-2 pr-2 pl-3 text-[13px] leading-[18px] text-[#1d3b8f] motion-safe:animate-[rh-mnin_.2s_ease-out_both]"
         >
           <RotateCcw aria-hidden="true" className="size-[15px] flex-none" />
-          <span className="min-w-0 flex-1">{`„${zArchiwum.name}” jest w archiwum: ${zArchiwum.note}. Przywrócony liczy serię dalej.`}</span>
+          <span className="min-w-0 flex-1">{`„${archivedMatch.name}” jest w archiwum: ${archivedMatch.note}. Przywrócony liczy serię dalej.`}</span>
           <Button
             variant="outline"
             className={cn(BTN, "h-8 px-3 text-[13.5px] text-[#18181b]")}
             disabled={pending}
-            onClick={() => void przywroc(zArchiwum)}
+            onClick={() => void restore(archivedMatch)}
           >
             Przywróć z historią
           </Button>
@@ -273,8 +269,8 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
           <ToggleGroup
             type="single"
             aria-label="Ikona"
-            value={ikona}
-            onValueChange={(v) => v && setIkona(v as HabitIconKey)}
+            value={icon}
+            onValueChange={(v) => v && setIcon(v as HabitIconKey)}
             spacing={1.5}
             className="grid grid-cols-[repeat(5,34px)]"
           >
@@ -297,19 +293,19 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
           <ToggleGroup
             type="single"
             aria-label="Kolor"
-            value={kolor}
-            onValueChange={(v) => v && setKolor(v as HabitColorKey)}
+            value={color}
+            onValueChange={(v) => v && setColor(v as HabitColorKey)}
             spacing={2.5}
             className="pt-1.5"
           >
-            {HABIT_PALETTE.map((k) => (
+            {HABIT_PALETTE.map((swatch) => (
               <ToggleGroupItem
-                key={k.key}
-                value={k.key}
-                aria-label={k.label}
+                key={swatch.key}
+                value={swatch.key}
+                aria-label={swatch.label}
                 className="size-6 min-w-0 rounded-[6px] p-0 transition-[box-shadow,transform] duration-150 hover:scale-[1.08] data-[state=on]:shadow-[0_0_0_2px_#fff,0_0_0_4px_#18181b]"
-                // Kolor inline przebija tło stanu „on” z ToggleGroup
-                style={{ background: k.dot }}
+                // An inline color wins over the ToggleGroup "on" background
+                style={{ background: swatch.dot }}
               />
             ))}
           </ToggleGroup>
@@ -319,115 +315,115 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
       <div className={cn(FLD, "flex-none")}>
         <span className={ETYKIETA}>Cel na dzień</span>
         <div className="flex items-center gap-2.5">
-          <ToggleGroup type="single" variant="outline" aria-label="Cel na dzień" value={cel} onValueChange={(v) => v && setCel(v)}>
-            <ToggleGroupItem value="zrobione" className={SEGMENT}>
+          <ToggleGroup type="single" variant="outline" aria-label="Cel na dzień" value={goalMode} onValueChange={(v) => v && setGoalMode(v)}>
+            <ToggleGroupItem value="done" className={SEGMENT}>
               Zrobione / nie
             </ToggleGroupItem>
-            <ToggleGroupItem value="ilosc" className={SEGMENT}>
+            <ToggleGroupItem value="amount" className={SEGMENT}>
               Ilość
             </ToggleGroupItem>
           </ToggleGroup>
-          {cel === "ilosc" && (
+          {goalMode === "amount" && (
             <span className="grid grid-cols-[80px_90px] gap-1.5">
               <Input
-                id="nawyk-ilosc"
+                id="habit-amount"
                 aria-label="Ilość"
                 className={cn(POLE, "font-sans")}
                 inputMode="decimal"
                 autoComplete="off"
                 maxLength={8}
-                value={ilosc}
-                aria-invalid={proba && zlaIlosc}
-                onChange={(e) => setIlosc(e.target.value)}
+                value={amountText}
+                aria-invalid={tried && badAmount}
+                onChange={(e) => setAmountText(e.target.value)}
               />
               <Input
-                id="nawyk-jednostka"
+                id="habit-unit"
                 aria-label="Jednostka"
                 className={cn(POLE, "font-sans")}
                 autoComplete="off"
                 maxLength={12}
-                value={jednostka}
-                aria-invalid={proba && zlaJednostka}
-                onChange={(e) => setJednostka(e.target.value)}
+                value={unit}
+                aria-invalid={tried && badUnit}
+                onChange={(e) => setUnit(e.target.value)}
               />
             </span>
           )}
         </div>
         <span className="text-xs leading-4 text-[#52525b]">
-          {cel !== "ilosc"
+          {goalMode !== "amount"
             ? "Jedno kliknięcie w tabeli odhacza dzień."
-            : `Możesz odhaczać częściowo${zlaIlosc ? "" : `, np. ${String(liczba / 2).replace(".", ",")} z ${ilosc} ${jednostka}`}. Dzień liczy się po osiągnięciu celu.`}
+            : `Możesz odhaczać częściowo${badAmount ? "" : `, np. ${String(amount / 2).replace(".", ",")} z ${amountText} ${unit}`}. Dzień liczy się po osiągnięciu celu.`}
         </span>
-        {proba && (zlaIlosc || zlaJednostka) && (
+        {tried && (badAmount || badUnit) && (
           <span role="alert" className={FERR}>
             Wpisz liczbę większą od zera i jednostkę.
           </span>
         )}
-        {wMinutach && (
-          <SwitchRow label="Licz jako czytanie" hint="Minuty dodają się do czasu w Nauce" checked={czytanie} onChange={setCzytanie} />
+        {inMinutes && (
+          <SwitchRow label="Licz jako czytanie" hint="Minuty dodają się do czasu w Nauce" checked={reading} onChange={setReading} />
         )}
       </div>
 
       <div className={cn(FLD, "flex-none")}>
         <span className={ETYKIETA}>Harmonogram</span>
-        <ToggleGroup type="single" variant="outline" aria-label="Harmonogram" disabled={wArchiwum} value={tryb} onValueChange={(v) => v && setTryb(v as ScheduleType)}>
-          {TRYBY.map(([k, etykieta]) => (
-            <ToggleGroupItem key={k} value={k} className={SEGMENT}>
-              {etykieta}
+        <ToggleGroup type="single" variant="outline" aria-label="Harmonogram" disabled={isArchived} value={scheduleType} onValueChange={(v) => v && setScheduleType(v as ScheduleType)}>
+          {SCHEDULE_TYPES.map(([value, label]) => (
+            <ToggleGroupItem key={value} value={value} className={SEGMENT}>
+              {label}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {tryb === "weekdays" && (
+        {scheduleType === "weekdays" && (
           <ToggleGroup
             type="multiple"
             aria-label="Dni tygodnia"
-            disabled={wArchiwum}
-            value={dni.map(String)}
-            onValueChange={(v) => setDni(v.map(Number).sort((a, b) => a - b))}
+            disabled={isArchived}
+            value={days.map(String)}
+            onValueChange={(v) => setDays(v.map(Number).sort((a, b) => a - b))}
             spacing={0.75}
             className="grid w-full grid-cols-7 rounded-[10px] bg-[#f0f0f2] p-[3px]"
           >
-            {tydzien.map((n) => (
+            {weekOrder.map((n) => (
               <ToggleGroupItem
                 key={n}
                 value={String(n)}
-                aria-label={PELNE[n - 1]}
+                aria-label={WEEKDAY_NAMES[n - 1]}
                 className="h-9 w-full rounded-[8px] px-0 text-[13px] text-[#52525b] hover:bg-white/60 hover:text-[#52525b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white data-[state=on]:shadow-[0_1px_2px_rgba(0,0,0,.12)]"
               >
-                {SKROTY_DNI[n - 1]}
+                {WEEKDAYS_SHORT[n - 1]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         )}
-        {tryb === "times_per_week" && (
+        {scheduleType === "times_per_week" && (
           <div className="flex items-center gap-2.5">
-            <Button variant="outline" aria-label="Mniej" className={KROK} disabled={wArchiwum || razy <= 1} onClick={() => setRazy(razy - 1)}>
+            <Button variant="outline" aria-label="Mniej" className={KROK} disabled={isArchived || times <= 1} onClick={() => setTimes(times - 1)}>
               −
             </Button>
             <b aria-live="polite" className="min-w-[18px] text-center font-mono text-base font-semibold tabular-nums">
-              {razy}
+              {times}
             </b>
-            <Button variant="outline" aria-label="Więcej" className={KROK} disabled={wArchiwum || razy >= 6} onClick={() => setRazy(razy + 1)}>
+            <Button variant="outline" aria-label="Więcej" className={KROK} disabled={isArchived || times >= 6} onClick={() => setTimes(times + 1)}>
               +
             </Button>
             <span className="text-[13px] leading-[18px] text-[#52525b]">razy w tygodniu, w dowolne dni</span>
           </div>
         )}
         <span
-          // Nowy element, bo czytnik ogłasza alert tylko przy wstawieniu
-          key={proba && bezDni ? "blad" : "opis"}
-          role={proba && bezDni ? "alert" : undefined}
-          className={proba && bezDni ? FERR : "text-xs leading-4 text-[#52525b]"}
+          // A new element, because a screen reader announces an alert only when it is inserted
+          key={tried && noDays ? "error" : "hint"}
+          role={tried && noDays ? "alert" : undefined}
+          className={tried && noDays ? FERR : "text-xs leading-4 text-[#52525b]"}
         >
-          {wArchiwum
+          {isArchived
             ? "Harmonogram zmienisz po przywróceniu nawyku."
-            : bezDni
+            : noDays
               ? "Zaznacz co najmniej jeden dzień."
-              : tryb === "times_per_week"
-                ? `Seria liczy pełne tygodnie z ${razy} ${razy === 1 ? "odhaczeniem" : "odhaczeniami"}.`
-                : tryb === "daily"
+              : scheduleType === "times_per_week"
+                ? `Seria liczy pełne tygodnie z ${times} ${times === 1 ? "odhaczeniem" : "odhaczeniami"}.`
+                : scheduleType === "daily"
                   ? "Seria liczy kolejne dni."
-                  : `Seria liczy tylko zaznaczone dni (${dni.length} w tygodniu); pozostałe jej nie psują.`}
+                  : `Seria liczy tylko zaznaczone dni (${days.length} w tygodniu); pozostałe jej nie psują.`}
         </span>
       </div>
 
@@ -436,22 +432,22 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
         <ToggleGroup
           type="single"
           aria-label="W planie dnia"
-          value={wBloku ? "blok" : "lista"}
-          onValueChange={(v) => v && setWBloku(v === "blok")}
+          value={inBlock ? "block" : "list"}
+          onValueChange={(v) => v && setInBlock(v === "block")}
           spacing={2}
           className="w-full items-stretch"
         >
-          <ToggleGroupItem value="lista" className={KARTA}>
+          <ToggleGroupItem value="list" className={CARD}>
             <b className="text-base leading-5 font-medium">Osobno na liście</b>
             <span className="text-xs leading-4 font-normal text-muted-foreground">odhaczasz o dowolnej porze</span>
           </ToggleGroupItem>
-          <ToggleGroupItem value="blok" disabled={series.length === 0} className={KARTA}>
+          <ToggleGroupItem value="block" disabled={series.length === 0} className={CARD}>
             <b className="text-base leading-5 font-medium">Zadanie w bloku</b>
             <span className="text-xs leading-4 font-normal text-muted-foreground">pojawi się w bloku w Kalendarzu</span>
           </ToggleGroupItem>
         </ToggleGroup>
-        {wBloku && (
-          <ToggleGroup type="single" aria-label="Blok" value={blok ?? ""} onValueChange={(v) => v && setBlok(v)} spacing={1.5} className="w-full flex-wrap">
+        {inBlock && (
+          <ToggleGroup type="single" aria-label="Blok" value={blockId ?? ""} onValueChange={(v) => v && setBlockId(v)} spacing={1.5} className="w-full flex-wrap">
             {series.map((s) => (
               <ToggleGroupItem key={s.id} value={s.id} className={cn(CHIP, "max-w-full gap-1.5")}>
                 <i aria-hidden="true" className="size-2 flex-none rounded-full" style={{ background: s.color ?? "#a1a1aa" }} />
@@ -461,10 +457,10 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
             ))}
           </ToggleGroup>
         )}
-        {powiazanie && !blokTeraz && !wBloku && (
+        {link && !currentBlockId && !inBlock && (
           <span className="text-xs leading-4 text-[#52525b]">Blok, w którym był ten nawyk, już się skończył.</span>
         )}
-        {blokNieObejmuje && <span className="text-xs leading-4 text-[#52525b]">W pozostałe dni nawyk jest tylko na liście.</span>}
+        {blockMissesDays && <span className="text-xs leading-4 text-[#52525b]">W pozostałe dni nawyk jest tylko na liście.</span>}
         {series.length === 0 && (
           <span className="text-xs leading-4 text-[#52525b]">
             Nie masz powtarzalnych bloków.{" "}
@@ -480,41 +476,41 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
           <SwitchRow
             label="Przypomnienie"
             hint={
-              !przypomnienie
+              !reminderOn
                 ? "bez powiadomień"
-                : zlaGodzina
+                : badTime
                   ? "Wpisz godzinę jako GG:MM"
-                  : `push o ${godzinaTekst}${tryb === "weekdays" ? `, tylko w ${bezDni ? "—" : opisDni}` : ""}`
+                  : `push o ${timeText}${scheduleType === "weekdays" ? `, tylko w ${noDays ? "—" : daysText}` : ""}`
             }
-            checked={przypomnienie}
-            onChange={setPrzypomnienie}
+            checked={reminderOn}
+            onChange={setReminderOn}
           />
         </div>
-        {przypomnienie && (
+        {reminderOn && (
           <Input
-            id="nawyk-godzina"
+            id="habit-time"
             aria-label="Godzina przypomnienia"
             className={cn(POLE, "w-[84px] flex-none font-sans")}
             placeholder="gg:mm"
             autoComplete="off"
-            value={godzina}
-            aria-invalid={zlaGodzina}
-            onChange={(e) => setGodzina(e.target.value)}
+            value={time}
+            aria-invalid={badTime}
+            onChange={(e) => setTime(e.target.value)}
           />
         )}
       </div>
       <SwitchRow
         label="Pokazuj na ekranie Dziś"
         hint={
-          pelneDzis
+          todayFull
             ? `Na Dziś jest już ${TODAY_LIMIT} z ${TODAY_LIMIT} nawyków. Wyłącz któryś w Nawykach i sen, żeby dodać ten.`
-            : naDzis
+            : showOnToday
               ? "na liście „Nawyki” w dni z harmonogramu"
               : "tylko tutaj, w tabeli nawyków"
         }
-        checked={naDzis}
-        disabled={pelneDzis}
-        onChange={setNaDzis}
+        checked={showOnToday}
+        disabled={todayFull}
+        onChange={setShowOnToday}
       />
 
       <div
@@ -524,19 +520,19 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
       >
         <span className="col-span-full">Podgląd w tabeli</span>
         <span className="flex min-w-0 items-center gap-2.5">
-          <HabitIcon icon={ikona} color={kolor} />
+          <HabitIcon icon={icon} color={color} />
           <span className="min-w-0">
-            <b className="block truncate text-[13px] leading-[18px] font-medium text-[#18181b]">{nazwa || "Nazwa nawyku"}</b>
-            <span className="block truncate">{`${harmonogram}${przypomnienie && godzinaTekst ? ` · przypomnienie ${godzinaTekst}` : ""}`}</span>
+            <b className="block truncate text-[13px] leading-[18px] font-medium text-[#18181b]">{trimmedName || "Nazwa nawyku"}</b>
+            <span className="block truncate">{`${scheduleText}${reminderOn && timeText ? ` · przypomnienie ${timeText}` : ""}`}</span>
           </span>
         </span>
         <span aria-hidden="true" className="inline-flex gap-1">
-          {tydzien.map((n) => (
+          {weekOrder.map((n) => (
             <i
               key={n}
               className={cn(
                 "size-3 rounded-[4px]",
-                tryb !== "weekdays" || dni.includes(n)
+                scheduleType !== "weekdays" || days.includes(n)
                   ? "bg-[#e3ede5] shadow-[inset_0_0_0_1px_rgba(47,82,57,.18)]"
                   : "shadow-[inset_0_0_0_1px_rgba(0,0,0,.12)]",
               )}
