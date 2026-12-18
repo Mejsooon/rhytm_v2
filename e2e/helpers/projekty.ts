@@ -147,4 +147,6 @@ export async function wybierzDate(page: Page, pole: Locator, data: string, dzis:
   // Nazwa dnia kończy się pełną datą; „1 grudnia” nie może trafić w „21 grudnia”
   await kalendarzyk.getByRole("button", { name: new RegExp(`(^|\\D)${Number(data.slice(8))} ${MIESIACE[Number(data.slice(5, 7)) - 1]}`) }).click();
   await expect(pole).toHaveAccessibleName(new RegExp(`${data.slice(8)}\\.${data.slice(5, 7)}\\.${data.slice(0, 4)}$`));
+  // Closing the calendar moves the focus back, which can disturb typing in the next field
+  await expect(kalendarzyk).toBeHidden();
 }
