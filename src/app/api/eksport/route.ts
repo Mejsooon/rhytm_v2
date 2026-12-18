@@ -3,12 +3,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { safeTimezone } from "@/lib/time/timezones";
 import { createClient } from "@/lib/supabase/server";
 
-// Eksport danych użytkownika jako JSON (Ustawienia → Konto i bezpieczeństwo → „Eksport danych”).
-// Sesja użytkownika i RLS — bez klucza tajnego. Sekrety (wartości pól Sekret, owinięty klucz sejfu)
-// są w bazie szyfrogramami i tak trafiają do pliku. Zdjęcie profilowe i zdjęcia z treści wierszy (zostają ich ścieżki) nie wchodzą do eksportu (decyzja C10).
+// Exports the user's data as JSON with the user's session and RLS, without the secret key. Secrets (values of secret
+// fields, the wrapped vault key) are ciphertexts in the database and go to the file as such. The profile picture and
+// images from row content (their paths stay) are not exported (decision C10).
 
-// Tabele w stałej kolejności: [nazwa, kolumny klucza do sortowania (stabilne strony), wybrane kolumny]
-const TABELE: [string, string[], string][] = [
+// Tables in a fixed order: [name, key columns for sorting (stable pages), selected columns]
+const TABLES: [string, string[], string][] = [
   ["profiles", ["user_id"], "*"],
   ["notification_settings", ["user_id"], "*"],
   ["categories", ["id"], "*"],
@@ -66,13 +66,13 @@ const TABELE: [string, string[], string][] = [
   ["trip_points", ["id"], "*"],
   ["trip_bookings", ["id"], "*"],
   ["trip_items", ["id"], "*"],
-  // Usunięte nawyki i bloki w Koszu; reszta Kosza leży w swoich tabelach
+  // Deleted habits and blocks in the trash; the rest of the trash lives in its own tables
   ["trash_items", ["id"], "*"],
   ["notifications", ["id"], "*"],
-  // Opinie i zgłoszenia błędów wysłane z „Pomoc i opinie”
+  // Feedback and bug reports sent from "Pomoc i opinie"
   ["feedback", ["id"], "*"],
   ["vaults", ["user_id"], "*"],
-  // Bez kluczy urządzenia (endpoint, p256dh, auth) — poza przeglądarką są bezużyteczne
+  // Without device keys (endpoint, p256dh, auth): outside the browser they are useless
   [
     "push_subscriptions",
     ["id"],
@@ -80,8 +80,8 @@ const TABELE: [string, string[], string][] = [
   ],
 ];
 
-// Strona odczytu = limit max_rows PostgREST (supabase/config.toml)
-const STRONA = 1000;
+// Read page = PostgREST's max_rows limit (supabase/config.toml)
+const PAGE_SIZE = 1000;
 
 export async function GET() {
   const supabase = await createClient();
@@ -94,63 +94,63 @@ export async function GET() {
       { status: 401, headers: { "Cache-Control": "no-store" } },
     );
 
-  // Nazwy tabel z listy (część może jeszcze nie istnieć w typach i w bazie) — klient bez typów
+  // Table names come from the list (some may not exist yet in the types and the database), so the client is untyped
   const db = supabase as unknown as SupabaseClient;
-  const tabele: Record<string, unknown[]> = {};
-  const pominiete: string[] = [];
+  const tables: Record<string, unknown[]> = {};
+  const skipped: string[] = [];
 
-  for (const [nazwa, klucze, kolumny] of TABELE) {
-    const wiersze: unknown[] = [];
-    let blad = false;
-    for (let od = 0; ; od += STRONA) {
-      // Jawny filtr po właścicielu obok RLS (obrona w głąb) — każda tabela z listy ma user_id
-      let zapytanie = db.from(nazwa).select(kolumny).eq("user_id", user.id);
-      for (const klucz of klucze)
-        zapytanie = zapytanie.order(klucz, { ascending: true });
-      const { data, error } = await zapytanie.range(od, od + STRONA - 1);
-      // Błąd jednej tabeli (np. brak tabeli na starej bazie) nie przerywa eksportu
+  for (const [table, keyColumns, columns] of TABLES) {
+    const rows: unknown[] = [];
+    let failed = false;
+    for (let start = 0; ; start += PAGE_SIZE) {
+      // Explicit owner filter next to RLS (defense in depth): every table on the list has user_id
+      let query = db.from(table).select(columns).eq("user_id", user.id);
+      for (const column of keyColumns)
+        query = query.order(column, { ascending: true });
+      const { data, error } = await query.range(start, start + PAGE_SIZE - 1);
+      // An error in one table (for example a missing table on an old database) does not stop the export
       if (error) {
-        blad = true;
+        failed = true;
         break;
       }
-      // Koniec na pustej stronie (nie na niepełnej — limit serwera może być mniejszy niż STRONA)
+      // Ends on an empty page, not on an incomplete one: the server limit can be lower than PAGE_SIZE
       if (!data || data.length === 0) break;
-      wiersze.push(...data);
+      rows.push(...data);
     }
-    if (blad) pominiete.push(nazwa);
-    else tabele[nazwa] = wiersze;
+    if (failed) skipped.push(table);
+    else tables[table] = rows;
   }
 
-  // Data w nazwie pliku w strefie z profilu
-  const profil = tabele.profiles?.[0] as
+  // The date in the file name uses the profile's time zone
+  const profile = tables.profiles?.[0] as
     | { timezone?: string | null }
     | undefined;
-  const teraz = new Date();
-  const data = new Intl.DateTimeFormat("en-CA", {
-    timeZone: safeTimezone(profil?.timezone),
+  const now = new Date();
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone: safeTimezone(profile?.timezone),
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(teraz);
+  }).format(now);
 
-  const tresc = JSON.stringify(
+  const body = JSON.stringify(
     {
       format: "rhytm-eksport",
       wersja: 1,
-      utworzono: teraz.toISOString(),
+      utworzono: now.toISOString(),
       konto: { id: user.id, email: user.email ?? null },
-      tabele,
-      pominiete,
+      tabele: tables,
+      pominiete: skipped,
     },
     null,
     2,
   );
 
-  return new Response(tresc, {
+  return new Response(body, {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="rhytm-export-${data}.json"`,
+      "Content-Disposition": `attachment; filename="rhytm-export-${date}.json"`,
       "Cache-Control": "no-store",
     },
   });

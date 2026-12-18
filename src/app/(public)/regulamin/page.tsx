@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = { title: "Regulamin — rhytm" };
 
-// Zaślepka — treść prawna zostanie uzupełniona przed publicznym startem
+// Placeholder: the legal text comes before the public launch
 export default function Page() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-[640px] flex-col gap-4 px-6 py-12 text-sm leading-normal text-foreground">

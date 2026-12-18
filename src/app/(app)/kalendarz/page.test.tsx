@@ -3,18 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { loadCalendar, loadCalendarProjects, rpc, ustawienia } = vi.hoisted(() => ({ loadCalendar: vi.fn(), loadCalendarProjects: vi.fn(), rpc: vi.fn(), ustawienia: { current: null as unknown } }));
+const { loadCalendar, loadCalendarProjects, rpc, projectSettings } = vi.hoisted(() => ({ loadCalendar: vi.fn(), loadCalendarProjects: vi.fn(), rpc: vi.fn(), projectSettings: { current: null as unknown } }));
 vi.mock("@/features/modules/load-modules", () => ({ loadModules: async () => ["pieniadze", "nauka", "projekty", "podroze", "odzywianie"] }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
-    from: () => ustawienia.current,
+    from: () => projectSettings.current,
     rpc,
   }),
 }));
-vi.mock("@/components/controls/calendar-math", async (oryginal) => ({ ...(await oryginal<object>()), todayIso: () => "2026-11-17" }));
+vi.mock("@/components/controls/calendar-math", async (original) => ({ ...(await original<object>()), todayIso: () => "2026-11-17" }));
 vi.mock("@/features/calendar/load-calendar", () => ({
   loadCalendar,
   loadCalendarProfile: async () => ({ timezone: "Europe/Warsaw", weekStart: "mon", clock: "24", currency: "zł" }),
@@ -29,21 +29,21 @@ vi.mock("@/features/projects/load-calendar-projects", () => ({ loadCalendarProje
 vi.mock("@/features/travel/load-travel", () => ({ loadTripEvents: async () => ({ context: {}, trips: [], events: [], skips: {} }) }));
 vi.mock("@/features/calendar/calendar-view", () => ({ CalendarView: () => null }));
 
-import KalendarzPage from "./page";
+import CalendarPage from "./page";
 
-// Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
-async function nowyBlok(parametry: Record<string, string>) {
-  const suspense = KalendarzPage({ searchParams: Promise.resolve(parametry) }) as ReactElement<{ children: ReactElement }>;
-  const wewnetrzny = suspense.props.children as ReactElement<Record<string, unknown>> & {
+// The page wraps its data in Suspense; call the inner server component directly
+async function newBlock(query: Record<string, string>) {
+  const suspense = CalendarPage({ searchParams: Promise.resolve(query) }) as ReactElement<{ children: ReactElement }>;
+  const inner = suspense.props.children as ReactElement<Record<string, unknown>> & {
     type: (p: Record<string, unknown>) => Promise<ReactElement<Record<string, unknown>>>;
   };
-  return (await wewnetrzny.type(wewnetrzny.props)).props.newBlock;
+  return (await inner.type(inner.props)).props.newBlock;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   rpc.mockResolvedValue({ data: "c7", error: null });
-  ustawienia.current = fakeTable({ data: { category_id: "c7" } });
+  projectSettings.current = fakeTable({ data: { category_id: "c7" } });
   loadCalendarProjects.mockResolvedValue({
     projects: [{ id: "p1", title: "rhytm v3", status: "wip", color: 3 }],
     blockProjects: new Map(),
@@ -57,9 +57,9 @@ beforeEach(() => {
   });
 });
 
-describe("/kalendarz?projekt=", () => {
-  it("nowy blok jutro o najbliższej pełnej godzinie, z nazwą i kategorią projektów, z pochodzeniem „project”", async () => {
-    expect(await nowyBlok({ projekt: "p1" })).toEqual({
+describe("`/kalendarz?projekt=`", () => {
+  it("new block tomorrow at the next full hour, with the project's name, the projects category and the origin \"project\"", async () => {
+    expect(await newBlock({ projekt: "p1" })).toEqual({
       date: "2026-11-18",
       startMin: 17 * 60,
       title: "rhytm v3",
@@ -68,43 +68,43 @@ describe("/kalendarz?projekt=", () => {
     });
   });
 
-  it("kategorię zakłada albo odkrywa baza, zanim Kalendarz ją wczyta", async () => {
-    const kategorie: object[] = [];
+  it("the database creates or finds the category before the calendar loads it", async () => {
+    const categories: object[] = [];
     rpc.mockImplementation(async () => {
-      kategorie.push({ id: "nowa", name: "Projekty", hidden: false, position: 0 });
+      categories.push({ id: "nowa", name: "Projekty", hidden: false, position: 0 });
       return { data: "nowa", error: null };
     });
-    let wczytane: object[] = [];
-    loadCalendar.mockImplementation(async () => ({ categories: (wczytane = [...kategorie]) }));
-    expect(await nowyBlok({ projekt: "p1" })).toMatchObject({ categoryId: "nowa" });
+    let loaded: object[] = [];
+    loadCalendar.mockImplementation(async () => ({ categories: (loaded = [...categories]) }));
+    expect(await newBlock({ projekt: "p1" })).toMatchObject({ categoryId: "nowa" });
     expect(rpc).toHaveBeenCalledExactlyOnceWith("project_category");
-    expect(wczytane).toEqual([expect.objectContaining({ id: "nowa" })]);
+    expect(loaded).toEqual([expect.objectContaining({ id: "nowa" })]);
   });
 
-  it("błąd kategorii nie zatrzymuje strony: zapamiętana, a bez niej ta o nazwie „Projekty”", async () => {
+  it("a category error does not stop the page: the saved one, and without it the one named \"Projekty\"", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     rpc.mockResolvedValue({ data: null, error: { message: "x" } });
-    expect(await nowyBlok({ projekt: "p1" })).toMatchObject({ categoryId: "c7" });
-    ustawienia.current = fakeTable({ data: { category_id: null } });
-    expect(await nowyBlok({ projekt: "p1" })).toMatchObject({ categoryId: "c2" });
+    expect(await newBlock({ projekt: "p1" })).toMatchObject({ categoryId: "c7" });
+    projectSettings.current = fakeTable({ data: { category_id: null } });
+    expect(await newBlock({ projekt: "p1" })).toMatchObject({ categoryId: "c2" });
     expect(log).toHaveBeenCalledTimes(2);
     log.mockRestore();
   });
 
-  it("bez projektu z listy niczego nie zapisuje", async () => {
-    await nowyBlok({});
-    await nowyBlok({ nowy: "blok" });
-    await nowyBlok({ projekt: "nie-ma" });
+  it("saves nothing without a project from the list", async () => {
+    await newBlock({});
+    await newBlock({ nowy: "blok" });
+    await newBlock({ projekt: "nie-ma" });
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("projekty bloków od tego samego dnia co bloki: widok dnia czyta cały tydzień", async () => {
-    await nowyBlok({ widok: "dzien", data: "2026-11-19" });
+  it("block projects start on the same day as blocks: the day view reads the whole week", async () => {
+    await newBlock({ widok: "dzien", data: "2026-11-19" });
     expect(loadCalendar.mock.lastCall?.[2].from).toBe("2026-11-16");
     expect(loadCalendarProjects.mock.lastCall?.[2]).toBe("2026-11-16");
   });
 
-  it("nieznany projekt to zwykły Kalendarz", async () => {
-    expect(await nowyBlok({ projekt: "nie-ma" })).toBeNull();
+  it("an unknown project opens the plain calendar", async () => {
+    expect(await newBlock({ projekt: "nie-ma" })).toBeNull();
   });
 });

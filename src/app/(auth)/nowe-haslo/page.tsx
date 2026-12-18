@@ -10,26 +10,26 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Nowe hasło — rhytm" };
 
-// Formularz tylko z sesją i podpisanym ciasteczkiem rhytm_recovery (ustawia je link z maila w /auth/confirm;
-// HMAC, ten sam użytkownik, najwyżej 15 minut). Bez nich (link wygasł, wejście z palca, zwykła zalogowana sesja,
-// podrobione ciasteczko) pokazujemy „Link wygasł”.
-async function Ekran() {
-  // Odczyt sesji Supabase używa Date.now() — czekamy na żądanie, żeby Next nie traktował go jako prerenderu
+// The form needs a session and the signed rhytm_recovery cookie (set by the link from the email in /auth/confirm; HMAC,
+// the same user, at most 15 minutes). Without them (expired link, address typed by hand, an ordinary signed-in session,
+// a forged cookie) "Link wygasł" is shown.
+async function Screen() {
+  // Reading the Supabase session uses Date.now(): wait for the request, so Next does not treat it as a prerender
   await connection();
-  const znacznik = (await cookies()).get(RECOVERY_COOKIE)?.value;
+  const marker = (await cookies()).get(RECOVERY_COOKIE)?.value;
   const supabase = await createClient();
   const {
     data: { user },
-  } = znacznik ? await supabase.auth.getUser() : { data: { user: null } };
-  const zResetu = user != null && resetMarkerMatches(znacznik, user.id);
+  } = marker ? await supabase.auth.getUser() : { data: { user: null } };
+  const fromReset = user != null && resetMarkerMatches(marker, user.id);
 
-  return zResetu ? <NewPasswordForm email={user.email ?? ""} /> : <LinkExpired type="recovery" />;
+  return fromReset ? <NewPasswordForm email={user.email ?? ""} /> : <LinkExpired type="recovery" />;
 }
 
-export default function NoweHasloPage() {
+export default function NewPasswordPage() {
   return (
     <Suspense fallback={null}>
-      <Ekran />
+      <Screen />
     </Suspense>
   );
 }

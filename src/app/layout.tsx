@@ -5,14 +5,14 @@ import "@fontsource-variable/inter";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-// DM Sans do tytułów (Rhytm Data Design), jako zmienna --font-dm-sans; oś opsz ścieśnia duże napisy tak jak w makietach
+// DM Sans for titles; the opsz axis tightens large text as in the mockups
 const dmSans = DM_Sans({ subsets: ["latin", "latin-ext"], axes: ["opsz"], variable: "--font-dm-sans" });
 
 export const metadata: Metadata = {
   title: "rhytm",
   description: "Organizer życia",
-  // Ikonka karty (osobna na jasny i ciemny pasek) oraz ikona na ekranie głównym iOS.
-  // Po zmianie obrazka podnieś ?v=, bo przeglądarka pamięta ikonkę po adresie.
+  // Tab icon (separate for a light and a dark bar) and the iOS home screen icon. After changing an image raise ?v=,
+  // because the browser remembers the icon by its address.
   icons: {
     icon: [
       { url: "/icons/karta-jasna.png?v=4", type: "image/png", media: "(prefers-color-scheme: light)" },
@@ -20,7 +20,6 @@ export const metadata: Metadata = {
     ],
     apple: "/icons/apple-touch-icon.png?v=3",
   },
-  // Tryb aplikacji po dodaniu do ekranu głównego na iOS
   appleWebApp: {
     capable: true,
     title: "rhytm",
@@ -28,32 +27,30 @@ export const metadata: Metadata = {
   },
 };
 
-// Kolor paska przeglądarki zgodny z tłem aplikacji.
-// viewport-fit=cover: bez tego env(safe-area-inset-*) zawsze daje 0, więc dolny pasek nie
-// odsuwałby się od paska gestów iPhone'a. Górnego wcięcia nie potrzeba: statusBarStyle „default”
-// zostawia pasek stanu nad stroną (treść nie wchodzi pod niego ani pod notch).
+// viewport-fit=cover: without it env(safe-area-inset-*) is always 0, so the bottom bar would not move away from the
+// iPhone gesture bar. The top inset is not needed: statusBarStyle "default" keeps the status bar above the page
+// (content does not go under it or under the notch).
 export const viewport: Viewport = {
   themeColor: "#ffffff",
   viewportFit: "cover",
 };
 
-// Wykonuje się przed pierwszym malowaniem: zaznacza na <html>, że pasek boczny jest schowany,
-// żeby szkielet paska (fallback Suspense) nie mignął na przeładowaniu. Prawdziwy stan czyta AppShell.
-const SKRYPT_PASKA =
+// Runs before the first paint: marks on <html> that the sidebar is hidden, so the sidebar skeleton (Suspense fallback)
+// does not flash on reload. AppShell reads the real state.
+const SIDEBAR_SCRIPT =
   'if(/(?:^|; )rhytm_sidebar=collapsed/.test(document.cookie))document.documentElement.dataset.sidebar="collapsed"';
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="pl"
-      // Skrypt poniżej dopisuje data-sidebar przed hydratacją
+      // The script below adds data-sidebar before hydration
       suppressHydrationWarning
       className={`${GeistMono.variable} ${dmSans.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <script dangerouslySetInnerHTML={{ __html: SKRYPT_PASKA }} />
+        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_SCRIPT }} />
         {children}
-        {/* Jedno miejsce na powiadomienia (toast) w całej aplikacji */}
         <Toaster />
       </body>
     </html>

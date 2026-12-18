@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
 
-import { chains, comments, isUrlParameter, keptNames, parse, readGlossary, titleNode, trackedFiles, words } from "./english.mjs";
+import { chains, comments, isUrlParameter, keptNames, mustKeep, parse, readGlossary, titleNode, trackedFiles, words } from "./english.mjs";
 
 const POLISH_LETTERS = /[ąćęłńóśźż]/i;
 const glossary = readGlossary();
@@ -77,6 +77,17 @@ describe("English code", () => {
     };
     visit(sf);
     expect(found).toEqual(["a", "c"]);
+  });
+
+  it("keeps the keys of address parameters, but not the alias around them", () => {
+    const sf = parse("x.ts", "type Query = Promise<{ a?: string }>;\ntype Props = { searchParams: Query };\n");
+    const kept = [];
+    const visit = (node) => {
+      if (ts.isIdentifier(node) && mustKeep(node, new Set())) kept.push(node.text);
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+    expect(kept).toEqual(["a"]);
   });
 
   it("splits names into words", () => {

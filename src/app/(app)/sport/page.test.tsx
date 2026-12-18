@@ -14,18 +14,18 @@ vi.mock("@/features/sport/sport-view", () => ({ SportView: () => null }));
 
 import SportPage from "./page";
 
-type Parametry = Record<string, string>;
+type Query = Record<string, string>;
 
-// Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
-async function propsWidoku(parametry: Parametry) {
+// The page wraps its data in Suspense; call the inner server component directly
+async function viewProps(query: Query) {
   const suspense = SportPage({
-    searchParams: Promise.resolve(parametry),
+    searchParams: Promise.resolve(query),
   }) as ReactElement<{ children: ReactElement }>;
-  const wewnetrzny = suspense.props.children as ReactElement<
+  const inner = suspense.props.children as ReactElement<
     Record<string, unknown>
   > & { type: (p: Record<string, unknown>) => Promise<ReactElement> };
-  const widok = await wewnetrzny.type(wewnetrzny.props);
-  return widok.props as Record<string, unknown>;
+  const view = await inner.type(inner.props);
+  return view.props as Record<string, unknown>;
 }
 
 beforeEach(() => {
@@ -38,8 +38,8 @@ beforeEach(() => {
 });
 
 describe("/sport", () => {
-  it("miesiąc i wybrany z adresu", async () => {
-    const p = await propsWidoku({ miesiac: "2026-10", wybrany: "s:abc" });
+  it("month and selected item from the address", async () => {
+    const p = await viewProps({ miesiac: "2026-10", wybrany: "s:abc" });
     expect(loadSport).toHaveBeenCalledWith(
       expect.anything(),
       "u1",
@@ -49,8 +49,8 @@ describe("/sport", () => {
     expect(p.newGym).toBeNull();
   });
 
-  it("?nowy=silownia&data&godzina → pusty trening na ten termin", async () => {
-    const p = await propsWidoku({
+  it("`?nowy=silownia&data&godzina` → an empty workout at that time", async () => {
+    const p = await viewProps({
       nowy: "silownia",
       data: "2026-11-20",
       godzina: "18:30",
@@ -58,8 +58,8 @@ describe("/sport", () => {
     expect(p.newGym).toEqual({ date: "2026-11-20", start: "18:30" });
   });
 
-  it("?nowy=silownia bez poprawnej daty i godziny → null (widok weźmie dziś i teraz)", async () => {
-    const p = await propsWidoku({
+  it("`?nowy=silownia` without a valid date and time → null (the view takes today and now)", async () => {
+    const p = await viewProps({
       nowy: "silownia",
       data: "x",
       godzina: "25:00",
@@ -67,8 +67,8 @@ describe("/sport", () => {
     expect(p.newGym).toEqual({ date: null, start: null });
   });
 
-  it("?nowy=bieg bez miesiaca bierze miesiąc z daty", async () => {
-    const p = await propsWidoku({
+  it("`?nowy=bieg` without `miesiac` takes the month from the date", async () => {
+    const p = await viewProps({
       nowy: "bieg",
       data: "2026-12-03",
       godzina: "06:45",
@@ -81,8 +81,8 @@ describe("/sport", () => {
     expect(p.newRun).toEqual({ date: "2026-12-03", start: "06:45" });
   });
 
-  it("?nowy=bieg ze złą datą i godziną → null, a jawny miesiac wygrywa", async () => {
-    const p = await propsWidoku({
+  it("`?nowy=bieg` with an invalid time → null, and an explicit `miesiac` wins", async () => {
+    const p = await viewProps({
       nowy: "bieg",
       miesiac: "2026-10",
       data: "2026-12-03",
@@ -96,22 +96,22 @@ describe("/sport", () => {
     expect(p.newRun).toEqual({ date: "2026-12-03", start: null });
   });
 
-  it("?bieg= i ?usun= trafiają do widoku", async () => {
-    const p = await propsWidoku({ miesiac: "2026-11", bieg: "abc", nowy: "bieg", usun: "s:xyz" });
+  it("`?bieg=` and `?usun=` reach the view", async () => {
+    const p = await viewProps({ miesiac: "2026-11", bieg: "abc", nowy: "bieg", usun: "s:xyz" });
     expect(p.runId).toBe("abc");
     expect(p.newRun).toBeNull();
     expect(p.deleteKey).toBe("s:xyz");
   });
 
-  it("?plan= z edytora szablonu oddaje termin i szablon, a złe wartości pomija", async () => {
-    const p = await propsWidoku({ plan: "2026-11-20", od: "18:00", do: "25:00", szablon: "t1", trening: "s:a" });
+  it("`?plan=` from the template editor gives back the time and the template, and skips invalid values", async () => {
+    const p = await viewProps({ plan: "2026-11-20", od: "18:00", do: "25:00", szablon: "t1", trening: "s:a" });
     expect(p.planBack).toEqual({ date: "2026-11-20", start: "18:00", end: undefined, templateId: "t1", itemKey: "s:a", run: undefined });
-    expect((await propsWidoku({ plan: "jutro" })).planBack).toBeNull();
+    expect((await viewProps({ plan: "jutro" })).planBack).toBeNull();
   });
 
-  it("?plan= z rodzajem biegu niesie bieg z ekranu Dziś, a zły rodzaj i dystans pomija", async () => {
-    expect((await propsWidoku({ plan: "2026-11-20", rodzaj: "long", km: "12,5" })).planBack).toMatchObject({ run: { runKind: "long", distanceText: "12,5" } });
-    expect((await propsWidoku({ plan: "2026-11-20", rodzaj: "long", km: "500" })).planBack).toMatchObject({ run: { runKind: "long", distanceText: undefined } });
-    expect((await propsWidoku({ plan: "2026-11-20", rodzaj: "toString" })).planBack).toMatchObject({ run: undefined });
+  it("`?plan=` with a run kind carries the run from the Today screen, and skips an invalid kind and distance", async () => {
+    expect((await viewProps({ plan: "2026-11-20", rodzaj: "long", km: "12,5" })).planBack).toMatchObject({ run: { runKind: "long", distanceText: "12,5" } });
+    expect((await viewProps({ plan: "2026-11-20", rodzaj: "long", km: "500" })).planBack).toMatchObject({ run: { runKind: "long", distanceText: undefined } });
+    expect((await viewProps({ plan: "2026-11-20", rodzaj: "toString" })).planBack).toMatchObject({ run: undefined });
   });
 });

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Dawny adres modułu: zostaje dla zakładek i starych linków
-export default function SubskrypcjePage() {
+// Former module address: stays for bookmarks and old links
+export default function SubscriptionsPage() {
   redirect("/pieniadze/subskrypcje");
 }

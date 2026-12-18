@@ -23,14 +23,14 @@ vi.mock("@/features/settings/account-actions", () => ({
   restoreAccount: async () => ({ ok: true }),
 }));
 
-import KontoUsunietePage from "./page";
+import AccountDeletedPage from "./page";
 
-// Komponent pod Suspense (async Ekran) wywołany bezpośrednio
-async function ekran() {
-  const Ekran = KontoUsunietePage().props.children.type as () => Promise<
+// The component under Suspense (async Screen) called directly
+async function renderScreen() {
+  const Screen = AccountDeletedPage().props.children.type as () => Promise<
     React.ReactElement
   >;
-  return Ekran();
+  return Screen();
 }
 
 describe("/konto-usuniete", () => {
@@ -41,7 +41,7 @@ describe("/konto-usuniete", () => {
     });
   });
 
-  it("data usunięcia (pierwszy purge po 30 dniach) i przyciski", async () => {
+  it("deletion date (the first purge after 30 days) and buttons", async () => {
     maybeSingle.mockResolvedValue({
       data: {
         deletion_requested_at: "2026-11-24T10:00:00Z",
@@ -49,7 +49,7 @@ describe("/konto-usuniete", () => {
       },
       error: null,
     });
-    render(await ekran());
+    render(await renderScreen());
     expect(
       screen.getByRole("heading", { name: "Konto zaplanowane do usunięcia" }),
     ).toBeInTheDocument();
@@ -64,21 +64,21 @@ describe("/konto-usuniete", () => {
     expect(
       screen.getByRole("link", { name: /Eksportuj dane/ }),
     ).toHaveAttribute("href", "/api/eksport");
-    // Przywrócenie zostaje na ekranie i dopiero stąd prowadzi do aplikacji
+    // Restoring stays on the screen, and only from here leads to the app
     fireEvent.click(screen.getByRole("button", { name: "Przywróć konto" }));
     expect(await screen.findByRole("link", { name: "Przejdź do aplikacji" })).toHaveAttribute("href", "/dzis");
   });
 
-  it("bez prośby o usunięcie → /dzis", async () => {
+  it("without a deletion request → /dzis", async () => {
     maybeSingle.mockResolvedValue({
       data: { deletion_requested_at: null, timezone: "Europe/Warsaw" },
       error: null,
     });
-    await expect(ekran()).rejects.toThrow("REDIRECT:/dzis");
+    await expect(renderScreen()).rejects.toThrow("REDIRECT:/dzis");
   });
 
-  it("bez sesji → /logowanie", async () => {
+  it("without a session → /logowanie", async () => {
     getUser.mockResolvedValue({ data: { user: null } });
-    await expect(ekran()).rejects.toThrow("REDIRECT:/logowanie");
+    await expect(renderScreen()).rejects.toThrow("REDIRECT:/logowanie");
   });
 });

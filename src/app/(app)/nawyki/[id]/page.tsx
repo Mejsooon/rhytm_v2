@@ -7,10 +7,9 @@ import { HabitDetail } from "@/features/habits/habit-detail";
 import { loadHabitDetail } from "@/features/habits/load-habits";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ id: string }>;
+type Params = Promise<{ id: string }>;
 
-// Dane zależą od ciasteczek → connection + Suspense (jak /nawyki)
-async function Nawyk({ params }: { params: Parametry }) {
+async function Habit({ params }: { params: Params }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -19,17 +18,17 @@ async function Nawyk({ params }: { params: Parametry }) {
   if (!user) redirect("/logowanie");
 
   const { id } = await params;
-  const dane = await loadHabitDetail(supabase, user.id, id);
-  // Brak nawyku albo cudzy → 404
-  if (!dane) notFound();
+  const data = await loadHabitDetail(supabase, user.id, id);
+  // A missing habit or someone else's
+  if (!data) notFound();
 
-  return <HabitDetail data={dane} />;
+  return <HabitDetail data={data} />;
 }
 
-export default function NawykPage({ params }: { params: Parametry }) {
+export default function HabitPage({ params }: { params: Params }) {
   return (
     <Suspense fallback={<ModuleHeader title="Nawyki i sen" />}>
-      <Nawyk params={params} />
+      <Habit params={params} />
     </Suspense>
   );
 }

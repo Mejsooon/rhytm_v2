@@ -124,7 +124,7 @@ export function TodayView({ data: serverData, openAdd }: { data: FoodData; openA
   // `?dodaj=1` opens the dialog, also on an already open screen (Ctrl K). Next (cacheComponents) keeps the screen you
   // left together with its state, so the dialog closes on leaving.
   useLayoutEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- adres otwiera okno raz na wejście, a powrót na ekran to też wejście
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address opens the dialog once per visit, and returning to the screen is a visit too
     if (openAdd) setDialog({ tab: "recipe" });
     return () => setDialog(null);
   }, [openAdd]);

@@ -19,13 +19,13 @@ import {
   type BadgeTone,
 } from "@/components/controls";
 
-const STREFY = [
+const TIME_ZONES = [
   { value: "waw", label: "Europa/Warszawa", hint: "UTC+01:00" },
   { value: "lon", label: "Europa/Londyn", hint: "UTC+00:00" },
   { value: "nyc", label: "Ameryka/Nowy Jork", hint: "UTC−05:00" },
 ] as const;
 
-const STATUSY: {
+const STATUSES: {
   value: string;
   label: string;
   badge: { label: string; tone: BadgeTone };
@@ -48,16 +48,16 @@ const STATUSY: {
   },
 ];
 
-function Sekcja({
-  makieta,
+function DemoSection({
+  mockup,
   children,
 }: {
-  makieta: string;
+  mockup: string;
   children: React.ReactNode;
 }) {
   return (
     <section className="flex flex-col gap-3 border-b border-border py-6">
-      <MonoLabel>{makieta}</MonoLabel>
+      <MonoLabel>{mockup}</MonoLabel>
       <div className="flex flex-wrap items-center gap-4">{children}</div>
     </section>
   );
@@ -65,31 +65,31 @@ function Sekcja({
 
 export function ControlsDemo() {
   const [popover, setPopover] = React.useState(false);
-  const [okno, setOkno] = React.useState(false);
-  const [strefa, setStrefa] = React.useState<string | null>("waw");
+  const [dialog, setDialog] = React.useState(false);
+  const [timeZone, setTimeZone] = React.useState<string | null>("waw");
   const [status, setStatus] = React.useState<string | null>("wip");
-  const [pusta, setPusta] = React.useState<string | null>(null);
-  const [tydzien, setTydzien] = React.useState("mon");
+  const [empty, setEmpty] = React.useState<string | null>(null);
+  const [weekStart, setWeekStart] = React.useState("mon");
   const [sw1, setSw1] = React.useState(true);
   const [sw2, setSw2] = React.useState(false);
   const [cb1, setCb1] = React.useState(true);
   const [cb2, setCb2] = React.useState(false);
   const [chip, setChip] = React.useState("pr");
-  const [data, setData] = React.useState<string | null>("2026-11-20");
-  const [godzina, setGodzina] = React.useState("12:00");
-  const [potwierdzono, setPotwierdzono] = React.useState(false);
+  const [date, setDate] = React.useState<string | null>("2026-11-20");
+  const [time, setTime] = React.useState("12:00");
+  const [confirmed, setConfirmed] = React.useState(false);
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col px-6 py-8 text-sm">
       <h1 className="text-2xl font-semibold">Kontrolki</h1>
 
-      <Sekcja makieta="Settings.dc.html — .dd / .ddpop (lista rozwijana)">
+      <DemoSection mockup="Settings.dc.html — .dd / .ddpop (lista rozwijana)">
         <div className="w-60">
           <Dropdown
             ariaLabel="Strefa czasowa"
-            value={strefa}
-            onChange={setStrefa}
-            options={[...STREFY]}
+            value={timeZone}
+            onChange={setTimeZone}
+            options={[...TIME_ZONES]}
           />
         </div>
         <div className="w-60">
@@ -97,29 +97,29 @@ export function ControlsDemo() {
             ariaLabel="Status"
             value={status}
             onChange={setStatus}
-            options={STATUSY}
+            options={STATUSES}
           />
         </div>
         <div className="w-60">
           <Dropdown
             ariaLabel="Pusta lista"
-            value={pusta}
-            onChange={setPusta}
-            options={[...STREFY]}
+            value={empty}
+            onChange={setEmpty}
+            options={[...TIME_ZONES]}
             placeholder="Wybierz strefę…"
           />
         </div>
         <div className="h-5 w-60 overflow-hidden">
           <Dropdown
             ariaLabel="Lista w rodzicu z overflow"
-            value={strefa}
-            onChange={setStrefa}
-            options={[...STREFY]}
+            value={timeZone}
+            onChange={setTimeZone}
+            options={[...TIME_ZONES]}
           />
         </div>
-      </Sekcja>
+      </DemoSection>
 
-      <Sekcja makieta="Settings.dc.html — dymek (ActionPopover)">
+      <DemoSection mockup="Settings.dc.html — dymek (ActionPopover)">
         <ActionPopover
           open={popover}
           onOpenChange={setPopover}
@@ -133,18 +133,18 @@ export function ControlsDemo() {
             </Button>
           </div>
         </ActionPopover>
-      </Sekcja>
+      </DemoSection>
 
-      <Sekcja makieta="VaultReset.dc.html / MBlockSheet.dc.html — okno i arkusz">
-        <Button onClick={() => setOkno(true)}>Otwórz okno</Button>
+      <DemoSection mockup="VaultReset.dc.html / MBlockSheet.dc.html — okno i arkusz">
+        <Button onClick={() => setDialog(true)}>Otwórz okno</Button>
         <FormDialog
-          open={okno}
-          onOpenChange={setOkno}
+          open={dialog}
+          onOpenChange={setDialog}
           title="Zresetować sejf?"
           footer={
             <>
-              <Button variant="ghost" onClick={() => setOkno(false)}>Anuluj</Button>
-              <Button variant="primary" onClick={() => setOkno(false)}>
+              <Button variant="ghost" onClick={() => setDialog(false)}>Anuluj</Button>
+              <Button variant="primary" onClick={() => setDialog(false)}>
                 Zapisz
               </Button>
             </>
@@ -155,27 +155,27 @@ export function ControlsDemo() {
           </p>
           <Dropdown
             ariaLabel="Strefa w oknie"
-            value={strefa}
-            onChange={setStrefa}
-            options={[...STREFY]}
+            value={timeZone}
+            onChange={setTimeZone}
+            options={[...TIME_ZONES]}
           />
         </FormDialog>
-      </Sekcja>
+      </DemoSection>
 
-      <Sekcja makieta="BlockDialog.dc.html / MBlockSheet.dc.html — segment">
+      <DemoSection mockup="BlockDialog.dc.html / MBlockSheet.dc.html — segment">
         <Segment
           ariaLabel="Początek tygodnia"
-          value={tydzien}
-          onChange={setTydzien}
+          value={weekStart}
+          onChange={setWeekStart}
           options={[
             { value: "mon", label: "Pn" },
             { value: "sun", label: "Nd" },
             { value: "sat", label: "Sb" },
           ]}
         />
-      </Sekcja>
+      </DemoSection>
 
-      <Sekcja makieta="SettingsNotifications.dc.html — przełącznik (.sw)">
+      <DemoSection mockup="SettingsNotifications.dc.html — przełącznik (.sw)">
         <Switch checked={sw1} onChange={setSw1} ariaLabel="Włączony" />
         <Switch checked={sw2} onChange={setSw2} ariaLabel="Wyłączony" />
         <Switch
@@ -184,14 +184,14 @@ export function ControlsDemo() {
           ariaLabel="Nieaktywny"
           disabled
         />
-      </Sekcja>
+      </DemoSection>
 
-      <Sekcja makieta="MRegister.dc.html — checkbox (.cb)">
+      <DemoSection mockup="MRegister.dc.html — checkbox (.cb)">
         <Checkbox checked={cb1} onChange={setCb1} label="Akceptuję regulamin" />
         <Checkbox checked={cb2} onChange={setCb2} label="Niezaznaczony" />
-      </Sekcja>
+      </DemoSection>
 
-      <Sekcja makieta="BlockDialog.dc.html — chipy">
+      <DemoSection mockup="BlockDialog.dc.html — chipy">
         <Chip
           dotColor="#0070f3"
           selected={chip === "st"}
@@ -209,48 +209,48 @@ export function ControlsDemo() {
         <Chip dashed onClick={() => {}}>
           + Dodaj
         </Chip>
-      </Sekcja>
+      </DemoSection>
 
-      <Sekcja makieta="Projects.dc.html — plakietki statusu">
+      <DemoSection mockup="Projects.dc.html — plakietki statusu">
         <StatusBadge tone="green">Zrobione</StatusBadge>
         <StatusBadge tone="orange">Wstrzymane</StatusBadge>
         <StatusBadge tone="blue">W toku</StatusBadge>
         <StatusBadge tone="red">Pilne</StatusBadge>
         <StatusBadge tone="gray">Do zrobienia</StatusBadge>
-      </Sekcja>
+      </DemoSection>
 
-      <Sekcja makieta="Books.dc.html — wybór daty (dp)">
-        <DatePicker ariaLabel="Termin" value={data} onChange={setData} />
+      <DemoSection mockup="Books.dc.html — wybór daty (dp)">
+        <DatePicker ariaLabel="Termin" value={date} onChange={setDate} />
         <DatePicker
           ariaLabel="Pusta data"
           value={null}
-          onChange={setData}
+          onChange={setDate}
           weekStart="sun"
         />
-      </Sekcja>
+      </DemoSection>
 
-      <Sekcja makieta="SettingsNotifications.dc.html — wybór godziny (.tmb / .tpop)">
+      <DemoSection mockup="SettingsNotifications.dc.html — wybór godziny (.tmb / .tpop)">
         <TimePicker
           ariaLabel="Godzina przypomnienia"
-          value={godzina}
-          onChange={setGodzina}
+          value={time}
+          onChange={setTime}
         />
-      </Sekcja>
+      </DemoSection>
 
-      <Sekcja makieta="VaultReset.dc.html — potwierdzenie słowem">
+      <DemoSection mockup="VaultReset.dc.html — potwierdzenie słowem">
         <div className="w-full max-w-md">
           <WordConfirm
             word="RESETUJ"
             label="Wpisz RESETUJ, żeby potwierdzić"
             confirmLabel="Zresetuj sejf"
             destructive
-            onConfirm={() => setPotwierdzono(true)}
+            onConfirm={() => setConfirmed(true)}
           />
-          {potwierdzono && (
+          {confirmed && (
             <p className="mt-2 text-[13px] text-success">Potwierdzono.</p>
           )}
         </div>
-      </Sekcja>
+      </DemoSection>
     </main>
   );
 }

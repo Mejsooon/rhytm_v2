@@ -17,29 +17,29 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/features/sport/load-sport", () => ({ loadWorkout }));
 vi.mock("@/features/sport/gym-log", () => ({ GymLog: () => null }));
 
-import TreningPage from "./page";
+import WorkoutPage from "./page";
 
-// Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
-async function wyrenderujWewnetrzny(id: string, adres: { data?: string; godzina?: string } = {}) {
-  const suspense = TreningPage({
+// The page wraps its data in Suspense; call the inner server component directly
+async function renderInner(id: string, query: { data?: string; godzina?: string } = {}) {
+  const suspense = WorkoutPage({
     params: Promise.resolve({ id }),
-    searchParams: Promise.resolve(adres),
+    searchParams: Promise.resolve(query),
   }) as ReactElement<{ children: ReactElement }>;
-  const wewnetrzny = suspense.props.children as ReactElement<
+  const inner = suspense.props.children as ReactElement<
     Record<string, unknown>
   > & {
     type: (p: Record<string, unknown>) => Promise<unknown>;
   };
-  return wewnetrzny.type(wewnetrzny.props);
+  return inner.type(inner.props);
 }
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("/sport/trening/[id]", () => {
-  it("brak albo cudzy trening → notFound()", async () => {
+  it("missing or someone else's workout → notFound()", async () => {
     loadWorkout.mockResolvedValue(null);
     await expect(
-      wyrenderujWewnetrzny("00000000-0000-4000-8000-000000000000"),
+      renderInner("00000000-0000-4000-8000-000000000000"),
     ).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalled();
     expect(loadWorkout).toHaveBeenCalledWith(
@@ -49,18 +49,18 @@ describe("/sport/trening/[id]", () => {
     );
   });
 
-  it("istniejący trening renderuje GymLog", async () => {
+  it("an existing workout renders GymLog", async () => {
     loadWorkout.mockResolvedValue({ sets: [] });
-    await expect(wyrenderujWewnetrzny("x")).resolves.toBeTruthy();
+    await expect(renderInner("x")).resolves.toBeTruthy();
     expect(notFound).not.toHaveBeenCalled();
   });
 
-  it("?data&godzina trafia do wpisu tylko w całości i poprawne", async () => {
+  it("`?data&godzina` reaches the entry only when complete and valid", async () => {
     loadWorkout.mockResolvedValue({ sets: [] });
-    const initial = async (adres: { data?: string; godzina?: string }) =>
-      ((await wyrenderujWewnetrzny("x", adres)) as ReactElement<{ initial: unknown }>).props.initial;
+    const initial = async (query: { data?: string; godzina?: string }) =>
+      ((await renderInner("x", query)) as ReactElement<{ initial: unknown }>).props.initial;
     expect(await initial({ data: "2026-11-17", godzina: "09:00" })).toEqual({ date: "2026-11-17", start: "09:00" });
-    for (const zly of [{}, { data: "2026-11-17" }, { data: "2026-11-17", godzina: "25:00" }, { data: "17.11.2026", godzina: "09:00" }])
-      expect(await initial(zly)).toBeNull();
+    for (const invalid of [{}, { data: "2026-11-17" }, { data: "2026-11-17", godzina: "25:00" }, { data: "17.11.2026", godzina: "09:00" }])
+      expect(await initial(invalid)).toBeNull();
   });
 });

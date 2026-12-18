@@ -7,10 +7,9 @@ import { loadTrip } from "@/features/travel/load-travel";
 import { TripView, type TripEntry } from "@/features/travel/trip-view";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = { params: Promise<{ id: string }>; searchParams: Promise<{ okno?: string | string[]; dzien?: string | string[] }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ okno?: string | string[]; dzien?: string | string[] }> };
 
-// Dane zależą od ciasteczek → connection + Suspense (jak /projekty/[id])
-async function Wyjazd({ params, searchParams }: Parametry) {
+async function Trip({ params, searchParams }: Props) {
   await connection();
   const supabase = await createClient();
   const {
@@ -20,19 +19,19 @@ async function Wyjazd({ params, searchParams }: Parametry) {
 
   const { id } = await params;
   const page = await loadTrip(supabase, user.id, id);
-  // Brak wyjazdu, cudzy albo w Koszu → 404
+  // A missing trip, someone else's or one in the trash
   if (!page) notFound();
 
-  // ?okno=edycja | ?okno=punkt&dzien=3 | ?okno=lista (linki z Dziś i Kalendarza)
-  const { okno, dzien } = await searchParams;
-  const entry: TripEntry | null = okno === "edycja" || okno === "punkt" || okno === "lista" ? { dialog: okno, day: typeof dzien === "string" && /^\d{1,2}$/.test(dzien) ? Number(dzien) : null } : null;
+  // `?okno=edycja`, `?okno=punkt&dzien=3` or `?okno=lista` (links from Today and the calendar)
+  const { okno: dialog, dzien: day } = await searchParams;
+  const entry: TripEntry | null = dialog === "edycja" || dialog === "punkt" || dialog === "lista" ? { dialog, day: typeof day === "string" && /^\d{1,2}$/.test(day) ? Number(day) : null } : null;
   return <TripView page={page} entry={entry} />;
 }
 
-export default function WyjazdPage(props: Parametry) {
+export default function TripPage(props: Props) {
   return (
     <Suspense fallback={<ModuleHeader title="Wyjazd" webParent="Podróże" webParentHref="/podroze" />}>
-      <Wyjazd {...props} />
+      <Trip {...props} />
     </Suspense>
   );
 }

@@ -18,47 +18,47 @@ vi.mock("@/features/pages/load-page", () => ({ loadPage, movedPageHref, rowPath 
 vi.mock("@/features/pages/view/page-screen", () => ({ PageScreen: () => null }));
 
 import { PageScreen } from "@/features/pages/view/page-screen";
-import StronaPage from "./page";
+import UserPageRoute from "./page";
 
-// Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
-async function wyrenderuj(query: { wiersz?: string | string[]; nowa?: string } = {}) {
-  const suspense = StronaPage({ params: Promise.resolve({ id: "p1" }), searchParams: Promise.resolve(query) }) as ReactElement<{ children: ReactElement }>;
-  const wewnetrzny = suspense.props.children as ReactElement<Record<string, unknown>> & {
+// The page wraps its data in Suspense; call the inner server component directly
+async function renderPage(query: { wiersz?: string | string[]; nowa?: string } = {}) {
+  const suspense = UserPageRoute({ params: Promise.resolve({ id: "p1" }), searchParams: Promise.resolve(query) }) as ReactElement<{ children: ReactElement }>;
+  const inner = suspense.props.children as ReactElement<Record<string, unknown>> & {
     type: (p: Record<string, unknown>) => Promise<ReactElement<{ data: unknown; open: unknown; fresh: boolean }>>;
   };
-  return wewnetrzny.type(wewnetrzny.props);
+  return inner.type(inner.props);
 }
-const strona = { page: { id: "p1" } };
+const pageData = { page: { id: "p1" } };
 
 beforeEach(() => {
   vi.clearAllMocks();
   movedPageHref.mockResolvedValue(null);
-  loadPage.mockResolvedValue(strona);
+  loadPage.mockResolvedValue(pageData);
   rowPath.mockResolvedValue([]);
 });
 
 describe("/strony/[id]", () => {
-  it("nieistniejąca strona → notFound()", async () => {
+  it("missing page → notFound()", async () => {
     loadPage.mockResolvedValue(null);
-    await expect(wyrenderuj()).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(renderPage()).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
-  it("moduł (Hasła, dawne Książki) prowadzi pod swój adres, także gdy strony nie da się wczytać", async () => {
+  it("a module (Passwords, the former Books) leads to its own address, also when the page cannot be loaded", async () => {
     loadPage.mockResolvedValue(null);
-    for (const adres of ["/hasla", "/nauka"]) {
-      movedPageHref.mockResolvedValue(adres);
-      await expect(wyrenderuj()).rejects.toThrow("NEXT_REDIRECT");
-      expect(redirect).toHaveBeenLastCalledWith(adres);
+    for (const href of ["/hasla", "/nauka"]) {
+      movedPageHref.mockResolvedValue(href);
+      await expect(renderPage()).rejects.toThrow("NEXT_REDIRECT");
+      expect(redirect).toHaveBeenLastCalledWith(href);
     }
   });
 
-  it("?wiersz= podaje drogę do wiersza, ?nowa=1 świeżą stronę; kilka wartości naraz nic nie otwiera", async () => {
-    const droga = [{ databaseId: "b1", rowId: "w0" }, { databaseId: "b2", rowId: "w1" }];
-    rowPath.mockResolvedValue(droga);
-    const wynik = await wyrenderuj({ wiersz: "w1", nowa: "1" });
-    expect(wynik.type).toBe(PageScreen);
-    expect(wynik.props).toMatchObject({ data: strona, open: droga, fresh: true });
+  it("`?wiersz=` gives the path to the row, `?nowa=1` a fresh page; several values at once open nothing", async () => {
+    const path = [{ databaseId: "b1", rowId: "w0" }, { databaseId: "b2", rowId: "w1" }];
+    rowPath.mockResolvedValue(path);
+    const result = await renderPage({ wiersz: "w1", nowa: "1" });
+    expect(result.type).toBe(PageScreen);
+    expect(result.props).toMatchObject({ data: pageData, open: path, fresh: true });
     expect(rowPath).toHaveBeenCalledWith("p1", "w1");
-    expect((await wyrenderuj({ wiersz: ["w1", "w2"] })).props).toMatchObject({ open: [], fresh: false });
+    expect((await renderPage({ wiersz: ["w1", "w2"] })).props).toMatchObject({ open: [], fresh: false });
   });
 });

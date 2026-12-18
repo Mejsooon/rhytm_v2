@@ -6,25 +6,24 @@ import { LoadFailed } from "@/features/passwords/load-failed";
 import { loadPasswords } from "@/features/passwords/load-passwords";
 import { PasswordsView } from "@/features/passwords/passwords-view";
 
-// Dane zależą od ciasteczek (i tworzą stronę systemową przy pierwszym wejściu) → connection + Suspense (jak /kalendarz)
-async function Hasla() {
+async function Passwords() {
   await connection();
-  const dane = await loadPasswords();
-  // Także brak którejś ze stałych kolumn: komunikat zamiast ekranu, który zgubiłby wartości
-  if (!dane)
+  const data = await loadPasswords();
+  // Also when a fixed column is missing: a message instead of a screen that would lose values
+  if (!data)
     return (
       <>
         <ModuleHeader title="Hasła" />
         <LoadFailed />
       </>
     );
-  return <PasswordsView data={dane} />;
+  return <PasswordsView data={data} />;
 }
 
-export default function HaslaPage() {
+export default function PasswordsPage() {
   return (
     <Suspense fallback={<ModuleHeader title="Hasła" />}>
-      <Hasla />
+      <Passwords />
     </Suspense>
   );
 }

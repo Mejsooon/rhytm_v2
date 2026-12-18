@@ -10,26 +10,26 @@ vi.mock("@/features/passwords/load-passwords", () => ({ loadPasswords }));
 vi.mock("@/features/passwords/passwords-view", () => ({ PasswordsView: () => null }));
 
 import { PasswordsView } from "@/features/passwords/passwords-view";
-import HaslaPage from "./page";
+import PasswordsPage from "./page";
 
-// Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
-async function wyrenderujWewnetrzny() {
-  const suspense = HaslaPage() as ReactElement<{ children: ReactElement }>;
-  const wewnetrzny = suspense.props.children as ReactElement & { type: () => Promise<ReactElement> };
-  return wewnetrzny.type();
+// The page wraps its data in Suspense; call the inner server component directly
+async function renderInner() {
+  const suspense = PasswordsPage() as ReactElement<{ children: ReactElement }>;
+  const inner = suspense.props.children as ReactElement & { type: () => Promise<ReactElement> };
+  return inner.type();
 }
 
-it("/hasla: ekran dostaje dane sejfu", async () => {
-  const dane = { entries: [] };
-  loadPasswords.mockResolvedValue(dane);
-  const el = await wyrenderujWewnetrzny();
+it("/hasla: the screen gets the vault data", async () => {
+  const data = { entries: [] };
+  loadPasswords.mockResolvedValue(data);
+  const el = await renderInner();
   expect(el.type).toBe(PasswordsView);
-  expect(el.props).toEqual({ data: dane });
+  expect(el.props).toEqual({ data });
 });
 
-it("/hasla: bez danych (błąd albo brak stałej kolumny) komunikat i ponowienie bez przeładowania strony", async () => {
+it("/hasla: without data (an error or a missing fixed column) a message and a retry without reloading the page", async () => {
   loadPasswords.mockResolvedValue(null);
-  render(await wyrenderujWewnetrzny());
+  render(await renderInner());
   expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się wczytać haseł.");
   expect(screen.queryByText(/odśwież/i)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));

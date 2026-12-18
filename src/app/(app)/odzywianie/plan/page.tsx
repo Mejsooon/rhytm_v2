@@ -7,10 +7,9 @@ import { loadFood } from "@/features/food/load-food";
 import { PlanView } from "@/features/food/plan-view";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ tydzien?: string | string[] }>;
+type Query = Promise<{ tydzien?: string | string[] }>;
 
-// Dane zależą od ciasteczek i adresu → connection + Suspense (jak /nauka/kursy)
-async function Plan({ searchParams }: { searchParams: Parametry }) {
+async function Plan({ searchParams }: { searchParams: Query }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -18,12 +17,12 @@ async function Plan({ searchParams }: { searchParams: Parametry }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  // ?tydzien=<n> względem bieżącego; zakres i złe wartości pilnuje loadFood
-  const { tydzien } = await searchParams;
-  return <PlanView data={await loadFood(supabase, user.id, { week: Number(tydzien ?? 0) })} />;
+  // `?tydzien=<n>` is relative to the current week; loadFood guards the range and invalid values
+  const { tydzien: week } = await searchParams;
+  return <PlanView data={await loadFood(supabase, user.id, { week: Number(week ?? 0) })} />;
 }
 
-export default function PlanPage({ searchParams }: { searchParams: Parametry }) {
+export default function PlanPage({ searchParams }: { searchParams: Query }) {
   return (
     <Suspense fallback={<ModuleHeader title="Plan" webParent="Odżywianie" webParentHref="/odzywianie" />}>
       <Plan searchParams={searchParams} />

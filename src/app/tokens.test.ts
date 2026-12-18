@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
 
-// Wartości z tabeli „Tokeny COSS” (wiążące)
-const tokeny: Record<string, string> = {
+// Values from the COSS token table (binding)
+const tokens: Record<string, string> = {
   background: "#ffffff",
   card: "#ffffff",
   popover: "#ffffff",
@@ -25,7 +25,6 @@ const tokeny: Record<string, string> = {
   hover: "rgba(0,0,0,.04)",
   active: "rgba(0,0,0,.06)",
   panel: "#fafafa",
-  // Pasek boczny białe tło jak .sb w CMToday (shadcn Sidebar, 2026-12-08)
   sidebar: "#ffffff",
   "accent-foreground": "#18181b",
   "secondary-foreground": "#18181b",
@@ -63,7 +62,6 @@ const tokeny: Record<string, string> = {
   "brand-soft": "#f1f6f2",
   "brand-foreground": "#2f5239",
   "brand-border": "#a7c4ae",
-  // shadcn Sidebar i Charts z makiety CMToday
   "sidebar-foreground": "#3f3f46",
   "sidebar-primary": "#3f7350",
   "sidebar-primary-foreground": "#ffffff",
@@ -79,24 +77,23 @@ const tokeny: Record<string, string> = {
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/,/g, ",\\s*");
 
-// Tokeny COSS muszą występować w globals.css dokładnie z tymi wartościami
-describe("tokeny globals.css", () => {
-  it("tokeny COSS w :root", () => {
-    for (const [nazwa, wartosc] of Object.entries(tokeny)) {
-      expect(css, nazwa).toMatch(new RegExp(`--${nazwa}:\\s*${esc(wartosc)};`));
+describe("globals.css tokens", () => {
+  it("COSS tokens in :root", () => {
+    for (const [name, value] of Object.entries(tokens)) {
+      expect(css, name).toMatch(new RegExp(`--${name}:\\s*${esc(value)};`));
     }
     expect(css).toMatch(/--radius:\s*8px;/);
   });
 
-  it("poziomy heatmapy: heat-1 jasna, heat-2 stonowana zieleń (decyzja 2026-11-20)", () => {
+  it("heatmap levels: light heat-1, muted green heat-2 (decision 2026-11-20)", () => {
     expect(css).toMatch(/--heat-1:\s*#bbe5cc;/);
     expect(css).toMatch(/--heat-2:\s*#86c99f;/);
     expect(css).toContain("--color-heat-2: var(--heat-2)");
   });
 
-  it("@theme mapuje tokeny i promienie", () => {
-    for (const nazwa of Object.keys(tokeny)) {
-      expect(css, nazwa).toContain(`--color-${nazwa}: var(--${nazwa})`);
+  it("@theme maps tokens and radii", () => {
+    for (const name of Object.keys(tokens)) {
+      expect(css, name).toContain(`--color-${name}: var(--${name})`);
     }
     expect(css).toContain("--radius-sm: 6px");
     expect(css).toContain("--radius-md: var(--radius)");
@@ -114,38 +111,38 @@ describe("tokeny globals.css", () => {
     expect(css).toContain('font-feature-settings: "cv11"');
   });
 
-  it("ograniczony ruch, gdy system o to prosi", () => {
+  it("reduced motion when the system asks for it", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*animation-duration:\s*\.01ms !important[\s\S]*transition-duration:\s*\.01ms !important/);
   });
 
-  it("nie ma ciemnego motywu", () => {
+  it("there is no dark theme", () => {
     expect(css).not.toMatch(/\.dark|prefers-color-scheme/);
   });
 
-  it("html bez nadpisanego font-size (rem zostaje 16 px), body ma 14 px", () => {
+  it("html without an overridden font-size (rem stays 16 px), body has 14 px", () => {
     const html = css.match(/(?:^|\s)html\s*\{([^}]*)\}/)?.[1] ?? "";
     const body = css.match(/(?:^|\s)body\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(html).not.toMatch(/font-size/);
     expect(body).toMatch(/font-size:\s*14px/);
   });
 
-  it("narzędzie m-row (@utility) z wartościami z makiet CM-BASE, a html ma min. 800 px", () => {
+  it("m-row utility (@utility) with values from the CM-BASE mockups, and html has min. 800 px", () => {
     const m = css.match(/@utility m-row \{([\s\S]*?)\n\}/);
     expect(m).not.toBeNull();
     expect(m?.[1]).toContain("min-height: 48px");
     expect(m?.[1]).toMatch(/&:last-child \{\s*border-bottom: 0;/);
     expect(css).not.toMatch(/@utility m-(head|title|grab|step|hit|stats?|stat-v|sec-h|plan-block|auth-card) /);
     expect(css).toMatch(/html \{\s*min-width: 800px;/);
-    // „*/” w środku komentarza (np. ścieżka z gwiazdką) zamyka go za wcześnie i psuje cały arkusz
+    // A "*/" inside a comment (for example a path with an asterisk) closes it too early and breaks the whole stylesheet
     expect(css.split("/*").length).toBe(css.split("*/").length);
   });
 });
 
-// Ręcznie stylowane checkboxy, radia i pola poza kontrolkami: obrys ≥ 3:1 (WCAG 1.4.11)
-it("ręczne checkboxy i pola mają obrys 3:1", () => {
-  const czytaj = (p: string) => readFileSync(join(process.cwd(), "src/features", p), "utf8");
+// Hand-styled checkboxes, radios and fields outside the controls: outline ≥ 3:1 (WCAG 1.4.11)
+it("hand-styled checkboxes and fields have a 3:1 outline", () => {
+  const read = (p: string) => readFileSync(join(process.cwd(), "src/features", p), "utf8");
   for (const p of ["today/day-flow.tsx", "sport/gym-dialogs.tsx"]) {
-    expect(czytaj(p), p).not.toMatch(/border-black\/(20|25|30)(?!\d)/);
-    expect(czytaj(p), p).toContain("border-[#8a8a86]");
+    expect(read(p), p).not.toMatch(/border-black\/(20|25|30)(?!\d)/);
+    expect(read(p), p).toContain("border-[#8a8a86]");
   }
 });

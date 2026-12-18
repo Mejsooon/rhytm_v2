@@ -7,10 +7,9 @@ import { CoursesView } from "@/features/learn/courses-view";
 import { loadLearn } from "@/features/learn/load-learn";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ kurs?: string | string[] }>;
+type Query = Promise<{ kurs?: string | string[] }>;
 
-// Dane zależą od ciasteczek (i zakładają moduł przy pierwszym wejściu) → connection + Suspense (jak /nauka)
-async function Kursy({ searchParams }: { searchParams: Parametry }) {
+async function Courses({ searchParams }: { searchParams: Query }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -18,15 +17,15 @@ async function Kursy({ searchParams }: { searchParams: Parametry }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  // ?kurs=<id> — panel kursu do otwarcia od razu (np. z terminu w Kalendarzu)
-  const { kurs } = await searchParams;
-  return <CoursesView data={await loadLearn(supabase, user.id)} openCourse={typeof kurs === "string" ? kurs : null} />;
+  // `?kurs=<id>` opens the course panel right away (for example from a term in the calendar)
+  const { kurs: course } = await searchParams;
+  return <CoursesView data={await loadLearn(supabase, user.id)} openCourse={typeof course === "string" ? course : null} />;
 }
 
-export default function KursyPage({ searchParams }: { searchParams: Parametry }) {
+export default function CoursesPage({ searchParams }: { searchParams: Query }) {
   return (
     <Suspense fallback={<ModuleHeader title="Kursy" webParent="Nauka" webParentHref="/nauka" />}>
-      <Kursy searchParams={searchParams} />
+      <Courses searchParams={searchParams} />
     </Suspense>
   );
 }

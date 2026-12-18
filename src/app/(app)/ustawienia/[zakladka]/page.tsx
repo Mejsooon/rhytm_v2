@@ -45,8 +45,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadPlan, loadUsage } from "@/features/plan/load-plan";
 import { PlanView } from "@/features/plan/plan-view";
 
-// Karty Profil i Cele z zapisanymi wartościami (dane zależą od ciasteczek → connection + Suspense)
-async function Ogolne() {
+async function General() {
   await connection();
   const supabase = await createClient();
   const {
@@ -54,7 +53,7 @@ async function Ogolne() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const { data: profil } = await supabase
+  const { data: profile } = await supabase
     .from("profiles")
     .select(
       "display_name, avatar_path, timezone, weight_kg, height_cm, sleep_goal_min, workouts_goal_on, km_goal_on, weekly_workouts_goal, weekly_km_goal, currency, week_start, sleep_bedtime, tracked_sports, clock, learn_goal_hours",
@@ -62,74 +61,74 @@ async function Ogolne() {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  // Własne rodzaje aktywności (karta „Twój sport” dokłada je do wbudowanych)
-  const { data: rodzaje } = await supabase
+  // The user's own activity kinds; the sport card adds them to the built-in ones
+  const { data: kinds } = await supabase
     .from("activity_kinds")
     .select("name, color, has_distance")
     .eq("user_id", user.id)
     .order("name");
 
-  // Obowiązujący cel odżywiania: ostatni zapisany. Błąd do granicy błędu, żeby nie pokazać domyślnego zamiast własnego.
-  const { data: odzywianie, error: bladCelu } = await supabase
+  // The current food goal is the last saved one. An error goes to the error boundary, so the default never shows
+  // instead of the user's own.
+  const { data: foodGoal, error: goalError } = await supabase
     .from("food_goals")
     .select("base_kcal, goal, own, protein_g, fat_g")
     .eq("user_id", user.id)
     .order("valid_from", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (bladCelu) throw new Error(bladCelu.message);
+  if (goalError) throw new Error(goalError.message);
 
-  // Podpisany adres zdjęcia (null → inicjały)
-  const avatarUrl = await getAvatarUrl(supabase, profil?.avatar_path);
-  const strefa = safeTimezone(profil?.timezone);
-  const clock = profil?.clock === "12" ? "12" : "24";
-  const kosz = await loadTrash();
-  const wKoszu = kosz.ok ? trashItems(kosz, { symbol: "", clock }) : [];
-  const waluta = profil?.currency;
+  const avatarUrl = await getAvatarUrl(supabase, profile?.avatar_path);
+  const timeZone = safeTimezone(profile?.timezone);
+  const clock = profile?.clock === "12" ? "12" : "24";
+  const trash = await loadTrash();
+  const trashed = trash.ok ? trashItems(trash, { symbol: "", clock }) : [];
+  const currency = profile?.currency;
   return (
     <>
       <ProfileCard
         userId={user.id}
         avatarUrl={avatarUrl}
         saved={{
-          name: profil?.display_name ?? "",
-          tz: strefa,
-          kg: profil?.weight_kg != null ? String(profil.weight_kg).replace(".", ",") : "",
-          cm: profil?.height_cm != null ? String(profil.height_cm).replace(".", ",") : "",
+          name: profile?.display_name ?? "",
+          tz: timeZone,
+          kg: profile?.weight_kg != null ? String(profile.weight_kg).replace(".", ",") : "",
+          cm: profile?.height_cm != null ? String(profile.height_cm).replace(".", ",") : "",
         }}
-        // Zapisana strefa spoza 6 podstawowych też trafia na listę
-        timezones={timezoneOptions(new Date(), strefa)}
+        // A saved zone outside the 6 basic ones is also on the list
+        timezones={timezoneOptions(new Date(), timeZone)}
       />
       <GoalsCard
-        weightKg={profil?.weight_kg ?? null}
+        weightKg={profile?.weight_kg ?? null}
         saved={{
-          sleep: profil?.sleep_goal_min ?? 480,
-          bed: (profil?.sleep_bedtime ?? "23:00").slice(0, 5),
-          workoutsOn: profil?.workouts_goal_on ?? true,
-          // Brak liczby treningów (konta sprzed celu treningowego) = 3
-          workouts: profil?.weekly_workouts_goal ?? 3,
-          week: profil?.week_start === "sun" ? "sun" : "mon",
-          learn: profil?.learn_goal_hours ?? 5,
+          sleep: profile?.sleep_goal_min ?? 480,
+          bed: (profile?.sleep_bedtime ?? "23:00").slice(0, 5),
+          workoutsOn: profile?.workouts_goal_on ?? true,
+          // No workout count (accounts older than the workout goal) = 3
+          workouts: profile?.weekly_workouts_goal ?? 3,
+          week: profile?.week_start === "sun" ? "sun" : "mon",
+          learn: profile?.learn_goal_hours ?? 5,
         }}
         food={{
-          kcal: odzywianie?.base_kcal ?? DEFAULT_KCAL,
-          goal: (odzywianie?.goal as GoalKind | undefined) ?? "keep",
-          ownMacro: odzywianie?.own ?? false,
-          // Bez zapisanych liczb „Własne” zaczyna od tych z makiety
-          protein: odzywianie?.protein_g ?? 130,
-          fat: odzywianie?.fat_g ?? 70,
+          kcal: foodGoal?.base_kcal ?? DEFAULT_KCAL,
+          goal: (foodGoal?.goal as GoalKind | undefined) ?? "keep",
+          ownMacro: foodGoal?.own ?? false,
+          // Without saved numbers "Własne" starts from the ones in the mockup
+          protein: foodGoal?.protein_g ?? 130,
+          fat: foodGoal?.fat_g ?? 70,
         }}
       />
       <SportCard
-        saved={trackedWithDefaults(profil?.tracked_sports)}
-        run={{ kmOn: profil?.km_goal_on ?? true, km: profil?.weekly_km_goal ?? 25 }}
-        kinds={activityKinds(rodzaje ?? []).map((k) => ({ name: k.name, color: k.color }))}
+        saved={trackedWithDefaults(profile?.tracked_sports)}
+        run={{ kmOn: profile?.km_goal_on ?? true, km: profile?.weekly_km_goal ?? 25 }}
+        kinds={activityKinds(kinds ?? []).map((k) => ({ name: k.name, color: k.color }))}
       />
-      <AppearanceCard clock={clock} currency={waluta === "EUR" || waluta === "USD" || waluta === "GBP" ? waluta : "PLN"} />
+      <AppearanceCard clock={clock} currency={currency === "EUR" || currency === "USD" || currency === "GBP" ? currency : "PLN"} />
       <Section testId="trash-card" nr="06" title="Kosz" description="Usunięte nawyki, wpisy z modułów i bloki znikają na dobre po 30 dniach.">
         <Row
-          title={!kosz.ok ? "Nie udało się wczytać kosza" : wKoszu.length === 0 ? "Kosz jest pusty" : `${plPlural(wKoszu.length, "element", "elementy", "elementów")} w koszu`}
-          description={wKoszu.length > 0 && `Najbliższy zniknie ${leftLabel(daysLeft(wKoszu[0].deletedAt, new Date().getTime()))}`}
+          title={!trash.ok ? "Nie udało się wczytać kosza" : trashed.length === 0 ? "Kosz jest pusty" : `${plPlural(trashed.length, "element", "elementy", "elementów")} w koszu`}
+          description={trashed.length > 0 && `Najbliższy zniknie ${leftLabel(daysLeft(trashed[0].deletedAt, new Date().getTime()))}`}
         >
           <Button asChild variant="outline" className={BTN_S}>
             <Link href="/ustawienia/kosz">Otwórz kosz</Link>
@@ -140,14 +139,13 @@ async function Ogolne() {
   );
 }
 
-// Konto i bezpieczeństwo: e-mail, hasło, sesje, eksport, usunięcie (dane zależą od ciasteczek → connection + Suspense)
-async function Konto({
+async function Account({
   searchParams,
 }: {
   searchParams: Promise<{ email?: string | string[] }>;
 }) {
   await connection();
-  // ?email=potwierdzono dopisuje auth/confirm po kliknięciu linku ze zmiany adresu (czytane tu, w Suspense)
+  // auth/confirm adds `?email=potwierdzono` after a click on the link from an address change
   const emailConfirmed = (await searchParams).email === "potwierdzono";
   const supabase = await createClient();
   const {
@@ -155,29 +153,29 @@ async function Konto({
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const { data: profil } = await supabase
+  const { data: profile } = await supabase
     .from("profiles")
     .select("timezone")
     .eq("user_id", user.id)
     .maybeSingle();
-  // Czy konto ma hasło: z bazy (konto Google może ustawić hasło linkiem, bez tożsamości „email”);
-  // stara baza bez funkcji → tożsamość „email” jak dotąd
-  const { data: maHaslo, error: bladHasla } =
+  // Does the account have a password: from the database (a Google account can set one with a link, without an "email"
+  // identity); an old database without the function → the "email" identity
+  const { data: passwordSet, error: passwordError } =
     await supabase.rpc("my_has_password");
-  const hasPassword = bladHasla
-    ? (user.identities ?? []).some((t) => t.provider === "email")
-    : maHaslo === true;
-  const biezaca = describeUserAgent((await headers()).get("user-agent"));
+  const hasPassword = passwordError
+    ? (user.identities ?? []).some((identity) => identity.provider === "email")
+    : passwordSet === true;
+  const currentDevice = describeUserAgent((await headers()).get("user-agent"));
 
-  // Lista sesji z bazy; stara baza bez funkcji albo błąd → sama bieżąca sesja z nagłówka
-  const { data: sesje, error: bladSesji } =
+  // An old database without the function or an error → only the current session, from the header
+  const { data: sessions, error: sessionsError } =
     await supabase.rpc("list_my_sessions");
-  const lista = (sesje ?? []).map((s) => {
-    const opis = describeUserAgent(s.user_agent);
+  const sessionList = (sessions ?? []).map((s) => {
+    const device = describeUserAgent(s.user_agent);
     return {
       id: s.id,
-      label: opis.label,
-      mobile: opis.mobile,
+      label: device.label,
+      mobile: device.mobile,
       lastActiveAt: s.last_active_at,
       current: s.is_current,
     };
@@ -193,11 +191,11 @@ async function Konto({
       />
       <PasswordCard hasPassword={hasPassword} email={user.email ?? ""} />
       <SessionsCard
-        sessions={bladSesji ? [] : lista}
-        loadError={!!bladSesji}
-        currentLabel={biezaca.label}
-        currentMobile={biezaca.mobile}
-        timeZone={safeTimezone(profil?.timezone)}
+        sessions={sessionsError ? [] : sessionList}
+        loadError={!!sessionsError}
+        currentLabel={currentDevice.label}
+        currentMobile={currentDevice.mobile}
+        timeZone={safeTimezone(profile?.timezone)}
       />
       <ExportCard />
       <DeleteAccountCard />
@@ -205,8 +203,8 @@ async function Konto({
   );
 }
 
-// Sejf: liczba haseł z serwera (same wiersze, bez wartości); reszta karty działa w przeglądarce
-async function Sejf() {
+// The server counts passwords without reading their values; the rest of the card works in the browser
+async function Vault() {
   await connection();
   const supabase = await createClient();
   const {
@@ -225,8 +223,7 @@ async function Sejf() {
   return <VaultCard passwordCount={error ? undefined : (count ?? 0)} />;
 }
 
-// Powiadomienia: ustawienia, urządzenia push i przypomnienia nawyków (dane zależą od ciasteczek → connection + Suspense)
-async function Powiadomienia() {
+async function Notifications() {
   await connection();
   const supabase = await createClient();
   const {
@@ -234,7 +231,7 @@ async function Powiadomienia() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [profilRes, ustawieniaRes, urzadzeniaRes, nawykiRes, wersjeRes] =
+  const [profileRes, settingsRes, devicesRes, habitsRes, schedulesRes] =
     await Promise.all([
       supabase
         .from("profiles")
@@ -242,13 +239,13 @@ async function Powiadomienia() {
         .eq("user_id", user.id)
         .maybeSingle(),
       supabase.from("notification_settings").select("*").eq("user_id", user.id).maybeSingle(),
-      // Bez kluczy urządzenia (p256dh, auth); endpoint tylko do rozpoznania tej przeglądarki („TO”)
+      // Without device keys (p256dh, auth); the endpoint only recognizes this browser ("TO")
       supabase
         .from("push_subscriptions")
         .select("id, endpoint, label, enabled, created_at, last_seen_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: true }),
-      // Nawyki w kolejności modułu Nawyki
+      // Habits in the order of the habits module
       supabase
         .from("habits")
         .select("*")
@@ -261,36 +258,37 @@ async function Powiadomienia() {
         .eq("user_id", user.id)
         .order("valid_from", { ascending: true }),
     ]);
-  // Błąd odczytu nawyków ma trafić do granicy błędu trasy (jak w module Nawyki), a nie pokazać pustą listę
-  if (ustawieniaRes.error) throw new Error(ustawieniaRes.error.message);
-  if (nawykiRes.error) throw new Error(nawykiRes.error.message);
-  if (wersjeRes.error) throw new Error(wersjeRes.error.message);
+  // A habit read error goes to the route's error boundary instead of showing an empty list
+  if (settingsRes.error) throw new Error(settingsRes.error.message);
+  if (habitsRes.error) throw new Error(habitsRes.error.message);
+  if (schedulesRes.error) throw new Error(schedulesRes.error.message);
 
-  const strefa = safeTimezone(profilRes.data?.timezone);
-  const dzis = todayIso(strefa);
-  // Brak wiersza ustawień = wartości domyślne kolumn (nawyki wył., blok 5 min, odnowienia wł., cisza 23:00–07:00)
-  const u = ustawieniaRes.data;
-  // Zarchiwizowane nawyki nie przypominają, więc nie ma ich na liście godzin
-  const nawyki = mapHabits(nawykiRes.data ?? [], wersjeRes.data ?? [])
-    .filter((h) => archivedSince(h, dzis) === null)
+  const timeZone = safeTimezone(profileRes.data?.timezone);
+  const today = todayIso(timeZone);
+  // No settings row = column defaults (habits off, block 5 min, renewals on, quiet hours 23:00–07:00)
+  const settings = settingsRes.data;
+  // Archived habits send no reminders, so they are not on the list of hours
+  const habits = mapHabits(habitsRes.data ?? [], schedulesRes.data ?? [])
+    .filter((h) => archivedSince(h, today) === null)
     .map((h) => {
-      // Obowiązująca dziś wersja; gdy wszystkie są w przyszłości — pierwsza
-      const wersja = scheduleOn(h, dzis) ?? h.schedules[0];
+      // The schedule valid today; when all are in the future, the first one
+      const schedule = scheduleOn(h, today) ?? h.schedules[0];
       return {
         id: h.id,
         name: h.name,
         icon: h.icon,
         color: h.color,
-        schedule: wersja ? describeSchedule(wersja) : "",
+        schedule: schedule ? describeSchedule(schedule) : "",
         remindAt: h.remindAt,
       };
     });
-  // Stara baza bez tabeli push_subscriptions → komunikat w karcie „Urządzenia”, reszta działa
-  const urzadzenia = (urzadzeniaRes.data ?? []).map((d) => ({
+  // An old database without the push_subscriptions table → a message in the devices card, the rest works
+  const devices = (devicesRes.data ?? []).map((d) => ({
     id: d.id,
     endpoint: d.endpoint,
     label: d.label,
-    // Etykieta „{Przeglądarka} · {System}” z describeUserAgent: telefony i tablety po nazwie systemu
+    // The label "{Przeglądarka} · {System}" comes from describeUserAgent: phones and tablets are recognized by the
+    // system name
     mobile: /· (iPhone|iPad|Android)$/.test(d.label),
     enabled: d.enabled,
     lastSeenAt: d.last_seen_at,
@@ -300,28 +298,28 @@ async function Powiadomienia() {
   return (
     <NotificationsTab
       settings={{
-        habits: u?.habits_enabled ?? false,
-        block: u ? u.before_block_min !== null : true,
-        renewals: u?.renewals_enabled ?? true,
-        quiet: u?.quiet_enabled ?? false,
-        // kolumny time wracają jako 'HH:MM:SS'
-        quietFrom: u?.quiet_from?.slice(0, 5) ?? "23:00",
-        quietTo: u?.quiet_to?.slice(0, 5) ?? "07:00",
-        // Brak wiersza = wartości domyślne kolumn
+        habits: settings?.habits_enabled ?? false,
+        block: settings ? settings.before_block_min !== null : true,
+        renewals: settings?.renewals_enabled ?? true,
+        quiet: settings?.quiet_enabled ?? false,
+        // Time columns come back as 'HH:MM:SS'
+        quietFrom: settings?.quiet_from?.slice(0, 5) ?? "23:00",
+        quietTo: settings?.quiet_to?.slice(0, 5) ?? "07:00",
+        // No row = column defaults
         ...(Object.fromEntries(
-          FLAG_KEYS.map((k) => [k, u ? u[`${k}_enabled`] : !["summary", "week", "renewed", "bedtime"].includes(k)]),
+          FLAG_KEYS.map((k) => [k, settings ? settings[`${k}_enabled`] : !["summary", "week", "renewed", "bedtime"].includes(k)]),
         ) as Record<(typeof FLAG_KEYS)[number], boolean>),
       }}
-      devices={urzadzenia}
-      devicesLoadError={!!urzadzeniaRes.error}
-      habits={nawyki}
-      timeZone={strefa}
+      devices={devices}
+      devicesLoadError={!!devicesRes.error}
+      habits={habits}
+      timeZone={timeZone}
     />
   );
 }
 
-// Plan konta czytany raz na żądanie: plakietka zakładki, opis Plan i widok planu dzielą jeden odczyt
-const planKonta = cache(async () => {
+// The account plan is read once per request: the tab badge and the plan view share one read
+const accountPlan = cache(async () => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -329,14 +327,13 @@ const planKonta = cache(async () => {
   return user ? await loadPlan(supabase, user.id) : undefined;
 });
 
-// Plakietka Free / Pro przy zakładce (czytana osobno, żeby nawigacja nie czekała na profil)
-async function Zakladki({ active }: { active: SettingsTabSlug }) {
+// Read separately, so navigation does not wait for the profile
+async function TabsWithPlan({ active }: { active: SettingsTabSlug }) {
   await connection();
-  return <SettingsTabs active={active} plan={await planKonta()} />;
+  return <SettingsTabs active={active} plan={await accountPlan()} />;
 }
 
-// Plan i płatności: plan z profilu i wykorzystanie limitów
-async function PlanIPlatnosci() {
+async function PlanAndBilling() {
   await connection();
   const supabase = await createClient();
   const {
@@ -344,12 +341,11 @@ async function PlanIPlatnosci() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [plan, usage] = await Promise.all([planKonta(), loadUsage(supabase, user.id)]);
+  const [plan, usage] = await Promise.all([accountPlan(), loadUsage(supabase, user.id)]);
   return <PlanView plan={plan ?? "free"} usage={usage} />;
 }
 
-// Karty Widok i Kategorie (kategorie w kolejności z bazy) (dane zależą od ciasteczek → connection + Suspense)
-async function Kalendarz() {
+async function Calendar() {
   await connection();
   const supabase = await createClient();
   const {
@@ -357,7 +353,7 @@ async function Kalendarz() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [{ data }, ustawienia] = await Promise.all([
+  const [{ data }, settings] = await Promise.all([
     supabase
       .from("categories")
       .select("id, name, color, position, is_system, hidden")
@@ -365,41 +361,42 @@ async function Kalendarz() {
       .order("position", { ascending: true }),
     loadCalendarSettings(supabase, user.id),
   ]);
-  // Jedno zapytanie „head” z licznikiem na kategorię, równolegle: bez pobierania wierszy, więc limit 1000 wierszy PostgREST nie zaniża liczby
-  const kategorie = data ?? [];
-  const liczniki = await Promise.all(
-    kategorie.map((k) =>
+  // One "head" query with a count per category, in parallel: no rows are fetched, so PostgREST's 1000-row limit does
+  // not lower the number
+  const categories = data ?? [];
+  const counts = await Promise.all(
+    categories.map((c) =>
       supabase
         .from("blocks")
         .select("id", { count: "exact", head: true })
         .eq("user_id", user.id)
-        .eq("category_id", k.id),
+        .eq("category_id", c.id),
     ),
   );
-  const liczbaBlokow: Record<string, number> = {};
-  kategorie.forEach((k, i) => {
-    liczbaBlokow[k.id] = liczniki[i].count ?? 0;
+  const blockCounts: Record<string, number> = {};
+  categories.forEach((c, i) => {
+    blockCounts[c.id] = counts[i].count ?? 0;
   });
   return (
     <>
-      <CalendarSettingsCard settings={ustawienia} />
-      <CategoriesCard categories={kategorie} blockCounts={liczbaBlokow} />
+      <CalendarSettingsCard settings={settings} />
+      <CategoriesCard categories={categories} blockCounts={blockCounts} />
     </>
   );
 }
 
-export default async function ZakladkaPage({
+export default async function SettingsTabPage({
   params,
   searchParams,
 }: {
   params: Promise<{ zakladka: string }>;
   searchParams: Promise<{ email?: string | string[] }>;
 }) {
-  const { zakladka } = await params;
-  const tab = SETTINGS_TABS.find((t) => t.slug === zakladka);
+  const { zakladka: slug } = await params;
+  const tab = SETTINGS_TABS.find((t) => t.slug === slug);
   if (!tab) notFound();
 
-  const Zakladka = { ogolne: Ogolne, plan: PlanIPlatnosci, kalendarz: Kalendarz, sejf: Sejf, powiadomienia: Powiadomienia };
+  const tabContent = { ogolne: General, plan: PlanAndBilling, kalendarz: Calendar, sejf: Vault, powiadomienia: Notifications };
   return (
     <AutosaveProvider>
       <ModuleHeader title={tab.label} webParent="Ustawienia" webBefore={<AutosaveBadge />} />
@@ -414,10 +411,10 @@ export default async function ZakladkaPage({
           <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">{tab.description}</p>
         </div>
         <Suspense fallback={<SettingsTabs active={tab.slug} />}>
-          <Zakladki active={tab.slug} />
+          <TabsWithPlan active={tab.slug} />
         </Suspense>
         <div className="flex min-w-0 flex-col">
-          <Suspense fallback={null}>{tab.slug === "konto" ? <Konto searchParams={searchParams} /> : createElement(Zakladka[tab.slug])}</Suspense>
+          <Suspense fallback={null}>{tab.slug === "konto" ? <Account searchParams={searchParams} /> : createElement(tabContent[tab.slug])}</Suspense>
         </div>
       </div>
     </AutosaveProvider>

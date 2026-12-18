@@ -1,8 +1,7 @@
-// Atrapa zapytania Supabase do testów akcji: każda metoda zwraca ten sam obiekt,
-// a `await` na nim daje gotowy wynik { data, error }.
+// Supabase query stub for action tests: every method returns the same object, and `await` gives { data, error }
 import { vi } from "vitest";
 
-// `single` to wynik dla .single()/.maybeSingle() (gdy brak — bierzemy `data`).
+// `single` is the result for .single()/.maybeSingle() (`data` when missing)
 export function fakeTable(
   result: {
     data?: unknown;
@@ -12,10 +11,10 @@ export function fakeTable(
     pages?: unknown[][];
   } = {},
 ) {
-  const wynik = { data: null, error: null, ...result };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- atrapa na potrzeby testów
-  const zapytanie: any = {};
-  for (const metoda of [
+  const response = { data: null, error: null, ...result };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test stub
+  const query: any = {};
+  for (const method of [
     "select",
     "insert",
     "update",
@@ -35,38 +34,37 @@ export function fakeTable(
     "order",
     "limit",
   ]) {
-    zapytanie[metoda] = vi.fn(() => zapytanie);
+    query[method] = vi.fn(() => query);
   }
-  // range(from, to): przy `pages` kolejne wywołania dostają kolejne strony wyniku (paginacja)
-  let strona = -1;
-  zapytanie.range = vi.fn(() => {
-    strona++;
-    return zapytanie;
+  // range(from, to): with `pages`, successive calls get successive pages of the result
+  let pageIndex = -1;
+  query.range = vi.fn(() => {
+    pageIndex++;
+    return query;
   });
-  // single/maybeSingle zwracają jeden wiersz zamiast listy
-  let pojedynczy = false;
-  for (const metoda of ["single", "maybeSingle"]) {
-    zapytanie[metoda] = vi.fn(() => {
-      pojedynczy = true;
-      return zapytanie;
+  let isSingle = false;
+  for (const method of ["single", "maybeSingle"]) {
+    query[method] = vi.fn(() => {
+      isSingle = true;
+      return query;
     });
   }
-  zapytanie.then = (
-    ok: (v: unknown) => unknown,
-    blad?: (e: unknown) => unknown,
+  query.then = (
+    onOk: (v: unknown) => unknown,
+    onError?: (e: unknown) => unknown,
   ) => {
-    const gotowy =
-      pojedynczy && result.single !== undefined
-        ? { ...wynik, data: result.single }
-        : wynik;
-    pojedynczy = false;
-    if (result.pages && strona >= 0) {
+    const resolved =
+      isSingle && result.single !== undefined
+        ? { ...response, data: result.single }
+        : response;
+    isSingle = false;
+    if (result.pages && pageIndex >= 0) {
       return Promise.resolve({
-        ...wynik,
-        data: result.pages[strona] ?? [],
-      }).then(ok, blad);
+        ...response,
+        data: result.pages[pageIndex] ?? [],
+      }).then(onOk, onError);
     }
-    return Promise.resolve(gotowy).then(ok, blad);
+    return Promise.resolve(resolved).then(onOk, onError);
   };
-  return zapytanie;
+  return query;
 }

@@ -126,7 +126,7 @@ export function RecipesView({ data: serverData, openRecipe = null, openNew = fal
 
   // `?przepis=<id>` and `?nowy=1`, also when the address changes on an open screen; "Wstecz" closes the sheet from the
   // address
-  /* eslint-disable react-hooks/set-state-in-effect -- okno otwiera adres, a ukryty ekran (Activity) zamyka je w sprzątaniu */
+  /* eslint-disable react-hooks/set-state-in-effect -- the address opens the dialog, and the hidden screen (Activity) closes it in its cleanup */
   useLayoutEffect(() => {
     if (openRecipe) setPanelId(openRecipe);
     if (openNew) setDialog({ kind: "recipe", recipe: null });

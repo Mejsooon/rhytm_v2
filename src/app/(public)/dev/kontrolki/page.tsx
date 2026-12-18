@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 
 import { ControlsDemo } from "./controls-demo";
 
-// Strona podglądu kontrolek — tylko poza produkcją
-export default function KontrolkiPage() {
+// Controls preview, outside production only
+export default function ControlsPage() {
   if (process.env.NODE_ENV === "production") notFound();
   return <ControlsDemo />;
 }

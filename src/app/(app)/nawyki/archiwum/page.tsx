@@ -7,8 +7,7 @@ import { loadHabitsPage } from "@/features/habits/load-habits";
 import { loadPlan } from "@/features/plan/load-plan";
 import { createClient } from "@/lib/supabase/server";
 
-// Zawartość zależy od ciasteczek (profil) → connection + Suspense
-async function Archiwum() {
+async function Archive() {
   await connection();
   const supabase = await createClient();
   const {
@@ -20,10 +19,10 @@ async function Archiwum() {
   return <HabitsArchive data={data} plan={plan} />;
 }
 
-export default function ArchiwumPage() {
+export default function ArchivePage() {
   return (
     <Suspense>
-      <Archiwum />
+      <Archive />
     </Suspense>
   );
 }

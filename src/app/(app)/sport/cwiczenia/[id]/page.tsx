@@ -7,10 +7,9 @@ import { ExerciseDetail } from "@/features/sport/exercise-detail";
 import { loadExercise } from "@/features/sport/load-sport";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ id: string }>;
+type Params = Promise<{ id: string }>;
 
-// Dane zależą od ciasteczek → connection + Suspense (jak /nawyki/[id])
-async function Cwiczenie({ params }: { params: Parametry }) {
+async function Exercise({ params }: { params: Params }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -19,17 +18,17 @@ async function Cwiczenie({ params }: { params: Parametry }) {
   if (!user) redirect("/logowanie");
 
   const { id } = await params;
-  const dane = await loadExercise(supabase, user.id, id);
-  // brak ćwiczenia albo cudze → 404
-  if (!dane) notFound();
+  const data = await loadExercise(supabase, user.id, id);
+  // A missing exercise or someone else's
+  if (!data) notFound();
 
-  return <ExerciseDetail data={dane} />;
+  return <ExerciseDetail data={data} />;
 }
 
-export default function CwiczeniePage({ params }: { params: Parametry }) {
+export default function ExercisePage({ params }: { params: Params }) {
   return (
     <Suspense fallback={<ModuleHeader title="Sport" />}>
-      <Cwiczenie params={params} />
+      <Exercise params={params} />
     </Suspense>
   );
 }

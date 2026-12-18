@@ -1,22 +1,21 @@
-import { adminClient } from "./konto";
-import { dzisWarszawa, przesunDate } from "./nawyki";
+import { adminClient } from "./account";
+import { warsawToday, shiftDate } from "./habits";
 
-// Dane Sportu zasiewane przez API administratora. „Dziś” liczymy w strefie profilu (Europe/Warsaw),
-// bo wystąpienia szablonów zaczynają się od dziś, a nagłówek Sportu pokazuje bieżący miesiąc.
+// Today is counted in the profile's time zone (Europe/Warsaw), because template occurrences start from today and the
+// sport header shows the current month
 
-// Dzień tygodnia daty „YYYY-MM-DD”: 1 = pn … 7 = nd (jak `weekdays` w bazie)
-export function dzienTygodnia(data: string): number {
-  const [r, m, d] = data.split("-").map(Number);
-  return new Date(Date.UTC(r, m - 1, d)).getUTCDay() || 7;
+// 1 = Monday … 7 = Sunday (like `weekdays` in the database)
+export function weekdayOf(date: string): number {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay() || 7;
 }
 
-// Etykieta dnia w kalendarzu Sportu, np. „19 listopada” (przyciski mają nazwę „{tytuł}, {etykieta}, {stan}”)
-export function etykietaDnia(data: string): string {
-  return new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${data}T00:00:00Z`));
+// Day label in the sport calendar, for example "19 listopada" (button names are "{title}, {label}, {state}")
+export function dayLabel(date: string): string {
+  return new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 
-// Ćwiczenie użytkownika; zwraca id
-export async function zasiejCwiczenie(
+export async function seedExercise(
   userId: string,
   name: string,
   muscleGroup: string | null = null,
@@ -27,140 +26,140 @@ export async function zasiejCwiczenie(
     .select("id")
     .single();
   if (error || !data)
-    throw new Error(`Nie udało się zasiać ćwiczenia: ${error?.message}`);
+    throw new Error(`Could not seed the exercise: ${error?.message}`);
   return data.id;
 }
 
-// Szablon z pozycjami (ćwiczenia zakładane po nazwie); zwraca id szablonu i id ćwiczeń po nazwie
-export async function zasiejSzablon(
+// Creates the exercises by name; returns the template id and exercise ids by name
+export async function seedTemplate(
   userId: string,
-  szablon: {
+  template: {
     name: string;
     weekdays: number[];
-    startTime?: string; // „HH:MM”
-    cwiczenia: { name: string; sets: number; reps: string }[];
+    startTime?: string;
+    exercises: { name: string; sets: number; reps: string }[];
   },
-): Promise<{ id: string; cwiczenia: Record<string, string> }> {
+): Promise<{ id: string; exercises: Record<string, string> }> {
   const admin = adminClient();
   const { data, error } = await admin
     .from("workout_templates")
     .insert({
       user_id: userId,
-      name: szablon.name,
-      weekdays: szablon.weekdays,
-      start_time: `${szablon.startTime ?? "18:00"}:00`,
-      // Jak w aplikacji: dziś w strefie profilu (domyślna wartość w bazie liczy dzień w UTC)
-      plan_since: dzisWarszawa(),
+      name: template.name,
+      weekdays: template.weekdays,
+      start_time: `${template.startTime ?? "18:00"}:00`,
+      // As in the app: today in the profile's time zone (the database default counts the day in UTC)
+      plan_since: warsawToday(),
     })
     .select("id")
     .single();
   if (error || !data)
-    throw new Error(`Nie udało się zasiać szablonu: ${error?.message}`);
+    throw new Error(`Could not seed the template: ${error?.message}`);
 
-  const cwiczenia: Record<string, string> = {};
-  for (const c of szablon.cwiczenia) {
-    cwiczenia[c.name] = await zasiejCwiczenie(userId, c.name);
+  const exercises: Record<string, string> = {};
+  for (const exercise of template.exercises) {
+    exercises[exercise.name] = await seedExercise(userId, exercise.name);
   }
-  const { error: bladPozycji } = await admin
+  const { error: itemsError } = await admin
     .from("workout_template_items")
     .insert(
-      szablon.cwiczenia.map((c, i) => ({
+      template.exercises.map((exercise, i) => ({
         user_id: userId,
         template_id: data.id,
-        exercise_id: cwiczenia[c.name],
+        exercise_id: exercises[exercise.name],
         position: i + 1,
-        sets_count: c.sets,
-        reps_text: c.reps,
+        sets_count: exercise.sets,
+        reps_text: exercise.reps,
         rest_s: 120,
       })),
     );
-  if (bladPozycji)
+  if (itemsError)
     throw new Error(
-      `Nie udało się zasiać pozycji szablonu: ${bladPozycji.message}`,
+      `Could not seed the template items: ${itemsError.message}`,
     );
-  return { id: data.id, cwiczenia };
+  return { id: data.id, exercises };
 }
 
-// Wykonany bieg `dniTemu` dni przed dziś o 07:00; zwraca id sesji
-export async function zasiejBieg(
+// A completed run at 07:00; returns the session id
+export async function seedRun(
   userId: string,
-  bieg: { dniTemu: number; km: number; sekundy: number; kind?: string },
+  run: { daysAgo: number; km: number; seconds: number; kind?: string },
 ): Promise<string> {
   const admin = adminClient();
-  const data = przesunDate(dzisWarszawa(), -bieg.dniTemu);
-  const tytuly: Record<string, string> = {
+  const date = shiftDate(warsawToday(), -run.daysAgo);
+  const titles: Record<string, string> = {
     easy: "Spokojny",
     tempo: "Tempo",
     intervals: "Interwały",
     long: "Długi bieg",
     race: "Zawody",
   };
-  const kind = bieg.kind ?? "easy";
-  const { data: sesja, error } = await admin
+  const kind = run.kind ?? "easy";
+  const { data: session, error } = await admin
     .from("sport_sessions")
     .insert({
       user_id: userId,
       type: "run",
-      title: tytuly[kind],
-      start_local: `${data}T07:00:00`,
+      title: titles[kind],
+      start_local: `${date}T07:00:00`,
       completed: true,
     })
     .select("id")
     .single();
-  if (error || !sesja)
-    throw new Error(`Nie udało się zasiać biegu: ${error?.message}`);
-  const { error: bladBiegu } = await admin.from("runs").insert({
-    session_id: sesja.id,
+  if (error || !session)
+    throw new Error(`Could not seed the run: ${error?.message}`);
+  const { error: runError } = await admin.from("runs").insert({
+    session_id: session.id,
     user_id: userId,
     kind,
-    distance_km: bieg.km,
-    duration_s: bieg.sekundy,
+    distance_km: run.km,
+    duration_s: run.seconds,
   });
-  if (bladBiegu)
-    throw new Error(`Nie udało się zasiać biegu: ${bladBiegu.message}`);
-  return sesja.id;
+  if (runError)
+    throw new Error(`Could not seed the run: ${runError.message}`);
+  return session.id;
 }
 
-// Wykonany trening siłowy `dniTemu` dni przed dziś o 18:00 z seriami (kg, powt.); zwraca id sesji
-export async function zasiejTrening(
+// A completed gym workout at 18:00; returns the session id
+export async function seedWorkout(
   userId: string,
-  trening: {
-    dniTemu: number;
+  workout: {
+    daysAgo: number;
     title: string;
-    serie: { exerciseId: string; kg: number | null; reps: number }[][];
+    sets: { exerciseId: string; kg: number | null; reps: number }[][];
   },
 ): Promise<string> {
   const admin = adminClient();
-  const data = przesunDate(dzisWarszawa(), -trening.dniTemu);
-  const { data: sesja, error } = await admin
+  const date = shiftDate(warsawToday(), -workout.daysAgo);
+  const { data: session, error } = await admin
     .from("sport_sessions")
     .insert({
       user_id: userId,
       type: "gym",
-      title: trening.title,
-      start_local: `${data}T18:00:00`,
-      end_local: `${data}T19:15:00`,
+      title: workout.title,
+      start_local: `${date}T18:00:00`,
+      end_local: `${date}T19:15:00`,
       completed: true,
     })
     .select("id")
     .single();
-  if (error || !sesja)
-    throw new Error(`Nie udało się zasiać treningu: ${error?.message}`);
-  // Każda lista to jedno ćwiczenie (pozycja w treningu), w niej kolejne serie
-  const wiersze = trening.serie.flatMap((serie, pozycja) =>
-    serie.map((s, nr) => ({
+  if (error || !session)
+    throw new Error(`Could not seed the workout: ${error?.message}`);
+  // Each list is one exercise (its position in the workout) with its sets
+  const rows = workout.sets.flatMap((sets, exerciseIndex) =>
+    sets.map((s, setIndex) => ({
       user_id: userId,
-      session_id: sesja.id,
+      session_id: session.id,
       exercise_id: s.exerciseId,
-      exercise_position: pozycja + 1,
-      set_no: nr + 1,
+      exercise_position: exerciseIndex + 1,
+      set_no: setIndex + 1,
       weight_kg: s.kg,
       reps: s.reps,
       done: true,
     })),
   );
-  const { error: bladSerii } = await admin.from("gym_sets").insert(wiersze);
-  if (bladSerii)
-    throw new Error(`Nie udało się zasiać serii: ${bladSerii.message}`);
-  return sesja.id;
+  const { error: setsError } = await admin.from("gym_sets").insert(rows);
+  if (setsError)
+    throw new Error(`Could not seed the sets: ${setsError.message}`);
+  return session.id;
 }

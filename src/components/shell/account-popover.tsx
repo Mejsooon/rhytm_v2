@@ -37,7 +37,7 @@ export function AccountPopover({
   ).toLocaleUpperCase("pl");
   const avatar = user.avatarUrl ? (
     <span className="inline-flex size-[30px] flex-none overflow-hidden rounded-full bg-muted shadow-[inset_0_0_0_1px_var(--border)]">
-      {/* eslint-disable-next-line @next/next/no-img-element -- mały awatar z zewnętrznego URL */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- a small avatar from an external URL */}
       <img src={user.avatarUrl} alt="" className="size-full object-cover" />
     </span>
   ) : (

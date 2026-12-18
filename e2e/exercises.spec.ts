@@ -1,50 +1,50 @@
 import { expect, test } from "./helpers/test";
 
-import { adminClient } from "./helpers/konto";
-import { dzisWarszawa, przesunDate, zalozKontoNawykow } from "./helpers/nawyki";
+import { adminClient } from "./helpers/account";
+import { warsawToday, shiftDate, createAccount } from "./helpers/habits";
 
-test.describe("Ćwiczenia", () => {
+test.describe("Exercises", () => {
   test.use({ actionTimeout: 10_000 });
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+  test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
 
-  test("własne ćwiczenie: dodane, ukryte i przywrócone, a w szablonie już nie do usunięcia", async ({ page }, info) => {
+  test("custom exercise: added, hidden and restored, and once in a template it cannot be deleted", async ({ page }, info) => {
     test.slow();
-    const userId = await zalozKontoNawykow(page, info.project.name);
-    const ukryte = async () => (await adminClient().from("exercises").select("hidden").eq("user_id", userId).eq("name", "Spacer farmera").single()).data?.hidden;
+    const userId = await createAccount(page, info.project.name);
+    const isHidden = async () => (await adminClient().from("exercises").select("hidden").eq("user_id", userId).eq("name", "Spacer farmera").single()).data?.hidden;
 
     await page.goto("/sport/cwiczenia");
     await page.getByRole("button", { name: "Nowe ćwiczenie" }).first().click();
-    const okno = page.getByRole("dialog", { name: "Nowe ćwiczenie" });
-    await okno.getByLabel("Nazwa").fill("Spacer farmera");
-    await okno.getByRole("button", { name: "Dodaj ćwiczenie" }).click();
-    await expect(okno.getByText("Wybierz partię mięśni.")).toBeVisible();
-    await okno.getByRole("radio", { name: "Plecy" }).click();
-    await okno.getByRole("button", { name: "Dodaj ćwiczenie" }).click();
-    await expect(okno).toBeHidden();
+    const dialog = page.getByRole("dialog", { name: "Nowe ćwiczenie" });
+    await dialog.getByLabel("Nazwa").fill("Spacer farmera");
+    await dialog.getByRole("button", { name: "Dodaj ćwiczenie" }).click();
+    await expect(dialog.getByText("Wybierz partię mięśni.")).toBeVisible();
+    await dialog.getByRole("radio", { name: "Plecy" }).click();
+    await dialog.getByRole("button", { name: "Dodaj ćwiczenie" }).click();
+    await expect(dialog).toBeHidden();
 
-    const wiersz = page.getByRole("row", { name: "Spacer farmera" });
-    await expect(wiersz).toBeVisible();
+    const row = page.getByRole("row", { name: "Spacer farmera" });
+    await expect(row).toBeVisible();
 
-    // Ćwiczenie z szablonu da się tylko ukryć
-    const { data: cwiczenie } = await adminClient().from("exercises").select("id").eq("user_id", userId).eq("name", "Spacer farmera").single();
-    const { data: szablon } = await adminClient().from("workout_templates").insert({ user_id: userId, name: "Chwyt" }).select("id").single();
-    const { error } = await adminClient().from("workout_template_items").insert({ user_id: userId, template_id: szablon!.id, exercise_id: cwiczenie!.id, position: 0, sets_count: 3 });
+    // An exercise from a template can only be hidden
+    const { data: exercise } = await adminClient().from("exercises").select("id").eq("user_id", userId).eq("name", "Spacer farmera").single();
+    const { data: template } = await adminClient().from("workout_templates").insert({ user_id: userId, name: "Chwyt" }).select("id").single();
+    const { error } = await adminClient().from("workout_template_items").insert({ user_id: userId, template_id: template!.id, exercise_id: exercise!.id, position: 0, sets_count: 3 });
     expect(error).toBeNull();
     await page.reload();
-    await wiersz.getByRole("button", { name: "Opcje: Spacer farmera" }).click();
+    await row.getByRole("button", { name: "Opcje: Spacer farmera" }).click();
     await expect(page.getByRole("menuitem", { name: "Usuń" })).toHaveCount(0);
     await page.getByRole("menuitem", { name: /^Ukryj z wyboru/ }).click();
-    await expect.poll(ukryte).toBe(true);
-    await expect(wiersz).toBeHidden();
+    await expect.poll(isHidden).toBe(true);
+    await expect(row).toBeHidden();
 
     await page.getByRole("tab", { name: /^Ukryte/ }).click();
     await page.getByRole("button", { name: "Przywróć: Spacer farmera" }).click();
-    await expect.poll(ukryte).toBe(false);
+    await expect.poll(isHidden).toBe(false);
   });
 
-  test("„Utwórz szablon” w oknie planu wraca do tego samego dnia i godziny", async ({ page }, info) => {
+  test("\"Utwórz szablon\" in the plan dialog returns to the same day and time", async ({ page }, info) => {
     test.slow();
-    const userId = await zalozKontoNawykow(page, info.project.name);
+    const userId = await createAccount(page, info.project.name);
     await page.goto("/sport");
     await page.getByTestId("web-sport").getByRole("button", { name: "Dodaj trening" }).click();
     await page.getByRole("menuitem", { name: /^Zaplanuj trening/ }).click();
@@ -68,7 +68,7 @@ test.describe("Ćwiczenia", () => {
     await plan.getByRole("button", { name: /^Zaplanuj na/ }).click();
     await expect(plan).toBeHidden();
     const { data } = await adminClient().from("sport_sessions").select("title, start_local, end_local").eq("user_id", userId);
-    const jutro = przesunDate(dzisWarszawa(), 1);
-    expect(data).toEqual([{ title: "Poranny", start_local: `${jutro}T06:15:00`, end_local: `${jutro}T07:00:00` }]);
+    const tomorrow = shiftDate(warsawToday(), 1);
+    expect(data).toEqual([{ title: "Poranny", start_local: `${tomorrow}T06:15:00`, end_local: `${tomorrow}T07:00:00` }]);
   });
 });

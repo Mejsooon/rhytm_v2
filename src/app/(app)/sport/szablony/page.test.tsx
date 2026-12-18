@@ -14,20 +14,20 @@ vi.mock("@/features/sport/templates-list", () => ({
   TemplatesList: () => null,
 }));
 
-import SzablonyPage from "./page";
+import TemplatesPage from "./page";
 
-// Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
+// The page wraps its data in Suspense; call the inner server component directly
 async function deleteId(params: Record<string, string>) {
-  const suspense = SzablonyPage({
+  const suspense = TemplatesPage({
     searchParams: Promise.resolve(params),
   }) as ReactElement<{ children: ReactElement }>;
-  const wewnetrzny = suspense.props.children as ReactElement<
+  const inner = suspense.props.children as ReactElement<
     Record<string, unknown>
   > & { type: (p: Record<string, unknown>) => Promise<ReactElement> };
-  const wynik = (await wewnetrzny.type(wewnetrzny.props)) as ReactElement<{
+  const result = (await inner.type(inner.props)) as ReactElement<{
     deleteId: string | null;
   }>;
-  return wynik.props.deleteId;
+  return result.props.deleteId;
 }
 
 beforeEach(() => {
@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 describe("/sport/szablony", () => {
-  it("?usun= trafia do listy jako deleteId, bez niego null", async () => {
+  it("`?usun=` reaches the list as deleteId, null without it", async () => {
     expect(await deleteId({ usun: "abc" })).toBe("abc");
     expect(await deleteId({})).toBeNull();
     expect(loadTemplates).toHaveBeenCalledWith(expect.anything(), "u1");

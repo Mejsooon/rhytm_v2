@@ -9,26 +9,26 @@ import {
   logInViaForm,
   randomPassword,
   uniqueEmail,
-} from "./helpers/konto";
-import { akcjaZapisu, poZapisie } from "./helpers/kalendarz";
+} from "./helpers/account";
+import { isSaveAction, waitForSave } from "./helpers/calendar";
 import { latestLinkFor } from "./helpers/mailpit";
-import { utworzSubscriptions, wKoszu, zalozKontoStron, zasiejStrone, zasiejTabele } from "./helpers/strony";
-import { dzisWarszawa, zalozKontoNawykow, zasiejNawyk } from "./helpers/nawyki";
+import { openSubscriptions, trashRow, createPagesAccount, seedPage, seedTables } from "./helpers/pages";
+import { warsawToday, createAccount, seedHabit } from "./helpers/habits";
 
-test.describe("ustawienia ogólne", () => {
-  // Krótszy limit akcji: przy błędzie widać, która linia utknęła (a nie ogólny timeout testu)
+test.describe("general settings", () => {
+  // Shorter action timeout: an error shows which line got stuck (instead of the general test timeout)
   test.use({ actionTimeout: 10_000 });
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+  test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
 
-  test("zmiana nazwy, walidacja wagi i cel snu", async ({ page }, info) => {
+  test("changing the name, weight validation and the sleep goal", async ({ page }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    const userId = await createConfirmedUser(email, haslo);
-    await logInViaForm(page, email, haslo);
+    const password = randomPassword();
+    const userId = await createConfirmedUser(email, password);
+    await logInViaForm(page, email, password);
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/ogolne");
-    // Regresja: pasek zakładek nie może poszerzać strony
+    // Regression: the tab bar must not widen the page
     await expect(
       page.getByRole("heading", { name: "Profil", exact: true }),
     ).toBeVisible();
@@ -38,63 +38,60 @@ test.describe("ustawienia ogólne", () => {
       ),
     ).toBe(true);
 
-    // Każda zmiana zapisuje się sama po chwili: czekamy na odpowiedź akcji serwera
-    const karta = (nazwa: string) => page.getByTestId(nazwa).filter({ visible: true });
-    const zapis = () => poZapisie(page);
+    // Every change saves itself after a moment: wait for the server action's response
+    const card = (name: string) => page.getByTestId(name).filter({ visible: true });
+    const save = () => waitForSave(page);
 
-    // Karta Profil: zdjęcia nie ma (samo wgrywanie wymaga Storage, którego CI nie ma)
-    await expect(karta("profile-card").getByText(/Bez zdjęcia pokażemy inicjał/)).toBeVisible();
-    await expect(karta("profile-card").getByRole("button", { name: "Wgraj zdjęcie" })).toBeVisible();
-    await expect(karta("profile-card").getByRole("button", { name: "Usuń" })).toHaveCount(0);
-    await Promise.all([zapis(), karta("profile-card").getByLabel("Wyświetlana nazwa").fill("Nowa Nazwa")]);
+    // There is no picture yet
+    await expect(card("profile-card").getByText(/Bez zdjęcia pokażemy inicjał/)).toBeVisible();
+    await expect(card("profile-card").getByRole("button", { name: "Wgraj zdjęcie" })).toBeVisible();
+    await expect(card("profile-card").getByRole("button", { name: "Usuń" })).toHaveCount(0);
+    await Promise.all([save(), card("profile-card").getByLabel("Wyświetlana nazwa").fill("Nowa Nazwa")]);
     await expect(page.getByText("Zapisano · przed chwilą")).toBeVisible();
 
-    // Cel snu 8 h → „+” → 8 h 15 min, treningi 3 → 4
-    const licznik = (nazwa: string) => page.getByRole("group", { name: nazwa, exact: true }).filter({ visible: true });
-    await expect(licznik("Cel snu")).toContainText("8 h");
-    await Promise.all([zapis(), page.getByRole("button", { name: "Cel snu: więcej" }).click()]);
-    await expect(licznik("Cel snu")).toContainText("8 h 15 min");
-    await expect(licznik("Treningi w tygodniu")).toContainText("3 treningi");
-    await Promise.all([zapis(), page.getByRole("button", { name: "Treningi w tygodniu: więcej" }).click()]);
+    const counter = (name: string) => page.getByRole("group", { name, exact: true }).filter({ visible: true });
+    await expect(counter("Cel snu")).toContainText("8 h");
+    await Promise.all([save(), page.getByRole("button", { name: "Cel snu: więcej" }).click()]);
+    await expect(counter("Cel snu")).toContainText("8 h 15 min");
+    await expect(counter("Treningi w tygodniu")).toContainText("3 treningi");
+    await Promise.all([save(), page.getByRole("button", { name: "Treningi w tygodniu: więcej" }).click()]);
 
-    // Sport: wyłączone bieganie nie ma celu kilometrów; ostatniego sportu nie da się wyłączyć
-    await expect(licznik("Kilometry biegu w tygodniu")).toContainText("25 km");
-    const bieganie = karta("sport-card").getByRole("switch", { name: "Bieganie" });
-    await Promise.all([zapis(), bieganie.click()]);
-    await expect(licznik("Kilometry biegu w tygodniu")).toHaveCount(0);
+    // Running switched off has no kilometre goal; the last sport cannot be switched off
+    await expect(counter("Kilometry biegu w tygodniu")).toContainText("25 km");
+    const running = card("sport-card").getByRole("switch", { name: "Bieganie" });
+    await Promise.all([save(), running.click()]);
+    await expect(counter("Kilometry biegu w tygodniu")).toHaveCount(0);
 
-    // Po odświeżeniu wszystko z bazy, nazwa także w pasku bocznym
+    // After a reload everything comes from the database, the name in the sidebar too
     await page.reload();
-    await expect(karta("profile-card").getByLabel("Wyświetlana nazwa")).toHaveValue("Nowa Nazwa");
+    await expect(card("profile-card").getByLabel("Wyświetlana nazwa")).toHaveValue("Nowa Nazwa");
     await expect(page.getByRole("navigation", { name: "Główna nawigacja" }).getByText("Nowa Nazwa")).toBeVisible();
-    await expect(licznik("Cel snu")).toContainText("8 h 15 min");
-    await expect(licznik("Treningi w tygodniu")).toContainText("4 treningi");
-    await expect(bieganie).toHaveAttribute("aria-checked", "false");
+    await expect(counter("Cel snu")).toContainText("8 h 15 min");
+    await expect(counter("Treningi w tygodniu")).toContainText("4 treningi");
+    await expect(running).toHaveAttribute("aria-checked", "false");
 
-    // Waga poza zakresem: komunikat przy polu i brak zapisu
-    await karta("profile-card").getByLabel("Waga").fill("20");
-    await expect(karta("profile-card").getByText("Podaj liczbę 30–250.")).toBeVisible();
+    await card("profile-card").getByLabel("Waga").fill("20");
+    await expect(card("profile-card").getByText("Podaj liczbę 30–250.")).toBeVisible();
     await page.waitForTimeout(1500);
     const { data } = await adminClient().from("profiles").select("weight_kg, sleep_goal_min").eq("user_id", userId).single();
     expect(data).toEqual({ weight_kg: null, sleep_goal_min: 495 });
   });
-  test("Wygląd i region: format 12 h zapisuje się i zostaje po odświeżeniu (web)", async ({
+  test("\"Wygląd i region\": the 12 h format is saved and stays after a reload (web)", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    const userId = await createConfirmedUser(email, haslo);
-    await logInViaForm(page, email, haslo);
+    const password = randomPassword();
+    const userId = await createConfirmedUser(email, password);
+    await logInViaForm(page, email, password);
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/ogolne");
-    const karta = page.getByTestId("appearance-card");
-    const g24 = karta.getByRole("radio", { name: "24 h", exact: true });
-    const g12 = karta.getByRole("radio", { name: "12 h", exact: true });
+    const card = page.getByTestId("appearance-card");
+    const g24 = card.getByRole("radio", { name: "24 h", exact: true });
+    const g12 = card.getByRole("radio", { name: "12 h", exact: true });
     await expect(g24).toHaveAttribute("aria-checked", "true");
 
-    // Wybór zapisuje się sam
-    await Promise.all([poZapisie(page), g12.click()]);
+    await Promise.all([waitForSave(page), g12.click()]);
     await expect(g12).toHaveAttribute("aria-checked", "true");
 
     await page.reload();
@@ -105,30 +102,30 @@ test.describe("ustawienia ogólne", () => {
     expect(data?.clock).toBe("12");
   });
 
-  test("karta E-mail: zmiana adresu przez linki na oba adresy", async ({
+  test("email card: changing the address through links sent to both addresses", async ({
     page,
   }, info) => {
-    const stary = uniqueEmail(info.project.name);
-    const nowy = uniqueEmail(`${info.project.name}-nowy`);
-    const haslo = randomPassword();
-    await createConfirmedUser(stary, haslo);
-    await logInViaForm(page, stary, haslo);
+    const oldEmail = uniqueEmail(info.project.name);
+    const newEmail = uniqueEmail(`${info.project.name}-nowy`);
+    const password = randomPassword();
+    await createConfirmedUser(oldEmail, password);
+    await logInViaForm(page, oldEmail, password);
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/konto");
-    const karta = page.getByTestId("email-card").filter({ visible: true });
-    await expect(karta.getByText(stary.toLowerCase())).toBeVisible();
-    await karta.getByRole("button", { name: "Zmień e-mail" }).click();
-    await karta.getByLabel("Nowy e-mail").fill(nowy);
-    await karta.getByRole("button", { name: "Wyślij link potwierdzający" }).click();
-    await expect(karta.getByText(/^Kliknij link w obu wiadomościach/)).toBeVisible();
-    await expect(karta.getByText("czeka na potwierdzenie")).toBeVisible();
+    const card = page.getByTestId("email-card").filter({ visible: true });
+    await expect(card.getByText(oldEmail.toLowerCase())).toBeVisible();
+    await card.getByRole("button", { name: "Zmień e-mail" }).click();
+    await card.getByLabel("Nowy e-mail").fill(newEmail);
+    await card.getByRole("button", { name: "Wyślij link potwierdzający" }).click();
+    await expect(card.getByText(/^Kliknij link w obu wiadomościach/)).toBeVisible();
+    await expect(card.getByText("czeka na potwierdzenie")).toBeVisible();
 
-    // double_confirm_changes: po jednym mailu na każdy adres; zmiana wchodzi po obu kliknięciach
-    const linkStary = await latestLinkFor(stary);
-    const linkNowy = await latestLinkFor(nowy);
-    await page.goto(linkStary);
-    // The card removes ?email=potwierdzono from the address right after loading
+    // double_confirm_changes: one email to each address; the change takes effect after both clicks
+    const oldLink = await latestLinkFor(oldEmail);
+    const newLink = await latestLinkFor(newEmail);
+    await page.goto(oldLink);
+    // The card removes `?email=potwierdzono` from the address right after loading
     await expect(page).toHaveURL(/\/ustawienia\/konto(\?email=potwierdzono)?$/);
     await expect(
       page
@@ -137,36 +134,35 @@ test.describe("ustawienia ogólne", () => {
           "Link potwierdzony. Kliknij jeszcze link na drugim adresie.",
         ),
     ).toBeVisible();
-    await page.goto(linkNowy);
+    await page.goto(newLink);
     await expect(page).toHaveURL(/\/ustawienia\/konto(\?email=potwierdzono)?$/);
     await expect(
-      page.getByTestId("email-card").filter({ visible: true }).getByText(nowy.toLowerCase()),
+      page.getByTestId("email-card").filter({ visible: true }).getByText(newEmail.toLowerCase()),
     ).toBeVisible();
   });
 
-  test("Usuń konto: wpisanie USUŃ → wylogowanie z komunikatem, logowanie → /konto-usuniete → „Przywróć konto”", async ({
+  test("\"Usuń konto\": typing \"USUŃ\" → sign-out with a message, sign-in → /konto-usuniete → \"Przywróć konto\"", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
-    await logInViaForm(page, email, haslo);
+    const password = randomPassword();
+    await createConfirmedUser(email, password);
+    await logInViaForm(page, email, password);
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/konto");
-    const karta = page.getByTestId("delete-account-card").filter({ visible: true });
+    const card = page.getByTestId("delete-account-card").filter({ visible: true });
     await expect(
-      karta.getByText(/Masz 30 dni na zmianę decyzji|usunięte na stałe po 30 dniach/).filter({ visible: true }),
+      card.getByText(/Masz 30 dni na zmianę decyzji|usunięte na stałe po 30 dniach/).filter({ visible: true }),
     ).toBeVisible();
-    await karta.getByRole("button", { name: "Usuń konto…" }).click();
-    const okno = page.getByRole("dialog", { name: "Usunąć konto?" });
-    const potwierdz = okno.getByRole("button", { name: "Usuń konto", exact: true });
-    await expect(potwierdz).toBeDisabled();
-    await okno.getByLabel("Wpisz USUŃ, żeby potwierdzić").fill("USUŃ");
-    await expect(potwierdz).toBeEnabled();
-    await potwierdz.click();
+    await card.getByRole("button", { name: "Usuń konto…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Usunąć konto?" });
+    const confirmButton = dialog.getByRole("button", { name: "Usuń konto", exact: true });
+    await expect(confirmButton).toBeDisabled();
+    await dialog.getByLabel("Wpisz USUŃ, żeby potwierdzić").fill("USUŃ");
+    await expect(confirmButton).toBeEnabled();
+    await confirmButton.click();
 
-    // Wylogowany, komunikat o 30 dniach nad formularzem
     await expect(page).toHaveURL(/\/logowanie\?konto=usuniete$/);
     await expect(
       page.getByText(
@@ -174,8 +170,8 @@ test.describe("ustawienia ogólne", () => {
       ),
     ).toBeVisible();
 
-    // Logowanie prowadzi na ekran przywracania; aplikacja jest zamknięta
-    await logInViaForm(page, email, haslo);
+    // Signing in leads to the restore screen; the app is closed
+    await logInViaForm(page, email, password);
     await expect(page).toHaveURL(/\/konto-usuniete$/);
     await expect(
       page.getByRole("heading", {
@@ -191,7 +187,6 @@ test.describe("ustawienia ogólne", () => {
     await page.goto("/ustawienia/ogolne");
     await expect(page).toHaveURL(/\/konto-usuniete$/);
 
-    // Przywrócenie → aplikacja, dane konta bez zmian
     await page.getByRole("button", { name: "Przywróć konto" }).click();
     await page.getByRole("link", { name: "Przejdź do aplikacji" }).click();
     await expect(page).toHaveURL(/\/dzis$/);
@@ -208,234 +203,228 @@ test.describe("ustawienia ogólne", () => {
   });
 });
 
-// Osobny kontekst przeglądarki = osobna sesja (inny user-agent → inny opis na liście sesji)
-async function drugaPrzegladarka(
+// A separate browser context = a separate session (another user agent → another label on the session list)
+async function openSecondBrowser(
   browser: Browser,
   baseURL: string | undefined,
   userAgent?: string,
 ) {
-  const kontekst = await browser.newContext({
+  const context = await browser.newContext({
     baseURL,
     viewport: { width: 1440, height: 900 },
     userAgent,
   });
-  settleNavigations(kontekst);
-  const strona = await kontekst.newPage();
-  return { kontekst, strona };
+  settleNavigations(context);
+  const otherPage = await context.newPage();
+  return { context, otherPage };
 }
 
-test.describe("ustawienia: konto i bezpieczeństwo", () => {
+test.describe("settings: account and security", () => {
   test.use({ actionTimeout: 10_000 });
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+  test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
 
-  // Karty ustawień strumieniują się w Suspense: w chwili odsłonięcia w DOM bywa przez moment ukryta kopia z HTML
-  // serwera (id z `_R_`) obok kopii klienta (`_r_`), więc testy zawężamy do widocznej karty.
-  test("zmiana hasła: złe obecne → komunikat, dobre → sukces, logowanie nowym hasłem", async ({
+  // Settings cards stream in Suspense: when they are revealed, the DOM for a moment has a hidden copy from the server
+  // HTML (id with `_R_`) next to the client's copy (`_r_`), so tests narrow to the visible card.
+  test("password change: wrong current one → message, right one → success, signing in with the new password", async ({
     page,
     browser,
     baseURL,
   }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
-    await logInViaForm(page, email, haslo);
+    const password = randomPassword();
+    await createConfirmedUser(email, password);
+    await logInViaForm(page, email, password);
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/konto");
-    const karta = page.getByTestId("password-card").filter({ visible: true });
-    await karta.getByRole("button", { name: "Zmień hasło…" }).click();
-    const okno = page.getByRole("dialog", { name: "Zmień hasło do konta" });
-    const nowe = randomPassword();
-    await okno.getByLabel("Obecne hasło").fill("Zle-Haslo-12345");
-    await okno.getByLabel("Nowe hasło", { exact: true }).fill(nowe);
-    await okno.getByLabel("Powtórz nowe").fill(nowe);
-    await okno.getByRole("button", { name: "Zmień hasło" }).click();
-    await expect(okno.getByText("Obecne hasło jest nieprawidłowe.")).toBeVisible();
+    const card = page.getByTestId("password-card").filter({ visible: true });
+    await card.getByRole("button", { name: "Zmień hasło…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Zmień hasło do konta" });
+    const newPassword = randomPassword();
+    await dialog.getByLabel("Obecne hasło").fill("Zle-Haslo-12345");
+    await dialog.getByLabel("Nowe hasło", { exact: true }).fill(newPassword);
+    await dialog.getByLabel("Powtórz nowe").fill(newPassword);
+    await dialog.getByRole("button", { name: "Zmień hasło" }).click();
+    await expect(dialog.getByText("Obecne hasło jest nieprawidłowe.")).toBeVisible();
 
-    await okno.getByLabel("Obecne hasło").fill(haslo);
-    await okno.getByRole("button", { name: "Zmień hasło" }).click();
-    await expect(okno).toHaveCount(0);
-    await expect(karta.getByText("Hasło zmienione. Wylogowaliśmy inne urządzenia.")).toBeVisible();
+    await dialog.getByLabel("Obecne hasło").fill(password);
+    await dialog.getByRole("button", { name: "Zmień hasło" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(card.getByText("Hasło zmienione. Wylogowaliśmy inne urządzenia.")).toBeVisible();
 
-    // Logowanie nowym hasłem w czystym kontekście
-    const swiezy = await drugaPrzegladarka(browser, baseURL);
-    await logInViaForm(swiezy.strona, email, nowe);
-    await expect(swiezy.strona).toHaveURL(/\/dzis$/);
-    await swiezy.kontekst.close();
+    const fresh = await openSecondBrowser(browser, baseURL);
+    await logInViaForm(fresh.otherPage, email, newPassword);
+    await expect(fresh.otherPage).toHaveURL(/\/dzis$/);
+    await fresh.context.close();
 
-    // Stare hasło już nie działa (czysty kontekst)
-    const { kontekst, strona } = await drugaPrzegladarka(browser, baseURL);
-    await logInViaForm(strona, email, haslo);
+    const { context, otherPage } = await openSecondBrowser(browser, baseURL);
+    await logInViaForm(otherPage, email, password);
     await expect(
-      strona.getByText("Nieprawidłowy e-mail albo hasło"),
+      otherPage.getByText("Nieprawidłowy e-mail albo hasło"),
     ).toBeVisible();
-    await kontekst.close();
+    await context.close();
   });
 
-  test("sesje: druga przeglądarka na liście, „Wyloguj” jednej i „Wyloguj wszystkie inne”", async ({
+  test("sessions: a second browser on the list, \"Wyloguj\" for one and \"Wyloguj wszystkie inne\"", async ({
     page,
     browser,
     baseURL,
   }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
-    await logInViaForm(page, email, haslo);
+    const password = randomPassword();
+    await createConfirmedUser(email, password);
+    await logInViaForm(page, email, password);
     await expect(page).toHaveURL(/\/dzis$/);
 
-    const iphone = await drugaPrzegladarka(
+    const iphone = await openSecondBrowser(
       browser,
       baseURL,
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
     );
-    await logInViaForm(iphone.strona, email, haslo);
-    await expect(iphone.strona).toHaveURL(/\/dzis$/);
-    const windows = await drugaPrzegladarka(
+    await logInViaForm(iphone.otherPage, email, password);
+    await expect(iphone.otherPage).toHaveURL(/\/dzis$/);
+    const windows = await openSecondBrowser(
       browser,
       baseURL,
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0",
     );
-    await logInViaForm(windows.strona, email, haslo);
-    await expect(windows.strona).toHaveURL(/\/dzis$/);
+    await logInViaForm(windows.otherPage, email, password);
+    await expect(windows.otherPage).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/konto");
-    const sesje = page.getByTestId("sessions-card");
-    await expect(sesje.getByText("3 aktywne sesje")).toBeVisible();
-    await expect(sesje.getByText("Ta sesja", { exact: true })).toBeVisible();
-    await expect(sesje.getByText("Safari · iPhone")).toBeVisible();
-    await expect(sesje.getByText("Firefox · Windows")).toBeVisible();
+    const sessions = page.getByTestId("sessions-card");
+    await expect(sessions.getByText("3 aktywne sesje")).toBeVisible();
+    await expect(sessions.getByText("Ta sesja", { exact: true })).toBeVisible();
+    await expect(sessions.getByText("Safari · iPhone")).toBeVisible();
+    await expect(sessions.getByText("Firefox · Windows")).toBeVisible();
 
-    // Jedna sesja
-    await sesje
+    await sessions
       .getByRole("button", { name: "Wyloguj: Safari · iPhone" })
       .click();
     await expect(
-      sesje.getByRole("status").getByText("Wylogowano: Safari · iPhone"),
+      sessions.getByRole("status").getByText("Wylogowano: Safari · iPhone"),
     ).toBeVisible();
     await page.reload();
     await expect(
       page.getByTestId("sessions-card").getByText("Safari · iPhone"),
     ).toHaveCount(0);
 
-    // Wszystkie inne
-    const sesje2 = page.getByTestId("sessions-card");
-    await sesje2
+    const sessionsAgain = page.getByTestId("sessions-card");
+    await sessionsAgain
       .getByRole("button", { name: "Wyloguj wszystkie inne" })
       .click();
     await expect(
-      sesje2.getByText("Wylogowano wszystkie inne urządzenia"),
+      sessionsAgain.getByText("Wylogowano wszystkie inne urządzenia"),
     ).toBeVisible();
     await page.reload();
-    const sesje3 = page.getByTestId("sessions-card");
-    await expect(sesje3.getByText("1 aktywna sesja")).toBeVisible();
-    await expect(sesje3.getByText("Firefox · Windows")).toHaveCount(0);
+    const sessionsLast = page.getByTestId("sessions-card");
+    await expect(sessionsLast.getByText("1 aktywna sesja")).toBeVisible();
+    await expect(sessionsLast.getByText("Firefox · Windows")).toHaveCount(0);
     await expect(
-      sesje3.getByRole("button", { name: "Wyloguj wszystkie inne" }),
+      sessionsLast.getByRole("button", { name: "Wyloguj wszystkie inne" }),
     ).toBeDisabled();
 
-    // Ta przeglądarka nadal zalogowana
     await expect(page).toHaveURL(/\/ustawienia\/konto$/);
-    await iphone.kontekst.close();
-    await windows.kontekst.close();
+    await iphone.context.close();
+    await windows.context.close();
   });
 
-  test("eksport pobiera plik .json z kluczem „tabele”", async ({
+  test("the export downloads a .json file with the \"tabele\" key", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
-    await logInViaForm(page, email, haslo);
+    const password = randomPassword();
+    await createConfirmedUser(email, password);
+    await logInViaForm(page, email, password);
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/konto");
-    const karta = page.getByTestId("export-card");
-    await expect(karta.getByText("Ostatni eksport: nigdy")).toBeVisible();
-    const [pobranie] = await Promise.all([
+    const card = page.getByTestId("export-card");
+    await expect(card.getByText("Ostatni eksport: nigdy")).toBeVisible();
+    const [download] = await Promise.all([
       page.waitForEvent("download"),
-      karta.getByRole("button", { name: "Pobierz .json" }).click(),
+      card.getByRole("button", { name: "Pobierz .json" }).click(),
     ]);
-    expect(pobranie.suggestedFilename()).toMatch(
+    expect(download.suggestedFilename()).toMatch(
       /^rhytm-export-\d{4}-\d{2}-\d{2}\.json$/,
     );
-    const json = JSON.parse(await readFile(await pobranie.path(), "utf8"));
+    const json = JSON.parse(await readFile(await download.path(), "utf8"));
     expect(json.format).toBe("rhytm-eksport");
     expect(json.konto.email).toBe(email.toLowerCase());
     expect(Array.isArray(json.tabele.profiles)).toBe(true);
     expect(json.tabele.profiles).toHaveLength(1);
-    await expect(karta.getByText(/^Pobrano rhytm-export-/)).toBeVisible();
+    await expect(card.getByText(/^Pobrano rhytm-export-/)).toBeVisible();
     await expect(
-      karta.getByRole("button", { name: "Pobierz ponownie" }),
+      card.getByRole("button", { name: "Pobierz ponownie" }),
     ).toBeVisible();
   });
 });
 
-test.describe("ustawienia: powiadomienia", () => {
+test.describe("settings: notifications", () => {
   test.use({ actionTimeout: 10_000 });
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+  test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
 
-  test("bez VAPID: podpis push; odnowienia, cicha noc i przypomnienie nawyku zapisują się", async ({
+  test("without VAPID: the push note; renewals, quiet hours and a habit reminder are saved", async ({
     page,
   }, info) => {
-    const userId = await zalozKontoNawykow(page, info.project.name);
-    const id = await zasiejNawyk(userId, { name: "Czytanie" });
+    const userId = await createAccount(page, info.project.name);
+    const id = await seedHabit(userId, { name: "Czytanie" });
 
     await page.goto("/ustawienia/powiadomienia");
-    const karta = page.getByTestId("notification-channels-card");
-    // CI nie ma kluczy VAPID → push nieskonfigurowany, przełącznik zablokowany
+    const card = page.getByTestId("notification-channels-card");
+    // CI has no VAPID keys → push is not configured, the switch is locked
     await expect(
-      karta.getByText("Push nie jest jeszcze skonfigurowany"),
+      card.getByText("Push nie jest jeszcze skonfigurowany"),
     ).toBeVisible();
     await expect(
-      karta.getByRole("switch", { name: "Push na tym urządzeniu" }),
+      card.getByRole("switch", { name: "Push na tym urządzeniu" }),
     ).toBeDisabled();
     await expect(
-      karta.getByRole("button", { name: "Wyślij testowe" }),
+      card.getByRole("button", { name: "Wyślij testowe" }),
     ).toBeDisabled();
 
-    // Zapis bez „Zapisz”: czekamy na odpowiedź akcji serwera
-    const zapis = () => page.waitForResponse(akcjaZapisu);
+    // There is no "Zapisz" button: wait for the server action's response
+    const saveResponse = () => page.waitForResponse(isSaveAction);
 
-    const rodzaje = page.getByTestId("notification-kinds-card");
-    const odnowienia = rodzaje.getByRole("switch", {
+    const kinds = page.getByTestId("notification-kinds-card");
+    const renewals = kinds.getByRole("switch", {
       name: "Odnowienia subskrypcji",
     });
-    await expect(odnowienia).toHaveAttribute("aria-checked", "true");
-    await Promise.all([zapis(), odnowienia.click()]);
-    await expect(odnowienia).toHaveAttribute("aria-checked", "false");
+    await expect(renewals).toHaveAttribute("aria-checked", "true");
+    await Promise.all([saveResponse(), renewals.click()]);
+    await expect(renewals).toHaveAttribute("aria-checked", "false");
 
-    const cisza = karta.getByRole("switch", { name: "Cicha noc" });
-    await Promise.all([zapis(), cisza.click()]);
-    await expect(karta.getByText(/^Od 23:00 do 07:00 bez pusha/)).toBeVisible();
-    await karta.getByRole("combobox", { name: "Cicha noc od" }).click();
-    await Promise.all([zapis(), page.getByRole("option", { name: "22:00" }).click()]);
-    await expect(karta.getByText(/^Od 22:00 do 07:00 bez pusha/)).toBeVisible();
+    const quietHours = card.getByRole("switch", { name: "Cicha noc" });
+    await Promise.all([saveResponse(), quietHours.click()]);
+    await expect(card.getByText(/^Od 23:00 do 07:00 bez pusha/)).toBeVisible();
+    await card.getByRole("combobox", { name: "Cicha noc od" }).click();
+    await Promise.all([saveResponse(), page.getByRole("option", { name: "22:00" }).click()]);
+    await expect(card.getByText(/^Od 22:00 do 07:00 bez pusha/)).toBeVisible();
 
-    // Przypomnienia nawyków wymagają włączonego rodzaju „Przypomnienia nawyków”
+    // Habit reminders need their kind switched on
     await Promise.all([
-      zapis(),
-      rodzaje.getByRole("switch", { name: "Przypomnienia nawyków" }).click(),
+      saveResponse(),
+      kinds.getByRole("switch", { name: "Przypomnienia nawyków" }).click(),
     ]);
-    const nawyki = page.getByTestId("habit-reminders-card");
-    await expect(nawyki.getByText("bez przypomnienia")).toBeVisible();
+    const habits = page.getByTestId("habit-reminders-card");
+    await expect(habits.getByText("bez przypomnienia")).toBeVisible();
     await Promise.all([
-      zapis(),
-      nawyki.getByRole("switch", { name: "Przypomnienie: Czytanie" }).click(),
+      saveResponse(),
+      habits.getByRole("switch", { name: "Przypomnienie: Czytanie" }).click(),
     ]);
-    const godzina = nawyki.getByRole("combobox", { name: "Czytanie: godzina przypomnienia" });
-    await expect(godzina).toHaveText("20:30");
-    await godzina.click();
-    await Promise.all([zapis(), page.getByRole("option", { name: "21:30" }).click()]);
-    await expect(godzina).toHaveText("21:30");
+    const time = habits.getByRole("combobox", { name: "Czytanie: godzina przypomnienia" });
+    await expect(time).toHaveText("20:30");
+    await time.click();
+    await Promise.all([saveResponse(), page.getByRole("option", { name: "21:30" }).click()]);
+    await expect(time).toHaveText("21:30");
 
-    // Po odświeżeniu wszystko z bazy
     await page.reload();
-    await expect(odnowienia).toHaveAttribute("aria-checked", "false");
-    await expect(cisza).toHaveAttribute("aria-checked", "true");
-    await expect(karta.getByText(/^Od 22:00 do 07:00 bez pusha/)).toBeVisible();
-    await expect(godzina).toHaveText("21:30");
+    await expect(renewals).toHaveAttribute("aria-checked", "false");
+    await expect(quietHours).toHaveAttribute("aria-checked", "true");
+    await expect(card.getByText(/^Od 22:00 do 07:00 bez pusha/)).toBeVisible();
+    await expect(time).toHaveText("21:30");
 
-    // Moduł Nawyki pokazuje godzinę przypomnienia (odznaka „przypomnienie 21:30”)
+    // The habits module shows the reminder time (badge "przypomnienie 21:30")
     await page.goto(`/nawyki/${id}`);
     await expect(
       page
@@ -446,73 +435,74 @@ test.describe("ustawienia: powiadomienia", () => {
   });
 });
 
-test.describe("Kosz", () => {
+test.describe("Trash", () => {
   test.use({ actionTimeout: 10_000 });
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+  test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
 
-  test("nawyk z historią trafia do Kosza, wraca z niej z wpisami, a „Opróżnij kosz” wymaga wpisania słowa", async ({ page }, info) => {
-    const userId = await zalozKontoNawykow(page, info.project.name);
-    const id = await zasiejNawyk(userId, { name: "Medytacja" });
+  test("a habit with history goes to the trash, comes back from it with its entries, and \"Opróżnij kosz\" requires typing the word", async ({ page }, info) => {
+    const userId = await createAccount(page, info.project.name);
+    const id = await seedHabit(userId, { name: "Medytacja" });
     const admin = adminClient();
-    const { error } = await admin.from("habit_checks").insert({ user_id: userId, habit_id: id, date: dzisWarszawa() });
+    const { error } = await admin.from("habit_checks").insert({ user_id: userId, habit_id: id, date: warsawToday() });
     expect(error).toBeNull();
-    const nawyk = async () => (await admin.from("habits").select("id, habit_checks(date)").eq("user_id", userId)).data;
+    const habit = async () => (await admin.from("habits").select("id, habit_checks(date)").eq("user_id", userId)).data;
 
-    const usun = async () => {
+    const remove = async () => {
       await page.goto(`/nawyki/${id}`);
       await page.getByTestId("web-habit").getByRole("button", { name: "Więcej akcji" }).click();
       await page.getByRole("menuitem", { name: "Usuń nawyk…" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Usuń nawyk", exact: true }).click();
       await expect(page).toHaveURL(/\/nawyki$/);
       await page.goto("/ustawienia/kosz");
-      await expect(wKoszu(page, "Medytacja")).toContainText("Nawyk · 1 wpis");
+      await expect(trashRow(page, "Medytacja")).toContainText("Nawyk · 1 wpis");
     };
 
-    await usun();
-    expect(await nawyk()).toEqual([]);
-    await wKoszu(page, "Medytacja").getByRole("button", { name: /^Przywróć/ }).click();
+    await remove();
+    expect(await habit()).toEqual([]);
+    await trashRow(page, "Medytacja").getByRole("button", { name: /^Przywróć/ }).click();
     await expect(page.getByText("Przywrócono „Medytacja” do modułu Nawyki")).toBeVisible();
-    expect(await nawyk()).toEqual([{ id, habit_checks: [{ date: dzisWarszawa() }] }]);
+    expect(await habit()).toEqual([{ id, habit_checks: [{ date: warsawToday() }] }]);
 
-    await usun();
+    await remove();
     await page.getByRole("button", { name: "Opróżnij kosz" }).click();
-    const okno = page.getByRole("dialog", { name: "Opróżnić kosz?" });
-    const oproznij = okno.getByRole("button", { name: "Opróżnij kosz" });
-    await expect(oproznij).toBeDisabled();
-    await okno.getByLabel("Wpisz OPRÓŻNIJ, żeby potwierdzić").fill("OPRÓŻNIJ");
-    await oproznij.click();
+    const dialog = page.getByRole("dialog", { name: "Opróżnić kosz?" });
+    const emptyTrashButton = dialog.getByRole("button", { name: "Opróżnij kosz" });
+    await expect(emptyTrashButton).toBeDisabled();
+    await dialog.getByLabel("Wpisz OPRÓŻNIJ, żeby potwierdzić").fill("OPRÓŻNIJ");
+    await emptyTrashButton.click();
     await expect(page.getByText("Nic tu nie leży")).toBeVisible();
     expect((await admin.from("trash_items").select("id").eq("user_id", userId)).data).toEqual([]);
   });
 });
 
-test.describe("plan Free", () => {
+test.describe("Free plan", () => {
   test.use({ actionTimeout: 10_000 });
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+  test.skip(!process.env.E2E_SUPABASE, "needs a local Supabase");
 
-  test("przywrócenie strony z 4. bazą danych z Kosza pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
-    const userId = await zalozKontoStron(page, info.project.name);
-    // Trzy bazy danych w limicie; strona systemowa, dawna strona z katalogu i strona bez bazy się nie liczą
-    await utworzSubscriptions(page);
-    await zasiejTabele(userId, await zasiejStrone(userId, "websites", "Strony WWW"), "websites");
-    await zasiejStrone(userId, null, "bez bazy");
-    for (let nr = 1; nr <= 3; nr++) await zasiejTabele(userId, await zasiejStrone(userId, null, `s${nr}`), "people");
-    // Czwarta leży w Koszu: dzięki temu limit sprawdza przywrócenie, a nie „+”
-    const czwarta = await zasiejStrone(userId, null, "s4");
-    await zasiejTabele(userId, czwarta, "people");
-    const { error: bladKosza } = await adminClient().from("pages").update({ deleted_at: new Date().toISOString() }).eq("id", czwarta);
-    expect(bladKosza).toBeNull();
-    // Konta testowe są na Pro; tu wracamy na Free
+  test("restoring a page with a 4th database from the trash shows the limit dialog, which leads to the plan", async ({ page }, info) => {
+    const userId = await createPagesAccount(page, info.project.name);
+    // Three databases within the limit; the system page, a former catalog page and a page without a database do not
+    // count
+    await openSubscriptions(page);
+    await seedTables(userId, await seedPage(userId, "websites", "Strony WWW"), "websites");
+    await seedPage(userId, null, "bez bazy");
+    for (let i = 1; i <= 3; i++) await seedTables(userId, await seedPage(userId, null, `s${i}`), "people");
+    // The fourth one is in the trash, so the limit is checked by restoring, not by "+"
+    const fourthPageId = await seedPage(userId, null, "s4");
+    await seedTables(userId, fourthPageId, "people");
+    const { error: trashError } = await adminClient().from("pages").update({ deleted_at: new Date().toISOString() }).eq("id", fourthPageId);
+    expect(trashError).toBeNull();
+    // Test accounts are on Pro; go back to Free here
     const { error } = await adminClient().from("profiles").update({ plan: "free" }).eq("user_id", userId);
     expect(error).toBeNull();
 
     await page.goto("/ustawienia/kosz");
-    await wKoszu(page, "s4").getByRole("button", { name: /^Przywróć/ }).click();
-    const okno = page.getByRole("dialog", { name: "Masz już 3 z 3 baz danych" });
-    await expect(okno).toBeVisible();
-    await okno.getByRole("link", { name: /^Porównaj plany/ }).click();
+    await trashRow(page, "s4").getByRole("button", { name: /^Przywróć/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Masz już 3 z 3 baz danych" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("link", { name: /^Porównaj plany/ }).click();
     await expect(page).toHaveURL(/\/ustawienia\/plan$/);
-    // W treści ekranu planu (pasek boczny nie ma już karty planu)
+    // In the plan screen's content (the sidebar no longer has a plan card)
     await expect(page.locator("main").getByText("3 / 3", { exact: true })).toBeVisible();
   });
 });

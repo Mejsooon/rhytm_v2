@@ -7,10 +7,9 @@ import { loadFood } from "@/features/food/load-food";
 import { TodayView } from "@/features/food/today-view";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ dodaj?: string | string[] }>;
+type Query = Promise<{ dodaj?: string | string[] }>;
 
-// Dane zależą od ciasteczek → connection + Suspense (jak /nauka)
-async function Dzis({ searchParams }: { searchParams: Parametry }) {
+async function Today({ searchParams }: { searchParams: Query }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -18,15 +17,15 @@ async function Dzis({ searchParams }: { searchParams: Parametry }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  // ?dodaj=1 — okno „Dodaj posiłek” od razu otwarte (Ctrl K)
-  const { dodaj } = await searchParams;
-  return <TodayView data={await loadFood(supabase, user.id)} openAdd={dodaj === "1"} />;
+  // `?dodaj=1` opens the "Dodaj posiłek" dialog right away (Ctrl K)
+  const { dodaj: add } = await searchParams;
+  return <TodayView data={await loadFood(supabase, user.id)} openAdd={add === "1"} />;
 }
 
-export default function OdzywianiePage({ searchParams }: { searchParams: Parametry }) {
+export default function FoodPage({ searchParams }: { searchParams: Query }) {
   return (
     <Suspense fallback={<ModuleHeader title="Dziś" webParent="Odżywianie" webParentHref="/odzywianie" />}>
-      <Dzis searchParams={searchParams} />
+      <Today searchParams={searchParams} />
     </Suspense>
   );
 }

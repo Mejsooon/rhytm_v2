@@ -7,10 +7,9 @@ import { HabitsView } from "@/features/habits/habits-view";
 import { loadHabitsPage } from "@/features/habits/load-habits";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ tab?: string; nowy?: string }>;
+type Query = Promise<{ tab?: string; nowy?: string }>;
 
-// Dane zależą od ciasteczek → connection + Suspense (jak /kalendarz)
-async function Nawyki({ searchParams }: { searchParams: Parametry }) {
+async function Habits({ searchParams }: { searchParams: Query }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -18,26 +17,26 @@ async function Nawyki({ searchParams }: { searchParams: Parametry }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const dane = await loadHabitsPage(supabase, user.id);
-  const parametry = await searchParams;
-  // ?tab=sen — zakładka Sen; ?nowy=nawyk|czytanie|sen — okno do otwarcia od razu
-  const zakladka = parametry.tab === "sen" ? "sen" : null;
-  const nowy =
-    parametry.nowy === "nawyk" || parametry.nowy === "czytanie" || parametry.nowy === "sen"
-      ? parametry.nowy
+  const data = await loadHabitsPage(supabase, user.id);
+  const query = await searchParams;
+  // `?tab=sen` selects the sleep tab; `?nowy=nawyk|czytanie|sen` opens a dialog right away
+  const initialTab = query.tab === "sen" ? "sen" : null;
+  const openOnLoad =
+    query.nowy === "nawyk" || query.nowy === "czytanie" || query.nowy === "sen"
+      ? query.nowy
       : null;
 
-  return <HabitsView data={dane} initialTab={zakladka} openOnLoad={nowy} />;
+  return <HabitsView data={data} initialTab={initialTab} openOnLoad={openOnLoad} />;
 }
 
-export default function NawykiPage({
+export default function HabitsPage({
   searchParams,
 }: {
-  searchParams: Parametry;
+  searchParams: Query;
 }) {
   return (
     <Suspense fallback={<ModuleHeader title="Nawyki i sen" />}>
-      <Nawyki searchParams={searchParams} />
+      <Habits searchParams={searchParams} />
     </Suspense>
   );
 }

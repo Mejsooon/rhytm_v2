@@ -13,18 +13,18 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { g
 vi.mock("@/features/projects/load-projects", () => ({ loadProjects }));
 vi.mock("@/features/projects/project-view", () => ({ ProjectView: () => null }));
 
-import ProjektPage from "./page";
+import ProjectPage from "./page";
 
-// Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
-function strona(id: string) {
-  const { children } = (ProjektPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }) as ReactElement<{ children: ReactElement }>).props;
+// The page wraps its data in Suspense; call the inner server component directly
+function renderPage(id: string) {
+  const { children } = (ProjectPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }) as ReactElement<{ children: ReactElement }>).props;
   return (children.type as (p: unknown) => Promise<unknown>)(children.props);
 }
 
-it("nieistniejący albo usunięty projekt to 404, istniejący się otwiera", async () => {
+it("a missing or deleted project is a 404, an existing one opens", async () => {
   loadProjects.mockResolvedValueOnce({ projects: [] });
-  await expect(strona("brak")).rejects.toThrow("NEXT_NOT_FOUND");
+  await expect(renderPage("brak")).rejects.toThrow("NEXT_NOT_FOUND");
   loadProjects.mockResolvedValueOnce({ projects: [{}] });
-  await expect(strona("p1")).resolves.toBeTruthy();
+  await expect(renderPage("p1")).resolves.toBeTruthy();
   expect(loadProjects).toHaveBeenLastCalledWith(expect.anything(), "u1", "p1");
 });

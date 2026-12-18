@@ -7,10 +7,9 @@ import { loadTemplates } from "@/features/sport/load-sport";
 import { TemplatesList } from "@/features/sport/templates-list";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ usun?: string }>;
+type Query = Promise<{ usun?: string }>;
 
-// Dane zależą od ciasteczek i adresu → connection + Suspense (jak /sport)
-async function Szablony({ searchParams }: { searchParams: Parametry }) {
+async function Templates({ searchParams }: { searchParams: Query }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -18,21 +17,21 @@ async function Szablony({ searchParams }: { searchParams: Parametry }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const dane = await loadTemplates(supabase, user.id);
-  // ?usun={id} z edytora: lista pokazuje toast z „Cofnij” i usuwa szablon po czasie
-  const { usun } = await searchParams;
+  const data = await loadTemplates(supabase, user.id);
+  // `?usun={id}` comes from the editor: the list shows a toast with "Cofnij" and deletes the template after a while
+  const { usun: deleteId } = await searchParams;
 
-  return <TemplatesList data={dane} deleteId={usun ?? null} />;
+  return <TemplatesList data={data} deleteId={deleteId ?? null} />;
 }
 
-export default function SzablonyPage({
+export default function TemplatesPage({
   searchParams,
 }: {
-  searchParams: Parametry;
+  searchParams: Query;
 }) {
   return (
     <Suspense fallback={<ModuleHeader title="Sport" />}>
-      <Szablony searchParams={searchParams} />
+      <Templates searchParams={searchParams} />
     </Suspense>
   );
 }

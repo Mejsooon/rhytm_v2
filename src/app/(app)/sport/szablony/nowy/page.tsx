@@ -7,10 +7,9 @@ import { loadTemplates, loadUsedExercises } from "@/features/sport/load-sport";
 import { TemplateEditor } from "@/features/sport/template-editor";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ plan?: string }>;
+type Query = Promise<{ plan?: string }>;
 
-// Dane zależą od ciasteczek → connection + Suspense (jak /sport/trening/[id])
-async function NowySzablon({ searchParams }: { searchParams: Parametry }) {
+async function NewTemplate({ searchParams }: { searchParams: Query }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -18,18 +17,17 @@ async function NowySzablon({ searchParams }: { searchParams: Parametry }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  // Profil (format godziny) i ćwiczenia użytkownika do dymka „+ Ćwiczenie”
   const { profile, exercises } = await loadTemplates(supabase, user.id);
   const used = await loadUsedExercises(supabase, user.id, exercises);
-  // ?plan= z okna „Zaplanuj trening”: jego parametry, z którymi edytor wraca na /sport
+  // `?plan=` comes from the "Zaplanuj trening" dialog: its parameters, with which the editor returns to /sport
   const { plan } = await searchParams;
   return <TemplateEditor data={{ profile, exercises, template: null, used }} plan={plan ?? null} />;
 }
 
-export default function NowySzablonPage({ searchParams }: { searchParams: Parametry }) {
+export default function NewTemplatePage({ searchParams }: { searchParams: Query }) {
   return (
     <Suspense fallback={<ModuleHeader title="Sport" />}>
-      <NowySzablon searchParams={searchParams} />
+      <NewTemplate searchParams={searchParams} />
     </Suspense>
   );
 }

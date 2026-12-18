@@ -7,8 +7,7 @@ import { ExercisesView } from "@/features/sport/exercises-view";
 import { loadExercises } from "@/features/sport/load-sport";
 import { createClient } from "@/lib/supabase/server";
 
-// Dane zależą od ciasteczek → connection + Suspense (jak /sport/szablony)
-async function Cwiczenia() {
+async function Exercises() {
   await connection();
   const supabase = await createClient();
   const {
@@ -19,10 +18,10 @@ async function Cwiczenia() {
   return <ExercisesView data={await loadExercises(supabase, user.id)} />;
 }
 
-export default function CwiczeniaPage() {
+export default function ExercisesPage() {
   return (
     <Suspense fallback={<ModuleHeader title="Sport" />}>
-      <Cwiczenia />
+      <Exercises />
     </Suspense>
   );
 }

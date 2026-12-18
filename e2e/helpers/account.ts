@@ -3,17 +3,18 @@ import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { expect, type Page } from "@playwright/test";
 
-// Unikalny adres na każdy test (wielkie litery i plus — jak w Review Focus 4). Maile w Mailpit szukamy po małych literach.
-export function uniqueEmail(projekt: string): string {
-  return `Mejson+e2e-${projekt}-${randomBytes(4).toString("hex")}@Example.com`;
+// A unique address for every test (capital letters and a plus on purpose). Emails in Mailpit are searched in lower
+// case.
+export function uniqueEmail(projectName: string): string {
+  return `Mejson+e2e-${projectName}-${randomBytes(4).toString("hex")}@Example.com`;
 }
 
-// Długie, losowe hasło: musi przejść regułę „nie ma go w Have I Been Pwned” (prawdziwe zapytanie w CI)
+// Long and random: it must pass the Have I Been Pwned rule (a real query in CI)
 export function randomPassword(): string {
   return `Rhytm-${randomBytes(12).toString("hex")}-7`;
 }
 
-// Czeka, aż Turnstile (klucz testowy) wstawi token do ukrytego pola — bez niego serwer odrzuci formularz
+// Waits until Turnstile (test key) puts its token in the hidden field; without it the server rejects the form
 export async function waitForTurnstile(page: Page): Promise<void> {
   await expect
     .poll(
@@ -25,14 +26,13 @@ export async function waitForTurnstile(page: Page): Promise<void> {
             ),
           ).some((i) => i.value.length > 0),
         ),
-      { message: "Turnstile nie wystawił tokenu", timeout: 20_000 },
+      { message: "Turnstile gave no token", timeout: 20_000 },
     )
     .toBe(true);
 }
 
-// Konto z potwierdzonym e-mailem założone przez API administratora (szybciej niż przez formularz).
-// `onboarded` = true ustawia profil jak po onboardingu, więc od razu działa /dzis.
-// Zwraca id użytkownika (potrzebne do zasiania danych kalendarza).
+// Account with a confirmed email created through the admin API (faster than through the form). `onboarded` sets the
+// profile as after onboarding, so /dzis works at once. Returns the user id.
 export async function createConfirmedUser(
   email: string,
   password: string,
@@ -41,7 +41,7 @@ export async function createConfirmedUser(
   return createUser(email, password, onboarded, false);
 }
 
-// Konto przed zakończeniem onboardingu, ale z zapisanymi krokami 1–2 (onboarding_step = 3) — do zrzutów ekranów
+// Account before the end of onboarding, but with steps 1–2 saved (onboarding_step = 3), for screenshots
 export async function createUserAtOnboardingEnd(
   email: string,
   password: string,
@@ -49,15 +49,15 @@ export async function createUserAtOnboardingEnd(
   await createUser(email, password, false, true);
 }
 
-// Klient administratora (omija RLS) — do zakładania kont i zasiewania danych
+// Admin client (bypasses RLS) for creating accounts and seeding data
 export function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const klucz = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !klucz)
+  const secretKey = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !secretKey)
     throw new Error(
-      "Brak NEXT_PUBLIC_SUPABASE_URL lub SUPABASE_SECRET_KEY w środowisku testów",
+      "NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY is missing in the test environment",
     );
-  return createClient(url, klucz, {
+  return createClient(url, secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -76,17 +76,18 @@ async function createUser(
     user_metadata: { display_name: "Mejson E2E" },
   });
   if (error || !data.user)
-    throw new Error(`Nie udało się założyć konta testowego: ${error?.message}`);
+    throw new Error(`Could not create the test account: ${error?.message}`);
 
-  // Konta testowe są na Pro i mają wszystkie moduły, żeby limity Free nie przeszkadzały innym testom (test limitu przestawia na Free)
-  const { error: bladPlanu } = await admin
+  // Test accounts are on Pro with all modules, so Free limits do not get in the way of other tests (the limit test
+  // switches to Free)
+  const { error: planError } = await admin
     .from("profiles")
     .update({ plan: "pro", modules: ["pieniadze", "nauka", "projekty", "podroze", "odzywianie"] })
     .eq("user_id", data.user.id);
-  if (bladPlanu) throw new Error(`Nie udało się ustawić planu: ${bladPlanu.message}`);
+  if (planError) throw new Error(`Could not set the plan: ${planError.message}`);
 
   if (allSteps) {
-    const { error: blad } = await admin
+    const { error: updateError } = await admin
       .from("profiles")
       .update({
         display_name: "Mejson",
@@ -100,25 +101,25 @@ async function createUser(
         onboarding_step: 3,
       })
       .eq("user_id", data.user.id);
-    if (blad)
+    if (updateError)
       throw new Error(
-        `Nie udało się ustawić profilu onboardingu: ${blad.message}`,
+        `Could not set the onboarding profile: ${updateError.message}`,
       );
   }
 
   if (onboarded) {
-    // Wiersz profilu tworzy trigger po rejestracji
-    const { error: blad } = await admin
+    // A trigger creates the profile row after registration
+    const { error: updateError } = await admin
       .from("profiles")
       .update({ onboarded_at: new Date().toISOString() })
       .eq("user_id", data.user.id);
-    if (blad)
-      throw new Error(`Nie udało się oznaczyć onboardingu: ${blad.message}`);
+    if (updateError)
+      throw new Error(`Could not mark the onboarding as done: ${updateError.message}`);
   }
   return data.user.id;
 }
 
-// Logowanie przez formularz; zwraca po wysłaniu (test sam sprawdza, dokąd to prowadzi)
+// Returns right after submitting (the test itself checks where that leads)
 export async function logInViaForm(
   page: Page,
   email: string,

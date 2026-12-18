@@ -7,8 +7,7 @@ import { BooksView } from "@/features/learn/books-view";
 import { loadLearn } from "@/features/learn/load-learn";
 import { createClient } from "@/lib/supabase/server";
 
-// Dane zależą od ciasteczek (i zakładają moduł przy pierwszym wejściu) → connection + Suspense (jak /pieniadze)
-async function Ksiazki() {
+async function Books() {
   await connection();
   const supabase = await createClient();
   const {
@@ -19,10 +18,10 @@ async function Ksiazki() {
   return <BooksView data={await loadLearn(supabase, user.id)} />;
 }
 
-export default function NaukaPage() {
+export default function LearnPage() {
   return (
     <Suspense fallback={<ModuleHeader title="Książki" webParent="Nauka" />}>
-      <Ksiazki />
+      <Books />
     </Suspense>
   );
 }

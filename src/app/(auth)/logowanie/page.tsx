@@ -9,28 +9,27 @@ import { ATTEMPTS_COOKIE, lockSeconds, readAttempts } from "@/lib/auth/login-att
 
 export const metadata: Metadata = { title: "Logowanie — rhytm" };
 
-// searchParams i ciasteczko prób to dane żądania — czytamy je w osobnym komponencie pod Suspense.
-// Fallback to null, a nie drugi formularz: inaczej w HTML są dwie kopie formularza (duplikat pól i przycisków).
-async function Formularz({ searchParams }: { searchParams: PageProps<"/logowanie">["searchParams"] }) {
-  // Blokada liczy się z bieżącego czasu
+// The fallback is null, not a second form: otherwise the HTML has two copies of the form (duplicate fields and buttons)
+async function LoginContent({ searchParams }: { searchParams: PageProps<"/logowanie">["searchParams"] }) {
+  // The lockout is counted from the current time
   await connection();
-  const { blad, konto } = await searchParams;
-  const proby = readAttempts((await cookies()).get(ATTEMPTS_COOKIE)?.value);
+  const { blad: error, konto: account } = await searchParams;
+  const attempts = readAttempts((await cookies()).get(ATTEMPTS_COOKIE)?.value);
   return (
     <div className="flex flex-col gap-4">
-      {/* Po „Usuń konto” (Ustawienia → Konto) */}
-      {konto === "usuniete" && (
+      {/* After "Usuń konto" in the settings */}
+      {account === "usuniete" && (
         <Alert>Konto oznaczone do usunięcia. Przez 30 dni możesz je przywrócić — wystarczy się zalogować.</Alert>
       )}
-      <LoginForm oauthError={blad === "oauth"} lockedFor={lockSeconds(proby)} />
+      <LoginForm oauthError={error === "oauth"} lockedFor={lockSeconds(attempts)} />
     </div>
   );
 }
 
-export default function LogowaniePage(props: PageProps<"/logowanie">) {
+export default function LoginPage(props: PageProps<"/logowanie">) {
   return (
     <Suspense fallback={null}>
-      <Formularz searchParams={props.searchParams} />
+      <LoginContent searchParams={props.searchParams} />
     </Suspense>
   );
 }
