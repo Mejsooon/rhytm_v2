@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { signIn, signUp, resendConfirmation, verifySignupCode, replace } = vi.hoisted(() => ({
+const { turnstile, signIn, signUp, resendConfirmation, verifySignupCode, replace } = vi.hoisted(() => ({
+  turnstile: { setBusy: undefined as ((busy: boolean) => void) | undefined },
   signIn: vi.fn(),
   signUp: vi.fn(),
   resendConfirmation: vi.fn(),
@@ -11,7 +13,13 @@ const { signIn, signUp, resendConfirmation, verifySignupCode, replace } = vi.hoi
 vi.mock("./actions", () => ({ signIn, signUp, resendConfirmation, verifySignupCode, signInWithGoogle: vi.fn(), signOut: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }), usePathname: () => "/logowanie", unstable_rethrow: () => {} }));
 vi.mock("@/components/auth/turnstile-widget", () => ({
-  TurnstileWidget: () => <input type="hidden" name="cf-turnstile-response" value="tok" />,
+  TurnstileWidget: function TurnstileWidget({ onBusyChange }: { onBusyChange?: (busy: boolean) => void }) {
+    useEffect(() => {
+      turnstile.setBusy = onBusyChange;
+      onBusyChange?.(false);
+    }, [onBusyChange]);
+    return <input type="hidden" name="cf-turnstile-response" value="tok" />;
+  },
 }));
 
 import { CodeStep } from "./code-step";
@@ -32,6 +40,16 @@ describe("signing in", () => {
     expect(screen.getByText("Wpisz hasło.")).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail")).toHaveFocus();
     expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("the button waits for the Turnstile verification", () => {
+    render(<LoginForm />);
+    const button = screen.getByRole("button", { name: "Zaloguj się" });
+    expect(button).toBeEnabled();
+    act(() => turnstile.setBusy?.(true));
+    expect(button).toBeDisabled();
+    act(() => turnstile.setBusy?.(false));
+    expect(button).toBeEnabled();
   });
 
   it("a wrong password shows how many attempts are left; typing hides the message", async () => {

@@ -44,6 +44,7 @@ function SignInFields({ oauthError, lockedFor }: { oauthError: boolean; lockedFo
   const [remember, setRemember] = useState(true);
   // Errors found before sending (they do not use up the Turnstile token); the server still validates on its own
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [verifying, setVerifying] = useState(true);
   // Typing in a field hides the result of the last attempt
   const [dismissed, setDismissed] = useState<AuthFormState | null>(null);
 
@@ -166,8 +167,8 @@ function SignInFields({ oauthError, lockedFor }: { oauthError: boolean; lockedFo
           </label>
           {remember && <input type="hidden" name="remember" value="on" />}
         </div>
-        <TurnstileWidget status resetKey={state} />
-        <Submit disabled={pending || locked || succeeded}>Zaloguj się</Submit>
+        <TurnstileWidget status resetKey={state} onBusyChange={setVerifying} />
+        <Submit disabled={pending || verifying || locked || succeeded}>Zaloguj się</Submit>
       </form>
 
       <p className="m-0 text-[13px] text-[#52525b]">

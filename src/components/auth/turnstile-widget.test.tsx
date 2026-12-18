@@ -5,15 +5,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const reset = vi.fn();
 let options: unknown;
 let solve: () => void;
+let fail: () => void;
 
 vi.mock("@marsidev/react-turnstile", () => ({
   Turnstile: forwardRef<
     { reset: () => void },
-    { options?: unknown; onSuccess: () => void }
+    { options?: unknown; onSuccess: () => void; onError: () => void }
   >(
     function Turnstile(props, ref) {
       options = props.options;
       solve = props.onSuccess;
+      fail = props.onError;
       useImperativeHandle(ref, () => ({ reset }));
       return <div />;
     },
@@ -23,7 +25,10 @@ vi.mock("@marsidev/react-turnstile", () => ({
 import { TurnstileWidget } from "./turnstile-widget";
 
 describe("TurnstileWidget", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 
   it("uses the interaction-only / flexible / light mode", () => {
     render(<TurnstileWidget />);
@@ -42,6 +47,28 @@ describe("TurnstileWidget", () => {
     expect(reset).not.toHaveBeenCalled();
     rerender(<TurnstileWidget resetKey={2} />);
     expect(reset).toHaveBeenCalledTimes(1);
+  });
+
+  it("is busy until the token arrives, and again after resetKey changes", () => {
+    const onBusyChange = vi.fn();
+    const { rerender } = render(<TurnstileWidget resetKey={1} onBusyChange={onBusyChange} />);
+    expect(onBusyChange).toHaveBeenLastCalledWith(true);
+    act(() => solve());
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
+    rerender(<TurnstileWidget resetKey={2} onBusyChange={onBusyChange} />);
+    expect(onBusyChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it("stops being busy after an error or when Cloudflare does not answer", () => {
+    vi.useFakeTimers();
+    const onBusyChange = vi.fn();
+    const { rerender } = render(<TurnstileWidget resetKey={1} onBusyChange={onBusyChange} />);
+    act(() => fail());
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
+    rerender(<TurnstileWidget resetKey={2} onBusyChange={onBusyChange} />);
+    expect(onBusyChange).toHaveBeenLastCalledWith(true);
+    act(() => vi.advanceTimersByTime(5000));
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
   });
 
   it("never shows a new result next to the finished verification of the used token", async () => {
