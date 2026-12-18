@@ -1,17 +1,19 @@
-import { render } from "@testing-library/react";
-import { forwardRef, useImperativeHandle } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { forwardRef, startTransition, useImperativeHandle, useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const reset = vi.fn();
 let options: unknown;
+let solve: () => void;
 
 vi.mock("@marsidev/react-turnstile", () => ({
   Turnstile: forwardRef<
     { reset: () => void },
-    { options?: unknown }
+    { options?: unknown; onSuccess: () => void }
   >(
     function Turnstile(props, ref) {
       options = props.options;
+      solve = props.onSuccess;
       useImperativeHandle(ref, () => ({ reset }));
       return <div />;
     },
@@ -21,6 +23,8 @@ vi.mock("@marsidev/react-turnstile", () => ({
 import { TurnstileWidget } from "./turnstile-widget";
 
 describe("TurnstileWidget", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("uses the interaction-only / flexible / light mode", () => {
     render(<TurnstileWidget />);
     expect(options).toMatchObject({
@@ -38,5 +42,36 @@ describe("TurnstileWidget", () => {
     expect(reset).not.toHaveBeenCalled();
     rerender(<TurnstileWidget resetKey={2} />);
     expect(reset).toHaveBeenCalledTimes(1);
+  });
+
+  it("never shows a new result next to the finished verification of the used token", async () => {
+    let finishAttempt = () => {};
+    function Form() {
+      const [attempt, setAttempt] = useState(1);
+      finishAttempt = () => startTransition(() => setAttempt(2));
+      return (
+        <>
+          <p>Attempt {attempt}</p>
+          <TurnstileWidget status resetKey={attempt} />
+        </>
+      );
+    }
+    const { container } = render(<Form />);
+    act(() => solve());
+    expect(screen.getByRole("status")).toHaveTextContent("Weryfikacja zakończona");
+
+    // `act` would also flush passive effects and hide the gap that the browser paints
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+    const firstPaint = new Promise<string | null>((resolve) => {
+      new MutationObserver((_, observer) => {
+        observer.disconnect();
+        resolve(container.textContent);
+      }).observe(container, { characterData: true, childList: true, subtree: true });
+    });
+    finishAttempt();
+
+    const text = await firstPaint;
+    expect(text).toContain("Attempt 2");
+    expect(text).toContain("Weryfikacja w toku");
   });
 });

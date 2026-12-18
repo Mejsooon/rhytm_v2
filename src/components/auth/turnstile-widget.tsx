@@ -2,7 +2,7 @@
 
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -32,7 +32,8 @@ export function TurnstileWidget({
   const firstRender = useRef(true);
   const [state, setState] = useState<keyof typeof STATUS_TEXT>("running");
 
-  useEffect(() => {
+  // A layout effect, so a new result is never painted next to the finished status of the used token
+  useLayoutEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
       return;
