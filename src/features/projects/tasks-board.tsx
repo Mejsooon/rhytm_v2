@@ -29,7 +29,7 @@ export const STATUSES = Object.keys(TASK_STATUS) as TaskStatus[];
 export const byDue = (a: Task, b: Task) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
 // Just added: it has no id from the server yet
 export const isUnsaved = (t: Task) => t.updatedAt === "";
-const RECENT_DONE = 6;
+const RECENT_DONE_LIMIT = 6;
 // The focus returns here after a status change
 export const checkId = (taskId: string) => `tk-${taskId}`;
 export const MORE_ID = "tk-more";
@@ -131,8 +131,8 @@ export function TasksBoard({
       {STATUSES.map((status) => {
         const { label, color } = TASK_STATUS[status];
         const columnTasks = tasks.filter((t) => t.status === status).sort(status === "done" ? (a, b) => (b.doneOn ?? "").localeCompare(a.doneOn ?? "") : byDue);
-        const hiddenCount = status === "done" ? columnTasks.length - RECENT_DONE : 0;
-        const cards = hiddenCount > 0 && !showAll ? columnTasks.slice(0, RECENT_DONE) : columnTasks;
+        const hiddenCount = status === "done" ? columnTasks.length - RECENT_DONE_LIMIT : 0;
+        const cards = hiddenCount > 0 && !showAll ? columnTasks.slice(0, RECENT_DONE_LIMIT) : columnTasks;
         const fieldId = `tk-new-${status}`;
         const openField = () => {
           setAddingTo(status);

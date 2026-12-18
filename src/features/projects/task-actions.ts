@@ -32,7 +32,7 @@ export type TaskInput = {
 };
 
 type Client = SupabaseClient<Database>;
-type Loaded = { ok: true; supabase: Client; userId: string; p: Project; t: ProjectsData };
+type Loaded = { ok: true; supabase: Client; userId: string; p: Project; data: ProjectsData };
 
 async function authenticate() {
   const supabase = await createClient();
@@ -51,10 +51,10 @@ function refresh() {
 async function loadProject(id: string): Promise<Loaded | { ok: false; message: string }> {
   const { supabase, userId } = await authenticate();
   if (!idSchema.safeParse(id).success) return { ok: false, message: PROJECT_NOT_FOUND };
-  const t = await loadProjects(supabase, userId, id).catch(() => null);
-  if (!t) return { ok: false, message: BLAD_ZAPISU };
-  const p = t.projects[0];
-  return p ? { ok: true, supabase, userId, p, t } : { ok: false, message: PROJECT_NOT_FOUND };
+  const data = await loadProjects(supabase, userId, id).catch(() => null);
+  if (!data) return { ok: false, message: BLAD_ZAPISU };
+  const p = data.projects[0];
+  return p ? { ok: true, supabase, userId, p, data } : { ok: false, message: PROJECT_NOT_FOUND };
 }
 
 async function loadTask(id: string): Promise<(Loaded & { task: Task }) | { ok: false; message: string }> {
@@ -71,11 +71,11 @@ async function loadTask(id: string): Promise<(Loaded & { task: Task }) | { ok: f
 
 // What the schema does not know: a milestone of this project, the start and "now". `task`: the task before the change,
 // its due date may stay.
-function taskError(i: Omit<TaskInput, "block">, newBlock: TaskInput["block"], p: Project, t: ProjectsData, task: Task | null): string | null {
+function taskError(i: Omit<TaskInput, "block">, newBlock: TaskInput["block"], p: Project, data: ProjectsData, task: Task | null): string | null {
   if (i.milestoneId !== null && !p.milestones.some((m) => m.id === i.milestoneId)) return "Nie znaleziono kamienia. Odśwież stronę.";
   if (i.due !== null && i.due !== task?.due && p.start !== null && i.due < p.start) return `Termin zadania nie może być przed startem projektu (${formatDatePl(p.start)}).`;
-  if (newBlock && (newBlock.date < t.today || (newBlock.date === t.today && newBlock.startMin <= t.nowMin)))
-    return `Blok w przeszłości: teraz jest ${dm(t.today)}, ${clock(t.nowMin)}.`;
+  if (newBlock && (newBlock.date < data.today || (newBlock.date === data.today && newBlock.startMin <= data.nowMin)))
+    return `Blok w przeszłości: teraz jest ${dm(data.today)}, ${clock(data.nowMin)}.`;
   return null;
 }
 
@@ -86,8 +86,8 @@ const slotColumns = (b: NonNullable<TaskInput["block"]>) => ({ start_local: `${b
 const columns = (i: Omit<TaskInput, "block">) => ({ title: i.title, milestone_id: i.milestoneId, status: i.status, priority: i.priority, due_on: i.due, note: i.note });
 
 // Its own block changes its time or disappears, a block that is not its own loses only the task. null = a read error.
-async function blockOps({ supabase, userId, t }: Loaded, task: Task, b: TaskBlock | null, nextBlock: TaskInput["block"]): Promise<BlockOp[] | null> {
-  const add: BlockOp[] = nextBlock ? [{ op: "add", task_id: task.id, ...slotColumns(nextBlock), timezone: t.timezone }] : [];
+async function blockOps({ supabase, userId, data }: Loaded, task: Task, b: TaskBlock | null, nextBlock: TaskInput["block"]): Promise<BlockOp[] | null> {
+  const add: BlockOp[] = nextBlock ? [{ op: "add", task_id: task.id, ...slotColumns(nextBlock), timezone: data.timezone }] : [];
   if (!b) return add;
   if (b.own) {
     // A block that used to be a series may have tasks from days before the read window
@@ -125,14 +125,14 @@ export async function addTask(projectId: string, i: TaskInput): Promise<SaveResu
   const parsed = taskInputSchema.safeParse(i);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const n = parsed.data;
-  const message = taskError(n, n.block, loaded.p, loaded.t, null);
+  const message = taskError(n, n.block, loaded.p, loaded.data, null);
   if (message) return { ok: false, message };
   // The id is assigned here, so that a block from the same save can point to the task
   const id = crypto.randomUUID();
   return saveChange(loaded, id, {
     tasks: [{ id, ...columns(n) }],
-    blocks: n.block ? [{ op: "add", task_id: id, ...slotColumns(n.block), timezone: loaded.t.timezone }] : [],
-    log: [`dodano: ${n.title}`, ...(n.block ? [`blok: ${n.title} ${blockLabel(n.block, loaded.t.today)}`] : [])],
+    blocks: n.block ? [{ op: "add", task_id: id, ...slotColumns(n.block), timezone: loaded.data.timezone }] : [],
+    log: [`dodano: ${n.title}`, ...(n.block ? [`blok: ${n.title} ${blockLabel(n.block, loaded.data.today)}`] : [])],
   });
 }
 
@@ -150,7 +150,7 @@ export async function saveTask(id: string, i: TaskInput, seen: { updatedAt: stri
   if (parsedSeen.data.updatedAt !== task.updatedAt) return { ok: false, message: "Zadanie zmieniło się w innym oknie. Odśwież stronę." };
   const slotChanged = !sameSlot(n.block, parsedSeen.data.block);
   if (slotChanged && !sameSlot(task.block, parsedSeen.data.block)) return { ok: false, message: BLOCK_CHANGED };
-  const message = taskError(n, slotChanged ? n.block : null, loaded.p, loaded.t, task);
+  const message = taskError(n, slotChanged ? n.block : null, loaded.p, loaded.data, task);
   if (message) return { ok: false, message };
   const blocks = slotChanged ? await blockOps(loaded, task, task.block, n.block) : [];
   if (!blocks) return { ok: false, message: BLAD_ZAPISU };
@@ -158,7 +158,7 @@ export async function saveTask(id: string, i: TaskInput, seen: { updatedAt: stri
   const before = columns(task);
   const changed = Object.fromEntries(Object.entries(columns(n)).filter(([k, v]) => v !== before[k as keyof typeof before]));
   if (blocks.length === 0 && Object.keys(changed).length === 0) return { ok: true, id, updatedAt: task.updatedAt };
-  const blockLog = blocks.length === 0 ? [] : [n.block ? `blok: ${n.title} ${blockLabel(n.block, loaded.t.today)}` : `zdjęto blok: ${n.title}`];
+  const blockLog = blocks.length === 0 ? [] : [n.block ? `blok: ${n.title} ${blockLabel(n.block, loaded.data.today)}` : `zdjęto blok: ${n.title}`];
   return saveChange(loaded, id, { tasks: [{ id, ...changed }], blocks, log: [...statusLog(loaded.p, task, n), ...blockLog] });
 }
 

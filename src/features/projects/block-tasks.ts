@@ -1,7 +1,7 @@
 "use server";
 
-// A task exists once and a `tasks` row only points to it: triggers from `20261223100000_projekty.sql` link the check and
-// the title. A task is in at most one upcoming block, so choosing it in another one moves the same row.
+// A task exists once and a `tasks` row only points to it: triggers from `20261223100000_projekty.sql` link the check
+// and the title. A task is in at most one upcoming block, so choosing it in another one moves the same row.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";

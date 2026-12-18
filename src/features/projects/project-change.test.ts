@@ -59,7 +59,7 @@ describe("entering \"W toku\"", () => {
     expect(after).toMatchObject({ change: { project: { status: "wip" }, blocks: [] }, notice: "due-passed" });
     expect(changeStatus(onHold({ due: "2026-11-16", plan: null }), "wip").notice).toBeNull();
     expect(changeStatus(onHold({ due: TODAY }), "wip")).toMatchObject({ change: { blocks: [{ until: TODAY }] }, notice: null });
-    // today's hour has passed, and tomorrow is already after the due date
+    // today's time has passed, and tomorrow is already after the due date
     expect(changeStatus(onHold({ due: TODAY, plan: { days: [2], startMin: 600 } }), "wip")).toMatchObject({ change: { blocks: [] }, notice: "due-passed" });
   });
 
@@ -161,7 +161,7 @@ describe("editing the series", () => {
     expect(edit(p, { due: "2027-01-10" }).lostTasks).toBe(0);
   });
 
-  it("other days, hour or length create the series anew, with the tasks of the old one", () => {
+  it("other days, time or length create the series anew, with the tasks of the old one", () => {
     const takenOver = { ...NEW_SERIES, from: "s1" };
     expect(edit(active(), { series: { days: [5, 1], startMin: 1140 } }).change.blocks).toEqual([END_SERIES, { ...takenOver, days: [1, 5], start_local: "2026-11-20T19:00" }]);
     expect(edit(active(), { series: { days: [2, 4], startMin: 1200 } }).change.blocks).toEqual([END_SERIES, { ...takenOver, start_local: "2026-11-17T20:00" }]);
@@ -192,11 +192,11 @@ describe("editing the series", () => {
     const { change, lostTasks } = edit(p, { series: { days: [2, 5], startMin: 1140 } });
     expect(lostTasks).toBe(2 + 4);
     expect(change.blocks![1]).toMatchObject({ skip: ["2026-11-19"] });
-    // the hour alone: all days stay
+    // the time alone: all days stay
     expect(edit({ ...p, seriesDays: p.seriesDays.slice(0, 3) }, { series: { days: [2, 4], startMin: 1200 } }).lostTasks).toBe(0);
   });
 
-  it("today's block whose new hour has already passed is lost together with its task", () => {
+  it("today's block whose new time has already passed is lost together with its task", () => {
     const p = active({ seriesDays: [seriesDay({ day: TODAY, foreign: 1 })] });
     expect(edit(p, { series: { days: [2, 4], startMin: 900 } })).toMatchObject({ lostTasks: 1, change: { blocks: [END_SERIES, { start_local: "2026-11-19T15:00" }] } });
   });

@@ -2,7 +2,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { firstPlanDay, planHits, type BusySlot } from "@/features/learn/course-model";
 import { formatClockTime } from "@/lib/time/timezones";
-import { DAYS as DAY_ABBREVIATIONS, dm, type SeriesPlan } from "./model";
+import { DAYS as DAYS_WITH_DOT, dm, type SeriesPlan } from "./model";
 
 const DAYS = ["", "pn", "wt", "śr", "czw", "pt", "sob", "niedz"];
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -18,7 +18,7 @@ export const NO_ROOM = " · do terminu nie ma już miejsca na stałe bloki";
 export const seriesLabel = (plan: SeriesPlan) => `${daysText(plan.days)}, ${clock(plan.startMin)}`;
 
 export const blockLabel = (b: { date: IsoDate; startMin: number; endMin: number }, today: IsoDate) =>
-  `${b.date === today ? "dziś " : `${DAY_ABBREVIATIONS[weekdayOf(b.date)]} ${dm(b.date)} · `}${clock(b.startMin)}–${clock(b.endMin)}`;
+  `${b.date === today ? "dziś " : `${DAYS_WITH_DOT[weekdayOf(b.date)]} ${dm(b.date)} · `}${clock(b.startMin)}–${clock(b.endMin)}`;
 
 export const seriesLength = (planHours: number, days: number) => Math.max(15, Math.round((planHours * 60) / Math.max(1, days) / 15) * 15);
 
@@ -27,7 +27,7 @@ export const seriesValid = (plan: SeriesPlan, planHours: number) => ({
   time: plan.startMin >= 0 && plan.startMin + seriesLength(planHours, plan.days.length) <= 1440,
 });
 
-// Today counts only when the hour is still ahead
+// Today counts only when the time is still ahead
 export const firstSeriesDay = (plan: SeriesPlan, from: IsoDate | null, today: IsoDate, nowMin: number) =>
   from !== null && from > today ? firstPlanDay({ ...plan, durationMin: 0 }, from, -1) : firstPlanDay({ ...plan, durationMin: 0 }, today, nowMin);
 

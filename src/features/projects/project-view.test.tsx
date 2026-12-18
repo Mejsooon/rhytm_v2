@@ -149,7 +149,7 @@ it("\"Zaplanuj blok\" leads to the calendar with the project only when the calen
   expect(screen.queryByRole("link", { name: "Zaplanuj blok" })).not.toBeInTheDocument();
 });
 
-it("the date and hour of a block in the readout are whole: \"15.12\" and \"09:00\"", () => {
+it("the date and time of a block in the readout are whole: \"15.12\" and \"09:00\"", () => {
   render(view(V3));
   expect(screen.getByRole("group", { name: "Termin" })).toHaveTextContent("15.12za 28 dni");
   expect(screen.getByRole("group", { name: "Następny blok" })).toHaveTextContent("09:00jutro");

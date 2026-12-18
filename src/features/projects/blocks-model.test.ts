@@ -43,7 +43,7 @@ describe("series description", () => {
 
   it("says from when and until when", () => {
     expect(text([2, 4], 1140, 3, { due: "2026-12-15" }).when).toBe("Co tydzień od 17.11 do 15.12 · termin wolny");
-    // today's hour has already passed
+    // today's time has already passed
     expect(text([2, 4], 900, 3).when).toBe("Co tydzień od 19.11 · termin wolny");
     expect(text([2, 4], 900, 3, { from: "2026-11-24" }).when).toBe("Co tydzień od 24.11 · termin wolny");
     expect(text([2, 4], 1140, 3, { active: false }).when).toBe("Co tydzień od startu projektu · termin wolny");

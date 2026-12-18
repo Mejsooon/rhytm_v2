@@ -410,7 +410,7 @@ describe("Edit project", () => {
     expect(screen.getByText(/^Wt, 23:00–23:30/)).toBeInTheDocument();
   });
 
-  it("finishing does not send the series, even with an incomplete hour", async () => {
+  it("finishing does not send the series, even with an incomplete time", async () => {
     const user = userEvent.setup();
     show(makeProject({ id: "a", plan: { days: [2], startMin: 1140 }, series: { days: [2], startMin: 1140, blockId: "s", durationMin: 180, until: null, ended: false, firstDay: "2026-11-03" } }));
     await user.clear(field("Godzina bloków"));
@@ -462,7 +462,7 @@ describe("Edit project", () => {
     expect(projectActions.changeProject).toHaveBeenCalledTimes(1);
   });
 
-  it("a series hour changed in the calendar to a late one does not block saving other fields", async () => {
+  it("a series time changed in the calendar to a late one does not block saving other fields", async () => {
     const user = userEvent.setup();
     const s = { days: [2], startMin: 1380 };
     show(makeProject({ id: "a", plan: s, series: { ...s, blockId: "s", durationMin: 30, until: null, ended: false, firstDay: "2026-11-03" } }));

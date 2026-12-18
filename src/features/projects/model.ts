@@ -57,6 +57,7 @@ export type Project = {
   repo: string;
   description: string;
   planHours: number;
+  // ascending: which plan applied from when
   planHistory: { from: IsoDate; h: number }[];
   // a series from the calendar, only for "wip"; ended: it reached the project due date and has no future occurrences
   series: (SeriesPlan & { blockId: string; durationMin: number; until: IsoDate | null; ended: boolean; firstDay: IsoDate }) | null;
@@ -260,14 +261,15 @@ export function deadlines(d: ProjectsData): { date: IsoDate; title: string; sub:
     .slice(0, 5);
 }
 
+// From the start of day `from` to the end of day `to`
 export type Axis = { from: IsoDate; to: IsoDate };
 // The place on the axis in %, clamped to its ends; shift: part of a day (0.5 = noon, 1 = end of the day)
 export const axisPct = (a: Axis, date: IsoDate, shift = 0): number =>
   Math.max(0, Math.min(100, ((daysBetween(a.from, date) + shift) / (daysBetween(a.from, a.to) + 1)) * 100));
 
 const firstOfMonth = (date: IsoDate, months: number): IsoDate => {
-  const [r, m] = date.split("-").map(Number);
-  return new Date(Date.UTC(r, m - 1 + months, 1)).toISOString().slice(0, 10);
+  const [year, month] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + months, 1)).toISOString().slice(0, 10);
 };
 export const timelineAxis = (today: IsoDate): Axis => ({ from: firstOfMonth(today, 0), to: addDays(firstOfMonth(today, 4), -1) });
 export const timelineMonths = (today: IsoDate): { label: string; left: number }[] =>

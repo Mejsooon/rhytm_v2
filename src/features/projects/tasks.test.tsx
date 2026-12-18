@@ -403,7 +403,7 @@ describe("Task dialog", () => {
     expect(taskActions.saveTask).toHaveBeenCalledExactlyOnceWith("t15", expect.objectContaining({ status: "done" }), { updatedAt: OK.updatedAt, block: null });
   });
 
-  it("a block in the past, a bad hour and an empty name stop the save", async () => {
+  it("a block in the past, a bad time and an empty name stop the save", async () => {
     const user = userEvent.setup();
     render(view({ ...V3, tasks: V3.tasks.map((t) => (t.id === "t7" ? { ...t, block: { ...t.block!, date: "2026-11-17", startMin: 1000, endMin: 1060 } } : t)) }));
     await open(user);
@@ -453,7 +453,7 @@ describe("Task dialog", () => {
 });
 
 describe("Deleting", () => {
-  it("disappears from the dialog at once, undo calls undoProject, and a refusal is shown", async () => {
+  it("a task deleted from its dialog disappears at once, undo calls undoProject, and a refusal is shown", async () => {
     const user = userEvent.setup();
     const saving = deferred();
     taskActions.deleteTask.mockReturnValueOnce(saving.promise);

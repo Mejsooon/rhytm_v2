@@ -1,5 +1,5 @@
-// A mirror of the rules from the migration `20261223100000_projekty.sql`. What depends on the saved project (a long name, a past due
-// date, the repo, milestones, the series) is checked by the actions.
+// A mirror of the rules from the migration `20261223100000_projekty.sql`. What depends on the saved project (a long
+// name, a past due date, the repo, milestones, the series) is checked by the actions.
 import { z } from "zod";
 
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
@@ -12,6 +12,7 @@ export const BAD_TIME = "Wpisz godzinę jako gg:mm. Blok musi skończyć się pr
 export const AREA_TAKEN = "Taki obszar już jest.";
 
 export const BAD_REPO = "Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji.";
+// Only for a new project; editing just forbids spaces
 export const repoOk = (r: string) => /^[\w.-]+(\/[\w.-]+)?$/.test(r) || /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(r);
 
 const integer = (min: number, max: number, error: string) => z.number(error).int(error).min(min, error).max(max, error);

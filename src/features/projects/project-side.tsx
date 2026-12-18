@@ -20,7 +20,7 @@ const LINK = "ml-auto rounded-sm font-sans text-[13px] font-medium text-[#3f7350
 const LEGEND = "flex gap-3.5 px-6 pt-3 pb-4 font-mono text-[11px] leading-5 tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase *:inline-flex *:items-center *:gap-1.5";
 const EMPTY = "m-0 px-6 pt-3 pb-4 text-[13px] leading-[18px] text-[#52525b]";
 export const CONDITION_COLOR: Record<Condition["key"], string> = { ok: "#3f7350", all: "#3f7350", done: "#3f7350", risk: "#c2410c", late: "#b42318", new: "#2643a8", none: "#52525b" };
-const NEAREST = 6;
+const NEAREST_LIMIT = 6;
 
 const hoursText = (min: number) => `${decimal(min / 60)} h`;
 
@@ -125,7 +125,7 @@ function WorkTime({ p }: { p: Project }) {
 
 function Blocks({ data, p }: { data: ProjectsData; p: Project }) {
   const total = p.future.reduce((a, b) => a + b.endMin - b.startMin, 0);
-  const rest = p.future.length - NEAREST;
+  const rest = p.future.length - NEAREST_LIMIT;
   const clock = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, data.clock);
   const clockRange = (b: { startMin: number; endMin: number }) => `${clock(b.startMin)}–${clock(b.endMin)}`;
 
@@ -138,7 +138,7 @@ function Blocks({ data, p }: { data: ProjectsData; p: Project }) {
         <p className={EMPTY}>Brak zaplanowanych bloków.</p>
       ) : (
         <ol className="m-0 flex list-none flex-col gap-1 px-6 pt-2 pb-3">
-          {p.future.slice(0, NEAREST).map((b, i) => (
+          {p.future.slice(0, NEAREST_LIMIT).map((b, i) => (
             <li
               key={`${b.blockId} ${b.date} ${b.startMin}`}
               className="-mx-2 grid animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both] grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-[#fafafa]"
@@ -199,14 +199,14 @@ function ConditionCard({ data, p, onEdit }: { data: ProjectsData; p: Project; on
       ? "—"
       : `${decimal(c.pace)} zad./tydz.`;
   const windowFrom = windowStart(c, today);
-  const finished = p.finishedOn ? `oddany ${dm(p.finishedOn)}` : "oddany";
+  const finishedText = p.finishedOn ? `oddany ${dm(p.finishedOn)}` : "oddany";
   const rows: [name: string, value: string, colored?: boolean][] = [
     ["Tempo", pace],
     // Before the start the pace window lies in the future
     ...(windowFrom <= today ? [[`Zamknięte od ${dm(windowFrom)}`, String(c.closed)] as [string, string]] : []),
     [c.key === "done" && c.open ? "Pominięte" : "Zostało", plPlural(c.open, "zadanie", "zadania", "zadań")],
     ["Prognoza końca", c.forecast ? `${dm(c.forecast)} · ${relDays(daysBetween(today, c.forecast))}` : "—", c.forecast !== null],
-    ["Termin", p.due ? `${dm(p.due)} · ${c.key === "done" ? finished : relDays(daysBetween(today, p.due))}` : "—"],
+    ["Termin", p.due ? `${dm(p.due)} · ${c.key === "done" ? finishedText : relDays(daysBetween(today, p.due))}` : "—"],
     ["Zapas", rated ? slackText(c.slack) : "—", rated],
   ];
 

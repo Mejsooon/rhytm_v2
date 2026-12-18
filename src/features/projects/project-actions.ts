@@ -154,7 +154,7 @@ export async function changeProject(id: string, ch: ProjectChange, seenUpdatedAt
 
   const { change, lostTasks, notice } = projectChange(p, parsed.data, data);
   if (Object.keys(change).length === 0) return { ok: true, id, updatedAt: p.updatedAt };
-  // The remembered hour may come from the calendar, where the block was shorter than the plan
+  // The remembered time may come from the calendar, where the block was shorter than the plan
   if (change.blocks?.some((b) => b.op === "series" && Number(b.start_local.slice(11, 13)) * 60 + Number(b.start_local.slice(14, 16)) + b.duration_min > 1440))
     return { ok: false, message: "Stały blok wyszedłby za północ. Zmień jego godzinę w „Edytuj”." };
   if (lostTasks > acceptLost) return { ok: false, message: `Z Kalendarza zniknęłyby Twoje zadania wpisane do tych bloków: ${lostTasks}.`, confirmLost: lostTasks };

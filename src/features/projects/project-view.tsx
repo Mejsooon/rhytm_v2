@@ -47,8 +47,8 @@ function rememberFinish(id: string) {
   toFinish = { id, at: Date.now() };
 }
 
-// A project from loadProjects(…, id) is the only one in the data. taskId: from `?zadanie=`, the dialog of that task opens
-// right away
+// A project from loadProjects(…, id) is the only one in the data. taskId: from `?zadanie=`, the dialog of that task
+// opens right away
 export function ProjectView({ data: serverData, taskId = null }: { data: ProjectsData; taskId?: string | null }) {
   const router = useRouter();
   const { projects, pending, question, change, save } = useProjectSave(serverData);
