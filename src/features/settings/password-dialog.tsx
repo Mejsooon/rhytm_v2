@@ -49,7 +49,7 @@ export function PasswordDialog({
   const [repeat, setRepeat] = React.useState("");
   const [tried, setTried] = React.useState(false);
   const [error, setError] = React.useState<{ text: string; current: boolean } | null>(null);
-  const { pending, zapisz: saveRef } = useSave();
+  const { pending, save } = useSave();
   const id = React.useId();
 
   const score = strength(next);
@@ -68,7 +68,7 @@ export function PasswordDialog({
     if (!current) return document.getElementById(`${id}-0`)?.focus();
     if (tooShort || tooWeak || next === current) return document.getElementById(`${id}-1`)?.focus();
     if (repeat !== next) return document.getElementById(`${id}-2`)?.focus();
-    const result = await saveRef(() => onSubmit(current, next));
+    const result = await save(() => onSubmit(current, next));
     if (!result) return;
     setCurrent("");
     if (result.ok) {
@@ -91,7 +91,7 @@ export function PasswordDialog({
         autoComplete={nr === 0 ? "current-password" : "new-password"}
         value={value}
         aria-invalid={notice !== "" || undefined}
-        aria-describedby={cn(notice && `${id}-b${nr}`, nr === 1 && `${id}-sila`) || undefined}
+        aria-describedby={cn(notice && `${id}-b${nr}`, nr === 1 && `${id}-strength`) || undefined}
         onChange={(e) => {
           set(e.target.value);
           setError(null);
@@ -137,7 +137,7 @@ export function PasswordDialog({
                 <i key={i} className="h-1 rounded-[2px] transition-colors duration-300" style={{ background: next && i < Math.max(1, score) ? COLORS[Math.max(1, score)] : COLORS[0] }} />
               ))}
             </span>
-            <span id={`${id}-sila`} aria-live="polite" className="flex justify-between gap-3 text-xs text-muted-foreground">
+            <span id={`${id}-strength`} aria-live="polite" className="flex justify-between gap-3 text-xs text-muted-foreground">
               <span>{!next ? "Wpisz nowe hasło" : tooShort ? `Za krótkie, min. ${min} znaków` : strengthLabels[score]}</span>
               <span className="font-mono text-[11px] tabular-nums">{next.length} zn.</span>
             </span>

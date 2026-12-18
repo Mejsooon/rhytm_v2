@@ -53,7 +53,7 @@ export function BookDialog({
   const [dodane, setDodane] = useState<Genre[]>([]);
   const [proba, setProba] = useState(false);
   const [blad, setBlad] = useState("");
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
   const undoToast = useUndoToast();
 
   const gatunki = [...data.genres, ...dodane.filter((d) => !data.genres.some((g) => g.id === d.id))];

@@ -39,7 +39,7 @@ export function AreaForm({
   const [nazwa, setNazwa] = useState(area?.name ?? "");
   const [proba, setProba] = useState(false);
   const [bladSerwera, setBladSerwera] = useState("");
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
 
   const wpisana = nazwa.trim();
   const zajeta = areas.some((a) => a.id !== area?.id && a.name.toLowerCase() === wpisana.toLowerCase());

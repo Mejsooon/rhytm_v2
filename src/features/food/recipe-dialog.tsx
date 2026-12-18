@@ -56,7 +56,7 @@ export function RecipeDialog({
   const [nowyProdukt, setNowyProdukt] = useState<string | null>(null);
   const [proba, setProba] = useState(false);
   const [blad, setBlad] = useState("");
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
   const undoToast = useUndoToast();
 
   // Po dodaniu składnika fokus idzie na jego ilość

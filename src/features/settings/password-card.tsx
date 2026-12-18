@@ -23,7 +23,7 @@ export function PasswordCard({ hasPassword, email }: { hasPassword: boolean; ema
   React.useLayoutEffect(() => () => setDialogOpen(false), []);
   const [changed, setChanged] = React.useState(false);
   // The Google variant: the result of sending the link
-  const [linkResult, setLink] = React.useState<{ ok: boolean; text: string } | null>(null);
+  const [linkResult, setLinkResult] = React.useState<{ ok: boolean; text: string } | null>(null);
   const [sending, setSending] = React.useState(false);
   // The Turnstile token works once: after every attempt the widget takes a new one
   const [attempts, setAttempts] = React.useState(0);
@@ -31,12 +31,12 @@ export function PasswordCard({ hasPassword, email }: { hasPassword: boolean; ema
   if (!hasPassword) {
     const sendLink = async (token: string | null) => {
       setSending(true);
-      setLink(null);
+      setLinkResult(null);
       try {
         const result = await sendSetPasswordLink(token);
-        setLink(result.ok ? { ok: true, text: `Link wysłany na ${result.email}.` } : { ok: false, text: result.message });
+        setLinkResult(result.ok ? { ok: true, text: `Link wysłany na ${result.email}.` } : { ok: false, text: result.message });
       } catch {
-        setLink({ ok: false, text: "Nie udało się wysłać linku. Spróbuj ponownie." });
+        setLinkResult({ ok: false, text: "Nie udało się wysłać linku. Spróbuj ponownie." });
       } finally {
         setSending(false);
         setAttempts((n) => n + 1);

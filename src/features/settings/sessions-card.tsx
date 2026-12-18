@@ -51,13 +51,13 @@ export function SessionsCard({
     ? []
     : sessions.filter((s) => !s.current && !removed.includes(s.id));
   // A list without the current one (a JWT without session_id): it is unknown which row is this browser, so no row gets
-  // "Wyloguj" (the database would refuse anyway: brak_sesji)
+  // "Wyloguj" (the database would refuse anyway: `brak_sesji`)
   const unrecognized =
     sessions.length > 0 && !sessions.some((s) => s.current);
   // After a read error it is unknown whether there are other sessions, so the button stays enabled
   const noOthers = others.length === 0 && (!loadError || allOthersOut);
 
-  // Polish plural: 1 aktywna sesja, 2–4 aktywne sesje (not 12–14), otherwise aktywnych sesji. Without recognition the
+  // Polish plural: "1 aktywna sesja", "2–4 aktywne sesje" (not 12–14), otherwise "aktywnych sesji". Without recognition the
   // current one is one of the list's rows, so it is not counted twice
   const n = unrecognized ? Math.max(1, others.length) : others.length + 1;
   const figure =
@@ -88,7 +88,7 @@ export function SessionsCard({
     .toISOString()
     .slice(0, 10);
 
-  async function signOutAll() {
+  async function signOutOthers() {
     if (noOthers || working) return;
     setWorking(true);
     try {
@@ -175,7 +175,7 @@ export function SessionsCard({
         }
         tone={notice ? (notice.ok ? "ok" : "bad") : loadError ? "bad" : undefined}
       >
-        <Button variant="outline" className={BTN_S} disabled={noOthers || working} onClick={() => void signOutAll()}>
+        <Button variant="outline" className={BTN_S} disabled={noOthers || working} onClick={() => void signOutOthers()}>
           Wyloguj wszystkie inne
         </Button>
       </Foot>

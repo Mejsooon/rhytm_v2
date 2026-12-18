@@ -1,6 +1,6 @@
 "use client";
 
-// The delete account card: a three-stage timeline and a dialog confirmed with the word USUŃ. The account can be
+// The delete account card: a three-stage timeline and a dialog confirmed with the word "USUŃ". The account can be
 // restored for 30 days (decision C2).
 import * as React from "react";
 import { unstable_rethrow } from "next/navigation";
@@ -36,7 +36,7 @@ export function DeleteAccountCard() {
     setError(null);
     startTransition(async () => {
       try {
-        // Success ends with a redirect to /logowanie?konto=usuniete
+        // Success ends with a redirect to `/logowanie?konto=usuniete`
         const result = await requestAccountDeletion(word);
         if (result && !result.ok) setError(result.message);
       } catch (e) {

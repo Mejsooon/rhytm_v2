@@ -124,7 +124,7 @@ export function TermForm({
   const [godzina, setGodzina] = useState(value && value.startMin !== null ? hhmm(value.startMin) : "");
   const [proba, setProba] = useState(false);
   const [bladSerwera, setBladSerwera] = useState("");
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
   const otwarty = useRef(false);
   useEffect(() => {
     otwarty.current = true;

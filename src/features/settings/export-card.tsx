@@ -39,13 +39,13 @@ export function ExportCard() {
   let last: string | null = null;
   try {
     const at = (JSON.parse(stored ?? "null") as { at?: unknown } | null)?.at;
-    const data = typeof at === "string" ? new Date(at) : null;
-    if (data && !Number.isNaN(data.getTime()))
+    const date = typeof at === "string" ? new Date(at) : null;
+    if (date && !Number.isNaN(date.getTime()))
       last = new Intl.DateTimeFormat("pl-PL", {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
-      }).format(data);
+      }).format(date);
   } catch {
     last = null;
   }

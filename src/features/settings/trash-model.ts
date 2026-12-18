@@ -90,9 +90,9 @@ export function trashItems(d: TrashData, o: { symbol: string; clock: "24" | "12"
 export const daysLeft = (deletedAt: string, now: number) => Math.max(0, DAYS_IN_TRASH - Math.floor((now - Date.parse(deletedAt)) / DAY_MS));
 export const leftLabel = (n: number) => (n === 0 ? "dziś w nocy" : n === 1 ? "jutro" : `za ${n} dni`);
 
-export type TrashFilter = { module: TrashModule | "all"; query: string };
+export type TrashFilter = { module: TrashModule | "all"; logEntry: string };
 export function filterTrash(items: TrashItem[], f: TrashFilter): TrashItem[] {
-  const q = f.query.trim().toLocaleLowerCase("pl");
+  const q = f.logEntry.trim().toLocaleLowerCase("pl");
   return items.filter((i) => (f.module === "all" || i.module === f.module) && (!q || `${i.title}\n${i.detail}`.toLocaleLowerCase("pl").includes(q)));
 }
 

@@ -34,7 +34,7 @@ const NOW = "2026-12-16T12:00:00.000Z";
 const HABIT: TrashItem = { id: "n", kind: "habit", module: "nawyki", title: "Medytacja", detail: "Nawyk · 41 wpisów", inside: 41, deletedAt: "2026-11-18T10:00:00Z" };
 const DATABASE: TrashItem = { id: "b", kind: "database", module: "strony", title: "Filmy", detail: "Baza danych · Strona · Dom", inside: 5, deletedAt: "2026-12-10T10:00:00Z" };
 const show = (items = [HABIT, DATABASE]) => render(<TrashView items={items} restored={{ count: 0, last: null }} now={NOW} />);
-const buttonClass = (name: string) => screen.getByRole("button", { name });
+const button = (name: string) => screen.getByRole("button", { name });
 
 describe("trash", () => {
   const user = userEvent.setup();
@@ -42,7 +42,7 @@ describe("trash", () => {
 
   it("restores at once, and \"Cofnij\" deletes again and erases the log entry", async () => {
     show();
-    await user.click(buttonClass("Przywróć: Medytacja"));
+    await user.click(button("Przywróć: Medytacja"));
     expect(actions.trash.restoreTrashItem).toHaveBeenCalledWith("n");
     expect(screen.queryByText("Medytacja")).not.toBeInTheDocument();
     expect(actions.trash.noteRestore).toHaveBeenCalledWith("Medytacja");
@@ -53,44 +53,44 @@ describe("trash", () => {
   });
 
   it("a restore error returns the item and shows the reason; a plan limit opens the dialog instead of a message", async () => {
-    const dialogOpen = vi.fn();
-    window.addEventListener("rhytm:limit", dialogOpen);
+    const dialog = vi.fn();
+    window.addEventListener("rhytm:limit", dialog);
     actions.doc.restoreDatabase.mockResolvedValueOnce({ ok: false, message: "Najpierw przywróć stronę." });
     show();
-    await user.click(buttonClass("Przywróć: Filmy"));
+    await user.click(button("Przywróć: Filmy"));
     expect(actions.toast.error).toHaveBeenCalledWith("Najpierw przywróć stronę.");
-    expect(buttonClass("Przywróć: Filmy")).toBeInTheDocument();
+    expect(button("Przywróć: Filmy")).toBeInTheDocument();
     expect(actions.trash.noteRestore).not.toHaveBeenCalled();
 
     actions.doc.restoreDatabase.mockResolvedValueOnce({ ok: false, message: "limit", limit: "pages" });
-    await user.click(buttonClass("Przywróć: Filmy"));
-    expect(dialogOpen).toHaveBeenCalledOnce();
+    await user.click(button("Przywróć: Filmy"));
+    expect(dialog).toHaveBeenCalledOnce();
     expect(actions.toast.error).toHaveBeenCalledOnce();
-    window.removeEventListener("rhytm:limit", dialogOpen);
+    window.removeEventListener("rhytm:limit", dialog);
   });
 
   it("deletes forever only after confirmation", async () => {
     show();
-    await user.click(buttonClass("Usuń na zawsze: Filmy"));
-    const dialogOpen = screen.getByRole("alertdialog");
-    expect(dialogOpen).toHaveTextContent("razem ze wszystkimi wierszami");
+    await user.click(button("Usuń na zawsze: Filmy"));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("razem ze wszystkimi wierszami");
     expect(actions.doc.deleteDatabaseForever).not.toHaveBeenCalled();
-    await user.click(within(dialogOpen).getByRole("button", { name: "Usuń na zawsze" }));
+    await user.click(within(dialog).getByRole("button", { name: "Usuń na zawsze" }));
     expect(actions.doc.deleteDatabaseForever).toHaveBeenCalledWith("b");
     expect(screen.queryByText("Filmy")).not.toBeInTheDocument();
   });
 
   it("empties after typing \"OPRÓŻNIJ\", with the moment the screen loaded", async () => {
     show();
-    await user.click(buttonClass("Opróżnij kosz"));
-    const dialogOpen = screen.getByRole("dialog");
-    const confirm = within(dialogOpen).getByRole("button", { name: "Opróżnij kosz" });
+    await user.click(button("Opróżnij kosz"));
+    const dialog = screen.getByRole("dialog");
+    const confirm = within(dialog).getByRole("button", { name: "Opróżnij kosz" });
     expect(confirm).toBeDisabled();
-    await user.type(within(dialogOpen).getByRole("textbox"), "coś innego{Enter}");
-    expect(within(dialogOpen).getByRole("alert")).toBeInTheDocument();
+    await user.type(within(dialog).getByRole("textbox"), "coś innego{Enter}");
+    expect(within(dialog).getByRole("alert")).toBeInTheDocument();
     expect(actions.trash.emptyTrash).not.toHaveBeenCalled();
-    await user.clear(within(dialogOpen).getByRole("textbox"));
-    await user.type(within(dialogOpen).getByRole("textbox"), "opróżnij");
+    await user.clear(within(dialog).getByRole("textbox"));
+    await user.type(within(dialog).getByRole("textbox"), "opróżnij");
     await user.click(confirm);
     expect(actions.trash.emptyTrash).toHaveBeenCalledWith(NOW);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -101,13 +101,13 @@ describe("trash", () => {
     await user.click(screen.getByRole("tab", { name: /Strony/ }));
     expect(screen.queryByRole("button", { name: "Przywróć: Medytacja" })).not.toBeInTheDocument();
     await user.type(screen.getByRole("searchbox"), "xyz");
-    await user.click(buttonClass("Wyczyść filtry"));
-    expect(buttonClass("Przywróć: Medytacja")).toBeInTheDocument();
+    await user.click(button("Wyczyść filtry"));
+    expect(button("Przywróć: Medytacja")).toBeInTheDocument();
   });
 
   it("an empty trash cannot be emptied", () => {
     show([]);
-    expect(buttonClass("Opróżnij kosz")).toBeDisabled();
+    expect(button("Opróżnij kosz")).toBeDisabled();
     expect(screen.getByText("Nic tu nie leży")).toBeInTheDocument();
   });
 });

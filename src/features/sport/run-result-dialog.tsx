@@ -93,7 +93,7 @@ export function RunResultDialog({
   const [notatka, setNotatka] = useState(item.note ?? "");
   const [proba, setProba] = useState(false);
   const [blad, setBlad] = useState("");
-  const { pending, zapisz: wyslij } = useSave(flush);
+  const { pending, save: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
   const km = parseKm(dystans);

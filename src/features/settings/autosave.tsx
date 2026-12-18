@@ -85,7 +85,7 @@ export function useAutosave<T extends object>(saved: T, save: (patch: Partial<T>
     if (flushing.current) return;
     savedRef.current = saved;
     setValue({ ...saved, ...pending.current });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- serwer przy każdym renderze tworzy nowy obiekt, liczy się treść
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the server makes a new object on every render, only the content counts
   }, [key]);
 
   const submit = React.useCallback(async () => {

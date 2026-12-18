@@ -47,7 +47,7 @@ export function ImportDialog({
 }) {
   const router = useRouter();
   const undoToast = useUndoToast();
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
   const plikRef = useRef<HTMLInputElement>(null);
   const [krok, setKrok] = useState(0);
   const [plik, setPlik] = useState<{ nazwa: string; wyciag: Statement } | null>(null);

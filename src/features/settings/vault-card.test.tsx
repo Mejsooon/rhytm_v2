@@ -131,14 +131,14 @@ describe("VaultCard", () => {
   const status = (text: string) => waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent(text), { timeout: 10000 });
   const click = (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) => user.click(screen.getByRole("button", { name }));
   async function fill(user: ReturnType<typeof userEvent.setup>, current: string, next: string) {
-    const dialogOpen = within(screen.getByRole("dialog"));
-    await user.clear(dialogOpen.getByLabelText("Obecne hasło główne"));
-    await user.type(dialogOpen.getByLabelText("Obecne hasło główne"), current);
+    const dialog = within(screen.getByRole("dialog"));
+    await user.clear(dialog.getByLabelText("Obecne hasło główne"));
+    await user.type(dialog.getByLabelText("Obecne hasło główne"), current);
     for (const field of ["Nowe hasło główne", "Powtórz"]) {
-      await user.clear(dialogOpen.getByLabelText(field));
-      await user.type(dialogOpen.getByLabelText(field), next);
+      await user.clear(dialog.getByLabelText(field));
+      await user.type(dialog.getByLabelText(field), next);
     }
-    await user.click(dialogOpen.getByRole("button", { name: "Zmień hasło główne" }));
+    await user.click(dialog.getByRole("button", { name: "Zmień hasło główne" }));
   }
 
   it("lock and clipboard: saved at once, an error reverts the choice", async () => {
@@ -250,10 +250,10 @@ describe("VaultCard", () => {
     const user = userEvent.setup();
     await mount();
     await click(user, "Zresetuj sejf…");
-    const dialogOpen = within(screen.getByRole("alertdialog"));
+    const dialog = within(screen.getByRole("alertdialog"));
     getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
-    await user.type(dialogOpen.getByRole("textbox"), "RESETUJ");
-    await user.click(dialogOpen.getByRole("button", { name: /Zresetuj/ }));
+    await user.type(dialog.getByRole("textbox"), "RESETUJ");
+    await user.click(dialog.getByRole("button", { name: /Zresetuj/ }));
     expect(await screen.findByRole("button", { name: "Ustaw sejf" })).toBeInTheDocument();
   });
 

@@ -106,7 +106,7 @@ export function RunDialog({
   // Brakujący dystans pokazujemy dopiero po próbie zapisu
   const [proba, setProba] = useState(false);
   const [zSerwera, setZSerwera] = useState<{ field?: keyof RunInput; message: string } | null>(null);
-  const { pending, zapisz: wyslij } = useSave(flush);
+  const { pending, save: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
   const bezCzasu = czas.trim() === "" && !result;

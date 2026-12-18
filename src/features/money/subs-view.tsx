@@ -315,7 +315,7 @@ export function SubsView({
 // Usunięta trafia do Kosza, a „Cofnij” ją przywraca; „Wstrzymaj” to wyjście bez usuwania
 function DeleteDialog({ sub, onClose }: { sub: Subscription; onClose: () => void }) {
   const [blad, setBlad] = useState("");
-  const { pending, zapisz } = useSave();
+  const { pending, save: zapisz } = useSave();
   const undoToast = useUndoToast();
 
   async function wstrzymaj() {

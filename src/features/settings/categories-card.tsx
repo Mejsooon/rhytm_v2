@@ -51,8 +51,8 @@ export function CategoriesCard({
 
   const [error, setError] = React.useState("");
   const [dialog, setDialog] = React.useState<
-    | { kind: "edycja"; category: SettingsCategory }
-    | { kind: "usun"; category: SettingsCategory }
+    | { kind: "edit"; category: SettingsCategory }
+    | { kind: "delete"; category: SettingsCategory }
     | null
   >(null);
   // The dialog lies above the route, and Next hides the route with its state, so it is closed here when the screen is
@@ -68,11 +68,11 @@ export function CategoriesCard({
 
   // Swapping with the neighbor shows at once; on an error the previous order comes back
   async function move(id: string, dir: -1 | 1) {
-    const beforeUnload = list;
-    const i = beforeUnload.findIndex((k) => k.id === id);
+    const previous = list;
+    const i = previous.findIndex((k) => k.id === id);
     const j = i + dir;
-    if (i < 0 || j < 0 || j >= beforeUnload.length) return;
-    const after = [...beforeUnload];
+    if (i < 0 || j < 0 || j >= previous.length) return;
+    const after = [...previous];
     [after[i], after[j]] = [after[j], after[i]];
     setError("");
     setList(after);
@@ -86,17 +86,17 @@ export function CategoriesCard({
       };
     }
     if (!result.ok) {
-      setList(beforeUnload);
+      setList(previous);
       setError(result.message);
     }
   }
 
   // Hiding also shows at once, reverted on an error
   async function toggleHidden(k: SettingsCategory) {
-    const beforeUnload = list;
+    const previous = list;
     setError("");
     setList(
-      beforeUnload.map((x) => (x.id === k.id ? { ...x, hidden: !k.hidden } : x)),
+      previous.map((x) => (x.id === k.id ? { ...x, hidden: !k.hidden } : x)),
     );
     let result;
     try {
@@ -108,7 +108,7 @@ export function CategoriesCard({
       };
     }
     if (!result.ok) {
-      setList(beforeUnload);
+      setList(previous);
       setError(result.message);
     }
   }
@@ -191,7 +191,7 @@ export function CategoriesCard({
                 <button
                   type="button"
                   title="Zmień nazwę i kolor"
-                  onClick={() => setDialog({ kind: "edycja", category: k })}
+                  onClick={() => setDialog({ kind: "edit", category: k })}
                   className={cn(
                     "max-w-full cursor-pointer self-start truncate rounded-[4px] border-0 bg-transparent p-0 text-left text-sm leading-5 font-medium text-foreground outline-none hover:underline focus-visible:shadow-focus",
                     k.hidden && "text-muted-foreground",
@@ -213,7 +213,7 @@ export function CategoriesCard({
                   className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-[#b42318]"
                   onClick={() => {
                     setDeleteError("");
-                    setDialog({ kind: "usun", category: k });
+                    setDialog({ kind: "delete", category: k });
                   }}
                 >
                   <Trash2 aria-hidden="true" className="size-3.5" />
@@ -247,7 +247,7 @@ export function CategoriesCard({
             maxLength={30}
             value={newName}
             aria-invalid={newError !== "" || undefined}
-            aria-describedby={newError ? `${id}-nowa` : undefined}
+            aria-describedby={newError ? `${id}-new` : undefined}
             onChange={(e) => {
               setNewName(e.target.value);
               setNewError("");
@@ -255,7 +255,7 @@ export function CategoriesCard({
             className={cn(POLE, "w-full font-sans")}
           />
           {newError && (
-            <p id={`${id}-nowa`} role="alert" className={FERR}>
+            <p id={`${id}-new`} role="alert" className={FERR}>
               {newError}
             </p>
           )}
@@ -266,7 +266,7 @@ export function CategoriesCard({
         </Button>
       </form>
 
-      {dialog?.kind === "edycja" && (
+      {dialog?.kind === "edit" && (
         <CategoryDialog
           // A new key when the category changes, so that the form starts with its values
           key={dialog.category.id}
@@ -276,7 +276,7 @@ export function CategoriesCard({
           onCancel={() => setDialog(null)}
         />
       )}
-      {dialog?.kind === "usun" && (
+      {dialog?.kind === "delete" && (
         <SportDialog
           alert
           kk=":: Kalendarz · kategorie"

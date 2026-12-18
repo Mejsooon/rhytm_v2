@@ -101,22 +101,22 @@ describe("account dialogs", () => {
     actions.account.changePassword.mockResolvedValueOnce({ ok: false, message: "Obecne hasło jest nieprawidłowe." });
     render(<PasswordCard hasPassword email="a@test.pl" />);
     await user.click(screen.getByRole("button", { name: "Zmień hasło…" }));
-    const dialogOpen = screen.getByRole("dialog");
-    const submit = within(dialogOpen).getByRole("button", { name: "Zmień hasło" });
-    await user.type(within(dialogOpen).getByLabelText("Obecne hasło"), "stare");
-    await user.type(within(dialogOpen).getByLabelText("Nowe hasło"), "NoweHaslo123");
-    await user.type(within(dialogOpen).getByLabelText("Powtórz nowe"), "Inne");
+    const dialog = screen.getByRole("dialog");
+    const submit = within(dialog).getByRole("button", { name: "Zmień hasło" });
+    await user.type(within(dialog).getByLabelText("Obecne hasło"), "stare");
+    await user.type(within(dialog).getByLabelText("Nowe hasło"), "NoweHaslo123");
+    await user.type(within(dialog).getByLabelText("Powtórz nowe"), "Inne");
     await user.click(submit);
-    expect(dialogOpen).toHaveTextContent("Hasła się różnią.");
+    expect(dialog).toHaveTextContent("Hasła się różnią.");
     expect(actions.account.changePassword).not.toHaveBeenCalled();
 
-    await user.clear(within(dialogOpen).getByLabelText("Powtórz nowe"));
-    await user.type(within(dialogOpen).getByLabelText("Powtórz nowe"), "NoweHaslo123");
+    await user.clear(within(dialog).getByLabelText("Powtórz nowe"));
+    await user.type(within(dialog).getByLabelText("Powtórz nowe"), "NoweHaslo123");
     await user.click(submit);
-    expect(within(dialogOpen).getByLabelText("Obecne hasło")).toHaveAccessibleDescription("Obecne hasło jest nieprawidłowe.");
-    expect(within(dialogOpen).getByLabelText("Obecne hasło")).toHaveValue("");
+    expect(within(dialog).getByLabelText("Obecne hasło")).toHaveAccessibleDescription("Obecne hasło jest nieprawidłowe.");
+    expect(within(dialog).getByLabelText("Obecne hasło")).toHaveValue("");
 
-    await user.type(within(dialogOpen).getByLabelText("Obecne hasło"), "dobre");
+    await user.type(within(dialog).getByLabelText("Obecne hasło"), "dobre");
     await user.click(submit);
     expect(actions.account.changePassword).toHaveBeenLastCalledWith({ current: "dobre", next: "NoweHaslo123", repeat: "NoweHaslo123" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

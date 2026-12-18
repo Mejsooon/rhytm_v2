@@ -52,7 +52,7 @@ export function SubscriptionDialog({
   // Błędy pól świecą dopiero po próbie zapisu
   const [proba, setProba] = useState(false);
   const [blad, setBlad] = useState("");
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
   const undoToast = useUndoToast();
 
   const wpisana = parseAmount(cena);

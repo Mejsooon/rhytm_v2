@@ -95,7 +95,7 @@ export function TaskDialog({
   const [doGodziny, setDoGodziny] = useState(hhmm(t?.block?.endMin ?? 1200));
   const [proba, setProba] = useState(false);
   const [blad, setBlad] = useState("");
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
 
   const tytul = nazwa.trim();
   const startMin = parseHour(od);

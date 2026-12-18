@@ -33,7 +33,7 @@ export function SportCard({
     saveGoals({ ...(p.kmOn !== undefined && { km_goal_on: p.kmOn }), ...(p.km !== undefined && { weekly_km_goal: p.km }) }),
   );
   const [draft, setDraft] = React.useState("");
-  const [last, setLastOne] = React.useState(false);
+  const [lastSportError, setLastSportError] = React.useState(false);
   const { sports } = sport.value;
 
   const kindByName = new Map(kinds.map((k) => [k.name.toLowerCase(), k]));
@@ -54,7 +54,7 @@ export function SportCard({
     const next = { ...sports, [key]: { ...(sports[key] ?? { on: true, goal: null }), ...patch } };
     // Without any sport /dzis and the sport module would have nothing to show
     const none = !Object.values(next).some((s) => s.on);
-    setLastOne(none);
+    setLastSportError(none);
     if (!none) sport.set({ sports: next });
   }
 
@@ -121,7 +121,7 @@ export function SportCard({
           </Row>
         );
       })}
-      <RowError>{last ? "Zostaw co najmniej jeden sport." : sport.error || runGoal.error}</RowError>
+      <RowError>{lastSportError ? "Zostaw co najmniej jeden sport." : sport.error || runGoal.error}</RowError>
       <div className="flex min-h-[52px] flex-wrap items-center gap-2 rounded-b-[12px] border-t border-black/[.07] bg-[#fafafa] px-6 py-2.5">
         <span className="kk mr-1">Dodaj sport</span>
         {toAdd.map((k) => (

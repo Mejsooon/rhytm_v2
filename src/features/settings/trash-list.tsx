@@ -1,7 +1,7 @@
 "use client";
 
 // Trash: six readouts, module tabs, search and a table from the soonest to disappear. "Przywróć" at once with "Cofnij",
-// "Usuń na zawsze" after a question, emptying after typing OPRÓŻNIJ.
+// "Usuń na zawsze" after a question, emptying after typing "OPRÓŻNIJ".
 import * as React from "react";
 import {
   BookOpen,
@@ -109,10 +109,10 @@ const wordForm = (n: number, one: string, few: string, many: string) => plPlural
 
 function ItemIcon({ item, className }: { item: TrashItem; className?: string }) {
   const { color, background } = TRASH_MODULES[item.module];
-  const I = ACTIONS[item.kind].ItemIcon;
+  const KindIcon = ACTIONS[item.kind].ItemIcon;
   return (
     <span aria-hidden="true" style={{ color, background }} className={cn("grid size-7 flex-none place-items-center rounded-[6px]", className)}>
-      <I className="size-3.5" />
+      <KindIcon className="size-3.5" />
     </span>
   );
 }
@@ -140,7 +140,7 @@ export function TrashView({
     setItemsFor(serverItems);
     setHidden(new Set());
   }
-  const [filter, setFilter] = React.useState<TrashFilter>({ module: "all", query: "" });
+  const [filter, setFilter] = React.useState<TrashFilter>({ module: "all", logEntry: "" });
   const [deleting, setDeleting] = React.useState<TrashItem | null>(null);
   const [emptying, setEmptying] = React.useState(false);
   // The dialog lies above the route, and Next hides the route with its state, so it is closed here when the screen is
@@ -156,7 +156,7 @@ export function TrashView({
   const items = serverItems.filter((i) => !hidden.has(i.id));
   const tabs = trashTabs(items);
   // A module tab without items disappears, so "Wszystkie" comes back
-  const activeModule = tabs.some((prev) => prev.module === filter.module) ? filter.module : "all";
+  const activeModule = tabs.some((tab) => tab.module === filter.module) ? filter.module : "all";
   const visible = filterTrash(items, { ...filter, module: activeModule });
   const insideCount = items.reduce((s, i) => s + i.inside, 0);
   const nowMs = Date.parse(now);
@@ -176,7 +176,7 @@ export function TrashView({
   async function restore(i: TrashItem) {
     const { restore: action, revert } = ACTIONS[i.kind];
     if (!(await run(i, action))) return;
-    const query = noteRestore(i.title).catch(() => ({ id: null }));
+    const logEntry = noteRestore(i.title).catch(() => ({ id: null }));
     toast.success(
       `Przywrócono „${i.title}” do modułu ${TRASH_MODULES[i.module].name}`,
       revert && {
@@ -186,7 +186,7 @@ export function TrashView({
             void (async () => {
               const result = await revert(i.id).catch(() => null);
               if (!result?.ok) return toast.error(result?.message ?? BLAD_ZAPISU);
-              const { id } = await query;
+              const { id } = await logEntry;
               if (id) await forgetRestore(id).catch(() => undefined);
             })(),
         },
@@ -266,7 +266,7 @@ export function TrashView({
               note: most ? `${TRASH_MODULES[most.module].name} ×${most.count}` : "brak",
               sub: most && "najwięcej z jednego",
               tip: {
-                rows: tabs.map((prev) => ({ k: TRASH_MODULES[prev.module].name, v: String(prev.count) })),
+                rows: tabs.map((tab) => ({ k: TRASH_MODULES[tab.module].name, v: String(tab.count) })),
                 note: "Z ilu modułów pochodzą elementy w koszu.",
               },
             },
@@ -309,8 +309,8 @@ export function TrashView({
                   type="search"
                   aria-label="Szukaj w koszu"
                   placeholder="Szukaj w koszu"
-                  value={filter.query}
-                  onChange={(e) => setFilter((f) => ({ ...f, query: e.target.value }))}
+                  value={filter.logEntry}
+                  onChange={(e) => setFilter((f) => ({ ...f, logEntry: e.target.value }))}
                   className={cn(POLE, "h-8 w-[220px] pl-8 font-sans text-[13px]")}
                 />
               </span>
@@ -329,10 +329,10 @@ export function TrashView({
               <div className="flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-2.5">
                 <Tabs value={activeModule} onValueChange={(v) => setFilter((f) => ({ ...f, module: v as TrashFilter["module"] }))}>
                   <TabsList aria-label="Moduł" className="h-auto! flex-wrap justify-start gap-0.5 rounded-[9px] bg-[#f0f0f2]">
-                    {[{ module: "all" as const, count: items.length }, ...tabs].map((prev) => (
-                      <TabsTrigger key={prev.module} value={prev.module} className="h-7 flex-none rounded-[7px] px-2.5 text-[#52525b]">
-                        {prev.module === "all" ? "Wszystkie" : TRASH_MODULES[prev.module].name}
-                        <span className="text-[11px] text-muted-foreground tabular-nums">{prev.count}</span>
+                    {[{ module: "all" as const, count: items.length }, ...tabs].map((tab) => (
+                      <TabsTrigger key={tab.module} value={tab.module} className="h-7 flex-none rounded-[7px] px-2.5 text-[#52525b]">
+                        {tab.module === "all" ? "Wszystkie" : TRASH_MODULES[tab.module].name}
+                        <span className="text-[11px] text-muted-foreground tabular-nums">{tab.count}</span>
                       </TabsTrigger>
                     ))}
                   </TabsList>
@@ -343,11 +343,11 @@ export function TrashView({
               </div>
               {visible.length === 0 ? (
                 <div className="flex items-center justify-center gap-3 border-t border-black/[.07] px-6 py-10 text-[13.5px] text-[#52525b]">
-                  {`Nic nie pasuje do „${filter.query.trim()}”.`}
+                  {`Nic nie pasuje do „${filter.logEntry.trim()}”.`}
                   <button
                     type="button"
                     className="cursor-pointer border-0 bg-transparent p-0 font-medium text-foreground underline outline-none focus-visible:shadow-focus"
-                    onClick={() => setFilter({ module: "all", query: "" })}
+                    onClick={() => setFilter({ module: "all", logEntry: "" })}
                   >
                     Wyczyść filtry
                   </button>

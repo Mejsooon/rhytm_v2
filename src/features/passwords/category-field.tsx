@@ -37,7 +37,7 @@ export function CategoryForm({
   const [name, setName] = useState(category?.name ?? "");
   const [tried, setTried] = useState(false);
   const [serverError, setServerError] = useState("");
-  const { pending, zapisz: run } = useSave();
+  const { pending, save: run } = useSave();
 
   const typed = name.trim();
   const lower = typed.toLowerCase();

@@ -202,7 +202,7 @@ export function GymLog({
   );
   const [blad, setBlad] = useState("");
   const [czeka, setCzeka] = useState(false);
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
   const zajete = pending || czeka;
 
   const { exercises } = sklep;

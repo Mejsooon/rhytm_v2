@@ -126,7 +126,7 @@ async function Ogolne() {
         kinds={activityKinds(rodzaje ?? []).map((k) => ({ name: k.name, color: k.color }))}
       />
       <AppearanceCard clock={clock} currency={waluta === "EUR" || waluta === "USD" || waluta === "GBP" ? waluta : "PLN"} />
-      <Section testId="karta-kosz" nr="06" title="Kosz" description="Usunięte nawyki, wpisy z modułów i bloki znikają na dobre po 30 dniach.">
+      <Section testId="trash-card" nr="06" title="Kosz" description="Usunięte nawyki, wpisy z modułów i bloki znikają na dobre po 30 dniach.">
         <Row
           title={!kosz.ok ? "Nie udało się wczytać kosza" : wKoszu.length === 0 ? "Kosz jest pusty" : `${plPlural(wKoszu.length, "element", "elementy", "elementów")} w koszu`}
           description={wKoszu.length > 0 && `Najbliższy zniknie ${leftLabel(daysLeft(wKoszu[0].deletedAt, new Date().getTime()))}`}

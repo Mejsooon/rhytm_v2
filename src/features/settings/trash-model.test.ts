@@ -42,8 +42,8 @@ describe("trash: model", () => {
   });
 
   it("filters by module and text, and the tabs have only modules with items", () => {
-    expect(filterTrash(items, { module: "kalendarz", query: "" })).toHaveLength(2);
-    expect(filterTrash(items, { module: "all", query: " rozRYWKA " }).map((i) => i.id)).toEqual(["t"]);
+    expect(filterTrash(items, { module: "kalendarz", logEntry: "" })).toHaveLength(2);
+    expect(filterTrash(items, { module: "all", logEntry: " rozRYWKA " }).map((i) => i.id)).toEqual(["t"]);
     expect(trashTabs(items).map((tab) => `${tab.module}:${tab.count}`)).toEqual(["nawyki:1", "kalendarz:2", "pieniadze:2", "hasla:1", "strony:3"]);
   });
 

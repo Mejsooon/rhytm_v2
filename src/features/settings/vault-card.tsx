@@ -108,7 +108,7 @@ function LockSettings() {
   // The question dialog lies above the route, so it is closed here when the screen is left
   React.useLayoutEffect(() => cancelReveal, [cancelReveal]);
 
-  async function saveRef(patch: Partial<VaultSettings>) {
+  async function save(patch: Partial<VaultSettings>) {
     const result = await track(saveSettings(patch));
     setError(result.ok ? "" : result.message);
   }
@@ -123,7 +123,7 @@ function LockSettings() {
           label="Automatyczna blokada"
           width={150}
           value={String(settings.lockMin)}
-          onChange={(v) => void saveRef({ lockMin: Number(v) as VaultSettings["lockMin"] })}
+          onChange={(v) => void save({ lockMin: Number(v) as VaultSettings["lockMin"] })}
           options={lockTimes.map((m) => ({ value: String(m), label: `Po ${lockTimeLabel(m)}` }))}
         />
       </Row>
@@ -131,7 +131,7 @@ function LockSettings() {
         <Pill tone="gray">zawsze włączona</Pill>
       </Row>
       <Row title="Czyść schowek" description="Skopiowane hasło znika ze schowka po 30 s">
-        <Toggle label="Czyść schowek" checked={settings.clearClipboard} onChange={(clearClipboard) => void saveRef({ clearClipboard })} />
+        <Toggle label="Czyść schowek" checked={settings.clearClipboard} onChange={(clearClipboard) => void save({ clearClipboard })} />
       </Row>
       <Row title="Pytaj o hasło przy podglądzie" description="Także gdy sejf jest odblokowany; dotyczy też kopiowania">
         <Toggle
@@ -140,7 +140,7 @@ function LockSettings() {
           // Turning it off also requires the password, otherwise anyone at an unlocked computer could remove the gate
           onChange={async (askOnReveal) => {
             if (!askOnReveal && status !== "unlocked") setError("Odblokuj sejf, żeby to wyłączyć.");
-            else if (askOnReveal || (await confirmReveal())) void saveRef({ askOnReveal });
+            else if (askOnReveal || (await confirmReveal())) void save({ askOnReveal });
           }}
         />
       </Row>

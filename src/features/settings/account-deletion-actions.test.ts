@@ -115,7 +115,7 @@ describe("requestAccountDeletion", () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 
-  it("success (\" usuń \" in lower case): save, push devices, photo, sign-out everywhere and /logowanie?konto=usuniete", async () => {
+  it("success (\" usuń \" in lower case): save, push devices, photo, sign-out everywhere and `/logowanie?konto=usuniete`", async () => {
     profileResults.mockResolvedValue({
       data: { avatar_path: "u1/zdjecie.webp" },
       error: null,

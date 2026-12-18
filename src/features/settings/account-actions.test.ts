@@ -344,7 +344,7 @@ describe("signOutOtherSessions and revokeSession", () => {
     });
   });
 
-  it("revokeSession: a JWT without session_id (brak_sesji) gives a general message", async () => {
+  it("revokeSession: a JWT without session_id (`brak_sesji`) gives a general message", async () => {
     rpc.mockResolvedValue({
       data: null,
       error: { code: "P0001", message: "brak_sesji" },

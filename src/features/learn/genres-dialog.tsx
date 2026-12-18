@@ -55,7 +55,7 @@ export function GenreForm({
   const [kolor, setKolor] = useState(genre?.color ?? GENRE_COLORS.find((k) => !genres.some((g) => g.color === k)) ?? GENRE_COLORS[0]);
   const [proba, setProba] = useState(false);
   const [bladSerwera, setBladSerwera] = useState("");
-  const { pending, zapisz: wyslij } = useSave();
+  const { pending, save: wyslij } = useSave();
 
   const wpisana = nazwa.trim();
   const mala = wpisana.toLowerCase();

@@ -39,7 +39,7 @@ export function DeleteHabitDialog({
   const [blad, setBlad] = useState("");
   const [zgoda, setZgoda] = useState(false);
   const zablokowane = consent && !zgoda;
-  const { pending, zapisz } = useSave();
+  const { pending, save: zapisz } = useSave();
 
   async function usun() {
     if (zablokowane) return;

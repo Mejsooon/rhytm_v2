@@ -236,7 +236,7 @@ function LimitForm({ w: { category: c, limit, auto }, currency, onClose }: { w: 
   // Automatyczny limit zostaje pusty: samo „Zapisz” nie może zamienić go w ręczny
   const [tekst, setTekst] = useState(limit === null || auto ? "" : String(limit / 100).replace(".", ","));
   const [blad, setBlad] = useState<string | null>(null);
-  const { pending, zapisz } = useSave();
+  const { pending, save: zapisz } = useSave();
   const undoToast = useUndoToast();
   const bezKwoty = c.system === "fixed" ? "automatyczny" : "bez limitu";
 

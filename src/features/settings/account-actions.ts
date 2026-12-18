@@ -223,7 +223,7 @@ export async function revokeSession(id: string): Promise<AccountResult> {
   const { data, error } = await supabase.rpc("revoke_my_session", {
     p_session_id: parsed.data,
   });
-  // Any error (also brak_sesji: a JWT without session_id) gives a general message, nothing was removed
+  // Any error (also `brak_sesji`: a JWT without session_id) gives a general message, nothing was removed
   if (error)
     return {
       ok: false,
