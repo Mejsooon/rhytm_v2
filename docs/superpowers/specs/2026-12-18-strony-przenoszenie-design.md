@@ -16,7 +16,7 @@
 10. Jedno „Cofnij” przywraca miejsca, nadrzędne, wartości grup i sortowanie. Komórka zmieniona w międzyczasie zostaje.
 
 ### Zapis
-- `planMove` (czysta funkcja) liczy nowe miejsca. Kolejność wierszy bloku to jedna lista z rosnącym `position`; przeniesienie rozdaje te same numery od nowa, a do bazy idą tylko wiersze ze zmienionym numerem. Dzięki temu wiersz dodany w innej karcie zostaje na swoim miejscu, a cofnięcie to zapis poprzednich numerów.
+- `planMove` (czysta funkcja) liczy nowe miejsca. Kolejność wierszy bloku to jedna lista z rosnącym `position`; przeniesienie rozdaje te same numery od nowa, a do bazy idą numery wszystkich wierszy z ekranu (baza mogła nadać nowemu wierszowi inny numer niż ekran) i zmieniają się tylko różne. Dzięki temu wiersz dodany w innej karcie zostaje na swoim miejscu, a cofnięcie to zapis poprzednich numerów.
 - `move_page_rows(p_block_id, p_positions, p_parents, p_values, p_settings)` robi wszystko w jednej transakcji. Gdy przenoszonego wiersza już nie ma: `row_missing` i nic się nie zapisuje.
 - `page_rows_parent_guard` pozwala zmienić `parent_id`, ale pilnuje: jeden poziom (nadrzędny nie jest podwierszem, przenoszony nie ma żywych podwierszy), żywy nadrzędny, ten sam blok i osoba (klucz obcy), brak podwierszy na stronach systemowych.
 - Podwiersz z Kosza, którego nadrzędny sam stał się podwierszem, po przywróceniu trafia do wiersza wyżej. Dzięki temu Kosz nie blokuje przenoszenia, a cofnięcie przeniesienia niczego nie gubi.

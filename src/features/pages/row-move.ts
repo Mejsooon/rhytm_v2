@@ -13,7 +13,7 @@ export type MoveTarget = {
 };
 export type RowMove = {
   ids: string[];
-  // Only rows whose place changes
+  // Of every row: the database may have given a new row another number than this screen did
   positions: Record<string, number>;
   parents: Record<string, string | null>;
   values: Record<string, Record<string, CellValue>>;
@@ -39,8 +39,9 @@ export function movedIds(row: PageRow, selected: ReadonlySet<string>, nodes: Tre
 const parentOf = (row: PageRow, rows: PageRow[]) => rows.find((r) => r.id === row.parentId) ?? row;
 const groupOf = (row: PageRow, { grouped, rows }: MoveContext) => grouped?.keyOf(parentOf(row, rows));
 // A first letter, a range or a domain does not say what value to write, so rows stay in their group
+const givesValue = (grouped: GroupedRows) => grouped.canAdd && grouped.field.type !== "url";
 const staysInGroup = (ids: string[], key: string | undefined, ctx: MoveContext) =>
-  ctx.grouped !== null && (!ctx.grouped.canAdd || ctx.grouped.field.type === "url") && ctx.rows.some((r) => ids.includes(r.id) && groupOf(r, ctx) !== key);
+  ctx.grouped !== null && !givesValue(ctx.grouped) && ctx.rows.some((r) => ids.includes(r.id) && groupOf(r, ctx) !== key);
 
 // The order among top-level rows and among the children of each parent
 const orderKey = (list: PageRow[], parents: Record<string, string | null>) => {
@@ -70,7 +71,7 @@ export function planMove(ids: string[], { parentId, ref, at }: MoveTarget, ctx: 
 
   const parents = Object.fromEntries(moved.filter((r) => r.parentId !== parentId).map((r) => [r.id, parentId]));
   const refRow = rows.find((r) => r.id === ref)!;
-  const group = parentId === null ? grouped?.groups.find((g) => g.key === groupOf(refRow, ctx)) : undefined;
+  const group = parentId === null && grouped && givesValue(grouped) ? grouped.groups.find((g) => g.key === groupOf(refRow, ctx)) : undefined;
   const values = group ? Object.fromEntries(moved.filter((r) => grouped!.keyOf(r) !== group.key).map((r) => [r.id, { [grouped!.field.id]: group.value }])) : {};
   const toGroup = Object.keys(values).length > 0;
   if (!toGroup && orderKey(before, {}) === orderKey(after, parents)) return null;
@@ -80,7 +81,7 @@ export function planMove(ids: string[], { parentId, ref, at }: MoveTarget, ctx: 
   let last = -Infinity;
   after.forEach((r, i) => {
     last = Math.max(ordered[i].position, last + 1);
-    if (r.position !== last) positions[r.id] = last;
+    positions[r.id] = last;
   });
 
   const levelChanges = Object.keys(parents).length > 0;

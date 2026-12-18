@@ -48,16 +48,19 @@ begin
       where f.block_id = new.block_id and f.is_title limit 1
     ), '');
   end if;
-  -- While this row was in the trash, its parent became a child itself: the row returns one level up. A live child has a
-  -- live parent, so that one is live too.
+  -- While this row was in the trash, its parent became a child itself: the row returns one level up
   if v_parent.parent_id is not null and new.deleted_at is null then
     new.parent_id := v_parent.parent_id;
+    perform 1 from public.page_rows as r where r.id = new.parent_id and r.deleted_at is null for share;
+    if not found then
+      raise exception 'parent_in_trash' using detail = '';
+    end if;
   end if;
   return new;
 end;
 $$;
 
--- p_positions: {row id: position}, only the rows whose place changes; a row deleted meanwhile does not matter.
+-- p_positions: {row id: position} of the rows on screen; a row deleted meanwhile does not matter.
 -- p_parents: {row id: parent id | null}. p_values: as in set_row_values. p_settings: the stored view settings, or null
 -- when they stay. All or nothing: when a row from p_parents or p_values is gone, the exception row_missing.
 create function public.move_page_rows(p_block_id uuid, p_positions jsonb, p_parents jsonb, p_values jsonb, p_settings jsonb)
@@ -80,7 +83,7 @@ begin
   update public.page_rows as r
   set position = e.value::int
   from jsonb_each_text(coalesce(p_positions, '{}'::jsonb)) as e
-  where r.id = e.key::uuid and r.block_id = p_block_id and r.user_id = auth.uid();
+  where r.id = e.key::uuid and r.block_id = p_block_id and r.user_id = auth.uid() and r.position <> e.value::int;
 
   update public.page_rows as r
   set parent_id = e.value::uuid

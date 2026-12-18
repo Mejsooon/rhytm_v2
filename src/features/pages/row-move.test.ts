@@ -46,12 +46,13 @@ describe("planMove", () => {
     expect(result(ctx, ["c", "e"], { parentId: null, ref: "e", at: "after" })).toBe("a(a1 a2 a3 a4) b(b1 b2 b3) d c e");
   });
 
-  it("nothing changes in the same place, and only rows with a new position are saved", () => {
+  it("nothing changes in the same place, and a move saves the place of every row", () => {
     const ctx = shopping();
     expect(planMove(["c"], { parentId: null, ref: "d", at: "before" }, ctx)).toBeNull();
     // A child list stands between the two, but the order on screen is the same
     expect(planMove(["b"], { parentId: null, ref: "c", at: "before" }, ctx)).toBeNull();
-    expect(Object.keys(planMove(["e"], { parentId: null, ref: "d", at: "before" }, ctx)!.positions).sort()).toEqual(["d", "e"]);
+    // Also of rows that do not move: the database may have given them other numbers
+    expect(Object.keys(planMove(["e"], { parentId: null, ref: "d", at: "before" }, ctx)!.positions)).toHaveLength(ctx.rows.length);
   });
 
   it("rows sharing a position still get a definite order", () => {
@@ -74,6 +75,12 @@ describe("planMove", () => {
     expect(planMove(["c"], { parentId: "a", ref: "a", at: "last" }, ctx)).toMatchObject({ values: {}, toast: "„Aparat” jest teraz w „Remont mieszkania”" });
     expect(planMove(["a1"], { parentId: null, ref: "a", at: "after" }, ctx)).toMatchObject({ values: {}, toast: "„Kuchnia” jest teraz zwykłym wierszem" });
   });
+});
+
+it("a child made a plain row keeps its values when the group is a letter, a range or a domain", () => {
+  for (const group of ["name", "desc", "price"]) {
+    expect(planMove(["a2"], { parentId: null, ref: "a", at: "after" }, shopping({ group, open: ["a"] }))).toMatchObject({ parents: { a2: null }, values: {} });
+  }
 });
 
 it("a selected row takes the whole selection without children of selected rows", () => {

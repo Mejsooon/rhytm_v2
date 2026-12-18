@@ -84,7 +84,7 @@ function DatabaseContent({ full }: { full: DatabaseStore }) {
     canStart(target) {
       if (layout !== "table") return null;
       if (root.current?.contains(target) && target.closest("tbody td")) return target.closest("td:first-child button") ? null : "item";
-      return target.closest("button, [role=button]") ? null : "empty";
+      return target.closest("button, [role=button], article") ? null : "empty";
     },
     onSelect(rect, { from, add }) {
       const el = root.current!;
