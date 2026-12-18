@@ -75,13 +75,13 @@ select throws_ok($$select public.create_page('x', '', null, '[]'::jsonb, null, r
 select throws_ok($$select public.create_page('x', '', 'empty', '[]'::jsonb)$$, 'P0001', 'modul_spoza_katalogu', 'nieznany szablon odrzucony');
 select lives_ok($$select public.create_page('x', '', 'shop', '[]'::jsonb)$$, 'druga strona z tego samego szablonu powstaje');
 
--- ---------- Podwiersze: jeden poziom, stały nadrzędny ----------
+-- ---------- Podwiersze: jeden poziom ----------
 select throws_ok($$insert into public.page_rows (block_id, parent_id) values ('b0000000-0000-0000-0000-000000000001', pg_temp.w(2))$$,
   'P0001', 'Podwiersz nie może mieć podwierszy', 'podwiersz podwiersza odrzucony');
-select throws_ok($$update public.page_rows set parent_id = null where id = pg_temp.w(2)$$,
-  'P0001', 'Wiersza nadrzędnego nie można zmienić', 'podwiersz nie zostaje wierszem głównym');
-select throws_ok($$update public.page_rows set parent_id = pg_temp.w(1) where id = pg_temp.w(4)$$,
-  'P0001', 'Wiersza nadrzędnego nie można zmienić', 'ani odwrotnie');
+select throws_ok($$update public.page_rows set parent_id = pg_temp.w(4) where id = pg_temp.w(1)$$,
+  'P0001', 'Podwiersz nie może mieć podwierszy', 'wiersz z podwierszami nie zostaje podwierszem');
+select throws_ok($$update public.page_rows set parent_id = pg_temp.w(2) where id = pg_temp.w(4)$$,
+  'P0001', 'Podwiersz nie może mieć podwierszy', 'podwiersz nie zostaje nadrzędnym');
 select throws_ok($$insert into public.page_rows (block_id, parent_id)
     select b.id, pg_temp.w(1) from public.page_blocks as b where b.page_id = current_setting('test.stara')::uuid$$,
   'P0002', null, 'nadrzędny z innego bloku odrzucony');

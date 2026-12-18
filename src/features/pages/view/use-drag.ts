@@ -1,6 +1,6 @@
-// Pointer dragging in a database: column order and width, board cards. The browser `drag` events are out, because the
+// Pointer dragging in a database: rows, column order and width, board cards, the selection rectangle. The browser `drag` events are out, because the
 // database stands in an editor that uses them to drag whole blocks.
-import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 type Drag = {
   cursor: string;
@@ -8,10 +8,22 @@ type Drag = {
   threshold: number;
   // Near the edge this element keeps scrolling, also when the mouse stands still
   scroll?: HTMLElement | null;
+  // The same up and down: `area` scrolls when the mouse is closer than `edge` px to its top or bottom
+  vertical?: { area: Element; edge: number };
   onMove: (x: number, y: number) => void;
   // Only after a move longer than the threshold; cancelled: Esc or leaving the screen
   onEnd: (cancelled: boolean) => void;
 };
+
+// What scrolls the element up and down: the row panel or the whole window
+export function scrollArea(el: Element): Element {
+  for (let p = el.parentElement; p; p = p.parentElement) if (p !== document.body && /auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+  return document.documentElement;
+}
+export function visibleArea(area: Element): { top: number; bottom: number; left: number; right: number } {
+  const { top, left } = area === document.documentElement ? { top: 0, left: 0 } : area.getBoundingClientRect();
+  return { top, left, bottom: top + area.clientHeight, right: left + area.clientWidth };
+}
 
 export function useDrag() {
   const cancelDrag = useRef<(() => void) | null>(null);
@@ -21,7 +33,7 @@ export function useDrag() {
   // A click right after dropping ends the move instead of choosing
   const justDropped = () => Date.now() - droppedAt.current < 250;
 
-  function start(e: ReactPointerEvent, { cursor, threshold, scroll, onMove, onEnd }: Drag) {
+  function start(e: Pick<PointerEvent, "button" | "clientX" | "clientY">, { cursor, threshold, scroll, vertical, onMove, onEnd }: Drag) {
     if (e.button !== 0) return;
     const { clientX: x0, clientY: y0 } = e;
     let x = x0;
@@ -40,12 +52,24 @@ export function useDrag() {
       onEnd(cancelled);
     };
     const autoScroll = () => {
-      if (!scroll) return;
-      const rect = scroll.getBoundingClientRect();
-      const previousLeft = scroll.scrollLeft;
-      if (x > rect.right - 40) scroll.scrollLeft += 12;
-      if (x < rect.left + 40) scroll.scrollLeft -= 12;
-      if (scroll.scrollLeft !== previousLeft) onMove(x, y);
+      if (!scroll && !vertical) return;
+      let scrolled = false;
+      if (scroll) {
+        const rect = scroll.getBoundingClientRect();
+        const previousLeft = scroll.scrollLeft;
+        if (x > rect.right - 40) scroll.scrollLeft += 12;
+        if (x < rect.left + 40) scroll.scrollLeft -= 12;
+        scrolled = scroll.scrollLeft !== previousLeft;
+      }
+      if (vertical) {
+        const { area, edge } = vertical;
+        const { top, bottom } = visibleArea(area);
+        const previousTop = area.scrollTop;
+        if (y > bottom - edge) area.scrollTop += 12;
+        if (y < top + edge) area.scrollTop -= 12;
+        scrolled ||= area.scrollTop !== previousTop;
+      }
+      if (scrolled) onMove(x, y);
       frameId = requestAnimationFrame(autoScroll);
     };
     window.addEventListener(

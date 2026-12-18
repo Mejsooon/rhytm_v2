@@ -1,12 +1,12 @@
 // The real engine; server saves are mocked
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const { actions, toast } = vi.hoisted(() => ({
   actions: Object.fromEntries(
     [
-      "addColumn", "addOption", "copyRows", "deleteColumn", "deletePageRows", "importRows", "insertRow", "purgePageRows", "reorderFields", "restoreColumn", "restorePageRows", "saveColumn", "saveRowBody",
+      "addColumn", "addOption", "copyRows", "deleteColumn", "deletePageRows", "importRows", "insertRow", "movePageRows", "purgePageRows", "reorderFields", "restoreColumn", "restorePageRows", "saveColumn", "saveRowBody",
       "saveTableSettings", "setRowValues", "fillDatabase", "setDatabase", "setRowIcon", "cloneDatabase", "createDatabase", "createSubpage", "openRowContent", "savePageBody", "updatePage", "setFavorite",
     ].map((n) => [n, vi.fn()]),
   ) as Record<string, ReturnType<typeof vi.fn>>,
@@ -30,6 +30,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   for (const a of Object.values(actions)) a.mockResolvedValue({ ok: true, urls: {}, bodies: {} });
 });
+afterEach(() => void vi.restoreAllMocks());
 // The whole screen with typing: 5 s can be too little when tests run in parallel
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -41,9 +42,11 @@ function show(...databases: LoadedDatabase[]) {
   const data = pageWith(...databases);
   render(
     <PageProvider data={data}>
-      {databases.map((b) => (
-        <DatabaseView key={b.id} id={b.id} />
-      ))}
+      <main>
+        {databases.map((b) => (
+          <DatabaseView key={b.id} id={b.id} />
+        ))}
+      </main>
       <Panel />
     </PageProvider>,
   );
@@ -360,4 +363,83 @@ it("a row added to a collapsed group: the message says where it is, and its butt
   await u.click(screen.getByRole("button", { name: "Pokaż grupę" }));
   expect(screen.getByRole("button", { name: "Zmień nazwę: Rakieta" })).toBeTruthy();
   expect(screen.queryByText(/Wiersz „Rakieta” jest/)).toBeNull();
+});
+
+// jsdom has no layout: every table line gets a place by its order, 40 px each
+function layOut() {
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(800);
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(2000);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const line = this.closest("[data-row], [data-add-child]");
+    const i = line ? [...document.querySelectorAll("[data-row], [data-add-child]")].indexOf(line) : -1;
+    return (line ? new DOMRect(0, 100 + i * 40, 800, 40) : new DOMRect(0, 0, 800, 2000)) as DOMRect;
+  });
+}
+const names = () => screen.getAllByRole("button", { name: /^Zmień nazwę: / }).map((b) => b.textContent);
+const handle = (name: string) => screen.getByRole("button", { name: `Menu wiersza: ${name}` });
+const drag = (el: Element, from: [number, number], to: [number, number], options = {}) => {
+  fireEvent.pointerDown(el, { button: 0, clientX: from[0], clientY: from[1], ...options });
+  fireEvent.pointerMove(window, { clientX: to[0], clientY: to[1] });
+};
+const release = () => fireEvent.pointerUp(window);
+
+it("a row dragged by the handle lands in the new place without opening the menu, Esc stops it, a click opens the menu", async () => {
+  layOut();
+  const u = show(shoppingDatabase());
+  // Rows: a 100, b 140, c 180, d 220, e 260
+  drag(handle("Zegarek do biegania"), [10, 280], [10, 105]);
+  fireEvent.keyDown(window, { key: "Escape" });
+  release();
+  expect(names()[0]).toBe("Remont mieszkania");
+
+  drag(handle("Zegarek do biegania"), [10, 280], [10, 105]);
+  release();
+  fireEvent.click(handle("Zegarek do biegania"));
+  expect(names()[0]).toBe("Zegarek do biegania");
+  expect(screen.queryByRole("menu")).toBeNull();
+  await waitFor(() => expect(toast.mock.calls.at(-1)![0]).toBe("„Zegarek do biegania” przeniesione"));
+  undo();
+  await waitFor(() => expect(names()[0]).toBe("Remont mieszkania"));
+
+  await new Promise((ok) => setTimeout(ok, 300));
+  await u.click(handle("Aparat"));
+  expect(await screen.findByRole("menu")).toBeTruthy();
+});
+
+it("Alt and arrows on the handle move the row and keep focus; the menu makes a child a plain row", async () => {
+  const u = show(shoppingDatabase());
+  handle("Rower gravel").focus();
+  await u.keyboard("{Alt>}{ArrowUp}{/Alt}");
+  expect(names().slice(2, 4)).toEqual(["Rower gravel", "Aparat"]);
+  expect(document.activeElement).toBe(handle("Rower gravel"));
+  // Into the row above, which opens to show it
+  await u.keyboard("{Alt>}{ArrowRight}{/Alt}");
+  expect(names()).toContain("Monitor 27″");
+  expect(document.activeElement).toBe(handle("Rower gravel"));
+  await u.click(handle("Rower gravel"));
+  await u.click(await screen.findByRole("menuitem", { name: "Zmień w zwykły wiersz" }));
+  expect(screen.queryByRole("button", { name: "Zwiń: Stanowisko do pracy, 4 podwiersze" })).toBeNull();
+  await waitFor(() => expect(actions.movePageRows.mock.calls.at(-1)![1].parents).toEqual({ d: null }));
+});
+
+it("a rectangle over cells selects rows without opening a cell, Shift adds, Esc restores, the handle takes the selection", async () => {
+  layOut();
+  show(shoppingDatabase());
+  const selected = () => screen.getAllByRole("checkbox", { name: /^Zaznacz: /, checked: true }).map((c) => c.getAttribute("aria-label")!.slice(9));
+  const cell = screen.getByRole("button", { name: "Zmień nazwę: Aparat" });
+  drag(cell, [200, 190], [300, 230]);
+  release();
+  fireEvent.click(cell);
+  expect(selected()).toEqual(["Aparat", "Rower gravel"]);
+  expect(screen.queryByRole("textbox", { name: "Nazwa wiersza" })).toBeNull();
+
+  drag(screen.getByRole("button", { name: "Zmień nazwę: Remont mieszkania" }), [200, 110], [300, 120], { shiftKey: true });
+  expect(selected()).toEqual(["Remont mieszkania", "Aparat", "Rower gravel"]);
+  fireEvent.keyDown(window, { key: "Escape" });
+  release();
+  expect(selected()).toEqual(["Aparat", "Rower gravel"]);
+
+  drag(handle("Rower gravel"), [10, 230], [10, 105]);
+  release();
+  expect(names().slice(0, 3)).toEqual(["Aparat", "Rower gravel", "Remont mieszkania"]);
 });

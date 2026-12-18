@@ -212,6 +212,13 @@ export const rowBodySchema = documentSchema(MAX_ROW_BYTES, "Treść wiersza jest
 export const refsSchema = z.array(idSchema).max(MAX_DOC_BLOCKS);
 
 export const newRowSchema = z.object({ id: idSchema, parentId: idSchema.nullable(), values: rowValuesSchema });
+const upToMax = (x: object) => Object.keys(x).length <= 500;
+export const rowMoveSchema = z.object({
+  positions: z.record(idSchema, z.number().int().min(0).max(2_000_000_000)),
+  parents: z.record(idSchema, idSchema.nullable()).refine(upToMax),
+  values: z.record(idSchema, rowValuesSchema).refine(upToMax),
+  settings: storedSettingsSchema.nullable(),
+});
 export const rowCopiesSchema = z
   .array(z.object({ from: idSchema, id: idSchema, parentId: idSchema.nullable(), position, title: z.string().optional() }))
   .min(1)

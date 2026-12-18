@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const { actions, toast, refresh } = vi.hoisted(() => ({
   actions: Object.fromEntries(
     [
-      "addColumn", "addOption", "copyRows", "deleteColumn", "deletePageRows", "importRows", "insertRow", "purgePageRows", "reorderFields", "restoreColumn", "restorePageRows",
+      "addColumn", "addOption", "copyRows", "deleteColumn", "deletePageRows", "importRows", "insertRow", "movePageRows", "purgePageRows", "reorderFields", "restoreColumn", "restorePageRows",
       "saveColumn", "saveRowBody", "saveTableSettings", "setRowValues", "fillDatabase", "setDatabase", "setRowIcon",
     ].map((n) => [n, vi.fn()]),
   ) as Record<string, ReturnType<typeof vi.fn>>,
@@ -496,4 +496,37 @@ it("unsaved changes are visible and leaving saves them", async () => {
   expect(await e.leave()).toBe(true);
   expect(actions.saveRowBody).toHaveBeenCalledTimes(1);
   expect([e.unsaved(), await e.leave()]).toEqual([false, false]);
+});
+
+it("moving rows saves places, parents, group values and the sorting at once, and undo restores all of it", async () => {
+  const data = shoppingDatabase();
+  const sort = [{ field_id: "name", dir: "asc" as const }];
+  data.settings = { ...(data.settings as object), views: [newView("table")].map((v) => ({ ...v, id: "v0", sort })) };
+  const e = start(data);
+  const before = e.s.rows;
+  const move = { ids: ["a1"], positions: { a1: 12, e: 11 }, parents: { a1: null }, values: { a1: { st: "st-kupione", desc: null } }, unsort: true, toast: "Przeniesione" };
+  void e.s.moveRows(move);
+  expect(e.s.rows.at(-1)).toMatchObject({ id: "a1", parentId: null, position: 12, values: { st: "st-kupione" } });
+  expect(e.s.settings.sort).toEqual([]);
+  await settle();
+  expect(actions.movePageRows).toHaveBeenCalledTimes(1);
+  expect(actions.movePageRows.mock.calls[0][1]).toMatchObject({ positions: move.positions, parents: move.parents, values: move.values, settings: { views: [{ sort: [] }] } });
+  // Changed by hand after the move, so undo leaves it
+  void e.s.setCell("a1", "st", "st-pomysł");
+  await settle();
+  await clickUndo();
+  expect(actions.movePageRows.mock.calls[1][1]).toMatchObject({ positions: { a1: 1, e: 11 }, parents: { a1: "a" }, values: {}, settings: { views: [{ sort }] } });
+  expect(e.s.rows.map((r) => r.id)).toEqual(before.map((r) => r.id));
+  expect(row(e, "a1")).toMatchObject({ parentId: "a", values: { st: "st-pomysł" } });
+  expect(e.s.settings.sort).toEqual(sort);
+});
+
+it("a failed move returns the rows to their places", async () => {
+  actions.movePageRows.mockResolvedValue({ ok: false, message: "Nie udało się." });
+  const e = start();
+  void e.s.moveRows({ ids: ["c"], positions: { c: 12 }, parents: { c: "a" }, values: {}, unsort: false, toast: "x" });
+  expect(row(e, "c")!.parentId).toBe("a");
+  await settle();
+  expect(row(e, "c")).toMatchObject({ parentId: null, position: 9 });
+  expect(toast.error).toHaveBeenCalled();
 });

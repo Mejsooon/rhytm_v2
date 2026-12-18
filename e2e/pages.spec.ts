@@ -439,6 +439,54 @@ test.describe("pages", () => {
     await expect(page.getByRole("button", { name: /^Zmień nazwę: / })).toHaveCount(4);
   });
 
+  test("moving rows: the handle, into another row and a rectangle selection; a move and \"Cofnij\" stay after a reload", async ({ page }, info) => {
+    const userId = await createPagesAccount(page, info.project.name);
+    await seedFromTemplate(page, userId, "plugins", "Pluginy", PLUGINS);
+    const names = page.getByRole("button", { name: /^Zmień nazwę: / });
+    const order = (...expected: string[]) => expect(names).toHaveText(expected);
+    await order("Superpowers", "Context7", "Figma MCP", "Task Master");
+    // `share`: the place in the height of the target row
+    const dragRow = async (name: string, target: string, share: number) => {
+      await row(page, name).hover();
+      await page.getByRole("button", { name: `Menu wiersza: ${name}`, exact: true }).hover();
+      await page.mouse.down();
+      const box = (await row(page, target).boundingBox())!;
+      await page.mouse.move(box.x + 200, box.y + box.height * share, { steps: 8 });
+      await save(page, () => page.mouse.up());
+    };
+
+    await dragRow("Task Master", "Superpowers", 0.1);
+    await order("Task Master", "Superpowers", "Context7", "Figma MCP");
+    await page.reload();
+    await waitForPage(page, "Pluginy");
+    await order("Task Master", "Superpowers", "Context7", "Figma MCP");
+
+    // Into another row, then back
+    await dragRow("Figma MCP", "Superpowers", 0.5);
+    await expect(page.getByRole("button", { name: "Zwiń: Superpowers, 1 podwiersz" })).toBeVisible();
+    await save(page, () => undo(page).click());
+    await order("Task Master", "Superpowers", "Context7", "Figma MCP");
+    await page.reload();
+    await waitForPage(page, "Pluginy");
+    await order("Task Master", "Superpowers", "Context7", "Figma MCP");
+
+    // A rectangle over the cells selects without opening a cell, and the handle takes the selection
+    const first = (await row(page, "Superpowers").boundingBox())!;
+    const second = (await row(page, "Context7").boundingBox())!;
+    await page.mouse.move(first.x + 400, first.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(second.x + 500, second.y + 20, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.getByRole("toolbar", { name: "Zaznaczone wiersze" })).toContainText("Zaznaczone: 2");
+    await expect(page.locator("[data-row] input")).toHaveCount(0);
+    await dragRow("Context7", "Figma MCP", 0.9);
+    await order("Task Master", "Figma MCP", "Superpowers", "Context7");
+    await expect(page.getByText("Przeniesiono 2 wiersze")).toBeVisible();
+    await page.reload();
+    await waitForPage(page, "Pluginy");
+    await order("Task Master", "Figma MCP", "Superpowers", "Context7");
+  });
+
   test("trash: a row with subrows is one entry, and a subrow deleted earlier waits for its parent", async ({ page }, info) => {
     const userId = await createPagesAccount(page, info.project.name);
     const id = await seedFromTemplate(page, userId, "shop", "Dom");
