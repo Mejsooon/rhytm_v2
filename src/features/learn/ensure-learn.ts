@@ -52,12 +52,12 @@ export const ensureLearn = cache(async (): Promise<boolean> => {
             .order("id", { ascending: true })
             .range(from, from + 999);
           if (error) throw error;
-          for (const result of data) {
+          for (const row of data) {
             rows.push({
-              id: result.id,
-              values: (result.values ?? {}) as Record<string, unknown>,
-              createdAt: result.created_at ?? new Date().toISOString(),
-              deletedAt: result.deleted_at,
+              id: row.id,
+              values: (row.values ?? {}) as Record<string, unknown>,
+              createdAt: row.created_at ?? new Date().toISOString(),
+              deletedAt: row.deleted_at,
             });
           }
           if (data.length < 1000) break;

@@ -89,17 +89,17 @@ export async function addCourse(i: CourseInput): Promise<CourseResult & { id?: s
   const { supabase, userId } = await authenticate();
   const parsed = courseInputSchema.safeParse(i);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
-  const k = parsed.data;
+  const course = parsed.data;
   const now = await loadNow(supabase, userId);
   if (!now) return { ok: false, message: BLAD_ZAPISU };
-  if (k.due !== null && k.due < now.today) return { ok: false, message: DATE_FROM_TODAY };
+  if (course.due !== null && course.due < now.today) return { ok: false, message: DATE_FROM_TODAY };
 
   const { data, error } = await supabase.rpc("save_learn_course", {
     p_id: null,
     p_expected: null,
-    p_course: { title: k.title, platform: k.platform, lessons: k.lessons, lesson_min: k.lessonMin, due: k.due, status: k.status, block_plan: k.plan },
+    p_course: { title: course.title, platform: course.platform, lessons: course.lessons, lesson_min: course.lessonMin, due: course.due, status: course.status, block_plan: course.plan },
     p_log: null,
-    p_blocks: k.status === "active" && k.plan ? { op: "start", ...blocksStart(k.plan, k.title, now) } : null,
+    p_blocks: course.status === "active" && course.plan ? { op: "start", ...blocksStart(course.plan, course.title, now) } : null,
   });
   if (error) return limitResult(error) ?? { ok: false, message: courseError(error) };
   refresh();
@@ -306,7 +306,7 @@ export async function saveTerm(i: {
   const parsed = termInputSchema.safeParse(i);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const t = parsed.data;
-  const [now, stored, previous] = await Promise.all([
+  const [now, course, previous] = await Promise.all([
     loadNow(supabase, userId),
     supabase.from("learn_courses").select("id").eq("id", t.courseId).eq("user_id", userId).is("deleted_at", null).maybeSingle(),
     t.id === null
@@ -320,8 +320,8 @@ export async function saveTerm(i: {
           .is("deleted_at", null)
           .maybeSingle(),
   ]);
-  if (!now || stored.error || previous?.error) return { ok: false, message: BLAD_ZAPISU };
-  if (!stored.data) return { ok: false, message: COURSE_NOT_FOUND };
+  if (!now || course.error || previous?.error) return { ok: false, message: BLAD_ZAPISU };
+  if (!course.data) return { ok: false, message: COURSE_NOT_FOUND };
   if (previous && !previous.data) return { ok: false, message: TERM_NOT_FOUND };
   // Editing may keep a past date
   if (t.date < now.today && t.date !== previous?.data?.date) return { ok: false, message: DATE_FROM_TODAY };

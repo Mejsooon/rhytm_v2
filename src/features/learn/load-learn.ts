@@ -181,26 +181,26 @@ export function doneStudyBlocks(
 type Tables = Database["public"]["Tables"];
 // fromCalendar comes from loadCoursePlans; only an active course uses it, the others have times waiting for the start
 export function courseFromRow(
-  k: Omit<Tables["learn_courses"]["Row"], "user_id" | "created_at" | "deleted_at"> & {
+  row: Omit<Tables["learn_courses"]["Row"], "user_id" | "created_at" | "deleted_at"> & {
     learn_terms: Pick<Tables["learn_terms"]["Row"], "id" | "name" | "date" | "start_min" | "done_at">[];
   },
   fromCalendar: Pick<Course, "plan" | "nextBlock"> | undefined,
 ): Course {
   return {
-    id: k.id,
-    title: k.title,
-    platform: k.platform as Course["platform"],
-    lessons: k.lessons,
-    done: k.done,
-    lessonMin: k.lesson_min,
-    due: k.due,
-    status: k.status as Course["status"],
-    finishedOn: k.finished_on,
-    plan: k.status === "active" ? (fromCalendar?.plan ?? null) : (k.block_plan as BlockPlan | null),
+    id: row.id,
+    title: row.title,
+    platform: row.platform as Course["platform"],
+    lessons: row.lessons,
+    done: row.done,
+    lessonMin: row.lesson_min,
+    due: row.due,
+    status: row.status as Course["status"],
+    finishedOn: row.finished_on,
+    plan: row.status === "active" ? (fromCalendar?.plan ?? null) : (row.block_plan as BlockPlan | null),
     nextBlock: fromCalendar?.nextBlock ?? null,
-    terms: k.learn_terms.map((t) => ({ id: t.id, courseId: k.id, name: t.name, date: t.date, startMin: t.start_min, done: t.done_at !== null })),
+    terms: row.learn_terms.map((t) => ({ id: t.id, courseId: row.id, name: t.name, date: t.date, startMin: t.start_min, done: t.done_at !== null })),
     // Raw text from the database: save_learn_course compares microseconds and Date would cut them
-    updatedAt: k.updated_at,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -253,7 +253,7 @@ export async function loadLearn(supabase: SupabaseClient<Database>, userId: stri
       .order("id", { ascending: true })
       .order("date", { referencedTable: "learn_terms", ascending: true })
       .order("start_min", { referencedTable: "learn_terms", ascending: true }),
-    // Together with courses from the trash: that time has already passed
+    // Including courses from the trash: that study time did happen
     readAllPages((first, last) =>
       supabase
         .from("learn_lesson_log")
@@ -295,7 +295,7 @@ export async function loadLearn(supabase: SupabaseClient<Database>, userId: stri
   const category =
     settings.data?.category_id ??
     calendar.categories
-      .filter((k) => k.name.trim().toLowerCase() === "kursy")
+      .filter((row) => row.name.trim().toLowerCase() === "kursy")
       .sort((a, b) => Number(a.hidden) - Number(b.hidden) || a.position - b.position)
       .at(0)?.id ??
     null;
@@ -308,23 +308,23 @@ export async function loadLearn(supabase: SupabaseClient<Database>, userId: stri
     weekStart: profile.weekStart,
     goalHours: p?.learn_goal_hours ?? 5,
     bookGoal: settings.data?.book_goal ?? 12,
-    books: bookRows.map((k) => ({
-      id: k.id,
-      title: k.title,
-      author: k.author,
-      status: k.status as Book["status"],
-      pages: k.pages,
-      page: k.page,
-      pct: k.progress_pct,
-      rating: k.rating,
-      finishedOn: k.finished_on,
+    books: bookRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      author: row.author,
+      status: row.status as Book["status"],
+      pages: row.pages,
+      page: row.page,
+      pct: row.progress_pct,
+      rating: row.rating,
+      finishedOn: row.finished_on,
       // The book remembers a deleted genre, so that "Cofnij" restores it together with the genre
-      genreId: genres.some((g) => g.id === k.genre_id) ? k.genre_id : null,
-      note: k.note,
-      createdAt: k.created_at,
+      genreId: genres.some((g) => g.id === row.genre_id) ? row.genre_id : null,
+      note: row.note,
+      createdAt: row.created_at,
     })),
     genres,
-    courses: (courseRows.data ?? []).map((k) => courseFromRow(k, plans.get(k.id))),
+    courses: (courseRows.data ?? []).map((row) => courseFromRow(row, plans.get(row.id))),
     week: studyWeek({
       today,
       log: log.map((l) => ({ courseId: l.course_id, date: l.date, minutes: l.minutes })),

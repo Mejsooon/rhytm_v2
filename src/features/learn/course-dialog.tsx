@@ -52,7 +52,7 @@ export function CourseDialog({
   const [busy, setBusy] = useState<BusySlot[] | null>(null);
   // A late suggestion does not change times the user has already chosen
   const blocksChosen = useRef(false);
-  const asked = useRef(false);
+  const loadingBusy = useRef(false);
   const [tried, setTried] = useState(false);
   const [error, setError] = useState("");
   const { pending, save: send } = useSave();
@@ -67,10 +67,10 @@ export function CourseDialog({
 
   async function toggleBlocks(on: boolean) {
     setWithBlocks(on);
-    if (!on || busy || asked.current) return;
-    asked.current = true;
+    if (!on || busy || loadingBusy.current) return;
+    loadingBusy.current = true;
     const result = await loadStudyBusy().catch(() => null);
-    asked.current = false;
+    loadingBusy.current = false;
     if (!result?.ok) return;
     setBusy(result.busy);
     if (!blocksChosen.current) setBlocks(blocksValue(suggestPlan(result.busy, data.today)));

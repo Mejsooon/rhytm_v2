@@ -27,8 +27,8 @@ export const bookInputSchema = z
     finishedOn: isoDateSchema.nullable(),
     note: z.string().max(5000, "Notatka może mieć maksymalnie 5000 znaków."),
   })
-  .superRefine((k, ctx) => {
-    if (k.pages !== null && k.page > k.pages) ctx.addIssue({ code: "custom", message: "Strona nie może być większa niż liczba stron." });
+  .superRefine((book, ctx) => {
+    if (book.pages !== null && book.page > book.pages) ctx.addIssue({ code: "custom", message: "Strona nie może być większa niż liczba stron." });
   });
 
 export const finishInputSchema = z.object({

@@ -30,7 +30,7 @@ export function LessonListField({
         placeholder={"1. Wprowadzenie\n2. Szyfry klasyczne\n3. Szyfry blokowe"}
         value={value}
         aria-invalid={error !== ""}
-        aria-describedby={error ? `${LIST_ID}-blad` : undefined}
+        aria-describedby={error ? `${LIST_ID}-error` : undefined}
         onChange={(e) => onChange(e.target.value)}
         className="field-sizing-fixed h-[132px] flex-none resize-y rounded-[6px] border-black/10 px-2.5 py-2 text-sm leading-5 aria-[invalid=true]:border-[#d92d20] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(217,45,32,.12)]"
       />
@@ -47,7 +47,7 @@ export function LessonListField({
         )}
       </div>
       {error && (
-        <span id={`${LIST_ID}-blad`} role="alert" className={FERR}>
+        <span id={`${LIST_ID}-error`} role="alert" className={FERR}>
           {error}
         </span>
       )}

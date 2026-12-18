@@ -19,7 +19,7 @@ import { PLATFORM_ICON, type Course, type LearnData, type Term } from "./model";
 
 type TermFields = Pick<Term, "name" | "date" | "startMin">;
 // null = deleted, a whole term = new or restored
-type TermUpdate = { seq: number; id: string; courseId: string; after: Term | Partial<TermFields & { done: boolean }> | null; done: boolean };
+type TermUpdate = { seq: number; id: string; courseId: string; after: Term | Partial<TermFields & { done: boolean }> | null; saved: boolean };
 
 export type TermActions = ReturnType<typeof useTermActions>;
 
@@ -30,7 +30,7 @@ export function useTermActions(data: LearnData) {
   const [state, setState] = useState<{ source: LearnData; changes: TermUpdate[] }>({ source: data, changes: [] });
   let current = state;
   if (state.source !== data) {
-    current = { source: data, changes: state.changes.filter((change) => !change.done) };
+    current = { source: data, changes: state.changes.filter((change) => !change.saved) };
     setState(current);
   }
   const counter = useRef(0);
@@ -41,11 +41,11 @@ export function useTermActions(data: LearnData) {
 
   async function send<T extends ActionResult>(t: Pick<Term, "id" | "courseId">, after: TermUpdate["after"], action: () => Promise<T>) {
     const seq = ++counter.current;
-    setState((s) => ({ ...s, changes: [...s.changes, { seq, id: t.id, courseId: t.courseId, after, done: false }] }));
+    setState((s) => ({ ...s, changes: [...s.changes, { seq, id: t.id, courseId: t.courseId, after, saved: false }] }));
     const pendingSave = (queue.current.get(t.id) ?? Promise.resolve()).then(action).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
     queue.current.set(t.id, pendingSave);
     const result = await pendingSave;
-    setState((s) => ({ ...s, changes: result.ok ? s.changes.map((change) => (change.seq === seq ? { ...change, done: true } : change)) : s.changes.filter((change) => change.seq !== seq) }));
+    setState((s) => ({ ...s, changes: result.ok ? s.changes.map((change) => (change.seq === seq ? { ...change, saved: true } : change)) : s.changes.filter((change) => change.seq !== seq) }));
     return result;
   }
 
@@ -79,7 +79,7 @@ export function useTermActions(data: LearnData) {
         const id = "id" in result ? result.id : undefined;
         if (id === undefined) return result;
         const newTerm = { id, courseId, ...t, done: false };
-        setState((s) => ({ ...s, changes: [...s.changes, { seq: ++counter.current, id, courseId, after: newTerm, done: true }] }));
+        setState((s) => ({ ...s, changes: [...s.changes, { seq: ++counter.current, id, courseId, after: newTerm, saved: true }] }));
         undoToast(`Dodano termin ${description(t)}`, () => send(newTerm, null, () => deleteTerm(id)));
         return result;
       }
@@ -122,11 +122,11 @@ export function TermForm({
   const [tried, setTried] = useState(false);
   const [serverError, setServerError] = useState("");
   const { pending, save: send } = useSave();
-  const opened = useRef(false);
+  const isOpen = useRef(false);
   useEffect(() => {
-    opened.current = true;
+    isOpen.current = true;
     return () => {
-      opened.current = false;
+      isOpen.current = false;
     };
   }, []);
 
@@ -145,7 +145,7 @@ export function TermForm({
     setServerError("");
     const result = await send(() => onSave({ name, date, startMin }));
     if (!result || result.ok) return;
-    if (opened.current) setServerError(result.message);
+    if (isOpen.current) setServerError(result.message);
     else toast.error(result.message);
   }
 

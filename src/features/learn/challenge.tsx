@@ -97,7 +97,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
                   ? "Następna skończona książka trafi tutaj"
                   : "Jeszcze puste";
               return (
-                <Tooltip key={b?.id ?? `miejsce ${i}`}>
+                <Tooltip key={b?.id ?? `slot ${i}`}>
                   <TooltipTrigger asChild>
                     {b ? (
                       <span

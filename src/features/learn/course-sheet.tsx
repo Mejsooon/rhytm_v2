@@ -35,7 +35,7 @@ const SMALL = "border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6]";
 const REMOVE = "text-[13.5px] text-[#b42318] hover:text-[#b42318]";
 const ROW = "group/row flex min-h-[34px] items-center gap-2.5 rounded-md px-1 hover:bg-[#fafaf8]";
 const NAME =
-  "h-7 min-w-0 flex-1 cursor-text truncate rounded-[4px] border-0 bg-transparent px-1.5 text-left text-sm outline-none hover:bg-[#f0f0ee] focus-visible:shadow-focus-inset group-data-[gotowe=true]/w:text-muted-foreground group-data-[gotowe=true]/w:line-through";
+  "h-7 min-w-0 flex-1 cursor-text truncate rounded-[4px] border-0 bg-transparent px-1.5 text-left text-sm outline-none hover:bg-[#f0f0ee] focus-visible:shadow-focus-inset group-data-[done=true]/row:text-muted-foreground group-data-[done=true]/row:line-through";
 const ICON =
   "grid size-7 flex-none cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-[#f0f0ee] hover:text-[#18181b] focus-visible:opacity-100 focus-visible:shadow-focus-inset";
 const TRASH = cn(ICON, "opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-[#b42318]");
@@ -570,7 +570,7 @@ function BlocksEdit({ data, course, change, onClose }: { data: LearnData; course
   const [blocks, setBlocks] = useState<BlocksValue>(() => (course.plan ? blocksValue(course.plan) : { days: [2, 4], time: "19:00", durationMin: 45 }));
   const [busy, setBusy] = useState<BusySlot[] | null>(null);
   // A late suggestion does not change times that already exist or that the user has chosen
-  const selected = useRef(course.plan !== null);
+  const blocksChosen = useRef(course.plan !== null);
   const [tried, setTried] = useState(false);
   const { pending, save: send } = useSave();
 
@@ -583,7 +583,7 @@ function BlocksEdit({ data, course, change, onClose }: { data: LearnData; course
       (result) => {
         if (!current || !result.ok) return;
         setBusy(result.busy);
-        if (!selected.current) setBlocks(blocksValue(suggestPlan(result.busy, today)));
+        if (!blocksChosen.current) setBlocks(blocksValue(suggestPlan(result.busy, today)));
       },
       () => {},
     );
@@ -618,7 +618,7 @@ function BlocksEdit({ data, course, change, onClose }: { data: LearnData; course
         <BlocksForm
           value={blocks}
           onChange={(v) => {
-            selected.current = true;
+            blocksChosen.current = true;
             setBlocks(v);
           }}
           busy={busy}

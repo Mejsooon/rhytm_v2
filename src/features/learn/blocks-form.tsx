@@ -69,7 +69,7 @@ export function BlocksForm({
           id={DAYS_ID}
           type="multiple"
           aria-label="Dni tygodnia"
-          aria-describedby={noDays ? `${DAYS_ID}-blad` : undefined}
+          aria-describedby={noDays ? `${DAYS_ID}-error` : undefined}
           value={value.days.map(String)}
           onValueChange={(v) => onChange({ ...value, days: v.map(Number).sort((a, b) => a - b) })}
           spacing={1.5}
@@ -81,7 +81,7 @@ export function BlocksForm({
           ))}
         </ToggleGroup>
         {noDays && (
-          <span id={`${DAYS_ID}-blad`} role="alert" className={FERR}>
+          <span id={`${DAYS_ID}-error`} role="alert" className={FERR}>
             Wybierz przynajmniej jeden dzień.
           </span>
         )}
@@ -99,7 +99,7 @@ export function BlocksForm({
             autoComplete="off"
             value={value.time}
             aria-invalid={badTime}
-            aria-describedby={badTime ? `${TIME_ID}-blad` : undefined}
+            aria-describedby={badTime ? `${TIME_ID}-error` : undefined}
             onChange={(e) => onChange({ ...value, time: e.target.value })}
             className={cn(POLE, "w-[84px] font-sans")}
           />
@@ -123,7 +123,7 @@ export function BlocksForm({
         </div>
       </div>
       {badTime && (
-        <span id={`${TIME_ID}-blad`} role="alert" className={FERR}>
+        <span id={`${TIME_ID}-error`} role="alert" className={FERR}>
           Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.
         </span>
       )}
