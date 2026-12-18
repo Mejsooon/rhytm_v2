@@ -16,7 +16,7 @@ import { planGymSession, saveRun } from "./actions";
 import { activityKinds, durationLabel } from "./activities";
 import { saveActivity } from "./activity-actions";
 import type { SportData } from "./load-sport";
-import { BLAD_DYSTANSU, estimateMinutes, formatPace, hhmm, isRunKm, parseDuration, parseHour, parseKm, sportStatus, type IsoDate, type RunKind, type SessionBefore, type SportItem } from "./model";
+import { DISTANCE_ERROR, estimateMinutes, formatPace, hhmm, isRunKm, parseDuration, parseHour, parseKm, sportStatus, type IsoDate, type RunKind, type SessionBefore, type SportItem } from "./model";
 import { ClashNote, useDayBusy } from "./plan-busy";
 import { findClash, freeTimes, minutesTo } from "./plan-times";
 import { undoSession } from "./session-actions";
@@ -24,7 +24,7 @@ import { BTN, FERR, FLD, LBL, POLE, useSave, useUndoToast } from "./sport-dialog
 import { SportIcon } from "./sport-icon";
 import type { PlanPrefill } from "./sport-week";
 import { DayPicker, KAFELEK, KAFELEK_W, POLE_JEDNOSTKA, StepDialog, WYL } from "./steps";
-import { dataKrotko, liczba } from "./week-model";
+import { shortDay, formatNumber } from "./week-model";
 
 type Rodzaj = SportItem["kind"];
 const RODZAJE: [Rodzaj, string, string][] = [
@@ -88,7 +88,7 @@ export function PlanSteps({
   const km = parseKm(dystans);
   const tempoS = parseDuration(tempo);
   const minBiegu = isRunKm(km) && tempoS ? Math.max(1, Math.round((km * tempoS) / 60)) : null;
-  const bladBiegu = !isRunKm(km) ? BLAD_DYSTANSU : !tempoS ? "Tempo wpisz jako m:ss, np. 5:45." : "";
+  const bladBiegu = !isRunKm(km) ? DISTANCE_ERROR : !tempoS ? "Tempo wpisz jako m:ss, np. 5:45." : "";
   const dlugoscTreningu = rodzaj === "gym" ? estimateMinutes(wybrany?.items ?? []) : rodzaj === "run" ? (minBiegu ?? 60) : 60;
   const bieg = BIEGI.find(([k]) => k === rodzajBiegu)!;
   const nazwa = rodzaj === "gym" ? (wybrany?.name ?? "Siłownia") : rodzaj === "run" ? bieg[2] : sport;
@@ -154,9 +154,9 @@ export function PlanSteps({
     if (!w) return;
     if (!w.ok) return setBlad(w.message);
     const { id, before = null } = w;
-    const kiedy = `${dataKrotko(dzien)} · ${hhmm(start)}`;
+    const kiedy = `${shortDay(dzien)} · ${hhmm(start)}`;
     undoToast(
-      rodzaj === "run" ? `Zaplanowano „${nazwa}” · ${liczba(km ?? 0)} km · ${kiedy}` : `Zaplanowano „${nazwa}” · ${kiedy}–${hhmm((start + dlugosc) % 1440)}`,
+      rodzaj === "run" ? `Zaplanowano „${nazwa}” · ${formatNumber(km ?? 0)} km · ${kiedy}` : `Zaplanowano „${nazwa}” · ${kiedy}–${hhmm((start + dlugosc) % 1440)}`,
       // Plan mógł przejąć niedokończony wpis tego szablonu: `before` go przywraca zamiast usuwać
       id ? () => undoSession(id, before) : undefined,
     );
@@ -209,7 +209,7 @@ export function PlanSteps({
           )}
           {krok === 3 && (
             <Button className={cn("px-4", WYL)} aria-disabled={!terminOk} disabled={pending} onClick={() => void zapisz()}>
-              {terminOk ? `Zaplanuj na ${dataKrotko(dzien)}, ${hhmm(start)}` : "Zaplanuj"}
+              {terminOk ? `Zaplanuj na ${shortDay(dzien)}, ${hhmm(start)}` : "Zaplanuj"}
             </Button>
           )}
         </>
@@ -240,7 +240,7 @@ export function PlanSteps({
               <div className="flex flex-none flex-wrap gap-1.5">
                 {ostatnie.map((i) => (
                   <Button key={i.key} variant="outline" className={CHIP} onClick={() => powtorz(i)}>
-                    {`${i.title}${i.kind === "run" ? ` · ${liczba(i.distanceKm ?? 0)} km` : ""}`}
+                    {`${i.title}${i.kind === "run" ? ` · ${formatNumber(i.distanceKm ?? 0)} km` : ""}`}
                   </Button>
                 ))}
               </div>

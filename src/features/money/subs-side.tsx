@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { saveCalendarSettings } from "@/features/calendar/settings-actions";
 import { updateField } from "@/features/pages/actions";
 import { plPlural } from "@/features/sport/model";
-import { BLAD_ZAPISU, SwitchRow } from "@/features/sport/sport-dialog";
-import { nazwaMiesiaca } from "@/features/sport/stats-model";
+import { SAVE_ERROR, SwitchRow } from "@/features/sport/sport-dialog";
+import { monthNameOf } from "@/features/sport/stats-model";
 import { cn } from "@/lib/utils";
 import { dayMonth, formatMoney, inDays, type MoneyData } from "./model";
 import { setTodayRenewals } from "./subscription-actions";
@@ -69,7 +69,7 @@ export function SubsSide({
                     days <= 7 && "border-[#ecd77d] bg-[#fffbea]",
                   )}
                 >
-                  <small className="text-[11px] tracking-[.06em] text-muted-foreground uppercase">{nazwaMiesiaca(date).slice(0, 3)}</small>
+                  <small className="text-[11px] tracking-[.06em] text-muted-foreground uppercase">{monthNameOf(date).slice(0, 3)}</small>
                   <b className="mt-0.5 text-[15px] font-medium">{Number(date.slice(8))}</b>
                 </span>
                 <span className="flex min-w-0 flex-col">
@@ -111,11 +111,11 @@ export function SubsSide({
                 const field = subscriptionFields(data.subs.fields).renewalField;
                 if (v && field?.config.show_in_calendar === false) {
                   const fieldResult = await updateField(field.id, { config: { ...field.config, show_in_calendar: true } }).catch(() => null);
-                  if (!fieldResult?.ok) return void toast.error(fieldResult?.message ?? BLAD_ZAPISU);
+                  if (!fieldResult?.ok) return void toast.error(fieldResult?.message ?? SAVE_ERROR);
                 }
                 const result = await saveCalendarSettings({ showRenewals: v }).catch(() => null);
                 if (result?.ok) toast(v ? "Odnowienia wróciły do kalendarza" : "Odnowienia ukryte w kalendarzu");
-                else toast.error(result?.message ?? BLAD_ZAPISU);
+                else toast.error(result?.message ?? SAVE_ERROR);
               })
             }
           />
@@ -127,7 +127,7 @@ export function SubsSide({
               startTransition(async () => {
                 setOnToday(v);
                 const result = await setTodayRenewals(v).catch(() => null);
-                if (!result?.ok) toast.error(result?.message ?? BLAD_ZAPISU);
+                if (!result?.ok) toast.error(result?.message ?? SAVE_ERROR);
               })
             }
           />

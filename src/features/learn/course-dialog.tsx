@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { plPlural } from "@/features/sport/model";
-import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, INPUT, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { BlocksForm, blocksPlan, blocksValue, DAYS_ID, TIME_ID, type BlocksValue } from "./blocks-form";
 import { addCourse, loadStudyBusy, undoCourse, type CourseResult } from "./course-actions";
@@ -155,7 +155,7 @@ export function CourseDialog({
             aria-invalid={invalid("name")}
             aria-describedby={invalid("name") ? "ku-name-error" : undefined}
             onChange={(e) => setName(e.target.value)}
-            className={cn(POLE, "font-sans")}
+            className={cn(INPUT, "font-sans")}
           />
           {invalid("name") && (
             <span id="ku-name-error" role="alert" className={FERR}>
@@ -203,7 +203,7 @@ export function CourseDialog({
                 aria-invalid={invalid("countText")}
                 aria-describedby={invalid("countText") ? "ku-count-error" : undefined}
                 onChange={(e) => setCountText(digits(e.target.value))}
-                className={cn(POLE, "font-sans disabled:bg-[#f4f4f5] disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none")}
+                className={cn(INPUT, "font-sans disabled:bg-[#f4f4f5] disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none")}
               />
               {invalid("countText") && (
                 <span id="ku-count-error" role="alert" className={FERR}>
@@ -226,7 +226,7 @@ export function CourseDialog({
                 aria-invalid={invalid("length")}
                 aria-describedby={invalid("length") ? "ku-length-error" : undefined}
                 onChange={(e) => setLength(digits(e.target.value))}
-                className={cn(POLE, "pr-10 font-sans")}
+                className={cn(INPUT, "pr-10 font-sans")}
               />
               <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground">
                 min

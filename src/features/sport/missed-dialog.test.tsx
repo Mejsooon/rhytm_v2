@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { MissedDialog } from "./missed-dialog";
-import { bieg } from "./sport-test-data";
+import { run } from "./sport-test-data";
 
-const item = bieg("r1", "2026-11-17", { title: "Bieg 10 km", planned: true });
+const item = run("r1", "2026-11-17", { title: "Bieg 10 km", planned: true });
 const days = [
   { date: "2026-11-18", free: false },
   { date: "2026-11-19", free: true },

@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { addDays } from "@/features/calendar/view-range";
-import { dataKrotko } from "@/features/sport/week-model";
+import { shortDay } from "@/features/sport/week-model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import type { BlockSeries } from "./block-items";
@@ -217,7 +217,7 @@ export function HabitsTable({
                           <span role="group" aria-label={`${h.name}: ostatnie 7 dni`} className="flex gap-1">
                             {lastDays.map((d) => {
                               const dayValue = dayState(h, checks, progress, d, today);
-                              const text = `${dataKrotko(d)}: ${
+                              const text = `${shortDay(d)}: ${
                                 dayValue.done ? "zrobione" : dayValue.qty ? dayValue.text : dayValue.active ? "niezrobione" : "nie w planie"
                               }`;
                               return (

@@ -8,7 +8,7 @@ import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { addDays } from "@/features/calendar/view-range";
 import { SEG } from "@/features/sport/sport-filters";
-import { nazwaMiesiaca } from "@/features/sport/stats-model";
+import { monthNameOf } from "@/features/sport/stats-model";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { AccountDialog } from "./account-dialog";
@@ -29,7 +29,7 @@ const ARROW =
 
 export function MonthView({ data }: { data: MoneyData }) {
   const s = monthStats(data);
-  const monthName = nazwaMiesiaca(data.month);
+  const monthName = monthNameOf(data.month);
   const currentMonth = data.today.slice(0, 7);
   const [filter, setFilter] = useState(NO_FILTER);
   // Changing the month clears the filter; no `key`, because the numbers should roll, not mount again
@@ -53,13 +53,13 @@ export function MonthView({ data }: { data: MoneyData }) {
   const arrows = [
     {
       m: prevMonth,
-      label: prevMonth ? `Poprzedni miesiąc: ${nazwaMiesiaca(prevMonth)}` : "To pierwszy miesiąc z transakcjami",
+      label: prevMonth ? `Poprzedni miesiąc: ${monthNameOf(prevMonth)}` : "To pierwszy miesiąc z transakcjami",
       content: <ChevronLeft aria-hidden="true" className="size-[15px]" />,
     },
     { m: s.past ? currentMonth : null, label: undefined, content: "Bieżący" },
     {
       m: nextMonth,
-      label: nextMonth ? `Następny miesiąc: ${nazwaMiesiaca(nextMonth)}` : "To bieżący miesiąc",
+      label: nextMonth ? `Następny miesiąc: ${monthNameOf(nextMonth)}` : "To bieżący miesiąc",
       content: <ChevronRight aria-hidden="true" className="size-[15px]" />,
     },
   ];

@@ -13,7 +13,7 @@ import { addDays } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import type { IsoDate } from "./model";
 import { BTN, DateField, FERR, FLD, LBL, RpeScale, trudnoscSlownie, useReturnFocus } from "./sport-dialog";
-import { dataKrotko, liczba } from "./week-model";
+import { shortDay, formatNumber } from "./week-model";
 
 const FOKUS = "focus-visible:border-[#3f7350] focus-visible:ring-0 focus-visible:shadow-[0_0_0_3px_rgba(63,115,80,.25)]";
 // .pw-o: kafelek wyboru; KAFELEK_W to wiersz z kolorową kropką (.pw-o.row)
@@ -169,7 +169,7 @@ export function DayPicker({
       <ToggleGroup type="single" aria-label="Dzień" value={value} onValueChange={(v) => v && onChange(v)} spacing={1.5} className="grid w-full flex-none grid-cols-7">
         {dni.map((d) => {
           const jest = tytuly(d);
-          const napis = `${dataKrotko(d)}${jest ? `, ${past ? "zapisane" : "masz już"}: ${jest}` : ""}`;
+          const napis = `${shortDay(d)}${jest ? `, ${past ? "zapisane" : "masz już"}: ${jest}` : ""}`;
           return (
             <ToggleGroupItem
               key={d}
@@ -182,7 +182,7 @@ export function DayPicker({
                 FOKUS,
               )}
             >
-              <small className="text-xs leading-4 text-muted-foreground">{d === today ? "dziś" : d === sasiedni ? (past ? "wczoraj" : "jutro") : dataKrotko(d).split(" ")[0]}</small>
+              <small className="text-xs leading-4 text-muted-foreground">{d === today ? "dziś" : d === sasiedni ? (past ? "wczoraj" : "jutro") : shortDay(d).split(" ")[0]}</small>
               <b className="text-[17px] leading-[22px] font-semibold">{Number(d.slice(8))}</b>
               {jest && <i aria-hidden="true" className="absolute bottom-[5px] size-[5px] rounded-full bg-[#c2410c]" />}
             </ToggleGroupItem>
@@ -198,7 +198,7 @@ export function DayPicker({
           weekStart={weekStart}
           {...(past ? { max: today } : { min: today })}
           label="Inny dzień"
-          text={daleki ? dataKrotko(value) : "Inny dzień"}
+          text={daleki ? shortDay(value) : "Inny dzień"}
           shortcuts={[
             { label: "Dziś", date: today },
             { label: past ? "Wczoraj" : "Jutro", date: sasiedni },
@@ -289,7 +289,7 @@ export function WeekAfter({ km, goal, kcal }: { km: number | null; goal: number 
       <span className="flex flex-wrap gap-1 text-[13px] leading-5">
         {km !== null && (
           <span>
-            Ten tydzień po zapisie: <b className="font-mono font-semibold tabular-nums">{`${liczba(km)}${goal ? ` z ${liczba(goal)}` : ""} km`}</b>
+            Ten tydzień po zapisie: <b className="font-mono font-semibold tabular-nums">{`${formatNumber(km)}${goal ? ` z ${formatNumber(goal)}` : ""} km`}</b>
           </span>
         )}
         <span className="ml-auto font-mono text-muted-foreground tabular-nums">{kcal}</span>

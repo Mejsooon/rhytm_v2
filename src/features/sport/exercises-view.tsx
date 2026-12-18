@@ -21,14 +21,14 @@ import { deleteExercise, saveExercise, setExerciseHidden, type ExerciseTargets }
 import { ExerciseDialog, exerciseInput } from "./exercise-dialog";
 import { bestSet, exerciseSessions } from "./exercise-stats";
 import { ExerciseIcon } from "./gym-dialogs";
-import { exerciseCatalog, PARTIE, type CatalogItem } from "./library";
+import { exerciseCatalog, MUSCLE_GROUPS, type CatalogItem } from "./library";
 import type { ExercisesData } from "./load-sport";
 import { plPlural } from "./model";
 import { BLAD_ZAPISU, BTN, useUndoToast } from "./sport-dialog";
 import { SEG_ITEM } from "./sport-filters";
 import { SportReadouts } from "./sport-readouts";
-import { prosty } from "./sport-table-model";
-import { miejscownik, type Readout } from "./stats-model";
+import { plainText } from "./sport-table-model";
+import { locative, type Readout } from "./stats-model";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-muted-foreground uppercase first:pl-6 last:pr-6";
@@ -87,9 +87,9 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
   const moje = widoczne.filter((w) => w.c.own);
   // Po przywróceniu ostatniego ukrytego zakładka znika
   const wybrana = zakladka === "ukryte" && ukryte.length === 0 ? "wszystkie" : zakladka;
-  const fraza = prosty(q.trim());
+  const fraza = plainText(q.trim());
   const lista = (wybrana === "ukryte" ? ukryte : wybrana === "moje" ? moje : widoczne).filter(
-    (w) => (partia === "Wszystkie" || w.c.group === partia) && prosty(w.c.name).includes(fraza),
+    (w) => (partia === "Wszystkie" || w.c.group === partia) && plainText(w.c.name).includes(fraza),
   );
   const wolna = q.trim() !== "" && !wszystkie.some((w) => w.c.name.toLowerCase() === q.trim().toLowerCase());
   const miesiac = today.slice(0, 7);
@@ -100,7 +100,7 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
     { k: "Moje", v: String(moje.length), u: "ćw.", sub: "", note: "dodane przez Ciebie" },
     { k: "W szablonach", v: String(wszystkie.filter((w) => w.szablony.length > 0).length), u: "ćw.", sub: "", note: plPlural(templates.length, "szablon", "szablony", "szablonów") },
     {
-      k: `Trenowane ${miesiac.endsWith("-09") ? "we" : "w"} ${miejscownik(today)}`,
+      k: `Trenowane ${miesiac.endsWith("-09") ? "we" : "w"} ${locative(today)}`,
       v: String(wszystkie.filter((w) => w.ostatnia?.slice(0, 7) === miesiac).length),
       u: "ćw.",
       sub: "",
@@ -225,7 +225,7 @@ export function ExercisesView({ data }: { data: ExercisesData }) {
               spacing={1.5}
               className="w-full flex-wrap border-b border-black/[.07] px-6 py-3"
             >
-              {["Wszystkie", ...PARTIE].map((p) => (
+              {["Wszystkie", ...MUSCLE_GROUPS].map((p) => (
                 <ToggleGroupItem key={p} value={p} className={CHIP}>
                   {p}
                 </ToggleGroupItem>

@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { plPlural } from "@/features/sport/model";
-import { DateField, FERR, FLD, POLE, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, INPUT, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { addBook, deleteBook, finishBook, undoBook, updateBook, type BookInput } from "./book-actions";
 import { BookCover } from "./book-cover";
@@ -201,7 +201,7 @@ export function BookDialog({
                   aria-describedby={invalid("title") ? "ks-title-error" : undefined}
                   onChange={(e) => setTitle(e.target.value)}
                   onKeyDown={onEnter}
-                  className={cn(POLE, "font-sans")}
+                  className={cn(INPUT, "font-sans")}
                 />
                 {invalid("title") && (
                   <span id="ks-title-error" role="alert" className={FERR}>
@@ -221,7 +221,7 @@ export function BookDialog({
                   value={author}
                   onChange={(e) => setAuthor(e.target.value)}
                   onKeyDown={onEnter}
-                  className={cn(POLE, "font-sans")}
+                  className={cn(INPUT, "font-sans")}
                 />
               </div>
             </div>
@@ -254,7 +254,7 @@ export function BookDialog({
                 aria-describedby={invalid("pages") ? "ks-pages-error" : undefined}
                 onChange={(e) => setPages(digits(e.target.value))}
                 onKeyDown={onEnter}
-                className={cn(POLE, "font-sans")}
+                className={cn(INPUT, "font-sans")}
               />
               {invalid("pages") && (
                 <span id="ks-pages-error" role="alert" className={FERR}>
@@ -278,7 +278,7 @@ export function BookDialog({
                   aria-describedby={invalid("page") ? "ks-page-error" : undefined}
                   onChange={(e) => setPage(digits(e.target.value))}
                   onKeyDown={onEnter}
-                  className={cn(POLE, "font-sans")}
+                  className={cn(INPUT, "font-sans")}
                 />
                 {invalid("page") && (
                   <span id="ks-page-error" role="alert" className={FERR}>

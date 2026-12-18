@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
@@ -256,7 +256,7 @@ export function Library({
     inFlight.current.add(b.id);
     const result = await action().catch(() => null);
     inFlight.current.delete(b.id);
-    if (!result?.ok) return void toast.error(result?.message ?? BLAD_ZAPISU);
+    if (!result?.ok) return void toast.error(result?.message ?? SAVE_ERROR);
     undoToast(text, undo(result));
   }
 

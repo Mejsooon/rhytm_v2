@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { paymentText } from "@/features/travel/model";
 import { cn } from "@/lib/utils";
 import { bezOgonkow } from "@/features/pages/table-model";
@@ -74,7 +74,7 @@ export function TransactionsTable({
     inFlight.current.add(t.id);
     const result = await duplicateTransaction(t.id).catch(() => null);
     inFlight.current.delete(t.id);
-    if (!result?.ok) return void toast.error(result?.message ?? BLAD_ZAPISU);
+    if (!result?.ok) return void toast.error(result?.message ?? SAVE_ERROR);
     const { id } = result;
     onHighlight(id ?? null);
     undoToast(`Zduplikowano „${describeTx(t)}” na dziś`, id === undefined ? undefined : () => discardTransaction(id));
@@ -85,7 +85,7 @@ export function TransactionsTable({
     inFlight.current.add(t.id);
     const result = await deleteTransactions([t.id]).catch(() => null);
     inFlight.current.delete(t.id);
-    if (!result?.ok) return void toast.error(result?.message ?? BLAD_ZAPISU);
+    if (!result?.ok) return void toast.error(result?.message ?? SAVE_ERROR);
     const dueAgain = t.bookingId !== null && t.amount > 0 && data.trips.some((x) => x.id === t.tripId);
     undoToast(`Usunięto „${describeTx(t)}” (${money(signedAmount(t))})${dueAgain ? " · w wyjeździe znów do opłacenia" : ""}`, () => restoreTransactions([t.id]));
   }

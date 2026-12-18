@@ -1,11 +1,11 @@
-// Biblioteka ćwiczeń i katalog: „gotowe” to ćwiczenie z EXERCISE_LIBRARY, „moje” to każde inne ćwiczenie użytkownika.
+// A built-in exercise comes from EXERCISE_LIBRARY, every other exercise of the user is custom
 import { isBodyweightKind, kindOf, type ExerciseKind, type ExerciseRow } from "./model";
 
-export const PARTIE = ["Klatka", "Plecy", "Barki", "Biceps", "Triceps", "Nogi", "Brzuch", "Inne"] as const;
-export const SPRZET = ["Sztanga", "Hantle", "Kettlebell", "Wyciąg", "Maszyna", "Masa ciała", "Guma"] as const;
+export const MUSCLE_GROUPS = ["Klatka", "Plecy", "Barki", "Biceps", "Triceps", "Nogi", "Brzuch", "Inne"] as const;
+export const EQUIPMENT = ["Sztanga", "Hantle", "Kettlebell", "Wyciąg", "Maszyna", "Masa ciała", "Guma"] as const;
 
-// [nazwa, partia, sprzęt, pomiar]; kolejność = kolejność na liście w edytorze szablonu
-const GOTOWE: [string, (typeof PARTIE)[number], (typeof SPRZET)[number], ExerciseKind][] = [
+// [name, muscle group, equipment, measurement]; the order is the one on the list in the template editor
+const BUILT_IN: [string, (typeof MUSCLE_GROUPS)[number], (typeof EQUIPMENT)[number], ExerciseKind][] = [
   ["Wyciskanie na ławce", "Klatka", "Sztanga", "wr"],
   ["Wyciskanie hantli skos", "Klatka", "Hantle", "wr"],
   ["Pompki na poręczach", "Klatka", "Masa ciała", "bw"],
@@ -21,7 +21,7 @@ const GOTOWE: [string, (typeof PARTIE)[number], (typeof SPRZET)[number], Exercis
   ["Wykroki", "Nogi", "Hantle", "wr"],
   ["Łydki na suwnicy", "Nogi", "Maszyna", "wr"],
   ["Deska", "Brzuch", "Masa ciała", "dur"],
-  // Spoza makiety: użytkownicy mają je w szablonach i treningach
+  // Outside the mockup: users have them in templates and workouts
   ["Wyciskanie hantli nad głowę", "Barki", "Hantle", "wr"],
   ["Rozpiętki na wyciągu", "Klatka", "Wyciąg", "wr"],
   ["Wyciskanie wąsko", "Triceps", "Sztanga", "wr"],
@@ -37,31 +37,32 @@ const GOTOWE: [string, (typeof PARTIE)[number], (typeof SPRZET)[number], Exercis
   ["Dipy", "Triceps", "Masa ciała", "bw"],
 ];
 
-// Z masą ciała kg w treningu to mc (waga z profilu) + opcjonalne dociążenie
-export const EXERCISE_LIBRARY = GOTOWE.map(([name, group, equipment, kind]) => ({ name, group, equipment, kind, bodyweight: isBodyweightKind(kind) }));
+// With bodyweight, kg in a workout is the profile weight + optional added weight
+export const EXERCISE_LIBRARY = BUILT_IN.map(([name, group, equipment, kind]) => ({ name, group, equipment, kind, bodyweight: isBodyweightKind(kind) }));
 
 export const fromLibrary = (name: string) => EXERCISE_LIBRARY.find((l) => l.name.toLowerCase() === name.trim().toLowerCase());
 
-// Gotowe jest ćwiczenie o nazwie i pomiarze z biblioteki. Własne, którego nazwa trafiła do niej później („Deska” z ciężarem),
-// zostaje „moje”. Masa ciała z obciążeniem pasuje: tak liczą się starsze wiersze bez pomiaru i przełącznik „Z masą ciała”.
+// A built-in exercise has the name and measurement from the library. A custom one whose name was added there later
+// ("Deska" with a weight) stays custom. Weighted bodyweight matches: this is how older rows without a measurement and
+// the bodyweight switch count.
 export function isLibrary(e: { name: string; kind: string | null; bodyweight: boolean }): boolean {
-  const gotowe = fromLibrary(e.name);
+  const builtIn = fromLibrary(e.name);
   const kind = kindOf(e);
-  return gotowe !== undefined && (kind === gotowe.kind || (kind === "wbw" && (gotowe.kind === "wr" || gotowe.kind === "bw")));
+  return builtIn !== undefined && (kind === builtIn.kind || (kind === "wbw" && (builtIn.kind === "wr" || builtIn.kind === "bw")));
 }
 
-// Partia z bazy („triceps”, „pośladki”…) → lista z makiety
-function partia(group: string | null): string {
+// Muscle group from the database ("triceps", "pośladki") → list from the mockup
+function muscleGroup(group: string | null): string {
   const g = (group ?? "").toLowerCase();
-  return g === "pośladki" ? "Nogi" : (PARTIE.find((p) => p.toLowerCase() === g) ?? "Inne");
+  return g === "pośladki" ? "Nogi" : (MUSCLE_GROUPS.find((p) => p.toLowerCase() === g) ?? "Inne");
 }
 
 export type CatalogItem = {
-  // null = gotowe ćwiczenie, którego użytkownik nie ma jeszcze w tabeli
+  // null = a built-in exercise the user does not have in the table yet
   id: string | null;
   name: string;
   group: string;
-  // "" = bez sprzętu
+  // "" = no equipment
   equipment: string;
   kind: ExerciseKind;
   own: boolean;
@@ -70,17 +71,17 @@ export type CatalogItem = {
   note: string;
 };
 
-// Ćwiczenia użytkownika i reszta biblioteki, alfabetycznie. Ukryte też: z wyboru usuwa je ekran.
+// Alphabetical. Includes hidden ones: the screen leaves them out of the choice.
 export function exerciseCatalog(rows: ExerciseRow[]): CatalogItem[] {
   const sa = new Set(rows.map((e) => e.name.toLowerCase()));
   return [
     ...rows.map((e): CatalogItem => {
-      const gotowe = fromLibrary(e.name);
+      const builtIn = fromLibrary(e.name);
       return {
         id: e.id,
         name: e.name,
-        group: partia(e.muscle_group ?? gotowe?.group ?? null),
-        equipment: SPRZET.find((s) => s === e.equipment) ?? gotowe?.equipment ?? "",
+        group: muscleGroup(e.muscle_group ?? builtIn?.group ?? null),
+        equipment: EQUIPMENT.find((s) => s === e.equipment) ?? builtIn?.equipment ?? "",
         kind: kindOf(e),
         own: !isLibrary(e),
         hidden: e.hidden,
@@ -94,5 +95,4 @@ export function exerciseCatalog(rows: ExerciseRow[]): CatalogItem[] {
   ].sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
 
-// „Klatka · sztanga · moje” pod nazwą na listach wyboru
 export const catalogMeta = (p: CatalogItem) => [p.group, p.equipment.toLowerCase(), p.own && "moje"].filter(Boolean).join(" · ");

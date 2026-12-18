@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { nextRenewal } from "@/features/pages/fields";
-import { DateField, FERR, FLD, LBL, POLE, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
-import { nazwaMiesiaca } from "@/features/sport/stats-model";
+import { DateField, FERR, FLD, LBL, INPUT, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { monthNameOf } from "@/features/sport/stats-model";
 import { CHIP } from "@/features/today/move-dialog";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
@@ -324,7 +324,7 @@ export function TransactionDialog({
             aria-describedby={noDescription ? "tx-description-error" : undefined}
             onChange={(e) => setDescription(e.target.value)}
             onKeyDown={onEnter}
-            className={cn(POLE, "font-sans")}
+            className={cn(INPUT, "font-sans")}
           />
           {noDescription && (
             <span id="tx-description-error" role="alert" className={FERR}>
@@ -491,7 +491,7 @@ export function TransactionDialog({
         <div role="group" aria-label={isSub ? "Stałe koszty po dodaniu" : "Budżet po zapisie"} className={PREVIEW}>
           <div className="flex items-baseline justify-between gap-3 text-[13px] leading-[18px]">
             <span className="min-w-0 truncate">
-              {isSub ? "Stałe koszty:" : isTravel ? "Budżet wyjazdu: " : isClosed ? `Budżet, ${nazwaMiesiaca(month)}${year}: ` : "Budżet: "}
+              {isSub ? "Stałe koszty:" : isTravel ? "Budżet wyjazdu: " : isClosed ? `Budżet, ${monthNameOf(month)}${year}: ` : "Budżet: "}
               {!isSub && <b>{isTravel ? trip?.title : category?.name}</b>}
             </span>
             <span className="flex-none font-mono tabular-nums">

@@ -24,9 +24,9 @@ import { RunSteps } from "./run-steps";
 import type { PlanPrefill } from "./sport-week";
 import { runStats } from "./run-stats-model";
 import { SportReadouts } from "./sport-readouts";
-import { miejscownik } from "./stats-model";
+import { locative } from "./stats-model";
 import { useSportClock } from "./use-sport-clock";
-import { dataKrotko, liczba, weekModel, type ExtendableRun } from "./week-model";
+import { shortDay, formatNumber, weekModel, type ExtendableRun } from "./week-model";
 
 const KARTA = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
@@ -115,7 +115,7 @@ export function RunStats({ data }: { data: SportData }) {
   // Wydłużany jest następny bieg: tekst z makiety; inny bieg tygodnia: tekst luki z nazwą biegu
   const opisNastepnego =
     wydluzanie && nast && wydluzanie.item.key === nast.key
-      ? `Do celu tygodnia brakuje ${liczba(wydluzanie.toKm - (nast.distanceKm ?? 0))} km. Wydłuż ten bieg do ${liczba(wydluzanie.toKm)} km albo dołóż krótki rozruch.`
+      ? `Do celu tygodnia brakuje ${formatNumber(wydluzanie.toKm - (nast.distanceKm ?? 0))} km. Wydłuż ten bieg do ${formatNumber(wydluzanie.toKm)} km albo dołóż krótki rozruch.`
       : (luka?.text ?? (nast ? "Plan tygodnia nie ma luk w kilometrach." : "Nie ma zaplanowanego biegu."));
 
   return (
@@ -131,7 +131,7 @@ export function RunStats({ data }: { data: SportData }) {
             </h2>
             {!brakBiegow && (
               <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-                {`${plPlural(bieguMiesiaca, "bieg", "biegi", "biegów")} w ${miejscownik(today)} · ${formatKm(kmMiesiaca)} km${goalKm ? ` · cel tygodnia ${liczba(goalKm)} km` : ""}`}
+                {`${plPlural(bieguMiesiaca, "bieg", "biegi", "biegów")} w ${locative(today)} · ${formatKm(kmMiesiaca)} km${goalKm ? ` · cel tygodnia ${formatNumber(goalKm)} km` : ""}`}
               </p>
             )}
           </div>
@@ -181,7 +181,7 @@ export function RunStats({ data }: { data: SportData }) {
                       {goalKm && (
                         <span className="inline-flex items-center gap-1.5">
                           <i className="h-0 w-3 border-t border-dashed border-[#71717a]" />
-                          {`cel ${liczba(goalKm)} km`}
+                          {`cel ${formatNumber(goalKm)} km`}
                         </span>
                       )}
                     </span>
@@ -194,17 +194,17 @@ export function RunStats({ data }: { data: SportData }) {
                     >
                       {goalKm && (
                         <span className="absolute inset-x-0 z-1 border-t border-dashed border-[#71717a]" style={{ bottom: DOL + (goalKm / maxKm) * SLUPEK }}>
-                          <em className="absolute -top-4 right-0 bg-white px-0.5 font-mono text-[11px] text-muted-foreground not-italic">{liczba(goalKm)}</em>
+                          <em className="absolute -top-4 right-0 bg-white px-0.5 font-mono text-[11px] text-muted-foreground not-italic">{formatNumber(goalKm)}</em>
                         </span>
                       )}
                       {stat.weeks.map((w, i) => (
                         <div
                           key={w.label}
-                          title={`${w.label}: ${formatKm(w.km)} km${w.plannedKm > 0 ? `, w planie ${liczba(w.plannedKm)} km` : ""}`}
+                          title={`${w.label}: ${formatKm(w.km)} km${w.plannedKm > 0 ? `, w planie ${formatNumber(w.plannedKm)} km` : ""}`}
                           className="flex h-full min-w-0 flex-col items-center justify-end gap-1"
                         >
                           <span className="relative z-2 bg-white px-0.5 font-mono text-[11px] leading-[14px] whitespace-nowrap text-[#52525b]">
-                            {w.plannedKm > 0 ? `${liczba(w.km)} + ${liczba(w.plannedKm)}` : formatKm(w.km)}
+                            {w.plannedKm > 0 ? `${formatNumber(w.km)} + ${formatNumber(w.plannedKm)}` : formatKm(w.km)}
                           </span>
                           <span className="flex w-full max-w-[36px] flex-col-reverse">
                             <i
@@ -376,7 +376,7 @@ export function RunStats({ data }: { data: SportData }) {
                               onClick={() => setOkno({ kind: "edit", item: i })}
                               className={cn("cursor-pointer hover:bg-[#fafaf8]", trwa && "bg-[rgba(208,104,42,.05)] hover:bg-[rgba(208,104,42,.08)]")}
                             >
-                              <td className="m whitespace-nowrap">{dataKrotko(i.date)}</td>
+                              <td className="m whitespace-nowrap">{shortDay(i.date)}</td>
                               <td>
                                 <button
                                   type="button"
@@ -394,7 +394,7 @@ export function RunStats({ data }: { data: SportData }) {
                                 {st === "missed" && <span className={cn(ZNACZEK, "bg-[rgba(180,35,24,.08)] text-[#b42318]")}>niezrobiony</span>}
                               </td>
                               <td className="r m whitespace-nowrap">
-                                {zrobiony && i.distanceKm ? `${formatKm(i.distanceKm)} km` : trwa && i.distanceKm ? `plan ${liczba(i.distanceKm)} km` : "—"}
+                                {zrobiony && i.distanceKm ? `${formatKm(i.distanceKm)} km` : trwa && i.distanceKm ? `plan ${formatNumber(i.distanceKm)} km` : "—"}
                               </td>
                               <td className="r m">{zrobiony && i.durationS ? formatDuration(i.durationS) : "—"}</td>
                               <td className="r m whitespace-nowrap">{zrobiony && i.distanceKm && i.durationS ? `${formatPace(i.durationS / i.distanceKm)} /km` : "—"}</td>
@@ -416,15 +416,15 @@ export function RunStats({ data }: { data: SportData }) {
                     <span id="bieg-nastepny" className="kk">
                       :: 05 · <b>Następny bieg</b>
                     </span>
-                    {nast && <span className="kk whitespace-nowrap">{dataKrotko(nast.date)}</span>}
+                    {nast && <span className="kk whitespace-nowrap">{shortDay(nast.date)}</span>}
                   </div>
                   <div className="flex flex-col gap-2.5 px-6 py-4">
-                    {nast && <b className="text-base font-semibold">{`${nast.title}${nast.distanceKm ? ` · plan ${liczba(nast.distanceKm)} km` : ""}`}</b>}
+                    {nast && <b className="text-base font-semibold">{`${nast.title}${nast.distanceKm ? ` · plan ${formatNumber(nast.distanceKm)} km` : ""}`}</b>}
                     <span className="text-sm leading-5 text-[#52525b]">{opisNastepnego}</span>
                     <div className="flex items-center gap-2">
                       {wydluzanie ? (
                         <Button className={BTN_S} disabled={wydluza} onClick={() => void wydluz(wydluzanie.item, wydluzanie.toKm)}>
-                          {`Wydłuż do ${liczba(wydluzanie.toKm)} km`}
+                          {`Wydłuż do ${formatNumber(wydluzanie.toKm)} km`}
                         </Button>
                       ) : (
                         (luka?.action.kind === "plan" || !nast) && (

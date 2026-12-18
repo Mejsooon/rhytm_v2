@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DNI_PELNE, DNI_SKROT } from "@/features/calendar/pl";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { FERR, FLD, POLE } from "@/features/sport/sport-dialog";
+import { FERR, FLD, INPUT } from "@/features/sport/sport-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { firstPlanDay, planHits, planLabel, type BusySlot } from "./course-model";
@@ -101,7 +101,7 @@ export function BlocksForm({
             aria-invalid={badTime}
             aria-describedby={badTime ? `${TIME_ID}-error` : undefined}
             onChange={(e) => onChange({ ...value, time: e.target.value })}
-            className={cn(POLE, "w-[84px] font-sans")}
+            className={cn(INPUT, "w-[84px] font-sans")}
           />
         </div>
         <div className={FLD}>

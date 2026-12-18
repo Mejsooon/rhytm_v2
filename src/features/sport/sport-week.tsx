@@ -11,9 +11,9 @@ import { weekdayOf } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import { STAN } from "./missed-dialog";
 import { hhmm, plPlural, SKIP_REASONS, type IsoDate, type RunKind, type SportItem, type SportStatus } from "./model";
-import type { Dane } from "./overview-model";
+import type { SportDetails } from "./overview-model";
 import { SportIcon, sportColor } from "./sport-icon";
-import { dataKrotko, DNI, liczba, type ExtendableRun, type weekModel } from "./week-model";
+import { shortDay, DAYS, formatNumber, type ExtendableRun, type weekModel } from "./week-model";
 
 // Wartości startowe okna planu: nowy trening danego rodzaju albo `item` do zmiany; templateId null = „Pusty”
 // Początek okna planowania. Bez `kind` okno pyta najpierw, co planujesz; z `templateId` od razu o termin.
@@ -59,7 +59,7 @@ export function SportWeek({
 }: WeekActions & {
   model: ReturnType<typeof weekModel>;
   today: IsoDate;
-  dane: Pick<Dane, "setsHistory" | "templates">;
+  dane: Pick<SportDetails, "setsHistory" | "templates">;
   // Zapis w toku: przyciski zmian zablokowane
   busy: boolean;
   onExtend: (item: ExtendableRun, toKm: number) => void;
@@ -70,7 +70,7 @@ export function SportWeek({
 
   // Druga linia kafelka: „14 km”, „13 serii”, a bez nich godzina
   function podpis(i: SportItem): string {
-    if (i.distanceKm !== null) return `${liczba(i.distanceKm)} km`;
+    if (i.distanceKm !== null) return `${formatNumber(i.distanceKm)} km`;
     if (i.kind === "gym") {
       const serie =
         dane.setsHistory.find((s) => s.sessionId === i.sessionId)?.sets.length ??
@@ -135,7 +135,7 @@ export function SportWeek({
                 d.date < today && "text-muted-foreground",
               )}
             >
-              <span className="text-[11px] tracking-[.07em] uppercase">{DNI[weekdayOf(d.date)]}</span>
+              <span className="text-[11px] tracking-[.07em] uppercase">{DAYS[weekdayOf(d.date)]}</span>
               <b
                 className={cn(
                   "text-sm font-medium tabular-nums",
@@ -173,7 +173,7 @@ export function SportWeek({
               disabled={busy}
               onClick={() => (ruch.kind === "extend" ? onExtend(ruch.item, ruch.toKm) : akcje.onPlan({ kind: ruch.what }))}
             >
-              {ruch.kind === "extend" ? `Wydłuż do ${liczba(ruch.toKm)} km` : ruch.label}
+              {ruch.kind === "extend" ? `Wydłuż do ${formatNumber(ruch.toKm)} km` : ruch.label}
             </Button>
           )}
           {/* Jak w makiecie (CMSportCalendar): widok „Kalendarz” tego ekranu */}
@@ -210,7 +210,7 @@ function Kafelek({
   onPlan,
 }: WeekActions & { item: SportItem; status: SportStatus; podpis: string; delay: number; today: IsoDate; busy: boolean }) {
   const [otwarty, setOtwarty] = useState(false);
-  const kiedy = dataKrotko(item.date);
+  const kiedy = shortDay(item.date);
   const { c } = sportColor(item.kind, item.color);
 
   // Pierwsza akcja jest główna, „Pomiń” bez ramki

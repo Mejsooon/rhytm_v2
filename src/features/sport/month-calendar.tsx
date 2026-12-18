@@ -10,11 +10,11 @@ import { weekdayOf } from "@/features/calendar/view-range";
 import { ItemPopover, type HistoryActions } from "./item-popover";
 import { STAN } from "./missed-dialog";
 import { monthGrid, sportStatus, type IsoDate, type SportClock, type SportItem } from "./model";
-import type { Dane } from "./overview-model";
+import type { SportDetails } from "./overview-model";
 import { DayAddMenu } from "./sport-add-menu";
 import { SportGlyph, sportColor } from "./sport-icon";
 import { calendarWeek, matchesTabAndQuery, type HistoryFilter } from "./sport-table-model";
-import { DNI, ownSport, ownSports } from "./week-model";
+import { DAYS, ownSport, ownSports } from "./week-model";
 
 const SIATKA = "grid grid-cols-[repeat(7,minmax(0,1fr))_128px]";
 
@@ -34,7 +34,7 @@ export function MonthCalendar({
   items: SportItem[];
   // Zakładka i szukanie (reszta filtrów dotyczy tylko listy)
   filter: Pick<HistoryFilter, "tab" | "query">;
-  dane: Dane;
+  dane: SportDetails;
   clock: SportClock;
   month: string;
   recordKeys: Set<string>;
@@ -66,7 +66,7 @@ export function MonthCalendar({
       <div className="min-w-[760px]">
         <div aria-hidden="true" className={cn(SIATKA, "text-xs leading-4 text-muted-foreground [&>span]:px-2 [&>span]:py-2.5")}>
           {tygodnie[0].map((d) => (
-            <span key={d}>{DNI[weekdayOf(d)]}</span>
+            <span key={d}>{DAYS[weekdayOf(d)]}</span>
           ))}
           <span>Tydzień</span>
         </div>

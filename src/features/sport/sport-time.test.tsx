@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { daneSportu } from "./sport-test-data";
+import { sportData } from "./sport-test-data";
 import { SportTime } from "./sport-time";
 
 describe("Czas wg sportu", () => {
@@ -12,7 +12,7 @@ describe("Czas wg sportu", () => {
   });
 
   it("opisuje miesiąc i tygodnie liczbami z danych", () => {
-    const dane = daneSportu();
+    const dane = sportData();
     render(<SportTime items={dane.items} weekStart="mon" clock={{ today: dane.today, nowMin: 720 }} />);
     expect(screen.getByRole("img", { name: /Czas wg sportu w miesiącu listopad: .*Bieg/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Statystyki biegu/ })).toHaveAttribute("href", "/sport/bieg");

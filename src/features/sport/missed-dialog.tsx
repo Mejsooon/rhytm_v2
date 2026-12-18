@@ -13,7 +13,7 @@ import { addDays } from "@/features/calendar/view-range";
 import { CHIP, KROPKA, RGI } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { SKIP_REASONS, type IsoDate, type SkipReason, type SportItem, type SportStatus } from "./model";
-import { dataKrotko } from "./week-model";
+import { shortDay } from "./week-model";
 
 // Stan po dacie: „wt. 17.11 · trwa” (to okno i dymek kafelka tygodnia)
 export const STAN: Record<SportStatus, string> = {
@@ -75,7 +75,7 @@ export function MissedDialog({
             {onlyMove ? `Przenieś „${item.title}”` : `${item.title} — niezrobiony?`}
           </DialogTitle>
           <DialogPrimitive.Description className="m-0 mt-0.5 font-mono text-[13px] leading-5 text-muted-foreground tabular-nums">
-            {`${dataKrotko(item.date)} · ${STAN[status]}`}
+            {`${shortDay(item.date)} · ${STAN[status]}`}
           </DialogPrimitive.Description>
         </div>
 
@@ -137,7 +137,7 @@ export function MissedDialog({
               >
                 {days.map((d) => (
                   <ToggleGroupItem key={d.date} value={d.date} className={cn(CHIP, d.free && KROPKA)}>
-                    {`${d.date === addDays(today, 1) ? "jutro, " : ""}${dataKrotko(d.date)}`}
+                    {`${d.date === addDays(today, 1) ? "jutro, " : ""}${shortDay(d.date)}`}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
@@ -153,7 +153,7 @@ export function MissedDialog({
             Anuluj
           </Button>
           <Button disabled={zapisuje} onClick={() => void zapisz()}>
-            {opcja === "leave" ? "Zostaw jako niezrobiony" : `Przenieś na ${dataKrotko(dzien)}`}
+            {opcja === "leave" ? "Zostaw jako niezrobiony" : `Przenieś na ${shortDay(dzien)}`}
           </Button>
         </div>
       </DialogContent>

@@ -7,7 +7,7 @@ import { MONTHS } from "@/components/controls/calendar-math";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { hm } from "@/features/learn/model";
 import { plPlural } from "@/features/sport/model";
-import { Wynik } from "@/features/sport/sport-readouts";
+import { ReadoutValue } from "@/features/sport/sport-readouts";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { ConditionBadge } from "./condition-badge";
@@ -64,7 +64,7 @@ function WorkTime({ p }: { p: Project }) {
         <span className="kk">6 tyg.</span>
       </SectionHeader>
       <div className="flex items-center justify-between gap-2 px-6 pt-4">
-        <Wynik v={hm(now)} u={`/ ${p.planHours} h w tym tygodniu`} czas />
+        <ReadoutValue v={hm(now)} u={`/ ${p.planHours} h w tym tygodniu`} isTime />
         <span className={cn("inline-flex h-6 items-center rounded-md px-[9px] text-xs font-medium tabular-nums", percent >= 60 ? "bg-[#ecf5ee] text-[#2f5239]" : "bg-[#f4f4f5] text-[#52525b]")}>{`${percent}%`}</span>
       </div>
       <div

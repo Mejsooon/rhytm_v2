@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LABEL } from "@/features/learn/genres-dialog";
 import { HEADER, PANEL } from "@/features/projects/portfolio-side";
-import { FLD, POLE, SEG } from "@/features/sport/sport-dialog";
+import { FLD, INPUT, SEG } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import type { TripPage } from "./model";
@@ -17,7 +17,7 @@ export const LINK =
 // .tp-pv
 export const PODGLAD = "flex items-baseline gap-2.5 rounded-[6px] border border-black/[.07] bg-[#fafaf8] px-3 py-2.5 whitespace-nowrap";
 // .inp w panelach prawej kolumny
-export const POLE_PANELU = cn(POLE, "h-8 w-full font-sans text-[13.5px]");
+export const POLE_PANELU = cn(INPUT, "h-8 w-full font-sans text-[13.5px]");
 
 export function SidePanel({
   id,
@@ -71,7 +71,7 @@ export function Field({ id, label, unit, className, ...props }: ComponentProps<t
         {label}
       </label>
       <span className="relative block">
-        <Input id={id} autoComplete="off" {...props} className={cn(POLE, "w-full font-sans", unit && "pr-9", className)} />
+        <Input id={id} autoComplete="off" {...props} className={cn(INPUT, "w-full font-sans", unit && "pr-9", className)} />
         {unit && (
           <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground">
             {unit}

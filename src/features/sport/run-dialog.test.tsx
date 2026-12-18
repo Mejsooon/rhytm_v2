@@ -13,10 +13,10 @@ vi.mock("./actions", () => ({ saveRun: m.saveRun }));
 vi.mock("./session-actions", () => ({ undoSession: m.undoSession }));
 
 import { RunDialog } from "./run-dialog";
-import { bieg, daneSportu } from "./sport-test-data";
+import { run, sportData } from "./sport-test-data";
 
-const { profile, today } = daneSportu();
-const ZAPISANY = bieg("b1", today, { distanceKm: 8, durationS: 2760, difficulty: 5 });
+const { profile, today } = sportData();
+const ZAPISANY = run("b1", today, { distanceKm: 8, durationS: 2760, difficulty: 5 });
 
 function okno(zmiany: Partial<Parameters<typeof RunDialog>[0]> = {}) {
   const onClose = vi.fn();
@@ -50,7 +50,7 @@ describe("RunDialog", () => {
   });
 
   it("edycja pokazuje zapisane kcal, a po zmianie dystansu liczy z wagi z dnia biegu", async () => {
-    okno({ item: bieg("b1", today, { distanceKm: 8, durationS: 2760, kcal: 650, weightKg: 80 }) });
+    okno({ item: run("b1", today, { distanceKm: 8, durationS: 2760, kcal: 650, weightKg: 80 }) });
     expect(screen.getByTestId("kcal")).toHaveTextContent("≈ 650");
     expect(screen.getByText("ponad spoczynek, waga 80 kg")).toBeInTheDocument();
     await wpisz("Dystans", "10");
@@ -58,7 +58,7 @@ describe("RunDialog", () => {
   });
 
   it("edycja zachowuje samopoczucie i nie oferuje Cofnij", async () => {
-    okno({ item: bieg("b1", today, { distanceKm: 10, durationS: 3300, difficulty: 7, feeling: "great", note: "las", showInCalendar: false }) });
+    okno({ item: run("b1", today, { distanceKm: 10, durationS: 3300, difficulty: 7, feeling: "great", note: "las", showInCalendar: false }) });
     await wpisz("Dystans", "11");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(m.saveRun).toHaveBeenCalledWith(
@@ -69,7 +69,7 @@ describe("RunDialog", () => {
   });
 
   it("edycja planu wysyła długość bloku i zmienia ją razem z dystansem", async () => {
-    okno({ item: bieg("b1", today, { planned: true, distanceKm: 10, durationMin: 55, endLocal: "2026-11-17T16:55:00" }) });
+    okno({ item: run("b1", today, { planned: true, distanceKm: 10, durationMin: 55, endLocal: "2026-11-17T16:55:00" }) });
     await wpisz("Dystans", "12");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ id: "b1", distanceKm: 12, durationS: null, plannedMin: 66 }));
@@ -102,14 +102,14 @@ describe("RunDialog", () => {
   });
 
   it("niezmieniony dystans ponad 100 km nie blokuje edycji", async () => {
-    okno({ item: bieg("b1", today, { distanceKm: 120, durationS: 43200, difficulty: 9 }) });
+    okno({ item: run("b1", today, { distanceKm: 120, durationS: 43200, difficulty: 9 }) });
     await wpisz("Notatka opcjonalnie", "ultra");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ distanceKm: 120, note: "ultra" }));
   });
 
   it("wynik wpisany w edycji planu ma Cofnij, które oddaje plan", async () => {
-    okno({ item: bieg("b1", "2026-11-21", { planned: true, distanceKm: 10, startMin: 540, durationMin: 55, startLocal: "2026-11-21T09:00:00", endLocal: "2026-11-21T09:55:00" }), result: true });
+    okno({ item: run("b1", "2026-11-21", { planned: true, distanceKm: 10, startMin: 540, durationMin: 55, startLocal: "2026-11-21T09:00:00", endLocal: "2026-11-21T09:55:00" }), result: true });
     await wpisz("Czas", "50:00");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Wybierz trudność, żeby zapisać trening.");
@@ -122,7 +122,7 @@ describe("RunDialog", () => {
   });
 
   it("przyszła data blokuje zrobiony bieg, a plan przepuszcza", async () => {
-    okno({ date: "2026-11-20", item: bieg("b1", "2026-11-20", { planned: true, distanceKm: 8 }) });
+    okno({ date: "2026-11-20", item: run("b1", "2026-11-20", { planned: true, distanceKm: 8 }) });
     await wpisz("Czas", "45:52");
     expect(screen.getByRole("alert")).toHaveTextContent("Zrobiony trening nie może być w przyszłości.");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
@@ -134,7 +134,7 @@ describe("RunDialog", () => {
   });
 
   it("wynik planu bez czasu nie przenosi planu na dziś", async () => {
-    okno({ item: bieg("b1", "2026-11-21", { planned: true, distanceKm: 10 }), result: true });
+    okno({ item: run("b1", "2026-11-21", { planned: true, distanceKm: 10 }), result: true });
     await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Wpisz czas biegu.");
     expect(m.saveRun).not.toHaveBeenCalled();

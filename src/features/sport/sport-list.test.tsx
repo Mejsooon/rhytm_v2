@@ -5,14 +5,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { SportItem } from "./model";
 import { SportHistory } from "./sport-history";
-import { bieg, daneSportu } from "./sport-test-data";
+import { run, sportData } from "./sport-test-data";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 function Historia({ items, month = "2026-11" }: { items?: SportItem[]; month?: string }) {
   const [tryb, setTryb] = useState<"list" | "calendar">("list");
   const [wybrany, setWybrany] = useState<string | null>(null);
-  const dane = daneSportu();
+  const dane = sportData();
   const nic = vi.fn();
   return (
     <SportHistory
@@ -66,7 +66,7 @@ describe("historia treningów", () => {
   });
 
   it("szukanie przeszukuje całą historię i pokazuje najwyżej 200 wierszy z liczbą wszystkich", async () => {
-    const stare = Array.from({ length: 230 }, (_, n) => bieg(`stary${n}`, `2025-0${1 + (n % 9)}-11`, { title: "Rozruch", distanceKm: 5, durationS: 1800 }));
+    const stare = Array.from({ length: 230 }, (_, n) => run(`stary${n}`, `2025-0${1 + (n % 9)}-11`, { title: "Rozruch", distanceKm: 5, durationS: 1800 }));
     render(<Historia items={stare} />);
     expect(screen.getByText("Brak treningów dla tych filtrów")).toBeInTheDocument();
     await userEvent.type(screen.getByRole("textbox", { name: "Szukaj treningów" }), "r");
@@ -76,8 +76,8 @@ describe("historia treningów", () => {
   });
 
   it("w kalendarzu zakładki przy szukaniu liczą tylko pokazywany miesiąc", async () => {
-    const stary = bieg("stary", "2025-01-11", { title: "Długi bieg", distanceKm: 5, durationS: 1800 });
-    render(<Historia items={[...daneSportu().items, stary]} />);
+    const stary = run("stary", "2025-01-11", { title: "Długi bieg", distanceKm: 5, durationS: 1800 });
+    render(<Historia items={[...sportData().items, stary]} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Szukaj treningów" }), "długi");
     expect(screen.getByRole("tab", { name: /^Bieg/ })).toHaveTextContent("Bieg2");
     await userEvent.click(screen.getByRole("radio", { name: "Kalendarz" }));

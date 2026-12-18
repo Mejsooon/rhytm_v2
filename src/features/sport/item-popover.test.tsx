@@ -5,14 +5,14 @@ import { describe, expect, it, vi } from "vitest";
 import { Popover } from "@/components/ui/popover";
 import { ItemPopover } from "./item-popover";
 import type { SportItem } from "./model";
-import { daneSportu, SESJA_PUSH, SZABLON_PUSH } from "./sport-test-data";
+import { sportData, SESSION_PUSH, TEMPLATE_PUSH } from "./sport-test-data";
 
-const PLAN = `t:${SZABLON_PUSH}:2026-11-19`;
+const PLAN = `t:${TEMPLATE_PUSH}:2026-11-19`;
 const BIEG_DZIS = "s:a1000000-0000-4000-8000-000000000017";
 
 // Wtorek 17.11, 16:20: trwa bieg z 16:00
 function dymek(klucz: string, zmiany: Partial<SportItem> = {}) {
-  const dane = daneSportu();
+  const dane = sportData();
   const item = { ...dane.items.find((i) => i.key === klucz)!, ...zmiany };
   const akcje = {
     onOpen: vi.fn(),
@@ -78,8 +78,8 @@ describe("dymek treningu", () => {
   });
 
   it("zrobiony: siłownia prowadzi do podsumowania, Usuń usuwa", async () => {
-    const d = dymek(`s:${SESJA_PUSH}`);
-    expect(within(d.okno).getByRole("link", { name: "Podsumowanie" })).toHaveAttribute("href", `/sport/trening/${SESJA_PUSH}`);
+    const d = dymek(`s:${SESSION_PUSH}`);
+    expect(within(d.okno).getByRole("link", { name: "Podsumowanie" })).toHaveAttribute("href", `/sport/trening/${SESSION_PUSH}`);
     await d.klik("Usuń");
     expect(d.onDelete).toHaveBeenCalledWith([d.item]);
   });
@@ -95,8 +95,8 @@ describe("dymek treningu", () => {
     expect(kcal(PLAN)).toBe("plan ≈ 110");
     expect(kcal(BIEG_DZIS)).toBe("—");
     expect(kcal(BIEG_DZIS, { date: "2026-11-18" })).toBe("plan ≈ 720");
-    expect(kcal(`s:${SESJA_PUSH}`, { kcal: 370 })).toBe("≈ 370");
-    expect(kcal(`s:${SESJA_PUSH}`)).toBe("uzupełnij czas");
-    expect(kcal(`s:${SESJA_PUSH}`, { endLocal: "2026-11-12T17:30:00" })).toBe("≈ 540");
+    expect(kcal(`s:${SESSION_PUSH}`, { kcal: 370 })).toBe("≈ 370");
+    expect(kcal(`s:${SESSION_PUSH}`)).toBe("uzupełnij czas");
+    expect(kcal(`s:${SESSION_PUSH}`, { endLocal: "2026-11-12T17:30:00" })).toBe("≈ 540");
   });
 });

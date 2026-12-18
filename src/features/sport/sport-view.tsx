@@ -54,7 +54,7 @@ import { SportTime } from "./sport-time";
 import { SportWeek, weekRange, type PlanPrefill } from "./sport-week";
 import { monthReadouts, ownReadouts, ownSummary } from "./stats-model";
 import { useSportClock } from "./use-sport-clock";
-import { dataKrotko, jestWlasny, liczba, moveDays, ownSport, ownSports, weekModel, type ExtendableRun } from "./week-model";
+import { shortDay, isOwn, formatNumber, moveDays, ownSport, ownSports, weekModel, type ExtendableRun } from "./week-model";
 
 // .btn i .btn.s z makiety
 const BTN = "border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4";
@@ -142,7 +142,7 @@ export function SportView({
   const wlasny = useMemo(() => ownSport(profile.tracked), [profile.tracked]);
   // Śledzonych sportów może być kilka: cel, liczby i karta dotyczą pierwszego, reszta widoków wszystkich
   const wlasne = useMemo(() => ownSports(profile.tracked), [profile.tracked]);
-  const widoczne = useMemo(() => (wlasny ? items.filter((i) => jestWlasny(i, wlasne)) : items), [items, wlasny, wlasne]);
+  const widoczne = useMemo(() => (wlasny ? items.filter((i) => isOwn(i, wlasne)) : items), [items, wlasny, wlasne]);
   const tydzien = useMemo(() => weekModel(widoczne, profile, clock), [widoczne, profile, clock]);
   const liczbyMiesiaca = useMemo(
     () => (wlasny ? ownReadouts(items, wlasny.name, clock) : monthReadouts(items, dane, clock)),
@@ -192,7 +192,7 @@ export function SportView({
     const [i] = lista;
     odroczone.schedule(
       { id: lista.map((x) => x.key).join(), items: lista },
-      lista.length === 1 ? `Usunięto „${i.title}” · ${dataKrotko(i.date)}` : `Usunięto ${plPlural(lista.length, "trening", "treningi", "treningów")}`,
+      lista.length === 1 ? `Usunięto „${i.title}” · ${shortDay(i.date)}` : `Usunięto ${plPlural(lista.length, "trening", "treningi", "treningów")}`,
     );
   }
 
@@ -446,7 +446,7 @@ export function SportView({
   async function potwierdzNiezrobiony(i: SportItem, r: Parameters<Parameters<typeof MissedDialog>[0]["onConfirm"]>[0]) {
     const ok = await (r.kind === "leave"
       ? zmien(i, pominiety(r.reason), () => markMissed(cel(i), r.reason), `„${i.title}” niezrobiony${r.reason ? ` · ${SKIP_REASONS[r.reason].toLowerCase()}` : ""}`)
-      : zmien(i, { date: r.date, skippedAt: null, skipReason: null }, () => moveSession(cel(i), r.date), `„${i.title}” przeniesiony na ${dataKrotko(r.date)}`));
+      : zmien(i, { date: r.date, skippedAt: null, skipReason: null }, () => moveSession(cel(i), r.date), `„${i.title}” przeniesiony na ${shortDay(r.date)}`));
     // Błąd zostawia okno otwarte
     if (!ok) return;
     // Wystąpienie szablonu wraca z serwera jako sesja z nowym kluczem, więc jego kafelek zaraz zniknie
@@ -454,7 +454,7 @@ export function SportView({
     setNiezrobiony(null);
   }
   const pomin = (i: SportItem) =>
-    void zmien(i, pominiety(null), () => markMissed(cel(i), null), `Pominięto „${i.title}” · ${dataKrotko(i.date)}`);
+    void zmien(i, pominiety(null), () => markMissed(cel(i), null), `Pominięto „${i.title}” · ${shortDay(i.date)}`);
   function przywroc(i: SportItem) {
     const id = i.sessionId;
     if (id) void zmien(i, { skippedAt: null, skipReason: null }, () => restoreToPlan(id), `Przywrócono „${i.title}”`);
@@ -471,7 +471,7 @@ export function SportView({
 
   // Pigułka nagłówka: pierwszy cel, któremu brakuje planu
   const brak = tydzien.goals.find((g) => g.missing > 0);
-  const brakuje = brak && `${liczba(brak.missing)} ${brak.key === "km" ? "km" : brak.key === "own" ? "sesji" : brak.missing === 1 ? "treningu" : "treningów"}`;
+  const brakuje = brak && `${formatNumber(brak.missing)} ${brak.key === "km" ? "km" : brak.key === "own" ? "sesji" : brak.missing === 1 ? "treningu" : "treningów"}`;
 
   return (
     <div data-testid="web-sport" className="flex min-w-0 flex-col">

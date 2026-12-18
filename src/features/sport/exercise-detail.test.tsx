@@ -19,8 +19,8 @@ vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: toastError }) 
 
 import { ExerciseDetail } from "./exercise-detail";
 import type { ExerciseData, SessionSets } from "./load-sport";
-import { seriaTreningu } from "./gym-test-data";
-import { WYCISKANIE } from "./sport-test-data";
+import { workoutSet } from "./gym-test-data";
+import { BENCH_PRESS } from "./sport-test-data";
 
 const sesja = (id: string, dzien: string, sets: SessionSets["sets"], zmiany: Partial<SessionSets> = {}): SessionSets => ({
   sessionId: id,
@@ -47,7 +47,7 @@ function dane(zmiany: Partial<ExerciseData> = {}): ExerciseData {
       weeklyKmGoal: 25,
     },
     exercise: {
-      id: WYCISKANIE,
+      id: BENCH_PRESS,
       user_id: "u1",
       name: "Wyciskanie na ławce",
       muscle_group: "Klatka",
@@ -60,13 +60,13 @@ function dane(zmiany: Partial<ExerciseData> = {}): ExerciseData {
       hidden: false,
     },
     history: [
-      sesja("se", "2026-02-10", [seriaTreningu("e1", "se", WYCISKANIE, 1, 1, 50, 10, true)]),
-      sesja("sa", "2026-09-10", [seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, 60, 10, true)]),
-      sesja("sb", "2026-10-15", [seriaTreningu("b1", "sb", WYCISKANIE, 1, 1, 70, 5, true)]),
-      sesja("sc", "2026-11-05", [seriaTreningu("c1", "sc", WYCISKANIE, 1, 1, 72.5, 5, true), seriaTreningu("c2", "sc", WYCISKANIE, 1, 2, 60, 12, true)], {
+      sesja("se", "2026-02-10", [workoutSet("e1", "se", BENCH_PRESS, 1, 1, 50, 10, true)]),
+      sesja("sa", "2026-09-10", [workoutSet("a1", "sa", BENCH_PRESS, 1, 1, 60, 10, true)]),
+      sesja("sb", "2026-10-15", [workoutSet("b1", "sb", BENCH_PRESS, 1, 1, 70, 5, true)]),
+      sesja("sc", "2026-11-05", [workoutSet("c1", "sc", BENCH_PRESS, 1, 1, 72.5, 5, true), workoutSet("c2", "sc", BENCH_PRESS, 1, 2, 60, 12, true)], {
         note: "Ostatnia seria ciężko",
       }),
-      sesja("sd", "2026-11-12", [seriaTreningu("d1", "sd", WYCISKANIE, 1, 1, 70, 6, true), seriaTreningu("d2", "sd", WYCISKANIE, 1, 2, 80, 5, false)]),
+      sesja("sd", "2026-11-12", [workoutSet("d1", "sd", BENCH_PRESS, 1, 1, 70, 6, true), workoutSet("d2", "sd", BENCH_PRESS, 1, 2, 80, 5, false)]),
     ],
     templateName: "Push",
     templateId: null,
@@ -141,7 +141,7 @@ describe("ExerciseDetail", () => {
 
   it("historia pokazuje 5 wierszy i rozwija całość", async () => {
     const history = [1, 2, 3, 4, 5, 6].map((n) =>
-      sesja(`s${n}`, `2026-10-0${n}`, [seriaTreningu(`x${n}`, `s${n}`, WYCISKANIE, 1, 1, 60, 5, true)], n === 6 ? { note: "Po przerwie" } : {}),
+      sesja(`s${n}`, `2026-10-0${n}`, [workoutSet(`x${n}`, `s${n}`, BENCH_PRESS, 1, 1, 60, 5, true)], n === 6 ? { note: "Po przerwie" } : {}),
     );
     render(<ExerciseDetail data={dane({ history })} />);
     expect(wierszeHistorii()).toHaveLength(5);
@@ -162,8 +162,8 @@ describe("ExerciseDetail", () => {
   });
 
   it("rozgrzewka widać w historii jako R, a rekordów nie liczy", async () => {
-    const w = { ...seriaTreningu("r1", "sa", WYCISKANIE, 1, 1, 100, 5, true), set_type: "W" };
-    const history = [sesja("sa", "2026-11-12", [w, seriaTreningu("r2", "sa", WYCISKANIE, 1, 2, 70, 6, true)])];
+    const w = { ...workoutSet("r1", "sa", BENCH_PRESS, 1, 1, 100, 5, true), set_type: "W" };
+    const history = [sesja("sa", "2026-11-12", [w, workoutSet("r2", "sa", BENCH_PRESS, 1, 2, 70, 6, true)])];
     render(<ExerciseDetail data={dane({ history })} />);
     expect(wierszeHistorii()[0].closest("tr")).toHaveTextContent("R 100×5");
     expect(sekcja(/Rekordy/)).not.toHaveTextContent("100");
@@ -174,14 +174,14 @@ describe("ExerciseDetail", () => {
     expect(screen.queryByText("nowy")).not.toBeInTheDocument();
     unmount();
     const d = dane();
-    const history = [...d.history, sesja("sf", "2026-11-18", [seriaTreningu("f1", "sf", WYCISKANIE, 1, 1, 100, 5, true)])];
+    const history = [...d.history, sesja("sf", "2026-11-18", [workoutSet("f1", "sf", BENCH_PRESS, 1, 1, 100, 5, true)])];
     render(<ExerciseDetail data={{ ...d, history }} />);
     expect(within(sekcja(/Rekordy/)).getAllByText("nowy").length).toBeGreaterThan(0);
   });
 
   it("niedokończony trening nie liczy się nigdzie", () => {
     const d = dane();
-    const history = [...d.history, sesja("sz", "2026-11-19", [seriaTreningu("z1", "sz", WYCISKANIE, 1, 1, 100, 5, true)], { completed: false })];
+    const history = [...d.history, sesja("sz", "2026-11-19", [workoutSet("z1", "sz", BENCH_PRESS, 1, 1, 100, 5, true)], { completed: false })];
     render(<ExerciseDetail data={{ ...d, history }} />);
     expect(wierszeHistorii()).toHaveLength(5);
     expect(sekcja(/Rekordy/)).not.toHaveTextContent("100");
@@ -209,8 +209,8 @@ describe("ExerciseDetail", () => {
 
   it("zmiana zaokrąglona do zera nie ma znaku ani znaczka", () => {
     const history = [
-      sesja("sa", "2026-11-05", [seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, 70, 6, true)]),
-      sesja("sb", "2026-11-12", [seriaTreningu("b1", "sb", WYCISKANIE, 1, 1, 70, 6, true)]),
+      sesja("sa", "2026-11-05", [workoutSet("a1", "sa", BENCH_PRESS, 1, 1, 70, 6, true)]),
+      sesja("sb", "2026-11-12", [workoutSet("b1", "sb", BENCH_PRESS, 1, 1, 70, 6, true)]),
     ];
     const { container } = render(<ExerciseDetail data={dane({ history })} />);
     expect(screen.getByTestId("zmiana-wykresu")).toHaveTextContent("bez zmian od 05.11");
@@ -220,16 +220,16 @@ describe("ExerciseDetail", () => {
 
   it("najwięcej powtórzeń: przy remisie cięższa seria", () => {
     const history = [
-      sesja("sa", "2026-08-20", [seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, 57.5, 6, true)]),
-      sesja("sb", "2026-11-12", [seriaTreningu("b1", "sb", WYCISKANIE, 1, 1, 70, 6, true)]),
+      sesja("sa", "2026-08-20", [workoutSet("a1", "sa", BENCH_PRESS, 1, 1, 57.5, 6, true)]),
+      sesja("sb", "2026-11-12", [workoutSet("b1", "sb", BENCH_PRESS, 1, 1, 70, 6, true)]),
     ];
     render(<ExerciseDetail data={dane({ history })} />);
     expect(sekcja(/Rekordy/)).toHaveTextContent("Najwięcej powtórzeń70 × 6nowy12.11");
   });
 
   it("rozgrzewka w tabeli serii ma „—” w objętości", () => {
-    const w = { ...seriaTreningu("r1", "sa", WYCISKANIE, 1, 1, 100, 5, true), set_type: "W" };
-    render(<ExerciseDetail data={dane({ history: [sesja("sa", "2026-11-12", [w, seriaTreningu("r2", "sa", WYCISKANIE, 1, 2, 70, 6, true)])] })} />);
+    const w = { ...workoutSet("r1", "sa", BENCH_PRESS, 1, 1, 100, 5, true), set_type: "W" };
+    render(<ExerciseDetail data={dane({ history: [sesja("sa", "2026-11-12", [w, workoutSet("r2", "sa", BENCH_PRESS, 1, 2, 70, 6, true)])] })} />);
     expect(screen.getByText("100 kg").closest("tr")).toHaveTextContent("R100 kg5—");
   });
 
@@ -259,8 +259,8 @@ describe("ExerciseDetail: rodzaje ćwiczeń", () => {
 
   it("masa ciała: tylko powtórzenia, bez kilogramów, 1RM i przełącznika", () => {
     const history = [
-      sesja("sa", "2026-11-05", [seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, null, 10, true)]),
-      sesja("sb", "2026-11-12", [seriaTreningu("b1", "sb", WYCISKANIE, 1, 1, null, 12, true)]),
+      sesja("sa", "2026-11-05", [workoutSet("a1", "sa", BENCH_PRESS, 1, 1, null, 10, true)]),
+      sesja("sb", "2026-11-12", [workoutSet("b1", "sb", BENCH_PRESS, 1, 1, null, 12, true)]),
     ];
     const { container } = render(<ExerciseDetail data={z("bw", true, history)} />);
     expect(odczyt("Najwięcej powtórzeń")).toHaveTextContent("12powt.");
@@ -272,20 +272,20 @@ describe("ExerciseDetail: rodzaje ćwiczeń", () => {
   });
 
   it("czas i dystans mają własne miary", async () => {
-    const czas = [sesja("sa", "2026-11-12", [{ ...seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, null, null, true), duration_s: 75 }])];
+    const czas = [sesja("sa", "2026-11-12", [{ ...workoutSet("a1", "sa", BENCH_PRESS, 1, 1, null, null, true), duration_s: 75 }])];
     const { unmount } = render(<ExerciseDetail data={z("dur", false, czas)} />);
     expect(odczyt("Najdłuższa seria")).toHaveTextContent("01:15");
     expect(screen.getByRole("button", { name: "Łączny czas" })).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     unmount();
-    const dyst = [sesja("sa", "2026-11-12", [{ ...seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, null, null, true), distance_km: 5, duration_s: 1500 }])];
+    const dyst = [sesja("sa", "2026-11-12", [{ ...workoutSet("a1", "sa", BENCH_PRESS, 1, 1, null, null, true), distance_km: 5, duration_s: 1500 }])];
     render(<ExerciseDetail data={z("dist", false, dyst)} />);
     expect(odczyt("Najdłuższy dystans")).toHaveTextContent("5km");
     expect(screen.getByRole("button", { name: "Dystans" })).toBeInTheDocument();
   });
 
   it("masa ciała z obciążeniem bez wagi w profilu: wskazówka z linkiem do profilu, bez NaN", () => {
-    const history = [sesja("sa", "2026-11-12", [seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, 10, 8, true)])];
+    const history = [sesja("sa", "2026-11-12", [workoutSet("a1", "sa", BENCH_PRESS, 1, 1, 10, 8, true)])];
     const { container } = render(<ExerciseDetail data={z("wbw", true, history, { weightKg: null })} />);
     expect(screen.getByRole("link", { name: "profilu" })).toHaveAttribute("href", "/ustawienia/ogolne");
     expect(screen.queryByRole("group", { name: "Szac. 1RM" })).not.toBeInTheDocument();
@@ -308,7 +308,7 @@ describe("ExerciseDetail: „Z masą ciała”", () => {
     expect(screen.getByTestId("liczba-wykresu")).toHaveTextContent("170,5");
     expect(odczyt("Szac. 1RM")).toHaveTextContent("z serii +70 × 6");
     expect(screen.getByText(/liczone z masą ciała \(72 kg\)/)).toBeInTheDocument();
-    expect(setExerciseBodyweight).toHaveBeenCalledWith(WYCISKANIE, true);
+    expect(setExerciseBodyweight).toHaveBeenCalledWith(BENCH_PRESS, true);
     expect(refresh).toHaveBeenCalled();
     expect(toastError).not.toHaveBeenCalled();
   });
@@ -316,7 +316,7 @@ describe("ExerciseDetail: „Z masą ciała”", () => {
   it("klik w napis też przełącza", async () => {
     render(<ExerciseDetail data={dane()} />);
     await userEvent.click(screen.getByText("Z masą ciała"));
-    expect(setExerciseBodyweight).toHaveBeenCalledWith(WYCISKANIE, true);
+    expect(setExerciseBodyweight).toHaveBeenCalledWith(BENCH_PRESS, true);
   });
 
   it("błąd zapisu cofa przełącznik i liczby, i pokazuje toast", async () => {
@@ -389,7 +389,7 @@ describe("ExerciseDetail: następny trening", () => {
 
 describe("ExerciseDetail: „Edytuj”", () => {
   it("gotowe ćwiczenie: tylko przerwa i notatka", async () => {
-    saveExercise.mockResolvedValue({ ok: true, id: WYCISKANIE });
+    saveExercise.mockResolvedValue({ ok: true, id: BENCH_PRESS });
     render(<ExerciseDetail data={dane()} />);
     await userEvent.click(przycisk("Edytuj"));
     const okno = within(screen.getByRole("dialog", { name: "Wyciskanie na ławce" }));
@@ -397,7 +397,7 @@ describe("ExerciseDetail: „Edytuj”", () => {
     await userEvent.clear(okno.getByRole("textbox", { name: "Przerwa po serii" }));
     await userEvent.type(okno.getByRole("textbox", { name: "Przerwa po serii" }), "2:30");
     await userEvent.type(okno.getByRole("textbox", { name: /^Notatka/ }), "ławka na 3{Enter}");
-    expect(saveExercise).toHaveBeenCalledWith(expect.objectContaining({ id: WYCISKANIE, restS: 150, note: "ławka na 3" }));
+    expect(saveExercise).toHaveBeenCalledWith(expect.objectContaining({ id: BENCH_PRESS, restS: 150, note: "ławka na 3" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(refresh).toHaveBeenCalled();
   });

@@ -11,7 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LINK } from "@/features/learn/courses-side";
 import { LABEL } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
-import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, INPUT, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { AreaField, focusUnsavedArea, NEW_AREA_ID } from "./area-field";
 import { NO_ROOM, seriesLabel } from "./blocks-model";
@@ -231,7 +231,7 @@ export function AddProjectDialog({
             aria-invalid={invalid("name")}
             aria-describedby={invalid("name") ? "pj-name-error" : undefined}
             onChange={(e) => setName(e.target.value)}
-            className={cn(POLE, "font-sans")}
+            className={cn(INPUT, "font-sans")}
           />
           {invalid("name") && (
             <span id="pj-name-error" role="alert" className={FERR}>
@@ -283,7 +283,7 @@ export function AddProjectDialog({
             aria-invalid={invalid("repo")}
             aria-describedby={invalid("repo") ? "pj-repo-error" : undefined}
             onChange={(e) => setRepo(e.target.value)}
-            className={POLE}
+            className={INPUT}
           />
           {invalid("repo") && (
             <span id="pj-repo-error" role="alert" className={FERR}>
@@ -330,7 +330,7 @@ export function AddProjectDialog({
                       aria-invalid={tried && problem === "name"}
                       aria-describedby={tried && problem ? "pj-milestones-error" : undefined}
                       onChange={(e) => changeMilestone(m.key, { name: e.target.value })}
-                      className={cn(POLE, "font-sans")}
+                      className={cn(INPUT, "font-sans")}
                     />
                     <DateField
                       full

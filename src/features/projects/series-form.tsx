@@ -9,7 +9,7 @@ import { DNI_PELNE, DNI_SKROT } from "@/features/calendar/pl";
 import type { BusySlot } from "@/features/learn/course-model";
 import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { FERR, FLD, POLE } from "@/features/sport/sport-dialog";
+import { FERR, FLD, INPUT } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { seriesLabel, seriesLength, seriesText, seriesValid, suggestSeries } from "./blocks-model";
 import type { ProjectsData, SeriesPlan } from "./model";
@@ -162,7 +162,7 @@ export function SeriesForm({
             aria-invalid={badTime}
             aria-describedby={badTime ? `${TIME_ID}-error` : undefined}
             onChange={(e) => series.set({ time: e.target.value })}
-            className={cn(POLE, "w-[84px] font-sans")}
+            className={cn(INPUT, "w-[84px] font-sans")}
           />
         </div>
       </div>

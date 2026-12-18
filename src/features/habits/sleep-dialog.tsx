@@ -10,8 +10,8 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { ETYKIETA, FERR, FLD, KROK, POLE, SEGMENT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
-import { dataKrotko } from "@/features/sport/week-model";
+import { LABEL, FERR, FLD, STEP, INPUT, SEGMENT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { shortDay } from "@/features/sport/week-model";
 import { CHIP } from "@/features/today/move-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ import { formatDuration } from "./text";
 
 export const FEELINGS = ["Fatalnie", "Słabo", "OK", "Dobrze", "Świetnie"];
 // In Habits the design shortens Monday to "pn.", in Sport to "pon."
-const nightShort = (d: IsoDate) => dataKrotko(d).replace("pon.", "pn.");
+const nightShort = (d: IsoDate) => shortDay(d).replace("pon.", "pn.");
 type Entry = Omit<SleepLog, "date">;
 // wakeups null = an old entry without their number: 0 shows, but saving does not make it up
 const NEW_ENTRY: Entry = { sleptAt: "23:30", wokeAt: "07:00", feeling: null, tags: [], note: null, wakeups: 0 };
@@ -142,7 +142,7 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
       }
     >
       <div className={cn(FLD, "flex-none")}>
-        <span className={ETYKIETA}>Noc</span>
+        <span className={LABEL}>Noc</span>
         <ToggleGroup type="single" variant="outline" aria-label="Dzień pobudki" value={date} onValueChange={(v) => v && changeDate(v)}>
           {nights.map((d) => (
             <ToggleGroupItem key={d} value={d} className={SEGMENT}>
@@ -156,7 +156,7 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
         <div className="flex flex-col gap-3">
           {fields.map((field) => (
             <div key={field.label} className={FLD}>
-              <span className={ETYKIETA}>
+              <span className={LABEL}>
                 {field.label}
                 {clock === "12" && field.min !== null && (
                   <span className="ml-2 tracking-normal text-[#52525b]">{formatClockTime(Math.floor(field.min / 60), field.min % 60, clock)}</span>
@@ -175,7 +175,7 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
                 <Input
                   id={`sleep-${field.label}`}
                   aria-label={field.label}
-                  className={cn(POLE, "text-center font-sans text-[15px] font-semibold")}
+                  className={cn(INPUT, "text-center font-sans text-[15px] font-semibold")}
                   placeholder="gg:mm"
                   autoComplete="off"
                   value={field.text}
@@ -263,7 +263,7 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
       </div>
 
       <div className={cn(FLD, "flex-none")}>
-        <span className={ETYKIETA}>Samopoczucie po pobudce</span>
+        <span className={LABEL}>Samopoczucie po pobudce</span>
         <ToggleGroup
           type="single"
           variant="outline"
@@ -283,7 +283,7 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
 
       <div className="grid flex-none grid-cols-[1fr_150px] gap-4">
         <div className={FLD}>
-          <span className={ETYKIETA}>
+          <span className={LABEL}>
             Co mogło wpłynąć <span className="text-[#52525b]">kilka naraz</span>
           </span>
           <ToggleGroup type="multiple" aria-label="Co mogło wpłynąć" value={tags} onValueChange={(v) => change({ tags: v })} spacing={1.5} className="flex-wrap">
@@ -295,15 +295,15 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
           </ToggleGroup>
         </div>
         <div className={FLD}>
-          <span className={ETYKIETA}>Pobudki w nocy</span>
+          <span className={LABEL}>Pobudki w nocy</span>
           <div role="group" aria-label="Pobudki w nocy" className="flex items-center gap-2.5">
-            <Button variant="outline" aria-label="Mniej" className={KROK} onClick={() => change({ wakeups: Math.max(0, (wakeups ?? 0) - 1) })}>
+            <Button variant="outline" aria-label="Mniej" className={STEP} onClick={() => change({ wakeups: Math.max(0, (wakeups ?? 0) - 1) })}>
               −
             </Button>
             <b aria-live="polite" className="min-w-[18px] text-center font-mono text-base font-semibold tabular-nums">
               {wakeups ?? 0}
             </b>
-            <Button variant="outline" aria-label="Więcej" className={KROK} onClick={() => change({ wakeups: Math.min(9, (wakeups ?? 0) + 1) })}>
+            <Button variant="outline" aria-label="Więcej" className={STEP} onClick={() => change({ wakeups: Math.min(9, (wakeups ?? 0) + 1) })}>
               +
             </Button>
           </div>
@@ -311,11 +311,11 @@ function SleepForm({ onOpenChange, date: initialDate, logs, goalMin, clock, toda
       </div>
 
       <label className={cn(FLD, "flex-none")}>
-        <span className={ETYKIETA}>
+        <span className={LABEL}>
           Notatka <span className="text-[#52525b]">opcjonalnie</span>
         </span>
         <Input
-          className={cn(POLE, "font-sans")}
+          className={cn(INPUT, "font-sans")}
           placeholder="np. sąsiedzi, późna kawa, sen o egzaminie"
           autoComplete="off"
           maxLength={1000}

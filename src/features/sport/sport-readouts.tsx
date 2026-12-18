@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 import { plPlural } from "./model";
 import type { Readout } from "./stats-model";
-import { liczba, type WeekGoal } from "./week-model";
+import { formatNumber, type WeekGoal } from "./week-model";
 
 const KARTA = "flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 first:border-l-0";
 
@@ -97,15 +97,15 @@ export function SportReadouts({ goals, month, label = "Odczyt tygodnia i miesią
       >
         {goals.map((g) => {
           const km = g.key === "km" ? " km" : "";
-          const razem = liczba(g.done + g.planned);
+          const razem = formatNumber(g.done + g.planned);
           const zrobione = Math.min(100, (g.done / g.goal) * 100);
-          const cel = g.key === "own" ? plPlural(g.goal, "sesja", "sesje", "sesji") : `${liczba(g.goal)}${km}`;
+          const cel = g.key === "own" ? plPlural(g.goal, "sesja", "sesje", "sesji") : `${formatNumber(g.goal)}${km}`;
           return (
             <div key={g.key} className={KARTA}>
               <span className="kk truncate">{`${g.label} · tydz.`}</span>
-              <Wynik v={liczba(g.done)} u={`/ ${cel}`} />
-              <Pasek done={zrobione} planned={Math.min(100 - zrobione, (g.planned / g.goal) * 100)} label={`${g.label}: ${liczba(g.done)} z ${liczba(g.goal)}${km}, w planie ${razem}${km}`} />
-              <span className="truncate text-[13px] leading-5 text-[#52525b]">{`w planie ${razem}${km} z ${liczba(g.goal)}`}</span>
+              <Wynik v={formatNumber(g.done)} u={`/ ${cel}`} />
+              <Pasek done={zrobione} planned={Math.min(100 - zrobione, (g.planned / g.goal) * 100)} label={`${g.label}: ${formatNumber(g.done)} z ${formatNumber(g.goal)}${km}, w planie ${razem}${km}`} />
+              <span className="truncate text-[13px] leading-5 text-[#52525b]">{`w planie ${razem}${km} z ${formatNumber(g.goal)}`}</span>
             </div>
           );
         })}

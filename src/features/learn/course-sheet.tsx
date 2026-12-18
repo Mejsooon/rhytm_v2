@@ -13,7 +13,7 @@ import { Progress } from "@/components/ui/progress";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { plPlural } from "@/features/sport/model";
-import { POLE, SEG, useReturnFocus, useSave } from "@/features/sport/sport-dialog";
+import { INPUT, SEG, useReturnFocus, useSave } from "@/features/sport/sport-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { BlocksForm, blocksPlan, blocksValue, DAYS_ID, TIME_ID, type BlocksValue } from "./blocks-form";
@@ -503,7 +503,7 @@ function NameField({
           if (document.activeElement === e.target || e.relatedTarget?.parentElement === e.target.parentElement) return;
           onEnd("save", typed);
         }}
-        className={cn(POLE, "h-7 min-w-0 flex-1 px-1.5 font-sans")}
+        className={cn(INPUT, "h-7 min-w-0 flex-1 px-1.5 font-sans")}
       />
       <button type="button" aria-label="Zapisz nazwę" className={ICON} onClick={() => end("save")}>
         <Check aria-hidden="true" className="size-3.5" />

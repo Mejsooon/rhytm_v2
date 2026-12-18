@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { SportItem } from "./model";
 import { monthReadouts, MUTED, ownReadouts, ownSummary, timeBySport } from "./stats-model";
-import { daneSportu } from "./sport-test-data";
+import { sportData } from "./sport-test-data";
 
-const ZEGAR = { today: "2026-11-17", nowMin: 600 };
+const CLOCK = { today: "2026-11-17", nowMin: 600 };
 
-function wpis(over: Partial<SportItem>): SportItem {
+function item(over: Partial<SportItem>): SportItem {
   return {
     key: "k", kind: "run", sessionId: "s", templateId: null, date: "2026-11-10", startMin: 600, durationMin: 60,
     title: "Spokojny", planned: false, showInCalendar: true, distanceKm: 10, durationS: 3600, kcal: null,
@@ -14,55 +14,55 @@ function wpis(over: Partial<SportItem>): SportItem {
   };
 }
 
-const dane = () => {
-  const d = daneSportu();
+const sampleDetails = () => {
+  const d = sportData();
   return { exercises: d.exercises, setsHistory: d.setsHistory, templates: d.templates, profile: d.profile };
 };
 
 describe("monthReadouts", () => {
-  it("puste konto: bez NaN, bez znaczków", () => {
-    const r = monthReadouts([], { ...dane(), setsHistory: [] }, ZEGAR);
+  it("empty account: no NaN, no badges", () => {
+    const r = monthReadouts([], { ...sampleDetails(), setsHistory: [] }, CLOCK);
     expect(r.map((x) => x.k)).toEqual(["Bieg w listopadzie", "Objętość siłowni", "Treningi zrobione", "Rekordy"]);
     expect(r.map((x) => x.v)).toEqual(["0,0", "0", "0", "0"]);
     expect(r.every((x) => x.tri === undefined)).toBe(true);
     expect(JSON.stringify(r)).not.toContain("NaN");
   });
 
-  it("znaczek: więcej albo tyle samo co w poprzednim miesiącu", () => {
+  it("badge: more or the same as in the previous month", () => {
     const items = [
-      wpis({ key: "a", date: "2026-11-03", distanceKm: 8 }),
-      wpis({ key: "b", date: "2026-11-05", distanceKm: 8 }),
-      wpis({ key: "c", date: "2026-10-05", distanceKm: 10 }),
-      wpis({ key: "d", date: "2026-10-06", kind: "other", title: "Tenis", distanceKm: null }),
+      item({ key: "a", date: "2026-11-03", distanceKm: 8 }),
+      item({ key: "b", date: "2026-11-05", distanceKm: 8 }),
+      item({ key: "c", date: "2026-10-05", distanceKm: 10 }),
+      item({ key: "d", date: "2026-10-06", kind: "other", title: "Tenis", distanceKm: null }),
     ];
-    const r = monthReadouts(items, { ...dane(), setsHistory: [] }, ZEGAR);
+    const r = monthReadouts(items, { ...sampleDetails(), setsHistory: [] }, CLOCK);
     expect(r[0]).toMatchObject({ v: "16,0", u: "km", sub: "październik: 10,0 km", tri: { dir: "up", h: "+6,0 km więcej niż w październiku" } });
-    // listopad: 2 treningi, październik: 2
+    // November: 2 workouts, October: 2
     expect(r[2]).toMatchObject({ v: "2", sub: "niezrobione: 0" });
     expect(r[2].tri).toMatchObject({ dir: "eq", h: "Tyle samo co w październiku" });
   });
 });
 
 describe("timeBySport", () => {
-  it("jeden sport ma 100%", () => {
-    const t = timeBySport([wpis({ date: "2026-11-10" })], "mon", ZEGAR);
+  it("one sport has 100%", () => {
+    const t = timeBySport([item({ date: "2026-11-10" })], "mon", CLOCK);
     expect(t.month).toEqual([{ name: "Bieg", color: "#c2410c", minutes: 60, pct: 100 }]);
   });
 
-  it("procenty sumują się do 100, a czas liczy durationS albo długość wpisu", () => {
+  it("percentages add up to 100, and time counts durationS or the length of the entry", () => {
     const items = [
-      wpis({ key: "a", date: "2026-11-02", durationS: 3600 }),
-      wpis({ key: "b", kind: "gym", date: "2026-11-03", durationS: null, durationMin: 60, distanceKm: null }),
-      wpis({ key: "c", kind: "other", title: "Tenis", color: "#2f5fd0", date: "2026-11-04", durationS: 3600, distanceKm: null }),
+      item({ key: "a", date: "2026-11-02", durationS: 3600 }),
+      item({ key: "b", kind: "gym", date: "2026-11-03", durationS: null, durationMin: 60, distanceKm: null }),
+      item({ key: "c", kind: "other", title: "Tenis", color: "#2f5fd0", date: "2026-11-04", durationS: 3600, distanceKm: null }),
     ];
-    const t = timeBySport(items, "mon", ZEGAR);
+    const t = timeBySport(items, "mon", CLOCK);
     expect(t.month.map((s) => s.pct).reduce((a, b) => a + b, 0)).toBe(100);
     expect(t.month.map((s) => s.name).sort()).toEqual(["Bieg", "Siłownia", "Tenis"]);
     expect(t.month.find((s) => s.name === "Siłownia")?.minutes).toBe(60);
   });
 
-  it("puste konto: 8 tygodni, średnia i maksimum null", () => {
-    const t = timeBySport([], "mon", ZEGAR);
+  it("empty account: 8 weeks, average and maximum are null", () => {
+    const t = timeBySport([], "mon", CLOCK);
     expect(t.month).toEqual([]);
     expect(t.weeks).toHaveLength(8);
     expect(t.weeks.at(-1)).toMatchObject({ label: "ten tydz.", current: true, minutes: 0 });
@@ -71,14 +71,14 @@ describe("timeBySport", () => {
     expect(t.max).toBeNull();
   });
 
-  it("tygodnie: minuty wg sportu, średnia z 7 minionych, maksimum z etykietą", () => {
+  it("weeks: minutes by sport, average of 7 past weeks, maximum with a label", () => {
     const items = [
-      wpis({ key: "a", date: "2026-11-09", durationS: 6000 }), // tydz. od 9.11, 100 min
-      wpis({ key: "b", date: "2026-11-02", durationS: 3600 }), // 60 min
-      wpis({ key: "c", date: "2026-11-17", durationS: 1200 }), // bieżący, 20 min
-      wpis({ key: "d", date: "2026-11-18", planned: true, durationS: null }), // plan nie liczy się
+      item({ key: "a", date: "2026-11-09", durationS: 6000 }), // week from 9.11, 100 min
+      item({ key: "b", date: "2026-11-02", durationS: 3600 }), // 60 min
+      item({ key: "c", date: "2026-11-17", durationS: 1200 }), // current, 20 min
+      item({ key: "d", date: "2026-11-18", planned: true, durationS: null }), // a plan does not count
     ];
-    const t = timeBySport(items, "mon", ZEGAR);
+    const t = timeBySport(items, "mon", CLOCK);
     expect(t.weeks.at(-1)).toMatchObject({ minutes: 20, current: true });
     expect(t.weeks.at(-2)).toMatchObject({ label: "9.11", minutes: 100, current: false });
     expect(t.weeks.at(-2)?.segments).toEqual([{ name: "Bieg", color: "#c2410c", minutes: 100 }]);
@@ -88,53 +88,53 @@ describe("timeBySport", () => {
 });
 
 describe("MUTED", () => {
-  it("stonowane odcienie z makiety", () => {
+  it("muted shades from the mockup", () => {
     expect(MUTED["#c2410c"]).toBe("#e3a687");
     expect(MUTED["#475569"]).toBe("#a3adbb");
   });
 });
 
-describe("monthReadouts: granice", () => {
-  it("styczeń porównuje się z grudniem poprzedniego roku", () => {
-    const items = [wpis({ key: "a", date: "2027-01-05", distanceKm: 12 }), wpis({ key: "b", date: "2026-12-20", distanceKm: 10 })];
-    const r = monthReadouts(items, { ...dane(), setsHistory: [] }, { today: "2027-01-15", nowMin: 600 });
+describe("monthReadouts: boundaries", () => {
+  it("January compares with December of the previous year", () => {
+    const items = [item({ key: "a", date: "2027-01-05", distanceKm: 12 }), item({ key: "b", date: "2026-12-20", distanceKm: 10 })];
+    const r = monthReadouts(items, { ...sampleDetails(), setsHistory: [] }, { today: "2027-01-15", nowMin: 600 });
     expect(r[0]).toMatchObject({ k: "Bieg w styczniu", sub: "grudzień: 10,0 km", tri: { h: "+2,0 km więcej niż w grudniu" } });
   });
 
-  it("różnica poniżej 0,05 km to „=”, a spadek nie ma znaczka", () => {
-    const items = [wpis({ key: "a", date: "2026-11-05", distanceKm: 10.02 }), wpis({ key: "b", date: "2026-10-20", distanceKm: 10 })];
-    expect(monthReadouts(items, { ...dane(), setsHistory: [] }, ZEGAR)[0].tri?.dir).toBe("eq");
-    expect(monthReadouts([{ ...items[0], distanceKm: 9 }, items[1]], { ...dane(), setsHistory: [] }, ZEGAR)[0].tri).toBeUndefined();
+  it("a difference below 0.05 km is \"=\", and a drop has no badge", () => {
+    const items = [item({ key: "a", date: "2026-11-05", distanceKm: 10.02 }), item({ key: "b", date: "2026-10-20", distanceKm: 10 })];
+    expect(monthReadouts(items, { ...sampleDetails(), setsHistory: [] }, CLOCK)[0].tri?.dir).toBe("eq");
+    expect(monthReadouts([{ ...items[0], distanceKm: 9 }, items[1]], { ...sampleDetails(), setsHistory: [] }, CLOCK)[0].tri).toBeUndefined();
   });
 });
 
-describe("timeBySport: nazwy bez względu na wielkość liter", () => {
-  it("Tenis i tenis to jeden sport, pisownia pierwszego", () => {
+describe("timeBySport: names regardless of case", () => {
+  it("\"Tenis\" and \"tenis\" are one sport, spelled like the first one", () => {
     const t = timeBySport([
-      wpis({ key: "a", kind: "other", title: "Tenis", date: "2026-11-02", distanceKm: null }),
-      wpis({ key: "b", kind: "other", title: "tenis", date: "2026-11-03", distanceKm: null }),
-    ], "mon", ZEGAR);
+      item({ key: "a", kind: "other", title: "Tenis", date: "2026-11-02", distanceKm: null }),
+      item({ key: "b", kind: "other", title: "tenis", date: "2026-11-03", distanceKm: null }),
+    ], "mon", CLOCK);
     expect(t.month).toHaveLength(1);
     expect(t.month[0]).toMatchObject({ name: "Tenis", minutes: 120 });
   });
 });
 
 describe("ownReadouts", () => {
-  it("puste dane: bez NaN i bez znaczków", () => {
-    const r = ownReadouts([], "Pole dance", ZEGAR);
+  it("empty data: no NaN and no badges", () => {
+    const r = ownReadouts([], "Pole dance", CLOCK);
     expect(r.map((x) => x.k)).toEqual(["Sesje w listopadzie", "Czas w listopadzie", "Śr. trudność", "Niezrobione"]);
     expect(r.map((x) => x.v)).toEqual(["0", "0", "—", "0"]);
     expect(r.every((x) => x.tri === undefined)).toBe(true);
     expect(JSON.stringify(r)).not.toContain("NaN");
   });
 
-  it("liczy sesje, czas, trudność i znaczek przy wzroście", () => {
-    const pole = (key: string, date: string, over: Partial<SportItem> = {}) => wpis({ key, kind: "other", title: "Pole dance", date, distanceKm: null, ...over });
+  it("counts sessions, time, difficulty and a badge on growth", () => {
+    const entry = (key: string, date: string, over: Partial<SportItem> = {}) => item({ key, kind: "other", title: "Pole dance", date, distanceKm: null, ...over });
     const r = ownReadouts([
-      pole("a", "2026-11-03", { difficulty: 6 }), pole("b", "2026-11-10", { difficulty: 8 }),
-      pole("c", "2026-11-12", { planned: true, skippedAt: "2026-11-12T10:00:00Z" }), pole("d", "2026-10-05"),
-      wpis({ key: "r", date: "2026-11-04" }),
-    ], "pole dance", ZEGAR);
+      entry("a", "2026-11-03", { difficulty: 6 }), entry("b", "2026-11-10", { difficulty: 8 }),
+      entry("c", "2026-11-12", { planned: true, skippedAt: "2026-11-12T10:00:00Z" }), entry("d", "2026-10-05"),
+      item({ key: "r", date: "2026-11-04" }),
+    ], "pole dance", CLOCK);
     expect(r[0]).toMatchObject({ v: "2", sub: "październik: 1", tri: { dir: "up", h: "+1 sesja więcej niż w październiku" } });
     expect(r[1]).toMatchObject({ v: "2", u: "h", tri: { h: "+1 h więcej niż w październiku" } });
     expect(r[2]).toMatchObject({ v: "7", u: "/10", sub: "ostatnio 8/10" });
@@ -143,23 +143,23 @@ describe("ownReadouts", () => {
 });
 
 describe("ownSummary", () => {
-  const pole = (key: string, date: string, over: Partial<SportItem> = {}) => wpis({ key, kind: "other", title: "Pole dance", date, distanceKm: null, ...over });
+  const entry = (key: string, date: string, over: Partial<SportItem> = {}) => item({ key, kind: "other", title: "Pole dance", date, distanceKm: null, ...over });
 
-  it("bez sesji: puste wartości, bez NaN", () => {
-    const r = ownSummary([wpis({ key: "r" })], "Pole dance", ZEGAR);
+  it("without sessions: empty values, no NaN", () => {
+    const r = ownSummary([item({ key: "r" })], "Pole dance", CLOCK);
     expect(r).toMatchObject({ last: null, count: 0, avgMin: null, avgDifficulty: null, lastDifficulty: null });
   });
 
-  it("ostatnia sesja z notatką, średnie z bieżącego miesiąca, plany i niezrobione pomijane", () => {
+  it("the last session with its note, averages of the current month, plans and missed ones left out", () => {
     const r = ownSummary(
       [
-        pole("a", "2026-10-20", { note: "stara" }),
-        pole("b", "2026-11-03", { durationS: 3600, difficulty: 5 }),
-        pole("c", "2026-11-12", { durationS: 5400, difficulty: 7, note: " ayesha " }),
-        pole("d", "2026-11-19", { planned: true, durationS: null }),
+        entry("a", "2026-10-20", { note: "stara" }),
+        entry("b", "2026-11-03", { durationS: 3600, difficulty: 5 }),
+        entry("c", "2026-11-12", { durationS: 5400, difficulty: 7, note: " ayesha " }),
+        entry("d", "2026-11-19", { planned: true, durationS: null }),
       ],
       "pole dance",
-      ZEGAR,
+      CLOCK,
     );
     expect(r).toMatchObject({ last: { note: "ayesha", date: "2026-11-12" }, count: 2, avgMin: 75, avgDifficulty: 6, lastDifficulty: 7, month: "listopad" });
   });

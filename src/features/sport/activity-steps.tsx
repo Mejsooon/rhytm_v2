@@ -20,7 +20,7 @@ import { hhmm, parseHour, parseKm, type IsoDate, type SportItem } from "./model"
 import { deleteItems } from "./session-actions";
 import { BLAD_ZAPISU, FERR, FLD, LBL, POLE, useSave, useUndoToast } from "./sport-dialog";
 import { DayPicker, HowFields, KAFELEK_W, POLE_JEDNOSTKA, StepDialog, WeekAfter, WYL } from "./steps";
-import { dataKrotko } from "./week-model";
+import { shortDay } from "./week-model";
 
 const CZASY = [45, 60, 75, 90, 120];
 
@@ -148,7 +148,7 @@ export function ActivitySteps({
     if (!w) return;
     if (!w.ok) return setBlad(w.message);
     const { id } = w;
-    undoToast(`Zapisano „${wybrany.name}” · ${dataKrotko(dzien)}`, id ? () => deleteItems({ sessionIds: [id], occurrences: [] }) : undefined);
+    undoToast(`Zapisano „${wybrany.name}” · ${shortDay(dzien)}`, id ? () => deleteItems({ sessionIds: [id], occurrences: [] }) : undefined);
     onClose();
   }
 
@@ -164,7 +164,7 @@ export function ActivitySteps({
       of={3}
       view={krok === 1 ? widok : ""}
       title={krok === 2 ? "Kiedy i jak długo?" : krok === 3 ? "Jak było?" : widok === "wlasny" ? "Własny sport" : widok === "kolory" ? "Kolory sportów" : "Jaki sport?"}
-      crumbs={[sport ?? "", `${dataKrotko(dzien)}, ${godzina}${sekundy !== null ? ` · ${durationLabel(sekundy / 60)}` : ""}`].slice(0, krok - 1)}
+      crumbs={[sport ?? "", `${shortDay(dzien)}, ${godzina}${sekundy !== null ? ` · ${durationLabel(sekundy / 60)}` : ""}`].slice(0, krok - 1)}
       left={
         krok > 1
           ? undefined

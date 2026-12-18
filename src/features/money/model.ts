@@ -4,7 +4,7 @@ import { MIESIACE_DOP } from "@/features/calendar/pl";
 import { addDays } from "@/features/calendar/view-range";
 import { shortDate } from "@/features/habits/text";
 import { plPlural } from "@/features/sport/model";
-import { miejscownik, type Readout } from "@/features/sport/stats-model";
+import { locative, type Readout } from "@/features/sport/stats-model";
 import { monthBounds } from "@/features/today/model";
 import { renewalsBetween, subscriptionFields, subsTotals, upcomingRenewals, type Subscription, type SubscriptionsData } from "./subscriptions";
 
@@ -233,7 +233,7 @@ export const inDays = (days: number) => (days === 0 ? "dziś" : days === 1 ? "ju
 export const reminderText = (s: Subscription) =>
   !s.remind || s.next === null ? "bez przypomnienia" : `przypomnienie ${s.days === 1 ? "dziś" : dayMonth(addDays(s.next, -1))}`;
 const percent = (a: number, b: number) => Math.round((a / b) * 100);
-export const inMonth = (month: string) => `${month.endsWith("-09") ? "we" : "w"} ${miejscownik(month)}`;
+export const inMonth = (month: string) => `${month.endsWith("-09") ? "we" : "w"} ${locative(month)}`;
 export const previousMonth = (month: string) => addDays(`${month}-01`, -1).slice(0, 7);
 const shortName = (t: Tx) => t.description.split(",")[0];
 // The same definition as on Today and in Ctrl K, but not further than 30 days

@@ -1,6 +1,5 @@
 "use server";
 
-// Akcje treningu dowolnego rodzaju: niezrobiony, przeniesienie, powrót do planu, wydłużenie biegu i „Cofnij”.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -19,24 +18,24 @@ import {
   skipReasonSchema,
   sportTargetSchema,
 } from "./schemas";
-import { dlugoscSzablonu, serieDoPlanu, sesjeZWpisanymi } from "./template-sets";
+import { templateDuration, setsForPlan, sessionsWithValues } from "./template-sets";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-const BRAK_TRENINGU = "Nie znaleziono treningu.";
-const ZAKONCZONY = "Ten trening jest już zapisany jako zrobiony.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const NO_WORKOUT = "Nie znaleziono treningu.";
+const ALREADY_DONE = "Ten trening jest już zapisany jako zrobiony.";
 
 export type SportTarget = { sessionId: string } | { templateId: string; date: IsoDate };
 export type SessionBefore = StanSesji;
 export type ChangeResult = { ok: true; id: string; before: SessionBefore } | { ok: false; message: string };
 
-type Klient = Awaited<ReturnType<typeof createClient>>;
-type Sesja = Database["public"]["Tables"]["sport_sessions"];
+type Client = Awaited<ReturnType<typeof createClient>>;
+type SessionTable = Database["public"]["Tables"]["sport_sessions"];
 
-const plusMinuty = (lokalnie: string, min: number) =>
-  new Date(Date.parse(`${lokalnie}Z`) + min * 60000).toISOString().slice(0, 19);
-const ileMinut = (od: string, doo: string) => (Date.parse(`${doo}Z`) - Date.parse(`${od}Z`)) / 60000;
+const plusMinutes = (local: string, min: number) =>
+  new Date(Date.parse(`${local}Z`) + min * 60000).toISOString().slice(0, 19);
+const minutesBetween = (from: string, to: string) => (Date.parse(`${to}Z`) - Date.parse(`${from}Z`)) / 60000;
 
-async function zalogowany() {
+async function signedIn() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -45,66 +44,65 @@ async function zalogowany() {
   return { supabase, userId: user.id };
 }
 
-function odswiez() {
+function refresh() {
   revalidatePath("/sport");
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
 }
 
-// Sesja po id albo po parze (szablon, dzień)
-async function znajdzSesje(supabase: Klient, userId: string, cel: SportTarget) {
-  const zapytanie = supabase
+async function findSession(supabase: Client, userId: string, target: SportTarget) {
+  const query = supabase
     .from("sport_sessions")
     .select(
       "id, type, start_local, end_local, show_in_calendar, skipped_at, skip_reason, completed, draft, template_id, template_date",
     )
     .eq("user_id", userId);
-  return "sessionId" in cel
-    ? await zapytanie.eq("id", cel.sessionId).maybeSingle()
-    : await zapytanie.eq("template_id", cel.templateId).eq("template_date", cel.date).maybeSingle();
+  return "sessionId" in target
+    ? await query.eq("id", target.sessionId).maybeSingle()
+    : await query.eq("template_id", target.templateId).eq("template_date", target.date).maybeSingle();
 }
 
-// Zmiana niezakończonej sesji, opcjonalnie z dystansem planowanego biegu. Najpierw dystans, potem sesja:
-// gdy sesja się nie zapisze, dystans wraca do poprzedniego.
-async function zmienSesje(
-  supabase: Klient,
+// Changes an unfinished session, optionally with the distance of a planned run. The distance goes first: when the
+// session is not saved, the distance goes back to the previous one.
+async function updateSession(
+  supabase: Client,
   userId: string,
   id: string,
-  zmiany: Sesja["Update"],
+  changes: SessionTable["Update"],
   distanceKm?: number | null,
 ): Promise<boolean> {
-  let staryDystans: number | null | undefined;
+  let oldDistance: number | null | undefined;
   if (distanceKm !== undefined) {
-    const { data: bieg, error } = await supabase
+    const { data: run, error } = await supabase
       .from("runs")
       .select("distance_km")
       .eq("session_id", id)
       .eq("user_id", userId)
       .maybeSingle();
-    if (error || !bieg) return false;
-    const { data: zmienione, error: bladDystansu } = await supabase
+    if (error || !run) return false;
+    const { data: updated, error: distanceError } = await supabase
       .from("runs")
       .update({ distance_km: distanceKm })
       .eq("session_id", id)
       .eq("user_id", userId)
       .is("duration_s", null)
       .select("session_id");
-    if (bladDystansu || !zmienione?.length) return false;
-    staryDystans = bieg.distance_km;
+    if (distanceError || !updated?.length) return false;
+    oldDistance = run.distance_km;
   }
 
   const { data, error } = await supabase
     .from("sport_sessions")
-    .update(zmiany)
+    .update(changes)
     .eq("id", id)
     .eq("user_id", userId)
     .eq("completed", false)
     .select("id");
   if (!error && data?.length) return true;
-  if (staryDystans !== undefined) {
+  if (oldDistance !== undefined) {
     await supabase
       .from("runs")
-      .update({ distance_km: staryDystans })
+      .update({ distance_km: oldDistance })
       .eq("session_id", id)
       .eq("user_id", userId)
       .is("duration_s", null);
@@ -112,216 +110,215 @@ async function zmienSesje(
   return false;
 }
 
-// „Zostaw niezrobiony” i „Pomiń”. Wystąpienie szablonu dostaje własną sesję, bez serii; pusty szkic ustępuje jej miejsca.
+// A template occurrence gets a session of its own, without sets; an empty draft gives way to it
 export async function markMissed(target: SportTarget, reason: SkipReason | null): Promise<ChangeResult> {
-  const { supabase, userId } = await zalogowany();
-  const cel = sportTargetSchema.safeParse(target);
-  const powod = skipReasonSchema.nullable().safeParse(reason);
-  if (!cel.success || !powod.success) return { ok: false, message: BLAD_ZAPISU };
+  const { supabase, userId } = await signedIn();
+  const parsedTarget = sportTargetSchema.safeParse(target);
+  const parsedReason = skipReasonSchema.nullable().safeParse(reason);
+  if (!parsedTarget.success || !parsedReason.success) return { ok: false, message: SAVE_ERROR };
 
-  const { data: sesja, error } = await znajdzSesje(supabase, userId, cel.data);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (sesja?.completed) return { ok: false, message: ZAKONCZONY };
-  const niezrobiony = { skipped_at: new Date().toISOString(), skip_reason: powod.data };
+  const { data: session, error } = await findSession(supabase, userId, parsedTarget.data);
+  if (error) return { ok: false, message: SAVE_ERROR };
+  if (session?.completed) return { ok: false, message: ALREADY_DONE };
+  const missed = { skipped_at: new Date().toISOString(), skip_reason: parsedReason.data };
 
-  if (sesja && !sesja.draft) {
-    if (!(await zmienSesje(supabase, userId, sesja.id, niezrobiony))) return { ok: false, message: BLAD_ZAPISU };
-    odswiez();
-    return { ok: true, id: sesja.id, before: sessionBefore(sesja) };
+  if (session && !session.draft) {
+    if (!(await updateSession(supabase, userId, session.id, missed))) return { ok: false, message: SAVE_ERROR };
+    refresh();
+    return { ok: true, id: session.id, before: sessionBefore(session) };
   }
 
-  // Wpis z marszu (bez dnia planu) nie może być niezrobiony
-  const templateId = "templateId" in cel.data ? cel.data.templateId : sesja?.template_id;
-  const dzien = "templateId" in cel.data ? cel.data.date : sesja?.template_date;
-  if (!templateId || !dzien) return { ok: false, message: BRAK_TRENINGU };
-  const { data: szablon, error: bladSzablonu } = await supabase
+  // A log opened without a plan (no plan day) cannot be missed
+  const templateId = "templateId" in parsedTarget.data ? parsedTarget.data.templateId : session?.template_id;
+  const day = "templateId" in parsedTarget.data ? parsedTarget.data.date : session?.template_date;
+  if (!templateId || !day) return { ok: false, message: NO_WORKOUT };
+  const { data: template, error: templateError } = await supabase
     .from("workout_templates")
     .select("name, start_time")
     .eq("id", templateId)
     .eq("user_id", userId)
     .maybeSingle();
-  if (bladSzablonu) return { ok: false, message: BLAD_ZAPISU };
-  if (!szablon) return { ok: false, message: BRAK_TRENINGU };
-  const dlugosc = await dlugoscSzablonu(supabase, userId, templateId);
-  if (dlugosc === null) return { ok: false, message: BLAD_ZAPISU };
+  if (templateError) return { ok: false, message: SAVE_ERROR };
+  if (!template) return { ok: false, message: NO_WORKOUT };
+  const durationMin = await templateDuration(supabase, userId, templateId);
+  if (durationMin === null) return { ok: false, message: SAVE_ERROR };
 
-  if (sesja) {
-    const wpisane = await sesjeZWpisanymi(supabase, userId, [sesja.id]);
-    if (!wpisane) return { ok: false, message: BLAD_ZAPISU };
-    if (wpisane.size > 0) return { ok: false, message: "Masz niedokończony wpis tego treningu." };
-    // shortcut: seria wpisana między sprawdzeniem a usunięciem szkicu przepadnie; funkcja w bazie, gdy to się zdarzy
-    // Gdy wstawienie niżej padnie, zginie tylko pusty szkic, a wystąpienie dalej stoi w planie
-    const { error: bladSzkicu } = await supabase
+  if (session) {
+    const filled = await sessionsWithValues(supabase, userId, [session.id]);
+    if (!filled) return { ok: false, message: SAVE_ERROR };
+    if (filled.size > 0) return { ok: false, message: "Masz niedokończony wpis tego treningu." };
+    // shortcut: a set entered between the check and the deletion of the draft is lost; move to a database function when
+    // it happens. If the insert below fails, only an empty draft is lost, and the occurrence still stands in the plan
+    const { error: draftError } = await supabase
       .from("sport_sessions")
       .delete()
-      .eq("id", sesja.id)
+      .eq("id", session.id)
       .eq("user_id", userId)
       .eq("draft", true);
-    if (bladSzkicu) return { ok: false, message: BLAD_ZAPISU };
+    if (draftError) return { ok: false, message: SAVE_ERROR };
   }
-  const start = `${dzien}T${szablon.start_time.slice(0, 5)}:00`;
-  const { data: nowa, error: bladWstawienia } = await supabase
+  const start = `${day}T${template.start_time.slice(0, 5)}:00`;
+  const { data: inserted, error: insertError } = await supabase
     .from("sport_sessions")
     .insert({
       user_id: userId,
       type: "gym",
-      title: szablon.name,
+      title: template.name,
       start_local: start,
-      end_local: plusMinuty(start, dlugosc),
+      end_local: plusMinutes(start, durationMin),
       template_id: templateId,
-      template_date: dzien,
-      ...niezrobiony,
+      template_date: day,
+      ...missed,
     })
     .select("id")
     .single();
-  if (bladWstawienia?.code === "23505") {
-    // Ktoś (druga karta) właśnie utworzył sesję tego dnia: zmieniamy ją, zamiast tworzyć drugą
-    const { data: istniejaca } = await znajdzSesje(supabase, userId, { templateId, date: dzien });
-    if (istniejaca?.completed) return { ok: false, message: ZAKONCZONY };
-    if (!istniejaca || istniejaca.draft || !(await zmienSesje(supabase, userId, istniejaca.id, niezrobiony)))
-      return { ok: false, message: BLAD_ZAPISU };
-    odswiez();
-    return { ok: true, id: istniejaca.id, before: sessionBefore(istniejaca) };
+  if (insertError?.code === "23505") {
+    // Someone (another tab) has just created the session of that day: change it instead of creating a second one
+    const { data: existing } = await findSession(supabase, userId, { templateId, date: day });
+    if (existing?.completed) return { ok: false, message: ALREADY_DONE };
+    if (!existing || existing.draft || !(await updateSession(supabase, userId, existing.id, missed)))
+      return { ok: false, message: SAVE_ERROR };
+    refresh();
+    return { ok: true, id: existing.id, before: sessionBefore(existing) };
   }
-  if (bladWstawienia || !nowa) return { ok: false, message: BLAD_ZAPISU };
+  if (insertError || !inserted) return { ok: false, message: SAVE_ERROR };
 
-  odswiez();
-  return { ok: true, id: nowa.id, before: null };
+  refresh();
+  return { ok: true, id: inserted.id, before: null };
 }
 
-// „Przenieś”: nowy dzień, bez podanych godzin te same co były (długość też, także przez północ)
+// Without given times they stay the same (so does the duration, also past midnight)
 export async function moveSession(
   target: SportTarget,
   date: IsoDate,
   start?: string,
   end?: string,
-  // endDate: dzień końca po północy; showInCalendar: brak = bez zmian
-  opcje: { endDate?: IsoDate; showInCalendar?: boolean } = {},
+  // endDate: end day past midnight; showInCalendar: missing = no change
+  options: { endDate?: IsoDate; showInCalendar?: boolean } = {},
 ): Promise<ChangeResult> {
-  const { supabase, userId } = await zalogowany();
-  const cel = sportTargetSchema.safeParse(target);
-  const termin = moveSchema.safeParse({ date, start, end, ...opcje });
-  if (!cel.success) return { ok: false, message: BLAD_ZAPISU };
-  if (!termin.success) return { ok: false, message: termin.error.issues[0]?.message ?? BLAD_ZAPISU };
+  const { supabase, userId } = await signedIn();
+  const parsedTarget = sportTargetSchema.safeParse(target);
+  const parsedSchedule = moveSchema.safeParse({ date, start, end, ...options });
+  if (!parsedTarget.success) return { ok: false, message: SAVE_ERROR };
+  if (!parsedSchedule.success) return { ok: false, message: parsedSchedule.error.issues[0]?.message ?? SAVE_ERROR };
 
-  const { data: sesja, error } = await znajdzSesje(supabase, userId, cel.data);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (sesja?.completed) return { ok: false, message: ZAKONCZONY };
+  const { data: session, error } = await findSession(supabase, userId, parsedTarget.data);
+  if (error) return { ok: false, message: SAVE_ERROR };
+  if (session?.completed) return { ok: false, message: ALREADY_DONE };
 
-  let godzinaStartu = sesja?.start_local.slice(11, 16);
-  let dlugosc = sesja?.end_local ? ileMinut(sesja.start_local, sesja.end_local) : null;
-  // Wystąpienie ma w planie godzinę i szacowany czas szablonu, choćby otwarty szkic miał inne
-  if ("templateId" in cel.data && (!sesja || sesja.draft)) {
-    const { data: szablon, error: bladSzablonu } = await supabase
+  let startTime = session?.start_local.slice(11, 16);
+  let durationMin = session?.end_local ? minutesBetween(session.start_local, session.end_local) : null;
+  // In the plan an occurrence has the time and estimated duration of the template, even if the open draft has others
+  if ("templateId" in parsedTarget.data && (!session || session.draft)) {
+    const { data: template, error: templateError } = await supabase
       .from("workout_templates")
       .select("start_time")
-      .eq("id", cel.data.templateId)
+      .eq("id", parsedTarget.data.templateId)
       .eq("user_id", userId)
       .maybeSingle();
-    if (bladSzablonu) return { ok: false, message: BLAD_ZAPISU };
-    godzinaStartu = szablon?.start_time.slice(0, 5);
-    dlugosc = await dlugoscSzablonu(supabase, userId, cel.data.templateId);
-    if (dlugosc === null) return { ok: false, message: BLAD_ZAPISU };
+    if (templateError) return { ok: false, message: SAVE_ERROR };
+    startTime = template?.start_time.slice(0, 5);
+    durationMin = await templateDuration(supabase, userId, parsedTarget.data.templateId);
+    if (durationMin === null) return { ok: false, message: SAVE_ERROR };
   }
-  if (!godzinaStartu) return { ok: false, message: BRAK_TRENINGU };
+  if (!startTime) return { ok: false, message: NO_WORKOUT };
 
-  const d = termin.data;
-  const nowyStart = `${d.date}T${d.start ?? godzinaStartu}:00`;
-  const nowyKoniec = d.end ? `${d.endDate ?? d.date}T${d.end}:00` : dlugosc !== null ? plusMinuty(nowyStart, dlugosc) : null;
-  if (nowyKoniec !== null && nowyKoniec <= nowyStart) return { ok: false, message: "Koniec musi być po początku." };
+  const d = parsedSchedule.data;
+  const newStart = `${d.date}T${d.start ?? startTime}:00`;
+  const newEnd = d.end ? `${d.endDate ?? d.date}T${d.end}:00` : durationMin !== null ? plusMinutes(newStart, durationMin) : null;
+  if (newEnd !== null && newEnd <= newStart) return { ok: false, message: "Koniec musi być po początku." };
 
-  if (!sesja) {
-    if (!("templateId" in cel.data) || nowyKoniec === null) return { ok: false, message: BRAK_TRENINGU };
+  if (!session) {
+    if (!("templateId" in parsedTarget.data) || newEnd === null) return { ok: false, message: NO_WORKOUT };
     return planGymSession({
-      templateId: cel.data.templateId,
-      originalDate: cel.data.date,
+      templateId: parsedTarget.data.templateId,
+      originalDate: parsedTarget.data.date,
       date: d.date,
-      start: nowyStart.slice(11, 16),
-      endDate: nowyKoniec.slice(0, 10),
-      end: nowyKoniec.slice(11, 16),
+      start: newStart.slice(11, 16),
+      endDate: newEnd.slice(0, 10),
+      end: newEnd.slice(11, 16),
       showInCalendar: d.showInCalendar ?? true,
     });
   }
 
-  if (!(await serieDoPlanu(supabase, userId, sesja))) return { ok: false, message: BLAD_ZAPISU };
-  const zapisane = await zmienSesje(supabase, userId, sesja.id, {
-    start_local: nowyStart,
-    end_local: nowyKoniec,
+  if (!(await setsForPlan(supabase, userId, session))) return { ok: false, message: SAVE_ERROR };
+  const saved = await updateSession(supabase, userId, session.id, {
+    start_local: newStart,
+    end_local: newEnd,
     skipped_at: null,
     skip_reason: null,
     draft: false,
     ...(d.showInCalendar !== undefined && { show_in_calendar: d.showInCalendar }),
   });
-  if (!zapisane) return { ok: false, message: BLAD_ZAPISU };
+  if (!saved) return { ok: false, message: SAVE_ERROR };
 
-  odswiez();
-  return { ok: true, id: sesja.id, before: sessionBefore(sesja) };
+  refresh();
+  return { ok: true, id: session.id, before: sessionBefore(session) };
 }
 
-// „Przywróć do planu”: trening przestaje być niezrobiony, termin bez zmian
 export async function restoreToPlan(sessionId: string): Promise<ChangeResult> {
-  const { supabase, userId } = await zalogowany();
-  if (!idSchema.safeParse(sessionId).success) return { ok: false, message: BLAD_ZAPISU };
+  const { supabase, userId } = await signedIn();
+  if (!idSchema.safeParse(sessionId).success) return { ok: false, message: SAVE_ERROR };
 
-  const { data: sesja, error } = await znajdzSesje(supabase, userId, { sessionId });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!sesja) return { ok: false, message: BRAK_TRENINGU };
-  if (sesja.completed) return { ok: false, message: ZAKONCZONY };
+  const { data: session, error } = await findSession(supabase, userId, { sessionId });
+  if (error) return { ok: false, message: SAVE_ERROR };
+  if (!session) return { ok: false, message: NO_WORKOUT };
+  if (session.completed) return { ok: false, message: ALREADY_DONE };
   if (
-    !(await serieDoPlanu(supabase, userId, sesja)) ||
-    !(await zmienSesje(supabase, userId, sesja.id, { skipped_at: null, skip_reason: null }))
+    !(await setsForPlan(supabase, userId, session)) ||
+    !(await updateSession(supabase, userId, session.id, { skipped_at: null, skip_reason: null }))
   )
-    return { ok: false, message: BLAD_ZAPISU };
+    return { ok: false, message: SAVE_ERROR };
 
-  odswiez();
-  return { ok: true, id: sesja.id, before: sessionBefore(sesja) };
+  refresh();
+  return { ok: true, id: session.id, before: sessionBefore(session) };
 }
 
-// „Wydłuż do X km”: dystans planowanego biegu i proporcjonalnie dłuższy blok (gdy ma koniec)
+// The block grows in proportion to the distance (when it has an end)
 export async function extendRun(sessionId: string, distanceKm: number): Promise<ChangeResult> {
-  const { supabase, userId } = await zalogowany();
-  const dystans = runDistanceSchema.safeParse(distanceKm);
-  if (!idSchema.safeParse(sessionId).success) return { ok: false, message: BLAD_ZAPISU };
-  if (!dystans.success) return { ok: false, message: dystans.error.issues[0]?.message ?? BLAD_ZAPISU };
+  const { supabase, userId } = await signedIn();
+  const parsedDistance = runDistanceSchema.safeParse(distanceKm);
+  if (!idSchema.safeParse(sessionId).success) return { ok: false, message: SAVE_ERROR };
+  if (!parsedDistance.success) return { ok: false, message: parsedDistance.error.issues[0]?.message ?? SAVE_ERROR };
 
-  const [{ data: sesja, error }, { data: bieg, error: bladBiegu }] = await Promise.all([
-    znajdzSesje(supabase, userId, { sessionId }),
+  const [{ data: session, error }, { data: run, error: runError }] = await Promise.all([
+    findSession(supabase, userId, { sessionId }),
     supabase.from("runs").select("distance_km").eq("session_id", sessionId).eq("user_id", userId).maybeSingle(),
   ]);
-  if (error || bladBiegu) return { ok: false, message: BLAD_ZAPISU };
-  if (!sesja || sesja.type !== "run" || !bieg) return { ok: false, message: BRAK_TRENINGU };
-  if (sesja.completed) return { ok: false, message: ZAKONCZONY };
+  if (error || runError) return { ok: false, message: SAVE_ERROR };
+  if (!session || session.type !== "run" || !run) return { ok: false, message: NO_WORKOUT };
+  if (session.completed) return { ok: false, message: ALREADY_DONE };
 
-  const koniec =
-    sesja.end_local && bieg.distance_km
-      ? plusMinuty(
-          sesja.start_local,
-          Math.max(1, Math.round((ileMinut(sesja.start_local, sesja.end_local) * dystans.data) / bieg.distance_km)),
+  const end =
+    session.end_local && run.distance_km
+      ? plusMinutes(
+          session.start_local,
+          Math.max(1, Math.round((minutesBetween(session.start_local, session.end_local) * parsedDistance.data) / run.distance_km)),
         )
-      : sesja.end_local;
-  if (!(await zmienSesje(supabase, userId, sesja.id, { end_local: koniec }, dystans.data)))
-    return { ok: false, message: BLAD_ZAPISU };
+      : session.end_local;
+  if (!(await updateSession(supabase, userId, session.id, { end_local: end }, parsedDistance.data)))
+    return { ok: false, message: SAVE_ERROR };
 
-  odswiez();
-  return { ok: true, id: sesja.id, before: { ...sessionBefore(sesja), distanceKm: bieg.distance_km } };
+  refresh();
+  return { ok: true, id: session.id, before: { ...sessionBefore(session), distanceKm: run.distance_km } };
 }
 
-// „Cofnij” po każdej z akcji wyżej; zrobionego treningu nie rusza
+// Undoes each of the actions above; does not touch a completed workout
 export async function undoSession(id: string, before: SessionBefore): Promise<ActionResult> {
-  const { supabase, userId } = await zalogowany();
-  const stan = sessionBeforeSchema.safeParse(before);
-  if (!idSchema.safeParse(id).success || !stan.success) return { ok: false, message: BLAD_ZAPISU };
-  const przed = stan.data;
+  const { supabase, userId } = await signedIn();
+  const parsedBefore = sessionBeforeSchema.safeParse(before);
+  if (!idSchema.safeParse(id).success || !parsedBefore.success) return { ok: false, message: SAVE_ERROR };
+  const previous = parsedBefore.data;
 
-  if (przed === null) {
-    const { data: sesja, error: bladSesji } = await znajdzSesje(supabase, userId, { sessionId: id });
-    if (bladSesji) return { ok: false, message: BLAD_ZAPISU };
-    if (!sesja) return { ok: false, message: BRAK_TRENINGU };
-    if (sesja.completed) return { ok: false, message: ZAKONCZONY };
-    // shortcut: seria wpisana między tym sprawdzeniem a usunięciem przepadnie; funkcja w bazie, gdy to się zdarzy
-    const wpisane = await sesjeZWpisanymi(supabase, userId, [id]);
-    if (!wpisane) return { ok: false, message: BLAD_ZAPISU };
-    if (wpisane.size > 0) return { ok: false, message: "Ten trening ma już wpisane serie." };
+  if (previous === null) {
+    const { data: session, error: sessionError } = await findSession(supabase, userId, { sessionId: id });
+    if (sessionError) return { ok: false, message: SAVE_ERROR };
+    if (!session) return { ok: false, message: NO_WORKOUT };
+    if (session.completed) return { ok: false, message: ALREADY_DONE };
+    // shortcut: a set entered between this check and the deletion is lost; move to a database function when it happens
+    const filled = await sessionsWithValues(supabase, userId, [id]);
+    if (!filled) return { ok: false, message: SAVE_ERROR };
+    if (filled.size > 0) return { ok: false, message: "Ten trening ma już wpisane serie." };
     const { data, error } = await supabase
       .from("sport_sessions")
       .delete()
@@ -329,73 +326,73 @@ export async function undoSession(id: string, before: SessionBefore): Promise<Ac
       .eq("user_id", userId)
       .eq("completed", false)
       .select("id");
-    if (error) return { ok: false, message: BLAD_ZAPISU };
-    if (!data?.length) return { ok: false, message: BRAK_TRENINGU };
+    if (error) return { ok: false, message: SAVE_ERROR };
+    if (!data?.length) return { ok: false, message: NO_WORKOUT };
   } else {
-    const zapisane = await zmienSesje(
+    const saved = await updateSession(
       supabase,
       userId,
       id,
       {
-        start_local: przed.startLocal,
-        end_local: przed.endLocal,
-        show_in_calendar: przed.showInCalendar,
-        skipped_at: przed.skippedAt,
-        skip_reason: przed.skipReason,
-        ...(przed.draft && { draft: true }),
+        start_local: previous.startLocal,
+        end_local: previous.endLocal,
+        show_in_calendar: previous.showInCalendar,
+        skipped_at: previous.skippedAt,
+        skip_reason: previous.skipReason,
+        ...(previous.draft && { draft: true }),
       },
-      przed.distanceKm,
+      previous.distanceKm,
     );
-    if (!zapisane) return { ok: false, message: BLAD_ZAPISU };
+    if (!saved) return { ok: false, message: SAVE_ERROR };
   }
 
-  odswiez();
+  refresh();
   return { ok: true };
 }
 
-// „Usuń”: bieg i serie sesji usuwa kaskada. Dni szablonów (podane i te z sesji) dostają pominięcie przed usunięciem:
-// przerwanie w połowie zostawia najwyżej nieszkodliwe pominięcie, a nie wystąpienie, które wraca do planu.
-// Sesja, której już nie ma, liczy się jako usunięta.
+// The run and sets of a session are deleted by cascade. Template days (the given ones and those of the sessions) get a
+// skip before the deletion: an interruption halfway leaves at most a harmless skip, not an occurrence that comes back
+// to the plan. A session that is already gone counts as deleted.
 export async function deleteItems(input: {
   sessionIds: string[];
   occurrences: { templateId: string; date: IsoDate }[];
 }): Promise<ActionResult> {
-  const { supabase, userId } = await zalogowany();
-  const dane = deleteItemsSchema.safeParse(input);
-  if (!dane.success) return { ok: false, message: BLAD_ZAPISU };
-  const { sessionIds, occurrences } = dane.data;
+  const { supabase, userId } = await signedIn();
+  const parsed = deleteItemsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: SAVE_ERROR };
+  const { sessionIds, occurrences } = parsed.data;
 
-  const pominiecia = occurrences.map((o) => ({ template_id: o.templateId, user_id: userId, date: o.date }));
-  // Po 100, bo identyfikatory idą w adresie zapytania
-  const paczki = Array.from({ length: Math.ceil(sessionIds.length / 100) }, (_, n) => sessionIds.slice(n * 100, (n + 1) * 100));
-  for (const ids of paczki) {
+  const skips = occurrences.map((o) => ({ template_id: o.templateId, user_id: userId, date: o.date }));
+  // In batches of 100, because the ids go in the query address
+  const batches = Array.from({ length: Math.ceil(sessionIds.length / 100) }, (_, n) => sessionIds.slice(n * 100, (n + 1) * 100));
+  for (const ids of batches) {
     const { data, error } = await supabase
       .from("sport_sessions")
       .select("template_id, template_date")
       .in("id", ids)
       .eq("user_id", userId);
-    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (error) return { ok: false, message: SAVE_ERROR };
     for (const s of data ?? []) {
-      if (s.template_id && s.template_date) pominiecia.push({ template_id: s.template_id, user_id: userId, date: s.template_date });
+      if (s.template_id && s.template_date) skips.push({ template_id: s.template_id, user_id: userId, date: s.template_date });
     }
   }
-  // Cudzy szablon odrzuca RLS
-  if (pominiecia.length > 0) {
-    // trip_id null: dzień pominięty przez wyjazd staje się decyzją użytkownika i nie wraca po usunięciu wyjazdu.
-    // Bez powtórek, bo jeden upsert nie może zmienić tego samego wiersza dwa razy.
+  // RLS rejects someone else's template
+  if (skips.length > 0) {
+    // trip_id null: a day skipped by a trip becomes the user's decision and does not return when the trip is deleted.
+    // Without repeats, because one upsert cannot change the same row twice.
     const { error } = await supabase
       .from("template_skips")
-      .upsert([...new Map(pominiecia.map((p) => [`${p.template_id}:${p.date}`, { ...p, trip_id: null }])).values()], { onConflict: "template_id,date" });
-    if (error) return { ok: false, message: BLAD_ZAPISU };
+      .upsert([...new Map(skips.map((p) => [`${p.template_id}:${p.date}`, { ...p, trip_id: null }])).values()], { onConflict: "template_id,date" });
+    if (error) return { ok: false, message: SAVE_ERROR };
   }
 
-  let blad = false;
-  for (const ids of paczki) {
+  let failed = false;
+  for (const ids of batches) {
     const { error } = await supabase.from("sport_sessions").delete().in("id", ids).eq("user_id", userId);
-    blad = Boolean(error);
-    if (blad) break;
+    failed = Boolean(error);
+    if (failed) break;
   }
-  // Także po błędzie: część mogła się usunąć
-  odswiez();
-  return blad ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+  // Also after an error: some may have been deleted
+  refresh();
+  return failed ? { ok: false, message: SAVE_ERROR } : { ok: true };
 }

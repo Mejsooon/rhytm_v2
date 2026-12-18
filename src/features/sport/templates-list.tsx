@@ -24,7 +24,7 @@ import type { TemplatesData, TemplateWithItems } from "./load-sport";
 import { estimateMinutes, formatLastUsed, plPlural } from "./model";
 import { BLAD_ZAPISU } from "./sport-dialog";
 import { SEG_ITEM } from "./sport-filters";
-import { prosty } from "./sport-table-model";
+import { plainText } from "./sport-table-model";
 import { weekRange } from "./sport-week";
 import { SportReadouts } from "./sport-readouts";
 import type { Readout } from "./stats-model";
@@ -93,11 +93,11 @@ export function TemplatesList({
 
   const [szukaj, setSzukaj] = useState("");
   const [zakladka, setZakladka] = useState<"wszystkie" | "z-dniem" | "bez-dnia">("wszystkie");
-  const fraza = prosty(szukaj.trim());
+  const fraza = plainText(szukaj.trim());
   const zDniem = szablony.filter((t) => t.weekdays.length > 0);
   const bezDnia = szablony.filter((t) => t.weekdays.length === 0);
   const widoczne = (zakladka === "z-dniem" ? zDniem : zakladka === "bez-dnia" ? bezDnia : szablony).filter(
-    (t) => fraza === "" || prosty(t.name).includes(fraza) || t.items.some((i) => prosty(i.exerciseName).includes(fraza)),
+    (t) => fraza === "" || plainText(t.name).includes(fraza) || t.items.some((i) => plainText(i.exerciseName).includes(fraza)),
   );
 
   // Tydzień w kolejności z profilu, z datami bieżącego tygodnia

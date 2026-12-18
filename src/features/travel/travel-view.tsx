@@ -11,7 +11,7 @@ import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { EatBar } from "@/features/food/day-charts";
 import { MoneyReadouts } from "@/features/money/readouts";
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { deleteTrip, restoreTrip } from "./actions";
 import { DeleteTripDialog } from "./delete-trip-dialog";
 import { splitTrips, travelLead, travelReadout } from "./list-model";
@@ -74,7 +74,7 @@ export function TravelView({ data: zSerwera, openNew = false }: { data: TravelDa
     startTransition(async () => {
       schowaj(t.trip.id);
       const w = await deleteTrip(t.trip.id, payments).catch(() => null);
-      if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+      if (!w?.ok) toast.error(w?.message ?? SAVE_ERROR);
       else undoToast(`Wyjazd „${t.trip.title}” w Koszu${payments === "keep" ? " · zapłaty zostają w Pieniądzach" : payments === "remove" ? " · zapłaty usunięte" : ""}`, () => restoreTrip(t.trip.id));
       router.refresh();
     });

@@ -14,7 +14,7 @@ vi.mock("./session-actions", () => ({ undoSession: m.undoSession }));
 
 import type { SportItem } from "./model";
 import { RunResultDialog } from "./run-result-dialog";
-import { bieg, daneSportu } from "./sport-test-data";
+import { run, sportData } from "./sport-test-data";
 
 const PLAN: Partial<SportItem> = {
   title: "Bieg 10 km",
@@ -28,7 +28,7 @@ const PLAN: Partial<SportItem> = {
 };
 function okno(zmiany: Partial<SportItem> = {}, mode: "save" | "done" = "save") {
   const onClose = vi.fn();
-  render(<RunResultDialog item={bieg("b1", "2026-11-17", { ...PLAN, ...zmiany })} mode={mode} data={daneSportu()} onClose={onClose} />);
+  render(<RunResultDialog item={run("b1", "2026-11-17", { ...PLAN, ...zmiany })} mode={mode} data={sportData()} onClose={onClose} />);
   return { onClose };
 }
 const dalej = () => userEvent.click(screen.getByRole("button", { name: "Dalej" }));

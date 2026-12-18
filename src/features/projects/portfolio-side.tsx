@@ -12,7 +12,7 @@ import { DNI_PELNE } from "@/features/calendar/pl";
 import { viewRange, weekdayOf } from "@/features/calendar/view-range";
 import { hm, weekLabel } from "@/features/learn/model";
 import { plPlural } from "@/features/sport/model";
-import { Wynik } from "@/features/sport/sport-readouts";
+import { ReadoutValue } from "@/features/sport/sport-readouts";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { freeSlots } from "./blocks-model";
@@ -229,7 +229,7 @@ export function PortfolioSide({ data, pending, onPlan }: { data: ProjectsData; p
           </span>
         </div>
         <div className="px-6 pt-4">
-          <Wynik v={hm(total)} u={`/ ${plan / 60} h`} czas />
+          <ReadoutValue v={hm(total)} u={`/ ${plan / 60} h`} isTime />
         </div>
         {workTimes.length === 0 ? (
           <p className="m-0 px-6 pt-1 pb-4 text-[13px] leading-[18px] text-[#52525b]">Nie masz projektów w toku.</p>

@@ -14,9 +14,9 @@ vi.mock("./activity-actions", () => ({ saveActivity: m.saveActivity, saveKindCol
 vi.mock("./session-actions", () => ({ deleteItems: m.deleteItems }));
 
 import { ActivitySteps } from "./activity-steps";
-import { daneSportu } from "./sport-test-data";
+import { sportData } from "./sport-test-data";
 
-const { profile, today } = daneSportu();
+const { profile, today } = sportData();
 function okno(zmiany: Partial<Parameters<typeof ActivitySteps>[0]> = {}) {
   const onClose = vi.fn();
   render(<ActivitySteps date={today} start="16:00" today={today} profile={profile} kinds={[]} items={[]} onClose={onClose} {...zmiany} />);

@@ -20,10 +20,10 @@ import { ExerciseDialog } from "./exercise-dialog";
 import { ExerciseIcon, NewExerciseRow } from "./gym-dialogs";
 import { catalogMeta, EXERCISE_LIBRARY, exerciseCatalog, type CatalogItem } from "./library";
 import type { SportProfile, TemplateWithItems } from "./load-sport";
-import { DOMYSLNA_PRZERWA_S, estimateMinutes, EXERCISE_KINDS, formatLastUsed, formatRest, parseRest, type ExerciseRow } from "./model";
+import { DEFAULT_REST_S, estimateMinutes, EXERCISE_KINDS, formatLastUsed, formatRest, parseRest, type ExerciseRow } from "./model";
 import { BLAD_ZAPISU } from "./sport-dialog";
 import { SportReadouts } from "./sport-readouts";
-import { prosty } from "./sport-table-model";
+import { plainText } from "./sport-table-model";
 import type { Readout } from "./stats-model";
 
 export type TemplateEditorData = {
@@ -127,17 +127,17 @@ export function TemplateEditor({
   const znajdz = (n: string) => katalog.find((p) => p.name.toLowerCase() === n.trim().toLowerCase());
 
   // Biblioteka: bez ćwiczeń już dodanych, do 8 pozycji (jak w makiecie); szukanie bez ogonków
-  const fraza = prosty(q.trim());
+  const fraza = plainText(q.trim());
   const dodane = new Set(rows.map((r) => r.name.toLowerCase()));
   const biblioteka = katalog
-    .filter((p) => !p.hidden && !dodane.has(p.name.toLowerCase()) && (fraza === "" || prosty(`${p.name} ${p.group}`).includes(fraza)))
+    .filter((p) => !p.hidden && !dodane.has(p.name.toLowerCase()) && (fraza === "" || plainText(`${p.name} ${p.group}`).includes(fraza)))
     .slice(0, 8);
   // Nazwa nowego ćwiczenia; zajętej nie proponujemy
   const nowaNazwa = znajdz(q) ? "" : q.trim();
 
   function dodaj(p: CatalogItem) {
     licznik.current += 1;
-    const wiersz = { key: `nowe-${licznik.current}`, name: p.name, sets: 3, reps: EXERCISE_KINDS[p.kind].celStart, rest: formatRest(p.restS ?? DOMYSLNA_PRZERWA_S) };
+    const wiersz = { key: `nowe-${licznik.current}`, name: p.name, sets: 3, reps: EXERCISE_KINDS[p.kind].celStart, rest: formatRest(p.restS ?? DEFAULT_REST_S) };
     setForm((f) => ({ ...f, rows: [...f.rows, wiersz] }));
     setQ("");
   }
@@ -151,7 +151,7 @@ export function TemplateEditor({
       return;
     }
     // Wiersz pamięta nazwę, a inny sposób mierzenia podmienia też cel serii (w bazie robi to zapis ćwiczenia)
-    const innyCel = EXERCISE_KINDS[przed.kind].cel !== EXERCISE_KINDS[z.kind].cel;
+    const innyCel = EXERCISE_KINDS[przed.kind].target !== EXERCISE_KINDS[z.kind].target;
     setForm((f) => ({
       ...f,
       rows: f.rows.map((r) => (r.name.toLowerCase() === przed.name.toLowerCase() ? { ...r, name: z.name, ...(innyCel && { reps: EXERCISE_KINDS[z.kind].celStart }) } : r)),
@@ -366,7 +366,7 @@ export function TemplateEditor({
                 <tbody>
                   {rows.map((r, i) => {
                     const cwiczenie = znajdz(r.name);
-                    const cel = EXERCISE_KINDS[cwiczenie?.kind ?? "wr"].cel;
+                    const cel = EXERCISE_KINDS[cwiczenie?.kind ?? "wr"].target;
                     return (
                       <tr key={r.key} aria-label={r.name}>
                         <td className={cn(TD, "font-mono text-[12.5px] text-[#52525b] tabular-nums")}>{i + 1}</td>
@@ -414,7 +414,7 @@ export function TemplateEditor({
                               aria-label={`Edytuj ćwiczenie: ${r.name}`}
                               title="Edytuj ćwiczenie"
                               disabled={!cwiczenie}
-                              onClick={() => cwiczenie && setOkno({ item: cwiczenie, restS: parseRest(r.rest) ?? DOMYSLNA_PRZERWA_S })}
+                              onClick={() => cwiczenie && setOkno({ item: cwiczenie, restS: parseRest(r.rest) ?? DEFAULT_REST_S })}
                             >
                               <PencilIcon aria-hidden="true" className="size-3.5" />
                             </Button>

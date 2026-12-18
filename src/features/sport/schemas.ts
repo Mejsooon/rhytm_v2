@@ -1,27 +1,27 @@
-// Walidacja danych sportu (lustro reguł z migracji 20261119120000_sport.sql).
+// Mirrors the rules of the migration "20261119120000_sport.sql"
 import { z } from "zod";
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
-import { PARTIE, SPRZET } from "./library";
+import { MUSCLE_GROUPS, EQUIPMENT } from "./library";
 
 export { idSchema, isoDateSchema };
 
-const godzina = z
+const timeSchema = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Podaj godzinę w formacie GG:MM.");
 
-const notatka = z
+const noteSchema = z
   .string()
   .max(1000, "Notatka może mieć maksymalnie 1000 znaków.")
   .transform((n) => (n.trim() === "" ? null : n));
 
-const trudnosc = z
+const difficultySchema = z
   .number()
   .int("Trudność to liczba od 1 do 10.")
   .min(1, "Trudność to liczba od 1 do 10.")
   .max(10, "Trudność to liczba od 1 do 10.");
 
-// Bieg: z czasem jest wykonany (wymaga dystansu > 0 i ≤ 300 oraz czasu > 0 i ≤ 24 h),
-// bez czasu to plan (dystans opcjonalny, ale jeśli jest, to w tych samych granicach)
+// With a duration the run is completed (needs a distance > 0 and ≤ 300 and a duration > 0 and ≤ 24 h), without it a
+// plan (the distance is optional, but within the same limits)
 export const runInputSchema = z
   .object({
     id: idSchema.optional(),
@@ -29,11 +29,11 @@ export const runInputSchema = z
       error: "Wybierz rodzaj biegu.",
     }),
     date: isoDateSchema,
-    start: godzina,
+    start: timeSchema,
     distanceKm: z.number().nullable(),
     durationS: z.number().int("Czas to pełne sekundy.").nullable(),
-    difficulty: trudnosc.nullable(),
-    note: notatka,
+    difficulty: difficultySchema.nullable(),
+    note: noteSchema,
     showInCalendar: z.boolean(),
     plannedMin: z
       .number()
@@ -67,55 +67,52 @@ export const runInputSchema = z
     }
   });
 
-// Otwarcie wpisu siłowni; occurrenceDate = dzień wystąpienia szablonu
+// occurrenceDate = day of the template occurrence
 export const gymLogInputSchema = z
   .object({
     date: isoDateSchema,
-    start: godzina.optional(),
+    start: timeSchema.optional(),
     templateId: idSchema.optional(),
     occurrenceDate: isoDateSchema.optional(),
   })
   .refine((v) => !v.occurrenceDate || v.templateId, "Wybierz szablon.");
 
-// Okno „Zapisać trening?”
 export const gymLogSaveSchema = z.object({
   date: isoDateSchema,
-  start: godzina,
+  start: timeSchema,
   durationMin: z
     .number()
     .int("Czas trwania to pełne minuty.")
     .min(1, "Trening musi trwać co najmniej minutę.")
     .max(1440, "Trening może trwać maksymalnie 24 godziny."),
-  difficulty: trudnosc.nullable(),
-  note: notatka.nullable(),
+  difficulty: difficultySchema.nullable(),
+  note: noteSchema.nullable(),
   updateTemplate: z.boolean(),
 });
 
-// Okno „Zaplanuj trening siłowy”: nowy plan albo nowy termin
 export const gymPlanSchema = z
   .object({
     sessionId: idSchema.optional(),
     templateId: idSchema.optional(),
-    // Dzień wystąpienia szablonu, które przenosimy (nie ma jeszcze sesji)
+    // Day of the template occurrence being moved (there is no session yet)
     originalDate: isoDateSchema.optional(),
     date: isoDateSchema,
-    start: godzina,
-    end: godzina,
-    // Dzień końca, gdy trening kończy się po północy; brak = dzień startu
+    start: timeSchema,
+    end: timeSchema,
+    // End day when the workout ends past midnight; missing = the start day
     endDate: isoDateSchema.optional(),
     showInCalendar: z.boolean(),
-    // Zmiana treningu przy zmianie terminu: id szablonu albo null = pusty; brak = bez zmian
+    // Change of workout together with the schedule: template id or null = empty; missing = no change
     newTemplateId: idSchema.nullable().optional(),
   })
   .refine((v) => `${v.endDate ?? v.date}T${v.end}` > `${v.date}T${v.start}`, { message: "Koniec musi być po początku.", path: ["end"] });
 
-// Cel akcji „niezrobiony” i „przenieś”: sesja albo wystąpienie szablonu
+// Target of the "missed" and "move" actions: a session or a template occurrence
 export const sportTargetSchema = z.union([
   z.object({ sessionId: idSchema }),
   z.object({ templateId: idSchema, date: isoDateSchema }),
 ]);
 
-// „Usuń” w historii: sesje i wystąpienia szablonów naraz
 export const deleteItemsSchema = z
   .object({
     sessionIds: z.array(idSchema),
@@ -127,9 +124,9 @@ export const skipReasonSchema = z.enum(["no_time", "tired", "injury", "weather",
 
 export const moveSchema = z.object({
   date: isoDateSchema,
-  start: godzina.optional(),
-  end: godzina.optional(),
-  // Dzień końca, gdy trening kończy się po północy; brak = dzień startu
+  start: timeSchema.optional(),
+  end: timeSchema.optional(),
+  // End day when the workout ends past midnight; missing = the start day
   endDate: isoDateSchema.optional(),
   showInCalendar: z.boolean().optional(),
 });
@@ -139,7 +136,7 @@ export const runDistanceSchema = z
   .positive("Dystans musi być większy od 0 i nie większy niż 300 km.")
   .max(300, "Dystans musi być większy od 0 i nie większy niż 300 km.");
 
-// Stan do „Cofnij” wraca z przeglądarki, więc sprawdzamy go jak formularz (lustro check-ów w bazie)
+// The undo state comes back from the browser, so check it like a form (mirrors the checks in the database)
 export const sessionBeforeSchema = z
   .object({
     startLocal: z.iso.datetime({ local: true }),
@@ -197,7 +194,7 @@ export const templateInputSchema = z.object({
         .max(7, "Nieprawidłowy dzień tygodnia."),
     )
     .transform((d) => [...new Set(d)].sort((a, b) => a - b)),
-  startTime: godzina,
+  startTime: timeSchema,
   items: z
     .array(
       z.object({
@@ -223,23 +220,22 @@ export const templateInputSchema = z.object({
 
 export const templateNameSchema = templateInputSchema.shape.name;
 
-// Okno ćwiczenia: nowe, własne i gotowe (wtedy liczą się tylko przerwa i notatka)
+// For built-in exercises only the rest and note count
 export const exerciseInputSchema = z.object({
   id: idSchema.optional(),
   name: exerciseNameSchema,
   kind: z.enum(["wr", "bw", "wbw", "dur", "dist"]),
-  group: z.enum(PARTIE, { error: "Wybierz partię mięśni." }),
-  equipment: z.enum(["", ...SPRZET]),
+  group: z.enum(MUSCLE_GROUPS, { error: "Wybierz partię mięśni." }),
+  equipment: z.enum(["", ...EQUIPMENT]),
   restS: z.number().int().min(0).max(1800).nullable().optional(),
   note: z.string().max(500, "Notatka może mieć maksymalnie 500 znaków.").optional(),
-  // „Cofnij” zmiany pomiaru: dawne cele serii pozycji szablonów
+  // Undo of a change of measurement: the former set targets of template items
   targets: z.array(z.object({ id: idSchema, repsText: z.string().max(20) })).max(1000).optional(),
 });
 
-// Ukrycie: wiersz użytkownika albo gotowe ćwiczenie, którego jeszcze nie ma w tabeli
+// The user's row or a built-in exercise that is not in the table yet
 export const exerciseTargetSchema = z.union([z.object({ id: idSchema }), z.object({ name: exerciseNameSchema })]);
 
-// Notatka i przerwa ćwiczenia
 export const exerciseMetaSchema = z.object({
   note: z.string().max(500, "Notatka może mieć maksymalnie 500 znaków.").optional(),
   rest_s: z.number().int().min(0).max(1800).optional(),

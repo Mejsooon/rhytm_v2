@@ -7,20 +7,20 @@ vi.mock("sonner", () => ({ toast: vi.fn() }));
 
 import { SportDialog } from "./sport-dialog";
 
-// Jak „Zapisz bieg” → „Zaplanuj ten bieg”: drugie okno wchodzi w miejsce pierwszego
-function Ekran() {
-  const [okno, setOkno] = useState<"a" | "b" | null>(null);
+// Like "Zapisz bieg" → "Zaplanuj ten bieg": the second dialog takes the place of the first
+function TestScreen() {
+  const [dialog, setDialog] = useState<"a" | "b" | null>(null);
   return (
     <>
-      <button onClick={() => setOkno("a")}>Otwórz</button>
+      <button onClick={() => setDialog("a")}>Otwórz</button>
       <button>Inny</button>
-      {okno === "a" && (
-        <SportDialog title="Pierwsze" pending={false} actions={null} onClose={() => setOkno(null)}>
-          <button onClick={() => setOkno("b")}>Zamień</button>
+      {dialog === "a" && (
+        <SportDialog title="Pierwsze" pending={false} actions={null} onClose={() => setDialog(null)}>
+          <button onClick={() => setDialog("b")}>Zamień</button>
         </SportDialog>
       )}
-      {okno === "b" && (
-        <SportDialog title="Drugie" pending={false} actions={null} onClose={() => setOkno(null)}>
+      {dialog === "b" && (
+        <SportDialog title="Drugie" pending={false} actions={null} onClose={() => setDialog(null)}>
           <input aria-label="Pole" />
         </SportDialog>
       )}
@@ -28,40 +28,40 @@ function Ekran() {
   );
 }
 
-it("okno otwarte w miejsce poprzedniego trzyma fokus, a po zamknięciu oddaje go przyciskowi z ekranu", async () => {
+it("a dialog opened in place of another keeps focus, and gives it back to the screen button when closed", async () => {
   const user = userEvent.setup();
-  render(<Ekran />);
+  render(<TestScreen />);
   for (let i = 0; i < 2; i++) {
     await user.click(screen.getByRole("button", { name: "Otwórz" }));
     await user.click(screen.getByRole("button", { name: "Zamień" }));
-    const drugie = await screen.findByRole("dialog", { name: "Drugie" });
+    const second = await screen.findByRole("dialog", { name: "Drugie" });
     await new Promise((r) => setTimeout(r, 30));
-    expect(drugie.contains(document.activeElement)).toBe(true);
+    expect(second.contains(document.activeElement)).toBe(true);
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.getByRole("button", { name: "Otwórz" })).toHaveFocus());
   }
 });
 
-// Jak zapis projektu, który kończy się pytaniem: przycisk wyłączony na czas zapisu zostawia fokus na stronie
-function Pytanie() {
-  const [okna, setOkna] = useState(0);
+// Like saving a project that ends with a question: a button disabled while saving leaves focus on the page
+function Question() {
+  const [dialogs, setDialogs] = useState(0);
   return (
     <>
-      <button onClick={() => setOkna(1)}>Otwórz</button>
-      {okna > 0 && (
-        <SportDialog title="Pod spodem" pending={false} actions={null} onClose={() => setOkna(0)}>
+      <button onClick={() => setDialogs(1)}>Otwórz</button>
+      {dialogs > 0 && (
+        <SportDialog title="Pod spodem" pending={false} actions={null} onClose={() => setDialogs(0)}>
           <button
             onClick={(e) => {
               e.currentTarget.blur();
-              setTimeout(() => setOkna(2), 10);
+              setTimeout(() => setDialogs(2), 10);
             }}
           >
             Zapisz
           </button>
         </SportDialog>
       )}
-      {okna > 1 && (
-        <SportDialog title="Pytanie" pending={false} actions={null} onClose={() => setOkna(1)}>
+      {dialogs > 1 && (
+        <SportDialog title="Pytanie" pending={false} actions={null} onClose={() => setDialogs(1)}>
           <input aria-label="Pole" />
         </SportDialog>
       )}
@@ -69,9 +69,9 @@ function Pytanie() {
   );
 }
 
-it("po zamknięciu okna nad oknem fokus zostaje w oknie pod spodem, a na końcu wraca na ekran", async () => {
+it("after closing a dialog above a dialog the focus stays in the one below, and returns to the screen at the end", async () => {
   const user = userEvent.setup();
-  render(<Pytanie />);
+  render(<Question />);
   await user.click(screen.getByRole("button", { name: "Otwórz" }));
   await user.click(screen.getByRole("button", { name: "Zapisz" }));
   await screen.findByRole("dialog", { name: "Pytanie" });

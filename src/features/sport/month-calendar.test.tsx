@@ -4,17 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { MonthCalendar } from "./month-calendar";
-import { BEZ_FILTRA } from "./sport-table-model";
-import { daneSportu } from "./sport-test-data";
+import { NO_FILTER } from "./sport-table-model";
+import { sportData } from "./sport-test-data";
 
 function Kalendarz({ zmiany }: { zmiany?: Partial<Parameters<typeof MonthCalendar>[0]> }) {
   const [wybrany, setWybrany] = useState<string | null>(null);
-  const dane = daneSportu();
+  const dane = sportData();
   const nic = vi.fn();
   return (
     <MonthCalendar
       items={dane.items}
-      filter={BEZ_FILTRA}
+      filter={NO_FILTER}
       dane={dane}
       clock={{ today: dane.today, nowMin: dane.nowMin }}
       month={dane.month}
@@ -66,7 +66,7 @@ describe("kalendarz miesiąca Sportu", () => {
   });
 
   it("dni spoza miesiąca są bez treningów, a tydzień od niedzieli zaczyna się 25.10", () => {
-    const dane = daneSportu();
+    const dane = sportData();
     dane.profile.weekStart = "sun";
     const obcy = { ...dane.items[0], key: "s:obcy", date: "2026-10-31", title: "Obcy" };
     render(<Kalendarz zmiany={{ dane, items: [...dane.items, obcy] }} />);
@@ -75,7 +75,7 @@ describe("kalendarz miesiąca Sportu", () => {
   });
 
   it("trening z dymkiem widać mimo zakładki, ale kolumna „Tydzień” go nie liczy", () => {
-    render(<Kalendarz zmiany={{ filter: { ...BEZ_FILTRA, tab: "gym" }, selectedKey: "s:a1000000-0000-4000-8000-000000000015" }} />);
+    render(<Kalendarz zmiany={{ filter: { ...NO_FILTER, tab: "gym" }, selectedKey: "s:a1000000-0000-4000-8000-000000000015" }} />);
     expect(screen.getByRole("dialog", { name: "Długi bieg" })).toBeInTheDocument();
     expect(screen.queryByText(/12,0 km$/, { selector: "b" })).toBeNull();
     expect(screen.queryByText("2 treningi")).toBeNull();

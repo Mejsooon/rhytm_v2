@@ -17,14 +17,14 @@ vi.mock("@/features/plan/limits", () => ({ showLimit: m.showLimit }));
 vi.mock("./exercise-actions", () => ({ saveExercise: m.saveExercise }));
 vi.mock("./actions", () => ({ saveTemplate: m.saveTemplate, deleteTemplate: m.deleteTemplate }));
 
-import { daneSportu, SZABLON_PUSH, WYCISKANIE } from "./sport-test-data";
+import { sportData, TEMPLATE_PUSH, BENCH_PRESS } from "./sport-test-data";
 import { TemplateEditor, type TemplateEditorData } from "./template-editor";
 
 const WYC = "Wyciskanie na ławce";
 const POMPKI = "Pompki na poręczach";
 
 function dane(nowy = false): TemplateEditorData {
-  const s = daneSportu();
+  const s = sportData();
   return { profile: s.profile, exercises: s.exercises, template: nowy ? null : s.templates[0], used: [] };
 }
 
@@ -35,7 +35,7 @@ const szukaj = () => screen.getByRole("searchbox", { name: "Szukaj ćwiczenia" }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.saveTemplate.mockResolvedValue({ ok: true, id: SZABLON_PUSH });
+  m.saveTemplate.mockResolvedValue({ ok: true, id: TEMPLATE_PUSH });
 });
 
 describe("TemplateEditor", () => {
@@ -85,13 +85,13 @@ describe("TemplateEditor", () => {
   });
 
   it("edycja własnego ćwiczenia zmienia nazwę i cel w wierszu", async () => {
-    m.saveExercise.mockResolvedValue({ ok: true, id: WYCISKANIE });
+    m.saveExercise.mockResolvedValue({ ok: true, id: BENCH_PRESS });
     const d = dane();
     const t = d.template!;
     const nazwa = "Unoszenie nóg";
     render(
       <TemplateEditor
-        data={{ ...d, exercises: d.exercises.map((e) => (e.id === WYCISKANIE ? { ...e, name: nazwa } : e)), template: { ...t, items: [{ ...t.items[0], exerciseName: nazwa }] } }}
+        data={{ ...d, exercises: d.exercises.map((e) => (e.id === BENCH_PRESS ? { ...e, name: nazwa } : e)), template: { ...t, items: [{ ...t.items[0], exerciseName: nazwa }] } }}
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: `Edytuj ćwiczenie: ${nazwa}` }));
@@ -99,7 +99,7 @@ describe("TemplateEditor", () => {
     await userEvent.type(okno.getByRole("textbox", { name: "Nazwa" }), " w zwisie");
     await userEvent.click(okno.getByRole("radio", { name: /^Czas/ }));
     await userEvent.click(okno.getByRole("button", { name: "Zapisz zmiany" }));
-    expect(m.saveExercise).toHaveBeenCalledWith(expect.objectContaining({ id: WYCISKANIE, name: "Unoszenie nóg w zwisie", kind: "dur", restS: 120 }));
+    expect(m.saveExercise).toHaveBeenCalledWith(expect.objectContaining({ id: BENCH_PRESS, name: "Unoszenie nóg w zwisie", kind: "dur", restS: 120 }));
     expect(screen.getByRole("textbox", { name: "czas: Unoszenie nóg w zwisie" })).toHaveValue("45 s");
   });
 
@@ -109,7 +109,7 @@ describe("TemplateEditor", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Nazwa szablonu" }), "Nogi");
     await userEvent.type(szukaj(), "wykro{Enter}");
     await userEvent.click(zapisz());
-    expect(m.push).toHaveBeenCalledWith(`/sport?plan=2026-11-20&od=18%3A00&szablon=${SZABLON_PUSH}`);
+    expect(m.push).toHaveBeenCalledWith(`/sport?plan=2026-11-20&od=18%3A00&szablon=${TEMPLATE_PUSH}`);
   });
 
   it("ćwiczenie z biblioteki dodaje klik, a dodane znika z listy", async () => {
@@ -129,7 +129,7 @@ describe("TemplateEditor", () => {
     await userEvent.click(await screen.findByRole("button", { name: ":30" }));
     await userEvent.click(zapisz());
     expect(m.saveTemplate).toHaveBeenCalledWith(
-      expect.objectContaining({ id: SZABLON_PUSH, weekdays: [4], startTime: "18:30" }),
+      expect.objectContaining({ id: TEMPLATE_PUSH, weekdays: [4], startTime: "18:30" }),
     );
     // Bez dni pola nie ma
     await userEvent.click(screen.getByRole("button", { name: "czwartek" }));
@@ -190,7 +190,7 @@ describe("TemplateEditor", () => {
     await userEvent.type(przerwa, "2:30");
     await userEvent.click(zapisz());
     expect(m.saveTemplate).toHaveBeenCalledWith({
-      id: SZABLON_PUSH,
+      id: TEMPLATE_PUSH,
       name: "Push",
       weekdays: [4],
       startTime: "15:00",
@@ -214,7 +214,7 @@ describe("TemplateEditor", () => {
   it("„Usuń szablon” przechodzi na listę z ?usun=, bez wołania serwera", async () => {
     render(<TemplateEditor data={dane()} />);
     await userEvent.click(screen.getByRole("button", { name: "Usuń szablon" }));
-    expect(m.push).toHaveBeenCalledWith(`/sport/szablony?usun=${SZABLON_PUSH}`);
+    expect(m.push).toHaveBeenCalledWith(`/sport/szablony?usun=${TEMPLATE_PUSH}`);
     expect(m.deleteTemplate).not.toHaveBeenCalled();
   });
 

@@ -22,14 +22,14 @@ vi.mock("./gym-actions", () => ({ openGymLog: m.openGymLog }));
 vi.mock("./actions", () => ({ saveTemplate: m.saveTemplate, deleteTemplate: m.deleteTemplate }));
 
 import type { TemplatesData } from "./load-sport";
-import { daneSportu, SZABLON_PUSH } from "./sport-test-data";
+import { sportData, TEMPLATE_PUSH } from "./sport-test-data";
 import { TemplatesList } from "./templates-list";
 
 const NOGI = "c1000000-0000-4000-8000-000000000002";
 
 // dziś = wt. 17.11.2026; Push ma czwartek, Nogi wtorek (dziś)
 function dane(): TemplatesData {
-  const s = daneSportu();
+  const s = sportData();
   return {
     today: s.today,
     profile: s.profile,
@@ -109,7 +109,7 @@ describe("TemplatesList", () => {
   });
 
   it("?usun= chowa szablon, czyści adres raz i Cofnij go przywraca", async () => {
-    const { rerender } = render(<TemplatesList data={dane()} deleteId={SZABLON_PUSH} />);
+    const { rerender } = render(<TemplatesList data={dane()} deleteId={TEMPLATE_PUSH} />);
     await waitFor(() => expect(m.toast).toHaveBeenCalledTimes(1));
     expect(m.toast.mock.calls[0][0]).toBe("Usunięto szablon „Push”");
     expect(m.replace).toHaveBeenCalledTimes(1);
@@ -165,7 +165,7 @@ describe("TemplatesList", () => {
   it("Zapisz trening w innym dniu niż dni szablonu otwiera zwykły wpis z szablonu", async () => {
     render(<TemplatesList data={dane()} deleteId={null} />);
     await userEvent.click(within(wiersz("Push")).getByRole("button", { name: "Zapisz trening" }));
-    expect(m.openGymLog).toHaveBeenLastCalledWith({ date: "2026-11-17", templateId: SZABLON_PUSH });
+    expect(m.openGymLog).toHaveBeenLastCalledWith({ date: "2026-11-17", templateId: TEMPLATE_PUSH });
   });
 
   it("błąd wpisu pokazuje toast i zostaje na liście", async () => {

@@ -11,7 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays, viewRange } from "@/features/calendar/view-range";
 import { LABEL } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
-import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, INPUT, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { DESCRIPTION, OptionalDate } from "./add-project-dialog";
 import { AreaField, focusUnsavedArea, NEW_AREA_ID } from "./area-field";
@@ -186,7 +186,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
             aria-invalid={invalid("name")}
             aria-describedby={invalid("name") ? "pj-name-error" : undefined}
             onChange={(e) => setName(e.target.value)}
-            className={cn(POLE, "font-sans")}
+            className={cn(INPUT, "font-sans")}
           />
           {invalid("name") && (
             <span id="pj-name-error" role="alert" className={FERR}>
@@ -259,7 +259,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
               aria-invalid={invalid("repo")}
               aria-describedby={invalid("repo") ? "pj-repo-error" : undefined}
               onChange={(e) => setRepo(e.target.value)}
-              className={cn(POLE, "font-sans")}
+              className={cn(INPUT, "font-sans")}
             />
             {invalid("repo") && (
               <span id="pj-repo-error" role="alert" className={FERR}>
@@ -314,7 +314,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
                       aria-invalid={badField === "name"}
                       aria-describedby={badField ? "pj-milestones-error" : undefined}
                       onChange={(e) => changeMilestone(m.key, { name: e.target.value })}
-                      className={cn(POLE, "h-8 font-sans text-[13px] md:text-[13px]")}
+                      className={cn(INPUT, "h-8 font-sans text-[13px] md:text-[13px]")}
                     />
                     {(["from", "to"] as const).map((field) => (
                       <DateField

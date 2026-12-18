@@ -25,7 +25,7 @@ import { ExerciseIcon } from "./gym-dialogs";
 import { exerciseCatalog } from "./library";
 import type { ExerciseData } from "./load-sport";
 import {
-  DOMYSLNA_PRZERWA_S,
+  DEFAULT_REST_S,
   EXERCISE_KINDS,
   effectiveKg,
   formatDuration,
@@ -126,7 +126,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
     meta.group,
     meta.equipment.toLowerCase(),
     !zCiezarem && EXERCISE_KINDS[rodzaj].label.toLowerCase() !== meta.equipment.toLowerCase() ? EXERCISE_KINDS[rodzaj].label.toLowerCase() : null,
-    `przerwa ${formatRest(meta.restS ?? DOMYSLNA_PRZERWA_S)}`,
+    `przerwa ${formatRest(meta.restS ?? DEFAULT_REST_S)}`,
     sesje.length ? `${plPlural(sesje.length, "trening", "treningi", "treningów")} od ${miesiac(sesje[0].day)}` : "brak treningów",
     data.templateName ? `w szablonie „${data.templateName}”` : null,
     rodzaj === "wbw" && profile.weightKg !== null ? `liczone z masą ciała (${formatKg(profile.weightKg)} kg)` : null,

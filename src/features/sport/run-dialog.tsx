@@ -15,7 +15,7 @@ import { saveRun, type RunInput } from "./actions";
 import { runKcal } from "./kcal";
 import type { SportProfile } from "./load-sport";
 import {
-  BLAD_PRZYSZLOSCI,
+  FUTURE_ERROR,
   formatDuration,
   formatPace,
   parseKm,
@@ -38,7 +38,7 @@ import {
   useUndoToast,
 } from "./sport-dialog";
 import { Znaczek } from "./sport-readouts";
-import { liczba } from "./week-model";
+import { formatNumber } from "./week-model";
 
 // Kolejność i etykiety chipów z makiety; tytuł sesji w bazie to pełna etykieta rodzaju
 export const RODZAJE: [RunKind, string][] = [
@@ -136,7 +136,7 @@ export function RunDialog({
   // Plan staje się właśnie zrobionym biegiem: bez oceny nie da się go zapisać
   const bezOceny = item.planned && !bezCzasu && trudnosc === null;
   const pokazBrakOceny = proba && bezOceny && formularz.ok && formularz.input.durationS !== null;
-  if (!bezCzasu && dzien > today) bledy.date = BLAD_PRZYSZLOSCI;
+  if (!bezCzasu && dzien > today) bledy.date = FUTURE_ERROR;
   if (zSerwera?.field) bledy[zSerwera.field] = zSerwera.message;
   // Błąd serwera bez własnego miejsca w oknie idzie do stopki
   const bladStopki =
@@ -168,7 +168,7 @@ export function RunDialog({
     const w = await wyslij(() => saveRun(formularz.input));
     if (!w) return;
     if (!w.ok) return setZSerwera(w);
-    const ile = km !== null ? ` ${liczba(km)} km` : "";
+    const ile = km !== null ? ` ${formatNumber(km)} km` : "";
     undoToast(
       wynik ? `Zapisano bieg${ile} · ${formatPace(wynik.s / wynik.km)} /km` : `Zaplanowano bieg${ile}`,
       // Wynik wpisany w planie wraca do planu; zmienionego biegu nie cofamy, bo poprzednie wartości nadpisał zapis
@@ -303,12 +303,12 @@ export function RunDialog({
             <b data-testid="kcal" className="font-mono text-lg leading-6 font-semibold tabular-nums">
               {kcal !== null ? `≈ ${kcal}` : "—"}
             </b>
-            <span className="text-xs text-muted-foreground">{waga !== null ? `ponad spoczynek, waga ${liczba(waga)} kg` : "brak wagi w profilu"}</span>
+            <span className="text-xs text-muted-foreground">{waga !== null ? `ponad spoczynek, waga ${formatNumber(waga)} kg` : "brak wagi w profilu"}</span>
           </div>
           <div>
             <span className="text-xs text-muted-foreground">Tydzień po zapisie</span>
             <b data-testid="tydzien" className="font-mono text-lg leading-6 font-semibold tabular-nums">
-              {tydzienKm === null ? "—" : `${liczba(tydzienKm)}${week?.goal ? ` / ${liczba(week.goal)}` : ""} km`}
+              {tydzienKm === null ? "—" : `${formatNumber(tydzienKm)}${week?.goal ? ` / ${formatNumber(week.goal)}` : ""} km`}
             </b>
             {tydzienKm !== null && week?.goal && (
               <span aria-hidden="true" className="mt-1 block h-1 overflow-hidden rounded-full bg-[#e4e4e7]">

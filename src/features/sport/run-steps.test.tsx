@@ -13,10 +13,10 @@ vi.mock("./actions", () => ({ saveRun: m.saveRun }));
 vi.mock("./session-actions", () => ({ deleteItems: m.deleteItems, undoSession: vi.fn() }));
 
 import { RunSteps } from "./run-steps";
-import { bieg, daneSportu } from "./sport-test-data";
+import { run, sportData } from "./sport-test-data";
 
-const { profile, today } = daneSportu();
-const items = [bieg("b1", "2026-11-12", { title: "Interwały" })];
+const { profile, today } = sportData();
+const items = [run("b1", "2026-11-12", { title: "Interwały" })];
 const week = { from: "2026-11-16", km: 10, goal: 25 };
 
 function okno(zmiany: Partial<Parameters<typeof RunSteps>[0]> = {}) {

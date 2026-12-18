@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import type { TemplateWithItems } from "./load-sport";
 import type { IsoDate, SportItem } from "./model";
 import { SportIcon } from "./sport-icon";
-import { dataKrotko } from "./week-model";
+import { shortDay } from "./week-model";
 
 // .mit, .mlbl i .msep z makiety
 const POZYCJA = "gap-2.5 rounded-lg px-2 py-[7px] text-foreground focus:bg-[#f4f4f5]";
@@ -130,7 +130,7 @@ export function DayAddMenu({
         <button
           type="button"
           aria-label={`${co}: ${day}`}
-          title={`${co} · ${dataKrotko(date)}`}
+          title={`${co} · ${shortDay(date)}`}
           // Odległość „+” od lewej krawędzi dnia (bez 6 px odstępu), zanim menu się otworzy
           onPointerDown={(e) => setDoLewej(e.currentTarget.offsetLeft - 6)}
           onKeyDown={(e) => setDoLewej(e.currentTarget.offsetLeft - 6)}
@@ -146,7 +146,7 @@ export function DayAddMenu({
         alignOffset={lewa ? -doLewej : 0}
         className="flex w-[208px] flex-col gap-0.5 rounded-lg border-black/[.07] p-1.5 shadow-lg data-[state=open]:[animation:rh-mnin_.18s_cubic-bezier(.16,1,.3,1)_both]!"
       >
-        <DropdownMenuLabel className={ETYKIETA}>{`${co} · ${dataKrotko(date)}`}</DropdownMenuLabel>
+        <DropdownMenuLabel className={ETYKIETA}>{`${co} · ${shortDay(date)}`}</DropdownMenuLabel>
         {(
           [
             ["gym", "Siłownia"],

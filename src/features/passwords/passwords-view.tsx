@@ -11,7 +11,7 @@ import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { MoneyReadouts } from "@/features/money/readouts";
 import { deleteRow, restoreRow } from "@/features/pages/actions";
-import { BLAD_ZAPISU } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR } from "@/features/sport/sport-dialog";
 import { lockTimeLabel } from "@/features/vault/settings";
 import { useSecretClipboard } from "@/features/vault/use-secret-clipboard";
 import { VaultBanner } from "@/features/vault/vault-banner";
@@ -184,7 +184,7 @@ export function PasswordsView({ data: serverData }: { data: PasswordsData }) {
         setSelectedId((id) => (id === e.id ? null : id));
         showToast(`Usunięto „${e.service || "Bez nazwy"}” z sejfu`, "Usunięto wpis z sejfu", () => restoreRow(e.id, result.updatedAt));
       } else {
-        toast.error(result?.message ?? BLAD_ZAPISU);
+        toast.error(result?.message ?? SAVE_ERROR);
       }
       // Still inside the transition, so the new data comes in together with the end of the optimistic change
       router.refresh();

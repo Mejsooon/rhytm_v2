@@ -21,9 +21,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { addDays } from "@/features/calendar/view-range";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { showLimit } from "@/features/plan/limits";
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
-import { Wynik, Znaczek } from "@/features/sport/sport-readouts";
+import { ReadoutValue, ChangeBadge } from "@/features/sport/sport-readouts";
 import { useSportClock } from "@/features/sport/use-sport-clock";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -134,7 +134,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
   async function addNote(date: IsoDate, text: string) {
     const result = await addHabitNote(habit.id, date, text).catch(() => null);
     if (!result?.ok) {
-      toast.error(result?.message ?? BLAD_ZAPISU);
+      toast.error(result?.message ?? SAVE_ERROR);
       return false;
     }
     const { id } = result;
@@ -147,7 +147,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
     const result = await deleteHabitNote(n.id).catch(() => null);
     if (!result?.ok) {
       setHidden((ids) => ids.filter((id) => id !== n.id));
-      toast.error(result?.message ?? BLAD_ZAPISU);
+      toast.error(result?.message ?? SAVE_ERROR);
       return;
     }
     undoToast(`Usunięto notatkę z ${shortDate(n.date)}`, () => addHabitNote(habit.id, n.date, n.text));
@@ -156,7 +156,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
   async function setArchived(archived: boolean) {
     const result = await setHabitArchived(habit.id, archived, archived ? {} : { fitToday: true }).catch(() => null);
     if (!result?.ok) {
-      if (!showLimit(result)) toast.error(result?.message ?? BLAD_ZAPISU);
+      if (!showLimit(result)) toast.error(result?.message ?? SAVE_ERROR);
       return { ok: false };
     }
     const { undo, hiddenFromToday } = result;
@@ -171,7 +171,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
 
   async function togglePin() {
     const result = await setHabitPinned(habit.id, !habit.pinned).catch(() => null);
-    if (!result?.ok) return void toast.error(result?.message ?? BLAD_ZAPISU);
+    if (!result?.ok) return void toast.error(result?.message ?? SAVE_ERROR);
     undoToast(habit.pinned ? "Odpięto z paska bocznego" : "Przypięto w pasku bocznym");
   }
 
@@ -180,7 +180,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
   const total = totalChecks(habit.id, checks);
   const rate = successRate(habit, checks, today, range);
   let plannedDays = 0;
-  let tri: Parameters<typeof Znaczek>[0]["tri"] | undefined;
+  let tri: Parameters<typeof ChangeBadge>[0]["tri"] | undefined;
   if (range !== "all") {
     for (let i = 0; i < range; i++) if (isPlanned(habit, addDays(today, -i))) plannedDays++;
     // Compare only with a whole previous period; a habit started during it has nothing to compare with
@@ -347,7 +347,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
             {readouts.map((r) => (
               <div key={r.k} role="group" aria-label={r.k} className="flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 first:border-l-0 max-[1100px]:nth-3:border-l-0 max-[1100px]:nth-[n+3]:border-t">
                 <span className="kk truncate">{r.k}</span>
-                <Wynik v={r.v} u={r.u} tri={r.tri} />
+                <ReadoutValue v={r.v} u={r.u} tri={r.tri} />
                 {r.d && (
                   <span title={r.d} className={cn("truncate font-mono text-[13px] leading-5", r.k === "Seria" ? "text-[#7a5a06]" : "text-[#52525b]")}>
                     {r.d}

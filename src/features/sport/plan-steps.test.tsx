@@ -18,9 +18,9 @@ vi.mock("./activity-actions", () => ({ saveActivity: m.saveActivity }));
 vi.mock("./session-actions", () => ({ undoSession: m.undoSession }));
 
 import { PlanSteps } from "./plan-steps";
-import { daneSportu, SZABLON_PUSH } from "./sport-test-data";
+import { sportData, TEMPLATE_PUSH } from "./sport-test-data";
 
-const dane = daneSportu();
+const dane = sportData();
 function okno(zmiany: Partial<Parameters<typeof PlanSteps>[0]> = {}) {
   const w = { onClose: vi.fn(), onLogNow: vi.fn() };
   render(<PlanSteps prefill={{}} data={dane} {...w} {...zmiany} />);
@@ -50,7 +50,7 @@ describe("Zaplanuj trening w krokach", () => {
     await klik(/^Push/, "radio");
     await zaplanuj();
     expect(m.planGymSession).toHaveBeenCalledWith(
-      expect.objectContaining({ templateId: SZABLON_PUSH, date: "2026-11-18", start: "17:30", end: "17:53", showInCalendar: true }),
+      expect.objectContaining({ templateId: TEMPLATE_PUSH, date: "2026-11-18", start: "17:30", end: "17:53", showInCalendar: true }),
     );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     await act(async () => m.toast.mock.calls.at(-1)![1].action.onClick());
@@ -60,7 +60,7 @@ describe("Zaplanuj trening w krokach", () => {
   it("Cofnij przywraca niedokończony wpis, który plan przejął, zamiast go usuwać", async () => {
     const before = { startLocal: "2026-11-17T10:00:00", endLocal: null, showInCalendar: true, skippedAt: null, skipReason: null, draft: true };
     m.planGymSession.mockResolvedValue({ ok: true, id: "g1", before });
-    okno({ prefill: { kind: "gym", templateId: SZABLON_PUSH } });
+    okno({ prefill: { kind: "gym", templateId: TEMPLATE_PUSH } });
     await zaplanuj();
     await waitFor(() => expect(m.toast).toHaveBeenCalled());
     await act(async () => m.toast.mock.calls.at(-1)![1].action.onClick());
@@ -128,11 +128,11 @@ describe("Zaplanuj trening w krokach", () => {
   });
 
   it("„Wpisz teraz” tylko dla dzisiejszej siłowni", async () => {
-    const { onLogNow } = okno({ prefill: { kind: "gym", templateId: SZABLON_PUSH } });
+    const { onLogNow } = okno({ prefill: { kind: "gym", templateId: TEMPLATE_PUSH } });
     expect(screen.queryByRole("button", { name: "Wpisz teraz" })).toBeNull();
     await klik(/^wt\. 17\.11/, "radio");
     await klik("Wpisz teraz");
-    expect(onLogNow).toHaveBeenCalledWith(SZABLON_PUSH);
+    expect(onLogNow).toHaveBeenCalledWith(TEMPLATE_PUSH);
     expect(m.planGymSession).not.toHaveBeenCalled();
   });
 

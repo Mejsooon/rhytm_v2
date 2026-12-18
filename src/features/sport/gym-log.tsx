@@ -24,7 +24,7 @@ import { gymMet, metKcal } from "./kcal";
 import { exerciseCatalog, type CatalogItem } from "./library";
 import type { WorkoutData } from "./load-sport";
 import {
-  BLAD_PRZYSZLOSCI,
+  FUTURE_ERROR,
   estimateMinutes,
   formatKg,
   formatSet,
@@ -35,7 +35,7 @@ import {
   kindOf,
   parseHour,
   plPlural,
-  PRZERWANA_ZMIANA,
+  INTERRUPTED_CHANGE,
   recordSetIds,
   sessionVolume,
   type GymSetRow,
@@ -46,7 +46,7 @@ import { SportReadouts } from "./sport-readouts";
 import type { Readout } from "./stats-model";
 import { isTempId, useGymStore } from "./use-gym-store";
 import { useSportClock } from "./use-sport-clock";
-import { dataKrotko } from "./week-model";
+import { shortDay } from "./week-model";
 
 const NIEZAPISANE = "Część wpisanych wartości się nie zapisała. Popraw zaznaczone pola i spróbuj ponownie.";
 const KARTA = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
@@ -179,7 +179,7 @@ export function GymLog({
     : dzien === null
       ? "Datę wpisz jako dd.mm.rrrr, np. 17.11.2026."
       : dzien > today
-        ? BLAD_PRZYSZLOSCI
+        ? FUTURE_ERROR
         : startMin === null
           ? "Start wpisz jako gg:mm, np. 16:00."
           : "Czas trwania wpisz jako g:mm, najwyżej 24 godziny.";
@@ -348,7 +348,7 @@ export function GymLog({
     const w = await sklep.replaceAll(() => switchDraftTemplate(session.id, templateId));
     setCzeka(false);
     setZmiana(null);
-    setPrzerwana(!w.ok && w.message === PRZERWANA_ZMIANA);
+    setPrzerwana(!w.ok && w.message === INTERRUPTED_CHANGE);
     if (!w.ok) toast.error(w.message);
   }
   function wybierzSzablon(wartosc: string) {
@@ -656,7 +656,7 @@ export function GymLog({
       )}
       {okno === "zapisz" && (
         <FinishDialog
-          description={`${session.title} · ${dzien ? dataKrotko(dzien) : "—"} · ${startNapis} · ${czasNapis} h`}
+          description={`${session.title} · ${dzien ? shortDay(dzien) : "—"} · ${startNapis} · ${czasNapis} h`}
           stats={[
             ["Objętość", `${formatVolume(objetosc)} kg`],
             ["Serie", `${sklep.doneCount}/${sklep.totalCount}`],

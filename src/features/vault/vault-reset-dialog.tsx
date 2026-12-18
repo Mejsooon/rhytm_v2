@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { clearAccessLog } from "@/features/passwords/access-log";
 import { plPlural } from "@/features/sport/model";
-import { ETYKIETA, FERR, FLD, POLE, SportDialog, useSave } from "@/features/sport/sport-dialog";
+import { LABEL, FERR, FLD, INPUT, SportDialog, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { countSecrets } from "./actions";
 import { useVault } from "./vault-provider";
@@ -89,10 +89,10 @@ function ResetDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <label className={FLD}>
-          <span className={ETYKIETA}>
+          <span className={LABEL}>
             Wpisz <b className="font-semibold">RESETUJ</b>, żeby potwierdzić
           </span>
-          <Input value={typed} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} className={POLE} />
+          <Input value={typed} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} className={INPUT} />
         </label>
         {error && (
           <p role="alert" className={FERR}>

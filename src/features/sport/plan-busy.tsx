@@ -1,6 +1,5 @@
 "use client";
 
-// Zajęte godziny z Kalendarza dla okien planowania i ostrzeżenie o kolizji (.sug)
 import { useEffect, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 
@@ -8,19 +7,19 @@ import { loadMoveBusy } from "@/features/calendar/actions";
 import { hhmm, type IsoDate } from "./model";
 import type { BusyItem } from "./plan-times";
 
-// undefined = jeszcze się wczytuje, null = nie udało się wczytać
+// undefined = still loading, null = failed to load
 export function useDayBusy(day: IsoDate, excludeKey: string | null): BusyItem[] | null | undefined {
-  const [stan, setStan] = useState<{ day: IsoDate; busy: BusyItem[] | null } | null>(null);
+  const [state, setState] = useState<{ day: IsoDate; busy: BusyItem[] | null } | null>(null);
   useEffect(() => {
-    let aktywne = true;
+    let active = true;
     loadMoveBusy(excludeKey, day)
-      .then((w) => aktywne && setStan({ day, busy: w.ok ? w.busy : null }))
-      .catch(() => aktywne && setStan({ day, busy: null }));
+      .then((r) => active && setState({ day, busy: r.ok ? r.busy : null }))
+      .catch(() => active && setState({ day, busy: null }));
     return () => {
-      aktywne = false;
+      active = false;
     };
   }, [excludeKey, day]);
-  return stan?.day === day ? stan.busy : undefined;
+  return state?.day === day ? state.busy : undefined;
 }
 
 export function ClashNote({ item }: { item: BusyItem }) {

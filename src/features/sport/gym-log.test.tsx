@@ -25,11 +25,11 @@ vi.mock("./actions", () => akcje);
 vi.mock("./gym-actions", () => gym);
 vi.mock("./exercise-actions", () => ({ saveExercise }));
 
-import { daneTreningu, SESJA, SZABLON_PULL } from "./gym-test-data";
+import { workoutData, SESSION, TEMPLATE_PULL } from "./gym-test-data";
 import { GymView } from "./gym-view";
 import type { WorkoutData } from "./load-sport";
-import { PRZERWANA_ZMIANA } from "./model";
-import { POMPKI, SZABLON_PUSH, WYCISKANIE } from "./sport-test-data";
+import { INTERRUPTED_CHANGE } from "./model";
+import { DIPS, TEMPLATE_PUSH, BENCH_PRESS } from "./sport-test-data";
 
 const WYC = "Wyciskanie na ławce";
 const pole = (nr: number | string, co: string) => screen.getByRole("textbox", { name: `${WYC}, seria ${nr}, ${co}` });
@@ -37,18 +37,18 @@ const przycisk = (name: string | RegExp) => screen.getByRole("button", { name })
 const okno = (name: string) => screen.getByRole("dialog", { name });
 const cofnij = () => act(async () => toast.mock.calls.at(-1)![1].action.onClick());
 
-const planPush = [WYCISKANIE, POMPKI].map((exercise_id, i) => ({
-  id: `i${i}`, user_id: "u1", template_id: SZABLON_PUSH, exercise_id, position: i + 1, sets_count: 3, reps_text: "8", rest_s: 90,
+const planPush = [BENCH_PRESS, DIPS].map((exercise_id, i) => ({
+  id: `i${i}`, user_id: "u1", template_id: TEMPLATE_PUSH, exercise_id, position: i + 1, sets_count: 3, reps_text: "8", rest_s: 90,
 }));
 // Szkic otwarty z marszu; `puste` = bez żadnej wpisanej serii
 function szkic({ puste = false, ...zmiany }: Partial<WorkoutData> & { puste?: boolean } = {}): WorkoutData {
-  const d = daneTreningu(zmiany);
+  const d = workoutData(zmiany);
   d.session = { ...d.session, draft: true, end_local: "2026-11-19T16:05:00", difficulty: 5, ...zmiany.session };
   if (puste) d.sets = d.sets.map((s) => ({ ...s, weight_kg: null, reps: null, done: false }));
   return d;
 }
 function zakonczony(): WorkoutData {
-  const d = daneTreningu();
+  const d = workoutData();
   d.session = { ...d.session, completed: true, end_local: "2026-11-19T15:54:00", difficulty: 7, note: "dobra energia" };
   d.sets = d.sets.filter((s) => s.done);
   return d;
@@ -61,7 +61,7 @@ const otworzZapis = async () => {
 beforeEach(() => {
   vi.resetAllMocks();
   sessionStorage.clear();
-  for (const a of [...Object.values(akcje), ...Object.values(gym), saveExercise]) a.mockResolvedValue({ ok: true, id: SESJA });
+  for (const a of [...Object.values(akcje), ...Object.values(gym), saveExercise]) a.mockResolvedValue({ ok: true, id: SESSION });
 });
 
 describe("termin z adresu", () => {
@@ -74,7 +74,7 @@ describe("termin z adresu", () => {
     render(<GymView data={d} initial={zAdresu} />);
     expect(termin()).toEqual(["18.11.2026", "09:00"]);
     await userEvent.click((await otworzZapis()).getByRole("button", { name: "Zapisz trening" }));
-    await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalledWith(SESJA, expect.objectContaining(zAdresu)));
+    await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalledWith(SESSION, expect.objectContaining(zAdresu)));
   });
 
   it("edycja zrobionego treningu nie bierze terminu z adresu", async () => {
@@ -152,7 +152,7 @@ describe("serie", () => {
 
   it("usunięte ćwiczenie schodzi z bazy przed zapisem treningu", async () => {
     const d = szkic();
-    d.sets = d.sets.map((s) => (s.exercise_id === POMPKI ? { ...s, reps: 10 } : s));
+    d.sets = d.sets.map((s) => (s.exercise_id === DIPS ? { ...s, reps: 10 } : s));
     render(<GymView data={d} />);
     await userEvent.click(przycisk(`Opcje ćwiczenia ${WYC}`));
     await userEvent.click(screen.getByRole("menuitem", { name: "Usuń z treningu" }));
@@ -164,7 +164,7 @@ describe("serie", () => {
 
   it("ćwiczenie na czas zapisuje sekundy", async () => {
     const d = szkic({ puste: true });
-    d.exercises = d.exercises.map((e) => (e.id === WYCISKANIE ? { ...e, kind: "dur" } : e));
+    d.exercises = d.exercises.map((e) => (e.id === BENCH_PRESS ? { ...e, kind: "dur" } : e));
     render(<GymView data={d} />);
     await userEvent.type(pole(1, "czas"), "1:30{Enter}");
     expect(akcje.updateSet).toHaveBeenCalledWith("w1", { duration_s: 90 });
@@ -184,13 +184,13 @@ describe("serie", () => {
     await userEvent.click(form.getByRole("radio", { name: /Dystans i czas/ }));
     await userEvent.click(form.getByRole("button", { name: "Dodaj do treningu" }));
     expect(saveExercise).toHaveBeenCalledWith(expect.objectContaining({ name: "Wioślarz", kind: "dist", group: "Plecy" }));
-    await waitFor(() => expect(akcje.addExercise.mock.calls).toEqual([[SESJA, "Martwy ciąg rumuński"], [SESJA, "Wioślarz"]]));
+    await waitFor(() => expect(akcje.addExercise.mock.calls).toEqual([[SESSION, "Martwy ciąg rumuński"], [SESSION, "Wioślarz"]]));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("własne ćwiczenie z wpisaną serią ma zablokowany sposób mierzenia", async () => {
     const d = szkic();
-    d.exercises = d.exercises.map((e) => (e.id === WYCISKANIE ? { ...e, name: "Wypychanie" } : e));
+    d.exercises = d.exercises.map((e) => (e.id === BENCH_PRESS ? { ...e, name: "Wypychanie" } : e));
     render(<GymView data={d} />);
     await userEvent.click(przycisk("Opcje ćwiczenia Wypychanie"));
     await userEvent.click(screen.getByRole("menuitem", { name: "Edytuj ćwiczenie" }));
@@ -211,7 +211,7 @@ describe("zapis i wyjście", () => {
     expect(gym.saveGymLog).not.toHaveBeenCalled();
     await userEvent.click(o.getByRole("radio", { name: "8" }));
     await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
-    await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalledWith(SESJA, expect.objectContaining({ difficulty: 8 })));
+    await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalledWith(SESSION, expect.objectContaining({ difficulty: 8 })));
   });
 
   it("zapisuje termin, trudność i notatkę", async () => {
@@ -223,12 +223,12 @@ describe("zapis i wyjście", () => {
     await userEvent.type(o.getByRole("textbox", { name: /Notatka/ }), "ok");
     await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
     await waitFor(() =>
-      expect(gym.saveGymLog).toHaveBeenCalledWith(SESJA, { date: "2026-11-18", start: "15:00", durationMin: 50, difficulty: 7, note: "ok", updateTemplate: false }),
+      expect(gym.saveGymLog).toHaveBeenCalledWith(SESSION, { date: "2026-11-18", start: "15:00", durationMin: 50, difficulty: 7, note: "ok", updateTemplate: false }),
     );
   });
 
   it("przyszła data i zły czas zatrzymują zapis, a plan na później dostaje dzisiejszą datę", async () => {
-    const d = daneTreningu();
+    const d = workoutData();
     d.session = { ...d.session, start_local: "2026-11-21T18:00:00", end_local: "2026-11-21T19:00:00" };
     render(<GymView data={d} />);
     const data = screen.getByRole("textbox", { name: "Data" });
@@ -269,7 +269,7 @@ describe("zapis i wyjście", () => {
     expect(screen.queryByRole("button", { name: "Anuluj", hidden: true })).toBeNull();
     await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
     await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalledTimes(2));
-    expect(gym.saveGymLog).toHaveBeenLastCalledWith(SESJA, expect.objectContaining({ updateTemplate: true }));
+    expect(gym.saveGymLog).toHaveBeenLastCalledWith(SESSION, expect.objectContaining({ updateTemplate: true }));
     expect(await screen.findByRole("button", { name: "Edytuj" })).toBeInTheDocument();
   });
 
@@ -280,7 +280,7 @@ describe("zapis i wyjście", () => {
     const o = await otworzZapis();
     await userEvent.click(o.getByRole("switch", { name: "Zapisz jako szablon" }));
     await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
-    await waitFor(() => expect(akcje.saveSessionAsTemplate).toHaveBeenCalledWith(SESJA, "Trening siłowy"));
+    await waitFor(() => expect(akcje.saveSessionAsTemplate).toHaveBeenCalledWith(SESSION, "Trening siłowy"));
     expect(gym.saveGymLog.mock.invocationCallOrder[0]).toBeLessThan(akcje.saveSessionAsTemplate.mock.invocationCallOrder[0]);
   });
 
@@ -288,7 +288,7 @@ describe("zapis i wyjście", () => {
     const { unmount } = render(<GymView data={szkic({ puste: true })} />);
     await userEvent.click(przycisk("Anuluj"));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/sport?miesiac=2026-11"));
-    expect(gym.cancelGymLog).toHaveBeenCalledWith(SESJA);
+    expect(gym.cancelGymLog).toHaveBeenCalledWith(SESSION);
     unmount();
 
     gym.cancelGymLog.mockClear();
@@ -297,7 +297,7 @@ describe("zapis i wyjście", () => {
     const pytanie = within(screen.getByRole("alertdialog", { name: "Odrzucić trening?" }));
     expect(gym.cancelGymLog).not.toHaveBeenCalled();
     await userEvent.click(pytanie.getByRole("button", { name: "Odrzuć trening" }));
-    await waitFor(() => expect(gym.cancelGymLog).toHaveBeenCalledWith(SESJA));
+    await waitFor(() => expect(gym.cancelGymLog).toHaveBeenCalledWith(SESSION));
   });
 
   it("nieudane anulowanie zostaje na ekranie", async () => {
@@ -314,12 +314,12 @@ describe("zapis i wyjście", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Pull" }));
     expect(gym.switchDraftTemplate).not.toHaveBeenCalled();
     await userEvent.click(within(screen.getByRole("alertdialog", { name: "Zmienić szablon?" })).getByRole("button", { name: "Zmień szablon" }));
-    await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenCalledWith(SESJA, SZABLON_PULL));
+    await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenCalledWith(SESSION, TEMPLATE_PULL));
     unmount();
 
     render(<GymView data={szkic({ puste: true, templateItems: planPush })} />);
     await userEvent.click(screen.getByRole("radio", { name: "Pusty" }));
-    await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenLastCalledWith(SESJA, null));
+    await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenLastCalledWith(SESSION, null));
   });
 
   it("klik w wybrany szablon nic nie robi, dopiero po przerwanej zmianie ją ponawia", async () => {
@@ -328,11 +328,11 @@ describe("zapis i wyjście", () => {
     expect(gym.switchDraftTemplate).not.toHaveBeenCalled();
     expect(screen.queryByRole("alertdialog")).toBeNull();
 
-    gym.switchDraftTemplate.mockResolvedValueOnce({ ok: false, message: PRZERWANA_ZMIANA });
+    gym.switchDraftTemplate.mockResolvedValueOnce({ ok: false, message: INTERRUPTED_CHANGE });
     await userEvent.click(screen.getByRole("radio", { name: "Pull" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(PRZERWANA_ZMIANA));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(INTERRUPTED_CHANGE));
     await userEvent.click(screen.getByRole("radio", { name: "Push" }));
-    await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenLastCalledWith(SESJA, SZABLON_PUSH));
+    await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenLastCalledWith(SESSION, TEMPLATE_PUSH));
     // Udana zmiana kończy wyjątek
     gym.switchDraftTemplate.mockClear();
     await userEvent.click(screen.getByRole("radio", { name: "Push" }));
@@ -374,7 +374,7 @@ describe("zapis i wyjście", () => {
   });
 
   it("odrzucenie planu bez szablonu mówi, że usunięte serie nie wrócą", async () => {
-    const d = daneTreningu({ templateName: null });
+    const d = workoutData({ templateName: null });
     d.session = { ...d.session, template_id: null };
     render(<GymView data={d} />);
     await userEvent.click(przycisk("Anuluj"));
@@ -395,7 +395,7 @@ describe("zapis i wyjście", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Start" }), { target: { value: "14:30" } });
     await userEvent.click(przycisk("Gotowe"));
     await waitFor(() =>
-      expect(gym.saveGymLog).toHaveBeenCalledWith(SESJA, { date: "2026-11-19", start: "14:30", durationMin: 54, difficulty: 7, note: "dobra energia", updateTemplate: false }),
+      expect(gym.saveGymLog).toHaveBeenCalledWith(SESSION, { date: "2026-11-19", start: "14:30", durationMin: 54, difficulty: 7, note: "dobra energia", updateTemplate: false }),
     );
   });
 });
@@ -421,7 +421,7 @@ describe("szkic po odświeżeniu karty", () => {
     expect(sessionStorage).toHaveLength(1);
     gym.saveGymLog.mockResolvedValue({ ok: true });
     await userEvent.click(drugi.getByRole("button", { name: /Zapisz trening/ }));
-    expect(gym.saveGymLog).toHaveBeenCalledWith(SESJA, expect.objectContaining({ date: "2026-11-17", start: "18:30", durationMin: 80, note: "ciężko, ale poszło" }));
+    expect(gym.saveGymLog).toHaveBeenCalledWith(SESSION, expect.objectContaining({ date: "2026-11-17", start: "18:30", durationMin: 80, note: "ciężko, ale poszło" }));
     await waitFor(() => expect(sessionStorage).toHaveLength(0));
   });
 

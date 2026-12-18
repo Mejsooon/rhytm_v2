@@ -11,8 +11,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CHIP, RGI } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { saveExercise, type ExerciseInput, type ExerciseTargets } from "./exercise-actions";
-import { fromLibrary, PARTIE, SPRZET, type CatalogItem } from "./library";
-import { DOMYSLNA_PRZERWA_S, EXERCISE_KINDS, formatRest, parseRest, type ExerciseKind } from "./model";
+import { fromLibrary, MUSCLE_GROUPS, EQUIPMENT, type CatalogItem } from "./library";
+import { DEFAULT_REST_S, EXERCISE_KINDS, formatRest, parseRest, type ExerciseKind } from "./model";
 import { FERR, FLD, LBL, POLE, SportDialog, useSave } from "./sport-dialog";
 
 // Ćwiczenie z katalogu jako dane zapisu (okno i „Cofnij”)
@@ -30,7 +30,7 @@ export function ExerciseDialog({
   item = null,
   name = "",
   group = "",
-  restS = DOMYSLNA_PRZERWA_S,
+  restS = DEFAULT_REST_S,
   used = false,
   catalog,
   saveLabel = "Dodaj ćwiczenie",
@@ -171,7 +171,7 @@ export function ExerciseDialog({
           )}
           <div className="mt-1.5 flex flex-none flex-col gap-2">
             <span className={LBL}>Partia mięśni</span>
-            {chipy("Partia mięśni", PARTIE, f.group, (v) => v && zmien({ group: v }))}
+            {chipy("Partia mięśni", MUSCLE_GROUPS, f.group, (v) => v && zmien({ group: v }))}
             {proba && !f.group && (
               <p role="alert" className={FERR}>
                 Wybierz partię mięśni.
@@ -180,7 +180,7 @@ export function ExerciseDialog({
           </div>
           <div className="mt-1.5 flex flex-none flex-col gap-2">
             <span className={LBL}>Sprzęt · opcjonalnie</span>
-            {chipy("Sprzęt", SPRZET, f.equipment, (v) => zmien({ equipment: v }))}
+            {chipy("Sprzęt", EQUIPMENT, f.equipment, (v) => zmien({ equipment: v }))}
           </div>
           <div className="mt-1.5 flex flex-none flex-col gap-2">
             <span className={LBL}>Jak mierzysz serię</span>

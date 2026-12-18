@@ -17,7 +17,7 @@ import { addRow, deleteRow, updateRow } from "@/features/pages/actions";
 import { WPIS_ZMIENIONY } from "@/features/pages/messages";
 import { DESCRIPTION } from "@/features/projects/add-project-dialog";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, POLE, SportDialog, SwitchRow, useSave } from "@/features/sport/sport-dialog";
+import { FERR, FLD, INPUT, SportDialog, SwitchRow, useSave } from "@/features/sport/sport-dialog";
 import { useVault } from "@/features/vault/vault-provider";
 import { cn } from "@/lib/utils";
 import { logAccess } from "./access-log";
@@ -310,7 +310,7 @@ export function PasswordDialog({
           aria-invalid={fieldInvalid}
           aria-describedby={fieldInvalid ? `${id}-error` : undefined}
           onChange={(e) => change({ [k]: e.target.value })}
-          className={cn(POLE, "font-sans")}
+          className={cn(INPUT, "font-sans")}
         />
         {fieldInvalid && (
           <span id={`${id}-error`} role="alert" className={FERR}>
@@ -378,7 +378,7 @@ export function PasswordDialog({
                 // Masked text cannot be copied or cut (as in an ordinary password field)
                 onCopy={(e) => !visible && e.preventDefault()}
                 onCut={(e) => !visible && e.preventDefault()}
-                className={cn(POLE, "notranslate flex-1", !visible && "[-webkit-text-security:disc]")}
+                className={cn(INPUT, "notranslate flex-1", !visible && "[-webkit-text-security:disc]")}
               />
               <Button
                 variant="outline"

@@ -20,7 +20,7 @@ import { activityKinds, durationLabel } from "./activities";
 import { saveActivity } from "./activity-actions";
 import type { SportData } from "./load-sport";
 import {
-  BLAD_DYSTANSU,
+  DISTANCE_ERROR,
   estimateMinutes,
   formatPace,
   hhmm,
@@ -41,7 +41,7 @@ import { undoRunResult } from "./run-result-dialog";
 import { undoSession } from "./session-actions";
 import { DateField, FERR, FLD, LBL, POLE, SEG, SportDialog, useSave, useUndoToast } from "./sport-dialog";
 import type { PlanPrefill } from "./sport-week";
-import { dataKrotko } from "./week-model";
+import { shortDay } from "./week-model";
 
 // Minuty biegu z dystansu i tempa „5:45”; złe wartości -> null
 function minutyBiegu(km: string, tempo: string): number | null {
@@ -99,7 +99,7 @@ export function PlanDialog({
   const bezDystansu = item.distanceKm === null && dystans.trim() === "";
   const dobryKm = isRunKm(km) || (km !== null && km === item.distanceKm);
   const zleTempo = !parseDuration(tempo);
-  const bladBiegu = !planujeBieg || bezDystansu ? "" : !dobryKm ? BLAD_DYSTANSU : zleTempo ? "Tempo wpisz jako m:ss, np. 5:45." : "";
+  const bladBiegu = !planujeBieg || bezDystansu ? "" : !dobryKm ? DISTANCE_ERROR : zleTempo ? "Tempo wpisz jako m:ss, np. 5:45." : "";
 
   function ustawDlugosc(min: number | null) {
     if (min === null) return;
@@ -206,7 +206,7 @@ export function PlanDialog({
     if (!w) return;
     if (!w.ok) return setBlad({ bieg: w.field === "distanceKm", message: w.message });
     const { id, before } = w;
-    const kiedy = `${dataKrotko(dzien)} · ${hhmm(start)}`;
+    const kiedy = `${shortDay(dzien)} · ${hhmm(start)}`;
     const koniec = `–${hhmm((start + dlugosc) % 1440)}`;
     const bieg = BIEGI.find(([k]) => k === rodzajBiegu)?.[2] ?? RUN_KIND_LABEL[rodzajBiegu];
     // Trening bez szablonu ma własny tytuł, dopóki nie wybrano innego szablonu
@@ -233,7 +233,7 @@ export function PlanDialog({
   return (
     <SportDialog
       title="Edytuj trening"
-      description={`${item.title} · zaplanowany na ${dataKrotko(item.date)} · ${hhmm(item.startMin)}${item.sessionId && item.endLocal === null ? "" : `–${hhmm((item.startMin + item.durationMin) % 1440)}`}`}
+      description={`${item.title} · zaplanowany na ${shortDay(item.date)} · ${hhmm(item.startMin)}${item.sessionId && item.endLocal === null ? "" : `–${hhmm((item.startMin + item.durationMin) % 1440)}`}`}
       onClose={onClose}
       pending={pending}
       info={

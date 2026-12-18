@@ -12,10 +12,10 @@ import { cn } from "@/lib/utils";
 import { ACTIVITY_COLORS, activityKinds, parseActivityTime, type ActivityKindRow } from "./activities";
 import { saveActivity, type ActivityInput } from "./activity-actions";
 import type { SportProfile } from "./load-sport";
-import { BLAD_PRZYSZLOSCI, hhmm, parseHour, parseKm, type IsoDate, type SportItem } from "./model";
+import { FUTURE_ERROR, hhmm, parseHour, parseKm, type IsoDate, type SportItem } from "./model";
 import { undoSession } from "./session-actions";
 import { DateField, FERR, FLD, LBL, POLE, RpeScale, SportDialog, useSave, useUndoToast } from "./sport-dialog";
-import { dataKrotko, liczba } from "./week-model";
+import { shortDay, formatNumber } from "./week-model";
 
 const SGB =
   "h-9 w-full justify-start gap-2 rounded-[10px] border border-[#e4e4e7] bg-white px-2.5 text-[13px] font-medium text-[#18181b] hover:border-[#c4c4cc] hover:bg-white hover:text-[#18181b] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-[#18181b] data-[state=on]:bg-white data-[state=on]:shadow-[0_0_0_1px_#18181b]";
@@ -70,7 +70,7 @@ export function ActivityDialog({
 
   async function zapisz() {
     const startMin = parseHour(godzina);
-    if (dzien > today) return setBlad({ pole: "data", tekst: BLAD_PRZYSZLOSCI });
+    if (dzien > today) return setBlad({ pole: "data", tekst: FUTURE_ERROR });
     if (startMin === null) return setBlad({ pole: "termin", tekst: "Podaj godzinę w formacie GG:MM." });
     if (czas.trim() !== "" && sekundy === null) return setBlad({ pole: "termin", tekst: "Czas wpisz jako g:mm albo w minutach." });
     if (sekundy === null) return setBlad({ pole: "termin", tekst: "Podaj czas trwania." });
@@ -129,7 +129,7 @@ export function ActivityDialog({
           : cofniete;
       };
     }
-    undoToast(`Zapisano „${nazwa}” · ${dataKrotko(dzien)}`, cofnij);
+    undoToast(`Zapisano „${nazwa}” · ${shortDay(dzien)}`, cofnij);
     onClose();
   }
 
@@ -257,7 +257,7 @@ export function ActivityDialog({
           </label>
           <div className={FLD}>
             <span className={LBL}>Śr. prędkość</span>
-            <b className="font-mono text-sm leading-9 font-semibold tabular-nums">{dystans && sekundy ? `${liczba(dystans / (sekundy / 3600))} km/h` : "—"}</b>
+            <b className="font-mono text-sm leading-9 font-semibold tabular-nums">{dystans && sekundy ? `${formatNumber(dystans / (sekundy / 3600))} km/h` : "—"}</b>
           </div>
         </div>
       )}

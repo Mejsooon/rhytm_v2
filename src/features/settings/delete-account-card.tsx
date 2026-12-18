@@ -8,7 +8,7 @@ import { unstable_rethrow } from "next/navigation";
 import { matchesWord } from "@/components/controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FERR, FLD, LBL, POLE, SportDialog } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, SportDialog } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { requestAccountDeletion } from "./account-actions";
 import { BTN_DNG, Foot, Section } from "./section";
@@ -113,7 +113,7 @@ export function DeleteAccountCard() {
                 setWord(e.target.value);
                 setError(null);
               }}
-              className={cn(POLE, "w-full")}
+              className={cn(INPUT, "w-full")}
             />
             {error && (
               <p id={`${id}-b`} role="alert" className={FERR}>

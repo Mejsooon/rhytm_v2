@@ -9,7 +9,7 @@ const { rpc, loadSportAll } = vi.hoisted(() => ({ rpc: vi.fn(), loadSportAll: vi
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
-    from: (nazwa: string) => tables[nazwa],
+    from: (name: string) => tables[name],
     rpc,
   }),
 }));
@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ after: (fn: () => unknown) => fn() }));
 vi.mock("./load-sport", () => ({ loadSportAll }));
 
-const wejscie = {
+const input = {
   kind: "tenis",
   color: "#2f5fd0",
   hasDistance: false,
@@ -51,19 +51,19 @@ describe("saveActivity", () => {
     vi.useRealTimers();
   });
 
-  it("zrobiony trening z jutra jest odrzucony (dziś w strefie profilu), plan na jutro przechodzi", async () => {
-    vi.setSystemTime(new Date("2026-11-18T23:30:00Z")); // w Warszawie już 19.11
-    expect(await saveActivity({ ...wejscie, date: "2026-11-20" })).toEqual({
+  it("rejects a completed workout dated tomorrow (today in the profile time zone), accepts a plan for tomorrow", async () => {
+    vi.setSystemTime(new Date("2026-11-18T23:30:00Z")); // already 19.11 in Warsaw
+    expect(await saveActivity({ ...input, date: "2026-11-20" })).toEqual({
       ok: false,
       message: "Zrobiony trening nie może być w przyszłości.",
       field: "date",
     });
     expect(tables.sport_sessions.insert).not.toHaveBeenCalled();
-    expect(await saveActivity({ ...wejscie, date: "2026-11-19" })).toMatchObject({ ok: true });
-    expect(await saveActivity({ ...wejscie, date: "2026-11-20", done: false })).toMatchObject({ ok: true });
+    expect(await saveActivity({ ...input, date: "2026-11-19" })).toMatchObject({ ok: true });
+    expect(await saveActivity({ ...input, date: "2026-11-20", done: false })).toMatchObject({ ok: true });
   });
 
-  it("saveKindColor dodaje albo zmienia kolor rodzaju z listy, a nieznany i zły kolor odrzuca", async () => {
+  it("saveKindColor adds or changes the color of a listed kind and rejects an unknown kind or a bad color", async () => {
     expect(await saveKindColor("rower", "#be185d")).toEqual({ ok: true });
     expect(tables.activity_kinds.insert).toHaveBeenCalledWith({ user_id: "u1", name: "Rower", color: "#be185d", has_distance: true });
     tables.activity_kinds = fakeTable({ data: [{ id: "k1", name: "Rower", color: "#0e7490", has_distance: true }] });
@@ -77,8 +77,8 @@ describe("saveActivity", () => {
     expect(await saveKindColor("Rower", "red")).toMatchObject({ ok: false });
   });
 
-  it("zapisuje sesję i dane: nazwa z rodzaju, kcal z wagi, bez dystansu dla rodzaju bez dystansu", async () => {
-    expect(await saveActivity(wejscie)).toEqual({ ok: true, id: "s1" });
+  it("saves the session and data: name from the kind, kcal from the weight, no distance for a kind without distance", async () => {
+    expect(await saveActivity(input)).toEqual({ ok: true, id: "s1" });
     expect(tables.sport_sessions.insert).toHaveBeenCalledWith(
       expect.objectContaining({ type: "other", title: "Tenis", completed: true, note: null }),
     );
@@ -89,73 +89,73 @@ describe("saveActivity", () => {
     expect(tables.activity_kinds.insert).not.toHaveBeenCalled();
   });
 
-  it("koniec = start + czas trwania, bez czasu nie ma końca", async () => {
-    await saveActivity(wejscie);
+  it("end = start + duration, no end without a duration", async () => {
+    await saveActivity(input);
     expect(tables.sport_sessions.insert).toHaveBeenLastCalledWith(expect.objectContaining({ end_local: "2026-11-17T17:15:00" }));
-    await saveActivity({ ...wejscie, done: false, durationS: null });
+    await saveActivity({ ...input, done: false, durationS: null });
     expect(tables.sport_sessions.insert).toHaveBeenLastCalledWith(expect.objectContaining({ end_local: null }));
   });
 
-  it("edycja notatki planu zachowuje 90 minut bloku; nowy dzień zdejmuje niezrobiony", async () => {
-    const stara = { start_local: "2026-11-17T18:00:00", end_local: "2026-11-17T19:30:00", completed: false };
-    tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: stara });
+  it("editing the note of a plan keeps the 90 minute block; a new day clears the missed state", async () => {
+    const oldSession = { start_local: "2026-11-17T18:00:00", end_local: "2026-11-17T19:30:00", completed: false };
+    tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: oldSession });
     tables.activities = fakeTable({ single: { kind: "Tenis", distance_km: null } });
-    const plan = { ...wejscie, id: "a1000000-0000-4000-8000-000000000001", done: false, durationS: null, note: "korty" };
+    const plan = { ...input, id: "a1000000-0000-4000-8000-000000000001", done: false, durationS: null, note: "korty" };
     expect(await saveActivity(plan)).toMatchObject({ ok: true });
-    const zmiany = vi.mocked(tables.sport_sessions.update).mock.calls[0][0];
-    expect(zmiany).toMatchObject({ start_local: "2026-11-17T16:00:00", end_local: "2026-11-17T17:30:00" });
-    expect(zmiany).not.toHaveProperty("skipped_at");
+    const changes = vi.mocked(tables.sport_sessions.update).mock.calls[0][0];
+    expect(changes).toMatchObject({ start_local: "2026-11-17T16:00:00", end_local: "2026-11-17T17:30:00" });
+    expect(changes).not.toHaveProperty("skipped_at");
     await saveActivity({ ...plan, date: "2026-11-18" });
     expect(tables.sport_sessions.update).toHaveBeenLastCalledWith(expect.objectContaining({ skipped_at: null, skip_reason: null }));
   });
 
-  it("edycja zrobionego: ten sam sport i czas zostawia dawne kcal, inny czas liczy od nowa", async () => {
+  it("editing a completed one: the same sport and duration keep the old kcal, another duration counts them again", async () => {
     tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: { start_local: "2026-11-17T16:00:00", end_local: "2026-11-17T17:15:00", completed: true } });
     tables.activities = fakeTable({ single: { kind: "Tenis", distance_km: null, duration_s: 4500, kcal: 640 } });
-    const edycja = { ...wejscie, id: "a1000000-0000-4000-8000-000000000001", note: "korty" };
-    await saveActivity(edycja);
+    const edit = { ...input, id: "a1000000-0000-4000-8000-000000000001", note: "korty" };
+    await saveActivity(edit);
     expect(tables.activities.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ kcal: 640 }), expect.anything());
-    await saveActivity({ ...edycja, durationS: 3600 });
+    await saveActivity({ ...edit, durationS: 3600 });
     expect(tables.activities.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ kcal: 450 }), expect.anything());
   });
 
-  it("edycja: gdy zapis danych padnie, sesja wraca do stanu sprzed edycji", async () => {
-    const stara = { title: "Tenis", start_local: "2026-11-10T16:00:00", end_local: null, note: null, completed: false, show_in_calendar: true, skipped_at: null, skip_reason: null };
-    tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: stara });
+  it("edit: when saving the data fails, the session goes back to the state before the edit", async () => {
+    const oldSession = { title: "Tenis", start_local: "2026-11-10T16:00:00", end_local: null, note: null, completed: false, show_in_calendar: true, skipped_at: null, skip_reason: null };
+    tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: oldSession });
     tables.activities = fakeTable({ error: { message: "x" } });
-    // Odczyt przed edycją się udaje, dopiero zapis pada
-    let odczytane = false;
-    const zapis = tables.activities;
-    const odczyt = fakeTable({ single: { kind: "Tenis", distance_km: null } });
-    Object.defineProperty(tables, "activities", { get: () => (odczytane ? zapis : ((odczytane = true), odczyt)) });
-    expect((await saveActivity({ ...wejscie, id: "a1000000-0000-4000-8000-000000000001" })).ok).toBe(false);
-    expect(tables.sport_sessions.update).toHaveBeenLastCalledWith(stara);
+    // The read before the edit succeeds, only the write fails
+    let readDone = false;
+    const write = tables.activities;
+    const read = fakeTable({ single: { kind: "Tenis", distance_km: null } });
+    Object.defineProperty(tables, "activities", { get: () => (readDone ? write : ((readDone = true), read)) });
+    expect((await saveActivity({ ...input, id: "a1000000-0000-4000-8000-000000000001" })).ok).toBe(false);
+    expect(tables.sport_sessions.update).toHaveBeenLastCalledWith(oldSession);
   });
 
-  it("gdy zapis danych padnie, nowa sesja znika", async () => {
+  it("when saving the data fails, the new session disappears", async () => {
     tables.activities = fakeTable({ error: { message: "x" } });
-    expect((await saveActivity(wejscie)).ok).toBe(false);
+    expect((await saveActivity(input)).ok).toBe(false);
     expect(tables.sport_sessions.delete).toHaveBeenCalled();
   });
 
-  it("wykonana bez czasu jest odrzucana", async () => {
-    expect(await saveActivity({ ...wejscie, durationS: null })).toEqual({ ok: false, message: "Podaj czas trwania." });
+  it("rejects a completed one without a duration", async () => {
+    expect(await saveActivity({ ...input, durationS: null })).toEqual({ ok: false, message: "Podaj czas trwania." });
   });
 
-  describe("powiadomienie o rekordzie", () => {
-    const wpis = (id: string, title: string, distanceKm: number | null) =>
+  describe("record notification", () => {
+    const entry = (id: string, title: string, distanceKm: number | null) =>
       ({ key: `s:${id}`, kind: "other", title, date: "2026-11-10", planned: false, distanceKm, durationS: 3600 }) as SportItem;
-    const rower = { ...wejscie, kind: "Rower", hasDistance: true, distanceKm: 42 };
-    // Praca w after() nie jest awaitowana przez akcję — czekamy, aż dokończy
-    const zapisz = async (a: ActivityInput) => {
-      const wynik = await saveActivity(a);
+    const cycling = { ...input, kind: "Rower", hasDistance: true, distanceKm: 42 };
+    // The action does not await the work in after(), so wait until it finishes
+    const save = async (a: ActivityInput) => {
+      const result = await saveActivity(a);
       await new Promise((r) => setTimeout(r, 0));
-      return wynik;
+      return result;
     };
 
-    it("trasa dłuższa niż wcześniejsze maksimum tego rodzaju → rekord", async () => {
-      loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis("s9", "Bieg w terenie", 50), wpis("s1", "Rower", 42)]);
-      expect(await zapisz(rower)).toMatchObject({ ok: true });
+    it("a route longer than the earlier maximum of that kind → record", async () => {
+      loadSportAll.mockResolvedValue([entry("s0", "Rower", 30), entry("s9", "Bieg w terenie", 50), entry("s1", "Rower", 42)]);
+      expect(await save(cycling)).toMatchObject({ ok: true });
       expect(rpc).toHaveBeenCalledTimes(1);
       expect(rpc).toHaveBeenCalledWith("add_event_notification", {
         p_kind: "record",
@@ -166,82 +166,82 @@ describe("saveActivity", () => {
       });
     });
 
-    it("pierwsza trasa rodzaju albo krótsza → bez zdarzenia", async () => {
-      loadSportAll.mockResolvedValue([wpis("s0", "Rower", 50), wpis("s1", "Rower", 42)]);
-      await zapisz(rower);
-      loadSportAll.mockResolvedValue([wpis("s1", "Rower", 42)]);
-      await zapisz(rower);
+    it("the first route of a kind or a shorter one → no event", async () => {
+      loadSportAll.mockResolvedValue([entry("s0", "Rower", 50), entry("s1", "Rower", 42)]);
+      await save(cycling);
+      loadSportAll.mockResolvedValue([entry("s1", "Rower", 42)]);
+      await save(cycling);
       expect(rpc).not.toHaveBeenCalled();
     });
 
-    it("nazwa z wielką literą w środku albo skrót zostaje bez zmian; długa nazwa mieści się w refie", async () => {
-      const dluga = "Jazda na rowerze szosowym po górach Alp"; // 39 znaków, limit schematu to 40
-      loadSportAll.mockResolvedValue([wpis("s0", "CrossFit", 3), wpis("s1", "CrossFit", 5)]);
-      await zapisz({ ...rower, kind: "CrossFit", distanceKm: 5 });
+    it("a name with an inner capital or an acronym stays as it is; a long name fits in the ref", async () => {
+      const longName = "Jazda na rowerze szosowym po górach Alp"; // 39 characters, the schema limit is 40
+      loadSportAll.mockResolvedValue([entry("s0", "CrossFit", 3), entry("s1", "CrossFit", 5)]);
+      await save({ ...cycling, kind: "CrossFit", distanceKm: 5 });
       expect(rpc).toHaveBeenLastCalledWith("add_event_notification", expect.objectContaining({ p_title: "Nowy rekord: CrossFit · najdłuższa trasa" }));
-      loadSportAll.mockResolvedValue([wpis("s0", "BJJ", 3), wpis("s1", "BJJ", 5)]);
-      await zapisz({ ...rower, kind: "BJJ", distanceKm: 5 });
+      loadSportAll.mockResolvedValue([entry("s0", "BJJ", 3), entry("s1", "BJJ", 5)]);
+      await save({ ...cycling, kind: "BJJ", distanceKm: 5 });
       expect(rpc).toHaveBeenLastCalledWith("add_event_notification", expect.objectContaining({ p_title: "Nowy rekord: BJJ · najdłuższa trasa" }));
-      loadSportAll.mockResolvedValue([wpis("s0", dluga, 3), wpis("s1", dluga, 5)]);
-      await zapisz({ ...rower, kind: dluga, distanceKm: 5 });
+      loadSportAll.mockResolvedValue([entry("s0", longName, 3), entry("s1", longName, 5)]);
+      await save({ ...cycling, kind: longName, distanceKm: 5 });
       expect(rpc).toHaveBeenLastCalledWith("add_event_notification", expect.objectContaining({
-        p_ref: `s1:o:${dluga}`,
+        p_ref: `s1:o:${longName}`,
         p_title: `Nowy rekord: jazda na rowerze szosowym po górach Alp · najdłuższa trasa`,
       }));
-      // Najgorszy przypadek: identyfikator sesji (uuid, 36 znaków) i nazwa 40 znaków
+      // The worst case: a session id (uuid, 36 characters) and a name of 40 characters
       expect(`${"x".repeat(36)}:o:${"x".repeat(40)}`.length).toBeLessThanOrEqual(100);
     });
 
-    describe("edycja", () => {
+    describe("edit", () => {
       const ID = "a1000000-0000-4000-8000-000000000001";
-      const edycja = (stara: { kind: string; distance_km: number | null }, completed = true) => {
+      const edit = (oldSession: { kind: string; distance_km: number | null }, completed = true) => {
         tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: { id: "s1", completed } });
-        tables.activities = fakeTable({ single: stara });
+        tables.activities = fakeTable({ single: oldSession });
       };
 
-      it("bez poprawy dystansu → bez zdarzenia", async () => {
-        edycja({ kind: "Rower", distance_km: 42 });
-        loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis(ID, "Rower", 42)]);
-        expect(await zapisz({ ...rower, id: ID, note: "x" })).toMatchObject({ ok: true });
+      it("no better distance → no event", async () => {
+        edit({ kind: "Rower", distance_km: 42 });
+        loadSportAll.mockResolvedValue([entry("s0", "Rower", 30), entry(ID, "Rower", 42)]);
+        expect(await save({ ...cycling, id: ID, note: "x" })).toMatchObject({ ok: true });
         expect(rpc).not.toHaveBeenCalled();
       });
 
-      it("dłuższa trasa niż przed edycją → zdarzenie", async () => {
-        edycja({ kind: "Rower", distance_km: 35 });
-        loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis(ID, "Rower", 42)]);
-        await zapisz({ ...rower, id: ID });
+      it("a longer route than before the edit → event", async () => {
+        edit({ kind: "Rower", distance_km: 35 });
+        loadSportAll.mockResolvedValue([entry("s0", "Rower", 30), entry(ID, "Rower", 42)]);
+        await save({ ...cycling, id: ID });
         expect(rpc).toHaveBeenCalledTimes(1);
         expect(rpc).toHaveBeenCalledWith("add_event_notification", expect.objectContaining({ p_ref: `${ID}:o:Rower` }));
       });
 
-      it("zmiana rodzaju rekordowej aktywności → bez zdarzenia dla nowego rodzaju bez historii", async () => {
-        edycja({ kind: "Rower", distance_km: 42 });
-        loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis(ID, "Gravel", 42)]);
-        await zapisz({ ...rower, kind: "Gravel", id: ID });
+      it("changing the kind of a record activity → no event for a new kind without history", async () => {
+        edit({ kind: "Rower", distance_km: 42 });
+        loadSportAll.mockResolvedValue([entry("s0", "Rower", 30), entry(ID, "Gravel", 42)]);
+        await save({ ...cycling, kind: "Gravel", id: ID });
         expect(rpc).not.toHaveBeenCalled();
       });
 
-      it("wykonanie zaplanowanej → zdarzenie jak nowa", async () => {
-        edycja({ kind: "Rower", distance_km: 42 }, false);
-        loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis(ID, "Rower", 42)]);
-        await zapisz({ ...rower, id: ID });
+      it("completing a planned one → event, like a new one", async () => {
+        edit({ kind: "Rower", distance_km: 42 }, false);
+        loadSportAll.mockResolvedValue([entry("s0", "Rower", 30), entry(ID, "Rower", 42)]);
+        await save({ ...cycling, id: ID });
         expect(rpc).toHaveBeenCalledTimes(1);
       });
     });
 
-    it("aktywność bez dystansu → bez zdarzenia i bez odczytu", async () => {
-      await zapisz(wejscie);
+    it("an activity without distance → no event and no read", async () => {
+      await save(input);
       expect(loadSportAll).not.toHaveBeenCalled();
       expect(rpc).not.toHaveBeenCalled();
     });
 
-    it("błąd RPC (stara baza) → zapis i tak ok", async () => {
-      const blad = vi.spyOn(console, "error").mockImplementation(() => {});
+    it("RPC error (old database) → still saved", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
       rpc.mockResolvedValue({ data: null, error: { message: "function not found" } });
-      loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis("s1", "Rower", 42)]);
-      expect(await zapisz(rower)).toMatchObject({ ok: true });
-      expect(blad).toHaveBeenCalled();
-      blad.mockRestore();
+      loadSportAll.mockResolvedValue([entry("s0", "Rower", 30), entry("s1", "Rower", 42)]);
+      expect(await save(cycling)).toMatchObject({ ok: true });
+      expect(error).toHaveBeenCalled();
+      error.mockRestore();
     });
   });
 });

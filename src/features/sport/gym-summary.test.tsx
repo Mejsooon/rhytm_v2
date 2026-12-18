@@ -27,28 +27,28 @@ vi.mock("./actions", () => akcje);
 vi.mock("./gym-actions", () => gym);
 vi.mock("./session-actions", () => sesje);
 
-import { daneTreningu, seriaTreningu, SESJA, SZABLON_PULL } from "./gym-test-data";
+import { workoutData, workoutSet, SESSION, TEMPLATE_PULL } from "./gym-test-data";
 import { GymSummary } from "./gym-summary";
 import { GymView } from "./gym-view";
 import type { WorkoutData } from "./load-sport";
 import type { SportItem } from "./model";
-import { SZABLON_PUSH, WYCISKANIE } from "./sport-test-data";
+import { TEMPLATE_PUSH, BENCH_PRESS } from "./sport-test-data";
 
 const NOWA = "a1000000-0000-4000-8000-000000000099";
 const przycisk = (name: string | RegExp) => screen.getByRole("button", { name });
 
 // Push z czw. 19.11 (15:00–16:02): wyciskanie 70×6, 70×6, 72,5×5; poprzednio 12.11 maks. 70 kg → rekord +2,5 kg
 function zakonczony(zmiany: Partial<WorkoutData> = {}): WorkoutData {
-  const d = daneTreningu();
+  const d = workoutData();
   d.session = { ...d.session, completed: true, end_local: "2026-11-19T16:02:00", difficulty: 7, note: "dobra energia" };
   d.sets = d.sets.filter((s) => s.done);
-  d.history = d.history.map((h) => (h.sessionId === SESJA ? { ...h, completed: true, sets: d.sets } : h));
+  d.history = d.history.map((h) => (h.sessionId === SESSION ? { ...h, completed: true, sets: d.sets } : h));
   return { ...d, ...zmiany };
 }
 // Pierwszy trening w historii: nie ma z czym porównać
 function pierwszy(): WorkoutData {
   const d = zakonczony();
-  return { ...d, history: d.history.filter((h) => h.sessionId === SESJA) };
+  return { ...d, history: d.history.filter((h) => h.sessionId === SESSION) };
 }
 const wMenu = async (pozycja: RegExp) => {
   await userEvent.click(przycisk("Więcej"));
@@ -65,7 +65,7 @@ describe("podsumowanie treningu", () => {
   it("Usuń trening przechodzi na ekran Sportu z kluczem treningu, bez wołania serwera", async () => {
     render(<GymSummary data={zakonczony()} onEdit={() => {}} />);
     await wMenu(/Usuń trening/);
-    expect(router.push).toHaveBeenCalledWith(`/sport?miesiac=2026-11&usun=s:${SESJA}`);
+    expect(router.push).toHaveBeenCalledWith(`/sport?miesiac=2026-11&usun=s:${SESSION}`);
     expect(sesje.deleteItems).not.toHaveBeenCalled();
   });
 
@@ -77,7 +77,7 @@ describe("podsumowanie treningu", () => {
     await userEvent.click(okno.getByRole("button", { name: /^Data:/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Dziś" }));
     await userEvent.click(okno.getByRole("button", { name: "Duplikuj" }));
-    expect(akcje.copyWorkout).toHaveBeenCalledWith(SESJA, "2026-11-19");
+    expect(akcje.copyWorkout).toHaveBeenCalledWith(SESSION, "2026-11-19");
     expect(router.push).not.toHaveBeenCalled();
     expect(toast.mock.calls.at(-1)![0]).toContain("Zaplanowano „Push”");
     await act(async () => toast.mock.calls.at(-1)![1].action.onClick());
@@ -98,7 +98,7 @@ describe("podsumowanie treningu", () => {
 
   it("poprzedni trening bez objętości nie daje porównania ani „pierwszy taki trening”", () => {
     const d = zakonczony();
-    d.history = d.history.map((h) => (h.sessionId === SESJA ? h : { ...h, sets: h.sets.map((s) => ({ ...s, weight_kg: null })) }));
+    d.history = d.history.map((h) => (h.sessionId === SESSION ? h : { ...h, sets: h.sets.map((s) => ({ ...s, weight_kg: null })) }));
     render(<GymSummary data={d} onEdit={() => {}} />);
     expect(screen.queryByText(/poprzedni Push/)).toBeNull();
     expect(screen.queryByText(/pierwszy taki trening/)).toBeNull();
@@ -107,7 +107,7 @@ describe("podsumowanie treningu", () => {
 
   it("poprzedni trening z innego szablonu nie jest porównywany", () => {
     const d = zakonczony();
-    d.history = d.history.map((h) => (h.sessionId === SESJA ? h : { ...h, templateId: SZABLON_PULL }));
+    d.history = d.history.map((h) => (h.sessionId === SESSION ? h : { ...h, templateId: TEMPLATE_PULL }));
     render(<GymSummary data={d} onEdit={() => {}} />);
     expect(screen.queryByText(/poprzedni/i)).toBeNull();
     expect(screen.getByText("pierwszy taki trening")).toBeInTheDocument();
@@ -139,23 +139,23 @@ describe("podsumowanie treningu", () => {
 
   it("serie bez wartości nie pojawiają się", () => {
     const d = zakonczony();
-    d.sets = [...d.sets, seriaTreningu("puste", SESJA, WYCISKANIE, 1, 4, null, null, false)];
+    d.sets = [...d.sets, workoutSet("puste", SESSION, BENCH_PRESS, 1, 4, null, null, false)];
     render(<GymSummary data={d} onEdit={() => {}} />);
     const wiersz = within(screen.getByRole("row", { name: /Wyciskanie na ławce/ }));
     expect(wiersz.getAllByText(/×/)).toHaveLength(3);
   });
 
   it("ćwiczenie rozwija się ze szczegółem z danych", async () => {
-    const d = zakonczony({ templateItems: [{ id: "i1", user_id: "u1", template_id: SZABLON_PUSH, exercise_id: WYCISKANIE, position: 1, sets_count: 3, reps_text: "5–6", rest_s: 150 }] });
+    const d = zakonczony({ templateItems: [{ id: "i1", user_id: "u1", template_id: TEMPLATE_PUSH, exercise_id: BENCH_PRESS, position: 1, sets_count: 3, reps_text: "5–6", rest_s: 150 }] });
     render(<GymSummary data={d} onEdit={() => {}} />);
     await userEvent.click(przycisk("Szczegóły: Wyciskanie na ławce"));
     expect(screen.getByText(/szac\. 1RM 84,5 kg · przerwy 2:30/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /historia i rekordy/ })).toHaveAttribute("href", expect.stringContaining(WYCISKANIE));
+    expect(screen.getByRole("link", { name: /historia i rekordy/ })).toHaveAttribute("href", expect.stringContaining(BENCH_PRESS));
   });
 
   it("Następny pokazuje cel z ostatniej serii, a bez następnego treningu go nie ma", () => {
-    const pozycje = [{ id: "i1", user_id: "u1", template_id: SZABLON_PUSH, exercise_id: WYCISKANIE, position: 1, sets_count: 3, reps_text: "8", rest_s: 90 }];
-    const next = { key: `t:${SZABLON_PUSH}:2026-11-26`, date: "2026-11-26", title: "Push" } as SportItem;
+    const pozycje = [{ id: "i1", user_id: "u1", template_id: TEMPLATE_PUSH, exercise_id: BENCH_PRESS, position: 1, sets_count: 3, reps_text: "8", rest_s: 90 }];
+    const next = { key: `t:${TEMPLATE_PUSH}:2026-11-26`, date: "2026-11-26", title: "Push" } as SportItem;
     const { unmount } = render(<GymSummary data={zakonczony({ templateItems: pozycje, next })} onEdit={() => {}} />);
     expect(within(screen.getByRole("region", { name: /Następny Push/ })).getByText("72,5 × 6")).toBeInTheDocument();
     unmount();
@@ -168,14 +168,14 @@ describe("podsumowanie treningu", () => {
     gym.openGymLog.mockResolvedValue({ ok: true, id: "nowy" });
     render(<GymSummary data={zakonczony()} onEdit={() => {}} />);
     await userEvent.click(przycisk("Zapisz kolejny trening"));
-    expect(gym.openGymLog).toHaveBeenCalledWith({ date: "2026-11-19", templateId: SZABLON_PUSH });
+    expect(gym.openGymLog).toHaveBeenCalledWith({ date: "2026-11-19", templateId: TEMPLATE_PUSH });
     expect(router.push).toHaveBeenCalledWith("/sport/trening/nowy");
   });
 
   it("Zapisz jako szablon zapisuje szablon i da się cofnąć", async () => {
     render(<GymSummary data={zakonczony()} onEdit={() => {}} />);
     await wMenu(/Zapisz jako szablon/);
-    expect(akcje.saveSessionAsTemplate).toHaveBeenCalledWith(SESJA, "Push (19.11)");
+    expect(akcje.saveSessionAsTemplate).toHaveBeenCalledWith(SESSION, "Push (19.11)");
     await act(async () => toast.mock.calls.at(-1)![1].action.onClick());
     expect(akcje.deleteTemplate).toHaveBeenCalledWith(NOWA);
   });

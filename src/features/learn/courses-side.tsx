@@ -10,7 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { DNI_SKROT } from "@/features/calendar/pl";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { plPlural } from "@/features/sport/model";
-import { Wynik } from "@/features/sport/sport-readouts";
+import { ReadoutValue } from "@/features/sport/sport-readouts";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { NO_AUTHOR, bookPct, deadlines, hm, hmLong, weekLabel, type Course, type LearnData } from "./model";
@@ -68,7 +68,7 @@ export function CoursesSide({
           </span>
         </div>
         <div className="flex items-center justify-between gap-2 px-6 pt-4">
-          <Wynik v={hm(total)} u={`/ ${data.goalHours} h`} czas />
+          <ReadoutValue v={hm(total)} u={`/ ${data.goalHours} h`} isTime />
           <span role="group" aria-label="Cel tygodnia" className="inline-flex items-center overflow-hidden rounded-md border border-black/10 bg-white shadow-xs">
             <button type="button" aria-label="Zmniejsz cel" disabled={data.goalHours <= 1} onClick={() => onGoal(data.goalHours - 1)} className={STEP}>
               −

@@ -13,7 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { showLimit } from "@/features/plan/limits";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { BTN, ETYKIETA, FERR, FLD, KROK, POLE, SEGMENT, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { BTN, LABEL, FERR, FLD, STEP, INPUT, SEGMENT, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -226,10 +226,10 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
           <HabitIcon icon={icon} color={color} size="lg" />
         </span>
         <label className={cn(FLD, "flex-1")}>
-          <span className={ETYKIETA}>Nazwa</span>
+          <span className={LABEL}>Nazwa</span>
           <Input
             id="habit-name"
-            className={cn(POLE, "font-sans")}
+            className={cn(INPUT, "font-sans")}
             placeholder="np. Woda 2 l, Czytanie 20 min"
             autoComplete="off"
             maxLength={80}
@@ -265,7 +265,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
 
       <div className="grid flex-none grid-cols-2 gap-4">
         <div className={FLD}>
-          <span className={ETYKIETA}>Ikona</span>
+          <span className={LABEL}>Ikona</span>
           <ToggleGroup
             type="single"
             aria-label="Ikona"
@@ -289,7 +289,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
           </ToggleGroup>
         </div>
         <div className={FLD}>
-          <span className={ETYKIETA}>Kolor</span>
+          <span className={LABEL}>Kolor</span>
           <ToggleGroup
             type="single"
             aria-label="Kolor"
@@ -313,7 +313,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
       </div>
 
       <div className={cn(FLD, "flex-none")}>
-        <span className={ETYKIETA}>Cel na dzień</span>
+        <span className={LABEL}>Cel na dzień</span>
         <div className="flex items-center gap-2.5">
           <ToggleGroup type="single" variant="outline" aria-label="Cel na dzień" value={goalMode} onValueChange={(v) => v && setGoalMode(v)}>
             <ToggleGroupItem value="done" className={SEGMENT}>
@@ -328,7 +328,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
               <Input
                 id="habit-amount"
                 aria-label="Ilość"
-                className={cn(POLE, "font-sans")}
+                className={cn(INPUT, "font-sans")}
                 inputMode="decimal"
                 autoComplete="off"
                 maxLength={8}
@@ -339,7 +339,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
               <Input
                 id="habit-unit"
                 aria-label="Jednostka"
-                className={cn(POLE, "font-sans")}
+                className={cn(INPUT, "font-sans")}
                 autoComplete="off"
                 maxLength={12}
                 value={unit}
@@ -365,7 +365,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
       </div>
 
       <div className={cn(FLD, "flex-none")}>
-        <span className={ETYKIETA}>Harmonogram</span>
+        <span className={LABEL}>Harmonogram</span>
         <ToggleGroup type="single" variant="outline" aria-label="Harmonogram" disabled={isArchived} value={scheduleType} onValueChange={(v) => v && setScheduleType(v as ScheduleType)}>
           {SCHEDULE_TYPES.map(([value, label]) => (
             <ToggleGroupItem key={value} value={value} className={SEGMENT}>
@@ -397,13 +397,13 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
         )}
         {scheduleType === "times_per_week" && (
           <div className="flex items-center gap-2.5">
-            <Button variant="outline" aria-label="Mniej" className={KROK} disabled={isArchived || times <= 1} onClick={() => setTimes(times - 1)}>
+            <Button variant="outline" aria-label="Mniej" className={STEP} disabled={isArchived || times <= 1} onClick={() => setTimes(times - 1)}>
               −
             </Button>
             <b aria-live="polite" className="min-w-[18px] text-center font-mono text-base font-semibold tabular-nums">
               {times}
             </b>
-            <Button variant="outline" aria-label="Więcej" className={KROK} disabled={isArchived || times >= 6} onClick={() => setTimes(times + 1)}>
+            <Button variant="outline" aria-label="Więcej" className={STEP} disabled={isArchived || times >= 6} onClick={() => setTimes(times + 1)}>
               +
             </Button>
             <span className="text-[13px] leading-[18px] text-[#52525b]">razy w tygodniu, w dowolne dni</span>
@@ -428,7 +428,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
       </div>
 
       <div className={cn(FLD, "flex-none")}>
-        <span className={ETYKIETA}>W planie dnia</span>
+        <span className={LABEL}>W planie dnia</span>
         <ToggleGroup
           type="single"
           aria-label="W planie dnia"
@@ -490,7 +490,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
           <Input
             id="habit-time"
             aria-label="Godzina przypomnienia"
-            className={cn(POLE, "w-[84px] flex-none font-sans")}
+            className={cn(INPUT, "w-[84px] flex-none font-sans")}
             placeholder="gg:mm"
             autoComplete="off"
             value={time}

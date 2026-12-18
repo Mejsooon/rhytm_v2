@@ -1,14 +1,14 @@
-// Dane testowe ekranu Sport (listopad 2026, tydzień od poniedziałku, dziś = wt 17.11).
+// November 2026, week from Monday, today = Tue 17.11
 import type { SportData } from "./load-sport";
 import type { GymSetRow, SportItem } from "./model";
 
-export const WYCISKANIE = "e1000000-0000-4000-8000-000000000001";
-export const POMPKI = "e1000000-0000-4000-8000-000000000002";
-export const SZABLON_PUSH = "c1000000-0000-4000-8000-000000000001";
-export const SESJA_PULL = "a1000000-0000-4000-8000-000000000006";
-export const SESJA_PUSH = "a1000000-0000-4000-8000-000000000012";
+export const BENCH_PRESS = "e1000000-0000-4000-8000-000000000001";
+export const DIPS = "e1000000-0000-4000-8000-000000000002";
+export const TEMPLATE_PUSH = "c1000000-0000-4000-8000-000000000001";
+export const SESSION_PULL = "a1000000-0000-4000-8000-000000000006";
+export const SESSION_PUSH = "a1000000-0000-4000-8000-000000000012";
 
-const pusty: SportItem = {
+const emptyItem: SportItem = {
   key: "",
   kind: "run",
   sessionId: null,
@@ -31,61 +31,61 @@ const pusty: SportItem = {
   feeling: null,
 };
 
-export function bieg(
+export function run(
   id: string,
   date: string,
-  zmiany: Partial<SportItem> = {},
+  changes: Partial<SportItem> = {},
 ): SportItem {
   return {
-    ...pusty,
+    ...emptyItem,
     key: `s:${id}`,
     sessionId: id,
     date,
     title: "Spokojny",
     runKind: "easy",
-    ...zmiany,
+    ...changes,
   };
 }
 
-const seria = (
+const set = (
   id: string,
-  sesja: string,
-  cwiczenie: string,
-  pozycja: number,
-  nr: number,
+  sessionId: string,
+  exerciseId: string,
+  position: number,
+  setNo: number,
   kg: number | null,
-  powt: number,
+  reps: number,
 ): GymSetRow => ({
   id,
   user_id: "u1",
-  session_id: sesja,
-  exercise_id: cwiczenie,
-  exercise_position: pozycja,
-  set_no: nr,
+  session_id: sessionId,
+  exercise_id: exerciseId,
+  exercise_position: position,
+  set_no: setNo,
   weight_kg: kg,
-  reps: powt,
+  reps,
   done: true,
   set_type: "N",
   duration_s: null,
   distance_km: null,
 });
 
-export function daneSportu(
-  zmiany: Partial<SportData> = {},
+export function sportData(
+  changes: Partial<SportData> = {},
 ): SportData {
   const items: SportItem[] = [
     {
-      ...pusty,
-      key: `s:${SESJA_PULL}`,
+      ...emptyItem,
+      key: `s:${SESSION_PULL}`,
       kind: "gym",
-      sessionId: SESJA_PULL,
+      sessionId: SESSION_PULL,
       date: "2026-11-06",
       startMin: 16 * 60,
       durationMin: 90,
       title: "Pull",
       difficulty: 7,
     },
-    bieg("a1000000-0000-4000-8000-000000000010", "2026-11-10", {
+    run("a1000000-0000-4000-8000-000000000010", "2026-11-10", {
       title: "Interwały",
       runKind: "intervals",
       startMin: 17 * 60,
@@ -96,10 +96,10 @@ export function daneSportu(
       difficulty: 9,
     }),
     {
-      ...pusty,
-      key: `s:${SESJA_PUSH}`,
+      ...emptyItem,
+      key: `s:${SESSION_PUSH}`,
       kind: "gym",
-      sessionId: SESJA_PUSH,
+      sessionId: SESSION_PUSH,
       date: "2026-11-12",
       startMin: 16 * 60,
       durationMin: 90,
@@ -107,7 +107,7 @@ export function daneSportu(
       difficulty: 8,
       note: "Nowy rekord w wyciskaniu: 72,5 × 5.",
     },
-    bieg("a1000000-0000-4000-8000-000000000015", "2026-11-15", {
+    run("a1000000-0000-4000-8000-000000000015", "2026-11-15", {
       title: "Długi bieg",
       runKind: "long",
       startMin: 9 * 60,
@@ -118,7 +118,7 @@ export function daneSportu(
       difficulty: 7,
       note: "Ostatnie 2 km mocniej, nogi dobrze.",
     }),
-    bieg("a1000000-0000-4000-8000-000000000017", "2026-11-17", {
+    run("a1000000-0000-4000-8000-000000000017", "2026-11-17", {
       title: "Spokojny",
       startMin: 16 * 60,
       durationMin: 60,
@@ -126,18 +126,18 @@ export function daneSportu(
       distanceKm: 10,
     }),
     {
-      ...pusty,
-      key: `t:${SZABLON_PUSH}:2026-11-19`,
+      ...emptyItem,
+      key: `t:${TEMPLATE_PUSH}:2026-11-19`,
       kind: "gym",
-      templateId: SZABLON_PUSH,
+      templateId: TEMPLATE_PUSH,
       date: "2026-11-19",
       startMin: 15 * 60,
-      // Szacowany czas szablonu: 5 + 4 × 2,75 + 3 × 2,25
+      // Estimated duration of the template: 5 + 4 × 2.75 + 3 × 2.25
       durationMin: 23,
       title: "Push",
       planned: true,
     },
-    bieg("a1000000-0000-4000-8000-000000000029", "2026-11-29", {
+    run("a1000000-0000-4000-8000-000000000029", "2026-11-29", {
       title: "Spokojny",
       startMin: 10 * 60,
       durationMin: 50,
@@ -164,7 +164,7 @@ export function daneSportu(
     items,
     exercises: [
       {
-        id: POMPKI,
+        id: DIPS,
         user_id: "u1",
         name: "Pompki na poręczach",
         muscle_group: "Klatka",
@@ -177,7 +177,7 @@ export function daneSportu(
         hidden: false,
       },
       {
-        id: WYCISKANIE,
+        id: BENCH_PRESS,
         user_id: "u1",
         name: "Wyciskanie na ławce",
         muscle_group: "Klatka",
@@ -192,21 +192,21 @@ export function daneSportu(
     ],
     setsHistory: [
       {
-        sessionId: SESJA_PULL,
+        sessionId: SESSION_PULL,
         startLocal: "2026-11-06T16:00:00",
         title: "Pull",
         completed: true,
-        sets: [seria("s01", SESJA_PULL, WYCISKANIE, 1, 1, 70, 5)],
+        sets: [set("s01", SESSION_PULL, BENCH_PRESS, 1, 1, 70, 5)],
       },
       {
-        sessionId: SESJA_PUSH,
+        sessionId: SESSION_PUSH,
         startLocal: "2026-11-12T16:00:00",
         title: "Push",
         completed: true,
         sets: [
-          seria("s11", SESJA_PUSH, WYCISKANIE, 1, 1, 72.5, 5),
-          seria("s12", SESJA_PUSH, WYCISKANIE, 1, 2, 72.5, 4),
-          seria("s13", SESJA_PUSH, POMPKI, 2, 1, null, 10),
+          set("s11", SESSION_PUSH, BENCH_PRESS, 1, 1, 72.5, 5),
+          set("s12", SESSION_PUSH, BENCH_PRESS, 1, 2, 72.5, 4),
+          set("s13", SESSION_PUSH, DIPS, 2, 1, null, 10),
         ],
       },
     ],
@@ -214,7 +214,7 @@ export function daneSportu(
     draft: null,
     templates: [
       {
-        id: SZABLON_PUSH,
+        id: TEMPLATE_PUSH,
         user_id: "u1",
         name: "Push",
         weekdays: [4],
@@ -226,8 +226,8 @@ export function daneSportu(
           {
             id: "ti1",
             user_id: "u1",
-            template_id: SZABLON_PUSH,
-            exercise_id: WYCISKANIE,
+            template_id: TEMPLATE_PUSH,
+            exercise_id: BENCH_PRESS,
             position: 1,
             sets_count: 4,
             reps_text: "5",
@@ -237,8 +237,8 @@ export function daneSportu(
           {
             id: "ti2",
             user_id: "u1",
-            template_id: SZABLON_PUSH,
-            exercise_id: POMPKI,
+            template_id: TEMPLATE_PUSH,
+            exercise_id: DIPS,
             position: 2,
             sets_count: 3,
             reps_text: "8–10",
@@ -248,6 +248,6 @@ export function daneSportu(
         ],
       },
     ],
-    ...zmiany,
+    ...changes,
   };
 }

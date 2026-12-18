@@ -37,7 +37,7 @@ vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null 
 
 import type { SportData } from "./load-sport";
 import type { SportItem } from "./model";
-import { bieg, daneSportu, SESJA_PUSH, SZABLON_PUSH } from "./sport-test-data";
+import { run, sportData, SESSION_PUSH, TEMPLATE_PUSH } from "./sport-test-data";
 import { SportView } from "./sport-view";
 
 const BIEG_DZIS = "a1000000-0000-4000-8000-000000000017";
@@ -46,12 +46,12 @@ const PRZED = { startLocal: "2026-11-17T16:00:00", endLocal: null, showInCalenda
 
 // Wtorek 16:20: trwa bieg 10 km, w czwartek Push z szablonu, w sobotę długi bieg 14 km (do celu 25 km brakuje 1)
 function tydzien(zmiany: Partial<SportData> = {}): SportData {
-  const dane = daneSportu({ nowMin: 16 * 60 + 20, ...zmiany });
+  const dane = sportData({ nowMin: 16 * 60 + 20, ...zmiany });
   dane.profile.weeklyWorkoutsGoal = 3;
   if (!zmiany.items)
     dane.items = [
       ...dane.items,
-      bieg(DLUGI, "2026-11-21", { title: "Długi bieg", runKind: "long", startMin: 540, durationMin: 80, planned: true, distanceKm: 14 }),
+      run(DLUGI, "2026-11-21", { title: "Długi bieg", runKind: "long", startMin: 540, durationMin: 80, planned: true, distanceKm: 14 }),
     ];
   return dane;
 }
@@ -91,7 +91,7 @@ describe("niezrobiony trening", () => {
     expect(screen.getByRole("dialog", { name: "Spokojny — niezrobiony?" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     await userEvent.click(within(screen.getByRole("region", { name: /Nadchodzące/ })).getByRole("button", { name: /^Pomiń: Push/ }));
-    await waitFor(() => expect(m.markMissed).toHaveBeenCalledWith({ templateId: SZABLON_PUSH, date: "2026-11-19" }, null));
+    await waitFor(() => expect(m.markMissed).toHaveBeenCalledWith({ templateId: TEMPLATE_PUSH, date: "2026-11-19" }, null));
     expect(ostatniToast()).toMatch(/^Pominięto „Push”/);
   });
 
@@ -117,7 +117,7 @@ describe("niezrobiony trening", () => {
     await userEvent.click(kafelek(/^Push, czw\. 19\.11/));
     await userEvent.click(screen.getByRole("button", { name: "Przenieś na inny dzień" }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Przenieś „Push”" })).getByRole("button", { name: "Przenieś na śr. 18.11" }));
-    expect(m.moveSession).toHaveBeenCalledWith({ templateId: SZABLON_PUSH, date: "2026-11-19" }, "2026-11-18");
+    expect(m.moveSession).toHaveBeenCalledWith({ templateId: TEMPLATE_PUSH, date: "2026-11-19" }, "2026-11-18");
     await waitFor(() => expect(ostatniToast()).toBe("„Push” przeniesiony na śr. 18.11"));
     await cofnij();
     expect(m.undoSession).toHaveBeenCalledWith("s1", PRZED);
@@ -131,7 +131,7 @@ describe("niezrobiony trening", () => {
     await userEvent.click(screen.getByRole("button", { name: "Pomiń" }));
     // Kafelek zmienia stan przed odpowiedzią serwera
     expect(kafelek(/^Push, czw\. 19\.11, niezrobiony/)).toBeInTheDocument();
-    expect(m.markMissed).toHaveBeenCalledWith({ templateId: SZABLON_PUSH, date: "2026-11-19" }, null);
+    expect(m.markMissed).toHaveBeenCalledWith({ templateId: TEMPLATE_PUSH, date: "2026-11-19" }, null);
     await act(async () => zakoncz({ ok: true, id: "s9", before: null }));
     await waitFor(() => expect(ostatniToast()).toBe("Pominięto „Push” · czw. 19.11"));
     await cofnij();
@@ -159,13 +159,13 @@ describe("niezrobiony trening", () => {
   it("miniony niewpisany dzień szablonu pyta o przeniesienie albo wynik i sam nie tworzy wpisu", async () => {
     const dane = tydzien();
     const push = dane.items.find((i) => i.sessionId === null)!;
-    dane.items = [...dane.items, { ...push, key: `t:${SZABLON_PUSH}:2026-11-16`, date: "2026-11-16" }];
+    dane.items = [...dane.items, { ...push, key: `t:${TEMPLATE_PUSH}:2026-11-16`, date: "2026-11-16" }];
     widok(dane);
     await userEvent.click(kafelek(/^Push, pon\. 16\.11, niezrobiony/));
     expect(screen.getByRole("button", { name: "Przenieś na inny dzień" })).toBeInTheDocument();
     expect(m.openGymLog).not.toHaveBeenCalled();
     await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Zapisz wynik" }));
-    expect(m.openGymLog).toHaveBeenCalledWith({ date: "2026-11-16", start: "15:00", templateId: SZABLON_PUSH, occurrenceDate: "2026-11-16" });
+    expect(m.openGymLog).toHaveBeenCalledWith({ date: "2026-11-16", start: "15:00", templateId: TEMPLATE_PUSH, occurrenceDate: "2026-11-16" });
     await waitFor(() => expect(m.push).toHaveBeenCalledWith("/sport/trening/wpis"));
   });
 });
@@ -214,7 +214,7 @@ describe("niezrobiony trening z „Pomiń”", () => {
     await userEvent.click(kafelek(/^Push, czw\. 19\.11, niezrobiony/));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Zapisz wynik" }));
     await waitFor(() => expect(m.push).toHaveBeenCalledWith("/sport/trening/wpis"));
-    expect(m.openGymLog).toHaveBeenCalledWith(expect.objectContaining({ templateId: SZABLON_PUSH, occurrenceDate: "2026-11-18" }));
+    expect(m.openGymLog).toHaveBeenCalledWith(expect.objectContaining({ templateId: TEMPLATE_PUSH, occurrenceDate: "2026-11-18" }));
     expect(m.restoreToPlan).not.toHaveBeenCalled();
   });
 });
@@ -299,14 +299,14 @@ describe("niedokończony wpis", () => {
 describe("parametry adresu", () => {
   it("?usun= chowa trening, czyści adres i usuwa dopiero po czasie na Cofnij", async () => {
     vi.useFakeTimers();
-    widok(tydzien(), { deleteKey: `t:${SZABLON_PUSH}:2026-11-19` });
+    widok(tydzien(), { deleteKey: `t:${TEMPLATE_PUSH}:2026-11-19` });
     const push = () => within(karta()).queryByRole("button", { name: /^Push, czw\. 19\.11/ });
     expect(push()).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(10));
     expect(m.replace).toHaveBeenCalledWith("/sport?miesiac=2026-11", { scroll: false });
     expect(m.deleteItems).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(m.deleteItems).toHaveBeenCalledWith({ sessionIds: [], occurrences: [{ templateId: SZABLON_PUSH, date: "2026-11-19" }] });
+    expect(m.deleteItems).toHaveBeenCalledWith({ sessionIds: [], occurrences: [{ templateId: TEMPLATE_PUSH, date: "2026-11-19" }] });
   });
 
   it("?usun= i Cofnij zostawia trening", async () => {
@@ -381,7 +381,7 @@ describe("parametry adresu", () => {
   it("wybrany w adresie otwiera dymek w widoku Kalendarz", async () => {
     const dane = tydzien();
     const { rerender } = widok(dane);
-    rerender(<SportView data={{ ...dane }} selectedKey={`s:${SESJA_PUSH}`} newGym={null} />);
+    rerender(<SportView data={{ ...dane }} selectedKey={`s:${SESSION_PUSH}`} newGym={null} />);
     expect(screen.getByRole("dialog", { name: "Push" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Kalendarz" })).toBeChecked();
     // Adres jest czyszczony od razu, a dymek zostaje, gdy przyjdą dane bez `wybrany`
@@ -405,8 +405,8 @@ describe("parametry adresu", () => {
   });
 
   it("wybrany z innego miesiąca przechodzi do miesiąca treningu", () => {
-    widok({ ...tydzien(), month: "2026-10" }, { selectedKey: `s:${SESJA_PUSH}` });
-    expect(m.replace).toHaveBeenCalledWith(`/sport?miesiac=2026-11&wybrany=s:${SESJA_PUSH}`, { scroll: false });
+    widok({ ...tydzien(), month: "2026-10" }, { selectedKey: `s:${SESSION_PUSH}` });
+    expect(m.replace).toHaveBeenCalledWith(`/sport?miesiac=2026-11&wybrany=s:${SESSION_PUSH}`, { scroll: false });
     expect(m.replace).toHaveBeenCalledTimes(1);
   });
 });
@@ -432,7 +432,7 @@ describe("historia", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const dane = tydzien();
     const push = dane.items.find((i) => i.sessionId === null)!;
-    dane.items = [...dane.items, { ...push, key: `t:${SZABLON_PUSH}:2026-11-05`, date: "2026-11-05" }];
+    dane.items = [...dane.items, { ...push, key: `t:${TEMPLATE_PUSH}:2026-11-05`, date: "2026-11-05" }];
     widok(dane);
     const zaznacz = async () => {
       await klik(within(historia()).getByRole("checkbox", { name: /^Zaznacz: Interwały/ }));
@@ -454,7 +454,7 @@ describe("historia", () => {
     expect(m.deleteItems).toHaveBeenCalledTimes(1);
     expect(m.deleteItems).toHaveBeenCalledWith({
       sessionIds: ["a1000000-0000-4000-8000-000000000010"],
-      occurrences: [{ templateId: SZABLON_PUSH, date: "2026-11-05" }],
+      occurrences: [{ templateId: TEMPLATE_PUSH, date: "2026-11-05" }],
     });
   });
 
@@ -470,7 +470,7 @@ describe("historia", () => {
   it("Otwórz przy niezrobionym dniu szablonu pokazuje dymek i nie tworzy wpisu", async () => {
     const dane = tydzien();
     const push = dane.items.find((i) => i.sessionId === null)!;
-    dane.items = [...dane.items, { ...push, key: `t:${SZABLON_PUSH}:2026-11-05`, date: "2026-11-05" }];
+    dane.items = [...dane.items, { ...push, key: `t:${TEMPLATE_PUSH}:2026-11-05`, date: "2026-11-05" }];
     widok(dane);
     await userEvent.click(przycisk(/^Otwórz: Push, czw\. 5\.11/));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Przenieś na inny dzień" }));
@@ -483,7 +483,7 @@ describe("historia", () => {
 
   it("Otwórz: siłownia prowadzi do treningu, bieg otwiera swoje okno", async () => {
     widok();
-    expect(within(historia()).getByRole("link", { name: /^Otwórz: Push, czw\. 12\.11/ })).toHaveAttribute("href", `/sport/trening/${SESJA_PUSH}`);
+    expect(within(historia()).getByRole("link", { name: /^Otwórz: Push, czw\. 12\.11/ })).toHaveAttribute("href", `/sport/trening/${SESSION_PUSH}`);
     await userEvent.click(przycisk(/^Otwórz: Interwały/));
     expect(m.push).toHaveBeenLastCalledWith(expect.stringContaining("bieg=a1000000-0000-4000-8000-000000000010"), { scroll: false });
   });
@@ -491,7 +491,7 @@ describe("historia", () => {
 
 describe("okna planu i wyniku", () => {
   it("powrót z edytora szablonu: okno planu z nowym szablonem i tym samym terminem, adres czysty", async () => {
-    widok(tydzien(), { planBack: { date: "2026-11-20", start: "18:00", templateId: SZABLON_PUSH, itemKey: null } });
+    widok(tydzien(), { planBack: { date: "2026-11-20", start: "18:00", templateId: TEMPLATE_PUSH, itemKey: null } });
     const okno = within(await screen.findByRole("dialog", { name: "Kiedy?" }));
     expect(okno.getByRole("button", { name: "Zmień: Push" })).toBeInTheDocument();
     expect(okno.getByRole("radio", { name: /^pt\. 20\.11/ })).toBeChecked();
@@ -530,7 +530,7 @@ describe("okna planu i wyniku", () => {
 
   it("Zapisz wynik przyszłego innego sportu ma datę ustawioną na dziś", async () => {
     const dane = tydzien();
-    dane.items = [...dane.items, bieg("tenis", "2026-11-20", { kind: "other", runKind: null, title: "Tenis", planned: true, startMin: 1080 })];
+    dane.items = [...dane.items, run("tenis", "2026-11-20", { kind: "other", runKind: null, title: "Tenis", planned: true, startMin: 1080 })];
     widok(dane);
     await userEvent.click(screen.getByRole("radio", { name: "Kalendarz" }));
     await userEvent.click(screen.getByRole("button", { name: /^Tenis, 20 listopada/ }));
@@ -562,7 +562,7 @@ describe("dodawanie", () => {
     await waitFor(() => expect(m.openGymLog).toHaveBeenLastCalledWith({ date: "2026-11-17" }));
     await menu();
     await userEvent.click(screen.getByRole("menuitem", { name: "Push" }));
-    await waitFor(() => expect(m.openGymLog).toHaveBeenLastCalledWith({ date: "2026-11-17", templateId: SZABLON_PUSH }));
+    await waitFor(() => expect(m.openGymLog).toHaveBeenLastCalledWith({ date: "2026-11-17", templateId: TEMPLATE_PUSH }));
     await menu();
     await userEvent.click(screen.getByRole("menuitem", { name: /^Bieg/ }));
     expect(m.push).toHaveBeenLastCalledWith(expect.stringContaining("nowy=bieg"), { scroll: false });
@@ -620,7 +620,7 @@ describe("nowe konto", () => {
 
 describe("Twój sport", () => {
   const pole = (id: string, date: string, zmiany: Partial<SportItem> = {}) =>
-    bieg(id, date, { kind: "other", title: "Pole dance", runKind: null, distanceKm: null, durationMin: 60, startMin: 19 * 60, ...zmiany });
+    run(id, date, { kind: "other", title: "Pole dance", runKind: null, distanceKm: null, durationMin: 60, startMin: 19 * 60, ...zmiany });
   // Bieg i siłownia wyłączone, jeden własny sport z celem 2 sesji: sesja zrobiona 12.11 (z notatką) i plan na czwartek
   function wlasny(): SportData {
     const dane = tydzien();
@@ -655,7 +655,7 @@ describe("Twój sport", () => {
 
   it("bieg do potwierdzenia wciąż trafia do karty Teraz, mimo że bieg nie jest śledzony", () => {
     const dane = wlasny();
-    dane.items = [...dane.items.filter((i) => i.sessionId !== BIEG_DZIS), bieg("a1000000-0000-4000-8000-000000000054", "2026-11-17", { planned: true, distanceKm: 5, startMin: 8 * 60 })];
+    dane.items = [...dane.items.filter((i) => i.sessionId !== BIEG_DZIS), run("a1000000-0000-4000-8000-000000000054", "2026-11-17", { planned: true, distanceKm: 5, startMin: 8 * 60 })];
     widok(dane);
     expect(within(screen.getByRole("region", { name: "Teraz" })).getByRole("button", { name: "Oznacz jako zrobiony" })).toBeInTheDocument();
   });

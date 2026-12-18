@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
-import { FERR, FLD, POLE, useSave } from "@/features/sport/sport-dialog";
+import { FERR, FLD, INPUT, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { saveArea } from "./area-actions";
 import type { Area } from "./model";
@@ -77,7 +77,7 @@ export function AreaForm({
             e.stopPropagation();
             void save();
           }}
-          className={cn(POLE, "bg-white font-sans")}
+          className={cn(INPUT, "bg-white font-sans")}
         />
         {error && (
           <span id="ar-error" role="alert" className={FERR}>

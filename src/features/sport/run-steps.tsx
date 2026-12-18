@@ -13,13 +13,13 @@ import { cn } from "@/lib/utils";
 import { saveRun } from "./actions";
 import { runKcal } from "./kcal";
 import type { SportProfile } from "./load-sport";
-import { BLAD_DYSTANSU, formatDuration, formatPace, hhmm, isRunKm, parseDuration, parseHour, parseKm, type IsoDate, type RunKind, type SportItem } from "./model";
+import { DISTANCE_ERROR, formatDuration, formatPace, hhmm, isRunKm, parseDuration, parseHour, parseKm, type IsoDate, type RunKind, type SportItem } from "./model";
 import { RODZAJE, TempoBadge } from "./run-dialog";
 import { deleteItems } from "./session-actions";
 import { FERR, FLD, LBL, POLE, useSave, useUndoToast } from "./sport-dialog";
 import type { PlanPrefill } from "./sport-week";
 import { DayPicker, HowFields, KAFELEK_W, POLE_JEDNOSTKA, StepDialog, WeekAfter, WYL } from "./steps";
-import { dataKrotko, liczba } from "./week-model";
+import { shortDay, formatNumber } from "./week-model";
 
 export function RunSteps({
   date,
@@ -96,7 +96,7 @@ export function RunSteps({
     if (!w) return;
     if (!w.ok) return setBlad(w.message);
     const { id } = w;
-    undoToast(`Zapisano bieg ${liczba(wynik.km)} km · ${formatPace(wynik.tempo)} /km`, id ? () => deleteItems({ sessionIds: [id], occurrences: [] }) : undefined);
+    undoToast(`Zapisano bieg ${formatNumber(wynik.km)} km · ${formatPace(wynik.tempo)} /km`, id ? () => deleteItems({ sessionIds: [id], occurrences: [] }) : undefined);
     onSaved?.();
     onClose();
   }
@@ -109,8 +109,8 @@ export function RunSteps({
       of={3}
       title={krok === 1 ? "Jaki bieg?" : krok === 2 ? "Kiedy?" : "Jak było?"}
       crumbs={[
-        `${RODZAJE.find(([k]) => k === kind)![1]}, ${km === null ? "—" : liczba(km)} km · ${sekundy ? formatDuration(sekundy) : "—"}`,
-        `${dataKrotko(dzien)}, ${godzina}`,
+        `${RODZAJE.find(([k]) => k === kind)![1]}, ${km === null ? "—" : formatNumber(km)} km · ${sekundy ? formatDuration(sekundy) : "—"}`,
+        `${shortDay(dzien)}, ${godzina}`,
       ].slice(0, krok - 1)}
       error={blad}
       pending={pending}
@@ -157,7 +157,7 @@ export function RunSteps({
           </div>
           {(zlyDystans || zlyCzas) && (
             <p role="alert" className={FERR}>
-              {zlyCzas ? "Czas wpisz jako mm:ss albo g:mm:ss, np. 45:52." : BLAD_DYSTANSU}
+              {zlyCzas ? "Czas wpisz jako mm:ss albo g:mm:ss, np. 45:52." : DISTANCE_ERROR}
             </p>
           )}
           {czas.trim() === "" && (

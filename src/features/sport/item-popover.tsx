@@ -22,7 +22,7 @@ import {
   type SportItem,
   type SportStatus,
 } from "./model";
-import type { Dane } from "./overview-model";
+import type { SportDetails } from "./overview-model";
 import { SportIcon, sportColor } from "./sport-icon";
 import { gymResult } from "./sport-table-model";
 
@@ -85,7 +85,7 @@ export function ItemPopover({
   ...akcje
 }: HistoryActions & {
   item: SportItem;
-  dane: Dane;
+  dane: SportDetails;
   clock: SportClock;
   record: boolean;
   // Zapis w toku: przyciski zmian zablokowane

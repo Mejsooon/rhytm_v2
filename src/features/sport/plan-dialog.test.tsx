@@ -19,9 +19,9 @@ vi.mock("./session-actions", () => ({ undoSession: m.undoSession }));
 
 import { hhmm, type SportItem } from "./model";
 import { PlanDialog } from "./plan-dialog";
-import { bieg, daneSportu, SZABLON_PUSH } from "./sport-test-data";
+import { run, sportData, TEMPLATE_PUSH } from "./sport-test-data";
 
-const dane = daneSportu();
+const dane = sportData();
 const PRZED = { startLocal: "2026-11-21T09:00:00", endLocal: "2026-11-21T10:20:00", showInCalendar: true, skippedAt: null, skipReason: null };
 
 function okno(prefill: Parameters<typeof PlanDialog>[0]["prefill"]) {
@@ -38,7 +38,7 @@ async function wpisz(nazwa: string, tekst: string) {
 const klik = (nazwa: string, rola = "button") => userEvent.click(screen.getByRole(rola, { name: nazwa }));
 const cofnij = () => act(async () => m.toast.mock.calls.at(-1)![1].action.onClick());
 const dlugiBieg = (zmiany: Partial<SportItem> = {}) =>
-  bieg("b1", "2026-11-21", { title: "Długi bieg", planned: true, distanceKm: 14, startMin: 540, durationMin: 80, endLocal: "2026-11-21T10:20:00", ...zmiany });
+  run("b1", "2026-11-21", { title: "Długi bieg", planned: true, distanceKm: 14, startMin: 540, durationMin: 80, endLocal: "2026-11-21T10:20:00", ...zmiany });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -115,7 +115,7 @@ describe("Edytuj trening", () => {
     await userEvent.click(screen.getByRole("radio", { name: /^Pusty/ }));
     await klik("Zapisz zmiany");
     expect(m.planGymSession).toHaveBeenCalledWith(
-      expect.objectContaining({ templateId: SZABLON_PUSH, newTemplateId: null, originalDate: "2026-11-19", date: "2026-11-18", start: "15:00" }),
+      expect.objectContaining({ templateId: TEMPLATE_PUSH, newTemplateId: null, originalDate: "2026-11-19", date: "2026-11-18", start: "15:00" }),
     );
     await waitFor(() => expect(m.toast).toHaveBeenCalled());
     expect(m.toast.mock.calls[0][1]).toBeUndefined();
@@ -159,12 +159,12 @@ describe("Edytuj trening", () => {
     const { onClose } = zmien(push);
     const link = screen.getByRole("link", { name: /^Utwórz szablon/ });
     const plan = new URLSearchParams(new URL(link.getAttribute("href")!, "http://x").searchParams.get("plan")!);
-    expect(Object.fromEntries(plan)).toMatchObject({ plan: push.date, od: hhmm(push.startMin), szablon: SZABLON_PUSH, trening: push.key });
+    expect(Object.fromEntries(plan)).toMatchObject({ plan: push.date, od: hhmm(push.startMin), szablon: TEMPLATE_PUSH, trening: push.key });
     await userEvent.click(link);
     expect(onClose).toHaveBeenCalled();
     cleanup();
 
-    okno({ kind: "gym", date: "2026-11-20", start: "18:00", end: "19:15", templateId: SZABLON_PUSH, item: push });
+    okno({ kind: "gym", date: "2026-11-20", start: "18:00", end: "19:15", templateId: TEMPLATE_PUSH, item: push });
     await klik("Zapisz zmiany");
     expect(m.planGymSession).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-20", start: "18:00", end: "19:15" }));
   });

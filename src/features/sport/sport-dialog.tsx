@@ -19,7 +19,7 @@ import { showLimit } from "@/features/plan/limits";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import type { IsoDate } from "./model";
-import { dataKrotko } from "./week-model";
+import { shortDay } from "./week-model";
 
 export const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 // .lbl, .inp, .ferr, .fld, .seg, .btn z makiety
@@ -239,7 +239,7 @@ export function DateField({
   const data = (d: IsoDate) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8)));
   // Rok tylko wtedy, gdy nie jest bieżący
   const napis =
-    value === null ? "Wybierz" : full ? formatDatePl(value) : `${dataKrotko(value)}${value.slice(0, 4) === today.slice(0, 4) ? "" : `.${value.slice(0, 4)}`}`;
+    value === null ? "Wybierz" : full ? formatDatePl(value) : `${shortDay(value)}${value.slice(0, 4) === today.slice(0, 4) ? "" : `.${value.slice(0, 4)}`}`;
   function wybierz(d: IsoDate) {
     onChange(d);
     setOtwarty(false);

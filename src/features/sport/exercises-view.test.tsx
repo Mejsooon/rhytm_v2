@@ -17,12 +17,12 @@ vi.mock("./exercise-actions", () => ({ saveExercise: m.saveExercise, setExercise
 import { ExercisesView } from "./exercises-view";
 import type { ExercisesData } from "./load-sport";
 import type { ExerciseRow } from "./model";
-import { daneSportu, WYCISKANIE } from "./sport-test-data";
+import { sportData, BENCH_PRESS } from "./sport-test-data";
 
-const moje = (id: string, name: string, o: Partial<ExerciseRow> = {}): ExerciseRow => ({ ...daneSportu().exercises[0], id, name, muscle_group: "Nogi", equipment: null, kind: "dur", ...o });
+const moje = (id: string, name: string, o: Partial<ExerciseRow> = {}): ExerciseRow => ({ ...sportData().exercises[0], id, name, muscle_group: "Nogi", equipment: null, kind: "dur", ...o });
 
 function dane(zmiany: Partial<ExercisesData> = {}): ExercisesData {
-  const s = daneSportu();
+  const s = sportData();
   return { today: s.today, profile: s.profile, templates: s.templates, setsHistory: s.setsHistory, draftSets: [], exercises: [...s.exercises, moje("m1", "Rozciąganie bioder")], ...zmiany };
 }
 const wiersz = (nazwa: string) => screen.getByRole("row", { name: nazwa });
@@ -32,7 +32,7 @@ const cofnij = () => act(async () => m.toast.mock.calls.at(-1)![1].action.onClic
 beforeEach(() => {
   vi.clearAllMocks();
   m.saveExercise.mockResolvedValue({ ok: true, id: "n1" });
-  m.setExerciseHidden.mockResolvedValue({ ok: true, id: WYCISKANIE });
+  m.setExerciseHidden.mockResolvedValue({ ok: true, id: BENCH_PRESS });
   m.deleteExercise.mockResolvedValue({ ok: true });
 });
 
@@ -40,7 +40,7 @@ describe("ExercisesView", () => {
   it("ostatni trening, rekord i szablony; ćwiczenie bez historii nie ma linku do historii", () => {
     render(<ExercisesView data={dane()} />);
     expect(wiersz("Wyciskanie na ławce")).toHaveTextContent("12.1172,5 kg × 5Push");
-    expect(within(wiersz("Wyciskanie na ławce")).getByRole("link", { name: "Wyciskanie na ławce" })).toHaveAttribute("href", `/sport/cwiczenia/${WYCISKANIE}`);
+    expect(within(wiersz("Wyciskanie na ławce")).getByRole("link", { name: "Wyciskanie na ławce" })).toHaveAttribute("href", `/sport/cwiczenia/${BENCH_PRESS}`);
     expect(within(wiersz("Deska")).queryByRole("link")).toBeNull();
   });
 
@@ -49,9 +49,9 @@ describe("ExercisesView", () => {
     await opcje("Wyciskanie na ławce");
     expect(screen.queryByRole("menuitem", { name: "Usuń" })).toBeNull();
     await userEvent.click(screen.getByRole("menuitem", { name: /^Ukryj z wyboru/ }));
-    expect(m.setExerciseHidden).toHaveBeenCalledWith({ id: WYCISKANIE }, true);
+    expect(m.setExerciseHidden).toHaveBeenCalledWith({ id: BENCH_PRESS }, true);
     await cofnij();
-    expect(m.setExerciseHidden).toHaveBeenLastCalledWith({ id: WYCISKANIE }, false);
+    expect(m.setExerciseHidden).toHaveBeenLastCalledWith({ id: BENCH_PRESS }, false);
   });
 
   it("ukryte są w swojej zakładce z „Przywróć”; podwójny klik zapisuje raz", async () => {

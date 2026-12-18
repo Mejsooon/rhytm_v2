@@ -3,14 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { SportItem } from "./model";
-import { bieg, daneSportu, WYCISKANIE } from "./sport-test-data";
+import { run, sportData, BENCH_PRESS } from "./sport-test-data";
 import { SportSide } from "./sport-side";
 
 const BIEG_DZIS = "a1000000-0000-4000-8000-000000000017";
 
 // Wtorek 17.11: bieg 10 km o 16:00 (60 min) i Push w czwartek
 function karta(nowMin: number, items?: (i: SportItem[]) => SportItem[], busy = false) {
-  const dane = daneSportu();
+  const dane = sportData();
   const akcje = { onResult: vi.fn(), onMissed: vi.fn(), onSkip: vi.fn(), onReschedule: vi.fn() };
   render(<SportSide items={items ? items(dane.items) : dane.items} dane={dane} clock={{ today: dane.today, nowMin }} busy={busy} {...akcje} />);
   return { dane, ...akcje };
@@ -42,7 +42,7 @@ describe("karta Teraz", () => {
 
   it("wczorajszy trening przez północ liczy postęp od wczorajszej godziny", () => {
     // 23:30–00:30, teraz 00:10
-    karta(10, (i) => [...i, bieg("noc", "2026-11-16", { title: "Nocny", planned: true, startMin: 23 * 60 + 30, durationMin: 60 })]);
+    karta(10, (i) => [...i, run("noc", "2026-11-16", { title: "Nocny", planned: true, startMin: 23 * 60 + 30, durationMin: 60 })]);
     expect(pasek()).toHaveAttribute("aria-valuenow", "40");
     expect(pasek()).toHaveAttribute("aria-valuemax", "60");
     expect(pasek()).toHaveAccessibleName("Minęło 40 z 60 minut");
@@ -59,7 +59,7 @@ describe("karta Teraz", () => {
   });
 
   it("dwa trwające lub do potwierdzenia: pierwszy trwa, przycisk przełącza na kolejny", async () => {
-    const { onResult } = karta(16 * 60 + 20, (i) => [...i, bieg("rano", "2026-11-17", { title: "Rano", planned: true, startMin: 8 * 60, durationMin: 60 })]);
+    const { onResult } = karta(16 * 60 + 20, (i) => [...i, run("rano", "2026-11-17", { title: "Rano", planned: true, startMin: 8 * 60, durationMin: 60 })]);
     // pierwszy: trwający (z postępem)
     expect(pasek()).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Jeszcze 1 do potwierdzenia" }));
@@ -88,7 +88,7 @@ describe("karta Teraz", () => {
 
   it("po zapisaniu wyniku karta pokazuje Dziś zrobione", () => {
     karta(18 * 60, (i) =>
-      i.map((x) => (x.sessionId === BIEG_DZIS ? bieg(BIEG_DZIS, "2026-11-17", { startMin: 16 * 60, durationMin: 60, distanceKm: 10, durationS: 3300, difficulty: 7 }) : x)),
+      i.map((x) => (x.sessionId === BIEG_DZIS ? run(BIEG_DZIS, "2026-11-17", { startMin: 16 * 60, durationMin: 60, distanceKm: 10, durationS: 3300, difficulty: 7 }) : x)),
     );
     expect(screen.getByRole("heading", { name: "Dziś zrobione" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Następny trening" })).toBeNull();
@@ -108,8 +108,8 @@ describe("karta Teraz", () => {
 
 describe("Nadchodzące i Rekordy", () => {
   it("pokazuje najwyżej 5 treningów z 14 dni, a licznik wszystkie z zakresu", () => {
-    const plan = [18, 19, 20, 21, 22, 23, 24].map((d) => bieg(`p${d}`, `2026-11-${d}`, { title: `Plan ${d}`, planned: true, distanceKm: 5, startMin: 600 }));
-    plan.push(bieg("daleko", "2026-12-20", { title: "Daleko", planned: true, startMin: 600 }));
+    const plan = [18, 19, 20, 21, 22, 23, 24].map((d) => run(`p${d}`, `2026-11-${d}`, { title: `Plan ${d}`, planned: true, distanceKm: 5, startMin: 600 }));
+    plan.push(run("daleko", "2026-12-20", { title: "Daleko", planned: true, startMin: 600 }));
     karta(12 * 60, (i) => [...i, ...plan]);
     const lista = screen.getByRole("region", { name: /Nadchodzące/ });
     expect(lista).toHaveTextContent(/Nadchodzące\s*9/);
@@ -128,20 +128,20 @@ describe("Nadchodzące i Rekordy", () => {
     karta(12 * 60);
     const rekordy = screen.getByRole("region", { name: /Rekordy/ });
     expect(rekordy.querySelector('a[href="/sport/bieg"]')).not.toBeNull();
-    expect(rekordy.querySelector(`a[href="/sport/cwiczenia/${WYCISKANIE}"]`)).not.toBeNull();
+    expect(rekordy.querySelector(`a[href="/sport/cwiczenia/${BENCH_PRESS}"]`)).not.toBeNull();
   });
 
   it("nazwa rekordu zaczyna się małą literą, ale skrót zostaje", () => {
     karta(12 * 60);
     const rekordy = screen.getByRole("region", { name: /Rekordy/ });
     const bieg = rekordy.querySelector('a[href="/sport/bieg"]')!;
-    const sila = rekordy.querySelector(`a[href="/sport/cwiczenia/${WYCISKANIE}"]`)!;
+    const sila = rekordy.querySelector(`a[href="/sport/cwiczenia/${BENCH_PRESS}"]`)!;
     expect(bieg.getAttribute("title")).toMatch(/ · najdłuższy bieg$/);
     expect(sila.getAttribute("title")).toMatch(/ · wyciskanie na ławce · 1RM$/);
   });
 
   it("puste konto nie psuje kart", () => {
-    const dane = daneSportu({ items: [], exercises: [], setsHistory: [], templates: [] });
+    const dane = sportData({ items: [], exercises: [], setsHistory: [], templates: [] });
     render(<SportSide items={[]} dane={dane} clock={{ today: dane.today, nowMin: 720 }} busy={false} onResult={vi.fn()} onMissed={vi.fn()} onSkip={vi.fn()} onReschedule={vi.fn()} />);
     expect(within(screen.getByRole("region", { name: /Rekordy/ })).queryAllByRole("link")).toHaveLength(0);
     expect(within(screen.getByRole("region", { name: /Nadchodzące/ })).queryAllByRole("listitem")).toHaveLength(0);

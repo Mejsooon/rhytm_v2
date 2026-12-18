@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { POLE } from "@/features/sport/sport-dialog";
+import { INPUT } from "@/features/sport/sport-dialog";
 import { plPlural } from "@/features/sport/model";
 import type { TrackedSports } from "@/features/today/model";
 import { cn } from "@/lib/utils";
@@ -143,7 +143,7 @@ export function SportCard({
             maxLength={40}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            className={cn(POLE, "h-[30px] w-[150px] font-sans text-[13px]")}
+            className={cn(INPUT, "h-[30px] w-[150px] font-sans text-[13px]")}
           />
           {draft.trim() && (
             <Button type="submit" variant="outline" className="h-[30px] border-black/10 bg-white px-2.5 text-[13px]">

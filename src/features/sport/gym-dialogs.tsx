@@ -10,7 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { bezOgonkow } from "@/features/pages/table-model";
-import { catalogMeta, PARTIE, type CatalogItem } from "./library";
+import { catalogMeta, MUSCLE_GROUPS, type CatalogItem } from "./library";
 import { FERR, FLD, LBL, POLE, SportDialog, SwitchRow } from "./sport-dialog";
 import { RequiredRpe, WYL } from "./steps";
 
@@ -107,7 +107,7 @@ export function ExercisePickDialog({
         />
       </label>
       <ToggleGroup type="single" aria-label="Partia mięśni" value={filtr} onValueChange={(v) => v && setFiltr(v)} spacing={1.5} className="flex-none flex-wrap">
-        {["Wszystkie", ...PARTIE].map((p) => (
+        {["Wszystkie", ...MUSCLE_GROUPS].map((p) => (
           <ToggleGroupItem key={p} value={p} className={CHIP}>
             {p}
           </ToggleGroupItem>

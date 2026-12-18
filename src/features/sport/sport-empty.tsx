@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import type { SportProfile } from "./load-sport";
 import { plPlural } from "./model";
 import { SportGlyph } from "./sport-icon";
-import { liczba, ownSport } from "./week-model";
+import { formatNumber, ownSport } from "./week-model";
 
 const KARTA = "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const BTN = "border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground";
@@ -33,7 +33,7 @@ export function SportEmpty({
       ? [`${wlasny.name} · ${plPlural(wlasny.goal, "sesja", "sesje", "sesji")}`]
       : []
     : [
-        ...(profile.kmGoalOn && profile.weeklyKmGoal > 0 ? [`Bieg · ${liczba(profile.weeklyKmGoal)} km`] : []),
+        ...(profile.kmGoalOn && profile.weeklyKmGoal > 0 ? [`Bieg · ${formatNumber(profile.weeklyKmGoal)} km`] : []),
         ...(profile.workoutsGoalOn && profile.weeklyWorkoutsGoal > 0 ? [`Treningi · ${profile.weeklyWorkoutsGoal}`] : []),
       ];
   const karty = [

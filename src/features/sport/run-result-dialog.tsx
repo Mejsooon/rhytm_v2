@@ -14,7 +14,7 @@ import { saveRun } from "./actions";
 import { runKcal } from "./kcal";
 import type { SportData } from "./load-sport";
 import {
-  BLAD_DYSTANSU,
+  DISTANCE_ERROR,
   FEELINGS,
   formatDuration,
   formatKm,
@@ -31,7 +31,7 @@ import { weekStartOf } from "./overview-model";
 import { undoSession } from "./session-actions";
 import { FERR, LBL, POLE, useSave, useUndoToast } from "./sport-dialog";
 import { HowFields, POLE_JEDNOSTKA, StepDialog, WeekAfter, WYL } from "./steps";
-import { dataKrotko, liczba } from "./week-model";
+import { shortDay, formatNumber } from "./week-model";
 
 const WIERSZ = "grid grid-cols-[90px_110px_1fr] items-center gap-3 border-t border-[#f4f4f5] px-3 py-2 first:border-t-0";
 const tekst = (n: number) => String(n).replace(".", ",");
@@ -102,7 +102,7 @@ export function RunResultDialog({
   const dobryKm = isRunKm(km) || (km !== null && km === planKm) ? km : null;
   const zlyDystans = dobryKm === null && dystans.trim() !== "";
   const zlyCzas = !sekundy && czas.trim() !== "";
-  const bladPol = zlyDystans ? BLAD_DYSTANSU : zlyCzas ? "Czas wpisz jako mm:ss albo g:mm:ss, np. 57:20." : "";
+  const bladPol = zlyDystans ? DISTANCE_ERROR : zlyCzas ? "Czas wpisz jako mm:ss albo g:mm:ss, np. 57:20." : "";
   const wynik = dobryKm && sekundy ? { km: dobryKm, s: sekundy, tempo: sekundy / dobryKm } : null;
   const roznica = wynik && planTempo !== null ? Math.round(wynik.tempo - planTempo) : null;
 
@@ -141,7 +141,7 @@ export function RunResultDialog({
     if (!w) return;
     if (!w.ok) return setBlad(w.message);
     undoToast(
-      `${mode === "done" ? `Zrobione: ${item.title}` : "Zapisano bieg"} · ${liczba(wynik.km)} km · ${formatPace(wynik.tempo)} /km`,
+      `${mode === "done" ? `Zrobione: ${item.title}` : "Zapisano bieg"} · ${formatNumber(wynik.km)} km · ${formatPace(wynik.tempo)} /km`,
       () => undoRunResult(item),
     );
     onSaved?.();
@@ -154,8 +154,8 @@ export function RunResultDialog({
       step={krok}
       of={2}
       title={krok === 1 ? "Jaki wynik?" : "Jak było?"}
-      sub={krok === 1 ? `${item.title} · plan: ${dataKrotko(item.date)}, ${hhmm(item.startMin)}${planTempo !== null ? `, tempo ${formatPace(planTempo)}` : ""}` : undefined}
-      crumbs={krok === 2 && wynik ? [`${liczba(wynik.km)} km · ${formatDuration(wynik.s)}`] : []}
+      sub={krok === 1 ? `${item.title} · plan: ${shortDay(item.date)}, ${hhmm(item.startMin)}${planTempo !== null ? `, tempo ${formatPace(planTempo)}` : ""}` : undefined}
+      crumbs={krok === 2 && wynik ? [`${formatNumber(wynik.km)} km · ${formatDuration(wynik.s)}`] : []}
       error={blad}
       pending={pending}
       onStep={(n) => {

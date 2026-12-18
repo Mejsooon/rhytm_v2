@@ -13,10 +13,10 @@ vi.mock("./activity-actions", () => ({ saveActivity: m.saveActivity }));
 vi.mock("./session-actions", () => ({ undoSession: m.undoSession }));
 
 import { ActivityDialog } from "./activity-dialog";
-import { bieg, daneSportu } from "./sport-test-data";
+import { run, sportData } from "./sport-test-data";
 
-const { profile, today } = daneSportu();
-const ZAPISANY = bieg("t1", today, { kind: "other", runKind: null, title: "Tenis", durationS: 3600, difficulty: 5 });
+const { profile, today } = sportData();
+const ZAPISANY = run("t1", today, { kind: "other", runKind: null, title: "Tenis", durationS: 3600, difficulty: 5 });
 function okno(zmiany: Partial<Parameters<typeof ActivityDialog>[0]> = {}) {
   const onClose = vi.fn();
   const { unmount } = render(<ActivityDialog item={ZAPISANY} date={today} start="16:00" today={today} profile={profile} kinds={[]} onClose={onClose} {...zmiany} />);
@@ -58,7 +58,7 @@ describe("ActivityDialog", () => {
   });
 
   it("wynik planu bierze czas z bloku, a Cofnij oddaje plan", async () => {
-    const plan = bieg("r1", today, {
+    const plan = run("r1", today, {
       kind: "other", title: "Rower", runKind: null, planned: true, startMin: 960, durationMin: 80, distanceKm: 25,
       startLocal: "2026-11-17T16:00:00", endLocal: "2026-11-17T17:20:00",
     });

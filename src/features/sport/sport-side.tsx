@@ -26,9 +26,9 @@ import {
   type SportClock,
   type SportItem,
 } from "./model";
-import { sportRecords, type Dane } from "./overview-model";
+import { sportRecords, type SportDetails } from "./overview-model";
 import { SportIcon, sportColor } from "./sport-icon";
-import { dataKrotko, DNI, liczba } from "./week-model";
+import { shortDay, DAYS, formatNumber } from "./week-model";
 
 const KARTA =
   "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
@@ -64,7 +64,7 @@ export function SportSide({
   items: SportItem[];
   // Kolejka „Teraz / do potwierdzenia”: wszystkie treningi, także spoza śledzonych sportów (domyślnie `items`)
   queue?: SportItem[];
-  dane: Dane;
+  dane: SportDetails;
   clock: SportClock;
   // Zapis w toku: przyciski zmian zablokowane
   busy: boolean;
@@ -103,7 +103,7 @@ export function SportSide({
       zTempem && i.endLocal !== null
         ? ` w tempie ${formatPace((i.durationMin * 60) / i.distanceKm)}`
         : "";
-    return `plan ${liczba(i.distanceKm)} km${tempo}`;
+    return `plan ${formatNumber(i.distanceKm)} km${tempo}`;
   }
 
   const zakres = (i: SportItem) =>
@@ -115,7 +115,7 @@ export function SportSide({
     const reszta =
       i.kind === "other"
         ? i.distanceKm !== null
-          ? `${liczba(i.distanceKm)} km`
+          ? `${formatNumber(i.distanceKm)} km`
           : zakres(i)
         : plan(i, false);
     return [nazwa, reszta].filter(Boolean).join(" · ");
@@ -313,7 +313,7 @@ export function SportSide({
               Następny trening
             </h2>
             <span className={cn(PLAKIETKA, "bg-[#f4f4f5] text-[#52525b]")}>
-              {dataKrotko(nastepny.date)}
+              {shortDay(nastepny.date)}
             </span>
           </div>
           <Trening item={nastepny} meta={metaPlanu(nastepny)} />
@@ -377,7 +377,7 @@ export function SportSide({
                   <b className="text-[17px] leading-5 font-semibold text-[#18181b]">
                     {Number(i.date.slice(8))}
                   </b>
-                  {DNI[weekdayOf(i.date)]}
+                  {DAYS[weekdayOf(i.date)]}
                 </span>
                 <SportIcon kind={i.kind} color={i.color} size={15} />
                 <span className="flex min-w-0 flex-col">
@@ -392,7 +392,7 @@ export function SportSide({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Edytuj: ${i.title}, ${dataKrotko(i.date)}`}
+                    aria-label={`Edytuj: ${i.title}, ${shortDay(i.date)}`}
                     title="Edytuj"
                     disabled={busy}
                     onClick={() => onReschedule(i)}
@@ -402,7 +402,7 @@ export function SportSide({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Pomiń: ${i.title}, ${dataKrotko(i.date)}`}
+                    aria-label={`Pomiń: ${i.title}, ${shortDay(i.date)}`}
                     title="Pomiń"
                     disabled={busy}
                     onClick={() => onSkip(i)}

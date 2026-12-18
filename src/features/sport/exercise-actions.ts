@@ -1,6 +1,5 @@
 "use server";
 
-// Strona „Ćwiczenia” i okno ćwiczenia: zapis, ukrywanie i usuwanie nieużytych własnych.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
@@ -12,16 +11,17 @@ import { EXERCISE_KINDS, isBodyweightKind, kindOf } from "./model";
 import { exerciseInputSchema, exerciseTargetSchema, idSchema } from "./schemas";
 import { exerciseIdsByName } from "./template-sets";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-const BRAK_CWICZENIA = "Nie znaleziono ćwiczenia.";
-const ZAJETA_NAZWA = "Takie ćwiczenie już jest.";
+const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
+const NO_EXERCISE = "Nie znaleziono ćwiczenia.";
+const NAME_TAKEN = "Takie ćwiczenie już jest.";
 
 export type ExerciseInput = z.input<typeof exerciseInputSchema>;
-// `field` wskazuje pole okna, przy którym pokazać błąd; `targets`: cele serii z szablonów sprzed zmiany pomiaru, do „Cofnij”
+// `field` points at the dialog field that shows the error; `targets`: set targets of templates from before the change
+// of measurement, for undo
 export type ExerciseTargets = { id: string; repsText: string }[];
 export type ExerciseResult = { ok: true; id: string; targets?: ExerciseTargets } | { ok: false; message: string; field?: "name" };
 
-async function zalogowany() {
+async function signedIn() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -30,148 +30,150 @@ async function zalogowany() {
   return { supabase, userId: user.id };
 }
 
-function odswiez() {
+function refresh() {
   revalidatePath("/sport", "layout");
 }
 
-// Nowe ćwiczenie, własne (bez `id` = nowe) albo gotowe. W gotowym zmieniają się tylko przerwa i notatka,
-// a wiersz użytkownika powstaje przy pierwszej zmianie.
+// A new, custom (without `id` = new) or built-in exercise. A built-in one changes only its rest and note, and the
+// user's row is created at the first change.
 export async function saveExercise(input: ExerciseInput): Promise<ExerciseResult> {
-  const { supabase, userId } = await zalogowany();
+  const { supabase, userId } = await signedIn();
   const parsed = exerciseInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
-  const dane = parsed.data;
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? SAVE_ERROR };
+  const values = parsed.data;
   const meta = {
-    ...(dane.restS !== undefined && { rest_s: dane.restS }),
-    ...(dane.note !== undefined && { note: dane.note.trim() || null }),
+    ...(values.restS !== undefined && { rest_s: values.restS }),
+    ...(values.note !== undefined && { note: values.note.trim() || null }),
   };
 
-  let stare: { name: string; kind: string | null; bodyweight: boolean } | null = null;
-  if (dane.id) {
-    const { data, error } = await supabase.from("exercises").select("name, kind, bodyweight").eq("id", dane.id).eq("user_id", userId).maybeSingle();
-    if (error) return { ok: false, message: BLAD_ZAPISU };
-    if (!data) return { ok: false, message: BRAK_CWICZENIA };
-    stare = data;
+  let oldRow: { name: string; kind: string | null; bodyweight: boolean } | null = null;
+  if (values.id) {
+    const { data, error } = await supabase.from("exercises").select("name, kind, bodyweight").eq("id", values.id).eq("user_id", userId).maybeSingle();
+    if (error) return { ok: false, message: SAVE_ERROR };
+    if (!data) return { ok: false, message: NO_EXERCISE };
+    oldRow = data;
   }
 
-  // `targets` przychodzą z „Cofnij” zmiany pomiaru: po niej własne ćwiczenie mogło się stać gotowe
-  if (stare ? isLibrary(stare) && !dane.targets : fromLibrary(dane.name)) {
-    const id = dane.id ?? (await exerciseIdsByName(supabase, userId, [dane.name]))?.get(dane.name.toLowerCase());
-    if (!id) return { ok: false, message: BLAD_ZAPISU };
+  // `targets` come from undoing a change of measurement: after it a custom exercise may have become built-in
+  if (oldRow ? isLibrary(oldRow) && !values.targets : fromLibrary(values.name)) {
+    const id = values.id ?? (await exerciseIdsByName(supabase, userId, [values.name]))?.get(values.name.toLowerCase());
+    if (!id) return { ok: false, message: SAVE_ERROR };
     if (Object.keys(meta).length > 0) {
       const { error } = await supabase.from("exercises").update(meta).eq("id", id).eq("user_id", userId);
-      if (error) return { ok: false, message: BLAD_ZAPISU };
+      if (error) return { ok: false, message: SAVE_ERROR };
     }
-    odswiez();
+    refresh();
     return { ok: true, id };
   }
-  if (stare?.name.toLowerCase() !== dane.name.toLowerCase() && fromLibrary(dane.name)) return { ok: false, message: ZAJETA_NAZWA, field: "name" };
+  if (oldRow?.name.toLowerCase() !== values.name.toLowerCase() && fromLibrary(values.name)) return { ok: false, message: NAME_TAKEN, field: "name" };
 
-  const pola = {
-    name: dane.name,
-    kind: dane.kind,
-    bodyweight: isBodyweightKind(dane.kind),
-    muscle_group: dane.group,
-    equipment: dane.equipment || null,
+  const fields = {
+    name: values.name,
+    kind: values.kind,
+    bodyweight: isBodyweightKind(values.kind),
+    muscle_group: values.group,
+    equipment: values.equipment || null,
     ...meta,
   };
-  if (!dane.id || !stare) {
-    const { data: nowe, error } = await supabase
+  if (!values.id || !oldRow) {
+    const { data: inserted, error } = await supabase
       .from("exercises")
-      .insert({ ...pola, user_id: userId })
+      .insert({ ...fields, user_id: userId })
       .select("id")
       .single();
-    if (error || !nowe) return error?.code === "23505" ? { ok: false, message: ZAJETA_NAZWA, field: "name" } : { ok: false, message: BLAD_ZAPISU };
-    odswiez();
-    return { ok: true, id: nowe.id };
+    if (error || !inserted) return error?.code === "23505" ? { ok: false, message: NAME_TAKEN, field: "name" } : { ok: false, message: SAVE_ERROR };
+    refresh();
+    return { ok: true, id: inserted.id };
   }
 
-  const zmianaPomiaru = kindOf(stare) !== dane.kind;
-  let stareCele: ExerciseTargets = [];
-  // Cele serii szablonów po kolei; false = któryś się nie zapisał
-  const zapiszCele = async (cele: ExerciseTargets) => {
-    for (const c of cele) {
-      const { error } = await supabase.from("workout_template_items").update({ reps_text: c.repsText }).eq("id", c.id).eq("exercise_id", dane.id!).eq("user_id", userId);
+  const kindChanged = kindOf(oldRow) !== values.kind;
+  let oldTargets: ExerciseTargets = [];
+  // false = one of them was not saved
+  const saveTargets = async (targets: ExerciseTargets) => {
+    for (const c of targets) {
+      const { error } = await supabase.from("workout_template_items").update({ reps_text: c.repsText }).eq("id", c.id).eq("exercise_id", values.id!).eq("user_id", userId);
       if (error) return false;
     }
     return true;
   };
-  // Ćwiczenie na końcu: po błędzie ma jeszcze stary pomiar, więc ponowny zapis robi całą zmianę od nowa
-  if (zmianaPomiaru) {
-    const [serie, inne, pozycje] = await Promise.all([
-      supabase.from("gym_sets").select("id").eq("exercise_id", dane.id).eq("user_id", userId).eq("done", true).limit(1),
-      supabase.from("exercises").select("name").eq("user_id", userId).neq("id", dane.id),
-      supabase.from("workout_template_items").select("id, reps_text").eq("exercise_id", dane.id).eq("user_id", userId),
+  // The exercise goes last: after an error it still has the old measurement, so a retry does the whole change again
+  if (kindChanged) {
+    const [sets, others, items] = await Promise.all([
+      supabase.from("gym_sets").select("id").eq("exercise_id", values.id).eq("user_id", userId).eq("done", true).limit(1),
+      supabase.from("exercises").select("name").eq("user_id", userId).neq("id", values.id),
+      supabase.from("workout_template_items").select("id, reps_text").eq("exercise_id", values.id).eq("user_id", userId),
     ]);
-    if (serie.error || inne.error || pozycje.error) return { ok: false, message: BLAD_ZAPISU };
-    if (serie.data?.length) return { ok: false, message: "Masz już zapisane serie tego ćwiczenia, więc sposobu mierzenia nie zmienisz." };
-    if ((inne.data ?? []).some((e) => e.name.toLowerCase() === dane.name.toLowerCase())) return { ok: false, message: ZAJETA_NAZWA, field: "name" };
+    if (sets.error || others.error || items.error) return { ok: false, message: SAVE_ERROR };
+    if (sets.data?.length) return { ok: false, message: "Masz już zapisane serie tego ćwiczenia, więc sposobu mierzenia nie zmienisz." };
+    if ((others.data ?? []).some((e) => e.name.toLowerCase() === values.name.toLowerCase())) return { ok: false, message: NAME_TAKEN, field: "name" };
 
-    // Sam ciężar bez wyniku (np. 60 kg) nic nie znaczy przy mierzeniu czasem
-    const { error: bladSerii } = await supabase
+    // A weight without a result (such as 60 kg) means nothing when measured by time
+    const { error: setsError } = await supabase
       .from("gym_sets")
       .update({ weight_kg: null, reps: null, duration_s: null, distance_km: null })
-      .eq("exercise_id", dane.id)
+      .eq("exercise_id", values.id)
       .eq("user_id", userId)
       .eq("done", false);
-    if (bladSerii) return { ok: false, message: BLAD_ZAPISU };
-    // „8–10” nie jest celem deski: szablony dostają domyślny cel nowego pomiaru, a „Cofnij” oddaje dawne
-    if (EXERCISE_KINDS[kindOf(stare)].cel !== EXERCISE_KINDS[dane.kind].cel) {
-      stareCele = (pozycje.data ?? []).map((p) => ({ id: p.id, repsText: p.reps_text }));
-      const nowe = stareCele.map(({ id }) => dane.targets?.find((t) => t.id === id) ?? { id, repsText: EXERCISE_KINDS[dane.kind].celStart });
-      if (!(await zapiszCele(nowe))) {
-        await zapiszCele(stareCele);
-        return { ok: false, message: BLAD_ZAPISU };
+    if (setsError) return { ok: false, message: SAVE_ERROR };
+    // "8–10" is not a target for a plank: templates get the default target of the new measurement, and undo gives back
+    // the former ones
+    if (EXERCISE_KINDS[kindOf(oldRow)].target !== EXERCISE_KINDS[values.kind].target) {
+      oldTargets = (items.data ?? []).map((p) => ({ id: p.id, repsText: p.reps_text }));
+      const newTargets = oldTargets.map(({ id }) => values.targets?.find((t) => t.id === id) ?? { id, repsText: EXERCISE_KINDS[values.kind].celStart });
+      if (!(await saveTargets(newTargets))) {
+        await saveTargets(oldTargets);
+        return { ok: false, message: SAVE_ERROR };
       }
     }
   }
-  const { error } = await supabase.from("exercises").update(pola).eq("id", dane.id).eq("user_id", userId);
+  const { error } = await supabase.from("exercises").update(fields).eq("id", values.id).eq("user_id", userId);
   if (error) {
-    await zapiszCele(stareCele);
-    return error.code === "23505" ? { ok: false, message: ZAJETA_NAZWA, field: "name" } : { ok: false, message: BLAD_ZAPISU };
+    await saveTargets(oldTargets);
+    return error.code === "23505" ? { ok: false, message: NAME_TAKEN, field: "name" } : { ok: false, message: SAVE_ERROR };
   }
-  odswiez();
-  return { ok: true, id: dane.id, ...(zmianaPomiaru && { targets: stareCele }) };
+  refresh();
+  return { ok: true, id: values.id, ...(kindChanged && { targets: oldTargets }) };
 }
 
-// „Ukryj z wyboru” i „Przywróć”. Gotowe ćwiczenie bez wiersza (`name`) dostaje go teraz.
+// A built-in exercise without a row (`name`) gets one now
 export async function setExerciseHidden(target: z.input<typeof exerciseTargetSchema>, hidden: boolean): Promise<ExerciseResult> {
-  const { supabase, userId } = await zalogowany();
-  const cel = exerciseTargetSchema.safeParse(target);
-  if (!cel.success || typeof hidden !== "boolean") return { ok: false, message: BLAD_ZAPISU };
+  const { supabase, userId } = await signedIn();
+  const parsedTarget = exerciseTargetSchema.safeParse(target);
+  if (!parsedTarget.success || typeof hidden !== "boolean") return { ok: false, message: SAVE_ERROR };
   let id: string | undefined;
-  if ("id" in cel.data) id = cel.data.id;
+  if ("id" in parsedTarget.data) id = parsedTarget.data.id;
   else {
-    if (!fromLibrary(cel.data.name)) return { ok: false, message: BRAK_CWICZENIA };
-    id = (await exerciseIdsByName(supabase, userId, [cel.data.name]))?.get(cel.data.name.toLowerCase());
+    if (!fromLibrary(parsedTarget.data.name)) return { ok: false, message: NO_EXERCISE };
+    id = (await exerciseIdsByName(supabase, userId, [parsedTarget.data.name]))?.get(parsedTarget.data.name.toLowerCase());
   }
-  if (!id) return { ok: false, message: BLAD_ZAPISU };
+  if (!id) return { ok: false, message: SAVE_ERROR };
 
   const { data, error } = await supabase.from("exercises").update({ hidden }).eq("id", id).eq("user_id", userId).select("id");
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!data?.length) return { ok: false, message: BRAK_CWICZENIA };
-  odswiez();
+  if (error) return { ok: false, message: SAVE_ERROR };
+  if (!data?.length) return { ok: false, message: NO_EXERCISE };
+  refresh();
   return { ok: true, id };
 }
 
-// Tylko własne i nigdzie nieużyte: usunięcie wiersza zabrałoby kaskadą serie i pozycje szablonów
+// Only custom and unused ones: deleting the row would cascade to sets and template items
 export async function deleteExercise(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await zalogowany();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: BLAD_ZAPISU };
+  const { supabase, userId } = await signedIn();
+  if (!idSchema.safeParse(id).success) return { ok: false, message: SAVE_ERROR };
 
-  const [cwiczenie, serie, pozycje] = await Promise.all([
+  const [exercise, sets, items] = await Promise.all([
     supabase.from("exercises").select("name, kind, bodyweight").eq("id", id).eq("user_id", userId).maybeSingle(),
     supabase.from("gym_sets").select("id").eq("exercise_id", id).eq("user_id", userId).limit(1),
     supabase.from("workout_template_items").select("id").eq("exercise_id", id).eq("user_id", userId).limit(1),
   ]);
-  if (cwiczenie.error || serie.error || pozycje.error) return { ok: false, message: BLAD_ZAPISU };
-  if (!cwiczenie.data) return { ok: false, message: BRAK_CWICZENIA };
-  if (isLibrary(cwiczenie.data)) return { ok: false, message: "Gotowe ćwiczenie możesz tylko ukryć." };
-  if (serie.data?.length || pozycje.data?.length) return { ok: false, message: "To ćwiczenie jest w treningu albo szablonie, więc możesz je tylko ukryć." };
+  if (exercise.error || sets.error || items.error) return { ok: false, message: SAVE_ERROR };
+  if (!exercise.data) return { ok: false, message: NO_EXERCISE };
+  if (isLibrary(exercise.data)) return { ok: false, message: "Gotowe ćwiczenie możesz tylko ukryć." };
+  if (sets.data?.length || items.data?.length) return { ok: false, message: "To ćwiczenie jest w treningu albo szablonie, więc możesz je tylko ukryć." };
 
-  // shortcut: ćwiczenie dodane do treningu między sprawdzeniem a usunięciem zniknie z serią; funkcja w bazie, gdy to się zdarzy
+  // shortcut: an exercise added to a workout between the check and the deletion disappears with its set; move to a
+  // database function when it happens
   const { error } = await supabase.from("exercises").delete().eq("id", id).eq("user_id", userId);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  odswiez();
+  if (error) return { ok: false, message: SAVE_ERROR };
+  refresh();
   return { ok: true };
 }

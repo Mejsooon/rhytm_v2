@@ -13,10 +13,10 @@ import { cn } from "@/lib/utils";
 import { EffortBar, PLAKIETKA, REKORD, StatusPill } from "./item-popover";
 import { sessionBurn } from "./kcal";
 import { formatDuration, formatKm, formatPace, plPlural, sportStatus, type SportClock, type SportItem } from "./model";
-import type { Dane } from "./overview-model";
+import type { SportDetails } from "./overview-model";
 import { SportIcon } from "./sport-icon";
 import { gymResult } from "./sport-table-model";
-import { dataKrotko, DNI, liczba } from "./week-model";
+import { shortDay, DAYS, formatNumber } from "./week-model";
 
 // ☐, Trening, Data, Wynik, Czas, Wysiłek, Stan, akcje (wartości z makiety)
 const KOLUMNY = ["", "Trening", "Data", "Wynik", "Czas", "Wysiłek", "Stan", ""];
@@ -47,7 +47,7 @@ export function SportTable({
   // Pokazywane wiersze i liczba wszystkich pasujących (lista ma limit)
   items: SportItem[];
   total: number;
-  dane: Dane;
+  dane: SportDetails;
   clock: SportClock;
   recordKeys: Set<string>;
   selected: Set<string>;
@@ -78,7 +78,7 @@ export function SportTable({
       const { sets, volume } = gymResult(i, dane);
       return [sets, volume].filter(Boolean).join(" · ") || "—";
     }
-    if (i.planned) return i.distanceKm !== null ? `plan ${liczba(i.distanceKm)} km` : "—";
+    if (i.planned) return i.distanceKm !== null ? `plan ${formatNumber(i.distanceKm)} km` : "—";
     const kcal = i.kind === "other" ? sessionBurn(i, clock, dane.profile.weightKg, []).kcal : 0;
     if (kcal > 0) return `≈ ${kcal} kcal`;
     if (i.distanceKm === null) return "—";
@@ -177,7 +177,7 @@ export function SportTable({
               const status = sportStatus(i, clock);
               const trwa = status === "live";
               const zaznaczony = selected.has(i.key);
-              const opis = `${i.title}, ${dataKrotko(i.date)}`;
+              const opis = `${i.title}, ${shortDay(i.date)}`;
               const notatka = i.note?.trim();
               // Rok tylko spoza bieżącego (szukanie w całej historii)
               const rok = i.date.slice(0, 4) === clock.today.slice(0, 4) ? "" : `.${i.date.slice(2, 4)}`;
@@ -215,7 +215,7 @@ export function SportTable({
                       </span>
                     </span>
                   </td>
-                  <td className={cn(TD, LICZBY)}>{`${DNI[weekdayOf(i.date)]} ${i.date.slice(8)}.${i.date.slice(5, 7)}${rok}`}</td>
+                  <td className={cn(TD, LICZBY)}>{`${DAYS[weekdayOf(i.date)]} ${i.date.slice(8)}.${i.date.slice(5, 7)}${rok}`}</td>
                   <td className={cn(TD, LICZBY)} title={wynik(i)}>
                     {wynik(i)}
                   </td>

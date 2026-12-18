@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DIALOG_CHIP, LABEL } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
-import { BLAD_ZAPISU, FLD, SportDialog, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, FLD, SportDialog, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { deleteArea, saveArea, undoDeleteArea } from "./area-actions";
 import { AreaForm } from "./area-field";
@@ -54,7 +54,7 @@ export function AreasDialog({ data, onClose }: { data: ProjectsData; onClose: ()
     // After a successful delete the row is about to disappear, so it stays locked until undo
     if (!result?.ok) {
       inFlight.current.delete(a.id);
-      return void toast.error(result?.message ?? BLAD_ZAPISU);
+      return void toast.error(result?.message ?? SAVE_ERROR);
     }
     setMoving(null);
     const { undo } = result;

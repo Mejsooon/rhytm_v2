@@ -5,7 +5,7 @@ import { startTransition, useOptimistic, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { SAVE_ERROR, useUndoToast } from "@/features/sport/sport-dialog";
 import {
   addItem,
   addTripExpense,
@@ -98,7 +98,7 @@ export function useTripSave(page: Pick<TripPage, "data" | "today" | "defaultAcco
       const w = await zapis;
       if (ostatnia.current === k) ostatnia.current = "";
       koniec(w?.ok === true);
-      if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+      if (!w?.ok) toast.error(w?.message ?? SAVE_ERROR);
       // Gdy ruszył już następny zapis, komunikat pokaże on
       else if (tekst !== null && isLastTripToast(idToastu)) {
         const { undo } = w;

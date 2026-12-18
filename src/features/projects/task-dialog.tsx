@@ -10,7 +10,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { LABEL } from "@/features/learn/genres-dialog";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave } from "@/features/sport/sport-dialog";
+import { DateField, FERR, FLD, INPUT, SEG, SportDialog, SwitchRow, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { DESCRIPTION, OptionalDate } from "./add-project-dialog";
 import { dm, type Priority, type Project, type ProjectsData, type Task, type TaskStatus } from "./model";
@@ -169,7 +169,7 @@ export function TaskDialog({
             aria-invalid={tried && !title}
             aria-describedby={tried && !title ? "task-name-error" : undefined}
             onChange={(e) => setName(e.target.value)}
-            className={cn(POLE, "font-sans")}
+            className={cn(INPUT, "font-sans")}
           />
           {tried && !title && (
             <span id="task-name-error" role="alert" className={FERR}>
@@ -224,7 +224,7 @@ export function TaskDialog({
                     aria-invalid={badBlock}
                     aria-describedby={badBlock ? "task-block-error" : undefined}
                     onChange={(e) => onChange(e.target.value)}
-                    className={cn(POLE, "font-sans")}
+                    className={cn(INPUT, "font-sans")}
                   />
                 </div>
               ))}

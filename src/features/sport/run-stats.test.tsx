@@ -18,19 +18,19 @@ vi.mock("./session-actions", () => ({ extendRun: m.extendRun, undoSession: m.und
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
 
 import { RunStats } from "./run-stats";
-import { bieg, daneSportu } from "./sport-test-data";
+import { run, sportData } from "./sport-test-data";
 
 const PRZED = { startLocal: "2026-11-21T09:00:00", endLocal: null, showInCalendar: true, skippedAt: null, skipReason: null };
 
 // Wtorek 17.11 16:20: dwa spokojne i interwały zrobione, w sobotę długi bieg 14 km (do celu 15 km brakuje 1 km)
 function dane() {
-  const d = daneSportu({ nowMin: 16 * 60 + 20 });
+  const d = sportData({ nowMin: 16 * 60 + 20 });
   d.profile.weeklyKmGoal = 15;
   d.items = [
-    bieg("a1000000-0000-4000-8000-000000000101", "2026-11-03", { title: "Rozruch", distanceKm: 10, durationS: 3600 }),
-    bieg("a1000000-0000-4000-8000-000000000102", "2026-11-10", { title: "Interwały", runKind: "intervals", distanceKm: 6, durationS: 1800 }),
-    bieg("a1000000-0000-4000-8000-000000000103", "2026-11-12", { title: "Spokojny", distanceKm: 10, durationS: 3700 }),
-    bieg("a1000000-0000-4000-8000-000000000104", "2026-11-21", { title: "Długi bieg", runKind: "long", startMin: 540, durationMin: 80, planned: true, distanceKm: 14 }),
+    run("a1000000-0000-4000-8000-000000000101", "2026-11-03", { title: "Rozruch", distanceKm: 10, durationS: 3600 }),
+    run("a1000000-0000-4000-8000-000000000102", "2026-11-10", { title: "Interwały", runKind: "intervals", distanceKm: 6, durationS: 1800 }),
+    run("a1000000-0000-4000-8000-000000000103", "2026-11-12", { title: "Spokojny", distanceKm: 10, durationS: 3700 }),
+    run("a1000000-0000-4000-8000-000000000104", "2026-11-21", { title: "Długi bieg", runKind: "long", startMin: 540, durationMin: 80, planned: true, distanceKm: 14 }),
   ];
   return d;
 }
@@ -110,7 +110,7 @@ describe("RunStats", () => {
     vi.setSystemTime(new Date("2026-11-17T15:20:30Z"));
     const d = dane();
     d.profile.timezone = "UTC";
-    d.items.push(bieg("a1000000-0000-4000-8000-000000000105", "2026-11-17", { title: "Bieg 10 km", planned: true, distanceKm: 10, startMin: 15 * 60, durationMin: 30 }));
+    d.items.push(run("a1000000-0000-4000-8000-000000000105", "2026-11-17", { title: "Bieg 10 km", planned: true, distanceKm: 10, startMin: 15 * 60, durationMin: 30 }));
     d.nowMin = 15 * 60 + 20;
     widok(d);
     const wiersz = () => screen.getByText("Bieg 10 km").closest("tr")!;
@@ -124,7 +124,7 @@ describe("RunStats", () => {
 
   it("klik w wiersz otwiera edycję biegu; trwający bieg ma plan i plakietkę", async () => {
     const d = dane();
-    d.items.push(bieg("a1000000-0000-4000-8000-000000000105", "2026-11-17", { title: "Bieg 10 km", planned: true, distanceKm: 10, startMin: 16 * 60, durationMin: 60 }));
+    d.items.push(run("a1000000-0000-4000-8000-000000000105", "2026-11-17", { title: "Bieg 10 km", planned: true, distanceKm: 10, startMin: 16 * 60, durationMin: 60 }));
     widok(d);
     const tabela = screen.getByRole("region", { name: /Biegi.*listopad/ });
     const trwa = within(tabela).getByText("Bieg 10 km").closest("tr")!;
@@ -136,7 +136,7 @@ describe("RunStats", () => {
 
   it("niezrobiony bieg ma plakietkę i nie pokazuje liczb", () => {
     const d = dane();
-    d.items.push(bieg("a1000000-0000-4000-8000-000000000106", "2026-11-14", { title: "Pominięty", planned: true, distanceKm: 7 }));
+    d.items.push(run("a1000000-0000-4000-8000-000000000106", "2026-11-14", { title: "Pominięty", planned: true, distanceKm: 7 }));
     widok(d);
     const wiersz = screen.getByText("Pominięty").closest("tr")!;
     expect(within(wiersz).getByText("niezrobiony")).toBeInTheDocument();

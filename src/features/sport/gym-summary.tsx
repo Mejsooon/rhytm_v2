@@ -48,7 +48,7 @@ import { undoSession } from "./session-actions";
 import { BLAD_ZAPISU, BTN, DateField, SportDialog, trudnoscSlownie, useUndoToast } from "./sport-dialog";
 import { SportReadouts } from "./sport-readouts";
 import type { Readout } from "./stats-model";
-import { dataKrotko } from "./week-model";
+import { shortDay } from "./week-model";
 
 const DNI_DLUGIE = ["", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
 const KARTA = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
@@ -275,7 +275,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
     }
     const id = w.id;
     setOkno(false);
-    undoToast(`Zaplanowano „${session.title}” · ${dataKrotko(dzienKopii)}`, () => undoSession(id, null));
+    undoToast(`Zaplanowano „${session.title}” · ${shortDay(dzienKopii)}`, () => undoSession(id, null));
   }
 
   async function kolejny() {
@@ -292,7 +292,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
   return (
     <div data-testid="gym" className="flex min-w-0 flex-col">
       <ModuleHeader
-        title={`${session.title} · ${dataKrotko(dzien)}`}
+        title={`${session.title} · ${shortDay(dzien)}`}
         webParent="Sport"
         webParentHref={powrot}
         webAction={
@@ -333,7 +333,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       <div data-testid="gym-summary" className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
         <div className={cn("flex flex-wrap items-end justify-between gap-4", WEJSCIE)}>
           <div className="min-w-0">
-            <span className="kk">{`:: 01 · Sport · podsumowanie · ${dataKrotko(dzien)}`}</span>
+            <span className="kk">{`:: 01 · Sport · podsumowanie · ${shortDay(dzien)}`}</span>
             <h2 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
               {session.title}
               <span className="text-[#8a8a86]"> / zakończony</span>
@@ -533,7 +533,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                     <b className="font-semibold">{session.title}</b>
                     <span className="font-mono text-xs tabular-nums">{godziny}</span>
                   </div>
-                  <p className="kk m-0 mt-2">{`${dataKrotko(dzien)} · kategoria Sport`}</p>
+                  <p className="kk m-0 mt-2">{`${shortDay(dzien)} · kategoria Sport`}</p>
                   <p className="m-0 mt-2 text-xs leading-4 text-[#52525b]">W Kalendarzu trening jest tylko do odczytu. Zmiany robisz tutaj.</p>
                 </div>
               </section>
@@ -545,7 +545,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                   <h2 id="nx-t" className="kk m-0 font-normal">
                     :: {numer(3)} · <b>Następny {nazwa}</b>
                   </h2>
-                  <span className="kk">{dataKrotko(data.next.date)}</span>
+                  <span className="kk">{shortDay(data.next.date)}</span>
                 </div>
                 <div className="flex flex-col gap-1.5 px-6 py-4">
                   <span className="kk">Cel · ostatnia seria</span>

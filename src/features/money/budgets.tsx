@@ -10,7 +10,7 @@ import { NumberTicker } from "@/components/ui/number-ticker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MIESIACE_DOP } from "@/features/calendar/pl";
 import { plPlural } from "@/features/sport/model";
-import { FERR, FLD, LBL, POLE, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { FERR, FLD, LBL, INPUT, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { saveLimit, undoLimit } from "./actions";
@@ -272,7 +272,7 @@ function LimitForm({ row: { category: c, limit, auto }, currency, onClose }: { r
               setText(e.target.value);
               setError(null);
             }}
-            className={cn(POLE, "pr-9")}
+            className={cn(INPUT, "pr-9")}
           />
           <i aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-xs text-muted-foreground not-italic">
             {currency}
