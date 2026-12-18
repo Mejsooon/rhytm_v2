@@ -119,7 +119,7 @@ export function TravelView({ data: zSerwera, openNew = false }: { data: TravelDa
                 k: r.k,
                 v: r.v,
                 u: r.u,
-                pasek: r.bar && <EatBar eaten={r.bar.done} plan={r.bar.plan} of={r.bar.of} label={`${r.k}: ${r.d}, ${r.sub}`} className="mt-[7px] mb-[3px]" />,
+                customBar: r.bar && <EatBar eaten={r.bar.done} plan={r.bar.plan} of={r.bar.of} label={`${r.k}: ${r.d}, ${r.sub}`} className="mt-[7px] mb-[3px]" />,
                 note: r.d,
                 sub: r.sub,
                 tip: { rows: r.rows, note: r.note },

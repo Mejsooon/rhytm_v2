@@ -1,4 +1,4 @@
-// Nawyki jako pozycje w blokach: liczone przy wyświetlaniu z nawyków i odhaczeń, bez własnego stanu.
+// Habits as items in blocks: computed while rendering from habits and checks, with no state of their own.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import {
@@ -20,12 +20,12 @@ import {
 
 export type HabitBlockItem = {
   habit: Habit;
-  date: IsoDate; // dzień, na którym leży wystąpienie — pod nim zapisuje się odhaczenie
+  date: IsoDate; // the day the occurrence lies on; a check is saved under it
   done: boolean;
   canToggle: boolean;
 };
 
-// Occurrence.key → nawyki w kolejności `habits`; wystąpienia bez nawyków nie mają wpisu
+// Occurrence.key → habits in the order of `habits`; occurrences without habits have no entry
 export function habitItemsByOccurrence({
   occurrences,
   habits,
@@ -39,53 +39,53 @@ export function habitItemsByOccurrence({
   today: IsoDate;
   weekStart: "mon" | "sun";
 }): Map<string, HabitBlockItem[]> {
-  // Blok może mieć dwa wystąpienia jednego dnia (własne i przeniesione): nawyk należy do własnego,
-  // a gdy wszystkie są przeniesione — do najwcześniejszego
-  const wybrane = new Map<string, Occurrence>();
+  // A block may have two occurrences in one day (its own and a moved one): the habit belongs to its own, and when all
+  // are moved, to the earliest
+  const chosen = new Map<string, Occurrence>();
   for (const o of occurrences) {
-    const dzien = `${o.blockId}:${o.date}`;
-    const jest = wybrane.get(dzien);
+    const dayKey = `${o.blockId}:${o.date}`;
+    const existing = chosen.get(dayKey);
     if (
-      !jest ||
-      o.key === dzien ||
-      (jest.key !== dzien && o.startMin < jest.startMin)
+      !existing ||
+      o.key === dayKey ||
+      (existing.key !== dayKey && o.startMin < existing.startMin)
     ) {
-      wybrane.set(dzien, o);
+      chosen.set(dayKey, o);
     }
   }
 
-  const wynik = new Map<string, HabitBlockItem[]>();
-  for (const o of wybrane.values()) {
-    const pozycje: HabitBlockItem[] = [];
+  const result = new Map<string, HabitBlockItem[]>();
+  for (const o of chosen.values()) {
+    const items: HabitBlockItem[] = [];
     for (const habit of habits) {
       if (linkOn(habit, o.date)?.blockId !== o.blockId) continue;
-      const odhaczone = checks.get(habit.id) ?? new Set<IsoDate>();
-      const done = odhaczone.has(o.date);
+      const checkedDates = checks.get(habit.id) ?? new Set<IsoDate>();
+      const done = checkedDates.has(o.date);
       const v = scheduleOn(habit, o.date);
 
       if (v?.type === "times_per_week") {
-        // Od dziś znika po spełnieniu celu tygodnia; miniony i odhaczony dzień zostaje
+        // From today on it disappears once the week goal is met; a past or checked day stays
         if (o.date >= today && !done) {
           const start = startOfWeek(o.date, weekStart);
-          let ile = 0;
+          let count = 0;
           for (let i = 0; i < 7; i++)
-            if (odhaczone.has(addDays(start, i))) ile++;
-          if (ile >= (v.timesPerWeek ?? 0)) continue;
+            if (checkedDates.has(addDays(start, i))) count++;
+          if (count >= (v.timesPerWeek ?? 0)) continue;
         }
       } else if (!isPlanned(habit, o.date)) {
         continue;
       }
 
-      pozycje.push({
+      items.push({
         habit,
         date: o.date,
         done,
         canToggle: o.date <= today && (done || canCheck(habit, o.date, today)),
       });
     }
-    if (pozycje.length > 0) wynik.set(o.key, pozycje);
+    if (items.length > 0) result.set(o.key, items);
   }
-  return wynik;
+  return result;
 }
 
 export type BlockSeries = {
@@ -94,33 +94,32 @@ export type BlockSeries = {
   startMin: number;
   durationMin: number;
   color: string | null;
-  weekdays: number[]; // 1 = pn … 7 = nd
-  until: IsoDate | null; // ostatni dzień serii; null = bez końca
+  weekdays: number[]; // 1 = Monday … 7 = Sunday
+  until: IsoDate | null; // the last day of the series; null = no end
 };
 
-// Serie do wyboru w oknie nawyku: powtarzalne, które jeszcze trwają, po godzinie
 export function activeSeries(
   blocks: BlockRow[],
   categories: CategoryRow[],
   today: IsoDate,
 ): BlockSeries[] {
-  const wynik: BlockSeries[] = [];
+  const result: BlockSeries[] = [];
   for (const b of blocks) {
-    const rec = b.recurrence as Recurrence | null;
-    if (!rec || (rec.until && rec.until < today)) continue;
-    let weekdays = rec.byWeekday ?? [];
-    if (rec.freq === "daily") weekdays = [1, 2, 3, 4, 5, 6, 7];
-    if (rec.freq === "weekdays") weekdays = [1, 2, 3, 4, 5];
-    if (rec.freq === "weekly") weekdays = [weekdayOf(b.start_local.slice(0, 10))];
-    wynik.push({
+    const recurrence = b.recurrence as Recurrence | null;
+    if (!recurrence || (recurrence.until && recurrence.until < today)) continue;
+    let weekdays = recurrence.byWeekday ?? [];
+    if (recurrence.freq === "daily") weekdays = [1, 2, 3, 4, 5, 6, 7];
+    if (recurrence.freq === "weekdays") weekdays = [1, 2, 3, 4, 5];
+    if (recurrence.freq === "weekly") weekdays = [weekdayOf(b.start_local.slice(0, 10))];
+    result.push({
       id: b.id,
       title: b.title,
       startMin: minutyZStartu(b.start_local),
       durationMin: b.duration_min,
-      color: categories.find((k) => k.id === b.category_id)?.color ?? null,
+      color: categories.find((category) => category.id === b.category_id)?.color ?? null,
       weekdays,
-      until: rec.until ?? null,
+      until: recurrence.until ?? null,
     });
   }
-  return wynik.sort((a, b) => a.startMin - b.startMin);
+  return result.sort((a, b) => a.startMin - b.startMin);
 }

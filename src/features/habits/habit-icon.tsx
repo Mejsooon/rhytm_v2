@@ -1,5 +1,3 @@
-// Ikony i kolory nawyków z makiety CMHabits (ICON, ICL, HC, COLS) oraz kafelek ikony (.ico w tabeli, .hpv w oknie,
-// .sx-hi w szczegółach).
 import { cn } from "@/lib/utils";
 import type { HabitColorKey, HabitIconKey } from "./model";
 
@@ -39,8 +37,8 @@ export function HabitIcon({
   color: HabitColorKey;
   size?: "xs" | "sm" | "lg";
 }) {
-  const kolor = HABIT_PALETTE.find((k) => k.key === color);
-  const bok = { xs: 12, sm: 15, lg: 22 }[size];
+  const swatch = HABIT_PALETTE.find((c) => c.key === color);
+  const side = { xs: 12, sm: 15, lg: 22 }[size];
   return (
     <span
       aria-hidden="true"
@@ -48,11 +46,11 @@ export function HabitIcon({
         "grid flex-none place-items-center transition-colors duration-200",
         { xs: "size-[22px] rounded-[4px]", sm: "size-7 rounded-[6px]", lg: "size-[52px] rounded-[14px]" }[size],
       )}
-      style={{ background: kolor?.bg, color: kolor?.fg }}
+      style={{ background: swatch?.bg, color: swatch?.fg }}
     >
       <svg
-        width={bok}
-        height={bok}
+        width={side}
+        height={side}
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"

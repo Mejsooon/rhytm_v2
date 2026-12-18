@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { nalozZmiane, zapiszDzien, type DayValue, type KolejkaDni } from "@/features/habits/use-habits-store";
+import { applyChange, saveDay, type DayValue, type DayQueue } from "@/features/habits/use-habits-store";
 import type { ActionResult } from "@/lib/action-result";
 import type { TodayData } from "./load-today";
 
@@ -110,7 +110,7 @@ export function useTodayStore(initial: TodayData) {
   const wToku = new Set(biezacy.oczekujace.map((o) => o.pozycja));
 
   // Odhaczenia nawyków: zapisy jednego dnia idą po kolei, wygrywa ostatni wybór
-  const kolejka = useRef<KolejkaDni>(new Map());
+  const kolejka = useRef<DayQueue>(new Map());
 
   // true = zapisane albo zastąpione nowszym wyborem tego dnia; ponow jak w applyOptimistic
   async function saveHabit(
@@ -121,9 +121,9 @@ export function useTodayStore(initial: TodayData) {
   ): Promise<boolean> {
     let zastapiony = false;
     const udane = await applyOptimistic(
-      (d) => ({ ...d, ...nalozZmiane({ checks: d.checks, progress: d.progress ?? [] }, { ...value, habitId, date }) }),
+      (d) => ({ ...d, ...applyChange({ checks: d.checks, progress: d.progress ?? [] }, { ...value, habitId, date }) }),
       async () => {
-        const wynik = await zapiszDzien(kolejka.current, { ...value, habitId, date });
+        const wynik = await saveDay(kolejka.current, { ...value, habitId, date });
         zastapiony = "superseded" in wynik;
         return wynik;
       },

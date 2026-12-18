@@ -88,7 +88,7 @@ function odczyt(page: TripPage): ReadoutCardItem[] {
       // Od 10 000 bez groszy, żeby zmieścił się obok budżet; dokładna suma jest w panelu „Budżet”
       v: m.total >= 1_000_000 ? liczba(m.total, 0) : kwota(m.total),
       u: `/ ${kwota(trip.budget)}`,
-      pasek: (
+      customBar: (
         <span role="img" aria-label={`Wydane i zarezerwowane ${zl(m.total)} z ${zl(trip.budget)}`} className="relative block h-2 w-full overflow-hidden rounded-full bg-black/[.06]">
           {czesci.map((s) => (
             <i key={s.background} className="absolute inset-y-0 transition-[left,width] duration-500" style={s} />

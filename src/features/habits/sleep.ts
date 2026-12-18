@@ -1,22 +1,20 @@
-// Sen: czas snu, tekst celu, tytuł nocy i statystyki — czyste funkcje
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 
-// Zakres wykresu i średniej snu (dni)
 export type HabitRange = 7 | 14 | 30;
 
 export type SleepLog = {
-  date: IsoDate; // dzień pobudki
+  date: IsoDate; // the wake-up day
   sleptAt: string; // 'HH:MM'
   wokeAt: string; // 'HH:MM'
   feeling: number | null;
   tags: string[];
   note: string | null;
-  wakeups: number | null; // pobudki w nocy; null = nie podano
+  wakeups: number | null; // null = not given
 };
 
-// Dni tygodnia (indeks 0 = pn): „z poniedziałku” i „na wtorek”
-const DNI_DOPELNIACZ = [
+// Index 0 = Monday: "z poniedziałku" and "na wtorek"
+const WEEKDAYS_GENITIVE = [
   "poniedziałku",
   "wtorku",
   "środy",
@@ -25,7 +23,7 @@ const DNI_DOPELNIACZ = [
   "soboty",
   "niedzieli",
 ];
-const DNI_BIERNIK = [
+const WEEKDAYS_ACCUSATIVE = [
   "poniedziałek",
   "wtorek",
   "środę",
@@ -35,27 +33,27 @@ const DNI_BIERNIK = [
   "niedzielę",
 ];
 
-// Minuty snu: pobudka − zaśnięcie, +24 h gdy wynik ≤ 0; null gdy godziny równe
+// +24 h when the result is ≤ 0; null when the times are equal
 export function sleepMinutes(sleptAt: string, wokeAt: string): number | null {
-  const [hs, ms] = sleptAt.split(":").map(Number);
-  const [hw, mw] = wokeAt.split(":").map(Number);
-  let roznica = hw * 60 + mw - (hs * 60 + ms);
-  if (roznica === 0) return null;
-  if (roznica < 0) roznica += 24 * 60;
-  return roznica;
+  const [sleptH, sleptM] = sleptAt.split(":").map(Number);
+  const [wokeH, wokeM] = wokeAt.split(":").map(Number);
+  let diff = wokeH * 60 + wokeM - (sleptH * 60 + sleptM);
+  if (diff === 0) return null;
+  if (diff < 0) diff += 24 * 60;
+  return diff;
 }
 
-// „Noc z poniedziałku na wtorek”
+// "Noc z poniedziałku na wtorek"
 export function nightTitle(date: IsoDate): string {
-  const wczoraj = addDays(date, -1);
-  const dzienWczoraj = DNI_DOPELNIACZ[weekdayOf(wczoraj) - 1];
-  const dzienDzis = DNI_BIERNIK[weekdayOf(date) - 1];
-  // „ze środy” — przyimek „ze” przed zbitką „śr”
-  const przyimek = dzienWczoraj === "środy" ? "ze" : "z";
-  return `Noc ${przyimek} ${dzienWczoraj} na ${dzienDzis}`;
+  const yesterday = addDays(date, -1);
+  const yesterdayName = WEEKDAYS_GENITIVE[weekdayOf(yesterday) - 1];
+  const todayName = WEEKDAYS_ACCUSATIVE[weekdayOf(date) - 1];
+  // "ze środy": the preposition "ze" before the cluster "śr"
+  const preposition = yesterdayName === "środy" ? "ze" : "z";
+  return `Noc ${preposition} ${yesterdayName} na ${todayName}`;
 }
 
-// Statystyki z ostatnich `days` dni (dziś włącznie): średnia tylko z dni z wpisem
+// The last `days` days (today included); the average only from days with an entry
 export function sleepStats(
   logs: SleepLog[],
   today: IsoDate,
@@ -66,71 +64,71 @@ export function sleepStats(
   metGoal: number;
   bars: { date: IsoDate; minutes: number | null; met: boolean }[];
 } {
-  // wpisy po dacie (pierwszy wygrywa)
-  const poDacie = new Map<IsoDate, SleepLog>();
+  // the first entry of a date wins
+  const byDate = new Map<IsoDate, SleepLog>();
   for (const log of logs) {
-    if (!poDacie.has(log.date)) poDacie.set(log.date, log);
+    if (!byDate.has(log.date)) byDate.set(log.date, log);
   }
 
   const bars: { date: IsoDate; minutes: number | null; met: boolean }[] = [];
-  let suma = 0;
-  let ileZWpisem = 0;
+  let sum = 0;
+  let withEntry = 0;
   let metGoal = 0;
   for (let i = days - 1; i >= 0; i--) {
     const date = addDays(today, -i);
-    const log = poDacie.get(date);
+    const log = byDate.get(date);
     const minutes = log ? sleepMinutes(log.sleptAt, log.wokeAt) : null;
     const met = minutes !== null && minutes >= goalMin;
     if (minutes !== null) {
-      suma += minutes;
-      ileZWpisem++;
+      sum += minutes;
+      withEntry++;
     }
     if (met) metGoal++;
     bars.push({ date, minutes, met });
   }
 
   return {
-    avg: ileZWpisem === 0 ? null : Math.round(suma / ileZWpisem),
+    avg: withEntry === 0 ? null : Math.round(sum / withEntry),
     metGoal,
     bars,
   };
 }
 
-// Minuty od południa: 23:00 i 00:30 leżą obok siebie, a nie na dwóch końcach doby
+// Minutes from noon: 23:00 and 00:30 lie next to each other, not at two ends of the day
 export function bedtimeOffset(time: string): number {
   const [h, m] = time.split(":").map(Number);
   return (h * 60 + m + 720) % 1440;
 }
 
-// Regularność = odchylenie standardowe godzin zaśnięcia w minutach; null bez wpisów
+// The standard deviation of the times of falling asleep in minutes; null without entries
 export function sleepRegularity(times: string[]): number | null {
   if (times.length === 0) return null;
-  const x = times.map(bedtimeOffset);
-  const srednia = x.reduce((a, b) => a + b, 0) / x.length;
+  const offsets = times.map(bedtimeOffset);
+  const mean = offsets.reduce((a, b) => a + b, 0) / offsets.length;
   return Math.round(
-    Math.sqrt(x.reduce((a, b) => a + (b - srednia) ** 2, 0) / x.length),
+    Math.sqrt(offsets.reduce((a, b) => a + (b - mean) ** 2, 0) / offsets.length),
   );
 }
 
-// Słupki „Pory snu”: początek (minuty od południa, jak bedtimeOffset) i długość; brak wpisu = null
+// startMin in minutes from noon, as in bedtimeOffset; no entry = null
 export function sleepTimeBars(
   logs: SleepLog[],
   today: IsoDate,
   days: HabitRange,
 ): { date: IsoDate; startMin: number | null; minutes: number | null }[] {
-  const poDacie = new Map<IsoDate, SleepLog>();
-  for (const log of logs) if (!poDacie.has(log.date)) poDacie.set(log.date, log);
-  const wynik: { date: IsoDate; startMin: number | null; minutes: number | null }[] = [];
+  const byDate = new Map<IsoDate, SleepLog>();
+  for (const log of logs) if (!byDate.has(log.date)) byDate.set(log.date, log);
+  const result: { date: IsoDate; startMin: number | null; minutes: number | null }[] = [];
   for (let i = days - 1; i >= 0; i--) {
     const date = addDays(today, -i);
-    const log = poDacie.get(date);
+    const log = byDate.get(date);
     const minutes = log ? sleepMinutes(log.sleptAt, log.wokeAt) : null;
-    wynik.push({ date, startMin: log && minutes !== null ? bedtimeOffset(log.sleptAt) : null, minutes });
+    result.push({ date, startMin: log && minutes !== null ? bedtimeOffset(log.sleptAt) : null, minutes });
   }
-  return wynik;
+  return result;
 }
 
-// Podsumowanie okna: średnia, noce z celem, regularność oraz średnie godziny zaśnięcia i pobudki (minuty od północy)
+// avgSleptAt and avgWokeAt are minutes from midnight
 export function sleepSummary(
   logs: SleepLog[],
   today: IsoDate,
@@ -145,43 +143,43 @@ export function sleepSummary(
   avgWokeAt: number | null;
 } {
   const { avg, metGoal, bars } = sleepStats(logs, today, days, goalMin);
-  const poDacie = new Map<IsoDate, SleepLog>();
-  for (const log of logs) if (!poDacie.has(log.date)) poDacie.set(log.date, log);
-  const zasniecia = bars.flatMap((b) => (b.minutes !== null && poDacie.has(b.date) ? [poDacie.get(b.date)!.sleptAt] : []));
-  const regularity = sleepRegularity(zasniecia);
-  const srOffset = zasniecia.length === 0 ? null : zasniecia.map(bedtimeOffset).reduce((a, b) => a + b, 0) / zasniecia.length;
+  const byDate = new Map<IsoDate, SleepLog>();
+  for (const log of logs) if (!byDate.has(log.date)) byDate.set(log.date, log);
+  const sleptTimes = bars.flatMap((b) => (b.minutes !== null && byDate.has(b.date) ? [byDate.get(b.date)!.sleptAt] : []));
+  const regularity = sleepRegularity(sleptTimes);
+  const srOffset = sleptTimes.length === 0 ? null : sleptTimes.map(bedtimeOffset).reduce((a, b) => a + b, 0) / sleptTimes.length;
   const avgSleptAt = srOffset === null ? null : Math.round((srOffset + 720) % 1440);
   const avgWokeAt = avgSleptAt === null || avg === null ? null : (avgSleptAt + avg) % 1440;
-  return { avg, metGoal, nights: zasniecia.length, regularity, avgSleptAt, avgWokeAt };
+  return { avg, metGoal, nights: sleptTimes.length, regularity, avgSleptAt, avgWokeAt };
 }
 
-// Widok „Pora”: od 21:00 do 9:00 (minuty od południa), szerzej do pełnych godzin, gdy plan albo jakaś noc się nie mieści
+// From 21:00 to 9:00 (minutes from noon), wider to full hours when the plan or a night does not fit
 export function sleepWindow(bedtime: string, nights: { startMin: number | null; minutes: number | null }[]): { from: number; to: number } {
   const plan = bedtimeOffset(bedtime);
-  const sny = nights.flatMap((n) => (n.startMin === null || n.minutes === null ? [] : [{ od: n.startMin, doo: n.startMin + n.minutes }]));
+  const sleeps = nights.flatMap((n) => (n.startMin === null || n.minutes === null ? [] : [{ start: n.startMin, end: n.startMin + n.minutes }]));
   return {
-    from: Math.min(540, Math.floor(Math.min(plan, ...sny.map((s) => s.od)) / 60) * 60),
-    to: Math.max(1260, Math.ceil(Math.max(plan, ...sny.map((s) => s.doo)) / 60) * 60),
+    from: Math.min(540, Math.floor(Math.min(plan, ...sleeps.map((s) => s.start)) / 60) * 60),
+    to: Math.max(1260, Math.ceil(Math.max(plan, ...sleeps.map((s) => s.end)) / 60) * 60),
   };
 }
 
-// Przypomnienie wieczorne: pół godziny przed porą snu, ale najpóźniej o 23:55, żeby wypadło tego samego dnia
+// Half an hour before bedtime, but 23:55 at the latest, so that it falls on the same day
 export function eveningReminder(bedtime: string): string {
   const min = (Math.min(bedtimeOffset(bedtime) - 30, 715) + 720) % 1440;
   return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 }
 
-// Ostatnia noc: wpis z dzisiejszą datą pobudki; bez niego null (nie starsza noc)
+// The entry with today's wake-up date; without it null, not an older night
 export function nightLog(logs: SleepLog[], date: IsoDate): SleepLog | null {
   return logs.find((l) => l.date === date) ?? null;
 }
 
-// „Nowy wpis”: najnowsza z trzech ostatnich nocy bez wpisu, a gdy wszystkie są zapisane — edycja dzisiejszej
+// The latest of the last three nights without an entry, and when all are saved, today's for editing
 export function nightToLog(logs: SleepLog[], today: IsoDate): IsoDate {
   return [today, addDays(today, -1), addDays(today, -2)].find((d) => nightLog(logs, d) === null) ?? today;
 }
 
-// Noc z datą pobudki: „16/17.11”
+// "16/17.11"
 export function nightDates(date: IsoDate): string {
   return `${addDays(date, -1).slice(8)}/${date.slice(8)}.${date.slice(5, 7)}`;
 }

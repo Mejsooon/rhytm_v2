@@ -2,16 +2,16 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const akcje = vi.hoisted(() => ({ saveSleepLog: vi.fn(), deleteSleepLog: vi.fn() }));
+const actions = vi.hoisted(() => ({ saveSleepLog: vi.fn(), deleteSleepLog: vi.fn() }));
 const { toast } = vi.hoisted(() => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
-vi.mock("./actions", () => akcje);
+vi.mock("./actions", () => actions);
 vi.mock("sonner", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import type { SleepLog } from "./sleep";
 import { SleepDialog } from "./sleep-dialog";
 
-const PONIEDZIALEK: SleepLog = {
+const MONDAY: SleepLog = {
   date: "2026-11-16",
   sleptAt: "22:30",
   wokeAt: "06:30",
@@ -21,25 +21,25 @@ const PONIEDZIALEK: SleepLog = {
   note: "późny bieg",
 };
 
-function wyrenderuj(props: Partial<Parameters<typeof SleepDialog>[0]> = {}) {
+function renderDialog(props: Partial<Parameters<typeof SleepDialog>[0]> = {}) {
   const onOpenChange = vi.fn();
   render(
-    <SleepDialog open onOpenChange={onOpenChange} date="2026-11-17" logs={[PONIEDZIALEK]} goalMin={450} clock="24" today="2026-11-17" {...props} />,
+    <SleepDialog open onOpenChange={onOpenChange} date="2026-11-17" logs={[MONDAY]} goalMin={450} clock="24" today="2026-11-17" {...props} />,
   );
   return { onOpenChange, u: userEvent.setup() };
 }
-const cofnij = () => toast.mock.lastCall?.[1].action.onClick();
+const clickUndo = () => toast.mock.lastCall?.[1].action.onClick();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const a of Object.values(akcje)) a.mockResolvedValue({ ok: true });
+  for (const a of Object.values(actions)) a.mockResolvedValue({ ok: true });
 });
 
 describe("SleepDialog", () => {
-  it("Cofnij po pierwszym wpisie snu usuwa go", async () => {
-    const { u, onOpenChange } = wyrenderuj();
+  it("the undo after the first sleep entry deletes it", async () => {
+    const { u, onOpenChange } = renderDialog();
     await u.click(screen.getByRole("button", { name: "Zapisz sen" }));
-    expect(akcje.saveSleepLog).toHaveBeenCalledWith({
+    expect(actions.saveSleepLog).toHaveBeenCalledWith({
       date: "2026-11-17",
       sleptAt: "23:30",
       wokeAt: "07:00",
@@ -49,12 +49,12 @@ describe("SleepDialog", () => {
       wakeups: 0,
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
-    await cofnij();
-    expect(akcje.deleteSleepLog).toHaveBeenCalledWith("2026-11-17");
+    await clickUndo();
+    expect(actions.deleteSleepLog).toHaveBeenCalledWith("2026-11-17");
   });
 
-  it("zmiana nocy ładuje zapisany wpis i nie gubi notatki, a „Cofnij” oddaje poprzedni wpis", async () => {
-    const { u } = wyrenderuj();
+  it("changing the night loads its saved entry and keeps the note, and the undo returns the previous entry", async () => {
+    const { u } = renderDialog();
     await u.click(screen.getByRole("radio", { name: /16\.11/ }));
     expect(screen.getByLabelText("Zaśnięcie")).toHaveValue("22:30");
     expect(screen.getByLabelText(/Notatka/)).toHaveValue("późny bieg");
@@ -62,15 +62,15 @@ describe("SleepDialog", () => {
 
     await u.click(screen.getByRole("button", { name: "Pobudka: 15 minut później" }));
     await u.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
-    // Pobudki nie były podane i nikt ich nie ruszył: nadal „nie podano”, nie 0
-    expect(akcje.saveSleepLog).toHaveBeenCalledWith({ ...PONIEDZIALEK, wokeAt: "06:45" });
-    await cofnij();
-    expect(akcje.saveSleepLog).toHaveBeenLastCalledWith(PONIEDZIALEK);
-    expect(akcje.deleteSleepLog).not.toHaveBeenCalled();
+    // Wakeups were not given and nobody touched them: still not given, not 0
+    expect(actions.saveSleepLog).toHaveBeenCalledWith({ ...MONDAY, wokeAt: "06:45" });
+    await clickUndo();
+    expect(actions.saveSleepLog).toHaveBeenLastCalledWith(MONDAY);
+    expect(actions.deleteSleepLog).not.toHaveBeenCalled();
   });
 
-  it("niezapisane zmiany nocy wracają po powrocie do niej, a zapis innej nocy ich nie zawiera", async () => {
-    const { u } = wyrenderuj();
+  it("unsaved changes of a night come back on returning to it, and saving another night does not include them", async () => {
+    const { u } = renderDialog();
     await u.type(screen.getByLabelText(/Notatka/), "burza");
     await u.click(screen.getByRole("button", { name: "Stres" }));
     await u.click(screen.getByRole("radio", { name: /16\.11/ }));
@@ -80,43 +80,43 @@ describe("SleepDialog", () => {
     expect(screen.getByRole("button", { name: "Stres" })).toHaveAttribute("aria-pressed", "true");
     await u.click(screen.getByRole("radio", { name: /16\.11/ }));
     await u.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
-    expect(akcje.saveSleepLog).toHaveBeenCalledWith(PONIEDZIALEK);
+    expect(actions.saveSleepLog).toHaveBeenCalledWith(MONDAY);
   });
 
-  it("przejście między nocami bez wpisu przenosi wpisane wartości do nowej nocy", async () => {
-    const { u } = wyrenderuj();
+  it("moving between nights without an entry carries the entered values to the new night", async () => {
+    const { u } = renderDialog();
     await u.type(screen.getByLabelText(/Notatka/), "burza");
     await u.click(screen.getByRole("radio", { name: /15\.11/ }));
     expect(screen.getByLabelText(/Notatka/)).toHaveValue("burza");
     await u.click(screen.getByRole("button", { name: "Zapisz sen" }));
-    expect(akcje.saveSleepLog).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-15", note: "burza" }));
+    expect(actions.saveSleepLog).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-15", note: "burza" }));
   });
 
-  it("godzina 25:00 i równe godziny blokują zapis", async () => {
-    const { u } = wyrenderuj();
-    const zasniecie = screen.getByLabelText("Zaśnięcie");
-    for (const zla of ["25:00", "07:00"]) {
-      await u.clear(zasniecie);
-      await u.type(zasniecie, zla);
-      // W trakcie pisania bez ogłaszania, dopiero po próbie zapisu
+  it("25:00 and equal times block saving", async () => {
+    const { u } = renderDialog();
+    const sleptField = screen.getByLabelText("Zaśnięcie");
+    for (const bad of ["25:00", "07:00"]) {
+      await u.clear(sleptField);
+      await u.type(sleptField, bad);
+      // Not announced while typing, only after an attempt to save
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       await u.click(screen.getByRole("button", { name: "Zapisz sen" }));
       expect(screen.getByRole("alert")).toBeInTheDocument();
     }
-    expect(akcje.saveSleepLog).not.toHaveBeenCalled();
+    expect(actions.saveSleepLog).not.toHaveBeenCalled();
   });
 
-  it("starsza noc ma czwarty przycisk, a sen przez północ liczy się do celu z profilu", async () => {
-    const { u } = wyrenderuj({ date: "2026-11-05" });
+  it("an older night has a fourth button, and sleep across midnight counts towards the profile goal", async () => {
+    const { u } = renderDialog({ date: "2026-11-05" });
     expect(screen.getAllByRole("radio", { name: /\d+\.\d+/ })).toHaveLength(4);
     expect(screen.getByText(/osiągnięty/)).toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Zaśnięcie: 15 minut później" }));
     expect(screen.getByText(/0:15 h do celu/)).toBeInTheDocument();
   });
 
-  it("błąd zapisu zostaje w oknie", async () => {
-    akcje.saveSleepLog.mockResolvedValue({ ok: false, message: "Brak połączenia" });
-    const { u, onOpenChange } = wyrenderuj();
+  it("a save error stays in the dialog", async () => {
+    actions.saveSleepLog.mockResolvedValue({ ok: false, message: "Brak połączenia" });
+    const { u, onOpenChange } = renderDialog();
     await u.click(screen.getByRole("button", { name: "Zapisz sen" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Brak połączenia");
     expect(onOpenChange).not.toHaveBeenCalled();

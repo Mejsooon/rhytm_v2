@@ -1,20 +1,19 @@
-// Nawyki: harmonogram, % dnia, serie, skuteczność i heatmapy — czyste funkcje.
-// Daty to stringi 'YYYY-MM-DD'; dni przesuwamy addDays (UTC, bez DST),
-// a stringi w tym formacie można porównywać zwykłym < i >.
+// Dates are 'YYYY-MM-DD' strings; days move with addDays (UTC, no DST), and strings in this format can be compared with
+// plain < and >.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 
-// „paused” = archiwum albo przerwa po przywróceniu: dni bez planu, które nie psują serii
+// "paused" = the archive or a break after restoring: days without a plan that do not break a streak
 export type ScheduleType = "daily" | "weekdays" | "times_per_week" | "paused";
 
 export type ScheduleVersion = {
   validFrom: IsoDate;
   type: ScheduleType;
-  weekdays: number[]; // 1 = pn … 7 = nd
+  weekdays: number[]; // 1 = Monday … 7 = Sunday
   timesPerWeek: number | null;
 };
 
-// Ikony i kolory nawyku: klucze z bazy, rysunki i wartości w habit-icon.tsx
+// Keys from the database; drawings and values are in habit-icon.tsx
 export type HabitIconKey =
   | "act"
   | "water"
@@ -33,10 +32,10 @@ export type HabitColorKey =
   | "grafit"
   | "lupek";
 
-// Nawyk jako pozycja w serii bloków od `from` do `to` włącznie (null = do odwołania)
+// A habit as an item in a block series from `from` to `to` inclusive (null = until further notice)
 export type HabitLink = { blockId: string; from: IsoDate; to: IsoDate | null };
 
-// Tyle aktywnych nawyków mieści ekran Dziś
+// As many active habits as fit on the today screen
 export const TODAY_LIMIT = 5;
 
 export type Habit = {
@@ -45,20 +44,19 @@ export type Habit = {
   remindAt: string | null;
   showOnToday: boolean;
   createdAt: string;
-  schedules: ScheduleVersion[]; // rosnąco po validFrom
-  // Cel ilościowy („2 l”); oba puste = „Zrobione / nie”
+  schedules: ScheduleVersion[]; // ascending by validFrom
+  // An amount goal (2 l); both empty = done or not
   goalQty?: number | null;
   goalUnit?: string | null;
-  // Minuty z tego nawyku liczą się do czasu w Nauce (tylko przy celu w minutach)
+  // Minutes of this habit count as reading time in Learn (only with a goal in minutes)
   countsReading: boolean;
-  // Przypięty w pasku bocznym (web)
   pinned?: boolean;
   icon: HabitIconKey;
   color: HabitColorKey;
-  links: HabitLink[]; // rosnąco po from, nie nakładają się
+  links: HabitLink[]; // ascending by from, never overlapping
 };
 
-// Czy jednostka celu to minuty: tylko takie nawyki zapisują minuty przy dniu i mogą liczyć się jako czytanie
+// Only such habits save minutes on a day and can count as reading
 export const isMinutes = (unit: string | null) => /^min(\.|ut[ay]?)?$/i.test(unit?.trim() ?? "");
 
 export type Checks = Map<string /* habitId */, Set<IsoDate>>;
@@ -67,37 +65,35 @@ export type DayCell = {
   date: IsoDate;
   done: number;
   planned: number;
-  percent: number | null; // null = bez planu albo przyszłość
+  percent: number | null; // null = no plan or the future
 };
 
 type WeekStart = "mon" | "sun";
 type Streak = { value: number; unit: "days" | "weeks" };
 
-// Pierwszy dzień tygodnia, w którym leży `date`
 export function startOfWeek(date: IsoDate, weekStart: WeekStart): IsoDate {
-  const dzien = weekdayOf(date); // 1 = pn … 7 = nd
-  const cofnij = weekStart === "mon" ? dzien - 1 : dzien % 7;
-  return addDays(date, -cofnij);
+  const weekday = weekdayOf(date); // 1 = Monday … 7 = Sunday
+  const daysBack = weekStart === "mon" ? weekday - 1 : weekday % 7;
+  return addDays(date, -daysBack);
 }
 
-// Wersja harmonogramu obowiązująca w dniu `date`: największe validFrom ≤ date
+// The greatest validFrom ≤ date
 export function scheduleOn(
   habit: Habit,
   date: IsoDate,
 ): ScheduleVersion | null {
-  let wynik: ScheduleVersion | null = null;
+  let result: ScheduleVersion | null = null;
   for (const v of habit.schedules) {
     if (
       v.validFrom <= date &&
-      (wynik === null || v.validFrom >= wynik.validFrom)
+      (result === null || v.validFrom >= result.validFrom)
     ) {
-      wynik = v;
+      result = v;
     }
   }
-  return wynik;
+  return result;
 }
 
-// Powiązanie z blokiem obowiązujące w dniu `date`
 export function linkOn(habit: Habit, date: IsoDate): HabitLink | null {
   return (
     habit.links.find(
@@ -106,34 +102,33 @@ export function linkOn(habit: Habit, date: IsoDate): HabitLink | null {
   );
 }
 
-// Dzień archiwizacji, gdy nawyk jest dziś w archiwum; inaczej null
+// The archiving day when the habit is archived today; otherwise null
 export function archivedSince(habit: Habit, today: IsoDate): IsoDate | null {
   const v = scheduleOn(habit, today);
   return v?.type === "paused" ? v.validFrom : null;
 }
 
-// Ostatni harmonogram sprzed przerwy (do przywrócenia i do serii nawyku z archiwum)
+// The last schedule from before the pause (to restore, and for the streak of an archived habit)
 export function activeVersion(
   habit: Habit,
   date: IsoDate,
 ): ScheduleVersion | null {
-  let wynik: ScheduleVersion | null = null;
+  let result: ScheduleVersion | null = null;
   for (const v of habit.schedules) {
     if (v.type === "paused" || v.validFrom > date) continue;
-    if (wynik === null || v.validFrom >= wynik.validFrom) wynik = v;
+    if (result === null || v.validFrom >= result.validFrom) result = v;
   }
-  return wynik;
+  return result;
 }
 
-// Czy w dniach [od, do] jest choć jeden dzień przerwy
-function pausedBetween(habit: Habit, od: IsoDate, koniec: IsoDate): boolean {
-  for (let d = od; d <= koniec; d = addDays(d, 1)) {
+function pausedBetween(habit: Habit, from: IsoDate, to: IsoDate): boolean {
+  for (let d = from; d <= to; d = addDays(d, 1)) {
     if (scheduleOn(habit, d)?.type === "paused") return true;
   }
   return false;
 }
 
-// Czy nawyk jest zaplanowany na konkretny dzień (X/tydz. nigdy nie jest)
+// X per week is never planned for a given day
 export function isPlanned(habit: Habit, date: IsoDate): boolean {
   const v = scheduleOn(habit, date);
   if (v === null) return false;
@@ -142,7 +137,6 @@ export function isPlanned(habit: Habit, date: IsoDate): boolean {
   return false;
 }
 
-// Czy można odhaczyć: nie przyszłość, nawyk już obowiązuje, a przy weekdays dzień zaplanowany
 export function canCheck(habit: Habit, date: IsoDate, today: IsoDate): boolean {
   if (date > today) return false;
   const v = scheduleOn(habit, date);
@@ -151,7 +145,7 @@ export function canCheck(habit: Habit, date: IsoDate, today: IsoDate): boolean {
   return isPlanned(habit, date);
 }
 
-// % dnia = (zrobione zaplanowane + odhaczone X/tydz.) / (zaplanowane + odhaczone X/tydz.)
+// (done planned + checked X per week) / (planned + checked X per week)
 export function dayStats(
   habits: Habit[],
   checks: Checks,
@@ -163,16 +157,16 @@ export function dayStats(
   for (const habit of habits) {
     const v = scheduleOn(habit, date);
     if (v === null) continue;
-    const odhaczone = checks.get(habit.id)?.has(date) ?? false;
+    const checked = checks.get(habit.id)?.has(date) ?? false;
     if (v.type === "times_per_week") {
-      // X/tydz. liczy się tylko wtedy, gdy jest odhaczony
-      if (odhaczone) {
+      // X per week counts only when checked
+      if (checked) {
         planned++;
         done++;
       }
     } else if (isPlanned(habit, date)) {
       planned++;
-      if (odhaczone) done++;
+      if (checked) done++;
     }
   }
   const percent =
@@ -180,29 +174,27 @@ export function dayStats(
   return { date, done, planned, percent };
 }
 
-// Bieżąca seria: w dniach (codziennie / weekdays) albo w tygodniach (X/tydz.)
 export function currentStreak(
   habit: Habit,
   checks: Checks,
   today: IsoDate,
   weekStart: WeekStart,
 ): Streak {
-  const dzisiejsza = activeVersion(habit, today);
-  if (dzisiejsza === null) return { value: 0, unit: "days" };
-  const odhaczone = checks.get(habit.id) ?? new Set<IsoDate>();
+  const current = activeVersion(habit, today);
+  if (current === null) return { value: 0, unit: "days" };
+  const checked = checks.get(habit.id) ?? new Set<IsoDate>();
 
-  if (dzisiejsza.type !== "times_per_week") {
-    // Idziemy wstecz od dziś po dniach zaplanowanych
+  if (current.type !== "times_per_week") {
     let value = 0;
     for (let d = today; ; d = addDays(d, -1)) {
       const v = scheduleOn(habit, d);
-      if (v === null) break; // przed pierwszym validFrom
-      if (v.type === "times_per_week") continue; // dni z wersją X/tydz. pomijamy
-      if (!isPlanned(habit, d)) continue; // dni niezaplanowane nie przerywają
-      if (odhaczone.has(d)) {
+      if (v === null) break; // before the first validFrom
+      if (v.type === "times_per_week") continue; // skip days with an X per week version
+      if (!isPlanned(habit, d)) continue; // unscheduled days do not break it
+      if (checked.has(d)) {
         value++;
       } else if (d === today) {
-        continue; // dziś jeszcze można odhaczyć — liczymy od wczoraj
+        continue; // today can still be checked, so count from yesterday
       } else {
         break;
       }
@@ -210,102 +202,97 @@ export function currentStreak(
     return { value, unit: "days" };
   }
 
-  // X/tydz.: idziemy wstecz po tygodniach od bieżącego
   let value = 0;
   for (
     let start = startOfWeek(today, weekStart);
     ;
     start = addDays(start, -7)
   ) {
-    // koniec tygodnia; w bieżącym tygodniu to dziś
-    const koniec = addDays(start, 6) > today ? today : addDays(start, 6);
-    // tydzień oceniamy wersją z jego końca (w bieżącym — dzisiejszą, tą samą co weekProgress);
-    // wersja z początku tygodnia tylko wtedy, gdy na końcu żadnej nie ma
-    const v = scheduleOn(habit, koniec) ?? scheduleOn(habit, start);
-    if (v?.type === "paused") continue; // przerwa nie liczy się i nie przerywa
-    if (v === null || v.type !== "times_per_week") break; // inny typ przerywa serię
-    let ile = 0;
-    for (let d = start; d <= koniec; d = addDays(d, 1)) {
-      if (odhaczone.has(d)) ile++;
+    const end = addDays(start, 6) > today ? today : addDays(start, 6);
+    // a week is judged by the version at its end (the current one by today's, the same as weekProgress); the version
+    // from its beginning only when there is none at the end
+    const v = scheduleOn(habit, end) ?? scheduleOn(habit, start);
+    if (v?.type === "paused") continue; // a pause neither counts nor breaks
+    if (v === null || v.type !== "times_per_week") break; // another type breaks the streak
+    let count = 0;
+    for (let d = start; d <= end; d = addDays(d, 1)) {
+      if (checked.has(d)) count++;
     }
-    const spelniony = ile >= (v.timesPerWeek ?? 0);
-    const biezacy = start === startOfWeek(today, weekStart);
-    if (spelniony) {
+    const met = count >= (v.timesPerWeek ?? 0);
+    const isCurrentWeek = start === startOfWeek(today, weekStart);
+    if (met) {
       value++;
-    } else if (!biezacy && !pausedBetween(habit, start, koniec)) {
-      break; // niespełniony bieżący tydzień i tydzień z przerwą nie przerywają, wcześniejszy tak
+    } else if (!isCurrentWeek && !pausedBetween(habit, start, end)) {
+      break; // an unmet current week and a week with a pause do not break it, an earlier one does
     }
   }
   return { value, unit: "weeks" };
 }
 
-// Najdłuższa seria w całej historii — ta sama miara co currentStreak — z pierwszym i ostatnim dniem
-// (w tygodniach: od początku pierwszego do końca ostatniego; przy równych wygrywa wcześniejsza)
+// The longest streak in the whole history, measured as in currentStreak, with its first and last day (in weeks: from
+// the beginning of the first to the end of the last; of equal ones the earlier wins)
 export function recordStreak(
   habit: Habit,
   checks: Checks,
   today: IsoDate,
   weekStart: WeekStart,
 ): Streak & { from: IsoDate; to: IsoDate } {
-  const dzisiejsza = activeVersion(habit, today);
-  if (dzisiejsza === null || habit.schedules.length === 0)
+  const current = activeVersion(habit, today);
+  if (current === null || habit.schedules.length === 0)
     return { value: 0, unit: "days", from: today, to: today };
-  const odhaczone = checks.get(habit.id) ?? new Set<IsoDate>();
-  const pierwszyDzien = habit.schedules[0].validFrom;
+  const checked = checks.get(habit.id) ?? new Set<IsoDate>();
+  const firstDay = habit.schedules[0].validFrom;
   let max = 0;
-  let seria = 0;
-  let poczatek = today;
+  let run = 0;
+  let runStart = today;
   let from = today;
   let to = today;
 
-  if (dzisiejsza.type !== "times_per_week") {
-    // Idziemy do przodu od pierwszego validFrom do dziś
-    for (let d = pierwszyDzien; d <= today; d = addDays(d, 1)) {
+  if (current.type !== "times_per_week") {
+    for (let d = firstDay; d <= today; d = addDays(d, 1)) {
       const v = scheduleOn(habit, d);
       if (v === null || v.type === "times_per_week") continue;
       if (!isPlanned(habit, d)) continue;
-      if (odhaczone.has(d)) {
-        if (seria === 0) poczatek = d;
-        seria++;
-        if (seria > max) [max, from, to] = [seria, poczatek, d];
+      if (checked.has(d)) {
+        if (run === 0) runStart = d;
+        run++;
+        if (run > max) [max, from, to] = [run, runStart, d];
       } else if (d !== today) {
-        seria = 0;
+        run = 0;
       }
     }
     return { value: max, unit: "days", from, to };
   }
 
-  // X/tydz.: tygodnie od tego z pierwszym validFrom do bieżącego
-  const biezacyStart = startOfWeek(today, weekStart);
+  const currentWeekStart = startOfWeek(today, weekStart);
   for (
-    let start = startOfWeek(pierwszyDzien, weekStart);
-    start <= biezacyStart;
+    let start = startOfWeek(firstDay, weekStart);
+    start <= currentWeekStart;
     start = addDays(start, 7)
   ) {
-    const koniec = addDays(start, 6) > today ? today : addDays(start, 6);
-    // ta sama zasada co w currentStreak: wersja z końca tygodnia
-    const v = scheduleOn(habit, koniec) ?? scheduleOn(habit, start);
+    const end = addDays(start, 6) > today ? today : addDays(start, 6);
+    // the same rule as in currentStreak: the version from the end of the week
+    const v = scheduleOn(habit, end) ?? scheduleOn(habit, start);
     if (v?.type === "paused") continue;
     if (v === null || v.type !== "times_per_week") {
-      seria = 0;
+      run = 0;
       continue;
     }
-    let ile = 0;
-    for (let d = start; d <= koniec; d = addDays(d, 1)) {
-      if (odhaczone.has(d)) ile++;
+    let count = 0;
+    for (let d = start; d <= end; d = addDays(d, 1)) {
+      if (checked.has(d)) count++;
     }
-    if (ile >= (v.timesPerWeek ?? 0)) {
-      if (seria === 0) poczatek = start < pierwszyDzien ? pierwszyDzien : start;
-      seria++;
-      if (seria > max) [max, from, to] = [seria, poczatek, koniec];
-    } else if (start !== biezacyStart && !pausedBetween(habit, start, koniec)) {
-      seria = 0;
+    if (count >= (v.timesPerWeek ?? 0)) {
+      if (run === 0) runStart = start < firstDay ? firstDay : start;
+      run++;
+      if (run > max) [max, from, to] = [run, runStart, end];
+    } else if (start !== currentWeekStart && !pausedBetween(habit, start, end)) {
+      run = 0;
     }
   }
   return { value: max, unit: "weeks", from, to };
 }
 
-// Sama długość rekordu
 export function longestStreak(
   habit: Habit,
   checks: Checks,
@@ -316,56 +303,55 @@ export function longestStreak(
   return { value, unit };
 }
 
-// Skuteczność z ostatnich 7 albo 30 dni (dziś włącznie) albo od początku, w pełnych procentach
+// In whole percent, today included
 export function successRate(
   habit: Habit,
   checks: Checks,
   today: IsoDate,
   days: 7 | 30 | "all",
 ): number | null {
-  const dzisiejsza = scheduleOn(habit, today);
-  if (dzisiejsza === null) return null;
-  const odhaczone = checks.get(habit.id) ?? new Set<IsoDate>();
+  const current = scheduleOn(habit, today);
+  if (current === null) return null;
+  const checked = checks.get(habit.id) ?? new Set<IsoDate>();
 
   if (days === "all") {
-    // Każdy dzień liczy się wersją, która wtedy obowiązywała: dzień z planu po 1, X/tydz. po X/7
-    let oczekiwane = 0;
-    let ile = 0;
+    // Every day counts by the version that applied then: a planned day as 1, X per week as X/7
+    let expected = 0;
+    let count = 0;
     for (let d = habit.schedules[0].validFrom; d <= today; d = addDays(d, 1)) {
       const v = scheduleOn(habit, d);
-      const xNaTydzien = v?.type === "times_per_week";
-      if (!xNaTydzien && !isPlanned(habit, d)) continue;
-      oczekiwane += xNaTydzien ? (v.timesPerWeek ?? 0) / 7 : 1;
-      if (odhaczone.has(d)) ile++;
+      const weekly = v?.type === "times_per_week";
+      if (!weekly && !isPlanned(habit, d)) continue;
+      expected += weekly ? (v.timesPerWeek ?? 0) / 7 : 1;
+      if (checked.has(d)) count++;
     }
-    return oczekiwane === 0 ? null : Math.min(100, Math.round((ile / oczekiwane) * 100));
+    return expected === 0 ? null : Math.min(100, Math.round((count / expected) * 100));
   }
 
-  if (dzisiejsza.type === "times_per_week") {
-    const naTydzien = dzisiejsza.timesPerWeek ?? 0;
-    if (naTydzien === 0) return null;
-    // Początek bieżącego ciągu wersji X/tydz.: cofamy się od dzisiejszej wersji,
-    // dopóki poprzednia też jest X/tydz. (wersje są rosnąco po validFrom)
-    let poczatekCiagu = dzisiejsza.validFrom;
+  if (current.type === "times_per_week") {
+    const perWeek = current.timesPerWeek ?? 0;
+    if (perWeek === 0) return null;
+    // The start of the current run of X per week versions: go back from today's version while the previous one is X per
+    // week too (versions are ascending by validFrom)
+    let runStart = current.validFrom;
     for (let i = habit.schedules.length - 1; i >= 0; i--) {
-      const w = habit.schedules[i];
-      if (w.validFrom > dzisiejsza.validFrom) continue; // wersje z przyszłości pomijamy
-      if (w.type !== "times_per_week") break;
-      poczatekCiagu = w.validFrom;
+      const version = habit.schedules[i];
+      if (version.validFrom > current.validFrom) continue; // skip future versions
+      if (version.type !== "times_per_week") break;
+      runStart = version.validFrom;
     }
-    // D = dni od początku ciągu do dziś włącznie, najwyżej `days`
-    // (nie karzemy za dni, gdy nawyk nie istniał albo miał inny typ harmonogramu)
-    let dniOkna = 0;
-    let ile = 0;
+    // Days from the start of the run including today, at most `days` (days when the habit did not exist or had another
+    // schedule type are no penalty)
+    let windowDays = 0;
+    let count = 0;
     for (let i = 0; i < days; i++) {
       const d = addDays(today, -i);
-      if (d < poczatekCiagu) break;
-      dniOkna++;
-      if (odhaczone.has(d)) ile++;
+      if (d < runStart) break;
+      windowDays++;
+      if (checked.has(d)) count++;
     }
-    // oczekiwane odhaczenia = X × D / 7; wynik obcięty do 100
-    const oczekiwane = (naTydzien * dniOkna) / 7;
-    return Math.min(100, Math.round((ile / oczekiwane) * 100));
+    const expected = (perWeek * windowDays) / 7;
+    return Math.min(100, Math.round((count / expected) * 100));
   }
 
   let planned = 0;
@@ -374,7 +360,7 @@ export function successRate(
     const d = addDays(today, -i);
     if (!isPlanned(habit, d)) continue;
     planned++;
-    if (odhaczone.has(d)) done++;
+    if (checked.has(d)) done++;
   }
   return planned === 0 ? null : Math.round((done / planned) * 100);
 }
@@ -382,7 +368,6 @@ export function successRate(
 export const successRate30 = (habit: Habit, checks: Checks, today: IsoDate) =>
   successRate(habit, checks, today, 30);
 
-// Postęp bieżącego tygodnia — tylko dla X/tydz.
 export function weekProgress(
   habit: Habit,
   checks: Checks,
@@ -391,15 +376,14 @@ export function weekProgress(
 ): { done: number; target: number } | null {
   const v = scheduleOn(habit, today);
   if (v === null || v.type !== "times_per_week") return null;
-  const odhaczone = checks.get(habit.id) ?? new Set<IsoDate>();
+  const checked = checks.get(habit.id) ?? new Set<IsoDate>();
   let done = 0;
   for (let d = startOfWeek(today, weekStart); d <= today; d = addDays(d, 1)) {
-    if (odhaczone.has(d)) done++;
+    if (checked.has(d)) done++;
   }
   return { done, target: v.timesPerWeek ?? 0 };
 }
 
-// Ostatnie `weeks` kolumn tygodni (po 7 dni) do bieżącego tygodnia włącznie
 export function heatmapWeeks(
   habits: Habit[],
   checks: Checks,
@@ -407,75 +391,75 @@ export function heatmapWeeks(
   today: IsoDate,
   weekStart: WeekStart,
 ): DayCell[][] {
-  const pierwszyStart = addDays(
+  const firstWeekStart = addDays(
     startOfWeek(today, weekStart),
     -7 * (weeks - 1),
   );
-  const kolumny: DayCell[][] = [];
-  for (let w = 0; w < weeks; w++) {
-    const kolumna: DayCell[] = [];
+  const columns: DayCell[][] = [];
+  for (let week = 0; week < weeks; week++) {
+    const column: DayCell[] = [];
     for (let i = 0; i < 7; i++) {
-      kolumna.push(
-        dayStats(habits, checks, addDays(pierwszyStart, w * 7 + i), today),
+      column.push(
+        dayStats(habits, checks, addDays(firstWeekStart, week * 7 + i), today),
       );
     }
-    kolumny.push(kolumna);
+    columns.push(column);
   }
-  return kolumny;
+  return columns;
 }
 
-// Liczba wszystkich odhaczeń nawyku
 export function totalChecks(habitId: string, checks: Checks): number {
   return checks.get(habitId)?.size ?? 0;
 }
 
-// Dni z odhaczeniem w 12 tygodniach (84 dniach) przed `date`, od najstarszego; `date` się nie liczy
+// Checked days in the 12 weeks (84 days) before `date`, oldest first; `date` itself does not count
 export function weeksBefore(checks: Checks, habitId: string, date: IsoDate): number[] {
-  return Array.from({ length: 12 }, (_, w) => {
-    const od = addDays(date, 7 * (w - 12));
-    return Array.from({ length: 7 }, (_, i) => addDays(od, i)).filter((d) => checks.get(habitId)?.has(d)).length;
+  return Array.from({ length: 12 }, (_, week) => {
+    const from = addDays(date, 7 * (week - 12));
+    return Array.from({ length: 7 }, (_, i) => addDays(from, i)).filter((d) => checks.get(habitId)?.has(d)).length;
   });
 }
 
-// Inicjały: pierwsze litery dwóch pierwszych słów (gdy oba zaczynają się od litery i mają > 2 znaki), inaczej dwie pierwsze litery
+// The first letters of the first two words (when both start with a letter and have > 2 characters), otherwise the first
+// two letters
 export function habitInitials(name: string): string {
-  const nazwa = name.trim();
-  if (nazwa === "") return "?";
-  const slowa = nazwa.split(/\s+/);
-  const slowo = (w: string | undefined) => !!w && w.length > 2 && /^\p{L}/u.test(w);
-  if (slowo(slowa[0]) && slowo(slowa[1])) return (slowa[0][0] + slowa[1][0]).toUpperCase();
-  return nazwa.slice(0, 2).toUpperCase();
+  const trimmed = name.trim();
+  if (trimmed === "") return "?";
+  const nameWords = trimmed.split(/\s+/);
+  const isWord = (word: string | undefined) => !!word && word.length > 2 && /^\p{L}/u.test(word);
+  if (isWord(nameWords[0]) && isWord(nameWords[1])) return (nameWords[0][0] + nameWords[1][0]).toUpperCase();
+  return trimmed.slice(0, 2).toUpperCase();
 }
 
-// done = odhaczony; missed = zaplanowany i niezrobiony (przeszłość); future = zaplanowany na dziś, jeszcze do zrobienia;
-// off = poza harmonogramem (nie psuje serii)
+// missed = planned and not done (the past); future = planned today, still to do; off = outside the schedule (does not
+// break a streak)
 export type WeekDayState = "done" | "missed" | "off" | "future";
 
-// Stan dnia w kalendarzu szczegółów: skip = miniony dzień z planu, neutral = miniony dzień „X razy w tygodniu”,
-// future = dziś i później do zrobienia; off = poza planem, w przerwie i przed startem
+// The day state in the detail calendar: skip = a past planned day, neutral = a past day of X per week, future = today
+// and later still to do; off = outside the plan, in a pause and before the start
 export type MonthDayState = "done" | "skip" | "neutral" | "future" | "off";
 
 export function monthDayState(habit: Habit, checks: Checks, date: IsoDate, today: IsoDate): MonthDayState {
   if (checks.get(habit.id)?.has(date)) return "done";
-  const xNaTydzien = scheduleOn(habit, date)?.type === "times_per_week";
-  if (!xNaTydzien && !isPlanned(habit, date)) return "off";
+  const weekly = scheduleOn(habit, date)?.type === "times_per_week";
+  if (!weekly && !isPlanned(habit, date)) return "off";
   if (date >= today) return "future";
-  return xNaTydzien ? "neutral" : "skip";
+  return weekly ? "neutral" : "skip";
 }
 
 export function lastSevenDays(habit: Habit, checks: Checks, today: IsoDate): WeekDayState[] {
-  const odhaczone = checks.get(habit.id);
-  const wynik: WeekDayState[] = [];
+  const checked = checks.get(habit.id);
+  const result: WeekDayState[] = [];
   for (let i = 6; i >= 0; i--) {
     const d = addDays(today, -i);
-    if (odhaczone?.has(d)) wynik.push("done");
-    else if (!isPlanned(habit, d)) wynik.push("off");
-    else wynik.push(d === today ? "future" : "missed");
+    if (checked?.has(d)) result.push("done");
+    else if (!isPlanned(habit, d)) result.push("off");
+    else result.push(d === today ? "future" : "missed");
   }
-  return wynik;
+  return result;
 }
 
-// Ostatnie `weeks` tygodni (najstarszy pierwszy, ostatni = bieżący): odhaczenia i cel tygodnia
+// Oldest first, the last one = the current week
 export function weeklyRates(
   habit: Habit,
   checks: Checks,
@@ -483,26 +467,26 @@ export function weeklyRates(
   weekStart: WeekStart,
   weeks: number,
 ): { from: IsoDate; done: number; target: number }[] {
-  const odhaczone = checks.get(habit.id) ?? new Set<IsoDate>();
-  const biezacy = startOfWeek(today, weekStart);
-  const wynik: { from: IsoDate; done: number; target: number }[] = [];
-  for (let w = weeks - 1; w >= 0; w--) {
-    const start = addDays(biezacy, -7 * w);
-    const koniec = addDays(start, 6);
+  const checked = checks.get(habit.id) ?? new Set<IsoDate>();
+  const currentWeek = startOfWeek(today, weekStart);
+  const result: { from: IsoDate; done: number; target: number }[] = [];
+  for (let week = weeks - 1; week >= 0; week--) {
+    const start = addDays(currentWeek, -7 * week);
+    const end = addDays(start, 6);
     let done = 0;
-    for (let d = start; d <= koniec && d <= today; d = addDays(d, 1)) {
-      if (odhaczone.has(d)) done++;
+    for (let d = start; d <= end && d <= today; d = addDays(d, 1)) {
+      if (checked.has(d)) done++;
     }
-    // Zmiana w środku tygodnia: liczy się wersja z większości dni. Przerwa liczy się tylko, gdy nawyk kończy nią
-    // tydzień (archiwizacja); po przywróceniu cel zostaje.
-    const wersje = Array.from({ length: 7 }, (_, i) => scheduleOn(habit, addDays(start, i)));
-    const liczone = wersje.filter((w) => w !== null && (w.type !== "paused" || wersje[6]?.type === "paused"));
-    const ileDni = (w: ScheduleVersion | null) => liczone.filter((x) => x === w).length;
-    const v = liczone.reduce((a, b) => (ileDni(b) >= ileDni(a) ? b : a), null);
+    // A change in the middle of a week: the version of most days counts. A pause counts only when the habit ends the
+    // week with it (archiving); after restoring the goal stays.
+    const versions = Array.from({ length: 7 }, (_, i) => scheduleOn(habit, addDays(start, i)));
+    const counted = versions.filter((version) => version !== null && (version.type !== "paused" || versions[6]?.type === "paused"));
+    const daysWith = (version: ScheduleVersion | null) => counted.filter((x) => x === version).length;
+    const v = counted.reduce((a, b) => (daysWith(b) >= daysWith(a) ? b : a), null);
     let target = 0;
     if (v?.type === "times_per_week") target = v.timesPerWeek ?? 0;
-    else for (let d = start; d <= koniec; d = addDays(d, 1)) if (isPlanned(habit, d)) target++;
-    wynik.push({ from: start, done, target });
+    else for (let d = start; d <= end; d = addDays(d, 1)) if (isPlanned(habit, d)) target++;
+    result.push({ from: start, done, target });
   }
-  return wynik;
+  return result;
 }

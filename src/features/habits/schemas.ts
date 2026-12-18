@@ -1,11 +1,10 @@
-// Walidacja danych nawyków i snu (lustro reguł z migracji habits_sleep.sql).
+// Mirrors the rules from the migration habits_sleep.sql
 import { z } from "zod";
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
 import { addDays } from "@/features/calendar/view-range";
 
 export { idSchema, isoDateSchema };
 
-// Jedyne dozwolone tagi snu
 export const SLEEP_TAGS = [
   "Kawa po 16",
   "Ekran w łóżku",
@@ -15,7 +14,7 @@ export const SLEEP_TAGS = [
   "Późny posiłek",
 ] as const;
 
-// Podpisy tagów na ekranie; w bazie zostają wartości z SLEEP_TAGS
+// Labels on the screen; the database keeps the SLEEP_TAGS values
 export const TAG_LABELS: Record<(typeof SLEEP_TAGS)[number], string> = {
   "Kawa po 16": "Kawa po 16:00",
   "Ekran w łóżku": "Ekran w łóżku",
@@ -25,12 +24,12 @@ export const TAG_LABELS: Record<(typeof SLEEP_TAGS)[number], string> = {
   "Późny posiłek": "Późny posiłek",
 };
 
-export const godzina = z
+export const timeSchema = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Podaj godzinę w formacie GG:MM.");
 
 export const habitInputSchema = z.object({
-  // Cel ilościowy; brak = „Zrobione / nie”
+  // An amount goal; missing = done or not
   goal: z
     .object({
       qty: z
@@ -81,18 +80,17 @@ export const habitInputSchema = z.object({
         });
       }
     })
-    // Normalizacja do postaci zgodnej z checkami w bazie: dni tylko przy weekdays, X tylko przy times_per_week,
-    // a komplet 7 dni to po prostu daily
+    // Matches the database checks: days only with weekdays, X only with times_per_week, and all 7 days are simply daily
     .transform((s) => {
       if (s.type === "weekdays") {
-        const dni = [...new Set(s.weekdays)].sort((a, b) => a - b);
-        if (dni.length === 7)
+        const weekdays = [...new Set(s.weekdays)].sort((a, b) => a - b);
+        if (weekdays.length === 7)
           return {
             type: "daily" as const,
             weekdays: [] as number[],
             timesPerWeek: null,
           };
-        return { type: "weekdays" as const, weekdays: dni, timesPerWeek: null };
+        return { type: "weekdays" as const, weekdays, timesPerWeek: null };
       }
       if (s.type === "times_per_week") {
         return {
@@ -107,9 +105,9 @@ export const habitInputSchema = z.object({
         timesPerWeek: null,
       };
     }),
-  remindAt: godzina.nullable(),
+  remindAt: timeSchema.nullable(),
   showOnToday: z.boolean(),
-  // Pominięte = nie ruszaj; blockId null = bez bloku
+  // Omitted = leave as is; blockId null = no block
   icon: z
     .enum(["act", "water", "book", "pill", "phone", "cookie", "moon", "leaf", "pen", "sun"])
     .optional(),
@@ -117,7 +115,7 @@ export const habitInputSchema = z.object({
   blockId: idSchema.nullish(),
 });
 
-// Ładunek „Cofnij” po edycji przychodzi od klienta, a baza nie pilnuje nakładania się powiązań
+// The undo payload of an edit comes from the client, and the database does not guard overlapping links
 export const habitUndoSchema = z.object({
   input: habitInputSchema,
   links: z
@@ -130,18 +128,18 @@ export const habitUndoSchema = z.object({
     )
     .max(200)
     .refine((links) => {
-      const rosnaco = [...links].sort((a, b) => (a.from < b.from ? -1 : 1));
-      return rosnaco.every((l, i) => {
-        const nastepne = rosnaco[i + 1];
+      const sorted = [...links].sort((a, b) => (a.from < b.from ? -1 : 1));
+      return sorted.every((l, i) => {
+        const following = sorted[i + 1];
         if (l.to !== null && l.to < l.from) return false;
-        return !nastepne || (l.to !== null && l.to < nastepne.from);
+        return !following || (l.to !== null && l.to < following.from);
       });
     })
-    // Pominięte = edycja nie zmieniła bloku, więc „Cofnij” też go nie rusza
+    // Omitted = the edit did not change the block, so the undo leaves it alone too
     .optional(),
 });
 
-// „Cofnij” po archiwizacji i po przywróceniu: wersje od dnia przed zmianą, te same reguły co check-i w bazie
+// The undo of archiving and restoring: versions from the day before the change, the same rules as the database checks
 export const habitArchiveUndoSchema = z
   .object({
     day: isoDateSchema,
@@ -173,8 +171,8 @@ export const habitArchiveUndoSchema = z
 export const sleepInputSchema = z
   .object({
     date: isoDateSchema,
-    sleptAt: godzina,
-    wokeAt: godzina,
+    sleptAt: timeSchema,
+    wokeAt: timeSchema,
     feeling: z
       .union([
         z.literal(1),
@@ -192,7 +190,7 @@ export const sleepInputSchema = z
       .max(1000, "Notatka może mieć maksymalnie 1000 znaków.")
       .nullable()
       .transform((n) => (n === null || n.trim() === "" ? null : n)),
-    // Pominięte = nie ruszaj, null = nie podano
+    // Omitted = leave as is, null = not given
     wakeups: z.number().int().min(0).max(9).nullish(),
   })
   .refine((s) => s.sleptAt !== s.wokeAt, {
@@ -210,6 +208,6 @@ export const checkInputSchema = z.object({
   habitId: idSchema,
   date: isoDateSchema,
   done: z.boolean(),
-  // Minuty oddawane przez „Cofnij”
+  // Minutes given back by the undo
   minutes: z.number().positive().max(100000).optional(),
 });

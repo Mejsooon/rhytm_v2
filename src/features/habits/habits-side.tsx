@@ -1,6 +1,5 @@
 "use client";
 
-// Prawa kolumna pulpitu (CMHabits .now, .wn): ostatnia noc z pigułkami i wniosek, który nawyk wydłuża sen.
 import { useRef, useState } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -14,14 +13,14 @@ import type { Habit } from "./model";
 import { inText } from "./overview-model";
 import { TAG_LABELS } from "./schemas";
 import { bedtimeOffset, nightDates, sleepMinutes, type SleepLog } from "./sleep";
-import { SAMOPOCZUCIE } from "./sleep-dialog";
+import { FEELINGS } from "./sleep-dialog";
 import { formatDuration } from "./text";
 
 const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
-const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
-const PRZYCISK = "h-8 px-3 text-[13.5px]";
-const DOBRZE = "bg-[#ecf5ee] text-[#2f5239]";
-const SZARA = "bg-[#f4f4f5] text-[#52525b]";
+const HEADER = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
+const BUTTON = "h-8 px-3 text-[13.5px]";
+const GOOD = "bg-[#ecf5ee] text-[#2f5239]";
+const GRAY = "bg-[#f4f4f5] text-[#52525b]";
 
 export function LastNight({
   log,
@@ -31,7 +30,7 @@ export function LastNight({
   onEdit,
   onNew,
 }: {
-  // Wpis z dzisiejszą datą pobudki
+  // The entry with today's wake-up date
   log: SleepLog | null;
   today: IsoDate;
   bedtime: string;
@@ -39,24 +38,24 @@ export function LastNight({
   onEdit: () => void;
   onNew: () => void;
 }) {
-  const minuty = log ? sleepMinutes(log.sleptAt, log.wokeAt) : null;
-  const godzina = (t: string) => formatClockTime(Number(t.slice(0, 2)), Number(t.slice(3, 5)), clock);
-  const poPlanie = log ? bedtimeOffset(log.sleptAt) - bedtimeOffset(bedtime) : 0;
-  const pigulki: [string, string][] = [];
+  const minutes = log ? sleepMinutes(log.sleptAt, log.wokeAt) : null;
+  const timeText = (t: string) => formatClockTime(Number(t.slice(0, 2)), Number(t.slice(3, 5)), clock);
+  const minutesLate = log ? bedtimeOffset(log.sleptAt) - bedtimeOffset(bedtime) : 0;
+  const pills: [string, string][] = [];
   if (log?.feeling)
-    pigulki.push([log.feeling >= 4 ? DOBRZE : log.feeling === 3 ? SZARA : "bg-[#fdecec] text-[#b42318]", SAMOPOCZUCIE[log.feeling - 1].toLowerCase()]);
+    pills.push([log.feeling >= 4 ? GOOD : log.feeling === 3 ? GRAY : "bg-[#fdecec] text-[#b42318]", FEELINGS[log.feeling - 1].toLowerCase()]);
   if (log && log.wakeups !== null)
-    pigulki.push([SZARA, log.wakeups === 0 ? "bez pobudek" : plPlural(log.wakeups, "pobudka", "pobudki", "pobudek")]);
-  if (poPlanie > 10) pigulki.push(["bg-[#fdf4d7] text-[#7a5a06]", `${poPlanie} min po planie`]);
-  if (log?.tags[0]) pigulki.push(["bg-[#eef2fd] text-[#2643a8]", TAG_LABELS[log.tags[0] as keyof typeof TAG_LABELS] ?? log.tags[0]]);
+    pills.push([GRAY, log.wakeups === 0 ? "bez pobudek" : plPlural(log.wakeups, "pobudka", "pobudki", "pobudek")]);
+  if (minutesLate > 10) pills.push(["bg-[#fdf4d7] text-[#7a5a06]", `${minutesLate} min po planie`]);
+  if (log?.tags[0]) pills.push(["bg-[#eef2fd] text-[#2643a8]", TAG_LABELS[log.tags[0] as keyof typeof TAG_LABELS] ?? log.tags[0]]);
 
   return (
     <section aria-labelledby="noc-t" className={PANEL}>
-      <div className={NAGLOWEK}>
+      <div className={HEADER}>
         <span id="noc-t" className="kk whitespace-nowrap">
           {`:: 05 · `}
           <b>Ostatnia noc</b>
-          {minuty !== null && ` · ${formatDuration(minuty)} h`}
+          {minutes !== null && ` · ${formatDuration(minutes)} h`}
         </span>
         <span className="kk">{nightDates(today)}</span>
       </div>
@@ -65,29 +64,29 @@ export function LastNight({
           <div className="grid grid-cols-[auto_1fr_auto] items-end gap-3 px-6 pt-4">
             <div>
               <span className="block text-xs leading-5 text-[#52525b]">Zasnąłem</span>
-              <b className="block font-mono text-[15px] leading-5 font-semibold whitespace-nowrap tabular-nums">{godzina(log.sleptAt)}</b>
+              <b className="block font-mono text-[15px] leading-5 font-semibold whitespace-nowrap tabular-nums">{timeText(log.sleptAt)}</b>
             </div>
             <i aria-hidden="true" className="mb-1.5 block h-2 rounded-full bg-[linear-gradient(90deg,#2f5239,#6b9a78,#f6e7a6)]" />
             <div className="text-right">
               <span className="block text-xs leading-5 text-[#52525b]">Wstałem</span>
-              <b className="block font-mono text-[15px] leading-5 font-semibold whitespace-nowrap tabular-nums">{godzina(log.wokeAt)}</b>
+              <b className="block font-mono text-[15px] leading-5 font-semibold whitespace-nowrap tabular-nums">{timeText(log.wokeAt)}</b>
             </div>
           </div>
-          {pigulki.length > 0 && (
+          {pills.length > 0 && (
             <div className="flex flex-wrap gap-1.5 px-6 pt-3">
-              {pigulki.map(([klasa, t]) => (
-                <span key={t} className={cn("inline-flex h-6 items-center gap-1.5 rounded-md px-[9px] text-xs font-medium whitespace-nowrap", klasa)}>
+              {pills.map(([className, label]) => (
+                <span key={label} className={cn("inline-flex h-6 items-center gap-1.5 rounded-md px-[9px] text-xs font-medium whitespace-nowrap", className)}>
                   <i aria-hidden="true" className="size-1.5 rounded-[2px] bg-current" />
-                  {t}
+                  {label}
                 </span>
               ))}
             </div>
           )}
           <div className="flex gap-1.5 px-6 py-4">
-            <Button variant="outline" className={cn(PRZYCISK, "flex-1 border-black/10 bg-white hover:bg-[#f6f6f6]")} onClick={onEdit}>
+            <Button variant="outline" className={cn(BUTTON, "flex-1 border-black/10 bg-white hover:bg-[#f6f6f6]")} onClick={onEdit}>
               Edytuj wpis
             </Button>
-            <Button variant="ghost" className={cn(PRZYCISK, "flex-1 hover:bg-black/[.04]")} onClick={onNew}>
+            <Button variant="ghost" className={cn(BUTTON, "flex-1 hover:bg-black/[.04]")} onClick={onNew}>
               Nowy wpis
             </Button>
           </div>
@@ -95,7 +94,7 @@ export function LastNight({
       ) : (
         <div className="flex flex-col gap-3 px-6 py-4">
           <p className="m-0 text-[13.5px] leading-5 text-[#52525b]">Brak wpisu z dzisiaj. Wystarczą godziny zaśnięcia i pobudki.</p>
-          <Button className={cn(PRZYCISK, "shadow-none")} onClick={onNew}>
+          <Button className={cn(BUTTON, "shadow-none")} onClick={onNew}>
             Zapisz sen
           </Button>
         </div>
@@ -114,29 +113,29 @@ export function InsightPanel({
 }: {
   insight: SleepInsight;
   goalMin: number;
-  // Pora przypomnienia do zaproponowania (pora snu − 30 min)
+  // 30 minutes before bedtime
   remindAt: string;
   clock: "24" | "12";
-  // Nawyk z wniosku jest zaplanowany na dziś i jeszcze nieodhaczony
+  // The habit from the insight is planned today and still unchecked
   pending: boolean;
-  // true = zapisane
+  // true = saved
   onRemind: (habit: Habit) => Promise<boolean>;
 }) {
-  const [zapisuje, setZapisuje] = useState(false);
-  const skad = useRef<HTMLButtonElement>(null);
-  const naglowek = (dopisek?: string) => (
-    <div className={NAGLOWEK}>
+  const [saving, setSaving] = useState(false);
+  const whyButton = useRef<HTMLButtonElement>(null);
+  const renderHeader = (suffix?: string) => (
+    <div className={HEADER}>
       <span id="wn-t" className="kk whitespace-nowrap">
         {`:: 06 · `}
         <b>Wniosek</b>
-        {dopisek && ` · ${dopisek}`}
+        {suffix && ` · ${suffix}`}
       </span>
     </div>
   );
   if (insight.state !== "ready") {
     return (
       <section aria-labelledby="wn-t" className={PANEL}>
-        {naglowek(insight.state === "collecting" ? `zbieramy dane ${insight.nights}/${MIN_NIGHTS}` : undefined)}
+        {renderHeader(insight.state === "collecting" ? `zbieramy dane ${insight.nights}/${MIN_NIGHTS}` : undefined)}
         <p className="m-0 px-6 py-4 text-[13.5px] leading-5 text-[#52525b]">
           {insight.state === "collecting"
             ? `Po ${MIN_NIGHTS} nocach z wpisem snu sprawdzimy, przy którym nawyku śpisz dłużej.`
@@ -147,23 +146,23 @@ export function InsightPanel({
   }
 
   const { habit, withMin, withoutMin, withN, withoutN, diffMin, nights } = insight;
-  const paski = insightBars(goalMin, withMin, withoutMin);
+  const widths = insightBars(goalMin, withMin, withoutMin);
   return (
     <section aria-labelledby="wn-t" className={PANEL}>
-      {naglowek(plPlural(nights, "noc", "noce", "nocy"))}
+      {renderHeader(plPlural(nights, "noc", "noce", "nocy"))}
       <div className="pt-3">
         {(
           [
-            [`Z „${habit.name}”`, withMin, paski.with, "bg-[#3f7350]"],
-            ["Bez tego nawyku", withoutMin, paski.without, "bg-[#c2410c]"],
+            [`Z „${habit.name}”`, withMin, widths.with, "bg-[#3f7350]"],
+            ["Bez tego nawyku", withoutMin, widths.without, "bg-[#c2410c]"],
           ] as const
-        ).map(([t, min, pasek, kolor]) => (
-          <div key={t} className="mx-6 grid h-8 grid-cols-[120px_minmax(0,1fr)_64px] items-center gap-2 text-[13px] text-[#3f3f46]">
-            <span className="truncate" title={t}>
-              {t}
+        ).map(([label, min, width, color]) => (
+          <div key={label} className="mx-6 grid h-8 grid-cols-[120px_minmax(0,1fr)_64px] items-center gap-2 text-[13px] text-[#3f3f46]">
+            <span className="truncate" title={label}>
+              {label}
             </span>
             <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-[#e4ece6]">
-              <i className={cn("block h-full rounded-full", kolor)} style={{ width: `${pasek}%` }} />
+              <i className={cn("block h-full rounded-full", color)} style={{ width: `${width}%` }} />
             </span>
             <b className="text-right font-mono text-[12.5px] font-medium whitespace-nowrap text-[#18181b] tabular-nums">{`${formatDuration(min)} h`}</b>
           </div>
@@ -175,17 +174,17 @@ export function InsightPanel({
       <div className="flex flex-wrap gap-1.5 px-6 py-4">
         {habit.remindAt !== remindAt && (
           <Button
-            className={cn(PRZYCISK, "shadow-none aria-disabled:opacity-50")}
-            // Bez `disabled`, bo przeglądarka zabrałaby przyciskowi fokus w trakcie zapisu
-            aria-disabled={zapisuje}
+            className={cn(BUTTON, "shadow-none aria-disabled:opacity-50")}
+            // Not `disabled`, because the browser would take the focus from the button while saving
+            aria-disabled={saving}
             onClick={async (e) => {
-              if (zapisuje) return;
-              const przycisk = e.currentTarget;
-              setZapisuje(true);
+              if (saving) return;
+              const button = e.currentTarget;
+              setSaving(true);
               const ok = await onRemind(habit);
-              setZapisuje(false);
-              // Po zapisie przycisk znika, więc fokus przechodzi na sąsiedni
-              if (ok && [przycisk, document.body].includes(document.activeElement as HTMLElement)) skad.current?.focus();
+              setSaving(false);
+              // The button disappears after saving, so the focus moves to the neighboring one
+              if (ok && [button, document.body].includes(document.activeElement as HTMLElement)) whyButton.current?.focus();
             }}
           >
             {`Przypomnij o ${formatClockTime(Number(remindAt.slice(0, 2)), Number(remindAt.slice(3, 5)), clock)}`}
@@ -193,7 +192,7 @@ export function InsightPanel({
         )}
         <Popover>
           <PopoverTrigger asChild>
-            <Button ref={skad} variant="ghost" className={cn(PRZYCISK, "hover:bg-black/[.04]")}>
+            <Button ref={whyButton} variant="ghost" className={cn(BUTTON, "hover:bg-black/[.04]")}>
               Skąd to wiem?
             </Button>
           </PopoverTrigger>
