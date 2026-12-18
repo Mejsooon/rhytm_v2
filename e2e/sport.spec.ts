@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/test";
 
 import { adminClient } from "./helpers/konto";
 import { czekajNaSiatke, kliknijSlot, WTOREK } from "./helpers/kalendarz";

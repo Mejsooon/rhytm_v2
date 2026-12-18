@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, settleNavigations, test } from "./helpers/test";
 
 import { countMailsFor, latestCodeFor, latestLinkFor } from "./helpers/mailpit";
 import {
@@ -155,6 +156,7 @@ test.describe("konto", () => {
       baseURL,
       viewport: page.viewportSize(),
     });
+    settleNavigations(kontekst);
     const druga = await kontekst.newPage();
     await logInViaForm(druga, email, noweHaslo);
     await expect(druga).toHaveURL(/\/dzis$/);

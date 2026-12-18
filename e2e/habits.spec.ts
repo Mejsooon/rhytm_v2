@@ -1,5 +1,5 @@
 import { adminClient } from "./helpers/konto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/test";
 
 import { czekajNaSiatke, poZapisie, zasiejBlok } from "./helpers/kalendarz";
 import {
@@ -104,8 +104,7 @@ test.describe("nawyki i sen (web)", () => {
       if (wczoraj.slice(0, 7) !== dzis.slice(0, 7)) {
         await web.getByRole("button", { name: "Poprzedni miesiąc" }).click();
       }
-      // The streamed page is briefly in the DOM twice, once hidden
-      return web.locator(`button[data-day="${wczoraj}"]:visible`);
+      return web.locator(`button[data-day="${wczoraj}"]`);
     };
 
     // Klik w dzień tylko go wybiera, status zmienia się w panelu obok

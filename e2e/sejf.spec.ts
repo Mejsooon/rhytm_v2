@@ -1,6 +1,7 @@
 import { createCipheriv, pbkdf2Sync, randomBytes } from "node:crypto";
 
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./helpers/test";
 
 import { adminClient } from "./helpers/konto";
 import { dzisWarszawa, przesunDate } from "./helpers/nawyki";

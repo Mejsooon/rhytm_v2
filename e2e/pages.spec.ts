@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./helpers/test";
 
 import { poZapisie, WTOREK } from "./helpers/kalendarz";
 import { adminClient } from "./helpers/konto";
